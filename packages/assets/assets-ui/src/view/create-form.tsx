@@ -4,6 +4,7 @@ import {
   Button,
   Field,
   fieldHintId,
+  formatBytes,
   Input,
   LoadingState,
   RadioGroup,
@@ -257,8 +258,9 @@ function overLimits(files: readonly LocalFile[], limits: Limits): readonly strin
   if (files.length > limits.files) over.push(`文件数超过这一类的上限 ${limits.files} 个`)
   for (const file of files)
     if (file.bytes.length > limits.fileBytes)
-      over.push(`${file.path} 超过单个文件的上限 ${limits.fileBytes} 字节`)
-  if (total > limits.totalBytes) over.push(`总字节超过这一类的上限 ${limits.totalBytes} 字节`)
+      over.push(`${file.path} 超过单个文件的上限 ${formatBytes(limits.fileBytes)}`)
+  if (total > limits.totalBytes)
+    over.push(`总大小超过这一类的上限 ${formatBytes(limits.totalBytes)}`)
   return over
 }
 
@@ -306,7 +308,7 @@ function DirectoryBody({
         </Button>
         {picked.kind === 'reading' && <LoadingState label="正在读取目录……" />}
         {picked.kind === 'read' && (
-          <span className="assets-create-note">{`${files.length} 个文件，共 ${total} 字节`}</span>
+          <span className="assets-create-note">{`${files.length} 个文件，${formatBytes(total)}`}</span>
         )}
       </div>
       {picked.kind === 'unreadable' && (
@@ -347,19 +349,14 @@ function CreatingLine({
 }) {
   switch (creating.kind) {
     case 'none':
+    case 'done':
       return null
     case 'sending': {
       const { request, received } = creating
       if (request.kind === 'data') return <LoadingState label="正在提交……" />
       const total = request.manifest.reduce((sum, file) => sum + file.bytes, 0)
-      return <LoadingState label={`正在上传……服务端已收 ${received} / ${total} 字节`} />
+      return <LoadingState label={`正在上传 ${formatBytes(received)} / ${formatBytes(total)}`} />
     }
-    case 'done':
-      return (
-        <p className="assets-create-receipt" role="status">
-          {creating.text}
-        </p>
-      )
     case 'refused':
       return <NoticeLine notice={creating.notice} />
     case 'unknown':

@@ -16,7 +16,7 @@ import { serverPointsContract } from '@omne-harness/client-assembly'
 import { createMcpUiModule } from '@omne-harness/mcp-ui/cordis'
 import { ITEM_FAILED_TEXT, pageFailedText } from '../src/page/shell/item.tsx'
 import { NO_LOGIN_TEXT } from '../src/page/shell/shell.tsx'
-import { RECONNECTING_TEXT } from '../src/page/shell/sidebar.tsx'
+import { GIVEN_UP_TEXT, RECONNECTING_TEXT } from '../src/page/shell/sidebar.tsx'
 import { LOGOUT_UNKNOWN_TEXT } from '../src/page/shell/state.ts'
 import { fakeGate, fakeSidebar } from './support/fake-modules.tsx'
 import {
@@ -190,12 +190,30 @@ describe('外壳：连接', () => {
   )
 
   it.each(['signed-out', 'signed-in'] as const)(
-    '%s 时转发层少了页面要用的协议：主区上方写应用的版本旧了、需要重启，列出少的那几样；不少时不写',
+    '%s 时应用不再重试：同一处一句静止的话，说连不上、不再自动重试、怎样再试，不说正在重连；再试时回到正在重连',
+    async login => {
+      const t = await setup({ login })
+      act(() => t.connectivity.set('disconnected'))
+      act(() => t.connectivity.set('given-up'))
+      const line = screen.getByRole('status', { name: GIVEN_UP_TEXT })
+      expect(line.textContent).toBe('连不上服务了，不再自动重试。选「再试一次」')
+      expect(line.querySelector('[data-loading-indicator]')).toBeNull()
+      expect(document.body.textContent).not.toContain('正在重连')
+      if (login === 'signed-in')
+        expect(line.parentElement?.classList.contains('shell-brand-row')).toBe(true)
+      act(() => t.connectivity.set('disconnected'))
+      expect(screen.getByRole('status', { name: RECONNECTING_TEXT })).toBeTruthy()
+      expect(screen.queryByText('连不上服务了，不再自动重试。选「再试一次」')).toBeNull()
+    },
+  )
+
+  it.each(['signed-out', 'signed-in'] as const)(
+    '%s 时转发层少了页面要用的协议：主区上方写应用的版本旧了、需要重启，少的那几样在详情里；不少时不写',
     async login => {
       await setup({ login, missingAtForwarding: ['human-intervention/v1'] })
-      expect(screen.getByRole('alert').textContent).toBe(
-        '应用的版本旧了，需要重启。它不认得这个页面要用的：human-intervention/v1。',
-      )
+      const alert = screen.getByRole('alert')
+      expect(alert.querySelector('p')?.textContent).toBe('应用的版本旧了，需要重启。')
+      expect(alert.querySelector('code')?.textContent).toBe('human-intervention/v1')
       cleanup()
       await setup({ login, missingAtForwarding: [] })
       expect(screen.queryByRole('alert')).toBeNull()

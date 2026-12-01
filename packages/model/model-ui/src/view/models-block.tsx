@@ -1,4 +1,5 @@
 import {
+  formatNumber,
   InlineNotice,
   Section,
   Select,
@@ -36,6 +37,7 @@ const MODALITIES: Readonly<Record<string, string>> = {
   audio: '声音',
   video: '视频',
   file: '文件',
+  voice: '语音',
 }
 const PROVIDER_DEFAULT = 'provider-default'
 const KIND_TITLES: Readonly<Record<CatalogKind, string>> = {
@@ -104,16 +106,12 @@ function ModelLine({
               )
             }}
           />
-          <div className="omne-model-row-fact">
-            {row.onFrom === 'tenant' ? '这一层设的' : '发行缺省'}
-          </div>
         </TableCell>
         <TableCell>
           {row.kind !== 'llm' ? null : row.efforts.length === 0 ? (
             <span className="omne-model-row-fact">不能调推理强度</span>
           ) : (
             <>
-              <div className="omne-model-row-fact">{row.efforts.join('、')}</div>
               <Select
                 value={row.effort ?? PROVIDER_DEFAULT}
                 onValueChange={pick}
@@ -132,7 +130,7 @@ function ModelLine({
                 </SelectContent>
               </Select>
               {row.unsupported !== undefined && (
-                <div className="omne-model-row-fact">{`存的是 ${row.unsupported}，这个模型现在不支持，按供应商默认`}</div>
+                <div className="omne-model-row-fact">{`选过的 ${row.unsupported} 这个模型现在不支持，按供应商默认`}</div>
               )}
             </>
           )}
@@ -149,7 +147,7 @@ function ModelLine({
 function limitOf(row: ModelRow): string | undefined {
   switch (row.kind) {
     case 'llm':
-      return `窗口 ${row.window}`
+      return `窗口 ${Number.isFinite(Number(row.window)) ? formatNumber(Number(row.window), { compact: true }) : row.window}`
     case 'decisions':
       return row.maxQuestions === undefined ? undefined : `每次至多 ${row.maxQuestions} 题`
     case 'live':

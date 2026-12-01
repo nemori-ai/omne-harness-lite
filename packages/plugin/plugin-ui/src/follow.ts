@@ -16,8 +16,8 @@ export type FollowDeps = Readonly<{
   tenant: TenantId
   /** The name this client goes by: the server keeps what it tells under it for as long as it observes. */
   id: string
-  /** Called with each list that was read. A list that could not be read is not an empty one: nothing is called. */
-  onList: (list: readonly Listed[]) => void
+  /** Called with each list that was read; a list that could not be read is not an empty one. `renewed`: the first list of an observation opened again. */
+  onList: (list: readonly Listed[], renewed: boolean) => void
   backoff?: Backoff
   sleep?: Sleep
 }>
@@ -74,11 +74,13 @@ export function followWanted(deps: FollowDeps): () => Promise<void> {
   const backoff = deps.backoff ?? defaultBackoff
   const sleep = deps.sleep ?? timerSleep
   const stopped = new AbortController()
+  let delivered = false
 
-  async function read(): Promise<boolean> {
+  async function read(first: boolean): Promise<boolean> {
     const answer = await client['list-wanted']({ tenant, side: SIDE }, { signal: stopped.signal })
     if (answer.outcome !== 'succeeded' || stopped.signal.aborted) return false
-    onList(listedOf(answer.body.plugins))
+    onList(listedOf(answer.body.plugins), first && delivered)
+    delivered = true
     return true
   }
 
@@ -94,7 +96,7 @@ export function followWanted(deps: FollowDeps): () => Promise<void> {
     try {
       for (;;) {
         const next = await frames.next()
-        if (next.done === true || !(await read())) break
+        if (next.done === true || !(await read(!alive))) break
         alive = true
       }
     } finally {

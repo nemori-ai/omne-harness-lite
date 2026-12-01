@@ -1,19 +1,30 @@
 import type { BrowserWindow, Session, WebContents } from 'electron'
 import { webUrl, type PreviewBounds } from '../shared/preview-bridge.ts'
 
+/** What a web page asked for, in the person's words; a permission not here is one permission. */
+const ASKED: Readonly<Record<string, string>> = {
+  media: '摄像头或麦克风',
+  geolocation: '位置',
+  notifications: '发通知',
+  'clipboard-read': '读剪贴板',
+  midi: 'MIDI 设备',
+  midiSysex: 'MIDI 设备',
+}
+
 export function restrictPreviewSession(
   target: Session,
   network: boolean,
   notice: (message: string, url?: string) => void = () => {},
 ): void {
   target.setPermissionRequestHandler((contents, permission, callback) => {
-    notice(`网页请求 ${permission} 权限。请在系统浏览器打开并授权。`, contents.getURL())
+    const asked = ASKED[permission] ?? '一项权限'
+    notice(`这个网页要用${asked}，这里给不了。在系统浏览器打开再给。`, contents.getURL())
     callback(false)
   })
   target.setPermissionCheckHandler(() => false)
   target.setDevicePermissionHandler(() => false)
   target.setDisplayMediaRequestHandler((_request, callback) => {
-    notice('屏幕共享请在系统浏览器中进行。')
+    notice('这个网页要共享屏幕，这里给不了。在系统浏览器打开再给。')
     callback({})
   })
   target.on('will-download', (event, item) => {

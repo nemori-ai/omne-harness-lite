@@ -87,7 +87,7 @@ describe('everything a person does on the canvas, with the keyboard only', () =>
         [pile(id, { name })],
       )
     await reread(world, piled(null))
-    const unnamed = within(screen.getByRole('group', { name: '没有名字的一叠' }))
+    const unnamed = within(screen.getByRole('group', { name: '2 页的一叠' }))
     expect(document.activeElement).toBe(unnamed.getAllByRole('button')[0])
 
     tabTo(unnamed.getAllByRole('button')[0]!)
@@ -164,7 +164,7 @@ describe('a locked page', () => {
 describe('a pile renamed from its menu with the pointer', () => {
   it('keeps the name written when the field loses the focus, and Escape drops it', async () => {
     const world = await opened(canvas([item('a', { pile: 'p' })], [pile('p')]))
-    tabTo(within(screen.getByRole('group', { name: '没有名字的一叠' })).getAllByRole('button')[0]!)
+    tabTo(within(screen.getByRole('group', { name: '1 页的一叠' })).getAllByRole('button')[0]!)
     press('F2')
     fireEvent.change(screen.getByRole('textbox', { name: '一叠的名字' }), {
       target: { value: '周报材料' },
@@ -173,7 +173,7 @@ describe('a pile renamed from its menu with the pointer', () => {
     expect(await sent(world, 'arrange', canvas([item('a', { pile: 'p' })], [pile('p')]))).toEqual({
       piles: [{ pile: 'p', name: '周报材料' }],
     })
-    tabTo(within(screen.getByRole('group', { name: '没有名字的一叠' })).getAllByRole('button')[0]!)
+    tabTo(within(screen.getByRole('group', { name: '1 页的一叠' })).getAllByRole('button')[0]!)
     press('F2')
     fireEvent.change(screen.getByRole('textbox', { name: '一叠的名字' }), {
       target: { value: '不要' },
@@ -182,7 +182,7 @@ describe('a pile renamed from its menu with the pointer', () => {
     await settle()
     expect(screen.queryByRole('textbox', { name: '一叠的名字' })).toBeNull()
     expect(document.activeElement).toBe(
-      within(screen.getByRole('group', { name: '没有名字的一叠' })).getAllByRole('button')[0],
+      within(screen.getByRole('group', { name: '1 页的一叠' })).getAllByRole('button')[0],
     )
     expect(world.fake.calls.filter(call => call.operation === 'arrange')).toHaveLength(1)
   })
@@ -191,7 +191,7 @@ describe('a pile renamed from its menu with the pointer', () => {
     const one = item('a', { pile: 'p' })
     const two = item('b', { pile: 'p', rank: 2 })
     await opened(canvas([one, two], [pile('p')]))
-    const more = screen.getByRole('button', { name: '没有名字的一叠的更多操作' })
+    const more = screen.getByRole('button', { name: '2 页的一叠的更多操作' })
     fireEvent.pointerDown(more, { button: 0, ctrlKey: false })
     fireEvent.click(await screen.findByRole('menuitem', { name: /改名/u }))
     await new Promise(resolve => setTimeout(resolve, 50))
@@ -201,10 +201,10 @@ describe('a pile renamed from its menu with the pointer', () => {
 })
 
 describe('the accessible name of a handle', () => {
-  it('says the kind and what the page reads, and no identifier of its own', async () => {
+  it('says the kind and what the page reads, and no identifier, of its own or of the reference', async () => {
     await opened(canvas([item('a', { reference: { kind: NOTE, ref: '周报的便签' } })]))
     const named = within(page('a')).getAllByRole('button')[0]!
     expect(named.getAttribute('aria-label')).toBeNull()
-    expect(within(page('a')).getByRole('button', { name: '挪动便签 便签 周报的便签' })).toBe(named)
+    expect(within(page('a')).getByRole('button', { name: '挪动便签 便签' })).toBe(named)
   })
 })

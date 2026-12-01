@@ -42,7 +42,7 @@ type Row<K extends DispatchEventKind> = Readonly<
 const to = (
   dispatch: Dispatch,
   at: Instant,
-  change: Partial<Pick<Dispatch, 'state' | 'report' | 'failure' | 'stop' | 'delivery'>>,
+  change: Partial<Pick<Dispatch, 'state' | 'report' | 'failure' | 'stop' | 'delivery' | 'notice'>>,
 ): Transition => ({
   kind: 'changed',
   next: Object.freeze({ ...dispatch, ...change, changedAt: at }),
@@ -51,10 +51,10 @@ const to = (
 const PENDING = Object.freeze({ kind: 'pending' as const })
 
 const reported = (dispatch: Dispatch, at: Instant, report: Report): Transition =>
-  to(dispatch, at, { state: 'reported', report, delivery: PENDING })
+  to(dispatch, at, { state: 'reported', report, delivery: PENDING, notice: 'pending' })
 
 const failed = (dispatch: Dispatch, at: Instant, failure: DispatchFailure): Transition =>
-  to(dispatch, at, { state: 'failed', failure, delivery: PENDING })
+  to(dispatch, at, { state: 'failed', failure, delivery: PENDING, notice: 'pending' })
 
 const withdrawn = (dispatch: Dispatch, at: Instant, stop: Stop): Transition =>
   to(dispatch, at, { state: 'withdrawn', stop, delivery: PENDING })

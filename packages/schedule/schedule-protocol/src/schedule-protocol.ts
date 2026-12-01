@@ -36,11 +36,12 @@ const author = oneOf(
   object({ kind: { rule: literal('system') } }),
 )
 
-/** One upcoming time, and the calendar and version its working days came from. */
+/** One upcoming time, and the calendar and version its working days came from; the calendar's name when it has one. */
 const upcoming = object({
   at: { rule: instant },
   local: { rule: text },
   calendar: { rule: nullable(text) },
+  calendarTitle: { rule: text, optional: true, since: 3 },
   version: { rule: nullable(text) },
 })
 
@@ -199,6 +200,19 @@ const jobDetail = object({
   },
   events: {
     rule: array(object({ seq: { rule: positive }, kind: { rule: text }, at: { rule: instant } })),
+  },
+  notices: {
+    rule: array(
+      object({
+        event: { rule: literal('started', 'succeeded', 'failed', 'cancelled', 'blocked', 'due') },
+        state: { rule: literal('pending', 'unknown', 'handed', 'refused') },
+        at: { rule: instant },
+        ref: { rule: nullable(text) },
+        refusal: { rule: nullable(text) },
+      }),
+    ),
+    optional: true,
+    since: 2,
   },
 })
 

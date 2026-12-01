@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_AGENT_RESULT_POLICY } from '@omne-harness/schedule-contract'
+import { schedulesExecutor } from '@omne-harness/schedule-tools'
 import {
   CALL,
   DEFINITION,
@@ -7,6 +8,7 @@ import {
   ID,
   bound,
   committed,
+  ending,
   parse,
   rejected,
   run,
@@ -50,7 +52,6 @@ describe('one call is one write the domain answers', () => {
       catchUp: { kind: 'none' },
       overlap: 'skip',
       misfire: null,
-      notifications: [],
     },
   })
   const savedWork = (service: ReturnType<typeof services>, at = 0) => {
@@ -125,17 +126,39 @@ describe('one call is one write the domain answers', () => {
     ['invalid_transition', 'invalid'],
     ['capacity_exceeded', 'limited'],
     ['provider_failure', 'unavailable'],
-  ])('answers %s as %s, one line, without asking anyone', async (code, kind) => {
-    const { text, service } = await once(pause(), [rejected(code)])
-    expect(text).toMatch(new RegExp(`^${kind} reason=`))
-    expect(service.asked).toHaveLength(1)
+  ])(
+    'fails the call on %s with %s and its reason, one line, without asking anyone',
+    async (code, kind) => {
+      const service = services([rejected(code)])
+      const ended = await ending(
+        schedulesExecutor.execute(pause(), null, scope(bound(service)).context),
+      )
+      expect(ended).toEqual({ failed: expect.stringMatching(new RegExp(`^${kind} reason=`)) })
+      expect(service.asked).toHaveLength(1)
+    },
+  )
+
+  it('fails a create the definition of which is refused, and returns one that is done', async () => {
+    const execute = (args: ReturnType<typeof parse>, writes: Parameters<typeof services>[0]) =>
+      ending(schedulesExecutor.execute(args, null, scope(bound(services(writes))).context))
+    expect(
+      await execute(parse('create', { definition: DEFINITION }), [rejected('no_future_slot')]),
+    ).toEqual({
+      failed: expect.stringMatching(/^invalid reason=.* code=no_future_slot$/),
+    })
+    expect(
+      await execute(parse('create', { definition: DEFINITION }), [committed(view('active'))]),
+    ).toEqual({
+      returned: expect.stringMatching(/^done Schedules create\n/),
+    })
   })
 
   it('completes an unknown write with its operation, to recover rather than resend', async () => {
-    const { text } = await once(pause(), [
-      { kind: 'unknown', operationRef: 'op-9' as never, retryAfterMs: 0 },
-    ])
-    expect(text).toMatch(/^unknown reason=.* operation=op-9$/)
+    const service = services([{ kind: 'unknown', operationRef: 'op-9' as never, retryAfterMs: 0 }])
+    const ended = await ending(
+      schedulesExecutor.execute(pause(), null, scope(bound(service)).context),
+    )
+    expect(ended).toEqual({ returned: expect.stringMatching(/^unknown reason=.* operation=op-9$/) })
   })
 
   it('answers unavailable without a write when the services are not attached', async () => {

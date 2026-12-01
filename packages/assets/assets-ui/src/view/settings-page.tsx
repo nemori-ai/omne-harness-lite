@@ -26,9 +26,11 @@ export function SettingsPage({ client, tenant: text, newId }: SettingsPageProps)
   const tenant = useMemo(() => readTenantText(text), [text])
   return (
     <PageColumn className="assets-settings" {...assetsSettingsPage.props}>
-      <PageHeader title="设置" description="不属于任何一份资产的设置。" />
+      <PageHeader title="设置" />
       {tenant === undefined ? (
-        <NoticeLine notice={{ kind: 'refused', text: '外壳给的租户读不懂，设置页不能工作。' }} />
+        <NoticeLine
+          notice={{ kind: 'refused', text: '认不出现在登录的是谁，设置页打不开。重新登录再试。' }}
+        />
       ) : (
         <Independent client={client} tenant={tenant} newId={newId} />
       )}
@@ -77,7 +79,7 @@ function Groups({ driver }: { readonly driver: SettingsDriver }): JSX.Element {
         <>
           {list.partial ? (
             <NoticeLine
-              notice={{ kind: 'unavailable', text: '列表不全：有的来源暂时读不出，这里没有列全。' }}
+              notice={{ kind: 'unavailable', text: '有的来源暂时读不到，列表可能不全。' }}
             />
           ) : null}
           {groups.length === 0 ? (

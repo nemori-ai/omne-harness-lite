@@ -16,6 +16,7 @@ import {
   type CanvasKinds,
   type CanvasMovers,
   type CanvasOperations,
+  type CanvasPileChanges,
   type ChangeAnswer,
   type Instant,
   type KindDeclaration,
@@ -30,6 +31,7 @@ import {
   type SizeRange,
   type TenantId,
 } from '@omne-harness/canvas-contract'
+import { createPileDrain, type PileDrain } from './pile-drain.ts'
 import type { CanvasStore, ChangeResult, PlaceResult, Rules, StoreAnswer } from './store.ts'
 
 export interface Clock {
@@ -52,6 +54,7 @@ export type CanvasPorts = Readonly<{
   kinds: CanvasKinds
   clock: Clock
   config: CanvasConfig
+  pileChanges?: CanvasPileChanges | undefined
 }>
 
 const DENIED = Object.freeze({ kind: 'denied' as const })
@@ -176,8 +179,14 @@ function changed(result: ChangeResult): ChangeAnswer {
 }
 
 /** The canvas. Every write answers in the order of the specification; people and agents call the same functions. */
-export function createCanvas(ports: CanvasPorts): CanvasOperations {
+export function createCanvas(ports: CanvasPorts): CanvasOperations & PileDrain {
   const { store, authority, movers, kinds, clock, config } = ports
+  const drainer = ports.pileChanges === undefined ? null : createPileDrain(store, ports.pileChanges)
+  const drain = (tenant: TenantId) => (drainer === null ? Promise.resolve() : drainer.drain(tenant))
+  const after = <A extends Readonly<{ kind: string }>>(tenant: TenantId, answer: A): A => {
+    if (answer.kind === 'done' || answer.kind === 'unknown') void drain(tenant).catch(() => {})
+    return answer
+  }
   const bounds = { sheet: config.sheet, size: config.size, batch: config.limits.batch }
   const sheet = { ...config.sheet, size: config.size, footprint: config.footprint }
   const rules: Rules = {
@@ -209,11 +218,12 @@ export function createCanvas(ports: CanvasPorts): CanvasOperations {
     if ('kind' in ready) return ready
     const answer = await committing(() => commit(ready.request, ready.stamp))
     if (answer.kind === 'rolled-back') return UNAVAILABLE
-    if (answer.kind === 'unknown') return UNKNOWN
-    return changed(answer.value)
+    if (answer.kind === 'unknown') return after(ctx.tenant, UNKNOWN)
+    return after(ctx.tenant, changed(answer.value))
   }
 
   return {
+    drain,
     async look(ctx, input): Promise<LookAnswer> {
       const request = parseLook(input)
       if ('invalid' in request) return { kind: 'invalid', where: request.invalid }
@@ -265,8 +275,11 @@ export function createCanvas(ports: CanvasPorts): CanvasOperations {
         if (refused !== null) return refused
         const command = { ...stamp, reference, declared: entry.declared() }
         const { at, near, size } = request
-        return committed(
-          await committing(() => store.place(ctx.tenant, { ...command, at, near, size })),
+        return after(
+          ctx.tenant,
+          committed(
+            await committing(() => store.place(ctx.tenant, { ...command, at, near, size })),
+          ),
         )
       } finally {
         entry.leave()

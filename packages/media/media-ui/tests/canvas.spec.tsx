@@ -263,7 +263,7 @@ describe('拖到纸上的文件', () => {
     expect(done()).toBe(1)
     const rows = [...document.querySelectorAll('[data-omne-part="media.intake"] li')]
     expect(rows.map(row => [row.getAttribute('data-state'), row.textContent])).toEqual([
-      ['ready', 'a.png已备好'],
+      ['ready', 'a.png'],
       ['failed', 'archive.zip这类文件放不到纸上'],
     ])
   })
@@ -325,7 +325,7 @@ describe('拖到纸上的文件', () => {
     ])
   })
 
-  it('上传中看得到传了多少', async () => {
+  it('上传中看得到传了多少：附件下面一条随进度长的线，不写字', async () => {
     const media = fakeMedia(2)
     const gate = Promise.withResolvers<unknown>()
     media.once('append-upload-part', () => undefined)
@@ -334,7 +334,9 @@ describe('拖到纸上的文件', () => {
     const { subject } = ports()
     render(<>{handed(shell, subject([png('a.png', [1, 2, 3, 4])]))}</>)
     await settle()
-    expect(screen.getByText('上传中 50%')).not.toBeNull()
+    const bar = screen.getByRole('progressbar', { name: '上传 a.png' })
+    expect([bar.getAttribute('aria-valuenow'), bar.style.inlineSize]).toEqual(['50', '50%'])
+    expect(bar.closest('li')?.textContent).toBe('a.png')
   })
 
   it('上传失败的写原因，不交给 place；那时它已有结局，done 照样调', async () => {

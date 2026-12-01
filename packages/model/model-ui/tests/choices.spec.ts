@@ -30,11 +30,11 @@ describe('the word said of a model', () => {
   it.each([
     [{ selectable: true, reasons: [], credential: 'available' }, null],
     [{ selectable: true, reasons: [], credential: 'unknown' }, null],
-    [{ selectable: true, reasons: [], credential: 'missing' }, '还没有配置凭据，选了也暂时调不了'],
+    [{ selectable: true, reasons: [], credential: 'missing' }, '还没填密钥，选了也调不了'],
     [{ selectable: false, reasons: ['modality'], credential: 'available' }, '不能选：不支持文字'],
     [
       { selectable: false, reasons: ['locked', 'scope'], credential: 'missing' },
-      '不能选：被锁定、不在这个租户能用的范围里',
+      '不能选：被锁定、不在你能用的范围里',
     ],
     [{ selectable: false, reasons: [], credential: 'available' }, '现在不能选'],
     [
@@ -47,7 +47,7 @@ describe('the word said of a model', () => {
           { message: 'm-2', block: 'b-2' },
         ],
       },
-      '不能选：读不了这段会话里的 2 块内容',
+      '不能选：这段会话里有 2 处内容它读不了',
     ],
     [
       { selectable: false, reasons: [], credential: 'available', enabled: false },
@@ -86,7 +86,7 @@ describe('the list of models of a tenant', () => {
         {
           route: 'openai/gpt-6-sol',
           selectable: true,
-          note: '还没有配置凭据，选了也暂时调不了',
+          note: '还没填密钥，选了也调不了',
           reasoningEfforts: [],
         },
         { route: 'locked', selectable: false, note: '不能选：被锁定', reasoningEfforts: [] },
@@ -147,8 +147,8 @@ describe('the list of models of a tenant', () => {
   it.each([
     [{ outcome: 'denied' }, '没有权限看模型的列表'],
     [{ outcome: 'basis-unavailable' }, '模型的列表暂时读不到'],
-    [{ outcome: 'protocol-rejected' }, 'protocol-rejected'],
-    ['throw', '没有送达'],
+    [{ outcome: 'protocol-rejected' }, '模型的列表暂时读不到'],
+    ['throw', '没有发出去'],
   ] as const)(
     'says a list that was not read is unavailable, never empty: %j',
     async (answer, reason) => {
@@ -161,7 +161,7 @@ describe('the list of models of a tenant', () => {
     const { asked, choices } = choicesOver({ outcome: 'succeeded', body: { models: [] } })
     expect(await choices.list('not a tenant')).toEqual({
       kind: 'unavailable',
-      reason: '租户读不懂',
+      reason: '认不出现在登录的是谁',
     })
     expect(asked).toEqual([])
   })

@@ -27,10 +27,6 @@
   padding-bottom: calc(var(--spacing) * 4);
 }
 
-.schedule-calendar {
-  color: var(--omne-ink-muted);
-}
-
 .schedule-record-session {
   height: auto;
   padding: 0;
@@ -55,8 +51,6 @@
   font-size: var(--omne-text-ui);
   font-weight: var(--omne-weight-heading);
 }
-.schedule-runs-aside,
-.schedule-run-word,
 .schedule-run-fact {
   color: var(--omne-ink-muted);
   font-weight: normal;

@@ -54,7 +54,7 @@ describe('the extensions a tenant holds that a client could not load, as standin
         source: 'extensions.changes',
         type: 'load-failed',
         subject: 'plugin:tidy',
-        title: 'plugin tidy 装不上：card.js threw',
+        title: '插件「tidy」装不上',
         locator: { kind: 'extension', ref: 'plugin:tidy' },
         since: AT,
       },
@@ -64,12 +64,14 @@ describe('the extensions a tenant holds that a client could not load, as standin
 
   it('says so when the app stopped loading it, and counts the clients when more than one could not', () => {
     const [one] = items([held('tidy')], [client('d1', ['tidy', 'held', null])])
-    expect(one?.title).toBe('plugin tidy 被停掉了：应用连着两次带着它起不来')
+    expect(one?.title).toBe('插件「tidy」被停掉了：应用连着两次带着它起不来')
     const [two] = items(
       [held('tidy')],
       [client('d1', ['tidy', 'failed', 'x']), client('d2', ['tidy', 'failed', 'y'])],
     )
-    expect(two?.title).toBe('plugin tidy 在 2 个客户端装不上：x')
+    expect(two?.title).toBe('插件「tidy」在 2 个客户端装不上')
+    const [plain] = items([held('tidy')], [client('d1', ['tidy', 'failed', '少了一个点'])])
+    expect(plain?.title).toBe('插件「tidy」装不上：少了一个点')
   })
 
   it.each([
@@ -124,7 +126,7 @@ describe('a version the server stopped for its calls (C302)', () => {
     expect(told).toMatchObject([
       {
         subject: 'plugin:tidy',
-        title: `plugin tidy 被停掉了：${REASON}`,
+        title: '插件「tidy」被停掉了',
         locator: { kind: 'extension', ref: 'plugin:tidy' },
       },
     ])
@@ -149,7 +151,7 @@ describe('a version the server stopped for its calls (C302)', () => {
     })
     expect(await block.supply({ tenant: {} } as never)).toMatchObject({
       kind: 'value',
-      value: [{ title: `plugin tidy 被停掉了：${REASON}` }],
+      value: [{ title: '插件「tidy」被停掉了' }],
     })
   })
 })

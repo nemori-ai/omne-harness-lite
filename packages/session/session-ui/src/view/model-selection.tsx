@@ -38,6 +38,7 @@ import {
 } from './heading-fold.tsx'
 import { useModelChoiceAsked } from '../model/model-choice-ask.ts'
 import { sessionHeaderModel } from '../parts.ts'
+import { outcomeSentence } from '../model/notices.ts'
 
 const EFFORTS = ['low', 'medium', 'high', 'xhigh'] as const satisfies readonly ReasoningEffort[]
 const DEFAULT = 'default'
@@ -193,7 +194,7 @@ export function ModelAction({ store, tenant, session }: Props) {
   }, [store, tenant, session, inBar])
   if (view.kind === 'unread') return null
   if (view.kind === 'unreadable') {
-    const reason = `模型读不到：${view.reason}`
+    const reason = `模型读不到：${outcomeSentence(view.reason)}`
     return (
       <HeadingChoice
         rank={FOLD_RANK.model}
@@ -219,7 +220,9 @@ export function ModelAction({ store, tenant, session }: Props) {
     onPick(model) {
       const selected = routes?.find(option => option.value === model)
       if (selected !== undefined && !selected.disabled)
-        void store.select(tenant, session, model, selected.effort, entries).then(tell)
+        void store.select(tenant, session, model, selected.effort, entries).then(text => {
+          if (text !== null) tell(text)
+        })
     },
   })
   const effortChoice = (tell: (text: string) => void): ChoiceProps => ({
@@ -245,7 +248,9 @@ export function ModelAction({ store, tenant, session }: Props) {
     onPick(picked) {
       const effort = EFFORTS.find(value => value === picked)
       if (picked !== DEFAULT && effort === undefined) return
-      void store.select(tenant, session, view.model, effort).then(tell)
+      void store.select(tenant, session, view.model, effort).then(text => {
+        if (text !== null) tell(text)
+      })
     },
   })
   return (

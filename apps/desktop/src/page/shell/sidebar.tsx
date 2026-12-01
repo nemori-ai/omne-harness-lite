@@ -14,6 +14,7 @@ import {
 import type { PageItem, SidebarItem, SidebarSide } from '@omne-harness/shell-contract'
 import {
   ActionTooltip,
+  ConnectionIcon,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuLabel,
@@ -72,6 +73,7 @@ export type ThemeSwitch = {
 export type SizeSwitch = Pick<SizeController, 'current' | 'set' | 'subscribe'>
 
 export const RECONNECTING_TEXT = '连不上服务。正在重连……'
+export const GIVEN_UP_TEXT = '连不上服务了，不再自动重试。选「再试一次」'
 export const CONNECTING_TEXT = '正在连接服务……'
 
 const THEMES: readonly (readonly [ThemeChoice, string])[] = [
@@ -353,9 +355,16 @@ function TurnMark(props: { state: ShellState; expanded: boolean }) {
   )
 }
 
-function Reconnecting(props: { connectivity: Connectivity }) {
-  if (props.connectivity !== 'disconnected') return null
-  return <LoadingState className="shell-reconnecting" label={RECONNECTING_TEXT} />
+export function Reconnecting(props: { connectivity: Connectivity }) {
+  if (props.connectivity === 'disconnected')
+    return <LoadingState className="shell-reconnecting" label={RECONNECTING_TEXT} />
+  if (props.connectivity !== 'given-up') return null
+  return (
+    <span role="status" aria-label={GIVEN_UP_TEXT} className="shell-reconnecting shell-given-up">
+      <ConnectionIcon aria-hidden="true" />
+      <span>{GIVEN_UP_TEXT}</span>
+    </span>
+  )
 }
 
 function SidebarBody(props: SidebarProps & { expanded: boolean; choose: (id: string) => void }) {

@@ -9,10 +9,10 @@ export const REASONS: Readonly<Partial<Record<string, string>>> = {
   gone: '这个工作区已经不在了',
   busy: '这个工作区正忙，稍后再试',
   'invalid-request': '请求的写法不对',
+  'not-a-directory': '这不是一个目录',
+  'not-the-real-path': '这个路径经过了链接，写它的真实路径',
+  'not-found': '这个目录不存在',
 }
-
-/** A refusal of the workspace domain as a person reads it; a code it does not know is shown as is. */
-export const reasonText = (reason: string): string => REASONS[reason] ?? reason
 
 const STANDINGS: Readonly<Record<WorkspaceSummaryBody['standing'], string>> = {
   participant: '参与者',
@@ -30,13 +30,15 @@ export const directoryName = (address: string): string =>
 export const standingText = (standing: WorkspaceSummaryBody['standing']): string =>
   STANDINGS[standing]
 
-/** An availability the state table has no word for, as a person reads it; 可用 goes through `StateWord`. */
+/** An availability that is not the normal one, as a person reads it; an available one says nothing. */
 export function availabilityText(
   availability: Exclude<WorkspaceInstanceBody['availability'], { kind: 'available' }>,
 ): string {
   switch (availability.kind) {
-    case 'unavailable':
-      return `用不了：${reasonText(availability.reason)}`
+    case 'unavailable': {
+      const known = REASONS[availability.reason]
+      return known === undefined ? '用不了' : `用不了：${known}`
+    }
     case 'unknown':
       return '现在不知道能不能用'
   }
@@ -45,9 +47,9 @@ export function availabilityText(
 const REFUSED_READS: Readonly<Record<string, string>> = {
   denied: '没有权限看工作区',
   'basis-unavailable': '工作区暂时读不到',
-  'protocol-rejected': '请求不合协议',
+  'protocol-rejected': '这一页与服务的版本对不上，更新之后再试',
   'not-found': '没有这个工作区',
 }
 
-/** Why a read of the workspaces did not succeed, as a person reads it. */
-export const readRefusal = (outcome: string): string => REFUSED_READS[outcome] ?? outcome
+/** Why a read of the workspaces did not succeed, as a person reads it; never the outcome's own code. */
+export const readRefusal = (outcome: string): string => REFUSED_READS[outcome] ?? '原因不明'

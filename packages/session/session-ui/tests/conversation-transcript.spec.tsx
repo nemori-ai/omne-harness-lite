@@ -91,7 +91,7 @@ it('气泡：说话人的名字不画，只给读屏；行标出是谁的话，�
   ])
 })
 
-it('标记：正常的一轮开始与完成不画；压缩、取消、失败各一行，失败的词用失败色；不认识的种类写明种类名', async () => {
+it('标记：一轮的开始、完成、取消与说不出结局的结束都不画；压缩、失败各一行，失败的词用失败色；不认识的种类说显示不了，不露种类名', async () => {
   const fake = createFakeClient()
   await opened(
     fake,
@@ -105,8 +105,9 @@ it('标记：正常的一轮开始与完成不画；压缩、取消、失败各�
       plainEntry('7', '7', 'run.terminal', { terminal: { run: 'run_2', outcome: 'cancelled' } }),
       plainEntry('8', '8', 'run.terminal', { terminal: { run: 'run_3', outcome: 'failed' } }),
       plainEntry('9', '9', 'odd.kind', {}),
+      plainEntry('10', '10', 'run.terminal', { terminal: { run: 'run_4' } }),
     ],
-    '9',
+    '10',
   )
   ;(await fake.next('read-waiting')).answer({ outcome: 'succeeded', body: { waiting: null } })
   await settle()
@@ -115,12 +116,14 @@ it('标记：正常的一轮开始与完成不画；压缩、取消、失败各�
   const markers = [...transcript().querySelectorAll('.omne-marker')]
   expect(markers.map(marker => [marker.textContent, marker.getAttribute('data-tone')])).toEqual([
     ['前面的对话已压缩', null],
-    ['这一轮已取消', null],
     ['这一轮失败了', 'danger'],
   ])
+  expect(transcript().textContent).not.toContain('这一轮已取消')
+  expect(transcript().textContent).not.toContain('这一轮已结束')
   expect(transcript().querySelector('.omne-placeholder')?.textContent).toBe(
-    '不认识的历史条目种类：odd.kind',
+    '这一条记录在这里显示不了',
   )
+  expect(transcript().textContent).not.toContain('odd.kind')
 })
 
 it('回复进行中转写什么都不说：没有占位的气泡、没有「正在生成」；字到了才有气泡；丢了一段才说一句', async () => {
@@ -153,7 +156,7 @@ it('回复进行中转写什么都不说：没有占位的气泡、没有「正�
   act(() => observation.push({ kind: 'gap', reason: 'buffer' }))
   await settle()
   expect(transcript().querySelector('.omne-live-status')?.textContent).toBe(
-    '回复的内容丢了一段（缓冲放不下），正在重新取……',
+    '回复有一段没收到，正在重新取……',
   )
 })
 
@@ -173,7 +176,7 @@ it('没有发出：气泡留着，下一行写原因，词用失败色，没有�
   expect(bubble?.querySelector('[data-slot="status-pill"], header')).toBeNull()
 })
 
-it('输入框的占位符照来源：平时「发消息给」加对话头上 Agent 的名字；有在等人答的调用时后面接会排队、不算回答；一轮在做时是来源忙时的那一句', async () => {
+it('输入框的占位符：「发消息给」加对话头上 Agent 的名字；有在等人答的调用时说它不算回答上面的问题；一轮在做时照旧', async () => {
   const fake = createFakeClient()
   await opened(fake)
   const name = document.querySelector('.omne-session-figure-name')?.textContent
@@ -189,7 +192,7 @@ it('输入框的占位符照来源：平时「发消息给」加对话头上 Age
     body: { calls: [{ card, action: 'deploy', passage: 'p', position: '5', run: 'run_1' }] },
   })
   await settle()
-  expect(composer().getAttribute('placeholder')).toBe(`发消息给${name}，会排队，不算回答`)
+  expect(composer().getAttribute('placeholder')).toBe(`发消息给${name}，不算回答上面的问题`)
   expect(composer().getAttribute('aria-label')).toBe('输入消息')
   await act(async () => fake.observations[0]!.push(stateFrame(null, '9')))
   await settle()
@@ -202,7 +205,7 @@ it('输入框的占位符照来源：平时「发消息给」加对话头上 Age
   expect(composer().getAttribute('placeholder')).toBe(`发消息给${name}`)
   await act(async () => fake.observations[0]!.push(stateFrame('run_2', '10')))
   await settle()
-  expect(composer().getAttribute('placeholder')).toBe('写好下一句，现在即可排队')
+  expect(composer().getAttribute('placeholder')).toBe(`发消息给${name}`)
 })
 
 it('从搜索跳来的那一行落定一次（不透明度 .6 到 1），不再找它时不动', () => {
@@ -311,7 +314,7 @@ it('一轮在做时发的话排着：不画进转写，正在长的回复紧跟�
   expect(order).toEqual(['第一句', '第一句的回答', '顺便说一下'])
 })
 
-it('按停止之后，回复已经写出的那段留在原处，下面一行写这一轮已取消', async () => {
+it('按停止之后，回复已经写出的那段留在原处，下面不另写一行', async () => {
   const fake = createFakeClient()
   await opened(
     fake,
@@ -343,7 +346,7 @@ it('按停止之后，回复已经写出的那段留在原处，下面一行写�
   )
   expect(bodies).toEqual(['慢慢写', '迁移说明的前半段'])
   expect(transcript().querySelector('article[data-live="true"]')).toBeNull()
-  expect(transcript().querySelector('.omne-marker')?.textContent).toBe('这一轮已取消')
+  expect(transcript().querySelector('.omne-marker')).toBeNull()
 })
 
 it('没有发出的话下面有「重新发送」：按下带原话发一条新的输入，换下没发出的那一个', async () => {

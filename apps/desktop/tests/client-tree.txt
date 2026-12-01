@@ -224,6 +224,10 @@ system
       notification.object-picker  [keyed-one]
         agent.posts
           notification-ui#1  [effective]
+        schedule.jobs
+          schedule-ui#1  [effective]
+        schedule.reminders
+          schedule-ui#1  [effective]
     plugin
       plugin.guest-forms  [keyed-one, build, closed: grants-itself]
         shell.keymap

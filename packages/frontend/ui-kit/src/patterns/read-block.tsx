@@ -3,11 +3,13 @@ import { STATE_LABELS } from './ai/state-labels.ts'
 import { InlineNotice, type NoticeTone } from './inline-notice.tsx'
 import { LoadingState } from './loading-state.tsx'
 
+const UNREAD = '读不出来。'
+
 export type BlockRead<T> =
   | { readonly kind: 'reading' }
   | { readonly kind: 'read'; readonly value: T }
   | { readonly kind: 'refused'; readonly text: string }
-  | { readonly kind: 'unreadable'; readonly tone: NoticeTone; readonly text: string }
+  | { readonly kind: 'unreadable'; readonly tone: NoticeTone; readonly text?: string }
 
 export function ReadBlock<T>({
   read,
@@ -31,7 +33,7 @@ export function ReadBlock<T>({
           tone={read.tone}
           action={{ label: '重试', icon: RetryIcon, onClick: onRetry }}
         >
-          {`${STATE_LABELS.unreadable}：${read.text}`}
+          {read.text === undefined ? UNREAD : `${STATE_LABELS.unreadable}：${read.text}`}
         </InlineNotice>
       )
   }

@@ -103,21 +103,21 @@ type NotWritable = Extract<WriteAnswer, { outcome: 'not-writable' }>['body']['re
 
 const SENTENCES: Readonly<Record<Refusal, string>> = {
   ...COMMON_SENTENCES,
-  'not-visible': '这一项现在看不到了：资产没有持有，或声明里没有这一项。',
-  conflict: '这一项在别处改过了，没有写入。已重新读取。',
-  invalid: '服务端认为这个值不合这一项的规定，没有写入。',
-  'basis-unavailable': '服务端暂时读不出需要的依据，没有写入。稍后再试。',
+  'not-visible': '这一项已经不在了。',
+  conflict: '这一项在别处改过了，没有存上。已重新读取。',
+  invalid: '这个值不合这一项的规定，没有存上。',
+  'basis-unavailable': '暂时读不到需要的信息，没有存上。稍后再试。',
 }
 
 const READ_SENTENCES: Readonly<Record<Refusal, string>> = {
   ...SENTENCES,
-  conflict: '资产对上了多份持有或多个在用的版本，读不出唯一的一份。',
-  'basis-unavailable': '服务端暂时读不出需要的依据，稍后再试。',
+  conflict: '这一项对上了不止一份资产，读不出该用哪一份。',
+  'basis-unavailable': '暂时读不到需要的信息，稍后再试。',
 }
 
 const NOT_WRITABLE: Readonly<Record<NotWritable, string>> = {
   locked: '被上层锁定，这一层不能改。',
-  'out-of-bound': '这一档越过了上层允许的范围，没有写入。',
+  'out-of-bound': '这一档越过了上层允许的范围，没有存上。',
   'prohibited-above': '上层已经主动禁止，这一层不能放开。',
   'not-a-source': '这一层不能配这一项。',
 }
@@ -225,15 +225,15 @@ function listAnswered(state: State, token: number, answer: ListAnswer): Step {
 const CONFIRMING: Notice = { kind: 'unknown', text: '结果未知，正在确认。' }
 const SECRET_UNCONFIRMED: Notice = {
   kind: 'unknown',
-  text: '结果未知：输入的内容没有保留，不能重发。已重新读取这一项，请看上面的状态；没有生效就重新输入。',
+  text: '不知道存上没有。已重新读取这一项，看上面的状态；没有生效就再输一次。',
 }
 const SECRET_UNKNOWN: Notice = {
   kind: 'unknown',
-  text: '结果未知：没有收到可信的答复。输入的内容没有保留，不能重发，请重新读取这一项来确认。',
+  text: '不知道存上没有：没有收到可信的答复。再确认一次看上面的状态；没有生效就再输一次。',
 }
 const STILL_UNKNOWN: Notice = {
   kind: 'unknown',
-  text: '结果仍未知：这次确认没有说出原来那次写没写。',
+  text: '还是不知道存上没有。',
 }
 
 function rowOf(state: State, key: string) {

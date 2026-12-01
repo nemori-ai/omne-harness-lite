@@ -19,12 +19,20 @@ import {
   ReadingToolbar,
   Section,
   Switch,
-  useSettleCue,
+  formatBytes,
   NoticeLine,
   STATE_LABELS,
 } from '@omne-harness/ui-kit'
-import { useEffect, useRef, useState, type JSX, type KeyboardEvent, type ReactNode } from 'react'
-import { NO_CHANGE, type Action, type Described } from '../model/assets-machine.ts'
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type JSX,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react'
+import { type Action, type Described } from '../model/assets-machine.ts'
 import type { AssetEntry, CategoryGovernance } from '../model/governance.ts'
 import { plainJson } from '../model/plain-json.ts'
 import type { Row } from '../model/settings-machine.ts'
@@ -47,7 +55,7 @@ type AssetPageProps = Readonly<{
   onBack: () => void
 }>
 
-const OFFICIAL_LINE = '官方 · 部署装的，不能禁用或移除。'
+const OFFICIAL_LINE = '官方：不能禁用或移除'
 
 /** One asset on its own page: where it sits, its settings, what its category adds, then its details folded. */
 export function AssetPage({
@@ -166,10 +174,10 @@ export function standingText(standing: AssetStandingView): string {
   switch (standing.kind) {
     case 'selected':
       return '在用'
-    case 'filtered':
-      return standing.by === null
-        ? FILTERED[standing.reason]
-        : `${FILTERED[standing.reason]}（${standing.by}）`
+    case 'filtered': {
+      const by = standing.by === null ? undefined : LAYER_NAMES[standing.by]
+      return by === undefined ? FILTERED[standing.reason] : `${FILTERED[standing.reason]}（${by}）`
+    }
     case 'unavailable':
       return `不在用：${LAYER_NAMES[standing.layer] ?? standing.layer}${STATE_LABELS.unreadable}`
   }
@@ -189,19 +197,18 @@ export function shortVersion(version: string): string {
   return digest.slice(0, VERSION_SHOWN)
 }
 
-const publishedBy = (publisher: NonNullable<Described['item']['publisher']>): string =>
-  'session' in publisher
-    ? `会话 ${publisher.session} 里的 agent`
-    : publisher.kind === 'person'
-      ? '人'
-      : '不知道'
+const publishedBy = (publisher: NonNullable<Described['item']['publisher']>): string | null =>
+  'session' in publisher ? '会话里的 agent' : publisher.kind === 'person' ? '人' : null
 
 function AssetFacts({ asset }: Readonly<{ asset: Described }>) {
   const { item, content, standing } = asset
+  const publisher = item.publisher === undefined ? null : publishedBy(item.publisher)
   return (
     <>
       <FactList>
-        <FactRow term="名字">{item.name}</FactRow>
+        {(item.summary?.title ?? item.name) !== item.name && (
+          <FactRow term="名字">{item.name}</FactRow>
+        )}
         <FactRow term="版本">
           <ActionTooltip label={item.version}>
             <span className="assets-version" tabIndex={0} aria-label={item.version}>
@@ -210,10 +217,10 @@ function AssetFacts({ asset }: Readonly<{ asset: Described }>) {
           </ActionTooltip>
         </FactRow>
         <FactRow term="来源">{item.origin === 'official' ? '官方' : '本租户'}</FactRow>
-        {item.publisher !== undefined && (
-          <FactRow term="发布者">{publishedBy(item.publisher)}</FactRow>
+        {publisher !== null && <FactRow term="发布者">{publisher}</FactRow>}
+        {standing.kind !== 'selected' && (
+          <FactRow term="现在能不能用">{standingText(standing)}</FactRow>
         )}
-        <FactRow term="现在能不能用">{standingText(standing)}</FactRow>
         {item.summary?.facts.map(fact => (
           <FactRow key={fact.name} term={fact.name}>
             {fact.text}
@@ -233,7 +240,7 @@ function AssetFacts({ asset }: Readonly<{ asset: Described }>) {
             {content.entries.map(file => (
               <li key={file.path}>
                 <span>{file.path}</span>
-                <span className="assets-detail-size">{`${file.bytes} 字节`}</span>
+                <span className="assets-detail-size">{formatBytes(file.bytes)}</span>
               </li>
             ))}
           </ul>
@@ -250,15 +257,15 @@ function AssetActions({ entry, view }: Readonly<{ entry: AssetEntry; view: Categ
   const { row, action } = entry
   const title = row.summary?.title ?? row.name
   const [asking, setAsking] = useState(false)
-  const standing = useRef<HTMLSpanElement>(null)
   const more = useRef<HTMLButtonElement>(null)
-  useSettleCue(standing, row.enabled)
+  const switchId = useId()
   return (
     <div className="assets-asset-actions" {...assetsAssetActions.props}>
-      <span ref={standing} className="assets-asset-standing">
-        {row.enabled ? '启用着' : '已禁用'}
-      </span>
+      <label htmlFor={switchId} className="assets-asset-standing">
+        启用
+      </label>
       <Switch
+        id={switchId}
         checked={row.enabled}
         aria-label={`启用「${title}」`}
         aria-busy={busy(action)}
@@ -298,13 +305,8 @@ function ActionLine({ action, confirm }: Readonly<{ action: Action; confirm: () 
   switch (action.kind) {
     case 'none':
     case 'submitting':
-      return null
     case 'done':
-      return action.text === NO_CHANGE ? (
-        <p className="assets-asset-receipt" role="status">
-          {action.text}
-        </p>
-      ) : null
+      return null
     case 'refused':
       return <NoticeLine notice={action.notice} />
     case 'unknown':

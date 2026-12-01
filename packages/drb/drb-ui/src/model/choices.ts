@@ -53,7 +53,7 @@ export function createDrbChoices(client: Client): DrbChoices & { touch(): void }
     },
     async list(tenant) {
       const owner = readTenantText(tenant)
-      if (owner === undefined) return { kind: 'unavailable', reason: '读不懂当前的租户。' }
+      if (owner === undefined) return { kind: 'unavailable', reason: '读不出当前账户。' }
       const reading = await readOnce<{ drbs: readonly DrbBody[] }>(() =>
         client.list({ tenant: owner, state: 'open', text: '', limit: LIMIT }),
       )

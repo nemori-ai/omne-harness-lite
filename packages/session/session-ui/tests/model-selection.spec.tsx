@@ -91,11 +91,9 @@ async function choose(label: string, option: string): Promise<void> {
 }
 
 describe('the model of a session, as Session answered it last', () => {
-  it('says each answer of a change, and an unknown one as not known', () => {
-    expect(selectText(selected(CLAUDE))).toBe(`已换成 ${CLAUDE}`)
-    expect(selectText(selected(CLAUDE, 'missing'))).toBe(
-      `已换成 ${CLAUDE}；它还没有配置凭据，暂时调不了`,
-    )
+  it('a change that took says nothing, one to a model it cannot call yet says so; a refusal why, an unknown as not known', () => {
+    expect(selectText(selected(CLAUDE))).toBeNull()
+    expect(selectText(selected(CLAUDE, 'missing'))).toBe(`${CLAUDE} 还没有配置凭据，暂时调不了`)
     expect(selectText({ outcome: 'invalid', body: { reason: 'locked' } })).toBe(
       '没有换：这个模型被锁定',
     )
@@ -113,9 +111,9 @@ describe('the model of a session, as Session answered it last', () => {
     ).toBe('没有换：这个模型不支持所选推理强度')
     expect(selectText({ outcome: 'archived', body: {} })).toBe('没有换：会话已归档')
     expect(selectText({ outcome: 'frozen', body: {} })).toBe('没有换：会话已冻结')
-    expect(selectText({ outcome: 'unknown' })).toBe('不知道换没换成，已重新读取')
+    expect(selectText({ outcome: 'unknown' })).toBe('不知道换没换成，以现在显示的为准')
     expect(selectText({ outcome: 'unavailable' })).toBe('连不上服务，没有换')
-    expect(selectText({ outcome: 'denied' })).toBe('没有换成：denied')
+    expect(selectText({ outcome: 'denied' })).toBe('没有换成：没有权限，或登录已失效。')
   })
 
   it('asks the change under an identity of its own, then reads the model again', async () => {
@@ -123,7 +121,7 @@ describe('the model of a session, as Session answered it last', () => {
     store.subscribe(TENANT, SESSION, () => {})
     await store.load(TENANT, SESSION)
     expect(store.read(TENANT, SESSION)).toEqual({ kind: 'read', model: GPT, revision: '4' })
-    expect(await store.select(TENANT, SESSION, CLAUDE)).toBe(`已换成 ${CLAUDE}`)
+    expect(await store.select(TENANT, SESSION, CLAUDE)).toBeNull()
     expect(select.mock.calls[0]?.[0]).toMatchObject({
       session: SESSION,
       model: CLAUDE,
@@ -150,7 +148,9 @@ describe('the model of a session, as Session answered it last', () => {
     store.subscribe('not a tenant', SESSION, () => {})
     await store.load('not a tenant', SESSION)
     expect(store.read('not a tenant', SESSION)).toEqual({ kind: 'unreadable', reason: 'invalid' })
-    expect(await store.select('not a tenant', SESSION, GPT)).toBe('没有送达：租户读不懂')
+    expect(await store.select('not a tenant', SESSION, GPT)).toBe(
+      '没有送达：读不出当前账户，重新登录再试',
+    )
     expect(read).not.toHaveBeenCalled()
     expect(select).not.toHaveBeenCalled()
   })
@@ -230,10 +230,8 @@ describe('the model in the heading of a conversation', () => {
     fireEvent.click(screen.getByRole('option', { name: /claude-y/u }))
     await settle()
     expect(select.mock.calls[0]?.[0]).toMatchObject({ session: SESSION, model: CLAUDE })
-    expect(screen.getByRole('status').textContent).toBe(`已换成 ${CLAUDE}`)
-    expect(screen.getByRole('combobox', { name: '模型' }).textContent).toBe('claude-y')
-    fireEvent.keyDown(document.body, { key: '/' })
     expect(screen.queryByRole('status')).toBeNull()
+    expect(screen.getByRole('combobox', { name: '模型' }).textContent).toBe('claude-y')
   })
 
   it('asked to open from elsewhere, the choice of this session opens; that of another session stays shut', async () => {
@@ -552,12 +550,12 @@ describe('the model in the heading of a conversation', () => {
     store.attach(sourceOf(LISTED))
     render(<ModelAction store={store} tenant={TENANT} session={SESSION} />)
     await settle()
-    expect(screen.getByRole('status').textContent).toBe('模型读不到：denied')
+    expect(screen.getByRole('status').textContent).toBe('模型读不到：没有权限，或登录已失效。')
     expect(screen.queryByRole('combobox')).toBeNull()
   })
 
   it('what was said about one session is not shown on the next', async () => {
-    const { store } = storeWith([selection(GPT, '1')])
+    const { store } = storeWith([selection(GPT, '1')], selected(CLAUDE, 'missing'))
     store.attach(sourceOf(LISTED))
     const view = render(<ModelAction store={store} tenant={TENANT} session={SESSION} />)
     await settle()

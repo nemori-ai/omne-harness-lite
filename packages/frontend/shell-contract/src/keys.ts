@@ -192,8 +192,7 @@ export function judgeBinding(
   keyOf: (chord: string) => string = chord => chord,
 ): BindingJudgment {
   const chord = normalChord(written)
-  if (action.kind !== 'control' && action.kind !== 'ui')
-    return { ok: false, why: '键只能绑到控制与界面动作上' }
+  if (action.kind !== 'control' && action.kind !== 'ui') return { ok: false, why: '这一项不能绑键' }
   if (RESERVED_CHORDS.includes(chord))
     return { ok: false, why: `${keyOf(chord)} 是系统或编辑的键，不能绑` }
   const layer = action.keys?.[0]?.layer ?? 'global'
@@ -209,7 +208,7 @@ export function judgeBinding(
   )
   if (clash !== undefined) {
     const named = titleOf(clash.action)
-    const who = named === undefined ? ` ${clash.action} ` : `「${named}」`
+    const who = named === undefined ? '另一条命令' : `「${named}」`
     return { ok: false, why: `和${who}撞了`, clash: clash.action }
   }
   return { ok: true, chord }

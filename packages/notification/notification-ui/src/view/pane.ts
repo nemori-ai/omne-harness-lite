@@ -25,7 +25,7 @@ export const PANE_LABELS: Readonly<Record<Pane, string>> = {
   destinations: '去处',
 }
 
-const UNREADABLE = '现在读不出'
+const UNREADABLE = '稍后再试'
 
 /** One pane's read as the shared read block takes it: the last value stays on screen while it is read again. */
 export function blockReadOf<T>(read: Read<T>): BlockRead<T> {

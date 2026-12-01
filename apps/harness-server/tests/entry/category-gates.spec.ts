@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { SettingDefinitionsSchema } from '@omne-harness/settings'
+import { SettingDefinitionsSchema, settingsIdentity } from '@omne-harness/settings'
 import {
+  categoryGateIdentity,
   categoryGateRelease,
   categoryGateTemplatesSchema,
   gatedCategoryContract,
@@ -66,14 +67,28 @@ describe('the settings of a gated category', () => {
     })
   })
 
-  it('are the same bytes for the same input, and another version when the own settings change', () => {
+  it('are the same bytes for the same input, and another version when the own settings mean something else', () => {
     expect(gatedSettings(TEMPLATE, 'alpha', OWN)).toEqual(gatedSettings(TEMPLATE, 'alpha', OWN))
     expect(gatedSettings(TEMPLATE, 'alpha', null).version).not.toBe(
       gatedSettings(TEMPLATE, 'alpha', OWN).version,
     )
-    expect(gatedSettings(TEMPLATE, 'alpha', { ...OWN, version: '2' }).version).not.toBe(
+    const region = { ...OWN.items[0]!, default: { kind: 'value' as const, value: 'west' } }
+    expect(gatedSettings(TEMPLATE, 'alpha', { ...OWN, items: [region] }).version).not.toBe(
       gatedSettings(TEMPLATE, 'alpha', OWN).version,
     )
+  })
+
+  it('keep their version and meaning when only the wording changes', () => {
+    const reworded = { ...TEMPLATE, gates: [{ ...TEMPLATE.gates[0]!, title: '调用它的工具' }] }
+    const before = gatedSettings(TEMPLATE, 'alpha', OWN)
+    const after = gatedSettings(reworded, 'alpha', { ...OWN, version: 'relabelled' })
+    expect(after.items.map(item => item.presentation.title)).toEqual(['区域', '调用它的工具'])
+    expect(after.version).toBe(before.version)
+    expect(settingsIdentity(after)).toEqual(settingsIdentity(before))
+    expect(categoryGateIdentity(reworded)).toEqual(categoryGateIdentity(TEMPLATE))
+    const asked = { ...TEMPLATE, gates: [{ ...TEMPLATE.gates[0]!, default: 'deny' as const }] }
+    expect(gatedSettings(asked, 'alpha', OWN).version).not.toBe(before.version)
+    expect(categoryGateIdentity(asked)).not.toEqual(categoryGateIdentity(TEMPLATE))
   })
 
   it('come from the wrapped contract, which refuses a template of another category', () => {

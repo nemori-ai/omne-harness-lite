@@ -7,6 +7,7 @@ import {
   type CreationEvent,
   type Creating,
 } from './creation.ts'
+import { STATE_LABELS } from '@omne-harness/ui-kit'
 import { COMMON_SENTENCES, refusal, type Notice } from './notices.ts'
 
 type Client = ClientOf<AssetsProtocol>
@@ -30,7 +31,7 @@ export type Action =
   | Readonly<{ kind: 'none' }>
   | Readonly<{ kind: 'submitting'; sent: AssetSent }>
   | Readonly<{ kind: 'unknown'; sent: AssetSent; confirming: boolean; notice: Notice }>
-  | Readonly<{ kind: 'done'; text: string }>
+  | Readonly<{ kind: 'done' }>
   | Readonly<{ kind: 'refused'; notice: Notice }>
 
 export type Detail =
@@ -72,6 +73,8 @@ export type AssetsState = Readonly<{
   details: ReadonlyMap<string, Detail>
   actions: ReadonlyMap<string, Action>
   creating: Creating
+  /** An asset a creation made that no finished read of the list has shown yet: the list is not empty while it comes. */
+  arriving: string | null
   /** The last read token issued: a new read takes the next one, so a stale answer never matches. */
   issued: number
 }>
@@ -107,6 +110,7 @@ export const INITIAL_ASSETS: AssetsState = {
   details: new Map(),
   actions: new Map(),
   creating: NOT_CREATING,
+  arriving: null,
   issued: 0,
 }
 
@@ -123,29 +127,22 @@ type Refusal =
 
 const SENTENCES: Readonly<Record<Refusal, string>> = {
   ...COMMON_SENTENCES,
-  'basis-unavailable': '服务端暂时读不出需要的依据，稍后再试。',
-  invalid: '服务端认为这个请求不合规定。',
+  'basis-unavailable': '暂时读不到需要的信息，稍后再试。',
+  invalid: '这次改动不合规定，没有改成。',
   'not-found': '这一份已经不在了。',
   conflict: '这一份在别处改过了，没有改动。已重新读取。',
   limited: '服务端现在忙，稍后再试。',
 }
 
 const NOT_WRITABLE: Readonly<Record<'official' | 'removed', string>> = {
-  official: '这一份是部署装的官方资产，不能禁用或移除。',
+  official: '这一份是官方的，不能禁用或移除。',
   removed: '这一份已经移除了。',
 }
 
-/** The light receipt of an action that changed nothing; a change itself is seen where it lands. */
-export const NO_CHANGE = '没有变化：已经是这个状态。'
-
-const DONE: Readonly<Record<AssetRequest['kind'], string>> = {
-  enable: '已启用。',
-  disable: '已禁用。',
-  remove: '已移除。',
-}
-
 export const notice = (outcome: string): Notice =>
-  refusal(outcome, SENTENCES[outcome as Refusal] ?? `服务端答：${outcome}。`)
+  SENTENCES[outcome as Refusal] === undefined
+    ? { ...refusal(outcome, '没有改成。'), detail: outcome }
+    : refusal(outcome, SENTENCES[outcome as Refusal])
 
 const same = (state: AssetsState): AssetsStep => ({ state, effects: [] })
 
@@ -187,7 +184,11 @@ function listAnswered(state: AssetsState, token: number, answer: ListAnswer): As
       state: { ...state, list: { ...list, gathered, partial } },
       effects: [{ kind: 'list', token, after: answer.body.next }],
     }
-  const read = { ...state, list: { kind: 'read', items: gathered, partial } } as const
+  const read = {
+    ...state,
+    arriving: null,
+    list: { kind: 'read', items: gathered, partial },
+  } as const
   return list.stale ? readList(read) : same(read)
 }
 
@@ -292,9 +293,8 @@ function settle(
     ({ ...state, actions: withEntry(state.actions, name, action) }) satisfies AssetsState
   switch (outcome) {
     case 'succeeded':
-      return reread(record({ kind: 'done', text: DONE[sent.request.kind] }))
     case 'no-change':
-      return reread(record({ kind: 'done', text: NO_CHANGE }))
+      return reread(record({ kind: 'done' }))
     case 'not-writable':
       return same(
         record({
@@ -314,7 +314,7 @@ function settle(
           confirming: false,
           notice: {
             kind: 'unknown',
-            text: '结果不明：可能已经改了，也可能没有。先确认一次再决定。',
+            text: `${STATE_LABELS.unknown}：可能已经改了，也可能没有。先确认一次再决定。`,
           },
         }),
       )
@@ -409,6 +409,7 @@ export function stepAssets(state: AssetsState, event: AssetsEvent): AssetsStep {
     case 'confirm-create':
     case 'confirm-create-answered':
     case 'dismiss-create':
+    case 'finish-create':
       return creation(state, event)
   }
 }
@@ -416,7 +417,12 @@ export function stepAssets(state: AssetsState, event: AssetsEvent): AssetsStep {
 function creation(state: AssetsState, event: CreationEvent): AssetsStep {
   const step = stepCreation(state.creating, event, name => holdingOf(state, name) !== undefined)
   if (step.creating === state.creating) return same(state)
-  const next = { ...state, creating: step.creating }
+  const made = step.creating.kind === 'done' && state.creating.kind !== 'done'
+  const next = {
+    ...state,
+    creating: step.creating,
+    ...(made && step.creating.kind === 'done' && { arriving: step.creating.name }),
+  }
   if (!step.reread) return { state: next, effects: step.effects }
   const reread = readList(next)
   return { state: reread.state, effects: [...step.effects, ...reread.effects] }

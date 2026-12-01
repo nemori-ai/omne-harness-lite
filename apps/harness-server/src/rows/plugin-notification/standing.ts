@@ -101,13 +101,16 @@ function failedOf(plugins: readonly ListedPlugin[], clients: readonly ReportedCl
     })
 }
 
+const said = (reason: string | null): string =>
+  reason !== null && /[一-鿿]/u.test(reason) ? `：${reason}` : ''
+
 function titleOf({ plugin, clients, held, reason, server }: Failed): string {
   const what = server
-    ? `被停掉了：${reason ?? ''}`
+    ? `被停掉了${said(reason)}`
     : held
       ? '被停掉了：应用连着两次带着它起不来'
-      : `${clients > 1 ? `在 ${String(clients)} 个客户端` : ''}装不上${reason === null ? '' : `：${reason}`}`
-  return [...`plugin ${plugin} ${what}`].slice(0, TITLE_MAX).join('')
+      : `${clients > 1 ? `在 ${String(clients)} 个客户端` : ''}装不上${said(reason)}`
+  return [...`插件「${plugin}」${what}`].slice(0, TITLE_MAX).join('')
 }
 
 export function standingItemsOfFailures(

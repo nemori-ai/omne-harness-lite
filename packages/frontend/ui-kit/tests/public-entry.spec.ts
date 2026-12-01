@@ -68,6 +68,7 @@ const REST = [
   'AreaChart',
   'CHART_COPY',
   'formatAmount',
+  'formatBytes',
   'formatNumber',
   'formatPercent',
   'LineChart',

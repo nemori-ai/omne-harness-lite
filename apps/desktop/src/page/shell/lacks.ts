@@ -61,11 +61,11 @@ export function lackOf(missing: Missing, standing: Standing): Lack {
 
 const WHAT: Readonly<Record<LackSlot, string>> = { pages: '这一页', gate: '登录' }
 
-const WHY: Readonly<Record<Why, (wanted: string) => string>> = {
-  absent: wanted => `服务端没有提供它要用的 ${wanted}。`,
-  conflict: wanted => `它要用的 ${wanted} 在服务端有两份，都没有生效。`,
-  doubled: wanted => `它要用的 ${wanted} 在这个应用里装了两份，都没有生效。`,
-  unheld: wanted => `这个应用没有装 ${wanted} 的客户端。`,
+const WHY: Readonly<Record<Why, string>> = {
+  absent: '服务端没有提供它要的功能。',
+  conflict: '服务端有两份它要的功能，互相冲突。',
+  doubled: '这个应用里装了两份它要的部分，互相冲突。',
+  unheld: '这个应用里缺它要的一部分。',
 }
 
 function olderSide(served: readonly number[], majors: readonly number[]): string {
@@ -74,14 +74,20 @@ function olderSide(served: readonly number[], majors: readonly number[]): string
   return ''
 }
 
-/** The one sentence a page that lacks something is drawn as. A connecting page is drawn as loading, with no sentence. */
+/** What a page that lacks something says: one sentence for the person, and under 详情 which protocol or point it is. */
+export type LackSaid = Readonly<{ text: string; detail: string }>
+
+/** The sentence a page that lacks something is drawn as. A connecting page is drawn as loading, with no sentence. */
 export function lackText(
   lack: Exclude<Lack, { kind: 'connecting' }>,
   slot: LackSlot = 'pages',
-): string {
+): LackSaid {
   const LEAD = `${WHAT[slot]}现在用不了：`
-  if (lack.kind === 'point') return `${LEAD}它要用的 ${lack.point} 没有人提供。`
-  if (lack.why !== 'other-major') return `${LEAD}${WHY[lack.why](lack.wanted)}`
+  if (lack.kind === 'point') return { text: `${LEAD}${WHY.unheld}`, detail: lack.point }
+  if (lack.why !== 'other-major') return { text: `${LEAD}${WHY[lack.why]}`, detail: lack.wanted }
   const served = lack.served.map(major => `v${major}`).join('、')
-  return `${LEAD}它要用的是 ${lack.wanted}，服务端提供的是 ${served}。${olderSide(lack.served, lack.majors)}`
+  return {
+    text: `${LEAD}它和服务端的版本对不上。${olderSide(lack.served, lack.majors)}`,
+    detail: `${lack.wanted}，服务端是 ${served}`,
+  }
 }

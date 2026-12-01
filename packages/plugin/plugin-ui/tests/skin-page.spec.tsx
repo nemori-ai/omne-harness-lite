@@ -158,11 +158,11 @@ describe('the page of the skins', () => {
     expect(builtIn?.lastElementChild?.className).toBe('list-reading-row-time')
   })
 
-  it('opens the details of a skin from the body of its row, which say whether it is worn', () => {
+  it('opens the details of a skin from the body of its row, which say nothing of one that is up', () => {
     shown([INK, SEA], { ink: UP, sea: UP })
     act(() => void fireEvent.click(within(rowOf('深海')).getByRole('button')))
     expect(screen.getByRole('heading', { name: '深海' })).toBeDefined()
-    expect(screen.getByText('装上了，没在穿。')).toBeDefined()
+    expect(screen.queryByText('装上了，没在穿。')).toBeNull()
     expect(screen.queryByText('设置与权限')).toBeNull()
   })
 
@@ -201,7 +201,7 @@ describe('the page of the skins', () => {
     const reason = 'member 1 (shell.piece figure): threw'
     shown([SEA], { sea: { kind: 'failed', version: 'v1', reason } })
     act(() => void fireEvent.click(within(rowOf('深海')).getByRole('button')))
-    expect(screen.getByText('装载器的原话')).toBeDefined()
+    expect(screen.getByText('详情')).toBeDefined()
   })
 
   it('says at the top which skins were held, what happened and how to try again (UR-0704)', () => {
@@ -292,7 +292,7 @@ describe('what a row says of a skin', () => {
   const now = (state: SkinNow['state']): SkinNow => ({ name: 'sea', state, tokens: {} })
   it('says nothing of one that is up, and of one loading whether it was chosen', () => {
     expect(stateWords(now('loaded'), false)).toBe('')
-    expect(stateWords(now('loading'), true)).toBe('已选，正在装，装上就换。')
+    expect(stateWords(now('loading'), true)).toBe('正在装，装上就换。')
     expect(stateWords(now('loading'), false)).toBe('正在装。')
   })
 

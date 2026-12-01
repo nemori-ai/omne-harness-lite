@@ -286,7 +286,7 @@ describe('别处改了：重读整张表', () => {
     }).state
     expect(failed.list).toEqual({
       kind: 'failed',
-      notice: { kind: 'refused', text: '服务端暂时读不出需要的依据，稍后再试。' },
+      notice: { kind: 'refused', text: '暂时读不到需要的信息，稍后再试。' },
     })
   })
 })

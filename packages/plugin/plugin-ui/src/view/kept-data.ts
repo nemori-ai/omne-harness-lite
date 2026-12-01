@@ -46,11 +46,3 @@ export function keptDataOf(
     },
   }
 }
-
-const KIB = 1024
-/** A size as a person reads it. */
-export function sizeText(bytes: number): string {
-  if (bytes < KIB) return `${String(bytes)} 字节`
-  if (bytes < KIB * KIB) return `${(bytes / KIB).toFixed(1)} KB`
-  return `${(bytes / KIB / KIB).toFixed(1)} MB`
-}

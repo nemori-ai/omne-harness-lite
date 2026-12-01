@@ -212,12 +212,12 @@ it('M8 an action in flight closes the ⋯; refused says why; unknown says so wit
   )
   expect(screen.getByRole('alert').textContent).toContain('不许移除。')
   act(() => fake.show(withAsset({}, { kind: 'unknown', confirming: false, notice })))
-  fireEvent.click(screen.getByRole('button', { name: '认回' }))
+  fireEvent.click(screen.getByRole('button', { name: '再确认一次' }))
   expect(fake.calls).toEqual(['confirmAsset context7'])
 })
 
 it('M15 the list is partial: says so above the endpoints; with none read, it does not claim there are none', () => {
-  const partial = '接入点不全：有的来源暂时读不出，这里没有列全。'
+  const partial = '有的来源暂时读不到，接入点可能没列全。'
   const fake = fakeGovernance({ ...readOf(endpoint('context7', [permissionRow()])), partial: true })
   render(<McpPage governance={fake.governance} tenant={TENANT} status={null} />)
   const notice = screen.getByRole('alert')

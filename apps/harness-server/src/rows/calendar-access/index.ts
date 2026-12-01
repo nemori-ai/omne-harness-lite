@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
 import { accessRegistryKey } from '@omne-harness/access-cordis-contract/cordis'
+import { calendarTitleOf } from '@omne-harness/calendar'
 import type { CalendarFaces, CalendarPrincipals } from '@omne-harness/calendar-access'
 import { createCalendarAccessPlugin } from '@omne-harness/calendar-access/cordis'
 import { calendarCallContextSchema } from '@omne-harness/calendar-contract'
@@ -57,6 +58,7 @@ const plugin = createCalendarAccessPlugin({
   principals: principalsOf,
   faces: facesOf,
   requestId: randomUUID,
+  titleOf: calendarTitleOf,
 })
 
 export const calendarAccessRow = defineRow({

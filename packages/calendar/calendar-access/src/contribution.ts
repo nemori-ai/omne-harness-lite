@@ -18,6 +18,7 @@ export type CalendarContributionInput = Readonly<{
   principals: CalendarPrincipals
   faces: () => CalendarFaces | undefined
   requestId: () => string
+  titleOf?: (calendar: string) => string | undefined
 }>
 
 type Operations = CalendarProtocol['operations']
@@ -99,12 +100,19 @@ function questionOf(question: Question): CalendarQuestion | undefined {
   return parsed.success ? parsed.data : undefined
 }
 
-function calendarOf(info: CalendarInfo) {
+type TitleOf = NonNullable<CalendarContributionInput['titleOf']>
+const titled = (titleOf: TitleOf | undefined, calendar: string) => {
+  const title = titleOf?.(calendar)
+  return title === undefined ? {} : { title }
+}
+
+function calendarOf(info: CalendarInfo, titleOf: TitleOf | undefined) {
   const published = info.versions.items.find(
     version => version.versionId === info.publishedVersionId,
   )
   return {
     calendar: info.calendarId,
+    ...titled(titleOf, info.calendarId),
     timezone: info.timezone,
     version: info.publishedVersionId,
     coverageStart: published?.coverageStart ?? null,
@@ -175,7 +183,7 @@ function resultOf({ result }: CalendarResolution) {
 export function createCalendarContribution(
   input: CalendarContributionInput,
 ): Omit<AccessContribution<CalendarProtocol>, 'protocol'> {
-  const { principals } = input
+  const { principals, titleOf } = input
 
   /** Steps one to three: the login acts for the tenant, the principal is current, the faces are here. */
   async function prepare(login: Parameters<CalendarPrincipals['actingFor']>[0], tenant: TenantId) {
@@ -211,7 +219,10 @@ export function createCalendarContribution(
     const listed = await read(() => ready.faces.queries.list(ready.context, { limit: 100 }))
     if (listed === undefined) return UNAVAILABLE
     if (listed.kind === 'error') return fixedRefusal(listed.error)
-    return { outcome: 'succeeded', body: { calendars: listed.value.items.map(calendarOf) } }
+    return {
+      outcome: 'succeeded',
+      body: { calendars: listed.value.items.map(info => calendarOf(info, titleOf)) },
+    }
   }
 
   const readSupplyHealth: Handlers['read-supply-health'] = async (call, body) => {
@@ -238,6 +249,7 @@ export function createCalendarContribution(
       outcome: 'succeeded',
       body: {
         calendar: calendar.calendarId,
+        ...titled(titleOf, calendar.calendarId),
         timezone: activeTimezone,
         revision: environmentRevision,
         version: calendar.publishedVersionId,
@@ -264,6 +276,7 @@ export function createCalendarContribution(
       outcome: 'succeeded',
       body: {
         calendar: calendarId,
+        ...titled(titleOf, calendarId),
         version: versionId,
         coverageStart,
         coverageEnd,

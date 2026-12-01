@@ -42,11 +42,11 @@ describe('the account preferences the identity interface lends (C16)', () => {
     })
     expect(await port.read('keys.mac')).toEqual({
       kind: 'failed',
-      why: '账号偏好没有读写成（denied）',
+      why: '没有权限读写账号上的偏好',
     })
     expect(await port.write('keys.mac', '{}', '0')).toEqual({
       kind: 'failed',
-      why: '账号偏好没有读写成（unavailable）',
+      why: '账号上的偏好暂时读写不了',
     })
   })
 })

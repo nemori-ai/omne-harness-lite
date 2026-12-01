@@ -37,6 +37,7 @@ export declare const scheduleProtocol: {
                         readonly next: {
                             readonly at: import("@omne-harness/utc-instant").Instant;
                             readonly calendar: string | null;
+                            readonly calendarTitle?: string;
                             readonly local: string;
                             readonly version: string | null;
                         } | null;
@@ -84,6 +85,7 @@ export declare const scheduleProtocol: {
                     readonly next: {
                         readonly at: import("@omne-harness/utc-instant").Instant;
                         readonly calendar: string | null;
+                        readonly calendarTitle?: string;
                         readonly local: string;
                         readonly version: string | null;
                     } | null;
@@ -174,6 +176,7 @@ export declare const scheduleProtocol: {
                     readonly upcoming: readonly {
                         readonly at: import("@omne-harness/utc-instant").Instant;
                         readonly calendar: string | null;
+                        readonly calendarTitle?: string;
                         readonly local: string;
                         readonly version: string | null;
                     }[];
@@ -224,6 +227,7 @@ export declare const scheduleProtocol: {
                     readonly next: {
                         readonly at: import("@omne-harness/utc-instant").Instant;
                         readonly calendar: string | null;
+                        readonly calendarTitle?: string;
                         readonly local: string;
                         readonly version: string | null;
                     } | null;
@@ -278,6 +282,7 @@ export declare const scheduleProtocol: {
                     readonly next: {
                         readonly at: import("@omne-harness/utc-instant").Instant;
                         readonly calendar: string | null;
+                        readonly calendarTitle?: string;
                         readonly local: string;
                         readonly version: string | null;
                     } | null;
@@ -321,6 +326,7 @@ export declare const scheduleProtocol: {
                     readonly next: {
                         readonly at: import("@omne-harness/utc-instant").Instant;
                         readonly calendar: string | null;
+                        readonly calendarTitle?: string;
                         readonly local: string;
                         readonly version: string | null;
                     } | null;
@@ -389,6 +395,7 @@ export declare const scheduleProtocol: {
                     readonly next: {
                         readonly at: import("@omne-harness/utc-instant").Instant;
                         readonly calendar: string | null;
+                        readonly calendarTitle?: string;
                         readonly local: string;
                         readonly version: string | null;
                     } | null;
@@ -511,6 +518,13 @@ export declare const scheduleProtocol: {
                     }[];
                     readonly job: string;
                     readonly local: string | null;
+                    readonly notices?: readonly {
+                        readonly at: import("@omne-harness/utc-instant").Instant;
+                        readonly event: "blocked" | "cancelled" | "due" | "failed" | "started" | "succeeded";
+                        readonly ref: string | null;
+                        readonly refusal: string | null;
+                        readonly state: "handed" | "pending" | "refused" | "unknown";
+                    }[];
                     readonly origin: "agent" | "catchUp" | "due" | "human" | "system";
                     readonly outcome: "cancelled" | "failed" | "succeeded" | null;
                     readonly reason: string | null;
@@ -569,6 +583,13 @@ export declare const scheduleProtocol: {
                         }[];
                         readonly job: string;
                         readonly local: string | null;
+                        readonly notices?: readonly {
+                            readonly at: import("@omne-harness/utc-instant").Instant;
+                            readonly event: "blocked" | "cancelled" | "due" | "failed" | "started" | "succeeded";
+                            readonly ref: string | null;
+                            readonly refusal: string | null;
+                            readonly state: "handed" | "pending" | "refused" | "unknown";
+                        }[];
                         readonly origin: "agent" | "catchUp" | "due" | "human" | "system";
                         readonly outcome: "cancelled" | "failed" | "succeeded" | null;
                         readonly reason: string | null;
@@ -628,6 +649,13 @@ export declare const scheduleProtocol: {
                         }[];
                         readonly job: string;
                         readonly local: string | null;
+                        readonly notices?: readonly {
+                            readonly at: import("@omne-harness/utc-instant").Instant;
+                            readonly event: "blocked" | "cancelled" | "due" | "failed" | "started" | "succeeded";
+                            readonly ref: string | null;
+                            readonly refusal: string | null;
+                            readonly state: "handed" | "pending" | "refused" | "unknown";
+                        }[];
                         readonly origin: "agent" | "catchUp" | "due" | "human" | "system";
                         readonly outcome: "cancelled" | "failed" | "succeeded" | null;
                         readonly reason: string | null;
@@ -688,6 +716,13 @@ export declare const scheduleProtocol: {
                     }[];
                     readonly job: string;
                     readonly local: string | null;
+                    readonly notices?: readonly {
+                        readonly at: import("@omne-harness/utc-instant").Instant;
+                        readonly event: "blocked" | "cancelled" | "due" | "failed" | "started" | "succeeded";
+                        readonly ref: string | null;
+                        readonly refusal: string | null;
+                        readonly state: "handed" | "pending" | "refused" | "unknown";
+                    }[];
                     readonly origin: "agent" | "catchUp" | "due" | "human" | "system";
                     readonly outcome: "cancelled" | "failed" | "succeeded" | null;
                     readonly reason: string | null;
@@ -747,6 +782,13 @@ export declare const scheduleProtocol: {
                     }[];
                     readonly job: string;
                     readonly local: string | null;
+                    readonly notices?: readonly {
+                        readonly at: import("@omne-harness/utc-instant").Instant;
+                        readonly event: "blocked" | "cancelled" | "due" | "failed" | "started" | "succeeded";
+                        readonly ref: string | null;
+                        readonly refusal: string | null;
+                        readonly state: "handed" | "pending" | "refused" | "unknown";
+                    }[];
                     readonly origin: "agent" | "catchUp" | "due" | "human" | "system";
                     readonly outcome: "cancelled" | "failed" | "succeeded" | null;
                     readonly reason: string | null;
@@ -812,6 +854,13 @@ export declare const scheduleProtocol: {
                     }[];
                     readonly job: string;
                     readonly local: string | null;
+                    readonly notices?: readonly {
+                        readonly at: import("@omne-harness/utc-instant").Instant;
+                        readonly event: "blocked" | "cancelled" | "due" | "failed" | "started" | "succeeded";
+                        readonly ref: string | null;
+                        readonly refusal: string | null;
+                        readonly state: "handed" | "pending" | "refused" | "unknown";
+                    }[];
                     readonly origin: "agent" | "catchUp" | "due" | "human" | "system";
                     readonly outcome: "cancelled" | "failed" | "succeeded" | null;
                     readonly reason: string | null;

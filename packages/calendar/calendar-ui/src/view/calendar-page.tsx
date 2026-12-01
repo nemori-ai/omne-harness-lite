@@ -41,16 +41,19 @@ type Environment = Succeeded<'read-environment'>
 type Calendars = Succeeded<'list-calendars'>
 type DayAnswer = Succeeded<'answer'>
 
-/** The names a person reads for the shipped calendars; an unknown one shows its identifier. */
-const CALENDAR_TITLES: Readonly<Record<string, string>> = {
-  'cn-legal-holidays': '中国法定节假日',
-  'jp-legal-holidays': '日本法定节假日',
-  'us-federal-holidays': '美国联邦假日',
-}
-
 const DAY_WORDS = { workingDay: '工作日', holiday: '节假日', nonWorkingDay: '休息日' } as const
 
-export const titleOf = (calendar: string): string => CALENDAR_TITLES[calendar] ?? calendar
+type TitleOf = (calendar: string) => string
+
+/** A calendar by the name the server gives it; one without a name is said by its zone, never by its identifier. */
+export function titlesOf(
+  calendars: readonly Readonly<{ calendar: string; title?: string; timezone: string }>[],
+): TitleOf {
+  const names = new Map(
+    calendars.map(item => [item.calendar, item.title ?? `${item.timezone} 的一份日历`]),
+  )
+  return calendar => names.get(calendar) ?? '一份日历'
+}
 
 export type CalendarPageProps = Readonly<{ client: Client; tenant: string }>
 
@@ -58,9 +61,9 @@ export function CalendarPage({ client, tenant }: CalendarPageProps): JSX.Element
   const id = readTenantText(tenant)
   return (
     <PageColumn className="calendar-page" {...calendarPage.props}>
-      <PageHeader title="日历" description="日期计算与日程用哪套日历、哪个时区；改在「设置」页。" />
+      <PageHeader title="日历" description="要换日历或时区，去「设置」页。" />
       {id === undefined ? (
-        <InlineNotice tone="danger">读不懂当前的租户。</InlineNotice>
+        <InlineNotice tone="danger">读不出当前账户，这一页打不开。重新登录再试。</InlineNotice>
       ) : (
         <CalendarFacts client={client} tenant={id} tenantText={tenant} />
       )}
@@ -83,45 +86,56 @@ function CalendarFacts({
     client['read-supply-health']({ tenant }, { signal }),
   )
   const effective = environment.kind === 'read' ? environment.value.calendar : undefined
-  const shipped =
-    calendars.kind === 'read' ? calendars.value.calendars.map(item => item.calendar) : []
+  const listed = calendars.kind === 'read' ? calendars.value.calendars : []
+  const shipped = listed.map(item => item.calendar)
+  const titleOf = titlesOf(listed)
   return (
     <>
       <Section id="calendar-environment" title="生效的日历" {...calendarEnvironment.props}>
-        <ReadBlock
-          read={shown(environment, () => '当前设置选的日历不在供应里。')}
-          onRetry={rereadEnvironment}
-        >
+        <ReadBlock read={shown(environment, () => UNAVAILABLE_CHOICE)} onRetry={rereadEnvironment}>
           {value => (
-            <FactList aria-label="当前环境">
-              <FactRow term="日历">{titleOf(value.calendar)}</FactRow>
-              <FactRow term="时区">{value.timezone}</FactRow>
-              <FactRow term="版本">{value.version ?? '没有可用的版本'}</FactRow>
-            </FactList>
+            <>
+              <FactList aria-label="当前环境">
+                <FactRow term="日历">{value.title ?? titleOf(value.calendar)}</FactRow>
+                <FactRow term="时区">{value.timezone}</FactRow>
+              </FactList>
+              {value.version === null && (
+                <InlineNotice tone="caution">这份日历现在没有可用的版本。</InlineNotice>
+              )}
+            </>
           )}
         </ReadBlock>
       </Section>
-      <Section id="calendar-shipped" title="供应的日历" {...calendarShipped.props}>
-        <ReadBlock read={shown(calendars, () => '读不出日历清单。')} onRetry={rereadCalendars}>
-          {value => (
-            <ShippedCalendars
-              calendars={value.calendars}
-              health={health}
-              rereadHealth={rereadHealth}
-              effective={effective}
-              titleOf={titleOf}
-            />
-          )}
-        </ReadBlock>
-      </Section>
+      {calendars.kind === 'read' && calendars.value.calendars.length === 0 ? null : (
+        <Section id="calendar-shipped" title="可用的日历" {...calendarShipped.props}>
+          <ReadBlock read={shown(calendars, () => '读不出日历清单。')} onRetry={rereadCalendars}>
+            {value => (
+              <ShippedCalendars
+                calendars={value.calendars}
+                health={health}
+                rereadHealth={rereadHealth}
+                effective={effective}
+                titleOf={titleOf}
+              />
+            )}
+          </ReadBlock>
+        </Section>
+      )}
       <Section id="calendar-lookup" title="查一天">
-        <DayLookup client={client} tenant={tenant} calendars={shipped} key={tenantText} />
+        <DayLookup
+          client={client}
+          tenant={tenant}
+          calendars={shipped}
+          titleOf={titleOf}
+          key={tenantText}
+        />
       </Section>
     </>
   )
 }
 
 const EFFECTIVE = '::effective'
+const UNAVAILABLE_CHOICE = '设置里选的日历现在不可用，去「设置」页换一份。'
 const DATE_PROBLEM = '日期要写成「年-月-日」，而且这一天要存在。'
 
 /** Whether a date as typed names a day that exists: four-digit year, month and day, each in range. */
@@ -137,7 +151,13 @@ function DayLookup({
   client,
   tenant,
   calendars,
-}: Readonly<{ client: Client; tenant: TenantId; calendars: readonly string[] }>): JSX.Element {
+  titleOf,
+}: Readonly<{
+  client: Client
+  tenant: TenantId
+  calendars: readonly string[]
+  titleOf: TitleOf
+}>): JSX.Element {
   const id = useId()
   const [date, setDate] = useState('')
   const [calendar, setCalendar] = useState(EFFECTIVE)
@@ -240,7 +260,7 @@ function DayLookup({
         </p>
       )}
       <div ref={result} className="calendar-lookup-result">
-        {answer?.kind === 'read' && <DayResult answer={answer.value} />}
+        {answer?.kind === 'read' && <DayResult answer={answer.value} titleOf={titleOf} />}
         {(answer?.kind === 'refused' || answer?.kind === 'unreadable') && (
           <ReadBlock read={shown(answer, dayRefusal)} onRetry={() => void ask()} />
         )}
@@ -256,14 +276,17 @@ function fieldProblem(outcome: string, body: unknown): boolean {
 
 function dayRefusal(outcome: string, body: unknown): string {
   const reason = (body as { reason?: string } | undefined)?.reason
-  if (outcome === 'invalid') return reason === 'timezone' ? '当前时区不合法。' : DATE_PROBLEM
-  if (reason === 'coverage')
-    return '这一天不在所选日历与版本的覆盖范围里（版本不存在也是这样），不猜。'
-  if (reason === 'environment') return '当前设置选的日历不在供应里。'
+  if (outcome === 'invalid')
+    return reason === 'timezone' ? '设置里的时区不对，去「设置」页改。' : DATE_PROBLEM
+  if (reason === 'coverage') return '所选的日历（或版本）没有这一天的数据。'
+  if (reason === 'environment') return UNAVAILABLE_CHOICE
   return '当前日历答不了这个问题。'
 }
 
-function DayResult({ answer }: Readonly<{ answer: DayAnswer }>): JSX.Element {
+function DayResult({
+  answer,
+  titleOf,
+}: Readonly<{ answer: DayAnswer; titleOf: TitleOf }>): JSX.Element {
   const result = answer.result
   return (
     <FactList aria-label="这一天">
@@ -273,9 +296,7 @@ function DayResult({ answer }: Readonly<{ answer: DayAnswer }>): JSX.Element {
           {result.adjusted && '（调休）'}
         </FactRow>
       )}
-      <FactRow term="依据">
-        {titleOf(answer.calendar)}，版本 {answer.version}
-      </FactRow>
+      <FactRow term="日历">{answer.title ?? titleOf(answer.calendar)}</FactRow>
     </FactList>
   )
 }

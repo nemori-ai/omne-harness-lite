@@ -19,9 +19,8 @@ import { useReading } from '../model/reading.ts'
 import { useSessionTitle, type SessionTitlesReader } from '../model/session-titles.ts'
 import {
   authorText,
-  CONTROL_WORDS,
   nextText,
-  runnableText,
+  scheduleName,
   sessionText,
   stateNote,
   type ScheduleDetail,
@@ -38,7 +37,7 @@ type Preview = Succeeded<'preview'>
 const UPCOMING_COUNT = 5
 
 /** The schedule a row opened, with the name the row showed, which the toolbar keeps while the record is read. */
-export type Picked = Readonly<{ schedule: string; label: string | null }>
+export type Picked = Readonly<{ schedule: string; name: string }>
 
 export type ScheduleDetailProps = Readonly<{
   client: Client
@@ -67,7 +66,7 @@ export function ScheduleDetailView(props: ScheduleDetailProps): JSX.Element {
         client={client}
         tenant={tenant}
         opened={job}
-        backLabel={`回到${picked.label ?? '未命名'}`}
+        backLabel={`回到${picked.name}`}
         onBack={() => setJob(null)}
         round={round}
         {...(props.onOpenSession === undefined ? {} : { onOpenSession: props.onOpenSession })}
@@ -109,7 +108,7 @@ function ScheduleReading({
   return (
     <>
       <ReadingToolbar
-        name={picked.label ?? '未命名'}
+        name={picked.name}
         back={
           <IconButton label="回到列表" onClick={onBack}>
             <BackIcon aria-hidden="true" />
@@ -131,11 +130,6 @@ function ScheduleReading({
             rereadPreview={rereadPreview}
             reasons={reasons}
             control={detail.kind === 'read' ? detail.value.control : undefined}
-            blocked={
-              detail.kind === 'read' && detail.value.standing === 'blocked'
-                ? (detail.value.next ?? undefined)
-                : undefined
-            }
             round={round}
             count={UPCOMING_COUNT}
             onOpen={onOpen}
@@ -146,29 +140,29 @@ function ScheduleReading({
   )
 }
 
-/** The record: the name as its title, who made it and how long ago, then its facts. */
+/** The record: the name as its title, who made it and how long ago, then only the facts that are not the normal ones:
+ * its state when it is not in effect and able to run, its next time when it is. */
 function Record({
   detail,
   ...author
 }: Readonly<{ detail: ScheduleDetail }> & AuthorProps): JSX.Element {
   const note = stateNote(detail)
+  const next = nextText(detail)
   return (
     <>
       <h2 className="schedule-record-title" {...scheduleTitle.props}>
-        {detail.label ?? '未命名'}
+        {scheduleName(detail)}
       </h2>
       <p className="schedule-record-byline">
         <Author author={detail.author} {...author} /> · <Ago at={encodeInstant(detail.createdAt)} />
       </p>
       <FactList className="schedule-record-facts" aria-label="日程详情">
-        <FactRow term="状态">
-          <StatusPill tone={note?.tone ?? 'neutral'}>
-            {note?.word ?? CONTROL_WORDS.active}
-          </StatusPill>
-        </FactRow>
-        <FactRow term="能否运行">{runnableText(detail)}</FactRow>
-        <FactRow term="下一次">{nextText(detail)}</FactRow>
-        <FactRow term="修订">{detail.revision}</FactRow>
+        {note === undefined ? null : (
+          <FactRow term="状态">
+            <StatusPill tone={note.tone}>{note.word}</StatusPill>
+          </FactRow>
+        )}
+        {next === undefined ? null : <FactRow term="下一次">{next}</FactRow>}
       </FactList>
     </>
   )
@@ -189,11 +183,10 @@ function Author({
   const session = author.kind === 'agent' ? author.session : undefined
   const title = useSessionTitle(titles, tenant, session)
   if (author.kind !== 'agent') return <>{authorText(author)}建的</>
-  const named = sessionText(author.session, title)
-  const gap = named.startsWith('「') ? '' : ' '
+  const named = sessionText(title)
   return (
     <>
-      agent 在会话{gap}
+      agent 在
       {onOpenSession === undefined ? (
         <span title={author.session}>{named}</span>
       ) : (
@@ -207,7 +200,7 @@ function Author({
           {named}
         </Button>
       )}
-      {gap}里建的
+      里建的
     </>
   )
 }

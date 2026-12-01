@@ -78,7 +78,7 @@ export function stateWords(now: SkinNow, chosen: boolean): string {
     case 'loaded':
       return now.fell === undefined ? '' : fellWords(now.fell)
     case 'loading':
-      return chosen ? '已选，正在装，装上就换。' : '正在装。'
+      return chosen ? '正在装，装上就换。' : '正在装。'
     case 'failed':
       return failedWords(now.reason)
     case 'waiting':
@@ -350,16 +350,12 @@ function SkinFacts({
   nears: readonly Near[]
 }>): JSX.Element | null {
   if (now === undefined) return null
-  const wearing = worn?.worn === now.name
   const words = stateWords(now, worn?.choice.kind === 'named' && worn.choice.name === now.name)
   return (
     <>
-      <p className="plugin-view-description">
-        {wearing ? '正穿着这一套。' : now.state === 'loaded' ? '装上了，没在穿。' : words}
-        {wearing && words !== '' ? words : ''}
-      </p>
+      {words === '' ? null : <p className="plugin-view-description">{words}</p>}
       {now.state === 'failed' && now.reason !== undefined && (
-        <Disclosure label="装载器的原话">
+        <Disclosure label="详情">
           <code className="plugin-view-cause">{now.reason}</code>
         </Disclosure>
       )}

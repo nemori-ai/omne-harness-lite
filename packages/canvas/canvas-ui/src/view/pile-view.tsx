@@ -153,6 +153,9 @@ function useHandBack(thing: React.RefObject<HTMLDivElement | null>, renaming: bo
   }, [thing, renaming])
 }
 
+export const pileTitle = (name: string | null, pages: number): string =>
+  name ?? `${String(pages)} 页的一叠`
+
 /** A pile where the server says it is: its pages, top first, opened and closed here. */
 export function PileView(props: PileViewProps): JSX.Element {
   const { host, scope, pile, box, footprint, leaves, standing, round, pending, open } = props
@@ -160,7 +163,7 @@ export function PileView(props: PileViewProps): JSX.Element {
   const [renaming, setRenaming] = useState(false)
   const thing = useRef<HTMLDivElement>(null)
   useHandBack(thing, renaming)
-  const title = pile.name ?? '没有名字的一叠'
+  const title = pileTitle(pile.name, leaves.length)
   return (
     <div
       ref={thing}
@@ -179,6 +182,7 @@ export function PileView(props: PileViewProps): JSX.Element {
       <PaperPile
         box={box}
         {...(pile.name === null ? {} : { name: pile.name })}
+        unnamedLabel={title}
         handleLabel={`挪动${title}`}
         open={open}
         onOpenChange={onOpenChange}
@@ -198,7 +202,7 @@ export function PileView(props: PileViewProps): JSX.Element {
         }
         leaves={leaves.map(item => {
           const kind = standing(item)
-          const name = kindName(item, kind)
+          const name = kindName(kind)
           return {
             key: item.id,
             name,

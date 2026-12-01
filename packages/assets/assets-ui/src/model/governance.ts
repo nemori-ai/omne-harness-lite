@@ -53,11 +53,12 @@ export type CategoryGovernance = Readonly<{
   setEnabled: (name: string, enabled: boolean) => void
   remove: (name: string) => void
   confirmAsset: (name: string) => void
-  createFromData: (name: string, body: JsonValue) => void
+  createFromData: (name: string, body: JsonValue, options?: Readonly<{ steps?: boolean }>) => void
   /** Sends the files in parts; the bytes received so far come from the server's answers. */
   createFromDirectory: (name: string, files: readonly LocalFile[]) => void
   confirmCreate: () => void
   dismissCreate: () => void
+  finishCreate: () => void
 }>
 
 export type GovernanceModel = Readonly<{
@@ -87,6 +88,8 @@ function listedAssets(assets: AssetsState, holdings: readonly Holding[]): Catego
   if (list.kind === 'failed') return { kind: 'unreadable', notice: list.notice }
   const listed = listShown(list)
   if (listed === null) return READING_ASSETS
+  if (list.kind === 'reading' && listed.items.length === 0 && assets.arriving !== null)
+    return READING_ASSETS
   const settingsOf = new Map(holdings.map(holding => [holding.name, holding.rows]))
   const entries = listed.items.map(row => ({
     row,
@@ -179,6 +182,7 @@ export const NO_ASSET_ACTIONS = Object.freeze({
   createFromDirectory: nothing,
   confirmCreate: nothing,
   dismissCreate: nothing,
+  finishCreate: nothing,
 })
 
 function assetActions(driver: AssetsDriver) {
@@ -189,7 +193,8 @@ function assetActions(driver: AssetsDriver) {
       driver.change(name, { kind: enabled ? 'enable' : 'disable' }),
     remove: (name: string) => driver.change(name, { kind: 'remove' }),
     confirmAsset: (name: string) => driver.dispatch({ kind: 'confirm', name }),
-    createFromData: (name: string, body: JsonValue) => driver.create({ kind: 'data', name, body }),
+    createFromData: (name: string, body: JsonValue, options?: Readonly<{ steps?: boolean }>) =>
+      driver.create({ kind: 'data', name, body, ...(options?.steps === true && { steps: true }) }),
     createFromDirectory: (name: string, files: readonly LocalFile[]) =>
       driver.create(
         {
@@ -201,6 +206,7 @@ function assetActions(driver: AssetsDriver) {
       ),
     confirmCreate: () => driver.dispatch({ kind: 'confirm-create' }),
     dismissCreate: () => driver.dispatch({ kind: 'dismiss-create' }),
+    finishCreate: () => driver.dispatch({ kind: 'finish-create' }),
   }
 }
 

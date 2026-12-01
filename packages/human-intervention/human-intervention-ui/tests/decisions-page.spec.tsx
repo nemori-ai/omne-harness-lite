@@ -127,17 +127,17 @@ it('P0 读不懂租户的那一页也带页的部位', async () => {
   expect(document.querySelectorAll('[data-omne-part="human-intervention.page"]')).toHaveLength(1)
 })
 
-it('V2 问题卡是纸上的一节：种类行、标题、说明、谁在问，作答是一组选择行，下面一行始终在的文本框，旁边是「不回答这一题」；没有题号条', async () => {
+it('V2 问题卡是纸上的一节：种类行写谁在问，标题、说明，作答是一组选择行，下面一行始终在的文本框，旁边是「不回答这一题」；没有题号条', async () => {
   await listed()
   const question = shownCard()
-  const kind = question.getByText('需要你回答').closest('.hitl-kind') as HTMLElement
+  const kind = question.getByText('Agent 在问你').closest('.hitl-kind') as HTMLElement
   expect(kind.dataset['waiting']).toBe('true')
-  expect(kind.textContent).toBe('需要你回答')
+  expect(kind.textContent).toBe('Agent 在问你')
+  expect(question.queryByText('需要你回答')).toBeNull()
   expect(question.getByRole('heading', { name: '用哪个分支发布？' }).dataset['face']).toBe(
     'reading',
   )
   expect(question.getByText('有两个候选分支。')).toBeTruthy()
-  expect(question.getByText('Agent 在问你').className).toBe('hitl-who')
   expect(question.queryByText(/Ask/)).toBeNull()
   expect(question.getByRole('radiogroup', { name: '作答' })).toBeTruthy()
   expect(
@@ -185,11 +185,10 @@ it('V2b 选中「不回答这一题」时它下面写卡写明的跳过后果；
   expect((await fake.next('submit-reply')).body).toMatchObject({ reply: { kind: 'decline' } })
 })
 
-it('V3 扩展卡：种类行「需要你回答」，谁在问写「拓展件在问你」；选「不回答这一题」交 decline', async () => {
+it('V3 扩展卡：种类行写「拓展件在问你」；选「不回答这一题」交 decline', async () => {
   const base = extensionItem()
   const fake = await listed([base])
-  expect(shownCard().getByText('需要你回答')).toBeTruthy()
-  expect(shownCard().getByText('拓展件在问你')).toBeTruthy()
+  expect(shownCard().getByText('拓展件在问你').closest('.hitl-kind')).not.toBeNull()
   choose(shownCard(), '不回答这一题')
   fireEvent.click(submitButton())
   expect((await fake.next('submit-reply')).body).toMatchObject({
@@ -263,7 +262,7 @@ it('V6 结果未知：同一份正文认回，认回之前这一题不能再交�
   const query = await fake.next('query-submit-reply')
   expect(query.body).toEqual(submit.body)
   expect(screen.getByText('结果未知，正在确认。')).toBeTruthy()
-  const kind = shownCard().getByText('未确认').closest('.hitl-kind') as HTMLElement
+  const kind = shownCard().getByText('结果不明').closest('.hitl-kind') as HTMLElement
   expect(kind.dataset['waiting']).toBe('false')
   expect(shownCard().queryByText('需要你回答')).toBeNull()
   expect(
@@ -315,11 +314,11 @@ it('V10 列表不全时说出来', async () => {
   expect(screen.getByText('列表不全：有的来源暂时读不出，这里没有列全。')).toBeTruthy()
 })
 
-it('V11 外壳给的租户读不懂：说明，不发请求', async () => {
+it('V11 读不出当前账户，重新登录再试：说明，不发请求', async () => {
   const fake = createFakeClient()
   render(<DecisionsPage hub={hubOf(fake)} tenant="not-a-tenant" />)
   await settle()
-  expect(screen.getByText('外壳给的租户读不懂，这一页不能工作。')).toBeTruthy()
+  expect(screen.getByText('读不出当前账户，这一页打不开。重新登录再试。')).toBeTruthy()
   expect(fake.calls).toHaveLength(0)
   expect(fake.observations).toHaveLength(0)
 })
@@ -387,10 +386,11 @@ it('V14 按会话分组：每组一个标题、一张纸、一个纸底；不属
   await listed([questionItem(), elsewhere, extensionItem()])
   const groups = screen.getAllByRole('region')
   expect(groups.map(group => group.getAttribute('aria-label'))).toEqual([
-    '会话 ses_01234567…',
-    '会话 ses_fedcba98…',
+    '会话',
+    '会话',
     '不属于会话的问题',
   ])
+  expect(document.body.textContent).not.toMatch(/ses_/u)
   for (const group of groups) {
     expect(group.querySelectorAll('.hitl-paper')).toHaveLength(1)
     expect(group.querySelectorAll('.hitl-foot')).toHaveLength(1)
@@ -485,7 +485,7 @@ it('V15b 正在看的那一题被切掉时换成站到它位置上的那一题�
   expect(screen.queryByRole('tablist')).toBeNull()
 })
 
-it('V15c 提交中的圆点说正在提交，记下的说已记下、原地留着，结果未知的说未确认；整次提交结束时记下的一起切掉，正在看的换成站到它位置上的那一张', async () => {
+it('V15c 提交中的圆点说正在提交，记下的说已记下、原地留着，结果未知的说结果不明；整次提交结束时记下的一起切掉，正在看的换成站到它位置上的那一张', async () => {
   const cards = ['第一问', '第二问', '第三问', '第四问', '第五问'].map((title, at) =>
     titled(title, `card-${at}`),
   )
@@ -507,12 +507,12 @@ it('V15c 提交中的圆点说正在提交，记下的说已记下、原地留�
   expect(shownTitle()).toEqual(['第三问'])
   expect(dots()).toHaveLength(5)
   await answer(fake, 'submit-reply', { outcome: 'unknown' })
-  expect(dots()[3]?.getAttribute('aria-label')).toBe('第 4 题：未确认')
+  expect(dots()[3]?.getAttribute('aria-label')).toBe('第 4 题：结果不明')
   expect(dots()[3]?.dataset['mark']).toBe('quiet')
   await answer(fake, 'submit-reply', DECIDED(cards[4]!))
   expect(dots().map(dot => dot.getAttribute('aria-label'))).toEqual([
     '第 1 题：没有记上',
-    '第 2 题：未确认',
+    '第 2 题：结果不明',
   ])
   expect(shownTitle()).toEqual(['第四问'])
 })
@@ -640,7 +640,7 @@ it('V20 钮式作答记下后，这一组原地落成一行回执，再离开；
   expect(document.activeElement).toBe(screen.getByRole('heading', { name: '待你决定' }))
 })
 
-it('V21 组头写会话的标题，不露标识；没有标题照会话列表写「未命名的会话」；读不到时退回会话引用', async () => {
+it('V21 组头写会话的标题，不露标识；没有标题照会话列表写「新会话」；读不到时写「会话」', async () => {
   const fake = createFakeClient()
   const asked: string[][] = []
   const source = {
@@ -667,8 +667,9 @@ it('V21 组头写会话的标题，不露标识；没有标题照会话列表写
   await settle()
   const heads = () => screen.getAllByRole('heading', { level: 3 }).map(head => head.textContent)
   expect(heads()).toContain('整理资产页')
-  expect(heads()).toContain('会话 ses_fedcba98…')
-  expect(heads()).toContain('未命名的会话 ses_unti')
+  expect(heads()).toContain('会话')
+  expect(heads()).toContain('新会话')
+  expect(heads().join('')).not.toMatch(/ses_/u)
   expect(screen.getByRole('region', { name: '整理资产页' })).toBeTruthy()
   expect(asked[0]?.sort()).toEqual(
     ['ses_0123456789abcdef', OTHER_SESSION, 'ses_untitled000000'].sort(),

@@ -82,7 +82,7 @@ const checked = (title: string) =>
 const foot = (title: string) => row(title).querySelector('.assets-setting-foot')!.textContent
 const writes = (fake: FakeClient) => fake.calls.filter(call => call.operation === 'set-setting')
 
-it('R1 the control shows the value in effect, a muted line says where it comes from, and the facts wait behind 详情', async () => {
+it('R1 the control shows the value in effect, the default says nothing of where it comes from, and the facts wait behind 详情', async () => {
   await opened([
     permission(),
     ordinary('calendar', '节假日日历', 'string', {
@@ -91,7 +91,7 @@ it('R1 the control shows the value in effect, a muted line says where it comes f
     }),
   ])
   expect(checked('调用权限')).toEqual(['询问'])
-  expect(foot('调用权限')).toBe('来自默认')
+  expect(foot('调用权限')).toBe('')
   expect(within(row('调用权限')).queryByRole('button', { name: '设置' })).toBeNull()
   const details = within(row('节假日日历')).getByRole('button', { name: '详情' })
   expect(details.getAttribute('aria-expanded')).toBe('false')
@@ -134,7 +134,7 @@ it('R2 a pick writes at once, shows the new pick with its wait on that choice on
     },
   })
   expect(checked('调用权限')).toEqual(['自动'])
-  expect(foot('调用权限')).toContain('这一层设的')
+  expect(foot('调用权限')).toBe('')
   expect(row('调用权限').querySelector('[data-loading-indicator]')).toBeNull()
   expect(within(row('调用权限')).queryByRole('status')).toBeNull()
 })
@@ -217,7 +217,7 @@ it('R6 Escape backs out of the 清除 asked in place, focus goes back to the ⋯
   expect(fake.calls.some(call => call.operation === 'clear-setting')).toBe(false)
 })
 
-it('R7 a text written says 已保存 on the line under 设置, which is quiet again, and the box keeps its place; a write the server finds unchanged says 没有变化 in that place; no notice box', async () => {
+it('R7 a text written puts the saved mark on the line under 设置, which is quiet again, and the box keeps its place; a write the server finds unchanged is the same mark; no notice box', async () => {
   const fake = await opened([ordinary('timezone', '时区', 'string')])
   const zone = within(row('时区'))
   const press = () => zone.getByRole('button', { name: '设置' }) as HTMLButtonElement
@@ -248,31 +248,58 @@ it('R7 a text written says 已保存 on the line under 设置, which is quiet ag
   fireEvent.click(press())
   const again = await answer(fake, 'set-setting', { outcome: 'no-change', body: {} })
   expect(again.body).toMatchObject({ value: { kind: 'ordinary', value: text('Asia/Seoul') } })
-  expect(within(beside()).getByRole('status').textContent).toBe('没有变化')
+  expect(within(beside()).getByRole('status').textContent).toBe('已保存')
   expect(row('时区').querySelector('[data-inline-notice]')).toBeNull()
 })
 
-it('R8 a switch shows the value in effect; flipped, 设置 writes it', async () => {
-  const fake = await opened([
-    ordinary('strict', '严格模式', 'boolean', {
-      default: { kind: 'set', value: { kind: 'boolean', value: true } },
-      effective: {
-        value: { kind: 'set', value: { kind: 'boolean', value: true } },
-        source: 'default',
-      },
-    }),
-  ])
+const strictOn = () =>
+  ordinary('strict', '严格模式', 'boolean', {
+    default: { kind: 'set', value: { kind: 'boolean', value: true } },
+    effective: {
+      value: { kind: 'set', value: { kind: 'boolean', value: true } },
+      source: 'default',
+    },
+  })
+
+it('R8 a switch shows the value in effect and writes when flipped, as a plugin’s does; there is no 设置', async () => {
+  const fake = await opened([strictOn()])
   const strict = within(row('严格模式'))
   expect(strict.getByRole('switch').getAttribute('aria-checked')).toBe('true')
   expect(row('严格模式').querySelector('.assets-setting-switch')?.textContent).toBe('开')
-  const set = strict.getByRole('button', { name: '设置' }) as HTMLButtonElement
-  expect(set.disabled).toBe(true)
+  expect(strict.queryByRole('button', { name: '设置' })).toBeNull()
   fireEvent.click(strict.getByRole('switch'))
-  fireEvent.click(set)
   const write = await fake.next('set-setting')
   expect(write.body).toMatchObject({
     value: { kind: 'ordinary', value: { kind: 'boolean', value: false } },
   })
+})
+
+it('R8b while the flip is out the switch shows the side sent and takes no other flip; refused, it goes back and says why', async () => {
+  const fake = await opened([strictOn()])
+  const toggle = () => within(row('严格模式')).getByRole('switch')
+  fireEvent.click(toggle())
+  await settle()
+  expect([toggle().getAttribute('aria-checked'), toggle().getAttribute('aria-busy')]).toEqual([
+    'false',
+    'true',
+  ])
+  fireEvent.click(toggle())
+  await settle()
+  expect(writes(fake)).toHaveLength(1)
+  await answer(fake, 'set-setting', { outcome: 'not-writable', body: { reason: 'out-of-bound' } })
+  expect(toggle().getAttribute('aria-checked')).toBe('true')
+  expect(within(row('严格模式')).getByRole('alert').textContent).toContain(
+    '这一档越过了上层允许的范围',
+  )
+})
+
+it('R8c a flip whose result is unknown stays on the side sent, with 再确认一次 under the row', async () => {
+  const fake = await opened([strictOn()])
+  fireEvent.click(within(row('严格模式')).getByRole('switch'))
+  await answer(fake, 'set-setting', { outcome: 'unknown' })
+  await answer(fake, 'set-setting', { outcome: 'uncertain' })
+  expect(within(row('严格模式')).getByRole('switch').getAttribute('aria-checked')).toBe('false')
+  expect(within(row('严格模式')).getByRole('button', { name: '再确认一次' })).toBeTruthy()
 })
 
 it('R9 the result is unknown: the control stays on the pick sent and the line under the row is neutral', async () => {
@@ -295,13 +322,13 @@ it('R10 read again after a conflict: the wait is where the source line was, not 
   )
 })
 
-it('R11 a secret: the state word of this layer at the control, the deployment layer in the line under it, no receipt once written', async () => {
+it('R11 a secret: unset here with the deployment one standing in, no word but the line under it says so; set, the state word; no receipt once written', async () => {
   const fake = await opened([
     secretView({ owner: OWNER, editable: { kind: 'yes' }, own: 'unset', official: 'available' }),
   ])
   const control = () => row('模型供应商的密钥').querySelector('.assets-setting-control')!
-  expect(control().querySelector('[data-state-word]')?.textContent).toBe('未配置')
-  expect(foot('模型供应商的密钥')).toBe('部署层：可用')
+  expect(control().querySelector('[data-state-word]')).toBeNull()
+  expect(foot('模型供应商的密钥')).toBe('没填时用部署配的')
   const secret = within(row('模型供应商的密钥'))
   fireEvent.change(secret.getByLabelText(/输入秘密/), { target: { value: 'k-1' } })
   fireEvent.click(secret.getByRole('button', { name: '设置' }))
@@ -351,13 +378,13 @@ it("R13 once a confirmed clear lands and the ⋯ goes, focus is on the row's con
   expect(document.activeElement).toBe(within(row('调用权限')).getByRole('radio', { name: '询问' }))
 })
 
-it('R-number a number item with no value has a number field and 设置, says 没有值 once, and writes what was typed as a number', async () => {
+it('R-number a number item with no value has an empty number field and 设置, says no 没有值, and writes what was typed as a number', async () => {
   const fake = await opened([ordinary('connect-timeout', '连接超时', 'integer')])
   const timeout = within(row('连接超时'))
   const field = timeout.getByRole('textbox', { name: '连接超时：填一个数' }) as HTMLInputElement
   expect(field.inputMode).toBe('decimal')
   const control = row('连接超时').querySelector<HTMLElement>('.assets-setting-control')!
-  expect(within(control).getAllByText('没有值')).toHaveLength(1)
+  expect(within(control).queryByText('没有值')).toBeNull()
   const press = () => timeout.getByRole('button', { name: '设置' }) as HTMLButtonElement
   fireEvent.change(field, { target: { value: 'abc' } })
   expect(press().disabled).toBe(true)
@@ -384,4 +411,44 @@ it('R14 while a write is out only 设置 waits: nothing in the row greys out, an
   fireEvent.click(press)
   await settle()
   expect(writes(fake)).toEqual([sent])
+})
+
+it('R-gate a gate read before it reads as a permission is not drawn: no raw value; once it is a permission it is the choice row', async () => {
+  const gateSchema = {
+    kind: 'object',
+    entries: [
+      { key: 'type', value: text('object') },
+      {
+        key: 'properties',
+        value: {
+          kind: 'object',
+          entries: [
+            { key: 'pick', value: typeSchema('string') },
+            { key: 'allowedSet', value: typeSchema('array') },
+          ],
+        },
+      },
+    ],
+  }
+  const raw = {
+    kind: 'object',
+    entries: [
+      { key: 'allowedSet', value: { kind: 'null' } },
+      { key: 'pick', value: text('ask') },
+    ],
+  }
+  await opened([
+    ordinary('gate', '调用权限', 'object', {
+      valueSchema: gateSchema,
+      default: { kind: 'set', value: raw },
+      effective: { value: { kind: 'set', value: raw }, source: 'default' },
+    }),
+    ordinary('timezone', '时区', 'string'),
+  ])
+  expect(screen.queryByRole('heading', { name: '调用权限' })).toBeNull()
+  expect(document.body.textContent).not.toContain('allowedSet')
+  expect(row('时区')).toBeTruthy()
+  cleanup()
+  await opened([permission()])
+  expect(checked('调用权限')).toEqual(['询问'])
 })

@@ -8,7 +8,7 @@ import { VIEW_MARK, viewOfQuery, type ViewAsked } from '../shared/view.ts'
 import { missingAtForwarding } from '../shared/wire.ts'
 import { assembly, ownerName, pageAssembly } from './assembly.tsx'
 import { connectPageBridge, httpChannel } from './bridge.ts'
-import { watchConnectivity } from './connectivity.ts'
+import { givenUpOver, watchConnectivity } from './connectivity.ts'
 import { keepBootTokens } from './shell/boot-tokens.ts'
 import { storedFacePreference } from './shell/face.ts'
 import { adoptChanges, tokenOf, tokensOf } from './shell/changes-sheet.ts'
@@ -175,7 +175,7 @@ async function main(): Promise<void> {
       <Shell
         appName="omne"
         state={state}
-        connectivity={watched}
+        connectivity={givenUpOver(watched, window.omneDesktop?.connection)}
         theme={{
           current: () => visual.getSnapshot().effective.theme,
           select: choice => theme.select(choice),
@@ -192,7 +192,12 @@ async function main(): Promise<void> {
     void tellPageVersion({
       signedIn: () => bridge.loginState.state() === 'signed-in',
       gate: text => gate(text),
-      told: state.told,
+      told: {
+        show: (owner, toast) => {
+          if (state.told.place() === 'home') state.told.show(owner, toast)
+        },
+        said: state.told.said,
+      },
       asking: state.pageAsk,
     })
   // The main process asks before it switches at idle: a turn running or words unsent keep the page as it is.

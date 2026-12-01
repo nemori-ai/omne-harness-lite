@@ -2,7 +2,6 @@ import type { CalendarProtocol } from '@omne-harness/calendar-protocol'
 import type { ClientOf } from '@omne-harness/sdk/core'
 import {
   Disclosure,
-  EmptyState,
   FactList,
   FactRow,
   LoadingState,
@@ -11,7 +10,6 @@ import {
   StatusPill,
   type StateLabel,
   ReadBlock,
-  AppointmentIcon,
 } from '@omne-harness/ui-kit'
 import type { JSX } from 'react'
 import type { Reading } from '../model/reading.ts'
@@ -28,17 +26,16 @@ export type SupplyHealth = Succeeded<'read-supply-health'>
 type Calendar = Calendars[number]
 type Health = SupplyHealth['calendars'][number]
 
-/** The one word at the row end: the most urgent standing, from the state word table; none when all is well. */
+/** The one word at the row end: the most urgent standing, from the state word table; none when all is well, and
+ * none while nothing has been checked yet. */
 function wordOf(item: Health): StateLabel | undefined {
   if (item.supply === 'failed') return 'failed'
   if (item.horizon === 'critical' || item.horizon === 'warning') return 'attention'
   if (item.supply === 'pending') return 'queued'
-  if (item.supply === 'unknown' || item.horizon === 'unknown') return 'unknown'
   return undefined
 }
 
 function hintOf(calendar: Calendar, item: Health | undefined): string {
-  const version = calendar.version ?? '没有可用的版本'
   const late =
     item !== undefined &&
     (item.horizon === 'warning' || item.horizon === 'critical') &&
@@ -46,8 +43,12 @@ function hintOf(calendar: Calendar, item: Health | undefined): string {
       ? `，还剩 ${item.remainingCoverageDays} 天`
       : ''
   const coverage =
-    calendar.coverageEnd === null ? '没有覆盖' : `覆盖到 ${calendar.coverageEnd}${late}`
-  return `${calendar.timezone} · ${version} · ${coverage}`
+    calendar.version === null
+      ? '没有可用的版本'
+      : calendar.coverageEnd === null
+        ? '还没有数据'
+        : `覆盖到 ${calendar.coverageEnd}${late}`
+  return `${calendar.timezone} · ${coverage}`
 }
 
 type Fact = readonly [term: string, value: string, original?: string]
@@ -67,7 +68,7 @@ export function sourceReason(reason: string | null): Readonly<{ text: string; or
   return { text: caught?.[1] ?? '取不到', original: reason }
 }
 
-/** Which sources failed and why, how many runs failed in a row, then the domain's own words. */
+/** Which sources failed and why, and how many runs failed in a row once that is more than one. */
 function factsOf(item: Health): readonly Fact[] {
   return [
     ...item.sources
@@ -80,10 +81,9 @@ function factsOf(item: Health): readonly Fact[] {
             : [source.source, said.text, said.original]
         return fact
       }),
-    ...(item.consecutiveFailures > 0
+    ...(item.consecutiveFailures > 1
       ? [['连续失败', `${item.consecutiveFailures} 次`] as const]
       : []),
-    ...item.reasons.map(reason => ['说明', reason] as const),
   ]
 }
 
@@ -143,8 +143,6 @@ export function ShippedCalendars({
   effective: string | undefined
   titleOf: (calendar: string) => string
 }>): JSX.Element {
-  if (calendars.length === 0)
-    return <EmptyState icon={AppointmentIcon} title="部署供应的日历会列在这里。" />
   const standing = new Map(
     health.kind === 'read' ? health.value.calendars.map(item => [item.calendar, item]) : [],
   )
@@ -163,7 +161,10 @@ export function ShippedCalendars({
       </div>
       {health.kind === 'reading' && <LoadingState label="读取中" />}
       {(health.kind === 'refused' || health.kind === 'unreadable') && (
-        <ReadBlock read={shown(health, () => '读不出供应健康。')} onRetry={rereadHealth} />
+        <ReadBlock
+          read={shown(health, () => '读不出各份日历的更新情况。')}
+          onRetry={rereadHealth}
+        />
       )}
     </div>
   )

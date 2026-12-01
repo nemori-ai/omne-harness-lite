@@ -63,8 +63,9 @@ describe('上传一份媒体', () => {
   it.each([
     ['begin-upload', { outcome: 'limited', body: { limit: 8 } }, '超过大小上限'],
     ['begin-upload', { outcome: 'unsupported', body: {} }, '这种类型的文件不收'],
-    ['begin-upload', { outcome: 'denied', body: {} }, '上传没有成功（denied）'],
-    ['append-upload-part', { outcome: 'conflict', body: { reason: 'other-bytes' } }, 'conflict'],
+    ['begin-upload', { outcome: 'denied', body: {} }, '没有权限，或登录已失效'],
+    ['begin-upload', { outcome: 'odd', body: {} }, '服务端没有收下这份文件'],
+    ['append-upload-part', { outcome: 'conflict', body: { reason: 'other-bytes' } }, '对不上'],
     ['commit-upload', { outcome: 'invalid', body: { reason: 'type-mismatch' } }, '内容不是'],
     ['commit-upload', { outcome: 'invalid', body: { reason: 'over-budget' } }, '解码'],
     ['commit-upload', { outcome: 'invalid', body: { reason: 'digest-mismatch' } }, '对不上'],
@@ -74,6 +75,7 @@ describe('上传一份媒体', () => {
     const outcome = await upload(media).done
     expect(outcome).toMatchObject({ kind: 'failed' })
     expect(outcome.kind === 'failed' && outcome.reason).toContain(reason)
+    expect(outcome.kind === 'failed' && outcome.reason).not.toMatch(/[a-z]/u)
     expect(media.operations().at(-1)).toBe(operation)
   })
 
@@ -106,7 +108,7 @@ describe('上传一份媒体', () => {
     for (let lost = 0; lost < 3; lost += 1)
       media.once('commit-upload', () => ({ outcome: 'unknown', body: {} }))
     const outcome = await upload(media).done
-    expect(outcome).toEqual({ kind: 'failed', reason: '上传的结果不知道，请去掉后重新附加' })
+    expect(outcome).toEqual({ kind: 'failed', reason: '不知道传上去没有', again: true })
     expect(media.operations().filter(name => name === 'query-upload')).toHaveLength(2)
   })
 
@@ -115,7 +117,11 @@ describe('上传一份媒体', () => {
     media.once('append-upload-part', () => {
       throw new Error('offline')
     })
-    expect(await upload(media).done).toEqual({ kind: 'failed', reason: '连不上服务，没有传完' })
+    expect(await upload(media).done).toEqual({
+      kind: 'failed',
+      reason: '连不上服务，没有传完',
+      again: true,
+    })
   })
 
   it('中途取消：下一片不再发出', async () => {
@@ -162,7 +168,7 @@ describe('读回一份媒体', () => {
     const read = () => readWhole({ client: media.client, tenant: TENANT, ref, target: null })
     expect(await read()).toEqual({ kind: 'unreadable', reason: '这份内容不在了' })
     media.once('read-media-page', () => ({ outcome: 'limited', body: {} }))
-    expect(await read()).toEqual({ kind: 'unreadable', reason: '读不出来（limited）' })
+    expect(await read()).toEqual({ kind: 'unreadable', reason: '服务端没有给出内容' })
     media.once('read-media-page', () => {
       throw new Error('offline')
     })
@@ -201,14 +207,30 @@ describe('服务端说的序号与这边对不上时', () => {
   })
 
   it.each([
-    ['别的无效原因', { outcome: 'invalid', body: { reason: 'beyond-declared', nextSequence: 0 } }],
-    ['不是无效的答复', { outcome: 'conflict', body: { reason: 'gap', nextSequence: 0 } }],
-    ['序号不是数', { outcome: 'invalid', body: { reason: 'gap', nextSequence: '0' } }],
-    ['提交才有的原因', { outcome: 'invalid', body: { reason: 'incomplete', nextSequence: 0 } }],
-  ] as const)('追加答%s时不接着传，停下', async (_, answer) => {
+    [
+      '别的无效原因',
+      { outcome: 'invalid', body: { reason: 'beyond-declared', nextSequence: 0 } },
+      '传到的内容与原件对不上',
+    ],
+    [
+      '不是无效的答复',
+      { outcome: 'conflict', body: { reason: 'gap', nextSequence: 0 } },
+      '服务端没有收下这份文件',
+    ],
+    [
+      '序号不是数',
+      { outcome: 'invalid', body: { reason: 'gap', nextSequence: '0' } },
+      '服务端没有收下这份文件',
+    ],
+    [
+      '提交才有的原因',
+      { outcome: 'invalid', body: { reason: 'incomplete', nextSequence: 0 } },
+      '服务端没有收下这份文件',
+    ],
+  ] as const)('追加答%s时不接着传，停下，说一句人话', async (_, answer, said) => {
     const media = fakeMedia(4)
     media.once('append-upload-part', () => answer)
-    expect(await failedWith(media)).toBe(`上传没有成功（${answer.outcome}）`)
+    expect(await failedWith(media)).toBe(said)
     expect(media.operations()).toEqual(['begin-upload', 'append-upload-part'])
   })
 
@@ -242,7 +264,11 @@ describe('答复没到之后去问', () => {
     media.once('begin-upload', () => {
       throw new Error('offline')
     })
-    expect(await upload(media).done).toEqual({ kind: 'failed', reason: '连不上服务，没有传完' })
+    expect(await upload(media).done).toEqual({
+      kind: 'failed',
+      reason: '连不上服务，没有传完',
+      again: true,
+    })
     expect(media.operations()).toEqual(['begin-upload'])
   })
 
@@ -252,7 +278,8 @@ describe('答复没到之后去问', () => {
     media.once('query-upload', () => ({ outcome: 'not-found', body: {} }))
     expect(await upload(media).done).toEqual({
       kind: 'failed',
-      reason: '上传没有成功（not-found）',
+      reason: '这次上传在服务端已经不在了',
+      again: true,
     })
   })
 
@@ -262,6 +289,10 @@ describe('答复没到之后去问', () => {
     media.once('query-upload', () => {
       throw new Error('offline')
     })
-    expect(await upload(media).done).toEqual({ kind: 'failed', reason: '连不上服务，没有传完' })
+    expect(await upload(media).done).toEqual({
+      kind: 'failed',
+      reason: '连不上服务，没有传完',
+      again: true,
+    })
   })
 })

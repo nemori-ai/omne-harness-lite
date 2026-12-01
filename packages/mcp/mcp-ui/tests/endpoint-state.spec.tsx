@@ -29,9 +29,10 @@ function shownWith(status: McpStatus | null) {
 
 const section = () => screen.getByRole('region', { name: 'context7' })
 
-it('E1 under the name, one status line: connected or not, with the reason the endpoint gave', async () => {
+it('E1 under the name, one status line: nothing while it is connected, else the reason the endpoint gave', async () => {
   shownWith(fakeStatus(answered(stood(), [])).status)
-  expect(await screen.findByText('已连上')).toBeTruthy()
+  expect(await screen.findByText('这个接入点没有动作。')).toBeTruthy()
+  expect(section().querySelector('[data-omne-part="mcp.endpoint.status"]')?.textContent).toBe('')
   expect(
     section().querySelector('.mcp-endpoint-head + [data-omne-part="mcp.endpoint.status"]'),
   ).not.toBeNull()
@@ -40,7 +41,7 @@ it('E1 under the name, one status line: connected or not, with the reason the en
     connection: { state: 'lost', reason: 'the endpoint could not be reached' },
   })
   shownWith(fakeStatus(answered(lost, null)).status)
-  expect(await screen.findByText('连不上：连不上它的地址')).toBeTruthy()
+  expect(await screen.findByText('连不上：它的地址打不开')).toBeTruthy()
   fireEvent.click(within(section()).getByRole('button', { name: '详情' }))
   expect(await screen.findByText('the endpoint could not be reached')).toBeTruthy()
   cleanup()
@@ -53,7 +54,7 @@ it('E1 under the name, one status line: connected or not, with the reason the en
     connection: { state: 'degraded', reason: 'the actions of the endpoint could not be listed' },
   })
   shownWith(fakeStatus(answered(degraded, null)).status)
-  expect(await screen.findByText('已连上，动作取不全：动作清单没取全')).toBeTruthy()
+  expect(await screen.findByText('动作取不全：对方没有列出动作')).toBeTruthy()
 })
 
 it('E8 while the endpoint is read, the status line says so through the loading part', () => {
@@ -79,10 +80,10 @@ it('E9 another tenant: an answer for the one before, coming late, does not take 
   const other = TENANT.replace('acc_00000000000000000000000001', 'acc_00000000000000000000000002')
   const view = render(<McpPage governance={fake.governance} tenant={TENANT} status={status} />)
   view.rerender(<McpPage governance={fake.governance} tenant={other} status={status} />)
-  expect(await screen.findByText('已连上')).toBeTruthy()
+  expect(await screen.findByText('这个接入点没有动作。')).toBeTruthy()
   const gone = stood({ connection: { state: 'lost', reason: 'the endpoint could not be reached' } })
   await act(async () => late(answered(gone, null)))
-  expect(screen.getByText('已连上')).toBeTruthy()
+  expect(section().querySelector('[data-omne-part="mcp.endpoint.status"]')?.textContent).toBe('')
   expect(screen.queryByText(/连不上/)).toBeNull()
 })
 
@@ -115,15 +116,16 @@ it('C406 the status line says how many skills the endpoint brings, and how many 
   shownWith(
     fakeStatus(answered(stood({ skills: { kind: 'acquired', taken: 3, refused: 1 } }), [])).status,
   )
-  expect(await screen.findByText('已连上；带 3 个技能（1 个没收）')).toBeTruthy()
+  expect(await screen.findByText('带 3 个技能（1 个没装上）')).toBeTruthy()
   cleanup()
   shownWith(
     fakeStatus(answered(stood({ skills: { kind: 'acquired', taken: 2, refused: 0 } }), [])).status,
   )
-  expect(await screen.findByText('已连上；带 2 个技能')).toBeTruthy()
+  expect(await screen.findByText('带 2 个技能')).toBeTruthy()
   cleanup()
   shownWith(fakeStatus(answered(stood({ skills: { kind: 'not-offered' } }), [])).status)
-  expect(await screen.findByText('已连上')).toBeTruthy()
+  expect(await screen.findByText('这个接入点没有动作。')).toBeTruthy()
+  expect(section().querySelector('[data-omne-part="mcp.endpoint.status"]')?.textContent).toBe('')
 })
 
 it('E2 it cannot be used: the status line says why, the credential that is missing too', async () => {
@@ -136,7 +138,7 @@ it('E2 it cannot be used: the status line says why, the credential that is missi
   expect(await screen.findByText('还没连过；凭据没配；不能用：这个接入点禁用了')).toBeTruthy()
   cleanup()
   shownWith(fakeStatus(answered(stood({ credential: 'invalid' }), [])).status)
-  expect(await screen.findByText('已连上；凭据的配值不对')).toBeTruthy()
+  expect(await screen.findByText('凭据的配值不对')).toBeTruthy()
 })
 
 it('E2b a credential the endpoint rejected: the status line says so and where to change it (C101)', async () => {
@@ -358,7 +360,7 @@ it('E18 a tenant text the page cannot read opens no observation; a client withou
     cleanup()
     const timers = vi.getTimerCount()
     shownWith(fakeStatus(answered(stood(), [])).status)
-    expect(await screen.findByText('已连上')).toBeTruthy()
+    expect(await screen.findByText('这个接入点没有动作。')).toBeTruthy()
     expect(vi.getTimerCount()).toBe(timers)
   }))
 
@@ -437,11 +439,12 @@ it('E21 a connected OAuth endpoint and a static one show no address to come back
       ),
     ).status,
   )
-  expect(await screen.findByText('已经经 OAuth 连上。')).toBeTruthy()
+  expect(await screen.findByText(/动作清单还没取得/u)).toBeTruthy()
+  expect(screen.queryByText('已经经 OAuth 连上。')).toBeNull()
   expect(screen.queryByText('http://127.0.0.1:7861/callback')).toBeNull()
 })
 
-it('E19 a grant that wants a new connection offers 重新连接, one that is there offers 断开, a static endpoint shows neither (C204, C206)', async () => {
+it('E19 a grant that wants a new connection offers 重新连接, one that is there offers 断开 behind ⋯, a static endpoint shows neither (C204, C206)', async () => {
   const again = fakeStatus(
     answered(
       stood({ credential: 'present', credentialState: 'reconnect-required', connect: 'available' }),
@@ -472,15 +475,16 @@ it('E19 a grant that wants a new connection offers 重新连接, one that is the
       return Promise.resolve({ outcome: 'succeeded', body: { disconnected: 'disconnected' } })
     },
   })
-  expect(await screen.findByText('已经经 OAuth 连上。')).toBeTruthy()
-  fireEvent.click(screen.getByRole('button', { name: '断开' }))
+  const more = await within(section()).findByRole('button', { name: '更多' })
+  fireEvent.pointerDown(more, { button: 0, ctrlKey: false })
+  fireEvent.click(await screen.findByRole('menuitem', { name: '断开' }))
   expect(await screen.findByText('这个接入点要先经 OAuth 连上。')).toBeTruthy()
   expect(ended).toEqual(['context7'])
   cleanup()
   shownWith(
     fakeStatus(answered(stood({ credential: 'present', credentialState: 'present' }), null)).status,
   )
-  expect(await screen.findByText('已连上')).toBeTruthy()
+  expect(await screen.findByText(/动作清单还没取得/u)).toBeTruthy()
   expect(section().querySelector('[data-omne-part="mcp.endpoint.connect"]')).toBeNull()
 })
 
@@ -554,7 +558,9 @@ it('E24 a disconnect that does not take says so in red with 重试; an unknown o
       return answers.shift() as never
     },
   })
-  fireEvent.click(await screen.findByRole('button', { name: '断开' }))
+  const more = await within(section()).findByRole('button', { name: '更多' })
+  fireEvent.pointerDown(more, { button: 0, ctrlKey: false })
+  fireEvent.click(await screen.findByRole('menuitem', { name: '断开' }))
   const failed = await screen.findByText('没有断开，稍后再试。')
   expect(failed.closest<HTMLElement>('[data-inline-notice]')?.dataset['tone']).toBe('danger')
   fireEvent.click(screen.getByRole('button', { name: '重试' }))

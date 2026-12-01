@@ -70,7 +70,11 @@ async function picked(ceiling: typeof HOUR | null, ref = 's-1'): Promise<Fake> {
 
 const section = () =>
   document.querySelector<HTMLElement>('[data-omne-part="notification.preferences.ceiling"]')
-const now = () => section()!.querySelector('.notification-ceiling-now')?.textContent
+/** The ceiling as the form shows it: the switch, then the two fields while it is on. */
+const now = () =>
+  toggle().getAttribute('aria-checked') === 'true'
+    ? `每 ${field('notification-ceiling-window').value} 分钟至多叫醒 ${field('notification-ceiling-max').value} 次`
+    : '没有上界'
 const form = () => section()!.querySelector('fieldset')!
 const alerts = () =>
   within(section()!)
@@ -157,7 +161,7 @@ describe('the wake ceiling of an entrusted agent', () => {
   it.each([
     [
       { outcome: 'invalid', body: { reason: 'bound-shorter', why: 'daily' } },
-      ['这个 agent 的策略里「daily」的提醒上界比这个窗口短，先改它的策略或把窗口放短'],
+      ['这个 agent 的「daily」最多等的时间比这里的时段短，先改它的提醒方式或把时段放短'],
     ],
     [{ outcome: 'denied' }, [TEXTS.denied]],
   ])('a failed write says why in the section and the value goes back', async (answer, said) => {

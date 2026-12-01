@@ -106,6 +106,18 @@ export abstract class CanvasChangesService extends Service implements CanvasChan
 }
 export const canvasChangesKey = CanvasChangesService.provide
 
+/** @owner packages/canvas/canvas-cordis-contract */
+export abstract class CanvasPileEventsService extends Service {
+  static readonly provide = 'canvasPileEvents'
+
+  constructor(ctx: Context) {
+    super(ctx, CanvasPileEventsService.provide)
+  }
+
+  abstract readonly drain: (tenant: TenantId) => Promise<void>
+}
+export const canvasPileEventsKey = CanvasPileEventsService.provide
+
 /** How a place holds the batch of a declaration: entered while the batch is not leaving, left once. */
 type Hold = Readonly<{ enter(): boolean; exit(): void }>
 const HOLD = Symbol('canvas.kinds hold')
@@ -244,5 +256,6 @@ declare module '@deepseek-ai/cordis' {
   interface Context {
     canvas: CanvasService
     canvasChanges: CanvasChangesService
+    canvasPileEvents: CanvasPileEventsService
   }
 }

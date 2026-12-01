@@ -205,7 +205,7 @@ describe('对话的条目', () => {
     expect(items.map(item => (item.kind === 'marker' ? item.label : item.kind))).toEqual([
       '新的一轮开始',
       '前面的对话已压缩',
-      '这一轮已完成',
+      '',
     ])
   })
   it('V6b 冻结与在等定义画成给人看的标记；照原来的定义开始不说；缺了要写的字画成占位', () => {

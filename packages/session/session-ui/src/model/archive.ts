@@ -1,6 +1,7 @@
 import { readTenantText } from '@omne-harness/public-contract'
 import type { ClientOf } from '@omne-harness/sdk/core'
 import type { SessionProtocol } from '@omne-harness/session-protocol'
+import { refused, TENANT_UNREAD } from './notices.ts'
 import { notSent } from './session-driver.ts'
 import type { ListPage } from './session-list.ts'
 
@@ -28,21 +29,20 @@ const BY: Readonly<Record<NonNullable<ArchivedItem['archivedBy']>, string | null
 export const archivedByText = (item: ArchivedItem): string | null =>
   item.archivedBy === null ? '归档方式不明' : BY[item.archivedBy]
 
-// What was withdrawn is said as withdrawn: a call asked to stop is not one proven stopped (C28).
-export function archiveText(answer: Answer<'archive-session'>): string {
-  if (answer.outcome !== 'succeeded') return `归档没有完成：${answer.outcome}`
-  if (answer.body.kind === 'already-archived') return '它已经归档了'
+// Only what an archive withdrew is told, as withdrawn: a call asked to stop is not one proven stopped (C28).
+export function archiveText(answer: Answer<'archive-session'>): string | null {
+  if (answer.outcome !== 'succeeded') return refused(answer.outcome, '归档没有完成：').text
+  if (answer.body.kind === 'already-archived') return null
   const { runs, backgroundCalls } = answer.body
   const parts = [
-    ...(runs === 0 ? [] : [`收起 ${runs} 轮`]),
-    ...(backgroundCalls === 0 ? [] : [`撤回 ${backgroundCalls} 项后台调用`]),
+    ...(runs === 0 ? [] : [`收起了 ${runs} 轮`]),
+    ...(backgroundCalls === 0 ? [] : [`撤回了 ${backgroundCalls} 项后台调用`]),
   ]
-  return parts.length === 0 ? '已归档' : `已归档；${parts.join('，')}`
+  return parts.length === 0 ? null : `归档时${parts.join('，')}`
 }
 
-export function unarchiveText(answer: Answer<'unarchive-session'>): string {
-  if (answer.outcome !== 'succeeded') return `撤销归档没有完成：${answer.outcome}`
-  return answer.body.kind === 'unarchived' ? '已撤销归档' : '它没有归档'
+export function unarchiveText(answer: Answer<'unarchive-session'>): string | null {
+  return answer.outcome === 'succeeded' ? null : refused(answer.outcome, '撤销归档没有完成：').text
 }
 
 type Entry = { view: ArchivedView; answered: Map<string, boolean>; listeners: Set<() => void> }
@@ -58,7 +58,7 @@ export type ArchivedRows = Readonly<{
 export type ArchivedStanding = Readonly<{
   subscribe: (tenant: string, listener: () => void) => () => void
   read: (tenant: string, session: string) => boolean
-  restore: (tenant: string, session: string) => Promise<string>
+  restore: (tenant: string, session: string) => Promise<string | null>
   recheck: (tenant: string, after: ListPage) => void
 }>
 
@@ -129,9 +129,9 @@ export class ArchiveStore {
     for (const listener of entry.listeners) listener()
   }
 
-  async archive(tenant: string, session: string): Promise<string> {
+  async archive(tenant: string, session: string): Promise<string | null> {
     const owner = readTenantText(tenant)
-    if (owner === undefined) return '归档没有送达：租户读不懂'
+    if (owner === undefined) return `归档没有送达：${TENANT_UNREAD}`
     const controlId = crypto.randomUUID()
     const answer = await notSent(() =>
       this.client['archive-session']({ tenant: owner, session, controlId }),
@@ -141,9 +141,9 @@ export class ArchiveStore {
     return archiveText(answer)
   }
 
-  async unarchive(tenant: string, session: string): Promise<string> {
+  async unarchive(tenant: string, session: string): Promise<string | null> {
     const owner = readTenantText(tenant)
-    if (owner === undefined) return '撤销归档没有送达：租户读不懂'
+    if (owner === undefined) return `撤销归档没有送达：${TENANT_UNREAD}`
     const controlId = crypto.randomUUID()
     const answer = await notSent(() =>
       this.client['unarchive-session']({ tenant: owner, session, controlId }),

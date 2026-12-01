@@ -299,6 +299,34 @@ describe('tool result round', () => {
     })
   })
 
+  it.each([
+    [{ kind: 'failed', cause: 'executor', diagnostic: 'rejected reason=over-budget' }, 'failed'],
+    [{ kind: 'unavailable', reason: 'gone' }, 'failed'],
+    [{ kind: 'no-response', wait: 'wait-1', reason: 'closed' }, 'failed'],
+    [{ kind: 'interrupted', cause: { kind: 'foreground-limit' } }, 'stopped'],
+  ] as const)('writes a %o ending after the result, named %s', async (terminal, ending) => {
+    const assembly = await toolAssembly()
+    acceptEach(assembly)
+    ok(await invoke(assembly))
+    await deliverToolSuggestion(assembly)
+    const [pending] = await associatedTools(assembly, 1)
+    if (pending === undefined) throw new Error('no associated Tool call')
+    const content = [textBlock('rejected reason=over-budget', 'blk_refused')]
+    const delivery = toolDelivery(pending, { name: 'one', content, terminal: terminal as never })
+    expect(await pushToolResult(toolReceiver(assembly), delivery)).toHaveProperty('ok')
+    await secondModelCall(assembly)
+    const [message] = toolMessages(await events(assembly))
+    expect(message?.blocks).toEqual([
+      expect.objectContaining({ kind: 'tool_result', callId: 'tool-call-1' }),
+      expect.objectContaining({ kind: 'text', text: 'rejected reason=over-budget' }),
+      expect.objectContaining({
+        kind: 'text',
+        id: expect.stringMatching(new RegExp(`/${ending}$`)),
+        visibility: { toHuman: true, toModel: true },
+      }),
+    ])
+  })
+
   it('runs concurrent calls in independent slots and admits their messages in action order', async () => {
     const assembly = await toolAssembly({ toolConcurrency: 2 })
     acceptEach(assembly)

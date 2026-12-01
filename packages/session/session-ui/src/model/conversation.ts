@@ -8,7 +8,7 @@ import {
 import { deliveredFiles } from './file-preview.ts'
 import { compareDecimal, isRecord, listOf, plainOfTree, textOf, type Plain } from './plain.ts'
 
-export type CallOutcome = 'returned' | 'denied' | 'background' | 'ended' | 'cancelled'
+export type CallOutcome = 'returned' | 'failed' | 'denied' | 'background' | 'ended' | 'cancelled'
 
 export type ToolResultView = Readonly<{ parts: readonly Part[]; outcome: CallOutcome }>
 
@@ -64,18 +64,13 @@ type PartFrom = (block: Block, key: string, kind: string, message: string | null
 /** Where a block that is not words stands: its message, its own id, and the block as read. */
 export type BlockSource = Readonly<{ message: string; block: string; content: Plain }>
 
-function mediaTypeOf(block: Block): string | undefined {
-  const ref = block['ref']
-  return textOf(block['mediaType']) ?? (isRecord(ref) ? textOf(ref['mediaType']) : undefined)
-}
-
 const media: PartFrom = (block, key, kind, message) => {
   const id = textOf(block['id'])
   return {
     kind: 'media',
     key,
     media: kind,
-    detail: textOf(block['transcript']) ?? mediaTypeOf(block) ?? '',
+    detail: textOf(block['transcript']) ?? '',
     source: message === null || id === undefined ? null : { message, block: id, content: block },
   }
 }
@@ -129,6 +124,8 @@ function argumentsOf(value: Plain): Plain {
 }
 
 const NOTICE_OUTCOME: ReadonlyMap<string, CallOutcome> = new Map([
+  ['failed', 'failed'],
+  ['stopped', 'cancelled'],
   ['denied', 'denied'],
   ['placeholder', 'background'],
   ['run-ended', 'ended'],
@@ -233,19 +230,13 @@ function liveParts(blocks: readonly LiveBlock[], prefix = 'live'): Part[] {
   })
 }
 
-const TERMINAL: Readonly<Record<string, string>> = {
-  completed: '这一轮已完成',
-  failed: '这一轮失败了',
-  cancelled: '这一轮已取消',
-}
-
 function terminalMarker(entry: HistoryEntry): Item {
   const terminal = terminalOf(entry)
   const outcome = terminal?.outcome ?? ''
   return {
     kind: 'marker',
     key: entry.entryId,
-    label: TERMINAL[outcome] ?? '这一轮已结束',
+    label: outcome === 'failed' ? '这一轮失败了' : '',
     failedRun: outcome === 'failed' ? (terminal?.run ?? null) : null,
     ...(terminal?.run == null ? {} : { run: terminal.run }),
   }
@@ -535,17 +526,20 @@ export function callStanding(part: ToolCallView): CallStanding {
   return part.ended ? 'no-result' : 'working'
 }
 
-const SUBJECT_STATE: Readonly<Record<CallStanding, 'working' | 'completed' | 'no-result'>> = {
+type SubjectState = 'working' | 'completed' | 'failed' | 'no-result'
+
+const SUBJECT_STATE: Readonly<Record<CallStanding, SubjectState>> = {
   working: 'working',
   background: 'working',
   returned: 'completed',
+  failed: 'failed',
   denied: 'no-result',
   ended: 'no-result',
   cancelled: 'no-result',
   'no-result': 'no-result',
 }
 
-export function toolCallState(part: ToolCallView): 'working' | 'completed' | 'no-result' {
+export function toolCallState(part: ToolCallView): SubjectState {
   return SUBJECT_STATE[callStanding(part)]
 }
 

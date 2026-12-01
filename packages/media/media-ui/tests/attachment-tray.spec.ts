@@ -216,13 +216,54 @@ describe('附件区的边角', () => {
     expect(offers.every(offer => !offer.ready)).toBe(true)
   })
 
+  it('上传没有传完（连不上）：写明并可重试；重试换一个上传名重传同一份字节，传完交回引用', async () => {
+    const media = fakeMedia(2)
+    const { tray, last } = trayOver(media)
+    media.once('append-upload-part', () => {
+      throw new Error('offline')
+    })
+    tray.add([A])
+    await settled()
+    expect(tray.read()[0]?.state).toEqual({
+      kind: 'failed',
+      reason: '连不上服务，没有传完',
+      again: true,
+    })
+    expect(statusOf(tray.read()[0]!)).toBe('连不上服务，没有传完')
+    tray.retry(tray.read()[0]!.id)
+    expect(tray.read()[0]?.state).toEqual({ kind: 'uploading', sent: 0 })
+    await settled()
+    expect(tray.read()[0]?.state.kind).toBe('ready')
+    expect(statusOf(tray.read()[0]!)).toBeNull()
+    const begun = media.calls.filter(call => call.operation === 'begin-upload')
+    expect(begun.map(call => call.body['upload'])).toEqual(['id-1', 'id-2'])
+    expect(last()).toMatchObject({ attachments: [{ kind: 'image' }], ready: true })
+  })
+
+  it('服务端拒收的上传不能重试：同一份字节再传还是被拒', async () => {
+    const media = fakeMedia(2)
+    const { tray } = trayOver(media)
+    media.once('begin-upload', () => ({ outcome: 'limited', body: {} }))
+    tray.add([A])
+    await settled()
+    expect(tray.read()[0]?.state).toEqual({ kind: 'failed', reason: '超过大小上限' })
+    const calls = media.calls.length
+    tray.retry(tray.read()[0]!.id)
+    await settled()
+    expect(media.calls).toHaveLength(calls)
+  })
+
   it('文件读不出来：这一份失败并写明，什么都不上传', async () => {
     const media = fakeMedia(2)
     const { tray } = trayOver(media)
     const unreadable: PickedFile = { ...A, read: () => Promise.reject(new Error('gone')) }
     tray.add([unreadable])
     await settled()
-    expect(tray.read()[0]?.state).toEqual({ kind: 'failed', reason: '这个文件读不出来' })
+    expect(tray.read()[0]?.state).toEqual({
+      kind: 'failed',
+      reason: '这个文件读不出来',
+      again: true,
+    })
     expect(media.calls).toEqual([])
   })
 
@@ -304,7 +345,7 @@ describe('附件的预处理', () => {
     })
   })
 
-  it('转不出且服务端说了原因：附件条照实说读不出与原因；没说原因的照旧', async () => {
+  it('转不出：附件条说读不出文字，服务端说了原因的带上原因', async () => {
     const media = fakeMedia(4)
     for (const reason of ['encrypted', 'damaged', 'no-text'] as const)
       media.once('prepare-media', done({ outcome: 'inconvertible', definition, engine, reason }))
@@ -315,10 +356,10 @@ describe('附件的预处理', () => {
       await settled()
     }
     expect(tray.read().map(statusOf)).toEqual([
-      '已附上，读不出：文件加密了',
-      '已附上，读不出：文件损坏了',
-      '已附上，里面没有能提取的文字（例如扫描件）',
-      '已备好，没有可转出的文字',
+      '读不出文字：文件加密了',
+      '读不出文字：文件损坏了',
+      '读不出文字：里面没有能提取的文字（例如扫描件）',
+      '读不出文字',
     ])
     expect(last()).toMatchObject({ ready: true })
   })

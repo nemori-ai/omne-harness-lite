@@ -42,12 +42,6 @@ function Row(
           <p className="notification-meta">
             {source === undefined ? null : `${source} · `}
             <Ago at={encodeInstant(item.since)} />
-            {item.locator === null || go !== undefined ? null : (
-              <>
-                {' · '}
-                {item.locator.kind} <code className="notification-code">{item.locator.ref}</code>
-              </>
-            )}
           </p>
         </div>
       </div>
@@ -74,7 +68,7 @@ export function StandingSection(props: StandingSectionProps): JSX.Element | null
           role="status"
           action={{ label: '重试', icon: RetryIcon, onClick: driver.read }}
         >
-          <p>还开着的事现在读不出。</p>
+          <p>要你处理的事现在读不出。</p>
         </InlineNotice>
       </section>
     )

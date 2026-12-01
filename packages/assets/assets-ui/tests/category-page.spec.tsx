@@ -190,7 +190,7 @@ it('P5 结果未知：不发新的一次，原样再送同一次认回；认回�
   expect(again.options).toEqual(first.options)
   again.answer({ outcome: 'uncertain' })
   await settle()
-  expect(screen.getByText(/结果仍未知/)).toBeTruthy()
+  expect(screen.getByText(/还是不知道存上没有/)).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: '再确认一次' }))
   const third = await answer(fake, 'set-setting', { outcome: 'succeeded', body: { revision: '2' } })
   expect(third.body).toEqual(first.body)
@@ -213,7 +213,7 @@ it('P6b 设置与资产两张列表都不全：只说一次「列表不全」', 
     body: { items: [permissionView()], next: null, completeness: 'partial' },
   })
   await settle()
-  expect(screen.getAllByText(/列表不全/)).toHaveLength(1)
+  expect(screen.getAllByText(/列表可能不全/)).toHaveLength(1)
 })
 
 it('P6 列表读失败如实显示并给「重试」', async () => {
@@ -228,7 +228,7 @@ it('P6 列表读失败如实显示并给「重试」', async () => {
   })
   await openListed()
   expect(screen.getByRole('heading', { name: '调用权限' })).toBeTruthy()
-  expect(screen.getByText(/列表不全/)).toBeTruthy()
+  expect(screen.getByText(/列表可能不全/)).toBeTruthy()
 })
 
 it('P7 租户读不懂时不发任何调用', () => {
@@ -237,7 +237,7 @@ it('P7 租户读不懂时不发任何调用', () => {
     <AssetsPage governance={createGovernance({ client: fake.client })} tenant="not-a-tenant" />,
   )
   expect(screen.getByRole('heading', { name: '资产' })).toBeTruthy()
-  expect(screen.getByRole('alert').textContent).toContain('租户读不懂')
+  expect(screen.getByRole('alert').textContent).toContain('认不出现在登录的是谁')
   expect(fake.calls).toHaveLength(0)
 })
 
@@ -399,7 +399,7 @@ it('S5 结果未知：原文不留，不重发；点「再确认一次」只重�
   fireEvent.change(secretInput(), { target: { value: SENTINEL } })
   fireEvent.click(screen.getByRole('button', { name: '设置' }))
   await answer(fake, 'set-setting', { outcome: 'unknown' })
-  expect(screen.getByRole('status').textContent).toContain('结果未知')
+  expect(screen.getByRole('status').textContent).toContain('不知道存上没有')
   expect(pageText()).not.toContain(SENTINEL)
   fireEvent.click(screen.getByRole('button', { name: '再确认一次' }))
   await settle()
@@ -409,7 +409,7 @@ it('S5 结果未知：原文不留，不重发；点「再确认一次」只重�
   })
   expect(fake.calls.filter(call => call.operation === 'set-setting')).toHaveLength(1)
   expect(screen.getByText('这一层的秘密').nextElementSibling?.textContent).toBe('可用')
-  expect(screen.getByRole('status').textContent).toContain('结果未知')
+  expect(screen.getByRole('status').textContent).toContain('不知道存上没有')
 })
 
 it('S6 清除：带修订号；有这一层的秘密才在 ⋯ 里', async () => {

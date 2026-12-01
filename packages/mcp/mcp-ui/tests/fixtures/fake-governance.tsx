@@ -68,11 +68,14 @@ export function fakeGovernance(initial: McpSnapshot): FakeGovernance {
     read: () => void calls.push('read'),
     setValue: (key, value) => void calls.push(`setValue ${key} ${value.kind}:${value.value}`),
     setSecret: key => void calls.push(`setSecret ${key}`),
-    createFromData: (name, body) =>
-      void calls.push(
+    createFromData: (name, body, options) => {
+      calls.push(
         `create ${name} ${body.entries.map(entry => `${entry.key}=${entry.value.value}`).join(',')}`,
-      ),
+      )
+      if (options.steps) calls.push(`steps ${name}`)
+    },
     confirmCreate: () => void calls.push('confirmCreate'),
+    finishCreate: () => void calls.push('finishCreate'),
     setEnabled: (name, enabled) => void calls.push(`setEnabled ${name} ${String(enabled)}`),
     remove: name => void calls.push(`remove ${name}`),
     confirmAsset: name => void calls.push(`confirmAsset ${name}`),

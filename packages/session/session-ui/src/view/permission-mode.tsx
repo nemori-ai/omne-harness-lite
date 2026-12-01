@@ -21,6 +21,7 @@ import {
   useSaidOnce,
 } from './heading-fold.tsx'
 import { sessionHeaderPermission } from '../parts.ts'
+import { outcomeSentence } from '../model/notices.ts'
 
 type Props = Readonly<{ store: PermissionModeStore; tenant: string; session: string }>
 
@@ -54,7 +55,7 @@ export function PermissionModeAction({ store, tenant, session }: Props) {
   const opening = useHeadingOpening(FOLD_RANK.mode)
   if (view.kind === 'unread') return null
   if (view.kind === 'unreadable') {
-    const reason = `权限处理读不到：${view.reason}`
+    const reason = `权限处理读不到：${outcomeSentence(view.reason)}`
     return (
       <HeadingChoice
         rank={FOLD_RANK.mode}

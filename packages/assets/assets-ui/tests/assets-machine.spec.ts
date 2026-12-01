@@ -6,6 +6,8 @@ import {
   type AssetsState,
   type Described,
 } from '../src/model/assets-machine.ts'
+import { snapshotOf } from '../src/model/governance.ts'
+import type { State } from '../src/model/settings-machine.ts'
 
 const ROW = {
   category: 'skill',
@@ -122,7 +124,7 @@ describe('reading the list', () => {
     })
     expect(failed.state.list).toEqual({
       kind: 'failed',
-      notice: { kind: 'refused', text: '服务端暂时读不出需要的依据，稍后再试。' },
+      notice: { kind: 'refused', text: '暂时读不到需要的信息，稍后再试。' },
     })
   })
 })
@@ -205,19 +207,14 @@ describe('the action slot of one asset', () => {
   })
 
   it.each([
-    ['succeeded', { outcome: 'succeeded', body: {} }, { kind: 'done', text: '已禁用。' }, true],
-    [
-      'no-change',
-      { outcome: 'no-change', body: {} },
-      { kind: 'done', text: '没有变化：已经是这个状态。' },
-      true,
-    ],
+    ['succeeded', { outcome: 'succeeded', body: {} }, { kind: 'done' }, true],
+    ['no-change', { outcome: 'no-change', body: {} }, { kind: 'done' }, true],
     [
       'not-writable official',
       { outcome: 'not-writable', body: { reason: 'official' } },
       {
         kind: 'refused',
-        notice: { kind: 'refused', text: '这一份是部署装的官方资产，不能禁用或移除。' },
+        notice: { kind: 'refused', text: '这一份是官方的，不能禁用或移除。' },
       },
       false,
     ],
@@ -318,7 +315,7 @@ describe('the action slot of one asset', () => {
   }
 
   it.each([
-    ['succeeded', { outcome: 'succeeded', body: {} }, { kind: 'done', text: '已禁用。' }],
+    ['succeeded', { outcome: 'succeeded', body: {} }, { kind: 'done' }],
     [
       'not-committed',
       { outcome: 'not-committed', body: {} },
@@ -337,7 +334,7 @@ describe('the action slot of one asset', () => {
       { outcome: 'not-writable', body: { reason: 'official' } },
       {
         kind: 'refused',
-        notice: { kind: 'refused', text: '这一份是部署装的官方资产，不能禁用或移除。' },
+        notice: { kind: 'refused', text: '这一份是官方的，不能禁用或移除。' },
       },
     ],
   ] as const)('a recall answered %s', (_label, answer, action) => {
@@ -381,7 +378,7 @@ describe('the creation slot inside the assets of one category', () => {
       operation: 'c-1',
       answer: created as never,
     })
-    expect(done.state.creating).toEqual({ kind: 'done', text: '已新建 notes。', name: 'notes' })
+    expect(done.state.creating).toEqual({ kind: 'done', name: 'notes' })
     expect(done.effects).toEqual([{ kind: 'list', token: done.state.issued, after: null }])
   })
 
@@ -437,5 +434,68 @@ describe('a change elsewhere', () => {
       },
     })
     expect(listAnswered.effects.map(effect => effect.kind)).toEqual(['list'])
+  })
+})
+
+describe('the list while a creation is read back', () => {
+  const SETTINGS: State = { list: { kind: 'read', rows: [], partial: false }, issued: 0 }
+  const assetsIn = (state: AssetsState) => {
+    const snapshot = snapshotOf(SETTINGS, 'skill', state)
+    return snapshot.kind === 'read' ? snapshot.assets : snapshot
+  }
+
+  it('never says it is empty while the asset just made is being read back; the read that lands says what it found', () => {
+    const empty = listed([])
+    expect(assetsIn(empty)).toEqual({ kind: 'read', entries: [], partial: false })
+    const sent = run(empty, {
+      kind: 'create',
+      operation: 'op-1',
+      request: { kind: 'data', name: 'review', body: { kind: 'null' } },
+    })
+    const made = run(sent.state, {
+      kind: 'create-answered',
+      operation: 'op-1',
+      answer: { outcome: 'succeeded', body: { version: 'v', holding: 'h', changed: true } },
+    })
+    expect(made.state.list.kind).toBe('reading')
+    expect(assetsIn(made.state)).toEqual({ kind: 'reading' })
+    const dismissed = run(made.state, { kind: 'dismiss-create' })
+    expect(assetsIn(dismissed.state)).toEqual({ kind: 'reading' })
+    const landed = run(dismissed.state, {
+      kind: 'list-answered',
+      token: dismissed.state.issued,
+      answer: {
+        outcome: 'succeeded',
+        body: { items: [ROW], next: null, completeness: 'complete' },
+      },
+    })
+    const shown = assetsIn(landed.state)
+    expect(shown.kind === 'read' && shown.entries.map(entry => entry.row.name)).toEqual(['review'])
+    const gone = run(landed.state, { kind: 'changed' })
+    const after = run(gone.state, {
+      kind: 'list-answered',
+      token: gone.state.issued,
+      answer: { outcome: 'succeeded', body: { items: [], next: null, completeness: 'complete' } },
+    })
+    expect(assetsIn(after.state)).toEqual({ kind: 'read', entries: [], partial: false })
+  })
+
+  it('a creation with steps left to do stays done with its steps until it is finished', () => {
+    const sent = run(listed([]), {
+      kind: 'create',
+      operation: 'op-1',
+      request: { kind: 'data', name: 'review', body: { kind: 'null' }, steps: true },
+    })
+    const made = run(sent.state, {
+      kind: 'create-answered',
+      operation: 'op-1',
+      answer: { outcome: 'succeeded', body: { version: 'v', holding: 'h', changed: true } },
+    })
+    expect(made.state.creating).toEqual({ kind: 'done', name: 'review', steps: true })
+    expect(run(made.state, { kind: 'finish-create' }).state.creating).toEqual({
+      kind: 'done',
+      name: 'review',
+    })
+    expect(run(listed([]), { kind: 'finish-create' }).state.creating).toEqual({ kind: 'none' })
   })
 })

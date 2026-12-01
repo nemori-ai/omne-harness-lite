@@ -1,14 +1,6 @@
-import { shippedCalendarSupplyPolicies } from '@omne-harness/calendar'
+import { shippedCalendarSupplyPolicies, shippedCalendarTitles } from '@omne-harness/calendar'
 import { SettingDefinitionsSchema, type SettingDefinitions } from '@omne-harness/settings'
 
-const calendarTitles: Readonly<Record<string, Readonly<{ title: string; description: string }>>> = {
-  'cn-legal-holidays': {
-    title: '中国法定节假日',
-    description: '按国务院公布的放假与调休安排，含补班日。',
-  },
-  'jp-legal-holidays': { title: '日本法定节假日', description: '按日本的国民祝日。' },
-  'us-federal-holidays': { title: '美国联邦假日', description: '按美国联邦政府的公共假日。' },
-}
 const calendarIds = shippedCalendarSupplyPolicies.map(policy => policy.calendarId)
 
 /** The items a person sets to choose the calendar and time zone that date questions follow. */
@@ -57,8 +49,8 @@ export const calendarEnvironmentSettings: SettingDefinitions = SettingDefinition
         adoption: 'next-read',
         enumLabels: calendarIds.map(value => ({
           value,
-          title: calendarTitles[value]?.title ?? value,
-          description: calendarTitles[value]?.description ?? value,
+          title: shippedCalendarTitles[value]?.title ?? value,
+          description: shippedCalendarTitles[value]?.description ?? value,
         })),
       },
       valueSchema: { type: 'string', enum: calendarIds },

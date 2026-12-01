@@ -9,9 +9,16 @@ type Secret = Extract<SettingView, { kind: 'secret' }>
 type Ordinary = Extract<SettingView, { kind: 'ordinary' }>
 
 const SOURCE: Readonly<Record<Layer, string>> = {
-  tenant: '这一层设的',
+  tenant: '',
   organization: '来自组织层',
-  default: '来自默认',
+  default: '',
+}
+
+const OFFICIAL_SECRET: Readonly<Record<Secret['official'], string>> = {
+  unset: '',
+  available: '没填时用部署配的',
+  revoked: '部署配的那一把已吊销',
+  unreadable: '读不出部署配的那一把',
 }
 
 export const LOCK_REASON: Readonly<
@@ -69,6 +76,24 @@ function permissionBlocked(view: Permission): string | null {
   return '上层允许的档位是空的，什么都不允许'
 }
 
+const PERMISSION_KEYS = ['pick', 'allowedSet']
+
+const keysOf = (value: JsonValue | undefined): readonly string[] =>
+  value?.kind === 'object' ? value.entries.map(entry => entry.key) : []
+
+export function waitsToReadAsPermission(view: SettingView): boolean {
+  if (view.kind !== 'ordinary') return false
+  const properties = keysOf(
+    view.valueSchema.kind === 'object'
+      ? view.valueSchema.entries.find(entry => entry.key === 'properties')?.value
+      : undefined,
+  )
+  return PERMISSION_KEYS.every(key => properties.includes(key))
+}
+
+export const secretWordShown = (view: Secret): boolean =>
+  view.own !== 'unset' || view.official !== 'available'
+
 /** The line under the control: where the value in effect comes from. */
 export function sourceLine(view: SettingView): string {
   switch (view.kind) {
@@ -77,9 +102,9 @@ export function sourceLine(view: SettingView): string {
         ? SOURCE[view.effective.source]
         : (permissionBlocked(view) ?? '')
     case 'ordinary':
-      return view.effective.source === null ? '没有值' : SOURCE[view.effective.source]
+      return view.effective.source === null ? '' : SOURCE[view.effective.source]
     case 'secret':
-      return `部署层：${SECRET_WORD[view.official]}`
+      return view.own === 'unset' ? OFFICIAL_SECRET[view.official] : ''
   }
 }
 
@@ -140,6 +165,16 @@ export function effectiveSwitch(view: SettingView): boolean | null {
   if (view.kind !== 'ordinary' || view.effective.value.kind !== 'set') return null
   const value = view.effective.value.value
   return value.kind === 'boolean' ? value.value : null
+}
+
+export function sentValue(row: Row): JsonValue | null {
+  const request = heldSent(row)?.request
+  return request?.kind === 'set-value' ? request.value : null
+}
+
+export function shownSwitch(row: Row): boolean | null {
+  const sent = sentValue(row)
+  return sent?.kind === 'boolean' ? sent.value : effectiveSwitch(row.view)
 }
 
 export function effectiveText(view: SettingView): string | null {

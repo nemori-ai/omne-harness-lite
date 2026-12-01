@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { list } from '@omne-harness/dynamis'
 import { DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import type {
+  ScheduleNoticeSink,
   ScheduleJobExecutor,
   ScheduleProgram,
   ScheduleResultCarrier,
@@ -136,6 +137,40 @@ describe('the registration point schedule.carriers', () => {
     expect(root.scheduleCarriers.has(PUBLICATION)).toBe(false)
     await one.dispose()
     expect(root.scheduleCarriers.has(PUBLICATION)).toBe(true)
+  })
+})
+
+describe('the notification carrier at schedule.carriers', () => {
+  const NOTIFICATION: ScheduleResultCarrier = { kind: 'notification', ref: null }
+  const sink: ScheduleNoticeSink = {
+    hand: async () => ({ kind: 'unknown' }),
+    query: async () => ({ kind: 'absent' }),
+  }
+  const registersNotices = (name: string) => ({
+    name,
+    inject: [scheduleCarriersKey],
+    apply: (ctx: Context) => ctx.scheduleCarriers.registerNotices(sink),
+  })
+
+  it('is there with both of its functions while its row is loaded, and gone with it', async () => {
+    const { root } = await tree()
+    const fiber = await root.plugin(registersNotices('notices'))
+    expect(root.scheduleCarriers.has(NOTIFICATION)).toBe(true)
+    expect(root.scheduleCarriers.notices()).toEqual({ hand: sink.hand, query: sink.query })
+    await fiber.dispose()
+    expect(root.scheduleCarriers.has(NOTIFICATION)).toBe(false)
+    expect(root.scheduleCarriers.notices()).toBeUndefined()
+  })
+
+  it('a carrier of kind notification put without functions is there and gives no sink', async () => {
+    const { root } = await tree()
+    await root.plugin({
+      name: 'bare',
+      inject: [scheduleCarriersKey],
+      apply: (ctx: Context) => ctx.scheduleCarriers.register(NOTIFICATION),
+    })
+    expect(root.scheduleCarriers.has(NOTIFICATION)).toBe(true)
+    expect(root.scheduleCarriers.notices()).toBeUndefined()
   })
 })
 

@@ -1,9 +1,4 @@
-import type {
-  DrbEntryBody,
-  DrbOperationBody,
-  DrbProtocol,
-  DrbRefusalBody,
-} from '@omne-harness/drb-protocol'
+import type { DrbOperationBody, DrbProtocol, DrbRefusalBody } from '@omne-harness/drb-protocol'
 import type { TenantId } from '@omne-harness/public-contract'
 import type { ClientOf } from '@omne-harness/sdk/core'
 import {
@@ -12,6 +7,7 @@ import {
   IconButton,
   InlineNotice,
   Input,
+  Prose,
   SendIcon,
   Switch,
   Textarea,
@@ -19,22 +15,22 @@ import {
 import { useState, type JSX } from 'react'
 import { fieldsOf, inputOfFields, inputOfJson, jsonText, type FieldSpec } from '../model/fields.ts'
 import type { Answer } from '../model/reading.ts'
-import { callOf, refusalText } from '../model/words.ts'
+import { refusalText } from '../model/words.ts'
 import { drbOperation } from '../parts.ts'
 
 type Client = ClientOf<DrbProtocol>
 
 /** What became of one operation, as the person reads it. */
 type Told =
-  | Readonly<{ kind: 'done'; call: string | null; result: string }>
+  | Readonly<{ kind: 'done'; result: string }>
   | Readonly<{ kind: 'refused'; refusal: DrbRefusalBody }>
   | Readonly<{ kind: 'unknown' }>
   | Readonly<{ kind: 'not-done'; why: string }>
 
 const NOT_DONE: Readonly<Record<string, string>> = {
-  denied: '这次登录不能为这个租户做这件事。',
-  'basis-unavailable': '这次没有做：服务端此刻做不了这一步。',
-  'protocol-rejected': '服务端不认这次请求，这次没有做。',
+  denied: '你没有权限做这件事。',
+  'basis-unavailable': '这次没有做：服务暂时不可用，稍后再试。',
+  'protocol-rejected': '这次没有做：这一页与服务的版本对不上，更新之后再试。',
 }
 
 function toldOf(answer: Answer): Told {
@@ -42,11 +38,7 @@ function toldOf(answer: Answer): Told {
   switch (answer.outcome) {
     case 'succeeded':
     case 'no-change':
-      return {
-        kind: 'done',
-        call: body['call'] as string | null,
-        result: jsonText(body['result'] as never),
-      }
+      return { kind: 'done', result: jsonText(body['result'] as never) }
     case 'invalid':
     case 'not-found':
       return { kind: 'refused', refusal: body as DrbRefusalBody }
@@ -63,7 +55,6 @@ export type MemberOperationProps = Readonly<{
   drb: string
   member: string
   operation: DrbOperationBody
-  recent: readonly DrbEntryBody[]
   newId: () => string
   onDone: () => void
   onCancel: () => void
@@ -123,7 +114,7 @@ export function MemberOperation(props: MemberOperationProps): JSX.Element {
         ))
       )}
       {operation.effect === 'external' ? (
-        <p>这个操作会影响外面：同一个表单再发一次，只认回原来那一次。</p>
+        <p>这个操作会改动外面的东西；再按一次发出不会重做。</p>
       ) : null}
       <IconButton label="发出" disabled={sending} onClick={() => void send()}>
         <SendIcon aria-hidden="true" />
@@ -132,9 +123,7 @@ export function MemberOperation(props: MemberOperationProps): JSX.Element {
         <CloseIcon aria-hidden="true" />
       </IconButton>
       {problem === null ? null : <InlineNotice tone="danger">{problem}</InlineNotice>}
-      {told === null ? null : (
-        <ToldLine told={told} call={callOf(props.recent, member, operation.name)} />
-      )}
+      {told === null ? null : <ToldLine told={told} />}
     </div>
   )
 }
@@ -167,14 +156,11 @@ function OneField({
   )
 }
 
-function ToldLine({ told, call }: Readonly<{ told: Told; call: string | null }>): JSX.Element {
+/** What became of an operation: one that was done shows what it gave back, and nothing when it gave nothing back. */
+function ToldLine({ told }: Readonly<{ told: Told }>): JSX.Element | null {
   switch (told.kind) {
     case 'done':
-      return (
-        <InlineNotice tone="neutral" title="做完了" detail={told.result}>
-          {told.call === null ? '结果在详情里。' : `调用 ${told.call}，结果在详情里。`}
-        </InlineNotice>
-      )
+      return told.result === 'null' ? null : <Prose text={`\`\`\`json\n${told.result}\n\`\`\``} />
     case 'refused':
       return (
         <InlineNotice tone="caution" title="没有执行">
@@ -184,9 +170,7 @@ function ToldLine({ told, call }: Readonly<{ told: Told; call: string | null }>)
     case 'unknown':
       return (
         <InlineNotice tone="neutral" title="结果不知道">
-          {call === null
-            ? '不知道它做了没有。看经手记录里那次调用的结局，不要换一个再做。'
-            : `不知道调用 ${call} 的结局。看那次调用的结局，不要换一个再做。`}
+          不知道它做了没有。在经手记录里看它的结局，先别再做一次。
         </InlineNotice>
       )
     case 'not-done':

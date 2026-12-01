@@ -65,7 +65,7 @@ export function InboxPage(props: InboxPageProps): JSX.Element {
     return (
       <PageColumn className="notification-page" {...notificationPage.props}>
         <InlineNotice tone="danger" role="alert">
-          <p>外壳给的租户读不懂，这一页不能工作。</p>
+          <p>读不出当前账户，这一页打不开。重新登录再试。</p>
         </InlineNotice>
       </PageColumn>
     )
@@ -100,7 +100,7 @@ function Inbox(props: InboxProps): JSX.Element {
   const [preferences, setPreferences] = useState(false)
   return (
     <PageColumn className="notification-page" {...notificationPage.props}>
-      <PageHeader title="通知" description="来源发给你的事件。" />
+      <PageHeader title="通知" />
       <div className="notification-column">
         <div className="notification-topline">
           {preferences ? (
@@ -141,7 +141,7 @@ function Inbox(props: InboxProps): JSX.Element {
               sourceLabel={source => labelOf(state, source)}
               locate={props.locate}
             />
-            <Body state={state} driver={driver} focus={focus} row={row} />
+            <Body state={state} driver={driver} focus={focus} row={row} locate={props.locate} />
           </>
         )}
       </div>
@@ -173,6 +173,7 @@ type BodyProps = Readonly<{
   driver: InboxDriver
   focus: string | undefined
   row: RowDrawer
+  locate: Locate
 }>
 
 function Section({
@@ -182,6 +183,7 @@ function Section({
   driver,
   focus,
   row,
+  locate,
 }: BodyProps & { title: string; entries: readonly Entry[] }) {
   if (entries.length === 0) return null
   return (
@@ -205,6 +207,7 @@ function Section({
               driver={driver}
               focused={keyOf(entry) === focus}
               drawn={row}
+              locate={locate}
             />
           ))}
         </ul>
@@ -213,7 +216,7 @@ function Section({
   )
 }
 
-function Body({ state, driver, focus, row }: BodyProps): JSX.Element {
+function Body({ state, driver, focus, row, locate }: BodyProps): JSX.Element {
   const { read } = state
   const { open, settled } = sectionsOf(state)
   const empty = open.length + settled.length === 0
@@ -240,6 +243,7 @@ function Body({ state, driver, focus, row }: BodyProps): JSX.Element {
         driver={driver}
         focus={focus}
         row={row}
+        locate={locate}
       />
       <Section
         title="已了结"
@@ -248,16 +252,16 @@ function Body({ state, driver, focus, row }: BodyProps): JSX.Element {
         driver={driver}
         focus={focus}
         row={row}
+        locate={locate}
       />
       {!empty ? null : read.kind === 'ready' ? (
         <EmptyState
           icon={MailIcon}
           role="status"
-          title={state.filter === 'all' ? '收件箱是空的' : '没有未了结的通知'}
-          hint="来源发给你的通知会列在这里。"
+          title={state.filter === 'all' ? '还没有通知' : '没有未了结的通知'}
         />
       ) : read.kind === 'failed' ? null : (
-        <LoadingState label="正在读取……" />
+        <LoadingState label="正在读取通知" />
       )}
     </>
   )

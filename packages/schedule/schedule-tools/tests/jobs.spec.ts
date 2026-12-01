@@ -13,7 +13,7 @@ import {
   type JobsCommandName,
 } from '@omne-harness/schedule-tools'
 import { DEFAULT_AGENT_RESULT_POLICY } from '@omne-harness/schedule-contract'
-import { CALL, FOR_NEW, ID, NOW, TENANT, context, scope } from './world.ts'
+import { CALL, FOR_NEW, ID, NOW, TENANT, context, ending, lineOf, scope } from './world.ts'
 
 const JOB = '0d6c1f8e-2a4b-4c3d-8e5f-6a7b8c9d0e1f'
 const summary = {
@@ -42,12 +42,12 @@ const detail = {
     catchUp: { kind: 'none' },
     overlap: 'parallel',
     misfire: null,
-    notifications: [],
   },
   definitionRevision: 1,
   reason: null,
   executionWhere: { kind: 'program', programRef: 'probe', executionRef: 'program:g:j' },
   events: [{ seq: 1, kind: 'accepted', at: NOW }],
+  notices: [],
 }
 
 type Answers = Partial<Record<'executions' | 'get' | 'cancel' | 'start' | 'ofExecution', unknown>>
@@ -81,7 +81,8 @@ function world(answers: Answers = {}, source: Source = {}) {
   return {
     asked,
     bound,
-    run: (args: JobsArguments) => jobsExecutor.execute(args, null, execution.context),
+    run: (args: JobsArguments) => lineOf(jobsExecutor.execute(args, null, execution.context)),
+    ending: (args: JobsArguments) => ending(jobsExecutor.execute(args, null, execution.context)),
   }
 }
 
@@ -271,7 +272,9 @@ describe('the Jobs tool', () => {
     const unknown = { kind: 'ok', value: { outcome: 'unknown', detail: null } }
     const w = world({ start: unknown, cancel: unknown })
     const program = { kind: 'program', programRef: 'probe', input: {} }
-    expect(await w.run(parse('start', { work: program }))).toMatch(/^unknown reason=/)
+    expect(await w.ending(parse('start', { work: program }))).toEqual({
+      returned: expect.stringMatching(/^unknown reason=/),
+    })
     expect(await w.run(parse('cancel', { job: JOB }))).toMatch(/^unknown reason=.* job=/)
   })
 
@@ -299,9 +302,9 @@ describe('the Jobs tool', () => {
 
   it('answers unavailable when nothing is attached, and refuses a malformed Job id before asking', async () => {
     const execution = scope()
-    expect(await jobsExecutor.execute(parse('list', {}), null, execution.context)).toMatch(
-      /^unavailable reason=/,
-    )
+    expect(await ending(jobsExecutor.execute(parse('list', {}), null, execution.context))).toEqual({
+      failed: expect.stringMatching(/^unavailable reason=/),
+    })
     const text = JSON.stringify({ job: 'not-an-id' })
     expect(
       'failure' in

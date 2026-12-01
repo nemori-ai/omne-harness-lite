@@ -83,7 +83,31 @@ const press = async (key: string, code: string, held: KeyboardEventInit = {}) =>
   })
 
 describe('the page of commands and keys (C16)', () => {
-  it('lists every command but the Skills by group: name, what it does, slash form, key and whether it can run now', () => {
+  it('says nothing under the title while the keys are kept on the account; says why when they are not', async () => {
+    const { bindings } = page()
+    const header = () => screen.getByRole('heading', { name: '命令与快捷键' }).parentElement!
+    expect(header().textContent).toBe('命令与快捷键')
+    await act(async () => void (await bindings.change({ 'session.stop': 'Mod+J' })))
+    expect(header().textContent).toBe('命令与快捷键')
+    cleanup()
+    const alone = new KeyBindings(
+      undefined,
+      { read: () => null, write: () => undefined },
+      'keys.mac',
+    )
+    render(
+      <KeysPage
+        actions={{ items: () => ACTIONS, subscribe: () => () => undefined }}
+        bindings={alone}
+        keys={{ now: () => NO_KEYS, subscribe: () => () => undefined }}
+        mac
+      />,
+    )
+    await act(async () => void (await alone.change({ 'session.stop': 'Mod+J' })))
+    expect(screen.getByText('读不到账号，改动只存在这台机器上')).toBeTruthy()
+  })
+
+  it('lists every command but the Skills by group: name, what it does, slash form and key; not whether it can run here', () => {
     page()
     const groups = screen.getAllByRole('rowgroup').map(group => group.getAttribute('aria-label'))
     expect(groups).toEqual(['系统命令', '提示词命令', '控制', '界面动作'])
@@ -91,9 +115,8 @@ describe('the page of commands and keys (C16)', () => {
     expect(screen.queryByText('评审')).toBeNull()
     expect(row('停止这一轮').textContent).toContain('/stop')
     expect(row('停止这一轮').textContent).toContain('⌘.')
-    expect(row('重试失败的那一轮').textContent).toContain('没有可以重试的一轮')
+    expect(row('重试失败的那一轮').textContent).not.toContain('没有可以重试的一轮')
     expect(screen.queryByText('能用')).toBeNull()
-    expect(row('停止这一轮').cells[3]!.textContent).toBe('')
     expect(row('换模型').textContent).toContain('/model')
     expect(within(row('换模型')).queryByRole('button', { name: '改键' })).toBeNull()
     for (const group of screen.getAllByRole('rowgroup'))
@@ -101,7 +124,7 @@ describe('the page of commands and keys (C16)', () => {
         within(group)
           .getAllByRole('columnheader')
           .map(head => head.textContent || head.getAttribute('aria-label')),
-      ).toEqual(['命令', '做什么', '键', '状态', '改键'])
+      ).toEqual(['命令', '做什么', '键', '改键'])
   })
 
   it('with no session open the two groups of commands stay, each saying why it lists none', () => {

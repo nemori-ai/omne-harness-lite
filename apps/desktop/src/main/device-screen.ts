@@ -111,7 +111,7 @@ export function deviceScreenRoute(
     try {
       return await choose(screen)
     } catch {
-      return json(500, { reason: 'failed', detail: '屏幕后端出错' })
+      return json(500, { reason: 'failed', detail: '截图没有成功' })
     } finally {
       if (choosing !== null) deps.overlays.close()
       choosing = null

@@ -12,7 +12,7 @@ import type { ParticipantPort, ReadPort } from '@omne-harness/sql-contract/worke
 import { canonical } from './encoding.ts'
 import { dispatchStateSchema, type DispatchCommandInput } from './dispatch-schema.ts'
 import { readRecord, saveRecord } from './records.ts'
-import { jobRecordSchema, stopPredecessors } from './dispatch-jobs.ts'
+import { jobRecordSchema, recordNotice, stopPredecessors } from './dispatch-jobs.ts'
 
 type Admit = Extract<DispatchCommandInput, { kind: 'admit' }>
 
@@ -227,6 +227,8 @@ function writeJob(
     jobId,
     canonical({ kind: 'accepted', at, waiting }),
   ])
+  if (purpose.kind === 'reminder')
+    recordNotice(port, command.owner, { jobId, event: 'due', at, reason: null })
   return jobId
 }
 

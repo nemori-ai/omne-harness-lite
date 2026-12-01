@@ -20,7 +20,7 @@ const says = (): string | null => (info().hasAttribute('data-empty') ? null : in
 const marks = (): (string | null)[] =>
   [...info().querySelectorAll('svg[data-icon]')].map(svg => svg.getAttribute('data-icon'))
 
-const surface = (): HTMLElement => screen.getByRole('region', { name: /^纸，/u })
+const surface = (): HTMLElement => screen.getByRole('region', { name: '纸' })
 const over = (element: Element): void => {
   fireEvent.pointerOver(element)
 }
@@ -55,7 +55,7 @@ describe('the status bar under the paper says what is looked at', () => {
     expect(marks()).toEqual(['contact'])
     expect(info().querySelector('time')).not.toBeNull()
     over(page('b'))
-    expect(says()).toMatch(/^便签agent/u)
+    expect(says()).toMatch(/^便签Agent/u)
     expect(marks()).toEqual(['assistant'])
   })
 
@@ -72,11 +72,11 @@ describe('the status bar under the paper says what is looked at', () => {
   it('without a pointer on a page follows the keyboard focus, and the pointer wins over it', async () => {
     await opened(canvas([A, B]))
     focusOn(handle('b'))
-    expect(says()).toMatch(/^便签agent/u)
+    expect(says()).toMatch(/^便签Agent/u)
     over(page('a'))
     expect(says()).toMatch(/^便签人/u)
     over(surface())
-    expect(says()).toMatch(/^便签agent/u)
+    expect(says()).toMatch(/^便签Agent/u)
     blur()
     expect(says()).toBeNull()
   })
@@ -87,7 +87,7 @@ describe('the status bar under the paper says what is looked at', () => {
     focusOn(handle('b'))
     world.fake.observations[0]?.frame()
     await reread(world, canvas([B]))
-    expect(says()).toMatch(/^便签agent/u)
+    expect(says()).toMatch(/^便签Agent/u)
     world.fake.observations[0]?.frame()
     await reread(world, canvas([{ ...B, pile: 'p' }], [pile('p', { name: '周报' })]))
     expect(says()).toBeNull()
@@ -97,7 +97,7 @@ describe('the status bar under the paper says what is looked at', () => {
     await opened(canvas([A, B]))
     toggle(handle('b'))
     blur()
-    expect(says()).toMatch(/^便签agent/u)
+    expect(says()).toMatch(/^便签Agent/u)
     toggle(handle('a'))
     blur()
     expect(says()).toBe('选中 2 样')
@@ -110,7 +110,7 @@ describe('the status bar under the paper says what is looked at', () => {
     const top = item('o', { pile: 'p', rank: 2 })
     await opened(canvas([under, top], [pile('p', { name: '周报', by: AGENT })]))
     over(screen.getByRole('group', { name: '周报' }))
-    expect(says()).toMatch(/^周报2 页agent/u)
+    expect(says()).toMatch(/^周报2 页Agent/u)
     expect(marks()).toEqual(['assistant'])
   })
 

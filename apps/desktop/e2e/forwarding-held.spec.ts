@@ -57,10 +57,15 @@ test('转发层连着倒下到上限：不再重启，界面上写明；人选�
   }
   await expect.poll(() => asked(app), { timeout: 30_000 }).toHaveLength(1)
   expect((await asked(app))[0]).toMatchObject({
-    message: '连接服务的部件停了',
-    detail: '它连着 5 次没有起来，应用不再自动重试。页面里的操作现在都会失败。',
+    message: '连不上服务了',
+    detail: '自动试了 5 次都没有接上，不再自己重试。接上之前，页面里的操作都会失败。',
     buttons: ['再试一次', '关闭窗口'],
   })
+  // The page says the same as the question, still: no "reconnecting" while nothing reconnects.
+  await expect(page.locator('.shell-given-up')).toHaveText(
+    '连不上服务了，不再自动重试。选「再试一次」',
+  )
+  await expect(page.locator('.shell-reconnecting.omne-loading-state')).toHaveCount(0)
 
   // Nobody answered yet: no process is started in the meantime.
   await page.waitForTimeout(8_000)
@@ -79,6 +84,7 @@ test('转发层连着倒下到上限：不再重启，界面上写明；人选�
     .toBe(1)
   await expect(page.getByRole('button', { name: '新建会话' })).toBeEnabled({ timeout: 60_000 })
   await expect(page.locator('input[name=loginIdentifier]')).toHaveCount(0)
+  await expect(page.locator('.shell-given-up')).toHaveCount(0)
 
   // It stayed up for the stable time: one more fall is the first of a new run, and it is started again.
   await page.waitForTimeout(11_000)

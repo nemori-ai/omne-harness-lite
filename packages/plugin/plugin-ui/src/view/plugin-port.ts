@@ -72,7 +72,7 @@ export type PluginEntry = Readonly<{
   action:
     | Readonly<{ kind: 'none' }>
     | Readonly<{ kind: 'submitting'; sent: ActionSent }>
-    | Readonly<{ kind: 'done'; text: string }>
+    | Readonly<{ kind: 'done' }>
     | Readonly<{ kind: 'unknown'; sent: ActionSent; confirming: boolean; notice: ActionNotice }>
     | Readonly<{ kind: 'refused'; notice: ActionNotice }>
 }>

@@ -149,7 +149,6 @@ it('fingerprints the complete create payload with the same cross-language JCS ru
           catchUp: { kind: 'none' },
           overlap: 'skip',
           misfire: { kind: 'lapse' },
-          notifications: [],
         },
       },
       initial: { kind: 'draft', reason: '确认' },
@@ -158,11 +157,11 @@ it('fingerprints the complete create payload with the same cross-language JCS ru
   })
   const encoded = canonicalizeScheduleOperation(input)
   expect(encoded).toBe(
-    '{"aggregateRef":null,"expectedRevision":null,"operation":"schedule.create","owner":{"kind":"system","systemScopeRef":"system:1"},"payload":{"definition":{"binding":{"calendar":null,"kind":"explicit","timezone":"Asia/Tokyo"},"calendarOverlay":null,"label":"计划😀/","limits":{"eligibleLimit":null,"excludeDates":[],"jobLimit":null},"purpose":{"catchUp":{"kind":"none"},"kind":"execution","misfire":{"kind":"lapse"},"notifications":[],"overlap":"skip","scope":{"kind":"fleet"},"work":{"input":{"empty":[],"negative":-2,"nullValue":null,"tiny":1e-7},"kind":"program","programRef":"program:1"}},"recurrence":{"kind":"once","localAt":"2026-11-04T10:00:00"}},"initial":{"kind":"draft","reason":"确认"}},"protocol":"omne.calendar-schedule/1"}',
+    '{"aggregateRef":null,"expectedRevision":null,"operation":"schedule.create","owner":{"kind":"system","systemScopeRef":"system:1"},"payload":{"definition":{"binding":{"calendar":null,"kind":"explicit","timezone":"Asia/Tokyo"},"calendarOverlay":null,"label":"计划😀/","limits":{"eligibleLimit":null,"excludeDates":[],"jobLimit":null},"purpose":{"catchUp":{"kind":"none"},"kind":"execution","misfire":{"kind":"lapse"},"overlap":"skip","scope":{"kind":"fleet"},"work":{"input":{"empty":[],"negative":-2,"nullValue":null,"tiny":1e-7},"kind":"program","programRef":"program:1"}},"recurrence":{"kind":"once","localAt":"2026-11-04T10:00:00"}},"initial":{"kind":"draft","reason":"确认"}},"protocol":"omne.calendar-schedule/1"}',
   )
-  expect(Buffer.byteLength(encoded, 'utf8')).toBe(741)
+  expect(Buffer.byteLength(encoded, 'utf8')).toBe(722)
   expect(fingerprintScheduleOperation(input)).toBe(
-    '180c51d6734313970904a3579ef23a3773656496d0d1d7f2ae3daa7dc44036a0',
+    'b30ad17a09a2e6b5654eac328ea8a7e34589019bad3d4cf4d8eaff9c78e31037',
   )
   expect(encoded).toContain('"tiny":1e-7')
   expect(encoded).toContain('"negative":-2')

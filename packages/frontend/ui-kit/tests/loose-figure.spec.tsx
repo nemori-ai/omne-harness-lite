@@ -283,13 +283,33 @@ describe('the same figure as the one on the page (FE-I65)', () => {
     expect(moment).not.toHaveBeenCalled()
   })
 
-  it('keeps the paper breath round its ink, the same rule as on the page, so it shows on a dark window', () => {
+  it('keeps the paper breath round its ink, and off the page a wider paper halo that travels with it (UR-0519)', () => {
     render(<LooseFigure mode="rest" at={at([300, 200])} />)
-    expect(document.querySelector('.omne-figure-carried [data-figure-ink]')).not.toBeNull()
-    const rules = STYLES.split('}')
-    const breath = rules.find(text => text.includes('.omne-figure-carried .omne-figure-ink'))
-    expect(breath).toMatch(/filter:\s*drop-shadow/)
-    expect(rules.some(text => /filter:\s*none/.test(text))).toBe(false)
+    expect(
+      document.querySelector('.omne-figure-loose .omne-figure-carried [data-figure-ink]'),
+    ).not.toBeNull()
+    const rules = STYLES.split(/\n}\n/)
+    const ruleOf = (selector: string) => rules.find(text => text.trimStart().startsWith(selector))
+    const shadows = (text: string | undefined) => text?.match(/drop-shadow\(/g)?.length ?? 0
+    const page = ruleOf('.omne-figure-carried .omne-figure-ink,')
+    const loose = ruleOf('.omne-figure-loose .omne-figure-carried .omne-figure-ink')
+    expect(shadows(page)).toBe(2)
+    expect(shadows(loose)).toBe(3)
+    expect(loose).toContain('var(--omne-surface-page)')
+    expect(loose).toContain('calc(var(--omne-ink-breath-far) * 3)')
+  })
+
+  it('the ink drying where it was, and the way it went, carry no halo off the page (UR-0519)', () => {
+    const rules = STYLES.split(/\n}\n/)
+    const drying = rules.find(text =>
+      text.trimStart().startsWith('.omne-figure-loose .omne-figure-journeys .omne-figure-ink'),
+    )
+    expect(drying).toMatch(/filter:\s*none/)
+    const elsewhere = rules.filter(
+      text =>
+        /filter:\s*none/.test(text) && !text.includes('.omne-figure-loose .omne-figure-journeys'),
+    )
+    expect(elsewhere).toEqual([])
   })
 })
 

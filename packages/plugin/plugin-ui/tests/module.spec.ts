@@ -1,8 +1,15 @@
 import type { Context, Fiber } from '@deepseek-ai/cordis'
 import { describe, expect, it, vi } from 'vitest'
 import { createPluginUiModule } from '@omne-harness/plugin-ui/cordis'
+import type { Code } from '@omne-harness/plugin-ui'
 import { pluginProtocol } from '@omne-harness/plugin-protocol'
-import { STYLE_POINT, changesOn, definePart, tenantScope } from '@omne-harness/shell-contract'
+import {
+  RENDER_POINT,
+  STYLE_POINT,
+  changesOn,
+  definePart,
+  tenantScope,
+} from '@omne-harness/shell-contract'
 import { ReferenceShell, serveProtocol, startShellOf } from '@omne-harness/shell-contract/testing'
 import { fakeSource, given } from './support/fake-source.ts'
 
@@ -39,18 +46,33 @@ const colored = (color: string) => ({
   data: { base: { color } },
 })
 
-async function world(tenant: string | undefined = ALICE, served = true) {
+const draw = definePart({
+  name: 'notes.draw',
+  label: '一条笔记',
+  summary: '画一条笔记',
+  depths: ['render'],
+})
+
+async function world(tenant: string | undefined = ALICE, served = true, code?: Code) {
   const started = await startShellOf(Signed)
   started.shell.scope.set(tenant)
   await started.root.plugin({
     name: 'notes-ui',
     inject: ['shell'],
-    apply: (ctx: Context) => send.declare(ctx.shell),
+    apply: (ctx: Context) => {
+      send.declare(ctx.shell)
+      draw.declare(ctx.shell)
+    },
   })
   const source = fakeSource()
   const serve = (): Promise<Fiber> => serveProtocol(started.root, pluginProtocol, source.client)
   const protocol = served ? await serve() : undefined
-  const module = started.root.plugin(createPluginUiModule({ backoff: { delayMs: () => 1 } }))
+  const module = started.root.plugin(
+    createPluginUiModule({
+      backoff: { delayMs: () => 1 },
+      ...(code === undefined ? {} : { code }),
+    }),
+  )
   await module
   const styles = (asker: string | undefined = started.shell.scope.get()) =>
     changesOn(started.shell.registry(), tenantScope(asker), () => true)
@@ -190,6 +212,63 @@ describe('the loader on the client tree', () => {
     const t = await world('somebody')
     await new Promise(resolve => setTimeout(resolve, 20))
     expect(t.source.asked).toEqual([])
+  })
+
+  it('loads again, over a connection made anew, a plugin whose file could not be fetched before', async () => {
+    let unreachable = 1
+    const code: Code = {
+      given: {},
+      load: async (_name, _version, path) => {
+        if (unreachable > 0) {
+          unreachable -= 1
+          throw new Error(`Failed to fetch dynamically imported module: ${path}`)
+        }
+        return { note: () => () => null }
+      },
+    }
+    const t = await world(ALICE, true, code)
+    const drawn = () =>
+      t.shell
+        .registry()
+        .placed.filter(each => each.point === RENDER_POINT && each.key === 'notes.draw')
+        .map(each => each.instance.fiber)
+    t.source.set(ALICE, [
+      given('notes', 'v1', {
+        point: RENDER_POINT,
+        key: 'notes.draw',
+        module: 'note.js',
+        export: 'note',
+      }),
+    ])
+    await vi.waitFor(() => expect(unreachable).toBe(0))
+    await new Promise(resolve => setTimeout(resolve, 10))
+    expect(drawn()).toEqual([])
+    t.source.drop()
+    await vi.waitFor(() => expect(drawn()).toEqual(['plugin:notes']))
+  })
+
+  it('leaves a plugin whose file could not be fetched as it is when another list comes over the same connection', async () => {
+    let tries = 0
+    const code: Code = {
+      given: {},
+      load: async (_name, _version, path) => {
+        tries += 1
+        throw new Error(`Failed to fetch dynamically imported module: ${path}`)
+      },
+    }
+    const t = await world(ALICE, true, code)
+    const notes = given('notes', 'v1', {
+      point: RENDER_POINT,
+      key: 'notes.draw',
+      module: 'note.js',
+      export: 'note',
+    })
+    t.source.set(ALICE, [notes])
+    await vi.waitFor(() => expect(tries).toBe(1))
+    t.source.set(ALICE, [notes, given('brand', 'v1', colored('red'))])
+    await vi.waitFor(() => expect(t.styles()).toEqual(['plugin:brand']))
+    await new Promise(resolve => setTimeout(resolve, 10))
+    expect(tries).toBe(1)
   })
 
   it('keeps a plugin that cannot be put from the others: the one that can is loaded', async () => {
