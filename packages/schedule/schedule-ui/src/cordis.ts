@@ -6,3 +6,4 @@ export {
   type ScheduleUiOptions,
 } from './module.tsx'
 export { scheduleParts } from './parts.ts'
+export type { ObjectPickerSubject } from './view/object-picker.tsx'

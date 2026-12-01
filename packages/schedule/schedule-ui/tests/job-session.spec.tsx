@@ -327,3 +327,47 @@ it('the model: the session of a Job, the Job that opened a session, the words of
   expect(beganAt(detail.events)).toBe(3)
   expect(beganAt(detail.events.slice(0, 2))).toBeUndefined()
 })
+
+const notice = (event: string, state: string, refusal: string | null = null) => ({
+  event,
+  state,
+  at: instant('2026-11-30T09:00:05Z'),
+  ref: state === 'handed' ? 'n-1' : null,
+  refusal,
+})
+
+/** Each line of 交给通知的事件 without its time, which is relative to now. */
+const noticeLines = () =>
+  [...(screen.queryByLabelText('交给通知的每个事件')?.querySelectorAll('li') ?? [])].map(line =>
+    (line.textContent ?? '').slice((line.firstElementChild?.textContent ?? '').length),
+  )
+
+it('N1 the events handed to notification are listed after the facts; handed says nothing, the rest say why', async () => {
+  const notices = [
+    notice('started', 'handed'),
+    notice('succeeded', 'pending'),
+    notice('failed', 'unknown'),
+    notice('due', 'refused', '没有这个来源'),
+    notice('blocked', 'refused'),
+  ]
+  const { fake } = await jumped({ ...JOB, notices })
+  await answer(await fake.next('read-job'), { outcome: 'succeeded', body: { ...JOB, notices } })
+  expect(noticeLines()).toEqual([
+    ' 开始',
+    ' 成功 · 还没交出',
+    ' 失败 · 回执不知道',
+    ' 到点 · 通知没有接下：没有这个来源',
+    ' 受阻 · 通知没有接下',
+  ])
+})
+
+it('N2 no notices, or a server that sends none: the group is not drawn', async () => {
+  const { notices: _none, ...old } = JOB
+  for (const body of [JOB, old]) {
+    const { fake } = await jumped(body)
+    await answer(await fake.next('read-job'), { outcome: 'succeeded', body })
+    expect(screen.getByLabelText('作业详情').textContent).toContain('状态')
+    expect(screen.queryByText('交给通知的事件')).toBeNull()
+    cleanup()
+  }
+})

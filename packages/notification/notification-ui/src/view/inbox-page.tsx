@@ -141,7 +141,7 @@ function Inbox(props: InboxProps): JSX.Element {
               sourceLabel={source => labelOf(state, source)}
               locate={props.locate}
             />
-            <Body state={state} driver={driver} focus={focus} row={row} />
+            <Body state={state} driver={driver} focus={focus} row={row} locate={props.locate} />
           </>
         )}
       </div>
@@ -173,6 +173,7 @@ type BodyProps = Readonly<{
   driver: InboxDriver
   focus: string | undefined
   row: RowDrawer
+  locate: Locate
 }>
 
 function Section({
@@ -182,6 +183,7 @@ function Section({
   driver,
   focus,
   row,
+  locate,
 }: BodyProps & { title: string; entries: readonly Entry[] }) {
   if (entries.length === 0) return null
   return (
@@ -205,6 +207,7 @@ function Section({
               driver={driver}
               focused={keyOf(entry) === focus}
               drawn={row}
+              locate={locate}
             />
           ))}
         </ul>
@@ -213,7 +216,7 @@ function Section({
   )
 }
 
-function Body({ state, driver, focus, row }: BodyProps): JSX.Element {
+function Body({ state, driver, focus, row, locate }: BodyProps): JSX.Element {
   const { read } = state
   const { open, settled } = sectionsOf(state)
   const empty = open.length + settled.length === 0
@@ -240,6 +243,7 @@ function Body({ state, driver, focus, row }: BodyProps): JSX.Element {
         driver={driver}
         focus={focus}
         row={row}
+        locate={locate}
       />
       <Section
         title="已了结"
@@ -248,6 +252,7 @@ function Body({ state, driver, focus, row }: BodyProps): JSX.Element {
         driver={driver}
         focus={focus}
         row={row}
+        locate={locate}
       />
       {!empty ? null : read.kind === 'ready' ? (
         <EmptyState
