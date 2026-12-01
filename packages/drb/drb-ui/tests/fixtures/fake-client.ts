@@ -31,7 +31,7 @@ function local(name: Name, wire: Wire) {
   return { outcome: wire.outcome, body: read.value }
 }
 
-/** A drbs/v1 client that answers each call by the script, and an observation the test feeds. */
+/** A drbs/v2 client that answers each call by the script, and an observation the test feeds. */
 export function scriptedClient(script: Script) {
   const sent: Sent[] = []
   const frames: (() => void)[] = []

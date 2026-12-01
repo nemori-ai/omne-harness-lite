@@ -9,10 +9,11 @@ import {
 import { tenantText } from '../../../src/entry/tenant-scope.ts'
 import { scheduleTenantScope } from '../../../src/rows/schedule/carriers.ts'
 import { onReleaseTree, toolCallsByRequest } from '../../support/release-tree.ts'
+import { DRB_IDLE_FEATURE } from '../../../src/rows/drb/idle-check.ts'
 
 describe('the system features of the release', () => {
   it(
-    'the release declares schedule.features and puts none: the catalog a tenant reads is empty, not unreadable',
+    'the release declares schedule.features and puts one, the idle check of DRB: a tenant reads it, not controllable',
     { tags: ['slow'], timeout: 300_000 },
     async () => {
       const exitCode = await onReleaseTree({ script: toolCallsByRequest(() => []) }, async tree => {
@@ -28,7 +29,7 @@ describe('the system features of the release', () => {
         expect({
           listing: listing.kind,
           catalog: scheduleFeaturesOn(dynamis, scheduleTenantScope).list(text),
-        }).toEqual({ listing: 'read', catalog: [] })
+        }).toEqual({ listing: 'read', catalog: [DRB_IDLE_FEATURE] })
       })
       expect(exitCode).toBe(0)
     },

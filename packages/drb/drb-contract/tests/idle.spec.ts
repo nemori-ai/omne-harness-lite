@@ -1,0 +1,92 @@
+import { describe, expect, it } from 'vitest'
+import {
+  decideIdle,
+  holdersOf,
+  outersOf,
+  sleepPolicySchema,
+  touchedAt,
+  type IdleFacts,
+  type Instant,
+} from '../src/index.ts'
+import { drb, id, inner, tenantOf } from './world.ts'
+
+const NOW = '2026-11-30T10:00:00.000Z' as Instant
+const minutesAgo = (n: number) => new Date(Date.parse(NOW) - n * 60_000).toISOString() as Instant
+const IDLE = sleepPolicySchema.parse({ kind: 'idle', afterMinutes: 10 })
+const NEVER = sleepPolicySchema.parse({ kind: 'never', reason: 'kept warm' })
+
+// The columns of the table: who uses it and since when it is idle.
+const USERS = {
+  'one busy': { users: [minutesAgo(30), null], touched: minutesAgo(30) },
+  'all idle, the latest for N': { users: [minutesAgo(30), minutesAgo(10)], touched: NOW },
+  'all idle, the latest under N': {
+    users: [minutesAgo(30), minutesAgo(9)],
+    touched: minutesAgo(30),
+  },
+  'none, last record N ago': { users: [], touched: minutesAgo(10) },
+  'none, last record under N ago': { users: [], touched: minutesAgo(9) },
+} as const
+type Column = keyof typeof USERS
+const COLUMNS = Object.keys(USERS) as Column[]
+
+const ROWS = {
+  'idle, awake': ['stay', 'sleep', 'stay', 'sleep', 'stay'],
+  'idle, sleeping': ['wake', 'stay', 'wake', 'stay', 'wake'],
+  'never, awake': ['stay', 'stay', 'stay', 'stay', 'stay'],
+  'never, sleeping': ['wake', 'wake', 'wake', 'wake', 'wake'],
+} as const
+const factsOf = (row: keyof typeof ROWS, column: Column): IdleFacts => ({
+  policy: row.startsWith('idle') ? IDLE : NEVER,
+  sleeping: row.endsWith('sleeping'),
+  ...USERS[column],
+  now: NOW,
+})
+
+describe('one step of the idle check, cell by cell', () => {
+  for (const [row, steps] of Object.entries(ROWS) as [keyof typeof ROWS, readonly string[]][])
+    for (const [index, column] of COLUMNS.entries())
+      it(`${row} × ${column}: ${String(steps[index])}`, () => {
+        expect(decideIdle(factsOf(row, column))).toEqual(steps[index])
+      })
+
+  it('reads the instants, not the order the users came in', () => {
+    const facts = factsOf('idle, awake', 'all idle, the latest under N')
+    expect(decideIdle({ ...facts, users: [...facts.users].reverse() })).toEqual('stay')
+  })
+})
+
+describe('a sleeping DRB does not hear what flows up', () => {
+  const asleep = { state: 'open', sleep: 'sleeping' } as const
+  const tenant = tenantOf(
+    drb('b'),
+    drb('c', [inner('b')], asleep),
+    drb('d', [inner('b')]),
+    drb('a', [inner('c')]),
+    drb('f', [inner('d')]),
+  )
+
+  it('holds no event for a holder asleep, and does not pass through it to the ones above', () => {
+    expect(holdersOf(tenant, id('b'))).toEqual([id('d')])
+    expect(outersOf(tenant, id('b'))).toEqual([id('d'), id('f')])
+  })
+})
+
+describe('when a DRB was last touched', () => {
+  const entry = (seq: number, kind: 'created' | 'slept' | 'woke', at: Instant) => ({
+    drb: id('a'),
+    seq,
+    at,
+    by: { kind: 'system', component: 'drb' } as const,
+    what: { kind, revision: 1 },
+  })
+
+  it('skips sleeping and waking, and knows nothing from no record', () => {
+    const records = [
+      entry(1, 'created', minutesAgo(30)),
+      entry(2, 'slept', minutesAgo(20)),
+      entry(3, 'woke', minutesAgo(5)),
+    ]
+    expect(touchedAt(records)).toEqual(minutesAgo(30))
+    expect(touchedAt([])).toBeNull()
+  })
+})

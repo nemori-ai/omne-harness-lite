@@ -1,16 +1,19 @@
-import type { Outcome, ImpactView, Closed, PortRead } from '@omne-harness/drb-contract'
+import type { Outcome, ImpactView, Closed, IdleSweep, PortRead } from '@omne-harness/drb-contract'
 import { createHash } from 'node:crypto'
 import {
   admit,
   canonicalImpact,
+  decideIdle,
   DRB_KIND,
   reachedFrom,
   refusal,
   standingOf,
+  touchedAt,
   type Actor,
   type Asker,
   type Drb,
   type DrbId,
+  type IdleFacts,
   type Impact,
   type SettleEvent,
 } from '@omne-harness/drb-contract'
@@ -198,6 +201,58 @@ async function sleep(
   return done({ drb, pending: kind === 'changed' ? await settle(deps, asker, drb, event) : [] })
 }
 
+type Graph = ReadonlyMap<DrbId, Drb>
+
+async function idleFacts(
+  deps: DrbDependencies,
+  asker: Asker,
+  graph: Graph,
+  drb: Drb,
+): Promise<IdleFacts | string> {
+  const { consumers } = deps.ports()
+  const [users, records] = await Promise.all([
+    consumers?.using(asker.tenant, reachedFrom(graph, drb.id)) ?? NOTHING,
+    deps.store.records(asker.tenant, drb.id, 0, RECORDS),
+  ])
+  if (users.kind === 'unavailable') return users.reason
+  if (records.kind === 'unavailable') return UNREAD
+  return {
+    policy: drb.definition.sleep,
+    sleeping: standingOf(drb) === 'sleeping',
+    users: users.value.map(each => each.idleSince),
+    touched: touchedAt(records.value) ?? drb.createdAt,
+    now: deps.clock.now(),
+  }
+}
+
+/** Each DRB in use that sleeps when idle, or that sleeps now, takes one step of the idle table; what cannot be read is left for the next pass. */
+async function idle(deps: DrbDependencies, asker: Asker, by: Actor): Promise<Outcome<IdleSweep>> {
+  const all = await deps.store.live(asker.tenant)
+  if (all.kind === 'unavailable') return unread(all)
+  const graph = new Map(all.value.map(drb => [drb.id, drb]))
+  const swept = {
+    slept: [] as DrbId[],
+    woke: [] as DrbId[],
+    unread: [] as IdleSweep['unread'][number][],
+  }
+  for (const drb of all.value) {
+    const standing = standingOf(drb)
+    if (standing !== 'sleeping' && (standing !== 'awake' || drb.definition.sleep.kind !== 'idle'))
+      continue
+    const facts = await idleFacts(deps, asker, graph, drb)
+    if (typeof facts === 'string') {
+      swept.unread.push({ drb: drb.id, reason: facts })
+      continue
+    }
+    const step = decideIdle(facts)
+    if (step === 'stay') continue
+    const answer = await sleep(deps, asker, by, drb.id, step === 'sleep' ? 'sleeping' : 'awake')
+    if (answer.kind === 'done') (step === 'sleep' ? swept.slept : swept.woke).push(drb.id)
+    else swept.unread.push({ drb: drb.id, reason: `the ${step} answered ${answer.kind}` })
+  }
+  return done(swept)
+}
+
 export function createClose(deps: DrbDependencies) {
   const { store } = deps
 
@@ -221,5 +276,6 @@ export function createClose(deps: DrbDependencies) {
       close(deps, 'delete', asker, by, id, basis),
     sleep: (asker: Asker, by: Actor, id: DrbId) => sleep(deps, asker, by, id, 'sleeping'),
     wake: (asker: Asker, by: Actor, id: DrbId) => sleep(deps, asker, by, id, 'awake'),
+    idle: (asker: Asker, by: Actor) => idle(deps, asker, by),
   }
 }

@@ -15,8 +15,11 @@ import { sendAsSource, sourceRequest, type SourceEvent } from '../notification/s
 import { DRB_MEMBER, DRB_OPERATION, DRB_RELEASED, DRB_SOURCE } from './source.ts'
 
 const shortOf = (ref: string) => (ref.length > 12 ? `${ref.slice(0, 8)}…` : ref)
-const whoOf = (by: Actor, short = false) =>
-  by.kind === 'person' ? '人' : `agent（会话 ${short ? shortOf(by.consumer) : by.consumer}）`
+function whoOf(by: Actor, short = false): string {
+  if (by.kind === 'person') return '人'
+  if (by.kind === 'system') return '系统'
+  return `agent（会话 ${short ? shortOf(by.consumer) : by.consumer}）`
+}
 const verbOf = (how: 'released' | 'deleted') => (how === 'released' ? '已释放' : '已删除')
 const locatorOf = (drb: DrbId) => ({ kind: 'drb', ref: drb })
 export const ABOUT_LIMIT = 16

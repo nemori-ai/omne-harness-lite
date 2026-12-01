@@ -28,7 +28,7 @@ it('the entries give the module factory, its page, its parts and the key of its 
   expect(Object.keys(root).sort()).toEqual(['DrbPage', 'drbParts'])
 })
 
-it('declares its parts whether or not drbs/v1 is served', async () => {
+it('declares its parts whether or not drbs/v2 is served', async () => {
   const { root, shell } = await startShell()
   await root.plugin(createDrbUiModule())
   const read = partsOn(shell.registry())
@@ -46,7 +46,7 @@ it('declares its parts whether or not drbs/v1 is served', async () => {
   ])
 })
 
-it('places one DRB page while drbs/v1 is served, keeps it when withdrawn, and draws nothing without a tenant', async () => {
+it('places one DRB page while drbs/v2 is served, keeps it when withdrawn, and draws nothing without a tenant', async () => {
   const { root, shell } = await startShell()
   const fake = scriptedClient({})
   const served = await serveProtocol(root, drbProtocol, fake.client)
@@ -56,7 +56,7 @@ it('places one DRB page while drbs/v1 is served, keeps it when withdrawn, and dr
   ])
   expect(shell.adoption('drb-ui')).toMatchObject({
     kind: 'adopted',
-    bindings: { drb: { key: 'drbs/v1' } },
+    bindings: { drb: { key: 'drbs/v2' } },
   })
   const view = render(<>{shell.items('pages')[0]!.render({ scope: undefined })}</>)
   expect(view.container.textContent).toBe('')

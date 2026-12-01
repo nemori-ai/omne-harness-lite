@@ -49,8 +49,8 @@ import { createUse } from './services/use.ts'
 const INVALID_ACTOR = refused(
   refusal(
     'invalid-actor',
-    'who acts is no person and no agent of a session',
-    'name who acts: a person, or an agent with the session it works in',
+    'who acts is no person, no agent of a session and no component of the system',
+    'name who acts: a person, an agent with the session it works in, or a system component',
   ),
 )
 
@@ -76,7 +76,7 @@ export function createDrbServices(deps: DrbDependencies): DrbServices {
     manage: actorChecked(createManage(deps), ['create', 'derive', 'adjust']),
     use: actorChecked(createUse(deps), ['use', 'leave', 'handoff']),
     operate: actorChecked(createOperate(deps), ['do']),
-    close: actorChecked(createClose(deps), ['release', 'delete', 'sleep', 'wake']),
+    close: actorChecked(createClose(deps), ['release', 'delete', 'sleep', 'wake', 'idle']),
     selection: createSelection(deps),
     outbox: {
       async pending(tenant) {

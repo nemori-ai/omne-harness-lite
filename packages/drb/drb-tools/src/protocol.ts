@@ -28,6 +28,12 @@ const vocabulary = describedAdoption({
   revision: '2020-12',
   dialect: 'https://json-schema.org/draft/2020-12/schema',
 })
+/** The policy as the model reads it: what idle counts from, and that using it again wakes it. */
+const sleep = sleepPolicySchema
+  .optional()
+  .describe(
+    'never (with why) or idle: it sleeps once every session using it was idle afterMinutes; with no session using it, counted from its last record other than sleep and wake. Asleep it hears no change; used again through this tool it wakes first.',
+  )
 const limits = {
   maxBytes: 262_144,
   maxDepth: 16,
@@ -91,7 +97,7 @@ const shapes = {
     scope,
     members,
     request,
-    sleep: sleepPolicySchema.optional(),
+    sleep,
     use: z.boolean().optional(),
   }),
   use: z.strictObject({ drb }),
@@ -102,7 +108,7 @@ const shapes = {
     title: title.optional(),
     purpose: purpose.optional(),
     scope: scope.optional(),
-    sleep: sleepPolicySchema.optional(),
+    sleep,
     remove: z.array(memberIdSchema).max(64).optional(),
     add: z
       .array(newMember.extend({ at: z.int().min(0).optional() }))
@@ -151,7 +157,7 @@ const shapes = {
       .optional(),
     reference: z.boolean().optional(),
     add: members.optional(),
-    sleep: sleepPolicySchema.optional(),
+    sleep,
   }),
   help: z.strictObject({ name: z.enum(drbCommandNames).optional() }),
 } as const satisfies Record<DrbCommandName, z.ZodType>

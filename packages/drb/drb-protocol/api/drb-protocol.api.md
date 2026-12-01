@@ -65,6 +65,24 @@ declare const actor: {
                     };
                 };
             };
+        },
+        {
+            readonly kind: 'object';
+            readonly fields: {
+                readonly kind: {
+                    rule: {
+                        readonly kind: 'literal';
+                        readonly values: readonly [
+                            "system"
+                        ];
+                    };
+                };
+                readonly component: {
+                    rule: {
+                        readonly kind: 'text';
+                    };
+                };
+            };
         }
     ];
 };
@@ -251,6 +269,24 @@ declare const drb: {
                                 };
                             };
                         };
+                    },
+                    {
+                        readonly kind: 'object';
+                        readonly fields: {
+                            readonly kind: {
+                                rule: {
+                                    readonly kind: 'literal';
+                                    readonly values: readonly [
+                                        "system"
+                                    ];
+                                };
+                            };
+                            readonly component: {
+                                rule: {
+                                    readonly kind: 'text';
+                                };
+                            };
+                        };
                     }
                 ];
             };
@@ -362,6 +398,24 @@ declare const drb: {
                                                     };
                                                 };
                                                 readonly consumer: {
+                                                    rule: {
+                                                        readonly kind: 'text';
+                                                    };
+                                                };
+                                            };
+                                        },
+                                        {
+                                            readonly kind: 'object';
+                                            readonly fields: {
+                                                readonly kind: {
+                                                    rule: {
+                                                        readonly kind: 'literal';
+                                                        readonly values: readonly [
+                                                            "system"
+                                                        ];
+                                                    };
+                                                };
+                                                readonly component: {
                                                     rule: {
                                                         readonly kind: 'text';
                                                     };
@@ -868,6 +922,24 @@ declare const entry: {
                                 };
                             };
                         };
+                    },
+                    {
+                        readonly kind: 'object';
+                        readonly fields: {
+                            readonly kind: {
+                                rule: {
+                                    readonly kind: 'literal';
+                                    readonly values: readonly [
+                                        "system"
+                                    ];
+                                };
+                            };
+                            readonly component: {
+                                rule: {
+                                    readonly kind: 'text';
+                                };
+                            };
+                        };
                     }
                 ];
             };
@@ -1242,6 +1314,24 @@ declare const view: {
                                             };
                                         };
                                     };
+                                },
+                                {
+                                    readonly kind: 'object';
+                                    readonly fields: {
+                                        readonly kind: {
+                                            rule: {
+                                                readonly kind: 'literal';
+                                                readonly values: readonly [
+                                                    "system"
+                                                ];
+                                            };
+                                        };
+                                        readonly component: {
+                                            rule: {
+                                                readonly kind: 'text';
+                                            };
+                                        };
+                                    };
                                 }
                             ];
                         };
@@ -1353,6 +1443,24 @@ declare const view: {
                                                                 };
                                                             };
                                                             readonly consumer: {
+                                                                rule: {
+                                                                    readonly kind: 'text';
+                                                                };
+                                                            };
+                                                        };
+                                                    },
+                                                    {
+                                                        readonly kind: 'object';
+                                                        readonly fields: {
+                                                            readonly kind: {
+                                                                rule: {
+                                                                    readonly kind: 'literal';
+                                                                    readonly values: readonly [
+                                                                        "system"
+                                                                    ];
+                                                                };
+                                                            };
+                                                            readonly component: {
                                                                 rule: {
                                                                     readonly kind: 'text';
                                                                 };
@@ -1931,6 +2039,24 @@ declare const view: {
                                                 };
                                             };
                                         };
+                                    },
+                                    {
+                                        readonly kind: 'object';
+                                        readonly fields: {
+                                            readonly kind: {
+                                                rule: {
+                                                    readonly kind: 'literal';
+                                                    readonly values: readonly [
+                                                        "system"
+                                                    ];
+                                                };
+                                            };
+                                            readonly component: {
+                                                rule: {
+                                                    readonly kind: 'text';
+                                                };
+                                            };
+                                        };
                                     }
                                 ];
                             };
@@ -2277,6 +2403,9 @@ export declare const drbProtocol: {
                             readonly consumer: string;
                             readonly kind: "agent";
                             readonly principal: string;
+                        } | {
+                            readonly component: string;
+                            readonly kind: "system";
                         };
                         readonly definition: {
                             readonly members: readonly {
@@ -2320,6 +2449,9 @@ export declare const drbProtocol: {
                                 readonly consumer: string;
                                 readonly kind: "agent";
                                 readonly principal: string;
+                            } | {
+                                readonly component: string;
+                                readonly kind: "system";
                             };
                             readonly state: "deleted" | "released";
                         };
@@ -2386,6 +2518,9 @@ export declare const drbProtocol: {
                             readonly consumer: string;
                             readonly kind: "agent";
                             readonly principal: string;
+                        } | {
+                            readonly component: string;
+                            readonly kind: "system";
                         };
                         readonly definition: {
                             readonly members: readonly {
@@ -2429,6 +2564,9 @@ export declare const drbProtocol: {
                                 readonly consumer: string;
                                 readonly kind: "agent";
                                 readonly principal: string;
+                            } | {
+                                readonly component: string;
+                                readonly kind: "system";
                             };
                             readonly state: "deleted" | "released";
                         };
@@ -2508,6 +2646,9 @@ export declare const drbProtocol: {
                             readonly consumer: string;
                             readonly kind: "agent";
                             readonly principal: string;
+                        } | {
+                            readonly component: string;
+                            readonly kind: "system";
                         };
                         readonly seq: number;
                         readonly what: {
@@ -2601,6 +2742,9 @@ export declare const drbProtocol: {
                             readonly consumer: string;
                             readonly kind: "agent";
                             readonly principal: string;
+                        } | {
+                            readonly component: string;
+                            readonly kind: "system";
                         };
                         readonly seq: number;
                         readonly what: {
@@ -2678,6 +2822,9 @@ export declare const drbProtocol: {
                             readonly consumer: string;
                             readonly kind: "agent";
                             readonly principal: string;
+                        } | {
+                            readonly component: string;
+                            readonly kind: "system";
                         };
                         readonly definition: {
                             readonly members: readonly {
@@ -2721,6 +2868,9 @@ export declare const drbProtocol: {
                                 readonly consumer: string;
                                 readonly kind: "agent";
                                 readonly principal: string;
+                            } | {
+                                readonly component: string;
+                                readonly kind: "system";
                             };
                             readonly state: "deleted" | "released";
                         };
@@ -2796,6 +2946,9 @@ export declare const drbProtocol: {
                             readonly consumer: string;
                             readonly kind: "agent";
                             readonly principal: string;
+                        } | {
+                            readonly component: string;
+                            readonly kind: "system";
                         };
                         readonly definition: {
                             readonly members: readonly {
@@ -2839,6 +2992,9 @@ export declare const drbProtocol: {
                                 readonly consumer: string;
                                 readonly kind: "agent";
                                 readonly principal: string;
+                            } | {
+                                readonly component: string;
+                                readonly kind: "system";
                             };
                             readonly state: "deleted" | "released";
                         };
@@ -2969,6 +3125,9 @@ export declare const drbProtocol: {
                             readonly consumer: string;
                             readonly kind: "agent";
                             readonly principal: string;
+                        } | {
+                            readonly component: string;
+                            readonly kind: "system";
                         };
                         readonly definition: {
                             readonly members: readonly {
@@ -3012,6 +3171,9 @@ export declare const drbProtocol: {
                                 readonly consumer: string;
                                 readonly kind: "agent";
                                 readonly principal: string;
+                            } | {
+                                readonly component: string;
+                                readonly kind: "system";
                             };
                             readonly state: "deleted" | "released";
                         };
@@ -3087,6 +3249,9 @@ export declare const drbProtocol: {
                             readonly consumer: string;
                             readonly kind: "agent";
                             readonly principal: string;
+                        } | {
+                            readonly component: string;
+                            readonly kind: "system";
                         };
                         readonly definition: {
                             readonly members: readonly {
@@ -3130,6 +3295,9 @@ export declare const drbProtocol: {
                                 readonly consumer: string;
                                 readonly kind: "agent";
                                 readonly principal: string;
+                            } | {
+                                readonly component: string;
+                                readonly kind: "system";
                             };
                             readonly state: "deleted" | "released";
                         };
@@ -3275,6 +3443,9 @@ export declare const drbProtocol: {
                             readonly consumer: string;
                             readonly kind: "agent";
                             readonly principal: string;
+                        } | {
+                            readonly component: string;
+                            readonly kind: "system";
                         };
                         readonly definition: {
                             readonly members: readonly {
@@ -3318,6 +3489,9 @@ export declare const drbProtocol: {
                                 readonly consumer: string;
                                 readonly kind: "agent";
                                 readonly principal: string;
+                            } | {
+                                readonly component: string;
+                                readonly kind: "system";
                             };
                             readonly state: "deleted" | "released";
                         };
@@ -3684,6 +3858,9 @@ export declare const drbProtocol: {
                             readonly consumer: string;
                             readonly kind: "agent";
                             readonly principal: string;
+                        } | {
+                            readonly component: string;
+                            readonly kind: "system";
                         };
                         readonly definition: {
                             readonly members: readonly {
@@ -3727,6 +3904,9 @@ export declare const drbProtocol: {
                                 readonly consumer: string;
                                 readonly kind: "agent";
                                 readonly principal: string;
+                            } | {
+                                readonly component: string;
+                                readonly kind: "system";
                             };
                             readonly state: "deleted" | "released";
                         };
@@ -3780,6 +3960,9 @@ export declare const drbProtocol: {
                             readonly consumer: string;
                             readonly kind: "agent";
                             readonly principal: string;
+                        } | {
+                            readonly component: string;
+                            readonly kind: "system";
                         };
                         readonly definition: {
                             readonly members: readonly {
@@ -3823,6 +4006,9 @@ export declare const drbProtocol: {
                                 readonly consumer: string;
                                 readonly kind: "agent";
                                 readonly principal: string;
+                            } | {
+                                readonly component: string;
+                                readonly kind: "system";
                             };
                             readonly state: "deleted" | "released";
                         };
@@ -3848,7 +4034,7 @@ export declare const drbProtocol: {
         };
     };
     readonly name: "drbs";
-    readonly major: 1;
+    readonly major: 2;
     readonly observations: {
         readonly changed: {
             readonly identity: "login";

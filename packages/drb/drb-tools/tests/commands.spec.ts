@@ -374,7 +374,7 @@ describe('handoff', () => {
       value: { drb: id, handedTo: 'session-2' },
     })
     expect(d.ports.handed).toEqual([
-      { to: 'session-2', input: 'h1', words: 'go on with the poster' },
+      { to: 'session-2', input: 'h1', words: `接手 DRB ${id}：go on with the poster` },
     ])
   })
 
