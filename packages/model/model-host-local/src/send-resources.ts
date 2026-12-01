@@ -7,13 +7,14 @@ import type {
   ModelFailure,
   TransportFailure,
 } from '@omne-harness/model-contract'
-import type {
-  MaterializedLiveTransport,
-  MaterializedTransport,
-  ModelMediaSource,
-  ModelTransport,
-  PreparedTransport,
-  SendDemand,
+import {
+  isJudgedModelRequest,
+  type MaterializedLiveTransport,
+  type MaterializedTransport,
+  type ModelMediaSource,
+  type ModelTransport,
+  type PreparedTransport,
+  type SendDemand,
 } from '@omne-harness/model-contract/provider'
 import {
   createPiTransport,
@@ -38,6 +39,21 @@ import {
 } from './receive-evidence.ts'
 
 type Materialized = MaterializedTransport | MaterializedLiveTransport
+
+/** The demand a resource is acquired for, its own copy; a judged request is frozen, so it is held as it is. */
+export function demandOf<P>(input: SendDemand<P>): SendDemand<P> {
+  const { principal, tenant, execution, request, ...binding } = input
+  return {
+    ...structuredClone(binding),
+    request: isJudgedModelRequest(request) ? request : structuredClone(request),
+    principal,
+    tenant,
+    execution: { ...execution },
+  }
+}
+
+export const sameRequest = (given: FixedModelRequest, held: FixedModelRequest): boolean =>
+  given === held || isDeepStrictEqual(given, held)
 type Secrets = ReadonlyMap<string, string>
 
 export type RequestDisclosure = (request: FixedModelRequest) => TransportFailure | null
@@ -157,10 +173,7 @@ export function sendResourcesOver<P>(
         if (inactive) return Promise.resolve({ failure: SOURCE_UNAVAILABLE })
         // The resource prepares the demand it was acquired for; what the dispatch leaves out is
         // the send boundary's, from the durable record of the dispatch.
-        if (
-          !isDeepStrictEqual(request, demand.request) ||
-          !isDeepStrictEqual(supplier, demand.supplier)
-        )
+        if (!sameRequest(request, demand.request) || !isDeepStrictEqual(supplier, demand.supplier))
           return Promise.resolve({
             failure: { kind: 'invalid', field: 'demand', reason: 'binding' },
           })
@@ -233,8 +246,7 @@ export function sendResourcesOver<P>(
       if (closing !== undefined) return { failure: CLOSED }
       const qualification = config.materialization.execution(input.execution)
       if ('failure' in qualification) return qualification
-      const { principal, tenant, execution, ...binding } = input
-      const demand = { ...structuredClone(binding), principal, tenant, execution: { ...execution } }
+      const demand = demandOf(input)
       const owner = {}
       const failure = proofs.reserve(owner, demand)
       if (failure !== null) return { failure }
