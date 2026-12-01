@@ -217,6 +217,54 @@ describe(
       }
     })
 
+    it('a reminder whose notice is unknown stays open, and one refused ends failed with the reason', async () => {
+      const t = await world()
+      try {
+        const id = await t.w.create(everyMinute({ purpose: reminder.purpose }), 'reminder')
+        await t.dispatcher.round()
+        t.w.time.advance(MINUTE)
+        await t.dispatcher.round()
+        await settle()
+        const jobId = String(t.w.jobs(id)[0]?.['job_id'])
+        const owner = (await import('../storage/data.ts')).context.owner
+        const pending = { state: 'pending', ref: null, refusal: null } as const
+        const unknown = { state: 'unknown', ref: null, refusal: null } as const
+        const refused = { state: 'refused', ref: null, refusal: 'not-permitted' } as const
+        const move = (
+          from: typeof pending | typeof unknown,
+          next: typeof unknown | typeof refused,
+        ) =>
+          t.store.commit({
+            kind: 'notice',
+            owner,
+            jobId: jobId as never,
+            event: 'due',
+            from,
+            next,
+            at: t.at(),
+          })
+        const seen = () => {
+          const { summary, reason, run } = JSON.parse(t.job(jobId))
+          const state = t.w.jobs(id).map(job => job['state'])
+          return [
+            summary.body.primaryOutcome,
+            summary.body.notificationId,
+            reason,
+            run.endedAt !== null,
+            state,
+          ]
+        }
+        expect(await move(pending, unknown)).toEqual({ kind: 'committed', replayed: false })
+        expect(seen()).toEqual(['unknown', null, null, false, ['accepted']])
+        expect(await move(unknown, refused)).toEqual({ kind: 'committed', replayed: false })
+        expect(seen()).toEqual(['failed', null, 'not-permitted', true, ['concluded']])
+        expect(t.notices(jobId).map(item => item.slice(1, 3))).toEqual([['due', 'refused']])
+      } finally {
+        await t.dispatcher.close()
+        await t.w.close()
+      }
+    })
+
     it('replace: the Job it stops ends cancelled and says so once, after it said it started', async () => {
       const w = await dispatchWorld({
         programs: {

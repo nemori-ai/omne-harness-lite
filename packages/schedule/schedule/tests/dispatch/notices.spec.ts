@@ -144,6 +144,22 @@ describe('handing one event over', () => {
     expect(p.commits).toEqual([])
   })
 
+  it('does nothing where the deployment gives no way to tell people at all', async () => {
+    const p = ports(undefined)
+    expect(await handNotice({ ...p.value, notices: undefined }, item('pending'), at)).toBe(0)
+    expect(p.commits).toEqual([])
+  })
+
+  it('never asks about an event that was handed or refused for good', async () => {
+    const s = sink(async () => ({ kind: 'taken', ref: 'again' }))
+    const p = ports(s.value)
+    expect([
+      await handNotice(p.value, item('handed'), at),
+      await handNotice(p.value, item('refused'), at),
+    ]).toEqual([0, 0])
+    expect([s.calls, p.commits]).toEqual([[], []])
+  })
+
   it('hands a pending event and records that it was taken', async () => {
     const s = sink(async () => ({ kind: 'taken', ref: 'n1' }))
     const p = ports(s.value)

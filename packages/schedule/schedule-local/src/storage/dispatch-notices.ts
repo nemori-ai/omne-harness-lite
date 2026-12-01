@@ -110,30 +110,27 @@ const moves = (from: NoticeFacts, next: NoticeFacts) => {
   return step.kind === 'move' && equal(step.next, next)
 }
 
+const OUTCOME = { handed: 'durableAvailable', refused: 'failed', unknown: 'unknown' } as const
+
 /** A reminder's Job ends with its notice: taken is available, refused is failed, unknown stays open. */
 function settled(job: JobRecord, jobId: string, next: NoticeFacts, at: string): JobRecord | null {
   const { body } = job.summary
   if (body.kind !== 'notification' || next.state === 'pending') return null
-  const ends = next.state !== 'unknown'
+  const handed = next.state === 'handed'
   return jobRecordSchema.parse({
     ...job,
-    reason: next.state === 'refused' ? next.refusal : job.reason,
+    reason: next.refusal ?? job.reason,
     summary: {
       ...job.summary,
       revision: job.summary.revision + 1,
       body: {
         ...body,
-        notificationId: next.state === 'handed' ? next.ref : body.notificationId,
-        primaryOutcome:
-          next.state === 'handed'
-            ? 'durableAvailable'
-            : next.state === 'refused'
-              ? 'failed'
-              : 'unknown',
-        durableAvailableReceiptRef: next.state === 'handed' ? `${jobId}:due` : null,
+        notificationId: next.ref ?? body.notificationId,
+        primaryOutcome: OUTCOME[next.state],
+        durableAvailableReceiptRef: handed ? `${jobId}:due` : null,
       },
     },
-    run: { ...job.run, endedAt: ends ? (job.run.endedAt ?? at) : job.run.endedAt },
+    run: { ...job.run, endedAt: job.run.endedAt ?? (next.state === 'unknown' ? null : at) },
   })
 }
 

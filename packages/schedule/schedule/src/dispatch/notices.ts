@@ -22,7 +22,7 @@ export type DispatchNotice = Readonly<{ notice: ScheduleNotice; facts: NoticeFac
 
 export type NoticeStep = Readonly<{ kind: 'move'; next: NoticeFacts }> | Readonly<{ kind: 'same' }>
 
-/** The events one step of a Job makes happen: entering running, being blocked, and the way it concluded. */
+/** The events one step of a Job makes happen: entering running, being blocked, and the way it concluded (only a concluded Job has an outcome). */
 export function noticesOf(
   before: JobFacts,
   after: JobFacts,
@@ -30,7 +30,7 @@ export function noticesOf(
   if (before.state === after.state) return []
   if (after.state === 'running') return ['started']
   if (after.state === 'blocked') return ['blocked']
-  return after.state === 'concluded' && after.outcome !== null ? [after.outcome] : []
+  return after.outcome === null ? [] : [after.outcome]
 }
 
 /** The table of one notice: an answer hands or refuses it for good, an unknown one is asked about before it is handed again. */
