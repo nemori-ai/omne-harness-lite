@@ -413,6 +413,42 @@ describe('the inbox page', () => {
     expect(title.getAttribute('aria-expanded')).toBe('false')
   })
 
+  it('a locator this client can show is a button to there; one it cannot stays as words', async () => {
+    const went: string[] = []
+    const fake = createFakeClient()
+    render(
+      <InboxPage
+        hub={new InboxHub({ client: fake.client })}
+        tenant={TENANT}
+        locate={locator =>
+          locator.kind === 'job' ? () => went.push(`${locator.kind} ${locator.ref}`) : undefined
+        }
+      />,
+    )
+    await settle()
+    await act(async () => fake.observations[0]!.frame())
+    await answer(fake, 'list-inbox', page([entry('e1', 1), entry('e2', 2)]))
+    await click(screen.getByRole('button', { name: 'Title e1' }))
+    await answer(fake, 'read-notification', {
+      outcome: 'succeeded',
+      body: { ...view(entry('e1', 1), ''), locator: { kind: 'job', ref: 'j-1' } },
+    })
+    await answer(fake, 'mark', { outcome: 'succeeded', body: seen })
+    const here = rowOf('Title e1').getByText('去处').closest('.fact-list-row')!
+    expect(here.querySelector('dd')!.textContent).toBe('')
+    await click(rowOf('Title e1').getByRole('button', { name: '到那里去看' }))
+    expect(went).toEqual(['job j-1'])
+    await click(screen.getByRole('button', { name: 'Title e2' }))
+    await answer(fake, 'read-notification', {
+      outcome: 'succeeded',
+      body: { ...view(entry('e2', 2), ''), locator: { kind: 'session', ref: 's-2' } },
+    })
+    await answer(fake, 'mark', { outcome: 'succeeded', body: seen })
+    const there = rowOf('Title e2').getByText('去处').closest('.fact-list-row')!
+    expect(there.querySelector('dd')!.textContent).toBe('session s-2')
+    expect(rowOf('Title e2').queryByRole('button', { name: '到那里去看' })).toBeNull()
+  })
+
   it('names the event type as the catalogue does, draws the body as Markdown, and grounds the open row with its detail', async () => {
     const { fake } = await shown([entry('e1', 1, { marks: seen })])
     await act(async () => fake.observations[0]!.frame('catalog'))
