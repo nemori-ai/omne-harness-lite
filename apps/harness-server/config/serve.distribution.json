@@ -274,6 +274,11 @@
       "config": {}
     },
     {
+      "id": "schedule-notification",
+      "plugin": "scheduleNotificationRow",
+      "config": {}
+    },
+    {
       "id": "media-storage-sql",
       "plugin": "mediaStorageSqlRow",
       "config": {}

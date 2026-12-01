@@ -35,9 +35,13 @@ const purpose = {
   catchUp: { kind: 'none' },
   overlap: 'parallel',
   misfire: null,
-  notifications: [
-    { event: 'failed', content: { title: null, body: 'x' }, target: { kind: 'owner' } },
-  ],
+} as SchedulePurpose
+
+const reminder = {
+  kind: 'reminder',
+  content: { title: null, body: 'x' },
+  admissionPolicy: 'reminder-window-v1',
+  overlap: 'parallel',
 } as SchedulePurpose
 
 const program = { name: 'probe', run: async () => ({ result: true }) }
@@ -55,13 +59,18 @@ async function treeWithCarriers() {
 }
 
 describe('the carriers of the schedule row', () => {
-  it('a schedule that sends a notice while no notification carrier is registered names it as missing; registered, nothing is missing', async () => {
+  it('work never misses the notification carrier; a reminder misses it until the row that tells people registers it', async () => {
     const { carriers } = await treeWithCarriers()
     const executor = programExecutorOf(carriers)
     carriers.executors.register('program', executor)
     carriers.programs.register(program)
-    expect(missingCarriers(carriers, purpose, A)).toEqual(['notification'])
-    carriers.results.register({ kind: 'notification', ref: null })
+    expect(missingCarriers(carriers, purpose, A)).toEqual([])
+    expect(missingCarriers(carriers, reminder, A)).toEqual(['notification'])
+    carriers.results.registerNotices({
+      hand: async () => ({ kind: 'unknown' }),
+      query: async () => ({ kind: 'unknown' }),
+    })
+    expect(missingCarriers(carriers, reminder, A)).toEqual([])
     expect(missingCarriers(carriers, purpose, A)).toEqual([])
     expect(executorOf(carriers, purpose.kind === 'execution' ? purpose.work : never())).toBe(
       executor,
@@ -71,7 +80,6 @@ describe('the carriers of the schedule row', () => {
   it('every missing carrier is named; two executors of one path are both there and the path is missing until one leaves', async () => {
     const { root, carriers } = await treeWithCarriers()
     carriers.programs.register(program)
-    carriers.results.register({ kind: 'notification', ref: null })
     expect(missingCarriers(carriers, purpose, A)).toEqual(['executor:program'])
     const first = createProgramExecutor(() => undefined)
     const one = await root.plugin(registers('one', first))
@@ -112,7 +120,6 @@ describe('the carriers of the schedule row', () => {
     })
     const executor = programExecutorOf(carriers)
     carriers.executors.register('program', executor)
-    carriers.results.register({ kind: 'notification', ref: null })
     expect(missingCarriers(carriers, purpose, A)).toEqual([])
     expect(missingCarriers(carriers, purpose, B)).toEqual(['program:probe'])
     expect(await executor.check(jobOf(B, 'job-b'))).toEqual({
