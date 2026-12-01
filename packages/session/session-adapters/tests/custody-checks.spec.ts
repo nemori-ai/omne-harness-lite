@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { ClosedKeep } from '../src/cordis/closed-keep.ts'
 import { fetchClosed } from '../src/cordis/item-read.ts'
 import { SharedMap } from '../src/journal/shared-map.ts'
 import { emptySessionView, type PublishedBatch } from '../src/journal/index.ts'
@@ -325,6 +326,7 @@ describe('landing again and reading back', () => {
       session: 'session',
       fetched: new Map<string, unknown>(),
       lentBlocks: new Map<string, string>(),
+      kept: new ClosedKeep(),
     }
     const asked: { handler: string; input: Record<string, unknown> }[] = []
     const read = async (handler: string, input: Record<string, unknown>) => {

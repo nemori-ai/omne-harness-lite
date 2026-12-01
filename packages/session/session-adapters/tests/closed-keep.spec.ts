@@ -1,0 +1,84 @@
+import { describe, expect, it } from 'vitest'
+import type { ExecutionItem } from '@omne-harness/session-storage-sql/participants'
+import { ClosedKeep, KEPT_CLOSED_BYTES } from '../src/cordis/closed-keep.ts'
+import { blobRowDigest } from '../src/cordis/journal-batch.ts'
+import { forget } from '../src/cordis/settled-executions.ts'
+import { itemText } from '../src/testing/closed-items.ts'
+
+const A = 'exe_a' as never
+const B = 'exe_b' as never
+const DIGEST = 'a'.repeat(64)
+
+const item = (name: string, change: Partial<ExecutionItem> = {}): ExecutionItem => ({
+  family: 'entry',
+  item: name,
+  open: false,
+  pub: '1',
+  body: { text: name },
+  ...change,
+})
+
+function lent(keep: ClosedKeep) {
+  const into = { fetched: new Map<string, unknown>(), lentBlocks: new Map<string, string>() }
+  keep.lend(into)
+  return into
+}
+
+describe('what a provider keeps of the closed items it read', () => {
+  it('lends a closed body without content, with the blocks it names', () => {
+    const keep = new ClosedKeep()
+    const row = blobRowDigest(DIGEST)
+    keep.keep(A, item('1', { body: { block: { digest: DIGEST, size: 1 } } }), new Map([[row, 'x']]))
+    const { fetched, lentBlocks } = lent(keep)
+    expect(fetched.get(itemText({ execution: A, family: 'entry', item: '1' }))).toEqual({
+      block: { digest: DIGEST, size: 1 },
+    })
+    expect([...lentBlocks]).toEqual([[row, 'x']])
+  })
+
+  it('keeps neither an open item, nor content that can be dropped, nor a material, nor a body whose blocks it lacks', () => {
+    const keep = new ClosedKeep()
+    keep.keep(A, item('open', { open: true }), new Map())
+    keep.keep(A, item('content', { content: 'payload' }), new Map())
+    keep.keep(A, item('material', { family: 'material' }), new Map())
+    keep.keep(A, item('blockless', { body: { block: { digest: DIGEST, size: 1 } } }), new Map())
+    expect(lent(keep).fetched.size).toBe(0)
+  })
+
+  it('lets every item of a settled execution go, and only those', () => {
+    const keep = new ClosedKeep()
+    keep.keep(A, item('1'), new Map())
+    keep.keep(B, item('1'), new Map())
+    forget(
+      {
+        view: { head: 0, executions: new Map() } as never,
+        full: new Map(),
+        loaded: new Set(),
+        settled: new Set(),
+        origins: new Map(),
+        refs: { settled: () => undefined },
+        kept: keep,
+      },
+      A,
+    )
+    expect([...lent(keep).fetched.keys()]).toEqual([
+      itemText({ execution: B, family: 'entry', item: '1' }),
+    ])
+  })
+
+  it('stays under its bound by letting the oldest items go', () => {
+    const keep = new ClosedKeep()
+    const big = 'x'.repeat(KEPT_CLOSED_BYTES / 4)
+    for (const name of ['1', '2', '3', '4', '5']) keep.keep(A, item(name, { body: big }), new Map())
+    const names = [...lent(keep).fetched.keys()].map(text => (JSON.parse(text) as string[])[2])
+    expect(names).toEqual(['2', '3', '4', '5'].slice(-names.length))
+    expect(names.length).toBeLessThan(5)
+  })
+
+  it('hands out a body no reader can change', () => {
+    const keep = new ClosedKeep()
+    keep.keep(A, item('1', { body: { deep: [1] } }), new Map())
+    const body = [...lent(keep).fetched.values()][0] as { deep: number[] }
+    expect(() => body.deep.push(2)).toThrow(TypeError)
+  })
+})

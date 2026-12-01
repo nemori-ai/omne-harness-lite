@@ -20,6 +20,7 @@ import {
 import { SharedMap } from '../journal/shared-map.ts'
 import type { Prepared } from './journal-publication.ts'
 import { READ_ATTEMPTS, type Reader } from './journal-read.ts'
+import type { ClosedKeep } from './closed-keep.ts'
 import { refsIn } from './content-refs.ts'
 import { fetchBlobClosure } from './block-read.ts'
 import { blobRef, blobRowDigest, factDigestOf } from './journal-batch.ts'
@@ -150,6 +151,7 @@ type Lender = Readonly<{
   session: string
   fetched: Map<string, unknown>
   lentBlocks: Map<string, string>
+  kept: ClosedKeep
 }>
 
 async function readAsked(
@@ -202,6 +204,7 @@ export async function fetchClosed(
     const scope = { tenant: lender.tenantText, execution }
     const missing = await fetchBlobClosure(read, scope, rows, lender.lentBlocks)
     if (missing !== null) return `the content block ${missing} of a closed item is not readable`
+    for (const item of items) lender.kept.keep(execution, item, lender.lentBlocks)
   }
   return null
 }
@@ -224,6 +227,7 @@ export function unlend<P>(
 }
 
 export function lendFetched<P>(lender: Lender, cell: JournalCell<P>): void {
+  lender.kept.lend(lender)
   if (lender.fetched.size === 0) return
   cell.mutate(() => {
     const { closed, blobs } = cell.state().agent

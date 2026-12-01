@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { ClosedKeep } from '../src/cordis/closed-keep.ts'
 import { fetchClosed } from '../src/cordis/item-read.ts'
 import { SharedMap } from '../src/journal/shared-map.ts'
 import { emptySessionView, type PublishedBatch } from '../src/journal/index.ts'
@@ -81,6 +82,7 @@ describe('reading closed items back in the rounds of one call', () => {
     session: 'session',
     fetched,
     lentBlocks: new Map<string, string>(),
+    kept: new ClosedKeep(),
   })
   const never = () => Promise.reject(new Error('the store must not be read'))
 
