@@ -115,6 +115,13 @@
     overflow-wrap: anywhere;
   }
 
+  .plugin-view-hosts {
+    margin: 0;
+    padding: 0;
+    font-family: var(--omne-font-mono);
+    list-style: none;
+  }
+
   .plugin-view-title {
     margin: 0;
     color: var(--omne-ink-primary);

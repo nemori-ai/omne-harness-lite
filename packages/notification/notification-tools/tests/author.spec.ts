@@ -86,10 +86,10 @@ describe('the author of Notifications', () => {
       dismiss {source, event} - Mark a notification of your inbox as not needing action.
       restore {source, event} - Take back done or dismiss.
       snooze {source, event, minutes?, clear?} - Be reminded of one notification of your inbox later: it stays in the inbox and is not among the reminders until then. clear takes it back.
-      sources {} - List the sources and event types you can subscribe to, with the subject each takes.
+      sources {} - List the sources and event types you can subscribe to, with the subject and the attributes each takes.
       subscriptions {} - List your own subscriptions.
-      subscribe {source, type, level=off|weak|strong, scope?, note?, term?} - Set your subscription to one event type.
-      unsubscribe {source, type, scope?} - Return one subscription to the default of its event type.
+      subscribe {source, type, level=off|weak|strong, scope?, filter?, note?, term?} - Set your subscription to one event type.
+      unsubscribe {source, type, scope?, filter?} - Return one subscription to the default of its event type.
       strategy {action=show|set|default, kind?, params?} - Read or set when you are reminded of what is in your inbox. show returns your strategy as kind and params; set takes params of that shape; default returns to the default.
 
       You act as yourself: a post is from you, and inbox, read, done, dismiss, restore, snooze and subscriptions are about your own inbox. A post goes to the owner; other agents get it only if they subscribed to you.
@@ -98,7 +98,7 @@ describe('the author of Notifications', () => {
 
       A notification is named by its source and event, as inbox lists them. Done and dismiss both resolve it; restore takes either back.
 
-      Subscribe sets one subscription: level off, weak or strong; scope all, one subject or a subject prefix; term standing, once or until an instant. See sources for the subject each event type takes.
+      Subscribe sets one subscription: level off, weak or strong; scope all, one subject or a subject prefix; term standing, once or until an instant; filter narrows it to events whose attributes meet every condition, each attribute name to { equals: value } or { in: [values] }. See sources for the subject and the attributes each event type takes. Unsubscribe names the same scope and filter.
 
       Strategy decides when your notifications reach you as an input; nothing in your inbox is lost by it. Read it with show, change the params it returned, and give them back with set. The params of notification.tiered: strong (now, or a batch), batches (name, schedule, boundMs), assign (source, type, scope to a batch), quiet (weekdays, from, to, breakthrough), holdWhenBusy, rate, remind, debounceMs.
 

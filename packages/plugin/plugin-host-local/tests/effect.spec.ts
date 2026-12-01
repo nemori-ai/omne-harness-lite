@@ -297,6 +297,36 @@ describe('what publishing a plugin would change', () => {
     ])
     expect(answer.loads).toBe('loads on: server.')
   })
+
+  it('a plugin that reaches out says which hosts it would reach, one by one', () => {
+    const skill = { point: 'skill.skills', key: 'notes', directory: 'skills/notes' }
+    const read = readManifest(
+      JSON.stringify({
+        schema: 1,
+        name: 'feeds',
+        summary: 'Reads feeds.',
+        server: {
+          members: [skill],
+          outbound: { hosts: ['127.0.0.1:1', 'feeds.example.com'], credentials: [] },
+        },
+      }),
+    )
+    if (read.kind !== 'read') throw new Error(read.reason)
+    const told = (manifest: PluginManifest) =>
+      pluginImpact({ name: 'feeds', change: 'enable', manifest, held: [], points: POINTS })
+    expect(told(read.manifest)).toEqual({
+      lines: [{ mark: '+', of: null, point: 'skill.skills', key: 'notes', says: '→ in effect' }],
+      loads: 'loads on: server. Reaches out to: 127.0.0.1:1, feeds.example.com.',
+      code: [],
+      advice: null,
+    })
+    const bare = { ...read.manifest, server: { members: [] } }
+    expect(told(bare).loads).toBe('nothing to load: the manifest writes no member.')
+    const reachOnly = { ...read.manifest, server: { members: [], outbound: { hosts: ['x.io'] } } }
+    expect(told(reachOnly).loads).toBe(
+      'nothing to load: the manifest writes no member. Reaches out to: x.io.',
+    )
+  })
 })
 
 describe('a point whose data may use only the names it lists', () => {

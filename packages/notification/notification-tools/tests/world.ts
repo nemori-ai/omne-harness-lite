@@ -97,7 +97,11 @@ export function domain() {
   sources.register({
     name: sourceNameSchema.parse('demo.things'),
     label: 'Demo',
-    types: [event('for-people', { subscribable: ['person'] }), event('changed')],
+    types: [
+      event('for-people', { subscribable: ['person'] }),
+      event('changed'),
+      event('by-service', { attributes: [{ name: 'service', label: 'Service', atSource: true }] }),
+    ],
   })
   const channels = createChannelRegistry()
   const strategies = createStrategyRegistry()

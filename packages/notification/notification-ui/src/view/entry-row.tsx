@@ -76,6 +76,9 @@ function stateOf(entry: Entry): StateLabel | null {
 const isFresh = (entry: Entry): boolean =>
   entry.level === 'strong' && entry.marks.seenAt === null && isOpen(entry)
 
+const EXTERNAL = '来自系统外面'
+const isExternal = (entry: Entry): boolean => entry.external === true
+
 type Cause = Entry['cause']
 
 /** Why a notification reached the person, as it was decided when the send was accepted. */
@@ -131,6 +134,7 @@ function Detail({
       <FactList>
         {typeLabel === undefined ? null : <FactRow term="类型">{typeLabel}</FactRow>}
         <FactRow term="为什么收到">{causeText(view.cause)}</FactRow>
+        {isExternal(view) ? <FactRow term="来源">{EXTERNAL}</FactRow> : null}
         {go === undefined ? null : (
           <FactRow term="去处">
             <IconButton label="到那里去看" size="icon-compact" onClick={go}>
@@ -198,6 +202,12 @@ function RowMeta(props: Pick<EntryRowProps, 'entry' | 'source'> & { until: Until
           <StateWord state={label} />
         </>
       )}
+      {isExternal(entry) ? (
+        <>
+          {' · '}
+          <span>{EXTERNAL}</span>
+        </>
+      ) : null}
       {until === null ? null : (
         <>
           {' · 稍后再提醒 · '}

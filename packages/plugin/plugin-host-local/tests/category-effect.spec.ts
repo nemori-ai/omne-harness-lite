@@ -420,6 +420,32 @@ describe('where a held plugin is placed now', () => {
     )
   })
 
+  it('names the hosts the server side reaches, in the order its manifest writes them, and none when it writes none', async () => {
+    const reaching = (outbound: unknown) => {
+      const read = readManifest(
+        JSON.stringify({
+          schema: 1,
+          name: 'feeds',
+          summary: 'The feeds plugin.',
+          server: { members: [], ...(outbound !== undefined && { outbound }) },
+        }),
+      )
+      if (read.kind !== 'read') throw new Error(read.reason)
+      const plugins = [{ ...listed('feeds', []), manifest: read.manifest }]
+      return world({ listed: async () => ({ kind: 'read', plugins }) }).effect.placement.of({
+        tenant: 'alice',
+        capability: plugin('feeds'),
+      })
+    }
+    const outbound = { hosts: ['feeds.example.com', '127.0.0.1:8080'], credentials: [] }
+    const none = { kind: 'placed', places: [], clients: [], advice: null }
+    expect(await reaching(outbound)).toStrictEqual({
+      ...none,
+      reaches: ['feeds.example.com', '127.0.0.1:8080'],
+    })
+    expect(await reaching(undefined)).toStrictEqual(none)
+  })
+
   it('gives no clients when they cannot be read, and says one it does not hold', async () => {
     const unread = await placed({ clients: () => undefined })
     expect(unread.kind === 'placed' && unread.clients).toBeNull()

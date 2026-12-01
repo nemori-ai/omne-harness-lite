@@ -392,6 +392,7 @@ function readHandlers(
             return title === undefined ? item : { ...item, calendarTitle: title }
           }),
           complete: previewed.value.complete,
+          remainingJobs: previewed.value.remainingJobs,
         },
       }
     },

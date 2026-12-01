@@ -296,6 +296,13 @@
       "config": {}
     },
     {
+      "id": "mcp-notification",
+      "plugin": "mcpNotificationRow",
+      "config": {
+        "connectBoundMs": 10000
+      }
+    },
+    {
       "id": "media-storage-sql",
       "plugin": "mediaStorageSqlRow",
       "config": {}
@@ -510,7 +517,7 @@
               "owner": "harness-server-release",
               "name": "coding",
               "revision": "1",
-              "digest": "sha256:b7303531e57219798391a3520023f7e88494f6b28446ca5df6100b11fd6b7d89"
+              "digest": "sha256:ad4b40288adef713063e44b437c3b92fd8682e10a495dc072c99895a012405d7"
             },
             "execution": {
               "owner": "harness-server-release",
@@ -722,6 +729,13 @@
                   "capability": {
                     "category": "skill",
                     "name": "extending-the-app"
+                  },
+                  "resident": true
+                },
+                {
+                  "capability": {
+                    "category": "skill",
+                    "name": "connect-source"
                   },
                   "resident": true
                 }
@@ -1406,6 +1420,14 @@
       "id": "plugin-notification",
       "plugin": "pluginNotificationRow",
       "config": {}
+    },
+    {
+      "id": "plugin-outbound",
+      "plugin": "pluginOutboundRow",
+      "config": {
+        "timeoutMs": 10000,
+        "maxBodyBytes": 1048576
+      }
     },
     {
       "id": "plugin-server",

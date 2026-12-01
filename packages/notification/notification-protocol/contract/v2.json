@@ -1,11 +1,13 @@
 {
   "digests": {
     "1": "sha256:10ae6c8f1c40944c018d7c2640c6920831d59545f4fcae60e4447fcb88ed9df4",
-    "2": "sha256:cc2059f2ae27994944576edf011afc3e183e91e741d0538dfabaa54a4d03c12e"
+    "2": "sha256:cc2059f2ae27994944576edf011afc3e183e91e741d0538dfabaa54a4d03c12e",
+    "3": "sha256:c7be1ca86361901025ac65a374a62d53b3f38bf6d5fd5c051fa7a6797a96689e",
+    "4": "sha256:42669fb99aed59a3e743ea1f37fd8c448a9de40ccd102323dda0c2b6bd1a386b"
   },
   "major": 2,
   "name": "notification",
-  "revision": 2,
+  "revision": 4,
   "rules": {
     "observations": {
       "observe-changes": {
@@ -981,6 +983,51 @@
                             },
                             {
                               "fields": {
+                                "filter": {
+                                  "optional": true,
+                                  "rule": {
+                                    "item": {
+                                      "kind": "one-of",
+                                      "rules": [
+                                        {
+                                          "fields": {
+                                            "attribute": {
+                                              "rule": {
+                                                "kind": "text"
+                                              }
+                                            },
+                                            "equals": {
+                                              "rule": {
+                                                "kind": "text"
+                                              }
+                                            }
+                                          },
+                                          "kind": "object"
+                                        },
+                                        {
+                                          "fields": {
+                                            "attribute": {
+                                              "rule": {
+                                                "kind": "text"
+                                              }
+                                            },
+                                            "in": {
+                                              "rule": {
+                                                "item": {
+                                                  "kind": "text"
+                                                },
+                                                "kind": "array"
+                                              }
+                                            }
+                                          },
+                                          "kind": "object"
+                                        }
+                                      ]
+                                    },
+                                    "kind": "array"
+                                  },
+                                  "since": 4
+                                },
                                 "kind": {
                                   "rule": {
                                     "kind": "literal",
@@ -1081,6 +1128,13 @@
                         "rule": {
                           "kind": "text"
                         }
+                      },
+                      "external": {
+                        "optional": true,
+                        "rule": {
+                          "kind": "boolean"
+                        },
+                        "since": 3
                       },
                       "level": {
                         "rule": {
@@ -1301,6 +1355,33 @@
                         "rule": {
                           "item": {
                             "fields": {
+                              "attributes": {
+                                "optional": true,
+                                "rule": {
+                                  "item": {
+                                    "fields": {
+                                      "atSource": {
+                                        "rule": {
+                                          "kind": "boolean"
+                                        }
+                                      },
+                                      "label": {
+                                        "rule": {
+                                          "kind": "text"
+                                        }
+                                      },
+                                      "name": {
+                                        "rule": {
+                                          "kind": "text"
+                                        }
+                                      }
+                                    },
+                                    "kind": "object"
+                                  },
+                                  "kind": "array"
+                                },
+                                "since": 4
+                              },
                               "defaults": {
                                 "rule": {
                                   "fields": {
@@ -1711,6 +1792,51 @@
                         "rule": {
                           "kind": "boolean"
                         }
+                      },
+                      "filter": {
+                        "optional": true,
+                        "rule": {
+                          "item": {
+                            "kind": "one-of",
+                            "rules": [
+                              {
+                                "fields": {
+                                  "attribute": {
+                                    "rule": {
+                                      "kind": "text"
+                                    }
+                                  },
+                                  "equals": {
+                                    "rule": {
+                                      "kind": "text"
+                                    }
+                                  }
+                                },
+                                "kind": "object"
+                              },
+                              {
+                                "fields": {
+                                  "attribute": {
+                                    "rule": {
+                                      "kind": "text"
+                                    }
+                                  },
+                                  "in": {
+                                    "rule": {
+                                      "item": {
+                                        "kind": "text"
+                                      },
+                                      "kind": "array"
+                                    }
+                                  }
+                                },
+                                "kind": "object"
+                              }
+                            ]
+                          },
+                          "kind": "array"
+                        },
+                        "since": 4
                       },
                       "level": {
                         "rule": {
@@ -2640,6 +2766,51 @@
                     },
                     {
                       "fields": {
+                        "filter": {
+                          "optional": true,
+                          "rule": {
+                            "item": {
+                              "kind": "one-of",
+                              "rules": [
+                                {
+                                  "fields": {
+                                    "attribute": {
+                                      "rule": {
+                                        "kind": "text"
+                                      }
+                                    },
+                                    "equals": {
+                                      "rule": {
+                                        "kind": "text"
+                                      }
+                                    }
+                                  },
+                                  "kind": "object"
+                                },
+                                {
+                                  "fields": {
+                                    "attribute": {
+                                      "rule": {
+                                        "kind": "text"
+                                      }
+                                    },
+                                    "in": {
+                                      "rule": {
+                                        "item": {
+                                          "kind": "text"
+                                        },
+                                        "kind": "array"
+                                      }
+                                    }
+                                  },
+                                  "kind": "object"
+                                }
+                              ]
+                            },
+                            "kind": "array"
+                          },
+                          "since": 4
+                        },
                         "kind": {
                           "rule": {
                             "kind": "literal",
@@ -2740,6 +2911,13 @@
                 "rule": {
                   "kind": "text"
                 }
+              },
+              "external": {
+                "optional": true,
+                "rule": {
+                  "kind": "boolean"
+                },
+                "since": 3
               },
               "level": {
                 "rule": {
@@ -3223,6 +3401,51 @@
       "remove-subscription": {
         "body": {
           "fields": {
+            "filter": {
+              "optional": true,
+              "rule": {
+                "item": {
+                  "kind": "one-of",
+                  "rules": [
+                    {
+                      "fields": {
+                        "attribute": {
+                          "rule": {
+                            "kind": "text"
+                          }
+                        },
+                        "equals": {
+                          "rule": {
+                            "kind": "text"
+                          }
+                        }
+                      },
+                      "kind": "object"
+                    },
+                    {
+                      "fields": {
+                        "attribute": {
+                          "rule": {
+                            "kind": "text"
+                          }
+                        },
+                        "in": {
+                          "rule": {
+                            "item": {
+                              "kind": "text"
+                            },
+                            "kind": "array"
+                          }
+                        }
+                      },
+                      "kind": "object"
+                    }
+                  ]
+                },
+                "kind": "array"
+              },
+              "since": 4
+            },
             "recipient": {
               "rule": {
                 "kind": "one-of",
@@ -4515,6 +4738,51 @@
       "set-subscription": {
         "body": {
           "fields": {
+            "filter": {
+              "optional": true,
+              "rule": {
+                "item": {
+                  "kind": "one-of",
+                  "rules": [
+                    {
+                      "fields": {
+                        "attribute": {
+                          "rule": {
+                            "kind": "text"
+                          }
+                        },
+                        "equals": {
+                          "rule": {
+                            "kind": "text"
+                          }
+                        }
+                      },
+                      "kind": "object"
+                    },
+                    {
+                      "fields": {
+                        "attribute": {
+                          "rule": {
+                            "kind": "text"
+                          }
+                        },
+                        "in": {
+                          "rule": {
+                            "item": {
+                              "kind": "text"
+                            },
+                            "kind": "array"
+                          }
+                        }
+                      },
+                      "kind": "object"
+                    }
+                  ]
+                },
+                "kind": "array"
+              },
+              "since": 4
+            },
             "level": {
               "rule": {
                 "kind": "literal",
@@ -4720,6 +4988,16 @@
                     "scope-does-not-fit"
                   ]
                 }
+              },
+              "why": {
+                "optional": true,
+                "rule": {
+                  "kind": "literal",
+                  "values": [
+                    "filter-does-not-fit"
+                  ]
+                },
+                "since": 4
               }
             },
             "kind": "object"
@@ -4781,6 +5059,51 @@
                 "rule": {
                   "kind": "boolean"
                 }
+              },
+              "filter": {
+                "optional": true,
+                "rule": {
+                  "item": {
+                    "kind": "one-of",
+                    "rules": [
+                      {
+                        "fields": {
+                          "attribute": {
+                            "rule": {
+                              "kind": "text"
+                            }
+                          },
+                          "equals": {
+                            "rule": {
+                              "kind": "text"
+                            }
+                          }
+                        },
+                        "kind": "object"
+                      },
+                      {
+                        "fields": {
+                          "attribute": {
+                            "rule": {
+                              "kind": "text"
+                            }
+                          },
+                          "in": {
+                            "rule": {
+                              "item": {
+                                "kind": "text"
+                              },
+                              "kind": "array"
+                            }
+                          }
+                        },
+                        "kind": "object"
+                      }
+                    ]
+                  },
+                  "kind": "array"
+                },
+                "since": 4
               },
               "level": {
                 "rule": {
@@ -5021,6 +5344,51 @@
                 "rule": {
                   "kind": "boolean"
                 }
+              },
+              "filter": {
+                "optional": true,
+                "rule": {
+                  "item": {
+                    "kind": "one-of",
+                    "rules": [
+                      {
+                        "fields": {
+                          "attribute": {
+                            "rule": {
+                              "kind": "text"
+                            }
+                          },
+                          "equals": {
+                            "rule": {
+                              "kind": "text"
+                            }
+                          }
+                        },
+                        "kind": "object"
+                      },
+                      {
+                        "fields": {
+                          "attribute": {
+                            "rule": {
+                              "kind": "text"
+                            }
+                          },
+                          "in": {
+                            "rule": {
+                              "item": {
+                                "kind": "text"
+                              },
+                              "kind": "array"
+                            }
+                          }
+                        },
+                        "kind": "object"
+                      }
+                    ]
+                  },
+                  "kind": "array"
+                },
+                "since": 4
               },
               "level": {
                 "rule": {

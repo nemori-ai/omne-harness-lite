@@ -1,3 +1,4 @@
+import { revisionOf } from '@omne-harness/public-contract'
 import { describe, expect, it } from 'vitest'
 import { notificationProtocol } from '@omne-harness/notification-protocol'
 import { expectRoundTrip, readSample, tenant } from './fixtures/samples.ts'
@@ -221,6 +222,50 @@ describe('the inbox', () => {
       entries: [{ ...summary, marks: snoozed }],
       next: null,
     })
+  })
+
+  it('says whether an entry came from outside, from revision 3, and reads one without it', () => {
+    const outside = { ...summary, external: true }
+    for (const entry of [outside, { ...summary, external: false }, summary])
+      expectRoundTrip(operations['list-inbox'].outcomes.succeeded, { entries: [entry], next: null })
+    const view = { ...outside, subject: null, at: instant, body: 'b', locator: null }
+    expectRoundTrip(operations['read-notification'].outcomes.succeeded, view)
+    expect(
+      readSample(operations['read-notification'].outcomes.succeeded, {
+        ...view,
+        external: 'yes',
+      }).ok,
+    ).toBe(false)
+  })
+
+  it('carries a filter on subscriptions and causes and the attributes of a type, from revision 4', () => {
+    const filter = [
+      { attribute: 'service', equals: 'billing' },
+      { attribute: 'state', in: ['open', 'stale'] },
+    ]
+    const { creator: _creator, expired: _expired, ...change } = { ...subscription, filter }
+    expectRoundTrip(operations['set-subscription'].body, { tenant, ...change })
+    expectRoundTrip(operations['set-subscription'].outcomes.succeeded, { ...subscription, filter })
+    const { level: _level, note: _note, term: _term, ...key } = change
+    expectRoundTrip(operations['remove-subscription'].body, { tenant, ...key })
+    const cause = { ...summary.cause, filter }
+    expectRoundTrip(operations['list-inbox'].outcomes.succeeded, {
+      entries: [{ ...summary, cause }],
+      next: null,
+    })
+    for (const bad of [
+      [{ attribute: 'service' }],
+      [{ attribute: 'service', equals: 'a', in: ['b'] }],
+      [{ attribute: 'service', in: 'billing' }],
+      { service: { equals: 'billing' } },
+    ])
+      expect(
+        readSample(operations['set-subscription'].body, { tenant, ...change, filter: bad }).ok,
+      ).toBe(false)
+    const refused = operations['set-subscription'].outcomes.invalid
+    expectRoundTrip(refused, { reason: 'request', why: 'filter-does-not-fit' })
+    expect(readSample(refused, { reason: 'request', why: 'other' }).ok).toBe(false)
+    expect(revisionOf(notificationProtocol)).toBe(4)
   })
 
   it('answers what became of a send', () => {
@@ -474,7 +519,12 @@ describe('destinations and the catalogue', () => {
     })
     for (const presence of ['none', 'optional', 'required'])
       expectRoundTrip(typed, withType({ subject: { presence, hint: 'h' } }))
+    expectRoundTrip(
+      typed,
+      withType({ attributes: [{ name: 'service', label: 'Service', atSource: true }] }),
+    )
     for (const more of [
+      { attributes: [{ name: 'service', label: 'Service' }] },
       { subject: { presence: 'sometimes', hint: '' } },
       { kind: 'other' },
       { defaults: { person: 'loud', agent: 'off' } },

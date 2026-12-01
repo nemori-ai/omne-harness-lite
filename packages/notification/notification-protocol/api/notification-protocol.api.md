@@ -8,6 +8,7 @@
 
 - `NotificationChannelBody` · `notification-protocol.d.ts`
 - `NotificationDestinationBody` · `notification-protocol.d.ts`
+- `NotificationFilterBody` · `notification-protocol.d.ts`
 - `NotificationProtocol` · `notification-protocol.d.ts`
 - `NotificationSourceBody` · `notification-protocol.d.ts`
 - `NotificationStandingBody` · `notification-protocol.d.ts`
@@ -26,7 +27,7 @@
 ## 声明文件 `index.d.ts`
 
 ```ts
-export { notificationProtocol, type NotificationDestinationBody, type NotificationProtocol, type NotificationChannelBody, type NotificationSourceBody, type NotificationStandingBody, type NotificationStrategyBody, type NotificationSubscriptionBody, type NotificationSummaryBody, type NotificationViewBody, } from './notification-protocol.ts';
+export { notificationProtocol, type NotificationDestinationBody, type NotificationFilterBody, type NotificationProtocol, type NotificationChannelBody, type NotificationSourceBody, type NotificationStandingBody, type NotificationStrategyBody, type NotificationSubscriptionBody, type NotificationSummaryBody, type NotificationViewBody, } from './notification-protocol.ts';
 export { TIERED_BEAT_BATCH, TIERED_STRATEGY_KIND, isTieredParams, type TieredParamsBody, type TieredSchedule, type TieredScope, } from './tiered-params.ts';
 ```
 
@@ -34,6 +35,47 @@ export { TIERED_BEAT_BATCH, TIERED_STRATEGY_KIND, isTieredParams, type TieredPar
 
 ```ts
 import { type RuleValue } from '@omne-harness/public-contract';
+declare const filter: {
+    readonly kind: 'array';
+    readonly item: {
+        readonly kind: 'one-of';
+        readonly rules: readonly [
+            {
+                readonly kind: 'object';
+                readonly fields: {
+                    readonly attribute: {
+                        rule: {
+                            readonly kind: 'text';
+                        };
+                    };
+                    readonly equals: {
+                        rule: {
+                            readonly kind: 'text';
+                        };
+                    };
+                };
+            },
+            {
+                readonly kind: 'object';
+                readonly fields: {
+                    readonly attribute: {
+                        rule: {
+                            readonly kind: 'text';
+                        };
+                    };
+                    readonly in: {
+                        rule: {
+                            readonly kind: 'array';
+                            readonly item: {
+                                readonly kind: 'text';
+                            };
+                        };
+                    };
+                };
+            }
+        ];
+    };
+};
 declare const summary: {
     readonly kind: 'object';
     readonly fields: {
@@ -193,6 +235,51 @@ declare const summary: {
                                     ];
                                 };
                             };
+                            readonly filter: {
+                                readonly rule: {
+                                    readonly kind: 'array';
+                                    readonly item: {
+                                        readonly kind: 'one-of';
+                                        readonly rules: readonly [
+                                            {
+                                                readonly kind: 'object';
+                                                readonly fields: {
+                                                    readonly attribute: {
+                                                        rule: {
+                                                            readonly kind: 'text';
+                                                        };
+                                                    };
+                                                    readonly equals: {
+                                                        rule: {
+                                                            readonly kind: 'text';
+                                                        };
+                                                    };
+                                                };
+                                            },
+                                            {
+                                                readonly kind: 'object';
+                                                readonly fields: {
+                                                    readonly attribute: {
+                                                        rule: {
+                                                            readonly kind: 'text';
+                                                        };
+                                                    };
+                                                    readonly in: {
+                                                        rule: {
+                                                            readonly kind: 'array';
+                                                            readonly item: {
+                                                                readonly kind: 'text';
+                                                            };
+                                                        };
+                                                    };
+                                                };
+                                            }
+                                        ];
+                                    };
+                                };
+                                readonly optional: true;
+                                readonly since: 4;
+                            };
                             readonly note: {
                                 rule: {
                                     readonly kind: 'one-of';
@@ -317,6 +404,13 @@ declare const summary: {
                     };
                 };
             };
+        };
+        readonly external: {
+            readonly rule: {
+                readonly kind: 'boolean';
+            };
+            readonly optional: true;
+            readonly since: 3;
         };
     };
 };
@@ -479,6 +573,51 @@ declare const view: {
                                     ];
                                 };
                             };
+                            readonly filter: {
+                                readonly rule: {
+                                    readonly kind: 'array';
+                                    readonly item: {
+                                        readonly kind: 'one-of';
+                                        readonly rules: readonly [
+                                            {
+                                                readonly kind: 'object';
+                                                readonly fields: {
+                                                    readonly attribute: {
+                                                        rule: {
+                                                            readonly kind: 'text';
+                                                        };
+                                                    };
+                                                    readonly equals: {
+                                                        rule: {
+                                                            readonly kind: 'text';
+                                                        };
+                                                    };
+                                                };
+                                            },
+                                            {
+                                                readonly kind: 'object';
+                                                readonly fields: {
+                                                    readonly attribute: {
+                                                        rule: {
+                                                            readonly kind: 'text';
+                                                        };
+                                                    };
+                                                    readonly in: {
+                                                        rule: {
+                                                            readonly kind: 'array';
+                                                            readonly item: {
+                                                                readonly kind: 'text';
+                                                            };
+                                                        };
+                                                    };
+                                                };
+                                            }
+                                        ];
+                                    };
+                                };
+                                readonly optional: true;
+                                readonly since: 4;
+                            };
                             readonly note: {
                                 rule: {
                                     readonly kind: 'one-of';
@@ -603,6 +742,13 @@ declare const view: {
                     };
                 };
             };
+        };
+        readonly external: {
+            readonly rule: {
+                readonly kind: 'boolean';
+            };
+            readonly optional: true;
+            readonly since: 3;
         };
         readonly subject: {
             rule: {
@@ -837,6 +983,51 @@ declare const subscription: {
                     }
                 ];
             };
+        };
+        readonly filter: {
+            readonly rule: {
+                readonly kind: 'array';
+                readonly item: {
+                    readonly kind: 'one-of';
+                    readonly rules: readonly [
+                        {
+                            readonly kind: 'object';
+                            readonly fields: {
+                                readonly attribute: {
+                                    rule: {
+                                        readonly kind: 'text';
+                                    };
+                                };
+                                readonly equals: {
+                                    rule: {
+                                        readonly kind: 'text';
+                                    };
+                                };
+                            };
+                        },
+                        {
+                            readonly kind: 'object';
+                            readonly fields: {
+                                readonly attribute: {
+                                    rule: {
+                                        readonly kind: 'text';
+                                    };
+                                };
+                                readonly in: {
+                                    rule: {
+                                        readonly kind: 'array';
+                                        readonly item: {
+                                            readonly kind: 'text';
+                                        };
+                                    };
+                                };
+                            };
+                        }
+                    ];
+                };
+            };
+            readonly optional: true;
+            readonly since: 4;
         };
         readonly level: {
             readonly rule: {
@@ -1303,6 +1494,33 @@ declare const source: {
                                 readonly kind: 'boolean';
                             };
                         };
+                        readonly attributes: {
+                            readonly rule: {
+                                readonly kind: 'array';
+                                readonly item: {
+                                    readonly kind: 'object';
+                                    readonly fields: {
+                                        readonly name: {
+                                            rule: {
+                                                readonly kind: 'text';
+                                            };
+                                        };
+                                        readonly label: {
+                                            rule: {
+                                                readonly kind: 'text';
+                                            };
+                                        };
+                                        readonly atSource: {
+                                            rule: {
+                                                readonly kind: 'boolean';
+                                            };
+                                        };
+                                    };
+                                };
+                            };
+                            readonly optional: true;
+                            readonly since: 4;
+                        };
                     };
                 };
             };
@@ -1399,6 +1617,13 @@ export declare const notificationProtocol: {
                         readonly cause: {
                             readonly kind: "named";
                         } | {
+                            readonly filter?: readonly ({
+                                readonly attribute: string;
+                                readonly equals: string;
+                            } | {
+                                readonly attribute: string;
+                                readonly in: readonly string[];
+                            })[];
                             readonly kind: "subscription";
                             readonly note: string | null;
                             readonly scope: {
@@ -1414,6 +1639,7 @@ export declare const notificationProtocol: {
                             readonly kind: "type-default";
                         };
                         readonly event: string;
+                        readonly external?: boolean;
                         readonly level: "strong" | "weak";
                         readonly marks: {
                             readonly resolved: {
@@ -1513,6 +1739,13 @@ export declare const notificationProtocol: {
                     readonly cause: {
                         readonly kind: "named";
                     } | {
+                        readonly filter?: readonly ({
+                            readonly attribute: string;
+                            readonly equals: string;
+                        } | {
+                            readonly attribute: string;
+                            readonly in: readonly string[];
+                        })[];
                         readonly kind: "subscription";
                         readonly note: string | null;
                         readonly scope: {
@@ -1528,6 +1761,7 @@ export declare const notificationProtocol: {
                         readonly kind: "type-default";
                     };
                     readonly event: string;
+                    readonly external?: boolean;
                     readonly level: "strong" | "weak";
                     readonly locator: {
                         readonly kind: string;
@@ -1749,6 +1983,13 @@ export declare const notificationProtocol: {
                             readonly kind: "system";
                         };
                         readonly expired: boolean;
+                        readonly filter?: readonly ({
+                            readonly attribute: string;
+                            readonly equals: string;
+                        } | {
+                            readonly attribute: string;
+                            readonly in: readonly string[];
+                        })[];
                         readonly level: "off" | "strong" | "weak";
                         readonly note: string | null;
                         readonly recipient: {
@@ -1811,6 +2052,13 @@ export declare const notificationProtocol: {
                         readonly kind: "system";
                     };
                     readonly expired: boolean;
+                    readonly filter?: readonly ({
+                        readonly attribute: string;
+                        readonly equals: string;
+                    } | {
+                        readonly attribute: string;
+                        readonly in: readonly string[];
+                    })[];
                     readonly level: "off" | "strong" | "weak";
                     readonly note: string | null;
                     readonly recipient: {
@@ -1849,6 +2097,13 @@ export declare const notificationProtocol: {
                         readonly kind: "system";
                     };
                     readonly expired: boolean;
+                    readonly filter?: readonly ({
+                        readonly attribute: string;
+                        readonly equals: string;
+                    } | {
+                        readonly attribute: string;
+                        readonly in: readonly string[];
+                    })[];
                     readonly level: "off" | "strong" | "weak";
                     readonly note: string | null;
                     readonly recipient: {
@@ -1879,6 +2134,7 @@ export declare const notificationProtocol: {
                 }>;
                 readonly invalid: import("@omne-harness/public-contract").Codec<{
                     readonly reason: "not-subscribable" | "request" | "scope-does-not-fit" | "term-in-past";
+                    readonly why?: "filter-does-not-fit";
                 }>;
                 readonly "basis-unavailable": true;
                 readonly denied: true;
@@ -1890,6 +2146,13 @@ export declare const notificationProtocol: {
             readonly limit: 'small';
             readonly countsAsAccess: true;
             readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly filter?: readonly ({
+                    readonly attribute: string;
+                    readonly equals: string;
+                } | {
+                    readonly attribute: string;
+                    readonly in: readonly string[];
+                })[];
                 readonly level: "off" | "strong" | "weak";
                 readonly note: string | null;
                 readonly recipient: {
@@ -1937,6 +2200,13 @@ export declare const notificationProtocol: {
             readonly limit: 'small';
             readonly countsAsAccess: true;
             readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly filter?: readonly ({
+                    readonly attribute: string;
+                    readonly equals: string;
+                } | {
+                    readonly attribute: string;
+                    readonly in: readonly string[];
+                })[];
                 readonly recipient: {
                     readonly kind: "person";
                 } | {
@@ -2490,6 +2760,11 @@ export declare const notificationProtocol: {
                         readonly label: string;
                         readonly name: string;
                         readonly types: readonly {
+                            readonly attributes?: readonly {
+                                readonly atSource: boolean;
+                                readonly label: string;
+                                readonly name: string;
+                            }[];
                             readonly defaults: {
                                 readonly agent: "off" | "strong" | "weak";
                                 readonly person: "off" | "strong" | "weak";
@@ -2569,6 +2844,7 @@ export type NotificationDestinationBody = RuleValue<typeof destination>;
 export type NotificationSourceBody = RuleValue<typeof source>;
 export type NotificationChannelBody = RuleValue<typeof channel>;
 export type NotificationStrategyBody = RuleValue<typeof strategy>;
+export type NotificationFilterBody = RuleValue<typeof filter>;
 export {};
 ```
 

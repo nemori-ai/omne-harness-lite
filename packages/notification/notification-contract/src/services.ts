@@ -84,6 +84,7 @@ export type NotificationSummary = Readonly<{
   cause: Cause
   acceptedAt: Instant
   marks: Marks
+  external: boolean
 }>
 
 export type InboxPage = Readonly<{ entries: readonly NotificationSummary[]; next: number | null }>
@@ -224,7 +225,14 @@ export interface NotificationDestinations {
 
 export type CatalogEventType = Pick<
   EventTypeDeclaration,
-  'name' | 'label' | 'description' | 'subscribable' | 'nameable' | 'defaults' | 'external'
+  | 'name'
+  | 'label'
+  | 'description'
+  | 'subscribable'
+  | 'nameable'
+  | 'defaults'
+  | 'external'
+  | 'attributes'
 > &
   Readonly<{
     kind: 'event' | 'standing'

@@ -7,11 +7,13 @@ import type {
 } from '@omne-harness/sql-contract'
 import {
   ALL_TABLES,
+  FILTER_MIGRATION,
   HANDLER,
   MEMBERS_MIGRATION,
   MIGRATION,
   PARTICIPANT,
   PROTOCOL,
+  PULL_MIGRATION,
   ROW_LIMIT,
   STRATEGY_MIGRATION,
 } from './schema.ts'
@@ -35,6 +37,8 @@ export function notificationSqlMaterials(): NotificationSqlMaterials {
   const migration = file('migration')
   const members = file('migration-members')
   const strategies = file('migration-strategies')
+  const pulls = file('migration-pulls')
+  const filters = file('migration-filters')
   const reader = file('read')
   return {
     participants: [
@@ -65,6 +69,18 @@ export function notificationSqlMaterials(): NotificationSqlMaterials {
         checksum: strategies.digest,
         requires: [MIGRATION],
       },
+      {
+        ...PULL_MIGRATION,
+        moduleUrl: pulls.moduleUrl,
+        checksum: pulls.digest,
+        requires: [MIGRATION],
+      },
+      {
+        ...FILTER_MIGRATION,
+        moduleUrl: filters.moduleUrl,
+        checksum: filters.digest,
+        requires: [MIGRATION],
+      },
     ],
     readHandlers: [
       {
@@ -74,7 +90,13 @@ export function notificationSqlMaterials(): NotificationSqlMaterials {
         codeDigest: reader.digest,
         ordering: 'snapshot',
         readTables: ALL_TABLES,
-        requiresMigrations: [MIGRATION, MEMBERS_MIGRATION, STRATEGY_MIGRATION],
+        requiresMigrations: [
+          MIGRATION,
+          MEMBERS_MIGRATION,
+          STRATEGY_MIGRATION,
+          PULL_MIGRATION,
+          FILTER_MIGRATION,
+        ],
         maxRowsRead: 4 * ROW_LIMIT,
         maxOutputBytes: 8 * 1024 * 1024,
       },

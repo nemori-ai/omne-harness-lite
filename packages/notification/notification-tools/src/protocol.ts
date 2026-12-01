@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { readJsonText, writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import {
   BODY_CEILING,
+  filterSchema,
   levelSchema,
   locatorSchema,
   noteSchema,
@@ -102,10 +103,11 @@ const shapes = {
   subscribe: kind.extend({
     level: levelSchema,
     scope: scopeSchema.optional(),
+    filter: filterSchema.optional(),
     note: noteSchema.optional(),
     term: termSchema.optional(),
   }),
-  unsubscribe: kind.extend({ scope: scopeSchema.optional() }),
+  unsubscribe: kind.extend({ scope: scopeSchema.optional(), filter: filterSchema.optional() }),
   strategy: z.strictObject({
     action: z.enum(['show', 'set', 'default']),
     kind: z.string().min(1).max(100).optional(),
@@ -134,7 +136,8 @@ export const notificationsSummaries: Readonly<Record<NotificationsCommandName, s
   restore: 'Take back done or dismiss.',
   snooze:
     'Be reminded of one notification of your inbox later: it stays in the inbox and is not among the reminders until then. clear takes it back.',
-  sources: 'List the sources and event types you can subscribe to, with the subject each takes.',
+  sources:
+    'List the sources and event types you can subscribe to, with the subject and the attributes each takes.',
   subscriptions: 'List your own subscriptions.',
   subscribe: 'Set your subscription to one event type.',
   unsubscribe: 'Return one subscription to the default of its event type.',

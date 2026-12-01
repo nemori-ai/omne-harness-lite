@@ -23,7 +23,9 @@ function typeOf(declared: EventTypeDeclaration): CatalogEventType {
   const { name, label, description, subscribable, nameable, defaults, external } = declared
   const { presence, hint } = declared.subject
   const kind = declared.kind.kind
+  const { attributes } = declared
   return {
+    ...(attributes === undefined ? {} : { attributes }),
     name,
     label,
     description,

@@ -47,9 +47,9 @@ describe('the Notifications declaration', () => {
     for (const name of ['read', 'done', 'dismiss', 'restore'])
       expect(line(name)).toMatch(new RegExp(`^${name} \\{source, event\\} - `))
     expect(line('subscribe')).toMatch(
-      /^subscribe \{source, type, level=off\|weak\|strong, scope\?, note\?, term\?\} - /,
+      /^subscribe \{source, type, level=off\|weak\|strong, scope\?, filter\?, note\?, term\?\} - /,
     )
-    expect(line('unsubscribe')).toMatch(/^unsubscribe \{source, type, scope\?\} - /)
+    expect(line('unsubscribe')).toMatch(/^unsubscribe \{source, type, scope\?, filter\?\} - /)
     expect(line('snooze')).toMatch(/^snooze \{source, event, minutes\?, clear\?\} - /)
     expect(line('strategy')).toMatch(/^strategy \{action=show\|set\|default, kind\?, params\?\} - /)
     for (const name of ['sources', 'subscriptions'])

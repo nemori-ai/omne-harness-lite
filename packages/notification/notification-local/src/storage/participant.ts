@@ -12,6 +12,7 @@ import {
   writeCeiling,
   writeStrategyFailure,
   writeFocus,
+  writePullState,
   writeSubscription,
   type NotificationTxn,
 } from '@omne-harness/notification'
@@ -39,6 +40,7 @@ const RUN: Record<ScriptName, (txn: NotificationTxn, command: never) => unknown>
   formBeat: formBeatUnit,
   remind: remindStanding,
   recordDelivery,
+  setPullState: writePullState,
 }
 
 export default {

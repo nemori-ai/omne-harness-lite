@@ -30,6 +30,7 @@ const REFUSALS: Readonly<Record<Refusal, readonly [Kind, string]>> = {
   'unknown-event-type': ['invalid', 'the source is not registered now or has no such event type'],
   'standing-type': ['invalid', 'a standing item is published by its source and cannot be sent'],
   'invalid-subject': ['invalid', 'the subject does not fit this event type'],
+  'undeclared-attribute': ['invalid', 'an attribute is not one this event type declares'],
   'naming-not-allowed': ['unsupported', 'this event type does not take named recipients'],
   'recipient-not-admissible': ['invalid', 'a named recipient is not one of this tenant'],
   'causal-depth-exceeded': [
@@ -42,6 +43,10 @@ const REFUSALS: Readonly<Record<Refusal, readonly [Kind, string]>> = {
   'term-in-past': ['invalid', 'the until instant is in the past'],
   'not-subscribable': ['unsupported', 'agents cannot subscribe to this event type'],
   'scope-does-not-fit': ['invalid', 'the scope does not fit the subject this event type takes'],
+  'filter-does-not-fit': [
+    'invalid',
+    'the filter names an attribute this event type does not declare; see sources',
+  ],
   'not-own-recipient': ['unsupported', 'you can only change your own subscriptions'],
 }
 

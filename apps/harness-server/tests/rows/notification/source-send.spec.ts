@@ -39,6 +39,20 @@ function sending(answer: () => Promise<Sent>) {
 }
 
 describe('one event a source hands to Notification as itself', () => {
+  it('carries the attributes and the other objects of the event, and nothing for them when there are none', () => {
+    const request = sourceRequest({
+      ...EVENT,
+      alsoAbout: ['thing-0'],
+      attributes: { service: 'billing' },
+    })
+    expect([request.event.alsoAbout, request.event.attributes]).toEqual([
+      ['thing-0'],
+      { service: 'billing' },
+    ])
+    const bare = sourceRequest({ ...EVENT, alsoAbout: [], attributes: {} })
+    expect(['alsoAbout' in bare.event, 'attributes' in bare.event]).toEqual([false, false])
+  })
+
   it('is the whole request, clipped to the ceilings of a title and a body', () => {
     const request: SendRequestInput = {
       identity: { tenant: TENANT, source: SOURCE, eventId: 'thing-1:done' },

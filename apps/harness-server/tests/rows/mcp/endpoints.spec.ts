@@ -1,12 +1,16 @@
 import { expect, it } from 'vitest'
+import { inProcessPrincipalAuthority } from '@omne-harness/identity'
 import {
   accountCodec,
   organizationCodec,
   tenant,
+  tenantCodec,
   type TenantId,
 } from '@omne-harness/legal-identity'
 import type { EndpointRef } from '@omne-harness/mcp-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
+import { mcpNotificationPrincipalOf } from '../../../src/entry/principals.ts'
+import { LOGIN_WORK_OWNER } from '../../../src/rows/authorization/principals.ts'
 import { credentialBinding } from '../../../src/rows/mcp/credential.ts'
 import {
   createEndpointAdoption,
@@ -17,6 +21,8 @@ import {
   type EndpointFacts,
   type PlacedEndpoint,
 } from '../../../src/rows/mcp/endpoints.ts'
+import { isNotificationAdapter } from '../../../src/rows/mcp/principal-key.ts'
+import { fixtureEnv } from '../../entry/support.ts'
 
 function tenantOf(last: string): TenantId {
   const organization = organizationCodec.parse(`org_0123456789abcdefghjkmnpqr${last}`)
@@ -190,6 +196,18 @@ it("lists an endpoint a plugin put, and adopts it with the plugin's settings for
   ])
 })
 
+it('a tenant that never registered assets holds no endpoint: only what its plugins put, and no held one is asked of; assets that cannot be had are not known', async () => {
+  const none = { ...placedFacts(), assets: async () => 'none' as const }
+  expect(await heldEndpointRefs(none, home)).toEqual(succeed([placedRef]))
+  const adoption = createEndpointAdoption({ ...none, placed: async () => succeed([]) })
+  expect(await adoption.endpoints({ principal: null, tenant: home }, null)).toEqual(succeed([]))
+  expect(await adoption.endpoint({ principal: null, tenant: home }, ref)).toEqual(
+    succeed('not-adopted'),
+  )
+  const away = { ...placedFacts(), assets: async () => undefined }
+  expect(await heldEndpointRefs(away, home)).toEqual(fail('unknown'))
+})
+
 it("binds the grant of a plugin's OAuth endpoint to the plugin and the key; a static one says why it cannot connect", async () => {
   const asker = { principal: null, tenant: home }
   const oauth = await createEndpointAdoption(placedFacts({}, 'oauth')).endpoint(asker, placedRef)
@@ -224,7 +242,7 @@ it('an identity no plugin of the tenant puts now is not adopted and not eligible
   }
   const login = { principal, tenant: home } as never
   const eligibility = (placed: Partial<PlacedEndpoint>) =>
-    createEndpointEligibility(placedFacts(placed))
+    createEndpointEligibility(placedFacts(placed), isNotificationAdapter)
   expect(await eligibility({}).check(login, other)).toEqual({
     kind: 'refused',
     reason: 'not-eligible',
@@ -232,5 +250,94 @@ it('an identity no plugin of the tenant puts now is not adopted and not eligible
   expect(await eligibility({ enabled: false }).check(login, placedRef)).toEqual({
     kind: 'refused',
     reason: 'disabled',
+  })
+  const adapter = { principal: mcpNotificationPrincipalOf(fixtureEnv([]).env), tenant: home }
+  expect(await eligibility({}).check(adapter, placedRef)).toEqual({ kind: 'granted' })
+  expect(await eligibility({ enabled: false }).check(adapter, placedRef)).toEqual({
+    kind: 'refused',
+    reason: 'disabled',
+  })
+})
+
+// The notification adapter uses an endpoint as the tenant it is asked for does: held by that tenant and enabled.
+it('who may use a held endpoint: each principal against each fact of the endpoint, the tenant always the asked one', async () => {
+  const other = tenantOf('t')
+  const { env } = fixtureEnv([])
+  const authority = inProcessPrincipalAuthority()
+  const loginOf = (of: TenantId) => {
+    const actor = authority.issuer.issueSystem({ component: 'identity' })
+    if (!('ok' in actor)) throw new Error(JSON.stringify(actor))
+    const login = authority.issuer.issueActingForTenant({
+      actor: actor.ok,
+      tenant: of,
+      work: { owner: LOGIN_WORK_OWNER, work: 'login-1' },
+    })
+    if (!('ok' in login)) throw new Error(JSON.stringify(login))
+    return login.ok
+  }
+  const another = authority.issuer.issueSystem({ component: 'tenant-domain-scanner' })
+  if (!('ok' in another)) throw new Error(JSON.stringify(another))
+  const principals = {
+    'login of the tenant': loginOf(home),
+    'login of another tenant': loginOf(other),
+    'notification adapter': mcpNotificationPrincipalOf(env),
+    'another system principal': another.ok,
+    'a value no one issued': { kind: 'stranger' },
+  }
+  const holding = (enabled: boolean) => ({
+    kind: 'holding',
+    holding: { name: 'docs', holdingRef: 'held-docs', enabled, state: 'held' },
+  })
+  const homeFacts = {
+    'held and enabled': () => holding(true),
+    'held and disabled': () => holding(false),
+    'not held': () => ({ kind: 'absent' }),
+    unreadable: () => ({ kind: 'rejected', reason: 'unavailable' }),
+  }
+  const encoded = tenantCodec.encode(home)
+  if (!encoded.ok) throw new Error('bad tenant sample')
+  const homeRef = encoded.value
+  const factsOf = (read: () => object): EndpointFacts =>
+    ({
+      placed: async () => succeed([]),
+      assets: async (tenantRef: string) => ({
+        readHeldCapability: async () => (tenantRef === homeRef ? read() : holding(true)),
+      }),
+    }) as never
+  const table: Record<string, Record<string, unknown>> = {}
+  for (const [who, principal] of Object.entries(principals)) {
+    table[who] = {}
+    for (const [fact, read] of Object.entries(homeFacts))
+      table[who][fact] = await createEndpointEligibility(
+        factsOf(read),
+        isNotificationAdapter,
+      ).check({ principal, tenant: home }, ref)
+  }
+  const granted = { kind: 'granted' }
+  const disabled = { kind: 'refused', reason: 'disabled' }
+  const refused = { kind: 'refused', reason: 'not-eligible' }
+  const unknown = { kind: 'unknown' }
+  const allRefused = {
+    'held and enabled': refused,
+    'held and disabled': refused,
+    'not held': refused,
+    unreadable: refused,
+  }
+  expect(table).toEqual({
+    'login of the tenant': {
+      'held and enabled': granted,
+      'held and disabled': disabled,
+      'not held': refused,
+      unreadable: unknown,
+    },
+    'login of another tenant': allRefused,
+    'notification adapter': {
+      'held and enabled': granted,
+      'held and disabled': disabled,
+      'not held': refused,
+      unreadable: unknown,
+    },
+    'another system principal': allRefused,
+    'a value no one issued': allRefused,
   })
 })

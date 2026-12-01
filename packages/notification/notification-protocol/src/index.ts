@@ -1,6 +1,7 @@
 export {
   notificationProtocol,
   type NotificationDestinationBody,
+  type NotificationFilterBody,
   type NotificationProtocol,
   type NotificationChannelBody,
   type NotificationSourceBody,

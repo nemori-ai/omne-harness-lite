@@ -47,10 +47,10 @@ export type PlacedEndpoint = Readonly<{
 /** What the release knows of a tenant's endpoints. All are facts of the tenant: nobody is asked who reads. */
 export type EndpointFacts = Readonly<{
   placed(tenant: TenantId): Promise<Outcome<readonly PlacedEndpoint[], 'unknown'>>
-  /** The assets of the tenant; undefined when they cannot be had. */
+  /** The assets of the tenant; `none` for one that never registered any, undefined when they cannot be had. */
   assets(
     tenantRef: string,
-  ): Promise<Pick<AssetsLocal, 'listHeld' | 'readHeldCapability'> | undefined>
+  ): Promise<Pick<AssetsLocal, 'listHeld' | 'readHeldCapability'> | 'none' | undefined>
   /** The settings of one endpoint by item, read whole; `unknown` when they cannot be read. */
   settings(
     tenant: TenantId,
@@ -90,6 +90,7 @@ async function heldOf(
 ): Promise<Outcome<Held | 'absent', 'unknown'>> {
   const capability = capabilityId(MCP_CATEGORY, name)
   const assets = await assetsOf(facts, tenant)
+  if (assets === 'none') return succeed('absent')
   if (assets === undefined || !capability.ok) return fail('unknown')
   const read = await assets.readHeldCapability({ capability: capability.id })
   if (read.kind === 'absent') return succeed('absent')
@@ -122,6 +123,7 @@ export async function heldEndpointRefs(
   const found: EndpointRef[] = placed.ok.flatMap(({ name, holding }) =>
     isEndpointName(name) && isEndpointHolding(holding) ? [{ name, holding }] : [],
   )
+  if (assets === 'none') return succeed(found)
   let after: string | null = null
   do {
     const page = await assets.listHeld({ category: MCP_CATEGORY, after, limit: MAX_ASSET_PAGE })
@@ -316,15 +318,21 @@ export function createEndpointAdoption(facts: EndpointFacts): AdoptionView<unkno
 
 const NOT_ELIGIBLE: EligibilityVerdict = { kind: 'refused', reason: 'not-eligible' }
 
-/** Who may use an endpoint: a login or a session's work of the tenant that holds it, while it is enabled. */
+/** Who may use an endpoint: a login or a session's work of the tenant that holds it, or the notification adapter asking for that tenant, while it is enabled. */
 export function createEndpointEligibility(
   facts: Pick<EndpointFacts, 'assets' | 'placed'>,
+  isAdapter: (principal: unknown) => boolean,
 ): UseEligibility<unknown> {
   return {
     async check(asker, endpoint) {
       const who = classify(asker.principal)
-      if (who === null || who.column === 'system') return NOT_ELIGIBLE
-      if (!tenantEquals(who.principal.tenant, asker.tenant)) return NOT_ELIGIBLE
+      if (who === null) return NOT_ELIGIBLE
+      if (
+        who.column === 'system'
+          ? !isAdapter(who.principal)
+          : !tenantEquals(who.principal.tenant, asker.tenant)
+      )
+        return NOT_ELIGIBLE
       if (isPlaced(endpoint.holding)) {
         const placed = await placedOf(facts, asker.tenant, endpoint)
         if ('failure' in placed) return { kind: 'unknown' }

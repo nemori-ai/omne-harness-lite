@@ -58,7 +58,7 @@ import { settingsSecretCustodyKey } from '../secret-custody/index.ts'
 import { settingsSecretItemsKey } from '../settings/index.ts'
 import { tenantAssetsKey } from '../tenant-assets/service.ts'
 import { createCredentialUse, credentialKey } from './credential.ts'
-import { principalKey } from './principal-key.ts'
+import { isNotificationAdapter, principalKey } from './principal-key.ts'
 import { mcpSkillSourcePlugin } from './skill-source.ts'
 import {
   createEndpointAdoption,
@@ -116,7 +116,12 @@ const UNKNOWN = { kind: 'unknown' } as const
 function factsOf(ctx: Context, stamp: AdoptionStamp): EndpointFacts {
   const layersOf = askerLayersOf(ctx, MCP_CATEGORY)
   return {
-    assets: async tenantRef => ctx.get(tenantAssetsKey, false)?.open(tenantRef),
+    async assets(tenantRef) {
+      const service = ctx.get(tenantAssetsKey, false)
+      const opened = await service?.open(tenantRef)
+      if (service === undefined || opened !== undefined) return opened
+      return (await service.standing(tenantRef)) === 'unregistered' ? 'none' : undefined
+    },
     placed: tenant => placedEndpoints(ctx, layersOf, tenant),
     settings: keptSettings(async tenant => {
       const service = ctx.get(tenantAssetSettingsKey, false)
@@ -279,6 +284,7 @@ const mcpPlugin: Plugin.Object = {
           gates: [...mcpEndpointGates.gates],
         }),
         display: mcpCategoryDisplay,
+        brings: 'source',
       },
       mcpEndpointsPoint,
     )
@@ -291,7 +297,7 @@ const mcpPlugin: Plugin.Object = {
       key => grants.disconnect(key),
     )
     new Adoption(ctx, keptAdoption(createEndpointAdoption(facts), held, stamp))
-    new Eligibility(ctx, createEndpointEligibility(facts))
+    new Eligibility(ctx, createEndpointEligibility(facts, isNotificationAdapter))
     new Credentials(
       ctx,
       createCredentialUse(

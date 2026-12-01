@@ -82,6 +82,8 @@ export const defaults: RecipientDefaults = {
   agent: { channel: channelNameSchema.parse('session'), minLevel: 'weak' },
 }
 export const MINUTE = 60_000
+/** The system principal deliveries are made as. */
+export const DELIVERER = Object.freeze({ kind: 'system', ref: 'notification' })
 
 export function world(...types: EventTypeDeclaration[]) {
   const ctx = context()
@@ -130,6 +132,7 @@ export function world(...types: EventTypeDeclaration[]) {
   const catalog = createCatalog({ authority, sources, channels })
   const hints = fakeHints()
   const delivery = createDelivery({
+    principal: DELIVERER,
     store,
     channels,
     sources,
@@ -157,6 +160,7 @@ export function world(...types: EventTypeDeclaration[]) {
   }
   const as = (ref: string) => context('t1', { kind: 'agent', recipient: { kind: 'agent', ref } })
   return {
+    principal: DELIVERER,
     store,
     authority,
     clock,
