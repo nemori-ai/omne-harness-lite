@@ -37,7 +37,6 @@ const execution = (work: unknown) => ({
   catchUp: { kind: 'none' },
   overlap: 'skip',
   misfire: { kind: 'lapse' },
-  notifications: [],
 })
 const agent = (session: unknown) => ({ kind: 'agent', instruction: DRAFT, session })
 /** A definition as the agent writes it through the tool, and the same as a person writes it for the protocol. */

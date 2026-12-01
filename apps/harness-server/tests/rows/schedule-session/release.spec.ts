@@ -106,7 +106,6 @@ const everyMinute = (instruction: unknown = DRAFT) => ({
     catchUp: { kind: 'none' },
     overlap: 'skip',
     misfire: null,
-    notifications: [],
   },
 })
 

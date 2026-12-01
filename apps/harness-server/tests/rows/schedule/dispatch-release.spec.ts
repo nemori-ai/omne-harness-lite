@@ -29,7 +29,6 @@ const EVERY_MINUTE = {
     catchUp: { kind: 'none' },
     overlap: 'parallel',
     misfire: null,
-    notifications: [],
   },
 }
 
