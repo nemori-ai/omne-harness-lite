@@ -63,6 +63,9 @@ export const deliverySchema = z.discriminatedUnion('kind', [
 ])
 export type Delivery = z.infer<typeof deliverySchema>
 
+export const noticeSchema = z.enum(['pending', 'taken', 'refused'])
+export type Notice = z.infer<typeof noticeSchema>
+
 export const stopSchema = z.enum(['not-needed', 'requested', 'confirmed'])
 export type Stop = z.infer<typeof stopSchema>
 
@@ -85,6 +88,7 @@ export const dispatchSchema = z
     failure: failureSchema.nullable(),
     stop: stopSchema.nullable(),
     delivery: deliverySchema.nullable(),
+    notice: noticeSchema.nullable().default(null),
     acceptedAt: instantSchema,
     changedAt: instantSchema,
   })

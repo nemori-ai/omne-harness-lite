@@ -1,4 +1,11 @@
-import type { CallContext, Instant, SessionRef, TenantId } from '@omne-harness/dispatch-contract'
+import type {
+  CallContext,
+  Dispatch,
+  Instant,
+  ReportsAnswer,
+  SessionRef,
+  TenantId,
+} from '@omne-harness/dispatch-contract'
 
 export type AuthorityAction = 'dispatch' | 'withdraw' | 'report' | 'message' | 'read'
 export type AuthorityAnswer = 'permitted' | 'denied' | 'unavailable'
@@ -44,6 +51,10 @@ export interface AgentDefinitions {
     name: string,
     dispatcher: SessionRef,
   ): Promise<PortRead<'master' | 'non-master' | null>>
+}
+
+export interface DispatchReports {
+  told(dispatch: Dispatch): Promise<ReportsAnswer>
 }
 
 export interface Clock {
