@@ -289,6 +289,7 @@ describe('the inbox', () => {
             cause: { kind: 'type-default' },
             acceptedAt: NOW,
             marks: none,
+            external: false,
           },
         ],
         next: 1,
@@ -317,6 +318,35 @@ describe('the inbox', () => {
         body: 'B',
         locator: { kind: 'session', ref: 's-1' },
         marks: none,
+      },
+    })
+  })
+
+  it('says an entry came from outside in the list and in full, as recorded on accept', async () => {
+    const w = world()
+    await w.send('x1', { type: 'from-outside' })
+    const entry = {
+      ...ref('x1'),
+      sequence: 1,
+      type: 'from-outside',
+      title: 'Title x1',
+      level: 'weak',
+      cause: { kind: 'type-default' },
+      acceptedAt: NOW,
+      marks: none,
+      external: true,
+    }
+    expect(
+      await w.call('list-inbox', { recipient: person, filter: 'all', after: null, limit: 10 }),
+    ).toEqual({ outcome: 'succeeded', body: { entries: [entry], next: null } })
+    expect(await w.call('read-notification', ref('x1'))).toEqual({
+      outcome: 'succeeded',
+      body: {
+        ...entry,
+        subject: 'repo/a',
+        at: '2026-11-18T05:59:00.000Z',
+        body: 'Body x1',
+        locator: null,
       },
     })
   })
@@ -845,6 +875,7 @@ describe('the catalogue', () => {
               { name: 'plain', subject: { presence: 'none', hint: '' } },
               { name: 'for-the-owner', nameable: ['person'] },
               { name: 'open', kind: 'standing' },
+              { name: 'from-outside', external: true },
             ],
           },
         ],

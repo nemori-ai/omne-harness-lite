@@ -353,6 +353,29 @@ describe('the inbox page', () => {
     expect(screen.queryByText(/没有未了结的通知|收件箱是空的|正在读取/)).toBeNull()
   })
 
+  it('marks a notification from outside the system, on its row and in its source line when open', async () => {
+    const outside = entry('x1', 1, { marks: seen, external: true })
+    const { fake } = await shown([outside])
+    expect(
+      rowOf('Title x1')
+        .getAllByText('来自系统外面')
+        .map(node => node.textContent),
+    ).toEqual(['来自系统外面'])
+    await click(screen.getByRole('button', { name: 'Title x1' }))
+    await answer(fake, 'read-notification', { outcome: 'succeeded', body: view(outside) })
+    expect(rowOf('Title x1').getAllByText('来自系统外面')).toHaveLength(2)
+    expect(rowOf('Title x1').getByText('来源').nextElementSibling?.textContent).toBe('来自系统外面')
+  })
+
+  it('draws nothing more on a notification from inside the system, open or not', async () => {
+    const inside = entry('e1', 1, { marks: seen, external: false })
+    const { fake } = await shown([inside, entry('e2', 2, { marks: seen })])
+    await click(screen.getByRole('button', { name: 'Title e1' }))
+    await answer(fake, 'read-notification', { outcome: 'succeeded', body: view(inside) })
+    expect(screen.queryByText('来自系统外面')).toBeNull()
+    expect(rowOf('Title e1').queryByText('来源')).toBeNull()
+  })
+
   it('opens only the notification that was asked for', async () => {
     const { fake } = await shown([entry('e1', 1, { marks: seen }), entry('e2', 2, { marks: seen })])
     await click(screen.getByRole('button', { name: 'Title e1' }))

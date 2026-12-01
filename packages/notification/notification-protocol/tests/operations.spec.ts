@@ -1,3 +1,4 @@
+import { revisionOf } from '@omne-harness/public-contract'
 import { describe, expect, it } from 'vitest'
 import { notificationProtocol } from '@omne-harness/notification-protocol'
 import { expectRoundTrip, readSample, tenant } from './fixtures/samples.ts'
@@ -221,6 +222,21 @@ describe('the inbox', () => {
       entries: [{ ...summary, marks: snoozed }],
       next: null,
     })
+  })
+
+  it('says whether an entry came from outside, from revision 3, and reads one without it', () => {
+    const outside = { ...summary, external: true }
+    for (const entry of [outside, { ...summary, external: false }, summary])
+      expectRoundTrip(operations['list-inbox'].outcomes.succeeded, { entries: [entry], next: null })
+    const view = { ...outside, subject: null, at: instant, body: 'b', locator: null }
+    expectRoundTrip(operations['read-notification'].outcomes.succeeded, view)
+    expect(
+      readSample(operations['read-notification'].outcomes.succeeded, {
+        ...view,
+        external: 'yes',
+      }).ok,
+    ).toBe(false)
+    expect(revisionOf(notificationProtocol)).toBe(3)
   })
 
   it('answers what became of a send', () => {

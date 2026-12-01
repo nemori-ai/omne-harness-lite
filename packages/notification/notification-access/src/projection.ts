@@ -62,7 +62,8 @@ export function marksOf(marks: Marks): NotificationSummaryBody['marks'] {
 }
 
 export function summaryOf(summary: NotificationSummary): NotificationSummaryBody {
-  const { identity, recipient, sequence, type, title, level, cause, acceptedAt, marks } = summary
+  const { identity, recipient, sequence, type, title, level, cause, acceptedAt, marks, external } =
+    summary
   return {
     source: identity.source,
     event: identity.eventId,
@@ -74,6 +75,7 @@ export function summaryOf(summary: NotificationSummary): NotificationSummaryBody
     cause,
     acceptedAt: instantOf(acceptedAt),
     marks: marksOf(marks),
+    external,
   }
 }
 

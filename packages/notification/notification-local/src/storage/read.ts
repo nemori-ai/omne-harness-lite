@@ -74,6 +74,7 @@ function summaries(
       cause,
       acceptedAt,
       marks,
+      external: send.external,
     }
     return { summary, rest: { subject, at, body: content.body, locator: content.locator } }
   })

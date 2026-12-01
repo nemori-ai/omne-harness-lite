@@ -158,6 +158,7 @@ export function world() {
       event('plain', { subject: { presence: 'none', hint: '' } }),
       event('for-the-owner', { nameable: ['person'] }),
       event('open', { kind: { kind: 'standing', binding: 'demo.open' } }),
+      event('from-outside', { external: true }),
     ],
   })
   const channels = createChannelRegistry()

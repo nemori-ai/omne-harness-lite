@@ -305,6 +305,7 @@ function summary(facts: TenantFacts, record: NotificationRecord): NotificationSu
     cause,
     acceptedAt,
     marks,
+    external: send.external,
   }
 }
 

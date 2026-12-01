@@ -73,6 +73,7 @@ const summaryFields = {
   cause: { rule: cause },
   acceptedAt: { rule: instant },
   marks: { rule: marks },
+  external: { rule: boolean, optional: true, since: 3 },
 } as const
 const summary = object(summaryFields)
 const locator = nullable(object({ kind: { rule: text }, ref: { rule: text } }))

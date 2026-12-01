@@ -84,6 +84,7 @@ export type NotificationSummary = Readonly<{
   cause: Cause
   acceptedAt: Instant
   marks: Marks
+  external: boolean
 }>
 
 export type InboxPage = Readonly<{ entries: readonly NotificationSummary[]; next: number | null }>

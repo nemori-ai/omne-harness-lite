@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { context } from '@omne-harness/notification/testing'
-import { agent, person, request, world } from './world.ts'
+import { agent, declared, person, request, world } from './world.ts'
 
 const unavailable = { kind: 'basis-unavailable' }
 const refused = (reason: string) => ({ kind: 'refused', reason })
@@ -60,6 +60,39 @@ describe('listing and reading an inbox', () => {
     })
     expect((await w.list())[0]?.marks.seenAt).toBeNull()
     expect(w.store.commits()).toBe(1)
+  })
+
+  it('marks content from outside as recorded on accept, after its source is withdrawn', async () => {
+    const w = world(declared({ external: true }))
+    await w.sending.send(w.ctx, request('e1'))
+    w.unregister()
+    const summary = {
+      identity: { tenant: 't1', source: 'demo.things', eventId: 'e1' },
+      recipient: person,
+      sequence: 1,
+      source: 'demo.things',
+      type: 'changed',
+      title: 'Title e1',
+      level: 'weak',
+      cause: { kind: 'type-default' },
+      acceptedAt: '2026-11-18T06:00:00.000Z',
+      marks: { seenAt: null, snoozedUntil: null, resolved: null, supersededBy: null },
+      external: true,
+    }
+    expect(
+      await w.inbox.list(w.ctx, { recipient: person, filter: 'all', after: null, limit: 10 }),
+    ).toEqual({ kind: 'done', recalled: false, value: { entries: [summary], next: null } })
+    expect(await w.inbox.read(w.ctx, w.ref('e1'))).toEqual({
+      kind: 'done',
+      recalled: false,
+      value: {
+        ...summary,
+        subject: 'repo/a',
+        at: '2026-11-18T05:59:00.000Z',
+        body: 'Body e1',
+        locator: null,
+      },
+    })
   })
 
   it.each([
