@@ -114,6 +114,34 @@ describe('completing agent work before it is read by the schema', () => {
     expect(ScheduleWorkSchema.parse(work)).toEqual(work)
   })
 
+  it('a new session that leaves its resource out takes the one the session of the caller selects, workspace or DRB; one it writes stands alone', () => {
+    const inDrb: ScheduleSessionDefaults = {
+      current: 'session-7',
+      forNew: { agentDefinitionRef: 'coding', modes: MODES, workspace: null, drbRef: 'drb_7' },
+    }
+    const session = (more: object) => ({
+      mode: 'new',
+      agentDefinitionRef: 'coding',
+      modes: MODES,
+      ...more,
+    })
+    const left = completed(agent({ mode: 'new' }), inDrb)
+    expect([
+      left,
+      completed(agent({ mode: 'new', workspace: WORKSPACE }), inDrb),
+      completed(agent({ mode: 'new', workspace: null }), inDrb),
+      completed(agent({ mode: 'new', drbRef: 'drb_1' }), inDrb),
+      completed(agent({ mode: 'new', drbRef: 'drb_1' }), HERE),
+    ]).toEqual([
+      agent(session({ workspace: null, drbRef: 'drb_7' }), REST),
+      agent(session({ workspace: WORKSPACE }), REST),
+      agent(session({ workspace: null }), REST),
+      agent(session({ workspace: null, drbRef: 'drb_1' }), REST),
+      agent(session({ workspace: null, drbRef: 'drb_1' }), REST),
+    ])
+    expect(ScheduleWorkSchema.parse(left)).toEqual(left)
+  })
+
   it('a new session selects a workspace or a DRB, not both', () => {
     const session = {
       mode: 'new',

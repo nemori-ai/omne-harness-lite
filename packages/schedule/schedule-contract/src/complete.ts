@@ -18,6 +18,8 @@ export type ScheduleSessionDefaults = Readonly<{
     agentDefinitionRef: string
     modes: z.infer<typeof ScheduleAgentModesSchema>
     workspace: z.infer<typeof ScheduleWorkspaceInputSchema> | null
+    /** The DRB the session of the caller selects, in place of a workspace. */
+    drbRef?: string
   }> | null
 }>
 
@@ -43,9 +45,11 @@ function sessionOf(session: Json, defaults: ScheduleSessionDefaults): Json | Sto
   }
   if (NEW_SESSION.every(name => name in session)) return session
   if (defaults.forNew === null) return { kind: 'basis-unavailable' }
-  // A session that selects a DRB takes no workspace from the caller's place.
-  const { workspace, ...taken } = defaults.forNew
-  return { ...taken, workspace: 'drbRef' in session ? null : workspace, ...session }
+  // The resource a session leaves out is the one the caller's session selects; one it writes stands alone.
+  const { workspace, drbRef, ...taken } = defaults.forNew
+  if ('drbRef' in session || 'workspace' in session)
+    return { ...taken, workspace: null, ...session }
+  return { ...taken, workspace, ...(drbRef === undefined ? {} : { drbRef }), ...session }
 }
 
 /** Agent work as its caller wrote it, with what the caller's place fills in. It reads raw data before the schema does: what it does not know it leaves as it is. */
