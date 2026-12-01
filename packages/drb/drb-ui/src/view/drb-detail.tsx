@@ -167,12 +167,15 @@ function Reading({
         {actorText(drb.createdBy, say)}建的 · <Ago at={encodeInstant(drb.createdAt)} />
       </p>
       <FactList aria-label="DRB 的说明">
-        <FactRow term="用途">
-          {drb.definition.purpose === '' ? '没写' : drb.definition.purpose}
-        </FactRow>
-        <FactRow term="范围">{drb.definition.scope === '' ? '没写' : drb.definition.scope}</FactRow>
-        <FactRow term="状态">{word === null ? '在用' : <StateWord state={word} />}</FactRow>
-        <FactRow term="第几版">{drb.definition.revision}</FactRow>
+        {drb.definition.purpose === '' ? null : (
+          <FactRow term="用途">{drb.definition.purpose}</FactRow>
+        )}
+        {drb.definition.scope === '' ? null : <FactRow term="范围">{drb.definition.scope}</FactRow>}
+        {word === null || drb.life.state !== 'open' ? null : (
+          <FactRow term="状态">
+            <StateWord state={word} />
+          </FactRow>
+        )}
         {drb.life.state === 'open' ? null : (
           <FactRow term="释放">
             {actorText(drb.life.by, say)} · <Ago at={encodeInstant(drb.life.at)} />
@@ -180,34 +183,20 @@ function Reading({
         )}
       </FactList>
       {view.pending.length === 0 ? null : (
-        <InlineNotice tone="caution" title="收尾还没收完">
-          {view.pending.map(each => `成员 ${each.member}：${each.reason}`).join('；')}
+        <InlineNotice tone="caution" title="释放还没做完">
+          {view.pending
+            .map(each => `${roles.get(each.member) ?? '一样成员'}：${each.reason}`)
+            .join('；')}
         </InlineNotice>
       )}
       <Members view={view} {...props} />
-      <Section id="drb-users" title="谁在用">
-        <PortList read={view.users} empty="没有会话在用它。">
-          {value => value.map(user => say(user.ref))}
-        </PortList>
-      </Section>
-      <Section id="drb-subscribers" title="谁订了">
-        <PortList read={view.subscribers} empty="没有谁订它的变化。">
-          {value => value}
-        </PortList>
-      </Section>
-      <Section id="drb-record" title="经手记录" {...drbRecord.props}>
-        {view.recent.length === 0 ? (
-          <p>还没有记录。</p>
-        ) : (
-          <ul>
-            {view.recent.map(entry => (
-              <li key={entry.seq}>
-                {entryText(entry, say, member)} · <Ago at={encodeInstant(entry.at)} />
-              </li>
-            ))}
-          </ul>
-        )}
-      </Section>
+      <PortList id="drb-users" title="谁在用" read={view.users}>
+        {value => value.map(user => say(user.ref))}
+      </PortList>
+      <PortList id="drb-subscribers" title="谁订了" read={view.subscribers}>
+        {value => value}
+      </PortList>
+      <Record view={view} say={say} member={member} />
     </>
   )
 }
@@ -217,21 +206,53 @@ type PortRead<T> =
   | Readonly<{ kind: 'unavailable'; reason: string }>
 
 function PortList<T>({
+  id,
+  title,
   read,
-  empty,
   children,
-}: Readonly<{ read: PortRead<T>; empty: string; children: (value: T) => readonly string[] }>) {
-  if (read.kind === 'unavailable')
-    return <InlineNotice tone="caution">{`此刻读不到：${read.reason}`}</InlineNotice>
-  const items = children(read.value)
-  return items.length === 0 ? (
-    <p>{empty}</p>
-  ) : (
-    <ul>
-      {items.map(item => (
-        <li key={item}>{item}</li>
-      ))}
-    </ul>
+}: Readonly<{
+  id: string
+  title: string
+  read: PortRead<T>
+  children: (value: T) => readonly string[]
+}>) {
+  const items = read.kind === 'read' ? children(read.value) : []
+  if (read.kind === 'read' && items.length === 0) return null
+  return (
+    <Section id={id} title={title}>
+      {read.kind === 'unavailable' ? (
+        <InlineNotice tone="caution">{`此刻读不到：${read.reason}`}</InlineNotice>
+      ) : (
+        <ul>
+          {items.map((item, at) => (
+            <li key={at}>{item}</li>
+          ))}
+        </ul>
+      )}
+    </Section>
+  )
+}
+
+function Record({
+  view,
+  say,
+  member,
+}: Readonly<{ view: DrbViewBody; say: SessionNaming; member: MemberNaming }>) {
+  const lines = view.recent.flatMap(entry => {
+    const text = entryText(entry, say, member)
+    return text === null ? [] : [{ entry, text }]
+  })
+  if (lines.length === 0) return null
+  return (
+    <Section id="drb-record" title="经手记录" {...drbRecord.props}>
+      <ul>
+        {lines.map(({ entry, text }) => (
+          <li key={entry.seq}>
+            {text} · <Ago at={encodeInstant(entry.at)} />
+          </li>
+        ))}
+      </ul>
+    </Section>
   )
 }
 
@@ -246,6 +267,7 @@ function Members({
   onChanged,
 }: DrbDetailProps & Readonly<{ view: DrbViewBody }>) {
   const [chosen, choose] = useState<Chosen | null>(null)
+  if (view.drb.definition.members.length === 0) return null
   if (view.members === null)
     return (
       <Section id="drb-members" title="成员">
@@ -275,7 +297,6 @@ function Members({
               drb={view.drb.id}
               member={member.member.id}
               operation={chosen.operation}
-              recent={view.recent}
               newId={newId}
               onDone={onChanged}
               onCancel={() => choose(null)}
@@ -309,9 +330,11 @@ function MemberLine({
       <FactRow term={member.member.role.name}>
         {member.member.role.purpose === '' ? what : `${member.member.role.purpose} · ${what}`}
       </FactRow>
-      <FactRow term="此刻">
-        <AvailabilityWord availability={member.availability} />
-      </FactRow>
+      {member.availability.state === 'ready' ? null : (
+        <FactRow term="此刻">
+          <AvailabilityWord availability={member.availability} />
+        </FactRow>
+      )}
       {list.length === 0 ? null : (
         <FactRow term="能做">
           <DropdownMenu>
@@ -337,10 +360,10 @@ function MemberLine({
 function AvailabilityWord({ availability }: Readonly<{ availability: DrbAvailabilityBody }>) {
   const text = availabilityText(availability)
   const state = availability.state
-  if (state !== 'ready' && state !== 'unavailable') return <>{text}</>
+  if (state !== 'unavailable') return <>{text}</>
   return (
     <>
-      <StateWord state={state === 'ready' ? 'available' : 'unavailable'} />
+      <StateWord state="unavailable" />
       {text}
     </>
   )

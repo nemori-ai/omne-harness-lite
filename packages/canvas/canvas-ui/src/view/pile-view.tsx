@@ -160,7 +160,7 @@ export function PileView(props: PileViewProps): JSX.Element {
   const [renaming, setRenaming] = useState(false)
   const thing = useRef<HTMLDivElement>(null)
   useHandBack(thing, renaming)
-  const title = pile.name ?? '没有名字的一叠'
+  const title = pile.name ?? '一叠'
   return (
     <div
       ref={thing}

@@ -162,6 +162,14 @@ const PIECES: readonly Piece[] = [
     own: { name: 'data-ink-strength', at: '.omne-told-note' },
   },
   {
+    name: 'ToldNote beside a figure box, with no stage (the desk layer)',
+    draw: data => (
+      <ToldNote said={{ id: 't1', text: '写好了' }} figure={FIGURE} bounds={BOUNDS} {...data} />
+    ),
+    root: '.omne-told-note',
+    own: { name: 'data-ink-strength', at: '.omne-told-note' },
+  },
+  {
     name: 'ObservationFrame',
     draw: data => (
       <ObservationFrame

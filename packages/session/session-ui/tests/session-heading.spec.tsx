@@ -90,7 +90,7 @@ it('页头：主标题是列表里的名字；常驻的只有标题与座位，�
   ).toEqual(['复制会话标识', '归档'])
 })
 
-it('「更多」里复制会话标识：复制整串，菜单不收，回执是这一项自己的字', async () => {
+it('「更多」里复制会话标识：复制整串，菜单不收，复制成了是这一项的对勾，不另写字', async () => {
   const writeText = vi.fn(async (_text: string) => undefined)
   Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
   const fake = createFakeClient()
@@ -101,10 +101,14 @@ it('「更多」里复制会话标识：复制整串，菜单不收，回执是�
   )
   expect(writeText).toHaveBeenCalledWith(LONG)
   expect(screen.getByRole('menu')).toBe(menu)
-  expect(within(menu).getByRole('menuitem', { name: '已复制会话标识' })).toBeTruthy()
+  const item = within(menu).getByRole('menuitem', { name: '已复制会话标识' })
+  expect([item.textContent, item.querySelector('svg')?.dataset['icon']]).toEqual([
+    '复制会话标识',
+    'done',
+  ])
 })
 
-it('「更多」里归档：不问，按下就发；结果是页头里出现一次的回执，人的下一个动作把它收走；列表重读', async () => {
+it('「更多」里归档：不问，按下就发；撤回了什么是页头里出现一次的回执，人的下一个动作把它收走；列表重读', async () => {
   const fake = createFakeClient()
   await openLong(fake)
   const menu = await openMore()
@@ -120,7 +124,7 @@ it('「更多」里归档：不问，按下就发；结果是页头里出现一�
   await settle()
   const said = [...heading().querySelectorAll('.omne-session-receipt')]
   expect(said.map(node => [node.getAttribute('role'), node.textContent])).toEqual([
-    ['status', '已归档；收起 1 轮，撤回 2 项后台调用'],
+    ['status', '归档时收起了 1 轮，撤回了 2 项后台调用'],
   ])
   const reread = await fake.next('list-sessions')
   expect(reread.body).toMatchObject({ cursor: null })
@@ -255,7 +259,7 @@ it('恢复没有成：那一行还在，写明原因，输入框不回来', asyn
   ;(await fake.next('unarchive-session')).answer({ outcome: 'conflict' })
   await settle()
   expect(document.querySelector('.omne-session-archived')?.textContent).toBe(
-    '这段会话已归档。撤销归档没有完成：conflict恢复',
+    '这段会话已归档。撤销归档没有完成：和服务端已有的记录冲突。恢复',
   )
   expect(screen.queryByRole('textbox', { name: '输入消息' })).toBeNull()
 })
@@ -575,12 +579,18 @@ it('页头的宽度由什么变都停在一种排法上（UR-0585）：回执不
     })
     await settle()
     expect(shownInBar()).toEqual(['模型', '权限处理'])
-    const pick = async (name: string, option: string, revision: string, body: object) => {
+    const pick = async (
+      name: string,
+      option: string,
+      revision: string,
+      body: object,
+      credential = 'available',
+    ) => {
       fireEvent.keyDown(within(heading()).getByRole('combobox', { name }), { key: 'Enter' })
       fireEvent.click(await screen.findByRole('option', { name: new RegExp(option, 'u') }))
       ;(await fake.next('select-model')).answer({
         outcome: 'succeeded',
-        body: { controlId: `c${revision}`, model, credential: 'available' },
+        body: { controlId: `c${revision}`, model, credential },
       })
       await settle()
       ;(await fake.next('read-model-selection')).answer({
@@ -589,8 +599,10 @@ it('页头的宽度由什么变都停在一种排法上（UR-0585）：回执不
       })
       await settle()
     }
-    await pick('推理强度', '极高', '2', { model, reasoningEffort: 'xhigh' })
-    expect(within(heading()).getByRole('status').textContent).toBe('推理强度已设为极高')
+    await pick('推理强度', '极高', '2', { model, reasoningEffort: 'xhigh' }, 'missing')
+    expect(within(heading()).getByRole('status').textContent).toBe(
+      'test/reasoner 还没有配置凭据，暂时调不了',
+    )
     expect([measured(), measured(), measured()]).toEqual([
       ['模型', '权限处理'],
       ['模型', '权限处理'],
@@ -849,7 +861,7 @@ it('头部放不下：工作区最先收进「更多」，菜单里写当前的�
   await settle()
   ;(await fake.next('read-resource-selection')).answer(attached(SHOP, '2'))
   await settle()
-  expect(heading().querySelector('.omne-session-receipt')?.textContent).toBe('已换到 /srv/shop')
+  expect(heading().querySelector('.omne-session-receipt')).toBeNull()
   expect(foldedItems(await openMore())).toEqual(['工作区shop'])
 })
 
@@ -874,7 +886,7 @@ it.each([
     },
     '工作目录：/srv/default',
   ],
-  ['工作目录读不到：写读不到', { outcome: 'unknown' }, '工作目录读不到：unknown'],
+  ['工作目录读不到：写读不到', { outcome: 'unknown' }, '工作目录读不到：没有收到答复。'],
 ] as const)('头部放不下、工作区收进「更多」时，%s', async (_, read, said) => {
   layOut(1000)
   const fake = createFakeClient()

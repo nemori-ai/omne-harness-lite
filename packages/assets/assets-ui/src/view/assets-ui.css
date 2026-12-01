@@ -42,8 +42,7 @@
   }
 
   .assets-create-hint,
-  .assets-create-note,
-  .assets-create-receipt {
+  .assets-create-note {
     margin: 0;
     color: var(--omne-ink-faint);
     font-size: var(--omne-text-caption);
@@ -221,8 +220,7 @@
     gap: var(--omne-space-inline);
   }
 
-  .assets-asset-standing,
-  .assets-asset-receipt {
+  .assets-asset-standing {
     margin: 0;
     color: var(--omne-ink-muted);
     font-size: var(--omne-text-caption);

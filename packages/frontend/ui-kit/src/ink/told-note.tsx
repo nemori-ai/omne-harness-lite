@@ -4,7 +4,7 @@ import { type DataAttributes } from '../patterns/ai/data-attributes.ts'
 import { dataApart } from './data-apart.ts'
 import { InkBubble, useUnfold } from './ink-bubble.tsx'
 import { figureBox, useFigureWhere } from './figure-stage.tsx'
-import { type Placement } from './travel.ts'
+import { type Box, type Placement } from './travel.ts'
 
 export interface Told {
   readonly id: string
@@ -19,18 +19,28 @@ export const toldLines = (needed: number): number =>
 const sameSpot = (was: Placement | null, here: Placement): boolean =>
   was !== null && was.x === here.x && was.y === here.y
 
-function useToldSpot(said: Told | null): {
+const centreOf = (box: Box): Placement => ({
+  x: box.x + box.width / 2,
+  y: box.y + box.height / 2,
+})
+
+function useToldSpot(
+  said: Told | null,
+  figure: Box | undefined,
+): {
   readonly unfold: ReturnType<typeof useUnfold<Told>>
   readonly size: number
   readonly at: Placement | null
 } {
   const where = useFigureWhere()
-  const here = where.present ? where.point : null
-  const live = said !== null && where.phase === 'seated' && here !== null ? said : null
+  const staged = where.present ? where.point : null
+  const here = figure === undefined ? staged : centreOf(figure)
+  const seated = figure !== undefined || where.phase === 'seated'
+  const live = said !== null && seated && here !== null ? said : null
   const unfold = useUnfold(live)
   const [sat, setSat] = useState<Placement | null>(here)
   if (live !== null && here !== null && !sameSpot(sat, here)) setSat(here)
-  return { unfold, size: where.size, at: live !== null ? here : sat }
+  return { unfold, size: figure?.width ?? where.size, at: live !== null ? here : sat }
 }
 
 function useToldLines(id: string | undefined): {
@@ -59,14 +69,20 @@ export function ToldNote({
   onOpen,
   onDismiss,
   maxLines,
+  figure,
+  bounds = null,
+  reduced,
   ...rest
 }: DataAttributes & {
   readonly said: Told | null
   readonly onOpen?: ((told: Told) => void) | undefined
   readonly onDismiss?: ((told: Told) => void) | undefined
   readonly maxLines?: number | undefined
+  readonly figure?: Box | undefined
+  readonly bounds?: Box | null
+  readonly reduced?: boolean | undefined
 }): React.JSX.Element | null {
-  const { unfold, size, at } = useToldSpot(said)
+  const { unfold, size, at } = useToldSpot(said, figure)
   const telling = unfold.shown
   const { words, lines: own } = useToldLines(telling?.id)
   const lines = maxLines === undefined ? own : Math.min(own, maxLines)
@@ -80,6 +96,8 @@ export function ToldNote({
       className="omne-told-note"
       figure={figureBox(at, size)}
       side="right"
+      bounds={bounds}
+      {...(reduced === undefined ? {} : { reduced })}
       closing={unfold.closing}
       onGone={unfold.gone}
       inert={unfold.closing}

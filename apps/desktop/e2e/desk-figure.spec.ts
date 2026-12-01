@@ -157,7 +157,7 @@ test('双击桌面上的形：主窗口到前面，形留在桌面', async ({ la
   await expect(recall(page)).toBeVisible()
 })
 
-test('单击桌面上的形说一句话：缺省说给新会话，笺上写已发送，主窗口没有被聚焦；去对话页，主窗口到前面并打开那个会话', async ({
+test('单击桌面上的形说一句话：缺省说给新会话，笺上出现去对话页，主窗口没有被聚焦；去对话页，主窗口到前面并打开那个会话', async ({
   launchApp,
 }) => {
   const { app, page } = await launchApp()
@@ -173,7 +173,7 @@ test('单击桌面上的形说一句话：缺省说给新会话，笺上写已�
   const field = desk.getByRole('textbox', { name: '说一句话' })
   await field.fill(words)
   await field.press('Enter')
-  await expect(bubble.locator('.omne-say-line')).toHaveText('已发送', { timeout: 30_000 })
+  await expect(bubble.getByRole('button', { name: '去对话页' })).toBeVisible({ timeout: 30_000 })
   await expect(field).toHaveValue('')
   expect(await mainFocused(app)).toBe(false)
   await desk.getByRole('button', { name: '去对话页' }).click()
@@ -427,7 +427,7 @@ async function sayAndOpen(app: ElectronApplication, page: Page, desk: Page): Pro
   const field = desk.getByRole('textbox', { name: '说一句话' })
   await field.fill(words)
   await field.press('Enter')
-  await expect(bubble.locator('.omne-say-line')).toHaveText('已发送', { timeout: 30_000 })
+  await expect(bubble.getByRole('button', { name: '去对话页' })).toBeVisible({ timeout: 30_000 })
   await desk.getByRole('button', { name: '去对话页' }).click()
   await expect.poll(() => mainFocused(app), { timeout: 10_000 }).toBe(true)
   await expect(bubble).toHaveCount(0, { timeout: 10_000 })
@@ -447,7 +447,7 @@ async function phraseAndOpen(app: ElectronApplication, page: Page, desk: Page): 
   const [words] = PHRASES
   if (words === undefined) throw new Error('no ready phrase')
   await desk.getByRole('button', { name: words, exact: true }).click()
-  await expect(bubble.locator('.omne-say-line')).toHaveText('已发送', { timeout: 30_000 })
+  await expect(bubble.getByRole('button', { name: '去对话页' })).toBeVisible({ timeout: 30_000 })
   await desk.getByRole('button', { name: '去对话页' }).click()
   await expect.poll(() => mainFocused(app), { timeout: 10_000 }).toBe(true)
   await expect(bubble).toHaveCount(0, { timeout: 10_000 })

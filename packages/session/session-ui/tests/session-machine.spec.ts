@@ -846,7 +846,7 @@ describe('观察结束与重连', () => {
     }).state
     expect(asOpen(unknown).notice).toEqual({
       kind: 'unknown',
-      text: '取消的结果未知。可以按「再确认停止」确认，用的是同一次取消。',
+      text: '不知道停没停下，可以按「再确认停止」再问一次。',
     })
   })
   it('作废：旧一代的到点不开观察', () => {

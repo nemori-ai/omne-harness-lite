@@ -17,6 +17,21 @@ export function formatPercent(ratio: number | null): string {
   return known(ratio) ? percent.format(ratio) : UNKNOWN_TEXT
 }
 
+const KIB = 1024
+const SIZES = ['KB', 'MB', 'GB'] as const
+
+export function formatBytes(bytes: number | null): string {
+  if (!known(bytes)) return UNKNOWN_TEXT
+  if (Math.abs(bytes) < KIB) return `${integer.format(bytes)} 字节`
+  let size = bytes / KIB
+  let unit = 0
+  while (Math.abs(size) >= KIB && unit < SIZES.length - 1) {
+    size /= KIB
+    unit += 1
+  }
+  return `${grouped.format(Number(size.toFixed(1)))} ${SIZES[unit]}`
+}
+
 export function formatAmount(lexeme: string | null, unit: string): string {
   const parts = lexeme === null ? null : DECIMAL.exec(lexeme)
   if (parts === null) return UNKNOWN_TEXT

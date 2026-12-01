@@ -2,6 +2,7 @@ import { readTenantText } from '@omne-harness/public-contract'
 import type { ClientOf } from '@omne-harness/sdk/core'
 import type { SessionProtocol } from '@omne-harness/session-protocol'
 import { Cells, OfferedChoices, type ChoicesView, type Listing } from './offered-choices.ts'
+import { refused, TENANT_UNREAD } from './notices.ts'
 import { notSent } from './session-driver.ts'
 
 type Client = Pick<ClientOf<SessionProtocol>, 'read-resource-selection' | 'select-resource'>
@@ -53,14 +54,12 @@ const REASONS: Readonly<Record<string, string>> = {
   'not-in-use': '这份 DRB 不在用',
 }
 
-export const reasonText = (reason: string): string => REASONS[reason] ?? reason
+export const reasonText = (reason: string): string => REASONS[reason] ?? '现在用不了'
 
-export function selectText(answer: Answer<'select-resource'>): string {
+export function selectText(answer: Answer<'select-resource'>): string | null {
   switch (answer.outcome) {
     case 'succeeded':
-      return answer.body.directory === null
-        ? '已不选工作区，回到默认的工作目录'
-        : `已换到 ${answer.body.directory}`
+      return null
     case 'invalid':
       return `没有换：${reasonText(answer.body.reason)}`
     case 'archived':
@@ -68,11 +67,11 @@ export function selectText(answer: Answer<'select-resource'>): string {
     case 'frozen':
       return '没有换：会话已冻结'
     case 'unknown':
-      return '不知道换没换成，已重新读取'
+      return '不知道换没换成，以现在显示的为准'
     case 'unavailable':
       return '连不上服务，没有换'
     default:
-      return `没有换成：${answer.outcome}`
+      return refused(answer.outcome, '没有换成：').text
   }
 }
 
@@ -139,9 +138,9 @@ export class WorkspaceSelectionStore implements WorkspaceChoiceHolder {
     tenant: string,
     session: string,
     resource: SelectedResource | null,
-  ): Promise<string> {
+  ): Promise<string | null> {
     const owner = readTenantText(tenant)
-    if (owner === undefined) return '没有送达：租户读不懂'
+    if (owner === undefined) return `没有送达：${TENANT_UNREAD}`
     const answer = await notSent(() =>
       this.client['select-resource']({ tenant: owner, session, controlId: this.newId(), resource }),
     )

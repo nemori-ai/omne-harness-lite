@@ -440,7 +440,6 @@ it('executionText only edits an agent instruction and preserves the original wor
       catchUp: { kind: 'none' },
       overlap: 'parallel',
       misfire: { kind: 'lapse' },
-      notifications: [],
     },
   })
   const view = { ...current.view, definition: agentDefinition }

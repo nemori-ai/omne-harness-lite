@@ -182,7 +182,7 @@ describe('the usage interface module in its three places (C27)', () => {
       '首字延迟（中位）',
     ])
     expect([...(facts?.querySelectorAll('dd') ?? [])].map(value => value.textContent)).toEqual([
-      '0.0123 USD1 笔未知',
+      '0.0123 USD1 笔费用不知道',
       '3,600',
       '3',
       '25%',
@@ -297,7 +297,7 @@ describe('the usage interface module in its three places (C27)', () => {
     render(<>{shell.items('pages')[0]?.render({ scope: TENANT })}</>)
     await settle()
     expect(document.querySelector('.usage-card[data-widget="usage.summary"]')?.textContent).toBe(
-      '概览正在读取……',
+      '概览正在读取概览',
     )
   })
 

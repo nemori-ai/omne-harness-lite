@@ -77,7 +77,7 @@ type Shown = Readonly<{ view: CategoryGovernance; category: string; extras: Extr
 
 const LIST_PARTIAL = {
   kind: 'unavailable',
-  text: '列表不全：有的来源暂时读不出，这里没有列全。',
+  text: '有的来源暂时读不到，列表可能不全。',
 } as const
 
 function CategoryBody({
@@ -244,9 +244,7 @@ function AssetItem({
 }) {
   const { row } = entry
   const from = row.from === undefined ? undefined : bringerOf(row.from, label)
-  const marks = [!row.enabled && '已禁用', row.origin === 'official' && '官方'].filter(
-    mark => mark !== false,
-  )
+  const marks = row.enabled ? [] : ['已禁用']
   const missing = lacksKey(entry.settings)
   const item = useRef<HTMLLIElement>(null)
   useSettleCue(item, `${row.version}\n${row.enabled}\n${row.holding}\n${missing}`)

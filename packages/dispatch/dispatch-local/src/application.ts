@@ -5,6 +5,7 @@ import {
   type Clock,
   type ContextCopies,
   type DispatchAuthority,
+  type DispatchReports,
   type DispatchSessions,
   type ReportWaits,
 } from '@omne-harness/dispatch'
@@ -27,6 +28,7 @@ export type DispatchLocalOptions = Readonly<{
     waits: ReportWaits
     copies: ContextCopies
     definitions: AgentDefinitions
+    reports?: DispatchReports
   }>
   clock: Clock
   timers: Timers

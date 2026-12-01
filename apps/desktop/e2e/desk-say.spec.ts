@@ -8,7 +8,6 @@ test.skip(process.platform !== 'darwin', '桌面层这一版只在 macOS 上有�
 
 const COMPANION = '对 Agent 说一句话'
 const FIELD = '说一句话'
-const SENT = '已发送'
 
 /** The one say note, wherever the shell draws it: over the floating items in the window, beside the figure on the desk. */
 const noteIn = (page: Page) => page.locator('.shell-float .omne-say-bubble')
@@ -60,7 +59,9 @@ test('说话笺只有一块：窗口里写半句不发，到桌面上单击形�
 
   await test.step('发出去：笺上写受理了，字清掉；agent 回的话出现在笺里', async () => {
     await fieldOf(desk).press('Enter')
-    await expect(noteOn(desk).locator('.omne-say-line')).toHaveText(SENT, { timeout: 30_000 })
+    await expect(noteOn(desk).getByRole('button', { name: '去对话页' })).toBeVisible({
+      timeout: 30_000,
+    })
     await expect(fieldOf(desk)).toHaveValue('')
     await expect(replyIn(noteOn(desk))).toContainText(REPLY, { timeout: 30_000 })
   })

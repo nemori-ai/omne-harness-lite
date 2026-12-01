@@ -42,12 +42,12 @@ const detail = {
     catchUp: { kind: 'none' },
     overlap: 'parallel',
     misfire: null,
-    notifications: [],
   },
   definitionRevision: 1,
   reason: null,
   executionWhere: { kind: 'program', programRef: 'probe', executionRef: 'program:g:j' },
   events: [{ seq: 1, kind: 'accepted', at: NOW }],
+  notices: [],
 }
 
 type Answers = Partial<Record<'executions' | 'get' | 'cancel' | 'start' | 'ofExecution', unknown>>

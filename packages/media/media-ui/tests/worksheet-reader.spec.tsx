@@ -45,7 +45,7 @@ it('selects real cells, exposes original formulas and cached values, and moves a
   expect((screen.getByRole('textbox', { name: '公式栏（只读）' }) as HTMLInputElement).value).toBe(
     '=SUM(C1:D1)',
   )
-  expect(screen.getByText('公式原文 · 缓存值 99')).toBeTruthy()
+  expect(screen.getByText('公式 · 上次算出的值 99')).toBeTruthy()
   const first = screen.getByRole('gridcell', { name: 'B1' })
   fireEvent.keyDown(first, { key: 'End', ctrlKey: true })
   expect(screen.getByRole('gridcell', { name: 'U51' }).getAttribute('aria-selected')).toBe('true')

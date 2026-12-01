@@ -12,7 +12,6 @@ const execution = (change: Record<string, unknown> = {}) =>
     catchUp: { kind: 'latest', maximum: 1 },
     overlap: 'parallel',
     misfire: null,
-    notifications: [],
     ...change,
   }) as never
 const reminder = {

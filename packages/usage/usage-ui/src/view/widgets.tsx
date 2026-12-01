@@ -85,7 +85,6 @@ function Refused({
   return (
     <InlineNotice
       tone={tone ?? 'danger'}
-      {...(tone === undefined ? { detail: outcome } : {})}
       {...(RETRIED.has(outcome)
         ? { action: { label: '重试', icon: RetryIcon, onClick: () => reads.refresh() } }
         : {})}
@@ -109,7 +108,7 @@ function Waiting<T>({
     <div className="usage-card-wait" role="group" aria-label={label}>
       <span className="usage-card-title">{label}</span>
       {loaded.kind === 'loading' ? (
-        <LoadingState label="正在读取……" />
+        <LoadingState label={`正在读取${label}`} />
       ) : (
         <Refused outcome={loaded.outcome} text={loaded.text} />
       )}
@@ -135,7 +134,7 @@ function figuresOf(result: QueryResult): readonly Figure[] {
     {
       label: '费用',
       value: costOf(result, reckoned),
-      ...(cost.unknown > 0 ? { detail: `${cost.unknown} 笔未知` } : {}),
+      ...(cost.unknown > 0 ? { detail: `${cost.unknown} 笔费用不知道` } : {}),
     },
     {
       label: 'Token（输入与输出）',

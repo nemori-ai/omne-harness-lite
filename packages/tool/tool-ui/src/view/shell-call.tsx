@@ -26,7 +26,13 @@ function ending({ exit, signal, durationMs }: ShellResult): string {
   return durationMs === null ? how : `${how} · ${durationMs} 毫秒`
 }
 
-const failed = (result: ShellResult): boolean => result.exit !== 0
+/** A command that exited 0 says nothing; one stopped by a signal or exiting otherwise failed; one with neither is not known. */
+function word({ exit, signal }: ShellResult): ReactNode {
+  if (exit === 0) return null
+  if (exit === null && signal === null)
+    return <StateWord state="unknown" title="不知道它做没做成" />
+  return <StateWord state="failed" />
+}
 
 /** A finished Shell call: the line says whether it went well, the body holds the command and only its output. */
 export function ShellCall({
@@ -50,7 +56,7 @@ export function ShellCall({
           {intent === null ? null : <span className="omne-process-intent">{intent}</span>}
         </>
       }
-      word={<StateWord state={failed(result) ? 'failed' : 'completed'} />}
+      word={word(result)}
       {...toolShellCall.props}
     >
       {script === null ? null : <CodeSurface name="命令" text={script} />}

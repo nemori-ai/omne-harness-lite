@@ -6,6 +6,7 @@ import {
   CHART_COPY,
   formatAmount,
   formatNumber,
+  formatBytes,
   formatPercent,
   LineChart,
   ShareBar,
@@ -61,11 +62,17 @@ describe('the number formats', () => {
     expect(formatAmount('12345.0123', 'USD')).toBe('12,345.0123 USD')
     expect(formatAmount('-0.5', 'USD')).toBe('-0.5 USD')
     expect(formatAmount('7', 'CNY')).toBe('7 CNY')
+    expect(formatBytes(14)).toBe('14 字节')
+    expect(formatBytes(2048)).toBe('2 KB')
+    expect(formatBytes(1536)).toBe('1.5 KB')
+    expect(formatBytes(5 * 1024 * 1024)).toBe('5 MB')
+    expect(formatBytes(3 * 1024 ** 3)).toBe('3 GB')
     for (const unknown of [
       formatNumber(null),
       formatNumber(Number.NaN),
       formatPercent(null),
       formatAmount(null, 'USD'),
+      formatBytes(null),
       formatAmount('1e3', 'USD'),
       formatAmount('01', 'USD'),
     ])

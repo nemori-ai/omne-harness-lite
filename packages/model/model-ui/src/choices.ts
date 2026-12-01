@@ -30,7 +30,7 @@ export interface ModelChoices {
 const REASONS: Readonly<Record<Listed['reasons'][number], string>> = {
   modality: '不支持文字',
   locked: '被锁定',
-  scope: '不在这个租户能用的范围里',
+  scope: '不在你能用的范围里',
 }
 const REFUSALS: Readonly<Record<string, string>> = {
   denied: '没有权限看模型的列表',
@@ -42,7 +42,7 @@ export function noteOf(
   model: Pick<Listed, 'selectable' | 'reasons' | 'credential' | 'enabled' | 'blocks'>,
 ): string | null {
   if (model.blocks !== undefined)
-    return `不能选：读不了这段会话里的 ${String(model.blocks.length)} 块内容`
+    return `不能选：这段会话里有 ${String(model.blocks.length)} 处内容它读不了`
   if (!model.selectable) {
     const reasons = [
       ...(model.enabled === false ? ['没有启用'] : []),
@@ -50,14 +50,14 @@ export function noteOf(
     ]
     return reasons.length === 0 ? '现在不能选' : `不能选：${reasons.join('、')}`
   }
-  return model.credential === 'missing' ? '还没有配置凭据，选了也暂时调不了' : null
+  return model.credential === 'missing' ? '还没填密钥，选了也调不了' : null
 }
 
 export function createModelChoices(client: Client): ModelChoices {
   return {
     async list(tenant, session) {
       const owner = readTenantText(tenant)
-      if (owner === undefined) return { kind: 'unavailable', reason: '租户读不懂' }
+      if (owner === undefined) return { kind: 'unavailable', reason: '认不出现在登录的是谁' }
       let answer: Answer
       try {
         answer = await client['list-models']({
@@ -65,10 +65,10 @@ export function createModelChoices(client: Client): ModelChoices {
           ...(session === undefined ? {} : { session }),
         })
       } catch {
-        return { kind: 'unavailable', reason: '没有送达' }
+        return { kind: 'unavailable', reason: '没有发出去' }
       }
       if (answer.outcome !== 'succeeded')
-        return { kind: 'unavailable', reason: REFUSALS[answer.outcome] ?? answer.outcome }
+        return { kind: 'unavailable', reason: REFUSALS[answer.outcome] ?? '模型的列表暂时读不到' }
       const choices = answer.body.models.map(model => ({
         route: model.route,
         selectable: model.selectable,

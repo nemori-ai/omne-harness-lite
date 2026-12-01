@@ -193,7 +193,7 @@ describe('the column of what is still open', () => {
     ).toHaveLength(2)
   })
 
-  it('a thing whose locator leads somewhere is a press that goes there; another writes its locator', async () => {
+  it('a thing whose locator leads somewhere is a press that goes there; another shows no locator', async () => {
     const went: string[] = []
     const locate: Locate = locator =>
       locator.kind === 'calendar' ? () => went.push(locator.ref) : undefined
@@ -212,7 +212,7 @@ describe('the column of what is still open', () => {
     fireEvent.click(within(a!).getByRole('button', { name: '事项 a' }))
     expect(went).toEqual(['cal-1'])
     expect(within(b!).queryByRole('button')).toBeNull()
-    expect(b!.querySelector('.notification-meta')?.textContent).toContain('extension plugin:x')
+    expect(b!.querySelector('.notification-meta')?.textContent).not.toContain('plugin:x')
     expect(within(c!).queryByRole('button')).toBeNull()
     expect(a!.querySelector('.notification-meta')?.textContent).not.toContain('cal-1')
   })
@@ -231,7 +231,7 @@ describe('the column of what is still open', () => {
   it('says it cannot be read, never that there is none, and reads again on retry', async () => {
     const { asked } = shown([{ outcome: 'basis-unavailable' }, listed(item('a'))])
     await settle()
-    expect(within(column()!).getByRole('status').textContent).toContain('还开着的事现在读不出。')
+    expect(within(column()!).getByRole('status').textContent).toContain('要你处理的事现在读不出。')
     expect(within(column()!).queryByRole('listitem')).toBeNull()
     fireEvent.click(within(column()!).getByRole('button', { name: '重试' }))
     await settle()

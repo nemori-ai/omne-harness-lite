@@ -245,7 +245,7 @@
             "gates": [
               {
                 "id": "invoke",
-                "title": "调用这份 Plugin 的工具",
+                "title": "调用这份插件的工具",
                 "default": "ask"
               }
             ]
@@ -271,6 +271,26 @@
     {
       "id": "calendar-notification",
       "plugin": "calendarNotificationRow",
+      "config": {}
+    },
+    {
+      "id": "schedule-notification",
+      "plugin": "scheduleNotificationRow",
+      "config": {}
+    },
+    {
+      "id": "goal-notification",
+      "plugin": "goalNotificationRow",
+      "config": {}
+    },
+    {
+      "id": "dispatch-notification",
+      "plugin": "dispatchNotificationRow",
+      "config": {}
+    },
+    {
+      "id": "canvas-notification",
+      "plugin": "canvasNotificationRow",
       "config": {}
     },
     {

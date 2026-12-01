@@ -77,7 +77,7 @@ describe('the key bindings of an account (C16)', () => {
     store.fail(true)
     expect(await one.change({ 'session.stop': 'Mod+J' })).toEqual({
       kind: 'unsaved',
-      why: '写不进',
+      why: '写不进，改动只存在这台机器上',
     })
     expect(states).toEqual(['saving', 'unsaved'])
     const alone = new KeyBindings(undefined, cache(), 'keys.mac')
@@ -119,11 +119,11 @@ describe('the key bindings of an account (C16)', () => {
     store.fail(true)
     const blind = new KeyBindings(store.port, cache('{"session.stop":"Mod+L"}'), 'keys.mac')
     await blind.load()
-    expect(blind.state()).toEqual({ kind: 'unsaved', why: '读不到' })
+    expect(blind.state()).toEqual({ kind: 'unsaved', why: '读不到，改动只存在这台机器上' })
     expect(blind.changes()).toEqual({ 'session.stop': 'Mod+L' })
     expect(await blind.change({ 'session.stop': 'Mod+M' })).toEqual({
       kind: 'unsaved',
-      why: '读不到',
+      why: '读不到，改动只存在这台机器上',
     })
   })
 

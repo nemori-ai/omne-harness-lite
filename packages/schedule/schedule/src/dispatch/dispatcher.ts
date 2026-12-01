@@ -5,6 +5,7 @@ import type { ScheduleJobId, ScheduleWork } from '@omne-harness/schedule-contrac
 import { advanceJob, type JobFacts } from './job.ts'
 import { workAcceptance } from './carriers.ts'
 import { directJobId } from './refs.ts'
+import { handNotice } from './notices.ts'
 import type { DispatchCommand } from './types.ts'
 
 export type CancelAnswer =
@@ -83,6 +84,8 @@ export function createDispatcher(ports: DispatcherPorts) {
       }
       const coordination = { owner: ports.owner, executor: ports.executor, commit: committed }
       for (const job of jobs) moved += await coordinateJob(coordination, job, at)
+      const telling = { owner: ports.owner, notices: ports.notices, commit: committed }
+      for (const item of pending.value.notices) moved += await handNotice(telling, item, at)
       if (moved === 0) break
     }
     if (earliest !== null) hint(earliest)

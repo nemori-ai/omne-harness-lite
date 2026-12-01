@@ -3,6 +3,7 @@ import type { CanvasStore, StoreAnswer, StoreRead } from '@omne-harness/canvas'
 import type { JsonValue } from '@omne-harness/sql-contract'
 import type { SqlValue } from '@omne-harness/sql-contract/worker'
 import migration from '../../src/storage/migration.ts'
+import pileEvents from '../../src/storage/migration-pile-events.ts'
 import participant from '../../src/storage/participant.ts'
 import reader from '../../src/storage/read.ts'
 
@@ -33,6 +34,7 @@ export function portOf(db: DatabaseSync) {
 export function migrated(): DatabaseSync {
   const db = new DatabaseSync(':memory:')
   migration.up(portOf(db))
+  pileEvents.up(portOf(db))
   return db
 }
 
@@ -92,5 +94,7 @@ export function createInProcessStore(
     pile: (tenant, command) => commit(tenant, 'pile', command),
     scatter: (tenant, command) => commit(tenant, 'scatter', command),
     lock: (tenant, command) => commit(tenant, 'lock', command),
+    pendingPileEvents: (tenant, limit) => read(tenant, { read: 'pending', limit }),
+    settlePileEvents: (tenant, command) => commit(tenant, 'settle', command),
   }
 }

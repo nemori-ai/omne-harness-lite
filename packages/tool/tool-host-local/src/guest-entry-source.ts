@@ -22,7 +22,7 @@ const COMMAND = 'run'
 export const GUEST_TOOL_CATEGORY = 'plugin'
 export const GUEST_TOOL_GATE = Object.freeze({
   id: 'invoke',
-  title: '调用这份 Plugin 的工具',
+  title: '调用这份插件的工具',
   default: 'ask' as const,
 })
 

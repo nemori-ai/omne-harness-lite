@@ -1,0 +1,64 @@
+import type { GoalClosure } from '@omne-harness/goal'
+import type { GoalOutcome } from '@omne-harness/goal-contract'
+import { describe, expect, it } from 'vitest'
+import { closureEvent, createGoalClosureSink } from '../../../src/rows/goal-notification/sink.ts'
+
+const AT = '2026-12-01T00:00:00.000Z'
+const closure = (outcome: GoalOutcome, exit: string | null = null): GoalClosure => ({
+  session: 'ses-1',
+  generation: 2,
+  outcome,
+  purpose: '把首页降下来',
+  exit,
+  at: AT,
+})
+
+describe('a closure as one event of goal.closures', () => {
+  it('is the whole event: identity, subject, locator and content', () => {
+    expect(closureEvent('t-1', closure({ kind: 'achieved' }))).toEqual({
+      tenant: 't-1',
+      source: 'goal.closures',
+      eventId: 'ses-1:2',
+      type: 'closed',
+      subject: 'ses-1',
+      at: AT,
+      title: '目标达成了',
+      body: '把首页降下来',
+      locator: { kind: 'session', ref: 'ses-1' },
+      named: [],
+    })
+  })
+
+  it('titles every outcome; an exit names which exit in the body', () => {
+    const outcomes: GoalOutcome[] = [
+      { kind: 'achieved' },
+      { kind: 'exit', exit: 'X1', counts: 'failure' },
+      { kind: 'unattainable' },
+      { kind: 'stalled' },
+      { kind: 'judge-unavailable' },
+      { kind: 'aborted' },
+      { kind: 'cancelled' },
+    ]
+    const seen = outcomes.map(outcome => {
+      const event = closureEvent(
+        't-1',
+        closure(outcome, outcome.kind === 'exit' ? '预算用尽' : null),
+      )
+      return [outcome.kind, event.title, event.body]
+    })
+    expect(seen).toEqual([
+      ['achieved', '目标达成了', '把首页降下来'],
+      ['exit', '目标照写定的退出收场了', '把首页降下来\n退出：预算用尽'],
+      ['unattainable', '目标达不成', '把首页降下来'],
+      ['stalled', '目标停滞了', '把首页降下来'],
+      ['judge-unavailable', '目标查验的一方不可用', '把首页降下来'],
+      ['aborted', '目标中止了', '把首页降下来'],
+      ['cancelled', '目标取消了', '把首页降下来'],
+    ])
+  })
+
+  it('without Notification the sink answers unavailable', async () => {
+    const sink = createGoalClosureSink(() => undefined)
+    expect(await sink.told('t-1', closure({ kind: 'cancelled' }))).toEqual({ kind: 'unavailable' })
+  })
+})

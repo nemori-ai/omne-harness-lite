@@ -41,6 +41,7 @@ function dispatchIn(state: DispatchState, mode: Dispatch['mode'] = 'delegate'): 
     failure: null,
     stop: null,
     delivery: null,
+    notice: null,
     acceptedAt: T0,
     changedAt: T0,
     ...carried,

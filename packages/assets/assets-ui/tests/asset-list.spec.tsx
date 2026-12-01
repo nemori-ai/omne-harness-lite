@@ -70,7 +70,7 @@ const tree = (body: Record<string, number>) => ({
   })),
 })
 
-it('L1 一行一份：简介的标题与一句说明，没有简介时只有名字；禁用的与官方的标出来，启用着的不写', async () => {
+it('L1 一行一份：简介的标题与一句说明，没有简介时只有名字；禁用的标出来，启用着的与官方的不写', async () => {
   const summary = { title: '代码评审', description: '读一份改动，给出意见。', facts: [] }
   await shown([
     skill('review', { summary }),
@@ -84,7 +84,7 @@ it('L1 一行一份：简介的标题与一句说明，没有简介时只有名�
   const notes = item('notes')
   expect(notes.getByRole('button').textContent).toContain('notes')
   expect(notes.getByText('已禁用')).toBeTruthy()
-  expect(notes.getByText('官方')).toBeTruthy()
+  expect(notes.queryByText('官方')).toBeNull()
 })
 
 it('L1b 一行有哪一层都没有的密钥时写「还没填密钥」；部署层有或这一层填了就不写', async () => {
@@ -153,7 +153,7 @@ it('L2 官方来源的没有动作，页头写明为什么', async () => {
   const page = await enterAsset('notes')
   expect(page.queryByRole('button', { name: '更多' })).toBeNull()
   expect(page.queryByRole('button', { name: '移除' })).toBeNull()
-  expect(page.getByText('官方 · 部署装的，不能禁用或移除。')).toBeTruthy()
+  expect(page.getByText('官方：不能禁用或移除')).toBeTruthy()
 })
 
 it('L3 类别交来的文本只当文本显示：简介与事实里的 <script> 与标记不解释', async () => {
@@ -194,7 +194,7 @@ it('L5 详情收着，点开是事实（短版本号，全文在提示里）、�
   fireEvent.click(review.getByRole('button', { name: '这一份的详情' }))
   await settle()
   expect(review.getByText('作者').nextElementSibling?.textContent).toBe('小组')
-  expect(review.getByText('现在能不能用').nextElementSibling?.textContent).toBe('在用')
+  expect(review.queryByText('现在能不能用')).toBeNull()
   const version = review.getByText('000000000000')
   expect(version.tabIndex).toBe(0)
   expect(version.getAttribute('aria-label')).toBe(skill('review').version)
@@ -206,7 +206,7 @@ it('L5 详情收着，点开是事实（短版本号，全文在提示里）、�
   fireEvent.click(limits.getByRole('button', { name: '这一份的详情' }))
   await settle()
   expect(limits.getByText('现在能不能用').nextElementSibling?.textContent).toBe(
-    '不在用：被上层挡住（organization）',
+    '不在用：被上层挡住（组织层）',
   )
   expect(limits.getByText(/"depth": 2/)).toBeTruthy()
   expect(limits.queryByText(/"kind"/)).toBeNull()
@@ -225,7 +225,7 @@ async function disable(fake: FakeClient) {
   return { page, sent: await fake.next('set-asset-enabled') }
 }
 
-it('L6 启用是页头的开关加状态字：禁用发出去，成功后只有状态字换成「已禁用」，不另写通知；移除在 ⋯ 里先说明不可逆，确认才发，之后回到列表，焦点在原位置那一行', async () => {
+it('L6 启用是页头带「启用」标签的开关：禁用发出去，成功后只有开关拨到关，不另写通知；移除在 ⋯ 里先说明不可逆，确认才发，之后回到列表，焦点在原位置那一行', async () => {
   const rows = [skill('review'), skill('notes')]
   const fake = await shown(rows)
   const { page, sent } = await disable(fake)
@@ -234,7 +234,9 @@ it('L6 启用是页头的开关加状态字：禁用发出去，成功后只有�
   sent.answer({ outcome: 'succeeded', body: {} })
   await settle()
   await settle()
-  expect(page.getByText('已禁用')).toBeTruthy()
+  expect(page.getByRole('switch', { name: '启用「review」' }).getAttribute('aria-checked')).toBe(
+    'false',
+  )
   expect(page.queryByText('已禁用。')).toBeNull()
   expect(page.queryByRole('status')).toBeNull()
   expect(fake.calls.filter(call => call.operation === 'list-assets').length).toBeGreaterThan(1)
@@ -372,7 +374,7 @@ it('C14 递归：类别自己的页面经治理口拿到的列表与动作结果
     snapshot.kind === 'read' && snapshot.assets.kind === 'read'
       ? snapshot.assets.entries[0]!.action
       : undefined
-  expect(action).toEqual({ kind: 'done', text: '已禁用。' })
+  expect(action).toEqual({ kind: 'done' })
   const page = await enterAsset('review')
   expect(page.queryByText('已禁用。')).toBeNull()
   own.close()

@@ -2,7 +2,6 @@ import type { CalendarProtocol } from '@omne-harness/calendar-protocol'
 import type { ClientOf } from '@omne-harness/sdk/core'
 import {
   Disclosure,
-  EmptyState,
   FactList,
   FactRow,
   LoadingState,
@@ -11,7 +10,6 @@ import {
   StatusPill,
   type StateLabel,
   ReadBlock,
-  AppointmentIcon,
 } from '@omne-harness/ui-kit'
 import type { JSX } from 'react'
 import type { Reading } from '../model/reading.ts'
@@ -38,7 +36,6 @@ function wordOf(item: Health): StateLabel | undefined {
 }
 
 function hintOf(calendar: Calendar, item: Health | undefined): string {
-  const version = calendar.version ?? '没有可用的版本'
   const late =
     item !== undefined &&
     (item.horizon === 'warning' || item.horizon === 'critical') &&
@@ -46,8 +43,12 @@ function hintOf(calendar: Calendar, item: Health | undefined): string {
       ? `，还剩 ${item.remainingCoverageDays} 天`
       : ''
   const coverage =
-    calendar.coverageEnd === null ? '没有覆盖' : `覆盖到 ${calendar.coverageEnd}${late}`
-  return `${calendar.timezone} · ${version} · ${coverage}`
+    calendar.version === null
+      ? '没有可用的版本'
+      : calendar.coverageEnd === null
+        ? '还没有数据'
+        : `覆盖到 ${calendar.coverageEnd}${late}`
+  return `${calendar.timezone} · ${coverage}`
 }
 
 type Fact = readonly [term: string, value: string, original?: string]
@@ -143,8 +144,6 @@ export function ShippedCalendars({
   effective: string | undefined
   titleOf: (calendar: string) => string
 }>): JSX.Element {
-  if (calendars.length === 0)
-    return <EmptyState icon={AppointmentIcon} title="部署供应的日历会列在这里。" />
   const standing = new Map(
     health.kind === 'read' ? health.value.calendars.map(item => [item.calendar, item]) : [],
   )
@@ -163,7 +162,10 @@ export function ShippedCalendars({
       </div>
       {health.kind === 'reading' && <LoadingState label="读取中" />}
       {(health.kind === 'refused' || health.kind === 'unreadable') && (
-        <ReadBlock read={shown(health, () => '读不出供应健康。')} onRetry={rereadHealth} />
+        <ReadBlock
+          read={shown(health, () => '读不出各份日历的更新情况。')}
+          onRetry={rereadHealth}
+        />
       )}
     </div>
   )

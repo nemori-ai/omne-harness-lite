@@ -96,7 +96,8 @@ describe('the release card body', () => {
     fireEvent.click(fold)
     expect(fold.getAttribute('aria-expanded')).toBe('true')
     expect(card.getByText('{"cmd":"ls -la"}')).toBeTruthy()
-    expect(card.getByText('参数太长，只显示开头。全文摘要 digest-of-all')).toBeTruthy()
+    expect(card.getByText('参数太长，只显示开头。')).toBeTruthy()
+    expect(document.body.textContent).not.toContain('digest-of-all')
   })
 
   it('in rows, makes the one-time options the first rows, then the lasting three in 这一类动作, then the line for own words with 不回答这一题 beside it', async () => {

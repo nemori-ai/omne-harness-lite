@@ -1,4 +1,12 @@
-import { Button, Disclosure, Field, InlineNotice, Input, Segmented } from '@omne-harness/ui-kit'
+import {
+  Button,
+  Disclosure,
+  Field,
+  InlineNotice,
+  Input,
+  LoadingState,
+  Segmented,
+} from '@omne-harness/ui-kit'
 import { readTenantText } from '@omne-harness/public-contract'
 import {
   useCallback,
@@ -97,6 +105,7 @@ function CreateBody({
       setEntered(EMPTY)
       setChecked(false)
       connect(next.phase.name)
+      view.finishCreate()
     }
   }, [phase, snapshot, view, connect])
   const form = useRef<HTMLFormElement>(null)
@@ -116,7 +125,7 @@ function CreateBody({
       return
     }
     const name = entered.name.trim()
-    view.createFromData(name, bodyOf(entered))
+    view.createFromData(name, bodyOf(entered), { steps: true })
     setPhase({ kind: 'creating', name, placings: placingsOf(entered), before: snapshot.creating })
   }
   return (
@@ -290,21 +299,12 @@ function PhaseLine({
           <p>{creating.notice.text}</p>
         </InlineNotice>
       ) : (
-        <p className="mcp-create-progress" role="status">{`正在加 ${phase.name}……`}</p>
+        <LoadingState label={`正在加 ${phase.name}……`} />
       )
     case 'placing':
-      return (
-        <p className="mcp-create-progress" role="status">
-          {`正在设 ${phase.name} 的${itemOf(phase.placings[0]?.item ?? 'target')}……`}
-        </p>
-      )
+      return <LoadingState label={`正在加 ${phase.name}……`} />
     case 'placed':
-      return (
-        <p
-          className="mcp-create-receipt"
-          role="status"
-        >{`已加上 ${phase.name}。它在下面，连上之后列出它的动作。`}</p>
-      )
+      return null
     case 'stopped':
       return (
         <InlineNotice tone="danger" role="alert">

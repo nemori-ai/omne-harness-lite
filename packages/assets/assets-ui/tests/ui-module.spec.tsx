@@ -137,7 +137,7 @@ it('U6 the module provides the governance port: another module needs it, reads o
   const broken = seen[0]!.open('not-a-tenant', 'mcp')
   expect(broken.getSnapshot()).toEqual({
     kind: 'unreadable',
-    notice: { kind: 'refused', text: '外壳给的租户读不懂，读不出这一类的资产。' },
+    notice: { kind: 'refused', text: '认不出现在登录的是谁，读不了这一类的资产。重新登录再试。' },
   })
   expect(() => broken.subscribe(() => undefined)()).not.toThrow()
   expect(fake.calls.filter(call => call.operation === 'list-settings')).toHaveLength(1)

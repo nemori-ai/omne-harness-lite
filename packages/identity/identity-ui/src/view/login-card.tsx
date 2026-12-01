@@ -13,6 +13,11 @@ const TITLE: Readonly<Record<LoginMode, string>> = {
   register: '注册并登录',
 }
 
+const PENDING: Readonly<Record<LoginMode, string>> = {
+  'sign-in': '正在登录……',
+  register: '正在注册……',
+}
+
 export function LoginCard(props: { model: LoginModel }) {
   const { model } = props
   const form = useSyncExternalStore(model.subscribe, model.current)
@@ -79,7 +84,7 @@ export function LoginCard(props: { model: LoginModel }) {
           disabled={!ready && !form.pending}
           aria-busy={form.pending || undefined}
         >
-          {form.pending ? '请稍候……' : TITLE[form.mode]}
+          {form.pending ? PENDING[form.mode] : TITLE[form.mode]}
         </Button>
       </form>
     </section>

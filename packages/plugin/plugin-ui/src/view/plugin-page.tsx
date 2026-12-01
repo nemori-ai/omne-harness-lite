@@ -21,12 +21,12 @@ import {
   StatusPill,
   Switch,
   ResourceIcon,
-  useSettleCue,
 } from '@omne-harness/ui-kit'
 import { BACK_IN_EFFECT, memberName, rivalIn } from '@omne-harness/plugin-protocol'
 import {
   useCallback,
   useEffect,
+  useId,
   useRef,
   useState,
   useSyncExternalStore,
@@ -226,12 +226,8 @@ type Told =
   | Readonly<{ kind: 'reading' }>
   | Readonly<{ kind: 'told'; effect: PluginEffect | undefined }>
 
-const publishedBy = (publisher: PublisherView): string =>
-  publisher.kind === 'person'
-    ? '由人发布'
-    : publisher.kind === 'agent'
-      ? `由会话 ${publisher.session} 里的 agent 发布`
-      : '不知道是谁发布的'
+const publishedBy = (publisher: PublisherView): string | null =>
+  publisher.kind === 'person' ? '由人发布' : publisher.kind === 'agent' ? '由 agent 发布' : null
 
 const toldOf = ({ detail }: PluginEntry): Told => {
   if (detail === null || (detail.kind === 'reading' && detail.shown === undefined))
@@ -349,13 +345,14 @@ export function PluginReading({
   const effect = told.kind === 'told' ? told.effect : undefined
   const { asking, asked, setAsking, settle, brings, quiet } = useAsked(told, worn, !nothingToSet)
   const publisher = entry.detail?.kind === 'read' ? entry.detail.asset.item?.publisher : undefined
-  const troubled = row.enabled && effect?.places.some(place => place.standing !== 'in effect')
+  const troubled =
+    row.enabled &&
+    effect?.places.some(place => place.standing !== 'in effect' && place.standing !== 'not known')
   const Row = view.Row
   const pressed = action.kind === 'submitting' || action.kind === 'unknown' ? action.sent : null
   const busy = pressed !== null
   const heading = useRef<HTMLHeadingElement>(null)
-  const standing = useRef<HTMLSpanElement>(null)
-  useSettleCue(standing, row.enabled)
+  const switchId = useId()
   const toggle = useRef<HTMLButtonElement>(null)
   const more = useRef<HTMLButtonElement>(null)
   const askedFrom = useRef<HTMLElement | null>(null)
@@ -386,10 +383,11 @@ export function PluginReading({
           </IconButton>
         }
       >
-        <span ref={standing} className="plugin-view-standing">
-          {row.enabled ? '启用着' : '已禁用'}
-        </span>
+        <label htmlFor={switchId} className="plugin-view-standing">
+          启用
+        </label>
         <Switch
+          id={switchId}
           ref={toggle}
           checked={row.enabled}
           aria-label={`启用「${title}」`}
@@ -421,7 +419,7 @@ export function PluginReading({
         {row.summary !== null && (
           <p className="plugin-view-description">{row.summary.description}</p>
         )}
-        {publisher !== undefined && (
+        {publisher !== undefined && publishedBy(publisher) !== null && (
           <p className="plugin-view-description">{publishedBy(publisher)}</p>
         )}
         {facts}
@@ -567,7 +565,11 @@ function Member({
       <span>{memberName(member)}</span>
       {troubled && (
         <div className="plugin-view-member-trouble" title={unshownWords(member)}>
-          <StatusPill tone="caution">{standingOf(member.standing)}</StatusPill>{' '}
+          {member.standing === 'not known' ? null : (
+            <>
+              <StatusPill tone="caution">{standingOf(member.standing)}</StatusPill>{' '}
+            </>
+          )}
           {standingWords(member.says)}
           {rival !== undefined && (
             <IconButton label={`去插件「${rival}」`} onClick={() => go(PLUGIN_CATEGORY, rival)}>

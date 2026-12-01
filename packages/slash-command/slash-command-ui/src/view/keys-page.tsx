@@ -23,7 +23,7 @@ import {
   ValuePill,
 } from '@omne-harness/ui-kit'
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import type { KeyBindings, SaveState } from '../model/bindings.ts'
+import type { KeyBindings } from '../model/bindings.ts'
 
 type Actions = Readonly<{
   items(): readonly ActionItem[]
@@ -47,12 +47,6 @@ const BLOCK_ABOVE = { paddingTop: 'var(--omne-space-block)' } as const
 
 const slashOf = (action: ActionItem): string =>
   action.slash ?? `/${action.id.slice(action.id.lastIndexOf('.') + 1)}`
-
-const SAVED: Readonly<Record<SaveState['kind'], string>> = {
-  saved: '改动存在账号名下',
-  saving: '正在存到账号名下……',
-  unsaved: '',
-}
 
 type Asking =
   | Readonly<{ kind: 'idle' }>
@@ -131,7 +125,6 @@ function KeyOfRow({ keyed, waiting, mac }: Pick<Row, 'keyed' | 'waiting' | 'mac'
 }
 
 function ActionRow({ action, keyed, changed, waiting, mac, onRebind, onReset }: Row) {
-  const can = action.available()
   return (
     <TableRow aria-busy={waiting || undefined}>
       <TableCell>
@@ -142,7 +135,6 @@ function ActionRow({ action, keyed, changed, waiting, mac, onRebind, onReset }: 
         <KeyOfRow keyed={keyed} waiting={waiting} mac={mac} />
         {changed ? <ValuePill>改过</ValuePill> : null}
       </TableCell>
-      <TableCell className="text-ink-muted">{can === true ? null : can}</TableCell>
       <TableCell>
         {action.kind === 'command' ? null : (
           <IconButton label="改键" size="icon-compact" data-rebind={action.id} onClick={onRebind}>
@@ -187,7 +179,7 @@ function Refusal({ told, dismiss }: { readonly told: Told; readonly dismiss: () 
   if (told.kind !== 'refused') return null
   return (
     <TableRow>
-      <TableCell colSpan={5}>
+      <TableCell colSpan={4}>
         <InlineNotice
           tone="caution"
           title={told.why}
@@ -283,7 +275,7 @@ export function KeysPage({
     <PageColumn ref={root}>
       <PageHeader
         title="命令与快捷键"
-        description={state.kind === 'unsaved' ? state.why : SAVED[state.kind]}
+        {...(state.kind === 'unsaved' && { description: state.why })}
         actions={
           <>
             <IconButton label="按一个键查它绑在哪" onClick={() => setAsking({ kind: 'which' })}>
@@ -309,7 +301,7 @@ export function KeysPage({
           return (
             <TableBody key={group} aria-label={group}>
               <tr>
-                <td colSpan={5} style={at === 0 ? undefined : BLOCK_ABOVE}>
+                <td colSpan={4} style={at === 0 ? undefined : BLOCK_ABOVE}>
                   <h2 className="omne-section-title">{group}</h2>
                 </td>
               </tr>
@@ -317,12 +309,11 @@ export function KeysPage({
                 <TableHead>命令</TableHead>
                 <TableHead>做什么</TableHead>
                 <TableHead>键</TableHead>
-                <TableHead>状态</TableHead>
                 <TableHead aria-label="改键" />
               </TableRow>
               {members.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={5} className="text-ink-muted">
+                  <TableCell colSpan={4} className="text-ink-muted">
                     {unlisted}
                   </TableCell>
                 </TableRow>

@@ -20,7 +20,8 @@ export type AccountPreferences = Readonly<{
   >
 }>
 
-const why = (outcome: string): string => `账号偏好没有读写成（${outcome}）`
+const why = (outcome: string): string =>
+  outcome === 'denied' ? '没有权限读写账号上的偏好' : '账号上的偏好暂时读写不了'
 
 export function accountPreferences(client: ClientOf<IdentityProtocol>): AccountPreferences {
   return {

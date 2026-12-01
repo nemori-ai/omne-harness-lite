@@ -20,7 +20,13 @@ import { useEffect, useRef, useState, type JSX } from 'react'
 import { readOnce, useReading, type Answer } from '../model/reading.ts'
 import type { SessionTitlesReader } from '../model/session-titles.ts'
 import { useShownAgain } from './shown-again.ts'
-import { nextText, stateNote, type ScheduleCard, type Succeeded } from '../model/words.ts'
+import {
+  nextText,
+  scheduleName,
+  stateNote,
+  type ScheduleCard,
+  type Succeeded,
+} from '../model/words.ts'
 import { shown } from './shown.ts'
 import { ReadOnEnd } from './read-on-end.tsx'
 import { JobDetailView, type JobDetailProps } from './job-detail.tsx'
@@ -42,8 +48,8 @@ type ReadPage = (cursor: string | null, signal: AbortSignal) => Promise<Answer>
 
 const PAGE_LIMIT = 50
 const TITLE = '日程'
-const DESCRIPTION = 'agent 建的日程列在这里；要改，在会话里告诉 agent。'
-const NONE_YET = 'agent 建的日程会列在这里。'
+const DESCRIPTION = '要建或改日程，在会话里告诉 agent。'
+const NONE_YET = '还没有日程'
 const NONE_CURRENT = '没有当前的日程；已结束的在「全部，含已结束的」里。'
 const ENDED: ReadonlySet<ScheduleCard['control']> = new Set([
   'stopped',
@@ -51,7 +57,7 @@ const ENDED: ReadonlySet<ScheduleCard['control']> = new Set([
   'discarded',
   'superseded',
 ])
-const LIST_REFUSED = () => '服务端不认这次列表请求。'
+const LIST_REFUSED = () => '日程列表现在读不出。'
 
 export type SchedulePageProps = Readonly<{
   client: Client
@@ -74,7 +80,7 @@ export function SchedulePage(props: SchedulePageProps): JSX.Element {
         {...schedulePage.props}
       >
         <ReadingState>
-          <InlineNotice tone="danger">读不懂当前的租户。</InlineNotice>
+          <InlineNotice tone="danger">读不出当前账户，这一页打不开。重新登录再试。</InlineNotice>
         </ReadingState>
       </ListReadingPage>
     )
@@ -327,11 +333,11 @@ function Rows({
           {...scheduleListRow.props}
           data-schedule-row={item.schedule}
           mark={<TimeIcon />}
-          title={item.label ?? '未命名'}
+          title={scheduleName(item)}
           facts={stateNote(item)?.word}
           time={nextText(item)}
           selected={item.schedule === picked?.schedule}
-          onSelect={() => onPick({ schedule: item.schedule, label: item.label })}
+          onSelect={() => onPick({ schedule: item.schedule, name: scheduleName(item) })}
         />
       ))}
     </>
