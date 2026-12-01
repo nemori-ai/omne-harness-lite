@@ -1,12 +1,7 @@
 import { sorted } from './json.ts'
 import { createHash } from 'node:crypto'
-import {
-  isSealedJson,
-  writeJsonText,
-  type JsonEntry,
-  type JsonValue,
-} from '@omne-harness/json-text'
-import { digestText, type DigestPiece, type DigestState } from '@omne-harness/prefix-digest'
+import { isSealedJson, writeJsonText, type JsonValue } from '@omne-harness/json-text'
+import { entriesText, listDigester, type ListText } from '../list-digest.ts'
 import type {
   Adoption,
   BudgetCheck,
@@ -49,10 +44,21 @@ export function calibratedMethod(
 
 const TOKEN_INPUT = '\u0000omne-token-input\u0000'
 const MARK = JSON.stringify(TOKEN_INPUT)
-const COMMA: DigestPiece = Object.freeze({ key: Object.freeze({}), text: () => ',' })
-const progress = new WeakMap<object, DigestState>()
+const digestUnits = listDigester()
 
 const escaped = (text: string): string => JSON.stringify(text).slice(1, -1)
+
+function unitsOf(tokenInput: JsonValue, before: string, after: string): ListText | null {
+  const [messages, ...rest] = tokenInput.kind === 'object' ? tokenInput.entries : []
+  if (messages?.key !== 'messages' || messages.value.kind !== 'array') return null
+  const others = rest.length === 0 ? '' : `,${entriesText(rest)}`
+  return {
+    head: `${before}"${escaped('{"messages":[')}`,
+    items: messages.value.items,
+    tail: `${escaped(`]${others}}`)}"${after}`,
+    write: each => escaped(writeJsonText(each)),
+  }
+}
 
 export function calibratedDigest(
   input: Readonly<{
@@ -78,31 +84,15 @@ export function calibratedDigest(
   const tokenInput = sorted(measure.representation.tokenInput)
   const outer = JSON.stringify(fixedWith(TOKEN_INPUT))
   const where = outer.indexOf(MARK)
-  const [messages, ...after] = tokenInput.kind === 'object' ? tokenInput.entries : []
-  const units =
-    messages?.key === 'messages' && messages.value.kind === 'array' ? messages.value.items : []
-  const [unit] = units
-  if (unit === undefined || !isSealedJson(unit) || outer.includes(MARK, where + 1))
-    return createHash('sha256')
+  const units = outer.includes(MARK, where + 1)
+    ? null
+    : unitsOf(tokenInput, outer.slice(0, where), outer.slice(where + MARK.length))
+  return (
+    (units === null ? null : digestUnits(units)) ??
+    createHash('sha256')
       .update(JSON.stringify(fixedWith(writeJsonText(tokenInput))))
       .digest('hex')
-  const pieces = units.flatMap((each, index): DigestPiece[] => {
-    const piece = { key: isSealedJson(each) ? each : {}, text: () => escaped(writeJsonText(each)) }
-    return index === 0 ? [piece] : [COMMA, piece]
-  })
-  const rest =
-    after.length === 0 ? '' : `,${writeJsonText({ kind: 'object', entries: after }).slice(1, -1)}`
-  const done = digestText(
-    {
-      head: `${outer.slice(0, where)}"${escaped('{"messages":[')}`,
-      pieces,
-      tail: `${escaped(`]${rest}}`)}"${outer.slice(where + MARK.length)}`,
-    },
-    'hex',
-    progress.get(unit) ?? null,
   )
-  progress.set(unit, done.state)
-  return done.digest
 }
 
 export function unitExtras(
