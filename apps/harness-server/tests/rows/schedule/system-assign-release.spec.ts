@@ -113,14 +113,18 @@ async function systemSchedules(tree: ReleaseTree) {
   if (listed.kind !== 'ok') throw new Error(JSON.stringify(listed))
   return listed.value.items
 }
+const featureOf = (view: Awaited<ReturnType<typeof systemSchedules>>[number]) =>
+  view.subscription?.feature ?? ''
 const shapeOf = (all: Awaited<ReturnType<typeof systemSchedules>>) =>
-  all.map(view => ({
-    owner: view.owner,
-    author: view.author,
-    feature: view.subscription?.feature,
-    version: view.subscription?.featureVersion,
-    control: view.control,
-  }))
+  [...all]
+    .sort((a, b) => featureOf(a).localeCompare(featureOf(b)))
+    .map(view => ({
+      owner: view.owner,
+      author: view.author,
+      feature: view.subscription?.feature,
+      version: view.subscription?.featureVersion,
+      control: view.control,
+    }))
 
 type Answer = Readonly<{ outcome: string; body?: unknown }>
 const tenantClient = (tree: ReleaseTree) =>
@@ -137,7 +141,15 @@ describe('the system schedule application on the release tree', () => {
       const ran: string[] = []
       const time = simulatedTime({ wall: Date.parse('2027-03-01T00:00:10.000Z') })
       time.run({ speed: 1 })
+      // The release lays out DRB's idle check too: every feature no one controls, one schedule each.
       const expected = [
+        {
+          owner: SYSTEM_SCHEDULE_OWNER,
+          author: { kind: 'system', principalRef: 'harness-server.schedule' },
+          feature: 'drb.idle-check',
+          version: 1,
+          control: 'active',
+        },
         {
           owner: SYSTEM_SCHEDULE_OWNER,
           author: { kind: 'system', principalRef: 'harness-server.schedule' },
@@ -159,17 +171,26 @@ describe('the system schedule application on the release tree', () => {
             const laid = await pollUntil(
               'the system schedule laid out',
               () => systemSchedules(tree),
-              all => all.length > 0,
+              all => all.length >= expected.length,
             )
             expect(shapeOf(laid)).toEqual(expected)
-            first = laid[0]!.scheduleId
+            first = laid
+              .map(view => view.scheduleId)
+              .sort()
+              .join(',')
           },
           async tree => {
             await new Promise(resolve => setTimeout(resolve, 3_000))
             const kept = await systemSchedules(tree)
-            expect([shapeOf(kept), kept.map(view => view.scheduleId)]).toEqual([expected, [first]])
+            expect([
+              shapeOf(kept),
+              kept
+                .map(view => view.scheduleId)
+                .sort()
+                .join(','),
+            ]).toEqual([expected, first])
 
-            const next = kept[0]!.nextOccurrence!
+            const next = kept.find(view => featureOf(view) === 'test.sweep')!.nextOccurrence!
             time.setWall(Date.parse(next.dueAt ?? next.scheduledAt))
             await pollUntil(
               'the program to run',
