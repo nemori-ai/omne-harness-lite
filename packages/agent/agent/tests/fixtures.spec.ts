@@ -137,7 +137,6 @@ describe('adoptions and conditions tables', () => {
     const exact = testAdoption('definition')
     const resolution = stub<Parameters<typeof adoptions.define>[1]>({
       definition: 'd',
-      evaluator: 'e',
       extensions: [],
     })
     adoptions.define(exact, resolution)

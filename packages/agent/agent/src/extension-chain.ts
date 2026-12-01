@@ -16,14 +16,14 @@ import {
   type LoopExtensionDeclaration,
   type Passage,
   type PassageId,
-  type Position,
+  type AgentPoint,
   type Subject,
 } from '@omne-harness/agent-contract'
 import { canonical } from './canonical.ts'
 import { agentEvidence } from './identities.ts'
 
 export type PassPlace = Readonly<{
-  position: Position
+  position: AgentPoint
   dimension: Dimension | null
   purpose: 'main' | null
 }>
@@ -32,8 +32,7 @@ type Output<K extends ExtensionOutput['kind']> = Extract<ExtensionOutput, { kind
 type With<K extends ExtensionOutput['kind']> = Conclusion & Readonly<{ output: Output<K> }>
 
 /** The positions that run before a protected change; only there an error or an absence may veto. */
-const BEFORE_CHANGE: readonly Position[] = [
-  'before_compaction',
+const BEFORE_CHANGE: readonly AgentPoint[] = [
   'before_model_call',
   'before_action',
   'before_terminal',

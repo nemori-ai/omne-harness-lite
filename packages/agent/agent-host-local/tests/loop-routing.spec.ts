@@ -183,7 +183,7 @@ describe('what the host does with the reports of the loop engine', () => {
   const named = tenantCodec.encode(tenants.a)
   const tenantText = named.ok ? named.value : 'unencodable'
 
-  it('warns for each dependency wait the engine reports, naming the step, the node, the owner and why', () => {
+  it('warns for each dependency wait the engine reports, naming the step, the owner and why', () => {
     const halts = createHaltLedger({ limit: DEFAULT_HALT_LIMIT, capacity: HALT_LEDGER_EXECUTIONS })
     const warned: string[] = []
     const host = { warn: (line: string) => warned.push(line), failed() {} }
@@ -192,12 +192,12 @@ describe('what the host does with the reports of the loop engine', () => {
     reports.waiting(EXECUTION, down, 0)
     expect(warned).toEqual([
       `agent run waits for a dependency: tenant=${tenantText} instance=${INSTANCE} ` +
-        `execution=${EXECUTION} step=call-0 node=loop owner=agentConditions diagnostic=down`,
+        `execution=${EXECUTION} step=call-0 owner=agentConditions diagnostic=down`,
     ])
     expect(halts.refusal(EXECUTION)).toBeNull()
   })
 
-  it('keeps the node and the failure of each stop by execution, as the quiesce record names them', () => {
+  it('keeps the failure of each stop by execution, as the quiesce record names it', () => {
     const halts = createHaltLedger({ limit: DEFAULT_HALT_LIMIT, capacity: HALT_LEDGER_EXECUTIONS })
     const entry = {
       reported: { kind: 'idle' } as AgentState,
@@ -208,7 +208,7 @@ describe('what the host does with the reports of the loop engine', () => {
     reports.stopped(EXECUTION, null, 2)
     expect(entry.failedRuns.size).toBe(0)
     reports.stopped(EXECUTION, REFUSED, 2)
-    expect([...entry.failedRuns]).toEqual([[EXECUTION, 'node=loop failure=invalid']])
+    expect([...entry.failedRuns]).toEqual([[EXECUTION, 'failure=invalid']])
   })
 
   it('warns once per stop and counts the stops at one step against haltLimit; a failed end forgets them', () => {
@@ -224,12 +224,12 @@ describe('what the host does with the reports of the loop engine', () => {
     for (let stop = 0; stop < DEFAULT_HALT_LIMIT; stop += 1) reports.stopped(EXECUTION, REFUSED, 2)
     expect(settled).toBe(DEFAULT_HALT_LIMIT + 1)
     expect(warned).toHaveLength(DEFAULT_HALT_LIMIT)
-    expect(warned[0]).toContain(`instance=${INSTANCE} execution=${EXECUTION} step=call-2 node=loop`)
+    expect(warned[0]).toContain(`instance=${INSTANCE} execution=${EXECUTION} step=call-2 failure=`)
     expect(warned[0]).toContain('failure=invalid diagnostic=field storage: command_limit')
     expect(halts.refusal(EXECUTION)).toEqual({
       kind: 'invalid',
       field: 'execution',
-      reason: 'halted 3 times at call-2, last at loop on invalid',
+      reason: 'halted 3 times at call-2 on invalid',
     })
     reports.endedFailed(EXECUTION, FAULT)
     expect(halts.refusal(EXECUTION)).toBeNull()
@@ -252,8 +252,8 @@ describe('what the host does with the reports of the loop engine', () => {
   it('refuses the resume of a loop execution that stopped the limit of times, with a warn, and asks no runtime', async () => {
     const { provider, halts, warned, access } = await routed({ kind: 'none' }, 'loop')
     for (let stop = 0; stop < DEFAULT_HALT_LIMIT; stop += 1)
-      halts.record(EXECUTION, { step: 'call-2', node: 'loop', failure: 'invalid' })
-    const reason = 'halted 3 times at call-2, last at loop on invalid'
+      halts.record(EXECUTION, { step: 'call-2', failure: 'invalid' })
+    const reason = 'halted 3 times at call-2 on invalid'
     const resumed = await provider.runtime.resume({
       ...caller('a'),
       execution: EXECUTION,

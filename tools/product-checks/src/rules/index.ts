@@ -21,6 +21,7 @@ import { noRandomSourceInline } from './no-random-source-inline.ts'
 import { createNoTestingImport, noTestingImport } from './no-testing-import.ts'
 import { collectTestingEntries } from '../testing-entries.ts'
 import { noWallClock } from './no-wall-clock.ts'
+import { oneLoop } from './one-loop.ts'
 import { sessionCoreNoSourceNames } from './session-core-no-source-names.ts'
 import { ogS42DynamicResolve } from './og-s42-dynamic-resolve.ts'
 import { opsEventWhitelist } from './ops-event-whitelist.ts'
@@ -82,6 +83,7 @@ export {
   scCv1,
   scOe1,
   scOe2,
+  oneLoop,
   sessionCoreNoSourceNames,
   singleTableEntry,
   terminalOutcomeClosed,
@@ -116,6 +118,7 @@ export const RULES: readonly Rule[] = [
   parameterJudgeCacheOwner,
   singleToolArgumentParser,
   sessionCoreNoSourceNames,
+  oneLoop,
 ]
 
 export function rulesForRoot(root: string): readonly Rule[] {

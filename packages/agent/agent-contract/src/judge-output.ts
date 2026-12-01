@@ -9,18 +9,17 @@ import { parseInstant } from '@omne-harness/utc-instant'
 import { z } from 'zod'
 import { adoptionShape, copyPlain, isRecord } from './check.ts'
 import {
-  POSITIONS,
   POWERS,
   type CardOption,
   type DecisionCardDraft,
   type Dimension,
   type ExtensionOutput,
   type LoopPointPosition,
-  type Position,
   type Power,
 } from './extensions.ts'
 import { decodeActionId, type ActionId, type Adoption, type UtcInstantText } from './identity.ts'
 import { isLoopPointPosition } from './loop-definition.ts'
+import { AGENT_POINTS, type AgentPoint } from './loop-record.ts'
 import type { CardRequest, Subject } from './passages.ts'
 import type { Judgment, OutputRefusalReason } from './judgment.ts'
 
@@ -30,13 +29,13 @@ type SplitPosition = 'before_model_call' | 'after_model_call' | 'after_action'
 type Ending = Extract<Dimension, { ending: unknown }>['ending']
 type Scope = Extract<Dimension, { scope: unknown }>['scope']
 
-export type PositionOutputKey =
-  | Exclude<Position, SplitPosition>
+export type PointOutputKey =
+  | Exclude<AgentPoint, SplitPosition>
   | `before_model_call/${NonNullable<ExtensionOutputJudgeInput['purpose']>}`
   | `after_model_call/${Ending}`
   | `after_action/${Scope}`
 
-export type PositionOutputs = Readonly<{
+export type PointOutputs = Readonly<{
   allowed: readonly OutputKind[]
   rewritable: readonly (readonly string[])[]
 }>
@@ -49,10 +48,8 @@ function freezeDeep<T>(value: T): T {
   return value
 }
 
-export const POSITION_OUTPUTS: Readonly<Record<PositionOutputKey, PositionOutputs>> = freezeDeep({
+export const POINT_OUTPUTS: Readonly<Record<PointOutputKey, PointOutputs>> = freezeDeep({
   execution_started: { allowed: ['observed', 'inject', 'stop', 'ask'], rewritable: [] },
-  before_compaction: { allowed: ['observed', 'inject', 'veto', 'stop', 'ask'], rewritable: [] },
-  after_compaction: { allowed: ['observed', 'inject', 'stop', 'ask'], rewritable: [] },
   'before_model_call/main': {
     allowed: ['observed', 'inject', 'rewrite', 'select_model', 'veto', 'stop', 'ask'],
     rewritable: [
@@ -91,7 +88,7 @@ const POWER_OUTPUTS: Readonly<Record<Power, readonly OutputKind[]>> = {
 }
 
 export type ExtensionOutputJudgeInput = Readonly<{
-  position: Position
+  position: AgentPoint
   dimension: Dimension | null
   purpose: 'main' | null
   power: Power
@@ -101,7 +98,7 @@ export type ExtensionOutputJudgeInput = Readonly<{
 }>
 
 type Refusal = Readonly<{ kind: 'refused'; reason: OutputRefusalReason }>
-type Located = Readonly<{ kind: 'located'; row: PositionOutputKey }> | Refusal
+type Located = Readonly<{ kind: 'located'; row: PointOutputKey }> | Refusal
 
 function refuse(reason: OutputRefusalReason): Refusal {
   return { kind: 'refused', reason }
@@ -111,7 +108,7 @@ function oneOf<T extends string>(list: readonly T[], value: unknown): value is T
   return list.some(item => item === value)
 }
 
-function located(row: PositionOutputKey): Located {
+function located(row: PointOutputKey): Located {
   return { kind: 'located', row }
 }
 
@@ -130,15 +127,15 @@ function afterActionRow(dimension: Dimension | null): Located {
 }
 
 function undimensionedRow(
-  position: Exclude<Position, 'after_model_call' | 'after_action'>,
-): PositionOutputKey {
+  position: Exclude<AgentPoint, 'after_model_call' | 'after_action'>,
+): PointOutputKey {
   if (position !== 'before_model_call') return position
   return 'before_model_call/main'
 }
 
 function locate(input: ExtensionOutputJudgeInput): Located {
   const { position, dimension } = input
-  if (!oneOf(POSITIONS, position)) return refuse('position_unknown')
+  if (!oneOf(AGENT_POINTS, position)) return refuse('position_unknown')
   if (!oneOf(POWERS, input.power)) return refuse('power_unknown')
   switch (position) {
     case 'after_model_call':
@@ -190,7 +187,7 @@ const card = z
     explanation: z.string(),
     options: z.tuple([option], option),
     about: z.strictObject({
-      position: z.union([z.enum(POSITIONS), z.custom<LoopPointPosition>(isLoopPointPosition)]),
+      position: z.union([z.enum(AGENT_POINTS), z.custom<LoopPointPosition>(isLoopPointPosition)]),
       action: actionId.optional(),
     }),
     proposedRewrite: z.strictObject({ option: text, effectiveArguments: z.string() }).optional(),
@@ -355,21 +352,21 @@ function withoutPath(value: unknown, path: readonly string[]): unknown {
 
 function rewriteRefusal(
   parsed: Parsed,
-  row: PositionOutputKey,
+  row: PointOutputKey,
   subject: Subject,
 ): OutputRefusalReason | undefined {
   if (parsed.kind !== 'rewrite') return undefined
   const fixed = (value: unknown): unknown =>
-    POSITION_OUTPUTS[row].rewritable.reduce(withoutPath, value)
+    POINT_OUTPUTS[row].rewritable.reduce(withoutPath, value)
   return sameData(fixed(parsed.subject), fixed(subject)) ? undefined : 'rewrite_touches_immutable'
 }
 
 function positionRefusal(
   parsed: Parsed,
-  row: PositionOutputKey,
+  row: PointOutputKey,
   trigger: ExtensionOutputJudgeInput['trigger'],
 ): OutputRefusalReason | undefined {
-  const allowed = POSITION_OUTPUTS[row].allowed
+  const allowed = POINT_OUTPUTS[row].allowed
   if (parsed.kind === 'ask' && !allowed.includes('ask')) return 'ask_at_forbidden_position'
   if (!allowed.includes(parsed.kind)) return 'output_not_allowed_at_position'
   if (parsed.kind === 'retry' && trigger !== 'first-content')
@@ -379,7 +376,7 @@ function positionRefusal(
 
 function outputRefusal(
   parsed: Parsed,
-  row: PositionOutputKey,
+  row: PointOutputKey,
   input: ExtensionOutputJudgeInput,
 ): OutputRefusalReason | undefined {
   if (parsed.kind === 'inject' && !isReminder(parsed.message)) return 'inject_source_mismatch'

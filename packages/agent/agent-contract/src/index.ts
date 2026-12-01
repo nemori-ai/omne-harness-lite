@@ -27,7 +27,6 @@ export {
 export {
   ACTION_ADMISSION_DECLARATION,
   ACTION_ADMISSION_IMPLEMENTATION,
-  POSITIONS,
   POWERS,
 } from './extensions.ts'
 export { judgeAgentDefinition } from './judge-definition.ts'
@@ -35,18 +34,14 @@ export { judgeExtensionDeclaration, judgeLoopExtensions } from './judge-extensio
 export { judgeHandoffPrepare, judgeInputOrigin } from './judge-handoff.ts'
 export {
   DECISION_CARD_DRAFT_SCHEMA,
-  POSITION_OUTPUTS,
+  POINT_OUTPUTS,
   cardDraftOf,
   cardRequestOf,
   judgeCardDraft,
   judgeExtensionOutput,
   judgeInjectedReminder,
 } from './judge-output.ts'
-export type {
-  ExtensionOutputJudgeInput,
-  PositionOutputKey,
-  PositionOutputs,
-} from './judge-output.ts'
+export type { ExtensionOutputJudgeInput, PointOutputKey, PointOutputs } from './judge-output.ts'
 export type {
   AgentDefinition,
   AgentDefinitionListing,

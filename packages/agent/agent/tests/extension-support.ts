@@ -7,7 +7,7 @@ import type {
   ExtensionInvocationResult,
   ExtensionReplayBinding,
   LoopExtensionDeclaration,
-  Position,
+  AgentPoint,
 } from '@omne-harness/agent-contract'
 import type { ContentBlock } from '@omne-harness/content-block'
 import { fail, succeed } from '@omne-harness/operation-result'
@@ -28,7 +28,7 @@ export type Behavior = (
 
 export function declare(
   name: string,
-  position: Position,
+  position: AgentPoint,
   extra: Partial<LoopExtensionDeclaration> = {},
 ): LoopExtensionDeclaration {
   return {
@@ -50,8 +50,8 @@ export function tenantView() {
   const state = {
     reads: 0,
     readable: true,
-    positions: [] as Position[],
-    unreadableAt: [] as Position[],
+    positions: [] as AgentPoint[],
+    unreadableAt: [] as AgentPoint[],
   }
   return {
     state,

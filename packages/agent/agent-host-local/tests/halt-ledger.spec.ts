@@ -5,7 +5,7 @@ import { ok } from './host-support.ts'
 
 const execution = (name: string) => ok(decodeAgentExecutionId(name))
 const step = (ordinal: number) => ok(decodeStepId(`step-${String(ordinal)}`))
-const halt = (at: number, node = 'F3') => ({ step: step(at), node, failure: 'invalid' as const })
+const halt = (at: number) => ({ step: step(at), failure: 'invalid' as const })
 
 describe('the halts of an execution at one step', () => {
   it('refuses the resume once the execution halted the limit of times at one step', () => {
@@ -17,25 +17,25 @@ describe('the halts of an execution at one step', () => {
     expect(ledger.refusal(execution('a'))).toEqual({
       kind: 'invalid',
       field: 'execution',
-      reason: 'halted 3 times at step-2, last at F3 on invalid',
+      reason: 'halted 3 times at step-2 on invalid',
     })
   })
 
-  it('counts a halt at whichever node of the step, and starts again when the step moves', () => {
+  it('counts the halts at one step, and starts again when the step moves', () => {
     const ledger = createHaltLedger({ limit: 2, capacity: 8 })
-    ledger.record(execution('a'), halt(1, 'F2'))
-    ledger.record(execution('a'), halt(2, 'F3'))
+    ledger.record(execution('a'), halt(1))
+    ledger.record(execution('a'), halt(2))
     expect(ledger.refusal(execution('a'))).toBeNull()
-    ledger.record(execution('a'), halt(2, 'F1'))
+    ledger.record(execution('a'), halt(2))
     expect(ledger.refusal(execution('a'))?.kind).toBe('invalid')
   })
 
   it('counts a halt before the first step as its own step', () => {
     const ledger = createHaltLedger({ limit: 2, capacity: 8 })
-    ledger.record(execution('a'), { step: null, node: null, failure: 'unavailable' })
-    ledger.record(execution('a'), { step: null, node: null, failure: 'unavailable' })
+    ledger.record(execution('a'), { step: null, failure: 'unavailable' })
+    ledger.record(execution('a'), { step: null, failure: 'unavailable' })
     expect(ledger.refusal(execution('a'))).toMatchObject({
-      reason: 'halted 2 times before the first step, last at no node on unavailable',
+      reason: 'halted 2 times before the first step on unavailable',
     })
   })
 

@@ -74,8 +74,6 @@ export function withEngineControls(
   }
 }
 
-const LOOP_NODE = 'loop'
-
 export type EngineHost = Readonly<{ halts: HaltLedger; measure?: AgentMeasure }>
 
 export function engineReports(
@@ -92,10 +90,10 @@ export function engineReports(
     stopped(execution, failure, calls) {
       if (failure !== null) {
         const step = `call-${calls}`
-        halts.record(execution, { step, node: LOOP_NODE, failure: failure.kind })
-        host.failed(execution, `node=${LOOP_NODE} failure=${failure.kind}`)
+        halts.record(execution, { step, failure: failure.kind })
+        host.failed(execution, `failure=${failure.kind}`)
         host.warn(
-          `agent run stopped on a failure: ${where(execution)} step=${step} node=${LOOP_NODE} ` +
+          `agent run stopped on a failure: ${where(execution)} step=${step} ` +
             `failure=${failure.kind} diagnostic=${failureText(failure)}`,
         )
       }
@@ -117,7 +115,7 @@ export function engineReports(
     waiting(execution, { owner, diagnostic }, calls) {
       host.warn(
         `agent run waits for a dependency: ${where(execution)} step=call-${calls} ` +
-          `node=${LOOP_NODE} owner=${owner} diagnostic=${diagnostic}`,
+          `owner=${owner} diagnostic=${diagnostic}`,
       )
     },
   }

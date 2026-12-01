@@ -84,6 +84,7 @@ product-checks 是本仓库的产品规则检查器。规则写死本仓库的�
 | `identity-decision-inputs` | 显式登记或带 JSDoc `@identityDecision` 的准入函数，参数类型里没有登记的物理类型名或品牌 | 未登记也未标注的函数；跨文件的类型别名与继承 |
 | `identity-account-references` | 账号身份包的账号记录直接声明第二个 `AccountId` 字段 | 跨文件、继承或联合形式的记录 |
 | `identity-scope-columns` | 持久记录的直接对象形状里，组织列与租户列成对可空 | 改名的归属字段；跨文件或复合形式的记录 |
+| `one-loop` | `agent/agent/src/loop/` 下有文件；任何源码里出现现行的环、检查点与求值器的标识符（`AgentCheckpoint`、`AgentEvaluator`、`agentEvaluator`、`agentCheckpointSchema`、`createExecutionCoordinator`、`createResumedCoordinator`）；`POSITIONS` 出现在 agent 与 loop-extension 包组里，或从 `@omne-harness/agent-contract` 导入、重导出 | 字符串与注释里的旧名；别的领域同名的 `POSITIONS`（例如用量看板的布局）；经别名或动态导入取得的旧符号 |
 
 ### 非领域取时的标注
 

@@ -4,7 +4,7 @@ import type {
   ExtensionChain,
   ExtensionInvocationResult,
   LoopExtensionDeclaration,
-  Position,
+  AgentPoint,
   Subject,
 } from '@omne-harness/agent-contract'
 import {
@@ -21,7 +21,10 @@ import { declare, reminder } from './extension-support.ts'
 const subject = { execution: 'exec-1', conditions: evidence('conditions') } as never as Subject
 const at = '2026-11-17T00:00:00Z'
 
-function chainOf(position: Position, ...declarations: LoopExtensionDeclaration[]): ExtensionChain {
+function chainOf(
+  position: AgentPoint,
+  ...declarations: LoopExtensionDeclaration[]
+): ExtensionChain {
   return {
     pass: `step-1/${position}`,
     position,
@@ -51,7 +54,7 @@ const finalOf = (concluded: ReturnType<typeof conclude>): Conclusion => {
 }
 
 describe('the members of a chain', () => {
-  const member = (name: string, position: Position = 'execution_started') => ({
+  const member = (name: string, position: AgentPoint = 'execution_started') => ({
     declaration: declare(name, position),
     implementation: adoption(`${name}@1`),
   })

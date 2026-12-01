@@ -9,7 +9,6 @@ import {
   openCheckDomain,
 } from './check.ts'
 import {
-  POSITIONS,
   POWERS,
   type Dimension,
   type ErrorPolicy,
@@ -17,16 +16,15 @@ import {
   type ExtensionPosition,
   type LoopExtensionDeclaration,
   type NeedDeclaration,
-  type Position,
   type Power,
 } from './extensions.ts'
 import { refused, type BatchJudgment, type Judgment, type RefusalReason } from './judgment.ts'
 import { LOOP_POINT_POSITION, isLoopPointPosition } from './loop-definition.ts'
+import { AGENT_POINTS, type AgentPoint } from './loop-record.ts'
 
 const ISO_DURATION = /^P(?!$)(\d+Y)?(\d+M)?(\d+W)?(\d+D)?(T(?=\d)(\d+H)?(\d+M)?(\d+(\.\d+)?S)?)?$/
 
-const BEFORE_POSITIONS: readonly Position[] = [
-  'before_compaction',
+const BEFORE_POINTS: readonly AgentPoint[] = [
   'before_model_call',
   'before_action',
   'before_terminal',
@@ -59,7 +57,7 @@ const need = z.strictObject({ name: text, schema: adoptionShape, required: z.boo
 
 const declaration = z.strictObject({
   name: text,
-  position: z.enum(POSITIONS),
+  position: z.enum(AGENT_POINTS),
   power: z.enum(POWERS),
   source: z.enum(['workspace', 'author']).optional(),
   dimension: dimension.optional(),
@@ -71,17 +69,17 @@ const declaration = z.strictObject({
 
 // A package published on its own may name a point a loop declares; its side is the loop's, so is checked when it runs.
 const declarationAnywhere = declaration.extend({
-  position: z.union([z.enum(POSITIONS), z.string().regex(LOOP_POINT_POSITION)]),
+  position: z.union([z.enum(AGENT_POINTS), z.string().regex(LOOP_POINT_POSITION)]),
 })
 
 type ParsedAt<Where extends string> = Omit<z.output<typeof declaration>, 'position'> &
   Readonly<{ position: Where }>
 type Parsed = ParsedAt<ExtensionPosition>
 
-const isAgentPosition = (position: string): position is Position =>
-  (POSITIONS as readonly string[]).includes(position)
+const isAgentPoint = (position: string): position is AgentPoint =>
+  (AGENT_POINTS as readonly string[]).includes(position)
 const mayBeBefore = (position: ExtensionPosition): boolean =>
-  !isAgentPosition(position) || BEFORE_POSITIONS.includes(position)
+  !isAgentPoint(position) || BEFORE_POINTS.includes(position)
 
 function dimensionReason(value: unknown): RefusalReason {
   if (!isRecord(value)) return 'malformed'
@@ -226,16 +224,16 @@ type Schema<Where extends ExtensionPosition> = Readonly<{
   at: (position: string) => position is Where
 }>
 
-const AT_AGENT: Schema<Position> = {
+const AT_AGENT: Schema<AgentPoint> = {
   id: 'agent.loop-extension',
   shape: declaration,
-  at: isAgentPosition,
+  at: isAgentPoint,
 }
 const ANYWHERE: Schema<ExtensionPosition> = {
   id: 'agent.loop-extension-anywhere',
   shape: declarationAnywhere,
   at: (position): position is ExtensionPosition =>
-    isAgentPosition(position) || isLoopPointPosition(position),
+    isAgentPoint(position) || isLoopPointPosition(position),
 }
 
 async function judgeLoopExtension<Where extends ExtensionPosition>(

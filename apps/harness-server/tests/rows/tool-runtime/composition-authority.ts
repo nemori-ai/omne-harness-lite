@@ -42,20 +42,6 @@ class Adoptions extends AgentAdoptionsService<unknown> {
         attributes: [],
         references: ['Files', 'Shell'].map(name => ({ capability: { category: 'tool', name } })),
       },
-      evaluator: {
-        initial() {
-          throw new Error('The transport fixture does not evaluate Agent work')
-        },
-        next() {
-          throw new Error('The transport fixture does not evaluate Agent work')
-        },
-        encode() {
-          throw new Error('The transport fixture does not encode Agent work')
-        },
-        decode() {
-          throw new Error('The transport fixture does not decode Agent work')
-        },
-      },
       extensions: [],
     })
 }

@@ -64,7 +64,6 @@ describe('a run that stops: its end cannot be written', () => {
     expect(record).toContain(`tenant=${tenant.value} `)
     expect(record).toContain(`instance=${instance} `)
     expect(record).toContain(`execution=${execution} `)
-    expect(record).toContain('node=loop')
     expect(record).toContain('failure=invalid')
     expect(record).toContain('diagnostic=field storage: command_limit')
     expect((await entriesOf(w, execution)).some(entry => entry.kind === 'finished')).toBe(false)
@@ -144,7 +143,7 @@ describe('a run that waits on a dependency', () => {
     const execution = await w.execution()
     const [record, ...more] = waited(w)
     expect(more).toEqual([])
-    expect(record).toContain(`execution=${execution} step=call-0 node=loop `)
+    expect(record).toContain(`execution=${execution} step=call-0 `)
     expect(record).toContain('owner=agentConditions diagnostic=conditions are down')
   })
 
@@ -171,8 +170,6 @@ describe('a run that waits on a dependency', () => {
     // Other waits of the run (Tool asked whether it still holds the call) are their own.
     const admission = waited(w).filter(line => line.includes('owner=agentActionAdmission'))
     expect(admission).toHaveLength(1)
-    expect(admission[0]).toContain(
-      'node=loop owner=agentActionAdmission diagnostic=admission is down',
-    )
+    expect(admission[0]).toContain('owner=agentActionAdmission diagnostic=admission is down')
   })
 })

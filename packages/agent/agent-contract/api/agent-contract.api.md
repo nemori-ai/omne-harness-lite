@@ -266,8 +266,7 @@
 - `NestedActionVerdict` · `passages.d.ts`
 - `OriginalInputAcceptance` · `journal.d.ts`
 - `OutputRefusalReason` · `judgment.d.ts`
-- `POSITIONS` · `extensions.d.ts`
-- `POSITION_OUTPUTS` · `judge-output.d.ts`
+- `POINT_OUTPUTS` · `judge-output.d.ts`
 - `POWERS` · `extensions.d.ts`
 - `Passage` · `passages.d.ts`
 - `PassageCard` · `passages.d.ts`
@@ -278,9 +277,8 @@
 - `PendingCall` · `evaluation.d.ts`
 - `PendingHandoff` · `passages.d.ts`
 - `PendingReason` · `finishing.d.ts`
-- `Position` · `extensions.d.ts`
-- `PositionOutputKey` · `judge-output.d.ts`
-- `PositionOutputs` · `judge-output.d.ts`
+- `PointOutputKey` · `judge-output.d.ts`
+- `PointOutputs` · `judge-output.d.ts`
 - `Power` · `extensions.d.ts`
 - `Preparation` · `request.d.ts`
 - `PreparedCompactionCommit` · `compaction.d.ts`
@@ -1646,21 +1644,10 @@ import type { JsonValue } from '@omne-harness/json-text';
 import type { Message } from '@omne-harness/message';
 import type * as M from '@omne-harness/model-contract';
 import type { ActionId, Adoption, AgentExecutionId, AgentInstant, CardRoundId, DurableEvidence, PassageId, UtcInstantText } from './identity.ts';
+import type { AgentPoint } from './loop-record.ts';
 import type { CardAnswer, CardRemark, Subject } from './passages.ts';
-export declare const POSITIONS: readonly [
-    'execution_started',
-    'before_compaction',
-    'after_compaction',
-    'before_model_call',
-    'after_model_call',
-    'before_action',
-    'after_action',
-    'before_terminal',
-    'after_terminal'
-];
-export type Position = (typeof POSITIONS)[number];
 export type LoopPointPosition = `${string}.${string}`;
-export type ExtensionPosition = Position | LoopPointPosition;
+export type ExtensionPosition = AgentPoint | LoopPointPosition;
 export type Dimension = Readonly<{
     ending: 'complete_reply' | 'failure';
 }> | Readonly<{
@@ -1688,7 +1675,7 @@ export type NeedDeclaration = Readonly<{
     schema: Adoption;
     required: boolean;
 }>;
-export type LoopExtensionDeclaration<Where extends ExtensionPosition = Position> = Readonly<{
+export type LoopExtensionDeclaration<Where extends ExtensionPosition = AgentPoint> = Readonly<{
     name: string;
     position: Where;
     dimension?: Dimension;
@@ -1704,7 +1691,7 @@ export type LoopExtensionDeclaration<Where extends ExtensionPosition = Position>
 export declare const ACTION_ADMISSION_DECLARATION: LoopExtensionDeclaration;
 export declare const ACTION_ADMISSION_IMPLEMENTATION: Adoption;
 export type ExtensionInput = Readonly<{
-    position: Position;
+    position: AgentPoint;
     dimension?: Dimension;
     subject: Subject;
     earlier: readonly Conclusion[];
@@ -1825,7 +1812,7 @@ export type ActionIdentity = Readonly<{
     action?: never;
     call: M.ModelCallId;
 }> | Readonly<{
-    position: Exclude<Position, 'before_action' | 'after_action' | 'after_model_call'>;
+    position: Exclude<AgentPoint, 'before_action' | 'after_action' | 'after_model_call'>;
     action?: never;
     call?: never;
 }>;
@@ -2026,12 +2013,12 @@ export { LOOP_FILE, LOOP_POINT_ALLOWS, LOOP_SCRIPT, decodeLoopDefinition, isLoop
 export type { LoopDefinition, LoopDefinitionProblem, LoopDefinitionRefusal, LoopPointAllow, LoopPointDeclaration, } from './loop-definition.ts';
 export { loopBodyContract, loopDefinitionLayout } from './loop-package.ts';
 export { AGENT_TYPES, ATTRIBUTE_ITEMS, INSTRUCTION_LIMITS, SUMMARY_LIMITS, definitionListing, } from './definition.ts';
-export { ACTION_ADMISSION_DECLARATION, ACTION_ADMISSION_IMPLEMENTATION, POSITIONS, POWERS, } from './extensions.ts';
+export { ACTION_ADMISSION_DECLARATION, ACTION_ADMISSION_IMPLEMENTATION, POWERS, } from './extensions.ts';
 export { judgeAgentDefinition } from './judge-definition.ts';
 export { judgeExtensionDeclaration, judgeLoopExtensions } from './judge-extensions.ts';
 export { judgeHandoffPrepare, judgeInputOrigin } from './judge-handoff.ts';
-export { DECISION_CARD_DRAFT_SCHEMA, POSITION_OUTPUTS, cardDraftOf, cardRequestOf, judgeCardDraft, judgeExtensionOutput, judgeInjectedReminder, } from './judge-output.ts';
-export type { ExtensionOutputJudgeInput, PositionOutputKey, PositionOutputs, } from './judge-output.ts';
+export { DECISION_CARD_DRAFT_SCHEMA, POINT_OUTPUTS, cardDraftOf, cardRequestOf, judgeCardDraft, judgeExtensionOutput, judgeInjectedReminder, } from './judge-output.ts';
+export type { ExtensionOutputJudgeInput, PointOutputKey, PointOutputs, } from './judge-output.ts';
 export type { AgentDefinition, AgentDefinitionListing, AgentType, AssetReference, AttributeDeclaration, AttributeItem, CapabilityRef, InstructionSection, } from './definition.ts';
 export { AGENT_IDENTITY_MAX_LENGTH, admissionActionOf, stepOfToolAction, toolActionOf, admissionPassageOf, nestedActionOf, nestedPositionOf, decodeActionBatchId, decodeActionId, decodeAgentExecutionId, decodeAgentInstanceId, decodeAgentOperationId, decodeAgentRegistrationId, decodeCardRoundId, decodeCompactionOperationId, decodeCompactionTaskId, decodeConsumptionId, decodeExecutionAttachmentId, decodeExecutionRevision, decodeInputBatchId, decodeInputId, decodePassageId, decodeReplyAdmissionPageCursor, decodeReplyAdmissionSequence, decodeStepId, judgeAccess, judgeAdoption, judgeAuthority, judgeEvidence, } from './identity.ts';
 export type * from './evaluation.ts';
@@ -2243,8 +2230,9 @@ export {};
 ## 声明文件 `judge-output.d.ts`
 
 ```ts
-import { type DecisionCardDraft, type Dimension, type ExtensionOutput, type Position, type Power } from './extensions.ts';
+import { type DecisionCardDraft, type Dimension, type ExtensionOutput, type Power } from './extensions.ts';
 import { type Adoption } from './identity.ts';
+import { type AgentPoint } from './loop-record.ts';
 import type { CardRequest, Subject } from './passages.ts';
 import type { Judgment, OutputRefusalReason } from './judgment.ts';
 type OutputKind = ExtensionOutput['kind'];
@@ -2255,14 +2243,14 @@ type Ending = Extract<Dimension, {
 type Scope = Extract<Dimension, {
     scope: unknown;
 }>['scope'];
-export type PositionOutputKey = Exclude<Position, SplitPosition> | `before_model_call/${NonNullable<ExtensionOutputJudgeInput['purpose']>}` | `after_model_call/${Ending}` | `after_action/${Scope}`;
-export type PositionOutputs = Readonly<{
+export type PointOutputKey = Exclude<AgentPoint, SplitPosition> | `before_model_call/${NonNullable<ExtensionOutputJudgeInput['purpose']>}` | `after_model_call/${Ending}` | `after_action/${Scope}`;
+export type PointOutputs = Readonly<{
     allowed: readonly OutputKind[];
     rewritable: readonly (readonly string[])[];
 }>;
-export declare const POSITION_OUTPUTS: Readonly<Record<PositionOutputKey, PositionOutputs>>;
+export declare const POINT_OUTPUTS: Readonly<Record<PointOutputKey, PointOutputs>>;
 export type ExtensionOutputJudgeInput = Readonly<{
-    position: Position;
+    position: AgentPoint;
     dimension: Dimension | null;
     purpose: 'main' | null;
     power: Power;
@@ -2963,6 +2951,7 @@ export {};
 ## 声明文件 `passages.d.ts`
 
 ```ts
+import type { AgentPoint } from './loop-record.ts';
 import type { PreparedCompactionCommit, CompactionOutcome } from './compaction.ts';
 import type { Message } from '@omne-harness/message';
 import type { ContentBlock } from '@omne-harness/content-block';
@@ -2972,7 +2961,7 @@ import type * as M from '@omne-harness/model-contract';
 import type * as T from '@omne-harness/tool-contract';
 import type { ActionToolCall, AgentConclusion, GuardFact, PendingCall, ProducedResult, Reply } from './evaluation.ts';
 import type { AcceptedInput } from './execution.ts';
-import type { Conclusion, DecisionCardDraft, Dimension, ExtensionInvocationMode, ExtensionOutput, ExtensionPosition, LoopExtensionDeclaration, LoopExtensionImplementation, LoopPointPosition, Position } from './extensions.ts';
+import type { Conclusion, DecisionCardDraft, Dimension, ExtensionInvocationMode, ExtensionOutput, ExtensionPosition, LoopExtensionDeclaration, LoopExtensionImplementation, LoopPointPosition } from './extensions.ts';
 import type { Access, Adoption, ActionBatchId, ActionId, AgentExecutionId, AgentInstanceId, AgentOperationId, Authority, CardRoundId, ConsumerRef, DurableEvidence, ExecutionRevision, InputId, PassageId, StepId } from './identity.ts';
 import type { Preparation } from './request.ts';
 export type CapturedRead = Readonly<{
@@ -3096,7 +3085,7 @@ export type PassageProgress = Readonly<{
 }>;
 export type Passage = Readonly<{
     id: PassageId;
-    position: Position;
+    position: AgentPoint;
     dimension: Dimension | null;
     purpose: 'main' | null;
     action: ActionId | null;
@@ -3175,21 +3164,21 @@ export type ChainMember = Readonly<{
 }>;
 export type ExtensionChain = Readonly<{
     pass: string;
-    position: Position;
+    position: AgentPoint;
     dimension: Dimension | null;
     purpose: 'main' | null;
     members: readonly ChainMember[];
     basis: DurableEvidence | null;
     unread?: DurableEvidence;
 }>;
-export type EnabledExtension<Where extends ExtensionPosition = Position> = Readonly<{
+export type EnabledExtension<Where extends ExtensionPosition = AgentPoint> = Readonly<{
     declaration: LoopExtensionDeclaration<Where>;
     implementation: Adoption;
 }>;
 export interface EnabledExtensions<P> {
     read(input: Access<P> & Readonly<{
         execution: AgentExecutionId;
-        position: Position;
+        position: AgentPoint;
         dimension: Dimension | null;
         purpose: 'main' | null;
     }>): Reply<Readonly<{
@@ -3226,7 +3215,7 @@ export interface SystemExtensions<P> {
     }>): Reply<readonly EnabledExtension<LoopPointPosition>[]>;
     read(input: Access<P> & Readonly<{
         execution: AgentExecutionId;
-        position: Position;
+        position: AgentPoint;
         dimension: Dimension | null;
         purpose: 'main' | null;
     }>): Reply<readonly EnabledExtension[]>;
