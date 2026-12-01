@@ -1,16 +1,11 @@
-import type { CommitResultV2 } from '@omne-harness/sql-contract'
+import type { CommitResultV2, ReceiptV2 } from '@omne-harness/sql-contract'
 
-export function withoutCarried(result: CommitResultV2): CommitResultV2 {
+export function withoutCarried<T extends CommitResultV2 | ReceiptV2>(result: T): T {
   if (result.kind !== 'committed') return result
-  const responses = result.responses.map(response => {
-    const reply = response.reply as { kind: string; response?: { work?: { carried?: unknown } } }
-    const work = reply.kind === 'participated' ? reply.response?.work : undefined
-    if (work?.carried === undefined) return response
-    const { carried: _carried, ...rest } = work
-    return {
-      ...response,
-      reply: { ...reply, response: { ...reply.response, work: rest } },
-    } as typeof response
-  })
-  return { ...result, responses: responses as unknown as typeof result.responses }
+  const responses = result.responses.map(response =>
+    response.reply.kind === 'participated' && response.reply.carried !== undefined
+      ? { ...response, reply: { kind: 'participated', response: response.reply.response } }
+      : response,
+  )
+  return { ...result, responses } as unknown as T
 }

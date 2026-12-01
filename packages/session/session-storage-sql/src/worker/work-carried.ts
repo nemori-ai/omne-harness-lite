@@ -81,10 +81,9 @@ export function workOf(
     bytes: number
     entries: readonly HistoryEntry[]
     decided: HistoryBasis | 'none'
-    carried?: SessionWorkReply['carried']
   }>,
 ): SessionWorkReply {
-  const { tenant, session, revision, bytes, entries, decided, carried } = input
+  const { tenant, session, revision, bytes, entries, decided } = input
   const work: SessionWorkReply = {
     tail: revision,
     // Read after this transaction moved the journal row to revision.
@@ -93,7 +92,6 @@ export function workOf(
     first: (entries[0] as HistoryEntry).id,
     last: (entries[entries.length - 1] as HistoryEntry).id,
     indexed: decided !== 'none',
-    ...(carried === undefined ? {} : { carried }),
   }
   if (decided === 'none') return work
   const encoded = encodeValue(decided)

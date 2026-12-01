@@ -19,10 +19,6 @@ function frozen<T>(value: T): T {
   return Object.freeze(value)
 }
 
-/**
- * Closed items a provider read, kept across calls with the blocks their bodies name. The store
- * never changes a closed body; it drops content (never kept here) or reclaims the execution.
- */
 export class ClosedKeep {
   readonly #items = new Map<string, Kept>()
   #bytes = 0

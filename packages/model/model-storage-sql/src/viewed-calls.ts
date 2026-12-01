@@ -32,8 +32,7 @@ export type ViewedCalls = Readonly<{
 function viewIn(result: Extract<CommitResultV2, { kind: 'committed' }>): string | undefined {
   const reply = result.responses.find(item => item.participant === MODEL_PARTICIPANT)?.reply
   if (reply?.kind !== 'participated') return undefined
-  const view = (reply.response as Readonly<Record<string, JsonValue>> | null)?.['view']
-  return typeof view === 'string' ? view : undefined
+  return typeof reply.carried === 'string' ? reply.carried : undefined
 }
 
 export function viewedCalls(storage: SqlStorage, view: CallView): ViewedCalls {

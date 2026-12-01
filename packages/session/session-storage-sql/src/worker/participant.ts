@@ -11,6 +11,7 @@ import { runCompactionCommand } from './compaction-command.ts'
 import { writePermissionCurrent } from './permission-current.ts'
 import { writeCompactionIndex } from './compaction-index.ts'
 import { callsLeft, lentTo, writeCallsLeft, type CallsLeft } from './call-left.ts'
+import type { WorkCarried } from '../work-cache.ts'
 import { callsBefore, carriedOf, workOf } from './work-carried.ts'
 import { pendingReasons } from './pending-reasons.ts'
 import { readSessionBasis } from './session-basis.ts'
@@ -156,6 +157,7 @@ const participated = (
   recovered: boolean,
   work?: JsonValue,
   batch?: JsonValue,
+  carried?: WorkCarried,
 ): ParticipantReply => ({
   kind: 'participated',
   response: {
@@ -164,6 +166,7 @@ const participated = (
     ...(work === undefined ? {} : { work }),
     ...(batch === undefined ? {} : { batch }),
   },
+  ...(carried === undefined ? {} : { carried: carried as unknown as JsonValue }),
 })
 
 const stopped = (failure: SessionFailure): ParticipantReply => ({
@@ -617,23 +620,12 @@ function publishCommand(
   const work =
     batch.history === null || batch.basis === null
       ? undefined
-      : workOf(port, {
-          tenant,
-          session,
-          revision,
-          bytes,
-          entries,
-          decided: batch.basis,
-          carried: carriedOf(port, {
-            tenant,
-            session,
-            entries,
-            basis: batch.history,
-            snapshot,
-            calls,
-          }),
-        })
-  const settled = participated(result, false, work, committed)
+      : workOf(port, { tenant, session, revision, bytes, entries, decided: batch.basis })
+  const carried =
+    batch.history === null || batch.basis === null
+      ? undefined
+      : carriedOf(port, { tenant, session, entries, basis: batch.history, snapshot, calls })
+  const settled = participated(result, false, work, committed, carried)
   return withChildRecord(port, received, tenant, settled)
 }
 
@@ -781,14 +773,15 @@ function publishSameLog(
   return participated(
     batch.answer,
     false,
-    workOf(port, { tenant, session, revision, bytes, entries, decided, carried }),
+    workOf(port, { tenant, session, revision, bytes, entries, decided }),
     committed,
+    carried,
   )
 }
 
 function withDigest(reply: ParticipantReply, digest: string, extra: object = {}): ParticipantReply {
   return reply.kind === 'participated'
-    ? { kind: 'participated', response: { ...(reply.response as object), ...extra, digest } }
+    ? { ...reply, response: { ...(reply.response as object), ...extra, digest } }
     : reply
 }
 
@@ -946,10 +939,7 @@ function runCommandFacts(
       : undefined
   const reply = runCommand({ command, guards, evidence, at }, port, intakeLimits, permissionChange)
   return reply.kind === 'participated'
-    ? {
-        kind: 'participated',
-        response: { ...(reply.response as object), digest: commandDigest(command) },
-      }
+    ? { ...reply, response: { ...(reply.response as object), digest: commandDigest(command) } }
     : reply
 }
 

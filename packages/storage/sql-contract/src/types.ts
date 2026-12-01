@@ -50,7 +50,12 @@ export type FailureCategory =
   | 'invalid_reply'
   | 'response_limit'
 
-export type ParticipatedReply = Readonly<{ kind: 'participated'; response: JsonValue }>
+/** `carried` reaches only this call: the provider drops it over the reply budgets, receipts never hold it. */
+export type ParticipatedReply = Readonly<{
+  kind: 'participated'
+  response: JsonValue
+  carried?: JsonValue
+}>
 
 export type StoppingReply =
   | Readonly<{ kind: 'conflict'; basis: JsonValue }>

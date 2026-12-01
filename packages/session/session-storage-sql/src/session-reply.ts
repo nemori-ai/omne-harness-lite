@@ -65,13 +65,16 @@ function carriedOf(value: JsonValue | undefined): WorkCarried | undefined {
   }
 }
 
-function workReplyOf(value: JsonValue | undefined): SessionWorkReply | undefined {
+function workReplyOf(
+  value: JsonValue | undefined,
+  carriedValue: JsonValue | undefined,
+): SessionWorkReply | undefined {
   const work = recordOf(value)
   if (work === null) return undefined
   const { tail, published, bytes, first, last, indexed, basis } = work
   const counts = [tail, published, first, last].every(isCount)
   if (!counts || typeof bytes !== 'number' || typeof indexed !== 'boolean') return undefined
-  const carried = carriedOf(work['carried'])
+  const carried = carriedOf(carriedValue)
   return {
     tail: tail as string,
     published: published as string,
@@ -115,13 +118,17 @@ function batchReplyOf(value: JsonValue | undefined): SessionCommittedBatch | und
 
 function freshOf(
   response: Readonly<{ readonly [key: string]: JsonValue }>,
+  carried: JsonValue | undefined,
 ): Readonly<{ work?: SessionWorkReply; batch?: SessionCommittedBatch }> {
-  const work = workReplyOf(response['work'])
+  const work = workReplyOf(response['work'], carried)
   const batch = batchReplyOf(response['batch'])
   return { ...(work === undefined ? {} : { work }), ...(batch === undefined ? {} : { batch }) }
 }
 
-function participationOf(response: JsonValue): SessionParticipation {
+function participationOf(
+  response: JsonValue,
+  carried: JsonValue | undefined,
+): SessionParticipation {
   const record = recordOf(response)
   const digest = record?.['digest']
   if (record === null || typeof digest !== 'string')
@@ -131,14 +138,14 @@ function participationOf(response: JsonValue): SessionParticipation {
     result: decodeValue(record['result'] ?? null),
     recovered: record['recovered'] === true,
     digest,
-    ...freshOf(record),
+    ...freshOf(record, carried),
   }
 }
 
 export function decodeSessionReply(reply: RecordedReply): SessionParticipation {
   switch (reply.kind) {
     case 'participated':
-      return participationOf(reply.response)
+      return participationOf(reply.response, reply.carried)
     case 'conflict': {
       const failure = recordOf(reply.basis)?.['failure']
       return failure === undefined
@@ -161,5 +168,5 @@ export function writtenOf(
   const response = recordOf(reply.response)
   if (response === null || typeof response['digest'] !== 'string') return null
   if (response['recovered'] === true) return null
-  return freshOf(response)
+  return freshOf(response, reply.carried)
 }

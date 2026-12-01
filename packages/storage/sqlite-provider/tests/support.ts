@@ -108,7 +108,10 @@ export default {
     }
     const result = port.execute('insert into t_ledger(note) values (?)', [note])
     port.provideFact({ key: 'ledger.id', protocol: '1' }, String(result.lastInsertRowid))
-    return { kind: 'participated', response: { id: String(result.lastInsertRowid), changes: String(result.changes) } }
+    const response = { id: String(result.lastInsertRowid), changes: String(result.changes) }
+    if (facts.mode === 'carried') return { kind: 'participated', response, carried: { echo: note } }
+    if (facts.mode === 'carried-big') return { kind: 'participated', response, carried: 'x'.repeat(70000) }
+    return { kind: 'participated', response }
   },
 }
 `

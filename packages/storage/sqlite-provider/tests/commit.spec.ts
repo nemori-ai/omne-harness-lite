@@ -201,6 +201,41 @@ describe('execution and evidence', () => {
   })
 })
 
+describe('a value a participant carries to the caller', () => {
+  it('reaches this call within the reply budgets; a recall of the receipt has none', async () => {
+    const { storage } = await ready()
+    const request = commitRequest(built, {
+      commands: [command('ledger', { mode: 'carried' }), command('auditor')],
+    })
+    const committed = await storage.commit(request)
+    expect(committed.kind === 'committed' && committed.responses[0]?.reply).toEqual({
+      kind: 'participated',
+      response: { id: '1', changes: '1' },
+      carried: { echo: 'n' },
+    })
+    const recalled = await storage.commit(request)
+    expect(recalled.kind === 'committed' && recalled.recalled).toBe(true)
+    expect(recalled.kind === 'committed' && recalled.responses[0]?.reply).toEqual({
+      kind: 'participated',
+      response: { id: '1', changes: '1' },
+    })
+  })
+
+  it('over the reply budget is dropped, and the commit stands', async () => {
+    const { storage } = await ready()
+    const committed = await storage.commit(
+      commitRequest(built, {
+        commands: [command('ledger', { mode: 'carried-big' }), command('auditor')],
+      }),
+    )
+    expect(committed.kind === 'committed' && committed.responses[0]?.reply).toEqual({
+      kind: 'participated',
+      response: { id: '1', changes: '1' },
+    })
+    expect(rows('select count(*) as n from t_ledger')).toEqual([{ n: 1 }])
+  })
+})
+
 describe('failure classification (SPEC 7.6)', () => {
   const cases: readonly [string, string][] = [
     ['write-foreign', 'port_violation'],

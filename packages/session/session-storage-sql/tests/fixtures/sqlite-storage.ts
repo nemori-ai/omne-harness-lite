@@ -375,7 +375,8 @@ export function createSqliteStorage(): SqliteStorage {
     JSON.stringify([identity.transactionDomain, identity.operation, identity.operationKey])
   function kept(domain: Domain, identity: SqlIdentity, receipt: ReceiptV2): ReceiptV2 {
     ran.set(ranKey(identity), receipt)
-    if (identity.recall !== 'never') domain.receipts.set(receiptKey(identity), receipt)
+    if (identity.recall !== 'never')
+      domain.receipts.set(receiptKey(identity), withoutCarried(receipt))
     return receipt
   }
 

@@ -458,6 +458,7 @@ export type FailureCategory = 'participant_reported' | 'sql_error' | 'port_viola
 export type ParticipatedReply = Readonly<{
     kind: 'participated';
     response: JsonValue;
+    carried?: JsonValue;
 }>;
 export type StoppingReply = Readonly<{
     kind: 'conflict';

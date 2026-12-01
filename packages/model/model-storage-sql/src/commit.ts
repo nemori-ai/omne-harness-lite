@@ -941,7 +941,7 @@ function withView(
   const view = callRowsOf(port, tenant, call, null)
   const text = view === 'over-bound' ? null : JSON.stringify(view)
   if (text === null || text.length > CALL_VIEW_CALL_BYTES) return reply
-  return { ...reply, response: { ...(reply.response as Record<string, JsonValue>), view: text } }
+  return { ...reply, carried: text }
 }
 
 const participant: ParticipantModule = {

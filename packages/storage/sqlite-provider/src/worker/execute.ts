@@ -38,6 +38,16 @@ export function readReceipt(db: DatabaseSync, identity: SqlIdentity): ReceiptV2 
   return row === undefined ? null : (JSON.parse(unpackText(row.receipt)) as ReceiptV2)
 }
 
+const stored = (receipt: ReceiptV2): ReceiptV2 =>
+  ({
+    ...receipt,
+    responses: receipt.responses.map(entry =>
+      entry.reply.kind === 'participated' && entry.reply.carried !== undefined
+        ? { ...entry, reply: { kind: 'participated', response: entry.reply.response } }
+        : entry,
+    ),
+  }) as unknown as ReceiptV2
+
 export function insertReceipt(db: DatabaseSync, receipt: ReceiptV2): void {
   compiledOnce(
     db,
@@ -47,7 +57,7 @@ export function insertReceipt(db: DatabaseSync, receipt: ReceiptV2): void {
     receipt.identity.operationKey,
     receipt.kind,
     receipt.inputDigest,
-    packText(JSON.stringify(receipt)),
+    packText(JSON.stringify(stored(receipt))),
   )
 }
 
@@ -188,10 +198,16 @@ function judgeReply(
   if (typeof reply !== 'object' || reply === null) return null
   const record = reply as Record<string, unknown>
   switch (record['kind']) {
-    case 'participated':
-      return 'response' in record && isStrictJson(record['response'])
-        ? { kind: 'ok', reply: { kind: 'participated', response: record['response'] } }
-        : null
+    case 'participated': {
+      if (!('response' in record) || !isStrictJson(record['response'])) return null
+      const carried = record['carried']
+      if (carried !== undefined && !isStrictJson(carried)) return null
+      const response = record['response']
+      return {
+        kind: 'ok',
+        reply: { kind: 'participated', response, ...(carried === undefined ? {} : { carried }) },
+      }
+    }
     case 'conflict':
     case 'unsupported':
       return 'basis' in record && isStrictJson(record['basis'])
@@ -346,6 +362,15 @@ export function runParticipants(
           category: 'response_limit',
           diagnostic: clipDiagnostic('response_limit', env.maxDiagnosticBytes),
         }
+      else if (reply.kind === 'participated' && reply.carried !== undefined) {
+        const carried = utf8Length(JSON.stringify(reply.carried))
+        if (
+          size + carried <= env.maxResponseBytes &&
+          responseBytes + carried <= env.maxOperationResponseBytes
+        )
+          responseBytes += carried
+        else reply = { kind: 'participated', response: reply.response }
+      }
     }
     if (reply.kind === 'participated' && run.kind === 'participated') {
       for (const [id, value] of run.provided) cell.set(id, value)
