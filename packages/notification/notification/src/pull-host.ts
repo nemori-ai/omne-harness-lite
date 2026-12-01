@@ -166,7 +166,7 @@ export function createPullHost(deps: PullHostDependencies): PullHost {
             source: source.name,
             type: eventTypeNameSchema.parse(SOURCE_DOWN_TYPE),
             subject: null,
-            title: `${source.label}拉不到了：连续失败 ${state.failures} 次`,
+            title: `${source.label} 拉不到了：连续失败 ${state.failures} 次`,
             locator: null,
             since: state.downSince,
           },

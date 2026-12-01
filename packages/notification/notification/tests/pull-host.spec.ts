@@ -205,7 +205,7 @@ describe('the host of the pulls', () => {
           source,
           type: SOURCE_DOWN_TYPE,
           subject: null,
-          title: `Demo拉不到了：连续失败 ${PULL_FAILURE_LIMIT} 次`,
+          title: `Demo 拉不到了：连续失败 ${PULL_FAILURE_LIMIT} 次`,
           locator: null,
           since,
         },
