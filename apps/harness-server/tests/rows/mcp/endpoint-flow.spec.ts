@@ -396,6 +396,20 @@ it(
         expect(await lastResult(tree, session, 8)).toContain(NOT_RELEASED)
         expect(peer.calls).toHaveLength(3)
 
+        at('always allow on the card of wiki sets its gate for the tenant')
+        await sendInput(tree, session, 'start: call wiki echo five')
+        const always = await pendingCard(tree, session, 'the second call of wiki')
+        await answerCard(tree, always, ['--option', 'allow-always'], 'reply-five')
+        expect(await lastResult(tree, session, 9)).toContain('echo answered five')
+        expect(await described(w, 'wiki', 'invoke')).toMatchObject({
+          own: 'auto',
+          effective: { kind: 'value', value: 'auto', source: 'tenant' },
+        })
+        const later = await tree.startSession('start: call wiki echo six')
+        expect(await lastResult(tree, later, 1)).toContain('echo answered six')
+        expect(await tree.cards({ sessionRef: later, states: ['pending'] })).toEqual([])
+        expect(peer.calls).toHaveLength(5)
+
         expect(bodies.map(prefixOf).filter(body => body !== prefix)).toEqual([])
       }),
     )

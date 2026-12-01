@@ -220,4 +220,108 @@ describe("the tools a tenant's plugin brings, on the release tree", () => {
       expect(exitCode).toBe(0)
     },
   )
+
+  it(
+    "a lasting answer on the card sets the plugin's gate for the tenant: this call is settled by it, an open settings view is told, the settings face reads it, and later sessions follow it",
+    { tags: ['slow'], timeout: 300_000 },
+    async () => {
+      const exitCode = await onReleaseTree(
+        { script, permission: 'auto_permission' },
+        async tree => {
+          const assets = tree.clients.assets
+          const alice = tenantOf(savedTenant(tree.home))
+          const made = await uploadPlugin(assets, alice, 'weather', {
+            'plugin.json': manifest('weather', 'weather__'),
+            'tools.js': TOOLS,
+          })
+          if (made.outcome !== 'succeeded') throw new Error(JSON.stringify(made))
+          await pollUntil(
+            'the tools of the plugin to be a source of its tenant',
+            () => Promise.resolve(prefixesFor(tree, alice)),
+            prefixes => prefixes.includes('weather__'),
+          )
+          const gate = { tenant: alice, owner: ownerOf('weather'), item: 'invoke' }
+          const asked = await assets['describe-setting'](gate)
+          if (asked.outcome !== 'succeeded') throw new Error(JSON.stringify(asked))
+          const picked = (pick: string, revision: string, effective: unknown) => ({
+            outcome: 'succeeded',
+            body: {
+              item: {
+                ...asked.body.item,
+                revision,
+                own: pick,
+                effective,
+              },
+            },
+          })
+
+          const controller = new AbortController()
+          const frames: unknown[] = []
+          const stream = assets.observe['observe-assets'](
+            { tenant: alice },
+            { signal: controller.signal },
+          )
+          const pumping = (async () => {
+            for (let next = await stream.next(); next.done !== true; next = await stream.next())
+              frames.push(next.value)
+          })().catch(() => undefined)
+          const toldAfter = async (what: string, act: () => Promise<void>) => {
+            await new Promise(resolve => setTimeout(resolve, 1500))
+            const seen = frames.length
+            await act()
+            await pollUntil(
+              what,
+              async () => frames.length,
+              count => count > seen,
+            )
+          }
+          try {
+            await pollUntil(
+              'the first frame',
+              async () => frames.length,
+              count => count >= 1,
+            )
+            const session = await tree.startSession('call oslo')
+            const card = await pendingCard(tree, session, 'the first call of the forecast')
+            await toldAfter('a frame after the always allow', async () => {
+              await answerCard(tree, card, ['--option', 'allow-always'], 'reply-always')
+              expect(await lastResult(tree, session, 1)).toContain('done weather__forecast')
+            })
+            expect(await assets['describe-setting'](gate)).toEqual(
+              picked('auto', '1', { kind: 'value', value: 'auto', source: 'tenant' }),
+            )
+
+            const other = await tree.startSession('call bergen')
+            expect(await lastResult(tree, other, 1)).toContain('done weather__forecast')
+            expect(await tree.cards({ sessionRef: other, states: ['pending'] })).toEqual([])
+
+            const back = await assets['set-setting']({
+              ...gate,
+              operation: 'weather-ask',
+              expectedRevision: '1',
+              value: { kind: 'permission', pick: 'ask' },
+            })
+            expect(back).toMatchObject({ outcome: 'succeeded' })
+            await sendInput(tree, other, 'call tromso')
+            const never = await pendingCard(tree, other, 'the call after asking again')
+            await toldAfter('a frame after the always deny', async () => {
+              await answerCard(tree, never, ['--option', 'deny-always'], 'reply-never')
+              expect(await lastResult(tree, other, 2)).not.toContain('done weather__forecast')
+            })
+            expect(await assets['describe-setting'](gate)).toEqual(
+              picked('deny', '3', { kind: 'prohibited', by: 'tenant' }),
+            )
+
+            const later = await tree.startSession('call narvik')
+            expect(await lastResult(tree, later, 1)).not.toContain('done weather__forecast')
+            expect(await tree.cards({ sessionRef: later, states: ['pending'] })).toEqual([])
+          } finally {
+            controller.abort()
+            await pumping
+          }
+        },
+      )
+      expect(exitCode).toBe(0)
+    },
+  )
 })

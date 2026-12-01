@@ -218,6 +218,7 @@ function changeHolding(
   writeHolding(port, holding)
   return { revision: holding.revision, changed: true }
 }
+/** The holding selects the version submitted: a new one follows it when it is the latest, else is pinned to it. */
 function holdPublished(
   port: ParticipantPort,
   domain: DomainRef,
@@ -225,14 +226,16 @@ function holdPublished(
 ) {
   const { operationId, assetRef, version, holding } = command
   const current = readHolding(port, domain, holding.holdingRef)
-  if (!current)
+  if (!current) {
+    const latest = readAsset(port, domain, assetRef)?.latestVersion === version
     return hold(port, domain, {
       kind: 'hold',
       operationId,
       assetRef,
-      selection: { kind: 'follow' },
+      selection: latest ? { kind: 'follow' } : { kind: 'pinned', version },
       ...holding,
     })
+  }
   if (current.state === 'removed') return rejected('holding_removed')
   if (current.state === 'withdrawn') return rejected('holding_withdrawn')
   if (current.assetRef !== assetRef) return rejected('holding_exists')
