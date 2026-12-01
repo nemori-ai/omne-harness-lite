@@ -411,6 +411,15 @@ function foldTargetBound(
   ]
 }
 
+// Tool answered it never took the call: the binding by its reference closes and no result is taken by it.
+function foldTargetUnbound(draft: Draft, fact: FactOf<'target.unbound'>): void {
+  draft.bindings = draft.bindings.map(item =>
+    item.reference === fact.reference && item.consumption === fact.consumption
+      ? { ...item, unbound: fact.basis }
+      : item,
+  )
+}
+
 function foldFinishCandidate(
   draft: Draft,
   fact: FactOf<'finish.candidate'>,
@@ -658,6 +667,9 @@ function apply(draft: Draft, fact: FactBody, stamp: Stamp, ord: number): void {
       break
     case 'target.bound':
       foldTargetBound(draft, fact, pub, ord)
+      break
+    case 'target.unbound':
+      foldTargetUnbound(draft, fact)
       break
     case 'loop.entry':
       draft.loop = [

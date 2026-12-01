@@ -42,6 +42,13 @@ export const openActions = (view: LoopRecordView): ReadonlySet<ActionId> =>
 export const slotIndex = (view: LoopRecordView, owed: OutsideCall): number =>
   view.acts.filter(act => act.call === owed.call).findIndex(act => act.action === owed.action)
 
+const unbound = (effect: EffectIntent): EffectIntent => {
+  const { pending } = effect
+  if (pending.kind !== 'tool' || pending.association !== 'associated') return effect
+  const { reference: _reference, acceptance: _acceptance, ...intent } = pending
+  return { ...effect, pending: { ...intent, association: 'intent' } }
+}
+
 const MODEL_ANSWERS = {
   lost: { ok: false, lost: true, text: 'the model call was lost', actions: [] },
   'not-taken': { ok: false, text: 'the model took no call', actions: [] },
@@ -92,14 +99,18 @@ export class CallLife<P, B extends ContentBlock> {
   ): Promise<Step> {
     const { call } = owed
     const voided = this.voidOf(owed, standing)
-    if (owed.kind === 'act') return this.host.batches.unanswered(read, view, owed, standing, voided)
+    const effect = read.effects.find(item => item.action === owed.action)
+    const taken = owed.kind !== 'model' && standing.why === 'not-taken' && effect !== undefined
+    const effects = taken ? [unbound(effect)] : []
+    if (owed.kind === 'act')
+      return this.host.batches.unanswered(read, view, owed, standing, voided, effects)
     const value =
       owed.kind === 'model' && standing.why !== 'refused'
         ? MODEL_ANSWERS[standing.why]
         : { ok: false, text: standing.reason }
     const entry: LoopRecordEntry = { kind: 'fed', call, answer: { kind: 'inline', value } }
     const phase = standing.why === 'refused' ? 'rejected' : standing.why
-    return this.host.commit(read, call, phase, { append: [...voided, entry] })
+    return this.host.commit(read, call, phase, { append: [...voided, entry], effects })
   }
 
   private voidOf(owed: OutsideCall, { why, reason }: Unanswered): LoopRecordEntry[] {
@@ -171,7 +182,7 @@ export class CallLife<P, B extends ContentBlock> {
     return asked > 0
   }
 
-  // Advancing asks Tool once per drive and hands a call it never took over again; closing asks until it says.
+  // Advancing asks Tool once per drive and takes back the association of a call it never took; closing asks until it says.
   private async contact(
     read: LoopRecordRead,
     view: LoopRecordView,
@@ -193,9 +204,23 @@ export class CallLife<P, B extends ContentBlock> {
         return stance === 'advancing' ? { kind: 'held' } : { kind: 'unknown' }
       case 'not-accepted':
         return stance === 'advancing'
-          ? this.handOver(read, view, owed, effect, stance)
+          ? { kind: 'moved', step: await this.unbind(read, view, owed, effect) }
           : { kind: 'unanswered', why: 'not-taken', reason: 'Tool took no call' }
     }
+  }
+
+  private unbind(
+    read: LoopRecordRead,
+    view: LoopRecordView,
+    owed: OutsideCall,
+    effect: EffectIntent,
+  ): Promise<Step> {
+    this.asked.delete(effect.action)
+    this.made.add(effect.action)
+    const at = owed.kind === 'act' ? `-${slotIndex(view, owed)}` : ''
+    return this.host.commit(read, owed.call, `unbound${at}-${read.revision}`, {
+      effects: [unbound(effect)],
+    })
   }
 
   // An intent goes to Tool again as it was in either stance: Tool has no question for a call without a reference.
@@ -214,7 +239,8 @@ export class CallLife<P, B extends ContentBlock> {
     if (invoked.kind === 'rejected' && stance === 'advancing' && !made) return { kind: 'unknown' }
     if (invoked.kind === 'rejected')
       return { kind: 'unanswered', why: 'refused', reason: JSON.stringify(invoked.failure) }
-    const phase = owed.kind === 'act' ? `accepted-${slotIndex(view, owed)}` : 'accepted'
+    const at = owed.kind === 'act' ? `-${slotIndex(view, owed)}` : ''
+    const phase = `accepted${at}-${read.revision}`
     const open = openActions(view)
     const step = await this.associate(read, owed.call, invoked.accepted, open, phase)
     return { kind: 'moved', step }

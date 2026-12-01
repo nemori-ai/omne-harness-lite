@@ -16,6 +16,14 @@ export function indexCompactionCall(port: Executor, scope: Scope, row: HistoryEn
     )
     return
   }
+  if (entry.kind === 'unassociated') {
+    port.execute(
+      `UPDATE sl_compaction_call SET association = NULL, bound = 0, open = 0
+      WHERE tenant = ? AND session = ? AND consumption = ?`,
+      [...key, entry.consumption],
+    )
+    return
+  }
   if (entry.kind === 'bound') {
     const bound = entry.associated
     const previous = oneRow(

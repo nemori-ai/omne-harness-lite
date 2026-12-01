@@ -13,7 +13,7 @@ import { tenantCodec } from '@omne-harness/legal-identity'
 import { resolveModelInvocationRef } from '@omne-harness/model-contract'
 import { canonical } from './canonical.ts'
 import type { MemoryExecution } from './journal.ts'
-import type { ReceivingState } from './journal-receiving.ts'
+import type { NewBindings, ReceivingState } from './journal-receiving.ts'
 
 // What a call binding makes reachable: the pending call by its reference, the execution of its
 // consumer, and the reception target of a Model or Tool call.
@@ -72,6 +72,25 @@ export function bindTarget(
   }
 }
 
+// Binds the calls Tool took; a reference Tool answered it never took loses its binding, and a result by it finds none.
+export function applyTargets(
+  state: ReceivingState,
+  execution: Pick<MemoryExecution, 'id' | 'tenant'>,
+  bound: NewBindings,
+): void {
+  for (const pending of bound.pendings)
+    bindTarget(state, execution, bound.instance, bound.definition, pending)
+  for (const reference of bound.released) {
+    const key = canonical([tenantText(execution.tenant), reference])
+    const kept = (state.pendingBindings.get(key) ?? []).filter(
+      item => item.execution !== execution.id,
+    )
+    if (kept.length === 0) state.pendingBindings.delete(key)
+    else state.pendingBindings.set(key, kept)
+    if (state.toolTargets.get(key)?.execution === execution.id) state.toolTargets.delete(key)
+  }
+}
+
 // A binding the store holds closed, read back by the call reference it was keyed by.
 export type ClosedBinding = Readonly<{
   execution: AgentExecutionId
@@ -90,7 +109,7 @@ export function closedBindingOf(
     family: 'binding',
     item: reference,
   }) as BindingView | null
-  if (body === null) return undefined
+  if (body === null || body.unbound !== undefined) return undefined
   const pending = table.blobs.get(body.pending.digest)
   if (pending === undefined)
     throw new TypeError(`the core holds no block for the binding of ${reference}`)

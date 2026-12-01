@@ -1,5 +1,6 @@
 import type { SessionLogObservation } from './projection.ts'
 import type { RunEnd, RunFailure, WorkSnapshot } from './values.ts'
+import type { SessionCallRecord, SessionCallRegistration } from './call-values.ts'
 import {
   CallConflict,
   associated,
@@ -65,6 +66,26 @@ function validateRunEnd(end: RunEnd): void {
   }
 }
 
+const callFields = (registration: SessionCallRegistration) => {
+  if (registration.kind === 'tool-intent') {
+    const { kind: _kind, purpose: _purpose, ...fields } = registration
+    return fields
+  }
+  const { producer: _producer, ...fields } = registration.binding
+  return fields
+}
+
+// Tool never took the call under this association since: the call is its intent again or bound to another producer.
+function reboundSince(prior: SessionCallRecord, registration: SessionCallRegistration): boolean {
+  if (registration.kind !== 'associated' || registration.binding.producer.kind !== 'tool')
+    return false
+  if (!equalValue(callFields(prior.registration), callFields(registration))) return false
+  return (
+    prior.registration.kind === 'tool-intent' ||
+    !equalValue(prior.registration.binding.producer, registration.binding.producer)
+  )
+}
+
 export function validateReplayedConsequences(
   snapshot: WorkSnapshot,
   observation: SessionLogObservation,
@@ -78,6 +99,7 @@ export function validateReplayedConsequences(
           item => item.consumption === consequence.consumption,
         )
         if (prior === undefined) missingAt('registration.original')
+        if (reboundSince(prior, consequence.registration)) break
         let original = prior.registration
         if (
           consequence.registration.kind === 'tool-intent' &&
@@ -98,8 +120,10 @@ export function validateReplayedConsequences(
           item => item.consumption === consequence.consumption,
         )
         if (prior === undefined) missingAt('association.registration')
+        const registration = associated(consequence.binding, 'action')
+        if (reboundSince(prior, registration)) break
         if (
-          !equalValue(prior.registration, associated(consequence.binding, 'action')) ||
+          !equalValue(prior.registration, registration) ||
           !equalValue(prior.association, consequence.source)
         )
           throw new CallConflict('association')
@@ -151,6 +175,9 @@ export function validateReplayedConsequences(
         break
       case 'call-voided':
         evidenceFields(consequence.basis, 'voided.basis')
+        break
+      case 'call-unassociated':
+        evidenceFields(consequence.basis, 'unassociated.basis')
         break
       case 'input-taken':
       case 'observed':

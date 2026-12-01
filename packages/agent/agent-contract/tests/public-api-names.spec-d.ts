@@ -1151,9 +1151,17 @@ describe('the discriminants of the coordination chapter', () => {
     expectTypeOf<ControlRecord['stages']['accepted']>().toEqualTypeOf<ControlStageFact>()
   })
 
-  it('AgentEventBody has eight kinds; a commit carries neither the ended nor the entry kind', () => {
+  it('AgentEventBody has nine kinds; a commit carries neither the ended nor the entry kind', () => {
     expectTypeOf<KindOf<AgentEventBody>>().toEqualTypeOf<
-      'input-taken' | 'message' | 'producer' | 'entry' | 'waiting' | 'control' | 'ended' | 'voided'
+      | 'input-taken'
+      | 'message'
+      | 'producer'
+      | 'entry'
+      | 'waiting'
+      | 'control'
+      | 'ended'
+      | 'voided'
+      | 'unassociated'
     >()
     expectTypeOf<
       Extract<AgentEventBody, { kind: 'entry' }>['entry']
@@ -1161,9 +1169,9 @@ describe('the discriminants of the coordination chapter', () => {
     expectTypeOf<
       Extract<AgentEventBody, { kind: 'control' }>['stage']
     >().toEqualTypeOf<ControlStage>()
-    // The writer allocates `voided` as it does `ended` and refuses it from a commit.
+    // The writer allocates `voided` and `unassociated` as it does `ended` and refuses them from a commit.
     expectTypeOf<KindOf<JournalCommit<string>['events'][number]>>().toEqualTypeOf<
-      'input-taken' | 'message' | 'producer' | 'waiting' | 'control' | 'voided'
+      'input-taken' | 'message' | 'producer' | 'waiting' | 'control' | 'voided' | 'unassociated'
     >()
     expectTypeOf<KindOf<JournalCommit<string>['state']>>().toEqualTypeOf<
       'reconciling' | 'advancing' | 'waiting' | 'settling' | 'suspended'

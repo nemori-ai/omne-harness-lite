@@ -72,7 +72,7 @@ import {
   type ReleasedMaterial,
 } from './received-records.ts'
 import {
-  bindTarget,
+  applyTargets,
   closedPendings,
   modelTarget,
   targetKey,
@@ -981,11 +981,11 @@ export function createJournalReceiving<P>(hooks: Hooks<P>) {
         facts,
         blobs,
         pendings,
+        released: [],
       }
     },
     applyBindings(execution: Pick<MemoryExecution, 'id' | 'tenant'>, bound: NewBindings) {
-      for (const pending of bound.pendings)
-        bindTarget(hooks.state(), execution, bound.instance, bound.definition, pending)
+      applyTargets(hooks.state(), execution, bound)
     },
   }
 }
@@ -996,4 +996,5 @@ export type NewBindings = Readonly<{
   facts: readonly FactBody[]
   blobs: readonly Blob[]
   pendings: readonly PendingCall[]
+  released: readonly string[]
 }>

@@ -50,6 +50,7 @@ const CONSEQUENCE_KINDS: Readonly<Record<SessionFactKind, true>> = {
   'input-taken': true,
   call: true,
   'call-voided': true,
+  'call-unassociated': true,
   producer: true,
   waiting: true,
   control: true,

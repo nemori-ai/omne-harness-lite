@@ -41,6 +41,7 @@ import {
   type Stamp,
   type ResultView,
   type SessionJournalView,
+  unassociatedEvent,
   voidedEvent,
 } from '../journal/index.ts'
 import type { HandoffRecord, MemoryExecution, OperationRecord } from './journal.ts'
@@ -51,6 +52,7 @@ import { bindTarget } from './binding-targets.ts'
 import { controlRecordOf } from './control-records.ts'
 import { journalEvidence, operationText, revisionOf, semanticKey } from './journal-values.ts'
 import { captureHuman, captureLoopHuman } from './human.ts'
+import { newAssociation } from './pending.ts'
 import { receivedRecord, stampReceipt } from './received-records.ts'
 import type { CommonRoot } from './root.ts'
 
@@ -156,6 +158,8 @@ function bodyOf(
       return { kind: 'ended', conclusion: fact.conclusion, disposition: fact.disposition }
     case 'intent.voided':
       return voidedEvent(fact)
+    case 'target.unbound':
+      return unassociatedEvent(fact)
     default:
       return null
   }
@@ -452,7 +456,9 @@ export function projectExecution(
   if (loop !== null) {
     projected.checkpoint = null
     projected.effects = effects.map(effect => {
-      const bound = view.bindings.find(item => item.consumption === effect.pending.consumption)
+      const bound = view.bindings.find(
+        item => item.consumption === effect.pending.consumption && item.unbound === undefined,
+      )
       return bound === undefined
         ? effect
         : { ...effect, pending: blob(context.blobs, bound.pending) }
@@ -624,17 +630,13 @@ function originOf(
     origins.set(key, { first: event.sequence, pending: value, association: null })
     return
   }
-  if (
-    prior.pending.kind === 'tool' &&
-    prior.pending.association === 'intent' &&
-    value.kind === 'tool' &&
-    value.association === 'associated' &&
-    prior.association === null
-  )
-    origins.set(key, {
-      ...prior,
-      association: { sequence: event.sequence, pending: value, source: event.cause },
-    })
+  const held = prior.association?.pending
+  if (!newAssociation(prior.pending, value) || (held !== undefined && !newAssociation(held, value)))
+    return
+  origins.set(key, {
+    ...prior,
+    association: { sequence: event.sequence, pending: value, source: event.cause },
+  })
 }
 
 export function admissionRecords(view: ExecutionView): (AdmissionRecord | undefined)[] {
@@ -693,7 +695,7 @@ export function projectReceiving(
   const items: Item[] = []
   for (const { view, execution } of executions) {
     const keyOf = (op: AgentOperationId) => operationText(tenantText, execution.id, op)
-    for (const binding of view.bindings)
+    for (const binding of view.bindings.filter(item => item.unbound === undefined))
       items.push({
         pub: binding.pub,
         ord: 2,

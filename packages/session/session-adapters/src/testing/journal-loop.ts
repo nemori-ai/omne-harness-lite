@@ -28,7 +28,13 @@ import {
 } from '@omne-harness/agent-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { RunFailure } from '@omne-harness/session-contract'
-import { refOf, voidedEvent, type FactBody, type FactOf } from '../journal/facts.ts'
+import {
+  refOf,
+  unassociatedEvent,
+  voidedEvent,
+  type FactBody,
+  type FactOf,
+} from '../journal/facts.ts'
 import { blobOf } from '../journal/decide.ts'
 import { canonical } from './canonical.ts'
 import type { ExecutionView } from '../journal/view.ts'
@@ -159,7 +165,12 @@ function unpairedEffect(
     : invalid('effects', 'each issued call to the outside comes with its effect, and only it')
 }
 
-type Effects = Readonly<{ added: readonly EffectIntent[]; accepted: readonly EffectIntent[] }>
+type Effects = Readonly<{
+  added: readonly EffectIntent[]
+  accepted: readonly EffectIntent[]
+  released: readonly EffectIntent[]
+  unbound: readonly FactOf<'target.unbound'>[]
+}>
 
 const unassociated = (pending: PendingCall): PendingCall => {
   if (pending.kind !== 'tool' || pending.association !== 'associated') return pending
@@ -167,14 +178,27 @@ const unassociated = (pending: PendingCall): PendingCall => {
   return { ...rest, association: 'intent' }
 }
 
-// An effect is new, one the execution knows, or one it knows that Tool has now accepted.
+// The reference Tool answered it never took, when the effect is the known one with that association taken back.
+function takenBack(known: EffectIntent, effect: EffectIntent): string | null {
+  const { pending } = known
+  if (pending.kind !== 'tool' || pending.association !== 'associated') return null
+  const intent = { ...known, pending: unassociated(pending) }
+  return semanticKey('effect', effect) === semanticKey('effect', intent)
+    ? String(pending.reference)
+    : null
+}
+
+// An effect is new, one the execution knows, one it knows that Tool has now accepted, or one whose association is taken back.
 function effectsOf(
   execution: LoopExecution,
   effects: readonly EffectIntent[],
   operation: LoopJournalCommit<unknown>['operation'],
+  basis: DurableEvidence,
 ): Outcome<Effects, Failure> {
   const added: EffectIntent[] = []
   const accepted: EffectIntent[] = []
+  const released: EffectIntent[] = []
+  const unbound: FactOf<'target.unbound'>[] = []
   for (const effect of effects) {
     const known = execution.effects.find(existing => existing.action === effect.action)
     if (known === undefined) added.push(effect)
@@ -186,9 +210,15 @@ function effectsOf(
         semanticKey('effect', { ...effect, pending: unassociated(effect.pending) })
     )
       accepted.push(effect)
-    else return fail({ kind: 'conflict', operation })
+    else {
+      const reference = takenBack(known, effect)
+      if (reference === null) return fail({ kind: 'conflict', operation })
+      const { consumption } = known.pending
+      released.push(effect)
+      unbound.push({ kind: 'target.unbound', reference, consumption, basis })
+    }
   }
-  return succeed({ added, accepted })
+  return succeed({ added, accepted, released, unbound })
 }
 
 type Judged = Readonly<{
@@ -200,6 +230,8 @@ type Judged = Readonly<{
   takes: readonly Take[]
   added: readonly EffectIntent[]
   accepted: readonly EffectIntent[]
+  released: readonly EffectIntent[]
+  unbound: readonly FactOf<'target.unbound'>[]
 }>
 
 const refusal = (failure: Failure): Attempt<CommandReceipt> => ({
@@ -209,6 +241,7 @@ const refusal = (failure: Failure): Attempt<CommandReceipt> => ({
 
 function recognised(execution: LoopExecution, effect: EffectIntent): boolean {
   const known = execution.effects.find(existing => existing.action === effect.action)
+  if (known !== undefined && takenBack(known, effect) !== null) return true
   return (
     known?.pending.kind === 'tool' &&
     known.pending.association === 'intent' &&
@@ -277,7 +310,9 @@ function standing<P>(
   key: string,
   execution: LoopExecution,
 ): Attempt<CommandReceipt> | undefined {
-  const allocated = input.events.find(body => ['entry', 'ended', 'voided'].includes(body.kind))
+  const allocated = input.events.find(body =>
+    ['entry', 'ended', 'voided', 'unassociated'].includes(body.kind),
+  )
   if (allocated !== undefined)
     return refusal(invalid('events', `the Journal allocates the ${allocated.kind} event body`))
   const original = hooks.recognized<CommandReceipt>(input, key)
@@ -304,7 +339,11 @@ function strayRelease(execution: LoopExecution, entry: LoopRecordEntry): boolean
 function appendedOf<P>(
   execution: LoopExecution,
   input: LoopJournalCommit<P>,
-): Outcome<Pick<Judged, 'entries' | 'extended' | 'takes' | 'added' | 'accepted'>, Failure> {
+  basis: DurableEvidence,
+): Outcome<
+  Pick<Judged, 'entries' | 'extended' | 'takes' | 'added' | 'accepted' | 'released' | 'unbound'>,
+  Failure
+> {
   const entries = parsedEntries(input.append)
   if (!('ok' in entries)) return entries
   const extended = extendLoopRecord(execution.loop.view, entries.ok)
@@ -314,17 +353,18 @@ function appendedOf<P>(
     return fail(invalid('append', 'a card is released only for an urgent input of the execution'))
   const takes = takesOf(input)
   if (!('ok' in takes)) return takes
-  const effects = effectsOf(execution, input.effects, input.operation)
+  const effects = effectsOf(execution, input.effects, input.operation, basis)
   if (!('ok' in effects)) return effects
   const unpaired = unpairedEffect(input, effects.ok.added)
   if (unpaired !== undefined) return fail(unpaired)
   const completes = input.caller.kind === 'processed'
   const prepares = input.handoff?.kind === 'prepare'
-  if (entries.ok.length === 0 && effects.ok.accepted.length === 0 && !completes && !prepares)
+  const { accepted, unbound } = effects.ok
+  if (entries.ok.length === 0 && accepted.length + unbound.length === 0 && !completes && !prepares)
     return fail(
       invalid(
         'append',
-        'a commit appends entries, records that Tool accepted a call, processes a result or prepares a handoff',
+        'a commit appends entries, records that Tool accepted or never took a call, processes a result or prepares a handoff',
       ),
     )
   return succeed({ entries: entries.ok, extended: extended.ok, takes: takes.ok, ...effects.ok })
@@ -340,7 +380,8 @@ function judged<P>(
   const execution = found.ok
   const stands = standing(hooks, input, key, execution)
   if (stands !== undefined) return stands
-  const appended = appendedOf(execution, input)
+  const basis = hooks.ownEvidence(execution.id, key, execution.revision + 1)
+  const appended = appendedOf(execution, input, basis)
   if (!('ok' in appended)) return { kind: 'answer', value: appended }
   const landing = checkedHandoff(execution, input)
   if (!('ok' in landing)) return { kind: 'answer', value: landing }
@@ -431,6 +472,7 @@ function batched<P>(
     ...(closing?.facts(completion) ?? []),
     ...intendedFacts(judge.added, step),
     ...voids,
+    ...judge.unbound,
     ...adopted.facts,
     ...stored.map((item, at): FactBody => ({
       kind: 'loop.entry',
@@ -482,7 +524,8 @@ function batched<P>(
         view: judge.extended,
         ...(last === undefined ? {} : { step: last.step, inputBatch: copy(last.batch) }),
       }
-      hooks.receiving.applyBindings(execution, bound)
+      const released = judge.unbound.map(item => item.reference)
+      hooks.receiving.applyBindings(execution, { ...bound, released })
       for (const entry of judge.entries) {
         if (entry.kind !== 'voided') continue
         execution.effects = execution.effects.filter(effect => effect.action !== entry.action)
@@ -492,14 +535,15 @@ function batched<P>(
         execution.effects.push(copy(effect))
         execution.finishing.effectOperations.set(effect.action, input.operation)
       }
-      for (const effect of judge.accepted) {
+      for (const effect of [...judge.accepted, ...judge.released]) {
         const at = execution.effects.findIndex(existing => existing.action === effect.action)
         execution.effects[at] = copy(effect)
       }
       handed.apply(revision)
       closing?.apply(revision, completion)
       execution.revision = revision
-      hooks.appendEvents(execution, [...input.events, ...voids.map(voidedEvent)], evidence)
+      const allocated = [...voids.map(voidedEvent), ...judge.unbound.map(unassociatedEvent)]
+      hooks.appendEvents(execution, [...input.events, ...allocated], evidence)
       if (conclusion !== null) ended(hooks, execution, conclusion, disposition)
     },
   }

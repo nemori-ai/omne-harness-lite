@@ -307,6 +307,12 @@ export type FactBody =
       instance: AgentInstanceId
     }>
   | Readonly<{
+      kind: 'target.unbound'
+      reference: string
+      consumption: ConsumptionId
+      basis: DurableEvidence
+    }>
+  | Readonly<{
       kind: 'finish.candidate'
       candidate: AgentOperationId
       claim: Omit<FinishCandidateContent, 'failure'> &
@@ -433,6 +439,7 @@ export const FACT_KINDS: readonly FactKind[] = Object.freeze([
   'hold.changed',
   'material.preserved',
   'target.bound',
+  'target.unbound',
   'loop.entry',
 ])
 
@@ -446,6 +453,7 @@ export const EVENT_OF: Readonly<Partial<Record<FactKind, string>>> = Object.free
   'control.stage': 'control',
   'wait.entered': 'waiting',
   'intent.voided': 'voided',
+  'target.unbound': 'unassociated',
   'finish.ended': 'ended',
 })
 
@@ -460,6 +468,12 @@ export const voidedEvent = (fact: FactOf<'intent.voided'>): AgentEventBody => ({
   kind: 'voided',
   consumption: fact.consumption,
   cause: fact.cause,
+  basis: fact.basis,
+})
+
+export const unassociatedEvent = (fact: FactOf<'target.unbound'>): AgentEventBody => ({
+  kind: 'unassociated',
+  consumption: fact.consumption,
   basis: fact.basis,
 })
 
@@ -601,6 +615,8 @@ export function factKey(fact: FactBody): string {
       return `wait/${fact.step}/${fact.waits.digest}`
     case 'target.bound':
       return `target/${fact.reference}/${fact.pending.digest}`
+    case 'target.unbound':
+      return `unbound/${fact.reference}`
     case 'loop.entry':
       return `loop/${fact.index}`
     case 'finish.candidate':

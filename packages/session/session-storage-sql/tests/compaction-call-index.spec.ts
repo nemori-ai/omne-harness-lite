@@ -1,6 +1,57 @@
 import { expect, it } from 'vitest'
-import { openCompactionCalls } from '../src/worker/compaction-calls.ts'
+import type { HistoryEntry } from '@omne-harness/session-contract'
+import { indexCompactionCall, openCompactionCalls } from '../src/worker/compaction-calls.ts'
 import { migratedPort } from './fixtures/sqlite-storage.ts'
+
+const basis = (record: string) => ({
+  owner: 'agent',
+  record,
+  revision: '1',
+  digest: `sha256:${record}`,
+})
+const origin = { owner: 'agent', via: 'same-log', source: basis('origin') }
+// The stored form of a Session entry body: JSON as a tagged tree.
+const tagged = (plain: unknown): unknown => {
+  if (plain === null) return { kind: 'null' }
+  if (typeof plain === 'string') return { kind: 'string', value: plain }
+  const entries = Object.entries(plain as object).map(([key, value]) => ({
+    key,
+    value: tagged(value),
+  }))
+  return { kind: 'object', entries }
+}
+const rowOf = (id: string, kind: string, payload: unknown) =>
+  ({ id, revision: id, kind, payload: tagged(payload), origin }) as unknown as HistoryEntry
+const binding = (call: string) => ({
+  producer: { kind: 'tool', call },
+  action: 'action',
+  consumer: { owner: 'agent', work: 'w', position: 'p', purpose: 'action' },
+  request: basis('request'),
+  initiatingAttempt: null,
+})
+const bound = (id: string, call: string, association: unknown) =>
+  rowOf(id, 'call.bound', {
+    consumption: 'c',
+    registration: { kind: 'associated', binding: binding(call), purpose: 'action' },
+    association,
+    kind: 'tool',
+  })
+
+it('unbinds a call whose association is taken back, and binds it again on the next association', () => {
+  const { port, db } = migratedPort()
+  const scope = { tenant: 't', session: 's' }
+  try {
+    indexCompactionCall(port, scope, bound('1', 'lost', null))
+    expect(openCompactionCalls(port, scope)).toEqual(['1'])
+    const taken = rowOf('2', 'call.unassociated', { consumption: 'c', basis: basis('not-taken') })
+    indexCompactionCall(port, scope, taken)
+    expect(openCompactionCalls(port, scope)).toEqual([])
+    indexCompactionCall(port, scope, bound('3', 'again', basis('associated')))
+    expect(openCompactionCalls(port, scope)).toEqual(['1', '3'])
+  } finally {
+    db.close()
+  }
+})
 
 it.each([0, 2000, 20000])(
   'reads only current protection with %i completed call identities',

@@ -1,4 +1,4 @@
-import { pendingCalls } from './pending.ts'
+import { newAssociation, pendingCalls, referenceOf } from './pending.ts'
 export { pendingCalls } from './pending.ts'
 import { corrupt, unavailable } from './history-failure.ts'
 import { itemText, peekClosed } from './closed-items.ts'
@@ -112,13 +112,7 @@ export function originalPending(
     (pending.kind !== 'model' || initial.reference !== pending.reference)
   )
     corrupt('Model invocation changed')
-  if (
-    initial.kind === 'tool' &&
-    initial.association === 'associated' &&
-    (pending.kind !== 'tool' ||
-      pending.association !== 'associated' ||
-      initial.reference !== pending.reference)
-  )
+  if (initial.kind === 'tool' && initial.association === 'associated' && pending.kind !== 'tool')
     corrupt('Tool invocation changed')
   authorityAttempt(root, execution.id, effect.authority)
   return { pending, authority: effect.authority }
@@ -221,14 +215,15 @@ function callConsequences(
       consumption,
       registration: registration(root, execution, origin.pending),
     })
-  if (origin.association?.sequence === event.sequence) {
-    const associated = registration(root, execution, origin.association.pending)
+  const association = associationOf(root, execution, pending)
+  if (association?.sequence === event.sequence) {
+    const associated = registration(root, execution, association.pending)
     if (associated.kind !== 'associated') corrupt('original association')
     result.push({
       kind: 'call-association',
       consumption,
       binding: associated.binding,
-      source: origin.association.source,
+      source: association.source,
     })
   }
   return result
@@ -327,6 +322,14 @@ export function normalizeAgentEvent(
       return [
         {
           kind: 'call-voided',
+          consumption: String(body.consumption) as ConsumptionId,
+          basis: body.basis,
+        },
+      ]
+    case 'unassociated':
+      return [
+        {
+          kind: 'call-unassociated',
           consumption: String(body.consumption) as ConsumptionId,
           basis: body.basis,
         },
@@ -435,20 +438,34 @@ function rememberCallOrigin(
     root.agent.closed.set(itemText(refOf(ORIGIN_FAMILY)), origin)
     return
   }
-  if (
-    prior.pending.kind === 'tool' &&
-    prior.pending.association === 'intent' &&
-    value.kind === 'tool' &&
-    value.association === 'associated' &&
-    prior.association === null
-  ) {
-    const association = { sequence: event.sequence, pending: value, source: event.cause }
-    root.agent.callOrigins.set(key, { ...prior, association })
-    root.agent.closed.set(itemText(refOf(ASSOCIATION_FAMILY)), association)
-  }
+  if (!newAssociation(prior.pending, value) || associationOf(root, execution, value) !== null)
+    return
+  const association = { sequence: event.sequence, pending: value, source: event.cause }
+  root.agent.callOrigins.set(key, { ...prior, association })
+  root.agent.closed.set(itemText(associationRef(execution, value)), association)
 }
 
 type CallOrigin = CommonRoot['agent']['callOrigins'] extends Map<string, infer V> ? V : never
+type Association = NonNullable<CallOrigin['association']>
+
+// Every association of a call is its own item, by the consumption and the reference Tool took it under.
+const associationRef = (execution: MemoryExecution, pending: PendingCall) => ({
+  execution: execution.id,
+  family: ASSOCIATION_FAMILY,
+  item: canonical([pending.consumption, referenceOf(pending)]),
+})
+
+function associationOf(
+  root: CommonRoot,
+  execution: MemoryExecution,
+  pending: PendingCall,
+): Association | null {
+  const reference = referenceOf(pending)
+  if (reference === null) return null
+  const held = root.agent.callOrigins.get(`${execution.id}\0${pending.consumption}`)?.association
+  if (held !== null && held !== undefined && referenceOf(held.pending) === reference) return held
+  return peekClosed(root.agent, associationRef(execution, pending)) as Association | null
+}
 
 // The origin of a call: what the record remembers, else the two items it was written as. A core
 // that has neither takes the call for new; the store refuses a second origin and names the first.
@@ -463,7 +480,7 @@ function originOf(
     peekClosed(root.agent, { execution: execution.id, family, item: consumption })
   const first = at(ORIGIN_FAMILY) as Pick<CallOrigin, 'first' | 'pending'> | null
   if (first === null) return undefined
-  return { ...first, association: (at(ASSOCIATION_FAMILY) as CallOrigin['association']) ?? null }
+  return { ...first, association: null }
 }
 
 export function captureEventOriginal(

@@ -300,6 +300,7 @@ export type SessionEntry =
       position: string | null
     }>
   | Readonly<{ kind: 'call.voided'; consumption: ConsumptionId; basis: DurableEvidence }>
+  | Readonly<{ kind: 'call.unassociated'; consumption: ConsumptionId; basis: DurableEvidence }>
   | Readonly<{
       kind: 'call.backgrounded'
       consumption: ConsumptionId
@@ -615,6 +616,7 @@ export const SESSION_ENTRY_KINDS: readonly SessionEntryKind[] = Object.freeze([
   'call.result-preserved',
   'call.result-processed',
   'call.voided',
+  'call.unassociated',
   'call.backgrounded',
   'call.background-settled',
   'extension.passage',

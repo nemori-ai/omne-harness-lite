@@ -151,6 +151,25 @@ export function voidCall(draft: Draft, consumption: ConsumptionId): null {
   return null
 }
 
+/** Tool never took the call its association names: the call is its intent again, bound anew by a later association. */
+export function unassociateCall(draft: Draft, consumption: ConsumptionId): null {
+  const record = draft.callRegistrations?.find(item => item.consumption === consumption)
+  if (record === undefined) return null
+  const { registration } = record
+  if (registration.kind !== 'associated' || registration.binding.producer.kind !== 'tool')
+    invalidAt('unassociated.registration', 'not a Tool call bound to its producer')
+  const { producer, ...fields } = registration.binding
+  const intent = { kind: 'tool-intent', ...fields, purpose: 'action' } as const
+  draft.callRegistrations = (draft.callRegistrations ?? []).map(item =>
+    item.consumption === consumption ? { ...item, registration: intent, association: null } : item,
+  )
+  draft.consumptions = draft.consumptions.filter(item => item.id !== consumption)
+  draft.waiting = draft.waiting.filter(
+    item => item.kind !== 'producer' || !equalValue(item.binding.producer, producer),
+  )
+  return null
+}
+
 function associateWaiting(draft: Draft, consumption: ConsumptionId, binding: CallBinding): void {
   for (const wait of draft.callWaits ?? [])
     if (

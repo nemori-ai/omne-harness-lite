@@ -3,6 +3,7 @@ export {
   BATCH_OVERHEAD_BYTES,
   EVENT_OF,
   eventKindOf,
+  unassociatedEvent,
   voidedEvent,
   FACT_KINDS,
   FACT_MAX_BYTES,

@@ -66,6 +66,7 @@ export type SessionLogConsequence =
   | Readonly<{ kind: 'input-taken'; batch: InputBatch }>
   | Readonly<{ kind: 'call'; consumption: ConsumptionId; binding: CallBinding }>
   | Readonly<{ kind: 'call-voided'; consumption: ConsumptionId; basis: DurableEvidence }>
+  | Readonly<{ kind: 'call-unassociated'; consumption: ConsumptionId; basis: DurableEvidence }>
   | Readonly<{
       kind: 'producer'
       consumption: ConsumptionId
@@ -94,6 +95,12 @@ export type SessionLogObservation = Omit<SessionAccess<never>, 'principal'> &
     consequences: readonly SessionLogConsequence[]
     control?: SessionControlEvidence
   }>
+
+// The two answers that a callee never took a call: it is no longer out, or it is out again unbound.
+const CALL_ENDS = {
+  'call-voided': ['call.voided', 'voided.basis'],
+  'call-unassociated': ['call.unassociated', 'unassociated.basis'],
+} as const
 
 export function projectSessionLog(
   snapshot: WorkSnapshot,
@@ -192,13 +199,12 @@ function projectObservation(
         })
         break
       case 'call-voided':
-        evidenceFields(consequence.basis, 'voided.basis')
-        append({
-          kind: 'call.voided',
-          consumption: consequence.consumption,
-          basis: consequence.basis,
-        })
+      case 'call-unassociated': {
+        const [kind, field] = CALL_ENDS[consequence.kind]
+        evidenceFields(consequence.basis, field)
+        append({ kind, consumption: consequence.consumption, basis: consequence.basis })
         break
+      }
       case 'producer': {
         validateBinding(draft, consequence.binding, observation.run)
         const registration = legacyRegistration(draft, consequence.consumption, consequence.binding)

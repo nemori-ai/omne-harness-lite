@@ -29,6 +29,14 @@ import { toolMessage } from './fixtures/main-reply.ts'
 import { accept } from './fixtures/progression.ts'
 import { toolCall } from './fixtures/tool-call.ts'
 import { rowData } from '../src/testing/session-values.ts'
+import { canonical } from '../src/testing/canonical.ts'
+import { fullViewOf } from '../src/testing/closed-items.ts'
+import {
+  projectExecution,
+  projectFragments,
+  projectReceiving,
+} from '../src/testing/journal-records.ts'
+import { JOURNAL_OWNER } from '../src/testing/journal-values.ts'
 
 const loopScene = (name: string) => scene(name, undefined, undefined, undefined, undefined, 'loop')
 type Scene = Awaited<ReturnType<typeof loopScene>>
@@ -815,6 +823,173 @@ describe('what the writer refuses of a loop execution', () => {
     })
     ok(await append(s, 'accepted', { append: [], effects: [accepted] }))
     expect((await read(s)).effects).toEqual([accepted])
+  })
+
+  it('takes an association back when Tool never took the call: the intent reads back, the writer allocates the unassociated event and the next association binds anew', async () => {
+    const s = await loopScene('loop-unassociated')
+    ok(await append(s, 'take', (await taking(s, 1)).write))
+    const tool = toolCall(s.access.tenant)
+    const { reference: _reference, acceptance: _acceptance, ...rest } = tool.pending
+    const intent = {
+      pending: { ...rest, association: 'intent' as const },
+      action: tool.pending.action,
+      authority: s.opened.authority,
+    }
+    const target = { kind: 'tool' as const, tool: 'tool', action: tool.pending.action }
+    ok(
+      await append(s, 'issue', {
+        append: [...asking(2, target), { kind: 'issued', call: 2, target }],
+        effects: [intent],
+      }),
+    )
+    ok(await append(s, 'accepted', { append: [], effects: [{ ...intent, pending: tool.pending }] }))
+    const allocated = {
+      kind: 'unassociated' as const,
+      consumption: rest.consumption,
+      basis: evidence('x'),
+    }
+    expect(
+      await append(s, 'carried', { append: [], effects: [intent], events: [allocated] }),
+    ).toMatchObject({ failure: { kind: 'invalid', field: 'events' } })
+    ok(await append(s, 'unbound', { append: [], effects: [intent] }))
+    expect((await read(s)).effects).toEqual([intent])
+    const page = ok(await s.view.journal.output.read({ ...at(s), after: null, limit: 50 }))
+    const heard = page.kind === 'page' ? page.events.map(event => event.body) : []
+    expect(heard.filter(body => body.kind === 'unassociated')).toEqual([
+      { kind: 'unassociated', consumption: rest.consumption, basis: expect.anything() },
+    ])
+    const facts = s.view.controls.facts().log.flatMap(batch => batch.facts)
+    expect(facts.filter(fact => fact.kind === 'target.unbound')).toEqual([
+      expect.objectContaining({ reference: tool.pending.reference, consumption: rest.consumption }),
+    ])
+    const again = toolCall(s.access.tenant, 'again').pending.reference
+    expect(again).not.toBe(tool.pending.reference)
+    const rebound = { ...intent, pending: { ...tool.pending, reference: again } }
+    ok(await append(s, 'accepted-again', { append: [], effects: [rebound] }))
+    expect((await read(s)).effects).toEqual([rebound])
+  })
+})
+
+describe('the Session reading of a tool call whose association is taken back', () => {
+  it('unbinds the call and binds the next producer; read again, an earlier association changes nothing', async () => {
+    const s = await loopScene('loop-rebound')
+    ok(await append(s, 'take', (await taking(s, 1)).write))
+    const tool = toolCall(s.access.tenant)
+    const { reference: _reference, acceptance: _acceptance, ...rest } = tool.pending
+    const intent = {
+      pending: { ...rest, association: 'intent' as const },
+      action: tool.pending.action,
+      authority: s.opened.authority,
+    }
+    const target = { kind: 'tool' as const, tool: 'tool', action: tool.pending.action }
+    ok(
+      await append(s, 'issue', {
+        append: [...asking(2, target), { kind: 'issued', call: 2, target }],
+        effects: [intent],
+      }),
+    )
+    const waiting = (pending: PendingCall) => [
+      { kind: 'waiting' as const, waits: [{ kind: 'producer' as const, pending }] },
+    ]
+    const associate = async (name: string, pending: PendingCall) =>
+      ok(
+        await append(s, name, {
+          append: [],
+          effects: [{ ...intent, pending }],
+          events: waiting(pending),
+        }),
+      )
+    await associate('accepted', tool.pending)
+    ok(await append(s, 'unbound', { append: [], effects: [intent] }))
+    const again = {
+      ...tool.pending,
+      reference: toolCall(s.access.tenant, 'again').pending.reference,
+    }
+    await associate('accepted-again', again)
+    const interpret = (sequence: string, time = 'first') =>
+      s.backend.controls.interpret({
+        ...at(s),
+        sequence,
+        operation: operationId(`read-${sequence}-${time}`),
+      })
+    for (const sequence of ['1', '2', '3']) ok(await interpret(sequence))
+    const unbound = ok(await s.backend.transactions.readWork(s.access))
+    expect(unbound.consumptions.map(item => String(item.id))).not.toContain(rest.consumption)
+    expect(unbound.callRegistrations).toMatchObject([{ registration: { kind: 'tool-intent' } }])
+    ok(await interpret('4'))
+    const rebound = ok(await s.backend.transactions.readWork(s.access))
+    const producer = rebound.consumptions.find(item => String(item.id) === rest.consumption)
+      ?.binding.producer
+    expect(producer).toEqual({ kind: 'tool', call: again.reference })
+    const root = s.view.controls.root()
+    for (const sequence of ['2', '4']) ok(await interpret(sequence, 'again'))
+    expect(s.view.controls.root()).toBe(root)
+  })
+
+  it('projects from its facts what the writer holds: the effect, the events, the binding and the origin', async () => {
+    const s = await loopScene('loop-rebound-projected')
+    ok(await append(s, 'take', (await taking(s, 1)).write))
+    const tool = toolCall(s.access.tenant)
+    const { reference: _reference, acceptance: _acceptance, ...rest } = tool.pending
+    const intent = {
+      pending: { ...rest, association: 'intent' as const },
+      action: tool.pending.action,
+      authority: s.opened.authority,
+    }
+    const target = { kind: 'tool' as const, tool: 'tool', action: tool.pending.action }
+    ok(
+      await append(s, 'issue', {
+        append: [...asking(2, target), { kind: 'issued', call: 2, target }],
+        effects: [intent],
+      }),
+    )
+    const waits = (pending: PendingCall) => [
+      { kind: 'waiting' as const, waits: [{ kind: 'producer' as const, pending }] },
+    ]
+    const accepted = (pending: PendingCall) => ({ ...intent, pending })
+    ok(
+      await append(s, 'a', {
+        append: [],
+        effects: [accepted(tool.pending)],
+        events: waits(tool.pending),
+      }),
+    )
+    ok(await append(s, 'unbound', { append: [], effects: [intent] }))
+    const again = {
+      ...tool.pending,
+      reference: toolCall(s.access.tenant, 'again').pending.reference,
+    }
+    ok(await append(s, 'b', { append: [], effects: [accepted(again)], events: waits(again) }))
+    const { view, closed, blobs, namespace } = s.view.controls.facts()
+    const open = view.executions.get(s.execution)
+    const written = [...s.view.controls.records().values()].find(item => item.id === s.execution)
+    if (open === undefined || written === undefined) throw new Error('no record of the execution')
+    const context = {
+      tenant: s.access.tenant,
+      blobs,
+      mint: { owner: JOURNAL_OWNER, session: namespace },
+      eventSchema: {
+        owner: JOURNAL_OWNER,
+        name: 'agent-event',
+        revision: '1',
+        digest: 'memory:agent-event',
+      },
+      admissionRule: { owner: JOURNAL_OWNER, name: 'rule', revision: '1', digest: 'memory:rule' },
+    }
+    const folded = fullViewOf(open, closed)
+    const projected = projectExecution(folded, context)
+    expect(projected.effects).toEqual(written.effects)
+    expect(projected.events?.map(event => event.body)).toEqual(
+      written.events.map(event => event.body),
+    )
+    const execution = projected as Parameters<typeof projectFragments>[0]
+    const texts = (map: ReadonlyMap<string, unknown>) => canonical([...map.entries()].sort())
+    const origins = projectFragments(execution, folded, context).callOrigins
+    expect(texts(origins)).toBe(texts(s.view.controls.fragments().callOrigins))
+    const receiving = projectReceiving([{ view: folded, execution }], context)
+    const writer = s.view.controls.receiving()
+    expect(texts(receiving.pendingBindings)).toBe(texts(writer.pendingBindings))
+    expect(texts(receiving.toolTargets)).toBe(texts(writer.toolTargets))
   })
 })
 

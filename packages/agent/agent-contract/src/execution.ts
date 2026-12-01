@@ -207,6 +207,7 @@ export type AgentEventBody =
       cause: 'not-accepted' | 'lost'
       basis: DurableEvidence
     }>
+  | Readonly<{ kind: 'unassociated'; consumption: ConsumptionId; basis: DurableEvidence }>
 export type AgentEvent = Readonly<{
   execution: AgentExecutionId
   sequence: string

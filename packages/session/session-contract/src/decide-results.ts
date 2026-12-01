@@ -41,12 +41,11 @@ export function resultRefusal(
   history?: SessionHistoryReads,
 ): Decision | null {
   const position = snapshot.consumptions.find(item => item.id === consumption)
-  if (position === undefined)
+  // A call Tool never took is bound anew: until Session reads that, the result names another producer.
+  if (position === undefined || digestOf(position.binding.producer) !== digestOf(result.producer))
     return uninterpretedBinding(history, call => call.consumption === consumption)
       ? NOT_INTERPRETED
       : invalid('consumption', 'no matching producer binding')
-  if (digestOf(position.binding.producer) !== digestOf(result.producer))
-    return invalid('consumption', 'no matching producer binding')
   validateResult(position.binding, result)
   if (!result.version || !completeEvidence(result.source))
     return invalid('result', 'incomplete version or source')

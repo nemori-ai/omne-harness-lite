@@ -270,6 +270,7 @@ export type BindingView = Readonly<{
   instance: AgentInstanceId
   pub: number
   ord: number
+  unbound?: DurableEvidence
 }>
 
 export type ExclusionEntry = Readonly<{

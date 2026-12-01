@@ -83,6 +83,7 @@ export function projectWorkEntries(
 ): SessionWorkEntryIndex | undefined {
   const relevant = [
     'call.bound',
+    'call.unassociated',
     'extension.passage',
     'control.requested',
     'control.progress',
@@ -118,6 +119,12 @@ export function projectWorkEntries(
           item.consumption === entry.consumption ? { ...item, association: row.id } : item,
         ),
       }))
+  }
+  if (entry.kind === 'call.unassociated') {
+    const forgot = <T extends { consumption: string }>(item: T): T =>
+      item.consumption === entry.consumption ? { ...item, association: null } : item
+    calls = calls.map(forgot)
+    controls = controls.map(control => ({ ...control, selected: control.selected.map(forgot) }))
   }
   if (entry.kind === 'control.requested') {
     const selected = (entry.progress.pendingUnassociatedWaiting ?? []).map(wait =>
@@ -165,6 +172,7 @@ export type CompactionCallChange =
   | Readonly<{ kind: 'bound'; consumption: string; associated: boolean }>
   | Readonly<{ kind: 'result'; consumption: string; version: string; processed: boolean }>
   | Readonly<{ kind: 'voided'; consumption: string }>
+  | Readonly<{ kind: 'unassociated'; consumption: string }>
 
 export function compactionCallChangeOf(
   row: HistoryEntry,
@@ -173,6 +181,7 @@ export function compactionCallChangeOf(
     ![
       'call.bound',
       'call.voided',
+      'call.unassociated',
       'call.execution-fact',
       'account.linked',
       'call.result-preserved',
@@ -185,6 +194,8 @@ export function compactionCallChangeOf(
   const entry = decoded.ok
   if (entry.kind === 'call.voided')
     return succeed({ kind: 'voided', consumption: entry.consumption })
+  if (entry.kind === 'call.unassociated')
+    return succeed({ kind: 'unassociated', consumption: entry.consumption })
   if (entry.kind === 'call.bound')
     return succeed({
       kind: 'bound',

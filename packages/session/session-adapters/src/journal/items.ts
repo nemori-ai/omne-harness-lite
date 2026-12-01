@@ -294,6 +294,7 @@ export const ITEM_FAMILIES: readonly ItemFamily[] = [
     family: 'binding',
     holder: list(at('bindings'), item => item.reference, byPubOrd),
     open: (item: BindingView, view: ExecutionView) => {
+      if (item.unbound !== undefined) return false
       let any = false
       for (const result of view.results.values()) {
         if (result.consumption !== item.consumption) continue

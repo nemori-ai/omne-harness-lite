@@ -522,7 +522,7 @@
       },
       "packages/session/session-contract/src/projection.ts": {
         "count": 1,
-        "longest": 162
+        "longest": 161
       },
       "packages/session/session-contract/src/testing-delegated.ts": {
         "count": 1,
