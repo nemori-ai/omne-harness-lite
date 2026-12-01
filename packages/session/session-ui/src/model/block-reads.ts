@@ -2,39 +2,35 @@ import { readTenantText } from '@omne-harness/public-contract'
 import type { ClientOf } from '@omne-harness/sdk/core'
 import type { SessionDiagnosticsProtocol } from '@omne-harness/session-diagnostics-protocol'
 
-/** Which representation of a block the model read in its latest request. */
 export type BlockRead = 'original' | 'fitted' | 'derived' | 'transcript'
 
-/** What one run of a session tells of the reads: where it started, whether it ended, its reply line and its reads. */
+/** One run: where it started, whether it is open, its reply line, its block reads in call order (a later one wins). */
 export type RunReads = Readonly<{
   run: string
   position: bigint
   open: boolean
   said: string | null
-  /** Block key and read, in the order of the model calls of the run: a later one stands for the block. */
   reads: readonly (readonly [string, BlockRead])[]
 }>
 
-/** What the session interface needs from whoever knows the reads. It does not know who that is. */
 export interface BlockReadsSource {
-  /** The runs of a session, every one known or only the one named; null when they could not be read. */
+  /** Every run of the session, or only the one named; null when they could not be read. It does not reject. */
   runsOf(tenant: string, session: string, run: string | null): Promise<readonly RunReads[] | null>
 }
-/** Where the application assembly hands such a source to the session interface. */
 export interface BlockReadsHolder {
   attach(source: BlockReadsSource): () => void
 }
 
-/** Where the page stands: its log position, and the latest run it knows of (the running one, else the last started). */
 export type ReadsPoint = Readonly<{ revision: string | null; run: string | null }>
 
 export const blockKey = (message: string, block: string): string => `${message}\n${block}`
 
-type RunFacts = Readonly<{ position: bigint; open: boolean; said: string | null }>
+type RunFacts = Readonly<{ open: boolean; said: string | null }>
 type Known = Readonly<{
   revision: string | null
   reads: ReadonlyMap<string, BlockRead>
   replies: ReadonlyMap<string, string>
+  /** In the order the runs started: the first read brings every run, a later one only the newest. */
   runs: ReadonlyMap<string, RunFacts>
 }>
 
@@ -42,10 +38,10 @@ type Known = Readonly<{
 function repliesOf(runs: ReadonlyMap<string, RunFacts>): Map<string, string> {
   const replies = new Map<string, string>()
   let before: string | null = null
-  const ordered = [...runs].sort(([, left], [, right]) => (left.position < right.position ? -1 : 1))
-  for (const [run, { said }] of ordered) {
-    if (said !== null && said !== before) replies.set(run, said)
-    if (said !== null) before = said
+  for (const [run, { said }] of runs) {
+    if (said === null || said === before) continue
+    replies.set(run, said)
+    before = said
   }
   return replies
 }
@@ -57,41 +53,29 @@ function merged(
 ): Known {
   const reads = new Map(known?.reads)
   const runs = new Map(known?.runs)
-  for (const run of [...read].sort((left, right) => (left.position < right.position ? -1 : 1))) {
-    runs.set(run.run, { position: run.position, open: run.open, said: run.said })
+  for (const run of [...read].sort((left, right) => Number(left.position - right.position))) {
+    runs.set(run.run, { open: run.open, said: run.said })
     for (const [block, each] of run.reads) reads.set(block, each)
   }
   return { revision, reads, replies: repliesOf(runs), runs }
 }
 
-function newestOf(runs: ReadonlyMap<string, RunFacts>): string | null {
-  let newest: [string, RunFacts] | null = null
-  for (const entry of runs)
-    if (newest === null || entry[1].position > newest[1].position) newest = entry
-  return newest?.[0] ?? null
-}
-
-/**
- * The runs whose reads may have moved since what is known: the latest known while it was open, and the run the page
- * names when it is new or open. A run that ended reads the same ever after.
- */
+/** The newest known run while it was open, and the run the page names when new or open: an ended run stays as read. */
 function changedRuns(known: Known, point: ReadsPoint): string[] {
   const runs = new Set<string>()
-  const newest = newestOf(known.runs)
-  if (newest !== null && known.runs.get(newest)?.open === true) runs.add(newest)
+  const newest = [...known.runs].at(-1)
+  if (newest?.[1].open === true) runs.add(newest[0])
   if (point.run !== null && known.runs.get(point.run)?.open !== false) runs.add(point.run)
   return [...runs]
 }
 
-/**
- * The reads of the blocks of each open session. The first time all of its runs, after that only the runs that may
- * have moved; one read at a time per session, and when the page moved on meanwhile, one more read for where it stands.
- */
+/** Every run at first, then the runs that may have moved; one read at a time, then one more if the page moved on. */
 export class BlockReads implements BlockReadsHolder {
   #source: BlockReadsSource | null = null
   #version = 0
   readonly #known = new Map<string, Known>()
-  readonly #reading = new Map<string, { wanted: ReadsPoint | null }>()
+  readonly #latest = new Map<string, ReadsPoint>()
+  readonly #reading = new Map<string, object>()
   readonly #listeners = new Set<() => void>()
 
   attach(source: BlockReadsSource): () => void {
@@ -121,46 +105,31 @@ export class BlockReads implements BlockReadsHolder {
 
   want(tenant: string, session: string, point: ReadsPoint): void {
     const source = this.#source
+    if (source === null) return
     const at = blockKey(tenant, session)
+    this.#latest.set(at, point)
     const known = this.#known.get(at)
-    if (source === null || known?.revision === point.revision) return
-    const reading = this.#reading.get(at)
-    if (reading !== undefined) {
-      reading.wanted = point
-      return
-    }
-    const runs = known === undefined ? null : changedRuns(known, point)
-    if (known !== undefined && runs?.length === 0) {
-      this.#known.set(at, { ...known, revision: point.revision })
-      return
-    }
-    const flight = { wanted: null as ReadsPoint | null }
+    if (this.#reading.has(at) || known?.revision === point.revision) return
+    const runs = known === undefined ? [null] : changedRuns(known, point)
+    if (runs.length === 0) return
+    const flight = {}
     this.#reading.set(at, flight)
-    const asked =
-      runs === null
-        ? source.runsOf(tenant, session, null)
-        : Promise.all(runs.map(run => source.runsOf(tenant, session, run))).then(answers =>
-            answers.some(answer => answer === null)
-              ? null
-              : answers.flatMap(answer => answer ?? []),
-          )
-    void asked
-      .then(read => {
-        if (this.#source !== source || read === null) return
+    void Promise.all(runs.map(run => source.runsOf(tenant, session, run))).then(answers => {
+      if (this.#reading.get(at) !== flight) return
+      if (!answers.includes(null)) {
+        const read = answers.flatMap(answer => answer ?? [])
         this.#known.set(at, merged(this.#known.get(at), read, point.revision))
         this.#bump()
-      })
-      .catch(() => undefined)
-      .finally(() => {
-        if (this.#reading.get(at) !== flight) return
-        this.#reading.delete(at)
-        if (flight.wanted !== null && this.#source === source)
-          this.want(tenant, session, flight.wanted)
-      })
+      }
+      this.#reading.delete(at)
+      const latest = this.#latest.get(at) ?? point
+      if (latest !== point) this.want(tenant, session, latest)
+    })
   }
 
   #forget(): void {
     this.#known.clear()
+    this.#latest.clear()
     this.#reading.clear()
     this.#bump()
   }
@@ -205,7 +174,6 @@ function runReadsOf(run: Diagnosed): RunReads {
   }
 }
 
-/** The reads as the session diagnostics give them, page after page, of every run or of the one named. */
 export function diagnosticsReads(client: Client): BlockReadsSource {
   return {
     async runsOf(tenant, session, run) {

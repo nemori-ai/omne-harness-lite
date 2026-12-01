@@ -828,7 +828,7 @@ function historyPage(state: Open, token: number, page: HistoryPage): Step {
     inputs: uncommittedInputs(content, state.inputs),
     older: opening ? olderAfterOpening(state.older, page) : state.older,
   }
-  if (!opening && !known && !page.exhausted && page.next !== null)
+  if (!opening && !known && page.next !== null)
     return {
       state: merged,
       effects: [
@@ -853,7 +853,6 @@ function onOlderWanted(state: State, session: string): Step {
   }
 }
 
-// A page further back that brought nothing new (it lay under what is held) reads on by itself.
 function onOlderRead(state: State, event: Extract<Event, { kind: 'older-read' }>): Step {
   if (state.kind !== 'open' || state.session !== event.session) return same(state)
   if (state.older.reading !== event.token) return same(state)

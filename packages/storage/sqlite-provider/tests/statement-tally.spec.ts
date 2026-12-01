@@ -1,6 +1,7 @@
+import { performance } from 'node:perf_hooks'
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
-import { StatementTally } from '../src/worker/statements.ts'
+import { StatementTally, workerTally } from '../src/worker/statements.ts'
 
 function seeded(rows: number): DatabaseSync {
   const db = new DatabaseSync(':memory:')
@@ -68,5 +69,46 @@ describe('the statement tally of a worker', () => {
     const statement = db.prepare('SELECT a FROM t')
     tally.measure(db, 'owner', 'SELECT a FROM nowhere', statement, () => statement.all(), counts)
     expect(tally.drain()).toMatchObject([{ plan: [expect.stringMatching(/^no plan: /)] }])
+  })
+
+  it('adds up the microseconds each run took, and the rows each write changed', () => {
+    const db = seeded(1)
+    const tally = new StatementTally()
+    const sql = 'INSERT INTO t (b) VALUES (?)'
+    const statement = db.prepare(sql)
+    const slow = () => {
+      const until = performance.now() + 3
+      while (performance.now() < until);
+      return statement.run('y')
+    }
+    const changed = (result: { changes: number | bigint }) => ({
+      rows: 0,
+      changes: Number(result.changes),
+    })
+    tally.measure(db, 'owner', sql, statement, slow, changed)
+    tally.measure(db, 'owner', sql, statement, slow, changed)
+    const [counted] = tally.drain()
+    expect(counted).toMatchObject({ executed: 2, changes: 2 })
+    expect(counted?.micros).toBeGreaterThanOrEqual(6_000)
+    expect(counted?.micros).toBeLessThan(10_000_000)
+  })
+
+  it('counts runs, rows and time but no steps for a statement that cannot both reset and give its counters', () => {
+    const db = seeded(3)
+    const tally = new StatementTally()
+    const sql = 'SELECT a FROM t'
+    const real = db.prepare(sql)
+    const plain = { all: () => real.all(), stat: () => 7 } as unknown as Parameters<
+      StatementTally['measure']
+    >[3]
+    tally.measure(db, 'owner', sql, plain, () => real.all(), counts)
+    expect(tally.drain()).toMatchObject([
+      { executed: 1, rows: 3, fullscanSteps: 0, vmSteps: 0, plan: [expect.any(String)] },
+    ])
+  })
+
+  it('a worker has one tally', () => {
+    expect(workerTally()).toBeInstanceOf(StatementTally)
+    expect(workerTally()).toBe(workerTally())
   })
 })

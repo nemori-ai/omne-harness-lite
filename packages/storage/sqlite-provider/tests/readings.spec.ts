@@ -115,6 +115,10 @@ describe('the tally of the readings', () => {
     ])
     readings.statements('d', [delta('p', 'select 1', null)])
     readings.statements('a', [delta('p', 'select 1', ['SEARCH u'])])
+    readings.statements('d', [delta('q', 'select 3', null)])
+    expect(readings.snapshot().statements?.find(each => each.sql === 'select 3')?.plan).toEqual([])
+    readings.statements('d', [delta('q', 'select 3', ['SEARCH v'])])
+    readings.statements('d', [delta('q', 'select 3', ['SCAN v'])])
     expect(readings.snapshot().statements).toEqual([
       { domain: 'a', ...delta('p', 'select 1', ['SEARCH u']) },
       { domain: 'd', ...delta('h', 'select 2', ['SEARCH t']) },
@@ -127,6 +131,16 @@ describe('the tally of the readings', () => {
         changes: 2,
         fullscanSteps: 10,
         vmSteps: 80,
+      },
+      {
+        domain: 'd',
+        ...delta('q', 'select 3', ['SEARCH v']),
+        executed: 6,
+        micros: 90,
+        rows: 9,
+        changes: 3,
+        fullscanSteps: 15,
+        vmSteps: 120,
       },
     ])
   })

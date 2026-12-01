@@ -40,7 +40,6 @@ import type { ReadsPoint } from '../model/block-reads.ts'
 import type { ComposerAssistant } from '../model/composer-assistant.ts'
 import {
   EMPTY_CONTENT,
-  lastStartedRun,
   lastTerminalFailed,
   runStartOf,
   terminalOf,
@@ -82,6 +81,7 @@ import {
 import { useModelChoiceAsked, usePermissionChoiceAsked } from '../model/model-choice-ask.ts'
 import { PartDrawContext } from './part-draw.ts'
 import { ItemView, speakerOf } from './parts.tsx'
+import { useReadsPoint } from './read-block.tsx'
 import { useFollowBottom, useOlderAbove } from './scroll.ts'
 import { FigureControl, SideFrameContext, useSideFrame } from './side-frame.tsx'
 import { TranscriptRow, usePublication } from './transcript-arrivals.tsx'
@@ -668,18 +668,6 @@ function OpenSession({
 
 const NOTHING_TO_STOP = () => {}
 
-/** Where the page stands for the reads of its blocks: the same object until the log position or the latest run moves. */
-function useReadsPoint(state: State): ReadsPoint {
-  const open = state.kind === 'open' ? state : null
-  const running =
-    open?.run.kind === 'running' || open?.run.kind === 'cancelling' ? open.run.run : null
-  const entries = open?.content.entries
-  const started = useMemo(() => (entries === undefined ? null : lastStartedRun(entries)), [entries])
-  const revision = open?.revision ?? null
-  const run = running ?? started
-  return useMemo(() => ({ revision, run }), [revision, run])
-}
-
 function useArchived(
   standing: ArchivedStanding | undefined,
   tenant: string | undefined,
@@ -834,11 +822,8 @@ function Conversation({
   )
   const loaded = content.readThrough !== null && !holding
   const shownInputs = runActive ? inputs.filter(input => !waitsInLine(input)) : inputs
-  const {
-    scroller,
-    onScroll: followScroll,
-    onClickCapture,
-  } = useFollowBottom(sentLast(inputs), committed, live, shownInputs, waiting, holding)
+  const follow = useFollowBottom(sentLast(inputs), committed, live, shownInputs, waiting, holding)
+  const { scroller, onScroll: followScroll, onClickCapture } = follow
   const further = older !== undefined && !older.exhausted
   const loadOlder = useMemo(
     () => (further && older.reading === null && loaded ? () => driver.loadOlder(epoch) : null),

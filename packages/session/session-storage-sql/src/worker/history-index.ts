@@ -573,25 +573,22 @@ export const FACTS_AFTER = `SELECT eseq AS sequence, event, kinds FROM er_fact
 export const FACT_AT = `SELECT eseq AS sequence, event, kinds FROM er_fact
   WHERE tenant = ? AND execution = ? AND session = ? AND eseq = ? LIMIT ?`
 
-/**
- * The facts of an execution past what was read, and the focused one when it lies before. Two reads by the event
- * index: as one `eseq > ? OR eseq = ?`, a store without statistics walked every fact of the session.
- */
+/** Facts past what was read, and the focused one before them: two index reads, as one OR walked the whole session. */
 export function factsAfter(
   read: Reader,
   execution: readonly [string, string, string],
-  at: Readonly<{ after: bigint; focused: bigint }>,
+  at: Readonly<{ after: bigint; focused: bigint | null }>,
 ): Row[] {
-  const before = at.focused >= 0n && at.focused <= at.after
+  const { after, focused } = at
   return [
-    ...(before ? read(FACT_AT, [...execution, at.focused]) : []),
-    ...read(FACTS_AFTER, [...execution, at.after]),
+    ...(focused !== null && focused <= after ? read(FACT_AT, [...execution, focused]) : []),
+    ...read(FACTS_AFTER, [...execution, after]),
   ]
 }
 
-function focusedSequence(context: Context, execution: string): bigint {
+function focusedSequence(context: Context, execution: string): bigint | null {
   const event = context.focus.event
-  return event !== null && event.execution === execution ? BigInt(event.sequence) : -1n
+  return event !== null && event.execution === execution ? BigInt(event.sequence) : null
 }
 
 function boundaryOf(

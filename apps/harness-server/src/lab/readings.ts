@@ -27,10 +27,7 @@ const counting = (config: unknown): object => ({
 const isStorage = (item: unknown): item is Readonly<Record<string, unknown>> =>
   typeof item === 'object' && item !== null && 'id' in item && item.id === STORAGE_ROW
 
-/**
- * The lab has its storage count statements, whichever layer gives the storage its config: the row of the release,
- * and an operator layer that replaces that config whole. Every other row and op stays as it is.
- */
+/** Storage counts statements in the lab, whether the release row or an operator `replace` gives its config. */
 export function withStatementReadings<
   I extends Readonly<{ distribution: unknown; operator?: unknown }>,
 >(inputs: I): I {

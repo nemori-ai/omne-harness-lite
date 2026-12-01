@@ -47,22 +47,25 @@ const ONE_OR = `SELECT eseq AS sequence, event, kinds FROM er_fact
 
 describe('reading the facts of one execution past what was read', () => {
   it.each([
-    ['nothing focused', -1n],
-    ['the focused one before', 3n],
-  ])(
-    'takes steps that do not grow with the facts of the other executions of the session (%s)',
-    (_case, focused) => {
+    ['nothing focused', null, 5, 1],
+    ['the focused one before', 3n, 6, 2],
+    ['the focused one among what follows', BigInt(FACTS_EACH - 2), 5, 1],
+  ] as const)(
+    'takes steps that do not grow with the facts of the other executions of the session, in as few statements as it needs (%s)',
+    (_case, focused, facts, statements) => {
       const { db, port } = busySession()
       let steps = 0
+      let executed = 0
       const measuring = {
         execute: (sql: string, params: readonly SqlValue[]) => {
+          executed += 1
           steps += measureStatement(db, sql, params as SQLInputValue[]).vmSteps
           return port.execute(sql, params)
         },
       }
       const read = boundedReader(measuring, 100_000)
-      const facts = factsAfter(read, BUSY, { after: BigInt(FACTS_EACH - 5), focused })
-      expect(facts.length).toBe(focused < 0n ? 5 : 6)
+      expect(factsAfter(read, BUSY, { after: BigInt(FACTS_EACH - 5), focused })).toHaveLength(facts)
+      expect(executed).toBe(statements)
       expect(steps).toBeLessThanOrEqual(STEPS_A_READ)
     },
   )
@@ -78,22 +81,21 @@ describe('reading the facts of one execution past what was read', () => {
   it('answers the same facts as the one statement did, the focused one first when it lies before', () => {
     const { db, port } = busySession()
     const last = BigInt(FACTS_EACH)
-    const cases: (readonly [bigint, bigint])[] = [
-      [0n, -1n],
-      [0n, 0n],
+    const cases: (readonly [bigint, bigint | null])[] = [
+      [0n, null],
       [0n, 1n],
-      [last - 5n, -1n],
+      [last - 5n, null],
       [last - 5n, 3n],
       [last - 5n, last - 5n],
       [last - 5n, last - 2n],
-      [last, -1n],
+      [last, null],
       [last, 7n],
       [last + 3n, last + 9n],
     ]
     for (const [after, focused] of cases) {
       const before = db
         .prepare(ONE_OR)
-        .all(...BUSY, after, focused, 100_001n)
+        .all(...BUSY, after, focused ?? -1n, 100_001n)
         .map(row => Number(row['sequence']))
       const now = factsAfter(boundedReader(port, 100_000), BUSY, { after, focused }).map(row =>
         Number(row['sequence']),

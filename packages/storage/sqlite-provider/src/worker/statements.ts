@@ -57,9 +57,11 @@ export class StatementTally {
     const key = `${owner}${SEPARATOR}${sql}`
     const steps = counting(statement) ? statement : null
     steps?.resetStats()
-    const started = performance.now()
+    const started =
+      /* wall-clock: operation-timing -- how long one statement ran */ performance.now()
     const result = run()
-    const micros = Math.round((performance.now() - started) * 1000)
+    const ended = /* wall-clock: operation-timing -- how long one statement ran */ performance.now()
+    const micros = Math.round((ended - started) * 1000)
     const { rows, changes } = counts(result)
     let tally = this.pending.get(key)
     if (tally === undefined) {
@@ -78,7 +80,6 @@ export class StatementTally {
   }
 
   drain(): readonly StatementDelta[] {
-    if (this.pending.size === 0) return []
     const out = [...this.pending].map(([key, tally]): StatementDelta => {
       const at = key.indexOf(SEPARATOR)
       return { owner: key.slice(0, at), sql: key.slice(at + 1), ...tally }

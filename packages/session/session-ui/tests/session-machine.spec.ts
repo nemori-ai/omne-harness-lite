@@ -1101,7 +1101,7 @@ describe('往前翻页', () => {
       expect(asOpen(failed.state).older).toMatchObject({
         reading: null,
         cursor: 'cur-2',
-        failure: { kind: 'unavailable' },
+        failure: { kind: 'unavailable', text: '更早的历史暂时读不到，往上滑会再读。' },
       })
       expect(step(failed.state, wanted).effects).toEqual([
         { kind: 'read-older', session: S, token: 2, request: { cursor: 'cur-2' } },
@@ -1124,6 +1124,11 @@ describe('往前翻页', () => {
       }).state,
     ).toBe(asked)
     expect(step(asked, { kind: 'older-wanted', session: 'ses_other' }).state).toBe(asked)
+    const idle = opened()
+    expect(step(idle, { kind: 'older-wanted', session: 'ses_other' })).toEqual({
+      state: idle,
+      effects: [],
+    })
   })
 })
 
@@ -1137,6 +1142,8 @@ describe('不可达与作废的格', () => {
     { kind: 'cancel-answered', session: S, controlId: 'k', answer: { outcome: 'uncertain' } },
     { kind: 'send-answered', session: S, acceptId: 'a', answer: { outcome: 'uncertain' } },
     { kind: 'send-confirm', acceptId: 'a' },
+    { kind: 'older-wanted', session: S },
+    { kind: 'older-read', session: S, token: 1, answer: { outcome: 'unavailable' } },
   ]
   it('还没有会话、建会话中、会话不可用：会话的事件都不改状态', () => {
     const creating = step(INITIAL, { kind: 'create', createCallId: 'c1' }).state

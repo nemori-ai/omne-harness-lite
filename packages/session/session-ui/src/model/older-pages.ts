@@ -10,7 +10,8 @@ export type Older = Readonly<{
   failure: Notice | null
 }>
 
-export type OlderPage = Readonly<{ next: string | null; exhausted: boolean }>
+/** A page of the history: it has no next exactly when it reached the start. */
+export type OlderPage = Readonly<{ next: string | null }>
 
 export const NO_OLDER: Older = {
   cursor: null,
@@ -23,13 +24,9 @@ export const NO_OLDER: Older = {
 
 const UNREAD: Notice = { kind: 'unavailable', text: '更早的历史暂时读不到，往上滑会再读。' }
 
-const reachedStart = (page: OlderPage): boolean => page.exhausted || page.next === null
-
 /** Where the first page read from the end leaves the reading further back. */
 export function olderAfterOpening(older: Older, page: OlderPage): Older {
-  return reachedStart(page)
-    ? { ...older, cursor: null, exhausted: true }
-    : { ...older, cursor: page.next, exhausted: false }
+  return { ...older, cursor: page.next, exhausted: page.next === null }
 }
 
 /** A read further back, unless one is under way or the start was reached. */
@@ -38,16 +35,13 @@ export function askOlder(older: Older): Readonly<{ older: Older; request: Histor
   const token = older.issued + 1
   return {
     older: { ...older, reading: token, issued: token, asked: older.cursor, failure: null },
-    request: older.cursor === null ? { cursor: null } : { cursor: older.cursor },
+    request: { cursor: older.cursor },
   }
 }
 
 /** A page further back arrived: the next read starts where it ended. */
 export function olderRead(older: Older, page: OlderPage): Older {
-  const settled = { ...older, reading: null, asked: null }
-  return reachedStart(page)
-    ? { ...settled, cursor: null, exhausted: true }
-    : { ...settled, cursor: page.next }
+  return { ...older, reading: null, asked: null, cursor: page.next, exhausted: page.next === null }
 }
 
 /** The cursor was refused (it outlived the key that signed it): the next read starts from the end again. */

@@ -84,6 +84,8 @@ describe('the reads of the blocks of a session', () => {
     reads.want(TENANT, 'ses_a', at('2', 'r2'))
     await settled()
     expect(reads.readOf(TENANT, 'ses_a', ...BLOCK)).toBe('derived')
+    reads.want(TENANT, 'ses_a', at('2', 'r2'))
+    await settled()
     reads.want(TENANT, 'ses_a', at('3', null))
     await settled()
     reads.want(TENANT, 'ses_a', at('4', 'r2'))
@@ -110,17 +112,54 @@ describe('the reads of the blocks of a session', () => {
     expect(reads.readOf(TENANT, 'ses_a', ...BLOCK)).toBe('original')
   })
 
-  it('asks nothing when the log moved but no run may have', async () => {
+  it('asks nothing and tells nobody when the log moved but no run may have', async () => {
     const reads = new BlockReads()
     const { source, asked } = sourceOf([[ran('r1', 1, [[KEY, 'original']])]])
     reads.attach(source)
     reads.want(TENANT, 'ses_a', at('1', 'r1'))
     await settled()
+    let told = 0
+    reads.subscribe(() => (told += 1))
     reads.want(TENANT, 'ses_a', at('2', 'r1'))
     reads.want(TENANT, 'ses_a', at('3', null))
     await settled()
     expect(asked).toEqual(['ses_a:all'])
+    expect(told).toBe(0)
     expect(reads.readOf(TENANT, 'ses_a', ...BLOCK)).toBe('original')
+  })
+
+  it('a session that had no run yet reads the first one when the page names it', async () => {
+    const reads = new BlockReads()
+    const { source, asked } = sourceOf([[], [ran('r1', 1, [[KEY, 'fitted']], { open: true })]])
+    reads.attach(source)
+    reads.want(TENANT, 'ses_a', at('1'))
+    await settled()
+    reads.want(TENANT, 'ses_a', at('2'))
+    reads.want(TENANT, 'ses_a', at('3', 'r1'))
+    await settled()
+    expect(asked).toEqual(['ses_a:all', 'ses_a:r1'])
+    expect(reads.readOf(TENANT, 'ses_a', ...BLOCK)).toBe('fitted')
+  })
+
+  it('takes nothing of a read that could not get every run, and asks for all of them again', async () => {
+    const reads = new BlockReads()
+    const { source, asked } = sourceOf([
+      [ran('r1', 1, [[KEY, 'original']], { open: true })],
+      [ran('r1', 1, [[KEY, 'derived']])],
+      null,
+      [ran('r1', 1, [[KEY, 'derived']])],
+      [ran('r2', 2, [[KEY, 'fitted']], { open: true })],
+    ])
+    reads.attach(source)
+    reads.want(TENANT, 'ses_a', at('1', 'r1'))
+    await settled()
+    reads.want(TENANT, 'ses_a', at('2', 'r2'))
+    await settled()
+    expect(reads.readOf(TENANT, 'ses_a', ...BLOCK)).toBe('original')
+    reads.want(TENANT, 'ses_a', at('2', 'r2'))
+    await settled()
+    expect(asked).toEqual(['ses_a:all', 'ses_a:r1', 'ses_a:r2', 'ses_a:r1', 'ses_a:r2'])
+    expect(reads.readOf(TENANT, 'ses_a', ...BLOCK)).toBe('fitted')
   })
 
   it('has one read at a time for a session: where the page went meanwhile is read once, after', async () => {
@@ -157,19 +196,21 @@ describe('the reads of the blocks of a session', () => {
         ran('r3', 3, [], { said: 'a/model' }),
         ran('r4', 4, [], { said: 'a/model' }),
         ran('r5', 5),
+        ran('r6', 6, [], { said: 'a/model' }),
         ran('r8', 8, [], { said: 'a/older' }),
       ],
     ])
     reads.attach(source)
     reads.want(TENANT, 'ses_a', at('1'))
     await settled()
-    const said = ['r1', 'r2', 'r3', 'r4', 'r5', 'r8'].map(run =>
+    const said = ['r1', 'r2', 'r3', 'r4', 'r5', 'r6', 'r8'].map(run =>
       reads.replyOf(TENANT, 'ses_a', run),
     )
     expect(said).toEqual([
       'a/model · high（会话选择）',
       'a/model · medium（缺省推理强度）',
       'a/model',
+      undefined,
       undefined,
       undefined,
       'a/older',

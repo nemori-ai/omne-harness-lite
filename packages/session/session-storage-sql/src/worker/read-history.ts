@@ -14,20 +14,21 @@ type Page = Readonly<{
   kinds: readonly string[]
 }>
 
-/**
- * The statement for the entries of one page past the edge, at most one more than a page. Backward it has one upper
- * bound: given two on position, with kinds the planner walked down from the farther one, past every entry between.
- */
+/** Backward the edge alone bounds a page (never past upper+1); with upper too, the planner walked down from upper. */
 export function pageQuery(page: Page): Readonly<{ sql: string; params: readonly SqlValue[] }> {
   const { forward, edge, upper, kinds } = page
   const kindClause = kinds.length > 0 ? `AND kind IN (${kinds.map(() => '?').join(', ')})` : ''
-  const below = edge - 1n < upper ? edge - 1n : upper
   return {
     sql: `SELECT position, entry, bytes FROM sl_entry
       WHERE tenant = ? AND session = ? AND ${forward ? 'position > ? AND position <= ?' : 'position <= ?'}
         ${kindClause}
       ORDER BY position ${forward ? 'ASC' : 'DESC'} LIMIT ?`,
-    params: [...page.bind, ...(forward ? [edge, upper] : [below]), ...kinds, BigInt(PAGE_ROWS + 1)],
+    params: [
+      ...page.bind,
+      ...(forward ? [edge, upper] : [edge - 1n]),
+      ...kinds,
+      BigInt(PAGE_ROWS + 1),
+    ],
   }
 }
 
