@@ -1413,6 +1413,14 @@
       "config": {}
     },
     {
+      "id": "plugin-outbound",
+      "plugin": "pluginOutboundRow",
+      "config": {
+        "timeoutMs": 10000,
+        "maxBodyBytes": 1048576
+      }
+    },
+    {
       "id": "plugin-server",
       "plugin": "pluginServerRow",
       "config": {}
