@@ -30,6 +30,7 @@ import {
   type PermissionDeclaration,
 } from '../../entry/permission-declarations.ts'
 import type { ToolRelease } from '../../entry/tool-release.ts'
+import { GATE_VALUES } from '../../entry/tool-permission-release.ts'
 import { organizationPermissionSource } from './organization-permission-source.ts'
 import { organizationSettingsSource } from './organization-settings.ts'
 import { mappedDefinition } from './session-permission-settings.ts'
@@ -67,11 +68,12 @@ function ownRule(view: SettingsTargetView, itemId: string): PermissionRule | nul
   }
 }
 
-/** How a permission row is worded: a gated capability's by its category's template, read now; any other by its permission. */
+/** How a permission row is worded: a gated capability's by its category's template and the gate values, read now; any
+ * other by its permission. */
 function presented(
   templates: readonly CategoryGateTemplate[],
   { entry, permission }: Mapped,
-): Pick<PermissionItemView, 'title' | 'purpose'> {
+): Pick<PermissionItemView, 'title' | 'purpose' | 'choices'> {
   const { category, name } = entry.asset
   const template = templates.find(
     found => found.category === category && found.ownerId === permission.settings?.providerId,
@@ -80,12 +82,19 @@ function presented(
     found => categoryEnforcementKey(category, found) === permission.enforcementKey,
   )
   if (template === undefined || gate === undefined)
-    return { title: permission.title, purpose: permission.description }
-  const { title, description } = categoryGatePresentation(template, name, gate)
-  return { title, purpose: description }
+    return {
+      title: permission.title,
+      purpose: permission.description,
+      choices: choicesOf(permission),
+    }
+  const { title, description } = categoryGatePresentation(name, gate)
+  const values = GATE_VALUES.filter(value => permission.values.some(found => found.id === value.id))
+  return { title, purpose: description, choices: choicesOf({ values }) }
 }
 
-function choicesOf(definition: PermissionDefinition): PermissionItemView['choices'] {
+function choicesOf(
+  definition: Pick<PermissionDefinition, 'values'>,
+): PermissionItemView['choices'] {
   return definition.values.map(value => ({
     value: value.id,
     label: value.title,
@@ -258,7 +267,6 @@ export function createTenantSettingsPermissions(
       return {
         ...presented(options.categoryGates ?? [], found),
         appliesAt: TOOL_PERMISSION_APPLIES_AT,
-        choices: choicesOf(definition),
         default: definition.defaultRule.pick ?? definition.values[0]!.id,
         own: ownRule(view, itemId)?.pick ?? null,
         effective,

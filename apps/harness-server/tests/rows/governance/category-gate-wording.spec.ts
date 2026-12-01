@@ -13,7 +13,13 @@ import { PROBE, PROBE_ROW, PROBE_TEMPLATE, probeBody, probeWording } from './gat
 
 const REWORDED = {
   ...PROBE_TEMPLATE,
-  gates: [{ ...PROBE_TEMPLATE.gates[0]!, title: '调用它的动作' }],
+  gates: [
+    {
+      ...PROBE_TEMPLATE.gates[0]!,
+      title: '调用它的动作',
+      description: 'agent 用 {name} 的动作之前，要不要先问你。',
+    },
+  ],
 }
 const owner = { kind: 'asset', category: PROBE, name: 'alpha' } as const
 
@@ -55,6 +61,7 @@ it(
         expect(created).toMatchObject({ outcome: 'succeeded' })
         const gate = await permission(tree)
         expect(gate.declaration.title).toBe('调用')
+        expect(gate.declaration.purpose).toBe('alpha 的每个动作都按这一项放行。')
         const picked = await tree.clients.assets['set-setting']({
           tenant,
           owner,
@@ -70,7 +77,7 @@ it(
       async tree => {
         const gate = await permission(tree)
         expect(gate.declaration.title).toBe('调用它的动作')
-        expect(gate.declaration.purpose).toContain('「调用它的动作」')
+        expect(gate.declaration.purpose).toBe('agent 用 alpha 的动作之前，要不要先问你。')
         expect(gate).toMatchObject({ own: 'deny', effective: { kind: 'prohibited', by: 'tenant' } })
       },
     ])

@@ -15,7 +15,14 @@ import { resolvePermissionInterpretation } from '../../src/rows/governance/permi
 const TEMPLATE: CategoryGateTemplate = {
   category: 'probe',
   ownerId: 'test.probe-gates',
-  gates: [{ id: 'invoke', title: '调用', default: 'ask' }],
+  gates: [
+    {
+      id: 'invoke',
+      title: '调用',
+      description: '{name} 的每个动作都按这一项放行。',
+      default: 'ask',
+    },
+  ],
 }
 const OWN = SettingDefinitionsSchema.parse({
   providerId: 'probe',
@@ -79,10 +86,16 @@ describe('the settings of a gated category', () => {
   })
 
   it('keep their version and meaning when only the wording changes', () => {
-    const reworded = { ...TEMPLATE, gates: [{ ...TEMPLATE.gates[0]!, title: '调用它的工具' }] }
+    const reworded = {
+      ...TEMPLATE,
+      gates: [
+        { ...TEMPLATE.gates[0]!, title: '调用它的工具', description: '用 {name} 之前问你。' },
+      ],
+    }
     const before = gatedSettings(TEMPLATE, 'alpha', OWN)
     const after = gatedSettings(reworded, 'alpha', { ...OWN, version: 'relabelled' })
     expect(after.items.map(item => item.presentation.title)).toEqual(['区域', '调用它的工具'])
+    expect(after.items[1]?.presentation.description).toBe('用 alpha 之前问你。')
     expect(after.version).toBe(before.version)
     expect(settingsIdentity(after)).toEqual(settingsIdentity(before))
     expect(categoryGateIdentity(reworded)).toEqual(categoryGateIdentity(TEMPLATE))
@@ -201,16 +214,54 @@ describe('the declaration of one held capability of a gated category', () => {
 
   it('is found again from the stored settings alone, with the template the category named', () => {
     const settings = gatedSettings(TEMPLATE, 'alpha', OWN)
-    expect(storedCategoryGateTemplate(publication('alpha'), settings)).toEqual(TEMPLATE)
+    const stored = {
+      ...TEMPLATE,
+      gates: [{ ...TEMPLATE.gates[0]!, description: 'alpha 的每个动作都按这一项放行。' }],
+    }
+    expect(storedCategoryGateTemplate(publication('alpha'), settings)).toEqual(stored)
+    expect(categoryGateIdentity(stored)).toEqual(categoryGateIdentity(TEMPLATE))
     expect(storedCategoryGateRelease(publication('alpha'), settings)).toEqual({
-      template: TEMPLATE,
+      template: stored,
       release: categoryGateRelease({
-        template: TEMPLATE,
+        template: stored,
         publication: publication('alpha'),
         settings,
       }),
     })
     expect(storedCategoryGateRelease(publication('alpha'), OWN)).toBeUndefined()
+  })
+
+  it('is found again from settings stored with older words for the values and the effect', () => {
+    const settings = gatedSettings(TEMPLATE, 'alpha', OWN)
+    const older = {
+      ...settings,
+      items: settings.items.map(item =>
+        item.category !== 'governance'
+          ? item
+          : {
+              ...item,
+              presentation: {
+                ...item.presentation,
+                impact: '旧的效果',
+                enumLabels: item.presentation.enumLabels?.map(label => ({
+                  ...label,
+                  description: `旧的${String(label.value)}`,
+                })),
+              },
+            },
+      ),
+    }
+    const found = storedCategoryGateRelease(publication('alpha'), older)
+    expect(found?.release.declaration.permissions.map(p => [p.approvalEffect, p.values])).toEqual([
+      [
+        '旧的效果',
+        [
+          { id: 'deny', title: '不允许', description: '旧的deny', permitsOperation: false },
+          { id: 'ask', title: '询问', description: '旧的ask', permitsOperation: true },
+          { id: 'auto', title: '自动', description: '旧的auto', permitsOperation: true },
+        ],
+      ],
+    ])
   })
 
   it('has no declaration for a publication of another category', () => {

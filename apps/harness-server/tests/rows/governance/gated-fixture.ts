@@ -14,7 +14,14 @@ export const PROBE = 'probe'
 export const PROBE_TEMPLATE: CategoryGateTemplate = {
   category: PROBE,
   ownerId: 'test.probe-gates',
-  gates: [{ id: 'invoke', title: '调用', default: 'ask' }],
+  gates: [
+    {
+      id: 'invoke',
+      title: '调用',
+      description: '{name} 的每个动作都按这一项放行。',
+      default: 'ask',
+    },
+  ],
 }
 
 /** The template the probe row publishes with when it is applied; a test may reword it between runs. */
