@@ -110,6 +110,17 @@ describe('a condition the peer of an MCP endpoint filters on, on the release tre
           const name = source!.name
 
           const subscriptions = tree.scope.get(notificationSubscriptionsKey)
+          // The type reaches a person weak by default: only billing means the rest of the type is not received.
+          const off = await subscriptions?.set(owner(tree), {
+            recipient: PERSON,
+            source: name,
+            type: 'incident.created',
+            scope: { kind: 'all' },
+            level: 'off',
+            note: null,
+            term: { kind: 'standing' },
+          } as never)
+          expect(off?.kind).toBe('done')
           const set = await subscriptions?.set(owner(tree), {
             recipient: PERSON,
             source: name,
