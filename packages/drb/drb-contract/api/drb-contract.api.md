@@ -356,12 +356,15 @@ export type CallOutcome = Readonly<{
 export type Calling = (target: Readonly<{
     tool: string;
     command: string;
-}>, args: Json) => Promise<CallOutcome>;
+}>, args: Json, accepted?: (call: string) => Promise<void>) => Promise<CallOutcome>;
 export interface ProgramCalls {
     call(asker: Asker, target: Readonly<{
         tool: string;
         command: string;
-    }>, args: Json): Promise<CallOutcome>;
+    }>, args: Json, on: Readonly<{
+        drb: DrbId;
+        accepted?: (call: string) => Promise<void>;
+    }>): Promise<CallOutcome>;
     unsettled(asker: Asker, calls: readonly string[]): Promise<PortRead<readonly string[]>>;
     outcome(asker: Asker, call: string): Promise<PortRead<Json>>;
 }
@@ -595,6 +598,8 @@ export type PendingSettle = Readonly<{
     event: SettleEvent;
     since: Instant;
     reason: string;
+    ref?: ResourceRef;
+    role?: string;
 }>;
 export type OperationView = Readonly<{
     name: string;
