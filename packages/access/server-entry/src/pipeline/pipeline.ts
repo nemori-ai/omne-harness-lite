@@ -18,6 +18,7 @@ import {
 import {
   createObservationHub,
   type HubDiagnosticCode,
+  type HubOpen,
   type HubSettings,
   type ObservationHub,
 } from '../observation-hub/hub.ts'
@@ -419,6 +420,20 @@ function report(
   Promise.resolve(pending).catch(() => note('access.report-fault'))
 }
 
+function loginOf(
+  identity: AccessIdentity,
+  login: SignedIn | undefined,
+  countsAsAccess: boolean,
+  note: (code: PipelineDiagnosticCode) => void,
+): Pick<HubOpen, 'loginKey' | 'checkLogin' | 'reportAccess'> {
+  if (login === undefined) return {}
+  return {
+    loginKey: login.proof,
+    checkLogin: () => checkLogin(identity, login),
+    ...(countsAsAccess ? { reportAccess: () => report(identity, login.identity, note) } : {}),
+  }
+}
+
 export type Pipeline = Readonly<{
   handle: (req: IncomingMessage, res: ServerResponse) => Promise<void>
   endObservations: () => Promise<void>
@@ -455,6 +470,7 @@ export function createPipeline(access: PipelineAccess, settings: PipelineSetting
     req: IncomingMessage,
     res: ServerResponse,
     admitted: Extract<Admission, { kind: 'entered' }>,
+    giveBack: () => void,
   ): Promise<void> {
     const { address, entered } = admitted
     const { member } = entered
@@ -538,14 +554,10 @@ export function createPipeline(access: PipelineAccess, settings: PipelineSetting
         revision,
         open: body,
         key: observationKey(address, messageId, login),
-        ...(login === undefined
-          ? {}
-          : { loginKey: login.proof, checkLogin: () => checkLogin(access.identity, login) }),
-        ...(login === undefined || member.contract.countsAsAccess !== true
-          ? {}
-          : { reportAccess: () => report(access.identity, login.identity, note) }),
+        ...loginOf(access.identity, login, member.contract.countsAsAccess === true, note),
         note,
         res,
+        established: giveBack,
       })
       return
     }
@@ -578,7 +590,7 @@ export function createPipeline(access: PipelineAccess, settings: PipelineSetting
       return
     }
     try {
-      await serve(req, res, admission)
+      await serve(req, res, admission, release)
     } catch (fault) {
       admission.entered.leave()
       throw fault

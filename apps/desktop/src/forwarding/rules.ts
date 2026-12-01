@@ -11,10 +11,12 @@ import {
   type ObserveEnd,
   type ObserveRequest,
   type ProtocolKey,
+  type ReadRetry,
   type Transport,
 } from '@omne-harness/sdk/core'
 import type { JsonValue } from '@omne-harness/json-text'
 import type { LoginCredentials, LoginResult, LogoutResult } from '../shared/channel.ts'
+import { readRetry as sharedReadRetry } from '../shared/read-retry.ts'
 import { tenantText } from '../shared/tenant.ts'
 import {
   listPageBundles,
@@ -37,6 +39,8 @@ export function httpServer(origin: string): ServerConnector {
 export type RulesOptions = {
   readonly connect: ServerConnector
   readonly contracts: readonly ProtocolContract[]
+  /** How the reads the forwarding makes for the page (plugin files, page bundles) ask again; the page's own policy when not given. */
+  readonly readRetry?: ReadRetry
 }
 
 export type LoginAnswer =
@@ -133,6 +137,7 @@ function credentialsFor(login: CookieLogin, identity: Exclude<Identity, 'none'>)
 
 export function createForwardingRules(options: RulesOptions): ForwardingRules {
   const { connect } = options
+  const readRetry = options.readRetry ?? sharedReadRetry
   const demands = demandsOf(options.contracts)
   const listed = new Set(options.contracts.map(keyOf))
   const tenant = tenantProtocols(login => connect(credentialsFor(login, 'acting-tenant')), targetOf)
@@ -172,19 +177,23 @@ export function createForwardingRules(options: RulesOptions): ForwardingRules {
       const tenant = readTenantText(login.tenant)
       if (tenant === undefined) return { kind: 'unavailable' }
       const transport = connect(credentialsFor(login, 'login'))
-      return openPluginFile(transport, tenant, at).catch(() => ({ kind: 'unavailable' as const }))
+      return openPluginFile(transport, tenant, at, readRetry).catch(() => ({
+        kind: 'unavailable' as const,
+      }))
     },
 
     async pageBundles(login) {
-      return listPageBundles(connect(credentialsFor(login, 'login'))).catch(() => ({
+      return listPageBundles(connect(credentialsFor(login, 'login')), readRetry).catch(() => ({
         kind: 'unavailable' as const,
       }))
     },
 
     async pageBundleFile(at, login) {
-      return openPageBundleFile(connect(credentialsFor(login, 'login')), at).catch(() => ({
-        kind: 'unavailable' as const,
-      }))
+      return openPageBundleFile(connect(credentialsFor(login, 'login')), at, readRetry).catch(
+        () => ({
+          kind: 'unavailable' as const,
+        }),
+      )
     },
 
     async call(request, login) {

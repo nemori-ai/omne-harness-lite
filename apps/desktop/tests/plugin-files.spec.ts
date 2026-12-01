@@ -4,7 +4,7 @@ import { pluginProtocol } from '@omne-harness/plugin-protocol'
 import { accessProtocol } from '@omne-harness/public-contract'
 import { createForwarding, type Forwarding } from '../src/forwarding/app.ts'
 import { LOGIN_COOKIE, LOGIN_COOKIE_ATTRIBUTES } from '../src/forwarding/login-cookie.ts'
-import type { CallReport } from '@omne-harness/sdk/core'
+import type { CallReport, ReadRetry } from '@omne-harness/sdk/core'
 import { createForwardingRules } from '../src/forwarding/rules.ts'
 import { PLUGIN_FILES, pluginFilePath } from '../src/shared/plugin-path.ts'
 import {
@@ -39,7 +39,13 @@ function part(text: string, next: number | null, total: number): CallReport {
   return { kind: 'answered', outcome: 'succeeded', body: written.value }
 }
 
-async function start() {
+/** Asks again at once, up to five times: the rules' own policy waits between asks. */
+const promptly: ReadRetry = {
+  delayMs: failures => (failures < 5 ? 0 : null),
+  wait: async () => {},
+}
+
+async function start(readRetry: ReadRetry | undefined = promptly) {
   const server: FakeServer = fakeServer()
   const lines: string[] = []
   const seen: Seen[] = []
@@ -47,6 +53,7 @@ async function start() {
     rules: createForwardingRules({
       connect: server.connect,
       contracts: [accessProtocol, identityProtocol, pluginProtocol],
+      ...(readRetry === undefined ? {} : { readRetry }),
     }),
     readPageFile: async segments =>
       segments.join('/') === 'index.html' ? bytes('<p>page</p>') : undefined,
@@ -78,6 +85,53 @@ async function start() {
     })
   return { server, lines, seen, get, reads }
 }
+
+const refusedUnread: CallReport = { kind: 'not-sent' }
+
+describe('a read of a plugin file the server cannot take now is asked again', () => {
+  it('the server refused it unread twice, then answered: the page gets the file whole', async () => {
+    const t = await start()
+    let asked = 0
+    t.reads(() => ((asked += 1) <= 4 ? refusedUnread : part('export {}', null, 9)))
+    const answer = await t.get('/bridge/plugins/p/v1/a.js')
+    expect(answer.status).toBe(200)
+    expect(await answer.text()).toBe('export {}')
+  })
+
+  it('a later part that cannot be read now is asked again: the file still comes whole', async () => {
+    const t = await start()
+    let failed = false
+    t.reads(record => {
+      const { offset } = record.body as { offset: number }
+      if (offset === 0) return part('export const a', 14, 18)
+      if (!failed) {
+        failed = true
+        return answered('basis-unavailable')
+      }
+      return part(' = 1', null, 18)
+    })
+    const answer = await t.get('/bridge/plugins/p/v1/a.js')
+    expect(answer.status).toBe(200)
+    expect(await answer.text()).toBe('export const a = 1')
+  })
+
+  it('the server stays unable: 503 only once the asks run out', async () => {
+    const t = await start()
+    t.reads(() => answered('basis-unavailable'))
+    const got = await t.get('/bridge/plugins/p/v1/a.js')
+    expect(got.status).toBe(503)
+    expect(t.seen.length).toBe(5)
+  })
+
+  it('the rules ask again on their own policy when none is given', async () => {
+    const t = await start(undefined)
+    let asked = 0
+    t.reads(() => ((asked += 1) === 1 ? answered('basis-unavailable') : part('x', null, 1)))
+    const answer = await t.get('/bridge/plugins/p/v1/a.js')
+    expect(answer.status).toBe(200)
+    expect(asked).toBe(2)
+  })
+})
 
 describe('the path a page takes a file of a plugin from', () => {
   it('gives the file whole, read in parts with the login of the request, typed by its suffix and not to be sniffed', async () => {
@@ -238,20 +292,24 @@ describe('the path a page takes a file of a plugin from', () => {
   })
 
   it.each([
-    ['the server stops answering', () => answered('basis-unavailable')],
-    ['the file is no more there', () => answered('not-found', { reason: 'plugin' })],
-    ['the file changes its size', () => part('y'.repeat(8), null, 9)],
-  ] as const)('when after the first part %s, the body is broken off', async (_name, later) => {
-    const t = await start()
-    t.reads(record => {
-      const { offset } = record.body as { offset: number }
-      return offset === 0 ? part('x'.repeat(8), 8, 16) : later()
-    })
-    const got = await t.get('/bridge/plugins/p/v1/a.js')
-    expect(got.status).toBe(200)
-    await expect(got.text()).rejects.toThrow()
-    expect(t.seen.length).toBe(2)
-  })
+    // A part the server cannot give now is asked for again until the asks run out: 1 + 5.
+    ['the server stops answering', () => answered('basis-unavailable'), 6],
+    ['the file is no more there', () => answered('not-found', { reason: 'plugin' }), 2],
+    ['the file changes its size', () => part('y'.repeat(8), null, 9), 2],
+  ] as const)(
+    'when after the first part %s, the body is broken off',
+    async (_name, later, asks) => {
+      const t = await start()
+      t.reads(record => {
+        const { offset } = record.body as { offset: number }
+        return offset === 0 ? part('x'.repeat(8), 8, 16) : later()
+      })
+      const got = await t.get('/bridge/plugins/p/v1/a.js')
+      expect(got.status).toBe(200)
+      await expect(got.text()).rejects.toThrow()
+      expect(t.seen.length).toBe(asks)
+    },
+  )
 
   it('writes no line that carries the proof of the login, whatever it answers', async () => {
     const t = await start()
