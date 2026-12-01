@@ -1,6 +1,6 @@
 import { Hash } from 'node:crypto'
 import { afterEach, expect, it, vi } from 'vitest'
-import { judgeFixedModelRequest } from '@omne-harness/model-contract/provider'
+import { judgeFixedModelRequest, judgeModelMessage } from '@omne-harness/model-contract/provider'
 import { canonical, digest, modelRequestDigest, writeFingerprint } from '../src/testing/value.ts'
 import { request, unbox } from './memory-fixture.ts'
 
@@ -22,6 +22,32 @@ it('writes the text of a request the judge has judged once, for every digest it 
   expect(first).toBe(digest(fields(copied)))
   expect(alone).toBe(modelRequestDigest(copied))
   expect(canonical(judged)).toBe(canonical(copied))
+})
+
+it('writes the text of each judged message once, whatever later request it is in', () => {
+  const user = (id: string) => ({
+    id: `msg_${id.padEnd(22, '0')}`,
+    role: 'user',
+    blocks: [
+      { kind: 'text', id: `b-${id}`, visibility: { toHuman: true, toModel: true }, text: 'hello' },
+    ],
+  })
+  const old = [unbox(judgeModelMessage(user('u1'))), unbox(judgeModelMessage(user('u2')))]
+  const judged = unbox(judgeFixedModelRequest({ ...request, messages: old } as never))
+  const later = unbox(
+    judgeFixedModelRequest({
+      ...request,
+      messages: [...old, unbox(judgeModelMessage(user('u3')))],
+    } as never),
+  )
+  const reused = (later.messages as readonly object[]).slice(0, old.length)
+  expect(reused.every((message, at) => message === old[at])).toBe(true)
+  const read = vi.spyOn(Object, 'keys')
+  canonical(judged)
+  const text = canonical(later)
+  expect(read.mock.calls.filter(([of]) => old.includes(of as object))).toHaveLength(old.length)
+  expect(text).toBe(canonical(structuredClone(later)))
+  expect(modelRequestDigest(later)).toBe(modelRequestDigest(structuredClone(later)))
 })
 
 it('hashes a judged request once, and a write fingerprint names it by that digest', () => {
