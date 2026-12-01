@@ -11,7 +11,12 @@ import {
   ScheduleJsonValueSchema,
   type ScheduleFingerprint,
 } from './values.ts'
-import { ScheduleCreateRequestSchema, ScheduleCommandSchema } from './commands.ts'
+import {
+  ScheduleChangeSubscriptionRequestSchema,
+  ScheduleCommandSchema,
+  ScheduleCreateRequestSchema,
+  ScheduleSubscribeRequestSchema,
+} from './commands.ts'
 export const ScheduleOperationNameSchema = z.enum([
   'schedule.create',
   'schedule.update',
@@ -22,8 +27,13 @@ export const ScheduleOperationNameSchema = z.enum([
   'schedule.promote',
   'schedule.discard',
   'schedule.replace',
+  'schedule.subscribe',
+  'schedule.changeSubscription',
 ])
-const entityOperation = ScheduleOperationNameSchema.exclude(['schedule.create'])
+const entityOperation = ScheduleOperationNameSchema.exclude([
+  'schedule.create',
+  'schedule.subscribe',
+])
 const addressBase = {
   protocol: z.literal(SCHEDULE_PROTOCOL),
   operationKey: ScheduleOperationKeySchema,
@@ -31,7 +41,7 @@ const addressBase = {
 export const ScheduleOperationAddressSchema = z.union([
   z.strictObject({
     ...addressBase,
-    operation: z.literal('schedule.create'),
+    operation: z.enum(['schedule.create', 'schedule.subscribe']),
     aggregate: z.strictObject({ kind: z.literal('create') }),
   }),
   z.strictObject({
@@ -61,6 +71,16 @@ export const ScheduleOperationIntentInputSchema = z.discriminatedUnion('kind', [
     owner: ScheduleOwnerSchema,
     input: ScheduleCommandSchema,
   }),
+  z.strictObject({
+    kind: z.literal('subscribe'),
+    owner: ScheduleOwnerSchema,
+    input: ScheduleSubscribeRequestSchema,
+  }),
+  z.strictObject({
+    kind: z.literal('changeSubscription'),
+    owner: ScheduleOwnerSchema,
+    input: ScheduleChangeSubscriptionRequestSchema,
+  }),
 ])
 export type ScheduleOperationIntentInput = z.infer<typeof ScheduleOperationIntentInputSchema>
 export function createScheduleOperationIntent(input: ScheduleOperationIntentInput) {
@@ -68,13 +88,16 @@ export function createScheduleOperationIntent(input: ScheduleOperationIntentInpu
   const parsed = ScheduleOperationIntentInputSchema.parse(input)
   const { owner } = parsed
   const { meta } = parsed.input
-  if (parsed.kind === 'create') {
+  if (parsed.kind === 'create' || parsed.kind === 'subscribe') {
     const intent = {
       protocol: SCHEDULE_PROTOCOL,
-      operation: 'schedule.create',
+      operation: `schedule.${parsed.kind}` as const,
       owner,
       aggregateRef: null,
-      payload: { definition: parsed.input.definition, initial: parsed.input.initial },
+      payload:
+        parsed.kind === 'create'
+          ? { definition: parsed.input.definition, initial: parsed.input.initial }
+          : { feature: parsed.input.feature, parameters: parsed.input.parameters },
       expectedRevision: meta.expectedRevision,
     }
     return {
@@ -88,7 +111,9 @@ export function createScheduleOperationIntent(input: ScheduleOperationIntentInpu
     }
   }
   const { scheduleId, meta: _meta, ...payload } = parsed.input
-  const operation = entityOperation.parse(`schedule.${payload.action}`)
+  const operation = entityOperation.parse(
+    'action' in payload ? `schedule.${payload.action}` : 'schedule.changeSubscription',
+  )
   const intent = {
     protocol: SCHEDULE_PROTOCOL,
     operation,

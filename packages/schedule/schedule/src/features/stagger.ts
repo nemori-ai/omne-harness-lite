@@ -1,6 +1,10 @@
 import { createHash } from 'node:crypto'
 import { Temporal } from '@js-temporal/polyfill'
-import type { ScheduleCandidate, ScheduleInstant } from '@omne-harness/schedule-contract'
+import type {
+  ScheduleCandidate,
+  ScheduleInstant,
+  ScheduleSubscription,
+} from '@omne-harness/schedule-contract'
 
 /** The offset of one subscription in [0, window): SHA-256 of the feature, the schedule and the policy version, its first 8 bytes modulo the window. */
 export function staggerOffsetMs(
@@ -19,4 +23,18 @@ export function candidateDueAt(candidate: ScheduleCandidate, offsetMs: number): 
   return Temporal.Instant.from(candidate.scheduledAt)
     .add({ milliseconds: offsetMs })
     .toString({ fractionalSecondDigits: 3 }) as ScheduleInstant
+}
+
+/** A candidate of a schedule a subscription made, with its due time; with no offset its due time stays null. */
+export function withDueAt(
+  candidate: ScheduleCandidate,
+  subscription: ScheduleSubscription | null,
+): ScheduleCandidate {
+  const offset = subscription?.staggerOffsetMs ?? 0
+  return offset === 0 ? candidate : { ...candidate, dueAt: candidateDueAt(candidate, offset) }
+}
+
+/** When a slot is due: its due time when staggered, else its scheduled time. Its slot key stays the scheduled time. */
+export function dueOf(candidate: ScheduleCandidate): ScheduleInstant {
+  return candidate.dueAt ?? candidate.scheduledAt
 }

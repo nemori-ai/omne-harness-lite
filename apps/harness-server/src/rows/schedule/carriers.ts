@@ -1,8 +1,14 @@
 import { randomUUID } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
-import type { Scope } from '@omne-harness/dynamis'
+import { deployment, type Scope } from '@omne-harness/dynamis'
+import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import { tenantCodec } from '@omne-harness/legal-identity'
-import { carriersOf, needText, workPathOf } from '@omne-harness/schedule'
+import {
+  carriersOf,
+  needText,
+  workPathOf,
+  type ScheduleFeatureSource,
+} from '@omne-harness/schedule'
 import type {
   ScheduleCarrierNeed,
   ScheduleJobExecutor,
@@ -14,6 +20,7 @@ import {
   ScheduleCarriersService,
   ScheduleExecutorsService,
   ScheduleProgramsService,
+  scheduleFeaturesOn,
 } from '@omne-harness/schedule-cordis-contract/cordis'
 import { createProgramExecutor } from '@omne-harness/schedule-local'
 import { tenantScope } from '../../entry/tenant-scope.ts'
@@ -29,6 +36,25 @@ export function scheduleTenantScope(tenant: string): Scope {
   const parsed = tenantCodec.parse(tenant)
   if (!parsed.ok) throw new TypeError('the tenant of the Job is not a tenant')
   return tenantScope(parsed.value)
+}
+
+/** The system features an owner can subscribe to, read now: in the tenant's layer, or the deployment's for the system. */
+export function featureSource(ctx: Context): ScheduleFeatureSource {
+  const tree = ctx.get(dynamisKey) as DynamisService
+  const tenants = scheduleFeaturesOn(tree, scheduleTenantScope)
+  const system = scheduleFeaturesOn(tree, () => deployment)
+  const on = (owner: ScheduleOwner) =>
+    owner.kind === 'tenant' ? ([tenants, owner.tenantId] as const) : ([system, 'system'] as const)
+  return {
+    lookup(name, owner) {
+      const [read, key] = on(owner)
+      return read.lookup(name, key)
+    },
+    list(owner) {
+      const [read, key] = on(owner)
+      return read.list(key)
+    },
+  }
 }
 
 /** The three registration points, each provided on the row's context. */

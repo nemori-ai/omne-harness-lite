@@ -5,6 +5,7 @@ import {
   type ScheduleFeature,
   type ScheduleFeatureParameters,
   type ScheduleSubscription,
+  type ScheduleSubscriptionPlan,
   type ScheduleView,
 } from '@omne-harness/schedule-contract'
 import { staggerOffsetMs } from './stagger.ts'
@@ -21,12 +22,7 @@ export type SubscriptionRefusal = Extract<
 >
 export type SubscriptionDecision =
   | Readonly<{ kind: 'refused'; code: SubscriptionRefusal; message: string }>
-  | Readonly<{
-      kind: 'ready'
-      definition: ScheduleDefinition
-      /** The subscription the schedule keeps, once its identity is known. */
-      subscription(scheduleId: string): ScheduleSubscription
-    }>
+  | Readonly<{ kind: 'ready'; plan: ScheduleSubscriptionPlan }>
 
 const ENDED = new Set<ScheduleView['control']>(['stopped', 'exhausted', 'discarded', 'superseded'])
 const refused = (code: SubscriptionRefusal, message: string): SubscriptionDecision => ({
@@ -54,7 +50,7 @@ function made(
   feature: ScheduleFeature,
   parameters: ScheduleFeatureParameters,
   label: string,
-  offsetOf: (scheduleId: string) => number,
+  kept: ScheduleSubscription | null,
 ): SubscriptionDecision {
   let definition: ScheduleDefinition
   try {
@@ -64,18 +60,28 @@ function made(
   } catch {
     return refused('feature_unavailable', 'The template failed')
   }
-  const { name, version, policyVersion } = feature
+  const subscription = {
+    feature: feature.name,
+    featureVersion: feature.version,
+    parameters,
+    staggerOffsetMs: kept?.staggerOffsetMs ?? null,
+    policyVersion: kept?.policyVersion ?? feature.policyVersion,
+  }
   return {
     kind: 'ready',
-    definition,
-    subscription: scheduleId => ({
-      feature: name,
-      featureVersion: version,
-      parameters,
-      staggerOffsetMs: offsetOf(scheduleId),
-      policyVersion,
-    }),
+    plan: { definition, subscription, staggerWindowMs: feature.staggerWindowMs },
   }
+}
+
+/** The subscription a schedule keeps: a plan's offset, or the one computed from the schedule's identity. */
+export function plannedSubscription(
+  plan: ScheduleSubscriptionPlan,
+  scheduleId: string,
+): ScheduleSubscription {
+  const { feature, policyVersion, staggerOffsetMs: kept } = plan.subscription
+  const windowMs = plan.staggerWindowMs
+  const offset = kept ?? staggerOffsetMs({ feature, scheduleId, policyVersion, windowMs })
+  return { ...plan.subscription, staggerOffsetMs: offset }
 }
 
 /** Subscribing an owner: the feature on the point, controllable, parameters as declared, no live subscription of the owner to it. */
@@ -95,18 +101,10 @@ export function decideSubscribe(
     view => view.subscription?.feature === feature.name && !ENDED.has(view.control),
   )
   if (live) return refused('already_subscribed', 'The owner is subscribed to the feature')
-  const windowMs = feature.staggerWindowMs
-  return made(feature, parameters, feature.title, scheduleId =>
-    staggerOffsetMs({
-      feature: feature.name,
-      scheduleId,
-      policyVersion: feature.policyVersion,
-      windowMs,
-    }),
-  )
+  return made(feature, parameters, feature.title, null)
 }
 
-/** Changing the parameters of a subscription: one definition revision of its schedule, by the version it was made with. */
+/** Changing the parameters of a subscription: its schedule is replaced, by the version it was made with; the offset stays. */
 export function decideSubscriptionChange(
   input: Readonly<{
     view: ScheduleView
@@ -122,8 +120,5 @@ export function decideSubscriptionChange(
     return refused('feature_unavailable', 'The version it was made with is not on the point')
   const parameters = featureParameters(feature, input.parameters)
   if (parameters === null) return refused('invalid_parameters', 'Parameters do not match')
-  const decision = made(feature, parameters, view.definition.label, () => kept.staggerOffsetMs)
-  if (decision.kind === 'refused') return decision
-  const { policyVersion } = kept
-  return { ...decision, subscription: id => ({ ...decision.subscription(id), policyVersion }) }
+  return made(feature, parameters, view.definition.label, kept)
 }

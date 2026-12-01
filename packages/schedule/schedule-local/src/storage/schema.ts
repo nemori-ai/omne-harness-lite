@@ -19,6 +19,9 @@ import {
   ScheduleRevisionViewSchema,
   ScheduleStandingSchema,
   ScheduleViewSchema,
+  ScheduleSubscribeRequestSchema,
+  ScheduleChangeSubscriptionRequestSchema,
+  ScheduleSubscriptionPlanSchema,
 } from '@omne-harness/schedule-contract'
 import { createScheduleDefinitionRef } from '@omne-harness/schedule'
 
@@ -83,9 +86,30 @@ export const revisionSchema = z.strictObject({
   beforeRecordRef: ref.nullable(),
   afterRecordRef: ref,
 })
+const subscriptionSchema = z
+  .strictObject({
+    asked: z.discriminatedUnion('kind', [
+      z.strictObject({ kind: z.literal('subscribe'), input: ScheduleSubscribeRequestSchema }),
+      z.strictObject({
+        kind: z.literal('changeSubscription'),
+        input: ScheduleChangeSubscriptionRequestSchema,
+      }),
+    ]),
+    plan: ScheduleSubscriptionPlanSchema,
+  })
+  .nullable()
+  .default(null)
 const requestSchema = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('create'), input: ScheduleCreateRequestSchema }),
-  z.strictObject({ kind: z.literal('execute'), input: ScheduleCommandSchema }),
+  z.strictObject({
+    kind: z.literal('create'),
+    input: ScheduleCreateRequestSchema,
+    subscription: subscriptionSchema,
+  }),
+  z.strictObject({
+    kind: z.literal('execute'),
+    input: ScheduleCommandSchema,
+    subscription: subscriptionSchema,
+  }),
 ])
 const accessSchema = z.strictObject({
   authority: z.strictObject({

@@ -7,7 +7,12 @@ import {
   type ScheduleSubscription,
 } from '@omne-harness/schedule-contract'
 import { describe, expect, it } from 'vitest'
-import { decideSubscribe, decideSubscriptionChange, staggerOffsetMs } from '../../src/index.ts'
+import {
+  decideSubscribe,
+  decideSubscriptionChange,
+  plannedSubscription,
+  staggerOffsetMs,
+} from '../../src/index.ts'
 import { definition, record } from '../management/fixtures.ts'
 
 const info = ScheduleFeatureInfoSchema.parse({
@@ -57,7 +62,7 @@ const subscribe = (
 const outcome = (decision: ReturnType<typeof decideSubscribe>) =>
   decision.kind === 'refused'
     ? decision.code
-    : { definition: decision.definition, subscription: decision.subscription(id) }
+    : { definition: decision.plan.definition, subscription: plannedSubscription(decision.plan, id) }
 const withBody = (body: string) => ({
   ...definition,
   label: 'Daily tea',

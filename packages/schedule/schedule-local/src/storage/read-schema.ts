@@ -35,6 +35,12 @@ export const readRequestSchema = z.discriminatedUnion('kind', [
     request: ScheduleRevisionsRequestSchema,
   }),
   z.strictObject({
+    kind: z.literal('subscribed'),
+    scope: storageScopeSchema,
+    owner: ScheduleOwnerSchema,
+    feature: z.string().min(1),
+  }),
+  z.strictObject({
     kind: z.literal('operation'),
     scope: storageScopeSchema,
     recovery: recoveryScopeSchema,

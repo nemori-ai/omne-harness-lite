@@ -37,6 +37,7 @@ export function localOptions(world: World): ScheduleLocalOptions {
         observe: async () => ({ kind: 'ok', value: readAccess(world.context) }),
         confirm: async () => ({ kind: 'ok', value: readAccess(world.context) }),
       },
+      features: world.dependencies.features,
       limits: {
         timeoutMs: 10000,
         maxDependencyCalls: 1000,
