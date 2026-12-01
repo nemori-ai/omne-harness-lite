@@ -16,6 +16,7 @@ import {
   FOLD_RANK,
   FoldedChoice,
   HeadingChoice,
+  useHeadingOpening,
   useHeadingRead,
   useSaidOnce,
 } from './heading-fold.tsx'
@@ -50,6 +51,7 @@ export function PermissionModeAction({ store, tenant, session }: Props) {
   const view = useSyncExternalStore(subscribe, () => store.read(tenant, session))
   const [said, say] = useState<string | null>(null)
   useSaidOnce(said, say)
+  const opening = useHeadingOpening(FOLD_RANK.mode)
   if (view.kind === 'unread') return null
   if (view.kind === 'unreadable') {
     const reason = `权限处理读不到：${view.reason}`
@@ -108,6 +110,7 @@ export function PermissionModeAction({ store, tenant, session }: Props) {
           shown={MODE_LABELS[view.mode]}
           options={OPTIONS}
           onPick={value => change(value, tell)}
+          opened={opening}
         />
       )}
     />

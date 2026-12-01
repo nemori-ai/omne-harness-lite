@@ -40,7 +40,7 @@ export type Creating =
       confirming: boolean
       notice: Notice
     }>
-  | Readonly<{ kind: 'done'; text: string }>
+  | Readonly<{ kind: 'done'; text: string; name: string }>
   | Readonly<{ kind: 'refused'; notice: Notice }>
 
 export type CreationEvent =
@@ -168,7 +168,7 @@ function settle(
         : existed
           ? `已成为 ${name} 的新版本。`
           : `已新建 ${name}。`
-      return { creating: { kind: 'done', text }, effects: [], reread: true }
+      return { creating: { kind: 'done', text, name }, effects: [], reread: true }
     }
     case 'invalid':
       return same({ kind: 'refused', notice: invalidNotice(answer.body) })

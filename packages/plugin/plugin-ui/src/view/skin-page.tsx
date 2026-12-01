@@ -14,6 +14,7 @@ import { ACTION_TOKENS, RESERVED_TOKENS, type DrawnAt } from '@omne-harness/shel
 import {
   useCallback,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -258,13 +259,23 @@ type ListProps = Readonly<{
 function SkinList({ entries, worn, nowOf, nears, wear, list, open }: ListProps): JSX.Element {
   const choice = worn?.choice ?? { kind: 'none' }
   const chosen = (name: string): boolean => choice.kind === 'named' && choice.name === name
+  const builtIn = useId()
   const rows = (
     <ul ref={list} className="plugin-skin-list" aria-label={SKIN_TITLE}>
       {wear !== undefined && (
         <li className="plugin-skin">
-          <RadioGroupItem value={BUILTIN} aria-label="自带的样子" />
-          <span className="plugin-skin-builtin">自带的样子</span>
-          {worn?.worn === undefined && <StatusPill tone="neutral">在用</StatusPill>}
+          <RadioGroupItem id={builtIn} value={BUILTIN} aria-label="自带的样子" />
+          <label htmlFor={builtIn} className="list-reading-row">
+            <span className="list-reading-row-mark" aria-hidden="true" />
+            <span className="list-reading-row-body">
+              <span className="list-reading-row-title">自带的样子</span>
+            </span>
+            {worn?.worn === undefined && (
+              <span className="list-reading-row-time">
+                <StatusPill tone="neutral">在用</StatusPill>
+              </span>
+            )}
+          </label>
         </li>
       )}
       {rowsOf(entries, nowOf).map(({ name, entry }) => {
@@ -297,6 +308,7 @@ function SkinList({ entries, worn, nowOf, nears, wear, list, open }: ListProps):
             ) : (
               <ListReadingRow
                 data-plugin-row={name}
+                data-asset-row={name}
                 title={title}
                 facts={facts}
                 {...(marks.length > 0 && {

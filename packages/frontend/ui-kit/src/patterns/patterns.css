@@ -666,6 +666,9 @@
   overflow-y: auto;
   padding: var(--omne-space-inline) 0;
 }
+.omne-palette-list > .empty-state {
+  padding-inline: var(--omne-row-padding);
+}
 .omne-palette-group {
   margin-top: var(--omne-space-inline);
   padding: 0 var(--omne-row-padding);

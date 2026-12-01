@@ -957,3 +957,26 @@ it('头部跟着会话的修订号重读：谁改的都一样，观察到新的�
     after: ['shop', '模型：claude-y推理强度：默认', '跳过询问'],
   })
 })
+
+it('权限处理收进「更多」时按 ⌘⇧P：「更多」打开，直接展开权限处理，焦点在已勾的那一项', async () => {
+  layOut(560)
+  const fake = createFakeClient()
+  const { shell } = await mountLong(fake)
+  ;(await fake.next('read-model-selection')).answer({
+    outcome: 'succeeded',
+    body: { model: 'test/reasoner', revision: '1' },
+  })
+  ;(await fake.next('read-permission-mode')).answer({
+    outcome: 'succeeded',
+    body: { mode: 'bypass-permissions', revision: '1' },
+  })
+  await settle()
+  const pick = shell.items('actions').find(action => action.id === 'session.pick-permission')!
+  expect(pick.available()).toBe(true)
+  fireEvent.keyDown(document, { key: 'P', metaKey: true, shiftKey: true })
+  act(() => void pick.run())
+  const modes = await screen.findByRole('menu', { name: /^权限处理/ }, { timeout: 5000 })
+  const checked = within(modes).getByRole('menuitemradio', { name: /跳过询问/ })
+  expect(checked.getAttribute('aria-checked')).toBe('true')
+  await vi.waitFor(() => expect(document.activeElement).toBe(checked))
+})

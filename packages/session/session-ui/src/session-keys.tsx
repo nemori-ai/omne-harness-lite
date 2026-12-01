@@ -11,6 +11,7 @@ import type { ShellService } from '@omne-harness/shell-contract/cordis'
 import type { ReactNode } from 'react'
 import { CallControls, type CallSaid } from './model/call-controls.ts'
 import { ComposerHandles, composerOf, type SendWay } from './model/composer-handles.ts'
+import { createModelChoiceAsk, PermissionChoiceAskContext } from './model/model-choice-ask.ts'
 import { sessionActions, type SessionActionDeps } from './model/session-actions.ts'
 import type { SessionWorkspaces } from './model/session-workspaces.ts'
 import { CallControlContext, type CallControlSlot } from './view/block-slot.ts'
@@ -30,6 +31,7 @@ export function sessionKeys(
   client: ClientOf<SessionProtocol>,
   pages: SessionActionDeps['pages'],
 ) {
+  const permission = createModelChoiceAsk()
   const handles = new ComposerHandles()
   const scope = (): string | undefined => shell.scope.get()
   const driver = () => {
@@ -44,6 +46,7 @@ export function sessionKeys(
     calls: controls,
     show: page => shell.navigate(page),
     pages,
+    permission,
   })
   const keymap = () => keymapOf(shell.items('actions'), shell.keyChanges(), MAC)
   const composer: ComposerKeys = {
@@ -72,7 +75,11 @@ export function sessionKeys(
   const calls: CallControlSlot = { background: onCall('background'), stop: onCall('stop') }
   const around = (page: ReactNode): ReactNode => (
     <ComposerKeysContext.Provider value={composer}>
-      <CallControlContext.Provider value={calls}>{page}</CallControlContext.Provider>
+      <CallControlContext.Provider value={calls}>
+        <PermissionChoiceAskContext.Provider value={permission}>
+          {page}
+        </PermissionChoiceAskContext.Provider>
+      </CallControlContext.Provider>
     </ComposerKeysContext.Provider>
   )
   for (const action of actions) shell.contribute('actions', action)

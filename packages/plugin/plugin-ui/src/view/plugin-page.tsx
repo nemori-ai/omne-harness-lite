@@ -146,6 +146,7 @@ function PluginBody({ view, declared, pointAt, go, data }: BodyProps): JSX.Eleme
                 <li key={row.name}>
                   <ListReadingRow
                     data-plugin-row={row.name}
+                    data-asset-row={row.name}
                     title={row.summary?.title ?? row.name}
                     {...(row.summary !== null && { facts: row.summary.description })}
                     {...(!row.enabled && {

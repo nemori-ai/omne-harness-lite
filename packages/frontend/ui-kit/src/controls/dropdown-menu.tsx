@@ -290,19 +290,32 @@ function DropdownMenuSubTrigger({
 function DropdownMenuSubContent({
   ref,
   className,
+  children,
+  onFocus,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.SubContent>) {
   const presenceRef = usePresenceInert(ref)
+  const focusChecked = (event: React.FocusEvent<HTMLDivElement>): void => {
+    onFocus?.(event)
+    if (event.defaultPrevented || event.target !== event.currentTarget) return
+    const item = keyedItem(event.currentTarget, 'keys')
+    if (item === null) return
+    event.preventDefault()
+    item.focus({ preventScroll: true })
+  }
   return (
     <DropdownMenuPrimitive.SubContent
       ref={presenceRef}
       data-slot="dropdown-menu-sub-content"
+      onFocus={focusChecked}
       className={cn(
         'z-(--omne-layer-menu) min-w-[8rem] origin-(--radix-dropdown-menu-content-transform-origin) overflow-hidden bg-surface-overlay p-1 text-ink-primary',
         className,
       )}
       {...props}
-    />
+    >
+      <GlideMenu>{children}</GlideMenu>
+    </DropdownMenuPrimitive.SubContent>
   )
 }
 

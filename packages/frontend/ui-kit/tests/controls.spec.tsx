@@ -12,6 +12,9 @@ import {
   DropdownMenuItem,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
   Field,
   Input,
@@ -477,6 +480,40 @@ it('DropdownMenu opened by Enter, Space or ↓ puts the focus on the checked ite
     await vi.waitFor(() => expect(document.activeElement).toBe(chosen))
     cleanup()
   }
+})
+
+it('a submenu opened by the keys puts the focus on its checked item', async () => {
+  render(
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button type="button">更多</button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent>
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger>权限处理</DropdownMenuSubTrigger>
+          <DropdownMenuSubContent>
+            <DropdownMenuRadioGroup value="bypass">
+              <DropdownMenuRadioItem value="never">需要时拒绝</DropdownMenuRadioItem>
+              <DropdownMenuRadioItem value="ask">需要时问我</DropdownMenuRadioItem>
+              <DropdownMenuRadioItem value="bypass">跳过询问</DropdownMenuRadioItem>
+            </DropdownMenuRadioGroup>
+          </DropdownMenuSubContent>
+        </DropdownMenuSub>
+      </DropdownMenuContent>
+    </DropdownMenu>,
+  )
+  const trigger = screen.getByRole('button', { name: '更多' })
+  trigger.focus()
+  fireEvent.keyDown(trigger, { key: 'Enter' })
+  const sub = await screen.findByRole('menuitem', { name: '权限处理' })
+  await vi.waitFor(() => expect(document.activeElement).toBe(sub))
+  fireEvent.keyDown(sub, { key: 'ArrowRight' })
+  const chosen = await screen.findByRole('menuitemradio', { name: '跳过询问' })
+  await vi.waitFor(() => expect(document.activeElement).toBe(chosen))
+  const own = document.querySelector<HTMLElement>(
+    '[data-slot="dropdown-menu-sub-content"] [data-glide-highlight=""]',
+  )
+  expect(own?.style.opacity).toBe('1')
 })
 
 it('DropdownMenu opened by ↑ puts the focus on the last item', async () => {

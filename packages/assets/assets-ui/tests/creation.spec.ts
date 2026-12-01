@@ -65,13 +65,13 @@ describe('the creation slot', () => {
     [
       'succeeded, new',
       { outcome: 'succeeded', body: { version: 'v', holding: 'h', changed: true } },
-      { kind: 'done', text: '已新建 notes。' },
+      { kind: 'done', text: '已新建 notes。', name: 'notes' },
       true,
     ],
     [
       'succeeded, the same content',
       { outcome: 'succeeded', body: { version: 'v', holding: 'h', changed: false } },
-      { kind: 'done', text: 'notes 的内容和现在的这一版相同，没有变化。' },
+      { kind: 'done', text: 'notes 的内容和现在的这一版相同，没有变化。', name: 'notes' },
       true,
     ],
     [
@@ -164,6 +164,7 @@ describe('the creation slot', () => {
     expect(stepCreation(sent, succeeded, nothingListed).creating).toEqual({
       kind: 'done',
       text: '已成为 notes 的新版本。',
+      name: 'notes',
     })
   })
 
@@ -171,6 +172,7 @@ describe('the creation slot', () => {
     expect(stepCreation(sending(), succeeded, listedNotes).creating).toEqual({
       kind: 'done',
       text: '已新建 notes。',
+      name: 'notes',
     })
   })
 
@@ -202,7 +204,7 @@ describe('the creation slot', () => {
     [
       'the original outcome',
       { outcome: 'succeeded', body: { version: 'v', holding: 'h', changed: true } },
-      { kind: 'done', text: '已新建 notes。' },
+      { kind: 'done', text: '已新建 notes。', name: 'notes' },
     ],
     [
       'not committed',

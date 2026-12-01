@@ -18,7 +18,6 @@ import {
   TableBody,
   TableCell,
   TableHead,
-  TableHeader,
   TableRow,
   UndoIcon,
   ValuePill,
@@ -36,12 +35,15 @@ type KeysNow = Readonly<{
   subscribe(listener: () => void): () => void
 }>
 
-const GROUPS: readonly (readonly [string, (action: ActionItem) => boolean])[] = [
-  ['系统命令', action => action.kind === 'command' && action.group === '系统命令'],
-  ['提示词命令', action => action.kind === 'command' && action.group === '提示词命令'],
+const UNLISTED = '打开一段会话才列得出：这一组的命令随会话而定'
+
+const GROUPS: readonly (readonly [string, (action: ActionItem) => boolean, string?])[] = [
+  ['系统命令', action => action.kind === 'command' && action.group === '系统命令', UNLISTED],
+  ['提示词命令', action => action.kind === 'command' && action.group === '提示词命令', UNLISTED],
   ['控制', action => action.kind === 'control'],
   ['界面动作', action => action.kind === 'ui'],
 ]
+const BLOCK_ABOVE = { paddingTop: 'var(--omne-space-block)' } as const
 
 const slashOf = (action: ActionItem): string =>
   action.slash ?? `/${action.id.slice(action.id.lastIndexOf('.') + 1)}`
@@ -300,47 +302,54 @@ export function KeysPage({
         }
       />
       <Notices asking={asking} told={told} dismiss={dismiss} />
-      {GROUPS.map(([group, belongs]) => {
-        const members = all.filter(belongs)
-        if (members.length === 0) return null
-        return (
-          <section key={group} aria-label={group}>
-            <h2 className="omne-section-title">{group}</h2>
-            <Table>
-              <TableHeader>
+      <Table>
+        {GROUPS.map(([group, belongs, unlisted], at) => {
+          const members = all.filter(belongs)
+          if (members.length === 0 && unlisted === undefined) return null
+          return (
+            <TableBody key={group} aria-label={group}>
+              <tr>
+                <td colSpan={5} style={at === 0 ? undefined : BLOCK_ABOVE}>
+                  <h2 className="omne-section-title">{group}</h2>
+                </td>
+              </tr>
+              <TableRow>
+                <TableHead>命令</TableHead>
+                <TableHead>做什么</TableHead>
+                <TableHead>键</TableHead>
+                <TableHead>状态</TableHead>
+                <TableHead aria-label="改键" />
+              </TableRow>
+              {members.length === 0 ? (
                 <TableRow>
-                  <TableHead>命令</TableHead>
-                  <TableHead>做什么</TableHead>
-                  <TableHead>键</TableHead>
-                  <TableHead>状态</TableHead>
-                  <TableHead aria-label="改键" />
+                  <TableCell colSpan={5} className="text-ink-muted">
+                    {unlisted}
+                  </TableCell>
                 </TableRow>
-              </TableHeader>
-              <TableBody>
-                {members.map(action => (
-                  <Fragment key={action.id}>
-                    <ActionRow
-                      action={action}
-                      keyed={keyOf(action.id)}
-                      changed={Object.hasOwn(changes, action.id)}
-                      waiting={asking.kind === 'key' && asking.action.id === action.id}
-                      mac={mac}
-                      onRebind={() => {
-                        setTold({ kind: 'none' })
-                        setAsking({ kind: 'key', action })
-                      }}
-                      onReset={() => reset(action.id)}
-                    />
-                    {told.kind === 'refused' && told.action === action.id ? (
-                      <Refusal told={told} dismiss={dismiss} />
-                    ) : null}
-                  </Fragment>
-                ))}
-              </TableBody>
-            </Table>
-          </section>
-        )
-      })}
+              ) : null}
+              {members.map(action => (
+                <Fragment key={action.id}>
+                  <ActionRow
+                    action={action}
+                    keyed={keyOf(action.id)}
+                    changed={Object.hasOwn(changes, action.id)}
+                    waiting={asking.kind === 'key' && asking.action.id === action.id}
+                    mac={mac}
+                    onRebind={() => {
+                      setTold({ kind: 'none' })
+                      setAsking({ kind: 'key', action })
+                    }}
+                    onReset={() => reset(action.id)}
+                  />
+                  {told.kind === 'refused' && told.action === action.id ? (
+                    <Refusal told={told} dismiss={dismiss} />
+                  ) : null}
+                </Fragment>
+              ))}
+            </TableBody>
+          )
+        })}
+      </Table>
     </PageColumn>
   )
 }
