@@ -1,5 +1,6 @@
+import { Hash } from 'node:crypto'
 import { Context, Service } from '@deepseek-ai/cordis'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { judgeMessage } from '@omne-harness/message'
 import type {
   Access,
@@ -39,6 +40,7 @@ import {
   createSessionHistorySource,
   type SessionHistorySourceInput,
 } from '../src/cordis/history-source.ts'
+import { canonical, keep } from '../src/testing/canonical.ts'
 import {
   invocation,
   m0Checkpoint,
@@ -827,6 +829,26 @@ describe('the narrow adoption source reads the a part of the session', () => {
       expect(answer.value[field as keyof typeof answer.value], field).toEqual(value)
   })
 
+  it('decodes a kept record and hashes its coverage once, however often it is read', async () => {
+    const { w, target, source } = await adoptedWorld()
+    const { saved } = savedOf(target, '1', '1')
+    const record = keep(saved.record)
+    w.provider.state.saved = { ...saved, record }
+    const first = await source()
+    if (first.kind !== 'value' || first.value === null) throw new Error(JSON.stringify(first))
+    const text = canonical(first.value.coverage)
+    const keys = vi.spyOn(Object, 'keys')
+    const update = vi.spyOn(Hash.prototype, 'update')
+    const again = await source()
+    const decoded = keys.mock.calls.filter(([of]) => of === record)
+    const hashed = update.mock.calls.filter(([of]) => of === text)
+    keys.mockRestore()
+    update.mockRestore()
+    expect(again).toEqual(first)
+    expect(decoded).toHaveLength(0)
+    expect(hashed).toHaveLength(0)
+  })
+
   it('completes the prefix a request was built on with the call it was sent as and its fixed evidence', async () => {
     const { w, target, source } = await adoptedWorld()
     const prefix = samplePrefix(target)
@@ -941,12 +963,14 @@ describe('the narrow adoption source reads the a part of the session', () => {
     })
     w.provider.state.saved = { ...saved, coverage: null }
     expect(await source()).toMatchObject({ kind: 'invalid', reason: 'source-evidence-conflict' })
-    w.provider.state.saved = { ...saved, record: { schema: 'other/1' } }
-    expect(await source()).toEqual({
-      kind: 'invalid',
-      field: 'adopted',
-      reason: 'unsupported-format',
-    })
+    for (const record of [{ schema: 'other/1' }, null, 42]) {
+      w.provider.state.saved = { ...saved, record }
+      expect(await source()).toEqual({
+        kind: 'invalid',
+        field: 'adopted',
+        reason: 'unsupported-format',
+      })
+    }
   })
 
   it('the coverage evidence that the real agent-context mints for a ready preparation passes the check', async () => {
