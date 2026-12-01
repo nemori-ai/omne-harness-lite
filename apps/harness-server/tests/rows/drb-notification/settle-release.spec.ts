@@ -24,7 +24,7 @@ function settlingKind(): Readonly<{ kind: ResourceKind; asked: () => number }> {
     availability: async () => ({ state: 'ready' }),
     operations: async () => ({ state: 'supported', value: [] }),
     changes: async () => ({ state: 'unsupported', reason: 'not in this test' }),
-    contributes: async () => null,
+    contributes: async () => ({ roots: [], layer: [] }),
     settle: async () => {
       asked += 1
       return asked === 1

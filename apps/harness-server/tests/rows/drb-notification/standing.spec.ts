@@ -110,7 +110,7 @@ describe('收尾没收完 as a standing item of DRB', () => {
   it('the block holds what DRB has not settled, empties once it is settled, and is not known while DRB cannot be read or is not there', async () => {
     const { state, store, services } = drbWorld()
     const there: { services: DrbServices | undefined } = { services }
-    const [block] = unsettledContribution(() => there.services).blocks
+    const block = unsettledContribution(() => there.services).blocks?.[0]
     if (!legal.ok || block === undefined) throw new Error('no block')
     const supply = () => block.supply({ tenant: legal.value } as never)
     const empty = await supply()
