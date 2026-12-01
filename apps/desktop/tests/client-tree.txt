@@ -224,6 +224,8 @@ system
       notification.object-picker  [keyed-one]
         agent.posts
           notification-ui#1  [effective]
+        drb.drbs
+          drb-ui#1  [effective]
         schedule.jobs
           schedule-ui#1  [effective]
         schedule.reminders
