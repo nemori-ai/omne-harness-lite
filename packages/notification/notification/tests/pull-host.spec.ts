@@ -2,6 +2,11 @@ import { describe, expect, it } from 'vitest'
 import {
   SOURCE_DOWN_TYPE,
   instantSchema,
+  eventTypeNameSchema,
+  sourceNameSchema,
+  type Instant,
+  type SourceDeclaration,
+  type TenantId,
   type NotificationDemand,
   type NotificationSending,
   type PullInput,
@@ -14,7 +19,7 @@ import {
   PULL_FAILURE_LIMIT,
   PULL_FLOOR_MS,
 } from '@omne-harness/notification'
-import { agent, declaration, source, world } from './world.ts'
+import { agent, declaration, declared, source, world } from './world.ts'
 
 const EVERY = 60_000
 const PRINCIPAL = { kind: 'test-principal' }
@@ -245,5 +250,124 @@ describe('the host of the pulls', () => {
     release()
     await first
     expect([s.calls.length, second]).toEqual([1, null])
+  })
+})
+
+describe('the host of the pulls: what the look answers and which pulls it makes', () => {
+  const nameA = sourceNameSchema.parse('demo.alpha')
+  const nameB = sourceNameSchema.parse('demo.beta')
+  type Wanted = Readonly<{ wanted: readonly string[]; changesAt: Instant | null }>
+
+  function rig(
+    answer: (name: string) => Wanted = () => ({ wanted: ['changed'], changesAt: null }),
+  ) {
+    const w = world()
+    const pulled: string[] = []
+    const asked: (readonly string[])[] = []
+    const make = (name: typeof nameA, types = [declared()]): SourceDeclaration => ({
+      ...declaration(...types),
+      name,
+      pullEveryMs: EVERY,
+      pull: async (input: PullInput) => {
+        pulled.push(`${input.tenant}:${name}`)
+        return { events: [], cursor: 'c' }
+      },
+    })
+    const wanted = (async (_tenant: TenantId, name: string, events: readonly string[]) => {
+      asked.push(events)
+      return answer(name)
+    }) as unknown as NotificationDemand['wanted']
+    const host = (
+      sources: readonly SourceDeclaration[],
+      sending: Pick<NotificationSending, 'send'> = w.sending,
+    ) =>
+      createPullHost({
+        sources: () => sources,
+        demand: { wanted },
+        store: w.store,
+        sending,
+        clock: w.clock,
+        principal: PRINCIPAL,
+        timeoutMs: 20,
+      })
+    const at = (ms: number): Instant =>
+      instantSchema.parse(new Date(Date.parse(w.clock.now()) + ms).toISOString())
+    const place = async (name: typeof nameA, nextAt: Instant | null) => {
+      await w.store.setPullState(w.ctx.tenant, { state: state({ source: name, nextAt }) })
+    }
+    return { w, pulled, asked, make, host, at, place }
+  }
+
+  it('answers the earliest of the next pulls and the change of the demand, and null when none waits', async () => {
+    const cases: [number, number, number | null, number | null][] = [
+      [200_000, 400_000, 300_000, 200_000],
+      [400_000, 200_000, 300_000, 200_000],
+      [400_000, 300_000, 100_000, 100_000],
+      [400_000, 300_000, null, 300_000],
+    ]
+    const got: (Instant | null)[] = []
+    for (const [aMs, bMs, change] of cases) {
+      const r = rig(() => ({
+        wanted: ['changed'],
+        changesAt: change === null ? null : r.at(change),
+      }))
+      await r.place(nameA, r.at(aMs))
+      await r.place(nameB, r.at(bMs))
+      got.push(await r.host([r.make(nameA), r.make(nameB)]).look(r.w.ctx.tenant))
+      expect(r.pulled).toEqual([])
+    }
+    const none = rig(() => ({ wanted: [], changesAt: null }))
+    const nothing = await none.host([none.make(nameA), none.make(nameB)]).look(none.w.ctx.tenant)
+    const fresh = rig(() => ({ wanted: ['changed'], changesAt: null }))
+    fresh.w.clock.advance(0)
+    expect([
+      got.map(at => (at === null ? null : Date.parse(at) - Date.parse(fresh.w.clock.now()))),
+      nothing,
+    ]).toEqual([[200_000, 200_000, 100_000, 300_000], null])
+  })
+
+  it('asks the demand only about the one-off types: a person who holds only 信源断了 does not make a pull', async () => {
+    const down = declared({
+      name: eventTypeNameSchema.parse(SOURCE_DOWN_TYPE),
+      kind: { kind: 'standing', binding: 'b' },
+    } as never)
+    const r = rig(() => ({ wanted: [SOURCE_DOWN_TYPE], changesAt: null }))
+    const host = r.host([r.make(nameA, [declared(), down])])
+    await host.look(r.w.ctx.tenant)
+    expect([r.asked, r.pulled]).toEqual([[['changed']], [`${r.w.ctx.tenant}:${nameA}`]])
+  })
+
+  it('pulls every due source of a tenant once, and one source of two tenants once each', async () => {
+    const r = rig()
+    const both = r.host([r.make(nameA), r.make(nameB)])
+    await both.look(r.w.ctx.tenant)
+    const one = rig()
+    const single = one.host([one.make(nameA)])
+    await Promise.all([single.look('t1' as TenantId), single.look('t2' as TenantId)])
+    expect([r.pulled.sort(), one.pulled.sort()]).toEqual([
+      [`t1:${nameA}`, `t1:${nameB}`],
+      [`t1:${nameA}`, `t2:${nameA}`],
+    ])
+  })
+
+  it('stops the batch at the event whose sending throws, with the cursor untouched', async () => {
+    const r = rig()
+    let sent = 0
+    const throwing = {
+      send: async () => {
+        sent += 1
+        throw new Error('boom')
+      },
+    }
+    const a: SourceDeclaration = {
+      ...r.make(nameA),
+      pull: async () => ({ events: [event('e1'), event('e2'), event('e3')], cursor: 'c9' }),
+    }
+    await r.host([a], throwing).look(r.w.ctx.tenant)
+    const read = await r.w.store.pullStates(r.w.ctx.tenant)
+    expect([sent, read.kind === 'read' ? read.value : read]).toEqual([
+      1,
+      [state({ source: nameA, cursor: null, nextAt: r.at(EVERY) })],
+    ])
   })
 })
