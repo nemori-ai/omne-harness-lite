@@ -256,6 +256,16 @@ export function runStartOf(entries: readonly HistoryEntry[], run: string): strin
   return started?.entryId ?? null
 }
 
+/** The run of the last entry a run started at, among the entries read; null when none is among them. */
+export function lastStartedRun(entries: readonly HistoryEntry[]): string | null {
+  for (let index = entries.length - 1; index >= 0; index -= 1) {
+    const entry = entries[index]
+    if (entry?.kind === 'run.started' && isRecord(entry.payload))
+      return textOf(entry.payload['run']) ?? null
+  }
+  return null
+}
+
 export function lastTerminalFailed(content: Content): boolean {
   const last = content.entries.findLast(entry => entry.kind === 'run.terminal')
   return last !== undefined && terminalOf(last)?.outcome === 'failed'

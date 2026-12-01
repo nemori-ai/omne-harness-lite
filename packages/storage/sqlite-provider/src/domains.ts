@@ -6,6 +6,7 @@ import type { ReportLatch } from './close.ts'
 import type { SqliteStorageConfig } from './config.ts'
 import type { Durability } from './durability.ts'
 import type { OpenReply, RegistrationSpec, WalState } from './worker/protocol.ts'
+import type { StatementDelta } from './worker/statements.ts'
 import { WriterClient } from './writer-client.ts'
 
 export type Lifecycle = { closing: boolean }
@@ -19,6 +20,7 @@ export type CloseHooks = Readonly<{
     slotFreed(): void
   }>
   durability: Pick<Durability, 'sent' | 'scoped' | 'brokenOf'>
+  statements(domain: string, deltas: readonly StatementDelta[]): void
 }>
 
 type LiveWorker = {
@@ -109,6 +111,10 @@ export class Domains {
     this.lifecycle = lifecycle
     providerCounter += 1
     this.providerGeneration = providerCounter
+  }
+
+  noteStatements(domain: string, deltas: readonly StatementDelta[]): void {
+    this.hooks.statements(domain, deltas)
   }
 
   fileOf(domain: string): string {
@@ -301,6 +307,7 @@ export class Domains {
           groupMaxResponseReservationBytes: this.config.groupMaxResponseReservationBytes,
           groupMaxExecutionSliceMs: this.config.groupMaxExecutionSliceMs,
           generation: this.workerGeneration,
+          statementReadings: this.config.statementReadings === true,
         },
         () => {
           const current = this.entries.get(domain)
@@ -313,6 +320,7 @@ export class Domains {
           else if (state === 'normal') this.hooks.readGate.resume(domain)
         },
         answered => this.hooks.durability.sent(domain, answered),
+        deltas => this.hooks.statements(domain, deltas),
       )
       client = started
       claim.client = started

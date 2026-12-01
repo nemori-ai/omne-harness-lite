@@ -49,7 +49,9 @@ async function opened(
   const mounted = await mountModule(fake.client, TENANT)
   if (reads !== undefined) {
     providerOf(mounted.root, TAKEN.blockReads).attach({
-      readsOf: async () => ({ blocks: reads, replies: new Map() }),
+      runsOf: async () => [
+        { run: 'run_x', position: 1n, open: false, said: null, reads: [...reads] },
+      ],
     })
   }
   ;(await fake.next('list-sessions')).answer(listPage([listed('ses_a', '甲')]))
@@ -128,9 +130,10 @@ it('没有画法时宿主画占位的文字：人读的种类名与行内的转�
 it('一轮好好结束时，回复下面一行写这一轮最后一次发出的模型与推理强度；读不到不写；失败的一轮照旧写失败', async () => {
   const fake = createFakeClient()
   const mounted = await mountModule(fake.client, TENANT)
-  const replies = new Map([['run_1', 'a/model · high（会话选择）']])
   providerOf(mounted.root, TAKEN.blockReads).attach({
-    readsOf: async () => ({ blocks: new Map(), replies }),
+    runsOf: async () => [
+      { run: 'run_1', position: 1n, open: false, said: 'a/model · high（会话选择）', reads: [] },
+    ],
   })
   ;(await fake.next('list-sessions')).answer(listPage([listed('ses_a', '甲')]))
   await settle()

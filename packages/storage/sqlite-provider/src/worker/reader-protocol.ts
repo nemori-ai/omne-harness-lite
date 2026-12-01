@@ -1,13 +1,16 @@
 import type { JsonValue, MigrationRef } from '@omne-harness/sql-contract'
+import type { StatementDelta } from './statements.ts'
 
 export type ReaderEnv = Readonly<{
   file: string
   domain: string
   lockWaitMs: number
   generation: number
+  statementReadings: boolean
 }>
 
 export type HandlerSpec = Readonly<{
+  handler: string
   moduleUrl: string
   codeDigest: string
   readTables: readonly string[]
@@ -44,4 +47,5 @@ export type ReaderEnvelope = Readonly<{
   seq: number
   token: string
   reply: ReaderReply
+  statements?: readonly StatementDelta[]
 }>

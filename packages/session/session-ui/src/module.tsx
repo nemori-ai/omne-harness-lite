@@ -17,7 +17,7 @@ import {
 import { Fragment, type ReactNode } from 'react'
 import type { WebPreviewProps } from './view/preview.tsx'
 import { ArchiveStore, archivedStanding } from './model/archive.ts'
-import { BlockReads, type BlockReadsSource } from './model/block-reads.ts'
+import { BlockReads, type BlockReadsSource, type ReadsPoint } from './model/block-reads.ts'
 import { writeConversationSubject } from './model/conversation-subject.ts'
 import { toolCallState, toolResultText, type BlockSource } from './model/conversation.ts'
 import { EntryFocus } from './model/entry-focus.ts'
@@ -141,14 +141,14 @@ function blockDrawer(shell: ShellService, reads: BlockReads, scope: string | und
     kind: string,
     source: BlockSource,
     fallback: ReactNode,
-    revision: string | null,
+    point: ReadsPoint,
     preview?: Pick<SessionBlockSubject, 'preview' | 'openPreview' | 'openWeb'>,
   ) => (
     <ReadBlock
       reads={reads}
       tenant={scope}
       session={session}
-      revision={revision}
+      point={point}
       message={source.message}
       block={source.block}
       draw={read =>
@@ -169,8 +169,8 @@ function fileNameDrawer(shell: ShellService) {
 }
 
 function replyDrawer(reads: BlockReads, scope: string | undefined) {
-  return (session: string, run: string, revision: string | null) => (
-    <ReplyReceipt reads={reads} tenant={scope} session={session} revision={revision} run={run} />
+  return (session: string, run: string, point: ReadsPoint) => (
+    <ReplyReceipt reads={reads} tenant={scope} session={session} point={point} run={run} />
   )
 }
 

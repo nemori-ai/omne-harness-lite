@@ -38,7 +38,7 @@ export const stretchOf = (step: Step): number => (step.othersBefore ?? 0) + 1
 const FROM =
   'long-session: a step costs what it adds, however long the history is and however often it was compacted'
 
-const COUNTED = [clocked(COMMITS), OWN_BYTES, READS]
+const COUNTED = [clocked(COMMITS), COMMIT_BYTES, READS]
 
 const axisOf = (
   scales: readonly number[],
@@ -53,7 +53,7 @@ const axisOf = (
     ...quantity,
     allowance: Math.max(quantity.allowance, held.doubling),
   })),
-  read: [...COUNTED, COMMIT_BYTES, GATEWAY, OWN_TIME],
+  read: [...COUNTED, OWN_BYTES, GATEWAY, OWN_TIME],
   byTheClock: true,
   mustFail: {
     what: 'the number of the round, which grows with the history',

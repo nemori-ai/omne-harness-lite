@@ -42,6 +42,7 @@ function envOf(catalog: SqlMaterialCatalog): WorkerEnv {
     groupMaxResponseReservationBytes: config.groupMaxResponseReservationBytes,
     groupMaxExecutionSliceMs: 1000,
     generation: 1,
+    statementReadings: false,
     checkpointIntervalMs: config.checkpointIntervalMs,
     checkpointWalBytes: config.checkpointWalBytes,
     walReadPauseBytes: config.walReadPauseBytes,

@@ -438,8 +438,10 @@ export class ReaderPool {
           domain: entry.domain,
           lockWaitMs: this.config.lockWaitMs,
           generation,
+          statementReadings: this.config.statementReadings === true,
         },
         () => this.exited(d, reader),
+        deltas => this.domains.noteStatements(entry.domain, deltas),
       )
     } catch {
       this.domains.releaseLease(leased.lease)
@@ -497,6 +499,7 @@ export class ReaderPool {
     task.startTimer(this.config.readObservationMs, () => task.settle(unavailable('read_timeout')))
     const releaseBarrier = this.boundedHold(release)
     const spec: HandlerSpec = {
+      handler: job.handler.handler,
       moduleUrl: job.handler.moduleUrl,
       codeDigest: job.handler.codeDigest,
       readTables: job.handler.readTables,

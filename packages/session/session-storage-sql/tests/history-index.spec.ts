@@ -12,7 +12,7 @@ import type {
 import { evidence, operationId, sessionId } from '@omne-harness/session-contract/testing'
 import { encodeValue } from '../src/codec.ts'
 import { executionRecordFacts } from '../src/participants.ts'
-import { observedPrefix, readHistory } from '../src/worker/history-index.ts'
+import { observedPrefix, readHistory, type HistoryFocus } from '../src/worker/history-index.ts'
 import { app, textOf, TENANT_A, type App } from './fixtures/app.ts'
 import {
   activeRun,
@@ -74,7 +74,12 @@ async function interpreted(s: Scene, run: ReturnType<typeof activeRun>, n: numbe
   return ok<SessionLogReceipt>(await commitLog(s.a, { observation: event }))
 }
 
-function indexOf(a: App, work: WorkSnapshot, execution: string) {
+function indexOf(
+  a: App,
+  work: WorkSnapshot,
+  execution: string,
+  event: HistoryFocus['event'] = null,
+) {
   const port = {
     execute: (sql: string, params: readonly unknown[]) =>
       a.provider.select('dom_0', sql, params as never),
@@ -88,7 +93,7 @@ function indexOf(a: App, work: WorkSnapshot, execution: string) {
     {
       focus: {
         executions: [execution],
-        event: null,
+        event,
       },
     },
   )
@@ -372,6 +377,20 @@ describe('the Agent rows of a decision in its own transaction', () => {
     expect(failureOf(await commitLog(s.a, { observation: unpublished }))).toMatchObject({
       kind: 'invalid',
     })
+  })
+
+  it('reads again the focused fact of the execution already read, and not one the focus names in another execution', async () => {
+    const s = await created()
+    const run = await open(s, 1)
+    await interpreted(s, run, 1)
+    const work = await workOf(s.a)
+    const facts = (event: HistoryFocus['event']) =>
+      indexOf(s.a, work, run.execution, event)
+        .index.executions.find(item => item.execution === run.execution)
+        ?.facts.map(fact => fact.sequence)
+    expect(facts({ execution: run.execution, sequence: '1' })).toEqual(['1'])
+    expect(facts({ execution: `${run.execution}-other`, sequence: '1' })).toEqual([])
+    expect(facts(null)).toEqual([])
   })
 
   it('a placeholder head receipt is no receipt: the execution is not indexed and the commit is unavailable', async () => {

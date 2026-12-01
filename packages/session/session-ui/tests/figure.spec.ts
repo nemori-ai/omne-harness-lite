@@ -9,6 +9,7 @@ import {
   type WireEntry,
 } from '../src/model/content.ts'
 import { arrivedMoment, figureDoing, SessionFigure } from '../src/model/figure.ts'
+import { NO_OLDER } from '../src/model/older-pages.ts'
 import { toTree, type Plain } from '../src/model/plain.ts'
 import type { Open, Run, State } from '../src/model/session-machine.ts'
 import { NO_WAITING } from '../src/model/waiting.ts'
@@ -31,6 +32,7 @@ function open(content: Content, run: Run = RUNNING, session = 'ses_a'): Open {
     run,
     observation: { kind: 'live', generation: 1 },
     history: { reading: null, issued: 1, again: false, failure: null },
+    older: NO_OLDER,
     revision: '1',
     openedThrough: '1',
     content,

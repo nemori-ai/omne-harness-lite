@@ -128,6 +128,7 @@ describe('C13: replies of an older Worker generation', () => {
       checkpointWalBytes: 16777216,
       walReadPauseBytes: 67108864,
       walWriteStopBytes: 134217728,
+      statementReadings: false,
     }
     const client = new WriterClient(env, () => undefined)
     const pending = client.request<{ kind: string }>({

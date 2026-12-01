@@ -3,11 +3,16 @@ import { DatabaseSync } from 'node:sqlite'
 import { ModuleCache } from './modules.ts'
 import { runLoad, runRead, type ReaderState } from './read-port.ts'
 import type { ReaderEnv, ReaderEnvelope, ReaderMessage, ReaderReply } from './reader-protocol.ts'
+import { workerTally } from './statements.ts'
 
 const port = parentPort
 if (port === null) throw new Error('reader.ts must run in a Worker')
 const env = workerData as ReaderEnv
-const state: ReaderState = { db: null, modules: new ModuleCache() }
+const state: ReaderState = {
+  db: null,
+  modules: new ModuleCache(),
+  tally: env.statementReadings ? workerTally() : null,
+}
 
 function open(): ReaderReply {
   let db: DatabaseSync
@@ -66,11 +71,13 @@ port.on('message', (message: ReaderMessage) => {
     } catch {
       reply = { kind: 'read_failed', diagnostic: 'internal_error' }
     }
+    const statements = state.tally?.drain() ?? []
     const envelope: ReaderEnvelope = {
       generation: env.generation,
       seq: message.seq,
       token: message.token,
       reply,
+      ...(statements.length === 0 ? {} : { statements }),
     }
     port.postMessage(envelope)
     if (message.request.kind === 'close' || reply.kind === 'open_failed' || reply.fatal === true) {

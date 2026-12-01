@@ -73,6 +73,7 @@
 - `StorageReadings` · `types.d.ts`
 - `StorageResidual` · `types.d.ts`
 - `StorageScope` · `types.d.ts`
+- `StorageStatementCount` · `types.d.ts`
 - `StorageSyncCount` · `types.d.ts`
 - `StorageSyncResult` · `types.d.ts`
 - `TenantDomain` · `types.d.ts`
@@ -749,6 +750,19 @@ export type StorageParticipantCount = Readonly<{
     domain: string;
     participant: string;
     committed: number;
+    bytes?: number;
+}>;
+export type StorageStatementCount = Readonly<{
+    domain: string;
+    owner: string;
+    sql: string;
+    executed: number;
+    micros: number;
+    rows: number;
+    changes: number;
+    fullscanSteps: number;
+    vmSteps: number;
+    plan: readonly string[];
 }>;
 export type StorageQueryCount = Readonly<{
     domain: string;
@@ -766,6 +780,7 @@ export type StorageReadings = Readonly<{
     participants: readonly StorageParticipantCount[];
     queries: readonly StorageQueryCount[];
     syncs: readonly StorageSyncCount[];
+    statements?: readonly StorageStatementCount[];
 }>;
 export type StorageSyncResult = Readonly<{
     kind: 'synced';

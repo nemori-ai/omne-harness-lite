@@ -24,6 +24,7 @@ import { canonicalJson, isStrictJson, utf8Length } from '../json.ts'
 import type { WorkerState } from './domain.ts'
 import { SqlGateway, compiledOnce, participantDecision, participantPolicy } from './ports.ts'
 import type { CommitWorkerRejection, QueryReply, WorkerEnv } from './protocol.ts'
+import { workerTally } from './statements.ts'
 
 type FactKey = Readonly<{ key: string; protocol: string }>
 const factId = (fact: FactKey): string => JSON.stringify([fact.key, fact.protocol])
@@ -237,6 +238,9 @@ function runOne(
         descriptor.readTables,
         descriptor.allowedFunctions,
       ),
+      ...(env.statementReadings
+        ? { counted: { tally: workerTally(), owner: descriptor.participant } }
+        : {}),
     },
   )
   const provided = new Map<string, JsonValue>()

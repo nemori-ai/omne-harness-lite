@@ -17,6 +17,43 @@ export const labVisibility: Visibility = new Map([
   [LAB_READINGS_ROW.id as RowId, [storageHostKey as ServiceName]],
 ])
 
+const STORAGE_ROW = 'storage'
+
+type Fields = Readonly<Record<string, unknown>>
+
+const isFields = (value: unknown): value is Fields =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+const counting = (item: unknown): unknown =>
+  isFields(item) &&
+  item['id'] === STORAGE_ROW &&
+  (item['config'] === undefined || isFields(item['config']))
+    ? { ...item, config: { ...item['config'], statementReadings: true } }
+    : item
+
+/** The storage counts statements, from the release row or an operator `replace`; what is malformed stays for the tree. */
+export function withStatementReadings<
+  I extends Readonly<{ distribution: unknown; operator?: unknown }>,
+>(inputs: I): I {
+  const { distribution, operator } = inputs
+  return {
+    ...inputs,
+    ...(isFields(distribution) && Array.isArray(distribution['rows'])
+      ? { distribution: { ...distribution, rows: distribution['rows'].map(counting) } }
+      : {}),
+    ...(isFields(operator) && Array.isArray(operator['ops'])
+      ? {
+          operator: {
+            ...operator,
+            ops: operator['ops'].map(op =>
+              isFields(op) && op['kind'] === 'replace' ? counting(op) : op,
+            ),
+          },
+        }
+      : {}),
+  }
+}
+
 /** What the storage of this run counted so far; null while the tree has no storage host. */
 export type ReadingsSource = { read: (() => StorageReadings) | null }
 

@@ -1,7 +1,11 @@
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite'
+import { measureStatement } from '@omne-harness/sqlite-provider/testing'
 import { describe, expect, it } from 'vitest'
 import { CALL_LEFT_STATEMENTS } from '../src/worker/call-left.ts'
 import callLeftPositionMigration from '../src/worker/call-left-position-migration.ts'
+
+const CALLS = 3000
+const STEPS_A_LOOKUP = 200
 
 const LOOKUP = (table: string) =>
   `EXPLAIN QUERY PLAN SELECT consumption FROM ${table}
@@ -39,6 +43,31 @@ describe('naming a call that left by its producer', () => {
         `USING COVERING INDEX ${table}_producer_idx (tenant=? AND session=? AND producer=? AND position<?)`,
       )
       expect(callLeftPositionMigration.verify(port as never)).toEqual({ kind: 'verified' })
+    },
+  )
+
+  it.each(['sl_call_left', 'sl_call_late'])(
+    'finds the call of one producer in a long session in a few steps, not by stepping over the calls of the session (%s)',
+    table => {
+      const { db, port } = database()
+      const late = table === 'sl_call_late'
+      const insert = db.prepare(
+        late
+          ? `INSERT INTO ${table} (tenant, session, consumption, slot, producer, position, ordinal, body)
+              VALUES ('t', 's', ?, 'x', ?, ?, 0, x'00')`
+          : `INSERT INTO ${table} (tenant, session, consumption, producer, position, body)
+              VALUES ('t', 's', ?, ?, ?, x'00')`,
+      )
+      for (let at = 0; at < CALLS; at += 1) insert.run(`c-${String(at)}`, `p-${String(at)}`, at)
+      const lookup = `SELECT consumption FROM ${table}
+        WHERE tenant = ? AND session = ? AND producer = ? AND position <= ? LIMIT 1`
+      const params = ['t', 's', `p-${String(CALLS / 2)}`, BigInt(CALLS)]
+      const before = measureStatement(db, lookup, params)
+      callLeftPositionMigration.up(port as never)
+      const after = measureStatement(db, lookup, params)
+      expect([before.rows, after.rows]).toEqual([1, 1])
+      expect(before.vmSteps).toBeGreaterThan(STEPS_A_LOOKUP)
+      expect(after.vmSteps).toBeLessThanOrEqual(STEPS_A_LOOKUP)
     },
   )
 
