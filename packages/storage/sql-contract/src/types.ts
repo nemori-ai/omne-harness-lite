@@ -394,6 +394,8 @@ export type StorageStatementCount = Readonly<{
   changes: number
   fullscanSteps: number
   vmSteps: number
+  /** The bytes bound to the runs that changed rows. */
+  writtenBytes?: number
   plan: readonly string[]
 }>
 

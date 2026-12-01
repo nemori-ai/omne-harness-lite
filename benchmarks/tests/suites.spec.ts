@@ -662,6 +662,7 @@ describe('the steps of a trajectory', () => {
             changes: 0,
             fullscanSteps: 0,
             vmSteps: executed * 12,
+            writtenBytes: executed * 100,
             plan: ['SEARCH sl_entry USING PRIMARY KEY (tenant=?)'],
           },
         ],
@@ -677,6 +678,7 @@ describe('the steps of a trajectory', () => {
         rows: 7,
         fullscanSteps: 0,
         vmSteps: 84,
+        writtenBytes: 700,
       },
     })
     expect(stepsOf(lines, places)[0]).not.toHaveProperty('byStatement')

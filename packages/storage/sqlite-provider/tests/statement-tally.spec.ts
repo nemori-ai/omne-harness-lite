@@ -1,7 +1,7 @@
 import { performance } from 'node:perf_hooks'
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
-import { StatementTally, workerTally } from '../src/worker/statements.ts'
+import { boundBytes, StatementTally, workerTally } from '../src/worker/statements.ts'
 
 function seeded(rows: number): DatabaseSync {
   const db = new DatabaseSync(':memory:')
@@ -11,7 +11,7 @@ function seeded(rows: number): DatabaseSync {
   return db
 }
 
-const counts = (rows: unknown[]) => ({ rows: rows.length, changes: 0 })
+const counts = (rows: unknown[]) => ({ rows: rows.length, changes: 0, bound: 0 })
 
 function once(db: DatabaseSync, tally: StatementTally, sql: string, value: string) {
   const statement = db.prepare(sql)
@@ -84,6 +84,7 @@ describe('the statement tally of a worker', () => {
     const changed = (result: { changes: number | bigint }) => ({
       rows: 0,
       changes: Number(result.changes),
+      bound: 0,
     })
     tally.measure(db, 'owner', sql, statement, slow, changed)
     tally.measure(db, 'owner', sql, statement, slow, changed)
@@ -105,6 +106,29 @@ describe('the statement tally of a worker', () => {
     expect(tally.drain()).toMatchObject([
       { executed: 1, rows: 3, fullscanSteps: 0, vmSteps: 0, plan: [expect.any(String)] },
     ])
+  })
+
+  it('counts the bytes bound to the runs that changed rows, and none for a run that changed nothing', () => {
+    const db = seeded(1)
+    const tally = new StatementTally()
+    const sql = 'INSERT OR IGNORE INTO t (a, b) VALUES (?, ?)'
+    const statement = db.prepare(sql)
+    const write = (a: number, b: string) =>
+      tally.measure(
+        db,
+        'owner',
+        sql,
+        statement,
+        () => statement.run(a, b),
+        result => ({ rows: 0, changes: Number(result.changes), bound: boundBytes([a, b]) }),
+      )
+    write(100, 'héllo')
+    write(100, 'héllo')
+    expect(tally.drain()).toMatchObject([{ executed: 2, changes: 1, writtenBytes: 8 + 6 }])
+  })
+
+  it('sizes what is bound the way it is stored: text as UTF-8, bytes as they are, a number as eight', () => {
+    expect(boundBytes(['héllo', new Uint8Array(3), 7, 9n, null])).toBe(6 + 3 + 8 + 8)
   })
 
   it('a worker has one tally', () => {

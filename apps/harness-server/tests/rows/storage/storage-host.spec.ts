@@ -55,6 +55,7 @@ const STATEMENT: StorageStatementCount = {
   changes: 0,
   fullscanSteps: 0,
   vmSteps: 21,
+  writtenBytes: 64,
   plan: ['SEARCH t USING INDEX t_idx (k=?)'],
 }
 
@@ -308,7 +309,14 @@ describe('the readings of the host', () => {
       ),
     ).toThrow(SupervisionRefused)
     expect(host.readings().statements).toEqual([
-      { ...STATEMENT, executed: 3, micros: 90 + 45, rows: 4 + 2, vmSteps: 21 + 5 },
+      {
+        ...STATEMENT,
+        executed: 3,
+        micros: 90 + 45,
+        rows: 4 + 2,
+        vmSteps: 21 + 5,
+        writtenBytes: 64 + 64,
+      },
       other,
       ...elsewhere,
     ])
