@@ -32,3 +32,10 @@ export {
 } from './job.ts'
 export { coordinateJob, type CoordinationPorts } from './coordinate.ts'
 export { carriersOf, needText, workAcceptance, workPathOf } from './carriers.ts'
+export {
+  advanceNotice,
+  noticesOf,
+  type DispatchNotice,
+  type NoticeFacts,
+  type NoticeStep,
+} from './notices.ts'

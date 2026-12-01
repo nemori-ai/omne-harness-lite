@@ -216,7 +216,6 @@ export function writeDirect(
       catchUp: { kind: 'none' },
       overlap: 'parallel',
       misfire: null,
-      notifications: [],
     },
     definitionRevision: 0,
     run: { origin: input.by, startedAt: null, endedAt: null },

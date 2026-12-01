@@ -31,11 +31,10 @@ function workNeeds(work: ScheduleWork): ScheduleCarrierNeed[] {
   ]
 }
 
-/** Every carrier a purpose selects; the work is accepted only when each of them is here. */
+/** Every carrier a purpose selects; the work is accepted only when each of them is here. The events of a Job wait for theirs. */
 export function carriersOf(purpose: SchedulePurpose): readonly ScheduleCarrierNeed[] {
-  const notice = { kind: 'notification', ref: null } as const
-  if (purpose.kind === 'reminder') return [notice]
-  return [...workNeeds(purpose.work), ...(purpose.notifications.length > 0 ? [notice] : [])]
+  if (purpose.kind === 'reminder') return [{ kind: 'notification', ref: null }]
+  return workNeeds(purpose.work)
 }
 
 /** Whether the executor of the work's path takes it as written. No executor, or one that does not judge, takes it: dispatch answers for a missing carrier. */
