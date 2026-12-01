@@ -23,7 +23,6 @@ import {
   ReadingToolbar,
   RetryIcon,
   Section,
-  StateWord,
 } from '@omne-harness/ui-kit'
 import type {
   WorkspaceInstanceBody,
@@ -56,7 +55,7 @@ export const REGISTER_HINT =
   '它不拦原本就能做的文件读写；命令在这个目录之外读写，也不归它管。'
 
 const TITLE = '工作区'
-const DESCRIPTION = '登记服务端机器上的目录，看你能在哪些工作区里工作，把别人加进来或移走。'
+const DESCRIPTION = '工作区是服务端机器上登记过的目录。'
 const UNREAD = { kind: 'unread' } as const
 
 const answered = <T,>(answer: Answer, pick: (body: unknown) => T): Read<T> =>
@@ -71,7 +70,7 @@ function useRead<T>(read: () => Promise<Read<T>>, key: string): Read<T> {
     let live = true
     read().then(
       next => live && set(next),
-      () => live && set({ kind: 'unreadable', reason: '没有送达' }),
+      () => live && set({ kind: 'unreadable', reason: '连不上服务' }),
     )
     return () => {
       live = false
@@ -128,7 +127,7 @@ export function WorkspacesPage({
         {...workspacePage.props}
       >
         <ReadingState>
-          <InlineNotice tone="danger">读不懂当前的租户。</InlineNotice>
+          <InlineNotice tone="danger">读不出当前账户，这一页打不开。重新登录再试。</InlineNotice>
         </ReadingState>
       </ListReadingPage>
     )
@@ -241,13 +240,13 @@ function Workspaces({ client, tenant, newId, onChange }: Props): JSX.Element {
 function ToldLine({
   told,
   onAgain,
-}: Readonly<{ told: Told; onAgain: (pending: Pending) => void }>): JSX.Element {
+}: Readonly<{ told: Told; onAgain: (pending: Pending) => void }>): JSX.Element | null {
   const { pending } = told
+  if (told.text === null) return null
   return (
     <InlineNotice
       tone={told.tone}
       role="status"
-      {...(told.detail === undefined ? {} : { detail: told.detail })}
       {...(pending === null
         ? {}
         : { action: { label: '再确认一次', onClick: () => onAgain(pending), icon: RetryIcon } })}
@@ -266,11 +265,10 @@ function WorkspaceRows({
   shown: string | null
   onShow: (row: Row) => void
 }>): JSX.Element {
-  if (list.kind === 'unread') return <LoadingState label="正在读……" />
+  if (list.kind === 'unread') return <LoadingState label="正在读取工作区" />
   if (list.kind === 'unreadable')
     return <InlineNotice tone="neutral">列不出：{list.reason}</InlineNotice>
-  if (list.value.length === 0)
-    return <EmptyState icon={FolderIcon} title="还没有工作区。登记一个目录开始。" />
+  if (list.value.length === 0) return <EmptyState icon={FolderIcon} title="还没有工作区" />
   return (
     <>
       {list.value.map(row => (
@@ -360,16 +358,13 @@ function Register({
   )
 }
 
-/** Whether an instance can be worked in: 可用 is the state table's word; its directory only when it is not the address. */
-function Availability({ instance }: Readonly<{ instance: WorkspaceInstanceBody }>): JSX.Element {
+/** Whether an instance can be worked in, said only when it cannot or is not known. */
+function Availability({
+  instance,
+}: Readonly<{ instance: WorkspaceInstanceBody }>): JSX.Element | null {
   const { availability } = instance
   if (availability.kind !== 'available') return <>{availabilityText(availability)}</>
-  return (
-    <>
-      <StateWord state="available" />
-      {availability.directory === instance.address ? null : `：${availability.directory}`}
-    </>
-  )
+  return availability.directory === instance.address ? null : <>{availability.directory}</>
 }
 
 function WorkspaceDetail({
@@ -427,7 +422,7 @@ function WorkspaceDetail({
       <ReadingDocument>
         <div className="workspace-detail" {...workspaceDetail.props}>
           <Section id="workspace-instances" title="目录">
-            {view.kind === 'unread' ? <LoadingState label="正在读……" /> : null}
+            {view.kind === 'unread' ? <LoadingState label="正在读取目录" /> : null}
             {view.kind === 'unreadable' ? (
               <InlineNotice tone="neutral">看不了：{view.reason}</InlineNotice>
             ) : null}
@@ -453,7 +448,7 @@ function WorkspaceDetail({
                   onChange={event => setTarget(event.target.value)}
                 />
               </Field>
-              {wrong ? <InlineNotice tone="danger">对方的租户读不懂</InlineNotice> : null}
+              {wrong ? <InlineNotice tone="danger">这不是一个租户标识</InlineNotice> : null}
               <div className="workspace-actions" ref={actions}>
                 <Button
                   aria-busy={busy === 'grant-participation' || undefined}

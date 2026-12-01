@@ -81,7 +81,7 @@ describe('the pane of destinations', () => {
 
   it('a blocked destination says since when', async () => {
     await shown([destination('d1', { blockedSince: AT })])
-    expect(rows()[0]?.textContent).toContain('投递受阻')
+    expect(rows()[0]?.textContent).toContain('起送不到这里，看看地址还能不能用。')
   })
 
   it('changing the lowest level sends it and waits on the control', async () => {
@@ -138,7 +138,7 @@ describe('the pane of destinations', () => {
     call.answer(ok({}))
     await settle()
     expect(rows()).toHaveLength(0)
-    expect(screen.getByText('还没有去处')).toBeTruthy()
+    expect(screen.queryByText('还没有去处')).toBeNull()
   })
 
   it('when removing fails, the row comes back and says why', async () => {
@@ -183,9 +183,10 @@ describe('the pane of destinations', () => {
     expect(alerts()).toEqual([TEXTS.address])
   })
 
-  it('with no channel to add with there is no form, only a sentence', async () => {
+  it('with no channel to add with there is no form and no section for it', async () => {
     await shown([], [])
     expect(screen.queryByRole('form', { name: '加一个去处' })).toBeNull()
-    expect(screen.getByText('现在没有可加的渠道')).toBeTruthy()
+    expect(screen.queryByText('加一个去处')).toBeNull()
+    expect(screen.queryByText('现在没有可加的渠道')).toBeNull()
   })
 })

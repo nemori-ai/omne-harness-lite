@@ -43,16 +43,16 @@ export function HandToSession(props: HandToSessionProps): JSX.Element | null {
         </IconButton>
       </PopoverTrigger>
       <PopoverContent align="end" {...drbHand.props}>
-        {open ? <Choosing {...props} picker={picker} /> : null}
+        {open ? <Choosing {...props} picker={picker} onClose={() => setOpen(false)} /> : null}
       </PopoverContent>
     </Popover>
   )
 }
 
 const USE_REFUSED: Readonly<Record<string, string>> = {
-  unknown: '不知道那个会话选上它没有。看「谁在用」，不要换一个会话再交。',
-  denied: '这次登录不能为这个租户做这件事。',
-  'basis-unavailable': '服务端暂时取不到依据，这次没有交。',
+  unknown: '不知道交没交上。看「谁在用」里有没有那个会话。',
+  denied: '你没有权限做这件事。',
+  'basis-unavailable': '这次没有交：服务暂时不可用，稍后再试。',
 }
 
 function Choosing({
@@ -61,11 +61,12 @@ function Choosing({
   drb,
   picker,
   onUsed,
-}: HandToSessionProps & Readonly<{ picker: DrbSessionPicker }>): JSX.Element {
+  onClose,
+}: HandToSessionProps & Readonly<{ picker: DrbSessionPicker; onClose: () => void }>): JSX.Element {
   const [listing, setListing] = useState<DrbSessionListing | null>(null)
   const [chosen, choose] = useState<string | undefined>(undefined)
   const [sending, setSending] = useState(false)
-  const [told, setTold] = useState<Readonly<{ text: string; done: boolean }> | null>(null)
+  const [told, setTold] = useState<string | null>(null)
   useEffect(() => {
     let live = true
     picker.list(encodeTenantText(tenant)).then(
@@ -76,7 +77,7 @@ function Choosing({
       live = false
     }
   }, [picker, tenant])
-  if (listing === null) return <LoadingState label="读取会话" />
+  if (listing === null) return <LoadingState label="正在读取会话" />
   if (listing.kind === 'unavailable')
     return <InlineNotice tone="caution">{listing.reason}</InlineNotice>
   if (listing.sessions.length === 0)
@@ -86,13 +87,13 @@ function Choosing({
     try {
       const answer = await client.use({ tenant, drb, session, controlId: crypto.randomUUID() })
       if (answer.outcome === 'succeeded') {
-        setTold({ text: '那个会话下一轮起用它。', done: true })
         onUsed()
+        onClose()
       } else if (answer.outcome === 'invalid' || answer.outcome === 'not-found')
-        setTold({ text: refusalText(answer.body), done: false })
-      else setTold({ text: USE_REFUSED[answer.outcome] ?? '没有收到确定的答复。', done: false })
+        setTold(refusalText(answer.body))
+      else setTold(USE_REFUSED[answer.outcome] ?? '没有收到确定的答复。')
     } catch {
-      setTold({ text: '请求没有发出。', done: false })
+      setTold('请求没有发出。')
     } finally {
       setSending(false)
     }
@@ -110,9 +111,7 @@ function Choosing({
       >
         交给它
       </Button>
-      {told === null ? null : (
-        <InlineNotice tone={told.done ? 'good' : 'caution'}>{told.text}</InlineNotice>
-      )}
+      {told === null ? null : <InlineNotice tone="caution">{told}</InlineNotice>}
     </>
   )
 }

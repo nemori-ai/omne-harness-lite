@@ -43,7 +43,7 @@ function Choosing({
   listing,
   subject,
 }: { listing: NotificationSessionListing | null } & Pick<SessionObjectPickerProps, 'subject'>) {
-  if (listing === null) return <LoadingState label="读取会话" />
+  if (listing === null) return <LoadingState label="正在读取会话" />
   if (listing.kind === 'unavailable')
     return <InlineNotice tone="caution">{listing.reason}</InlineNotice>
   if (listing.sessions.length === 0) return <InlineNotice tone="neutral">还没有会话。</InlineNotice>
@@ -68,12 +68,14 @@ export function SessionObjectPicker({
   const [open, setOpen] = useState(false)
   const named = subject.picked !== null
   const listing = useListing(picker, subject.tenant, named || open)
-  if (picker === undefined) return named ? <span>{subject.picked}</span> : null
+  if (picker === undefined) return named ? <span>一个会话</span> : null
   if (named) {
-    const known = listing?.kind === 'listed' ? listing.sessions : []
-    return (
-      <span>{known.find(each => each.session === subject.picked)?.label ?? subject.picked}</span>
-    )
+    if (listing === null) return null
+    const label =
+      listing.kind === 'listed'
+        ? listing.sessions.find(each => each.session === subject.picked)?.label
+        : undefined
+    return <span>{label ?? (listing.kind === 'listed' ? '已不在的会话' : '一个会话')}</span>
   }
   return (
     <Popover open={open} onOpenChange={setOpen}>

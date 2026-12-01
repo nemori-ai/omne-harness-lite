@@ -45,12 +45,12 @@ export async function readOnce<T>(send: () => Promise<Answer>): Promise<Reading<
 }
 
 export const UNREADABLE_TEXT: Readonly<Record<Unreadable, string>> = {
-  denied: '这次登录不能读这个租户的数据。',
-  'basis-unavailable': '服务端暂时取不到依据。',
-  'protocol-rejected': '服务端不认这次请求。',
-  unavailable: '连不上服务端。',
+  denied: '你没有权限看这些。',
+  'basis-unavailable': '服务暂时不可用，稍后再试。',
+  'protocol-rejected': '这一页与服务的版本对不上，更新之后再试。',
+  unavailable: '连不上服务。',
   uncertain: '没有收到确定的答复。',
-  'not-sent': '请求没有发出：输入不合规则。',
+  'not-sent': '请求没有发出。',
 }
 
 /** Reads when `key` changes or on `reload`, both shown as reading; a new `quiet` round reads again behind the value

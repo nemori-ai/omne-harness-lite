@@ -18,6 +18,7 @@ import {
   STRATEGY_LANDING,
   attachmentOf,
   shownStrategyOf,
+  typeNameOf,
   type Strategy,
 } from '../model/preferences-machine.ts'
 import {
@@ -56,6 +57,7 @@ const TIMES = '要写一个或几个 HH:MM，用逗号分开'
 const IN_USE = '强通知或归批还在用这一批'
 
 type Change = (params: Params) => void
+type Named = (source: string, type: string | null) => string
 
 export function StrategyPane(props: PaneProps): JSX.Element {
   const { driver, state } = props
@@ -79,6 +81,7 @@ function Own({
         shown === null ? null : (
           <Drawn
             shown={shown}
+            named={(source, type) => typeNameOf(state, source, type)}
             attached={attachmentOf(state, STRATEGY_LANDING)}
             focused={attachmentOf(state, FOCUS_LANDING)}
             change={params => driver.write({ kind: 'strategy', params })}
@@ -95,6 +98,7 @@ type Attached = ReturnType<typeof attachmentOf>
 
 function Drawn(props: {
   shown: Strategy
+  named: Named
   attached: Attached
   focused: Attached
   change: Change
@@ -109,17 +113,17 @@ function Drawn(props: {
       <Landed held={attached} />
       {shown.failure !== null && (
         <InlineNotice tone="caution">
-          <p>{`你选的策略这一次答不出，照缺省提醒：${shown.failure.reason}`}</p>
+          <p>{`你选的提醒方式这次没算出来，先按默认提醒：${shown.failure.reason}`}</p>
         </InlineNotice>
       )}
       <fieldset className="notification-strategy-form" disabled={busy} aria-busy={busy}>
         {plan.kind === 'other' ? (
-          <p className="notification-strategy-other">{`你选的是另一种策略：${plan.name}，这里不能改`}</p>
+          <p className="notification-strategy-other">你在用另一种提醒方式，这里改不了。</p>
         ) : (
-          <Tiered params={plan.params} change={props.change} />
+          <Tiered params={plan.params} change={props.change} named={props.named} />
         )}
         {shown.chosen && (
-          <IconButton label="改回缺省" onClick={props.reset}>
+          <IconButton label="改回默认" onClick={props.reset}>
             <UndoIcon aria-hidden="true" />
           </IconButton>
         )}
@@ -144,7 +148,15 @@ function Drawn(props: {
   )
 }
 
-function Tiered({ params, change }: { params: Params; change: Change }): JSX.Element {
+function Tiered({
+  params,
+  change,
+  named,
+}: {
+  params: Params
+  change: Change
+  named: Named
+}): JSX.Element {
   const strong = params.strong.kind === 'now' ? 'now' : `batch:${params.strong.batch}`
   return (
     <>
@@ -180,7 +192,7 @@ function Tiered({ params, change }: { params: Params; change: Change }): JSX.Ele
       </Section>
       <Section id="notification-strategy-quiet" title="安静时段">
         {params.quiet.map((quiet, at) => (
-          <QuietRow key={at} params={params} quiet={quiet} at={at} change={change} />
+          <QuietRow key={at} params={params} quiet={quiet} at={at} change={change} named={named} />
         ))}
         <IconButton
           label="加一个安静时段"
@@ -199,7 +211,7 @@ function Tiered({ params, change }: { params: Params; change: Change }): JSX.Ele
         </SettingRow>
       </Section>
       <Limits params={params} change={change} />
-      {params.assign.length > 0 && <Assigned params={params} change={change} />}
+      {params.assign.length > 0 && <Assigned params={params} change={change} named={named} />}
     </>
   )
 }
@@ -222,7 +234,7 @@ function Limits({ params, change }: { params: Params; change: Change }): JSX.Ele
           <div className="notification-strategy-fields">
             <DraftField
               id="notification-strategy-rate-window"
-              label="窗口（分钟）"
+              label="每多少分钟"
               text={durationText(rate.windowMs, 'minutes')}
               parse={text => durationOf(text, 'minutes', 1)}
               wrong={AT_LEAST_ONE}
@@ -258,10 +270,10 @@ function Limits({ params, change }: { params: Params; change: Change }): JSX.Ele
           />
         )}
       </Section>
-      <Section id="notification-strategy-debounce" title="防抖">
+      <Section id="notification-strategy-debounce" title="合并连发">
         <DraftField
           id="notification-strategy-debounce-seconds"
-          label="防抖（秒）"
+          label="几秒内的连发合成一次提醒（秒）"
           text={durationText(params.debounceMs, 'seconds')}
           parse={text => durationOf(text, 'seconds', 0)}
           wrong={WHOLE}
@@ -344,7 +356,7 @@ function BatchRow(props: { params: Params; batch: Batch; at: number; change: Cha
         )}
         <DraftField
           id={`${id}-bound`}
-          label="提醒上界（分钟）"
+          label="最多等几分钟"
           text={durationText(batch.boundMs, 'minutes')}
           parse={text => durationOf(text, 'minutes', 0)}
           wrong={WHOLE}
@@ -355,12 +367,18 @@ function BatchRow(props: { params: Params; batch: Batch; at: number; change: Cha
   )
 }
 
-function QuietRow(props: { params: Params; quiet: Quiet; at: number; change: Change }) {
+function QuietRow(props: {
+  params: Params
+  quiet: Quiet
+  at: number
+  change: Change
+  named: Named
+}) {
   const { params, quiet, at, change } = props
   const put = (next: Quiet | null) => change(withQuiet(params, at, next))
   const id = `notification-strategy-quiet-${at}`
   const label = `安静时段 ${at + 1}`
-  const types = quiet.breakthrough.types.map(typed => `${typed.source} · ${typed.type}`)
+  const types = quiet.breakthrough.types.map(typed => props.named(typed.source, typed.type))
   return (
     <div className="notification-strategy-row" {...notificationStrategyQuiet.props}>
       <SettingRow label={label} hint={types.length > 0 ? `能突破：${types.join('、')}` : undefined}>
@@ -431,11 +449,19 @@ function Weekdays(props: {
   )
 }
 
-function Assigned({ params, change }: { params: Params; change: Change }): JSX.Element {
+function Assigned({
+  params,
+  change,
+  named,
+}: {
+  params: Params
+  change: Change
+  named: Named
+}): JSX.Element {
   return (
     <Section id="notification-strategy-assign" title="归批">
       {params.assign.map((assigned, at) => {
-        const what = `${assigned.source}${assigned.type === null ? '' : ` · ${assigned.type}`}`
+        const what = named(assigned.source, assigned.type)
         return (
           <SettingRow
             key={`${what}-${at}`}

@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
-import { availabilityText, readRefusal, reasonText, standingText } from '../src/model/words.ts'
+import { availabilityText, readRefusal, REASONS, standingText } from '../src/model/words.ts'
 
-it('says each refusal, standing and read failure in words, and an unknown code as it is', () => {
+it('says each refusal, standing and read failure in words, and never an unknown code as it is', () => {
   expect(
     [
       'not-a-participant',
@@ -12,8 +12,11 @@ it('says each refusal, standing and read failure in words, and an unknown code a
       'gone',
       'busy',
       'invalid-request',
+      'not-a-directory',
+      'not-the-real-path',
+      'not-found',
       'brand-new',
-    ].map(reasonText),
+    ].map(reason => REASONS[reason]),
   ).toEqual([
     '对方还不是这个工作区的参与者',
     '拥有者不需要授予',
@@ -23,7 +26,10 @@ it('says each refusal, standing and read failure in words, and an unknown code a
     '这个工作区已经不在了',
     '这个工作区正忙，稍后再试',
     '请求的写法不对',
-    'brand-new',
+    '这不是一个目录',
+    '这个路径经过了链接，写它的真实路径',
+    '这个目录不存在',
+    undefined,
   ])
   expect((['participant', 'admin', 'owner'] as const).map(standingText)).toEqual([
     '参与者',
@@ -32,8 +38,16 @@ it('says each refusal, standing and read failure in words, and an unknown code a
   ])
   expect(
     ['denied', 'basis-unavailable', 'protocol-rejected', 'not-found', 'odd'].map(readRefusal),
-  ).toEqual(['没有权限看工作区', '工作区暂时读不到', '请求不合协议', '没有这个工作区', 'odd'])
+  ).toEqual([
+    '没有权限看工作区',
+    '工作区暂时读不到',
+    '这一页与服务的版本对不上，更新之后再试',
+    '没有这个工作区',
+    '原因不明',
+  ])
   expect(availabilityText({ kind: 'unavailable', reason: 'busy' })).toBe(
     '用不了：这个工作区正忙，稍后再试',
   )
+  expect(availabilityText({ kind: 'unavailable', reason: 'brand-new' })).toBe('用不了')
+  expect(availabilityText({ kind: 'unknown' } as never)).toBe('现在不知道能不能用')
 })

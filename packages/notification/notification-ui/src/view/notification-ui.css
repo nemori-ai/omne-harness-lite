@@ -182,14 +182,6 @@
   min-width: 0;
 }
 
-.notification-code {
-  font-family: var(--omne-font-mono);
-}
-
-.notification-quiet {
-  margin: 0;
-  color: var(--omne-ink-muted);
-}
 
 .notification-body {
   min-width: 0;
@@ -330,13 +322,8 @@
   min-width: 0;
 }
 
-.notification-ceiling-name,
-.notification-ceiling-now {
+.notification-ceiling-name {
   margin: 0;
-}
-
-.notification-ceiling-now {
-  color: var(--omne-ink-muted);
 }
 
 .notification-ceiling-form {

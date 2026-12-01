@@ -48,7 +48,7 @@ const NOTICE: Readonly<Record<Notice, string>> = {
   superseded: '这一条已经被更新的一条顶替了。',
   gone: '这一条已经不在收件箱里了。',
   unavailable: '现在办不了，这一条没有变。稍后再试。',
-  unknown: '不确定有没有办成，正在重新读取列表。',
+  unknown: '不知道办没办成，列表已重新读取，以现在显示的为准。',
   denied: '没有权限处置这一条，或登录已失效。',
 }
 
@@ -77,30 +77,16 @@ const isFresh = (entry: Entry): boolean =>
   entry.level === 'strong' && entry.marks.seenAt === null && isOpen(entry)
 
 type Cause = Entry['cause']
-type Scope = Extract<Cause, { kind: 'subscription' }>['scope']
-
-function scopeText(scope: Scope): string {
-  switch (scope.kind) {
-    case 'all':
-      return '这一类的全部'
-    case 'subject':
-      return `对象是 ${scope.equals}`
-    case 'subject-prefix':
-      return `对象以 ${scope.prefix} 开头`
-  }
-}
 
 /** Why a notification reached the person, as it was decided when the send was accepted. */
 function causeText(cause: Cause): string {
   switch (cause.kind) {
     case 'named':
-      return '点名发给你'
+      return '直接发给你'
     case 'type-default':
-      return '这类事件缺省发给你'
-    case 'subscription': {
-      const matched = `命中了你的订阅（${scopeText(cause.scope)}）`
-      return cause.note === null ? matched : `${matched}。备注：${cause.note}`
-    }
+      return '这类通知默认发给你'
+    case 'subscription':
+      return cause.note === null ? '你订阅了它' : `你订阅了它：${cause.note}`
   }
 }
 
@@ -116,7 +102,7 @@ function Detail({
   readonly locate: Locate
 }): JSX.Element {
   const { view } = opened
-  if (view === 'reading') return <LoadingState label="正在读取……" />
+  if (view === 'reading') return <LoadingState label="正在读取正文" />
   if (view === 'gone')
     return (
       <InlineNotice tone="neutral" role="status">
@@ -134,49 +120,26 @@ function Detail({
       </InlineNotice>
     )
   const typeLabel = typeLabelOf(state, view.source, view.type)
+  const go = view.locator === null ? undefined : locate(view.locator)
   return (
     <div className="notification-detail" {...notificationRowDetail.props}>
-      <FactList>
-        {view.subject === null ? null : <FactRow term="对象">{view.subject}</FactRow>}
-        <FactRow term="类型">
-          {typeLabel ?? <code className="notification-code">{view.type}</code>}
-        </FactRow>
-        {view.locator === null ? null : (
-          <FactRow term="去处">
-            <Whereabouts locator={view.locator} locate={locate} />
-          </FactRow>
-        )}
-        <FactRow term="缘由">{causeText(view.cause)}</FactRow>
-      </FactList>
-      {view.body === '' ? (
-        <p className="notification-quiet">这一条没有正文。</p>
-      ) : (
+      {view.body === '' ? null : (
         <div className="notification-body">
           <Prose text={view.body} unlinked />
         </div>
       )}
+      <FactList>
+        {typeLabel === undefined ? null : <FactRow term="类型">{typeLabel}</FactRow>}
+        <FactRow term="为什么收到">{causeText(view.cause)}</FactRow>
+        {go === undefined ? null : (
+          <FactRow term="去处">
+            <IconButton label="到那里去看" size="icon-compact" onClick={go}>
+              <OpenIcon aria-hidden="true" />
+            </IconButton>
+          </FactRow>
+        )}
+      </FactList>
     </div>
-  )
-}
-
-function Whereabouts({
-  locator,
-  locate,
-}: {
-  readonly locator: NonNullable<Parameters<Locate>[0]>
-  readonly locate: Locate
-}): JSX.Element {
-  const go = locate(locator)
-  if (go === undefined)
-    return (
-      <>
-        {locator.kind} <code className="notification-code">{locator.ref}</code>
-      </>
-    )
-  return (
-    <IconButton label="到那里去看" size="icon-compact" onClick={go}>
-      <OpenIcon aria-hidden="true" />
-    </IconButton>
   )
 }
 

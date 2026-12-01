@@ -110,7 +110,7 @@ export function tokensByModel(result: QueryResult): BreakdownData {
   return {
     parts: result.groups.map(cell => ({
       key: cell.key[0] ?? '',
-      label: cell.key[0] ?? '未知型号',
+      label: cell.key[0] ?? '没记下型号的请求',
       value: tokensOf(cell.measures),
     })),
   }

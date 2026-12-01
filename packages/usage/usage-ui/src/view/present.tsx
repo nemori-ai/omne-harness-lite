@@ -72,7 +72,7 @@ export function Present<K extends Shape>({
         return (
           <>
             {picked.kind === 'fallback' && (
-              <CardNote onDrop={item.forget}>所选的画法不在了，用的是这张卡片的缺省画法。</CardNote>
+              <CardNote onDrop={item.forget}>所选的画法不在了，用的是这张卡片的默认画法。</CardNote>
             )}
             {node}
           </>

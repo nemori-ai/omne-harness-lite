@@ -117,11 +117,11 @@ const add = async (name: string) => {
   fireEvent.click(await screen.findByRole('option', { name }))
   await settle()
 }
-/** Presses 恢复缺省 and then confirms it. */
+/** Presses 恢复默认 and then confirms it. */
 const reset = async () => {
-  await click('恢复缺省')
-  expect(screen.getByText('你摆的卡片、宽度与画法都会丢掉，回到缺省。')).toBeTruthy()
-  await click('恢复缺省')
+  await click('恢复默认')
+  expect(screen.getByText('你摆的卡片、宽度与画法都会丢掉，回到默认。')).toBeTruthy()
+  await click('恢复默认')
 }
 
 const DEFAULT = [
@@ -200,7 +200,7 @@ describe('each item of a layout by the rows of T8 (C28)', () => {
       ],
     })
     await page({ store })
-    expect(card('gone.widget')?.textContent).toContain('这张卡片不可用')
+    expect(card('gone.widget')?.textContent).toContain('这张卡片现在用不了')
     const note = within(card('gone.widget') as HTMLElement).getByRole('status')
     expect(note.getAttribute('data-tone')).toBe('caution')
     await click('去掉', card('gone.widget'))
@@ -339,7 +339,7 @@ describe('a read that is refused', () => {
     expect(card('usage.tokens')?.querySelector('.recharts-surface')).toBeNull()
   })
 
-  it('says each reason in its tone: one that may pass offers 重试, one outside the protocol keeps its name in 详情', async () => {
+  it('says each reason in its tone: one that may pass offers 重试, one outside the protocol is said plainly, without its name', async () => {
     let outcome = 'unavailable'
     const { fake } = await page({}, call =>
       call.operation === 'query-usage' ? { outcome } : undefined,
@@ -354,7 +354,7 @@ describe('a read that is refused', () => {
     expect(fake.calls.length).toBeGreaterThan(before)
     expect(notice()?.getAttribute('data-tone')).toBe('danger')
     expect(notice()?.textContent).toContain('读取没有成功。')
-    expect(within(notice() as HTMLElement).getByText('详情')).toBeTruthy()
+    expect(within(notice() as HTMLElement).queryByText('详情')).toBeNull()
     expect(within(notice() as HTMLElement).queryByRole('button', { name: '重试' })).toBeNull()
     outcome = 'denied'
     await fromMenu('刷新')
@@ -457,7 +457,7 @@ describe('the details of editing (C28)', () => {
     fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
     await settle()
     expect(radios(await subOf('usage.tokens', '画法'))).toEqual([
-      ['缺省', 'true'],
+      ['默认', 'true'],
       ['堆叠柱', 'false'],
       ['折线', 'false'],
       ['面积', 'false'],
@@ -468,7 +468,7 @@ describe('the details of editing (C28)', () => {
     expect(store.read().tenant?.find(item => item.widget === 'usage.tokens')?.presentation).toBe(
       'usage.line',
     )
-    await pickOn('usage.tokens', '画法', '缺省')
+    await pickOn('usage.tokens', '画法', '默认')
     expect(
       store.read().tenant?.find(item => item.widget === 'usage.tokens')?.presentation,
     ).toBeNull()
@@ -511,14 +511,14 @@ describe('the details of editing (C28)', () => {
     expect(widgets()).toEqual(['usage.summary'])
   })
 
-  it('恢复缺省 asks first; cancelled, the layout stays; confirmed, the position leaves the stored layouts', async () => {
+  it('恢复默认 asks first; cancelled, the layout stays; confirmed, the position leaves the stored layouts', async () => {
     const store = memoryLayoutStore({
       tenant: [{ widget: 'usage.summary', width: 3, presentation: null }],
       session: [{ widget: 'usage.tokens', width: 3, presentation: null }],
     })
     await page({ store })
     await fromMenu('编辑面板')
-    await click('恢复缺省')
+    await click('恢复默认')
     await click('取消')
     expect(Object.keys(store.read())).toEqual(['tenant', 'session'])
     await reset()

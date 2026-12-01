@@ -33,7 +33,8 @@ describe('the goal panel', () => {
   it('shows how the goal stands, what is still short by number, the formal body, what the agent says and where each revision came from', async () => {
     const { view } = await shown()
     const text = view.container.textContent ?? ''
-    expect(text).toContain('处理中修订 1 · 用了 3 轮')
+    expect(text).toContain('处理中用了 3 轮')
+    expect(text).not.toContain('修订')
     const cellsOf = (row: Element) => [...row.children].map(cell => cell.textContent)
     const [head, ...rows] = [...view.container.querySelectorAll('.goal-gap tr')]
     expect([...head!.querySelectorAll('th')].map(cell => cell.textContent)).toEqual([
@@ -58,11 +59,11 @@ describe('the goal panel', () => {
       'dist/report.html',
       '先量再改',
     ])
-    expect(text).toContain('修订 1 · 在确认卡片上确认 · agent 起草 · ')
+    expect(text).toContain('agent 起草 · 在确认卡片上确认 · ')
     expect(text).not.toContain('server-entry')
     const when = view.container.querySelector('.goal-list time')
     expect(when?.getAttribute('datetime')).toBe('2026-11-25T00:00:01.000Z')
-    expect(when?.parentElement?.getAttribute('title')).toBe('确认者 server-entry')
+    expect(when?.parentElement?.hasAttribute('title')).toBe(false)
     expect(text).toContain('把首页降下来')
     expect(view.container.querySelector('tr[data-open="yes"]')?.textContent).toContain('A1')
     expect(
@@ -148,7 +149,7 @@ describe('the goal panel', () => {
     await settle()
     const row = view.container.querySelector('.goal-judge')
     expect(row?.textContent).toContain('判定用的型号')
-    expect(row?.textContent).toContain('照租户的设置')
+    expect(row?.textContent).toContain('跟随设置')
     expect(screen.getByRole('combobox', { name: '这段会话判定用的型号' })).toBeTruthy()
     fake.judge.read = { outcome: 'succeeded', body: { model: 'typesafe/jev-1.14', models } }
     await act(() => driver.read())
@@ -167,12 +168,12 @@ describe('the goal panel', () => {
     expect(screen.queryByRole('button', { name: '重试' })).toBeNull()
     cleanup()
     const away = await shown({ outcome: 'basis-unavailable' })
-    expect(away.view.container.textContent).toContain('服务端现在答不了，目标读不到。')
+    expect(away.view.container.textContent).toContain('目标现在读不出，稍后再试。')
     away.script.read = reading(goalOf()) as never
     fireEvent.click(button('重试'))
     await settle()
     expect(namesOf(away.calls)).toContain('read-goal')
-    expect(away.view.container.textContent).toContain('处理中修订 1')
+    expect(away.view.container.textContent).toContain('处理中用了 3 轮')
   })
 
   it('pauses a goal in progress and resumes a paused one, naming the goal it shows', async () => {
@@ -181,12 +182,12 @@ describe('the goal panel', () => {
     fireEvent.click(button('暂停目标'))
     await settle()
     expect(calls[0]).toMatchObject(['command-goal', { generation: 1, command: { kind: 'pause' } }])
-    expect(document.querySelector('.goal-head')?.textContent).toContain('已暂停你停的 · 修订')
+    expect(document.querySelector('.goal-head')?.textContent).toContain('已暂停你停的 · 用了')
     script.command = reading(goalOf()) as never
     fireEvent.click(button('恢复目标'))
     await settle()
     expect(calls[1]).toMatchObject(['command-goal', { command: { kind: 'resume' } }])
-    expect(document.querySelector('.goal-head')?.textContent).toContain('处理中修订')
+    expect(document.querySelector('.goal-head')?.textContent).toContain('处理中用了')
   })
 
   it('cancels only after the person confirms, and says what cancelling does first', async () => {
@@ -203,7 +204,7 @@ describe('the goal panel', () => {
     const stalled = await shown(
       reading(goalOf({ status: 'paused', pause: { by: 'verdict', row: 7, exit: null } })),
     )
-    expect(stalled.view.container.textContent).toContain('已暂停连续几次没有进展 · 修订')
+    expect(stalled.view.container.textContent).toContain('已暂停连续几次没有进展 · 用了')
     expect(screen.queryByRole('button', { name: /收场/u })).toBeNull()
     cleanup()
     const { calls } = await shown(
@@ -220,14 +221,15 @@ describe('the goal panel', () => {
   })
 
   it('raises the budget by a direct edit: the exit is replaced by its number, and the panel shows the goal as written', async () => {
-    const { calls } = await shown()
+    const { calls, driver } = await shown()
     fireEvent.click(button('改目标'))
     fireEvent.change(screen.getByLabelText('X1 的上限（轮）'), { target: { value: '30' } })
     fireEvent.click(button('改成这样'))
     await settle()
     expect(namesOf(calls)).toEqual(['write-goal'])
     expect(screen.queryByRole('form', { name: '改目标' })).toBeNull()
-    expect(document.body.textContent).toContain('修订 2')
+    expect(driver.getState().goal?.state.revision).toBe(2)
+    expect(document.body.textContent).not.toContain('修订')
   })
 
   it('sends nothing when nothing was changed or a limit is not a number, and says which', async () => {
@@ -276,7 +278,7 @@ describe('the goal panel', () => {
       ),
     )
     expect(ended.view.container.querySelector('.goal-head')?.textContent).toContain(
-      '失败照退出 X1 收场，算没做成 · 修订',
+      '失败照退出 X1 收场，算没做成 · 用了',
     )
     expect(ended.view.container.querySelector('.goal-head')?.textContent).not.toContain('达成')
     expect(screen.getAllByRole('button').map(found => found.textContent)).toEqual(['正文'])

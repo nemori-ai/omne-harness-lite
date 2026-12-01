@@ -56,7 +56,7 @@ import { goalPanel } from '../parts.ts'
 const UNREAD: Readonly<Record<Exclude<PanelState['read'], 'read' | 'loading'>, string>> = {
   denied: '你不能看这个会话的目标。',
   'not-found': '找不到这个会话。',
-  unavailable: '服务端现在答不了，目标读不到。',
+  unavailable: '目标现在读不出，稍后再试。',
 }
 const STATUS_WORDS: Readonly<Record<string, string>> = {
   'not-started': '还没开始',
@@ -126,11 +126,9 @@ function GapTable({ goal, told }: { readonly goal: GoalView; readonly told: Told
 
 function Progress({ goal, told }: { readonly goal: GoalView; readonly told: Told }) {
   const inTable = new Set(goal.gap.map(row => row.id))
-  const all = Object.entries(told.criteria ?? {})
-  const criteria = all.filter(([id]) => !inTable.has(id))
+  const criteria = Object.entries(told.criteria ?? {}).filter(([id]) => !inTable.has(id))
   const lines = [...(told.deliverables ?? []), ...(told.notes ?? [])]
-  if (criteria.length === 0 && lines.length === 0 && !told.obstacle)
-    return all.length === 0 ? <p className="goal-quiet">agent 还没有记进展。</p> : null
+  if (criteria.length === 0 && lines.length === 0 && !told.obstacle) return null
   return (
     <>
       <Heading>agent 记的进展</Heading>
@@ -155,8 +153,8 @@ function History({ goal }: { readonly goal: GoalView }) {
     <ol className="goal-list">
       {goal.history.map(entry => (
         <li key={entry.revision}>
-          修订 {entry.revision} · {VIA_WORDS[entry.via]} · {DRAFTER_WORDS[entry.draftedBy]}
-          <span className="goal-quiet" title={`确认者 ${entry.confirmedBy}`}>
+          {DRAFTER_WORDS[entry.draftedBy]} · {VIA_WORDS[entry.via]}
+          <span className="goal-quiet">
             {' · '}
             <Ago at={entry.at} />
           </span>
@@ -337,7 +335,7 @@ function JudgeChoiceRow({ state, driver }: Readonly<{ state: PanelState; driver:
   const { judge } = state
   if (judge === null) return null
   const chosen = judge.model ?? TENANT_SET
-  const wordOf = (value: string) => (value === TENANT_SET ? '照租户的设置' : value)
+  const wordOf = (value: string) => (value === TENANT_SET ? '跟随设置' : value)
   return (
     <div className="goal-judge">
       <span className="goal-quiet">判定用的型号</span>
@@ -378,7 +376,7 @@ export function GoalPanel({ driver, onOpenSession }: GoalPanelProps) {
     return (
       <section className="goal-panel" {...goalPanel.props} aria-label="目标">
         {state.read === 'loading' ? (
-          <LoadingState label="正在读这段会话的目标" />
+          <LoadingState label="正在读取目标" />
         ) : (
           <InlineNotice
             tone="caution"
@@ -406,8 +404,7 @@ export function GoalPanel({ driver, onOpenSession }: GoalPanelProps) {
       <header className="goal-head">
         <StateWord state={standing.state} />
         <span className="goal-quiet">
-          {standing.detail === null ? '' : `${standing.detail} · `}修订 {goal.state.revision} · 用了{' '}
-          {goal.state.rounds} 轮
+          {standing.detail === null ? '' : `${standing.detail} · `}用了 {goal.state.rounds} 轮
         </span>
         <Actions goal={goal} state={state} driver={driver} onEdit={() => setEditing(true)} />
       </header>

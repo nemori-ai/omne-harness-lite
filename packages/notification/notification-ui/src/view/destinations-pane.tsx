@@ -86,7 +86,8 @@ function DestinationRow({
       {item.blockedSince === null ? null : (
         <InlineNotice tone="caution">
           <p>
-            投递受阻 · <Ago at={encodeInstant(item.blockedSince)} />
+            <Ago at={encodeInstant(item.blockedSince)} />
+            起送不到这里，看看地址还能不能用。
           </p>
         </InlineNotice>
       )}
@@ -100,8 +101,6 @@ function AddDestination({ props }: Readonly<{ props: PaneProps }>): JSX.Element 
   const [picked, setPicked] = useState<string | null>(null)
   const [address, setAddress] = useState('')
   const [minLevel, setMinLevel] = useState<MinLevel>('strong')
-  if (channels.length === 0)
-    return <p className="notification-destinations-quiet">现在没有可加的渠道</p>
   const channel = channels.find(known => known.name === picked) ?? channels[0]!
   const held = latestAddOf(props.state)
   const add = () => {
@@ -168,18 +167,18 @@ export function DestinationsPane(props: PaneProps): JSX.Element {
         const list = destinationsOf(props.state)
         return (
           <div className="notification-destinations">
-            {list.length === 0 ? (
-              <p className="notification-destinations-quiet">还没有去处</p>
-            ) : (
+            {list.length === 0 ? null : (
               <ul className="notification-destinations-list">
                 {list.map(item => (
                   <DestinationRow key={item.id} props={props} item={item} />
                 ))}
               </ul>
             )}
-            <Section id="notification-destinations-add" title="加一个去处">
-              <AddDestination props={props} />
-            </Section>
+            {channelsOf(props.state).length === 0 ? null : (
+              <Section id="notification-destinations-add" title="加一个去处">
+                <AddDestination props={props} />
+              </Section>
+            )}
           </div>
         )
       }}

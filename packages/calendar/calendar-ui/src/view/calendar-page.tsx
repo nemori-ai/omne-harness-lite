@@ -58,9 +58,9 @@ export function CalendarPage({ client, tenant }: CalendarPageProps): JSX.Element
   const id = readTenantText(tenant)
   return (
     <PageColumn className="calendar-page" {...calendarPage.props}>
-      <PageHeader title="日历" description="日期计算与日程用哪套日历、哪个时区；改在「设置」页。" />
+      <PageHeader title="日历" description="要换日历或时区，去「设置」页。" />
       {id === undefined ? (
-        <InlineNotice tone="danger">读不懂当前的租户。</InlineNotice>
+        <InlineNotice tone="danger">读不出当前账户，这一页打不开。重新登录再试。</InlineNotice>
       ) : (
         <CalendarFacts client={client} tenant={id} tenantText={tenant} />
       )}
@@ -88,32 +88,35 @@ function CalendarFacts({
   return (
     <>
       <Section id="calendar-environment" title="生效的日历" {...calendarEnvironment.props}>
-        <ReadBlock
-          read={shown(environment, () => '当前设置选的日历不在供应里。')}
-          onRetry={rereadEnvironment}
-        >
+        <ReadBlock read={shown(environment, () => UNAVAILABLE_CHOICE)} onRetry={rereadEnvironment}>
           {value => (
-            <FactList aria-label="当前环境">
-              <FactRow term="日历">{titleOf(value.calendar)}</FactRow>
-              <FactRow term="时区">{value.timezone}</FactRow>
-              <FactRow term="版本">{value.version ?? '没有可用的版本'}</FactRow>
-            </FactList>
+            <>
+              <FactList aria-label="当前环境">
+                <FactRow term="日历">{titleOf(value.calendar)}</FactRow>
+                <FactRow term="时区">{value.timezone}</FactRow>
+              </FactList>
+              {value.version === null && (
+                <InlineNotice tone="caution">这份日历现在没有可用的版本。</InlineNotice>
+              )}
+            </>
           )}
         </ReadBlock>
       </Section>
-      <Section id="calendar-shipped" title="供应的日历" {...calendarShipped.props}>
-        <ReadBlock read={shown(calendars, () => '读不出日历清单。')} onRetry={rereadCalendars}>
-          {value => (
-            <ShippedCalendars
-              calendars={value.calendars}
-              health={health}
-              rereadHealth={rereadHealth}
-              effective={effective}
-              titleOf={titleOf}
-            />
-          )}
-        </ReadBlock>
-      </Section>
+      {calendars.kind === 'read' && calendars.value.calendars.length === 0 ? null : (
+        <Section id="calendar-shipped" title="可用的日历" {...calendarShipped.props}>
+          <ReadBlock read={shown(calendars, () => '读不出日历清单。')} onRetry={rereadCalendars}>
+            {value => (
+              <ShippedCalendars
+                calendars={value.calendars}
+                health={health}
+                rereadHealth={rereadHealth}
+                effective={effective}
+                titleOf={titleOf}
+              />
+            )}
+          </ReadBlock>
+        </Section>
+      )}
       <Section id="calendar-lookup" title="查一天">
         <DayLookup client={client} tenant={tenant} calendars={shipped} key={tenantText} />
       </Section>
@@ -122,6 +125,7 @@ function CalendarFacts({
 }
 
 const EFFECTIVE = '::effective'
+const UNAVAILABLE_CHOICE = '设置里选的日历现在不可用，去「设置」页换一份。'
 const DATE_PROBLEM = '日期要写成「年-月-日」，而且这一天要存在。'
 
 /** Whether a date as typed names a day that exists: four-digit year, month and day, each in range. */
@@ -256,10 +260,10 @@ function fieldProblem(outcome: string, body: unknown): boolean {
 
 function dayRefusal(outcome: string, body: unknown): string {
   const reason = (body as { reason?: string } | undefined)?.reason
-  if (outcome === 'invalid') return reason === 'timezone' ? '当前时区不合法。' : DATE_PROBLEM
-  if (reason === 'coverage')
-    return '这一天不在所选日历与版本的覆盖范围里（版本不存在也是这样），不猜。'
-  if (reason === 'environment') return '当前设置选的日历不在供应里。'
+  if (outcome === 'invalid')
+    return reason === 'timezone' ? '设置里的时区不对，去「设置」页改。' : DATE_PROBLEM
+  if (reason === 'coverage') return '所选的日历（或版本）没有这一天的数据。'
+  if (reason === 'environment') return UNAVAILABLE_CHOICE
   return '当前日历答不了这个问题。'
 }
 
@@ -273,9 +277,7 @@ function DayResult({ answer }: Readonly<{ answer: DayAnswer }>): JSX.Element {
           {result.adjusted && '（调休）'}
         </FactRow>
       )}
-      <FactRow term="依据">
-        {titleOf(answer.calendar)}，版本 {answer.version}
-      </FactRow>
+      <FactRow term="日历">{titleOf(answer.calendar)}</FactRow>
     </FactList>
   )
 }

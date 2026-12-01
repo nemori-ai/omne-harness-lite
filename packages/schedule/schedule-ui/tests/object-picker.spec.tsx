@@ -67,7 +67,7 @@ describe('the picker of the schedule whose notifications a person subscribes to'
     const { fake, picks } = drawn(null)
     await settle()
     expect(fake.calls).toEqual([])
-    fireEvent.click(screen.getByRole('button', { name: '挑一份安排' }))
+    fireEvent.click(screen.getByRole('button', { name: '挑一份日程' }))
     const call = await answered(fake, LISTED)
     expect(call.body).toEqual({
       tenant: readTenantText(TENANT),
@@ -76,38 +76,38 @@ describe('the picker of the schedule whose notifications a person subscribes to'
       cursor: null,
       limit: 100,
     })
-    expect(screen.getAllByRole('radio').map(row => row.textContent)).toEqual(['月报', 'sch_2'])
+    expect(screen.getAllByRole('radio').map(row => row.textContent)).toEqual(['月报', '你建的日程'])
     fireEvent.click(screen.getByRole('radio', { name: '月报' }))
     await settle()
     expect(picks).toEqual(['sch_1'])
     expect(screen.queryByRole('radio')).toBeNull()
   })
 
-  it('names the schedule picked, by its reference until the list answers and when the list lacks it', async () => {
+  it('names the schedule picked once the list answers, and never by its reference', async () => {
     const known = drawn('sch_1')
-    expect(known.container.textContent).toBe('sch_1')
+    expect(known.container.textContent).toBe('')
     await answered(known.fake, LISTED)
     expect(known.container.textContent).toBe('月报')
     cleanup()
     const gone = drawn('sch_9')
     await answered(gone.fake, LISTED)
-    expect(gone.container.textContent).toBe('sch_9')
+    expect(gone.container.textContent).toBe('已不在的日程')
     expect(gone.picks).toEqual([])
   })
 
   it('says the list cannot be read, never that there is none', async () => {
     const { fake } = drawn(null)
-    fireEvent.click(screen.getByRole('button', { name: '挑一份安排' }))
+    fireEvent.click(screen.getByRole('button', { name: '挑一份日程' }))
     await answered(fake, { outcome: 'unavailable' })
-    expect(screen.getByText('安排的清单读不出来。').textContent).toBe('安排的清单读不出来。')
-    expect(screen.queryByText('还没有安排。')).toBeNull()
+    expect(screen.getByText('日程的清单读不出来。').textContent).toBe('日程的清单读不出来。')
+    expect(screen.queryByText('还没有日程。')).toBeNull()
   })
 
   it('says there is no schedule yet when the list is empty', async () => {
     const { fake } = drawn(null)
-    fireEvent.click(screen.getByRole('button', { name: '挑一份安排' }))
+    fireEvent.click(screen.getByRole('button', { name: '挑一份日程' }))
     await answered(fake, { outcome: 'succeeded', body: { items: [], next: null } })
-    expect(screen.getByText('还没有安排。').textContent).toBe('还没有安排。')
+    expect(screen.getByText('还没有日程。').textContent).toBe('还没有日程。')
     expect(screen.queryByRole('radio')).toBeNull()
   })
 })

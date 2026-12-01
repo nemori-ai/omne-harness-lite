@@ -34,8 +34,7 @@ type State = 'open' | 'released'
 
 const LIST_LIMIT = 100
 const TITLE = 'DRB'
-const DESCRIPTION =
-  '你为一件事放在一起的几样资源。在这里找到它们，打开看成员与谁在用，经它做事，交给会话，收场。'
+const DESCRIPTION = '你为一件事放在一起的几样资源。'
 
 export type DrbPageProps = Readonly<{
   client: Client
@@ -52,7 +51,7 @@ export function DrbPage({ tenant, ...rest }: DrbPageProps): JSX.Element {
     return (
       <ListReadingPage title={TITLE} description={DESCRIPTION} detail={false} {...drbPage.props}>
         <ReadingState>
-          <InlineNotice tone="danger">读不懂当前的租户。</InlineNotice>
+          <InlineNotice tone="danger">读不出当前账户，这一页打不开。重新登录再试。</InlineNotice>
         </ReadingState>
       </ListReadingPage>
     )
@@ -147,8 +146,8 @@ function Drbs({
                 title={
                   empty
                     ? state === 'open'
-                      ? '你或 agent 为一件事建的 DRB 会列在这里。'
-                      : '释放了的 DRB 会列在这里。'
+                      ? '还没有 DRB'
+                      : '没有释放了的 DRB'
                     : '选一份 DRB 看它的成员与谁在用。'
                 }
               />

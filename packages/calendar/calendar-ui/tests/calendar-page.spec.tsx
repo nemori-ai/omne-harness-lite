@@ -123,25 +123,25 @@ it('P1 draws the effective calendar as facts, and every shipped calendar as one 
   const facts = screen.getByLabelText('当前环境').textContent
   expect(facts).toContain('中国法定节假日')
   expect(facts).toContain('Asia/Shanghai')
-  expect(facts).toContain('2026.1')
+  expect(facts).not.toContain('2026.1')
   expect(screen.queryByRole('table')).toBeNull()
   expect(document.querySelectorAll('#calendar-shipped .setting-row')).toHaveLength(2)
   const effective = rowOf('中国法定节假日')
   expect(effective.querySelector('.setting-row-label')?.textContent).toBe('中国法定节假日生效')
   expect(effective.querySelector('.setting-row-hint')?.textContent).toBe(
-    'Asia/Shanghai · 2026.1 · 覆盖到 2026-12-31',
+    'Asia/Shanghai · 覆盖到 2026-12-31',
   )
   const other = rowOf('日本法定节假日')
   expect(other.querySelector('.setting-row-label')?.textContent).toBe('日本法定节假日')
-  expect(other.querySelector('.setting-row-hint')?.textContent).toBe(
-    'Asia/Tokyo · 没有可用的版本 · 没有覆盖',
-  )
+  expect(other.querySelector('.setting-row-hint')?.textContent).toBe('Asia/Tokyo · 没有可用的版本')
 })
 
-it('P1b a deployment that ships no calendar says so', async () => {
+it('P1b a deployment that ships no calendar has no section for them', async () => {
   const { fake } = await opened()
+  expect(document.querySelector('#calendar-shipped')).not.toBeNull()
   await answer(await fake.next('list-calendars'), { outcome: 'succeeded', body: { calendars: [] } })
-  expect(screen.getByText('部署供应的日历会列在这里。')).toBeTruthy()
+  expect(document.querySelector('#calendar-shipped')).toBeNull()
+  expect(screen.queryByText('还没有可用的日历')).toBeNull()
 })
 
 it('P2 an answer that is not readable is an inline notice in its section with a retry, which reads again', async () => {
@@ -152,7 +152,7 @@ it('P2 an answer that is not readable is an inline notice in its section with a 
   expect(environment?.textContent).toContain('读不出：没有收到确定的答复。')
   expect(environment?.getAttribute('data-tone')).toBe('neutral')
   const shipped = document.querySelector('#calendar-shipped [data-inline-notice]')
-  expect(shipped?.textContent).toContain('读不出：服务端暂时取不到依据。')
+  expect(shipped?.textContent).toContain('读不出：服务暂时不可用，稍后再试。')
   expect(shipped?.getAttribute('data-tone')).toBe('caution')
   expect(screen.queryByRole('button', { name: '重读' })).toBeNull()
   fireEvent.click(screen.getAllByRole('button', { name: '重试' })[0]!)
@@ -167,11 +167,32 @@ it('P3 the environment the settings name is not shipped: said as such, not as a 
     body: { reason: 'environment' },
   })
   const notice = document.querySelector('#calendar-environment [data-inline-notice]')
-  expect(notice?.textContent).toBe('当前设置选的日历不在供应里。')
+  expect(notice?.textContent).toBe('设置里选的日历现在不可用，去「设置」页换一份。')
   expect(notice?.querySelector('button')).toBeNull()
 })
 
-it('P4 looks up one day and says what kind of day it is, with the calendar and version', async () => {
+it('P3b the effective calendar has no version: a caution says so, and a calendar with one says nothing of it', async () => {
+  const { fake } = await opened()
+  await answer(await fake.next('read-environment'), {
+    outcome: 'succeeded',
+    body: { ...ENVIRONMENT, version: null },
+  })
+  const notices = () =>
+    [...document.querySelectorAll('#calendar-environment [data-inline-notice]')].map(node => [
+      node.getAttribute('data-tone'),
+      node.textContent,
+    ])
+  expect(notices()).toEqual([['caution', '这份日历现在没有可用的版本。']])
+  cleanup()
+  const again = await opened()
+  await answer(await again.fake.next('read-environment'), {
+    outcome: 'succeeded',
+    body: ENVIRONMENT,
+  })
+  expect(notices()).toEqual([])
+})
+
+it('P4 looks up one day and says what kind of day it is, with the calendar it was answered by', async () => {
   const { fake } = await opened()
   fireEvent.change(screen.getByLabelText('日期'), { target: { value: '2026-10-10' } })
   fireEvent.click(screen.getByRole('button', { name: '查' }))
@@ -195,19 +216,23 @@ it('P4 looks up one day and says what kind of day it is, with the calendar and v
   })
   const day = screen.getByLabelText('这一天').textContent
   expect(day).toContain('工作日（调休）')
-  expect(day).toContain('中国法定节假日，版本 2026.1')
+  expect(day).toContain('日历中国法定节假日')
+  expect(day).not.toContain('2026.1')
 })
 
 it.each([
   [{ outcome: 'invalid', body: { reason: 'input' } }, '日期要写成「年-月-日」，而且这一天要存在。'],
   [
     { outcome: 'unsupported', body: { reason: 'coverage' } },
-    '这一天不在所选日历与版本的覆盖范围里（版本不存在也是这样），不猜。',
+    '所选的日历（或版本）没有这一天的数据。',
   ],
-  [{ outcome: 'invalid', body: { reason: 'timezone' } }, '当前时区不合法。'],
-  [{ outcome: 'unsupported', body: { reason: 'environment' } }, '当前设置选的日历不在供应里。'],
+  [{ outcome: 'invalid', body: { reason: 'timezone' } }, '设置里的时区不对，去「设置」页改。'],
+  [
+    { outcome: 'unsupported', body: { reason: 'environment' } },
+    '设置里选的日历现在不可用，去「设置」页换一份。',
+  ],
   [{ outcome: 'unsupported', body: { reason: 'search-limit' } }, '当前日历答不了这个问题。'],
-  [{ outcome: 'denied' }, '读不出：这次登录不能读这个租户的数据。'],
+  [{ outcome: 'denied' }, '读不出：你没有权限看这些。'],
 ])('P5 a lookup the calendar cannot answer says why (%o)', async (reply, text) => {
   const { fake } = await opened()
   fireEvent.change(screen.getByLabelText('日期'), { target: { value: '2026-02-28' } })
@@ -232,7 +257,9 @@ it('P6 the tenant changes while a read is out: the late answer of the old tenant
 it('P7 a tenant text that cannot be read: nothing is asked', async () => {
   const fake = createFakeClient<Client>(OPERATIONS)
   render(<CalendarPage client={fake.client} tenant="not a tenant" />)
-  const notice = screen.getByText('读不懂当前的租户。').closest('[data-inline-notice]')
+  const notice = screen
+    .getByText('读不出当前账户，这一页打不开。重新登录再试。')
+    .closest('[data-inline-notice]')
   expect(notice?.getAttribute('data-tone')).toBe('danger')
   expect(fake.calls).toEqual([])
 })
@@ -296,7 +323,7 @@ it('H1 the health joins the rows: one state word at the row end from the table, 
   const late = rowOf('美国联邦假日')
   expect(wordOf(late)).toBe('待处理')
   expect(late.querySelector('.setting-row-hint')?.textContent).toBe(
-    'America/New_York · 2026.1 · 覆盖到 2026-12-31，还剩 29 天',
+    'America/New_York · 覆盖到 2026-12-31，还剩 29 天',
   )
   expect(wordOf(rowOf('kr-holidays'))).toBe('排队中')
 })
@@ -382,7 +409,7 @@ it('H5 a health that cannot be read: rows stay without words, a notice under the
   await answer(await fake.next('read-supply-health'), { outcome: 'basis-unavailable' })
   expect(document.querySelectorAll('#calendar-shipped .setting-row')).toHaveLength(2)
   const notice = document.querySelector<HTMLElement>('#calendar-shipped [data-inline-notice]')
-  expect(notice?.textContent).toContain('读不出：服务端暂时取不到依据。')
+  expect(notice?.textContent).toContain('读不出：服务暂时不可用，稍后再试。')
   expect(notice?.closest('.setting-row')).toBeNull()
   fireEvent.click(within(notice!).getByRole('button', { name: '重试' }))
   await answer(
@@ -398,7 +425,7 @@ it('H6 a health the domain refuses says so without a retry', async () => {
   await answer(await fake.next('list-calendars'), { outcome: 'succeeded', body: CALENDARS })
   await answer(await fake.next('read-supply-health'), { outcome: 'invalid' })
   const notice = document.querySelector('#calendar-shipped [data-inline-notice]')
-  expect(notice?.textContent).toBe('读不出供应健康。')
+  expect(notice?.textContent).toBe('读不出各份日历的更新情况。')
   expect(notice?.querySelector('button')).toBeNull()
 })
 
@@ -445,9 +472,7 @@ it('L2 a lookup the calendar refuses is an inline notice under the row, and no f
   fireEvent.click(screen.getByRole('button', { name: '查' }))
   await answer(await fake.next('answer'), { outcome: 'unsupported', body: { reason: 'coverage' } })
   const notice = document.querySelector('#calendar-lookup [data-inline-notice]')
-  expect(notice?.textContent).toBe(
-    '这一天不在所选日历与版本的覆盖范围里（版本不存在也是这样），不猜。',
-  )
+  expect(notice?.textContent).toBe('所选的日历（或版本）没有这一天的数据。')
   expect(screen.queryByLabelText('这一天')).toBeNull()
 })
 

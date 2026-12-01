@@ -17,6 +17,7 @@ import {
 } from './fixtures/entries.ts'
 import { stubAnimation } from './fixtures/dom-stubs.ts'
 import { createFakeClient } from './fixtures/fake-client.ts'
+import type { Locate } from '../src/view/standing-section.tsx'
 
 const TENANT =
   '{"organization":"org_00000000000000000000000000","account":"acc_00000000000000000000000001"}'
@@ -40,11 +41,21 @@ async function answer(fake: Fake, operation: Parameters<Fake['next']>[0], value:
 }
 
 /** The page on screen with its first frame taken and the list answered. */
-async function shown(entries: readonly Entry[], next: number | null = null, focus?: string) {
+async function shown(
+  entries: readonly Entry[],
+  next: number | null = null,
+  focus?: string,
+  locate?: Locate,
+) {
   const fake = createFakeClient()
   const hub = new InboxHub({ client: fake.client })
   const rendered = render(
-    <InboxPage hub={hub} tenant={TENANT} {...(focus === undefined ? {} : { focus })} />,
+    <InboxPage
+      hub={hub}
+      tenant={TENANT}
+      {...(focus === undefined ? {} : { focus })}
+      {...(locate === undefined ? {} : { locate })}
+    />,
   )
   await settle()
   await act(async () => fake.observations[0]!.frame())
@@ -99,12 +110,12 @@ describe('the inbox page', () => {
     const fake = createFakeClient()
     render(<InboxPage hub={new InboxHub({ client: fake.client })} tenant={TENANT} />)
     await settle()
-    expect(screen.getByText('正在读取……')).toBeTruthy()
+    expect(screen.getByText('正在读取通知')).toBeTruthy()
     expect(screen.queryByText('没有未了结的通知')).toBeNull()
     await act(async () => fake.observations[0]!.frame())
     await answer(fake, 'list-inbox', page([]))
     expect(screen.getByText('没有未了结的通知')).toBeTruthy()
-    expect(screen.queryByText('正在读取……')).toBeNull()
+    expect(screen.queryByText('正在读取通知')).toBeNull()
   })
 
   it('lists what is unresolved, newest first, each under the name its source has for people and its time, and no level or state in words', async () => {
@@ -129,7 +140,7 @@ describe('the inbox page', () => {
       )
     expect(screen.queryByRole('region', { name: '已了结' })).toBeNull()
     for (const role of ['alert', 'status']) expect(screen.queryByRole(role)).toBeNull()
-    expect(screen.queryByText(/读不出|没有列全|没有未了结的通知|收件箱是空的/)).toBeNull()
+    expect(screen.queryByText(/读不出|没有列全|没有未了结的通知|还没有通知/)).toBeNull()
   })
 
   it('names no source while the catalogue has not named it: only the time, never the identifier', async () => {
@@ -207,7 +218,7 @@ describe('the inbox page', () => {
   it('says in one short line what the page is, and puts everything under the header in one reading column', async () => {
     const { rendered } = await shown([entry('e1', 1)])
     const header = rendered.container.querySelector('header')!
-    expect(header.textContent).toContain('来源发给你的事件。')
+    expect(header.textContent).toBe('通知')
     expect(header.textContent).not.toContain('办完或划掉之后')
     const column = rendered.container.querySelector('.notification-column')!
     expect(column.contains(header)).toBe(false)
@@ -301,7 +312,7 @@ describe('the inbox page', () => {
     expect(wordOf('Title dismissed')?.getAttribute('data-state-word')).toBe('dismissed')
     expect(wordOf('Title old')?.getAttribute('data-state-word')).toBe('displaced')
     expect(wordOf('Title done')?.getAttribute('data-tone')).toBe('neutral')
-    expect(screen.queryByText(/没有未了结的通知|收件箱是空的/)).toBeNull()
+    expect(screen.queryByText(/没有未了结的通知|还没有通知/)).toBeNull()
   })
 
   it('marks done: only the pressed button waits, a second press sends nothing, and the row moves when the server says so', async () => {
@@ -330,7 +341,7 @@ describe('the inbox page', () => {
     [{ outcome: 'conflict', body: { reason: 'restore-first' } }, '要先恢复才能改', 'neutral'],
     [{ outcome: 'conflict', body: { reason: 'superseded' } }, '已经被更新的一条顶替了', 'neutral'],
     [{ outcome: 'not-found', body: {} }, '已经不在收件箱里了', 'neutral'],
-    [{ outcome: 'unknown' }, '不确定有没有办成', 'neutral'],
+    [{ outcome: 'unknown' }, '不知道办没办成', 'neutral'],
     [{ outcome: 'denied' }, '没有权限处置这一条', 'neutral'],
     [{ outcome: 'basis-unavailable' }, '现在办不了，这一条没有变', 'danger'],
   ])('a mark answered %j says so on the row and does not move it', async (reply, text, tone) => {
@@ -350,7 +361,7 @@ describe('the inbox page', () => {
     await shown([entry('e1', 1), entry('e2', 2, { marks: done })])
     expect(region('未了结').getAllByRole('listitem')).toHaveLength(1)
     expect(region('已了结').getAllByRole('listitem')).toHaveLength(1)
-    expect(screen.queryByText(/没有未了结的通知|收件箱是空的|正在读取/)).toBeNull()
+    expect(screen.queryByText(/没有未了结的通知|还没有通知|正在读取/)).toBeNull()
   })
 
   it('opens only the notification that was asked for', async () => {
@@ -378,13 +389,15 @@ describe('the inbox page', () => {
     expect(screen.getByRole('button', { name: 'Title theirs' })).toBeTruthy()
   })
 
-  it('opens a notification: shows its body, marks it seen, and closes again', async () => {
-    const { fake } = await shown([entry('e1', 1)])
+  it('opens a notification: shows its body, marks it seen, offers the way to where it is dealt with, and closes again', async () => {
+    const went: string[] = []
+    const locate: Locate = locator => () => went.push(`${locator.kind} ${locator.ref}`)
+    const { fake } = await shown([entry('e1', 1)], null, undefined, locate)
     const title = screen.getByRole('button', { name: 'Title e1' })
     expect(title.getAttribute('aria-expanded')).toBe('false')
     await click(title)
     expect(title.getAttribute('aria-expanded')).toBe('true')
-    expect(rowOf('Title e1').getByText('正在读取……')).toBeTruthy()
+    expect(rowOf('Title e1').getByText('正在读取正文')).toBeTruthy()
     const full = {
       ...view(entry('e1', 1), 'Line one\nLine two'),
       locator: { kind: 'session', ref: 's-1' },
@@ -393,27 +406,30 @@ describe('the inbox page', () => {
     await answer(fake, 'mark', { outcome: 'succeeded', body: seen })
     const row = rowOf('Title e1')
     expect(row.getByText(/Line one/).textContent).toBe('Line one\nLine two')
-    const facts = row.getByText('类型').closest('dl')!
+    const facts = row.getByText('为什么收到').closest('dl')!
     expect(
       [...facts.querySelectorAll('.fact-list-row')].map(fact => [
         fact.querySelector('dt')!.textContent,
         fact.querySelector('dd')!.textContent,
       ]),
     ).toEqual([
-      ['对象', 'repo/a'],
-      ['类型', 'changed'],
-      ['去处', 'session s-1'],
-      ['缘由', '这类事件缺省发给你'],
+      ['为什么收到', '这类通知默认发给你'],
+      ['去处', ''],
     ])
-    expect(facts.querySelector('dd code')?.textContent).toBe('changed')
-    expect(facts.nextElementSibling?.textContent).toBe('Line one\nLine two')
+    expect(facts.previousElementSibling?.textContent).toBe('Line one\nLine two')
+    expect(row.queryByText('repo/a')).toBeNull()
+    expect(
+      screen.getByRole('button', { name: 'Title e1' }).closest('li')!.querySelector('code'),
+    ).toBeNull()
+    await click(row.getByRole('button', { name: '到那里去看' }))
+    expect(went).toEqual(['session s-1'])
     expect(screen.queryByText(/未读/)).toBeNull()
     await click(title)
     expect(screen.queryByText(/Line one/)).toBeNull()
     expect(title.getAttribute('aria-expanded')).toBe('false')
   })
 
-  it('a locator this client can show is a button to there; one it cannot stays as words', async () => {
+  it('a locator this client can show is a button to there; one it cannot shows nothing', async () => {
     const went: string[] = []
     const fake = createFakeClient()
     render(
@@ -444,8 +460,8 @@ describe('the inbox page', () => {
       body: { ...view(entry('e2', 2), ''), locator: { kind: 'session', ref: 's-2' } },
     })
     await answer(fake, 'mark', { outcome: 'succeeded', body: seen })
-    const there = rowOf('Title e2').getByText('去处').closest('.fact-list-row')!
-    expect(there.querySelector('dd')!.textContent).toBe('session s-2')
+    expect(rowOf('Title e2').queryByText('去处')).toBeNull()
+    expect(rowOf('Title e2').queryByText(/s-2/)).toBeNull()
     expect(rowOf('Title e2').queryByRole('button', { name: '到那里去看' })).toBeNull()
   })
 
@@ -484,29 +500,29 @@ describe('the inbox page', () => {
   })
 
   it.each([
-    ['named', { kind: 'named' }, '缘由：点名发给你'],
+    ['named', { kind: 'named' }, '直接发给你'],
     [
       'a subscription to everything',
       { kind: 'subscription', scope: { kind: 'all' }, note: null },
-      '缘由：命中了你的订阅（这一类的全部）',
+      '你订阅了它',
     ],
     [
       'a subscription to one subject, with its note',
       { kind: 'subscription', scope: { kind: 'subject', equals: 'repo/a' }, note: '失败了叫我' },
-      '缘由：命中了你的订阅（对象是 repo/a）。备注：失败了叫我',
+      '你订阅了它：失败了叫我',
     ],
     [
       'a subscription to a subject prefix',
       { kind: 'subscription', scope: { kind: 'subject-prefix', prefix: 'repo/' }, note: null },
-      '缘由：命中了你的订阅（对象以 repo/ 开头）',
+      '你订阅了它',
     ],
   ] as const)('says why a notification came: %s', async (_label, cause, text) => {
     const item = entry('e1', 1, { marks: seen, cause })
     const { fake } = await shown([item])
     await click(screen.getByRole('button', { name: 'Title e1' }))
     await answer(fake, 'read-notification', { outcome: 'succeeded', body: view(item) })
-    const fact = rowOf('Title e1').getByText('缘由').closest('.fact-list-row')!
-    expect(fact.querySelector('dd')!.textContent).toBe(text.replace(/^缘由：/, ''))
+    const fact = rowOf('Title e1').getByText('为什么收到').closest('.fact-list-row')!
+    expect(fact.querySelector('dd')!.textContent).toBe(text)
   })
 
   /** A title holds no instant: an instant has no JSON form, and a reporter writes titles as JSON. */
@@ -514,8 +530,16 @@ describe('the inbox page', () => {
     outcome: 'succeeded',
     body: { ...view(entry('e1', 1), ''), subject: null },
   })
+  it('an opened notification without a body shows only why it came', async () => {
+    const { fake } = await shown([entry('e1', 1, { marks: seen })])
+    await click(screen.getByRole('button', { name: 'Title e1' }))
+    await answer(fake, 'read-notification', bodiless())
+    const detail = rowOf('Title e1').getByText('为什么收到').closest('.notification-detail')!
+    expect(detail.querySelector('.notification-body')).toBeNull()
+    expect(detail.textContent).toBe('为什么收到这类通知默认发给你')
+  })
+
   it.each([
-    ['without a body', bodiless, '这一条没有正文。'],
     ['that is gone', () => ({ outcome: 'not-found', body: {} }), '这一条已经不在收件箱里了。'],
     ['that cannot be read', () => ({ outcome: 'basis-unavailable' }), '正文现在读不出，稍后再试。'],
   ])('an opened notification %s shows that in place of the body', async (_label, reply, text) => {
@@ -523,9 +547,7 @@ describe('the inbox page', () => {
     await click(screen.getByRole('button', { name: 'Title e1' }))
     await answer(fake, 'read-notification', reply())
     expect(rowOf('Title e1').getByText(text)).toBeTruthy()
-    expect(screen.queryByText('对象')).toBeNull()
-    expect(screen.queryByText('去处')).toBeNull()
-    if (text !== '这一条没有正文。') expect(screen.queryByText('缘由')).toBeNull()
+    expect(screen.queryByText('为什么收到')).toBeNull()
   })
 
   it('a body that cannot be read offers to read it again, and the second read shows it', async () => {
@@ -566,7 +588,7 @@ describe('the inbox page', () => {
     expect(option('全部', true)).toBeTruthy()
     const all = await answer(fake, 'list-inbox', page([]))
     expect(all.body).toMatchObject({ filter: 'all' })
-    expect(screen.getByText('收件箱是空的')).toBeTruthy()
+    expect(screen.getByText('还没有通知')).toBeTruthy()
     await click(option('未了结', false))
     expect((await fake.next('list-inbox')).body).toMatchObject({ filter: 'unresolved' })
   })
@@ -612,7 +634,7 @@ describe('the inbox page', () => {
     await answer(fake, 'list-inbox', { outcome: 'basis-unavailable' })
     expect(screen.getByText('收件箱现在读不出。')).toBeTruthy()
     expect(screen.queryByText('没有未了结的通知')).toBeNull()
-    expect(screen.queryByText('正在读取……')).toBeNull()
+    expect(screen.queryByText('正在读取通知')).toBeNull()
   })
 
   it('says when the list is not whole', async () => {
@@ -671,8 +693,8 @@ describe('the inbox page', () => {
 
   it.each([
     ['unresolved', '没有未了结的通知'],
-    ['all', '收件箱是空的'],
-  ] as const)('an empty inbox under %s says what will show here', async (filter, title) => {
+    ['all', '还没有通知'],
+  ] as const)('an empty inbox under %s says only that it is empty', async (filter, title) => {
     const { fake } = await shown([])
     if (filter === 'all') {
       await click(screen.getByRole('button', { name: '全部', pressed: false }))
@@ -680,14 +702,16 @@ describe('the inbox page', () => {
     }
     const empty = screen.getByText(title).closest('.empty-state')!
     expect(empty.getAttribute('role')).toBe('status')
-    expect(empty.textContent).toBe(`${title}来源发给你的通知会列在这里。`)
+    expect(empty.textContent).toBe(title)
   })
 
   it('says that it cannot work with a tenant it cannot read, and asks nothing', async () => {
     const fake = createFakeClient()
     render(<InboxPage hub={new InboxHub({ client: fake.client })} tenant="not a tenant" />)
     await settle()
-    expect(screen.getByRole('alert').textContent).toContain('租户读不懂')
+    expect(screen.getByRole('alert').textContent).toBe(
+      '读不出当前账户，这一页打不开。重新登录再试。',
+    )
     expect(fake.observations).toHaveLength(0)
     expect(fake.calls).toHaveLength(0)
   })
@@ -826,7 +850,7 @@ describe('putting a row off until later', () => {
     [{ outcome: 'conflict', body: { reason: 'superseded' } }, '这一条已经被更新的一条顶替了。'],
     [{ outcome: 'not-found', body: {} }, '这一条已经不在收件箱里了。'],
     [{ outcome: 'denied' }, '没有权限处置这一条，或登录已失效。'],
-    [{ outcome: 'unknown' }, '不确定有没有办成，正在重新读取列表。'],
+    [{ outcome: 'unknown' }, '不知道办没办成，列表已重新读取，以现在显示的为准。'],
     [{ outcome: 'basis-unavailable' }, '现在办不了，这一条没有变。稍后再试。'],
   ])('answered %j says so under the row and does not move it', async (reply, text) => {
     const fake = await offered([entry('e1', 1), entry('e2', 2)])
