@@ -1,6 +1,7 @@
 import type {
   Beat,
   BoxEntry,
+  ClosedScope,
   DeliveryResult,
   DeliveryUnit,
   Destination,
@@ -51,12 +52,16 @@ export type UnitMembership = Readonly<{
 export interface NotificationTxn {
   send(source: SourceName, eventId: string): SendRecord | null
   insertSend(record: SendRecord): void
+  replaceSend(record: SendRecord): void
 
   /** Every recipient of the tenant. The person is always among them. */
   recipients(): readonly RecipientRef[]
   ensureRecipient(recipient: RecipientRef): void
 
   subscriptionsFor(source: SourceName, type: EventTypeName): readonly Subscription[]
+  subscriptionsIn(source: SourceName, scope: string): readonly Subscription[]
+  closedScope(source: SourceName, scope: string): ClosedScope | null
+  putClosedScope(record: ClosedScope): void
   expireSubscription(key: SubscriptionKey): void
   subscription(key: SubscriptionKey): Subscription | null
   subscriptionsOf(recipient: RecipientRef): readonly Subscription[]

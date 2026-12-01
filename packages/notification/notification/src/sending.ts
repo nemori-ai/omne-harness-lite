@@ -20,6 +20,7 @@ import {
 } from '@omne-harness/notification-contract'
 import { ask, type Clock, type NotificationAuthority } from './ports.ts'
 import type { NotificationSources } from './registries.ts'
+import { scopeActs } from './scope-closing.ts'
 import type { NotificationStore } from './store.ts'
 import type { RecipientDefaults } from './transactions/destinations.ts'
 import type { SendRecord } from './txn.ts'
@@ -129,6 +130,7 @@ export function createSending(deps: SendingDependencies): NotificationSending {
 
   return {
     send,
+    ...scopeActs(deps),
     async querySend(ctx, input) {
       const parsed = parseWith(sendIdentitySchema, { ...input })
       if ('refused' in parsed) return { kind: 'refused', reason: parsed.refused }

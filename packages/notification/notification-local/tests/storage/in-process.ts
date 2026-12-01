@@ -7,6 +7,7 @@ import members from '../../src/storage/migration-members.ts'
 import strategies from '../../src/storage/migration-strategies.ts'
 import pulls from '../../src/storage/migration-pulls.ts'
 import filters from '../../src/storage/migration-filters.ts'
+import closedScopes from '../../src/storage/migration-closed-scopes.ts'
 import participant from '../../src/storage/participant.ts'
 import reader from '../../src/storage/read.ts'
 
@@ -46,6 +47,7 @@ export function createInProcessStore(): NotificationStore {
       strategies.up(portOf(db))
       pulls.up(portOf(db))
       filters.up(portOf(db))
+      closedScopes.up(portOf(db))
       databases.set(tenant, db)
     }
     return db
@@ -96,6 +98,8 @@ export function createInProcessStore(): NotificationStore {
     remind: (tenant, command) => commit(tenant, 'remind', command),
     recordDelivery: (tenant, command) => commit(tenant, 'recordDelivery', command),
     setPullState: (tenant, command) => commit(tenant, 'setPullState', command),
+    closeScope: (tenant, command) => commit(tenant, 'closeScope', command),
+    prune: (tenant, command) => commit(tenant, 'prune', command),
     send: (tenant, identity) => read(tenant, 'send', identity),
     box: (tenant, query) => read(tenant, 'box', query),
     notification: (tenant, ref) => read(tenant, 'notification', ref),

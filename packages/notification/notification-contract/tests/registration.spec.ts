@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { channelProblem, sourceProblem } from '@omne-harness/notification-contract'
+import {
+  admitSource,
+  channelProblem,
+  sourceProblem,
+  type SourceDeclaration,
+} from '@omne-harness/notification-contract'
 
 const type = {
   name: 'due',
@@ -33,6 +38,20 @@ describe('what a reader checks in a source or a channel a plugin put', () => {
     )
     expect(sourceProblem({ ...source, name: 'Notes' })).toBe('invalid source name: Notes')
     expect(sourceProblem('notes')).toMatch(/^not a source: /u)
+  })
+
+  it('a source that closes scopes names one of its types as the closing one', () => {
+    const admit = async () => 'open' as const
+    const closing = (name: string) => ({ ...source, scopes: { closing: name, admit } })
+    const problems = [closing('due'), closing('gone'), { ...source, scopes: { closing: 'due' } }]
+    expect(problems.map(sourceProblem)).toEqual([
+      null,
+      'the closing type of notes.reminders is not one of its types: gone',
+      'not a source: scopes.admit: Invalid input',
+    ])
+    expect(() => admitSource(closing('gone') as unknown as SourceDeclaration)).toThrow(
+      'the closing type of notes.reminders is not one of its types: gone',
+    )
   })
 
   it('a channel that holds has no problem; one that does not says where', () => {

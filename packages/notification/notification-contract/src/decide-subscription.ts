@@ -54,6 +54,7 @@ export type SubscriptionRefusal =
   | 'scope-does-not-fit'
   | 'filter-does-not-fit'
   | 'not-own-recipient'
+  | 'scope-closed'
 
 export type SubscriptionDecision =
   | Readonly<{ kind: 'set'; creator: Creator }>

@@ -34,6 +34,7 @@ import type {
 import type { DestinationCommand, DestinationResultOf } from './transactions/destinations.ts'
 import type { MarkCommand, MarkResult, SnoozeCommand, SnoozeResult } from './transactions/mark.ts'
 import type { PullStateCommand } from './transactions/pull.ts'
+import type { CloseScopeCommand, CloseScopeResult, PruneCommand } from './transactions/scopes.ts'
 import type {
   BeatCommand,
   FocusCommand,
@@ -86,6 +87,8 @@ export interface NotificationStore {
   remind(tenant: TenantId, command: RemindCommand): Promise<StoreAnswer<readonly DeliveryUnit[]>>
   recordDelivery(tenant: TenantId, command: RecordCommand): Promise<StoreAnswer<RecordResult>>
   setPullState(tenant: TenantId, command: PullStateCommand): Promise<StoreAnswer<null>>
+  closeScope(tenant: TenantId, command: CloseScopeCommand): Promise<StoreAnswer<CloseScopeResult>>
+  prune(tenant: TenantId, command: PruneCommand): Promise<StoreAnswer<number>>
 
   send(tenant: TenantId, identity: SendIdentity): Promise<StoreRead<SendView | null>>
   /** One page of an inbox in the order of acceptance. */

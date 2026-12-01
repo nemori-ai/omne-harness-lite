@@ -7,6 +7,7 @@ import type {
 } from '@omne-harness/sql-contract'
 import {
   ALL_TABLES,
+  CLOSED_MIGRATION,
   FILTER_MIGRATION,
   HANDLER,
   MEMBERS_MIGRATION,
@@ -39,6 +40,7 @@ export function notificationSqlMaterials(): NotificationSqlMaterials {
   const strategies = file('migration-strategies')
   const pulls = file('migration-pulls')
   const filters = file('migration-filters')
+  const closed = file('migration-closed-scopes')
   const reader = file('read')
   return {
     participants: [
@@ -81,6 +83,12 @@ export function notificationSqlMaterials(): NotificationSqlMaterials {
         checksum: filters.digest,
         requires: [MIGRATION],
       },
+      {
+        ...CLOSED_MIGRATION,
+        moduleUrl: closed.moduleUrl,
+        checksum: closed.digest,
+        requires: [MIGRATION],
+      },
     ],
     readHandlers: [
       {
@@ -96,6 +104,7 @@ export function notificationSqlMaterials(): NotificationSqlMaterials {
           STRATEGY_MIGRATION,
           PULL_MIGRATION,
           FILTER_MIGRATION,
+          CLOSED_MIGRATION,
         ],
         maxRowsRead: 4 * ROW_LIMIT,
         maxOutputBytes: 8 * 1024 * 1024,
