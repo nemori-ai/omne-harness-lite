@@ -613,6 +613,13 @@ describe('using, handing over and ending a DRB', () => {
     seen.push(valueOf(await w.services.use.standing(OTHER, id)))
     expect(seen).toEqual(['awake', 'sleeping', 'released', 'deleted', 'absent', 'absent'])
   })
+
+  it('says it cannot tell how a DRB stands while its row cannot be read, not that it is not there', async () => {
+    const w = world()
+    const id = await w.make('Spring', [['drafts', dir('/drafts')]])
+    w.store.unreadable(true)
+    expect((await w.services.use.standing(ASKER, id)).kind).toBe('basis-unavailable')
+  })
 })
 
 describe('what a session that selected a DRB gets', () => {
