@@ -26,7 +26,7 @@ const OWN_TRUE = () => Response.json({ own: true })
 const LOOKS = { window: OTHER, own: OWN_TRUE } as const
 const INTO_NOTE = '松手放进说话笺 · 加按 ⇧ 直接发送'
 const NOTHING = ['这里没有可看的窗口', '松手就停在这里']
-const OUTSIDE = ['应用外面', '松手就停在这里，双击回到应用']
+const OUTSIDE = ['松手就停在这里，双击回到应用']
 const HINT = '按住 ⌘ 让它看一个窗口'
 const DROP_AT = { x: 1100, y: 350 }
 
@@ -533,7 +533,7 @@ describe('⌘ 松手：读那个窗口', () => {
   })
 
   it('500、请求失败、图读不懂：开笺写没能看这个窗口与原因，不带图', async () => {
-    const reason = '这张图读不懂'
+    const reason = '截到的图打不开'
     await expect(
       pointPicture(new TextEncoder().encode('not a png'), { x: 1, y: 1 }, 1),
     ).rejects.toThrow()
@@ -542,7 +542,7 @@ describe('⌘ 松手：读那个窗口', () => {
         () => Response.json({ reason: 'failed', detail: '截这个窗口时出错' }, { status: 500 }),
         '截这个窗口时出错',
       ],
-      [() => Promise.reject(new TypeError('gone')), '读窗口的请求没有成功'],
+      [() => Promise.reject(new TypeError('gone')), '没有截到图'],
       [() => shotOf(new TextEncoder().encode('not a png'), WINDOW.bounds, 2, TAKEN_AT), reason],
     ] as const
     for (const [answer, said] of cases) {

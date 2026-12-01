@@ -81,7 +81,7 @@ function Who({ by, when }: Readonly<Pick<CanvasItemBody, 'by' | 'when'>>): JSX.E
   return (
     <span className="canvas-status-part">
       <Mark aria-hidden="true" className="canvas-status-icon" />
-      {by.kind === 'human' ? '人' : 'agent'}
+      {by.kind === 'human' ? '人' : 'Agent'}
       <Ago at={encodeInstant(when)} />
     </span>
   )
@@ -92,7 +92,7 @@ function ItemSaid({ item, standing }: Readonly<{ item: CanvasItemBody; standing:
   return (
     <>
       <span className="canvas-status-part canvas-status-what">
-        <span className="canvas-status-kind">{kindName(item, standing)}</span>
+        <span className="canvas-status-kind">{kindName(standing)}</span>
         {named === undefined ? null : <span className="canvas-status-name">{named}</span>}
       </span>
       <Who by={item.by} when={item.when} />

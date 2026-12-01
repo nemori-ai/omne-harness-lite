@@ -180,7 +180,7 @@ export const shellFigureNote = definePart({
 export const shellPageAsk = definePart({
   name: 'shell.figure.told.ask',
   label: '换界面的确认',
-  summary: '官方出了新的一版界面时问人换不换：说明、谁发布的、时间、提交，现在换或空闲时换',
+  summary: '官方出了新的一版界面时问人换不换：说明、谁发布的、时间，现在换或空闲时换',
   within: 'shell.figure.told',
   depths: ['tokens', 'style'],
   closed: FIGURE,

@@ -222,12 +222,9 @@ describe('外壳的桌面层：签', () => {
     expect(device.last().label).toBeNull()
     const first = device.last()
     device.up({ kind: 'painted', lease: first.lease, serial: first.serial })
-    expect(device.last().label?.map(line => line.text)).toEqual(['应用里', '松手回去'])
+    expect(device.last().label?.map(line => line.text)).toEqual(['松手回去'])
     device.hand('move', 1000, 300)
-    expect(device.last().label?.map(line => line.text)).toEqual([
-      '应用外面',
-      '松手就停在这里，双击回到应用',
-    ])
+    expect(device.last().label?.map(line => line.text)).toEqual(['松手就停在这里，双击回到应用'])
     device.hand('drop', 1000, 300)
     device.stay.recall()
     const home = device.last()
