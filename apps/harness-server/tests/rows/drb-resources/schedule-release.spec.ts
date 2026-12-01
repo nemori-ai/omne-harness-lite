@@ -322,12 +322,19 @@ describe('S-DRB16 a schedule whose Jobs work in a DRB, on the release tree', () 
         async tree => {
           // The schedule stores of the tenant and the system were put back, and the migration added the column again.
           expect(reverted.length).toBeGreaterThan(0)
-          for (const file of reverted) {
+          // The system's store is opened when the row lays out its features, after the tree is up: wait for its migration.
+          const columnsOf = (file: string) => {
             const db = new DatabaseSync(file, { readOnly: true })
             const columns = db.prepare('PRAGMA table_info(sc_schedules)').all()
             db.close()
-            expect(columns.map(column => column['name'])).toContain('drb_ref')
+            return columns.map(column => String(column['name']))
           }
+          const migrated = await pollUntil(
+            'every schedule store to have the DRB column again',
+            async () => reverted.map(file => columnsOf(file).includes('drb_ref')),
+            all => all.every(Boolean),
+          )
+          expect(migrated).toEqual(reverted.map(() => true))
           const shown = await tree.cli(['schedule', 'show', '--schedule', schedule])
           expect(shown.result?.['outcome'], shown.stdout + shown.stderr).toBe('succeeded')
           const jobs = await pollUntil(
