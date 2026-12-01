@@ -9,7 +9,7 @@ Agent 管一轮 Run 怎样往前推。包组有五个成员：
 | `agent-contract`        | 一轮里有哪些声明、检查点与执行记录长什么样、边界上怎样判。纯数据与纯函数，不依赖 Cordis 和存储 |
 | `agent`                 | 一轮怎样往前推。不依赖 Cordis，离开这套系统也能单独用、单独测                                  |
 | `agent-cordis-contract` | 在这套系统里它以什么服务出现                                                                   |
-| `agent-host-local`      | 在本机上把实现、配置与邻域的端口接起来                                                         |
+| `agent-host-local`      | 在本机上把实现、配置与邻域的端口接起来；`AgentDefinition` 一类的资产全貌                       |
 | `agent-tools`           | 给 agent 的工具 `Loops`：看有哪些环定义、这个会话选了哪个、换一个                              |
 
 推进有两种，按 execution 选一种，见[可替换的环](#可替换的环)。现行的环是一张节点与边的表，加一个按表走的协调者：每到一个节点做一件事，按结果选一条边；走到哪、手里有什么，记在检查点里，检查点随执行记录进会话日志。新机制把 Agent Loop 写成一段脚本，当作决定者：每次叫醒从头算，按执行记录里的答复决定发出哪些调用；执行记录是只增的序列。没有选环的会话走官方环，它是新机制上的一份环定义。
@@ -381,6 +381,8 @@ Agent 拥有消费契约，具体服务经 Cordis 装配注入。契约与领域
 - Agent 定义是一个资产类别，类别名 `AgentDefinition`，经通用入口新建。一份定义是一个目录，根下只有一个 `AGENT.md`：头部写名字、说明、引用的能力（每条是类别、名字与是否常驻）、属性与权限上界，正文是提示词。头部的规矩与读法由 `agent-contract` 的 `agentDefinitionLayout` 给出。经通用入口新建的与工作区带来的定义只能是 `non-master`，写 `master` 的在读的时候被拒。引用的类别是 `tool`、`skill` 或 `mcp`，三个类别都可以标常驻：常驻的工具与 MCP 接入点进工具声明，常驻的 Skill 把简介放进系统提示词，在采用点定下，见[采用协调](../../docs/domains/assembly-and-handoff/adoption-coordination.md)。常驻的 Skill 与 MCP 接入点在采用时拿不到不挡会话。别的类别的引用收下，不起作用。
 - 这一类的定义放在点 `agent.definitions` 上，规矩由 `agent-cordis-contract` 的 `agentDefinitionsPoint` 给出：键是定义的名字，发行自带的每一条是整个部署这一层的一项，带不可替换的声明。一个租户看得到哪些定义，由应用从三层的候选求值得出：官方的条目照部署的配置；别的名字取租户在持且生效的一份；给了一轮时再加这一轮采用的工作区里的。同名时官方的那一份不被顶替：与它同名的发布被资产拒绝（见[资产的规格](../assets/SPEC.md#发布到租户这一层)），预览写会被拒绝；之前就在持的同名持有求值时出局。读不出时答不知道，不答没有。
 - 会话的每一轮开始时照定义的名字重新求值，采用当时胜出的一版；一轮当中不换。这一类说自己的影响与生效情况：`definitionImpact` 与 `definitionPlaces` 给事实出行，事实由应用读。
+- 这一类给[资产全貌](../../.meta_harness/design/ubiquitous_language/terms/capabilities-and-composition.md#ul-asset-portrait--资产全貌--asset-portrait)，由 `agent-host-local` 的全貌函数算，`agentDefinitionCategory` 在登记时带上它。全貌讲这个租户在官方与租户两层照名字求值胜出的那一版；工作区层只在会话里有，不在这里。别的领域的事实与文字由装配作为端口交来：这份定义带进系统提示词的部分（Context 的 `agent-context` 算，与请求准备用同一个函数）、常驻 Skill 的简介、引用的每份能力在这个租户的状态（与 `definitionPlaces` 同一种判法）、`Agents` 的 `targets` 写一项的函数（归派发）。工具的声明调 `toolDeclarationOf`。
+- 全貌说这几样：引言是给模型的说明（定义的 `summary`）；状态行写它能怎样用（`master` 能开主会话，也能被交接、派生、委托；`non-master` 能被派生、委托）与每一轮带着多少。每一轮带着什么，按指令、常驻 Skill 的简介、常驻工具的声明分成几份，写各占多少。配方：指令一段一行，写段名、第一句与大小，展开是全文；常驻的能力与引用了但不常驻的能力，都是引用，带状态。别的 agent 派发工作时看到它的那一项。[上下文足迹](../../.meta_harness/design/ubiquitous_language/terms/capabilities-and-composition.md#ul-context-footprint--上下文足迹--context-footprint)有三段：每一轮都带的系统提示词里的那一部分与常驻工具的声明，以及发现时 `Agents` 的 `targets` 里的这一项。常驻的 MCP 接入点交出哪些工具要问对端，全貌不去问，那一项写明这里不算。
 
 ## 原则与约束
 
@@ -459,3 +461,4 @@ Agent 拥有消费契约，具体服务经 Cordis 装配注入。契约与领域
 | AG-43 | 新机制里同一次准备至多一个压缩任务；压缩之后的准备不再要压缩，仍装不下以失败收尾                                                                                                                   | 压缩一次又一次，费用没有上界                                                     | 模型 `loop-batch` 的 `CompactOnce` 与负控；新引擎的用例                                                                                                                                              |
 | AG-44 | 新机制里一次插队对每个在等的调用至多施一次控制；收尾（含取消的收尾）时没有开着的卡、没有在等的动作、没有在途的压缩与模型调用                                                                       | 同一个调用被控制两次；一轮结束了，卡还开着、压缩还在跑                           | 模型 `loop-batch` 的 `NoDup`、`ObligationsClosed`、`CancelQuiet` 与负控；新引擎的用例                                                                                                                |
 | AG-45 | 接续一个没有新机制执行记录的 execution，执行记录答确定的拒绝，不交给任何一种推进；Session 以有界收束把这一轮记成失败                                                                               | 升级时开着的旧执行永远悬着，或被一个读不懂它的推进接着跑                         | Session 恢复的用例（接续被确定拒绝）；新引擎的接续用例                                                                                                                                               |
+| AG-46 | 智能体全貌里 agent 收到的每段原文（系统提示词里这份定义的部分、常驻工具的声明、`Agents` 的 `targets` 里的一项），与同一租户、同一版定义在下一轮模型路径上产出的逐字节相同（截断的只显示开头，并写明原大小）；引用的状态与常驻的判法一致 | 页上说的与 agent 收到的不一样；页上说在，会话里却没有 | `agent-host-local` 的全貌用例：同一输入比对装配交来的函数与 `toolDeclarationOf` 的输出；`apps/harness-server` 的装配用例核交来的就是请求准备与派发用的那几个 |
