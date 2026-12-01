@@ -115,7 +115,8 @@ describe('a request made of messages the judge judged one by one', () => {
       if (!('ok' in taken)) throw new Error('taken')
       return taken.ok.usage
     }
-    const spied = vi.spyOn(InputTree.prototype as never, 'reused' as never)
+    type Reusing = { reused(value: unknown, depth: number): unknown }
+    const spied = vi.spyOn(InputTree.prototype as unknown as Reusing, 'reused')
     try {
       expect(usage(judged)).toEqual(usage(structuredClone(judged)))
       reused = spied.mock.results.filter(result => result.value !== undefined).length
