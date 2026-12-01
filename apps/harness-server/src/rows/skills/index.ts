@@ -79,7 +79,12 @@ export const skillsRow = defineRow({
     const config = skillsRowConfig.parse(raw)
     ctx.plugin(skillCategoryPlugin)
     ctx.plugin(skillEntrySourcesPlugin)
-    const brought = await officialSkills([...SKIN_SKILLS, ...SKILL_SKILLS, ...DRB_SKILLS, ...SOURCE_SKILLS])
+    const brought = await officialSkills([
+      ...SKIN_SKILLS,
+      ...SKILL_SKILLS,
+      ...DRB_SKILLS,
+      ...SOURCE_SKILLS,
+    ])
     const held = brought.map(({ name, item, body, files }) => ({ name, item, body, files }))
     ctx.plugin(broughtDefinitionsPlugin('skills-official', skillSkillsPoint.name, held))
     const official = officialSkillPorts(brought, () => ctx.tenantAssets.official())

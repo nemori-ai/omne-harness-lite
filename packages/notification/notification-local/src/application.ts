@@ -209,6 +209,31 @@ function pullHostOf(
   })
 }
 
+function blockedOf(
+  store: ReturnType<typeof createSqlNotificationStore>,
+  clock: Clock,
+  channels: NotificationChannels,
+  strategies: NotificationStrategies | undefined,
+): NotificationLocalApplication['blocked'] {
+  return async tenant => {
+    const state = await store.delivery(tenant, clock.now())
+    if (state.kind === 'unavailable') return { kind: 'unknown' }
+    const { destinations, failures } = state.value
+    const label = (name: string) => {
+      const found = channels.lookup(name as ChannelName, tenant)
+      return found.kind === 'registered' ? found.channel.label : undefined
+    }
+    const title = (kind: string) => {
+      const found = strategies?.lookup(kind, tenant)
+      return found?.kind === 'registered' ? found.strategy.title : undefined
+    }
+    return {
+      kind: 'ok',
+      items: [...blockedItems(destinations, label), ...unavailableItems(failures, title)],
+    }
+  }
+}
+
 export async function createNotificationLocalApplication(
   options: NotificationLocalOptions,
 ): Promise<NotificationLocalApplication> {
@@ -332,23 +357,7 @@ export async function createNotificationLocalApplication(
           ? Promise.resolve('unavailable' as const)
           : lifetime.track(demand.wanted(tenant, source, types)),
     },
-    async blocked(tenant) {
-      const state = await store.delivery(tenant, clock.now())
-      if (state.kind === 'unavailable') return { kind: 'unknown' }
-      const { destinations, failures } = state.value
-      const label = (name: string) => {
-        const found = channels.lookup(name as ChannelName, tenant)
-        return found.kind === 'registered' ? found.channel.label : undefined
-      }
-      const title = (kind: string) => {
-        const found = strategies?.lookup(kind, tenant)
-        return found?.kind === 'registered' ? found.strategy.title : undefined
-      }
-      return {
-        kind: 'ok',
-        items: [...blockedItems(destinations, label), ...unavailableItems(failures, title)],
-      }
-    },
+    blocked: blockedOf(store, clock, channels, strategies),
     pullTroubles: tenant =>
       lifetime.stopping
         ? Promise.resolve({ kind: 'unknown' })
