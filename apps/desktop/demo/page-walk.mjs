@@ -787,10 +787,10 @@ async function walk(browser, origin, proofs, elsewhere) {
     const row = await inAssetPages('an editable permission with no pick on this layer', page =>
       [...page.querySelectorAll('li.assets-setting')].find(item =>
         item.innerText.includes('没有挑选') &&
-        item.querySelector('[role=radio][aria-checked=false]') &&
+        item.querySelector('[data-segment][aria-pressed=false]') &&
         [...item.querySelectorAll('button')].some(button => button.textContent.trim() === '设置')))
     const title = row.querySelector('.assets-setting-title').textContent
-    row.querySelector('[role=radio][aria-checked=false]').click()
+    row.querySelector('[data-segment][aria-pressed=false]').click()
     const set = await wait('an enabled set', () => [...row.querySelectorAll('button')].find(button => button.textContent.trim() === '设置' && !button.disabled))
     set.click()
     await wait('the write', () => row.innerText.includes('已写入。') && !row.innerText.includes('没有挑选'))
@@ -863,7 +863,7 @@ async function walk(browser, origin, proofs, elsewhere) {
     const row = [...page.querySelectorAll('li.assets-setting')].find(item =>
       item.querySelector('.assets-setting-title').textContent === '时区')
     if (!row) throw new Error('no timezone on the settings page')
-    const picks = [...page.querySelectorAll('li.assets-setting')].filter(item => item.querySelector('[role=radio]')).length
+    const picks = [...page.querySelectorAll('li.assets-setting')].filter(item => item.querySelector('[data-segment], [role=combobox]')).length
     if (picks < 1) throw new Error('the enum setting shows no choices: ' + picks)
     fill(row.querySelector('.assets-setting-value input'), 'Europe/Paris')
     const set = await wait('an enabled set', () => [...row.querySelectorAll('button')].find(button => button.textContent.trim() === '设置' && !button.disabled))
