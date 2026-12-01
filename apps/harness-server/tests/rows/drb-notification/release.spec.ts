@@ -183,7 +183,7 @@ const options = { script: planned, permission: 'bypass-permissions' }
 const operationOf = (id: DrbId, session: string, seq: number) => [
   `operation:${id}:${String(seq)}`,
   'drb.operation',
-  `agent（会话 ${session}）做了 m1.write`,
+  `poster：agent（会话 ${session}）在「drafts」做了 write`,
 ]
 
 describe('DRB as a source of notification, on the release tree', () => {

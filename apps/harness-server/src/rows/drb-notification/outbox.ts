@@ -2,6 +2,7 @@ import type {
   Actor,
   DrbId,
   DrbServices,
+  Member,
   OutboxItem,
   TenantId as DrbTenantId,
 } from '@omne-harness/drb-contract'
@@ -37,19 +38,47 @@ function base(
   return { tenant, source: DRB_SOURCE, eventId: item.id, at: item.at, named: [] }
 }
 
+async function membersOf(
+  services: DrbServices,
+  tenant: DrbTenantId,
+  drb: DrbId,
+): Promise<readonly Member[]> {
+  const shown = await services.manage.show({ tenant, principal: null }, drb).catch(() => null)
+  return shown?.kind === 'done' ? shown.value.drb.definition.members : []
+}
+
+async function pathNames(
+  services: DrbServices,
+  tenant: DrbTenantId,
+  drb: DrbId,
+  path: readonly string[],
+): Promise<string> {
+  const names: string[] = []
+  let holder: DrbId | null = drb
+  for (const id of path) {
+    const members: readonly Member[] =
+      holder === null ? [] : await membersOf(services, tenant, holder)
+    const member = members.find(each => each.id === id)
+    names.push(member?.role.name ?? id)
+    holder = member?.ref.kind === 'drb' ? (member.ref.identity as DrbId) : null
+  }
+  return names.join('/')
+}
+
 /** An operation done through a DRB, under the identity of its record: handed again, it is recalled. */
 export function operationEvent(
   tenant: DrbTenantId,
   item: Extract<OutboxItem, { kind: 'operation' }>,
+  named: Readonly<{ title: string; path: string }>,
 ): SourceEvent {
-  const path = item.member.join('/')
   const call = item.call === null ? '没有发出调用' : `调用 ${item.call}`
+  const who = whoOf(item.by)
   return {
     ...base(tenant, item),
     type: DRB_OPERATION,
     subject: item.drb,
-    title: `${whoOf(item.by)}做了 ${path}.${item.operation}`,
-    body: `发起者：${whoOf(item.by)}；成员：${path}；操作：${item.operation}；${call}`,
+    title: `${named.title}：${who}在「${named.path}」做了 ${item.operation}`,
+    body: `发起者：${who}；成员：${named.path}（${item.member.join('/')}）；操作：${item.operation}；${call}`,
     locator: locatorOf(item.drb),
   }
 }
@@ -98,8 +127,15 @@ async function handOver(
 ): Promise<boolean> {
   const services = reads.services()
   if (services === undefined) return false
-  if (item.kind === 'operation')
-    return (await sendAsSource(reads.sending(), operationEvent(tenant, item))).kind === 'taken'
+  if (item.kind === 'operation') {
+    const named = {
+      title: (await factsOf(services, tenant, item.drb)).title,
+      path: await pathNames(services, tenant, item.drb, item.member),
+    }
+    return (
+      (await sendAsSource(reads.sending(), operationEvent(tenant, item, named))).kind === 'taken'
+    )
+  }
   if (item.kind === 'member-life') {
     const member = await factsOf(services, tenant, item.member)
     const event = memberEvent(tenant, item, member)

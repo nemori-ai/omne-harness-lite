@@ -151,7 +151,13 @@ describe('the outbox handed to Notification', () => {
       await w.boxOf(agent('session-2')),
     ]).toEqual([
       [],
-      [[`operation:${id}:2`, 'drb.operation', 'agent（会话 session-2）做了 m1.write']],
+      [
+        [
+          `operation:${id}:2`,
+          'drb.operation',
+          'Spring：agent（会话 session-2）在「drafts」做了 write',
+        ],
+      ],
       [],
     ])
   })
