@@ -4,7 +4,7 @@ import { tenantCodec } from '@omne-harness/legal-identity'
 import { toolPortrait } from '@omne-harness/tool-definitions'
 import { registrantOf, releaseCurrentDefinitions } from '../../entry/tool-release.ts'
 import { namedUngated } from '../../entry/tool-release-manifest.ts'
-import { agentDefinitionCatalogKey } from '../agent-adoptions/definition-catalog.ts'
+import { definitionReferencesOf } from '../agent-adoptions/definition-catalog.ts'
 
 /** The portrait of a tool: its definition read as the tool category's effect reads it, and who names it. */
 export function toolPortraitOf(ctx: Context): CategoryPortrait {
@@ -20,10 +20,7 @@ export function toolPortraitOf(ctx: Context): CategoryPortrait {
     },
     ungated: namedUngated,
     async carriersOf(tenantRef, capability) {
-      const tenant = tenantCodec.parse(tenantRef)
-      const catalog = ctx.get(agentDefinitionCatalogKey)
-      if (!tenant.ok || catalog === undefined) return undefined
-      const all = await catalog.definitionReferences(tenant.value)
+      const all = await definitionReferencesOf(ctx, tenantRef)
       return all?.flatMap(({ name, references }) => {
         const named = references.find(
           ({ capability: ref }) =>

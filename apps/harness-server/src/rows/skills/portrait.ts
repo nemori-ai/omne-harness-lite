@@ -6,7 +6,7 @@ import { skillPortrait, type SkillCarrier } from '@omne-harness/skill'
 import { skillOrigin } from '@omne-harness/skill-command-source'
 import { skillBodyContract, type CatalogEntry } from '@omne-harness/skill-contract'
 import { skillsEntryText, skillsReadHead } from '@omne-harness/tool-definitions'
-import { agentDefinitionCatalogKey } from '../agent-adoptions/definition-catalog.ts'
+import { definitionReferencesOf } from '../agent-adoptions/definition-catalog.ts'
 import { DEFINITION_CATEGORY } from '../agent-adoptions/held-definitions.ts'
 import { TOOL_CATEGORY } from '../agent-adoptions/table.ts'
 import { skillsEntryOf, skillsSourceOf } from '../tool-bindings/skills.ts'
@@ -44,10 +44,7 @@ export function skillPortraitOf(
         : sessionSkillPackagesOf(on.host)(on.tenant, on.capability)
     },
     async carriersOf(tenantRef, capability) {
-      const tenant = tenantCodec.parse(tenantRef)
-      const catalog = ctx.get(agentDefinitionCatalogKey)
-      if (!tenant.ok || catalog === undefined) return undefined
-      const all = await catalog.definitionReferences(tenant.value)
+      const all = await definitionReferencesOf(ctx, tenantRef)
       return all?.map(({ name, references }): SkillCarrier => ({
         agent: { category: DEFINITION_CATEGORY, name },
         resident: references.some(

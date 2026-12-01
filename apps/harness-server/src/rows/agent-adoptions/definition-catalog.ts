@@ -1,6 +1,6 @@
 import { Service, type Context } from '@deepseek-ai/cordis'
 import type { AgentDefinitionListing, AssetReference } from '@omne-harness/agent-contract'
-import type { TenantId } from '@omne-harness/legal-identity'
+import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import type { DefinitionAsker } from './definition-mappings.ts'
 
 /** One definition the tenant can see, with the capabilities it names. */
@@ -34,6 +34,16 @@ export abstract class AgentDefinitionCatalogService
   ): Promise<readonly DefinitionReferences[] | undefined>
 }
 export const agentDefinitionCatalogKey = AgentDefinitionCatalogService.provide
+
+/** What each definition the tenant behind `tenantRef` can see names; undefined for a malformed tenant or while the catalog is not there. */
+export async function definitionReferencesOf(
+  ctx: Context,
+  tenantRef: string,
+): Promise<readonly DefinitionReferences[] | undefined> {
+  const tenant = tenantCodec.parse(tenantRef)
+  const catalog = ctx.get(agentDefinitionCatalogKey)
+  return tenant.ok && catalog !== undefined ? catalog.definitionReferences(tenant.value) : undefined
+}
 
 declare module '@deepseek-ai/cordis' {
   interface Context {
