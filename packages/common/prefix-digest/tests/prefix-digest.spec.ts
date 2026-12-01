@@ -62,7 +62,11 @@ describe('the digest of a text', () => {
     const shorter = digestText({ head: '[', pieces: log.slice(0, 40), tail: ']' }, 'base64url')
     expect(shorter.digest).toBe(whole('[', log.slice(0, 40), ']', 'base64url'))
     for (const each of log) each.reads = 0
-    const longer = digestText({ head: '[', pieces: log, tail: '], tail' }, 'base64url', shorter.state)
+    const longer = digestText(
+      { head: '[', pieces: log, tail: '], tail' },
+      'base64url',
+      shorter.state,
+    )
     expect(longer.digest).toBe(whole('[', log, '], tail', 'base64url'))
     expect(log.slice(0, 40).every(each => each.reads === 1)).toBe(true)
     for (const each of log) each.reads = 0

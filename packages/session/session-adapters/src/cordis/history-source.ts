@@ -104,7 +104,6 @@ function coverageDigest(coverage: Coverage): string {
 type Decoded = ReturnType<typeof decodeFixedRequestRecord>
 const decodedRecords = new WeakMap<object, Decoded>()
 
-// A kept record cannot change, so every read of the same adoption decodes it once.
 function decodedRecord(record: unknown): Decoded {
   if (typeof record !== 'object' || record === null || !isKept(record))
     return decodeFixedRequestRecord(record)

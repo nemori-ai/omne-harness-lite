@@ -1,6 +1,5 @@
 const through = new WeakSet<object>()
 
-/** Freezes plain data all the way down and marks it, so what is derived from it may be kept by identity. */
 export function freezeThrough<T extends object>(value: T): T {
   const seen = new Set<object>()
   const pending: object[] = [value]

@@ -64,8 +64,6 @@ const lastParsed = new WeakMap<
   Readonly<{ digest: string; body: Readonly<{ record: JsonValue }> }>
 >()
 
-// A block is named by its content, so the record of the latest one is parsed once and kept: every
-// read of the same adoption gets the same record, which no reader can change.
 function recordOf(
   blobs: Map<string, string>,
   digest: string,

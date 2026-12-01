@@ -40,7 +40,6 @@ import {
 
 type Materialized = MaterializedTransport | MaterializedLiveTransport
 
-/** The demand a resource is acquired for, its own copy; a judged request is frozen, so it is held as it is. */
 export function demandOf<P>(input: SendDemand<P>): SendDemand<P> {
   const { principal, tenant, execution, request, ...binding } = input
   return {

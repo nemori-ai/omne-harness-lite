@@ -9,7 +9,13 @@ afterEach(() => {
 })
 
 const item = (at: number): JsonValue =>
-  sealJson(object({ type: text('message'), role: text('user'), content: text(`say "${at}" é😀 `.repeat(30)) }))
+  sealJson(
+    object({
+      type: text('message'),
+      role: text('user'),
+      content: text(`say "${at}" é😀 `.repeat(30)),
+    }),
+  )
 const items = Array.from({ length: 60 }, (_, at) => item(at))
 const bodyOf = (count: number, sealed = true): JsonValue => {
   const made = object({

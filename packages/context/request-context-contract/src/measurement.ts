@@ -54,7 +54,6 @@ function sameSupplier(left: M.Supplier, right: M.ProfileSupplier): boolean {
   )
 }
 
-// A judged message is already frozen all the way down, so the walk stops at it.
 function frozenTree<T>(value: T): T {
   if (typeof value !== 'object' || value === null || isJudgedModelMessage(value)) return value
   for (const child of Object.values(value)) frozenTree(child)

@@ -1,6 +1,11 @@
 import { sorted } from './json.ts'
 import { createHash } from 'node:crypto'
-import { isSealedJson, writeJsonText, type JsonEntry, type JsonValue } from '@omne-harness/json-text'
+import {
+  isSealedJson,
+  writeJsonText,
+  type JsonEntry,
+  type JsonValue,
+} from '@omne-harness/json-text'
 import { digestText, type DigestPiece, type DigestState } from '@omne-harness/prefix-digest'
 import type {
   Adoption,
@@ -61,9 +66,6 @@ function entriesText(entries: readonly JsonEntry[]): string {
   return writeJsonText({ kind: 'object', entries }).slice(1, -1)
 }
 
-// The digest is of the facts as one JSON text, the token input written into it as a string. Its
-// messages are sealed units a later input repeats, so a later digest goes on from where this one
-// ended.
 export function calibratedDigest(
   input: Readonly<{
     measure: MeterFacts
@@ -109,7 +111,11 @@ export function calibratedDigest(
     where + mark.length,
   )}`
   const first = pieces[0]?.key
-  const done = digestText({ head, pieces, tail }, 'hex', first === undefined ? null : (progress.get(first) ?? null))
+  const done = digestText(
+    { head, pieces, tail },
+    'hex',
+    first === undefined ? null : (progress.get(first) ?? null),
+  )
   if (first !== undefined) progress.set(first, done.state)
   return done.digest
 }
@@ -249,8 +255,6 @@ async function countWith(
   return { ok: BigInt(counted.ok.tokens) }
 }
 
-// The meter keeps its own copy of what it was given; a sealed token input cannot change, so it is
-// kept as it is.
 function ownedFacts(facts: MeterFacts): MeterFacts {
   const { tokenInput } = facts.representation
   if (!isSealedJson(tokenInput)) return structuredClone(facts)

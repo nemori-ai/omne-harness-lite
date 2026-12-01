@@ -164,9 +164,9 @@ describe('cutting a request at its messages', () => {
     return done.ok
   }
   const conversation = (seed: number, length: number): unknown[] =>
-    fc.sample(fc.string({ unit: 'binary', maxLength: 3000 }), { seed, numRuns: length }).map(
-      (text, at) => said(`s${seed}m${at}`, text),
-    )
+    fc
+      .sample(fc.string({ unit: 'binary', maxLength: 3000 }), { seed, numRuns: length })
+      .map((text, at) => said(`s${seed}m${at}`, text))
   const over = (messages: readonly unknown[]): LlmModelRequest =>
     ({ ...REQUEST, messages }) as unknown as LlmModelRequest
   const encoded = (chunk: string): number => Buffer.byteLength(JSON.stringify(chunk), 'utf8')

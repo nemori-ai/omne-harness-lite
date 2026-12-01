@@ -34,7 +34,6 @@ export function chunksOf(text: string, bytes: number): readonly string[] {
 
 type Digest = (piece: string) => string
 
-/** One chunk of a request body; its digest is kept with it when the chunk is a run of messages. */
 type Cut = Readonly<{ text: string; digestWith(digest: Digest): string }>
 
 type Written = Readonly<{ text: string; encoded: number }>
@@ -63,11 +62,14 @@ function kept(text: string): Cut {
   }
 }
 
-type Run = Readonly<{ members: readonly unknown[]; leading: boolean; bytes: number; cuts: readonly Cut[] }>
+type Run = Readonly<{
+  members: readonly unknown[]
+  leading: boolean
+  bytes: number
+  cuts: readonly Cut[]
+}>
 const runs = new WeakMap<object, Run>()
 
-// A run of messages is the same chunk while the same judged messages start it, so a longer history
-// writes and digests only the runs it adds.
 function runOf(members: readonly unknown[], leading: boolean, bytes: number): readonly Cut[] {
   const [first] = members
   const key = typeof first === 'object' && first !== null ? first : null
@@ -99,13 +101,10 @@ function envelopeOf(request: FixedModelRequest): Readonly<{ head: string; tail: 
   return { head: `${text.slice(0, at)}[`, tail: `]${text.slice(at + MARK_TEXT.length)}` }
 }
 
-/** A part of the body text in order: the text before the messages, one message, the text after. */
 type Part = Readonly<{ size: number; message: number | null; text: () => string }>
 
 const QUOTES = 2
 
-// The body is cut where its parts meet: the parts that fit a chunk go in it together, and a part
-// that does not fit is cut alone. A chunk of whole messages is kept with its messages.
 function cutRequest(request: FixedModelRequest, bytes: number): readonly Cut[] {
   const messages: readonly unknown[] | null = 'messages' in request ? request.messages : null
   const envelope = messages === null ? null : envelopeOf(request)

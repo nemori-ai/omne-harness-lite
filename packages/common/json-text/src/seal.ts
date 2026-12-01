@@ -15,7 +15,6 @@ function childrenOf(node: object): readonly unknown[] {
   ]
 }
 
-/** Freezes a tree all the way down and marks it as one unit, whose text is written once. */
 export function sealJson<T extends JsonValue>(value: T): T {
   if (sealed.has(value)) return value
   const open = new Set<object>()

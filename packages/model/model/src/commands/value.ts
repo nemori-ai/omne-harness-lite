@@ -55,8 +55,6 @@ const COMMA: DigestPiece = Object.freeze({ key: Object.freeze({}), text: () => '
 type Split = Readonly<{ head: string; pieces: readonly DigestPiece[]; tail: string }>
 const splits = new WeakMap<object, Split | null>()
 
-// A judged request is its members before the messages, the messages, and the members after them.
-// The split is made once; its text and its digest are both taken from it.
 function splitOf(request: object): Split | null {
   const known = splits.get(request)
   if (known !== undefined) return known
@@ -108,8 +106,6 @@ function canonicalObject(value: object): string {
   return text
 }
 
-// A later request of the same session adds messages, so it is hashed from where the last one
-// ended; the digest is that of the whole text.
 const progress = new WeakMap<object, DigestState>()
 
 function splitDigest(split: Split): string {

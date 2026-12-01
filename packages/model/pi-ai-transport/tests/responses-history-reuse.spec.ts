@@ -43,7 +43,9 @@ function conversation(next: () => number, length: number): unknown[] {
     else if (roll < 0.4) out.push(message(id(), 'system_reminder', [textBlock('b1', `n${count}`)]))
     else {
       const calls = Array.from({ length: Math.floor(next() * 3) }, (_, at) => `call-${count}-${at}`)
-      const blocks = calls.map((call, at) => callBlock(`c${at}`, call, at % 2 ? 'read.file' : 'look'))
+      const blocks = calls.map((call, at) =>
+        callBlock(`c${at}`, call, at % 2 ? 'read.file' : 'look'),
+      )
       out.push(message(id(), 'assistant', [textBlock('t', `answer ${count}`), ...blocks]))
       for (const call of calls) {
         const picture = next() < 0.3 ? [imageBlock('i')] : []

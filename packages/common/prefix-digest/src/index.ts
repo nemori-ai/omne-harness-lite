@@ -14,7 +14,6 @@ class Progress {
     this.#keys = keys
     this.#hash = hash
   }
-  /** The pieces of a text this state has already taken, or -1 when it is not a start of it. */
   taken(text: DigestText): number {
     if (text.head !== this.#head || this.#keys.length > text.pieces.length) return -1
     for (let at = 0; at < this.#keys.length; at += 1)
@@ -26,15 +25,10 @@ class Progress {
   }
 }
 
-/** Where the digest of a text stood after its head and its pieces; the caller keeps it. */
 export type DigestState = Progress
 
 export type Digested = Readonly<{ digest: string; state: DigestState }>
 
-/**
- * The sha256 of the head, the pieces in order and the tail, as one text. Given the state of an
- * earlier text that this one starts with, only the pieces after it are read.
- */
 export function digestText(
   text: DigestText,
   encoding: 'hex' | 'base64url',

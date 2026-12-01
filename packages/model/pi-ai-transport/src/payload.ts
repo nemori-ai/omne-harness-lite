@@ -1,11 +1,15 @@
 import { createHash } from 'node:crypto'
-import { isSealedJson, writeJsonText, type JsonEntry, type JsonValue } from '@omne-harness/json-text'
+import {
+  isSealedJson,
+  writeJsonText,
+  type JsonEntry,
+  type JsonValue,
+} from '@omne-harness/json-text'
 import { digestText, type DigestPiece, type DigestState } from '@omne-harness/prefix-digest'
 
 const encoder = new TextEncoder()
 const written = new WeakMap<JsonValue, Uint8Array>()
 
-/** The bytes of a body; a sealed body cannot change, so it is written once. */
 export function serializeBody(body: JsonValue): Uint8Array {
   const known = written.get(body)
   if (known !== undefined) return known
@@ -24,8 +28,6 @@ const progress = new WeakMap<object, DigestState>()
 const entriesText = (entries: readonly JsonEntry[]): string =>
   writeJsonText({ kind: 'object', entries }).slice(1, -1)
 
-// The member that holds the conversation is the list with the most items; a later body of the
-// same conversation repeats them, so its digest goes on from where the last one ended.
 function longestList(entries: readonly JsonEntry[]): number {
   let at = -1
   let longest = -1
@@ -37,7 +39,6 @@ function longestList(entries: readonly JsonEntry[]): number {
   return at
 }
 
-/** The digest of the bytes of a body; it is the digest of those bytes, however it is reached. */
 export function bodyDigest(body: JsonValue, bytes: Uint8Array): string {
   const at = body.kind === 'object' && isSealedJson(body) ? longestList(body.entries) : -1
   const list = at === -1 || body.kind !== 'object' ? undefined : body.entries[at]
@@ -51,7 +52,11 @@ export function bodyDigest(body: JsonValue, bytes: Uint8Array): string {
   })
   const tail = `]${after.length === 0 ? '' : `,${entriesText(after)}`}}`
   const first = pieces[0]?.key
-  const done = digestText({ head, pieces, tail }, 'hex', first === undefined ? null : (progress.get(first) ?? null))
+  const done = digestText(
+    { head, pieces, tail },
+    'hex',
+    first === undefined ? null : (progress.get(first) ?? null),
+  )
   if (first !== undefined) progress.set(first, done.state)
   return done.digest
 }

@@ -195,7 +195,10 @@ function conversation(
     )
   for (const [index, message] of input.messages.entries()) {
     const path = `/messages/${index}`
-    if (message.role === 'tool' && !built.pending.has(normalizeToolCallId(message.blocks[0].callId)))
+    if (
+      message.role === 'tool' &&
+      !built.pending.has(normalizeToolCallId(message.blocks[0].callId))
+    )
       return invalid(`${path}/blocks/0`, 'orphan-tool-result')
     const context = { input, names, treatment: treated.get(index) }
     const contribution = contributionOf(message, path, context)
@@ -216,7 +219,6 @@ type MessageContext = Readonly<{
   treatment: ReplayTreatment | undefined
 }>
 
-/** What one message adds to the conversation; it depends on the message and the context only. */
 type Contribution = Readonly<{
   items: readonly ResponsesItem[]
   turn: ProjectedTurn | null
@@ -256,9 +258,6 @@ type Remembered = Readonly<{
   wired: readonly (readonly [name: string, wire: string])[]
 }>
 
-// A judged message cannot change, so what it adds is kept while the same record projects it with the
-// same treatment and tool names. A message that refers to media is projected anew: its parts are
-// what this projection's media view reads.
 const remembered = new WeakMap<ResponsesRecord, WeakMap<ChatMessage, Remembered>>()
 
 function treatmentKey(treatment: ReplayTreatment | undefined): string | null {
@@ -586,7 +585,12 @@ function resultOf(
       output: text(texts.join('')),
     }),
   }
-  const turn: ProjectedTurn = { message: message.id, role: 'tool', blocks, replay: { kind: 'none' } }
+  const turn: ProjectedTurn = {
+    message: message.id,
+    role: 'tool',
+    blocks,
+    replay: { kind: 'none' },
+  }
   return { ok: { ...NOTHING, items: [item], turn, result: id, images } }
 }
 
@@ -610,7 +614,12 @@ function imagesMessage(images: Images): Flushed {
   const made: Flushed = {
     images,
     item: messageItem('user', images.content),
-    turn: { message: images.message, role: 'user', blocks: images.blocks, replay: { kind: 'none' } },
+    turn: {
+      message: images.message,
+      role: 'user',
+      blocks: images.blocks,
+      replay: { kind: 'none' },
+    },
   }
   if (first !== undefined) flushed.set(first, made)
   return made

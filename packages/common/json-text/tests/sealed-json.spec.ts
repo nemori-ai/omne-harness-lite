@@ -88,7 +88,9 @@ describe('a sealed value', () => {
     const first = writeJsonText(arr(unit))
     expect(reads.count).toBeGreaterThan(0)
     reads.count = 0
-    expect(writeJsonText(obj(['input', arr(unit, unit)]))).toBe(`{"input":[${first.slice(1, -1)},${first.slice(1, -1)}]}`)
+    expect(writeJsonText(obj(['input', arr(unit, unit)]))).toBe(
+      `{"input":[${first.slice(1, -1)},${first.slice(1, -1)}]}`,
+    )
     expect(reads.count).toBe(0)
   })
 

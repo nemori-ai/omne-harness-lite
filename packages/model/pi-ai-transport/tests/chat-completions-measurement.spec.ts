@@ -759,7 +759,9 @@ describe('the digest of a growing token input', () => {
     for (const count of [0, 1, 2, 40, 79, 80])
       for (const calibration of [NO_CALIBRATION, anchored('100')]) {
         const input = measured(count)
-        expect(calibratedDigest({ measure: input, calibration })).toBe(reference(input, calibration))
+        expect(calibratedDigest({ measure: input, calibration })).toBe(
+          reference(input, calibration),
+        )
       }
   })
 

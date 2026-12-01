@@ -70,8 +70,6 @@ function parameterMembers(
 
 const wireItems = new WeakMap<ResponsesItem, JsonValue>()
 
-// An item is one unit of the body: a history projected before brings the same items, so their
-// text is written once.
 function itemJson(item: ResponsesItem): JsonValue {
   const known = wireItems.get(item)
   if (known !== undefined) return known
