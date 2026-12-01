@@ -12,6 +12,7 @@ import { defineRow } from '../../row.ts'
 import { agentAdoptionsConfig, type AgentAdoptionsConfig } from './config.ts'
 import { definitionEffectOf } from './definition-effect.ts'
 import { createDefinitionReading } from './held-definitions.ts'
+import { agentPortraitOf } from './portrait.ts'
 import {
   AgentAdoptionsImpl,
   AgentDefinitionCatalogImpl,
@@ -26,9 +27,15 @@ const plugin: Plugin.Object = {
   Config: agentAdoptionsConfig,
   async apply(ctx: Context, config: AgentAdoptionsConfig) {
     const table = await buildTable(config)
+    const reading = createDefinitionReading({
+      table,
+      custom: config.custom,
+      layers: definitionLayersOf(ctx),
+    })
     ctx.plugin(
       agentDefinitionCategory(
         definitionEffectOf(ctx, name => table.mappings.byName(name) !== undefined),
+        agentPortraitOf(ctx, reading),
       ),
     )
     ctx.plugin(
@@ -42,11 +49,6 @@ const plugin: Plugin.Object = {
         })),
       ),
     )
-    const reading = createDefinitionReading({
-      table,
-      custom: config.custom,
-      layers: definitionLayersOf(ctx),
-    })
     new AgentAdoptionsImpl(ctx, table, reading)
     new DefinitionMappingsImpl(ctx, table.mappings, reading)
     new AgentDefinitionCatalogImpl(ctx, table, reading)

@@ -65,6 +65,13 @@ async function listed(
 }
 
 const row = (title: string) => screen.getByRole('heading', { name: title }).closest('li')!
+const segmentNamed = (name: RegExp) => {
+  const found = [...document.querySelectorAll<HTMLElement>('[data-segment]')].find(button =>
+    name.test(button.textContent ?? ''),
+  )
+  if (found === undefined) throw new Error(`no segment ${String(name)}`)
+  return found
+}
 
 /** Clears through the row's ⋯: 清除 there, then the inline confirm. */
 async function clearRow(title: string): Promise<void> {
@@ -93,11 +100,9 @@ it('P1 列出后每项显示说明、生效的值、来源、能不能改；不�
   expect(permission.getByText('生效的值').nextElementSibling?.textContent).toBe('询问')
   expect(permission.getByText('来源').nextElementSibling?.textContent).toBe('组织')
   expect(permission.getByText('能不能改').nextElementSibling?.textContent).toBe('能改')
-  expect(permission.getAllByRole('radio').map(radio => (radio as HTMLInputElement).value)).toEqual([
-    'deny',
-    'ask',
-    'auto',
-  ])
+  expect(
+    [...row('调用权限').querySelectorAll('[data-segment]')].map(button => button.textContent),
+  ).toEqual(['拒绝', '询问', '自动'])
 
   await backToList()
   await enterAsset('files')
@@ -116,7 +121,7 @@ it('P1 列出后每项显示说明、生效的值、来源、能不能改；不�
 
 it('P2 改一项：点一档就带修订号提交，成功后按服务端读到的视图重画', async () => {
   const fake = await listed()
-  fireEvent.click(screen.getByRole('radio', { name: /自动/ }))
+  fireEvent.click(segmentNamed(/自动/))
   const set = await fake.next('set-setting')
   expect(set.body).toMatchObject({
     owner: { kind: 'asset', category: 'tool', name: 'shell' },
@@ -165,7 +170,7 @@ it('P3 清除：这一层不再有挑选，显示外层来的值', async () => {
 
 it('P4 修订号不符：显示原因并重读这一项', async () => {
   const fake = await listed()
-  fireEvent.click(screen.getByRole('radio', { name: /拒绝/ }))
+  fireEvent.click(segmentNamed(/拒绝/))
   await answer(fake, 'set-setting', { outcome: 'conflict', body: {} })
   expect(screen.getByRole('alert').textContent).toContain('在别处改过了')
   const describe = await answer(fake, 'describe-setting', {
@@ -180,11 +185,11 @@ it('P4 修订号不符：显示原因并重读这一项', async () => {
 
 it('P5 结果未知：不发新的一次，原样再送同一次认回；认回之前点别的档不发', async () => {
   const fake = await listed()
-  fireEvent.click(screen.getByRole('radio', { name: /自动/ }))
+  fireEvent.click(segmentNamed(/自动/))
   const first = await answer(fake, 'set-setting', { outcome: 'unknown' })
   expect(screen.getByRole('status').textContent).toContain('结果未知，正在确认')
-  fireEvent.click(screen.getByRole('radio', { name: /拒绝/ }))
-  expect(screen.getByRole('radio', { name: /自动/ }).getAttribute('aria-checked')).toBe('true')
+  fireEvent.click(segmentNamed(/拒绝/))
+  expect(segmentNamed(/自动/).getAttribute('aria-pressed')).toBe('true')
   const again = await fake.next('set-setting')
   expect(again.body).toEqual(first.body)
   expect(again.options).toEqual(first.options)

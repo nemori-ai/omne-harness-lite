@@ -47,6 +47,7 @@ export type ScheduleDetailProps = Readonly<{
   onOpenSession?: JobDetailProps['onOpenSession']
   titles?: SessionTitlesReader
   shown?: number
+  featureTitle?: (feature: string) => string | undefined
 }>
 
 /** The reading pane on one schedule, or on one of its Jobs; each new `shown` of the page reads both again. */
@@ -80,6 +81,7 @@ function ScheduleReading({
   onOpen,
   onOpenSession,
   titles,
+  featureTitle,
 }: ScheduleDetailProps &
   Readonly<{ round: number; onOpen: (job: OpenedJob) => void }>): JSX.Element {
   const { schedule } = picked
@@ -112,7 +114,13 @@ function ScheduleReading({
       <ReadingDocument>
         <ReadBlock read={shown(detail, () => '看不到这条日程。')} onRetry={rereadDetail}>
           {value => (
-            <Record detail={value} tenant={tenant} titles={titles} onOpenSession={onOpenSession} />
+            <Record
+              detail={value}
+              tenant={tenant}
+              titles={titles}
+              onOpenSession={onOpenSession}
+              featureTitle={featureTitle}
+            />
           )}
         </ReadBlock>
         {detail.kind !== 'reading' && (
@@ -124,6 +132,9 @@ function ScheduleReading({
             rereadPreview={rereadPreview}
             reasons={reasons}
             control={detail.kind === 'read' ? detail.value.control : undefined}
+            staggerMs={
+              detail.kind === 'read' ? (detail.value.subscription?.staggerOffsetMs ?? 0) : 0
+            }
             round={round}
             count={UPCOMING_COUNT}
             onOpen={onOpen}
@@ -135,13 +146,19 @@ function ScheduleReading({
 }
 
 /** The record: the name as its title, who made it and how long ago, then only the facts that are not the normal ones:
- * its state when it is not in effect and able to run, its next time when it is. */
+ * the system feature a subscription made it from, its state when it is not in effect and able to run, its next time when it is. */
 function Record({
   detail,
+  featureTitle,
   ...author
-}: Readonly<{ detail: ScheduleDetail }> & AuthorProps): JSX.Element {
+}: Readonly<{
+  detail: ScheduleDetail
+  featureTitle: ScheduleDetailProps['featureTitle']
+}> &
+  AuthorProps): JSX.Element {
   const note = stateNote(detail)
   const next = nextText(detail)
+  const feature = detail.subscription?.feature
   return (
     <>
       <h2 className="schedule-record-title" {...scheduleTitle.props}>
@@ -151,6 +168,9 @@ function Record({
         <Author author={detail.author} {...author} /> · <Ago at={encodeInstant(detail.createdAt)} />
       </p>
       <FactList className="schedule-record-facts" aria-label="日程详情">
+        {feature === undefined ? null : (
+          <FactRow term="来自">{featureText(featureTitle?.(feature))}</FactRow>
+        )}
         {note === undefined ? null : (
           <FactRow term="状态">
             <StatusPill tone={note.tone}>{note.word}</StatusPill>
@@ -161,6 +181,10 @@ function Record({
     </>
   )
 }
+
+/** A system feature as a person knows it: 系统功能「its title」, or 一项系统功能 while the catalog does not say it. */
+const featureText = (title: string | undefined): string =>
+  title === undefined ? '一项系统功能' : `系统功能「${title}」`
 
 type AuthorProps = Readonly<{
   tenant: TenantId

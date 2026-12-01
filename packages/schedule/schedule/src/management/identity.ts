@@ -3,8 +3,15 @@ import {
   fingerprintScheduleOperation,
   scheduleAuthorIdentity,
   type ScheduleCallContext,
+  type ScheduleCommand,
+  type ScheduleCreateRequest,
 } from '@omne-harness/schedule-contract'
-import type { ManagementDecisionInput, ManagementRequest, RecoveryScope } from './types.ts'
+import type {
+  ManagementDecisionInput,
+  ManagementRequest,
+  ManagementSubscription,
+  RecoveryScope,
+} from './types.ts'
 import { createScheduleManagementOperationRef, managementValueEqual } from './references.ts'
 
 export function recoveryScopeMatchesContext(
@@ -19,8 +26,25 @@ export function recoveryScopeMatchesContext(
   })
 }
 
-export function createScheduleManagementIdentity(scope: RecoveryScope, request: ManagementRequest) {
-  const intent = { ...request, owner: scope.owner }
+/** What the identity of an operation is made from: the request as asked, without what was derived from it. */
+export type ManagementAsked =
+  | Readonly<{ kind: 'create'; input: ScheduleCreateRequest }>
+  | Readonly<{ kind: 'execute'; input: ScheduleCommand }>
+  | ManagementSubscription['asked']
+
+export function askedOf(request: ManagementRequest): ManagementAsked {
+  if (request.subscription !== null) return request.subscription.asked
+  return request.kind === 'create'
+    ? { kind: 'create', input: request.input }
+    : { kind: 'execute', input: request.input }
+}
+
+export function createScheduleManagementIdentity(
+  scope: RecoveryScope,
+  request: ManagementRequest | ManagementAsked,
+) {
+  const asked = 'subscription' in request ? askedOf(request) : request
+  const intent = { ...asked, owner: scope.owner }
   const { address } = createScheduleOperationIntent(intent)
   return {
     scope,

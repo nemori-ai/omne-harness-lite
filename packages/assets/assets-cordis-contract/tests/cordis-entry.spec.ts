@@ -182,6 +182,7 @@ describe('the categories service on a real Cordis root', () => {
       'effectOf',
       'list',
       'lookup',
+      'portraitOf',
     ])
     expect(Object.isFrozen(service.view)).toBe(true)
   })
@@ -656,6 +657,7 @@ describe('the categories in the scope of the tenant who asks', () => {
       ['untitled', { ...contribution('untitled', 'x'), display: { summary: 's' } as never }],
       ['their-point', { ...contribution('pointy', 'x'), point: 'gadget.items' }],
       ['their-space', spaced('spacey', 'gadgets')],
+      ['bad-portrait', { ...contribution('drawn', 'x'), portrait: { of: 'yes' } as never }],
       ['fine', contribution('notes', '便签')],
     ] as const
     for (const [name, given] of putting) await tenantCategory(root, name, given, 't1').await()

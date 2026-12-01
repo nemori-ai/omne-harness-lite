@@ -1,6 +1,8 @@
 import {
   ScheduleCallContextSchema,
+  ScheduleChangeSubscriptionRequestSchema,
   ScheduleCommandSchema,
+  ScheduleSubscribeRequestSchema,
   ScheduleCreateRequestSchema,
   ScheduleOperationLocatorSchema,
   ScheduleOperationViewSchema,
@@ -16,13 +18,19 @@ import {
 import type {
   ManagementDecisionInput,
   ManagementRequest,
+  ManagementSubscription,
   OperationIdentity,
   ReadResult,
   RecoveryScope,
   ScheduleManagementDependencies,
   ScheduleRecord,
 } from './types.ts'
-import { createScheduleManagementIdentity, recoveryScopeMatchesContext } from './identity.ts'
+import {
+  createScheduleManagementIdentity,
+  recoveryScopeMatchesContext,
+  type ManagementAsked,
+} from './identity.ts'
+import { decideSubscribe, decideSubscriptionChange } from '../features/subscription.ts'
 import { createScheduleManagementOperationRef, managementValueEqual } from './references.ts'
 import { managementError } from './errors.ts'
 import { decideScheduleManagement } from './decision.ts'
@@ -88,7 +96,7 @@ function operationViewValid(
 async function recover(
   dependencies: ScheduleManagementDependencies,
   context: ScheduleCallContext,
-  request: ManagementRequest,
+  request: ManagementRequest | ManagementAsked,
 ): Promise<
   | Readonly<{ kind: 'continue'; operation: OperationIdentity }>
   | Readonly<{ kind: 'return'; result: ScheduleManagementResult }>
@@ -281,7 +289,15 @@ async function submit(
     )
   }
   if (recovered.kind === 'return') return recovered.result
-  const operation = recovered.operation
+  return proceed(dependencies, context, request, recovered.operation)
+}
+
+async function proceed(
+  dependencies: ScheduleManagementDependencies,
+  context: ScheduleCallContext,
+  request: ManagementRequest,
+  operation: OperationIdentity,
+): Promise<ScheduleManagementResult> {
   let input: Awaited<ReturnType<typeof prepare>>
   try {
     input = await prepare(dependencies, context, request, operation)
@@ -314,6 +330,85 @@ async function submit(
   } catch {
     return unknown(operation.operationRef)
   }
+}
+
+const unreadable = (requestId: string) =>
+  managementError(requestId, 'dependency_blocked', 'System features cannot be read now', true)
+
+/** The request a subscription becomes: a create of its schedule, or a replace with new parameters. */
+async function planned(
+  dependencies: ScheduleManagementDependencies,
+  context: ScheduleCallContext,
+  asked: ManagementSubscription['asked'],
+): Promise<ManagementRequest | ScheduleDomainError> {
+  const { owner, requestId } = context
+  const featureOf = (name: string) => {
+    const found = dependencies.features.lookup(name, owner)
+    return found === 'absent' ? undefined : found
+  }
+  if (asked.kind === 'subscribe') {
+    const feature = featureOf(asked.input.feature)
+    if (feature === 'unreadable') return unreadable(requestId)
+    const owned = await dependencies.store.readSubscribed({ owner, feature: asked.input.feature })
+    if (owned.kind !== 'ok') return readError(owned, requestId, 'dependency_blocked')
+    const decided = decideSubscribe({
+      feature,
+      parameters: asked.input.parameters,
+      owned: owned.value,
+    })
+    if (decided.kind === 'refused') return managementError(requestId, decided.code, decided.message)
+    const { plan } = decided
+    const input = {
+      definition: plan.definition,
+      initial: { kind: 'active' as const },
+      meta: asked.input.meta,
+    }
+    return { kind: 'create', input, subscription: { asked, plan } }
+  }
+  const { scheduleId, meta, parameters } = asked.input
+  const read = await dependencies.store.readSchedule({ owner, scheduleId })
+  if (read.kind !== 'ok') return readError(read, requestId, 'not_found')
+  const { view } = read.value.value
+  const feature = featureOf(view.subscription?.feature ?? '')
+  if (feature === 'unreadable') return unreadable(requestId)
+  const decided = decideSubscriptionChange({ view, feature, parameters })
+  if (decided.kind === 'refused') return managementError(requestId, decided.code, decided.message)
+  const { plan } = decided
+  const reason = 'The parameters of the subscription changed'
+  const input = { scheduleId, meta, action: 'replace' as const, successor: plan.definition, reason }
+  return { kind: 'execute', input, subscription: { asked, plan } }
+}
+
+/** Recovery comes first, by the asked operation: a retry of a subscription that committed answers its result. */
+async function subscription(
+  dependencies: ScheduleManagementDependencies,
+  context: ScheduleCallContext,
+  asked: ManagementSubscription['asked'],
+): Promise<ScheduleManagementResult> {
+  let recovered: Awaited<ReturnType<typeof recover>>
+  try {
+    recovered = await recover(dependencies, context, asked)
+  } catch {
+    return rejection(
+      managementError(
+        context.requestId,
+        'authority_unavailable',
+        'Recovery authorization failed',
+        true,
+      ),
+    )
+  }
+  if (recovered.kind === 'return') return recovered.result
+  let request: Awaited<ReturnType<typeof planned>>
+  try {
+    request = await planned(dependencies, context, asked)
+  } catch {
+    return rejection(
+      managementError(context.requestId, 'provider_failure', 'Subscription planning failed', true),
+    )
+  }
+  if ('code' in request) return rejection(request)
+  return proceed(dependencies, context, request, recovered.operation)
 }
 
 async function queryOperation(
@@ -378,14 +473,45 @@ export function createScheduleManagementApplication(
       )
     const validated: ManagementRequest =
       request.kind === 'create'
-        ? { kind: 'create', input: ScheduleCreateRequestSchema.parse(request.input) }
-        : { kind: 'execute', input: ScheduleCommandSchema.parse(request.input) }
+        ? {
+            kind: 'create',
+            input: ScheduleCreateRequestSchema.parse(request.input),
+            subscription: null,
+          }
+        : { kind: 'execute', input: ScheduleCommandSchema.parse(request.input), subscription: null }
     return submit(dependencies, parsedContext.data, validated)
+  }
+  function subscriptionCommand(
+    context: ScheduleCallContext,
+    asked: ManagementSubscription['asked'],
+  ): Promise<ScheduleManagementResult> {
+    const parsedContext = ScheduleCallContextSchema.safeParse(context)
+    const parsedInput =
+      asked.kind === 'subscribe'
+        ? ScheduleSubscribeRequestSchema.safeParse(asked.input)
+        : ScheduleChangeSubscriptionRequestSchema.safeParse(asked.input)
+    if (!parsedContext.success || !parsedInput.success)
+      return Promise.resolve(
+        rejection(
+          managementError(
+            context?.requestId ?? 'schedule.management.invalid-context',
+            'invalid_input',
+            'Invalid subscription request or context',
+          ),
+        ),
+      )
+    return subscription(dependencies, parsedContext.data, {
+      ...asked,
+      input: parsedInput.data,
+    } as typeof asked)
   }
   return {
     commands: {
-      create: (context, input) => command(context, { kind: 'create', input }),
-      execute: (context, input) => command(context, { kind: 'execute', input }),
+      create: (context, input) => command(context, { kind: 'create', input, subscription: null }),
+      execute: (context, input) => command(context, { kind: 'execute', input, subscription: null }),
+      subscribe: (context, input) => subscriptionCommand(context, { kind: 'subscribe', input }),
+      changeSubscription: (context, input) =>
+        subscriptionCommand(context, { kind: 'changeSubscription', input }),
       async queryOperation(context, locator) {
         const parsedContext = ScheduleCallContextSchema.safeParse(context)
         const parsedLocator = ScheduleOperationLocatorSchema.safeParse(locator)

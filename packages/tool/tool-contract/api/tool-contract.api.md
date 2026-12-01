@@ -104,6 +104,7 @@
 - `ToolControl` · `operations.d.ts`
 - `ToolCursor` · `identity.d.ts`
 - `ToolDecision` · `author-context.d.ts`
+- `ToolDeclarationText` · `declaration.d.ts`
 - `ToolDeclarations` · `authoring.d.ts`
 - `ToolDefiniteFailure` · `operations.d.ts`
 - `ToolDefinition` · `definitions.d.ts`
@@ -216,6 +217,7 @@
 - `toolAssetBody` · `asset-body.d.ts`
 - `toolBodyContract` · `contract.d.ts`
 - `toolCategoryDisplay` · `contract.d.ts`
+- `toolDeclarationOf` · `declaration.d.ts`
 - `toolGatesOf` · `gates.d.ts`
 - `toolsCapabilityOf` · `tools-capability.d.ts`
 - `unmetConditions` · `conditions.d.ts`
@@ -436,6 +438,7 @@
 - `ToolUsageOutcome` · `custody.d.ts`
 - `ToolUsagePage` · `custody.d.ts`
 - `ToolUsageQuery` · `custody.d.ts`
+- `ToolUsageRefusal` · `declaration.d.ts`
 - `ToolValueSchema` · `definitions.d.ts`
 - `ToolWaitContract` · `author-context.d.ts`
 - `ToolWaitProtocolDefinition` · `author-context.d.ts`
@@ -539,6 +542,7 @@
 - `toolCallLabel` · `call-label.d.ts`
 - `toolInvokeRequestOf` · `request-reference.d.ts`
 - `toolStreamCallCodec` · `reference.d.ts`
+- `toolUsageOf` · `declaration.d.ts`
 - `verifyBodyPermit` · `body-store.d.ts`
 
 ## 入口 `./testing` · `testing.d.ts`
@@ -1802,6 +1806,22 @@ export interface ToolOffloader<P, B extends ContentBlock> {
 }
 ```
 
+## 声明文件 `declaration.d.ts`
+
+```ts
+import type { JsonValue } from '@omne-harness/json-text';
+import type { ToolUsage } from './authoring.ts';
+import type { ToolDefinition } from './definitions.ts';
+export type ToolDeclarationText = Readonly<{
+    name: string;
+    description: string;
+    argumentsSchema: JsonValue;
+}>;
+export declare function toolDeclarationOf(definition: ToolDefinition): ToolDeclarationText;
+export type ToolUsageRefusal = 'unknown-command' | 'command-required' | 'executor-owned';
+export declare function toolUsageOf(definition: ToolDefinition, command: string | null): ToolUsage | ToolUsageRefusal;
+```
+
 ## 声明文件 `definitions.d.ts`
 
 ```ts
@@ -2700,6 +2720,7 @@ export type { ResidentHolderPage, ResidentKeyFailure, ResidentReferencesPage, } 
 export { commandCallSchema, commandMenu, decodeCommandCallText, describeCommandCallRejection, selectCommandText, } from './command-call.ts';
 export type { CommandCall, CommandCallEncoding, CommandCallRejection, CommandShape, CommandTable, IntentFault, } from './command-call.ts';
 export { callLabel } from './call-label.ts';
+export { toolDeclarationOf, type ToolDeclarationText } from './declaration.ts';
 export { IMPLICIT_TOOL_GATE, commandGateOf, commandGatesOf, toolGatesOf } from './gates.ts';
 export { isReadOnlyCall } from './read-only.ts';
 export type { ReleaseDescription, ReleaseDetail, ReleaseDetailAnswer, ReleaseDetailPolicy, ReleaseRow, ToolReleaseDescriber, ToolReleaseDetails, } from './release-detail.ts';
@@ -3602,6 +3623,7 @@ export { projectToolBackgroundCalls } from './background-calls-projection.ts';
 export type { ToolBackgroundCallSource, ToolBackgroundCallsSource, } from './background-calls-projection.ts';
 export { COMMAND_CALL_ENCODINGS, commandArguments, commandExample, commandGuide, commandSignature, decodeCommandCall, describeCommandArgumentsRejection, encodeCommandCall, INTENT_MAX_BYTES, intentFault, needsIntent, } from './command-call.ts';
 export { PREVIEW_MAX_CHARS, actionPreview, toolCallLabel } from './call-label.ts';
+export { toolUsageOf, type ToolUsageRefusal } from './declaration.ts';
 export { attachToolsCapability } from './tools-capability.ts';
 export { isProgramCall, markProgramCall } from './program-call.ts';
 export type { ToolForwardParent, ToolForwardBinding, ToolForwardSourceOutcome, ToolForwardSource, ToolForwardRuntime, } from './forwarding.ts';

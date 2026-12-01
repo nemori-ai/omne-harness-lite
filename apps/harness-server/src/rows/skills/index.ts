@@ -10,7 +10,7 @@ import { OFFICIAL_SKILLS as SKILL_SKILLS } from '@omne-harness/skill-host-local'
 import { OFFICIAL_SKILLS as DRB_SKILLS } from '@omne-harness/drb-tools'
 import { OFFICIAL_SKILLS as SOURCE_SKILLS } from '@omne-harness/notification-tools'
 import type { SkillAccess, SkillCatalog } from '@omne-harness/skill-contract'
-import { skillCategoryPlugin } from '@omne-harness/skill-host-local/cordis'
+import { skillCategory } from '@omne-harness/skill-host-local/cordis'
 import { workspaceSourcesKey } from '@omne-harness/workspace-cordis-contract/cordis'
 import {
   SkillAccessService,
@@ -24,6 +24,7 @@ import {
 import { defineRow } from '../../row.ts'
 import { tenantAssetsKey } from '../tenant-assets/service.ts'
 import { officialSkillPorts, officialSkills } from './official-skills.ts'
+import { skillPortraitOf } from './portrait.ts'
 import { provideSessionSkills, sessionSkillsKey } from './session-skills.ts'
 import { routedSkills, sessionSkillsOf, tenantSkills, TenantSkillsHost } from './tenant-skills.ts'
 
@@ -77,7 +78,8 @@ export const skillsRow = defineRow({
   lifecycle: { kind: 'body', phase: 'composition' },
   async body(ctx, raw) {
     const config = skillsRowConfig.parse(raw)
-    ctx.plugin(skillCategoryPlugin)
+    let late: TenantSkillsHost | undefined
+    ctx.plugin(skillCategory(skillPortraitOf(ctx, () => late)))
     ctx.plugin(skillEntrySourcesPlugin)
     const brought = await officialSkills([
       ...SKIN_SKILLS,
@@ -111,6 +113,7 @@ export const skillsRow = defineRow({
             )
       },
     })
+    late = host
     const routed = routedSkills(host, config.ranking)
     new TenantSkillCatalog(ctx, routed.catalog)
     new TenantSkillAccess(ctx, routed.access)

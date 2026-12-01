@@ -1748,6 +1748,9 @@ importers:
       '@omne-harness/agent-cordis-contract':
         specifier: workspace:*
         version: link:../agent-cordis-contract
+      '@omne-harness/assets':
+        specifier: workspace:*
+        version: link:../../assets/assets
       '@omne-harness/assets-cordis-contract':
         specifier: workspace:*
         version: link:../../assets/assets-cordis-contract
@@ -8901,6 +8904,9 @@ importers:
       '@deepseek-ai/cordis':
         specifier: 'catalog:'
         version: 4.1.0
+      '@omne-harness/assets':
+        specifier: workspace:*
+        version: link:../../assets/assets
       '@omne-harness/content-block':
         specifier: workspace:*
         version: link:../../common/content-block

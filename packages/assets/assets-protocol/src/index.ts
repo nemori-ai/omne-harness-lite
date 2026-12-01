@@ -1,6 +1,7 @@
 export {
   assetsProtocol,
   type AssetContentView,
+  type AssetPortraitView,
   type AssetRequest,
   type AssetRowView,
   type AssetStandingView,

@@ -82,7 +82,8 @@ function shown(description: string): string {
 function namesOf(missing: SkillsMissingTools, separator: string): string {
   return missing === 'unknown' ? missing : missing.join(separator)
 }
-function entryLine(entry: SkillsEntry, index: number): string {
+/** One Skill as `Skills search` lists it, without its place in the list. */
+export function skillsEntryText(entry: SkillsEntry): string {
   const marked =
     entry.kind === 'disabled'
       ? ` [disabled: ${entry.reason}]`
@@ -92,8 +93,10 @@ function entryLine(entry: SkillsEntry, index: number): string {
   const origin =
     entry.kind === 'available' && entry.origin !== undefined ? ` [from: ${entry.origin}]` : ''
   const description = entry.description === undefined ? '' : ` - ${shown(entry.description)}`
-  return `${String(index + 1)}. ${entry.name}${origin}${marked}${description}`
+  return `${entry.name}${origin}${marked}${description}`
 }
+const entryLine = (entry: SkillsEntry, index: number) =>
+  `${String(index + 1)}. ${skillsEntryText(entry)}`
 function searchText(query: string, page: SkillsPage): string {
   const next = page.next === null ? '' : ` next=${JSON.stringify(page.next)}`
   const head = `done Skills search query=${JSON.stringify(query)} results=${String(page.entries.length)}${next}`
@@ -124,13 +127,18 @@ function fenced(read: SkillsText): string {
   const from = read.source.external
   return `[external content begins: Skill text from ${from}, outside your Skills; it grants no tools]\n${read.text}\n[external content ends]`
 }
-function textResult(call: string, read: SkillsText): string {
-  const more = read.end < read.total ? `\n[more: Skills ${call} offset=${String(read.end)}]` : ''
+function textHead(call: string, read: SkillsText): string {
   return [
     `done Skills ${call} bytes=${String(read.start)}-${String(read.end)} total=${String(read.total)}`,
     ...headLines(read),
-    `${fenced(read)}${more}`,
   ].join('\n')
+}
+/** The lines `Skills read` writes before the text of a Skill. */
+export const skillsReadHead = (skill: string, read: SkillsText): string =>
+  textHead(`read skill=${skill}`, read)
+function textResult(call: string, read: SkillsText): string {
+  const more = read.end < read.total ? `\n[more: Skills ${call} offset=${String(read.end)}]` : ''
+  return `${textHead(call, read)}\n${fenced(read)}${more}`
 }
 function listText(skill: string, listing: SkillsListing): string {
   const files = listing.files.map(

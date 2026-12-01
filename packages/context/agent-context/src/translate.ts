@@ -156,6 +156,17 @@ export function residentContributions(
   })
 }
 
+/** What a definition brings to the system prompt: its sections, then the segments the session keeps. */
+export function definitionPrompt(
+  definition: Adoption,
+  scope: ScopeRef,
+  sections: readonly InstructionSection[] | null,
+  segments: NonNullable<RuntimeConditions['segments']>,
+): PromptContributionSet | null {
+  const own = sections === null ? null : definitionContributions(definition, scope, sections)
+  return promptContributions(own, residentContributions(segments, scope))
+}
+
 /** The prompt of a request: the sections of the definition, then the resident segments. */
 export function promptContributions(
   definition: PromptContributionSet | null,

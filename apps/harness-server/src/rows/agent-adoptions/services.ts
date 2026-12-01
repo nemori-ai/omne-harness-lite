@@ -29,7 +29,7 @@ import { inWorkspace, type AssetLayers } from '../tenant-assets/layers.ts'
 import { turnOfAccess } from '../tenant-assets/turn.ts'
 import { tenantAssetsKey } from '../tenant-assets/service.ts'
 import type { Adoption } from '@omne-harness/session-contract'
-import { AgentDefinitionCatalogService } from './definition-catalog.ts'
+import { AgentDefinitionCatalogService, type DefinitionReferences } from './definition-catalog.ts'
 import { officialAssetRef } from '../../assets/official-holdings.ts'
 import type { MappingTable } from './table.ts'
 
@@ -89,6 +89,20 @@ export class AgentDefinitionCatalogImpl extends AgentDefinitionCatalogService {
     }
     const held = await this.heldBy({ tenant, ...(turn === undefined ? {} : { turn }) })
     return held === undefined ? undefined : [...seen, ...held]
+  }
+
+  async definitionReferences(
+    tenant: TenantId,
+  ): Promise<readonly DefinitionReferences[] | undefined> {
+    const visible = await this.visibleTo(tenant)
+    if (visible === undefined) return undefined
+    const found: DefinitionReferences[] = []
+    for (const { name } of visible) {
+      const read = await this.reading.named({ tenant }, name)
+      if (read.kind === 'unavailable') return undefined
+      if (read.kind === 'found') found.push({ name, references: read.side.definition.references })
+    }
+    return found
   }
 
   private async heldBy(

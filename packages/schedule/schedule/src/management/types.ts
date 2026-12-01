@@ -24,11 +24,35 @@ import type {
   ScheduleStanding,
   ScheduleView,
   ScheduleWork,
+  ScheduleSubscribeRequest,
+  ScheduleChangeSubscriptionRequest,
+  ScheduleSubscriptionPlan,
+  ScheduleFeature,
 } from '@omne-harness/schedule-contract'
 type Ref = string
+/** What a subscription asked and what it will write. Its identity is the asked operation; the request it becomes is a create or a replace. */
+export type ManagementSubscription = Readonly<{
+  asked:
+    | Readonly<{ kind: 'subscribe'; input: ScheduleSubscribeRequest }>
+    | Readonly<{ kind: 'changeSubscription'; input: ScheduleChangeSubscriptionRequest }>
+  plan: ScheduleSubscriptionPlan
+}>
 export type ManagementRequest =
-  | Readonly<{ kind: 'create'; input: ScheduleCreateRequest }>
-  | Readonly<{ kind: 'execute'; input: ScheduleCommand }>
+  | Readonly<{
+      kind: 'create'
+      input: ScheduleCreateRequest
+      subscription: ManagementSubscription | null
+    }>
+  | Readonly<{
+      kind: 'execute'
+      input: ScheduleCommand
+      subscription: ManagementSubscription | null
+    }>
+/** The system features on the point now, read for an owner; unreadable when the point is not there. */
+export type ScheduleFeatureSource = Readonly<{
+  lookup(name: string, owner: ScheduleOwner): ScheduleFeature | 'absent' | 'unreadable'
+  list(owner: ScheduleOwner): readonly ScheduleFeature[] | 'unreadable'
+}>
 
 /** Derived only after the identity adapter verifies the original context. */
 export type RecoveryScope = Readonly<{
@@ -248,6 +272,9 @@ export interface ScheduleManagementStore {
       request: ScheduleRevisionsRequest
     }>,
   ): Promise<ReadResult<SchedulePage<ScheduleRevisionView>>>
+  readSubscribed(
+    input: Readonly<{ owner: ScheduleOwner; feature: string }>,
+  ): Promise<ReadResult<readonly ScheduleView[]>>
 }
 export interface ScheduleReadAuthorizer {
   observe(
@@ -273,4 +300,5 @@ export type ScheduleManagementDependencies = Readonly<{
   executor?: (work: ScheduleWork) => ScheduleJobExecutor | undefined
   clock: Readonly<{ now(): ScheduleInstant }>
   ids: Readonly<{ schedule(): ScheduleId }>
+  features: ScheduleFeatureSource
 }>

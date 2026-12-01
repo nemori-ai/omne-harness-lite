@@ -62,7 +62,7 @@ export function createDispatchAuthority(ports: AuthorityPorts): DispatchAuthorit
 
 /** `turns` gives the turn of the dispatching session: with it the definitions of its workspace are seen too. */
 export function definitionsOf(
-  catalog: () => AgentDefinitionCatalog | undefined,
+  catalog: () => Pick<AgentDefinitionCatalog, 'visibleTo'> | undefined,
   turns?: () => DispatcherTurns | null,
 ): AgentDefinitions {
   return {

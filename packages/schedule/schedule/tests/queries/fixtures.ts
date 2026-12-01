@@ -86,6 +86,9 @@ export function fixture(size = 1) {
           ? { kind: 'ok', value: { observationRevision: state.dataRevision, value } }
           : { kind: 'absent' }
       },
+      async readSubscribed() {
+        throw new Error('Write-side read must not be used')
+      },
       async readRevisions() {
         calls.push('revisions')
         return {
@@ -161,6 +164,7 @@ export function fixture(size = 1) {
     },
     clock: { now: () => state.wall },
     monotonicClock: { now: () => 0 },
+    features: { lookup: () => 'absent', list: () => [] },
     limits: {
       timeoutMs: 10000,
       maxDependencyCalls: 1000,

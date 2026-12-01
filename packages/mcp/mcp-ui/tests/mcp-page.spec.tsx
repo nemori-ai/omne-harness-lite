@@ -37,6 +37,33 @@ it('M1 opens the mcp category of the tenant the shell gives, and closes it when 
   expect(fake.calls).toEqual(['close'])
 })
 
+it('M18 the endpoint the assets page points at: the page goes to it and focuses its name', () => {
+  const fake = fakeGovernance(
+    readOf(
+      endpoint('context7', [permissionRow()]),
+      endpoint('docs', [permissionRow({ key: 'd' })]),
+    ),
+  )
+  const went: string[] = []
+  const scroll = HTMLElement.prototype.scrollIntoView
+  HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
+    went.push(this.getAttribute('aria-label') ?? '')
+  }
+  try {
+    render(<McpPage governance={fake.governance} tenant={TENANT} status={null} asset="docs" />)
+  } finally {
+    HTMLElement.prototype.scrollIntoView = scroll
+  }
+  expect(went).toEqual(['docs'])
+  expect(document.activeElement?.textContent).toBe('docs')
+})
+
+it('M19 an endpoint the page does not list: nothing moves', () => {
+  const fake = fakeGovernance(readOf(endpoint('context7', [permissionRow()])))
+  render(<McpPage governance={fake.governance} tenant={TENANT} status={null} asset="docs" />)
+  expect(document.activeElement).toBe(document.body)
+})
+
 it('M17 another tenant: the old view is closed and the new tenant opened', () => {
   const fake = fakeGovernance({ kind: 'reading' })
   const other = TENANT.replace('acc_00000000000000000000000001', 'acc_00000000000000000000000002')

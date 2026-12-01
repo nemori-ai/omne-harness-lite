@@ -41,6 +41,7 @@ const table = {
   'describe-category': { identity: 'login', effect: 'read', limit: 'small' },
   'list-assets': { identity: 'login', effect: 'read', limit: 'small' },
   'describe-asset': { identity: 'login', effect: 'read', limit: 'small' },
+  'describe-asset-portrait': { identity: 'login', effect: 'read', limit: 'small' },
   'create-asset': { identity: 'login', effect: 'commit', limit: 'input' },
   'begin-asset-upload': { identity: 'login', effect: 'commit', limit: 'input' },
   'append-asset-upload': { identity: 'login', effect: 'commit', limit: 'input' },
@@ -62,6 +63,7 @@ const outcomes = {
   'describe-category': ['not-found'],
   'list-assets': ['not-found', 'invalid'],
   'describe-asset': ['not-found'],
+  'describe-asset-portrait': ['not-found'],
   'create-asset': published,
   'begin-asset-upload': ['invalid', 'not-found', 'conflict', 'limited', 'unknown'],
   'append-asset-upload': ['not-found', 'invalid', 'unknown'],
@@ -200,6 +202,10 @@ describe('bodies', () => {
     'describe-asset': [
       { tenant, ...skill },
       { tenant, category: 'skill' },
+    ],
+    'describe-asset-portrait': [
+      { tenant, ...skill },
+      { tenant, name: 'review' },
     ],
     'create-asset': [
       { tenant, operation: 'op-1', category: 'fixture', name: 'a', body: { depth: [1, 'a'] } },
@@ -465,6 +471,112 @@ describe('answers', () => {
       ])
         expectRoundTrip(codec, { ...base, content, standing })
     rejects(codec, { ...base, content: { kind: 'directory' }, standing: { kind: 'selected' } })
+  })
+
+  it('a portrait came at revision 10 and is a read', () => {
+    const operation = operations['describe-asset-portrait']
+    expect([operation.identity, operation.effect, operation.since]).toEqual(['login', 'read', 10])
+  })
+
+  it('a portrait carries every block and inline kind, or null when the category draws none', () => {
+    const codec = operations['describe-asset-portrait'].outcomes.succeeded
+    const measured = (name: string, text: string) => ({ name, text, bytes: 6, shown: 6 })
+    const asset = (kind: string) => ({
+      kind: 'asset',
+      category: 'tool',
+      name: 'Shell',
+      state: { kind },
+    })
+    const portrait = {
+      lead: { caption: '给模型的说明', text: measured('description', 'Runs.') },
+      standing: [
+        { kind: 'text', text: '3 个命令' },
+        { kind: 'caution', text: '会改动' },
+      ],
+      sections: [
+        {
+          id: 'all',
+          title: '全部',
+          blocks: [
+            {
+              kind: 'facts',
+              facts: [
+                {
+                  name: '谁带着它',
+                  value: [
+                    asset('held'),
+                    asset('disabled'),
+                    asset('absent'),
+                    asset('unknown'),
+                    {
+                      kind: 'asset',
+                      category: 'tool',
+                      name: 'X',
+                      state: { kind: 'not-in-effect', says: '被禁止' },
+                    },
+                  ],
+                },
+              ],
+            },
+            {
+              kind: 'rows',
+              columns: ['命令'],
+              rows: [
+                {
+                  cells: [
+                    [
+                      { kind: 'code', text: 'run' },
+                      { kind: 'setting', item: 'gate', text: '询问' },
+                    ],
+                  ],
+                  detail: [
+                    {
+                      kind: 'rows',
+                      columns: ['参数'],
+                      rows: [{ cells: [[{ kind: 'text', text: 'a' }]], detail: [] }],
+                    },
+                    { kind: 'code', text: measured('call', '{}') },
+                  ],
+                },
+              ],
+            },
+            { kind: 'share', parts: [{ name: '指令', bytes: 10 }] },
+            { kind: 'bars', bars: [{ label: [asset('held')], bytes: 4 }] },
+            { kind: 'document', text: measured('SKILL.md', '# 标题') },
+            { kind: 'tree', entries: [{ path: 'SKILL.md', bytes: 8 }] },
+            ...['every-round', 'discovery', 'read', 'use', 'error', 'named'].map(moment => ({
+              kind: 'footprint',
+              moment,
+              what: '原文',
+              texts: [measured('t', '你好')],
+            })),
+            { kind: 'note', text: '按下一轮' },
+            { kind: 'gap', says: '现在算不出' },
+          ],
+        },
+      ],
+    }
+    expectRoundTrip(codec, { portrait })
+    expectRoundTrip(codec, { portrait: { ...portrait, lead: null } })
+    expectRoundTrip(codec, { portrait: null })
+    const blocks = (block: unknown) => ({
+      portrait: { ...portrait, sections: [{ id: 's', title: 'S', blocks: [block] }] },
+    })
+    rejects(codec, blocks({ kind: 'chart' }))
+    rejects(codec, blocks({ kind: 'footprint', moment: 'later', what: '', texts: [] }))
+    rejects(codec, blocks({ kind: 'document', text: { name: 'a', text: 'b' } }))
+    rejects(codec, {})
+    const nested = {
+      cells: [],
+      detail: [
+        {
+          kind: 'rows',
+          columns: [],
+          rows: [{ cells: [], detail: [{ kind: 'note', text: 'deep' }] }],
+        },
+      ],
+    }
+    rejects(codec, blocks({ kind: 'rows', columns: [], rows: [nested] }))
   })
 
   it('an effect names the hosts it reaches from revision 9, and not before', () => {

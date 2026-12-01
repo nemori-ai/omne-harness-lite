@@ -11,6 +11,7 @@ import type { ScheduleRecord } from '../management/types.ts'
 import { decideAdmission, type AdmissionFacts } from './admission.ts'
 import { classifyMissed, missCause, type MissCause } from './classify.ts'
 import { admissionRefs } from './refs.ts'
+import { dueOf, missedBefore } from '../features/stagger.ts'
 import type {
   DispatchCommand,
   DispatchPending,
@@ -67,13 +68,13 @@ const before = (at: ScheduleInstant) => iso(Date.parse(at) - 1)
 const later = (left: ScheduleInstant | null, right: ScheduleInstant) =>
   left !== null && left > right ? left : right
 
-/** A reminder is first accepted in [W, deadline): W plus five minutes, or the next valid slot if that is sooner. */
+/** A reminder is first accepted in [W, deadline): W, when the slot is due, plus five minutes, or the next due slot if that is sooner. */
 export function reminderDeadline(
   slot: ScheduleCandidate,
   next: ScheduleCandidate | null,
 ): ScheduleInstant {
-  const window = iso(Date.parse(slot.scheduledAt) + REMINDER_WINDOW_MS)
-  return next !== null && next.scheduledAt < window ? next.scheduledAt : window
+  const window = iso(Date.parse(dueOf(slot)) + REMINDER_WINDOW_MS)
+  return next !== null && dueOf(next) < window ? dueOf(next) : window
 }
 
 async function nextAfter(
@@ -163,14 +164,15 @@ async function classifyCommand(
   const cause: MissCause | string =
     state.counting?.cause ??
     missCause(watch?.watchFrom ?? state.watchedFrom, state.watchedFrom, state.watchedCause)
+  const edge = missedBefore(through, first)
   const counted: ScheduleCandidate[] = []
   let after = before(first.scheduledAt)
   let reached = false
   for (let page = 0; page < ports.policy.classifyPages; page += 1) {
     const result = await ports.predict(record, after, PAGE, view.eligibleConsumed + counted.length)
     if (result.kind === 'unavailable') return null
-    reached = result.candidates.some(candidate => candidate.scheduledAt >= through)
-    counted.push(...result.candidates.filter(candidate => candidate.scheduledAt < through))
+    reached = result.candidates.some(candidate => candidate.scheduledAt >= edge)
+    counted.push(...result.candidates.filter(candidate => candidate.scheduledAt < edge))
     if (reached) break
     if (result.candidates.length < PAGE) {
       reached = result.complete
@@ -188,7 +190,7 @@ async function classifyCommand(
       ? { selected: [], reason: 'over-budget' }
       : classifyMissed(view.definition.purpose, once, cause as MissCause, stretch)
   const more = overBudget && limit !== null
-  const resume = more ? (stretch.at(-1)?.scheduledAt ?? before(through)) : before(through)
+  const resume = more ? (stretch.at(-1)?.scheduledAt ?? before(edge)) : before(edge)
   const predicted = await nextAfter(ports, record, resume, view.eligibleConsumed + stretch.length)
   if (predicted.kind === 'unavailable') return null
   const notCounted = overBudget && limit === null
@@ -229,7 +231,7 @@ export async function admitCommand(
     queued === undefined &&
     due !== null &&
     state.block === null &&
-    (state.counting !== null || due.scheduledAt < watchStart(state, watch))
+    (state.counting !== null || dueOf(due) < watchStart(state, watch))
   )
     return classifyCommand(ports, item, state, watch, at)
   const slot = queued ?? due

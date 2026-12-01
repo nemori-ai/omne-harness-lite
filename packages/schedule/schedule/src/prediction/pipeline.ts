@@ -214,6 +214,7 @@ export class PredictionPipeline {
       originalLocals: [source.local],
       adjustedLocal: adjusted.local,
       scheduledAt: result.instant,
+      dueAt: null,
       utcOffset: result.utcOffset,
       dstDisposition: result.dstDisposition,
       dateExplanation: adjusted.explanation,

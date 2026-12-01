@@ -185,6 +185,106 @@ describe('a detail', () => {
   })
 })
 
+describe('the portrait of an open asset', () => {
+  const PORTRAIT = {
+    lead: null,
+    standing: [{ kind: 'text', text: '2 个命令' }],
+    sections: [],
+  } as const
+  const answered = (state: AssetsState, token: number, answer: unknown) =>
+    run(state, { kind: 'portrait-answered', name: 'review', token, answer } as AssetsEvent)
+
+  it('opening reads the detail and the portrait under one token', () => {
+    const opened = run(listed(), { kind: 'open', name: 'review' })
+    const token = opened.state.issued
+    expect(opened.effects).toEqual([
+      { kind: 'describe', name: 'review', token },
+      { kind: 'portrait', name: 'review', token },
+    ])
+    expect(opened.state.portraits.get('review')).toEqual({ kind: 'reading', token })
+  })
+
+  it('takes the answer to the current opening, drawn or null, and drops a late one', () => {
+    const opened = run(listed(), { kind: 'open', name: 'review' }, { kind: 'open', name: 'review' })
+    const token = opened.state.issued
+    expect(
+      answered(opened.state, token - 1, { outcome: 'succeeded', body: { portrait: PORTRAIT } })
+        .state,
+    ).toBe(opened.state)
+    expect(
+      answered(opened.state, token, {
+        outcome: 'succeeded',
+        body: { portrait: PORTRAIT },
+      }).state.portraits.get('review'),
+    ).toEqual({ kind: 'read', portrait: PORTRAIT })
+    expect(
+      answered(opened.state, token, {
+        outcome: 'succeeded',
+        body: { portrait: null },
+      }).state.portraits.get('review'),
+    ).toEqual({ kind: 'read', portrait: null })
+  })
+
+  it('a portrait that cannot be read is failed with a sentence; an asset not there has none', () => {
+    const opened = run(listed(), { kind: 'open', name: 'review' })
+    const token = opened.state.issued
+    expect(
+      answered(opened.state, token, { outcome: 'basis-unavailable' }).state.portraits.get('review'),
+    ).toMatchObject({
+      kind: 'failed',
+      notice: { kind: 'refused' },
+    })
+    expect(
+      answered(opened.state, token, { outcome: 'unavailable' }).state.portraits.get('review'),
+    ).toMatchObject({
+      kind: 'failed',
+      notice: { kind: 'unavailable' },
+    })
+    expect(
+      answered(opened.state, token, { outcome: 'not-found', body: {} }).state.portraits.get(
+        'review',
+      ),
+    ).toEqual({ kind: 'read', portrait: null })
+  })
+
+  it('reading again keeps the portrait shown, and closing forgets it', () => {
+    const opened = run(listed(), { kind: 'open', name: 'review' })
+    const read = answered(opened.state, opened.state.issued, {
+      outcome: 'succeeded',
+      body: { portrait: PORTRAIT },
+    })
+    const again = run(read.state, { kind: 'open', name: 'review' })
+    expect(again.state.portraits.get('review')).toEqual({
+      kind: 'reading',
+      token: again.state.issued,
+      shown: PORTRAIT,
+    })
+    expect(run(again.state, { kind: 'close', name: 'review' }).state.portraits.has('review')).toBe(
+      false,
+    )
+  })
+
+  it('a change elsewhere reads the portrait of an open asset again', () => {
+    const opened = run(listed(), { kind: 'open', name: 'review' })
+    const detail = run(opened.state, {
+      kind: 'detail-answered',
+      name: 'review',
+      token: opened.state.issued,
+      answer: { outcome: 'succeeded', body: DESCRIBED },
+    })
+    const read = answered(detail.state, opened.state.issued, {
+      outcome: 'succeeded',
+      body: { portrait: PORTRAIT },
+    })
+    const changed = run(read.state, { kind: 'changed' })
+    expect(changed.effects).toContainEqual({
+      kind: 'portrait',
+      name: 'review',
+      token: changed.state.issued,
+    })
+  })
+})
+
 describe('the action slot of one asset', () => {
   it('none: a change is sent with its operation and the holding of the asset', () => {
     const sent = submitting()
@@ -404,7 +504,7 @@ describe('a change elsewhere', () => {
       answer: { outcome: 'succeeded', body: DESCRIBED },
     }).state
     const changed = run(read, { kind: 'changed' })
-    expect(changed.effects.map(effect => effect.kind)).toEqual(['list', 'describe'])
+    expect(changed.effects.map(effect => effect.kind)).toEqual(['list', 'describe', 'portrait'])
   })
 
   it('a run of changes while the list and a detail are being read costs one more read of each', () => {
@@ -420,7 +520,7 @@ describe('a change elsewhere', () => {
       token: opened.issued,
       answer: { outcome: 'succeeded', body: DESCRIBED },
     })
-    expect(detailAnswered.effects.map(effect => effect.kind)).toEqual(['describe'])
+    expect(detailAnswered.effects.map(effect => effect.kind)).toEqual(['describe', 'portrait'])
     expect(detailAnswered.state.details.get('review')).toMatchObject({
       kind: 'reading',
       shown: DESCRIBED,

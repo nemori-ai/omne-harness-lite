@@ -504,3 +504,137 @@ it('A13 外壳指到一类里的一份（类别:名字）时，通用窗格读�
   expect(screen.queryByRole('region', { name: 'shell' })).toBeNull()
   expect((document.activeElement as HTMLElement).dataset['assetRow']).toBe('shell')
 })
+
+const linkTo = (category: string, name: string, state: unknown = { kind: 'held' }) => ({
+  kind: 'asset',
+  category,
+  name,
+  state,
+})
+
+/** coding names Shell, Web (which the tenant does not have) and the endpoint docs of a category that brings its own page. */
+function trailed(entries: readonly AttachedEntry[] = []) {
+  const fake = createFakeClient()
+  serveSettings(fake)
+  const rows = [assetRow('AgentDefinition', 'coding'), assetRow('tool', 'Shell')]
+  const codingPortrait = {
+    lead: null,
+    standing: [],
+    sections: [
+      {
+        id: 'recipe',
+        title: '配方',
+        blocks: [
+          {
+            kind: 'facts',
+            facts: [
+              {
+                name: '常驻的',
+                value: [
+                  linkTo('tool', 'Shell'),
+                  linkTo('tool', 'Web', { kind: 'absent' }),
+                  linkTo('mcp', 'docs'),
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  }
+  serveAssetReads(fake, rows, undefined, undefined, 'complete', row => ({
+    outcome: 'succeeded',
+    body: { portrait: row.name === 'coding' ? codingPortrait : null },
+  }))
+  const governance = createGovernance({ client: fake.client })
+  render(
+    <AssetsPage
+      governance={governance}
+      tenant={TENANT}
+      categoryNames={createCategoryNames(fake.client)}
+      pages={pagesOf(entries)}
+      pointAt="AgentDefinition:coding"
+    />,
+  )
+  return fake
+}
+
+async function answerCategories(
+  fake: FakeClient,
+  extra: readonly (readonly [string, string])[] = [],
+) {
+  ;(await fake.next('list-categories')).answer({
+    outcome: 'succeeded',
+    body: {
+      items: [['AgentDefinition', '智能体'] as const, ['tool', '工具'] as const, ...extra].map(
+        categoryItem,
+      ),
+      next: null,
+    },
+  })
+  await settle()
+}
+
+const follow = async (name: string) => {
+  fireEvent.click(
+    within(screen.getByRole('region', { name: 'coding' })).getByRole('button', {
+      name: new RegExp(`^${name}`),
+    }),
+  )
+  await settle()
+}
+
+it('A14 从一份的全貌点进它引用的一份：换到那一类、开它的页，工具条写来路；返回回到上一份，再返回回到列表', async () => {
+  await answerCategories(trailed())
+  await follow('Shell')
+  expect(selected()).toEqual(['工具'])
+  const shell = screen.getByRole('region', { name: 'Shell' })
+  expect(within(shell).getByRole('button', { name: 'coding' })).toBeTruthy()
+  fireEvent.click(within(shell).getByRole('button', { name: '回到 coding' }))
+  await settle()
+  expect(selected()).toEqual(['智能体'])
+  expect(screen.queryByRole('region', { name: 'Shell' })).toBeNull()
+  const coding = screen.getByRole('region', { name: 'coding' })
+  fireEvent.click(within(coding).getByRole('button', { name: '回到列表' }))
+  await settle()
+  expect(screen.queryByRole('region', { name: 'coding' })).toBeNull()
+})
+
+it('A15 工具条上的来路也能点，点它等于返回；在类别栏换一类就不再有来路', async () => {
+  await answerCategories(trailed())
+  await follow('Shell')
+  fireEvent.click(
+    within(screen.getByRole('region', { name: 'Shell' })).getByRole('button', { name: 'coding' }),
+  )
+  await settle()
+  expect(screen.getByRole('region', { name: 'coding' })).toBeTruthy()
+  await follow('Shell')
+  fireEvent.click(tabs().getByRole('tab', { name: '智能体' }))
+  await settle()
+  fireEvent.click(tabs().getByRole('tab', { name: '工具' }))
+  await settle()
+  const shell = screen.getByRole('region', { name: 'Shell' })
+  expect(within(shell).getByRole('button', { name: '回到列表' })).toBeTruthy()
+  expect(within(shell).queryByRole('button', { name: 'coding' })).toBeNull()
+})
+
+it('A16 引用指到这个租户没有的一份：打开那一类的列表，写一句这一份不在', async () => {
+  await answerCategories(trailed())
+  await follow('Web')
+  expect(selected()).toEqual(['工具'])
+  expect(screen.getByText('「Web」不在这个租户的工具里。')).toBeTruthy()
+  expect(screen.queryByRole('region', { name: 'Web' })).toBeNull()
+})
+
+it('A17 引用指到带自己页面的一类：那一页上方有来路的一行，点它回到上一份', async () => {
+  const fake = trailed([entry('mcp', 'MCP')])
+  await answerCategories(fake, [['mcp', 'MCP']])
+  await follow('docs')
+  expect(selected()).toEqual(['MCP'])
+  expect(screen.getByText('coding', { selector: '.list-reading-toolbar-name' })).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: '回到 coding' }))
+  await settle()
+  expect(selected()).toEqual(['智能体'])
+  expect(screen.getByRole('region', { name: 'coding' })).toBeTruthy()
+  expect(screen.queryByRole('button', { name: '回到 coding' })).toBeNull()
+})

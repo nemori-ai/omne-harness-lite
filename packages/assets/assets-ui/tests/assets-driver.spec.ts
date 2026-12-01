@@ -137,6 +137,18 @@ describe('the assets driver', () => {
   })
 })
 
+describe('the assets driver reading a portrait', () => {
+  it('an opened asset has its portrait read for the tenant, and the answer lands on it', async () => {
+    const { fake, driver } = await listed()
+    driver.dispatch({ kind: 'open', name: 'review' })
+    const asked = await fake.next('describe-asset-portrait')
+    expect(asked.body).toEqual({ tenant: TENANT, category: 'skill', name: 'review' })
+    asked.answer({ outcome: 'succeeded', body: { portrait: null } })
+    await settle()
+    expect(driver.getState().portraits.get('review')).toEqual({ kind: 'read', portrait: null })
+  })
+})
+
 describe('the assets driver creating', () => {
   const bytes = (text: string) => new TextEncoder().encode(text)
   const PUBLISHED = { outcome: 'succeeded', body: { version: 'v', holding: 'h', changed: true } }

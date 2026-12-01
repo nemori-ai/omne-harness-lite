@@ -7,6 +7,9 @@
     "apps/desktop/src/page/shell/page-ask.tsx | 空闲时换": {
       "choice": 1
     },
+    "packages/assets/assets-ui/src/view/asset-page.tsx | {before}": {
+      "name": 1
+    },
     "packages/assets/assets-ui/src/view/category-head.tsx | 收起/新建": {
       "R9": 1
     },
@@ -15,6 +18,9 @@
     },
     "packages/assets/assets-ui/src/view/create-form.tsx | 选择目录": {
       "value": 1
+    },
+    "packages/assets/assets-ui/src/view/portrait-view.tsx | {item.text}": {
+      "name": 1
     },
     "packages/assets/assets-ui/src/view/setting-row.tsx | 设置": {
       "commit": 1
@@ -84,6 +90,9 @@
     },
     "packages/plugin/plugin-ui/src/view/plugin-page.tsx | 在「 {member.categoryTitle ?? category} 」里看": {
       "name": 1
+    },
+    "packages/schedule/schedule-ui/src/view/features.tsx | {commit}": {
+      "commit": 1
     },
     "packages/schedule/schedule-ui/src/view/job-provenance.tsx | {words}": {
       "name": 1

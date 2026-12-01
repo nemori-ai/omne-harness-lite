@@ -47,8 +47,15 @@ export function sqlIdentity(
     ]),
   }
 }
+/** Fields added after commands were first stored; null ones are left out, so a stored command keeps its digest. */
+const LATER_FIELDS = new Set(['subscription', 'dueAt'])
 export function commandDigest(command: ManagementCommit) {
-  return digest(['omne.schedule.management.sql-command/1', command])
+  const stored: unknown = JSON.parse(
+    JSON.stringify(command, (key, value: unknown) =>
+      value === null && LATER_FIELDS.has(key) ? undefined : value,
+    ),
+  )
+  return digest(['omne.schedule.management.sql-command/1', stored])
 }
 export function ownerMatches(scope: StorageScope, owner: ScheduleOwner): boolean {
   return scope.kind === 'system'

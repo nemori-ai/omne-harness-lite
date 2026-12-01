@@ -197,6 +197,7 @@ export type {
   IntentFault,
 } from './command-call.ts'
 export { callLabel } from './call-label.ts'
+export { toolDeclarationOf, type ToolDeclarationText } from './declaration.ts'
 export { IMPLICIT_TOOL_GATE, commandGateOf, commandGatesOf, toolGatesOf } from './gates.ts'
 export { isReadOnlyCall } from './read-only.ts'
 export type {

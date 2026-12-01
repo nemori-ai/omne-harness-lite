@@ -1,11 +1,13 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 
 import { cn } from '../lib/utils.ts'
+import { ActionTooltip } from '../patterns/icon-button.tsx'
 
 export interface SegmentedOption<T extends string> {
   readonly value: T
   readonly label: React.ReactNode
   readonly icon?: React.ReactNode
+  readonly hint?: string
 }
 
 interface Thumb {
@@ -100,20 +102,29 @@ export function Segmented<T extends string>({
           }}
         />
       )}
-      {options.map(option => (
-        <button
-          key={option.value}
-          type="button"
-          data-segment=""
-          data-control="segment"
-          aria-pressed={option.value === value}
-          tabIndex={option.value === chosen ? 0 : -1}
-          onClick={() => onValueChange(option.value)}
-        >
-          {option.icon}
-          {option.label}
-        </button>
-      ))}
+      {options.map(option => {
+        const segment = (
+          <button
+            key={option.value}
+            type="button"
+            data-segment=""
+            data-control="segment"
+            aria-pressed={option.value === value}
+            tabIndex={option.value === chosen ? 0 : -1}
+            onClick={() => onValueChange(option.value)}
+          >
+            {option.icon}
+            {option.label}
+          </button>
+        )
+        return option.hint === undefined ? (
+          segment
+        ) : (
+          <ActionTooltip key={option.value} label={option.hint}>
+            {segment}
+          </ActionTooltip>
+        )
+      })}
     </div>
   )
 }
