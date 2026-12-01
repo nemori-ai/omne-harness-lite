@@ -8,6 +8,7 @@ import {
   type Asker,
   type DrbId,
   type Json,
+  type Standing,
 } from '@omne-harness/drb-contract'
 import { done, refused, unavailable, uncommitted, unread, UNKNOWN } from '../outcome.ts'
 import { NO_PORT, type DrbDependencies } from './context.ts'
@@ -107,6 +108,12 @@ export function createUse(deps: DrbDependencies) {
       const { subscriptions } = deps.ports()
       if (subscriptions === undefined) return unavailable(NO_PORT('subscriptions'))
       return ported(await subscriptions.unsubscribe(asker, consumer, drb))
+    },
+
+    /** How a DRB stands, from its own row alone: what admitting a subscription to it asks. */
+    async standing(asker: Asker, drb: DrbId): Promise<Outcome<Standing>> {
+      const read = await store.get(asker.tenant, drb)
+      return read.kind === 'unavailable' ? unread(read) : done(standingOf(read.value ?? undefined))
     },
 
     /** Hands something over to a named consumer: refused when that one cannot take it, never given to another. */

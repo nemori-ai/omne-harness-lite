@@ -596,6 +596,23 @@ describe('using, handing over and ending a DRB', () => {
       sleep: 'awake',
     })
   })
+
+  it('says how a DRB stands from its own row: awake, asleep, released, deleted, or never there', async () => {
+    const w = world()
+    const id = await w.make('Spring', [['drafts', dir('/drafts')]])
+    const standing = async () => valueOf(await w.services.use.standing(ASKER, id))
+    const seen = [await standing()]
+    valueOf(await w.services.close.sleep(ASKER, PERSON, id))
+    seen.push(await standing())
+    const basis = valueOf(await w.services.close.impact(ASKER, id, 'release')).basis
+    valueOf(await w.services.close.release(ASKER, PERSON, id, basis))
+    seen.push(await standing())
+    valueOf(await w.services.close.delete(ASKER, PERSON, id, 'any'))
+    seen.push(await standing())
+    seen.push(valueOf(await w.services.use.standing(ASKER, 'drb_nevernever' as DrbId)))
+    seen.push(valueOf(await w.services.use.standing(OTHER, id)))
+    expect(seen).toEqual(['awake', 'sleeping', 'released', 'deleted', 'absent', 'absent'])
+  })
 })
 
 describe('what a session that selected a DRB gets', () => {

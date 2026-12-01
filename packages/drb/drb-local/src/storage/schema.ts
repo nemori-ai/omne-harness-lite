@@ -72,6 +72,17 @@ export const outboxItemSchema = z.discriminatedUnion('kind', [
     how,
     at: instantSchema,
   }),
+  z.strictObject({
+    id: text,
+    kind: z.literal('operation'),
+    drb: drbIdSchema,
+    seq,
+    by: actorSchema,
+    member: z.array(memberIdSchema),
+    operation: text,
+    call: text.nullable(),
+    at: instantSchema,
+  }),
 ]) as unknown as z.ZodType<OutboxItem>
 
 export const pendingSettleSchema = z.strictObject({
