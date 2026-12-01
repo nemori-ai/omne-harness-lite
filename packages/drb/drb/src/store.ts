@@ -1,4 +1,4 @@
-import type { OutboxItem, PendingSettle, ListQuery } from '@omne-harness/drb-contract'
+import type { Instant, OutboxItem, PendingSettle, ListQuery } from '@omne-harness/drb-contract'
 import type { AdjustResult, Drb, DrbId, RecordEntry, TenantId } from '@omne-harness/drb-contract'
 import type { CloseCommand, CloseResult, PendingCommand } from './transactions/close.ts'
 import type {
@@ -48,6 +48,8 @@ export interface DrbStore {
     after: number,
     limit: number,
   ): Promise<StoreRead<readonly RecordEntry[]>>
+  /** The latest time of an entry of its record that is no sleep or wake; null when it has none. */
+  touched(tenant: TenantId, drb: DrbId): Promise<StoreRead<Instant | null>>
   operations(tenant: TenantId, drb: DrbId): Promise<StoreRead<readonly OperationEntry[]>>
   outbox(tenant: TenantId): Promise<StoreRead<readonly OutboxItem[]>>
   pendingOf(tenant: TenantId, drb: DrbId): Promise<StoreRead<readonly PendingSettle[]>>

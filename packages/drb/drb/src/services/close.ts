@@ -8,7 +8,6 @@ import {
   reachedFrom,
   refusal,
   standingOf,
-  touchedAt,
   type Actor,
   type Asker,
   type Drb,
@@ -18,7 +17,7 @@ import {
   type SettleEvent,
 } from '@omne-harness/drb-contract'
 import { done, refused, unavailable, uncommitted, unread } from '../outcome.ts'
-import { liveOf, type DrbDependencies } from './context.ts'
+import { liveOf, NO_PORT, type DrbDependencies } from './context.ts'
 
 const RECORDS = 100_000
 const STAYS = ['成员本身：它们指向的东西不动', '各会话的记录，以及经它发出的调用的结局']
@@ -210,17 +209,18 @@ async function idleFacts(
   drb: Drb,
 ): Promise<IdleFacts | string> {
   const { consumers } = deps.ports()
-  const [users, records] = await Promise.all([
-    consumers?.using(asker.tenant, reachedFrom(graph, drb.id)) ?? NOTHING,
-    deps.store.records(asker.tenant, drb.id, 0, RECORDS),
+  if (consumers === undefined) return NO_PORT('consumers')
+  const [users, touched] = await Promise.all([
+    consumers.using(asker.tenant, reachedFrom(graph, drb.id)),
+    deps.store.touched(asker.tenant, drb.id),
   ])
   if (users.kind === 'unavailable') return users.reason
-  if (records.kind === 'unavailable') return UNREAD
+  if (touched.kind === 'unavailable') return UNREAD
   return {
     policy: drb.definition.sleep,
     sleeping: standingOf(drb) === 'sleeping',
     users: users.value.map(each => each.idleSince),
-    touched: touchedAt(records.value) ?? drb.createdAt,
+    touched: touched.value ?? drb.createdAt,
     now: deps.clock.now(),
   }
 }
