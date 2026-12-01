@@ -117,6 +117,7 @@ const categoriesOf = (contracts: readonly BodyContract[]): CategoryView => ({
   describe: () => undefined,
   atPoint: () => undefined,
   effectOf: () => undefined,
+  portraitOf: () => undefined,
 })
 
 const givenOf = (member: SelectedMember): Given =>

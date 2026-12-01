@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Dispatch } from '@omne-harness/dispatch-contract'
 import { agentsExecutor, answerAgents } from '../src/author.ts'
+import { targetOf } from '../src/commands.ts'
 import { agentsOf, attachAgents, type AgentsCallSource, type BoundAgents } from '../src/port.ts'
 import type { AgentsArguments } from '../src/protocol.ts'
 import { CONTEXT, SELF, dispatchOf, done, refused, world } from './world.ts'
@@ -60,6 +61,14 @@ describe('targets', () => {
         ],
       },
     })
+  })
+
+  it('shows each definition as targetOf gives it, word for word in the text', async () => {
+    const w = world()
+    const answer = await ask(w, { command: 'targets', params: {} })
+    if (!('ok' in answer)) throw new Error('no targets')
+    const listed = await w.bound.targets()
+    for (const target of listed ?? []) expect(answer.ok).toContain(JSON.stringify(targetOf(target)))
   })
 
   it('is unavailable when the definitions cannot be read', async () => {

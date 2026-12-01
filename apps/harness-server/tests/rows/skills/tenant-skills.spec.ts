@@ -35,6 +35,7 @@ function setOf(label: string, warmed: string[] = []): TenantSkills {
       search: async () => ({ ok: [] }),
       order: () => [],
     },
+    sessionPackageOf: async () => undefined,
     async warm() {
       warmed.push(label)
     },

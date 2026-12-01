@@ -352,6 +352,10 @@ system
           assets-ui#1  [effective]
         assets.asset.detail
           assets-ui#1  [effective]
+        assets.asset.portrait
+          assets-ui#1  [effective]
+        assets.asset.portrait.section
+          assets-ui#1  [effective]
         assets.asset.settings
           assets-ui#1  [effective]
         assets.asset.toolbar

@@ -9,6 +9,7 @@ it('the root entry exports the factories, the absent sources and the tools sourc
     'createAgentRequests',
     'createContextMaterials',
     'definitionContributions',
+    'definitionPrompt',
     'definitionSourceOf',
     'toolsSourceOf',
   ])

@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import type { AssetLayerSource, OfficialAssets } from '@omne-harness/assets'
+import type { AssetLayerSource, CapabilityId, OfficialAssets } from '@omne-harness/assets'
 import type { AssetsLocal } from '@omne-harness/assets-local'
 import {
   access as accessOf,
@@ -8,7 +8,12 @@ import {
   type TenantId,
 } from '@omne-harness/legal-identity'
 import { fail, succeed } from '@omne-harness/operation-result'
-import { createSkillAccess, createSkillCatalog, orderDocuments } from '@omne-harness/skill'
+import {
+  createSkillAccess,
+  createSkillCatalog,
+  orderDocuments,
+  type SkillPackage,
+} from '@omne-harness/skill'
 import {
   skillBodyContract,
   type SkillAccess,
@@ -42,6 +47,7 @@ export type TenantSkills = Readonly<{
   catalog: SkillCatalog<unknown, unknown>
   access: SkillAccess<unknown, unknown>
   sessionCatalog: SkillCatalog<unknown, unknown>
+  sessionPackageOf(capability: CapabilityId): Promise<SkillPackage | undefined>
   warm(): Promise<void>
 }>
 
@@ -141,6 +147,31 @@ export function tenantSkills(
   return {
     catalog: createSkillCatalog({ resolution, readCheck }, { ranking }),
     sessionCatalog: createSkillCatalog(asSession, { ranking }),
+    async sessionPackageOf(capability) {
+      const work = accessOf(SESSION_WORK, tenant)
+      const resolved = await asSession.resolution.resolve(work, null, capability)
+      if (resolved.kind !== 'adopted' || resolved.ref.locator.kind !== 'content-store')
+        return undefined
+      const { layer, assetVersion, locator } = resolved.ref
+      const reader = tenantLayer.readerOf({ ref: locator.ref, digest: locator.digest })
+      const manifest = await reader.manifest()
+      if (!('ok' in manifest)) return undefined
+      const { entries } = manifest.ok
+      return {
+        files: entries.map(({ path, bytes }) => ({ path, bytes })),
+        basis: {
+          capability,
+          layer,
+          ...(assetVersion === undefined ? {} : { assetVersion }),
+          digest: locator.digest,
+        },
+        async open(path) {
+          const entry = entries.find(each => each.path === path)
+          const opened = entry === undefined ? undefined : await reader.open(path, entry.digest)
+          return opened !== undefined && 'ok' in opened ? opened.ok : undefined
+        },
+      }
+    },
     async warm() {
       await asSession.resolution.adopted(accessOf(SESSION_WORK, tenant), null)
     },
@@ -211,6 +242,12 @@ export function sessionSkillsOf(host: TenantSkillsHost): SessionSkillsService['s
       ? CATALOG_UNKNOWN
       : set.sessionCatalog.summaries(accessOf(SESSION_WORK, tenant), null, capabilities)
   }
+}
+
+export function sessionSkillPackagesOf(
+  host: TenantSkillsHost,
+): (tenant: TenantId, capability: CapabilityId) => Promise<SkillPackage | undefined> {
+  return async (tenant, capability) => (await host.get(tenant))?.sessionPackageOf(capability)
 }
 
 /** The two Skill services over all tenants: each call goes to the set of its own tenant. */

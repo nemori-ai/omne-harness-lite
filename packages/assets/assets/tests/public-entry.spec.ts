@@ -5,6 +5,7 @@ it('exports the registry, identity, and pin operations', () => {
   expect(Object.keys(assets).sort()).toEqual([
     'ASSET_LAYERS',
     'MAX_ASSET_PAGE',
+    'PORTRAIT_LIMITS',
     'SUMMARY_LIMITS',
     'UNKNOWN_PUBLISHER',
     'admitCategory',
@@ -39,6 +40,7 @@ it('exports the registry, identity, and pin operations', () => {
     'publishRefusal',
     'publishStanding',
     'readBodyText',
+    'readPortrait',
     'readSnapshot',
     'refusal',
     'scopeOfLayer',

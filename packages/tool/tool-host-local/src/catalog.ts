@@ -14,6 +14,7 @@ import type {
 } from '@omne-harness/tool-contract'
 import {
   evaluateToolAvailability,
+  toolUsageOf,
   type AvailabilityFacts,
   type ToolBindingKey,
 } from '@omne-harness/tool-contract/provider'
@@ -189,35 +190,20 @@ function usageOf(
   definition: ToolDefinition,
   command: string | null,
 ): Outcome<ToolUsage, ToolFailure> {
-  if (definition.kind === 'function') {
-    if (command !== null)
-      return fail({ kind: 'invalid', field: 'command', reason: 'unknown-command' })
-    return succeed({
-      definition: definition.adoption,
-      command: null,
-      description: definition.description,
-      parameters: definition.parameters,
-      returns: definition.returns,
-    } satisfies ToolUsage)
+  const usage = toolUsageOf(definition, command)
+  switch (usage) {
+    case 'unknown-command':
+    case 'command-required':
+      return fail({ kind: 'invalid', field: 'command', reason: usage })
+    case 'executor-owned':
+      return fail({
+        kind: 'unavailable',
+        dependency: DEPENDENCY,
+        diagnostic: 'the usage of an executor-owned command is not part of its definition',
+      })
+    default:
+      return succeed(usage)
   }
-  if (command === null)
-    return fail({ kind: 'invalid', field: 'command', reason: 'command-required' })
-  const found = definition.commands.find(candidate => candidate.name === command)
-  if (found === undefined)
-    return fail({ kind: 'invalid', field: 'command', reason: 'unknown-command' })
-  if (found.parameters.kind !== 'declared')
-    return fail({
-      kind: 'unavailable',
-      dependency: DEPENDENCY,
-      diagnostic: 'the usage of an executor-owned command is not part of its definition',
-    })
-  return succeed({
-    definition: definition.adoption,
-    command: found.name,
-    description: found.summary,
-    parameters: found.parameters.value,
-    returns: found.returns,
-  } satisfies ToolUsage)
 }
 
 function listingsFor<P>(

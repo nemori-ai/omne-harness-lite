@@ -238,6 +238,25 @@ it('Segmented marks the chosen segment and reports another choice', () => {
   expect(onValueChange).toHaveBeenCalledWith('grid')
 })
 
+it('Segmented shows the hint of a segment while it has the focus', async () => {
+  fireEvent.keyDown(window, { key: 'Tab' })
+  render(
+    <Segmented
+      label="权限"
+      value="ask"
+      onValueChange={() => undefined}
+      options={[
+        { value: 'ask', label: '询问', hint: '每次调用前问人。' },
+        { value: 'auto', label: '自动' },
+      ]}
+    />,
+  )
+  const asked = screen.getByRole('button', { name: '询问' })
+  await act(async () => asked.focus())
+  expect((await screen.findByRole('tooltip')).textContent).toBe('每次调用前问人。')
+  expect(screen.getByRole('button', { name: '自动' }).getAttribute('aria-pressed')).toBe('false')
+})
+
 it('Segmented is one Tab stop, on the chosen segment; the arrows, Home and End choose and move the focus with the choice', () => {
   function Held() {
     const [value, setValue] = useState('list')

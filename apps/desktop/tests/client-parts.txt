@@ -1,6 +1,8 @@
 assets.asset | 一份资产的页 | 点进一份之后的整页 | assets.category | tokens style | 点进一份之后 | assets-ui
 assets.asset.actions | 资产的动作 | 禁用、启用、移除 | assets.asset.toolbar | tokens style | 点进一份本租户的资产之后 | assets-ui
 assets.asset.detail | 资产的详情 | 版本、来源、原始定义 | assets.asset | tokens style | 点进一份之后 | assets-ui
+assets.asset.portrait | 资产全貌 | 这一类给这一份算的全貌：事实、结构、关联的资产与 agent 收到的原文 | assets.asset | tokens style | 点进一份、这一类给全貌时 | assets-ui
+assets.asset.portrait.section | 全貌的一节 | 全貌里的一节，标题取全貌给的节名 | assets.asset.portrait | tokens style | 点进一份、这一类给全貌时 | assets-ui
 assets.asset.settings | 资产的设置 | 这一份能改的设置 | assets.asset | tokens style | 点进一份之后 | assets-ui
 assets.asset.toolbar | 资产页头 | 回到列表、它在哪一类、它的动作 | assets.asset | tokens style | 点进一份之后 | assets-ui
 assets.category | 类别页 | 一类资产的通用页面 | assets.panel | tokens style | 这一类没有自己的页面时 | assets-ui

@@ -7,6 +7,14 @@ import {
   type ModelReceiverState,
 } from '@omne-harness/agent'
 
+export {
+  agentPortrait,
+  drawAgentPortrait,
+  type AgentPortraitFacts,
+  type AgentPortraitPorts,
+  type AgentTexts,
+  type HeldReference,
+} from './portrait.ts'
 export { createModelReceiverState } from '@omne-harness/agent'
 export { createToolReceiverState } from '@omne-harness/agent'
 export type {
