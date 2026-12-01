@@ -7,5 +7,5 @@ export const TABLES = ['dp_dispatches']
 /** A statement returns at most this many rows. A read that would return more fails instead of being cut. */
 export const ROW_LIMIT = 20_000
 
-export const SCRIPTS = ['accept', 'apply', 'recordDelivery', 'confirmStop'] as const
+export const SCRIPTS = ['accept', 'apply', 'recordDelivery', 'recordNotice', 'confirmStop'] as const
 export type ScriptName = (typeof SCRIPTS)[number]

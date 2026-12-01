@@ -1,5 +1,7 @@
 import {
   deliveryDue,
+  noticeDue,
+  settleNotice,
   settleSecondPlace,
   settleWait,
   type Delivery,
@@ -10,7 +12,7 @@ import {
   type TenantId,
 } from '@omne-harness/dispatch-contract'
 import { reportInputOf } from './identity.ts'
-import type { Clock } from './ports.ts'
+import type { Clock, DispatchReports } from './ports.ts'
 import type { DispatchSessions, InputFate, SessionRow } from './session-port.ts'
 import type { ReportWaits, WaitOutcome } from './wait-port.ts'
 import type { DispatchStore } from './store.ts'
@@ -20,6 +22,7 @@ export type AdvanceDependencies = Readonly<{
   sessions: DispatchSessions
   waits: ReportWaits
   clock: Clock
+  reports?: DispatchReports
 }>
 
 const outcomeOf = (dispatch: Dispatch): WaitOutcome => ({
@@ -44,7 +47,7 @@ const there = (row: SessionRow | null): row is SessionRow => row !== null && !ro
 
 /** Every step re-does the same thing under the same identity; an unknown result leaves the dispatch where it is. */
 export function createAdvance(deps: AdvanceDependencies) {
-  const { store, sessions, waits, clock } = deps
+  const { store, sessions, waits, clock, reports } = deps
 
   const apply = (dispatch: Dispatch, event: DispatchEvent) =>
     store.apply(dispatch.tenant, { of: { id: dispatch.id }, event, at: clock.now() })
@@ -117,11 +120,20 @@ export function createAdvance(deps: AdvanceDependencies) {
     return store.confirmStop(dispatch.tenant, { id: dispatch.id, at: clock.now() })
   }
 
-  function stepOf(dispatch: Dispatch): Promise<unknown> {
+  async function tell(dispatch: Dispatch): Promise<unknown> {
+    if (reports === undefined) return undefined
+    const answer = await reports.told(dispatch).catch(() => ({ kind: 'unknown' }) as const)
+    const notice = settleNotice(answer)
+    if (notice === null) return undefined
+    return store.recordNotice(dispatch.tenant, { id: dispatch.id, notice, at: clock.now() })
+  }
+
+  async function stepOf(dispatch: Dispatch): Promise<unknown> {
     if (dispatch.state === 'accepted') return create(dispatch)
     if (dispatch.state === 'started') return follow(dispatch)
+    if (noticeDue(dispatch)) await tell(dispatch)
     if (deliveryDue(dispatch)) return handOver(dispatch)
-    return dispatch.stop === 'requested' ? stop(dispatch) : Promise.resolve()
+    return dispatch.stop === 'requested' ? stop(dispatch) : undefined
   }
 
   async function current(tenant: TenantId, id: DispatchId): Promise<Dispatch | null> {

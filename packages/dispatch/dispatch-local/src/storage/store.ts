@@ -81,6 +81,7 @@ export function createSqlDispatchStore(options: DispatchSqlOptions): DispatchSto
     accept: (tenant, command) => commit(tenant, 'accept', command),
     apply: (tenant, command) => commit(tenant, 'apply', command),
     recordDelivery: (tenant, command) => commit(tenant, 'recordDelivery', command),
+    recordNotice: (tenant, command) => commit(tenant, 'recordNotice', command),
     confirmStop: (tenant, command) => commit(tenant, 'confirmStop', command),
     dispatch: (tenant, id) => read(tenant, 'dispatch', id),
     ofSession: (tenant, session) => read(tenant, 'ofSession', session),

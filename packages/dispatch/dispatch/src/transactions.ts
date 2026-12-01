@@ -5,6 +5,7 @@ import {
   type DispatchEvent,
   type DispatchId,
   type Instant,
+  type Notice,
   type SessionRef,
   type TransitionRefusal,
 } from '@omne-harness/dispatch-contract'
@@ -85,6 +86,27 @@ export function recordDelivery(txn: DispatchTxn, command: DeliveryCommand): Deli
       ? { kind: 'recalled', dispatch: found }
       : { kind: 'conflict', dispatch: found }
   const next = Object.freeze({ ...found, delivery: command.delivery, changedAt: command.at })
+  txn.replace(next)
+  return { kind: 'recorded', dispatch: next }
+}
+
+export type NoticeCommand = Readonly<{
+  id: DispatchId
+  notice: Exclude<Notice, 'pending'>
+  at: Instant
+}>
+
+export type NoticeResult = DeliveryResult
+
+/** One transaction: an event still owed gets its one end. An end already recorded is never replaced. */
+export function recordNotice(txn: DispatchTxn, command: NoticeCommand): NoticeResult {
+  const found = txn.dispatch(command.id)
+  if (found === null) return { kind: 'absent' }
+  if (found.notice !== 'pending')
+    return found.notice === command.notice
+      ? { kind: 'recalled', dispatch: found }
+      : { kind: 'conflict', dispatch: found }
+  const next = Object.freeze({ ...found, notice: command.notice, changedAt: command.at })
   txn.replace(next)
   return { kind: 'recorded', dispatch: next }
 }

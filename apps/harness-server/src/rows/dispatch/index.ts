@@ -43,6 +43,7 @@ import {
   lateCopies,
   createDispatchAuthority,
   definitionsOf,
+  lateReports,
   lateSessions,
   lateWaits,
 } from './ports.ts'
@@ -111,6 +112,7 @@ export const dispatchRow = defineRow({
         sessions: lateSessions(holder),
         waits: lateWaits(holder),
         copies: lateCopies(holder),
+        reports: lateReports(holder),
         definitions: definitionsOf(
           () => ctx.get(agentDefinitionCatalogKey),
           () => holder.turns,

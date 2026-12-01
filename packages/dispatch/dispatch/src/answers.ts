@@ -7,6 +7,7 @@ import {
   type Clock,
   type ContextCopies,
   type DispatchAuthority,
+  type DispatchReports,
   type ReconcileHints,
 } from './ports.ts'
 import type { DispatchSessions } from './session-port.ts'
@@ -29,6 +30,8 @@ export type DispatchingDependencies = Readonly<{
   limits: DispatchLimits
   /** Called after a dispatch changed. Only a wake-up: the registry holds what is to be done. */
   hints?: ReconcileHints
+  /** Where a report or a failure is told. Absent: the events stay owed. */
+  reports?: DispatchReports
 }>
 
 export const UNAVAILABLE = { kind: 'basis-unavailable' } as const
