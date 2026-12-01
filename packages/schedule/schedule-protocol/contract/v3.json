@@ -1,10 +1,11 @@
 {
   "digests": {
-    "1": "sha256:801edbe619e5b41d24a54ccf007fae9e4241ab0e7b087169f479d05e024f6c6e"
+    "1": "sha256:a374d0554dab0a7894b244147840be815a9f2435c5a42962c1d0ca1509872fca",
+    "2": "sha256:7fcc6d6901c28b2941856ac286baf6858f7795b32abebe1272ce0f05a1b40f50"
   },
   "major": 3,
   "name": "schedule",
-  "revision": 1,
+  "revision": 2,
   "rules": {
     "observations": {
       "observe-jobs": {
@@ -154,6 +155,7 @@
                       }
                     },
                     "notices": {
+                      "optional": true,
                       "rule": {
                         "item": {
                           "fields": {
@@ -216,7 +218,8 @@
                           "kind": "object"
                         },
                         "kind": "array"
-                      }
+                      },
+                      "since": 2
                     },
                     "origin": {
                       "rule": {
@@ -2106,6 +2109,7 @@
                 }
               },
               "notices": {
+                "optional": true,
                 "rule": {
                   "item": {
                     "fields": {
@@ -2168,7 +2172,8 @@
                     "kind": "object"
                   },
                   "kind": "array"
-                }
+                },
+                "since": 2
               },
               "origin": {
                 "rule": {
@@ -3112,6 +3117,7 @@
                 }
               },
               "notices": {
+                "optional": true,
                 "rule": {
                   "item": {
                     "fields": {
@@ -3174,7 +3180,8 @@
                     "kind": "object"
                   },
                   "kind": "array"
-                }
+                },
+                "since": 2
               },
               "origin": {
                 "rule": {
@@ -3686,6 +3693,7 @@
                 }
               },
               "notices": {
+                "optional": true,
                 "rule": {
                   "item": {
                     "fields": {
@@ -3748,7 +3756,8 @@
                     "kind": "object"
                   },
                   "kind": "array"
-                }
+                },
+                "since": 2
               },
               "origin": {
                 "rule": {
@@ -4437,6 +4446,7 @@
                         }
                       },
                       "notices": {
+                        "optional": true,
                         "rule": {
                           "item": {
                             "fields": {
@@ -4499,7 +4509,8 @@
                             "kind": "object"
                           },
                           "kind": "array"
-                        }
+                        },
+                        "since": 2
                       },
                       "origin": {
                         "rule": {
@@ -4917,6 +4928,7 @@
                 }
               },
               "notices": {
+                "optional": true,
                 "rule": {
                   "item": {
                     "fields": {
@@ -4979,7 +4991,8 @@
                     "kind": "object"
                   },
                   "kind": "array"
-                }
+                },
+                "since": 2
               },
               "origin": {
                 "rule": {

@@ -210,6 +210,8 @@ const jobDetail = object({
         refusal: { rule: nullable(text) },
       }),
     ),
+    optional: true,
+    since: 2,
   },
 })
 

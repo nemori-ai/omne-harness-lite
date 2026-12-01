@@ -22,7 +22,7 @@ const detail = {
 }
 
 describe('schedule/v3', () => {
-  it('has the read and commit operations of the design, the Job operations and one observation, all from the first revision of this major', () => {
+  it('has the read and commit operations of the design, the Job operations and one observation; the notices of a Job come with the second revision', () => {
     expect(Object.keys(operations)).toEqual([
       'list-schedules',
       'read-schedule',
@@ -48,7 +48,7 @@ describe('schedule/v3', () => {
     expect(operations['start-job'].effect).toBe('commit')
     expect(Object.values(operations).filter(operation => 'since' in operation)).toEqual([])
     expect(Object.keys(scheduleProtocol.observations)).toEqual(['observe-jobs'])
-    expect(revisionOf(scheduleProtocol)).toBe(1)
+    expect(revisionOf(scheduleProtocol)).toBe(2)
   })
 
   it('carries the reason a Job ended in its history row, and a row without it still reads', () => {
