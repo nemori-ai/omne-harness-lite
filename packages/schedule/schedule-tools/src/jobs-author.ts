@@ -24,6 +24,7 @@ import {
   type JobsCommandName,
 } from './jobs-protocol.ts'
 import { jobsOf } from './port.ts'
+import { answeredOrFailed } from './text.ts'
 
 const GATES: readonly ToolGate[] = [
   { id: 'read', title: '查看', default: 'auto' },
@@ -74,7 +75,7 @@ async function execute(args: JobsArguments, execution: ToolExecutionContext): Pr
 
 export const jobsExecutor = {
   execute: (args: JobsArguments, _environment: null, context: ToolExecutionContext) =>
-    execute(args, context),
+    answeredOrFailed(execute(args, context)),
 }
 
 export function createJobsAuthor(

@@ -110,7 +110,8 @@ export function createSlotCandidates<P>(host: SlotCandidatesHost<P>) {
     const received = await host.received(action, ['result'] as const)
     if ('failure' in received) return received
     if (received.ok === null) return fail(defective('T2: a result slot without its received entry'))
-    return succeed(toolResultCandidate(execution, action, received.ok.delivery.value.content))
+    const { value, terminal } = received.ok.delivery
+    return succeed(toolResultCandidate(execution, action, { content: value.content, terminal }))
   }
 
   return { slotCandidate, computedCandidate }

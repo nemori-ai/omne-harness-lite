@@ -9,6 +9,7 @@ export const ASK_TOOL = 'Ask'
 /** Asked and answered say nothing: the card on screen is the waiting, the answers in the fold are the result. */
 function word(state: string): ReactNode {
   if (state === 'working' || state === 'completed') return null
+  if (state === 'failed') return <StateWord state="failed" />
   return <StateWord state="unknown" title="不知道它做没做成" />
 }
 
