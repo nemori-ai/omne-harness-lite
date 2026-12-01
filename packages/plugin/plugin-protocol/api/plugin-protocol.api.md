@@ -32,6 +32,8 @@
 - `NO_FLOOR` · `floor.d.ts`
 - `Named` · `member-name.d.ts`
 - `Offered` · `wanted.d.ts`
+- `Outbound` · `manifest.d.ts`
+- `OutboundCredential` · `manifest.d.ts`
 - `Outcome` · `loader.d.ts`
 - `PackageFile` · `package.d.ts`
 - `PackageJudgment` · `package.d.ts`
@@ -125,7 +127,7 @@ export declare function standingOf(states: ReadonlyMap<string, Kept>): FloorStan
 ## 声明文件 `index.d.ts`
 
 ```ts
-export { MANIFEST_FILE, MANIFEST_SCHEMA, insidePackage, memberKind, readManifest, type DataMember, type DirectoryMember, type JsonValue, type ManifestRead, type Member, type MemberPlace, type ModuleMember, type PluginKind, type PluginManifest, type Side, type SideName, } from './manifest.ts';
+export { MANIFEST_FILE, MANIFEST_SCHEMA, insidePackage, memberKind, readManifest, type DataMember, type DirectoryMember, type JsonValue, type ManifestRead, type Member, type MemberPlace, type ModuleMember, type Outbound, type OutboundCredential, type PluginKind, type PluginManifest, type Side, type SideName, } from './manifest.ts';
 export { FILE_SUFFIXES, IMAGE_HEAD_BYTES, IMAGE_SUFFIXES, fileRefs, imageFault, judgePackage, memberDigest, membersOf, type PackageFile, type PackageJudgment, type PlacedMember, } from './package.ts';
 export { pluginProtocol, type PluginProtocol, type ReportedPoint, type PluginRefusal, type PluginSpot, type ReportedPointContract, } from './plugin-protocol.ts';
 export { UNWANTED, lacksText, stepSide, type Absent, type SideEffect, type SideEvent, type SideState, type SideStep, } from './side-state.ts';
@@ -298,9 +300,20 @@ export type ModuleMember = MemberPlace & Readonly<{
 export type Member = DataMember | DirectoryMember | ModuleMember;
 export type SideName = 'client' | 'server';
 export type PluginKind = 'skin';
+export type OutboundCredential = Readonly<{
+    name: string;
+    title: string;
+    header: string;
+    format: string;
+}>;
+export type Outbound = Readonly<{
+    hosts: readonly string[];
+    credentials?: readonly OutboundCredential[];
+}>;
 export type Side = Readonly<{
     needs?: readonly string[];
     members: readonly Member[];
+    outbound?: Outbound;
 }>;
 export type PluginManifest = Readonly<{
     schema: typeof MANIFEST_SCHEMA;
@@ -1133,7 +1146,7 @@ export declare function stepStrikes(state: Strikes, event: StrikeEvent, limit: n
 ## 声明文件 `wanted.d.ts`
 
 ```ts
-import type { Member, PluginKind, PluginManifest, SideName } from './manifest.ts';
+import type { Member, Outbound, PluginKind, PluginManifest, SideName } from './manifest.ts';
 import type { PackageFile } from './package.ts';
 export type Offered = Readonly<{
     version: string;
@@ -1146,6 +1159,7 @@ export type Wanted = Readonly<{
     kind?: PluginKind;
     members: readonly Member[];
     needs: readonly string[];
+    outbound?: Outbound;
     files: readonly PackageFile[];
 }>;
 export declare function wantedOf(offered: readonly Offered[], side: SideName): readonly Wanted[];
