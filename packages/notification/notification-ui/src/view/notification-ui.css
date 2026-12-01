@@ -292,10 +292,23 @@
   overflow-wrap: anywhere;
 }
 
-.notification-destinations-add {
+.notification-destinations-add,
+.notification-subscriptions-condition {
   display: grid;
   gap: var(--omne-space-inline);
   justify-items: start;
+}
+
+.notification-subscriptions-condition {
+  padding-inline-start: var(--omne-space-block);
+}
+
+.notification-subscriptions-values {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--omne-space-inline);
+  min-width: 0;
 }
 
 .notification-subscriptions-level,

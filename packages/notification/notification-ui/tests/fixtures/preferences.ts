@@ -10,7 +10,7 @@ import { instant } from './entries.ts'
 
 export const AT = instant('2026-11-30T00:00:00.000Z')
 
-const eventType = (
+export const eventType = (
   name: string,
   more: Partial<NotificationSourceBody['types'][number]> = {},
 ): NotificationSourceBody['types'][number] => ({
