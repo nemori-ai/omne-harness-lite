@@ -176,6 +176,28 @@ function parseBinding(value: unknown, context: Context, key: string): Binding | 
   return canonicalDigest(binding) === canonicalDigest(value) ? binding : null
 }
 
+/** A projected subject naming another controller: a component of neither kind, or work another owner keeps. */
+function foreignSubject(value: Readonly<Record<string, unknown>>): boolean {
+  const component = isRecord(value.actor) ? value.actor.component : undefined
+  if (component !== 'sessionWorkPrincipals' && component !== 'personCalls')
+    return typeof component === 'string'
+  return (
+    isRecord(value.work) &&
+    typeof value.work.owner === 'string' &&
+    value.work.owner !== OWNERS[component]
+  )
+}
+
+/** The body a projected subject gives the call: unavailable when malformed, denied when it names another tenant or controller. */
+function projectedBody(context: Context, value: unknown): Outcome<SubjectBody, ToolFailure> {
+  if (!isRecord(value) || !hasKeys(value, ['tenant', 'kind', 'actor', 'work'])) return unavailable()
+  if (!isTenantShape(value.tenant) || !tenantEquals(value.tenant, value.tenant))
+    return unavailable()
+  if (!tenantEquals(context.tenant, value.tenant) || foreignSubject(value)) return denied()
+  const subject = subjectValue(value)
+  return subject === null ? unavailable() : succeed(bodyOf(context, subject))
+}
+
 function failureVerdict(failure: ToolFailure): AccessVerdict {
   return failure.kind === 'denied'
     ? { kind: 'denied', reason: 'controller-binding-mismatch' }
@@ -212,25 +234,7 @@ export function createLocalToolControlSubjects<P>(
 
   const projectBody = async (context: Context, principal: P): Reply<SubjectBody> => {
     const projected = callbackReply(await project(principal))
-    if ('failure' in projected) return projected
-    const value = projected.ok
-    if (!isRecord(value) || !hasKeys(value, ['tenant', 'kind', 'actor', 'work']))
-      return unavailable()
-    if (!isTenantShape(value.tenant) || !tenantEquals(value.tenant, value.tenant))
-      return unavailable()
-    if (!tenantEquals(context.tenant, value.tenant)) return denied()
-    const component = isRecord(value.actor) ? value.actor.component : undefined
-    const known = component === 'sessionWorkPrincipals' || component === 'personCalls'
-    if (typeof component === 'string' && !known) return denied()
-    if (
-      known &&
-      isRecord(value.work) &&
-      typeof value.work.owner === 'string' &&
-      value.work.owner !== OWNERS[component]
-    )
-      return denied()
-    const subject = subjectValue(value)
-    return subject === null ? unavailable() : succeed(bodyOf(context, subject))
+    return 'failure' in projected ? projected : projectedBody(context, projected.ok)
   }
 
   const currentQualification = async (context: Context, principal: P): Reply<null> => {
