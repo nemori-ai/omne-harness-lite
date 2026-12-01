@@ -12,9 +12,8 @@ import type {
   ScheduleNoticeSink,
   ScheduleNoticeStanding,
 } from '@omne-harness/schedule-contract'
+import { sendAsSource, sourceRequest, type SourceEvent } from '../notification/source-send.ts'
 import { SCHEDULE_JOBS, SCHEDULE_REMINDERS } from './sources.ts'
-
-const TITLE_MAX = 200
 
 const HAPPENED: Readonly<Record<Exclude<ScheduleNoticeEvent, 'due'>, string>> = {
   started: '开始了',
@@ -24,7 +23,6 @@ const HAPPENED: Readonly<Record<Exclude<ScheduleNoticeEvent, 'due'>, string>> = 
   blocked: '受阻了',
 }
 
-const clip = (text: string) => Array.from(text).slice(0, TITLE_MAX).join('')
 const sourceOf = (notice: ScheduleNotice) =>
   notice.event === 'due' ? SCHEDULE_REMINDERS.name : SCHEDULE_JOBS.name
 const identityOf = (tenant: string, notice: ScheduleNotice): SendIdentityInput => ({
@@ -36,30 +34,34 @@ const identityOf = (tenant: string, notice: ScheduleNotice): SendIdentityInput =
 function contentOf(notice: ScheduleNotice): Readonly<{ title: string; body: string }> {
   if (notice.event !== 'due')
     return {
-      title: clip(`${notice.label ?? '一份作业'} ${HAPPENED[notice.event]}`),
+      title: `${notice.label ?? '一份作业'} ${HAPPENED[notice.event]}`,
       body: notice.reason ?? '',
     }
   const body = notice.content?.body ?? ''
   const given = notice.content?.title ?? ''
-  return { title: clip(given === '' ? (body.split('\n')[0] ?? '') : given), body }
+  return { title: given === '' ? (body.split('\n')[0] ?? '') : given, body }
 }
 
-/** One event of a Job as one send. Its identity is the Job and the event: handed again, it is recalled, not sent twice. Null when the owner is no tenant. */
-export function noticeRequest(notice: ScheduleNotice): SendRequestInput | null {
+/** One event of a Job as an event of the schedule's sources. Its identity is the Job and the event: handed again, it is recalled, not sent twice. Null when the owner is no tenant. */
+function noticeEvent(notice: ScheduleNotice): SourceEvent | null {
   if (notice.owner.kind !== 'tenant') return null
+  const { tenant, source, eventId } = identityOf(notice.owner.tenantId, notice)
   return {
-    identity: identityOf(notice.owner.tenantId, notice),
-    event: {
-      type: notice.event,
-      subject: notice.scheduleId ?? notice.jobId,
-      at: notice.at,
-      content: { ...contentOf(notice), locator: { kind: 'job', ref: notice.jobId } },
-      replaceKey: null,
-      renotify: false,
-      named: notice.event === 'due' ? [{ kind: 'person' }] : [],
-      origin: null,
-    },
+    tenant,
+    source: source as SourceEvent['source'],
+    eventId,
+    type: notice.event,
+    subject: notice.scheduleId ?? notice.jobId,
+    at: notice.at,
+    ...contentOf(notice),
+    locator: { kind: 'job', ref: notice.jobId },
+    named: notice.event === 'due' ? [{ kind: 'person' }] : [],
   }
+}
+
+export function noticeRequest(notice: ScheduleNotice): SendRequestInput | null {
+  const event = noticeEvent(notice)
+  return event === null ? null : sourceRequest(event)
 }
 
 const contextOf = (tenant: string, notice: ScheduleNotice): CallContext => ({
@@ -74,17 +76,9 @@ export function createScheduleNoticeSink(
 ): ScheduleNoticeSink {
   return {
     async hand(notice): Promise<ScheduleNoticeAnswer> {
-      const request = noticeRequest(notice)
-      if (request === null || notice.owner.kind !== 'tenant')
-        return { kind: 'refused', reason: 'owner-is-not-a-tenant' }
-      const service = sending()
-      if (service === undefined) return { kind: 'unavailable' }
-      const answer = await service
-        .send(contextOf(notice.owner.tenantId, notice), request)
-        .catch(() => ({ kind: 'unknown' }) as const)
-      if (answer.kind === 'done') return { kind: 'taken', ref: request.identity.eventId }
-      if (answer.kind === 'refused') return { kind: 'refused', reason: String(answer.reason) }
-      return { kind: answer.kind === 'basis-unavailable' ? 'unavailable' : 'unknown' }
+      const event = noticeEvent(notice)
+      if (event === null) return { kind: 'refused', reason: 'owner-is-not-a-tenant' }
+      return sendAsSource(sending(), event)
     },
     async query(notice): Promise<ScheduleNoticeStanding> {
       const service = sending()
