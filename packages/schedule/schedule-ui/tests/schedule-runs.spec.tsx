@@ -289,6 +289,82 @@ it('J4 a concluded Job has no 取消这一次', async () => {
   expect(screen.queryByRole('button', { name: '取消这一次' })).toBeNull()
 })
 
+function observed(fake: FakeClient<Client>) {
+  const frames = { push: undefined as (() => void) | undefined }
+  ;(fake.client as unknown as { observe: object }).observe = {
+    'observe-jobs': () => ({
+      next: () =>
+        new Promise(resolve => {
+          frames.push = () => resolve({ done: false, value: { kind: 'changed' } })
+        }),
+    }),
+  }
+  return frames
+}
+
+const planned = (at: string, local: string) => ({
+  at: instant(at),
+  local,
+  calendar: 'cn-legal-holidays',
+  version: '2026.1',
+})
+
+it('E6b a frame of observe-jobs reads the list again too: a row does not keep a next time that has started', async () => {
+  const fake = createFakeClient<Client>(OPERATIONS)
+  const frames = observed(fake)
+  const due = planned('2026-11-30T09:00:00Z', '2026-11-30T17:00:00')
+  render(<SchedulePage client={fake.client} tenant={TENANT} />)
+  await answer(await fake.next('list-schedules'), {
+    outcome: 'succeeded',
+    body: { items: [{ ...MONTHLY, next: due }], next: null },
+  })
+  expect(screen.getByRole('button', { name: /^月报提醒/ }).textContent).toContain('11-30 17:00')
+  await act(async () => frames.push?.())
+  const again = await fake.next('list-schedules')
+  expect(screen.queryByRole('status', { name: '读取中' })).toBeNull()
+  const next = planned('2026-12-31T09:00:00Z', '2026-12-31T17:00:00')
+  await answer(again, {
+    outcome: 'succeeded',
+    body: { items: [{ ...MONTHLY, next }], next: null },
+  })
+  const row = screen.getByRole('button', { name: /^月报提醒/ }).textContent
+  expect(row).toContain('12-31 17:00')
+  expect(row).not.toContain('11-30 17:00')
+})
+
+it('E6c a time that has happened is not drawn as planned, whichever of the two reads answers first', async () => {
+  const fake = createFakeClient<Client>(OPERATIONS)
+  render(<SchedulePage client={fake.client} tenant={TENANT} />)
+  await answer(await fake.next('list-schedules'), {
+    outcome: 'succeeded',
+    body: { items: [MONTHLY], next: null },
+  })
+  fireEvent.click(screen.getByRole('button', { name: /^月报提醒/ }))
+  await answer(await fake.next('read-schedule'), { outcome: 'succeeded', body: DETAIL })
+  await answer(await fake.next('preview'), {
+    outcome: 'succeeded',
+    body: {
+      upcoming: [
+        planned('2026-11-30T09:00:00Z', '2026-11-30T17:00:00'),
+        planned('2026-12-31T09:00:00Z', '2026-12-31T17:00:00'),
+      ],
+      complete: true,
+    },
+  })
+  expect(screen.getByRole('list', { name: '时间表' }).children).toHaveLength(2)
+  await answer(await fake.next('list-jobs'), {
+    outcome: 'succeeded',
+    body: {
+      items: [{ ...SLOT, job: { ...CARD, state: 'running', outcome: null, endedAt: null } }],
+      next: null,
+    },
+  })
+  expect(happened().children).toHaveLength(1)
+  const times = screen.getByRole('list', { name: '时间表' })
+  expect(times.children).toHaveLength(1)
+  expect(times.textContent).toContain('12-31 17:00')
+})
+
 it('E6 a frame of observe-jobs reads the runs and the record again, behind what is shown', async () => {
   const fake = createFakeClient<Client>(OPERATIONS)
   let push: (() => void) | undefined

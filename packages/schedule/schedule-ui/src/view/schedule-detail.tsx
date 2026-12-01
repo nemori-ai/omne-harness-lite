@@ -14,7 +14,7 @@ import {
   ReadBlock,
 } from '@omne-harness/ui-kit'
 import { encodeInstant } from '@omne-harness/utc-instant'
-import { useCallback, useState, type JSX } from 'react'
+import { useState, type JSX } from 'react'
 import { useReading } from '../model/reading.ts'
 import { useSessionTitle, type SessionTitlesReader } from '../model/session-titles.ts'
 import {
@@ -29,7 +29,7 @@ import {
 } from '../model/words.ts'
 import { shown } from './shown.ts'
 import { JobDetailView, type JobDetailProps, type OpenedJob } from './job-detail.tsx'
-import { ScheduleRuns, useJobChanges } from './schedule-runs.tsx'
+import { ScheduleRuns } from './schedule-runs.tsx'
 import { scheduleTitle } from '../parts.ts'
 
 type Client = ClientOf<ScheduleProtocol>
@@ -50,17 +50,11 @@ export type ScheduleDetailProps = Readonly<{
   shown?: number
 }>
 
-/** The reading pane on one schedule, or on one of its Jobs; a change the server tells of reads both again. */
+/** The reading pane on one schedule, or on one of its Jobs; each new `shown` of the page reads both again. */
 export function ScheduleDetailView(props: ScheduleDetailProps): JSX.Element {
   const { client, tenant, picked, shown = 0 } = props
   const [job, setJob] = useState<OpenedJob | null>(null)
-  const [changes, setRound] = useState(0)
-  const round = changes + shown
-  useJobChanges(
-    client,
-    tenant,
-    useCallback(() => setRound(value => value + 1), []),
-  )
+  const round = shown
   if (job !== null)
     return (
       <JobDetailView

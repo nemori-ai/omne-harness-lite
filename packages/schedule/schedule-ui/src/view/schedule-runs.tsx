@@ -77,9 +77,32 @@ export type RunsProps = Readonly<{
   onOpen: (row: OpenedJob) => void
 }>
 
-/** The runs of one schedule: a notice when it is blocked, the next times as planned, then what happened, newest first. */
+/** The latest slot among the rows read: the dispatcher has disposed every time up to it, so none of them is still planned. */
+function disposedUntil(first: Reading<Page>): number | undefined {
+  if (first.kind !== 'read') return undefined
+  const slot = first.value.items.find(row => row.kind === 'slot')
+  return slot === undefined ? undefined : Date.parse(encodeInstant(slot.at))
+}
+
+const stillPlanned = (preview: Preview, until: number | undefined): Preview =>
+  until === undefined
+    ? preview
+    : {
+        ...preview,
+        upcoming: preview.upcoming.filter(item => Date.parse(encodeInstant(item.at)) > until),
+      }
+
+/** The runs of one schedule: a notice when it is blocked, the next times as planned, then what happened, newest first.
+ * The two are read apart, so a time the runs already show is left out of the planned ones. */
 export function ScheduleRuns(props: RunsProps): JSX.Element {
-  const { preview, rereadPreview, reasons, control, count } = props
+  const { client, tenant, schedule, round, preview, rereadPreview, reasons, control, count } = props
+  const readPage: ReadPage = (cursor, signal) =>
+    client['list-jobs'](
+      { tenant, schedule, cursor, limit: PAGE_LIMIT },
+      signal === undefined ? {} : { signal },
+    )
+  const [first, reread] = useReading<Page>(schedule, signal => readPage(null, signal), round)
+  const until = disposedUntil(first)
   const unplanned = control === undefined ? undefined : unplannedText(control)
   const basis = preview.kind === 'read' ? preview.value.upcoming[0] : undefined
   const basisText = basis === undefined ? undefined : calendarText(basis)
@@ -103,14 +126,14 @@ export function ScheduleRuns(props: RunsProps): JSX.Element {
       {unplanned === undefined ? (
         <div style={room}>
           <ReadBlock read={shown(preview, previewRefusal)} onRetry={rereadPreview}>
-            {value => <UpcomingList preview={value} />}
+            {value => <UpcomingList preview={stillPlanned(value, until)} />}
           </ReadBlock>
         </div>
       ) : (
         <p className="schedule-note">{unplanned}</p>
       )}
       <h3 className="schedule-runs-heading">已发生</h3>
-      <Happened {...props} />
+      <Happened {...props} first={first} reread={reread} readPage={readPage} />
     </Section>
   )
 }
@@ -150,13 +173,14 @@ function UpcomingList({ preview }: Readonly<{ preview: Preview }>): JSX.Element 
 }
 
 /** What happened, newest first: the first page on open and on each change, earlier ones once the end is in view. */
-function Happened({ client, tenant, schedule, round, blocked, onOpen }: RunsProps): JSX.Element {
-  const readPage: ReadPage = (cursor, signal) =>
-    client['list-jobs'](
-      { tenant, schedule, cursor, limit: PAGE_LIMIT },
-      signal === undefined ? {} : { signal },
-    )
-  const [first, reread] = useReading<Page>(schedule, signal => readPage(null, signal), round)
+function Happened({
+  first,
+  reread,
+  readPage,
+  blocked,
+  onOpen,
+}: Pick<RunsProps, 'blocked' | 'onOpen'> &
+  Readonly<{ first: Reading<Page>; reread: () => void; readPage: ReadPage }>): JSX.Element {
   const earlier = useEarlier(readPage, first)
   return (
     <ReadBlock read={shown(first, () => '看不到这条日程。')} onRetry={reread}>

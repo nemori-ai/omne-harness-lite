@@ -16,7 +16,7 @@ import {
   TimeIcon,
   ReadBlock,
 } from '@omne-harness/ui-kit'
-import { useEffect, useRef, useState, type JSX } from 'react'
+import { useCallback, useEffect, useRef, useState, type JSX } from 'react'
 import { readOnce, useReading, type Answer } from '../model/reading.ts'
 import type { SessionTitlesReader } from '../model/session-titles.ts'
 import { useShownAgain } from './shown-again.ts'
@@ -26,6 +26,7 @@ import { ReadOnEnd } from './read-on-end.tsx'
 import { JobDetailView, type JobDetailProps } from './job-detail.tsx'
 import type { JobDetail } from '../model/jobs.ts'
 import { ScheduleDetailView, type Picked } from './schedule-detail.tsx'
+import { useJobChanges } from './schedule-runs.tsx'
 import {
   scheduleFilter,
   scheduleList,
@@ -86,7 +87,8 @@ export function SchedulePage(props: SchedulePageProps): JSX.Element {
   return <Schedules client={client} tenant={id} key={`${tenant} ${job ?? ''}`} {...more} />
 }
 
-/** The list and the reading pane, read again behind what is shown each time the page is shown again, and on 刷新. */
+/** The list and the reading pane, read again behind what is shown each time the page is shown again or the server tells
+ * of a change to the tenant's Jobs, and on 刷新: a row's next time and the runs of the open one move together. */
 function Schedules({
   client,
   tenant,
@@ -107,12 +109,14 @@ function Schedules({
       { tenant, control: null, terminal: span === 'all', cursor, limit: PAGE_LIMIT },
       { signal },
     )
+  const again = useCallback(() => setQuiet(value => value + 1), [])
   const [first, reread] = useReading<Page>(
     `${span} ${round}`,
     signal => readPage(null, signal),
     quiet,
   )
-  useShownAgain(page, () => setQuiet(value => value + 1))
+  useShownAgain(page, again)
+  useJobChanges(client, tenant, again)
   useEndedSpan(client, tenant, job, setSpan)
   const empty = first.kind === 'read' && first.value.items.length === 0
   const open = picked !== undefined || jumped !== undefined
