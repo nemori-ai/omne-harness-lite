@@ -40,7 +40,9 @@ const plugin = createAssetsAccessPlugin({
   management: ctx => ctx.get(assetManagementKey)?.management,
   changes(ctx) {
     const assets = ctx.get(assetChangesKey) as AssetChanges | undefined
-    return assets === undefined ? undefined : settingsChanges(ctx, assets)
+    return assets === undefined
+      ? undefined
+      : settingsChanges(ctx, assets, () => ctx.get(tenantSettingsKey, false)?.changes)
   },
 })
 
