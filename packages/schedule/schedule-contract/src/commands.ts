@@ -6,9 +6,11 @@ import {
   ScheduleLabelSchema,
   ScheduleInstructionSchema,
   ScheduleReasonSchema,
+  ScheduleRefSchema,
 } from './values.ts'
 import { ScheduleDefinitionSchema, ScheduleInitialStateSchema } from './definition.ts'
 import { ScheduleReminderContentSchema } from './work.ts'
+import { ScheduleFeatureParametersSchema } from './features.ts'
 export const ScheduleCommandMetaSchema = z.strictObject({
   operationKey: ScheduleOperationKeySchema,
   expectedRevision: ScheduleRevisionSchema.nullable(),
@@ -59,3 +61,18 @@ export const ScheduleCommandSchema = z.discriminatedUnion('action', [
 ])
 export type ScheduleCommand = z.infer<typeof ScheduleCommandSchema>
 export type SchedulePatch = z.infer<typeof SchedulePatchSchema>
+/** Subscribes the caller's owner to a controllable system feature; parameters left out take their defaults. */
+export const ScheduleSubscribeRequestSchema = z.strictObject({
+  feature: ScheduleRefSchema,
+  parameters: ScheduleFeatureParametersSchema,
+  meta: ScheduleCommandMetaSchema.extend({ expectedRevision: z.null() }),
+})
+/** Changes the parameters of the schedule a subscription made: one definition revision. Stop it with `stop`. */
+export const ScheduleChangeSubscriptionRequestSchema = z.strictObject({
+  ...common,
+  parameters: ScheduleFeatureParametersSchema,
+})
+export type ScheduleSubscribeRequest = z.infer<typeof ScheduleSubscribeRequestSchema>
+export type ScheduleChangeSubscriptionRequest = z.infer<
+  typeof ScheduleChangeSubscriptionRequestSchema
+>

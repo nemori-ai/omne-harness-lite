@@ -1,0 +1,121 @@
+import type { Context } from '@deepseek-ai/cordis'
+import {
+  declare,
+  deployment,
+  list,
+  type Contract,
+  type Entry,
+  type Instance,
+} from '@omne-harness/dynamis'
+import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
+import { ScheduleFeatureInfoSchema, type ScheduleFeature } from '@omne-harness/schedule-contract'
+import type { ScheduleTenantScope } from './cordis.ts'
+
+export const SCHEDULE_FEATURES_POINT = 'schedule.features'
+
+const FEATURE_EXAMPLE = [
+  '{"point":"schedule.features","key":"notes.weekly-review","module":"feature.js","export":"feature"}',
+  'feature.js:',
+  'export function feature() {',
+  '  return {',
+  '    name: "notes.weekly-review", version: 1, title: "Weekly review", description: "Reviews the week",',
+  '    controllable: true, staggerWindowMs: 600000, policyVersion: "1",',
+  '    parameters: { hour: { kind: "number", title: "Hour", default: 9 } },',
+  '    template: params => ({ recurrence: { kind: "cron", ... }, limits, binding, calendarOverlay: null, purpose }),',
+  '  }',
+  '}',
+].join('\n')
+
+const featuresContract: Contract = Object.freeze({
+  name: SCHEDULE_FEATURES_POINT,
+  title: '日程的系统功能',
+  tree: 'server',
+  arity: 'keyed-one',
+  keyFrom: null,
+  key: 'the name of the feature, <domain>.<name>',
+  gives: 'template: the parameters of one subscription, its defaults filled in',
+  item: Object.freeze({
+    kind: 'pure',
+    fields: Object.freeze({
+      name: 'string',
+      version: 'number',
+      title: 'string',
+      description: 'string',
+      controllable: 'boolean',
+      parameters: 'object',
+      staggerWindowMs: 'number',
+      policyVersion: 'string',
+      template: 'function',
+    }),
+  }),
+  resolve: 'conflict',
+  binding: 'run',
+  onError:
+    'a template that throws or answers no definition makes subscribing answer feature-unavailable; a name with two features is absent, and so is an item that is no feature or whose name is not its key',
+  version: 1,
+  revision: 1,
+  keys: 'public',
+  conformance: null,
+  example: FEATURE_EXAMPLE,
+  summary:
+    'The system features an owner can subscribe to: each item is one feature, data and a pure template. Read in the scope of the tenant who asks; the release puts none.',
+})
+
+const problems = new WeakMap<object, boolean>()
+function holds(key: string, item: unknown): item is ScheduleFeature {
+  if (typeof item !== 'object' || item === null) return false
+  if (!problems.has(item)) {
+    const { template, ...info } = item as Partial<ScheduleFeature>
+    problems.set(
+      item,
+      typeof template === 'function' && ScheduleFeatureInfoSchema.safeParse(info).success,
+    )
+  }
+  return problems.get(item) === true && (item as { name?: unknown }).name === key
+}
+
+export type ScheduleFeatureLookup = ScheduleFeature | 'absent' | 'unreadable'
+
+/** Reads the point now, in the scope of the tenant who asks: one feature by name, or all of them. */
+export function scheduleFeaturesOn(
+  tree: Pick<DynamisService, 'registry'>,
+  scopeOf: ScheduleTenantScope,
+): Readonly<{
+  lookup(name: string, tenant: string): ScheduleFeatureLookup
+  list(tenant: string): readonly ScheduleFeature[] | 'unreadable'
+}> {
+  return {
+    lookup(name, tenant) {
+      const listing = list<unknown>(tree.registry(), SCHEDULE_FEATURES_POINT, name, scopeOf(tenant))
+      if (listing.kind !== 'read') return 'unreadable'
+      const [one] = listing.conflicts.length === 0 ? listing.items : []
+      return one !== undefined && holds(name, one.entry.item) ? one.entry.item : 'absent'
+    },
+    list(tenant) {
+      const listing = list<unknown>(tree.registry(), SCHEDULE_FEATURES_POINT, null, scopeOf(tenant))
+      if (listing.kind !== 'read') return 'unreadable'
+      return listing.items.flatMap(({ entry }) =>
+        holds(entry.key, entry.item) ? [entry.item] : [],
+      )
+    },
+  }
+}
+
+/** Declares the point, and puts the given features for the whole deployment, locked, as effects of the caller. */
+export function putScheduleFeatures(ctx: Context, features: readonly ScheduleFeature[]): void {
+  const tree = ctx.get(dynamisKey) as DynamisService
+  ctx.effect(() => tree.put([declare(featuresContract)]), 'scheduleFeatures.declare')
+  for (const feature of features) {
+    const placed = (by: Instance): Entry => ({
+      point: SCHEDULE_FEATURES_POINT,
+      key: feature.name,
+      id: '',
+      scope: deployment,
+      rank: 0,
+      digest: `${feature.name}@${by.fiber}#${by.generation}`,
+      item: feature,
+      lock: true,
+    })
+    ctx.effect(() => tree.put(by => [placed(by)]), 'scheduleFeatures.register')
+  }
+}

@@ -27,6 +27,7 @@ import {
   ScheduleReceiptIdSchema,
 } from './history.ts'
 import { ScheduleQueryResultSchema } from './results.ts'
+import { ScheduleFeatureCatalogSchema } from './features.ts'
 const cursor = ref.nullable()
 export const SchedulePageRequestSchema = z.strictObject({ cursor, limit: z.int().min(1).max(500) })
 export const ScheduleFilterSchema = z.strictObject({
@@ -194,3 +195,6 @@ export type ScheduleRevisionsResult = z.infer<typeof ScheduleRevisionsResultSche
 export type ScheduleExecutionsResult = z.infer<typeof ScheduleExecutionsResultSchema>
 export type SchedulePreviewResult = z.infer<typeof SchedulePreviewResultSchema>
 export type ScheduleAgendaResult = z.infer<typeof ScheduleAgendaResultSchema>
+/** The catalog of system features on the point now, for the caller's owner; an empty one is an answer. */
+export const ScheduleFeaturesResultSchema = ScheduleQueryResultSchema(ScheduleFeatureCatalogSchema)
+export type ScheduleFeaturesResult = z.infer<typeof ScheduleFeaturesResultSchema>

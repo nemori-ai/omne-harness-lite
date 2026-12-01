@@ -91,6 +91,7 @@ function newView(
     discardedBy: null,
     discardedAt: null,
     sourceScheduleKey: null,
+    subscription: null,
     eligibleConsumed: 0,
     acceptedJobCount: 0,
     observedAt: input.now,
