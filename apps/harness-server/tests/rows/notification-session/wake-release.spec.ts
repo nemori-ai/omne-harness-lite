@@ -161,7 +161,7 @@ describe('notifications reach the session of an entrusted agent on the release t
         expect(blocked).toEqual([
           expect.objectContaining({
             type: 'delivery-blocked',
-            title: '通知推不到「session-input」',
+            title: '通知推不到「会话输入」',
           }),
         ])
         expect(wokenIn(await historyOf(tree, last)).map(({ depth }) => depth)).toEqual([2])

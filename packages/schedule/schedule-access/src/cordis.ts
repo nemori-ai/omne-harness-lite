@@ -15,6 +15,7 @@ export type ScheduleAccessPluginInput = Readonly<{
   requestId: () => string
   clock: ScheduleAccessClock
   newSessionDefaults: (ctx: Context) => ScheduleNewSessionDefaults
+  calendarTitleOf?: (calendar: string) => string | undefined
 }>
 
 const SCHEDULE_ACCESS_PLUGIN = 'schedule-access'
@@ -35,6 +36,9 @@ export function createScheduleAccessPlugin(input: ScheduleAccessPluginInput): Pl
               requestId: input.requestId,
               clock: input.clock,
               newSessionDefaults: tenant => input.newSessionDefaults(ctx)(tenant),
+              ...(input.calendarTitleOf === undefined
+                ? {}
+                : { calendarTitleOf: input.calendarTitleOf }),
             }),
         }),
       )

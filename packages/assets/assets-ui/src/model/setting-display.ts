@@ -167,6 +167,16 @@ export function effectiveSwitch(view: SettingView): boolean | null {
   return value.kind === 'boolean' ? value.value : null
 }
 
+export function sentValue(row: Row): JsonValue | null {
+  const request = heldSent(row)?.request
+  return request?.kind === 'set-value' ? request.value : null
+}
+
+export function shownSwitch(row: Row): boolean | null {
+  const sent = sentValue(row)
+  return sent?.kind === 'boolean' ? sent.value : effectiveSwitch(row.view)
+}
+
 export function effectiveText(view: SettingView): string | null {
   if (view.kind !== 'ordinary' || view.effective.value.kind !== 'set') return null
   const value = view.effective.value.value

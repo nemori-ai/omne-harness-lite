@@ -550,7 +550,7 @@ describe('the attention strategy of a recipient on the release tree', () => {
         expect(unavailable).toEqual([
           expect.objectContaining({
             type: 'strategy-unavailable',
-            title: expect.stringMatching(/broken\.always.*no plan today/su),
+            title: '你选的提醒方式「Always throws」用不了，现在照默认的方式提醒',
           }),
         ])
         const [open] = unavailable as readonly Readonly<Record<string, unknown>>[]

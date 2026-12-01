@@ -196,16 +196,13 @@ const flag = (own: { kind: 'unset' } | { kind: 'set'; value: unknown }) => {
     : view
 }
 
-it('布尔的拨开关再点「设置」：值是拨到的那一边；没拨时不能交', async () => {
+it('布尔的拨一下就写：值是拨到的那一边，没有「设置」', async () => {
   const fake = await opened([flag({ kind: 'unset' })])
   const strict = within(row('严格模式'))
-  const set = strict.getByRole('button', { name: '设置' }) as HTMLButtonElement
   const toggle = strict.getByRole('switch', { name: '严格模式：开或关' })
-  expect(set.disabled).toBe(true)
+  expect(strict.queryByRole('button', { name: '设置' })).toBeNull()
   expect(toggle.getAttribute('aria-checked')).toBe('false')
   fireEvent.click(toggle)
-  expect(strict.getByText('开')).toBeTruthy()
-  fireEvent.click(set)
   const write = await fake.next('set-setting')
   expect(write.body).toMatchObject({
     owner: CALENDAR,
@@ -214,15 +211,12 @@ it('布尔的拨开关再点「设置」：值是拨到的那一边；没拨时�
   })
 })
 
-it('布尔的这一层已经设成开：开关是开的，拨回关才能交，写的是关', async () => {
+it('布尔的这一层已经设成开：开关是开的，拨回关就写关', async () => {
   const fake = await opened([flag({ kind: 'set', value: { kind: 'boolean', value: true } })])
   const strict = within(row('严格模式'))
-  const set = strict.getByRole('button', { name: '设置' }) as HTMLButtonElement
   const toggle = strict.getByRole('switch', { name: '严格模式：开或关' })
   expect(toggle.getAttribute('aria-checked')).toBe('true')
-  expect(set.disabled).toBe(true)
   fireEvent.click(toggle)
-  fireEvent.click(set)
   const write = await fake.next('set-setting')
   expect(write.body).toMatchObject({
     value: { kind: 'ordinary', value: { kind: 'boolean', value: false } },
@@ -354,6 +348,32 @@ it('新种类的控件改了值再点「设置」：写的是它给的值；没�
     item: 'tint',
     value: { kind: 'ordinary', value: text('#0a7a4a') },
   })
+})
+
+it('放给布尔的控件拨了就写，旁边没有「设置」；在途时它收到的是拨到的那一边', async () => {
+  const seen: unknown[] = []
+  const fake = await openedWith(
+    {
+      boolean: ({ subject }) => {
+        seen.push([subject.value, subject.disabled])
+        return (
+          <button type="button" onClick={() => subject.change({ kind: 'boolean', value: true })}>
+            拨
+          </button>
+        )
+      },
+    },
+    [flag({ kind: 'unset' })],
+  )
+  const strict = within(row('严格模式'))
+  expect(strict.queryByRole('button', { name: '设置' })).toBeNull()
+  fireEvent.click(strict.getByRole('button', { name: '拨' }))
+  const write = await fake.next('set-setting')
+  expect(write.body).toMatchObject({
+    item: 'strict',
+    value: { kind: 'ordinary', value: { kind: 'boolean', value: true } },
+  })
+  expect(seen.at(-1)).toEqual([{ kind: 'boolean', value: true }, true])
 })
 
 it('没有放控件的种类、放的控件抛出，都画自带的：有格式的文本仍是输入框', async () => {

@@ -4,7 +4,7 @@ import type { ClientOf } from '@omne-harness/sdk/core'
 import { Checkbox, ImpactPanel, InlineNotice, Label, LoadingState } from '@omne-harness/ui-kit'
 import { Fragment, useEffect, useState, type JSX } from 'react'
 import { readOnce, UNREADABLE_TEXT, type Reading } from '../model/reading.ts'
-import { refusalText, type SessionNaming } from '../model/words.ts'
+import { refusalText, sessionLines, type SessionNaming } from '../model/words.ts'
 
 type Client = ClientOf<DrbProtocol>
 export type Closing = 'release' | 'delete'
@@ -25,6 +25,9 @@ export type ClosePanelProps = Readonly<{
   onDone: () => void
   onCancel: () => void
 }>
+
+const counted = (count: number, what: string): readonly string[] =>
+  count === 0 ? [] : [`${count} ${what}`]
 
 const lines = (items: readonly string[]) =>
   items.length === 0 ? null : (
@@ -101,12 +104,14 @@ export function ClosePanel(props: ClosePanelProps): JSX.Element {
         ? {}
         : {
             affected: affectedOf([
-              ['在用它的会话', read.impact.users.map(props.say)],
-              ['订了它的', read.impact.subscribers],
-              ['打算用它的日程', read.impact.schedules],
+              ['在用它的会话', sessionLines(read.impact.users, props.say)],
+              ['订了它的会话', sessionLines(read.impact.subscribers, props.say)],
+              ['打算用它的日程', counted(new Set(read.impact.schedules).size, '份没结束的日程')],
             ]),
             kept: lines(read.stays),
-            unfinished: lines(read.impact.unsettled),
+            unfinished: lines(
+              counted(new Set(read.impact.unsettled).size, '次经它发出的调用还没有结局'),
+            ),
           })}
       error={error === null ? undefined : <InlineNotice tone="caution">{error}</InlineNotice>}
     >
