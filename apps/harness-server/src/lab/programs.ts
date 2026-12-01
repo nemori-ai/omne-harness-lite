@@ -1,6 +1,7 @@
 import type { Context } from '@deepseek-ai/cordis'
-import type { ScheduleProgram } from '@omne-harness/schedule-contract'
+import type { ScheduleFeature, ScheduleProgram } from '@omne-harness/schedule-contract'
 import {
+  placeScheduleFeature,
   scheduleProgramsKey,
   type ScheduleProgramsService,
 } from '@omne-harness/schedule-cordis-contract/cordis'
@@ -35,7 +36,43 @@ function sleepProgram(ctx: Context): ScheduleProgram {
   }
 }
 
-/** Only in the lab assembly: a program the schedules made there can run. The release registers none. */
+/** A system feature a person or an agent can subscribe to in the lab: every five minutes it sleeps the seconds given. */
+const LAB_FEATURE = {
+  name: 'lab.tick',
+  version: 1,
+  title: '实验：定时睡一会儿',
+  description: '每五分钟跑一次 lab.sleep，睡参数给的秒数。只在实验装配里有。',
+  controllable: true,
+  parameters: { seconds: { kind: 'number', title: '睡几秒', default: 1 } },
+  staggerWindowMs: 60_000,
+  policyVersion: 'lab-1',
+  template: parameters =>
+    ({
+      recurrence: {
+        kind: 'cron',
+        expression: '*/5 * * * *',
+        begin: '2026-01-01T00:00:00',
+        until: null,
+      },
+      limits: { eligibleLimit: null, jobLimit: null, excludeDates: [] },
+      binding: { kind: 'explicit', timezone: 'UTC', calendar: null },
+      calendarOverlay: null,
+      purpose: {
+        kind: 'execution',
+        work: {
+          kind: 'program',
+          programRef: 'lab.sleep',
+          input: { seconds: parameters['seconds'] },
+        },
+        scope: { kind: 'fleet' },
+        catchUp: { kind: 'none' },
+        overlap: 'parallel',
+        misfire: null,
+      },
+    }) as unknown as ReturnType<ScheduleFeature['template']>,
+} satisfies ScheduleFeature
+
+/** Only in the lab assembly: a program the schedules made there can run, and a system feature that runs it. The release registers none. */
 export const labProgramsRow = defineRow({
   row: LAB_PROGRAMS_ROW.id,
   implementation: 'contract-double',
@@ -46,6 +83,7 @@ export const labProgramsRow = defineRow({
     apply(ctx: Context) {
       const programs = ctx.get(scheduleProgramsKey) as ScheduleProgramsService
       programs.register(sleepProgram(ctx))
+      placeScheduleFeature(ctx, LAB_FEATURE)
     },
   },
 })

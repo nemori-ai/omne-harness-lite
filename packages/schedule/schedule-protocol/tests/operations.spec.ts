@@ -40,15 +40,78 @@ describe('schedule/v3', () => {
       'query-cancel-job',
       'start-job',
       'query-start-job',
+      'list-features',
+      'subscribe-feature',
+      'change-subscription',
     ])
     expect(operations['create-schedule'].effect).toBe('commit')
     expect(operations['manage-schedule'].effect).toBe('commit')
     expect(operations['read-schedule'].effect).toBe('read')
     expect(operations['cancel-job'].effect).toBe('commit')
     expect(operations['start-job'].effect).toBe('commit')
-    expect(Object.values(operations).filter(operation => 'since' in operation)).toEqual([])
+    expect(
+      Object.entries(operations).flatMap(([name, operation]) =>
+        'since' in operation ? [[name, operation.since, operation.effect]] : [],
+      ),
+    ).toEqual([
+      ['list-features', 5, 'read'],
+      ['subscribe-feature', 5, 'commit'],
+      ['change-subscription', 5, 'commit'],
+    ])
     expect(Object.keys(scheduleProtocol.observations)).toEqual(['observe-jobs'])
-    expect(revisionOf(scheduleProtocol)).toBe(4)
+    expect(revisionOf(scheduleProtocol)).toBe(5)
+  })
+
+  it('lists the system features, an empty list too; subscribes with parameters and changes them; a schedule of a subscription says so and when it is really due', () => {
+    const features = operations['list-features'].outcomes.succeeded
+    expectRoundTrip(features, { items: [] })
+    expectRoundTrip(features, {
+      items: [
+        {
+          name: 'daily-digest',
+          version: 1,
+          title: '每日摘要',
+          description: '每天早上汇总',
+          controllable: true,
+          parameters: [
+            { name: 'hour', kind: 'number', title: '几点', default: 9 },
+            { name: 'topic', kind: 'string', title: '主题', default: '全部' },
+          ],
+          staggerWindowMs: 600000,
+          policyVersion: 'p-1',
+        },
+      ],
+    })
+    expectRoundTrip(operations['list-features'].body, { tenant })
+    const subscribe = {
+      tenant,
+      subscribeId: 's-1',
+      feature: 'daily-digest',
+      parameters: { hour: 8 },
+    }
+    expectRoundTrip(operations['subscribe-feature'].body, subscribe)
+    expect(
+      readSample(operations['subscribe-feature'].body, { ...subscribe, parameters: 8 }).ok,
+    ).toBe(false)
+    const change = { tenant, actionId: 'a-1', schedule: 'sched-1', revision: 3, parameters: {} }
+    expectRoundTrip(operations['change-subscription'].body, change)
+    const subscribed = {
+      ...detail,
+      next: { ...upcoming, dueAt: '2026-11-30T01:04:10.000Z' },
+      subscription: {
+        feature: 'daily-digest',
+        featureVersion: 1,
+        parameters: { hour: 8 },
+        staggerOffsetMs: 250000,
+        policyVersion: 'p-1',
+      },
+    }
+    expectRoundTrip(operations['subscribe-feature'].outcomes.succeeded, subscribed)
+    expectRoundTrip(operations['change-subscription'].outcomes.succeeded, subscribed)
+    expectRoundTrip(operations['change-subscription'].outcomes['not-visible'], {})
+    expectRoundTrip(operations['subscribe-feature'].outcomes.conflict, {
+      code: 'already_subscribed',
+    })
   })
 
   it('carries the reason a Job ended in its history row, and a row without it still reads', () => {

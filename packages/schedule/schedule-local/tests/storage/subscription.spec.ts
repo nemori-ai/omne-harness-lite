@@ -1,0 +1,216 @@
+import { afterEach, describe, expect, it } from 'vitest'
+import { createScheduleManagementIdentity, staggerOffsetMs } from '@omne-harness/schedule'
+import {
+  ScheduleFeatureInfoSchema,
+  type ScheduleFeature,
+  type ScheduleManagementResult,
+} from '@omne-harness/schedule-contract'
+import { commandDigest, digest } from '../../src/storage/encoding.ts'
+import { context, createCommand, definition, recovery } from './data.ts'
+import { openWorld, type World } from './world.ts'
+
+const { label: _label, ...rest } = definition
+const info = ScheduleFeatureInfoSchema.parse({
+  name: 'tea.daily',
+  version: 1,
+  title: 'Daily tea',
+  description: 'Reminds to make tea',
+  controllable: true,
+  parameters: { body: { kind: 'string', title: 'What to say', default: 'Make tea' } },
+  staggerWindowMs: 60_000,
+  policyVersion: 'p1',
+})
+const made = (over: Partial<ScheduleFeature> = {}): ScheduleFeature => ({
+  ...info,
+  template: parameters => ({
+    ...rest,
+    purpose: { ...rest.purpose, content: { title: null, body: String(parameters['body']) } },
+  }),
+  ...over,
+})
+let feature: ScheduleFeature | 'absent' | 'unreadable' = made()
+const features = {
+  lookup: (name: string) =>
+    typeof feature === 'string' || feature.name === name ? feature : ('absent' as const),
+  list: () => (typeof feature === 'string' ? [] : [feature]),
+}
+const worlds: World[] = []
+afterEach(async () => {
+  feature = made()
+  await Promise.all(worlds.splice(0).map(world => world.close()))
+})
+async function world() {
+  const value = await openWorld({ features })
+  worlds.push(value)
+  return value
+}
+const subscribe = (w: World, key: string, parameters = {}, name = 'tea.daily') =>
+  w.commands.subscribe(context, {
+    feature: name,
+    parameters,
+    meta: { operationKey: key, expectedRevision: null },
+  })
+const outcome = (result: ScheduleManagementResult) =>
+  result.kind === 'rejected' ? result.error.code : result.kind
+function committed(result: ScheduleManagementResult) {
+  if (result.kind !== 'committed') throw new Error(JSON.stringify(result))
+  return result.value
+}
+
+describe('subscribing through the application, in one commit with the schedule', () => {
+  it('writes the subscription with the schedule; the same key answers the first result; other content at the key conflicts', async () => {
+    const w = await world()
+    const first = await subscribe(w, 'sub-1', { body: 'Green tea' })
+    const view = committed(first)
+    const again = await subscribe(w, 'sub-1', { body: 'Green tea' })
+    const other = await subscribe(w, 'sub-1', { body: 'Black tea' })
+    const stored = await w.store.readSchedule({ owner: context.owner, scheduleId: view.scheduleId })
+    expect({
+      subscription: view.subscription,
+      body:
+        view.definition.purpose.kind === 'reminder' ? view.definition.purpose.content.body : null,
+      again,
+      other: outcome(other),
+      stored: stored.kind === 'ok' ? stored.value.value.view : stored,
+    }).toEqual({
+      subscription: {
+        feature: 'tea.daily',
+        featureVersion: 1,
+        parameters: { body: 'Green tea' },
+        staggerOffsetMs: staggerOffsetMs({
+          feature: 'tea.daily',
+          scheduleId: view.scheduleId,
+          policyVersion: 'p1',
+          windowMs: 60_000,
+        }),
+        policyVersion: 'p1',
+      },
+      body: 'Green tea',
+      again: { ...first, replayed: true },
+      other: 'operation_key_conflict',
+      stored: view,
+    })
+  }, 15000)
+
+  it('refuses by the table: a live subscription, an unknown or uncontrollable feature, parameters out of kind, a point that cannot be read', async () => {
+    const w = await world()
+    committed(await subscribe(w, 'sub-1'))
+    const results = [await subscribe(w, 'sub-2'), await subscribe(w, 'sub-3', {}, 'tea.weekly')]
+    results.push(await subscribe(w, 'sub-4', { body: 3 }))
+    feature = made({ controllable: false })
+    results.push(await subscribe(w, 'sub-5'))
+    feature = 'unreadable'
+    results.push(await subscribe(w, 'sub-6'))
+    expect(results.map(outcome)).toEqual([
+      'already_subscribed',
+      'unknown_feature',
+      'invalid_parameters',
+      'not_controllable',
+      'dependency_blocked',
+    ])
+  }, 15000)
+
+  it('changing parameters replaces the schedule and keeps the offset; a retry answers the first result; an ended one or another version is refused', async () => {
+    const w = await world()
+    const first = committed(await subscribe(w, 'sub-1'))
+    const change = (key: string, expectedRevision: number, scheduleId = first.scheduleId) =>
+      w.commands.changeSubscription(context, {
+        scheduleId,
+        parameters: { body: 'Oolong' },
+        meta: { operationKey: key, expectedRevision },
+      })
+    const changed = await change('change-1', first.revision)
+    const successor = committed(changed)
+    const retry = await change('change-1', first.revision)
+    const old = await w.store.readSchedule({ owner: context.owner, scheduleId: first.scheduleId })
+    const ended = await change('change-2', first.revision + 1)
+    feature = made({ version: 2 })
+    const upgraded = await change('change-3', successor.revision, successor.scheduleId)
+    expect({
+      successor: [successor.predecessorId, successor.subscription],
+      retry,
+      old:
+        old.kind === 'ok' ? [old.value.value.view.control, old.value.value.view.successorId] : old,
+      ended: outcome(ended),
+      upgraded: outcome(upgraded),
+    }).toEqual({
+      successor: [first.scheduleId, { ...first.subscription, parameters: { body: 'Oolong' } }],
+      retry: { ...changed, replayed: true },
+      old: ['superseded', successor.scheduleId],
+      ended: 'invalid_transition',
+      upgraded: 'feature_unavailable',
+    })
+  }, 15000)
+
+  it('stopping a subscription lets the owner subscribe again', async () => {
+    const w = await world()
+    const first = committed(await subscribe(w, 'sub-1'))
+    const stopped = await w.commands.execute(context, {
+      scheduleId: first.scheduleId,
+      action: 'stop',
+      reason: null,
+      meta: { operationKey: 'stop-1', expectedRevision: first.revision },
+    })
+    expect([outcome(stopped), outcome(await subscribe(w, 'sub-2'))]).toEqual([
+      'committed',
+      'committed',
+    ])
+  }, 15000)
+})
+
+/** A subscribe that passed every check outside the commit: its plan is made, nothing is written yet. */
+function planned(key: string) {
+  const base = createCommand(key)
+  const asked = {
+    kind: 'subscribe',
+    input: {
+      feature: 'tea.daily',
+      parameters: {},
+      meta: { operationKey: key, expectedRevision: null },
+    },
+  } as const
+  const plan = {
+    definition: base.input.request.input.definition,
+    subscription: {
+      feature: 'tea.daily',
+      featureVersion: 1,
+      parameters: {},
+      staggerOffsetMs: null,
+      policyVersion: 'p1',
+    },
+    staggerWindowMs: 60_000,
+  }
+  const request = { ...base.input.request, subscription: { asked, plan } }
+  const operation = createScheduleManagementIdentity(recovery(context), request)
+  return { ...base, input: { ...base.input, request, operation } }
+}
+
+describe('one live subscription per owner and feature, kept in the commit', () => {
+  it('a second subscribe that passed the checks outside the commit is refused in it and writes nothing', async () => {
+    const w = await world()
+    const [first, second] = [planned('race-1'), planned('race-2')]
+    const results = [await w.persistence.commit(first), await w.persistence.commit(second)]
+    const written = (id: string) =>
+      w.sql(`SELECT count(*) AS n FROM sc_schedules WHERE schedule_id = '${id}'`)[0]?.['n']
+    expect({
+      results: results.map(result =>
+        result.kind === 'rejected' ? result.error.code : result.kind,
+      ),
+      written: [written(first.input.allocatedId), written(second.input.allocatedId)],
+    }).toEqual({ results: ['recorded', 'already_subscribed'], written: [1, 0] })
+  }, 15000)
+})
+
+describe('the digest of a stored command', () => {
+  it('is the digest it had before subscriptions and due times were added, when it has neither', () => {
+    const command = createCommand('legacy')
+    const legacy = JSON.parse(
+      JSON.stringify(command, (key, value: unknown) =>
+        key === 'subscription' || key === 'dueAt' ? undefined : value,
+      ),
+    )
+    expect(commandDigest(command)).toEqual(
+      digest(['omne.schedule.management.sql-command/1', legacy]),
+    )
+  })
+})

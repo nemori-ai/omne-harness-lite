@@ -96,4 +96,30 @@
 .schedule-job-provenance {
   color: var(--omne-ink-muted);
 }
+.schedule-feature-name {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: calc(var(--spacing) * 2);
+  align-items: baseline;
+  overflow-wrap: anywhere;
+}
+.schedule-feature-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--spacing);
+  align-items: center;
+  max-width: calc(var(--spacing) * 72);
+}
+.schedule-feature-actions button {
+  white-space: nowrap;
+}
+.schedule-feature-actions .omne-inline-confirm {
+  justify-content: flex-end;
+}
+.schedule-feature-form {
+  display: grid;
+  gap: calc(var(--spacing) * 3);
+  padding-block: calc(var(--spacing) * 2);
+}
 }

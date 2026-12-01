@@ -10,6 +10,7 @@ const count = { kind: 'count' } as const
 const positive = { kind: 'positive-integer' } as const
 const pageLimit = { kind: 'page-limit' } as const
 const json = { kind: 'json' } as const
+const parameters = { kind: 'parameters' } as const
 const boolean = { kind: 'boolean' } as const
 const nothing = { kind: 'null' } as const
 
@@ -43,6 +44,15 @@ const upcoming = object({
   calendar: { rule: nullable(text) },
   calendarTitle: { rule: text, optional: true, since: 3 },
   version: { rule: nullable(text) },
+  dueAt: { rule: instant, optional: true, since: 5 },
+})
+
+const subscription = object({
+  feature: { rule: text },
+  featureVersion: { rule: positive },
+  parameters: { rule: parameters },
+  staggerOffsetMs: { rule: count },
+  policyVersion: { rule: text },
 })
 
 /** A schedule as a list shows it. */
@@ -54,6 +64,7 @@ const card = object({
   author: { rule: author },
   next: { rule: nullable(upcoming) },
   revision: { rule: count },
+  subscription: { rule: subscription, optional: true, since: 5 },
 })
 
 const detail = object({
@@ -214,6 +225,41 @@ const jobDetail = object({
     optional: true,
     since: 2,
   },
+})
+
+const feature = object({
+  name: { rule: text },
+  version: { rule: positive },
+  title: { rule: text },
+  description: { rule: text },
+  controllable: { rule: boolean },
+  parameters: {
+    rule: array(
+      object({
+        name: { rule: text },
+        kind: { rule: literal('string', 'number', 'boolean') },
+        title: { rule: text },
+        default: { rule: json },
+      }),
+    ),
+  },
+  staggerWindowMs: { rule: count },
+  policyVersion: { rule: text },
+})
+
+const subscribe = object({
+  ...ofTenant,
+  subscribeId: { rule: text },
+  feature: { rule: text },
+  parameters: { rule: parameters },
+})
+
+const changeSubscription = object({
+  ...ofTenant,
+  actionId: { rule: text },
+  schedule: { rule: text },
+  revision: { rule: count },
+  parameters: { rule: parameters },
 })
 
 const cancelJob = object({ ...ofTenant, actionId: { rule: text }, job: { rule: text } })
@@ -404,6 +450,37 @@ export const scheduleProtocol = defineProtocol({
         succeeded: ruleCodec(jobDetail),
         'not-committed': ruleCodec(object({})),
         conflict: refused.conflict,
+      },
+    },
+    'list-features': {
+      ...read,
+      since: 5,
+      body: ruleCodec(object({ ...ofTenant })),
+      outcomes: { succeeded: ruleCodec(object({ items: { rule: array(feature) } })) },
+    },
+    'subscribe-feature': {
+      ...write,
+      since: 5,
+      body: ruleCodec(subscribe),
+      outcomes: {
+        succeeded: ruleCodec(detail),
+        invalid: refused.invalid,
+        unsupported: refused.unsupported,
+        conflict: refused.conflict,
+        limited: refused.limited,
+      },
+    },
+    'change-subscription': {
+      ...write,
+      since: 5,
+      body: ruleCodec(changeSubscription),
+      outcomes: {
+        succeeded: ruleCodec(detail),
+        invalid: refused.invalid,
+        unsupported: refused.unsupported,
+        conflict: refused.conflict,
+        limited: refused.limited,
+        'not-visible': refused['not-visible'],
       },
     },
   },

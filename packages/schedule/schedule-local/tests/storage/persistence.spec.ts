@@ -64,6 +64,7 @@ test('concurrent retries with changed request time and allocated IDs recognize t
       ...first.input.request.input,
       definition: { ...definition, label: 'different intent' },
     },
+    subscription: null,
   } as const
   const conflict = {
     ...first,

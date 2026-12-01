@@ -1,5 +1,6 @@
 import { Temporal } from '@js-temporal/polyfill'
 import type {
+  ScheduleCommand,
   ScheduleControl,
   ScheduleDomainError,
   ScheduleStanding,
@@ -21,6 +22,8 @@ import {
   validPatchedDefinition,
 } from './definition.ts'
 import { authorRef, createManagementRecord, savedDecision } from './records.ts'
+import { plannedSubscription } from '../features/subscription.ts'
+import { withDueAt } from '../features/stagger.ts'
 
 function rejected(
   input: ManagementDecisionInput,
@@ -70,6 +73,10 @@ function newView(
 ): ScheduleView | null {
   if (input.allocatedId === null || input.definition.kind !== 'resolved') return null
   const author = input.access.authority.authorOnCreate
+  const { subscription: asked } = input.request
+  const subscription = asked === null ? null : plannedSubscription(asked.plan, input.allocatedId)
+  const next =
+    input.definition.next === null ? null : withDueAt(input.definition.next, subscription)
   return {
     scheduleId: input.allocatedId,
     owner: input.operation.scope.owner,
@@ -83,7 +90,7 @@ function newView(
     timeRuleRevision: 1,
     control,
     standing: input.access.currentStanding,
-    nextOccurrence: control === 'draft' ? null : input.definition.next,
+    nextOccurrence: control === 'draft' ? null : next,
     predecessorId: null,
     successorId: null,
     promotedBy: null,
@@ -91,6 +98,7 @@ function newView(
     discardedBy: null,
     discardedAt: null,
     sourceScheduleKey: null,
+    subscription,
     eligibleConsumed: 0,
     acceptedJobCount: 0,
     observedAt: input.now,
@@ -113,6 +121,12 @@ function decideCreate(input: ManagementDecisionInput): ManagementDecision {
     { kind: 'insert', next: createManagementRecord(input, view, quota) },
     { kind: 'reserve', owner: view.owner, author: view.author, scheduleId: view.scheduleId },
   )
+}
+
+/** A command that changes the definition beyond its label: a schedule a subscription made changes only by changing the subscription. */
+function redefines(command: ScheduleCommand): boolean {
+  if (command.action === 'update') return command.patch.kind !== 'label'
+  return command.action === 'replace' || command.action === 'reviseDraft'
 }
 
 function permittedControl(action: string, control: ScheduleControl): boolean {
@@ -206,6 +220,16 @@ function decideExisting(
   const command = input.request.input
   if (command.meta.expectedRevision !== current.view.revision)
     return rejected(input, 'revision_conflict', 'Schedule revision changed')
+  if (
+    current.view.subscription !== null &&
+    input.request.subscription === null &&
+    redefines(command)
+  )
+    return rejected(
+      input,
+      'invalid_transition',
+      'This is a subscription to a system feature; change its parameters with changeSubscription',
+    )
   const terminalStanding =
     current.view.standing.kind === 'terminallyInvalidated' ||
     input.access.currentStanding.kind === 'terminallyInvalidated'
@@ -307,6 +331,13 @@ export function decideScheduleManagement(input: ManagementDecisionInput): Manage
       'forbidden',
       'Management identity does not match its authority or record',
     )
+  const { subscription } = input.request
+  if (
+    subscription !== null &&
+    (!(input.request.kind === 'create' || input.request.input.action === 'replace') ||
+      !managementValueEqual(subscription.plan.definition, requestedDefinition(input.request, null)))
+  )
+    return rejected(input, 'invalid_input', 'A subscription writes the definition it planned')
   if (input.request.kind === 'create') return decideCreate(input)
   if (input.current === null) return rejected(input, 'not_found', 'Schedule was not found')
   return decideExisting(input, input.current)

@@ -11,6 +11,7 @@ export function upcomingOf(candidate: ScheduleCandidate) {
     local: candidate.adjustedLocal,
     calendar: candidate.basis.calendarId,
     version: candidate.basis.calendarVersionId,
+    ...(candidate.dueAt === null ? {} : { dueAt: candidate.dueAt }),
   }
 }
 
@@ -26,6 +27,7 @@ export function summaryOf(view: ScheduleView) {
         ? `agent session=${author.originatingSessionRef} call=${author.originatingCallRef}`
         : author.kind,
     next: view.nextOccurrence === null ? null : upcomingOf(view.nextOccurrence),
+    ...(view.subscription === null ? {} : { subscription: view.subscription }),
   }
 }
 
@@ -48,6 +50,10 @@ const KIND: Partial<Record<ScheduleDomainError['code'], string>> = {
   missing_environment: 'not_configured',
   environment_incoherent: 'not_configured',
   unknown_calendar_version: 'coverage_insufficient',
+  unknown_feature: 'invalid',
+  invalid_parameters: 'invalid',
+  not_controllable: 'invalid',
+  already_subscribed: 'conflict',
 }
 
 /** One line for a refusal: <kind> reason=<why> code=<domain code>. */

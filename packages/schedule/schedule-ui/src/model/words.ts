@@ -22,6 +22,14 @@ export const CONTROL_WORDS: Readonly<Record<ScheduleCard['control'], string>> = 
   superseded: '已被取代',
 }
 
+/** The controls after which a schedule never runs again. */
+export const ENDED: ReadonlySet<ScheduleCard['control']> = new Set([
+  'stopped',
+  'exhausted',
+  'discarded',
+  'superseded',
+])
+
 const STANDING_WORDS: Readonly<Record<Exclude<ScheduleCard['standing'], 'ready'>, string>> = {
   blocked: '暂时受阻',
   terminallyInvalidated: '永久失效',

@@ -111,6 +111,51 @@ export const scheduleJobCancel = definePart({
   when: '打开的作业还没收场时',
 })
 
+export const scheduleFeaturesEntry = definePart({
+  name: 'schedule.features.entry',
+  label: '系统功能的入口',
+  summary: '列表里打开系统功能的一行',
+  within: 'schedule.list',
+  depths: ['tokens', 'style'],
+  when: '有系统功能，或系统功能读不出时',
+})
+
+export const scheduleFeatures = definePart({
+  name: 'schedule.features',
+  label: '系统功能',
+  summary: '系统带来的功能，可控的能自己订',
+  within: 'schedule.reading',
+  depths: ['tokens', 'style'],
+  when: '打开系统功能且读到时',
+})
+
+export const scheduleFeature = definePart({
+  name: 'schedule.feature',
+  label: '一项系统功能',
+  summary: '一项功能的说明、参数、错峰与订阅',
+  within: 'schedule.features',
+  depths: ['tokens', 'style'],
+  when: '打开系统功能且读到时',
+})
+
+export const scheduleFeatureForm = definePart({
+  name: 'schedule.feature.form',
+  label: '订阅的参数',
+  summary: '订阅或改参数时填的表',
+  within: 'schedule.feature',
+  depths: ['tokens', 'style'],
+  when: '点开订阅或改参数时',
+})
+
+export const scheduleFeatureCancel = definePart({
+  name: 'schedule.feature.cancel',
+  label: '取消订阅',
+  summary: '停掉订阅来的那份日程',
+  within: 'schedule.feature',
+  depths: ['tokens', 'style'],
+  when: '这一项已订时',
+})
+
 export const scheduleParts = [
   scheduleRefresh,
   scheduleFilter,
@@ -125,4 +170,9 @@ export const scheduleParts = [
   scheduleHappened,
   scheduleJob,
   scheduleJobCancel,
+  scheduleFeaturesEntry,
+  scheduleFeatures,
+  scheduleFeature,
+  scheduleFeatureForm,
+  scheduleFeatureCancel,
 ] as const
