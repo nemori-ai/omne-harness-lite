@@ -51,14 +51,16 @@ const drbOf = (view: ScheduleView): string | null => {
   const { session } = purpose.work
   return session.mode === 'new' ? (session.drbRef ?? null) : null
 }
-/** The schedules of the owner that have not ended and whose new session selects this DRB. */
+const INTENDING = 200
+/** The schedules of the owner that have not ended and whose new session selects this DRB; more than a read answers is no answer. */
 export function intendingIds(port: Pick<ReadPort, 'execute'>, owner: ScheduleOwner, drb: string) {
-  return port
-    .execute(
-      "SELECT schedule_id FROM sc_schedules WHERE owner = ? AND drb_ref = ? AND control IN ('draft', 'active', 'paused') AND standing <> 'terminallyInvalidated' ORDER BY schedule_id",
-      [canonical(owner), drb],
-    )
-    .rows.map(row => z.string().parse(row[0]))
+  const rows = port.execute(
+    "SELECT schedule_id FROM sc_schedules WHERE owner = ? AND drb_ref = ? AND control IN ('draft', 'active', 'paused') AND standing <> 'terminallyInvalidated' ORDER BY schedule_id LIMIT ?",
+    [canonical(owner), drb, INTENDING + 1],
+  ).rows
+  if (rows.length > INTENDING)
+    throw new Error('More schedules select the DRB than one read answers')
+  return rows.map(row => z.string().parse(row[0]))
 }
 export function saveRecord(port: ParticipantPort, value: ScheduleRecord) {
   const record = recordSchema.parse(value)

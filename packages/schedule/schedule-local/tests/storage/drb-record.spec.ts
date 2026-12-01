@@ -31,7 +31,8 @@ function port(): ParticipantPort {
   migration.up(value)
   return value
 }
-const id = (n: number) => ScheduleIdSchema.parse(`00000000-0000-4000-8000-0000000000${String(n)}`)
+const id = (n: number) =>
+  ScheduleIdSchema.parse(`00000000-0000-4000-8000-${String(n).padStart(12, '0')}`)
 const work = (drbRef?: string) => ({
   kind: 'agent',
   instruction: { purpose: '整理回信' },
@@ -151,5 +152,16 @@ describe('the schedules that intend to use a DRB, in storage', () => {
     expect(intendingIds(p, other, 'drb_1')).toEqual([id(18)])
     saveRecord(p, record(11, working('drb_1'), 'stopped'))
     expect(intendingIds(p, context.owner, 'drb_1')).toEqual([id(12), id(13)])
+  })
+
+  it('answers at most two hundred in one read, and more is no answer rather than a part', () => {
+    const p = port()
+    drbMigration.up(p)
+    for (let n = 1; n <= 200; n += 1) saveRecord(p, record(1000 + n))
+    expect(intendingIds(p, context.owner, 'drb_1')).toHaveLength(200)
+    saveRecord(p, record(2000))
+    expect(() => intendingIds(p, context.owner, 'drb_1')).toThrow(
+      'More schedules select the DRB than one read answers',
+    )
   })
 })
