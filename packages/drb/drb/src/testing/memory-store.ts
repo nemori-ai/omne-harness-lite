@@ -1,3 +1,4 @@
+import { touchedAt } from '@omne-harness/drb-contract'
 import type { OutboxItem, PendingSettle, ListQuery } from '@omne-harness/drb-contract'
 import type {
   Actor,
@@ -167,6 +168,8 @@ export function createMemoryStore(): MemoryStore {
           .slice(0, query.limit),
       ),
     records: (tenant, drb, after, limit) => read(tenant, txn => txn.records(drb, after, limit)),
+    touched: (tenant, drb) =>
+      read(tenant, (_txn, facts) => touchedAt(facts.records.get(drb) ?? [])),
     operations: (tenant, drb) => read(tenant, txn => txn.operations(drb)),
     outbox: tenant => read(tenant, txn => txn.outbox()),
     pendingOf: (tenant, drb) => read(tenant, txn => txn.pending(drb)),

@@ -524,6 +524,36 @@ export const storeConformance: readonly StoreCase[] = [
     },
   },
   {
+    name: 'the last touch of a DRB is the latest time of an entry of its record that is no sleep or wake, and nothing before it is made or after it is deleted',
+    async run(create) {
+      const store = await create()
+      const before = value(await store.touched(T1, id('a')))
+      committed(await store.create(T1, creation('a')))
+      committed(await store.create(T1, creation('b')))
+      const note = (consumer: string, minute: number) =>
+        store.note(T1, {
+          drb: id('a'),
+          by: BY,
+          at: at(minute),
+          what: { kind: 'used', consumer },
+        })
+      committed(await note('s1', 7))
+      committed(await note('s2', 4))
+      committed(await store.sleep(T1, { id: id('a'), to: 'sleeping', by: PERSON, at: at(8) }))
+      committed(await store.sleep(T1, { id: id('a'), to: 'awake', by: PERSON, at: at(9) }))
+      const touched = await Promise.all([
+        store.touched(T1, id('a')),
+        store.touched(T1, id('b')),
+        store.touched(T2, id('a')),
+      ])
+      committed(await store.close(T1, closing('a', { action: 'delete' })))
+      assert.deepEqual(
+        [before, ...touched.map(value), value(await store.touched(T1, id('a')))],
+        [null, at(7), at(1), null, null],
+      )
+    },
+  },
+  {
     name: 'what a member has not finished is kept until it is dropped; the list is by state and words, the latest first, the record by position',
     async run(create) {
       const store = await create()

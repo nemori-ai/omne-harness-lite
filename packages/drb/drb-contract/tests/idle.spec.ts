@@ -72,7 +72,7 @@ describe('a sleeping DRB does not hear what flows up', () => {
 })
 
 describe('when a DRB was last touched', () => {
-  const entry = (seq: number, kind: 'created' | 'slept' | 'woke', at: Instant) => ({
+  const entry = (seq: number, kind: 'created' | 'adjusted' | 'slept' | 'woke', at: Instant) => ({
     drb: id('a'),
     seq,
     at,
@@ -88,5 +88,15 @@ describe('when a DRB was last touched', () => {
     ]
     expect(touchedAt(records)).toEqual(minutesAgo(30))
     expect(touchedAt([])).toBeNull()
+  })
+
+  it('is the latest time, also when a later entry was written with an earlier one', () => {
+    const records = [
+      entry(1, 'created', minutesAgo(30)),
+      entry(2, 'adjusted', minutesAgo(10)),
+      entry(3, 'adjusted', minutesAgo(20)),
+      entry(4, 'woke', minutesAgo(5)),
+    ]
+    expect(touchedAt(records)).toEqual(minutesAgo(10))
   })
 })

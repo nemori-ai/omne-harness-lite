@@ -31,8 +31,11 @@ export function decideIdle(facts: IdleFacts): IdleStep {
   return asleep ? 'sleep' : 'wake'
 }
 
-/** When the DRB was last touched by anything but sleeping and waking: its own sleep must not wake it. */
+/** When the DRB was last touched by anything but sleeping and waking, the latest such time: its own sleep must not wake it. */
 export function touchedAt(records: readonly RecordEntry[]): Instant | null {
-  const touched = records.findLast(({ what }) => what.kind !== 'slept' && what.kind !== 'woke')
-  return touched?.at ?? null
+  const touches = records.filter(({ what }) => what.kind !== 'slept' && what.kind !== 'woke')
+  return touches.reduce<Instant | null>(
+    (late, { at }) => (late === null || at > late ? at : late),
+    null,
+  )
 }

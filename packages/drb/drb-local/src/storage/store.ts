@@ -40,6 +40,7 @@ export function storeOver({ commit, read }: StoreWays): DrbStore {
     live: tenant => read(tenant, 'live', []),
     list: (tenant, query) => read(tenant, 'list', [query]),
     records: (tenant, drb, after, limit) => read(tenant, 'records', [drb, after, limit]),
+    touched: (tenant, drb) => read(tenant, 'touched', [drb]),
     operations: (tenant, drb) => read(tenant, 'operations', [drb]),
     outbox: tenant => read(tenant, 'outbox', []),
     pendingOf: (tenant, drb) => read(tenant, 'pendingOf', [drb]),
