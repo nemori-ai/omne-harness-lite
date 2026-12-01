@@ -504,7 +504,11 @@ export const scheduleRow = defineRow({
       /** After every row applied, so the programs, carriers and features rows put are there for the first round. */
       async start() {
         void host.watchAll()
-        void host.assign()
+        void host
+          .assign()
+          .catch((error: unknown) =>
+            ctx.logger('schedule').warn('system features were not laid out: %s', String(error)),
+          )
       },
       async stop() {
         await host.close()
