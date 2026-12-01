@@ -192,7 +192,8 @@ export async function fetchClosed(
     lender.fetched.has(ref.under === true ? underText(ref) : itemText(ref))
   const refs = asked.filter(ref => !alreadyRead(ref))
   if (refs.length === 0) return 'a round needs closed items the call has already read'
-  for (const [execution, wanted] of Map.groupBy(refs, ref => ref.execution)) {
+  const unkept = refs.filter(ref => ref.under === true || !lender.kept.lend(itemText(ref), lender))
+  for (const [execution, wanted] of Map.groupBy(unkept, ref => ref.execution)) {
     const items = await readAsked(read, lender, execution, wanted)
     if (typeof items === 'string') return items
     for (const item of items)
@@ -227,7 +228,6 @@ export function unlend<P>(
 }
 
 export function lendFetched<P>(lender: Lender, cell: JournalCell<P>): void {
-  lender.kept.lend(lender)
   if (lender.fetched.size === 0) return
   cell.mutate(() => {
     const { closed, blobs } = cell.state().agent

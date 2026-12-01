@@ -324,7 +324,6 @@ function sessionRows(
   scope: Scope,
   upto?: bigint,
   page?: number,
-  writing = false,
 ): SessionRowsView {
   if (upto !== undefined) return sessionRowsThrough(read, port, scope, upto)
   const { key, base, after } = loadBase(read, port, scope, undefined, page)
@@ -334,7 +333,7 @@ function sessionRows(
     return viewOf(base)
   }
   const planted = after.rows.map(row => plant(row, after.grants))
-  const committed = !writing && after.top <= journalTail(port, scope)
+  const committed = after.top <= journalTail(port, scope)
   const index = base === undefined ? emptyIndex() : committed ? base : cloneIndex(base)
   try {
     fold(index, scope, planted)
@@ -893,7 +892,6 @@ export type HistoryReadOptions = Readonly<{
   focus?: HistoryFocus
   upto?: bigint
   page?: number
-  writing?: boolean
 }>
 
 export function readHistory(
@@ -904,7 +902,7 @@ export function readHistory(
   scope: SessionInputScope,
   options: HistoryReadOptions = {},
 ): SessionHistory | 'too-many' {
-  const { limit = MAX_ROWS, focus = NO_FOCUS, upto, page, writing } = options
+  const { limit = MAX_ROWS, focus = NO_FOCUS, upto, page } = options
   const where: Scope = { tenant, session }
   const read = boundedReader(port, page === undefined ? limit : Number.MAX_SAFE_INTEGER)
   try {
@@ -914,7 +912,6 @@ export function readHistory(
       where,
       upto,
       page,
-      writing,
     )
     const common = logRoot(port, tenant, session, snapshot.revision, upto)
     const root: SessionLogRoot = {
@@ -984,8 +981,7 @@ export function workIndexOf(
   session: string,
   snapshot: WorkIndexInput,
   page = WORK_INDEX_PAGE,
-  writing = false,
 ): SessionHistory | 'too-many' {
   const scope: SessionInputScope = { kind: 'pending', inputs: snapshot.pending }
-  return readHistory(port, tenant, session, snapshot, scope, { page, writing })
+  return readHistory(port, tenant, session, snapshot, scope, { page })
 }

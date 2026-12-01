@@ -58,11 +58,15 @@ export class ClosedKeep {
     this.#bytes = 0
   }
 
-  lend(into: Readonly<{ fetched: Map<string, unknown>; lentBlocks: Map<string, string> }>): void {
-    for (const [text, kept] of this.#items) {
-      into.fetched.set(text, kept.body)
-      for (const [row, payload] of kept.blocks) into.lentBlocks.set(row, payload)
-    }
+  lend(
+    text: string,
+    into: Readonly<{ fetched: Map<string, unknown>; lentBlocks: Map<string, string> }>,
+  ): boolean {
+    const kept = this.#items.get(text)
+    if (kept === undefined) return false
+    into.fetched.set(text, kept.body)
+    for (const [row, payload] of kept.blocks) into.lentBlocks.set(row, payload)
+    return true
   }
 
   #remove(text: string): void {

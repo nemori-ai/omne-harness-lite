@@ -18,9 +18,18 @@ const item = (name: string, change: Partial<ExecutionItem> = {}): ExecutionItem 
   ...change,
 })
 
+const ASKED = [A, B].flatMap(execution =>
+  ['entry', 'material'].flatMap(family =>
+    ['1', '2', '3', '4', '5', 'open', 'content', 'material', 'blockless'].map(name =>
+      itemText({ execution, family, item: name }),
+    ),
+  ),
+)
+
+// What a round that asked for every item these cases name gets lent.
 function lent(keep: ClosedKeep) {
   const into = { fetched: new Map<string, unknown>(), lentBlocks: new Map<string, string>() }
-  keep.lend(into)
+  for (const text of ASKED) keep.lend(text, into)
   return into
 }
 
