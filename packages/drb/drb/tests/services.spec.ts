@@ -348,7 +348,7 @@ describe('doing something through a DRB', () => {
     expect(codeOf(await w.run('more/notes.search', { path: 'x' }))).toBe('unknown-member')
     const outer = valueOf(await w.services.close.impact(ASKER, w.id, 'release')).basis
     valueOf(await w.services.close.release(ASKER, PERSON, w.id, outer))
-    expect(codeOf(await w.run('drafts.write', { path: 'a' }))).toBe('unknown-member')
+    expect(codeOf(await w.run('drafts.write', { path: 'a' }))).toBe('released')
     expect(w.ports.calls).toEqual([])
   })
 })

@@ -1,8 +1,10 @@
 import type { Outcome, DoInput, Done } from '@omne-harness/drb-contract'
 import {
+  admit,
   canonicalIntent,
   memberAt,
   refusal,
+  standingOf,
   type Actor,
   type Asker,
   type Bound,
@@ -138,6 +140,8 @@ export function createOperate(deps: DrbDependencies) {
       if (split(input.operation) === null) return refused(UNNAMED)
       const live = await liveOf(deps, asker)
       if (live.kind !== 'done') return live
+      const admission = admit('work', standingOf(live.value.tenant.get(input.drb)))
+      if (admission.kind === 'refused') return refused(admission.refusal)
       const aimed = await aim(live.value, input)
       if (aimed.kind !== 'aimed') return aimed
       const { programCalls } = deps.ports()

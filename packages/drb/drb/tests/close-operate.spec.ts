@@ -339,6 +339,23 @@ describe('what a close is judged against', () => {
     expect(await w.services.close.release(ASKER, PERSON, id, 'any')).toStrictEqual(NOT_FOUND)
   })
 
+  it('refuses an operation through a released DRB as released, and one through a DRB not there as not found', async () => {
+    const w = world()
+    const id = await w.make('Spring', [['drafts', dir('/drafts')]])
+    const basis = valueOf(await w.services.close.impact(ASKER, id, 'release')).basis
+    valueOf(await w.services.close.release(ASKER, PERSON, id, basis))
+    expect(await operate(w, id, 'drafts.write')).toEqual({
+      kind: 'refused',
+      refusal: {
+        code: 'released',
+        reason: 'this DRB was released: nothing is done through it any more',
+        next: expect.any(String),
+      },
+    })
+    expect((await operate(w, 'drb_nothere0', 'drafts.write')).kind).toBe('refused')
+    expect(JSON.stringify(await operate(w, 'drb_nothere0', 'drafts.write'))).toContain('not-found')
+  })
+
   it('deletes a released DRB that had operations without a basis, takes nothing more from it and keeps what the operation owes', async () => {
     const w = world()
     const id = await w.make('Spring', [['drafts', dir('/drafts')]])
