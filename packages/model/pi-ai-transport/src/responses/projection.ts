@@ -62,7 +62,11 @@ export type ResponsesProjectionInput = Readonly<{
   media: MediaView
 }>
 
-type Images = { message: ChatMessageId; content: JsonValue[]; blocks: ProjectedPart[] }
+type Images = {
+  message: ChatMessageId
+  content: [JsonValue, ...JsonValue[]]
+  blocks: ProjectedPart[]
+}
 
 type Built = {
   items: ResponsesItem[]
@@ -239,11 +243,12 @@ function apply(built: Built, message: ChatMessage, added: Contribution, path: st
   if (message.role !== 'tool') flushImages(built)
   if (added.result !== null) built.pending.delete(added.result)
   for (const call of added.calls) built.pending.set(call.id, `${path}/blocks/${call.block}`)
-  if (added.images.length > 0) {
-    built.images ??= { message: message.id, content: [], blocks: [] }
-    for (const image of added.images) {
-      built.images.content.push(image.content)
-      built.images.blocks.push(image.block)
+  for (const { content, block } of added.images) {
+    if (built.images === null)
+      built.images = { message: message.id, content: [content], blocks: [block] }
+    else {
+      built.images.content.push(content)
+      built.images.blocks.push(block)
     }
   }
   built.items.push(...added.items)
@@ -280,7 +285,6 @@ function contributionOf(
   if (known?.treatment === treatment) return { ok: known.contribution }
   const made = contributionAnew(message, path, context)
   if (!('ok' in made) || !isJudgedModelMessage(message) || refersToMedia(message)) return made
-  if (made.ok.turn !== null) freezeThrough(made.ok.turn)
   kept.set(message, { contribution: freezeThrough(made.ok), treatment })
   return made
 }
@@ -584,7 +588,7 @@ const sameList = (left: readonly unknown[], right: readonly unknown[]): boolean 
 
 function imagesMessage(images: Images): Flushed {
   const [first] = images.content
-  const known = first === undefined ? undefined : flushed.get(first)
+  const known = flushed.get(first)
   if (known !== undefined && sameList(known.images.content, images.content)) return known
   const made: Flushed = {
     images,
@@ -596,7 +600,7 @@ function imagesMessage(images: Images): Flushed {
       replay: { kind: 'none' },
     },
   }
-  if (first !== undefined) flushed.set(first, made)
+  flushed.set(first, made)
   return made
 }
 

@@ -10,7 +10,7 @@ export function freezeThrough<T extends object>(value: T): T {
     for (const child of Object.values(next))
       if (typeof child === 'object' && child !== null) pending.push(child)
   }
-  through.add(value)
+  for (const each of seen) through.add(each)
   return value
 }
 

@@ -2,7 +2,7 @@ import type { LlmModelRequest } from '@omne-harness/model-contract'
 import { judgeModelMessage } from '@omne-harness/model-contract/provider'
 import { describe, expect, it } from 'vitest'
 import { recordAdoption } from '../src/family-table.ts'
-import { mediaPending } from '../src/media.ts'
+import { mediaPending, mediaRead, type MediaView } from '../src/media.ts'
 import { projectResponses, type ResponsesProjectionInput } from '../src/responses/projection.ts'
 import { sealItems } from '../src/responses/reasoning.ts'
 import type { ItemEntry } from '../src/responses/vocabulary.ts'
@@ -13,6 +13,7 @@ import {
   imageBlock,
   message,
   pictureBlock,
+  pictureRead,
   resultBlock,
   stateBlock,
   supplierOf,
@@ -79,6 +80,7 @@ function conversation(next: () => number, length: number): unknown[] {
     else if (roll < 0.3) out.push(message(id(), 'user', [textBlock('b1', 'hidden', false)]))
     else if (roll < 0.35) out.push(message(id(), 'tool_internal', [textBlock('b1', 'internal')]))
     else if (roll < 0.4) out.push(message(id(), 'system_reminder', [textBlock('b1', `n${count}`)]))
+    else if (roll < 0.43) out.push(message(id(), 'assistant', [textBlock('t', 'aside', false)]))
     else {
       const calls = Array.from({ length: Math.floor(next() * 3) }, (_, at) => `call-${count}-${at}`)
       out.push(assistant(next, id(), calls))
@@ -97,7 +99,11 @@ const record = responsesRecord()
 const adapter = recordAdoption(supplierOf(record).adoption.owner, record)
 const TOOLS = [tool('look'), tool('read.file')]
 
-function inputOf(request: LlmModelRequest, resent: ReadonlySet<string>): ResponsesProjectionInput {
+function inputOf(
+  request: LlmModelRequest,
+  resent: ReadonlySet<string>,
+  media: () => MediaView = mediaPending,
+): ResponsesProjectionInput {
   return {
     record,
     adapter,
@@ -108,9 +114,11 @@ function inputOf(request: LlmModelRequest, resent: ReadonlySet<string>): Respons
     toolChoice: request.toolChoice,
     replayOff: request.replay === 'off',
     resent: resent as ResponsesProjectionInput['resent'],
-    media: mediaPending(),
+    media: media(),
   }
 }
+
+const MEDIA = [mediaPending, () => mediaRead([pictureRead()])]
 
 const plain = (value: unknown): unknown => JSON.parse(JSON.stringify(value))
 
@@ -133,12 +141,30 @@ describe('the projection of a history, message by message', () => {
         for (const resent of [
           new Set<string>(),
           new Set(assistants.slice(0, 1).map(each => each.id)),
-        ]) {
-          const [newInput, oldInput] = [inputOf(request, resent), inputOf(request, resent)]
-          expect(plain(projectResponses(newInput))).toEqual(plain(referenceProjection(oldInput)))
-          expect(plain(newInput.media)).toEqual(plain(oldInput.media))
-        }
+        ])
+          for (const media of MEDIA) {
+            const [newInput, oldInput] = [
+              inputOf(request, resent, media),
+              inputOf(request, resent, media),
+            ]
+            expect(plain(projectResponses(newInput))).toEqual(plain(referenceProjection(oldInput)))
+            expect(plain(newInput.media)).toEqual(plain(oldInput.media))
+          }
       }
     }
+  })
+
+  it('projects a message the judge has not judged anew each time', () => {
+    const said = { kind: 'text', id: 'b1', visibility: { toHuman: true, toModel: true }, text: 'a' }
+    const request = fixedRequest(record, { tools: TOOLS })
+    const input = (): ResponsesProjectionInput => ({
+      ...inputOf(request, new Set()),
+      messages: [message('u1', 'user', [said])] as ResponsesProjectionInput['messages'],
+    })
+    projectResponses(input())
+    said.text = 'changed'
+    const again = plain(projectResponses(input()))
+    expect(again).toEqual(plain(referenceProjection(input())))
+    expect(JSON.stringify(again)).toContain('changed')
   })
 })
