@@ -30,7 +30,7 @@ import {
   type SchedulesArguments,
   type SchedulesCommandName,
 } from './protocol.ts'
-import { writeLine } from './text.ts'
+import { answeredOrFailed, writeLine } from './text.ts'
 
 const SCHEDULES_GATES: readonly ToolGate[] = [
   { id: 'read', title: '查看', default: 'auto' },
@@ -164,7 +164,7 @@ async function execute(args: SchedulesArguments, execution: ToolExecutionContext
 
 export const schedulesExecutor = {
   execute: (args: SchedulesArguments, _environment: null, context: ToolExecutionContext) =>
-    execute(args, context),
+    answeredOrFailed(execute(args, context)),
 }
 
 /** A text result: UTF-8 bytes, checked against the tool's resultMaxBytes. */

@@ -8,7 +8,7 @@ import {
 import { deliveredFiles } from './file-preview.ts'
 import { compareDecimal, isRecord, listOf, plainOfTree, textOf, type Plain } from './plain.ts'
 
-export type CallOutcome = 'returned' | 'denied' | 'background' | 'ended' | 'cancelled'
+export type CallOutcome = 'returned' | 'failed' | 'denied' | 'background' | 'ended' | 'cancelled'
 
 export type ToolResultView = Readonly<{ parts: readonly Part[]; outcome: CallOutcome }>
 
@@ -124,6 +124,8 @@ function argumentsOf(value: Plain): Plain {
 }
 
 const NOTICE_OUTCOME: ReadonlyMap<string, CallOutcome> = new Map([
+  ['failed', 'failed'],
+  ['stopped', 'cancelled'],
   ['denied', 'denied'],
   ['placeholder', 'background'],
   ['run-ended', 'ended'],
@@ -524,17 +526,20 @@ export function callStanding(part: ToolCallView): CallStanding {
   return part.ended ? 'no-result' : 'working'
 }
 
-const SUBJECT_STATE: Readonly<Record<CallStanding, 'working' | 'completed' | 'no-result'>> = {
+type SubjectState = 'working' | 'completed' | 'failed' | 'no-result'
+
+const SUBJECT_STATE: Readonly<Record<CallStanding, SubjectState>> = {
   working: 'working',
   background: 'working',
   returned: 'completed',
+  failed: 'failed',
   denied: 'no-result',
   ended: 'no-result',
   cancelled: 'no-result',
   'no-result': 'no-result',
 }
 
-export function toolCallState(part: ToolCallView): 'working' | 'completed' | 'no-result' {
+export function toolCallState(part: ToolCallView): SubjectState {
   return SUBJECT_STATE[callStanding(part)]
 }
 
