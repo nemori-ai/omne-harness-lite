@@ -118,6 +118,13 @@ declare const creationDetail: {
                         };
                     };
                 };
+                readonly nameAt: {
+                    readonly rule: {
+                        readonly kind: 'text';
+                    };
+                    readonly optional: true;
+                    readonly since: 8;
+                };
             };
         }
     ];
@@ -1923,6 +1930,7 @@ export declare const assetsProtocol: {
                             readonly files: number;
                             readonly totalBytes: number;
                         };
+                        readonly nameAt?: string;
                     };
                     readonly hint: string | null;
                     readonly summary: string;
