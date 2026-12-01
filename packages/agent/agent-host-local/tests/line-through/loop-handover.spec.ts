@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { AgentExecutionId, AgentOperationId } from '@omne-harness/agent-contract'
-import type { LoopScript } from '@omne-harness/agent-contract/testing'
+import { scriptedLoops, type LoopScript } from '@omne-harness/agent-contract/testing'
 import {
   agentExecutionRecoveryKey,
   agentRequestsKey,
@@ -12,7 +12,8 @@ import {
 import { decodeToolDeliveryId, decodeToolResultVersion } from '@omne-harness/tool-contract/provider'
 import { creation } from '@omne-harness/session-contract/testing'
 import { TENANT, ok } from './world.ts'
-import { evidenceOf, replyText, type W2World } from './w2-world.ts'
+import { evidenceOf, openW2World, replyText, type W2World } from './w2-world.ts'
+import { succeed } from '@omne-harness/operation-result'
 import { appendedTo, cancelRun, loopJournal, openLoop, silent } from './loop-world.ts'
 
 const worlds: W2World[] = []
@@ -49,6 +50,30 @@ const reload = (w: W2World, execution: AgentExecutionId, authority: unknown) =>
     authority: authority as never,
     reason: evidenceOf('w2/reload'),
   })
+
+// A world whose loop definitions hold the script at another version than the one the record adopted.
+async function atVersion(
+  script: LoopScript,
+  options: Parameters<typeof openLoop>[2],
+  version: string,
+) {
+  const loops = scriptedLoops<unknown>({ script })
+  const w = await openW2World({
+    ...options,
+    loops: {
+      ...loops,
+      definitions: {
+        resolve: async input => {
+          const held = await loops.definitions.resolve(input)
+          return 'ok' in held ? succeed({ ...held.ok, version }) : held
+        },
+      },
+    },
+  })
+  worlds.push(w)
+  loops.choose('script')
+  return w
+}
 
 // The next process: Session finds the execution handed back and takes it up; Tool, asked about the call the last
 // process started, settles it.
@@ -136,6 +161,41 @@ describe('a loop execution handed over while its tool call is out', () => {
         { kind: 'issued', call: 3, target: { kind: 'finish', outcome: { kind: 'complete' } } },
       ])
     }, 150_000)
+})
+
+describe('a loop execution taken up when the loop it adopted is held at another version', () => {
+  it('stops failed at its take-up, saying which version it adopted (Agent SPEC 167)', async () => {
+    const waiter: LoopScript = async call => {
+      await call('take')
+      await call('take')
+      return call('finish', 'done')
+    }
+    const root = await realpath(await mkdtemp(join(tmpdir(), 'loop-version-')))
+    roots.push(root)
+    const first = await openLoop([], waiter, { model: silent, tool: () => ({ content: [] }), root })
+    await first.createSession('loop-version')
+    await first.accept('in-1', 'wait for more')
+    // The first input is taken; the script asks for more and sleeps on that wait, where the stop hands it over.
+    await first.until(async () => {
+      const execution = await first.execution().catch(() => null)
+      if (execution === null) return false
+      const read = await loopJournal(first).loadLoop({ ...first.agentAccess, execution })
+      return 'ok' in read && read.ok.entries.some(entry => entry.kind === 'taken')
+    }, 15_000)
+    expect(await first.stopHost()).toEqual({ kind: 'settled' })
+    await first.close()
+
+    const w = await atVersion(
+      waiter,
+      { model: silent, tool: () => ({ content: [] }), root, deployedTenants: [TENANT] },
+      '2',
+    )
+    await w.until(() => w.endedRuns().length === 1, 60_000)
+    expect(w.endedRuns().map(run => run.outcome)).toEqual(['failed'])
+    expect(w.warnings.join('\n')).toContain(
+      'the adopted loop script version 1 is no longer held (now 2)',
+    )
+  }, 150_000)
 })
 
 describe('a loop execution that is ending', () => {
