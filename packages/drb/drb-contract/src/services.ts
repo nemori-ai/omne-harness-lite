@@ -53,6 +53,17 @@ export type OutboxItem =
       how: 'released' | 'deleted'
       at: Instant
     }>
+  | Readonly<{
+      id: string
+      kind: 'operation'
+      drb: DrbId
+      seq: number
+      by: Actor
+      member: MemberPath
+      operation: string
+      call: string | null
+      at: Instant
+    }>
 
 export type PendingSettle = Readonly<{
   drb: DrbId
@@ -164,6 +175,7 @@ export interface DrbUse {
   leave(asker: Asker, by: Actor, consumer: string, request: string): Promise<Outcome<DrbId | null>>
   subscribe(asker: Asker, consumer: string, drb: DrbId, filter: Json | null): Promise<Outcome<null>>
   unsubscribe(asker: Asker, consumer: string, drb: DrbId): Promise<Outcome<null>>
+  standing(asker: Asker, drb: DrbId): Promise<Outcome<Standing>>
   handoff(
     asker: Asker,
     by: Actor,

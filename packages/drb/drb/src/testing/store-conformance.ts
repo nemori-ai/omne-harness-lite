@@ -292,6 +292,49 @@ export const storeConformance: readonly StoreCase[] = [
     },
   },
   {
+    name: 'a noted call owes Notification the operation it ends while the DRB is awake, with who did it and the call; asleep or released it owes none',
+    async run(create) {
+      const store = await create()
+      committed(await store.create(T1, creation('a', [dir('/w1')])))
+      type Called = { kind: 'call'; call: string } | { kind: 'no-call'; reason: string }
+      const did = async (intent: string, minute: number) => {
+        const done = committed(await store.operation(T1, operation('a', null, intent, minute)))
+        return done.kind === 'recorded' ? done.seq : -1
+      }
+      const note = (of: number, what: Called) =>
+        store.note(T1, { drb: id('a'), by: BY, at: at(9), what: { ...what, of } })
+      const sleep = (to: 'sleeping' | 'awake') =>
+        store.sleep(T1, { id: id('a'), to, by: PERSON, at: at(9) })
+      const called = await did('i1', 2)
+      committed(await note(called, { kind: 'call', call: 'call-9' }))
+      const none = await did('i2', 3)
+      committed(await note(none, { kind: 'no-call', reason: 'denied' }))
+      const asleep = await did('i3', 4)
+      committed(await sleep('sleeping'))
+      committed(await note(asleep, { kind: 'call', call: 'call-10' }))
+      committed(await sleep('awake'))
+      const late = await did('i4', 5)
+      committed(await store.close(T1, closing('a', { seenSeq: late })))
+      committed(await note(late, { kind: 'call', call: 'call-11' }))
+      const owed = (seq: number, call: string | null, minute: number) => ({
+        id: `operation:${id('a')}:${String(seq)}`,
+        kind: 'operation',
+        drb: id('a'),
+        seq,
+        by: BY,
+        member: [m(1)],
+        operation: 'write',
+        call,
+        at: at(minute),
+      })
+      const outbox = value(await store.outbox(T1))
+      assert.deepEqual(
+        outbox.filter(item => item.kind === 'operation'),
+        [owed(called, 'call-9', 2), owed(none, null, 3)],
+      )
+    },
+  },
+  {
     name: 'a release holds only on the basis confirmed, and not when an operation was started since the impact was read',
     async run(create) {
       const store = await create()

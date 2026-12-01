@@ -339,7 +339,7 @@ describe('what a close is judged against', () => {
     expect(await w.services.close.release(ASKER, PERSON, id, 'any')).toStrictEqual(NOT_FOUND)
   })
 
-  it('deletes a released DRB that had operations without a basis, and takes nothing more from it', async () => {
+  it('deletes a released DRB that had operations without a basis, takes nothing more from it and keeps what the operation owes', async () => {
     const w = world()
     const id = await w.make('Spring', [['drafts', dir('/drafts')]])
     valueOf(await operate(w, id, 'drafts.write'))
@@ -359,7 +359,9 @@ describe('what a close is judged against', () => {
     })
     expect(w.store.facts(TENANT).graph).toBe(graph + 1)
     const outbox = await w.store.outbox(TENANT)
-    expect(outbox.kind === 'read' && outbox.value.map(item => item.id)).toEqual([])
+    expect(outbox.kind === 'read' && outbox.value.map(item => item.id)).toEqual([
+      `operation:${id}:2`,
+    ])
   })
 })
 
