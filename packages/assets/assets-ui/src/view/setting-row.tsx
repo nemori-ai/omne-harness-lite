@@ -46,7 +46,9 @@ import {
   LOCK_REASON,
   shownPick,
   shownValue,
+  secretWordShown,
   sourceLine,
+  waitsToReadAsPermission,
   waiting,
 } from '../model/setting-display.ts'
 import { controlOf, valueKindOf, type ValueControl } from '../model/value-control.ts'
@@ -110,7 +112,11 @@ function useDraft<T>(revision: string): readonly [T | undefined, (value: T) => v
   return [value, (next: T) => setDraft({ revision, value: next })]
 }
 
-export function RowView({ row, driver }: Props): JSX.Element {
+export function RowView({ row, driver }: Props): JSX.Element | null {
+  return waitsToReadAsPermission(row.view) ? null : <ShownRow row={row} driver={driver} />
+}
+
+function ShownRow({ row, driver }: Props): JSX.Element {
   const view = row.view
   const { title, purpose } = view.declaration
   const failed = row.read.kind === 'failed'
@@ -413,7 +419,7 @@ function SecretInput({ row, driver }: Props): JSX.Element | null {
   if (view.kind !== 'secret') return null
   return (
     <>
-      <StateWord state={view.own} />
+      {secretWordShown(view) ? <StateWord state={view.own} /> : null}
       <form
         className="assets-setting-secret"
         onSubmit={event => {

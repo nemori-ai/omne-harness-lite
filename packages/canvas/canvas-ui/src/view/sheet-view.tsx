@@ -247,9 +247,7 @@ export function SheetView(props: SheetViewProps): JSX.Element {
   const acts = useMemo(() => itemActs(latest), [latest])
   const piled = useMemo(() => pileActs(latest), [latest])
   const standing = useStanding(state.kinds)
-  const choices = useSame(
-    canvas.piles.map(pile => ({ id: pile.id, name: pile.name ?? '没有名字的一叠' })),
-  )
+  const choices = useSame(canvas.piles.map(pile => ({ id: pile.id, name: pile.name ?? '一叠' })))
   const loose = items.filter(item => item.state === 'on' && item.pile === null).sort(byRank)
   const finder =
     layers.finder === undefined ? null : (

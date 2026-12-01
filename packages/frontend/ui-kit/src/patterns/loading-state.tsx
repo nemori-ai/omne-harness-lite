@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { cn } from '../lib/utils.ts'
 import { useRedrawn } from '../redraw/redraw.ts'
 import { COUNTED_DROPS, DROPS, type Drop } from './loading-ink.ts'
+import { STATE_LABELS } from './ai/state-labels.ts'
 
 export function useLoopPause<T extends HTMLElement>(active: boolean): React.RefObject<T | null> {
   const element = useRef<T>(null)
@@ -99,10 +100,12 @@ export function LoadingIndicator({
 }
 
 export function LoadingState({
-  label,
+  label = STATE_LABELS.loading,
+  labelShown = true,
   className,
 }: {
-  readonly label: ReactNode
+  readonly label?: ReactNode
+  readonly labelShown?: boolean
   readonly className?: string
 }): React.JSX.Element {
   return (
@@ -112,7 +115,7 @@ export function LoadingState({
       className={cn('omne-loading-state', className)}
     >
       <LoadingIndicator />
-      <span>{label}</span>
+      <span className={labelShown ? undefined : 'sr-only'}>{label}</span>
     </span>
   )
 }

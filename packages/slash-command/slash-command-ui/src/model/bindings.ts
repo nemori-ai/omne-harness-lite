@@ -25,6 +25,8 @@ export type SaveState =
   | Readonly<{ kind: 'saving' }>
   | Readonly<{ kind: 'unsaved'; why: string }>
 
+const LOCAL_ONLY = '，改动只存在这台机器上'
+
 export const CHANGED_ELSEWHERE = '别处刚改过键位，这里已经换成那边的；要改请再改一次'
 
 function parse(text: string | null): Changes {
@@ -77,7 +79,8 @@ export class KeyBindings {
     const port = this.#portOf()
     if (port === undefined) return
     const read = await port.read(this.#name)
-    if (read.kind === 'failed') return void this.#tell({ kind: 'unsaved', why: read.why })
+    if (read.kind === 'failed')
+      return void this.#tell({ kind: 'unsaved', why: `${read.why}${LOCAL_ONLY}` })
     this.#revision = read.revision
     this.#changes = parse(read.value)
     this.#cache.write(JSON.stringify(this.#changes))
@@ -89,12 +92,13 @@ export class KeyBindings {
     const port = this.#portOf()
     if (port === undefined) {
       this.#cache.write(JSON.stringify(next))
-      return this.#tell({ kind: 'unsaved', why: '读不到账号，改动只存在这台机器上' })
+      return this.#tell({ kind: 'unsaved', why: `读不到账号${LOCAL_ONLY}` })
     }
     this.#tell({ kind: 'saving' })
     if (this.#revision === null) {
       const read = await port.read(this.#name)
-      if (read.kind === 'failed') return this.#tell({ kind: 'unsaved', why: read.why })
+      if (read.kind === 'failed')
+        return this.#tell({ kind: 'unsaved', why: `${read.why}${LOCAL_ONLY}` })
       this.#revision = read.revision
     }
     const text = JSON.stringify(next)
@@ -104,7 +108,8 @@ export class KeyBindings {
       this.#cache.write(text)
       return this.#tell({ kind: 'saved' })
     }
-    if (written.kind === 'failed') return this.#tell({ kind: 'unsaved', why: written.why })
+    if (written.kind === 'failed')
+      return this.#tell({ kind: 'unsaved', why: `${written.why}${LOCAL_ONLY}` })
     await this.load()
     return this.#tell({ kind: 'unsaved', why: CHANGED_ELSEWHERE })
   }

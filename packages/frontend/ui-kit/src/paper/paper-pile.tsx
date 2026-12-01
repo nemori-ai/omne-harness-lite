@@ -119,7 +119,7 @@ export function PaperPile({
   aside,
   pending,
   roleDescription = '一叠',
-  unnamedLabel = '没有名字的一叠',
+  unnamedLabel = '一叠',
   handleLabel,
   handleDescription = '把手',
   openLabel = '展开',

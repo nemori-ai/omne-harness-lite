@@ -6,7 +6,6 @@ import {
   EmptyState,
   IconButton,
   ImpactPanel,
-  InlineNotice,
   LoadingState,
   MoreIcon,
   NoticeLine,
@@ -14,7 +13,7 @@ import {
   ConnectionIcon,
 } from '@omne-harness/ui-kit'
 import { useEffect, useRef, useState, useSyncExternalStore, type JSX } from 'react'
-import { EndpointConnect } from './endpoint-connect.tsx'
+import { EndpointConnect, useEnding } from './endpoint-connect.tsx'
 import {
   EndpointActions,
   EndpointStatus,
@@ -99,7 +98,7 @@ function McpBody({ reach }: { readonly reach: Reach }): JSX.Element {
             <NoticeLine
               notice={{
                 kind: 'unavailable',
-                text: '接入点不全：有的来源暂时读不出，这里没有列全。',
+                text: '有的来源暂时读不到，接入点可能没列全。',
               }}
             />
           ) : snapshot.holdings.length === 0 ? (
@@ -141,14 +140,22 @@ function Endpoint({
     reach.changes,
     endpoint.rows.map(row => row.view.revision).join(' '),
   )
+  const ending = useEnding(reach.status, reach.tenant, endpoint.name, state, reread)
   const permission = endpoint.rows.filter(isPermission)
+  const editable = asset !== undefined && asset.row.origin !== 'official'
   return (
     <section className="mcp-endpoint" aria-label={endpoint.name} {...mcpEndpoint.props}>
       <div className="mcp-endpoint-head">
         <h3 className="mcp-endpoint-title">{endpoint.name}</h3>
-        {asset === undefined || asset.row.origin === 'official' ? null : (
-          <AssetMenu name={endpoint.name} asset={asset} view={view} remove={remove} />
-        )}
+        {editable || ending.disconnect !== undefined ? (
+          <AssetMenu
+            name={endpoint.name}
+            asset={editable ? asset : undefined}
+            view={view}
+            remove={remove}
+            disconnect={ending.disconnect}
+          />
+        ) : null}
       </div>
       {asset?.row.enabled === false ? <StatusPill tone="neutral">已禁用</StatusPill> : null}
       {asset === undefined ? null : (
@@ -161,6 +168,7 @@ function Endpoint({
         name={endpoint.name}
         state={state}
         reread={reread}
+        ending={ending}
       />
       {permission.length === 0 ? null : (
         <ul className="mcp-endpoint-settings" {...mcpEndpointPermission.props}>
@@ -192,16 +200,17 @@ function AssetMenu({
   asset,
   view,
   remove,
+  disconnect,
 }: {
   readonly name: string
-  readonly asset: McpAsset
+  readonly asset: McpAsset | undefined
   readonly view: McpView
   readonly remove: (name: string) => void
+  readonly disconnect: (() => void) | undefined
 }): JSX.Element {
   const more = useRef<HTMLButtonElement>(null)
   const [asking, setAsking] = useState(false)
-  const busy = inFlight(asset.action)
-  const { enabled } = asset.row
+  const busy = asset !== undefined && inFlight(asset.action)
   return (
     <>
       <DropdownMenu>
@@ -211,10 +220,17 @@ function AssetMenu({
           </IconButton>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuItem onSelect={() => view.setEnabled(name, !enabled)}>
-            {enabled ? '禁用' : '启用'}
-          </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => setAsking(true)}>移除…</DropdownMenuItem>
+          {disconnect === undefined ? null : (
+            <DropdownMenuItem onSelect={disconnect}>断开</DropdownMenuItem>
+          )}
+          {asset === undefined ? null : (
+            <>
+              <DropdownMenuItem onSelect={() => view.setEnabled(name, !asset.row.enabled)}>
+                {asset.row.enabled ? '禁用' : '启用'}
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setAsking(true)}>移除…</DropdownMenuItem>
+            </>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
       <ImpactPanel
@@ -228,7 +244,7 @@ function AssetMenu({
         returnFocus={() => more.current}
         onConfirm={() => {
           setAsking(false)
-          if (!inFlight(asset.action)) remove(name)
+          if (asset !== undefined && !inFlight(asset.action)) remove(name)
         }}
       />
     </>
@@ -245,20 +261,15 @@ function AssetLine({
   switch (action.kind) {
     case 'none':
     case 'submitting':
-      return null
     case 'done':
-      return (
-        <InlineNotice tone="good">
-          <p>{action.text}</p>
-        </InlineNotice>
-      )
+      return null
     case 'refused':
       return <NoticeLine notice={action.notice} />
     case 'unknown':
       return (
         <NoticeLine
           notice={action.notice}
-          action={action.confirming ? undefined : { label: '认回', onClick: confirm }}
+          action={action.confirming ? undefined : { label: '再确认一次', onClick: confirm }}
         />
       )
   }

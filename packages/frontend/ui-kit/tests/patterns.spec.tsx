@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeAll, expect, it, vi } from 'vitest'
 import { TraceHeader } from '../src/patterns/ai/trace.tsx'
 import {
@@ -351,13 +351,14 @@ it('SaveReceipt says saved once there is a time, and nothing before it', () => {
   expect(screen.getByTestId('save-receipt').textContent).toContain('已保存')
 })
 
-it('SaveReceipt is the lightest receipt: the receipt class, no tone of its own, one check', () => {
+it('SaveReceipt is the lightest receipt: the receipt class, no tone of its own, one check; the word is only its name', () => {
   render(<SaveReceipt at={1} />)
   const receipt = screen.getByTestId('save-receipt')
   expect(receipt.classList.contains('omne-save-receipt')).toBe(true)
   expect(receipt.querySelector('[data-tone]')).toBeNull()
   expect(receipt.querySelectorAll('svg')).toHaveLength(1)
   expect(receipt.textContent).toBe('已保存')
+  expect(within(receipt).getByText('已保存').classList.contains('sr-only')).toBe(true)
 })
 
 it('FactList renders its terms and values as a definition list', () => {
@@ -843,4 +844,20 @@ it('GlideMenu moves its hover block onto the row the pointer or focus reaches an
   expect(hover()?.style.opacity).toBe('1')
   fireEvent.pointerLeave(container.firstElementChild as Element)
   expect(hover()?.style.opacity).toBe('0')
+})
+
+it('ReadBlock given no reason says one plain sentence with 重试; LoadingState can keep its words for the ear only', () => {
+  const onRetry = vi.fn()
+  render(<ReadBlock read={{ kind: 'unreadable', tone: 'caution' }} onRetry={onRetry} />)
+  expect(screen.getByRole('alert').textContent).toContain('读不出来。')
+  expect(screen.getByRole('alert').textContent).not.toContain('：')
+  fireEvent.click(screen.getByRole('button', { name: '重试' }))
+  expect(onRetry).toHaveBeenCalledTimes(1)
+  cleanup()
+  render(<LoadingState labelShown={false} label="正在读取日程" />)
+  const quiet = screen.getByRole('status', { name: '正在读取日程' })
+  expect(within(quiet).getByText('正在读取日程').classList.contains('sr-only')).toBe(true)
+  cleanup()
+  render(<LoadingState />)
+  expect(screen.getByRole('status', { name: '加载中' })).toBeTruthy()
 })

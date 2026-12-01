@@ -1,6 +1,7 @@
 import type { AssetsProtocol } from '@omne-harness/assets-protocol'
 import type { JsonValue } from '@omne-harness/json-text'
 import type { ClientOf } from '@omne-harness/sdk/core'
+import { STATE_LABELS } from '@omne-harness/ui-kit'
 import { COMMON_SENTENCES, refusal, type Notice } from './notices.ts'
 
 type Client = ClientOf<AssetsProtocol>
@@ -19,7 +20,7 @@ export type CreateRecallAnswer = Answer<'query-asset-operation'>
 export type Manifest = readonly Readonly<{ path: string; bytes: number }>[]
 
 export type CreateRequest =
-  | Readonly<{ kind: 'data'; name: string; body: JsonValue }>
+  | Readonly<{ kind: 'data'; name: string; body: JsonValue; steps?: true }>
   | Readonly<{ kind: 'directory'; name: string; manifest: Manifest }>
 
 export type Creating =
@@ -40,7 +41,7 @@ export type Creating =
       confirming: boolean
       notice: Notice
     }>
-  | Readonly<{ kind: 'done'; text: string; name: string }>
+  | Readonly<{ kind: 'done'; name: string; steps?: true }>
   | Readonly<{ kind: 'refused'; notice: Notice }>
 
 export type CreationEvent =
@@ -50,6 +51,7 @@ export type CreationEvent =
   | Readonly<{ kind: 'confirm-create' }>
   | Readonly<{ kind: 'confirm-create-answered'; operation: string; answer: CreateRecallAnswer }>
   | Readonly<{ kind: 'dismiss-create' }>
+  | Readonly<{ kind: 'finish-create' }>
 
 export type CreationEffect =
   | Readonly<{ kind: 'create'; operation: string; request: CreateRequest }>
@@ -69,13 +71,13 @@ const SENTENCES: Readonly<Record<string, string>> = {
   'not-found': '这次上传已经过期或不在了，没有新建。请重新提交。',
   conflict: '同名的这一份正在别处改，没有新建。已重新读取。',
   limited: '同时在传的太多，稍后再试。',
-  stalled: '上传没有往前走，没有新建。',
-  'basis-unavailable': '服务端暂时读不出需要的依据，没有新建。稍后再试。',
+  stalled: '上传停住了，没有新建。请重新提交。',
+  'basis-unavailable': '暂时读不到需要的信息，没有新建。稍后再试。',
 }
 
 const UNKNOWN: Notice = {
   kind: 'unknown',
-  text: '结果不明：可能已经建了，也可能没有，先确认一次再决定。',
+  text: `${STATE_LABELS.unknown}：可能已经建了，也可能没有，先确认一次再决定。`,
 }
 
 const UNSAID = '服务端没有收下这一份，也没有说是哪一处不合。'
@@ -161,15 +163,15 @@ function settle(
   const { request, operation, existed } = sent
   const { name } = request
   switch (answer.outcome) {
-    case 'succeeded': {
-      const changed = (answer.body as { changed?: boolean } | undefined)?.changed !== false
-      const text = !changed
-        ? `${name} 的内容和现在的这一版相同，没有变化。`
-        : existed
-          ? `已成为 ${name} 的新版本。`
-          : `已新建 ${name}。`
-      return { creating: { kind: 'done', text, name }, effects: [], reread: true }
-    }
+    case 'succeeded':
+      return {
+        creating:
+          request.kind === 'data' && request.steps === true
+            ? { kind: 'done', name, steps: true }
+            : { kind: 'done', name },
+        effects: [],
+        reread: true,
+      }
     case 'invalid':
       return same({ kind: 'refused', notice: invalidNotice(answer.body) })
     case 'unknown':
@@ -255,6 +257,10 @@ export function stepCreation(
     case 'dismiss-create':
       return creating.kind === 'done' || creating.kind === 'refused'
         ? same(NOT_CREATING)
+        : same(creating)
+    case 'finish-create':
+      return creating.kind === 'done' && creating.steps === true
+        ? same({ kind: 'done', name: creating.name })
         : same(creating)
   }
 }

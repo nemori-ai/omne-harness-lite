@@ -37,7 +37,7 @@ const rowOf = (name: string): HTMLElement | undefined =>
     reachable,
   )
 
-/** A creation that went through, or a leave of the page, shuts the form; the new row takes focus when it arrives. */
+/** A creation that went through with nothing left to do, or a leave of the page, shuts the form; the new row takes focus when it arrives. */
 function useShutAfter(
   view: CategoryGovernance,
   snapshot: ReturnType<CategoryGovernance['getSnapshot']>,
@@ -48,7 +48,11 @@ function useShutAfter(
   const seen = useRef(left)
   const arriving = useRef<string | null>(null)
   const done =
-    snapshot.kind === 'read' && snapshot.creating.kind === 'done' ? snapshot.creating : null
+    snapshot.kind === 'read' &&
+    snapshot.creating.kind === 'done' &&
+    snapshot.creating.steps !== true
+      ? snapshot.creating
+      : null
   useEffect(() => {
     if (left === seen.current && done === null) return
     seen.current = left

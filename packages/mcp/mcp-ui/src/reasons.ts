@@ -37,10 +37,7 @@ const PATTERNS: readonly (readonly [RegExp, (match: RegExpMatchArray) => string]
     match => `「${itemOf(match)}」的配值不对：在下面那一行改`,
   ],
   [/^the credential of the endpoint was rejected/u, () => REJECTED],
-  [
-    /^the endpoint answered with an error \(code (-?\d+)\)/u,
-    match => `对方答了错误（代码 ${match[1] ?? ''}）`,
-  ],
+  [/^the endpoint answered with an error \(code -?\d+\)/u, () => '对方答了错误'],
   [/^the endpoint answered something that could not be read/u, () => '对方答的内容读不懂'],
   [/^the definition of the action changed/u, () => '这个动作的定义变了，重新读一次再调'],
   [/^the listing of the actions of the endpoint was not complete/u, () => '动作清单没列全'],

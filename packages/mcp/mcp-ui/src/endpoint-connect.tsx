@@ -45,7 +45,40 @@ type Props = Readonly<{
   name: string
   state: EndpointState
   reread: () => void
+  ending: Ending
 }>
+
+/** Ending a connection that is there: offered behind the endpoint's ⋯; a failed or unknown end is said here. */
+export type Ending = Readonly<{ ended: Said | null; disconnect: (() => void) | undefined }>
+
+export function useEnding(
+  status: McpStatus | null,
+  tenant: string,
+  name: string,
+  state: EndpointState,
+  reread: () => void,
+): Ending {
+  const [ended, setEnded] = useState<Said | null>(null)
+  const endpoint = state.kind === 'read' ? state.body.endpoint : undefined
+  const owner = readTenantText(tenant)
+  const end = status?.disconnect
+  const there =
+    endpoint?.connect !== undefined &&
+    endpoint.connect !== 'connecting' &&
+    endpoint.credentialState === 'present'
+  if (!there || end === undefined || owner === undefined) return { ended, disconnect: undefined }
+  const disconnect = () => {
+    setEnded(null)
+    void end({ tenant: owner, name })
+      .then(answer => {
+        if (answer.outcome !== 'succeeded')
+          setEnded(answer.outcome === 'unknown' ? END_UNKNOWN : NOT_ENDED)
+      })
+      .catch(() => setEnded(NOT_ENDED))
+      .finally(reread)
+  }
+  return { ended, disconnect }
+}
 
 /** OAuth endpoints only: connect in the system browser, wait for the consent, or end the connection. */
 export function EndpointConnect({
@@ -54,9 +87,10 @@ export function EndpointConnect({
   name,
   state,
   reread,
+  ending,
 }: Props): JSX.Element | null {
   const [said, setSaid] = useState<Said | null>(null)
-  const [ended, setEnded] = useState<Said | null>(null)
+  const { ended, disconnect } = ending
   const endpoint = state.kind === 'read' ? state.body.endpoint : undefined
   const connecting = endpoint?.connect === 'connecting'
   useEffect(() => {
@@ -67,7 +101,6 @@ export function EndpointConnect({
   const owner = readTenantText(tenant)
   if (endpoint?.connect === undefined || status === null || owner === undefined) return null
   const begin = status['begin-connect']
-  const end = status.disconnect
   const connect = () => {
     setSaid(null)
     void begin?.({ tenant: owner, name })
@@ -83,23 +116,13 @@ export function EndpointConnect({
       .catch(() => setSaid(LATER))
       .finally(reread)
   }
-  const disconnect = () => {
-    setEnded(null)
-    void end?.({ tenant: owner, name })
-      .then(answer => {
-        if (answer.outcome !== 'succeeded')
-          setEnded(answer.outcome === 'unknown' ? END_UNKNOWN : NOT_ENDED)
-      })
-      .catch(() => setEnded(NOT_ENDED))
-      .finally(reread)
-  }
   const present = endpoint.credentialState === 'present'
   const action = connecting
     ? {}
     : present
-      ? end === undefined
+      ? disconnect === undefined
         ? {}
-        : { action: { label: ended === null ? '断开' : '重试', onClick: disconnect } }
+        : { action: { label: '重试', onClick: disconnect } }
       : begin === undefined
         ? {}
         : {
@@ -108,11 +131,12 @@ export function EndpointConnect({
               onClick: connect,
             },
           }
-  const shown: Said = connecting
+  const shown: Said | null = connecting
     ? { text: '在浏览器里同意之后回到这里。' }
     : present
-      ? (ended ?? { text: '已经经 OAuth 连上。' })
+      ? ended
       : (said ?? { text: '这个接入点要先经 OAuth 连上。' })
+  if (shown === null) return null
   return (
     <div className="mcp-endpoint-connect" aria-busy={connecting} {...mcpEndpointConnect.props}>
       <InlineNotice

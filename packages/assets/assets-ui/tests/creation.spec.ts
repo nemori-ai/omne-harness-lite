@@ -65,13 +65,13 @@ describe('the creation slot', () => {
     [
       'succeeded, new',
       { outcome: 'succeeded', body: { version: 'v', holding: 'h', changed: true } },
-      { kind: 'done', text: '已新建 notes。', name: 'notes' },
+      { kind: 'done', name: 'notes' },
       true,
     ],
     [
       'succeeded, the same content',
       { outcome: 'succeeded', body: { version: 'v', holding: 'h', changed: false } },
-      { kind: 'done', text: 'notes 的内容和现在的这一版相同，没有变化。', name: 'notes' },
+      { kind: 'done', name: 'notes' },
       true,
     ],
     [
@@ -129,7 +129,7 @@ describe('the creation slot', () => {
     [
       'an upload that does not move',
       { outcome: 'stalled' },
-      { kind: 'refused', notice: { kind: 'refused', text: '上传没有往前走，没有新建。' } },
+      { kind: 'refused', notice: { kind: 'refused', text: '上传停住了，没有新建。请重新提交。' } },
       false,
     ],
     [
@@ -155,7 +155,7 @@ describe('the creation slot', () => {
   } as const
   const listedNotes = (name: string) => name === 'notes'
 
-  it('a creation whose name was listed when it was sent becomes its new version', () => {
+  it('a creation whose name was listed when it was sent is done, with nothing to say', () => {
     const sent = stepCreation(
       NOT_CREATING,
       { kind: 'create', operation: 'op-1', request: DATA },
@@ -163,15 +163,13 @@ describe('the creation slot', () => {
     ).creating
     expect(stepCreation(sent, succeeded, nothingListed).creating).toEqual({
       kind: 'done',
-      text: '已成为 notes 的新版本。',
       name: 'notes',
     })
   })
 
-  it('a name that is listed only by the time the answer comes, because the list was read meanwhile, was made new', () => {
+  it('a name that is listed only by the time the answer comes is done the same way', () => {
     expect(stepCreation(sending(), succeeded, listedNotes).creating).toEqual({
       kind: 'done',
-      text: '已新建 notes。',
       name: 'notes',
     })
   })
@@ -204,7 +202,7 @@ describe('the creation slot', () => {
     [
       'the original outcome',
       { outcome: 'succeeded', body: { version: 'v', holding: 'h', changed: true } },
-      { kind: 'done', text: '已新建 notes。', name: 'notes' },
+      { kind: 'done', name: 'notes' },
     ],
     [
       'not committed',
