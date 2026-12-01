@@ -52,7 +52,9 @@ export function actorText(actor: DrbActorBody, say: SessionNaming = sessionById)
   return actor.kind === 'person' ? '你' : `agent（${say(actor.consumer)}）`
 }
 
-/** What a person reads of an availability besides its state word: none for ready, the reason or next step else. */
+const HAN = /[一-鿿]/u
+
+/** What a person reads of an availability besides its state word; a reason written for the model is not shown. */
 export function availabilityText(availability: DrbAvailabilityBody): string | null {
   switch (availability.state) {
     case 'ready':
@@ -60,13 +62,14 @@ export function availabilityText(availability: DrbAvailabilityBody): string | nu
     case 'missing':
       return `缺 ${availability.condition}：${availability.next}`
     case 'unavailable':
-      return `：${availability.reason}`
+      return HAN.test(availability.reason) ? `：${availability.reason}` : null
     case 'basis-unavailable':
-      return `此刻问不到：${availability.reason}`
+      return HAN.test(availability.reason)
+        ? `此刻问不到：${availability.reason}`
+        : '此刻问不到，稍后再试。'
   }
 }
 
-const HAN = /[一-鿿]/u
 const REFUSAL_WORDS: Readonly<Record<string, string>> = {
   'not-found': '找不到这份 DRB：它不在，或已删除。',
   released: '这份 DRB 已经释放，不能再经它做事。',
@@ -94,6 +97,10 @@ export function refusalText(refusal: DrbRefusalBody): string {
   return REFUSAL_WORDS[refusal.code] ?? '这次没有做成。'
 }
 
+export function unaskedText(reason: string): string {
+  return HAN.test(reason) ? `此刻问不到它是什么：${reason}` : '此刻问不到它是什么，稍后再试。'
+}
+
 export function unreadText(reason: string): string {
   return HAN.test(reason) ? `此刻读不到：${reason}` : '此刻读不到，稍后再试。'
 }
@@ -115,8 +122,27 @@ const LIFE_WORDS = {
   deleted: '删除了它',
 } as const
 
-/** One line of the record as a person reads it; none for the call an operation led to, which is the record's own
- * bookkeeping. */
+/** What an operation of a member asks for; one not known here is said as an operation, never by its name. */
+const OPERATION_WORDS: Readonly<Record<string, string>> = {
+  look: '查看',
+  'put-in': '往里放东西',
+  'take-out': '从里面拿出东西',
+  find: '查找',
+  list: '列目录',
+  read: '读文件',
+  create: '新建文件',
+  replace: '改写文件',
+  show: '查看情况',
+  impact: '查看改动的影响',
+  publish: '发布新版本',
+  enable: '启用',
+  disable: '停用',
+}
+
+const operationText = (operation: string): string =>
+  Object.hasOwn(OPERATION_WORDS, operation) ? OPERATION_WORDS[operation]! : '一次操作'
+
+/** One line of the record as a person reads it; none for the call an operation led to (the record's bookkeeping). */
 export function entryText(
   entry: DrbEntryBody,
   say: SessionNaming = sessionById,
@@ -126,7 +152,7 @@ export function entryText(
   const who = actorText(entry.by, say)
   switch (what.kind) {
     case 'operation':
-      return `${who}经成员${member(what.member)}发起了 ${what.operation}`
+      return `${who}经成员${member(what.member)}发起了${operationText(what.operation)}`
     case 'call':
       return null
     case 'no-call':

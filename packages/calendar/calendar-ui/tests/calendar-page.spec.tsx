@@ -369,6 +369,7 @@ it('H3 failed sources fold away under their row as facts: each source with its r
         sources: [
           {
             source: 'cao-syukujitsu-csv',
+            title: '内阁府公布的祝日表',
             observation: 'failed',
             reason: 'fetch failed',
             consecutiveFailures: 2,
@@ -399,10 +400,11 @@ it('H3 failed sources fold away under their row as facts: each source with its r
     item.querySelector('dd')?.textContent,
   ])
   expect(pairs).toEqual([
-    ['cao-syukujitsu-csv', '连不上来源'],
-    ['holiday-api', '没有给出原因'],
+    ['内阁府公布的祝日表', '连不上来源'],
+    ['一个来源', '没有给出原因'],
     ['连续失败', '2 次'],
   ])
+  expect(fold!.textContent).not.toMatch(/cao-syukujitsu-csv|holiday-api/u)
 })
 
 it('H3b one failure in a row is not counted, and the domain words for the machine are not shown', async () => {

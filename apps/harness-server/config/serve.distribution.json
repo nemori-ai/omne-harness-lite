@@ -235,6 +235,7 @@
               {
                 "id": "invoke",
                 "title": "调用这个接入点的动作",
+                "description": "{name} 列出的每个动作都按这一项放行。",
                 "default": "ask"
               }
             ]
@@ -246,6 +247,7 @@
               {
                 "id": "invoke",
                 "title": "调用这份插件的工具",
+                "description": "{name} 带来的每个工具都按这一项放行。",
                 "default": "ask"
               }
             ]

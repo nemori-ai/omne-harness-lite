@@ -82,6 +82,7 @@ export declare const calendarProtocol: {
                             readonly observation: "changed" | "failed" | "unchanged";
                             readonly reason: string | null;
                             readonly source: string;
+                            readonly title?: string;
                         }[];
                         readonly supply: "failed" | "ok" | "pending" | "unknown";
                     }[];
