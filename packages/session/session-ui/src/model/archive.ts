@@ -2,6 +2,7 @@ import { readTenantText } from '@omne-harness/public-contract'
 import type { ClientOf } from '@omne-harness/sdk/core'
 import type { SessionProtocol } from '@omne-harness/session-protocol'
 import { notSent } from './session-driver.ts'
+import type { ListPage } from './session-list.ts'
 
 type Client = Pick<
   ClientOf<SessionProtocol>,
@@ -50,6 +51,7 @@ type Entry = { view: ArchivedView; answered: Map<string, boolean>; listeners: Se
 export type ArchivedRows = Readonly<{
   subscribe: (tenant: string, listener: () => void) => () => void
   has: (tenant: string, session: string) => boolean
+  scan: (tenant: string, after: ListPage) => void
 }>
 
 /** Whether a session is archived, as the client already knows it, and the way back from it. */
@@ -57,6 +59,7 @@ export type ArchivedStanding = Readonly<{
   subscribe: (tenant: string, listener: () => void) => () => void
   read: (tenant: string, session: string) => boolean
   restore: (tenant: string, session: string) => Promise<string>
+  recheck: (tenant: string, after: ListPage) => void
 }>
 
 export function archivedStanding(store: ArchiveStore, rows: ArchivedRows): ArchivedStanding {
@@ -69,6 +72,7 @@ export function archivedStanding(store: ArchiveStore, rows: ArchivedRows): Archi
     },
     read: (tenant, session) => store.archived(tenant, session) ?? rows.has(tenant, session),
     restore: (tenant, session) => store.unarchive(tenant, session),
+    recheck: (tenant, after) => rows.scan(tenant, after),
   }
 }
 

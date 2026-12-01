@@ -28,6 +28,7 @@ const VIEW = '对话页'
 const NO_SESSION = '没有打开的会话'
 const NO_CONTROL = '对话页上现在没有这个控件'
 const NO_COMPOSER = '没有打开的输入框'
+const NO_DRIVER = '还没有读到会话'
 
 const SIDE_PANEL = 'button.omne-session-figure[aria-controls]'
 
@@ -197,7 +198,11 @@ function moves(deps: SessionActionDeps): readonly ActionItem[] {
       keys: at('global', 'Mod+N'),
       run: () => {
         deps.show(deps.pages.conversation)
-        pressed(partAt(sessionListNew))()
+        const button = partAt(sessionListNew)
+        if (controlAt(button) !== undefined) return pressed(button)()
+        const driver = deps.driver()
+        if (driver === undefined) throw new Error(NO_DRIVER)
+        driver.createSession()
       },
     }),
     ui('session.next', '下一段会话', MOVING, 21, {

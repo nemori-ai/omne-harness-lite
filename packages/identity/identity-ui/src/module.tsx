@@ -4,7 +4,7 @@ import { identityProtocol, type IdentityProtocol } from '@omne-harness/identity-
 import type { ClientOf } from '@omne-harness/sdk/core'
 import { needProtocol, serviceKey } from '@omne-harness/shell-contract'
 import { defineUiModule, type ShellService } from '@omne-harness/shell-contract/cordis'
-import type { AccountPorts } from './model/account.ts'
+import { createAccountModel } from './model/account.ts'
 import { identityParts } from './parts.ts'
 import { accountPreferences, type AccountPreferences } from './model/preferences.ts'
 import { createLoginModel, type LoginPorts } from './model/login.ts'
@@ -23,12 +23,12 @@ function Gate(props: { ports: LoginPorts }) {
   return <LoginCard model={model} />
 }
 
-function contribute(shell: ShellService, identity: IdentityClient): void {
+function contribute(shell: ShellService, identity: IdentityClient): () => void {
   const login: LoginPorts = {
     register: identity,
     login: credentials => shell.login.login(credentials),
   }
-  const account: AccountPorts = { query: identity, login: shell.login, scope: shell.scope }
+  const account = createAccountModel({ query: identity, login: shell.login, scope: shell.scope })
   const logout = (): void => void shell.login.logout()
   shell.contribute('gate', { id: GATE_ID, render: () => <Gate ports={login} /> })
   shell.contribute(
@@ -37,11 +37,12 @@ function contribute(shell: ShellService, identity: IdentityClient): void {
       id: ACCOUNT_ID,
       order: ACCOUNT_ORDER,
       group: 'utility',
-      render: () => <AccountBlock ports={account} logout={logout} />,
-      rail: () => <AccountRail ports={account} logout={logout} />,
+      render: () => <AccountBlock model={account} logout={logout} />,
+      rail: () => <AccountRail model={account} logout={logout} />,
     },
     { lock: true },
   )
+  return () => account.dispose()
 }
 
 export const identityUiModule: Plugin.Object = defineUiModule({
@@ -49,7 +50,8 @@ export const identityUiModule: Plugin.Object = defineUiModule({
   needs: { identity: needProtocol<IdentityClient>(identityProtocol) },
   apply(shell, { identity }, provide) {
     for (const part of identityParts) part.declare(shell)
-    contribute(shell, identity)
+    const stop = contribute(shell, identity)
     provide(accountPreferencesKey, accountPreferences(identity))
+    return stop
   },
 })

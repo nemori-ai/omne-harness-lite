@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   ALREADY_DECIDED,
+  DECIDED_ELSEWHERE,
   CONFIRMING,
   EMPTY_DRAFT,
   INITIAL,
@@ -1001,7 +1002,7 @@ describe('一组的作答', () => {
         key: KB,
         answer: { outcome: 'succeeded', body: { item: { ...B, card } } } as CardAnswer,
       }).state.closed[0]?.notice.text
-    expect(read(decided)).toBe(ALREADY_DECIDED.text)
+    expect(read(decided)).toBe(DECIDED_ELSEWHERE.text)
     expect(
       read({ ...B.card, kind: 'invalidated', reason: 'archived', terminalEvidenceRef: 'e' }),
     ).toBe('这次提问已经关掉：会话已归档。')

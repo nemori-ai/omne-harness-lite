@@ -35,6 +35,10 @@ export class SessionWorkspaces {
     return this.#held.get(scope)?.driver
   }
 
+  cameBack(): void {
+    for (const held of this.#held.values()) held.driver.cameBack()
+  }
+
   #create(scope: string, tenant: TenantId): Held {
     const driver = new SessionDriver({ ...this.#deps, tenant })
     driver.loadList()
