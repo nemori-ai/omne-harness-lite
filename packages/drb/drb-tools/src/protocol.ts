@@ -123,7 +123,7 @@ const shapes = {
       .max(64)
       .optional(),
   }),
-  subscribe: z.strictObject({ drb: drb.optional(), filter: z.json().optional() }),
+  subscribe: z.strictObject({ drb: drb.optional() }),
   unsubscribe: z.strictObject({ drb: drb.optional() }),
   handoff: z.strictObject({
     to: z.string().min(1).max(500),
@@ -176,7 +176,8 @@ export const drbSummaries: Readonly<Record<DrbCommandName, string>> = {
   leave: 'This session stops using its DRB; its subscriptions end. The DRB stays as it is.',
   adjust:
     'Change members, purpose, scope or sleep at the revision you read; refused when it changed since.',
-  subscribe: 'Follow the changes of a DRB this session uses.',
+  subscribe:
+    'Follow the changes of a DRB this session uses, as a whole. To follow one member, subscribe with Notifications to the source and filter show gives for it.',
   unsubscribe: 'Stop following the changes of a DRB.',
   handoff:
     'Hand work over to the named session; refused when that session cannot take it, never given to another.',

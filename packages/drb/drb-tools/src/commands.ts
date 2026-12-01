@@ -227,10 +227,9 @@ const adjust: Handler<'adjust'> = (ready, params) =>
 const subscribe: Handler<'subscribe'> = async (ready, params) => {
   const drb = await acting(ready, 'subscribe', params.drb)
   if (isAnswer(drb)) return drb
-  const filter = (params.filter ?? null) as Json
   return writing(
     'subscribe',
-    () => ready.services.use.subscribe(ready.asker, ready.session, drb, filter),
+    () => ready.services.use.subscribe(ready.asker, ready.session, drb, null),
     () => ({ subscribed: drb }),
   )
 }
