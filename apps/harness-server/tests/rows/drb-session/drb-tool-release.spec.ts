@@ -480,8 +480,18 @@ describe('S-DRB06: a person does an operation of a member on the panel', () => {
           done.json.body['call'],
         ])
         const history = await asPerson(tree, 'history', { tenant, drb, after: 0, limit: 50 })
-        const entries = history.json.body['entries'] as readonly Readonly<{ by: unknown }>[]
-        expect(entries.at(-2)?.by).toEqual({ kind: 'person', principal: expect.any(String) })
+        const entries = history.json.body['entries'] as readonly Readonly<{
+          by: unknown
+          what: Readonly<{ kind: string; call?: string }>
+        }>[]
+        const calls = entries
+          .filter(entry => entry.what.kind === 'call')
+          .map(entry => entry.what.call)
+        expect([entries.at(-2)?.by, calls.at(-1), calls.length]).toEqual([
+          { kind: 'person', principal: expect.any(String) },
+          done.json.body['call'],
+          1,
+        ])
         const heard = await pollUntil(
           'the operation of the person reaches the session',
           () => heardBy(tree, session),

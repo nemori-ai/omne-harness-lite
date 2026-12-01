@@ -262,7 +262,7 @@ export function createPersonCalls(ports: PersonCallPorts): Pick<ProgramCalls, 'c
       asker: Asker,
       target: Target,
       args: Json,
-      on: Readonly<{ drb: DrbId }>,
+      on: Parameters<ProgramCalls['call']>[3],
     ): Promise<CallOutcome> {
       const parsed = tenantCodec.parse(asker.tenant)
       if (!parsed.ok) return unavailable(NO_ROUTE)
@@ -287,6 +287,7 @@ export function createPersonCalls(ports: PersonCallPorts): Pick<ProgramCalls, 'c
       if (invoked === undefined) return { kind: 'unknown', call: null }
       const answer = answerOf(invoked)
       if (typeof answer !== 'string') return answer
+      await on.accepted?.(answer)
       return untilEnd(runtime, { principal, tenant }, answer, ports.arrivals)
     },
   }
