@@ -40,14 +40,37 @@ it('writes the text of each judged message once, whatever later request it is in
       messages: [...old, unbox(judgeModelMessage(user('u3')))],
     } as never),
   )
-  const reused = (later.messages as readonly object[]).slice(0, old.length)
+  const reused = (Reflect.get(later, 'messages') as readonly object[]).slice(0, old.length)
   expect(reused.every((message, at) => message === old[at])).toBe(true)
   const read = vi.spyOn(Object, 'keys')
   canonical(judged)
   const text = canonical(later)
-  expect(read.mock.calls.filter(([of]) => old.includes(of as object))).toHaveLength(old.length)
+  expect(read.mock.calls.filter(([of]) => (old as readonly object[]).includes(of as object))).toHaveLength(old.length)
   expect(text).toBe(canonical(structuredClone(later)))
   expect(modelRequestDigest(later)).toBe(modelRequestDigest(structuredClone(later)))
+})
+
+it('hashes a longer judged request from where the shorter one ended, to the same digest', () => {
+  const user = (id: string) =>
+    unbox(
+      judgeModelMessage({
+        id: `msg_${id.padEnd(22, '0')}`,
+        role: 'user',
+        blocks: [
+          { kind: 'text', id: `b-${id}`, visibility: { toHuman: true, toModel: true }, text: 'x'.repeat(2000) },
+        ],
+      }),
+    )
+  const history = Array.from({ length: 60 }, (_, at) => user(`h${at}`))
+  const shorter = unbox(judgeFixedModelRequest({ ...request, messages: history.slice(0, 59) } as never))
+  const longer = unbox(judgeFixedModelRequest({ ...request, messages: history } as never))
+  expect(modelRequestDigest(shorter)).toBe(modelRequestDigest(structuredClone(shorter)))
+  const update = vi.spyOn(Hash.prototype, 'update')
+  const digested = modelRequestDigest(longer)
+  const hashed = update.mock.calls.reduce((sum, [text]) => sum + String(text).length, 0)
+  update.mockRestore()
+  expect(digested).toBe(modelRequestDigest(structuredClone(longer)))
+  expect(hashed).toBeLessThan(canonical(longer).length / 10)
 })
 
 it('hashes a judged request once, and a write fingerprint names it by that digest', () => {
