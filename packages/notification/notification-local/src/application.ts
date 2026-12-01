@@ -28,6 +28,8 @@ import {
   createSubscriptions,
   createPullHost,
   PULL_TIMEOUT_MS,
+  type PullHost,
+  type PullHostDependencies,
   type Clock,
   type NotificationAuthority,
   type NotificationChannels,
@@ -189,6 +191,23 @@ function createTurns(
   return { hints, look, advance, wake }
 }
 
+function pullHostOf(
+  parts: Pick<PullHostDependencies, 'demand' | 'store' | 'clock' | 'report'> &
+    Readonly<{ sources: NotificationSources }>,
+  sending: PullHostDependencies['sending'],
+  ports: NotificationLocalOptions['ports'],
+): PullHost {
+  const { sources, ...rest } = parts
+  return createPullHost({
+    ...rest,
+    sending,
+    sources: tenant =>
+      sources.list(tenant).flatMap(read => (read.kind === 'registered' ? [read.declaration] : [])),
+    principal: ports.pullPrincipal ?? null,
+    timeoutMs: PULL_TIMEOUT_MS,
+  })
+}
+
 export async function createNotificationLocalApplication(
   options: NotificationLocalOptions,
 ): Promise<NotificationLocalApplication> {
@@ -287,12 +306,7 @@ export async function createNotificationLocalApplication(
   }
 
   const demand = createDemand({ store, clock })
-  const pulls = createPullHost({
-    ...{ demand, store, clock, report, sending: faces.sending, timeoutMs: PULL_TIMEOUT_MS },
-    sources: tenant =>
-      sources.list(tenant).flatMap(read => (read.kind === 'registered' ? [read.declaration] : [])),
-    principal: options.ports.pullPrincipal ?? null,
-  })
+  const pulls = pullHostOf({ demand, store, clock, report, sources }, faces.sending, options.ports)
   let closing: Promise<void> | undefined
   await scan()
   schedule()
