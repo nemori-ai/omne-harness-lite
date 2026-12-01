@@ -16,6 +16,7 @@ import {
   type BrowserWindow,
   type WebContents,
 } from 'electron'
+import { CONNECTION_IPC } from '../shared/desktop-bridge.ts'
 import { PAGE_VERSION_EVENT } from '../shared/page-version.ts'
 import { DEFAULT_SERVER } from '../shared/server.ts'
 import {
@@ -29,6 +30,7 @@ import {
   COOKIE_KEY_UNKNOWN_MESSAGE,
   COOKIE_KEY_WRITER_SWITCH,
 } from '../startup-signals.ts'
+import { appMenuTemplate, PAGE_BACK } from './app-menu.ts'
 import { firstRoute, serveAppProtocol } from './app-protocol.ts'
 import { APP_HOST, INTERNAL_ORIGIN } from './app-url.ts'
 import { COOKIE_JAR_ORIGIN, createCookieJar, flushForQuit } from './cookie-jar.ts'
@@ -98,7 +100,6 @@ function utilityWatch(retry: () => void): UtilityWatch & { set(state: UtilitySta
   }
 }
 
-const PAGE_BACK = 'page-back'
 const PAGE_BUSY = 'globalThis.omnePageBusy?.() ?? true'
 const pageBack = { run: (): void => undefined, can: (): boolean => false }
 
@@ -129,23 +130,14 @@ function followPageUpdates(
 
 function setAppMenu(): void {
   Menu.setApplicationMenu(
-    Menu.buildFromTemplate([
-      ...(process.platform === 'darwin' ? [{ role: 'appMenu' as const }] : []),
-      { role: 'fileMenu' },
-      { role: 'editMenu' },
-      {
-        role: 'viewMenu',
-        submenu: [
-          { role: 'reload' },
-          { role: 'forceReload' },
-          { id: PAGE_BACK, label: '回到上一版界面', enabled: false, click: () => pageBack.run() },
-          ...(OMNE_BUILD_PROFILE === 'release' ? [] : [{ role: 'toggleDevTools' as const }]),
-          { type: 'separator' },
-          { role: 'togglefullscreen' },
-        ],
-      },
-      { role: 'windowMenu' },
-    ]),
+    Menu.buildFromTemplate(
+      appMenuTemplate({
+        platform: process.platform,
+        release: OMNE_BUILD_PROFILE === 'release',
+        appName: app.name,
+        pageBack: () => pageBack.run(),
+      }),
+    ),
   )
 }
 
@@ -272,6 +264,10 @@ async function main(log: Logger, cookieKey: CookieKeyOutcome): Promise<void> {
   const visual = createVisualMirror(app.getPath('userData'), { log })
   const stopLook = followVisualTheme(visual, nativeTheme, () => (window ? [window] : []))
   installVisualIpc(ipcMain, visual, event => isTrustedSender(event, window), log)
+  ipcMain.handle(
+    CONNECTION_IPC.read,
+    event => isTrustedSender(event, window) && utility.current() === 'held',
+  )
   const saved = windowStateFile(join(app.getPath('userData'), 'window-state.json'))
   const openMain = (): BrowserWindow => {
     const opened = openAppWindow(saved, utility, log, updates.onTrial, {

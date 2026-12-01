@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { placedOf, touched, UNKNOWN_TEXT, whyNot, type Answer } from '../src/model/commands.ts'
 
-const NOT_UNDERSTOOD = '画布没读懂这一步。'
+const NOT_UNDERSTOOD = '这一步没有做成。'
 
 describe('whyNot', () => {
   it.each<[string, Answer]>([
@@ -27,9 +27,9 @@ describe('whyNot', () => {
     ['conflict', 'locked', '它锁着，先解开才能动。'],
     ['conflict', 'taken', '它已经被拿走了。'],
     ['conflict', 'in-pile', '它在一叠里，先从这一叠拿出来。'],
-    ['conflict', 'kind-undeclared', '这一类现在没有声明。'],
+    ['conflict', 'kind-undeclared', '这类东西现在动不了。'],
     ['conflict', 'full', '纸上摆满了，先拿走几样。'],
-    ['conflict', 'not-admitted', '它的拥有者没有接受它。'],
+    ['conflict', 'not-admitted', '这样东西不让摆到纸上。'],
     ['invalid', 'size', '这个大小超出了能摆的范围。'],
     ['invalid', 'spot', '这个位置不在纸上。'],
   ])('%s because %s has its own sentence', (outcome, reason, said) => {
