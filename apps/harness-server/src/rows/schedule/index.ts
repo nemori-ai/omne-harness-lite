@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
 import type { CalendarQueries } from '@omne-harness/calendar-contract'
+import type { Schedules } from '@omne-harness/drb-contract'
+import { drbPortsKey, type DrbPortsService } from '@omne-harness/drb-cordis-contract/cordis'
 import { calendarQueryKey } from '@omne-harness/calendar-cordis-contract/cordis'
 import { dynamisKey } from '@omne-harness/dynamis-cordis/cordis'
 import {
@@ -144,6 +146,8 @@ class Watchers {
 type Host = Readonly<{
   watchers: Watchers
   applicationOf(context: ScheduleCallContext): Promise<ScheduleLocalApplication | undefined>
+  /** DRB's port «intending»: the schedules of the tenant, not ended, whose new session selects the DRB. */
+  intending: Schedules['intending']
   /** Opens the application of every tenant the directory lists, so each has a dispatcher without waiting for a call. */
   watchAll(): Promise<void>
   assign(): Promise<void>
@@ -353,6 +357,14 @@ function createHost(ctx: Context, config: ScheduleRowConfig, carriers: Carriers)
       for (const each of failed)
         ctx.logger('schedule').warn('a system feature was not laid out: %s', JSON.stringify(each))
     },
+    async intending(tenantRef, drb) {
+      const owner = ownerOf(tenantRef)
+      if (owner === undefined) return { kind: 'read', value: [] }
+      const application = await openTenant(tenantRef)
+      const read = await application?.intending(owner, drb)
+      if (read?.kind === 'ok') return { kind: 'read', value: read.value }
+      return { kind: 'unavailable', reason: 'the schedules of the tenant cannot be read now' }
+    },
     async applicationOf(context) {
       const { owner } = context
       if (owner.kind === 'tenant') return openTenant(owner.tenantId)
@@ -500,6 +512,11 @@ export const scheduleRow = defineRow({
     new Commands(ctx, host)
     new Queries(ctx, host)
     new Jobs(ctx, host)
+    ctx.inject([drbPortsKey], child => {
+      ;(child.get(drbPortsKey) as DrbPortsService).attach('schedules', {
+        intending: (tenant, drb) => host.intending(tenant, drb),
+      })
+    })
     return {
       /** After every row applied, so the programs, carriers and features rows put are there for the first round. */
       async start() {

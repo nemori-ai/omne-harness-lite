@@ -21,7 +21,9 @@ import {
   type WorkSnapshot,
 } from '@omne-harness/session-contract'
 import { sessionKey, type SessionService } from '@omne-harness/session-cordis-contract/cordis'
+import type { Principal } from '@omne-harness/access-cordis-contract'
 import { contextInitialization } from '../../assembly/session-context-initialization.ts'
+import { drbTargets } from '../drb-session/targets.ts'
 import { goalHolder } from '../goal/holder.ts'
 import {
   definitionMappingsKey,
@@ -62,6 +64,29 @@ export function placedIn(saved: CreationOfJob['workspace']) {
   const workspace = workspaceCodec.parse(saved.workspaceRef)
   const attachment = { instance: saved.instanceRef, basis: saved.basisRef }
   return workspace.ok ? { workspace: workspace.value, attachment } : undefined
+}
+
+type DrbChoice =
+  | Readonly<{ kind: 'selected'; selected: NonNullable<SessionCreation['drb']> }>
+  | Readonly<{ kind: 'refused'; reason: string }>
+  | Readonly<{ kind: 'unavailable' }>
+
+/** Whether a session of the tenant can select the DRB at this moment, by the check Session makes before it selects one. */
+export async function drbChoiceOf(
+  ctx: Context,
+  system: unknown,
+  tenant: TenantId,
+  drb: string,
+): Promise<DrbChoice> {
+  const asked = { principal: system as Principal, tenant, drb }
+  const check = await drbTargets(ctx)
+    .check(asked)
+    .catch(() => UNAVAILABLE)
+  if (check.kind === 'selectable') return { kind: 'selected', selected: check.selected }
+  if (check.kind !== 'refused') return UNAVAILABLE
+  const reason =
+    check.reason === 'not-in-use' ? `the DRB ${drb} was released` : `no DRB ${drb} is found`
+  return { kind: 'refused', reason }
 }
 
 const RUN_STARTED = ['run.started']
@@ -134,12 +159,19 @@ export function executorCallsOf(ctx: Context, ports: ScheduleSessionPorts): Exec
     const placed = placedIn(creation.workspace)
     if (placed === undefined)
       return { kind: 'refused', recoverable: false, reason: 'invalid: workspace: not a workspace' }
+    // The DRB is judged at this moment; one released or not found blocks the Job, never another resource.
+    const chosen =
+      creation.drb === null ? null : await drbChoiceOf(ctx, system, tenant, creation.drb)
+    if (chosen?.kind === 'unavailable') return UNKNOWN
+    if (chosen?.kind === 'refused')
+      return { kind: 'refused', recoverable: true, reason: chosen.reason }
     return {
       ...mapped,
       definition: { name: creation.agent, candidate: resolved.candidate },
       purpose: 'schedule',
       workspace: placed?.workspace ?? null,
       workspaceAttachment: placed?.attachment ?? null,
+      ...(chosen === null ? {} : { drb: chosen.selected }),
       modes:
         fixed === undefined
           ? { kind: 'tenant-default', source: tenantDefaults }
@@ -160,6 +192,13 @@ export function executorCallsOf(ctx: Context, ports: ScheduleSessionPorts): Exec
         return resolved === 'unavailable'
           ? UNAVAILABLE
           : { kind: 'read', value: resolved !== undefined }
+      },
+      async selectable({ tenant: text, drb }) {
+        const tenant = legal(text)
+        if (tenant === undefined) return { kind: 'read', value: `no DRB ${drb} is found` }
+        const chosen = await drbChoiceOf(ctx, system, tenant, drb)
+        if (chosen.kind === 'unavailable') return UNAVAILABLE
+        return { kind: 'read', value: chosen.kind === 'refused' ? chosen.reason : null }
       },
       async create(input) {
         const tenant = legal(input.tenant)

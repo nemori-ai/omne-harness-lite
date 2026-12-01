@@ -6,6 +6,7 @@ import type { MigrationPort, SqlCell, SqlValue } from '@omne-harness/sql-contrac
 import management from '../../src/storage/migration.ts'
 import dispatch from '../../src/storage/dispatch-migration.ts'
 import notices from '../../src/storage/notices-migration.ts'
+import drb from '../../src/storage/drb-migration.ts'
 import { canonical } from '../../src/storage/encoding.ts'
 import { recordSchema, revisionSchema } from '../../src/storage/schema.ts'
 import { jobRecordSchema } from '../../src/storage/dispatch-jobs.ts'
@@ -99,7 +100,8 @@ describe(
       for (const table of TABLES)
         for (const row of current[table] ?? []) {
           const column = JSON_COLUMNS[table]
-          const stored: Record<string, unknown> = { ...row }
+          // The release before the DRB column wrote no such column.
+          const { drb_ref: _drb, ...stored }: Record<string, unknown> = { ...row }
           if (column !== undefined)
             stored[column] = canonical(
               oldShape(JSON.parse(String(row[column])), refs, extraOf(row)),
@@ -116,6 +118,7 @@ describe(
       expect(before.every(row => String(row['record']).includes('"notifications"'))).toBe(true)
       notices.up(port)
       expect(notices.verify(port)).toEqual({ kind: 'verified' })
+      drb.up(port)
       const migrated = Object.fromEntries(
         TABLES.map(table => [table, db.prepare(`SELECT * FROM ${table} ORDER BY rowid`).all()]),
       )

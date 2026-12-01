@@ -5,11 +5,12 @@ type At = Readonly<{ tenant: string; session: string }>
 export type Read<T> = Readonly<{ kind: 'read'; value: T }> | Readonly<{ kind: 'unavailable' }>
 
 type NewSession = Extract<ScheduleAgentSessionPlan, { mode: 'new' }>
-/** What a Job fixes of the session it creates. The assembly adds what the definition and the release fix. */
+/** What a Job fixes of the session it creates: its selected resource is the workspace, or the DRB `drb` names. The assembly adds what the definition and the release fix. */
 export type CreationOfJob = Readonly<{
   agent: string
   modes: NewSession['modes']
   workspace: NewSession['workspace']
+  drb: string | null
 }>
 
 export type Created =
@@ -30,6 +31,8 @@ export type SessionStanding = Readonly<{
 export type RoundOfWork = Readonly<{ after: string | null; run: string | null }>
 export type SessionCalls = Readonly<{
   definition(input: Readonly<{ tenant: string; agent: string }>): Promise<Read<boolean>>
+  /** Whether a new session of the tenant can select this DRB now: null when it can, else why not. */
+  selectable(input: Readonly<{ tenant: string; drb: string }>): Promise<Read<string | null>>
   create(input: At & Readonly<{ operation: string; creation: CreationOfJob }>): Promise<Created>
   standing(input: At): Promise<Read<SessionStanding | null>>
   cancelRun(

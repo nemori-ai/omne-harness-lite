@@ -1,11 +1,13 @@
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import {
+  ScheduleIdSchema,
   ScheduleListPageSchema,
   ScheduleRevisionsPageSchema,
   ScheduleViewSchema,
 } from '@omne-harness/schedule-contract'
 import type { ReadResult, ScheduleManagementStore } from '@omne-harness/schedule'
+import type { ScheduleId, ScheduleOwner } from '@omne-harness/schedule-contract'
 import type { SqlStorage, StorageScope } from '@omne-harness/sql-contract'
 import { domainError, json, ownerMatches } from './encoding.ts'
 import { HANDLER, PROTOCOL, recordSchema } from './schema.ts'
@@ -90,4 +92,19 @@ export function managementStore(
     readSubscribed: input =>
       read({ ...input, kind: 'subscribed', scope }, z.array(ScheduleViewSchema)),
   }
+}
+
+/** The schedules of an owner, not ended, whose new session selects the DRB: what DRB's port «intending» asks. */
+export function intendingReader(
+  storage: SqlStorage,
+  scope: StorageScope,
+  transactionDomain: string,
+): (owner: ScheduleOwner, drb: string) => Promise<ReadResult<readonly ScheduleId[]>> {
+  return (owner, drb) =>
+    readRepository(
+      storage,
+      transactionDomain,
+      { kind: 'intending', scope, owner, drb } as RepositoryRequest,
+      z.array(ScheduleIdSchema),
+    )
 }
