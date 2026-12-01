@@ -6,7 +6,7 @@ import type { ModelInputRejection } from './judge-request.ts'
 const judgedMessages = new WeakSet<object>()
 
 export const isJudgedMessage = (value: unknown): value is Message =>
-  judgedMessages.has(value as object)
+  typeof value === 'object' && value !== null && judgedMessages.has(value)
 
 export function judgeModelMessage(value: unknown): Outcome<Message, ModelInputRejection> {
   if (isJudgedMessage(value)) return succeed(value)

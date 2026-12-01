@@ -113,7 +113,7 @@ export class InputTree {
     return succeed({ value: copied.ok, usage })
   }
   private reused(value: unknown, depth: number): TreeUsage | undefined {
-    const known = judgedTrees.get(value as object)
+    const known = typeof value === 'object' && value !== null ? judgedTrees.get(value) : undefined
     if (known === undefined || !this.fits(known, depth)) return undefined
     this.nodes += known.nodes
     this.strings += known.strings
