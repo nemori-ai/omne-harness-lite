@@ -102,12 +102,12 @@ function parameterRows(
   const entries = properties?.kind === 'object' ? properties.entries : []
   return {
     kind: 'rows',
-    columns: ['参数', '必填', '说明'],
+    columns: ['参数', '说明', '必填'],
     rows: entries.map(({ key }) => ({
       cells: [
         [{ kind: 'code', text: key }],
-        [text(needed.has(key) ? '是' : '否')],
         [text(descriptions.find(item => item.path.replace(/^\//, '') === key)?.text ?? '')],
+        [text(needed.has(key) ? '是' : '否')],
       ],
       detail: [],
     })),

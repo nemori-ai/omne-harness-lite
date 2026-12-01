@@ -556,6 +556,19 @@ async function walk(browser, origin, proofs, elsewhere) {
     await backToList()
     return { asset: where, standing }`,
   )
+  await step(
+    '工具的页：大标题下是给模型的说明，信息区画出全貌的各节',
+    `
+    const tab = await wait('the tool tab', () => assetTabs().find(item => item.textContent === '工具'))
+    await openTab(tab)
+    const page = await enterAsset('Shell')
+    const portrait = await wait('the portrait', () => page.querySelector('.assets-portrait'))
+    const titles = [...portrait.querySelectorAll('.assets-portrait-title')].map(title => title.textContent)
+    const caption = page.querySelector('.assets-portrait-caption')?.textContent
+    if (caption !== '给模型的说明') throw new Error('the lead is not the words to the model: ' + caption)
+    await backToList()
+    return { caption, titles }`,
+  )
   let madeElsewhere = Promise.resolve()
   const extensionDirectory = mkdtempSync(join(tmpdir(), 'page-walk-extension-'))
   writeFileSync(

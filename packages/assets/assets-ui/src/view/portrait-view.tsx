@@ -159,18 +159,14 @@ const columnsStyle = (columns: number) => ({
     .join(' '),
 })
 
-function Row({
-  row,
-  columns,
-  links,
-}: Readonly<{ row: RowValue; columns: number; links: PortraitLinks }>) {
+function Row({ row, links }: Readonly<{ row: RowValue; links: PortraitLinks }>) {
   const [open, setOpen] = useState(false)
   const region = useId()
   const [first = [], ...rest] = row.cells
   const opens = row.detail.length > 0
   return (
     <div role="listitem" className="assets-portrait-item">
-      <div className="assets-portrait-row" style={columnsStyle(columns)}>
+      <div className="assets-portrait-row">
         <span className="assets-portrait-cell">
           {opens ? (
             <DisclosureTrigger
@@ -192,7 +188,7 @@ function Row({
         ))}
       </div>
       {opens && (
-        <div id={region}>
+        <div id={region} className="assets-portrait-detail">
           <DisclosureContent open={open}>
             <Blocks blocks={row.detail} links={links} />
           </DisclosureContent>
@@ -208,12 +204,8 @@ function Rows({
 }: Readonly<{ block: Extract<Block, { kind: 'rows' }>; links: PortraitLinks }>) {
   const columns = block.columns.length
   return (
-    <div className="assets-portrait-rows" role="list">
-      <div
-        className="assets-portrait-row assets-portrait-columns"
-        aria-hidden="true"
-        style={columnsStyle(columns)}
-      >
+    <div className="assets-portrait-rows" role="list" style={columnsStyle(columns)}>
+      <div className="assets-portrait-row assets-portrait-columns" aria-hidden="true">
         {block.columns.map(column => (
           <span key={column} className="assets-portrait-cell">
             {column}
@@ -221,7 +213,7 @@ function Rows({
         ))}
       </div>
       {block.rows.map((row, index) => (
-        <Row key={index} row={row} columns={columns} links={links} />
+        <Row key={index} row={row} links={links} />
       ))}
     </div>
   )
@@ -326,8 +318,12 @@ function BlockView({
   }
 }
 
-function Blocks({ blocks, links }: Readonly<{ blocks: readonly Block[]; links: PortraitLinks }>) {
-  const first = blocks.findIndex(block => block.kind === 'footprint')
+function Blocks({
+  blocks,
+  links,
+  top = false,
+}: Readonly<{ blocks: readonly Block[]; links: PortraitLinks; top?: boolean }>) {
+  const first = top ? blocks.findIndex(block => block.kind === 'footprint') : -1
   return (
     <>
       {blocks.map((block, index) => (
@@ -355,7 +351,7 @@ export function PortraitSections({
           {...assetsAssetPortraitSection.props}
         >
           <h3 className="assets-portrait-title">{section.title}</h3>
-          <Blocks blocks={section.blocks} links={links} />
+          <Blocks blocks={section.blocks} links={links} top />
         </section>
       ))}
     </div>

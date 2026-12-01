@@ -470,14 +470,28 @@
 
   .assets-portrait-rows {
     display: grid;
+    column-gap: var(--omne-space-block);
+  }
+
+  .assets-portrait-item,
+  .assets-portrait-row {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
   }
 
   .assets-portrait-row {
-    display: grid;
     align-items: center;
-    column-gap: var(--omne-space-block);
     min-height: var(--omne-control-height);
     border-bottom: 1px solid var(--omne-line-subtle);
+  }
+
+  .assets-portrait-detail {
+    grid-column: 1 / -1;
+  }
+
+  .assets-portrait-row > .assets-portrait-cell:first-child code {
+    white-space: nowrap;
   }
 
   .assets-portrait-columns {
