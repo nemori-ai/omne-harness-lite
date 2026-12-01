@@ -215,7 +215,7 @@ const SUBMIT_SENTENCES: Readonly<Record<Refusal, string>> = {
   denied: '没有权限，或登录已失效。这一题没有记上。',
   invalid: '服务端认为这份答复不合这张卡的规定，这一题没有记上。',
   limited: '答复超出了服务端的上限，这一题没有记上。',
-  conflict: '这张卡在别处变了，这一题没有记上。已重新读取。',
+  conflict: '这张卡在别处变了，这一题没有记上。看一眼再提交。',
   'basis-unavailable': '服务端暂时读不出需要的依据，这一题没有记上。稍后再试。',
   'protocol-rejected': '服务端不认这个请求的格式，这一题没有记上。',
   unavailable: '没有发出去，这一题没有记上。',

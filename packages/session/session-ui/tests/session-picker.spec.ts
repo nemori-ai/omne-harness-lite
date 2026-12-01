@@ -62,7 +62,7 @@ it('a list it cannot read is said with why, never as no sessions', async () => {
   expect(await refused).toEqual({ kind: 'unavailable', reason: '会话的清单读不出来。' })
   expect(await createSessionPicker(fake.client).list('not a tenant')).toEqual({
     kind: 'unavailable',
-    reason: '读不懂当前的租户。',
+    reason: '读不出当前账户，重新登录再试。',
   })
 })
 

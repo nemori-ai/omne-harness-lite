@@ -4,6 +4,7 @@ import type { SessionProtocol } from '@omne-harness/session-protocol'
 import { blockedText } from './blocked.ts'
 import type { HistoryEntry } from './content.ts'
 import { Cells, OfferedChoices, type ChoicesView, type Listing } from './offered-choices.ts'
+import { refused, TENANT_UNREAD } from './notices.ts'
 import { notSent } from './session-driver.ts'
 
 type Client = Pick<ClientOf<SessionProtocol>, 'read-model-selection' | 'select-model'>
@@ -68,15 +69,16 @@ function refusedText(
   return `没有换：${REFUSALS[body.reason]}`
 }
 
+/** A change that took says nothing, the picker shows the new model; a model that cannot be called yet is told. */
 export function selectText(
   answer: Answer<'select-model'>,
   entries: readonly HistoryEntry[] = [],
-): string {
+): string | null {
   switch (answer.outcome) {
     case 'succeeded':
       return answer.body.credential === 'missing'
-        ? `已换成 ${answer.body.model}；它还没有配置凭据，暂时调不了`
-        : `已换成 ${answer.body.model}`
+        ? `${answer.body.model} 还没有配置凭据，暂时调不了`
+        : null
     case 'invalid':
       return refusedText(answer.body, entries)
     case 'archived':
@@ -84,11 +86,11 @@ export function selectText(
     case 'frozen':
       return '没有换：会话已冻结'
     case 'unknown':
-      return '不知道换没换成，已重新读取'
+      return '不知道换没换成，以现在显示的为准'
     case 'unavailable':
       return '连不上服务，没有换'
     default:
-      return `没有换成：${answer.outcome}`
+      return refused(answer.outcome, '没有换成：').text
   }
 }
 
@@ -132,10 +134,9 @@ export class ModelSelectionStore implements ModelChoiceHolder {
     model: string,
     reasoningEffort?: ReasoningEffort,
     entries: readonly HistoryEntry[] = [],
-  ): Promise<string> {
+  ): Promise<string | null> {
     const owner = readTenantText(tenant)
-    if (owner === undefined) return '没有送达：租户读不懂'
-    const previous = this.read(tenant, session)
+    if (owner === undefined) return `没有送达：${TENANT_UNREAD}`
     const answer = await notSent(() =>
       this.client['select-model']({
         tenant: owner,
@@ -146,8 +147,6 @@ export class ModelSelectionStore implements ModelChoiceHolder {
       }),
     )
     await this.load(tenant, session)
-    if (answer.outcome === 'succeeded' && previous.kind === 'read' && previous.model === model)
-      return `推理强度已设为${reasoningEffort === undefined ? '模型默认' : EFFORT_WORD[reasoningEffort]}`
     if (answer.outcome === 'invalid' && answer.body.detail === 'unsupported-effort')
       await this.loadChoices({ tenant, session })
     return selectText(answer, entries)

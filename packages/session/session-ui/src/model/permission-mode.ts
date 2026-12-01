@@ -1,6 +1,7 @@
 import { readTenantText } from '@omne-harness/public-contract'
 import type { ClientOf } from '@omne-harness/sdk/core'
 import type { SessionProtocol } from '@omne-harness/session-protocol'
+import { refused, TENANT_UNREAD } from './notices.ts'
 import { notSent } from './session-driver.ts'
 
 type Client = Pick<ClientOf<SessionProtocol>, 'read-permission-mode' | 'change-permission-mode'>
@@ -30,11 +31,11 @@ export function changeText(answer: Answer<'change-permission-mode'>): string | n
     case 'no-change':
       return null
     case 'conflict':
-      return '模式刚被改过，已重新读取，请再选一次'
+      return '模式刚在别处改过，再选一次'
     case 'unknown':
-      return '不知道改没改成，已重新读取'
+      return '不知道改没改成，以现在显示的为准'
     default:
-      return `没有改成：${answer.outcome}`
+      return refused(answer.outcome, '没有改成：').text
   }
 }
 
@@ -79,7 +80,7 @@ export class PermissionModeStore {
   async change(tenant: string, session: string, mode: PermissionMode): Promise<string | null> {
     const owner = readTenantText(tenant)
     const shown = this.read(tenant, session)
-    if (owner === undefined) return '没有送达：租户读不懂'
+    if (owner === undefined) return `没有送达：${TENANT_UNREAD}`
     if (shown.kind !== 'read') return '当前模式还没读到，没有改'
     const answer = await notSent(() =>
       this.client['change-permission-mode']({

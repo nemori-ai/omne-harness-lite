@@ -39,7 +39,7 @@ const item = (id: string, extra: Partial<BackgroundCallItem> = {}): BackgroundCa
 
 function storeWith(
   view: BackgroundCallsView,
-  answer: Promise<string> = Promise.resolve('已请求停止'),
+  answer: Promise<string | null> = Promise.resolve(null),
 ) {
   const stop = vi.fn(() => answer)
   const store = {
@@ -54,13 +54,11 @@ const rowOf = (id: string) => document.querySelector<HTMLElement>(`[data-call="$
 const triggerOf = (id: string) =>
   rowOf(id).querySelector<HTMLElement>('[data-slot="collapsible-trigger"]')!
 const detailOf = (id: string) => rowOf(id).querySelector<HTMLElement>('[data-expand-content]')!
-const stepsOf = (id: string) =>
-  [...rowOf(id).querySelectorAll('dl[aria-label="停止的进度"] .fact-list-row')].map(row => [
-    row.querySelector('dt')?.textContent,
-    row.querySelector('dd')?.textContent,
-  ])
+const stopping = (id: string) =>
+  triggerOf(id).querySelector('[role="status"][aria-label="正在停"] [data-loading-indicator]') !==
+  null
 
-function pane(calls: readonly BackgroundCallItem[], answer?: Promise<string>) {
+function pane(calls: readonly BackgroundCallItem[], answer?: Promise<string | null>) {
   const made = storeWith({ kind: 'listed', calls }, answer)
   const detail = vi.fn((call: string) => <i data-testid={`detail-${call}`} />)
   render(<BackgroundPane store={made.store} tenant="t" session="s" detail={detail} />)
@@ -68,39 +66,40 @@ function pane(calls: readonly BackgroundCallItem[], answer?: Promise<string>) {
 }
 
 describe('a call in 后台 is one process row (C26)', () => {
-  it('the row is the intent and a word from the state table; the short number is in the unfolded action', () => {
+  it('the row is the intent; running, what the list holds, says no word; no number anywhere', () => {
     pane([item('b1')])
     const trigger = triggerOf('b1')
-    expect(trigger.querySelector('.omne-background-call-id')).toBeNull()
-    expect(detailOf('b1').querySelector('.omne-background-call-id')?.textContent).toBe('b1')
     expect(trigger.querySelector('.omne-background-call-intent')?.textContent).toBe('构建前端产物')
-    const word = trigger.querySelector('[data-state-word]')
-    expect([word?.getAttribute('data-state-word'), word?.textContent]).toEqual([
-      'background',
-      '在后台',
-    ])
+    expect(trigger.querySelector('[data-state-word]')).toBeNull()
+    expect(rowOf('b1').textContent).not.toContain('b1')
   })
 
-  it('every state Tool reports is a word of the table, never one written here', () => {
+  it('a call with no intent is named by what it runs, never by a placeholder', () => {
+    const label = { intent: null, tool: 'Shell', command: 'execute', preview: 'pnpm build' }
+    pane([item('b1', { label } as Partial<BackgroundCallItem>)])
+    expect(triggerOf('b1').querySelector('.omne-background-call-intent')?.textContent).toBe(
+      'Shell execute',
+    )
+    expect(rowOf('b1').querySelector('.omne-background-call-action')).toBeNull()
+    expect(rowOf('b1').textContent).not.toContain('没有写意图')
+  })
+
+  it('each other state Tool reports is one word (queued, ended, not known); stopping is the activity mark', () => {
     const states = ['queued', 'running', 'ended-pending', 'stopping', 'unknown'] as const
     pane(states.map((status, index) => item(`b${index + 1}`, { status })))
     const words = states.map((_, index) =>
       triggerOf(`b${index + 1}`).querySelector('[data-state-word]'),
     )
-    expect(words.map(word => word?.getAttribute('data-state-word'))).toEqual([
-      'queued',
-      'background',
-      'ended',
-      'working',
-      'unknown',
+    expect(
+      words.map(word => [word?.textContent ?? null, word?.getAttribute('data-fact') ?? null]),
+    ).toEqual([
+      ['排队中', 'accepted'],
+      [null, null],
+      ['已结束', 'released'],
+      [null, null],
+      ['未确认', 'unknown'],
     ])
-    expect(words.map(word => word?.textContent)).toEqual([
-      '排队中',
-      '在后台',
-      '已结束',
-      '处理中',
-      '未确认',
-    ])
+    expect(stopping('b4')).toBe(true)
   })
 
   it("it unfolds in place: the action, the command and its preview on a code surface, then the detail; the last line is the output's own", () => {
@@ -117,7 +116,7 @@ describe('a call in 后台 is one process row (C26)', () => {
       'code-surface',
       'I',
     ])
-    expect(parts[0]?.textContent).toBe('Shellb1')
+    expect(parts[0]?.textContent).toBe('Shell')
     expect(parts[1]?.querySelector('.code-surface-name')?.textContent).toBe('execute')
     expect(parts[1]?.querySelector('pre')?.textContent).toBe('pnpm build')
     expect(shown.textContent).not.toContain('step 3/7')
@@ -135,17 +134,13 @@ describe('a call in 后台 is one process row (C26)', () => {
     ])
     const action = (id: string) =>
       rowOf(id).querySelector('.omne-background-call-action')?.textContent
-    expect([action('b1'), action('b2'), action('b3')]).toEqual([
-      'Files readb1',
-      'Filesb2',
-      'Filesb3',
-    ])
+    expect([action('b1'), action('b2'), action('b3')]).toEqual(['Files read', 'Files', 'Files'])
     expect(rowOf('b1').querySelector('.code-surface')).toBeNull()
     expect(rowOf('b2').querySelector('.code-surface')).toBeNull()
     expect(rowOf('b3').querySelector('.code-surface-name')?.textContent).toBe('预览')
   })
 
-  it('the progress of a stop is a table of three rows; a step reached has words, who stopped is in it', () => {
+  it('a stop not yet proven is the activity mark on the row, named 正在停; who stopped it is said only when it was not the person', () => {
     const stop = (progress: 'requested' | 'accepted' | 'proven') =>
       ({ initiator: 'user', reason: '不需要了', progress }) as BackgroundCallItem['stop']
     pane([
@@ -155,23 +150,11 @@ describe('a call in 后台 is one process row (C26)', () => {
       item('b4', { stop: { initiator: 'agent', reason: null, progress: 'requested' } }),
       item('b5'),
     ])
-    expect(stepsOf('b1')).toEqual([
-      ['已请求', '你：不需要了'],
-      ['已受理', ''],
-      ['已证实停下', ''],
-    ])
-    expect(stepsOf('b2')).toEqual([
-      ['已请求', '你：不需要了'],
-      ['已受理', '工具'],
-      ['已证实停下', ''],
-    ])
-    expect(stepsOf('b3')).toEqual([
-      ['已请求', '你：不需要了'],
-      ['已受理', '工具'],
-      ['已证实停下', '工具'],
-    ])
-    expect(stepsOf('b4')[0]).toEqual(['已请求', 'agent'])
-    expect(stepsOf('b5')).toEqual([])
+    expect(['b1', 'b2', 'b3', 'b4', 'b5'].map(stopping)).toEqual([true, true, true, true, false])
+    expect(triggerOf('b1').querySelector('[data-state-word]')).toBeNull()
+    const told = (id: string) => rowOf(id).querySelector('.omne-background-call-last')?.textContent
+    expect([told('b1'), told('b4')]).toEqual([undefined, 'Agent 要停下它'])
+    expect(document.body.textContent).not.toMatch(/已请求|已受理|已证实/u)
     expect(document.querySelector('[role="progressbar"], progress, meter')).toBeNull()
   })
 
@@ -185,7 +168,7 @@ describe('a call in 后台 is one process row (C26)', () => {
       within(rowOf(id).querySelector<HTMLElement>('.omne-background-call-row')!)
         .getAllByRole('button')
         .map(button => button.getAttribute('aria-label') ?? button.textContent)
-    expect(actions('b1')).toEqual(['构建前端产物在后台', '停止'])
+    expect(actions('b1')).toEqual(['构建前端产物', '停止'])
     expect(iconButton(rowOf('b1'), '停止', 'stop').getAttribute('data-size')).toBe('icon-compact')
     expect(actions('b2')).toHaveLength(1)
     expect(actions('b3')).toHaveLength(1)
@@ -218,7 +201,7 @@ describe('a call in 后台 is one process row (C26)', () => {
 
 describe('what a stop that did not land says (C26)', () => {
   it('in words: a refusal gives its reason, a result nobody knows is said as such, no outcome code', async () => {
-    const said: string[] = []
+    const said: (string | null)[] = []
     for (const outcome of ['denied', 'unknown', 'basis-unavailable']) {
       const client = {
         'list-background-calls': async () => ({ outcome: 'succeeded', body: { calls: [] } }),
@@ -229,7 +212,7 @@ describe('what a stop that did not land says (C26)', () => {
     }
     expect(said).toEqual([
       '停止没有送达：没有权限，或登录已失效。',
-      '停止的结果不知道。',
+      '不知道停没停下，可以再停一次。',
       '停止没有送达：服务端暂时不能处理，稍后再试。',
     ])
   })

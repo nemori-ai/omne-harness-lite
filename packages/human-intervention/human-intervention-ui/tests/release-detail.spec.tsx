@@ -154,20 +154,18 @@ describe('the detail part of a release card, by what the server holds and what t
 
   it('lets the person switch from the view of the kind to the rows and back with a segmented control', async () => {
     const card = await shown(DETAILS.typed, 'draws')
-    const faces = within(card.getByRole('group', { name: '详情的画法' }))
-    expect(faces.getByRole('button', { name: '工具的画法' }).getAttribute('aria-pressed')).toBe(
-      'true',
-    )
+    const faces = within(card.getByRole('group', { name: '详情怎样显示' }))
+    expect(faces.getByRole('button', { name: '预览' }).getAttribute('aria-pressed')).toBe('true')
     fireEvent.click(faces.getByRole('button', { name: '条目' }))
     expect(looksAt(card)).toMatchObject({ rows: true, drawn: false })
     expect(faces.getByRole('button', { name: '条目' }).getAttribute('aria-pressed')).toBe('true')
-    fireEvent.click(faces.getByRole('button', { name: '工具的画法' }))
+    fireEvent.click(faces.getByRole('button', { name: '预览' }))
     expect(looksAt(card)).toMatchObject({ rows: false, drawn: true })
   })
 
   it('offers no switch where only the rows can be drawn', async () => {
     const card = await shown(DETAILS.typed, 'none')
-    expect(card.queryByRole('group', { name: '详情的画法' })).toBeNull()
+    expect(card.queryByRole('group', { name: '详情怎样显示' })).toBeNull()
   })
 
   it.each(['draws', 'none'] as const)(

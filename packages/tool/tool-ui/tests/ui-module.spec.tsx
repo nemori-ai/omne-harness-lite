@@ -137,7 +137,7 @@ describe('the output of a call as the view keeps it (C26, C24)', () => {
     expect(tones).toEqual(['caution', 'neutral', 'neutral'])
   })
 
-  it('the output is a code surface named 调用的输出; while open a neutral 输出还在写, once sealed nothing', async () => {
+  it('the output is a code surface named 调用的输出; open or sealed it says no word, the row says whether it runs', async () => {
     const { CallOutput } = await import('../src/index.ts')
     const fake = client([
       {
@@ -155,9 +155,8 @@ describe('the output of a call as the view keeps it (C26, C24)', () => {
     expect(output.getAttribute('data-omne-part')).toBe('tool.call-output')
     const surface = output.querySelector('.code-surface')
     expect(surface?.querySelector('pre')?.textContent).toBe('one\n')
-    const word = output.querySelector('[data-state-word]')
-    expect([word?.textContent, word?.getAttribute('data-tone')]).toEqual(['输出还在写', 'neutral'])
-    expect(word?.querySelector('[data-loading-indicator]')).toBeNull()
+    expect(output.querySelector('[data-state-word]')).toBeNull()
+    expect(output.textContent).not.toContain('输出还在写')
     await act(async () => store.refresh(TENANT, 'ref-4'))
     expect(surface?.querySelector('pre')?.textContent).toBe('one\ntwo\n')
     expect(output.querySelector('[data-state-word]')).toBeNull()

@@ -153,7 +153,7 @@ describe('输入框的附件区', () => {
     <form aria-label="composer">{attachments.slot(shell, { session: 'ses_a', draft }, all)}</form>
   )
 
-  it('选文件：图片立刻显示名字与预览，传完显示已备好，并把引用交回这份草稿', async () => {
+  it('选文件：图片立刻显示名字与预览，传完不写字，并把引用交回这份草稿', async () => {
     const media = fakeMedia(2)
     const { shell, offers } = await mounted(media)
     render(tray(shell))
@@ -175,7 +175,10 @@ describe('输入框的附件区', () => {
       'blob:made-1',
     )
     await settle()
-    expect(screen.getByText('已备好')).not.toBeNull()
+    expect(on('media.tray.chip')[0]?.textContent).toBe('a.png')
+    expect(
+      on('media.tray.chip')[0]?.querySelector('[role="progressbar"], [role="status"]'),
+    ).toBeNull()
     expect(offers.at(-1)).toMatchObject({
       session: 'ses_a',
       draft: 'draft-1',
@@ -208,7 +211,7 @@ describe('输入框的附件区', () => {
     expect(offers.at(-1)).toMatchObject({ attachments: [], ready: true })
   })
 
-  it('语音传完先显示在转换，转出来的文字显示在附件上；转换失败时显示原因与重试', async () => {
+  it('语音传完在转的时候是墨迹，转出来的几个字显示在附件上；转换失败时显示原因与重试', async () => {
     const media = fakeMedia(2)
     const gate = Promise.withResolvers<unknown>()
     const definition = { name: 'voice', revision: '1' }
@@ -225,7 +228,11 @@ describe('输入框的附件区', () => {
     const wav = (name: string) => new File([new Uint8Array([1, 2, 3])], name, { type: 'audio/wav' })
     fireEvent.change(input, { target: { files: [wav('memo.wav')] } })
     await settle()
-    expect(screen.getByText('在转换…')).not.toBeNull()
+    const busy = screen.getByRole('status', { name: '在读 memo.wav' })
+    expect([busy.textContent, busy.querySelector('[data-loading-indicator]') !== null]).toEqual([
+      '',
+      true,
+    ])
     gate.resolve({
       outcome: 'succeeded',
       body: {
@@ -242,7 +249,7 @@ describe('输入框的附件区', () => {
       },
     })
     await settle()
-    expect(screen.getByText('已转出：今天下午三点开会')).not.toBeNull()
+    expect(screen.getByText('今天下午三点开会').className).toBe('omne-media-chip-status')
     expect(offers.at(-1)).toMatchObject({ ready: true, attachments: [{ kind: 'voice' }] })
     fireEvent.change(input, { target: { files: [wav('late.wav')] } })
     await settle()
@@ -290,7 +297,7 @@ describe('输入框的附件区', () => {
     await settle()
     expect(screen.queryByText('松开结束')).toBeNull()
     expect(screen.getByText('录音 1.wav')).not.toBeNull()
-    expect(screen.getByText('已转出：提醒我明天交周报')).not.toBeNull()
+    expect(screen.getByText('提醒我明天交周报')).not.toBeNull()
     expect(offers.at(-1)).toMatchObject({ ready: true, attachments: [{ kind: 'voice' }] })
     const begun = media.calls.find(call => call.operation === 'begin-upload')
     expect(begun?.body).toMatchObject({ mediaType: 'audio/wav', bytes: 48 })
@@ -408,8 +415,7 @@ describe('输入框的附件区', () => {
     await settle()
     view.rerender(tray(shell))
     await settle()
-    expect(screen.getByText('kept.png')).not.toBeNull()
-    expect(screen.getByText('已备好')).not.toBeNull()
+    expect(screen.getByText('kept.png').closest('li')?.getAttribute('data-state')).toBe('ready')
     expect(media.calls).toHaveLength(before)
   })
 
@@ -606,7 +612,7 @@ describe('消息里一块非文字内容', () => {
     render(<>{told('transcript', 'b1')}</>)
     await settle()
     expect(document.querySelector('.omne-media-read')?.textContent).toBe(
-      '模型读的是一句说明（读不出：文件加密了）',
+      '模型读的是一句说明（读不出文字：文件加密了）',
     )
   })
 

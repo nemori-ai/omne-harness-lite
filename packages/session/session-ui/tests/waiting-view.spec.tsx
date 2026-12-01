@@ -75,7 +75,7 @@ it('一轮失败之后：失败的那一行下面写成因、没处理的条数�
   expect(retry.body).toMatchObject({ session: SESSION, run: 'run_1' })
   retry.answer({ outcome: 'no-change', body: {} })
   await settle()
-  expect(block.textContent).toContain('没有没处理的消息，发一条新消息让它接着做')
+  expect(block.textContent).toContain('发一条新消息让它接着做')
   expect(screen.queryByRole('button', { name: '重试' })).toBeNull()
 })
 
@@ -110,8 +110,9 @@ it('条数为零：只提示发一条新消息，没有重试', async () => {
   ;(await fake.next('read-waiting')).answer(waiting(0, { kind: 'brand-new', detail: null }))
   await settle()
   const block = screen.getByRole('status', { name: '这一轮失败了' })
-  expect(block.textContent).toContain('失败的原因是「brand-new」。')
-  expect(block.textContent).toContain('没有没处理的消息，发一条新消息让它接着做')
+  expect(block.textContent).toContain('失败的原因这里显示不了。')
+  expect(block.textContent).not.toContain('brand-new')
+  expect(block.textContent).toContain('发一条新消息让它接着做')
   expect(screen.queryByRole('button', { name: '重试' })).toBeNull()
 })
 
@@ -134,7 +135,7 @@ it('重试的结果不知道：如实显示，再问一次用同一个编号；�
   const first = await fake.next('retry-run')
   first.answer({ outcome: 'unknown' })
   await settle()
-  expect(screen.getByText(/重试的结果不知道/).className).toBe('omne-waiting-note')
+  expect(screen.getByText(/不知道重试成没成/).className).toBe('omne-waiting-note')
   fireEvent.click(screen.getByRole('button', { name: '再问一次' }))
   const second = await fake.next('retry-run')
   expect((second.body as { controlId: string }).controlId).toBe(

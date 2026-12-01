@@ -147,7 +147,7 @@ export function PreviewBoundary({
               </Button>
             )}
             {webPreview === undefined || scope === undefined || session === null ? (
-              <p role="status">当前客户端没有网页预览入口。</p>
+              <p role="status">这里打不开网页预览。</p>
             ) : (
               webPreview({
                 url: target.url,

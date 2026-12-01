@@ -1,15 +1,15 @@
 import { readTenantText } from '@omne-harness/public-contract'
 import type { ClientOf } from '@omne-harness/sdk/core'
 import type { SessionProtocol } from '@omne-harness/session-protocol'
-import { refused } from './notices.ts'
+import { refused, TENANT_UNREAD } from './notices.ts'
 import { notSent } from './session-driver.ts'
 
 type Client = Pick<ClientOf<SessionProtocol>, 'background-call' | 'stop-call'>
 
-/** What a control on a call came to: nothing to say (it took), a request on its way, or why it did not happen. */
+/** What a control on a call came to: nothing to say (it took, and the call's line will show it), or why it did not. */
 export type CallSaid = Readonly<{ text: string; failed: boolean }> | null
 
-const UNREAD: CallSaid = { text: '租户读不懂', failed: true }
+const UNREAD: CallSaid = { text: `没有送达：${TENANT_UNREAD}`, failed: true }
 const refusal = (answer: Readonly<{ outcome: string }>, prefix: string): CallSaid =>
   answer.outcome === 'succeeded'
     ? null
@@ -31,8 +31,6 @@ export class CallControls {
     const answer = await notSent(() =>
       this.#client['background-call']({ tenant, session, controlId, producer }),
     )
-    if (answer.outcome === 'succeeded' && answer.body.kind === 'requested')
-      return { text: '已请求转到后台，工具还没接手', failed: false }
     return refusal(answer, '没有转到后台：')
   }
 
@@ -44,7 +42,6 @@ export class CallControls {
     const answer = await notSent(() =>
       this.#client['stop-call']({ tenant, session, controlId, producer }),
     )
-    if (answer.outcome === 'succeeded') return { text: '已请求停掉，还没证实停下', failed: false }
     return refusal(answer, '没有停掉这个调用：')
   }
 }

@@ -32,7 +32,8 @@ export function createSessionPicker(client: Client): SessionPicker {
   return {
     async list(tenant) {
       const owner = readTenantText(tenant)
-      if (owner === undefined) return { kind: 'unavailable', reason: '读不懂当前的租户。' }
+      if (owner === undefined)
+        return { kind: 'unavailable', reason: '读不出当前账户，重新登录再试。' }
       const rows: ListedSession[] = []
       let cursor: string | null = null
       for (let page = 0; page < PAGES; page += 1) {

@@ -72,24 +72,30 @@ function workspacesWith() {
 }
 
 describe('the words of an archive (C28)', () => {
-  it('says what was withdrawn as withdrawn, and an archived session as already archived', () => {
+  it('says only what an archive withdrew, as withdrawn; one that withdrew nothing, or found it archived, says nothing', () => {
     const archived = (runs: number, backgroundCalls: number) =>
       archiveText({
         outcome: 'succeeded',
         body: { kind: 'archived', controlId: 'c', runs, backgroundCalls },
       })
     expect([archived(1, 2), archived(0, 1), archived(0, 0)]).toEqual([
-      '已归档；收起 1 轮，撤回 2 项后台调用',
-      '已归档；撤回 1 项后台调用',
-      '已归档',
+      '归档时收起了 1 轮，撤回了 2 项后台调用',
+      '归档时撤回了 1 项后台调用',
+      null,
     ])
     expect(
       archiveText({ outcome: 'succeeded', body: { kind: 'already-archived', controlId: 'c' } }),
-    ).toBe('它已经归档了')
-    expect(archiveText({ outcome: 'denied' } as never)).toBe('归档没有完成：denied')
+    ).toBeNull()
+    expect(archiveText({ outcome: 'denied' } as never)).toBe(
+      '归档没有完成：没有权限，或登录已失效。',
+    )
+    expect(archiveText({ outcome: 'odd' } as never)).toBe('归档没有完成：服务端没有接受。')
     expect(
       unarchiveText({ outcome: 'succeeded', body: { kind: 'not-archived', controlId: 'c' } }),
-    ).toBe('它没有归档')
+    ).toBeNull()
+    expect(unarchiveText({ outcome: 'denied' } as never)).toBe(
+      '撤销归档没有完成：没有权限，或登录已失效。',
+    )
   })
 
   it('names how each session was archived when it was not the usual way, and an unknown way as unknown', () => {
@@ -128,7 +134,7 @@ describe('the archived list (C29)', () => {
     expect(unarchive).toHaveBeenCalledWith(expect.objectContaining({ session: 'a' }))
     expect(listed).toHaveBeenCalledTimes(2)
     expect(loadList).toHaveBeenCalled()
-    expect(screen.getByRole('status').textContent).toBe('已撤销归档')
+    expect(screen.queryByRole('status')).toBeNull()
     expect(screen.getByText('没有已归档的会话。')).toBeTruthy()
   })
 
@@ -198,7 +204,7 @@ describe('the archived list (C29)', () => {
     expect(row.querySelector('time')?.textContent).toBe('3 天前')
   })
 
-  it('the receipt of an unarchive stands once where the row was', async () => {
+  it('an unarchive that took leaves no receipt: the row is gone from where it was', async () => {
     const { store } = clientWith([
       page([item('a'), item('b'), item('c')]),
       page([item('a'), item('c')]),
@@ -210,10 +216,9 @@ describe('the archived list (C29)', () => {
     await act(async () =>
       fireEvent.click(within(rowOf('b')).getByRole('button', { name: '撤销归档' })),
     )
-    const receipts = screen.getAllByRole('status')
-    expect(receipts.map(node => node.textContent)).toEqual(['已撤销归档'])
-    expect(rowOf('a').nextElementSibling?.textContent).toBe('已撤销归档')
-    expect(rowOf('c').previousElementSibling?.textContent).toBe('已撤销归档')
+    expect(screen.queryAllByRole('status')).toHaveLength(0)
+    expect(screen.queryByText('title b')).toBeNull()
+    expect(rowOf('a').nextElementSibling).toBe(rowOf('c'))
   })
 
   it('after an unarchive the focus goes to the row now in its place, else back to the heading', async () => {
@@ -267,7 +272,7 @@ describe('the archived list (C29)', () => {
     )
     await act(async () => fireEvent.click(screen.getByRole('menuitem', { name: '归档' })))
     expect(archive).toHaveBeenCalledWith(expect.objectContaining({ session: 's-1' }))
-    expect(say).toHaveBeenCalledWith('已归档；收起 1 轮，撤回 2 项后台调用')
+    expect(say).toHaveBeenCalledWith('归档时收起了 1 轮，撤回了 2 项后台调用')
     expect(loadList).toHaveBeenCalled()
   })
 })

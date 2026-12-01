@@ -177,15 +177,6 @@
   overflow-wrap: anywhere;
 }
 
-/* Who asks and where: the product's own quiet line under the asker's words (`.decision-scope`). */
-.hitl-who {
-  margin: calc(var(--spacing) * 2) calc(var(--spacing) * 5) 0;
-  color: var(--omne-ink-muted);
-  font-size: var(--omne-text-caption);
-  line-height: var(--omne-leading-reading);
-  overflow-wrap: anywhere;
-}
-
 /* `.decision-facts`: the call under one hairline, the terms in the faintest ink. */
 .fact-list.hitl-facts {
   grid-template-columns: minmax(calc(var(--spacing) * 16), max-content) minmax(0, 1fr);

@@ -528,7 +528,7 @@ function onSendConfirmed(state: State, event: Extract<Event, { kind: 'send-confi
       return same(
         updateInput(open, event.acceptId, {
           status: 'not-committed',
-          notice: { kind: 'refused', text: '已确认：这条消息没有被受理。' },
+          notice: { kind: 'refused', text: '确认过了：这条消息没有发出。' },
         }),
       )
     default:
@@ -615,7 +615,7 @@ function cancelAnswered(state: Open, run: Cancelling, answer: CancelAnswer): Ope
         run: { ...run, unknown: true },
         notice: {
           kind: 'unknown',
-          text: '取消的结果未知。可以按「再确认停止」确认，用的是同一次取消。',
+          text: '不知道停没停下，可以按「再确认停止」再问一次。',
         },
       }
     case 'unavailable':
@@ -701,7 +701,7 @@ function onFrame(state: State, event: Extract<Event, { kind: 'frame' }>): Step {
   return handle(live, event.frame)
 }
 
-const UNREADABLE: Notice = { kind: 'refused', text: '正在生成的内容读不懂，已忽略这一帧。' }
+const UNREADABLE: Notice = { kind: 'refused', text: '回复有一段读不出来，跳过了。' }
 
 function runAfter(run: Run, current: string | null): Run {
   if (current === null) return { kind: 'idle' }
