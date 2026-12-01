@@ -18,6 +18,7 @@
     "schedule",
     "notification",
     "calendar-notification",
+    "schedule-notification",
     "media-storage-sql",
     "media-image",
     "media",

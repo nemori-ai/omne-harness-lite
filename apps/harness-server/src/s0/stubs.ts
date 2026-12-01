@@ -58,6 +58,11 @@ const TABLE: Readonly<Record<string, Entry>> = {
     injects: [],
     phase: 'composition',
   },
+  'schedule-notification': {
+    provides: [],
+    injects: [],
+    phase: 'composition',
+  },
   dispatch: {
     provides: ['dispatching', 'dispatchReconciling'],
     injects: [

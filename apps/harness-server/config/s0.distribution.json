@@ -86,6 +86,11 @@
       "config": {}
     },
     {
+      "id": "schedule-notification",
+      "plugin": "stubPlugin",
+      "config": {}
+    },
+    {
       "id": "media-storage-sql",
       "plugin": "stubPlugin",
       "config": {}

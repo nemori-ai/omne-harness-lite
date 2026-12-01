@@ -115,6 +115,7 @@ describe('serve: the release tree of doubles', () => {
         'schedule:real',
         'notification:real',
         'calendar-notification:real',
+        'schedule-notification:real',
         'media-storage-sql:real',
         'media-image:real',
         'media:real',
@@ -241,7 +242,7 @@ describe('serve: the release tree of doubles', () => {
         outcome: 'ready',
         enabledRows: 136,
         barrierCalls: 1,
-        implementations: { real: 134, 'contract-double': 0, 's0-double': 2 },
+        implementations: { real: 135, 'contract-double': 0, 's0-double': 2 },
       })
       expect(run.of('shutdown-result')[0]).toMatchObject({ overall: 'settled' })
       expect(run.stderr).toEqual(['serve: stop requested: test: startup seen'])
