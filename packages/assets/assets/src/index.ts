@@ -163,3 +163,21 @@ export {
   type PlacedLine,
   type Placement,
 } from './effect.ts'
+export {
+  PORTRAIT_LIMITS,
+  readPortrait,
+  type AssetPortrait,
+  type AssetPortraitOf,
+  type CategoryPortrait,
+  type FootprintMoment,
+  type MeasuredText,
+  type PortraitAnswer,
+  type PortraitBlock,
+  type PortraitBlockOf,
+  type PortraitDraft,
+  type PortraitInline,
+  type PortraitRowOf,
+  type PortraitSectionOf,
+  type PortraitText,
+  type ReferenceState,
+} from './portrait.ts'

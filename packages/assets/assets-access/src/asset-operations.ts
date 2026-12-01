@@ -22,6 +22,8 @@ import {
   type UploadBegin,
   type UploadCommit,
   type CategoryEffect,
+  readPortrait,
+  type AssetPortrait,
 } from '@omne-harness/assets'
 import type { AssetsProtocol, CreationDetail } from '@omne-harness/assets-protocol'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
@@ -40,6 +42,7 @@ type AssetHandlers = Pick<
   | 'describe-category'
   | 'list-assets'
   | 'describe-asset'
+  | 'describe-asset-portrait'
   | 'create-asset'
   | 'begin-asset-upload'
   | 'append-asset-upload'
@@ -395,6 +398,24 @@ async function effectOf(
   }
 }
 
+/** What the category of a held asset draws of it: null when a usable category draws none; undefined when it cannot be told now. */
+async function portraitOf(
+  categories: CategoriesPort | undefined,
+  tenant: string,
+  capability: CapabilityId,
+): Promise<AssetPortrait | null | undefined> {
+  const listing = categories?.describe(capability.category, tenant)
+  if (categories === undefined || listing === undefined || 'unusable' in listing) return undefined
+  const portrait = categories.portraitOf(capability.category, tenant)
+  if (portrait === undefined) return null
+  try {
+    const answer = await portrait.of({ tenant, capability })
+    return answer.kind === 'drawn' ? readPortrait(answer.portrait) : undefined
+  } catch {
+    return undefined
+  }
+}
+
 export function createAssetOperations(input: AssetOperationsInput): AssetHandlers {
   async function acting(
     login: LoginIdentity,
@@ -460,6 +481,18 @@ export function createAssetOperations(input: AssetOperationsInput): AssetHandler
         if (answer.outcome !== 'succeeded') return answer
         const effect = await effectOf(input.categories(), a.tenant, capability)
         return effect === undefined ? answer : { ...answer, body: { ...answer.body, effect } }
+      })
+    },
+    async 'describe-asset-portrait'(call, body) {
+      const a = await acting(call.principal, body.tenant)
+      if ('outcome' in a) return a
+      return withCapability(body.category, body.name, NOT_FOUND, async capability => {
+        const asset = await read(() => a.face.describe({ ...a, capability }))
+        if ('outcome' in asset) return asset
+        const held = described(asset)
+        if (held.outcome !== 'succeeded') return held
+        const portrait = await portraitOf(input.categories(), a.tenant, capability)
+        return portrait === undefined ? UNAVAILABLE : { outcome: 'succeeded', body: { portrait } }
       })
     },
     async 'create-asset'(call, body) {

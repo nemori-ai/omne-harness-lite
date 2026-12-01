@@ -341,6 +341,83 @@ const publishOutcomes = {
 } as const
 
 const assetRead = { identity: 'login', effect: 'read', limit: 'small' } as const
+
+const referenceState = oneOf(
+  object({ kind: { rule: literal('held', 'disabled', 'absent', 'unknown') } }),
+  object({ kind: { rule: literal('not-in-effect') }, says: { rule: anyText } }),
+)
+const portraitInline = oneOf(
+  object({ kind: { rule: literal('text', 'code', 'caution') }, text: { rule: anyText } }),
+  object({
+    kind: { rule: literal('asset') },
+    category: { rule: anyText },
+    name: { rule: anyText },
+    state: { rule: referenceState },
+  }),
+  object({ kind: { rule: literal('setting') }, item: { rule: anyText }, text: { rule: anyText } }),
+)
+const inlines = array(portraitInline)
+const measuredText = object({
+  name: { rule: anyText },
+  text: { rule: anyText },
+  bytes: { rule: count },
+  shown: { rule: count },
+})
+const sized = (name: 'name' | 'path') =>
+  array(object({ [name]: { rule: anyText }, bytes: { rule: count } }))
+/** The blocks a row's detail holds; their own rows open no further. */
+const leafBlocks = [
+  object({
+    kind: { rule: literal('facts') },
+    facts: { rule: array(object({ name: { rule: anyText }, value: { rule: inlines } })) },
+  }),
+  object({ kind: { rule: literal('share') }, parts: { rule: sized('name') } }),
+  object({
+    kind: { rule: literal('bars') },
+    bars: { rule: array(object({ label: { rule: inlines }, bytes: { rule: count } })) },
+  }),
+  object({ kind: { rule: literal('document', 'code') }, text: { rule: measuredText } }),
+  object({ kind: { rule: literal('tree') }, entries: { rule: sized('path') } }),
+  object({
+    kind: { rule: literal('footprint') },
+    moment: { rule: literal('every-round', 'discovery', 'read', 'use', 'error', 'named') },
+    what: { rule: anyText },
+    texts: { rule: array(measuredText) },
+  }),
+  object({ kind: { rule: literal('note') }, text: { rule: anyText } }),
+  object({ kind: { rule: literal('gap') }, says: { rule: anyText } }),
+] as const
+const cells = { cells: { rule: array(inlines) } } as const
+const closed = { kind: 'array', item: oneOf(...leafBlocks), max: 0 } as const
+const innerBlock = oneOf(
+  ...leafBlocks,
+  object({
+    kind: { rule: literal('rows') },
+    columns: { rule: array(anyText) },
+    rows: { rule: array(object({ ...cells, detail: { rule: closed } })) },
+  }),
+)
+const portraitBlock = oneOf(
+  ...leafBlocks,
+  object({
+    kind: { rule: literal('rows') },
+    columns: { rule: array(anyText) },
+    rows: { rule: array(object({ ...cells, detail: { rule: array(innerBlock) } })) },
+  }),
+)
+const assetPortrait = object({
+  lead: { rule: nullable(object({ caption: { rule: anyText }, text: { rule: measuredText } })) },
+  standing: { rule: inlines },
+  sections: {
+    rule: array(
+      object({
+        id: { rule: anyText },
+        title: { rule: anyText },
+        blocks: { rule: array(portraitBlock) },
+      }),
+    ),
+  },
+})
 const assetWrite = { identity: 'login', effect: 'commit', limit: 'small' } as const
 
 export type SettingView = RuleValue<typeof settingView>
@@ -351,6 +428,7 @@ export type AssetRowView = RuleValue<typeof assetRow>
 export type AssetContentView = RuleValue<typeof assetContent>
 export type AssetStandingView = RuleValue<typeof standing>
 export type AssetRequest = RuleValue<typeof assetRequest>
+export type AssetPortraitView = RuleValue<typeof assetPortrait>
 
 export const assetsProtocol = defineProtocol({
   name: 'assets',
@@ -496,6 +574,15 @@ export const assetsProtocol = defineProtocol({
             effect: { rule: assetEffect, optional: true, since: 2 },
           }),
         ),
+        'not-found': empty,
+      },
+    },
+    'describe-asset-portrait': {
+      ...assetRead,
+      since: 9,
+      body: ruleCodec(object({ ...ofTenant, ...capability })),
+      outcomes: {
+        succeeded: ruleCodec(object({ portrait: { rule: nullable(assetPortrait) } })),
         'not-found': empty,
       },
     },
