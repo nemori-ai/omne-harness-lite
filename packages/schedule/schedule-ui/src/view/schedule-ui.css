@@ -106,8 +106,16 @@
 .schedule-feature-actions {
   display: flex;
   flex-wrap: wrap;
+  justify-content: flex-end;
   gap: var(--spacing);
   align-items: center;
+  max-width: calc(var(--spacing) * 72);
+}
+.schedule-feature-actions button {
+  white-space: nowrap;
+}
+.schedule-feature-actions .omne-inline-confirm {
+  justify-content: flex-end;
 }
 .schedule-feature-form {
   display: grid;
