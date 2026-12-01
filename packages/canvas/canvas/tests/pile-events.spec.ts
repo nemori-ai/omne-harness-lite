@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createMemoryStore, tenantOf } from '@omne-harness/canvas/testing'
 import type { CanvasPileChanges, PileEvent, PileToldAnswer } from '@omne-harness/canvas-contract'
-import { createPileDrain } from '@omne-harness/canvas'
+import { createPileDrain, pileHappenings } from '@omne-harness/canvas'
 import { kind, media, world } from './fixture.ts'
 
 const TENANT = tenantOf('tenant-1')
@@ -171,5 +171,47 @@ describe('telling the kept events outside', () => {
     await later.canvas.drain(TENANT)
     expect(outside.heard).toEqual([2, 3])
     expect(store.facts(TENANT).pileEvents(100)).toEqual([])
+  })
+})
+
+describe('pileHappenings on the facts of one write', () => {
+  const pile = (id: string, x = 0, y = 0) => [id, { id, name: 'P', at: { x, y } }] as const
+  const piles = (...entries: Array<readonly [string, unknown]>) => new Map(entries) as never
+  const inPile = (id: string, pile: string | null) =>
+    [id, pile === null ? { state: 'off' } : { state: 'on', pile }] as const
+  const items = (...entries: Array<readonly [string, unknown]>) => new Map(entries) as never
+
+  it('tells a move along one axis only as moved', () => {
+    const none = items()
+    expect(pileHappenings(piles(pile('p', 0, 0)), piles(pile('p', 5, 0)), none, none)).toEqual([
+      ['p', 'moved', 'P'],
+    ])
+    expect(pileHappenings(piles(pile('p', 0, 0)), piles(pile('p', 0, 5)), none, none)).toEqual([
+      ['p', 'moved', 'P'],
+    ])
+    expect(pileHappenings(piles(pile('p', 1, 1)), piles(pile('p', 1, 1)), none, none)).toEqual([])
+  })
+
+  it('tells an item that came into a pile from nowhere, or went to nowhere, as entered and left', () => {
+    const same = piles(pile('p'))
+    expect(pileHappenings(same, same, items(), items(inPile('i', 'p')))).toEqual([
+      ['p', 'entered', 'P'],
+    ])
+    expect(pileHappenings(same, same, items(inPile('i', 'p')), items())).toEqual([
+      ['p', 'left', 'P'],
+    ])
+    expect(pileHappenings(same, same, items(inPile('i', 'p')), items(inPile('i', null)))).toEqual([
+      ['p', 'left', 'P'],
+    ])
+  })
+
+  it('sees the piles of both sides, the ones before only and after only, sorted', () => {
+    const none = items()
+    expect(
+      pileHappenings(piles(pile('c'), pile('b')), piles(pile('a'), pile('b')), none, none),
+    ).toEqual([
+      ['a', 'piled', 'P'],
+      ['c', 'scattered', 'P'],
+    ])
   })
 })
