@@ -13,12 +13,14 @@ import {
   type SourceName,
   type Term,
 } from './values.ts'
+import { sameFilter, type Filter } from './filter.ts'
 
 export type SubscriptionKey = Readonly<{
   recipient: RecipientRef
   source: SourceName
   type: EventTypeName
   scope: Scope
+  filter?: Filter
 }>
 
 export type Subscription = SubscriptionKey &
@@ -72,7 +74,8 @@ export function sameSubscriptionKey(a: SubscriptionKey, b: SubscriptionKey): boo
     sameRecipient(a.recipient, b.recipient) &&
     a.source === b.source &&
     a.type === b.type &&
-    sameScope(a.scope, b.scope)
+    sameScope(a.scope, b.scope) &&
+    sameFilter(a.filter, b.filter)
   )
 }
 

@@ -1,4 +1,5 @@
 import type { DeliveryResult, DeliveryUnit } from './delivery-model.ts'
+import type { AttributeDeclaration } from './filter.ts'
 import type { SourcePull } from './pull.ts'
 import type {
   ChannelName,
@@ -30,6 +31,7 @@ export type EventTypeDeclaration = Readonly<{
   nameable: readonly RecipientKind[]
   defaults: Readonly<Record<RecipientKind, Level>>
   external: boolean
+  attributes?: readonly AttributeDeclaration[]
 }>
 
 export type SourceDeclaration = Readonly<{

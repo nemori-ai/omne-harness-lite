@@ -1,9 +1,11 @@
+import type { Filter } from './filter.ts'
 import { isLive, type Subscription } from './model.ts'
 import type { EventTypeName, Instant, SourceName, TenantId } from './values.ts'
 
 /** Which event types of one source some recipient asks for now, and when that may change with no write. */
 export type Demand = Readonly<{
   wanted: readonly EventTypeName[]
+  sourceSide?: readonly SourceSide[]
   /** The earliest end of a term among the subscriptions counted; null when none of them ends by its term. */
   changesAt: Instant | null
 }>
@@ -30,3 +32,9 @@ export interface NotificationDemand {
     types: readonly EventTypeName[],
   ): Promise<Demand | 'unavailable'>
 }
+
+export type SourceSide = Readonly<{
+  type: EventTypeName
+  unfiltered: boolean
+  filters: readonly Filter[]
+}>
