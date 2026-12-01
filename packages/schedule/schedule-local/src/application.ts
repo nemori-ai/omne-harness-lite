@@ -116,6 +116,8 @@ function waking(commands: ScheduleCommands, wake: () => void): ScheduleCommands 
     ...commands,
     create: (context, input) => told(commands.create(context, input)),
     execute: (context, input) => told(commands.execute(context, input)),
+    subscribe: (context, input) => told(commands.subscribe(context, input)),
+    changeSubscription: (context, input) => told(commands.changeSubscription(context, input)),
   }
 }
 
@@ -134,6 +136,10 @@ function bindLifetime(
       execute: (context, input) => lifetime.run(() => commands.execute(context, input), rejected),
       queryOperation: (context, input) =>
         lifetime.run(() => commands.queryOperation(context, input), failed),
+      subscribe: (context, input) =>
+        lifetime.run(() => commands.subscribe(context, input), rejected),
+      changeSubscription: (context, input) =>
+        lifetime.run(() => commands.changeSubscription(context, input), rejected),
     },
     queries: {
       list: (context, input) => lifetime.run(() => queries.list(context, input), failed),
@@ -143,6 +149,7 @@ function bindLifetime(
         lifetime.run(() => queries.executions(context, input), failed),
       agenda: (context, input) => lifetime.run(() => queries.agenda(context, input), failed),
       preview: (context, input) => lifetime.run(() => queries.preview(context, input), failed),
+      features: (context, input) => lifetime.run(() => queries.features(context, input), failed),
     },
     ...(jobs === undefined
       ? {}

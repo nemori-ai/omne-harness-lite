@@ -11,6 +11,7 @@ import type { ScheduleRecord } from '../management/types.ts'
 import { decideAdmission, type AdmissionFacts } from './admission.ts'
 import { classifyMissed, missCause, type MissCause } from './classify.ts'
 import { admissionRefs } from './refs.ts'
+import { dueOf } from '../features/stagger.ts'
 import type {
   DispatchCommand,
   DispatchPending,
@@ -67,13 +68,13 @@ const before = (at: ScheduleInstant) => iso(Date.parse(at) - 1)
 const later = (left: ScheduleInstant | null, right: ScheduleInstant) =>
   left !== null && left > right ? left : right
 
-/** A reminder is first accepted in [W, deadline): W plus five minutes, or the next valid slot if that is sooner. */
+/** A reminder is first accepted in [W, deadline): W, when the slot is due, plus five minutes, or the next due slot if that is sooner. */
 export function reminderDeadline(
   slot: ScheduleCandidate,
   next: ScheduleCandidate | null,
 ): ScheduleInstant {
-  const window = iso(Date.parse(slot.scheduledAt) + REMINDER_WINDOW_MS)
-  return next !== null && next.scheduledAt < window ? next.scheduledAt : window
+  const window = iso(Date.parse(dueOf(slot)) + REMINDER_WINDOW_MS)
+  return next !== null && dueOf(next) < window ? dueOf(next) : window
 }
 
 async function nextAfter(

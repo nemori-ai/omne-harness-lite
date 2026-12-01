@@ -2,6 +2,7 @@ import { z } from 'zod'
 import {
   admissionRefs,
   decideAdmission,
+  dueOf,
   shownNext,
   type AdmissionFacts,
   type DispatchState,
@@ -28,6 +29,9 @@ export function readState(
   return row === undefined ? null : dispatchStateSchema.parse(JSON.parse(z.string().parse(row[0])))
 }
 
+const dueAtOf = (slot: DispatchState['next'] | undefined) =>
+  slot === undefined || slot === null ? null : dueOf(slot)
+
 export function saveState(
   port: ParticipantPort,
   owner: ScheduleOwner,
@@ -42,7 +46,7 @@ export function saveState(
       canonical(owner),
       scheduleId,
       value.revision,
-      value.selected[0]?.scheduledAt ?? value.next?.scheduledAt ?? null,
+      dueAtOf(value.selected[0] ?? value.next),
       canonical(value),
     ],
   )

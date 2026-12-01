@@ -3,6 +3,7 @@ import { z } from 'zod'
 import {
   ScheduleListPageSchema,
   ScheduleRevisionsPageSchema,
+  ScheduleViewSchema,
 } from '@omne-harness/schedule-contract'
 import type { ReadResult, ScheduleManagementStore } from '@omne-harness/schedule'
 import type { SqlStorage, StorageScope } from '@omne-harness/sql-contract'
@@ -86,5 +87,7 @@ export function managementStore(
     listSchedules: input => read({ ...input, kind: 'list', scope }, ScheduleListPageSchema),
     readRevisions: input =>
       read({ ...input, kind: 'revisions', scope }, ScheduleRevisionsPageSchema),
+    readSubscribed: input =>
+      read({ ...input, kind: 'subscribed', scope }, z.array(ScheduleViewSchema)),
   }
 }

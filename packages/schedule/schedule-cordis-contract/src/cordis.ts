@@ -31,6 +31,8 @@ export abstract class ScheduleCommandsService extends Service implements Schedul
   abstract readonly create: ScheduleCommands['create']
   abstract readonly execute: ScheduleCommands['execute']
   abstract readonly queryOperation: ScheduleCommands['queryOperation']
+  abstract readonly subscribe: ScheduleCommands['subscribe']
+  abstract readonly changeSubscription: ScheduleCommands['changeSubscription']
 }
 export const scheduleCommandsKey = ScheduleCommandsService.provide
 
@@ -48,6 +50,7 @@ export abstract class ScheduleQueriesService extends Service implements Schedule
   abstract readonly executions: ScheduleQueries['executions']
   abstract readonly agenda: ScheduleQueries['agenda']
   abstract readonly preview: ScheduleQueries['preview']
+  abstract readonly features: ScheduleQueries['features']
 }
 export const scheduleQueriesKey = ScheduleQueriesService.provide
 

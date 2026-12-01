@@ -67,13 +67,16 @@ export type DispatchWorldOptions = Readonly<{
   agent?: ScheduleJobExecutor
   /** The application runs its own dispatcher, as the release does: started with it, woken by its commands. */
   watching?: boolean
+  /** The system features owners can subscribe to; absent: none. */
+  features?: NonNullable<Parameters<typeof openWorld>[0]>['features']
 }>
 
 /** Real SQLite, real prediction, a simulated time the test moves, and a dispatcher whose rounds the test calls. */
 export async function dispatchWorld(options: DispatchWorldOptions = {}) {
-  const world = await openWorld(
-    options.root === undefined ? {} : { root: options.root, configure: false },
-  )
+  const world = await openWorld({
+    ...(options.root === undefined ? {} : { root: options.root, configure: false }),
+    ...(options.features === undefined ? {} : { features: options.features }),
+  })
   const time = simulatedTime({ wall: options.wall ?? START + 10_000 })
   const local = localOptions(world)
   const worker = createScheduleCalculationWorker({ maxConcurrent: 1, maxQueued: 4 })

@@ -7,7 +7,12 @@ import {
   type ScheduleSubscription,
 } from '@omne-harness/schedule-contract'
 import { describe, expect, it } from 'vitest'
-import { decideSubscribe, decideSubscriptionChange, staggerOffsetMs } from '../../src/index.ts'
+import {
+  decideSubscribe,
+  decideSubscriptionChange,
+  plannedSubscription,
+  staggerOffsetMs,
+} from '../../src/index.ts'
 import { definition, record } from '../management/fixtures.ts'
 
 const info = ScheduleFeatureInfoSchema.parse({
@@ -57,7 +62,7 @@ const subscribe = (
 const outcome = (decision: ReturnType<typeof decideSubscribe>) =>
   decision.kind === 'refused'
     ? decision.code
-    : { definition: decision.definition, subscription: decision.subscription(id) }
+    : { definition: decision.plan.definition, subscription: plannedSubscription(decision.plan, id) }
 const withBody = (body: string) => ({
   ...definition,
   label: 'Daily tea',
@@ -66,10 +71,10 @@ const withBody = (body: string) => ({
 
 describe('subscribe', () => {
   it('refuses a feature not on the point', () => {
-    expect(outcome(subscribe('absent'))).toEqual('unknown-feature')
+    expect(outcome(subscribe('absent'))).toEqual('unknown_feature')
   })
   it('refuses a feature the owner cannot control', () => {
-    expect(outcome(subscribe({ controllable: false }))).toEqual('not-controllable')
+    expect(outcome(subscribe({ controllable: false }))).toEqual('not_controllable')
   })
   it('makes the definition from the template, with defaults and a stored offset', () => {
     const offset = staggerOffsetMs({
@@ -93,7 +98,7 @@ describe('subscribe', () => {
     expect([
       outcome(subscribe({}, { colour: 'red' })),
       outcome(subscribe({}, { loud: 'yes' })),
-    ]).toEqual(['invalid-parameters', 'invalid-parameters'])
+    ]).toEqual(['invalid_parameters', 'invalid_parameters'])
   })
   it('refuses a second live subscription, and takes a new one after the first ended', () => {
     const live = (['active', 'paused', 'draft'] as const).map(control =>
@@ -104,18 +109,18 @@ describe('subscribe', () => {
       return decision.kind
     })
     expect({ live, ended }).toEqual({
-      live: ['already-subscribed', 'already-subscribed', 'already-subscribed'],
+      live: ['already_subscribed', 'already_subscribed', 'already_subscribed'],
       ended: ['ready', 'ready', 'ready', 'ready'],
     })
   })
-  it('answers feature-unavailable when the template throws or answers out of shape', () => {
+  it('answers feature_unavailable when the template throws or answers out of shape', () => {
     const throws = subscribe({
       template: () => {
         throw new Error('broken')
       },
     })
     const bad = subscribe({ template: () => ({ ...rest, limits: { eligibleLimit: 5 } }) as never })
-    expect([outcome(throws), outcome(bad)]).toEqual(['feature-unavailable', 'feature-unavailable'])
+    expect([outcome(throws), outcome(bad)]).toEqual(['feature_unavailable', 'feature_unavailable'])
   })
 })
 
@@ -144,10 +149,10 @@ describe('change a subscription', () => {
       },
     })
   })
-  it('answers feature-unavailable when the version it was made with is gone, and changes nothing', () => {
+  it('answers feature_unavailable when the version it was made with is gone, and changes nothing', () => {
     expect([change(subscribed(), 'absent'), change(subscribed(), { version: 3 })]).toEqual([
-      'feature-unavailable',
-      'feature-unavailable',
+      'feature_unavailable',
+      'feature_unavailable',
     ])
   })
   it('refuses a subscription that ended, a schedule that is none, and parameters out of kind', () => {
@@ -155,6 +160,6 @@ describe('change a subscription', () => {
       change(subscribed('stopped')),
       change(record().view),
       change(subscribed(), {}, { loud: 1 }),
-    ]).toEqual(['invalid_transition', 'invalid_input', 'invalid-parameters'])
+    ]).toEqual(['invalid_transition', 'invalid_input', 'invalid_parameters'])
   })
 })

@@ -21,7 +21,13 @@ const FEATURE_EXAMPLE = [
   '    name: "notes.weekly-review", version: 1, title: "Weekly review", description: "Reviews the week",',
   '    controllable: true, staggerWindowMs: 600000, policyVersion: "1",',
   '    parameters: { hour: { kind: "number", title: "Hour", default: 9 } },',
-  '    template: params => ({ recurrence: { kind: "cron", ... }, limits, binding, calendarOverlay: null, purpose }),',
+  '    template: params => ({',
+  '      recurrence: { kind: "cron", expression: `0 ${params.hour} * * 1`, begin: "2027-01-04T00:00:00", until: null },',
+  '      limits: { eligibleLimit: null, jobLimit: null, excludeDates: [] },',
+  '      binding: { kind: "explicit", timezone: "UTC", calendar: null },',
+  '      calendarOverlay: null,',
+  '      purpose: { kind: "reminder", content: { title: null, body: "Review the week" }, admissionPolicy: "reminder-window-v1", overlap: "parallel" },',
+  '    }),',
   '  }',
   '}',
 ].join('\n')
@@ -51,7 +57,7 @@ const featuresContract: Contract = Object.freeze({
   resolve: 'conflict',
   binding: 'run',
   onError:
-    'a template that throws or answers no definition makes subscribing answer feature-unavailable; a name with two features is absent, and so is an item that is no feature or whose name is not its key',
+    'a template that throws or answers no definition makes subscribing answer feature_unavailable; a name with two features is absent, and so is an item that is no feature or whose name is not its key',
   version: 1,
   revision: 1,
   keys: 'public',

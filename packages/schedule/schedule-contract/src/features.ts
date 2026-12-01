@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { ScheduleRefSchema as ref, ScheduleLabelSchema, ScheduleReasonSchema } from './values.ts'
-import type { ScheduleDefinition } from './definition.ts'
+import { ScheduleDefinitionSchema, type ScheduleDefinition } from './definition.ts'
 
 export const ScheduleFeatureValueSchema = z.union([z.string(), z.number().finite(), z.boolean()])
 export const ScheduleFeatureParametersSchema = z.record(ref, ScheduleFeatureValueSchema)
@@ -36,6 +36,14 @@ export const ScheduleSubscriptionSchema = z.strictObject({
   staggerOffsetMs: z.int().nonnegative(),
   policyVersion: ref,
 })
+/** What subscribing or changing parameters will write: the definition and the subscription; the offset is null until the schedule has its identity. */
+export const ScheduleSubscriptionPlanSchema = z.strictObject({
+  definition: ScheduleDefinitionSchema,
+  subscription: ScheduleSubscriptionSchema.extend({
+    staggerOffsetMs: z.int().nonnegative().nullable(),
+  }),
+  staggerWindowMs: z.int().nonnegative(),
+})
 export const ScheduleFeatureCatalogSchema = z.strictObject({
   features: z.array(ScheduleFeatureInfoSchema),
 })
@@ -45,3 +53,4 @@ export type ScheduleFeatureParameter = z.infer<typeof ScheduleFeatureParameterSc
 export type ScheduleFeatureInfo = z.infer<typeof ScheduleFeatureInfoSchema>
 export type ScheduleSubscription = z.infer<typeof ScheduleSubscriptionSchema>
 export type ScheduleFeatureCatalog = z.infer<typeof ScheduleFeatureCatalogSchema>
+export type ScheduleSubscriptionPlan = z.infer<typeof ScheduleSubscriptionPlanSchema>

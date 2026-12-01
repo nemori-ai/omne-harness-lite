@@ -13,6 +13,7 @@ import {
   type ScheduleQueries,
 } from '@omne-harness/schedule-contract'
 import {
+  putScheduleFeatures,
   ScheduleCommandsService,
   ScheduleQueriesService,
   scheduleCommandsKey,
@@ -62,6 +63,7 @@ import { createScheduleAuthorizers } from './authorizer.ts'
 import {
   createCarriers,
   executorOf,
+  featureSource,
   missingCarriers,
   programExecutorOf,
   type Carriers,
@@ -183,6 +185,7 @@ async function openTenantApplication(
   if (owner === undefined) return undefined
   const calendar = ctx.get(calendarQueryKey) as CalendarQueries
   const authorizers = createScheduleAuthorizers({ origin: liveCallOrigin(ctx), now: nowOf(ctx) })
+  const features = featureSource(ctx)
   return createScheduleLocalApplication({
     sql: {
       storage,
@@ -232,9 +235,11 @@ async function openTenantApplication(
       },
       clock: { now: nowOf(ctx) },
       ids: { schedule: () => ScheduleIdSchema.parse(randomUUID()) },
+      features,
     },
     query: {
       authorizer: authorizers.read,
+      features,
       limits: {
         timeoutMs: 10_000,
         maxDependencyCalls: 1000,
@@ -320,6 +325,8 @@ class Commands extends ScheduleCommandsService {
   readonly create: ScheduleCommands['create']
   readonly execute: ScheduleCommands['execute']
   readonly queryOperation: ScheduleCommands['queryOperation']
+  readonly subscribe: ScheduleCommands['subscribe']
+  readonly changeSubscription: ScheduleCommands['changeSubscription']
   constructor(ctx: Context, host: Host) {
     super(ctx)
     const via =
@@ -348,6 +355,8 @@ class Commands extends ScheduleCommandsService {
     this.create = via((a, c, i) => a.commands.create(c, i), rejected)
     this.execute = via((a, c, i) => a.commands.execute(c, i), rejected)
     this.queryOperation = via((a, c, i) => a.commands.queryOperation(c, i), failed)
+    this.subscribe = via((a, c, i) => a.commands.subscribe(c, i), rejected)
+    this.changeSubscription = via((a, c, i) => a.commands.changeSubscription(c, i), rejected)
   }
 }
 
@@ -358,6 +367,7 @@ class Queries extends ScheduleQueriesService {
   readonly executions: ScheduleQueries['executions']
   readonly agenda: ScheduleQueries['agenda']
   readonly preview: ScheduleQueries['preview']
+  readonly features: ScheduleQueries['features']
   constructor(ctx: Context, host: Host) {
     super(ctx)
     const via =
@@ -376,6 +386,7 @@ class Queries extends ScheduleQueriesService {
     this.executions = via((q, c, i) => q.executions(c, i))
     this.agenda = via((q, c, i) => q.agenda(c, i))
     this.preview = via((q, c, i) => q.preview(c, i))
+    this.features = via((q, c, i) => q.features(c, i))
   }
 }
 
@@ -437,6 +448,7 @@ export const scheduleRow = defineRow({
   async body(ctx, raw) {
     const carriers = createCarriers(ctx)
     carriers.executors.register('program', programExecutorOf(carriers))
+    putScheduleFeatures(ctx, [])
     const host = createTenantHost(ctx, scheduleRowConfig.parse(raw ?? {}), carriers)
     new Commands(ctx, host)
     new Queries(ctx, host)

@@ -116,7 +116,7 @@ function read(input: RepositoryRequest, port: ReadPort) {
       ? readHistoryRequest(port, input)
       : { kind: 'absent' }
   const owner =
-    input.kind === 'schedule'
+    input.kind === 'schedule' || input.kind === 'subscribed'
       ? input.owner
       : input.kind === 'operation'
         ? input.recovery.owner
@@ -128,6 +128,17 @@ function read(input: RepositoryRequest, port: ReadPort) {
       return value === null
         ? { kind: 'absent' }
         : { kind: 'ok', value: { observationRevision: observation(port, owner), value } }
+    }
+    case 'subscribed': {
+      const needle = `"subscription":${canonical({ feature: input.feature }).slice(0, -1)}`
+      const rows = port.execute(
+        "SELECT record FROM sc_schedules WHERE owner = ? AND control IN ('draft', 'active', 'paused') AND instr(record, ?) > 0 ORDER BY schedule_id LIMIT 100",
+        [canonical(input.owner), needle],
+      ).rows
+      const views = rows
+        .map(row => recordSchema.parse(JSON.parse(z.string().parse(row[0]))).view)
+        .filter(view => view.subscription?.feature === input.feature)
+      return { kind: 'ok', value: views }
     }
     case 'get':
       return get(input, port)

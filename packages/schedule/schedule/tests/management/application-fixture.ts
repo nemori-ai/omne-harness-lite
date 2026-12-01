@@ -25,6 +25,7 @@ export function protocolFixture(
   const receipts = new Map<string, { fingerprint: string; view: ScheduleOperationView }>()
   const calls: string[] = []
   const dependency: ScheduleManagementDependencies = {
+    features: { lookup: () => 'absent', list: () => [] },
     ...extra,
     clock: {
       now: vi.fn(() => {
@@ -74,6 +75,9 @@ export function protocolFixture(
       readRevisions: vi.fn<ScheduleManagementDependencies['store']['readRevisions']>(async () => ({
         kind: 'absent',
       })),
+      readSubscribed: vi.fn<ScheduleManagementDependencies['store']['readSubscribed']>(
+        async () => ({ kind: 'ok', value: [] }),
+      ),
     },
     definitions: {
       resolve: vi.fn<ScheduleManagementDependencies['definitions']['resolve']>(async input => {
