@@ -10,7 +10,8 @@ import type { HeldRefs } from './kept-adoption.ts'
 
 export const mcpMemberLookKey = 'mcpMemberLook'
 
-/** An endpoint as the DRB kind `mcp.endpoint` asks it: held, listed, open to programs, now. */
+/** @owner apps/harness-server/src/rows/mcp
+ * An endpoint as the DRB kind `mcp.endpoint` asks it: held, listed, open to programs, now. */
 export class McpMemberLookService extends Service {
   readonly look: McpMemberPorts['look']
   constructor(ctx: Context, look: McpMemberPorts['look']) {
