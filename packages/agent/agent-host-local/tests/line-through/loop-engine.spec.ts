@@ -191,7 +191,7 @@ describe('a session that chose a loop', () => {
       const other = JSON.stringify({ path: 'LICENSE' })
       seen.push({
         kinds: record.entries.map(entry => entry.kind),
-        definition: input.definition,
+        definition: record.definition,
         asked: await qualifier.qualify(input),
         other: await qualifier.qualify({ ...input, effectiveArguments: other }),
       })

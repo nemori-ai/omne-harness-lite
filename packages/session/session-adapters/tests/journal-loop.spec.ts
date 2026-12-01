@@ -101,6 +101,7 @@ describe('a loop execution in the Session log', () => {
     const loaded = await read(s)
     expect(loaded.entries).toEqual([{ kind: 'adopted', adoption: LOOP_ADOPTION }])
     expect(loaded.revision).toBe(s.opened.receipt.revision)
+    expect(loaded.definition).toEqual(s.input.runtime.definition)
     expect(loaded.executionAttachment).toEqual(s.opened.authority)
     expect(loaded.history.revision).toBe(loaded.revision)
     expect(await s.view.journal.load(at(s))).toMatchObject({
