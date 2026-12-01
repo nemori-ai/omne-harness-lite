@@ -149,7 +149,7 @@ describe('the DRBs whose settle is not finished', () => {
     ])
   })
 
-  it('a deleted DRB is named by its identity and its members by theirs; a retry keeps them, saying the member is gone', async () => {
+  it('a deleted DRB is named by its identity and its members by the roles the pending carries; a retry settles them by the ref it carries, and then none is left', async () => {
     const it = flaky()
     const w = world(['/hidden'], { kinds: { flaky: it.kind } })
     const id = await w.make('Spring', [['mail', { kind: 'flaky', identity: 'x' }]])
@@ -157,23 +157,40 @@ describe('the DRBs whose settle is not finished', () => {
     valueOf(await w.services.close.delete(ASKER, PERSON, id, basis))
     const read = await w.store.allPending(TENANT)
     const since = read.kind === 'read' ? read.value[0]?.since : undefined
+    const kept = { drb: id, member: 'm1', event: 'delete' }
+    const before = await w.services.close.unsettled(ASKER)
+    const stuck = await w.services.close.retry(ASKER, PERSON)
+    it.state.stuck = false
+    const settled = await w.services.close.retry(ASKER, PERSON)
+    expect([before, stuck, settled, await w.services.close.unsettled(ASKER)]).toEqual([
+      { kind: 'done', value: [{ drb: id, title: id, roles: ['mail'], since }] },
+      { kind: 'done', value: { settled: [], left: [{ ...kept, reason: 'busy 2' }] } },
+      { kind: 'done', value: { settled: [kept], left: [] } },
+      { kind: 'done', value: [] },
+    ])
+  })
+
+  it('a pending kept before it carried its member is found in the definition as before', async () => {
+    const { w, id, flaky } = await released()
+    const read = await w.store.allPending(TENANT)
+    const old = (read.kind === 'read' ? read.value : []).map(
+      ({ ref: _r, role: _o, ...rest }) => rest,
+    )
+    for (const pending of old) await w.store.pending(TENANT, { kind: 'put', pending })
+    flaky.stuck = false
     expect([
       await w.services.close.unsettled(ASKER),
       await w.services.close.retry(ASKER, PERSON),
     ]).toEqual([
-      { kind: 'done', value: [{ drb: id, title: id, roles: ['m1'], since }] },
+      {
+        kind: 'done',
+        value: [{ drb: id, title: 'Spring', roles: ['mail', 'odd'], since: old[0]?.since }],
+      },
       {
         kind: 'done',
         value: {
-          settled: [],
-          left: [
-            {
-              drb: id,
-              member: 'm1',
-              event: 'delete',
-              reason: 'its member is not in the DRB any more',
-            },
-          ],
+          settled: [keyOf(id, 'm1')],
+          left: [{ ...keyOf(id, 'm2'), reason: 'its kind did not answer' }],
         },
       },
     ])
