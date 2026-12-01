@@ -91,4 +91,6 @@ export class StatementTally {
 
 let shared: StatementTally | null = null
 
-export const workerTally = (): StatementTally => (shared ??= new StatementTally())
+export function workerTally(): StatementTally {
+  return (shared ??= new StatementTally())
+}
