@@ -102,7 +102,7 @@ describe('subscribe', () => {
   })
   it('refuses a second live subscription, and takes a new one after the first ended', () => {
     const live = (['active', 'paused', 'draft'] as const).map(control =>
-      outcome(subscribe({}, {}, [subscribed(control)])),
+      outcome(subscribe({}, {}, [record().view, subscribed(control)])),
     )
     const ended = (['stopped', 'exhausted', 'discarded', 'superseded'] as const).map(control => {
       const decision = subscribe({}, {}, [subscribed(control)])

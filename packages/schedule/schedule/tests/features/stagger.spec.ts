@@ -1,6 +1,6 @@
 import { ScheduleCandidateSchema } from '@omne-harness/schedule-contract'
 import { describe, expect, it } from 'vitest'
-import { candidateDueAt, staggerOffsetMs } from '../../src/index.ts'
+import { candidateDueAt, missedBefore, staggerOffsetMs, withDueAt } from '../../src/index.ts'
 import { observation, definition } from '../management/fixtures.ts'
 
 const uuid = (n: number) => `00000000-0000-4000-8000-${n.toString(16).padStart(12, '0')}`
@@ -50,5 +50,22 @@ describe('due time', () => {
       '2026-11-05T09:00:01.500Z',
       next.scheduledAt,
     ])
+  })
+  it('a subscription with an offset gives a candidate its due time; none, or an offset of zero, leaves it as it is', () => {
+    const next = ScheduleCandidateSchema.parse(observation(definition, 1).next)
+    const kept = { feature: 'f', featureVersion: 1, parameters: {}, policyVersion: 'p1' }
+    expect([
+      withDueAt(next, { ...kept, staggerOffsetMs: 1500 }).dueAt,
+      withDueAt(next, { ...kept, staggerOffsetMs: 0 }),
+      withDueAt(next, null),
+    ]).toEqual(['2026-11-05T09:00:01.500Z', next, next])
+  })
+  it('the original times missed until a watch start are those due before it: the start less the offset', () => {
+    const next = ScheduleCandidateSchema.parse(observation(definition, 1).next)
+    const late = { ...next, dueAt: candidateDueAt(next, 1500) }
+    expect([
+      missedBefore('2026-11-05T09:00:10.000Z', late),
+      missedBefore('2026-11-05T09:00:10.000Z', next),
+    ]).toEqual(['2026-11-05T09:00:08.500Z', '2026-11-05T09:00:10.000Z'])
   })
 })
