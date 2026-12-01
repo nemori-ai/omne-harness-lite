@@ -42,9 +42,10 @@ function sessionOf(session: Json, defaults: ScheduleSessionDefaults): Json | Sto
       : { ...session, sessionRef: defaults.current }
   }
   if (NEW_SESSION.every(name => name in session)) return session
-  return defaults.forNew === null
-    ? { kind: 'basis-unavailable' }
-    : { ...defaults.forNew, ...session }
+  if (defaults.forNew === null) return { kind: 'basis-unavailable' }
+  // A session that selects a DRB takes no workspace from the caller's place.
+  const { workspace, ...taken } = defaults.forNew
+  return { ...taken, workspace: 'drbRef' in session ? null : workspace, ...session }
 }
 
 /** Agent work as its caller wrote it, with what the caller's place fills in. It reads raw data before the schema does: what it does not know it leaves as it is. */

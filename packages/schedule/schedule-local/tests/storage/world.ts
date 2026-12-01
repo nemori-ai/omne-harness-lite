@@ -132,7 +132,10 @@ export async function openWorld(
   const storage = options.wrap?.(created.storage) ?? created.storage
   const guards: ScheduleManagementSqlGuards = {
     participant: GUARD,
-    command: requirement => ({ participant: GUARD, facts: { requirement } }),
+    command: requirement => ({
+      participant: GUARD,
+      facts: { requirement: JSON.parse(JSON.stringify(requirement)) },
+    }),
   }
   const backend = createScheduleManagementSqlBackend({
     storage,

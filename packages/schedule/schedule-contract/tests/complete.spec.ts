@@ -97,6 +97,46 @@ describe('completing agent work before it is read by the schema', () => {
     expect(ScheduleWorkSchema.safeParse(completed(agent({ mode: 'new' }), HERE)).success).toBe(true)
   })
 
+  it('a new session that selects a DRB takes the definition and modes it leaves out, and no workspace', () => {
+    const work = completed(agent({ mode: 'new', drbRef: 'drb_1' }), HERE)
+    expect(work).toEqual(
+      agent(
+        {
+          mode: 'new',
+          agentDefinitionRef: 'coding',
+          modes: MODES,
+          workspace: null,
+          drbRef: 'drb_1',
+        },
+        REST,
+      ),
+    )
+    expect(ScheduleWorkSchema.parse(work)).toEqual(work)
+  })
+
+  it('a new session selects a workspace or a DRB, not both', () => {
+    const both = agent(
+      {
+        mode: 'new',
+        agentDefinitionRef: 'coding',
+        modes: MODES,
+        workspace: WORKSPACE,
+        drbRef: 'd',
+      },
+      REST,
+    )
+    const issues = (schema: typeof ScheduleWorkSchema | typeof ScheduleWorkAsWrittenSchema) => {
+      const parsed = schema.safeParse(both)
+      return parsed.success ? [] : parsed.error.issues.map(issue => issue.message)
+    }
+    expect([issues(ScheduleWorkSchema), issues(ScheduleWorkAsWrittenSchema)]).toEqual([
+      ['A new session selects a workspace or a DRB, not both'],
+      ['A new session selects a workspace or a DRB, not both'],
+    ])
+    const one = { ...both, session: { ...both.session, workspace: null } }
+    expect(ScheduleWorkSchema.parse(one)).toEqual(one)
+  })
+
   it('has no basis to complete a new session when the defaults could not be read, and none is needed when all three are written', () => {
     expect(completeAgentWork(agent({ mode: 'new' }), NOWHERE)).toEqual({
       kind: 'basis-unavailable',
