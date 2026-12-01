@@ -9,7 +9,7 @@ import type {
   JournalCommit,
 } from '@omne-harness/agent-contract'
 import { createExecutionCoordinator } from '../src/loop/coordinator.ts'
-import { reconciliationPacer } from '../src/loop/reconciliation.ts'
+import { reconciliationPacer } from '../src/reconciliation.ts'
 import { options, registrationHandle } from './factory-support.ts'
 import {
   acceptedInput,

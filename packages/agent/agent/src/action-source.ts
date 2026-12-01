@@ -9,8 +9,8 @@ import type {
 import type { ContentBlock } from '@omne-harness/content-block'
 import type { ModelDelivery } from '@omne-harness/model-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
-import type { AgentDependencies } from '../construction.ts'
-import { readModelDeliveryMaterial } from '../receiving-material.ts'
+import type { AgentDependencies } from './construction.ts'
+import { readModelDeliveryMaterial } from './receiving-material.ts'
 import { consumeModelResult } from './model-result.ts'
 import { invocationParts, mainConsumption } from './identities.ts'
 

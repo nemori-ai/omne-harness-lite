@@ -4,8 +4,6 @@ import type {
   AgentCheckpoint,
   AgentClock,
   AgentExecutionId,
-  CardReply,
-  CardRoundId,
   ChainSource,
   Conclusion,
   DurableEvidence,
@@ -23,25 +21,28 @@ import type {
   Waiting,
 } from '@omne-harness/agent-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
-import { presentRequest } from './admission-chain.ts'
+import type { CardDesk } from '../card-desk.ts'
 import {
-  askedRound,
   callId,
-  callsOf,
-  chainState,
-  closedPass,
   concludeCall,
   effectiveSubject,
   membersAt,
-  nextOrdinal,
   reduceChain,
   replayBinding,
   requestedCall,
   type PassEffect,
   type PassPlace,
+} from '../extension-chain.ts'
+import { agentEvidence } from '../identities.ts'
+import { presentRequest } from './admission-chain.ts'
+import {
+  askedRound,
+  callsOf,
+  chainState,
+  closedPass,
+  nextOrdinal,
   type PassState,
 } from './extension-pass.ts'
-import { agentEvidence } from './identities.ts'
 import type { LoopNode } from './nodes.ts'
 import {
   failPresent,
@@ -75,17 +76,6 @@ export type PassResult =
   | Readonly<{ kind: 'ended'; effects: readonly PassEffect[]; applied: Saved }>
 
 export type HumanWait = Extract<Waiting, { kind: 'human' }>
-export type RoundCards =
-  | Readonly<{ kind: 'cards'; cards: readonly DurableEvidence[] }>
-  | Readonly<{ kind: 'refused'; failure: DurableEvidence }>
-  | Readonly<{ kind: 'unknown'; failure: Unavailable }>
-export type CardDesk = Readonly<{
-  present(
-    request: NonNullable<ReturnType<typeof presentRequest>>,
-  ): Promise<Outcome<RoundCards, Failure>>
-  read(card: DurableEvidence): Promise<Outcome<CardReply, Failure>>
-  opened(round: CardRoundId): void
-}>
 
 export type PassHost<P> = Readonly<{
   access: Access<P>

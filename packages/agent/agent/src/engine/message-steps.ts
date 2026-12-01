@@ -10,7 +10,7 @@ import {
   type PendingHandoff,
 } from '@omne-harness/agent-contract'
 import { canonical } from '../canonical.ts'
-import { stepOf } from '../loop/identities.ts'
+import { stepOf } from '../identities.ts'
 import type { LoopDrive, Step } from './drive.ts'
 import { minted } from './requests.ts'
 

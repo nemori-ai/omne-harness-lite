@@ -1,7 +1,4 @@
 import type { AgentExecutionId, Failure } from '@omne-harness/agent-contract'
-import { fail, succeed } from '@omne-harness/operation-result'
-import type { RuntimeFactory } from './host.ts'
-import type { AgentHostConfig } from './host-config.ts'
 
 export const DEFAULT_HALT_LIMIT = 3
 export const HALT_LEDGER_EXECUTIONS = 256
@@ -48,45 +45,5 @@ export function createHaltLedger(
     forget(execution) {
       streaks.delete(execution)
     },
-  }
-}
-
-export function haltBounded(
-  factory: RuntimeFactory,
-  ledger: HaltLedger,
-  warn: (message: string) => void,
-): RuntimeFactory {
-  return async (dependencies, options, extras) => {
-    const { haltLimit: _limit, ...configuration } = options.configuration as AgentHostConfig
-    const created = await factory(
-      dependencies,
-      { ...options, configuration },
-      {
-        ...extras,
-        failed(event) {
-          const { execution, step, node, failure } = event
-          ledger.record(execution, { step, node, failure: failure.kind })
-          extras.failed(event)
-        },
-        endedFailed(event) {
-          ledger.forget(event.execution)
-          extras.endedFailed(event)
-        },
-      },
-    )
-    if ('failure' in created) return created
-    const { runtime } = created.ok
-    return succeed({
-      ...created.ok,
-      runtime: {
-        ...runtime,
-        resume(input) {
-          const refused = ledger.refusal(input.execution)
-          if (refused === null) return runtime.resume(input)
-          warn(`agent run is not resumed: execution=${input.execution} ${refused.reason}`)
-          return Promise.resolve(fail(refused))
-        },
-      },
-    })
   }
 }

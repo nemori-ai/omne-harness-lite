@@ -20,7 +20,7 @@ import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { AgentDependencies } from '../construction.ts'
 import type { ContentBlock } from '@omne-harness/content-block'
 import type { PassSubject } from './extension-drive.ts'
-import type { PassEffect } from './extension-pass.ts'
+import type { PassEffect } from '../extension-chain.ts'
 import {
   afterAuthors,
   batchSubject,
@@ -33,7 +33,7 @@ import {
 } from './extension-positions.ts'
 import type { PassOutcome, PassRunner } from './extension-runner.ts'
 import type { Label } from './nodes.ts'
-import { toolConsumer } from './tools.ts'
+import { toolConsumer } from '../tool-calls.ts'
 
 type Ports<P> = Pick<AgentDependencies<P, ContentBlock>, 'toolRequests' | 'models'>
 type Saved = Partial<Omit<AgentCheckpoint, 'position'>>

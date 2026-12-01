@@ -8,8 +8,8 @@ export {
 export type { LoopEngineDependencies, LoopEnginePorts } from './engine/drive.ts'
 export { agentCheckpointSchema, agentEvaluator } from './loop/evaluator.ts'
 export { advanceControl } from './control.ts'
-export { askingMessageOf } from './loop/identities.ts'
-export { toolRequestMaterial } from './loop/tools.ts'
+export { askingMessageOf } from './identities.ts'
+export { toolRequestMaterial } from './tool-calls.ts'
 export { DEFAULT_MAX_RUN_STEPS } from './configuration.ts'
 export type {
   AgentConfiguration,

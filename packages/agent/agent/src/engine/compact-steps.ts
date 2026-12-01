@@ -14,9 +14,13 @@ import type {
 } from '@omne-harness/agent-contract'
 import type { Message } from '@omne-harness/message'
 import { canonical } from '../canonical.ts'
-import { beginCompaction, cancelCompaction, receiveCompaction } from '../loop/compaction.ts'
-import { invalidCompaction } from '../loop/compaction-nodes.ts'
-import { agentEvidence } from '../loop/identities.ts'
+import {
+  beginCompaction,
+  cancelCompaction,
+  invalidCompaction,
+  receiveCompaction,
+} from '../compaction-task.ts'
+import { agentEvidence } from '../identities.ts'
 import type { AskedEntry, Commit, LoopDrive, Step } from './drive.ts'
 import { isSaid } from './message-steps.ts'
 

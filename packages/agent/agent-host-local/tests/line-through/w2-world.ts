@@ -1,6 +1,6 @@
 import {
   agentToolDeliverySchema,
-  createAgentRuntime,
+  createLoopRuntime,
   type AgentDependencies,
 } from '@omne-harness/agent'
 import { testAdoption, testToolDefinition } from '@omne-harness/agent/testing'
@@ -1084,8 +1084,8 @@ function observedHost(
   observe: (event: unknown) => void,
 ) {
   return createAgentHostPlugin(
-    (dependencies: Dependencies, runtimeOptions, extras) =>
-      createAgentRuntime(dependencies, runtimeOptions, { ...extras, measure: observe }),
+    async (dependencies, runtimeOptions, reports) =>
+      createLoopRuntime(dependencies, runtimeOptions, reports),
     {
       supplied,
       measure: observe,

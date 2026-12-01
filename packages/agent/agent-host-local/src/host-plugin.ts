@@ -1,6 +1,6 @@
 import type { Context, Plugin } from '@deepseek-ai/cordis'
 import {
-  createAgentRuntime,
+  createLoopRuntime,
   createModelReceiverState,
   createToolReceiverState,
   type AgentDependencies,
@@ -41,12 +41,7 @@ import type { ContentBlock } from '@omne-harness/content-block'
 import { definePlugin, type DefinedPlugin } from '@omne-harness/kernel-basis/cordis'
 import type { TenantId } from '@omne-harness/legal-identity'
 import { modelRuntimeKey } from '@omne-harness/model-cordis-contract/cordis'
-import {
-  createHaltLedger,
-  DEFAULT_HALT_LIMIT,
-  HALT_LEDGER_EXECUTIONS,
-  haltBounded,
-} from './halt-ledger.ts'
+import { createHaltLedger, DEFAULT_HALT_LIMIT, HALT_LEDGER_EXECUTIONS } from './halt-ledger.ts'
 import { agentHostConfig, type AgentHostConfig } from './host-config.ts'
 import type { HostSupplied } from './host-statics.ts'
 import {
@@ -280,7 +275,7 @@ export function createAgentHostPlugin(
       const host = createHost({
         ctx,
         config,
-        factory: haltBounded(factory, halts, message => ctx.logger('agent-host').warn(message)),
+        factory,
         engine: { halts, ...(options.measure === undefined ? {} : { measure: options.measure }) },
         statics: {
           ...options.supplied,
@@ -367,9 +362,10 @@ export function createAgentHostPlugin(
   })
 }
 
-export const agentHostPlugin: AgentHostPlugin = createAgentHostPlugin(
-  (dependencies, options, extras) => createAgentRuntime(dependencies, options, extras),
-)
+const engineFactory: RuntimeFactory = async (dependencies, options, reports) =>
+  createLoopRuntime(dependencies, options, reports)
+
+export const agentHostPlugin: AgentHostPlugin = createAgentHostPlugin(engineFactory)
 
 export type AgentHostLocalPluginInput = Readonly<{
   measure?: AgentMeasure
@@ -390,18 +386,10 @@ export function createAgentHostLocalPlugin(input: AgentHostLocalPluginInput = {}
     ...(enabledExtensions === undefined ? {} : { enabledExtensions }),
     ...(systemExtensions === undefined ? {} : { systemExtensions }),
   }
-  return createAgentHostPlugin(
-    (dependencies, options, extras) =>
-      createAgentRuntime(
-        dependencies,
-        options,
-        measure === undefined ? extras : { ...extras, measure },
-      ),
-    {
-      supplied,
-      ...(measure === undefined ? {} : { measure }),
-      ...(lostContact === undefined ? {} : { lostContact }),
-      ...(input.deferReception === undefined ? {} : { deferReception: input.deferReception }),
-    },
-  )
+  return createAgentHostPlugin(engineFactory, {
+    supplied,
+    ...(measure === undefined ? {} : { measure }),
+    ...(lostContact === undefined ? {} : { lostContact }),
+    ...(input.deferReception === undefined ? {} : { deferReception: input.deferReception }),
+  })
 }

@@ -13,7 +13,7 @@ import {
   type ExtensionOutput,
   type Passage,
 } from '@omne-harness/agent-contract'
-import { cardRequestIdentity, cardRound } from '../src/loop/identities.ts'
+import { cardRequestIdentity, cardRound } from '../src/identities.ts'
 import {
   answeredRound,
   apply,

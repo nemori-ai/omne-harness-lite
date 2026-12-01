@@ -1,52 +1,35 @@
 import { describe, expect, it } from 'vitest'
-import type { AgentDependencies, AgentProvider, AgentRuntimeOptions } from '@omne-harness/agent'
+import {
+  createLoopRuntime,
+  type AgentDependencies,
+  type AgentRuntimeOptions,
+} from '@omne-harness/agent'
 import { createScriptedAccessCheck } from '@omne-harness/agent/testing'
 import type {
   AgentExecutionId,
   AgentInstanceId,
   AgentOperationId,
   AgentState,
-  QuiesceResult,
 } from '@omne-harness/agent-contract'
 import type { ContentBlock } from '@omne-harness/content-block'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import { fail, succeed } from '@omne-harness/operation-result'
 import { createHaltLedger, DEFAULT_HALT_LIMIT, HALT_LEDGER_EXECUTIONS } from '../src/halt-ledger.ts'
 import { engineReports, routingHold, withLoops, type HostLoops } from '../src/loop-routing.ts'
-import { caller, definitions, hostConfig, scope, tenants } from './host-support.ts'
+import { caller, definitions, hostConfig, ok, scope, tenants } from './host-support.ts'
 
 const INSTANCE = 'agent-instance-routing' as AgentInstanceId
 const reason = { owner: 'test', record: 'stop', revision: '1', digest: 'sha256:stop' }
 
-// The host's split over a current provider that answers quiesce for itself, and a loop the session chose.
-function routed(
+// The engine the host makes for an instance, over a journal that attaches nothing and a loop record kept or not.
+async function routed(
   choice: Readonly<{ kind: 'none' }> | Readonly<{ kind: 'named'; name: string }>,
   kept: 'loop' | 'checkpoint' = 'checkpoint',
 ) {
   const asked: string[] = []
   const warned: string[] = []
-  const current = {
-    runtime: {
-      instance: INSTANCE,
-      invoke: async () => fail({ kind: 'unsupported' }),
-      resume: async () => fail({ kind: 'unsupported' }),
-    },
-    control: {
-      quiesce: async () => {
-        asked.push('quiesce')
-        return succeed<QuiesceResult>({ kind: 'drained', remaining: [], evidence: reason })
-      },
-      handOver: async () => fail({ kind: 'stale-advance' }),
-    },
-    observation: {
-      instance: INSTANCE,
-      async *observe() {
-        yield { kind: 'ended', reason: 'closed' }
-      },
-    },
-  } as unknown as AgentProvider<unknown>
   const access = createScriptedAccessCheck<unknown>()
-  // What the engine checks at its creation is there; no case here calls any port but the access check.
+  // What the engine checks at its creation is there; no case here calls any port but these.
   const capabilities = { coordination: 'standalone', participants: new Set() }
   const required = [
     'models',
@@ -60,7 +43,20 @@ function routed(
   const dependencies = {
     ...Object.fromEntries(required.map(name => [name, {}])),
     access: access.port,
-    journal: { capabilities },
+    registration: {
+      instance: INSTANCE,
+      withdraw: async () => {
+        asked.push('withdraw')
+        return succeed({ state: 'withdrawn' })
+      },
+    },
+    journal: {
+      capabilities,
+      attach: async () => {
+        asked.push('attach')
+        return fail({ kind: 'unavailable', owner: 'test', diagnostic: 'no attachment here' })
+      },
+    },
   } as unknown as AgentDependencies<unknown, ContentBlock>
   const options = {
     binding: { instance: INSTANCE, tenant: tenants.a, scope, definition: definitions.first },
@@ -72,7 +68,7 @@ function routed(
       loadLoop: async () =>
         kept === 'loop'
           ? succeed({ entries: [] })
-          : fail({ kind: 'invalid', field: 'execution', reason: 'none' }),
+          : fail({ kind: 'invalid', field: 'execution', reason: 'only a checkpoint' }),
     },
   } as unknown as HostLoops
   const host = {
@@ -83,7 +79,9 @@ function routed(
     failed() {},
   }
   const halts = createHaltLedger({ limit: DEFAULT_HALT_LIMIT, capacity: HALT_LEDGER_EXECUTIONS })
-  const provider = withLoops(current, dependencies, options, loops, host, { halts })
+  const make = async (reports: Parameters<typeof createLoopRuntime>[2]) =>
+    createLoopRuntime({ ...dependencies, loops }, options, reports)
+  const provider = ok(await withLoops(make, options.binding, loops, host, { halts }))
   return { provider, asked, warned, halts, access }
 }
 
@@ -98,16 +96,27 @@ const FAULT = {
   cause: { owner: 'agent', record: 'run/loop/stopped', revision: '1', digest: 'sha256:x' },
 } as const
 
-describe("the host's split of an instance's controls", () => {
-  it('quiesces the loop engine, then the current provider; a loop invoke after it meets a draining runtime', async () => {
-    const { provider, asked } = routed({ kind: 'named', name: 'script' })
+describe('the runtime the host makes for an instance: the engine alone', () => {
+  it('answers the refusal of the factory as it is', async () => {
+    const refusal = { kind: 'invalid', field: 'options', reason: 'refused' } as const
+    const host = { hold() {}, release() {}, report() {}, warn() {}, failed() {} }
+    const halts = createHaltLedger({ limit: DEFAULT_HALT_LIMIT, capacity: HALT_LEDGER_EXECUTIONS })
+    const loops = { selection: { read: async () => succeed({ kind: 'none' }) } } as never
+    const binding = { instance: INSTANCE, tenant: tenants.a }
+    expect(await withLoops(async () => fail(refusal), binding, loops, host, { halts })).toEqual(
+      fail(refusal),
+    )
+  })
+
+  it('quiesces the engine, which withdraws the registration of the instance; an invoke after it meets a draining runtime', async () => {
+    const { provider, asked } = await routed({ kind: 'named', name: 'script' })
     const quiesced = await provider.control.quiesce({
       ...caller('a'),
       operation: 'quiesce-1' as AgentOperationId,
       reason,
     })
-    expect(quiesced).toEqual({ ok: { kind: 'drained', remaining: [], evidence: reason } })
-    expect(asked).toEqual(['quiesce'])
+    expect(quiesced).toMatchObject({ ok: { kind: 'drained', remaining: [] } })
+    expect(asked).toEqual(['withdraw'])
     const invoked = await provider.runtime.invoke({
       ...caller('a'),
       execution: 'exec-after-quiesce' as AgentExecutionId,
@@ -121,7 +130,7 @@ describe("the host's split of an instance's controls", () => {
   })
 
   it('hands an invoke with no loop chosen to the engine as well: after a quiesce it meets the draining engine', async () => {
-    const { provider } = routed({ kind: 'none' })
+    const { provider } = await routed({ kind: 'none' })
     await provider.control.quiesce({
       ...caller('a'),
       operation: 'quiesce-2' as AgentOperationId,
@@ -139,8 +148,23 @@ describe("the host's split of an instance's controls", () => {
     })
   })
 
-  it("serves the engine's observation, not the current provider's: idle, then retired once a quiesce drained it", async () => {
-    const { provider } = routed({ kind: 'none' })
+  it('refuses the resume of an execution that keeps only a checkpoint, as the record read answers, and attaches nothing (AG-45)', async () => {
+    const { provider, asked } = await routed({ kind: 'none' }, 'checkpoint')
+    const resumed = await provider.runtime.resume({
+      ...caller('a'),
+      execution: 'exec-checkpoint' as AgentExecutionId,
+      operation: 'resume-checkpoint' as AgentOperationId,
+      recovery: null,
+      grant: null,
+    } as never)
+    expect(resumed).toEqual(
+      fail({ kind: 'invalid', field: 'execution', reason: 'only a checkpoint' }),
+    )
+    expect(asked).toEqual([])
+  })
+
+  it("serves the engine's observation: idle, then retired once a quiesce drained it", async () => {
+    const { provider } = await routed({ kind: 'none' })
     const watch = new AbortController()
     const seen = provider.observation.observe({ ...caller('a'), signal: watch.signal })
     const next = async () => (await seen[Symbol.asyncIterator]().next()).value
@@ -226,7 +250,7 @@ describe('what the host does with the reports of the loop engine', () => {
   })
 
   it('refuses the resume of a loop execution that stopped the limit of times, with a warn, and asks no runtime', async () => {
-    const { provider, halts, warned, access } = routed({ kind: 'none' }, 'loop')
+    const { provider, halts, warned, access } = await routed({ kind: 'none' }, 'loop')
     for (let stop = 0; stop < DEFAULT_HALT_LIMIT; stop += 1)
       halts.record(EXECUTION, { step: 'call-2', node: 'loop', failure: 'invalid' })
     const reason = 'halted 3 times at call-2, last at loop on invalid'

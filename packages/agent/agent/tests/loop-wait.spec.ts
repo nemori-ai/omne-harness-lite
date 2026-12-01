@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { reconciliationPacer } from '../src/loop/reconciliation.ts'
+import { reconciliationPacer } from '../src/reconciliation.ts'
 import { waitForExecutionChange } from '../src/loop/wait.ts'
 import { access, evidence, load, ok, open, operation } from './journal-support.ts'
 import { loopAssembly } from './loop-support.ts'

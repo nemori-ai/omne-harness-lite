@@ -24,8 +24,8 @@ import {
   toolControlOf,
 } from '../control.ts'
 import { accessGuard } from '../access.ts'
-import { cancelInterrupt } from '../loop/coordinator-helpers.ts'
-import { agentEvidence } from '../loop/identities.ts'
+import { cancelInterrupt } from '../call-interrupts.ts'
+import { agentEvidence } from '../identities.ts'
 import type { LoopDrive, LoopEngineDependencies, Step } from './drive.ts'
 import { stopsAsked } from './reading.ts'
 import { minted } from './requests.ts'

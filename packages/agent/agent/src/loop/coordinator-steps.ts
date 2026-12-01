@@ -1,4 +1,4 @@
-import type { PassEffect } from './extension-pass.ts'
+import type { PassEffect } from '../extension-chain.ts'
 import type {
   AgentCheckpoint,
   AgentEventBody,
@@ -25,7 +25,7 @@ import type {
 import { succeed, type Outcome } from '@omne-harness/operation-result'
 import type { AgentConfiguration } from '../construction.ts'
 import { type Label } from './nodes.ts'
-import { type ModelResult } from './model-result.ts'
+import { type ModelResult } from '../model-result.ts'
 
 // The steps of the execution coordinator: what one node writes and returns.
 

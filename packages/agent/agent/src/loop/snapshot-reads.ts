@@ -1,7 +1,5 @@
 import type {
-  AgentExecutionId,
   Authority,
-  ConsumerRef,
   ExecutionSnapshot,
   LoopFacts,
   PendingCall,
@@ -10,7 +8,6 @@ import type {
 import type * as M from '@omne-harness/model-contract'
 import { canonical } from '../canonical.ts'
 import { replyPosition } from './coordinator-helpers.ts'
-import { AGENT_OWNER } from './identities.ts'
 import { sameAuthority } from './same.ts'
 
 /** Whether this runtime still advances the execution, read from who is attached to it. */
@@ -31,13 +28,6 @@ export function replyRecordOf(snapshot: ExecutionSnapshot, step: StepId, call: M
       canonical(record.request.position) === canonical(replyPosition(step)),
   )
 }
-
-export const mainPositionOf = (execution: AgentExecutionId, step: StepId): ConsumerRef => ({
-  owner: AGENT_OWNER,
-  work: `${execution}/${step}`,
-  position: 'I3',
-  purpose: 'main',
-})
 
 /** The open calls of the checkpoint without the Model call whose result was consumed as unusable. */
 export function callsWithout(

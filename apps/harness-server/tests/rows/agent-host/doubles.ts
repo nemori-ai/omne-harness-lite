@@ -8,6 +8,7 @@ import {
 import {
   createTestCancellationPolicy,
   scriptedLoops,
+  unchosenLoops,
   testCancellationPolicyInstallation,
 } from '@omne-harness/agent-contract/testing'
 import {
@@ -27,6 +28,7 @@ import {
   LoopDefinitionsService,
   LoopJournalService,
   LoopProgramsService,
+  RunCancelsService,
   LoopSelectionService,
   MessageHandoffService,
   ModelReceptionTargetsService,
@@ -100,6 +102,7 @@ export const INJECTS = [
   'agentLoopSelection',
   'agentLoopDefinitions',
   'agentLoopPrograms',
+  'agentRunCancels',
   'agentHostPrincipal',
 ] as const
 export type Inject = (typeof INJECTS)[number]
@@ -126,6 +129,7 @@ const definitions: Readonly<Record<ServiceInject, unknown>> = {
   agentLoopSelection: LoopSelectionService,
   agentLoopDefinitions: LoopDefinitionsService,
   agentLoopPrograms: LoopProgramsService,
+  agentRunCancels: RunCancelsService,
 }
 
 /** A record the loop engine opens and reads back empty, and never writes to: it runs an execution up to its acceptance. An execution it did not open has no loop record. */
@@ -236,6 +240,7 @@ export function hostDoubles(omit: Inject | null): HostDoubles {
     agentLoopSelection: loops.selection,
     agentLoopDefinitions: loops.definitions,
     agentLoopPrograms: loops.programs,
+    agentRunCancels: unchosenLoops<string>().runs,
   }
   const keys = (Object.keys(definitions) as ServiceInject[]).filter(key => key !== omit)
   const stageKeys = [

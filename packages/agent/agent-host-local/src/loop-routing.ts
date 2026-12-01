@@ -1,11 +1,10 @@
 import {
   OFFICIAL_LOOP,
-  createLoopRuntime,
-  type AgentDependencies,
   type AgentProvider,
   type AgentRuntimeOptions,
   type LoopEnginePorts,
   type AgentMeasure,
+  type LoopRuntime,
   type LoopRuntimeReports,
 } from '@omne-harness/agent'
 import type {
@@ -13,11 +12,11 @@ import type {
   AgentExecutionControl,
   AgentState,
   ExecutionControl,
+  Failure,
   LoopSelection,
 } from '@omne-harness/agent-contract'
-import type { ContentBlock } from '@omne-harness/content-block'
 import { tenantCodec } from '@omne-harness/legal-identity'
-import { fail } from '@omne-harness/operation-result'
+import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { failureText } from './failure-text.ts'
 import type { HaltLedger } from './halt-ledger.ts'
 
@@ -137,19 +136,23 @@ export function engineReports(
   }
 }
 
-/** The one place executions split: an invoke goes to the loop the session chose, `default` when none; a resume goes to the loop its record keeps, else to the current loop. */
-export function withLoops(
-  current: AgentProvider<unknown>,
-  dependencies: AgentDependencies<unknown, ContentBlock>,
-  options: AgentRuntimeOptions,
-  loops: HostLoops,
+export type RoutedRuntime = Omit<AgentProvider<unknown>, 'recovery'>
+
+/** Every execution runs on the engine the factory made: an invoke goes to the loop the session chose, `default` when none; a resume goes to it unless the execution stopped the limit of times. */
+export async function withLoops(
+  make: (reports: LoopRuntimeReports) => Promise<Outcome<LoopRuntime<unknown>, Failure>>,
+  binding: Pick<AgentRuntimeOptions['binding'], 'instance' | 'tenant'>,
+  loops: Pick<HostLoops, 'selection'>,
   host: RoutingHold,
   engineHost: EngineHost,
-): AgentProvider<unknown> {
+): Promise<Outcome<RoutedRuntime, Failure>> {
+  const created = await make(engineReports(binding, host, engineHost, () => settle()))
+  if ('failure' in created) return created
+  const engine = created.ok
   // While the choice is read or a loop execution runs, the instance is not idle: no reclaim.
   let routing = 0
-  let reported = JSON.stringify({ kind: 'idle', instance: current.runtime.instance })
-  const settle = () => {
+  let reported = JSON.stringify({ kind: 'idle', instance: binding.instance })
+  function settle() {
     const state = engine.state()
     const now = JSON.stringify(state)
     if (now !== reported) {
@@ -168,44 +171,14 @@ export function withLoops(
       settle()
     }
   }
-  const created = createLoopRuntime(
-    { ...dependencies, loops },
-    options,
-    engineReports(options.binding, host, engineHost, settle),
-  )
-  if ('failure' in created)
-    throw new TypeError(
-      `the loop engine refused what the current runtime was created under: ${created.failure.kind}`,
-    )
-  const engine = created.ok
-  const { runtime, control, nested } = current
-  return {
-    ...current,
+  return succeed({
     observation: engine.observation,
-    nested: {
-      async admit(input) {
-        const { principal, tenant, execution } = input
-        const kept = await loops.journal.loadLoop({ principal, tenant, execution })
-        return 'ok' in kept ? engine.nested.admit(input) : nested.admit(input)
-      },
-    },
-    control: {
-      async quiesce(input) {
-        const handed = await engine.quiesce(input)
-        return 'ok' in handed && handed.ok.kind === 'drained' ? control.quiesce(input) : handed
-      },
-      async handOver(input) {
-        const { principal, tenant, execution } = input
-        const kept = await loops.journal.loadLoop({ principal, tenant, execution })
-        return 'ok' in kept ? engine.handOver(input) : control.handOver(input)
-      },
-    },
+    nested: engine.nested,
+    control: { quiesce: input => engine.quiesce(input), handOver: input => engine.handOver(input) },
     runtime: {
-      instance: runtime.instance,
+      instance: binding.instance,
       async resume(input) {
-        const { principal, tenant, execution } = input
-        const kept = await held(() => loops.journal.loadLoop({ principal, tenant, execution }))
-        if (!('ok' in kept)) return runtime.resume(input)
+        const { execution } = input
         const refused = engineHost.halts.refusal(execution)
         if (refused === null) return held(() => engine.resume(input))
         host.warn(`agent run is not resumed: execution=${execution} ${refused.reason}`)
@@ -219,5 +192,5 @@ export function withLoops(
         return held(() => engine.invoke({ ...input, loop }))
       },
     },
-  }
+  })
 }

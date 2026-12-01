@@ -4,7 +4,7 @@ import type {
   FailureCandidate,
   StepId,
 } from '@omne-harness/agent-contract'
-import { AGENT_OWNER } from './identities.ts'
+import { AGENT_OWNER } from '../identities.ts'
 
 export type NodeFailureCategory = Extract<FailureCandidate, { kind: 'node-failed' }>['category']
 

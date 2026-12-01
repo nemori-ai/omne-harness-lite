@@ -11,8 +11,8 @@ import type {
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { producersHolding } from './contact.ts'
 import type { LoopPorts } from './coordinator.ts'
-import { diagnosticOf } from './diagnostic.ts'
-import type { ReconciliationPacer } from './reconciliation.ts'
+import { diagnosticOf } from '../diagnostic.ts'
+import type { ReconciliationPacer } from '../reconciliation.ts'
 
 export type { ReconciliationPacer }
 

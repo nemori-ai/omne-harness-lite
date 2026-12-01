@@ -26,10 +26,10 @@ import { askedAction } from './engine/model-call.ts'
 import { originalOf } from './engine/nested-steps.ts'
 import { conclusionsOf, effectOf, rewrittenArguments } from './engine/passes.ts'
 import { loopConsumer, loopToolCall } from './engine/requests.ts'
-import { readBatchToolCalls } from './loop/action-source.ts'
-import { freshChain } from './loop/admission-chain.ts'
-import { nestedVerdict, parentWaits } from './loop/nested.ts'
-import { toolConsumer } from './loop/tools.ts'
+import { readBatchToolCalls } from './action-source.ts'
+import { freshChain } from './admission-chain.ts'
+import { nestedVerdict, parentWaits } from './nested.ts'
+import { toolConsumer } from './tool-calls.ts'
 
 type Dependencies<P> = AgentDependencies<P, ContentBlock>
 export type AgentActionQualificationSources<P> = Readonly<{

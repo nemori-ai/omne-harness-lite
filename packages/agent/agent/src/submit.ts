@@ -11,7 +11,7 @@ import type {
   Reply,
 } from '@omne-harness/agent-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
-import { rejectedInput } from './loop/initial-admission.ts'
+import { rejectedInput } from './initial-admission.ts'
 
 export type SubmitInput<P> = Parameters<AgentExecutionInput<P>['submit']>[0]
 

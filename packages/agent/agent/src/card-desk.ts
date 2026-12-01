@@ -2,13 +2,34 @@ import type {
   Access,
   AgentExecutionId,
   Authority,
+  CardReply,
+  CardRequest,
   CardRoundId,
   DecisionCards,
+  DurableEvidence,
   Failure,
+  PassageId,
 } from '@omne-harness/agent-contract'
 import { succeed, type Outcome } from '@omne-harness/operation-result'
-import type { CardDesk, RoundCards } from './extension-drive.ts'
 import { agentEvidence } from './identities.ts'
+
+type Unavailable = Extract<Failure, { kind: 'unavailable' }>
+
+export type CardRoundRequest = Readonly<{
+  passage: PassageId
+  round: CardRoundId
+  original: DurableEvidence
+  requests: readonly CardRequest[]
+}>
+export type RoundCards =
+  | Readonly<{ kind: 'cards'; cards: readonly DurableEvidence[] }>
+  | Readonly<{ kind: 'refused'; failure: DurableEvidence }>
+  | Readonly<{ kind: 'unknown'; failure: Unavailable }>
+export type CardDesk = Readonly<{
+  present(request: CardRoundRequest): Promise<Outcome<RoundCards, Failure>>
+  read(card: DurableEvidence): Promise<Outcome<CardReply, Failure>>
+  opened(round: CardRoundId): void
+}>
 
 type Request = Parameters<CardDesk['present']>[0]
 

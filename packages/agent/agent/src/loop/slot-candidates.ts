@@ -14,16 +14,18 @@ import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { denialOf } from './admission-chain.ts'
 import { rewrittenCandidate } from './extension-positions.ts'
 import { localFailure } from './node-failure.ts'
+import { toolCallOf } from '../tool-calls.ts'
 import {
   answeredCandidate,
-  candidateDigest,
   deniedCandidate,
-  deniedUnchecked,
   placeholderCandidate,
-  toolCallAnswerOf,
-  toolCallOf,
   toolResultCandidate,
   uncheckedCandidate,
+} from '../tool-messages.ts'
+import {
+  candidateDigest,
+  deniedUnchecked,
+  toolCallAnswerOf,
   type ReceivedToolDelivery,
 } from './tools.ts'
 

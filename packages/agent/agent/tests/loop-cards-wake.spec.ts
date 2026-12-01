@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { admissionPassageOf, decodeActionId, type Waiting } from '@omne-harness/agent-contract'
-import { reconciliationPacer } from '../src/loop/reconciliation.ts'
+import { reconciliationPacer } from '../src/reconciliation.ts'
 import { waitForExecutionChange } from '../src/loop/wait.ts'
 import { access, evidence, load, ok, open } from './journal-support.ts'
 import { eventually, invoke, loopAssembly } from './loop-support.ts'

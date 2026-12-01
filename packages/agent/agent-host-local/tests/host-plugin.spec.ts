@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { createAgentRuntime } from '@omne-harness/agent'
+import { createLoopRuntime } from '@omne-harness/agent'
 import { agentHostConfig } from '../src/host-config.ts'
 import { createAgentHostPluginOver } from '../src/testing.ts'
 import {
@@ -85,9 +85,9 @@ describe('loading', () => {
 describe('the step limit of an execution', () => {
   async function limitSeen(config: unknown): Promise<unknown> {
     const seen: unknown[] = []
-    const plugin = createAgentHostPluginOver((dependencies, options) => {
+    const plugin = createAgentHostPluginOver(async (dependencies, options, reports) => {
       seen.push(options.configuration.maxRunSteps)
-      return createAgentRuntime(dependencies, options)
+      return createLoopRuntime(dependencies, options, reports)
     })
     const host = await world({ plugin, config })
     await host.host

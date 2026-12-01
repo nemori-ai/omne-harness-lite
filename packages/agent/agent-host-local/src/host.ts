@@ -4,12 +4,10 @@ import {
   advanceControl,
   type AgentConfiguration,
   type AgentDependencies,
-  type AgentProvider,
-  type AgentRunEndedFailed,
-  type AgentRunWaiting,
-  type AgentRunFailed,
-  type AgentRuntimeExtras,
   type AgentRuntimeOptions,
+  type LoopEnginePorts,
+  type LoopRuntime,
+  type LoopRuntimeReports,
 } from '@omne-harness/agent'
 import {
   decodeAgentInstanceId,
@@ -61,19 +59,16 @@ import type { AgentHostConfig } from './host-config.ts'
 import { recoveryEntry } from './recovery-entry.ts'
 import { deadlineOf, nestedEntry } from './nested-entry.ts'
 import { stagePort } from './stage-ports.ts'
-import { failureText } from './failure-text.ts'
 import { heldByLoop, routingHold, withLoopControls, withLoops } from './loop-routing.ts'
-import type { EngineHost } from './loop-routing.ts'
+import type { EngineHost, RoutedRuntime } from './loop-routing.ts'
 
+/** Makes the runtime of an instance: the loop engine, over the instance's dependencies and the host's reports. */
 export type RuntimeFactory = (
-  dependencies: AgentDependencies<unknown, ContentBlock>,
+  dependencies: AgentDependencies<unknown, ContentBlock> &
+    Readonly<{ loops: LoopEnginePorts<unknown> }>,
   options: AgentRuntimeOptions,
-  extras: HostRuntimeExtras,
-) => Reply<AgentProvider<unknown>>
-
-export type HostRuntimeExtras = Required<
-  Pick<AgentRuntimeExtras, 'failed' | 'endedFailed' | 'waiting'>
->
+  reports: LoopRuntimeReports,
+) => Reply<LoopRuntime<unknown>>
 
 export type { HostStatics } from './host-statics.ts'
 
@@ -136,7 +131,7 @@ type InstanceRecord = {
   readonly handle: AgentRegistrationHandle<unknown>
   readonly publishOperations: Set<string>
   readonly registrations: AgentRegistrationId[]
-  provider: AgentProvider<unknown> | null
+  provider: RoutedRuntime | null
   contribution: Promise<Outcome<Contribution, Failure>> | null
   contributed: Contribution | null
   current: Registration | null
@@ -225,37 +220,13 @@ function notDrained(result: Quiesced, failedRuns: ReadonlyMap<string, string>): 
     : `quiesce failed with ${failure.kind}`
 }
 
-function runFailedRecord(event: AgentRunFailed): string {
-  const tenant = tenantTextOf(event.tenant) ?? 'unknown'
-  return (
-    `agent run stopped on a failure: tenant=${tenant} instance=${event.instance} ` +
-    `execution=${event.execution} node=${event.node ?? 'none'} failure=${event.failure.kind} ` +
-    `diagnostic=${failureText(event.failure)}`
-  )
-}
-
-function runWaitingRecord(event: AgentRunWaiting): string {
-  const tenant = tenantTextOf(event.tenant) ?? 'unknown'
-  return (
-    `agent run waits for a dependency: tenant=${tenant} instance=${event.instance} ` +
-    `execution=${event.execution} step=${event.step ?? 'none'} node=${event.node} ` +
-    `owner=${event.owner} diagnostic=${event.diagnostic}`
-  )
-}
-
-function runEndedFailedRecord(event: AgentRunEndedFailed): string {
-  const tenant = tenantTextOf(event.tenant) ?? 'unknown'
-  const fault = event.failure?.fault ?? null
-  return (
-    `agent run ended with a failure: tenant=${tenant} instance=${event.instance} ` +
-    `execution=${event.execution} step=${event.failure?.step ?? 'none'} ` +
-    `failure=${event.failure?.kind ?? 'unknown'} fault=${fault?.cause ?? 'none'} ` +
-    `diagnostic=${fault?.diagnostic ?? 'none'} cause=${event.cause.record}`
-  )
-}
-
 function factoryConfiguration(config: AgentHostConfig): AgentConfiguration {
-  const { instanceIdleMs: _host, reception: _reception, ...configuration } = config
+  const {
+    instanceIdleMs: _host,
+    reception: _reception,
+    haltLimit: _halts,
+    ...configuration
+  } = config
   return configuration
 }
 
@@ -419,7 +390,7 @@ export function createHost(input: HostInput): Host {
 
   function quiesceNow(
     entry: InstanceRecord,
-    provider: AgentProvider<unknown>,
+    provider: RoutedRuntime,
     reason: DurableEvidence,
     restore: boolean,
   ): Promise<Quiesced> | undefined {
@@ -749,23 +720,19 @@ export function createHost(input: HostInput): Host {
         binding: { instance, tenant: slot.tenant, scope: slot.scope, definition: slot.definition },
         configuration: factoryConfiguration(config),
       }
-      const created = await factory(dependencies, options, {
-        failed: event => {
-          entry.failedRuns.set(
-            event.execution,
-            `node=${event.node ?? 'none'} failure=${event.failure.kind}`,
-          )
-          record('warn', runFailedRecord(event))
-        },
-        endedFailed: event => record('warn', runEndedFailedRecord(event)),
-        waiting: event => record('warn', runWaitingRecord(event)),
-      })
-      if ('failure' in created) {
-        await cancel(entry)
-        return created
-      }
       const kept = routingHold(entry, { arm, disarm, warn: line => record('warn', line) })
-      entry.provider = withLoops(created.ok, dependencies, options, statics.loops, kept, engine)
+      const routed = await withLoops(
+        reports => factory({ ...dependencies, loops: statics.loops }, options, reports),
+        options.binding,
+        statics.loops,
+        kept,
+        engine,
+      )
+      if ('failure' in routed) {
+        await cancel(entry)
+        return routed
+      }
+      entry.provider = routed.ok
       const host: Access<unknown> = { principal, tenant: slot.tenant }
       const refused = await qualify(host, 'publish', { kind: 'instance', instance })
       const operation = mintOperation('publish')

@@ -20,23 +20,18 @@ import type {
 import { succeed, type Outcome } from '@omne-harness/operation-result'
 import { canonical } from '../canonical.ts'
 import { cancellationOf } from '../control.ts'
+import type { CardDesk } from '../card-desk.ts'
+import { conclusionEvidence, type PassEffect } from '../extension-chain.ts'
+import { AGENT_OWNER, agentEvidence } from '../identities.ts'
 import {
   createPassDriver,
-  type CardDesk,
   type HumanWait,
   type Pass,
   type PassDriver,
   type PassHost,
 } from './extension-drive.ts'
-import type { PassEffect, PassState } from './extension-pass.ts'
-import { conclusionEvidence } from './extension-positions.ts'
-import {
-  AGENT_OWNER,
-  agentEvidence,
-  handoffOperation,
-  handoffStage,
-  journalOperation,
-} from './identities.ts'
+import type { PassState } from './extension-pass.ts'
+import { handoffOperation, handoffStage, journalOperation } from './identities.ts'
 import type { Label, LoopNode } from './nodes.ts'
 
 type Unavailable = Extract<Failure, { kind: 'unavailable' }>

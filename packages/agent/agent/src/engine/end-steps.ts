@@ -12,7 +12,7 @@ import {
 } from '@omne-harness/agent-contract'
 import { judgeMessage } from '@omne-harness/message'
 import { succeed, type Outcome } from '@omne-harness/operation-result'
-import { agentEvidence, stepOf } from '../loop/identities.ts'
+import { agentEvidence, stepOf } from '../identities.ts'
 import type { LoopDrive, Step } from './drive.ts'
 import { passKey, openChain, vetoReason } from './passes.ts'
 import { loopAction } from './requests.ts'

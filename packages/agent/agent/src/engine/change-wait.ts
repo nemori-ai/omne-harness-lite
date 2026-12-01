@@ -8,12 +8,12 @@ import type {
 } from '@omne-harness/agent-contract'
 import type { ContentBlock } from '@omne-harness/content-block'
 import type { AgentDependencies } from '../construction.ts'
-import { diagnosticOf } from '../loop/diagnostic.ts'
+import { diagnosticOf } from '../diagnostic.ts'
 import {
   reconciliationDelayAt,
   reconciliationPacer,
   type ReconciliationPacer,
-} from '../loop/reconciliation.ts'
+} from '../reconciliation.ts'
 
 type Reads<P> = Pick<AgentDependencies<P, ContentBlock>, 'journal' | 'cards' | 'clock'>
 type Waited = 'elapsed' | 'cancelled' | Failure

@@ -55,17 +55,20 @@ import type { AgentConfiguration, AgentDependencies, AgentRuntimeBinding } from 
 import {
   AGENT_OWNER,
   agentEvidence,
-  handoffStage,
-  handoffOperation,
   invocationParts,
-  journalOperation,
-  mainAction,
-  mainBatch,
   mainConsumption,
   mainInvocation,
+  mainPositionOf,
   ordinalOf,
   stepOf,
   type Message,
+} from '../identities.ts'
+import {
+  handoffStage,
+  handoffOperation,
+  journalOperation,
+  mainAction,
+  mainBatch,
 } from './identities.ts'
 import {
   adopted,
@@ -79,12 +82,12 @@ import {
   presentRequest,
 } from './admission-chain.ts'
 import { nestedDrive, nestedWaits, type NestedRequest } from './nested.ts'
-import { advancementBy, callsWithout, mainPositionOf, replyRecordOf } from './snapshot-reads.ts'
+import { advancementBy, callsWithout, replyRecordOf } from './snapshot-reads.ts'
 import { cardClosing } from './card-closing.ts'
 import { judgeCancellation } from './cancellation-judgment.ts'
 import { canonical } from '../canonical.ts'
 import { waitForExecutionChange, type HeldPosition, type ReconciliationPacer } from './wait.ts'
-import { diagnosticOf } from './diagnostic.ts'
+import { diagnosticOf } from '../diagnostic.ts'
 import {
   lowerBound,
   readRange,
@@ -103,25 +106,24 @@ import {
   savedNodeFault,
   type NodeFault,
 } from './node-failure.ts'
-import { acceptanceOf, nextInitialHandoff, nonEmpty, rejectedInput } from './initial-admission.ts'
-import { readBatchToolCalls } from './action-source.ts'
+import { acceptanceOf, nextInitialHandoff, nonEmpty, rejectedInput } from '../initial-admission.ts'
+import { readBatchToolCalls } from '../action-source.ts'
 import { judgeBatch } from './batch-judging.ts'
 import { answeredByPort, notingPorts } from './port-answers.ts'
-import { beforeModelCall, eachSubject, preparedBy, stepEnd } from './extension-positions.ts'
-import { createCardDesk } from './card-desk.ts'
+import { beforeModelCall, preparedBy } from '../model-call-pass.ts'
+import { eachSubject, stepEnd } from './extension-positions.ts'
+import { createCardDesk } from '../card-desk.ts'
 import { createPassRunner, type PassOutcome } from './extension-runner.ts'
 import { createPositionPasses, type Judged } from './position-passes.ts'
 import { createSlotCandidates } from './slot-candidates.ts'
 import { BEFORE_RECORD, recoveryRoute } from './recovery-route.ts'
 import { closedPass } from './extension-pass.ts'
+import { consumeModelResult, type ModelOutcome, type ModelResult } from '../model-result.ts'
 import {
-  consumeModelResult,
   lostIntent,
   lostModelResult,
   unacceptedIntent,
   voidedModelIntents,
-  type ModelOutcome,
-  type ModelResult,
   noReplyEnd,
   type UnusableResult,
 } from './model-result.ts'
@@ -132,13 +134,12 @@ import {
   controlOperation,
   establishCancellation,
 } from '../control.ts'
+import { actionOf, slotOf, toolCallOf } from '../tool-calls.ts'
 import {
-  actionOf,
   candidateDigest,
   deniedSlot,
   dispatchedSlot,
   sentToolRequest,
-  toolCallOf,
   toolIntentOf,
   anyToolReceived,
   passingSlot,
@@ -147,16 +148,15 @@ import {
   toolDeliveryOf,
   openToolCalls,
   producerWaits,
-  slotOf,
   refusedTool,
   toolCall,
   sendable,
   preserveAllowed,
   associationOf,
 } from './tools.ts'
-import { contactMainCall } from './contact.ts'
+import { contactMainCall } from '../contact.ts'
 import { sameAuthority, sameRecipient } from './same.ts'
-import { cancelCompaction } from './compaction.ts'
+import { cancelCompaction, invalidCompaction } from '../compaction-task.ts'
 import { contactToolCalls } from './tool-contact.ts'
 import {
   historyCaller,
@@ -171,7 +171,7 @@ import {
   type Step,
   type Write,
 } from './coordinator-steps.ts'
-import { compactionNodes, invalidCompaction, originalCompactionOf } from './compaction-nodes.ts'
+import { compactionNodes, originalCompactionOf } from './compaction-nodes.ts'
 import {
   adoptedRequestOf,
   capabilityResult,
@@ -181,12 +181,8 @@ import {
   replaceSlot,
   replyPosition,
 } from './coordinator-helpers.ts'
-import {
-  cancelInterrupt,
-  cannotFit,
-  slotSource,
-  type InternalSource,
-} from './coordinator-helpers.ts'
+import { cancelInterrupt } from '../call-interrupts.ts'
+import { cannotFit, slotSource, type InternalSource } from './coordinator-helpers.ts'
 
 const DEPENDENCY_PORTS = [
   'journal',

@@ -27,14 +27,10 @@ import { accessGuard, type AccessGuard } from '../access.ts'
 import { maxLoopCallsOf } from '../configuration.ts'
 import { canonical } from '../canonical.ts'
 import type { AgentDependencies, AgentRuntimeOptions } from '../construction.ts'
-import {
-  acceptanceOf,
-  nextInitialHandoff,
-  nonEmpty,
-  rejectedInput,
-} from '../loop/initial-admission.ts'
+import { acceptanceOf, nextInitialHandoff, nonEmpty, rejectedInput } from '../initial-admission.ts'
 import { createAgentMeasurer, type AgentMeasure, type AgentMeasurer } from '../measure.ts'
 import { nestedInbox } from '../nested-inbox.ts'
+import { withdrawRegistration } from '../registration.ts'
 import { creationRefusal } from '../runtime.ts'
 import { submitAccepting, type Ended } from '../submit.ts'
 import { resolveLoop } from '../official-loop/index.ts'
@@ -350,12 +346,15 @@ export function createLoopRuntime<P, B extends ContentBlock>(
         refused,
       )
     },
-    quiesce: input =>
-      slot.quiesce(
+    quiesce: input => {
+      const { principal, tenant, operation, reason } = input
+      return slot.quiesce(
         () => guard(input, 'quiesce', { kind: 'instance', instance }),
-        input.operation,
-        input.reason,
-      ),
+        operation,
+        reason,
+        () => withdrawRegistration(deps.registration, { principal, tenant, operation, reason }),
+      )
+    },
     async handOver(input) {
       const { execution, operation, reason } = input
       const passed = await guard(input, 'detach', { kind: 'execution', execution })
@@ -380,6 +379,16 @@ export function createLoopRuntime<P, B extends ContentBlock>(
     input: Parameters<LoopRuntime<P>['resume']>[0],
   ): Promise<Attempt<LoopDrive<P, B>, Opening<P>>> {
     const { execution, operation, principal, tenant, grant, recovery } = input
+    const read = await deps.loops.journal.loadLoop({ principal, tenant, execution })
+    if ('failure' in read) return { kind: 'not-taken', failure: read.failure }
+    const folded = foldLoopRecord(read.ok.entries)
+    if (!('ok' in folded)) {
+      const reason = `the loop record breaks ${folded.failure.rule} at ${folded.failure.at}`
+      return { kind: 'not-taken', failure: { kind: 'invalid', field: 'execution', reason } }
+    }
+    const { name, version } = folded.ok.adoption
+    const resolved = await resolveLoop(deps.loops.definitions, { principal, tenant, name })
+    if ('failure' in resolved) return { kind: 'not-taken', failure: resolved.failure }
     const attached = await deps.journal.attach({
       principal,
       tenant,
@@ -391,16 +400,6 @@ export function createLoopRuntime<P, B extends ContentBlock>(
       takeover: null,
     })
     if ('failure' in attached) return { kind: 'not-taken', failure: attached.failure }
-    const read = await deps.loops.journal.loadLoop({ principal, tenant, execution })
-    if ('failure' in read) return { kind: 'not-taken', failure: read.failure }
-    const folded = foldLoopRecord(read.ok.entries)
-    if (!('ok' in folded)) {
-      const reason = `the loop record breaks ${folded.failure.rule} at ${folded.failure.at}`
-      return { kind: 'not-taken', failure: { kind: 'invalid', field: 'execution', reason } }
-    }
-    const { name, version } = folded.ok.adoption
-    const resolved = await resolveLoop(deps.loops.definitions, { principal, tenant, name })
-    if ('failure' in resolved) return { kind: 'not-taken', failure: resolved.failure }
     const drive = driveOf({ principal, tenant }, execution, attached.ok.authority, resolved.ok)
     if (resolved.ok.version !== version) {
       const gone = `the adopted loop ${name} version ${version} is no longer held (now ${resolved.ok.version})`

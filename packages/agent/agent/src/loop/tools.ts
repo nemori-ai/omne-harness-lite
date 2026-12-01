@@ -1,7 +1,5 @@
 import { createHash } from 'node:crypto'
 import {
-  admissionPassageOf,
-  toolActionOf,
   type Access,
   type Action,
   type ActionBatch,
@@ -14,8 +12,6 @@ import {
   type AgentCheckpoint,
   type AgentExecutionId,
   type Authority,
-  type CardAnswer,
-  type CardRemark,
   type ConsumerRef,
   type DecisionCardDraft,
   type DenialCategory,
@@ -26,12 +22,9 @@ import {
   type Waiting,
   type ProducedResult,
   type ReceivedEntry,
-  type StepId,
 } from '@omne-harness/agent-contract'
-import type { BlockId, ContentBlock } from '@omne-harness/content-block'
+import type { ContentBlock } from '@omne-harness/content-block'
 import {
-  resolveToolInvocationRef,
-  type BackgroundSource,
   type ToolCallId,
   type ToolInvokeOutcome,
   type ToolInvokeRequest,
@@ -41,25 +34,21 @@ import { judgeToolInvokeRequest } from '@omne-harness/tool-contract/provider'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { AgentDependencies } from '../construction.ts'
 import { canonical } from '../canonical.ts'
-import { json, plain } from '../receiving-values.ts'
-import { agentEvidence, toolConsumption, type Message } from './identities.ts'
+import { agentEvidence, toolConsumption, type Message } from '../identities.ts'
+import {
+  argumentsText,
+  fixedRequestOf,
+  slotOf,
+  toolConsumer,
+  toolPlaceholderProduced,
+  toolRequestMaterial,
+  type AssociatedToolCall,
+  type HandBack,
+} from '../tool-calls.ts'
 import { localFailure } from './node-failure.ts'
 import { readToolDeliveryMaterial } from '../tool-receiving-material.ts'
 
 type Ports<P> = Pick<AgentDependencies<P, ContentBlock>, 'admission' | 'toolRequests' | 'materials'>
-
-export const fixedToolRequestSchema = {
-  owner: 'agent',
-  name: 'fixed-tool-request',
-  revision: '1',
-  digest: 'agent:fixed-tool-request/1',
-} as const
-
-export function toolRequestMaterial(
-  request: ToolInvokeRequest,
-): Extract<Material<ContentBlock>, { kind: 'facts' }> {
-  return { kind: 'facts', schema: fixedToolRequestSchema, value: json(request) }
-}
 
 export const toolCallAnswerSchema = {
   owner: 'agent',
@@ -67,43 +56,6 @@ export const toolCallAnswerSchema = {
   revision: '1',
   digest: 'agent:tool-call-answer/1',
 } as const
-
-function minted<T>(result: Outcome<T, unknown>): T {
-  if ('failure' in result) throw new Error('invalid derived Tool action identity')
-  return result.ok
-}
-
-function argumentsText(value: ActionToolCall['arguments']): string {
-  switch (value.kind) {
-    case 'null':
-      return 'null'
-    case 'string':
-      return JSON.stringify(value.value)
-    case 'boolean':
-      return String(value.value)
-    case 'number':
-      return value.lexeme
-    case 'array':
-      return `[${value.items.map(argumentsText).join(',')}]`
-    case 'object':
-      return `{${value.entries.map(entry => `${JSON.stringify(entry.key)}:${argumentsText(entry.value)}`).join(',')}}`
-  }
-}
-
-export function actionOf(step: StepId, original: ActionToolCall, ordinal: number): Action {
-  const id = minted(toolActionOf(step, ordinal))
-  return {
-    id,
-    original: { callId: original.callId },
-    effectiveArguments: argumentsText(original.arguments),
-    call: null,
-    judgment: { kind: 'pending', passage: minted(admissionPassageOf(id)) },
-  }
-}
-
-export function toolConsumer(execution: AgentExecutionId, action: Action): ConsumerRef {
-  return { owner: '@omne-harness/agent', work: execution, position: action.id, purpose: 'action' }
-}
 
 export type ToolAdmission =
   | Readonly<{ kind: 'judged'; action: Action }>
@@ -119,8 +71,6 @@ export type ToolAdmission =
   | Readonly<{ kind: 'asked'; action: Action; card: DecisionCardDraft; evidence: DurableEvidence }>
   | Readonly<{ kind: 'unavailable'; owner: string; diagnostic: string }>
   | Readonly<{ kind: 'refused'; owner: string; diagnostic: string }>
-
-export type HandBack = Readonly<{ card: DurableEvidence; answer: CardAnswer | CardRemark }>
 
 const judged = (action: Action): Outcome<ToolAdmission, Failure> =>
   succeed({ kind: 'judged', action })
@@ -382,31 +332,12 @@ export async function sentToolRequest<P>(
   return succeed({ ...request, batchDecision: barrier })
 }
 
-export function fixedRequestOf(material: Material<ContentBlock>): ToolInvokeRequest | null {
-  if (material.kind !== 'facts' || canonical(material.schema) !== canonical(fixedToolRequestSchema))
-    return null
-  let value: unknown
-  try {
-    value = plain(material.value)
-  } catch {
-    return null
-  }
-  const checked = judgeToolInvokeRequest(value)
-  return 'failure' in checked ? null : checked.ok
-}
-
-export type AssociatedToolCall = Extract<PendingCall, { kind: 'tool'; association: 'associated' }>
-
 export const associationOf = (
   invoked: Extract<ToolInvokeOutcome, { kind: 'accepted' | 'commit-unknown' }>,
 ): Pick<AssociatedToolCall, 'reference' | 'acceptance'> => ({
   reference: invoked.reference,
   acceptance: invoked.kind === 'accepted' ? 'accepted' : 'unknown',
 })
-
-export function slotOf(batch: ActionBatch, action: ActionId): ActionSlot | undefined {
-  return batch.slots.find(slot => slot.action === action)
-}
 
 export function toolCall(action: Action): AssociatedToolCall | null {
   const pending = action.call
@@ -443,10 +374,6 @@ export function producerWaits(calls: readonly PendingCall[]): Waiting[] {
   return calls.map(pending => ({ kind: 'producer', pending }))
 }
 
-export function toolCallOf<P>(access: Access<P>, pending: AssociatedToolCall): ToolCallId {
-  return minted(resolveToolInvocationRef(pending.reference, access.tenant)).call
-}
-
 type ReturnKind = 'result' | 'placeholder'
 type ToolReturn<K extends ReturnKind> = Extract<ToolDelivery<ContentBlock>, { kind: K }>
 
@@ -474,7 +401,6 @@ export function toolReceivedOf(
   return kinds.map(of).find(entry => entry !== undefined)
 }
 
-/** Whether the material holds a delivery of the kind its entry names, and one of the kinds. */
 export function isToolReturnOf<K extends ReturnKind>(
   delivery: ToolDelivery<ContentBlock> | null | undefined,
   kinds: readonly K[],
@@ -584,159 +510,6 @@ export function toolProduced(
     delivery: delivery.delivery,
     source: delivery.source,
   }
-}
-
-export const PLACEHOLDER_VERSION = 'placeholder'
-
-export function toolPlaceholderProduced(
-  call: ToolCallId,
-  delivery: Extract<ToolDelivery<ContentBlock>, { kind: 'placeholder' }>,
-): ProducedResult {
-  return {
-    producer: { kind: 'tool', call },
-    version: PLACEHOLDER_VERSION,
-    delivery: delivery.delivery,
-    source: delivery.evidence,
-  }
-}
-
-const PLACEHOLDER_REASONS: Readonly<Record<BackgroundSource['kind'], string>> = {
-  launched: 'started in the background',
-  control: 'moved to the background on request',
-  threshold: 'moved to the background after its foreground threshold',
-  'foreground-limit': 'moved to the background at its foreground time limit',
-}
-
-type MessageBlock = Exclude<ContentBlock, Readonly<{ kind: 'thinking' }>>
-const VISIBLE = { toHuman: true, toModel: true } as const
-
-function toolMessageId(execution: AgentExecutionId, action: Action): Message['id'] {
-  const body = createHash('sha256')
-    .update(JSON.stringify([execution, action.id]))
-    .digest('hex')
-  return `msg_${body.slice(0, 40)}_tool` as Message['id']
-}
-
-function noticeOf(action: Action): readonly MessageBlock[] {
-  const { judgment } = action
-  const settled = judgment.kind === 'allowed' || judgment.kind === 'denied'
-  if (!settled || judgment.notice === undefined) return []
-  return [
-    {
-      kind: 'text',
-      id: `${action.id}/notice` as BlockId,
-      visibility: VISIBLE,
-      text: judgment.notice,
-    },
-  ]
-}
-
-function toolMessage(
-  execution: AgentExecutionId,
-  action: Action,
-  body: readonly MessageBlock[],
-): Message {
-  const marker = {
-    kind: 'tool_result' as const,
-    id: `${action.id}/result` as BlockId,
-    visibility: VISIBLE,
-    callId: action.original.callId,
-  }
-  return {
-    id: toolMessageId(execution, action),
-    role: 'tool',
-    blocks: [marker, ...body, ...noticeOf(action)],
-  }
-}
-
-export function toolResultCandidate(
-  execution: AgentExecutionId,
-  action: Action,
-  content: readonly ContentBlock[],
-): Message {
-  return toolMessage(
-    execution,
-    action,
-    content.filter((block): block is MessageBlock => block.kind !== 'thinking'),
-  )
-}
-
-export function placeholderCandidate(
-  execution: AgentExecutionId,
-  action: Action,
-  call: ToolCallId,
-  source: BackgroundSource,
-): Message {
-  return toolMessage(execution, action, [
-    {
-      kind: 'text',
-      id: `${action.id}/placeholder` as BlockId,
-      visibility: VISIBLE,
-      text:
-        `The call ${call} ${PLACEHOLDER_REASONS[source.kind]}. It is still running, and this message is not its result. ` +
-        `Its outcome will arrive later as a system reminder that names call ${call}. Do not call it again to get the outcome.`,
-    },
-  ])
-}
-
-export function uncheckedCandidate(execution: AgentExecutionId, action: Action): Message {
-  return toolMessage(execution, action, [
-    {
-      kind: 'text',
-      id: `${action.id}/denied` as BlockId,
-      visibility: VISIBLE,
-      text: 'The tool call did not run: its permission could not be decided in this deployment. No rule and no person refused it. Making the same call again will not change this.',
-    },
-  ])
-}
-
-const DENIALS: Readonly<Record<DenialCategory, string>> = {
-  rule: 'The tool call was denied by a rule or a prohibition and did not run.',
-  'not-released': 'The tool call did not run: the person did not allow it this time.',
-  prohibited:
-    'The tool call did not run: the person prohibited this capability, so later calls to it are denied too.',
-  'card-closed':
-    'The tool call did not run: its approval card was closed before the person answered.',
-  guidance:
-    'The tool call did not run. The person answered the approval card with guidance instead of a decision. Their words follow.',
-}
-
-/** The fixed message of a denial category; the person's own words follow only guidance. */
-export function deniedCandidate(
-  execution: AgentExecutionId,
-  action: Action,
-  denial: Readonly<{ category: DenialCategory; words: string | null }>,
-): Message {
-  const words =
-    denial.words !== null
-      ? [
-          {
-            kind: 'text' as const,
-            id: `${action.id}/guidance` as BlockId,
-            visibility: VISIBLE,
-            text: denial.words,
-          },
-        ]
-      : []
-  return toolMessage(execution, action, [
-    {
-      kind: 'text',
-      id: `${action.id}/denied` as BlockId,
-      visibility: VISIBLE,
-      text: DENIALS[denial.category],
-    },
-    ...words,
-  ])
-}
-
-export function answeredCandidate(
-  execution: AgentExecutionId,
-  action: Action,
-  text: string,
-): Message {
-  return toolMessage(execution, action, [
-    { kind: 'text', id: `${action.id}/answer` as BlockId, visibility: VISIBLE, text },
-  ])
 }
 
 export function refusedTool(

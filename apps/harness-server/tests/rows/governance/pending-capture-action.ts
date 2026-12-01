@@ -25,7 +25,7 @@ import {
   ok,
   operation,
 } from '../../../../../packages/session/session-adapters/tests/fixtures/common-journal.ts'
-import { mainConsumption } from '../../../../../packages/agent/agent/src/loop/identities.ts'
+import { mainConsumption } from '../../../../../packages/agent/agent/src/identities.ts'
 import {
   modelDeliveryMaterial,
   modelReceivedDraft,

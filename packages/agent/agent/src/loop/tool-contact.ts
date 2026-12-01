@@ -1,6 +1,6 @@
 import type { Access, ActionId, Failure, PendingCall } from '@omne-harness/agent-contract'
 import { succeed, type Outcome } from '@omne-harness/operation-result'
-import { askTool } from './contact.ts'
+import { askTool } from '../contact.ts'
 import type { LoopPorts } from './coordinator.ts'
 
 export type ToolContactScope<P> = Readonly<{

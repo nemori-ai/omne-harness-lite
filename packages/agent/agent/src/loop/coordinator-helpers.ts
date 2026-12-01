@@ -2,16 +2,14 @@ import {
   type Access,
   type AgentExecutionId,
   type AgentInstant,
-  type ControlRecord,
-  type ExecutionControl,
   type FailureCandidate,
   type Next,
   type MessageSource,
-  type PendingCall,
   type Preparation,
 } from '@omne-harness/agent-contract'
-import { agentEvidence, invocationParts } from './identities.ts'
-import { toolCall, toolCallOf } from './tools.ts'
+import { agentEvidence } from '../identities.ts'
+import { toolCallOf } from '../tool-calls.ts'
+import { toolCall } from './tools.ts'
 import type {
   Action,
   ActionBatch,
@@ -95,21 +93,6 @@ export function cannotFit(
   }
   const cause = agentEvidence(`${execution}/${of}/cannot-fit`, failure)
   return { kind: 'try-finish', conclusion: { kind: 'fail', cause }, failure }
-}
-
-export function cancelInterrupt<P>(
-  access: Access<P>,
-  control: ControlRecord,
-  pending: PendingCall,
-): Readonly<{ stage: string; command: ExecutionControl }> | null {
-  const reason = control.stages.accepted.source
-  if (pending.kind === 'model') {
-    const call = invocationParts(pending.reference, access.tenant).call
-    return { stage: `interrupt/${call}`, command: { kind: 'interrupt-model', call, reason } }
-  }
-  if (pending.association !== 'associated') return null
-  const call = toolCallOf(access, pending)
-  return { stage: `withdraw-tool/${call}`, command: { kind: 'withdraw-tool', call, reason } }
 }
 
 export type InternalSource = Exclude<MessageSource, { kind: 'external-input' }>

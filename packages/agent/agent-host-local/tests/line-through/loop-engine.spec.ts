@@ -616,6 +616,51 @@ describe('a session that chose a loop', () => {
     ])
   })
 
+  it('an ordered stop while the observers of the end run waits for them: the drive leaves on its own, and the stop answers settled', async () => {
+    const closer: LoopScript = async call => {
+      await call('take')
+      return call('finish', 'done')
+    }
+    const WITNESS = {
+      ...GUARD,
+      name: 'witness',
+      position: 'after_terminal' as const,
+      power: 'observe' as const,
+    }
+    const atEnd: W2Options['enabledExtensions'] = {
+      async read(input) {
+        const members =
+          input.position === 'after_terminal'
+            ? [{ declaration: WITNESS, implementation: GUARD_VERSION }]
+            : []
+        return succeed({
+          members,
+          basis: { owner: 'test', record: 'r', revision: '1', digest: 'test:r' },
+        })
+      },
+    }
+    const w = await openLooped({ closer }, 'closer', silent, undefined, atEnd)
+    const release = Promise.withResolvers<void>()
+    let observing = false
+    w.extensions.always(async () =>
+      succeed({
+        implementation: GUARD_VERSION,
+        invoke: async () => {
+          observing = true
+          await release.promise
+          return { kind: 'output' as const, value: { kind: 'observed' } }
+        },
+      }),
+    )
+    await w.createSession('loop-witness-stop')
+    await w.runRound(1, 'wrap up', 30_000)
+    expect(await w.lastOutcome()).toBe('completed')
+    await w.until(() => observing, 15_000)
+    const stopped = w.stopHost()
+    release.resolve()
+    expect(await stopped).toEqual({ kind: 'settled' })
+  })
+
   it('a return vetoed before_terminal ends the execution failed, saying the loop did not take the veto', async () => {
     const returner: LoopScript = async call => {
       await call('take')

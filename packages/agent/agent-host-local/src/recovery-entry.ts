@@ -1,4 +1,4 @@
-import type { AgentProvider } from '@omne-harness/agent'
+import type { RoutedRuntime } from './loop-routing.ts'
 import type {
   Access,
   AgentAccessOperation,
@@ -43,7 +43,7 @@ export type RecoveryEntryInput = Readonly<{
   live(
     tenant: TenantId,
     instance: AgentInstanceId,
-  ): Readonly<{ provider: AgentProvider<unknown> | null; reported: AgentState }> | null
+  ): Readonly<{ provider: RoutedRuntime | null; reported: AgentState }> | null
   journal: AgentJournal<unknown>
   loops: Pick<AgentLoopJournal<unknown>, 'loadLoop'>
   lostContact: ((instance: AgentInstanceId) => DurableEvidence | null) | undefined

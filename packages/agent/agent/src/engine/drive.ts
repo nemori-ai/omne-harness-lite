@@ -39,9 +39,9 @@ import {
 } from '@omne-harness/agent-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { AgentConfiguration, AgentDependencies } from '../construction.ts'
-import { agentEvidence, stepOf } from '../loop/identities.ts'
+import { agentEvidence, stepOf } from '../identities.ts'
 import { attemptOf } from './model-call.ts'
-import { placeholderCandidate, toolResultCandidate } from '../loop/tools.ts'
+import { placeholderCandidate, toolResultCandidate } from '../tool-messages.ts'
 import { readToolDeliveryMaterial } from '../tool-receiving-material.ts'
 import {
   admissionDown,
@@ -76,7 +76,7 @@ import {
 import { ControlSteps } from './control-steps.ts'
 import { causeRecord, disclosedOf, EndSteps } from './end-steps.ts'
 import { NestedSteps } from './nested-steps.ts'
-import type { NestedRequest } from '../loop/nested-steps.ts'
+import type { NestedRequest } from '../nested.ts'
 import { Handover, type HandoverAnswer, type HandoverAsked, type HandoverBy } from './handover.ts'
 import { ResultSteps, toolResultOf } from './result-steps.ts'
 import { ModelSteps } from './model-steps.ts'
@@ -90,7 +90,7 @@ import {
   type OwedReminder,
 } from './reading.ts'
 import { loopAction, loopConsumer, loopToolCall, minted } from './requests.ts'
-import type { PassEffect } from '../loop/extension-pass.ts'
+import type { PassEffect } from '../extension-chain.ts'
 
 export type LoopEnginePorts<P> = Readonly<{
   journal: AgentLoopJournal<P>
@@ -206,6 +206,7 @@ export class LoopDrive<P, B extends ContentBlock> {
   readonly writes: Writes<P, B>
   private readonly news: ChangeWait<P>
   reached = 0
+  ending = false
   private readonly handover = new Handover()
 
   constructor(deps: LoopEngineDependencies<P, B>, of: DriveFor<P>) {
@@ -289,8 +290,9 @@ export class LoopDrive<P, B extends ContentBlock> {
     const read = await this.deps.loops.journal.loadLoop(this.at())
     if ('failure' in read) return read
     const view = this.folded(read.ok)
+    if (view.state.kind !== 'open') this.ending = true
     const cancelling = read.ok.controls.some(control => control.command.kind === 'cancel')
-    if (view.state.kind !== 'open' || cancelling || view.calls.some(isAskedEnd) || this.stopped)
+    if (this.ending || cancelling || view.calls.some(isAskedEnd) || this.stopped)
       return fail({ kind: 'terminal' })
     return this.deps.journal.detach({ ...this.at(), operation, authority: this.authority, reason })
   }
@@ -324,7 +326,10 @@ export class LoopDrive<P, B extends ContentBlock> {
       if (view.state.kind === 'open' && !cancelling) return 'idle'
       this.revoked = false
     }
-    if (view.state.kind === 'finished') return this.ends.observe(read.ok, view)
+    if (view.state.kind === 'finished') {
+      this.ending = true
+      return this.ends.observe(read.ok, view)
+    }
     const reprocessed = await this.results.reprocess(read.ok)
     if (reprocessed !== null) return reprocessed
     const forwarded = await this.controls.forward(read.ok)

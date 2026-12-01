@@ -3,44 +3,25 @@ import type {
   ActionBatch,
   ActionSlot,
   ActionToolCall,
-  Conclusion,
   DurableEvidence,
   Failure,
   Passage,
   PassageId,
-  Preparation,
   Subject,
 } from '@omne-harness/agent-contract'
 import { admissionActionOf } from '@omne-harness/agent-contract'
 import type { Message } from '@omne-harness/message'
 import { succeed, type Outcome } from '@omne-harness/operation-result'
 import type { ToolDefinition } from '@omne-harness/tool-contract'
+import { conclusionEvidence, type PassEffect } from '../extension-chain.ts'
+import { agentEvidence } from '../identities.ts'
 import type { PassSubject } from './extension-drive.ts'
-import { closedPass, type PassEffect, type PassState } from './extension-pass.ts'
-import { agentEvidence } from './identities.ts'
+import { closedPass, type PassState } from './extension-pass.ts'
 
 /** What each position gives its pass to judge and takes back from it. Pure: the node that calls it owns the commit. */
 export const single = (subject: Subject) => subjects([{ action: null, subject }])
 
 export const subjects = (items: readonly PassSubject[]) => async () => succeed(items)
-
-export const conclusionEvidence = (conclusion: Conclusion): DurableEvidence =>
-  agentEvidence(`${conclusion.passage}/conclusion`, conclusion)
-
-export function beforeModelCall(effect: PassEffect | null) {
-  const conclusions = effect?.conclusions ?? []
-  return {
-    passages: conclusions.map(conclusion => conclusion.passage),
-    alterations: conclusions
-      .filter(conclusion => conclusion.output?.kind === 'rewrite')
-      .map(conclusionEvidence),
-    selection: effect?.model == null ? [] : [conclusionEvidence(effect.model)],
-  }
-}
-
-export function preparedBy(effect: PassEffect | null, assembled: Preparation | null) {
-  return effect !== null && 'preparation' in effect.subject ? effect.subject.preparation : assembled
-}
 
 export function stepEnd(at: PassState): Partial<PassState> & Pick<PassState, 'passages'> {
   const passages = at.passages.filter(passage => admissionActionOf(passage.id) === null)

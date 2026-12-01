@@ -11,7 +11,7 @@ import {
 } from '@omne-harness/model-contract'
 import { fail } from '@omne-harness/operation-result'
 import { createExecutionCoordinator } from '../src/loop/coordinator.ts'
-import { mainCall, mainInvocation, stepOf } from '../src/loop/identities.ts'
+import { mainCall, mainInvocation, stepOf } from '../src/identities.ts'
 import { canonical } from '../src/canonical.ts'
 import { voidedModelIntents } from '../src/loop/model-result.ts'
 import {

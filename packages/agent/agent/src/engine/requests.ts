@@ -9,7 +9,7 @@ import {
   type LoopEffectTarget,
 } from '@omne-harness/agent-contract'
 import type { Outcome } from '@omne-harness/operation-result'
-import { AGENT_OWNER } from '../loop/identities.ts'
+import { AGENT_OWNER } from '../identities.ts'
 import { requestOf } from './script.ts'
 
 // A program's call to the outside as Agent asks it, read from the recorded request: the engine asks admission with it, the qualification checks it.

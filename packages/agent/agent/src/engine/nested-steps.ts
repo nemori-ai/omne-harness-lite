@@ -13,7 +13,7 @@ import {
   type NestedActionTarget,
   type NestedActionVerdict,
 } from '@omne-harness/agent-contract'
-import type { NestedRequest } from '../loop/nested-steps.ts'
+import type { NestedRequest } from '../nested.ts'
 import { json } from '../receiving-values.ts'
 import { admissionPlace, admitAsking, deniedBy, sourceHalt, verdictOf } from './admission-steps.ts'
 import { asking, plainData } from './card-steps.ts'

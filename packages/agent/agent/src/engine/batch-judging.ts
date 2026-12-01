@@ -26,7 +26,7 @@ import {
   sourceHalt,
   verdictOf,
 } from './admission-steps.ts'
-import { toolRequestMaterial } from '../loop/tools.ts'
+import { toolRequestMaterial } from '../tool-calls.ts'
 import type { BatchCall, BatchSteps } from './batch-steps.ts'
 import { asking, plainData } from './card-steps.ts'
 import type { LoopDrive, Step } from './drive.ts'

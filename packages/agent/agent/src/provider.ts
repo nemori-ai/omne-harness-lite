@@ -27,6 +27,7 @@ import type {
   AgentRuntimeBinding,
 } from './construction.ts'
 import { canonical } from './canonical.ts'
+import { withdrawRegistration } from './registration.ts'
 import { maxRunStepsOf } from './configuration.ts'
 import {
   createExecutionCoordinator,
@@ -38,8 +39,8 @@ import {
   type ResumeEntry,
 } from './loop/coordinator.ts'
 import { nestedInbox } from './nested-inbox.ts'
-import { agentEvidence } from './loop/identities.ts'
-import { reconciliationPacer } from './loop/reconciliation.ts'
+import { agentEvidence } from './identities.ts'
+import { reconciliationPacer } from './reconciliation.ts'
 import { createControlWriter, releaseForeground } from './control.ts'
 import type { AgentMeasurer } from './measure.ts'
 import type {
@@ -179,10 +180,6 @@ function rejectedOpen(operation: AgentOperationId): Failure {
     owner: 'agentJournal',
     diagnostic: `query answered rejected for the open operation ${operation}`,
   }
-}
-
-function withdrawalFailure(diagnostic: string): Failure {
-  return { kind: 'unavailable', owner: 'agentRegistration', diagnostic }
 }
 
 function inputText<P>(input: InvokeInput<P>): string {
@@ -752,27 +749,6 @@ export function createProvider<P, B extends ContentBlock>(
     }
   }
 
-  async function withdrawRegistration(
-    held: Quiescing,
-    access: Access<P>,
-  ): Promise<Outcome<null, Failure>> {
-    const handle = dependencies.registration
-    if (handle === null) return succeed(null)
-    let answer: Awaited<ReturnType<typeof handle.withdraw>>
-    try {
-      answer = await handle.withdraw({ ...access, operation: held.operation, reason: held.reason })
-    } catch {
-      return fail(withdrawalFailure('withdraw threw'))
-    }
-    if ('failure' in answer) {
-      const { failure } = answer
-      if (failure.kind === 'denied' || failure.kind === 'unavailable') return answer
-      return fail(withdrawalFailure(`withdraw answered ${failure.kind}`))
-    }
-    if (answer.ok === null || answer.ok.state === 'withdrawn') return succeed(null)
-    return fail(withdrawalFailure(`withdraw left the registration ${answer.ok.state}`))
-  }
-
   async function drainStep(
     held: Quiescing,
     access: Access<P>,
@@ -780,7 +756,12 @@ export function createProvider<P, B extends ContentBlock>(
     while (slot.kind === 'reserved' && slot.acceptance === null) await woken(UNENDING, listeners)
     if (slot.kind === 'running') await askHandover(held)
     if (slot.kind !== 'free') return succeed(quiesceResult(held, 'unresolved', [slot.execution]))
-    const withdrawn = await withdrawRegistration(held, access)
+    const { operation, reason } = held
+    const withdrawn = await withdrawRegistration(dependencies.registration, {
+      ...access,
+      operation,
+      reason,
+    })
     if ('failure' in withdrawn) return withdrawn
     const drained = quiesceResult(held, 'drained', [])
     held.drained = drained

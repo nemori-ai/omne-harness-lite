@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { agentEvaluator } from '@omne-harness/agent'
 import { fail } from '@omne-harness/operation-result'
 import { createExecutionCoordinator } from '../src/loop/coordinator.ts'
-import { reconciliationPacer } from '../src/loop/reconciliation.ts'
+import { reconciliationPacer } from '../src/reconciliation.ts'
 import { options } from './factory-support.ts'
 import {
   acceptedInput,

@@ -11,11 +11,12 @@ import type {
 } from '@omne-harness/agent-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { canonical } from '../canonical.ts'
-import { agentEvidence } from '../loop/identities.ts'
+import { agentEvidence } from '../identities.ts'
 import type { HandoverAnswer, HandoverAsked, HandoverBy } from './handover.ts'
 
 export type SlotDrive = Readonly<{
   authority: Authority
+  ending: boolean
   run(signal: AbortSignal): Promise<Failure | null>
   handExecutionOver(asked: HandoverAsked, by: HandoverBy): Promise<HandoverAnswer>
 }>
@@ -175,11 +176,12 @@ export class RuntimeSlot<D extends SlotDrive, O> {
       : drive.handExecutionOver(asked, 'reload')
   }
 
-  /** A quiesce drains from its access check on; the same operation is answered as before, another reason conflicts. */
+  /** A quiesce drains from its access check on; the same operation is answered as before, another reason conflicts. Drained, it withdraws the registration first: a withdrawal that fails is answered and the next quiesce tries again. */
   async quiesce(
     check: () => Promise<Outcome<unknown, Failure>>,
     operation: AgentOperationId,
     reason: DurableEvidence,
+    withdraw: () => Promise<Outcome<null, Failure>>,
   ): Promise<Outcome<QuiesceResult, Failure>> {
     this.checking += 1
     let passed: Outcome<unknown, Failure>
@@ -195,7 +197,7 @@ export class RuntimeSlot<D extends SlotDrive, O> {
       return fail({ kind: 'conflict', operation })
     if (draining.result !== null) return succeed(draining.result)
     if (draining.step === null) {
-      const step = this.drain(draining)
+      const step = this.drain(draining, withdraw)
       draining.step = step
       const clear = () => {
         if (draining.step === step) draining.step = null
@@ -234,13 +236,16 @@ export class RuntimeSlot<D extends SlotDrive, O> {
     return this.draining !== null || this.checking > 0
   }
 
-  private async drain(draining: Draining): Promise<Outcome<QuiesceResult, Failure>> {
+  private async drain(
+    draining: Draining,
+    withdraw: () => Promise<Outcome<null, Failure>>,
+  ): Promise<Outcome<QuiesceResult, Failure>> {
     while (this.held.kind === 'admitting') await this.held.outcome
     const { held } = this
     if (held.kind === 'occupied') {
       const { operation, reason } = draining
       const answer = await held.drive.handExecutionOver({ operation, reason }, 'quiesce')
-      if ('ok' in answer) await held.left
+      if ('ok' in answer || held.drive.ending) await held.left
     }
     const after = this.held
     const remaining = after.kind === 'free' ? [] : [after.execution]
@@ -252,6 +257,8 @@ export class RuntimeSlot<D extends SlotDrive, O> {
     })
     const result = { kind, remaining, evidence } as const
     if (kind === 'drained') {
+      const withdrawn = await withdraw()
+      if ('failure' in withdrawn) return withdrawn
       draining.result = result
       this.wake()
     }

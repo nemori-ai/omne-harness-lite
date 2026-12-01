@@ -23,16 +23,15 @@ import {
   type ReceivedEntry,
 } from '@omne-harness/agent-contract'
 import { succeed, type Outcome } from '@omne-harness/operation-result'
-import { agentEvidence, toolConsumption } from '../loop/identities.ts'
+import { agentEvidence, toolConsumption } from '../identities.ts'
+import { fixedRequestOf, toolPlaceholderProduced } from '../tool-calls.ts'
 import {
   answeredCandidate,
   deniedCandidate,
-  fixedRequestOf,
   placeholderCandidate,
-  toolPlaceholderProduced,
   toolResultCandidate,
   uncheckedCandidate,
-} from '../loop/tools.ts'
+} from '../tool-messages.ts'
 import { readToolDeliveryMaterial } from '../tool-receiving-material.ts'
 import { slotIndex, type OutsideCall, type Stance, type Unanswered } from './call-life.ts'
 import type { LoopDrive, Step } from './drive.ts'

@@ -3,7 +3,7 @@ import { agentEvaluator, type AgentDependencies } from '@omne-harness/agent'
 import type { ExecutionSnapshot } from '@omne-harness/agent-contract'
 import type { ContentBlock } from '@omne-harness/content-block'
 import { createExecutionCoordinator, createResumedCoordinator } from '../src/loop/coordinator.ts'
-import { reconciliationPacer } from '../src/loop/reconciliation.ts'
+import { reconciliationPacer } from '../src/reconciliation.ts'
 import { options } from './factory-support.ts'
 import {
   acceptedInput,

@@ -13,6 +13,7 @@ import {
   type DurableEvidence,
   type OriginalInputAcceptance,
 } from '@omne-harness/agent-contract'
+import { unchosenLoops } from '@omne-harness/agent-contract/testing'
 import { judgeMessage } from '@omne-harness/message'
 import { afterEach, describe, expect, it } from 'vitest'
 import { caller, occupied, ok, openWorld, slotOf, turns, type World } from './host-support.ts'
@@ -464,5 +465,45 @@ describe('AG-32 the nested action entry without a live runtime', () => {
       kind: 'unanswerable',
       diagnostic: 'the execution could not be read: unavailable',
     })
+  })
+})
+
+describe('the resume of an execution that keeps only a checkpoint (AG-45)', () => {
+  it('is refused as the record read answers, and leaves no attachment revision behind', async () => {
+    const refusal = {
+      kind: 'invalid',
+      field: 'execution',
+      reason: 'a checkpoint execution keeps no loop record for loadLoop',
+    } as const
+    const loops = unchosenLoops<unknown>()
+    const host = await openWorld({
+      factory: 'duties',
+      loops: { journal: { ...loops.journal, loadLoop: async () => ({ failure: refusal }) } },
+    })
+    opened.push(host)
+    const held = await openExecution(host, unknownInstance)
+    ok(
+      await host.recovery.detach({
+        ...caller('a'),
+        execution: EXECUTION,
+        operation: operation('detach-before-upgrade'),
+        authority: held.authority,
+        reason: evidence('upgrade'),
+      }),
+    )
+    const before = ok(await host.recovery.load({ ...caller('a'), execution: EXECUTION }))
+    const { instance } = ok(await host.provision.acquire(slotOf('a')))
+    const runtime = ok(await host.directory.resolve({ ...caller('a'), instance }))
+    const resumed = await runtime.resume({
+      ...caller('a'),
+      execution: EXECUTION,
+      operation: operation('resume-after-upgrade'),
+      recovery: null,
+      grant: null,
+    } as never)
+    expect(resumed).toEqual({ failure: refusal })
+    const after = ok(await host.recovery.load({ ...caller('a'), execution: EXECUTION }))
+    expect(after.revision).toBe(before.revision)
+    expect(after.executionAttachment).toBeNull()
   })
 })

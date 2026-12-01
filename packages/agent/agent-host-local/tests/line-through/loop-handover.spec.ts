@@ -189,14 +189,10 @@ describe('a loop drive that throws', () => {
     await w.until(() => w.tools.invoke.calls.length === 1, 15_000)
     const execution = await w.execution()
     const held = await attachmentOf(w, execution)
-    // The host reads the record once to route the handover; every read after it, the drive's, throws.
+    // Every read of the record from here on is the drive's, and throws.
     const journal = loopJournal(w) as { loadLoop: (input: never) => Promise<unknown> }
-    const load = journal.loadLoop.bind(journal)
-    let reads = 0
-    journal.loadLoop = input => {
-      reads += 1
-      if (reads > 1) throw new Error('the record cannot be read')
-      return load(input)
+    journal.loadLoop = () => {
+      throw new Error('the record cannot be read')
     }
     let answer: unknown = 'unanswered'
     void reload(w, execution, held).then(answered => (answer = answered))
@@ -222,11 +218,11 @@ describe('a loop execution asked to hand over by a reload and by the ordered sto
     let reads = 0
     journal.loadLoop = async input => {
       reads += 1
-      if (reads > 1) await gate.promise
+      await gate.promise
       return load(input)
     }
     const reloaded = reload(w, execution, held)
-    await w.until(() => reads > 1, 15_000)
+    await w.until(() => reads > 0, 15_000)
     const stopped = w.stopHost()
     await Promise.race([stopped, new Promise(resolve => setTimeout(resolve, 500))])
     gate.resolve()

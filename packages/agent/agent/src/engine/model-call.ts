@@ -19,10 +19,15 @@ import { judgeModelRequest } from '@omne-harness/model-contract/provider'
 import { succeed, type Outcome } from '@omne-harness/operation-result'
 import { canonical } from '../canonical.ts'
 import type { AgentDependencies } from '../construction.ts'
-import { invocationParts, mainConsumption, mainInvocation, stepOf } from '../loop/identities.ts'
-import { consumeModelResult, type ModelResult } from '../loop/model-result.ts'
-import { mainPositionOf } from '../loop/snapshot-reads.ts'
-import { actionOf } from '../loop/tools.ts'
+import {
+  invocationParts,
+  mainConsumption,
+  mainInvocation,
+  mainPositionOf,
+  stepOf,
+} from '../identities.ts'
+import { consumeModelResult, type ModelResult } from '../model-result.ts'
+import { actionOf } from '../tool-calls.ts'
 import { readModelDeliveryMaterial } from '../receiving-material.ts'
 import { json, plain } from '../receiving-values.ts'
 import type { LoopToolCall } from './requests.ts'

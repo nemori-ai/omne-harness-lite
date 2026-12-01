@@ -17,7 +17,7 @@ import type { ContentBlock } from '@omne-harness/content-block'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { AgentDependencies } from '../construction.ts'
 import { cancellationCause } from './cancellation-judgment.ts'
-import { AGENT_OWNER, agentEvidence } from './identities.ts'
+import { AGENT_OWNER, agentEvidence } from '../identities.ts'
 import {
   afterClosed,
   afterRejudged,

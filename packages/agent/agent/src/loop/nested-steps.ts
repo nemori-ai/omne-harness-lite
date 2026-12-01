@@ -12,7 +12,6 @@ import type {
   DurableEvidence,
   Failure,
   NestedActionTarget,
-  NestedActionVerdict,
   Passage,
 } from '@omne-harness/agent-contract'
 import { judgeBlockIdentity, type ContentBlock } from '@omne-harness/content-block'
@@ -32,19 +31,11 @@ import {
   withChosenRewrite,
   type Judged,
 } from './admission-chain.ts'
-import type { RoundCards } from './extension-drive.ts'
-import { agentEvidence } from './identities.ts'
+import type { RoundCards } from '../card-desk.ts'
+import { agentEvidence } from '../identities.ts'
+import type { NestedRequest } from '../nested.ts'
+import { toolConsumer } from '../tool-calls.ts'
 import { needOf, type Outside } from './passages.ts'
-import { toolConsumer } from './tools.ts'
-
-/** One position a program asked about and has no answer for yet. The run does not keep it. */
-export type NestedRequest = Readonly<{
-  parent: ActionId
-  ordinal: number
-  target: NestedActionTarget
-  withdrawn(): boolean
-  answer(verdict: NestedActionVerdict): void
-}>
 
 type Ports<P> = Pick<
   AgentDependencies<P, ContentBlock>,

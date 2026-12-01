@@ -11,9 +11,9 @@ import {
   type ReceivedEntry,
 } from '@omne-harness/agent-contract'
 import type { ToolInvokeRequest } from '@omne-harness/tool-contract'
-import { askTool } from '../loop/contact.ts'
-import { agentEvidence, toolConsumption } from '../loop/identities.ts'
-import { fixedRequestOf, toolRequestMaterial } from '../loop/tools.ts'
+import { askTool } from '../contact.ts'
+import { agentEvidence, toolConsumption } from '../identities.ts'
+import { fixedRequestOf, toolRequestMaterial } from '../tool-calls.ts'
 import type { LoopDrive, Step } from './drive.ts'
 import { loopConsumer } from './requests.ts'
 

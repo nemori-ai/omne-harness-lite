@@ -27,9 +27,9 @@ import {
   type Concluded,
   type PassEffect,
   type PassPlace,
-} from '../loop/extension-pass.ts'
+} from '../extension-chain.ts'
 import { canonical } from '../canonical.ts'
-import { agentEvidence } from '../loop/identities.ts'
+import { agentEvidence } from '../identities.ts'
 
 // A pass at one of Agent's points, driven from the record: the chain read once as it opens, each member concluded in order.
 

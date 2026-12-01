@@ -1,5 +1,5 @@
 import { Context, type Fiber } from '@deepseek-ai/cordis'
-import { createAgentRuntime, type AgentProvider } from '@omne-harness/agent'
+import { createAgentRuntime, createLoopRuntime, type AgentProvider } from '@omne-harness/agent'
 import {
   createTestAgentDependencies,
   type TestAgentControls,
@@ -275,8 +275,8 @@ export type World = Readonly<{
   quiesceAnswers: QuiesceScript[]
   plugin: AgentHostPlugin
   receivers: ModelResultReceiverTable<unknown>
-  /** The current loop's runtime the factory made for `instance`, invoked past the host's split. */
-  currentRuntime(instance: AgentInstanceId): Runtime
+  /** The current loop's runtime over the dependencies the factory got for `instance`, invoked past the host. */
+  currentRuntime(instance: AgentInstanceId): Promise<Runtime>
   refuseNext(operation: string, principal?: Principal): void
   advance(ms: number): void
   dispose(): Promise<void>
@@ -314,8 +314,8 @@ export function occupied(instance: AgentInstanceId): AgentState {
 function withRuntimeDuties(
   world: Pick<World, 'handles' | 'quiesced' | 'quiesceAnswers'>,
 ): RuntimeFactory {
-  return async (dependencies, options) => {
-    const made = await createAgentRuntime(dependencies, options)
+  return async (dependencies, options, reports) => {
+    const made = createLoopRuntime(dependencies, options, reports)
     const handle = dependencies.registration
     if ('failure' in made || handle === null) return made
     const { instance } = options.binding
@@ -323,48 +323,42 @@ function withRuntimeDuties(
     let draining = false
     const refuse = (diagnostic: string): Outcome<never, Failure> =>
       fail({ kind: 'unavailable', owner: 'runtime-duties', diagnostic })
-    const { runtime } = made.ok
+    const engine = made.ok
     return succeed({
-      ...made.ok,
-      runtime: {
-        instance: runtime.instance,
-        invoke(input) {
-          if (draining) return Promise.resolve(refuse('the runtime is draining'))
-          handle.report({ state: occupied(instance) })
-          return runtime.invoke(input)
-        },
-        resume(input) {
-          if (draining) return Promise.resolve(refuse('the runtime is draining'))
-          return runtime.resume(input)
-        },
+      ...engine,
+      invoke(input) {
+        if (draining) return Promise.resolve(refuse('the runtime is draining'))
+        handle.report({ state: occupied(instance) })
+        return engine.invoke(input)
       },
-      control: {
-        handOver: input => made.ok.control.handOver(input),
-        async quiesce(input) {
-          draining = true
-          world.quiesced.push(instance)
-          const decision = await dependencies.access.check({
-            access: { principal: input.principal, tenant: input.tenant },
-            operation: 'quiesce',
-            target: { kind: 'instance', instance },
-          })
-          if (decision.kind !== 'allowed') {
-            draining = false
-            return fail({ kind: 'denied', action: 'quiesce' })
-          }
-          const script = world.quiesceAnswers.shift() ?? 'drained'
-          if (script === 'unresolved') {
-            draining = false
-            return succeed({ kind: 'unresolved', remaining: [], evidence: input.reason })
-          }
-          if (script === 'hang') return new Promise(() => {})
-          if (script === 'throw') throw new Error('the runtime broke during quiesce')
-          if (script === 'drained-kept')
-            return succeed({ kind: 'drained', remaining: [], evidence: input.reason })
-          const withdrawn = await handle.withdraw(input)
-          if ('failure' in withdrawn) return withdrawn
+      resume(input) {
+        if (draining) return Promise.resolve(refuse('the runtime is draining'))
+        return engine.resume(input)
+      },
+      async quiesce(input) {
+        draining = true
+        world.quiesced.push(instance)
+        const decision = await dependencies.access.check({
+          access: { principal: input.principal, tenant: input.tenant },
+          operation: 'quiesce',
+          target: { kind: 'instance', instance },
+        })
+        if (decision.kind !== 'allowed') {
+          draining = false
+          return fail({ kind: 'denied', action: 'quiesce' })
+        }
+        const script = world.quiesceAnswers.shift() ?? 'drained'
+        if (script === 'unresolved') {
+          draining = false
+          return succeed({ kind: 'unresolved', remaining: [], evidence: input.reason })
+        }
+        if (script === 'hang') return new Promise(() => {})
+        if (script === 'throw') throw new Error('the runtime broke during quiesce')
+        if (script === 'drained-kept')
           return succeed({ kind: 'drained', remaining: [], evidence: input.reason })
-        },
+        const withdrawn = await handle.withdraw(input)
+        if ('failure' in withdrawn) return withdrawn
+        return succeed({ kind: 'drained', remaining: [], evidence: input.reason })
       },
     })
   }
@@ -512,14 +506,16 @@ export async function openWorld(options: WorldOptions = {}): Promise<World> {
   const made: RuntimeFactory =
     options.factory === 'duties'
       ? withRuntimeDuties({ handles, quiesced, quiesceAnswers })
-      : (deps, opts, extras) => createAgentRuntime(deps, opts, extras)
-  // The current loop's runtime of each instance, until segment C removes it: the receiver tests start their executions on
-  // it, since this host has no Session to record a loop execution in.
-  const currents = new Map<string, Runtime>()
-  const factory: RuntimeFactory = async (deps, opts, extras) => {
-    const created = await made(deps, opts, extras)
-    if ('ok' in created) currents.set(String(opts.binding.instance), created.ok.runtime)
-    return created
+      : async (deps, opts, reports) => createLoopRuntime(deps, opts, reports)
+  // The current loop's runtime of an instance, made on the side over the same dependencies until segment C removes it:
+  // the receiver tests start their checkpoint executions on it, since this host has no Session to record a loop execution in.
+  const currents = new Map<string, () => Promise<Runtime>>()
+  const factory: RuntimeFactory = (deps, opts, reports) => {
+    currents.set(
+      String(opts.binding.instance),
+      async () => ok(await createAgentRuntime(deps, opts)).runtime,
+    )
+    return made(deps, opts, reports)
   }
   const configured = 'config' in options
   const plugin =
@@ -571,7 +567,7 @@ export async function openWorld(options: WorldOptions = {}): Promise<World> {
     plugin,
     receivers,
     currentRuntime(instance) {
-      return present(currents.get(String(instance)), `the current runtime of ${instance}`)
+      return present(currents.get(String(instance)), `the current runtime of ${instance}`)()
     },
     refuseNext(operation, principal) {
       refusals.push({ operation, principal })

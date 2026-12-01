@@ -5,7 +5,7 @@ import {
   type DenialCategory,
 } from '@omne-harness/agent-contract'
 import { cancellationCause } from '../src/loop/cancellation-judgment.ts'
-import { agentEvidence } from '../src/loop/identities.ts'
+import { agentEvidence } from '../src/identities.ts'
 import { recoveryRoute } from '../src/loop/recovery-route.ts'
 import { evidence, execution, ok } from './journal-support.ts'
 import { eventually, invoke } from './loop-support.ts'

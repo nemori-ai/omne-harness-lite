@@ -9,17 +9,14 @@ import type {
   Subject,
 } from '@omne-harness/agent-contract'
 import {
-  callsOf,
-  chainState,
-  closedPass,
   concludeCall,
   effectiveSubject,
   membersAt,
-  nextOrdinal,
   reduceChain,
   requestedCall,
   vetoes,
-} from '../src/loop/extension-pass.ts'
+} from '../src/extension-chain.ts'
+import { callsOf, chainState, closedPass, nextOrdinal } from '../src/loop/extension-pass.ts'
 import { adoption, evidence } from './journal-support.ts'
 import { declare, reminder } from './extension-support.ts'
 

@@ -10,7 +10,7 @@ import type {
 import { fail, succeed } from '@omne-harness/operation-result'
 import { canonical } from './canonical.ts'
 import { compactionOperation } from './compaction-identities.ts'
-import { positionExecution } from './loop/identities.ts'
+import { positionExecution } from './identities.ts'
 
 export type AgentCompactionCustodyQuestion<P> = Access<P> &
   Readonly<{

@@ -19,6 +19,7 @@ function fakeDrive(of: AgentExecutionId, at = HERE) {
     return succeed(evidence('handed'))
   }
   const drive: SlotDrive = {
+    ending: false,
     authority: {
       execution: of,
       executionAttachment: attachment(),
@@ -52,6 +53,7 @@ const driven = (drive: SlotDrive) => async (): Promise<Attempt<SlotDrive, string
 const busy = { kind: 'refused', failure: { kind: 'busy' } }
 const passes = async (): Promise<Outcome<unknown, Failure>> => succeed(null)
 const QUIESCE = operation('quiesce-1')
+const withdrawn = async (): Promise<Outcome<null, Failure>> => succeed(null)
 
 describe('the slot of a runtime', () => {
   it('OneDrive: while one execution is driven, any new admission is busy; the same operation asking the same is recognised', async () => {
@@ -110,7 +112,7 @@ describe('the slot of a runtime', () => {
   it('NoAdmissionWhileDraining: a quiesce drains from its access check on; a refused check lifts it again', async () => {
     const slot = slotOf()
     const check = Promise.withResolvers<Outcome<unknown, Failure>>()
-    const quiesced = slot.quiesce(() => check.promise, QUIESCE, evidence('reason'))
+    const quiesced = slot.quiesce(() => check.promise, QUIESCE, evidence('reason'), withdrawn)
     expect(slot.row(admitted())).toEqual({ kind: 'refused', failure: drainingRefusal('invoke') })
     expect(await slot.resume(A, operation('resume-1'), driven(fakeDrive(A).drive))).toEqual(
       fail(drainingRefusal('resume')),
@@ -127,7 +129,7 @@ describe('the slot of a runtime', () => {
     const gate = Promise.withResolvers<Attempt<SlotDrive, string>>()
     const admitting = slot.admit(admitted(), () => gate.promise)
     let answered = false
-    const quiesced = slot.quiesce(passes, QUIESCE, evidence('reason'))
+    const quiesced = slot.quiesce(passes, QUIESCE, evidence('reason'), withdrawn)
     void quiesced.then(() => (answered = true))
     await settle()
     expect(answered).toBe(false)
@@ -142,10 +144,45 @@ describe('the slot of a runtime', () => {
       failure: drainingRefusal('invoke'),
     })
     expect(slot.row(admitted())).toEqual({ kind: 'recognised' })
-    expect(await slot.quiesce(passes, QUIESCE, evidence('reason'))).toEqual(drained)
-    expect(await slot.quiesce(passes, QUIESCE, evidence('another'))).toEqual(
+    expect(await slot.quiesce(passes, QUIESCE, evidence('reason'), withdrawn)).toEqual(drained)
+    expect(await slot.quiesce(passes, QUIESCE, evidence('another'), withdrawn)).toEqual(
       fail({ kind: 'conflict', operation: QUIESCE }),
     )
+  })
+
+  it('a drained slot withdraws its registration before it answers drained; a withdrawal that fails is answered and the next quiesce tries again', async () => {
+    const slot = slotOf()
+    const away = { kind: 'unavailable', owner: 'agentRegistration', diagnostic: 'away' } as const
+    const tries: string[] = []
+    const withdraw = (answer: Outcome<null, Failure>) => async () => {
+      tries.push('withdraw')
+      return answer
+    }
+    expect(await slot.quiesce(passes, QUIESCE, evidence('reason'), withdraw(fail(away)))).toEqual(
+      fail(away),
+    )
+    expect(slot.row(admitted())).toEqual({ kind: 'refused', failure: drainingRefusal('invoke') })
+    const drained = await slot.quiesce(passes, QUIESCE, evidence('reason'), withdraw(succeed(null)))
+    expect(drained).toMatchObject({ ok: { kind: 'drained', remaining: [] } })
+    expect(await slot.quiesce(passes, QUIESCE, evidence('reason'), withdraw(fail(away)))).toEqual(
+      drained,
+    )
+    expect(tries).toEqual(['withdraw', 'withdraw'])
+  })
+
+  it('waits for a drive whose record ended under it to leave, and answers drained: an ending execution needs no handing over', async () => {
+    const slot = slotOf()
+    const a = fakeDrive(A)
+    const ending = { ...a.drive, ending: true }
+    a.refuses({ kind: 'terminal' })
+    await slot.admit(admitted(), driven(ending))
+    let answered = false
+    const quiesced = slot.quiesce(passes, QUIESCE, evidence('reason'), withdrawn)
+    void quiesced.then(() => (answered = true))
+    await settle()
+    expect(answered).toBe(false)
+    a.end()
+    expect(await quiesced).toMatchObject({ ok: { kind: 'drained', remaining: [] } })
   })
 
   it('a drive that cannot hand over leaves the quiesce unresolved, naming its execution', async () => {
@@ -153,7 +190,7 @@ describe('the slot of a runtime', () => {
     const a = fakeDrive(A)
     a.refuses({ kind: 'commit-unknown', operation: operation('commit-1') })
     await slot.admit(admitted(), driven(a.drive))
-    expect(await slot.quiesce(passes, QUIESCE, evidence('reason'))).toMatchObject({
+    expect(await slot.quiesce(passes, QUIESCE, evidence('reason'), withdrawn)).toMatchObject({
       ok: { kind: 'unresolved', remaining: [A] },
     })
     expect(slot.state()).toMatchObject({ kind: 'occupied', execution: A })
@@ -182,7 +219,7 @@ describe('the slot of a runtime', () => {
     const slot = slotOf()
     const seen = slot.observe(new AbortController().signal)
     await seen.next()
-    await slot.quiesce(passes, QUIESCE, evidence('reason'))
+    await slot.quiesce(passes, QUIESCE, evidence('reason'), withdrawn)
     expect((await seen.next()).value).toEqual({ kind: 'ended', reason: 'retired' })
   })
 

@@ -21,9 +21,8 @@ import {
   type PassageId,
 } from '@omne-harness/agent-contract'
 import { canonical } from '../canonical.ts'
-import { createCardDesk } from '../loop/card-desk.ts'
-import type { CardDesk } from '../loop/extension-drive.ts'
-import { agentEvidence, cardRequestIdentity, cardRound } from '../loop/identities.ts'
+import { createCardDesk, type CardDesk } from '../card-desk.ts'
+import { agentEvidence, cardRequestIdentity, cardRound } from '../identities.ts'
 import type { LoopDrive, Step } from './drive.ts'
 import type { MemberCards } from './passes.ts'
 

@@ -10,7 +10,6 @@ import {
   type CardReply,
   type CardRound,
   type CardRoundId,
-  type CardRequest,
   type Conclusion,
   type DenialCategory,
   type DurableEvidence,
@@ -20,7 +19,10 @@ import {
   type Waiting,
 } from '@omne-harness/agent-contract'
 import { succeed, type Outcome } from '@omne-harness/operation-result'
-import { agentEvidence, cardRequestIdentity, cardRound } from './identities.ts'
+import { freshChain } from '../admission-chain.ts'
+import type { CardRoundRequest } from '../card-desk.ts'
+import { agentEvidence, cardRequestIdentity, cardRound } from '../identities.ts'
+import type { HandBack } from '../tool-calls.ts'
 import {
   answeredRound,
   apply,
@@ -35,7 +37,7 @@ import {
   type Outside,
   type PassageNeed,
 } from './passages.ts'
-import type { HandBack, ToolAdmission } from './tools.ts'
+import type { ToolAdmission } from './tools.ts'
 
 export type Judged = Readonly<{ action: Action; passages: readonly Passage[] }>
 type Step = Outcome<Judged, Outside>
@@ -84,24 +86,6 @@ function concluded<O extends ExtensionOutput>(
     power: DECLARATION.power,
     at,
     output,
-  }
-}
-
-export function freshChain(action: Action, id: PassageId): Passage {
-  const input = agentEvidence(`${id}/input`, [action.original.callId, action.effectiveArguments])
-  return {
-    id,
-    position: 'before_action',
-    dimension: null,
-    purpose: null,
-    action: action.id,
-    ordinal: 0,
-    declaration: DECLARATION,
-    implementation: IMPLEMENTATION,
-    input,
-    effective: input,
-    operations: [],
-    progress: { kind: 'requested', mode: { kind: 'fresh' } },
   }
 }
 
@@ -232,12 +216,7 @@ export function denialOf(
   return { category, words: category === 'guidance' ? guidanceWords(progress) : null }
 }
 
-export function presentRequest(chain: Passage): Readonly<{
-  passage: PassageId
-  round: CardRoundId
-  original: DurableEvidence
-  requests: readonly CardRequest[]
-}> | null {
+export function presentRequest(chain: Passage): CardRoundRequest | null {
   if (needOf(chain) !== 'present' || chain.progress.kind !== 'asked') return null
   const last = chain.progress.rounds.at(-1) as CardRound
   const original = agentEvidence(`${last.round}/ask`, last.ask)

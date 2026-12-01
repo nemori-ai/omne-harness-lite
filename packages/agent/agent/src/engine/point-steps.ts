@@ -21,7 +21,7 @@ import {
   type PassageId,
 } from '@omne-harness/agent-contract'
 import { canonical } from '../canonical.ts'
-import { callId } from '../loop/extension-pass.ts'
+import { callId } from '../extension-chain.ts'
 import { plainData } from './card-steps.ts'
 import type { LoopDrive, Step } from './drive.ts'
 import { conflictOf, distinct, type MemberCards } from './passes.ts'

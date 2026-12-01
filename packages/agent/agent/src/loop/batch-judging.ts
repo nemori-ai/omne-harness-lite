@@ -21,9 +21,10 @@ import {
   withChosenRewrite,
 } from './admission-chain.ts'
 import type { cardClosing } from './card-closing.ts'
-import { AGENT_OWNER } from './identities.ts'
+import { AGENT_OWNER } from '../identities.ts'
+import type { HandBack } from '../tool-calls.ts'
 import { localFailure } from './node-failure.ts'
-import { admitToolAction, type HandBack, type ToolAdmission } from './tools.ts'
+import { admitToolAction, type ToolAdmission } from './tools.ts'
 
 type Ports<P> = Pick<
   AgentDependencies<P, ContentBlock>,

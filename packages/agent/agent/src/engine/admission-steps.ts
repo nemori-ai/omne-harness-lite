@@ -18,7 +18,7 @@ import {
 import { succeed, type Outcome } from '@omne-harness/operation-result'
 import type { ToolInvokeRequest } from '@omne-harness/tool-contract'
 import { canonical } from '../canonical.ts'
-import type { HandBack } from '../loop/tools.ts'
+import type { HandBack } from '../tool-calls.ts'
 import {
   asking,
   plainData,

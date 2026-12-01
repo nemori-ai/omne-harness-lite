@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { fail } from '@omne-harness/operation-result'
-import { reconciliationPacer } from '../src/loop/reconciliation.ts'
+import { reconciliationPacer } from '../src/reconciliation.ts'
 import { ok } from './journal-support.ts'
 import { eventually } from './loop-support.ts'
 import {

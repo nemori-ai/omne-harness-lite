@@ -10,7 +10,7 @@ import {
 } from '@omne-harness/tool-contract'
 import { canonical } from '../src/canonical.ts'
 import { createExecutionCoordinator } from '../src/loop/coordinator.ts'
-import { reconciliationPacer } from '../src/loop/reconciliation.ts'
+import { reconciliationPacer } from '../src/reconciliation.ts'
 import { acceptedInput, execution, ok, operation } from './journal-support.ts'
 import { alice, eventually } from './loop-support.ts'
 import {

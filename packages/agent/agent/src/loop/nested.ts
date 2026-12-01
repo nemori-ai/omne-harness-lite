@@ -14,21 +14,21 @@ import {
   type Waiting,
 } from '@omne-harness/agent-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
-import { freshChain, humanWaits } from './admission-chain.ts'
+import { freshChain } from '../admission-chain.ts'
+import { concluded, nestedVerdict, parentWaits, type NestedRequest } from '../nested.ts'
+import { humanWaits } from './admission-chain.ts'
 import {
   closed,
   defect,
   judged,
   presented,
   read,
-  type NestedRequest,
   type NestedTurn,
   type NestedTurnInput,
 } from './nested-steps.ts'
 import { needOf } from './passages.ts'
-import { slotOf } from './tools.ts'
 
-export type { NestedRequest } from './nested-steps.ts'
+export type { NestedRequest } from '../nested.ts'
 
 const GONE = 'the tool call that made this action is no longer waiting'
 
@@ -38,26 +38,6 @@ const isNested = (passage: Passage): boolean => {
 }
 export const nestedChains = (passages: readonly Passage[]): readonly Passage[] =>
   passages.filter(isNested)
-
-const concluded = (chain: Passage | null) =>
-  chain !== null && (chain.progress.kind === 'resolved' || chain.progress.kind === 'applied')
-    ? chain.progress.conclusion
-    : null
-
-/** AG-31: the one conclusion of a position, read from its chain; null while it has none. */
-export function nestedVerdict(chain: Passage | null): NestedActionVerdict | null {
-  const output = concluded(chain)?.output
-  if (output === undefined) return null
-  return output.kind === 'veto' ? { kind: 'denied', reason: output.reason } : { kind: 'allowed' }
-}
-
-/** AG-32: a nested action is judged only while its parent was sent and has no result yet. */
-export function parentWaits(batch: ActionBatch, parent: ActionId): boolean {
-  return (
-    batch.actions.some(action => action.id === parent) &&
-    slotOf(batch, parent)?.kind === 'dispatched'
-  )
-}
 
 function actionOf(id: ActionId, effectiveArguments: string, chain: Passage | null): Action {
   const passage = admissionPassageOf(id)

@@ -1,4 +1,4 @@
-import { compactionOperation } from '../compaction-identities.ts'
+import { compactionOperation } from './compaction-identities.ts'
 import { createHash } from 'node:crypto'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { ContentBlock } from '@omne-harness/content-block'
@@ -35,7 +35,7 @@ import {
   decodeCompactionTaskId,
   decodeConsumptionId,
 } from '@omne-harness/agent-contract'
-import { canonical } from '../canonical.ts'
+import { canonical } from './canonical.ts'
 
 export type CompactionConsumerPorts<P> = Readonly<{
   compaction: ContextCompaction<P>
@@ -78,6 +78,10 @@ function failureOf(failure: CompactionFailure): Failure {
     default:
       return invalid('compaction', JSON.stringify(failure))
   }
+}
+
+export function invalidCompaction(reason: string): Failure {
+  return { kind: 'invalid', field: 'compaction', reason }
 }
 
 export async function beginCompaction<P>(

@@ -22,7 +22,7 @@ import type { AgentConfiguration } from '../construction.ts'
 import { handoffStage } from './identities.ts'
 import { canonical } from '../canonical.ts'
 import { type LoopNode } from './nodes.ts'
-import { beginCompaction, receiveCompaction } from './compaction.ts'
+import { beginCompaction, invalidCompaction, receiveCompaction } from '../compaction-task.ts'
 import {
   historyCaller,
   required,
@@ -37,10 +37,6 @@ import { recordedOutcome } from './coordinator-helpers.ts'
 
 // The compaction nodes C0..C4 of the execution coordinator. They see the coordinator only through
 // the scope it hands them: its ports, its access, its saved position and the steps it shares.
-
-export function invalidCompaction(reason: string): Failure {
-  return { kind: 'invalid', field: 'compaction', reason }
-}
 
 export function originalCompactionOf(
   checkpoint: AgentCheckpoint | null,
