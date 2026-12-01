@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import type { DrbId, DrbServices } from '@omne-harness/drb-contract'
 import { sourceProblem } from '@omne-harness/notification-contract'
-import { serialDrains } from '../../../src/rows/drb-notification/outbox.ts'
+import {
+  memberEvent,
+  operationEvent,
+  serialDrains,
+} from '../../../src/rows/drb-notification/outbox.ts'
 import { drbAdmission, drbSource } from '../../../src/rows/drb-notification/source.ts'
 import { NOTIFIED, PERSON, TENANT, agent, world } from './world.ts'
 
@@ -214,6 +218,77 @@ describe('the outbox handed to Notification', () => {
       [],
       [[`life:${outer}:${inner}:released`, 'drb.member', '成员已释放：Inner']],
     ])
+  })
+
+  it('tells a session subscribed to the outer DRB of an operation through an inner one once, and one subscribed to the inner one once', async () => {
+    const w = world()
+    const left = await w.make('Left', [['drafts', '/drafts']])
+    const right = await w.make('Right', [['notes', '/notes']])
+    const outer = await w.make('Outer', [])
+    const add = (id: DrbId, name: string) => ({
+      ref: { kind: 'drb', identity: id },
+      role: { name, purpose: '' },
+    })
+    const added = await w.services().manage.adjust(SYSTEM, PERSON, outer, 1, {
+      add: [add(left, 'left'), add(right, 'right')],
+    })
+    expect(added.kind).toBe('done')
+    for (const [session, drb] of [
+      ['session-1', outer],
+      ['session-2', left],
+      ['session-3', outer],
+    ] as const) {
+      w.drbPorts.selected.set(session, drb)
+      await w.services().use.subscribe(w.askerOf(session), session, drb, null)
+    }
+    await w.services().use.subscribe(w.askerOf('session-3'), 'session-3', left, null)
+    const input = { drb: left, operation: 'drafts.write', input: { path: 'a' }, request: null }
+    await w.services().operate.do(SYSTEM, w.by('session-2'), input)
+    await w.drain()
+    const told = [
+      `operation:${left}:2`,
+      'drb.operation',
+      'Left：agent（会话 session-2）在「drafts」做了 write',
+    ]
+    expect([
+      await w.pending(),
+      await w.boxOf(agent('session-1')),
+      await w.boxOf(agent('session-2')),
+      await w.boxOf(agent('session-3')),
+    ]).toEqual([[], [told], [told], [told]])
+  })
+
+  it('names at most 16 outer DRBs of an event, nearest first, and says how many it leaves out', () => {
+    const outers = Array.from(
+      { length: 18 },
+      (_, at) => `drb_${String(at + 2).padStart(8, '0')}` as DrbId,
+    )
+    const item = {
+      id: 'operation:drb_00000001:2',
+      kind: 'operation',
+      drb: 'drb_00000001' as DrbId,
+      seq: 2,
+      by: PERSON,
+      member: ['m1'],
+      operation: 'write',
+      call: null,
+      at: '2026-12-01T09:00:00.000Z',
+      outers,
+    } as const
+    const event = operationEvent(TENANT, item as never, { title: 'Leaf', path: 'drafts' })
+    expect([event.alsoAbout, event.body]).toEqual([
+      outers.slice(0, 16),
+      '发起者：人；成员：drafts（m1）；操作：write；没有发出调用。另有 2 份外层没列。',
+    ])
+    const life = {
+      id: 'life',
+      kind: 'member-life',
+      holder: item.drb,
+      member: outers[0],
+      how: 'released',
+      at: item.at,
+    } as const
+    expect(memberEvent(TENANT, life as never, { title: 'M', by: null }).alsoAbout).toEqual([])
   })
 
   it('runs one drain at a time per tenant, and one more after it when a commit comes during it', async () => {

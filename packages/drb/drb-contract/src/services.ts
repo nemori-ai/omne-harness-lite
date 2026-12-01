@@ -52,6 +52,7 @@ export type OutboxItem =
       member: DrbId
       how: 'released' | 'deleted'
       at: Instant
+      outers?: readonly DrbId[]
     }>
   | Readonly<{
       id: string
@@ -63,6 +64,7 @@ export type OutboxItem =
       operation: string
       call: string | null
       at: Instant
+      outers?: readonly DrbId[]
     }>
 
 export type PendingSettle = Readonly<{

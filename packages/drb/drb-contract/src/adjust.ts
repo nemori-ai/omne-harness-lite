@@ -191,3 +191,17 @@ export function holdersOf(tenant: Tenant, inner: DrbId): readonly DrbId[] {
     .filter(drb => drb.life.state === 'open' && innerOf(drb).includes(inner))
     .map(drb => drb.id)
 }
+
+/** The DRBs in use that reach this one through members, nearest first, each once: the holders, then theirs. */
+export function outersOf(tenant: Tenant, inner: DrbId): readonly DrbId[] {
+  const seen = new Set<DrbId>([inner])
+  const outers: DrbId[] = []
+  for (let layer = [inner]; layer.length > 0;) {
+    layer = [...new Set(layer.flatMap(each => holdersOf(tenant, each)))].filter(
+      each => !seen.has(each),
+    )
+    for (const each of layer) seen.add(each)
+    outers.push(...layer)
+  }
+  return outers
+}

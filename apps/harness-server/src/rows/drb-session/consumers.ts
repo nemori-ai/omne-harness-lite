@@ -53,8 +53,8 @@ const unread = (reason: string): Unread => ({ kind: 'unavailable', reason })
 const read = <T>(value: T): PortRead<T> => ({ kind: 'read', value })
 
 /** Every session of the tenant that is not archived, or why they cannot all be read. */
-async function unarchived(
-  reads: ConsumerReads,
+export async function unarchived(
+  reads: Pick<ConsumerReads, 'directory' | 'system'>,
   tenant: TenantId,
 ): Promise<readonly SessionListItem[] | Unread> {
   const directory = reads.directory()

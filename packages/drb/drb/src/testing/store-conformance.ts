@@ -326,6 +326,7 @@ export const storeConformance: readonly StoreCase[] = [
         operation: 'write',
         call,
         at: at(minute),
+        outers: [],
       })
       const outbox = value(await store.outbox(T1))
       assert.deepEqual(
@@ -398,6 +399,7 @@ export const storeConformance: readonly StoreCase[] = [
             member: id('a'),
             how: 'released',
             at: at(9),
+            outers: [],
           },
         ],
       )

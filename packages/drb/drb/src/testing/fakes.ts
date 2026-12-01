@@ -117,7 +117,7 @@ export function fakePorts() {
   const calls: Call[] = []
   const live = new Set<string>()
   const scheduled = new Map<DrbId, readonly string[]>()
-  const answers = { select: DONE, hand: DONE, subscribe: DONE }
+  const answers = { select: DONE, able: DONE, hand: DONE, subscribe: DONE }
   let nextCall: ((call: Call, id: string) => CallOutcome) | null = null
   const consumers: Consumers = {
     async using(_tenant: TenantId, drbs: readonly DrbId[]) {
@@ -151,6 +151,7 @@ export function fakePorts() {
     },
   }
   const handoffs: Handoffs = {
+    able: async () => answers.able,
     async hand(_asker, to, input, words) {
       if (answers.hand.kind === 'done') handed.push({ to, input, words })
       return answers.hand
