@@ -502,7 +502,7 @@ describe('the executor of the commands that do not wait', () => {
     const w = world({ show: async () => refused('no-such-dispatch') })
     const context = attached(w) as never
     const help = await agentsExecutor.execute({ command: 'help', params: {} }, null, context)
-    expect(help.startsWith('done Agents help\n')).toBe(true)
+    expect(typeof help === 'string' && help.startsWith('done Agents help\n')).toBe(true)
     const failing = agentsExecutor.execute(
       { command: 'show', params: { dispatch: reported.id } },
       null,
@@ -521,6 +521,46 @@ describe('the executor of the commands that do not wait', () => {
       agentsExecutor.execute(dispatch as never, null, attached(w) as never),
     ).rejects.toThrow('dispatch runs through its checkpoint executor')
     expect(w.asked).toEqual([])
+  })
+})
+
+describe('what a program gets of a command', () => {
+  const started: Dispatch = dispatchOf({ state: 'started' })
+  const ofShow = (w: World) =>
+    agentsExecutor.execute(
+      { command: 'show', params: { dispatch: started.id } },
+      null,
+      attached(w) as never,
+    )
+
+  it('gives the value an open command shows, with its text, when a program makes the call', async () => {
+    const w = world({ show: async () => done(started) }, { byProgram: true })
+    const answer = await ofShow(w)
+    const text = typeof answer === 'string' ? answer : answer.text
+    expect(answer).toEqual({ text, data: valueOf({ ok: text }).value })
+    expect(valueOf({ ok: text }).value).toEqual({
+      dispatch: started.id,
+      mode: started.mode,
+      agent: started.agent,
+      session: started.session,
+      dispatcher: started.dispatcher,
+      state: 'started',
+      delivery: null,
+      expectation: started.expectation,
+    })
+  })
+
+  it('gives only the text of an open command to a call no program makes, and only text of a closed one', async () => {
+    const w = world({ show: async () => done(started) })
+    const answer = await ofShow(w)
+    expect(answer).toEqual({ text: expect.stringMatching(/^done Agents show\n/u) as unknown })
+    const programmed = world({}, { byProgram: true })
+    const help = await agentsExecutor.execute(
+      { command: 'help', params: {} },
+      null,
+      attached(programmed) as never,
+    )
+    expect(typeof help).toBe('string')
   })
 })
 

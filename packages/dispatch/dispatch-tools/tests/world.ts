@@ -46,6 +46,7 @@ export function world(script: Script = {}, change: Partial<AgentsCallSource> = {
   const bound = bindAgents({
     tenant: TENANT,
     call: 'call-1',
+    byProgram: false,
     dispatching: () => dispatching,
     context: async () => CONTEXT,
     targets: async () => [

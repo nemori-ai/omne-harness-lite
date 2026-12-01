@@ -41,6 +41,7 @@ import {
   skillsToolModule,
   webToolModule,
 } from '@omne-harness/tool-definitions'
+import { agentsToolModule } from '@omne-harness/dispatch-tools'
 import { TOOL_RESIDENCY_PRINCIPAL_KEY } from '../../src/entry/tool-residency-principal.ts'
 import {
   TEST_CONSTRUCTION,
@@ -176,10 +177,11 @@ describe('the current definitions Tool reads by name', () => {
 })
 
 describe('what a program may call in the release', () => {
-  it('marks Files, Web, Skills and Shell programmable, and no other tool', async () => {
+  it('marks Files, Web, Skills, Shell and Agents programmable, and no other tool', async () => {
     const fixture = await releaseFixture()
     const programmable = fixture.manifest.entries.filter(entry => entry.programmable)
     expect(programmable.map(entry => entry.asset.name).sort()).toEqual([
+      'Agents',
       'Files',
       'Shell',
       'Skills',
@@ -197,6 +199,7 @@ describe('what a program may call in the release', () => {
       Files: okOf(filesToolModule.createAuthor(tree(made.Files)), 'Files').facts,
       Web: okOf(webToolModule.createAuthor(tree(made.Web)), 'Web').facts,
       Skills: okOf(skillsToolModule.createAuthor(tree(made.Skills)), 'Skills').facts,
+      Agents: okOf(agentsToolModule.createAuthor(tree(made.Agents)), 'Agents').facts,
     } as const
     const declared = fixture.manifest.entries.flatMap(entry => {
       const name = entry.asset.name as keyof typeof facts
