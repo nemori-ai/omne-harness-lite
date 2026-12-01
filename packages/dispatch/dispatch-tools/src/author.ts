@@ -1,14 +1,21 @@
 import { dispatchReportWait } from '@omne-harness/dispatch-tool'
 import { writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import { fail, succeed } from '@omne-harness/operation-result'
-import type { CommandTable, ToolCommandBackground, ToolGate } from '@omne-harness/tool-contract'
+import type {
+  CommandTable,
+  ToolCommandBackground,
+  ToolGate,
+  ToolProgramAccess,
+} from '@omne-harness/tool-contract'
 import { z } from 'zod'
 import {
   commandGuide,
   defineCommandTool,
   defineToolOperation,
   describedAdoption,
+  type CheckpointedToolExecutor,
   type ToolExecutionContext,
+  type ToolExecutor,
   type ToolImplementationModule,
   type ToolMessageContentBlock,
   type ToolOperation,
@@ -17,6 +24,15 @@ import {
 import { HANDLERS, type Handler, type Reaching } from './commands.ts'
 import { dispatchExecutor } from './dispatching.ts'
 import { agentsOf } from './port.ts'
+import {
+  isOpen,
+  openParts,
+  openReturns,
+  programAccessOf,
+  said,
+  saidSegment,
+  type Said,
+} from './program.ts'
 import {
   agentsAdoption,
   agentsCommandNames,
@@ -99,6 +115,9 @@ const returns = {
   offloading: { inline: { kind: 'system' }, retention: { kind: 'system' } },
 } as const
 
+const returnsOf = (name: AgentsCommandName) =>
+  isOpen(name) ? openReturns(name, returns.body) : returns
+
 const menu: CommandTable = {
   name: 'Agents',
   encoding: ENCODING,
@@ -107,7 +126,7 @@ const menu: CommandTable = {
     name,
     summary: agentsSummaries[name],
     parameters: { kind: 'declared', value: agentsContract(name) },
-    returns,
+    returns: returnsOf(name),
   })),
 }
 
@@ -135,54 +154,83 @@ export const agentsExecutor = {
       throw new Error('dispatch runs through its checkpoint executor')
     const answer = await answerAgents(args, context)
     if ('failure' in answer) throw new Error(answer.failure.reason)
-    return answer.ok
+    return isOpen(args.command) ? said(answer.ok, context) : answer.ok
   },
+}
+
+type DispatchArgs = Extract<AgentsArguments, { command: 'dispatch' }>
+
+/** The dispatch command as it is open to programs: its outcome is also the value a program gets. */
+const dispatchSaid: CheckpointedToolExecutor<DispatchArgs, Said, null> = {
+  checkpoint: dispatchExecutor.checkpoint,
+  initial: async (args, environment, context) =>
+    saidSegment(await dispatchExecutor.initial(args, environment, context), context),
+  resume: async (input, environment, context) =>
+    saidSegment(await dispatchExecutor.resume(input, environment, context), context),
 }
 
 const constructionSchema = z.strictObject({ resultMaxBytes: z.int().min(64) })
 
 type Operation = ToolOperation<null, ToolMessageContentBlock>
 
+const textParts = (maximum: number) => ({
+  codec: {
+    adoption: agentsAdoption,
+    encode: (value: unknown) =>
+      typeof value === 'string' ? succeed(utf8(value)) : fail({ reason: 'text-required' }),
+    decode(bytes: Uint8Array) {
+      try {
+        return succeed(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
+      } catch {
+        return fail({ reason: 'invalid-utf8' })
+      }
+    },
+  },
+  output: {
+    adoption: agentsAdoption,
+    check: ({ value }: { value: unknown }) =>
+      typeof value === 'string' && utf8(value).byteLength <= maximum
+        ? succeed(value)
+        : fail({ reason: 'the Agents result exceeds resultMaxBytes' }),
+  },
+  renderer: { render: (value: string) => succeed(value) },
+  program: { kind: 'none' } as const,
+})
+
 function operationOf(name: AgentsCommandName, maximum: number) {
   const waits = name === 'dispatch'
-  return defineToolOperation<
-    AgentsArguments,
-    string,
-    null,
-    ToolMessageContentBlock,
-    Extract<ToolOperationParameters, { kind: 'declared' }>
-  >({
-    parameters: { kind: 'declared', value: agentsContract(name) },
+  const common = {
+    kind: 'ordinary',
+    parameters: agentsParameterCodec(name),
+    waits: waits ? [dispatchReportWait] : [],
+  } as const
+  const parameters = { kind: 'declared', value: agentsContract(name) } as const
+  if (isOpen(name))
+    return defineToolOperation<AgentsArguments, Said, null, ToolMessageContentBlock, Declared>({
+      parameters,
+      returns: returnsOf(name),
+      author: {
+        ...common,
+        executor: (waits ? dispatchSaid : agentsExecutor) as ToolExecutor<
+          AgentsArguments,
+          Said,
+          null
+        >,
+        ...openParts(name, maximum),
+      },
+    })
+  return defineToolOperation<AgentsArguments, string, null, ToolMessageContentBlock, Declared>({
+    parameters,
     returns,
     author: {
-      kind: 'ordinary',
-      parameters: agentsParameterCodec(name),
-      waits: waits ? [dispatchReportWait] : [],
-      executor: (waits ? dispatchExecutor : agentsExecutor) as typeof agentsExecutor,
-      codec: {
-        adoption: agentsAdoption,
-        encode: (value: unknown) =>
-          typeof value === 'string' ? succeed(utf8(value)) : fail({ reason: 'text-required' }),
-        decode(bytes) {
-          try {
-            return succeed(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
-          } catch {
-            return fail({ reason: 'invalid-utf8' })
-          }
-        },
-      },
-      output: {
-        adoption: agentsAdoption,
-        check: ({ value }: { value: unknown }) =>
-          typeof value === 'string' && utf8(value).byteLength <= maximum
-            ? succeed(value)
-            : fail({ reason: 'the Agents result exceeds resultMaxBytes' }),
-      },
-      renderer: { render: (value: string) => succeed(value) },
-      program: { kind: 'none' },
+      ...common,
+      executor: agentsExecutor as ToolExecutor<AgentsArguments, string, null>,
+      ...textParts(maximum),
     },
   })
 }
+
+type Declared = Extract<ToolOperationParameters, { kind: 'declared' }>
 
 export function createAgentsAuthor(
   construction: JsonValue,
@@ -198,6 +246,7 @@ export function createAgentsAuthor(
       release: Readonly<{ gate: string }>
       conditions?: readonly string[]
       background?: ToolCommandBackground
+      program: ToolProgramAccess
       readOnly: boolean
     }
   > = {}
@@ -209,6 +258,7 @@ export function createAgentsAuthor(
       summary: agentsSummaries[name],
       operation: operation.ok,
       release: { gate: AGENTS_GATE_OF[name] },
+      program: programAccessOf(name),
       readOnly: AGENTS_GATE_OF[name] === 'read',
       ...(name === 'report' ? { conditions: REPORT_CONDITIONS } : {}),
       ...(name === 'dispatch' ? { background: DISPATCH_IN_BACKGROUND } : {}),

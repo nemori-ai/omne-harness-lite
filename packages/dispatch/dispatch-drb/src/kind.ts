@@ -1,4 +1,3 @@
-import { DISPATCH_MODES, type DispatchMode } from '@omne-harness/dispatch-contract'
 import {
   NO_CONTRIBUTION,
   type Asker,
@@ -54,11 +53,9 @@ function seen(look: Look): Extract<Look, { state: 'found' }> | null {
   return look.state === 'found' ? look : null
 }
 
-/** Only a master definition takes over a session for good; the other two modes are open to both. */
-const modesOf = (type: AgentType): readonly DispatchMode[] =>
-  DISPATCH_MODES.filter(mode => mode !== 'handoff' || type === 'master')
-/** Only a dispatch that has a report to wait for can be withdrawn. */
-const withdrawable = (mode: DispatchMode) => mode !== 'handoff'
+/** Handing a task over and reading what it delivered is a delegate: spawn needs a moment of the
+ * conversation that a program call has not, and a handoff has no report. A delegate can be withdrawn. */
+const MODE = 'delegate'
 
 const asObject = (input: Json): JsonObject | null =>
   input !== null && typeof input === 'object' && !Array.isArray(input)
@@ -74,7 +71,12 @@ function bindingTo(name: string): OperationSpec['bind'] {
         ok: false,
         reason: `this member is the agent definition ${name}; ${JSON.stringify(given['agent'])} leaves it`,
       }
-    return { ok: true, arguments: { ...given, agent: name } }
+    if (given['mode'] !== undefined && given['mode'] !== MODE)
+      return {
+        ok: false,
+        reason: `a task handed over through a DRB is a ${MODE}: ${JSON.stringify(given['mode'])} would need a moment of this conversation to fork at or would give no report`,
+      }
+    return { ok: true, arguments: { ...given, agent: name, mode: MODE } }
   }
 }
 
@@ -91,20 +93,18 @@ const ofDispatch = {
   required: ['dispatch'],
 }
 
-function operationsOf({ name, type }: Extract<Look, { state: 'found' }>): OperationSpec[] {
-  const modes = modesOf(type)
-  const operations: OperationSpec[] = [
+function operationsOf({ name }: Extract<Look, { state: 'found' }>): OperationSpec[] {
+  return [
     {
       name: 'dispatch',
-      summary: `Hand one piece of work to the agent ${name}.`,
+      summary: `Hand one piece of work to the agent ${name}, and wait for its report.`,
       parameters: {
         type: 'object',
         properties: {
-          mode: { enum: [...modes] },
           instruction: { type: 'string' },
           expectation: { type: 'string' },
         },
-        required: ['mode', 'instruction'],
+        required: ['instruction'],
       },
       target: { tool: 'Agents', command: 'dispatch' },
       bind: bindingTo(name),
@@ -118,17 +118,15 @@ function operationsOf({ name, type }: Extract<Look, { state: 'found' }>): Operat
       bind: passThrough,
       effect: 'internal',
     },
-  ]
-  if (modes.some(withdrawable))
-    operations.push({
+    {
       name: 'withdraw',
       summary: 'Withdraw a dispatch before its report.',
       parameters: ofDispatch,
       target: { tool: 'Agents', command: 'withdraw' },
       bind: passThrough,
       effect: 'internal',
-    })
-  return operations
+    },
+  ]
 }
 
 /** The DRB resource kind `dispatch.agent`: an agent definition that work can be handed to. */

@@ -72,52 +72,54 @@ describe('recognising and using a member', () => {
 
 describe('the operations of a member', () => {
   it.each([
-    ['a master takes all three modes', MASTER, ['spawn', 'delegate', 'handoff']],
-    ['a non-master cannot take a session over', NON_MASTER, ['spawn', 'delegate']],
-  ])('%s, and can be withdrawn from', async (_, answer, modes) => {
-    const offered = await world(answer).kind.operations(member(), ROLE, ASKER)
-    if (offered.state !== 'supported') throw new Error('expected operations')
-    expect(offered.value.map(({ bind: _bind, summary: _s, ...rest }) => rest)).toEqual([
-      {
-        name: 'dispatch',
-        parameters: {
-          type: 'object',
-          properties: {
-            mode: { enum: modes },
-            instruction: { type: 'string' },
-            expectation: { type: 'string' },
+    ['a master', MASTER],
+    ['a non-master', NON_MASTER],
+  ])(
+    '%s takes a task as a delegate, without a mode to choose, and can be withdrawn from',
+    async (_, answer) => {
+      const offered = await world(answer).kind.operations(member(), ROLE, ASKER)
+      if (offered.state !== 'supported') throw new Error('expected operations')
+      expect(offered.value.map(({ bind: _bind, summary: _s, ...rest }) => rest)).toEqual([
+        {
+          name: 'dispatch',
+          parameters: {
+            type: 'object',
+            properties: {
+              instruction: { type: 'string' },
+              expectation: { type: 'string' },
+            },
+            required: ['instruction'],
           },
-          required: ['mode', 'instruction'],
+          target: { tool: 'Agents', command: 'dispatch' },
+          effect: 'external',
         },
-        target: { tool: 'Agents', command: 'dispatch' },
-        effect: 'external',
-      },
-      {
-        name: 'show',
-        parameters: {
-          type: 'object',
-          properties: {
-            dispatch: { type: 'string', description: 'The id the dispatch answered.' },
+        {
+          name: 'show',
+          parameters: {
+            type: 'object',
+            properties: {
+              dispatch: { type: 'string', description: 'The id the dispatch answered.' },
+            },
+            required: ['dispatch'],
           },
-          required: ['dispatch'],
+          target: { tool: 'Agents', command: 'show' },
+          effect: 'internal',
         },
-        target: { tool: 'Agents', command: 'show' },
-        effect: 'internal',
-      },
-      {
-        name: 'withdraw',
-        parameters: {
-          type: 'object',
-          properties: {
-            dispatch: { type: 'string', description: 'The id the dispatch answered.' },
+        {
+          name: 'withdraw',
+          parameters: {
+            type: 'object',
+            properties: {
+              dispatch: { type: 'string', description: 'The id the dispatch answered.' },
+            },
+            required: ['dispatch'],
           },
-          required: ['dispatch'],
+          target: { tool: 'Agents', command: 'withdraw' },
+          effect: 'internal',
         },
-        target: { tool: 'Agents', command: 'withdraw' },
-        effect: 'internal',
-      },
-    ])
-  })
+      ])
+    },
+  )
 
   it('has none for a definition not seen, and throws when it cannot be read', async () => {
     expect(await world(UNSEEN).kind.operations(member(), ROLE, ASKER)).toEqual({
@@ -131,22 +133,42 @@ describe('the operations of a member', () => {
 
   it.each([
     [
-      'dispatch fills the name of the definition in',
+      'dispatch fills the name of the definition and the mode delegate in',
       'dispatch',
-      { mode: 'handoff', instruction: 'go' },
-      { ok: true, arguments: { mode: 'handoff', instruction: 'go', agent: 'designer' } },
+      { instruction: 'go' },
+      { ok: true, arguments: { mode: 'delegate', instruction: 'go', agent: 'designer' } },
     ],
     [
-      'dispatch takes the same name again',
+      'dispatch takes the same name and delegate again',
       'dispatch',
-      { mode: 'spawn', instruction: 'go', agent: 'designer' },
-      { ok: true, arguments: { mode: 'spawn', instruction: 'go', agent: 'designer' } },
+      { mode: 'delegate', instruction: 'go', agent: 'designer' },
+      { ok: true, arguments: { mode: 'delegate', instruction: 'go', agent: 'designer' } },
     ],
     [
       'dispatch refuses another definition',
       'dispatch',
-      { mode: 'spawn', instruction: 'go', agent: 'writer' },
+      { mode: 'delegate', instruction: 'go', agent: 'writer' },
       { ok: false, reason: 'this member is the agent definition designer; "writer" leaves it' },
+    ],
+    [
+      'dispatch refuses a spawn',
+      'dispatch',
+      { mode: 'spawn', instruction: 'go' },
+      {
+        ok: false,
+        reason:
+          'a task handed over through a DRB is a delegate: "spawn" would need a moment of this conversation to fork at or would give no report',
+      },
+    ],
+    [
+      'dispatch refuses a handoff',
+      'dispatch',
+      { mode: 'handoff', instruction: 'go' },
+      {
+        ok: false,
+        reason:
+          'a task handed over through a DRB is a delegate: "handoff" would need a moment of this conversation to fork at or would give no report',
+      },
     ],
     [
       'dispatch refuses an input that is no object',
