@@ -1,4 +1,5 @@
 import {
+  filterKey,
   recipientKey,
   type Beat,
   type BoxEntry,
@@ -132,7 +133,13 @@ const sendKey = (source: string, eventId: string) => JSON.stringify([source, eve
 const notificationKey = (recipient: RecipientRef, identity: SendIdentity) =>
   JSON.stringify([recipientKey(recipient), identity.source, identity.eventId])
 export const subscriptionKey = (key: SubscriptionKey) =>
-  JSON.stringify([recipientKey(key.recipient), key.source, key.type, key.scope])
+  JSON.stringify([
+    recipientKey(key.recipient),
+    key.source,
+    key.type,
+    key.scope,
+    filterKey(key.filter),
+  ])
 
 const destinationKey = (ref: DestinationRef) =>
   JSON.stringify([recipientKey(ref.recipient), ref.id])

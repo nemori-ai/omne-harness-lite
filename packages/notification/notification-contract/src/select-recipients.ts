@@ -1,5 +1,12 @@
 import type { EventTypeFacts } from './declarations.ts'
-import { isLive, scopeMatches, scopeRank, type Selected, type Subscription } from './model.ts'
+import {
+  filterMatches,
+  isLive,
+  moreSpecific,
+  scopeMatches,
+  type Selected,
+  type Subscription,
+} from './model.ts'
 import {
   sameRecipient,
   type Cause,
@@ -8,29 +15,45 @@ import {
   type RecipientRef,
 } from './values.ts'
 
+/** The objects an event is about: its subject and the others it names, without repeats. */
+export function objectsOf(event: Pick<EventFacts, 'subject' | 'alsoAbout'>): readonly string[] {
+  const all = [event.subject, ...(event.alsoAbout ?? [])]
+  return [...new Set(all.filter(each => each !== null))]
+}
+
+/** A subscription hits when it is live, its scope matches any object and its filter holds. */
+export function subscriptionHits(
+  subscription: Subscription,
+  event: Addressing,
+  now: Instant,
+): boolean {
+  if (!isLive(subscription, now) || !filterMatches(subscription.filter, event.attributes))
+    return false
+  const objects = objectsOf(event)
+  if (objects.length === 0) return scopeMatches(subscription.scope, null)
+  return objects.some(object => scopeMatches(subscription.scope, object))
+}
+
 function mostSpecific(
   recipient: RecipientRef,
-  subject: string | null,
+  event: Addressing,
   subscriptions: readonly Subscription[],
   now: Instant,
 ): Subscription | null {
   let best: Subscription | null = null
   for (const candidate of subscriptions) {
     if (!sameRecipient(candidate.recipient, recipient)) continue
-    if (!isLive(candidate, now) || !scopeMatches(candidate.scope, subject)) continue
-    if (best === null) {
-      best = candidate
-      continue
-    }
-    const [kind, length] = scopeRank(candidate.scope)
-    const [bestKind, bestLength] = scopeRank(best.scope)
-    if (kind > bestKind || (kind === bestKind && length > bestLength)) best = candidate
+    if (!subscriptionHits(candidate, event, now)) continue
+    if (best === null || moreSpecific(candidate, best)) best = candidate
   }
   return best
 }
 
 /** The parts of an event, or of a standing item, that decide who it is for. */
-export type Addressing = Pick<EventFacts, 'subject' | 'named' | 'origin'>
+export type Addressing = Pick<
+  EventFacts,
+  'subject' | 'alsoAbout' | 'attributes' | 'named' | 'origin'
+>
 
 function causeOf(named: boolean, subscription: Subscription | null): Cause {
   if (named) return { kind: 'named' }
@@ -46,7 +69,7 @@ function selectOne(
   subscriptions: readonly Subscription[],
   now: Instant,
 ): Selected | null {
-  const subscription = mostSpecific(recipient, event.subject, subscriptions, now)
+  const subscription = mostSpecific(recipient, event, subscriptions, now)
   const value = subscription === null ? declared.defaults[recipient.kind] : subscription.level
   const named = event.named.some(entry => sameRecipient(entry, recipient))
   if (value === 'off')

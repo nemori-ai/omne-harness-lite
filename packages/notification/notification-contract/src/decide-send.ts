@@ -27,6 +27,7 @@ export type SendRefusal =
   | 'unknown-event-type'
   | 'standing-type'
   | 'invalid-subject'
+  | 'undeclared-attribute'
   | 'naming-not-allowed'
   | 'recipient-not-admissible'
   | 'causal-depth-exceeded'
@@ -57,9 +58,12 @@ export function precheckSend(
 
 function sendFingerprint(event: EventFacts): string {
   const { type, subject, content, named, replaceKey } = event
+  const attributes = Object.entries(event.attributes ?? {}).sort(([a], [b]) => (a < b ? -1 : 1))
   return JSON.stringify([
     type,
     subject,
+    [...new Set(event.alsoAbout ?? [])].sort(),
+    attributes,
     content.title,
     content.body,
     content.locator === null ? null : [content.locator.kind, content.locator.ref],
@@ -68,7 +72,7 @@ function sendFingerprint(event: EventFacts): string {
   ])
 }
 
-/** Two sends under one identity are the same send when type, subject, content, naming and replace key agree. */
+/** Two sends under one identity are the same send when type, objects, attributes, content, naming and replace key agree. */
 export function sameSend(a: EventFacts, b: EventFacts): boolean {
   return sendFingerprint(a) === sendFingerprint(b)
 }
@@ -77,7 +81,7 @@ type Refusal = Readonly<{ kind: 'refused'; reason: SendRefusal }>
 type Unavailable = Readonly<{ kind: 'basis-unavailable' }>
 const refuse = (reason: SendRefusal): Refusal => ({ kind: 'refused', reason })
 
-/** Step four: the type is declared, happens once, and the subject fits its notation. */
+/** Step four: the type is declared, happens once, every object fits its notation and every attribute is declared. */
 function checkDeclared(
   source: SourceLookup,
   event: EventFacts,
@@ -87,6 +91,11 @@ function checkDeclared(
   if (declared === null) return refuse('unknown-event-type')
   if (declared.kind.kind === 'standing') return refuse('standing-type')
   if (!subjectAccepted(declared.subject, event.subject)) return refuse('invalid-subject')
+  if (!(event.alsoAbout ?? []).every(each => subjectAccepted(declared.subject, each)))
+    return refuse('invalid-subject')
+  const attributes = new Set((declared.attributes ?? []).map(each => each.name))
+  if (!Object.keys(event.attributes ?? {}).every(name => attributes.has(name)))
+    return refuse('undeclared-attribute')
   return { kind: 'declared', declared }
 }
 
