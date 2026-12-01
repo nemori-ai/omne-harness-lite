@@ -1,4 +1,4 @@
-import { writeJsonText, type JsonValue } from '@omne-harness/json-text'
+import { writeJsonText, type JsonEntry, type JsonValue } from '@omne-harness/json-text'
 import {
   subscriptionArgumentsText,
   type EndpointRef,
@@ -12,16 +12,29 @@ import type {
   SubscriptionRef,
 } from '@omne-harness/mcp-contract/provider'
 import {
+  attributeValueSchema,
   standingItemsSchema,
+  type Attributes,
   type Demand,
   type EventTypeName,
+  type Filter,
   type SourceDeclaration,
   type SourceName,
   type StandingItem,
 } from '@omne-harness/notification-contract'
 import type { SourceEvent, SourceSendAnswer } from '../notification/source-send.ts'
 import { down, stepOf, type Cause } from './reconcile.ts'
-import { GAP, SOURCE_DOWN, offered, sourceNameOf, sourceOf, typeNameOf } from './sources.ts'
+import {
+  GAP,
+  SOURCE_DOWN,
+  attributesOf,
+  offered,
+  sourceNameOf,
+  sourceOf,
+  typeNameOf,
+} from './sources.ts'
+
+export type SentEvent = SourceEvent & Readonly<{ attributes?: Attributes }>
 
 /** What the adapter reaches: MCP as the tenant's own adapter, Notification as the source, and a clock. Every tenant is its text. */
 export type AdapterPorts = Readonly<{
@@ -29,15 +42,20 @@ export type AdapterPorts = Readonly<{
   /** `none`: the endpoint offers no events, has not been asked, or cannot be used now. */
   eventTypes(tenant: string, ref: EndpointRef): Promise<readonly EventType[] | 'none' | 'unknown'>
   subscriptions(tenant: string, ref: EndpointRef): Promise<readonly SubscriptionView[] | 'unknown'>
-  subscribe(tenant: string, ref: EndpointRef, name: string): Promise<SubscriptionView | 'failed'>
-  unsubscribe(tenant: string, ref: EndpointRef, name: string): Promise<void>
+  subscribe(
+    tenant: string,
+    ref: EndpointRef,
+    name: string,
+    args: JsonValue,
+  ): Promise<SubscriptionView | 'failed'>
+  unsubscribe(tenant: string, ref: EndpointRef, name: string, args: JsonValue): Promise<void>
   demand(
     tenant: string,
     source: SourceName,
     types: readonly EventTypeName[],
   ): Promise<Demand | 'unavailable'>
   place(tenant: string, declaration: SourceDeclaration): () => void
-  send(event: SourceEvent): Promise<SourceSendAnswer>
+  send(event: SentEvent): Promise<SourceSendAnswer>
   tenantText(ref: SubscriptionRef): string | null
   now(): string
   /** Calls back once at the moment or later; the answer cancels. */
@@ -45,15 +63,20 @@ export type AdapterPorts = Readonly<{
   warn(line: string): void
 }>
 
-type Kind = {
-  name: string
+type Unit = {
+  arguments: JsonValue
   wanted: boolean
   mine: boolean
   state: SubscriptionState | null
   reason: string | null
+  triedAt: number
+}
+type Kind = {
+  name: string
+  attributes: readonly string[]
+  units: Map<string, Unit>
   downSince: string | null
   gapSince: string | null
-  triedAt: number
 }
 type Source = {
   ref: EndpointRef
@@ -77,21 +100,54 @@ const BODY_MAX = 4000
 const STRENGTH: readonly Cause[] = ['quiet', 'endpoint', 'start']
 const stronger = (a: Cause | null, b: Cause): Cause =>
   a !== null && STRENGTH.indexOf(a) > STRENGTH.indexOf(b) ? a : b
-export const NO_ARGUMENTS: JsonValue = { kind: 'object', entries: [] }
+const NO_ARGUMENTS: JsonValue = { kind: 'object', entries: [] }
 const PLAIN = subscriptionArgumentsText(NO_ARGUMENTS)
-const plain = (view: SubscriptionView): boolean =>
-  subscriptionArgumentsText(view.arguments) === PLAIN
 const clip = (text: string, max: number): string => Array.from(text).slice(0, max).join('')
 const newKind = (name: string): Kind => ({
   name,
+  attributes: [],
+  units: new Map(),
+  downSince: null,
+  gapSince: null,
+})
+const newUnit = (args: JsonValue): Unit => ({
+  arguments: args,
   wanted: false,
   mine: false,
   state: null,
   reason: null,
-  downSince: null,
-  gapSince: null,
   triedAt: 0,
 })
+
+function argumentsOf(filter: Filter): readonly JsonValue[] {
+  let rows: JsonEntry[][] = [[]]
+  for (const name of Object.keys(filter).sort()) {
+    const condition = filter[name]!
+    const values = 'equals' in condition ? [condition.equals] : [...new Set(condition.in)]
+    rows = rows.flatMap(row =>
+      values.map(value => [...row, { key: name, value: { kind: 'string', value } } as const]),
+    )
+  }
+  return rows.map(entries => ({ kind: 'object', entries }))
+}
+
+function argumentsWanted(type: EventTypeName, demand: Demand): Map<string, JsonValue> {
+  const wanted = new Map<string, JsonValue>()
+  if (!demand.wanted.includes(type)) return wanted
+  const side = demand.sourceSide?.find(each => each.type === type)
+  const filters = side === undefined || side.unfiltered ? [] : side.filters
+  if (filters.length === 0) wanted.set(PLAIN, NO_ARGUMENTS)
+  for (const args of filters.flatMap(argumentsOf)) wanted.set(subscriptionArgumentsText(args), args)
+  return wanted
+}
+
+function attributesIn(data: JsonValue, names: readonly string[]): Attributes {
+  const found: Record<string, string> = {}
+  for (const { key, value } of data.kind === 'object' ? data.entries : [])
+    if (names.includes(key) && !(key in found) && value.kind === 'string')
+      if (attributeValueSchema.safeParse(value.value).success) found[key] = value.value
+  return found
+}
 
 export type McpNotificationAdapter = Readonly<{
   consumer: EventConsumer
@@ -146,7 +202,9 @@ async function shape(w: World, tenant: string, state: Tenant): Promise<boolean> 
     const kinds = new Map<EventTypeName, Kind>()
     for (const type of offered(types)) {
       const key = typeNameOf(type.name)
-      kinds.set(key, before?.kinds.get(key) ?? newKind(type.name))
+      const kind = before?.kinds.get(key) ?? newKind(type.name)
+      kind.attributes = attributesOf(type).map(each => each.name)
+      kinds.set(key, kind)
     }
     if (before?.shape === text) {
       before.kinds = kinds
@@ -171,24 +229,55 @@ async function shape(w: World, tenant: string, state: Tenant): Promise<boolean> 
 async function settle(
   w: World,
   tenant: string,
-  source: Source,
-  kind: Kind,
+  [ref, name]: readonly [EndpointRef, string],
+  unit: Unit,
   cause: Cause,
 ): Promise<void> {
-  const { ref } = source
-  const step = stepOf(kind, cause)
+  const step = stepOf(unit, cause)
   if (step === 'keep') return
   if (step !== 'subscribe') {
-    await w.ports.unsubscribe(tenant, ref, kind.name)
-    Object.assign(kind, { mine: false, state: null, reason: null, gapSince: null })
+    await w.ports.unsubscribe(tenant, ref, name, unit.arguments)
+    Object.assign(unit, { mine: false, state: null, reason: null })
   }
   if (step === 'unsubscribe') return
-  kind.triedAt = Date.parse(w.ports.now())
-  const view = await w.ports.subscribe(tenant, ref, kind.name)
-  if (view === 'failed') return void Object.assign(kind, { mine: false, state: null })
-  Object.assign(kind, { mine: true, state: view.state, reason: view.reason })
+  unit.triedAt = Date.parse(w.ports.now())
+  const view = await w.ports.subscribe(tenant, ref, name, unit.arguments)
+  if (view === 'failed') return void Object.assign(unit, { mine: false, state: null })
+  Object.assign(unit, { mine: true, state: view.state, reason: view.reason })
   if (step === 'subscribe' && view.state === 'terminated' && cause !== 'quiet')
-    await settle(w, tenant, source, kind, cause)
+    await settle(w, tenant, [ref, name], unit, cause)
+}
+
+async function settleKind(
+  w: World,
+  tenant: string,
+  [source, ref, kind, views]: readonly [SourceName, EndpointRef, Kind, readonly SubscriptionView[]],
+  wantedArgs: ReadonlyMap<string, JsonValue>,
+  cause: Cause,
+): Promise<void> {
+  const known = new Map<string, JsonValue>(cause === 'start' ? [[PLAIN, NO_ARGUMENTS]] : [])
+  const textOf = (view: SubscriptionView) => subscriptionArgumentsText(view.arguments)
+  for (const view of views.filter(each => each.name === kind.name))
+    if (cause === 'start') known.set(textOf(view), view.arguments)
+  for (const [key, unit] of kind.units) known.set(key, unit.arguments)
+  for (const [key, args] of wantedArgs) known.set(key, args)
+  const now = Date.parse(w.ports.now())
+  for (const key of [...known.keys()].sort()) {
+    const unit = kind.units.get(key) ?? newUnit(known.get(key)!)
+    const view = views.find(each => each.name === kind.name && textOf(each) === key)
+    const wanted = wantedArgs.has(key)
+    const flipped = wanted !== unit.wanted
+    const cool = now - unit.triedAt < RETRY_MS
+    Object.assign(unit, { wanted, state: view?.state ?? null, reason: view?.reason ?? null })
+    const own: Cause = flipped ? 'demand' : cause !== 'quiet' && cool ? 'quiet' : cause
+    await settle(w, tenant, [ref, kind.name], unit, own).catch(() => {
+      w.ports.warn(
+        `tenant ${tenant}: ${source} ${kind.name} ${key}: MCP threw; looked at again later`,
+      )
+    })
+    if (unit.wanted || unit.mine) kind.units.set(key, unit)
+    else kind.units.delete(key)
+  }
 }
 
 async function once(w: World, tenant: string, state: Tenant, asked: Cause): Promise<void> {
@@ -205,21 +294,15 @@ async function once(w: World, tenant: string, state: Tenant, asked: Cause): Prom
     }
     if (demand.changesAt !== null && (next === null || demand.changesAt < next))
       next = demand.changesAt
-    const now = Date.parse(w.ports.now())
     for (const [type, kind] of source.kinds) {
-      const view = views.find(each => each.name === kind.name && plain(each))
-      const wanted = demand.wanted.includes(type)
-      const flipped = wanted !== kind.wanted
-      const cool = now - kind.triedAt < RETRY_MS
-      Object.assign(kind, { wanted, state: view?.state ?? null, reason: view?.reason ?? null })
-      const own: Cause = flipped ? 'demand' : cause !== 'quiet' && cool ? 'quiet' : cause
-      await settle(w, tenant, source, kind, own).catch(() => {
-        w.ports.warn(`tenant ${tenant}: ${name} ${kind.name}: MCP threw; looked at again later`)
-      })
+      const wanted = argumentsWanted(type, demand)
+      await settleKind(w, tenant, [name, source.ref, kind, views], wanted, cause)
+      const units = [...kind.units.values()]
+      const mine = units.some(unit => unit.mine)
       const key = gapKey(tenant, name, type)
-      kind.gapSince = kind.mine ? (w.lost.get(key) ?? kind.gapSince) : null
-      if (!kind.mine) w.lost.delete(key)
-      kind.downSince = down(kind) ? (kind.downSince ?? w.ports.now()) : null
+      kind.gapSince = mine ? (w.lost.get(key) ?? kind.gapSince) : null
+      if (!mine) w.lost.delete(key)
+      kind.downSince = units.some(down) ? (kind.downSince ?? w.ports.now()) : null
     }
   }
   state.known = state.known || whole
@@ -235,8 +318,7 @@ const kindOf = (w: World, tenant: string, ref: SubscriptionRef) => {
   const type = typeNameOf(ref.name)
   return { source, type, kind: w.tenants.get(tenant)?.sources.get(source)?.kinds.get(type) }
 }
-const ours = (w: World, ref: SubscriptionRef): boolean =>
-  ref.subscribers.includes(w.subscriber) && ref.arguments === PLAIN
+const ours = (w: World, ref: SubscriptionRef): boolean => ref.subscribers.includes(w.subscriber)
 
 function consumerOf(w: World): EventConsumer {
   return {
@@ -244,9 +326,11 @@ function consumerOf(w: World): EventConsumer {
       const tenant = w.ports.tenantText(ref)
       if (tenant === null || !ours(w, ref)) return 'accepted'
       const { source, type, kind } = kindOf(w, tenant, ref)
-      if (kind === undefined) return w.tenants.get(tenant)?.known === true ? 'accepted' : 'not-now'
+      if (kind?.units.get(ref.arguments) === undefined)
+        return w.tenants.get(tenant)?.known === true ? 'accepted' : 'not-now'
       for (const event of events) {
         const at = Number.isNaN(Date.parse(event.timestamp)) ? w.ports.now() : event.timestamp
+        const attributes = attributesIn(event.data, kind.attributes)
         const answer = await w.ports.send({
           tenant,
           source,
@@ -258,6 +342,7 @@ function consumerOf(w: World): EventConsumer {
           body: clip(writeJsonText(event.data), BODY_MAX),
           locator: { kind: 'extension', ref: `mcp:${ref.endpoint}` },
           named: [],
+          ...(Object.keys(attributes).length === 0 ? {} : { attributes }),
         })
         if (answer.kind === 'unavailable') return 'not-now'
         if (answer.kind === 'unknown') return 'unknown'
@@ -299,7 +384,7 @@ function troubles(w: World, tenant: string): readonly StandingItem[] | null {
           ...about,
           id: `${source}/${type}/${SOURCE_DOWN}`,
           type: SOURCE_DOWN,
-          title: `${ref.name} 的「${kind.name}」断了：${whyDown(kind)}`,
+          title: `${ref.name} 的「${kind.name}」断了：${whyDown([...kind.units.values()].find(down))}`,
           since: kind.downSince,
         })
       if (kind.gapSince !== null)
@@ -359,8 +444,8 @@ const ENDED: Readonly<Record<string, string>> = {
   unavailable: '这个接入点现在不能用',
 }
 
-function whyDown(kind: Kind): string {
-  if (!kind.mine || kind.state === null) return '订不上'
-  if (kind.state === 'waiting') return '在等连接'
-  return ENDED[kind.reason ?? ''] ?? '对端终止了订阅'
+function whyDown(unit: Unit | undefined): string {
+  if (unit === undefined || !unit.mine || unit.state === null) return '订不上'
+  if (unit.state === 'waiting') return '在等连接'
+  return ENDED[unit.reason ?? ''] ?? '对端终止了订阅'
 }

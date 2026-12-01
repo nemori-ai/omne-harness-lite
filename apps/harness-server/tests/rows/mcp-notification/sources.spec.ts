@@ -1,3 +1,4 @@
+import { readJsonText, type JsonValue } from '@omne-harness/json-text'
 import type { EndpointRef, EventType } from '@omne-harness/mcp-contract'
 import {
   eventTypeNameSchema,
@@ -14,12 +15,29 @@ import {
 } from '../../../src/rows/mcp-notification/sources.ts'
 
 const ref = (name: string, holding = 'held:1'): EndpointRef => ({ name, holding }) as EndpointRef
-const kind = (name: string, delivery: readonly string[] = ['push'], told = ''): EventType =>
+function json(text: string): JsonValue {
+  const read = readJsonText(text, {
+    maxBytes: 4000,
+    maxDepth: 8,
+    maxItems: 20,
+    maxMembers: 20,
+    maxStringLength: 200,
+    maxNumberLength: 10,
+  })
+  if (read.kind !== 'ok') throw new Error(text)
+  return read.value
+}
+const kind = (
+  name: string,
+  delivery: readonly string[] = ['push'],
+  told = '',
+  input = '{}',
+): EventType =>
   ({
     name,
     description: { untrusted: told },
     delivery,
-    inputSchema: { kind: 'object', entries: [] },
+    inputSchema: json(input),
     payloadSchema: { kind: 'object', entries: [] },
   }) as unknown as EventType
 
@@ -118,5 +136,26 @@ describe('an endpoint as a source', () => {
         },
       ],
     })
+  })
+
+  it('takes the text parameters of a subscription as attributes the peer filters on', () => {
+    const input = JSON.stringify({
+      type: 'object',
+      properties: {
+        service: { type: 'string', description: 'which service' },
+        region: { type: 'string' },
+        limit: { type: 'integer' },
+        'Bad Name': { type: 'string' },
+        tags: { type: 'array', items: { type: 'string' } },
+      },
+    })
+    const [declared] = sourceOf(ref('live'), [kind('incident.created', ['push'], '', input)]).types
+    expect(declared?.attributes).toEqual([
+      { name: 'service', label: 'service', atSource: true },
+      { name: 'region', label: 'region', atSource: true },
+    ])
+    const [bare] = sourceOf(ref('live'), [kind('incident.created')]).types
+    expect(Object.keys(bare ?? {}).includes('attributes')).toBe(false)
+    expect(sourceProblem(sourceOf(ref('live'), [kind('x.y', ['push'], '', input)]))).toBeNull()
   })
 })

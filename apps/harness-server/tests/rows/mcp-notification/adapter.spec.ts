@@ -1,15 +1,20 @@
-import type {
-  EndpointRef,
-  EventType,
-  SubscriptionState,
-  SubscriptionView,
+import {
+  subscriptionArgumentsText,
+  type EndpointRef,
+  type EventType,
+  type SubscriptionState,
+  type SubscriptionView,
 } from '@omne-harness/mcp-contract'
 import type { SubscriptionRef } from '@omne-harness/mcp-contract/provider'
-import type { Demand, EventTypeName, SourceDeclaration } from '@omne-harness/notification-contract'
+import type {
+  Demand,
+  EventTypeName,
+  SourceDeclaration,
+  SourceSide,
+} from '@omne-harness/notification-contract'
 import { readJsonText, type JsonValue } from '@omne-harness/json-text'
 import { describe, expect, it } from 'vitest'
 import {
-  NO_ARGUMENTS,
   createMcpNotificationAdapter,
   type AdapterPorts,
 } from '../../../src/rows/mcp-notification/adapter.ts'
@@ -21,12 +26,12 @@ const ME = 'system/mcp-notification'
 const REF = { name: 'live', holding: 'held:1' } as EndpointRef
 const SOURCE = sourceNameOf(REF)
 const INCIDENT = 'incident.created' as EventTypeName
-const kind = (name: string): EventType =>
+const kind = (name: string, input: JsonValue = { kind: 'object', entries: [] }): EventType =>
   ({
     name,
     description: { untrusted: '' },
     delivery: ['push'],
-    inputSchema: { kind: 'object', entries: [] },
+    inputSchema: input,
     payloadSchema: { kind: 'object', entries: [] },
   }) as unknown as EventType
 const TYPES = [kind('incident.created')]
@@ -56,45 +61,68 @@ function world() {
     endpoints: [REF] as readonly EndpointRef[] | 'unknown',
     types: TYPES as readonly EventType[] | 'none' | 'unknown',
     wanted: [] as EventTypeName[],
+    side: undefined as readonly SourceSide[] | undefined,
     changesAt: null as string | null,
     demandThere: true,
     rows: new Map<
       string,
-      { state: SubscriptionState; reason: string | null; subscribers: Set<string> }
+      {
+        args: JsonValue
+        state: SubscriptionState
+        reason: string | null
+        subscribers: Set<string>
+      }
     >(),
     verdict: 'receiving' as SubscriptionState | 'failed',
     answer: { kind: 'taken', ref: 'x' } as SourceSendAnswer,
     placed: [] as SourceDeclaration[],
   }
   const views = (): SubscriptionView[] =>
-    [...w.rows].map(([name, row]) => ({
-      name,
-      arguments: NO_ARGUMENTS,
+    [...w.rows].map(([key, row]) => ({
+      name: key.split(' ')[0]!,
+      arguments: row.args,
       delivery: 'push',
       state: row.state,
       reason: row.reason as never,
       subscribers: row.subscribers.size,
     }))
+  const keyOf = (name: string, args: JsonValue): string => {
+    const text = subscriptionArgumentsText(args)
+    return text === '{}' ? name : `${name} ${text}`
+  }
   const ports: AdapterPorts = {
     endpoints: async () => w.endpoints,
     eventTypes: async () => w.types,
     subscriptions: async () => views(),
-    async subscribe(_tenant, _ref, name) {
-      did.push(`subscribe ${name}`)
+    async subscribe(_tenant, _ref, name, args) {
+      const key = keyOf(name, args)
+      did.push(`subscribe ${key}`)
       if (w.verdict === 'failed') return 'failed'
-      const row = w.rows.get(name) ?? { state: w.verdict, reason: null, subscribers: new Set() }
+      const row = w.rows.get(key) ?? {
+        args,
+        state: w.verdict,
+        reason: null,
+        subscribers: new Set<string>(),
+      }
       row.subscribers.add(ME)
-      w.rows.set(name, row)
-      return views().find(each => each.name === name) as SubscriptionView
+      w.rows.set(key, row)
+      return views()[[...w.rows.keys()].indexOf(key)]!
     },
-    async unsubscribe(_tenant, _ref, name) {
-      did.push(`unsubscribe ${name}`)
-      const row = w.rows.get(name)
+    async unsubscribe(_tenant, _ref, name, args) {
+      const key = keyOf(name, args)
+      did.push(`unsubscribe ${key}`)
+      const row = w.rows.get(key)
       row?.subscribers.delete(ME)
-      if (row?.subscribers.size === 0) w.rows.delete(name)
+      if (row?.subscribers.size === 0) w.rows.delete(key)
     },
     demand: async (): Promise<Demand | 'unavailable'> =>
-      w.demandThere ? { wanted: w.wanted, changesAt: w.changesAt as never } : 'unavailable',
+      w.demandThere
+        ? {
+            wanted: w.wanted,
+            ...(w.side === undefined ? {} : { sourceSide: w.side }),
+            changesAt: w.changesAt as never,
+          }
+        : 'unavailable',
     place(_tenant, declaration) {
       w.placed.push(declaration)
       did.push(`place ${declaration.name}`)
@@ -318,5 +346,135 @@ describe('the endpoints of a tenant as sources', () => {
     adapter.stop()
     await adapter.look(T, 'start')
     expect(w.did.at(-1)).toBe(`withdraw ${SOURCE}`)
+  })
+})
+
+describe('a condition the peer can filter on', () => {
+  const INPUT = dataOf(
+    '{"type":"object","properties":{"service":{"type":"string"},"region":{"type":"string"},"n":{"type":"integer"}}}',
+  )
+  const FILTERED = [kind('incident.created', INPUT)]
+  const side = (unfiltered: boolean, ...filters: SourceSide['filters']): SourceSide[] => [
+    { type: INCIDENT, unfiltered, filters },
+  ]
+  function filtered() {
+    const made = world()
+    made.w.types = FILTERED
+    made.w.wanted = [INCIDENT]
+    return made
+  }
+
+  it('opens only the subscription without arguments while one subscription has no condition at the source', async () => {
+    const { w, adapter } = filtered()
+    w.side = side(true, { service: { equals: 'billing' } })
+    await adapter.look(T, 'start')
+    expect(w.did).toEqual([`place ${SOURCE}`, 'subscribe incident.created'])
+  })
+
+  it('opens one subscription with arguments for each value of each condition, and none without', async () => {
+    const { w, adapter } = filtered()
+    w.side = side(
+      false,
+      { service: { equals: 'billing' } },
+      { region: { equals: 'eu' }, service: { in: ['search', 'auth'] } },
+    )
+    await adapter.look(T, 'start')
+    expect(w.did).toEqual([
+      `place ${SOURCE}`,
+      'subscribe incident.created {"region":"eu","service":"auth"}',
+      'subscribe incident.created {"region":"eu","service":"search"}',
+      'subscribe incident.created {"service":"billing"}',
+      'unsubscribe incident.created',
+    ])
+    expect(adapter.troubles(T)).toEqual([])
+  })
+
+  it('a condition on two values opens two subscriptions; a subscription without one comes and they go', async () => {
+    const { w, adapter } = filtered()
+    w.side = side(false, { service: { in: ['search', 'billing'] } })
+    await adapter.look(T, 'start')
+    expect(w.did.slice(1)).toEqual([
+      'subscribe incident.created {"service":"billing"}',
+      'subscribe incident.created {"service":"search"}',
+      'unsubscribe incident.created',
+    ])
+    w.side = side(true, { service: { in: ['search', 'billing'] } })
+    await adapter.look(T, 'quiet')
+    expect(w.did.slice(4)).toEqual([
+      'unsubscribe incident.created {"service":"billing"}',
+      'unsubscribe incident.created {"service":"search"}',
+      'subscribe incident.created',
+    ])
+    expect([...w.rows.keys()]).toEqual(['incident.created'])
+    w.wanted = []
+    w.side = []
+    await adapter.look(T, 'quiet')
+    expect(w.did.slice(7)).toEqual(['unsubscribe incident.created'])
+    expect(w.rows.size).toBe(0)
+  })
+
+  it('gives back at the start a subscription with arguments that a run before left and nobody asks for now', async () => {
+    const { w, adapter } = filtered()
+    w.wanted = []
+    w.rows.set('incident.created {"service":"billing"}', {
+      args: dataOf('{"service":"billing"}'),
+      state: 'receiving',
+      reason: null,
+      subscribers: new Set([ME]),
+    })
+    await adapter.look(T, 'start')
+    expect(w.did).toEqual([
+      `place ${SOURCE}`,
+      'unsubscribe incident.created {"service":"billing"}',
+      'unsubscribe incident.created',
+    ])
+    expect(w.rows.size).toBe(0)
+  })
+
+  it('hands an event to Notification with the attributes its data carries, the same by whichever subscription it came', async () => {
+    const { w, adapter } = filtered()
+    w.side = side(false, { service: { equals: 'billing' } }, { region: { equals: 'eu' } })
+    await adapter.look(T, 'start')
+    const data = dataOf('{"id":7,"service":"billing","region":"eu","n":"3","other":"x"}')
+    const came = { ...event('evt-9'), data }
+    for (const args of ['{"service":"billing"}', '{"region":"eu"}'])
+      expect(await adapter.consumer.deliver(subscription([ME], args), [came])).toBe('accepted')
+    const sent = {
+      tenant: T,
+      source: SOURCE,
+      eventId: 'evt-9',
+      type: 'incident.created',
+      subject: null,
+      at: '2026-12-01T00:00:05.000Z',
+      title: 'live：incident.created',
+      body: '{"id":7,"service":"billing","region":"eu","n":"3","other":"x"}',
+      locator: { kind: 'extension', ref: 'mcp:live' },
+      named: [],
+      attributes: { service: 'billing', region: 'eu' },
+    }
+    expect(w.sent).toEqual([sent, sent])
+    expect(await adapter.consumer.deliver(subscription([ME], '{"service":"x"}'), [came])).toBe(
+      'accepted',
+    )
+    expect(w.sent).toHaveLength(2)
+  })
+
+  it('a subscription with arguments that is not coming stands as 信源断了 of its kind', async () => {
+    const { w, adapter } = filtered()
+    w.side = side(false, { service: { in: ['billing', 'search'] } })
+    await adapter.look(T, 'start')
+    Object.assign(w.rows.get('incident.created {"service":"search"}')!, { state: 'waiting' })
+    await adapter.look(T, 'quiet')
+    expect(adapter.troubles(T)).toEqual([
+      {
+        id: `${SOURCE}/incident.created/omne.source-down`,
+        source: SOURCE,
+        type: 'omne.source-down',
+        subject: 'incident.created',
+        title: 'live 的「incident.created」断了：在等连接',
+        locator: { kind: 'extension', ref: 'mcp:live' },
+        since: '2026-12-01T00:00:00.000Z',
+      },
+    ])
   })
 })

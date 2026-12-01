@@ -34,7 +34,6 @@ import { sendAsSource } from '../notification/source-send.ts'
 import { standingItemsBinding } from '../notification/standing.ts'
 import { openRegisteredTenants } from '../registered-tenants.ts'
 import {
-  NO_ARGUMENTS,
   createMcpNotificationAdapter,
   type AdapterPorts,
   type McpNotificationAdapter,
@@ -107,10 +106,10 @@ function portsOf(ctx: Context, principal: unknown, connectBound: Millis): Adapte
       const read = as && (await ctx.get(mcpEventSubscriptionsKey, false)?.list(as, ref))
       return read !== undefined && 'ok' in read ? read.ok : 'unknown'
     },
-    async subscribe(tenant, ref, name) {
+    async subscribe(tenant, ref, name, args) {
       const as = access(tenant)
       const subscriber = principalKey(principal)
-      const request = { name, arguments: NO_ARGUMENTS, subscriber, connectBound }
+      const request = { name, arguments: args, subscriber, connectBound }
       const made =
         as && (await ctx.get(mcpEventSubscriptionsKey, false)?.subscribe(as, ref, request))
       if (made !== undefined && 'ok' in made) return made.ok
@@ -118,9 +117,9 @@ function portsOf(ctx: Context, principal: unknown, connectBound: Millis): Adapte
       ctx.logger(OWNER).warn(`tenant ${tenant}: ${ref.name} ${name} was not subscribed to: ${why}`)
       return 'failed'
     },
-    async unsubscribe(tenant, ref, name) {
+    async unsubscribe(tenant, ref, name, args) {
       const as = access(tenant)
-      const request = { name, arguments: NO_ARGUMENTS, subscriber: principalKey(principal) }
+      const request = { name, arguments: args, subscriber: principalKey(principal) }
       if (as !== undefined)
         await ctx.get(mcpEventSubscriptionsKey, false)?.unsubscribe(as, ref, request)
     },

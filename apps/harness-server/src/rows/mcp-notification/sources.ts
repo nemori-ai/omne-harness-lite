@@ -1,8 +1,11 @@
 import { createHash } from 'node:crypto'
+import type { JsonValue } from '@omne-harness/json-text'
 import type { EndpointRef, EventType } from '@omne-harness/mcp-contract'
 import {
+  attributeNameSchema,
   eventTypeNameSchema,
   sourceNameSchema,
+  type AttributeDeclaration,
   type EventTypeDeclaration,
   type EventTypeName,
   type SourceDeclaration,
@@ -45,8 +48,25 @@ export function typeNameOf(name: string): EventTypeName {
 export const offered = (types: readonly EventType[]): readonly EventType[] =>
   types.filter(type => type.delivery.includes('push') || type.delivery.includes('poll'))
 
+const memberOf = (value: JsonValue | undefined, key: string): JsonValue | undefined =>
+  value?.kind === 'object' ? value.entries.find(entry => entry.key === key)?.value : undefined
+
+/** The text parameters of a subscription to the kind, named as an attribute is: the peer filters on them. */
+export function attributesOf(type: EventType): readonly AttributeDeclaration[] {
+  const properties = memberOf(type.inputSchema, 'properties')
+  if (properties?.kind !== 'object') return []
+  return properties.entries.flatMap(({ key, value }) => {
+    const declared = memberOf(value, 'type')
+    const text = declared?.kind === 'string' && declared.value === 'string'
+    return text && attributeNameSchema.safeParse(key).success
+      ? [{ name: key, label: clip(key, 100), atSource: true }]
+      : []
+  })
+}
+
 function eventOf(endpoint: string, type: EventType): EventTypeDeclaration {
   const told = clip(type.description.untrusted.trim(), TEXT_MAX)
+  const attributes = attributesOf(type)
   return {
     name: typeNameOf(type.name),
     label: clip(type.name, 100),
@@ -57,6 +77,7 @@ function eventOf(endpoint: string, type: EventType): EventTypeDeclaration {
     nameable: [],
     defaults: { person: 'weak', agent: 'off' },
     external: true,
+    ...(attributes.length === 0 ? {} : { attributes }),
   }
 }
 
