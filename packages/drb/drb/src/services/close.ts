@@ -103,7 +103,6 @@ async function impactOf(
   return done({ action, open, impact, basis, stays: STAYS, seenSeq, calls })
 }
 
-/** Asks the kind of one member to finish the event: null once it did and is dropped, else why not, kept since `since`. */
 async function settleMember(
   deps: DrbDependencies,
   asker: Asker,
@@ -128,7 +127,7 @@ async function settleMember(
   return reason
 }
 
-/** Lets the kind of each member finish what the event asks; what does not finish is kept as pending and named. */
+/** Lets the kind of each member finish what the event asks; what does not finish is kept as pending and named, and a retry keeps the time it was first kept. */
 async function settle(
   deps: DrbDependencies,
   asker: Asker,
@@ -147,7 +146,6 @@ async function settle(
   return unfinished
 }
 
-/** The DRB each pending settle is of, deleted ones too: a read that fails makes it all unread. */
 async function holdersOf(
   deps: DrbDependencies,
   tenant: TenantId,
@@ -168,7 +166,6 @@ async function holdersOf(
 const memberOf = (drb: Drb | null | undefined, id: MemberId) =>
   drb?.definition.members.find(member => member.id === id)
 
-/** Each settle not finished yet is asked of its kind again; it keeps the time it was first kept. */
 async function retry(deps: DrbDependencies, asker: Asker): Promise<Outcome<SettleSweep>> {
   const all = await deps.store.allPending(asker.tenant)
   if (all.kind === 'unavailable') return unread(all)
@@ -191,7 +188,6 @@ async function retry(deps: DrbDependencies, asker: Asker): Promise<Outcome<Settl
   return done({ settled, left })
 }
 
-/** Each DRB with a settle not finished, once: its name, the roles it waits for, since the earliest. */
 async function unsettled(
   deps: DrbDependencies,
   asker: Asker,
