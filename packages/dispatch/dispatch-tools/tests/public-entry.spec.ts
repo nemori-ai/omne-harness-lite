@@ -18,5 +18,6 @@ it('exports the tool module, its executors, the port of a call and the protocol'
     'bindAgents',
     'createAgentsAuthor',
     'dispatchExecutor',
+    'targetOf',
   ])
 })

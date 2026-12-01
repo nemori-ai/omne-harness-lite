@@ -18,6 +18,7 @@ import type {
 } from '../model/governance.ts'
 import type { HoldingClaims } from '../model/holding-claims.ts'
 import { lacksKey } from '../model/missing-key.ts'
+import type { AssetRef } from '../model/trail.ts'
 import { assetsCategory, assetsItem, assetsList } from '../parts.ts'
 import { AssetPage } from './asset-page.tsx'
 import { BroughtPage, bringerOf } from './brought-page.tsx'
@@ -32,13 +33,30 @@ export type Extras = Readonly<{
   createForm: CreateFormSlot
 }>
 
+export type CategoryNav = Readonly<{
+  /** The asset of this category to open: its page is opened once it is listed, again for each new `seq`. */
+  point: Readonly<{ name: string; seq: number }> | undefined
+  before(name: string): AssetRef | undefined
+  follow(from: string, to: AssetRef): void
+  /** True when the trail takes the page of `from` back to the one before it. */
+  back(from: string): boolean
+  missing(name: string): void
+}>
+
+export const NO_NAV: CategoryNav = {
+  point: undefined,
+  before: () => undefined,
+  follow: () => undefined,
+  back: () => false,
+  missing: () => undefined,
+}
+
 type CategoryPageProps = Readonly<{
   governance: GovernanceModel
   tenant: TenantId
   category: string
   extras: Extras
-  /** The asset of this category the shell points at: its page is opened once it is listed. */
-  pointAt?: string | undefined
+  nav?: CategoryNav
 }>
 
 function useView(governance: GovernanceModel, tenant: TenantId, category: string) {
@@ -52,10 +70,16 @@ function useView(governance: GovernanceModel, tenant: TenantId, category: string
 }
 
 /** The generic page of one category: everything comes through the governance port. */
-export function CategoryPage({ governance, tenant, category, extras, pointAt }: CategoryPageProps) {
+export function CategoryPage({
+  governance,
+  tenant,
+  category,
+  extras,
+  nav = NO_NAV,
+}: CategoryPageProps) {
   const view = useView(governance, tenant, category)
   return view === null ? null : (
-    <CategoryBody view={view} category={category} extras={extras} pointAt={pointAt} />
+    <CategoryBody view={view} category={category} extras={extras} nav={nav} />
   )
 }
 
@@ -84,8 +108,8 @@ function CategoryBody({
   view,
   category,
   extras,
-  pointAt,
-}: Shown & Readonly<{ pointAt?: string | undefined }>): JSX.Element {
+  nav,
+}: Shown & Readonly<{ nav: CategoryNav }>): JSX.Element {
   const snapshot = useSyncExternalStore(view.subscribe, view.getSnapshot)
   const claimLines = useSyncExternalStore(extras.claims.subscribe, () => extras.claims.of(category))
   const claimed = claimLines === '' ? [] : claimLines.split('\n')
@@ -110,25 +134,39 @@ function CategoryBody({
     returnTo.current = null
     focusAfter(list.current, target)
   }, [shown])
+  const [absent, setAbsent] = useState<string | null>(null)
   const enter = (name: string): void => {
     const brought = entries?.find(each => each.row.name === name)?.row.from !== undefined
     if (!brought) view.openAsset(name)
     view.dismissCreate()
+    setAbsent(null)
     setShown(name)
   }
-  const opened = useRef<string | undefined>(undefined)
-  const pointed = entries?.some(each => each.row.name === pointAt) === true
+  const opened = useRef<number | undefined>(undefined)
+  const { point } = nav
   useEffect(() => {
-    if (pointAt === opened.current || !pointed || pointAt === undefined) return
-    opened.current = pointAt
-    enter(pointAt)
+    if (point === undefined || point.seq === opened.current || entries === null) return
+    opened.current = point.seq
+    if (!entries.some(each => each.row.name === point.name)) {
+      if (shown !== null) close(shown)
+      setShown(null)
+      setAbsent(point.name)
+      nav.missing(point.name)
+      return
+    }
+    if (shown !== null && shown !== point.name) close(shown)
+    enter(point.name)
   })
+  const close = (name: string): void => {
+    if (entries?.find(each => each.row.name === name)?.row.from === undefined) view.closeAsset(name)
+  }
   const leave = (): void => {
     if (shown === null) return
-    if (entry?.row.from === undefined) view.closeAsset(shown)
-    returnTo.current = { name: shown }
+    close(shown)
+    if (!nav.back(shown)) returnTo.current = { name: shown }
     setShown(null)
   }
+  const prev = shown === null ? undefined : nav.before(shown)
   return (
     <div className="assets-category" {...assetsCategory.props}>
       <div ref={list} className="assets-category-list" hidden={entry !== undefined}>
@@ -139,6 +177,14 @@ function CategoryBody({
           createForm={extras.createForm}
         />
         <div className="assets-category-slot">{extras.categorySlot(category)}</div>
+        {absent !== null && (
+          <NoticeLine
+            notice={{
+              kind: 'unavailable',
+              text: `「${absent}」不在这个租户的${extras.label(category)}里。`,
+            }}
+          />
+        )}
         <AssetList
           snapshot={snapshot}
           creatable={snapshot.kind === 'read' && snapshot.creation?.kind !== 'none'}
@@ -165,6 +211,8 @@ function CategoryBody({
           holding={extras.holdingSlot(category, entry.row.name)}
           claimed={claimed}
           onBack={leave}
+          onFollow={(to, name) => nav.follow(entry.row.name, { category: to, name })}
+          {...(prev === undefined ? {} : { before: prev.name })}
         />
       )}
     </div>

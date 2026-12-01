@@ -1197,9 +1197,7 @@ describe('资产页：类别带来自己的页面（MCP）', () => {
     const panel = shownPanel()
     expect(panel.querySelector('.mcp-page')).not.toBeNull()
     expect(panel.querySelector('.assets-category')).toBeNull()
-    expect(
-      panel.querySelector('[role="radio"][aria-checked="true"]')?.getAttribute('aria-label'),
-    ).toBe('询问')
+    expect(panel.querySelector('[data-segment][aria-pressed="true"]')?.textContent).toBe('询问')
     expect(
       [...panel.querySelectorAll('.assets-setting-title')].map(title => title.textContent),
     ).toEqual(['调用这个接入点的动作', '连接目标'])

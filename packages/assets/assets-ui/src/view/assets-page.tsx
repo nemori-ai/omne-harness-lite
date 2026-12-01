@@ -3,19 +3,23 @@ import type { AttachedEntry, AttachedLayout } from '@omne-harness/shell-contract
 import {
   EmptyState,
   LoadingState,
+  BackIcon,
+  IconButton,
   PageColumn,
   PageHeader,
   RailPane,
+  ReadingToolbar,
   NoticeLine,
   ResourceIcon,
 } from '@omne-harness/ui-kit'
-import { useEffect, useMemo, useState, type JSX, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type JSX, type ReactNode } from 'react'
 import type { CategoriesRead, CategoryNames } from '../model/category-names.ts'
 import type { GovernanceModel } from '../model/governance.ts'
 import { NO_CLAIMS, type HoldingClaims } from '../model/holding-claims.ts'
 import { assetsPage, assetsPanel, assetsTabs, assetsTabsTab } from '../parts.ts'
 import type { CreateFormSlot } from './category-head.tsx'
-import { CategoryPage, CategoryPageHead, type Extras } from './category-page.tsx'
+import { NO_TRAIL, before, stepTrail, type Trail, type TrailEvent } from '../model/trail.ts'
+import { CategoryPage, CategoryPageHead, type CategoryNav, type Extras } from './category-page.tsx'
 
 export type AssetsPageProps = Readonly<{
   governance: GovernanceModel
@@ -106,14 +110,14 @@ export function AssetsPage(props: AssetsPageProps): JSX.Element {
     open: props.open ?? nowhere,
     createForm: props.createFormSlot ?? genericForm,
   }
-  const generic = (category: string, asset: string | undefined) => (
+  const generic = (category: string, nav: CategoryNav) => (
     <CategoryPage
       key={category}
       governance={props.governance}
       tenant={tenant}
       category={category}
       extras={extras}
-      pointAt={asset}
+      nav={nav}
     />
   )
   const head = (category: string, label: string) => (
@@ -132,6 +136,7 @@ export function AssetsPage(props: AssetsPageProps): JSX.Element {
         <NoticeLine notice={categories.notice} action={{ label: '重试', onClick: retry }} />
       )}
       <Overview
+        tenant={props.tenant}
         categories={categories}
         extras={extras}
         pages={props.pages ?? noPages}
@@ -149,22 +154,86 @@ const byCodeUnit = (left: string, right: string): number =>
   left === right ? 0 : left < right ? -1 : 1
 
 type OverviewProps = Readonly<{
+  tenant: string
   categories: Categories
   extras: Extras
   pages: (layout: AttachedLayout, asset?: string) => ReactNode
-  generic: (category: string, asset: string | undefined) => ReactNode
+  generic: (category: string, nav: CategoryNav) => ReactNode
   head: (category: string, label: string) => ReactNode
   pointAt: string | undefined
 }>
 
-function Overview({ categories, extras, pages, generic, head, pointAt }: OverviewProps) {
+function useTrail(tenant: string, pointed: string | undefined, asset: string | undefined) {
+  const [trail, setTrail] = useState<Trail>(NO_TRAIL)
+  const step = useCallback((event: TrailEvent) => setTrail(now => stepTrail(now, event)), [])
+  useEffect(() => {
+    const to =
+      pointed === undefined || asset === undefined ? null : { category: pointed, name: asset }
+    step({ kind: 'point', to })
+  }, [pointed, asset, step])
+  const lastTenant = useRef(tenant)
+  useEffect(() => {
+    if (lastTenant.current === tenant) return
+    lastTenant.current = tenant
+    step({ kind: 'point', to: null })
+  }, [tenant, step])
+  const navOf = (category: string): CategoryNav => {
+    const ref = (name: string) => ({ category, name })
+    const { point } = trail
+    return {
+      point: point?.category === category ? { name: point.name, seq: point.seq } : undefined,
+      before: name => before(trail, ref(name)),
+      follow: (from, to) => step({ kind: 'follow', from: ref(from), to }),
+      back: from => {
+        step({ kind: 'back', from: ref(from) })
+        return before(trail, ref(from)) !== undefined
+      },
+      missing: name => step({ kind: 'missing', ref: ref(name) }),
+    }
+  }
+  return { trail, step, navOf }
+}
+
+function Overview({ tenant, categories, extras, pages, generic, head, pointAt }: OverviewProps) {
   const colon = pointAt?.indexOf(':') ?? -1
   const pointed = colon < 0 ? pointAt : pointAt?.slice(0, colon)
   const asset = colon < 0 ? undefined : pointAt?.slice(colon + 1)
   const [chosen, setChosen] = useState<string | null>(pointed ?? null)
+  const { trail, step, navOf } = useTrail(tenant, pointed, asset)
   useEffect(() => {
     if (pointed !== undefined) setChosen(pointed)
   }, [pointed])
+  const goal = trail.point?.category
+  useEffect(() => {
+    if (goal !== undefined) setChosen(goal)
+  }, [goal])
+  const choose = useCallback(
+    (category: string) => {
+      setChosen(category)
+      step({ kind: 'point', to: null })
+    },
+    [step],
+  )
+  const lead = (category: string): ReactNode => {
+    const { at } = trail
+    const prev = at?.category === category ? trail.trail.at(-1) : undefined
+    if (at === null || prev === undefined) return null
+    return (
+      <div className="assets-trail-line">
+        <ReadingToolbar
+          name={prev.name}
+          back={
+            <IconButton
+              label={`回到 ${prev.name}`}
+              onClick={() => step({ kind: 'back', from: at })}
+            >
+              <BackIcon aria-hidden="true" />
+            </IconButton>
+          }
+        />
+      </div>
+    )
+  }
   const data = categories.kind === 'read' ? [...categories.names.keys()].sort(byCodeUnit) : []
   return pages(
     entries => (
@@ -173,13 +242,14 @@ function Overview({ categories, extras, pages, generic, head, pointAt }: Overvie
         data={data}
         reading={categories.kind === 'reading'}
         chosen={chosen}
-        choose={setChosen}
+        choose={choose}
         extras={extras}
-        generic={category => generic(category, category === pointed ? asset : undefined)}
+        generic={category => generic(category, navOf(category))}
         head={head}
+        lead={lead}
       />
     ),
-    asset,
+    trail.point?.name,
   )
 }
 
@@ -192,9 +262,10 @@ type RailProps = Readonly<{
   extras: Extras
   generic: (category: string) => ReactNode
   head: (category: string, label: string) => ReactNode
+  lead: (category: string) => ReactNode
 }>
 
-function Rail({ entries, data, reading, chosen, choose, extras, generic, head }: RailProps) {
+function Rail({ entries, data, reading, chosen, choose, extras, generic, head, lead }: RailProps) {
   const contributed = new Map(entries.map(entry => [entry.id, entry]))
   const ids = [...contributed.keys(), ...data.filter(category => !contributed.has(category))]
   const shown = chosen !== null && ids.includes(chosen) ? chosen : ids[0]
@@ -222,6 +293,7 @@ function Rail({ entries, data, reading, chosen, choose, extras, generic, head }:
     if (page !== undefined)
       return (
         <>
+          {lead(category)}
           {head(category, labelOf(category))}
           <div className="assets-category-slot">{extras.categorySlot(category)}</div>
           {page.node}

@@ -41,6 +41,8 @@ export type McpPageProps = Readonly<{
   governance: McpGovernance
   tenant: string
   status: McpStatus | null
+  /** The endpoint the assets page points at: the page goes to it once it is listed. */
+  asset?: string | undefined
 }>
 
 type Reach = Readonly<{
@@ -50,7 +52,7 @@ type Reach = Readonly<{
   changes: number
 }>
 
-export function McpPage({ governance, tenant, status }: McpPageProps): JSX.Element | null {
+export function McpPage({ governance, tenant, status, asset }: McpPageProps): JSX.Element | null {
   const [view, setView] = useState<McpView | null>(null)
   useEffect(() => {
     const opened = governance.open(tenant, MCP_CATEGORY)
@@ -58,7 +60,7 @@ export function McpPage({ governance, tenant, status }: McpPageProps): JSX.Eleme
     return opened.close
   }, [governance, tenant])
   const changes = useEndpointChanges(status, tenant)
-  return view === null ? null : <McpBody reach={{ view, status, tenant, changes }} />
+  return view === null ? null : <McpBody reach={{ view, status, tenant, changes }} asset={asset} />
 }
 
 const ENDPOINTS = Object.entries(mcpEndpoint.props)
@@ -68,12 +70,27 @@ const ENDPOINTS = Object.entries(mcpEndpoint.props)
 const assetOf = (assets: McpAssets, name: string): McpAsset | undefined =>
   assets.kind === 'read' ? assets.entries.find(entry => entry.row.name === name) : undefined
 
-function McpBody({ reach }: { readonly reach: Reach }): JSX.Element {
+function McpBody({
+  reach,
+  asset,
+}: {
+  readonly reach: Reach
+  readonly asset: string | undefined
+}): JSX.Element {
   const { view } = reach
   const snapshot = useSyncExternalStore(view.subscribe, view.getSnapshot)
   const page = useRef<HTMLDivElement>(null)
   const removing = useRef<Readonly<{ name: string; at: number }> | null>(null)
   const holdings = snapshot.kind === 'read' ? snapshot.holdings : null
+  const listed = holdings?.some(endpoint => endpoint.name === asset) === true
+  useEffect(() => {
+    if (!listed) return
+    const named = [...(page.current?.querySelectorAll<HTMLElement>(ENDPOINTS) ?? [])].find(
+      section => section.getAttribute('aria-label') === asset,
+    )
+    named?.scrollIntoView({ block: 'start' })
+    named?.querySelector<HTMLElement>('.mcp-endpoint-title')?.focus()
+  }, [asset, listed])
   useEffect(() => {
     const gone = removing.current
     if (gone === null || holdings === null) return
@@ -146,7 +163,9 @@ function Endpoint({
   return (
     <section className="mcp-endpoint" aria-label={endpoint.name} {...mcpEndpoint.props}>
       <div className="mcp-endpoint-head">
-        <h3 className="mcp-endpoint-title">{endpoint.name}</h3>
+        <h3 className="mcp-endpoint-title" tabIndex={-1}>
+          {endpoint.name}
+        </h3>
         {editable || ending.disconnect !== undefined ? (
           <AssetMenu
             name={endpoint.name}

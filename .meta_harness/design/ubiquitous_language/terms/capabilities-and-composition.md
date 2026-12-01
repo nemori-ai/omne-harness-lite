@@ -569,7 +569,7 @@
 > Skins are a category of their own among the assets. They are not listed with the plugins.
 
 - **形态**：变体（父：[插件](#ul-plugin--插件--plugin)）
-- **出处**：[桌面应用：皮肤](../../product/desktop-application/design.md#皮肤)（rev 16）
+- **出处**：[桌面应用：皮肤](../../product/desktop-application/design.md#皮肤)（rev 17）
 - **别混 ①**：不是主题。主题是浅色、深色、跟随系统三选一，由应用自带；皮肤是持有的资产，一套皮肤自己要顾到浅色与深色
 - **别混 ②**：启用不等于在用。启用是这一套装着、可以用；界面此刻用哪一套是人在这台设备上的[观感偏好](interaction-and-dispatch.md#ul-look-and-feel-preference--观感偏好--look-and-feel-preference)
 - **别混 ③**：一份只改几处样子的普通 plugin 不是皮肤：它没有在清单里写明，不进皮肤这一类，也不受「至多用一套」的约束
@@ -747,9 +747,42 @@
 > no asset summary and the interface shows only the name of the asset.
 
 - **形态**：属性
-- **出处**：[桌面应用「资产」](../../product/desktop-application/design.md#资产)（rev 16）
+- **出处**：[桌面应用「资产」](../../product/desktop-application/design.md#资产)（rev 17）
 - **别混**：不是类别的显示声明：那是一类资产的名字与说明，这一条说的是一份资产的一个版本。不是[包的清单](#ul-package-manifest--包的清单--package-manifest)：清单列文件，简介是给人看的摘要
 
+
+### UL-asset-portrait · 资产全貌 · Asset Portrait
+
+> **中**：**一份持有的资产，由它所属的那一类资产的拥有者，按这个租户此刻的事实算出来、给人看的全貌。**
+> 它包括这一类自己说的几条事实与结构、这一份连着的其他资产，以及这一份的[上下文足迹](#ul-context-footprint--上下文足迹--context-footprint)。
+> 人看的时候才算，不存；它只供显示，读它不改变任何资产、设置、会话或 agent 的行为。
+> 一类资产不给全貌时，这一类的每一份都没有全貌。
+>
+> **EN**: **What the owner of an asset category computes for one held asset of a tenant, from the
+> facts of that tenant at that moment, for a person to look at.** It holds the facts and the
+> structure that the category tells, the other assets that this one is linked to, and the context
+> footprint of this asset. It is computed when a person looks at it and is not stored. It is for
+> display only: reading it changes no asset, setting, session or agent behaviour. When a category
+> gives no portrait, no asset of that category has one.
+
+- **形态**：视图
+- **出处**：[桌面应用「资产」](../../product/desktop-application/design.md#资产)（rev 17）
+- **别混**：不是[资产简介](#ul-asset-summary--资产简介--asset-summary)：简介在发布时随一个版本定下，全貌按租户此刻的事实现算，会随别的资产与定义变。不是资产的内容：全貌是这一类对内容的说明，不是内容本身
+
+### UL-context-footprint · 上下文足迹 · Context Footprint
+
+> **中**：**一份资产让 agent 在哪些时机收到哪些原文，以及每段原文有多大。**
+> 时机分六种：每一轮都带、发现时、读取时、用到时、出错时、被人点名时。
+> 原文与 agent 在那个时机收到的逐字相同，说的是按现在的定义开始的下一轮。
+>
+> **EN**: **The texts an agent receives because of one asset, at which moments, and how large each
+> text is.** There are six moments: every round, on discovery, on read, on use, on error, and when a
+> person names the asset. Each text is the same, byte for byte, as what the agent receives at that
+> moment in the next round under the current definitions.
+
+- **形态**：视图（[资产全貌](#ul-asset-portrait--资产全貌--asset-portrait)的一部分）
+- **出处**：[桌面应用「资产」](../../product/desktop-application/design.md#资产)（rev 17）
+- **别混**：不是[系统提示词](record-and-context.md#ul-system-prompt--系统提示词--system-prompt)或一次请求的输入：那是许多资产与事实合起来的一次请求，足迹只看一份资产带来的那几段。不是已有会话里定下的那一份：已有会话留着它采用时的版本，足迹说的是下一轮
 ### UL-asset-upload · 资产上传 · Asset Upload
 
 > **中**：**一个内容是目录的资产，在被发布之前由客户端分段送到服务端、暂时放着的那一份文件。**
@@ -766,7 +799,7 @@
 > sending the files again; no published fact is lost.
 
 - **形态**：对象
-- **出处**：[桌面应用「资产」](../../product/desktop-application/design.md#资产)（rev 16） · [资产包组规格「资产上传」](../../../../packages/assets/SPEC.md#资产上传)
+- **出处**：[桌面应用「资产」](../../product/desktop-application/design.md#资产)（rev 17） · [资产包组规格「资产上传」](../../../../packages/assets/SPEC.md#资产上传)
 - **别混**：不是[资产版本](#ul-asset-version--资产版本--asset-version)，也不是草稿：它没有版本线，不能被持有或选用。不是发布流程内部的暂存：那是发布自己换入之前的落脚处
 
 ### UL-skill-package · Skill 包 · Skill Package

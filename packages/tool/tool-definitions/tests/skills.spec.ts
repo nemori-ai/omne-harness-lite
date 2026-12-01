@@ -13,6 +13,8 @@ import {
   attachSkillsAccess,
   createSkillsAuthor,
   skillsAccessOf,
+  skillsEntryText,
+  skillsReadHead,
   skillsToolModule,
   type SkillsAccess,
   type SkillsFailure,
@@ -230,6 +232,14 @@ describe('Skills author: search', () => {
     )
   })
 
+  it('lists each Skill as skillsEntryText writes it, after its place', async () => {
+    const text = await fixture().run('search', { query: '周报', limit: 2 }, access())
+    const lines = text.split('\n')
+    page.entries.forEach((entry, index) =>
+      expect(lines[index + 1]).toBe(`${String(index + 1)}. ${skillsEntryText(entry)}`),
+    )
+  })
+
   it('passes an empty query, the default limit and no cursor when the fields are omitted', async () => {
     const test = fixture()
     const skills = access({ search: { ok: { entries: [], next: null } } })
@@ -329,6 +339,11 @@ describe('Skills author: read, list and read_file', () => {
         '# Weekly report\nRun scripts/collect.mjs.',
       ].join('\n'),
     )
+  })
+
+  it('writes the head of a read as skillsReadHead does, then the text', async () => {
+    const text = await fixture().run('read', { skill: 'weekly-report' }, access())
+    expect(text).toBe(`${skillsReadHead('weekly-report', body)}\n${body.text}`)
   })
 
   it('says how to read on with offset when the body does not fit', async () => {

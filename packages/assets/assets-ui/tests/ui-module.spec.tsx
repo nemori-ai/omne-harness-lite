@@ -324,6 +324,8 @@ it('M4 declares its parts', async () => {
     ['assets.asset', 'assets.category'],
     ['assets.asset.actions', 'assets.asset.toolbar'],
     ['assets.asset.detail', 'assets.asset'],
+    ['assets.asset.portrait', 'assets.asset'],
+    ['assets.asset.portrait.section', 'assets.asset.portrait'],
     ['assets.asset.settings', 'assets.asset'],
     ['assets.asset.toolbar', 'assets.asset'],
     ['assets.category', 'assets.panel'],

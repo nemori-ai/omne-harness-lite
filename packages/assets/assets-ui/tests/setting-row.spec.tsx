@@ -74,11 +74,16 @@ function ordinary(item: string, title: string, type: string, overrides: object =
 }
 
 const row = (title: string) => screen.getByRole('heading', { name: title }).closest('li')!
+const segments = (title: string) => [...row(title).querySelectorAll<HTMLElement>('[data-segment]')]
+const segment = (title: string, name: string) => {
+  const found = segments(title).find(button => button.textContent?.startsWith(name))
+  if (found === undefined) throw new Error(`no segment ${name} in ${title}`)
+  return found
+}
 const checked = (title: string) =>
-  within(row(title))
-    .getAllByRole('radio')
-    .filter(radio => radio.getAttribute('aria-checked') === 'true')
-    .map(radio => radio.getAttribute('aria-label'))
+  segments(title)
+    .filter(button => button.getAttribute('aria-pressed') === 'true')
+    .map(button => button.textContent)
 const foot = (title: string) => row(title).querySelector('.assets-setting-foot')!.textContent
 const writes = (fake: FakeClient) => fake.calls.filter(call => call.operation === 'set-setting')
 
@@ -106,7 +111,7 @@ it('R1 the control shows the value in effect, the default says nothing of where 
 
 it('R2 a pick writes at once, shows the new pick with its wait on that choice only, and takes no other pick meanwhile', async () => {
   const fake = await opened([permission()])
-  fireEvent.click(within(row('调用权限')).getByRole('radio', { name: '自动' }))
+  fireEvent.click(segment('调用权限', '自动'))
   const sent = await fake.next('set-setting')
   expect(sent.body).toMatchObject({ value: { kind: 'permission', pick: 'auto' } })
   await settle()
@@ -115,9 +120,8 @@ it('R2 a pick writes at once, shows the new pick with its wait on that choice on
   expect([...waits].map(wait => wait.closest('.assets-setting-choice-label')?.textContent)).toEqual(
     ['自动'],
   )
-  expect(row('调用权限').querySelector('fieldset')?.disabled).toBe(false)
-  expect(row('调用权限').querySelector('legend')?.className).toBe('sr-only')
-  fireEvent.click(within(row('调用权限')).getByRole('radio', { name: '拒绝' }))
+  expect(within(row('调用权限')).getByRole('group', { name: '调用权限：挑一档' })).toBeTruthy()
+  fireEvent.click(segment('调用权限', '拒绝'))
   await settle()
   expect(writes(fake)).toHaveLength(1)
   sent.answer({ outcome: 'succeeded', body: { revision: '2' } })
@@ -141,7 +145,7 @@ it('R2 a pick writes at once, shows the new pick with its wait on that choice on
 
 it('R3 a refused pick goes back to the value read, one line under the row says why, and picking is open again', async () => {
   const fake = await opened([permission()])
-  fireEvent.click(within(row('调用权限')).getByRole('radio', { name: '自动' }))
+  fireEvent.click(segment('调用权限', '自动'))
   await answer(fake, 'set-setting', {
     outcome: 'not-writable',
     body: { reason: 'out-of-bound' },
@@ -150,7 +154,7 @@ it('R3 a refused pick goes back to the value read, one line under the row says w
   expect(within(row('调用权限')).getByRole('alert').textContent).toContain(
     '这一档越过了上层允许的范围',
   )
-  fireEvent.click(within(row('调用权限')).getByRole('radio', { name: '拒绝' }))
+  fireEvent.click(segment('调用权限', '拒绝'))
   await settle()
   expect(writes(fake)).toHaveLength(2)
 })
@@ -164,7 +168,8 @@ it('R4 locked: the value read-only with a lock and why, for each of the three re
   for (const [reason, said] of reasons) {
     await opened([permission({ editable: { kind: 'no', reason } })])
     const locked = within(row('调用权限'))
-    expect(locked.queryAllByRole('radio')).toEqual([])
+    expect(segments('调用权限')).toEqual([])
+    expect(locked.queryByRole('group')).toBeNull()
     expect(row('调用权限').querySelector('.assets-setting-locked-value')?.textContent).toBe('询问')
     const lock = row('调用权限').querySelector('.assets-setting-lock')!
     expect([lock.textContent, lock.querySelector('svg') !== null]).toEqual([said, true])
@@ -304,7 +309,7 @@ it('R8c a flip whose result is unknown stays on the side sent, with 再确认一
 
 it('R9 the result is unknown: the control stays on the pick sent and the line under the row is neutral', async () => {
   const fake = await opened([permission()])
-  fireEvent.click(within(row('调用权限')).getByRole('radio', { name: '自动' }))
+  fireEvent.click(segment('调用权限', '自动'))
   await answer(fake, 'set-setting', { outcome: 'unknown' })
   await answer(fake, 'set-setting', { outcome: 'uncertain' })
   expect(checked('调用权限')).toEqual(['自动'])
@@ -314,7 +319,7 @@ it('R9 the result is unknown: the control stays on the pick sent and the line un
 
 it('R10 read again after a conflict: the wait is where the source line was, not a line of its own', async () => {
   const fake = await opened([permission()])
-  fireEvent.click(within(row('调用权限')).getByRole('radio', { name: '自动' }))
+  fireEvent.click(segment('调用权限', '自动'))
   await answer(fake, 'set-setting', { outcome: 'conflict', body: {} })
   expect(foot('调用权限')).toBe('正在读取这一项……')
   expect(row('调用权限').querySelector('.assets-setting-notice')?.textContent).not.toContain(
@@ -375,7 +380,7 @@ it("R13 once a confirmed clear lands and the ⋯ goes, focus is on the row's con
     body: { item: permission({ revision: '2' }) },
   })
   expect(within(row('调用权限')).queryByRole('button', { name: '更多' })).toBeNull()
-  expect(document.activeElement).toBe(within(row('调用权限')).getByRole('radio', { name: '询问' }))
+  expect(document.activeElement).toBe(segment('调用权限', '询问'))
 })
 
 it('R-number a number item with no value has an empty number field and 设置, says no 没有值, and writes what was typed as a number', async () => {
@@ -451,4 +456,49 @@ it('R-gate a gate read before it reads as a permission is not drawn: no raw valu
   cleanup()
   await opened([permission()])
   expect(checked('调用权限')).toEqual(['询问'])
+})
+
+const enumOf = (values: readonly string[]) => ({
+  kind: 'object',
+  entries: [
+    { key: 'type', value: text('string') },
+    { key: 'enum', value: { kind: 'array', items: values.map(text) } },
+  ],
+})
+
+it('R-pick four choices or fewer are segments, more are a list; either way the meaning of the one in effect is under it', async () => {
+  const five = ['mon', 'tue', 'wed', 'thu', 'fri']
+  await opened([
+    permission(),
+    ordinary('season', '哪一季', 'string', {
+      valueSchema: enumOf(['spring', 'summer', 'autumn', 'winter']),
+    }),
+    ordinary('day', '哪一天', 'string', {
+      valueSchema: enumOf(five),
+      enumLabels: five.map((value, at) => ({
+        value: text(value),
+        title: `第 ${String(at + 1)} 天`,
+        description: `${value} 那一天。`,
+      })),
+      effective: { value: { kind: 'set', value: text('wed') }, source: 'default' },
+    }),
+  ])
+  expect(segments('调用权限').map(button => button.textContent)).toEqual(['拒绝', '询问', '自动'])
+  const asked = permission().choices.find(choice => choice.value === 'ask')
+  expect(within(row('调用权限')).getByText(asked!.description!)).toBeTruthy()
+  const denied = permission().choices.find(choice => choice.value === 'deny')
+  fireEvent.keyDown(window, { key: 'Tab' })
+  await act(async () => segment('调用权限', '拒绝').focus())
+  expect((await screen.findByRole('tooltip')).textContent).toBe(denied!.description)
+  expect(segments('哪一季').map(button => button.textContent)).toEqual([
+    'spring',
+    'summer',
+    'autumn',
+    'winter',
+  ])
+  expect(segments('哪一天')).toEqual([])
+  const list = within(row('哪一天')).getByRole('combobox', { name: '哪一天：挑一档' })
+  expect(list.textContent).toBe('第 3 天')
+  expect(within(row('哪一天')).getByText('wed 那一天。')).toBeTruthy()
+  expect(within(row('哪一天')).queryByText('mon 那一天。')).toBeNull()
 })

@@ -43,6 +43,7 @@ it('exports on the root only the names members outside the Tool group import, an
     'toolAssetBody',
     'toolBodyContract',
     'toolCategoryDisplay',
+    'toolDeclarationOf',
     'toolGatesOf',
     'toolsCapabilityOf',
     'unmetConditions',
@@ -163,6 +164,7 @@ it('exports the provider protocol on the provider entry, and no name on both ent
     'toolCallLabel',
     'toolInvokeRequestOf',
     'toolStreamCallCodec',
+    'toolUsageOf',
     'verifyBodyPermit',
   ])
   for (const name of Object.keys(provider)) expect(Object.keys(tool)).not.toContain(name)

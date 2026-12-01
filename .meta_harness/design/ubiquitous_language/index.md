@@ -159,6 +159,8 @@
 | [UL-package-manifest](terms/capabilities-and-composition.md#ul-package-manifest--包的清单--package-manifest) | 包的清单 | Package Manifest | 正文是目录的资产版本所带的文件清单：每个文件的路径、大小、摘要；**不是装配清单** |
 | [UL-package-reader](terms/capabilities-and-composition.md#ul-package-reader--包的读口--package-reader) | 包的读口 | Package Reader | 资产按层、能力标识、版本交出的读取入口：给清单，按路径与摘要读文件；**不给宿主机路径** |
 | [UL-asset-summary](terms/capabilities-and-composition.md#ul-asset-summary--资产简介--asset-summary) | 资产简介 | Asset Summary | 一个资产版本给人看的标题、一句说明与几条事实；类别的算法在发布时算出，随版本不变；**只供显示** |
+| [UL-asset-portrait](terms/capabilities-and-composition.md#ul-asset-portrait--资产全貌--asset-portrait) | 资产全貌 | Asset Portrait | 一份持有资产由它的类别拥有者按租户此刻的事实算出、给人看的全貌；含事实、结构、关联与上下文足迹；**是视图，只供显示** |
+| [UL-context-footprint](terms/capabilities-and-composition.md#ul-context-footprint--上下文足迹--context-footprint) | 上下文足迹 | Context Footprint | 一份资产让 agent 在哪些时机收到哪些原文、各多大；与那个时机收到的逐字相同，说的是下一轮；**不是系统提示词** |
 | [UL-asset-upload](terms/capabilities-and-composition.md#ul-asset-upload--资产上传--asset-upload) | 资产上传 | Asset Upload | 目录型资产在发布之前分段送到服务端、暂时放着的那份文件；按申报收齐才能提交；**提交之前不是资产，谁也看不到** |
 | [UL-skill-package](terms/capabilities-and-composition.md#ul-skill-package--skill-包--skill-package) | Skill 包 | Skill Package | 技能一份完整内容的形式：以 `SKILL.md` 为根的目录树；**不是身份，不是插件，也不是代码成员包** |
 | [UL-package-snapshot](terms/capabilities-and-composition.md#ul-package-snapshot--skill-包快照--skill-package-snapshot) | Skill 包快照 | Skill Package Snapshot | Skill 包某一时刻全部条目的不可变清单及其内容摘要；**内容摘要是散列值，不是文字摘要**；读已发布版本时由包的清单封出 |

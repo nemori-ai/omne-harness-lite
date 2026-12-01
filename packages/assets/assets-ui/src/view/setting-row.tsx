@@ -14,8 +14,12 @@ import {
   LoadingState,
   LockIcon,
   MoreIcon,
-  RadioGroup,
-  RadioGroupItem,
+  Segmented,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
   StateWord,
   Switch,
   NoticeLine,
@@ -132,7 +136,13 @@ function ShownRow({ row, driver }: Props): JSX.Element {
     focusControl(control.current)
   }, [own])
   return (
-    <li className="assets-setting" data-kind={view.kind} {...assetsSetting.props}>
+    <li
+      className="assets-setting"
+      data-kind={view.kind}
+      data-setting-item={view.item}
+      tabIndex={-1}
+      {...assetsSetting.props}
+    >
       <div className="assets-setting-grid">
         <div className="assets-setting-main">
           <div className="assets-setting-head">
@@ -196,7 +206,14 @@ function Source({ row }: { readonly row: Row }): JSX.Element {
   )
 }
 
-const FOCUS_ORDER = ['[role="radio"][aria-checked="true"]', '[role="radio"]', 'input', 'button']
+const FOCUS_ORDER = [
+  '[data-segment][aria-pressed="true"]',
+  '[data-segment]',
+  '[role="combobox"]',
+  'input',
+  'button',
+]
+const SEGMENTS_MOST = 4
 
 /** After the ⋯ goes with a clear, focus lands on what now shows the value. */
 function focusControl(control: HTMLElement | null): void {
@@ -274,29 +291,55 @@ function Choices({
   const shown = shownPick(row)
   const pending = waiting(row) && sentKind(row) !== 'clear'
   const busy = busyOf(row)
+  const pick = (value: string): void => {
+    if (!busy && value !== shown) onPick(value)
+  }
+  const labelOf = (choice: Choice) => (
+    <span className="assets-setting-choice-label">
+      {choice.label}
+      {pending && choice.value === shown ? <LoadingIndicator size="sm" /> : null}
+    </span>
+  )
+  const current = choices.find(choice => choice.value === shown)
+  const label = `${title}：挑一档`
   return (
-    <fieldset className="assets-setting-choices" aria-busy={pending}>
-      <legend className="sr-only">{title}：挑一档</legend>
-      <RadioGroup
-        value={shown ?? ''}
-        onValueChange={value => {
-          if (!busy && value !== shown) onPick(value)
-        }}
-      >
-        {choices.map(choice => (
-          <label key={choice.value} className="assets-setting-choice">
-            <RadioGroupItem value={choice.value} aria-label={choice.label} />
-            <span className="assets-setting-choice-label">
-              {choice.label}
-              {pending && choice.value === shown ? <LoadingIndicator size="sm" /> : null}
-            </span>
-            {choice.description === undefined ? null : (
-              <span className="assets-setting-choice-text">{choice.description}</span>
-            )}
-          </label>
-        ))}
-      </RadioGroup>
-    </fieldset>
+    <div className="assets-setting-choices" aria-busy={pending}>
+      {choices.length <= SEGMENTS_MOST ? (
+        <Segmented
+          label={label}
+          value={shown ?? ''}
+          onValueChange={pick}
+          options={choices.map(choice => ({
+            value: choice.value,
+            label: labelOf(choice),
+            ...(choice.description === undefined ? {} : { hint: choice.description }),
+          }))}
+        />
+      ) : (
+        <Select value={shown ?? ''} onValueChange={pick}>
+          <SelectTrigger size="sm" aria-label={label}>
+            <SelectValue placeholder="挑一档">
+              {current === undefined ? null : labelOf(current)}
+            </SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            {choices.map(choice => (
+              <SelectItem key={choice.value} value={choice.value}>
+                <span className="assets-setting-option">
+                  {choice.label}
+                  {choice.description === undefined ? null : (
+                    <span className="assets-setting-option-text">{choice.description}</span>
+                  )}
+                </span>
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      )}
+      {current?.description === undefined ? null : (
+        <p className="assets-setting-choice-text">{current.description}</p>
+      )}
+    </div>
   )
 }
 
