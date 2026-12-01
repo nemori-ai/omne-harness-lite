@@ -7,6 +7,7 @@ import { cursorSigning } from './cursor-signing.ts'
 import { dispatchPrincipal } from './dispatch-principal.ts'
 import { drbPrincipal } from './drb-principal.ts'
 import { goalPrincipal } from './goal-principal.ts'
+import { mcpNotificationPrincipal } from './mcp-notification-principal.ts'
 import { notificationPrincipal } from './notification-principal.ts'
 import { schedulePrincipal } from './schedule-principal.ts'
 import { executionAuthorities, scopedRuntimeContextTrust } from './execution-wiring.ts'
@@ -41,6 +42,7 @@ export const entryObjects: readonly EntryObjectModule[] = [
   schedulePrincipal,
   notificationPrincipal,
   drbPrincipal,
+  mcpNotificationPrincipal,
   toolReleaseRegistrant,
   toolContributionAuthority,
   toolClock,

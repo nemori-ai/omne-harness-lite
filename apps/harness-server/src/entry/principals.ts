@@ -32,6 +32,8 @@ import { SESSION_WORK_OWNER } from '../rows/authorization/principals.ts'
 import { SESSION_WORK_COMPONENT } from '../rows/tool-runtime/session-work.ts'
 import type { EntryEnv, EntryObjectModule } from '../types.ts'
 
+export const MCP_NOTIFICATION_COMPONENT = 'mcp-notification'
+
 export const ENTRY_COMPONENTS = Object.freeze({
   sessionCoordinator: 'sessionPrincipals.coordinator',
   sessionMaintainer: SESSION_MAINTAINER_COMPONENT,
@@ -46,6 +48,7 @@ export const ENTRY_COMPONENTS = Object.freeze({
   schedule: SCHEDULE_COMPONENT,
   notification: NOTIFICATION_COMPONENT,
   drb: DRB_COMPONENT,
+  mcpNotification: MCP_NOTIFICATION_COMPONENT,
 })
 
 type EntryPrincipals = Readonly<{
@@ -64,6 +67,7 @@ type EntryPrincipals = Readonly<{
   scheduleActor: SystemPrincipal
   notificationActor: SystemPrincipal
   drbActor: SystemPrincipal
+  mcpNotificationActor: SystemPrincipal
 }>
 
 function issueSystem(issuer: PrincipalIssuer, component: string): SystemPrincipal {
@@ -93,6 +97,7 @@ function createEntryPrincipals(): EntryPrincipals {
     scheduleActor: issueSystem(issuer, ENTRY_COMPONENTS.schedule),
     notificationActor: issueSystem(issuer, ENTRY_COMPONENTS.notification),
     drbActor: issueSystem(issuer, ENTRY_COMPONENTS.drb),
+    mcpNotificationActor: issueSystem(issuer, ENTRY_COMPONENTS.mcpNotification),
   })
 }
 
@@ -199,6 +204,10 @@ export function notificationPrincipalOf(env: EntryEnv): SystemPrincipal {
 /** The system principal DRB's consumers port works as: it lists the sessions of a tenant, and nothing else. */
 export function drbPrincipalOf(env: EntryEnv): SystemPrincipal {
   return principalsOf(env).drbActor
+}
+
+export function mcpNotificationPrincipalOf(env: EntryEnv): SystemPrincipal {
+  return principalsOf(env).mcpNotificationActor
 }
 
 export type SessionWorkIssue = (

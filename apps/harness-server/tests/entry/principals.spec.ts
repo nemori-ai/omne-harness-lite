@@ -191,7 +191,11 @@ describe('system principals against the release action matrix (验收 2)', () =>
       [ENTRY_COMPONENTS.schedule]: systemOf(issuer, ENTRY_COMPONENTS.schedule),
       [ENTRY_COMPONENTS.drb]: systemOf(issuer, ENTRY_COMPONENTS.drb),
     }
-    const outsiders: Principal[] = [principals.coordinator, systemOf(issuer, 'restart-scanner')]
+    const outsiders: Principal[] = [
+      principals.coordinator,
+      systemOf(issuer, 'restart-scanner'),
+      systemOf(issuer, ENTRY_COMPONENTS.mcpNotification),
+    ]
     expect(SYSTEM_ACTION_MATRIX).toHaveLength(14)
     for (const row of SYSTEM_ACTION_MATRIX) {
       const holding = holdersOf(row.purpose)
@@ -267,6 +271,7 @@ describe('system principals against the release action matrix (验收 2)', () =>
       'goal',
       'governanceDirectoryPrincipals',
       'governanceInstallationPrincipals',
+      'mcp-notification',
       'notification',
       'schedule',
       'sessionModesPrincipals',

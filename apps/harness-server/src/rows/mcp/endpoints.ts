@@ -316,15 +316,21 @@ export function createEndpointAdoption(facts: EndpointFacts): AdoptionView<unkno
 
 const NOT_ELIGIBLE: EligibilityVerdict = { kind: 'refused', reason: 'not-eligible' }
 
-/** Who may use an endpoint: a login or a session's work of the tenant that holds it, while it is enabled. */
+/** Who may use an endpoint: a login or a session's work of the tenant that holds it, or the notification adapter asking for that tenant, while it is enabled. */
 export function createEndpointEligibility(
   facts: Pick<EndpointFacts, 'assets' | 'placed'>,
+  isAdapter: (principal: unknown) => boolean,
 ): UseEligibility<unknown> {
   return {
     async check(asker, endpoint) {
       const who = classify(asker.principal)
-      if (who === null || who.column === 'system') return NOT_ELIGIBLE
-      if (!tenantEquals(who.principal.tenant, asker.tenant)) return NOT_ELIGIBLE
+      if (who === null) return NOT_ELIGIBLE
+      if (
+        who.column === 'system'
+          ? !isAdapter(who.principal)
+          : !tenantEquals(who.principal.tenant, asker.tenant)
+      )
+        return NOT_ELIGIBLE
       if (isPlaced(endpoint.holding)) {
         const placed = await placedOf(facts, asker.tenant, endpoint)
         if ('failure' in placed) return { kind: 'unknown' }

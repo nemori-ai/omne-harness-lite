@@ -58,7 +58,7 @@ import { settingsSecretCustodyKey } from '../secret-custody/index.ts'
 import { settingsSecretItemsKey } from '../settings/index.ts'
 import { tenantAssetsKey } from '../tenant-assets/service.ts'
 import { createCredentialUse, credentialKey } from './credential.ts'
-import { principalKey } from './principal-key.ts'
+import { isNotificationAdapter, principalKey } from './principal-key.ts'
 import { mcpSkillSourcePlugin } from './skill-source.ts'
 import {
   createEndpointAdoption,
@@ -291,7 +291,7 @@ const mcpPlugin: Plugin.Object = {
       key => grants.disconnect(key),
     )
     new Adoption(ctx, keptAdoption(createEndpointAdoption(facts), held, stamp))
-    new Eligibility(ctx, createEndpointEligibility(facts))
+    new Eligibility(ctx, createEndpointEligibility(facts, isNotificationAdapter))
     new Credentials(
       ctx,
       createCredentialUse(
