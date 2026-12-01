@@ -589,7 +589,10 @@ export class LoopDrive<P, B extends ContentBlock> {
       const result = toolResultOf(this.access.tenant, pending.reference, delivery)
       const act = await this.actionOf(issued, pending)
       if ('failure' in act) return { kind: 'lost', failure: act.failure }
-      const candidate = toolResultCandidate(this.execution, act.ok, delivery.value.content)
+      const candidate = toolResultCandidate(this.execution, act.ok, {
+        content: delivery.value.content,
+        terminal: delivery.terminal,
+      })
       const { id } = act.ok
       const place = { id: `${id}/after_action`, action: id, position: 'after_action' } as const
       const executed = { kind: 'executed' as const, result, terminal: delivery.terminal }

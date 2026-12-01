@@ -36,6 +36,7 @@ import {
   type ToolInvokeOutcome,
   type ToolInvokeRequest,
   type ToolDelivery,
+  type ToolTerminal,
 } from '@omne-harness/tool-contract'
 import { judgeToolInvokeRequest } from '@omne-harness/tool-contract/provider'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
@@ -635,6 +636,7 @@ function toolMessage(
   execution: AgentExecutionId,
   action: Action,
   body: readonly MessageBlock[],
+  ending: readonly MessageBlock[] = [],
 ): Message {
   const marker = {
     kind: 'tool_result' as const,
@@ -645,20 +647,39 @@ function toolMessage(
   return {
     id: toolMessageId(execution, action),
     role: 'tool',
-    blocks: [marker, ...body, ...noticeOf(action)],
+    blocks: [marker, ...body, ...noticeOf(action), ...ending],
   }
+}
+
+const FAILED = [
+  'failed',
+  'The tool reported that this call failed; the text above says why.',
+] as const
+const ENDINGS: Readonly<
+  Record<Exclude<ToolTerminal['kind'], 'completed'>, readonly [string, string]>
+> = {
+  failed: FAILED,
+  unavailable: FAILED,
+  'no-response': FAILED,
+  interrupted: [
+    'stopped',
+    'The call was stopped before it finished; the text above is what it left.',
+  ],
+}
+
+function endingOf(action: Action, terminal: ToolTerminal): readonly MessageBlock[] {
+  if (terminal.kind === 'completed') return []
+  const [name, text] = ENDINGS[terminal.kind]
+  return [{ kind: 'text', id: `${action.id}/${name}` as BlockId, visibility: VISIBLE, text }]
 }
 
 export function toolResultCandidate(
   execution: AgentExecutionId,
   action: Action,
-  content: readonly ContentBlock[],
+  delivery: Readonly<{ content: readonly ContentBlock[]; terminal: ToolTerminal }>,
 ): Message {
-  return toolMessage(
-    execution,
-    action,
-    content.filter((block): block is MessageBlock => block.kind !== 'thinking'),
-  )
+  const body = delivery.content.filter((block): block is MessageBlock => block.kind !== 'thinking')
+  return toolMessage(execution, action, body, endingOf(action, delivery.terminal))
 }
 
 export function placeholderCandidate(

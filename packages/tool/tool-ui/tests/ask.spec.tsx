@@ -120,6 +120,15 @@ describe('转写里的问询记录', () => {
     expect(within(list).queryByText(/selected|Q1|params/)).toBeNull()
   })
 
+  it('失败：读得出问题时写「失败」，结果是原因时退回会话自己的那一行', () => {
+    render(<AskCall subject={subject('failed', null)} generic={own} />)
+    const row = screen.getByRole('button', { expanded: false })
+    expect(row.querySelector('[data-state-word]')?.textContent).toBe('失败')
+    cleanup()
+    render(<AskCall subject={subject('failed', 'invalid-field:questions')} generic={own} />)
+    expect(screen.getByTestId('own-row')).toBeTruthy()
+  })
+
   it('结果读不懂：退回会话自己的那一行，内容不丢', () => {
     render(<AskCall subject={subject('completed', 'something else')} generic={own} />)
     expect(screen.getByTestId('own-row')).toBeTruthy()
