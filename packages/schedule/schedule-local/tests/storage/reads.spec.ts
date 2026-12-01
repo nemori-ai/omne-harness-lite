@@ -101,7 +101,11 @@ test('owners, authored ID intersections, author and calendar filters remain sepa
       calendar: { calendarId: 'calendar:chosen', version: { kind: 'latest' } },
     },
   } as const
-  const request = { kind: 'create', input: { ...command.input.request.input, definition } } as const
+  const request = {
+    kind: 'create',
+    input: { ...command.input.request.input, definition },
+    subscription: null,
+  } as const
   const authored = {
     ...command,
     input: {

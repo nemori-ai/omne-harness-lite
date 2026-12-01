@@ -8,12 +8,13 @@ import {
   ScheduleRevisionsPageSchema,
   ScheduleRevisionsRequestSchema,
   ScheduleAgendaRequestSchema,
+  ScheduleFeatureInfoSchema,
+  ScheduleFeaturesRequestSchema,
   ScheduleFingerprintSchema,
   type ScheduleCallContext,
   type ScheduleDomainError,
   type SchedulePage,
   type ScheduleQueryResult,
-  type ScheduleQueries,
 } from '@omne-harness/schedule-contract'
 import type { ReadAccess } from '../management/types.ts'
 import type { ScheduleQueryApplication, ScheduleQueryDependencies } from './types.ts'
@@ -78,6 +79,19 @@ function paging(
 function invalid(error: ScheduleDomainError): ScheduleQueryResult<never> {
   return { kind: 'error', error }
 }
+/** The catalog of what is on the point now; a point that cannot be read is an error, not an empty catalog. */
+function catalog(features: ScheduleQueryDependencies['features']) {
+  return async (observation: QueryObservation, access: ReadAccess) => {
+    const found = features.list(access.owner)
+    if (found === 'unreadable')
+      fail(observation.context, 'dependency_blocked', 'System features cannot be read now')
+    const listed = found.map(({ template: _template, ...info }) =>
+      ScheduleFeatureInfoSchema.parse(info),
+    )
+    await observation.confirm(access)
+    return { features: listed }
+  }
+}
 export function createScheduleQueryApplication(
   dependencies: ScheduleQueryDependencies,
 ): ScheduleQueryApplication {
@@ -90,7 +104,7 @@ export function createScheduleQueryApplication(
   )
     throw new TypeError('Schedule query providers must be explicit')
   function run<I, O>(
-    action: keyof ScheduleQueries,
+    action: Parameters<QueryObservation['authorize']>[0],
     schema: z.ZodType<I>,
     work: (observation: QueryObservation, access: ReadAccess, request: I) => Promise<O>,
   ) {
@@ -224,6 +238,7 @@ export function createScheduleQueryApplication(
         },
       ),
       agenda: run('agenda', ScheduleAgendaRequestSchema, agenda),
+      features: run('list', ScheduleFeaturesRequestSchema, catalog(dependencies.features)),
     },
   }
 }

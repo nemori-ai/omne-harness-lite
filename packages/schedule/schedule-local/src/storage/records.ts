@@ -7,7 +7,9 @@ import {
   scheduleAuthorIdentity,
   type ScheduleId,
   type ScheduleOwner,
+  type ScheduleView,
 } from '@omne-harness/schedule-contract'
+import { z } from 'zod'
 import type { ParticipantPort, ReadPort } from '@omne-harness/sql-contract/worker'
 import { canonical, equal } from './encoding.ts'
 import { recordSchema, revisionSchema } from './schema.ts'
@@ -27,6 +29,21 @@ export function readRecord(
   if (!equal(record.view.owner, owner) || record.view.scheduleId !== scheduleId)
     throw new Error('Stored schedule binding mismatch')
   return record
+}
+/** The owner's schedules made by subscribing to the feature that have not ended. */
+export function liveSubscriptions(
+  port: Pick<ReadPort, 'execute'>,
+  owner: ScheduleOwner,
+  feature: string,
+): ScheduleView[] {
+  const needle = `"subscription":${canonical({ feature }).slice(0, -1)}`
+  const rows = port.execute(
+    "SELECT record FROM sc_schedules WHERE owner = ? AND control IN ('draft', 'active', 'paused') AND instr(record, ?) > 0 ORDER BY schedule_id LIMIT 100",
+    [canonical(owner), needle],
+  ).rows
+  return rows
+    .map(row => recordSchema.parse(JSON.parse(z.string().parse(row[0]))).view)
+    .filter(view => view.subscription?.feature === feature)
 }
 export function saveRecord(port: ParticipantPort, value: ScheduleRecord) {
   const record = recordSchema.parse(value)

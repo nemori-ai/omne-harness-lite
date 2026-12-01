@@ -44,6 +44,7 @@ const SCHEDULES_GATE_OF: Readonly<Record<SchedulesCommandName, string>> = {
   show: 'read',
   history: 'read',
   recover: 'read',
+  features: 'read',
   draft: 'draft',
   revise: 'draft',
   discard: 'draft',
@@ -54,6 +55,7 @@ const SCHEDULES_GATE_OF: Readonly<Record<SchedulesCommandName, string>> = {
   pause: 'activate',
   resume: 'activate',
   stop: 'activate',
+  subscribe: 'activate',
 }
 
 const ENCODING = 'wrapped' as const
@@ -65,6 +67,7 @@ const guide = [
   'create makes a schedule that takes effect now. draft saves one that does not run until promote; use it when the owner should look first.',
   'A purpose of kind execution carries work. Agent work is {kind: "agent", instruction, session}. instruction is a goal body: purpose, criteria whose evidence a tool can produce (not a person), exits. The judge reads only that evidence: for a thing the run is to say in the session, write evidence {kind: "activity"}, which is the tool calls of the run and its last reply. session is {mode: "existing", sessionRef}, where sessionRef "current" is this session, or {mode: "new"}, which takes the Agent definition, modes and workspace of this session for what it leaves out. Each Job succeeds only when that goal is achieved; a session that is busy or has a goal in progress blocks the Job.',
   'Every change to a saved schedule takes the revision you last read with show or list; a stale revision answers conflict and changes nothing.',
+  'features lists the system features the owner can subscribe to. subscribe {feature, parameters} makes one schedule for it; a parameter left out takes its default, and a second subscription to the same feature answers conflict. subscribe {schedule, revision, parameters} changes the parameters of that subscription for the times not yet accepted. stop ends a subscription.',
   'A write that answers unknown may or may not have happened: call recover with its operation; do not send it again.',
   'Failures are one line, <kind> reason=<why> code=<code>: not_found, conflict, limited, invalid, coverage_insufficient, not_configured, unavailable.',
 ].join('\n\n')
@@ -128,6 +131,7 @@ const WRITES = new Set([
   'resume',
   'stop',
   'discard',
+  'subscribe',
 ])
 const isWrite = (args: SchedulesArguments): args is WriteArguments => WRITES.has(args.command)
 

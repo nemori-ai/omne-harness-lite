@@ -17,10 +17,11 @@ import {
   ReadBlock,
 } from '@omne-harness/ui-kit'
 import { useCallback, useEffect, useRef, useState, type JSX } from 'react'
-import { readOnce, useReading, type Answer } from '../model/reading.ts'
+import { readOnce, useReading, type Answer, type Reading } from '../model/reading.ts'
 import type { SessionTitlesReader } from '../model/session-titles.ts'
 import { useShownAgain } from './shown-again.ts'
 import {
+  ENDED,
   nextText,
   scheduleName,
   stateNote,
@@ -32,6 +33,8 @@ import { ReadOnEnd } from './read-on-end.tsx'
 import { JobDetailView, type JobDetailProps } from './job-detail.tsx'
 import type { JobDetail } from '../model/jobs.ts'
 import { ScheduleDetailView, type Picked } from './schedule-detail.tsx'
+import { FeaturesEntry, FeaturesView, hasFeatures } from './features.tsx'
+import type { Catalog } from '../model/features.ts'
 import { useJobChanges } from './schedule-runs.tsx'
 import {
   scheduleFilter,
@@ -52,12 +55,6 @@ const TITLE = '日程'
 const DESCRIPTION = '要建或改日程，在会话里告诉 agent。'
 const NONE_YET = '还没有日程'
 const NONE_CURRENT = '没有当前的日程；已结束的在「全部，含已结束的」里。'
-const ENDED: ReadonlySet<ScheduleCard['control']> = new Set([
-  'stopped',
-  'exhausted',
-  'discarded',
-  'superseded',
-])
 const LIST_REFUSED = () => '日程列表现在读不出。'
 
 export type SchedulePageProps = Readonly<{
@@ -106,8 +103,9 @@ function Schedules({
   const [span, setSpan] = useState<Span>('current')
   const [round, setRound] = useState(0)
   const [quiet, setQuiet] = useState(0)
-  const [picked, setPicked] = useState<Picked | undefined>(undefined)
-  const [jumped, setJumped] = useState(job)
+  const [chosen, setChosen] = useState<Opened | undefined>(
+    job === undefined ? undefined : { kind: 'job', job },
+  )
   const page = useRef<HTMLDivElement>(null)
   const opener = onOpenSession === undefined ? {} : { onOpenSession }
   const readPage: ReadPage = (cursor, signal) =>
@@ -121,21 +119,30 @@ function Schedules({
     signal => readPage(null, signal),
     quiet,
   )
+  const [catalog, rereadCatalog] = useReading<Catalog>(
+    `features ${round}`,
+    signal => client['list-features']({ tenant }, { signal }),
+    quiet,
+  )
   useShownAgain(page, again)
   useJobChanges(client, tenant, again)
   useEndedSpan(client, tenant, job, setSpan)
-  const empty = first.kind === 'read' && first.value.items.length === 0
-  const open = picked !== undefined || jumped !== undefined
-  const [returning, setReturning] = useState<string | undefined>(undefined)
+  const none = first.kind === 'read' && first.value.items.length === 0
+  const empty = none && !hasFeatures(catalog)
+  const gone =
+    chosen?.kind === 'features' && catalog.kind === 'read' && catalog.value.items.length === 0
+  const opened = gone ? undefined : chosen
+  const open = opened !== undefined
+  const picked = opened?.kind === 'schedule' ? opened.picked : undefined
+  const [returning, setReturning] = useState<Returning | undefined>(undefined)
   useEffect(() => {
     if (returning === undefined || open) return
     focusRow(page.current, returning)
     setReturning(undefined)
   }, [returning, open])
-  const back = (schedule: string | undefined) => {
-    setPicked(undefined)
-    setJumped(undefined)
-    setReturning(schedule)
+  const back = (row: Returning | undefined) => {
+    setChosen(undefined)
+    setReturning(row)
   }
   return (
     <ListReadingPage
@@ -170,31 +177,48 @@ function Schedules({
             </div>
           }
         >
+          <FeaturesEntry
+            catalog={catalog}
+            selected={opened?.kind === 'features'}
+            onSelect={() => setChosen({ kind: 'features' })}
+          />
           <ReadBlock read={shown(first, LIST_REFUSED)} onRetry={reread}>
             {value => (
-              <Pages first={value} readPage={readPage} picked={picked} onPick={setPicked} />
+              <Pages
+                first={value}
+                readPage={readPage}
+                picked={picked}
+                onPick={schedule => setChosen({ kind: 'schedule', picked: schedule })}
+              />
             )}
           </ReadBlock>
         </ListReadingDirectory>
-        <ListReadingMain
-          {...scheduleReading.props}
-          reading={jumped !== undefined ? `job ${jumped}` : (picked?.schedule ?? null)}
-        >
-          {jumped !== undefined ? (
+        <ListReadingMain {...scheduleReading.props} reading={readingOf(opened)}>
+          {opened?.kind === 'job' ? (
             <JobDetailView
-              key={`${jumped} ${round}`}
+              key={`${opened.job} ${round}`}
               client={client}
               tenant={tenant}
-              opened={{ job: jumped, local: undefined }}
+              opened={{ job: opened.job, local: undefined }}
               backLabel="回到日程"
               onBack={() => back(undefined)}
               round={round + quiet}
               {...opener}
               {...(titles === undefined ? {} : { titles })}
             />
+          ) : opened?.kind === 'features' ? (
+            <FeaturesView
+              client={client}
+              tenant={tenant}
+              catalog={catalog}
+              rereadCatalog={rereadCatalog}
+              round={round + quiet}
+              onBack={() => back(FEATURES)}
+              onChanged={again}
+            />
           ) : picked === undefined ? (
             <ReadingState>
-              {empty ? (
+              {none ? (
                 <NoneHere client={client} tenant={tenant} span={span} again={round + quiet} />
               ) : (
                 <EmptyState icon={TimeIcon} title="选一个日程看它的安排。" />
@@ -208,6 +232,7 @@ function Schedules({
               picked={picked}
               shown={quiet}
               onBack={() => back(picked.schedule)}
+              featureTitle={feature => titleIn(catalog, feature)}
               {...opener}
               {...(titles === undefined ? {} : { titles })}
             />
@@ -218,8 +243,30 @@ function Schedules({
   )
 }
 
-function focusRow(page: HTMLElement | null, schedule: string): void {
+/** What the reading pane is open on: a schedule a row picked, a Job a jump named, or the system features. */
+type Opened =
+  | Readonly<{ kind: 'schedule'; picked: Picked }>
+  | Readonly<{ kind: 'job'; job: string }>
+  | Readonly<{ kind: 'features' }>
+
+function readingOf(opened: Opened | undefined): string | null {
+  if (opened === undefined) return null
+  if (opened.kind === 'schedule') return opened.picked.schedule
+  return opened.kind === 'job' ? `job ${opened.job}` : 'features'
+}
+
+const titleIn = (catalog: Reading<Catalog>, feature: string): string | undefined =>
+  catalog.kind === 'read'
+    ? catalog.value.items.find(item => item.name === feature)?.title
+    : undefined
+
+const FEATURES = Symbol('features')
+type Returning = string | typeof FEATURES
+
+function focusRow(page: HTMLElement | null, schedule: Returning): void {
   const list = page?.closest('.list-reading-directory')
+  if (schedule === FEATURES)
+    return list?.querySelector<HTMLElement>('[data-features-entry]')?.focus()
   const rows = list?.querySelectorAll<HTMLElement>('[data-schedule-row]') ?? []
   for (const row of rows) if (row.dataset['scheduleRow'] === schedule) row.focus()
 }

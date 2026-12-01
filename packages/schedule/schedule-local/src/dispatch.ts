@@ -5,6 +5,7 @@ import {
   type PredictionPage,
   type SchedulePredictionService,
   type ScheduleRecord,
+  withDueAt,
 } from '@omne-harness/schedule'
 import type { ScheduleInstant, ScheduleOwner } from '@omne-harness/schedule-contract'
 import { createScheduleDispatchSqlStore, type ScheduleDispatchSqlOptions } from './storage/index.ts'
@@ -45,7 +46,8 @@ export function schedulePredictor(prediction: SchedulePredictionService, owner: 
       },
     )
     if (result.kind !== 'ok') return { kind: 'unavailable' }
-    return { kind: 'ok', candidates: result.value.candidates, complete: result.value.complete }
+    const candidates = result.value.candidates.map(slot => withDueAt(slot, view.subscription))
+    return { kind: 'ok', candidates, complete: result.value.complete }
   }
 }
 

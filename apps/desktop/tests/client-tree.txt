@@ -566,6 +566,16 @@ system
           notification-ui#1  [effective]
         schedule.activation
           schedule-ui#1  [effective]
+        schedule.feature
+          schedule-ui#1  [effective]
+        schedule.feature.cancel
+          schedule-ui#1  [effective]
+        schedule.feature.form
+          schedule-ui#1  [effective]
+        schedule.features
+          schedule-ui#1  [effective]
+        schedule.features.entry
+          schedule-ui#1  [effective]
         schedule.filter
           schedule-ui#1  [effective]
         schedule.happened

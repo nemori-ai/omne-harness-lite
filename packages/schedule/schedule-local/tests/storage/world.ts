@@ -93,6 +93,7 @@ export async function openWorld(
     configure?: boolean
     context?: ScheduleCallContext
     transactionDomain?: string
+    features?: ScheduleManagementDependencies['features']
   } = {},
 ) {
   const context = options.context ?? defaultContext
@@ -179,6 +180,7 @@ export async function openWorld(
     },
     clock: { now: () => now },
     ids: { schedule: () => ScheduleIdSchema.parse(randomUUID()) },
+    features: options.features ?? { lookup: () => 'absent', list: () => [] },
   }
   const app = createScheduleManagementApplication(dependencies)
   async function configure(

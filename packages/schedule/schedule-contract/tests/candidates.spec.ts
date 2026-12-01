@@ -28,13 +28,18 @@ it('retains candidate provenance, offset and DST choice through JSON', () => {
     originalLocals: ['2026-11-04T10:00:00'],
     adjustedLocal: '2026-11-04T10:00:00',
     scheduledAt: '2026-11-04T01:00:00.000Z',
+    dueAt: '2026-11-04T01:00:01.234Z',
     utcOffset: '+09:00',
     dstDisposition: 'unique',
     dateExplanation: [],
     basis,
     eligibleOrdinal: 1,
   }
-  expect(ScheduleCandidateSchema.parse(JSON.parse(JSON.stringify(candidate)))).toEqual(candidate)
+  const { dueAt: _due, ...before } = candidate
+  expect([
+    ScheduleCandidateSchema.parse(JSON.parse(JSON.stringify(candidate))),
+    ScheduleCandidateSchema.parse(before),
+  ]).toEqual([candidate, { ...before, dueAt: null }])
   expect(ScheduleCandidateSchema.safeParse({ ...candidate, dstDisposition: 'gap' }).success).toBe(
     false,
   )

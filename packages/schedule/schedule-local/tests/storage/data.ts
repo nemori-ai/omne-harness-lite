@@ -132,6 +132,7 @@ export function createCommand(key: string = randomUUID(), ctx = context) {
       initial: { kind: 'active' },
       meta: { operationKey: key, expectedRevision: null },
     },
+    subscription: null,
   } as const
   const id = ScheduleIdSchema.parse(randomUUID())
   return {

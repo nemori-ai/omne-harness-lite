@@ -6,7 +6,7 @@ import {
 } from '@omne-harness/schedule-contract'
 import { canonical, commandMatches, domainError, equal, json } from './encoding.ts'
 import { scheduleManagementGuardRequirement } from './guards.ts'
-import { readRecord, saveDecision } from './records.ts'
+import { liveSubscriptions, readRecord, saveDecision } from './records.ts'
 import { executeDispatch } from './dispatch-commit.ts'
 import { dispatchRequirementSchema } from './dispatch-schema.ts'
 import {
@@ -78,6 +78,16 @@ function execute(requirement: ScheduleManagementGuardRequirement, port: Particip
     now: fact.data.decisionAt,
   })
   if (decision.kind === 'rejected') return rejection(requirement, decision.error)
+  const { subscription } = request
+  if (
+    subscription !== null &&
+    liveSubscriptions(
+      port,
+      binding.operation.scope.owner,
+      subscription.plan.subscription.feature,
+    ).some(view => view.scheduleId !== target)
+  )
+    return fail('already_subscribed', 'The owner is subscribed to the feature')
   if (
     !equal(decision.quota, fact.data.quotaEffect) ||
     !equal(command.input.quotaObservation.resultingHolding, fact.data.resultingHolding)

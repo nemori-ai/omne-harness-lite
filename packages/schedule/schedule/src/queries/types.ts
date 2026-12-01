@@ -8,6 +8,7 @@ import type {
 import type {
   ReadAccess,
   ReadResult,
+  ScheduleFeatureSource,
   ScheduleManagementStore,
   ScheduleReadAuthorizer,
 } from '../management/types.ts'
@@ -47,6 +48,7 @@ export type ScheduleQueryDependencies = Readonly<{
   clock: Readonly<{ now(): ScheduleInstant }>
   monotonicClock: Readonly<{ now(): number }>
   limits: ScheduleQueryLimits
+  features: ScheduleFeatureSource
 }>
 
 export type ScheduleQueryApplication = Readonly<{ queries: ScheduleQueries }>

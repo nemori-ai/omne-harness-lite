@@ -1,9 +1,11 @@
 import type {
+  ScheduleChangeSubscriptionRequest,
   ScheduleCommand,
   ScheduleCommandResult,
   ScheduleCreateRequest,
   ScheduleInstant,
   ScheduleSessionDefaults,
+  ScheduleSubscribeRequest,
   ScheduleView,
 } from '@omne-harness/schedule-contract'
 import type { ScheduleFaces } from './port.ts'
@@ -22,8 +24,9 @@ export type WriteArguments = Of<
   | 'resume'
   | 'stop'
   | 'discard'
+  | 'subscribe'
 >
-export type ReadArguments = Of<'preview' | 'list' | 'show' | 'history' | 'recover'>
+export type ReadArguments = Of<'preview' | 'list' | 'show' | 'history' | 'recover' | 'features'>
 
 const NO_FILTER = {
   agentRef: null,
@@ -37,8 +40,32 @@ const NO_FILTER = {
 
 type Meta = Readonly<{ operationKey: string }>
 type WriteRequest = Readonly<
-  { create: ScheduleCreateRequest } | { execute: ScheduleCommand } | { invalid: string }
+  | { create: ScheduleCreateRequest }
+  | { execute: ScheduleCommand }
+  | { subscribe: ScheduleSubscribeRequest }
+  | { change: ScheduleChangeSubscriptionRequest }
+  | { invalid: string }
 >
+
+/** A subscription names its feature and takes the defaults for what it leaves out; a change names the schedule it made. */
+function subscriptionRequestOf(args: Of<'subscribe'>, meta: Meta): WriteRequest {
+  const { feature, schedule, revision, parameters } = args.params
+  if (feature !== undefined)
+    return {
+      subscribe: {
+        feature,
+        parameters: parameters ?? {},
+        meta: { ...meta, expectedRevision: null },
+      },
+    }
+  return {
+    change: {
+      scheduleId: schedule!,
+      parameters: parameters!,
+      meta: { ...meta, expectedRevision: revision! },
+    },
+  }
+}
 
 function createRequestOf(
   args: Of<'create' | 'draft'>,
@@ -60,7 +87,7 @@ function createRequestOf(
 }
 
 function changeOf(
-  args: Exclude<WriteArguments, Of<'create' | 'draft'>>,
+  args: Exclude<WriteArguments, Of<'create' | 'draft' | 'subscribe'>>,
   defaults: ScheduleSessionDefaults,
 ): object | string {
   switch (args.command) {
@@ -96,6 +123,7 @@ export function writeRequestOf(
 ): WriteRequest {
   if (args.command === 'create' || args.command === 'draft')
     return createRequestOf(args, meta, defaults)
+  if (args.command === 'subscribe') return subscriptionRequestOf(args, meta)
   const change = changeOf(args, defaults)
   if (typeof change === 'string') return { invalid: change }
   return {
@@ -111,9 +139,10 @@ export async function submit(
   faces: ScheduleFaces,
   request: Exclude<WriteRequest, { invalid: string }>,
 ): Promise<ScheduleCommandResult<ScheduleView>> {
-  return 'create' in request
-    ? faces.commands.create(faces.context, request.create)
-    : faces.commands.execute(faces.context, request.execute)
+  if ('create' in request) return faces.commands.create(faces.context, request.create)
+  if ('subscribe' in request) return faces.commands.subscribe(faces.context, request.subscribe)
+  if ('change' in request) return faces.commands.changeSubscription(faces.context, request.change)
+  return faces.commands.execute(faces.context, request.execute)
 }
 
 type Reader<K extends ReadArguments['command']> = (
@@ -198,12 +227,21 @@ const recover: Reader<'recover'> = async ({ commands, context }, params) => {
   return 'unknown reason=the outcome is not known yet; try recover again later'
 }
 
+/** The catalog as the point holds it now; one it cannot read is a refusal, never an empty list. */
+const features: Reader<'features'> = async ({ queries, context }) => {
+  const answer = await queries.features(context, {})
+  return answer.kind === 'error'
+    ? refusalLine(answer.error)
+    : doneLine('features', { items: answer.value.features })
+}
+
 const READERS: { [K in ReadArguments['command']]: Reader<K> } = {
   preview,
   list,
   show,
   history,
   recover,
+  features,
 }
 
 /** A read answers with what the schedule services hold now; it never writes. */

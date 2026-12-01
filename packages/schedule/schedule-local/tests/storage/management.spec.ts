@@ -177,7 +177,7 @@ test('a preobserved record loses CAS inside SQL and quota capacity serializes pa
   const view = await create(w)
   const original = await w.store.readSchedule({ owner: context.owner, scheduleId: view.scheduleId })
   if (original.kind !== 'ok') throw new Error(JSON.stringify(original))
-  const request = { kind: 'execute', input: action(view, 'resume') } as const
+  const request = { kind: 'execute', input: action(view, 'resume'), subscription: null } as const
   const command: ManagementCommit = {
     kind: 'saveDefinition',
     input: {
