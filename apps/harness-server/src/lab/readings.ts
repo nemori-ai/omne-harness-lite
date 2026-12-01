@@ -19,30 +19,38 @@ export const labVisibility: Visibility = new Map([
 
 const STORAGE_ROW = 'storage'
 
-const counting = (config: unknown): object => ({
-  ...(typeof config === 'object' ? config : null),
-  statementReadings: true,
-})
+type Fields = Readonly<Record<string, unknown>>
 
-const isStorage = (item: unknown): item is Readonly<Record<string, unknown>> =>
-  typeof item === 'object' && item !== null && 'id' in item && item.id === STORAGE_ROW
+const isFields = (value: unknown): value is Fields =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
 
-/** Storage counts statements in the lab, whether the release row or an operator `replace` gives its config. */
+const counting = (item: unknown): unknown =>
+  isFields(item) &&
+  item['id'] === STORAGE_ROW &&
+  (item['config'] === undefined || isFields(item['config']))
+    ? { ...item, config: { ...item['config'], statementReadings: true } }
+    : item
+
+/** The storage counts statements, from the release row or an operator `replace`; what is malformed stays for the tree. */
 export function withStatementReadings<
   I extends Readonly<{ distribution: unknown; operator?: unknown }>,
 >(inputs: I): I {
-  const distribution = inputs.distribution as { rows?: readonly unknown[] }
-  const rows = (distribution.rows ?? []).map(row =>
-    isStorage(row) ? { ...row, config: counting(row['config']) } : row,
-  )
-  const operator = inputs.operator as { ops?: readonly unknown[] } | undefined
-  const ops = operator?.ops?.map(op =>
-    isStorage(op) && op['kind'] === 'replace' ? { ...op, config: counting(op['config']) } : op,
-  )
+  const { distribution, operator } = inputs
   return {
     ...inputs,
-    distribution: { ...distribution, rows },
-    ...(operator === undefined || ops === undefined ? {} : { operator: { ...operator, ops } }),
+    ...(isFields(distribution) && Array.isArray(distribution['rows'])
+      ? { distribution: { ...distribution, rows: distribution['rows'].map(counting) } }
+      : {}),
+    ...(isFields(operator) && Array.isArray(operator['ops'])
+      ? {
+          operator: {
+            ...operator,
+            ops: operator['ops'].map(op =>
+              isFields(op) && op['kind'] === 'replace' ? counting(op) : op,
+            ),
+          },
+        }
+      : {}),
   }
 }
 

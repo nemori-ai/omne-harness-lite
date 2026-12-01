@@ -104,6 +104,30 @@ describe('the lab tells its storage to count statements', () => {
     })
   })
 
+  it('leaves what is malformed as it came, for the tree to refuse', () => {
+    const rows = [
+      null,
+      'storage',
+      { id: 'storage', config: 'x' },
+      { id: 'storage', config: [1] },
+      { id: 'storage', config: null },
+    ]
+    const ops = [
+      null,
+      { kind: 'disable', id: 'storage' },
+      { kind: 'replace', id: 'storage', config: 7 },
+    ]
+    for (const inputs of [
+      { distribution: { rows } },
+      { distribution: { rows: 'x' } },
+      { distribution: 'x', operator: { ops } },
+      { distribution: { rows: [] }, operator: {} },
+      { distribution: { rows: [] }, operator: { ops: 'x' } },
+      { distribution: null, operator: null },
+    ])
+      expect(withStatementReadings(inputs)).toStrictEqual(inputs)
+  })
+
   it('keeps the switch on in the config the storage runs with when the operator layer replaces it whole', () => {
     const release = JSON.parse(
       readFileSync(new URL('../../config/serve.distribution.json', import.meta.url), 'utf8'),

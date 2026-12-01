@@ -284,11 +284,16 @@ describe('the readings of the host', () => {
       host.attachControl(fakeControl(closed, { ...NOTHING, reads: [{ ...one, read: 4 }, other] })),
     ).toThrow(SupervisionRefused)
     expect(host.readings().reads).toEqual([{ ...one, read: 7 }, other])
+    expect(host.readings()).not.toHaveProperty('statements')
   })
 
-  test('add up the statements of each owner and text, keeping the plan seen first', async () => {
+  test('add up the statements of each domain, owner and text, keeping the plan seen first', async () => {
     const { host } = await hostOn(expectedStorage)
     const other = { ...STATEMENT, sql: 'SELECT 2', plan: ['SCAN t'] }
+    const elsewhere = [
+      { ...STATEMENT, owner: 'tool' },
+      { ...STATEMENT, domain: 'tool' },
+    ]
     host.attachControl(fakeControl(closed, { ...NOTHING, statements: [STATEMENT] }))
     expect(() =>
       host.attachControl(
@@ -297,6 +302,7 @@ describe('the readings of the host', () => {
           statements: [
             { ...STATEMENT, executed: 1, micros: 45, rows: 2, vmSteps: 5, plan: ['later'] },
             other,
+            ...elsewhere,
           ],
         }),
       ),
@@ -304,6 +310,7 @@ describe('the readings of the host', () => {
     expect(host.readings().statements).toEqual([
       { ...STATEMENT, executed: 3, micros: 90 + 45, rows: 4 + 2, vmSteps: 21 + 5 },
       other,
+      ...elsewhere,
     ])
   })
 })
