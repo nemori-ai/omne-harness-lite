@@ -128,7 +128,8 @@ export function createUse(deps: DrbDependencies) {
       if (handoffs === undefined) return unavailable(NO_PORT('handoffs'))
       const able = ported(await handoffs.able(asker, input.to))
       if (able.kind !== 'done') return able
-      const handed = ported(await handoffs.hand(asker, input.to, input.request, input.words))
+      const words = `接手 DRB ${input.drb}：${input.words}`
+      const handed = ported(await handoffs.hand(asker, input.to, input.request, words))
       if (handed.kind !== 'done') return handed
       const what = { kind: 'handoff', to: input.to, input: input.request } as const
       const noted = await store.note(asker.tenant, { drb: input.drb, by, at: clock.now(), what })

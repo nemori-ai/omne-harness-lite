@@ -22,7 +22,14 @@ function world() {
     [keyOf(fixtureTenant('b')), [item('s-bob', 'idle')]],
   ])
   const archivedOnes = new Map([[keyOf(fixtureTenant('a')), [item('s-old', 'archived')]]])
-  const accepted: { session: string; operation: unknown; input: unknown; text: unknown }[] = []
+  const accepted: {
+    session: string
+    operation: unknown
+    input: unknown
+    text: unknown
+    role: unknown
+    principal: unknown
+  }[] = []
   const live = { session: true }
   const reads: HandoffReads = {
     system: 'drb-system',
@@ -40,13 +47,15 @@ function world() {
         ? async request => {
             const value = request.value as unknown as {
               input: unknown
-              message: { blocks: { text: unknown }[] }
+              message: { role: unknown; blocks: { text: unknown }[] }
             }
             accepted.push({
               session: request.session,
               operation: request.operation,
               input: value.input,
               text: value.message.blocks[0]?.text,
+              role: value.message.role,
+              principal: request.principal,
             })
             return { ok: {} } as never
           }
@@ -95,8 +104,8 @@ describe('handing a DRB over to a session: each cell of the table', () => {
     const w = world()
     const drb = await w.make()
     expect(await w.hand(drb, 's-live')).toEqual({ kind: 'done', value: null })
-    expect(w.accepted.map(each => [each.session, each.text])).toEqual([
-      ['s-live', 'take the draft over'],
+    expect(w.accepted.map(each => [each.session, each.text, each.role, each.principal])).toEqual([
+      ['s-live', `接手 DRB ${drb}：take the draft over`, 'system_reminder', 'drb-system'],
     ])
     expect(await w.handoffsOf(drb)).toEqual([{ kind: 'handoff', to: 's-live', input: 'h1' }])
   })

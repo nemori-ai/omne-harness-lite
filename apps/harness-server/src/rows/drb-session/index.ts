@@ -77,7 +77,7 @@ export const drbSessionRow = defineRow({
     })
     ctx.inject([sessionInputSourcesKey], child =>
       (child.get(sessionInputSourcesKey) as SessionInputSourcesService).register(
-        drbHandoffSource(),
+        drbHandoffSource(DRB_COMPONENT),
       ),
     )
     return {

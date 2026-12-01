@@ -290,6 +290,48 @@ describe('DRB as a source of notification, on the release tree', () => {
   )
 
   it(
+    'S-DRB09: refuses a handoff to an archived session, and hands one to a session that can take it once however often it is sent',
+    { tags: ['slow'], timeout: 480_000 },
+    async () => {
+      const directory = realpathSync(mkdtempSync(join(tmpdir(), 'drb-handoff-')))
+      const exitCodes = await onReleaseTreeRuns(options, [
+        async tree => {
+          const { a, b, id, services } = await subscribedAndUsing(tree, directory, {
+            writes: false,
+            bSubscribes: false,
+          })
+          const gone = await sessionOf(tree)
+          await tree.archive(gone.session)
+          const hand = (to: string) =>
+            drbCall('handoff', { to, message: 'take the poster over', request: 'h1' })
+          const refused = await stepOf(tree, a)(hand(gone.session))
+          // The handoff enters B as a system reminder, which this history view does not list: B's runs tell it.
+          const before = runsOf(await historyOf(tree, b))
+          const first = await stepOf(tree, a)(hand(b))
+          const again = await stepOf(tree, a)(hand(b))
+          await pollUntil(
+            'B takes the handoff and its run ends',
+            () => historyOf(tree, b),
+            seen => runsOf(seen) > before,
+          )
+          await new Promise(resolve => setTimeout(resolve, 5_000))
+          const runs = runsOf(await historyOf(tree, b)) - before
+          const history = await services.manage.history(askerOf(tree), id, 0, 50)
+          if (history.kind !== 'done') throw new Error(JSON.stringify(history))
+          expect([
+            refused.includes('the session is archived'),
+            first.includes('done DRB handoff'),
+            again.includes('done DRB handoff'),
+            runs,
+            history.value.filter(each => each.what.kind === 'handoff').map(each => each.what),
+          ]).toEqual([true, true, true, 1, [{ kind: 'handoff', to: b, input: 'h1' }]])
+        },
+      ])
+      expect(exitCodes).toEqual([0])
+    },
+  )
+
+  it(
     'closes the DRB once for each subscriber when the process stopped after the release committed and before it was handed, and admits no subscription after',
     { tags: ['slow'], timeout: 600_000 },
     async () => {

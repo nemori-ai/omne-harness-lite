@@ -400,7 +400,9 @@ describe('using, handing over and ending a DRB', () => {
     expect(codeOf(await w.services.use.handoff(ASKER, PERSON, input))).toBe('refused-by-consumer')
     w.ports.answers.hand = { kind: 'done' }
     valueOf(await w.services.use.handoff(ASKER, PERSON, input))
-    expect(w.ports.handed).toEqual([{ to: 'session-2', input: 'h1', words: 'please go on' }])
+    expect(w.ports.handed).toEqual([
+      { to: 'session-2', input: 'h1', words: `接手 DRB ${id}：please go on` },
+    ])
     valueOf(await w.services.use.subscribe(ASKER, 'session-1', id, null))
     expect([...(w.ports.subscribed.get(id) ?? [])]).toEqual(['session-1'])
     w.ports.without('subscriptions', 'handoffs')
