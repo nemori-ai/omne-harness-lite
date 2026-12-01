@@ -486,10 +486,11 @@ it('asks a session picked from those that can take it to take the DRB over, with
     },
     show: () => ({ outcome: 'succeeded', body: handed ? HANDED : VIEW }),
   })
-  expect(within(dialog).getAllByRole('radio').map(row => row.textContent)).toEqual([
-    '写海报',
-    '回信',
-  ])
+  expect(
+    within(dialog)
+      .getAllByRole('radio')
+      .map(row => row.textContent),
+  ).toEqual(['写海报', '回信'])
   expect(sendButton().disabled).toBe(true)
   fireEvent.click(within(dialog).getByRole('radio', { name: '回信' }))
   expect(sendButton().disabled).toBe(true)
@@ -523,7 +524,9 @@ it('asks again with the same request when it is not known whether it was handed,
   words('回一封信')
   fireEvent.click(sendButton())
   await settle()
-  expect(screen.getByText('不知道交没交上：再按「请求接手」用的是同一个请求，不会多交。')).toBeTruthy()
+  expect(
+    screen.getByText('不知道交没交上：再按「请求接手」用的是同一个请求，不会多交。'),
+  ).toBeTruthy()
   expect(screen.getByRole('textbox', { name: '要它接手什么' })).toHaveProperty('disabled', true)
   fireEvent.click(sendButton())
   await settle()
