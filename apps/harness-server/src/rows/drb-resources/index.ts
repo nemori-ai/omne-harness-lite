@@ -3,17 +3,22 @@ import { ASSET_KIND, createAssetKind } from '@omne-harness/assets-drb'
 import { assetManagementKey } from '@omne-harness/assets-cordis-contract'
 import { CANVAS_PILE_KIND, createCanvasPileKind } from '@omne-harness/canvas-drb'
 import { canvasKey } from '@omne-harness/canvas-cordis-contract/cordis'
+import { createAgentKind, DISPATCH_AGENT_KIND } from '@omne-harness/dispatch-drb'
 import { putResourceKind } from '@omne-harness/drb-cordis-contract/cordis'
 import { dynamisKey } from '@omne-harness/dynamis-cordis/cordis'
+import { createMcpEndpointKind, MCP_ENDPOINT_KIND } from '@omne-harness/mcp-drb'
 import { workspaceInstancesKey } from '@omne-harness/workspace-cordis-contract/cordis'
 import { createWorkspaceKind, WORKSPACE_KIND } from '@omne-harness/workspace-drb'
 import { defineRow } from '../../row.ts'
+import { agentDefinitionCatalogKey } from '../agent-adoptions/definition-catalog.ts'
+import { mcpMemberLookKey } from '../mcp/member-look.ts'
 import { workspaceOutsideFilesKey } from '../workspace-outside-files/service.ts'
+import { dispatchMemberPorts } from './dispatch.ts'
 import { workspaceMemberPorts } from './workspace.ts'
 
 export const drbResourcesConfig = z.strictObject({})
 
-/** The kinds of resource a DRB holds from the workspace, the assets and the canvas: each is put on
+/** The kinds of resource a DRB holds from the workspace, the assets, the canvas, MCP and dispatch: each is put on
  * `drb.resources` while the service it asks is there, and leaves with it. */
 export const drbResourcesRow = defineRow({
   row: 'drb-resources',
@@ -50,6 +55,17 @@ export const drbResourcesRow = defineRow({
         CANVAS_PILE_KIND,
         createCanvasPileKind({ look: (c, r) => canvas.look(c, r) }),
       )
+    })
+    ctx.inject([dynamisKey, mcpMemberLookKey], child => {
+      const look = child.get(mcpMemberLookKey)?.look
+      if (look === undefined) return
+      putResourceKind(child, MCP_ENDPOINT_KIND, createMcpEndpointKind({ look }))
+    })
+    ctx.inject([dynamisKey, agentDefinitionCatalogKey], child => {
+      const kind = createAgentKind(
+        dispatchMemberPorts(() => child.get(agentDefinitionCatalogKey, false)),
+      )
+      putResourceKind(child, DISPATCH_AGENT_KIND, kind)
     })
     return {
       async stop() {
