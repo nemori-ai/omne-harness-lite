@@ -333,10 +333,9 @@ describe('the settings and permissions of one plugin', () => {
       />,
     )
     const rows = [...screen.getByRole('region', { name: 'tool-kit' }).querySelectorAll('p')]
-    expect(rows.map(row => row.textContent).filter(text => /^asset /u.test(text ?? ''))).toEqual([
-      'asset invoke',
-      'asset secret:token',
-    ])
+    expect(
+      rows.map(row => row.textContent).filter(text => text?.startsWith('asset ') === true),
+    ).toEqual(['asset invoke', 'asset secret:token'])
   })
 
   it('disabled, draws none of its rows and says they apply, and are changed here, once it is enabled', () => {
