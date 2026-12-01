@@ -4,7 +4,6 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, expect, it } from 'vitest'
 import { EMPTY_CONTENT, mergeHistory, type Live, type WireEntry } from '../src/model/content.ts'
 import { conversationItems, type Item, type Part } from '../src/model/conversation.ts'
-import { CallsWaitContext } from '../src/view/block-slot.ts'
 import { ItemView } from '../src/view/parts.tsx'
 import {
   messageEntry,
@@ -115,7 +114,7 @@ it('参数不是那棵树：原样当普通的值', () => {
   expect(toolCall([entry]).arguments).toEqual({ kind: 'odd' })
 })
 
-it('工具调用是一行过程行：图标、等宽的工具名、状态词；收着，不在气泡里，不是卡', () => {
+it('工具调用是一行过程行：图标、等宽的工具名；在做时不写状态词，行是活的墨；收着，不在气泡里，不是卡', () => {
   render(<ItemView item={first(itemsOf([TOOL_CALL_ENTRY], true), 'message')} />)
   const button = line(/Read/)
   expect(button.getAttribute('aria-expanded')).toBe('false')
@@ -126,26 +125,28 @@ it('工具调用是一行过程行：图标、等宽的工具名、状态词；�
   expect(button.closest('.omne-process')?.getAttribute('data-omne-part')).toBe(
     'session.transcript.tool-call',
   )
-  expect(word(button)?.getAttribute('data-state-word')).toBe('working')
-  expect(word(button)?.textContent).toBe('处理中')
+  expect(word(button)).toBeNull()
+  expect(button.getAttribute('data-run-state')).toBe('live')
+  expect(button.textContent).not.toContain('处理中')
   const bubble = document.querySelector('.omne-message-body')
   expect(bubble?.textContent).toBe('我去读一下。')
   expect(bubble?.contains(button)).toBe(false)
   expect(document.querySelector('.omne-card, [data-slot="status-pill"]')).toBeNull()
 })
 
-it('状态词：有结果是「已完成」；这一轮结束而没有结果写「没有结果」，中性，不是共用件的词', () => {
+it('状态词：有结果不写，行落定；这一轮结束而没有结果写共用词表的「未确认」，是未知的语气', () => {
   const call = messageEntry('1', '1', 'assistant', [toolCallBlock('c1', 'Shell', { script: 'ls' })])
   const done = itemsOf([call, toolResultEntry('2', '2', 'c1', 'a.txt\nb.txt')])
   const view = render(<ItemView item={first(done, 'message')} />)
-  expect(word(line(/Shell/))?.getAttribute('data-state-word')).toBe('completed')
-  expect(word(line(/Shell/))?.textContent).toBe('已完成')
+  expect(word(line(/Shell/))).toBeNull()
+  expect(line(/Shell/).getAttribute('data-run-state')).toBe('settled')
+  expect(line(/Shell/).textContent).toBe('Shell')
   view.unmount()
   render(<ItemView item={first(itemsOf([call]), 'message')} />)
   const none = word(line(/Shell/))
-  expect(none?.textContent).toBe('没有结果')
-  expect(none?.hasAttribute('data-state-word')).toBe(false)
-  expect(none?.getAttribute('data-tone')).toBeNull()
+  expect(none?.textContent).toBe('未确认')
+  expect(none?.getAttribute('data-state-word')).toBe('unknown')
+  expect(none?.getAttribute('title')).toBe('不知道它做没做成')
 })
 
 it('展开：参数是事实表，名与值；嵌套的值写成一行摘要，空对象不写，看不到内部的树', () => {
@@ -196,19 +197,17 @@ it('展开：结果在代码面里；没有裸的 pre', () => {
   )
 })
 
-it('参数还没生成完：代码面里是原文，旁边一个中性的「还在生成」', () => {
+it('调用的名字还没到：这一行不画，没有占位的名字；形说它在做', () => {
   const items = conversationItems(
     { ...EMPTY_CONTENT, live: liveOf('tool-arguments', '{"pa') },
     true,
   )
-  render(<ItemView item={first(items, 'message')} />)
-  const button = line(/名字还没生成/)
-  expect(word(button)?.getAttribute('data-state-word')).toBe('working')
-  fireEvent.click(button)
-  expect(document.querySelector('.code-surface pre')?.textContent).toBe('{"pa')
-  const note = document.querySelector('.omne-process-note')
-  expect(note?.textContent).toBe('还在生成')
-  expect(note?.getAttribute('data-tone')).toBeNull()
+  const item = first(items, 'message')
+  expect(item.kind === 'message' && item.parts.map(part => part.kind)).toEqual(['tool-call'])
+  const { container } = render(<ItemView item={item} />)
+  expect(container.querySelector('.omne-process')).toBeNull()
+  expect(screen.queryAllByRole('button')).toHaveLength(0)
+  expect(container.textContent).not.toMatch(/名字|生成|处理中/u)
 })
 
 it('提问的调用画法相同：一行过程行，不能作答，没有选项按钮，不建议点停止', () => {
@@ -224,14 +223,14 @@ it('提问的调用画法相同：一行过程行，不能作答，没有选项�
   ])
   render(<ItemView item={first(itemsOf([ask]), 'message')} />)
   expect(line(/Ask/).querySelector('code.omne-process-name')?.textContent).toBe('Ask')
-  expect(word(line(/Ask/))?.textContent).toBe('没有结果')
+  expect(word(line(/Ask/))?.textContent).toBe('未确认')
   expect(screen.queryByRole('region', { name: '问题卡' })).toBeNull()
   expect(screen.queryByRole('radio')).toBeNull()
   expect(screen.getAllByRole('button').length).toBe(1)
   expect(document.body.textContent).not.toContain('停止')
 })
 
-it('推理是一行过程行：图标、「推理」、状态词；展开是弱墨的阅读字；只有还在写的那一段是「思考中」', () => {
+it('推理是一行过程行：图标、「推理」，不写状态词；展开是弱墨的阅读字；还在写的那一段是活的墨', () => {
   const thought = messageEntry('1', '1', 'assistant', [
     { kind: 'thinking', id: 'k', visibility, text: '先看看文件。' },
     { kind: 'text', id: 'b', visibility, text: '看好了。' },
@@ -242,7 +241,8 @@ it('推理是一行过程行：图标、「推理」、状态词；展开是弱�
     'session.transcript.reasoning',
   )
   expect(button.querySelectorAll('svg').length).toBe(2)
-  expect(word(button)?.getAttribute('data-state-word')).toBe('completed')
+  expect(word(button)).toBeNull()
+  expect(button.getAttribute('data-run-state')).toBe('settled')
   expect(button.getAttribute('aria-expanded')).toBe('false')
   fireEvent.click(button)
   const reading = document.querySelector('.omne-process-reading')
@@ -251,7 +251,8 @@ it('推理是一行过程行：图标、「推理」、状态词；展开是弱�
   view.unmount()
   const live = conversationItems({ ...EMPTY_CONTENT, live: liveOf('thinking', '想') }, true)
   render(<ItemView item={first(live, 'message')} />)
-  expect(word(line(/推理/))?.getAttribute('data-state-word')).toBe('thinking')
+  expect(word(line(/推理/))).toBeNull()
+  expect(line(/推理/).getAttribute('data-run-state')).toBe('live')
 })
 
 const noteEntry = (entryId: string, kind: string, text: string): WireEntry =>
@@ -324,7 +325,7 @@ const closedWith = (entryId: string, callId: string, id: string, text: string) =
     { kind: 'text', id, visibility, text },
   ])
 
-it('调用的结局照它怎样回来说：没放行、这一轮取消了、转到后台各有中性的词，循环写的英文说明不出现', () => {
+it('调用的结局照它怎样回来说：被拒、这一轮取消了、转到后台、不知道各一个词，循环写的英文说明不出现', () => {
   const said = (entries: readonly WireEntry[]) => {
     cleanup()
     render(<ItemView item={first(itemsOf(entries), 'message')} />)
@@ -337,7 +338,7 @@ it('调用的结局照它怎样回来说：没放行、这一轮取消了、转�
     shellCall('c1'),
     closedWith('2', 'c1', 'a/denied', 'The tool call did not run: the person did not allow it.'),
   ])
-  expect(denied.word).toBe('没有放行')
+  expect(denied.word).toBe('被拒')
   expect(denied.body).not.toContain('did not run')
   const cancelled = said([
     shellCall('c1'),
@@ -351,7 +352,7 @@ it('调用的结局照它怎样回来说：没放行、这一轮取消了、转�
     closedWith('3', 'c1', 'c1/run-ended', 'No result of this call is in the conversation.'),
     plainEntry('4', '4', 'run.terminal', { terminal: { run: 'run_1', outcome: 'failed' } }),
   ])
-  expect(ended.word).toBe('没有结果')
+  expect(ended.word).toBe('未确认')
   const background = said([
     shellCall('c1'),
     closedWith('2', 'c1', 'a/placeholder', 'The call c1 was moved to the background.'),
@@ -380,11 +381,18 @@ it('没配上调用的结果：名字是「工具结果」，调用编号不在�
   expect(button.textContent).not.toContain('call_orphan')
 })
 
-it('有调用在等人决定时，进行中的调用行不写「处理中」：卡来问', () => {
-  render(
-    <CallsWaitContext.Provider value>
-      <ItemView item={first(itemsOf([shellCall('c1')], true), 'message')} />
-    </CallsWaitContext.Provider>,
-  )
-  expect(word(line(/Shell/))).toBeNull()
+it('参数没写完或格式不对：展开里是原文，旁边一句说参数怎样了', () => {
+  const said = (block: Record<string, unknown>) => {
+    cleanup()
+    render(
+      <ItemView
+        item={first(itemsOf([messageEntry('1', '1', 'assistant', [block as never])]), 'message')}
+      />,
+    )
+    fireEvent.click(line(/Write/))
+    return document.querySelector('.omne-process-note')?.textContent
+  }
+  const base = { id: 't', visibility, callId: 'c1', name: 'Write' }
+  expect(said({ ...base, kind: 'tool_call_incomplete', partial: '{"pa' })).toBe('参数不完整')
+  expect(said({ ...base, kind: 'tool_call_unparsed', raw: '{pa' })).toBe('参数的格式不对')
 })

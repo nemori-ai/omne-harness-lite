@@ -52,7 +52,7 @@ function Rows({ rows }: Readonly<{ rows: GivenDetail['rows'] }>): JSX.Element {
 type Face = 'view' | 'rows'
 
 const FACES = [
-  { value: 'view', label: '工具的画法' },
+  { value: 'view', label: '预览' },
   { value: 'rows', label: '条目' },
 ] as const
 
@@ -60,7 +60,7 @@ function Switchable({ view, rows }: Readonly<{ view: ReactNode; rows: ReactNode 
   const [face, setFace] = useState<Face>('view')
   return (
     <div className="hitl-detail" {...humanInterventionPaperCardDetail.props}>
-      <Segmented label="详情的画法" value={face} onValueChange={setFace} options={FACES} />
+      <Segmented label="详情怎样显示" value={face} onValueChange={setFace} options={FACES} />
       {face === 'rows' ? rows : view}
     </div>
   )

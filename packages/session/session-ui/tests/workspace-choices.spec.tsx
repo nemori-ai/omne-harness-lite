@@ -175,7 +175,7 @@ it('the heading shows where the session works and changes it, to another instanc
     },
   })
   await settle()
-  expect(screen.getByText('已换到 /srv/shop')).toBeTruthy()
+  expect(screen.queryByText(/已换到/u)).toBeNull()
   expect(screen.getByText('工作目录：/srv/shop')).toBeTruthy()
   fireEvent.keyDown(heading()!, { key: 'Enter' })
   expect((await screen.findAllByRole('option')).map(option => option.textContent)).toEqual([
@@ -225,7 +225,7 @@ it('the heading shows where the session works and changes it, to another instanc
   ;(await fake.next('read-resource-selection')).answer({ outcome: 'unknown' })
   await settle()
   expect(screen.getByText('没有换：没有在这个工作区里工作的权限')).toBeTruthy()
-  expect(screen.getByText('工作目录读不到：unknown')).toBeTruthy()
+  expect(screen.getByText('工作目录读不到：没有收到答复。')).toBeTruthy()
 })
 
 it('an instance it cannot work in now is said, and one nobody offers any more stays shown', async () => {

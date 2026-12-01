@@ -32,7 +32,9 @@ export function DecisionsPage(props: DecisionsPageProps): JSX.Element {
   if (tenant === undefined)
     return (
       <PageColumn className="hitl-decisions" {...humanInterventionPage.props}>
-        <NoticeLine notice={{ kind: 'refused', text: '外壳给的租户读不懂，这一页不能工作。' }} />
+        <NoticeLine
+          notice={{ kind: 'refused', text: '读不出当前账户，这一页打不开。重新登录再试。' }}
+        />
       </PageColumn>
     )
   return <Decisions hub={props.hub} tenant={tenant} titles={props.titles} />

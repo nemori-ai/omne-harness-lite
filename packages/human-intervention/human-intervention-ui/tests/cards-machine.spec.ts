@@ -287,7 +287,7 @@ describe('提交的答复', () => {
     const next = answered(submitted(), { outcome: 'conflict', body: {} })
     expect(submitOf(next.state)).toEqual({
       kind: 'refused',
-      notice: { kind: 'refused', text: '这张卡在别处变了，这一题没有记上。已重新读取。' },
+      notice: { kind: 'refused', text: '这张卡在别处变了，这一题没有记上。看一眼再提交。' },
     })
     expect(next.effects).toEqual([{ kind: 'list', token: 2, cursor: null }])
   })

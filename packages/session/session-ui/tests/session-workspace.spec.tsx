@@ -386,10 +386,10 @@ it('列表读失败：如实写在列表区，已打开的会话照常；暂时�
   expect(screen.getByText('会话里的内容')).toBeTruthy()
 })
 
-it('外壳给的租户读不懂：如实说出来', async () => {
+it('读不出当前账户，重新登录再试：如实说出来', async () => {
   const fake = createFakeClient()
   await mountModule(fake.client, 'not-a-tenant')
-  expect(screen.getByRole('alert').textContent).toContain('租户读不懂')
+  expect(screen.getByRole('alert').textContent).toContain('读不出当前账户，重新登录再试')
 })
 
 it('外壳重新渲染而租户没变：不重读列表，开着的会话还在', async () => {

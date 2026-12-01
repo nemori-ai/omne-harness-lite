@@ -1,7 +1,7 @@
 import { readTenantText } from '@omne-harness/public-contract'
 import type { ClientOf } from '@omne-harness/sdk/core'
 import type { SessionProtocol } from '@omne-harness/session-protocol'
-import { refused } from './notices.ts'
+import { refused, TENANT_UNREAD } from './notices.ts'
 import { notSent } from './session-driver.ts'
 
 type Client = Pick<ClientOf<SessionProtocol>, 'list-background-calls' | 'stop-call'>
@@ -23,7 +23,7 @@ export const hasCalls = (view: BackgroundCallsView): boolean =>
 
 // What a stop that did not land says, in words: a result nobody knows is said as such, never as a stop.
 const STOP_SAID: Readonly<Record<string, string>> = {
-  unknown: '停止的结果不知道。',
+  unknown: '不知道停没停下，可以再停一次。',
   unavailable: '连不上服务，停止没有发出去。',
 }
 
@@ -80,9 +80,10 @@ export class BackgroundCallsStore {
     for (const listener of entry.listeners) listener()
   }
 
-  async stop(tenant: string, session: string, call: BackgroundCallItem): Promise<string> {
+  /** What came of a stop: null when it was taken, the row then says it stops; otherwise why not. */
+  async stop(tenant: string, session: string, call: BackgroundCallItem): Promise<string | null> {
     const owner = readTenantText(tenant)
-    if (owner === undefined) return '停止没有送达：租户读不懂'
+    if (owner === undefined) return `停止没有送达：${TENANT_UNREAD}`
     const answer = await notSent(() =>
       this.client['stop-call']({
         tenant: owner,
@@ -92,7 +93,7 @@ export class BackgroundCallsStore {
       }),
     )
     await this.refresh(tenant, session)
-    if (answer.outcome === 'succeeded') return '已请求停止'
+    if (answer.outcome === 'succeeded') return null
     return STOP_SAID[answer.outcome] ?? refused(answer.outcome, '停止没有送达：').text
   }
 }

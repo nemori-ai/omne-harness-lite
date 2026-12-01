@@ -44,12 +44,8 @@ const KEYS: Readonly<Record<string, AssistKey>> = {
 const NOBODY: Reader<ComposerAssistant> = { get: () => undefined, subscribe: () => () => {} }
 const IDLE = { subscribe: () => () => {}, read: () => NO_ASSIST }
 
-const placeholderOf = (waiting: number, busy: boolean): string =>
-  waiting > 0
-    ? `发消息给${AGENT_NAME}，会排队，不算回答`
-    : busy
-      ? '写好下一句，现在即可排队'
-      : `发消息给${AGENT_NAME}`
+const placeholderOf = (waiting: number): string =>
+  waiting > 0 ? `发消息给${AGENT_NAME}，不算回答上面的问题` : `发消息给${AGENT_NAME}`
 
 /** The helper of this composer while there is an assistant and a tenant; none otherwise. */
 function useHelper(
@@ -374,7 +370,7 @@ export function Composer({
               ? undefined
               : optionId(menuId, assist.menu.selected)
           }
-          placeholder={placeholderOf(waiting, underWay(state.run))}
+          placeholder={placeholderOf(waiting)}
           rows={1}
           value={text}
           onChange={event => {

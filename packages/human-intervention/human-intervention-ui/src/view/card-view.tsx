@@ -68,10 +68,8 @@ function KindLine({ card }: Readonly<{ card: Shown }>) {
       <StateWord state="closed" />
     ) : submit?.kind === 'unknown' ? (
       <StateWord state="unknown" />
-    ) : card.kind === 'recorded' ? (
-      <span>已记下</span>
-    ) : (
-      <span>{release ? '需要你授权' : '需要你回答'}</span>
+    ) : card.kind === 'recorded' ? null : (
+      <span>{release ? '需要你授权' : whoOf(item)}</span>
     )
   const asked = item.askedAt
   return (
@@ -144,7 +142,6 @@ export function CardView({
           <Prose text={question.description} unlinked />
         </div>
       )}
-      {release ? null : <p className="hitl-who">{whoOf(item)}</p>}
       {release ? <ReleaseCall question={question} /> : null}
       <Answer
         key={cancels}
@@ -342,9 +339,7 @@ function ReleaseCall({ question }: Readonly<{ question: ReleaseQuestion }>): JSX
       {detail?.state === 'given' ? null : (
         <Disclosure label="详情" className="hitl-fold" contentClassName="hitl-fold-body">
           <CodeSurface name="参数" text={given.text} />
-          {given.truncated ? (
-            <p className="hitl-quiet-line">{`参数太长，只显示开头。全文摘要 ${given.digest}`}</p>
-          ) : null}
+          {given.truncated ? <p className="hitl-quiet-line">参数太长，只显示开头。</p> : null}
         </Disclosure>
       )}
     </>

@@ -22,7 +22,6 @@ import {
   BlockSlotContext,
   ReplySlotContext,
   CallControlContext,
-  CallsWaitContext,
   ToolCallSlotContext,
   type ToolCallPart,
 } from './block-slot.ts'
@@ -149,9 +148,9 @@ function NoteParts({ parts }: { readonly parts: readonly Part[] }) {
 
 const RAW_NOTE: Readonly<Record<ToolCallPart['state'], string | null>> = {
   complete: null,
-  generating: '还在生成',
-  incomplete: '没有生成完',
-  unparsed: '解析不了',
+  generating: null,
+  incomplete: '参数不完整',
+  unparsed: '参数的格式不对',
 }
 
 function Result({ parts }: { readonly parts: readonly Part[] }) {
@@ -165,40 +164,44 @@ function Result({ parts }: { readonly parts: readonly Part[] }) {
   )
 }
 
-const quiet = (text: string): ReactNode => <span className="omne-process-word">{text}</span>
+const UNKNOWN_RESULT = <StateWord state="unknown" title="不知道它做没做成" />
 
-/** A result the tool did not give is no success: not run, not ended, moved away each say so, neutral. */
+/** Working and returned say nothing: the line's ink and the figure show the one, its settling the other. */
 const CALL_WORD: Readonly<Record<CallStanding, ReactNode>> = {
-  working: <StateWord state="working" />,
-  returned: <StateWord state="completed" />,
-  denied: quiet('没有放行'),
+  working: null,
+  returned: null,
+  denied: <StateWord state="refused" />,
   background: <StateWord state="background" />,
   cancelled: <StateWord state="cancelled" />,
-  ended: quiet('没有结果'),
-  'no-result': quiet('没有结果'),
+  ended: UNKNOWN_RESULT,
+  'no-result': UNKNOWN_RESULT,
 }
 
-function CallName({ part }: { readonly part: ToolCallPart }) {
-  const intent = intentOf(part.arguments)
+function CallName({ name, args }: { readonly name: string; readonly args: Plain }) {
+  const intent = intentOf(args)
   return (
     <>
-      <code className="omne-process-name">{part.name ?? '（名字还没生成）'}</code>
+      <code className="omne-process-name">{name}</code>
       {intent === null ? null : <span className="omne-process-intent">{intent}</span>}
     </>
   )
 }
 
 function ToolCall({ part }: { readonly part: ToolCallPart }) {
+  if (part.name === null) return null
+  return <NamedCall part={part} name={part.name} />
+}
+
+function NamedCall({ part, name }: { readonly part: ToolCallPart; readonly name: string }) {
   const standing = callStanding(part)
-  const held = useContext(CallsWaitContext)
   const live = standing === 'working'
   const note = RAW_NOTE[part.state]
   const [said, setSaid] = useState<CallSaid>(null)
   return (
     <ProcessLine
       icon={ProcessIcon}
-      name={<CallName part={part} />}
-      word={live && held ? null : CALL_WORD[standing]}
+      name={<CallName name={name} args={part.arguments} />}
+      word={CALL_WORD[standing]}
       live={live}
       end={
         live && part.callId !== null ? (
@@ -267,13 +270,7 @@ function DrawnToolCall({ part }: { readonly part: ToolCallPart }) {
 
 function Reasoning({ text, live }: { readonly text: string; readonly live: boolean }) {
   return (
-    <ProcessLine
-      icon={ProcessIcon}
-      name="推理"
-      word={<StateWord state={live ? 'thinking' : 'completed'} />}
-      live={live}
-      {...sessionTranscriptReasoning.props}
-    >
+    <ProcessLine icon={ProcessIcon} name="推理" live={live} {...sessionTranscriptReasoning.props}>
       <div className="omne-process-reading">
         <Prose text={text} isAnimating={live} />
       </div>
@@ -284,11 +281,13 @@ function Reasoning({ text, live }: { readonly text: string; readonly live: boole
 const inBubble = (part: Part): boolean =>
   part.kind === 'text' || part.kind === 'named' || part.kind === 'media' || part.kind === 'unknown'
 
+const MEDIA_WORD: Readonly<Record<string, string>> = { image: '图片', voice: '语音', file: '文件' }
+
 function MediaPart({ part }: { readonly part: Extract<Part, { kind: 'media' }> }) {
   const slot = useContext(BlockSlotContext)
   const placeholder = (
     <p className="omne-placeholder">
-      〔{part.media}〕{part.detail}
+      〔{MEDIA_WORD[part.media] ?? '附件'}〕{part.detail}
     </p>
   )
   return slot === null || part.source === null
@@ -325,7 +324,7 @@ function BubblePart({
     case 'media':
       return <MediaPart part={part} />
     case 'unknown':
-      return <p className="omne-placeholder">不认识的内容种类：{part.partKind}</p>
+      return <p className="omne-placeholder">这一段内容在这里显示不了</p>
     default:
       return null
   }
@@ -340,9 +339,6 @@ function LinePart({ part, live }: { readonly part: Part; readonly live: boolean 
     case 'tool-result':
       return (
         <ProcessLine icon={ProcessIcon} name="工具结果">
-          <p className="omne-process-note">
-            <code className="omne-process-name">{part.callId}</code>
-          </p>
           <Result parts={part.result.parts} />
         </ProcessLine>
       )
@@ -505,6 +501,6 @@ export const ItemView = memo(function ItemView({
         </div>
       )
     case 'unknown':
-      return <div className="omne-placeholder">不认识的历史条目种类：{item.entryKind}</div>
+      return <div className="omne-placeholder">这一条记录在这里显示不了</div>
   }
 })

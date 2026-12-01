@@ -126,7 +126,7 @@ describe('the controls of the run on show (C14)', () => {
 })
 
 describe('a control on the line of a call (C14)', () => {
-  it('acts on the call whose line it is, and says under that line why it did not take', async () => {
+  it('acts on the call whose line it is, says under that line why it did not take, and nothing when it took', async () => {
     const calls = messageEntry('2', '1', 'assistant', [
       toolCallBlock('call_1', 'Shell', { intent: '第一件' }),
       toolCallBlock('call_2', 'Shell', { intent: '第二件' }),
@@ -155,10 +155,7 @@ describe('a control on the line of a call (C14)', () => {
       body: { kind: 'requested', controlId: 'c', producer: { kind: 'tool', call: 'call_1' } },
     })
     await settle()
-    const pending = [...document.querySelectorAll('.omne-process-note[role="status"]')]
-    expect(pending.map(note => [note.textContent, note.getAttribute('data-tone')])).toEqual([
-      ['已请求转到后台，工具还没接手', null],
-    ])
+    expect(document.querySelectorAll('.omne-process-note')).toHaveLength(0)
   })
 })
 

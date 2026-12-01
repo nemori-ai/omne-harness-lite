@@ -90,24 +90,22 @@ describe('读一次 Ask 调用', () => {
 })
 
 describe('转写里的问询记录', () => {
-  it('等答时：「问」的字形、第一题、琥珀的「待回复」；不写工具名，不能作答', () => {
+  it('等答时：「问」的字形、第一题，不写状态词（卡在屏幕上）；不写工具名，不能作答', () => {
     render(<AskCall subject={subject('working', null)} generic={own} />)
     const row = screen.getByRole('button', { expanded: false })
-    expect(row.textContent).toBe('开发服务器用哪个端口？等 3 题待回复')
+    expect(row.textContent).toBe('开发服务器用哪个端口？等 3 题')
     expect(row.querySelector('[data-icon="question"], svg')).not.toBeNull()
-    expect(row.querySelector('[data-state-word="reply"]')?.getAttribute('data-tone')).toBe(
-      'caution',
-    )
+    expect(row.querySelector('[data-state-word]')).toBeNull()
     expect(document.body.textContent).not.toContain('Ask')
     expect(screen.queryByTestId('own-row')).toBeNull()
     expect(screen.getAllByRole('button')).toHaveLength(1)
     expect(document.querySelector('input, textarea')).toBeNull()
   })
 
-  it('答完：已完成，展开逐题写问题与回答', () => {
+  it('答完：不写状态词，展开逐题写问题与回答', () => {
     render(<AskCall subject={subject('completed', RESULT)} generic={own} />)
     const row = screen.getByRole('button', { expanded: false })
-    expect(row.textContent).toBe('开发服务器用哪个端口？等 3 题已完成')
+    expect(row.textContent).toBe('开发服务器用哪个端口？等 3 题')
     fireEvent.click(row)
     const list = screen.getByLabelText('问与答')
     const rows = [...list.querySelectorAll('.fact-list-row')].map(each => [

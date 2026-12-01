@@ -5,7 +5,7 @@ import type { SessionDriver } from '../model/session-driver.ts'
 import { causeSentence, type Cause, type Retry, type Waiting } from '../model/waiting.ts'
 import { sessionTranscriptFailure } from '../parts.ts'
 
-export const NOTHING_PENDING = '没有没处理的消息，发一条新消息让它接着做。'
+export const NOTHING_PENDING = '发一条新消息让它接着做。'
 export const RETRY_FAILED = '重试也没有成功。'
 
 export function waitingAnchor(items: readonly Item[], waiting: Waiting | null): string | null {
@@ -91,7 +91,7 @@ function Left({
         它们没有丢。按「重试」让它带着这些消息接着做，也可以发一条新消息。
       </p>
       {retry.kind === 'unknown' ? (
-        <p className="omne-waiting-note">重试的结果不知道。可以再问一次，用的是同一次重试。</p>
+        <p className="omne-waiting-note">不知道重试成没成，可以再问一次。</p>
       ) : null}
       {retry.kind === 'idle' && retry.notice !== null ? (
         <p className="omne-waiting-note">{retry.notice.text}</p>

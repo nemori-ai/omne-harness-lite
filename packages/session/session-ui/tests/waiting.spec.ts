@@ -314,9 +314,9 @@ describe('成因的一句话', () => {
     expect(causeSentence({ kind: 'guard', detail: null, fault })).toBe('守卫停下了这一轮。')
   })
 
-  it('表里没有的：通用的一句带上种类名；没有成因：说没有记下原因；都不重复「失败了」', () => {
+  it('表里没有的：通用的一句，不露种类名；没有成因：说没有记下原因；都不重复「失败了」', () => {
     expect(causeSentence({ kind: 'brand-new', detail: 'x-1', fault: null })).toBe(
-      '失败的原因是「brand-new」。',
+      '失败的原因这里显示不了。',
     )
     expect(causeSentence(null)).toBe('没有记下失败的原因。')
   })

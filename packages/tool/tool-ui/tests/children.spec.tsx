@@ -111,10 +111,8 @@ describe('the positions under a call as the view keeps them', () => {
 describe('the list of positions (Tool 规格「界面模块」)', () => {
   it.each([
     ['queued', '排队中'],
-    ['running', '处理中'],
     ['waiting', '待确认'],
     ['background', '在后台'],
-    ['completed', '已完成'],
     ['failed', '失败'],
     ['denied', '被拒'],
     ['stopped', '已停止'],
@@ -128,6 +126,20 @@ describe('the list of positions (Tool 规格「界面模块」)', () => {
     expect(list.querySelector('[data-state-word]')?.textContent).toBe(word)
   })
 
+  it('a completed position says nothing; a running one is the loading ink, not a word', async () => {
+    const { store } = storeOf([page([item(0, 'completed'), item(1, 'running')])])
+    render(<CallChildren store={store} tenant={TENANT} reference={REFERENCE} />)
+    const list = await screen.findByRole('list', { name: '子调用' })
+    expect(rows()).toEqual([
+      ['0', 'Files read', 'a0.txt'],
+      ['1', 'Files read', 'a1.txt', ''],
+    ])
+    expect(list.querySelector('[data-state-word]')).toBeNull()
+    const running = list.querySelector('[data-child-state="running"]')
+    expect(running?.querySelector('[data-loading-indicator]')).not.toBeNull()
+    expect(list.querySelector('[data-child-state="completed"] [data-loading-indicator]')).toBeNull()
+  })
+
   it('lists the positions by ordinal, a target without a command by its tool alone', async () => {
     const { store } = storeOf([
       page([
@@ -138,7 +150,7 @@ describe('the list of positions (Tool 规格「界面模块」)', () => {
     render(<CallChildren store={store} tenant={TENANT} reference={REFERENCE} />)
     await screen.findByRole('list', { name: '子调用' })
     expect(rows()).toEqual([
-      ['0', 'Files read', 'a0.txt', '已完成'],
+      ['0', 'Files read', 'a0.txt'],
       ['1', 'Shell', 'echo hi', '待确认'],
     ])
     const waiting = document.querySelector('[data-child-state="waiting"] [data-state-word]')
@@ -279,7 +291,7 @@ describe('the tool-ui module places both', () => {
         )}
       </>,
     )
-    expect(screen.getByRole('button', { expanded: false }).textContent).toBe('用哪个端口？待回复')
+    expect(screen.getByRole('button', { expanded: false }).textContent).toBe('用哪个端口？')
     expect(screen.queryByTestId('own-row')).toBeNull()
     const read = partsOn(shell.registry())
     expect(read.kind === 'read' && read.parts.map(part => [part.name, part.within])).toEqual([

@@ -116,17 +116,15 @@ describe('the detail of a release card in the desktop assembly', () => {
     )
     expect(card.getByText('新建并生效')).toBeTruthy()
     expect(card.getByText('这一动作之后不再执行。')).toBeTruthy()
-    const faces = within(card.getByRole('group', { name: '详情的画法' }))
-    expect(faces.getByRole('button', { name: '工具的画法' }).getAttribute('aria-pressed')).toBe(
-      'true',
-    )
+    const faces = within(card.getByRole('group', { name: '详情怎样显示' }))
+    expect(faces.getByRole('button', { name: '预览' }).getAttribute('aria-pressed')).toBe('true')
   })
 
   it('falls back to the rows of the card when the schedule module cannot read the value', async () => {
     const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined)
     const card = await shown('{}')
     expect(card.queryByText('新建并生效')).toBeNull()
-    expect(card.queryByRole('group', { name: '详情的画法' })).toBeNull()
+    expect(card.queryByRole('group', { name: '详情怎样显示' })).toBeNull()
     expect(card.getByText('日程')).toBeTruthy()
     expect(card.getByText('交月报')).toBeTruthy()
     expect(card.queryByText('这一块读不出')).toBeNull()

@@ -20,6 +20,7 @@
     list-style: none;
   }
   .omne-media-chip {
+    position: relative;
     display: flex;
     align-items: center;
     gap: var(--omne-space-inline);
@@ -46,6 +47,19 @@
   }
   .omne-media-chip[data-state='failed'] .omne-media-chip-status {
     color: var(--omne-danger-ink);
+  }
+  .omne-media-chip-progress {
+    position: absolute;
+    inset-block-end: 0;
+    inset-inline-start: 0;
+    block-size: calc(var(--spacing) / 2);
+    border-radius: var(--omne-radius-control);
+    background: var(--omne-ink-muted);
+    transition: inline-size var(--omne-motion-feedback) var(--omne-motion-ease);
+  }
+  .omne-media-chip-busy {
+    display: inline-flex;
+    color: var(--omne-ink-muted);
   }
   .omne-media-line {
     display: flex;

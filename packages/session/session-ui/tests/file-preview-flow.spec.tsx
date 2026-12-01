@@ -218,7 +218,7 @@ it('opens new preview receipts, skips publish and history, and does not replay o
   await settle()
   fireEvent.click(screen.getByRole('link', { name: '网页' }))
   await settle()
-  expect(screen.getByText('当前客户端没有网页预览入口。')).toBeTruthy()
+  expect(screen.getByText('这里打不开网页预览。')).toBeTruthy()
   fake.observations[0]?.push(stateFrame(null, '6'))
   ;(await fake.next('read-history')).answer({
     outcome: 'succeeded',
@@ -226,7 +226,7 @@ it('opens new preview receipts, skips publish and history, and does not replay o
   })
   await settle()
   expect(screen.getByTestId('auto-preview').closest('[hidden]')).not.toBeNull()
-  expect(screen.getByText('当前客户端没有网页预览入口。')).toBeTruthy()
+  expect(screen.getByText('这里打不开网页预览。')).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: '乙' }))
   await settle()
   ;(await fake.next('read-history')).answer({ outcome: 'succeeded', body: page([], '0') })

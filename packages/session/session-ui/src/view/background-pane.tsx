@@ -5,15 +5,12 @@ import {
   DisclosureContent,
   DisclosureTrigger,
   EmptyState,
-  FactList,
-  FactRow,
   IconButton,
   InlineNotice,
   LoadingIndicator,
   LoadingState,
   StateWord,
   StopIcon,
-  type StateLabel,
   ProcessIcon,
 } from '@omne-harness/ui-kit'
 import {
@@ -39,26 +36,42 @@ function useBackgroundCalls(store: BackgroundCallsStore, tenant: string, session
   return useSyncExternalStore(subscribe, () => store.read(tenant, session))
 }
 
-/** Each state Tool reports, as the shared table names it; a stop under way is still work in progress. */
-const STATE_WORD: Readonly<Record<BackgroundCallItem['status'], StateLabel>> = {
-  queued: 'queued',
-  running: 'background',
-  'ended-pending': 'ended',
-  stopping: 'working',
-  unknown: 'unknown',
+const STOPPING = (
+  <span role="status" aria-label="正在停">
+    <LoadingIndicator size="sm" />
+  </span>
+)
+
+/** Running is what this list holds and says nothing; a stop under way says so until the call leaves the list. */
+function stateWord(call: BackgroundCallItem): ReactNode {
+  if (call.stop !== null && call.stop.progress !== 'proven') return STOPPING
+  switch (call.status) {
+    case 'running':
+      return null
+    case 'queued':
+      return <StateWord state="queued" />
+    case 'ended-pending':
+      return <StateWord state="ended" />
+    case 'stopping':
+      return STOPPING
+    case 'unknown':
+      return <StateWord state="unknown" title="不知道它现在怎样了" />
+  }
 }
 
-const WHO: Readonly<Record<string, string>> = { user: '你', agent: 'agent', system: '系统' }
-
-/** The three steps of a stop, kept apart (I-3): a step reached has words, one not reached has none. */
-function stopSteps(stop: NonNullable<BackgroundCallItem['stop']>) {
-  const who = WHO[stop.initiator] ?? stop.initiator
-  return [
-    ['已请求', stop.reason === null ? who : `${who}：${stop.reason}`],
-    ['已受理', stop.progress === 'requested' ? null : '工具'],
-    ['已证实停下', stop.progress === 'proven' ? '工具' : null],
-  ] as const
+const STOPPED_BY: Readonly<Record<string, string>> = {
+  agent: 'Agent 要停下它',
+  system: '系统要停下它',
 }
+
+function stoppedBy(stop: NonNullable<BackgroundCallItem['stop']>): string | null {
+  if (stop.initiator === 'user') return null
+  const who = STOPPED_BY[stop.initiator] ?? '有人要停下它'
+  return stop.reason === null ? who : `${who}：${stop.reason}`
+}
+
+const titleOf = ({ tool, command, intent }: BackgroundCallItem['label']): string =>
+  intent ?? (command === null ? tool : `${tool} ${command}`)
 
 const drawn = (detail: ReactNode): boolean =>
   Array.isArray(detail) ? detail.length > 0 : detail !== null && detail !== undefined
@@ -70,7 +83,7 @@ function CallRow({
   detail,
 }: {
   readonly call: BackgroundCallItem
-  readonly onStop: (call: BackgroundCallItem) => Promise<string>
+  readonly onStop: (call: BackgroundCallItem) => Promise<string | null>
   readonly detail: ReactNode
 }) {
   const [open, setOpen] = useState(false)
@@ -101,10 +114,8 @@ function CallRow({
           onToggle={() => setOpen(was => !was)}
           className="omne-background-call-trigger"
         >
-          <span className="omne-background-call-intent">
-            {call.label.intent ?? '（没有写意图）'}
-          </span>
-          <StateWord state={STATE_WORD[call.status]} />
+          <span className="omne-background-call-intent">{titleOf(call.label)}</span>
+          {stateWord(call)}
         </DisclosureTrigger>
         {stoppable ? (
           <IconButton
@@ -125,19 +136,14 @@ function CallRow({
       <div id={region}>
         <DisclosureContent open={open}>
           <div className="omne-background-call-detail">
-            <p className="omne-background-call-action">
-              {preview !== '' || command === null ? tool : `${tool} ${command}`}
-              <span className="omne-background-call-id">{call.id}</span>
-            </p>
+            {call.label.intent === null ? null : (
+              <p className="omne-background-call-action">
+                {preview !== '' || command === null ? tool : `${tool} ${command}`}
+              </p>
+            )}
             {preview === '' ? null : <CodeSurface name={command ?? '预览'} text={preview} />}
-            {call.stop === null ? null : (
-              <FactList aria-label="停止的进度">
-                {stopSteps(call.stop).map(([step, words]) => (
-                  <FactRow key={step} term={step}>
-                    {words}
-                  </FactRow>
-                ))}
-              </FactList>
+            {call.stop === null || stoppedBy(call.stop) === null ? null : (
+              <p className="omne-background-call-last">{stoppedBy(call.stop)}</p>
             )}
             {call.lastLine === null || drawn(detail) ? null : (
               <p className="omne-background-call-last">{call.lastLine}</p>

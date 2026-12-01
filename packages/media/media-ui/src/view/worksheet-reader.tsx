@@ -125,7 +125,7 @@ export function WorksheetReader({
         />
       </div>
       <div className="omne-worksheet-range">
-        <span>{formula === undefined ? '只读' : `公式原文 · 缓存值 ${value || '空'}`}</span>
+        <span>{formula === undefined ? '只读' : `公式 · 上次算出的值 ${value || '空'}`}</span>
         <span>当前范围 {range}</span>
         <Pages label="行范围" count={rowCount} size={ROWS} page={rowPage} change={setRowPage} />
         <Pages

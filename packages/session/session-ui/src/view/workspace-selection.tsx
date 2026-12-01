@@ -37,6 +37,7 @@ import {
 } from '../model/workspace-selection.ts'
 import type { ChoicesView } from '../model/offered-choices.ts'
 import { sessionHeaderWorkspace } from '../parts.ts'
+import { outcomeSentence } from '../model/notices.ts'
 
 const NONE = '::none'
 
@@ -240,7 +241,7 @@ export function WorkspaceAction({ store, tenant, session }: Props) {
     )
   if (view.kind === 'unread') return null
   if (view.kind === 'unreadable') {
-    const reason = `工作目录读不到：${view.reason}`
+    const reason = `工作目录读不到：${outcomeSentence(view.reason)}`
     return (
       <HeadingChoice
         rank={FOLD_RANK.workspace}
@@ -267,7 +268,9 @@ export function WorkspaceAction({ store, tenant, session }: Props) {
       ? `${drbLabel} · ${place.text}`
       : place.text
   const select = (target: SelectedResource | null, tell: (text: string) => void) =>
-    void store.select(tenant, session, target).then(tell)
+    void store.select(tenant, session, target).then(text => {
+      if (text !== null) tell(text)
+    })
   return (
     <HeadingChoice
       rank={FOLD_RANK.workspace}

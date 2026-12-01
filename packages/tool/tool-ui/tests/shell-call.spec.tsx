@@ -59,10 +59,11 @@ const subject = (state: string, result: string | null) => ({
 })
 
 describe('a finished call of Shell in the conversation', () => {
-  it('opens on the command, how it ended in one line, then only the output', () => {
+  it('opens on the command, how it ended in one line, then only the output; exit 0 says no word', () => {
     render(<ShellCall subject={subject('completed', ENVELOPE)} generic={() => '通用'} />)
     const line = screen.getByRole('button', { name: /Shell/ })
-    expect(line.textContent).toBe('Shell跑一遍构建已完成')
+    expect(line.textContent).toBe('Shell跑一遍构建')
+    expect(line.querySelector('[data-state-word]')).toBeNull()
     fireEvent.click(line)
     const region = document.getElementById(line.getAttribute('aria-controls') ?? '')!
     expect(region.textContent).not.toMatch(/process=|observed_bytes|facility_gaps/u)
@@ -71,7 +72,7 @@ describe('a finished call of Shell in the conversation', () => {
     expect(surfaces).toEqual(['pnpm build', 'build 01/48  ok\nbuild 02/48  ok'])
   })
 
-  it('says a failed command failed; a call still going or not read as the envelope keeps the generic line', () => {
+  it('says a failed command failed, one whose end is not known as not known; a call still going or not read as the envelope keeps the generic line', () => {
     render(
       <ShellCall
         subject={subject('completed', ENVELOPE.replace('"code":0', '"code":2'))}
@@ -79,6 +80,17 @@ describe('a finished call of Shell in the conversation', () => {
       />,
     )
     expect(screen.getByRole('button', { name: /Shell/ }).textContent).toBe('Shell跑一遍构建失败')
+    cleanup()
+    const lost = ENVELOPE.replace(
+      'completed exit={"kind":"code","code":0} duration_ms=84',
+      'unknown reason=lost observed_duration_ms=9',
+    )
+    render(<ShellCall subject={subject('completed', lost)} generic={() => '通用'} />)
+    const unknown = screen.getByRole('button', { name: /Shell/ })
+    expect(unknown.textContent).toBe('Shell跑一遍构建未确认')
+    expect(unknown.querySelector('[data-state-word]')?.getAttribute('data-state-word')).toBe(
+      'unknown',
+    )
     cleanup()
     render(<ShellCall subject={subject('working', null)} generic={() => '通用'} />)
     expect(document.body.textContent).toBe('通用')

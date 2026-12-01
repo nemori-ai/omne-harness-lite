@@ -1,6 +1,8 @@
 import {
   Button,
   ConversationIcon,
+  CopyIcon,
+  DoneIcon,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -60,7 +62,6 @@ import type { Cause, Waiting } from '../model/waiting.ts'
 import type { SessionRunFailureSubject } from '../points.ts'
 import {
   BlockSlotContext,
-  CallsWaitContext,
   ReplySlotContext,
   ToolCallSlotContext,
   type ToolCallPart,
@@ -159,7 +160,7 @@ export function ConversationPage({
       return (
         <div className="omne-session-page">
           <NoticeLine
-            notice={{ kind: 'refused', text: '外壳给的租户读不懂，会话界面不能工作。' }}
+            notice={{ kind: 'refused', text: '读不出当前账户，这一页打不开。重新登录再试。' }}
           />
         </div>
       )
@@ -465,12 +466,14 @@ function CopyItem({ value }: { readonly value: string }) {
   }
   return (
     <DropdownMenuItem
+      aria-label={COPY_LABEL[outcome]}
       onSelect={event => {
         event.preventDefault()
         void copy()
       }}
     >
-      {COPY_LABEL[outcome]}
+      {outcome === 'copied' ? <DoneIcon aria-hidden="true" /> : <CopyIcon aria-hidden="true" />}
+      {outcome === 'failed' ? COPY_LABEL.failed : COPY_LABEL.idle}
     </DropdownMenuItem>
   )
 }
@@ -512,8 +515,8 @@ function Body({
     case 'creating':
       return (
         <div className="omne-empty">
-          {state.notice === null ? (
-            <p>正在建会话……</p>
+          {state.notice === null || state.confirm === 'asking' ? (
+            <LoadingState label="正在建会话……" />
           ) : (
             <NoticeLine
               notice={state.notice}
@@ -610,53 +613,51 @@ function OpenSession({
     <BlockSlotContext.Provider value={drawn}>
       <ToolCallSlotContext.Provider value={called}>
         <ReplySlotContext.Provider value={replied}>
-          <CallsWaitContext.Provider value={waiting > 0}>
-            {state.notice === null ? null : <NoticeLine notice={state.notice} />}
-            {state.history.failure === null ? null : <NoticeLine notice={state.history.failure} />}
-            <Conversation
-              epoch={state.session}
-              content={state.content}
-              runActive={underWay(state.run)}
-              inputs={state.inputs}
-              waiting={state.waiting}
-              driver={driver}
-              dock={dock(state.session)}
-              queue={queue(state.session, state.revision)}
-              failure={cause =>
-                failure({
-                  session: state.session,
-                  cause: cause.kind,
-                  detail: cause.detail,
-                  fault: cause.fault,
-                })
-              }
+          {state.notice === null ? null : <NoticeLine notice={state.notice} />}
+          {state.history.failure === null ? null : <NoticeLine notice={state.history.failure} />}
+          <Conversation
+            epoch={state.session}
+            content={state.content}
+            runActive={underWay(state.run)}
+            inputs={state.inputs}
+            waiting={state.waiting}
+            driver={driver}
+            dock={dock(state.session)}
+            queue={queue(state.session, state.revision)}
+            failure={cause =>
+              failure({
+                session: state.session,
+                cause: cause.kind,
+                detail: cause.detail,
+                fault: cause.fault,
+              })
+            }
+          />
+          {state.waiting.fact.kind === 'waiting'
+            ? null
+            : work(state.session, state.revision, lined)}
+          {shut && archived !== undefined && scope !== undefined ? (
+            <ArchivedLine
+              restore={async () => {
+                setRestored(true)
+                const said = await archived.restore(scope, state.session)
+                driver.loadList()
+                return said
+              }}
             />
-            {state.waiting.fact.kind === 'waiting'
-              ? null
-              : work(state.session, state.revision, lined)}
-            {shut && archived !== undefined && scope !== undefined ? (
-              <ArchivedLine
-                restore={async () => {
-                  setRestored(true)
-                  const said = await archived.restore(scope, state.session)
-                  driver.loadList()
-                  return said
-                }}
-              />
-            ) : (
-              <Composer
-                state={state}
-                claim={claim || restored}
-                driver={driver}
-                scope={scope}
-                status={status(state.session)}
-                waiting={waiting}
-                drafts={drafts}
-                attachments={attachments}
-                {...(assistant === undefined ? {} : { assistant })}
-              />
-            )}
-          </CallsWaitContext.Provider>
+          ) : (
+            <Composer
+              state={state}
+              claim={claim || restored}
+              driver={driver}
+              scope={scope}
+              status={status(state.session)}
+              waiting={waiting}
+              drafts={drafts}
+              attachments={attachments}
+              {...(assistant === undefined ? {} : { assistant })}
+            />
+          )}
         </ReplySlotContext.Provider>
       </ToolCallSlotContext.Provider>
     </BlockSlotContext.Provider>
@@ -689,7 +690,7 @@ function useArchived(
   )
 }
 
-function ArchivedLine({ restore }: { readonly restore: () => Promise<string> }) {
+function ArchivedLine({ restore }: { readonly restore: () => Promise<string | null> }) {
   const [said, setSaid] = useState<string | null>(null)
   return (
     <p className="omne-session-archived" role="status">
@@ -753,14 +754,15 @@ function useShownOnce(now: boolean): boolean {
 
 type MarkerWeight = 'unspoken' | 'receipt' | 'failed'
 
-/** The normal start and completion of a run are not drawn; a failed run's line is in the failure colour. */
+/** Only a failed run's line is drawn, in the failure colour; completion is the reply's receipt, the rest say nothing. */
 function markerWeights(entries: readonly HistoryEntry[]): ReadonlyMap<string, MarkerWeight> {
   const weights = new Map<string, MarkerWeight>()
   for (const entry of entries) {
     const outcome = terminalOf(entry)?.outcome
-    if (entry.kind === 'run.started') weights.set(entry.entryId, 'unspoken')
-    else if (outcome === 'completed') weights.set(entry.entryId, 'receipt')
+    if (outcome === 'completed') weights.set(entry.entryId, 'receipt')
     else if (outcome === 'failed') weights.set(entry.entryId, 'failed')
+    else if (entry.kind === 'run.started' || outcome !== undefined)
+      weights.set(entry.entryId, 'unspoken')
   }
   return weights
 }
@@ -901,9 +903,7 @@ function Conversation({
         <>
           {rows}
           {content.liveStatus?.kind === 'gap' ? (
-            <p className="omne-live-status">
-              {`回复的内容丢了一段（${content.liveStatus.reason === 'buffer' ? '缓冲放不下' : '来源的历史不够'}），正在重新取……`}
-            </p>
+            <p className="omne-live-status">回复有一段没收到，正在重新取……</p>
           ) : null}
         </>
       )}
@@ -962,8 +962,7 @@ function InputNote({
   readonly onConfirm: () => void
   readonly onResend: () => void
 }) {
-  if (input.notice === null || input.status === 'sending' || input.status === 'accepted')
-    return null
+  if (input.notice === null || SENT_NOT_TAKEN.has(input.status)) return null
   const failed = input.status === 'refused' || input.status === 'not-committed'
   return (
     <p className="omne-message-note" data-tone={failed ? 'danger' : undefined} role="status">
