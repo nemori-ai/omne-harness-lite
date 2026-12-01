@@ -101,7 +101,7 @@
 
   @container assets-setting (min-width: 48em) {
     .assets-setting-grid {
-      grid-template-columns: minmax(0, 1fr) minmax(0, 22rem);
+      grid-template-columns: minmax(0, 1fr) minmax(min-content, 22rem);
       column-gap: var(--omne-space-page);
       align-items: start;
     }
@@ -285,7 +285,7 @@
   .assets-setting-choices {
     display: grid;
     gap: var(--omne-space-inline);
-    min-width: 0;
+    min-width: min-content;
     justify-items: start;
     text-align: start;
   }
