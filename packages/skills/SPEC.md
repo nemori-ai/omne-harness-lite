@@ -148,7 +148,7 @@ Skill 不拥有：人怎样点名一个 Skill、清单怎样合成、一段话�
 ### 资产全貌
 
 - 技能这一类给[资产全貌](../../.meta_harness/design/ubiquitous_language/terms/capabilities-and-composition.md#ul-asset-portrait--资产全貌--asset-portrait)，由 `skill` 的全貌函数算；`skill-host-local` 的类别插件在登记时带上它。全貌讲这个租户在官方与租户两层求值胜出的那一版；工作区层只在会话里有，不在这里。别的领域的事实与文字由装配作为端口交来：哪些智能体常驻了它、哪些带着 `Skills` 工具；`Skills` 入口写一项与写读取头的函数（归 Tool 的 `tool-definitions`）；点名时那一块的头（归消息）。
-- 全貌说这几样：引言是 agent 凭它决定用不用的那句说明；谁用得到它，即常驻了它的智能体、能经 `Skills` 搜到它的智能体、没有 `Skills` 而看不到它的智能体，都是引用；`SKILL.md` 的 frontmatter，各字段原样；`SKILL.md` 的正文；目录，即清单里每个文件的路径与大小。
+- 全貌说这几样：引言是 agent 凭它决定用不用的那句说明；谁用得到它，即常驻了它的智能体、能经 `Skills` 搜到它的智能体、没有 `Skills` 而看不到它的智能体，都是引用；`SKILL.md` 的 frontmatter，照文件里写的原文整段给出；`SKILL.md` 的正文；目录，即清单里每个文件的路径与大小。
 - [上下文足迹](../../.meta_harness/design/ubiquitous_language/terms/capabilities-and-composition.md#ul-context-footprint--上下文足迹--context-footprint)分四个时机，原文都由模型路径上的同一个函数算：每一轮都带的是常驻简介里的那一行（`residentSkillLine`）；发现时是 `Skills` 的 `search` 里的这一项；读取时是 `read` 的头与正文；被人点名时是那一块的头与正文。缺哪些工具按具体会话的工具目录判，全貌里不标。
 - 全貌只打开包里的 `SKILL.md`。目录里别的文件只取清单里的路径与大小，不读字节。持有这份技能的租户里登录的人经资产页读得到 `SKILL.md`；这条路走资产的读口与登录，不经 `skillAccess`，不改 agent 读 Skill 的规则。
 

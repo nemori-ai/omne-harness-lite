@@ -11,7 +11,7 @@ export {
 } from './shell.ts'
 export { createScriptAuthor, scriptToolModule } from './script.ts'
 export { attachScriptHost, scriptHostOf, type ScriptHost, type ScriptPlace } from './script-port.ts'
-export { createSkillsAuthor, skillsToolModule } from './skills.ts'
+export { createSkillsAuthor, skillsEntryText, skillsReadHead, skillsToolModule } from './skills.ts'
 export { skillsCommandNames } from './skills-protocol.ts'
 export { attachSkillsAccess, skillsAccessOf } from './skills-port.ts'
 export type {

@@ -1,1 +1,1 @@
-export { skillCategoryPlugin } from './category.ts'
+export { skillCategory, skillCategoryPlugin } from './category.ts'

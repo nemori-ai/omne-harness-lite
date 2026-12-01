@@ -16,14 +16,15 @@ it('the root entry exports the two sources, the reader of a package in a directo
   ])
 })
 
-it('has the root entry and a Cordis entry that carries only the Skill category contribution', async () => {
+it('has the root entry and a Cordis entry that carries only the Skill category contribution and its factory', async () => {
   const manifest: unknown = JSON.parse(
     await readFile(new URL('../package.json', import.meta.url), 'utf8'),
   )
   const exports: unknown =
     typeof manifest === 'object' && manifest !== null ? Reflect.get(manifest, 'exports') : undefined
   expect(Object.keys(Object(exports))).toEqual(['.', './cordis'])
-  expect(Object.keys(await import('@omne-harness/skill-host-local/cordis'))).toEqual([
+  expect(Object.keys(await import('@omne-harness/skill-host-local/cordis')).sort()).toEqual([
+    'skillCategory',
     'skillCategoryPlugin',
   ])
 })

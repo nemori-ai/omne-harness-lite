@@ -126,7 +126,11 @@ function lacking(
   return lacked.length === 0 ? undefined : lacked
 }
 
-function entryOf(entry: CatalogEntry, needs: SkillsMissingTools | undefined): SkillsEntry {
+/** One catalog entry as the Skills tool shows it. */
+export function skillsEntryOf(
+  entry: CatalogEntry,
+  needs: SkillsMissingTools | undefined,
+): SkillsEntry {
   const description = entry.description === undefined ? {} : { description: entry.description }
   return entry.kind === 'adopted'
     ? {
@@ -172,7 +176,7 @@ function pageOf(
   })
 }
 
-const sourceOf = ({ basis }: Pick<ReadResult, 'basis'>): SkillsSource => ({
+export const skillsSourceOf = ({ basis }: Pick<ReadResult, 'basis'>): SkillsSource => ({
   layer: basis.layer,
   version: basis.assetVersion ?? basis.digest,
 })
@@ -184,7 +188,7 @@ function textOf(read: ReadResult): Outcome<SkillsText, SkillsFailure> {
     start: read.range.start,
     end: read.range.start + read.range.length,
     total: read.total,
-    source: sourceOf(read),
+    source: skillsSourceOf(read),
     ...(read.directory === undefined ? {} : { directory: read.directory }),
   })
 }
@@ -359,7 +363,7 @@ export function createBoundSkills(parent: Parent, ports: SkillsBindingPorts): Sk
       return succeed({
         entries: page.ok.entries.map(({ kind, entry }) =>
           kind === 'asset'
-            ? entryOf(entry, lacking(toolsOf(entry), missing))
+            ? skillsEntryOf(entry, lacking(toolsOf(entry), missing))
             : sourcedEntryOf(entry),
         ),
         next: page.ok.next,
@@ -395,7 +399,7 @@ export function createBoundSkills(parent: Parent, ports: SkillsBindingPorts): Sk
             size: entry.size,
             ...(entry.mediaType === undefined ? {} : { mediaType: entry.mediaType }),
           })),
-          source: sourceOf(listed.ok),
+          source: skillsSourceOf(listed.ok),
           ...(listed.ok.directory === undefined ? {} : { directory: listed.ok.directory }),
         }),
       )

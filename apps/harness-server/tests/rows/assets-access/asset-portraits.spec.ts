@@ -164,6 +164,48 @@ describe('assets/v1 draws the portrait of a held asset on the release tree', () 
         const written = JSON.stringify(wordcount)
         expect(written).not.toContain('python3')
         expect(written).not.toContain('count.py')
+
+        const authoring = await portraitOf(assets, tenant, 'skill', 'skill-authoring')
+        expect(sectionIds(authoring)).toEqual(['who', 'head', 'body', 'files', 'agent'])
+        expect(JSON.stringify(authoring.sections[1])).toContain('name: skill-authoring')
+        const kept = authoring.sections[0]!.blocks[0]
+        if (kept?.kind !== 'facts') throw new Error('who')
+        expect(kept.facts[0]).toMatchObject({
+          name: '常驻在',
+          value: expect.arrayContaining([
+            { kind: 'asset', category: 'AgentDefinition', name: 'coding', state: { kind: 'held' } },
+          ]),
+        })
+        const moments = authoring.sections[4]!.blocks.flatMap(block =>
+          block.kind === 'footprint' ? [[block.moment, block.texts[0]!.text]] : [],
+        )
+        expect(moments.map(([moment]) => moment)).toEqual([
+          'every-round',
+          'discovery',
+          'read',
+          'named',
+        ])
+        expect(system).toContain(`\n${moments[0]![1]}`)
+        expect(moments[2]![1]).toMatch(
+          /^done Skills read skill=skill-authoring bytes=0-\d+ total=\d+\nsource=official version=/u,
+        )
+        expect(moments[3]![1]).toMatch(/^\[skill:skill-authoring \(layer official, version /u)
+
+        const SKILL =
+          '---\nname: weekly-report\ndescription: Write the weekly report.\n---\n# Weekly report\n\nRun scripts/collect.sh.\n'
+        await publishDirectory(assets, tenant, 'skill', 'weekly-report', {
+          'SKILL.md': SKILL,
+          'scripts/collect.sh': 'echo SCRIPT-BODY-MARKER\n',
+        })
+        const weekly = await portraitOf(assets, tenant, 'skill', 'weekly-report')
+        const listed = weekly.sections[3]!.blocks[0]
+        if (listed?.kind !== 'tree') throw new Error('files')
+        expect(listed.entries.map(entry => entry.path).sort()).toEqual([
+          'SKILL.md',
+          'scripts/collect.sh',
+        ])
+        expect(JSON.stringify(weekly)).not.toContain('SCRIPT-BODY-MARKER')
+        expect(JSON.stringify(weekly.sections[2])).toContain('Run scripts/collect.sh.')
       })
       expect(exitCode).toBe(0)
     },
