@@ -363,21 +363,21 @@ const measuredText = object({
   bytes: { rule: count },
   shown: { rule: count },
 })
-const sized = (name: 'name' | 'path') =>
-  array(object({ [name]: { rule: anyText }, bytes: { rule: count } }))
+const parts = array(object({ name: { rule: anyText }, bytes: { rule: count } }))
+const entries = array(object({ path: { rule: anyText }, bytes: { rule: count } }))
 /** The blocks a row's detail holds; their own rows open no further. */
 const leafBlocks = [
   object({
     kind: { rule: literal('facts') },
     facts: { rule: array(object({ name: { rule: anyText }, value: { rule: inlines } })) },
   }),
-  object({ kind: { rule: literal('share') }, parts: { rule: sized('name') } }),
+  object({ kind: { rule: literal('share') }, parts: { rule: parts } }),
   object({
     kind: { rule: literal('bars') },
     bars: { rule: array(object({ label: { rule: inlines }, bytes: { rule: count } })) },
   }),
   object({ kind: { rule: literal('document', 'code') }, text: { rule: measuredText } }),
-  object({ kind: { rule: literal('tree') }, entries: { rule: sized('path') } }),
+  object({ kind: { rule: literal('tree') }, entries: { rule: entries } }),
   object({
     kind: { rule: literal('footprint') },
     moment: { rule: literal('every-round', 'discovery', 'read', 'use', 'error', 'named') },

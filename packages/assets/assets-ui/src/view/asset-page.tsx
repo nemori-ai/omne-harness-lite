@@ -32,7 +32,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react'
-import { type Action, type Described } from '../model/assets-machine.ts'
+import { type Action, type Described, type Portrait } from '../model/assets-machine.ts'
 import type { AssetEntry, CategoryGovernance } from '../model/governance.ts'
 import { plainJson } from '../model/plain-json.ts'
 import type { Row } from '../model/settings-machine.ts'
@@ -43,6 +43,7 @@ import {
   assetsAssetSettings,
   assetsAssetToolbar,
 } from '../parts.ts'
+import { PortraitLead, PortraitSections, type PortraitLinks } from './portrait-view.tsx'
 import { RowView } from './setting-row.tsx'
 
 type AssetPageProps = Readonly<{
@@ -53,11 +54,20 @@ type AssetPageProps = Readonly<{
   /** The settings items an item of `assets.holding` draws itself. */
   claimed: readonly string[]
   onBack: () => void
+  /** Goes to another asset a portrait names; without it the names are not links. */
+  onFollow?: (category: string, name: string) => void
 }>
 
 const OFFICIAL_LINE = '官方：不能禁用或移除'
 
-/** One asset on its own page: where it sits, its settings, what its category adds, then its details folded. */
+const shownPortrait = (portrait: Portrait | null) =>
+  portrait?.kind === 'read'
+    ? portrait.portrait
+    : portrait?.kind === 'reading'
+      ? (portrait.shown ?? null)
+      : null
+
+/** One asset on its own page: who it is, then what can be managed of it, then what its category tells of it. */
 export function AssetPage({
   entry,
   view,
@@ -65,18 +75,37 @@ export function AssetPage({
   holding,
   claimed,
   onBack,
+  onFollow,
 }: AssetPageProps): JSX.Element {
   const { row } = entry
   const title = row.summary?.title ?? row.name
   const heading = useRef<HTMLHeadingElement>(null)
+  const page = useRef<HTMLElement>(null)
   useEffect(() => heading.current?.focus(), [])
+  const portrait = shownPortrait(entry.portrait)
+  const links: PortraitLinks = {
+    ...(onFollow === undefined ? {} : { asset: onFollow }),
+    setting: item => {
+      const row = page.current?.querySelector<HTMLElement>(
+        `[data-setting-item="${CSS.escape(item)}"]`,
+      )
+      row?.scrollIntoView({ block: 'center' })
+      row?.focus()
+    },
+  }
   const leave = (event: KeyboardEvent): void => {
     if (event.key !== 'Escape' || event.defaultPrevented) return
     event.preventDefault()
     onBack()
   }
   return (
-    <section className="assets-asset" aria-label={title} onKeyDown={leave} {...assetsAsset.props}>
+    <section
+      ref={page}
+      className="assets-asset"
+      aria-label={title}
+      onKeyDown={leave}
+      {...assetsAsset.props}
+    >
       <div {...assetsAssetToolbar.props}>
         <ReadingToolbar
           name={label}
@@ -94,12 +123,22 @@ export function AssetPage({
         <h2 ref={heading} className="assets-asset-title" tabIndex={-1} data-initial-focus="">
           {title}
         </h2>
-        {row.summary !== null && row.summary.description !== '' && (
-          <p className="assets-asset-description">{row.summary.description}</p>
+        {portrait !== null ? (
+          <PortraitLead portrait={portrait} links={links} />
+        ) : (
+          row.summary !== null &&
+          row.summary.description !== '' && (
+            <p className="assets-asset-description">{row.summary.description}</p>
+          )
         )}
         <ActionLine action={entry.action} confirm={() => view.confirmAsset(row.name)} />
         <SettingsSection rows={entry.settings} claimed={claimed} view={view} />
         <div className="assets-holding-slot">{holding}</div>
+        <PortraitArea
+          portrait={entry.portrait}
+          links={links}
+          retry={() => view.openAsset(row.name)}
+        />
         <div {...assetsAssetDetail.props}>
           <Disclosure label="这一份的详情">
             <Detail entry={entry} view={view} />
@@ -116,10 +155,23 @@ type SettingsProps = Readonly<{
   view: CategoryGovernance
 }>
 
-// The section goes when every setting of the asset is drawn by an item of `assets.holding`.
+function PortraitArea({
+  portrait,
+  links,
+  retry,
+}: Readonly<{ portrait: Portrait | null; links: PortraitLinks; retry: () => void }>) {
+  const shown = shownPortrait(portrait)
+  if (portrait?.kind === 'failed')
+    return <NoticeLine notice={portrait.notice} action={{ label: '重试', onClick: retry }} />
+  if (portrait?.kind === 'reading' && portrait.shown === undefined)
+    return <LoadingState label="正在读取这一份的全貌……" />
+  return shown === null ? null : <PortraitSections portrait={shown} links={links} />
+}
+
+// The section goes when the asset has no settings, or every one is drawn by an item of `assets.holding`.
 function SettingsSection({ rows, claimed, view }: SettingsProps) {
   const shown = rows.filter(row => !claimed.includes(row.view.item))
-  if (rows.length > 0 && shown.length === 0) return null
+  if (shown.length === 0) return null
   return (
     <Section id="assets-asset-settings" title="设置" {...assetsAssetSettings.props}>
       <Settings rows={shown} view={view} />
@@ -128,7 +180,6 @@ function SettingsSection({ rows, claimed, view }: SettingsProps) {
 }
 
 function Settings({ rows, view }: Readonly<{ rows: readonly Row[]; view: CategoryGovernance }>) {
-  if (rows.length === 0) return <p className="assets-asset-none">这一份没有可以改的设置。</p>
   return (
     <ul className="assets-settings-list">
       {rows.map(row => (

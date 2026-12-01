@@ -132,7 +132,13 @@ function ShownRow({ row, driver }: Props): JSX.Element {
     focusControl(control.current)
   }, [own])
   return (
-    <li className="assets-setting" data-kind={view.kind} {...assetsSetting.props}>
+    <li
+      className="assets-setting"
+      data-kind={view.kind}
+      data-setting-item={view.item}
+      tabIndex={-1}
+      {...assetsSetting.props}
+    >
       <div className="assets-setting-grid">
         <div className="assets-setting-main">
           <div className="assets-setting-head">

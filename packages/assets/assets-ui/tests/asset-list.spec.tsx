@@ -45,10 +45,14 @@ const skill = (name: string, overrides: Partial<AssetRowView> = {}): AssetRowVie
   ...overrides,
 })
 
-async function shown(rows: AssetRowView[], describe?: (row: AssetRowView) => unknown) {
+async function shown(
+  rows: AssetRowView[],
+  describe?: (row: AssetRowView) => unknown,
+  portraitOf?: (row: AssetRowView) => unknown,
+) {
   const fake = createFakeClient()
   serveSettings(fake)
-  serveAssetReads(fake, rows, describe)
+  serveAssetReads(fake, rows, describe, undefined, 'complete', portraitOf)
   render(
     <AssetsPage
       governance={createGovernance({ client: fake.client })}
@@ -212,11 +216,49 @@ it('L5 详情收着，点开是事实（短版本号，全文在提示里）、�
   expect(limits.queryByText(/"kind"/)).toBeNull()
 })
 
-it('A3 设置一块：没有设置项时写「这一份没有可以改的设置。」', async () => {
+it('A3 设置一块：没有设置项时这一段不出现', async () => {
   await shown([skill('review')])
   const page = await enterAsset('review')
-  expect(page.getByRole('heading', { name: '设置' })).toBeTruthy()
-  expect(page.getByText('这一份没有可以改的设置。')).toBeTruthy()
+  expect(page.queryByRole('heading', { name: '设置' })).toBeNull()
+  expect(page.queryByText('这一份没有可以改的设置。')).toBeNull()
+})
+
+it('P1 这一类给全貌时，大标题下是引言与状态行，信息区画出各节', async () => {
+  const summary = { title: '代码评审', description: '简介的一句。', facts: [] }
+  const portrait = {
+    lead: {
+      caption: '给模型的说明',
+      text: { name: 'description', text: '给模型的原话。', bytes: 21, shown: 21 },
+    },
+    standing: [{ kind: 'text', text: '常驻在 1 个智能体' }],
+    sections: [{ id: 'overview', title: '概览', blocks: [{ kind: 'note', text: '一句旁注' }] }],
+  }
+  await shown([skill('review', { summary })], undefined, () => ({
+    outcome: 'succeeded',
+    body: { portrait },
+  }))
+  const page = await enterAsset('review')
+  expect(page.getByText('给模型的原话。')).toBeTruthy()
+  expect(page.queryByText('简介的一句。')).toBeNull()
+  expect(page.getByText('常驻在 1 个智能体')).toBeTruthy()
+  expect(page.getByRole('region', { name: '概览' })).toBeTruthy()
+})
+
+it('P2 全貌读不出时写一句并给「重试」，重试再读一次；页的其余部分照常', async () => {
+  let asked = 0
+  const fake = await shown([skill('review')], undefined, () => {
+    asked += 1
+    return asked === 1
+      ? { outcome: 'basis-unavailable' }
+      : { outcome: 'succeeded', body: { portrait: null } }
+  })
+  const page = await enterAsset('review')
+  expect(page.getByRole('button', { name: '这一份的详情' })).toBeTruthy()
+  fireEvent.click(page.getByRole('button', { name: '重试' }))
+  await settle()
+  expect(asked).toBe(2)
+  expect(page.queryByRole('button', { name: '重试' })).toBeNull()
+  expect(fake.calls.filter(call => call.operation === 'describe-asset-portrait')).toHaveLength(2)
 })
 
 async function disable(fake: FakeClient) {

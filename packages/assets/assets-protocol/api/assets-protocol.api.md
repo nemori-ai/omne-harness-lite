@@ -1811,13 +1811,9 @@ declare const assetPortrait: {
                                                         readonly item: {
                                                             readonly kind: 'object';
                                                             readonly fields: {
-                                                                readonly [x: string]: {
-                                                                    readonly rule: {
+                                                                readonly name: {
+                                                                    rule: {
                                                                         readonly kind: 'string';
-                                                                    };
-                                                                } | {
-                                                                    readonly rule: {
-                                                                        readonly kind: 'count';
                                                                     };
                                                                 };
                                                                 readonly bytes: {
@@ -2034,13 +2030,9 @@ declare const assetPortrait: {
                                                         readonly item: {
                                                             readonly kind: 'object';
                                                             readonly fields: {
-                                                                readonly [x: string]: {
-                                                                    readonly rule: {
+                                                                readonly path: {
+                                                                    rule: {
                                                                         readonly kind: 'string';
-                                                                    };
-                                                                } | {
-                                                                    readonly rule: {
-                                                                        readonly kind: 'count';
                                                                     };
                                                                 };
                                                                 readonly bytes: {
@@ -2464,13 +2456,9 @@ declare const assetPortrait: {
                                                                                                 readonly item: {
                                                                                                     readonly kind: 'object';
                                                                                                     readonly fields: {
-                                                                                                        readonly [x: string]: {
-                                                                                                            readonly rule: {
+                                                                                                        readonly name: {
+                                                                                                            rule: {
                                                                                                                 readonly kind: 'string';
-                                                                                                            };
-                                                                                                        } | {
-                                                                                                            readonly rule: {
-                                                                                                                readonly kind: 'count';
                                                                                                             };
                                                                                                         };
                                                                                                         readonly bytes: {
@@ -2687,13 +2675,9 @@ declare const assetPortrait: {
                                                                                                 readonly item: {
                                                                                                     readonly kind: 'object';
                                                                                                     readonly fields: {
-                                                                                                        readonly [x: string]: {
-                                                                                                            readonly rule: {
+                                                                                                        readonly path: {
+                                                                                                            rule: {
                                                                                                                 readonly kind: 'string';
-                                                                                                            };
-                                                                                                        } | {
-                                                                                                            readonly rule: {
-                                                                                                                readonly kind: 'count';
                                                                                                             };
                                                                                                         };
                                                                                                         readonly bytes: {
@@ -3117,13 +3101,9 @@ declare const assetPortrait: {
                                                                                                                                         readonly item: {
                                                                                                                                             readonly kind: 'object';
                                                                                                                                             readonly fields: {
-                                                                                                                                                readonly [x: string]: {
-                                                                                                                                                    readonly rule: {
+                                                                                                                                                readonly name: {
+                                                                                                                                                    rule: {
                                                                                                                                                         readonly kind: 'string';
-                                                                                                                                                    };
-                                                                                                                                                } | {
-                                                                                                                                                    readonly rule: {
-                                                                                                                                                        readonly kind: 'count';
                                                                                                                                                     };
                                                                                                                                                 };
                                                                                                                                                 readonly bytes: {
@@ -3340,13 +3320,9 @@ declare const assetPortrait: {
                                                                                                                                         readonly item: {
                                                                                                                                             readonly kind: 'object';
                                                                                                                                             readonly fields: {
-                                                                                                                                                readonly [x: string]: {
-                                                                                                                                                    readonly rule: {
+                                                                                                                                                readonly path: {
+                                                                                                                                                    rule: {
                                                                                                                                                         readonly kind: 'string';
-                                                                                                                                                    };
-                                                                                                                                                } | {
-                                                                                                                                                    readonly rule: {
-                                                                                                                                                        readonly kind: 'count';
                                                                                                                                                     };
                                                                                                                                                 };
                                                                                                                                                 readonly bytes: {
@@ -4173,8 +4149,8 @@ export declare const assetsProtocol: {
                             } | {
                                 readonly kind: "share";
                                 readonly parts: readonly {
-                                    readonly [x: string]: string | number;
-                                    readonly [x: number]: string | number | undefined;
+                                    readonly bytes: number;
+                                    readonly name: string;
                                 }[];
                             } | {
                                 readonly bars: readonly {
@@ -4209,8 +4185,8 @@ export declare const assetsProtocol: {
                                 };
                             } | {
                                 readonly entries: readonly {
-                                    readonly [x: string]: string | number;
-                                    readonly [x: number]: string | number | undefined;
+                                    readonly bytes: number;
+                                    readonly path: string;
                                 }[];
                                 readonly kind: "tree";
                             } | {
@@ -4277,8 +4253,8 @@ export declare const assetsProtocol: {
                                     } | {
                                         readonly kind: "share";
                                         readonly parts: readonly {
-                                            readonly [x: string]: string | number;
-                                            readonly [x: number]: string | number | undefined;
+                                            readonly bytes: number;
+                                            readonly name: string;
                                         }[];
                                     } | {
                                         readonly bars: readonly {
@@ -4313,8 +4289,8 @@ export declare const assetsProtocol: {
                                         };
                                     } | {
                                         readonly entries: readonly {
-                                            readonly [x: string]: string | number;
-                                            readonly [x: number]: string | number | undefined;
+                                            readonly bytes: number;
+                                            readonly path: string;
                                         }[];
                                         readonly kind: "tree";
                                     } | {
@@ -4381,8 +4357,8 @@ export declare const assetsProtocol: {
                                             } | {
                                                 readonly kind: "share";
                                                 readonly parts: readonly {
-                                                    readonly [x: string]: string | number;
-                                                    readonly [x: number]: string | number | undefined;
+                                                    readonly bytes: number;
+                                                    readonly name: string;
                                                 }[];
                                             } | {
                                                 readonly bars: readonly {
@@ -4417,8 +4393,8 @@ export declare const assetsProtocol: {
                                                 };
                                             } | {
                                                 readonly entries: readonly {
-                                                    readonly [x: string]: string | number;
-                                                    readonly [x: number]: string | number | undefined;
+                                                    readonly bytes: number;
+                                                    readonly path: string;
                                                 }[];
                                                 readonly kind: "tree";
                                             } | {

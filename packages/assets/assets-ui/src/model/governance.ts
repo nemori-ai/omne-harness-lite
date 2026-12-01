@@ -3,7 +3,13 @@ import type { JsonValue } from '@omne-harness/json-text'
 import { encodeTenantText, type TenantId } from '@omne-harness/public-contract'
 import type { ClientOf } from '@omne-harness/sdk/core'
 import { AssetsDriver, type LocalFile } from './assets-driver.ts'
-import { listShown, type Action, type AssetsState, type Detail } from './assets-machine.ts'
+import {
+  listShown,
+  type Action,
+  type AssetsState,
+  type Detail,
+  type Portrait,
+} from './assets-machine.ts'
 import { NOT_CREATING, type Creating } from './creation.ts'
 import { holdingsOf, type Holding } from './holdings.ts'
 import { SettingsDriver } from './settings-driver.ts'
@@ -15,6 +21,7 @@ export type AssetEntry = Readonly<{
   row: AssetRowView
   settings: readonly Row[]
   detail: Detail | null
+  portrait: Portrait | null
   action: Action
 }>
 
@@ -95,6 +102,7 @@ function listedAssets(assets: AssetsState, holdings: readonly Holding[]): Catego
     row,
     settings: settingsOf.get(row.name) ?? [],
     detail: assets.details.get(row.name) ?? null,
+    portrait: assets.portraits.get(row.name) ?? null,
     action: assets.actions.get(row.name) ?? NO_ACTION,
   }))
   return { kind: 'read', entries, partial: listed.partial }
