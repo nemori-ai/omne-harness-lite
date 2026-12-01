@@ -10,6 +10,7 @@ import type {
   Instant,
   Marks,
   NotificationRecord,
+  PullState,
   RecipientRef,
   SendIdentity,
   SourceName,
@@ -97,6 +98,8 @@ export interface NotificationTxn {
 
   reminded(recipient: RecipientRef, item: string): boolean
   insertReminder(recipient: RecipientRef, item: string, at: Instant): void
+
+  putPullState(state: PullState): void
 }
 
 /** The unit a channel sees: what was fixed when it was formed, without the record of its deliveries. */

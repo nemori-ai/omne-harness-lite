@@ -206,9 +206,11 @@ class LocalChanges extends NotificationChangesService {
 
 class LocalStanding extends NotificationStandingService {
   readonly blocked: NotificationStandingService['blocked']
-  constructor(ctx: Context, blocked: NotificationStandingService['blocked']) {
+  readonly pullTroubles: NotificationStandingService['pullTroubles']
+  constructor(ctx: Context, given: Pick<NotificationStandingService, 'blocked' | 'pullTroubles'>) {
     super(ctx)
-    this.blocked = blocked
+    this.blocked = given.blocked
+    this.pullTroubles = given.pullTroubles
   }
 }
 
@@ -250,7 +252,10 @@ export function createNotificationLocalPlugin() {
           ctx.plugin(LocalCatalog, application.catalog),
           ctx.plugin(LocalChanges, application.changes),
           ctx.plugin(LocalDemand, application.demand),
-          ctx.plugin(LocalStanding, application.blocked),
+          ctx.plugin(LocalStanding, {
+            blocked: application.blocked,
+            pullTroubles: application.pullTroubles,
+          }),
         ]
         ctx.effect(() => () => application.close(), 'notification-local-drain')
         await Promise.all(bound.map(fiber => fiber.await()))

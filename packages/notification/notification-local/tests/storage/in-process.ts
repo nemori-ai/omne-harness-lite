@@ -5,6 +5,7 @@ import type { SqlValue } from '@omne-harness/sql-contract/worker'
 import migration from '../../src/storage/migration.ts'
 import members from '../../src/storage/migration-members.ts'
 import strategies from '../../src/storage/migration-strategies.ts'
+import pulls from '../../src/storage/migration-pulls.ts'
 import participant from '../../src/storage/participant.ts'
 import reader from '../../src/storage/read.ts'
 
@@ -42,6 +43,7 @@ export function createInProcessStore(): NotificationStore {
       migration.up(portOf(db))
       members.up(portOf(db))
       strategies.up(portOf(db))
+      pulls.up(portOf(db))
       databases.set(tenant, db)
     }
     return db
@@ -91,6 +93,7 @@ export function createInProcessStore(): NotificationStore {
     formBeat: (tenant, command) => commit(tenant, 'formBeat', command),
     remind: (tenant, command) => commit(tenant, 'remind', command),
     recordDelivery: (tenant, command) => commit(tenant, 'recordDelivery', command),
+    setPullState: (tenant, command) => commit(tenant, 'setPullState', command),
     send: (tenant, identity) => read(tenant, 'send', identity),
     box: (tenant, query) => read(tenant, 'box', query),
     notification: (tenant, ref) => read(tenant, 'notification', ref),
@@ -107,5 +110,6 @@ export function createInProcessStore(): NotificationStore {
     reminded: (tenant, recipient) => read(tenant, 'reminded', recipient),
     attention: (tenant, recipient, identities, limit) =>
       read(tenant, 'attention', recipient, identities, limit),
+    pullStates: tenant => read(tenant, 'pullStates'),
   }
 }

@@ -17,6 +17,7 @@ import {
   type SubscriptionKey,
 } from '@omne-harness/notification-contract'
 import type { NotificationStore, StoreAnswer } from '../store.ts'
+import { pullStateCases } from './pull-conformance.ts'
 import type { AcceptCommand } from '../transactions/accept.ts'
 import {
   BUILTIN_ID,
@@ -994,4 +995,5 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
       assert.deepEqual([await of(a1), await listed()], [null, []])
     },
   },
+  ...pullStateCases,
 ]

@@ -11,6 +11,7 @@ import type {
   Marks,
   NotificationRef,
   NotificationView,
+  PullState,
   RecipientRef,
   SendIdentity,
   SourceName,
@@ -32,6 +33,7 @@ import type {
 } from './transactions/deliver.ts'
 import type { DestinationCommand, DestinationResultOf } from './transactions/destinations.ts'
 import type { MarkCommand, MarkResult, SnoozeCommand, SnoozeResult } from './transactions/mark.ts'
+import type { PullStateCommand } from './transactions/pull.ts'
 import type {
   BeatCommand,
   FocusCommand,
@@ -83,6 +85,7 @@ export interface NotificationStore {
   formBeat(tenant: TenantId, command: FormBeatCommand): Promise<StoreAnswer<FormResult>>
   remind(tenant: TenantId, command: RemindCommand): Promise<StoreAnswer<readonly DeliveryUnit[]>>
   recordDelivery(tenant: TenantId, command: RecordCommand): Promise<StoreAnswer<RecordResult>>
+  setPullState(tenant: TenantId, command: PullStateCommand): Promise<StoreAnswer<null>>
 
   send(tenant: TenantId, identity: SendIdentity): Promise<StoreRead<SendView | null>>
   /** One page of an inbox in the order of acceptance. */
@@ -121,6 +124,7 @@ export interface NotificationStore {
     identities: readonly SendIdentity[],
     limit: number,
   ): Promise<StoreRead<AttentionFacts>>
+  pullStates(tenant: TenantId): Promise<StoreRead<readonly PullState[]>>
 }
 
 export type AttentionFacts = Readonly<{

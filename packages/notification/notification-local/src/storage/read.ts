@@ -25,6 +25,7 @@ import {
   failuresOf,
   focusOf,
   notificationOf,
+  pullStatesOf,
   recipientsOf,
   select,
   sendOf,
@@ -160,6 +161,7 @@ const READS = {
     }
   },
   unresolved: (port: SqlPort, recipient: RecipientRef) => sqlTxn(port).unresolved(recipient),
+  pullStates: pullStatesOf,
 } as const
 
 const requestSchema = z.strictObject({
