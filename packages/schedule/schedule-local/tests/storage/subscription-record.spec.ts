@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { createScheduleDefinitionRef, type ScheduleRecord } from '@omne-harness/schedule'
 import { ScheduleIdSchema, ScheduleViewSchema } from '@omne-harness/schedule-contract'
 import type { ParticipantPort } from '@omne-harness/sql-contract/worker'
+import drbMigration from '../../src/storage/drb-migration.ts'
 import migration from '../../src/storage/migration.ts'
 import { readRecord, saveRecord } from '../../src/storage/records.ts'
 import { access, context, definition, now, observation } from './data.ts'
@@ -22,6 +23,7 @@ function port(): ParticipantPort {
   }
   const value = { execute, requireFact: () => null, provideFact: () => undefined }
   migration.up(value)
+  drbMigration.up(value)
   return value
 }
 const scheduleId = ScheduleIdSchema.parse('00000000-0000-4000-8000-0000000000aa')

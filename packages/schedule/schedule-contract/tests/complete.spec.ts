@@ -115,16 +115,14 @@ describe('completing agent work before it is read by the schema', () => {
   })
 
   it('a new session selects a workspace or a DRB, not both', () => {
-    const both = agent(
-      {
-        mode: 'new',
-        agentDefinitionRef: 'coding',
-        modes: MODES,
-        workspace: WORKSPACE,
-        drbRef: 'd',
-      },
-      REST,
-    )
+    const session = {
+      mode: 'new',
+      agentDefinitionRef: 'coding',
+      modes: MODES,
+      workspace: WORKSPACE,
+      drbRef: 'd',
+    }
+    const both = agent(session, REST)
     const issues = (schema: typeof ScheduleWorkSchema | typeof ScheduleWorkAsWrittenSchema) => {
       const parsed = schema.safeParse(both)
       return parsed.success ? [] : parsed.error.issues.map(issue => issue.message)
@@ -133,7 +131,7 @@ describe('completing agent work before it is read by the schema', () => {
       ['A new session selects a workspace or a DRB, not both'],
       ['A new session selects a workspace or a DRB, not both'],
     ])
-    const one = { ...both, session: { ...both.session, workspace: null } }
+    const one = agent({ ...session, workspace: null }, REST)
     expect(ScheduleWorkSchema.parse(one)).toEqual(one)
   })
 
