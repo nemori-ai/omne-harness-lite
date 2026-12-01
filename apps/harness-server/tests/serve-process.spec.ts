@@ -17,6 +17,7 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { fileURLToPath } from 'node:url'
 import { afterAll, describe, expect, it } from 'vitest'
+import { COMBINATION_VERSION } from '../src/rows/agent-journal/config.ts'
 import { rowIds } from '../src/s0/rows.ts'
 import { freePort, operatorLayer, writeOperator } from './r9/support.ts'
 
@@ -261,14 +262,15 @@ describe('serve process', () => {
       formats: Record<string, number>
     }
     expect(written.writtenBy).toMatch(/^harness-server@\d+\.\d+\.\d+/)
-    expect(written.formats).toEqual({ 'state-directory': 1, 'session-composite': 31 })
+    const composite = Number(COMBINATION_VERSION.split('/')[1])
+    expect(written.formats).toEqual({ 'state-directory': 1, 'session-composite': composite })
 
     // A later build left this directory: one format this build does not know, one at a newer number.
     writeFileSync(
       stampPath,
       JSON.stringify({
         writtenBy: 'harness-server@9.9.9',
-        formats: { ...written.formats, 'session-composite': 32, 'page-bundles': 1 },
+        formats: { ...written.formats, 'session-composite': composite + 1, 'page-bundles': 1 },
       }),
     )
     const digests = (): Record<string, string> =>

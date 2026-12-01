@@ -89,7 +89,7 @@ describe('the agent-journal row: declaration', () => {
     const manifest = compositeManifestDigest(storageCatalog())
     if (manifest.kind !== 'manifest') throw new Error(manifest.diagnostic)
     expect(agentJournalCombination()).toEqual({
-      combinationVersion: 'session-composite/31',
+      combinationVersion: 'session-composite/32',
       manifestDigest: manifest.digest,
     })
   })

@@ -26,6 +26,7 @@ import {
   DISPATCH_FACTS_READ_MAX_OUTPUT_BYTES,
   DISPATCH_FACTS_READ_MAX_ROWS,
 } from './dispatch-facts.ts'
+import { CHUNK_MIGRATION, REQUEST_CHUNK } from './chunk-schema.ts'
 import { FACT_EFFORT_MIGRATION } from './fact-effort-schema.ts'
 import { DISPATCH_FACT, FACT_MIGRATION } from './fact-schema.ts'
 import { MIGRATION, MODEL_PARTICIPANT, MODEL_TABLES, PROTOCOL, TABLES } from './schema.ts'
@@ -48,6 +49,7 @@ const effortMigrationRef = Object.freeze({
   owner: FACT_EFFORT_MIGRATION.owner,
   id: FACT_EFFORT_MIGRATION.id,
 })
+const chunkMigrationRef = Object.freeze({ owner: CHUNK_MIGRATION.owner, id: CHUNK_MIGRATION.id })
 
 type Handler = Readonly<{
   handler: string
@@ -69,9 +71,10 @@ const HANDLERS: readonly Handler[] = [
   {
     handler: REQUEST_HANDLER,
     file: 'handler-request',
-    tables: [TABLES.call.name, TABLES.request.name],
+    tables: [TABLES.call.name, TABLES.request.name, REQUEST_CHUNK.name],
     rows: REQUEST_READ_MAX_ROWS,
     bytes: REQUEST_READ_MAX_OUTPUT_BYTES,
+    migrations: [migrationRef, chunkMigrationRef],
   },
   {
     handler: PENDING_HANDLER,
@@ -108,6 +111,7 @@ export function modelStorageMaterials(): ModelStorageMaterials {
   const migration = module('schema')
   const factMigration = module('fact-schema')
   const effortMigration = module('fact-effort-schema')
+  const chunkMigration = module('chunk-schema')
   return {
     participants: [
       {
@@ -115,7 +119,7 @@ export function modelStorageMaterials(): ModelStorageMaterials {
         protocol: PROTOCOL,
         moduleUrl: participant.moduleUrl,
         codeDigest: participant.digest,
-        ownedTables: [...MODEL_TABLES, DISPATCH_FACT.name],
+        ownedTables: [...MODEL_TABLES, DISPATCH_FACT.name, REQUEST_CHUNK.name],
         readTables: [],
         requiresFacts: [],
         providesFacts: [],
@@ -136,6 +140,12 @@ export function modelStorageMaterials(): ModelStorageMaterials {
         moduleUrl: effortMigration.moduleUrl,
         checksum: effortMigration.digest,
         requires: [factMigrationRef],
+      },
+      {
+        ...chunkMigrationRef,
+        moduleUrl: chunkMigration.moduleUrl,
+        checksum: chunkMigration.digest,
+        requires: [effortMigrationRef],
       },
     ],
     readHandlers: HANDLERS.map(item => {

@@ -25,6 +25,7 @@ export type SqlModelCommandsOptions<P> = ModelCommandsCoreOptions<P> &
     domains: TenantDomainLookup
     combination: Readonly<{ combinationVersion: string; manifestDigest: string }>
     requestChunkBytes: number
+    requestChunkGraceMs?: number
     attemptLimit?: number
     unresolvedLimit?: number
     callView?: CallViewBounds
@@ -49,7 +50,25 @@ function assertScanPage(limits: ModelCommandsCoreOptions<unknown>['limits']): vo
     throw new RangeError(`scanPageCalls is above the model.pending page of ${PENDING_PAGE_MAX}`)
 }
 
+function parsedNow(clock: SqlModelCommandsOptions<unknown>['clock']): number {
+  try {
+    return Date.parse(clock.now())
+  } catch {
+    return Number.NaN
+  }
+}
+
+function millisOf(clock: SqlModelCommandsOptions<unknown>['clock']): () => number {
+  return () => {
+    const at = parsedNow(clock)
+    return Number.isFinite(at)
+      ? at
+      : /* wall-clock: operation-timing -- Age the unlisted request chunks when the model clock gives no instant. */ Date.now()
+  }
+}
+
 function createStorage<P>(options: SqlModelCommandsOptions<P>): SqlModelStorage {
+  const grace = options.requestChunkGraceMs
   return createSqlModelStorage({
     storage: options.storage,
     domains: options.domains,
@@ -57,7 +76,9 @@ function createStorage<P>(options: SqlModelCommandsOptions<P>): SqlModelStorage 
     limits: {
       tenantResults: options.limits.unacknowledgedResults,
       requestChunkBytes: options.requestChunkBytes,
+      ...(grace === undefined ? {} : { requestChunkGraceMs: grace }),
     },
+    clock: millisOf(options.clock),
     ...(options.attemptLimit === undefined ? {} : { attemptLimit: options.attemptLimit }),
     ...(options.unresolvedLimit === undefined ? {} : { unresolvedLimit: options.unresolvedLimit }),
     ...(options.callView === undefined ? {} : { callView: options.callView }),
