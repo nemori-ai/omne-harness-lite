@@ -29,6 +29,7 @@ export interface Subscriptions {
 }
 
 export interface Handoffs {
+  able(asker: Asker, to: string): Promise<PortAnswer>
   hand(asker: Asker, to: string, input: string, words: string): Promise<PortAnswer>
 }
 

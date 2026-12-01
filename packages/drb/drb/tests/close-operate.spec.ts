@@ -716,3 +716,44 @@ describe('who makes the one call of an operation', () => {
     expect(again).toBe(0)
   })
 })
+
+describe('what an event of a DRB is about', () => {
+  it('names the DRBs in use that reach it at the commit, nearest first and each once, and no released one', async () => {
+    const w = world()
+    const leaf = await w.make('leaf', [['drafts', dir('/drafts')]])
+    const left = await w.make('left', [['leaf', inner(leaf)]])
+    const right = await w.make('right', [['leaf', inner(leaf)]])
+    const top = await w.make('top', [
+      ['left', inner(left)],
+      ['right', inner(right)],
+    ])
+    const gone = await w.make('gone', [['leaf', inner(leaf)]])
+    const basis = valueOf(await w.services.close.impact(ASKER, gone, 'release')).basis
+    valueOf(await w.services.close.release(ASKER, PERSON, gone, basis))
+    valueOf(await operate(w, leaf, 'drafts.write'))
+    const outbox = await w.store.outbox(TENANT)
+    const operation =
+      outbox.kind === 'read' ? outbox.value.find(each => each.kind === 'operation') : null
+    expect(operation).toEqual({
+      id: `operation:${leaf}:2`,
+      kind: 'operation',
+      drb: leaf,
+      seq: 2,
+      by: AGENT,
+      member: ['m1'],
+      operation: 'write',
+      call: 'call-1',
+      at: expect.any(String),
+      outers: [left, right, top],
+    })
+    const released = valueOf(await w.services.close.impact(ASKER, leaf, 'release')).basis
+    valueOf(await w.services.close.release(ASKER, PERSON, leaf, released))
+    const after = await w.store.outbox(TENANT)
+    const lives =
+      after.kind === 'read' ? after.value.filter(each => each.kind === 'member-life') : []
+    expect(lives.map(each => [each.holder, each.outers])).toEqual([
+      [left, [top]],
+      [right, [top]],
+    ])
+  })
+})

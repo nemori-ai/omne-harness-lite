@@ -46,3 +46,7 @@ export interface DrbTxn {
   putPending(pending: PendingSettle): void
   dropPending(drb: DrbId, member: MemberId, event: SettleEvent): void
 }
+
+/** The member graph of the tenant the transaction is in, by identity. */
+export const graphOf = (txn: DrbTxn): ReadonlyMap<DrbId, Drb> =>
+  new Map(txn.live().map(each => [each.id, each]))

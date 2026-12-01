@@ -411,6 +411,27 @@ describe('using, handing over and ending a DRB', () => {
     expect((await w.services.use.handoff(ASKER, PERSON, input)).kind).toBe('basis-unavailable')
   })
 
+  it('asks whether the named consumer can take over before handing, and records one handoff per request key', async () => {
+    const w = world()
+    const id = await w.make('Spring', [])
+    const input = { drb: id, to: 'session-2', request: 'h1', words: 'please go on' }
+    w.ports.answers.able = { kind: 'refused', reason: 'the session is archived' }
+    expect(await w.services.use.handoff(ASKER, PERSON, input)).toMatchObject({
+      refusal: { code: 'refused-by-consumer', reason: 'the session is archived' },
+    })
+    expect(w.ports.handed).toEqual([])
+    w.ports.answers.able = { kind: 'done' }
+    valueOf(await w.services.use.handoff(ASKER, PERSON, input))
+    valueOf(await w.services.use.handoff(ASKER, PERSON, input))
+    valueOf(await w.services.use.handoff(ASKER, PERSON, { ...input, to: 'session-3' }))
+    expect(
+      valueOf(await w.services.manage.history(ASKER, id, 1, 10)).map(entry => entry.what),
+    ).toEqual([
+      { kind: 'handoff', to: 'session-2', input: 'h1' },
+      { kind: 'handoff', to: 'session-3', input: 'h1' },
+    ])
+  })
+
   it('gives no impact and closes nothing while one of the four ports cannot be read', async () => {
     const cases = [
       ['consumers', 'using'],

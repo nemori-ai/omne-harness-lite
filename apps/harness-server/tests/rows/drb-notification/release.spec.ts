@@ -98,22 +98,28 @@ async function ok(tree: ReleaseTree, args: readonly string[]): Promise<Reply> {
   return JSON.parse(ran.stdout) as Reply
 }
 
-/** A session of the coding definition and its steps: each step is one input whose run ends. */
+const runsOf = (entries: readonly { kind: string }[]) =>
+  entries.filter(entry => entry.kind === 'run.terminal').length
+
+/** One step of a session: one input whose run ends; it answers the tool results of that run alone. */
+const stepOf =
+  (tree: ReleaseTree, session: string) =>
+  async (...calls: readonly Call[]) => {
+    const before = await historyOf(tree, session)
+    await ok(tree, ['send-input', '--session', session, '--text', plan(calls)])
+    const entries = await pollUntil(
+      `${String(runsOf(before) + 1)} runs of ${session} end`,
+      () => historyOf(tree, session),
+      seen => runsOf(seen) > runsOf(before),
+    )
+    return toolResults(entries).slice(toolResults(before).length).join('\n')
+  }
+
+/** A session of the coding definition and its steps. */
 async function sessionOf(tree: ReleaseTree) {
   const created = await ok(tree, ['create-session', '--definition', 'coding'])
   const session = String(created.body['session'])
-  let runs = 0
-  const step = async (...calls: readonly Call[]) => {
-    await ok(tree, ['send-input', '--session', session, '--text', plan(calls)])
-    runs += 1
-    const entries = await pollUntil(
-      `${String(runs)} runs of ${session} end`,
-      () => historyOf(tree, session),
-      seen => seen.filter(entry => entry.kind === 'run.terminal').length >= runs,
-    )
-    return toolResults(entries).join('\n')
-  }
-  return { session, step }
+  return { session, step: stepOf(tree, session) }
 }
 
 const askerOf = (tree: ReleaseTree) => {
@@ -209,6 +215,73 @@ describe('DRB as a source of notification, on the release tree', () => {
             [operationOf(id, a, 4)],
             [],
             { kind: 'read', value: [a] },
+          ])
+        },
+      ])
+      expect(exitCodes).toEqual([0])
+    },
+  )
+
+  it(
+    'S-DRB17: tells a session subscribed to the outer DRB and one subscribed to an inner one of an operation through the inner one, once each',
+    { tags: ['slow'], timeout: 480_000 },
+    async () => {
+      const left = realpathSync(mkdtempSync(join(tmpdir(), 'drb-left-')))
+      const right = realpathSync(mkdtempSync(join(tmpdir(), 'drb-right-')))
+      const exitCodes = await onReleaseTreeRuns(options, [
+        async tree => {
+          putResourceKind(tree.scope, KIND, directoryKind)
+          const services = tree.scope.get(drbKey) as DrbServices
+          const person = { kind: 'person', principal: 'owner' } as const
+          const make = async (title: string, members: readonly unknown[]) => {
+            const made = await services.manage.create(askerOf(tree), person, {
+              title,
+              purpose: '',
+              scope: '',
+              members: members as never,
+              request: `make-${title}`,
+            })
+            if (made.kind !== 'done') throw new Error(JSON.stringify(made))
+            return made.value.drb.id
+          }
+          const member = (ref: unknown, name: string) => ({ ref, role: { name, purpose: name } })
+          const l = await make('left', [member({ kind: KIND, identity: left }, 'drafts')])
+          const r = await make('right', [member({ kind: KIND, identity: right }, 'drafts')])
+          const outer = await make('outer', [
+            member({ kind: 'drb', identity: l }, 'left'),
+            member({ kind: 'drb', identity: r }, 'right'),
+          ])
+          const a = await sessionOf(tree)
+          const b = await sessionOf(tree)
+          expect(await a.step(drbCall('use', { drb: outer }))).toContain('done DRB use')
+          expect(await a.step(drbCall('subscribe', {}))).toContain('done DRB subscribe')
+          expect(await b.step(drbCall('use', { drb: l }))).toContain('done DRB use')
+          expect(await b.step(drbCall('subscribe', {}))).toContain('done DRB subscribe')
+          const write = {
+            operation: 'drafts.write',
+            input: { path: 'a.md', text: 'first' },
+            request: 'w1',
+          }
+          expect(await b.step(drbCall('do', write))).toContain('done DRB do')
+          const seen = await pollUntil(
+            'the operation reaches A and B',
+            async () => [await heard(tree, a.session), await heard(tree, b.session)],
+            all => all.every(each => Array.isArray(each) && each.length >= 1),
+          )
+          const told = [
+            `operation:${l}:3`,
+            'drb.operation',
+            `left：agent（会话 ${b.session}）在「drafts」做了 write`,
+          ]
+          await pollUntil(
+            'nothing owed',
+            () => services.outbox.pending(askerOf(tree).tenant),
+            read => read.kind === 'read' && read.value.length === 0,
+          )
+          expect([seen, await heard(tree, a.session), await heard(tree, b.session)]).toEqual([
+            [[told], [told]],
+            [told],
+            [told],
           ])
         },
       ])

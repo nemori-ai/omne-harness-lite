@@ -126,6 +126,8 @@ export function createUse(deps: DrbDependencies) {
       if (admitted.kind !== 'done') return admitted
       const { handoffs } = deps.ports()
       if (handoffs === undefined) return unavailable(NO_PORT('handoffs'))
+      const able = ported(await handoffs.able(asker, input.to))
+      if (able.kind !== 'done') return able
       const handed = ported(await handoffs.hand(asker, input.to, input.request, input.words))
       if (handed.kind !== 'done') return handed
       const what = { kind: 'handoff', to: input.to, input: input.request } as const

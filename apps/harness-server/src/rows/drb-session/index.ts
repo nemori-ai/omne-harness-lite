@@ -3,17 +3,21 @@ import { z } from 'zod'
 import { drbPortsKey, type DrbPortsService } from '@omne-harness/drb-cordis-contract/cordis'
 import type { SessionDirectory } from '@omne-harness/session-contract'
 import {
+  sessionInputSourcesKey,
   sessionKey,
   sessionWorkPrincipalsKey,
+  type SessionInputSourcesService,
   type SessionService,
 } from '@omne-harness/session-cordis-contract/cordis'
 import { DRB_PRINCIPAL_KEY } from '../../entry/drb-principal.ts'
 import { sessionWorkReaderOf } from '../../entry/tool-requests.ts'
+import { sessionsPortDeps } from '../session-input-sources/port.ts'
 import { defineRow } from '../../row.ts'
 import { DRB_COMPONENT } from '../authorization/grants.ts'
 import { installRowGrant } from '../authorization/row-grants.ts'
 import { coordinatorPrincipalsOf } from '../session-adapters/coordinator.ts'
 import { sessionConsumers, workFactsOf, type ConsumerReads } from './consumers.ts'
+import { drbHandoffSource, drbHandoffs } from './handoffs.ts'
 import { drbProgramCalls } from './program-calls.ts'
 import { drbTargets } from './targets.ts'
 import { toolRuntimeKey, type ToolRuntimeService } from '@omne-harness/tool-cordis-contract/cordis'
@@ -63,11 +67,19 @@ export const drbSessionRow = defineRow({
     const calls = drbProgramCalls(
       () => (ctx.get(toolRuntimeKey) as ToolRuntimeService<unknown, never> | undefined)?.queries,
     )
-    const consumers = sessionConsumers(consumerReads(ctx, ctx.get(DRB_PRINCIPAL_KEY) as unknown))
+    const reads = consumerReads(ctx, ctx.get(DRB_PRINCIPAL_KEY) as unknown)
+    const consumers = sessionConsumers(reads)
+    const handoffs = drbHandoffs({ ...reads, accept: sessionsPortDeps(ctx).accept })
     ctx.inject([drbPortsKey], child => {
       ;(child.get(drbPortsKey) as DrbPortsService).attach('consumers', consumers)
       ;(child.get(drbPortsKey) as DrbPortsService).attach('programCalls', calls)
+      ;(child.get(drbPortsKey) as DrbPortsService).attach('handoffs', handoffs)
     })
+    ctx.inject([sessionInputSourcesKey], child =>
+      (child.get(sessionInputSourcesKey) as SessionInputSourcesService).register(
+        drbHandoffSource(),
+      ),
+    )
     return {
       async stop() {
         return { kind: 'settled' }

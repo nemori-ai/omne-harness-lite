@@ -71,6 +71,7 @@ export const outboxItemSchema = z.discriminatedUnion('kind', [
     member: drbIdSchema,
     how,
     at: instantSchema,
+    outers: z.array(drbIdSchema).optional(),
   }),
   z.strictObject({
     id: text,
@@ -82,6 +83,7 @@ export const outboxItemSchema = z.discriminatedUnion('kind', [
     operation: text,
     call: text.nullable(),
     at: instantSchema,
+    outers: z.array(drbIdSchema).optional(),
   }),
 ]) as unknown as z.ZodType<OutboxItem>
 

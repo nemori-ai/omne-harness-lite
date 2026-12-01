@@ -1,6 +1,7 @@
 import {
   admit,
   decideRequest,
+  outersOf,
   refusal,
   standingOf,
   type Actor,
@@ -10,7 +11,7 @@ import {
   type RecordWhat,
   type Refusal,
 } from '@omne-harness/drb-contract'
-import type { DrbTxn } from '../txn.ts'
+import { graphOf, type DrbTxn } from '../txn.ts'
 
 export type OperationCommand = Readonly<{
   drb: DrbId
@@ -96,6 +97,7 @@ function owedOperation(txn: DrbTxn, drb: DrbId, what: NoteCommand['what']): void
     operation,
     call,
     at: entry.at,
+    outers: outersOf(graphOf(txn), drb),
   })
 }
 
@@ -104,7 +106,12 @@ export function noteRecord(txn: DrbTxn, { drb, by, at, what }: NoteCommand): Not
   const needsUse = what.kind === 'used' || what.kind === 'handoff'
   const admission = admit(needsUse ? 'work' : 'view', standingOf(txn.drb(drb) ?? undefined))
   if (admission.kind === 'refused') return { kind: 'refused', refusal: admission.refusal }
+  // A handoff to one consumer under one request key is one handoff: delivered again, its record is recalled.
+  const key = what.kind === 'handoff' ? ([`handoff:${drb}:${what.to}`, what.input] as const) : null
+  const before = key === null ? null : txn.request(...key)
+  if (before !== null) return { kind: 'noted', seq: before.result as number }
   const seq = txn.appendRecord(drb, at, by, what)
+  if (key !== null) txn.putRequest(...key, { intent: key[0], result: seq })
   owedOperation(txn, drb, what)
   return { kind: 'noted', seq }
 }
