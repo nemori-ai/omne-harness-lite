@@ -423,6 +423,13 @@
     margin: 0;
   }
 
+  @media (max-width: 767px) {
+    .assets-trail-line .list-reading-toolbar-name,
+    .list-reading-toolbar-name:has(> .assets-asset-trail) {
+      display: block;
+    }
+  }
+
   .assets-portrait-standing {
     display: flex;
     flex-wrap: wrap;
@@ -580,6 +587,15 @@
   .assets-portrait-document {
     display: grid;
     gap: var(--omne-space-inline);
+  }
+
+  .assets-portrait-document-body .omne-prose :is(h1, h2) {
+    font-size: var(--omne-text-body);
+  }
+
+  .assets-portrait-document-body .omne-prose :is(h3, h4, h5, h6) {
+    font-size: 1em;
+    color: var(--omne-ink-muted);
   }
 
   .assets-portrait-document:not([data-whole]) .assets-portrait-document-body {
