@@ -71,6 +71,7 @@ describe('the coding entry of the release mapping', () => {
       { capability: { category: 'tool', name: 'Loops' }, resident: false },
       { capability: { category: 'skill', name: 'skill-authoring' }, resident: true },
       { capability: { category: 'skill', name: 'extending-the-app' }, resident: true },
+      { capability: { category: 'skill', name: 'connect-source' }, resident: true },
     ])
     expect(configured.attributes).toEqual([{ item: 'model' }])
     expect(instructions.map(section => section.id)).toEqual([
