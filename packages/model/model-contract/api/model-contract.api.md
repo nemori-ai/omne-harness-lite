@@ -1593,6 +1593,7 @@ export declare class InputTree {
     private readonly ancestors;
     constructor(admit?: boolean);
     take(value: unknown, field: string, depth?: number): Outcome<Taken, ModelInputRejection>;
+    private reused;
     private fits;
     key(key: string, field: string): ModelInputRejection | null;
     copy(value: unknown, field: string, depth?: number): Outcome<unknown, ModelInputRejection>;
