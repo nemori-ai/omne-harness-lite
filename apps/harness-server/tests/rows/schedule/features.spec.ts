@@ -3,7 +3,10 @@ import { describe, expect, it } from 'vitest'
 import { DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import { ScheduleFeatureInfoSchema, type ScheduleFeature } from '@omne-harness/schedule-contract'
-import { putScheduleFeatures } from '@omne-harness/schedule-cordis-contract/cordis'
+import {
+  declareScheduleFeatures,
+  placeScheduleFeature,
+} from '@omne-harness/schedule-cordis-contract/cordis'
 import { featureSource } from '../../../src/rows/schedule/carriers.ts'
 import { fixtureTenant } from '../../entry/support.ts'
 
@@ -36,14 +39,14 @@ describe('the system features a schedule owner reads', () => {
     const release = root.plugin({
       name: 'release',
       inject: ['dynamis'],
-      apply: ctx => putScheduleFeatures(ctx, []),
+      apply: ctx => declareScheduleFeatures(ctx),
     })
     await release
     const empty = [source.list(tenant), source.lookup('tea.daily', system)]
     await root.plugin({
       name: 'tea',
       inject: ['dynamis'],
-      apply: ctx => putScheduleFeatures(ctx, [tea]),
+      apply: ctx => placeScheduleFeature(ctx, tea),
     })
     expect({
       before,

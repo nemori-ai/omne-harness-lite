@@ -13,7 +13,7 @@ import {
   type ScheduleQueries,
 } from '@omne-harness/schedule-contract'
 import {
-  putScheduleFeatures,
+  declareScheduleFeatures,
   ScheduleCommandsService,
   ScheduleQueriesService,
   scheduleCommandsKey,
@@ -448,7 +448,7 @@ export const scheduleRow = defineRow({
   async body(ctx, raw) {
     const carriers = createCarriers(ctx)
     carriers.executors.register('program', programExecutorOf(carriers))
-    putScheduleFeatures(ctx, [])
+    declareScheduleFeatures(ctx)
     const host = createTenantHost(ctx, scheduleRowConfig.parse(raw ?? {}), carriers)
     new Commands(ctx, host)
     new Queries(ctx, host)

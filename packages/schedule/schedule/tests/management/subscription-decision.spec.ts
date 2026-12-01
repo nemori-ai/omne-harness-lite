@@ -3,6 +3,7 @@ import {
   createScheduleManagementIdentity,
   decideScheduleManagement as decide,
   type ManagementDecisionInput,
+  type ManagementRequest,
 } from '@omne-harness/schedule'
 import type { ScheduleSubscriptionPlan } from '@omne-harness/schedule-contract'
 import { createInput, decisionInput, definition, scheduleId, scope } from './fixtures.ts'
@@ -65,7 +66,7 @@ describe('a schedule a subscription made', () => {
       const request =
         patch === undefined
           ? input.request
-          : { ...input.request, input: { ...input.request.input, patch } as ScheduleCommand }
+          : ({ ...input.request, input: { ...input.request.input, patch } } as ManagementRequest)
       const operation = createScheduleManagementIdentity(scope, request)
       const result = decide({ ...input, current, request, operation })
       return result.kind === 'rejected' ? result.error.code : result.kind
