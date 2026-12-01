@@ -37,6 +37,7 @@ import {
   TooltipTrigger,
   TurnIcon,
   ViewIcon,
+  focusSurface,
   type ResolvedTheme,
   type SizeController,
   type SizeTier,
@@ -515,10 +516,24 @@ function SheetNavigation(
   )
 }
 
+type OpenedOn = Readonly<{ page: string | undefined; choices: number }>
+
+function toPage(): void {
+  const main = document.getElementById('shell-content')
+  const page = main?.querySelector<HTMLElement>('[data-page]:not([hidden])')
+  if (page != null) focusSurface(page)
+  if (!main?.contains(document.activeElement)) main?.focus({ preventScroll: true })
+}
+
 /** Below 768 a sheet over an inert page; the home beside its toggle is the seat until the sheet's own has come in. */
 export function NarrowNavigation(props: SidebarProps & { covering: (open: boolean) => void }) {
-  const [openedOn, setOpenedOn] = useState<{ readonly page: string | undefined } | null>(null)
-  if (openedOn !== null && openedOn.page !== props.shown) setOpenedOn(null)
+  const choices = useWatched(props.state.page.choices)
+  const [openedOn, setOpenedOn] = useState<OpenedOn | null>(null)
+  const [chose, setChose] = useState(false)
+  if (openedOn !== null && (openedOn.page !== props.shown || openedOn.choices !== choices)) {
+    setOpenedOn(null)
+    setChose(true)
+  }
   const open = openedOn !== null
   const [inside, arrived] = useArrived(open)
   const { covering, ...navigation } = props
@@ -526,11 +541,6 @@ export function NarrowNavigation(props: SidebarProps & { covering: (open: boolea
     covering(open)
     return () => covering(false)
   }, [covering, open])
-  const close = (): void => setOpenedOn(null)
-  const choose = (id: string): void => {
-    navigation.state.page.choose(id)
-    close()
-  }
   return (
     <Toward.Provider value="right">
       <aside
@@ -548,7 +558,10 @@ export function NarrowNavigation(props: SidebarProps & { covering: (open: boolea
         />
         <Sheet
           open={open}
-          onOpenChange={opening => setOpenedOn(opening ? { page: navigation.shown } : null)}
+          onOpenChange={opening => {
+            setChose(false)
+            setOpenedOn(opening ? { page: navigation.shown, choices } : null)
+          }}
         >
           <SheetTrigger asChild>
             <IconButton
@@ -566,17 +579,19 @@ export function NarrowNavigation(props: SidebarProps & { covering: (open: boolea
             {...shellSidebar.props}
             closeLabel={SHEET_LABEL}
             aria-describedby={undefined}
+            onCloseAutoFocus={event => {
+              if (!chose) return
+              event.preventDefault()
+              toPage()
+            }}
           >
             <SheetTitle className="sr-only">{navigation.appName}</SheetTitle>
             <SheetNavigation
               {...navigation}
               inside={inside}
               seat={arrived}
-              choose={choose}
-              home={() => {
-                goHome(navigation.state)
-                close()
-              }}
+              choose={navigation.state.page.choose}
+              home={() => goHome(navigation.state)}
             />
           </SheetContent>
         </Sheet>

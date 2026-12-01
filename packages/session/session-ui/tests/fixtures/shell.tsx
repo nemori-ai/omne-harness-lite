@@ -182,11 +182,14 @@ export function ShellView({
   scope,
   note = NO_NOTE,
   floating = RESTING,
+  sidebarDrawn = true,
 }: {
   readonly shell: TestShell
   readonly scope: string | undefined
   readonly note?: FloatNote
   readonly floating?: Floating
+  /** False as in a narrow window with its drawer shut: the sidebar's items are not drawn. */
+  readonly sidebarDrawn?: boolean
 }) {
   const sidebar = useSlot(shell, 'sidebar')
   const pages = useSlot(shell, 'pages')
@@ -201,7 +204,7 @@ export function ShellView({
         ))}
       </div>
       <aside>
-        {sidebar.map(item => (
+        {(sidebarDrawn ? sidebar : []).map(item => (
           <div key={item.id}>{item.render({ scope })}</div>
         ))}
       </aside>
@@ -221,7 +224,11 @@ export const startShell = (): Promise<Started<TestShell>> => startShellOf(TestSh
 export async function mountModule(
   client: ClientOf<SessionProtocol>,
   scope: string | undefined,
-  options: { readonly strict?: boolean; readonly webPreview?: SessionUiOptions['webPreview'] } = {},
+  options: {
+    readonly strict?: boolean
+    readonly webPreview?: SessionUiOptions['webPreview']
+    readonly sidebarDrawn?: boolean
+  } = {},
 ) {
   const { root, shell } = await startShell()
   const served = await serveProtocol(root, sessionProtocol, client)
@@ -235,7 +242,13 @@ export async function mountModule(
   const note = noteDouble()
   const tree = (next: string | undefined, floating?: Floating) => {
     const view = (
-      <ShellView shell={shell} scope={next} note={note} {...(floating ? { floating } : {})} />
+      <ShellView
+        shell={shell}
+        scope={next}
+        note={note}
+        sidebarDrawn={options.sidebarDrawn !== false}
+        {...(floating ? { floating } : {})}
+      />
     )
     return options.strict === true ? <StrictMode>{view}</StrictMode> : view
   }

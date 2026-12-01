@@ -367,6 +367,18 @@ describe('the view actions press what a person would press', () => {
     expect(() => action('session.side-panel').run()).toThrow('对话页上现在没有这个控件')
   })
 
+  it('new session makes one with the sidebar not drawn, as in a narrow window with its drawer shut (UR-0710)', async () => {
+    const fake = createFakeClient()
+    const mounted = await mountModule(fake.client, TENANT, { sidebarDrawn: false })
+    ;(await fake.next('list-sessions')).answer(listPage([listed('ses_a', '甲')]))
+    await settle()
+    expect(document.querySelector('[data-omne-part="session.list.new"]')).toBeNull()
+    const create = mounted.shell.items('actions').find(item => item.id === 'session.new')
+    await act(async () => void create?.run())
+    expect((await fake.next('create-session')).body).toMatchObject({})
+    expect(mounted.shell.navigated.at(-1)).toBe('conversation')
+  })
+
   it('the previous of the first session is the last one', async () => {
     const { fake, action } = await opened(null)
     expect(action('session.previous').available()).toBe(true)

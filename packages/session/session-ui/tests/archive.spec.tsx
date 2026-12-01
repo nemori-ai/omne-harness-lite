@@ -342,6 +342,7 @@ describe('whether the open session is archived, as the client knows it', () => {
     const standing = archivedStanding(store, {
       subscribe: () => () => {},
       has: (_tenant, session) => scanned.has(session),
+      scan: () => {},
     })
     standing.subscribe(TENANT, heard)
     const read = () =>

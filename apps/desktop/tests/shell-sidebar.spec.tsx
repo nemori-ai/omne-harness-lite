@@ -511,6 +511,33 @@ describe('外壳：窄窗口的抽屉', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
+  it('抽屉里一项把人带去一页，当前的那一页也算：抽屉关上（UR-0714）', async () => {
+    windowWidth(false)
+    const goer = defineUiModule({
+      name: 'goer',
+      needs: {},
+      apply(shell) {
+        shell.contribute('sidebar', {
+          id: 'goer',
+          order: 0,
+          render: () => (
+            <button type="button" onClick={() => shell.navigate('first')}>
+              打开一段会话
+            </button>
+          ),
+        })
+      },
+    })
+    await setup({ login: 'signed-in', modules: [PAGES, goer] })
+    fireEvent.click(screen.getByRole('button', { name: SHEET_LABEL }))
+    const sheet = await screen.findByRole('dialog', { name: 'omne' })
+    fireEvent.click(within(sheet).getByRole('button', { name: '打开一段会话' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(section('first')!.hidden).toBe(false)
+    await settle()
+    expect(document.getElementById('shell-content')!.contains(document.activeElement)).toBe(true)
+  })
+
   it('窗口变宽越过 768：抽屉自己关上，回到侧栏', async () => {
     const resize = windowWidth(false)
     await setup({ login: 'signed-in', modules: [PAGES] })

@@ -370,6 +370,16 @@ describe('回到窗口时重读第一页：别的客户端建的会话跟上', (
     expect(reads(fake)).toBe(2)
   })
 
+  it('会话列表没画（窄窗口的抽屉关着）时回到窗口照样重读第一页（UR-0713）', async () => {
+    const fake = createFakeClient()
+    await mountModule(fake.client, TENANT, { sidebarDrawn: false })
+    ;(await fake.next('list-sessions')).answer(listPage([listed('ses_a', '甲')]))
+    await settle()
+    comeBack()
+    await settled()
+    expect(reads(fake)).toBe(2)
+  })
+
   it('读着时回到窗口不再起一次读；页面藏着时不读', async () => {
     const fake = createFakeClient()
     await mountModule(fake.client, TENANT)
