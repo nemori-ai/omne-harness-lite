@@ -2,6 +2,7 @@ import type { AssetStandingView } from '@omne-harness/assets-protocol'
 import {
   ActionTooltip,
   BackIcon,
+  Button,
   CodeSurface,
   Disclosure,
   DropdownMenu,
@@ -56,6 +57,7 @@ type AssetPageProps = Readonly<{
   onBack: () => void
   /** Goes to another asset a portrait names; without it the names are not links. */
   onFollow?: (category: string, name: string) => void
+  before?: string
 }>
 
 const OFFICIAL_LINE = '官方：不能禁用或移除'
@@ -76,6 +78,7 @@ export function AssetPage({
   claimed,
   onBack,
   onFollow,
+  before,
 }: AssetPageProps): JSX.Element {
   const { row } = entry
   const title = row.summary?.title ?? row.name
@@ -108,9 +111,24 @@ export function AssetPage({
     >
       <div {...assetsAssetToolbar.props}>
         <ReadingToolbar
-          name={label}
+          name={
+            before === undefined ? (
+              label
+            ) : (
+              <span className="assets-asset-trail">
+                <Button variant="link" className="assets-asset-before" onClick={onBack}>
+                  {before}
+                </Button>
+                <span aria-hidden="true">›</span>
+                <span>{label}</span>
+              </span>
+            )
+          }
           back={
-            <IconButton label="回到列表" onClick={onBack}>
+            <IconButton
+              label={before === undefined ? '回到列表' : `回到 ${before}`}
+              onClick={onBack}
+            >
               <BackIcon aria-hidden="true" />
             </IconButton>
           }

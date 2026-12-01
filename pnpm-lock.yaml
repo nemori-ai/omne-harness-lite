@@ -1748,6 +1748,9 @@ importers:
       '@omne-harness/agent-cordis-contract':
         specifier: workspace:*
         version: link:../agent-cordis-contract
+      '@omne-harness/assets':
+        specifier: workspace:*
+        version: link:../../assets/assets
       '@omne-harness/assets-cordis-contract':
         specifier: workspace:*
         version: link:../../assets/assets-cordis-contract

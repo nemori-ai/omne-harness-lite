@@ -142,6 +142,24 @@ it('a footprint names its moment and size, says once that it is the next round, 
   expect(agent.textContent).toContain('原文 3.9 KB，显示前 2 KB')
 })
 
+it('says once on the page that the footprints are of the next round, though two sections have them', () => {
+  const twice: AssetPortraitView = {
+    ...PORTRAIT,
+    sections: [
+      PORTRAIT.sections[2]!,
+      {
+        id: 'seen',
+        title: '别处',
+        blocks: [{ kind: 'footprint', moment: 'discovery', what: 'x', texts: [] }],
+      },
+    ],
+  }
+  render(<PortraitSections portrait={twice} links={{}} />)
+  expect(
+    screen.getAllByText('这是按现在的定义开始的下一轮；已有的会话留着它们开始时的那一版。'),
+  ).toHaveLength(1)
+})
+
 it('draws the document, the tree and a note', () => {
   draw()
   expect(screen.getByRole('button', { name: '展开全文' })).toBeTruthy()

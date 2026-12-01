@@ -321,7 +321,7 @@ const HELPERS = `
     return await wait('the page of ' + name, () => assetPageOpen())
   }
   const openDetails = async page => {
-    const toggle = [...page.querySelectorAll('button')].find(button => button.textContent.trim() === '详情')
+    const toggle = [...page.querySelectorAll('button')].find(button => button.textContent.trim() === '这一份的详情')
     if (toggle.getAttribute('aria-expanded') !== 'true') toggle.click()
     await wait('the details', () => page.innerText.includes('现在能不能用'))
   }
@@ -568,6 +568,30 @@ async function walk(browser, origin, proofs, elsewhere) {
     if (caption !== '给模型的说明') throw new Error('the lead is not the words to the model: ' + caption)
     await backToList()
     return { caption, titles }`,
+  )
+  await step(
+    '智能体的页：点全貌里常驻的 Shell，换到工具的页，工具条写来路；返回回到 coding',
+    `
+    const tab = await wait('the agent tab', () => assetTabs().find(item => item.textContent === '智能体'))
+    await openTab(tab)
+    const page = await enterAsset('coding')
+    const portrait = await wait('the portrait', () => page.querySelector('.assets-portrait'))
+    const titles = [...portrait.querySelectorAll('.assets-portrait-title')].map(title => title.textContent)
+    const link = [...portrait.querySelectorAll('button')].find(button => button.textContent.trim().startsWith('Shell'))
+    if (!link) throw new Error('the portrait of coding has no link to Shell')
+    link.click()
+    const titled = name => () => {
+      const open = assetPageOpen()
+      return open?.querySelector('.assets-asset-title')?.textContent === name ? open : undefined
+    }
+    const tool = await wait('the page of Shell', titled('Shell'))
+    const selected = assetTabs().find(item => item.getAttribute('aria-selected') === 'true')?.textContent
+    const before = tool.querySelector('.assets-asset-before')?.textContent
+    if (before !== 'coding') throw new Error('the toolbar does not name the one before: ' + before)
+    tool.querySelector('button[aria-label="回到 coding"]').click()
+    await wait('coding again', titled('coding'))
+    await backToList()
+    return { titles, selected, before }`,
   )
   let madeElsewhere = Promise.resolve()
   const extensionDirectory = mkdtempSync(join(tmpdir(), 'page-walk-extension-'))

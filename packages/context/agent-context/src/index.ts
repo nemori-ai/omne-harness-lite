@@ -9,6 +9,7 @@ export {
   DEFINITION_SECTION_PREFIX,
   absentDefinitions,
   definitionContributions,
+  definitionPrompt,
   definitionSourceOf,
   type DefinitionSource,
   type ToolsSource,

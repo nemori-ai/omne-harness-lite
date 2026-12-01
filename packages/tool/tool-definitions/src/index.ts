@@ -74,6 +74,7 @@ export {
 export type { AskArguments, AskCommand, AskCommandEntry } from './ask-protocol.ts'
 export {
   drawToolPortrait,
+  toolDeclarationTexts,
   toolPortrait,
   type ToolCarrier,
   type ToolPortraitFacts,

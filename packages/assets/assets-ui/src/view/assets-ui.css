@@ -413,6 +413,17 @@
     font-size: var(--omne-text-caption);
   }
 
+  .assets-asset-trail {
+    display: inline-flex;
+    align-items: baseline;
+    gap: var(--omne-space-inline);
+    min-width: 0;
+  }
+
+  .assets-trail-line {
+    margin: 0;
+  }
+
   .assets-portrait-standing {
     display: flex;
     flex-wrap: wrap;

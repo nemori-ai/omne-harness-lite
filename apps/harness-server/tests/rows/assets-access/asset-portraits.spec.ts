@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { AssetPortraitView } from '@omne-harness/assets-protocol'
 import { settledSession } from '../../governance/tenant-settings-support.ts'
@@ -7,6 +9,14 @@ import { onReleaseTree, toolCallsThenText } from '../../support/release-tree.ts'
 import { COUNT_PY, WORDCOUNT } from '../../self-extension/support.ts'
 
 type Assets = ProtocolClients['assets']
+
+type Mapping = Readonly<{ name: string; definition: { instructions?: { text: string }[] } }>
+const release = JSON.parse(
+  readFileSync(join(import.meta.dirname, '../../../config/serve.distribution.json'), 'utf8'),
+) as { rows: { id: string; config: { mappings: Mapping[] } }[] }
+const codingSections = (
+  release.rows.find(row => row.id === 'agent-adoptions')?.config.mappings ?? []
+).find(mapping => mapping.name === 'coding')?.definition.instructions
 
 async function portraitOf(
   assets: Assets,
@@ -54,7 +64,7 @@ async function publishDirectory(
 
 describe('assets/v1 draws the portrait of a held asset on the release tree', () => {
   it(
-    'a release tool and one the tenant publishes: their sections, who carries it resident, no run details, and nothing for a tenant the login does not act for',
+    'a release tool, one the tenant publishes and the release coding definition: their sections, who carries a tool resident, what coding carries each round, no run details, and nothing for a tenant the login does not act for',
     { tags: ['slow'], timeout: 240_000 },
     async () => {
       const exitCode = await onReleaseTree({ script: toolCallsThenText(() => []) }, async tree => {
@@ -72,6 +82,50 @@ describe('assets/v1 draws the portrait of a held asset on the release tree', () 
           value: expect.arrayContaining([
             { kind: 'asset', category: 'AgentDefinition', name: 'coding', state: { kind: 'held' } },
           ]),
+        })
+
+        const coding = await portraitOf(assets, tenant, 'AgentDefinition', 'coding')
+        expect(coding.lead?.text.text).toContain('A coding agent with the full tool set')
+        expect(sectionIds(coding)).toEqual(['round', 'recipe', 'seen', 'agent'])
+        const recipe = coding.sections[1]!.blocks.find(block => block.kind === 'facts')
+        if (recipe?.kind !== 'facts') throw new Error('recipe')
+        const held = { kind: 'held' }
+        expect(recipe.facts).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({
+              value: expect.arrayContaining([
+                { kind: 'asset', category: 'tool', name: 'Shell', state: held },
+              ]),
+            }),
+            expect.objectContaining({
+              value: [
+                { kind: 'asset', category: 'skill', name: 'skill-authoring', state: held },
+                { kind: 'asset', category: 'skill', name: 'extending-the-app', state: held },
+              ],
+            }),
+            {
+              name: '引用了但不常驻',
+              value: [{ kind: 'asset', category: 'tool', name: 'Loops', state: held }],
+            },
+          ]),
+        )
+        const [prompt, bars] = coding.sections[3]!.blocks
+        if (prompt?.kind !== 'footprint' || bars?.kind !== 'bars') throw new Error('agent')
+        const system = prompt.texts[0]!.text
+        const sections = (codingSections ?? []).map(section => section.text).join('\n')
+        expect(sections.startsWith('# Role and goal')).toBe(true)
+        expect(system.startsWith(`${sections}\n## Skills kept at hand\n`)).toBe(true)
+        expect(system).toContain('\n- skill-authoring: ')
+        expect(system.indexOf('- skill-authoring')).toBeLessThan(
+          system.indexOf('- extending-the-app'),
+        )
+        expect(bars.bars).toHaveLength(22)
+        const target = coding.sections[2]!.blocks[0]
+        if (target?.kind !== 'footprint') throw new Error('seen')
+        expect(JSON.parse(target.texts[0]!.text)).toMatchObject({
+          agent: 'coding',
+          type: 'master',
+          modes: ['spawn', 'delegate', 'handoff'],
         })
 
         const other = tenantOf(

@@ -41,7 +41,11 @@ const RESIDENT_POINTS: Readonly<Record<string, string>> = Object.freeze({
 const NOT_A_DIRECTORY = 'a definition made here is published from a directory'
 
 /** Whether a tool is there for a tenant now: one of the release, or one it holds in force. Null: that cannot be read. */
-function toolThere(ctx: Context, tenant: TenantId | undefined, name: string): boolean | null {
+export function toolThere(
+  ctx: Context,
+  tenant: TenantId | undefined,
+  name: string,
+): boolean | null {
   const release = releaseOf(ctx)
   if (release.kind !== 'trusted' || tenant === undefined) return null
   if (release.manifest.entries.some(entry => entry.asset.name === name)) return true

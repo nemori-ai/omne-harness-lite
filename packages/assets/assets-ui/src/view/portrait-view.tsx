@@ -341,9 +341,12 @@ export function PortraitSections({
   portrait,
   links,
 }: Readonly<{ portrait: AssetPortraitView; links: PortraitLinks }>) {
+  const first = portrait.sections.findIndex(section =>
+    section.blocks.some(block => block.kind === 'footprint'),
+  )
   return (
     <div className="assets-portrait" {...assetsAssetPortrait.props}>
-      {portrait.sections.map(section => (
+      {portrait.sections.map((section, index) => (
         <section
           key={section.id}
           className="assets-portrait-section"
@@ -351,7 +354,7 @@ export function PortraitSections({
           {...assetsAssetPortraitSection.props}
         >
           <h3 className="assets-portrait-title">{section.title}</h3>
-          <Blocks blocks={section.blocks} links={links} top />
+          <Blocks blocks={section.blocks} links={links} top={index === first} />
         </section>
       ))}
     </div>

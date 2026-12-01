@@ -263,15 +263,20 @@ function agentView(
   return { id: 'agent', title: '在 agent 眼里', blocks }
 }
 
-/** What a person is shown of one tool: worked out from its definition with the functions the model path uses. */
-export function drawToolPortrait(facts: ToolPortraitFacts): PortraitDraft {
-  const { definition, ungated, carriers } = facts
+/** The declaration of a tool as the model is given it, part by part. */
+export function toolDeclarationTexts(definition: ToolDefinition): readonly PortraitText[] {
   const declared = toolDeclarationOf(definition)
-  const declaration = [
+  return [
     named('name', declared.name),
     named('description', declared.description),
     named('parameters', writeJsonText(declared.argumentsSchema)),
   ]
+}
+
+/** What a person is shown of one tool: worked out from its definition with the functions the model path uses. */
+export function drawToolPortrait(facts: ToolPortraitFacts): PortraitDraft {
+  const { definition, ungated, carriers } = facts
+  const declaration = toolDeclarationTexts(definition)
   const declarationBytes = declaration.reduce((sum, one) => sum + utf8(one.text), 0)
   const commands = definition.kind === 'commands' ? definition.commands : []
   const writes = commands.filter(command => command.readOnly !== true).length
