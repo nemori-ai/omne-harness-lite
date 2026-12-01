@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
 import {
+  actorText,
   availabilityText,
   refusalText,
   sessionById,
@@ -48,4 +49,13 @@ it('shows the reason a member cannot be used only when it is written for a perso
   ).toBe('此刻问不到，稍后再试。')
   expect(unaskedText('the canvas cannot be read now')).toBe('此刻问不到它是什么，稍后再试。')
   expect(unaskedText('画布暂时不在')).toBe('此刻问不到它是什么：画布暂时不在')
+})
+
+it('says who acted: you, an agent of a session, or the system', () => {
+  const say = sessionsNamed(new Map([['s-1', '写海报']]))
+  expect([
+    actorText({ kind: 'person', principal: 'p' }, say),
+    actorText({ kind: 'agent', principal: 'a', consumer: 's-1' }, say),
+    actorText({ kind: 'system', component: 'drb.idle-check' }, say),
+  ]).toEqual(['你', 'agent（会话「写海报」）', '系统'])
 })

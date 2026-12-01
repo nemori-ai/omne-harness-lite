@@ -160,7 +160,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
   'media-canvas': { provides: [], injects: ['dynamis', 'canvas'] },
   drb: {
     provides: ['drb', 'drbResources', 'drbPorts', 'drbChanges'],
-    injects: ['storage', 'dynamis', 'tenantDomainLookup'],
+    injects: ['storage', 'dynamis', 'tenantDomainLookup', 'tenantDomainScannerPrincipal'],
     phase: 'composition',
   },
   'drb-session': { provides: [], injects: ['drbPrincipal'], phase: 'composition' },
