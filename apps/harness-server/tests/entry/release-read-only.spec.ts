@@ -18,7 +18,7 @@ const READ_ONLY: Readonly<Record<string, readonly string[]>> = {
   Web: ['help', 'search', 'fetch'],
   Skills: ['help', 'search', 'read', 'list', 'read_file'],
   Calendar: ['help', 'day', 'count', 'shift', 'next', 'nth'],
-  Schedules: ['help', 'preview', 'list', 'show', 'history', 'recover'],
+  Schedules: ['help', 'preview', 'list', 'show', 'history', 'recover', 'features'],
   Jobs: ['help', 'list', 'show'],
   Sessions: ['help', 'list', 'search', 'show', 'read'],
   Agents: ['help', 'targets', 'show', 'list'],

@@ -33,9 +33,13 @@ const EXPECTED: Readonly<
   Skills: [['invoke', 'auto', ['help', 'search', 'read', 'list', 'read_file']]],
   Calendar: [['invoke', 'auto', ['help', 'day', 'count', 'shift', 'next', 'nth']]],
   Schedules: [
-    ['read', 'auto', ['help', 'preview', 'list', 'show', 'history', 'recover']],
+    ['read', 'auto', ['help', 'preview', 'list', 'show', 'history', 'recover', 'features']],
     ['draft', 'auto', ['draft', 'revise', 'discard']],
-    ['activate', 'auto', ['create', 'update', 'replace', 'promote', 'pause', 'resume', 'stop']],
+    [
+      'activate',
+      'auto',
+      ['create', 'update', 'replace', 'promote', 'pause', 'resume', 'stop', 'subscribe'],
+    ],
   ],
   Jobs: [
     ['read', 'auto', ['help', 'list', 'show']],
