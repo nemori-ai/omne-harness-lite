@@ -338,7 +338,7 @@ Session 的应用层由命令处理、协调器和调度器组成，遵守六条
 - 每个会话同一时刻只有一个协调实例在动作。跨进程的第二道保护是操作幂等与 Agent 的条件提交围栏，不是锁。
 - 所有间隔、上限和退避都是策略对象的配置初值，实现可以替换。
 
-协调器与调度器只在 Agent 执行之外决定开始、续入和恢复三件事。执行之内的节点、等待、唤醒和控制处置都归 Agent，所以它们不构成第二个 Loop，分界见[Agent runtime](agent-runtime.md)。精确算法归[通用实现](../../../packages/session/SPEC.md#协调器与调度器)。
+协调器与调度器只在 Agent 执行之外决定开始、续入和恢复三件事。执行之内的调用、等待、唤醒和控制处置都归 Agent，所以它们不构成第二个 Loop，分界见[Agent runtime](agent-runtime.md)。精确算法归[通用实现](../../../packages/session/SPEC.md#协调器与调度器)。
 
 ```mermaid
 flowchart LR
