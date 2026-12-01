@@ -52,6 +52,9 @@ function world() {
     reads: () => reads,
     admit: (name: string, operation = `admit-${name}`) =>
       commands.admit(core.admitOf(A, callId(name), opId(operation))),
+    // Commands on a database object of their own write the store without telling this view.
+    admitApart: (name: string) =>
+      commandsOver(over({})).admit(core.admitOf(A, callId(name), opId(`admit-${name}`))),
     dispatches: (name: string) => commands.dispatches(access(callId(name))),
     // Commands on a database object of their own hold no view of this store: they answer what the store holds.
     fromTheStore: (name: string) => commandsOver(over({})).dispatches(access(callId(name))),
@@ -67,7 +70,7 @@ async function readsOf(w: World, work: () => Promise<unknown>): Promise<number> 
 }
 
 describe('the records of a call, answered from the view of the writer of the model store', () => {
-  it('cites as many earlier calls as it likes: each is read from the store once, however many there are', async () => {
+  it('cites as many earlier calls as it likes: one it did not write is read from the store once, one it wrote is not read', async () => {
     await fc.assert(
       fc.asyncProperty(fc.integer({ min: 1, max: 4 }), async calls => {
         const w = world()
@@ -76,11 +79,11 @@ describe('the records of a call, answered from the view of the writer of the mod
           for (const name of names.slice(0, count))
             expect(await w.dispatches(name)).toEqual({ ok: [] })
         }
-        for (const name of names.slice(0, calls)) expect(await w.admit(name)).toHaveProperty('ok')
+        for (const name of names.slice(0, calls))
+          expect(await w.admitApart(name)).toHaveProperty('ok')
         expect(await readsOf(w, () => cite(calls))).toBe(calls)
         expect(await readsOf(w, () => cite(calls))).toBe(0)
         for (const name of names.slice(calls)) expect(await w.admit(name)).toHaveProperty('ok')
-        expect(await readsOf(w, () => cite(calls * 2))).toBe(calls)
         expect(await readsOf(w, () => cite(calls * 2))).toBe(0)
       }),
       { numRuns: 12 },
@@ -123,6 +126,39 @@ describe('the records of a call, answered from the view of the writer of the mod
       }),
       { numRuns: 60 },
     )
+  })
+
+  it('a write of a call answers its next read from what the write carried: the store is not asked', async () => {
+    const w = world()
+    await w.admit('x')
+    expect(await readsOf(w, () => w.dispatches('x'))).toBe(0)
+    expect(await w.dispatches('x')).toEqual(await w.fromTheStore('x'))
+  })
+
+  it('two writes of one call on the way together keep neither carried answer, whichever is told first', () => {
+    for (const order of [
+      ['first', 'second'],
+      ['second', 'first'],
+    ] as const) {
+      const view = createCallView()
+      view.sent('k')
+      view.sent('k')
+      for (const told of order) view.told('k', 'decided', told)
+      expect(view.hit('k')).toBeUndefined()
+      view.sent('k')
+      view.told('k', 'decided', 'alone')
+      expect(view.hit('k')).toBe('alone')
+    }
+  })
+
+  it('a write whose outcome is unknown keeps nothing it carried, and its call is not answered from the view again', () => {
+    const view = createCallView()
+    view.sent('k')
+    view.told('k', 'unknown', 'carried')
+    expect(view.hit('k')).toBeUndefined()
+    view.sent('k')
+    view.told('k', 'decided', 'later')
+    expect(view.hit('k')).toBeUndefined()
   })
 
   it('a write of one call leaves what is held of another as it is', async () => {

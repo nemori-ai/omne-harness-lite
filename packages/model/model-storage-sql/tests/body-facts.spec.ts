@@ -47,7 +47,12 @@ function database() {
 
 const TEXT = 'a piece of a request'
 const DIGEST = 'd'.repeat(64)
-const stored = { kind: 'participated', response: {} }
+const stored = {
+  kind: 'participated',
+  response: {
+    view: JSON.stringify({ call: null, dispatches: [], parts: [], operation: null, held: 0 }),
+  },
+}
 
 const chunkFacts = (extra: Readonly<Record<string, JsonValue>> = {}) => ({
   intent: 'body-chunk',

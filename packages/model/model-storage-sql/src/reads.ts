@@ -84,6 +84,17 @@ function readCallRows(input: JsonValue, port: ReadPort): JsonValue {
   const tenant = textInput(scope, 'tenant')
   const call = textInput(scope, 'call')
   const operation = scope['operation'] === null ? null : textInput(scope, 'operation')
+  const read = callRowsOf(port, tenant, call, operation)
+  if (read === 'over-bound') throw new Error('the call exceeds the row bound')
+  return read
+}
+
+export function callRowsOf(
+  port: ReadPort,
+  tenant: string,
+  call: string,
+  operation: string | null,
+): JsonValue | 'over-bound' {
   const head = rows(
     port,
     `SELECT ${columnList(TABLES.call)} FROM md_call WHERE tenant = ? AND call = ? LIMIT 1`,
@@ -115,7 +126,7 @@ function readCallRows(input: JsonValue, port: ReadPort): JsonValue {
       WHERE tenant = ? AND call = ? ORDER BY seq, block, part LIMIT ?`,
     [tenant, call, BigInt(budget - dispatches.length + 1)],
   )
-  if (dispatches.length + parts.length > budget) throw new Error('the call exceeds the row bound')
+  if (dispatches.length + parts.length > budget) return 'over-bound'
   return { call: head, dispatches, parts, operation: operationRow, held }
 }
 

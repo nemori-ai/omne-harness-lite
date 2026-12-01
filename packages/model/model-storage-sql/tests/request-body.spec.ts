@@ -38,7 +38,11 @@ function requestOf(length: number): LlmModelRequest {
 
 type Intercept = (request: CommitRequestV2, intent: unknown) => CommitResultV2 | null
 
-type Extra = Readonly<{ clock?: Readonly<{ now: () => string }>; requestChunkGraceMs?: number }>
+type Extra = Readonly<{
+  clock?: Readonly<{ now: () => string }>
+  requestChunkGraceMs?: number
+  callView?: Readonly<{ callBytes: number }>
+}>
 
 function process(
   sqlite: ReturnType<typeof sqliteStorage>,
@@ -385,7 +389,7 @@ describe('the body of an admitted call', () => {
   it('reads the state of the call in the same size for a small and a large request', async () => {
     const stateRead = async (length: number) => {
       const sqlite = sqliteStorage()
-      const p = process(sqlite)
+      const p = process(sqlite, undefined, CHUNK_BYTES, { callView: { callBytes: 0 } })
       const input = p.admit('sized', requestOf(length))
       expect(await p.commands.admit(input)).toHaveProperty('ok')
       p.reads.length = 0
