@@ -359,9 +359,11 @@
 - `decodeModelOperationRef` · `reference.d.ts`
 - `decodeReadId` · `identity-values.d.ts`
 - `encodeModelOperationRef` · `reference.d.ts`
+- `isJudgedModelMessage` = `isJudgedMessage` · `judged-messages.d.ts`
 - `isJudgedModelRequest` · `judge-request.d.ts`
 - `judgeAdmit` · `judge-request.d.ts`
 - `judgeFixedModelRequest` · `judge-request.d.ts`
+- `judgeModelMessage` · `judged-messages.d.ts`
 - `judgeModelRequest` · `judge-request.d.ts`
 - `judgeReplayDeclaration` · `replay-values.d.ts`
 - `judgeStoredModelRequest` · `judge-request.d.ts`
@@ -1626,6 +1628,16 @@ export declare function judgeModelRequest<K extends FixedModelRequest['kind']>(k
     kind: K;
 }>, ModelInputRejection>;
 export declare function judgeAdmit<P>(value: ModelAdmitCandidate<P>): Outcome<Admit<P>, ModelInputRejection>;
+```
+
+## 声明文件 `judged-messages.d.ts`
+
+```ts
+import { type Message } from '@omne-harness/message';
+import { type Outcome } from '@omne-harness/operation-result';
+import type { ModelInputRejection } from './judge-request.ts';
+export declare const isJudgedMessage: (value: unknown) => value is Message;
+export declare function judgeModelMessage(value: unknown): Outcome<Message, ModelInputRejection>;
 ```
 
 ## 声明文件 `live-call.d.ts`
@@ -3017,6 +3029,7 @@ export type { ModelOperationParts, ModelOperationRef } from '../reference.ts';
 export { decodeModelOperationRef, encodeModelOperationRef, resolveModelOperationRef, } from '../reference.ts';
 export type { ModelAdmitCandidate, ModelInputRejection } from '../judge-request.ts';
 export { MODEL_INPUT_LIMITS, judgeAdmit, judgeFixedModelRequest, isJudgedModelRequest, judgeStoredModelRequest, judgeModelRequest, } from '../judge-request.ts';
+export { isJudgedMessage as isJudgedModelMessage, judgeModelMessage } from '../judged-messages.ts';
 export { requestHead, requestRepresentation } from '../request-head.ts';
 export { messagesWitness, witnessed } from '../messages-witness.ts';
 export { continuedMessages, judgeReplayDeclaration, projectReplay } from '../replay-values.ts';

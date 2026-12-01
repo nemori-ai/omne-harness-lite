@@ -367,6 +367,14 @@ export declare function encodeFixedRequestRecord(value: FixedRequestRecord): Jso
 export declare function decodeFixedRequestRecord(value: unknown): Outcome<FixedRequestRecord, FixedRequestRecordRejection>;
 ```
 
+## 声明文件 `frozen-messages.d.ts`
+
+```ts
+import type { Message } from '@omne-harness/message';
+export declare function freezeMessage<T extends Message>(message: T): T;
+export declare const isFrozenMessage: (message: Message) => boolean;
+```
+
 ## 声明文件 `guidance-directories.d.ts`
 
 ```ts
@@ -571,7 +579,7 @@ import type { AdoptedRequestFact, AssemblyFailure, ContinuationBasis, HistoryEvi
 export type ModelInputContent = Pick<M.AssembledModelInput, 'system' | 'messages' | 'tools' | 'toolChoice' | 'source'>;
 export declare function buildModelInput(selection: Pick<SelectedModel, 'profile' | 'parameters' | 'replay'>, content: ModelInputContent): M.AssembledModelInput;
 export type MessageTexts = readonly string[];
-export declare const messageTexts: (messages: readonly Message[]) => MessageTexts;
+export declare function messageTexts(messages: readonly Message[]): MessageTexts;
 export type ContinuationFacts = Omit<ContinuationBasis, 'call' | 'fixed'>;
 export declare function continuationFacts(history: HistoryEvidence, selection: SelectedModel, assembled: M.AssembledModelInput, projection: M.Adoption, texts: MessageTexts): ContinuationFacts;
 export type Continuation = Readonly<{
@@ -896,7 +904,7 @@ export interface PromptContributionRegistry {
 ```ts
 import type * as M from '@omne-harness/model-contract';
 import { type ContentBlock, type BlockId, type ContentReference } from '@omne-harness/content-block';
-import { type Message, type MessageId } from '@omne-harness/message';
+import type { Message, MessageId } from '@omne-harness/message';
 import { type Modality } from '@omne-harness/modality';
 import type { RepresentationChoice } from './values.js';
 import type { RepresentationPolicyPort } from './ports.js';
