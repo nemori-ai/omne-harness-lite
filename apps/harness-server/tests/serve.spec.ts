@@ -80,7 +80,7 @@ afterEach(() => {
 })
 
 describe('serve: the release tree of doubles', () => {
-  it('the release tree of 134 real and 2 s0-double rows loads, accepts, stops on request and exits 0', async () => {
+  it('the release tree of 135 real and 2 s0-double rows loads, accepts, stops on request and exits 0', async () => {
     const base = realpathSync(mkdtempSync(join(tmpdir(), 'serve-release-')))
     try {
       const port = await freePort()
@@ -240,7 +240,7 @@ describe('serve: the release tree of doubles', () => {
         scope: 'serving',
         accepting: true,
         outcome: 'ready',
-        enabledRows: 136,
+        enabledRows: 137,
         barrierCalls: 1,
         implementations: { real: 135, 'contract-double': 0, 's0-double': 2 },
       })
