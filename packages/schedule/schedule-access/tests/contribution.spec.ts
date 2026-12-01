@@ -6,7 +6,10 @@ import { scheduleProtocol } from '@omne-harness/schedule-protocol'
 import { tenant, tenantCodec } from '@omne-harness/legal-identity'
 import {
   DEFAULT_AGENT_RESULT_POLICY,
+  ScheduleCandidateSchema,
+  ScheduleFeatureCatalogSchema,
   SchedulePreviewViewSchema,
+  ScheduleSubscriptionSchema,
   type ScheduleCallContext,
   type ScheduleInstant,
 } from '@omne-harness/schedule-contract'
@@ -46,6 +49,7 @@ const view = (control: string) => ({
   control,
   standing: { kind: 'ready' },
   nextOccurrence: null,
+  subscription: null,
 })
 const error = (code: string) => ({
   code,
@@ -89,7 +93,7 @@ function world(
     if (value instanceof Error) throw value
     return value
   }
-  const all = ['list', 'get', 'revisions', 'agenda', 'preview', 'executions']
+  const all = ['list', 'get', 'revisions', 'agenda', 'preview', 'executions', 'features']
   const built =
     faces === null
       ? undefined
@@ -99,6 +103,8 @@ function world(
             create: reply('create'),
             execute: reply('execute'),
             queryOperation: reply('queryOperation'),
+            subscribe: reply('subscribe'),
+            changeSubscription: reply('changeSubscription'),
           },
           jobs: {
             get: reply('job.get'),
@@ -356,6 +362,7 @@ describe('preview', () => {
     originalLocals: ['2026-11-30T17:00:00'],
     adjustedLocal: '2026-11-30T17:00:00',
     scheduledAt: '2026-11-30T09:00:00.000Z',
+    dueAt: null,
     utcOffset: '+08:00',
     dstDisposition: 'unique' as const,
     dateExplanation: [],
@@ -1117,5 +1124,240 @@ describe('agent work a person writes is completed before it is read', () => {
         work: tree(agent(current)),
       }),
     ).toEqual({ outcome: 'not-committed', body: {} })
+  })
+})
+
+describe('system features', () => {
+  const catalog = ScheduleFeatureCatalogSchema.parse({
+    features: [
+      {
+        name: 'daily-digest',
+        version: 2,
+        title: '每日摘要',
+        description: '每天早上汇总昨天的事',
+        controllable: true,
+        parameters: {
+          hour: { kind: 'number', title: '几点', default: 9 },
+          topic: { kind: 'string', title: '主题', default: '全部' },
+          quiet: { kind: 'boolean', title: '安静', default: false },
+        },
+        staggerWindowMs: 600000,
+        policyVersion: 'p-1',
+      },
+    ],
+  })
+  const subscription = ScheduleSubscriptionSchema.parse({
+    feature: 'daily-digest',
+    featureVersion: 2,
+    parameters: { hour: 8 },
+    staggerOffsetMs: 250000,
+    policyVersion: 'p-1',
+  })
+  const next = ScheduleCandidateSchema.parse({
+    sourceKeys: ['daily'],
+    originalLocals: ['2026-11-30T08:00:00'],
+    adjustedLocal: '2026-11-30T08:00:00',
+    scheduledAt: '2026-11-30T00:00:00.000Z',
+    dueAt: '2026-11-30T00:04:10.000Z',
+    utcOffset: '+08:00',
+    dstDisposition: 'unique',
+    dateExplanation: [],
+    basis: {
+      calendarId: null,
+      calendarVersionId: null,
+      timezone: 'Asia/Shanghai',
+      tzdbVersion: '2025b',
+      publicationGeneration: null,
+      environmentRevision: null,
+      ruleEngineVersion: 'r1',
+      definitionRevision: 0,
+    },
+    eligibleOrdinal: 1,
+  })
+  const subscribed = { ...view('active'), nextOccurrence: next, subscription }
+  const instant = (text: string) => {
+    const parsed = parseInstant(text)
+    if (!parsed.ok) throw new TypeError(text)
+    return parsed.value
+  }
+  const answered = {
+    outcome: 'succeeded',
+    body: {
+      schedule: ID,
+      label: 'active',
+      control: 'active',
+      standing: 'ready',
+      author: { kind: 'agent', session: 'session-1' },
+      next: {
+        at: instant('2026-11-30T00:00:00.000Z'),
+        local: '2026-11-30T08:00:00',
+        calendar: null,
+        version: null,
+        dueAt: instant('2026-11-30T00:04:10.000Z'),
+      },
+      revision: 2,
+      subscription: { ...subscription, parameters: tree({ hour: 8 }) },
+      createdAt: instant(at),
+      definition: tree({ label: 'active' }),
+    },
+  }
+  const subscribe = {
+    tenant: tenantId,
+    subscribeId: 's-1',
+    feature: 'daily-digest',
+    parameters: tree({ hour: 8 }),
+  }
+  const change = {
+    tenant: tenantId,
+    actionId: 'a-1',
+    schedule: ID,
+    revision: 2,
+    parameters: tree({ hour: 7, quiet: true }),
+  }
+  const committed = { kind: 'committed', operationRef: 'op-1', value: subscribed, replayed: false }
+
+  it('lists each feature with its parameters by name and their defaults; an empty catalog is an empty list, an unreadable one is no basis', async () => {
+    const { ops, asked } = world({ features: { kind: 'ok', value: catalog } })
+    expect(await ops['list-features'](call, { tenant: tenantId })).toEqual({
+      outcome: 'succeeded',
+      body: {
+        items: [
+          {
+            name: 'daily-digest',
+            version: 2,
+            title: '每日摘要',
+            description: '每天早上汇总昨天的事',
+            controllable: true,
+            parameters: [
+              { name: 'hour', kind: 'number', title: '几点', default: tree(9) },
+              { name: 'topic', kind: 'string', title: '主题', default: tree('全部') },
+              { name: 'quiet', kind: 'boolean', title: '安静', default: tree(false) },
+            ],
+            staggerWindowMs: 600000,
+            policyVersion: 'p-1',
+          },
+        ],
+      },
+    })
+    expect(asked).toEqual([['features', {}]])
+    const empty = world({ features: { kind: 'ok', value: { features: [] } } })
+    expect(await empty.ops['list-features'](call, { tenant: tenantId })).toEqual({
+      outcome: 'succeeded',
+      body: { items: [] },
+    })
+    for (const failed of [
+      { kind: 'error', error: error('provider_failure') },
+      new Error('point unreadable'),
+    ]) {
+      const { ops: down } = world({ features: failed })
+      expect(await down['list-features'](call, { tenant: tenantId })).toEqual({
+        outcome: 'basis-unavailable',
+      })
+    }
+  })
+
+  it('subscribes with the parameters as the schedule takes them, and answers the schedule it made with its subscription and when it is really due', async () => {
+    const { ops, asked } = world({ subscribe: committed })
+    expect(await ops['subscribe-feature'](call, subscribe)).toEqual(answered)
+    expect(asked).toEqual([
+      [
+        'subscribe',
+        {
+          feature: 'daily-digest',
+          parameters: { hour: 8 },
+          meta: {
+            operationKey: expect.stringMatching(/^subscribe:[0-9a-f]{64}$/),
+            expectedRevision: null,
+          },
+        },
+      ],
+    ])
+    await ops['subscribe-feature'](call, subscribe)
+    const keys = asked.map(
+      ([, input]) => (input as { meta: { operationKey: string } }).meta.operationKey,
+    )
+    expect(new Set(keys).size).toBe(1)
+  })
+
+  it('changes the parameters of a subscription as one revision of its schedule', async () => {
+    const { ops, asked } = world({ changeSubscription: committed })
+    expect(await ops['change-subscription'](call, change)).toEqual(answered)
+    expect(asked).toEqual([
+      [
+        'changeSubscription',
+        {
+          scheduleId: ID,
+          parameters: { hour: 7, quiet: true },
+          meta: {
+            operationKey: expect.stringMatching(/^change-subscription:[0-9a-f]{64}$/),
+            expectedRevision: 2,
+          },
+        },
+      ],
+    ])
+  })
+
+  it.each([
+    [
+      'unknown_feature',
+      { outcome: 'invalid', body: { code: 'unknown_feature', reason: 'unknown_feature' } },
+    ],
+    [
+      'invalid_parameters',
+      { outcome: 'invalid', body: { code: 'invalid_parameters', reason: 'invalid_parameters' } },
+    ],
+    ['not_controllable', { outcome: 'unsupported', body: { code: 'not_controllable' } }],
+    ['feature_unavailable', { outcome: 'unsupported', body: { code: 'feature_unavailable' } }],
+    ['already_subscribed', { outcome: 'conflict', body: { code: 'already_subscribed' } }],
+    ['capacity_exceeded', { outcome: 'limited', body: {} }],
+  ])('a subscription refused with %s answers it in its outcome', async (code, outcome) => {
+    const rejected = { kind: 'rejected', error: error(code) }
+    const { ops } = world({ subscribe: rejected, changeSubscription: rejected })
+    expect(await ops['subscribe-feature'](call, subscribe)).toEqual(outcome)
+    expect(await ops['change-subscription'](call, change)).toEqual(outcome)
+  })
+
+  it('a change of a schedule that is not visible, or not a schedule id, answers not visible; a subscription has no such outcome', async () => {
+    const { ops, asked } = world({
+      changeSubscription: { kind: 'rejected', error: error('not_found') },
+    })
+    expect(await ops['change-subscription'](call, change)).toEqual({
+      outcome: 'not-visible',
+      body: {},
+    })
+    expect(await ops['change-subscription'](call, { ...change, schedule: 'not an id' })).toEqual({
+      outcome: 'not-visible',
+      body: {},
+    })
+    expect(asked).toHaveLength(1)
+    const other = world({ subscribe: { kind: 'rejected', error: error('forbidden') } })
+    expect(await other.ops['subscribe-feature'](call, subscribe)).toEqual({ outcome: 'denied' })
+  })
+
+  it('refuses a feature name the schedule cannot take and parameters that are not text, numbers or truth values, before the domain', async () => {
+    const { ops, asked } = world({ subscribe: committed, changeSubscription: committed })
+    expect(await ops['subscribe-feature'](call, { ...subscribe, feature: '' })).toEqual({
+      outcome: 'invalid',
+      body: { code: 'unknown_feature' },
+    })
+    const nested = tree({ hour: { at: 8 } })
+    expect(await ops['subscribe-feature'](call, { ...subscribe, parameters: nested })).toEqual({
+      outcome: 'invalid',
+      body: { code: 'invalid_parameters' },
+    })
+    expect(await ops['change-subscription'](call, { ...change, parameters: nested })).toEqual({
+      outcome: 'invalid',
+      body: { code: 'invalid_parameters' },
+    })
+    expect(asked).toEqual([])
+  })
+
+  it('a subscription whose answer is not known, or whose call threw, is unknown', async () => {
+    const unknown = { kind: 'unknown', operationRef: 'op-1', retryAfterMs: 0 }
+    for (const reply of [unknown, new Error('lost')]) {
+      const { ops } = world({ subscribe: reply, changeSubscription: reply })
+      expect(await ops['subscribe-feature'](call, subscribe)).toEqual({ outcome: 'unknown' })
+      expect(await ops['change-subscription'](call, change)).toEqual({ outcome: 'unknown' })
+    }
   })
 })

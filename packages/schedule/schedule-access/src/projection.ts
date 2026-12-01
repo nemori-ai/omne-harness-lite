@@ -13,6 +13,8 @@ import {
   type ScheduleDomainError,
   type ScheduleInstruction,
   type ScheduleExecutionRow,
+  type ScheduleFeatureInfo,
+  type ScheduleSubscription,
   type ScheduleJobDetail,
   type ScheduleJobRun,
   type ScheduleRevisionView,
@@ -81,6 +83,26 @@ export function upcomingOf(candidate: ScheduleCandidate) {
     local: candidate.adjustedLocal as string,
     calendar: candidate.basis.calendarId,
     version: candidate.basis.calendarVersionId,
+    ...(candidate.dueAt === null ? {} : { dueAt: instantOf(candidate.dueAt) }),
+  }
+}
+
+function subscriptionOf(subscription: ScheduleSubscription) {
+  const parameters = treeOf(subscription.parameters)
+  if (parameters.kind !== 'object') throw new TypeError('schedule-access: parameters are an object')
+  return { ...subscription, parameters }
+}
+
+/** A feature as the protocol lists it: each declared parameter by name, with its default. */
+export function featureOf(feature: ScheduleFeatureInfo) {
+  return {
+    ...feature,
+    parameters: Object.entries(feature.parameters).map(([name, parameter]) => ({
+      name,
+      kind: parameter.kind,
+      title: parameter.title,
+      default: treeOf(parameter.default),
+    })),
   }
 }
 
@@ -100,6 +122,7 @@ export function cardOf(view: ScheduleView) {
     author: authorOf(view),
     next: view.nextOccurrence === null ? null : upcomingOf(view.nextOccurrence),
     revision: view.revision,
+    ...(view.subscription === null ? {} : { subscription: subscriptionOf(view.subscription) }),
   }
 }
 
@@ -132,6 +155,8 @@ const INVALID = new Set([
   'invalid_timezone',
   'invalid_transition',
   'no_future_slot',
+  'unknown_feature',
+  'invalid_parameters',
 ])
 const UNSUPPORTED = new Set([
   'missing_environment',
@@ -139,6 +164,8 @@ const UNSUPPORTED = new Set([
   'unknown_calendar_version',
   'coverage_insufficient',
   'search_limit',
+  'not_controllable',
+  'feature_unavailable',
 ])
 const CONFLICT = new Set([
   'revision_conflict',
@@ -146,6 +173,7 @@ const CONFLICT = new Set([
   'stale_cursor',
   'operation_key_conflict',
   'preparation_conflict',
+  'already_subscribed',
 ])
 
 /** One kind per domain error; another tenant's schedule and a missing one answer the same. */

@@ -5,11 +5,14 @@ import type {
   LoginIdentity,
 } from '@omne-harness/access-cordis-contract'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
+import { writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import {
+  ScheduleFeatureParametersSchema,
   ScheduleIdSchema,
   ScheduleJobIdSchema,
   ScheduleOperationKeySchema,
   ScheduleReasonSchema,
+  ScheduleRefSchema,
   createScheduleOperationIntent,
   fingerprintScheduleOperation,
   type ScheduleCallContext,
@@ -17,6 +20,7 @@ import {
   type ScheduleCommandResult,
   type ScheduleCreateRequest,
   type ScheduleDomainError,
+  type ScheduleFeatureParameters,
   type ScheduleJobRecall,
   type ScheduleJobWrite,
   type ScheduleOperationView,
@@ -37,6 +41,7 @@ import {
   definitionOf,
   instructionOf,
   detailOf,
+  featureOf,
   historyRowOf,
   instantOf,
   jobDetailOf,
@@ -93,6 +98,12 @@ function operationKey(tenant: string, kind: string, id: string) {
       .update(JSON.stringify([tenant, kind, id]))
       .digest('hex')}`,
   )
+}
+
+/** The parameters a client sends, as the schedule takes them: names to text, numbers or truth values. */
+function parametersOf(tree: JsonValue): ScheduleFeatureParameters | undefined {
+  const parsed = ScheduleFeatureParametersSchema.safeParse(JSON.parse(writeJsonText(tree)))
+  return parsed.success ? parsed.data : undefined
 }
 
 type Read<T> = T | Unread | undefined
@@ -262,9 +273,22 @@ function readHandlers(
   input: ScheduleContributionInput,
 ): Pick<
   Handlers,
-  'list-schedules' | 'read-schedule' | 'read-revisions' | 'read-agenda' | 'preview'
+  | 'list-schedules'
+  | 'read-schedule'
+  | 'read-revisions'
+  | 'read-agenda'
+  | 'preview'
+  | 'list-features'
 > {
   return {
+    async 'list-features'(call, body) {
+      const ready = await prepare(call.principal, body.tenant)
+      if (ready.outcome !== null) return ready
+      const catalog = await read(() => ready.faces.queries.features(ready.context, {}))
+      if (catalog === undefined) return UNAVAILABLE
+      if (catalog.kind === 'error') return refused(catalog.error, [])
+      return { outcome: 'succeeded', body: { items: catalog.value.features.map(featureOf) } }
+    },
     async 'list-schedules'(call, body) {
       const ready = await prepare(call.principal, body.tenant)
       if (ready.outcome !== null) return ready
@@ -406,9 +430,56 @@ function writeHandlers({
   defaultsOf,
 }: Steps): Pick<
   Handlers,
-  'create-schedule' | 'query-create-schedule' | 'manage-schedule' | 'query-manage-schedule'
+  | 'create-schedule'
+  | 'query-create-schedule'
+  | 'manage-schedule'
+  | 'query-manage-schedule'
+  | 'subscribe-feature'
+  | 'change-subscription'
 > {
   return {
+    async 'subscribe-feature'(call, body) {
+      const ready = await prepare(call.principal, body.tenant)
+      if (ready.outcome !== null) return ready
+      const feature = ScheduleRefSchema.safeParse(body.feature)
+      if (!feature.success) return invalid('unknown_feature')
+      const parameters = parametersOf(body.parameters)
+      if (parameters === undefined) return invalid('invalid_parameters')
+      const meta = {
+        operationKey: operationKey(ready.tenantText, 'subscribe', body.subscribeId),
+        expectedRevision: null,
+      }
+      return commit(
+        () =>
+          ready.faces.commands.subscribe(ready.context, {
+            feature: feature.data,
+            parameters,
+            meta,
+          }),
+        ['invalid', 'unsupported', 'conflict', 'limited'],
+      )
+    },
+    async 'change-subscription'(call, body) {
+      const ready = await prepare(call.principal, body.tenant)
+      if (ready.outcome !== null) return ready
+      const scheduleId = ScheduleIdSchema.safeParse(body.schedule)
+      if (!scheduleId.success) return { outcome: 'not-visible', body: {} }
+      const parameters = parametersOf(body.parameters)
+      if (parameters === undefined) return invalid('invalid_parameters')
+      const meta = {
+        operationKey: operationKey(ready.tenantText, 'change-subscription', body.actionId),
+        expectedRevision: body.revision,
+      }
+      return commit(
+        () =>
+          ready.faces.commands.changeSubscription(ready.context, {
+            scheduleId: scheduleId.data,
+            parameters,
+            meta,
+          }),
+        ['invalid', 'unsupported', 'conflict', 'limited', 'not-visible'],
+      )
+    },
     async 'create-schedule'(call, body) {
       const ready = await prepare(call.principal, body.tenant)
       if (ready.outcome !== null) return ready
