@@ -160,7 +160,7 @@ function portsOf(ctx: Context, principal: unknown, connectBound: Millis): Adapte
 export const mcpNotificationRow = defineRow({
   row: 'mcp-notification',
   implementation: 'real',
-  swap: 'implementation',
+  swap: 'rerun',
   manifest: {
     provides: [mcpEventConsumerKey],
     injects: [MCP_NOTIFICATION_PRINCIPAL_KEY, TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY],
