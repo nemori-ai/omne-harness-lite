@@ -1,6 +1,11 @@
 import type { JsonValue } from '@omne-harness/json-text'
 import { fail, succeed } from '@omne-harness/operation-result'
-import type { CommandTable, ToolCommandRelease, ToolGate } from '@omne-harness/tool-contract'
+import type {
+  CommandTable,
+  ToolCommandRelease,
+  ToolGate,
+  ToolProgramAccess,
+} from '@omne-harness/tool-contract'
 import {
   commandGuide,
   defineCommandTool,
@@ -13,6 +18,7 @@ import {
   type ToolOperationParameters,
 } from '@omne-harness/tool-contract/provider'
 import { read, submit, writeRequestOf, type ReadArguments, type WriteArguments } from './calls.ts'
+import { programAccessOf, programOf, returnsOf } from './program.ts'
 import { schedulesOf, type BoundSchedules, type ScheduleFaces } from './port.ts'
 import {
   ACTIVATION_KIND,
@@ -116,7 +122,7 @@ const menu: CommandTable = {
     name,
     summary: schedulesSummaries[name],
     parameters: { kind: 'declared', value: schedulesContract(name) },
-    returns,
+    returns: returnsOf('Schedules', name, returns),
   })),
 }
 
@@ -221,6 +227,7 @@ export function createSchedulesAuthor(
       summary: string
       operation: ToolOperation<null, ToolMessageContentBlock>
       release: ToolCommandRelease
+      program: ToolProgramAccess
       readOnly: boolean
     }
   > = {}
@@ -234,7 +241,7 @@ export function createSchedulesAuthor(
       Extract<ToolOperationParameters, { kind: 'declared' }>
     >({
       parameters: { kind: 'declared', value: schedulesContract(name) },
-      returns,
+      returns: returnsOf('Schedules', name, returns),
       ...(activates ? { describeRelease: describeActivation as never } : {}),
       author: {
         kind: 'ordinary',
@@ -242,6 +249,7 @@ export function createSchedulesAuthor(
         waits: [],
         executor: schedulesExecutor,
         ...textResult('Schedules', maximum),
+        program: programOf('Schedules', name),
       },
     })
     if ('failure' in operation)
@@ -255,6 +263,7 @@ export function createSchedulesAuthor(
             detail: { kind: ACTIVATION_KIND, schema: activationSchema },
           }
         : { gate: SCHEDULES_GATE_OF[name] },
+      program: programAccessOf('Schedules', name),
       readOnly: SCHEDULES_GATE_OF[name] === 'read',
     }
   }

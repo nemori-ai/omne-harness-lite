@@ -7557,6 +7557,9 @@ importers:
       '@omne-harness/schedule-contract':
         specifier: workspace:*
         version: link:../schedule-contract
+      '@omne-harness/schema-provider':
+        specifier: workspace:*
+        version: link:../../schema/schema-provider
       '@omne-harness/tool-contract':
         specifier: workspace:*
         version: link:../../tool/tool-contract
