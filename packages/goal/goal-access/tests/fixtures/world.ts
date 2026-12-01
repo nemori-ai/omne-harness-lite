@@ -123,6 +123,7 @@ export const RECORD: GoalRecord = {
   wake: null,
   observed: null,
   examination: NO_EXAMINATION,
+  closure: null,
 }
 export const ACTIVE: GoalRecord = {
   ...RECORD,

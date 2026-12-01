@@ -7,6 +7,7 @@ import {
   type GoalDecisions,
   type GoalHistory,
   type GoalChanges,
+  type GoalClosures,
   type GoalExamining,
   type GoalJudging,
   type GoalSessions,
@@ -35,6 +36,7 @@ export type GoalLocalOptions = Readonly<{
     judging: GoalJudging
     examining: GoalExamining
     changes?: GoalChanges
+    closures?: GoalClosures
   }>
   clock: Clock
   timers: Timers

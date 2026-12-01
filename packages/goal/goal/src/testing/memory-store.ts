@@ -24,7 +24,8 @@ export function memoryTxn(rows: TenantGoals): GoalTxn {
   }
 }
 
-const owes = (row: GoalRecord): boolean => row.wake !== null || owesExamination(row.examination)
+const owes = (row: GoalRecord): boolean =>
+  row.wake !== null || row.closure !== null || owesExamination(row.examination)
 const examines = (row: GoalRecord, examiner: string): boolean =>
   row.state.status !== 'settled' && row.examination.examiner === examiner
 

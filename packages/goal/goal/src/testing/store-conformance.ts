@@ -60,6 +60,7 @@ export function conformanceGoal(change: Partial<GoalRecord> = {}, generation = 1
     wake: null,
     observed: null,
     examination: NO_EXAMINATION,
+    closure: null,
     ...change,
   }
 }
@@ -175,6 +176,22 @@ export const storeConformance: readonly StoreConformanceCase[] = [
         await store.commit(T1, { session: S1, expected: 1, next: { ...owing, wake: null } }),
       )
       hold(read(await store.owing(T1)).length === 0, 'a cleared debt is still listed')
+    },
+  },
+  {
+    name: 'a settled goal that owes its closure is written with it in one commit and listed until the debt is cleared',
+    async run(open) {
+      const store = await open()
+      const live = conformanceGoal()
+      committed(await store.commit(T1, { session: S1, expected: 0, next: live }))
+      const closed = { ...settled(live), closure: { at: '2026-12-01T00:00:00.000Z' } }
+      const written = committed(await store.commit(T1, { session: S1, expected: 1, next: closed }))
+      hold(written.kind === 'written', 'the settling write stood')
+      hold(same(read(await store.latest(T1, S1)), written.record), 'the closure is in the record')
+      hold(same(read(await store.owing(T1)), [written.record]), 'the owing closure is listed')
+      const next = { ...closed, closure: null }
+      committed(await store.commit(T1, { session: S1, expected: 2, next }))
+      hold(read(await store.owing(T1)).length === 0, 'a cleared closure is still listed')
     },
   },
   {

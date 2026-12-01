@@ -7,6 +7,7 @@ import {
   type Goals,
 } from '@omne-harness/goal-contract'
 import { uncited } from './citing.ts'
+import type { GoalClosures } from './closures.ts'
 import { decideCommand, decideWrite, describeProposal } from './decide.ts'
 import { createChoosing } from './choosing.ts'
 import { createObserving } from './observing.ts'
@@ -41,6 +42,7 @@ export type GoalsDependencies = Readonly<{
   clock: Clock
   hints: ReconcileHints
   changes?: GoalChanges
+  closures?: GoalClosures
 }>
 
 /** A read of a port; one that fails has no basis. */
@@ -52,7 +54,8 @@ const ask = <T>(read: () => Promise<PortRead<T>>): Promise<PortRead<T>> =>
 export function createGoals(deps: GoalsDependencies): Goals & GoalChecking & GoalReconciling {
   const { store } = deps
   const writing = createWriting(deps)
-  const { permitted, settle, factsOf, written, deliver, hand, watch, settleOwed } = writing
+  const { permitted, settle, factsOf, written, deliver, tellClosure, hand, watch, settleOwed } =
+    writing
 
   /** What the working agent asks of its own goal. A session that examines for a goal is refused it: it has two commands, and they are of that goal. */
   async function ofTheWorker(
@@ -165,6 +168,7 @@ export function createGoals(deps: GoalsDependencies): Goals & GoalChecking & Goa
       if (owing.kind === 'unavailable') return
       for (const record of owing.value) {
         await deliver(tenant, record)
+        await tellClosure(tenant, record)
         await hand(tenant, record)
         await watch(tenant, record)
         await settleOwed(tenant, record)

@@ -12,8 +12,8 @@ const parsed = (rows: QueryRows['rows']): GoalRecord[] =>
 
 const flag = (on: boolean) => (on ? 1 : 0)
 const generationOf = (record: GoalRecord) => record.state.generation
-const owes = ({ wake, examination }: GoalRecord): boolean =>
-  wake !== null || owesExamination(examination)
+const owes = ({ wake, examination, closure }: GoalRecord): boolean =>
+  wake !== null || closure !== null || owesExamination(examination)
 const columns = (record: GoalRecord) =>
   [
     record.version,
@@ -69,7 +69,7 @@ export function examinedBy(port: SqlPort, examiner: string): GoalRecord | null {
   return parsed(port.execute(sql, [examiner]).rows)[0] ?? null
 }
 
-/** The goals that owe their session a reminder or the examining side a batch. A result that reaches past the limit fails instead of being cut. */
+/** The goals that owe their session a reminder, the examining side a batch, or the outside their closure. A result that reaches past the limit fails instead of being cut. */
 export function owingGoals(port: SqlPort): GoalRecord[] {
   const sql = `SELECT record FROM gl_goals WHERE owing = 1 ORDER BY session, generation LIMIT ${String(ROW_LIMIT + 1)}`
   const found = port.execute(sql, []).rows
