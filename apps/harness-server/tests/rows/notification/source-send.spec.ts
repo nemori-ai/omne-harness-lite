@@ -34,6 +34,8 @@ function sending(answer: () => Promise<Sent>) {
       return answer()
     },
     querySend: async () => ({ kind: 'unknown' }),
+    closeScope: async () => ({ kind: 'unknown' }),
+    prune: async () => ({ kind: 'unknown' }),
   }
   return { service, seen }
 }

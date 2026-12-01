@@ -48,6 +48,10 @@ const REFUSALS: Readonly<Record<Refusal, readonly [Kind, string]>> = {
     'the filter names an attribute this event type does not declare; see sources',
   ],
   'not-own-recipient': ['unsupported', 'you can only change your own subscriptions'],
+  'scope-closed': [
+    'conflict',
+    'this scope is closed and takes no subscription; you get its closing notice',
+  ],
 }
 
 const completed = (command: NotificationsCommandName, value: unknown): Answer =>

@@ -1,5 +1,7 @@
 import {
   acceptSend,
+  closeScope,
+  pruneScopes,
   formBeatUnit,
   formStrongUnit,
   markNotification,
@@ -41,6 +43,8 @@ const RUN: Record<ScriptName, (txn: NotificationTxn, command: never) => unknown>
   remind: remindStanding,
   recordDelivery,
   setPullState: writePullState,
+  closeScope,
+  prune: pruneScopes,
 }
 
 export default {

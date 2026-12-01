@@ -77,6 +77,7 @@ function subscriptionRefusal(reason: SubscriptionRefusal) {
     case 'invalid-request':
     case 'invalid-scope':
     case 'invalid-term':
+    case 'scope-closed':
       return REQUEST
     case 'not-permitted':
     case 'not-own-recipient':
