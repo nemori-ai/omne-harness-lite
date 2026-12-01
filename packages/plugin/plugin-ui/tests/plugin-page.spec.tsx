@@ -50,7 +50,9 @@ const entryWith = (
   row: { name: 'tool-kit', enabled, summary: null },
   settings: settings.map(key => ({
     key,
-    view: { kind: ordinary.has(key) ? 'ordinary' : 'permission' },
+    view: {
+      kind: ordinary.has(key) ? 'ordinary' : key.startsWith('secret:') ? 'secret' : 'permission',
+    },
   })),
   detail,
   action: { kind: 'none' },
@@ -315,6 +317,26 @@ describe('the settings and permissions of one plugin', () => {
     expect(screen.queryByText('它带来的东西都没有要设的。')).toBeNull()
     unmount()
     expect(declared.asked).toEqual(['open t plugin:tool-kit', 'close plugin:tool-kit'])
+  })
+
+  it('draws a secret its manifest declares beside the permission, so a person sets the credential here', () => {
+    const fake = viewOf({ kind: 'read', asset: { effect: EFFECT } }, true, [
+      'invoke',
+      'secret:token',
+    ])
+    render(
+      <PluginPage
+        governance={fake.governance}
+        tenant="t"
+        pointAt="tool-kit"
+        go={() => undefined}
+      />,
+    )
+    const rows = [...screen.getByRole('region', { name: 'tool-kit' }).querySelectorAll('p')]
+    expect(rows.map(row => row.textContent).filter(text => /^asset /u.test(text ?? ''))).toEqual([
+      'asset invoke',
+      'asset secret:token',
+    ])
   })
 
   it('disabled, draws none of its rows and says they apply, and are changed here, once it is enabled', () => {

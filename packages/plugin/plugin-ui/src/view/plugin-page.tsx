@@ -453,7 +453,7 @@ export function PluginReading({
           <SettingsSection
             enabled={row.enabled}
             nothingToSet={nothingToSet}
-            permissions={settings.filter(setting => setting.view.kind === 'permission')}
+            permissions={settings.filter(setting => setting.view.kind !== 'ordinary')}
             Row={Row}
             own={own}
           />
