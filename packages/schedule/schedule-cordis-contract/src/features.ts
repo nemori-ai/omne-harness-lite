@@ -51,7 +51,7 @@ const featuresContract: Contract = Object.freeze({
   resolve: 'conflict',
   binding: 'run',
   onError:
-    'a template that throws or answers no definition makes subscribing answer feature-unavailable; a name with two features is absent, and so is an item that is no feature or whose name is not its key',
+    'a template that throws or answers no definition makes subscribing answer feature_unavailable; a name with two features is absent, and so is an item that is no feature or whose name is not its key',
   version: 1,
   revision: 1,
   keys: 'public',

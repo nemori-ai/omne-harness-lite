@@ -195,6 +195,8 @@ export type ScheduleRevisionsResult = z.infer<typeof ScheduleRevisionsResultSche
 export type ScheduleExecutionsResult = z.infer<typeof ScheduleExecutionsResultSchema>
 export type SchedulePreviewResult = z.infer<typeof SchedulePreviewResultSchema>
 export type ScheduleAgendaResult = z.infer<typeof ScheduleAgendaResultSchema>
+export const ScheduleFeaturesRequestSchema = z.strictObject({})
+export type ScheduleFeaturesRequest = z.infer<typeof ScheduleFeaturesRequestSchema>
 /** The catalog of system features on the point now, for the caller's owner; an empty one is an answer. */
 export const ScheduleFeaturesResultSchema = ScheduleQueryResultSchema(ScheduleFeatureCatalogSchema)
 export type ScheduleFeaturesResult = z.infer<typeof ScheduleFeaturesResultSchema>

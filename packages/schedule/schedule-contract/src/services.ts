@@ -1,5 +1,11 @@
 import type { ScheduleCallContext } from './values.ts'
-import type { ScheduleCommand, ScheduleCreateRequest } from './commands.ts'
+import type {
+  ScheduleChangeSubscriptionRequest,
+  ScheduleCommand,
+  ScheduleCreateRequest,
+  ScheduleSubscribeRequest,
+} from './commands.ts'
+import type { ScheduleFeatureCatalog } from './features.ts'
 import type { ScheduleOperationLocator } from './operation.ts'
 import type {
   ScheduleCommandResult,
@@ -19,6 +25,7 @@ import type {
   ScheduleAgendaView,
   SchedulePreviewRequest,
   SchedulePreviewView,
+  ScheduleFeaturesRequest,
 } from './queries.ts'
 export interface ScheduleCommands {
   create(
@@ -33,6 +40,16 @@ export interface ScheduleCommands {
     ctx: ScheduleCallContext,
     input: ScheduleOperationLocator,
   ): Promise<ScheduleQueryResult<ScheduleOperationView>>
+  /** Subscribes the caller's owner to a system feature: one schedule, the subscription in the same commit. */
+  subscribe(
+    ctx: ScheduleCallContext,
+    input: ScheduleSubscribeRequest,
+  ): Promise<ScheduleCommandResult<ScheduleView>>
+  /** New parameters for a subscription: its schedule is replaced, the offset kept. */
+  changeSubscription(
+    ctx: ScheduleCallContext,
+    input: ScheduleChangeSubscriptionRequest,
+  ): Promise<ScheduleCommandResult<ScheduleView>>
 }
 export interface ScheduleQueries {
   list(
@@ -59,4 +76,9 @@ export interface ScheduleQueries {
     ctx: ScheduleCallContext,
     input: SchedulePreviewRequest,
   ): Promise<ScheduleQueryResult<SchedulePreviewView>>
+  /** The system features on the point now; an error, not an empty catalog, when the point cannot be read. */
+  features(
+    ctx: ScheduleCallContext,
+    input: ScheduleFeaturesRequest,
+  ): Promise<ScheduleQueryResult<ScheduleFeatureCatalog>>
 }

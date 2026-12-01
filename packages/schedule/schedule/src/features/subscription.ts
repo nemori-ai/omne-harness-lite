@@ -11,11 +11,11 @@ import { staggerOffsetMs } from './stagger.ts'
 
 export type SubscriptionRefusal = Extract<
   ScheduleDomainError['code'],
-  | 'unknown-feature'
-  | 'not-controllable'
-  | 'invalid-parameters'
-  | 'already-subscribed'
-  | 'feature-unavailable'
+  | 'unknown_feature'
+  | 'not_controllable'
+  | 'invalid_parameters'
+  | 'already_subscribed'
+  | 'feature_unavailable'
   | 'invalid_input'
   | 'invalid_transition'
 >
@@ -59,10 +59,10 @@ function made(
   let definition: ScheduleDefinition
   try {
     const parsed = ScheduleDefinitionSchema.safeParse({ ...feature.template(parameters), label })
-    if (!parsed.success) return refused('feature-unavailable', 'The template answers no definition')
+    if (!parsed.success) return refused('feature_unavailable', 'The template answers no definition')
     definition = parsed.data
   } catch {
-    return refused('feature-unavailable', 'The template failed')
+    return refused('feature_unavailable', 'The template failed')
   }
   const { name, version, policyVersion } = feature
   return {
@@ -87,14 +87,14 @@ export function decideSubscribe(
   }>,
 ): SubscriptionDecision {
   const { feature } = input
-  if (feature === undefined) return refused('unknown-feature', 'No such system feature')
-  if (!feature.controllable) return refused('not-controllable', 'The feature is not controllable')
+  if (feature === undefined) return refused('unknown_feature', 'No such system feature')
+  if (!feature.controllable) return refused('not_controllable', 'The feature is not controllable')
   const parameters = featureParameters(feature, input.parameters)
-  if (parameters === null) return refused('invalid-parameters', 'Parameters do not match')
+  if (parameters === null) return refused('invalid_parameters', 'Parameters do not match')
   const live = input.owned.some(
     view => view.subscription?.feature === feature.name && !ENDED.has(view.control),
   )
-  if (live) return refused('already-subscribed', 'The owner is subscribed to the feature')
+  if (live) return refused('already_subscribed', 'The owner is subscribed to the feature')
   const windowMs = feature.staggerWindowMs
   return made(feature, parameters, feature.title, scheduleId =>
     staggerOffsetMs({
@@ -119,9 +119,9 @@ export function decideSubscriptionChange(
   if (kept === null) return refused('invalid_input', 'The schedule is no subscription')
   if (ENDED.has(view.control)) return refused('invalid_transition', 'The subscription has ended')
   if (feature?.name !== kept.feature || feature.version !== kept.featureVersion)
-    return refused('feature-unavailable', 'The version it was made with is not on the point')
+    return refused('feature_unavailable', 'The version it was made with is not on the point')
   const parameters = featureParameters(feature, input.parameters)
-  if (parameters === null) return refused('invalid-parameters', 'Parameters do not match')
+  if (parameters === null) return refused('invalid_parameters', 'Parameters do not match')
   const decision = made(feature, parameters, view.definition.label, () => kept.staggerOffsetMs)
   if (decision.kind === 'refused') return decision
   const { policyVersion } = kept
