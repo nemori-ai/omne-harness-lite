@@ -6,6 +6,8 @@ import { instantSchema, type Instant } from '@omne-harness/notification-contract
 import {
   CHANNEL_EXAMPLE,
   NOTIFICATION_CHANNELS_POINT,
+  NOTIFICATION_SOURCES_POINT,
+  SOURCE_EXAMPLE,
   notificationCatalogKey,
   notificationChangesKey,
   notificationDemandKey,
@@ -21,6 +23,7 @@ import { notificationPolicySchema } from '@omne-harness/notification-local'
 import { createNotificationLocalPlugin } from '@omne-harness/notification-local/cordis'
 import { GUEST_FORMS_POINT } from '@omne-harness/plugin-host-local'
 import { CHANNELS_GIVES, channelGuestForm } from './guest-channel.ts'
+import { SOURCES_GIVES, sourceGuestForm } from './guest-source.ts'
 import {
   combinationManifest,
   manifestDigest,
@@ -144,6 +147,15 @@ export const notificationRow = defineRow({
         rank: 0,
         digest: `${NOTIFICATION_CHANNELS_POINT}@notification`,
         item: { form: channelGuestForm, gives: CHANNELS_GIVES, example: CHANNEL_EXAMPLE },
+      },
+      {
+        point: GUEST_FORMS_POINT,
+        key: NOTIFICATION_SOURCES_POINT,
+        id: '',
+        scope: [],
+        rank: 0,
+        digest: `${NOTIFICATION_SOURCES_POINT}@notification`,
+        item: { form: sourceGuestForm, gives: SOURCES_GIVES, example: SOURCE_EXAMPLE },
       },
     ])
     ctx.inject([runtimeContextTenantBlocksKey, notificationStandingKey], child => {

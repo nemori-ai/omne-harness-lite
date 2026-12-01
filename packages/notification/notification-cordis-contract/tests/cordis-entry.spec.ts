@@ -39,6 +39,8 @@ it('gives each face and each extension point one service identity', () => {
       'NOTIFICATION_CHANNELS_POINT',
       'NOTIFICATION_SOURCES_POINT',
       'NOTIFICATION_STRATEGIES_POINT',
+      'SOURCE_EXAMPLE',
+      'SOURCES_CALLER',
       'channelsOn',
       'putChannel',
       'putSource',

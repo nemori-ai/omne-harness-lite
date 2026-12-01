@@ -12,6 +12,7 @@ import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/co
 import {
   admitSource,
   channelProblem,
+  withPullStanding,
   holdChannel,
   sourceProblem,
   strategyProblem,
@@ -123,8 +124,31 @@ export const NOTIFICATION_SOURCES_POINT = 'notification.sources'
 
 export const NOTIFICATION_CHANNELS_POINT = 'notification.channels'
 
-const SOURCE_EXAMPLE =
-  '{"point":"notification.sources","key":"notes.reminders","data":{"name":"notes.reminders","label":"Notes","types":[{"name":"due","label":"A note is due","description":"A note the person asked to be reminded of is due.","kind":{"kind":"event"},"subject":{"presence":"optional","hint":"the title of the note"},"subscribable":["person"],"nameable":[],"defaults":{"person":"strong","agent":"off"},"external":false}]}}'
+export const SOURCE_EXAMPLE = [
+  '{"point":"notification.sources","key":"notes.reminders","module":"source.js","export":"source"}',
+  'source.js:',
+  'export function source() {',
+  '  return {',
+  '    name: "notes.reminders",',
+  '    label: "Notes",',
+  '    types: [{',
+  '      name: "due",',
+  '      label: "A note is due",',
+  '      description: "A note the person asked to be reminded of is due.",',
+  '      kind: { kind: "event" },',
+  '      subject: { presence: "optional", hint: "the title of the note" },',
+  '      subscribable: ["person"],',
+  '      nameable: [],',
+  '      defaults: { person: "strong", agent: "off" },',
+  '      external: false,',
+  '    }],',
+  '    pullEveryMs: 60000,',
+  '    pull: async ({ cursor }) => ({ events: [], cursor }),',
+  '  }',
+  '}',
+].join('\n')
+
+export const SOURCES_CALLER = Object.freeze({ argument: 0, field: 'principal' })
 
 export const CHANNEL_EXAMPLE = [
   '{"point":"notification.channels","key":"notes-log","module":"channel.js","export":"channel"}',
@@ -148,21 +172,23 @@ const sourcesContract: Contract = Object.freeze({
   arity: 'keyed-one',
   keyFrom: null,
   key: 'the name of the source',
-  gives: 'nothing: the item is the declaration of the source',
+  gives:
+    'when pull is called: the principal it acts as, the tenant and the cursor its last pull gave back (null the first time); it answers the events since then, oldest first, and the next cursor',
+  caller: SOURCES_CALLER,
   item: Object.freeze({
-    kind: 'data',
+    kind: 'effect',
     fields: Object.freeze({ name: 'string', label: 'string', types: 'array' }),
   }),
   resolve: 'conflict',
   binding: 'run',
   onError:
-    'a name with two declarations is no source the tenant can send as or subscribe to; nor is a declaration that does not hold or whose name is not its key',
+    'a name with two declarations is no source the tenant can send as or subscribe to; nor is a declaration that does not hold or whose name is not its key. A pull that throws or passes the time limit has pulled nothing this time and is tried again later; failing as many times in a row as it may, the source publishes 信源断了 until a pull lands',
   version: 1,
-  revision: 3,
+  revision: 4,
   keys: 'public',
   conformance: null,
   summary:
-    'The notification sources: each item is the declaration of one, its event types and who may be named. Read in the scope of the tenant who sends or subscribes; a source of the deployment is locked.',
+    'The notification sources: each item is the declaration of one, its event types and who may be named, and an optional pull the host calls every pullEveryMs while someone subscribes. Read in the scope of the tenant who sends or subscribes; a source of the deployment is locked.',
   example: SOURCE_EXAMPLE,
 })
 
@@ -308,12 +334,15 @@ export function sourcesOn(tree: Pick<DynamisService, 'registry'>, scopeOf: Scope
       if (one === 'none') return { kind: 'absent' }
       return one === 'two' || one === 'unread'
         ? { kind: 'unreadable' }
-        : { kind: 'registered', declaration: one }
+        : { kind: 'registered', declaration: withPullStanding(one) }
     },
     list(tenant: TenantId): readonly SourceLookup[] {
       const read = held<SourceDeclaration>(tree, SOURCES, scopeOf(tenant))
       if (read === undefined) return [{ kind: 'unreadable' }]
-      return read.map(declaration => ({ kind: 'registered', declaration }))
+      return read.map(declaration => ({
+        kind: 'registered',
+        declaration: withPullStanding(declaration),
+      }))
     },
   }
 }
