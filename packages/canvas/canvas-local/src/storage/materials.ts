@@ -5,7 +5,16 @@ import type {
   ParticipantDescriptor,
   ReadHandlerDescriptor,
 } from '@omne-harness/sql-contract'
-import { HANDLER, MIGRATION, PARTICIPANT, PROTOCOL, ROW_LIMIT, TABLES } from './schema.ts'
+import {
+  HANDLER,
+  MIGRATION,
+  PARTICIPANT,
+  PILE_EVENTS_MIGRATION,
+  PILE_EVENTS_TABLE,
+  PROTOCOL,
+  ROW_LIMIT,
+  TABLES,
+} from './schema.ts'
 
 export type CanvasSqlMaterials = Readonly<{
   participants: readonly ParticipantDescriptor[]
@@ -24,6 +33,7 @@ function file(name: string) {
 export function canvasSqlMaterials(): CanvasSqlMaterials {
   const participant = file('participant')
   const migration = file('migration')
+  const pileEvents = file('migration-pile-events')
   const reader = file('read')
   return {
     participants: [
@@ -32,7 +42,7 @@ export function canvasSqlMaterials(): CanvasSqlMaterials {
         protocol: PROTOCOL,
         moduleUrl: participant.moduleUrl,
         codeDigest: participant.digest,
-        ownedTables: TABLES,
+        ownedTables: [...TABLES, PILE_EVENTS_TABLE],
         readTables: [],
         requiresFacts: [],
         providesFacts: [],
@@ -42,6 +52,12 @@ export function canvasSqlMaterials(): CanvasSqlMaterials {
     ],
     migrations: [
       { ...MIGRATION, moduleUrl: migration.moduleUrl, checksum: migration.digest, requires: [] },
+      {
+        ...PILE_EVENTS_MIGRATION,
+        moduleUrl: pileEvents.moduleUrl,
+        checksum: pileEvents.digest,
+        requires: [MIGRATION],
+      },
     ],
     readHandlers: [
       {
@@ -50,8 +66,8 @@ export function canvasSqlMaterials(): CanvasSqlMaterials {
         moduleUrl: reader.moduleUrl,
         codeDigest: reader.digest,
         ordering: 'snapshot',
-        readTables: TABLES,
-        requiresMigrations: [MIGRATION],
+        readTables: [...TABLES, PILE_EVENTS_TABLE],
+        requiresMigrations: [MIGRATION, PILE_EVENTS_MIGRATION],
         maxRowsRead: 4 * ROW_LIMIT,
         maxOutputBytes: 8 * 1024 * 1024,
       },

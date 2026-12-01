@@ -8,7 +8,7 @@ import {
   fakeMovers,
   type MemoryStore,
 } from '@omne-harness/canvas/testing'
-import type { KindDeclaration, KindName } from '@omne-harness/canvas-contract'
+import type { CanvasPileChanges, KindDeclaration, KindName } from '@omne-harness/canvas-contract'
 
 export const CONFIG: CanvasConfig = {
   sheet: { width: 4800, height: 3200, grid: 8 },
@@ -28,7 +28,12 @@ export const kind = (name: string, admit?: KindDeclaration['admit']): KindDeclar
 
 /** A canvas over the memory store with every port faked; with `changes`, its store tells them. */
 export function world(
-  options: { store?: MemoryStore; config?: Partial<CanvasConfig>; changes?: CanvasChanges } = {},
+  options: {
+    store?: MemoryStore
+    config?: Partial<CanvasConfig>
+    changes?: CanvasChanges
+    pileChanges?: CanvasPileChanges
+  } = {},
 ) {
   const store = options.store ?? createMemoryStore()
   const authority = fakeAuthority()
@@ -37,7 +42,16 @@ export function world(
   const clock = fakeClock()
   const config = { ...CONFIG, ...options.config }
   const written = options.changes === undefined ? store : observed(store, options.changes)
-  const canvas = createCanvas({ store: written, authority, movers, kinds, clock, config })
+  const { pileChanges } = options
+  const canvas = createCanvas({
+    store: written,
+    authority,
+    movers,
+    kinds,
+    clock,
+    config,
+    pileChanges,
+  })
   return { store, authority, kinds, movers, clock, canvas, ctx: context() }
 }
 

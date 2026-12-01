@@ -10,6 +10,7 @@ import type {
   NotFound,
   Pile,
   PileChange,
+  PileEvent,
   PileId,
   Reference,
   Sheet,
@@ -57,6 +58,10 @@ export type PileCommand = Stamp &
 export type ScatterCommand = Stamp & Readonly<{ pile: PileId }>
 export type LockCommand = Stamp & Readonly<{ items: readonly ItemId[]; locked: boolean }>
 
+export type SettleCommand = Readonly<{
+  events: readonly Pick<PileEvent, 'canvas' | 'revision' | 'pile'>[]
+}>
+
 export type PlaceResult =
   | Readonly<{ kind: 'changed'; revision: number; item: Item }>
   | Readonly<{ kind: 'no-change'; item: Item }>
@@ -83,4 +88,7 @@ export interface CanvasStore {
   pile(tenant: TenantId, command: PileCommand): Promise<StoreAnswer<ChangeResult>>
   scatter(tenant: TenantId, command: ScatterCommand): Promise<StoreAnswer<ChangeResult>>
   lock(tenant: TenantId, command: LockCommand): Promise<StoreAnswer<ChangeResult>>
+  /** The pile events of a tenant not yet told outside, the oldest first, at most `limit`. */
+  pendingPileEvents(tenant: TenantId, limit: number): Promise<StoreRead<readonly PileEvent[]>>
+  settlePileEvents(tenant: TenantId, command: SettleCommand): Promise<StoreAnswer<null>>
 }

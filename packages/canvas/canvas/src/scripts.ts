@@ -20,6 +20,7 @@ import type {
   PlaceCommand,
   PlaceResult,
   ScatterCommand,
+  SettleCommand,
   TakeCommand,
 } from './store.ts'
 import { Work } from './work.ts'
@@ -238,4 +239,9 @@ export function lockItems(facts: CanvasFacts, command: LockCommand): ChangeResul
     work.update(item, { locked: command.locked })
   }
   return saved(work)
+}
+
+export function settlePileEvents(facts: CanvasFacts, command: SettleCommand): null {
+  for (const event of command.events) facts.settlePileEvent(event)
+  return null
 }
