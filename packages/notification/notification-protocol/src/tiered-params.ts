@@ -1,5 +1,7 @@
 /** The name of the official strategy kind, as a client names it in `set-strategy`. */
 export const TIERED_STRATEGY_KIND = 'notification.tiered'
+/** The name of the batch every notification falls into unless it is assigned to another: the beat. */
+export const TIERED_BEAT_BATCH = 'beat'
 
 export type TieredSchedule =
   | Readonly<{ kind: 'every'; minutes: number }>

@@ -42,6 +42,7 @@ import {
   fakeChannel,
   fakeClock,
   fakeCreators,
+  fakeStanding,
 } from '@omne-harness/notification/testing'
 
 const limits: JsonLimits = {
@@ -174,9 +175,10 @@ export function world() {
     defaults,
     accepted: () => {},
   })
+  const standing = fakeStanding()
   const real: NotificationFaces = {
     sending,
-    inbox: createInbox({ authority, store, clock, pageLimit: 50 }),
+    inbox: createInbox({ authority, store, standing, sources, clock, pageLimit: 50 }),
     subscriptions: createSubscriptions({
       authority,
       store,
@@ -257,6 +259,7 @@ export function world() {
 
   return {
     store,
+    standing,
     authority,
     clock,
     creators,

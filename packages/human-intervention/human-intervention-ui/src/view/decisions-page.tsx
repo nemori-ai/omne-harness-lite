@@ -9,13 +9,14 @@ import {
   NoticeLine,
 } from '@omne-harness/ui-kit'
 import type { Reader } from '@omne-harness/shell-contract'
-import { useEffect, useId, useRef, useState, useSyncExternalStore, type JSX } from 'react'
+import { useId, useRef, type JSX } from 'react'
 import type { CardsDriver } from '../model/cards-driver.ts'
 import type { CardsHub } from '../model/cards-hub.ts'
 import type { SessionTitles } from '../model/session-titles.ts'
 import { groupOf, sheetOf, type Live, type Recorded, type State } from '../model/cards-machine.ts'
 import { CardArea } from './card-area.tsx'
 import { useFocusHandoff } from './handoff.ts'
+import { groupTitle, NO_TITLES, useSessionTitles } from './session-names.ts'
 import { ReceiptLines, useReceipts } from './receipts.tsx'
 import { useCards, useTenant } from './use-cards.ts'
 import { humanInterventionPage, humanInterventionPageGroup } from '../parts.ts'
@@ -70,44 +71,6 @@ function LiveLine({ live }: { readonly live: Live }) {
   if (live.kind === 'denied')
     return <NoticeLine notice={{ kind: 'unknown', text: '没有权限接收更新，或登录已失效。' }} />
   return null
-}
-
-const SHOWN_SESSION = 12
-const UNTITLED_SHOWN = 8
-const NO_TITLES: Reader<SessionTitles> = { get: () => undefined, subscribe: () => () => undefined }
-
-/** A group is named by its session's title; untitled, the way the session list names it; unknown, by its reference. */
-function groupTitle(group: string, titles: ReadonlyMap<string, string | null>): string {
-  if (group === '') return '不属于会话的问题'
-  const title = titles.get(group)
-  if (title === null) return `未命名的会话 ${group.slice(0, UNTITLED_SHOWN)}`
-  if (title !== undefined) return title
-  return `会话 ${group.length > SHOWN_SESSION ? `${group.slice(0, SHOWN_SESSION)}…` : group}`
-}
-
-/** The titles of the groups' sessions, read again whenever the set of groups changes. */
-function useSessionTitles(
-  titles: Reader<SessionTitles>,
-  tenant: TenantId,
-  groups: readonly string[],
-): ReadonlyMap<string, string | null> {
-  const source = useSyncExternalStore(titles.subscribe, titles.get)
-  const [known, setKnown] = useState<ReadonlyMap<string, string | null>>(new Map())
-  const asked = groups.filter(group => group !== '').join('\n')
-  useEffect(() => {
-    if (source === undefined || asked === '') return undefined
-    let gone = false
-    source.read(tenant, asked.split('\n')).then(
-      read => {
-        if (!gone) setKnown(current => new Map([...current, ...read]))
-      },
-      () => undefined,
-    )
-    return () => {
-      gone = true
-    }
-  }, [source, tenant, asked])
-  return known
 }
 
 function groupsOf(state: State, receipts: readonly Recorded[]): string[] {

@@ -4,6 +4,7 @@ import * as ui from '@omne-harness/ui-kit'
 import '@omne-harness/assets-ui/assets-ui.css'
 import {
   assetGovernanceKey,
+  ASSETS_PAGE,
   assetsCategoryPage,
   assetsCreateForm,
   assetsHolding,
@@ -11,7 +12,7 @@ import {
   assetsUiModule,
 } from '@omne-harness/assets-ui/cordis'
 import '@omne-harness/calendar-ui/calendar-ui.css'
-import { calendarUiModule } from '@omne-harness/calendar-ui/cordis'
+import { CALENDAR_PAGE_ID, calendarUiModule } from '@omne-harness/calendar-ui/cordis'
 import '@omne-harness/canvas-ui/canvas-ui.css'
 import {
   canvasElement,
@@ -40,7 +41,7 @@ import {
   createModelUiModule,
   modelChoicesKey,
 } from '@omne-harness/model-ui/cordis'
-import { notificationUiModule } from '@omne-harness/notification-ui/cordis'
+import { createNotificationUiModule, inboxSections } from '@omne-harness/notification-ui/cordis'
 import '@omne-harness/notification-ui/notification-ui.css'
 import type { InspectionResult } from '@omne-harness/interface-protocol'
 import { measure, waitFor } from '@omne-harness/interface-ui'
@@ -148,6 +149,11 @@ export type PageOptions = Readonly<{
 }>
 
 /** Whether the page has put its own interface where the line it boots with stood. */
+const STANDING_TARGETS = {
+  calendar: () => ({ page: CALENDAR_PAGE_ID }),
+  extension: (ref: string) => ({ page: ASSETS_PAGE, subject: ref }),
+} as const
+
 function pageDrawn(): boolean {
   const root = document.getElementById('root')
   return root !== null && root.childElementCount > 0 && root.querySelector('.booting') === null
@@ -186,9 +192,10 @@ export function pageAssembly({ store, looks, viewing }: PageOptions): Assembly {
         sessionDock,
         sessionTitles: sessionTitlesKey,
         runsEnded: sessionRunsEndedKey,
+        inboxSections,
       }),
       createGoalUiModule({ sessionSide, conversation: conversationTarget }),
-      notificationUiModule,
+      createNotificationUiModule({ sessions: sessionPickerKey, targets: STANDING_TARGETS }),
       createScheduleUiModule({
         releaseDetail,
         conversation: conversationTarget,

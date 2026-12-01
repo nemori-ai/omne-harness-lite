@@ -19,7 +19,7 @@ import type {
 } from './values.ts'
 import type { StrategyChoice, StrategyReading, WakeCeiling } from './attention.ts'
 import type { MarkOperation } from './decide-mark.ts'
-import type { Destination, DestinationRef, MinLevel } from './delivery-model.ts'
+import type { Destination, DestinationRef, MinLevel, StandingItem } from './delivery-model.ts'
 import type {
   SubscriptionRefusal,
   subscriptionChangeSchema,
@@ -101,8 +101,14 @@ export type NotificationRefInput = Readonly<{
 export type InboxReadRefusal = 'invalid-request' | 'not-found'
 export type InboxRefusal = InboxReadRefusal | 'restore-first' | 'superseded'
 
+export type StandingEntry = StandingItem & Readonly<{ level: BoxedLevel }>
+
 export interface NotificationInbox {
   list(ctx: CallContext, query: InboxQuery): Promise<Outcome<InboxPage, InboxReadRefusal>>
+  standing(
+    ctx: CallContext,
+    recipient: RecipientRef,
+  ): Promise<Outcome<readonly StandingEntry[], InboxReadRefusal>>
   /** Reads one notification in full. Reading does not mark it seen. */
   read(
     ctx: CallContext,

@@ -27,6 +27,7 @@ it('S2 the member styles are layout only: no custom property, no --pe- anywhere'
 it('S3 the member imports only what its boundary allows and no Node built-in', () => {
   const allowed = new Set([
     'react',
+    '@omne-harness/json-text',
     '@omne-harness/notification-protocol',
     '@omne-harness/client-assembly',
     '@omne-harness/client-assembly/cordis',

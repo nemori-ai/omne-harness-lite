@@ -37,6 +37,7 @@ import {
   fakeChannel,
   fakeClock,
   fakeCreators,
+  fakeStanding,
 } from '@omne-harness/notification/testing'
 import { createIndependentToolScope } from '@omne-harness/tool'
 import { readToolRegistration } from '@omne-harness/tool-contract/binding'
@@ -124,9 +125,10 @@ export function domain() {
     strategies,
     defaultBeatMinutes: 60,
   })
+  const standing = fakeStanding()
   const faces: NotificationToolFaces = {
     sending,
-    inbox: createInbox({ authority, store, clock, pageLimit: 50 }),
+    inbox: createInbox({ authority, store, standing, sources, clock, pageLimit: 50 }),
     subscriptions,
     catalog: createCatalog({ authority, sources, channels }),
   }

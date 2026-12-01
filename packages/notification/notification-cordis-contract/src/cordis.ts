@@ -56,6 +56,7 @@ export abstract class NotificationInboxService extends Service implements Notifi
   }
 
   abstract readonly list: NotificationInbox['list']
+  abstract readonly standing: NotificationInbox['standing']
   abstract readonly read: NotificationInbox['read']
   abstract readonly mark: NotificationInbox['mark']
   abstract readonly snooze: NotificationInbox['snooze']

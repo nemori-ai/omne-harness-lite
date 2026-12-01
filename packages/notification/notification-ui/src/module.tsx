@@ -3,12 +3,14 @@ import {
   type NotificationProtocol,
 } from '@omne-harness/notification-protocol'
 import type { ClientOf } from '@omne-harness/sdk/core'
-import { needProtocol } from '@omne-harness/shell-contract'
+import { needPoint, needProtocol, type ServiceKey } from '@omne-harness/shell-contract'
 import { defineUiModule, type ShellService } from '@omne-harness/shell-contract/cordis'
 import { InboxHub } from './model/inbox-hub.ts'
+import { AGENT_POSTS_SOURCE, type NotificationSessionPicker } from './model/sessions.ts'
 import { watchStrongArrivals } from './model/strong-arrivals.ts'
-import { inboxSections, notificationEntry } from './points.ts'
+import { inboxSections, notificationEntry, notificationObjectPicker } from './points.ts'
 import { InboxPage } from './view/inbox-page.tsx'
+import { SessionObjectPicker } from './view/session-object-picker.tsx'
 import { UnresolvedBadge } from './view/unresolved-badge.tsx'
 import { notificationParts } from './parts.ts'
 
@@ -33,7 +35,8 @@ function sectionsOf(shell: ShellService) {
   )
 }
 
-function contribute(shell: ShellService, hub: InboxHub): void {
+function contribute(shell: ShellService, hub: InboxHub, options: NotificationUiOptions): void {
+  const targets = options.targets ?? {}
   shell.contribute('pages', {
     id: PAGE_ID,
     title: '通知',
@@ -48,31 +51,59 @@ function contribute(shell: ShellService, hub: InboxHub): void {
           tenant={scope}
           sections={sectionsOf(shell)}
           row={(entry, generic) => notificationEntry.draw(shell, entry.source, entry, generic)}
+          picker={(source, picked, none) =>
+            notificationObjectPicker.draw(shell, source, picked, none)
+          }
+          locate={locator => {
+            const target = Object.hasOwn(targets, locator.kind)
+              ? targets[locator.kind]?.(locator.ref)
+              : undefined
+            return target && (() => shell.navigate(target.page, target.subject))
+          }}
           {...(subject !== undefined && { focus: subject })}
         />
       ),
   })
 }
 
+/** What the assembly hands in: where the sessions of a tenant are listed, as the session interface provides it. Without it the posts of agents can only be subscribed to as a whole. */
+export type NotificationUiOptions = Readonly<{
+  sessions?: ServiceKey<NotificationSessionPicker>
+  /** By the kind of a locator: the page, and the subject on it, where a thing still open is dealt with. */
+  targets?: Readonly<Record<string, (ref: string) => Readonly<{ page: string; subject?: string }>>>
+}>
+
 /** The notification page with its count, its page is there always, its count only while `notification/v2` is served. */
-export const notificationUiModule = defineUiModule({
-  name: 'notification-ui',
-  needs: { notification: needProtocol<ClientOf<NotificationProtocol>>(notificationProtocol) },
-  apply(shell, { notification: client }) {
-    const hub = new InboxHub({ client })
-    for (const part of notificationParts) part.declare(shell)
-    inboxSections.declare(shell)
-    notificationEntry.declare(shell)
-    contribute(shell, hub)
-    const stopArrivals = watchStrongArrivals({
-      hub,
-      scope: shell.scope,
-      page: PAGE_ID,
-      toast: toast => shell.toast(toast),
-    })
-    return () => {
-      stopArrivals()
-      hub.dispose()
-    }
-  },
-})
+export function createNotificationUiModule(options: NotificationUiOptions = {}) {
+  return defineUiModule({
+    name: 'notification-ui',
+    needs: {
+      notification: needProtocol<ClientOf<NotificationProtocol>>(notificationProtocol),
+      sessions: needPoint(options.sessions, { optional: true }),
+    },
+    apply(shell, { notification: client, sessions }) {
+      const hub = new InboxHub({ client })
+      for (const part of notificationParts) part.declare(shell)
+      inboxSections.declare(shell)
+      notificationEntry.declare(shell)
+      notificationObjectPicker.declare(shell)
+      if (sessions !== undefined)
+        notificationObjectPicker.put(shell, AGENT_POSTS_SOURCE, ({ subject }) => (
+          <SessionObjectPicker sessions={sessions} subject={subject} />
+        ))
+      contribute(shell, hub, options)
+      const stopArrivals = watchStrongArrivals({
+        hub,
+        scope: shell.scope,
+        page: PAGE_ID,
+        toast: toast => shell.toast(toast),
+      })
+      return () => {
+        stopArrivals()
+        hub.dispose()
+      }
+    },
+  })
+}
+
+export const notificationUiModule = createNotificationUiModule()
