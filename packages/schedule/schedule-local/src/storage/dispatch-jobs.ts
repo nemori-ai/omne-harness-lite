@@ -1,10 +1,17 @@
 import { z } from 'zod'
-import { advanceJob, type DispatchJob, type JobEvent, type JobFacts } from '@omne-harness/schedule'
+import {
+  advanceJob,
+  noticesOf,
+  type DispatchJob,
+  type JobEvent,
+  type JobFacts,
+} from '@omne-harness/schedule'
 import {
   ScheduleCandidateSchema,
   ScheduleJobRunSchema,
   ScheduleJobSummarySchema,
   SchedulePurposeSchema,
+  type ScheduleNoticeEvent,
   type ScheduleOwner,
 } from '@omne-harness/schedule-contract'
 import type { ParticipantPort, ReadPort } from '@omne-harness/sql-contract/worker'
@@ -72,6 +79,45 @@ export function readJob(port: ReadPort, owner: ScheduleOwner, jobId: string): Jo
   return row === undefined ? null : jobRecordSchema.parse(JSON.parse(z.string().parse(row[0])))
 }
 
+/** Saves the facts after one step, and the events that step made happen, in the same commit. */
+function stepped(
+  port: ParticipantPort,
+  owner: ScheduleOwner,
+  input: Readonly<{
+    job: JobRecord
+    before: JobFacts
+    after: JobFacts
+    at: string
+    event: unknown
+  }>,
+) {
+  saveJob(port, owner, withFacts(input.job, input.after, input.at), input.event)
+  for (const event of noticesOf(input.before, input.after))
+    recordNotice(port, owner, {
+      jobId: input.job.summary.jobId,
+      event,
+      at: input.at,
+      reason: input.after.reason,
+    })
+}
+
+/** One event of a Job happened at `at`: it is written once, pending, in the commit of the step that made it happen. */
+export function recordNotice(
+  port: ParticipantPort,
+  owner: ScheduleOwner,
+  input: Readonly<{ jobId: string; event: ScheduleNoticeEvent; at: string; reason: string | null }>,
+) {
+  port.execute(
+    "INSERT OR IGNORE INTO sc_job_notices (owner, job_id, event, state, notice) VALUES (?, ?, ?, 'pending', ?)",
+    [
+      canonical(owner),
+      input.jobId,
+      input.event,
+      canonical({ at: input.at, reason: input.reason, ref: null, refusal: null }),
+    ],
+  )
+}
+
 export function saveJob(
   port: ParticipantPort,
   owner: ScheduleOwner,
@@ -79,7 +125,11 @@ export function saveJob(
   event: unknown,
 ) {
   const facts = factsOf(job)
-  const state = facts?.state ?? 'accepted'
+  const { body } = job.summary
+  const ended =
+    body.kind === 'notification' &&
+    (body.primaryOutcome === 'durableAvailable' || body.primaryOutcome === 'failed')
+  const state = facts?.state ?? (ended ? 'concluded' : 'accepted')
   port.execute('UPDATE sc_jobs SET state = ?, job = ? WHERE owner = ? AND job_id = ?', [
     state,
     canonical(job),
@@ -113,10 +163,12 @@ export function stepJob(
   const step = advanceJob(facts, input.event)
   if (step.kind !== 'move' || !equal(step.next, input.next)) return false
   const { operation } = input
-  saveJob(port, owner, withFacts(job, step.next, input.at), {
-    ...input.event,
+  stepped(port, owner, {
+    job,
+    before: facts,
+    after: step.next,
     at: input.at,
-    ...(operation === undefined ? {} : { operation }),
+    event: { ...input.event, at: input.at, ...(operation === undefined ? {} : { operation }) },
   })
   return true
 }
@@ -136,8 +188,14 @@ export function stopPredecessors(
     const job = jobRecordSchema.parse(JSON.parse(z.string().parse(row[0])))
     const facts = factsOf(job)
     const step = facts === null ? null : advanceJob(facts, { kind: 'cancel' })
-    if (step?.kind === 'move')
-      saveJob(port, owner, withFacts(job, step.next, at), { kind: 'cancel', by: 'replace', at })
+    if (facts !== null && step?.kind === 'move')
+      stepped(port, owner, {
+        job,
+        before: facts,
+        after: step.next,
+        at,
+        event: { kind: 'cancel', by: 'replace', at },
+      })
   }
 }
 
