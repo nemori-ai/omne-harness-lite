@@ -1,4 +1,5 @@
 import type { ActingForTenantPrincipal, PrincipalVerifier } from '@omne-harness/identity'
+import type { ScopeBindingSource, ScopeRef } from '@omne-harness/runtime-context-contract'
 import {
   accountCodec,
   tenantCodec,
@@ -8,6 +9,9 @@ import {
 
 export const PERSON_CALLS_COMPONENT = 'personCalls'
 export const PERSON_CALLS_OWNER = 'harness.person-calls'
+/** What a person's call that asks for a decision partway through is told: no card waits on a session for it. */
+export const ASKS_A_PERSON =
+  'this cannot be done now: it asks for a decision partway through, and a person cannot answer it from the panel. Nothing was done; hand it to a session that uses this DRB'
 export const PERSON_CALL_CONSUMER = Object.freeze({
   owner: '@omne-harness/harness-server#person-calls',
   purpose: 'person-call',
@@ -73,4 +77,27 @@ export async function verifyPersonCall(
   if (checked.kind !== 'verified') return { kind: 'denied' }
   const call = personCallOf(checked.principal, tenant)
   return call === undefined ? { kind: 'denied' } : { kind: 'person', ...call }
+}
+
+const PERSON_SCOPE = 'person-calls:'
+
+/** The scope a person's call runs in: the tenant's own, bound to that tenant and nothing else. */
+export function personScopeRefOf(tenant: TenantId): string | undefined {
+  const text = tenantCodec.encode(tenant)
+  return text.ok ? `${PERSON_SCOPE}${text.value}` : undefined
+}
+
+/** Sessions' scope bindings, and the scope of each tenant's persons bound to that tenant. */
+export function withPersonScopes(
+  sessions: ScopeBindingSource | undefined,
+): ScopeBindingSource | undefined {
+  if (sessions === undefined) return undefined
+  return {
+    async lookup(scope: ScopeRef) {
+      if (!scope.ref.startsWith(PERSON_SCOPE) || scope.parent !== undefined)
+        return sessions.lookup(scope)
+      const tenant = tenantCodec.parse(scope.ref.slice(PERSON_SCOPE.length))
+      return tenant.ok ? { kind: 'bound', tenant: tenant.value } : { kind: 'unbound' }
+    },
+  }
 }

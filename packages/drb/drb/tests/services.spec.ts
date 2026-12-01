@@ -255,6 +255,7 @@ describe('doing something through a DRB', () => {
         asker: ASKER,
         target: { tool: 'Files', command: 'write' },
         args: { path: '/root/drafts/poster.md', text: 'hi' },
+        on: { drb: w.id },
       },
     ])
     expect(

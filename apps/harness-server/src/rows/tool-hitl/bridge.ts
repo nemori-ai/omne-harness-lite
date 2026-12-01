@@ -40,6 +40,7 @@ import type {
   ToolDecisionBridge,
   ToolRecovery,
 } from '@omne-harness/tool-contract/provider'
+import { ASKS_A_PERSON, PERSON_CALL_CONSUMER } from '../tool-runtime/person-call.ts'
 import { sessionWorkOf } from '../tool-runtime/session-work.ts'
 import { HITL_DESTINATION, type TenantHitl, type ToolHitlHost } from './host.ts'
 import type { HitlAudience } from './holder.ts'
@@ -203,6 +204,9 @@ async function located(
   access: Access,
   consumer: Recovery['request']['consumer'],
 ): Promise<Outcome<Readonly<{ session: SessionId; run?: string }>, ToolFailure>> {
+  // A person's call has no session to hang a card on, and the person is not waiting there: it is not done now.
+  if (consumer.owner === PERSON_CALL_CONSUMER.owner)
+    return fail({ kind: 'unsupported', adoption: hitlDecisionWait.adoption, reason: ASKS_A_PERSON })
   if (consumer.owner !== TOOL_FORWARDING_OWNER) return sessionRun(input, access, consumer.work)
   const work = sessionWorkOf(access.principal, access.tenant)
   return work === undefined

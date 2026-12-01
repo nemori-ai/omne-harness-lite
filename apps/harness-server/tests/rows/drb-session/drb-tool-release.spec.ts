@@ -6,6 +6,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { bindDirectoryPath, type DrbServices, type ResourceKind } from '@omne-harness/drb-contract'
+import { tenantIdSchema } from '@omne-harness/notification-contract'
+import { notificationInboxKey } from '@omne-harness/notification-cordis-contract/cordis'
 import { drbKey, putResourceKind } from '@omne-harness/drb-cordis-contract/cordis'
 import { drbTenantOf } from '../../../src/rows/drb-session/targets.ts'
 import { savedLoginProof, savedTenant } from '../../r9/support.ts'
@@ -426,6 +428,66 @@ describe('a person reads the impact of releasing a DRB a session did an operatio
           () => historyOf(tree, session),
           seen => seen.filter(entry => entry.kind === 'run.terminal').length >= runs,
         )
+      })
+      expect(exitCode).toBe(0)
+    },
+  )
+})
+
+/** What a session's agent holds from DRB, oldest first: the type and the title. */
+async function heardBy(tree: ReleaseTree, session: string) {
+  const recipient = { kind: 'agent', ref: session } as const
+  const { tenant } = tree.registrar()
+  const ctx = {
+    tenant: tenantIdSchema.parse(drbTenantOf(tenant)),
+    subject: null,
+    actor: { kind: 'agent', recipient },
+  } as const
+  const page = await tree.scope
+    .get(notificationInboxKey)
+    ?.list(ctx, { recipient, filter: 'all', after: null, limit: 50 })
+  if (page?.kind !== 'done') return []
+  return page.value.entries
+    .filter(entry => entry.source === 'drb.drbs')
+    .map(entry => [entry.type, entry.title])
+}
+
+describe('S-DRB06: a person does an operation of a member on the panel', () => {
+  it(
+    'writes the file through the same operation, records the person, and tells the session subscribed it was a person',
+    { tags: ['slow'], timeout: 300_000 },
+    async () => {
+      const directory = realpathSync(mkdtempSync(join(tmpdir(), 'drb-person-do-')))
+      const exitCode = await onReleaseTree(options, async tree => {
+        const { session, step } = await inOwnDrb(tree, directory)
+        expect((await step(drbCall('subscribe', {}))).answers).toContain('done DRB subscribe')
+        const tenant = savedTenant(tree.home)
+        const listed = await asPerson(tree, 'list', { tenant, state: 'open', text: '', limit: 10 })
+        const drb = (listed.json.body['drbs'] as readonly Readonly<{ id: string }>[])[0]!.id
+        const body = {
+          tenant,
+          drb,
+          operation: 'drafts.write',
+          input: { path: 'p.md', text: 'by a person' },
+          request: 'p1',
+        }
+        const done = await asPerson(tree, 'do', body)
+        expect([done.status, done.json.outcome], JSON.stringify(done)).toEqual([200, 'succeeded'])
+        expect(readFileSync(join(directory, 'p.md'), 'utf8')).toBe('by a person')
+        const again = await asPerson(tree, 'do', body)
+        expect([again.json.outcome, again.json.body['call']]).toEqual([
+          'no-change',
+          done.json.body['call'],
+        ])
+        const history = await asPerson(tree, 'history', { tenant, drb, after: 0, limit: 50 })
+        const entries = history.json.body['entries'] as readonly Readonly<{ by: unknown }>[]
+        expect(entries.at(-2)?.by).toEqual({ kind: 'person', principal: expect.any(String) })
+        const heard = await pollUntil(
+          'the operation of the person reaches the session',
+          () => heardBy(tree, session),
+          all => all.length >= 1,
+        )
+        expect(heard).toEqual([['drb.operation', 'drafts：人在「drafts」做了 write']])
       })
       expect(exitCode).toBe(0)
     },

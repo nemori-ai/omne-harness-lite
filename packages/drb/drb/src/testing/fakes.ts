@@ -104,7 +104,12 @@ export function kindsOf(kinds: Readonly<Record<string, ResourceKind>>): Resource
   }
 }
 
-export type Call = Readonly<{ asker: Asker; target: OperationSpec['target']; args: Json }>
+export type Call = Readonly<{
+  asker: Asker
+  target: OperationSpec['target']
+  args: Json
+  on: Readonly<{ drb: DrbId }>
+}>
 
 /** Every port of DRB as a double that keeps what it was asked and answers what the test sets. */
 export function fakePorts() {
@@ -159,8 +164,8 @@ export function fakePorts() {
   }
   const schedules: Schedules = { intending: async (_tenant, drb) => read(scheduled.get(drb) ?? []) }
   const programCalls: ProgramCalls = {
-    async call(asker, target, args) {
-      const call = { asker, target, args }
+    async call(asker, target, args, on) {
+      const call = { asker, target, args, on }
       calls.push(call)
       const id = `call-${String(calls.length)}`
       return nextCall === null

@@ -142,7 +142,9 @@ export function createOperate(deps: DrbDependencies) {
       if (aimed.kind !== 'aimed') return aimed
       const { programCalls } = deps.ports()
       const call: Calling | undefined =
-        calling ?? (programCalls && ((target, args) => programCalls.call(asker, target, args)))
+        calling ??
+        (programCalls &&
+          ((target, args) => programCalls.call(asker, target, args, { drb: input.drb })))
       if (call === undefined) return unavailable(NO_PORT('program-calls'))
       const recorded = await store.operation(asker.tenant, {
         drb: input.drb,
