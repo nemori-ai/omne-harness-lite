@@ -155,7 +155,7 @@ shell.figure | 形 | Agent 的形：在窗口里，也在拿出窗口之后的�
 shell.figure.frame | 观测框 | 按着 ⌘ 拿着形时，圈住手下那个窗口的框 | shell.app | tokens style (others closed: speaks-as-system) | 按着 ⌘ 拿着形经过一个窗口时 | DesktopShell
 shell.figure.label | 签 | 拿着形时写在旁边的一两行：松手会去哪，按着 ⌘ 看的是哪个窗口 | shell.app | tokens style (others closed: speaks-as-system) | 形在桌面上被拿着时 | DesktopShell
 shell.figure.note | 说话笺 | 对 Agent 说一句话的笺，只有一块：桌面上单击形、窗口里按随身入口，开的都是它 | shell.app | tokens style (others closed: speaks-as-system) | 说话笺开着时 | DesktopShell
-shell.figure.told | 告知笺 | 形在家里说给人听的一句：一个模块的提示 | shell.sidebar | tokens style (others closed: speaks-as-system) | 有提示时 | DesktopShell
+shell.figure.told | 告知笺 | 形在身边说给人听的一句：一个模块的提示，形在家或落定在桌面上时写 | shell.sidebar | tokens style (others closed: speaks-as-system) | 有提示时 | DesktopShell
 shell.figure.told.ask | 换界面的确认 | 官方出了新的一版界面时问人换不换：说明、谁发布的、时间、提交，现在换或空闲时换 | shell.figure.told | tokens style (others closed: speaks-as-system) | 人点开问换界面的那张告知笺时 | DesktopShell
 shell.gate | 登录门 | 没登录时屏幕中间的一块 | shell.app | tokens style (others closed: no-tenant) | 没登录时 | DesktopShell
 shell.sidebar | 侧栏 | 窗口一边放家、导航与账号的一列，缺省在左边 | shell.app | tokens style (others closed: locked) | 登录之后 | DesktopShell

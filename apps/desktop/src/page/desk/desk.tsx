@@ -13,6 +13,7 @@ import {
   LooseFigure,
   ObservationFrame,
   SayBubble,
+  ToldNote,
   useSizeFactor,
   type LooseControl,
   type SayControl,
@@ -38,6 +39,7 @@ import {
   FIGURE_LABEL_PART,
   FIGURE_NOTE_PART,
   FIGURE_PART,
+  FIGURE_TOLD_PART,
   partOf,
 } from '../surface/parts.ts'
 import { idOf, sayNote, toOf, type Shown } from '../surface/say-note.ts'
@@ -196,10 +198,16 @@ const reachOf = (
   const box = control.current?.reach() ?? null
   if (box === null) return null
   const own = scene.note === null ? null : (bubble.current?.reach() ?? null)
-  return [box, ...(own === null ? [] : [own])]
+  const told = scene.told == null ? null : document.querySelector('.omne-told-note')
+  return [box, ...(own === null ? [] : [own]), ...(told == null ? [] : [boxOf(told)])]
 }
 
-/** Tells the main process where to take the pointer: 34px about the figure, and the note while it is open. */
+const boxOf = (element: Element): Rect => {
+  const { x, y, width, height } = element.getBoundingClientRect()
+  return { x, y, width, height }
+}
+
+/** Tells the main process where to take the pointer: 34px about the figure, and the notes while they are open. */
 function useHot(
   deps: DeskDeps,
   scene: Scene | null,
@@ -222,9 +230,10 @@ function useHot(
     measure.current()
   })
   const open = scene !== null && scene.note !== null
+  const told = scene?.told?.id
   useEffect(() => {
-    if (open) deps.frame(() => measure.current())
-  }, [open, deps])
+    if (open || told !== undefined) deps.frame(() => measure.current())
+  }, [open, told, deps])
 }
 
 function handoverOf(next: Scene, arrived: string): Up | undefined {
@@ -355,13 +364,14 @@ const figureBox = (at: Point | null, size: number): Rect => {
 const placementOf = (where: SceneWhere, at: Point | null) =>
   at === null || where.mode === 'none' ? { mode: 'none' as const } : { mode: where.mode, at }
 
-type Drawn = Pick<Scene, 'figure' | 'where' | 'label' | 'note' | 'frame'> &
+type Drawn = Pick<Scene, 'figure' | 'where' | 'label' | 'note' | 'told' | 'frame'> &
   Readonly<{ look: Partial<Look> }>
 const BLANK: Drawn = {
   figure: { waiting: 0 },
   where: { mode: 'none' },
   label: null,
   note: null,
+  told: null,
   frame: null,
   look: {},
 }
@@ -444,6 +454,14 @@ export function DeskPage({ deps }: { readonly deps: DeskDeps }): React.JSX.Eleme
             lines={lines}
           />
         )}
+        <ToldNote
+          {...partOf(FIGURE_TOLD_PART)}
+          said={where.mode === 'rest' ? (drawn.told ?? null) : null}
+          figure={figure}
+          bounds={bounds}
+          reduced={look.reduced}
+          onOpen={() => report('told')()}
+        />
         <SayBubble
           {...partOf(FIGURE_NOTE_PART)}
           control={bubble}

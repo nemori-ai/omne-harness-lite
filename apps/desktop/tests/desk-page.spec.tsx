@@ -1024,3 +1024,62 @@ describe('桌面层的页面：回的话与现成的话', () => {
     expect(document.querySelector('.omne-say-field')).not.toBeNull()
   })
 })
+
+describe('桌面层的页面：告知笺（UR-0084）', () => {
+  const rest = { mode: 'rest', at: { x: 1200, y: 300 } } as const
+  const told = { id: '1:t1', text: '张三：提到了你' }
+  const notes = () => document.querySelectorAll('.omne-told-note')
+  const inputs = (page: ReturnType<typeof desk>) =>
+    page.posted.filter(message => message.kind === 'input')
+
+  it('照一幕在落定的形旁写告知笺，带告知笺的部位；点它报给外壳', () => {
+    const page = desk()
+    page.send({ kind: 'scene', scene: scene(10, 1, rest, { told }) })
+    expect(notes()).toHaveLength(1)
+    expect(notes()[0]!.getAttribute('data-omne-part')).toBe('shell.figure.told')
+    expect(notes()[0]!.textContent).toBe('张三：提到了你')
+    fireEvent.click(document.querySelector('.omne-told-note-words')!)
+    expect(inputs(page)).toEqual([{ kind: 'input', lease: 10, input: 'told', at: null }])
+  })
+
+  it('形不是落定在桌面上（在手、回程）时不写', () => {
+    const page = desk()
+    page.send({ kind: 'scene', scene: scene(10, 1, { mode: 'hand', at: rest.at }, { told }) })
+    expect(notes()).toHaveLength(0)
+    page.send({ kind: 'scene', scene: scene(10, 2, { mode: 'home', at: rest.at }, { told }) })
+    expect(notes()).toHaveLength(0)
+  })
+
+  it('hot 里有告知笺的矩形：写出时、收起时重报', () => {
+    const box = { x: 1230, y: 270, width: 200, height: 40 }
+    const measured = HTMLElement.prototype.getBoundingClientRect
+    HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
+      const { x, y, width, height } = this.classList.contains('omne-told-note')
+        ? { ...box, x: box.x - ORIGIN.x }
+        : { x: 0, y: 0, width: 0, height: 0 }
+      return {
+        x,
+        y,
+        width,
+        height,
+        left: x,
+        top: y,
+        right: x + width,
+        bottom: y + height,
+      } as DOMRect
+    }
+    try {
+      const page = desk()
+      const around = { x: 1200 - 62, y: 300 - 62, width: 124, height: 124 }
+      page.send({ kind: 'scene', scene: scene(10, 1, rest) })
+      expect(page.hot.at(-1)).toEqual([10, [around]])
+      page.send({ kind: 'scene', scene: scene(10, 2, rest, { told }) })
+      page.frame()
+      expect(page.hot.at(-1)).toEqual([10, [around, box]])
+      page.send({ kind: 'scene', scene: scene(10, 3, rest, { told: null }) })
+      expect(page.hot.at(-1)).toEqual([10, [around]])
+    } finally {
+      HTMLElement.prototype.getBoundingClientRect = measured
+    }
+  })
+})

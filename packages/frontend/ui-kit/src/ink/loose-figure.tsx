@@ -103,7 +103,7 @@ export function LooseFigure(props: LooseFigureProps): React.JSX.Element | null {
 
   if (!owns || props.mode === 'none') return null
   return (
-    <div {...dataApart(props)[0]} className="omne-figure-layer">
+    <div {...dataApart(props)[0]} className="omne-figure-layer omne-figure-loose">
       <FigureJourneys journeys={store.journeys} />
       <Carried store={store} size={size} mode={props.mode} doing={doing} waiting={waiting} />
     </div>
