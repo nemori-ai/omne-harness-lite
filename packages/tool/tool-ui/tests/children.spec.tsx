@@ -116,7 +116,7 @@ describe('the list of positions (Tool 规格「界面模块」)', () => {
     ['failed', '失败'],
     ['denied', '被拒'],
     ['stopped', '已停止'],
-    ['unknown', '未确认'],
+    ['unknown', '结果不明'],
   ])('a position that is %s says %s, from the shared table of state words', async (state, word) => {
     const { store } = storeOf([page([item(3, state)])])
     render(<CallChildren store={store} tenant={TENANT} reference={REFERENCE} />)

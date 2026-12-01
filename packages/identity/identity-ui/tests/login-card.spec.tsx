@@ -158,7 +158,7 @@ describe('登录门', () => {
     }
   })
 
-  it('提交中字段不变灰、照样能写；只有主钮写「请稍候……」并报忙（UR-0404）', async () => {
+  it('提交中字段不变灰、照样能写；只有主钮写在等的那件事「正在登录……」并报忙（UR-0404）', async () => {
     let release: (result: LoginResult) => void = () => {}
     const model = createLoginModel({
       register: {} as Register,
@@ -171,7 +171,7 @@ describe('登录门', () => {
     await fillAndSubmit('alice', 'pw')
     expect(input('loginIdentifier').disabled).toBe(false)
     expect(input('credential').disabled).toBe(false)
-    const submit = screen.getByRole('button', { name: '请稍候……' })
+    const submit = screen.getByRole('button', { name: '正在登录……' })
     expect(submit.getAttribute('aria-busy')).toBe('true')
     expect((submit as HTMLButtonElement).disabled).toBe(false)
     await act(async () => release('signed-in'))

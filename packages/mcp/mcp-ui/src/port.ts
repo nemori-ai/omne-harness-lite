@@ -26,18 +26,18 @@ export type McpRow = Readonly<{
 
 export type McpEndpoint = Readonly<{ name: string; rows: readonly McpRow[] }>
 
-/** How the last 新建 of this category stands; the receipt and the reasons are the governance port's sentences. */
+/** How the last 新建 of this category stands; the reasons are the governance port's sentences. */
 export type McpCreating =
   | Readonly<{ kind: 'none' | 'sending' }>
   | Readonly<{ kind: 'unknown'; confirming: boolean; notice: McpNotice }>
-  | Readonly<{ kind: 'done'; text: string }>
+  | Readonly<{ kind: 'done' }>
   | Readonly<{ kind: 'refused'; notice: McpNotice }>
 
 /** Where the last enable, disable or remove of one endpoint stands. */
 export type McpAssetAction =
   | Readonly<{ kind: 'none' | 'submitting' }>
   | Readonly<{ kind: 'unknown'; confirming: boolean; notice: McpNotice }>
-  | Readonly<{ kind: 'done'; text: string }>
+  | Readonly<{ kind: 'done' }>
   | Readonly<{ kind: 'refused'; notice: McpNotice }>
 
 /** An endpoint as an asset: whether it is in use, whether the deployment brought it, and its action. */
@@ -75,8 +75,9 @@ export type McpView = Readonly<{
   read: () => void
   setValue: (key: string, value: McpText) => void
   setSecret: (key: string, secret: string) => void
-  createFromData: (name: string, body: McpBody) => void
+  createFromData: (name: string, body: McpBody, options: Readonly<{ steps: boolean }>) => void
   confirmCreate: () => void
+  finishCreate: () => void
   confirm: (key: string) => void
   setEnabled: (name: string, enabled: boolean) => void
   remove: (name: string) => void

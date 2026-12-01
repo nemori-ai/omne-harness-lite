@@ -18,8 +18,8 @@ export type EndpointState =
 const CONNECTION: Readonly<Record<Endpoint['connection']['state'], string>> = {
   none: '还没连过',
   preparing: '正在连接',
-  ready: '已连上',
-  degraded: '已连上，动作取不全',
+  ready: '',
+  degraded: '动作取不全',
   lost: '连不上',
 }
 
@@ -123,7 +123,7 @@ const CREDENTIAL: Readonly<Partial<Record<NonNullable<Endpoint['credentialState'
 
 function skillsText(skills: Endpoint['skills']): string | undefined {
   if (skills?.kind !== 'acquired' || skills.taken + skills.refused === 0) return undefined
-  const refused = skills.refused === 0 ? '' : `（${String(skills.refused)} 个没收）`
+  const refused = skills.refused === 0 ? '' : `（${String(skills.refused)} 个没装上）`
   return `带 ${String(skills.taken)} 个技能${refused}`
 }
 
@@ -136,7 +136,13 @@ function statusText({ connection, credential, credentialState, use, skills }: En
     raw.push(text)
     return reasonOf(text).said
   }
-  const parts = [connection.reason === null ? said : `${said}：${reason(connection.reason)}`]
+  const parts = [
+    connection.reason === null
+      ? said
+      : said === ''
+        ? reason(connection.reason)
+        : `${said}：${reason(connection.reason)}`,
+  ].filter(part => part !== '')
   const credentialSaid = CREDENTIAL[credentialState ?? credential]
   if (credentialSaid !== undefined) parts.push(credentialSaid)
   if (use.kind === 'blocked') parts.push(`不能用：${reason(use.reason)}`)
@@ -161,7 +167,7 @@ export function EndpointStatus({ state }: { readonly state: EndpointState }): JS
         <LoadingState label="正在读取状态……" />
       ) : said === null ? (
         <p>状态读不出。</p>
-      ) : (
+      ) : said.text === '' ? null : (
         <>
           <p>{said.text}</p>
           <RawReason raw={said.raw} />

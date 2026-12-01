@@ -404,7 +404,7 @@ describe('what the plugin keeps', () => {
 
   it('says how much it keeps, that it keeps nothing, or that this time it cannot be read; and that disabling or removing keeps it', async () => {
     keeping([read(3, 2048)])
-    expect(await screen.findByText('3 条，共 2.0 KB。')).toBeTruthy()
+    expect(await screen.findByText('3 条，共 2 KB。')).toBeTruthy()
     expect(screen.getByText(/禁用或移除这份插件都不删这些/u)).toBeTruthy()
     cleanup()
     keeping([read(0, 0)])
@@ -430,10 +430,10 @@ describe('what the plugin keeps', () => {
 
   it.each([
     [{ kind: 'unknown' } as const, '不知道删掉了没有。再删一次是安全的，删过的不会再删一遍。'],
-    [{ kind: 'refused', outcome: 'denied' } as const, '你现在不能替这个租户删它存的东西。'],
+    [{ kind: 'refused', outcome: 'denied' } as const, '你没有权限删它存的东西。'],
     [
       { kind: 'refused', outcome: 'basis-unavailable' } as const,
-      '现在删不了：存储答不上来。什么都没删。',
+      '现在删不了，什么都没删。稍后再试。',
     ],
   ])('a clear that ends %j keeps the panel open and says %s', async (cleared, said) => {
     keeping([read(2, 30)], cleared)
@@ -447,18 +447,19 @@ describe('what the plugin keeps', () => {
 })
 
 describe('who published the version a plugin page shows (AS-32)', () => {
-  it('says a person, or an agent and its session, or that it is not known; says nothing before it is read', () => {
+  it('says a person or an agent, never a session id; says nothing when it is not known or not yet read', () => {
     shown({ kind: 'reading' })
     expect(screen.queryByText(/发布/u)).toBeNull()
     cleanup()
     shown({ kind: 'read', asset: { item: { publisher: { kind: 'agent', session: 's-7' } } } })
-    expect(screen.getByText('由会话 s-7 里的 agent 发布')).toBeTruthy()
+    expect(screen.getByText('由 agent 发布')).toBeTruthy()
+    expect(screen.queryByText(/s-7/u)).toBeNull()
     cleanup()
     shown({ kind: 'read', asset: { item: { publisher: { kind: 'person' } } } })
     expect(screen.getByText('由人发布')).toBeTruthy()
     cleanup()
     shown({ kind: 'read', asset: { item: { publisher: { kind: 'unknown' } } } })
-    expect(screen.getByText('不知道是谁发布的')).toBeTruthy()
+    expect(screen.queryByText(/发布/u)).toBeNull()
   })
 })
 
@@ -639,29 +640,15 @@ describe('the switch and the panels of one plugin', () => {
     expect(screen.queryByRole('button', { name: '再确认一次' })).toBeNull()
   })
 
-  it('a change done settles the word of the standing once, and says nothing more (UR-0322)', () => {
+  it('a change done flips the switch under its fixed label 启用, and says nothing more (UR-0322)', () => {
     const on = named('tool-kit', { kind: 'submitting', sent: { request: { kind: 'disable' } } })
     const { move } = pageOver(listOf(on), 'tool-kit')
-    const word = screen.getByText('启用着')
-    const played: Element[] = []
-    const prototype = Element.prototype as unknown as Record<string, unknown>
-    const [animate, rects] = [prototype['animate'], prototype['getClientRects']]
-    Object.assign(Element.prototype, {
-      getClientRects: () => [{}],
-      animate(this: Element) {
-        played.push(this)
-        return { cancel: () => undefined, finished: Promise.resolve() }
-      },
-    })
-    try {
-      const off = { ...on, row: { ...on.row, enabled: false } }
-      move(listOf({ ...off, action: { kind: 'done', text: '已禁用。' } }))
-      move(listOf({ ...off, action: { kind: 'none' } }))
-    } finally {
-      Object.assign(Element.prototype, { animate, getClientRects: rects })
-    }
-    expect(word.textContent).toBe('已禁用')
-    expect(played.filter(each => each === word)).toHaveLength(1)
+    expect(screen.getByText('启用').tagName).toBe('LABEL')
+    const off = { ...on, row: { ...on.row, enabled: false } }
+    move(listOf({ ...off, action: { kind: 'done' } }))
+    move(listOf({ ...off, action: { kind: 'none' } }))
+    expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe('false')
+    expect(screen.getByText('启用').tagName).toBe('LABEL')
     expect(screen.queryByRole('alert')).toBeNull()
     expect(screen.queryByText('已禁用。')).toBeNull()
   })

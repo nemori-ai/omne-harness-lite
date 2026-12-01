@@ -338,8 +338,8 @@ it('H2 the word for a supply or a horizon nobody can grade is the unknown one', 
       { calendar: 'jp-legal-holidays', horizon: 'unknown' },
     ),
   )
-  expect(wordOf(rowOf('中国法定节假日'))).toBe('未确认')
-  expect(wordOf(rowOf('日本法定节假日'))).toBe('未确认')
+  expect(wordOf(rowOf('中国法定节假日'))).toBe('结果不明')
+  expect(wordOf(rowOf('日本法定节假日'))).toBe('结果不明')
 })
 
 it('H3 failed sources fold away under their row as facts: each source with its reason, the failures, the domain words', async () => {

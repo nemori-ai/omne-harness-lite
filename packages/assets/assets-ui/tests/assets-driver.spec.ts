@@ -204,7 +204,6 @@ describe('the assets driver creating', () => {
     await settle()
     expect(driver.getState().creating).toEqual({
       kind: 'done',
-      text: '已成为 review 的新版本。',
       name: 'review',
     })
   })
@@ -227,7 +226,7 @@ describe('the assets driver creating', () => {
     await settle()
     expect(driver.getState().creating).toMatchObject({
       kind: 'refused',
-      notice: { text: '上传没有往前走，没有新建。' },
+      notice: { text: '上传停住了，没有新建。请重新提交。' },
     })
     expect(fake.calls.some(call => call.operation === 'commit-asset-upload')).toBe(false)
   })

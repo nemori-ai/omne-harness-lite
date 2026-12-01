@@ -33,8 +33,6 @@ export type AssetsPageProps = Readonly<{
   pointAt?: string
 }>
 
-const ASSETS_DESCRIPTION = '你的租户持有的资产，按类别列出。'
-
 const nothing = (): null => null
 const nowhere = (): void => undefined
 const genericForm: CreateFormSlot = (_category, generic) => generic
@@ -93,8 +91,10 @@ export function AssetsPage(props: AssetsPageProps): JSX.Element {
   if (tenant === undefined)
     return (
       <PageColumn className="assets-page" {...assetsPage.props}>
-        <PageHeader title="资产" description={ASSETS_DESCRIPTION} />
-        <NoticeLine notice={{ kind: 'refused', text: '外壳给的租户读不懂，资产页不能工作。' }} />
+        <PageHeader title="资产" />
+        <NoticeLine
+          notice={{ kind: 'refused', text: '认不出现在登录的是谁，资产页打不开。重新登录再试。' }}
+        />
       </PageColumn>
     )
   const names = categories.kind === 'read' ? categories.names : NONE_NAMES
@@ -127,7 +127,7 @@ export function AssetsPage(props: AssetsPageProps): JSX.Element {
   )
   return (
     <PageColumn className="assets-page" {...assetsPage.props}>
-      <PageHeader title="资产" description={ASSETS_DESCRIPTION} />
+      <PageHeader title="资产" />
       {categories.kind === 'failed' && (
         <NoticeLine notice={categories.notice} action={{ label: '重试', onClick: retry }} />
       )}

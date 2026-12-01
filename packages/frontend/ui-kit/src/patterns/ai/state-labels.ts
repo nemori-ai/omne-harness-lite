@@ -8,7 +8,7 @@ export const STATE_LABELS = {
   approval: '待确认',
   reply: '待回复',
   attention: '待处理',
-  unknown: '未确认',
+  unknown: '结果不明',
   stalled: '无响应',
   completed: '已完成',
   processed: '已处理',

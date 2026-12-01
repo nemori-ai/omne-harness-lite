@@ -33,7 +33,7 @@ function SavedWord({
       data-testid="save-receipt"
     >
       <DoneIcon aria-hidden="true" />
-      {STATE_LABELS.saved}
+      <span className="sr-only">{STATE_LABELS.saved}</span>
     </span>
   )
 }

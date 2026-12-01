@@ -97,7 +97,7 @@ describe('a call in 后台 is one process row (C26)', () => {
       [null, null],
       ['已结束', 'released'],
       [null, null],
-      ['未确认', 'unknown'],
+      ['结果不明', 'unknown'],
     ])
     expect(stopping('b4')).toBe(true)
   })

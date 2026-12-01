@@ -87,7 +87,7 @@ describe('a finished call of Shell in the conversation', () => {
     )
     render(<ShellCall subject={subject('completed', lost)} generic={() => '通用'} />)
     const unknown = screen.getByRole('button', { name: /Shell/ })
-    expect(unknown.textContent).toBe('Shell跑一遍构建未确认')
+    expect(unknown.textContent).toBe('Shell跑一遍构建结果不明')
     expect(unknown.querySelector('[data-state-word]')?.getAttribute('data-state-word')).toBe(
       'unknown',
     )

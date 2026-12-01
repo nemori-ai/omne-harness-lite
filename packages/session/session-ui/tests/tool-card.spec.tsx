@@ -134,7 +134,7 @@ it('工具调用是一行过程行：图标、等宽的工具名；在做时不�
   expect(document.querySelector('.omne-card, [data-slot="status-pill"]')).toBeNull()
 })
 
-it('状态词：有结果不写，行落定；这一轮结束而没有结果写共用词表的「未确认」，是未知的语气', () => {
+it('状态词：有结果不写，行落定；这一轮结束而没有结果写共用词表的「结果不明」，是未知的语气', () => {
   const call = messageEntry('1', '1', 'assistant', [toolCallBlock('c1', 'Shell', { script: 'ls' })])
   const done = itemsOf([call, toolResultEntry('2', '2', 'c1', 'a.txt\nb.txt')])
   const view = render(<ItemView item={first(done, 'message')} />)
@@ -144,7 +144,7 @@ it('状态词：有结果不写，行落定；这一轮结束而没有结果写�
   view.unmount()
   render(<ItemView item={first(itemsOf([call]), 'message')} />)
   const none = word(line(/Shell/))
-  expect(none?.textContent).toBe('未确认')
+  expect(none?.textContent).toBe('结果不明')
   expect(none?.getAttribute('data-state-word')).toBe('unknown')
   expect(none?.getAttribute('title')).toBe('不知道它做没做成')
 })
@@ -223,7 +223,7 @@ it('提问的调用画法相同：一行过程行，不能作答，没有选项�
   ])
   render(<ItemView item={first(itemsOf([ask]), 'message')} />)
   expect(line(/Ask/).querySelector('code.omne-process-name')?.textContent).toBe('Ask')
-  expect(word(line(/Ask/))?.textContent).toBe('未确认')
+  expect(word(line(/Ask/))?.textContent).toBe('结果不明')
   expect(screen.queryByRole('region', { name: '问题卡' })).toBeNull()
   expect(screen.queryByRole('radio')).toBeNull()
   expect(screen.getAllByRole('button').length).toBe(1)
@@ -352,7 +352,7 @@ it('调用的结局照它怎样回来说：被拒、这一轮取消了、转到�
     closedWith('3', 'c1', 'c1/run-ended', 'No result of this call is in the conversation.'),
     plainEntry('4', '4', 'run.terminal', { terminal: { run: 'run_1', outcome: 'failed' } }),
   ])
-  expect(ended.word).toBe('未确认')
+  expect(ended.word).toBe('结果不明')
   const background = said([
     shellCall('c1'),
     closedWith('2', 'c1', 'a/placeholder', 'The call c1 was moved to the background.'),

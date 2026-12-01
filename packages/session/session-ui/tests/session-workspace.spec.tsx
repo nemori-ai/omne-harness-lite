@@ -137,7 +137,7 @@ it('主场景：新建会话、发一句话、流式回复、被历史替换、�
   expect(screen.queryByRole('button', { name: /停止/ })).toBeNull()
 })
 
-it('发送结果未知：气泡下一行中性的字，用同一个受理编号认回，不重发；仍未知时带「再确认一次」', async () => {
+it('发送结果未知：认回时不说话，用同一个受理编号认回，不重发；仍未知时气泡下一行中性的字带「再确认一次」', async () => {
   const fake = createFakeClient()
   await mountModule(fake.client, TENANT)
   fireEvent.click(screen.getByRole('button', { name: '新建会话' }))
@@ -155,8 +155,7 @@ it('发送结果未知：气泡下一行中性的字，用同一个受理编号�
   send.answer({ outcome: 'uncertain' })
   await settle()
   const note = () => document.querySelector('article[data-pending] .omne-message-note')
-  expect(note()?.textContent).toBe('发送的结果未知，正在确认。')
-  expect(note()?.getAttribute('data-tone')).toBeNull()
+  expect(note()).toBeNull()
   const query = await fake.next('query-send-input')
   expect((query.body as { acceptId: string }).acceptId).toBe(
     (send.body as { acceptId: string }).acceptId,
@@ -389,7 +388,7 @@ it('列表读失败：如实写在列表区，已打开的会话照常；暂时�
 it('读不出当前账户，重新登录再试：如实说出来', async () => {
   const fake = createFakeClient()
   await mountModule(fake.client, 'not-a-tenant')
-  expect(screen.getByRole('alert').textContent).toContain('读不出当前账户，重新登录再试')
+  expect(screen.getByRole('alert').textContent).toBe('读不出当前账户，这一页打不开。重新登录再试。')
 })
 
 it('外壳重新渲染而租户没变：不重读列表，开着的会话还在', async () => {
