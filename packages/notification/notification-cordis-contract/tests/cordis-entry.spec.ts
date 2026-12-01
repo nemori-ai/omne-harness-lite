@@ -20,6 +20,7 @@ const services = [
   [entry.NotificationChannelsService, entry.notificationChannelsKey, 'notificationChannels'],
   [entry.NotificationChangesService, entry.notificationChangesKey, 'notificationChanges'],
   [entry.NotificationStandingService, entry.notificationStandingKey, 'notificationStanding'],
+  [entry.NotificationDemandService, entry.notificationDemandKey, 'notificationDemand'],
 ] as const
 
 it('gives each face and each extension point one service identity', () => {

@@ -2,6 +2,7 @@ import {
   type ChannelContribution,
   type NotificationCatalog,
   type NotificationChangeFeed,
+  type NotificationDemand,
   type NotificationDestinations,
   type NotificationInbox,
   type NotificationSending,
@@ -15,6 +16,7 @@ import {
 } from '@omne-harness/notification-contract'
 import {
   createCatalog,
+  createDemand,
   createChannelRegistry,
   createDelivery,
   createDestinations,
@@ -82,6 +84,7 @@ export type NotificationLocalApplication = NotificationFaces &
     channels: NotificationChannels
     catalogChanged(): void
     changes: NotificationChangeFeed
+    demand: NotificationDemand
     /** The standing items this group publishes about itself for one tenant: its blocked destinations and the kinds that failed. */
     blocked(tenant: TenantId): Promise<StandingRead>
     look(tenant: TenantId): void
@@ -240,6 +243,7 @@ export async function createNotificationLocalApplication(
     catalog: createCatalog({ authority, sources, channels }),
   }
 
+  const demand = createDemand({ store, clock })
   let closing: Promise<void> | undefined
   await scan()
   schedule()
@@ -254,6 +258,12 @@ export async function createNotificationLocalApplication(
     catalogChanged,
     look: advance,
     changes: { subscribe: changes.subscribe },
+    demand: {
+      wanted: (tenant, source, types) =>
+        lifetime.stopping
+          ? Promise.resolve('unavailable' as const)
+          : lifetime.track(demand.wanted(tenant, source, types)),
+    },
     async blocked(tenant) {
       const state = await store.delivery(tenant, clock.now())
       if (state.kind === 'unavailable') return { kind: 'unknown' }

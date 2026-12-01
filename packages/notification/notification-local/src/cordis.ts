@@ -1,14 +1,17 @@
 import type { Context } from '@deepseek-ai/cordis'
-import type {
-  NotificationCatalog,
-  NotificationChangeFeed,
-  NotificationDestinations,
-  NotificationInbox,
-  NotificationSending,
-  NotificationSubscriptions,
+import {
+  admitSource,
+  type NotificationCatalog,
+  type NotificationChangeFeed,
+  type NotificationDemand,
+  type NotificationDestinations,
+  type NotificationInbox,
+  type NotificationSending,
+  type NotificationSubscriptions,
+  type SourceDeclaration,
+  type TenantId,
 } from '@omne-harness/notification-contract'
 import type { NotificationChannels, NotificationSources } from '@omne-harness/notification'
-import type { TenantId } from '@omne-harness/notification-contract'
 import {
   channelsOn,
   NOTIFICATION_CHANNELS_POINT,
@@ -23,6 +26,7 @@ import {
   NotificationChangesService,
   NotificationStandingService,
   NotificationChannelsService,
+  NotificationDemandService,
   NotificationDestinationsService,
   NotificationInboxService,
   NotificationSendingService,
@@ -115,11 +119,56 @@ class LocalCatalog extends NotificationCatalogService {
   }
 }
 
+/** The same content gives the same text, whatever order its keys were written in. */
+function canonical(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`
+  if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'null'
+  const record = value as Record<string, unknown>
+  const keys = Object.keys(record).sort()
+  return `{${keys.map(key => `${JSON.stringify(key)}:${canonical(record[key])}`).join(',')}}`
+}
+
 class LocalSources extends NotificationSourcesService {
   readonly lookup: NotificationSources['lookup']
-  constructor(ctx: Context, sources: NotificationSources) {
+  private readonly scopeOf: ScopeOf
+  /** What this service put for a tenant under a name, so putting it again takes the last one back first. */
+  private readonly placed = new Map<string, () => void>()
+  constructor(ctx: Context, given: Readonly<{ sources: NotificationSources; scopeOf: ScopeOf }>) {
     super(ctx)
-    this.lookup = sources.lookup
+    this.lookup = given.sources.lookup
+    this.scopeOf = given.scopeOf
+  }
+
+  registerFor(tenant: TenantId, declaration: SourceDeclaration): () => void {
+    const admitted = admitSource(declaration)
+    const slot = JSON.stringify([tenant, admitted.name])
+    this.placed.get(slot)?.()
+    const withdraw = this.tree.put(() => [
+      {
+        point: NOTIFICATION_SOURCES_POINT,
+        key: admitted.name,
+        id: '',
+        scope: this.scopeOf(tenant),
+        rank: 0,
+        digest: canonical(admitted),
+        item: admitted,
+      },
+    ])
+    const takeBack = () => {
+      if (this.placed.get(slot) !== takeBack) return
+      this.placed.delete(slot)
+      withdraw()
+    }
+    this.placed.set(slot, takeBack)
+    return takeBack
+  }
+}
+
+class LocalDemand extends NotificationDemandService {
+  readonly wanted: NotificationDemand['wanted']
+  constructor(ctx: Context, demand: NotificationDemand) {
+    super(ctx)
+    this.wanted = demand.wanted
   }
 }
 
@@ -175,7 +224,7 @@ export function createNotificationLocalPlugin() {
       const strategies = strategiesOn(tree, scopeOf)
       let look = (_tenant: TenantId): void => {}
       const points = [
-        ctx.plugin(LocalSources, sources),
+        ctx.plugin(LocalSources, { sources, scopeOf }),
         ctx.plugin(LocalChannels, { channels, look: (tenant: TenantId) => look(tenant) }),
       ]
       await Promise.all(points.map(fiber => fiber.await()))
@@ -200,6 +249,7 @@ export function createNotificationLocalPlugin() {
           ctx.plugin(LocalDestinations, application.destinations),
           ctx.plugin(LocalCatalog, application.catalog),
           ctx.plugin(LocalChanges, application.changes),
+          ctx.plugin(LocalDemand, application.demand),
           ctx.plugin(LocalStanding, application.blocked),
         ]
         ctx.effect(() => () => application.close(), 'notification-local-drain')

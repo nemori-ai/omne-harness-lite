@@ -25,6 +25,9 @@ const scopeOf = (tenant: string) => ['tenant', tenant]
 class Sources extends NotificationSourcesService {
   readonly lookup = (name: SourceDeclaration['name'], tenant: typeof T1) =>
     sourcesOn(this.tree, scopeOf).lookup(name, tenant)
+  registerFor(): () => void {
+    throw new Error('this point is put on for the deployment only here')
+  }
 }
 
 class Channels extends NotificationChannelsService {

@@ -19,3 +19,4 @@ export {
   type NotificationDelivery,
 } from './delivery.ts'
 export { createCatalog, type CatalogDependencies } from './catalog.ts'
+export { createDemand, type DemandDependencies } from './demand.ts'

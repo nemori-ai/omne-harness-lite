@@ -7,6 +7,7 @@ import {
   notificationCatalogKey,
   notificationChangesKey,
   notificationChannelsKey,
+  notificationDemandKey,
   notificationDestinationsKey,
   notificationInboxKey,
   notificationSendingKey,
@@ -49,6 +50,7 @@ const KEYS = [
   notificationChannelsKey,
   notificationChangesKey,
   notificationStandingKey,
+  notificationDemandKey,
 ]
 
 const ANY_TENANT = T1

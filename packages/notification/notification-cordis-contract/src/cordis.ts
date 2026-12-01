@@ -20,6 +20,7 @@ import {
   type ChannelName,
   type NotificationCatalog,
   type NotificationChangeFeed,
+  type NotificationDemand,
   type NotificationDestinations,
   type NotificationInbox,
   type NotificationSending,
@@ -383,7 +384,7 @@ export function putChannel(ctx: Context, channel: ChannelContribution): void {
   )
 }
 
-/** The extension point `notification.sources`. Registering is the effect of the caller (IC-13). */
+/** The extension point `notification.sources`. `register` is the effect of the caller (IC-13); `registerFor` puts one in the scope of a tenant, unlocked, replaces its last one of that name, and answers how to take it back. */
 export abstract class NotificationSourcesService extends Service {
   static readonly provide = 'notificationSources'
   protected readonly tree: DynamisService
@@ -398,6 +399,8 @@ export abstract class NotificationSourcesService extends Service {
   register(declaration: SourceDeclaration): void {
     putSource(this.ctx, declaration)
   }
+
+  abstract registerFor(tenant: TenantId, declaration: SourceDeclaration): () => void
 
   abstract lookup(name: SourceName, tenant: TenantId): SourceLookup
 }
@@ -448,6 +451,18 @@ export abstract class NotificationChangesService extends Service implements Noti
 }
 export const notificationChangesKey = NotificationChangesService.provide
 
+/** @owner packages/notification/notification-cordis-contract */
+export abstract class NotificationDemandService extends Service implements NotificationDemand {
+  static readonly provide = 'notificationDemand'
+
+  constructor(ctx: Context) {
+    super(ctx, NotificationDemandService.provide)
+  }
+
+  abstract readonly wanted: NotificationDemand['wanted']
+}
+export const notificationDemandKey = NotificationDemandService.provide
+
 declare module '@deepseek-ai/cordis' {
   interface Context {
     notificationSending: NotificationSendingService
@@ -457,6 +472,7 @@ declare module '@deepseek-ai/cordis' {
     notificationCatalog: NotificationCatalogService
     notificationSources: NotificationSourcesService
     notificationChanges: NotificationChangesService
+    notificationDemand: NotificationDemandService
     notificationChannels: NotificationChannelsService
     notificationStanding: NotificationStandingService
   }
