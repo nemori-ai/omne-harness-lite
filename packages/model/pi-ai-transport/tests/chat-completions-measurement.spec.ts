@@ -798,6 +798,23 @@ describe('the digest of a growing token input', () => {
     expect(digest).toBe(reference(longer, NO_CALIBRATION))
     expect(hashed).toBeLessThan(writeJsonText(longer.representation.tokenInput).length / 10)
   })
+
+  it('is the digest of the whole text when the messages are all the input has', () => {
+    const alone = (count: number): MeasureInput => {
+      const input = measured(count)
+      const { tokenInput } = input.representation
+      const entries =
+        tokenInput.kind === 'object'
+          ? tokenInput.entries.filter(each => each.key === 'messages')
+          : []
+      const only = sealJson<JsonValue>({ kind: 'object', entries })
+      return { ...input, representation: { ...input.representation, tokenInput: only } }
+    }
+    calibratedDigest({ measure: alone(9), calibration: NO_CALIBRATION })
+    const longer = alone(10)
+    const digest = calibratedDigest({ measure: longer, calibration: NO_CALIBRATION })
+    expect(digest).toBe(reference(longer, NO_CALIBRATION))
+  })
 })
 
 describe('the units a token input keeps', () => {
