@@ -3,6 +3,7 @@ import type { HttpReply } from './support/entry.ts'
 import {
   call,
   held,
+  observe,
   rawCall,
   rawHeaders,
   startAccessFixture,
@@ -189,6 +190,32 @@ describe('step 6: the in-flight budget', () => {
       { name: 'read-note', left: true },
     ])
 
+    hold.resolve({ outcome: 'succeeded', body: { noteId: 'n-1', title: 't' } })
+    expect((await first).status).toBe(200)
+  })
+
+  it('an observation holds a place only while it is set up: once its stream is open, a call is let in', async () => {
+    fixture.notes.scripts['read-note'] = async () => ({
+      outcome: 'succeeded',
+      body: { noteId: 'n-1', title: 't' },
+    })
+    const watching = observe(fixture.port, 'watch-note')
+    expect(await watching.status).toBe(200)
+    const reply = await call(fixture.port, 'read-note', { body: '{"noteId":"n-1"}' })
+    expect(reply.status).toBe(200)
+    watching.close()
+  })
+
+  it('the place an observation gave back is not given back again when it ends: the budget stays one', async () => {
+    const watching = observe(fixture.port, 'watch-note')
+    expect(await watching.status).toBe(200)
+    watching.close()
+    await new Promise(resolve => setTimeout(resolve, 50))
+    const hold = held<{ outcome: 'succeeded'; body: { noteId: string; title: string } }>()
+    fixture.notes.scripts['read-note'] = () => hold.promise
+    const first = call(fixture.port, 'read-note', { body: '{"noteId":"n-1"}' })
+    await fixture.notes.called()
+    expectBare(await call(fixture.port, 'read-note', { body: '{"noteId":"n-2"}' }), 429)
     hold.resolve({ outcome: 'succeeded', body: { noteId: 'n-1', title: 't' } })
     expect((await first).status).toBe(200)
   })

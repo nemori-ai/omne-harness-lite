@@ -47,6 +47,8 @@ export type HubOpen = Readonly<{
   reportAccess?: () => void
   note: (code: HubDiagnosticCode) => void
   res: ServerResponse
+  /** The stream is open: the place this request held in the in-flight budget is given back; the observation counts against its own bounds from now. */
+  established?: () => void
 }>
 
 export type ObservationHub = Readonly<{
@@ -243,6 +245,7 @@ export function createObservationHub(settings: HubSettings): ObservationHub {
     }
     const stream = new SseStream(res, settings.heartbeatMs, settings.clock, pass)
     stream.open(200, undefined, { 'omne-message-id': messageId })
+    input.established?.()
     claim.attach(stream)
     const onAbort = (): void => claim.end('unavailable')
     entered.signal.addEventListener('abort', onAbort)
