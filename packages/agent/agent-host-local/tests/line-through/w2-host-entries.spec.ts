@@ -7,7 +7,7 @@ import {
   type AgentExecutionId,
 } from '@omne-harness/agent-contract'
 import { testAdoption, testEvidence } from '@omne-harness/agent/testing'
-import { agentJournalKey } from '@omne-harness/agent-cordis-contract/cordis'
+import { agentJournalKey, agentLoopJournalKey } from '@omne-harness/agent-cordis-contract/cordis'
 import { loopJournal } from './loop-world.ts'
 import { ok, strangerAccess } from './world.ts'
 import { openW2World, replyText, type W2World } from './w2-world.ts'
@@ -98,13 +98,19 @@ describe('the control entry on an execution that a runtime of this host drives',
     const { w, execution, controls, refuseNext, release } = await running('entry-intruder')
     // Each method the entry could reach is replaced in place on the service, to see who asks it.
     type Asked = (input: { principal: unknown }) => unknown
-    const journal = w.ctx.get(agentJournalKey) as unknown as Record<string, Asked>
+    const watched = [
+      [w.ctx.get(agentJournalKey), ['control', 'recordControl']],
+      [w.ctx.get(agentLoopJournalKey), ['loadLoop', 'appendLoop']],
+    ] as const
     const asked: string[] = []
-    for (const method of ['control', 'recordControl', 'load']) {
-      const original = journal[method]!.bind(journal)
-      journal[method] = input => {
-        if (input.principal === 'intruder') asked.push(method)
-        return original(input)
+    for (const [service, methods] of watched) {
+      const journal = service as unknown as Record<string, Asked>
+      for (const method of methods) {
+        const original = journal[method]!.bind(journal)
+        journal[method] = input => {
+          if (input.principal === 'intruder') asked.push(method)
+          return original(input)
+        }
       }
     }
     const control = w.ctx.get('agentExecutionControl')

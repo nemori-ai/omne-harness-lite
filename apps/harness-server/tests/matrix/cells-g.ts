@@ -180,12 +180,8 @@ export const gCells: readonly Cell[] = [
       tools.note(
         `ordered stop ${String(report.tookMs)} ms, overall ${JSON.stringify(report.shutdown?.['overall'])}`,
       )
-      const atStop = tools.log(session)
-      tools.check(
-        'the stop waited for the reply: it is in the log',
-        atStop?.assistants[0] === text,
-        `${String(atStop?.assistants[0]?.length)} chars`,
-      )
+      // Agent SPEC「受理、恢复与接管」: the drive hands over once its commit is settled; the next attempt takes the reply.
+      tools.note(`replies in the log at the stop: ${String(tools.log(session)?.assistants.length)}`)
       await tools.env.start()
       const log = await tools.waitLog(
         session,
@@ -203,6 +199,7 @@ export const gCells: readonly Cell[] = [
         log?.assistants.length === 1 && tools.stub.arrivals().length === 2,
         `${String(log?.assistants.length)} replies, ${String(tools.stub.arrivals().length)} calls`,
       )
+      tools.check('the in-flight reply is not lost', log?.assistants[0] === text)
       bystanderUnchanged(tools, by)
     },
   },
@@ -236,12 +233,7 @@ export const gCells: readonly Cell[] = [
       held.open()
       const report = await stopping
       tools.note(`ordered stop ${String(report.tookMs)} ms`)
-      const atStop = tools.log(session)
-      tools.check(
-        'the in-flight reply is not lost',
-        (atStop?.assistants.length ?? 0) >= 1,
-        `${String(atStop?.assistants.length)} replies`,
-      )
+      tools.note(`replies in the log at the stop: ${String(tools.log(session)?.assistants.length)}`)
       await tools.env.start()
       const log = await tools.waitLog(
         session,
@@ -253,6 +245,11 @@ export const gCells: readonly Cell[] = [
         'o3 the run went on and completed',
         log?.terminals[0] === 'completed',
         JSON.stringify(log?.terminals),
+      )
+      tools.check(
+        'the in-flight reply is not lost',
+        (log?.assistants.length ?? 0) >= 1,
+        `${String(log?.assistants.length)} replies`,
       )
       tools.check('o6 the command ran once', lines(counter) === 1, String(lines(counter)))
       tools.check(
