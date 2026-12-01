@@ -106,6 +106,11 @@ notification.row.detail | 通知的正文 | 点开之后的内容 | notification
 notification.row.snooze | 稍后再提醒的时刻 | 按下时钟钮给的几个时刻 | notification.row.actions | tokens style | 没了结的通知按下稍后再提醒时 | notification-ui
 notification.row.title | 通知的标题 | 点一下展开正文 | notification.row | tokens style | 有通知时 | notification-ui
 schedule.activation | 要启用的日程 | 放行卡里写明将启用什么 | human-intervention.paper.card.detail | tokens style | 放行卡是启用日程的调用时 | schedule-ui
+schedule.feature | 一项系统功能 | 一项功能的说明、参数、错峰与订阅 | schedule.features | tokens style | 打开系统功能且读到时 | schedule-ui
+schedule.feature.cancel | 取消订阅 | 停掉订阅来的那份日程 | schedule.feature | tokens style | 这一项已订时 | schedule-ui
+schedule.feature.form | 订阅的参数 | 订阅或改参数时填的表 | schedule.feature | tokens style | 点开订阅或改参数时 | schedule-ui
+schedule.features | 系统功能 | 系统带来的功能，可控的能自己订 | schedule.reading | tokens style | 打开系统功能且读到时 | schedule-ui
+schedule.features.entry | 系统功能的入口 | 列表里打开系统功能的一行 | schedule.list | tokens style | 有系统功能，或系统功能读不出时 | schedule-ui
 schedule.filter | 日程的筛选 | 只看当前的，或看全部 | schedule.list | tokens style | 一直在 | schedule-ui
 schedule.happened | 已发生 | 一份安排已发生的几次，新的在前 | schedule.reading | tokens style | 打开一条日程且读到已发生的时 | schedule-ui
 schedule.job | 作业详情 | 一份作业的状态、成因、要求与经过 | schedule.reading | tokens style | 打开一份作业且读到时 | schedule-ui

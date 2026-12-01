@@ -96,4 +96,22 @@
 .schedule-job-provenance {
   color: var(--omne-ink-muted);
 }
+.schedule-feature-name {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: calc(var(--spacing) * 2);
+  align-items: baseline;
+  overflow-wrap: anywhere;
+}
+.schedule-feature-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing);
+  align-items: center;
+}
+.schedule-feature-form {
+  display: grid;
+  gap: calc(var(--spacing) * 3);
+  padding-block: calc(var(--spacing) * 2);
+}
 }

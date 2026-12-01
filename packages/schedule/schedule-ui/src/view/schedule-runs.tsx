@@ -2,7 +2,7 @@ import type { TenantId } from '@omne-harness/public-contract'
 import type { ScheduleProtocol } from '@omne-harness/schedule-protocol'
 import type { ClientOf } from '@omne-harness/sdk/core'
 import { Button, InlineNotice, Section, ReadBlock } from '@omne-harness/ui-kit'
-import { encodeInstant } from '@omne-harness/utc-instant'
+import { encodeInstant, type Instant } from '@omne-harness/utc-instant'
 import { useEffect, useRef, useState, type CSSProperties, type JSX } from 'react'
 import {
   blockedText,
@@ -15,6 +15,7 @@ import {
 } from '../model/jobs.ts'
 import { READING, readOnce, useReading, type Answer, type Reading } from '../model/reading.ts'
 import { localText, unplannedText, type ScheduleCard, type Succeeded } from '../model/words.ts'
+import { dueText } from '../model/features.ts'
 import { scheduleHappened, scheduleRun, scheduleUpcoming } from '../parts.ts'
 import { shown } from './shown.ts'
 import type { OpenedJob } from './job-detail.tsx'
@@ -26,6 +27,7 @@ type Preview = Succeeded<'preview'>
 type Page = Succeeded<'list-jobs'>
 
 const PAGE_LIMIT = 20
+const msOf = (at: Instant) => Date.parse(encodeInstant(at))
 
 /** Reads again each time the server says the tenant's Jobs may have changed; nothing when it cannot observe. */
 export function useJobChanges(client: Client, tenant: TenantId, changed: () => void): void {
@@ -63,6 +65,7 @@ export type RunsProps = Readonly<{
   reasons: readonly string[] | undefined
   /** The control of the schedule once its record is read: one not in effect has no planned times. */
   control: ScheduleCard['control'] | undefined
+  staggerMs?: number
   count: number
   round: number
   onOpen: (row: OpenedJob) => void
@@ -132,7 +135,13 @@ export function ScheduleRuns(props: RunsProps): JSX.Element | null {
       {noneHappened ? null : (
         <>
           <h3 className="schedule-runs-heading">已发生</h3>
-          <Happened first={first} reread={reread} readPage={readPage} onOpen={props.onOpen} />
+          <Happened
+            first={first}
+            reread={reread}
+            readPage={readPage}
+            onOpen={props.onOpen}
+            staggerMs={props.staggerMs ?? 0}
+          />
         </>
       )}
     </Section>
@@ -157,9 +166,16 @@ function UpcomingList({ preview }: Readonly<{ preview: Preview }>): JSX.Element 
   return (
     <>
       <ol className="schedule-upcoming" aria-label="时间表" {...scheduleUpcoming.props}>
-        {preview.upcoming.map(item => (
-          <li key={encodeInstant(item.at)}>{localText(item.local)}</li>
-        ))}
+        {preview.upcoming.map(item => {
+          const due =
+            item.dueAt === undefined ? undefined : dueText(msOf(item.dueAt) - msOf(item.at))
+          return (
+            <li key={encodeInstant(item.at)}>
+              {localText(item.local)}
+              {due === undefined ? null : <span className="schedule-run-fact">{due}</span>}
+            </li>
+          )
+        })}
       </ol>
       {workingDays === undefined ? null : <p className="schedule-note">{workingDays}</p>}
       {!preview.complete && <p className="schedule-note">只列出了能确定的几次。</p>}
@@ -173,11 +189,13 @@ function Happened({
   reread,
   readPage,
   onOpen,
+  staggerMs,
 }: Readonly<{
   first: Reading<Page>
   reread: () => void
   readPage: ReadPage
   onOpen: RunsProps['onOpen']
+  staggerMs: number
 }>): JSX.Element {
   const earlier = useEarlier(readPage, first)
   return (
@@ -190,7 +208,7 @@ function Happened({
           <>
             <ol className="schedule-happened" aria-label="已发生" {...scheduleHappened.props}>
               {items.map(row => (
-                <RunRow key={row.row} row={row} onOpen={onOpen} />
+                <RunRow key={row.row} row={row} onOpen={onOpen} staggerMs={staggerMs} />
               ))}
             </ol>
             {tail === undefined ? (
@@ -238,7 +256,12 @@ function useEarlier(readPage: ReadPage, first: Reading<Page>) {
 function RunRow({
   row,
   onOpen,
-}: Readonly<{ row: HistoryRow; onOpen: (row: OpenedJob) => void }>): JSX.Element {
+  staggerMs,
+}: Readonly<{
+  row: HistoryRow
+  onOpen: (row: OpenedJob) => void
+  staggerMs: number
+}>): JSX.Element {
   if (row.kind === 'lapse')
     return (
       <li className="schedule-run" {...scheduleRun.props}>
@@ -252,7 +275,7 @@ function RunRow({
       : {
           time: localText(row.local),
           word: slotWord(row),
-          fact: slotFact(row, now),
+          fact: [dueText(staggerMs), slotFact(row, now)].filter(part => part).join(' · '),
           local: row.local,
         }
   const body = (
