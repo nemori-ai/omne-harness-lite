@@ -3,7 +3,11 @@ import { mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import type { AgentExecutionId, AgentOperationId } from '@omne-harness/agent-contract'
+import type {
+  AgentExecutionId,
+  AgentOperationId,
+  LoopExtensionDeclaration,
+} from '@omne-harness/agent-contract'
 import { scriptedLoops, type LoopScript } from '@omne-harness/agent-contract/testing'
 import {
   agentExecutionRecoveryKey,
@@ -230,12 +234,66 @@ describe('a loop execution that is ending', () => {
     const execution = await w.execution()
     await cancelRun(w, 'cancel-1')
     await w.until(async () => (await w.lastOutcome()) === 'cancelled', 15_000)
+    await w.until(async () => {
+      const read = await loopJournal(w).loadLoop({ ...w.agentAccess, execution })
+      return 'ok' in read && read.ok.controls.some(control => control.command.kind === 'cancel')
+    }, 15_000)
     const held = await attachmentOf(w, execution)
     expect(await reload(w, execution, held)).toEqual({ failure: { kind: 'terminal' } })
     const stopped = await w.stopHost()
     expect(stopped.kind).toBe('incomplete')
     expect(stopped.kind === 'incomplete' && stopped.detail).toContain(String(execution))
     expect(await attachmentOf(w, execution)).toEqual(held)
+  })
+
+  it('refuses the reload while its finish is asked, and the ordered stop hands it over (Agent SPEC 170, 171)', async () => {
+    const talker: LoopScript = async call => {
+      await call('take')
+      await call('model')
+      return call('finish', 'done')
+    }
+    const declaration: LoopExtensionDeclaration = {
+      name: 'hold',
+      position: 'before_terminal',
+      power: 'veto',
+      implementation: { kind: 'builtin', builtinName: 'hold' },
+    }
+    const implementation = { owner: 'test', name: 'hold', revision: '1', digest: 'test:hold' }
+    const basis = { owner: 'test', record: 'r', revision: '1', digest: 'test:r' }
+    const w = await openLoop(worlds, talker, {
+      model: () => ({ parts: [replyText('r', 'done')], reason: 'stop' }),
+      tool: () => ({ content: [] }),
+      enabledExtensions: {
+        read: async input =>
+          succeed({
+            members: input.position === 'before_terminal' ? [{ declaration, implementation }] : [],
+            basis,
+          }),
+      },
+    })
+    const gate = Promise.withResolvers<void>()
+    let asked = 0
+    w.extensions.always(async () =>
+      succeed({
+        implementation,
+        invoke: async () => {
+          asked += 1
+          await gate.promise
+          return { kind: 'output' as const, value: { kind: 'observed' } }
+        },
+      }),
+    )
+    await w.createSession('loop-handover-finishing')
+    await w.accept('in-1', 'say something')
+    await w.until(() => asked === 1, 15_000)
+    const execution = await w.execution()
+    const held = await attachmentOf(w, execution)
+    const reloaded = reload(w, execution, held)
+    const stopped = w.stopHost()
+    gate.resolve()
+    expect(await reloaded).toEqual({ failure: { kind: 'terminal' } })
+    expect(await stopped).toEqual({ kind: 'settled' })
+    expect(await attachmentOf(w, execution)).toBeNull()
   })
 })
 

@@ -22,6 +22,7 @@ const AXES: readonly Readonly<{ axis: string; mark: string; owners: readonly str
     mark: 'loopObligations(view).length',
     owners: ['end-steps.ts'],
   },
+  { axis: 'the end of an execution', mark: 'batch.ordered.length > 0', owners: ['end-steps.ts'] },
   {
     axis: 'the request of an allowed action',
     mark: 'request.arguments.effective ===',

@@ -77,7 +77,13 @@ import { ControlSteps } from './control-steps.ts'
 import { causeRecord, disclosedOf, EndSteps } from './end-steps.ts'
 import { NestedSteps } from './nested-steps.ts'
 import type { NestedRequest } from '../nested.ts'
-import { Handover, type HandoverAnswer, type HandoverAsked, type HandoverBy } from './handover.ts'
+import {
+  Handover,
+  type HandoverAnswer,
+  type HandoverAsked,
+  type HandoverBy,
+  type HandoverPending,
+} from './handover.ts'
 import { ResultSteps, toolResultOf } from './result-steps.ts'
 import { ModelSteps } from './model-steps.ts'
 import { PointSteps } from './point-steps.ts'
@@ -172,7 +178,7 @@ export class LoopDrive<P, B extends ContentBlock> {
   readonly models = new ModelSteps<P, B>(this)
   private readonly points = new PointSteps<P, B>(this)
   private readonly controls = new ControlSteps<P, B>(this)
-  private readonly ends = new EndSteps<P, B>(this)
+  readonly ends = new EndSteps<P, B>(this)
   readonly batches = new BatchSteps<P, B>(this)
   readonly cards: CardSteps<P, B>
   readonly results = new ResultSteps<P, B>(this)
@@ -286,13 +292,15 @@ export class LoopDrive<P, B extends ContentBlock> {
     return false
   }
 
-  private async detach({ operation, reason }: HandoverAsked): Promise<HandoverAnswer> {
+  // Only an ended record is not handed over; a run still closing is refused to a reload alone (Agent SPEC 170, 171).
+  private async detach({ operation, reason, by }: HandoverPending): Promise<HandoverAnswer> {
     const read = await this.deps.loops.journal.loadLoop(this.at())
     if ('failure' in read) return read
     const view = this.folded(read.ok)
-    if (view.state.kind !== 'open') this.ending = true
+    if (view.state.kind === 'finished') this.ending = true
+    if (this.ending || this.stopped) return fail({ kind: 'terminal' })
     const cancelling = read.ok.controls.some(control => control.command.kind === 'cancel')
-    if (this.ending || cancelling || view.calls.some(isAskedEnd) || this.stopped)
+    if (by === 'reload' && (cancelling || view.calls.some(isAskedEnd)))
       return fail({ kind: 'terminal' })
     return this.deps.journal.detach({ ...this.at(), operation, authority: this.authority, reason })
   }

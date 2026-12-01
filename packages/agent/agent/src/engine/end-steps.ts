@@ -122,12 +122,9 @@ export class EndSteps<P, B extends ContentBlock> {
     if (invalidated !== null) return invalidated
     if (owes(view)) return 'idle'
     if (script && outcome.kind === 'complete') {
-      const held = await this.host.deps.journal.inputs({
-        ...this.host.at(),
-        watermark: read.inputWatermark,
-      })
-      if ('failure' in held) return this.host.unless(held.failure)
-      if (held.ok.batch.ordered.length > 0) return this.vetoed(read, call, NOT_TAKEN)
+      const waiting = await this.inputWaits(read)
+      if (typeof waiting !== 'boolean') return waiting
+      if (waiting) return this.vetoed(read, call, NOT_TAKEN)
     }
     // After a node fault the end passes before_terminal at call 0, where nothing is left to take a veto.
     const basis = script
@@ -154,6 +151,13 @@ export class EndSteps<P, B extends ContentBlock> {
     )
     if (step !== 'changed') return step
     return script ? this.refused(read) : 'progress'
+  }
+
+  async inputWaits(read: LoopRecordRead): Promise<boolean | Step> {
+    const watermark = read.inputWatermark
+    const held = await this.host.deps.journal.inputs({ ...this.host.at(), watermark })
+    if ('failure' in held) return this.host.unless(held.failure)
+    return held.ok.batch.ordered.length > 0
   }
 
   async observe(read: LoopRecordRead, view: LoopRecordView): Promise<Step> {

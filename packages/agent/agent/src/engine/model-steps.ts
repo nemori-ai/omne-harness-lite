@@ -449,34 +449,36 @@ export class ModelSteps<P, B extends ContentBlock> {
       stopped = stance === 'closing' && passed.effect.stops.length > 0
     }
     const { termination } = result.ok.settlement
-    if (termination.kind === 'failed' && producer.kind === 'model') {
-      const failed = await this.failed(read, call, producer.call, termination.fault)
+    const callFailed = termination.kind === 'failed'
+    if (producer.kind === 'model' && (callFailed || result.ok.kind === 'unusable')) {
+      const failed = callFailed
+        ? await this.failed(read, call, producer.call, termination.fault)
+        : null
       if (failed !== null && !(typeof failed === 'object' && 'unformed' in failed)) return failed
-      const { fault } = termination
+      const waiting = stance === 'advancing' ? await this.host.ends.inputWaits(read) : false
+      if (typeof waiting !== 'boolean') return waiting
+      const { produced } = result.ok
+      if (waiting) return this.host.results.present(read, call, entry.consumption, produced, null)
       const unformed = failed === null ? '' : `; ${failed.unformed}`
+      const reason = noReplyReason(result.ok)
       return this.host.results.fail(
         read,
         call,
         entry.consumption,
-        result.ok.produced,
-        { kind: 'no-reply', call: producer.call, fault, truncated: false },
-        `the model call failed (${fault.cause}): ${fault.diagnostic}${unformed}`,
+        produced,
+        callFailed
+          ? { kind: 'no-reply', call: producer.call, fault: termination.fault, truncated: false }
+          : {
+              kind: 'no-reply',
+              call: producer.call,
+              fault: null,
+              truncated: reason === 'model-truncated',
+            },
+        callFailed
+          ? `the model call failed (${termination.fault.cause}): ${termination.fault.diagnostic}${unformed}`
+          : `the model call gave no usable reply (${reason})`,
       )
     }
-    if (result.ok.kind === 'unusable' && producer.kind === 'model')
-      return this.host.results.fail(
-        read,
-        call,
-        entry.consumption,
-        result.ok.produced,
-        {
-          kind: 'no-reply',
-          call: producer.call,
-          fault: null,
-          truncated: noReplyReason(result.ok) === 'model-truncated',
-        },
-        `the model call gave no usable reply (${noReplyReason(result.ok)})`,
-      )
     const message =
       !stopped && result.ok.kind === 'reply' && producer.kind === 'model'
         ? {

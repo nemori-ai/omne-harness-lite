@@ -6,7 +6,9 @@ export type HandoverAnswer = Outcome<DurableEvidence, Failure>
 /** Who asks for the execution: a reload through the recovery entry, or the quiesce of the runtime. */
 export type HandoverBy = 'reload' | 'quiesce'
 
-type Held = HandoverAsked & Readonly<{ waiters: ((answer: HandoverAnswer) => void)[] }>
+export type HandoverPending = HandoverAsked & Readonly<{ by: HandoverBy }>
+
+type Held = HandoverPending & Readonly<{ waiters: ((answer: HandoverAnswer) => void)[] }>
 
 /** The requests to hand the execution over, held by its drive until the step under way has landed: a reload's and a
  * quiesce's each have a place; on one place the same operation joins and another one is busy. */
@@ -20,20 +22,20 @@ export class Handover {
     return new Promise(settle => {
       if (held !== null) held.waiters.push(settle)
       else {
-        this.held[by] = { ...asked, waiters: [settle] }
+        this.held[by] = { ...asked, by, waiters: [settle] }
         wake()
       }
     })
   }
 
   /** The request the drive hands over with: a reload's first, then a quiesce's. */
-  get pending(): HandoverAsked | null {
+  get pending(): HandoverPending | null {
     return this.held.reload ?? this.held.quiesce
   }
 
   /** Answers the request tried. Once the execution is handed over, a quiesce has what it waits for, and a reload not
    * tried is told the drive no longer advances the execution. */
-  answer(tried: HandoverAsked, answer: HandoverAnswer): void {
+  answer(tried: HandoverPending, answer: HandoverAnswer): void {
     for (const by of ['reload', 'quiesce'] as const) {
       const held = this.held[by]
       if (held === tried || (by === 'quiesce' && 'ok' in answer)) this.settle(by, answer)

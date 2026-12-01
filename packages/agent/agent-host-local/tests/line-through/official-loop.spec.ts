@@ -89,6 +89,48 @@ describe('the official loop default', () => {
     expect(await assistantTexts(w)).toEqual(['hello there'])
   })
 
+  it('does not fail on a model call with no reply while a new input waits: the next step takes it and answers it', async () => {
+    const release = Promise.withResolvers<void>()
+    const model = counted(input =>
+      input.index === 0
+        ? {
+            parts: [replyText('half', 'half an ans')],
+            reason: 'stop',
+            hold: release.promise,
+            fault: { cause: 'runtime-lost', diagnostic: 'gone', upstreamStatus: null },
+          }
+        : { parts: [replyText('second', 'second answer')], reason: 'stop' },
+    )
+    const w = await openOfficial({ model, tool: () => ({ content: [] }) })
+    await w.createSession('official-unavailable-handed')
+    await w.accept('in-1', 'first question')
+    await w.until(() => w.modelCalls.length === 1, 15_000)
+    await w.accept('in-2', 'and a second one')
+    await w.until(
+      async () =>
+        ok(await w.transactions.readWork(intakeAccess)).handed.some(id => String(id) === 'in-2'),
+      15_000,
+    )
+    release.resolve()
+    await w.until(() => w.endedRuns().length >= 1, 30_000)
+    expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
+    expect(model.asked()).toBe(2)
+    expect(await assistantTexts(w)).toEqual(['second answer'])
+  })
+
+  it('fails on a model call with no reply when no new input waits, and asks the Model once', async () => {
+    const model = counted(() => ({
+      parts: [replyText('half', 'half an ans')],
+      reason: 'stop',
+      fault: { cause: 'runtime-lost', diagnostic: 'gone', upstreamStatus: null },
+    }))
+    const w = await openOfficial({ model, tool: () => ({ content: [] }) })
+    await w.createSession('official-unavailable')
+    await w.runRound(1, 'say hello', 30_000)
+    expect(await w.lastOutcome()).toBe('failed')
+    expect(model.asked()).toBe(1)
+  })
+
   it('acts a reply with two calls as one batch, passes batch_ready, then asks again and finishes', async () => {
     const model = counted(input =>
       input.index === 0
