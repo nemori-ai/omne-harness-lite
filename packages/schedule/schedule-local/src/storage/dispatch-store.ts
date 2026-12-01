@@ -40,6 +40,7 @@ const pendingSchema = z.strictObject({
     watch: z.strictObject({ beatAt: z.string(), watchFrom: z.string() }).nullable(),
     earliest: z.string().nullable(),
     jobs: z.array(z.unknown()),
+    notices: z.array(z.unknown()),
   }),
 })
 
