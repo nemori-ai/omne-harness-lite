@@ -776,3 +776,47 @@ describe('the digest of a growing token input', () => {
     expect(hashed).toBeLessThan(writeJsonText(longer.representation.tokenInput).length / 10)
   })
 })
+
+describe('the units a token input keeps', () => {
+  const view = (turns: readonly unknown[], instruction: string) =>
+    ({
+      instruction: [{ kind: 'text', text: instruction }],
+      turns,
+      tools: [],
+      toolChoice: 'auto',
+      applied: [],
+    }) as never
+  const turnsOf = () =>
+    Array.from({ length: 4 }, (_, at) => ({
+      role: at % 2 === 1 ? 'assistant' : 'user',
+      message: `m${at}`,
+      blocks: [
+        { kind: 'text', text: `t${at}` },
+        { kind: 'image', mediaType: 'image/png' },
+        { kind: 'file' },
+      ],
+      replay: at % 2 === 1 ? { kind: 'plain', text: `why ${at}` } : { kind: 'none' },
+    }))
+  const shapes = [
+    { instructionRole: 'system', imageDetail: 'low', files: true },
+    { instructionRole: 'developer', imageDetail: null, files: false },
+    { instructionRole: 'system', imageDetail: 'auto', files: false },
+  ]
+
+  it('are the units a fresh representation writes, for every shape and instruction', () => {
+    const kept = turnsOf().map(turn => freezeThrough(turn))
+    for (const instruction of ['rules', 'other rules', 'rules'])
+      for (const shape of [...shapes, ...shapes]) {
+        const now = chatRepresentation(view(kept, instruction), shape)
+        const fresh = chatRepresentation(view(turnsOf(), instruction), shape)
+        expect(writeJsonText(now.tokenInput)).toBe(writeJsonText(fresh.tokenInput))
+        expect(now.units).toEqual(fresh.units)
+        const [first] = (JSON.parse(writeJsonText(now.tokenInput)) as { messages: unknown[] })
+          .messages
+        expect(first).toEqual({
+          role: shape.instructionRole,
+          content: [{ type: 'text', text: instruction }],
+        })
+      }
+  })
+})

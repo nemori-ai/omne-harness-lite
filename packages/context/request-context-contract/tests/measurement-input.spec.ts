@@ -73,3 +73,29 @@ it('freezes what is not frozen yet and stops at a judged message, whatever the h
   expect(walked).toHaveLength(0)
   expect(Object.isFrozen(assembled.messages)).toBe(true)
 })
+
+it('freezes an input that holds a null somewhere inside it', async () => {
+  const f = createAssemblyFixture()
+  const selection = f.sources.values().model
+  const assembled = {
+    ...buildModelInput(selection, {
+      system: [],
+      messages: [],
+      tools: [],
+      toolChoice: 'auto',
+      source: adoption,
+    }),
+    parameters: [{ kind: 'stop', value: null }],
+  } as never as M.AssembledModelInput
+  const preparation = createScriptedPreparationResources<string>({
+    meter: createScriptedInputMeter(countingBasis, () => ({ ok: fixtureBudget() })),
+  })
+  const measured = await measureCandidate(
+    { access: f.call.access, preparation },
+    selection,
+    {},
+    assembled,
+  )
+  expect(measured).toMatchObject({ kind: 'complete' })
+  expect(Object.isFrozen(assembled.parameters[0])).toBe(true)
+})

@@ -19,6 +19,7 @@ const item = (at: number): JsonValue =>
 const items = Array.from({ length: 60 }, (_, at) => item(at))
 const bodyOf = (count: number, sealed = true): JsonValue => {
   const made = object({
+    include: list([text('reasoning.encrypted_content')]),
     model: text('m'),
     instructions: text('be brief'),
     input: list(items.slice(0, count)),
@@ -35,6 +36,15 @@ describe('the bytes and digest of a body', () => {
         const bytes = serializeBody(body)
         expect(bodyDigest(body, bytes)).toBe(digestOf(bytes))
       }
+  })
+
+  it('writes an unsealed body anew, so a change in it shows', () => {
+    const entries = [{ key: 'model', value: text('m') }]
+    const body: JsonValue = { kind: 'object', entries }
+    const before = serializeBody(body)
+    entries.push({ key: 'stream', value: text('yes') })
+    expect(new TextDecoder().decode(serializeBody(body))).toBe('{"model":"m","stream":"yes"}')
+    expect(bodyDigest(body, serializeBody(body))).not.toBe(digestOf(before))
   })
 
   it('writes a sealed body once', () => {

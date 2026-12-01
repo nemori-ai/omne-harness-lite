@@ -82,6 +82,12 @@ it('hashes a longer judged request from where the shorter one ended, to the same
   expect(hashed).toBeLessThan(canonical(longer).length / 10)
 })
 
+it('hashes a judged request without messages as its whole text', () => {
+  const empty = unbox(judgeFixedModelRequest({ ...request, messages: [] } as never))
+  expect(modelRequestDigest(empty)).toBe(modelRequestDigest(structuredClone(empty)))
+  expect(canonical(empty)).toBe(canonical(structuredClone(empty)))
+})
+
 it('hashes a judged request once, and a write fingerprint names it by that digest', () => {
   const judged = unbox(judgeFixedModelRequest(request))
   const copied = unbox(judgeFixedModelRequest(structuredClone(request)))

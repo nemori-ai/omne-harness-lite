@@ -1,5 +1,5 @@
 import fc from 'fast-check'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { LlmModelRequest } from '@omne-harness/model-contract'
 import { judgeModelMessage, messagesWitness } from '@omne-harness/model-contract/provider'
 import { ofKind } from '@omne-harness/model-contract/testing'
@@ -181,11 +181,54 @@ describe('cutting a request at its messages', () => {
       }
   })
 
+  // The packing the cut must give: the text before the messages, each message, the text after,
+  // put in a chunk while the chunk holds them, each group then cut as any text is.
+  function packed(request: LlmModelRequest, bytes: number): readonly string[] {
+    const whole = JSON.stringify(request)
+    const list = `[${request.messages.map(each => JSON.stringify(each)).join(',')}]`
+    const at = whole.indexOf(`"messages":${list}`) + '"messages":'.length
+    const parts = [
+      whole.slice(0, at + 1),
+      ...request.messages.map((each, index) => (index > 0 ? ',' : '') + JSON.stringify(each)),
+      whole.slice(at + list.length - 1),
+    ]
+    const groups: string[] = []
+    for (const part of parts) {
+      const last = groups.at(-1)
+      if (last !== undefined && encoded(last + part) <= bytes)
+        groups[groups.length - 1] = last + part
+      else groups.push(part)
+    }
+    return groups.flatMap(group => chunksOf(group, bytes))
+  }
+
+  it('packs whole messages into a chunk while it holds them, as the reference packs them', () => {
+    for (let seed = 1; seed <= 30; seed += 1)
+      for (const bytes of [64, 1024, 4096, 65_536]) {
+        const log = conversation(seed, 1 + (seed % 12))
+        for (const length of [1, log.length]) {
+          const request = over(log.slice(0, length))
+          expect(requestChunks(request, bytes)).toEqual(packed(request, bytes))
+        }
+      }
+  })
+
+  it('cuts a request with a long text before its messages as the reference does', () => {
+    const request = { ...over(conversation(3, 6)), system: [{ text: 'x'.repeat(5000) }] }
+    expect(requestChunks(request as never, 1024)).toEqual(packed(request as never, 1024))
+  })
+
+  it('cuts a request without messages as one text', () => {
+    const request = { kind: 'decisions', question: 'q'.repeat(3000) } as never
+    expect(requestChunks(request, 1024)).toEqual(chunksOf(JSON.stringify(request), 1024))
+  })
+
   it('keeps the chunks of the earlier messages when a message is added', () => {
     for (let seed = 1; seed <= 30; seed += 1) {
       const log = conversation(seed, 12)
       const before = new Set(requestChunks(over(log.slice(0, 11)), 1024))
       const after = requestChunks(over(log), 1024)
+      expect(after.join('')).toBe(JSON.stringify(over(log)))
       const added = requestChunks(over(log.slice(11)), 1024).length
       expect(after.filter(chunk => !before.has(chunk)).length).toBeLessThanOrEqual(added + 1)
     }
@@ -201,7 +244,13 @@ describe('cutting a request at its messages', () => {
       })
       bodies.plan('t', { request: over(log.slice(0, length - 1)), digest: 'd' }, false)
       digests = 0
+      const written = vi.spyOn(JSON, 'stringify')
       bodies.plan('t', { request: over(log.slice(0, length)), digest: 'd' }, false)
+      const earlier = written.mock.calls.filter(([value]) =>
+        log.slice(0, length - 1).includes(value),
+      )
+      written.mockRestore()
+      expect(earlier).toHaveLength(0)
       return digests
     }
     expect(work(290)).toBeLessThanOrEqual(work(20) + 2)

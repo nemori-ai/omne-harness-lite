@@ -94,11 +94,29 @@ describe('a sealed value', () => {
     expect(reads.count).toBe(0)
   })
 
+  it('takes a subtree shared in two places as a tree, not a cycle', () => {
+    const shared = obj(['x', arr(nil)])
+    const value = arr(shared, shared, obj(['k', shared]))
+    const text = writeJsonText(structuredClone(value))
+    expect(writeJsonText(sealJson(value))).toBe(text)
+    expect(Object.isFrozen(shared)).toBe(true)
+  })
+
+  it('reads nothing of a unit sealed before, alone or inside a tree sealed later', () => {
+    const reads = { count: 0 }
+    const unit = sealJson(counted(obj(['text', str('kept')], ['n', arr(nil)]), reads))
+    reads.count = 0
+    expect(sealJson(unit)).toBe(unit)
+    const outer = sealJson(arr(unit, obj(['again', unit])))
+    expect(reads.count).toBe(0)
+    expect(isSealedJson(outer)).toBe(true)
+  })
+
   it('is refused with a cycle in it, and nothing of it is sealed', () => {
     const items: JsonValue[] = []
     const looped: JsonValue = { kind: 'array', items }
     items.push(arr(looped))
-    expect(() => sealJson(looped)).toThrow(TypeError)
+    expect(() => sealJson(looped)).toThrow(/cycle/)
     expect(isSealedJson(looped)).toBe(false)
   })
 
