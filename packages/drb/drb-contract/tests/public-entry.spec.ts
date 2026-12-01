@@ -16,6 +16,7 @@ it('the public entry exports the values, the resource protocol and the pure deci
     'canonicalIntent',
     'decideAdjust',
     'decideClose',
+    'decideIdle',
     'decideRequest',
     'definitionSchema',
     'deriveSelection',
@@ -41,5 +42,6 @@ it('the public entry exports the values, the resource protocol and the pure deci
     'sleepPolicySchema',
     'standingOf',
     'tenantIdSchema',
+    'touchedAt',
   ])
 })

@@ -162,8 +162,8 @@ system
           served:calendar/v1#1  [effective]
         canvas/v1
           served:canvas/v1#1  [effective]
-        drbs/v1
-          served:drbs/v1#1  [effective]
+        drbs/v2
+          served:drbs/v2#1  [effective]
         goal/v1
           served:goal/v1#1  [effective]
         human-intervention/v1

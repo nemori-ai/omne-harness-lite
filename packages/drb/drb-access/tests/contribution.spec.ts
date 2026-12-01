@@ -248,7 +248,7 @@ describe('using, through the real services', () => {
     })
     expect([handed.outcome, w.ports.handed]).toEqual([
       'succeeded',
-      [{ to: 'session-2', input: 'h1', words: 'go on' }],
+      [{ to: 'session-2', input: 'h1', words: `接手 DRB ${drb}：go on` }],
     ])
   })
 })

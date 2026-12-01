@@ -1,5 +1,5 @@
 // @module-tag slow
-// Starts the release tree, holds a workspace instance in a DRB, and reads it over drbs/v1.
+// Starts the release tree, holds a workspace instance in a DRB, and reads it over drbs/v2.
 import { mkdirSync, mkdtempSync, realpathSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -18,9 +18,9 @@ async function ok(tree: ReleaseTree, args: readonly string[]): Promise<Reply> {
   return JSON.parse(ran.stdout) as Reply
 }
 
-/** One call of `drbs/v1/<operation>` as the account whose client state is `home`. */
+/** One call of `drbs/v2/<operation>` as the account whose client state is `home`. */
 const caller = (tree: ReleaseTree, home: string) => async (operation: string, body: object) => {
-  const response = await fetch(`http://127.0.0.1:${String(tree.port)}/api/drbs/v1/${operation}`, {
+  const response = await fetch(`http://127.0.0.1:${String(tree.port)}/api/drbs/v2/${operation}`, {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
@@ -74,7 +74,7 @@ function drbOf(tree: ReleaseTree) {
 
 describe('a DRB that holds a workspace instance, on the release tree', () => {
   it(
-    'gives a directory and the whole instance as two roots, is read over drbs/v1 by its tenant only, and gives no root through a link out of the instance',
+    'gives a directory and the whole instance as two roots, is read over drbs/v2 by its tenant only, and gives no root through a link out of the instance',
     { tags: ['slow'], timeout: 480_000 },
     async () => {
       const base = realpathSync(mkdtempSync(join(tmpdir(), 'drb-workspace-')))

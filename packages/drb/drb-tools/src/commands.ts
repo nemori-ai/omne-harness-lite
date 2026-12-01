@@ -311,6 +311,30 @@ const derive: Handler<'derive'> = (ready, params) => {
   )
 }
 
+/** The commands that use the DRB they name: one asleep wakes first, as the agent that uses it, so the answer is how it stands now. */
+const USING: ReadonlySet<DrbCommandName> = new Set([
+  'show',
+  'do',
+  'use',
+  'adjust',
+  'subscribe',
+  'unsubscribe',
+  'handoff',
+  'history',
+  'impact',
+])
+
+export async function wakeUsed(
+  ready: Ready,
+  command: DrbCommandName,
+  named: DrbId | undefined,
+): Promise<void> {
+  if (!USING.has(command)) return
+  const found = await target(ready, command, named)
+  if (found === null || isAnswer(found)) return
+  await (async () => ready.services.close.wake(ready.asker, ready.by, found))().catch(() => null)
+}
+
 export type Reaching = Exclude<DrbCommandName, 'help'>
 export const HANDLERS: { readonly [K in Reaching]: Handler<K> } = {
   show,

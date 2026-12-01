@@ -45,7 +45,7 @@ it('the entries give the plugin factory and the contribution factory and nothing
   expect(Object.keys(root)).toEqual(['createDrbContribution'])
 })
 
-it('mounts drbs/v1 with every operation and its observation', async () => {
+it('mounts drbs/v2 with every operation and its observation', async () => {
   const registry = await mount(true)
   expect(registry.mounted).toHaveLength(1)
   const contribution = registry.mounted[0]!

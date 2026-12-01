@@ -195,7 +195,13 @@ export interface DrbClose {
   delete(asker: Asker, by: Actor, id: DrbId, basis: string): Promise<Outcome<Closed>>
   sleep(asker: Asker, by: Actor, id: DrbId): Promise<Outcome<Closed>>
   wake(asker: Asker, by: Actor, id: DrbId): Promise<Outcome<Closed>>
+  idle(asker: Asker, by: Actor): Promise<Outcome<IdleSweep>>
 }
+export type IdleSweep = Readonly<{
+  slept: readonly DrbId[]
+  woke: readonly DrbId[]
+  unread: readonly Readonly<{ drb: DrbId; reason: string }>[]
+}>
 
 export interface DrbSelections {
   of(asker: Asker, id: DrbId): Promise<Outcome<Selection>>

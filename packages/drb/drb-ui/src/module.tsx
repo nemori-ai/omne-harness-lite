@@ -19,7 +19,7 @@ export const DRB_PAGE_ORDER = 16
 /** The source DRB is to notification, as the server registers it on notification.sources. */
 const DRB_SOURCE = 'drb.drbs'
 
-/** The DRBs a tenant has in use, on the client tree while `drbs/v1` is mounted. */
+/** The DRBs a tenant has in use, on the client tree while `drbs/v2` is mounted. */
 export const drbChoicesKey = serviceKey<DrbChoices>('drb.choices')
 
 /** What the assembly hands in: where a session is picked, as the session interface provides it, without which the page
@@ -29,7 +29,7 @@ export type DrbUiOptions = Readonly<{
   objectPickers?: RenderPointSink<ObjectPickerSubject>
 }>
 
-/** The DRB page, placed whether or not `drbs/v1` is served. */
+/** The DRB page, placed whether or not `drbs/v2` is served. */
 export function createDrbUiModule(options: DrbUiOptions = {}) {
   return defineUiModule({
     name: 'drb-ui',

@@ -93,7 +93,7 @@ describe('the picker of the DRB whose notifications a person subscribes to', () 
   })
 })
 
-it('puts the picker under the source drb.drbs while drbs/v1 is served, when the assembly gives the point', async () => {
+it('puts the picker under the source drb.drbs while drbs/v2 is served, when the assembly gives the point', async () => {
   const keys: string[] = []
   const objectPickers: RenderPointSink<ObjectPickerSubject> = {
     name: 'notification.object-picker',
