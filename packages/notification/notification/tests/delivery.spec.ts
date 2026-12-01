@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { createDelivery } from '@omne-harness/notification'
 import { fakeChannel } from '@omne-harness/notification/testing'
 import type { StandingItem } from '@omne-harness/notification-contract'
-import { agent, declared, defaults, MINUTE, person, request, world } from './world.ts'
+import { agent, declared, defaults, DELIVERER, MINUTE, person, request, world } from './world.ts'
 
 /** One minute into a beat slot: nothing accepted in a test is due for a beat before 06:30. */
 function strongWorld(...types: Parameters<typeof world>) {
@@ -27,6 +27,8 @@ describe('a strong notification is pushed at once', () => {
     await w.advance()
     expect(w.inApp.deliveries).toHaveLength(1)
     expect(w.inApp.deliveries[0]).toMatchObject({
+      principal: DELIVERER,
+      tenant: w.ctx.tenant,
       recipient: person,
       address: '',
       unit: {
@@ -750,6 +752,7 @@ describe('wake-ups for one tenant', () => {
   it('run again when one arrives during a pass, so nothing accepted meanwhile is left behind', async () => {
     const w = strongWorld()
     const patient = createDelivery({
+      principal: w.principal,
       store: w.store,
       channels: w.channels,
       sources: w.sources,

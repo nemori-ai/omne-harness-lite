@@ -150,6 +150,8 @@ export const SOURCE_EXAMPLE = [
 
 export const SOURCES_CALLER = Object.freeze({ argument: 0, field: 'principal' })
 
+export const CHANNELS_CALLER = Object.freeze({ argument: 0, field: 'principal' })
+
 export const CHANNEL_EXAMPLE = [
   '{"point":"notification.channels","key":"notes-log","module":"channel.js","export":"channel"}',
   'channel.js:',
@@ -199,7 +201,9 @@ const channelsContract: Contract = Object.freeze({
   arity: 'keyed-one',
   keyFrom: null,
   key: 'the name of the channel',
-  gives: 'when a delivery is due: the tenant, the recipient, the address and the unit',
+  gives:
+    'when a delivery is due: the principal it delivers as, the tenant, the recipient, the address and the unit; a channel of a plugin finds its ports on the same argument',
+  caller: CHANNELS_CALLER,
   item: Object.freeze({
     kind: 'effect',
     fields: Object.freeze({
@@ -216,7 +220,7 @@ const channelsContract: Contract = Object.freeze({
   onError:
     'a deliver that throws or fails is a failed delivery, retried by the rules of the tenant; a name with two channels is absent, and so is a channel that does not hold or whose name is not its key',
   version: 1,
-  revision: 1,
+  revision: 2,
   keys: 'private',
   conformance: null,
   summary:

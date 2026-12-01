@@ -14,6 +14,8 @@ import {
 import { LEGAL_TENANT, SESSION, single, TENANT, unit } from './world.ts'
 
 type Asked = Parameters<SessionIntake['accept']>[0]
+/** The session input channel goes through Session's own intake, so the principal it is handed opens nothing here. */
+const PRINCIPAL = Object.freeze({ kind: 'system', ref: 'notification' })
 
 function world(answer: Accepted | Error = { ok: null }) {
   const asked: Asked[] = []
@@ -29,6 +31,7 @@ function world(answer: Accepted | Error = { ok: null }) {
   })
   const deliver = (id = 'u1', depth = 1) =>
     channel.deliver({
+      principal: PRINCIPAL,
       tenant: TENANT as Parameters<typeof channel.deliver>[0]['tenant'],
       recipient: { kind: 'agent', ref: SESSION },
       address: SESSION,
@@ -136,6 +139,7 @@ describe('the session input channel', () => {
   it('refuses a recipient that is no agent and a tenant that is no tenant before Session is asked', async () => {
     const { asked, channel } = world()
     const delivery = {
+      principal: PRINCIPAL,
       tenant: TENANT as Parameters<typeof channel.deliver>[0]['tenant'],
       recipient: { kind: 'agent', ref: SESSION },
       address: SESSION,
