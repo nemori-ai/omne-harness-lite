@@ -61,6 +61,7 @@ it('a login principal sets the Shell run permission to deny on the release tree 
         'OmneExtensions/change:auto',
         'OmneExtensions/clear-data:ask',
         'OmneExtensions/configure:ask',
+        'OmneExtensions/connect-source:ask',
         'OmneExtensions/export:auto',
         'OmneExtensions/read:auto',
         'OmneExtensions/run-code:auto',

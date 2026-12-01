@@ -4,6 +4,7 @@ import {
   ALICE,
   BUNDLE,
   DOCS_SETTINGS,
+  NOTE,
   PLACED,
   bound,
   directoryOf,
@@ -1177,5 +1178,103 @@ describe('configure', () => {
     expect(failure.reason).toContain(said)
     if (kind === 'unavailable') expect(failure.operation).toBe('OmneExtensions.configure')
     expect(w.settings.written).toEqual([])
+  })
+})
+
+describe('what a publish or an enable brings, held against brings (AS-31)', () => {
+  const SOURCE_LINE = {
+    mark: '+',
+    of: null,
+    point: 'notification.sources',
+    key: 'feed',
+    says: '→ in effect',
+  } as const
+  const changes = (
+    code: readonly { point: string; key: string; side: 'server' }[],
+    source = false,
+  ) =>
+    ({
+      kind: 'changes',
+      lines: source ? [SOURCE_LINE] : [],
+      loads: null,
+      advice: null,
+      code,
+    }) as const
+  const IMPACT = {
+    source: changes([{ point: 'notification.sources', key: 'feed', side: 'server' }], true),
+    code: changes([{ point: 'access.protocols', key: 'clock/v1', side: 'server' }]),
+    data: changes([]),
+    unread: { kind: 'unavailable', reason: 'no client is connected' },
+  } as const
+  const BROUGHT = { source: 'a notification source', code: 'code that runs', data: 'only data' }
+  const RANK = { data: 0, code: 1, source: 2 } as const
+  type Brings = keyof typeof RANK
+  /** The category, what its impact tells, and what it then brings: an MCP endpoint always a source; a plugin unread a source too. */
+  const CASES: readonly (readonly [string, keyof typeof IMPACT, Brings])[] = [
+    ['plugin', 'source', 'source'],
+    ['plugin', 'code', 'code'],
+    ['plugin', 'data', 'data'],
+    ['plugin', 'unread', 'source'],
+    ['mcp', 'data', 'source'],
+    ['mcp', 'unread', 'source'],
+    ['note', 'code', 'code'],
+    ['note', 'data', 'data'],
+    ['note', 'unread', 'data'],
+  ]
+  const contentOf = (category: string) =>
+    category === 'plugin' ? { dir: 'plugins/pill-send' } : { data: { text: 'x' } }
+
+  function brought(impact: (typeof IMPACT)[keyof typeof IMPACT]) {
+    const w = world({ impact: { of: async () => impact } })
+    w.categories.contribute({
+      ...BUNDLE,
+      contract: {
+        ...BUNDLE.contract,
+        category: 'plugin',
+        layout: { ...BUNDLE.contract.layout!, namespace: 'plugins' },
+      },
+      point: 'plugins.items',
+    })
+    w.categories.contribute({
+      ...NOTE,
+      contract: { ...NOTE.contract, category: 'mcp' },
+      point: 'mcp.items',
+    })
+    return bound(w)
+  }
+
+  it('one whose brings is below what it brings is refused and nothing is changed; equal, above, or no brings goes on', async () => {
+    const table: Record<string, string> = {}
+    const expected: Record<string, string> = {}
+    let calls = 0
+    for (const [category, impact, actual] of CASES)
+      for (const brings of ['source', 'code', 'data', undefined] as const)
+        for (const command of ['publish', 'enable'] as const) {
+          const s = brought(IMPACT[impact])
+          const name = 'w'
+          await s.text('publish', { id: 'held', category, name, ...contentOf(category) })
+          const params = {
+            id: 'op',
+            category,
+            name,
+            ...(command === 'publish' ? contentOf(category) : {}),
+            ...(brings === undefined ? {} : { brings }),
+          }
+          const answer = await s.run(command, params)
+          calls += 1
+          const at = `${command} ${category}(${impact}) brings ${brings ?? 'none'}`
+          table[at] =
+            'failure' in answer ? answer.failure.reason : (answer.ok.split('\n')[0] as string)
+          expected[at] =
+            brings !== undefined && RANK[brings] < RANK[actual]
+              ? `brings is ${brings}, but this ${category} brings ${BROUGHT[actual]}. Send it again with brings ${actual}; nothing was changed.`
+              : `done OmneExtensions ${command}`
+          if ('failure' in answer)
+            expect(await s.text('result', { id: 'op' })).toContain(
+              'nothing was done under the id "op"',
+            )
+        }
+    console.log(`brings against what it brings: ${calls} distinct calls`)
+    expect(table).toEqual(expected)
   })
 })
