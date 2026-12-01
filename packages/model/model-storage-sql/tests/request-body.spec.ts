@@ -7,7 +7,7 @@ import { createSqlModelCommands } from '@omne-harness/model-storage-sql'
 import type { CommitRequestV2, CommitResultV2, SqlStorage } from '@omne-harness/sql-contract'
 import { unpackText } from '@omne-harness/sql-contract/worker'
 import { chunkDigest } from '../src/body-facts.ts'
-import { chunksOf, requestChunks } from '../src/request-body.ts'
+import { chunksOf, cutText, requestChunks } from '../src/request-body.ts'
 import {
   DIGEST,
   REQUEST,
@@ -150,6 +150,47 @@ describe('cutting a body into chunks', () => {
   it('gives no chunk for the empty text and one chunk for a text that fits', () => {
     expect(chunksOf('', 16)).toEqual([])
     expect(chunksOf('abc', 16)).toEqual(['abc'])
+  })
+})
+
+describe('cutting a text that begins with one cut before', () => {
+  const alphabet = fc.constantFrom('a', 'é', '"', '\\', '\n', '😀', 'z')
+  const textOfUnits = fc.array(alphabet, { maxLength: 400 }).map(units => units.join(''))
+  const fresh = (text: string, bytes: number) => cutText(text, bytes, chunkDigest, []).pieces
+
+  it('cuts exactly as a cut from nothing, whatever came before', () => {
+    fc.assert(
+      fc.property(
+        textOfUnits,
+        textOfUnits,
+        fc.nat(400),
+        fc.constantFrom(16, 24, 64),
+        (old, added, at, bytes) => {
+          const before = cutText(old, bytes, chunkDigest, [])
+          const appended = old + added
+          const changed = old.slice(0, at) + added + old.slice(at)
+          for (const text of [appended, changed, old, added])
+            expect(cutText(text, bytes, chunkDigest, [before]).pieces).toEqual(fresh(text, bytes))
+        },
+      ),
+      { numRuns: 300 },
+    )
+  })
+
+  it('digests only the chunks after what it kept', () => {
+    const old = 'a'.repeat(5000)
+    let digests = 0
+    const counted = (piece: string) => {
+      digests += 1
+      return chunkDigest(piece)
+    }
+    const before = cutText(old, 64, counted, [])
+    const total = before.pieces.length
+    digests = 0
+    const after = cutText(`${old}${'b'.repeat(10)}`, 64, counted, [before])
+    expect(after.pieces).toEqual(fresh(`${old}${'b'.repeat(10)}`, 64))
+    expect(digests).toBeLessThanOrEqual(2)
+    expect(total).toBeGreaterThan(50)
   })
 })
 
