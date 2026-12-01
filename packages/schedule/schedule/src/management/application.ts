@@ -30,7 +30,11 @@ import {
   recoveryScopeMatchesContext,
   type ManagementAsked,
 } from './identity.ts'
-import { decideSubscribe, decideSubscriptionChange } from '../features/subscription.ts'
+import {
+  assignedBySystem,
+  decideSubscribe,
+  decideSubscriptionChange,
+} from '../features/subscription.ts'
 import { createScheduleManagementOperationRef, managementValueEqual } from './references.ts'
 import { managementError } from './errors.ts'
 import { decideScheduleManagement } from './decision.ts'
@@ -355,6 +359,7 @@ async function planned(
       feature,
       parameters: asked.input.parameters,
       owned: owned.value,
+      assigned: assignedBySystem(context),
     })
     if (decided.kind === 'refused') return managementError(requestId, decided.code, decided.message)
     const { plan } = decided

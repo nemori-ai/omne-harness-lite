@@ -23,14 +23,14 @@ export type AuthorPorts = Readonly<{
   now(): ScheduleInstant
 }>
 
-/** Who acts: the tenant's person, an agent in one of its sessions, or neither. */
-export type ScheduleActor = 'owner' | 'agent' | 'other'
+/** Who acts: the tenant's person, an agent in one of its sessions, the system for its own schedules, or none of them. */
+export type ScheduleActor = 'owner' | 'agent' | 'system' | 'other'
 
 const digestOf = (value: unknown) => canonicalDigest(value).slice('sha256:'.length)
 
 export function actorOf(context: ScheduleCallContext): ScheduleActor {
   const { actor, owner, originatingSessionRef } = context
-  if (owner.kind !== 'tenant') return 'other'
+  if (owner.kind !== 'tenant') return actor.kind === 'system' ? 'system' : 'other'
   if (actor.kind === 'human' && actor.actorRef === owner.ownerId) return 'owner'
   return actor.kind === 'agent' && originatingSessionRef !== null ? 'agent' : 'other'
 }
@@ -111,12 +111,16 @@ export function createScheduleAuthorizers(ports: AuthorPorts): Readonly<{
     async authorize({ context, current }) {
       const actor = actorOf(context)
       const { owner } = context
-      if (actor === 'other' || owner.kind !== 'tenant') return failure(context, 'forbidden')
+      if (actor === 'other') return failure(context, 'forbidden')
       if (actor === 'agent' && !ownedByAgent(context, current)) return failure(context, 'forbidden')
       const author: ScheduleAuthor | undefined =
-        actor === 'owner'
-          ? { kind: 'human', actorRef: context.actor.actorRef }
-          : agentAuthor(context, ports.origin(owner.tenantId, context.requestId))
+        actor === 'system'
+          ? { kind: 'system', principalRef: context.principalRef }
+          : actor === 'owner'
+            ? { kind: 'human', actorRef: context.actor.actorRef }
+            : owner.kind === 'tenant'
+              ? agentAuthor(context, ports.origin(owner.tenantId, context.requestId))
+              : undefined
       if (author === undefined) return failure(context, 'authority_unavailable')
       const now = ports.now()
       return {
@@ -125,7 +129,7 @@ export function createScheduleAuthorizers(ports: AuthorPorts): Readonly<{
           authority: {
             scope: recovery(context),
             authorOnCreate: author,
-            role: actor === 'owner' ? 'owner' : 'author',
+            role: actor === 'agent' ? 'author' : actor,
             authorityVersion: `${OWNER}/1`,
             guardRef: `${OWNER}/authority`,
           },

@@ -75,9 +75,13 @@ function succeeded(run: CliRun): Record<string, unknown> {
   return bodyOf(run) as Record<string, unknown>
 }
 
+/** The system's schedule store has the same tables; these tests read the tenant's. */
+const SYSTEM_SCHEDULE_FILE = `${Buffer.from('system.schedule').toString('hex')}.sqlite`
+
 function rows(storageRoot: string, sql: string): Record<string, unknown>[] {
   const domains = join(storageRoot, 'domains')
-  for (const file of readdirSync(domains).filter(name => name.endsWith('.sqlite'))) {
+  const tenants = (name: string) => name.endsWith('.sqlite') && name !== SYSTEM_SCHEDULE_FILE
+  for (const file of readdirSync(domains).filter(tenants)) {
     const db = new DatabaseSync(join(domains, file), { readOnly: true })
     try {
       const has = db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'sc_watch'").get()
