@@ -1,4 +1,5 @@
-import { writeJsonText, type JsonValue } from '@omne-harness/json-text'
+import { sealJson, writeJsonText, type JsonValue } from '@omne-harness/json-text'
+import { isFrozenThrough } from '../frozen.ts'
 import type { MediaMeasurementFact, TransportFailure } from '@omne-harness/model-contract'
 import type { Outcome } from '@omne-harness/operation-result'
 import type {
@@ -83,6 +84,19 @@ function turnJson(turn: ProjectedTurn, shape: ChatRepresentation): JsonValue {
   return obj({ role: str(turn.role), content: arr(parts), ...replayJson(turn) })
 }
 
+const turnUnits = new WeakMap<ProjectedTurn, Readonly<{ shape: string; json: JsonValue }>>()
+
+// A turn frozen all the way down is the same turn in every later request, so its unit is written once.
+function turnUnit(turn: ProjectedTurn, shape: ChatRepresentation): JsonValue {
+  if (!isFrozenThrough(turn)) return turnJson(turn, shape)
+  const key = `${shape.instructionRole}\u0000${shape.imageDetail ?? ''}\u0000${String(shape.files)}`
+  const known = turnUnits.get(turn)
+  if (known?.shape === key) return known.json
+  const json = sealJson(turnJson(turn, shape))
+  turnUnits.set(turn, { shape: key, json })
+  return json
+}
+
 export function chatRepresentation(
   view: ProjectedRequest,
   shape: ChatRepresentation,
@@ -101,7 +115,7 @@ export function chatRepresentation(
         ]
   const units = [
     ...leading,
-    ...view.turns.map(turn => ({ json: turnJson(turn, shape), message: turn.message })),
+    ...view.turns.map(turn => ({ json: turnUnit(turn, shape), message: turn.message })),
   ]
   const tokenInput = obj({
     messages: arr(units.map(unit => unit.json)),
@@ -120,7 +134,7 @@ export function chatRepresentation(
         : obj({ name: str(view.toolChoice.name) }),
     parameters: str(JSON.stringify(view.applied)),
   })
-  return { tokenInput, units: units.map(unit => unit.message) }
+  return { tokenInput: sealJson(tokenInput), units: units.map(unit => unit.message) }
 }
 
 export type ChatUnit<D extends string = string> = Readonly<{

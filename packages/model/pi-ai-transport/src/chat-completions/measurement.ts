@@ -1,6 +1,6 @@
 import { sorted } from './json.ts'
 import { createHash } from 'node:crypto'
-import { writeJsonText, type JsonValue } from '@omne-harness/json-text'
+import { isSealedJson, writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import type {
   Adoption,
   BudgetCheck,
@@ -200,6 +200,18 @@ async function countWith(
   return { ok: BigInt(counted.ok.tokens) }
 }
 
+// The meter keeps its own copy of what it was given; a sealed token input cannot change, so it is
+// kept as it is.
+function ownedFacts(facts: MeterFacts): MeterFacts {
+  const { tokenInput } = facts.representation
+  if (!isSealedJson(tokenInput)) return structuredClone(facts)
+  const copied = structuredClone({
+    ...facts,
+    representation: { ...facts.representation, tokenInput: null },
+  })
+  return { ...copied, representation: { ...copied.representation, tokenInput } }
+}
+
 async function measureCalibrated<U extends MeteredUnit>(
   input: Readonly<{
     rules: CalibratedMeterRules<U>
@@ -215,7 +227,7 @@ async function measureCalibrated<U extends MeteredUnit>(
   if (!sameAdoption(representation.adoption, rules.adoptions.representation))
     return { failure: { kind: 'unsupported', field: 'representation', adapter } }
   const { assembled: _assembled, ...facts } = submitted
-  const measure = structuredClone(facts)
+  const measure = ownedFacts(facts)
   const calibration = structuredClone(input.calibration)
   const owned = measure.representation
   const units = rules.contentOf(owned.tokenInput)
