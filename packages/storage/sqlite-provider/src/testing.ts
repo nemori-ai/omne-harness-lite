@@ -17,7 +17,7 @@ export function measureStatement(
     sql,
     statement,
     () => statement.all(...params),
-    rows => ({ rows: rows.length, changes: 0 }),
+    rows => ({ rows: rows.length, changes: 0, bound: 0 }),
   )
   const [counted] = tally.drain()
   if (counted === undefined) throw new Error('a measured statement left no count')

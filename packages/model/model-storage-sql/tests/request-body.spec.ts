@@ -1,13 +1,13 @@
 import fc from 'fast-check'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { LlmModelRequest } from '@omne-harness/model-contract'
-import { messagesWitness } from '@omne-harness/model-contract/provider'
+import { judgeModelMessage, messagesWitness } from '@omne-harness/model-contract/provider'
 import { ofKind } from '@omne-harness/model-contract/testing'
 import { createSqlModelCommands } from '@omne-harness/model-storage-sql'
 import type { CommitRequestV2, CommitResultV2, SqlStorage } from '@omne-harness/sql-contract'
 import { unpackText } from '@omne-harness/sql-contract/worker'
 import { chunkDigest } from '../src/body-facts.ts'
-import { chunksOf, requestChunks } from '../src/request-body.ts'
+import { chunksOf, RequestBodies, requestChunks } from '../src/request-body.ts'
 import {
   DIGEST,
   REQUEST,
@@ -150,6 +150,166 @@ describe('cutting a body into chunks', () => {
   it('gives no chunk for the empty text and one chunk for a text that fits', () => {
     expect(chunksOf('', 16)).toEqual([])
     expect(chunksOf('abc', 16)).toEqual(['abc'])
+  })
+})
+
+describe('cutting a request at its messages', () => {
+  const said = (id: string, text: string): unknown => {
+    const done = judgeModelMessage({
+      id: `msg_${id.padEnd(22, '0')}`,
+      role: 'user',
+      blocks: [{ kind: 'text', id: `b-${id}`, visibility: { toHuman: true, toModel: true }, text }],
+    })
+    if (!('ok' in done)) throw new Error('fixture message')
+    return done.ok
+  }
+  const conversation = (seed: number, length: number): unknown[] =>
+    fc
+      .sample(fc.string({ unit: 'binary', maxLength: 3000 }), { seed, numRuns: length })
+      .map((text, at) => said(`s${seed}m${at}`, text))
+  const over = (messages: readonly unknown[]): LlmModelRequest =>
+    ({ ...REQUEST, messages }) as unknown as LlmModelRequest
+  const encoded = (chunk: string): number => Buffer.byteLength(JSON.stringify(chunk), 'utf8')
+
+  it('gives chunks that put together are the request text, each within the encoded size', () => {
+    for (let seed = 1; seed <= 30; seed += 1)
+      for (const bytes of [64, 1024, 65_536]) {
+        const request = over(conversation(seed, 1 + (seed % 9)))
+        const chunks = requestChunks(request, bytes)
+        expect(chunks.join('')).toBe(JSON.stringify(request))
+        for (const chunk of chunks) expect(encoded(chunk)).toBeLessThanOrEqual(bytes)
+      }
+  })
+
+  // The packing the cut must give: the text before the messages, each message, the text after,
+  // put in a chunk while the chunk holds them, each group then cut as any text is.
+  function packed(request: LlmModelRequest, bytes: number): readonly string[] {
+    const whole = JSON.stringify(request)
+    const list = `[${request.messages.map(each => JSON.stringify(each)).join(',')}]`
+    const at = whole.indexOf(`"messages":${list}`) + '"messages":'.length
+    const parts = [
+      whole.slice(0, at + 1),
+      ...request.messages.map((each, index) => (index > 0 ? ',' : '') + JSON.stringify(each)),
+      whole.slice(at + list.length - 1),
+    ]
+    const groups: string[] = []
+    for (const part of parts) {
+      const last = groups.at(-1)
+      if (last !== undefined && encoded(last + part) <= bytes)
+        groups[groups.length - 1] = last + part
+      else groups.push(part)
+    }
+    return groups.flatMap(group => chunksOf(group, bytes))
+  }
+
+  it('packs whole messages into a chunk while it holds them, as the reference packs them', () => {
+    for (let seed = 1; seed <= 30; seed += 1)
+      for (const bytes of [64, 1024, 4096, 65_536]) {
+        const log = conversation(seed, 1 + (seed % 12))
+        for (const length of [1, log.length]) {
+          const request = over(log.slice(0, length))
+          expect(requestChunks(request, bytes)).toEqual(packed(request, bytes))
+        }
+      }
+  })
+
+  it('cuts a request with a long text before its messages as the reference does', () => {
+    const request = { ...over(conversation(3, 6)), system: [{ text: 'x'.repeat(5000) }] }
+    expect(requestChunks(request as never, 1024)).toEqual(packed(request as never, 1024))
+  })
+
+  it('cuts a run of messages again when its chunk size, its place or its members change', () => {
+    const big = (id: string, at: number) => said(id, String.fromCharCode(97 + at).repeat(1500))
+    const [x1, x2, x3, lead, other] = [said('x1', 'one'), said('x2', 'two'), said('x3', 'six')]
+      .concat([big('lead', 1), big('other', 2)])
+      .map(each => each as object)
+    const withSystem = (messages: readonly unknown[]) =>
+      ({ ...over(messages), system: [{ text: 'h'.repeat(5000) }] }) as never as LlmModelRequest
+    const cases: readonly [readonly unknown[], number][] = [
+      ...[600, 700, 800].flatMap((bytes): [readonly unknown[], number][] => [
+        [[x1, x2, lead], bytes],
+        [[x1, x3, lead], bytes],
+        [[x1, x2, x3, lead], bytes],
+      ]),
+      [[lead, other, x1], 1024],
+      [[lead, other, x1], 1280],
+      [[other, lead, x1], 1280],
+    ]
+    for (const [messages, bytes] of cases) {
+      const request = withSystem(messages)
+      expect(requestChunks(request, bytes)).toEqual(packed(request, bytes))
+    }
+  })
+
+  it('writes a message that was not judged anew, so a change in it shows', () => {
+    const plain = { id: `msg_${'p'.padEnd(22, '0')}`, role: 'user', blocks: [] as unknown[] }
+    const [judged, after] = [said('j', 'judged'), said('k', 'k'.repeat(1500))]
+    const request = () => ({
+      ...over([judged, plain, after]),
+      system: [{ text: 'h'.repeat(5000) }],
+    })
+    requestChunks(request() as never, 1024)
+    plain.blocks.push({
+      kind: 'text',
+      id: 'b',
+      visibility: { toHuman: true, toModel: true },
+      text: 'later',
+    })
+    expect(requestChunks(request() as never, 1024).join('')).toBe(JSON.stringify(request()))
+  })
+
+  it('cuts a request whose own text holds an empty string or the mark it splits at', () => {
+    for (const text of ['', '\u0000omne-request-messages\u0000'])
+      for (const bytes of [64, 1024]) {
+        const request = {
+          ...over(conversation(5, 4)),
+          system: [{ text }],
+        } as never as LlmModelRequest
+        const chunks = requestChunks(request, bytes)
+        expect(chunks.join('')).toBe(JSON.stringify(request))
+        expect(chunks).toEqual(
+          text === '' ? packed(request, bytes) : chunksOf(JSON.stringify(request), bytes),
+        )
+      }
+  })
+
+  it('cuts a request without messages as one text', () => {
+    const request = { kind: 'decisions', question: 'q'.repeat(3000) } as never
+    expect(requestChunks(request, 1024)).toEqual(chunksOf(JSON.stringify(request), 1024))
+  })
+
+  it('keeps the chunks of the earlier messages when a message is added', () => {
+    for (let seed = 1; seed <= 30; seed += 1) {
+      const log = conversation(seed, 12)
+      const before = new Set(requestChunks(over(log.slice(0, 11)), 1024))
+      const after = requestChunks(over(log), 1024)
+      expect(after.join('')).toBe(JSON.stringify(over(log)))
+      const added = requestChunks(over(log.slice(11)), 1024).length
+      expect(after.filter(chunk => !before.has(chunk)).length).toBeLessThanOrEqual(added + 1)
+    }
+  })
+
+  it('digests only the chunks a longer history adds', () => {
+    const log = conversation(7, 300)
+    const work = (length: number): number => {
+      let digests = 0
+      const bodies = new RequestBodies({ bytes: 1024, graceMs: 0, clock: () => 0 }, text => {
+        digests += 1
+        return chunkDigest(text)
+      })
+      bodies.plan('t', { request: over(log.slice(0, length - 1)), digest: 'd' }, false)
+      digests = 0
+      const written = vi.spyOn(JSON, 'stringify')
+      bodies.plan('t', { request: over(log.slice(0, length)), digest: 'd' }, false)
+      const earlier = written.mock.calls.filter(([value]) =>
+        log.slice(0, length - 1).includes(value),
+      )
+      written.mockRestore()
+      expect(earlier).toHaveLength(0)
+      return digests
+    }
+    expect(work(290)).toBeLessThanOrEqual(work(20) + 2)
+    expect(work(290)).toBeLessThan(10)
   })
 })
 

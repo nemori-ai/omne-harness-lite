@@ -1,4 +1,5 @@
 import type {
+  AdoptedRequest,
   AgentCheckpoint,
   AgentOperationId,
   ExtensionChain,
@@ -70,7 +71,7 @@ export function cursorOf(checkpoint: AgentCheckpoint, state: JournalCommitState)
     adoptedRequest:
       checkpoint.adoptedRequest === null || checkpoint.adoptedRequest === undefined
         ? null
-        : refOf(checkpoint.adoptedRequest),
+        : refOf(adoptedBlock(checkpoint.adoptedRequest)),
     state: state.kind,
     admissionsFrom:
       checkpoint.replyAdmissionRead.kind === 'verified'
@@ -140,6 +141,12 @@ function chainBlock(chain: ExtensionChain): ChainBlock {
   }
 }
 
+type AdoptedBlock = Omit<AdoptedRequest, 'record'> & Readonly<{ record: Ref }>
+
+function adoptedBlock(adopted: AdoptedRequest): AdoptedBlock {
+  return { ...adopted, record: refOf(adopted.record) }
+}
+
 function passageIndex(passages: readonly Passage[]): PassageIndex {
   return passages.map(passage => refOf(passageBlock(passage)))
 }
@@ -159,7 +166,10 @@ export function blobsOf(checkpoint: AgentCheckpoint): Blob[] {
   if (checkpoint.requestPreparation !== null) out.push(blobOf(checkpoint.requestPreparation))
   if (checkpoint.batch !== null) out.push(blobOf(checkpoint.batch))
   if (checkpoint.adoptedRequest !== null && checkpoint.adoptedRequest !== undefined)
-    out.push(blobOf(checkpoint.adoptedRequest))
+    out.push(
+      blobOf(adoptedBlock(checkpoint.adoptedRequest)),
+      blobOf(checkpoint.adoptedRequest.record),
+    )
   return out
 }
 
@@ -239,11 +249,12 @@ export function checkpointOf(
     voided: structuredClone(voided),
   }
   const adopted = need('adoptedRequest')
-  return keep(
-    adopted === null
-      ? { ...checkpoint, adoptedRequest: null }
-      : { ...checkpoint, adoptedRequest: held(blobs, adopted, 'adoptedRequest') },
-  )
+  if (adopted === null) return keep({ ...checkpoint, adoptedRequest: null })
+  const block = held<AdoptedBlock>(blobs, adopted, 'adoptedRequest')
+  return keep({
+    ...checkpoint,
+    adoptedRequest: { ...block, record: held(blobs, block.record, 'adopted request record') },
+  })
 }
 
 export function movedMembers(

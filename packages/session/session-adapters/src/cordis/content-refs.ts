@@ -48,6 +48,7 @@ export function listedDigests(payload: string): string[] {
 type CursorLike = Readonly<{
   passages?: Readonly<{ digest?: string }>
   chain?: Readonly<{ digest?: string }> | null
+  adoptedRequest?: Readonly<{ digest?: string }> | null
 }>
 
 export function cursorReach(
@@ -59,12 +60,13 @@ export function cursorReach(
     const payload = digest === undefined ? undefined : payloadOf(digest)
     return payload === undefined ? new Set() : refsIn(JSON.parse(payload) as unknown)
   }
-  const members = cursor as CursorLike | undefined
-  for (const call of inner(members?.passages?.digest)) {
+  const { passages, chain, adoptedRequest } = (cursor ?? {}) as CursorLike
+  for (const call of inner(passages?.digest)) {
     into.add(call)
     for (const declaration of inner(call)) into.add(declaration)
   }
-  for (const declaration of inner(members?.chain?.digest)) into.add(declaration)
+  for (const digest of [chain?.digest, adoptedRequest?.digest])
+    for (const named of inner(digest)) into.add(named)
   return into
 }
 

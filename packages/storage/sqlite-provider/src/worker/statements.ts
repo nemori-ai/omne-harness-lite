@@ -10,6 +10,7 @@ export type StatementDelta = Readonly<{
   changes: number
   fullscanSteps: number
   vmSteps: number
+  writtenBytes: number
   plan: readonly string[] | null
 }>
 
@@ -20,7 +21,19 @@ type Tally = {
   changes: number
   fullscanSteps: number
   vmSteps: number
+  writtenBytes: number
   plan: readonly string[] | null
+}
+
+type Counts = Readonly<{ rows: number; changes: number; bound: number }>
+
+export function boundBytes(values: readonly unknown[]): number {
+  let bytes = 0
+  for (const value of values)
+    if (typeof value === 'string') bytes += Buffer.byteLength(value, 'utf8')
+    else if (value instanceof Uint8Array) bytes += value.byteLength
+    else if (typeof value === 'number' || typeof value === 'bigint') bytes += 8
+  return bytes
 }
 
 const SEPARATOR = '\u0000'
@@ -52,7 +65,7 @@ export class StatementTally {
     sql: string,
     statement: StatementSync,
     run: () => T,
-    counts: (result: T) => Readonly<{ rows: number; changes: number }>,
+    counts: (result: T) => Counts,
   ): T {
     const key = `${owner}${SEPARATOR}${sql}`
     const steps = counting(statement) ? statement : null
@@ -62,18 +75,28 @@ export class StatementTally {
     const result = run()
     const ended = /* wall-clock: operation-timing -- how long one statement ran */ performance.now()
     const micros = Math.round((ended - started) * 1000)
-    const { rows, changes } = counts(result)
+    const { rows, changes, bound } = counts(result)
     let tally = this.pending.get(key)
     if (tally === undefined) {
       const plan = this.seen.has(key) ? null : planOf(db, sql)
       this.seen.add(key)
-      tally = { executed: 0, micros: 0, rows: 0, changes: 0, fullscanSteps: 0, vmSteps: 0, plan }
+      tally = {
+        executed: 0,
+        micros: 0,
+        rows: 0,
+        changes: 0,
+        fullscanSteps: 0,
+        vmSteps: 0,
+        writtenBytes: 0,
+        plan,
+      }
       this.pending.set(key, tally)
     }
     tally.executed += 1
     tally.micros += micros
     tally.rows += rows
     tally.changes += changes
+    if (changes > 0) tally.writtenBytes += bound
     tally.fullscanSteps += steps?.stat('fullscanStep') ?? 0
     tally.vmSteps += steps?.stat('vmStep') ?? 0
     return result

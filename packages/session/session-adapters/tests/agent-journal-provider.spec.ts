@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import {
   decodeActionId,
@@ -983,6 +983,23 @@ describe('sessionAdoptedRequests: the a part of a session, from the same plugin 
       operation: 'history.readAdoptedRequest',
       target: { kind: 'session', session: s.access.session },
     })
+  })
+
+  it('gives every read of the same adoption the same record, parsed once and changed by no reader', async () => {
+    const s = await scene('adopted-plugin-same')
+    const { journal, adopted } = await assembled(s)
+    const read = () => adopted().readAdoptedRequest({ access: s.access, session: s.access.session })
+    const open = ok(await journal().open(s.openInput))
+    await m0(s, journal(), open.authority, '1')
+    const first = await read()
+    const parse = vi.spyOn(JSON, 'parse')
+    const again = await read()
+    const parsed = parse.mock.calls.length
+    parse.mockRestore()
+    if (first.kind !== 'value' || again.kind !== 'value') throw new Error('no adopted request')
+    expect(again.value?.record).toBe(first.value?.record)
+    expect(Object.isFrozen(first.value?.record)).toBe(true)
+    expect(parsed).toBe(0)
   })
 
   it('answers the request adopted for the call a reference names, the latest without one, and null for a call it has none of', async () => {

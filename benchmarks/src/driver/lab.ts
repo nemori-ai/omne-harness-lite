@@ -34,6 +34,7 @@ export type StatementCount = Readonly<{
   changes: number
   fullscanSteps: number
   vmSteps: number
+  writtenBytes?: number
   plan: readonly string[]
 }>
 

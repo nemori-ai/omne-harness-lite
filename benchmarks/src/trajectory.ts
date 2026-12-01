@@ -41,8 +41,10 @@ export type StatementCost = Readonly<{
   executed: number
   micros: number
   rows: number
+  changes: number
   fullscanSteps: number
   vmSteps: number
+  writtenBytes: number
 }>
 
 export type Opening = Readonly<{
@@ -125,8 +127,10 @@ function flat(readings: Readings, names: ReadonlyMap<string, string>): Flat {
               executed: item.executed,
               micros: item.micros,
               rows: item.rows,
+              changes: item.changes,
               fullscanSteps: item.fullscanSteps,
               vmSteps: item.vmSteps,
+              writtenBytes: item.writtenBytes ?? 0,
             },
           ]),
         )
@@ -153,7 +157,15 @@ function gained(before: Readonly<Record<string, number>>, after: Readonly<Record
   return out
 }
 
-const ZERO: StatementCost = { executed: 0, micros: 0, rows: 0, fullscanSteps: 0, vmSteps: 0 }
+const ZERO: StatementCost = {
+  executed: 0,
+  micros: 0,
+  rows: 0,
+  changes: 0,
+  fullscanSteps: 0,
+  vmSteps: 0,
+  writtenBytes: 0,
+}
 
 function statementsGained(
   before: ReadonlyMap<string, StatementCost> | null,
@@ -168,8 +180,10 @@ function statementsGained(
       executed: b.executed - a.executed,
       micros: b.micros - a.micros,
       rows: b.rows - a.rows,
+      changes: b.changes - a.changes,
       fullscanSteps: b.fullscanSteps - a.fullscanSteps,
       vmSteps: b.vmSteps - a.vmSteps,
+      writtenBytes: b.writtenBytes - a.writtenBytes,
     }
   }
   return out

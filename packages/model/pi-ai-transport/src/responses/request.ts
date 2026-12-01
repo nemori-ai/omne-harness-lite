@@ -1,5 +1,5 @@
 import { mediaPending, mediaRead, nativeParsing, type MediaView } from '../media.ts'
-import type { JsonValue } from '@omne-harness/json-text'
+import { sealJson, type JsonValue } from '@omne-harness/json-text'
 import type {
   Adoption,
   AssembledModelInput,
@@ -68,14 +68,18 @@ function parameterMembers(
   return { ok: members }
 }
 
-function itemsJson(items: readonly ResponsesItem[]): JsonValue {
-  return list(
-    items.map(item =>
-      item.kind === 'item'
-        ? item.json
-        : object({ ...item.members, type: text('message'), content: list(item.content) }),
-    ),
+const wireItems = new WeakMap<ResponsesItem, JsonValue>()
+
+function itemJson(item: ResponsesItem): JsonValue {
+  const known = wireItems.get(item)
+  if (known !== undefined) return known
+  const json = sealJson(
+    item.kind === 'item'
+      ? item.json
+      : object({ ...item.members, type: text('message'), content: list(item.content) }),
   )
+  wireItems.set(item, json)
+  return json
 }
 
 // The key names what stays the same over a session: the system prompt and the tool declarations,
@@ -119,7 +123,7 @@ function bodyOf(
       ...members.ok,
       ...cacheMembers(context, projection),
       instructions: projection.instructions === null ? undefined : text(projection.instructions),
-      input: itemsJson(projection.items),
+      input: list(projection.items.map(itemJson)),
       tools: projection.tools.length > 0 ? list(projection.tools) : undefined,
       tool_choice: projection.toolChoice,
       plugins,
