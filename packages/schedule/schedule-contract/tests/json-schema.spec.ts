@@ -37,7 +37,6 @@ it('retains literal prototype keys throughout command parsing and fingerprinting
           catchUp: { kind: 'none' },
           overlap: 'skip',
           misfire: { kind: 'lapse' },
-          notifications: [],
         },
       },
       initial: { kind: 'active' },

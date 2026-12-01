@@ -200,6 +200,17 @@ const jobDetail = object({
   events: {
     rule: array(object({ seq: { rule: positive }, kind: { rule: text }, at: { rule: instant } })),
   },
+  notices: {
+    rule: array(
+      object({
+        event: { rule: literal('started', 'succeeded', 'failed', 'cancelled', 'blocked', 'due') },
+        state: { rule: literal('pending', 'unknown', 'handed', 'refused') },
+        at: { rule: instant },
+        ref: { rule: nullable(text) },
+        refusal: { rule: nullable(text) },
+      }),
+    ),
+  },
 })
 
 const cancelJob = object({ ...ofTenant, actionId: { rule: text }, job: { rule: text } })

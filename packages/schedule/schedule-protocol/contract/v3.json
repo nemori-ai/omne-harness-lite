@@ -1,6 +1,6 @@
 {
   "digests": {
-    "1": "sha256:a374d0554dab0a7894b244147840be815a9f2435c5a42962c1d0ca1509872fca"
+    "1": "sha256:801edbe619e5b41d24a54ccf007fae9e4241ab0e7b087169f479d05e024f6c6e"
   },
   "major": 3,
   "name": "schedule",
@@ -151,6 +151,71 @@
                             "kind": "null"
                           }
                         ]
+                      }
+                    },
+                    "notices": {
+                      "rule": {
+                        "item": {
+                          "fields": {
+                            "at": {
+                              "rule": {
+                                "kind": "instant"
+                              }
+                            },
+                            "event": {
+                              "rule": {
+                                "kind": "literal",
+                                "values": [
+                                  "started",
+                                  "succeeded",
+                                  "failed",
+                                  "cancelled",
+                                  "blocked",
+                                  "due"
+                                ]
+                              }
+                            },
+                            "ref": {
+                              "rule": {
+                                "kind": "one-of",
+                                "rules": [
+                                  {
+                                    "kind": "text"
+                                  },
+                                  {
+                                    "kind": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "refusal": {
+                              "rule": {
+                                "kind": "one-of",
+                                "rules": [
+                                  {
+                                    "kind": "text"
+                                  },
+                                  {
+                                    "kind": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "state": {
+                              "rule": {
+                                "kind": "literal",
+                                "values": [
+                                  "pending",
+                                  "unknown",
+                                  "handed",
+                                  "refused"
+                                ]
+                              }
+                            }
+                          },
+                          "kind": "object"
+                        },
+                        "kind": "array"
                       }
                     },
                     "origin": {
@@ -2040,6 +2105,71 @@
                   ]
                 }
               },
+              "notices": {
+                "rule": {
+                  "item": {
+                    "fields": {
+                      "at": {
+                        "rule": {
+                          "kind": "instant"
+                        }
+                      },
+                      "event": {
+                        "rule": {
+                          "kind": "literal",
+                          "values": [
+                            "started",
+                            "succeeded",
+                            "failed",
+                            "cancelled",
+                            "blocked",
+                            "due"
+                          ]
+                        }
+                      },
+                      "ref": {
+                        "rule": {
+                          "kind": "one-of",
+                          "rules": [
+                            {
+                              "kind": "text"
+                            },
+                            {
+                              "kind": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "refusal": {
+                        "rule": {
+                          "kind": "one-of",
+                          "rules": [
+                            {
+                              "kind": "text"
+                            },
+                            {
+                              "kind": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "state": {
+                        "rule": {
+                          "kind": "literal",
+                          "values": [
+                            "pending",
+                            "unknown",
+                            "handed",
+                            "refused"
+                          ]
+                        }
+                      }
+                    },
+                    "kind": "object"
+                  },
+                  "kind": "array"
+                }
+              },
               "origin": {
                 "rule": {
                   "kind": "literal",
@@ -2981,6 +3111,71 @@
                   ]
                 }
               },
+              "notices": {
+                "rule": {
+                  "item": {
+                    "fields": {
+                      "at": {
+                        "rule": {
+                          "kind": "instant"
+                        }
+                      },
+                      "event": {
+                        "rule": {
+                          "kind": "literal",
+                          "values": [
+                            "started",
+                            "succeeded",
+                            "failed",
+                            "cancelled",
+                            "blocked",
+                            "due"
+                          ]
+                        }
+                      },
+                      "ref": {
+                        "rule": {
+                          "kind": "one-of",
+                          "rules": [
+                            {
+                              "kind": "text"
+                            },
+                            {
+                              "kind": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "refusal": {
+                        "rule": {
+                          "kind": "one-of",
+                          "rules": [
+                            {
+                              "kind": "text"
+                            },
+                            {
+                              "kind": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "state": {
+                        "rule": {
+                          "kind": "literal",
+                          "values": [
+                            "pending",
+                            "unknown",
+                            "handed",
+                            "refused"
+                          ]
+                        }
+                      }
+                    },
+                    "kind": "object"
+                  },
+                  "kind": "array"
+                }
+              },
               "origin": {
                 "rule": {
                   "kind": "literal",
@@ -3488,6 +3683,71 @@
                       "kind": "null"
                     }
                   ]
+                }
+              },
+              "notices": {
+                "rule": {
+                  "item": {
+                    "fields": {
+                      "at": {
+                        "rule": {
+                          "kind": "instant"
+                        }
+                      },
+                      "event": {
+                        "rule": {
+                          "kind": "literal",
+                          "values": [
+                            "started",
+                            "succeeded",
+                            "failed",
+                            "cancelled",
+                            "blocked",
+                            "due"
+                          ]
+                        }
+                      },
+                      "ref": {
+                        "rule": {
+                          "kind": "one-of",
+                          "rules": [
+                            {
+                              "kind": "text"
+                            },
+                            {
+                              "kind": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "refusal": {
+                        "rule": {
+                          "kind": "one-of",
+                          "rules": [
+                            {
+                              "kind": "text"
+                            },
+                            {
+                              "kind": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "state": {
+                        "rule": {
+                          "kind": "literal",
+                          "values": [
+                            "pending",
+                            "unknown",
+                            "handed",
+                            "refused"
+                          ]
+                        }
+                      }
+                    },
+                    "kind": "object"
+                  },
+                  "kind": "array"
                 }
               },
               "origin": {
@@ -4176,6 +4436,71 @@
                           ]
                         }
                       },
+                      "notices": {
+                        "rule": {
+                          "item": {
+                            "fields": {
+                              "at": {
+                                "rule": {
+                                  "kind": "instant"
+                                }
+                              },
+                              "event": {
+                                "rule": {
+                                  "kind": "literal",
+                                  "values": [
+                                    "started",
+                                    "succeeded",
+                                    "failed",
+                                    "cancelled",
+                                    "blocked",
+                                    "due"
+                                  ]
+                                }
+                              },
+                              "ref": {
+                                "rule": {
+                                  "kind": "one-of",
+                                  "rules": [
+                                    {
+                                      "kind": "text"
+                                    },
+                                    {
+                                      "kind": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "refusal": {
+                                "rule": {
+                                  "kind": "one-of",
+                                  "rules": [
+                                    {
+                                      "kind": "text"
+                                    },
+                                    {
+                                      "kind": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "state": {
+                                "rule": {
+                                  "kind": "literal",
+                                  "values": [
+                                    "pending",
+                                    "unknown",
+                                    "handed",
+                                    "refused"
+                                  ]
+                                }
+                              }
+                            },
+                            "kind": "object"
+                          },
+                          "kind": "array"
+                        }
+                      },
                       "origin": {
                         "rule": {
                           "kind": "literal",
@@ -4589,6 +4914,71 @@
                       "kind": "null"
                     }
                   ]
+                }
+              },
+              "notices": {
+                "rule": {
+                  "item": {
+                    "fields": {
+                      "at": {
+                        "rule": {
+                          "kind": "instant"
+                        }
+                      },
+                      "event": {
+                        "rule": {
+                          "kind": "literal",
+                          "values": [
+                            "started",
+                            "succeeded",
+                            "failed",
+                            "cancelled",
+                            "blocked",
+                            "due"
+                          ]
+                        }
+                      },
+                      "ref": {
+                        "rule": {
+                          "kind": "one-of",
+                          "rules": [
+                            {
+                              "kind": "text"
+                            },
+                            {
+                              "kind": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "refusal": {
+                        "rule": {
+                          "kind": "one-of",
+                          "rules": [
+                            {
+                              "kind": "text"
+                            },
+                            {
+                              "kind": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "state": {
+                        "rule": {
+                          "kind": "literal",
+                          "values": [
+                            "pending",
+                            "unknown",
+                            "handed",
+                            "refused"
+                          ]
+                        }
+                      }
+                    },
+                    "kind": "object"
+                  },
+                  "kind": "array"
                 }
               },
               "origin": {

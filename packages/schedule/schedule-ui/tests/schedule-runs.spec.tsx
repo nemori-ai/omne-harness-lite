@@ -97,6 +97,7 @@ const JOB = {
     { seq: 1, kind: 'accepted', at: instant('2026-11-30T09:00:00Z') },
     { seq: 2, kind: 'startIntent', at: instant('2026-11-30T09:00:01Z') },
   ],
+  notices: [],
 }
 
 beforeAll(stubAnimation)
@@ -198,7 +199,7 @@ it('E4 a blocked schedule says why at the top of the runs, and what lets it run 
     body: { items: [], next: null },
   })
   expect(
-    screen.getByText('这份安排要发通知，通知还没有接上。接上之后，受阻的这一段按漏过处理。'),
+    screen.getByText('这份提醒要发通知，通知还没有接上。接上之后，受阻的这一段按漏过处理。'),
   ).toBeTruthy()
 })
 

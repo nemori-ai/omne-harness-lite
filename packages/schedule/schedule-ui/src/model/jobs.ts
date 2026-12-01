@@ -118,7 +118,7 @@ export const ORIGIN_WORDS: Readonly<Record<JobCard['origin'], string>> = {
 /** Why a schedule cannot run now, and what lets it run again. */
 export function blockedText(reasons: readonly string[]): string {
   const said = reasons.map(reason => {
-    if (reason === 'carrier-missing:notification') return '这份安排要发通知，通知还没有接上'
+    if (reason === 'carrier-missing:notification') return '这份提醒要发通知，通知还没有接上'
     const program = /^carrier-missing:program:(.+)$/.exec(reason)
     if (program !== null) return `这份安排要跑的程序 ${program[1]} 还没有登记`
     if (reason.startsWith('carrier-missing:')) return '这份安排的工作还没有执行方'
