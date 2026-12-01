@@ -7,6 +7,7 @@ import {
   MODEL_INPUT_LIMITS,
 } from '@omne-harness/model-contract/provider'
 import { InputTree } from '../src/input-tree.ts'
+import { judgeModelMessage as judgeHere } from '../src/judged-messages.ts'
 import { must, request } from './scripted-support.ts'
 
 const visibility = { toHuman: true, toModel: true }
@@ -106,14 +107,41 @@ describe('a request made of messages the judge judged one by one', () => {
   })
 
   it('counts a judged message in a request as a copy of it counts: nodes, strings and depth', () => {
-    const judged = [0, 1, 2].map(at => must(judgeModelMessage(messageOf(at, `text ${at}`))))
+    const judged = [0, 1, 2].map(at => must(judgeHere(messageOf(at, `text ${at}`))))
+    let reused = 0
     const usage = (messages: readonly unknown[]) => {
-      const taken = new InputTree().take(requestWith(messages), '')
+      const tree = new InputTree()
+      const taken = tree.take(requestWith(messages), '')
       if (!('ok' in taken)) throw new Error('taken')
       return taken.ok.usage
     }
-    expect(usage(judged)).toEqual(usage(structuredClone(judged)))
+    const spied = vi.spyOn(InputTree.prototype as never, 'reused' as never)
+    try {
+      expect(usage(judged)).toEqual(usage(structuredClone(judged)))
+      reused = spied.mock.results.filter(result => result.value !== undefined).length
+    } finally {
+      spied.mockRestore()
+    }
+    expect(reused).toBe(judged.length)
     expect(usage(judged).depth).toBeGreaterThan(3)
+    const deep = must(
+      judgeHere({
+        id: `msg_${'d'.repeat(22)}`,
+        role: 'assistant',
+        blocks: [
+          {
+            kind: 'tool_call',
+            id: 'call-block',
+            visibility,
+            callId: 'call_deep',
+            name: 'Shell',
+            arguments: nestedArrays(15),
+          },
+        ],
+      }),
+    )
+    expect(usage([...judged, deep])).toEqual(usage(structuredClone([...judged, deep])))
+    expect(usage([...judged, deep]).depth).toBeGreaterThan(30)
   })
 
   it('refuses a request of judged messages over the node budget as it refuses copies', () => {
@@ -137,6 +165,12 @@ describe('a message that is not judged', () => {
       expect(isJudgedModelMessage(value)).toBe(false)
   })
 })
+
+function nestedArrays(depth: number): unknown {
+  let value: unknown = { kind: 'null' }
+  for (let at = 0; at < depth; at += 1) value = { kind: 'array', items: [value] }
+  return value
+}
 
 function nestedTo(depth: number): unknown {
   let value: unknown = 'end'
