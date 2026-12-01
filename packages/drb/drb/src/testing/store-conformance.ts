@@ -5,7 +5,9 @@ import {
   type DrbId,
   type Instant,
   type MemberId,
+  type PendingSettle,
   type ResourceRef,
+  type SettleEvent,
   type TenantId,
 } from '@omne-harness/drb-contract'
 import type { DrbStore, StoreAnswer, StoreRead } from '../store.ts'
@@ -550,6 +552,45 @@ export const storeConformance: readonly StoreCase[] = [
       assert.deepEqual(
         [before, ...touched.map(value), value(await store.touched(T1, id('a')))],
         [null, at(7), at(1), null, null],
+      )
+    },
+  },
+  {
+    name: 'every settle a tenant has not finished is read at once, in the order first kept; a put again keeps its place and a drop takes it out',
+    async run(create) {
+      const store = await create()
+      const empty = value(await store.allPending(T1))
+      const kept = (drb: string, member: number, event: SettleEvent, minute: number) =>
+        ({
+          drb: id(drb),
+          member: m(member),
+          event,
+          since: at(minute),
+          reason: 'busy',
+        }) as PendingSettle
+      const put = async (pending: PendingSettle, tenant = T1) =>
+        committed(await store.pending(tenant, { kind: 'put', pending }))
+      await put(kept('b', 2, 'release', 3))
+      await put(kept('a', 1, 'release', 4))
+      await put(kept('a', 1, 'sleep', 5))
+      await put(kept('c', 1, 'delete', 6), T2)
+      await put({ ...kept('b', 2, 'release', 3), reason: 'still busy' })
+      const whole = value(await store.allPending(T1))
+      committed(
+        await store.pending(T1, { kind: 'drop', drb: id('a'), member: m(1), event: 'sleep' }),
+      )
+      assert.deepEqual(
+        [empty, whole, value(await store.allPending(T1)), value(await store.allPending(T2))],
+        [
+          [],
+          [
+            { ...kept('b', 2, 'release', 3), reason: 'still busy' },
+            kept('a', 1, 'release', 4),
+            kept('a', 1, 'sleep', 5),
+          ],
+          [{ ...kept('b', 2, 'release', 3), reason: 'still busy' }, kept('a', 1, 'release', 4)],
+          [kept('c', 1, 'delete', 6)],
+        ],
       )
     },
   },

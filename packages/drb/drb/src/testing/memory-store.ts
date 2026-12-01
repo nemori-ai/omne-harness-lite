@@ -173,6 +173,7 @@ export function createMemoryStore(): MemoryStore {
     operations: (tenant, drb) => read(tenant, txn => txn.operations(drb)),
     outbox: tenant => read(tenant, txn => txn.outbox()),
     pendingOf: (tenant, drb) => read(tenant, txn => txn.pending(drb)),
+    allPending: tenant => read(tenant, (_txn, facts) => [...facts.pending.values()]),
     adoption: (tenant, key) => read(tenant, txn => txn.adoption(key)),
     failNext: kind => void (failing = kind),
     unreadable: on => void (blind = on),

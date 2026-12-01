@@ -13,8 +13,16 @@ export const DRB_SOURCE = sourceNameSchema.parse('drb.drbs')
 export const DRB_OPERATION = eventTypeNameSchema.parse('drb.operation')
 export const DRB_MEMBER = eventTypeNameSchema.parse('drb.member')
 export const DRB_RELEASED = eventTypeNameSchema.parse('drb.released')
+export const DRB_UNSETTLED = eventTypeNameSchema.parse('drb.unsettled')
+export const DRB_UNSETTLED_KEY = 'drb.unsettled'
 /** The types a subscription to one DRB is written for; its closing reaches every subscription on it. */
 export const ORDINARY_TYPES: readonly EventTypeName[] = [DRB_OPERATION, DRB_MEMBER]
+
+const SUBJECT = {
+  presence: 'required',
+  hint: '哪一份 DRB：它的身份，drb_ 开头',
+  accepts: (subject: string) => drbIdSchema.safeParse(subject).success,
+} as const
 
 function eventType(
   name: EventTypeName,
@@ -27,11 +35,7 @@ function eventType(
     label,
     description,
     kind: { kind: 'event' },
-    subject: {
-      presence: 'required',
-      hint: '哪一份 DRB：它的身份，drb_ 开头',
-      accepts: subject => drbIdSchema.safeParse(subject).success,
-    },
+    subject: SUBJECT,
     subscribable: ['person', 'agent'],
     nameable: [],
     defaults: { person: level, agent: level },
@@ -65,6 +69,18 @@ export function drbSource(
         '这份 DRB 已释放或删除：订了它的各收到这一条，之后不再收到它的变化。对象是这份 DRB。',
         'strong',
       ),
+      {
+        name: DRB_UNSETTLED,
+        label: '收尾没收完',
+        description:
+          '这份 DRB 释放、删除、睡下或醒来时，有成员的那一种资源还没收完尾：逻辑上已经生效，外面还差一步。标题写还差哪几样。系统每五分钟再做一遍，都收完了这一件就没了。对象是这份 DRB。',
+        kind: { kind: 'standing', binding: DRB_UNSETTLED_KEY },
+        subject: SUBJECT,
+        subscribable: ['person', 'agent'],
+        nameable: [],
+        defaults: { person: 'strong', agent: 'off' },
+        external: false,
+      },
     ],
     scopes: { closing: DRB_RELEASED, admit },
   }

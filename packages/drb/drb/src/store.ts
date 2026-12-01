@@ -53,5 +53,7 @@ export interface DrbStore {
   operations(tenant: TenantId, drb: DrbId): Promise<StoreRead<readonly OperationEntry[]>>
   outbox(tenant: TenantId): Promise<StoreRead<readonly OutboxItem[]>>
   pendingOf(tenant: TenantId, drb: DrbId): Promise<StoreRead<readonly PendingSettle[]>>
+  /** Every settle of the tenant not finished yet, in the order they were first kept. */
+  allPending(tenant: TenantId): Promise<StoreRead<readonly PendingSettle[]>>
   adoption(tenant: TenantId, key: string): Promise<StoreRead<AdoptedSelection | null>>
 }

@@ -43,6 +43,8 @@ import {
 import { productionStorageCatalog } from '../storage/production-catalog.ts'
 import { createDomainBindings, type Combination } from '../storage/tenant-bindings.ts'
 import { DRB_IDLE_FEATURE, idleCheckProgram } from './idle-check.ts'
+import { DRB_SETTLE_FEATURE, settleRetryProgram } from './settle-retry.ts'
+import type { SweepReads } from './sweep.ts'
 
 export const drbConfig = z.strictObject({
   /** How long one question to a resource kind may take before its member answers that the basis is unavailable. */
@@ -100,7 +102,7 @@ export const drbRow = defineRow({
     })
     await provider.await()
     ctx.inject([scheduleProgramsKey, drbKey], child => {
-      const program = idleCheckProgram({
+      const reads: SweepReads = {
         services: () => child.get(drbKey) as DrbServices | undefined,
         async listing() {
           const directory = child.get(tenantDomainsKey) as TenantDomains<unknown> | undefined
@@ -108,9 +110,12 @@ export const drbRow = defineRow({
             return { kind: 'unavailable', diagnostic: 'no tenant listing' }
           return directory.enumerate({ principal: child.get(TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY) })
         },
-      })
-      ;(child.get(scheduleProgramsKey) as ScheduleProgramsService).register(program)
+      }
+      const programs = child.get(scheduleProgramsKey) as ScheduleProgramsService
+      programs.register(idleCheckProgram(reads))
+      programs.register(settleRetryProgram(reads))
       placeScheduleFeature(child, DRB_IDLE_FEATURE)
+      placeScheduleFeature(child, DRB_SETTLE_FEATURE)
     })
     return {
       async stop() {

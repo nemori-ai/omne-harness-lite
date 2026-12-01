@@ -42,8 +42,8 @@ function textOf(tenant: LegalTenantId): TenantId | null {
   return parsed?.success ? parsed.data : null
 }
 
-/** Notification publishes its standing items as a block; it does not know who reads it. */
-function standingBlock(
+/** Notification publishes its standing items as a block; it does not know who reads it. A source of its own does the same. */
+export function standingBlock(
   key: `${string}.${string}`,
   items: (tenant: TenantId) => Promise<StandingRead>,
 ): StaticBlock {

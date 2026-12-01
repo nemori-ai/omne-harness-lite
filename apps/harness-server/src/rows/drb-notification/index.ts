@@ -21,6 +21,7 @@ import {
   notificationSourcesKey,
   notificationSubscriptionsKey,
 } from '@omne-harness/notification-cordis-contract/cordis'
+import { runtimeContextTenantBlocksKey } from '@omne-harness/runtime-context-cordis-contract/cordis'
 import type { TenantDomains } from '@omne-harness/sql-contract'
 import { tenantDomainsKey } from '@omne-harness/sql-contract/cordis'
 import { TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY } from '../../entry/tenant-domain-scanner.ts'
@@ -29,6 +30,7 @@ import { openRegisteredTenants } from '../registered-tenants.ts'
 import { liveCalls } from '../tool-bindings/live-calls.ts'
 import { drainOutbox, serialDrains, type OutboxReads } from './outbox.ts'
 import { drbAdmission, drbSource } from './source.ts'
+import { unsettledContribution } from './standing.ts'
 import { drbSubscriptions } from './subscriptions.ts'
 
 /** The tool call whose access is the asker's principal, while that call is open. */
@@ -63,6 +65,11 @@ export const drbNotificationRow = defineRow({
       drbPortsKey,
       drbChangesKey,
     ] as const
+    // 收尾没收完 is bound only while Notification is there to read it.
+    ctx.inject([notificationSourcesKey, runtimeContextTenantBlocksKey], child => {
+      const services = () => child.get(drbKey) as DrbServices | undefined
+      child[runtimeContextTenantBlocksKey].register(unsettledContribution(services))
+    })
     ctx.inject([...keys], child => {
       const services = () => child.get(drbKey) as DrbServices | undefined
       const sending = () => child.get(notificationSendingKey) as NotificationSending | undefined
