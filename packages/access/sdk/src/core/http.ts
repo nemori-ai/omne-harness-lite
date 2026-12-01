@@ -126,6 +126,7 @@ export function createHttpProtocolTransport(options: HttpProtocolTransportOption
     }
   }
 
+  /** `not-sent` when the server took nothing in: the request never left, or the server refused it unread. */
   async function send(
     url: URL,
     sent: Sent,
@@ -135,7 +136,7 @@ export function createHttpProtocolTransport(options: HttpProtocolTransportOption
     if (signal?.aborted === true) return 'not-sent'
     const headers = await headersOf(sent)
     try {
-      return await fetch(url, {
+      const response = await fetch(url, {
         method: 'POST',
         headers,
         body: writeJsonText(payload),
@@ -143,6 +144,9 @@ export function createHttpProtocolTransport(options: HttpProtocolTransportOption
         cache: 'no-store',
         ...(signal === undefined ? {} : { signal }),
       })
+      if (!refusedUnread(response)) return response
+      await response.body?.cancel()
+      return 'not-sent'
     } catch (error) {
       return neverWritten(error) ? 'not-sent' : 'uncertain'
     }
@@ -153,10 +157,6 @@ export function createHttpProtocolTransport(options: HttpProtocolTransportOption
     const response = await send(url, request, request.body, request.signal)
     if (typeof response === 'string') return { kind: response }
     try {
-      if (refusedUnread(response)) {
-        await response.body?.cancel()
-        return NOT_SENT
-      }
       if (mediaType(response) !== 'application/json') {
         await response.body?.cancel()
         return UNCERTAIN
@@ -173,10 +173,6 @@ export function createHttpProtocolTransport(options: HttpProtocolTransportOption
     const url = urlOf(request.protocol, request.observation)
     const response = await send(url, request, request.open, signal)
     if (typeof response === 'string') return signal.aborted ? ABORTED : { kind: response }
-    if (refusedUnread(response)) {
-      await response.body?.cancel()
-      return NOT_SENT
-    }
     if (mediaType(response) === 'application/json') {
       const source = await response.text()
       if (notOffered(response, source, limits)) return NOT_SENT

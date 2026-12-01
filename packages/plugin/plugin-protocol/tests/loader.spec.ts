@@ -230,6 +230,14 @@ describe('a plugin whose load failed', () => {
     await t.flights[1]!.land('installed')
     expect(t.state()).toEqual({ kind: 'loaded', version: 'v1' })
   })
+
+  it('is not tried again once the loader has stopped', async () => {
+    const t = await failed()
+    await t.loader.stop()
+    t.loader.renewed()
+    expect(t.asked()).toEqual(['v1'])
+    expect(t.state()).toMatchObject({ kind: 'failed', version: 'v1' })
+  })
 })
 
 describe('a renewed connection leaves alone what did not fail', () => {

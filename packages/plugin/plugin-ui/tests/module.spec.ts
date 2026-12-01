@@ -247,6 +247,30 @@ describe('the loader on the client tree', () => {
     await vi.waitFor(() => expect(drawn()).toEqual(['plugin:notes']))
   })
 
+  it('leaves a plugin whose file could not be fetched as it is when another list comes over the same connection', async () => {
+    let tries = 0
+    const code: Code = {
+      given: {},
+      load: async (_name, _version, path) => {
+        tries += 1
+        throw new Error(`Failed to fetch dynamically imported module: ${path}`)
+      },
+    }
+    const t = await world(ALICE, true, code)
+    const notes = given('notes', 'v1', {
+      point: RENDER_POINT,
+      key: 'notes.draw',
+      module: 'note.js',
+      export: 'note',
+    })
+    t.source.set(ALICE, [notes])
+    await vi.waitFor(() => expect(tries).toBe(1))
+    t.source.set(ALICE, [notes, given('brand', 'v1', colored('red'))])
+    await vi.waitFor(() => expect(t.styles()).toEqual(['plugin:brand']))
+    await new Promise(resolve => setTimeout(resolve, 10))
+    expect(tries).toBe(1)
+  })
+
   it('keeps a plugin that cannot be put from the others: the one that can is loaded', async () => {
     const t = await world()
     t.source.set(ALICE, [

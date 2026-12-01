@@ -148,7 +148,7 @@ export function createLoader(deps: LoaderDeps): Loader {
     },
     renewed() {
       if (stopped) return
-      for (const name of sides.keys()) if (latest.has(name)) move(name, { kind: 'renewed' })
+      for (const name of sides.keys()) move(name, { kind: 'renewed' })
     },
     lost(name, lacks) {
       if (!stopped && latest.has(name)) move(name, { kind: 'lost', lacks })

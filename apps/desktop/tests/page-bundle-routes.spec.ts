@@ -140,6 +140,26 @@ describe('the bridge the main process downloads page bundles through', () => {
     expect(asked).toBe(3)
   })
 
+  it('a part of a file the server cannot give now is asked for again: the page gets the file', async () => {
+    const t = await start()
+    const succeeded = pageBundlesProtocol.operations['read-file'].outcomes.succeeded
+    let asked = 0
+    t.record('page-bundles/v1 read-file', () =>
+      (asked += 1) <= 2
+        ? { kind: 'not-sent' }
+        : written(succeeded, {
+            part: new TextEncoder().encode('<p>'),
+            next: null,
+            bytes: 3,
+            digest: 'x',
+          }),
+    )
+    const answer = await t.get('/bridge/page-bundles/0.2.0/index.html')
+    expect(answer.status).toBe(200)
+    expect(await answer.text()).toBe('<p>')
+    expect(asked).toBe(3)
+  })
+
   it('a version the server does not have is 404; a server that cannot answer is 503', async () => {
     const t = await start()
     const missing = pageBundlesProtocol.operations['read-file'].outcomes['not-found'].write(
