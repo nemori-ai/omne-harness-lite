@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {
+  channelNameSchema,
   eventTypeNameSchema,
   sendIdentitySchema,
   sourceNameSchema,
@@ -8,8 +9,10 @@ import {
   type RecipientRef,
   type Scope,
   type ScopeAdmission,
+  type SourceDeclaration,
+  type SourceLookup,
 } from '@omne-harness/notification-contract'
-import { createSourceRegistry } from '../registries.ts'
+import { createSourceRegistry, type NotificationSources } from '../registries.ts'
 import { createSending } from '../sending.ts'
 import type { NotificationStore, StoreRead } from '../store.ts'
 import { createSubscriptions } from '../subscriptions.ts'
@@ -18,6 +21,7 @@ import { context, fakeAuthority, fakeClock, fakeCreators } from './fakes.ts'
 import { DEFAULTS, type StoreConformanceCase } from './store-conformance.ts'
 
 const SOURCE = sourceNameSchema.parse('demo.rooms')
+const PLAIN = sourceNameSchema.parse('demo.plain')
 const CHANGED = eventTypeNameSchema.parse('room.changed')
 const CLOSED = eventTypeNameSchema.parse('room.closed')
 const ROOM = 'room-1'
@@ -34,7 +38,7 @@ function eventType(name: typeof CHANGED, level: Level): EventTypeDeclaration {
     kind: { kind: 'event' },
     subject: { presence: 'required', hint: 'a room' },
     subscribable: ['person', 'agent'],
-    nameable: [],
+    nameable: ['person', 'agent'],
     defaults: { person: level, agent: level },
     external: false,
   }
@@ -48,51 +52,85 @@ function value<T>(read: StoreRead<T>): T {
 type Admit = (scope: string) => ScopeAdmission | Promise<ScopeAdmission>
 
 /** The domain over one store: a source whose rooms close, the services and what a case reads back. */
-async function rooms(create: () => Promise<NotificationStore>, closing: Level = 'strong') {
+type Options = Readonly<{ closing?: Level; admitTimeoutMs?: number | 'default' }>
+type Lookup = (call: number) => SourceLookup | 'throw' | null
+
+async function rooms(create: () => Promise<NotificationStore>, options: Options = {}) {
   const store = await create()
   const ctx = context()
   const clock = fakeClock()
   const asked: string[] = []
   let admit: Admit = () => 'open'
-  const sources = createSourceRegistry()
-  sources.register({
+  const registry = createSourceRegistry()
+  const declared = (scoped: boolean): SourceDeclaration => ({
     name: SOURCE,
     label: 'Rooms',
-    types: [eventType(CHANGED, 'off'), eventType(CLOSED, closing)],
-    scopes: {
-      closing: CLOSED,
-      async admit(_tenant, scope) {
-        asked.push(scope)
-        return admit(scope)
+    types: [eventType(CHANGED, 'off'), eventType(CLOSED, options.closing ?? 'strong')],
+    ...(scoped && {
+      scopes: {
+        closing: CLOSED,
+        async admit(_tenant: unknown, scope: string) {
+          asked.push(scope)
+          return admit(scope)
+        },
       },
-    },
+    }),
   })
+  let withdraw = registry.register(declared(true))
+  registry.register({ name: PLAIN, label: 'Plain', types: [eventType(CHANGED, 'off')] })
+  let hook: Lookup = () => null
+  let calls = 0
+  const sources: NotificationSources = {
+    lookup(name, tenant) {
+      const hooked = hook((calls += 1))
+      if (hooked === 'throw') throw new Error('the sources cannot be read')
+      return hooked ?? registry.lookup(name, tenant)
+    },
+    list: tenant => registry.list(tenant),
+  }
   const authority = fakeAuthority()
   const limits = { bodyLength: 1000, causalDepth: 3 }
+  const wakes: string[] = []
   const deps = { authority, store, sources, clock, defaults: DEFAULTS }
-  const sending = createSending({ ...deps, limits })
+  const sending = createSending({ ...deps, limits, accepted: tenant => wakes.push(tenant) })
   const creators = fakeCreators()
   const beatRange = { min: 5, max: 1440 }
-  const subscriptions = createSubscriptions({ ...deps, creators, beatRange, admitTimeoutMs: 20 })
-  const identity = (eventId: string) =>
-    sendIdentitySchema.parse({ tenant: 't1', source: SOURCE, eventId })
+  const timeout = options.admitTimeoutMs ?? 20
+  const admitTimeoutMs = timeout === 'default' ? {} : { admitTimeoutMs: timeout }
+  const subscriptions = createSubscriptions({ ...deps, creators, beatRange, ...admitTimeoutMs })
+  const identity = (eventId: string, source = SOURCE) =>
+    sendIdentitySchema.parse({ tenant: 't1', source, eventId })
   const content = (title: string) => ({ title, body: '', locator: null })
   const at = clock.now()
   return {
     store,
     ctx,
+    clock,
     asked,
+    wakes,
     identity,
-    sources,
     sending,
     subscriptions,
     answer(next: Admit) {
       admit = next
     },
-    subscribe: (recipient: RecipientRef, scope: Scope = ON_ROOM, level: Level = 'strong') =>
+    lookups(next: Lookup) {
+      calls = 0
+      hook = next
+    },
+    redeclare(scoped: boolean) {
+      withdraw()
+      withdraw = registry.register(declared(scoped))
+    },
+    subscribe: (
+      recipient: RecipientRef,
+      scope: Scope = ON_ROOM,
+      level: Level = 'strong',
+      source = SOURCE,
+    ) =>
       subscriptions.set(ctx, {
         recipient,
-        source: SOURCE,
+        source,
         type: CHANGED,
         scope,
         level,
@@ -108,9 +146,9 @@ async function rooms(create: () => Promise<NotificationStore>, closing: Level = 
         at,
         content: content(eventId),
       }),
-    send: (eventId: string, subject = ROOM) =>
+    send: (eventId: string, subject = ROOM, source = SOURCE, named: RecipientRef[] = []) =>
       sending.send(ctx, {
-        identity: identity(eventId),
+        identity: identity(eventId, source),
         event: {
           type: CHANGED,
           subject,
@@ -118,7 +156,7 @@ async function rooms(create: () => Promise<NotificationStore>, closing: Level = 
           content: content(eventId),
           replaceKey: null,
           renotify: false,
-          named: [],
+          named,
           origin: null,
         },
       }),
@@ -132,13 +170,20 @@ async function rooms(create: () => Promise<NotificationStore>, closing: Level = 
         entry.marks.supersededBy?.eventId ?? null,
       ])
     },
-    async subscribed(recipient: RecipientRef) {
+    async subscribed(recipient: RecipientRef, withSource = false) {
       const found = value(await store.subscriptions(ctx.tenant, recipient))
-      return found.map(each => [each.type, each.scope, each.level])
+      return found.map(each =>
+        withSource ? [each.source, each.scope] : [each.type, each.scope, each.level],
+      )
     },
-    unit: (eventId: string) =>
+    async view(recipient: RecipientRef, eventId = 'closed-1') {
+      const ref = { recipient, identity: identity(eventId) }
+      const found = value(await store.notification(ctx.tenant, ref))
+      return found && [found.cause, found.external, found.acceptedAt, found.level]
+    },
+    unit: (eventId: string, id = BUILTIN_ID) =>
       store.formStrong(ctx.tenant, {
-        destination: { recipient: PERSON, id: BUILTIN_ID },
+        destination: { recipient: PERSON, id },
         now: at,
         minIntervalMs: 0,
         listLimit: 3,
@@ -177,14 +222,53 @@ const writes: readonly StoreConformanceCase[] = [
         () => 'unavailable',
         () => Promise.reject(new Error('down')),
         () => new Promise<ScopeAdmission>(() => {}),
+        () => 'perhaps' as ScopeAdmission,
       ]
       const outcomes = []
       for (const answer of answers) {
         w.answer(answer)
         outcomes.push(await w.subscribe(A1))
       }
-      assert.deepEqual(outcomes, [UNAVAILABLE, UNAVAILABLE, UNAVAILABLE])
+      assert.deepEqual(outcomes, [UNAVAILABLE, UNAVAILABLE, UNAVAILABLE, UNAVAILABLE])
       assert.deepEqual(await w.subscribed(A1), [])
+    },
+  },
+  {
+    name: 'admission: a source gone or unreadable when it is asked writes nothing',
+    async run(create) {
+      const w = await rooms(create)
+      const outcomes = []
+      for (const second of [{ kind: 'absent' } as const, 'throw' as const]) {
+        w.lookups(call => (call === 2 ? second : null))
+        outcomes.push(await w.subscribe(A1))
+      }
+      assert.deepEqual(
+        [outcomes, w.asked, await w.subscribed(A1)],
+        [[UNAVAILABLE, UNAVAILABLE], [], []],
+      )
+    },
+  },
+  {
+    name: 'admission: a source that declares no scopes is not asked, and a scope it once closed does not block',
+    async run(create) {
+      const w = await rooms(create)
+      await w.close()
+      w.redeclare(false)
+      const plain = await w.subscribe(A1, ON_ROOM, 'strong', PLAIN)
+      const scoped = await w.subscribe(A1)
+      assert.deepEqual([plain.kind, scoped.kind, w.asked], ['done', 'done', []])
+      assert.deepEqual(await w.subscribed(A1, true), [
+        [PLAIN, ON_ROOM],
+        [SOURCE, ON_ROOM],
+      ])
+    },
+  },
+  {
+    name: 'admission: with no timeout configured, an answer that takes a while is waited for',
+    async run(create) {
+      const w = await rooms(create, { admitTimeoutMs: 'default' })
+      w.answer(() => new Promise(resolve => setTimeout(() => resolve('open'), 30)))
+      assert.equal((await w.subscribe(A1)).kind, 'done')
     },
   },
   {
@@ -281,6 +365,97 @@ const removals: readonly StoreConformanceCase[] = [
   },
 ]
 
+const filtered: readonly StoreConformanceCase[] = [
+  {
+    name: 'close replaces only what this scope’s subscriptions of this source brought',
+    async run(create) {
+      const w = await rooms(create)
+      for (const scope of [ON_ROOM, { kind: 'subject', equals: 'room-2' } as const, ALL])
+        await w.subscribe(PERSON, scope)
+      await w.subscribe(PERSON, ON_ROOM, 'strong', PLAIN)
+      await w.send('e1')
+      await w.send('e2', 'room-2')
+      await w.send('e3', 'room-3')
+      await w.send('p1', ROOM, PLAIN)
+      await w.send('e4', ROOM, SOURCE, [PERSON])
+      await w.close()
+      const kept = (id: string, level = 'strong') => [id, level, null]
+      const box = [['e1', 'strong', 'closed-1'], kept('e2'), kept('e3'), kept('p1'), kept('e4')]
+      assert.deepEqual(await w.box(PERSON), [...box, notice()])
+    },
+  },
+  {
+    name: 'close leaves what a unit of either destination held',
+    async run(create) {
+      const w = await rooms(create)
+      const added = await w.store.destination(w.ctx.tenant, {
+        kind: 'add',
+        recipient: PERSON,
+        channel: channelNameSchema.parse('mail'),
+        address: 'p@example.test',
+        minLevel: 'weak',
+        defaults: DEFAULTS,
+      })
+      assert.equal(added.kind, 'committed')
+      await w.subscribe(PERSON)
+      await w.send('e1')
+      const id = (added as Extract<typeof added, { kind: 'committed' }>).value.destination.id
+      assert.equal((await w.unit('e1', id)).kind, 'committed')
+      const held = value(await w.store.attention(w.ctx.tenant, PERSON, [w.identity('e1')], 0))
+      await w.close()
+      assert.deepEqual(
+        [held.lastUnitAt, await w.box(PERSON)],
+        [[w.clock.now()], [['e1', 'strong', null], notice()]],
+      )
+    },
+  },
+  {
+    name: 'prune leaves the subscriptions of another source on the same scope',
+    async run(create) {
+      const w = await rooms(create)
+      await w.subscribe(A1)
+      await w.subscribe(A1, ON_ROOM, 'strong', PLAIN)
+      assert.deepEqual(await w.prune(A1), done(null))
+      assert.deepEqual(await w.subscribed(A1, true), [[PLAIN, ON_ROOM]])
+    },
+  },
+  {
+    name: 'the notice is a strong one of the scope, not external, pushed, waking the delivery; a late writer is recorded too',
+    async run(create) {
+      const w = await rooms(create)
+      await w.subscribe(PERSON)
+      await w.close()
+      await w.close()
+      const pushed = value(
+        await w.store.pendingStrong(
+          w.ctx.tenant,
+          { recipient: PERSON, id: BUILTIN_ID },
+          w.clock.now(),
+        ),
+      )
+      const cause = { kind: 'subscription', scope: ON_ROOM, note: null }
+      const closedAt = w.clock.now()
+      w.clock.advance(60_000)
+      assert.deepEqual(await w.subscribe(A2), SCOPE_CLOSED)
+      const late = await w.view(A2)
+      const beats = value(await w.store.delivery(w.ctx.tenant, w.clock.now())).beats
+      assert.deepEqual(
+        [pushed.map(entry => entry.identity.eventId), w.wakes, await w.view(PERSON), late],
+        [
+          ['closed-1'],
+          ['t1'],
+          [cause, false, closedAt, 'strong'],
+          [cause, false, w.clock.now(), 'strong'],
+        ],
+      )
+      assert.deepEqual(
+        beats.map(each => each.recipient),
+        [PERSON, A2],
+      )
+    },
+  },
+]
+
 /** Closing, and the ordinary events that arrive around it. */
 const closings: readonly StoreConformanceCase[] = [
   {
@@ -335,7 +510,7 @@ const closings: readonly StoreConformanceCase[] = [
   {
     name: 'a closing type that defaults to off still owes a weak notice',
     async run(create) {
-      const w = await rooms(create, 'off')
+      const w = await rooms(create, { closing: 'off' })
       await w.subscribe(A1)
       await w.close()
       assert.deepEqual(await w.box(A1), [['closed-1', 'weak', null]])
@@ -354,8 +529,6 @@ const closings: readonly StoreConformanceCase[] = [
     name: 'close is refused for an identity in use, another tenant and a source that closes no scopes',
     async run(create) {
       const w = await rooms(create)
-      const plain = sourceNameSchema.parse('demo.plain')
-      w.sources.register({ name: plain, label: 'Plain', types: [eventType(CLOSED, 'strong')] })
       await w.send('e1')
       const closing = (tenant: string, source: string) => ({
         identity: { tenant, source, eventId: 'closed-1' },
@@ -365,7 +538,7 @@ const closings: readonly StoreConformanceCase[] = [
       })
       const used = await w.close('e1')
       const other = await w.sending.closeScope(w.ctx, closing('t2', SOURCE))
-      const unclosable = await w.sending.closeScope(w.ctx, closing('t1', plain))
+      const unclosable = await w.sending.closeScope(w.ctx, closing('t1', PLAIN))
       const refused = (reason: string) => ({ kind: 'refused', reason })
       const reasons = ['conflict', 'not-permitted', 'not-closable'].map(refused)
       assert.deepEqual([used, other, unclosable], reasons)
@@ -378,5 +551,6 @@ const closings: readonly StoreConformanceCase[] = [
 export const scopeConformanceCases: readonly StoreConformanceCase[] = [
   ...writes,
   ...removals,
+  ...filtered,
   ...closings,
 ]
