@@ -116,9 +116,8 @@ export class BlockReads implements BlockReadsHolder {
     this.#reading.set(at, flight)
     void Promise.all(runs.map(run => source.runsOf(tenant, session, run))).then(answers => {
       if (this.#reading.get(at) !== flight) return
-      if (!answers.includes(null)) {
-        const read = answers.flatMap(answer => answer ?? [])
-        this.#known.set(at, merged(this.#known.get(at), read, point.revision))
+      if (answers.every(answer => answer !== null)) {
+        this.#known.set(at, merged(this.#known.get(at), answers.flat(), point.revision))
         this.#bump()
       }
       this.#reading.delete(at)
@@ -129,7 +128,6 @@ export class BlockReads implements BlockReadsHolder {
 
   #forget(): void {
     this.#known.clear()
-    this.#latest.clear()
     this.#reading.clear()
     this.#bump()
   }
