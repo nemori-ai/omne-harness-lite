@@ -4,11 +4,14 @@ import {
   createScheduleQueryApplication,
   type ScheduleManagementDependencies,
   type SchedulePredictionDependencies,
+  type ReadResult,
   type ScheduleQueryDependencies,
 } from '@omne-harness/schedule'
 import type {
   ScheduleCommands,
+  ScheduleId,
   ScheduleJobs,
+  ScheduleOwner,
   ScheduleQueries,
 } from '@omne-harness/schedule-contract'
 import { createScheduleCalculationWorker } from './calculation-worker/index.ts'
@@ -43,6 +46,8 @@ export type ScheduleLocalApplication = Readonly<{
   round?: () => Promise<unknown>
   /** Reading, cancelling and directly starting Jobs; absent without dispatch. */
   jobs?: ScheduleJobs
+  /** The schedules of an owner, not ended, whose new session selects this DRB. */
+  intending(owner: ScheduleOwner, drb: string): Promise<ReadResult<readonly ScheduleId[]>>
   close(): Promise<void>
 }>
 
@@ -92,7 +97,7 @@ export async function createScheduleLocalApplication(
           })
     const managed = dispatcher === undefined ? commands : waking(commands, dispatcher.wake)
     return {
-      ...bindLifetime(managed, queries, dispose, jobs),
+      ...bindLifetime(managed, queries, dispose, jobs, backend.intending),
       ...(dispatcher === undefined ? {} : { round: dispatcher.round }),
     }
   } catch (error) {
@@ -126,6 +131,7 @@ function bindLifetime(
   queries: ScheduleQueries,
   dispose: () => Promise<void>,
   jobs: ScheduleJobs | undefined,
+  intending: ScheduleLocalApplication['intending'],
 ): ScheduleLocalApplication {
   const lifetime = new ScheduleLocalLifetime()
   const rejected = () => ({ kind: 'rejected' as const, error: stoppedError() })
@@ -166,6 +172,11 @@ function bindLifetime(
               lifetime.run(() => jobs.ofExecution(context, input), failed),
           },
         }),
+    intending: (owner, drb) =>
+      lifetime.run(
+        () => intending(owner, drb),
+        () => ({ kind: 'unavailable' as const, error: stoppedError() }),
+      ),
     close: () => lifetime.close(dispose),
   }
 }

@@ -5,7 +5,7 @@ import { canonical, equal, json, ownerMatches } from './encoding.ts'
 import { bindingSchema, HANDLER, PROTOCOL, recordSchema, revisionSchema } from './schema.ts'
 import { readRequestSchema, type PageRequest, type RepositoryRequest } from './read-schema.ts'
 import { cursorKey, nextCursor, pageRelation, visibleRelation } from './pagination.ts'
-import { liveSubscriptions, readRecord } from './records.ts'
+import { intendingIds, liveSubscriptions, readRecord } from './records.ts'
 import { readPending } from './dispatch-read.ts'
 import { dispatchJobOf } from './dispatch-jobs.ts'
 import { shownRecord } from './dispatch-standing.ts'
@@ -116,7 +116,7 @@ function read(input: RepositoryRequest, port: ReadPort) {
       ? readHistoryRequest(port, input)
       : { kind: 'absent' }
   const owner =
-    input.kind === 'schedule' || input.kind === 'subscribed'
+    input.kind === 'schedule' || input.kind === 'subscribed' || input.kind === 'intending'
       ? input.owner
       : input.kind === 'operation'
         ? input.recovery.owner
@@ -131,6 +131,8 @@ function read(input: RepositoryRequest, port: ReadPort) {
     }
     case 'subscribed':
       return { kind: 'ok', value: liveSubscriptions(port, input.owner, input.feature) }
+    case 'intending':
+      return { kind: 'ok', value: intendingIds(port, input.owner, input.drb) }
     case 'get':
       return get(input, port)
     case 'list':
