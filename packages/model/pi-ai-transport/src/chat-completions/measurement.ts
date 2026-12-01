@@ -1,6 +1,7 @@
 import { sorted } from './json.ts'
 import { createHash } from 'node:crypto'
-import { isSealedJson, writeJsonText, type JsonValue } from '@omne-harness/json-text'
+import { isSealedJson, writeJsonText, type JsonEntry, type JsonValue } from '@omne-harness/json-text'
+import { digestText, type DigestPiece, type DigestState } from '@omne-harness/prefix-digest'
 import type {
   Adoption,
   BudgetCheck,
@@ -41,6 +42,28 @@ export function calibratedMethod(
     : Object.freeze({ ...meter, name: `${meter.name}+${suffixes.join('+')}` })
 }
 
+const TOKEN_INPUT = '\u0000omne-token-input\u0000'
+const COMMA: DigestPiece = Object.freeze({ key: Object.freeze({}), text: () => ',' })
+const progress = new WeakMap<object, DigestState>()
+const escapedUnits = new WeakMap<JsonValue, string>()
+
+const escaped = (text: string): string => JSON.stringify(text).slice(1, -1)
+
+function escapedUnit(unit: JsonValue): string {
+  const known = escapedUnits.get(unit)
+  if (known !== undefined) return known
+  const made = escaped(writeJsonText(unit))
+  if (isSealedJson(unit)) escapedUnits.set(unit, made)
+  return made
+}
+
+function entriesText(entries: readonly JsonEntry[]): string {
+  return writeJsonText({ kind: 'object', entries }).slice(1, -1)
+}
+
+// The digest is of the facts as one JSON text, the token input written into it as a string. Its
+// messages are sealed units a later input repeats, so a later digest goes on from where this one
+// ended.
 export function calibratedDigest(
   input: Readonly<{
     measure: MeterFacts
@@ -48,7 +71,7 @@ export function calibratedDigest(
   }>,
 ): string {
   const { measure, calibration } = input
-  const fixed = {
+  const fixedWith = (tokenInput: string) => ({
     profile: measure.profile,
     supplier: measure.supplier,
     context: measure.context,
@@ -56,13 +79,39 @@ export function calibratedDigest(
     parameters: measure.parameters,
     representation: {
       adoption: measure.representation.adoption,
-      tokenInput: writeJsonText(sorted(measure.representation.tokenInput)),
+      tokenInput,
       media: measure.representation.media,
     },
     calibration:
       calibration.anchor === null && calibration.outputs.length === 0 ? undefined : calibration,
-  }
-  return createHash('sha256').update(JSON.stringify(fixed)).digest('hex')
+  })
+  const tokenInput = sorted(measure.representation.tokenInput)
+  const entries = tokenInput.kind === 'object' ? tokenInput.entries : []
+  const at = entries.findIndex(entry => entry.key === 'messages')
+  const messages = entries[at]?.value
+  const outer = JSON.stringify(fixedWith(TOKEN_INPUT))
+  const mark = JSON.stringify(TOKEN_INPUT)
+  const where = outer.indexOf(mark)
+  if (messages?.kind !== 'array' || where === -1 || outer.includes(mark, where + 1))
+    return createHash('sha256')
+      .update(JSON.stringify(fixedWith(writeJsonText(tokenInput))))
+      .digest('hex')
+  const before = entries.slice(0, at)
+  const after = entries.slice(at + 1)
+  const head = `${outer.slice(0, where)}"${escaped(
+    `{${before.length === 0 ? '' : `${entriesText(before)},`}"messages":[`,
+  )}`
+  const pieces = messages.items.flatMap((unit, index): DigestPiece[] => {
+    const piece = { key: isSealedJson(unit) ? unit : {}, text: () => escapedUnit(unit) }
+    return index === 0 ? [piece] : [COMMA, piece]
+  })
+  const tail = `${escaped(`]${after.length === 0 ? '' : `,${entriesText(after)}`}}`)}"${outer.slice(
+    where + mark.length,
+  )}`
+  const first = pieces[0]?.key
+  const done = digestText({ head, pieces, tail }, 'hex', first === undefined ? null : (progress.get(first) ?? null))
+  if (first !== undefined) progress.set(first, done.state)
+  return done.digest
 }
 
 export function unitExtras(

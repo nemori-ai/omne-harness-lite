@@ -17,7 +17,7 @@ import type { CheckedConfig, CheckedRoute } from './config.ts'
 import { startExchange, type ExchangeRefusal, type HttpExchange } from './http.ts'
 import { endedBeforeSend, factsOfSend, noFacts } from './fact-stream.ts'
 import { retryBeforeRequestSent } from './retry.ts'
-import { digestOf, serializeBody } from './payload.ts'
+import { bodyDigest, serializeBody } from './payload.ts'
 import type { PiRequestSend } from './send.ts'
 import type { SendEnd } from './termination.ts'
 
@@ -57,7 +57,7 @@ export async function materialize(
     const receipt: MaterializationReceipt = Object.freeze({
       supplier: supplier.adoption,
       representation: send.representation,
-      payloadDigest: digestOf(body),
+      payloadDigest: bodyDigest(encoded.ok.body, body),
       ...(media.ok.length === 0
         ? {}
         : {

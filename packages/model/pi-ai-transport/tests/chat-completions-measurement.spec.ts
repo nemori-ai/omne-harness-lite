@@ -1,5 +1,5 @@
-import { createHash } from 'node:crypto'
-import { describe, expect, it } from 'vitest'
+import { createHash, Hash } from 'node:crypto'
+import { describe, expect, it, vi } from 'vitest'
 import { writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import type {
   ModelCountingBasis,
@@ -31,6 +31,9 @@ import {
 } from './support/chat-record.ts'
 import { componentAdoption, countingBasis, createGatewayMeter } from '../src/family-kit/index.ts'
 import { recordAdoption } from '../src/index.ts'
+import { sorted as sortedJson } from '../src/chat-completions/json.ts'
+import { chatRepresentation } from '../src/family-kit/index.ts'
+import { freezeThrough } from '../src/frozen.ts'
 
 const METER = adoption('meter')
 const OUTPUT_GROUP = 'family-output-group-estimated/1'
@@ -704,5 +707,70 @@ describe('createCalibratedMeter', () => {
         amounts.add(JSON.stringify(inputAmount(expected)))
       }
     expect(amounts.size).toBe(4)
+  })
+})
+
+describe('the digest of a growing token input', () => {
+  const shape = { instructionRole: 'system', imageDetail: 'auto', files: false }
+  const turnOf = (at: number) =>
+    freezeThrough({
+      role: at % 2 === 1 ? 'assistant' : 'user',
+      message: `m${at}`,
+      blocks: [{ kind: 'text', text: `say "${at}" é😀 `.repeat(40) }],
+      replay: { kind: 'none' },
+    })
+  const turns = Array.from({ length: 80 }, (_, at) => turnOf(at))
+  const measured = (count: number): MeasureInput => ({
+    ...measure,
+    representation: {
+      ...measure.representation,
+      ...chatRepresentation(
+        {
+          instruction: [{ kind: 'text', text: 'rules' }],
+          turns: turns.slice(0, count),
+          tools: [],
+          toolChoice: 'auto',
+          applied: [],
+        } as never,
+        shape,
+      ),
+    },
+  })
+  const reference = (input: MeasureInput, calibration: MeterCalibration) => {
+    const sortedText = writeJsonText(sortedJson(input.representation.tokenInput))
+    const fixed = {
+      profile: input.profile,
+      supplier: input.supplier,
+      context: input.context,
+      limits: input.limits,
+      parameters: input.parameters,
+      representation: {
+        adoption: input.representation.adoption,
+        tokenInput: sortedText,
+        media: input.representation.media,
+      },
+      calibration:
+        calibration.anchor === null && calibration.outputs.length === 0 ? undefined : calibration,
+    }
+    return createHash('sha256').update(JSON.stringify(fixed)).digest('hex')
+  }
+
+  it('is the digest of the whole input, at every length and calibration', () => {
+    for (const count of [0, 1, 2, 40, 79, 80])
+      for (const calibration of [NO_CALIBRATION, anchored('100')]) {
+        const input = measured(count)
+        expect(calibratedDigest({ measure: input, calibration })).toBe(reference(input, calibration))
+      }
+  })
+
+  it('hashes a longer input from where the shorter one ended', () => {
+    calibratedDigest({ measure: measured(79), calibration: NO_CALIBRATION })
+    const longer = measured(80)
+    const update = vi.spyOn(Hash.prototype, 'update')
+    const digest = calibratedDigest({ measure: longer, calibration: NO_CALIBRATION })
+    const hashed = update.mock.calls.reduce((sum, [text]) => sum + String(text).length, 0)
+    update.mockRestore()
+    expect(digest).toBe(reference(longer, NO_CALIBRATION))
+    expect(hashed).toBeLessThan(writeJsonText(longer.representation.tokenInput).length / 10)
   })
 })

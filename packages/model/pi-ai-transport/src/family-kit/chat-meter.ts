@@ -84,6 +84,21 @@ function turnJson(turn: ProjectedTurn, shape: ChatRepresentation): JsonValue {
   return obj({ role: str(turn.role), content: arr(parts), ...replayJson(turn) })
 }
 
+const instructions = new Map<string, JsonValue>()
+const KEPT_INSTRUCTIONS = 8
+
+// The instruction is the same text request after request, so its unit is the same unit.
+function instructionUnit(role: string, texts: readonly string[]): JsonValue {
+  const key = JSON.stringify([role, ...texts])
+  const known = instructions.get(key)
+  if (known !== undefined) return known
+  const content = texts.map(text => obj({ type: str('text'), text: str(text) }))
+  const made = sealJson(obj({ role: str(role), content: arr(content) }))
+  if (instructions.size >= KEPT_INSTRUCTIONS) instructions.clear()
+  instructions.set(key, made)
+  return made
+}
+
 const turnUnits = new WeakMap<ProjectedTurn, Readonly<{ shape: string; json: JsonValue }>>()
 
 // A turn frozen all the way down is the same turn in every later request, so its unit is written once.
@@ -101,18 +116,9 @@ export function chatRepresentation(
   view: ProjectedRequest,
   shape: ChatRepresentation,
 ): Readonly<{ tokenInput: JsonValue; units: MeterUnits }> {
-  const instruction = view.instruction.flatMap(block =>
-    block.kind === 'text' ? [obj({ type: str('text'), text: str(block.text) })] : [],
-  )
+  const texts = view.instruction.flatMap(block => (block.kind === 'text' ? [block.text] : []))
   const leading: readonly Readonly<{ json: JsonValue; message: null }>[] =
-    instruction.length === 0
-      ? []
-      : [
-          {
-            json: obj({ role: str(shape.instructionRole), content: arr(instruction) }),
-            message: null,
-          },
-        ]
+    texts.length === 0 ? [] : [{ json: instructionUnit(shape.instructionRole, texts), message: null }]
   const units = [
     ...leading,
     ...view.turns.map(turn => ({ json: turnUnit(turn, shape), message: turn.message })),

@@ -1,0 +1,51 @@
+import { Hash } from 'node:crypto'
+import { sealJson, type JsonValue } from '@omne-harness/json-text'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { list, object, text } from '../src/chat-completions/json.ts'
+import { bodyDigest, digestOf, serializeBody } from '../src/payload.ts'
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
+const item = (at: number): JsonValue =>
+  sealJson(object({ type: text('message'), role: text('user'), content: text(`say "${at}" é😀 `.repeat(30)) }))
+const items = Array.from({ length: 60 }, (_, at) => item(at))
+const bodyOf = (count: number, sealed = true): JsonValue => {
+  const made = object({
+    model: text('m'),
+    instructions: text('be brief'),
+    input: list(items.slice(0, count)),
+    tools: list([object({ name: text('look') })]),
+  })
+  return sealed ? sealJson(made) : made
+}
+
+describe('the bytes and digest of a body', () => {
+  it('are the bytes of its text and their digest, sealed or not, at every length', () => {
+    for (const count of [0, 1, 2, 30, 60])
+      for (const sealed of [true, false]) {
+        const body = bodyOf(count, sealed)
+        const bytes = serializeBody(body)
+        expect(bodyDigest(body, bytes)).toBe(digestOf(bytes))
+      }
+  })
+
+  it('writes a sealed body once', () => {
+    const body = bodyOf(10)
+    expect(serializeBody(body)).toBe(serializeBody(body))
+  })
+
+  it('hashes a longer body from where the shorter one ended', () => {
+    const shorter = bodyOf(59)
+    bodyDigest(shorter, serializeBody(shorter))
+    const longer = bodyOf(60)
+    const bytes = serializeBody(longer)
+    const update = vi.spyOn(Hash.prototype, 'update')
+    const digest = bodyDigest(longer, bytes)
+    const hashed = update.mock.calls.reduce((sum, [part]) => sum + String(part).length, 0)
+    update.mockRestore()
+    expect(digest).toBe(digestOf(bytes))
+    expect(hashed).toBeLessThan(bytes.byteLength / 10)
+  })
+})
