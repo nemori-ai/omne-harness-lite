@@ -8,9 +8,11 @@ import type {
   InternalErrorReply,
   WithdrawnReply,
   WorkerEnv,
+  WorkerEnvelope,
   WorkerEvent,
   WorkerRequest,
 } from './protocol.ts'
+import { workerTally } from './statements.ts'
 
 const port = parentPort
 if (port === null) throw new Error('writer.ts must run in a Worker')
@@ -34,8 +36,16 @@ const inbox: Queued[] = []
 let notify: (() => void) | null = null
 let pumping = false
 
+const tally = env.statementReadings ? workerTally() : null
+
 const post = (id: number, reply: unknown): void => {
-  port.postMessage({ id, generation: env.generation, reply })
+  const statements = tally?.drain() ?? []
+  port.postMessage({
+    id,
+    generation: env.generation,
+    reply,
+    ...(statements.length === 0 ? {} : { statements }),
+  } satisfies WorkerEnvelope)
 }
 
 function internalError(error: unknown): InternalErrorReply {

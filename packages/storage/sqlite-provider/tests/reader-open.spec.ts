@@ -14,7 +14,13 @@ afterEach(async () => {
 })
 
 async function openReader(file: string): Promise<ReaderReply> {
-  const env: ReaderEnv = { file, domain: 'domain-a', lockWaitMs: 1000, generation: 1 }
+  const env: ReaderEnv = {
+    file,
+    domain: 'domain-a',
+    lockWaitMs: 1000,
+    generation: 1,
+    statementReadings: false,
+  }
   const worker = new Worker(new URL('../src/worker/reader.ts', import.meta.url), {
     workerData: env,
   })

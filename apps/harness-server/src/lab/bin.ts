@@ -39,6 +39,7 @@ import {
   storageLine,
   type ReadingsSource,
   entryKindsLine,
+  withStatementReadings,
 } from './readings.ts'
 
 const USAGE =
@@ -148,7 +149,10 @@ function withLabRows(inputs: ServeInputs, examiner: string | undefined): ServeIn
   const lab = examiner === undefined ? always : [...always, LAB_EXAMINER_ROW]
   return {
     ...inputs,
-    distribution: { ...distribution, rows: [...(distribution.rows ?? []), ...lab] },
+    distribution: {
+      ...distribution,
+      rows: [...withStatementReadings(distribution.rows ?? []), ...lab],
+    },
   }
 }
 

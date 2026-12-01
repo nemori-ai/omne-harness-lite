@@ -17,6 +17,18 @@ export const labVisibility: Visibility = new Map([
   [LAB_READINGS_ROW.id as RowId, [storageHostKey as ServiceName]],
 ])
 
+const STORAGE_ROW = 'storage'
+
+/** The lab has its storage count statements; every other row of the distribution stays as it is. */
+export function withStatementReadings(rows: readonly unknown[]): unknown[] {
+  return rows.map(row => {
+    if (typeof row !== 'object' || row === null || !('id' in row) || row.id !== STORAGE_ROW)
+      return row
+    const config = 'config' in row && typeof row.config === 'object' ? row.config : null
+    return { ...row, config: { ...config, statementReadings: true } }
+  })
+}
+
 /** What the storage of this run counted so far; null while the tree has no storage host. */
 export type ReadingsSource = { read: (() => StorageReadings) | null }
 

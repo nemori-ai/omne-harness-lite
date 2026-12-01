@@ -45,6 +45,7 @@ export type SqliteStorageConfig = Readonly<{
   walReadPauseBytes: number
   walWriteStopBytes: number
   closeDeadlineMs: number
+  statementReadings?: boolean
 }>
 
 export type ConfigProblem = Readonly<{ field: string; rule: string }>
@@ -53,7 +54,7 @@ export type ConfigJudgement =
   | Readonly<{ kind: 'valid'; config: SqliteStorageConfig }>
   | Readonly<{ kind: 'invalid'; problems: readonly ConfigProblem[] }>
 
-type NumericField = Exclude<keyof SqliteStorageConfig, 'storageRoot'>
+type NumericField = Exclude<keyof SqliteStorageConfig, 'storageRoot' | 'statementReadings'>
 
 const NUMERIC_FIELDS: readonly NumericField[] = [
   'admissionQueueLimit',
@@ -183,6 +184,9 @@ export function validateConfig(input: unknown): ConfigJudgement {
   const root = input['storageRoot']
   if (typeof root !== 'string' || root === '' || !isAbsolute(root))
     problems.push({ field: 'storageRoot', rule: 'must be an absolute path' })
+  const counting = input['statementReadings']
+  if (counting !== undefined && typeof counting !== 'boolean')
+    problems.push({ field: 'statementReadings', rule: 'must be a boolean when given' })
   const bad = new Set<string>()
   for (const field of NUMERIC_FIELDS) {
     if (integerOk(input[field], field)) continue

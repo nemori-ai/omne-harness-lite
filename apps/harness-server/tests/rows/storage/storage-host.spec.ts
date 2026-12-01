@@ -240,7 +240,7 @@ describe('the readings of the host', () => {
           bytes: 900,
         },
       ],
-      participants: [{ domain: 'session', participant: 'session', committed: 2 }],
+      participants: [{ domain: 'session', participant: 'session', committed: 2, bytes: 800 }],
       queries: [{ domain: 'session', answered: 1, unknown: 0 }],
       syncs: [{ domain: 'session', synced: 4, failed: 0 }],
     }

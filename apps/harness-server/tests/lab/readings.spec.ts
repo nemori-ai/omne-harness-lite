@@ -5,8 +5,10 @@ import {
   entryKindsLine,
   stepLine,
   storageLine,
+  withStatementReadings,
   type ReadingsSource,
 } from '../../src/lab/readings.ts'
+import { readFileSync } from 'node:fs'
 
 const COUNTED: StorageReadings = {
   reads: [{ domain: 'session', handler: 'read-history', read: 2, unavailable: 0, cancelled: 0 }],
@@ -74,5 +76,28 @@ describe('the entry kinds the lab tells', () => {
       expect.arrayContaining(['message.user', 'run.terminal', 'message.compaction']),
     )
     expect(kinds.length).toBeGreaterThan(50)
+  })
+})
+
+describe('the lab tells its storage to count statements', () => {
+  it('turns the switch on in the storage row of the release distribution and leaves every other row alone', () => {
+    const release = JSON.parse(
+      readFileSync(new URL('../../config/serve.distribution.json', import.meta.url), 'utf8'),
+    ) as { rows: readonly { id: string; config?: object }[] }
+    const rows = withStatementReadings(release.rows) as typeof release.rows
+    const storage = rows.find(row => row.id === 'storage')
+    const before = release.rows.find(row => row.id === 'storage')
+    expect(storage?.config).toEqual({ ...before?.config, statementReadings: true })
+    expect(rows.filter(row => row.id !== 'storage')).toEqual(
+      release.rows.filter(row => row.id !== 'storage'),
+    )
+    expect(before?.config).not.toHaveProperty('statementReadings')
+  })
+
+  it('gives a storage row without a config one with only the switch', () => {
+    expect(withStatementReadings([{ id: 'storage', plugin: 'storageRow' }, 'other'])).toEqual([
+      { id: 'storage', plugin: 'storageRow', config: { statementReadings: true } },
+      'other',
+    ])
   })
 })

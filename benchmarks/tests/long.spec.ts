@@ -86,10 +86,24 @@ describe('the gates of a long session', () => {
       )
     expect(stateOf(more('commits', 2), 'commits of a step')).toBe('fail')
     expect(stateOf(more('reads', 10), 'reads of a step')).toBe('fail')
-    expect(stateOf(more('commitBytes', 10_000), 'commit bytes beyond the request of a step')).toBe(
-      'fail',
-    )
+    expect(stateOf(more('commitBytes', 10_000), 'commit bytes of a step')).toBe('fail')
     expect(stateOf(more('commits', 0), 'commits of a step')).toBe('pass')
+  })
+
+  it('held strictly, fail the commit bytes of a step that rise with the stretch, however fast its request rises', () => {
+    const judged = (by: number) =>
+      longJudged(
+        trajectory(
+          steps(stretch => ({
+            commitBytes: step(1, 1).commitBytes + by * stretch,
+            requestBytes: step(1, 1).requestBytes + 1_000_000 * stretch,
+          })),
+        ),
+        TIER,
+        STRICT,
+      )
+    expect(stateOf(judged(10_000), 'commit bytes of a step')).toBe('fail')
+    expect(stateOf(judged(0), 'commit bytes of a step')).toBe('pass')
   })
 
   it('held coarsely, as the tiers of the repository are, let a rise of a tenth for each doubling stand and fail one of a fifth', () => {

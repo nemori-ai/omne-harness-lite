@@ -5,6 +5,7 @@ import type {
   SqlMaterialCatalog,
   StorageScope,
 } from '@omne-harness/sql-contract'
+import type { StatementDelta } from './statements.ts'
 
 export type WorkerEnv = Readonly<{
   file: string
@@ -29,6 +30,7 @@ export type WorkerEnv = Readonly<{
   groupMaxResponseReservationBytes: number
   groupMaxExecutionSliceMs: number
   generation: number
+  statementReadings: boolean
 }>
 
 export type WithdrawnReply = Readonly<{ kind: 'withdrawn' }>
@@ -93,6 +95,11 @@ export type QueryReply =
 
 export type InternalErrorReply = Readonly<{ kind: 'internal_error'; diagnostic: string }>
 
-export type WorkerEnvelope = Readonly<{ id: number; generation: number; reply: unknown }>
+export type WorkerEnvelope = Readonly<{
+  id: number
+  generation: number
+  reply: unknown
+  statements?: readonly StatementDelta[]
+}>
 
 export type WorkerEvent = Readonly<{ event: 'wal'; generation: number; state: WalState }>
