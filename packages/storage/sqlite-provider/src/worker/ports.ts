@@ -6,6 +6,7 @@ import {
 } from 'node:sqlite'
 import type { QueryRows, SqlCell, SqlValue } from '@omne-harness/sql-contract/worker'
 import { DataError, isDataError } from './errors.ts'
+import type { StatementTally } from './statements.ts'
 
 export const BASE_FUNCTIONS: ReadonlySet<string> = new Set([
   'abs',
@@ -160,6 +161,7 @@ export class RowLimitError extends Error {}
 export type GatewayOptions = Readonly<{
   maxRows?: number
   policy?: string
+  counted?: Readonly<{ tally: StatementTally; owner: string }>
 }>
 
 export const readPolicy = (readTables: readonly string[]): string =>
@@ -235,9 +237,11 @@ export class SqlGateway {
   private readonly maxRows: number
   private readonly statements: Map<string, Compiled> | null
   private readonly decide: Decision
+  private readonly counted: NonNullable<GatewayOptions['counted']> | null
 
   constructor(db: DatabaseSync, decide: Decision, options: GatewayOptions = {}) {
     this.db = db
+    this.counted = options.counted ?? null
     this.maxRows = options.maxRows ?? Number.POSITIVE_INFINITY
     if (options.policy === undefined) this.statements = null
     else {
@@ -271,22 +275,16 @@ export class SqlGateway {
     try {
       const bound = params.map(bind)
       const statement = this.compiled(sql)
-      const columns = statement.columns().map(column => column.name)
-      if (columns.length > 0) {
-        return {
-          columns,
-          rows: this.collect(statement, bound),
-          changes: 0n,
-          lastInsertRowid: null,
-        }
-      }
-      const result = statement.run(...bound)
-      return {
-        columns: [],
-        rows: [],
-        changes: BigInt(result.changes),
-        lastInsertRowid: this.sawInsert ? BigInt(result.lastInsertRowid) : null,
-      }
+      const { counted } = this
+      if (counted === null) return this.answer(statement, bound)
+      return counted.tally.measure(
+        this.db,
+        counted.owner,
+        sql,
+        statement,
+        () => this.answer(statement, bound),
+        answered => ({ rows: answered.rows.length, changes: Number(answered.changes) }),
+      )
     } catch (error) {
       this.open = false
       if (error instanceof RowLimitError) throw error
@@ -295,6 +293,19 @@ export class SqlGateway {
         else this.environmentFailure = error
       }
       throw error
+    }
+  }
+
+  private answer(statement: StatementSync, bound: readonly ReturnType<typeof bind>[]): QueryRows {
+    const columns = statement.columns().map(column => column.name)
+    if (columns.length > 0)
+      return { columns, rows: this.collect(statement, bound), changes: 0n, lastInsertRowid: null }
+    const result = statement.run(...bound)
+    return {
+      columns: [],
+      rows: [],
+      changes: BigInt(result.changes),
+      lastInsertRowid: this.sawInsert ? BigInt(result.lastInsertRowid) : null,
     }
   }
 

@@ -571,7 +571,9 @@ const line = (
         bytes: committed * 100,
       },
     ],
-    participants: [{ domain: 'tenant/org_a/acc_b', participant: 'session', committed }],
+    participants: [
+      { domain: 'tenant/org_a/acc_b', participant: 'session', committed, bytes: committed * 90 },
+    ],
     queries: [],
   },
 })
@@ -635,6 +637,49 @@ describe('the steps of a trajectory', () => {
 
   it('leave out a step whose next request never came', () => {
     expect(stepsOf(lines.slice(0, 4), places)).toHaveLength(2)
+  })
+
+  it('carry the bytes each participant wrote in the step', () => {
+    const [first, second] = stepsOf(lines, places)
+    expect(first?.byParticipantBytes).toEqual({ 'tenant-1/session': 180 })
+    expect(second?.byParticipantBytes).toEqual({ 'tenant-1/session': 270 })
+  })
+
+  it('carry the cost of each statement the step ran when the storage counted statements, and nothing when it did not', () => {
+    const sql = 'SELECT 1 FROM sl_entry WHERE tenant = ?'
+    const counted = (from: StepLine, executed: number): StepLine => ({
+      ...from,
+      storage: {
+        ...from.storage,
+        statements: [
+          {
+            domain: 'tenant/org_a/acc_b',
+            owner: 'session',
+            sql,
+            executed,
+            micros: executed * 40,
+            rows: executed,
+            changes: 0,
+            fullscanSteps: 0,
+            vmSteps: executed * 12,
+            plan: ['SEARCH sl_entry USING PRIMARY KEY (tenant=?)'],
+          },
+        ],
+      },
+    })
+    const withStatements = [counted(lines[0]!, 3), counted(lines[1]!, 3), counted(lines[2]!, 10)]
+    const [first, second] = stepsOf(withStatements, places)
+    expect(first?.byStatement).toEqual({})
+    expect(second?.byStatement).toEqual({
+      [`tenant-1/session/${sql}`]: {
+        executed: 7,
+        micros: 280,
+        rows: 7,
+        fullscanSteps: 0,
+        vmSteps: 84,
+      },
+    })
+    expect(stepsOf(lines, places)[0]).not.toHaveProperty('byStatement')
   })
 })
 

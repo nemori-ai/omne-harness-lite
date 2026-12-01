@@ -17,7 +17,16 @@ import type { RoundShape } from './script.ts'
 import { ROOT } from './setting.ts'
 import { shapeOf } from './shape.ts'
 import { heldOf, stretchOf, STRICT, tierOf } from './suites/long.ts'
-import { COMMITS, GATEWAY, OWN_BYTES, OWN_TIME, READS, rungsOf, WALL } from './suites/scale.ts'
+import {
+  COMMIT_BYTES,
+  COMMITS,
+  GATEWAY,
+  OWN_BYTES,
+  OWN_TIME,
+  READS,
+  rungsOf,
+  WALL,
+} from './suites/scale.ts'
 import { runRounds, type Step } from './trajectory.ts'
 
 const USAGE = `Usage: replay <command>
@@ -210,7 +219,7 @@ async function placeOf(data: string | undefined, state: string, states: string):
   return data
 }
 
-const QUANTITIES = [COMMITS, READS, OWN_BYTES, WALL, GATEWAY, OWN_TIME]
+const QUANTITIES = [COMMITS, READS, COMMIT_BYTES, OWN_BYTES, WALL, GATEWAY, OWN_TIME]
 
 function scalesOf(steps: readonly Step[]): readonly number[] {
   const last = Math.max(...steps.map(stretchOf))

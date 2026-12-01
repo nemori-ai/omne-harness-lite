@@ -33,6 +33,16 @@ export type Step = Readonly<{
   syncs?: number
   byHandler: Readonly<Record<string, number>>
   byParticipant: Readonly<Record<string, number>>
+  byParticipantBytes?: Readonly<Record<string, number>>
+  byStatement?: Readonly<Record<string, StatementCost>>
+}>
+
+export type StatementCost = Readonly<{
+  executed: number
+  micros: number
+  rows: number
+  fullscanSteps: number
+  vmSteps: number
 }>
 
 export type Opening = Readonly<{
@@ -90,6 +100,8 @@ type Flat = Readonly<{
   syncs: number
   handlers: Readonly<Record<string, number>>
   participants: Readonly<Record<string, number>>
+  participantBytes: Readonly<Record<string, number>> | null
+  statements: ReadonlyMap<string, StatementCost> | null
 }>
 
 function flat(readings: Readings, names: ReadonlyMap<string, string>): Flat {
@@ -97,9 +109,32 @@ function flat(readings: Readings, names: ReadonlyMap<string, string>): Flat {
   const handlers: Record<string, number> = {}
   for (const item of readings.reads) handlers[`${named(item.domain)}/${item.handler}`] = item.read
   const participants: Record<string, number> = {}
-  for (const item of readings.participants)
+  const participantBytes: Record<string, number> = {}
+  for (const item of readings.participants) {
     participants[`${named(item.domain)}/${item.participant}`] = item.committed
+    if (item.bytes !== undefined)
+      participantBytes[`${named(item.domain)}/${item.participant}`] = item.bytes
+  }
+  const statements =
+    readings.statements === undefined
+      ? null
+      : new Map(
+          readings.statements.map(item => [
+            `${named(item.domain)}/${item.owner}/${item.sql}`,
+            {
+              executed: item.executed,
+              micros: item.micros,
+              rows: item.rows,
+              fullscanSteps: item.fullscanSteps,
+              vmSteps: item.vmSteps,
+            },
+          ]),
+        )
   return {
+    participantBytes: readings.participants.some(item => item.bytes !== undefined)
+      ? participantBytes
+      : null,
+    statements,
     reads: readings.reads.reduce((sum, item) => sum + item.read, 0),
     commits: readings.commits.reduce((sum, item) => sum + item.committed, 0),
     bytes: readings.commits.reduce((sum, item) => sum + item.bytes, 0),
@@ -117,6 +152,35 @@ function gained(before: Readonly<Record<string, number>>, after: Readonly<Record
   }
   return out
 }
+
+const ZERO: StatementCost = { executed: 0, micros: 0, rows: 0, fullscanSteps: 0, vmSteps: 0 }
+
+function statementsGained(
+  before: ReadonlyMap<string, StatementCost> | null,
+  after: ReadonlyMap<string, StatementCost>,
+): Record<string, StatementCost> {
+  const out: Record<string, StatementCost> = {}
+  for (const key of [...after.keys()].sort()) {
+    const b = after.get(key) ?? ZERO
+    const a = before?.get(key) ?? ZERO
+    if (b.executed === a.executed) continue
+    out[key] = {
+      executed: b.executed - a.executed,
+      micros: b.micros - a.micros,
+      rows: b.rows - a.rows,
+      fullscanSteps: b.fullscanSteps - a.fullscanSteps,
+      vmSteps: b.vmSteps - a.vmSteps,
+    }
+  }
+  return out
+}
+
+const costsOf = (a: Flat, b: Flat): Pick<Step, 'byParticipantBytes' | 'byStatement'> => ({
+  ...(b.participantBytes === null
+    ? {}
+    : { byParticipantBytes: gained(a.participantBytes ?? {}, b.participantBytes) }),
+  ...(b.statements === null ? {} : { byStatement: statementsGained(a.statements, b.statements) }),
+})
 
 type Open = Readonly<{ line: StepLine; place: Place; others: number; before: number }>
 
@@ -164,6 +228,7 @@ export function stepsOf(lines: readonly StepLine[], placing: Placing, othersBefo
         syncs: b.syncs - a.syncs,
         byHandler: gained(a.handlers, b.handlers),
         byParticipant: gained(a.participants, b.participants),
+        ...costsOf(a, b),
       })
     }
     open = { line, place, others: 0, before: others }

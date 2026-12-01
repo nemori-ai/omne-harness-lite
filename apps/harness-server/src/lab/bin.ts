@@ -39,6 +39,7 @@ import {
   storageLine,
   type ReadingsSource,
   entryKindsLine,
+  withStatementReadings,
 } from './readings.ts'
 
 const USAGE =
@@ -143,11 +144,12 @@ function withTrigger(inputs: ServeInputs, percent: string | undefined): ServeInp
 
 /** The release distribution and, after its rows, the rows only the lab assembly has. */
 function withLabRows(inputs: ServeInputs, examiner: string | undefined): ServeInputs {
-  const distribution = inputs.distribution as { rows?: readonly unknown[] }
+  const counted = withStatementReadings(inputs)
+  const distribution = counted.distribution as { rows?: readonly unknown[] }
   const always = [LAB_PROGRAMS_ROW, LAB_READINGS_ROW]
   const lab = examiner === undefined ? always : [...always, LAB_EXAMINER_ROW]
   return {
-    ...inputs,
+    ...counted,
     distribution: { ...distribution, rows: [...(distribution.rows ?? []), ...lab] },
   }
 }

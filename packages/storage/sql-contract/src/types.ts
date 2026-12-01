@@ -380,6 +380,21 @@ export type StorageParticipantCount = Readonly<{
   domain: string
   participant: string
   committed: number
+  bytes?: number
+}>
+
+/** Only a provider told to count statements gives these; `plan` is the plan SQLite chose the first time it saw the text. */
+export type StorageStatementCount = Readonly<{
+  domain: string
+  owner: string
+  sql: string
+  executed: number
+  micros: number
+  rows: number
+  changes: number
+  fullscanSteps: number
+  vmSteps: number
+  plan: readonly string[]
 }>
 
 export type StorageQueryCount = Readonly<{ domain: string; answered: number; unknown: number }>
@@ -393,6 +408,7 @@ export type StorageReadings = Readonly<{
   participants: readonly StorageParticipantCount[]
   queries: readonly StorageQueryCount[]
   syncs: readonly StorageSyncCount[]
+  statements?: readonly StorageStatementCount[]
 }>
 
 export type StorageSyncResult =

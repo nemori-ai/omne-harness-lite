@@ -78,6 +78,7 @@ export async function createSqliteStorage(
           retireIdle: () => core.readers.retireIdle(),
           slotFreed: () => core.readers.slotFreed(),
         },
+        statements: (domain, deltas) => core.readings.statements(domain, deltas),
       }),
     input.syncLog ?? syncLog,
   )

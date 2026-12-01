@@ -29,26 +29,34 @@ function rowOf(
 const blockOf = (target: FocusTarget): ScrollLogicalPosition =>
   'entry' in target ? 'center' : 'start'
 
-// Shows what was asked for once the history of its session is on the page: scrolls its row into
-// view and gives the row's key, so that it can be marked. The ask is taken, not kept.
+export type FurtherBack = Readonly<{ further: boolean; load: (() => void) | null }>
+
+// Shows what was asked for once its row is on the page (reading further back toward it while there is
+// more), scrolls it into view and gives its key to mark. The ask is taken once shown or the start is reached.
 export function useShownEntry(
   session: string,
   scroller: RefObject<HTMLElement | null>,
   rows: readonly string[],
   loaded: boolean,
   startOf: (run: string) => string | null,
+  back: FurtherBack = { further: false, load: null },
 ): string | null {
   const focus = useContext(EntryFocusContext)
   const target = useSyncExternalStore(focus?.subscribe ?? NEVER, focus?.read ?? NOTHING)
   const [found, setFound] = useState<string | null>(null)
+  const { further, load } = back
   useEffect(() => {
     if (focus === null || target === null || target.session !== session || !loaded) return
     const row = rowOf(target, rows, startOf)
+    if (row === null && further) {
+      load?.()
+      return
+    }
     focus.set(null)
     setFound(row)
     if (row === null) return
     const node = scroller.current?.querySelector(`[data-entry="${row}"]`)
     node?.scrollIntoView({ block: blockOf(target) })
-  }, [focus, target, session, loaded, rows, scroller, startOf])
+  }, [focus, target, session, loaded, rows, scroller, startOf, further, load])
   return found
 }

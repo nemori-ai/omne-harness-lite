@@ -44,21 +44,23 @@ function commitFrames(storageRoot: string, domain: string): number {
 
 describe('the tally of the readings', () => {
   const outcome = (kind: string, recalled = false) => ({ kind, recalled }) as never
+  const by = (...participants: string[]) =>
+    participants.map(participant => ({ participant, bytes: 4 }))
 
   it('puts each outcome of a commit in its own column, and bytes and participants only under what was committed', () => {
     const readings = new Readings()
-    readings.commit('d', ['p'], 10, outcome('committed'))
-    readings.commit('d', ['p'], 10, outcome('committed', true))
-    readings.commit('d', ['p'], 10, outcome('rolled_back'))
-    readings.commit('d', ['p'], 10, outcome('rolled_back', true))
-    readings.commit('d', ['p'], 10, outcome('unknown'))
-    readings.commit('d', ['p'], 10, outcome('unknown'))
-    readings.commit('d', ['p'], 10, outcome('unknown'))
-    readings.commit('d', ['p'], 10, outcome('identity_conflict'))
-    readings.commit('d', ['p'], 10, outcome('identity_conflict'))
-    readings.commit('d', ['p'], 10, outcome('identity_conflict'))
-    readings.commit('d', ['p'], 10, outcome('identity_conflict'))
-    readings.commit('d', ['p'], 10, outcome('rejected_before_accept'))
+    readings.commit('d', by('p'), 10, outcome('committed'))
+    readings.commit('d', by('p'), 10, outcome('committed', true))
+    readings.commit('d', by('p'), 10, outcome('rolled_back'))
+    readings.commit('d', by('p'), 10, outcome('rolled_back', true))
+    readings.commit('d', by('p'), 10, outcome('unknown'))
+    readings.commit('d', by('p'), 10, outcome('unknown'))
+    readings.commit('d', by('p'), 10, outcome('unknown'))
+    readings.commit('d', by('p'), 10, outcome('identity_conflict'))
+    readings.commit('d', by('p'), 10, outcome('identity_conflict'))
+    readings.commit('d', by('p'), 10, outcome('identity_conflict'))
+    readings.commit('d', by('p'), 10, outcome('identity_conflict'))
+    readings.commit('d', by('p'), 10, outcome('rejected_before_accept'))
     expect(readings.snapshot()).toEqual({
       reads: [],
       commits: [
@@ -73,9 +75,74 @@ describe('the tally of the readings', () => {
           bytes: 10,
         },
       ],
-      participants: [{ domain: 'd', participant: 'p', committed: 1 }],
+      participants: [{ domain: 'd', participant: 'p', committed: 1, bytes: 4 }],
       queries: [],
     })
+  })
+
+  it('adds the bytes of each command under its participant, only for what was committed', () => {
+    const readings = new Readings()
+    const commands = [
+      { participant: 'p', bytes: 30 },
+      { participant: 'q', bytes: 7 },
+    ]
+    readings.commit('d', commands, 40, outcome('committed'))
+    readings.commit('d', commands, 40, outcome('committed'))
+    readings.commit('d', commands, 40, outcome('rolled_back'))
+    expect(readings.snapshot().participants).toEqual([
+      { domain: 'd', participant: 'p', committed: 2, bytes: 60 },
+      { domain: 'd', participant: 'q', committed: 2, bytes: 14 },
+    ])
+  })
+
+  it('has no statements until a worker sent some, then sums them by domain, owner and text and keeps the first plan', () => {
+    const readings = new Readings()
+    expect(readings.snapshot()).not.toHaveProperty('statements')
+    const delta = (owner: string, sql: string, plan: readonly string[] | null) => ({
+      owner,
+      sql,
+      executed: 2,
+      micros: 30,
+      rows: 3,
+      changes: 1,
+      fullscanSteps: 5,
+      vmSteps: 40,
+      plan,
+    })
+    readings.statements('d', [
+      delta('p', 'select 1', ['SCAN t']),
+      delta('h', 'select 2', ['SEARCH t']),
+    ])
+    readings.statements('d', [delta('p', 'select 1', null)])
+    readings.statements('a', [delta('p', 'select 1', ['SEARCH u'])])
+    readings.statements('d', [delta('q', 'select 3', null)])
+    expect(readings.snapshot().statements?.find(each => each.sql === 'select 3')?.plan).toEqual([])
+    readings.statements('d', [delta('q', 'select 3', ['SEARCH v'])])
+    readings.statements('d', [delta('q', 'select 3', ['SCAN v'])])
+    expect(readings.snapshot().statements).toEqual([
+      { domain: 'a', ...delta('p', 'select 1', ['SEARCH u']) },
+      { domain: 'd', ...delta('h', 'select 2', ['SEARCH t']) },
+      {
+        domain: 'd',
+        ...delta('p', 'select 1', ['SCAN t']),
+        executed: 4,
+        micros: 60,
+        rows: 6,
+        changes: 2,
+        fullscanSteps: 10,
+        vmSteps: 80,
+      },
+      {
+        domain: 'd',
+        ...delta('q', 'select 3', ['SEARCH v']),
+        executed: 6,
+        micros: 90,
+        rows: 9,
+        changes: 3,
+        fullscanSteps: 15,
+        vmSteps: 120,
+      },
+    ])
   })
 
   it('counts a query whose answer is not known apart from one that was answered', () => {
@@ -91,7 +158,7 @@ describe('the tally of the readings', () => {
     for (const domain of ['m', 'z', 'a']) {
       readings.read(domain, 'page', 'read')
       readings.read('m', `handler-${domain}`, 'read')
-      readings.commit(domain, [`by-${domain}`, 'audit'], 1, outcome('committed'))
+      readings.commit(domain, by(`by-${domain}`, 'audit'), 1, outcome('committed'))
       readings.query(domain, 'unknown')
     }
     const { reads, commits, participants, queries } = readings.snapshot()
@@ -182,9 +249,40 @@ describe('the readings a provider keeps of its own reads, commits and queries', 
     ])
     expect(commits[0]?.bytes).toBeGreaterThan(0)
     expect(participants).toEqual([
-      { domain: DOMAIN, participant: 'auditor', committed: 1 },
-      { domain: DOMAIN, participant: 'ledger', committed: 1 },
+      { domain: DOMAIN, participant: 'auditor', committed: 1, bytes: expect.any(Number) },
+      { domain: DOMAIN, participant: 'ledger', committed: 1, bytes: expect.any(Number) },
     ])
+    const each = participants.map(item => item.bytes ?? 0)
+    expect(each.every(bytes => bytes > 0)).toBe(true)
+    expect(each.reduce((sum, bytes) => sum + bytes, 0)).toBeLessThan(commits[0]?.bytes ?? 0)
+  })
+
+  it('counts no statements when it was not told to', async () => {
+    const { storage, control } = await readyProvider(workspace, built, {}, 1)
+    await storage.commit(commitOf(built, 'one'))
+    await storage.read(readRequest('page'))
+    expect(control.readings()).not.toHaveProperty('statements')
+  })
+
+  it('told to count statements, counts each under the participant or read handler that ran it, with its plan', async () => {
+    const { storage, control } = await readyProvider(workspace, built, { statementReadings: true })
+    await storage.commit(commitOf(built, 'one'))
+    await storage.commit(commitOf(built, 'two'))
+    await storage.read(readRequest('page'))
+    const statements = control.readings().statements ?? []
+    const owners = new Set(statements.map(item => item.owner))
+    expect([...owners].sort()).toEqual(['auditor', 'ledger', 'page'])
+    for (const item of statements) {
+      expect(item.domain).toBe(DOMAIN)
+      expect(item.executed).toBeGreaterThan(0)
+      expect(item.vmSteps).toBeGreaterThan(0)
+      if (/^\s*select/i.test(item.sql)) expect(item.plan.length).toBeGreaterThan(0)
+    }
+    expect(statements.some(item => /^\s*select/i.test(item.sql))).toBe(true)
+    const read = statements.filter(item => item.owner === 'page')
+    expect(read.reduce((sum, item) => sum + item.changes, 0)).toBe(0)
+    const written = statements.filter(item => item.owner !== 'page')
+    expect(written.some(item => item.executed >= 2)).toBe(true)
   })
 
   it('counts the same operation sent again as recalled, not as a second commit', async () => {
