@@ -12,6 +12,7 @@ import {
   fixedRequest,
   imageBlock,
   message,
+  pictureBlock,
   resultBlock,
   stateBlock,
   supplierOf,
@@ -47,12 +48,18 @@ const REASONING: ItemEntry = {
 }
 
 function assistant(next: () => number, id: string, calls: readonly string[]): unknown {
-  const named = calls.map((call, at) => callBlock(`c${at}`, call, at % 2 === 1 ? 'read.file' : 'look'))
+  const named = calls.map((call, at) =>
+    callBlock(`c${at}`, call, at % 2 === 1 ? 'read.file' : 'look'),
+  )
   if (next() < 0.5) return message(id, 'assistant', [textBlock('t', `answer ${id}`), ...named])
   const entries: ItemEntry[] = [
     REASONING,
     { type: 'message', id: `msg_${id}`, parts: 1, phase: 'commentary' },
-    ...calls.map((call, at): ItemEntry => ({ type: 'function_call', id: `fc_${id}_${at}`, callId: call })),
+    ...calls.map((call, at): ItemEntry => ({
+      type: 'function_call',
+      id: `fc_${id}_${at}`,
+      callId: call,
+    })),
   ]
   const blocks = [thinkingBlock('k', `plan ${id}`), textBlock('t', `answer ${id}`), ...named]
   return message(id, 'assistant', [...blocks, stateBlock('s', sealItems(entries))], {
@@ -66,13 +73,19 @@ function conversation(next: () => number, length: number): unknown[] {
   const id = (): string => `m${(count += 1)}`
   while (out.length < length) {
     const roll = next()
-    if (roll < 0.3) out.push(message(id(), 'user', [textBlock('b1', `ask ${count}`)]))
+    if (roll < 0.2) out.push(message(id(), 'user', [textBlock('b1', `ask ${count}`)]))
+    else if (roll < 0.25)
+      out.push(message(id(), 'user', [pictureBlock('p1'), textBlock('b2', 'see')]))
+    else if (roll < 0.3) out.push(message(id(), 'user', [textBlock('b1', 'hidden', false)]))
+    else if (roll < 0.35) out.push(message(id(), 'tool_internal', [textBlock('b1', 'internal')]))
     else if (roll < 0.4) out.push(message(id(), 'system_reminder', [textBlock('b1', `n${count}`)]))
     else {
       const calls = Array.from({ length: Math.floor(next() * 3) }, (_, at) => `call-${count}-${at}`)
       out.push(assistant(next, id(), calls))
       for (const call of calls) {
-        const pictures = Array.from({ length: Math.floor(next() * 3) }, (_, at) => imageBlock(`i${at}`))
+        const pictures = Array.from({ length: Math.floor(next() * 3) }, (_, at) =>
+          at === 1 ? pictureBlock(`i${at}`) : imageBlock(`i${at}`),
+        )
         out.push(message(id(), 'tool', [resultBlock('r', call), textBlock('o', call), ...pictures]))
       }
     }
@@ -117,10 +130,13 @@ describe('the projection of a history, message by message', () => {
           system: [textBlock('s', 'be brief')],
         })
         const assistants = request.messages.filter(each => each.role === 'assistant')
-        for (const resent of [new Set<string>(), new Set(assistants.slice(0, 1).map(each => each.id))]) {
-          const now = projectResponses(inputOf(request, resent))
-          const then = referenceProjection(inputOf(request, resent))
-          expect(plain(now)).toEqual(plain(then))
+        for (const resent of [
+          new Set<string>(),
+          new Set(assistants.slice(0, 1).map(each => each.id)),
+        ]) {
+          const [newInput, oldInput] = [inputOf(request, resent), inputOf(request, resent)]
+          expect(plain(projectResponses(newInput))).toEqual(plain(referenceProjection(oldInput)))
+          expect(plain(newInput.media)).toEqual(plain(oldInput.media))
         }
       }
     }

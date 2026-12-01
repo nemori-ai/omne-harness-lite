@@ -67,6 +67,9 @@ describe('a sealed value', () => {
     expect(Object.isFrozen(value)).toBe(true)
     expect(Object.isFrozen(inner)).toBe(true)
     expect(Object.isFrozen(inner?.value)).toBe(true)
+    expect(value.kind === 'object' && Object.isFrozen(value.entries)).toBe(true)
+    const list = inner?.value
+    expect(list?.kind === 'array' && Object.isFrozen(list.items)).toBe(true)
     expect(isSealedJson(obj())).toBe(false)
   })
 

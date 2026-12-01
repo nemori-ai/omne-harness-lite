@@ -38,6 +38,14 @@ describe('the bytes and digest of a body', () => {
       }
   })
 
+  it('is the digest of its bytes when the list is its only member', () => {
+    for (const count of [1, 2, 30]) {
+      const body = sealJson(object({ input: list(items.slice(0, count)) }))
+      const bytes = serializeBody(body)
+      expect(bodyDigest(body, bytes)).toBe(digestOf(bytes))
+    }
+  })
+
   it('writes an unsealed body anew, so a change in it shows', () => {
     const entries = [{ key: 'model', value: text('m') }]
     const body: JsonValue = { kind: 'object', entries }

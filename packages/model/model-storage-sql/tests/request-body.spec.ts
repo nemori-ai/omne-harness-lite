@@ -218,6 +218,61 @@ describe('cutting a request at its messages', () => {
     expect(requestChunks(request as never, 1024)).toEqual(packed(request as never, 1024))
   })
 
+  it('cuts a run of messages again when its chunk size, its place or its members change', () => {
+    const big = (id: string, at: number) => said(id, String.fromCharCode(97 + at).repeat(1500))
+    const [x1, x2, x3, lead, other] = [said('x1', 'one'), said('x2', 'two'), said('x3', 'six')]
+      .concat([big('lead', 1), big('other', 2)])
+      .map(each => each as object)
+    const withSystem = (messages: readonly unknown[]) =>
+      ({ ...over(messages), system: [{ text: 'h'.repeat(5000) }] }) as never as LlmModelRequest
+    const cases: readonly [readonly unknown[], number][] = [
+      ...[600, 700, 800].flatMap((bytes): [readonly unknown[], number][] => [
+        [[x1, x2, lead], bytes],
+        [[x1, x3, lead], bytes],
+        [[x1, x2, x3, lead], bytes],
+      ]),
+      [[lead, other, x1], 1024],
+      [[lead, other, x1], 1280],
+      [[other, lead, x1], 1280],
+    ]
+    for (const [messages, bytes] of cases) {
+      const request = withSystem(messages)
+      expect(requestChunks(request, bytes)).toEqual(packed(request, bytes))
+    }
+  })
+
+  it('writes a message that was not judged anew, so a change in it shows', () => {
+    const plain = { id: `msg_${'p'.padEnd(22, '0')}`, role: 'user', blocks: [] as unknown[] }
+    const [judged, after] = [said('j', 'judged'), said('k', 'k'.repeat(1500))]
+    const request = () => ({
+      ...over([judged, plain, after]),
+      system: [{ text: 'h'.repeat(5000) }],
+    })
+    requestChunks(request() as never, 1024)
+    plain.blocks.push({
+      kind: 'text',
+      id: 'b',
+      visibility: { toHuman: true, toModel: true },
+      text: 'later',
+    })
+    expect(requestChunks(request() as never, 1024).join('')).toBe(JSON.stringify(request()))
+  })
+
+  it('cuts a request whose own text holds an empty string or the mark it splits at', () => {
+    for (const text of ['', '\u0000omne-request-messages\u0000'])
+      for (const bytes of [64, 1024]) {
+        const request = {
+          ...over(conversation(5, 4)),
+          system: [{ text }],
+        } as never as LlmModelRequest
+        const chunks = requestChunks(request, bytes)
+        expect(chunks.join('')).toBe(JSON.stringify(request))
+        expect(chunks).toEqual(
+          text === '' ? packed(request, bytes) : chunksOf(JSON.stringify(request), bytes),
+        )
+      }
+  })
+
   it('cuts a request without messages as one text', () => {
     const request = { kind: 'decisions', question: 'q'.repeat(3000) } as never
     expect(requestChunks(request, 1024)).toEqual(chunksOf(JSON.stringify(request), 1024))

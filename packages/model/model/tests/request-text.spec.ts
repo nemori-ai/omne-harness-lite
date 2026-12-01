@@ -79,6 +79,11 @@ it('hashes a longer judged request from where the shorter one ended, to the same
   const hashed = update.mock.calls.reduce((sum, [text]) => sum + String(text).length, 0)
   update.mockRestore()
   expect(digested).toBe(modelRequestDigest(structuredClone(longer)))
+  const split = vi.spyOn(Object, 'keys')
+  const other = unbox(judgeFixedModelRequest({ ...request, messages: history.slice(1) } as never))
+  canonical(other)
+  modelRequestDigest(other)
+  expect(split.mock.calls.filter(([of]) => of === other)).toHaveLength(1)
   expect(hashed).toBeLessThan(canonical(longer).length / 10)
 })
 

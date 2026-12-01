@@ -1,6 +1,6 @@
 import { createHash, Hash } from 'node:crypto'
 import { describe, expect, it, vi } from 'vitest'
-import { writeJsonText, type JsonValue } from '@omne-harness/json-text'
+import { sealJson, writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import type {
   ModelCountingBasis,
   ModelInputMeter,
@@ -268,6 +268,29 @@ describe('createCalibratedMeter', () => {
   })
   const inputAmount = (result: Awaited<ReturnType<ModelInputMeter['measure']>>) =>
     'ok' in result ? result.ok.checks[0]?.measurement.amount : result.failure
+
+  it('measures a sealed token input as it measures the same input unsealed', async () => {
+    const unit = (text: string): JsonValue => ({
+      kind: 'object',
+      entries: [{ key: 'text', value: { kind: 'string', value: text } }],
+    })
+    const input = (): JsonValue => ({
+      kind: 'object',
+      entries: [
+        { key: 'messages', value: { kind: 'array', items: [unit('one')] } },
+        { key: 'tools', value: { kind: 'array', items: [] } },
+      ],
+    })
+    const meter = createCalibratedMeter(rules())
+    const at = (tokenInput: JsonValue) => ({
+      ...metered,
+      representation: { ...metered.representation, tokenInput },
+    })
+    for (const calibration of [NO_CALIBRATION, anchored('100')])
+      expect(await meter.measureCalibrated(at(sealJson(input())), calibration)).toEqual(
+        await meter.measureCalibrated(at(input()), calibration),
+      )
+  })
 
   it('refuses another supplier, another representation and another schema; measures a request whose media are pending and defers them', async () => {
     const meter = createCalibratedMeter(rules())
@@ -801,6 +824,8 @@ describe('the units a token input keeps', () => {
     { instructionRole: 'system', imageDetail: 'low', files: true },
     { instructionRole: 'developer', imageDetail: null, files: false },
     { instructionRole: 'system', imageDetail: 'auto', files: false },
+    { instructionRole: 'system', imageDetail: 'low', files: false },
+    { instructionRole: 'system', imageDetail: null, files: false },
   ]
 
   it('are the units a fresh representation writes, for every shape and instruction', () => {
@@ -818,5 +843,16 @@ describe('the units a token input keeps', () => {
           content: [{ type: 'text', text: instruction }],
         })
       }
+  })
+
+  it('writes a turn that is not frozen anew, so a change in it shows', () => {
+    const shape = shapes[0] ?? { instructionRole: 'system', imageDetail: null, files: false }
+    const [turn] = turnsOf()
+    if (turn === undefined) throw new Error('fixture turn')
+    chatRepresentation(view([turn], 'rules'), shape)
+    turn.blocks[0] = { kind: 'text', text: 'changed' }
+    expect(writeJsonText(chatRepresentation(view([turn], 'rules'), shape).tokenInput)).toContain(
+      'changed',
+    )
   })
 })
