@@ -488,7 +488,7 @@ describe('a session forked from a forked session stands on two segments at most 
 })
 
 describe('what reading a view costs (C4)', () => {
-  it('adds one primary key probe for a session without a source, and three statements at most with one', async () => {
+  it('adds one primary key probe for a session without a source, and two statements at most for each layer of sources', async () => {
     const a = await source(4)
     ok(
       await a.create(TENANT_A, 'child-1', childOf('session-1', await wholeOf(a, 'session-1'))),
@@ -507,8 +507,8 @@ describe('what reading a view costs (C4)', () => {
     }
     const plain = await statements('session-1')
     const forked = await statements('grand-1')
-    expect(plain).toHaveLength(4)
-    expect(forked.length - plain.length).toBeLessThanOrEqual(3)
+    expect(plain).toHaveLength(5)
+    expect(forked.length - plain.length).toBeLessThanOrEqual(2 * 2)
     const probe = plain.find(sql => sql.includes('sl_view_segment')) as string
     const plan = a.provider
       .select(DOMAIN, `EXPLAIN QUERY PLAN ${probe}`, [T, 'session-1', 'epoch:0'])

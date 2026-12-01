@@ -183,6 +183,7 @@ export type SqliteStorage = Readonly<{
   storage: SqlStorage
   calls: StorageCall[]
   readSql: string[]
+  readRows: { sql: string; rows: number }[]
   participantReads: { sql: string; rows: number }[]
   participantWrites: { sql: string; text: number }[]
   domains(): readonly string[]
@@ -245,6 +246,7 @@ export function createSqliteStorage(): SqliteStorage {
   const domains = new Map<string, Domain>()
   const calls: StorageCall[] = []
   const readSql: string[] = []
+  const readRows: { sql: string; rows: number }[] = []
   const participantReads: { sql: string; rows: number }[] = []
   const participantWrites: { sql: string; text: number }[] = []
   let failing: string | null = null
@@ -457,7 +459,9 @@ export function createSqliteStorage(): SqliteStorage {
           readSql.push(sql)
           if (!/^\s*SELECT/i.test(sql)) throw new Error('a read handler ran a write')
           if (!/\blimit\b/i.test(sql)) throw new Error('a read statement has no LIMIT')
-          return rowsOf(domain.db, sql, params)
+          const result = rowsOf(domain.db, sql, params)
+          readRows.push({ sql, rows: result.rows.length })
+          return result
         },
       })
       return Promise.resolve(
@@ -471,6 +475,7 @@ export function createSqliteStorage(): SqliteStorage {
     storage,
     calls,
     readSql,
+    readRows,
     participantReads,
     participantWrites,
     domains: () => [...domains.keys()],
