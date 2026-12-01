@@ -92,7 +92,6 @@ const stillPlanned = (preview: Preview, until: number | undefined): Preview =>
         upcoming: preview.upcoming.filter(item => Date.parse(encodeInstant(item.at)) > until),
       }
 
-/** At most as many times as the schedule still takes Jobs: the earliest ones. */
 const stillTaken = (preview: Preview): Preview =>
   preview.remainingJobs === undefined || preview.remainingJobs === null
     ? preview

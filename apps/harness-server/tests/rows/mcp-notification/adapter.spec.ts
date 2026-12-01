@@ -243,7 +243,7 @@ describe('the endpoints of a tenant as sources', () => {
     expect(adapter.troubles(T)).toEqual([
       {
         ...item,
-        title: 'live 的「incident.created」断了：对端终止了订阅（refused）',
+        title: 'live 的「incident.created」断了：对端拒绝了这条订阅',
         since: '2026-12-01T00:00:01.000Z',
       },
     ])

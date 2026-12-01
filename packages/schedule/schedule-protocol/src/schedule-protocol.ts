@@ -299,7 +299,6 @@ export const scheduleProtocol = defineProtocol({
           object({
             upcoming: { rule: array(upcoming) },
             complete: { rule: boolean },
-            /** How many more Jobs the schedule takes; null when it has no limit. */
             remainingJobs: { rule: nullable(count), optional: true, since: 3 },
           }),
         ),

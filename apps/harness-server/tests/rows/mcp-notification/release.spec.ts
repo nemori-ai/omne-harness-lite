@@ -231,7 +231,7 @@ describe('an MCP endpoint that offers events, as a source of notification on the
               {
                 type: 'omne.source-down',
                 subject: 'incident.created',
-                title: 'live 的「incident.created」断了：对端终止了订阅（refused）',
+                title: 'live 的「incident.created」断了：对端拒绝了这条订阅',
                 level: 'strong',
               },
             ])

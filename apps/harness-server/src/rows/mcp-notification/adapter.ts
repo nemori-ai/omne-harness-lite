@@ -352,8 +352,15 @@ export function createMcpNotificationAdapter(
   }
 }
 
+const ENDED: Readonly<Record<string, string>> = {
+  refused: '对端拒绝了这条订阅',
+  'type-gone': '对端不再有这一类事件',
+  'schema-changed': '这一类事件的形状变了',
+  unavailable: '这个接入点现在不能用',
+}
+
 function whyDown(kind: Kind): string {
   if (!kind.mine || kind.state === null) return '订不上'
   if (kind.state === 'waiting') return '在等连接'
-  return `对端终止了订阅${kind.reason === null ? '' : `（${kind.reason}）`}`
+  return ENDED[kind.reason ?? ''] ?? '对端终止了订阅'
 }
