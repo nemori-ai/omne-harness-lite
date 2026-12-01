@@ -386,6 +386,7 @@ function readHandlers(
         body: {
           upcoming: previewed.value.candidates.map(upcomingOf),
           complete: previewed.value.complete,
+          remainingJobs: previewed.value.remainingJobs,
         },
       }
     },

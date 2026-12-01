@@ -365,6 +365,56 @@ it('E6c a time that has happened is not drawn as planned, whichever of the two r
   expect(times.textContent).toContain('12-31 17:00')
 })
 
+/** The times asked for and drawn as planned, with the given room left on the schedule. */
+async function plannedWith(remaining: object): Promise<(string | null)[]> {
+  const shown = createFakeClient<Client>(OPERATIONS)
+  render(<SchedulePage client={shown.client} tenant={TENANT} />)
+  await answer(await shown.next('list-schedules'), {
+    outcome: 'succeeded',
+    body: { items: [MONTHLY], next: null },
+  })
+  fireEvent.click(screen.getByRole('button', { name: /^月报提醒/ }))
+  await answer(await shown.next('read-schedule'), { outcome: 'succeeded', body: DETAIL })
+  const days = ['01', '02', '03', '04', '05']
+  await answer(await shown.next('preview'), {
+    outcome: 'succeeded',
+    body: {
+      upcoming: days.map(day => planned(`2026-12-${day}T09:00:00Z`, `2026-12-${day}T17:00:00`)),
+      complete: true,
+      ...remaining,
+    },
+  })
+  await answer(await shown.next('list-jobs'), {
+    outcome: 'succeeded',
+    body: { items: [], next: null },
+  })
+  const list = screen.queryByRole('list', { name: '时间表' })
+  return list === null ? [] : [...list.children].map(child => child.textContent)
+}
+
+it('E6d a schedule that takes 4 Jobs and has taken 2 draws only the 2 earliest of 5 times; with no limit all 5', async () => {
+  expect(await plannedWith({ remainingJobs: 2 })).toEqual([
+    '2026-12-01 17:00计划中',
+    '2026-12-02 17:00计划中',
+  ])
+  cleanup()
+  const all = [
+    '2026-12-01 17:00计划中',
+    '2026-12-02 17:00计划中',
+    '2026-12-03 17:00计划中',
+    '2026-12-04 17:00计划中',
+    '2026-12-05 17:00计划中',
+  ]
+  expect(await plannedWith({ remainingJobs: null })).toEqual(all)
+  cleanup()
+  expect(await plannedWith({})).toEqual(all)
+})
+
+it('E6e a schedule that takes no more Jobs draws no planned time and says there is none', async () => {
+  expect(await plannedWith({ remainingJobs: 0 })).toEqual([])
+  expect(screen.getByText('没有接下来的时间。')).toBeTruthy()
+})
+
 it('E6 a frame of observe-jobs reads the runs and the record again, behind what is shown', async () => {
   const fake = createFakeClient<Client>(OPERATIONS)
   let push: (() => void) | undefined
