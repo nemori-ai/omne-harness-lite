@@ -6,7 +6,7 @@ import type {
 } from '@omne-harness/session-contract'
 import type { JsonValue, RecordedReply } from '@omne-harness/sql-contract'
 import { decodeValue, isCount } from './codec.ts'
-import type { WorkFold } from './work-cache.ts'
+import type { CarriedIndex, WorkCarried, WorkFold } from './work-cache.ts'
 
 export const SESSION_PARTICIPANT = 'session'
 export const EXECUTION_RECORD_PARTICIPANT = 'execution-record'
@@ -40,12 +40,38 @@ export function recordOf(
   return isJsonRecord(value) ? value : null
 }
 
+function carriedIndexOf(value: JsonValue | undefined): CarriedIndex | null | undefined {
+  if (value === undefined) return undefined
+  const index = recordOf(value)
+  if (index === null || index['value'] === undefined || typeof index['attempts'] !== 'string')
+    return null
+  return { value: index['value'], attempts: index['attempts'] }
+}
+
+function carriedOf(value: JsonValue | undefined): WorkCarried | undefined {
+  const carried = recordOf(value)
+  if (carried === null) return undefined
+  const { entries, calls } = carried
+  const basis = carriedIndexOf(carried['basis'])
+  const index = carriedIndexOf(carried['index'])
+  if (!Array.isArray(entries) || !entries.every(entry => typeof entry === 'string'))
+    return undefined
+  if (calls === undefined || basis === null || index === null) return undefined
+  return {
+    entries: entries as string[],
+    calls,
+    ...(basis === undefined ? {} : { basis }),
+    ...(index === undefined ? {} : { index }),
+  }
+}
+
 function workReplyOf(value: JsonValue | undefined): SessionWorkReply | undefined {
   const work = recordOf(value)
   if (work === null) return undefined
   const { tail, published, bytes, first, last, indexed, basis } = work
   const counts = [tail, published, first, last].every(isCount)
   if (!counts || typeof bytes !== 'number' || typeof indexed !== 'boolean') return undefined
+  const carried = carriedOf(work['carried'])
   return {
     tail: tail as string,
     published: published as string,
@@ -54,6 +80,7 @@ function workReplyOf(value: JsonValue | undefined): SessionWorkReply | undefined
     last: last as string,
     indexed,
     ...(basis === undefined ? {} : { basis }),
+    ...(carried === undefined ? {} : { carried }),
   }
 }
 

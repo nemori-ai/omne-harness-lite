@@ -1,3 +1,4 @@
+import { withoutCarried } from './carried.ts'
 import modelProvenanceMigration from '../../src/worker/model-provenance-migration.ts'
 import readPermissionMode from '../../src/worker/read-permission-mode.ts'
 import callLeftMigration from '../../src/worker/call-left-migration.ts'
@@ -188,6 +189,7 @@ export type SqliteStorage = Readonly<{
   seed(domain: string, sql: string, params?: readonly SqlValue[]): void
   select(domain: string, sql: string, params?: readonly SqlValue[]): QueryRows
   failReads(handler: string | null): void
+  answerWithoutCarried(on: boolean): void
   loseNextReply(): void
   failWrite(pattern: RegExp | null, nth?: number, errcode?: number): void
   ran(identity: SqlIdentity): ReceiptV2 | undefined
@@ -247,6 +249,7 @@ export function createSqliteStorage(): SqliteStorage {
   const participantWrites: { sql: string; text: number }[] = []
   let failing: string | null = null
   let lose = false
+  let bare = false
   let writeFault: { pattern: RegExp; left: number; errcode: number | undefined } | null = null
   const faultAt = (sql: string): void => {
     if (writeFault === null || !writeFault.pattern.test(sql)) return
@@ -410,7 +413,8 @@ export function createSqliteStorage(): SqliteStorage {
         lose = false
         return Promise.resolve({ kind: 'unknown', identity, diagnostic: 'reply lost' })
       }
-      return Promise.resolve({ ...receipt, recalled: false })
+      const answered: CommitResultV2 = { ...receipt, recalled: false }
+      return Promise.resolve(bare ? withoutCarried(answered) : answered)
     },
     query(identity): Promise<QueryResultV2> {
       calls.push({ kind: 'query', identity })
@@ -482,6 +486,9 @@ export function createSqliteStorage(): SqliteStorage {
     },
     failReads: handler => {
       failing = handler
+    },
+    answerWithoutCarried: on => {
+      bare = on
     },
     loseNextReply: () => {
       lose = true

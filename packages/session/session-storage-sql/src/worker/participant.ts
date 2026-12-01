@@ -11,6 +11,7 @@ import { runCompactionCommand } from './compaction-command.ts'
 import { writePermissionCurrent } from './permission-current.ts'
 import { writeCompactionIndex } from './compaction-index.ts'
 import { callsLeft, lentTo, writeCallsLeft, type CallsLeft } from './call-left.ts'
+import { callsBefore, carriedOf, workOf } from './work-carried.ts'
 import { pendingReasons } from './pending-reasons.ts'
 import { readSessionBasis } from './session-basis.ts'
 import { SESSION_COMMIT_PROTOCOL, type SessionCommitBasis } from '../commit-basis.ts'
@@ -51,7 +52,6 @@ import { admittedInputs, writeInputs } from './input-rows.ts'
 import { LogGap, readHistory, type HistoryBasis, type SessionHistory } from './history-index.ts'
 import { commandBasis, commandHistory } from './command-history.ts'
 import { judgeLog, readCoveringHead, type CoveringSnapshot, type LogBatch } from './log.ts'
-import type { SessionWorkReply } from '../participants.ts'
 import { writeSessionList } from './session-list.ts'
 import { assemble, deepFreeze, writeState, type StoredState } from './state-rows.ts'
 import {
@@ -61,7 +61,6 @@ import {
   definiteBasis,
   oneRow,
   packed,
-  readVersion,
   refusingMalformedEntries,
   text,
   type Row,
@@ -166,34 +165,6 @@ const participated = (
     ...(batch === undefined ? {} : { batch }),
   },
 })
-
-export const WORK_BASIS_BYTES = 16 * 1024
-
-function workOf(
-  port: ParticipantPort,
-  input: Readonly<{
-    tenant: string
-    session: string
-    revision: string
-    bytes: number
-    entries: readonly HistoryEntry[]
-    decided: HistoryBasis | 'none'
-  }>,
-): SessionWorkReply {
-  const { tenant, session, revision, bytes, entries, decided } = input
-  const work: SessionWorkReply = {
-    tail: revision,
-    // Read after this transaction moved the journal row to revision.
-    published: readVersion(port, { tenant, session })?.published ?? '0',
-    bytes,
-    first: (entries[0] as HistoryEntry).id,
-    last: (entries[entries.length - 1] as HistoryEntry).id,
-    indexed: decided !== 'none',
-  }
-  if (decided === 'none') return work
-  const encoded = encodeValue(decided)
-  return JSON.stringify(encoded).length > WORK_BASIS_BYTES ? work : { ...work, basis: encoded }
-}
 
 const stopped = (failure: SessionFailure): ParticipantReply => ({
   kind: 'conflict',
@@ -593,14 +564,16 @@ function publishCommand(
   const { command, evidence } = received
   const { tenant, session, operation, journal, previous } = start
   const { tail, seq, revision, entries } = positioned(port, start, batch.entries, command)
+  const left = callsLeft(port, { tenant, session })
   const reduced = reduce(
     batch.prepared,
     { revision, entries } as never,
     batch.history === null ? undefined : batch.history.reads,
-    callsLeft(port, { tenant, session }),
+    left,
   )
   if (reduced.kind === 'quarantined')
     return definite('quarantined', `reduce quarantined: ${reduced.diagnostic}`)
+  const calls = callsBefore(batch.prepared, { revision, entries }, left)
   const { historyIndex: _index, ...snapshot } = reduced.snapshot
   const receipt = batchReceipt({ tenant, session, operation, seq, revision, entries })
 
@@ -651,6 +624,14 @@ function publishCommand(
           bytes,
           entries,
           decided: batch.basis,
+          carried: carriedOf(port, {
+            tenant,
+            session,
+            entries,
+            basis: batch.history,
+            snapshot,
+            calls,
+          }),
         })
   const settled = participated(result, false, work, committed)
   return withChildRecord(port, received, tenant, settled)
@@ -786,10 +767,21 @@ function publishSameLog(
   })
   if (moved !== null) return moved
   const decided = 'decision' in batch ? batch.decision : 'none'
+  const carried =
+    batch.calls === undefined
+      ? undefined
+      : carriedOf(port, {
+          tenant,
+          session,
+          entries,
+          basis: 'history' in batch && batch.history !== undefined ? batch.history : null,
+          snapshot,
+          calls: batch.calls,
+        })
   return participated(
     batch.answer,
     false,
-    workOf(port, { tenant, session, revision, bytes, entries, decided }),
+    workOf(port, { tenant, session, revision, bytes, entries, decided, carried }),
     committed,
   )
 }
