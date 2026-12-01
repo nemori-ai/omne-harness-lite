@@ -171,6 +171,7 @@ export declare const scheduleProtocol: {
             readonly outcomes: {
                 readonly succeeded: import("@omne-harness/public-contract").Codec<{
                     readonly complete: boolean;
+                    readonly remainingJobs?: number | null;
                     readonly upcoming: readonly {
                         readonly at: import("@omne-harness/utc-instant").Instant;
                         readonly calendar: string | null;

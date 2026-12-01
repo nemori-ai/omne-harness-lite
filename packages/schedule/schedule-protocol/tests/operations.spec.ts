@@ -22,7 +22,7 @@ const detail = {
 }
 
 describe('schedule/v3', () => {
-  it('has the read and commit operations of the design, the Job operations and one observation; the notices of a Job come with the second revision', () => {
+  it('has the read and commit operations of the design, the Job operations and one observation; the notices of a Job come with the second revision, how many Jobs a preview may still take with the third', () => {
     expect(Object.keys(operations)).toEqual([
       'list-schedules',
       'read-schedule',
@@ -48,7 +48,7 @@ describe('schedule/v3', () => {
     expect(operations['start-job'].effect).toBe('commit')
     expect(Object.values(operations).filter(operation => 'since' in operation)).toEqual([])
     expect(Object.keys(scheduleProtocol.observations)).toEqual(['observe-jobs'])
-    expect(revisionOf(scheduleProtocol)).toBe(2)
+    expect(revisionOf(scheduleProtocol)).toBe(3)
   })
 
   it('carries the reason a Job ended in its history row, and a row without it still reads', () => {
@@ -194,7 +194,13 @@ describe('schedule/v3', () => {
       source: { kind: 'definition', definition: {} },
       count: 3,
     })
-    expectRoundTrip(operations.preview.outcomes.succeeded, { upcoming: [upcoming], complete: true })
+    const previewed = operations.preview.outcomes.succeeded
+    expectRoundTrip(previewed, { upcoming: [upcoming], complete: true })
+    expectRoundTrip(previewed, { upcoming: [upcoming], complete: true, remainingJobs: 2 })
+    expectRoundTrip(previewed, { upcoming: [upcoming], complete: true, remainingJobs: null })
+    expect(readSample(previewed, { upcoming: [], complete: true, remainingJobs: -1 }).ok).toBe(
+      false,
+    )
   })
 
   it('a Job reads where it is carried out: the run of a program, or a session with what its execution left; anything else is refused', () => {

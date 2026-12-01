@@ -92,6 +92,12 @@ const stillPlanned = (preview: Preview, until: number | undefined): Preview =>
         upcoming: preview.upcoming.filter(item => Date.parse(encodeInstant(item.at)) > until),
       }
 
+/** At most as many times as the schedule still takes Jobs: the earliest ones. */
+const stillTaken = (preview: Preview): Preview =>
+  preview.remainingJobs === undefined || preview.remainingJobs === null
+    ? preview
+    : { ...preview, upcoming: preview.upcoming.slice(0, preview.remainingJobs) }
+
 /** The runs of one schedule: a notice when it is blocked, the next times as planned, then what happened, newest first.
  * The two are read apart, so a time the runs already show is left out of the planned ones. */
 export function ScheduleRuns(props: RunsProps): JSX.Element {
@@ -126,7 +132,7 @@ export function ScheduleRuns(props: RunsProps): JSX.Element {
       {unplanned === undefined ? (
         <div style={room}>
           <ReadBlock read={shown(preview, previewRefusal)} onRetry={rereadPreview}>
-            {value => <UpcomingList preview={stillPlanned(value, until)} />}
+            {value => <UpcomingList preview={stillTaken(stillPlanned(value, until))} />}
           </ReadBlock>
         </div>
       ) : (
