@@ -212,7 +212,7 @@ describe('a backgrounded call: the outcome becomes one input', () => {
     expect(stored.message).toEqual(acceptedReminder())
   })
 
-  it('takes the placeholder and the outcome from one batch', async () => {
+  it('takes the placeholder and the outcome from one batch, the reminder named as with two', async () => {
     const c = await bound()
     succeeded(
       await commitEntries(c, observation(c, 'pr', 0, [[backgrounded], [execution, outcome()]])),
@@ -220,7 +220,10 @@ describe('a backgrounded call: the outcome becomes one input', () => {
     )
     const after = await c.s.read()
     expect(after.backgroundPlaceholders).toEqual([])
-    expect(after.pending).toContain(backgroundInputId(producer, 'rv-1'))
+    const input = backgroundInputId(producer, 'rv-1')
+    expect(after.pending).toContain(input)
+    const stored = succeeded(await c.s.port.readInput({ ...c.s.access, input }), 'readInput')
+    expect(stored.message).toEqual(acceptedReminder())
   })
 
   it('recalls a replay of the same observation without a second input', async () => {

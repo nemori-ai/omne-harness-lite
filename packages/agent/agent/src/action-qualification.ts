@@ -2,6 +2,7 @@ import {
   admissionPassageOf,
   foldLoopRecord,
   type LoopAct,
+  type LoopData,
   type ActionToolCall,
   type ActionQualification,
   type ActionQualificationRequest,
@@ -19,7 +20,8 @@ import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { ToolDefinition } from '@omne-harness/tool-contract'
 import type { AgentDependencies } from './construction.ts'
 import { canonical } from './canonical.ts'
-import { askedAction } from './engine/model-call.ts'
+import { askedIndex, askedReply, proposedAction, type ActCall } from './engine/model-call.ts'
+import type { ModelResult } from './model-result.ts'
 import { originalOf } from './engine/nested-steps.ts'
 import { conclusionsOf, effectOf, rewrittenArguments } from './engine/passes.ts'
 import { loopConsumer, loopToolCall } from './engine/requests.ts'
@@ -105,10 +107,39 @@ async function qualifyNested<P>(
 
 // The action is one of a batch the loop record asked and judged no verdict for yet, a tool the decider called for
 // itself, or a program's action at a position under a parent still out, not answered yet.
+type Proposed<P> = (
+  input: ActionQualificationRequest<P>,
+  request: LoopData,
+  index: number,
+) => Promise<Outcome<ActCall | null, Failure>>
+
+const REPLIES_KEPT = 64
+
+// A received reply never changes: kept by tenant, execution and attempt, the oldest let go first.
+function proposedFrom<P>(sources: AgentActionQualificationSources<P>): Proposed<P> {
+  const kept = new Map<string, ModelResult>()
+  return async (input, request, index) => {
+    const asked = askedIndex(request, index)
+    if (asked === null) return succeed(null)
+    const key = canonical([input.tenant, input.execution, asked.model, asked.attempt])
+    let reply = kept.get(key)
+    if (reply === undefined) {
+      const read = await askedReply(sources, input, asked)
+      if ('failure' in read) return read
+      if (read.ok === null) return succeed(null)
+      reply = read.ok
+      kept.set(key, reply)
+      if (kept.size > REPLIES_KEPT) kept.delete(kept.keys().next().value as string)
+    }
+    return succeed(proposedAction(reply, asked.model, asked.id))
+  }
+}
+
 async function qualifyLoop<P>(
   sources: AgentActionQualificationSources<P>,
   input: ActionQualificationRequest<P>,
   fixed: Fixed<P>,
+  proposedOf: Proposed<P>,
 ): Promise<Outcome<ActionQualification, Failure>> {
   const read = await sources.loops.loadLoop(input)
   if ('failure' in read) return read
@@ -138,7 +169,7 @@ async function qualifyLoop<P>(
   const { target } = asked
   const index = folded.ok.acts.filter(item => item.call === asked.call).indexOf(act as LoopAct)
   const proposed =
-    target.kind === 'act' ? await askedAction(sources, input, asked.request, index) : succeed(null)
+    target.kind === 'act' ? await proposedOf(input, asked.request, index) : succeed(null)
   if ('failure' in proposed) return proposed
   const call =
     proposed.ok ?? (target.kind === 'tool' ? loopToolCall(asked.call, target, asked.request) : null)
@@ -168,6 +199,7 @@ async function qualifyLoop<P>(
 export function createAgentActionQualification<P>(
   sources: AgentActionQualificationSources<P>,
 ): AgentActionQualification<P> {
+  const proposedOf = proposedFrom(sources)
   return {
     async qualify(raw) {
       try {
@@ -191,7 +223,7 @@ export function createAgentActionQualification<P>(
           effectiveArguments,
           definition,
         })
-        return await qualifyLoop(sources, { ...fixed, principal, tenant }, fixed)
+        return await qualifyLoop(sources, { ...fixed, principal, tenant }, fixed, proposedOf)
       } catch {
         return unavailable()
       }

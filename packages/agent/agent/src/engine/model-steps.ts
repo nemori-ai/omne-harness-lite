@@ -12,7 +12,7 @@ import {
   type LoopRecordEntry,
 } from '@omne-harness/agent-contract'
 import type { ModelCallId, ModelFault } from '@omne-harness/model-contract'
-import { succeed, type Outcome } from '@omne-harness/operation-result'
+import type { Outcome } from '@omne-harness/operation-result'
 import { contactMainCall } from '../contact.ts'
 import { agentEvidence, invocationParts, stepOf } from '../identities.ts'
 import { noReplyReason } from '../model-result.ts'
@@ -22,10 +22,8 @@ import { clockDefect, waitOn } from './change-wait.ts'
 import { lastAnswered } from './compact-steps.ts'
 import type { AskedEntry, LoopDrive, Step } from './drive.ts'
 import {
-  fixedModelRequestOf,
   modelPending,
   modelPosition,
-  modelRequestMaterial,
   modelReceived,
   modelResultOf,
   type ModelPending,
@@ -168,21 +166,13 @@ export class ModelSteps<P, B extends ContentBlock> {
     const { request } = ready
     const advance = this.host.authority
     const attempt = attemptOf(this.host.folded(read), call)
-    const fixed = await this.host.deps.materials.preserve({
-      ...this.host.at(),
-      identity: `${this.host.execution}/${target.action}/request`,
-      consumer: modelPosition(this.host.execution, call),
-      value: modelRequestMaterial(request),
-      readers: 'until-release',
-    })
-    if ('failure' in fixed) return this.host.unless(fixed.failure)
     const { tenant } = this.host.access
     const pending = modelPending(
       tenant,
       this.host.execution,
       [call, attempt],
       target.action,
-      fixed.ok,
+      ready.source,
     )
     const effect = { action: target.action, pending, authority: advance }
     this.modelRequests.set(call, request)
@@ -379,29 +369,15 @@ export class ModelSteps<P, B extends ContentBlock> {
     })
   }
 
-  // A call the Model ended as failed passes after_model_call on its failure. A reason says why the pass cannot be formed.
-  private async requestOf(
-    call: number,
-    pending: ModelPending,
-  ): Promise<Outcome<ReadyRequest['request'] | null, Failure>> {
-    const held = this.modelRequests.get(call)
-    if (held !== undefined) return succeed(held)
-    const kept = await this.host.deps.materials.read({ ...this.host.access, source: pending.fixed })
-    if ('failure' in kept) return kept.failure.kind === 'reclaimed' ? succeed(null) : kept
-    return succeed(fixedModelRequestOf(kept.ok))
-  }
-
   private async failed(
     read: LoopRecordRead,
     call: number,
-    pending: ModelPending,
     model: ModelCallId,
     fault: ModelFault,
   ): Promise<Step | Readonly<{ unformed: string }> | null> {
-    const kept = await this.requestOf(call, pending)
-    if ('failure' in kept) return this.host.unless(kept.failure)
-    const request = kept.ok
-    if (request === null) return { unformed: 'the request of the failed model call is not kept' }
+    const request = this.modelRequests.get(call)
+    if (request === undefined)
+      return { unformed: 'the request of the failed model call is not kept' }
     const dispatches = await this.host.deps.models.calls.dispatches({
       ...this.host.access,
       call: model,
@@ -474,7 +450,7 @@ export class ModelSteps<P, B extends ContentBlock> {
     }
     const { termination } = result.ok.settlement
     if (termination.kind === 'failed' && producer.kind === 'model') {
-      const failed = await this.failed(read, call, pending, producer.call, termination.fault)
+      const failed = await this.failed(read, call, producer.call, termination.fault)
       if (failed !== null && !(typeof failed === 'object' && 'unformed' in failed)) return failed
       const { fault } = termination
       const unformed = failed === null ? '' : `; ${failed.unformed}`

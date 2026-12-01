@@ -51,10 +51,10 @@ it('answers current from a confirmed admit through the facts qualification alone
   t.close()
 })
 
-it('answers a call that the storage does not hold as not found', async () => {
+it('answers a call that the storage does not hold as not accepted, as the stream conformance asks', async () => {
   const t = observed()
   expect(await t.current(t.referenceOf(callId('two')))).toEqual({
-    failure: { kind: 'invalid', field: 'call', reason: 'not-found' },
+    failure: { kind: 'invalid', field: 'reference', reason: 'not-accepted' },
   })
   t.close()
 })

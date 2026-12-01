@@ -1,6 +1,6 @@
 import { SharedMap, forkOf } from './shared-map.ts'
 import { factKey, holdText, materialHold, resultKey, type HoldKind } from './facts.ts'
-import type { AgentExecutionId, ConsumptionId, DurableEvidence } from '@omne-harness/agent-contract'
+import type { AgentExecutionId, ConsumptionId } from '@omne-harness/agent-contract'
 import { canonical } from '../testing/canonical.ts'
 import { inputOpen } from './inputs.ts'
 import {
@@ -155,24 +155,34 @@ const intentHeld = (item: IntentView, view: ExecutionView): boolean =>
   loopOwedActions(view).has(item.action) ||
   loopUnprocessed(view, item.pending.consumption)
 
-const loopMaterials = new WeakMap<ExecutionView, ReadonlySet<string>>()
+type LoopHolds = Readonly<{ sources: ReadonlySet<string>; actions: ReadonlySet<string> }>
 
-function loopHeldMaterials(view: ExecutionView): ReadonlySet<string> {
-  const known = loopMaterials.get(view)
+const loopHoldsOf = new WeakMap<ExecutionView, LoopHolds>()
+
+function loopHolds(view: ExecutionView): LoopHolds {
+  const known = loopHoldsOf.get(view)
   if (known !== undefined) return known
   const taken = new Set<string>()
   for (const item of view.bindings) if (item.taken && !item.unbound) taken.add(item.consumption)
   const untaken = (intent: IntentView | undefined) =>
     intent === undefined || !taken.has(intent.pending.consumption)
-  const sources: DurableEvidence[] = []
+  const sources = new Set<string>()
   for (const intent of view.intents.values())
-    if (intentHeld(intent, view) && untaken(intent)) sources.push(intent.pending.fixed)
-  for (const { action, verdict, slot, held: background } of loopFold(view)?.acts ?? [])
-    if (verdict?.kind === 'allowed' && verdict.request !== null && slot === null && !background)
-      if (untaken(view.intents.get(action))) sources.push(verdict.request)
-  const kept = new Set(sources.map(source => canonical(source)))
-  loopMaterials.set(view, kept)
-  return kept
+    if (intentHeld(intent, view) && untaken(intent)) sources.add(canonical(intent.pending.fixed))
+  const actions = new Set<string>()
+  for (const { action, slot, held: background } of loopFold(view)?.acts ?? [])
+    if (slot === null && !background && untaken(view.intents.get(action))) actions.add(action)
+  const holds = { sources, actions }
+  loopHoldsOf.set(view, holds)
+  return holds
+}
+
+function loopHeld(item: MaterialView, view: ExecutionView, key: string): boolean {
+  const holds = loopHolds(view)
+  return (
+    holds.sources.has(key) ||
+    (item.consumer.purpose === 'action' && holds.actions.has(item.consumer.position))
+  )
 }
 
 const loopJudged = (view: ExecutionView): number =>
@@ -180,7 +190,7 @@ const loopJudged = (view: ExecutionView): number =>
 
 export const materialHeld = (item: MaterialView, view: ExecutionView, key: string): boolean =>
   loopExecution(view)
-    ? item.pub > loopJudged(view) || loopHeldMaterials(view).has(key)
+    ? item.pub > loopJudged(view) || loopHeld(item, view, key)
     : held(view, 'material', materialHold(key)) || item.pub > view.holdsJudged
 
 export const materialReleased = (item: MaterialView, view: ExecutionView, key: string): boolean =>

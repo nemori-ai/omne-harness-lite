@@ -23,6 +23,7 @@ import {
   type ReceivedEntry,
 } from '@omne-harness/agent-contract'
 import { succeed, type Outcome } from '@omne-harness/operation-result'
+import type { ModelResult } from '../model-result.ts'
 import { agentEvidence, toolConsumption } from '../identities.ts'
 import { fixedRequestOf, toolPlaceholderProduced } from '../tool-calls.ts'
 import {
@@ -35,7 +36,13 @@ import {
 import { readToolDeliveryMaterial } from '../tool-receiving-material.ts'
 import { slotIndex, type OutsideCall, type Stance, type Unanswered } from './call-life.ts'
 import type { LoopDrive, Step } from './drive.ts'
-import { askedAction, type ActCall } from './model-call.ts'
+import {
+  askedIndex,
+  askedReply,
+  proposedAction,
+  type ActCall,
+  type AskedIndex,
+} from './model-call.ts'
 import { admissionPlace, guidanceWords } from './admission-steps.ts'
 import { BatchJudging } from './batch-judging.ts'
 import { isSaid, type MessageAt } from './message-steps.ts'
@@ -50,6 +57,7 @@ type Sent = Readonly<{ act: LoopAct; effect: EffectIntent; index: number }>
 
 export class BatchSteps<P, B extends ContentBlock> {
   private readonly host: LoopDrive<P, B>
+  private readonly replies = new Map<string, ModelResult>()
 
   private readonly judging: BatchJudging<P, B>
 
@@ -84,11 +92,23 @@ export class BatchSteps<P, B extends ContentBlock> {
     index: number,
     verdict: LoopVerdict | null = null,
   ): Promise<Outcome<ActCall, Failure>> {
-    const found = await askedAction(this.host.deps, this.host.at(), batch.request, index)
-    if ('failure' in found) return found
-    if (found.ok === null)
+    const asked = askedIndex(batch.request, index)
+    const reply = asked === null ? succeed(null) : await this.replyOf(asked)
+    if ('failure' in reply) return reply
+    const found =
+      reply.ok === null || asked === null ? null : proposedAction(reply.ok, asked.model, asked.id)
+    if (found === null)
       throw new TypeError(`call ${batch.call} acts action ${index}, which no model call proposed`)
-    return succeed({ ...found.ok, act: judgedAs(found.ok.act, verdict) })
+    return succeed({ ...found, act: judgedAs(found.act, verdict) })
+  }
+
+  private async replyOf(asked: AskedIndex): Promise<Outcome<ModelResult | null, Failure>> {
+    const key = `${asked.model}/${asked.attempt}`
+    const known = this.replies.get(key)
+    if (known !== undefined) return succeed(known)
+    const read = await askedReply(this.host.deps, this.host.at(), asked)
+    if ('ok' in read && read.ok !== null) this.replies.set(key, read.ok)
+    return read
   }
 
   private fill(

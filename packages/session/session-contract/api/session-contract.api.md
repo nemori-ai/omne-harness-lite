@@ -817,6 +817,7 @@ export type BackgroundStep = Readonly<{
     placeholders: readonly ConsumptionId[];
     controls: readonly ControlProgress[];
     ordinal?: number;
+    calls?: readonly BackgroundCallRecord[];
 }> | Readonly<{
     kind: 'rejected';
     failure: SessionFailure;

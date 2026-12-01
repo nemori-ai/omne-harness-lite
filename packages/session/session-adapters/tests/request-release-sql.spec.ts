@@ -249,3 +249,74 @@ describe('the request of a Tool action, preserved with no reader once its holdin
     }
   })
 })
+
+describe('the request of an action of a batch, kept before the action is sent', () => {
+  it('stays held while the action has no slot, whatever the other actions of the batch append in between', async () => {
+    const s = await sqlScene('batch-request-held')
+    try {
+      ok(await s.view.loopJournal.openLoop(s.openInput))
+      const [a, b] = [toolCall(s.access.tenant, 'batch-a'), toolCall(s.access.tenant, 'batch-b')]
+      const call = nextCall(await read(s))
+      const judged = (action: Associated['action']) =>
+        [
+          { kind: 'agent-pass', call, point: 'before_action', action, chain: [] },
+          {
+            kind: 'agent-passed',
+            call,
+            point: 'before_action',
+            action,
+            outcome: 'go',
+            effect: null,
+          },
+          {
+            kind: 'judged',
+            call,
+            action,
+            verdict: {
+              kind: 'allowed',
+              concurrent: false,
+              request: null,
+              admission: { evidence: evidence('admitted'), notice: null },
+            },
+          },
+        ] as const
+      const actions = [a.pending.action, b.pending.action]
+      const asked = {
+        kind: 'asked',
+        call,
+        target: { kind: 'act', actions },
+        request: null,
+      } as const
+      ok(
+        await append(s, 'judge', {
+          append: [asked, ...judged(actions[0]!), ...judged(actions[1]!)],
+        }),
+      )
+      const value = requestOf('batch-b')
+      const consumer = { ...b.pending.position, position: b.pending.action, purpose: 'action' }
+      const kept = ok(
+        await s.view.materials.preserve({
+          ...s.access,
+          execution: s.execution,
+          identity: 'request-b',
+          consumer,
+          value,
+          readers: 'until-release',
+        }),
+      )
+      const authority = (await read(s)).executionAttachment ?? (null as never)
+      const waits = [{ kind: 'producer' as const, pending: a.pending }]
+      ok(
+        await append(s, 'send-a', {
+          append: [{ kind: 'sent', call, action: actions[0]! }],
+          effects: [{ action: actions[0]!, pending: a.pending, authority }],
+          events: [{ kind: 'waiting', waits }],
+        }),
+      )
+      expect(open(s, kept)).toBe(1)
+      expect(ok(await s.fresh().materials.read({ ...s.access, source: kept }))).toEqual(value)
+    } finally {
+      await s.close()
+    }
+  })
+})
