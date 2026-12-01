@@ -47,6 +47,13 @@ describe('which write owes a closure', () => {
     ])
   })
 
+  it('a new goal that begins settled owes its closure though the one before was settled', () => {
+    const second = conformanceGoal({
+      state: { ...CANCELLED.state, generation: 2 },
+    })
+    expect(withClosure(CANCELLED, second, AT).closure).toEqual({ at: AT })
+  })
+
   it('each answer of the port ends the debt or leaves it owed', () => {
     const answers: ClosureAnswer[] = [
       { kind: 'taken' },
@@ -89,6 +96,33 @@ describe('which write owes a closure', () => {
     })
     expect(closureOf({ ...CANCELLED, closure: { at: AT } })?.exit).toEqual(null)
     expect(closureOf(CANCELLED)).toEqual(null)
+  })
+
+  it('names the exit that was taken among several, or the id when the goal has no such exit', () => {
+    const entry = (id: `X${number}`, statement: string) => ({
+      id,
+      statement,
+      kind: 'budget',
+      limits: [],
+      by: [],
+      deliver: '交报告',
+      counts: 'failure',
+    })
+    const body = {
+      ...live.body,
+      exits: [entry('X1', '第一条'), entry('X2', '第二条')],
+    } as GoalRecord['body']
+    const exited = (id: `X${number}`) =>
+      closureOf({
+        ...settled({ kind: 'exit', exit: id, counts: 'failure' }),
+        body,
+        closure: { at: AT },
+      })?.exit
+    expect([exited('X2'), exited('X9')]).toEqual(['第二条', 'X9'])
+  })
+
+  it('a goal that has not settled owes no closure whatever its record carries', () => {
+    expect(closureOf({ ...live, closure: { at: AT } })).toEqual(null)
   })
 })
 

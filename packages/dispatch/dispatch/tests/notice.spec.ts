@@ -45,6 +45,18 @@ describe('the event of a report or a failure is told once, apart from its delive
     expect(isUnfinished(after)).toBe(notice === 'pending')
   })
 
+  it('takes a teller that throws as not known: the event stays owed, the delivery is made', async () => {
+    const reports: DispatchReports = { told: () => Promise.reject(new Error('down')) }
+    const w = world(4, reports)
+    const dispatch = await started(w)
+    await w.registry.report(w.ctx(dispatch.session), 'the report')
+    const after = await read(w, dispatch.id)
+    expect({ notice: after.notice, delivery: after.delivery }).toEqual({
+      notice: 'pending',
+      delivery: { kind: 'delivered', to: 'result' },
+    })
+  })
+
   it('tells what is still owed on the next pass under the same dispatch, and nothing once it is settled', async () => {
     const unavailable = { kind: 'unavailable' } as const
     const { w, t, dispatch } = await reportedWith(unavailable, unavailable, { kind: 'taken' })
