@@ -170,6 +170,7 @@ describe('system features on the release tree', () => {
           )
           expect((listed['items'] as { name: string }[]).map(each => each.name)).toEqual([
             'drb.idle-check',
+            'drb.settle',
             'test.ping',
           ])
 

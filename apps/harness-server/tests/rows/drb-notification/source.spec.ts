@@ -23,15 +23,28 @@ async function released(
 }
 
 describe('DRB as a source of notification', () => {
-  it('is a source Notification takes: three types on one DRB, the closing one strong, its scopes closed by it', () => {
+  it('is a source Notification takes: three types on one DRB, the closing one strong, its scopes closed by it, and a standing 收尾没收完 strong for a person', () => {
     const declared = drbSource(async () => 'open')
     expect(sourceProblem(declared)).toBe(null)
     expect(
-      declared.types.map(type => [type.name, type.defaults, type.subject.presence, type.nameable]),
+      declared.types.map(type => [
+        type.name,
+        type.kind,
+        type.defaults,
+        type.subject.presence,
+        type.nameable,
+      ]),
     ).toEqual([
-      ['drb.operation', { person: 'off', agent: 'off' }, 'required', []],
-      ['drb.member', { person: 'off', agent: 'off' }, 'required', []],
-      ['drb.released', { person: 'strong', agent: 'strong' }, 'required', []],
+      ['drb.operation', { kind: 'event' }, { person: 'off', agent: 'off' }, 'required', []],
+      ['drb.member', { kind: 'event' }, { person: 'off', agent: 'off' }, 'required', []],
+      ['drb.released', { kind: 'event' }, { person: 'strong', agent: 'strong' }, 'required', []],
+      [
+        'drb.unsettled',
+        { kind: 'standing', binding: 'drb.unsettled' },
+        { person: 'strong', agent: 'off' },
+        'required',
+        [],
+      ],
     ])
     expect([declared.name, declared.scopes.closing]).toEqual(['drb.drbs', 'drb.released'])
     const accepts = declared.types[0]!.subject.accepts!
