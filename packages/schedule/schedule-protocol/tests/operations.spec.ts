@@ -123,8 +123,20 @@ describe('schedule/v3', () => {
       where: { kind: 'program', program: 'probe', execution: 'program:g:job-1' },
       events: [{ seq: 1, kind: 'accepted', at: '2027-01-01T00:01:00.000Z' }],
       notices: [
-        { event: 'due', state: 'unknown', at: '2027-01-01T00:01:00.000Z', ref: null, refusal: null },
-        { event: 'failed', state: 'refused', at: '2027-01-01T00:02:00.000Z', ref: null, refusal: 'muted' },
+        {
+          event: 'due',
+          state: 'unknown',
+          at: '2027-01-01T00:01:00.000Z',
+          ref: null,
+          refusal: null,
+        },
+        {
+          event: 'failed',
+          state: 'refused',
+          at: '2027-01-01T00:02:00.000Z',
+          ref: null,
+          refusal: 'muted',
+        },
       ],
     })
     expect(
