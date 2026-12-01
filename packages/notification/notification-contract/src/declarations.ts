@@ -72,6 +72,7 @@ export type ChannelAddressRule = Readonly<{
 }>
 
 export type ChannelDelivery = Readonly<{
+  principal: unknown
   tenant: TenantId
   recipient: RecipientRef
   address: string

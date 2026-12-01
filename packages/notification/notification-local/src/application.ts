@@ -57,7 +57,7 @@ export type NotificationLocalOptions = Readonly<{
     creators: SubscriptionCreators
     standing: StandingItems
     zone?: (tenant: TenantId) => Promise<string | null>
-    pullPrincipal?: unknown
+    principal?: unknown
   }>
   clock: Clock
   timers: Timers
@@ -203,7 +203,7 @@ function pullHostOf(
     sending,
     sources: tenant =>
       sources.list(tenant).flatMap(read => (read.kind === 'registered' ? [read.declaration] : [])),
-    principal: ports.pullPrincipal ?? null,
+    principal: ports.principal ?? null,
     timeoutMs: PULL_TIMEOUT_MS,
   })
 }
@@ -233,6 +233,7 @@ export async function createNotificationLocalApplication(
     deliver: tenant => delivery.advance(tenant),
   })
   const delivery = createDelivery({
+    principal: options.ports.principal ?? null,
     store,
     channels,
     sources,

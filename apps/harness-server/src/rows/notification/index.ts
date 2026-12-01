@@ -134,7 +134,7 @@ export const notificationRow = defineRow({
           principal: async tenant => ctx.get(tenantScopePrincipalsKey)?.forTenant(tenant) ?? null,
         }),
         zone: zoneOf(ctx),
-        pullPrincipal: ctx.get(NOTIFICATION_PRINCIPAL_KEY),
+        principal: ctx.get(NOTIFICATION_PRINCIPAL_KEY),
       },
       clock: { now: nowOf(ctx) },
       timers: runTimeOf(ctx),

@@ -36,6 +36,7 @@ it('gives each face and each extension point one service identity', () => {
     [
       ...services.flatMap(([service, key]) => [service.name, `${key}Key`]),
       'CHANNEL_EXAMPLE',
+      'CHANNELS_CALLER',
       'NOTIFICATION_CHANNELS_POINT',
       'NOTIFICATION_SOURCES_POINT',
       'NOTIFICATION_STRATEGIES_POINT',

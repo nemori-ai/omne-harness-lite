@@ -45,6 +45,7 @@ function strategyWorld(name: string | null, kind: StrategyKind | null, params: u
   if (kind !== null) strategies.register('test.kind', kind)
   strategies.register(TIERED_KIND, tieredKind)
   const delivery = createDelivery({
+    principal: w.principal,
     store: w.store,
     channels: w.channels,
     sources: w.sources,

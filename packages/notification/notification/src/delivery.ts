@@ -40,6 +40,8 @@ export type DeliveryConfig = Readonly<{
 }>
 
 export type DeliveryDependencies = Readonly<{
+  /** The system principal deliveries are made as; each channel is handed it. */
+  principal: unknown
   store: NotificationStore
   channels: NotificationChannels
   sources: NotificationSources
@@ -269,7 +271,7 @@ export function createDelivery(deps: DeliveryDependencies): NotificationDelivery
     const channel = channels.lookup(destination.channel, pass.tenant)
     if (!destination.enabled || channel.kind !== 'registered') return
     const { recipient, address } = destination
-    const delivery = { tenant: pass.tenant, recipient, address, unit }
+    const delivery = { principal: deps.principal, tenant: pass.tenant, recipient, address, unit }
     const answer = await record(await attempt(channel.channel, delivery, config.deliverTimeoutMs))
     if (answer.kind !== 'committed' || answer.value.kind !== 'recorded') return
     const { plan } = answer.value
