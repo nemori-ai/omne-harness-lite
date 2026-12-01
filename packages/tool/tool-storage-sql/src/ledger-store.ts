@@ -288,8 +288,8 @@ function storeOver(
       ? { kind: 'complete', definition: judged.ok }
       : unavailable('definition read: the stored definition does not judge')
   }
-  const kept = keeping(keeperOf(options.storage), { read, readRecord, commit })
-  return { durability: 'durable', ...kept, due, definition }
+  const kept = keeping(keeperOf(options.storage), { read, readRecord, commit, due })
+  return { durability: 'durable', ...kept, definition }
 }
 
 function pendingScanOver(

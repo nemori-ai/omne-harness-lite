@@ -39,6 +39,12 @@ const advance = (): LedgerCommitInput => ({
   writes: [{ kind: 'put', record: guard }],
 })
 
+const cold = (connection: App) =>
+  createSqlToolLedgerStore({
+    ...connection.options,
+    storage: { ...connection.options.storage, database: {} },
+  })
+
 async function app(): Promise<App> {
   const created = await openApp()
   opened.push(created)
@@ -94,9 +100,9 @@ it('two connections: a write of the asserted domain through the other connection
   expect(await second.store.commit(advance())).toEqual({ kind: 'committed' })
   release.resolve()
   expect(await held).toEqual({ kind: 'conflict', current: '0' })
-  expect(await second.store.read(written)).toEqual({ kind: 'complete', revision: '0', records: [] })
+  expect(await cold(second).read(written)).toEqual({ kind: 'complete', revision: '0', records: [] })
   expect(await first.store.commit(assertedCommit('1'))).toEqual({ kind: 'committed' })
-  expect(await second.store.read(written)).toEqual({
+  expect(await cold(second).read(written)).toEqual({
     kind: 'complete',
     revision: '1',
     records: [acceptance],
