@@ -13,7 +13,15 @@ function world() {
       async pending() {
         rounds += 1
         await new Promise<void>(resolve => gates.push(resolve))
-        const value = { stale: [], due: [], active: false, watch: null, earliest: null, jobs: [] }
+        const value = {
+          stale: [],
+          due: [],
+          active: false,
+          watch: null,
+          earliest: null,
+          jobs: [],
+          notices: [],
+        }
         return { kind: 'ok', value }
       },
       commit: async () => ({ kind: 'committed' }),
