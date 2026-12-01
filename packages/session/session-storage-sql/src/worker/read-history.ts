@@ -1,9 +1,35 @@
 import { readEntryText, writeEntryText } from '../entry-codec.ts'
 import { readSharedEntry } from './shared-messages.ts'
 import type { JsonValue } from '@omne-harness/sql-contract'
+import type { SqlValue } from '@omne-harness/sql-contract/worker'
 import { big, handler, oneRow, packed, PAGE_ROWS, rowsOf, scopeOf } from './support.ts'
 
 const MAX_KINDS = 64
+
+type Page = Readonly<{
+  bind: readonly string[]
+  forward: boolean
+  edge: bigint
+  upper: bigint
+  kinds: readonly string[]
+}>
+
+/**
+ * The statement for the entries of one page past the edge, at most one more than a page. Backward it has one upper
+ * bound: given two on position, with kinds the planner walked down from the farther one, past every entry between.
+ */
+export function pageQuery(page: Page): Readonly<{ sql: string; params: readonly SqlValue[] }> {
+  const { forward, edge, upper, kinds } = page
+  const kindClause = kinds.length > 0 ? `AND kind IN (${kinds.map(() => '?').join(', ')})` : ''
+  const below = edge - 1n < upper ? edge - 1n : upper
+  return {
+    sql: `SELECT position, entry, bytes FROM sl_entry
+      WHERE tenant = ? AND session = ? AND ${forward ? 'position > ? AND position <= ?' : 'position <= ?'}
+        ${kindClause}
+      ORDER BY position ${forward ? 'ASC' : 'DESC'} LIMIT ?`,
+    params: [...page.bind, ...(forward ? [edge, upper] : [below]), ...kinds, BigInt(PAGE_ROWS + 1)],
+  }
+}
 
 type Input = Readonly<{
   mode: 'begin' | 'since' | 'next'
@@ -56,16 +82,8 @@ export default handler('session.history', (raw, port) => {
       return { kind: 'invalid', field: input.mode === 'since' ? 'after' : 'from' }
     edge = BigInt(input.from)
   } else edge = forward ? 0n : upper + 1n
-  const kindClause =
-    input.kinds.length > 0 ? `AND kind IN (${input.kinds.map(() => '?').join(', ')})` : ''
-  const rows = rowsOf(
-    port,
-    `SELECT position, entry, bytes FROM sl_entry
-      WHERE tenant = ? AND session = ? AND position ${forward ? '>' : '<'} ? AND position <= ?
-        ${kindClause}
-      ORDER BY position ${forward ? 'ASC' : 'DESC'} LIMIT ?`,
-    [...bind, edge, upper, ...input.kinds, BigInt(PAGE_ROWS + 1)],
-  )
+  const query = pageQuery({ bind, forward, edge, upper, kinds: input.kinds })
+  const rows = rowsOf(port, query.sql, query.params)
   const taken: typeof rows = []
   let bytes = 0
   let cut = false
