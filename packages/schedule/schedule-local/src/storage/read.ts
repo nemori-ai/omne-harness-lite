@@ -5,7 +5,7 @@ import { canonical, equal, json, ownerMatches } from './encoding.ts'
 import { bindingSchema, HANDLER, PROTOCOL, recordSchema, revisionSchema } from './schema.ts'
 import { readRequestSchema, type PageRequest, type RepositoryRequest } from './read-schema.ts'
 import { cursorKey, nextCursor, pageRelation, visibleRelation } from './pagination.ts'
-import { readRecord } from './records.ts'
+import { liveSubscriptions, readRecord } from './records.ts'
 import { readPending } from './dispatch-read.ts'
 import { dispatchJobOf } from './dispatch-jobs.ts'
 import { shownRecord } from './dispatch-standing.ts'
@@ -129,17 +129,8 @@ function read(input: RepositoryRequest, port: ReadPort) {
         ? { kind: 'absent' }
         : { kind: 'ok', value: { observationRevision: observation(port, owner), value } }
     }
-    case 'subscribed': {
-      const needle = `"subscription":${canonical({ feature: input.feature }).slice(0, -1)}`
-      const rows = port.execute(
-        "SELECT record FROM sc_schedules WHERE owner = ? AND control IN ('draft', 'active', 'paused') AND instr(record, ?) > 0 ORDER BY schedule_id LIMIT 100",
-        [canonical(input.owner), needle],
-      ).rows
-      const views = rows
-        .map(row => recordSchema.parse(JSON.parse(z.string().parse(row[0]))).view)
-        .filter(view => view.subscription?.feature === input.feature)
-      return { kind: 'ok', value: views }
-    }
+    case 'subscribed':
+      return { kind: 'ok', value: liveSubscriptions(port, input.owner, input.feature) }
     case 'get':
       return get(input, port)
     case 'list':

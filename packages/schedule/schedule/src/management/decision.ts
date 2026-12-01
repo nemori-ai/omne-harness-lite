@@ -1,5 +1,6 @@
 import { Temporal } from '@js-temporal/polyfill'
 import type {
+  ScheduleCommand,
   ScheduleControl,
   ScheduleDomainError,
   ScheduleStanding,
@@ -122,6 +123,12 @@ function decideCreate(input: ManagementDecisionInput): ManagementDecision {
   )
 }
 
+/** A command that changes the definition beyond its label: a schedule a subscription made changes only by changing the subscription. */
+function redefines(command: ScheduleCommand): boolean {
+  if (command.action === 'update') return command.patch.kind !== 'label'
+  return command.action === 'replace' || command.action === 'reviseDraft'
+}
+
 function permittedControl(action: string, control: ScheduleControl): boolean {
   switch (action) {
     case 'reviseDraft':
@@ -213,6 +220,16 @@ function decideExisting(
   const command = input.request.input
   if (command.meta.expectedRevision !== current.view.revision)
     return rejected(input, 'revision_conflict', 'Schedule revision changed')
+  if (
+    current.view.subscription !== null &&
+    input.request.subscription === null &&
+    redefines(command)
+  )
+    return rejected(
+      input,
+      'invalid_transition',
+      'This is a subscription to a system feature; change its parameters with changeSubscription',
+    )
   const terminalStanding =
     current.view.standing.kind === 'terminallyInvalidated' ||
     input.access.currentStanding.kind === 'terminallyInvalidated'

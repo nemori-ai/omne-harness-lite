@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { staggerOffsetMs } from '@omne-harness/schedule'
+import { createScheduleManagementIdentity, staggerOffsetMs } from '@omne-harness/schedule'
 import {
   ScheduleFeatureInfoSchema,
   type ScheduleFeature,
   type ScheduleManagementResult,
 } from '@omne-harness/schedule-contract'
 import { commandDigest, digest } from '../../src/storage/encoding.ts'
-import { context, createCommand, definition } from './data.ts'
+import { context, createCommand, definition, recovery } from './data.ts'
 import { openWorld, type World } from './world.ts'
 
 const { label: _label, ...rest } = definition
@@ -155,6 +155,49 @@ describe('subscribing through the application, in one commit with the schedule',
       'committed',
       'committed',
     ])
+  }, 15000)
+})
+
+/** A subscribe that passed every check outside the commit: its plan is made, nothing is written yet. */
+function planned(key: string) {
+  const base = createCommand(key)
+  const asked = {
+    kind: 'subscribe',
+    input: {
+      feature: 'tea.daily',
+      parameters: {},
+      meta: { operationKey: key, expectedRevision: null },
+    },
+  } as const
+  const plan = {
+    definition: base.input.request.input.definition,
+    subscription: {
+      feature: 'tea.daily',
+      featureVersion: 1,
+      parameters: {},
+      staggerOffsetMs: null,
+      policyVersion: 'p1',
+    },
+    staggerWindowMs: 60_000,
+  }
+  const request = { ...base.input.request, subscription: { asked, plan } }
+  const operation = createScheduleManagementIdentity(recovery(context), request)
+  return { ...base, input: { ...base.input, request, operation } }
+}
+
+describe('one live subscription per owner and feature, kept in the commit', () => {
+  it('a second subscribe that passed the checks outside the commit is refused in it and writes nothing', async () => {
+    const w = await world()
+    const [first, second] = [planned('race-1'), planned('race-2')]
+    const results = [await w.persistence.commit(first), await w.persistence.commit(second)]
+    const written = (id: string) =>
+      w.sql(`SELECT count(*) AS n FROM sc_schedules WHERE schedule_id = '${id}'`)[0]?.['n']
+    expect({
+      results: results.map(result =>
+        result.kind === 'rejected' ? result.error.code : result.kind,
+      ),
+      written: [written(first.input.allocatedId), written(second.input.allocatedId)],
+    }).toEqual({ results: ['recorded', 'already_subscribed'], written: [1, 0] })
   }, 15000)
 })
 

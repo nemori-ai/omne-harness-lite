@@ -6,6 +6,7 @@ import {
 } from '@omne-harness/schedule'
 import type { ScheduleSubscriptionPlan } from '@omne-harness/schedule-contract'
 import { createInput, decisionInput, definition, scheduleId, scope } from './fixtures.ts'
+import type { ScheduleCommand } from '@omne-harness/schedule-contract'
 
 const plan = (label: string): ScheduleSubscriptionPlan => ({
   definition: { ...definition, label },
@@ -45,5 +46,45 @@ describe('a request that carries a subscription', () => {
     )
     expect(outcomes).toEqual([['save', 'tea.daily'], 'invalid_input', 'invalid_input'])
     expect(scheduleId).toEqual(create.allocatedId)
+  })
+})
+
+describe('a schedule a subscription made', () => {
+  it('changes its definition only by changing the subscription: replace, a draft revision and patches beyond the label are refused', () => {
+    const subscription = {
+      feature: 'tea.daily',
+      featureVersion: 1,
+      parameters: {},
+      staggerOffsetMs: 0,
+      policyVersion: 'p1',
+    }
+    const on = (action: ScheduleCommand['action'], control: 'active' | 'draft', patch?: object) => {
+      const input = decisionInput(action, control)
+      if (input.current === null) throw new Error('fixture')
+      const current = { ...input.current, view: { ...input.current.view, subscription } }
+      const request =
+        patch === undefined
+          ? input.request
+          : { ...input.request, input: { ...input.request.input, patch } as ScheduleCommand }
+      const operation = createScheduleManagementIdentity(scope, request)
+      const result = decide({ ...input, current, request, operation })
+      return result.kind === 'rejected' ? result.error.code : result.kind
+    }
+    const content = { kind: 'reminderContent', content: { title: null, body: 'x' }, label: null }
+    expect([
+      on('replace', 'active'),
+      on('reviseDraft', 'draft'),
+      on('update', 'active', content),
+      on('update', 'active'),
+      on('pause', 'active'),
+      on('stop', 'active'),
+    ]).toEqual([
+      'invalid_transition',
+      'invalid_transition',
+      'invalid_transition',
+      'save',
+      'save',
+      'save',
+    ])
   })
 })
