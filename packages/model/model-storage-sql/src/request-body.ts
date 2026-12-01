@@ -39,7 +39,7 @@ export type RequestPiece = Readonly<{ seq: number; text: string; chunk: string }
 
 const KEPT_CHUNKS = 4096
 
-class StoredChunks {
+export class StoredChunks {
   readonly #byTenant = new Map<string, Set<string>>()
 
   missing(tenant: string, pieces: readonly RequestPiece[]): readonly RequestPiece[] {

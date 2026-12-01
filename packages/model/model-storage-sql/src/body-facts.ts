@@ -61,11 +61,13 @@ export function sweepBodies(port: ParticipantPort, tenant: string): void {
 }
 
 function whole(port: ParticipantPort, ref: BodyRef): boolean {
-  const found = port.execute(WHOLE_SQL, [ref.tenant, ref.call, ref.digest, BigInt(ref.total)])
-    .rows[0]?.[0]
-  return (
-    found !== undefined && found !== null && BigInt(found as bigint | number) === BigInt(ref.total)
-  )
+  const [counted] = port.execute(WHOLE_SQL, [
+    ref.tenant,
+    ref.call,
+    ref.digest,
+    BigInt(ref.total),
+  ]).rows
+  return BigInt(counted?.[0] as bigint | number) === BigInt(ref.total)
 }
 
 export function putChunk(

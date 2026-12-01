@@ -376,6 +376,42 @@ describe('the body of an admitted call', () => {
     expect(await next.commands.loadRequest(input)).toEqual({ ok: input.request })
   })
 
+  it('keeps the body through a later write to the call that still holds it', async () => {
+    const sqlite = sqliteStorage()
+    const p = process(sqlite)
+    const input = p.admit('held', requestOf(5000))
+    expect(await p.commands.admit(input)).toHaveProperty('ok')
+    const claimed = await p.commands.claim({
+      ...input,
+      operation: opId('claim-held'),
+      instance: instanceId(),
+      continuity: proof(input.call),
+    })
+    expect(claimed).toHaveProperty('ok')
+    expect(await readFresh(sqlite, input)).toEqual({ ok: input.request })
+  })
+
+  it('deletes, at the first admission of a new process, the lists no call owns, when that admission is one chunk', async () => {
+    const sqlite = sqliteStorage()
+    const crashed = process(sqlite, (request, intent) =>
+      intent === 'write' || intent === 'body-discard' ? unknownOf(request) : null,
+    )
+    await crashed.commands.admit(crashed.admit('orphan', requestOf(5000)))
+    expect(chunkRows(sqlite, 'mcall_orphan').length).toBeGreaterThan(1)
+    const next = process(sqlite, undefined, 65536)
+    expect(await next.commands.admit(next.admit('small', REQUEST))).toHaveProperty('ok')
+    expect(next.sizes.map(size => size.intent)).toEqual(['write'])
+    expect(chunkRows(sqlite, 'mcall_orphan')).toEqual([])
+  })
+
+  it('drops the list it uploaded when the commit of the admission is not confirmed', async () => {
+    const sqlite = sqliteStorage()
+    const p = process(sqlite, (request, intent) => (intent === 'write' ? unknownOf(request) : null))
+    await p.commands.admit(p.admit('unconfirmed', requestOf(5000)))
+    expect(p.sizes.map(size => size.intent)).toContain('body-discard')
+    expect(chunkRows(sqlite, 'mcall_unconfirmed')).toEqual([])
+  })
+
   it('keeps the chunks of a call that holds its material when a new process sweeps', async () => {
     const sqlite = sqliteStorage()
     const first = process(sqlite)
@@ -445,6 +481,31 @@ describe('the chunks two admissions share', () => {
     for (const chunk of goneLater) expect(left).not.toContain(chunk)
     for (const chunk of keptLater) expect(left).toContain(chunk)
     expect(await readFresh(sqlite, again)).toEqual({ ok: again.request })
+  })
+
+  it('counts the grace of a chunk listed again from the sweep after it is let go again', async () => {
+    const sqlite = sqliteStorage()
+    let at = Date.parse('2026-10-19T00:00:00.000Z')
+    const clock = { now: () => new Date(at).toISOString() }
+    const p = process(sqlite, undefined, CHUNK_BYTES, { clock, requestChunkGraceMs: 60_000 })
+    const release = (call: string) => {
+      sqlite.seed(DOMAIN, 'UPDATE md_call SET request = NULL WHERE call = ?', [call])
+      sqlite.seed(DOMAIN, 'DELETE FROM md_request WHERE call = ?', [call])
+    }
+    const first = p.admit('first', requestOf(5000))
+    expect(await p.commands.admit(first)).toHaveProperty('ok')
+    release('mcall_first')
+    at += 1_000
+    expect(await p.commands.admit(p.admit('marks', REQUEST))).toHaveProperty('ok')
+    at += 1_000
+    expect(await p.commands.admit(p.admit('again', first.request))).toHaveProperty('ok')
+    release('mcall_again')
+    at += 50_000
+    expect(await p.commands.admit(p.admit('marks-again', REQUEST))).toHaveProperty('ok')
+    at += 20_000
+    expect(await p.commands.admit(p.admit('sweeps', REQUEST))).toHaveProperty('ok')
+    const left = storedChunkDigests(sqlite)
+    for (const chunk of chunksOfRequest(first.request)) expect(left).toContain(chunk)
   })
 
   it('read back as admitted for every call that holds its request, in any order of admissions, releases and time', async () => {

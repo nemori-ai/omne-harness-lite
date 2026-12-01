@@ -44,6 +44,9 @@ describe('naming a call that left by its producer', () => {
 
   it('is not verified before the migration', () => {
     const { port } = database()
-    expect(callLeftPositionMigration.verify(port as never)).toMatchObject({ kind: 'failed' })
+    expect(callLeftPositionMigration.verify(port as never)).toEqual({
+      kind: 'failed',
+      diagnostic: 'the producer indices of the calls that left lack the position',
+    })
   })
 })

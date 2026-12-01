@@ -99,12 +99,8 @@ export class InputTree {
     this.nodes = admit ? 1 : 0
   }
   take(value: unknown, field: string, depth = 1): Outcome<Taken, ModelInputRejection> {
-    const known = typeof value === 'object' && value !== null ? judgedTrees.get(value) : undefined
-    if (known !== undefined && this.fits(known, depth)) {
-      this.nodes += known.nodes
-      this.strings += known.strings
-      return succeed({ value, usage: known })
-    }
+    const known = this.reused(value, depth)
+    if (known !== undefined) return succeed({ value, usage: known })
     const before = { nodes: this.nodes, strings: this.strings }
     this.deepest = depth
     const copied = this.copy(value, field, depth)
@@ -115,6 +111,14 @@ export class InputTree {
       depth: this.deepest - depth + 1,
     }
     return succeed({ value: copied.ok, usage })
+  }
+  private reused(value: unknown, depth: number): TreeUsage | undefined {
+    const known = judgedTrees.get(value as object)
+    if (known === undefined || !this.fits(known, depth)) return undefined
+    this.nodes += known.nodes
+    this.strings += known.strings
+    this.deepest = Math.max(this.deepest, depth + known.depth - 1)
+    return known
   }
   private fits(usage: TreeUsage, depth: number): boolean {
     return (
@@ -131,13 +135,7 @@ export class InputTree {
       : null
   }
   copy(value: unknown, field: string, depth = 1): Outcome<unknown, ModelInputRejection> {
-    const known = typeof value === 'object' && value !== null ? judgedTrees.get(value) : undefined
-    if (known !== undefined && this.fits(known, depth)) {
-      this.nodes += known.nodes
-      this.strings += known.strings
-      this.deepest = Math.max(this.deepest, depth + known.depth - 1)
-      return succeed(value)
-    }
+    if (this.reused(value, depth) !== undefined) return succeed(value)
     this.nodes += 1
     if (this.nodes > MODEL_INPUT_LIMITS.maxNodes) return rejected(field, 'budget-nodes')
     if (typeof value === 'string') return this.copyString(value, field)

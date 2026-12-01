@@ -206,6 +206,15 @@ describe('the history digest of judged messages, kept by the message', () => {
     expect(project(a).prefix).toBe(project(a).prefix)
   })
 
+  it('reads a message that is not judged afresh: a changed message projects a changed history', () => {
+    const plain = structuredClone([user('a', 'one'), user('b', 'two')])
+    const before = project(plain).prefix
+    const block = plain[1]?.blocks[0] as { text: string } | undefined
+    if (block === undefined) throw new Error('fixture')
+    block.text = 'changed'
+    expect(project(plain).prefix).not.toBe(before)
+  })
+
   it('writes each judged message out once, however often its history is projected', () => {
     const judged = [user('a', 'one'), user('b', 'two'), user('c', 'three')].map(message =>
       must(judgeModelMessage(message)),

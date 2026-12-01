@@ -79,6 +79,25 @@ describe('the texts of the messages of a request', () => {
     }
   })
 
+  it('write each judged message once, request after request', () => {
+    const judged = [user(1), user(2), user(3)].map(message => must(judgeModelMessage(message)))
+    const read = vi.spyOn(Object, 'entries')
+    const first = messageTexts(judged)
+    expect(messageTexts(judged)).toEqual(first)
+    expect(messageTexts(judged.slice(0, 2))).toEqual(first.slice(0, 2))
+    for (const message of judged)
+      expect(read.mock.calls.filter(([of]) => of === message)).toHaveLength(1)
+  })
+
+  it('read a message that is not judged afresh: a changed message gives changed texts', () => {
+    const plain = structuredClone([user(1), user(2)])
+    const before = messageTexts(plain)
+    const block = plain[1]?.blocks[0] as { text: string } | undefined
+    if (block === undefined) throw new Error('fixture')
+    block.text = 'changed'
+    expect(messageTexts(plain)[1]).not.toBe(before[1])
+  })
+
   it('tell a request that begins with the one before from one whose beginning changed', () => {
     const before = [user(1), user(2)]
     const adopted = adoptedAfter(before)

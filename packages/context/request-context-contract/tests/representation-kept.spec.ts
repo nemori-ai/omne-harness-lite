@@ -80,4 +80,11 @@ describe('a frozen message chooses once under one policy and one capability', ()
     expect(Object.isFrozen(chosen?.blocks)).toBe(true)
     expect(Object.isFrozen(chosen?.blocks[0])).toBe(true)
   })
+
+  it('does not hand on a message the judge refuses', () => {
+    const refused = { ...message(0, 'one'), role: 'nobody' } as unknown as Message
+    expect(() => chooseRepresentations({ messages: [refused], capability: TEXT, policy })).toThrow(
+      'Representation policy produced an invalid message: message',
+    )
+  })
 })

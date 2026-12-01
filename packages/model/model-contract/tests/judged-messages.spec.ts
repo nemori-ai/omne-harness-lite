@@ -1,10 +1,12 @@
 import fc from 'fast-check'
 import { describe, expect, it, vi } from 'vitest'
 import {
+  isJudgedModelMessage,
   judgeFixedModelRequest,
   judgeModelMessage,
   MODEL_INPUT_LIMITS,
 } from '@omne-harness/model-contract/provider'
+import { InputTree } from '../src/input-tree.ts'
 import { must, request } from './scripted-support.ts'
 
 const visibility = { toHuman: true, toModel: true }
@@ -84,7 +86,60 @@ describe('a request made of messages the judge judged one by one', () => {
   })
 
   it('refuses what judgeMessage refuses, and keeps nothing of it', () => {
-    expect(judgeModelMessage({ ...messageOf(0, 'x'), role: 'nobody' })).toHaveProperty('failure')
-    expect(judgeModelMessage('not a message')).toHaveProperty('failure')
+    const nobody = { ...messageOf(0, 'x'), role: 'nobody' }
+    expect(judgeModelMessage(nobody)).toEqual({ failure: { field: '', reason: 'message' } })
+    expect(isJudgedModelMessage(nobody)).toBe(false)
+    expect(judgeModelMessage('not a message')).toEqual({
+      failure: { field: '', reason: 'message' },
+    })
+  })
+
+  it('refuses what the input tree refuses, as the input tree answers', () => {
+    const cyclic: Record<string, unknown> = { ...messageOf(0, 'x') }
+    cyclic['self'] = cyclic
+    const deep = { ...messageOf(0, 'x'), nested: nestedTo(MODEL_INPUT_LIMITS.maxDepth + 2) }
+    for (const value of [cyclic, deep, { ...messageOf(0, 'x'), call: () => 1 }]) {
+      const refused = new InputTree().take(value, '')
+      expect(refused).toHaveProperty('failure')
+      expect(judgeModelMessage(value)).toEqual(refused)
+    }
+  })
+
+  it('counts a judged message in a request as a copy of it counts: nodes, strings and depth', () => {
+    const judged = [0, 1, 2].map(at => must(judgeModelMessage(messageOf(at, `text ${at}`))))
+    const usage = (messages: readonly unknown[]) => {
+      const taken = new InputTree().take(requestWith(messages), '')
+      if (!('ok' in taken)) throw new Error('taken')
+      return taken.ok.usage
+    }
+    expect(usage(judged)).toEqual(usage(structuredClone(judged)))
+    expect(usage(judged).depth).toBeGreaterThan(3)
+  })
+
+  it('refuses a request of judged messages over the node budget as it refuses copies', () => {
+    const blocks = Array.from({ length: 1000 }, (_, at) => ({
+      kind: 'text',
+      id: `b${String(at)}`,
+      visibility,
+      text: 'x',
+    }))
+    const wide = (at: number) => ({ ...messageOf(at, 'x'), blocks })
+    const judged = Array.from({ length: 21 }, (_, at) => must(judgeModelMessage(wide(at))))
+    const refused = judgeFixedModelRequest(requestWith(judged))
+    expect(refused).toMatchObject({ failure: { reason: 'budget-nodes' } })
+    expect(refused).toEqual(judgeFixedModelRequest(requestWith(structuredClone(judged))))
   })
 })
+
+describe('a message that is not judged', () => {
+  it('is not taken as judged, whatever it is', () => {
+    for (const value of [null, undefined, 1, 'text', messageOf(0, 'x')])
+      expect(isJudgedModelMessage(value)).toBe(false)
+  })
+})
+
+function nestedTo(depth: number): unknown {
+  let value: unknown = 'end'
+  for (let at = 0; at < depth; at += 1) value = { inner: value }
+  return value
+}
