@@ -389,6 +389,7 @@ async function effectOf(
       advice: placed.advice,
       disable: disable === undefined ? null : linesOf(disable),
       remove: remove === undefined ? null : linesOf(remove),
+      ...(placed.reaches === undefined ? {} : { reaches: placed.reaches }),
     }
   } catch {
     return undefined

@@ -493,6 +493,31 @@ describe('enabling a plugin from its page (C307)', () => {
     expect(setEnabled.mock.calls).toEqual([['tool-kit', true]])
   })
 
+  const hostsUnder = (within: HTMLElement): readonly (readonly string[])[] =>
+    [...within.querySelectorAll('dt')]
+      .filter(term => term.textContent === '会连')
+      .map(term =>
+        [...(term.nextElementSibling?.querySelectorAll('li') ?? [])].map(
+          li => li.textContent ?? '',
+        ),
+      )
+
+  it('names the hosts it reaches, one by one, in its facts and in the panel that asks to enable it', () => {
+    const hosts = ['feeds.example.com', '127.0.0.1:8080']
+    shown({ kind: 'read', asset: { effect: { ...withCode, reaches: hosts } } }, false)
+    const page = screen.getByRole('region', { name: 'tool-kit' })
+    expect(hostsUnder(page)).toEqual([hosts])
+    fireEvent.click(screen.getByRole('switch', { name: '启用「tool-kit」' }))
+    expect(hostsUnder(screen.getByRole('dialog'))).toEqual([hosts])
+  })
+
+  it('draws no hosts line where it reaches none', () => {
+    shown({ kind: 'read', asset: { effect: withCode } }, false)
+    expect(hostsUnder(screen.getByRole('region', { name: 'tool-kit' }))).toEqual([])
+    fireEvent.click(screen.getByRole('switch', { name: '启用「tool-kit」' }))
+    expect(hostsUnder(screen.getByRole('dialog'))).toEqual([])
+  })
+
   it('waits for what it would install while it is read, and cannot be confirmed before', () => {
     shown({ kind: 'reading' }, false)
     fireEvent.click(screen.getByRole('switch', { name: '启用「tool-kit」' }))

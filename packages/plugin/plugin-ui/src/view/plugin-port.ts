@@ -34,6 +34,7 @@ export type PluginEffect = Readonly<{
   advice: string | null
   disable: readonly TakenBack[] | null
   remove: readonly TakenBack[] | null
+  reaches?: readonly string[]
 }>
 
 export type PublisherView =
