@@ -1,6 +1,7 @@
 import { SharedMap, forkOf } from './shared-map.ts'
 import { factKey, holdText, materialHold, resultKey, type HoldKind } from './facts.ts'
-import type { AgentExecutionId, ConsumptionId } from '@omne-harness/agent-contract'
+import type { AgentExecutionId, ConsumptionId, DurableEvidence } from '@omne-harness/agent-contract'
+import { canonical } from '../testing/canonical.ts'
 import { inputOpen } from './inputs.ts'
 import {
   emptyExecutionView,
@@ -8,6 +9,7 @@ import {
   heldBatchOf,
   isLoopRecord,
   loopCustodyKept,
+  loopFold,
   loopOwedActions,
   loopCompacting,
   loopUnprocessed,
@@ -153,8 +155,33 @@ const intentHeld = (item: IntentView, view: ExecutionView): boolean =>
   loopOwedActions(view).has(item.action) ||
   loopUnprocessed(view, item.pending.consumption)
 
+const loopMaterials = new WeakMap<ExecutionView, ReadonlySet<string>>()
+
+function loopHeldMaterials(view: ExecutionView): ReadonlySet<string> {
+  const known = loopMaterials.get(view)
+  if (known !== undefined) return known
+  const taken = new Set<string>()
+  for (const item of view.bindings) if (item.taken && !item.unbound) taken.add(item.consumption)
+  const untaken = (intent: IntentView | undefined) =>
+    intent === undefined || !taken.has(intent.pending.consumption)
+  const sources: DurableEvidence[] = []
+  for (const intent of view.intents.values())
+    if (intentHeld(intent, view) && untaken(intent)) sources.push(intent.pending.fixed)
+  for (const { action, verdict, slot, held: background } of loopFold(view)?.acts ?? [])
+    if (verdict?.kind === 'allowed' && verdict.request !== null && slot === null && !background)
+      if (untaken(view.intents.get(action))) sources.push(verdict.request)
+  const kept = new Set(sources.map(source => canonical(source)))
+  loopMaterials.set(view, kept)
+  return kept
+}
+
+const loopJudged = (view: ExecutionView): number =>
+  view.loop.reduce((last, item) => Math.max(last, item.pub), 0)
+
 export const materialHeld = (item: MaterialView, view: ExecutionView, key: string): boolean =>
-  held(view, 'material', materialHold(key)) || item.pub > view.holdsJudged
+  loopExecution(view)
+    ? item.pub > loopJudged(view) || loopHeldMaterials(view).has(key)
+    : held(view, 'material', materialHold(key)) || item.pub > view.holdsJudged
 
 export const materialReleased = (item: MaterialView, view: ExecutionView, key: string): boolean =>
   item.readers === 'until-release' && !materialHeld(item, view, key)

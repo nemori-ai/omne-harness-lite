@@ -305,6 +305,7 @@ export type FactBody =
       pending: Ref<PendingCall>
       consumption: ConsumptionId
       instance: AgentInstanceId
+      taken: boolean
     }>
   | Readonly<{
       kind: 'target.unbound'

@@ -904,8 +904,7 @@ export function createJournalReceiving<P>(hooks: Hooks<P>) {
   }
   const toolTargetPort: ToolReceptionTargets<P> = {
     async forExecution(input) {
-      const access = { ...input.access, execution: input.execution }
-      const permission = qualified(access)
+      const permission = qualified({ ...input.access, execution: input.execution })
       if ('failure' in permission) return permission
       return succeed(
         structuredClone(
@@ -973,6 +972,7 @@ export function createJournalReceiving<P>(hooks: Hooks<P>) {
           pending: refOf(value),
           consumption: pending.consumption,
           instance,
+          taken: pending.kind === 'tool' && pending.acceptance === 'accepted',
         })
       }
       return {

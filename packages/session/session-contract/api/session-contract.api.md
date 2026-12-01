@@ -1043,7 +1043,7 @@ export declare function associated(binding: CallBinding, purpose: string): Sessi
 export declare function validateRegistration(snapshot: WorkSnapshot, registration: SessionCallRegistration, run?: RunId): void;
 export declare function legacyRegistration(snapshot: WorkSnapshot, consumption: ConsumptionId, binding: CallBinding): SessionCallRegistration;
 export declare function registerCall(draft: Draft, consumption: ConsumptionId, registration: SessionCallRegistration, source: DurableEvidence, association: DurableEvidence | null): void;
-export declare function voidCall(draft: Draft, consumption: ConsumptionId): null;
+export declare function voidCall(draft: Draft, consumption: ConsumptionId, basis: DurableEvidence): null;
 export declare function unassociateCall(draft: Draft, consumption: ConsumptionId): null;
 export declare function registeredWaiting(draft: Draft, run: RunId, calls: readonly SessionCallWait[], other: readonly Waiting[]): void;
 export declare function validateResult(binding: CallBinding, result: ProducedResult): void;
@@ -1085,6 +1085,7 @@ export type SessionCallRecord = Readonly<{
     registration: SessionCallRegistration;
     registered: DurableEvidence;
     association: DurableEvidence | null;
+    voided?: DurableEvidence;
 }>;
 export type SessionCallWait = Readonly<{
     consumption: ConsumptionId;

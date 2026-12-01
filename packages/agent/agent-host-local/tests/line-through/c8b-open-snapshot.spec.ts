@@ -46,6 +46,8 @@ describe('the record the Agent loads holds its open work only', () => {
       tool: index => ({ content: [replyText(`tool-${index}`, `the content of file ${index}`)] }),
       defaultDelayMs: 20,
       earlier: 'session',
+      // Four calls a step: take, model, act, batch_ready.
+      maxLoopCalls: 4 * (ROUNDS + 2),
     })
     worlds.push(w)
     const journal = loopJournal(w) as { loadLoop: AgentLoopJournal<unknown>['loadLoop'] }

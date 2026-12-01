@@ -5,7 +5,7 @@ import type {
   WorkSnapshot,
 } from '@omne-harness/session-contract'
 import { evidence } from '@omne-harness/session-contract/testing'
-import { callOf, callOpen } from '../src/call-settlement.ts'
+import { boundCall, callOf, callOpen } from '../src/call-settlement.ts'
 import { encodeEntry } from '../src/entries.ts'
 import type { HistoryEntry } from '../src/faces.ts'
 import { compactionCallChangeOf } from '../src/work-entry-state.ts'
@@ -35,16 +35,23 @@ async function registered(): Promise<WorkSnapshot> {
 }
 
 describe('a call whose intent its callee authoritatively excluded', () => {
-  it('leaves the open work: no registration, no consumption, nothing waits on it', async () => {
+  it('leaves the open work and nothing waits on it; it stays a row its producer still reads (Session SPEC 330, 402)', async () => {
     const snapshot = await registered()
     const call = callOf(snapshot, consumption)
     if (call === null) throw new Error('the call was not registered')
     expect(callOpen(snapshot, call)).toBe(true)
-    const voided = { kind: 'call.voided' as const, consumption, basis: evidence('not-accepted') }
+    const basis = evidence('not-accepted')
+    const voided = { kind: 'call.voided' as const, consumption, basis }
     expect(applyExtended(snapshot, voided, evidence('voided'))).toBeNull()
-    expect(callOf(snapshot, consumption)).toBeNull()
-    expect(snapshot.consumptions.map(item => item.id)).not.toContain(consumption)
+    const left = callOf(snapshot, consumption)
+    if (left === null) throw new Error('the voided call left no row')
+    expect(left.record.voided).toEqual(basis)
+    expect(callOpen(snapshot, left)).toBe(false)
     expect((snapshot.callWaits ?? []).map(item => item.consumption)).not.toContain(consumption)
+    expect(boundCall(snapshot, { kind: 'model', call: 'voided-model' })).toEqual({
+      consumption,
+      binding: expect.objectContaining({ action: 'voided-action' }),
+    })
   })
 
   it('voids a call it never registered without a change: it was never out', async () => {

@@ -131,11 +131,12 @@ export function registerCall(
 }
 /** A call whose intent its callee authoritatively excluded is no longer out: it leaves the registrations and waits.
  * One refused before Session registered it leaves nothing behind. */
-export function voidCall(draft: Draft, consumption: ConsumptionId): null {
+export function voidCall(draft: Draft, consumption: ConsumptionId, basis: DurableEvidence): null {
   const gone = (item: Readonly<{ consumption: ConsumptionId }>) => item.consumption === consumption
   const bound = draft.consumptions.find(item => item.id === consumption)
-  draft.callRegistrations = (draft.callRegistrations ?? []).filter(item => !gone(item))
-  draft.consumptions = draft.consumptions.filter(item => item.id !== consumption)
+  draft.callRegistrations = (draft.callRegistrations ?? []).map(item =>
+    gone(item) ? { ...item, voided: basis } : item,
+  )
   draft.callWaits = (draft.callWaits ?? []).filter(item => !gone(item))
   draft.waiting = draft.waiting.filter(
     item =>
@@ -143,11 +144,6 @@ export function voidCall(draft: Draft, consumption: ConsumptionId): null {
       bound === undefined ||
       !equalValue(item.binding.producer, bound.binding.producer),
   )
-  if (draft.workEntryIndex !== undefined)
-    draft.workEntryIndex = {
-      ...draft.workEntryIndex,
-      calls: draft.workEntryIndex.calls.filter(item => !gone(item)),
-    }
   return null
 }
 

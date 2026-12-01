@@ -419,7 +419,7 @@ export function applyExtended(
     case 'account.linked':
       return applyProducerFact(draft, entry)
     case 'call.voided':
-      return voidCall(draft, entry.consumption)
+      return voidCall(draft, entry.consumption, entry.basis)
     case 'call.unassociated':
       return unassociateCall(draft, entry.consumption)
     case 'call.backgrounded':

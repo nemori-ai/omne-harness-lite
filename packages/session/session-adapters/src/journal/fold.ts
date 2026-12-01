@@ -405,6 +405,7 @@ function foldTargetBound(
       pending: fact.pending,
       consumption: fact.consumption,
       instance: fact.instance,
+      taken: fact.taken,
       pub,
       ord,
     },

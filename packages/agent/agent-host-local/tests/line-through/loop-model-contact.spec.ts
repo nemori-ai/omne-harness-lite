@@ -174,6 +174,14 @@ describe('a main model call the Model answers lost (Agent SPEC 118–121)', () =
     expect(w.modelCalls).toHaveLength(2)
   })
 
+  it('a result of the lost call that arrives late changes nothing: the Run ends completed, its history without it', async () => {
+    const { w } = await lostThenLate('model-lost-late-run')
+    expect(await completed(w)).toBe('completed')
+    const history = JSON.stringify(await w.modelView())
+    expect(history).toContain('the second reply')
+    expect(history).not.toContain('the late reply')
+  })
+
   it('a close of the lost call that did not land asks the Model again and voids the call once', async () => {
     const { w, calls, landed, open } = await world(['the lost reply', 'the reply again'], [0])
     const contact = calls.contact.bind(calls)

@@ -268,6 +268,7 @@ export type BindingView = Readonly<{
   pending: Ref<PendingCall>
   consumption: ConsumptionId
   instance: AgentInstanceId
+  taken: boolean
   pub: number
   ord: number
   unbound?: DurableEvidence
@@ -454,7 +455,7 @@ export function heldBatchOf(view: ExecutionView): string | null {
 
 const folds = new WeakMap<readonly LoopEntryView[], LoopRecordView | null>()
 
-function loopFold(view: ExecutionView): LoopRecordView | null {
+export function loopFold(view: ExecutionView): LoopRecordView | null {
   if (folds.has(view.loop)) return folds.get(view.loop) ?? null
   const entries = [...view.loop].sort((a, b) => a.index - b.index).map(item => item.entry)
   const folded = entries.length === 0 ? null : foldLoopRecord(entries)
