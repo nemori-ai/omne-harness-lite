@@ -61,4 +61,5 @@ export function placingOf(facts: CanvasFacts, canvas: CanvasId, reference: Refer
   return { item: facts.itemOf(canvas, reference), placed: facts.items(canvas, 'on').length }
 }
 
-export const pendingPileEventsOf = (facts: CanvasFacts, limit: number) => facts.pileEvents(limit)
+export const pendingPileEventsOf = (facts: CanvasFacts, limit: number): readonly PileEvent[] =>
+  facts.pileEvents(limit)
