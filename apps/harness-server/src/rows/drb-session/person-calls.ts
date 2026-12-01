@@ -7,6 +7,7 @@ import { canonicalDigest } from '@omne-harness/tool'
 import {
   judgeToolDelivery,
   type ConsumerRef,
+  type ToolAvailability,
   type ToolCatalog,
   type ToolInvokeOutcome,
   type ToolInvokeRequest,
@@ -118,6 +119,9 @@ const unavailable = (reason: string): CallOutcome => ({ kind: 'unavailable', rea
 const refused = (reason: string): CallOutcome => ({ kind: 'refused', reason })
 
 type Found = Awaited<ReturnType<ChildReads['lookup']>>
+type Available = Extract<ToolAvailability, Readonly<{ kind: 'available' }>>
+type Usable = Extract<Awaited<ReturnType<PersonCallPorts['roots']>>, Readonly<{ kind: 'usable' }>>
+type Trusted = Extract<ToolRelease, Readonly<{ kind: 'trusted' }>>
 
 /** The call as it stands, read as the person: its end when it has one, else null. */
 export async function endOf(
@@ -180,22 +184,11 @@ export async function untilEnd(
 /** A person's call of the target, made as a call of its own in the tenant's environment, over the roots of the DRB. */
 export function createPersonCalls(ports: PersonCallPorts): Pick<ProgramCalls, 'call'> {
   type Target = Readonly<{ tool: string; command: string }>
-  async function prepare(
-    principal: unknown,
-    tenant: TenantId,
-    account: string,
-    target: Target,
-    args: Json,
-    drb: DrbId,
-    asker: unknown,
-  ) {
-    const roots = await ports.roots({ principal: asker, tenant, drb })
-    if (roots.kind === 'refused') return refused(roots.reason)
-    if (roots.kind === 'unavailable') return unavailable(roots.diagnostic)
-    const release = ports.release()
-    const catalog = ports.catalog()
-    if (release.kind !== 'trusted' || catalog === undefined)
-      return unavailable('the release or the tool catalog is not there')
+  async function availableTarget(
+    catalog: ToolCatalog<unknown>,
+    at: Readonly<{ principal: unknown; tenant: TenantId; target: Target; release: Trusted }>,
+  ): Promise<Available | CallOutcome> {
+    const { principal, tenant, target, release } = at
     const inspected = await catalog
       .inspect({
         principal,
@@ -209,7 +202,21 @@ export function createPersonCalls(ports: PersonCallPorts): Pick<ProgramCalls, 'c
       return unavailable('the tool catalog did not answer for the target')
     if (inspected.ok.kind !== 'available')
       return refused(`the tool ${target.tool} is not adopted or not usable now`)
-    const availability = inspected.ok
+    return inspected.ok
+  }
+
+  function requestOf(
+    parts: Readonly<{
+      tenant: TenantId
+      account: string
+      target: Target
+      args: Json
+      roots: Usable
+      release: Trusted
+      availability: Available
+    }>,
+  ): ToolInvokeRequest | CallOutcome {
+    const { tenant, account, target, args, roots, release, availability } = parts
     const { definition } = availability
     const effective = JSON.stringify(
       definition.kind === 'function'
@@ -255,6 +262,27 @@ export function createPersonCalls(ports: PersonCallPorts): Pick<ProgramCalls, 'c
       limits: { concurrency: null, scopeBudget: null, ...limits.ok },
     }
     return request
+  }
+
+  async function prepare(
+    principal: unknown,
+    tenant: TenantId,
+    account: string,
+    target: Target,
+    args: Json,
+    drb: DrbId,
+    asker: unknown,
+  ) {
+    const roots = await ports.roots({ principal: asker, tenant, drb })
+    if (roots.kind === 'refused') return refused(roots.reason)
+    if (roots.kind === 'unavailable') return unavailable(roots.diagnostic)
+    const release = ports.release()
+    const catalog = ports.catalog()
+    if (release.kind !== 'trusted' || catalog === undefined)
+      return unavailable('the release or the tool catalog is not there')
+    const availability = await availableTarget(catalog, { principal, tenant, target, release })
+    if (availability.kind !== 'available') return availability
+    return requestOf({ tenant, account, target, args, roots, release, availability })
   }
 
   return {
