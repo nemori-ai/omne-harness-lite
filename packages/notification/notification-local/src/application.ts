@@ -3,11 +3,13 @@ import {
   type ChannelName,
   type NotificationCatalog,
   type NotificationChangeFeed,
+  type NotificationDemand,
   type NotificationDestinations,
   type NotificationInbox,
   type NotificationSending,
   type NotificationSubscriptions,
   type SourceDeclaration,
+  type Instant,
   type StandingRead,
   type StrategyKind,
   type TenantId,
@@ -16,6 +18,7 @@ import {
 } from '@omne-harness/notification-contract'
 import {
   createCatalog,
+  createDemand,
   createChannelRegistry,
   createDelivery,
   createDestinations,
@@ -24,6 +27,10 @@ import {
   createSourceRegistry,
   createStrategyRegistry,
   createSubscriptions,
+  createPullHost,
+  PULL_TIMEOUT_MS,
+  type PullHost,
+  type PullHostDependencies,
   type Clock,
   type NotificationAuthority,
   type NotificationChannels,
@@ -33,7 +40,7 @@ import {
   type SubscriptionCreators,
 } from '@omne-harness/notification'
 import { createChanges, inAppChannel, observed } from './changes.ts'
-import { createWakeUps, type Timers } from './hints.ts'
+import { createWakeUps, type Timers, type WakeUps } from './hints.ts'
 import { parsePolicy } from './policy.ts'
 import { AGENT_POSTS, blockedItems, NOTIFICATION_SYSTEM, unavailableItems } from './sources.ts'
 import { createSqlNotificationStore, type NotificationSqlOptions } from './storage/store.ts'
@@ -51,6 +58,7 @@ export type NotificationLocalOptions = Readonly<{
     creators: SubscriptionCreators
     standing: StandingItems
     zone?: (tenant: TenantId) => Promise<string | null>
+    principal?: unknown
   }>
   clock: Clock
   timers: Timers
@@ -83,8 +91,10 @@ export type NotificationLocalApplication = NotificationFaces &
     channels: NotificationChannels
     catalogChanged(): void
     changes: NotificationChangeFeed
+    demand: NotificationDemand
     /** The standing items this group publishes about itself for one tenant: its blocked destinations and the kinds that failed. */
     blocked(tenant: TenantId): Promise<StandingRead>
+    pullTroubles(tenant: TenantId): Promise<StandingRead>
     look(tenant: TenantId): void
     /** Does what is due for every tenant. Runs at start and on an interval, so a lost wake-up is made up. */
     scan(): Promise<void>
@@ -145,6 +155,85 @@ function guarded<F extends object>(face: F, lifetime: ReturnType<typeof createLi
   return wrapped as F
 }
 
+function createTurns(
+  timers: Timers,
+  lifetime: ReturnType<typeof createLifetime>,
+  report: (error: unknown) => void,
+  work: Readonly<{
+    pull(tenant: TenantId): Promise<Instant | null>
+    deliver(tenant: TenantId): Promise<unknown>
+  }>,
+): Readonly<{
+  hints: WakeUps
+  look(tenant: TenantId): void
+  advance(tenant: TenantId): void
+  wake(tenant: TenantId): void
+}> {
+  const looked = new Set<TenantId>()
+  const look = (tenant: TenantId) => {
+    if (lifetime.stopping) return
+    looked.add(tenant)
+    lifetime.track(work.pull(tenant)).then(at => {
+      if (at !== null) hints.wakeAt(tenant, at)
+    }, report)
+  }
+  const deliver = (tenant: TenantId) => {
+    if (!lifetime.stopping) lifetime.track(work.deliver(tenant)).catch(report)
+  }
+  const wake = (tenant: TenantId) => {
+    look(tenant)
+    deliver(tenant)
+  }
+  const hints = createWakeUps(timers, wake)
+  const advance = (tenant: TenantId) => {
+    deliver(tenant)
+    if (!looked.has(tenant)) look(tenant)
+  }
+  return { hints, look, advance, wake }
+}
+
+function pullHostOf(
+  parts: Pick<PullHostDependencies, 'demand' | 'store' | 'clock' | 'report'> &
+    Readonly<{ sources: NotificationSources }>,
+  sending: PullHostDependencies['sending'],
+  ports: NotificationLocalOptions['ports'],
+): PullHost {
+  const { sources, ...rest } = parts
+  return createPullHost({
+    ...rest,
+    sending,
+    sources: tenant =>
+      sources.list(tenant).flatMap(read => (read.kind === 'registered' ? [read.declaration] : [])),
+    principal: ports.principal ?? null,
+    timeoutMs: PULL_TIMEOUT_MS,
+  })
+}
+
+function blockedOf(
+  store: ReturnType<typeof createSqlNotificationStore>,
+  clock: Clock,
+  channels: NotificationChannels,
+  strategies: NotificationStrategies | undefined,
+): NotificationLocalApplication['blocked'] {
+  return async tenant => {
+    const state = await store.delivery(tenant, clock.now())
+    if (state.kind === 'unavailable') return { kind: 'unknown' }
+    const { destinations, failures } = state.value
+    const label = (name: string) => {
+      const found = channels.lookup(name as ChannelName, tenant)
+      return found.kind === 'registered' ? found.channel.label : undefined
+    }
+    const title = (kind: string) => {
+      const found = strategies?.lookup(kind, tenant)
+      return found?.kind === 'registered' ? found.strategy.title : undefined
+    }
+    return {
+      kind: 'ok',
+      items: [...blockedItems(destinations, label), ...unavailableItems(failures, title)],
+    }
+  }
+}
+
 export async function createNotificationLocalApplication(
   options: NotificationLocalOptions,
 ): Promise<NotificationLocalApplication> {
@@ -165,11 +254,12 @@ export async function createNotificationLocalApplication(
   const { sources, channels, strategies } = options.registry ?? held!
   const lifetime = createLifetime()
 
-  const advance = (tenant: TenantId) => {
-    if (!lifetime.stopping) lifetime.track(delivery.advance(tenant)).catch(report)
-  }
-  const hints = createWakeUps(options.timers, advance)
+  const { hints, look, advance, wake } = createTurns(options.timers, lifetime, report, {
+    pull: tenant => pulls.look(tenant),
+    deliver: tenant => delivery.advance(tenant),
+  })
   const delivery = createDelivery({
+    principal: options.ports.principal ?? null,
     store,
     channels,
     sources,
@@ -193,6 +283,7 @@ export async function createNotificationLocalApplication(
   async function scan(): Promise<void> {
     const tenants = await options.sql.tenants()
     if (tenants === null) return
+    for (const tenant of tenants) look(tenant)
     await Promise.all(tenants.map(tenant => lifetime.track(delivery.advance(tenant))))
   }
   let cancelPeriodic = (): void => {}
@@ -234,13 +325,15 @@ export async function createNotificationLocalApplication(
       defaults,
       beatRange,
       defaultBeatMinutes: policy.beat.defaultMinutes,
-      changed: advance,
+      changed: wake,
       ...(strategies === undefined ? {} : { strategies }),
     }),
     destinations: createDestinations({ authority, store, channels, defaults }),
     catalog: createCatalog({ authority, sources, channels }),
   }
 
+  const demand = createDemand({ store, clock, sources })
+  const pulls = pullHostOf({ demand, store, clock, report, sources }, faces.sending, options.ports)
   let closing: Promise<void> | undefined
   await scan()
   schedule()
@@ -252,26 +345,23 @@ export async function createNotificationLocalApplication(
     catalog: guarded(faces.catalog, lifetime),
     sources,
     channels,
-    catalogChanged,
+    catalogChanged() {
+      catalogChanged()
+      options.sql.tenants().then(tenants => tenants?.forEach(look), report)
+    },
     look: advance,
     changes: { subscribe: changes.subscribe },
-    async blocked(tenant) {
-      const state = await store.delivery(tenant, clock.now())
-      if (state.kind === 'unavailable') return { kind: 'unknown' }
-      const { destinations, failures } = state.value
-      const label = (name: string) => {
-        const found = channels.lookup(name as ChannelName, tenant)
-        return found.kind === 'registered' ? found.channel.label : undefined
-      }
-      const title = (kind: string) => {
-        const found = strategies?.lookup(kind, tenant)
-        return found?.kind === 'registered' ? found.strategy.title : undefined
-      }
-      return {
-        kind: 'ok',
-        items: [...blockedItems(destinations, label), ...unavailableItems(failures, title)],
-      }
+    demand: {
+      wanted: (tenant, source, types) =>
+        lifetime.stopping
+          ? Promise.resolve('unavailable' as const)
+          : lifetime.track(demand.wanted(tenant, source, types)),
     },
+    blocked: blockedOf(store, clock, channels, strategies),
+    pullTroubles: tenant =>
+      lifetime.stopping
+        ? Promise.resolve({ kind: 'unknown' })
+        : lifetime.track(pulls.troubles(tenant)),
     scan,
     close() {
       closing ??= (async () => {

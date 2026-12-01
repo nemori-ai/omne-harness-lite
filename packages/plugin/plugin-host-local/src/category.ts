@@ -1,4 +1,5 @@
 import {
+  digestBytes,
   heldPoint,
   judgePackageContent,
   readBodyText,
@@ -22,6 +23,7 @@ import {
   judgePackage,
   membersOf,
   readManifest,
+  type OutboundCredential,
   type PlacedMember,
   type PluginManifest,
 } from '@omne-harness/plugin-protocol'
@@ -41,7 +43,7 @@ export const pluginCategoryDisplay: CategoryDisplay = Object.freeze({
     'Fill <point>, <key> and the data from OmneExtensionPoints show <point>: it says whether plugins may put there and gives a member to copy.',
     'A manifest reads schema (always 1), name (lower-case letters, digits and hyphens), summary, client and server; kind is written by a skin alone (category skin). Other fields are not read.',
     'A member names a point and a key and gives exactly one of: data (a JSON value); module with export (a .js file in this directory and the name it exports); directory (a directory in this directory).',
-    'Members of the interface go under client, members of the server under server. OmneExtensionPoints show with the name of a point says what that point takes and gives a member to copy.',
+    'Members of the interface go under client, members of the server under server; server.outbound lists the hosts its code may reach and the credentials a person sets for it. OmneExtensionPoints show with the name of a point says what that point takes and gives a member to copy.',
   ].join('\n'),
 })
 
@@ -291,9 +293,60 @@ function packageContract(
   }
 }
 
+type SettingDefinitions = NonNullable<Awaited<ReturnType<NonNullable<BodyContract['settings']>>>>
+type SettingItem = SettingDefinitions['items'][number]
+
+const OUTBOUND_SETTINGS = 'plugin.outbound'
+const CREDENTIALS_GROUP = 'credentials'
+
+const credentialItem = ({ name, title, header }: OutboundCredential): SettingItem => ({
+  id: name,
+  groupId: CREDENTIALS_GROUP,
+  category: 'placement-identity',
+  presentation: {
+    title,
+    description: `这份 plugin 向外发请求时带的凭据，放进请求头 ${header}。`,
+    impact: '下一次请求带上新值；没有设时带这份凭据的请求被拒。',
+    clear: '这一层不再提供这份凭据。',
+    adoption: 'next-read',
+  },
+  valueSchema: { type: 'string', minLength: 1 },
+  default: { kind: 'absent' },
+  merge: 'override',
+  sensitivity: 'secret',
+})
+
+function outboundSettings(manifest: PluginManifest): SettingDefinitions | null {
+  const credentials = manifest.server?.outbound?.credentials ?? []
+  if (credentials.length === 0) return null
+  const content = {
+    providerId: OUTBOUND_SETTINGS,
+    definitionId: manifest.name,
+    groups: [
+      {
+        id: CREDENTIALS_GROUP,
+        parentId: null,
+        title: '凭据',
+        description: `plugin ${manifest.name} 向外发请求时由宿主放进请求头的凭据。`,
+        order: 0,
+      },
+    ],
+    items: credentials.map(credentialItem),
+  }
+  const version = digestBytes(new TextEncoder().encode(JSON.stringify(content)))
+  return { ...content, version }
+}
+
 /** Plugin as a category. A manifest that says it is a skin is not held here. */
 export function pluginBodyContract(categories: CategoryView): BodyContract {
-  return packageContract(categories, PLUGIN_CATEGORY, 'plugins', plainFault)
+  return {
+    ...packageContract(categories, PLUGIN_CATEGORY, 'plugins', plainFault),
+    settings(body) {
+      const manifest = manifestOf(body)
+      if (typeof manifest === 'string') throw new Error(manifest)
+      return outboundSettings(manifest)
+    },
+  }
 }
 
 /** Skin as a category: the contract of Plugin, narrowed to a manifest that says it is a skin and writes no server side. */

@@ -112,7 +112,8 @@ describe('changes', () => {
     expect(channel.leavesSystem).toBe(false)
     expect([channel.label, channel.address.hint]).toEqual(['应用内', '留空'])
     const recipient = { kind: 'person' } as const
-    const result = await channel.deliver({ tenant: t1, recipient, address: '', unit: {} as never })
+    const delivery = { principal: null, tenant: t1, recipient, address: '', unit: {} as never }
+    const result = await channel.deliver(delivery)
     expect(result).toEqual({ kind: 'delivered' })
     expect(seen).toEqual([{ kind: 'inbox', tenant: t1, recipient }])
   })

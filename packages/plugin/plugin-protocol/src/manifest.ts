@@ -25,7 +25,21 @@ export type Member = DataMember | DirectoryMember | ModuleMember
 export type SideName = 'client' | 'server'
 /** What a plugin says it is. One that says nothing is a plain plugin. */
 export type PluginKind = 'skin'
-export type Side = Readonly<{ needs?: readonly string[]; members: readonly Member[] }>
+export type OutboundCredential = Readonly<{
+  name: string
+  title: string
+  header: string
+  format: string
+}>
+export type Outbound = Readonly<{
+  hosts: readonly string[]
+  credentials?: readonly OutboundCredential[]
+}>
+export type Side = Readonly<{
+  needs?: readonly string[]
+  members: readonly Member[]
+  outbound?: Outbound
+}>
 
 /** What a plugin puts where, as data: nothing of it has to run to know what it puts. */
 export type PluginManifest = Readonly<{
@@ -108,15 +122,87 @@ function memberOf(value: unknown, at: string): Member {
   return { ...place, module, export: named }
 }
 
+const LABEL = '[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?'
+const HOST = new RegExp(`^(${LABEL}(?:\\.${LABEL})*)(?::([0-9]{1,5}))?$`, 'u')
+const IPV4 = /^[0-9]+(?:\.[0-9]+){3}$/u
+const SETTING_ID = /^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,255}$/u
+const HEADER = /^[!#$%&'*+.^_`|~0-9a-z-]+$/u
+const HOP_HEADERS = [
+  'host',
+  'connection',
+  'content-length',
+  'transfer-encoding',
+  'keep-alive',
+  'upgrade',
+  'te',
+  'trailer',
+  'cookie',
+]
+
+function isHost(value: unknown): value is string {
+  const matched = typeof value === 'string' ? HOST.exec(value) : null
+  if (matched === null) return false
+  const [, name = '', port] = matched
+  const inPort = port === undefined || (Number(port) >= 1 && Number(port) <= 65_535)
+  const octets = IPV4.test(name) ? name.split('.').map(Number) : []
+  return inPort && octets.every(octet => octet <= 255)
+}
+
+function headerFault(header: unknown): string | null {
+  if (typeof header !== 'string' || !HEADER.test(header.toLowerCase()))
+    return 'is not the name of a request header'
+  const lower = header.toLowerCase()
+  if (HOP_HEADERS.includes(lower) || lower.startsWith('proxy-'))
+    return `names ${lower}, a header the host keeps for itself`
+  return null
+}
+
+function credentialOf(value: unknown, at: string, before: readonly string[]): OutboundCredential {
+  if (!isFields(value)) throw new Refused(`${at} is not an object`)
+  const { name, title, header, format } = value
+  if (typeof name !== 'string' || !SETTING_ID.test(name))
+    throw new Refused(`${at}.name is not the name of a setting item`)
+  if (before.includes(name)) throw new Refused(`${at}.name ${name} is the name of another one`)
+  if (typeof title !== 'string' || title.trim() === '') throw new Refused(`${at}.title is empty`)
+  const fault = headerFault(header)
+  if (fault !== null) throw new Refused(`${at}.header ${fault}`)
+  if (typeof format !== 'string' || format.split('{}').length !== 2)
+    throw new Refused(`${at}.format does not have one {} where the value goes`)
+  return { name, title, header: header as string, format }
+}
+
+function outboundOf(value: unknown, at: string): Outbound {
+  if (!isFields(value)) throw new Refused(`${at} is not an object`)
+  const { hosts, credentials } = value
+  if (!Array.isArray(hosts) || hosts.length === 0)
+    throw new Refused(`${at}.hosts is not a list of one host or more`)
+  const stray = hosts.findIndex(host => !isHost(host))
+  if (stray >= 0)
+    throw new Refused(
+      `${at}.hosts[${stray}]: ${JSON.stringify(hosts[stray])} is not a lower-case host name or IPv4 address with an optional port`,
+    )
+  if (credentials === undefined) return { hosts: hosts as string[] }
+  if (!Array.isArray(credentials)) throw new Refused(`${at}.credentials is not a list`)
+  const read: OutboundCredential[] = []
+  credentials.forEach((each, index) => {
+    const names = read.map(one => one.name)
+    read.push(credentialOf(each, `${at}.credentials[${index}]`, names))
+  })
+  return { hosts: hosts as string[], credentials: read }
+}
+
 function sideOf(value: unknown, side: SideName): Side {
   if (!isFields(value)) throw new Refused(`${side} is not an object`)
-  const { needs, members } = value
+  const { needs, members, outbound } = value
   if (!Array.isArray(members)) throw new Refused(`${side}.members is not a list`)
   const named = needs === undefined || (Array.isArray(needs) && needs.every(isName))
   if (!named) throw new Refused(`${side}.needs is not a list of names`)
+  if (outbound !== undefined && side === 'client')
+    throw new Refused('client.outbound: only the server side reaches out; write it under server')
   return {
     ...(needs !== undefined && { needs: needs as readonly string[] }),
     members: members.map((member, index) => memberOf(member, `${side}.members[${index}]`)),
+    ...(outbound !== undefined && { outbound: outboundOf(outbound, `${side}.outbound`) }),
   }
 }
 

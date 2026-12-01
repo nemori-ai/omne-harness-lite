@@ -66,12 +66,11 @@ async function lookAt(ports: CanvasPilePorts, ref: ResourceRef, asker: Asker): P
 
 function resolved(look: Look): Resolved {
   if (look.state !== 'found') return look
-  const count = look.items.size
-  return {
-    state: 'found',
-    title: look.pile.name ?? `pile ${look.pile.id}`,
-    describe: `${String(count)} ${count === 1 ? 'item' : 'items'} on the canvas`,
-  }
+  const pages = `${String(look.items.size)} 页`
+  const { name } = look.pile
+  return name === null
+    ? { state: 'found', title: `${pages}的一叠`, describe: '在画布上' }
+    : { state: 'found', title: name, describe: `画布上的 ${pages}` }
 }
 
 function available(look: Look): Availability {

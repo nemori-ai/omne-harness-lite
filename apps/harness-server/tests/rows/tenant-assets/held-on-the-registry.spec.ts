@@ -115,6 +115,7 @@ describe('what the release brings is on the points of the categories', () => {
         )
         expect(official('skill').sort()).toEqual(
           named('skill', [
+            'connect-source',
             'drb',
             'extending-the-app',
             'skill-authoring',
@@ -219,7 +220,6 @@ describe('what a tenant holds is on the points of the categories', () => {
         async tree => {
           const tenantText = savedTenant(tree.home)
           const mine = scopeOfLayer('tenant', tenantText)
-          expect(heldOn(tree, 'skill', mine)).toEqual([])
           const listed = await ledger(tree.clients.assets, tenantOf(tenantText), 'skill')
           expect(listed).toEqual([{ name: 'review', version, disabled: false }])
           expect(heldOn(tree, 'skill', mine).map(held => [held.name, held.version])).toEqual([

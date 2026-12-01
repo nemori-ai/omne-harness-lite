@@ -65,6 +65,7 @@ export type Placement = Readonly<{
         places: readonly PlacedLine[]
         clients: readonly ClientLine[] | null
         advice: string | null
+        reaches?: readonly string[]
       }>
     | Readonly<{ kind: 'unavailable'; reason: string }>
   >

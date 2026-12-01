@@ -22,6 +22,7 @@
     "goal-notification",
     "dispatch-notification",
     "canvas-notification",
+    "mcp-notification",
     "media-storage-sql",
     "media-image",
     "media",
@@ -138,6 +139,7 @@
     "plugin-access",
     "plugin-host",
     "plugin-notification",
+    "plugin-outbound",
     "plugin-server",
     "plugin-storage",
     "page-bundle-access"
@@ -210,6 +212,7 @@
     {
       "row": "notification",
       "names": [
+        "notificationPrincipal",
         "storage",
         "tenantDomainLookup",
         "tenantDomainRegistration",
@@ -581,6 +584,13 @@
       ]
     },
     {
+      "row": "mcp-notification",
+      "names": [
+        "mcpNotificationPrincipal",
+        "tenantDomainScannerPrincipal"
+      ]
+    },
+    {
       "row": "canvas",
       "names": [
         "storage",
@@ -771,6 +781,12 @@
       "row": "plugin-notification",
       "names": [
         "tenantDomainScannerPrincipal"
+      ]
+    },
+    {
+      "row": "plugin-outbound",
+      "names": [
+        "settingsSecretCustody"
       ]
     },
     {

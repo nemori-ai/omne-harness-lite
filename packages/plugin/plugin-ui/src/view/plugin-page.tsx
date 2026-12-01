@@ -7,6 +7,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
   EmptyState,
+  FactList,
+  FactRow,
   GlideMenu,
   IconButton,
   ImpactPanel,
@@ -229,6 +231,13 @@ type Told =
 const publishedBy = (publisher: PublisherView): string | null =>
   publisher.kind === 'person' ? '由人发布' : publisher.kind === 'agent' ? '由 agent 发布' : null
 
+function PublishedBy({
+  publisher,
+}: Readonly<{ publisher: PublisherView | undefined }>): JSX.Element | null {
+  const by = publisher === undefined ? null : publishedBy(publisher)
+  return by === null ? null : <p className="plugin-view-description">{by}</p>
+}
+
 const toldOf = ({ detail }: PluginEntry): Told => {
   if (detail === null || (detail.kind === 'reading' && detail.shown === undefined))
     return { kind: 'reading' }
@@ -242,6 +251,7 @@ type Asked = Readonly<{
   kind: Exclude<Asking, null>
   reading: boolean
   brings: readonly PlacedMember[]
+  reaches: readonly string[] | undefined
   takenBack: readonly TakenBack[] | null
   lead: string | null
   kept: string | undefined
@@ -278,6 +288,7 @@ function useAsked(told: Told, worn: boolean | undefined, ownsSettings: boolean) 
           kind: asking,
           reading,
           brings,
+          reaches: effect?.reaches,
           takenBack,
           lead: asking === 'disable' ? disable.lead : null,
           kept: asking === 'disable' ? disable.kept : KEPT[asking],
@@ -419,9 +430,8 @@ export function PluginReading({
         {row.summary !== null && (
           <p className="plugin-view-description">{row.summary.description}</p>
         )}
-        {publisher !== undefined && publishedBy(publisher) !== null && (
-          <p className="plugin-view-description">{publishedBy(publisher)}</p>
-        )}
+        <PublishedBy publisher={publisher} />
+        <Reaches hosts={effect?.reaches} />
         {facts}
         <ActionLine action={action} confirm={() => view.confirmAsset(row.name)} />
         {troubled === true && (
@@ -443,7 +453,7 @@ export function PluginReading({
           <SettingsSection
             enabled={row.enabled}
             nothingToSet={nothingToSet}
-            permissions={settings.filter(setting => setting.view.kind === 'permission')}
+            permissions={settings.filter(setting => setting.view.kind !== 'ordinary')}
             Row={Row}
             own={own}
           />
@@ -609,7 +619,7 @@ function AskingPanel({
   confirm: () => void
 }>): JSX.Element | null {
   if (asked === null) return null
-  const { kind: asking, reading, brings, takenBack, lead, kept } = asked
+  const { kind: asking, reading, brings, reaches, takenBack, lead, kept } = asked
   return (
     <ImpactPanel
       open={open}
@@ -629,7 +639,10 @@ function AskingPanel({
             label={asking === 'enable' ? '正在读取它会装上什么……' : '正在读取会收回什么……'}
           />
         ) : asking === 'enable' ? (
-          <CodeList places={brings} />
+          <>
+            <CodeList places={brings} />
+            <Reaches hosts={reaches} />
+          </>
         ) : (
           <>
             {lead !== null && <p>{lead}</p>}
@@ -665,6 +678,23 @@ function CodeList({ places }: Readonly<{ places: readonly PlacedMember[] }>): JS
         </li>
       ))}
     </ul>
+  )
+}
+
+function Reaches({
+  hosts,
+}: Readonly<{ hosts: readonly string[] | undefined }>): JSX.Element | null {
+  if (hosts === undefined || hosts.length === 0) return null
+  return (
+    <FactList>
+      <FactRow term="会连">
+        <ul className="plugin-view-hosts">
+          {hosts.map(host => (
+            <li key={host}>{host}</li>
+          ))}
+        </ul>
+      </FactRow>
+    </FactList>
   )
 }
 

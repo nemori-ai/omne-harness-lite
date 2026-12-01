@@ -66,6 +66,7 @@ channels.register(inApp)
 channels.register(sessionInput)
 const hints = fakeHints()
 const delivery = createDelivery({
+  principal: Object.freeze({ kind: 'system', ref: 'notification' }),
   store,
   channels,
   sources,

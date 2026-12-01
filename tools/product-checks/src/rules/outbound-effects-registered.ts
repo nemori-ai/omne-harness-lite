@@ -41,6 +41,8 @@ export const OUTBOUND_SITES: Readonly<Record<string, string>> = {
   'harness-server/src/rows/mcp/callback-receiver.ts':
     'gated: the page says connected only after the gate (rows/mcp/oauth.ts)',
   'harness-server/src/rows/goal-session/rerun.ts': 'gated: the runner is wrapped by afterGate',
+  'harness-server/src/rows/plugin-outbound/client.ts':
+    'gated: the outbound port of plugins passes the gate before each send (rows/plugin-outbound/port.ts)',
   'harness-server/src/control-port.ts':
     'not gated: it tells the operator the outcome of a row swap, nothing of a tenant',
 }

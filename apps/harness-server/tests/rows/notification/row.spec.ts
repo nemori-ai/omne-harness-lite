@@ -27,6 +27,7 @@ describe('the notification row', () => {
           'notificationSources',
           'notificationChannels',
           'notificationChanges',
+          'notificationDemand',
           'notificationStanding',
         ],
         injects: [
@@ -35,6 +36,7 @@ describe('the notification row', () => {
           'tenantDomainLookup',
           'tenantDomains',
           'tenantDomainScannerPrincipal',
+          'notificationPrincipal',
         ],
       },
     })

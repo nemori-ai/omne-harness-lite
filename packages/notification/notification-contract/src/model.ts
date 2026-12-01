@@ -13,12 +13,14 @@ import {
   type SourceName,
   type Term,
 } from './values.ts'
+import { filterKey, sameFilter, type Attributes, type Filter } from './filter.ts'
 
 export type SubscriptionKey = Readonly<{
   recipient: RecipientRef
   source: SourceName
   type: EventTypeName
   scope: Scope
+  filter?: Filter
 }>
 
 export type Subscription = SubscriptionKey &
@@ -72,7 +74,8 @@ export function sameSubscriptionKey(a: SubscriptionKey, b: SubscriptionKey): boo
     sameRecipient(a.recipient, b.recipient) &&
     a.source === b.source &&
     a.type === b.type &&
-    sameScope(a.scope, b.scope)
+    sameScope(a.scope, b.scope) &&
+    sameFilter(a.filter, b.filter)
   )
 }
 
@@ -107,4 +110,33 @@ export function scopeRank(scope: Scope): readonly [number, number] {
   if (scope.kind === 'subject') return [2, 0]
   if (scope.kind === 'subject-prefix') return [1, scope.prefix.length]
   return [0, 0]
+}
+
+export function filterMatches(
+  filter: Filter | undefined,
+  attributes: Attributes | undefined,
+): boolean {
+  for (const [name, condition] of Object.entries(filter ?? {})) {
+    const value = attributes?.[name]
+    if (value === undefined) return false
+    if ('equals' in condition ? value !== condition.equals : !condition.in.includes(value))
+      return false
+  }
+  return true
+}
+
+export function filterRank(filter: Filter | undefined): number {
+  return Object.keys(filter ?? {}).length
+}
+
+export function moreSpecific(a: SubscriptionKey, b: SubscriptionKey): boolean {
+  const [kind, length] = scopeRank(a.scope)
+  const [bKind, bLength] = scopeRank(b.scope)
+  if (kind !== bKind) return kind > bKind
+  if (length !== bLength) return length > bLength
+  const rank = filterRank(a.filter)
+  const bRank = filterRank(b.filter)
+  if (rank !== bRank) return rank > bRank
+  const text = JSON.stringify([scopeKey(a.scope), filterKey(a.filter)])
+  return text < JSON.stringify([scopeKey(b.scope), filterKey(b.filter)])
 }

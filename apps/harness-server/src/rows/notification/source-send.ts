@@ -1,5 +1,6 @@
 import {
   BODY_CEILING,
+  type Attributes,
   tenantIdSchema,
   type NotificationSending,
   type RecipientRef,
@@ -23,6 +24,8 @@ export type SourceEvent = Readonly<{
   body: string
   locator: Readonly<{ kind: string; ref: string }> | null
   named: readonly RecipientRef[]
+  alsoAbout?: readonly string[]
+  attributes?: Attributes
 }>
 
 export type SourceSendAnswer =
@@ -31,12 +34,15 @@ export type SourceSendAnswer =
   | Readonly<{ kind: 'unavailable' | 'unknown' }>
 
 export function sourceRequest(event: SourceEvent): SendRequestInput {
-  const { tenant, source, eventId, type, subject, at, locator, named } = event
+  const { tenant, source, eventId, type, subject, at, locator, named, alsoAbout, attributes } =
+    event
   return {
     identity: { tenant, source, eventId },
     event: {
       type,
       subject,
+      ...(alsoAbout === undefined || alsoAbout.length === 0 ? {} : { alsoAbout: [...alsoAbout] }),
+      ...(attributes === undefined || Object.keys(attributes).length === 0 ? {} : { attributes }),
       at,
       content: {
         title: clip(event.title, TITLE_MAX),

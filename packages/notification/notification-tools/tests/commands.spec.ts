@@ -312,8 +312,52 @@ describe('sources and subscriptions', () => {
           agentsMaySubscribe: true,
           agentDefault: 'off',
         },
+        {
+          type: 'by-service',
+          label: 'Label of by-service',
+          description: 'A thing by-service.',
+          kind: 'event',
+          subject: { presence: 'optional', hint: 'a repository path' },
+          agentsMaySubscribe: true,
+          agentDefault: 'off',
+          attributes: [{ name: 'service', label: 'Service', atSource: true }],
+        },
       ],
     })
+  })
+
+  it('subscribes with a filter beside a subscription without one, is reached only when it holds, and removes it by the same filter', async () => {
+    const d = domain()
+    const a = caller(d)
+    const kind = { source: 'demo.things', type: 'by-service' }
+    const filter = { service: { equals: 'billing' } }
+    await a.ok('subscribe', { ...kind, level: 'strong', filter })
+    await a.ok('subscribe', { ...kind, level: 'off' })
+    const listed = await a.ok('subscriptions')
+    expect(
+      listed.value.subscriptions.map((each: { level: string; filter?: unknown }) => [
+        each.level,
+        each.filter,
+      ]),
+    ).toEqual([
+      ['strong', filter],
+      ['off', undefined],
+    ])
+    await d.emit('e-auth', { type: 'by-service' as never, attributes: { service: 'auth' } })
+    await d.emit('e-bill', { type: 'by-service' as never, attributes: { service: 'billing' } })
+    const inbox = await a.ok('inbox')
+    expect(
+      inbox.value.notifications.map((each: { event: string; why: unknown }) => [
+        each.event,
+        each.why,
+      ]),
+    ).toEqual([['e-bill', { kind: 'subscription', scope: { kind: 'all' }, filter, note: null }]])
+    expect(await a.ok('unsubscribe', { ...kind, filter })).toEqual({
+      head: 'done Notifications unsubscribe',
+      value: { recalled: false },
+    })
+    const left = await a.ok('subscriptions')
+    expect(left.value.subscriptions.map((each: { level: string }) => each.level)).toEqual(['off'])
   })
 
   it('sets a subscription with its call as the creator, lists it, and returns it to the default', async () => {
@@ -400,6 +444,11 @@ describe('sources and subscriptions', () => {
       /^term-in-past: /,
     ],
     [{ source: 'Not A Source', type: 'changed', level: 'weak' }, 'invalid', /^invalid-request: /],
+    [
+      { ...changed, level: 'weak', filter: { service: { equals: 'billing' } } },
+      'invalid',
+      /^filter-does-not-fit: /,
+    ],
   ])(
     'a subscription the domain refuses is a failure with its reason',
     async (params, kind, reason) => {

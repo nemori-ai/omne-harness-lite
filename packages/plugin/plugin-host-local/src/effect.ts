@@ -233,8 +233,10 @@ function loadsOf(manifest: PluginManifest): string {
   const sides = (['client', 'server'] as const).filter(
     side => (manifest[side]?.members.length ?? 0) > 0,
   )
-  if (sides.length === 0) return 'nothing to load: the manifest writes no member.'
-  return `loads on: ${sides.join(', ')}.${sides.includes('server') ? '' : ' Server: nothing to load.'}`
+  const hosts = manifest.server?.outbound?.hosts ?? []
+  const reaches = hosts.length === 0 ? '' : ` Reaches out to: ${hosts.join(', ')}.`
+  if (sides.length === 0) return `nothing to load: the manifest writes no member.${reaches}`
+  return `loads on: ${sides.join(', ')}.${sides.includes('server') ? '' : ' Server: nothing to load.'}${reaches}`
 }
 
 function waitersOn(input: PluginImpactInput, now: readonly Placed[]): readonly ImpactLine[] {

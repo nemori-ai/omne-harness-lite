@@ -25,6 +25,7 @@ import {
   failuresOf,
   focusOf,
   notificationOf,
+  pullStatesOf,
   recipientsOf,
   select,
   sendOf,
@@ -74,6 +75,7 @@ function summaries(
       cause,
       acceptedAt,
       marks,
+      external: send.external,
     }
     return { summary, rest: { subject, at, body: content.body, locator: content.locator } }
   })
@@ -159,6 +161,7 @@ const READS = {
     }
   },
   unresolved: (port: SqlPort, recipient: RecipientRef) => sqlTxn(port).unresolved(recipient),
+  pullStates: pullStatesOf,
 } as const
 
 const requestSchema = z.strictObject({

@@ -119,7 +119,12 @@ export const mcpEndpointGates = Object.freeze({
   category: 'mcp',
   ownerId: 'mcp.endpoint-gates',
   gates: Object.freeze([
-    Object.freeze({ id: 'invoke', title: '调用这个接入点的动作', default: 'ask' as const }),
+    Object.freeze({
+      id: 'invoke',
+      title: '调用这个接入点的动作',
+      description: '{name} 列出的每个动作都按这一项放行。',
+      default: 'ask' as const,
+    }),
   ]),
 })
 

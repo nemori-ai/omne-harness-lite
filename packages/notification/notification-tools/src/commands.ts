@@ -54,6 +54,15 @@ const sourceOf = (source: CatalogSource) => ({
     subject: type.subject,
     agentsMaySubscribe: type.subscribable.includes('agent'),
     agentDefault: type.defaults.agent,
+    ...(type.attributes === undefined
+      ? {}
+      : {
+          attributes: type.attributes.map(({ name, label, atSource }) => ({
+            name,
+            label,
+            atSource,
+          })),
+        }),
   })),
 })
 
@@ -194,6 +203,7 @@ const changeOf = (reached: Reached, params: ArgumentsOf<'subscribe'>['params']) 
   source: params.source,
   type: params.type,
   scope: params.scope ?? { kind: 'all' as const },
+  ...(params.filter === undefined ? {} : { filter: params.filter }),
   level: params.level,
   note: params.note ?? null,
   term: params.term ?? { kind: 'standing' as const },
@@ -217,6 +227,7 @@ const unsubscribe: Handler<'unsubscribe'> = ({ faces, context, self }, params) =
     source: params.source,
     type: params.type,
     scope: params.scope ?? { kind: 'all' as const },
+    ...(params.filter === undefined ? {} : { filter: params.filter }),
   }
   return writing(
     'unsubscribe',

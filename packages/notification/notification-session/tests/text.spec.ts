@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { instantSchema, type StandingItem } from '@omne-harness/notification-contract'
+import {
+  filterSchema,
+  instantSchema,
+  type Filter,
+  type StandingItem,
+} from '@omne-harness/notification-contract'
 import { unitText } from '../src/index.ts'
 import { entry, SESSION, single, unit } from './world.ts'
 
@@ -78,6 +83,28 @@ describe('the words of a unit', () => {
     const prefix = { kind: 'subject-prefix', prefix: 'repo-' } as const
     expect(lines({ cause: { kind: 'subscription', scope: prefix, note: null } })).toContain(
       'Why you got it: your subscription to subjects that begin with repo-\n',
+    )
+  })
+
+  it('name the filter of the subscription after its scope', () => {
+    const why = (filter: Filter) =>
+      unitText(
+        unit(
+          'u',
+          single('e1', {
+            cause: { kind: 'subscription', scope: { kind: 'all' }, filter, note: null },
+          }),
+        ),
+      )
+        .split('\n')
+        .find(line => line.startsWith('Why you got it: '))
+    expect(why(filterSchema.parse({ service: { equals: 'billing' } }))).toBe(
+      'Why you got it: your subscription to every subject, only where service is billing',
+    )
+    expect(
+      why(filterSchema.parse({ service: { in: ['billing', 'auth'] }, region: { equals: 'eu' } })),
+    ).toBe(
+      'Why you got it: your subscription to every subject, only where service is one of billing, auth and region is eu',
     )
   })
 

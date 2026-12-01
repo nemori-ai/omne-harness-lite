@@ -301,6 +301,17 @@ describe('what a contribution is admitted as', () => {
       generalCreation: 'closed',
     })
   })
+
+  it('carries what every holding of a category brings, when its owner says it, and refuses any other word', () => {
+    const point = createCategoryPoint()
+    point.contribute({ ...contribution('note'), brings: 'source' })
+    point.contribute(contribution('tool'))
+    expect(point.describe('note', null)).toMatchObject({ category: 'note', brings: 'source' })
+    expect(point.describe('tool', null)).not.toHaveProperty('brings')
+    expect(() =>
+      admitCategory({ ...contribution('note'), brings: 'all' as unknown as 'source' }),
+    ).toThrow(/category brings is not source, code or data/)
+  })
 })
 
 describe('the readings when the contributions cannot be read', () => {

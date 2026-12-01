@@ -17,7 +17,7 @@ const DID: Readonly<Record<PileHappening, string>> = {
   scattered: '散开了',
 }
 
-const whoOf = (by: PileEvent['by']) => (by.kind === 'agent' ? `会话 ${by.session}` : '人')
+const whoOf = (by: PileEvent['by']) => (by.kind === 'agent' ? 'agent' : '人')
 
 /** One pile event as an event of `canvas.piles`. Its identity is the canvas, the revision and the pile: told again, it is recalled. */
 export function pileSourceEvent(tenant: TenantId, event: PileEvent): SourceEvent {

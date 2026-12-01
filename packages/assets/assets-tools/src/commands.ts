@@ -16,7 +16,13 @@ import {
 import { readJsonText, writeJsonText } from '@omne-harness/json-text'
 import { fail, succeed } from '@omne-harness/operation-result'
 import type { CallFaces, ExtensionsCallSource, Placed } from './port.ts'
-import { limits, type ArgumentsOf, type ExtensionsCommandName } from './protocol.ts'
+import {
+  BRINGS,
+  limits,
+  type ArgumentsOf,
+  type Brings,
+  type ExtensionsCommandName,
+} from './protocol.ts'
 import { configure, settings } from './settings-commands.ts'
 import {
   columns,
@@ -432,6 +438,45 @@ function publishRefusal(categories: AskedCategories, category: string, reason: s
   }
 }
 
+const SOURCES = 'notification.sources'
+const BROUGHT: Readonly<Record<Brings, string>> = {
+  source: 'a notification source',
+  code: 'code that runs',
+  data: 'only data',
+}
+type Bringing = Readonly<{
+  category: string
+  capability: CapabilityId
+  change: 'publish' | 'enable'
+  content?: PublishContent
+}>
+
+async function broughtBy({ source, scope, faces }: Ready, asked: Bringing): Promise<Brings> {
+  const { category, ...input } = asked
+  const listed = faces.categories.describe(category)
+  if (listed !== undefined && 'brings' in listed && listed.brings !== undefined)
+    return listed.brings
+  const told = await settle(() => source.impact.of({ tenant: scope.tenant, ...input }))
+  if (told === undefined || told.kind !== 'changes') return category === PLUGIN ? 'source' : 'data'
+  const code = told.code ?? []
+  const placed = [...told.lines.filter(line => line.of === null && line.mark !== '-'), ...code]
+  if (placed.some(each => each.point === SOURCES)) return 'source'
+  return code.length > 0 ? 'code' : 'data'
+}
+
+async function understated(
+  ready: Ready,
+  brings: Brings | undefined,
+  asked: Bringing,
+): Promise<Answer | undefined> {
+  if (brings === undefined || brings === 'source') return undefined
+  const actual = await broughtBy(ready, asked)
+  if (BRINGS.indexOf(brings) <= BRINGS.indexOf(actual)) return undefined
+  return invalid(
+    `brings is ${brings}, but this ${asked.category} brings ${BROUGHT[actual]}. Send it again with brings ${actual}; nothing was changed.`,
+  )
+}
+
 const publish: Handler<'publish'> = async (ready, params) => {
   const { source, faces, scope } = ready
   const { id, category, name, dir, data } = params
@@ -452,6 +497,13 @@ const publish: Handler<'publish'> = async (ready, params) => {
     content = { kind: 'data', body: body.value }
   }
   const capability = capabilityOf(category, name)
+  const refused = await understated(ready, params.brings, {
+    category,
+    capability,
+    change: 'publish',
+    content,
+  })
+  if (refused !== undefined) return refused
   const operationId = id
   const outcome = (await settle(() =>
     faces.publishing.publish({ ...scope, operationId, capability, content }),
@@ -549,9 +601,16 @@ function changeOf(command: Changing): Handler<Changing> {
         return conflict(reused(id))
       outcome = before.outcome
     } else {
-      const asset = await heldAsset(ready, command, capabilityOf(category, name))
+      const capability = capabilityOf(category, name)
+      const asset = await heldAsset(ready, command, capability)
       if (!('kind' in asset)) return asset
       if (asset.kind === 'absent') return invalid(notHeld(category, name))
+      const brings = 'brings' in params ? params.brings : undefined
+      const refused =
+        command === 'enable'
+          ? await understated(ready, brings, { category, capability, change: 'enable' })
+          : undefined
+      if (refused !== undefined) return refused
       const holding = asset.row.holding
       const operationId = id
       const write = () =>

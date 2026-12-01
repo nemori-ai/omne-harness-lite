@@ -19,6 +19,7 @@ export type CalendarContributionInput = Readonly<{
   faces: () => CalendarFaces | undefined
   requestId: () => string
   titleOf?: (calendar: string) => string | undefined
+  sourceTitleOf?: (source: string) => string | undefined
 }>
 
 type Operations = CalendarProtocol['operations']
@@ -101,8 +102,8 @@ function questionOf(question: Question): CalendarQuestion | undefined {
 }
 
 type TitleOf = NonNullable<CalendarContributionInput['titleOf']>
-const titled = (titleOf: TitleOf | undefined, calendar: string) => {
-  const title = titleOf?.(calendar)
+const titled = (titleOf: TitleOf | undefined, key: string) => {
+  const title = titleOf?.(key)
   return title === undefined ? {} : { title }
 }
 
@@ -138,7 +139,7 @@ function namedBasis(body: Readonly<{ calendar?: string; version?: string }>) {
       : ({ kind: 'latest' } as const),
   } as const
 }
-function healthOf(item: CalendarHealth) {
+function healthOf(item: CalendarHealth, sourceTitleOf: TitleOf | undefined) {
   const left = item.remainingCoverageDays
   return {
     calendar: String(item.calendarId),
@@ -154,6 +155,7 @@ function healthOf(item: CalendarHealth) {
     pendingRuns: item.pendingRuns,
     sources: item.sources.map(({ sourceId, observation, consecutiveFailures }) => ({
       source: String(sourceId),
+      ...titled(sourceTitleOf, String(sourceId)),
       observation: observation.kind,
       reason: observation.reason,
       consecutiveFailures,
@@ -183,7 +185,7 @@ function resultOf({ result }: CalendarResolution) {
 export function createCalendarContribution(
   input: CalendarContributionInput,
 ): Omit<AccessContribution<CalendarProtocol>, 'protocol'> {
-  const { principals, titleOf } = input
+  const { principals, titleOf, sourceTitleOf } = input
 
   /** Steps one to three: the login acts for the tenant, the principal is current, the faces are here. */
   async function prepare(login: Parameters<CalendarPrincipals['actingFor']>[0], tenant: TenantId) {
@@ -231,7 +233,10 @@ export function createCalendarContribution(
     const health = await read(async () => {
       const answered = await ready.faces.queries.health(ready.context)
       return answered.kind === 'ok'
-        ? { kind: 'ok' as const, calendars: answered.value.map(healthOf) }
+        ? {
+            kind: 'ok' as const,
+            calendars: answered.value.map(item => healthOf(item, sourceTitleOf)),
+          }
         : answered
     })
     if (health === undefined) return UNAVAILABLE

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { subjectAccepted, type EventTypeDeclaration } from './declarations.ts'
+import { filterSchema } from './filter.ts'
 import { isLive, sameTerm, type Subscription } from './model.ts'
 import {
   eventTypeNameSchema,
@@ -21,6 +22,7 @@ export const subscriptionKeySchema = z
     source: sourceNameSchema,
     type: eventTypeNameSchema,
     scope: scopeSchema,
+    filter: filterSchema.exactOptional(),
   })
   .readonly()
 
@@ -30,6 +32,7 @@ export const subscriptionChangeSchema = z
     source: sourceNameSchema,
     type: eventTypeNameSchema,
     scope: scopeSchema,
+    filter: filterSchema.exactOptional(),
     level: levelSchema,
     note: noteSchema.nullable(),
     term: termSchema,
@@ -49,6 +52,7 @@ export type SubscriptionRefusal =
   | 'term-in-past'
   | 'not-subscribable'
   | 'scope-does-not-fit'
+  | 'filter-does-not-fit'
   | 'not-own-recipient'
 
 export type SubscriptionDecision =
@@ -61,6 +65,12 @@ function scopeFits(change: SubscriptionChange, declared: EventTypeDeclaration): 
   if (scope.kind === 'all') return true
   if (declared.subject.presence === 'none') return false
   return scope.kind === 'subject-prefix' || subjectAccepted(declared.subject, scope.equals)
+}
+
+/** A filter names only attributes the type declared; a type that declares none takes no filter. */
+function filterFits(change: SubscriptionChange, declared: EventTypeDeclaration): boolean {
+  const names = new Set((declared.attributes ?? []).map(each => each.name))
+  return Object.keys(change.filter ?? {}).every(name => names.has(name))
 }
 
 export type SubscriptionDecisionInput = Readonly<{
@@ -77,6 +87,7 @@ function admissibility(input: SubscriptionDecisionInput): SubscriptionRefusal | 
   if (change.term.kind === 'until' && change.term.at <= now) return 'term-in-past'
   if (!declared.subscribable.includes(change.recipient.kind)) return 'not-subscribable'
   if (!scopeFits(change, declared)) return 'scope-does-not-fit'
+  if (!filterFits(change, declared)) return 'filter-does-not-fit'
   const own = actor.kind === 'owner' || sameRecipient(actor.recipient, change.recipient)
   return own ? null : 'not-own-recipient'
 }

@@ -68,17 +68,16 @@ export function sourceReason(reason: string | null): Readonly<{ text: string; or
   return { text: caught?.[1] ?? '取不到', original: reason }
 }
 
-/** Which sources failed and why, and how many runs failed in a row once that is more than one. */
+/** Which sources failed, by what each gives (never its identifier), and why, and how many runs failed in a row once that is more than one. */
 function factsOf(item: Health): readonly Fact[] {
   return [
     ...item.sources
       .filter(source => source.observation === 'failed')
       .map(source => {
         const said = sourceReason(source.reason)
+        const term = source.title ?? '一个来源'
         const fact: Fact =
-          said.original === undefined
-            ? [source.source, said.text]
-            : [source.source, said.text, said.original]
+          said.original === undefined ? [term, said.text] : [term, said.text, said.original]
         return fact
       }),
     ...(item.consecutiveFailures > 1

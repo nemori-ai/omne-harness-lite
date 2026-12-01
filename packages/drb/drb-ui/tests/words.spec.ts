@@ -1,9 +1,11 @@
 import { expect, it } from 'vitest'
 import {
+  availabilityText,
   refusalText,
   sessionById,
   sessionLines,
   sessionsNamed,
+  unaskedText,
   unreadText,
 } from '../src/model/words.ts'
 import { refusal } from './fixtures/samples.ts'
@@ -33,4 +35,17 @@ it('says a refusal written for an agent by its code, one written for a person as
   )
   expect(unreadText('the DRB storage cannot be read now')).toBe('此刻读不到，稍后再试。')
   expect(unreadText('通知暂时不在')).toBe('此刻读不到：通知暂时不在')
+})
+
+it('shows the reason a member cannot be used only when it is written for a person', () => {
+  const NOT_FOUND = 'no such pile on the canvas, or you may not see it'
+  expect(availabilityText({ state: 'unavailable', reason: NOT_FOUND })).toBeNull()
+  expect(availabilityText({ state: 'unavailable', reason: '这个实例现在不在' })).toBe(
+    '：这个实例现在不在',
+  )
+  expect(
+    availabilityText({ state: 'basis-unavailable', reason: 'the canvas cannot be read now' }),
+  ).toBe('此刻问不到，稍后再试。')
+  expect(unaskedText('the canvas cannot be read now')).toBe('此刻问不到它是什么，稍后再试。')
+  expect(unaskedText('画布暂时不在')).toBe('此刻问不到它是什么：画布暂时不在')
 })

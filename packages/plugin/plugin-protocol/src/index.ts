@@ -11,6 +11,8 @@ export {
   type Member,
   type MemberPlace,
   type ModuleMember,
+  type Outbound,
+  type OutboundCredential,
   type PluginKind,
   type PluginManifest,
   type Side,
