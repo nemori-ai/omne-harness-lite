@@ -92,9 +92,10 @@ export const rejected = (code: string, details: object = {}): ScheduleCommandRes
 
 /** A schedule service whose writes answer in turn, recording what it was asked. */
 export function services(writes: readonly (ScheduleCommandResult<ScheduleView> | Error)[]) {
-  const asked: { kind: 'create' | 'execute'; input: any }[] = []
+  type Kind = 'create' | 'execute' | 'subscribe' | 'changeSubscription'
+  const asked: { kind: Kind; input: any }[] = []
   let turn = 0
-  const next = async (kind: 'create' | 'execute', input: unknown) => {
+  const next = async (kind: Kind, input: unknown) => {
     asked.push({ kind, input })
     const answer = writes[turn++]
     if (answer === undefined) throw new Error('no scripted answer')
@@ -104,6 +105,8 @@ export function services(writes: readonly (ScheduleCommandResult<ScheduleView> |
   const commands = {
     create: (_c: unknown, input: unknown) => next('create', input),
     execute: (_c: unknown, input: unknown) => next('execute', input),
+    subscribe: (_c: unknown, input: unknown) => next('subscribe', input),
+    changeSubscription: (_c: unknown, input: unknown) => next('changeSubscription', input),
     queryOperation: async () => ({
       kind: 'ok',
       value: { kind: 'committed', result: view(), operationRef: 'op-1' },
