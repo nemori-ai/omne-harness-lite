@@ -109,3 +109,25 @@ export function defineSettings(input: unknown): SettingsDefinitionResult {
   }
   return immutable({ kind: 'defined', definition })
 }
+
+export type SettingsIdentity = Readonly<{
+  providerId: string
+  definitionId: string
+  groups: readonly Readonly<{ id: string; parentId: string | null }>[]
+  items: readonly Readonly<Omit<SettingItem, 'presentation'> & { adoption: string }>[]
+}>
+
+/** What a definition means. The version label and how it is presented (titles, texts, labels, units, order) are not part of it. */
+export function settingsIdentity(
+  definition: Pick<SettingDefinitions, 'providerId' | 'definitionId' | 'groups' | 'items'>,
+): SettingsIdentity {
+  return {
+    providerId: definition.providerId,
+    definitionId: definition.definitionId,
+    groups: definition.groups.map(({ id, parentId }) => ({ id, parentId })),
+    items: definition.items.map(({ presentation, ...item }) => ({
+      ...item,
+      adoption: presentation.adoption,
+    })),
+  }
+}

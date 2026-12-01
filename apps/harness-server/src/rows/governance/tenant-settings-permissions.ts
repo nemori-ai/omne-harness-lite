@@ -20,6 +20,11 @@ import { readSettingsSource } from '@omne-harness/settings-local'
 import type { SqlStorage } from '@omne-harness/sql-contract'
 import { canonicalDigest } from '@omne-harness/tool'
 import {
+  categoryEnforcementKey,
+  categoryGatePresentation,
+  type CategoryGateTemplate,
+} from '../../entry/category-gates.ts'
+import {
   declarationOfTarget,
   governedDeclarations,
   type PermissionDeclaration,
@@ -38,6 +43,8 @@ export type TenantSettingsPermissionOptions = Readonly<{
   storage: Pick<SqlStorage, 'read'>
   release(): ToolRelease | undefined
   declared?(tenantRef: string): readonly PermissionDeclaration[]
+  /** The gate templates the assembly names: a gated capability's row is worded by its template. */
+  categoryGates?: readonly CategoryGateTemplate[]
 }>
 
 function ownRule(view: SettingsTargetView, itemId: string): PermissionRule | null {
@@ -58,6 +65,33 @@ function ownRule(view: SettingsTargetView, itemId: string): PermissionRule | nul
         ? allowedSet
         : null,
   }
+}
+
+/** How a permission row is worded: a gated capability's by its category's template, read now; any other by its permission. */
+function presented(
+  templates: readonly CategoryGateTemplate[],
+  { entry, permission }: Mapped,
+): Pick<PermissionItemView, 'title' | 'purpose'> {
+  const { category, name } = entry.asset
+  const template = templates.find(
+    found => found.category === category && found.ownerId === permission.settings?.providerId,
+  )
+  const gate = template?.gates.find(
+    found => categoryEnforcementKey(category, found) === permission.enforcementKey,
+  )
+  if (template === undefined || gate === undefined)
+    return { title: permission.title, purpose: permission.description }
+  const { title, description } = categoryGatePresentation(template, name, gate)
+  return { title, purpose: description }
+}
+
+function choicesOf(definition: PermissionDefinition): PermissionItemView['choices'] {
+  return definition.values.map(value => ({
+    value: value.id,
+    label: value.title,
+    description: value.description,
+    permitsOperation: value.permitsOperation,
+  }))
 }
 
 export function createTenantSettingsPermissions(
@@ -222,13 +256,9 @@ export function createTenantSettingsPermissions(
             ? { kind: 'empty-bound' }
             : { kind: 'prohibited', by: prohibitedAbove ? 'organization' : 'tenant' }
       return {
+        ...presented(options.categoryGates ?? [], found),
         appliesAt: TOOL_PERMISSION_APPLIES_AT,
-        choices: definition.values.map(value => ({
-          value: value.id,
-          label: value.title,
-          description: value.description,
-          permitsOperation: value.permitsOperation,
-        })),
+        choices: choicesOf(definition),
         default: definition.defaultRule.pick ?? definition.values[0]!.id,
         own: ownRule(view, itemId)?.pick ?? null,
         effective,
