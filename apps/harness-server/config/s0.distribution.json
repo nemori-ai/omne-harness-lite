@@ -691,6 +691,11 @@
       "config": {}
     },
     {
+      "id": "plugin-outbound",
+      "plugin": "stubPlugin",
+      "config": {}
+    },
+    {
       "id": "plugin-server",
       "plugin": "stubPlugin",
       "config": {}

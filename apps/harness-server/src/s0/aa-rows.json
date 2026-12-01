@@ -139,6 +139,7 @@
     "plugin-access",
     "plugin-host",
     "plugin-notification",
+    "plugin-outbound",
     "plugin-server",
     "plugin-storage",
     "page-bundle-access"
@@ -779,6 +780,12 @@
       "row": "plugin-notification",
       "names": [
         "tenantDomainScannerPrincipal"
+      ]
+    },
+    {
+      "row": "plugin-outbound",
+      "names": [
+        "settingsSecretCustody"
       ]
     },
     {
