@@ -3,6 +3,7 @@ import {
   type Message,
   type RecordEntryRef,
 } from '@omne-harness/message'
+import { freezeMessage } from './frozen-messages.js'
 import type { EpochId, HistorySequence } from './refs.js'
 import type { HistoryRow } from './ports.js'
 export type { ProjectedMessage, ProjectedHistory } from './values.js'
@@ -36,7 +37,7 @@ function projectRow(row: HistoryRow): ProjectedMessage | null {
         entry: row.entry,
         prefixDigest: row.prefixDigest,
         dropped: filtered.dropped,
-        ...sourced(filtered.message, row.sourceCall),
+        ...sourced(freezeMessage(filtered.message), row.sourceCall),
       }
 }
 export function project(rows: readonly HistoryRow[], epoch: EpochId): ProjectedHistory {

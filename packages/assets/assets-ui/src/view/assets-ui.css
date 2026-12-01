@@ -19,7 +19,8 @@
     gap: var(--omne-space-inline);
   }
 
-  .omne-rail-pane-body:has(.list-reading-toolbar) > .assets-category-head {
+  .omne-rail-pane-body:has(.list-reading-toolbar) > .assets-category-head,
+  .omne-rail-pane-body:has(.list-reading-toolbar) > .assets-category-slot {
     display: none;
   }
 

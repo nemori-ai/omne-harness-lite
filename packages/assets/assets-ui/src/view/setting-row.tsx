@@ -39,7 +39,6 @@ import type { Row, Sent } from '../model/settings-machine.ts'
 import { NUMBER } from '../model/create-body.ts'
 import { assetsControl } from '../model/points.ts'
 import {
-  effectiveSwitch,
   effectiveText,
   enumLabelOf,
   heldSent,
@@ -47,6 +46,8 @@ import {
   shownPick,
   shownValue,
   secretWordShown,
+  sentValue,
+  shownSwitch,
   sourceLine,
   waitsToReadAsPermission,
   waiting,
@@ -333,26 +334,23 @@ function SetButton({
 
 function SwitchPick({ row, driver }: Props): JSX.Element {
   const view = row.view
-  const effective = effectiveSwitch(view) ?? false
-  const [flipped, flip] = useDraft<boolean>(view.revision)
-  const on = flipped ?? effective
+  const on = shownSwitch(row) ?? false
+  const pending = waiting(row) && sentKind(row) === 'set-value'
   return (
     <div className="assets-setting-value">
       <label className="assets-setting-switch">
         <Switch
           checked={on}
+          aria-busy={busyOf(row)}
           onCheckedChange={next => {
-            if (!busyOf(row)) flip(next)
+            if (!busyOf(row) && next !== on)
+              driver.setValue(row.key, { kind: 'boolean', value: next })
           }}
           aria-label={`${view.declaration.title}：开或关`}
         />
         <span>{on ? '开' : '关'}</span>
+        {pending ? <LoadingIndicator size="sm" /> : null}
       </label>
-      <SetButton
-        row={row}
-        disabled={flipped === undefined || flipped === effective}
-        onPress={() => driver.setValue(row.key, { kind: 'boolean', value: on })}
-      />
     </div>
   )
 }
@@ -467,25 +465,35 @@ function Controls({ row, driver }: Props): ReactNode {
   if (drawer === null || view.kind !== 'ordinary' || view.editable.kind !== 'yes') return own()
   const kind = valueKindOf(view.valueSchema)
   if (kind === null) return own()
+  const ownValue = view.own.kind === 'set' ? view.own.value : undefined
+  const flips = kind === 'boolean'
   const subject = {
     title: view.declaration.title,
     schema: view.valueSchema,
-    value: changed ?? (view.own.kind === 'set' ? view.own.value : undefined),
+    value: flips ? (sentValue(row) ?? ownValue) : (changed ?? ownValue),
     disabled: busyOf(row),
-    change,
+    change: flips
+      ? (value: JsonValue) => {
+          if (!busyOf(row)) driver.setValue(row.key, value)
+        }
+      : change,
   }
-  return assetsControl.draw(drawer, kind, subject, own, drawn => (
-    <>
-      {drawn}
-      <SetButton
-        row={row}
-        disabled={changed === undefined}
-        onPress={() => {
-          if (changed !== undefined) driver.setValue(row.key, changed)
-        }}
-      />
-    </>
-  ))
+  return assetsControl.draw(drawer, kind, subject, own, drawn =>
+    flips ? (
+      drawn
+    ) : (
+      <>
+        {drawn}
+        <SetButton
+          row={row}
+          disabled={changed === undefined}
+          onPress={() => {
+            if (changed !== undefined) driver.setValue(row.key, changed)
+          }}
+        />
+      </>
+    ),
+  )
 }
 
 function OwnControls({ row, driver }: Props): ReactNode {

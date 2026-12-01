@@ -23,6 +23,7 @@ export type SideEvent =
   | Readonly<{ kind: 'listed'; version: string }>
   | Readonly<{ kind: 'unlisted' }>
   | Readonly<{ kind: 'restarted' }>
+  | Readonly<{ kind: 'renewed' }>
   | Readonly<{ kind: 'done' }>
   | Readonly<{ kind: 'broke'; reason: string }>
   | Readonly<{ kind: 'lacking'; lacks: readonly Absent[] }>
@@ -69,6 +70,10 @@ function listed(state: SideState, version: string): SideStep {
 function unlisted(state: SideState): SideStep {
   if (state.kind === 'loading') return stay({ ...state, next: 'unload' })
   return { state: UNWANTED, effects: state.kind === 'loaded' ? unloads(state.version) : [] }
+}
+
+function renewed(state: SideState): SideStep {
+  return state.kind === 'failed' ? begin(state.version) : stay(state)
 }
 
 function restarted(state: SideState): SideStep {
@@ -121,6 +126,8 @@ export function stepSide(state: SideState, event: SideEvent): SideStep {
       return unlisted(state)
     case 'restarted':
       return restarted(state)
+    case 'renewed':
+      return renewed(state)
     case 'done':
       return landed(state, version => ({ kind: 'loaded', version }), true)
     case 'broke':

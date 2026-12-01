@@ -175,6 +175,23 @@ export function parse(command: SchedulesCommandName, params: unknown): Schedules
 }
 
 /** Runs one call; its result is the one line or the done text the agent reads. */
+/** How one call ended: the line it returned, or the line it failed with. */
+export async function ending(
+  answer: Promise<string>,
+): Promise<Readonly<{ returned: string } | { failed: string }>> {
+  try {
+    return { returned: await answer }
+  } catch (error) {
+    return { failed: error instanceof Error ? error.message : String(error) }
+  }
+}
+
+/** The line of one call, whether it returned it or failed with it. */
+export async function lineOf(answer: Promise<string>): Promise<string> {
+  const ended = await ending(answer)
+  return 'returned' in ended ? ended.returned : ended.failed
+}
+
 export function run(args: SchedulesArguments, execution: ReturnType<typeof scope>) {
-  return schedulesExecutor.execute(args, null, execution.context)
+  return lineOf(schedulesExecutor.execute(args, null, execution.context))
 }

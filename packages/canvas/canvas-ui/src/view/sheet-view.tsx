@@ -1,4 +1,4 @@
-import type { CanvasBody, CanvasItemBody } from '@omne-harness/canvas-protocol'
+import type { CanvasBody, CanvasItemBody, CanvasPileBody } from '@omne-harness/canvas-protocol'
 import {
   FigureSeat,
   IconButton,
@@ -37,7 +37,7 @@ import type { CanvasHost } from './element.tsx'
 import { Finder } from './finder.tsx'
 import { IntakeSpot } from './intake.tsx'
 import { ItemPage } from './item-page.tsx'
-import { ITEM_DRAG, PileView } from './pile-view.tsx'
+import { ITEM_DRAG, PileView, pileTitle } from './pile-view.tsx'
 import { droppedOut, itemActs, pileActs, type Selection } from './sheet-acts.ts'
 import {
   aimOf,
@@ -54,7 +54,10 @@ import { useLatest, useSame, useSteady } from './steady.ts'
 /** The seat of the figure on the back is in the middle of the sheet, at the first priority. */
 const SEAT = 'canvas'
 
-export const BARE_TEXT = '这张纸上摆你和 agent 一起看的东西：按 @ 查找摆上来，或把文件拖进来。'
+const pileNamed = (pile: CanvasPileBody, items: readonly CanvasItemBody[]): string =>
+  pileTitle(pile.name, items.filter(item => item.state === 'on' && item.pile === pile.id).length)
+
+export const BARE_TEXT = '这张纸上摆你和 Agent 一起看的东西：按 @ 查找摆上来，或把文件拖进来。'
 
 export type SheetViewProps = Readonly<{
   host: CanvasHost
@@ -247,7 +250,7 @@ export function SheetView(props: SheetViewProps): JSX.Element {
   const acts = useMemo(() => itemActs(latest), [latest])
   const piled = useMemo(() => pileActs(latest), [latest])
   const standing = useStanding(state.kinds)
-  const choices = useSame(canvas.piles.map(pile => ({ id: pile.id, name: pile.name ?? '一叠' })))
+  const choices = useSame(canvas.piles.map(pile => ({ id: pile.id, name: pileNamed(pile, items) })))
   const loose = items.filter(item => item.state === 'on' && item.pile === null).sort(byRank)
   const finder =
     layers.finder === undefined ? null : (
@@ -280,7 +283,7 @@ export function SheetView(props: SheetViewProps): JSX.Element {
     >
       <PaperSurface
         className="canvas-surface"
-        label={`纸，宽 ${String(sheet.width)}，高 ${String(sheet.height)}`}
+        label="纸"
         sheet={sheet}
         view={looking.view}
         onViewChange={looking.look}

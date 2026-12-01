@@ -41,16 +41,19 @@ type Environment = Succeeded<'read-environment'>
 type Calendars = Succeeded<'list-calendars'>
 type DayAnswer = Succeeded<'answer'>
 
-/** The names a person reads for the shipped calendars; an unknown one shows its identifier. */
-const CALENDAR_TITLES: Readonly<Record<string, string>> = {
-  'cn-legal-holidays': '中国法定节假日',
-  'jp-legal-holidays': '日本法定节假日',
-  'us-federal-holidays': '美国联邦假日',
-}
-
 const DAY_WORDS = { workingDay: '工作日', holiday: '节假日', nonWorkingDay: '休息日' } as const
 
-export const titleOf = (calendar: string): string => CALENDAR_TITLES[calendar] ?? calendar
+type TitleOf = (calendar: string) => string
+
+/** A calendar by the name the server gives it; one without a name is said by its zone, never by its identifier. */
+export function titlesOf(
+  calendars: readonly Readonly<{ calendar: string; title?: string; timezone: string }>[],
+): TitleOf {
+  const names = new Map(
+    calendars.map(item => [item.calendar, item.title ?? `${item.timezone} 的一份日历`]),
+  )
+  return calendar => names.get(calendar) ?? '一份日历'
+}
 
 export type CalendarPageProps = Readonly<{ client: Client; tenant: string }>
 
@@ -83,8 +86,9 @@ function CalendarFacts({
     client['read-supply-health']({ tenant }, { signal }),
   )
   const effective = environment.kind === 'read' ? environment.value.calendar : undefined
-  const shipped =
-    calendars.kind === 'read' ? calendars.value.calendars.map(item => item.calendar) : []
+  const listed = calendars.kind === 'read' ? calendars.value.calendars : []
+  const shipped = listed.map(item => item.calendar)
+  const titleOf = titlesOf(listed)
   return (
     <>
       <Section id="calendar-environment" title="生效的日历" {...calendarEnvironment.props}>
@@ -92,7 +96,7 @@ function CalendarFacts({
           {value => (
             <>
               <FactList aria-label="当前环境">
-                <FactRow term="日历">{titleOf(value.calendar)}</FactRow>
+                <FactRow term="日历">{value.title ?? titleOf(value.calendar)}</FactRow>
                 <FactRow term="时区">{value.timezone}</FactRow>
               </FactList>
               {value.version === null && (
@@ -118,7 +122,13 @@ function CalendarFacts({
         </Section>
       )}
       <Section id="calendar-lookup" title="查一天">
-        <DayLookup client={client} tenant={tenant} calendars={shipped} key={tenantText} />
+        <DayLookup
+          client={client}
+          tenant={tenant}
+          calendars={shipped}
+          titleOf={titleOf}
+          key={tenantText}
+        />
       </Section>
     </>
   )
@@ -141,7 +151,13 @@ function DayLookup({
   client,
   tenant,
   calendars,
-}: Readonly<{ client: Client; tenant: TenantId; calendars: readonly string[] }>): JSX.Element {
+  titleOf,
+}: Readonly<{
+  client: Client
+  tenant: TenantId
+  calendars: readonly string[]
+  titleOf: TitleOf
+}>): JSX.Element {
   const id = useId()
   const [date, setDate] = useState('')
   const [calendar, setCalendar] = useState(EFFECTIVE)
@@ -244,7 +260,7 @@ function DayLookup({
         </p>
       )}
       <div ref={result} className="calendar-lookup-result">
-        {answer?.kind === 'read' && <DayResult answer={answer.value} />}
+        {answer?.kind === 'read' && <DayResult answer={answer.value} titleOf={titleOf} />}
         {(answer?.kind === 'refused' || answer?.kind === 'unreadable') && (
           <ReadBlock read={shown(answer, dayRefusal)} onRetry={() => void ask()} />
         )}
@@ -267,7 +283,10 @@ function dayRefusal(outcome: string, body: unknown): string {
   return '当前日历答不了这个问题。'
 }
 
-function DayResult({ answer }: Readonly<{ answer: DayAnswer }>): JSX.Element {
+function DayResult({
+  answer,
+  titleOf,
+}: Readonly<{ answer: DayAnswer; titleOf: TitleOf }>): JSX.Element {
   const result = answer.result
   return (
     <FactList aria-label="这一天">
@@ -277,7 +296,7 @@ function DayResult({ answer }: Readonly<{ answer: DayAnswer }>): JSX.Element {
           {result.adjusted && '（调休）'}
         </FactRow>
       )}
-      <FactRow term="日历">{titleOf(answer.calendar)}</FactRow>
+      <FactRow term="日历">{answer.title ?? titleOf(answer.calendar)}</FactRow>
     </FactList>
   )
 }

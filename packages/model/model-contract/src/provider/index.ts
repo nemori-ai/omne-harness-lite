@@ -105,6 +105,7 @@ export {
   judgeStoredModelRequest,
   judgeModelRequest,
 } from '../judge-request.ts'
+export { isJudgedMessage as isJudgedModelMessage, judgeModelMessage } from '../judged-messages.ts'
 export { requestHead, requestRepresentation } from '../request-head.ts'
 export { messagesWitness, witnessed } from '../messages-witness.ts'
 export { continuedMessages, judgeReplayDeclaration, projectReplay } from '../replay-values.ts'

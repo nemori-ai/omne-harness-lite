@@ -361,6 +361,45 @@ it('调用的结局照它怎样回来说：被拒、这一轮取消了、转到�
   expect(background.body).not.toContain('moved to the background')
 })
 
+it('工具答失败的调用写「失败」，展开里是工具给的原因；正常回来的不写词；循环写的英文说明不出现', () => {
+  const filesCall = messageEntry('1', '1', 'assistant', [
+    toolCallBlock('c1', 'Files', { command: 'publish', params: { path: '/big.mp4' } }),
+  ])
+  const reason = 'rejected reason=over-budget path="/big.mp4" the file is larger than 5 bytes'
+  const said = (entries: readonly WireEntry[]) => {
+    cleanup()
+    render(<ItemView item={first(itemsOf(entries), 'message')} />)
+    const button = line(/Files/)
+    fireEvent.click(button)
+    const region = document.getElementById(button.getAttribute('aria-controls') ?? '')!
+    return { word: word(button)?.textContent, body: region.textContent }
+  }
+  const failed = said([
+    filesCall,
+    messageEntry('2', '2', 'tool', [
+      { kind: 'tool_result', id: 'c1/result', visibility, callId: 'c1' },
+      { kind: 'text', id: 'Files.publish.text', visibility, text: reason },
+      {
+        kind: 'text',
+        id: 'a/failed',
+        visibility,
+        text: 'The tool reported that this call failed.',
+      },
+    ]),
+  ])
+  expect(failed.word).toBe('失败')
+  expect(failed.body).toContain(reason)
+  expect(failed.body).not.toContain('The tool reported')
+  const stopped = said([filesCall, closedWith('2', 'c1', 'a/stopped', 'The call was stopped.')])
+  expect(stopped.word).toBe('已取消')
+  const returned = said([
+    filesCall,
+    closedWith('2', 'c1', 'Files.publish.text', 'done Files publish'),
+  ])
+  expect(returned.word).toBeUndefined()
+  expect(returned.body).toContain('done Files publish')
+})
+
 it('收着的调用行说出它要做什么：工具名后接调用自带的意图，展开的事实表不再写一遍', () => {
   render(<ItemView item={first(itemsOf([shellCall('c1')], true), 'message')} />)
   const button = line(/Shell/)

@@ -221,6 +221,40 @@ describe('a plugin whose load failed', () => {
     t.loader.converge([listed('v1')])
     expect(t.asked()).toEqual(['v1'])
   })
+
+  it('is tried again in the same version when the list comes again over a connection made anew', async () => {
+    const t = await failed()
+    t.loader.renewed()
+    expect(t.asked()).toEqual(['v1', 'v1'])
+    expect(t.state()).toMatchObject({ kind: 'loading', version: 'v1' })
+    await t.flights[1]!.land('installed')
+    expect(t.state()).toEqual({ kind: 'loaded', version: 'v1' })
+  })
+
+  it('is not tried again once the loader has stopped', async () => {
+    const t = await failed()
+    await t.loader.stop()
+    t.loader.renewed()
+    expect(t.asked()).toEqual(['v1'])
+    expect(t.state()).toMatchObject({ kind: 'failed', version: 'v1' })
+  })
+})
+
+describe('a renewed connection leaves alone what did not fail', () => {
+  it('a loaded plugin is not loaded again', async () => {
+    const t = await loaded()
+    t.loader.renewed()
+    expect(t.asked()).toEqual(['v1'])
+    expect(t.state()).toEqual({ kind: 'loaded', version: 'v1' })
+    expect(t.removed).toEqual([])
+  })
+
+  it('a plugin the floor holds back stays held', async () => {
+    const t = await heldBack()
+    t.loader.renewed()
+    expect(t.asked()).toEqual(['v1'])
+    expect(t.state()).toEqual({ kind: 'held', version: 'v1' })
+  })
 })
 
 describe('a plugin the floor holds back', () => {

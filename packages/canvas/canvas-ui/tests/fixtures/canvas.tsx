@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import type {
   CanvasBody,
   CanvasItemBody,
@@ -82,9 +82,12 @@ export function memoryPreferences(held: Partial<Record<CanvasPreference, string>
 export type Opened = Awaited<ReturnType<typeof opened>>
 
 /** The back the reference shell draws for the tenant, its first reads not answered yet; `shell.asked` is what it asked of the shell. */
-export async function opening(preferences: CanvasPreferences = memoryPreferences().preferences) {
+export async function opening(
+  preferences: CanvasPreferences = memoryPreferences().preferences,
+  tenant: string = TENANT,
+) {
   const started = await startConnected()
-  started.shell.tenant = TENANT
+  started.shell.tenant = tenant
   const fake = createFakeClient<CanvasClient>(OPERATIONS)
   await serveProtocol(started.root, canvasProtocol, fake.client)
   await started.root.plugin(createCanvasUiModule({ preferences }))
@@ -125,8 +128,11 @@ export const page = (id: string): HTMLElement => {
   return found
 }
 
-export const handle = (id: string): HTMLElement =>
-  within(page(id)).getByRole('button', { name: new RegExp(`^挪动.* ref-${id}( |$)`, 'u') })
+export const handle = (id: string): HTMLElement => {
+  const found = page(id).querySelector<HTMLElement>('[data-slot="paper-handle"]')
+  if (found === null) throw new Error(`no handle for ${id}`)
+  return found
+}
 
 export const placedAt = (element: HTMLElement) => ({
   x: Number(element.style.getPropertyValue('--omne-paper-x')),

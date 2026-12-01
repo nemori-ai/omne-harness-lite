@@ -21,9 +21,10 @@ const oneOf = <const R extends readonly Rule[]>(...rules: R) => ({ kind: 'one-of
 
 const ofTenant = object({ tenant: { rule: tenant } })
 
-/** One shipped calendar: its zone and the version that answers now. */
+/** One shipped calendar: its name, its zone and the version that answers now. No title: the release does not name it. */
 const calendarView = object({
   calendar: { rule: text },
+  title: { rule: text, optional: true, since: 2 },
   timezone: { rule: text },
   version: { rule: nullable(text) },
   coverageStart: { rule: nullable(date) },
@@ -33,6 +34,7 @@ const calendarView = object({
 /** What the tenant's settings select; the questions below are answered on it. */
 const environment = object({
   calendar: { rule: text },
+  title: { rule: text, optional: true, since: 2 },
   timezone: { rule: text },
   revision: { rule: text },
   version: { rule: nullable(text) },
@@ -78,6 +80,7 @@ const result = oneOf(
 /** Every answer names the calendar, the version and the span it covered. */
 const answer = object({
   calendar: { rule: text },
+  title: { rule: text, optional: true, since: 2 },
   version: { rule: text },
   coverageStart: { rule: date },
   coverageEnd: { rule: date },

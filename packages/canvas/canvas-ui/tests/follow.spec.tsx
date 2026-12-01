@@ -36,7 +36,7 @@ describe('the canvas follows the server without the page being reloaded', () => 
       canvas([{ ...A, at: { x: 400, y: 240 }, by: { kind: 'agent', session: 's' } }]),
     )
     expect(placedAt(page('a'))).toMatchObject({ x: 400, y: 240 })
-    expect(page('a').querySelector('.canvas-said')?.textContent).toMatch(/^最近由 agent 摆放 · /u)
+    expect(page('a').querySelector('.canvas-said')?.textContent).toMatch(/^最近由 Agent 摆放 · /u)
   })
 
   it('reads the kinds again when the keys the server makes public on canvas.kinds change, not otherwise', async () => {
@@ -46,7 +46,9 @@ describe('the canvas follows the server without the page being reloaded', () => 
     expect(count(world.fake.calls, 'kinds')).toBe(2)
     ;(await world.fake.next('kinds')).answer({ outcome: 'succeeded', body: { kinds: [] } })
     await settle()
-    expect(page('a').querySelector('.canvas-generic-note')?.textContent).toBe('这一类现在没有声明')
+    expect(page('a').querySelector('.canvas-generic-note')?.textContent).toBe(
+      '这类东西现在显示不了',
+    )
     world.keys.touch()
     world.keys.set('canvas.kinds', ['test.note'])
     await settle()

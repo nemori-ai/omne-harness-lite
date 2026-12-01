@@ -141,7 +141,7 @@ describe('边界', () => {
     ])
   })
 
-  it('只有视觉镜像和网页预览、打印窄桥经预加载脚本通信，不承载领域请求；桌面应用不启动独立转发进程', () => {
+  it('只有视觉镜像、网页预览、打印与连接是否已不再重试的窄桥经预加载脚本通信，不承载领域请求；桌面应用不启动独立转发进程', () => {
     for (const file of files(join(SRC, 'main'))) {
       const text = readFileSync(file, 'utf8')
       const name = relative(join(SRC, 'main'), file)

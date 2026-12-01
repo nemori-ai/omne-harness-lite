@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { judgeMessage, type Message } from '@omne-harness/message'
 import type * as M from '@omne-harness/model-contract'
-import { digest } from '../src/internal.js'
+import { judgeModelMessage } from '@omne-harness/model-contract/provider'
+import { canonical, digestOfText } from '../src/internal.js'
 import { continuationFacts, lineageFor, messageTexts } from '../src/model-input.js'
 import type { AdoptedRequestFact, ContinuationBasis, SelectedModel } from '../src/values.js'
-import { callId, tenantOf, text } from './fixtures.js'
+import { callId, must, tenantOf, text } from './fixtures.js'
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -47,11 +48,54 @@ function adoptedAfter(messages: readonly Message[]): AdoptedRequestFact {
   return { call, committed: fixed, continuation: basis } as unknown as AdoptedRequestFact
 }
 
+// The definition: a chain over the canonical text of each message, so a prefix has its own digest.
+function chainOf(messages: readonly Message[]): string {
+  let previous = digestOfText('visibility/2')
+  for (const message of messages) previous = digestOfText(`${previous},${canonical(message)}`)
+  return previous
+}
+
 describe('the texts of the messages of a request', () => {
   it('give the evidence of what the request shows the digest its definition gives', () => {
     const messages = [user(1), user(2), user(3)]
-    expect(factsOf(messages).facts.visibility.digest).toBe(digest(messages))
-    expect(factsOf([]).facts.visibility.digest).toBe(digest([]))
+    expect(factsOf(messages).facts.visibility.digest).toBe(chainOf(messages))
+    expect(factsOf([]).facts.visibility.digest).toBe(chainOf([]))
+    expect(messageTexts(messages)[1]).toBe(chainOf(messages.slice(0, 2)))
+  })
+
+  it.each([
+    [[]],
+    [['one']],
+    [['one', 'two', 'three']],
+    [['x', 'same', 'same', 'a longer thing said', '"quoted", and, commas']],
+  ])('give judged messages the chain their plain copies give, request after request: %j', said => {
+    const plain = said.map((words, at) => user(at, words))
+    const judged = plain.map(message => must(judgeModelMessage(message)))
+    for (let upto = 0; upto <= plain.length; upto += 1) {
+      expect(messageTexts(judged.slice(0, upto))).toEqual(
+        messageTexts(structuredClone(plain.slice(0, upto))),
+      )
+      expect(messageTexts(judged.slice(0, upto))).toEqual(messageTexts(judged.slice(0, upto)))
+    }
+  })
+
+  it('write each judged message once, request after request', () => {
+    const judged = [user(1), user(2), user(3)].map(message => must(judgeModelMessage(message)))
+    const read = vi.spyOn(Object, 'entries')
+    const first = messageTexts(judged)
+    expect(messageTexts(judged)).toEqual(first)
+    expect(messageTexts(judged.slice(0, 2))).toEqual(first.slice(0, 2))
+    for (const message of judged)
+      expect(read.mock.calls.filter(([of]) => of === message)).toHaveLength(1)
+  })
+
+  it('read a message that is not judged afresh: a changed message gives changed texts', () => {
+    const plain = structuredClone([user(1), user(2)])
+    const before = messageTexts(plain)
+    const block = plain[1]?.blocks[0] as { text: string } | undefined
+    if (block === undefined) throw new Error('fixture')
+    block.text = 'changed'
+    expect(messageTexts(plain)[1]).not.toBe(before[1])
   })
 
   it('tell a request that begins with the one before from one whose beginning changed', () => {

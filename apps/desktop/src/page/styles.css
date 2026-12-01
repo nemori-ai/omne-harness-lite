@@ -312,6 +312,18 @@ html[data-face='back'] .booting {
   line-height: var(--omne-leading-wrapped);
 }
 
+.shell-given-up {
+  display: flex;
+  align-items: center;
+  gap: var(--omne-space-inline);
+}
+
+.shell-given-up > svg {
+  flex: none;
+  width: var(--omne-icon-label);
+  height: var(--omne-icon-label);
+}
+
 .shell-sidebar-primary > .shell-connecting {
   padding-inline: calc((var(--omne-nav-row-height) - var(--omne-icon-label)) / 2);
 }

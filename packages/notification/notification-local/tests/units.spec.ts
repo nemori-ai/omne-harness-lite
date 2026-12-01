@@ -4,7 +4,7 @@ import { tenantIdSchema, type Destination, type Instant } from '@omne-harness/no
 import type { NotificationStore } from '@omne-harness/notification'
 import { createWakeUps } from '../src/hints.ts'
 import { createChanges, inAppChannel, observed } from '../src/changes.ts'
-import { blockedItems } from '../src/sources.ts'
+import { blockedItems, unavailableItems } from '../src/sources.ts'
 import { select } from '../src/storage/facts.ts'
 import participant from '../src/storage/participant.ts'
 import reader from '../src/storage/read.ts'
@@ -169,18 +169,34 @@ describe('blocked destinations as standing items', () => {
   })
 
   it('are one item per blocked destination, since when it is blocked, with an identity of its own', () => {
-    const items = blockedItems([
-      destination('default', at(3)),
-      destination('ok', null),
-      destination('other', at(9)),
-    ])
+    const items = blockedItems(
+      [destination('default', at(3)), destination('ok', null), destination('other', at(9))],
+      channel => (channel === 'session' ? '会话输入' : undefined),
+    )
     expect(items.map(item => [item.since, item.type, item.title])).toEqual([
-      [at(3), 'delivery-blocked', '通知推不到「session」'],
-      [at(9), 'delivery-blocked', '通知推不到「session」'],
+      [at(3), 'delivery-blocked', '通知推不到「会话输入」'],
+      [at(9), 'delivery-blocked', '通知推不到「会话输入」'],
+    ])
+    expect(blockedItems([destination('default', at(3))]).map(item => item.title)).toEqual([
+      '通知推不到一个去处',
     ])
     expect(new Set(items.map(item => item.id)).size).toBe(2)
     expect(items.every(item => item.subject !== null && item.id.endsWith(item.subject))).toBe(true)
   })
+})
+
+it('says a strategy that failed by its title, and its reason only when written for a person', () => {
+  const failure = (reason: string) => ({
+    recipient: { kind: 'person' as const },
+    failure: { kind: 'quiet', reason, at: at(1) },
+  })
+  const titleOf = (kind: string) => (kind === 'quiet' ? '安静时段' : undefined)
+  expect(
+    unavailableItems([failure('timed-out'), failure('参数不对')], titleOf).map(item => item.title),
+  ).toEqual([
+    '你选的提醒方式「安静时段」用不了，现在照默认的方式提醒',
+    '你选的提醒方式「安静时段」用不了：参数不对，现在照默认的方式提醒',
+  ])
 })
 
 describe('a statement of the repository', () => {

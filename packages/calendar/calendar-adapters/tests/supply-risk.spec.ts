@@ -67,6 +67,54 @@ describe('the supply risk block', () => {
   })
 })
 
+describe('the title a person reads', () => {
+  const titles = (items: readonly CalendarHealth[]) =>
+    standingItemsOfRisks(supplyRisksOf(items)).map(item => item.title)
+  it('names the calendar the way a person knows it, says what happened and what still works', () => {
+    expect(titles([health({ supply: 'failed', consecutiveFailures: 0 })])).toEqual([
+      '日本法定节假日：取不到官方的新安排，已有的日期照常能算',
+    ])
+    expect(titles([health({ supply: 'failed', consecutiveFailures: 1 })])).toEqual([
+      '日本法定节假日：取不到官方的新安排，已有的日期照常能算',
+    ])
+    expect(titles([health({ supply: 'failed', consecutiveFailures: 3 })])).toEqual([
+      '日本法定节假日：取不到官方的新安排（已连续 3 次），已有的日期照常能算',
+    ])
+  })
+  it('says the coverage left in days, and what goes wrong once it runs out', () => {
+    expect(
+      titles([
+        health({ horizon: 'warning', remainingCoverageDays: 29 }),
+        health({
+          calendarId: 'cn-legal-holidays' as never,
+          horizon: 'critical',
+          remainingCoverageDays: 5,
+        }),
+        health({
+          calendarId: 'us-federal-holidays' as never,
+          horizon: 'critical',
+          remainingCoverageDays: 0,
+        }),
+      ]),
+    ).toEqual([
+      '日本法定节假日：数据覆盖到 2027-12-31，还剩 29 天',
+      '中国法定节假日：数据快用完了（覆盖到 2027-12-31，还剩 5 天），之后按它算的日期会答不出',
+      '美国联邦假日：数据已经用完（覆盖到 2027-12-31），按它算的日期会答不出',
+    ])
+  })
+  it('never shows the identifier, a zero count or an unknown value', () => {
+    const [unshipped] = titles([
+      health({
+        calendarId: 'kr-holidays' as never,
+        horizon: 'warning',
+        coverageEnd: null,
+        remainingCoverageDays: null,
+      }),
+    ])
+    expect(unshipped).toBe('一份日历：数据快到头了')
+  })
+})
+
 describe('the translation into standing items', () => {
   it('keeps one identity per calendar and cause, so a repeated read reminds once', () => {
     const first = standingItemsOfRisks(supplyRisksOf([health({ horizon: 'warning' })]))

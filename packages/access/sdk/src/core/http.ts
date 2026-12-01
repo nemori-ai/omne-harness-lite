@@ -88,6 +88,10 @@ function notOffered(response: Response, source: string, limits: JsonLimits): boo
   return said && NOT_EXECUTED[reason] === response.status
 }
 
+/** The server took nothing in: it refused before it read the request, and said which of its limits it hit. Nothing ran. */
+const refusedUnread = (response: Response): boolean =>
+  response.status === 429 && response.headers.has('x-omne-limit')
+
 function eventOf(
   data: string,
   limits: JsonLimits,
@@ -122,6 +126,7 @@ export function createHttpProtocolTransport(options: HttpProtocolTransportOption
     }
   }
 
+  /** `not-sent` when the server took nothing in: the request never left, or the server refused it unread. */
   async function send(
     url: URL,
     sent: Sent,
@@ -131,7 +136,7 @@ export function createHttpProtocolTransport(options: HttpProtocolTransportOption
     if (signal?.aborted === true) return 'not-sent'
     const headers = await headersOf(sent)
     try {
-      return await fetch(url, {
+      const response = await fetch(url, {
         method: 'POST',
         headers,
         body: writeJsonText(payload),
@@ -139,6 +144,9 @@ export function createHttpProtocolTransport(options: HttpProtocolTransportOption
         cache: 'no-store',
         ...(signal === undefined ? {} : { signal }),
       })
+      if (!refusedUnread(response)) return response
+      await response.body?.cancel()
+      return 'not-sent'
     } catch (error) {
       return neverWritten(error) ? 'not-sent' : 'uncertain'
     }

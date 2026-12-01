@@ -6,6 +6,7 @@ vi.mock('electron', () => ({
   WebContentsView: vi.fn(),
   dialog: {},
   session: {},
+  shell: {},
 }))
 import {
   clippedBounds,
@@ -79,12 +80,18 @@ it('denies permission requests, devices, downloads, and non-web protocols in a s
       }),
     },
   }
-  restrictPreviewSession(target as unknown as Session, true)
+  const notices: string[] = []
+  restrictPreviewSession(target as unknown as Session, true, message => void notices.push(message))
   const permission = vi.fn(),
     cancel = vi.fn(),
     preventDefault = vi.fn()
   handlers.permission!({ getURL: () => 'https://example.com' }, 'media', permission)
   expect(permission).toHaveBeenCalledWith(false)
+  handlers.permission!({ getURL: () => 'https://example.com' }, 'idle-detection', permission)
+  expect(notices).toEqual([
+    '这个网页要用摄像头或麦克风，这里给不了。在系统浏览器打开再给。',
+    '这个网页要用一项权限，这里给不了。在系统浏览器打开再给。',
+  ])
   expect(handlers.check!()).toBe(false)
   expect(handlers.device!()).toBe(false)
   const setSaveDialogOptions = vi.fn()
@@ -135,4 +142,18 @@ it('allows bounded isolated web popups but denies privileged navigation', () => 
   handlers['will-redirect']!({ preventDefault }, 'omne-app://app/')
   handlers['will-attach-webview']!({ preventDefault })
   expect(preventDefault).toHaveBeenCalledTimes(3)
+})
+
+describe('why a page in the preview did not load', () => {
+  it('says what the person can tell apart, never the net error code', async () => {
+    const { loadFailure } = await import('../src/main/preview-browser.ts')
+    expect([-105, -106, -102, -118, -202, -3000].map(loadFailure)).toEqual([
+      '找不到这个网址',
+      '这台电脑没有连上网络',
+      '连不上这个网站',
+      '连不上这个网站',
+      '这个网站的证书不可信',
+      '这个网页没有打开',
+    ])
+  })
 })

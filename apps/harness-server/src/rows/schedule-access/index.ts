@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import type { Context } from '@deepseek-ai/cordis'
+import { calendarTitleOf } from '@omne-harness/calendar'
 import { accessRegistryKey } from '@omne-harness/access-cordis-contract/cordis'
 import { principalIssuerKey } from '@omne-harness/identity/cordis'
 import type { ActingForTenantPrincipal } from '@omne-harness/identity'
@@ -56,6 +57,7 @@ const pluginOf = (ctx: Context, config: Config) =>
       config.defaultDefinition === undefined
         ? undefined
         : scheduleSessionSide(scope).ofDefinition?.(tenant, config.defaultDefinition),
+    calendarTitleOf,
   })
 
 export const scheduleAccessRow = defineRow({

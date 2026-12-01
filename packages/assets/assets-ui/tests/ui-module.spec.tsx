@@ -11,6 +11,7 @@ import { defineUiModule } from '@omne-harness/shell-contract/cordis'
 import {
   ASSETS_CATEGORY_PAGE,
   assetGovernanceKey,
+  assetsCategory,
   assetsCategoryPage,
   assetsCreateForm,
   assetsUiModule,
@@ -220,6 +221,59 @@ it('U12 a form put into assets.create-form for a category is what 新建 opens o
   fireEvent.click(screen.getByRole('tab', { name: 'note' }))
   fireEvent.click(await screen.findByRole('button', { name: '新建' }))
   expect(await screen.findByLabelText('名字（必填）')).toBeTruthy()
+})
+
+it('U13 a category that draws its own page keeps the assets.category place under its head, above its page; a category without such a contribution gets none', async () => {
+  const { root, shell } = await startShell()
+  const fake = createFakeClient()
+  void (async () => {
+    for (;;)
+      (await fake.next('list-settings')).answer({
+        outcome: 'succeeded',
+        body: { items: [], next: null, completeness: 'complete' },
+      })
+  })()
+  serveAssetReads(fake, [])
+  await serveProtocol(root, assetsProtocol, fake.client)
+  await root.plugin(assetsUiModule)
+  assetsCategoryPage.contribute(shell, {
+    id: 'skin',
+    order: 0,
+    label: '皮肤',
+    render: () => '皮肤自己的一页',
+  })
+  assetsCategoryPage.contribute(shell, {
+    id: 'mcp',
+    order: 1,
+    label: 'MCP',
+    render: () => 'MCP 自己的一页',
+  })
+  assetsCategory.contribute(shell, 'skin', { id: 'gallery', order: -10, render: () => '皮肤商城' })
+  const page = shell.items('pages')[0]!
+  render(<>{page.render({ scope: TENANT })}</>)
+  ;(await fake.next('list-categories')).answer({
+    outcome: 'succeeded',
+    body: {
+      items: ['skin', 'mcp'].map(category => ({
+        category,
+        title: category,
+        summary: '',
+        creation: 'none',
+      })),
+      next: null,
+    },
+  })
+  await act(async () => new Promise(resolve => setTimeout(resolve, 0)))
+  const panel = (await screen.findByText('皮肤商城')).closest('[role="tabpanel"]')!
+  expect([...panel.children].map(child => child.className)).toEqual([
+    'assets-category-head',
+    'assets-category-slot',
+  ])
+  expect(panel.textContent).toBe('皮肤皮肤商城皮肤自己的一页')
+  fireEvent.click(screen.getByRole('tab', { name: 'MCP' }))
+  await act(async () => new Promise(resolve => setTimeout(resolve, 0)))
+  const mcpPanel = (await screen.findByText('MCP 自己的一页')).closest('[role="tabpanel"]')
+  expect(mcpPanel?.querySelector('.assets-category-slot')?.childElementCount ?? 0).toBe(0)
 })
 
 it('U5 without the protocol the two pages are placed and the module is not adopted: it lacks assets/v1', async () => {

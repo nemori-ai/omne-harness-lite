@@ -26,12 +26,12 @@ export type SupplyHealth = Succeeded<'read-supply-health'>
 type Calendar = Calendars[number]
 type Health = SupplyHealth['calendars'][number]
 
-/** The one word at the row end: the most urgent standing, from the state word table; none when all is well. */
+/** The one word at the row end: the most urgent standing, from the state word table; none when all is well, and
+ * none while nothing has been checked yet. */
 function wordOf(item: Health): StateLabel | undefined {
   if (item.supply === 'failed') return 'failed'
   if (item.horizon === 'critical' || item.horizon === 'warning') return 'attention'
   if (item.supply === 'pending') return 'queued'
-  if (item.supply === 'unknown' || item.horizon === 'unknown') return 'unknown'
   return undefined
 }
 
@@ -68,7 +68,7 @@ export function sourceReason(reason: string | null): Readonly<{ text: string; or
   return { text: caught?.[1] ?? '取不到', original: reason }
 }
 
-/** Which sources failed and why, how many runs failed in a row, then the domain's own words. */
+/** Which sources failed and why, and how many runs failed in a row once that is more than one. */
 function factsOf(item: Health): readonly Fact[] {
   return [
     ...item.sources
@@ -81,10 +81,9 @@ function factsOf(item: Health): readonly Fact[] {
             : [source.source, said.text, said.original]
         return fact
       }),
-    ...(item.consecutiveFailures > 0
+    ...(item.consecutiveFailures > 1
       ? [['连续失败', `${item.consecutiveFailures} 次`] as const]
       : []),
-    ...item.reasons.map(reason => ['说明', reason] as const),
   ]
 }
 

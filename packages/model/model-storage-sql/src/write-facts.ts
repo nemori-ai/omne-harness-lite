@@ -11,12 +11,18 @@ export function isFactRecord(
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+export type CarriedChunk = Readonly<{ seq: number; text: string }>
+
 export type BodyManifest = Readonly<{
   digest: string
-  chunks: number
-  inline: string | null
+  chunks: readonly string[]
+  carried: readonly CarriedChunk[]
   sweep: boolean
+  at: number
+  staleBefore: number
 }>
+
+const CHUNK_DIGEST = /^[0-9a-f]{64}$/
 
 function checkedRow(table: Table, raw: unknown, tenant: string, call: string): Row {
   const row = parseRow(table, raw)
@@ -66,16 +72,36 @@ export function count(raw: JsonValue | undefined, name: string, least: number): 
   return raw
 }
 
+function chunksOf(raw: JsonValue | undefined): readonly string[] {
+  if (!Array.isArray(raw) || raw.length === 0) throw new FactError('body.chunks')
+  return raw.map(item => {
+    if (typeof item !== 'string' || !CHUNK_DIGEST.test(item)) throw new FactError('body.chunks')
+    return item
+  })
+}
+
+function carriedOf(raw: JsonValue | undefined, total: number): readonly CarriedChunk[] {
+  if (!Array.isArray(raw)) throw new FactError('body.carried')
+  return raw.map(item => {
+    if (!isFactRecord(item)) throw new FactError('body.carried')
+    const seq = count(item['seq'], 'body.carried', 0)
+    const carried = item['text']
+    if (seq >= total || typeof carried !== 'string') throw new FactError('body.carried')
+    return { seq, text: carried }
+  })
+}
+
 function manifestOf(raw: JsonValue | undefined): BodyManifest | null {
   if (raw === null) return null
   if (!isFactRecord(raw)) throw new FactError('body')
-  const inline = raw['inline']
-  if (inline !== null && typeof inline !== 'string') throw new FactError('body.inline')
-  const chunks = count(raw['chunks'], 'body.chunks', 1)
-  if (inline !== null && chunks !== 1) throw new FactError('body.inline')
+  const chunks = chunksOf(raw['chunks'])
   const sweep = raw['sweep']
   if (typeof sweep !== 'boolean') throw new FactError('body.sweep')
-  return { digest: text(raw['digest'], 'body.digest'), chunks, inline, sweep }
+  const carried = carriedOf(raw['carried'], chunks.length)
+  const at = count(raw['at'], 'body.at', 0)
+  const staleBefore = count(raw['staleBefore'], 'body.staleBefore', 0)
+  if (staleBefore > at) throw new FactError('body.staleBefore')
+  return { digest: text(raw['digest'], 'body.digest'), chunks, carried, sweep, at, staleBefore }
 }
 
 type PartKeyCells = Readonly<{ seq: number; block: number; part: number }>

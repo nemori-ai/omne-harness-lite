@@ -65,8 +65,10 @@ import {
 import { BACK_SEAT, pressSeat, useSeatedHome } from './seats.ts'
 import {
   CONNECTING_TEXT,
+  GIVEN_UP_TEXT,
   NarrowNavigation,
   RECONNECTING_TEXT,
+  Reconnecting,
   Sidebar,
   type SidebarProps,
   type SizeSwitch,
@@ -95,7 +97,7 @@ export type ShellProps = Readonly<{
   missingAtForwarding?: readonly string[]
 }>
 
-export const NO_LOGIN_TEXT = '这个部署没有开放登录'
+export const NO_LOGIN_TEXT = '这个服务没有开放登录'
 export const RECALL_TEXT = '叫它回来'
 
 /** What the hidden status line says the figure is written as doing. */
@@ -147,12 +149,19 @@ export function figureText(merged: MergedFigure): string {
   return merged.subject === undefined ? said : `${said}：${merged.subject}`
 }
 
+export const STALE_TEXT = '应用的版本旧了，需要重启。'
+
 function StaleApp(props: { missing: readonly string[] }) {
   if (props.missing.length === 0) return null
   return (
-    <InlineNotice tone="caution" role="alert" className="shell-banner" still>
-      {`应用的版本旧了，需要重启。它不认得这个页面要用的：${props.missing.join('、')}。`}
-    </InlineNotice>
+    <InlineNotice
+      tone="caution"
+      role="alert"
+      className="shell-banner"
+      still
+      title={STALE_TEXT}
+      detail={props.missing.join('、')}
+    />
   )
 }
 
@@ -264,9 +273,7 @@ function Outside(props: {
       {...shellApp.props}
     >
       <div className="shell-drag-strip" aria-hidden="true" />
-      {props.connectivity === 'disconnected' ? (
-        <LoadingState className="shell-reconnecting" label={RECONNECTING_TEXT} />
-      ) : null}
+      <Reconnecting connectivity={props.connectivity} />
       <StaleApp missing={props.missing} />
       <Fallen state={props.state} />
       {props.login === 'signing-out' ? (
@@ -284,10 +291,18 @@ export function Lacks(props: { lacks: readonly Lack[]; slot: LackSlot }) {
     lack.kind === 'connecting' ? [] : [lackText(lack, props.slot)],
   )
   if (said.length < props.lacks.length) return <LoadingState label={CONNECTING_TEXT} />
-  return [...new Set(said)].map(text => (
-    <InlineNotice key={text} tone="caution" role="status" className="shell-page-lack" still>
-      {text}
-    </InlineNotice>
+  const details = new Map<string, string[]>()
+  for (const { text, detail } of said) details.set(text, [...(details.get(text) ?? []), detail])
+  return [...details].map(([text, detail]) => (
+    <InlineNotice
+      key={text}
+      tone="caution"
+      role="status"
+      className="shell-page-lack"
+      still
+      title={text}
+      detail={[...new Set(detail)].join('、')}
+    />
   ))
 }
 
@@ -647,7 +662,8 @@ export function Shell(props: ShellProps) {
   useEffect(() => state.size.bind(props.size), [state, props.size])
   useEffect(() => bindShellKeys(window, keys), [keys])
   const homePage = homeOf(merged, pages)
-  const outOfTouch = login === 'signed-in' && connectivity === 'disconnected'
+  const outOfTouch =
+    login === 'signed-in' && (connectivity === 'disconnected' || connectivity === 'given-up')
   const doing = merged.doing === 'idle' || outOfTouch ? undefined : merged.doing
   const figureControl = useRef<FigureControl>(null)
   const device = props.figureDevice ?? NO_FIGURE_DEVICE
@@ -679,7 +695,13 @@ export function Shell(props: ShellProps) {
             doing={doing}
             moment={merged.moment}
             waiting={merged.waiting}
-            label={outOfTouch ? RECONNECTING_TEXT : figureText(merged)}
+            label={
+              !outOfTouch
+                ? figureText(merged)
+                : connectivity === 'given-up'
+                  ? GIVEN_UP_TEXT
+                  : RECONNECTING_TEXT
+            }
             onPress={() => pressSeat(() => goHome(state))}
             liftable
             onHand={stay.hand}

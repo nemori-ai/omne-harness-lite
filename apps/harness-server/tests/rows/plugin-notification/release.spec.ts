@@ -131,7 +131,7 @@ describe('the plugin-notification row', () => {
           id: 'extensions.changes/plugin/tidy/load-failed',
           type: 'load-failed',
           subject: 'plugin:tidy',
-          title: `plugin tidy 装不上：${why}`,
+          title: '插件「tidy」装不上',
           locator: { kind: 'extension', ref: 'plugin:tidy' },
         })
         expect(Number.isNaN(Date.parse(item.since))).toBe(false)

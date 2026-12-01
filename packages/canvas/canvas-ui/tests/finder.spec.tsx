@@ -184,7 +184,7 @@ describe('the finder lists what each kind lets a person pick, a group a kind', (
     expect(within(finder()!).getByRole('status').textContent).toContain('纸上摆满了，先拿走几样。')
     fireEvent.click(within(group('便签')!).getByRole('button'))
     await placing(world, { outcome: 'conflict', body: { reason: 'kind-undeclared' } })
-    expect(within(finder()!).getByRole('status').textContent).toContain('这一类现在没有声明。')
+    expect(within(finder()!).getByRole('status').textContent).toContain('这类东西现在动不了。')
   })
 
   it('a kind whose picker throws has no group; the others are drawn', async () => {
@@ -278,7 +278,7 @@ describe('the finder with the keyboard only', () => {
     expect(document.activeElement).toBe(line())
     fireEvent.keyDown(line(), { key: 'Enter' })
     await placing(world, { outcome: 'conflict', body: { reason: 'not-admitted' } })
-    expect(within(finder()!).getByRole('status').textContent).toContain('它的拥有者没有接受它。')
+    expect(within(finder()!).getByRole('status').textContent).toContain('这样东西不让摆到纸上。')
     fireEvent.keyDown(line(), { key: 'Escape' })
     expect(finder()).toBeNull()
     expect(document.activeElement).toBe(surface())

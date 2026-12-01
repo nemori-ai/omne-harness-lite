@@ -62,3 +62,12 @@ export function writeLine(command: string, result: ScheduleCommandResult<Schedul
     return `unknown reason=the write may or may not have happened; call recover with this operation operation=${result.operationRef}`
   return doneLine(command, { ...summaryOf(result.value), operation: result.operationRef })
 }
+
+const ANSWERED = /^(done|unknown|not_committed) /u
+
+/** A line that did what was asked, or does not know, is the result; any other line fails the call with it. */
+export async function answeredOrFailed(line: Promise<string>): Promise<string> {
+  const said = await line
+  if (!ANSWERED.test(said)) throw new Error(said)
+  return said
+}

@@ -53,6 +53,7 @@ export type ScheduleContributionInput = Readonly<{
   requestId: () => string
   clock: ScheduleAccessClock
   newSessionDefaults: ScheduleNewSessionDefaults
+  calendarTitleOf?: (calendar: string) => string | undefined
 }>
 
 type Operations = ScheduleProtocol['operations']
@@ -384,7 +385,12 @@ function readHandlers(
       return {
         outcome: 'succeeded',
         body: {
-          upcoming: previewed.value.candidates.map(upcomingOf),
+          upcoming: previewed.value.candidates.map(candidate => {
+            const item = upcomingOf(candidate)
+            const title =
+              item.calendar === null ? undefined : input.calendarTitleOf?.(item.calendar)
+            return title === undefined ? item : { ...item, calendarTitle: title }
+          }),
           complete: previewed.value.complete,
           remainingJobs: previewed.value.remainingJobs,
         },

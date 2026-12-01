@@ -12,6 +12,8 @@ const env = {
 }
 const install = (directory: string): string[] => [`--install-page-bundle=${directory}`]
 const MARK = 'document.documentElement.dataset.pageBundle ?? null'
+const told = (page: Page, text: string) =>
+  page.locator('[data-control="told-note"]', { hasText: text })
 const POLICY = "fetch('/').then(answer => answer.headers.get('content-security-policy'))"
 const pointerOf = (userDataDir: string): unknown => {
   const file = join(userDataDir, 'page-versions', 'current.json')
@@ -68,7 +70,7 @@ test('装一版新的页面包并切过去：先在不显示的窗口里起一�
   await expect(page.getByRole('button', { name: '新建会话' })).toBeEnabled({ timeout: 30_000 })
   await expect(page.locator('input[name=loginIdentifier]')).toHaveCount(0)
   await expect(page.getByText('say hello').first()).toBeVisible({ timeout: 30_000 })
-  await expect(page.getByText(/页面已换到版本 [0-9a-f]{6}/)).toBeVisible({ timeout: 30_000 })
+  await expect(told(page, '界面换成了新的一版')).toBeVisible({ timeout: 30_000 })
   await written(page)
   await page.screenshot({ path: test.info().outputPath('switched.png') })
   expect(await page.evaluate(POLICY)).toBe(policy)
@@ -89,7 +91,7 @@ test('装一版新的页面包并切过去：先在不显示的窗口里起一�
     timeout: 30_000,
   })
   expect(await again.page.evaluate(MARK)).toBeNull()
-  await expect(again.page.getByText('页面这次用自带版本')).toBeVisible({ timeout: 30_000 })
+  await expect(told(again.page, '这次用自带的界面')).toBeVisible({ timeout: 30_000 })
   await written(again.page)
   await again.page.screenshot({ path: test.info().outputPath('shipped.png') })
 })
@@ -105,8 +107,7 @@ test('装一版一起来就崩的、没签名的：都没有被切上去，写�
   await signUp(page)
 
   secondInstance(target, userDataDir, install(pageBundle('broken', 'broken')))
-  await expect(page.getByText('新版页面没换上')).toBeVisible({ timeout: 60_000 })
-  await expect(page.getByText('试起时没显示')).toBeVisible()
+  await expect(told(page, '新的一版没装上：打开时起不来')).toBeVisible({ timeout: 60_000 })
   await written(page)
   await page.screenshot({ path: test.info().outputPath('refused.png') })
   expect(await page.evaluate(MARK)).toBeNull()
@@ -114,13 +115,13 @@ test('装一版一起来就崩的、没签名的：都没有被切上去，写�
   expect(pointerOf(userDataDir)).toBeNull()
 
   secondInstance(target, userDataDir, install(pageBundle('good', 'unsigned', false)))
-  await expect(page.getByText('没有签名')).toBeVisible({ timeout: 60_000 })
+  await expect(told(page, '新的一版没装上：签名不可信')).toBeVisible({ timeout: 60_000 })
   expect(await page.evaluate(MARK)).toBeNull()
   expect(pointerOf(userDataDir)).toBeNull()
   await expect(page.getByRole('button', { name: '新建会话' })).toBeEnabled()
 })
 
-test('切上去之后连着起不来：到上限退回上一版，界面上写明退回了哪一版；应用照常能用', async ({
+test('切上去之后连着起不来：到上限退回上一版，界面上写明退回了上一版；应用照常能用', async ({
   launchApp,
   target,
   userDataDir,
@@ -133,8 +134,7 @@ test('切上去之后连着起不来：到上限退回上一版，界面上写�
   await page.evaluate(`localStorage.setItem(${JSON.stringify(BROKEN_FLAG)}, '1')`)
 
   secondInstance(target, userDataDir, install(pageBundle('breaks-when-flagged', 'flagged')))
-  await expect(page.getByText('页面退回自带版本')).toBeVisible({ timeout: 120_000 })
-  await expect(page.getByText(/停掉 [0-9a-f]{6}/u)).toBeVisible()
+  await expect(told(page, '新的一版界面起不来：已退回上一版')).toBeVisible({ timeout: 120_000 })
   await written(page)
   await page.screenshot({ path: test.info().outputPath('went-back.png') })
   expect(await page.evaluate(MARK)).toBeNull()

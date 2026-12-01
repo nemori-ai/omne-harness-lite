@@ -170,6 +170,7 @@ const UNKNOWN_RESULT = <StateWord state="unknown" title="不知道它做没做�
 const CALL_WORD: Readonly<Record<CallStanding, ReactNode>> = {
   working: null,
   returned: null,
+  failed: <StateWord state="failed" />,
   denied: <StateWord state="refused" />,
   background: <StateWord state="background" />,
   cancelled: <StateWord state="cancelled" />,

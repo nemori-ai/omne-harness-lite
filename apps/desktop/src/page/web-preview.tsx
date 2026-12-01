@@ -96,7 +96,7 @@ export function DesktopWebPreview({
           : !bridge
             ? '网页预览需要桌面应用。'
             : state.kind === 'ready'
-              ? (state.failure ?? state.notice ?? (state.loading ? '正在载入…' : ''))
+              ? (state.failure ?? state.notice ?? (state.loading ? '正在打开网页…' : ''))
               : '正在打开网页…'}
       </div>
       {state.kind === 'ready' && (state.notice || state.failure) && (

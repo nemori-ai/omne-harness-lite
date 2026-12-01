@@ -261,10 +261,11 @@ function loadFor(
     client,
     tenant,
     id,
-    onList(list) {
+    onList(list, renewed) {
       membersOf = new Map(list.map(each => [each.name, each.members] as const))
       skins = new Set(list.filter(isSkin).map(each => each.name))
       loader.converge(list)
+      if (renewed) loader.renewed()
       listed = true
       settle()
     },

@@ -64,35 +64,51 @@ export const NOTIFICATION_SYSTEM: SourceDeclaration = {
 
 type Failed = Readonly<{ recipient: RecipientRef; failure: StrategyFailure }>
 
-/** One standing item for each recipient whose kind failed; it leaves when the failure is cleared. */
-export function unavailableItems(failures: readonly Failed[]): StandingItem[] {
+type NameOf = (name: string) => string | undefined
+const NO_NAME: NameOf = () => undefined
+const HAN = /[一-鿿]/u
+
+/** One standing item for each recipient whose kind failed; it leaves when the failure is cleared. The kind is said
+ * by its title, a reason only when it is written for a person. */
+export function unavailableItems(
+  failures: readonly Failed[],
+  titleOf: NameOf = NO_NAME,
+): StandingItem[] {
   return failures.map(({ recipient, failure }) => {
     const subject = recipientKey(recipient)
-    const who = recipient.kind === 'person' ? '你' : recipient.ref
+    const who = recipient.kind === 'person' ? '你' : `agent「${recipient.ref}」`
+    const title = titleOf(failure.kind)
+    const which = title === undefined ? '提醒方式' : `提醒方式「${title}」`
+    const why = HAN.test(failure.reason) ? `：${failure.reason}` : ''
     return {
       id: `strategy-unavailable:${subject}`,
       source: SYSTEM,
       type: STRATEGY_UNAVAILABLE,
       subject,
-      title: `注意力策略不可用：${who}选的「${failure.kind}」${failure.reason}，现在照缺省策略提醒`,
+      title: `${who}选的${which}用不了${why}，现在照默认的方式提醒`,
       locator: null,
       since: failure.at,
     }
   })
 }
 
-/** The standing items for the destinations that are blocked now: what this group publishes about itself. */
-export function blockedItems(destinations: readonly Destination[]): StandingItem[] {
+/** The standing items for the destinations that are blocked now: what this group publishes about itself. A
+ * destination is said by its channel's label; one whose channel is gone, as a destination. */
+export function blockedItems(
+  destinations: readonly Destination[],
+  labelOf: NameOf = NO_NAME,
+): StandingItem[] {
   return destinations.flatMap(destination => {
     if (destination.blockedSince === null) return []
     const subject = JSON.stringify([recipientKey(destination.recipient), destination.id])
+    const label = labelOf(destination.channel)
     return [
       {
         id: `delivery-blocked:${subject}`,
         source: SYSTEM,
         type: DELIVERY_BLOCKED,
         subject,
-        title: `通知推不到「${destination.channel}」`,
+        title: label === undefined ? '通知推不到一个去处' : `通知推不到「${label}」`,
         locator: null,
         since: destination.blockedSince,
       },

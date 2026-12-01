@@ -78,6 +78,7 @@ function world(
   faces: Partial<Record<string, unknown>> | null,
   refused?: 'denied' | 'basis-unavailable',
   newSessionDefaults: NewSessionDefaults = async () => FOR_NEW,
+  calendarTitleOf?: (calendar: string) => string | undefined,
 ) {
   const asked: [string, unknown][] = []
   const watchers: { tenantText: string; listener: { changed(): void; closed(): void } }[] = []
@@ -125,6 +126,7 @@ function world(
     requestId: () => 'r-1',
     clock: { now: () => at as ScheduleInstant },
     newSessionDefaults,
+    ...(calendarTitleOf === undefined ? {} : { calendarTitleOf }),
   })
   return {
     ops: contribution.operations,
@@ -402,6 +404,37 @@ describe('preview', () => {
     })
     expect(asked).toMatchObject([
       ['preview', { source: { kind: 'inline' }, count: 100, after: at }],
+    ])
+  })
+
+  it('gives each time the name of its calendar when the calendar has one', async () => {
+    const titles: Readonly<Record<string, string>> = { 'cn-legal-holidays': '中国法定节假日' }
+    const daily = {
+      ...candidate,
+      basis: { calendarId: null, calendarVersionId: null },
+    }
+    const unnamed = { ...candidate, basis: { calendarId: 'kr-holidays', calendarVersionId: 'v1' } }
+    const { ops } = world(
+      {
+        preview: { kind: 'ok', value: { candidates: [candidate, daily, unnamed], complete: true } },
+      },
+      undefined,
+      undefined,
+      calendar => titles[calendar],
+    )
+    const answer = await ops.preview(call, {
+      tenant: tenantId,
+      source: { kind: 'definition', definition: DEFINITION },
+      count: 3,
+    })
+    expect(
+      answer.outcome === 'succeeded'
+        ? answer.body.upcoming.map(item => [item.calendar, item.calendarTitle])
+        : answer,
+    ).toEqual([
+      ['cn-legal-holidays', '中国法定节假日'],
+      [null, undefined],
+      ['kr-holidays', undefined],
     ])
   })
 

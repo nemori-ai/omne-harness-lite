@@ -145,7 +145,15 @@ function previewRefusal(outcome: string): string {
   return '接下来几次现在算不出。'
 }
 
+/** The calendar whose working days the times follow, said once by its name; none, or several, says nothing. */
+function workingDaysText(preview: Preview): string | undefined {
+  const titles = new Set(preview.upcoming.flatMap(item => item.calendarTitle ?? []))
+  const [title] = titles
+  return titles.size === 1 ? `工作日按${title}算。` : undefined
+}
+
 function UpcomingList({ preview }: Readonly<{ preview: Preview }>): JSX.Element {
+  const workingDays = workingDaysText(preview)
   return (
     <>
       <ol className="schedule-upcoming" aria-label="时间表" {...scheduleUpcoming.props}>
@@ -153,6 +161,7 @@ function UpcomingList({ preview }: Readonly<{ preview: Preview }>): JSX.Element 
           <li key={encodeInstant(item.at)}>{localText(item.local)}</li>
         ))}
       </ol>
+      {workingDays === undefined ? null : <p className="schedule-note">{workingDays}</p>}
       {!preview.complete && <p className="schedule-note">只列出了能确定的几次。</p>}
     </>
   )

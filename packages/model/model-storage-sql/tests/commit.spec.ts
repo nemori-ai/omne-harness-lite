@@ -41,12 +41,15 @@ import {
 import {
   CALL_READ_MAX_ROWS,
   PART_MERGE_THRESHOLD,
+  REQUEST_CHUNK,
+  REQUEST_MANIFEST,
   TABLES,
   callHandler,
   createSqlModelStorage,
   dispatchFactEffortMigration,
   dispatchFactsMigration,
   modelMigration,
+  requestChunkMigration,
   pendingHandler,
   requestHandler,
   type BindingBase,
@@ -110,6 +113,7 @@ function sqliteStorage() {
     modelMigration.up({ execute: (sql, params) => rowsOf(db, sql, params) })
     dispatchFactsMigration.up({ execute: (sql, params) => rowsOf(db, sql, params) })
     dispatchFactEffortMigration.up({ execute: (sql, params) => rowsOf(db, sql, params) })
+    requestChunkMigration.up({ execute: (sql, params) => rowsOf(db, sql, params) })
     const domain = { db, receipts: new Map<string, ReceiptV2>() }
     domains.set(name, domain)
     return domain
@@ -464,7 +468,12 @@ describe('commit and read back', () => {
     expect(read.record?.document).toEqual(document)
     expect(read.held).toBe(1)
     const markers = new Set<number>()
-    for (const table of Object.values(TABLES))
+    const written = [
+      ...Object.values(TABLES).filter(table => table !== TABLES.request),
+      REQUEST_MANIFEST,
+      REQUEST_CHUNK,
+    ]
+    for (const table of written)
       for (const item of table.columns.filter(column => column.kind === 'json'))
         for (const [cell] of sqlite.rows('domain-a', `SELECT ${item.name} FROM ${table.name}`)) {
           if (cell === null) continue

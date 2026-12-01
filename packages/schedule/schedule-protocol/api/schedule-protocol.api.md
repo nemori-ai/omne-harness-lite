@@ -37,6 +37,7 @@ export declare const scheduleProtocol: {
                         readonly next: {
                             readonly at: import("@omne-harness/utc-instant").Instant;
                             readonly calendar: string | null;
+                            readonly calendarTitle?: string;
                             readonly local: string;
                             readonly version: string | null;
                         } | null;
@@ -84,6 +85,7 @@ export declare const scheduleProtocol: {
                     readonly next: {
                         readonly at: import("@omne-harness/utc-instant").Instant;
                         readonly calendar: string | null;
+                        readonly calendarTitle?: string;
                         readonly local: string;
                         readonly version: string | null;
                     } | null;
@@ -175,6 +177,7 @@ export declare const scheduleProtocol: {
                     readonly upcoming: readonly {
                         readonly at: import("@omne-harness/utc-instant").Instant;
                         readonly calendar: string | null;
+                        readonly calendarTitle?: string;
                         readonly local: string;
                         readonly version: string | null;
                     }[];
@@ -225,6 +228,7 @@ export declare const scheduleProtocol: {
                     readonly next: {
                         readonly at: import("@omne-harness/utc-instant").Instant;
                         readonly calendar: string | null;
+                        readonly calendarTitle?: string;
                         readonly local: string;
                         readonly version: string | null;
                     } | null;
@@ -279,6 +283,7 @@ export declare const scheduleProtocol: {
                     readonly next: {
                         readonly at: import("@omne-harness/utc-instant").Instant;
                         readonly calendar: string | null;
+                        readonly calendarTitle?: string;
                         readonly local: string;
                         readonly version: string | null;
                     } | null;
@@ -322,6 +327,7 @@ export declare const scheduleProtocol: {
                     readonly next: {
                         readonly at: import("@omne-harness/utc-instant").Instant;
                         readonly calendar: string | null;
+                        readonly calendarTitle?: string;
                         readonly local: string;
                         readonly version: string | null;
                     } | null;
@@ -390,6 +396,7 @@ export declare const scheduleProtocol: {
                     readonly next: {
                         readonly at: import("@omne-harness/utc-instant").Instant;
                         readonly calendar: string | null;
+                        readonly calendarTitle?: string;
                         readonly local: string;
                         readonly version: string | null;
                     } | null;
