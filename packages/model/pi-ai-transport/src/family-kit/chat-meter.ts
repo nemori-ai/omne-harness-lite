@@ -1,4 +1,5 @@
-import { writeJsonText, type JsonValue } from '@omne-harness/json-text'
+import { sealJson, writeJsonText, type JsonValue } from '@omne-harness/json-text'
+import { isFrozenThrough } from '../frozen.ts'
 import type { MediaMeasurementFact, TransportFailure } from '@omne-harness/model-contract'
 import type { Outcome } from '@omne-harness/operation-result'
 import type {
@@ -83,25 +84,44 @@ function turnJson(turn: ProjectedTurn, shape: ChatRepresentation): JsonValue {
   return obj({ role: str(turn.role), content: arr(parts), ...replayJson(turn) })
 }
 
+const instructions = new Map<string, JsonValue>()
+const KEPT_INSTRUCTIONS = 8
+
+function instructionUnit(role: string, texts: readonly string[]): JsonValue {
+  const key = JSON.stringify([role, ...texts])
+  const known = instructions.get(key)
+  if (known !== undefined) return known
+  const content = texts.map(text => obj({ type: str('text'), text: str(text) }))
+  const made = sealJson(obj({ role: str(role), content: arr(content) }))
+  if (instructions.size >= KEPT_INSTRUCTIONS) instructions.clear()
+  instructions.set(key, made)
+  return made
+}
+
+const turnUnits = new WeakMap<ProjectedTurn, Readonly<{ shape: string; json: JsonValue }>>()
+
+function turnUnit(turn: ProjectedTurn, shape: ChatRepresentation): JsonValue {
+  if (!isFrozenThrough(turn)) return turnJson(turn, shape)
+  const key = `${shape.instructionRole}\u0000${shape.imageDetail ?? ''}\u0000${String(shape.files)}`
+  const known = turnUnits.get(turn)
+  if (known?.shape === key) return known.json
+  const json = sealJson(turnJson(turn, shape))
+  turnUnits.set(turn, { shape: key, json })
+  return json
+}
+
 export function chatRepresentation(
   view: ProjectedRequest,
   shape: ChatRepresentation,
 ): Readonly<{ tokenInput: JsonValue; units: MeterUnits }> {
-  const instruction = view.instruction.flatMap(block =>
-    block.kind === 'text' ? [obj({ type: str('text'), text: str(block.text) })] : [],
-  )
+  const texts = view.instruction.flatMap(block => (block.kind === 'text' ? [block.text] : []))
   const leading: readonly Readonly<{ json: JsonValue; message: null }>[] =
-    instruction.length === 0
+    texts.length === 0
       ? []
-      : [
-          {
-            json: obj({ role: str(shape.instructionRole), content: arr(instruction) }),
-            message: null,
-          },
-        ]
+      : [{ json: instructionUnit(shape.instructionRole, texts), message: null }]
   const units = [
     ...leading,
-    ...view.turns.map(turn => ({ json: turnJson(turn, shape), message: turn.message })),
+    ...view.turns.map(turn => ({ json: turnUnit(turn, shape), message: turn.message })),
   ]
   const tokenInput = obj({
     messages: arr(units.map(unit => unit.json)),
@@ -120,7 +140,7 @@ export function chatRepresentation(
         : obj({ name: str(view.toolChoice.name) }),
     parameters: str(JSON.stringify(view.applied)),
   })
-  return { tokenInput, units: units.map(unit => unit.message) }
+  return { tokenInput: sealJson(tokenInput), units: units.map(unit => unit.message) }
 }
 
 export type ChatUnit<D extends string = string> = Readonly<{

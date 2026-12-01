@@ -1,6 +1,7 @@
 import type * as M from '@omne-harness/model-contract'
 import type { Access } from './refs.js'
 import type { AssemblyFailure, AssemblyUnknown, SelectedModel } from './values.js'
+import { isJudgedModelMessage } from '@omne-harness/model-contract/provider'
 import { canonical } from './internal.js'
 
 export type MeasureContext<P> = Readonly<{
@@ -54,10 +55,9 @@ function sameSupplier(left: M.Supplier, right: M.ProfileSupplier): boolean {
 }
 
 function frozenTree<T>(value: T): T {
-  if (typeof value === 'object' && value !== null) {
-    for (const child of Object.values(value)) frozenTree(child)
-    Object.freeze(value)
-  }
+  if (typeof value !== 'object' || value === null || isJudgedModelMessage(value)) return value
+  for (const child of Object.values(value)) frozenTree(child)
+  Object.freeze(value)
   return value
 }
 

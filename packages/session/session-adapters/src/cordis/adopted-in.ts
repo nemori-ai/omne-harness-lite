@@ -9,6 +9,7 @@ import type { JsonValue } from '@omne-harness/sql-contract'
 import type { ExecutionView, RequestView } from '../journal/index.ts'
 import { blobRowDigest } from './journal-batch.ts'
 import { readBlob, type Reader, type Scope } from './journal-read.ts'
+import { keep } from '../testing/canonical.ts'
 
 type AdoptedPart = Readonly<{
   order: string
@@ -58,6 +59,24 @@ function parsed(payload: string): Readonly<{ record: JsonValue }> | Unread {
   }
 }
 
+const lastParsed = new WeakMap<
+  Map<string, string>,
+  Readonly<{ digest: string; body: Readonly<{ record: JsonValue }> }>
+>()
+
+function recordOf(
+  blobs: Map<string, string>,
+  digest: string,
+  payload: string,
+): Readonly<{ record: JsonValue }> | Unread {
+  const known = lastParsed.get(blobs)
+  if (known?.digest === digest) return known.body
+  const body = parsed(payload)
+  if ('kind' in body) return body
+  lastParsed.set(blobs, { digest, body: keep(body) })
+  return body
+}
+
 async function kept(read: Reader, scope: Scope): Promise<AdoptedPart | null | Unread> {
   const output = await read(EXECUTION_RECORD_HANDLERS.sessionAdoption, scope)
   if (output.kind === 'unread') return unread(`the kept adoption is not readable: ${output.reason}`)
@@ -95,7 +114,7 @@ async function live(
     blobs.set(digest, found)
     payload = found
   }
-  const body = parsed(payload)
+  const body = recordOf(blobs, digest, payload)
   if ('kind' in body) return body
   return {
     kind: 'value',

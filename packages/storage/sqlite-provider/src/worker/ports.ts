@@ -6,7 +6,7 @@ import {
 } from 'node:sqlite'
 import type { QueryRows, SqlCell, SqlValue } from '@omne-harness/sql-contract/worker'
 import { DataError, isDataError } from './errors.ts'
-import type { StatementTally } from './statements.ts'
+import { boundBytes, type StatementTally } from './statements.ts'
 
 export const BASE_FUNCTIONS: ReadonlySet<string> = new Set([
   'abs',
@@ -283,7 +283,11 @@ export class SqlGateway {
         sql,
         statement,
         () => this.answer(statement, bound),
-        answered => ({ rows: answered.rows.length, changes: Number(answered.changes) }),
+        answered => ({
+          rows: answered.rows.length,
+          changes: Number(answered.changes),
+          bound: boundBytes(bound),
+        }),
       )
     } catch (error) {
       this.open = false

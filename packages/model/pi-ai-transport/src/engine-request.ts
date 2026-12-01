@@ -1,5 +1,5 @@
 import type { MediaView } from './media.ts'
-import type { JsonValue } from '@omne-harness/json-text'
+import { sealJson, type JsonValue } from '@omne-harness/json-text'
 import type {
   Adoption,
   ReasoningEffortMapping,
@@ -111,6 +111,7 @@ export function represented(
   binding: EngineBinding,
   input: RepresentInput,
 ): Represented<MeterRepresentation> {
+  const body = sealJson(input.body)
   const shown = binding.meter.represent(input.view)
   if (!sameAdoption(shown.adoption, input.representation))
     return { failure: { kind: 'unsupported', field: 'representation', adapter: binding.adapter } }
@@ -122,10 +123,10 @@ export function represented(
       ? {
           ...common,
           kind: 'materialized',
-          requestBytes: String(serializeBody(input.body).byteLength),
+          requestBytes: String(serializeBody(body).byteLength),
         }
       : { ...common, kind: 'pending-media', references: [first, ...rest] }
-  return { ok: { body: input.body, representation } }
+  return { ok: { body, representation } }
 }
 
 export function materialize(

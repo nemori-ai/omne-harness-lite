@@ -16,9 +16,11 @@
 - `JsonTreePath` · `types.d.ts`
 - `JsonValue` · `types.d.ts`
 - `JsonValueJudgment` · `types.d.ts`
+- `isSealedJson` · `seal.d.ts`
 - `judgeJsonValue` · `judge.d.ts`
 - `readJsonBytes` · `read.d.ts`
 - `readJsonText` · `read.d.ts`
+- `sealJson` · `seal.d.ts`
 - `writeJsonText` · `write.d.ts`
 
 ## 声明文件 `index.d.ts`
@@ -26,6 +28,7 @@
 ```ts
 export { judgeJsonValue } from './judge.ts';
 export { readJsonBytes, readJsonText } from './read.ts';
+export { isSealedJson, sealJson } from './seal.ts';
 export { writeJsonText } from './write.ts';
 export type { JsonBudgetName, JsonEntry, JsonFailure, JsonLimits, JsonPathSegment, JsonRead, JsonSyntaxReason, JsonTreePath, JsonValue, JsonValueJudgment, } from './types.ts';
 ```
@@ -59,6 +62,14 @@ import type { JsonLimits, JsonRead } from './types.ts';
 export declare function readJsonBytes(bytes: Uint8Array, limits: JsonLimits): JsonRead;
 export declare function readJsonText(text: string, limits: JsonLimits): JsonRead;
 export declare const RFC_8259_NUMBER: RegExp;
+```
+
+## 声明文件 `seal.d.ts`
+
+```ts
+import type { JsonValue } from './types.ts';
+export declare function sealJson<T extends JsonValue>(value: T): T;
+export declare function isSealedJson(value: JsonValue): boolean;
 ```
 
 ## 声明文件 `types.d.ts`
