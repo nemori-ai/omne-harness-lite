@@ -21,6 +21,7 @@ import type { TenantGovernanceHost } from './tenant-host.ts'
 import { createTenantSettingsPermissions } from './tenant-settings-permissions.ts'
 
 type Face = TenantSettings<unknown>
+export type SettingsChanges = (tenantRef: string, listener: () => void) => () => void
 
 /** @owner apps/harness-server/src/rows/governance */
 export abstract class TenantSettingsService extends Service implements Face {
@@ -32,6 +33,7 @@ export abstract class TenantSettingsService extends Service implements Face {
   abstract readonly describe: Face['describe']
   abstract readonly set: Face['set']
   abstract readonly clear: Face['clear']
+  abstract readonly changes: SettingsChanges
 }
 export const tenantSettingsKey = TenantSettingsService.provide
 
@@ -79,12 +81,14 @@ class TenantSettingsImpl extends TenantSettingsService {
   readonly describe: Face['describe']
   readonly set: Face['set']
   readonly clear: Face['clear']
-  constructor(ctx: Context, face: Face, writes: WriteCounts) {
+  readonly changes: SettingsChanges
+  constructor(ctx: Context, face: Face, writes: WriteCounts, changes: SettingsChanges) {
     super(ctx)
     this.list = input => face.list(input)
     this.describe = input => face.describe(input)
     this.set = input => writes.counted(input.tenant, face.set(input))
     this.clear = input => writes.counted(input.tenant, face.clear(input))
+    this.changes = changes
   }
 }
 
@@ -173,10 +177,32 @@ export function createTenantSettingsFace(
   })
 }
 
+export function settingsChangesOf(host: Pick<TenantGovernanceHost, 'settings'>): SettingsChanges {
+  return (tenantRef, listener) => {
+    let left = false
+    let leave = () => {}
+    void host.settings(tenantRef).then(
+      settings => {
+        if (!left && settings !== undefined) leave = settings.changes.subscribe(() => listener())
+      },
+      () => {},
+    )
+    return () => {
+      left = true
+      leave()
+    }
+  }
+}
+
 /** Provides the settings face people use, and the read of an asset's settings the release's rows use. */
 export function provideTenantSettings(ctx: Context, options: TenantSettingsServiceOptions) {
   const writes = writeCounts()
-  new TenantSettingsImpl(ctx, createTenantSettingsFace(options), writes)
+  new TenantSettingsImpl(
+    ctx,
+    createTenantSettingsFace(options),
+    writes,
+    settingsChangesOf(options.host),
+  )
   new TenantAssetSettingsImpl(
     ctx,
     createTenantSettingsFace(options, async () => (options.active() ? 'allowed' : 'unavailable')),
