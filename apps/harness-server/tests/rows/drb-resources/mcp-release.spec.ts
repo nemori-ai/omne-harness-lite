@@ -110,6 +110,7 @@ describe('a mail thread of an MCP endpoint as a member of a DRB, on the release 
             payloadSchema: { type: 'object' },
           },
         ],
+        mail: true,
       })
       peers.push(peer)
       const options = { script: planned, permission: 'bypass-permissions' }

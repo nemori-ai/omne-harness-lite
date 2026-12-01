@@ -474,7 +474,11 @@ function serveEventTypes(server: McpServer, events: readonly PeerEventType[]): v
 
 export async function modernPeer(
   initial: readonly PeerAction[],
-  options: Readonly<{ events?: readonly PeerEventType[]; skills?: Record<string, string> }> = {},
+  options: Readonly<{
+    events?: readonly PeerEventType[]
+    skills?: Record<string, string>
+    mail?: true
+  }> = {},
 ): Promise<ModernPeer> {
   const skills =
     options.skills === undefined
@@ -513,14 +517,15 @@ export async function modernPeer(
           content: [{ type: 'text' as const, text: `${action.name} answered ${text}` }],
         }),
       )
-    server.registerTool(
-      'send_reply',
-      {
-        description: 'Sends a reply in a mail thread.',
-        inputSchema: z.object({ thread: z.string(), text: z.string() }),
-      },
-      async ({ thread }) => ({ content: [{ type: 'text' as const, text: `sent in ${thread}` }] }),
-    )
+    if (options.mail === true)
+      server.registerTool(
+        'send_reply',
+        {
+          description: 'Sends a reply in a mail thread.',
+          inputSchema: z.object({ thread: z.string(), text: z.string() }),
+        },
+        async ({ thread }) => ({ content: [{ type: 'text' as const, text: `sent in ${thread}` }] }),
+      )
     // `book` asks a person which day, and books on the day the answer brings back.
     server.registerTool(
       'book',

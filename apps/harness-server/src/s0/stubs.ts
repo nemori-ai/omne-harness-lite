@@ -596,6 +596,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
       'mcpCallbackReceiver',
       'mcpEndpointConnect',
       'residentEndpoints',
+      'mcpMemberLook',
     ],
     injects: [
       'tenantAssets',
