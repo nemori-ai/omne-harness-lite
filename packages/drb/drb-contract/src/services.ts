@@ -196,11 +196,26 @@ export interface DrbClose {
   sleep(asker: Asker, by: Actor, id: DrbId): Promise<Outcome<Closed>>
   wake(asker: Asker, by: Actor, id: DrbId): Promise<Outcome<Closed>>
   idle(asker: Asker, by: Actor): Promise<Outcome<IdleSweep>>
+  /** Asks again each kind that has not finished a settle; what finishes is dropped, the rest stays with its reason. */
+  retry(asker: Asker, by: Actor): Promise<Outcome<SettleSweep>>
+  /** Each DRB of the tenant whose settle is not finished: the roles it waits for, since the earliest. */
+  unsettled(asker: Asker): Promise<Outcome<readonly Unsettled[]>>
 }
 export type IdleSweep = Readonly<{
   slept: readonly DrbId[]
   woke: readonly DrbId[]
   unread: readonly Readonly<{ drb: DrbId; reason: string }>[]
+}>
+export type SettleKey = Readonly<{ drb: DrbId; member: MemberId; event: SettleEvent }>
+export type SettleSweep = Readonly<{
+  settled: readonly SettleKey[]
+  left: readonly (SettleKey & Readonly<{ reason: string }>)[]
+}>
+export type Unsettled = Readonly<{
+  drb: DrbId
+  title: string
+  roles: readonly string[]
+  since: Instant
 }>
 
 export interface DrbSelections {

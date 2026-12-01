@@ -6,6 +6,7 @@ import {
   type DrbId,
   type Instant,
   type ListQuery,
+  type PendingSettle,
   type RecordEntry,
 } from '@omne-harness/drb-contract'
 import type { DrbTxn, OperationEntry } from '@omne-harness/drb'
@@ -76,6 +77,10 @@ export function touchedOf(port: SqlPort, drb: DrbId): Instant | null {
     [drb],
   ).rows
   return instantSchema.nullable().parse(row?.[0] ?? null)
+}
+
+export function allPendingOf(port: SqlPort): PendingSettle[] {
+  return rows(port, pendingSettleSchema, 'SELECT record FROM drb_pending ORDER BY rowid', [])
 }
 
 const recordsSql = (where: string) =>

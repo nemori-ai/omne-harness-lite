@@ -1,7 +1,7 @@
 import type { JsonValue } from '@omne-harness/sql-contract'
 import type { ReadHandlerModule } from '@omne-harness/sql-contract/worker'
 import { z } from 'zod'
-import { listOf, sqlTxn, touchedOf, type SqlPort } from './facts.ts'
+import { allPendingOf, listOf, sqlTxn, touchedOf, type SqlPort } from './facts.ts'
 import { HANDLER, PROTOCOL } from './schema.ts'
 
 /** One request per read of the repository. `args` are the arguments of that read, in order. */
@@ -19,6 +19,7 @@ const READS = {
   operations: (port: SqlPort, drb: never) => sqlTxn(port).operations(drb),
   outbox: (port: SqlPort) => sqlTxn(port).outbox(),
   pendingOf: (port: SqlPort, drb: never) => sqlTxn(port).pending(drb),
+  allPending: allPendingOf,
   adoption: (port: SqlPort, key: string) => sqlTxn(port).adoption(key),
 } as const
 

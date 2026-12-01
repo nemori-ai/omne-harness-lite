@@ -44,6 +44,7 @@ export function storeOver({ commit, read }: StoreWays): DrbStore {
     operations: (tenant, drb) => read(tenant, 'operations', [drb]),
     outbox: tenant => read(tenant, 'outbox', []),
     pendingOf: (tenant, drb) => read(tenant, 'pendingOf', [drb]),
+    allPending: tenant => read(tenant, 'allPending', []),
     adoption: (tenant, key) => read(tenant, 'adoption', [key]),
   }
 }

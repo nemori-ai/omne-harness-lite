@@ -91,6 +91,8 @@
 - `Schedules` · `ports.d.ts`
 - `Selection` · `services.d.ts`
 - `SettleEvent` · `resource.d.ts`
+- `SettleKey` · `services.d.ts`
+- `SettleSweep` · `services.d.ts`
 - `Settled` · `resource.d.ts`
 - `SleepPolicy` · `values.d.ts`
 - `Standing` · `lifecycle.d.ts`
@@ -98,6 +100,7 @@
 - `Supported` · `resource.d.ts`
 - `Tenant` · `adjust.d.ts`
 - `TenantId` · `values.d.ts`
+- `Unsettled` · `services.d.ts`
 - `actorSchema` · `values.d.ts`
 - `admit` · `lifecycle.d.ts`
 - `aggregate` · `aggregate.d.ts`
@@ -718,6 +721,8 @@ export interface DrbClose {
     sleep(asker: Asker, by: Actor, id: DrbId): Promise<Outcome<Closed>>;
     wake(asker: Asker, by: Actor, id: DrbId): Promise<Outcome<Closed>>;
     idle(asker: Asker, by: Actor): Promise<Outcome<IdleSweep>>;
+    retry(asker: Asker, by: Actor): Promise<Outcome<SettleSweep>>;
+    unsettled(asker: Asker): Promise<Outcome<readonly Unsettled[]>>;
 }
 export type IdleSweep = Readonly<{
     slept: readonly DrbId[];
@@ -726,6 +731,23 @@ export type IdleSweep = Readonly<{
         drb: DrbId;
         reason: string;
     }>[];
+}>;
+export type SettleKey = Readonly<{
+    drb: DrbId;
+    member: MemberId;
+    event: SettleEvent;
+}>;
+export type SettleSweep = Readonly<{
+    settled: readonly SettleKey[];
+    left: readonly (SettleKey & Readonly<{
+        reason: string;
+    }>)[];
+}>;
+export type Unsettled = Readonly<{
+    drb: DrbId;
+    title: string;
+    roles: readonly string[];
+    since: Instant;
 }>;
 export interface DrbSelections {
     of(asker: Asker, id: DrbId): Promise<Outcome<Selection>>;

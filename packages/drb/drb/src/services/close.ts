@@ -1,4 +1,5 @@
 import type { Outcome, ImpactView, Closed, IdleSweep, PortRead } from '@omne-harness/drb-contract'
+import type { PendingSettle, SettleKey, SettleSweep, Unsettled } from '@omne-harness/drb-contract'
 import { createHash } from 'node:crypto'
 import {
   admit,
@@ -14,9 +15,14 @@ import {
   type DrbId,
   type IdleFacts,
   type Impact,
+  type Instant,
+  type Member,
+  type MemberId,
   type SettleEvent,
+  type TenantId,
 } from '@omne-harness/drb-contract'
 import { done, refused, unavailable, uncommitted, unread } from '../outcome.ts'
+import type { Asking } from '../asking.ts'
 import { liveOf, NO_PORT, type DrbDependencies } from './context.ts'
 
 const RECORDS = 100_000
@@ -97,6 +103,31 @@ async function impactOf(
   return done({ action, open, impact, basis, stays: STAYS, seenSeq, calls })
 }
 
+/** Asks the kind of one member to finish the event: null once it did and is dropped, else why not, kept since `since`. */
+async function settleMember(
+  deps: DrbDependencies,
+  asker: Asker,
+  asking: Asking,
+  key: SettleKey,
+  member: Member,
+  since: Instant,
+): Promise<string | null> {
+  const kind = asking.kind(member.ref)
+  const settled = await (async () => kind?.settle(member.ref, key.event, key.drb, asker))().catch(
+    () => undefined,
+  )
+  if (settled?.state === 'done') {
+    const dropped = await deps.store.pending(asker.tenant, { kind: 'drop', ...key })
+    return dropped.kind === 'committed' ? null : 'the DRB storage did not drop it'
+  }
+  const reason =
+    kind === null
+      ? `no resource kind "${member.ref.kind}" is there now`
+      : (settled?.reason ?? 'its kind did not answer')
+  await deps.store.pending(asker.tenant, { kind: 'put', pending: { ...key, since, reason } })
+  return reason
+}
+
 /** Lets the kind of each member finish what the event asks; what does not finish is kept as pending and named. */
 async function settle(
   deps: DrbDependencies,
@@ -109,23 +140,84 @@ async function settle(
   const unfinished: string[] = []
   for (const member of drb.definition.members) {
     if (member.ref.kind === DRB_KIND) continue
-    const kind = live.value.asking.kind(member.ref)
-    const settled = await (async () => kind?.settle(member.ref, event, drb.id, asker))().catch(
-      () => undefined,
-    )
     const key = { drb: drb.id, member: member.id, event }
-    if (settled?.state === 'done') {
-      await deps.store.pending(asker.tenant, { kind: 'drop', ...key })
-      continue
-    }
-    const reason = settled === undefined ? 'its kind did not answer' : settled.reason
-    await deps.store.pending(asker.tenant, {
-      kind: 'put',
-      pending: { ...key, since: deps.clock.now(), reason },
-    })
-    unfinished.push(member.role.name)
+    const left = await settleMember(deps, asker, live.value.asking, key, member, deps.clock.now())
+    if (left !== null) unfinished.push(member.role.name)
   }
   return unfinished
+}
+
+/** The DRB each pending settle is of, deleted ones too: a read that fails makes it all unread. */
+async function holdersOf(
+  deps: DrbDependencies,
+  tenant: TenantId,
+  pending: readonly PendingSettle[],
+): Promise<ReadonlyMap<DrbId, Drb | null> | null> {
+  const live = await deps.store.live(tenant)
+  if (live.kind === 'unavailable') return null
+  const holders = new Map<DrbId, Drb | null>(live.value.map(drb => [drb.id, drb]))
+  for (const { drb } of pending) {
+    if (holders.has(drb)) continue
+    const read = await deps.store.get(tenant, drb)
+    if (read.kind === 'unavailable') return null
+    holders.set(drb, read.value)
+  }
+  return holders
+}
+
+const memberOf = (drb: Drb | null | undefined, id: MemberId) =>
+  drb?.definition.members.find(member => member.id === id)
+
+/** Each settle not finished yet is asked of its kind again; it keeps the time it was first kept. */
+async function retry(deps: DrbDependencies, asker: Asker): Promise<Outcome<SettleSweep>> {
+  const all = await deps.store.allPending(asker.tenant)
+  if (all.kind === 'unavailable') return unread(all)
+  const live = await liveOf(deps, asker)
+  if (live.kind !== 'done') return live
+  const holders = await holdersOf(deps, asker.tenant, all.value)
+  if (holders === null) return unavailable(UNREAD)
+  const settled: SettleKey[] = []
+  const left: SettleSweep['left'][number][] = []
+  for (const { drb, member: id, event, since } of all.value) {
+    const key = { drb, member: id, event }
+    const member = memberOf(holders.get(drb), id)
+    const reason =
+      member === undefined
+        ? 'its member is not in the DRB any more'
+        : await settleMember(deps, asker, live.value.asking, key, member, since)
+    if (reason === null) settled.push(key)
+    else left.push({ ...key, reason })
+  }
+  return done({ settled, left })
+}
+
+/** Each DRB with a settle not finished, once: its name, the roles it waits for, since the earliest. */
+async function unsettled(
+  deps: DrbDependencies,
+  asker: Asker,
+): Promise<Outcome<readonly Unsettled[]>> {
+  const all = await deps.store.allPending(asker.tenant)
+  if (all.kind === 'unavailable') return unread(all)
+  const holders = await holdersOf(deps, asker.tenant, all.value)
+  if (holders === null) return unavailable(UNREAD)
+  const found = new Map<DrbId, { roles: Set<string>; since: Instant }>()
+  for (const { drb, member, since } of all.value) {
+    const role = memberOf(holders.get(drb), member)?.role.name ?? member
+    const seen = found.get(drb)
+    if (seen === undefined) found.set(drb, { roles: new Set([role]), since })
+    else {
+      seen.roles.add(role)
+      if (since < seen.since) seen.since = since
+    }
+  }
+  return done(
+    [...found].map(([drb, { roles, since }]) => ({
+      drb,
+      title: holders.get(drb)?.definition.title || drb,
+      roles: [...roles],
+      since,
+    })),
+  )
 }
 
 const already = (action: 'release' | 'delete') =>
@@ -277,5 +369,7 @@ export function createClose(deps: DrbDependencies) {
     sleep: (asker: Asker, by: Actor, id: DrbId) => sleep(deps, asker, by, id, 'sleeping'),
     wake: (asker: Asker, by: Actor, id: DrbId) => sleep(deps, asker, by, id, 'awake'),
     idle: (asker: Asker, by: Actor) => idle(deps, asker, by),
+    retry: (asker: Asker) => retry(deps, asker),
+    unsettled: (asker: Asker) => unsettled(deps, asker),
   }
 }
