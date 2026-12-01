@@ -1,11 +1,12 @@
 {
   "digests": {
     "1": "sha256:10ae6c8f1c40944c018d7c2640c6920831d59545f4fcae60e4447fcb88ed9df4",
-    "2": "sha256:cc2059f2ae27994944576edf011afc3e183e91e741d0538dfabaa54a4d03c12e"
+    "2": "sha256:cc2059f2ae27994944576edf011afc3e183e91e741d0538dfabaa54a4d03c12e",
+    "3": "sha256:c7be1ca86361901025ac65a374a62d53b3f38bf6d5fd5c051fa7a6797a96689e"
   },
   "major": 2,
   "name": "notification",
-  "revision": 2,
+  "revision": 3,
   "rules": {
     "observations": {
       "observe-changes": {
@@ -1081,6 +1082,13 @@
                         "rule": {
                           "kind": "text"
                         }
+                      },
+                      "external": {
+                        "optional": true,
+                        "rule": {
+                          "kind": "boolean"
+                        },
+                        "since": 3
                       },
                       "level": {
                         "rule": {
@@ -2740,6 +2748,13 @@
                 "rule": {
                   "kind": "text"
                 }
+              },
+              "external": {
+                "optional": true,
+                "rule": {
+                  "kind": "boolean"
+                },
+                "since": 3
               },
               "level": {
                 "rule": {

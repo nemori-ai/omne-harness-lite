@@ -318,6 +318,13 @@ declare const summary: {
                 };
             };
         };
+        readonly external: {
+            readonly rule: {
+                readonly kind: 'boolean';
+            };
+            readonly optional: true;
+            readonly since: 3;
+        };
     };
 };
 declare const view: {
@@ -603,6 +610,13 @@ declare const view: {
                     };
                 };
             };
+        };
+        readonly external: {
+            readonly rule: {
+                readonly kind: 'boolean';
+            };
+            readonly optional: true;
+            readonly since: 3;
         };
         readonly subject: {
             rule: {
@@ -1414,6 +1428,7 @@ export declare const notificationProtocol: {
                             readonly kind: "type-default";
                         };
                         readonly event: string;
+                        readonly external?: boolean;
                         readonly level: "strong" | "weak";
                         readonly marks: {
                             readonly resolved: {
@@ -1528,6 +1543,7 @@ export declare const notificationProtocol: {
                         readonly kind: "type-default";
                     };
                     readonly event: string;
+                    readonly external?: boolean;
                     readonly level: "strong" | "weak";
                     readonly locator: {
                         readonly kind: string;

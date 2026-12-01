@@ -76,6 +76,9 @@ function stateOf(entry: Entry): StateLabel | null {
 const isFresh = (entry: Entry): boolean =>
   entry.level === 'strong' && entry.marks.seenAt === null && isOpen(entry)
 
+const EXTERNAL = '来自系统外面'
+const isExternal = (entry: Entry): boolean => entry.external === true
+
 type Cause = Entry['cause']
 type Scope = Extract<Cause, { kind: 'subscription' }>['scope']
 
@@ -147,6 +150,7 @@ function Detail({
           </FactRow>
         )}
         <FactRow term="缘由">{causeText(view.cause)}</FactRow>
+        {isExternal(view) ? <FactRow term="来源">{EXTERNAL}</FactRow> : null}
       </FactList>
       {view.body === '' ? (
         <p className="notification-quiet">这一条没有正文。</p>
@@ -235,6 +239,12 @@ function RowMeta(props: Pick<EntryRowProps, 'entry' | 'source'> & { until: Until
           <StateWord state={label} />
         </>
       )}
+      {isExternal(entry) ? (
+        <>
+          {' · '}
+          <span>{EXTERNAL}</span>
+        </>
+      ) : null}
       {until === null ? null : (
         <>
           {' · 稍后再提醒 · '}
