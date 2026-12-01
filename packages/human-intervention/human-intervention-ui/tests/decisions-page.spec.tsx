@@ -356,7 +356,8 @@ it('V12b 这一题在别处答了：人写了字的那一节留着，写「已�
   const card = { ...a.card, kind: 'decided', decision, delivery: { kind: 'pending' } }
   read.answer({ outcome: 'succeeded', body: { item: { ...a, card } } })
   await settle()
-  expect(closed.getByText('已在别处答了，这次的答复没有采用。')).toBeTruthy()
+  expect(closed.getByText('已在别处答了。你写的字还在，按「知道了」收起。')).toBeTruthy()
+  expect(closed.queryByText(/没有采用/)).toBeNull()
   const box = closed.getByRole('textbox') as HTMLTextAreaElement
   expect(box.value).toBe('我想想，先留着吧')
   expect(box.disabled).toBe(true)

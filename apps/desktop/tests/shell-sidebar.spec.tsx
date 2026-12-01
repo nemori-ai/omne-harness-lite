@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
-import type { PageItem, SidebarItem } from '@omne-harness/shell-contract'
+import { PART_ATTRIBUTE, type PageItem, type SidebarItem } from '@omne-harness/shell-contract'
 import { defineUiModule } from '@omne-harness/shell-contract/cordis'
 import { bindRegionKeys } from '../src/page/shell/keys.ts'
 import { activeSeat } from '../src/page/shell/seats.ts'
@@ -449,6 +449,17 @@ describe('外壳：窄窗口的抽屉', () => {
     expect(pageSeat()).not.toBeNull()
   })
 
+  it('窄窗口里侧栏这个部位是抽屉，不是右上角开关那一块（UR-0671）', async () => {
+    windowWidth(false)
+    await setup({ login: 'signed-in', modules: [PAGES] })
+    const corner = document.querySelector<HTMLElement>('.shell-sidebar[data-width="sheet"]')!
+    expect(corner.getAttribute(PART_ATTRIBUTE)).toBeNull()
+    fireEvent.click(within(corner).getByRole('button', { name: SHEET_LABEL }))
+    const sheet = await screen.findByRole('dialog')
+    expect(sheet.getAttribute(PART_ATTRIBUTE)).toBe('shell.sidebar')
+    expect(document.querySelectorAll(`[${PART_ATTRIBUTE}="shell.sidebar"]`)).toHaveLength(1)
+  })
+
   it('连接断开时，抽屉关着那一行在页面上的家旁边，开着只在抽屉里，同一时刻只有一处（UR-0060）', async () => {
     windowWidth(false)
     const t = await setup({ login: 'signed-in', modules: [PAGES] })
@@ -498,6 +509,33 @@ describe('外壳：窄窗口的抽屉', () => {
     const sheet = await screen.findByRole('dialog', { name: 'omne' })
     fireEvent.click(within(sheet).getByRole('link', { name: 'omne' }))
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('抽屉里一项把人带去一页，当前的那一页也算：抽屉关上（UR-0714）', async () => {
+    windowWidth(false)
+    const goer = defineUiModule({
+      name: 'goer',
+      needs: {},
+      apply(shell) {
+        shell.contribute('sidebar', {
+          id: 'goer',
+          order: 0,
+          render: () => (
+            <button type="button" onClick={() => shell.navigate('first')}>
+              打开一段会话
+            </button>
+          ),
+        })
+      },
+    })
+    await setup({ login: 'signed-in', modules: [PAGES, goer] })
+    fireEvent.click(screen.getByRole('button', { name: SHEET_LABEL }))
+    const sheet = await screen.findByRole('dialog', { name: 'omne' })
+    fireEvent.click(within(sheet).getByRole('button', { name: '打开一段会话' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(section('first')!.hidden).toBe(false)
+    await settle()
+    expect(document.getElementById('shell-content')!.contains(document.activeElement)).toBe(true)
   })
 
   it('窗口变宽越过 768：抽屉自己关上，回到侧栏', async () => {

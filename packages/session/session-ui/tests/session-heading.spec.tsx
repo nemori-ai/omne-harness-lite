@@ -9,6 +9,7 @@ import { listed, listPage, page } from './fixtures/frames.ts'
 import { mountModule, providerOf, TAKEN } from './fixtures/shell.tsx'
 import { providedOn } from '@omne-harness/shell-contract/testing'
 import { sessionModelChoiceKey } from '../src/module.tsx'
+import { BACK_SETTLE_MS } from '../src/model/session-driver.ts'
 
 const TENANT =
   '{"organization":"org_00000000000000000000000000","account":"acc_00000000000000000000000001"}'
@@ -165,6 +166,80 @@ it('归档打开的会话：留在这一页，转写照读；输入框换成一�
   ;(await fake.next('list-sessions')).answer(listPage([listed(LONG, 'say hello')]))
   await settle()
   expect(document.activeElement).toBe(composer())
+})
+
+const archivedHere = {
+  outcome: 'succeeded',
+  body: {
+    sessions: [
+      {
+        session: LONG,
+        createdAt: null,
+        lastActivityAt: null,
+        lifecycle: 'archived',
+        title: 'say hello',
+        archivedAt: null,
+        archivedBy: 'person',
+      },
+    ],
+    next: null,
+    completeness: 'complete',
+  },
+}
+
+it('别处归档了打开的会话：回到前台重读的列表里没有它，就读已归档的行，输入框换成「这段会话已归档。」加「恢复」（UR-0709）', async () => {
+  const fake = createFakeClient()
+  await openLong(fake)
+  act(() => void window.dispatchEvent(new Event('focus')))
+  await act(() => new Promise(resolve => setTimeout(resolve, BACK_SETTLE_MS * 2)))
+  ;(await fake.next('list-sessions')).answer(listPage([]))
+  await settle()
+  ;(await fake.next('list-archived-sessions')).answer(archivedHere)
+  await settle()
+  expect(screen.queryByRole('textbox', { name: '输入消息' })).toBeNull()
+  const line = screen.getByText('这段会话已归档。', { exact: false })
+  expect(within(line).getByRole('button', { name: '恢复' })).toBeTruthy()
+})
+
+it('别处又恢复了：回到前台重读的列表里又有它，再读已归档的行，输入框回来（UR-0709）', async () => {
+  const fake = createFakeClient()
+  await openLong(fake)
+  const comeBack = async () => {
+    act(() => void window.dispatchEvent(new Event('focus')))
+    await act(() => new Promise(resolve => setTimeout(resolve, BACK_SETTLE_MS * 2)))
+  }
+  await comeBack()
+  ;(await fake.next('list-sessions')).answer(listPage([]))
+  await settle()
+  ;(await fake.next('list-archived-sessions')).answer(archivedHere)
+  await settle()
+  expect(screen.queryByRole('textbox', { name: '输入消息' })).toBeNull()
+  await comeBack()
+  ;(await fake.next('list-sessions')).answer(listPage([listed(LONG, 'say hello')]))
+  await settle()
+  ;(await fake.next('list-archived-sessions')).answer({
+    outcome: 'succeeded',
+    body: { sessions: [], next: null, completeness: 'complete' },
+  })
+  await settle()
+  expect(screen.queryByText('这段会话已归档。', { exact: false })).toBeNull()
+  expect(screen.getByRole('textbox', { name: '输入消息' })).toBeTruthy()
+})
+
+it('发一句被拒为已归档：重读列表，同样换成已归档的那一行（UR-0709）', async () => {
+  const fake = createFakeClient()
+  await openLong(fake)
+  const box = screen.getByRole<HTMLTextAreaElement>('textbox', { name: '输入消息' })
+  fireEvent.change(box, { target: { value: '还在吗' } })
+  fireEvent.keyDown(box, { key: 'Enter' })
+  ;(await fake.next('send-input')).answer({ outcome: 'archived' })
+  await settle()
+  ;(await fake.next('list-sessions')).answer(listPage([]))
+  await settle()
+  ;(await fake.next('list-archived-sessions')).answer(archivedHere)
+  await settle()
+  expect(screen.queryByRole('textbox', { name: '输入消息' })).toBeNull()
+  expect(screen.getByText('这段会话已归档。', { exact: false })).toBeTruthy()
 })
 
 it('恢复没有成：那一行还在，写明原因，输入框不回来', async () => {
@@ -881,4 +956,27 @@ it('头部跟着会话的修订号重读：谁改的都一样，观察到新的�
     before: ['blog', '模型：gpt-x推理强度：默认', '需要时问我'],
     after: ['shop', '模型：claude-y推理强度：默认', '跳过询问'],
   })
+})
+
+it('权限处理收进「更多」时按 ⌘⇧P：「更多」打开，直接展开权限处理，焦点在已勾的那一项', async () => {
+  layOut(560)
+  const fake = createFakeClient()
+  const { shell } = await mountLong(fake)
+  ;(await fake.next('read-model-selection')).answer({
+    outcome: 'succeeded',
+    body: { model: 'test/reasoner', revision: '1' },
+  })
+  ;(await fake.next('read-permission-mode')).answer({
+    outcome: 'succeeded',
+    body: { mode: 'bypass-permissions', revision: '1' },
+  })
+  await settle()
+  const pick = shell.items('actions').find(action => action.id === 'session.pick-permission')!
+  expect(pick.available()).toBe(true)
+  fireEvent.keyDown(document, { key: 'P', metaKey: true, shiftKey: true })
+  act(() => void pick.run())
+  const modes = await screen.findByRole('menu', { name: /^权限处理/ }, { timeout: 5000 })
+  const checked = within(modes).getByRole('menuitemradio', { name: /跳过询问/ })
+  expect(checked.getAttribute('aria-checked')).toBe('true')
+  await vi.waitFor(() => expect(document.activeElement).toBe(checked))
 })

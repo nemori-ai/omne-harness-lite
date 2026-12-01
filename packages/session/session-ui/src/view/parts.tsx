@@ -1,6 +1,5 @@
 import {
   CodeSurface,
-  CommandsIcon,
   Disclosure,
   DropdownMenu,
   DropdownMenuContent,
@@ -197,7 +196,7 @@ function ToolCall({ part }: { readonly part: ToolCallPart }) {
   const [said, setSaid] = useState<CallSaid>(null)
   return (
     <ProcessLine
-      icon={CommandsIcon}
+      icon={ProcessIcon}
       name={<CallName part={part} />}
       word={live && held ? null : CALL_WORD[standing]}
       live={live}
@@ -340,7 +339,7 @@ function LinePart({ part, live }: { readonly part: Part; readonly live: boolean 
       return <DrawnToolCall part={part} />
     case 'tool-result':
       return (
-        <ProcessLine icon={CommandsIcon} name="工具结果">
+        <ProcessLine icon={ProcessIcon} name="工具结果">
           <p className="omne-process-note">
             <code className="omne-process-name">{part.callId}</code>
           </p>

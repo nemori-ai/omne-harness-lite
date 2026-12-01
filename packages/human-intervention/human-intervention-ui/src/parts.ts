@@ -26,6 +26,15 @@ export const humanInterventionSessionCards = definePart({
   when: '这段会话有卡时',
 })
 
+export const humanInterventionInbox = definePart({
+  name: 'human-intervention.inbox',
+  label: '通知页里等你决定的一栏',
+  summary: '通知页里这个租户还开着的卡，按会话分组',
+  within: 'notification.page',
+  depths: ['tokens', 'style'],
+  when: '有卡或读不出时',
+})
+
 export const humanInterventionPaper = definePart({
   name: 'human-intervention.paper',
   label: '一张纸',
@@ -110,6 +119,7 @@ export const humanInterventionParts = [
   humanInterventionPage,
   humanInterventionPageGroup,
   humanInterventionSessionCards,
+  humanInterventionInbox,
   humanInterventionPaper,
   humanInterventionPaperPager,
   humanInterventionPaperCard,

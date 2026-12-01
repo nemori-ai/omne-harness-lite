@@ -1,5 +1,15 @@
-import { Button, DisclosureContent } from '@omne-harness/ui-kit'
-import { useEffect, useRef, useState, useSyncExternalStore, type JSX, type ReactNode } from 'react'
+import { Button, DisclosureContent, reachable } from '@omne-harness/ui-kit'
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type JSX,
+  type ReactNode,
+} from 'react'
 import type { CategoryGovernance } from '../model/governance.ts'
 import { assetsCategoryCreate, assetsCategoryHead } from '../parts.ts'
 import { CreateForm } from './create-form.tsx'
@@ -14,6 +24,47 @@ type HeadProps = Readonly<{
   createForm: CreateFormSlot
 }>
 
+/** How many times the person has left the page the heads are on: a form open then is shut. */
+export type PageLeaves = Readonly<{ count(): number; subscribe(listener: () => void): () => void }>
+
+export const PageLeavesContext = createContext<PageLeaves>({
+  count: () => 0,
+  subscribe: () => () => undefined,
+})
+
+const rowOf = (name: string): HTMLElement | undefined =>
+  [...document.querySelectorAll<HTMLElement>(`[data-asset-row="${CSS.escape(name)}"]`)].find(
+    reachable,
+  )
+
+/** A creation that went through, or a leave of the page, shuts the form; the new row takes focus when it arrives. */
+function useShutAfter(
+  view: CategoryGovernance,
+  snapshot: ReturnType<CategoryGovernance['getSnapshot']>,
+  shut: () => void,
+): void {
+  const leaves = useContext(PageLeavesContext)
+  const left = useSyncExternalStore(leaves.subscribe, leaves.count)
+  const seen = useRef(left)
+  const arriving = useRef<string | null>(null)
+  const done =
+    snapshot.kind === 'read' && snapshot.creating.kind === 'done' ? snapshot.creating : null
+  useEffect(() => {
+    if (left === seen.current && done === null) return
+    seen.current = left
+    arriving.current = done?.name ?? null
+    shut()
+    view.dismissCreate()
+  }, [left, done, view, shut])
+  useEffect(() => {
+    const name = arriving.current
+    const row = name === null ? undefined : rowOf(name)
+    if (row === undefined) return
+    arriving.current = null
+    row.focus()
+  })
+}
+
 /** The head of every pane of a category, its own page or the generic one: its name, and 新建 when it can be made here. */
 export function CategoryHead({ view, category, label, createForm }: HeadProps): JSX.Element {
   const snapshot = useSyncExternalStore(view.subscribe, view.getSnapshot)
@@ -23,6 +74,12 @@ export function CategoryHead({ view, category, label, createForm }: HeadProps): 
   useEffect(() => {
     if (creating) form.current?.querySelector<HTMLElement>('input:not([hidden]),textarea')?.focus()
   }, [creating])
+  const toggle = useRef<HTMLButtonElement>(null)
+  const shut = useCallback(() => {
+    setCreating(false)
+    if (form.current?.contains(document.activeElement) === true) toggle.current?.focus()
+  }, [])
+  useShutAfter(view, snapshot, shut)
   const creation =
     snapshot.kind === 'read' && snapshot.creation?.kind !== 'none' ? snapshot.creation : null
   const entries =
@@ -36,6 +93,7 @@ export function CategoryHead({ view, category, label, createForm }: HeadProps): 
         </h2>
         {creation !== null && (
           <Button
+            ref={toggle}
             variant={creating ? 'ghost' : 'outline'}
             aria-expanded={creating}
             {...assetsCategoryCreate.props}

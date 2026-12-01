@@ -121,6 +121,8 @@ it('工具调用是一行过程行：图标、等宽的工具名、状态词；�
   expect(button.getAttribute('aria-expanded')).toBe('false')
   expect(button.querySelectorAll('svg').length).toBe(2)
   expect(button.querySelector('code.omne-process-name')?.textContent).toBe('Read')
+  expect(button.querySelector('svg[data-icon="process"]')).not.toBeNull()
+  expect(button.querySelector('svg[data-icon="commands"]')).toBeNull()
   expect(button.closest('.omne-process')?.getAttribute('data-omne-part')).toBe(
     'session.transcript.tool-call',
   )

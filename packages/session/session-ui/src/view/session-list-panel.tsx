@@ -129,7 +129,6 @@ function Panel({
   const open = state.kind === 'open' || state.kind === 'unavailable' ? state.session : null
   const current = conversation ? open : null
   const place = useNewSessionWorkspace(places, tenant)
-  useReadOnReturn(driver)
   return (
     <div className="omne-session-sidebar" {...sessionList.props}>
       <div className="omne-sessions-new-row">
@@ -164,20 +163,6 @@ function Panel({
       />
     </div>
   )
-}
-
-function useReadOnReturn(driver: SessionDriver): void {
-  useEffect(() => {
-    const back = () => {
-      if (document.visibilityState === 'visible') driver.cameBack()
-    }
-    window.addEventListener('focus', back)
-    document.addEventListener('visibilitychange', back)
-    return () => {
-      window.removeEventListener('focus', back)
-      document.removeEventListener('visibilitychange', back)
-    }
-  }, [driver])
 }
 
 // A normal session says nothing: only these two ask for a word, and replying is the figure's to show.

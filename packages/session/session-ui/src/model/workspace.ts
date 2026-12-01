@@ -35,7 +35,7 @@ export function stepWorkspace(workspace: Workspace, event: WorkspaceEvent): Work
   }
   const next = step(workspace.session, event)
   if (next.state === workspace.session) return { workspace, effects: next.effects }
-  if (!isActivity(workspace.session, next.state))
+  if (!isActivity(workspace.session, next.state) && !leftList(event))
     return { workspace: { ...workspace, session: next.state }, effects: next.effects }
   const reload = stepList(workspace.list, { kind: 'list-load' })
   return {
@@ -43,6 +43,9 @@ export function stepWorkspace(workspace: Workspace, event: WorkspaceEvent): Work
     effects: [...next.effects, ...reload.effects],
   }
 }
+
+const leftList = (event: Event): boolean =>
+  event.kind === 'send-answered' && event.answer.outcome === 'archived'
 
 function isActivity(before: State, after: State): boolean {
   if (before.kind === 'creating') return after.kind === 'open'

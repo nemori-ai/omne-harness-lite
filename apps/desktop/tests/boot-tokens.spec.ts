@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { TOKENS_KEY, keepBootTokens } from '../src/page/shell/boot-tokens.ts'
 
-type Tokens = Readonly<Record<string, string>>
+type AppTokens = Readonly<{ tokens: Readonly<Record<string, string>>; look: string | undefined }>
 
 function cell<T>(initial: T) {
   let value = initial
@@ -30,7 +30,7 @@ function world(login: 'signed-in' | 'signed-out' = 'signed-in') {
     dataset: { bootTokens: '--omne-accent' } as Record<string, string | undefined>,
     style: { removeProperty: (name: string) => void removed.push(name) },
   }
-  const app = cell<Tokens>({})
+  const app = cell<AppTokens>({ tokens: {}, look: undefined })
   const state = cell<'signed-in' | 'signed-out' | 'signing-in' | 'signing-out'>(login)
   const outcomes = new Set<() => void>()
   const stop = keepBootTokens({
@@ -53,8 +53,8 @@ function world(login: 'signed-in' | 'signed-out' = 'signed-in') {
 describe('what the first frame of the next start reads', () => {
   it('is left as it was, and what the first frame wrote stays on the root, until everything to load has an outcome', () => {
     const t = world()
-    t.app.set({})
-    t.app.set({ '--omne-accent': 'red' })
+    t.app.set({ tokens: {}, look: undefined })
+    t.app.set({ tokens: { '--omne-accent': 'red' }, look: undefined })
     expect(t.saved()).toBe('{"--omne-accent":"teal"}')
     expect(t.removed).toEqual([])
     expect(t.root.dataset['bootTokens']).toBe('--omne-accent')
@@ -62,7 +62,7 @@ describe('what the first frame of the next start reads', () => {
 
   it('becomes what counts on the whole application once everything has an outcome, and the root is given back to the sheet', () => {
     const t = world()
-    t.app.set({ '--omne-accent': 'red' })
+    t.app.set({ tokens: { '--omne-accent': 'red' }, look: undefined })
     t.settled()
     expect(t.saved()).toBe('{"--omne-accent":"red"}')
     expect(t.removed).toEqual(['--omne-accent'])
@@ -73,9 +73,9 @@ describe('what the first frame of the next start reads', () => {
     const t = world()
     t.settled()
     expect(t.saved()).toBeUndefined()
-    t.app.set({ '--omne-accent': 'blue' })
+    t.app.set({ tokens: { '--omne-accent': 'blue' }, look: undefined })
     expect(t.saved()).toBe('{"--omne-accent":"blue"}')
-    t.app.set({})
+    t.app.set({ tokens: {}, look: undefined })
     expect(t.saved()).toBeUndefined()
   })
 
@@ -87,24 +87,34 @@ describe('what the first frame of the next start reads', () => {
 
   it('is forgotten when the one signed in signs out, and waits again for the next one to have outcomes', () => {
     const t = world()
-    t.app.set({ '--omne-accent': 'red' })
+    t.app.set({ tokens: { '--omne-accent': 'red' }, look: undefined })
     t.settled()
     t.state.set('signing-out')
     expect(t.saved()).toBe('{"--omne-accent":"red"}')
     t.state.set('signed-out')
     expect(t.saved()).toBeUndefined()
     t.state.set('signed-in')
-    t.app.set({ '--omne-accent': 'green' })
+    t.app.set({ tokens: { '--omne-accent': 'green' }, look: undefined })
     expect(t.saved()).toBeUndefined()
     t.settled()
     expect(t.saved()).toBe('{"--omne-accent":"green"}')
+  })
+
+  it('names the look the tokens come with, so the window that draws the look waits for all of it (UR-0672)', () => {
+    const t = world()
+    t.app.set({ tokens: { '--omne-accent': 'red' }, look: 'deepseek-skin' })
+    t.settled()
+    expect(JSON.parse(t.saved() ?? 'null')).toEqual({
+      '--omne-accent': 'red',
+      look: 'deepseek-skin',
+    })
   })
 
   it('is no longer followed once it is stopped', () => {
     const t = world()
     t.settled()
     t.stop()
-    t.app.set({ '--omne-accent': 'blue' })
+    t.app.set({ tokens: { '--omne-accent': 'blue' }, look: undefined })
     expect(t.saved()).toBeUndefined()
     expect(t.outcomes.size).toBe(0)
   })

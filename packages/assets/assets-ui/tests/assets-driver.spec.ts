@@ -202,7 +202,11 @@ describe('the assets driver creating', () => {
     expect(commit.body).toEqual({ tenant: TENANT, upload: 'op-1' })
     commit.answer(PUBLISHED)
     await settle()
-    expect(driver.getState().creating).toEqual({ kind: 'done', text: '已成为 review 的新版本。' })
+    expect(driver.getState().creating).toEqual({
+      kind: 'done',
+      text: '已成为 review 的新版本。',
+      name: 'review',
+    })
   })
 
   it('a part the server does not move past stops the upload before the commit', async () => {

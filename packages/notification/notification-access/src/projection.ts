@@ -12,6 +12,7 @@ import type {
   DestinationView,
   Marks,
   NotificationSummary,
+  StandingEntry,
   NotificationView,
   StrategyReading,
   Subscription,
@@ -20,6 +21,7 @@ import type {
   NotificationChannelBody,
   NotificationDestinationBody,
   NotificationSourceBody,
+  NotificationStandingBody,
   NotificationStrategyBody,
   NotificationSubscriptionBody,
   NotificationSummaryBody,
@@ -73,6 +75,11 @@ export function summaryOf(summary: NotificationSummary): NotificationSummaryBody
     acceptedAt: instantOf(acceptedAt),
     marks: marksOf(marks),
   }
+}
+
+export function standingOf(entry: StandingEntry): NotificationStandingBody {
+  const { id, source, type, subject, title, locator, since, level } = entry
+  return { id, source, type, subject, title, locator, since: instantOf(since), level }
 }
 
 export function viewOf(view: NotificationView): NotificationViewBody {

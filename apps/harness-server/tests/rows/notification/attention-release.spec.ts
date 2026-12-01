@@ -24,7 +24,7 @@ import { describe, expect, it } from 'vitest'
 import { tenantScopeIssuerOf } from '../../../src/entry/principals.ts'
 import { createStandingItemsReader } from '../../../src/rows/notification/standing.ts'
 import { defineRow } from '../../../src/row.ts'
-import { savedTenant } from '../../r9/support.ts'
+import { savedLoginProof, savedTenant } from '../../r9/support.ts'
 import { uploadPlugin } from '../../support/plugin-packages.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
 import {
@@ -149,6 +149,31 @@ function ownStanding(tree: ReleaseTree) {
       ? read.items.filter(item => item.source === 'notification.system')
       : read.kind
   }
+}
+
+/** What `list-standing` of `notification/v2` answers the owner over the wire, of this group's own items. */
+async function standingOnTheWire(tree: ReleaseTree) {
+  const tenant = savedTenant(tree.home)
+  const answered = await fetch(
+    `http://127.0.0.1:${String(tree.port)}/api/notification/v2/list-standing`,
+    {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${savedLoginProof(tree.home)}`,
+        'omne-acting-tenant': tenant,
+        'content-type': 'application/json',
+        'omne-message-id': `standing-${String(Date.now())}`,
+        'omne-contract-revision': '2',
+      },
+      body: JSON.stringify({ tenant, recipient: PERSON }),
+    },
+  )
+  const reply = (await answered.json()) as {
+    outcome: string
+    body?: { items: readonly Readonly<Record<string, unknown>>[] }
+  }
+  const own = reply.body?.items.filter(item => item['source'] === 'notification.system')
+  return { status: answered.status, outcome: reply.outcome, own }
 }
 
 /** A plugin whose strategy kind answers nothing usable: its plan throws. */
@@ -528,12 +553,23 @@ describe('the attention strategy of a recipient on the release tree', () => {
             title: expect.stringMatching(/broken\.always.*no plan today/su),
           }),
         ])
+        const [open] = unavailable as readonly Readonly<Record<string, unknown>>[]
+        expect(await standingOnTheWire(tree)).toEqual({
+          status: 200,
+          outcome: 'succeeded',
+          own: [{ ...open, level: 'weak' }],
+        })
         expect(await subscriptions?.setStrategy(asOwner, PERSON, null)).toMatchObject({
           kind: 'done',
         })
         expect(
           await pollUntil('the standing item to settle', standing, items => items.length === 0),
         ).toEqual([])
+        expect(await standingOnTheWire(tree)).toEqual({
+          status: 200,
+          outcome: 'succeeded',
+          own: [],
+        })
       })
       expect(exitCode).toBe(0)
     },

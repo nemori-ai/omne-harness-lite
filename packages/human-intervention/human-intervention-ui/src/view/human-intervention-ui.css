@@ -50,6 +50,19 @@
   white-space: nowrap;
 }
 
+.hitl-inbox {
+  display: grid;
+  gap: var(--omne-space-inline);
+  min-width: 0;
+}
+
+.hitl-inbox-title {
+  margin: 0;
+  color: var(--omne-ink-muted);
+  font-size: var(--omne-text-caption);
+  font-weight: var(--omne-weight-strong);
+}
+
 .hitl-session-cards {
   display: grid;
   gap: var(--omne-space-inline);

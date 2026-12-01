@@ -42,6 +42,7 @@ const post = {
 const SAMPLES: Record<Name, Record<string, unknown>> = {
   send: post,
   'list-inbox': { recipient: person, filter: 'all', after: null, limit: 10 },
+  'list-standing': { recipient: person },
   'read-notification': ref('e1'),
   mark: { ...ref('e1'), operation: 'seen' },
   'snooze-notification': { ...ref('e1'), until: '2026-11-18T07:00:00.000Z' },
@@ -952,5 +953,53 @@ describe('the strategy of a recipient', () => {
     expect(bad).toMatchObject({ outcome: 'invalid', body: { reason: 'not-usable' } })
     expect((bad as { body: { why: string } }).body.why).not.toBe('')
     expect(w.store.commits()).toBe(0)
+  })
+})
+
+describe('list-standing', () => {
+  const item = {
+    id: 'i1',
+    source: 'demo.things',
+    type: 'open',
+    subject: 'repo/a',
+    title: 'Still open',
+    locator: { kind: 'repo', ref: 'a' },
+    since: NOW,
+  }
+
+  it('answers the open standing items of the recipient, each with its level', async () => {
+    const w = world()
+    w.standing.set({
+      kind: 'ok',
+      items: [item, { ...item, id: 'i2', subject: null, locator: null }] as never,
+    })
+    expect(await w.call('list-standing', SAMPLES['list-standing'])).toEqual({
+      outcome: 'succeeded',
+      body: {
+        items: [
+          { ...item, level: 'weak' },
+          { ...item, id: 'i2', subject: null, locator: null, level: 'weak' },
+        ],
+      },
+    })
+    expect(await w.call('list-standing', { recipient: agent('a') })).toEqual({
+      outcome: 'succeeded',
+      body: { items: [] },
+    })
+  })
+
+  it('answers an unavailable basis, never an empty list, when the items cannot be read', async () => {
+    const w = world()
+    w.standing.set({ kind: 'unknown' })
+    expect(await w.call('list-standing', SAMPLES['list-standing'])).toEqual({
+      outcome: 'basis-unavailable',
+    })
+  })
+
+  it('answers denied when the authority does not let the caller read the inbox', async () => {
+    const w = world()
+    w.standing.set({ kind: 'ok', items: [item] as never })
+    w.authority.answer(() => 'denied')
+    expect(await w.call('list-standing', SAMPLES['list-standing'])).toEqual({ outcome: 'denied' })
   })
 })

@@ -42,6 +42,10 @@ system
           notification-ui#1  [effective]
         notification.inbox-sections
           notification-ui#1  [effective]
+        notification.object-picker
+          notification-ui#1  [effective]
+        plugin-ui.wear
+          plugin-ui#1  [effective]
         plugin.guest-forms
           DesktopShell#1  [effective]
         plugin.ports
@@ -118,12 +122,10 @@ system
           workspace-ui#1  [effective]
   client
     assets
-      assets.category  [keyed-list, v1.2]
-        skin
-          plugin-ui.skins  [effective, plugin-ui#1]
       assets.category-page  [list, v1.2]
         mcp  [effective, mcp-ui#1]
         plugin  [effective, plugin-ui.view#1]
+        skin  [effective, plugin-ui.view#1]
       assets.create-form  [keyed-list, v1.2]
         mcp
           mcp-ui.create  [effective, mcp-ui#1]
@@ -135,6 +137,7 @@ system
         model-provider
           model-provider-access  [effective, model-ui#1]
           model-provider-models  [effective, model-ui#1]
+      assets.category  [keyed-list, v1.2]
       assets.control  [keyed-one]
     canvas
       canvas.element  [keyed-one]
@@ -217,6 +220,10 @@ system
     notification
       notification.entry  [keyed-one]
       notification.inbox-sections  [list, v1.2]
+        decisions-in-inbox  [effective, human-intervention-ui#1]
+      notification.object-picker  [keyed-one]
+        agent.posts
+          notification-ui#1  [effective]
     plugin
       plugin.guest-forms  [keyed-one, build, closed: grants-itself]
         shell.keymap
@@ -230,6 +237,9 @@ system
         shell.tokens
           DesktopShell#1  [effective]
       plugin.ports  [keyed-one, build, closed: grants-itself]
+    plugin-ui
+      plugin-ui.wear  [one, closed: grants-itself]
+        plugin-ui#1  [effective]
     session
       session.block-reads-source  [one, closed: grants-itself]
         session-reads-ui#1  [effective]
@@ -422,6 +432,8 @@ system
           drb-ui#1  [effective]
         goal.panel
           goal-ui#1  [effective]
+        human-intervention.inbox
+          human-intervention-ui#1  [effective]
         human-intervention.page
           human-intervention-ui#1  [effective]
         human-intervention.page.group
@@ -502,11 +514,45 @@ system
           notification-ui#1  [effective]
         notification.page.group
           notification-ui#1  [effective]
+        notification.page.preferences-toggle
+          notification-ui#1  [effective]
+        notification.page.standing
+          notification-ui#1  [effective]
+        notification.page.standing.row
+          notification-ui#1  [effective]
+        notification.preferences
+          notification-ui#1  [effective]
+        notification.preferences.ceiling
+          notification-ui#1  [effective]
+        notification.preferences.destinations.add
+          notification-ui#1  [effective]
+        notification.preferences.destinations.row
+          notification-ui#1  [effective]
+        notification.preferences.pane
+          notification-ui#1  [effective]
+        notification.preferences.strategy
+          notification-ui#1  [effective]
+        notification.preferences.strategy.batch
+          notification-ui#1  [effective]
+        notification.preferences.strategy.quiet
+          notification-ui#1  [effective]
+        notification.preferences.subscriptions.mine
+          notification-ui#1  [effective]
+        notification.preferences.subscriptions.subject
+          notification-ui#1  [effective]
+        notification.preferences.subscriptions.type
+          notification-ui#1  [effective]
+        notification.preferences.tabs
+          notification-ui#1  [effective]
+        notification.preferences.tabs.tab
+          notification-ui#1  [effective]
         notification.row
           notification-ui#1  [effective]
         notification.row.actions
           notification-ui#1  [effective]
         notification.row.detail
+          notification-ui#1  [effective]
+        notification.row.snooze
           notification-ui#1  [effective]
         notification.row.title
           notification-ui#1  [effective]

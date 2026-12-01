@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useSyncExternalStore } from 'react'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -11,12 +11,7 @@ import {
   LoadingIndicator,
   ValuePill,
 } from '@omne-harness/ui-kit'
-import {
-  createAccountModel,
-  type AccountModel,
-  type AccountPorts,
-  type AccountState,
-} from '../model/account.ts'
+import type { AccountModel, AccountState } from '../model/account.ts'
 import { identityAccount, identityAccountControl, identityAccountRail } from '../parts.ts'
 
 const READING_TEXT = '正在读取当前租户……'
@@ -30,28 +25,8 @@ const AccountGlyph = ICONS['contact']
 
 const glyph = AccountGlyph === undefined ? null : <AccountGlyph aria-hidden="true" />
 
-const READING: AccountState = { kind: 'reading' }
-
-/** Before the model is made, the block looks as it does while it reads. */
-const NOT_YET: Pick<AccountModel, 'current' | 'subscribe'> = {
-  current: () => READING,
-  subscribe: () => () => undefined,
-}
-
-/** The account block's model lives while one of its two looks is drawn: each finds the tenant on sign-in. */
-function useAccountModel(ports: AccountPorts): AccountModel | undefined {
-  const [model, setModel] = useState<AccountModel | undefined>(undefined)
-  useEffect(() => {
-    const live = createAccountModel(ports)
-    setModel(live)
-    return () => live.dispose()
-  }, [ports])
-  return model
-}
-
-function useAccountState(model: AccountModel | undefined): AccountState {
-  const source = model ?? NOT_YET
-  return useSyncExternalStore(source.subscribe, source.current)
+function useAccountState(model: AccountModel): AccountState {
+  return useSyncExternalStore(model.subscribe, model.current)
 }
 
 /** The control's hint: the tenant's organisation once read, the reason when it could not be read, else that it is reading. */
@@ -88,8 +63,8 @@ function AccountMenu(props: {
 }
 
 /** The sidebar foot's last row, left: the glyph and a neutral word until the protocol names the tenant (Q-DA02). */
-export function AccountBlock(props: { ports: AccountPorts; logout: () => void }) {
-  const model = useAccountModel(props.ports)
+export function AccountBlock(props: { model: AccountModel; logout: () => void }) {
+  const { model } = props
   const state = useAccountState(model)
   return (
     <div className="identity-account" {...identityAccount.props}>
@@ -97,7 +72,7 @@ export function AccountBlock(props: { ports: AccountPorts; logout: () => void })
         <InlineNotice
           tone={state.tone}
           role="status"
-          action={{ label: '重试', onClick: () => model?.retry() }}
+          action={{ label: '重试', onClick: () => model.retry() }}
           still
         >
           {state.text}
@@ -126,9 +101,9 @@ export function AccountBlock(props: { ports: AccountPorts; logout: () => void })
   )
 }
 
-/** The account block on the rail: one circle with the glyph and the same menu; drawn alone, it still sets the tenant. */
-export function AccountRail(props: { ports: AccountPorts; logout: () => void }) {
-  const model = useAccountModel(props.ports)
+/** The account block on the rail: one circle with the glyph and the same menu. */
+export function AccountRail(props: { model: AccountModel; logout: () => void }) {
+  const { model } = props
   const state = useAccountState(model)
   return (
     <DropdownMenu>
@@ -143,7 +118,7 @@ export function AccountRail(props: { ports: AccountPorts; logout: () => void }) 
           {glyph}
         </IconButton>
       </DropdownMenuTrigger>
-      <AccountMenu side="right" state={state} logout={props.logout} retry={() => model?.retry()} />
+      <AccountMenu side="right" state={state} logout={props.logout} retry={() => model.retry()} />
     </DropdownMenu>
   )
 }

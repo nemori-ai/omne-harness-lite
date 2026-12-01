@@ -11,6 +11,8 @@ import {
   standingOf,
   type FloorPort,
   type Listed,
+  type Loader,
+  type Member,
   type PluginProtocol,
 } from '@omne-harness/plugin-protocol'
 import { readTenantText } from '@omne-harness/public-contract'
@@ -18,22 +20,25 @@ import type { ClientOf } from '@omne-harness/sdk/core'
 import {
   lookScope,
   needPoint,
+  FELL_BACK,
   needProtocol,
+  serviceKey,
+  tokensPutBy,
   tenantScope,
-  type KeyedPoint,
   type PointSink,
   type ServiceKey,
   type Hosted,
+  type DrawnAt,
   type Trouble,
 } from '@omne-harness/shell-contract'
 import { defineUiModule, type ShellService } from '@omne-harness/shell-contract/cordis'
 import { followWanted, type Sleep } from './follow.ts'
 import { keptDataOf } from './view/kept-data.ts'
-import { elsewhereOf, handedNames, installOn, presentIn, type Code } from './install.ts'
+import { elsewhereOf, handedNames, installOn, lostOf, presentIn, type Code } from './install.ts'
 import { createWear, memoryLookStore, type LookStore, type Wear } from './looks.ts'
 import { createRefusals, systemClock, troublesOf, type Clock } from './refusals.ts'
 import { createReporter, describedOf, reportsOf, type Reported, ladderOf } from './report.ts'
-import { SkinChoice } from './view/skin-choice.tsx'
+import { SKIN_CATEGORY, SKIN_TITLE, SkinPage } from './view/skin-page.tsx'
 import { PLUGIN_CATEGORY, PLUGIN_TITLE, PluginPage } from './view/plugin-page.tsx'
 import type { PluginGovernance } from './view/plugin-port.ts'
 
@@ -46,15 +51,13 @@ export type PluginUiOptions = Readonly<{
   looks?: LookStore
   /** The name this client goes by on the server; one of its own making when none is given. */
   clientId?: () => string
-  /** Where the choice of skins is drawn: the place above the list of one category of the assets page. */
-  skinsAbove?: KeyedPoint<Readonly<{ category: string }>>
   reports?: boolean
   clock?: Clock
 }>
 
-type Running = Readonly<{ stop: () => Promise<void> }>
+type Running = Readonly<{ quiet: () => void; stop: () => Promise<void> }>
 
-const SKIN_CATEGORY = 'skin'
+const wearKey: ServiceKey<Wear> = serviceKey('plugin-ui.wear')
 
 const isSkin = (listed: Listed): boolean => listed.kind === 'skin'
 
@@ -72,6 +75,69 @@ async function sendDown(
     if (answer.outcome !== 'unavailable') return answer.outcome === 'succeeded'
   }
   return (await send(ladder.at(-1) as Reported)).outcome === 'succeeded'
+}
+
+const servingBy = (serving: Map<string, Hosted>) => (name: string) => ({
+  now: () => serving.get(name),
+  took: (hosted: Hosted) => void serving.set(name, hosted),
+  left: (hosted: Hosted) => void (serving.get(name) === hosted && serving.delete(name)),
+})
+
+const tokensOf = (shell: ShellService, skins: ReadonlySet<string>) =>
+  new Map(
+    [...skins].map(name => [
+      name,
+      tokensPutBy(shell.registry(), fiber => pluginOfFiber(fiber) === name),
+    ]),
+  )
+
+function ownerIn(shell: ShellService, loader: Loader, trouble: Trouble): string | undefined {
+  const states = loader.states()
+  return shell
+    .registry()
+    .placed.filter(
+      each => each.point === trouble.point && each.key === trouble.key && each.id === trouble.id,
+    )
+    .map(each => pluginOfFiber(each.instance.fiber))
+    .find(name => name !== undefined && states.has(name) && states.get(name)?.kind !== 'loading')
+}
+
+function recheckOn(
+  shell: ShellService,
+  loader: Loader,
+  membersOf: ReadonlyMap<string, readonly Member[]>,
+  scopeOf: (name: string) => ReturnType<typeof tenantScope>,
+): void {
+  const described = shell.described()
+  for (const [name, state] of loader.states()) {
+    if (state.kind === 'waiting' && presentIn(described, state.lacks)) loader.appeared(name)
+    if (state.kind !== 'loaded') continue
+    const lacks = lostOf(shell, name, membersOf.get(name) ?? [], scopeOf(name))
+    if (lacks.length > 0) loader.lost(name, lacks)
+  }
+}
+
+const labelOf = (fiber: string, skins: ReadonlySet<string> | undefined): string => {
+  const name = heldOf([fiber]).keys().next().value ?? fiber
+  return skins?.has(name) === true ? `皮肤「${name}」` : `插件「${name}」`
+}
+
+function fellOf(
+  shell: ShellService,
+  membersOf: ReadonlyMap<string, readonly Member[]>,
+): ReadonlyMap<string, readonly DrawnAt[]> {
+  const worn = shell.look()
+  if (worn === undefined) return new Map()
+  const members = membersOf.get(worn) ?? []
+  const fell = shell
+    .described()
+    .troubles.filter(
+      trouble =>
+        trouble.given === FELL_BACK &&
+        members.some(member => member.point === trouble.point && member.key === trouble.key),
+    )
+    .map(({ point, key }) => ({ point, key }))
+  return fell.length === 0 ? new Map() : new Map([[worn, fell]])
 }
 
 /** Loads what one tenant is to load for as long as it is the one signed in: a skin in the scope of its own look, the rest in the scope of the tenant. */
@@ -97,18 +163,15 @@ function loadFor(
   } = options
   let skins: ReadonlySet<string> | undefined
   let membersOf: ReadonlyMap<string, Parameters<typeof elsewhereOf>[1]> = new Map()
+  const scopeOfName = (name: string) =>
+    skins?.has(name) === true ? lookScope(text, name) : tenantScope(text)
   wear.open(text)
   const id = clientId()
   const risen = floor.rise(text)
   const known = new Set(risen.want)
   const marked = new Set<string>()
   const refusals = createRefusals(clock, () => reporter.touch())
-  const serving = new Map<string, Hosted>()
-  const servingOf = (name: string) => ({
-    now: () => serving.get(name),
-    took: (hosted: Hosted) => void serving.set(name, hosted),
-    left: (hosted: Hosted) => void (serving.get(name) === hosted && serving.delete(name)),
-  })
+  const servingOf = servingBy(new Map())
   const loader = createLoader({
     held: risen.held ? heldOf(risen.want) : new Map(),
     install(listed) {
@@ -127,16 +190,7 @@ function loadFor(
     },
   })
   const seen = new Map<string, string>()
-  const ownerOf = (trouble: Trouble): string | undefined => {
-    const states = loader.states()
-    return shell
-      .registry()
-      .placed.filter(
-        each => each.point === trouble.point && each.key === trouble.key && each.id === trouble.id,
-      )
-      .map(each => pluginOfFiber(each.instance.fiber))
-      .find(name => name !== undefined && states.has(name) && states.get(name)?.kind !== 'loading')
-  }
+  const ownerOf = (trouble: Trouble): string | undefined => ownerIn(shell, loader, trouble)
   const mark = (held: ReadonlySet<string>): void => {
     for (const fiber of marked) {
       if (held.has(fiber)) continue
@@ -145,8 +199,12 @@ function loadFor(
     }
     for (const fiber of held) {
       marked.add(fiber)
-      shell.markStart(fiber, 'held')
+      shell.markStart(fiber, 'held', labelOf(fiber, skins))
     }
+  }
+  const settleWear = (): void => {
+    if (skins !== undefined)
+      wear.settle(skins, loader.states(), tokensOf(shell, skins), fellOf(shell, membersOf))
   }
   /** Brings the floor and the marks on the shell to what the loader holds now. */
   const settle = (): void => {
@@ -158,7 +216,7 @@ function loadFor(
     }
     mark(standing.held)
     if (!standing.loading) floor.settle(text)
-    if (skins !== undefined) wear.settle(skins, loader.states())
+    settleWear()
     reporter.touch()
   }
   const reporter = !reports
@@ -181,14 +239,16 @@ function loadFor(
           sendDown(reported, told => client['report-loaded']({ tenant, client: id, ...told })),
       )
   let listed = false
-  /** The tree changed: a waiting plugin whose lacks are all declared now is loaded again in the same version. */
-  const recheck = (): void => {
-    const described = shell.described()
-    for (const [name, state] of loader.states())
-      if (state.kind === 'waiting' && presentIn(described, state.lacks)) loader.appeared(name)
-  }
+  /** The tree changed: a waiting plugin whose lacks are all declared now is loaded again in the same version; one up that lost what it stands on waits again. */
+  const recheck = (): void => recheckOn(shell, loader, membersOf, scopeOfName)
+  let fellSeen = '[]'
   const told = (): void => {
     recheck()
+    const fell = JSON.stringify([...fellOf(shell, membersOf)])
+    if (fell !== fellSeen) {
+      fellSeen = fell
+      settleWear()
+    }
     if (listed) reporter.touch()
   }
   const unwatch = [
@@ -210,10 +270,14 @@ function loadFor(
     },
     ...pace,
   })
+  const quiet = (): void => {
+    reporter.stop()
+    for (const stop of unwatch) stop()
+  }
   return {
+    quiet,
     async stop() {
-      reporter.stop()
-      for (const stop of unwatch) stop()
+      quiet()
       await stopFollowing()
       mark(new Set())
       wear.close()
@@ -227,16 +291,12 @@ export function createPluginUiModule(options: PluginUiOptions = {}): Plugin.Obje
   return defineUiModule({
     name: 'plugin-ui',
     needs: { plugin: needProtocol<ClientOf<PluginProtocol>>(pluginProtocol) },
-    apply(shell, { plugin: client }) {
+    apply(shell, { plugin: client }, provide) {
       const wear = createWear({
         wear: look => shell.wear(look),
         store: options.looks ?? memoryLookStore(),
       })
-      options.skinsAbove?.contribute(shell, SKIN_CATEGORY, {
-        id: 'plugin-ui.skins',
-        order: 0,
-        render: () => createElement(SkinChoice, { wear }),
-      })
+      provide(wearKey, wear)
       let wanted: string | undefined
       let running: Running | undefined
       let turning: Promise<void> = Promise.resolve()
@@ -253,6 +313,7 @@ export function createPluginUiModule(options: PluginUiOptions = {}): Plugin.Obje
       turn(shell.scope.get())
       return () => {
         unsubscribe()
+        running?.quiet()
         turn(undefined)
       }
     },
@@ -271,6 +332,7 @@ export function createPluginViewModule({ page, governance, target }: PluginViewO
     needs: {
       governance: needPoint(governance),
       plugin: needProtocol<ClientOf<PluginProtocol>>(pluginProtocol),
+      wear: needPoint(wearKey, { optional: true }),
     },
     apply(shell, bound) {
       const port = bound.governance.get()
@@ -292,6 +354,22 @@ export function createPluginViewModule({ page, governance, target }: PluginViewO
                 pointAt: subject.asset,
                 go,
                 data: keptDataOf(bound.plugin, scope),
+              }),
+      })
+      page.contribute(shell, {
+        id: SKIN_CATEGORY,
+        order: 1,
+        label: SKIN_TITLE,
+        render: ({ scope, subject }) =>
+          scope === undefined
+            ? null
+            : createElement(SkinPage, {
+                governance: port,
+                tenant: scope,
+                pointAt: subject.asset,
+                go,
+                data: keptDataOf(bound.plugin, scope),
+                wear: bound.wear.get(),
               }),
       })
     },

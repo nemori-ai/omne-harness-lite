@@ -7,6 +7,7 @@
 ## 入口 `.` · `index.d.ts`
 
 - `Absent` · `side-state.d.ts`
+- `BACK_IN_EFFECT` · `says.d.ts`
 - `Bound` · `ports.d.ts`
 - `Caller` · `judge-member.d.ts`
 - `DataMember` · `manifest.d.ts`
@@ -64,6 +65,7 @@
 - `Way` · `judge-member.d.ts`
 - `bindPorts` · `ports.d.ts`
 - `callerBound` · `judge-member.d.ts`
+- `conflictSays` · `says.d.ts`
 - `createLoader` · `loader.d.ts`
 - `fiberOf` · `floor.d.ts`
 - `fileRefs` · `package.d.ts`
@@ -84,6 +86,7 @@
 - `pluginProtocol` · `plugin-protocol.d.ts`
 - `readManifest` · `manifest.d.ts`
 - `reasonText` · `judge-member.d.ts`
+- `rivalIn` · `says.d.ts`
 - `standingOf` · `floor.d.ts`
 - `stepSide` · `side-state.d.ts`
 - `stepStrikes` · `strikes.d.ts`
@@ -130,6 +133,7 @@ export { NO_FLOOR, fiberOf, floorKeyOf, heldOf, pluginOfFiber, standingOf, type 
 export { createLoader, type Kept, type Listed, type Loader, type LoaderDeps, type Outcome, } from './loader.ts';
 export { STRIKES_START, stepStrikes, type StrikeEvent, type StrikeStep, type Strikes, } from './strikes.ts';
 export { memberName, type Named } from './member-name.ts';
+export { BACK_IN_EFFECT, conflictSays, rivalIn } from './says.ts';
 export { wantedOf, type Offered, type Wanted } from './wanted.ts';
 export { callerBound, genericItem, judgeMember, reasonText, wayOf, type Caller, type Judgment, type PointRules, type Reason, type Target, type Way, } from './judge-member.ts';
 export { bindPorts, isBoundPorts, type Bound, type Port, type PortAnswer, type PortData, type PortFactory, } from './ports.ts';
@@ -773,6 +777,11 @@ export declare const pluginProtocol: {
                         readonly point: string;
                     }[];
                     readonly name: string;
+                    readonly notCarried?: readonly {
+                        readonly id?: string;
+                        readonly key: string;
+                        readonly point: string;
+                    }[];
                     readonly reason: string | null;
                     readonly refused?: readonly {
                         readonly at: string;
@@ -852,6 +861,11 @@ export declare const pluginProtocol: {
                                 readonly point: string;
                             }[];
                             readonly name: string;
+                            readonly notCarried?: readonly {
+                                readonly id?: string;
+                                readonly key: string;
+                                readonly point: string;
+                            }[];
                             readonly reason: string | null;
                             readonly refused?: readonly {
                                 readonly at: string;
@@ -1013,6 +1027,14 @@ export type Bound = Readonly<{
 }>;
 export declare const isBoundPorts: (value: unknown) => value is Bound['ports'];
 export declare function bindPorts<Caller>(factories: Readonly<Record<string, () => PortFactory<Caller> | undefined>>, caller: Caller): Bound;
+```
+
+## 声明文件 `says.d.ts`
+
+```ts
+export declare const conflictSays: (rival: string) => string;
+export declare const rivalIn: (says: string) => string | undefined;
+export declare const BACK_IN_EFFECT = "conflict \u2192 in effect";
 ```
 
 ## 声明文件 `side-state.d.ts`

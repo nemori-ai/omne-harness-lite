@@ -48,6 +48,8 @@ function listeners<T>(): Listeners<T> {
 
 type Tokens = Readonly<Record<string, string>>
 
+export type AppTokens = Readonly<{ tokens: Tokens; look: string | undefined }>
+
 export type Watched<T> = {
   get(): T
   subscribe(listener: (value: T) => void): () => void
@@ -66,6 +68,7 @@ export type PageLeft = Readonly<{
 export type PageChoice = Watched<string | undefined> & {
   readonly focus: Watched<PageFocus | undefined>
   readonly left: Watched<PageLeft | undefined>
+  readonly choices: Watched<number>
   choose(pageId: string, subject?: string): void
   forget(): void
 }
@@ -238,7 +241,7 @@ export type ShellState = {
   readonly projection: Watched<Projection | undefined> & { set(projection: Projection): void }
   readonly outside: OutsideRelay
   readonly fallen: Watched<readonly Fallen[]> & { set(fallen: readonly Fallen[]): void }
-  readonly appTokens: Watched<Tokens> & { set(tokens: Tokens): void }
+  readonly appTokens: Watched<AppTokens> & { set(tokens: AppTokens): void }
   readonly side: Watched<SidebarSide> & { set(side: SidebarSide): void }
   readonly knowsToken: (name: string) => boolean
   readonly tokens: () => readonly TokenNow[]
@@ -267,6 +270,7 @@ function pageChoice(
   const shown = cell<string | undefined>(undefined)
   const focus = cell<PageFocus | undefined>(undefined)
   const left = cell<PageLeft | undefined>(undefined)
+  const choices = cell(0)
   const pages = () => slots.items('pages')
   let seen: PageLeft | undefined
   let grace: ReturnType<typeof setTimeout> | undefined
@@ -306,12 +310,14 @@ function pageChoice(
     subscribe: shown.subscribe,
     focus: { get: focus.get, subscribe: focus.subscribe },
     left: { get: left.get, subscribe: left.subscribe },
+    choices: { get: choices.get, subscribe: choices.subscribe },
     choose(pageId, subject) {
       if (!pages().some(page => page.id === pageId)) return
       chosen.set(pageId)
       left.set(undefined)
       focus.set(subject === undefined ? undefined : { page: pageId, subject })
       settle()
+      choices.set(choices.get() + 1)
     },
     forget() {
       left.set(undefined)
@@ -488,7 +494,7 @@ export function createShellState(
     projection: cell<Projection | undefined>(undefined),
     outside: outsideRelay(),
     fallen: cell<readonly Fallen[]>([]),
-    appTokens: cell<Tokens>({}),
+    appTokens: cell<AppTokens>({ tokens: {}, look: undefined }),
     side: cell<SidebarSide>('start'),
     knowsToken: options.knowsToken ?? (() => false),
     tokens: options.tokens ?? (() => []),

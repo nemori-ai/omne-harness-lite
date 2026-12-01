@@ -22,8 +22,19 @@
   font-size: var(--omne-text-ui);
 }
 
+.notification-topline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--omne-space-inline);
+}
+
 .notification-scope {
   display: flex;
+}
+
+.notification-preferences {
+  min-width: 0;
 }
 
 .notification-section {
@@ -123,6 +134,17 @@
   background-color: transparent;
 }
 
+.notification-standing-title {
+  margin: 0;
+  color: var(--omne-ink-primary);
+  font-family: var(--omne-font-reading);
+  font-size: var(--omne-text-body);
+  font-weight: var(--omne-weight-strong);
+  line-height: var(--omne-leading-reading);
+  letter-spacing: var(--omne-reading-tracking);
+  overflow-wrap: anywhere;
+}
+
 .notification-meta {
   margin: 0;
   color: var(--omne-ink-muted);
@@ -175,5 +197,161 @@
   display: grid;
   gap: var(--omne-space-block);
   min-width: 0;
+}
+
+.notification-strategy {
+  display: grid;
+  gap: var(--omne-space-block);
+  min-width: 0;
+}
+
+.notification-strategy-form {
+  display: grid;
+  gap: var(--omne-space-block);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.notification-strategy-other {
+  margin: 0;
+  color: var(--omne-ink-muted);
+}
+
+.notification-strategy-row {
+  display: grid;
+  gap: var(--omne-space-inline);
+  min-width: 0;
+}
+
+.notification-strategy-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(calc(var(--spacing) * 40), 1fr));
+  gap: var(--omne-space-inline);
+}
+
+.notification-strategy-weekdays {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--omne-space-inline);
+}
+
+.notification-strategy-weekday {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--omne-space-inline);
+}
+
+.notification-subscriptions,
+.notification-destinations {
+  display: grid;
+  gap: var(--omne-space-block);
+  min-width: 0;
+}
+
+.notification-subscriptions-types,
+.notification-subscriptions-subjects,
+.notification-subscriptions-list,
+.notification-destinations-list {
+  display: grid;
+  gap: var(--omne-space-inline);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.notification-subscriptions-subjects {
+  padding-inline-start: var(--omne-space-block);
+}
+
+.notification-subscriptions-type,
+.notification-subscriptions-subject,
+.notification-subscriptions-mine,
+.notification-destinations-row {
+  display: grid;
+  gap: var(--omne-space-inline);
+  min-width: 0;
+}
+
+.notification-subscriptions-line,
+.notification-destinations-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--omne-space-inline);
+  min-width: 0;
+}
+
+.notification-subscriptions-name,
+.notification-destinations-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.notification-subscriptions-quiet,
+.notification-destinations-quiet {
+  margin: 0;
+  color: var(--omne-ink-muted);
+  overflow-wrap: anywhere;
+}
+
+.notification-destinations-add {
+  display: grid;
+  gap: var(--omne-space-inline);
+  justify-items: start;
+}
+
+.notification-subscriptions-level,
+.notification-destinations-level {
+  display: inline-flex;
+}
+
+.notification-subscriptions-entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--omne-space-inline);
+}
+
+.notification-subscriptions-facts {
+  display: grid;
+  gap: calc(var(--spacing) * 0.5);
+  min-width: 0;
+}
+
+.notification-ceiling-agent {
+  display: grid;
+  gap: var(--omne-space-inline);
+  min-width: 0;
+}
+
+.notification-ceiling-name,
+.notification-ceiling-now {
+  margin: 0;
+}
+
+.notification-ceiling-now {
+  color: var(--omne-ink-muted);
+}
+
+.notification-ceiling-form {
+  display: grid;
+  gap: var(--omne-space-inline);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.notification-ceiling-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(calc(var(--spacing) * 40), 1fr));
+  gap: var(--omne-space-inline);
+}
+
+.notification-ceiling-pick {
+  display: flex;
 }
 }

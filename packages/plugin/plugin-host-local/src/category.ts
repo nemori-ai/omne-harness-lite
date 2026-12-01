@@ -253,11 +253,28 @@ function judged(fault: Fault): BodyContract['judge'] {
   }
 }
 
+type Summed = Readonly<{ title: string; description: string }>
+
+const byName = ({ name, summary }: PluginManifest): Summed => ({
+  title: name,
+  description: summary,
+})
+
+const TITLE_ENDS = '：'
+
+function skinSummed(manifest: PluginManifest): Summed {
+  const at = manifest.summary.indexOf(TITLE_ENDS)
+  const title = at < 0 ? '' : manifest.summary.slice(0, at).trim()
+  const rest = at < 0 ? '' : manifest.summary.slice(at + TITLE_ENDS.length).trim()
+  return title === '' || rest === '' ? byName(manifest) : { title, description: rest }
+}
+
 function packageContract(
   categories: CategoryView,
   category: string,
   namespace: string,
   fault: Fault,
+  summed: (manifest: PluginManifest) => Summed = byName,
 ): BodyContract {
   return {
     category,
@@ -269,7 +286,7 @@ function packageContract(
     summarize(body) {
       const manifest = manifestOf(body)
       if (typeof manifest === 'string') throw new Error(manifest)
-      return { title: manifest.name, description: manifest.summary, facts: [] }
+      return { ...summed(manifest), facts: [] }
     },
   }
 }
@@ -281,5 +298,5 @@ export function pluginBodyContract(categories: CategoryView): BodyContract {
 
 /** Skin as a category: the contract of Plugin, narrowed to a manifest that says it is a skin and writes no server side. */
 export function skinBodyContract(categories: CategoryView): BodyContract {
-  return packageContract(categories, SKIN_CATEGORY, 'skins', skinFault)
+  return packageContract(categories, SKIN_CATEGORY, 'skins', skinFault, skinSummed)
 }

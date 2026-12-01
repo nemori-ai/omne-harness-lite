@@ -158,14 +158,14 @@ function StaleApp(props: { missing: readonly string[] }) {
 
 export const THREW_TEXT = '界面有几块启动时出错，没有起来'
 export const HELD_TEXT = '连着两次让应用起不来，已经停掉'
-export const HELD_HINT = '换一版，或者不再装它，就放开'
+export const HELD_HINT = '换一版，或者禁用再启用，就再试一次'
 
 function Fallen(props: { state: ShellState }) {
   const fallen = useWatched(props.state.fallen)
   const named = (why: 'threw' | 'held'): string =>
     fallen
       .filter(each => each.why === why)
-      .map(each => each.name)
+      .map(each => each.label ?? each.name)
       .join('、')
   const threw = named('threw')
   const held = named('held')

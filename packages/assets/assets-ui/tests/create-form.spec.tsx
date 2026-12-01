@@ -3,8 +3,8 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeAll, expect, it } from 'vitest'
 import type { JsonValue } from '@omne-harness/json-text'
 import { AssetsPage, createGovernance } from '../src/index.ts'
+import { PageLeavesContext } from '../src/view/category-head.tsx'
 import { assetRow, serveAssetReads } from './fixtures/asset-reads.ts'
-import { backToList, enterAsset } from './fixtures/asset-pages.ts'
 import { stubAnimation } from './fixtures/dom-stubs.ts'
 import { createFakeClient, type FakeClient } from './fixtures/fake-client.ts'
 import { namesOf } from './fixtures/names.ts'
@@ -111,7 +111,7 @@ it('F2 数据型：照 schema 每个属性一个控件，必填的标出来，�
   })
   sent.answer({ outcome: 'succeeded', body: { version: 'v', holding: 'h', changed: true } })
   await settle()
-  expect(form.getByText('已新建 notes。')).toBeTruthy()
+  expect(screen.queryByRole('form', { name: '新建' })).toBeNull()
 })
 
 it('F7 被拒照服务端的原因说；结果不明给「再确认一次」，确认用同一个操作标识，答原结局就照它写', async () => {
@@ -140,7 +140,7 @@ it('F7 被拒照服务端的原因说；结果不明给「再确认一次」，�
   })
   recall.answer({ outcome: 'succeeded', body: { version: 'v', holding: 'h', changed: true } })
   await settle()
-  expect(form.getByText('已新建 notes。')).toBeTruthy()
+  expect(screen.queryByRole('form', { name: '新建' })).toBeNull()
 })
 
 it('F3 一个数字框里不是数：说出来，不能提交', async () => {
@@ -229,8 +229,8 @@ it('F6 目录型：选完显示文件数与总字节，超上限先说明；提�
   expect(form.getByText(/服务端已收 10 \/ 14 字节/)).toBeTruthy()
 })
 
-it('F8 新建成功：表单清空、不再说「新版本」，回执是轻的一句，焦点回到名字', async () => {
-  const fake = await shown({ kind: 'data', schema: FIELDS_SCHEMA })
+it('F8 新建成功：表单收起，回执不留，焦点给列表里新的那一行', async () => {
+  const fake = await shown({ kind: 'data', schema: FIELDS_SCHEMA }, null, ['taken', 'notes'])
   const form = await openForm()
   named(form, 'notes')
   fireEvent.change(form.getByLabelText('地址（必填）'), { target: { value: 'https://x' } })
@@ -240,43 +240,51 @@ it('F8 新建成功：表单清空、不再说「新版本」，回执是轻的�
   const sent = await fake.next('create-asset')
   sent.answer({ outcome: 'succeeded', body: { version: 'v', holding: 'h', changed: true } })
   await settle()
-  const name = form.getByLabelText('名字（必填）') as HTMLInputElement
-  expect(name.value).toBe('')
-  expect((form.getByLabelText('地址（必填）') as HTMLInputElement).value).toBe('')
-  expect(form.queryByText(/提交后会成为它的新版本/)).toBeNull()
-  expect(form.getByRole('status').textContent).toBe('已新建 notes。')
-  expect(form.getByRole('status').closest('[data-inline-notice]')).toBeNull()
-  expect(document.activeElement).toBe(name)
+  await settle()
+  expect(screen.queryByRole('form', { name: '新建' })).toBeNull()
+  expect(screen.getByRole('button', { name: '新建' }).getAttribute('aria-expanded')).toBe('false')
+  expect(screen.queryByText(/已成为 notes 的新版本|已新建 notes/)).toBeNull()
+  expect(document.activeElement?.getAttribute('data-asset-row')).toBe('notes')
 })
 
-it('F10 回执跟着表单：进了一份再回到列表、或收起再展开，「已新建」都不留', async () => {
-  const fake = await shown({ kind: 'data', schema: FIELDS_SCHEMA })
-  let form = await openForm()
-  named(form, 'notes')
-  fireEvent.change(form.getByLabelText('地址（必填）'), { target: { value: 'https://x' } })
-  fireEvent.click(form.getByRole('button', { name: '提交' }))
-  ;(await fake.next('create-asset')).answer({
-    outcome: 'succeeded',
-    body: { version: 'v', holding: 'h', changed: true },
+it('F10 离开资产页再回来，展开着的表单收起，填了一半的不留', async () => {
+  const fake = createFakeClient()
+  serveSettings(fake)
+  serveAssetReads(fake, [assetRow('note', 'taken')], undefined, {
+    detail: { kind: 'data', schema: FIELDS_SCHEMA },
+    hint: null,
+  })
+  let count = 0
+  const listeners = new Set<() => void>()
+  const leaves = {
+    count: () => count,
+    subscribe: (listener: () => void) => (
+      listeners.add(listener),
+      () => listeners.delete(listener)
+    ),
+  }
+  render(
+    <PageLeavesContext.Provider value={leaves}>
+      <AssetsPage
+        governance={createGovernance({ client: fake.client })}
+        tenant={TENANT}
+        categoryNames={namesOf({ note: '笔记' })}
+      />
+    </PageLeavesContext.Provider>,
+  )
+  await settle()
+  await settle()
+  const form = await openForm()
+  named(form, 'half')
+  act(() => {
+    count += 1
+    for (const listener of listeners) listener()
   })
   await settle()
-  expect(form.getByText('已新建 notes。')).toBeTruthy()
-  await enterAsset('taken')
-  await backToList()
-  expect(screen.queryByText('已新建 notes。')).toBeNull()
-
-  named(form, 'again')
-  fireEvent.change(form.getByLabelText('地址（必填）'), { target: { value: 'https://y' } })
-  fireEvent.click(form.getByRole('button', { name: '提交' }))
-  ;(await fake.next('create-asset')).answer({
-    outcome: 'succeeded',
-    body: { version: 'v', holding: 'h', changed: true },
-  })
-  await settle()
-  fireEvent.click(screen.getByRole('button', { name: '收起' }))
-  await settle()
-  form = await openForm()
-  expect(form.queryByText('已新建 again。')).toBeNull()
+  expect(screen.queryByRole('form', { name: '新建' })).toBeNull()
+  expect(screen.getByRole('button', { name: '新建' }).getAttribute('aria-expanded')).toBe('false')
+  const again = await openForm()
+  expect((again.getByLabelText('名字（必填）') as HTMLInputElement).value).toBe('')
 })
 
 it('F9 被拒的原因码说成人话：目录里缺清单就说缺哪个文件', async () => {

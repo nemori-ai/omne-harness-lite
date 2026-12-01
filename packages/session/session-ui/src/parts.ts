@@ -52,7 +52,7 @@ export const sessionCompanion = definePart<CompanionDrawing>({
 export const sessionCompanionFigure = definePart<CompanionFigureDrawing>({
   name: 'session.companion.figure',
   label: '随身入口的形象',
-  summary: '随身入口长什么样，按它开说话笺，按住它拖；自带的是几粒墨点',
+  summary: '随身入口长什么样，按它开说话笺，按住它拖；自带的是几粒墨点，换上的画法不画成形',
   within: 'session.companion',
   depths: ['tokens', 'style', 'render'],
   when: '登录之后',

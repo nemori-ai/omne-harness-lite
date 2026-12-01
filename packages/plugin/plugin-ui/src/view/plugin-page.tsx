@@ -32,6 +32,7 @@ import {
   useSyncExternalStore,
   type JSX,
   type KeyboardEvent,
+  type ReactNode,
 } from 'react'
 import type {
   DeclaredSettings,
@@ -84,7 +85,11 @@ export function PluginPage({
   return <PluginBody view={view} declared={declared} pointAt={pointAt} go={go} data={data} />
 }
 
-type Declared = (name: string) => DeclaredSettings
+export type Declared = (name: string) => DeclaredSettings
+
+export type Kind = Readonly<{ category: string; title: string }>
+
+const PLUGIN_KIND: Kind = { category: PLUGIN_CATEGORY, title: PLUGIN_TITLE }
 
 type BodyProps = Readonly<{
   view: PluginView
@@ -141,6 +146,7 @@ function PluginBody({ view, declared, pointAt, go, data }: BodyProps): JSX.Eleme
                 <li key={row.name}>
                   <ListReadingRow
                     data-plugin-row={row.name}
+                    data-asset-row={row.name}
                     title={row.summary?.title ?? row.name}
                     {...(row.summary !== null && { facts: row.summary.description })}
                     {...(!row.enabled && {
@@ -157,6 +163,7 @@ function PluginBody({ view, declared, pointAt, go, data }: BodyProps): JSX.Eleme
       {entry !== undefined && (
         <PluginReading
           key={entry.row.name}
+          kind={PLUGIN_KIND}
           entry={entry}
           view={view}
           declared={declared}
@@ -235,6 +242,57 @@ const toldOf = ({ detail }: PluginEntry): Told => {
 
 type Asking = 'enable' | 'disable' | 'remove' | null
 
+type Asked = Readonly<{
+  kind: Exclude<Asking, null>
+  reading: boolean
+  brings: readonly PlacedMember[]
+  takenBack: readonly TakenBack[] | null
+  lead: string | null
+  kept: string | undefined
+}>
+
+type DisableSays = Readonly<{ quiet: boolean; lead: string | null; kept: string }>
+
+function disableSays(
+  effect: PluginEffect | undefined,
+  worn: boolean | undefined,
+  ownsSettings: boolean,
+): DisableSays {
+  const forAgent = effect?.places.some(place => place.category !== null) === true
+  const others = effect?.disable?.some(line => line.of !== null) === true
+  return {
+    quiet: worn === false && effect !== undefined && !forAgent && !others,
+    lead: worn === true ? '正穿着这一套：关掉后界面回到自带的样子。' : null,
+    kept: `${ownsSettings ? '它的设置与权限。' : ''}再启用时原样回来。${forAgent ? '正在跑的一轮不受影响，下一轮起 agent 用不到它的工具。' : ''}`,
+  }
+}
+
+function useAsked(told: Told, worn: boolean | undefined, ownsSettings: boolean) {
+  const effect = told.kind === 'told' ? told.effect : undefined
+  const reading = told.kind === 'reading'
+  const brings = effect?.places.filter(place => place.code === true) ?? []
+  const disable = disableSays(effect, worn, ownsSettings)
+  const [asking, setAsking] = useState<Asking>(null)
+  const [held, setHeld] = useState<Asked | null>(null)
+  const takenBack = asking === null || asking === 'enable' ? null : (effect?.[asking] ?? null)
+  const asked: Asked | null =
+    asking === null
+      ? held
+      : {
+          kind: asking,
+          reading,
+          brings,
+          takenBack,
+          lead: asking === 'disable' ? disable.lead : null,
+          kept: asking === 'disable' ? disable.kept : KEPT[asking],
+        }
+  const settle = (): void => {
+    setHeld(asked)
+    setAsking(null)
+  }
+  return { asking, asked, setAsking, settle, brings, quiet: disable.quiet }
+}
+
 /** The rows of the settings one plugin declared, read while its page is open; none while they are read. */
 function useDeclared(declared: Declared, name: string) {
   const [settings, setSettings] = useState<DeclaredSettings | null>(null)
@@ -258,29 +316,40 @@ const NO_SUBSCRIBE = () => () => undefined
 const READING_DECLARED = { kind: 'reading' } as const
 const NOTHING_READ = () => READING_DECLARED
 
-type ReadingProps = Readonly<{
+export type ReadingProps = Readonly<{
+  kind: Kind
+  facts?: ReactNode
   entry: PluginEntry
   view: PluginView
   declared: Declared
   go: Go
   data: KeptDataFace | undefined
   onBack: () => void
+  worn?: boolean | undefined
 }>
 
-function PluginReading({ entry, view, declared, go, data, onBack }: ReadingProps): JSX.Element {
+export function PluginReading({
+  kind,
+  facts,
+  worn,
+  entry,
+  view,
+  declared,
+  go,
+  data,
+  onBack,
+}: ReadingProps): JSX.Element {
   const { row, settings, action } = entry
   const own = useDeclared(declared, row.name)
-  const OwnRow = own.Row
+  const nothingToSet = settings.length === 0 && own.keys.length === 0
   const kept = useKept(data, row.name)
   const [clearing, setClearing] = useState(false)
   const title = row.summary?.title ?? row.name
   const told = toldOf(entry)
   const effect = told.kind === 'told' ? told.effect : undefined
-  const [asking, setAsking] = useState<Asking>(null)
+  const { asking, asked, setAsking, settle, brings, quiet } = useAsked(told, worn, !nothingToSet)
   const publisher = entry.detail?.kind === 'read' ? entry.detail.asset.item?.publisher : undefined
   const troubled = row.enabled && effect?.places.some(place => place.standing !== 'in effect')
-  const takenBack = asking === null || asking === 'enable' ? null : (effect?.[asking] ?? null)
-  const brings = effect?.places.filter(place => place.code === true) ?? []
   const Row = view.Row
   const pressed = action.kind === 'submitting' || action.kind === 'unknown' ? action.sent : null
   const busy = pressed !== null
@@ -306,7 +375,7 @@ function PluginReading({ entry, view, declared, go, data, onBack }: ReadingProps
       <ReadingToolbar
         name={
           <>
-            {PLUGIN_TITLE}
+            {kind.title}
             <span aria-hidden="true"> › </span>
             {title}
           </>
@@ -327,7 +396,8 @@ function PluginReading({ entry, view, declared, go, data, onBack }: ReadingProps
           aria-busy={pressed !== null && pressed.request.kind !== 'remove'}
           onCheckedChange={on => {
             if (busy) return
-            if (!on) ask('disable')
+            if (!on && quiet) view.setEnabled(row.name, false)
+            else if (!on) ask('disable')
             else if (told.kind === 'reading' || brings.length > 0) ask('enable')
             else view.setEnabled(row.name, true)
           }}
@@ -354,32 +424,31 @@ function PluginReading({ entry, view, declared, go, data, onBack }: ReadingProps
         {publisher !== undefined && (
           <p className="plugin-view-description">{publishedBy(publisher)}</p>
         )}
+        {facts}
         <ActionLine action={action} confirm={() => view.confirmAsset(row.name)} />
         {troubled === true && (
           <InlineNotice tone="caution" role="status">
             <p>有一处没有生效，原因写在那一样下面。别的照常。</p>
           </InlineNotice>
         )}
-        <h3 className="plugin-view-section">它带来了什么</h3>
-        <p className="plugin-view-hint">
-          一起生效，一起收回，不能单独启用或禁用；要停一个工具，把这份{PLUGIN_TITLE}
-          的权限设成「不允许」。
-        </p>
+        <h3 className="plugin-view-section">
+          {kind === PLUGIN_KIND ? '它带来了什么' : '它改的地方'}
+        </h3>
+        {kind === PLUGIN_KIND && (
+          <p className="plugin-view-hint">
+            一起生效，一起收回，不能单独启用或禁用；要停一个工具，把这份{PLUGIN_TITLE}
+            的权限设成「不允许」。
+          </p>
+        )}
         <Brought told={told} enabled={row.enabled} go={go} />
-        <h3 className="plugin-view-section">设置与权限</h3>
-        {!row.enabled ? (
-          <p className="plugin-view-hint">启用之后，它的设置与权限才生效，也在这里改。</p>
-        ) : settings.length === 0 && own.keys.length === 0 ? (
-          <p className="plugin-view-hint">它带来的东西都没有要设的。</p>
-        ) : (
-          <ul className="plugin-view-settings">
-            {settings
-              .filter(setting => setting.view.kind === 'permission')
-              .map(setting => (
-                <Row key={setting.key} rowKey={setting.key} />
-              ))}
-            {OwnRow !== undefined && own.keys.map(key => <OwnRow key={key} rowKey={key} />)}
-          </ul>
+        {(kind === PLUGIN_KIND || !nothingToSet) && (
+          <SettingsSection
+            enabled={row.enabled}
+            nothingToSet={nothingToSet}
+            permissions={settings.filter(setting => setting.view.kind === 'permission')}
+            Row={Row}
+            own={own}
+          />
         )}
         <KeptSection amount={kept.amount} />
       </ReadingDocument>
@@ -393,17 +462,15 @@ function PluginReading({ entry, view, declared, go, data, onBack }: ReadingProps
         onCleared={kept.reread}
       />
       <AskingPanel
-        asking={asking}
+        open={asking !== null}
+        asked={asked}
         title={title}
-        reading={told.kind === 'reading'}
-        brings={brings}
-        takenBack={takenBack}
         returnFocus={() => askedFrom.current}
-        close={() => setAsking(null)}
+        close={settle}
         confirm={() => {
           if (asking === 'remove') view.remove(row.name)
           else view.setEnabled(row.name, asking === 'enable')
-          setAsking(null)
+          settle()
         }}
       />
     </section>
@@ -418,6 +485,39 @@ function ActionLine({
   if (action.kind !== 'unknown') return null
   const again = action.confirming ? undefined : { label: '再确认一次', onClick: confirm }
   return <NoticeLine notice={action.notice} action={again} />
+}
+
+function SettingsSection({
+  enabled,
+  nothingToSet,
+  permissions,
+  Row,
+  own,
+}: Readonly<{
+  enabled: boolean
+  nothingToSet: boolean
+  permissions: PluginEntry['settings']
+  Row: PluginView['Row']
+  own: ReturnType<typeof useDeclared>
+}>): JSX.Element {
+  const OwnRow = own.Row
+  return (
+    <>
+      <h3 className="plugin-view-section">设置与权限</h3>
+      {!enabled ? (
+        <p className="plugin-view-hint">启用之后，它的设置与权限才生效，也在这里改。</p>
+      ) : nothingToSet ? (
+        <p className="plugin-view-hint">它带来的东西都没有要设的。</p>
+      ) : (
+        <ul className="plugin-view-settings">
+          {permissions.map(setting => (
+            <Row key={setting.key} rowKey={setting.key} />
+          ))}
+          {OwnRow !== undefined && own.keys.map(key => <OwnRow key={key} rowKey={key} />)}
+        </ul>
+      )}
+    </>
+  )
 }
 
 function Brought({
@@ -490,31 +590,29 @@ function Member({
   )
 }
 
-/** What enabling, disabling or removing would bring or take back, asked before it is done. */
+/** What enabling, disabling or removing would bring or take back, asked before it is done; while it closes, what it last asked. */
 function AskingPanel({
-  asking,
+  open,
+  asked,
   title,
-  reading,
-  brings,
-  takenBack,
   returnFocus,
   close,
   confirm,
 }: Readonly<{
-  asking: Asking
+  open: boolean
+  asked: Asked | null
   title: string
-  reading: boolean
-  brings: readonly PlacedMember[]
-  takenBack: readonly TakenBack[] | null
   returnFocus: () => HTMLElement | null
   close: () => void
   confirm: () => void
-}>): JSX.Element {
+}>): JSX.Element | null {
+  if (asked === null) return null
+  const { kind: asking, reading, brings, takenBack, lead, kept } = asked
   return (
     <ImpactPanel
-      open={asking !== null}
-      onOpenChange={open => {
-        if (!open) close()
+      open={open}
+      onOpenChange={next => {
+        if (!next) close()
       }}
       title={
         asking === 'enable'
@@ -531,10 +629,13 @@ function AskingPanel({
         ) : asking === 'enable' ? (
           <CodeList places={brings} />
         ) : (
-          <TakenBackList lines={takenBack} />
+          <>
+            {lead !== null && <p>{lead}</p>}
+            <TakenBackList lines={takenBack} />
+          </>
         )
       }
-      kept={KEPT[asking ?? 'enable']}
+      kept={kept}
       confirmLabel={
         asking === 'enable' ? '启用整份' : asking === 'remove' ? '移除整份' : '禁用整份'
       }
@@ -549,8 +650,6 @@ function AskingPanel({
 
 const KEPT = {
   enable: undefined,
-  disable:
-    '它的设置与权限。再启用时原样回来。正在跑的一轮不受影响，下一轮起 agent 用不到它的工具。',
   remove: '不会保留：它的设置与权限随之退出；移除不能撤销。',
 } as const
 

@@ -17,6 +17,7 @@ import { awaitingCount } from './model/cards-machine.ts'
 import type { RunsEnded } from './model/runs-ended.ts'
 import type { SessionTitles } from './model/session-titles.ts'
 import { DecisionsPage } from './view/decisions-page.tsx'
+import { InboxCards } from './view/inbox-cards.tsx'
 import { PendingBadge } from './view/pending-badge.tsx'
 import { DetailHost, declareReleaseDetail } from './view/release-detail.tsx'
 import { SessionCards } from './view/session-cards.tsx'
@@ -25,11 +26,13 @@ import { humanInterventionParts } from './parts.ts'
 export const PAGE_ID = 'decisions'
 export const PAGE_ORDER = 10
 const IN_SESSION_ID = 'decisions-in-session'
+const IN_INBOX_ID = 'decisions-in-inbox'
 
 export type HumanInterventionUiOptions = Readonly<{
   sessionDock?: PointSink<{ readonly session: string }>
   sessionTitles?: ServiceKey<SessionTitles>
   runsEnded?: ServiceKey<RunsEnded>
+  inboxSections?: PointSink<{ readonly recipient: 'person' }>
 }>
 
 type UiModule = ReturnType<typeof defineUiModule>
@@ -71,6 +74,16 @@ function contribute(
       scope === undefined ? null : (
         <DetailHost.Provider value={shell}>
           <SessionCards hub={hub} tenant={scope} session={subject.session} ended={ended} />
+        </DetailHost.Provider>
+      ),
+  })
+  options.inboxSections?.contribute(shell, {
+    id: IN_INBOX_ID,
+    order: 0,
+    render: ({ scope }) =>
+      scope === undefined ? null : (
+        <DetailHost.Provider value={shell}>
+          <InboxCards hub={hub} tenant={scope} titles={titles} />
         </DetailHost.Provider>
       ),
   })

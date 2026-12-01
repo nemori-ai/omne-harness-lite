@@ -43,6 +43,7 @@ drb.reading | DRB 的详情 | 一份 DRB 的说明、成员、谁在用与经手
 drb.record | 经手记录 | 谁在什么时候经它做了什么 | drb.reading | tokens style | 打开一份之后 | drb-ui
 drb.refresh | 刷新 | 重读列表与打开的那一份 | drb.page | tokens style | 一直在 | drb-ui
 goal.panel | 目标面板 | 这段会话的目标：差多少、正文、进展与来历 | session.side | tokens style | 打开一段会话时 | goal-ui
+human-intervention.inbox | 通知页里等你决定的一栏 | 通知页里这个租户还开着的卡，按会话分组 | notification.page | tokens style | 有卡或读不出时 | human-intervention-ui
 human-intervention.page | 待你决定页 | 等你回答或放行的卡 | shell.workspace.page | tokens style | 一直在 | human-intervention-ui
 human-intervention.page.group | 一段会话的卡 | 同一段会话的卡放在一组 | human-intervention.page | tokens style | 有卡时 | human-intervention-ui
 human-intervention.paper | 一张纸 | 一组卡的一张纸，一次摆一张 | – | tokens style | 有卡时 | human-intervention-ui
@@ -83,9 +84,26 @@ model.provider.models.row | 一个模型 | 一个型号的事实、开关与缺�
 notification.page | 通知页 | 各处发来的通知 | shell.workspace.page | tokens style | 一直在 | notification-ui
 notification.page.filter | 通知的筛选 | 只看没了结的，或看全部 | notification.page | tokens style | 一直在 | notification-ui
 notification.page.group | 通知的分组 | 没了结的一组，或已了结的一组 | notification.page | tokens style | 这一组有通知时 | notification-ui
+notification.page.preferences-toggle | 订阅与提醒的开关 | 打开或收起订阅与提醒 | notification.page | tokens style | 一直在 | notification-ui
+notification.page.standing | 要你处理 | 来源说现在还开着、要你去办的事 | notification.page | tokens style | 有还开着的事，或这些事读不出时 | notification-ui
+notification.page.standing.row | 一件还开着的事 | 事项、来源与它在哪里办 | notification.page.standing | tokens style | 有还开着的事时 | notification-ui
+notification.preferences | 订阅与提醒 | 订什么、怎样提醒、送到哪 | notification.page | tokens style | 打开订阅与提醒之后 | notification-ui
+notification.preferences.ceiling | 给 agent 的叫醒上界 | 挑一个受托 agent，看与改它在一个窗口里至多被叫醒几次 | notification.preferences.pane | tokens style | 有会话界面时 | notification-ui
+notification.preferences.destinations.add | 加一个去处 | 挑渠道、写地址、定最低强度 | notification.preferences.pane | tokens style | 有可加的渠道时 | notification-ui
+notification.preferences.destinations.row | 一个去处 | 渠道、地址、最低强度与是否启用 | notification.preferences.pane | tokens style | 看去处这一格时 | notification-ui
+notification.preferences.pane | 三格里的一格 | 这一格的内容 | notification.preferences | tokens style | 打开订阅与提醒之后 | notification-ui
+notification.preferences.strategy | 提醒 | 自己的注意力策略：批、安静时段、专注、频率上限、再提醒、防抖 | notification.preferences.pane | tokens style | 打开提醒这一格之后 | notification-ui
+notification.preferences.strategy.batch | 一批 | 一批的时刻表与提醒上界 | notification.preferences.strategy | tokens style | 策略里有批时 | notification-ui
+notification.preferences.strategy.quiet | 一个安静时段 | 周几、从几点到几点、谁能突破 | notification.preferences.strategy | tokens style | 策略里有安静时段时 | notification-ui
+notification.preferences.subscriptions.mine | 你的一条订阅 | 范围、强度、期限与谁建的 | notification.preferences.pane | tokens style | 有订阅时 | notification-ui
+notification.preferences.subscriptions.subject | 只对一个对象的订阅 | 一个对象与它的强度 | notification.preferences.subscriptions.type | tokens style | 一类有只对一个对象的订阅时 | notification-ui
+notification.preferences.subscriptions.type | 订阅里的一类 | 一类事件来得多强，以及只对一个对象的订阅 | notification.preferences.pane | tokens style | 看订阅这一格时 | notification-ui
+notification.preferences.tabs | 订阅与提醒的三格 | 订阅、提醒、去处 | notification.preferences | tokens style | 打开订阅与提醒之后 | notification-ui
+notification.preferences.tabs.tab | 三格里的一格的名字 | 点一下看这一格 | notification.preferences.tabs | tokens style | 打开订阅与提醒之后 | notification-ui
 notification.row | 一条通知 | 列表里的一条 | notification.page.group | tokens style | 有通知时 | notification-ui
-notification.row.actions | 通知的动作 | 办完、划掉、恢复 | notification.row | tokens style | 有通知时 | notification-ui
+notification.row.actions | 通知的动作 | 办完、划掉、稍后再提醒、恢复 | notification.row | tokens style | 有通知时 | notification-ui
 notification.row.detail | 通知的正文 | 点开之后的内容 | notification.row | tokens style | 点开一条之后 | notification-ui
+notification.row.snooze | 稍后再提醒的时刻 | 按下时钟钮给的几个时刻 | notification.row.actions | tokens style | 没了结的通知按下稍后再提醒时 | notification-ui
 notification.row.title | 通知的标题 | 点一下展开正文 | notification.row | tokens style | 有通知时 | notification-ui
 schedule.activation | 要启用的日程 | 放行卡里写明将启用什么 | human-intervention.paper.card.detail | tokens style | 放行卡是启用日程的调用时 | schedule-ui
 schedule.filter | 日程的筛选 | 只看当前的，或看全部 | schedule.list | tokens style | 一直在 | schedule-ui
@@ -104,7 +122,7 @@ session.archived | 已归档 | 收起来的归档会话 | shell.sidebar | tokens
 session.archived.item | 归档的一行 | 一段已归档的会话 | session.archived | tokens style | 展开已归档且有归档时 | session-ui
 session.backdrop | 对话页的背景 | 垫在对话页一切之下的一层，自带的什么都不画 | – | render | 有画法放在它上面时 | session-ui
 session.companion | 随身入口 | 浮在整个应用之上、能拖到任何地方的一处，在哪一页都能对 Agent 说一句话 | – | tokens style render | 登录之后 | session-ui
-session.companion.figure | 随身入口的形象 | 随身入口长什么样，按它开说话笺，按住它拖；自带的是几粒墨点 | session.companion | tokens style render | 登录之后 | session-ui
+session.companion.figure | 随身入口的形象 | 随身入口长什么样，按它开说话笺，按住它拖；自带的是几粒墨点，换上的画法不画成形 | session.companion | tokens style render | 登录之后 | session-ui
 session.composer | 输入区 | 底部写消息的地方 | – | tokens style render | 打开一段会话时 | session-ui
 session.composer.input | 输入框 | 写消息的框 | session.composer | tokens style | 打开一段会话时 | session-ui
 session.composer.send | 发送按钮 | 发出这条消息；一轮在跑时是停止 | session.composer | tokens style | 打开一段会话时 | session-ui

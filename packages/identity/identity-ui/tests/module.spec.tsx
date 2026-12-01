@@ -107,7 +107,7 @@ async function setup() {
     'query-current-tenant': async () => ({ outcome: 'succeeded', body: { tenantId: tenantId() } }),
     'register-and-activate': async () => ({ outcome: 'succeeded', body: {} }),
   }
-  return { root, shell, calls, client }
+  return { root, shell, calls, client, state }
 }
 
 describe('身份的界面模块', () => {
@@ -175,6 +175,17 @@ describe('身份的界面模块', () => {
     expect(control.textContent).toBe(SURFACE)
     expect(control.querySelector('[data-loading-indicator]')).toBeNull()
     expect(await hint(control)).toBe(HINT)
+  })
+
+  it('账号块一样都没画时（窄窗口的抽屉关着），每一次登录照样查当前租户并设给外壳（UR-0708）', async () => {
+    const t = await setup()
+    await serveProtocol(t.root, identityProtocol, t.client)
+    await settle()
+    expect(t.calls.scopes).toEqual([TENANT_TEXT])
+    t.state.set('signed-out')
+    t.state.set('signed-in')
+    await settle()
+    expect(t.calls.scopes).toEqual([TENANT_TEXT, TENANT_TEXT])
   })
 
   it('账号块按下是平样式的菜单：第一行写当前租户、不能选，「退出登录」经外壳退出；按控件本身不退出', async () => {

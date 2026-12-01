@@ -73,7 +73,7 @@ export async function wear(page: Page, choice: string): Promise<void> {
   const radio = page.getByRole('radio', { name: choice })
   await expect(radio).toBeEnabled({ timeout: 30_000 })
   await radio.click()
-  await expect(page.locator('label.plugin-skin', { has: radio })).toContainText('在用', {
+  await expect(page.locator('li.plugin-skin', { has: radio })).toContainText('在用', {
     timeout: 30_000,
   })
 }

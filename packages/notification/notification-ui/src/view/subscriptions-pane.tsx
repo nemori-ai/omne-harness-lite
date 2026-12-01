@@ -1,0 +1,302 @@
+import {
+  Ago,
+  DeleteIcon,
+  IconButton,
+  InlineConfirm,
+  ReadBlock,
+  Section,
+  Segmented,
+  StateWord,
+  UndoIcon,
+  type SegmentedOption,
+} from '@omne-harness/ui-kit'
+import { encodeInstant } from '@omne-harness/utc-instant'
+import type { JSX, ReactNode } from 'react'
+import {
+  attachmentOf,
+  subscriptionLanding,
+  subscriptionsOf,
+  typeRowsOf,
+  type Catalogue,
+  type Level,
+  type Scope,
+  type Subscription,
+  type TypeRow,
+} from '../model/preferences-machine.ts'
+import {
+  notificationPreferencesMine,
+  notificationPreferencesSubject,
+  notificationPreferencesType,
+} from '../parts.ts'
+import { AGENT_POSTS_SOURCE } from '../model/sessions.ts'
+import { Landed } from './landed.tsx'
+import { blockReadOf, type PaneProps } from './pane.ts'
+
+const LEVEL_WORDS: Readonly<Record<Level, string>> = { off: '不收', weak: '弱', strong: '强' }
+const LEVELS: readonly SegmentedOption<Level>[] = (['off', 'weak', 'strong'] as const).map(
+  value => ({ value, label: LEVEL_WORDS[value] }),
+)
+const ALL: Scope = { kind: 'all' }
+
+const scopeText = (scope: Scope): string =>
+  scope.kind === 'all'
+    ? '全部'
+    : scope.kind === 'subject'
+      ? scope.equals
+      : `以 ${scope.prefix} 开头`
+
+const NOT_PICKING = (): void => undefined
+
+/** An object as its source names it for a person; its reference where the source put no drawing. */
+const objectName = (props: PaneProps, source: string, type: string, subject: string): ReactNode =>
+  props.picker(
+    source,
+    { tenant: props.tenant, type, picked: subject, pick: NOT_PICKING },
+    () => subject,
+  )
+
+function scopeName(props: PaneProps, item: Pick<Subscription, 'source' | 'type' | 'scope'>) {
+  return item.scope.kind === 'subject'
+    ? objectName(props, item.source, item.type, item.scope.equals)
+    : scopeText(item.scope)
+}
+
+function LevelChoice(
+  props: Readonly<{ label: string; value: Level; busy: boolean; onChange: (level: Level) => void }>,
+): JSX.Element {
+  return (
+    <span className="notification-subscriptions-level" aria-busy={props.busy || undefined}>
+      <Segmented
+        label={props.label}
+        value={props.value}
+        options={LEVELS}
+        onValueChange={props.onChange}
+      />
+    </span>
+  )
+}
+
+function Remove({ label, onConfirm }: Readonly<{ label: string; onConfirm: () => void }>) {
+  return (
+    <InlineConfirm aria-label={label} confirmLabel="删掉" tone="danger" onConfirm={onConfirm}>
+      <DeleteIcon aria-hidden="true" />
+    </InlineConfirm>
+  )
+}
+
+function TypeRowView({
+  props,
+  row,
+  catalogue,
+}: Readonly<{ props: PaneProps; row: TypeRow; catalogue: Catalogue }>): JSX.Element {
+  const { driver, state } = props
+  const { source, type } = row
+  const landing = subscriptionLanding(source, type, ALL)
+  const presence = catalogue.sources
+    .find(known => known.name === source)
+    ?.types.find(known => known.name === type)?.subject.presence
+  const pick = (subject: string) =>
+    driver.write({
+      kind: 'subscription',
+      source,
+      type,
+      scope: { kind: 'subject', equals: subject },
+      level: 'weak',
+      note: null,
+    })
+  return (
+    <li className="notification-subscriptions-type" {...notificationPreferencesType.props}>
+      <div className="notification-subscriptions-line">
+        <span className="notification-subscriptions-name">{row.label}</span>
+        <LevelChoice
+          label={`${row.label}的强度`}
+          value={row.value}
+          busy={attachmentOf(state, landing)?.kind === 'pending'}
+          onChange={level =>
+            driver.write({ kind: 'subscription', source, type, scope: ALL, level, note: null })
+          }
+        />
+        {row.fromDefault ? (
+          <span className="notification-subscriptions-quiet">缺省</span>
+        ) : (
+          <IconButton
+            label={`${row.label}回到缺省`}
+            size="icon-compact"
+            onClick={() => driver.write({ kind: 'unsubscribe', source, type, scope: ALL })}
+          >
+            <UndoIcon aria-hidden="true" />
+          </IconButton>
+        )}
+      </div>
+      <Landed held={attachmentOf(state, landing)} />
+      {row.subjects.length === 0 ? null : (
+        <ul className="notification-subscriptions-subjects">
+          {row.subjects.map(item => {
+            const at = subscriptionLanding(source, type, item.scope)
+            const named = `${row.label}：${scopeText(item.scope)}`
+            return (
+              <li
+                key={at}
+                className="notification-subscriptions-subject"
+                {...notificationPreferencesSubject.props}
+              >
+                <div className="notification-subscriptions-line">
+                  <span className="notification-subscriptions-name">
+                    {scopeName(props, { source, type, scope: item.scope })}
+                  </span>
+                  <LevelChoice
+                    label={`${named}的强度`}
+                    value={item.level}
+                    busy={attachmentOf(state, at)?.kind === 'pending'}
+                    onChange={level =>
+                      driver.write({
+                        kind: 'subscription',
+                        source,
+                        type,
+                        scope: item.scope,
+                        level,
+                        note: item.note,
+                      })
+                    }
+                  />
+                  <Remove
+                    label={`删掉${named}`}
+                    onConfirm={() =>
+                      driver.write({ kind: 'unsubscribe', source, type, scope: item.scope })
+                    }
+                  />
+                </div>
+                <Landed held={attachmentOf(state, at)} />
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      {presence === undefined || presence === 'none'
+        ? null
+        : props.picker(source, { tenant: props.tenant, type, picked: null, pick }, () => null)}
+    </li>
+  )
+}
+
+const termText = (term: Subscription['term']): ReactNode =>
+  term.kind === 'standing' ? (
+    '一直'
+  ) : term.kind === 'once' ? (
+    '一次'
+  ) : (
+    <>
+      到 <Ago at={encodeInstant(term.at)} />
+    </>
+  )
+
+const creatorName = (props: PaneProps, creator: Subscription['creator']): ReactNode =>
+  creator.kind === 'human' ? (
+    '你'
+  ) : creator.kind === 'system' ? (
+    '系统'
+  ) : (
+    <>agent {objectName(props, AGENT_POSTS_SOURCE, '', creator.session)}</>
+  )
+
+function MineRow({
+  props,
+  item,
+  catalogue,
+  above,
+}: Readonly<{
+  props: PaneProps
+  item: Subscription
+  catalogue: Catalogue
+  /** Whether the same subscription has a row in the catalogue above, which then says what became of a write. */
+  above: boolean
+}>): JSX.Element {
+  const source = catalogue.sources.find(known => known.name === item.source)
+  const type = source?.types.find(known => known.name === item.type)
+  const named = `${source?.label ?? item.source} · ${type?.label ?? item.type}`
+  const landing = subscriptionLanding(item.source, item.type, item.scope)
+  return (
+    <li className="notification-subscriptions-mine" {...notificationPreferencesMine.props}>
+      <div className="notification-subscriptions-entry">
+        <div className="notification-subscriptions-facts">
+          <span className="notification-subscriptions-name">{named}</span>
+          <span className="notification-subscriptions-quiet">
+            {scopeName(props, item)} · {LEVEL_WORDS[item.level]} · {termText(item.term)} ·{' '}
+            {creatorName(props, item.creator)}
+            {item.note === null ? null : ` · ${item.note}`}
+          </span>
+          {item.expired ? <StateWord state="expired" /> : null}
+        </div>
+        <Remove
+          label={`删掉${named}：${scopeText(item.scope)}`}
+          onConfirm={() =>
+            props.driver.write({
+              kind: 'unsubscribe',
+              source: item.source,
+              type: item.type,
+              scope: item.scope,
+            })
+          }
+        />
+      </div>
+      {above ? null : <Landed held={attachmentOf(props.state, landing)} />}
+    </li>
+  )
+}
+
+function Subscriptions({
+  props,
+  catalogue,
+}: Readonly<{ props: PaneProps; catalogue: Catalogue }>): JSX.Element {
+  const rows = typeRowsOf(props.state)
+  const mine = subscriptionsOf(props.state)
+  const groups = [...new Set(rows.map(row => row.source))]
+  return (
+    <div className="notification-subscriptions">
+      {groups.map(source => {
+        const inGroup = rows.filter(row => row.source === source)
+        return (
+          <Section
+            key={source}
+            id={`notification-subscriptions-${source}`}
+            title={inGroup[0]!.sourceLabel}
+          >
+            <ul className="notification-subscriptions-types">
+              {inGroup.map(row => (
+                <TypeRowView key={row.type} props={props} row={row} catalogue={catalogue} />
+              ))}
+            </ul>
+          </Section>
+        )
+      })}
+      <Section id="notification-subscriptions-mine" title="你的订阅">
+        {mine.length === 0 ? (
+          <p className="notification-subscriptions-quiet">还没有订阅</p>
+        ) : (
+          <ul className="notification-subscriptions-list">
+            {mine.map(item => (
+              <MineRow
+                key={subscriptionLanding(item.source, item.type, item.scope)}
+                props={props}
+                item={item}
+                catalogue={catalogue}
+                above={rows.some(row => row.source === item.source && row.type === item.type)}
+              />
+            ))}
+          </ul>
+        )}
+      </Section>
+    </div>
+  )
+}
+
+export function SubscriptionsPane(props: PaneProps): JSX.Element {
+  return (
+    <ReadBlock
+      read={blockReadOf(props.state.subscriptions)}
+      onRetry={() => props.driver.retry('subscriptions')}
+    >
+      {catalogue => <Subscriptions props={props} catalogue={catalogue} />}
+    </ReadBlock>
+  )
+}

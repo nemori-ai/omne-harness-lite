@@ -148,6 +148,7 @@ export class FigureBody {
   private readonly listeners = new Set<Listener>()
   private frameRequest = 0
   private reduced: boolean
+  private inkShown = 0
 
   public random: () => number = Math.random
   public roomLeft: () => number = () => Infinity
@@ -160,6 +161,17 @@ export class FigureBody {
 
   public get hand(): Hand {
     return this.handNow
+  }
+
+  public get gone(): boolean {
+    return this.away
+  }
+
+  public showInk(): () => void {
+    this.inkShown += 1
+    return () => {
+      this.inkShown -= 1
+    }
   }
 
   public setReduced(reduced: boolean): void {
@@ -258,7 +270,11 @@ export class FigureBody {
   }
 
   public leave(): Frame {
-    const left = this.frame()
+    const frame = this.frame()
+    const left =
+      this.inkShown > 0
+        ? frame
+        : { marks: frame.marks.filter(mark => mark.tone === 'amber'), wash: 0 }
     this.cancelForm()
     this.cancelRest()
     this.marks = []

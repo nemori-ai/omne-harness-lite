@@ -90,6 +90,7 @@ const CLOSED = {
   'drb.choices': 'grants-itself',
   'plugin.ports': 'grants-itself',
   'plugin.guest-forms': 'grants-itself',
+  'plugin-ui.wear': 'grants-itself',
   'assets.governance': 'grants-itself',
   'identity.account-preferences': 'grants-itself',
   'media.picture-intake': 'grants-itself',
