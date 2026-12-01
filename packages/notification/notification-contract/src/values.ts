@@ -1,4 +1,4 @@
-import { attributesSchema } from './filter.ts'
+import { attributesSchema, filterSchema } from './filter.ts'
 import { z } from 'zod'
 
 /** The hard ceiling of a body in UTF-16 code units. A deployment may configure a lower limit. */
@@ -99,6 +99,7 @@ export const causeSchema = z.discriminatedUnion('kind', [
     .strictObject({
       kind: z.literal('subscription'),
       scope: scopeSchema,
+      filter: filterSchema.exactOptional(),
       note: noteSchema.nullable(),
     })
     .readonly(),

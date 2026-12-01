@@ -1,6 +1,8 @@
 import type {
   Cause,
+  Condition,
   DeliveryUnit,
+  Filter,
   RecipientRef,
   Scope,
   UnitBody,
@@ -28,10 +30,21 @@ function scopeOf(scope: Scope): string {
     : `subjects that begin with ${scope.prefix}`
 }
 
+const conditionOf = (name: string, condition: Condition): string =>
+  'equals' in condition
+    ? `${name} is ${condition.equals}`
+    : `${name} is one of ${condition.in.join(', ')}`
+
+/** A filter narrows a scope: ", only where service is billing and region is one of eu, us". */
+function narrowedBy(filter: Filter | undefined): string {
+  const conditions = Object.entries(filter ?? {}).map(([name, each]) => conditionOf(name, each))
+  return conditions.length === 0 ? '' : `, only where ${conditions.join(' and ')}`
+}
+
 function causeOf(cause: Cause): string {
   if (cause.kind === 'named') return 'the event named this session'
   if (cause.kind === 'type-default') return 'the default of this event type'
-  return `your subscription to ${scopeOf(cause.scope)}`
+  return `your subscription to ${scopeOf(cause.scope)}${narrowedBy(cause.filter)}`
 }
 
 const idOf = (entry: UnitEntry): string =>

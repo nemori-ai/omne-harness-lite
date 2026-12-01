@@ -255,6 +255,10 @@ describe('what the plugin does not let through', () => {
     ['term-in-past', { outcome: 'invalid', body: { reason: 'term-in-past' } }],
     ['not-subscribable', { outcome: 'invalid', body: { reason: 'not-subscribable' } }],
     ['scope-does-not-fit', { outcome: 'invalid', body: { reason: 'scope-does-not-fit' } }],
+    [
+      'filter-does-not-fit',
+      { outcome: 'invalid', body: { reason: 'request', why: 'filter-does-not-fit' } },
+    ],
     ['not-permitted', { outcome: 'denied' }],
     ['not-own-recipient', { outcome: 'denied' }],
   ] as const)('a subscription the domain refuses as %s has one answer', async (reason, answer) => {
@@ -639,6 +643,57 @@ describe('subscriptions and the beat', () => {
     })
   })
 
+  it('sets, lists and removes a subscription with a filter beside one without, and names the filter in the cause', async () => {
+    const w = world()
+    const plain = { ...change, type: 'by-service' }
+    const filter = [{ attribute: 'service', in: ['billing', 'auth'] }]
+    const filtered = { ...plain, filter }
+    const stored = (body: object) => ({ ...body, creator: { kind: 'human' }, expired: false })
+    expect(await w.call('set-subscription', filtered)).toEqual({
+      outcome: 'succeeded',
+      body: stored(filtered),
+    })
+    expect(await w.call('set-subscription', plain)).toEqual({
+      outcome: 'succeeded',
+      body: stored(plain),
+    })
+    expect(await w.call('list-subscriptions', { recipient: person })).toEqual({
+      outcome: 'succeeded',
+      body: { subscriptions: [stored(filtered), stored(plain)] },
+    })
+    await w.send('b1', { type: 'by-service' as never, attributes: { service: 'auth' } })
+    const read = await w.call('read-notification', ref('b1'))
+    expect(read.outcome === 'succeeded' && (read.body as { cause: object }).cause).toEqual({
+      kind: 'subscription',
+      scope: change.scope,
+      filter,
+      note: null,
+    })
+    const { level: _l, note: _n, term: _t, ...key } = filtered
+    expect(await w.call('remove-subscription', key)).toEqual({ outcome: 'succeeded', body: {} })
+    expect(await w.call('list-subscriptions', { recipient: person })).toEqual({
+      outcome: 'succeeded',
+      body: { subscriptions: [stored(plain)] },
+    })
+  })
+
+  it('refuses a filter on an attribute the type does not declare, and one attribute named twice', async () => {
+    const w = world()
+    const on = (filter: object[]) =>
+      w.call('set-subscription', { ...change, type: 'by-service', filter })
+    expect(await on([{ attribute: 'colour', equals: 'red' }])).toEqual({
+      outcome: 'invalid',
+      body: { reason: 'request', why: 'filter-does-not-fit' },
+    })
+    const twice = [
+      { attribute: 'service', equals: 'a' },
+      { attribute: 'service', equals: 'b' },
+    ]
+    expect(await on(twice)).toEqual(INVALID)
+    expect(await w.call('remove-subscription', { ...key, filter: twice })).toEqual(INVALID)
+    expect(w.store.commits()).toBe(0)
+  })
+
   it('answers a subscription with who created it, and with no consent', async () => {
     const w = world()
     const answer = await w.call('set-subscription', change)
@@ -876,6 +931,10 @@ describe('the catalogue', () => {
               { name: 'for-the-owner', nameable: ['person'] },
               { name: 'open', kind: 'standing' },
               { name: 'from-outside', external: true },
+              {
+                name: 'by-service',
+                attributes: [{ name: 'service', label: 'Service', atSource: false }],
+              },
             ],
           },
         ],

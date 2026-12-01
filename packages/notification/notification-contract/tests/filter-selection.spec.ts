@@ -22,7 +22,10 @@ const select = (
 const hit = (sub: Subscription) => ({
   recipient: sub.recipient,
   level: sub.level,
-  cause: { kind: 'subscription', scope: sub.scope, note: sub.note },
+  cause:
+    sub.filter === undefined
+      ? { kind: 'subscription', scope: sub.scope, note: sub.note }
+      : { kind: 'subscription', scope: sub.scope, filter: sub.filter, note: sub.note },
   hit: sub,
 })
 

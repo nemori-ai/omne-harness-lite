@@ -45,6 +45,20 @@ describe('the catalogue', () => {
     })
   })
 
+  it('lists the attributes a type can be filtered by, and none where a type declares none', async () => {
+    const attributes = [
+      { name: 'service', label: 'Service', atSource: true },
+      { name: 'state', label: 'State', atSource: false },
+    ]
+    const w = world(declared({ attributes }), declared({ name: 'plain' as never }))
+    const listed = await w.catalog.sources(w.ctx)
+    const types = listed.kind === 'done' ? listed.value[0]?.types : null
+    expect(types?.map(type => [type.name, type.attributes])).toEqual([
+      ['changed', attributes],
+      ['plain', undefined],
+    ])
+  })
+
   it('follows what is registered now, without storing anything', async () => {
     const w = world()
     w.unregister()

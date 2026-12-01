@@ -89,10 +89,14 @@ it('leaves the locked source of the deployment in place over a tenant one', asyn
   await contributor.dispose()
 })
 
-it('binds the demand on a source: nobody subscribes, so nothing is wanted', async () => {
+it('binds the demand on a source: nobody subscribes, so nothing is wanted, and at the source once its declaration is read', async () => {
   const types = builds.types.map(each => each.name)
-  expect(await ctx.get(notificationDemandKey)!.wanted(T1, builds.name, types)).toEqual({
+  const demand = ctx.get(notificationDemandKey)!
+  expect(await demand.wanted(T1, builds.name, types)).toEqual({ wanted: [], changesAt: null })
+  sources().registerFor(T1, builds)
+  expect(await demand.wanted(T1, builds.name, types)).toEqual({
     wanted: [],
+    sourceSide: [],
     changesAt: null,
   })
 })

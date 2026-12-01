@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import {
+  filterKey,
   instantSchema,
   recipientKey,
   recipientRefSchema,
@@ -24,6 +25,7 @@ import {
   acceptedNotificationSchema,
   marksSchema,
   MEMBERS_TABLE,
+  SUBSCRIPTIONS_TABLE,
   ROW_LIMIT,
   STRATEGIES_TABLE,
   CEILINGS_TABLE,
@@ -86,6 +88,7 @@ const subscriptionParams = (key: SubscriptionKey) => [
   key.source,
   key.type,
   scopeKey(key),
+  filterKey(key.filter),
 ]
 
 export function boxEntry(record: NotificationRecord, send: SendRecord): BoxEntry {
@@ -287,7 +290,7 @@ export function sqlTxn(port: SqlPort): NotificationTxn {
       rows(
         port,
         subscriptionSchema,
-        'SELECT record FROM nt_subscriptions WHERE source = ? AND type = ? ORDER BY rowid',
+        `SELECT record FROM ${SUBSCRIPTIONS_TABLE} WHERE source = ? AND type = ? ORDER BY rowid`,
         [source, type],
       ),
     expireSubscription(key) {
@@ -299,7 +302,7 @@ export function sqlTxn(port: SqlPort): NotificationTxn {
         rows(
           port,
           subscriptionSchema,
-          'SELECT record FROM nt_subscriptions WHERE recipient = ? AND source = ? AND type = ? AND scope = ?',
+          `SELECT record FROM ${SUBSCRIPTIONS_TABLE} WHERE recipient = ? AND source = ? AND type = ? AND scope = ? AND filter = ?`,
           subscriptionParams(key),
         ),
       ),
@@ -307,18 +310,18 @@ export function sqlTxn(port: SqlPort): NotificationTxn {
       rows(
         port,
         subscriptionSchema,
-        'SELECT record FROM nt_subscriptions WHERE recipient = ? ORDER BY rowid',
+        `SELECT record FROM ${SUBSCRIPTIONS_TABLE} WHERE recipient = ? ORDER BY rowid`,
         [recipientKey(recipient)],
       ),
     putSubscription(subscription) {
       port.execute(
-        'INSERT INTO nt_subscriptions (recipient, source, type, scope, record) VALUES (?, ?, ?, ?, ?) ON CONFLICT(recipient, source, type, scope) DO UPDATE SET record = excluded.record',
+        `INSERT INTO ${SUBSCRIPTIONS_TABLE} (recipient, source, type, scope, filter, record) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(recipient, source, type, scope, filter) DO UPDATE SET record = excluded.record`,
         [...subscriptionParams(subscription), JSON.stringify(subscription)],
       )
     },
     deleteSubscription(key) {
       port.execute(
-        'DELETE FROM nt_subscriptions WHERE recipient = ? AND source = ? AND type = ? AND scope = ?',
+        `DELETE FROM ${SUBSCRIPTIONS_TABLE} WHERE recipient = ? AND source = ? AND type = ? AND scope = ? AND filter = ?`,
         subscriptionParams(key),
       )
     },

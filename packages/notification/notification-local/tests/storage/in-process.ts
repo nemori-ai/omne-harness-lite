@@ -6,6 +6,7 @@ import migration from '../../src/storage/migration.ts'
 import members from '../../src/storage/migration-members.ts'
 import strategies from '../../src/storage/migration-strategies.ts'
 import pulls from '../../src/storage/migration-pulls.ts'
+import filters from '../../src/storage/migration-filters.ts'
 import participant from '../../src/storage/participant.ts'
 import reader from '../../src/storage/read.ts'
 
@@ -44,6 +45,7 @@ export function createInProcessStore(): NotificationStore {
       members.up(portOf(db))
       strategies.up(portOf(db))
       pulls.up(portOf(db))
+      filters.up(portOf(db))
       databases.set(tenant, db)
     }
     return db

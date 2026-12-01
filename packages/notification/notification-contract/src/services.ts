@@ -225,7 +225,14 @@ export interface NotificationDestinations {
 
 export type CatalogEventType = Pick<
   EventTypeDeclaration,
-  'name' | 'label' | 'description' | 'subscribable' | 'nameable' | 'defaults' | 'external'
+  | 'name'
+  | 'label'
+  | 'description'
+  | 'subscribable'
+  | 'nameable'
+  | 'defaults'
+  | 'external'
+  | 'attributes'
 > &
   Readonly<{
     kind: 'event' | 'standing'

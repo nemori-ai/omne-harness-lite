@@ -11,6 +11,7 @@ import {
   marksSchema,
   noteSchema,
   recipientRefSchema,
+  filterSchema,
   scopeSchema,
   sendIdentitySchema,
   sourceNameSchema,
@@ -48,6 +49,9 @@ export const CEILINGS_TABLE = 'nt_ceilings'
 export const FAILURES_TABLE = 'nt_strategy_failures'
 export const PULL_MIGRATION = { owner: PARTICIPANT, id: 'notification-4' }
 export const PULLS_TABLE = 'nt_pulls'
+export const FILTER_MIGRATION = { owner: PARTICIPANT, id: 'notification-5' }
+/** Subscriptions keyed by their filter too; `nt_subscriptions` is empty from the fifth migration on. */
+export const SUBSCRIPTIONS_TABLE = 'nt_subscriptions_v2'
 export const ALL_TABLES = [
   ...TABLES,
   MEMBERS_TABLE,
@@ -56,6 +60,7 @@ export const ALL_TABLES = [
   CEILINGS_TABLE,
   FAILURES_TABLE,
   PULLS_TABLE,
+  SUBSCRIPTIONS_TABLE,
 ]
 
 export const sendRecordSchema = z.strictObject({
@@ -85,6 +90,7 @@ export const subscriptionSchema = z.strictObject({
   source: sourceNameSchema,
   type: eventTypeNameSchema,
   scope: scopeSchema,
+  filter: filterSchema.exactOptional(),
   level: levelSchema,
   note: noteSchema.nullable(),
   term: termSchema,

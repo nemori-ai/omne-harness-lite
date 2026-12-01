@@ -74,6 +74,17 @@ describe('what a subscribe would set, shown on its release card', () => {
     ])
   })
 
+  it.each([
+    [{ service: { equals: 'billing' } }, '全部，只收 service 等于 billing 的'],
+    [
+      { service: { in: ['billing', 'auth'] }, region: { equals: 'eu' } },
+      '全部，只收 service 是 billing、auth 之一 且 region 等于 eu 的',
+    ],
+  ])('writes the filter %j after the scope', async (filter, range) => {
+    const rows = await describedAs('subscribe', { ...changed, level: 'weak', filter })
+    expect(rows.find(row => row.label === '范围')).toEqual({ label: '范围', value: range })
+  })
+
   it('labels the note as the agent wrote it', async () => {
     const rows = await describedAs('subscribe', { ...changed, level: 'weak', note: '失败了就开卡' })
     expect(rows.at(-1)).toEqual({ label: '备注（agent 填的）', value: '失败了就开卡' })
