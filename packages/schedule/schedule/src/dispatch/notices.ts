@@ -1,11 +1,15 @@
 import type {
+  ScheduleInstant,
   ScheduleNotice,
   ScheduleNoticeAnswer,
   ScheduleNoticeEvent,
+  ScheduleNoticeSink,
   ScheduleNoticeStanding,
   ScheduleNoticeState,
+  ScheduleOwner,
 } from '@omne-harness/schedule-contract'
 import type { JobFacts } from './job.ts'
+import type { DispatchCommand } from './types.ts'
 
 /** Whether one event of a Job was handed over, kept apart from how the work ended. */
 export type NoticeFacts = Readonly<{
@@ -43,4 +47,47 @@ export function advanceNotice(
   return next === null || next === facts.state
     ? { kind: 'same' }
     : { kind: 'move', next: { ...facts, state: next } }
+}
+
+export type NoticePorts = Readonly<{
+  owner: ScheduleOwner
+  notices: (() => ScheduleNoticeSink | undefined) | undefined
+  commit(command: DispatchCommand): Promise<boolean>
+}>
+
+const answerOf = async (
+  sink: ScheduleNoticeSink,
+  item: DispatchNotice,
+): Promise<ScheduleNoticeAnswer | ScheduleNoticeStanding> => {
+  try {
+    return item.facts.state === 'unknown'
+      ? await sink.query(item.notice)
+      : await sink.hand(item.notice)
+  } catch {
+    return { kind: 'unknown' }
+  }
+}
+
+/** Hands one event to whoever tells people, or asks after an unknown one first; the Job's facts are never touched. */
+export async function handNotice(
+  ports: NoticePorts,
+  item: DispatchNotice,
+  at: ScheduleInstant,
+): Promise<number> {
+  const sink = ports.notices?.()
+  if (sink === undefined) return 0
+  if (item.facts.state !== 'pending' && item.facts.state !== 'unknown') return 0
+  const step = advanceNotice(item.facts, await answerOf(sink, item))
+  if (step.kind !== 'move') return 0
+  const { jobId, event } = item.notice
+  const command: DispatchCommand = {
+    kind: 'notice',
+    owner: ports.owner,
+    jobId,
+    event,
+    from: item.facts,
+    next: step.next,
+    at,
+  }
+  return Number(await ports.commit(command))
 }

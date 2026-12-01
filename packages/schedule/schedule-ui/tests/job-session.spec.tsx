@@ -73,6 +73,7 @@ const JOB = {
     { seq: 3, kind: 'taken', at: instant('2026-11-30T09:00:02Z') },
     { seq: 4, kind: 'taken', at: instant('2026-11-30T09:00:03Z') },
   ],
+  notices: [],
 }
 const DETAIL = {
   schedule: 'sch_monthly',

@@ -50,7 +50,6 @@ describe('one call is one write the domain answers', () => {
       catchUp: { kind: 'none' },
       overlap: 'skip',
       misfire: null,
-      notifications: [],
     },
   })
   const savedWork = (service: ReturnType<typeof services>, at = 0) => {
