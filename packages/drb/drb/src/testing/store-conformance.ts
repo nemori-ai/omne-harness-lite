@@ -570,8 +570,13 @@ export const storeConformance: readonly StoreCase[] = [
         }) as PendingSettle
       const put = async (pending: PendingSettle, tenant = T1) =>
         committed(await store.pending(tenant, { kind: 'put', pending }))
+      const carried = {
+        ...kept('a', 1, 'release', 4),
+        ref: { kind: 'test.directory', identity: '/mail', scope: 'inbox' },
+        role: 'mail',
+      } as PendingSettle
       await put(kept('b', 2, 'release', 3))
-      await put(kept('a', 1, 'release', 4))
+      await put(carried)
       await put(kept('a', 1, 'sleep', 5))
       await put(kept('c', 1, 'delete', 6), T2)
       await put({ ...kept('b', 2, 'release', 3), reason: 'still busy' })
@@ -585,10 +590,10 @@ export const storeConformance: readonly StoreCase[] = [
           [],
           [
             { ...kept('b', 2, 'release', 3), reason: 'still busy' },
-            kept('a', 1, 'release', 4),
+            carried,
             kept('a', 1, 'sleep', 5),
           ],
-          [{ ...kept('b', 2, 'release', 3), reason: 'still busy' }, kept('a', 1, 'release', 4)],
+          [{ ...kept('b', 2, 'release', 3), reason: 'still busy' }, carried],
           [kept('c', 1, 'delete', 6)],
         ],
       )

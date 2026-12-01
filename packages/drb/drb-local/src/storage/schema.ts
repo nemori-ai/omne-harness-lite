@@ -4,6 +4,7 @@ import {
   drbIdSchema,
   instantSchema,
   memberIdSchema,
+  resourceRefSchema,
   type Json,
   type OutboxItem,
   type PendingSettle,
@@ -93,6 +94,8 @@ export const pendingSettleSchema = z.strictObject({
   event: z.enum(['sleep', 'wake', 'release', 'delete']),
   since: instantSchema,
   reason: text,
+  ref: resourceRefSchema.optional(),
+  role: text.optional(),
 }) as unknown as z.ZodType<PendingSettle>
 
 const jsonSchema = z.json() as unknown as z.ZodType<Json>

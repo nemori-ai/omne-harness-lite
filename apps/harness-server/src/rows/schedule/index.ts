@@ -146,7 +146,6 @@ class Watchers {
 type Host = Readonly<{
   watchers: Watchers
   applicationOf(context: ScheduleCallContext): Promise<ScheduleLocalApplication | undefined>
-  /** DRB's port «intending»: the schedules of the tenant, not ended, whose new session selects the DRB. */
   intending: Schedules['intending']
   /** Opens the application of every tenant the directory lists, so each has a dispatcher without waiting for a call. */
   watchAll(): Promise<void>

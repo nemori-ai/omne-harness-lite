@@ -16,8 +16,8 @@ import {
   type IdleFacts,
   type Impact,
   type Instant,
-  type Member,
   type MemberId,
+  type ResourceRef,
   type SettleEvent,
   type TenantId,
 } from '@omne-harness/drb-contract'
@@ -103,16 +103,18 @@ async function impactOf(
   return done({ action, open, impact, basis, stays: STAYS, seenSeq, calls })
 }
 
+type Held = Readonly<{ ref: ResourceRef; role: string }>
+
 async function settleMember(
   deps: DrbDependencies,
   asker: Asker,
   asking: Asking,
   key: SettleKey,
-  member: Member,
+  held: Held,
   since: Instant,
 ): Promise<string | null> {
-  const kind = asking.kind(member.ref)
-  const settled = await (async () => kind?.settle(member.ref, key.event, key.drb, asker))().catch(
+  const kind = asking.kind(held.ref)
+  const settled = await (async () => kind?.settle(held.ref, key.event, key.drb, asker))().catch(
     () => undefined,
   )
   if (settled?.state === 'done') {
@@ -121,13 +123,14 @@ async function settleMember(
   }
   const reason =
     kind === null
-      ? `no resource kind "${member.ref.kind}" is there now`
+      ? `no resource kind "${held.ref.kind}" is there now`
       : (settled?.reason ?? 'its kind did not answer')
-  await deps.store.pending(asker.tenant, { kind: 'put', pending: { ...key, since, reason } })
+  const pending = { ...key, since, reason, ref: held.ref, role: held.role }
+  await deps.store.pending(asker.tenant, { kind: 'put', pending })
   return reason
 }
 
-/** Lets the kind of each member finish what the event asks; what does not finish is kept as pending and named, and a retry keeps the time it was first kept. */
+/** Lets the kind of each member finish what the event asks; what does not finish is kept as pending with the member's ref and role, so a retry finds it after a delete too, and keeps the time it was first kept. */
 async function settle(
   deps: DrbDependencies,
   asker: Asker,
@@ -140,7 +143,8 @@ async function settle(
   for (const member of drb.definition.members) {
     if (member.ref.kind === DRB_KIND) continue
     const key = { drb: drb.id, member: member.id, event }
-    const left = await settleMember(deps, asker, live.value.asking, key, member, deps.clock.now())
+    const held = { ref: member.ref, role: member.role.name }
+    const left = await settleMember(deps, asker, live.value.asking, key, held, deps.clock.now())
     if (left !== null) unfinished.push(member.role.name)
   }
   return unfinished
@@ -166,6 +170,13 @@ async function holdersOf(
 const memberOf = (drb: Drb | null | undefined, id: MemberId) =>
   drb?.definition.members.find(member => member.id === id)
 
+function heldOf(pending: PendingSettle, drb: Drb | null | undefined): Held | undefined {
+  const { ref, role } = pending
+  if (ref !== undefined) return { ref, role: role ?? pending.member }
+  const member = memberOf(drb, pending.member)
+  return member === undefined ? undefined : { ref: member.ref, role: member.role.name }
+}
+
 async function retry(deps: DrbDependencies, asker: Asker): Promise<Outcome<SettleSweep>> {
   const all = await deps.store.allPending(asker.tenant)
   if (all.kind === 'unavailable') return unread(all)
@@ -175,13 +186,14 @@ async function retry(deps: DrbDependencies, asker: Asker): Promise<Outcome<Settl
   if (holders === null) return unavailable(UNREAD)
   const settled: SettleKey[] = []
   const left: SettleSweep['left'][number][] = []
-  for (const { drb, member: id, event, since } of all.value) {
+  for (const pending of all.value) {
+    const { drb, member: id, event, since } = pending
     const key = { drb, member: id, event }
-    const member = memberOf(holders.get(drb), id)
+    const held = heldOf(pending, holders.get(drb))
     const reason =
-      member === undefined
+      held === undefined
         ? 'its member is not in the DRB any more'
-        : await settleMember(deps, asker, live.value.asking, key, member, since)
+        : await settleMember(deps, asker, live.value.asking, key, held, since)
     if (reason === null) settled.push(key)
     else left.push({ ...key, reason })
   }
@@ -197,8 +209,9 @@ async function unsettled(
   const holders = await holdersOf(deps, asker.tenant, all.value)
   if (holders === null) return unavailable(UNREAD)
   const found = new Map<DrbId, { roles: Set<string>; since: Instant }>()
-  for (const { drb, member, since } of all.value) {
-    const role = memberOf(holders.get(drb), member)?.role.name ?? member
+  for (const pending of all.value) {
+    const { drb, member, since } = pending
+    const role = heldOf(pending, holders.get(drb))?.role ?? member
     const seen = found.get(drb)
     if (seen === undefined) found.set(drb, { roles: new Set([role]), since })
     else {

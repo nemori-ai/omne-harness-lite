@@ -73,6 +73,8 @@ export type PendingSettle = Readonly<{
   event: SettleEvent
   since: Instant
   reason: string
+  ref?: ResourceRef
+  role?: string
 }>
 
 export type OperationView = Readonly<{
