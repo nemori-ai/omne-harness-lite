@@ -187,7 +187,7 @@ describe('a DRB the idle check put to sleep, read by a person', () => {
     const drb = await w.make()
     const system = { kind: 'system', component: 'drb.idle-check' } as const
     const asker = { tenant: TENANT as never, principal: PERSON }
-    expect((await w.services.close.sleep(asker, system, drb)).kind).toEqual('done')
+    expect((await w.services.close.sleep(asker, system, drb as never)).kind).toEqual('done')
     const shown = await w.call('show', { tenant: TENANT, drb })
     const record = await w.call('history', { tenant: TENANT, drb, after: 1, limit: 10 })
     expect([
