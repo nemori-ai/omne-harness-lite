@@ -21,7 +21,14 @@ import { fixtureTenant } from '../../entry/support.ts'
 const TEMPLATE: CategoryGateTemplate = {
   category: 'probe',
   ownerId: 'test.probe-gates',
-  gates: [{ id: 'invoke', title: '调用', default: 'ask' }],
+  gates: [
+    {
+      id: 'invoke',
+      title: '调用',
+      description: '{name} 的每个动作都按这一项放行。',
+      default: 'ask',
+    },
+  ],
 }
 const tenant = fixtureTenant('a')
 const encoded = tenantCodec.encode(tenant)
@@ -268,7 +275,17 @@ describe('from no declaration', () => {
     w.take()
     w.hold([
       held('alpha', {
-        template: { ...TEMPLATE, gates: [{ id: 'invoke', title: '旧的说法', default: 'ask' }] },
+        template: {
+          ...TEMPLATE,
+          gates: [
+            {
+              id: 'invoke',
+              title: '旧的说法',
+              description: '{name} 的每个动作都按这一项放行。',
+              default: 'ask',
+            },
+          ],
+        },
       }),
     ])
     await w.changed()
@@ -281,7 +298,17 @@ describe('from no declaration', () => {
     [
       'a holding whose template the assembly did not name',
       held('alpha', {
-        template: { ...TEMPLATE, gates: [{ id: 'invoke', title: '调用', default: 'auto' }] },
+        template: {
+          ...TEMPLATE,
+          gates: [
+            {
+              id: 'invoke',
+              title: '调用',
+              description: '{name} 的每个动作都按这一项放行。',
+              default: 'auto',
+            },
+          ],
+        },
       }),
     ],
   ])('%s is not registered', async (_name, holding) => {

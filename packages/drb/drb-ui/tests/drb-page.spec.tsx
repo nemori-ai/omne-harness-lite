@@ -246,15 +246,29 @@ it('names the member of an operation by its role and says it was asked for, not 
       by: person,
       what: { kind: 'no-call', of: 2, reason: 'nobody makes it' },
     },
+    {
+      ...VIEW.recent[0],
+      seq: 4,
+      by: person,
+      what: {
+        kind: 'operation',
+        member: [first.id],
+        operation: 'frobnicate',
+        request: null,
+        intent: 'y',
+      },
+    },
   ]
   const { page } = await opened('Spring', {
     show: () => ({ outcome: 'succeeded', body: { ...VIEW, recent } }),
   })
   const text = page.container.textContent ?? ''
   expect(text.slice(text.indexOf('经手记录'))).toContain(
-    `你经成员「${first.role.name}」发起了 list`,
+    `你经成员「${first.role.name}」发起了列目录`,
   )
   expect(text.includes('有一次操作没有发出：nobody makes it')).toBe(true)
+  expect(text.includes(`你经成员「${first.role.name}」发起了一次操作`)).toBe(true)
+  expect(text.includes('list') || text.includes('frobnicate')).toBe(false)
   expect(text.includes('第 2 条')).toBe(false)
 })
 

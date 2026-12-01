@@ -9,6 +9,7 @@ export type CalendarAccessPluginInput = Readonly<{
   faces: (ctx: Context) => CalendarFaces | undefined
   requestId: () => string
   titleOf?: (calendar: string) => string | undefined
+  sourceTitleOf?: (source: string) => string | undefined
 }>
 
 const CALENDAR_ACCESS_PLUGIN = 'calendar-access'
@@ -28,6 +29,7 @@ export function createCalendarAccessPlugin(input: CalendarAccessPluginInput): Pl
               faces: () => input.faces(ctx),
               requestId: input.requestId,
               ...(input.titleOf === undefined ? {} : { titleOf: input.titleOf }),
+              ...(input.sourceTitleOf === undefined ? {} : { sourceTitleOf: input.sourceTitleOf }),
             }),
         }),
       )

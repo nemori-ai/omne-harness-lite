@@ -292,6 +292,71 @@ describe('assets/v1 asset operations on the release tree', () => {
   )
 
   it(
+    'made again after its removal from the content of an earlier version, a Skill holds that version, not the latest (#1872)',
+    { tags: ['slow'], timeout: 240_000 },
+    async () => {
+      const exitCode = await onReleaseTree({ script: toolCallsThenText(() => []) }, async tree => {
+        await settledSession(tree, 'hello')
+        const assets = tree.clients.assets
+        const tenant = tenantOf(savedTenant(tree.home))
+        const LATER = `${SKILL}\nThen say what is right with it.\n`
+        const first = await upload(assets, tenant, 'v1', SKILL)
+        if (first.outcome !== 'succeeded') throw new Error(`v1: ${first.outcome}`)
+        const second = await upload(assets, tenant, 'v2', LATER)
+        if (second.outcome !== 'succeeded') throw new Error(`v2: ${second.outcome}`)
+        const removed = await assets['remove-asset']({
+          tenant,
+          operation: 'rm',
+          holding: second.body.holding,
+        })
+        expect(removed).toEqual({ outcome: 'succeeded', body: {} })
+
+        const again = await upload(assets, tenant, 'v1-again', SKILL)
+        if (again.outcome !== 'succeeded') throw new Error(`again: ${again.outcome}`)
+        const { holding } = again.body
+        expect(holding).not.toBe(second.body.holding)
+        expect(again).toEqual({
+          outcome: 'succeeded',
+          body: { version: first.body.version, holding, changed: true },
+        })
+        expect(
+          await assets['describe-asset']({ tenant, category: 'skill', name: 'review' }),
+        ).toEqual({
+          outcome: 'succeeded',
+          body: {
+            item: {
+              category: 'skill',
+              name: 'review',
+              holding,
+              version: first.body.version,
+              selection: 'pinned',
+              enabled: true,
+              origin: 'customized',
+              publisher: { kind: 'person' },
+              summary: {
+                title: 'review',
+                description: 'Reviews a change before it is merged.',
+                facts: [
+                  { name: '文件', text: '1 个' },
+                  { name: '依赖', text: '无' },
+                ],
+              },
+            },
+            revision: 1,
+            content: {
+              kind: 'directory',
+              entries: [{ path: 'SKILL.md', bytes: new TextEncoder().encode(SKILL).length }],
+            },
+            standing: { kind: 'selected' },
+            settings: false,
+          },
+        })
+      })
+      expect(exitCode).toBe(0)
+    },
+  )
+
+  it(
     'the omne command creates a Skill from a directory, lists, shows, disables and removes it, and makes it again',
     { tags: ['slow'], timeout: 240_000 },
     async () => {

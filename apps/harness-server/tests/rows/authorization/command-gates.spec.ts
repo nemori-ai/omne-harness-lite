@@ -49,13 +49,7 @@ describe('a tool without commands', () => {
     })
     expect(
       denied.declaration.permissions.map(p => [p.title, p.description, p.defaultRule]),
-    ).toEqual([
-      [
-        'Files：调用',
-        '控制 Files 工具里归「调用」的命令。允许调用不代表执行环境可用或操作一定成功。',
-        { pick: 'deny', allowedSet: null },
-      ],
-    ])
+    ).toEqual([['Files：调用', '管 Files 的全部调用。', { pick: 'deny', allowedSet: null }]])
   })
 })
 

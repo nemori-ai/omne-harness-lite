@@ -17,12 +17,12 @@ describe('recognising a pile', () => {
     expect(await world.kind.resolve(pile(), ASKER)).toEqual({
       state: 'found',
       title: 'Mood',
-      describe: '2 items on the canvas',
+      describe: '画布上的 2 页',
     })
     expect(await world.kind.resolve(pile('p2'), ASKER)).toEqual({
       state: 'found',
-      title: 'pile p2',
-      describe: '1 item on the canvas',
+      title: '1 页的一叠',
+      describe: '在画布上',
     })
     expect(await world.kind.availability(pile(), ASKER)).toEqual({ state: 'ready' })
     expect(world.asked).toEqual([

@@ -41,6 +41,7 @@ import {
   refusedText,
   sessionLines,
   STANDING_WORD,
+  unaskedText,
   unreadText,
 } from '../model/words.ts'
 import { drbMember, drbRecord } from '../parts.ts'
@@ -330,7 +331,7 @@ function MemberLine({
       ? `${resolved.title}：${resolved.describe}`
       : resolved.state === 'not-found'
         ? '找不到它，或你看不到它'
-        : `此刻问不到它是什么：${resolved.reason}`
+        : unaskedText(resolved.reason)
   const list = canWork && operations.state === 'supported' ? operations.list : []
   return (
     <FactList aria-label={`成员 ${member.member.role.name}`}>
