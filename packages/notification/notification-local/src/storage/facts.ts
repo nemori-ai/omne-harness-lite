@@ -14,6 +14,7 @@ import {
   type StrategyRecord,
   type SubscriptionKey,
   type WakeCeiling,
+  type PullState,
 } from '@omne-harness/notification-contract'
 import type { NotificationTxn, SendRecord, UnitMembership } from '@omne-harness/notification'
 import type { QueryRows, SqlValue } from '@omne-harness/sql-contract/worker'
@@ -28,6 +29,8 @@ import {
   CEILINGS_TABLE,
   FAILURES_TABLE,
   FOCUS_TABLE,
+  PULLS_TABLE,
+  pullStateSchema,
   strategyFailureRowSchema,
   strategyRecordSchema,
   sendRecordSchema,
@@ -186,6 +189,10 @@ export function failuresOf(port: SqlPort) {
   )
 }
 
+export function pullStatesOf(port: SqlPort): PullState[] {
+  return rows(port, pullStateSchema, `SELECT record FROM ${PULLS_TABLE} ORDER BY source`, [])
+}
+
 type StrategyPart =
   | 'strategy'
   | 'putStrategy'
@@ -195,9 +202,16 @@ type StrategyPart =
   | 'putCeiling'
   | 'strategyFailure'
   | 'putStrategyFailure'
+  | 'putPullState'
 
 function strategyTxn(port: SqlPort): Pick<NotificationTxn, StrategyPart> {
   return {
+    putPullState(state) {
+      port.execute(
+        `INSERT INTO ${PULLS_TABLE} (source, record) VALUES (?, ?) ON CONFLICT(source) DO UPDATE SET record = excluded.record`,
+        [state.source, JSON.stringify(state)],
+      )
+    },
     focus: recipient => focusOf(port, recipient),
     putFocus(recipient, on) {
       const sql = on

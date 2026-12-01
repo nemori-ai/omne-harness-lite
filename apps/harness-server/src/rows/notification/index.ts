@@ -42,6 +42,7 @@ import {
 } from '@omne-harness/runtime-context-cordis-contract/cordis'
 import { instantTextOf, runTimeOf } from '../../entry/time.ts'
 import { tenantScopePrincipalsKey } from '../../entry/tenant-scope-principals.ts'
+import { NOTIFICATION_PRINCIPAL_KEY } from '../../entry/notification-principal.ts'
 import { TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY } from '../../entry/tenant-domain-scanner.ts'
 import { defineRow } from '../../row.ts'
 import {
@@ -55,7 +56,11 @@ import { subscriptionCreators } from './creators.ts'
 import { createTenantBindings, NOTIFICATION_PARTICIPANTS, type Combination } from './binding.ts'
 import { OWNER_POSTS } from './owner-source.ts'
 import { zoneOf } from './zone.ts'
-import { createStandingItemsReader, standingContribution } from './standing.ts'
+import {
+  createStandingItemsReader,
+  pullTroublesContribution,
+  standingContribution,
+} from './standing.ts'
 
 export const notificationConfig = z.strictObject({ policy: notificationPolicySchema })
 
@@ -97,6 +102,7 @@ export const notificationRow = defineRow({
       tenantDomainLookupKey,
       tenantDomainsKey,
       TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY,
+      NOTIFICATION_PRINCIPAL_KEY,
     ],
     sameProviderGroup: null,
   },
@@ -128,6 +134,7 @@ export const notificationRow = defineRow({
           principal: async tenant => ctx.get(tenantScopePrincipalsKey)?.forTenant(tenant) ?? null,
         }),
         zone: zoneOf(ctx),
+        pullPrincipal: ctx.get(NOTIFICATION_PRINCIPAL_KEY),
       },
       clock: { now: nowOf(ctx) },
       timers: runTimeOf(ctx),
@@ -159,8 +166,9 @@ export const notificationRow = defineRow({
       },
     ])
     ctx.inject([runtimeContextTenantBlocksKey, notificationStandingKey], child => {
-      const blocked = child[notificationStandingKey].blocked
+      const { blocked, pullTroubles } = child[notificationStandingKey]
       child[runtimeContextTenantBlocksKey].register(standingContribution(blocked))
+      child[runtimeContextTenantBlocksKey].register(pullTroublesContribution(pullTroubles))
     })
     return {
       async stop() {

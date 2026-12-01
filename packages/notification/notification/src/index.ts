@@ -5,6 +5,7 @@ export * from './store.ts'
 export * from './txn.ts'
 export * from './transactions/accept.ts'
 export * from './transactions/mark.ts'
+export * from './transactions/pull.ts'
 export { createSending, type SendingDependencies } from './sending.ts'
 export { createInbox, type InboxDependencies } from './inbox.ts'
 export * from './transactions/subscribe.ts'
@@ -31,3 +32,9 @@ export {
   readPullAnswer,
   type PullOutcome,
 } from './pulling.ts'
+export {
+  PULL_TIMEOUT_MS,
+  createPullHost,
+  type PullHost,
+  type PullHostDependencies,
+} from './pull-host.ts'

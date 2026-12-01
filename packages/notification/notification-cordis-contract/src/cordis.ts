@@ -456,7 +456,7 @@ export abstract class NotificationChannelsService extends Service {
 }
 export const notificationChannelsKey = NotificationChannelsService.provide
 
-/** What this group publishes about itself: the standing items of its blocked destinations. */
+/** What this group publishes about itself: the standing items of its blocked destinations, and of the sources whose pulls failed. */
 export abstract class NotificationStandingService extends Service {
   static readonly provide = 'notificationStanding'
 
@@ -465,6 +465,7 @@ export abstract class NotificationStandingService extends Service {
   }
 
   abstract readonly blocked: (tenant: TenantId) => Promise<StandingRead>
+  abstract readonly pullTroubles: (tenant: TenantId) => Promise<StandingRead>
 }
 export const notificationStandingKey = NotificationStandingService.provide
 

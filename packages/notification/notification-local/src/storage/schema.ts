@@ -18,6 +18,7 @@ import {
   type Beat,
   type Destination,
   type NotificationRecord,
+  type PullState,
   type StrategyRecord,
   type Subscription,
 } from '@omne-harness/notification-contract'
@@ -45,6 +46,8 @@ export const STRATEGIES_TABLE = 'nt_strategies'
 export const FOCUS_TABLE = 'nt_focus'
 export const CEILINGS_TABLE = 'nt_ceilings'
 export const FAILURES_TABLE = 'nt_strategy_failures'
+export const PULL_MIGRATION = { owner: PARTICIPANT, id: 'notification-4' }
+export const PULLS_TABLE = 'nt_pulls'
 export const ALL_TABLES = [
   ...TABLES,
   MEMBERS_TABLE,
@@ -52,6 +55,7 @@ export const ALL_TABLES = [
   FOCUS_TABLE,
   CEILINGS_TABLE,
   FAILURES_TABLE,
+  PULLS_TABLE,
 ]
 
 export const sendRecordSchema = z.strictObject({
@@ -104,6 +108,14 @@ export const strategyFailureRowSchema = z.strictObject({
   recipient: recipientRefSchema,
   failure: z.strictObject({ kind: z.string(), reason: z.string(), at: instantSchema }),
 })
+
+export const pullStateSchema = z.strictObject({
+  source: sourceNameSchema,
+  cursor: z.string().nullable(),
+  failures: z.number().int().nonnegative(),
+  nextAt: instantSchema.nullable(),
+  downSince: instantSchema.nullable(),
+}) satisfies z.ZodType<PullState>
 
 export const destinationSchema = z.strictObject({
   recipient: recipientRefSchema,
@@ -195,5 +207,6 @@ export const SCRIPTS = [
   'formBeat',
   'remind',
   'recordDelivery',
+  'setPullState',
 ] as const
 export type ScriptName = (typeof SCRIPTS)[number]

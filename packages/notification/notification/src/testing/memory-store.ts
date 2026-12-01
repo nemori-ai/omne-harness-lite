@@ -12,6 +12,7 @@ import {
   type NotificationRef,
   type NotificationSummary,
   type NotificationView,
+  type PullState,
   type RecipientRef,
   type SendIdentity,
   type StrategyRecord,
@@ -32,6 +33,7 @@ import {
 } from '../transactions/deliver.ts'
 import { writeDestination } from '../transactions/destinations.ts'
 import { markNotification, snoozeNotification } from '../transactions/mark.ts'
+import { writePullState } from '../transactions/pull.ts'
 import {
   writeBeat,
   writeCeiling,
@@ -57,6 +59,7 @@ export type TenantFacts = {
   units: Map<string, StoredUnit>
   reminders: Set<string>
   members: Map<string, Member>
+  pulls: Map<string, PullState>
   sequence: number
 }
 
@@ -84,6 +87,7 @@ const emptyFacts = (): TenantFacts => ({
   units: new Map(),
   reminders: new Set(),
   members: new Map(),
+  pulls: new Map(),
   sequence: 0,
 })
 
@@ -207,6 +211,7 @@ export function memoryTxn(facts: TenantFacts): NotificationTxn {
       if (failure === null) facts.failures.delete(recipientKey(recipient))
       else facts.failures.set(recipientKey(recipient), { recipient, failure })
     },
+    putPullState: state => void facts.pulls.set(state.source, state),
     nextSequence: () => ++facts.sequence,
     notification: (recipient, identity) =>
       facts.notifications.get(notificationKey(recipient, identity)) ?? null,
@@ -309,6 +314,21 @@ function summary(facts: TenantFacts, record: NotificationRecord): NotificationSu
   }
 }
 
+type Commit = <T>(tenant: TenantId, script: (txn: NotificationTxn) => T) => Promise<StoreAnswer<T>>
+type Read = <T>(tenant: TenantId, query: (facts: TenantFacts) => T) => StoreRead<T>
+
+function pullFaces(
+  commit: Commit,
+  read: Read,
+): Pick<NotificationStore, 'setPullState' | 'pullStates'> {
+  const bySource = (a: PullState, b: PullState) =>
+    a.source < b.source ? -1 : a.source > b.source ? 1 : 0
+  return {
+    setPullState: (tenant, command) => commit(tenant, txn => writePullState(txn, command)),
+    pullStates: async tenant => read(tenant, facts => [...facts.pulls.values()].sort(bySource)),
+  }
+}
+
 /** A reference repository: each commit runs a script on a copy of the tenant's facts and replaces them on success. */
 export function createMemoryStore(): MemoryStore {
   const tenants = new Map<TenantId, TenantFacts>()
@@ -382,6 +402,7 @@ export function createMemoryStore(): MemoryStore {
     formBeat: (tenant, command) => commit(tenant, txn => formBeatUnit(txn, command)),
     remind: (tenant, command) => commit(tenant, txn => remindStanding(txn, command)),
     recordDelivery: (tenant, command) => commit(tenant, txn => recordDelivery(txn, command)),
+    ...pullFaces(commit, read),
     destinations: async (tenant, recipient) =>
       read(tenant, facts => memoryTxn(facts).destinations(recipient)),
     delivery: async (tenant, now) =>
