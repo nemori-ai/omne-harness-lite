@@ -448,6 +448,144 @@ it('a session that cannot take it is said with the reason, and an answer that is
   expect(screen.queryByText('那个会话下一轮起用它。')).toBeNull()
 })
 
+const HANDOFF_PICKER: DrbSessionPicker = {
+  list: async () => ({
+    kind: 'listed',
+    sessions: [
+      { session: 'session-7', label: '写海报' },
+      { session: 'session-8', label: '回信' },
+    ],
+  }),
+}
+const HANDED = {
+  ...VIEW,
+  recent: [
+    ...VIEW.recent,
+    { seq: 2, at, by: person, what: { kind: 'handoff', to: 'session-8', input: 'req-1' } },
+  ],
+}
+
+async function handing(script: Script, more: Partial<Parameters<typeof DrbPage>[0]> = {}) {
+  const shown = await opened('Spring', script, { sessions: readerOf(HANDOFF_PICKER), ...more })
+  await menu(shown.page.getByRole('button', { name: '更多' }), '请求接手…')
+  return { ...shown, dialog: await screen.findByRole('dialog') }
+}
+
+const words = (text: string) =>
+  fireEvent.change(screen.getByRole('textbox', { name: '要它接手什么' }), {
+    target: { value: text },
+  })
+const sendButton = () => screen.getByRole('button', { name: '请求接手' }) as HTMLButtonElement
+
+it('asks a session picked from those that can take it to take the DRB over, with what to take over; sends only with both', async () => {
+  let handed = false
+  const { fake, page, dialog } = await handing({
+    handoff: () => {
+      handed = true
+      return { outcome: 'succeeded', body: {} }
+    },
+    show: () => ({ outcome: 'succeeded', body: handed ? HANDED : VIEW }),
+  })
+  expect(
+    within(dialog)
+      .getAllByRole('radio')
+      .map(row => row.textContent),
+  ).toEqual(['写海报', '回信'])
+  expect(sendButton().disabled).toBe(true)
+  fireEvent.click(within(dialog).getByRole('radio', { name: '回信' }))
+  expect(sendButton().disabled).toBe(true)
+  words('   ')
+  expect(sendButton().disabled).toBe(true)
+  words('接着把海报的第二稿写完')
+  expect(sendButton().disabled).toBe(false)
+  fireEvent.click(sendButton())
+  await settle()
+  expect(fake.sent.filter(each => each.name === 'handoff').map(each => each.body)).toEqual([
+    {
+      tenant: expect.anything(),
+      drb: SPRING.id,
+      to: 'session-8',
+      request: 'req-1',
+      words: '接着把海报的第二稿写完',
+    },
+  ])
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(page.getByText(/^你请会话「回信」 接手 ·$/)).toBeTruthy()
+})
+
+it('asks again with the same request when it is not known whether it was handed, and a new opening has a new request', async () => {
+  let id = 0
+  const answers = [{ outcome: 'unknown' }, { outcome: 'succeeded', body: {} }]
+  const { fake, dialog } = await handing(
+    { handoff: () => answers.shift()! },
+    { newId: () => `req-${(id += 1)}` },
+  )
+  fireEvent.click(within(dialog).getByRole('radio', { name: '写海报' }))
+  words('回一封信')
+  fireEvent.click(sendButton())
+  await settle()
+  expect(
+    screen.getByText('不知道交没交上：再按「请求接手」用的是同一个请求，不会多交。'),
+  ).toBeTruthy()
+  expect(screen.getByRole('textbox', { name: '要它接手什么' })).toHaveProperty('disabled', true)
+  fireEvent.click(sendButton())
+  await settle()
+  const requests = () =>
+    fake.sent.filter(each => each.name === 'handoff').map(each => each.body.request)
+  expect(requests()).toEqual(['req-1', 'req-1'])
+  expect(screen.queryByRole('dialog')).toBeNull()
+  answers.push({ outcome: 'succeeded', body: {} })
+  await menu(screen.getByRole('button', { name: '更多' }), '请求接手…')
+  const again = await screen.findByRole('dialog')
+  fireEvent.click(within(again).getByRole('radio', { name: '写海报' }))
+  words('再回一封')
+  fireEvent.click(sendButton())
+  await settle()
+  expect(requests()).toEqual(['req-1', 'req-1', expect.not.stringMatching(/^req-1$/)])
+})
+
+it('a session that cannot take it over is said with the reason, and the panel stays open to pick another', async () => {
+  const answers = [
+    { outcome: 'invalid', body: refusal('not-able', '那个会话已归档', '换一个会话') },
+    { outcome: 'denied' },
+  ]
+  const { dialog } = await handing({ handoff: () => answers.shift()! })
+  fireEvent.click(within(dialog).getByRole('radio', { name: '回信' }))
+  words('接着做')
+  for (const text of ['那个会话已归档。下一步：换一个会话', '你没有权限做这件事。']) {
+    fireEvent.click(sendButton())
+    await settle()
+    expect(screen.getByText(text)).toBeTruthy()
+    expect(screen.getByRole('dialog')).toBeTruthy()
+  }
+  expect(screen.getByRole('textbox', { name: '要它接手什么' })).toHaveProperty('disabled', false)
+})
+
+it('has no asking to take over on a released DRB or without the picker, and says so when no session can', async () => {
+  const without = await opened('Spring')
+  fireEvent.pointerDown(without.page.getByRole('button', { name: '更多' }), { button: 0 })
+  const items = () =>
+    within(screen.getByRole('menu'))
+      .getAllByRole('menuitem')
+      .map(item => item.textContent)
+  expect(items()).toEqual(['释放…'])
+  cleanup()
+  const none = await handing(
+    {},
+    { sessions: readerOf({ list: async () => ({ kind: 'listed', sessions: [] }) }) },
+  )
+  expect(within(none.dialog).getByText('没有能接手的会话：先开一个会话再请求。')).toBeTruthy()
+  expect(sendButton().disabled).toBe(true)
+  cleanup()
+  const released = await drawn({}, { sessions: readerOf(HANDOFF_PICKER) })
+  fireEvent.click(released.page.getByRole('button', { name: '已释放的' }))
+  await settle()
+  fireEvent.click(released.page.getByRole('button', { name: /Old/ }))
+  await settle()
+  fireEvent.pointerDown(released.page.getByRole('button', { name: '更多' }), { button: 0 })
+  expect(items()).toEqual(['删除…'])
+})
+
 it('releases after the impact: only the groups it changes, what is unfinished, what stays; on a changed impact shows the new one', async () => {
   let basis = 'basis-1'
   const { fake, page } = await opened('Spring', {
