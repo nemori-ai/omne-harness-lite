@@ -12,7 +12,7 @@ const itemOf = (match: RegExpMatchArray): string => ITEM[match[1] ?? ''] ?? ''
 const REJECTED = '凭据被对方拒绝：在下面「凭据」一行换一个对的，OAuth 的接入点重新连接'
 
 const EXACT: Readonly<Record<string, string>> = {
-  'the endpoint could not be reached': '连不上它的地址',
+  'the endpoint could not be reached': '它的地址打不开',
   'the endpoint requires an authorization this version cannot give':
     '对方要求的授权方式这一版给不了',
   'the credential of the endpoint is not usable': '凭据用不了',
@@ -24,7 +24,7 @@ const EXACT: Readonly<Record<string, string>> = {
   'this call is already in flight': '同一次调用还在进行',
   'the call was cancelled before it was sent': '还没发出就取消了',
   'the endpoint does not offer this action now': '对方现在不提供这个动作',
-  'the actions of the endpoint could not be listed': '动作清单没取全',
+  'the actions of the endpoint could not be listed': '对方没有列出动作',
 }
 
 const PATTERNS: readonly (readonly [RegExp, (match: RegExpMatchArray) => string])[] = [
@@ -40,7 +40,7 @@ const PATTERNS: readonly (readonly [RegExp, (match: RegExpMatchArray) => string]
   [/^the endpoint answered with an error \(code -?\d+\)/u, () => '对方答了错误'],
   [/^the endpoint answered something that could not be read/u, () => '对方答的内容读不懂'],
   [/^the definition of the action changed/u, () => '这个动作的定义变了，重新读一次再调'],
-  [/^the listing of the actions of the endpoint was not complete/u, () => '动作清单没列全'],
+  [/^the listing of the actions of the endpoint was not complete/u, () => '对方只列了一部分'],
 ]
 
 /** The reason in Chinese; one this page does not know is said as such, never shown in English. */

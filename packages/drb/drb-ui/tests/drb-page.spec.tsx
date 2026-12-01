@@ -448,9 +448,14 @@ it('releases after the impact: only the groups it changes, what is unfinished, w
   })
   await menu(page.getByRole('button', { name: '更多' }), '释放…')
   const dialog = await screen.findByRole('dialog')
-  for (const said of ['一个会话', 'session-8', 'call-3', '成员指向的目录与里面的文件'])
+  for (const said of [
+    '在用它的会话一个会话',
+    '订了它的会话一个会话',
+    '1 次经它发出的调用还没有结局',
+    '成员指向的目录与里面的文件',
+  ])
     expect([said, dialog.textContent?.includes(said)]).toEqual([said, true])
-  for (const unsaid of ['打算用它的日程', '没有。', 'session-7'])
+  for (const unsaid of ['打算用它的日程', '没有。', 'session-7', 'session-8', 'call-3'])
     expect([unsaid, dialog.textContent?.includes(unsaid)]).toEqual([unsaid, false])
   basis = 'basis-2'
   fireEvent.click(within(dialog).getByRole('button', { name: '释放' }))

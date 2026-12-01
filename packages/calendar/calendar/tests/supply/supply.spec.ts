@@ -6,6 +6,7 @@ import {
   synthesizeCalendarCandidate,
   validateCalendarCandidate,
   shippedCalendarSupplyPolicies,
+  calendarTitleOf,
 } from '../../src/supply/index.ts'
 
 const material = {
@@ -39,6 +40,13 @@ describe('source facts are carried rather than inferred', () => {
       'jp-legal-holidays',
       'us-federal-holidays',
     ])
+  })
+  it('names every shipped calendar the way a person knows it, and no other', () => {
+    expect(shippedCalendarSupplyPolicies.map(policy => calendarTitleOf(policy.calendarId))).toEqual(
+      ['中国法定节假日', '日本法定节假日', '美国联邦假日'],
+    )
+    expect(calendarTitleOf('kr-holidays')).toBeUndefined()
+    expect(calendarTitleOf('toString')).toBeUndefined()
   })
 })
 

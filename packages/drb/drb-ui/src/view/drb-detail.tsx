@@ -39,7 +39,9 @@ import {
   type MemberNaming,
   type SessionNaming,
   refusedText,
+  sessionLines,
   STANDING_WORD,
+  unreadText,
 } from '../model/words.ts'
 import { drbMember, drbRecord } from '../parts.ts'
 import { ClosePanel, type Closing } from './close-panel.tsx'
@@ -191,10 +193,15 @@ function Reading({
       )}
       <Members view={view} {...props} />
       <PortList id="drb-users" title="谁在用" read={view.users}>
-        {value => value.map(user => say(user.ref))}
+        {value =>
+          sessionLines(
+            value.map(user => user.ref),
+            say,
+          )
+        }
       </PortList>
       <PortList id="drb-subscribers" title="谁订了" read={view.subscribers}>
-        {value => value}
+        {value => sessionLines(value, say)}
       </PortList>
       <Record view={view} say={say} member={member} />
     </>
@@ -221,7 +228,7 @@ function PortList<T>({
   return (
     <Section id={id} title={title}>
       {read.kind === 'unavailable' ? (
-        <InlineNotice tone="caution">{`此刻读不到：${read.reason}`}</InlineNotice>
+        <InlineNotice tone="caution">{unreadText(read.reason)}</InlineNotice>
       ) : (
         <ul>
           {items.map((item, at) => (

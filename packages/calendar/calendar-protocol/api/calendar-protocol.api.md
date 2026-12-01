@@ -22,6 +22,7 @@ export declare const calendarProtocol: {
                         readonly coverageEnd: string | null;
                         readonly coverageStart: string | null;
                         readonly timezone: string;
+                        readonly title?: string;
                         readonly version: string | null;
                     }[];
                 }>;
@@ -43,6 +44,7 @@ export declare const calendarProtocol: {
                     readonly calendar: string;
                     readonly revision: string;
                     readonly timezone: string;
+                    readonly title?: string;
                     readonly version: string | null;
                 }>;
                 readonly unsupported: import("@omne-harness/public-contract").Codec<{
@@ -123,6 +125,7 @@ export declare const calendarProtocol: {
                         readonly date: string | null;
                         readonly kind: "nth";
                     };
+                    readonly title?: string;
                     readonly version: string;
                 }>;
                 readonly invalid: import("@omne-harness/public-contract").Codec<{

@@ -1,5 +1,6 @@
 import {
   type ChannelContribution,
+  type ChannelName,
   type NotificationCatalog,
   type NotificationChangeFeed,
   type NotificationDestinations,
@@ -258,7 +259,18 @@ export async function createNotificationLocalApplication(
       const state = await store.delivery(tenant, clock.now())
       if (state.kind === 'unavailable') return { kind: 'unknown' }
       const { destinations, failures } = state.value
-      return { kind: 'ok', items: [...blockedItems(destinations), ...unavailableItems(failures)] }
+      const label = (name: string) => {
+        const found = channels.lookup(name as ChannelName, tenant)
+        return found.kind === 'registered' ? found.channel.label : undefined
+      }
+      const title = (kind: string) => {
+        const found = strategies?.lookup(kind, tenant)
+        return found?.kind === 'registered' ? found.strategy.title : undefined
+      }
+      return {
+        kind: 'ok',
+        items: [...blockedItems(destinations, label), ...unavailableItems(failures, title)],
+      }
     },
     scan,
     close() {
