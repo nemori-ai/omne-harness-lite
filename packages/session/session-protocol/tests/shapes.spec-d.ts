@@ -426,5 +426,10 @@ test('background-call names one Tool call and answers requested or background', 
       } | null
       readonly lastLine: string | null
     }[]
+    readonly settled?: readonly {
+      readonly id: string
+      readonly producer: ToolCall
+      readonly settlement: 'delivered' | 'withdrawn' | 'kept'
+    }[]
   }>()
 })

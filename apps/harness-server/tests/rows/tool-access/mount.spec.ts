@@ -1,5 +1,7 @@
 import { writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { revisionOf } from '@omne-harness/public-contract'
+import { sessionProtocol } from '@omne-harness/session-protocol'
 import { describe, expect, it } from 'vitest'
 import { rowDeclarationOf } from '../../../src/row.ts'
 import { sessionCallControlRow } from '../../../src/rows/session-call-control/index.ts'
@@ -27,6 +29,7 @@ async function post(
   path: string,
   body: unknown,
   proof?: string,
+  revision?: number,
 ): Promise<Reply> {
   const response = await fetch(`http://127.0.0.1:${String(tree.port)}${path}`, {
     method: 'POST',
@@ -34,6 +37,7 @@ async function post(
       'content-type': 'application/json',
       authorization: `Bearer ${proof ?? savedLoginProof(tree.home)}`,
       'omne-message-id': `m-${Math.random().toString(36).slice(2)}`,
+      ...(revision === undefined ? {} : { 'omne-contract-revision': String(revision) }),
     },
     body: JSON.stringify(body),
   })
@@ -144,11 +148,79 @@ describe('tool-access and session-call-control rows', () => {
           )
           const reminder = entries.find(callReminder)
           expect(JSON.stringify(reminder?.payload)).toContain('bg-done')
-          const after = await post(tree, '/api/session/v1/list-background-calls', {
+          const after = await post(
+            tree,
+            '/api/session/v1/list-background-calls',
+            { tenant, session },
+            undefined,
+            revisionOf(sessionProtocol),
+          )
+          expect(after.json).toEqual({
+            outcome: 'succeeded',
+            body: { calls: [], settled: [{ id: 'b1', producer, settlement: 'delivered' }] },
+          })
+        },
+      )
+      expect(exitCode).toBe(0)
+    },
+  )
+
+  it(
+    'a call archiving withdrew from the background reads as withdrawn, after unarchiving too (#1880)',
+    { tags: ['slow'], timeout: 240_000 },
+    async () => {
+      const script = toolCallsThenText(body =>
+        body.includes('start: background wait')
+          ? [{ id: 'call_bg', tool: 'Shell', arguments: WAIT }]
+          : [],
+      )
+      const exitCode = await onReleaseTree(
+        { script, permission: 'bypass-permissions' },
+        async tree => {
+          const tenant = savedTenant(tree.home)
+          const session = await tree.startSession('start: background wait')
+          const list = () =>
+            post(
+              tree,
+              '/api/session/v1/list-background-calls',
+              { tenant, session },
+              undefined,
+              revisionOf(sessionProtocol),
+            )
+          const listed = await pollUntil(
+            'the call to go to the background',
+            list,
+            reply => (reply.json.body as { calls?: unknown[] } | undefined)?.calls?.length === 1,
+          )
+          const producer = (listed.json.body as { calls: { producer: { call: string } }[] })
+            .calls[0]?.producer
+          if (producer === undefined) throw new Error('no background call listed')
+          const archived = await post(tree, '/api/session/v1/archive-session', {
             tenant,
             session,
+            controlId: 'archive-1',
           })
-          expect(after.json).toEqual({ outcome: 'succeeded', body: { calls: [] } })
+          expect(archived.json.outcome).toBe('succeeded')
+          await pollUntil(
+            'the withdrawn call to settle',
+            list,
+            reply =>
+              ((reply.json.body as { settled?: unknown[] } | undefined)?.settled ?? []).length ===
+              1,
+          )
+          const unarchived = await post(tree, '/api/session/v1/unarchive-session', {
+            tenant,
+            session,
+            controlId: 'unarchive-1',
+          })
+          expect(unarchived.json.outcome).toBe('succeeded')
+          expect(await list()).toEqual({
+            status: 200,
+            json: {
+              outcome: 'succeeded',
+              body: { calls: [], settled: [{ id: 'b1', producer, settlement: 'withdrawn' }] },
+            },
+          })
         },
       )
       expect(exitCode).toBe(0)

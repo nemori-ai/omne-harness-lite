@@ -3,6 +3,7 @@ import { fail, succeed } from '@omne-harness/operation-result'
 import {
   backgroundCallView,
   judgeWaiting,
+  settledBackgroundCalls,
   shortCallId,
   type MutationName,
   type SessionAccess,
@@ -116,6 +117,18 @@ async function readBackgroundCallsOf<P>(
   return succeed(views)
 }
 
+// Settled calls answer from the log alone; reading them is reading the session's background calls.
+function readSettledBackgroundCallsOf<P>(
+  reads: Reads<P>,
+  caller: SessionCallerClass,
+  value: SessionAccess<P>,
+) {
+  return reads.session(caller, 'readBackgroundCalls', value, async view => {
+    const snapshot = await readSnapshot(view, accessOf(value), 'readBackgroundCalls')
+    return 'failure' in snapshot ? snapshot : succeed(settledBackgroundCalls(snapshot.ok))
+  })
+}
+
 function resolveBackgroundCallOf<P>(
   reads: Reads<P>,
   caller: SessionCallerClass,
@@ -146,6 +159,8 @@ function snapshotReads<P>(
       readInputFateOf(reads, caller, value),
     readBackgroundCalls: (value: SessionAccess<P>) =>
       readBackgroundCallsOf(reads, caller, value, states),
+    readSettledBackgroundCalls: (value: SessionAccess<P>) =>
+      readSettledBackgroundCallsOf(reads, caller, value),
     resolveBackgroundCall: (value: SessionAccess<P> & Readonly<{ id: string }>) =>
       resolveBackgroundCallOf(reads, caller, value),
     readCurrentScope: (value: SessionAccess<P>) =>

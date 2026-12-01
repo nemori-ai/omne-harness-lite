@@ -75,11 +75,12 @@ export const SESSION_INTERPRETER: Adoption = Object.freeze({
 })
 
 // Releases whose revision 5 logs this interpreter reads as they are: the first two wrote selections without a
-// reasoning effort, the third wrote no DRB as a selected resource.
+// reasoning effort, the third wrote no DRB as a selected resource, the fourth only lacked the settled-call read.
 const READABLE_BEFORE: readonly Adoption[] = [
   'sha256:5f2509c9e01e5e248f8ea47eca236bdeec25981cd6b62e89c4e166175743f196',
   'sha256:ebca6f5b3f2831d77efc80b3e91bf8f66d01a76297c0d82341441dcb048909db',
   'sha256:46c57d0bda8e58aa139fea36f567ad9fe59ae6a4b78a2549df86555556979613',
+  'sha256:0676ceb4ddf0ed7fef481413f01085c1c3c0908f3c6a3b3ec6f2d23e7ccb2a4f',
 ].map(digest => ({
   owner: '@omne-harness/session-contract',
   name: 'session-log',

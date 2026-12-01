@@ -1,4 +1,8 @@
-import type { BackgroundCallResolution, BackgroundCallView } from './background-calls.ts'
+import type {
+  BackgroundCallResolution,
+  BackgroundCallView,
+  SettledBackgroundCallView,
+} from './background-calls.ts'
 import type { ArchiveCollapse } from './call-control.ts'
 import type { ContextScopeBinding } from './values.ts'
 import type { RelationToReference } from './directory-relation.ts'
@@ -156,6 +160,8 @@ export interface SessionWork<P> {
   readWaiting(input: SessionAccess<P>): Reply<SessionWaiting | null>
   /** The calls of the session in the background, each with its state asked of Tool now. */
   readBackgroundCalls(input: SessionAccess<P>): Reply<readonly BackgroundCallView[]>
+  /** The calls of the session that settled after going to the background, by short number. */
+  readSettledBackgroundCalls(input: SessionAccess<P>): Reply<readonly SettledBackgroundCallView[]>
   /** A short number of this session; another session's, or none, answers not-found alike. */
   resolveBackgroundCall(
     input: SessionAccess<P> & Readonly<{ id: string }>,

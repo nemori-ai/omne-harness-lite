@@ -5,11 +5,12 @@
     "3": "sha256:98eed5eb7f6b2d57026643083ad51dec7311968faceea71ab03e8b4de143905a",
     "4": "sha256:a1923f6d738f19e27907812fcedd073c25428d0d845080c7cfacbe03b4288ff2",
     "5": "sha256:8f606953f7a02be45c5a9e0bc9ac1363f51b34914fd13b4dcb45c1dba8e68892",
-    "6": "sha256:616e693488003b8309c23634229dab5bb6b94efe8420fa4a54d5e8a24ed6f455"
+    "6": "sha256:616e693488003b8309c23634229dab5bb6b94efe8420fa4a54d5e8a24ed6f455",
+    "7": "sha256:db7e322725ba254d659cd44ca0cd06ae1f085b263f3ae9557ae6e8ce680d6146"
   },
   "major": 1,
   "name": "session",
-  "revision": 6,
+  "revision": 7,
   "rules": {
     "observations": {
       "observe-session": {
@@ -1548,6 +1549,53 @@
                   },
                   "kind": "array"
                 }
+              },
+              "settled": {
+                "optional": true,
+                "rule": {
+                  "item": {
+                    "fields": {
+                      "id": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      },
+                      "producer": {
+                        "rule": {
+                          "fields": {
+                            "call": {
+                              "rule": {
+                                "kind": "text"
+                              }
+                            },
+                            "kind": {
+                              "rule": {
+                                "kind": "literal",
+                                "values": [
+                                  "tool"
+                                ]
+                              }
+                            }
+                          },
+                          "kind": "object"
+                        }
+                      },
+                      "settlement": {
+                        "rule": {
+                          "kind": "literal",
+                          "values": [
+                            "delivered",
+                            "withdrawn",
+                            "kept"
+                          ]
+                        }
+                      }
+                    },
+                    "kind": "object"
+                  },
+                  "kind": "array"
+                },
+                "since": 7
               }
             },
             "kind": "object"

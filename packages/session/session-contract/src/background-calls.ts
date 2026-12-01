@@ -63,6 +63,15 @@ export type BackgroundCallView = Readonly<{
   lastLine: string | null
 }>
 
+/** What became of a settled call's result by the session log: handed on, withdrawn by archiving, or only kept. */
+export type BackgroundCallSettlement = 'delivered' | 'withdrawn' | 'kept'
+
+export type SettledBackgroundCallView = Readonly<{
+  id: string
+  producer: ToolProducer
+  settlement: BackgroundCallSettlement
+}>
+
 export function shortCallId(ordinal: number): string {
   return `b${ordinal}`
 }

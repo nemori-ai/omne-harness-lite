@@ -28,6 +28,7 @@
 - `BackgroundCallLabel` · 包 `@omne-harness/session-contract`
 - `BackgroundCallRecord` · 包 `@omne-harness/session-contract`
 - `BackgroundCallResolution` · 包 `@omne-harness/session-contract`
+- `BackgroundCallSettlement` · 包 `@omne-harness/session-contract`
 - `BackgroundCallSource` · 包 `@omne-harness/session-contract`
 - `BackgroundCallState` · 包 `@omne-harness/session-contract`
 - `BackgroundCallStatus` · 包 `@omne-harness/session-contract`
@@ -324,6 +325,7 @@
 - `SessionWork` · 包 `@omne-harness/session-contract`
 - `SessionWorkEntryIndex` · 包 `@omne-harness/session-contract`
 - `SessionWorkPrincipals` · 包 `@omne-harness/session-contract`
+- `SettledBackgroundCallView` · 包 `@omne-harness/session-contract`
 - `SettledCallLookup` · 包 `@omne-harness/session-contract`
 - `SourceAdmission` · 包 `@omne-harness/session-contract`
 - `SourceRefusal` · 包 `@omne-harness/session-contract`
@@ -470,6 +472,7 @@
 - `sessionInputBytes` · 包 `@omne-harness/session-contract`
 - `sessionIntakeLimits` · 包 `@omne-harness/session-contract`
 - `sessionModesBlock` · 包 `@omne-harness/session-contract`
+- `settledBackgroundCalls` · 包 `@omne-harness/session-contract`
 - `shortCallId` · 包 `@omne-harness/session-contract`
 - `sourceRequestIdentities` · 包 `@omne-harness/session-contract`
 - `standingOf` · 包 `@omne-harness/session-contract`

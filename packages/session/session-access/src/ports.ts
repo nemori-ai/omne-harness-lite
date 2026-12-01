@@ -121,6 +121,7 @@ export type SessionAccessFaces = Readonly<{
     | 'readInputFate'
     | 'control'
     | 'readBackgroundCalls'
+    | 'readSettledBackgroundCalls'
     | 'readModelSelection'
   >
   history: Pick<SessionHistory<Principal>, 'begin' | 'next'>

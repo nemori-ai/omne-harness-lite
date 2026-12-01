@@ -54,6 +54,9 @@ export async function listBackgroundCalls(
   const result = await readCall(() => faces.work.readBackgroundCalls(access))
   if (result === 'basis-unavailable') return UNAVAILABLE
   if ('failure' in result) return refused('list-background-calls', result.failure)
+  const ended = await readCall(() => faces.work.readSettledBackgroundCalls(access))
+  if (ended === 'basis-unavailable') return UNAVAILABLE
+  if ('failure' in ended) return refused('list-background-calls', ended.failure)
   const calls = result.ok.map(({ id, producer, label, source, status, stop, lastLine }) => ({
     id,
     producer,
@@ -63,5 +66,6 @@ export async function listBackgroundCalls(
     stop,
     lastLine,
   }))
-  return { outcome: 'succeeded', body: { calls } }
+  const settled = ended.ok.map(({ id, producer, settlement }) => ({ id, producer, settlement }))
+  return { outcome: 'succeeded', body: { calls, settled } }
 }

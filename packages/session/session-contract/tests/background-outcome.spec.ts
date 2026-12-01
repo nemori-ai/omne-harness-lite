@@ -27,6 +27,7 @@ import {
   BACKGROUND_OUTCOME_EVIDENCE_OWNER,
   backgroundInputId,
   judgeBackgroundOutcome,
+  settledBackgroundCalls,
 } from '../src/background-outcome.ts'
 import { decodeEntry, encodeEntry, type SessionEntry } from '../src/entries.ts'
 import { settledControls } from '../src/call-control.ts'
@@ -979,5 +980,53 @@ describe('the backgrounded calls of a session and a background control', () => {
     expect(answer.progress).toMatchObject({ state: 'reconciled', pending: [] })
     expect(controlRoutes(await c.s.read(), answer.progress)).toEqual({ agent: false, direct: [] })
     expect(succeeded(await backgroundOf(c, 'bg'), 'recall').progress).toEqual(answer.progress)
+  })
+})
+
+describe('what became of a backgrounded call once it settled (#1880)', () => {
+  const control = async (c: Scene, name: string, kind: 'archive' | 'unarchive') =>
+    succeeded(
+      await c.s.commit({
+        kind: 'control',
+        input: { ...c.s.base, operation: operationId(name), intent: { kind } },
+      }),
+      name,
+    )
+  async function placed() {
+    const c = await bound()
+    succeeded(await commitEntries(c, observation(c, 'p', 0, [[backgrounded]])), 'placeholder')
+    expect(settledBackgroundCalls(await c.s.read())).toEqual([])
+    return c
+  }
+
+  it('an outcome handed on as an input settled the call as delivered', async () => {
+    const c = await placed()
+    succeeded(await commitEntries(c, observation(c, 'r', 1, [[execution, outcome()]])), 'outcome')
+    expect(settledBackgroundCalls(await c.s.read())).toEqual([
+      { id: 'b1', producer, settlement: 'delivered' },
+    ])
+  })
+
+  it('an outcome kept under an archive stays withdrawn after the session is unarchived', async () => {
+    const c = await placed()
+    await control(c, 'archive', 'archive')
+    succeeded(await commitEntries(c, observation(c, 'r', 1, [[execution, outcome()]])), 'outcome')
+    await control(c, 'unarchive', 'unarchive')
+    const snapshot = await c.s.read()
+    expect(snapshot.lifecycle).not.toBe('archived')
+    expect(settledBackgroundCalls(snapshot)).toEqual([
+      { id: 'b1', producer, settlement: 'withdrawn' },
+    ])
+  })
+
+  it('an outcome kept in a frozen session is only kept: the log does not tell archiving from freezing there', async () => {
+    const c = await placed()
+    const snapshot = await c.s.read()
+    const kept = {
+      ...snapshot,
+      frozen: evidence('frozen'),
+      backgroundCalls: snapshot.backgroundCalls!.map(item => ({ ...item, settled: 'kept' })),
+    } as unknown as WorkSnapshot
+    expect(settledBackgroundCalls(kept)).toEqual([{ id: 'b1', producer, settlement: 'kept' }])
   })
 })

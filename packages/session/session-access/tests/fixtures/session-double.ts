@@ -19,6 +19,7 @@ import type {
   SessionWaiting,
   WaitingCall,
   SessionWork,
+  SettledBackgroundCallView,
 } from '@omne-harness/session-contract'
 import { evidence } from '@omne-harness/session-contract/testing'
 import type { Principal } from '@omne-harness/access-cordis-contract'
@@ -47,6 +48,7 @@ type FaceMethod =
   | 'readInputFate'
   | 'control'
   | 'readBackgroundCalls'
+  | 'readSettledBackgroundCalls'
   | 'readModelSelection'
 
 export type SessionDoubleRecord = Readonly<{
@@ -81,6 +83,7 @@ export type SessionDoubleControls = Readonly<{
   answerControlWith(answer: ControlAnswer | undefined): void
   settleBackgroundAt(state: 'propagating' | 'reconciled'): void
   listBackground(calls: readonly Readonly<{ kind: 'tool'; call: string }>[]): void
+  listSettled(calls: readonly SettledBackgroundCallView[]): void
   loseAnswers(count: number): void
   restore(): void
   addRun(session: SessionId, run: string): void
@@ -133,6 +136,7 @@ export function createSessionDouble(options: SessionDoubleOptions): SessionDoubl
   let controlAnswer: ControlAnswer | undefined
   let backgroundState: 'propagating' | 'reconciled' = 'propagating'
   let backgroundList: readonly Readonly<{ kind: 'tool'; call: string }>[] = []
+  let settledList: readonly SettledBackgroundCallView[] = []
   const failures: SessionFailure[] = []
   let waitingAnswer: SessionWaiting | null = null
 
@@ -286,6 +290,7 @@ export function createSessionDouble(options: SessionDoubleOptions): SessionDoubl
     | 'readInputFate'
     | 'control'
     | 'readBackgroundCalls'
+    | 'readSettledBackgroundCalls'
     | 'readModelSelection'
   > = {
     async readModelSelection(input) {
@@ -334,6 +339,14 @@ export function createSessionDouble(options: SessionDoubleOptions): SessionDoubl
           lastLine: null,
         })),
       )
+    },
+    async readSettledBackgroundCalls(input) {
+      record('readSettledBackgroundCalls', input, {})
+      if (accessDenied(input)) return fail({ kind: 'denied', action: 'readBackgroundCalls' })
+      if (existing(input) === undefined)
+        return fail({ kind: 'denied', action: 'readBackgroundCalls' })
+      if (forcedFailure !== undefined) return fail(forcedFailure)
+      return succeed(settledList)
     },
     async readWaiting(input) {
       record('readWaiting', input, {})
@@ -521,6 +534,9 @@ export function createSessionDouble(options: SessionDoubleOptions): SessionDoubl
       },
       listBackground: (list: readonly Readonly<{ kind: 'tool'; call: string }>[]) => {
         backgroundList = list
+      },
+      listSettled: (list: readonly SettledBackgroundCallView[]) => {
+        settledList = list
       },
       loseAnswers: (count: number) => {
         lostAnswers = count

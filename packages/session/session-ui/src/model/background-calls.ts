@@ -5,11 +5,11 @@ import { refused, TENANT_UNREAD } from './notices.ts'
 import { notSent } from './session-driver.ts'
 
 type Client = Pick<ClientOf<SessionProtocol>, 'list-background-calls' | 'stop-call'>
-type Listed = Extract<
+type Answered = Extract<
   Awaited<ReturnType<Client['list-background-calls']>>,
   { outcome: 'succeeded' }
->['body']['calls'][number]
-export type BackgroundCallItem = Listed
+>['body']
+export type BackgroundCallItem = Answered['calls'][number]
 
 /** What the pane shows: the list as Session answered it last, or why it could not be read. */
 export type BackgroundCallsView =
@@ -27,7 +27,23 @@ const STOP_SAID: Readonly<Record<string, string>> = {
   unavailable: '连不上服务，停止没有发出去。',
 }
 
-type Entry = { view: BackgroundCallsView; listeners: Set<() => void>; timer: number | null }
+type Entry = {
+  view: BackgroundCallsView
+  withdrawn: ReadonlySet<string>
+  listeners: Set<() => void>
+  timer: number | null
+}
+
+const NONE: ReadonlySet<string> = new Set()
+
+// The calls whose result archiving withdrew; the same set while the answer names the same calls.
+function withdrawnOf(answer: Answered, before: ReadonlySet<string>): ReadonlySet<string> {
+  const calls = (answer.settled ?? []).flatMap(item =>
+    item.settlement === 'withdrawn' ? [item.producer.call] : [],
+  )
+  const same = calls.length === before.size && calls.every(call => before.has(call))
+  return same ? before : new Set(calls)
+}
 
 // One poll per session while anything shows it; Session is the authority, this keeps a projection.
 export class BackgroundCallsStore {
@@ -44,10 +60,16 @@ export class BackgroundCallsStore {
     return this.entries.get(`${tenant}\u0000${session}`)?.view ?? { kind: 'unread' }
   }
 
+  /** The calls of the session whose result archiving withdrew, by call reference, as last read. */
+  withdrawn(tenant: string, session: string): ReadonlySet<string> {
+    return this.entries.get(`${tenant}\u0000${session}`)?.withdrawn ?? NONE
+  }
+
   subscribe(tenant: string, session: string, listener: () => void): () => void {
     const key = `${tenant}\u0000${session}`
     const entry = this.entries.get(key) ?? {
       view: { kind: 'unread' },
+      withdrawn: NONE,
       listeners: new Set(),
       timer: null,
     }
@@ -77,6 +99,7 @@ export class BackgroundCallsStore {
       answer.outcome === 'succeeded'
         ? { kind: 'listed', calls: answer.body.calls }
         : { kind: 'unreadable', reason: answer.outcome }
+    if (answer.outcome === 'succeeded') entry.withdrawn = withdrawnOf(answer.body, entry.withdrawn)
     for (const listener of entry.listeners) listener()
   }
 

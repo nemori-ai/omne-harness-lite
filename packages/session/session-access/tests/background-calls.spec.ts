@@ -111,7 +111,10 @@ describe('list-background-calls', () => {
   it('answers the backgrounded calls of the session by their references', async () => {
     const world = createWorld()
     const session = await created(world)
-    expect(await list(world, session)).toEqual({ outcome: 'succeeded', body: { calls: [] } })
+    expect(await list(world, session)).toEqual({
+      outcome: 'succeeded',
+      body: { calls: [], settled: [] },
+    })
     world.session.controls.listBackground([producer, { kind: 'tool', call: 'call-10' }])
     expect(await list(world, session)).toEqual({
       outcome: 'succeeded',
@@ -125,8 +128,25 @@ describe('list-background-calls', () => {
             stop: { initiator: 'user', reason: 'not needed', progress: 'accepted' },
           }),
         ],
+        settled: [],
       },
     })
+  })
+
+  it('answers the calls that settled after going to the background with what became of them', async () => {
+    const world = createWorld()
+    const session = await created(world)
+    const settled = [
+      { id: 'b1', producer, settlement: 'withdrawn' },
+      { id: 'b2', producer: { kind: 'tool', call: 'call-10' }, settlement: 'delivered' },
+    ] as const
+    world.session.controls.listSettled(settled)
+    expect(await list(world, session)).toEqual({
+      outcome: 'succeeded',
+      body: { calls: [], settled },
+    })
+    world.session.controls.throwOn('readSettledBackgroundCalls', new Error('boom'))
+    expect(await list(world, session)).toEqual({ outcome: 'basis-unavailable' })
   })
 
   it('a Session failure is invalid or basis-unavailable; a throw is basis-unavailable, never unknown', async () => {

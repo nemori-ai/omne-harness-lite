@@ -267,6 +267,13 @@ function settleClosed(entries: readonly HistoryEntry[], closed: readonly Closed[
     if (cancelled.has(revision)) result.outcome = 'cancelled'
 }
 
+// A call archiving withdrew from the background was cancelled for this conversation: its placeholder says so.
+function settleWithdrawn(walk: Walk, withdrawn: ReadonlySet<string>): void {
+  for (const [callId, result] of walk.results)
+    if (result.outcome === 'background' && withdrawn.has(callId))
+      (result as { outcome: CallOutcome }).outcome = 'cancelled'
+}
+
 function walkOf(entries: readonly HistoryEntry[]): Walk {
   const walk: Walk = {
     results: new Map(),
@@ -465,8 +472,10 @@ function keptItem(walk: Walk, kept: Kept): Item {
 function walked(
   entries: readonly HistoryEntry[],
   kept: readonly Kept[] = [],
+  withdrawn: ReadonlySet<string> = new Set(),
 ): Readonly<{ walk: Walk; items: Item[] }> {
   const walk = walkOf(entries)
+  settleWithdrawn(walk, withdrawn)
   const items: Item[] = []
   let left = kept
   for (const entry of entries) {
@@ -490,8 +499,13 @@ export function inLine(entries: readonly HistoryEntry[]): (position: string) => 
   }
 }
 
-export function conversationItems(content: Content, runActive: boolean): readonly Item[] {
-  const { walk, items } = walked(content.entries, content.kept)
+/** `withdrawn` names the calls whose result archiving withdrew from the background, as Session answers them. */
+export function conversationItems(
+  content: Content,
+  runActive: boolean,
+  withdrawn?: ReadonlySet<string>,
+): readonly Item[] {
+  const { walk, items } = walked(content.entries, content.kept, withdrawn)
   if (content.live !== null)
     items.push({
       kind: 'message',

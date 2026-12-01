@@ -506,6 +506,7 @@ const apply = (
                   )
                 }
                 waitingCalls={waitingCalls}
+                withdrawnCalls={background}
                 archived={standing}
                 {...placesOf(shell)}
                 drafts={drafts}

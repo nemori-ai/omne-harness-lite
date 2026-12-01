@@ -199,6 +199,35 @@ describe('a call in 后台 is one process row (C26)', () => {
   })
 })
 
+describe('the calls archiving withdrew (#1880)', () => {
+  it('are the settled calls Session answers as withdrawn, the same set while the answer does not change', async () => {
+    const ref = (id: string) => ({ kind: 'tool', call: `ref-${id}` }) as const
+    let settled: unknown = [
+      { id: 'b1', producer: ref('b1'), settlement: 'withdrawn' },
+      { id: 'b2', producer: ref('b2'), settlement: 'delivered' },
+    ]
+    const client = {
+      'list-background-calls': async () => ({
+        outcome: 'succeeded',
+        body: settled === undefined ? { calls: [] } : { calls: [], settled },
+      }),
+      'stop-call': async () => ({ outcome: 'succeeded' }),
+    }
+    const store = new BackgroundCallsStore(client as never, 60_000)
+    expect([...store.withdrawn(TENANT, 'ses_a')]).toEqual([])
+    const off = store.subscribe(TENANT, 'ses_a', () => {})
+    await store.refresh(TENANT, 'ses_a')
+    const first = store.withdrawn(TENANT, 'ses_a')
+    expect([...first]).toEqual(['ref-b1'])
+    await store.refresh(TENANT, 'ses_a')
+    expect(store.withdrawn(TENANT, 'ses_a')).toBe(first)
+    settled = undefined
+    await store.refresh(TENANT, 'ses_a')
+    expect([...store.withdrawn(TENANT, 'ses_a')]).toEqual([])
+    off()
+  })
+})
+
 describe('what a stop that did not land says (C26)', () => {
   it('in words: a refusal gives its reason, a result nobody knows is said as such, no outcome code', async () => {
     const said: (string | null)[] = []

@@ -69,8 +69,15 @@ const backgroundCall = object({
   },
   lastLine: { rule: nullable(anyText) },
 })
+// A call that settled after going to the background: what became of its result by the session log.
+const settledCall = object({
+  id: { rule: text },
+  producer: { rule: toolCall },
+  settlement: { rule: literal('delivered', 'withdrawn', 'kept') },
+})
 const backgroundCalls = object({
   calls: { rule: { kind: 'array', item: backgroundCall } },
+  settled: { rule: { kind: 'array', item: settledCall }, optional: true, since: 7 },
 })
 const terminalSource = object({
   owner: { rule: text },

@@ -98,6 +98,11 @@ type WaitingCalls = Readonly<{
   count: (tenant: string, session: string) => number
 }>
 
+type WithdrawnCalls = Readonly<{
+  subscribe: (tenant: string, session: string, listener: () => void) => () => void
+  withdrawn: (tenant: string, session: string) => ReadonlySet<string>
+}>
+
 export type ConversationPageProps = Readonly<{
   workspaces: SessionWorkspaces
   scope: string | undefined
@@ -125,6 +130,8 @@ export type ConversationPageProps = Readonly<{
   queue?: (session: string, revision: string | null) => ReactNode
   /** While calls wait for a person, the composer says that what is sent now waits in line. */
   waitingCalls?: WaitingCalls
+  /** The calls whose result archiving withdrew from the background: their line says they were cancelled. */
+  withdrawnCalls?: WithdrawnCalls
   archived?: ArchivedStanding
   webPreview?: (props: WebPreviewProps) => ReactNode
 }>
@@ -148,6 +155,7 @@ export function ConversationPage({
   work = () => null,
   queue = () => null,
   waitingCalls,
+  withdrawnCalls,
   archived,
   webPreview,
 }: ConversationPageProps) {
@@ -185,6 +193,7 @@ export function ConversationPage({
           work={work}
           queue={queue}
           waitingCalls={waitingCalls}
+          withdrawnCalls={withdrawnCalls}
           archived={archived}
           webPreview={webPreview}
         />
@@ -218,6 +227,7 @@ type Parts = Readonly<{
   ) => ReactNode
   queue: (session: string, revision: string | null) => ReactNode
   waitingCalls: WaitingCalls | undefined
+  withdrawnCalls: WithdrawnCalls | undefined
   archived: ArchivedStanding | undefined
   webPreview: ((props: WebPreviewProps) => ReactNode) | undefined
 }>
@@ -573,9 +583,11 @@ function OpenSession({
   work,
   queue,
   waitingCalls,
+  withdrawnCalls,
   archived,
 }: Parts & { readonly state: Open; readonly claim: boolean; readonly driver: SessionDriver }) {
   const waiting = useWaitingCalls(waitingCalls, scope, state.session)
+  const withdrawn = useWithdrawnCalls(withdrawnCalls, scope, state.session)
   const shut = useArchived(archived, scope, state.session, driver)
   const [restored, setRestored] = useState(false)
   const preview = useContext(PreviewContext)
@@ -619,6 +631,7 @@ function OpenSession({
             epoch={state.session}
             content={state.content}
             runActive={underWay(state.run)}
+            withdrawn={withdrawn}
             inputs={state.inputs}
             waiting={state.waiting}
             driver={driver}
@@ -725,6 +738,25 @@ function useWaitingCalls(
   )
 }
 
+const NONE_WITHDRAWN: ReadonlySet<string> = new Set()
+
+function useWithdrawnCalls(
+  calls: WithdrawnCalls | undefined,
+  tenant: string | undefined,
+  session: string,
+): ReadonlySet<string> {
+  const subscribe = useCallback(
+    (listener: () => void) =>
+      calls === undefined || tenant === undefined
+        ? NOTHING_TO_STOP
+        : calls.subscribe(tenant, session, listener),
+    [calls, tenant, session],
+  )
+  return useSyncExternalStore(subscribe, () =>
+    calls === undefined || tenant === undefined ? NONE_WITHDRAWN : calls.withdrawn(tenant, session),
+  )
+}
+
 const WAITING_HOLD_MS = 1000
 
 const waitsUnread = (waiting: Waiting | null): boolean =>
@@ -775,6 +807,7 @@ function Conversation({
   epoch,
   content,
   runActive,
+  withdrawn,
   inputs,
   waiting,
   driver,
@@ -785,6 +818,7 @@ function Conversation({
   readonly epoch: string
   readonly content: Open['content']
   readonly runActive: boolean
+  readonly withdrawn?: ReadonlySet<string>
   readonly inputs: readonly PendingInput[]
   readonly waiting: Waiting | null
   readonly driver: SessionDriver
@@ -799,9 +833,10 @@ function Conversation({
         conversationItems(
           { ...EMPTY_CONTENT, entries: content.entries, kept: content.kept },
           runActive,
+          withdrawn,
         ).filter(item => weights.get(item.key) !== 'unspoken'),
       ),
-    [content.entries, content.kept, runActive, weights],
+    [content.entries, content.kept, runActive, withdrawn, weights],
   )
   const live = useMemo(
     () =>

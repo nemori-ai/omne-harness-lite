@@ -384,6 +384,7 @@ export {
 export {
   backgroundInputId,
   judgeBackgroundOutcome,
+  settledBackgroundCalls,
   type BackgroundOutcomeJudgment,
 } from './background-outcome.ts'
 export type { SessionIntakeLimits } from './intake.ts'
@@ -448,7 +449,9 @@ export type {
   BackgroundCallState,
   BackgroundCallStatus,
   BackgroundCallStop,
+  BackgroundCallSettlement,
   BackgroundCallView,
+  SettledBackgroundCallView,
   StopInitiator,
   StopView,
 } from './background-calls.ts'

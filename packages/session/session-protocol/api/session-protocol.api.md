@@ -990,6 +990,14 @@ export declare const sessionProtocol: {
                             readonly reason: string | null;
                         } | null;
                     }[];
+                    readonly settled?: readonly {
+                        readonly id: string;
+                        readonly producer: {
+                            readonly call: string;
+                            readonly kind: "tool";
+                        };
+                        readonly settlement: "delivered" | "kept" | "withdrawn";
+                    }[];
                 }>;
                 readonly invalid: import("@omne-harness/public-contract").Codec<{}>;
                 readonly "basis-unavailable": true;

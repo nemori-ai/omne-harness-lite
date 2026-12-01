@@ -72,6 +72,7 @@ const UNIMPLEMENTED_WORK = {
   readCall: unimplemented,
   readWaiting: unimplemented,
   readBackgroundCalls: unimplemented,
+  readSettledBackgroundCalls: unimplemented,
   resolveBackgroundCall: unimplemented,
   readInput: unimplemented,
   readPending: unimplemented,

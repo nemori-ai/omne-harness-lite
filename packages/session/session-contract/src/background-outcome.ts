@@ -1,5 +1,11 @@
 import type { Message } from '@omne-harness/message'
-import type { BackgroundCallRecord, BackgroundCallStop } from './background-calls.ts'
+import {
+  shortCallId,
+  type BackgroundCallRecord,
+  type BackgroundCallSettlement,
+  type BackgroundCallStop,
+  type SettledBackgroundCallView,
+} from './background-calls.ts'
 import type { SessionEntry } from './entries.ts'
 import { encodeEntry } from './entries.ts'
 import type { HistoryEntry, SessionFailure } from './faces.ts'
@@ -80,6 +86,25 @@ export function judgeBackgroundOutcome(
   if (snapshot.run.kind === 'active') return { kind: 'input', destination: 'current-run', stop }
   if (snapshot.frozen !== null) return { kind: 'kept', reason: 'frozen' }
   return { kind: 'input', destination: 'next-run', stop }
+}
+
+// The judgment above keeps an outcome only when the session is archived or frozen, and a frozen
+// session stays frozen: a kept outcome in a session that never froze was withdrawn by archiving.
+export function settledBackgroundCalls(
+  snapshot: WorkSnapshot,
+): readonly SettledBackgroundCallView[] {
+  const settlementOf = (settled: 'input' | 'kept'): BackgroundCallSettlement =>
+    settled === 'input' ? 'delivered' : snapshot.frozen === null ? 'withdrawn' : 'kept'
+  const settled = (snapshot.backgroundCalls ?? []).flatMap(({ ordinal, producer, settled }) =>
+    settled === undefined ? [] : [{ ordinal, producer, settlement: settlementOf(settled) }],
+  )
+  return settled
+    .sort((left, right) => left.ordinal - right.ordinal)
+    .map(({ ordinal, producer, settlement }) => ({
+      id: shortCallId(ordinal),
+      producer,
+      settlement,
+    }))
 }
 
 const invalid = (field: string, reason: string): BackgroundStep => ({

@@ -361,6 +361,22 @@ it('调用的结局照它怎样回来说：被拒、这一轮取消了、转到�
   expect(background.body).not.toContain('moved to the background')
 })
 
+it('归档时撤回的后台调用写「已取消」，别的调用与没撤回的后台调用照旧（#1880）', () => {
+  const entries = [
+    shellCall('c1'),
+    closedWith('2', 'c1', 'a/placeholder', 'The call c1 was moved to the background.'),
+  ]
+  const wordOf = (withdrawn: ReadonlySet<string>) => {
+    cleanup()
+    const items = conversationItems(mergeHistory(EMPTY_CONTENT, entries), false, withdrawn)
+    render(<ItemView item={first(items, 'message')} />)
+    return word(line(/Shell/))?.textContent
+  }
+  expect(wordOf(new Set(['c1']))).toBe('已取消')
+  expect(wordOf(new Set(['c2']))).toBe('在后台')
+  expect(wordOf(new Set())).toBe('在后台')
+})
+
 it('工具答失败的调用写「失败」，展开里是工具给的原因；正常回来的不写词；循环写的英文说明不出现', () => {
   const filesCall = messageEntry('1', '1', 'assistant', [
     toolCallBlock('c1', 'Files', { command: 'publish', params: { path: '/big.mp4' } }),

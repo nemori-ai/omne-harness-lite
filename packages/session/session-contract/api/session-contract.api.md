@@ -28,6 +28,7 @@
 - `BackgroundCallLabel` · `background-calls.d.ts`
 - `BackgroundCallRecord` · `background-calls.d.ts`
 - `BackgroundCallResolution` · `background-calls.d.ts`
+- `BackgroundCallSettlement` · `background-calls.d.ts`
 - `BackgroundCallSource` · `background-calls.d.ts`
 - `BackgroundCallState` · `background-calls.d.ts`
 - `BackgroundCallStatus` · `background-calls.d.ts`
@@ -310,6 +311,7 @@
 - `SessionWork` · `faces.d.ts`
 - `SessionWorkEntryIndex` · `work-entry-values.d.ts`
 - `SessionWorkPrincipals` · `ports.d.ts`
+- `SettledBackgroundCallView` · `background-calls.d.ts`
 - `SettledCallLookup` · `call-settlement.d.ts`
 - `SourceAdmission` · `input-sources.d.ts`
 - `SourceRefusal` · `input-sources.d.ts`
@@ -455,6 +457,7 @@
 - `sessionInputBytes` · `intake.d.ts`
 - `sessionIntakeLimits` · `intake.d.ts`
 - `sessionModesBlock` · `block.d.ts`
+- `settledBackgroundCalls` · `background-outcome.d.ts`
 - `shortCallId` · `background-calls.d.ts`
 - `sourceRequestIdentities` · `source-requests.d.ts`
 - `standingOf` · `standing.d.ts`
@@ -766,6 +769,12 @@ export type BackgroundCallView = Readonly<{
     stop: StopView | null;
     lastLine: string | null;
 }>;
+export type BackgroundCallSettlement = 'delivered' | 'withdrawn' | 'kept';
+export type SettledBackgroundCallView = Readonly<{
+    id: string;
+    producer: ToolProducer;
+    settlement: BackgroundCallSettlement;
+}>;
 export declare function shortCallId(ordinal: number): string;
 export declare function backgroundCallView(record: BackgroundCallRecord, state: BackgroundCallState | null): BackgroundCallView;
 export {};
@@ -774,7 +783,7 @@ export {};
 ## 声明文件 `background-outcome.d.ts`
 
 ```ts
-import type { BackgroundCallRecord, BackgroundCallStop } from './background-calls.ts';
+import { type BackgroundCallRecord, type BackgroundCallStop, type SettledBackgroundCallView } from './background-calls.ts';
 import type { SessionEntry } from './entries.ts';
 import type { HistoryEntry, SessionFailure } from './faces.ts';
 import type { ConsumptionId, InputId } from './identity.ts';
@@ -824,6 +833,7 @@ export type BackgroundStep = Readonly<{
 export declare function backgroundInputId(producer: ProducerRef, result: string): InputId;
 export declare function backgroundRecordOf(snapshot: WorkSnapshot, consumption: ConsumptionId): BackgroundCallRecord | null;
 export declare function judgeBackgroundOutcome(snapshot: WorkSnapshot, consumption: ConsumptionId): BackgroundOutcomeJudgment;
+export declare function settledBackgroundCalls(snapshot: WorkSnapshot): readonly SettledBackgroundCallView[];
 export declare function withStopReminder(decision: EntriesDecided, snapshot: WorkSnapshot, record: BackgroundCallRecord, stop: BackgroundCallStop, terms: IntakeTerms | undefined): Decision;
 export declare function decideBackground(snapshot: WorkSnapshot, fact: Backgrounded | Outcome, origin: HistoryEntry['origin'], derived: IntakeTerms['derived']): BackgroundStep;
 export declare function applyBackgrounded(draft: Draft, entry: Extract<SessionEntry, {
@@ -1867,7 +1877,7 @@ export declare function expandHistoryEntries(rows: readonly HistoryEntry[], crea
 ## 声明文件 `faces.d.ts`
 
 ```ts
-import type { BackgroundCallResolution, BackgroundCallView } from './background-calls.ts';
+import type { BackgroundCallResolution, BackgroundCallView, SettledBackgroundCallView } from './background-calls.ts';
 import type { ArchiveCollapse } from './call-control.ts';
 import type { ContextScopeBinding } from './values.ts';
 import type { RelationToReference } from './directory-relation.ts';
@@ -2019,6 +2029,7 @@ export interface SessionWork<P> {
     readCurrentScope(input: SessionAccess<P>): Reply<ContextScopeBinding | null>;
     readWaiting(input: SessionAccess<P>): Reply<SessionWaiting | null>;
     readBackgroundCalls(input: SessionAccess<P>): Reply<readonly BackgroundCallView[]>;
+    readSettledBackgroundCalls(input: SessionAccess<P>): Reply<readonly SettledBackgroundCallView[]>;
     resolveBackgroundCall(input: SessionAccess<P> & Readonly<{
         id: string;
     }>): Reply<BackgroundCallResolution>;
@@ -2738,14 +2749,14 @@ export { mutationAccessRequest, readAccessRequest, type SessionAccessCheck, type
 export { DEFAULT_SESSION_INTAKE_LIMITS, sessionIntakeLimits, sessionInputBytes, judgeSessionIntake, pendingIntakeCount, inputsToDeliver, runStartInputs, wakingInputs, heldBack, } from './intake.ts';
 export { deliveryReads } from './decide-delivery.ts';
 export { archiveCollapse, backgroundCalls, controlAnswer, controlRoutes, type ArchiveCollapse, type ControlRoutes, type DirectCallControl, } from './call-control.ts';
-export { backgroundInputId, judgeBackgroundOutcome, type BackgroundOutcomeJudgment, } from './background-outcome.ts';
+export { backgroundInputId, judgeBackgroundOutcome, settledBackgroundCalls, type BackgroundOutcomeJudgment, } from './background-outcome.ts';
 export type { SessionIntakeLimits } from './intake.ts';
 export { INTAKE_BUDGET_REQUIRED, INTAKE_GUARD_OWNER, admitDerived, admitDerivedOf, admitSource, createInputSourceRegistry, inputSourceName, commandInput, prepareEntriesTerms, prepareIntakeTerms, budgetTermsOf, commitWithinBudget, withIntakeTerms, intakeTermsOf, parseInputSourceName, checkedDeclaration, type AdmittedSource, type DerivedAdmission, type DerivedInputKind, type InputSourceDeclaration, type InputSourceLookup, type InputSourceName, type InputSourceRegistry, type InputSources, type IntakeBasis, type IntakeSubject, type SourceTerms, type IntakeTerms, type SessionDerivedInputs, type SessionIntakeBudget, type BudgetTerms, type SourceAdmission, type SourceRefusal, } from './input-sources.ts';
 export type { TodoItem, VisibleTodoItem, TodoMutationReceipt, TodoPageCursor, TodoPage, SessionTodos, } from './todos.ts';
 export type { SessionPermissionAssignment, SessionPermissions, SessionPermissionChangeBasis, SessionPermissionWriteQualification, } from './permission-values.ts';
 export { rebuildSessionPermissions, type SessionPermissionHistory } from './permission-history.ts';
 export { backgroundCallView, shortCallId } from './background-calls.ts';
-export type { BackgroundCallLabel, BackgroundCallResolution, BackgroundCallRecord, BackgroundCallSource, BackgroundCallState, BackgroundCallStatus, BackgroundCallStop, BackgroundCallView, StopInitiator, StopView, } from './background-calls.ts';
+export type { BackgroundCallLabel, BackgroundCallResolution, BackgroundCallRecord, BackgroundCallSource, BackgroundCallState, BackgroundCallStatus, BackgroundCallStop, BackgroundCallSettlement, BackgroundCallView, SettledBackgroundCallView, StopInitiator, StopView, } from './background-calls.ts';
 export { compactionContextForView, isAcceptedInputRecord } from './model-view.ts';
 export { forkPointBefore, forkPointText, judgeForkPoint, ownPositionAfter, parseForkPoint, type ForkFacts, type ForkPoint, type ForkPointJudgment, type SessionFork, } from './fork.ts';
 export { sourceRequestIdentities, type SourceRequest, type SourceRequestIdentities, } from './source-requests.ts';
@@ -4263,8 +4274,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:0676ceb4ddf0ed7fef481413f01085c1c3c0908f3c6a3b3ec6f2d23e7ccb2a4f";
-export declare const SESSION_RELEASE_DIGEST = "sha256:0676ceb4ddf0ed7fef481413f01085c1c3c0908f3c6a3b3ec6f2d23e7ccb2a4f";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:50a001c4e58c1748c40264f2252d286944fb263a17f74068d7ba4d6b1ab23199";
+export declare const SESSION_RELEASE_DIGEST = "sha256:50a001c4e58c1748c40264f2252d286944fb263a17f74068d7ba4d6b1ab23199";
 ```
 
 ## 声明文件 `replay-validation.d.ts`

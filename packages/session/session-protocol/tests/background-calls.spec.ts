@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { sessionProtocol } from '@omne-harness/session-protocol'
-import { expectRoundTrip, readSample, session, tenant } from './fixtures/samples.ts'
+import { expectRoundTrip, limits, readSample, session, tenant } from './fixtures/samples.ts'
 
 const background = sessionProtocol.operations['background-call']
 const list = sessionProtocol.operations['list-background-calls']
@@ -98,5 +98,23 @@ describe('list-background-calls', () => {
       { ...item('b1', 'running'), source: 'nowhere' },
     ])
       expect(readSample(list.outcomes.succeeded, { calls: [wrong] }).ok).toBe(false)
+  })
+
+  it('may answer the calls that settled after going to the background, from revision 7', () => {
+    const tool = { kind: 'tool', call: 'tool-invocation:call' } as const
+    const settled = [
+      { id: 'b1', producer: tool, settlement: 'withdrawn' },
+      { id: 'b2', producer: tool, settlement: 'delivered' },
+      { id: 'b3', producer: tool, settlement: 'kept' },
+    ] as const
+    expectRoundTrip(list.outcomes.succeeded, { calls: [], settled })
+    for (const wrong of [
+      { id: 'b1', producer, settlement: 'stopped' },
+      { id: 'b1', producer: { kind: 'model', call: 'm' }, settlement: 'kept' },
+    ])
+      expect(readSample(list.outcomes.succeeded, { calls: [], settled: [wrong] }).ok).toBe(false)
+    expect(list.outcomes.succeeded.write({ calls: [], settled }, limits, 6)).toEqual(
+      list.outcomes.succeeded.write({ calls: [] }, limits, 6),
+    )
   })
 })
