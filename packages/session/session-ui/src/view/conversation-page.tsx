@@ -36,9 +36,11 @@ import type { SessionBlockSubject } from '../points.ts'
 import { OpenPreview } from './open-preview.tsx'
 import { PreviewBoundary, PreviewContext, type WebPreviewProps } from './preview.tsx'
 import type { ArchivedStanding } from '../model/archive.ts'
+import type { ReadsPoint } from '../model/block-reads.ts'
 import type { ComposerAssistant } from '../model/composer-assistant.ts'
 import {
   EMPTY_CONTENT,
+  lastStartedRun,
   lastTerminalFailed,
   runStartOf,
   terminalOf,
@@ -206,12 +208,12 @@ type Parts = Readonly<{
     kind: string,
     source: BlockSource,
     fallback: ReactNode,
-    revision: string | null,
+    point: ReadsPoint,
     preview?: Pick<SessionBlockSubject, 'preview' | 'openPreview' | 'openWeb'>,
   ) => ReactNode
   fileName: (session: string, source: BlockSource, fallback: string) => ReactNode
   toolCall: (session: string, part: ToolCallPart, generic: () => ReactNode) => ReactNode
-  reply: (session: string, run: string, revision: string | null) => ReactNode
+  reply: (session: string, run: string, point: ReadsPoint) => ReactNode
   work: (
     session: string,
     revision: string | null,
@@ -247,6 +249,7 @@ function Page({
   const open = state.kind === 'open' ? state.session : null
   const drawer = useContext(PartDrawContext)
   const outOfTouch = useBackInTouch(driver)
+  const point = useReadsPoint(state)
   if (state.kind === 'none')
     return (
       <div className="omne-session-page" data-empty="" ref={setPage}>
@@ -297,14 +300,10 @@ function Page({
         renderFile={(source, openWeb) =>
           known === null
             ? null
-            : parts.block(
-                known,
-                'file',
-                source,
-                <p>此文件没有可用的预览。</p>,
-                state.kind === 'open' ? state.revision : null,
-                { preview: true, openWeb },
-              )
+            : parts.block(known, 'file', source, <p>此文件没有可用的预览。</p>, point, {
+                preview: true,
+                openWeb,
+              })
         }
         renderTitle={(source, fallback) =>
           known === null ? fallback : parts.fileName(known, source, fallback)
@@ -582,7 +581,7 @@ function OpenSession({
   const preview = useContext(PreviewContext)
   const lined = useMemo(() => inLine(state.content.entries), [state.content.entries])
   const { session } = state
-  const { revision } = state
+  const point = useReadsPoint(state)
   const drawn = useMemo(
     () => (kind: string, source: BlockSource, fallback: ReactNode) =>
       block(
@@ -590,7 +589,7 @@ function OpenSession({
         kind,
         source,
         fallback,
-        revision,
+        point,
         kind === 'file' && preview !== null
           ? {
               openPreview: () => preview.openFile(source),
@@ -600,15 +599,15 @@ function OpenSession({
             }
           : undefined,
       ),
-    [block, session, revision, preview],
+    [block, session, point, preview],
   )
   const called = useMemo(
     () => (part: ToolCallPart, generic: () => ReactNode) => toolCall(session, part, generic),
     [toolCall, session],
   )
   const replied = useMemo(
-    () => (run: string) => reply(session, run, revision),
-    [reply, session, revision],
+    () => (run: string) => reply(session, run, point),
+    [reply, session, point],
   )
   return (
     <BlockSlotContext.Provider value={drawn}>
@@ -668,6 +667,18 @@ function OpenSession({
 }
 
 const NOTHING_TO_STOP = () => {}
+
+/** Where the page stands for the reads of its blocks: the same object until the log position or the latest run moves. */
+function useReadsPoint(state: State): ReadsPoint {
+  const open = state.kind === 'open' ? state : null
+  const running =
+    open?.run.kind === 'running' || open?.run.kind === 'cancelling' ? open.run.run : null
+  const entries = open?.content.entries
+  const started = useMemo(() => (entries === undefined ? null : lastStartedRun(entries)), [entries])
+  const revision = open?.revision ?? null
+  const run = running ?? started
+  return useMemo(() => ({ revision, run }), [revision, run])
+}
 
 function useArchived(
   standing: ArchivedStanding | undefined,
