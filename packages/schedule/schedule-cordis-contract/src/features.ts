@@ -107,21 +107,24 @@ export function scheduleFeaturesOn(
   }
 }
 
-/** Declares the point, and puts the given features for the whole deployment, locked, as effects of the caller. */
-export function putScheduleFeatures(ctx: Context, features: readonly ScheduleFeature[]): void {
+/** Declares the point `schedule.features`, as an effect of its owner, the schedule row; it puts no feature. */
+export function declareScheduleFeatures(ctx: Context): void {
   const tree = ctx.get(dynamisKey) as DynamisService
   ctx.effect(() => tree.put([declare(featuresContract)]), 'scheduleFeatures.declare')
-  for (const feature of features) {
-    const placed = (by: Instance): Entry => ({
-      point: SCHEDULE_FEATURES_POINT,
-      key: feature.name,
-      id: '',
-      scope: deployment,
-      rank: 0,
-      digest: `${feature.name}@${by.fiber}#${by.generation}`,
-      item: feature,
-      lock: true,
-    })
-    ctx.effect(() => tree.put(by => [placed(by)]), 'scheduleFeatures.register')
-  }
+}
+
+/** Places one feature for the whole deployment, locked, as an effect of the caller: it leaves with the caller's scope. */
+export function placeScheduleFeature(ctx: Context, feature: ScheduleFeature): void {
+  const tree = ctx.get(dynamisKey) as DynamisService
+  const placed = (by: Instance): Entry => ({
+    point: SCHEDULE_FEATURES_POINT,
+    key: feature.name,
+    id: '',
+    scope: deployment,
+    rank: 0,
+    digest: `${feature.name}@${by.fiber}#${by.generation}`,
+    item: feature,
+    lock: true,
+  })
+  ctx.effect(() => tree.put(by => [placed(by)]), 'scheduleFeatures.register')
 }

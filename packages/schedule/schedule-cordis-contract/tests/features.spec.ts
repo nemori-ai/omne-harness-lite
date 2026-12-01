@@ -4,7 +4,8 @@ import { DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import { ScheduleFeatureInfoSchema, type ScheduleFeature } from '@omne-harness/schedule-contract'
 import {
   SCHEDULE_FEATURES_POINT,
-  putScheduleFeatures,
+  declareScheduleFeatures,
+  placeScheduleFeature,
   scheduleFeaturesOn,
 } from '@omne-harness/schedule-cordis-contract/cordis'
 
@@ -24,42 +25,61 @@ const feature = (name: string, title = 'Tea'): ScheduleFeature => ({
   },
 })
 const scopeOf = (tenant: string) => ['tenant', tenant] as const
+const places = (name: string, ...features: ScheduleFeature[]) => ({
+  name,
+  inject: ['dynamis'],
+  apply: (ctx: Context) => {
+    for (const one of features) placeScheduleFeature(ctx, one)
+  },
+})
 
-async function tree(features: readonly ScheduleFeature[]) {
+async function tree() {
   const root = new Context()
   await root.plugin(DynamisService)
-  const fork = root.plugin({
-    name: 'features',
+  const owner = root.plugin({
+    name: 'schedule',
     inject: ['dynamis'],
-    apply: ctx => putScheduleFeatures(ctx, features),
+    apply: declareScheduleFeatures,
   })
-  await fork
-  return { root, fork, read: scheduleFeaturesOn(root.dynamis, scopeOf) }
+  await owner
+  return { root, owner, read: scheduleFeaturesOn(root.dynamis, scopeOf) }
 }
+const names = (found: readonly ScheduleFeature[] | 'unreadable') =>
+  found === 'unreadable' ? found : found.map(one => one.name).sort()
 
 describe('the point schedule.features', () => {
-  it('an empty point answers an empty catalog, and an unknown name is absent', async () => {
-    const { read } = await tree([])
-    expect([read.list('t1'), read.lookup('tea.daily', 't1')]).toEqual([[], 'absent'])
+  it('declared by its owner and empty: an empty catalog, an unknown name absent; undeclared: unreadable', async () => {
+    const { read, owner } = await tree()
+    const declared = [read.list('t1'), read.lookup('tea.daily', 't1')]
+    await owner.dispose()
+    expect([...declared, read.list('t1')]).toEqual([[], 'absent', 'unreadable'])
   })
-  it('reads a feature put for the deployment from any tenant, and loses it when its plugin unloads', async () => {
+  it('two rows each place one feature: both are there for any tenant; a row that unloads takes only its own', async () => {
+    const { root, read } = await tree()
     const tea = feature('tea.daily')
-    const { read, fork } = await tree([tea])
-    const before = [read.list('t1'), read.lookup('tea.daily', 't2')]
-    await fork.dispose()
-    expect([...before, read.list('t1')]).toEqual([[tea], tea, 'unreadable'])
+    const idle = feature('drb.idle-check', 'Idle check')
+    const first = root.plugin(places('tea row', tea))
+    await first
+    await root.plugin(places('drb row', idle))
+    const both = [
+      names(read.list('t1')),
+      read.lookup('tea.daily', 't2'),
+      read.lookup('drb.idle-check', 't1'),
+    ]
+    await first.dispose()
+    expect([...both, names(read.list('t1'))]).toEqual([
+      ['drb.idle-check', 'tea.daily'],
+      tea,
+      idle,
+      ['drb.idle-check'],
+    ])
   })
   it('a name with two different features is absent, and so is an item that is no feature', async () => {
-    const { root, read } = await tree([feature('tea.daily')])
-    await root.plugin({
-      name: 'second',
-      inject: ['dynamis'],
-      apply: ctx =>
-        putScheduleFeatures(ctx, [
-          feature('tea.daily', 'Other tea'),
-          { ...feature('x.bad'), version: 0 },
-        ]),
-    })
+    const { root, read } = await tree()
+    await root.plugin(places('first', feature('tea.daily')))
+    await root.plugin(
+      places('second', feature('tea.daily', 'Other tea'), { ...feature('x.bad'), version: 0 }),
+    )
     expect([read.lookup('tea.daily', 't1'), read.lookup('x.bad', 't1'), read.list('t1')]).toEqual([
       'absent',
       'absent',
