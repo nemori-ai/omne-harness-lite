@@ -1,5 +1,13 @@
 import type { FigureControl, FigureHand, FigureLabelLine } from '@omne-harness/ui-kit'
-import type { DeskInput, Look, Point, SceneFigure, SceneWhere, Up } from '../../desk/scene.ts'
+import type {
+  DeskInput,
+  Look,
+  Point,
+  SceneFigure,
+  SceneTold,
+  SceneWhere,
+  Up,
+} from '../../desk/scene.ts'
 import type { FigureDevice, FigureFacts } from './device.ts'
 import { LetGo } from './let-go.ts'
 import { DeskPictures } from './pictures.ts'
@@ -20,6 +28,12 @@ import {
   type Whereabouts,
 } from './whereabouts.ts'
 
+export type DeskTold = Readonly<{
+  said(): SceneTold | null
+  subscribe(listener: () => void): () => void
+  open(): void
+}>
+
 export type StayDeps = Readonly<{
   device: FigureDevice
   link: FigureLink
@@ -32,11 +46,13 @@ export type StayDeps = Readonly<{
   issuer?: string
   scope: () => string | undefined
   note: ShellNote
+  told: DeskTold
 }>
 
 export type Stay = Readonly<{
   subscribe(listener: () => void): () => void
   away(): boolean
+  deskRoom(): boolean
   hand(hand: FigureHand): boolean
   recall(): void
   signedIn(yes: boolean): void
@@ -56,6 +72,7 @@ const UNKNOWN: Pick<Facts, 'content' | 'visible' | 'screen'> = {
 
 const noting = (where: Whereabouts): boolean => where.at === 'desk' && where.note
 const deskDraws = (where: Whereabouts): boolean => where.at === 'hand' && where.drawn === 'desk'
+const deskRoomy = (where: Whereabouts): boolean => where.at === 'desk' && !where.note
 
 class FigureStay {
   private where: Whereabouts = { at: 'seat' }
@@ -74,6 +91,7 @@ class FigureStay {
   private readonly pace: ReplyPace
   private unwatch: () => void = nothing
   private isAway = false
+  private isDeskRoom = false
   private readonly listeners = new Set<() => void>()
   private readonly unlisten: () => void
   private readonly note: ShellNote
@@ -97,7 +115,9 @@ class FigureStay {
       accepted: () => this.accepted(),
     })
     const unsubscribe = this.note.subscribe(() => this.publish())
+    const untold = deps.told.subscribe(() => this.publish())
     this.unnote = () => {
+      untold()
       unsubscribe()
       unport()
     }
@@ -134,6 +154,10 @@ class FigureStay {
 
   public away(): boolean {
     return this.isAway
+  }
+
+  public deskRoom(): boolean {
+    return this.isDeskRoom
   }
 
   public hand(hand: FigureHand): boolean {
@@ -240,10 +264,11 @@ class FigureStay {
     if (lease === null) return
     const where = this.placed()
     const note = noting(this.where) ? this.note.scene() : null
+    const told = deskRoomy(this.where) ? this.deps.told.said() : null
     const frame = this.look.frame()
     const label = this.label()
     const look = { ...this.deps.look(), ...this.changes.stamp() }
-    const shown = { look, figure: this.shape, where, label, note, frame }
+    const shown = { look, figure: this.shape, where, label, note, told, frame }
     if (!this.pace.goes({ ...shown, where: where.mode === 'hand' ? 'hand' : where }, again)) return
     this.serial += 1
     if (again) this.pictures.forget()
@@ -299,8 +324,10 @@ class FigureStay {
 
   private notify(): void {
     const away = !pageDraws(this.where)
-    if (away === this.isAway) return
+    const deskRoom = deskRoomy(this.where)
+    if (away === this.isAway && deskRoom === this.isDeskRoom) return
     this.isAway = away
+    this.isDeskRoom = deskRoom
     for (const listener of this.listeners) listener()
   }
 
@@ -356,6 +383,12 @@ class FigureStay {
     this.closeNote()
   }
 
+  private told(): void {
+    if (!deskRoomy(this.where) || this.deps.told.said() === null) return
+    this.deps.device.front()
+    this.deps.told.open()
+  }
+
   private settings(): void {
     if (noting(this.where)) this.deps.device.settings()
   }
@@ -364,6 +397,7 @@ class FigureStay {
     close: () => this.closeNote(),
     show: () => this.show(),
     settings: () => this.settings(),
+    told: () => this.told(),
     lift: () => void this.run({ kind: 'lift', on: 'desk' }),
     drop: () => void this.letGo.drop('desk', this.deskPoint, this.deskKeys, false),
     cancel: () => void this.run({ kind: 'escape', on: 'desk', at: this.deskPoint }),

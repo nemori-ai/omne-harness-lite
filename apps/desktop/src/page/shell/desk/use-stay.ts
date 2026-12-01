@@ -6,7 +6,7 @@ import { figureLink } from './link.ts'
 import type { LookFeed } from './look.ts'
 import type { ShellNote } from '../say-note.ts'
 import { PAGE_CLOCK, pageFigureSize, pageLook, watchPage } from './page-look.ts'
-import type { Stay, StayDeps } from './stay.ts'
+import type { DeskTold, Stay, StayDeps } from './stay.ts'
 
 const nothing = () => undefined
 
@@ -27,7 +27,13 @@ export function stayHook(create: (deps: StayDeps) => Stay) {
     scope: Readonly<{ get(): string | undefined }>,
     changes: LookFeed,
     note: ShellNote | null,
-  ): Readonly<{ away: boolean; hand: (hand: FigureHand) => boolean; recall: () => void }> {
+    told: DeskTold,
+  ): Readonly<{
+    away: boolean
+    deskRoom: boolean
+    hand: (hand: FigureHand) => boolean
+    recall: () => void
+  }> {
     const [stay, setStay] = useState<Stay | null>(null)
     useEffect(() => {
       if (note === null) return undefined
@@ -42,10 +48,11 @@ export function stayHook(create: (deps: StayDeps) => Stay) {
         scope: () => scope.get(),
         changes,
         note,
+        told,
       })
       setStay(made)
       return () => made.dispose()
-    }, [device, control, scope, changes, note])
+    }, [device, control, scope, changes, note, told])
     useEffect(() => stay?.signedIn(signedIn), [stay, signedIn])
     const { doing, moment, waiting } = figure
     const kind = moment?.kind
@@ -59,8 +66,10 @@ export function stayHook(create: (deps: StayDeps) => Stay) {
       [stay],
     )
     const away = useSyncExternalStore(subscribe, () => stay?.away() ?? false)
+    const deskRoom = useSyncExternalStore(subscribe, () => stay?.deskRoom() ?? false)
     return {
       away,
+      deskRoom,
       hand: hand => stay?.hand(hand) ?? false,
       recall: () => stay?.recall(),
     }

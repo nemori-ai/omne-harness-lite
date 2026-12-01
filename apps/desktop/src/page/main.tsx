@@ -192,7 +192,12 @@ async function main(): Promise<void> {
     void tellPageVersion({
       signedIn: () => bridge.loginState.state() === 'signed-in',
       gate: text => gate(text),
-      told: state.told,
+      told: {
+        show: (owner, toast) => {
+          if (state.told.place() === 'home') state.told.show(owner, toast)
+        },
+        said: state.told.said,
+      },
       asking: state.pageAsk,
     })
   // The main process asks before it switches at idle: a turn running or words unsent keep the page as it is.

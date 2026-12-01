@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FACTS, LOOK, harness, lifted, onDesk } from './support/desk-stay.ts'
+import { FACTS, LOOK, harness, lifted, onDesk, sayItem, sayPlace } from './support/desk-stay.ts'
 
 describe('外壳的桌面层：能不能离开', () => {
   it('GET /device/figure 读不到当作不能离开：拿起不开租约，松手页面自己回座位', async () => {
@@ -265,5 +265,62 @@ describe('外壳的桌面层：退出登录', () => {
     device.setSeat({ x: 400, y: 300 })
     device.seatChanged()
     expect(device.last().where).toEqual({ mode: 'home', at: { x: 500, y: 350 } })
+  })
+})
+
+describe('外壳的桌面层：告知笺（UR-0084）', () => {
+  const owner = {}
+  const toast = {
+    id: 't1',
+    tone: 'attention',
+    title: '张三',
+    body: '提到了你',
+    action: { label: '去看', page: 'notifications', subject: 'n1' },
+  } as const
+
+  it('形落定在桌面上、说话笺没开时有地方写；拿起、开说话笺、回程都收回', async () => {
+    const place = sayPlace()
+    place.put(sayItem('session-ui#1').item)
+    const device = harness('leave', place)
+    expect(device.stay.deskRoom()).toBe(false)
+    const lease = await onDesk(device)
+    expect(device.stay.deskRoom()).toBe(true)
+    device.up({ kind: 'input', lease, input: 'click', at: { x: 1300, y: 350 } })
+    expect(device.last().note).not.toBeNull()
+    expect(device.stay.deskRoom()).toBe(false)
+    device.up({ kind: 'input', lease, input: 'close', at: null })
+    expect(device.stay.deskRoom()).toBe(true)
+    device.up({ kind: 'input', lease, input: 'lift', at: { x: 1290, y: 340 } })
+    expect(device.stay.deskRoom()).toBe(false)
+    device.up({ kind: 'input', lease, input: 'drop', at: { x: 1250, y: 330 } })
+    expect(device.stay.deskRoom()).toBe(true)
+    device.stay.recall()
+    expect(device.stay.deskRoom()).toBe(false)
+  })
+
+  it('写在桌面上的一条进一幕；点它：主窗口到前面，去它指的那条通知，告知笺收起', async () => {
+    const device = harness()
+    const lease = await onDesk(device)
+    device.told.room('desk')
+    device.told.show(owner, toast)
+    expect(device.last().told).toEqual({ id: device.told.said()!.key, text: '张三：提到了你' })
+    device.up({ kind: 'input', lease: lease + 1, input: 'told', at: null })
+    expect(device.fronts()).toBe(0)
+    device.up({ kind: 'input', lease, input: 'told', at: null })
+    expect(device.fronts()).toBe(1)
+    expect(device.chosen).toEqual([['notifications', 'n1']])
+    expect(device.told.said()).toBeUndefined()
+    expect(device.last().told).toBeNull()
+  })
+
+  it('写在家里的一条不进一幕，点不到', async () => {
+    const device = harness()
+    const lease = await onDesk(device)
+    device.told.show(owner, toast)
+    expect(device.told.said()?.at).toBe('home')
+    expect(device.last().told).toBeNull()
+    device.up({ kind: 'input', lease, input: 'told', at: null })
+    expect(device.fronts()).toBe(0)
+    expect(device.chosen).toEqual([])
   })
 })
