@@ -22,6 +22,7 @@
     "goal-notification",
     "dispatch-notification",
     "canvas-notification",
+    "mcp-notification",
     "media-storage-sql",
     "media-image",
     "media",
@@ -578,6 +579,13 @@
       "names": [
         "notificationPrincipal",
         "sessionWorkPrincipals"
+      ]
+    },
+    {
+      "row": "mcp-notification",
+      "names": [
+        "mcpNotificationPrincipal",
+        "tenantDomainScannerPrincipal"
       ]
     },
     {

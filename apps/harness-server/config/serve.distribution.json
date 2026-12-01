@@ -294,6 +294,13 @@
       "config": {}
     },
     {
+      "id": "mcp-notification",
+      "plugin": "mcpNotificationRow",
+      "config": {
+        "connectBoundMs": 10000
+      }
+    },
+    {
       "id": "media-storage-sql",
       "plugin": "mediaStorageSqlRow",
       "config": {}

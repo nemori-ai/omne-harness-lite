@@ -8,6 +8,7 @@ import {
   NOTIFICATION_CHANNELS_POINT,
   notificationCatalogKey,
   notificationChangesKey,
+  notificationDemandKey,
   notificationChannelsKey,
   notificationDestinationsKey,
   notificationInboxKey,
@@ -84,6 +85,7 @@ export const notificationRow = defineRow({
       notificationSourcesKey,
       notificationChannelsKey,
       notificationChangesKey,
+      notificationDemandKey,
       notificationStandingKey,
     ],
     injects: [

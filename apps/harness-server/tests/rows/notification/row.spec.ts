@@ -27,6 +27,7 @@ describe('the notification row', () => {
           'notificationSources',
           'notificationChannels',
           'notificationChanges',
+          'notificationDemand',
           'notificationStanding',
         ],
         injects: [

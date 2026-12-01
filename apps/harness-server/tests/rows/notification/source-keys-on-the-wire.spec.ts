@@ -15,6 +15,7 @@ import { startTree, waitListening } from '../server-entry/support.ts'
 
 class Sources extends NotificationSourcesService {
   readonly lookup = () => ({ kind: 'absent' }) as const
+  readonly registerFor = () => () => undefined
 
   protected contribute(): () => void {
     return () => undefined

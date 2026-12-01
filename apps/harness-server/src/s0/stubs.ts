@@ -78,6 +78,11 @@ const TABLE: Readonly<Record<string, Entry>> = {
     injects: [],
     phase: 'composition',
   },
+  'mcp-notification': {
+    provides: ['mcpEventConsumer'],
+    injects: ['mcpNotificationPrincipal', 'tenantDomainScannerPrincipal'],
+    phase: 'composition',
+  },
   dispatch: {
     provides: ['dispatching', 'dispatchReconciling'],
     injects: [
@@ -276,6 +281,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
       'notificationSources',
       'notificationChannels',
       'notificationChanges',
+      'notificationDemand',
       'notificationStanding',
     ],
     injects: [
