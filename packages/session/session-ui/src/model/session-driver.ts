@@ -135,6 +135,13 @@ const CALLS: Calls = {
       token,
       answer,
     })),
+  'read-older': ({ session, token, request }, { client, tenant }) =>
+    notSent(() => client['read-history'](historyBody(tenant, session, request))).then(answer => ({
+      kind: 'older-read',
+      session,
+      token,
+      answer,
+    })),
   'read-waiting': ({ session, token }, { client, tenant }) =>
     notSent(() => client['read-waiting']({ tenant, session })).then(answer => ({
       kind: 'waiting-read',
@@ -201,6 +208,10 @@ export class SessionDriver {
 
   openSession(session: string): void {
     this.dispatch({ kind: 'open-session', session })
+  }
+
+  loadOlder(session: string): void {
+    this.dispatch({ kind: 'older-wanted', session })
   }
 
   createSession(choice: CreateChoice = {}): void {

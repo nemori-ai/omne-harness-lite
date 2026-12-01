@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef, type MouseEvent } from 'react'
+import { useCallback, useLayoutEffect, useRef, type MouseEvent, type RefObject } from 'react'
 
 const NEAR_BOTTOM_PX = 32
 
@@ -74,4 +74,39 @@ export function useFollowBottom(sent: string | null, ...changes: readonly unknow
     return element === null ? undefined : observeRows(element, follow)
   }, [follow])
   return { scroller, onScroll, onClickCapture }
+}
+
+export function isNearTop(geometry: ScrollGeometry): boolean {
+  return geometry.scrollTop <= geometry.clientHeight
+}
+
+type Seen = { first: string | null; height: number; top: number }
+
+/** Asks for what lies further back while the reader is within a screen of the top; rows that arrive above keep the reader's place. */
+export function useOlderAbove(
+  scroller: RefObject<HTMLDivElement | null>,
+  first: string | null,
+  load: (() => void) | null,
+): () => void {
+  const seen = useRef<Seen | null>(null)
+  const check = useCallback(() => {
+    const element = scroller.current
+    if (element === null) return
+    if (seen.current !== null) seen.current.top = element.scrollTop
+    if (load !== null && element.clientHeight > 0 && isNearTop(element)) load()
+  }, [scroller, load])
+  useLayoutEffect(() => {
+    const element = scroller.current
+    if (element === null) return
+    const before = seen.current
+    const above =
+      before !== null &&
+      before.first !== null &&
+      first !== before.first &&
+      element.scrollTop === before.top
+    if (above) element.scrollTop = before.top + element.scrollHeight - before.height
+    seen.current = { first, height: element.scrollHeight, top: element.scrollTop }
+  })
+  useLayoutEffect(check)
+  return check
 }

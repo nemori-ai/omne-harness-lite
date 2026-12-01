@@ -15,6 +15,15 @@ import {
 } from './content.ts'
 import type { SenderSeen } from './composer-assistant.ts'
 import { NOT_SENT, refused, STILL_UNKNOWN, UNKNOWN } from './notices.ts'
+import {
+  askOlder,
+  NO_OLDER,
+  olderAfterOpening,
+  olderRead,
+  olderRestarted,
+  olderUnread,
+  type Older,
+} from './older-pages.ts'
 import { compareDecimal, isRecord, textOf, type Plain } from './plain.ts'
 import {
   NO_WAITING,
@@ -92,6 +101,7 @@ export type Open = Readonly<{
   run: Run
   observation: Observation
   history: History
+  older: Older
   revision: string | null
   content: Content
   openedThrough: string | null
@@ -167,6 +177,8 @@ export type Event =
   | Readonly<{ kind: 'reconnect-due'; session: string; generation: number }>
   | Readonly<{ kind: 'back-in-touch' }>
   | Readonly<{ kind: 'history-read'; session: string; token: number; answer: HistoryAnswer }>
+  | Readonly<{ kind: 'older-wanted'; session: string }>
+  | Readonly<{ kind: 'older-read'; session: string; token: number; answer: HistoryAnswer }>
   | Readonly<{ kind: 'open-session'; session: string }>
   | Readonly<{ kind: 'waiting-read'; session: string; token: number; answer: WaitingAnswer }>
   | Readonly<{ kind: 'retry'; controlId: string }>
@@ -199,6 +211,7 @@ export type Effect =
   | Readonly<{ kind: 'stop-observing'; generation: number }>
   | Readonly<{ kind: 'reconnect-later'; session: string; generation: number; delayMs: number }>
   | Readonly<{ kind: 'read-history'; session: string; token: number; request: HistoryRequest }>
+  | Readonly<{ kind: 'read-older'; session: string; token: number; request: HistoryRequest }>
   | WaitingEffect
 
 export type Step = Readonly<{ state: State; effects: readonly Effect[] }>
@@ -244,6 +257,7 @@ function opened(session: string, first: Words | null = null): Step {
     run: { kind: 'unseen' },
     observation: { kind: 'connecting', generation: 1 },
     history: { reading: 1, issued: 1, again: false, failure: null },
+    older: NO_OLDER,
     revision: null,
     content: EMPTY_CONTENT,
     openedThrough: null,
@@ -290,6 +304,8 @@ const HANDLERS: Handlers = {
   'reconnect-due': (state, event) => onReconnectDue(state, event),
   'back-in-touch': state => onBackInTouch(state),
   'history-read': (state, event) => afterHistory(state, event, onHistoryRead(state, event)),
+  'older-wanted': (state, event) => onOlderWanted(state, event.session),
+  'older-read': (state, event) => onOlderRead(state, event),
   'open-session': (state, event) => onOpenSession(state, event.session),
   'waiting-read': (state, event) =>
     onWaiting(state, event.session, waiting =>
@@ -801,11 +817,18 @@ function historyRefused(
   return { ...state, history: { ...state.history, reading: null, again: false, failure } }
 }
 
+// Opening stops at its first page (older pages come as the reader scrolls); a catch-up reads on to what is held.
 function historyPage(state: Open, token: number, page: HistoryPage): Step {
+  const opening = state.content.entries.length === 0
   const known = reachesKnown(state.content, page.entries)
   const content = mergeHistory(state.content, page.entries)
-  const merged: Open = { ...state, content, inputs: uncommittedInputs(content, state.inputs) }
-  if (!known && !page.exhausted && page.next !== null)
+  const merged: Open = {
+    ...state,
+    content,
+    inputs: uncommittedInputs(content, state.inputs),
+    older: opening ? olderAfterOpening(state.older, page) : state.older,
+  }
+  if (!opening && !known && !page.exhausted && page.next !== null)
     return {
       state: merged,
       effects: [
@@ -816,6 +839,39 @@ function historyPage(state: Open, token: number, page: HistoryPage): Step {
   return state.history.again || (done.revision !== null && behind(done, done.revision))
     ? startHistoryRead(done)
     : same(done)
+}
+
+function onOlderWanted(state: State, session: string): Step {
+  if (state.kind !== 'open' || state.session !== session || state.openedThrough === null)
+    return same(state)
+  const asked = askOlder(state.older)
+  if (asked === null) return same(state)
+  const token = asked.older.issued
+  return {
+    state: { ...state, older: asked.older },
+    effects: [{ kind: 'read-older', session, token, request: asked.request }],
+  }
+}
+
+// A page further back that brought nothing new (it lay under what is held) reads on by itself.
+function onOlderRead(state: State, event: Extract<Event, { kind: 'older-read' }>): Step {
+  if (state.kind !== 'open' || state.session !== event.session) return same(state)
+  if (state.older.reading !== event.token) return same(state)
+  const answer = event.answer
+  if (answer.outcome === 'denied') return same(historyRefused(state, answer))
+  if (answer.outcome === 'invalid' && state.older.asked !== null)
+    return onOlderWanted({ ...state, older: olderRestarted(state.older) }, state.session)
+  if (answer.outcome !== 'succeeded') return same({ ...state, older: olderUnread(state.older) })
+  const content = mergeHistory(state.content, answer.body.entries)
+  const next: Open = {
+    ...state,
+    content,
+    inputs: uncommittedInputs(content, state.inputs),
+    older: olderRead(state.older, answer.body),
+  }
+  return content.entries.length > state.content.entries.length
+    ? same(next)
+    : onOlderWanted(next, state.session)
 }
 
 function historyDone(merged: Open, upper: string): Open {

@@ -54,6 +54,7 @@ import {
 } from '../model/conversation.ts'
 import type { SessionDriver } from '../model/session-driver.ts'
 import { sessionName, shownBy, type SessionList } from '../model/session-list.ts'
+import type { Older } from '../model/older-pages.ts'
 import { underWay, type Open, type PendingInput, type State } from '../model/session-machine.ts'
 import type { SessionWorkspaces } from '../model/session-workspaces.ts'
 import type { Cause, Waiting } from '../model/waiting.ts'
@@ -78,7 +79,7 @@ import {
 import { useModelChoiceAsked, usePermissionChoiceAsked } from '../model/model-choice-ask.ts'
 import { PartDrawContext } from './part-draw.ts'
 import { ItemView, speakerOf } from './parts.tsx'
-import { useFollowBottom } from './scroll.ts'
+import { useFollowBottom, useOlderAbove } from './scroll.ts'
 import { FigureControl, SideFrameContext, useSideFrame } from './side-frame.tsx'
 import { TranscriptRow, usePublication } from './transcript-arrivals.tsx'
 import { useSession } from './use-session.ts'
@@ -613,9 +614,11 @@ function OpenSession({
           <CallsWaitContext.Provider value={waiting > 0}>
             {state.notice === null ? null : <NoticeLine notice={state.notice} />}
             {state.history.failure === null ? null : <NoticeLine notice={state.history.failure} />}
+            {state.older.failure === null ? null : <NoticeLine notice={state.older.failure} />}
             <Conversation
               epoch={state.session}
               content={state.content}
+              older={state.older}
               runActive={underWay(state.run)}
               inputs={state.inputs}
               waiting={state.waiting}
@@ -772,6 +775,7 @@ const saysSomething = (item: Item): boolean =>
 function Conversation({
   epoch,
   content,
+  older,
   runActive,
   inputs,
   waiting,
@@ -782,6 +786,7 @@ function Conversation({
 }: {
   readonly epoch: string
   readonly content: Open['content']
+  readonly older?: Older
   readonly runActive: boolean
   readonly inputs: readonly PendingInput[]
   readonly waiting: Waiting | null
@@ -816,14 +821,21 @@ function Conversation({
   )
   const loaded = content.readThrough !== null && !holding
   const shownInputs = runActive ? inputs.filter(input => !waitsInLine(input)) : inputs
-  const { scroller, onScroll, onClickCapture } = useFollowBottom(
-    sentLast(inputs),
-    committed,
-    live,
-    shownInputs,
-    waiting,
-    holding,
+  const {
+    scroller,
+    onScroll: followScroll,
+    onClickCapture,
+  } = useFollowBottom(sentLast(inputs), committed, live, shownInputs, waiting, holding)
+  const further = older !== undefined && !older.exhausted
+  const loadOlder = useMemo(
+    () => (further && older.reading === null && loaded ? () => driver.loadOlder(epoch) : null),
+    [further, older, loaded, driver, epoch],
   )
+  const checkAbove = useOlderAbove(scroller, committed[0]?.key ?? null, loadOlder)
+  const onScroll = useCallback(() => {
+    followScroll()
+    checkAbove()
+  }, [followScroll, checkAbove])
   const keys = [
     ...committed.map(rowKey),
     ...shownInputs.map(input => sentKey(input.messageId)),
@@ -842,7 +854,10 @@ function Conversation({
     },
     [content.entries, committed],
   )
-  const found = useShownEntry(epoch, scroller, entries, loaded, startOf)
+  const found = useShownEntry(epoch, scroller, entries, loaded, startOf, {
+    further,
+    load: loadOlder,
+  })
   const shown = useShownOnce(loaded)
   const notice = (
     <WaitingNotice
