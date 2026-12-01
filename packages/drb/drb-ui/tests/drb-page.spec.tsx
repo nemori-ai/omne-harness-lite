@@ -312,6 +312,20 @@ it('does an operation of a member with the parameters it takes, and shows only i
     expect([unsaid, text.includes(unsaid)]).toEqual([unsaid, false])
 })
 
+it('takes a text parameter on several lines as it was typed: a draft keeps its lines', async () => {
+  const shown = await opened('Spring', {
+    do: () => ({ outcome: 'succeeded', body: { call: 'call-1', result: null } }),
+    show: () => ({ outcome: 'succeeded', body: VIEW }),
+  })
+  await menu(shown.page.getByRole('button', { name: 'drafts 能做的操作' }), '在草稿箱里写一份')
+  const path = shown.page.getByLabelText('path')
+  expect(path.tagName).toBe('TEXTAREA')
+  fireEvent.change(path, { target: { value: '# 标题\n\n周六见。\n' } })
+  fireEvent.click(shown.page.getByRole('button', { name: '发出' }))
+  await settle()
+  expect(shown.fake.last('do')).toMatchObject({ input: tree({ path: '# 标题\n\n周六见。\n' }) })
+})
+
 it('shows a refusal with its reason and next step, and an unknown result pointing at the record, without a call id', async () => {
   const refused = await doWrite(() => ({
     outcome: 'invalid',

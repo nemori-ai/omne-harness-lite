@@ -144,13 +144,15 @@ function OneField({
           checked={value === 'true'}
           onCheckedChange={checked => onChange(checked ? 'true' : 'false')}
         />
-      ) : (
+      ) : field.kind === 'number' ? (
         <Input
           id={id}
-          inputMode={field.kind === 'number' ? 'decimal' : 'text'}
+          inputMode="decimal"
           value={value}
           onChange={event => onChange(event.target.value)}
         />
+      ) : (
+        <Textarea id={id} rows={1} value={value} onChange={event => onChange(event.target.value)} />
       )}
     </Field>
   )
