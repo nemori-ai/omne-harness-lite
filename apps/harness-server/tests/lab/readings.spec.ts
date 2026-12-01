@@ -8,6 +8,8 @@ import {
   withStatementReadings,
   type ReadingsSource,
 } from '../../src/lab/readings.ts'
+import { applyOperatorOps } from '../../src/plugin-tree.ts'
+import type { OperatorOp, RowId, TreeRow } from '../../src/types.ts'
 import { readFileSync } from 'node:fs'
 
 const COUNTED: StorageReadings = {
@@ -84,7 +86,8 @@ describe('the lab tells its storage to count statements', () => {
     const release = JSON.parse(
       readFileSync(new URL('../../config/serve.distribution.json', import.meta.url), 'utf8'),
     ) as { rows: readonly { id: string; config?: object }[] }
-    const rows = withStatementReadings(release.rows) as typeof release.rows
+    const rows = (withStatementReadings({ distribution: release }).distribution as typeof release)
+      .rows
     const storage = rows.find(row => row.id === 'storage')
     const before = release.rows.find(row => row.id === 'storage')
     expect(storage?.config).toEqual({ ...before?.config, statementReadings: true })
@@ -95,9 +98,29 @@ describe('the lab tells its storage to count statements', () => {
   })
 
   it('gives a storage row without a config one with only the switch', () => {
-    expect(withStatementReadings([{ id: 'storage', plugin: 'storageRow' }, 'other'])).toEqual([
-      { id: 'storage', plugin: 'storageRow', config: { statementReadings: true } },
-      'other',
-    ])
+    const distribution = { rows: [{ id: 'storage', plugin: 'storageRow' }, 'other'] }
+    expect(withStatementReadings({ distribution }).distribution).toEqual({
+      rows: [{ id: 'storage', plugin: 'storageRow', config: { statementReadings: true } }, 'other'],
+    })
+  })
+
+  it('keeps the switch on in the config the storage runs with when the operator layer replaces it whole', () => {
+    const release = JSON.parse(
+      readFileSync(new URL('../../config/serve.distribution.json', import.meta.url), 'utf8'),
+    ) as { rows: readonly TreeRow[] }
+    const storageConfig = { storageRoot: '/state/storage', maxWorkers: 16 }
+    const ops: readonly OperatorOp[] = [
+      { kind: 'replace', id: 'storage' as RowId, config: storageConfig },
+      { kind: 'replace', id: 'telemetry' as RowId, config: { budgets: {} } },
+    ]
+    const counted = withStatementReadings({ distribution: release, operator: { ops } })
+    const resolved = applyOperatorOps(
+      (counted.distribution as typeof release).rows,
+      (counted.operator as { ops: readonly OperatorOp[] }).ops,
+    )
+    const config = (id: string) => resolved.rows.find(row => row.id === id)?.config
+    expect(config('storage')).toEqual({ ...storageConfig, statementReadings: true })
+    expect(config('telemetry')).toEqual({ budgets: {} })
+    expect(storageConfig).not.toHaveProperty('statementReadings')
   })
 })

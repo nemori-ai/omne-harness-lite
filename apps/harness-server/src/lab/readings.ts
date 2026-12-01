@@ -19,14 +19,34 @@ export const labVisibility: Visibility = new Map([
 
 const STORAGE_ROW = 'storage'
 
-/** The lab has its storage count statements; every other row of the distribution stays as it is. */
-export function withStatementReadings(rows: readonly unknown[]): unknown[] {
-  return rows.map(row => {
-    if (typeof row !== 'object' || row === null || !('id' in row) || row.id !== STORAGE_ROW)
-      return row
-    const config = 'config' in row && typeof row.config === 'object' ? row.config : null
-    return { ...row, config: { ...config, statementReadings: true } }
-  })
+const counting = (config: unknown): object => ({
+  ...(typeof config === 'object' ? config : null),
+  statementReadings: true,
+})
+
+const isStorage = (item: unknown): item is Readonly<Record<string, unknown>> =>
+  typeof item === 'object' && item !== null && 'id' in item && item.id === STORAGE_ROW
+
+/**
+ * The lab has its storage count statements, whichever layer gives the storage its config: the row of the release,
+ * and an operator layer that replaces that config whole. Every other row and op stays as it is.
+ */
+export function withStatementReadings<
+  I extends Readonly<{ distribution: unknown; operator?: unknown }>,
+>(inputs: I): I {
+  const distribution = inputs.distribution as { rows?: readonly unknown[] }
+  const rows = (distribution.rows ?? []).map(row =>
+    isStorage(row) ? { ...row, config: counting(row['config']) } : row,
+  )
+  const operator = inputs.operator as { ops?: readonly unknown[] } | undefined
+  const ops = operator?.ops?.map(op =>
+    isStorage(op) && op['kind'] === 'replace' ? { ...op, config: counting(op['config']) } : op,
+  )
+  return {
+    ...inputs,
+    distribution: { ...distribution, rows },
+    ...(operator === undefined || ops === undefined ? {} : { operator: { ...operator, ops } }),
+  }
 }
 
 /** What the storage of this run counted so far; null while the tree has no storage host. */
