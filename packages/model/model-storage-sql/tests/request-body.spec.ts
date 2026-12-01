@@ -1,13 +1,13 @@
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import type { LlmModelRequest } from '@omne-harness/model-contract'
-import { messagesWitness } from '@omne-harness/model-contract/provider'
+import { judgeModelMessage, messagesWitness } from '@omne-harness/model-contract/provider'
 import { ofKind } from '@omne-harness/model-contract/testing'
 import { createSqlModelCommands } from '@omne-harness/model-storage-sql'
 import type { CommitRequestV2, CommitResultV2, SqlStorage } from '@omne-harness/sql-contract'
 import { unpackText } from '@omne-harness/sql-contract/worker'
 import { chunkDigest } from '../src/body-facts.ts'
-import { chunksOf, requestChunks } from '../src/request-body.ts'
+import { chunksOf, RequestBodies, requestChunks } from '../src/request-body.ts'
 import {
   DIGEST,
   REQUEST,
@@ -150,6 +150,62 @@ describe('cutting a body into chunks', () => {
   it('gives no chunk for the empty text and one chunk for a text that fits', () => {
     expect(chunksOf('', 16)).toEqual([])
     expect(chunksOf('abc', 16)).toEqual(['abc'])
+  })
+})
+
+describe('cutting a request at its messages', () => {
+  const said = (id: string, text: string): unknown => {
+    const done = judgeModelMessage({
+      id: `msg_${id.padEnd(22, '0')}`,
+      role: 'user',
+      blocks: [{ kind: 'text', id: `b-${id}`, visibility: { toHuman: true, toModel: true }, text }],
+    })
+    if (!('ok' in done)) throw new Error('fixture message')
+    return done.ok
+  }
+  const conversation = (seed: number, length: number): unknown[] =>
+    fc.sample(fc.string({ unit: 'binary', maxLength: 3000 }), { seed, numRuns: length }).map(
+      (text, at) => said(`s${seed}m${at}`, text),
+    )
+  const over = (messages: readonly unknown[]): LlmModelRequest =>
+    ({ ...REQUEST, messages }) as unknown as LlmModelRequest
+  const encoded = (chunk: string): number => Buffer.byteLength(JSON.stringify(chunk), 'utf8')
+
+  it('gives chunks that put together are the request text, each within the encoded size', () => {
+    for (let seed = 1; seed <= 30; seed += 1)
+      for (const bytes of [64, 1024, 65_536]) {
+        const request = over(conversation(seed, 1 + (seed % 9)))
+        const chunks = requestChunks(request, bytes)
+        expect(chunks.join('')).toBe(JSON.stringify(request))
+        for (const chunk of chunks) expect(encoded(chunk)).toBeLessThanOrEqual(bytes)
+      }
+  })
+
+  it('keeps the chunks of the earlier messages when a message is added', () => {
+    for (let seed = 1; seed <= 30; seed += 1) {
+      const log = conversation(seed, 12)
+      const before = new Set(requestChunks(over(log.slice(0, 11)), 1024))
+      const after = requestChunks(over(log), 1024)
+      const added = requestChunks(over(log.slice(11)), 1024).length
+      expect(after.filter(chunk => !before.has(chunk)).length).toBeLessThanOrEqual(added + 1)
+    }
+  })
+
+  it('digests only the chunks a longer history adds', () => {
+    const log = conversation(7, 300)
+    const work = (length: number): number => {
+      let digests = 0
+      const bodies = new RequestBodies({ bytes: 1024, graceMs: 0, clock: () => 0 }, text => {
+        digests += 1
+        return chunkDigest(text)
+      })
+      bodies.plan('t', { request: over(log.slice(0, length - 1)), digest: 'd' }, false)
+      digests = 0
+      bodies.plan('t', { request: over(log.slice(0, length)), digest: 'd' }, false)
+      return digests
+    }
+    expect(work(290)).toBeLessThanOrEqual(work(20) + 2)
+    expect(work(290)).toBeLessThan(10)
   })
 })
 

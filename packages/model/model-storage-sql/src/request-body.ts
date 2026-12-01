@@ -1,4 +1,5 @@
 import type { FixedModelRequest } from '@omne-harness/model-contract'
+import { isJudgedModelMessage } from '@omne-harness/model-contract/provider'
 import type { BodyManifest } from './write-facts.ts'
 
 const HIGH_SURROGATE_FIRST = 0xd800
@@ -31,8 +32,121 @@ export function chunksOf(text: string, bytes: number): readonly string[] {
   return chunks
 }
 
+type Digest = (piece: string) => string
+
+/** One chunk of a request body; its digest is kept with it when the chunk is a run of messages. */
+type Cut = Readonly<{ text: string; digestWith(digest: Digest): string }>
+
+type Written = Readonly<{ text: string; encoded: number }>
+const written = new WeakMap<object, Written>()
+
+function writtenOf(message: unknown): Written {
+  const key = typeof message === 'object' && message !== null ? message : null
+  const known = key === null ? undefined : written.get(key)
+  if (known !== undefined) return known
+  const text = JSON.stringify(message)
+  const made = { text, encoded: encodedBytes(text) }
+  if (key !== null && isJudgedModelMessage(message)) written.set(key, made)
+  return made
+}
+
+const once = (text: string): Cut => ({ text, digestWith: digest => digest(text) })
+
+function kept(text: string): Cut {
+  let digested: Readonly<{ by: Digest; value: string }> | null = null
+  return {
+    text,
+    digestWith(digest) {
+      if (digested?.by !== digest) digested = { by: digest, value: digest(text) }
+      return digested.value
+    },
+  }
+}
+
+type Run = Readonly<{ members: readonly unknown[]; leading: boolean; bytes: number; cuts: readonly Cut[] }>
+const runs = new WeakMap<object, Run>()
+
+// A run of messages is the same chunk while the same judged messages start it, so a longer history
+// writes and digests only the runs it adds.
+function runOf(members: readonly unknown[], leading: boolean, bytes: number): readonly Cut[] {
+  const [first] = members
+  const key = typeof first === 'object' && first !== null ? first : null
+  const known = key === null ? undefined : runs.get(key)
+  if (
+    known !== undefined &&
+    known.leading === leading &&
+    known.bytes === bytes &&
+    known.members.length === members.length &&
+    known.members.every((member, at) => member === members[at])
+  )
+    return known.cuts
+  const text = members
+    .map((member, at) => (leading || at > 0 ? ',' : '') + writtenOf(member).text)
+    .join('')
+  const cuts = chunksOf(text, bytes).map(kept)
+  if (key !== null && members.every(isJudgedModelMessage))
+    runs.set(key, { members, leading, bytes, cuts })
+  return cuts
+}
+
+const MARK = '\u0000omne-request-messages\u0000'
+const MARK_TEXT = JSON.stringify(MARK)
+
+function envelopeOf(request: FixedModelRequest): Readonly<{ head: string; tail: string }> | null {
+  const text = JSON.stringify({ ...request, messages: MARK })
+  const at = text.indexOf(MARK_TEXT)
+  if (at === -1 || text.includes(MARK_TEXT, at + 1)) return null
+  return { head: `${text.slice(0, at)}[`, tail: `]${text.slice(at + MARK_TEXT.length)}` }
+}
+
+/** A part of the body text in order: the text before the messages, one message, the text after. */
+type Part = Readonly<{ size: number; message: number | null; text: () => string }>
+
+const QUOTES = 2
+
+// The body is cut where its parts meet: the parts that fit a chunk go in it together, and a part
+// that does not fit is cut alone. A chunk of whole messages is kept with its messages.
+function cutRequest(request: FixedModelRequest, bytes: number): readonly Cut[] {
+  const messages: readonly unknown[] | null = 'messages' in request ? request.messages : null
+  const envelope = messages === null ? null : envelopeOf(request)
+  if (messages === null || envelope === null)
+    return chunksOf(JSON.stringify(request), bytes).map(once)
+  const outer = (text: string): Part => ({
+    size: encodedBytes(text) - QUOTES,
+    message: null,
+    text: () => text,
+  })
+  const parts: Part[] = [
+    outer(envelope.head),
+    ...messages.map((message, at): Part => {
+      const { text, encoded } = writtenOf(message)
+      const comma = at > 0 ? ',' : ''
+      return { size: encoded - QUOTES + comma.length, message: at, text: () => comma + text }
+    }),
+    outer(envelope.tail),
+  ]
+  const groups: Part[][] = []
+  let size = 0
+  for (const part of parts) {
+    const group = groups.at(-1)
+    if (group === undefined || size + part.size + QUOTES > bytes) {
+      groups.push([part])
+      size = part.size
+      continue
+    }
+    group.push(part)
+    size += part.size
+  }
+  return groups.flatMap(group => {
+    const first = group[0]?.message ?? null
+    if (first !== null && group.every(part => part.message !== null))
+      return runOf(messages.slice(first, first + group.length), first > 0, bytes)
+    return chunksOf(group.map(part => part.text()).join(''), bytes).map(once)
+  })
+}
+
 export function requestChunks(request: FixedModelRequest, bytes: number): readonly string[] {
-  return chunksOf(JSON.stringify(request), bytes)
+  return cutRequest(request, bytes).map(cut => cut.text)
 }
 
 export type RequestPiece = Readonly<{ seq: number; text: string; chunk: string }>
@@ -79,10 +193,10 @@ export class RequestBodies {
     body: Readonly<{ request: FixedModelRequest; digest: string }>,
     sweep: boolean,
   ): Readonly<{ uploads: readonly RequestPiece[]; manifest: BodyManifest }> {
-    const pieces = requestChunks(body.request, this.#limits.bytes).map((text, seq) => ({
+    const pieces = cutRequest(body.request, this.#limits.bytes).map((cut, seq) => ({
       seq,
-      text,
-      chunk: this.#digest(text),
+      text: cut.text,
+      chunk: cut.digestWith(this.#digest),
     }))
     const missing = this.#stored.missing(tenant, pieces)
     const inline = missing.length <= 1
