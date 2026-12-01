@@ -4,6 +4,7 @@ import type {
   Item,
   ItemId,
   Pile,
+  PileEvent,
   PileId,
   Reference,
 } from '@omne-harness/canvas-contract'
@@ -24,6 +25,11 @@ export interface CanvasFacts {
   dropItem(canvas: CanvasId, id: ItemId): void
   putPile(canvas: CanvasId, pile: Pile): void
   dropPile(canvas: CanvasId, id: PileId): void
+  /** Kept in the same commit as the write that made it, until it is settled. */
+  recordPileEvent(event: PileEvent): void
+  /** The events not yet settled, the oldest first. */
+  pileEvents(limit: number): readonly PileEvent[]
+  settlePileEvent(event: Pick<PileEvent, 'canvas' | 'revision' | 'pile'>): void
 }
 
 const byText = (left: string, right: string) => (left < right ? -1 : left > right ? 1 : 0)
@@ -54,3 +60,6 @@ export function awayOf(
 export function placingOf(facts: CanvasFacts, canvas: CanvasId, reference: Reference): Placing {
   return { item: facts.itemOf(canvas, reference), placed: facts.items(canvas, 'on').length }
 }
+
+export const pendingPileEventsOf = (facts: CanvasFacts, limit: number): readonly PileEvent[] =>
+  facts.pileEvents(limit)

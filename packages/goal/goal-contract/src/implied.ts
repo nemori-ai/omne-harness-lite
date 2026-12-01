@@ -52,5 +52,6 @@ export function impliedRecord(before: GoalRecord | null, start: ImpliedStart): G
     wake: null,
     observed: null,
     examination: NO_EXAMINATION,
+    closure: null,
   }
 }

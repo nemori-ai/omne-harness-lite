@@ -42,6 +42,7 @@ import { createGoalCards } from './cards.ts'
 import {
   createGoalAuthority,
   lateCalls,
+  lateClosures,
   lateDecisions,
   lateExamining,
   lateHistory,
@@ -115,6 +116,7 @@ export const goalRow = defineRow({
         judging: releaseJudging(settings),
         examining: lateExamining(holder),
         changes,
+        closures: lateClosures(holder),
       },
       clock: { now: () => instantTextOf(ctx, 'goal') },
       timers: runTimeOf(ctx),

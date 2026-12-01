@@ -593,12 +593,12 @@ const detail = {
     catchUp: { kind: 'none' },
     overlap: 'parallel',
     misfire: null,
-    notifications: [],
   },
   definitionRevision: 1,
   reason: null,
   executionWhere: { kind: 'program', programRef: 'probe', executionRef: 'program:g:j' },
   events: [{ seq: 1, kind: 'accepted', at }],
+  notices: [{ event: 'succeeded', state: 'handed', at, ref: 'notice-1', refusal: null }],
 }
 const shownJob = {
   job: JOB,
@@ -619,6 +619,7 @@ const shownJob = {
   reason: null,
   where: { kind: 'program', program: 'probe', execution: 'program:g:j' },
   events: [{ seq: 1, kind: 'accepted', at }],
+  notices: [{ event: 'succeeded', state: 'handed', at, ref: 'notice-1', refusal: null }],
 }
 const ok = (value: unknown) => ({ kind: 'ok', value })
 const failed = (code: string) => ({ kind: 'error', error: error(code) })
@@ -939,7 +940,6 @@ describe('agent work a person writes is completed before it is read', () => {
         catchUp: { kind: 'none' },
         overlap: 'skip',
         misfire: null,
-        notifications: [],
       },
     })
   const committed = { kind: 'committed', operationRef: 'o', value: view('active'), replayed: false }

@@ -253,5 +253,6 @@ export function jobDetailOf(detail: ScheduleJobDetail) {
     work: treeOf(work),
     where: whereOf(detail.executionWhere),
     events: detail.events.map(event => ({ ...event, at: instantOf(event.at) })),
+    notices: detail.notices.map(notice => ({ ...notice, at: instantOf(notice.at) })),
   } as const
 }

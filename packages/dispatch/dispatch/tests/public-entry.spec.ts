@@ -12,6 +12,7 @@ it('exports the registry, the scripts, the identities and the helpers of the por
     'isUnfinished',
     'messageInputOf',
     'recordDelivery',
+    'recordNotice',
     'reportInputOf',
   ])
 })

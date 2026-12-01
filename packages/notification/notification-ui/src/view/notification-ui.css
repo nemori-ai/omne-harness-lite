@@ -164,8 +164,11 @@
   gap: var(--omne-space-inline);
 }
 
-/* What opens under a row starts where its copy does: the row's inline padding, the mark and the gap. */
+/* What opens under a row starts where its copy does: the row's inline padding, the mark and the gap.
+   It sits above the title's press, so what is in it can be pressed and selected. */
 .notification-more {
+  position: relative;
+  z-index: 1;
   display: grid;
   gap: var(--omne-space-inline);
   min-width: 0;

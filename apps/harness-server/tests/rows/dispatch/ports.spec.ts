@@ -198,7 +198,13 @@ describe('the ports the contributing rows mount', () => {
   const started = { id: D, session: S }
 
   it('answers every read as unavailable and makes no write while no row has mounted its port', async () => {
-    const holder: DispatchHolder = { sessions: null, waits: null, copies: null, turns: null }
+    const holder: DispatchHolder = {
+      sessions: null,
+      waits: null,
+      copies: null,
+      reports: null,
+      turns: null,
+    }
     const sessions = lateSessions(holder)
     expect(await sessions.row(T, S)).toEqual({ kind: 'unavailable' })
     expect(await sessions.startFate(T, started)).toEqual({ kind: 'unavailable' })
@@ -211,7 +217,13 @@ describe('the ports the contributing rows mount', () => {
   })
 
   it('reads the mounted port at each call, so a row that comes and goes is seen', async () => {
-    const holder: DispatchHolder = { sessions: null, waits: null, copies: null, turns: null }
+    const holder: DispatchHolder = {
+      sessions: null,
+      waits: null,
+      copies: null,
+      reports: null,
+      turns: null,
+    }
     const sessions = lateSessions(holder)
     const waits = lateWaits(holder)
     const row = { kind: 'read', value: null } as const
@@ -230,7 +242,13 @@ describe('the ports the contributing rows mount', () => {
   })
 
   it('cannot fix the moment of a spawn while the row that knows Session is not started, and asks it when it is', async () => {
-    const holder: DispatchHolder = { sessions: null, waits: null, copies: null, turns: null }
+    const holder: DispatchHolder = {
+      sessions: null,
+      waits: null,
+      copies: null,
+      reports: null,
+      turns: null,
+    }
     const copies = lateCopies(holder)
     expect(await copies.moment(T, S, 'call-1')).toEqual({ kind: 'unavailable' })
     const fixed = { kind: 'read', value: { kind: 'moment', moment: 'm' } } as const

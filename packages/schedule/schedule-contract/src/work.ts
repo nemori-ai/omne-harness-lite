@@ -90,11 +90,6 @@ export const ScheduleReminderContentSchema = z.strictObject({
     .nullable(),
   body: scheduleUtf8TextSchema(16_384),
 })
-export const ScheduleExecutionNotificationSchema = z.strictObject({
-  event: z.enum(['started', 'succeeded', 'failed', 'cancelled']),
-  content: ScheduleReminderContentSchema,
-  target: ScheduleTargetSchema,
-})
 export const ScheduleScopeSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('fleet') }),
   z.strictObject({ kind: z.literal('device'), deviceRef: ref }),
@@ -114,13 +109,6 @@ const execution = {
   catchUp: ScheduleCatchUpSchema,
   overlap: ScheduleOverlapSchema,
   misfire: ScheduleMisfireSchema.nullable(),
-  notifications: z
-    .array(ScheduleExecutionNotificationSchema)
-    .max(4)
-    .refine(
-      items => new Set(items.map(item => item.event)).size === items.length,
-      'Each notification event occurs at most once',
-    ),
 }
 const reminder = z.strictObject({
   kind: z.literal('reminder'),

@@ -1,4 +1,4 @@
-import { createGoals, type GoalStore } from '@omne-harness/goal'
+import { createGoals, type GoalClosures, type GoalStore } from '@omne-harness/goal'
 import {
   createMemoryGoalStore,
   fakeAuthority,
@@ -39,7 +39,10 @@ export const ADD_RULE: Proposal = {
   changes: [{ op: 'add', section: 'rules', entry: { statement: '每次提交前跑 lint。' } }],
 }
 
-export function world(wrap: (store: GoalStore) => GoalStore = store => store) {
+export function world(
+  wrap: (store: GoalStore) => GoalStore = store => store,
+  closures?: GoalClosures,
+) {
   const store = createMemoryGoalStore()
   const authority = fakeAuthority()
   const sessions = fakeSessions()
@@ -73,6 +76,7 @@ export function world(wrap: (store: GoalStore) => GoalStore = store => store) {
         if (listening.fails) throw new Error('a listener failed')
       },
     },
+    ...(closures === undefined ? {} : { closures }),
   })
   const direct = (change: Partial<DirectWrite> = {}): DirectWrite => ({
     session: SESSION,

@@ -14,9 +14,10 @@ import {
   ReadingToolbar,
   Section,
   ReadBlock,
+  StateWord,
 } from '@omne-harness/ui-kit'
 import { encodeInstant } from '@omne-harness/utc-instant'
-import { useRef, useState, type JSX } from 'react'
+import { useRef, useState, type JSX, type ReactNode } from 'react'
 import {
   carriedText,
   jobWord,
@@ -178,6 +179,43 @@ function Cancel({
   )
 }
 
+type Notice = NonNullable<JobDetail['notices']>[number]
+
+const EVENT_WORDS: Readonly<Record<Notice['event'], ReactNode>> = {
+  started: '开始',
+  succeeded: '成功',
+  failed: <StateWord state="failed" />,
+  cancelled: '取消',
+  blocked: '受阻',
+  due: '到点',
+}
+
+function handing(notice: Notice): string | null {
+  if (notice.state === 'handed') return null
+  if (notice.state === 'pending') return '还没交出'
+  if (notice.state === 'unknown') return '回执不知道'
+  return notice.refusal === null ? '通知没有接下' : `通知没有接下：${notice.refusal}`
+}
+
+function Notices({ notices }: Readonly<{ notices: JobDetail['notices'] }>): JSX.Element | null {
+  if (notices === undefined || notices.length === 0) return null
+  return (
+    <Section id="schedule-job-notices" title="交给通知的事件">
+      <ul className="schedule-steps" aria-label="交给通知的每个事件">
+        {notices.map((notice, index) => {
+          const said = handing(notice)
+          return (
+            <li key={`${notice.event} ${index}`}>
+              <Ago at={encodeInstant(notice.at)} /> {EVENT_WORDS[notice.event]}
+              {said === null ? null : ` · ${said}`}
+            </li>
+          )
+        })}
+      </ul>
+    </Section>
+  )
+}
+
 type JobProps = Readonly<{
   detail: JobDetail
   tenant: TenantId
@@ -221,6 +259,7 @@ function Job({ detail, tenant, titles, onOpenSession }: JobProps): JSX.Element {
           {open}
         </FactRow>
       </FactList>
+      <Notices notices={detail.notices} />
       <Section id="schedule-job-steps" title="经过">
         <ol className="schedule-steps" aria-label="经过的每一步">
           {detail.events.map(event => (

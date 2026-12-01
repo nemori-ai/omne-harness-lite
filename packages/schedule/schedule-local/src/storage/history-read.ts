@@ -13,7 +13,8 @@ import {
 } from '@omne-harness/schedule-contract'
 import type { ReadPort, SqlValue } from '@omne-harness/sql-contract/worker'
 import { canonical } from './encoding.ts'
-import { jobRecordSchema, readJob } from './dispatch-jobs.ts'
+import { jobRecordSchema, readJob, type JobRecord } from './dispatch-jobs.ts'
+import { jobNotices } from './dispatch-notices.ts'
 import { storageScopeSchema } from './schema.ts'
 
 const common = { scope: storageScopeSchema, owner: ScheduleOwnerSchema }
@@ -71,7 +72,29 @@ const lapseSchema = z.object({
   selected: z.int(),
 })
 
-function rowOf(row: Record<string, unknown>): ScheduleExecutionRow {
+function notificationOf(port: ReadPort, owner: ScheduleOwner, job: JobRecord) {
+  const { body } = job.summary
+  if (body.kind !== 'notification') return null
+  const due = jobNotices(port, owner, job.summary.jobId).find(notice => notice.event === 'due')
+  if (due === undefined) return null
+  return {
+    notificationIntentId: body.notificationIntentId,
+    notificationId: body.notificationId,
+    observedAt: due.at,
+    ...(body.primaryOutcome === 'durableAvailable'
+      ? {
+          outcome: body.primaryOutcome,
+          durableAvailableReceiptRef: body.durableAvailableReceiptRef,
+        }
+      : { outcome: body.primaryOutcome, durableAvailableReceiptRef: null }),
+  }
+}
+
+function rowOf(
+  port: ReadPort,
+  owner: ScheduleOwner,
+  row: Record<string, unknown>,
+): ScheduleExecutionRow {
   const at = ScheduleInstantSchema.parse(row['at'])
   const rowRef = z.string().parse(row['ref'])
   if (row['kind'] === 'direct') {
@@ -111,7 +134,7 @@ function rowOf(row: Record<string, unknown>): ScheduleExecutionRow {
     receipt: stored.receipt,
     job: job?.summary ?? null,
     run: job === null ? null : { ...job.run, reason: job.reason },
-    notification: null,
+    notification: job === null ? null : notificationOf(port, owner, job),
   }
 }
 
@@ -141,7 +164,7 @@ export function readHistory(port: ReadPort, input: Extract<HistoryRequest, { kin
   const records = result.rows.map(values =>
     Object.fromEntries(result.columns.map((column, index) => [column, values[index]])),
   )
-  const items = records.slice(0, input.limit).map(rowOf)
+  const items = records.slice(0, input.limit).map(row => rowOf(port, input.owner, row))
   const last = items.at(-1)
   return {
     items,
@@ -191,6 +214,7 @@ export function readJobDetail(port: ReadPort, owner: ScheduleOwner, jobId: strin
     reason: job.reason,
     executionWhere: whereOf(work, executionRef),
     events,
+    notices: jobNotices(port, owner, jobId),
   }
 }
 

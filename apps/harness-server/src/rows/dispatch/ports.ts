@@ -2,6 +2,7 @@ import type {
   AgentDefinitions,
   ContextCopies,
   DispatchAuthority,
+  DispatchReports,
   DispatchSessions,
   ReportWaits,
 } from '@omne-harness/dispatch'
@@ -26,6 +27,11 @@ export function lateSessions(holder: DispatchHolder): DispatchSessions {
     has: (...input) => holder.sessions?.has(...input) ?? Promise.resolve(UNAVAILABLE),
     cancelStart: (...input) => holder.sessions?.cancelStart(...input) ?? Promise.resolve('unknown'),
   }
+}
+
+/** The teller as it is mounted now. While it is not, the event stays owed. */
+export function lateReports(holder: DispatchHolder): DispatchReports {
+  return { told: dispatch => holder.reports?.told(dispatch) ?? Promise.resolve(UNAVAILABLE) }
 }
 
 export function lateWaits(holder: DispatchHolder): ReportWaits {

@@ -9,6 +9,7 @@ import {
   InlineNotice,
   LoadingIndicator,
   LoadingState,
+  OpenIcon,
   Prose,
   RetryIcon,
   StateWord,
@@ -40,6 +41,7 @@ import {
 } from '../parts.ts'
 import { wallNow } from '../model/snooze-times.ts'
 import { SnoozeMenu } from './snooze-menu.tsx'
+import type { Locate } from './standing-section.tsx'
 
 const NOTICE: Readonly<Record<Notice, string>> = {
   'restore-first': '这一条已经办完或划掉了，要先恢复才能改。',
@@ -106,10 +108,12 @@ function Detail({
   opened,
   state,
   driver,
+  locate,
 }: {
   readonly opened: Opened
   readonly state: State
   readonly driver: InboxDriver
+  readonly locate: Locate
 }): JSX.Element {
   const { view } = opened
   if (view === 'reading') return <LoadingState label="正在读取……" />
@@ -139,7 +143,7 @@ function Detail({
         </FactRow>
         {view.locator === null ? null : (
           <FactRow term="去处">
-            {view.locator.kind} <code className="notification-code">{view.locator.ref}</code>
+            <Whereabouts locator={view.locator} locate={locate} />
           </FactRow>
         )}
         <FactRow term="缘由">{causeText(view.cause)}</FactRow>
@@ -155,6 +159,27 @@ function Detail({
   )
 }
 
+function Whereabouts({
+  locator,
+  locate,
+}: {
+  readonly locator: NonNullable<Parameters<Locate>[0]>
+  readonly locate: Locate
+}): JSX.Element {
+  const go = locate(locator)
+  if (go === undefined)
+    return (
+      <>
+        {locator.kind} <code className="notification-code">{locator.ref}</code>
+      </>
+    )
+  return (
+    <IconButton label="到那里去看" size="icon-compact" onClick={go}>
+      <OpenIcon aria-hidden="true" />
+    </IconButton>
+  )
+}
+
 export type RowDrawer = (entry: Entry, generic: () => ReactNode) => ReactNode
 
 export type EntryRowProps = Readonly<{
@@ -165,6 +190,7 @@ export type EntryRowProps = Readonly<{
   driver: InboxDriver
   focused?: boolean
   drawn: RowDrawer
+  locate: Locate
 }>
 
 export function EntryRow(props: EntryRowProps): JSX.Element {
@@ -244,7 +270,7 @@ function RowActions({ entry, driver, marking, snoozed }: RowActionsProps) {
   )
 }
 
-function RowBody({ entry, source, state, driver }: EntryRowProps): JSX.Element {
+function RowBody({ entry, source, state, driver, locate }: EntryRowProps): JSX.Element {
   const key = keyOf(entry)
   const marking = state.marking[key]
   const notice = state.notices[key]
@@ -282,7 +308,9 @@ function RowBody({ entry, source, state, driver }: EntryRowProps): JSX.Element {
               <p>{NOTICE[notice]}</p>
             </InlineNotice>
           )}
-          {opened === null ? null : <Detail opened={opened} state={state} driver={driver} />}
+          {opened === null ? null : (
+            <Detail opened={opened} state={state} driver={driver} locate={locate} />
+          )}
         </div>
       )}
     </>

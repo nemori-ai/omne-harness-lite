@@ -249,6 +249,7 @@ async function openTenantApplication(
       standing: standingOf(ctx, tenantRef),
       missingCarriers: purpose => missingCarriers(carriers, purpose, tenantRef),
       executor: work => executorOf(carriers, work),
+      notices: () => carriers.results.notices(),
       policy: config.dispatch,
       report: error =>
         ctx.logger('schedule').warn('schedule dispatch round failed: %s', String(error)),

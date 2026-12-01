@@ -4,6 +4,7 @@ import type { GoalRecord } from '@omne-harness/goal-contract'
 export interface GoalTxn {
   /** The latest goal of this session, live or settled. */
   latest(session: string): GoalRecord | null
+  generation(session: string, generation: number): GoalRecord | null
   insert(record: GoalRecord): void
   replace(record: GoalRecord): void
 }
@@ -17,6 +18,14 @@ export type CommitCommand = Readonly<{
 export type CommitResult =
   | Readonly<{ kind: 'written'; record: GoalRecord }>
   | Readonly<{ kind: 'stale'; current: GoalRecord | null }>
+
+export type ClosureTold = Readonly<{ session: string; generation: number }>
+
+/** Clears the closure a goal owed: no version is taken, and a goal that owes none, or is not there, is left as it is. */
+export function clearClosure(txn: GoalTxn, { session, generation }: ClosureTold): void {
+  const row = txn.generation(session, generation)
+  if (row !== null && row.closure !== null) txn.replace({ ...row, closure: null })
+}
 
 /** The one write: it stands only on the version it was decided on, and takes the next version. */
 export function commitGoal(txn: GoalTxn, command: CommitCommand): CommitResult {

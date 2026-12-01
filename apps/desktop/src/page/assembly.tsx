@@ -41,7 +41,11 @@ import {
   createModelUiModule,
   modelChoicesKey,
 } from '@omne-harness/model-ui/cordis'
-import { createNotificationUiModule, inboxSections } from '@omne-harness/notification-ui/cordis'
+import {
+  createNotificationUiModule,
+  inboxSections,
+  notificationObjectPicker,
+} from '@omne-harness/notification-ui/cordis'
 import '@omne-harness/notification-ui/notification-ui.css'
 import type { InspectionResult } from '@omne-harness/interface-protocol'
 import { measure, waitFor } from '@omne-harness/interface-ui'
@@ -52,7 +56,7 @@ import '@omne-harness/plugin-ui/plugin-ui.css'
 import type { ProtocolContract } from '@omne-harness/public-contract'
 import * as React from 'react'
 import '@omne-harness/schedule-ui/schedule-ui.css'
-import { createScheduleUiModule } from '@omne-harness/schedule-ui/cordis'
+import { createScheduleUiModule, scheduleJobTarget } from '@omne-harness/schedule-ui/cordis'
 import {
   conversationTarget,
   createSessionUiModule,
@@ -152,6 +156,8 @@ export type PageOptions = Readonly<{
 const STANDING_TARGETS = {
   calendar: () => ({ page: CALENDAR_PAGE_ID }),
   extension: (ref: string) => ({ page: ASSETS_PAGE, subject: ref }),
+  job: scheduleJobTarget,
+  session: (ref: string) => conversationTarget(ref),
 } as const
 
 function pageDrawn(): boolean {
@@ -201,6 +207,7 @@ export function pageAssembly({ store, looks, viewing }: PageOptions): Assembly {
         conversation: conversationTarget,
         sessionStatus,
         sessionTitles: sessionTitlesKey,
+        objectPickers: notificationObjectPicker,
       }),
       calendarUiModule,
       assetsUiModule,

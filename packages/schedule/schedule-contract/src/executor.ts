@@ -78,7 +78,7 @@ export type ScheduleProgram = Readonly<{
 
 export type ScheduleWorkPath = 'program' | 'agent.new' | 'agent.existing'
 
-/** What carries the results and notices of a Job: a publication, a return target, an archive, or the notifications. */
+/** What carries the results and notices of a Job: a publication, a return target, an archive, or the one that tells people. */
 export type ScheduleResultCarrier = Readonly<{
   kind: 'publication' | 'return' | 'archive' | 'notification'
   ref: string | null
