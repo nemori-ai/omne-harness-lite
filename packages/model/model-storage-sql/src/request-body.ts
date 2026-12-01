@@ -41,7 +41,7 @@ const written = new WeakMap<object, Written>()
 
 function writtenOf(message: object): Written {
   const judged = isJudgedModelMessage(message)
-  const known = judged ? written.get(message) : undefined
+  const known = written.get(message)
   if (known !== undefined) return known
   const text = JSON.stringify(message)
   const made = { text, encoded: encodedBytes(text) }
@@ -77,7 +77,7 @@ function runOf(
   bytes: number,
 ): readonly Cut[] {
   const judged = members.every(isJudgedModelMessage)
-  const known = judged ? runs.get(first) : undefined
+  const known = runs.get(first)
   if (
     known !== undefined &&
     known.leading === leading &&
@@ -109,10 +109,10 @@ type Part = Readonly<{ size: number; message: object | null; text: () => string 
 const QUOTES = 2
 
 function cutRequest(request: FixedModelRequest, bytes: number): readonly Cut[] {
-  const messages: readonly object[] | null = 'messages' in request ? request.messages : null
-  const envelope = messages === null ? null : envelopeOf(request)
-  if (messages === null || envelope === null)
-    return chunksOf(JSON.stringify(request), bytes).map(once)
+  if (!('messages' in request)) return chunksOf(JSON.stringify(request), bytes).map(once)
+  const messages: readonly object[] = request.messages
+  const envelope = envelopeOf(request)
+  if (envelope === null) return chunksOf(JSON.stringify(request), bytes).map(once)
   const outer = (text: string): Part => ({
     size: encodedBytes(text) - QUOTES,
     message: null,

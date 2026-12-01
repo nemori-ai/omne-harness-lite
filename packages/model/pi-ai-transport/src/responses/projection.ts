@@ -257,9 +257,7 @@ type Remembered = Readonly<{ contribution: Contribution; treatment: string | nul
 const remembered = new WeakMap<ResponsesRecord, WeakMap<ChatMessage, Remembered>>()
 
 function treatmentKey(treatment: ReplayTreatment | undefined): string | null {
-  if (treatment === undefined) return null
-  const carry = treatment.continuable ? treatment.carry.join(',') : ''
-  return `${String(treatment.continuable)}|${treatment.thinking}|${carry}`
+  return treatment === undefined ? null : `${String(treatment.continuable)}|${treatment.thinking}`
 }
 
 function refersToMedia(message: ChatMessage): boolean {
@@ -587,13 +585,7 @@ const sameList = (left: readonly unknown[], right: readonly unknown[]): boolean 
 function imagesMessage(images: Images): Flushed {
   const [first] = images.content
   const known = first === undefined ? undefined : flushed.get(first)
-  if (
-    known !== undefined &&
-    known.images.message === images.message &&
-    sameList(known.images.content, images.content) &&
-    sameList(known.images.blocks, images.blocks)
-  )
-    return known
+  if (known !== undefined && sameList(known.images.content, images.content)) return known
   const made: Flushed = {
     images,
     item: messageItem('user', images.content),
@@ -612,7 +604,7 @@ function imagesMessage(images: Images): Flushed {
 function flushImages(built: Built): void {
   const images = built.images
   built.images = null
-  if (images === null || images.content.length === 0) return
+  if (images === null) return
   const { item, turn } = imagesMessage(images)
   built.items.push(item)
   built.view.push(turn)
