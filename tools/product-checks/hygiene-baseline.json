@@ -87,7 +87,6 @@
       "packages/session/session-adapters/src/testing/journal.ts": 4140,
       "packages/session/session-adapters/src/testing/session.ts": 1185,
       "packages/session/session-contract/src/testing-transactions.ts": 2424,
-      "packages/session/session-storage-sql/src/worker/participant.ts": 1003,
       "packages/tool/tool-contract/src/testing-executor-binding.ts": 1022,
       "packages/tool/tool-cordis-contract/src/testing.ts": 1374,
       "packages/tool/tool-host-local/src/start-coordinator.ts": 1037,

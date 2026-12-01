@@ -201,7 +201,7 @@ function judgeReply(
     case 'participated': {
       if (!('response' in record) || !isStrictJson(record['response'])) return null
       const carried = record['carried']
-      if (carried !== undefined && !isStrictJson(carried)) return null
+      if (carried !== undefined && typeof carried !== 'string') return null
       const response = record['response']
       return {
         kind: 'ok',
@@ -363,7 +363,7 @@ export function runParticipants(
           diagnostic: clipDiagnostic('response_limit', env.maxDiagnosticBytes),
         }
       else if (reply.kind === 'participated' && reply.carried !== undefined) {
-        const carried = utf8Length(JSON.stringify(reply.carried))
+        const carried = utf8Length(reply.carried)
         if (
           size + carried <= env.maxResponseBytes &&
           responseBytes + carried <= env.maxOperationResponseBytes

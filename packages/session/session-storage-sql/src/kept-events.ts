@@ -30,7 +30,8 @@ type Session = { pub: number; executions: Map<string, Kept> }
 
 const sequenceOf = (event: ExecutionEvent): bigint => BigInt(event.sequence)
 
-function touchedOf(carried: JsonValue | undefined): Map<string, Page | null> | null {
+function touchedOf(text: string | undefined): Map<string, Page | null> | null {
+  const carried = text === undefined ? undefined : (JSON.parse(text) as JsonValue)
   if (!Array.isArray(carried)) return null
   const touched = new Map<string, Page | null>()
   for (const item of carried) {
@@ -62,7 +63,7 @@ function folded(before: Kept | undefined, page: Page): Kept | null {
 export class KeptEvents {
   readonly #sessions = new Map<string, Session>()
 
-  published(session: string, pub: number, carried: JsonValue | undefined): void {
+  published(session: string, pub: number, carried: string | undefined): void {
     const known = this.#sessions.get(session)
     if (carried === undefined && known?.pub === pub) return
     const touched = touchedOf(carried)

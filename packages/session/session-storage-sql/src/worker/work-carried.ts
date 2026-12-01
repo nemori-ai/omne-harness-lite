@@ -5,16 +5,10 @@ import {
   type WorkSnapshot,
 } from '@omne-harness/session-contract'
 import type { JsonValue } from '@omne-harness/sql-contract'
-import { decodeValue, encodeValue } from '../codec.ts'
+import { encodeValue } from '../codec.ts'
 import { writeEntryText } from '../entry-codec.ts'
 import type { CarriedIndex, WorkCarried } from '../work-cache.ts'
-import { indexInput, settledOf } from '../work-input.ts'
-import {
-  workIndexOf,
-  type HistoryBasis,
-  type SessionHistory,
-  type WorkIndexInput,
-} from './history-index.ts'
+import type { HistoryBasis, SessionHistory } from './history-index.ts'
 import type { SessionWorkReply } from '../participants.ts'
 import { readVersion, type Executor } from './support.ts'
 
@@ -32,42 +26,27 @@ export function callsBefore(
   return encodeValue(left(keys))
 }
 
-const carriedIndex = (history: SessionHistory, reads: boolean): CarriedIndex => ({
-  value: encodeValue(
-    reads ? { index: history.index, reads: { ...history.reads, attempts: [] } } : history.index,
-  ),
+const carriedIndex = (history: SessionHistory): CarriedIndex => ({
+  value: encodeValue({ index: history.index, reads: { ...history.reads, attempts: [] } }),
   attempts: history.attemptsDigest,
 })
 
 export function carriedOf(
-  port: Executor,
   input: Readonly<{
-    tenant: string
-    session: string
     entries: readonly HistoryEntry[]
     basis: SessionHistory | null
-    snapshot: WorkSnapshot
     calls: JsonValue | null
   }>,
-): WorkCarried | undefined {
-  const { tenant, session, basis, snapshot, calls } = input
+): string | undefined {
+  const { basis, calls } = input
   if (calls === null) return undefined
-  const entries = input.entries.map(writeEntryText)
-  const asked: WorkIndexInput = {
-    ...(decodeValue(indexInput(snapshot)) as WorkIndexInput),
-    executions: settledOf(snapshot).list,
-  }
-  const after = workIndexOf(port, tenant, session, asked, undefined, true)
   const carried: WorkCarried = {
-    entries,
+    entries: input.entries.map(writeEntryText),
     calls,
-    ...(basis === null ? {} : { basis: carriedIndex(basis, true) }),
-    ...(after === 'too-many' ? {} : { index: carriedIndex(after, false) }),
+    ...(basis === null ? {} : { basis: carriedIndex(basis) }),
   }
-  const bytes =
-    entries.reduce((sum, text) => sum + text.length, 0) +
-    JSON.stringify([calls, carried.basis?.value ?? null, carried.index?.value ?? null]).length
-  return bytes > WORK_CARRIED_BYTES ? undefined : carried
+  const text = JSON.stringify(carried)
+  return text.length > WORK_CARRIED_BYTES ? undefined : text
 }
 
 export const WORK_BASIS_BYTES = 16 * 1024

@@ -38,7 +38,7 @@ export function publishedEvents(
   scope: Readonly<{ tenant: string; session: string }>,
   pub: bigint,
   executions: readonly string[],
-): JsonValue | undefined {
+): string | undefined {
   const named = new Set(executions)
   const added = rowsOf(
     port,
@@ -47,7 +47,7 @@ export function publishedEvents(
   )
   if (added.length > PUBLISHED_EXECUTIONS) return undefined
   for (const row of added) named.add(text(row['execution']))
-  return [...named].map(execution => {
+  const touched = [...named].map(execution => {
     const head = oneRow(
       port,
       `SELECT revision, receipt, emitted_through, ended, settled FROM er_execution
@@ -68,4 +68,5 @@ export function publishedEvents(
       page: { kind: 'events', ...headOf(head), events: rows.map(eventOutput), next: null },
     }
   })
+  return JSON.stringify(touched)
 }

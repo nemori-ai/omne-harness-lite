@@ -11,7 +11,6 @@ import { runCompactionCommand } from './compaction-command.ts'
 import { writePermissionCurrent } from './permission-current.ts'
 import { writeCompactionIndex } from './compaction-index.ts'
 import { callsLeft, lentTo, writeCallsLeft, type CallsLeft } from './call-left.ts'
-import type { WorkCarried } from '../work-cache.ts'
 import { callsBefore, carriedOf, workOf } from './work-carried.ts'
 import { pendingReasons } from './pending-reasons.ts'
 import { readSessionBasis } from './session-basis.ts'
@@ -157,7 +156,7 @@ const participated = (
   recovered: boolean,
   work?: JsonValue,
   batch?: JsonValue,
-  carried?: WorkCarried,
+  carried?: string,
 ): ParticipantReply => ({
   kind: 'participated',
   response: {
@@ -166,7 +165,7 @@ const participated = (
     ...(work === undefined ? {} : { work }),
     ...(batch === undefined ? {} : { batch }),
   },
-  ...(carried === undefined ? {} : { carried: carried as unknown as JsonValue }),
+  ...(carried === undefined ? {} : { carried }),
 })
 
 const stopped = (failure: SessionFailure): ParticipantReply => ({
@@ -624,7 +623,7 @@ function publishCommand(
   const carried =
     batch.history === null || batch.basis === null
       ? undefined
-      : carriedOf(port, { tenant, session, entries, basis: batch.history, snapshot, calls })
+      : carriedOf({ entries, basis: batch.history, calls })
   const settled = participated(result, false, work, committed, carried)
   return withChildRecord(port, received, tenant, settled)
 }
@@ -762,12 +761,9 @@ function publishSameLog(
   const carried =
     batch.calls === undefined
       ? undefined
-      : carriedOf(port, {
-          tenant,
-          session,
+      : carriedOf({
           entries,
           basis: 'history' in batch && batch.history !== undefined ? batch.history : null,
-          snapshot,
           calls: batch.calls,
         })
   return participated(

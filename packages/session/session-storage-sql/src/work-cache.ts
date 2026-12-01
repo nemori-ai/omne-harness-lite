@@ -448,7 +448,6 @@ export type WorkCarried = Readonly<{
   entries: readonly string[]
   calls: JsonValue
   basis?: CarriedIndex
-  index?: CarriedIndex
 }>
 
 export type WorkFold = Readonly<{
@@ -614,19 +613,6 @@ function carriedBasis(
     : { index: { ...basis.index, attempts }, reads: { ...basis.reads, attempts } }
 }
 
-function carriedIndexed(
-  version: WorkVersion,
-  snapshot: WorkSnapshot,
-  carried: CarriedIndex,
-  held: Attempts | undefined,
-): Indexed | null {
-  const index = decodeValue(carried.value) as SessionHistoryIndex
-  const attempts = attemptsOf({ attempts: carried.attempts }, index.attempts, held)
-  return attempts === null
-    ? null
-    : { version, snapshot: { ...snapshot, historyIndex: { ...index, attempts } } }
-}
-
 async function decisionBasis(
   reach: WorkReach,
   held: WorkSnapshot,
@@ -718,10 +704,7 @@ async function folded(
   }
   const version = { tail: fold.tail, published: fold.published }
   const after = unindexed(reduced.snapshot)
-  const indexed =
-    carried?.index === undefined
-      ? await withIndex(reach, version, after, attempts)
-      : carriedIndexed(version, after, carried.index, attempts)
+  const indexed = await withIndex(reach, version, after, attempts)
   if (indexed === null) counts.stale += 1
   return indexed
 }

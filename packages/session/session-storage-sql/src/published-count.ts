@@ -1,4 +1,4 @@
-import type { JsonValue, SqlStorage } from '@omne-harness/sql-contract'
+import type { SqlStorage } from '@omne-harness/sql-contract'
 import { KeptEvents, type KeptEventsRead } from './kept-events.ts'
 
 const KEPT_SESSIONS = 4_096
@@ -23,7 +23,7 @@ export class PublishedCounts {
   }
 
   // `carried`: what the publication that moved the count to `published` carried back.
-  confirm(session: string, published: number, carried?: JsonValue): void {
+  confirm(session: string, published: number, carried?: string): void {
     const known = this.#known.get(session)
     if (known !== undefined && known > published) return
     this.#events.published(session, published, carried)

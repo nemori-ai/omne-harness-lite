@@ -124,12 +124,7 @@ const accept = (a: App, port: Port, name: string) =>
     guards: [guard('login', 'login-entry', 'present')],
   })
 
-const FOLD_READS = new Set([
-  'session.history',
-  'session.work-index',
-  'session.work-reads',
-  'session.calls-left',
-])
+const FOLD_READS = new Set(['session.history', 'session.work-reads', 'session.calls-left'])
 
 const readsAfterTheCommit = (a: App, from: number): string[] => {
   const calls = a.provider.calls.slice(from)

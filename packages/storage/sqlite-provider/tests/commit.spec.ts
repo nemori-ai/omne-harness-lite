@@ -211,7 +211,7 @@ describe('a value a participant carries to the caller', () => {
     expect(committed.kind === 'committed' && committed.responses[0]?.reply).toEqual({
       kind: 'participated',
       response: { id: '1', changes: '1' },
-      carried: { echo: 'n' },
+      carried: JSON.stringify({ echo: 'n' }),
     })
     const recalled = await storage.commit(request)
     expect(recalled.kind === 'committed' && recalled.recalled).toBe(true)

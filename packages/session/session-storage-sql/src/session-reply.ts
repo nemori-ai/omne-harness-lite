@@ -48,26 +48,25 @@ function carriedIndexOf(value: JsonValue | undefined): CarriedIndex | null | und
   return { value: index['value'], attempts: index['attempts'] }
 }
 
-function carriedOf(value: JsonValue | undefined): WorkCarried | undefined {
-  const carried = recordOf(value)
+function carriedOf(text: string | undefined): WorkCarried | undefined {
+  if (text === undefined) return undefined
+  const carried = recordOf(JSON.parse(text) as JsonValue)
   if (carried === null) return undefined
   const { entries, calls } = carried
   const basis = carriedIndexOf(carried['basis'])
-  const index = carriedIndexOf(carried['index'])
   if (!Array.isArray(entries) || !entries.every(entry => typeof entry === 'string'))
     return undefined
-  if (calls === undefined || basis === null || index === null) return undefined
+  if (calls === undefined || basis === null) return undefined
   return {
     entries: entries as string[],
     calls,
     ...(basis === undefined ? {} : { basis }),
-    ...(index === undefined ? {} : { index }),
   }
 }
 
 function workReplyOf(
   value: JsonValue | undefined,
-  carriedValue: JsonValue | undefined,
+  carriedValue: string | undefined,
 ): SessionWorkReply | undefined {
   const work = recordOf(value)
   if (work === null) return undefined
@@ -118,17 +117,14 @@ function batchReplyOf(value: JsonValue | undefined): SessionCommittedBatch | und
 
 function freshOf(
   response: Readonly<{ readonly [key: string]: JsonValue }>,
-  carried: JsonValue | undefined,
+  carried: string | undefined,
 ): Readonly<{ work?: SessionWorkReply; batch?: SessionCommittedBatch }> {
   const work = workReplyOf(response['work'], carried)
   const batch = batchReplyOf(response['batch'])
   return { ...(work === undefined ? {} : { work }), ...(batch === undefined ? {} : { batch }) }
 }
 
-function participationOf(
-  response: JsonValue,
-  carried: JsonValue | undefined,
-): SessionParticipation {
+function participationOf(response: JsonValue, carried: string | undefined): SessionParticipation {
   const record = recordOf(response)
   const digest = record?.['digest']
   if (record === null || typeof digest !== 'string')
