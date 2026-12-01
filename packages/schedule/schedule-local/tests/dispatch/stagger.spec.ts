@@ -111,3 +111,51 @@ describe(
     })
   },
 )
+
+describe(
+  'a subscribed schedule is missed by its due time',
+  { tags: ['slow'], timeout: 120_000 },
+  () => {
+    it('the host was off across three original times; the last came back before its due time and is accepted when due, the two before are missed', async () => {
+      const w = await dispatchWorld({ programs: { probe: untilStopped }, features, gapMs: MINUTE })
+      try {
+        const made = await w.app.commands.subscribe(context, {
+          feature: 'probe.minute',
+          parameters: {},
+          meta: { operationKey: 'subscribe-off', expectedRevision: null },
+        })
+        if (made.kind !== 'committed') throw new Error(JSON.stringify(made))
+        const id = made.value.scheduleId
+        const offset = made.value.subscription?.staggerOffsetMs ?? 0
+        console.info(`stagger: schedule ${id}, offset ${offset} ms`)
+        expect(
+          offset,
+          'an offset leaves room between the original and the due time',
+        ).toBeGreaterThan(1)
+        const before = w.dispatcher()
+        await before.round()
+        await before.close()
+        w.time.setWall(START + 3 * MINUTE + Math.floor(offset / 2))
+        const after = w.dispatcher('after-off')
+        await after.round()
+        const beforeDue = w.jobs(id).length
+        w.time.setWall(START + 3 * MINUTE + offset)
+        await after.round()
+        const lapses = w
+          .rows(`SELECT from_at, lapse FROM sc_lapses WHERE schedule_id = '${id}'`)
+          .map(row => {
+            const lapse = JSON.parse(String(row['lapse'])) as { count: number; reason: string }
+            return [row['from_at'], lapse.count, lapse.reason]
+          })
+        expect({ lapses, beforeDue, slots: w.jobs(id).map(job => job['slot_at']) }).toEqual({
+          lapses: [[iso(START + MINUTE), 2, 'catch-up-none']],
+          beforeDue: 0,
+          slots: [iso(START + 3 * MINUTE)],
+        })
+        await after.close()
+      } finally {
+        await w.close()
+      }
+    })
+  },
+)

@@ -38,3 +38,12 @@ export function withDueAt(
 export function dueOf(candidate: ScheduleCandidate): ScheduleInstant {
   return candidate.dueAt ?? candidate.scheduledAt
 }
+
+/** The original times missed while nobody watched until `through`: those due before it. One schedule has one offset,
+ * so that is the original times before `through` less the offset of its slot. */
+export function missedBefore(through: ScheduleInstant, slot: ScheduleCandidate): ScheduleInstant {
+  const lead = Date.parse(dueOf(slot)) - Date.parse(slot.scheduledAt)
+  return lead === 0
+    ? through
+    : (new Date(Date.parse(through) - lead).toISOString() as ScheduleInstant)
+}

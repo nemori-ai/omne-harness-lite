@@ -95,3 +95,38 @@ describe('what the dispatcher tells the prediction about where the count stands'
     expect(command?.kind === 'classify' ? command.counted?.length : null).toBe(150)
   })
 })
+
+describe('a staggered slot is missed by its due time, not by its original time', () => {
+  const SECOND = 1000
+  const staggered = (minutes: number) =>
+    ({
+      scheduledAt: at(minutes),
+      dueAt: new Date(T0 + minutes * MINUTE + 30 * SECOND).toISOString(),
+      sourceKeys: [],
+    }) as never
+  const since = (ms: number) => new Date(T0 + 3 * MINUTE + ms).toISOString() as ScheduleInstant
+
+  it('the host came back after its original time but before its due time: it is admitted when due', async () => {
+    const w = world()
+    const watch = { beatAt: since(10 * SECOND), watchFrom: since(10 * SECOND) }
+    const command = await admitCommand(
+      w.ports,
+      item({ next: staggered(3) }),
+      watch,
+      since(30 * SECOND),
+    )
+    expect(command).toMatchObject({ kind: 'admit', slot: { scheduledAt: at(3) } })
+  })
+
+  it('the host came back after its due time: it is missed', async () => {
+    const w = world()
+    const watch = { beatAt: since(31 * SECOND), watchFrom: since(31 * SECOND) }
+    const command = await admitCommand(
+      w.ports,
+      item({ next: staggered(3) }),
+      watch,
+      since(31 * SECOND),
+    )
+    expect(command).toMatchObject({ kind: 'classify', reason: 'catch-up-none' })
+  })
+})
