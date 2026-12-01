@@ -273,6 +273,8 @@ function world(
       const pick = own(itemId)?.pick ?? null
       const prohibitedAbove = flags.organizationPick === 'deny'
       return {
+        title: 'Call the tools of this plugin',
+        purpose: 'Whether its tools run, ask first or are refused',
         appliesAt: 'For each later call',
         choices: ['deny', 'ask', 'auto'].map(value => ({
           value,
@@ -684,7 +686,12 @@ describe('list and describe', () => {
       bound: ['deny', 'ask'],
       effective: { kind: 'prohibited', by: 'tenant' },
       editable: { kind: 'yes' },
-      declaration: { appliesAt: 'For each later call', clearEffect: presentation.clear },
+      declaration: {
+        title: 'Call the tools of this plugin',
+        purpose: 'Whether its tools run, ask first or are refused',
+        appliesAt: 'For each later call',
+        clearEffect: presentation.clear,
+      },
     })
     expect(listed.items.find(value => value.item === 'verbose')).toEqual({
       owner: SHELL,

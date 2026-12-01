@@ -19,7 +19,7 @@ import {
 } from '@omne-harness/settings-local'
 import type { DomainRef, SqlStorage } from '@omne-harness/sql-contract'
 import { canonicalDigest } from '@omne-harness/tool'
-import type { CategoryGateTemplate } from '../../entry/category-gates.ts'
+import { categoryGateIdentity, type CategoryGateTemplate } from '../../entry/category-gates.ts'
 import type { PermissionDeclaration } from '../../entry/permission-declarations.ts'
 import {
   GOVERNED_PARTICIPANT,
@@ -102,7 +102,7 @@ async function heldBy(
   return parsed.success ? parsed.data : undefined
 }
 
-// The enabled ones whose template is the one the assembly names for the category, in a fixed order.
+// The enabled ones whose template means the one the assembly names for the category, in a fixed order.
 function namedBy(
   templates: ReadonlyMap<string, CategoryGateTemplate>,
   all: readonly GovernedCategoryCapability[],
@@ -113,7 +113,8 @@ function namedBy(
       return (
         capability.enabled &&
         template !== undefined &&
-        canonicalText(template) === canonicalText(capability.template)
+        canonicalText(categoryGateIdentity(template)) ===
+          canonicalText(categoryGateIdentity(capability.template))
       )
     })
     .toSorted((left, right) =>

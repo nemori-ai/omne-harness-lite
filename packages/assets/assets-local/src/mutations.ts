@@ -1,3 +1,4 @@
+import { settingsIdentity } from '@omne-harness/settings'
 import type { ParticipantPort } from '@omne-harness/sql-contract/worker'
 import type { DomainRef } from '@omne-harness/sql-contract'
 import { canonical, equal, scopeRef, withinBudget } from './encoding.ts'
@@ -47,6 +48,17 @@ function writeVersion(port: ParticipantPort, version: Version, summary: Summary 
     canonical({ domain, assetRef, version: version.version, summary }),
   ])
 }
+/** What a version is: its declaration counts by what it means, not by its wording or version label. */
+function meaningOf(version: Omit<Version, 'ownerRevision' | 'publisher'>) {
+  const { declaration } = version
+  return {
+    ...version,
+    declaration:
+      declaration.kind === 'none'
+        ? declaration
+        : { kind: declaration.kind, identity: settingsIdentity(declaration.definition) },
+  }
+}
 function publish(
   port: ParticipantPort,
   domain: DomainRef,
@@ -65,9 +77,10 @@ function publish(
     declaration: command.declaration,
   }
   validateDeclaration(value)
-  const { publisher: _kept, ...recorded } = old ?? { publisher: undefined }
-  if (old && !equal({ ...recorded, ownerRevision: 0 }, { ...value, ownerRevision: 0 }))
-    return rejected('version_conflict')
+  if (old) {
+    const { publisher: _kept, ownerRevision: _revision, ...recorded } = old
+    if (!equal(meaningOf(recorded), meaningOf(value))) return rejected('version_conflict')
+  }
   if (current && (current.category !== command.category || current.name !== command.name))
     return rejected('identity_conflict')
   if ((current?.revision ?? 0) !== command.expectedRevision) return rejected('revision_conflict')
