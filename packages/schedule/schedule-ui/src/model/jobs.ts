@@ -17,14 +17,15 @@ export type Word = Readonly<
   )
 >
 
-/** Where a Job stands, in the words of the schedule page: a stop asked and not yet confirmed is waiting for it to stop. */
-export function jobWord(job: Pick<JobCard, 'state' | 'outcome' | 'stop'>): Word {
+/** Where a Job stands in the words of the schedule page; none for one that succeeded, the expected end. */
+export function jobWord(job: Pick<JobCard, 'state' | 'outcome' | 'stop'>): Word | undefined {
   if (job.state === 'concluded') {
-    if (job.outcome === 'succeeded') return { word: '完成', tone: 'good' }
+    if (job.outcome === 'succeeded') return undefined
     if (job.outcome === 'cancelled') return { state: 'cancelled', tone: 'neutral' }
     return { state: 'failed', tone: 'danger' }
   }
-  if (job.stop !== 'none') return { word: '在等它停下', tone: 'neutral' }
+  if (job.stop === 'unknown') return { word: '不知道停没停', tone: 'neutral' }
+  if (job.stop !== 'none') return { word: '正在停下', tone: 'neutral' }
   if (job.state === 'waiting') return { word: '等前一次', tone: 'neutral' }
   if (job.state === 'running') return { word: '执行中', tone: 'neutral' }
   if (job.state === 'blocked') return { word: '暂时受阻', tone: 'caution' }
@@ -32,11 +33,11 @@ export function jobWord(job: Pick<JobCard, 'state' | 'outcome' | 'stop'>): Word 
 }
 
 /** A slot the dispatcher disposed without a Job: skipped for an earlier run, missed, or refused. */
-export function slotWord(row: SlotRow): Word {
+export function slotWord(row: SlotRow): Word | undefined {
   if (row.job !== null) return jobWord(row.job)
   if (row.disposition === 'skipped') return { word: '已跳过', tone: 'neutral' }
   if (row.disposition === 'rejected') return { word: '被拒绝', tone: 'danger' }
-  return { word: '没有补', tone: 'neutral' }
+  return { word: '错过', tone: 'neutral' }
 }
 
 const ms = (at: Instant) => Date.parse(encodeInstant(at))
@@ -51,23 +52,21 @@ export function spanText(from: number, to: number): string {
 }
 
 const SLOT_REASONS: Readonly<Record<string, string>> = {
-  overlap: '上一次还没收场，按重叠的策略跳过',
-  'reminder-window': '过了提醒的受理窗口',
-  'owner-not-member': '所有者已不是这个租户的成员',
+  overlap: '上一次还没结束',
+  'reminder-window': '过了提醒的时间',
+  'owner-not-member': '建它的人已不是成员',
 }
 
 const INTERRUPTED = 'interrupted'
 
 /** The one-sentence fact of a row that happened: how long it has run or took, caught up, or why it was not done. */
 export function slotFact(row: SlotRow, now: number): string {
-  return row.job === null
-    ? (SLOT_REASONS[row.reason] ?? `原因：${row.reason}`)
-    : jobFact(row.job, now)
+  return row.job === null ? (SLOT_REASONS[row.reason] ?? '') : jobFact(row.job, now)
 }
 
 export const directFact = (row: DirectRow, now: number): string => jobFact(row.job, now)
 
-function jobFact(job: JobCard, now: number): string {
+export function jobFact(job: JobCard, now: number): string {
   const caughtUp = job.origin === 'catchUp' ? '补跑' : undefined
   const ran =
     job.reason === INTERRUPTED
@@ -81,67 +80,45 @@ function jobFact(job: JobCard, now: number): string {
 }
 
 const CAUSES: Readonly<Record<string, string>> = {
-  stopped: '停机',
-  paused: '暂停',
-  recovered: '依赖恢复之前',
-  takeover: '接管之前',
+  stopped: '服务停着时',
+  paused: '暂停期间',
+  recovered: '受阻期间',
+  takeover: '交接期间',
   enabled: '生效之前',
-  resumed: '恢复之前',
+  resumed: '暂停期间',
 }
 const POLICIES: Readonly<Record<string, string>> = {
-  'catch-up-none': '补跑的策略是不补',
-  'catch-up-latest': '只补最近几次',
-  'over-budget': '超出了计算的预算',
+  'catch-up-none': '设的是不补',
+  'catch-up-latest': '只补最近的',
+  'over-budget': '错过的太多',
 }
 
 export function lapseText(row: LapseRow): string {
-  const counted =
-    row.count === null
-      ? '这一段没有逐个算，都没有补'
-      : row.count > 0
-        ? `这一段共 ${row.count} 次没有补`
-        : row.selected > 0
-          ? `这一段的 ${row.selected} 次都补了`
-          : '这一段没有到点的'
-  const why = [CAUSES[row.cause] ?? row.cause, POLICIES[row.reason] ?? row.reason].join('，')
-  return `${counted}（${why}）`
+  const when = CAUSES[row.cause] ?? '这段时间'
+  const why = POLICIES[row.reason]
+  const missed = (count: string) => `${when}错过${count}${why === undefined ? '' : `（${why}）`}`
+  if (row.count === null) return missed('的都没有补')
+  if (row.count > 0) return missed(` ${row.count} 次`)
+  if (row.selected > 0) return `${when}错过的 ${row.selected} 次都补了`
+  return `${when}没有到点的`
 }
 
-export const ORIGIN_WORDS: Readonly<Record<JobCard['origin'], string>> = {
-  due: '到点受理',
-  catchUp: '补跑',
-  human: '你发起',
-  agent: 'agent 发起',
-  system: '系统发起',
+export const ORIGIN_WORDS: Readonly<Record<'human' | 'agent' | 'system', string>> = {
+  human: '你发起的',
+  agent: 'agent 发起的',
+  system: '系统发起的',
 }
 
 /** Why a schedule cannot run now, and what lets it run again. */
 export function blockedText(reasons: readonly string[]): string {
   const said = reasons.map(reason => {
-    if (reason === 'carrier-missing:notification') return '这份提醒要发通知，通知还没有接上'
+    if (reason === 'carrier-missing:notification') return '它要发通知，通知现在用不了'
     const program = /^carrier-missing:program:(.+)$/.exec(reason)
-    if (program !== null) return `这份安排要跑的程序 ${program[1]} 还没有登记`
-    if (reason.startsWith('carrier-missing:')) return '这份安排的工作还没有执行方'
-    return `这份安排暂时不能运行（${reason}）`
+    if (program !== null) return `它要跑的程序「${program[1]}」现在不在`
+    if (reason.startsWith('carrier-missing:')) return '现在没有能做这件事的地方'
+    return '它暂时不能运行'
   })
-  return `${said.join('；')}。接上之后，受阻的这一段按漏过处理。`
-}
-
-const STEPS: Readonly<Record<string, string>> = {
-  accepted: '受理',
-  predecessorsQuiet: '前一次收场了',
-  startIntent: '要开始',
-  taken: '执行方接下了',
-  notStarted: '没能开始',
-  cancel: '要求取消',
-  ended: '执行方报告收场',
-  stopSent: '停止的要求送到了',
-  stopConfirmed: '确认停下了',
-  stopUnknown: '不知道停没停',
-}
-
-export function stepText(kind: string): string {
-  return STEPS[kind] ?? kind
+  return `${[...new Set(said)].join('；')}。恢复之后，受阻期间的几次算作错过。`
 }
 
 type Tree =
@@ -176,35 +153,30 @@ export function requirementText(tree: unknown): string {
     input?: unknown
     instruction?: { purpose?: string }
   } | null
-  if (work?.kind === 'program')
-    return `程序 ${work.programRef ?? ''}，输入 ${JSON.stringify(work.input ?? {})}`
+  if (work?.kind === 'program') return `运行程序「${work.programRef ?? ''}」`
   if (work?.kind === 'agent') return work.instruction?.purpose ?? ''
-  return '没有可读的要求'
+  return ''
 }
 
 const ENDED: Readonly<Record<string, string>> = {
-  achieved: '达成',
-  unattainable: '无法达成',
-  stalled: '停滞',
-  'judge-unavailable': '判定不可用',
-  aborted: '执行中止',
-  cancelled: '被取消',
+  unattainable: '目标无法达成',
+  stalled: '目标停滞了',
+  'judge-unavailable': '没能判断目标达没达成',
+  aborted: '中途停了',
+  cancelled: '被取消了',
 }
-const endedText = (outcome: string) =>
-  outcome.startsWith('exit:') ? `照退出 ${outcome.slice(5)} 收场` : (ENDED[outcome] ?? outcome)
+const endedText = (outcome: string): string | undefined =>
+  outcome.startsWith('exit:')
+    ? outcome === 'exit:0'
+      ? undefined
+      : `退出码 ${outcome.slice(5)}`
+    : ENDED[outcome]
 
-/** Where a Job is carried out, in one line: the run of a program, or the named session with its definition and goal. */
-export function carriedText(where: JobDetail['where'], title?: string | null): string {
-  if (where === null) return '还没有承接'
-  if (where.kind === 'program') return `程序 ${where.program}（执行 ${where.execution}）`
-  const named = sessionText(where.session, title)
-  const session = named.startsWith('「') ? `会话${named}` : `会话 ${named}`
-  const { account } = where
-  if (account === null) return session
-  const { definition, outcome } = account
-  return [
-    session,
-    ...(definition === null ? [] : [`定义 ${definition.name}（${definition.version}）`]),
-    ...(outcome === null ? [] : [`目标${endedText(outcome)}`]),
-  ].join('；')
+/** Where a Job is carried out, and how its goal ended when not as asked; undefined while nothing carries it. */
+export function carriedText(where: JobDetail['where'], title?: string | null): string | undefined {
+  if (where === null) return undefined
+  if (where.kind === 'program') return `程序「${where.program}」`
+  const session = sessionText(title)
+  const ended = where.account?.outcome == null ? undefined : endedText(where.account.outcome)
+  return ended === undefined ? session : `${session}；${ended}`
 }

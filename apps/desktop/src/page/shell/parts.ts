@@ -190,7 +190,7 @@ export const shellPageAsk = definePart({
 export const shellFigureTold = definePart({
   name: FIGURE_TOLD_PART,
   label: '告知笺',
-  summary: '形在家里说给人听的一句：一个模块的提示',
+  summary: '形在身边说给人听的一句：一个模块的提示，形在家或落定在桌面上时写',
   within: 'shell.sidebar',
   depths: ['tokens', 'style'],
   closed: FIGURE,

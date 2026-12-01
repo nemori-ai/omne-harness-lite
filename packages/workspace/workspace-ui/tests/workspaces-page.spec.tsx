@@ -24,6 +24,11 @@ const INSTANCES: Readonly<Record<string, readonly unknown[]>> = {
       availability: { kind: 'available', directory: '/srv/blog', basis: 'b' },
     },
     { instance: 'wsi_old', address: '/srv/old', availability: { kind: 'unknown' } },
+    {
+      instance: 'wsi_link',
+      address: '/srv/link',
+      availability: { kind: 'available', directory: '/data/blog', basis: 'b' },
+    },
   ],
   wsp_shop: [
     {
@@ -94,7 +99,7 @@ describe('the workspaces page', () => {
     expect(REGISTER_HINT).toContain(
       '它不拦原本就能做的文件读写；命令在这个目录之外读写，也不归它管',
     )
-    expect(screen.getByText('还没有工作区。登记一个目录开始。')).toBeTruthy()
+    expect(screen.getByText('还没有工作区')).toBeTruthy()
     const button = screen.getByRole('button', { name: '登记' }) as HTMLButtonElement
     expect(button.disabled).toBe(true)
     type('要登记的目录', '   ')
@@ -122,7 +127,7 @@ describe('the workspaces page', () => {
     expect(within(row('shop')).getByText('参与者')).toBeTruthy()
   })
 
-  it('pressing 登记 twice sends once; only 登记 waits, and when done the field is empty and the row arrives', async () => {
+  it('pressing 登记 twice sends once; only 登记 waits, and when done the field is empty, the row arrives and nothing is said', async () => {
     const fake = await shown([])
     type('要登记的目录', '/srv/blog')
     const button = screen.getByRole('button', { name: '登记' })
@@ -147,7 +152,7 @@ describe('the workspaces page', () => {
     expect((screen.getByLabelText('要登记的目录') as HTMLInputElement).value).toBe('')
     expect(screen.getByRole('button', { name: '登记' }).getAttribute('aria-busy')).toBeNull()
     expect(row('blog')).toBeTruthy()
-    expect(screen.getByRole('status').textContent).toBe('已登记')
+    expect(screen.queryByRole('status')).toBeNull()
   })
 
   it('says a change was made only after a commit that changed something', async () => {
@@ -176,11 +181,11 @@ describe('the workspaces page', () => {
     fireEvent.click(screen.getByRole('button', { name: '登记' }))
     ;(await fake.next('register')).answer({ outcome: 'succeeded', body: {} })
     await settle()
-    expect(screen.queryByText('正在读……')).toBeNull()
+    expect(screen.queryByText('正在读取工作区')).toBeNull()
     expect(row('blog')).toBeTruthy()
     await listed(fake, [BLOG, SHOP])
     expect(row('shop')).toBeTruthy()
-    expect(screen.getByRole('status').textContent).toBe('已登记')
+    expect(screen.queryByRole('status')).toBeNull()
   })
 
   it('without a way to name an operation, each commit still gets a name of its own', async () => {
@@ -193,13 +198,18 @@ describe('the workspaces page', () => {
     expect((body as { operation: unknown }).operation).toMatch(/^[0-9a-f-]{36}$/u)
   })
 
-  it('shows the instances of a workspace once each, and whether each can be worked in', async () => {
+  it('shows the instances of a workspace once each, and says only of one that may not be worked in', async () => {
     const fake = await shown()
     await opened(fake)
     expect(screen.queryByRole('alert')).toBeNull()
-    const available = document.querySelector('[data-state-word="available"]')
-    expect(available?.textContent).toBe('可用')
-    expect(available?.closest('li')?.textContent).toBe('/srv/blog可用')
+    expect(document.querySelector('[data-state-word="available"]')).toBeNull()
+    expect(screen.queryByText('可用')).toBeNull()
+    const instances = [...document.querySelectorAll('[data-omne-part="workspace.instance"]')]
+    expect(instances.map(instance => instance.textContent)).toEqual([
+      '/srv/blog',
+      '/srv/old现在不知道能不能用',
+      '/srv/link/data/blog',
+    ])
     expect(screen.getByText('现在不知道能不能用')).toBeTruthy()
   })
 
@@ -207,12 +217,12 @@ describe('the workspaces page', () => {
     const fake = await shown()
     fireEvent.click(row('blog'))
     await settle()
-    expect(screen.getByText('正在读……')).toBeTruthy()
+    expect(screen.getByText('正在读取目录')).toBeTruthy()
     expect((screen.getByLabelText('对方的租户') as HTMLInputElement).value).toBe('')
     ;(await fake.next('describe')).answer({ outcome: 'not-found', body: {} })
     await settle()
     expect(screen.getByText('看不了：没有这个工作区')).toBeTruthy()
-    expect(screen.queryByText('正在读……')).toBeNull()
+    expect(screen.queryByText('正在读取目录')).toBeNull()
   })
 
   it('P0 each part of the page is on its own element', async () => {
@@ -231,7 +241,7 @@ describe('the workspaces page', () => {
     type('对方的租户', 'nobody')
     fireEvent.click(screen.getByRole('button', { name: '授予参与' }))
     await settle()
-    expect(screen.getByText('对方的租户读不懂')).toBeTruthy()
+    expect(screen.getByText('这不是一个租户标识')).toBeTruthy()
     expect(count(fake, 'grant-participation')).toBe(0)
 
     type('对方的租户', `  ${OTHER}  `)
@@ -253,7 +263,7 @@ describe('the workspaces page', () => {
     const told = within(section('参与')).getByRole('status')
     expect(told.textContent).toBe('没有授予：拥有者不需要授予')
     expect(told.getAttribute('data-tone')).toBe('danger')
-    expect(screen.queryByText('对方的租户读不懂')).toBeNull()
+    expect(screen.queryByText('这不是一个租户标识')).toBeNull()
   })
 
   it('移除 asks first, says what follows, and is said under the block it was sent from', async () => {
@@ -283,7 +293,7 @@ describe('the workspaces page', () => {
     fireEvent.click(screen.getByRole('button', { name: '移除' }))
     ;(await fake.next('remove')).answer({ outcome: 'succeeded', body: {} })
     await settle()
-    expect(within(section('参与')).getByRole('status').textContent).toBe('已移除')
+    expect(within(section('参与')).queryByRole('status')).toBeNull()
     expect((screen.getByLabelText('对方的租户') as HTMLInputElement).value).toBe('')
     await listed(fake, [BLOG])
     expect(count(fake, 'list')).toBe(2)
@@ -305,19 +315,19 @@ describe('the workspaces page', () => {
     expect(again.body).toEqual(asked.body)
     again.answer({ outcome: 'not-committed', body: {} })
     await settle()
-    expect(within(section('参与')).getByRole('status').textContent).toBe('查过了：没有授予成')
+    expect(within(section('参与')).getByRole('status').textContent).toBe('没有授予成。')
   })
 
-  it('an answer it does not know is said in words, with the raw name in the detail', async () => {
+  it('an answer it does not know is said in words, never with its raw name', async () => {
     const fake = await shown([])
     type('要登记的目录', '/srv/blog')
     fireEvent.click(screen.getByRole('button', { name: '登记' }))
     ;(await fake.next('register')).answer({ outcome: 'protocol-rejected' })
     await settle()
     const told = screen.getByRole('status')
-    expect(told.textContent).toContain('没有登记成：服务端的答复认不出')
-    expect(told.textContent).not.toMatch(/^[a-z-]+$/u)
-    expect(screen.getByText('详情')).toBeTruthy()
+    expect(told.textContent).toBe('没有登记成。')
+    expect(document.body.textContent).not.toContain('protocol-rejected')
+    expect(screen.queryByText('详情')).toBeNull()
   })
 
   it('a list it cannot read is said, and a tenant it cannot read asks nothing', async () => {
@@ -335,13 +345,13 @@ describe('the workspaces page', () => {
       />,
     )
     await settle()
-    expect(screen.getByText('列不出：没有送达')).toBeTruthy()
+    expect(screen.getByText('列不出：连不上服务')).toBeTruthy()
     cleanup()
     const none = createFakeClient<ClientOf<WorkspaceProtocol>>(OPERATIONS)
     render(<WorkspacesPage client={none.client} tenant="not a tenant" />)
     await settle()
     const alert = screen.getByRole('alert')
-    expect(alert.textContent).toBe('读不懂当前的租户。')
+    expect(alert.textContent).toBe('读不出当前账户，这一页打不开。重新登录再试。')
     expect(alert.getAttribute('data-tone')).toBe('danger')
     expect(none.calls).toEqual([])
   })

@@ -174,7 +174,7 @@ function replyDrawer(reads: BlockReads, scope: string | undefined) {
   )
 }
 
-// A call whose name is not generated yet has no key to draw by: the transcript draws its own line.
+// A call whose name has not come yet has no key to draw by: the transcript's own line, which draws nothing yet.
 function toolCallDrawer(shell: ShellService) {
   return (session: string, part: ToolCallPart, generic: () => ReactNode): ReactNode =>
     part.name === null

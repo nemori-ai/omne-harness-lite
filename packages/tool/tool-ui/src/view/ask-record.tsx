@@ -6,10 +6,10 @@ import type { ToolCallSubject } from './code-card.tsx'
 /** The tool whose calls in the conversation are drawn as a record of questions and answers. */
 export const ASK_TOOL = 'Ask'
 
+/** Asked and answered say nothing: the card on screen is the waiting, the answers in the fold are the result. */
 function word(state: string): ReactNode {
-  if (state === 'working') return <StateWord state="reply" />
-  if (state === 'completed') return <StateWord state="completed" />
-  return <span className="omne-process-word">没有结果</span>
+  if (state === 'working' || state === 'completed') return null
+  return <StateWord state="unknown" title="不知道它做没做成" />
 }
 
 /** A process line (glyph, first question, state word) unfolding into each answer; a record, never a card to answer. */

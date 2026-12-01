@@ -64,18 +64,13 @@ type PartFrom = (block: Block, key: string, kind: string, message: string | null
 /** Where a block that is not words stands: its message, its own id, and the block as read. */
 export type BlockSource = Readonly<{ message: string; block: string; content: Plain }>
 
-function mediaTypeOf(block: Block): string | undefined {
-  const ref = block['ref']
-  return textOf(block['mediaType']) ?? (isRecord(ref) ? textOf(ref['mediaType']) : undefined)
-}
-
 const media: PartFrom = (block, key, kind, message) => {
   const id = textOf(block['id'])
   return {
     kind: 'media',
     key,
     media: kind,
-    detail: textOf(block['transcript']) ?? mediaTypeOf(block) ?? '',
+    detail: textOf(block['transcript']) ?? '',
     source: message === null || id === undefined ? null : { message, block: id, content: block },
   }
 }
@@ -233,19 +228,13 @@ function liveParts(blocks: readonly LiveBlock[], prefix = 'live'): Part[] {
   })
 }
 
-const TERMINAL: Readonly<Record<string, string>> = {
-  completed: '这一轮已完成',
-  failed: '这一轮失败了',
-  cancelled: '这一轮已取消',
-}
-
 function terminalMarker(entry: HistoryEntry): Item {
   const terminal = terminalOf(entry)
   const outcome = terminal?.outcome ?? ''
   return {
     kind: 'marker',
     key: entry.entryId,
-    label: TERMINAL[outcome] ?? '这一轮已结束',
+    label: outcome === 'failed' ? '这一轮失败了' : '',
     failedRun: outcome === 'failed' ? (terminal?.run ?? null) : null,
     ...(terminal?.run == null ? {} : { run: terminal.run }),
   }

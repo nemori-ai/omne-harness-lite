@@ -1,19 +1,26 @@
-import { StateWord, type StateLabel } from '@omne-harness/ui-kit'
+import { LoadingIndicator, StateWord, type StateLabel } from '@omne-harness/ui-kit'
 import type { ToolCallChild } from '@omne-harness/tool-protocol'
 import { useCallback, useSyncExternalStore } from 'react'
 import { toolCallChildren } from '../parts.ts'
 import type { CallChildrenStore } from '../model/call-children.ts'
 
-const WORD: Readonly<Record<ToolCallChild['state'], StateLabel>> = {
+/** Completed says nothing; running is the ink of loading, not a word. */
+const WORD: Readonly<Record<ToolCallChild['state'], StateLabel | null>> = {
   queued: 'queued',
-  running: 'working',
+  running: null,
   waiting: 'approval',
   background: 'background',
-  completed: 'completed',
+  completed: null,
   failed: 'failed',
   denied: 'refused',
   stopped: 'stopped',
   unknown: 'unknown',
+}
+
+function ChildState({ state }: { readonly state: ToolCallChild['state'] }) {
+  const word = WORD[state]
+  if (word !== null) return <StateWord state={word} />
+  return state === 'running' ? <LoadingIndicator size="sm" /> : null
 }
 
 /** The positions under a call, one row each by ordinal; a call with none, or one not read, draws nothing. */
@@ -41,7 +48,7 @@ export function CallChildren({
             {item.command === null ? item.tool : `${item.tool} ${item.command}`}
           </span>
           <span className="omne-process-intent">{item.preview}</span>
-          <StateWord state={WORD[item.state]} />
+          <ChildState state={item.state} />
         </li>
       ))}
     </ol>

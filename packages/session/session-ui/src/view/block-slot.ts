@@ -26,6 +26,3 @@ export type CallControlSlot = Readonly<{
 }>
 
 export const CallControlContext = createContext<CallControlSlot | null>(null)
-
-/** Whether a call of the open session waits for a person's decision: a working call then says no word of its own. */
-export const CallsWaitContext = createContext(false)

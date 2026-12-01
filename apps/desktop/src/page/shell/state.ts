@@ -84,15 +84,18 @@ export type FaceChoice = Watched<Face> & {
   told(said: boolean): void
 }
 
-/** The told note on show: the newest toast a module handed over while there was room to write it. */
-export type Said = Readonly<{ key: string; owner: object; toast: Toast }>
+export type ToldPlace = 'home' | 'desk'
 
-/** Toasts as told notes, with no timer and no queue: without room a toast is dropped and the note put away. */
+/** The told note on show: the newest toast a module handed over while there was room to write it, and where. */
+export type Said = Readonly<{ key: string; owner: object; toast: Toast; at: ToldPlace }>
+
+/** Toasts as told notes, with no timer and no queue: without room a toast is dropped; a move of the room puts the note away. */
 export type ToldBoard = ToastBoard & {
   said(): Said | undefined
   subscribe(listener: () => void): () => void
   dismiss(): void
-  room(open: boolean): void
+  place(): ToldPlace | undefined
+  room(place: ToldPlace | undefined): void
   roomed(listener: () => void): () => void
 }
 
@@ -413,7 +416,7 @@ export function createToldBoard(): ToldBoard {
   const said = cell<Said | undefined>(undefined)
   const serials = new WeakMap<object, number>()
   let owners = 0
-  let open = false
+  let place: ToldPlace | undefined
   const waiting = new Set<() => void>()
   const keyOf = (owner: object, id: string): string => {
     let serial = serials.get(owner)
@@ -426,7 +429,7 @@ export function createToldBoard(): ToldBoard {
   }
   return {
     show(owner, toast) {
-      if (open) said.set({ key: keyOf(owner, toast.id), owner, toast })
+      if (place !== undefined) said.set({ key: keyOf(owner, toast.id), owner, toast, at: place })
     },
     withdraw(owner) {
       if (said.get()?.owner === owner) said.set(undefined)
@@ -434,11 +437,12 @@ export function createToldBoard(): ToldBoard {
     said: said.get,
     subscribe: listener => said.subscribe(() => listener()),
     dismiss: () => said.set(undefined),
+    place: () => place,
     room(next) {
-      const opened = next && !open
-      open = next
-      if (!next) said.set(undefined)
-      if (opened) for (const listener of Array.from(waiting)) listener()
+      if (next === place) return
+      place = next
+      said.set(undefined)
+      if (next === 'home') for (const listener of Array.from(waiting)) listener()
     },
     roomed(listener) {
       waiting.add(listener)

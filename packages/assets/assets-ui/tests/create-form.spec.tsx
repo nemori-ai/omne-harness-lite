@@ -210,7 +210,7 @@ it('F6 目录型：选完显示文件数与总字节，超上限先说明；提�
     },
   })
   await settle()
-  expect(form.getByText('3 个文件，共 14 字节')).toBeTruthy()
+  expect(form.getByText('3 个文件，14 字节')).toBeTruthy()
   expect(form.getByText(/文件数超过这一类的上限 2 个.*仍可以提交，以服务端的答复为准/)).toBeTruthy()
   fireEvent.click(form.getByRole('button', { name: '提交' }))
   const begin = await fake.next('begin-asset-upload')
@@ -226,7 +226,7 @@ it('F6 目录型：选完显示文件数与总字节，超上限先说明；提�
   const append = await fake.next('append-asset-upload')
   append.answer({ outcome: 'succeeded', body: { received: 10 } })
   await settle()
-  expect(form.getByText(/服务端已收 10 \/ 14 字节/)).toBeTruthy()
+  expect(form.getByText('正在上传 10 字节 / 14 字节')).toBeTruthy()
 })
 
 it('F8 新建成功：表单收起，回执不留，焦点给列表里新的那一行', async () => {

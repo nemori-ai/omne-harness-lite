@@ -258,11 +258,10 @@ describe('what the line says', () => {
     expect(line().textContent).toBe('')
   })
 
-  it('accepted: 已发送, with a button to the conversation', () => {
+  it('accepted: says nothing, and a button to the conversation shows it went', () => {
     frameClock()
     const { told: hands } = open({ ...NOTE, fate: { kind: 'accepted' } })
-    expect(line().textContent).toBe('已发送')
-    expect(line().dataset['tone']).toBe('quiet')
+    expect(line().textContent).toBe('')
     const button = goTo()
     expect(button).not.toBeNull()
     act(() => button?.click())
@@ -548,10 +547,10 @@ describe('what it tells about the window (C5)', () => {
     expect(line().dataset['tone']).toBe('failed')
   })
 
-  it('once a line has a fate, the fate is what it says', () => {
+  it('once a line has a fate, the fate is what it says: accepted says nothing', () => {
     frameClock()
     open({ ...NOTE, told: { kind: 'cannot-send-pictures' }, fate: { kind: 'accepted' } })
-    expect(line().textContent).toBe('已发送')
+    expect(line().textContent).toBe('')
   })
 })
 
@@ -565,20 +564,20 @@ function cssRule(selector: string): string {
 }
 
 describe('what the agent says back (C3)', () => {
-  it('with none given, or none said yet, there is no reply: only 已发送', () => {
+  it('with none given, or none said yet, there is no reply and no line', () => {
     frameClock()
     const { again } = open(ACCEPTED)
     expect(reply()).toBeNull()
     again({ ...ACCEPTED, reply: { text: '', state: 'coming' } })
     expect(reply()).toBeNull()
-    expect(line().textContent).toBe('已发送')
+    expect(line().textContent).toBe('')
   })
 
-  it('ended with nothing said: there is no reply, only 已发送', () => {
+  it('ended with nothing said: there is no reply and no line', () => {
     frameClock()
     open({ ...ACCEPTED, reply: { text: '', state: 'ended' } })
     expect(reply()).toBeNull()
-    expect(line().textContent).toBe('已发送')
+    expect(line().textContent).toBe('')
   })
 
   it('not known with nothing said: only the neutral line', () => {

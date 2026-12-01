@@ -74,7 +74,7 @@ import {
 } from './sidebar.tsx'
 import type { SidebarWidth } from './sidebar-motion.ts'
 import type { Face, PageFocus, PageLeft, ShellState } from './state.ts'
-import { ToldAtHome } from './told.tsx'
+import { deskTold, ToldAtHome, toldPlace, type FigureAt } from './told.tsx'
 
 export type { SizeSwitch, ThemeSwitch } from './sidebar.tsx'
 export { CONNECTING_TEXT }
@@ -522,6 +522,7 @@ function Workspace(
     floats: FloatPlaces
     note: ShellNote | null
     settings: () => void
+    figure: FigureAt
   },
 ) {
   const { state, pages, shown } = props
@@ -549,10 +550,10 @@ function Workspace(
   const home = useSeatedHome()
   const homeItem = pages.find(page => page.id === props.homePage)
   const toHome = useCallback(() => goHome(state), [state])
-  const room = wide && width === 'expanded' && home
+  const room = toldPlace(props.figure, wide && width === 'expanded' && home)
   const lacksOf = useLacks(state)
   useEffect(() => state.told.room(room), [state.told, room])
-  useEffect(() => () => state.told.room(false), [state.told])
+  useEffect(() => () => state.told.room(undefined), [state.told])
   useEffect(() => bindFigureTurn(state), [state])
   return (
     <div className="app-shell" {...shellApp.props}>
@@ -651,6 +652,10 @@ export function Shell(props: ShellProps) {
   const figureControl = useRef<FigureControl>(null)
   const device = props.figureDevice ?? NO_FIGURE_DEVICE
   const note = useShellNote(state)
+  const told = useMemo(
+    () => deskTold(state.told, (page, subject) => state.page.choose(page, subject)),
+    [state],
+  )
   const stay = useStay(
     device,
     figureControl,
@@ -663,7 +668,9 @@ export function Shell(props: ShellProps) {
     state.scope,
     state,
     note,
+    told,
   )
+  const figureAt: FigureAt = stay.deskRoom ? 'desk' : stay.away ? 'away' : 'here'
   return (
     <RedrawProvider value={state.redraw.draw}>
       <OutOfTouch.Provider value={outOfTouch}>
@@ -704,6 +711,7 @@ export function Shell(props: ShellProps) {
                 floats={props.floats}
                 note={note}
                 settings={device.settings}
+                figure={figureAt}
               />
             ) : (
               <Outside state={state} login={login} connectivity={connectivity} missing={missing} />

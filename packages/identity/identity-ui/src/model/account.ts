@@ -32,8 +32,8 @@ const READING: AccountState = { kind: 'reading' }
 
 export const FAILED_TEXT = {
   denied: '登录可能已经失效，正在确认……',
-  uncertain: '没有收到可信的答复，读不到当前租户。',
-  unavailable: '读不到当前租户：服务暂时不可用。',
+  uncertain: '读不到账号：没有收到可信的答复。',
+  unavailable: '读不到账号：服务暂时不可用。',
 } as const
 
 export function tenantText(tenant: TenantId): string {

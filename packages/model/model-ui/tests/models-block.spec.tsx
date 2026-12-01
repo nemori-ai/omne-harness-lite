@@ -239,22 +239,22 @@ it('claims the two model settings, and draws a row for each model of the catalog
   const glm = rowOf('GLM 5.3')
   expect(glm.getByText('z-ai/glm-5.3')).toBeTruthy()
   expect(glm.getByText('收：文字 · 发：文字')).toBeTruthy()
-  expect(glm.getByText('窗口 202752')).toBeTruthy()
-  expect(glm.getByText('low、medium、high')).toBeTruthy()
+  expect(glm.getByText('窗口 20.3万')).toBeTruthy()
+  expect(glm.queryByText('low、medium、high')).toBeNull()
   expect(rowOf('qwen/vision').getByText('收：文字、图片、声音、视频、文件 · 发：文字')).toBeTruthy()
   expect(rowOf('qwen/vision').getByText('不能调推理强度')).toBeTruthy()
   expect(rowOf('qwen/vision').queryAllByText('qwen/vision')).toHaveLength(1)
 })
 
-it('each switch is as this layer holds it over the release default, and says which', async () => {
+it('each switch is as this layer holds it over the release default, and says nothing of which', async () => {
   await shown(BODY, { switches: setTo({ llm: { 'z-ai/glm-5.2': true } }), efforts: UNSET })
   const on = (title: string) =>
     rowOf(title)
       .getByRole('switch', { name: `启用 ${title}` })
       .getAttribute('aria-checked')
   expect([on('GLM 5.3'), on('GLM 5.2')]).toEqual(['true', 'true'])
-  expect(rowOf('GLM 5.3').getByText('发行缺省')).toBeTruthy()
-  expect(rowOf('GLM 5.2').getByText('这一层设的')).toBeTruthy()
+  expect(rowOf('GLM 5.3').queryByText('发行缺省')).toBeNull()
+  expect(rowOf('GLM 5.2').queryByText('这一层设的')).toBeNull()
 })
 
 it('turning a switch writes the whole map of this layer with that model changed', async () => {
@@ -339,7 +339,7 @@ it('choosing a default effort writes it, and going back to the provider default 
 
 it('a stored effort the model no longer takes is named, and the provider default is used', async () => {
   await shown(BODY, { switches: UNSET, efforts: setTo({ 'z-ai/glm-5.3': 'xhigh' }) })
-  expect(rowOf('GLM 5.3').getByText('存的是 xhigh，这个模型现在不支持，按供应商默认')).toBeTruthy()
+  expect(rowOf('GLM 5.3').getByText('选过的 xhigh 这个模型现在不支持，按供应商默认')).toBeTruthy()
   expect(screen.getAllByText(/现在不支持/u)).toHaveLength(1)
   expect(
     rowOf('GLM 5.3').getByRole('combobox', { name: 'GLM 5.3 的缺省推理强度' }).textContent,
@@ -358,11 +358,11 @@ it('while a write is out the switches wait; a refused one says why; an unknown o
     fake.change({
       switches: UNSET,
       efforts: UNSET,
-      write: { kind: 'refused', notice: { text: '这一项在别处改过了，没有写入。已重新读取。' } },
+      write: { kind: 'refused', notice: { text: '这一项在别处改过了，没有存上。已重新读取。' } },
     }),
   )
   expect(glm().hasAttribute('disabled')).toBe(false)
-  expect(screen.getByText('这一项在别处改过了，没有写入。已重新读取。')).toBeTruthy()
+  expect(screen.getByText('这一项在别处改过了，没有存上。已重新读取。')).toBeTruthy()
   expect(screen.queryByRole('button', { name: '再确认' })).toBeNull()
   expect(document.querySelector('[data-inline-notice]')?.getAttribute('data-tone')).toBe('danger')
   act(() =>

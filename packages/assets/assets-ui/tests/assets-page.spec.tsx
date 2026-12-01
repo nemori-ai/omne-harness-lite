@@ -287,7 +287,7 @@ it('A8 类别的列表读不出：照实说并给「重试」；贡献的页面�
   )
   ;(await fake.next('list-categories')).answer({ outcome: 'basis-unavailable' })
   await settle()
-  expect(screen.getByRole('alert').textContent).toContain('服务端暂时读不出需要的依据')
+  expect(screen.getByRole('alert').textContent).toContain('暂时读不到需要的信息')
   expect(tabTexts()).toEqual(['MCP'])
   expect(screen.getByText('mcp 自己的页面')).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: '重试' }))

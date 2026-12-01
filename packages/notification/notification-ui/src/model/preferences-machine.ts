@@ -367,9 +367,9 @@ const apply = (state: State, event: Written, written: Write): State =>
 export const TEXTS = {
   denied: '你现在不能改这一项',
   unavailable: '现在做不了，稍后再试',
-  unknown: '不知道做没做，已重新读取',
-  refused: '这个值服务端不收',
-  'unknown-kind': '这一种策略现在不可用',
+  unknown: '不知道改没改上，已重新读取，以现在显示的为准',
+  refused: '这个值不能用',
+  'unknown-kind': '这种提醒方式现在不可用',
   'not-usable': '这样设不能用',
   'term-in-past': '期限已过',
   'not-subscribable': '这一类不许订',
@@ -383,7 +383,7 @@ function refusal(answer: Written['answer']): string {
   if (answer.outcome !== 'invalid') return TEXTS.refused
   const body = (answer as { body: { reason: string; why?: string } }).body
   if (body.reason === 'bound-shorter')
-    return `这个 agent 的策略里「${batchLabel(body.why ?? '')}」的提醒上界比这个窗口短，先改它的策略或把窗口放短`
+    return `这个 agent 的「${batchLabel(body.why ?? '')}」最多等的时间比这里的时段短，先改它的提醒方式或把时段放短`
   if (body.reason === 'not-usable' && body.why !== undefined && body.why !== '')
     return `${TEXTS['not-usable']}：${body.why}`
   return Object.hasOwn(TEXTS, body.reason) && body.reason !== 'denied'
@@ -541,6 +541,13 @@ export function typeRowsOf(state: State): readonly TypeRow[] {
         }
       }),
   )
+}
+
+export function typeNameOf(state: State, source: string, type: string | null): string {
+  const known = state.subscriptions.value?.sources.find(each => each.name === source)
+  const sourceName = known?.label ?? source
+  if (type === null) return sourceName
+  return `${sourceName} · ${known?.types.find(each => each.name === type)?.label ?? type}`
 }
 
 export function shownStrategyOf(state: State): Strategy | null {

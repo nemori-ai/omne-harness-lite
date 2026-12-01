@@ -1,4 +1,4 @@
-import { CodeSurface, InlineNotice, LoadingState, StateWord } from '@omne-harness/ui-kit'
+import { CodeSurface, InlineNotice, LoadingState } from '@omne-harness/ui-kit'
 import { useCallback, useSyncExternalStore } from 'react'
 import { toolCallOutput } from '../parts.ts'
 import type { CallOutputStore } from '../model/call-output.ts'
@@ -32,11 +32,10 @@ export function CallOutput({
         </InlineNotice>
       )
     case 'text':
-      // The newest lines stay in view; a finished output says nothing more.
+      // The newest lines stay in view; the call's row says whether it still runs.
       return (
         <div role="group" aria-label="调用的输出" {...toolCallOutput.props}>
           <CodeSurface name="输出" text={view.text} tail />
-          {view.sealed ? null : <StateWord state="outputOpen" />}
         </div>
       )
   }

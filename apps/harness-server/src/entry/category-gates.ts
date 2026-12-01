@@ -3,7 +3,12 @@ import type { AssetPublicationRef } from '@omne-harness/assets-local'
 import { canonicalText } from '@omne-harness/authorization'
 import { GovernanceIdSchema } from '@omne-harness/governance-contract'
 import { projectPermissionSettings, type PermissionDefinition } from '@omne-harness/permissions'
-import { SettingsIdSchema, defineSettings, type SettingDefinitions } from '@omne-harness/settings'
+import {
+  SettingsIdSchema,
+  defineSettings,
+  settingsIdentity,
+  type SettingDefinitions,
+} from '@omne-harness/settings'
 import { canonicalDigest } from '@omne-harness/tool'
 import { z } from 'zod'
 import { PERMISSION_INTERPRETATION } from '../rows/governance/permission-interpretation.ts'
@@ -46,6 +51,23 @@ export function categoryCapabilityId(category: string, name: string): string {
   return `${category}.${name}`
 }
 
+/** What a template means: which gates, with which defaults, owned by whom. Titles are how it is presented. */
+export function categoryGateIdentity({ category, ownerId, gates }: CategoryGateTemplate) {
+  return { category, ownerId, gates: gates.map(gate => ({ id: gate.id, default: gate.default })) }
+}
+
+/** How a gate of a capability is presented; read from the template each time, never from a stored copy. */
+export function categoryGatePresentation(
+  template: CategoryGateTemplate,
+  name: string,
+  gate: CategoryGate,
+): Readonly<{ title: string; description: string }> {
+  return {
+    title: gate.title,
+    description: `控制 ${template.category} 类别里 ${name} 的「${gate.title}」。允许调用不代表对端可用或操作一定成功。`,
+  }
+}
+
 export function categoryEnforcementKey(category: string, gate: Pick<CategoryGate, 'id'>): string {
   return `${category}.${gate.id}`
 }
@@ -61,11 +83,7 @@ function gatePermission(
     effects,
     interpretationRef: _interpretation,
     ...rules
-  } = gateRules({
-    title: gate.title,
-    description: `控制 ${template.category} 类别里 ${name} 的「${gate.title}」。允许调用不代表对端可用或操作一定成功。`,
-    default: gate.default,
-  })
+  } = gateRules({ ...categoryGatePresentation(template, name, gate), default: gate.default })
   const group = `${categoryCapabilityId(template.category, name)}.permissions`
   return {
     ...rules,
@@ -116,7 +134,10 @@ export function gatedSettings(
   }
   const definition = defineSettings({
     ...body,
-    version: canonicalDigest({ own: own?.version ?? null, body }).slice(7),
+    version: canonicalDigest({
+      own: own === null ? null : settingsIdentity(own),
+      body: settingsIdentity(body),
+    }).slice(7),
   })
   if (definition.kind !== 'defined') throw new Error('Category gate settings are invalid')
   return definition.definition

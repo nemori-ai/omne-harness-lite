@@ -69,9 +69,9 @@ it('lists the DRBs in use of the tenant with their state words, finds by words, 
   expect(page.getByRole('button', { name: /Old/ }).textContent).toContain('已释放')
 })
 
-it('says what will be listed when there is none, and why nothing could be read with a retry', async () => {
+it('says there is none when there is none, and why nothing could be read with a retry', async () => {
   const empty = await drawn({ list: () => ({ outcome: 'succeeded', body: { drbs: [] } }) })
-  expect(empty.page.getByText('你或 agent 为一件事建的 DRB 会列在这里。')).toBeTruthy()
+  expect(empty.page.getByText('还没有 DRB')).toBeTruthy()
   cleanup()
   let answer = 'basis-unavailable'
   const failed = await drawn({
@@ -80,32 +80,96 @@ it('says what will be listed when there is none, and why nothing could be read w
         ? { outcome: 'succeeded', body: { drbs: [SPRING] } }
         : { outcome: answer },
   })
-  expect(failed.page.getByText('读不出：服务端暂时取不到依据。')).toBeTruthy()
+  expect(failed.page.getByText('读不出：服务暂时不可用，稍后再试。')).toBeTruthy()
   answer = 'succeeded'
   fireEvent.click(failed.page.getByRole('button', { name: '重试' }))
   await settle()
   expect(failed.page.getByRole('button', { name: /Spring/ })).toBeTruthy()
 })
 
-it('opens one: what it is, who made it, its state, its members each with whether it can be used, who uses it and its record', async () => {
+it('opens one: what it is, who made it, its members with only what is wrong with them, who uses it and its record', async () => {
   const { fake, page } = await opened('Spring')
   expect(fake.last('show')).toEqual({ tenant: expect.anything(), drb: SPRING.id })
   const text = page.container.textContent ?? ''
   for (const said of [
-    'agent（会话 session-1）建的',
+    'agent（一个会话）建的',
     '春季活动的海报',
     '今年春天',
     'the drafts · /drafts：一个目录',
-    '可用',
     '不可用：磁盘不在',
-    'session-7',
     '此刻读不到：通知暂时不在',
-    'agent（会话 session-1）建了它（第 1 版）',
+    'agent（一个会话）建了它',
   ])
     expect([said, text.includes(said)]).toEqual([said, true])
+  for (const unsaid of ['session-', '第 1 版', '第几版'])
+    expect([unsaid, text.includes(unsaid)]).toEqual([unsaid, false])
+  const facts = page.getByLabelText('DRB 的说明').textContent ?? ''
+  for (const unsaid of ['状态', '在用'])
+    expect([unsaid, facts.includes(unsaid)]).toEqual([unsaid, false])
+  expect(text.replace('不可用', '').includes('可用')).toBe(false)
+  expect(screen.getAllByText('此刻')).toHaveLength(1)
+  expect(within(page.getByRole('region', { name: '谁在用' })).getByText('一个会话')).toBeTruthy()
 })
 
-it('names the sessions as the session interface names them, and cuts the id of one it does not list', async () => {
+it('says nothing of a purpose or a scope that was not written', async () => {
+  const { page } = await opened('Spring', {
+    show: () => ({
+      outcome: 'succeeded',
+      body: {
+        ...VIEW,
+        drb: { ...VIEW.drb, definition: { ...VIEW.drb.definition, purpose: '', scope: '' } },
+      },
+    }),
+  })
+  const facts = page.getByLabelText('DRB 的说明').textContent ?? ''
+  for (const unsaid of ['用途', '范围', '没写'])
+    expect([unsaid, facts.includes(unsaid)]).toEqual([unsaid, false])
+})
+
+it('draws no section that has nothing in it: no members, no users, no subscribers, no record', async () => {
+  const { page } = await opened('Spring', {
+    show: () => ({
+      outcome: 'succeeded',
+      body: {
+        ...VIEW,
+        drb: { ...VIEW.drb, definition: { ...VIEW.drb.definition, members: [] } },
+        members: [],
+        users: { kind: 'read', value: [] },
+        subscribers: { kind: 'read', value: [] },
+        recent: [],
+      },
+    }),
+  })
+  for (const id of ['drb-members', 'drb-users', 'drb-subscribers', 'drb-record'])
+    expect([id, document.getElementById(id)]).toEqual([id, null])
+  expect(page.queryByText(/没有会话在用它|没有谁订它|还没有记录/)).toBeNull()
+})
+
+it('says a released one once, as who released it and when, and a sleeping one by its state word', async () => {
+  const { page } = await opened('Spring', {
+    show: () => ({
+      outcome: 'succeeded',
+      body: { ...VIEW, standing: 'released', drb: { ...VIEW.drb, life: RELEASED.life } },
+    }),
+  })
+  const facts = () =>
+    [...page.getByLabelText('DRB 的说明').querySelectorAll('dt')].map(term => term.textContent)
+  expect(facts()).toEqual(['用途', '范围', '释放'])
+  cleanup()
+  const asleep = await opened('Spring', {
+    show: () => ({
+      outcome: 'succeeded',
+      body: { ...VIEW, standing: 'sleeping', drb: { ...VIEW.drb, life: NAPPING.life } },
+    }),
+  })
+  expect(
+    [...asleep.page.getByLabelText('DRB 的说明').querySelectorAll('dt')].map(
+      term => term.textContent,
+    ),
+  ).toEqual(['用途', '范围', '状态'])
+})
+
+it('names the sessions as the session interface names them, and one it does not list only as a session', async () => {
   const long = 'b0d9ae489ae5f8713ffc941384613ecf7a5598671f02e19a0084d8f660967c50'
   const picker: DrbSessionPicker = {
     list: async () => ({
@@ -136,9 +200,9 @@ it('names the sessions as the session interface names them, and cuts the id of o
     { sessions: readerOf(picker) },
   )
   const text = page.container.textContent ?? ''
-  for (const said of ['agent（会话「春季筹备」）建的', '「写海报」', '会话 b0d9ae48…'])
+  for (const said of ['agent（会话「春季筹备」）建的', '「写海报」', '一个会话'])
     expect([said, text.includes(said)]).toEqual([said, true])
-  expect(text.includes(long)).toBe(false)
+  expect(text.includes(long.slice(0, 8))).toBe(false)
 })
 
 it('cuts a long session name, and names sessions on the impact panel too', async () => {
@@ -188,9 +252,10 @@ it('names the member of an operation by its role and says it was asked for, not 
   })
   const text = page.container.textContent ?? ''
   expect(text.slice(text.indexOf('经手记录'))).toContain(
-    `人经成员「${first.role.name}」发起了 list`,
+    `你经成员「${first.role.name}」发起了 list`,
   )
-  expect(text.includes('第 2 条没有发出：nobody makes it')).toBe(true)
+  expect(text.includes('有一次操作没有发出：nobody makes it')).toBe(true)
+  expect(text.includes('第 2 条')).toBe(false)
 })
 
 it('says the DRB is not found, and that the basis is unavailable, when show answers so', async () => {
@@ -200,7 +265,7 @@ it('says the DRB is not found, and that the basis is unavailable, when show answ
   expect(gone.page.getByText('找不到这份 DRB：它不在，或已删除。')).toBeTruthy()
   cleanup()
   const away = await opened('Spring', { show: () => ({ outcome: 'basis-unavailable' }) })
-  expect(away.page.getByText('读不出：服务端暂时取不到依据。')).toBeTruthy()
+  expect(away.page.getByText('读不出：服务暂时不可用，稍后再试。')).toBeTruthy()
 })
 
 async function doWrite(answer: Script['do'], recent: readonly unknown[] = VIEW.recent) {
@@ -215,7 +280,7 @@ async function doWrite(answer: Script['do'], recent: readonly unknown[] = VIEW.r
   return shown
 }
 
-it('does an operation of a member with the parameters it takes, and shows its result with the call', async () => {
+it('does an operation of a member with the parameters it takes, and shows only its result', async () => {
   const { fake, page } = await doWrite(() => ({
     outcome: 'succeeded',
     body: { call: 'call-1', result: { written: 'a.md' } },
@@ -226,11 +291,14 @@ it('does an operation of a member with the parameters it takes, and shows its re
     input: tree({ path: 'a.md' }),
     request: null,
   })
-  expect(page.getByText('调用 call-1，结果在详情里。')).toBeTruthy()
-  expect(page.getByText('做完了')).toBeTruthy()
+  const result = page.container.querySelector('[data-omne-part="drb.operation"] code')
+  expect(JSON.parse(result?.textContent ?? '')).toEqual({ written: 'a.md' })
+  const text = page.container.textContent ?? ''
+  for (const unsaid of ['做完了', 'call-1', '详情'])
+    expect([unsaid, text.includes(unsaid)]).toEqual([unsaid, false])
 })
 
-it('shows a refusal with its reason and next step, and an unknown result with the call the record has', async () => {
+it('shows a refusal with its reason and next step, and an unknown result pointing at the record, without a call id', async () => {
   const refused = await doWrite(() => ({
     outcome: 'invalid',
     body: refusal('out-of-scope', '越出了成员的范围', '待在它管的目录里'),
@@ -255,7 +323,10 @@ it('shows a refusal with its reason and next step, and an unknown result with th
   ]
   const unknown = await doWrite(() => ({ outcome: 'unknown' }), recent)
   expect(unknown.page.getByText('结果不知道')).toBeTruthy()
-  expect(unknown.page.getByText(/不知道调用 call-9 的结局/)).toBeTruthy()
+  expect(
+    unknown.page.getByText('不知道它做了没有。在经手记录里看它的结局，先别再做一次。'),
+  ).toBeTruthy()
+  expect(unknown.page.container.textContent?.includes('call-9')).toBe(false)
 })
 
 it('gives an operation with an effect outside one request key, so sending it again recalls', async () => {
@@ -272,9 +343,12 @@ it('gives an operation with an effect outside one request key, so sending it aga
     'req-1',
     'req-1',
   ])
+  const operation = page.container.querySelector('[data-omne-part="drb.operation"]')!
+  expect(operation.querySelector('code')).toBeNull()
+  expect(within(operation as HTMLElement).queryByRole('status')).toBeNull()
 })
 
-it('hands it to a session picked from those that can take it, none chosen by default', async () => {
+it('hands it to a session picked from those that can take it, none chosen by default, and closes when it is handed', async () => {
   const askedOf: string[] = []
   const picker: DrbSessionPicker = {
     list: async tenant => {
@@ -303,7 +377,8 @@ it('hands it to a session picked from those that can take it, none chosen by def
   fireEvent.click(give)
   await settle()
   expect(fake.last('use')).toMatchObject({ drb: SPRING.id, session: 'session-8' })
-  expect(screen.getByText('那个会话下一轮起用它。')).toBeTruthy()
+  expect(screen.queryByRole('button', { name: '交给它' })).toBeNull()
+  expect(screen.queryByText('那个会话下一轮起用它。')).toBeNull()
 })
 
 it('has no handing to a session without the picker, and says so when no session can take it', async () => {
@@ -322,7 +397,7 @@ it('has no handing to a session without the picker, and says so when no session 
   expect(screen.getByText('没有能用它的会话：先开一个会话再交。')).toBeTruthy()
 })
 
-it('a session that cannot take it is said with the reason, and an answer that is not known says not to hand it again', async () => {
+it('a session that cannot take it is said with the reason, and an answer that is not known says where to look', async () => {
   const picker: DrbSessionPicker = {
     list: async () => ({ kind: 'listed', sessions: [{ session: 'session-8', label: '回信' }] }),
   }
@@ -341,8 +416,8 @@ it('a session that cannot take it is said with the reason, and an answer that is
   fireEvent.click(screen.getByRole('radio', { name: /回信/ }))
   for (const text of [
     '那个会话已归档。下一步：换一个会话',
-    '服务端暂时取不到依据，这次没有交。',
-    '不知道那个会话选上它没有。看「谁在用」，不要换一个会话再交。',
+    '这次没有交：服务暂时不可用，稍后再试。',
+    '不知道交没交上。看「谁在用」里有没有那个会话。',
   ]) {
     fireEvent.click(screen.getByRole('button', { name: '交给它' }))
     await settle()
@@ -359,7 +434,7 @@ it('a session that cannot take it is said with the reason, and an answer that is
   expect(screen.queryByText('那个会话下一轮起用它。')).toBeNull()
 })
 
-it('releases after the impact: who uses it, who subscribed, what is unfinished, what stays; on a changed impact shows the new one', async () => {
+it('releases after the impact: only the groups it changes, what is unfinished, what stays; on a changed impact shows the new one', async () => {
   let basis = 'basis-1'
   const { fake, page } = await opened('Spring', {
     impact: () => ({ outcome: 'succeeded', body: { ...IMPACT, basis } }),
@@ -373,8 +448,10 @@ it('releases after the impact: who uses it, who subscribed, what is unfinished, 
   })
   await menu(page.getByRole('button', { name: '更多' }), '释放…')
   const dialog = await screen.findByRole('dialog')
-  for (const said of ['session-7', 'session-8', 'call-3', '成员指向的目录与里面的文件'])
+  for (const said of ['一个会话', 'session-8', 'call-3', '成员指向的目录与里面的文件'])
     expect([said, dialog.textContent?.includes(said)]).toEqual([said, true])
+  for (const unsaid of ['打算用它的日程', '没有。', 'session-7'])
+    expect([unsaid, dialog.textContent?.includes(unsaid)]).toEqual([unsaid, false])
   basis = 'basis-2'
   fireEvent.click(within(dialog).getByRole('button', { name: '释放' }))
   await settle()

@@ -8,7 +8,7 @@ import type { PointItem } from '@omne-harness/shell-contract'
 import { serveProtocol } from '@omne-harness/shell-contract/testing'
 import { parseInstant, type Instant } from '@omne-harness/utc-instant'
 import { createScheduleUiModule, scheduleJobTarget } from '../src/cordis.ts'
-import { beganAt, openerOf, provenanceText, sessionOf } from '../src/model/job-session.ts'
+import { openerOf, provenanceText, sessionOf } from '../src/model/job-session.ts'
 import type { JobDetail } from '../src/model/jobs.ts'
 import { stubAnimation } from './fixtures/dom-stubs.ts'
 import { createFakeClient, type Call } from './fixtures/fake-client.ts'
@@ -141,13 +141,14 @@ async function jumped(job: object, handed: 'both' | 'neither' = 'both') {
 
 it('S1 a jump that names a Job opens the page on that Job, and 回到日程 goes back to the list', async () => {
   const { fake } = await jumped(JOB)
-  expect(screen.getByLabelText('作业详情').textContent).toContain('承接会话 s-9；定义 coding（v7）')
+  expect(screen.getByLabelText('运行详情').textContent).toContain('在哪里跑一个会话')
+  expect(screen.getByLabelText('运行详情').textContent).not.toMatch(/s-9|coding|v7/)
   expect(document.querySelector('.list-reading-toolbar-name')?.textContent).toBe(
-    '2026-11-30 17:00的作业',
+    '2026-11-30 17:00 的运行',
   )
   expect(scheduleJobTarget('job_1')).toEqual({ page: 'schedules', subject: 'job_1' })
   fireEvent.click(screen.getByRole('button', { name: '回到日程' }))
-  expect(screen.queryByLabelText('作业详情')).toBeNull()
+  expect(screen.queryByLabelText('运行详情')).toBeNull()
   expect(fake.calls.map(call => call.operation)).toContain('list-schedules')
 })
 
@@ -179,18 +180,15 @@ it('S1c a jump to a Job of a schedule still current keeps the current span', asy
   expect(lists.map(call => (call.body as { terminal: boolean }).terminal)).toEqual([false])
 })
 
-it('S2 打开会话 jumps to the session, at the run the work began in', async () => {
+it('S2 打开会话 on where it runs jumps to the session, at the run the work began in; there is no list of steps', async () => {
   const { navigate } = await jumped(JOB)
   const offered = screen.getAllByRole('button', { name: '打开会话' })
-  expect(offered.map(button => button.closest('li')?.textContent ?? 'fact')).toEqual([
-    'fact',
-    expect.stringContaining('执行方接下了'),
-  ])
-  for (const button of offered) fireEvent.click(button)
-  const there = ['talk', '{"session":"s-9","run":"run-2"}']
-  expect(navigate.mock.calls).toEqual([there, there])
-  const steps = [...screen.getByLabelText('经过的每一步').children]
-  expect(steps.map(step => step.querySelectorAll('button').length)).toEqual([0, 0, 1, 0])
+  expect(offered).toHaveLength(1)
+  expect(offered[0]!.closest('.fact-list-row')?.textContent).toContain('在哪里跑')
+  fireEvent.click(offered[0]!)
+  expect(navigate.mock.calls).toEqual([['talk', '{"session":"s-9","run":"run-2"}']])
+  expect(screen.queryByLabelText('经过的每一步')).toBeNull()
+  expect(document.querySelector('#schedule-job-steps')).toBeNull()
 })
 
 it('S3 no run began yet: 打开会话 jumps to the session alone', async () => {
@@ -209,30 +207,38 @@ it.each([
   ['nothing carries it out yet', { ...JOB, where: null }],
 ])('S4 %s: there is no 打开会话', async (_name, job) => {
   await jumped(job)
-  expect(screen.getByLabelText('作业详情')).toBeTruthy()
+  expect(screen.getByLabelText('运行详情')).toBeTruthy()
   expect(screen.queryByRole('button', { name: '打开会话' })).toBeNull()
+})
+
+it('S6a a session that delivered nothing yet has no deliverables section', async () => {
+  await jumped(JOB)
+  expect(document.querySelector('#schedule-job-results')).toBeNull()
+  expect(screen.queryByText('还没有交付物。')).toBeNull()
 })
 
 it.each([
   [
     'a session delivered two files',
     { ...JOB.where, account: { ...ACCOUNT, deliverables: ['a.md', 'b.md'] } },
-    '交付物留在作业会话里：a.mdb.md',
+    'a.mdb.md',
   ],
-  ['a session delivered nothing yet', JOB.where, '还没有交付物。'],
   ['what the session left cannot be read', { ...JOB.where, account: null }, '交付物此刻读不到。'],
-  [
-    'a program carries it out',
-    { kind: 'program', program: 'p', execution: 'x' },
-    '这份作业没有要交的成果。',
-  ],
-  ['nothing carries it out yet', null, '这份作业没有要交的成果。'],
-])('S6 %s: the results say so', async (_name, where, said) => {
+])('S6 %s: the deliverables say so', async (_name, where, said) => {
   await jumped({ ...JOB, where })
   const results = document.querySelector('#schedule-job-results')
-  expect(results?.textContent).toBe(`成果${said}`)
+  expect(results?.textContent).toBe(`交付物${said}`)
   const listed = [...(results?.querySelectorAll('li') ?? [])].map(item => item.textContent)
-  expect(listed).toEqual(said.startsWith('交付物留在') ? ['a.md', 'b.md'] : [])
+  expect(listed).toEqual(said === 'a.mdb.md' ? ['a.md', 'b.md'] : [])
+})
+
+it.each([
+  ['a program carries it out', { kind: 'program', program: 'p', execution: 'x' }],
+  ['nothing carries it out yet', null],
+])('S6b %s: there is no deliverables section, nothing is to be delivered', async (_name, where) => {
+  await jumped({ ...JOB, where })
+  expect(screen.getByLabelText('运行详情')).toBeTruthy()
+  expect(document.querySelector('#schedule-job-results')).toBeNull()
 })
 
 it('S5 an assembly that hands in no way to a session: no 打开会话, and nothing on a status line', async () => {
@@ -261,8 +267,8 @@ it('P1 a session a Job of a schedule opened says so with the name of the schedul
   const shown = await fake.next('read-schedule')
   expect(shown.body).toEqual({ tenant: readTenantText(TENANT), schedule: 'sch_monthly' })
   await answer(shown, { outcome: 'succeeded', body: DETAIL })
-  expect(view.container.textContent).toBe('由日程「月报提醒」的作业开启')
-  fireEvent.click(screen.getByRole('button', { name: '由日程「月报提醒」的作业开启' }))
+  expect(view.container.textContent).toBe('由日程「月报提醒」开启')
+  fireEvent.click(screen.getByRole('button', { name: '由日程「月报提醒」开启' }))
   expect(navigate.mock.calls).toEqual([['schedules', 'job_1']])
 })
 
@@ -275,18 +281,18 @@ it.each([['not-visible'], ['basis-unavailable']])(
   },
 )
 
-it('P2b a schedule without a name is named as the page names it', async () => {
+it('P2b a schedule without a name is said as one schedule, never as 未命名', async () => {
   const { fake, view } = await provenance([JOB])
   await answer(await fake.next('read-schedule'), {
     outcome: 'succeeded',
     body: { ...DETAIL, label: null },
   })
-  expect(view.container.textContent).toBe('由日程「未命名」的作业开启')
+  expect(view.container.textContent).toBe('由一份日程开启')
 })
 
 it('P3 a Job started directly opened it: the line says so and no schedule is read', async () => {
   const { fake, view } = await provenance([{ ...JOB, schedule: null }])
-  expect(view.container.textContent).toBe('由一份直接发起的作业开启')
+  expect(view.container.textContent).toBe('由一次直接发起的运行开启')
   expect(fake.calls.map(call => call.operation)).toEqual(['read-session-jobs'])
 })
 
@@ -323,9 +329,8 @@ it('the model: the session of a Job, the Job that opened a session, the words of
   expect(
     openerOf([{ ...detail, work: tree({ kind: 'program', programRef: 'p' }) } as JobDetail]),
   ).toBe(undefined)
-  expect(provenanceText('月报')).toBe('由日程「月报」的作业开启')
-  expect(beganAt(detail.events)).toBe(3)
-  expect(beganAt(detail.events.slice(0, 2))).toBeUndefined()
+  expect(provenanceText('月报')).toBe('由日程「月报」开启')
+  expect(provenanceText(null)).toBe('由一份日程开启')
 })
 
 const notice = (event: string, state: string, refusal: string | null = null) => ({
@@ -342,7 +347,7 @@ const noticeLines = () =>
     (line.textContent ?? '').slice((line.firstElementChild?.textContent ?? '').length),
   )
 
-it('N1 the events handed to notification are listed after the facts; handed says nothing, the rest say why', async () => {
+it('N1 only the events not surely handed to notification are listed after the facts, each saying why', async () => {
   const notices = [
     notice('started', 'handed'),
     notice('succeeded', 'pending'),
@@ -353,20 +358,20 @@ it('N1 the events handed to notification are listed after the facts; handed says
   const { fake } = await jumped({ ...JOB, notices })
   await answer(await fake.next('read-job'), { outcome: 'succeeded', body: { ...JOB, notices } })
   expect(noticeLines()).toEqual([
-    ' 开始',
-    ' 成功 · 还没交出',
-    ' 失败 · 回执不知道',
+    ' 成功 · 还没交给通知',
+    ' 失败 · 不知道通知收到没有',
     ' 到点 · 通知没有接下：没有这个来源',
     ' 受阻 · 通知没有接下',
   ])
 })
 
-it('N2 no notices, or a server that sends none: the group is not drawn', async () => {
+it('N2 no notices, all handed, or a server that sends none: the group is not drawn', async () => {
   const { notices: _none, ...old } = JOB
-  for (const body of [JOB, old]) {
+  const handed = { ...JOB, notices: [notice('started', 'handed'), notice('succeeded', 'handed')] }
+  for (const body of [JOB, handed, old]) {
     const { fake } = await jumped(body)
     await answer(await fake.next('read-job'), { outcome: 'succeeded', body })
-    expect(screen.getByLabelText('作业详情').textContent).toContain('状态')
+    expect(screen.getByLabelText('运行详情').textContent).toContain('要做的事')
     expect(screen.queryByText('交给通知的事件')).toBeNull()
     cleanup()
   }

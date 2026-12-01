@@ -56,7 +56,7 @@ export function ArchiveAction({
     <DropdownMenuItem
       onSelect={() =>
         void store.archive(tenant, session).then(text => {
-          say(text)
+          if (text !== null) say(text)
           reload()
         })
       }
@@ -93,7 +93,7 @@ function ArchivedRow({
 }
 
 /** What an unarchive answered: shown once, under its row, or where the row was once the row has left the list. */
-type Said = Readonly<{ session: string; at: number; text: string }>
+type Said = Readonly<{ session: string; at: number; text: string | null }>
 
 function Receipt({ text }: { readonly text: string }) {
   const node = useRef<HTMLLIElement>(null)
@@ -131,10 +131,10 @@ function ArchivedRows({
   const shown = rows.map((item, at) => (
     <Fragment key={item.session}>
       <ArchivedRow item={item} now={now} onUnarchive={() => onUnarchive(item, at)} />
-      {said?.session === item.session ? <Receipt text={said.text} /> : null}
+      {said?.session === item.session && said.text !== null ? <Receipt text={said.text} /> : null}
     </Fragment>
   ))
-  if (said !== null && !rows.some(item => item.session === said.session))
+  if (said !== null && said.text !== null && !rows.some(item => item.session === said.session))
     shown.splice(Math.min(said.at, shown.length), 0, <Receipt key="receipt" text={said.text} />)
   return (
     <ul ref={list} className="omne-archived-rows">

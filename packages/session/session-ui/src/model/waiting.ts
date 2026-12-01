@@ -153,5 +153,5 @@ const CALL_FAILED = '模型调用没有成功，这一轮没有得到回复。'
 export function causeSentence(cause: Cause | null): string {
   if (cause === null) return '没有记下失败的原因。'
   if (cause.kind === 'no-reply' && cause.fault !== null) return CALL_FAILED
-  return CAUSES[cause.kind] ?? `失败的原因是「${cause.kind}」。`
+  return CAUSES[cause.kind] ?? '失败的原因这里显示不了。'
 }

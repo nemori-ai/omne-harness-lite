@@ -154,7 +154,7 @@ export function sayLine(note: SayNote, words: SayWords = SAY_WORDS): SayLine | n
   if (note.targets === undefined) return { words: words.unreadable, tone: 'quiet' }
   const fate = note.fate
   if (fate === undefined || fate.kind === 'sending') return toldLine(note.told, words)
-  if (fate.kind === 'accepted') return { words: words.accepted, tone: 'quiet' }
+  if (fate.kind === 'accepted') return null
   if (fate.kind === 'failed') return { words: `${words.failed}${fate.reason}`, tone: 'failed' }
   return { words: words.unknown, tone: 'quiet' }
 }

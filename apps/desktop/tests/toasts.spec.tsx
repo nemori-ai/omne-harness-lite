@@ -5,7 +5,7 @@ import type { Toast } from '@omne-harness/shell-contract'
 import { defineUiModule } from '@omne-harness/shell-contract/cordis'
 import { FigureSeat } from '@omne-harness/ui-kit'
 import { createToldBoard } from '../src/page/shell/state.ts'
-import { toldLineCap, toldText } from '../src/page/shell/told.tsx'
+import { toldLineCap, toldPlace, toldText } from '../src/page/shell/told.tsx'
 import { current, home, setup } from './support/shell-setup.tsx'
 
 type Rect = Readonly<{ left: number; top: number; width: number; height: number }>
@@ -333,7 +333,7 @@ describe('告知笺的存放', () => {
     const board = createToldBoard()
     board.show(owner, toast('a'))
     expect(board.said()).toBeUndefined()
-    board.room(true)
+    board.room('home')
     expect(board.said()).toBeUndefined()
     board.show(owner, toast('b'))
     expect(board.said()?.toast.id).toBe('b')
@@ -342,7 +342,7 @@ describe('告知笺的存放', () => {
   it('没了地方就收起；撤下只撤自己交的；点掉就没有', () => {
     const board = createToldBoard()
     const other = {}
-    board.room(true)
+    board.room('home')
     board.show(owner, toast('a'))
     board.withdraw(other)
     expect(board.said()?.toast.id).toBe('a')
@@ -352,13 +352,13 @@ describe('告知笺的存放', () => {
     board.dismiss()
     expect(board.said()).toBeUndefined()
     board.show(owner, toast('c'))
-    board.room(false)
+    board.room(undefined)
     expect(board.said()).toBeUndefined()
   })
 
   it('两个模块用同一个标识：是两张，不是同一张', () => {
     const board = createToldBoard()
-    board.room(true)
+    board.room('home')
     board.show(owner, toast('a'))
     const first = board.said()!.key
     board.show({}, toast('a'))
@@ -376,13 +376,54 @@ describe('告知笺有了地方', () => {
     const board = createToldBoard()
     const told: string[] = []
     const stop = board.roomed(() => void told.push('room'))
-    board.room(true)
-    board.room(true)
-    board.room(false)
-    board.room(true)
+    board.room('home')
+    board.room('home')
+    board.room(undefined)
+    board.room('home')
     stop()
-    board.room(false)
-    board.room(true)
+    board.room(undefined)
+    board.room('home')
     expect(told).toEqual(['room', 'room'])
+  })
+})
+
+describe('告知笺跟着形（UR-0084，产品场景 38）', () => {
+  const owner = {}
+  it('写在哪只看形此刻在哪：落定在桌面上写在桌面上；在家且侧栏展开写在家；别的时候不写', () => {
+    const cells = (['here', 'desk', 'away'] as const).flatMap(figure =>
+      [true, false].map(open => [figure, open, toldPlace(figure, open)]),
+    )
+    expect(cells).toEqual([
+      ['here', true, 'home'],
+      ['here', false, undefined],
+      ['desk', true, 'desk'],
+      ['desk', false, 'desk'],
+      ['away', true, undefined],
+      ['away', false, undefined],
+    ])
+  })
+
+  it('写在桌面上的一条记着它在桌面上；形回到家时收起，窗口里不补写', () => {
+    const board = createToldBoard()
+    board.room('desk')
+    board.show(owner, toast('a'))
+    expect(board.said()).toMatchObject({ at: 'desk', toast: { id: 'a' } })
+    board.room(undefined)
+    board.room('home')
+    expect(board.said()).toBeUndefined()
+    board.show(owner, toast('b'))
+    expect(board.said()).toMatchObject({ at: 'home', toast: { id: 'b' } })
+    board.room('desk')
+    expect(board.said()).toBeUndefined()
+  })
+
+  it('桌面上有地方时不告诉等着在家写的人', () => {
+    const board = createToldBoard()
+    const told: string[] = []
+    board.roomed(() => void told.push('room'))
+    board.room('desk')
+    expect(told).toEqual([])
+    board.room('home')
+    expect(told).toEqual(['room'])
   })
 })

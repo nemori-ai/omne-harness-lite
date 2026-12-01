@@ -132,11 +132,11 @@ describe('writing the wake ceiling, the way of every write', () => {
     const cases = [
       [
         { outcome: 'invalid', body: { reason: 'bound-shorter', why: 'daily' } },
-        '这个 agent 的策略里「daily」的提醒上界比这个窗口短，先改它的策略或把窗口放短',
+        '这个 agent 的「daily」最多等的时间比这里的时段短，先改它的提醒方式或把时段放短',
       ],
       [
         { outcome: 'invalid', body: { reason: 'bound-shorter', why: TIERED_BEAT_BATCH } },
-        '这个 agent 的策略里「节拍」的提醒上界比这个窗口短，先改它的策略或把窗口放短',
+        '这个 agent 的「节拍」最多等的时间比这里的时段短，先改它的提醒方式或把时段放短',
       ],
       [{ outcome: 'invalid', body: { reason: 'request', why: '' } }, TEXTS.refused],
       [{ outcome: 'denied' }, TEXTS.denied],

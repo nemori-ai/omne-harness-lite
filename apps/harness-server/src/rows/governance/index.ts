@@ -329,6 +329,7 @@ export const governanceRow = defineRow({
       storage: ctx.storage,
       release: () => release,
       declared: (tenantRef: string) => registeredPermissionDeclarations(ctx, tenantRef),
+      categoryGates: config.categoryGates,
       identity: {
         verifier: { verify: input => ctx.principalVerifier.verify(input) },
         standing: { read: input => ctx.tenantStanding.read(input) },

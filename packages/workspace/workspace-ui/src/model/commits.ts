@@ -13,13 +13,13 @@ export type Pending = { [N in CommitName]: Readonly<{ name: N; body: Body<N> }> 
 /** The tone of what a person is told: a known end that did not happen is a failure, an end not known is neutral. */
 export type ToldTone = 'neutral' | 'danger' | 'caution' | 'unknown'
 
-/** What a person is told after a commit; `changed` asks the page to read the list again, `detail` keeps a raw code. */
+/** What a person is told after a commit, null when it did what was asked: the list read again says so. `changed`
+ * asks the page to read the list again. */
 export type Told = Readonly<{
-  text: string
+  text: string | null
   tone: ToldTone
   changed: boolean
   pending: Pending | null
-  detail?: string
 }>
 
 const VERBS: Readonly<Record<CommitName, string>> = {
@@ -35,38 +35,35 @@ const SAME: Readonly<Record<CommitName, string>> = {
 
 type Answer = Readonly<{ outcome: string; body?: unknown }>
 
-const said = (text: string, tone: ToldTone, changed = false, detail?: string): Told => ({
+const said = (text: string | null, tone: ToldTone, changed = false): Told => ({
   text,
   tone,
   changed,
   pending: null,
-  ...(detail === undefined ? {} : { detail }),
 })
 
 function refusal(verb: string, reason: string): Told {
   const known = REASONS[reason]
-  return known === undefined
-    ? said(`没有${verb}：服务端给的原因认不出`, 'danger', false, reason)
-    : said(`没有${verb}：${known}`, 'danger')
+  return said(known === undefined ? `没有${verb}成。` : `没有${verb}：${known}`, 'danger')
 }
 
 function toldOf(name: CommitName, answer: Answer): Told {
   const verb = VERBS[name]
   switch (answer.outcome) {
     case 'succeeded':
-      return said(`已${verb}`, 'neutral', true)
+      return said(null, 'neutral', true)
     case 'no-change':
       return said(SAME[name], 'neutral', true)
     case 'invalid':
       return refusal(verb, (answer.body as { reason: string }).reason)
     case 'conflict':
-      return said(`没有${verb}：和同时进行的改动冲突，读一遍再试`, 'danger')
+      return said(`没有${verb}：刚好有别的改动，刷新之后再试`, 'danger')
     case 'denied':
       return said(`没有${verb}：没有权限`, 'danger')
     case 'basis-unavailable':
-      return said(`没有${verb}：依据暂时读不到，稍后再试`, 'caution')
+      return said(`没有${verb}：服务暂时不可用，稍后再试`, 'caution')
     default:
-      return said(`没有${verb}成：服务端的答复认不出`, 'danger', false, answer.outcome)
+      return said(`没有${verb}成。`, 'danger')
   }
 }
 
@@ -85,9 +82,9 @@ export async function recheck(client: Client, pending: Pending): Promise<Told> {
   const verb = VERBS[pending.name]
   switch (answer.outcome) {
     case 'succeeded':
-      return said(`查过了：已${verb}`, 'neutral', true)
+      return said(null, 'neutral', true)
     case 'not-committed':
-      return said(`查过了：没有${verb}成`, 'danger')
+      return said(`没有${verb}成。`, 'danger')
     default:
       return { text: `不知道${verb}成没有`, tone: 'unknown', changed: false, pending }
   }

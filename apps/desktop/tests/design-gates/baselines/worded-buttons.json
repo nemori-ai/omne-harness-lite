@@ -46,7 +46,7 @@
     "packages/human-intervention/human-intervention-ui/src/view/card-view.tsx | 不回答这一题": {
       "choice": 1
     },
-    "packages/identity/identity-ui/src/view/login-card.tsx | 请稍候……/{TITLE[form.mode]}": {
+    "packages/identity/identity-ui/src/view/login-card.tsx | {PENDING[form.mode]}/{TITLE[form.mode]}": {
       "commit": 1
     },
     "packages/mcp/mcp-ui/src/create-form.tsx | 新建": {

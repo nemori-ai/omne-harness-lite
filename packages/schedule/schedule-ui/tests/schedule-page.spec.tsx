@@ -89,23 +89,24 @@ async function picked(fake: FakeClient<Client>, name = '月报提醒') {
   return { read, preview }
 }
 
-it('L1 each schedule is a row: its name, a word only when it is not in effect and able to run, and its next time without the calendar', async () => {
+it('L1 each schedule is a row: its name, or who made it while it has none, a word only when it is not in effect and able to run, and its next time only then', async () => {
   await listed([MONTHLY, WEEKLY])
   expect(row('月报提醒').textContent).toBe('月报提醒2026-11-30 17:00')
-  expect(row('未命名').textContent).toBe('未命名草稿没有下一次')
+  expect(row('你建的日程').textContent).toBe('你建的日程草稿')
+  expect(screen.queryByText(/未命名/)).toBeNull()
   expect(row('月报提醒').getAttribute('aria-current')).toBeNull()
 })
 
 it.each([
-  [{ control: 'active', standing: 'blocked' }, '暂时受阻', '接上后再算'],
-  [{ control: 'active', standing: 'terminallyInvalidated' }, '永久失效', '2026-11-30 17:00'],
-  [{ control: 'paused', standing: 'blocked' }, '暂停', '暂停中'],
-  [{ control: 'superseded', standing: 'ready' }, '已被取代', '没有下一次'],
+  [{ control: 'active', standing: 'blocked' }, '暂时受阻'],
+  [{ control: 'active', standing: 'terminallyInvalidated' }, '永久失效'],
+  [{ control: 'paused', standing: 'blocked' }, '暂停'],
+  [{ control: 'superseded', standing: 'ready' }, '已被取代'],
 ])(
-  'L1b a schedule %o says %s on its row, and %s as its next time: no time that will not come',
-  async (state, word, next) => {
+  'L1b a schedule %o says %s on its row and no next time: its word already says why',
+  async (state, word) => {
     await listed([{ ...MONTHLY, ...state }])
-    expect(row('月报提醒').textContent).toBe(`月报提醒${word}${next}`)
+    expect(row('月报提醒').textContent).toBe(`月报提醒${word}`)
   },
 )
 
@@ -145,9 +146,9 @@ async function noneEnded(fake: FakeClient<Client>, items: unknown[] = []) {
 
 it('L2 no schedule yet: the list says nothing and the reading pane says what will be here', async () => {
   const fake = await listed([])
-  expect(screen.queryByText('agent 建的日程会列在这里。')).toBeNull()
+  expect(screen.queryByText('还没有日程')).toBeNull()
   await noneEnded(fake)
-  expect(screen.getByText('agent 建的日程会列在这里。')).toBeTruthy()
+  expect(screen.getByText('还没有日程')).toBeTruthy()
   expect(screen.queryByText('选一个日程看它的安排。')).toBeNull()
   expect(workspace().getAttribute('data-empty')).toBe('true')
   expect(document.querySelector('.list-reading-list')?.textContent).toBe('')
@@ -158,7 +159,7 @@ it('L3 a list that cannot be read says why in a notice and reads again on 重试
   render(<SchedulePage client={fake.client} tenant={TENANT} />)
   await answer(await fake.next('list-schedules'), { outcome: 'unavailable' })
   const notice = screen.getByRole('alert')
-  expect(notice.textContent).toContain('读不出：连不上服务端。')
+  expect(notice.textContent).toContain('读不出：连不上服务。')
   expect(notice.getAttribute('data-tone')).toBe('caution')
   expect(workspace().getAttribute('data-empty')).toBe('false')
   fireEvent.click(within(notice).getByRole('button', { name: '重试' }))
@@ -167,7 +168,7 @@ it('L3 a list that cannot be read says why in a notice and reads again on 重试
     body: { items: [], next: null },
   })
   await noneEnded(fake)
-  expect(screen.getByText('agent 建的日程会列在这里。')).toBeTruthy()
+  expect(screen.getByText('还没有日程')).toBeTruthy()
 })
 
 it('L2b only ended schedules are left: the reading pane says there is none current and where the ended ones are', async () => {
@@ -179,7 +180,7 @@ it('L2b only ended schedules are left: the reading pane says there is none curre
     outcome: 'succeeded',
     body: { items: [], next: null },
   })
-  expect(screen.getByText('agent 建的日程会列在这里。')).toBeTruthy()
+  expect(screen.getByText('还没有日程')).toBeTruthy()
   expect(listCalls(fake)).toBe(3)
 })
 
@@ -206,7 +207,7 @@ it('L4 the end of the list in view reads the next page after the cursor, once; t
   expect(more.body).toMatchObject({ terminal: false, cursor: 'c1' })
   expect(listCalls(fake)).toBe(2)
   await answer(more, { outcome: 'succeeded', body: { items: [WEEKLY], next: null } })
-  expect(row('未命名')).toBeTruthy()
+  expect(row('你建的日程')).toBeTruthy()
   expect(inView.watched()).toEqual([])
 })
 
@@ -239,11 +240,11 @@ it('T1 a tenant it cannot read is said under the header, and nothing is asked', 
   const fake = createFakeClient<Client>(OPERATIONS)
   render(<SchedulePage client={fake.client} tenant="not a tenant" />)
   expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('日程')
-  expect(screen.getByRole('alert').textContent).toBe('读不懂当前的租户。')
+  expect(screen.getByRole('alert').textContent).toBe('读不出当前账户，这一页打不开。重新登录再试。')
   expect(fake.calls).toEqual([])
 })
 
-it('D1 picking one opens its record: the name, who made it and how long ago, its facts and its next few times', async () => {
+it('D1 picking one opens its record: the name, who made it and how long ago, only its next time as a fact, and its next few times', async () => {
   const fake = await listed([MONTHLY])
   const { read, preview } = await picked(fake)
   expect(read.body).toMatchObject({ schedule: 'sch_monthly' })
@@ -267,18 +268,11 @@ it('D1 picking one opens its record: the name, who made it and how long ago, its
   })
   expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('月报提醒')
   const byline = screen.getByRole('heading', { level: 2 }).nextElementSibling
-  expect(byline?.textContent).toMatch(/^agent 在会话 ses_1 里建的 · \S/)
+  expect(byline?.textContent).toMatch(/^agent 在一个会话里建的 · \S/)
   expect(byline?.querySelector('time')?.getAttribute('dateTime')).toBe('2026-11-17T03:00:00Z')
   const facts = screen.getByLabelText('日程详情').textContent
-  expect(facts).toContain('状态生效')
-  expect(facts).toContain('能否运行能按时运行')
-  expect(facts).toContain('下一次2026-11-30 17:00修订')
-  expect(
-    screen.getByText('按 cn-legal-holidays，版本 2026.1；到点时按当时的定义重新核'),
-  ).toBeTruthy()
-  expect(screen.getByLabelText('时间表').textContent).not.toContain('cn-legal-holidays')
-  expect(facts).toContain('修订2')
-  expect(facts).not.toContain('凭什么生效')
+  expect(facts).toBe('下一次2026-11-30 17:00')
+  expect(screen.queryByText(/cn-legal-holidays|2026\.1|重新核|计划中/)).toBeNull()
   expect(screen.getByLabelText('时间表').children).toHaveLength(2)
   expect(screen.getByText('只列出了能确定的几次。')).toBeTruthy()
   expect(screen.queryByText('选一个日程看它的安排。')).toBeNull()
@@ -294,19 +288,19 @@ it('D1b a schedule that is not normal says the row’s word as its state', async
 })
 
 it.each([
-  ['draft', '还没生效', '没有下一次', '草稿还没生效，不会到点。'],
-  ['paused', '恢复之前不会运行', '暂停中', '暂停中，恢复之前不会到点。'],
-  ['stopped', '不会再运行', '没有下一次', '已停止，不会再到点。'],
-  ['exhausted', '不会再运行', '没有下一次', '已到期，不会再到点。'],
+  ['draft', '草稿', '草稿还没生效，不会到点。'],
+  ['paused', '暂停', '暂停中，恢复之前不会到点。'],
+  ['stopped', '已停止', '已停止，不会再到点。'],
+  ['exhausted', '已到期', '已到期，不会再到点。'],
 ] as const)(
-  'D1c a %s schedule says %s for whether it can run, %s for its next time, and plans nothing',
-  async (control, runnable, next, unplanned) => {
+  'D1c a %s schedule says %s as its only fact, no next time, and once why nothing is planned',
+  async (control, word, unplanned) => {
     const fake = await listed([{ ...MONTHLY, control }])
     const { read, preview } = await picked(fake)
     await answer(read, { outcome: 'succeeded', body: { ...DETAIL, control } })
     await answer(preview, { outcome: 'succeeded', body: { upcoming: [NEXT], complete: true } })
     const facts = screen.getByLabelText('日程详情').textContent
-    expect(facts).toContain(`能否运行${runnable}下一次${next}修订2`)
+    expect(facts).toBe(`状态${word}`)
     expect(screen.getByText(unplanned)).toBeTruthy()
     expect(screen.queryByLabelText('时间表')).toBeNull()
     expect(screen.queryByText('计划中')).toBeNull()
@@ -316,7 +310,7 @@ it.each([
 
 it.each([
   [{ kind: 'human' }, '你建的'],
-  [{ kind: 'agent', session: 'a174d50a474c38d227643f01' }, 'agent 在会话 a174d50a 里建的'],
+  [{ kind: 'agent', session: 'a174d50a474c38d227643f01' }, 'agent 在一个会话里建的'],
   [{ kind: 'system' }, '系统建的'],
 ])(
   'D2 the author %o reads in the byline as who made it, and no fact says what it took effect on',
@@ -446,7 +440,9 @@ it('D2b an agent’s session is named by its title, its whole reference in the t
   const byline = screen.getByRole('heading', { level: 2 }).nextElementSibling!
   expect(byline.textContent).toMatch(/^agent 在会话「帮我建一个月报日程」里建的 · \S/)
   expect(asked).toEqual([['ses_1']])
-  const link = within(byline as HTMLElement).getByRole('button', { name: '「帮我建一个月报日程」' })
+  const link = within(byline as HTMLElement).getByRole('button', {
+    name: '会话「帮我建一个月报日程」',
+  })
   expect(link.getAttribute('title')).toBe('ses_1')
   fireEvent.click(link)
   expect(opened).toEqual([['ses_1']])
@@ -487,11 +483,11 @@ it('D2c 刷新 keeps the title last read on the line until it is read again', as
   expect(byline.textContent).toMatch(/^agent 在会话「帮我建一个月报日程」里建的 · \S/)
 })
 
-it('D1d a blocked schedule writes no next time that has gone by', async () => {
+it('D1d a blocked schedule writes no next time at all, none that has gone by', async () => {
   const fake = await listed([{ ...MONTHLY, standing: 'blocked' }])
   const { read } = await picked(fake)
   await answer(read, { outcome: 'succeeded', body: { ...DETAIL, standing: 'blocked' } })
-  expect(screen.getByLabelText('日程详情').textContent).toContain('下一次接上后再算')
+  expect(screen.getByLabelText('日程详情').textContent).toBe('状态暂时受阻')
   expect(screen.getByLabelText('日程详情').textContent).not.toContain('2026-11-30 17:00')
 })
 
@@ -503,7 +499,7 @@ it('L7c an empty list shown again asks again whether ended ones are left, behind
   act(() => sized.show())
   const { list, ended } = await bothAgain(fake)
   await answer(list, { outcome: 'succeeded', body: { items: [], next: null } })
-  expect(screen.getByText('agent 建的日程会列在这里。')).toBeTruthy()
+  expect(screen.getByText('还没有日程')).toBeTruthy()
   await answer(ended, {
     outcome: 'succeeded',
     body: { items: [{ ...MONTHLY, control: 'stopped' }], next: null },
@@ -523,5 +519,5 @@ it('L4b the next page of the list in flight is reading at the end; one that cann
   const again = await fake.next('list-schedules')
   expect(again.body).toMatchObject({ cursor: 'c1' })
   await answer(again, { outcome: 'succeeded', body: { items: [WEEKLY], next: null } })
-  expect(row('未命名')).toBeTruthy()
+  expect(row('你建的日程')).toBeTruthy()
 })

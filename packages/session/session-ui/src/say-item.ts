@@ -16,7 +16,7 @@ import type { SessionLease, SessionWorkspaces } from './model/session-workspaces
 
 const SAY_ITEM = 'session'
 const TENANT_CHANGED = '租户换了，这句话没有交出去。'
-const NO_TENANT = '读不到这个租户，这句话没有交出去。'
+const NO_TENANT = '读不出当前账户，这句话没有交出去。重新登录再试。'
 
 type Host = Readonly<{ scope: ScopeSource; navigate: (page: string) => void }>
 

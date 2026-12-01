@@ -110,7 +110,7 @@ function PileSaid({ pile, pages }: Readonly<{ pile: CanvasPileBody; pages: numbe
   return (
     <>
       <span className="canvas-status-part canvas-status-what">
-        <span className="canvas-status-name">{pile.name ?? '没有名字的一叠'}</span>
+        <span className="canvas-status-name">{pile.name ?? '一叠'}</span>
         <span className="canvas-status-count">{pages} 页</span>
       </span>
       <Who by={pile.by} when={pile.when} />

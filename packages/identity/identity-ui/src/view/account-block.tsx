@@ -3,22 +3,16 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuTrigger,
   ICONS,
   IconButton,
   InlineNotice,
   LoadingIndicator,
-  ValuePill,
 } from '@omne-harness/ui-kit'
 import type { AccountModel, AccountState } from '../model/account.ts'
 import { identityAccount, identityAccountControl, identityAccountRail } from '../parts.ts'
 
-const READING_TEXT = '正在读取当前租户……'
-
 const SURFACE_TEXT = '账号'
-
-const TENANT_TERM = '当前租户'
 
 /** The same glyph the shell draws for an account by name: a person. */
 const AccountGlyph = ICONS['contact']
@@ -29,11 +23,9 @@ function useAccountState(model: AccountModel): AccountState {
   return useSyncExternalStore(model.subscribe, model.current)
 }
 
-/** The control's hint: the tenant's organisation once read, the reason when it could not be read, else that it is reading. */
+/** The control's hint: the reason when the tenant could not be read, else the word for the account. */
 function hintOf(state: AccountState): string {
-  if (state.kind === 'read') return `${TENANT_TERM}：${state.organization}`
-  if (state.kind === 'failed') return state.text
-  return READING_TEXT
+  return state.kind === 'failed' ? state.text : SURFACE_TEXT
 }
 
 function AccountMenu(props: {
@@ -44,16 +36,6 @@ function AccountMenu(props: {
 }) {
   return (
     <DropdownMenuContent side={props.side} align={props.side === 'top' ? 'start' : 'end'}>
-      {props.state.kind === 'read' ? (
-        <DropdownMenuLabel className="identity-account-facts">
-          <dl>
-            <dt>{TENANT_TERM}</dt>
-            <dd>
-              <ValuePill mono>{props.state.organization}</ValuePill>
-            </dd>
-          </dl>
-        </DropdownMenuLabel>
-      ) : null}
       {props.state.kind === 'failed' && props.retry !== undefined ? (
         <DropdownMenuItem onSelect={props.retry}>重试</DropdownMenuItem>
       ) : null}

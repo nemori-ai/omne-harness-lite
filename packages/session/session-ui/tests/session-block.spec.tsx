@@ -85,8 +85,8 @@ it('消息里一块非文字内容由放在它的种类上的画法画，收到�
     scope: TENANT,
     subject: { session: 'ses_a', message: 'msg_pictured', block: 'blk_picture', content: PICTURE },
   })
-  expect(screen.queryByText(/〔image〕/u)).toBeNull()
-  expect(screen.getByText(/〔file〕/u).textContent).toBe('〔file〕application/pdf')
+  expect(screen.queryByText(/〔图片〕/u)).toBeNull()
+  expect(screen.getByText(/〔文件〕/u).textContent).toBe('〔文件〕')
   expect(screen.getByText('看这张图')).not.toBeNull()
 })
 
@@ -97,7 +97,7 @@ it('画法抛出时这一块落回占位的文字，别的块不受影响', asyn
     })
     sessionBlockRender.put(shell, 'file', () => <span data-testid="paper">文件</span>)
   })
-  expect(screen.getByText(/〔image〕/u).textContent).toBe('〔image〕image/png')
+  expect(screen.getByText(/〔图片〕/u).textContent).toBe('〔图片〕')
   expect(screen.getByTestId('paper')).not.toBeNull()
 })
 
@@ -119,9 +119,10 @@ it('交来了读法的来源时，块的位置还收到模型这一次读的是�
   })
 })
 
-it('没有画法时宿主画占位的文字：种类与行内的文字兜底或媒体类型', async () => {
+it('没有画法时宿主画占位的文字：人读的种类名与行内的转写，不写媒体类型', async () => {
   await opened(() => {})
-  expect(screen.getByText(/〔image〕/u).textContent).toBe('〔image〕image/png')
+  expect(screen.getByText(/〔图片〕/u).textContent).toBe('〔图片〕')
+  expect(document.body.textContent).not.toContain('image/png')
 })
 
 it('一轮好好结束时，回复下面一行写这一轮最后一次发出的模型与推理强度；读不到不写；失败的一轮照旧写失败', async () => {

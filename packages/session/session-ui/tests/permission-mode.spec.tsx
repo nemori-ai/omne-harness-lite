@@ -39,11 +39,9 @@ describe('the permission mode of a session', () => {
   it('says nothing of a change that took, the dropdown shows it; says why one did not, and an unknown one as not known', () => {
     expect(changeText(mode('auto_permission', '1'))).toBeNull()
     expect(changeText({ outcome: 'no-change', body: { mode: 'never', revision: '0' } })).toBeNull()
-    expect(changeText({ outcome: 'conflict', body: {} })).toBe(
-      '模式刚被改过，已重新读取，请再选一次',
-    )
-    expect(changeText({ outcome: 'unknown' })).toBe('不知道改没改成，已重新读取')
-    expect(changeText({ outcome: 'denied' })).toBe('没有改成：denied')
+    expect(changeText({ outcome: 'conflict', body: {} })).toBe('模式刚在别处改过，再选一次')
+    expect(changeText({ outcome: 'unknown' })).toBe('不知道改没改成，以现在显示的为准')
+    expect(changeText({ outcome: 'denied' })).toBe('没有改成：没有权限，或登录已失效。')
   })
 
   it('asks the change at the revision it read, then reads the mode again', async () => {
@@ -123,7 +121,7 @@ describe('the permission mode of a session', () => {
     await act(async () => {
       fireEvent.click(screen.getByRole('option', { name: /^需要时拒绝/u }))
     })
-    expect(screen.getByRole('status').textContent).toBe('模式刚被改过，已重新读取，请再选一次')
+    expect(screen.getByRole('status').textContent).toBe('模式刚在别处改过，再选一次')
     expect(screen.getByRole('combobox', { name: '权限处理' }).textContent).toBe('跳过询问')
   })
 })
