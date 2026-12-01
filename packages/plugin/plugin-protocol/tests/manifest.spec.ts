@@ -236,3 +236,175 @@ it('a rank too large to be a number is refused', () => {
     reason: 'client.members[0] has a rank that is not a number',
   })
 })
+
+describe('what the server side of a manifest says it reaches out to', () => {
+  const TOKEN = { name: 'token', title: 'API token', header: 'Authorization', format: 'Bearer {}' }
+  const KEY = { name: 'api.key', title: 'Key', header: 'x-api-key', format: '{}' }
+  const withOutbound = (outbound: unknown): unknown => ({
+    ...GREEN,
+    server: { ...GREEN.server, outbound },
+  })
+  const answer = (outbound: unknown) => readManifest(text(withOutbound(outbound)))
+  const read = (outbound: unknown) => ({
+    kind: 'read',
+    manifest: { ...GREEN, server: { ...GREEN.server, outbound } },
+    unread: [],
+  })
+  const refused = (reason: string) => ({ kind: 'refused', reason })
+  const credential = (fields: Readonly<Record<string, unknown>>) => ({
+    hosts: ['api.example.com'],
+    credentials: [{ ...TOKEN, ...fields }],
+  })
+  const NOT_HOST = 'is not a lower-case host name or IPv4 address with an optional port'
+
+  const table: readonly (readonly [string, unknown, unknown])[] = [
+    ['one host', { hosts: ['api.example.com'] }, read({ hosts: ['api.example.com'] })],
+    [
+      'hosts with ports, an address and localhost, and two credentials',
+      { hosts: ['127.0.0.1:1', 'localhost:65535', 'a-b.c9.io'], credentials: [TOKEN, KEY] },
+      read({ hosts: ['127.0.0.1:1', 'localhost:65535', 'a-b.c9.io'], credentials: [TOKEN, KEY] }),
+    ],
+    [
+      'an empty list of credentials',
+      { hosts: ['x.io'], credentials: [] },
+      read({ hosts: ['x.io'], credentials: [] }),
+    ],
+    ['outbound that is not an object', ['x.io'], refused('server.outbound is not an object')],
+    ['no hosts', {}, refused('server.outbound.hosts is not a list of one host or more')],
+    [
+      'an empty list of hosts',
+      { hosts: [] },
+      refused('server.outbound.hosts is not a list of one host or more'),
+    ],
+    [
+      'hosts that are not a list',
+      { hosts: 'x.io' },
+      refused('server.outbound.hosts is not a list of one host or more'),
+    ],
+    [
+      'a host that is not text',
+      { hosts: ['x.io', 7] },
+      refused(`server.outbound.hosts[1]: 7 ${NOT_HOST}`),
+    ],
+    [
+      'a host with capitals',
+      { hosts: ['API.example.com'] },
+      refused(`server.outbound.hosts[0]: "API.example.com" ${NOT_HOST}`),
+    ],
+    [
+      'a host with a scheme',
+      { hosts: ['https://x.io'] },
+      refused(`server.outbound.hosts[0]: "https://x.io" ${NOT_HOST}`),
+    ],
+    [
+      'a host with a path',
+      { hosts: ['x.io/feed'] },
+      refused(`server.outbound.hosts[0]: "x.io/feed" ${NOT_HOST}`),
+    ],
+    [
+      'a host with a user',
+      { hosts: ['me@x.io'] },
+      refused(`server.outbound.hosts[0]: "me@x.io" ${NOT_HOST}`),
+    ],
+    [
+      'a port of 0',
+      { hosts: ['x.io:0'] },
+      refused(`server.outbound.hosts[0]: "x.io:0" ${NOT_HOST}`),
+    ],
+    [
+      'a port past 65535',
+      { hosts: ['x.io:65536'] },
+      refused(`server.outbound.hosts[0]: "x.io:65536" ${NOT_HOST}`),
+    ],
+    [
+      'an address past 255',
+      { hosts: ['10.0.0.256'] },
+      refused(`server.outbound.hosts[0]: "10.0.0.256" ${NOT_HOST}`),
+    ],
+    ['an empty host', { hosts: [''] }, refused(`server.outbound.hosts[0]: "" ${NOT_HOST}`)],
+    [
+      'credentials that are not a list',
+      { hosts: ['x.io'], credentials: TOKEN },
+      refused('server.outbound.credentials is not a list'),
+    ],
+    [
+      'a credential that is not an object',
+      { hosts: ['x.io'], credentials: ['token'] },
+      refused('server.outbound.credentials[0] is not an object'),
+    ],
+    [
+      'a credential named as no setting item is',
+      credential({ name: '-token' }),
+      refused('server.outbound.credentials[0].name is not the name of a setting item'),
+    ],
+    [
+      'a credential with no name',
+      credential({ name: undefined }),
+      refused('server.outbound.credentials[0].name is not the name of a setting item'),
+    ],
+    [
+      'two credentials of one name',
+      { hosts: ['x.io'], credentials: [TOKEN, KEY, { ...KEY, header: 'x-other' }] },
+      refused('server.outbound.credentials[2].name api.key is the name of another one'),
+    ],
+    [
+      'a credential with an empty title',
+      credential({ title: ' ' }),
+      refused('server.outbound.credentials[0].title is empty'),
+    ],
+    [
+      'a header that is not a header name',
+      credential({ header: 'x api' }),
+      refused('server.outbound.credentials[0].header is not the name of a request header'),
+    ],
+    [
+      'a header that is not text',
+      credential({ header: 3 }),
+      refused('server.outbound.credentials[0].header is not the name of a request header'),
+    ],
+    ...[
+      'Host',
+      'connection',
+      'content-length',
+      'transfer-encoding',
+      'keep-alive',
+      'upgrade',
+      'te',
+      'trailer',
+      'Cookie',
+      'Proxy-Authorization',
+    ].map((header): readonly [string, unknown, unknown] => [
+      `the header ${header}`,
+      credential({ header }),
+      refused(
+        `server.outbound.credentials[0].header names ${header.toLowerCase()}, a header the host keeps for itself`,
+      ),
+    ]),
+    [
+      'a format with no {}',
+      credential({ format: 'Bearer' }),
+      refused('server.outbound.credentials[0].format does not have one {} where the value goes'),
+    ],
+    [
+      'a format with two {}',
+      credential({ format: '{}:{}' }),
+      refused('server.outbound.credentials[0].format does not have one {} where the value goes'),
+    ],
+    [
+      'a format that is not text',
+      credential({ format: 1 }),
+      refused('server.outbound.credentials[0].format does not have one {} where the value goes'),
+    ],
+  ]
+  it.each(table)('%s: answers the whole of it', (_name, outbound, answered) => {
+    expect(answer(outbound)).toEqual(answered)
+  })
+
+  it('is written on the server side alone', () => {
+    const value = { ...GREEN, client: { ...GREEN.client, outbound: { hosts: ['x.io'] } } }
+    expect(readManifest(text(value))).toEqual({
+      kind: 'refused',
+      reason: 'client.outbound: only the server side reaches out; write it under server',
+    })
+  })
+})

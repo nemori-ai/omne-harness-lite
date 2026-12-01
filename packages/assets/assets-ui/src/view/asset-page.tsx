@@ -116,7 +116,7 @@ export function AssetPage({
               label
             ) : (
               <span className="assets-asset-trail">
-                <Button variant="link" className="assets-asset-before" onClick={onBack}>
+                <Button variant="link" onClick={onBack}>
                   {before}
                 </Button>
                 <span aria-hidden="true">›</span>

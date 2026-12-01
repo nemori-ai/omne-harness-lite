@@ -49,6 +49,15 @@ describe('what one side is to load, of what a source offers', () => {
     expect(wantedOf([], 'client')).toEqual([])
   })
 
+  it('carries the outbound the side writes, and none for a side that writes none', () => {
+    const outbound = { hosts: ['127.0.0.1:1'], credentials: [] }
+    const out = offered('v6', manifest('out', { server: { members: [], outbound } }))
+    expect(wantedOf([out, serverOnly], 'server')).toEqual([
+      { name: 'out', version: 'v6', members: [], needs: [], outbound, files: out.files },
+      { name: 'zeta', version: 'v3', members: [data('d')], needs: [], files: serverOnly.files },
+    ])
+  })
+
   it('carries the kind a manifest writes, and none for one that writes none', () => {
     const skin = offered('v5', manifest('sea', { kind: 'skin', client: { members: [data('s')] } }))
     expect(wantedOf([skin, clientOnly], 'client')).toEqual([

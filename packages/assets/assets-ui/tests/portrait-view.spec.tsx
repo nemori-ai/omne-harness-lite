@@ -162,7 +162,10 @@ it('says once on the page that the footprints are of the next round, though two 
 
 it('draws the document, the tree and a note', () => {
   draw()
-  expect(screen.getByRole('button', { name: '展开全文' })).toBeTruthy()
+  const whole = screen.getByRole('button', { name: '全文' })
+  expect(whole.getAttribute('aria-expanded')).toBe('false')
+  fireEvent.click(whole)
+  expect(whole.getAttribute('aria-expanded')).toBe('true')
   expect(screen.getAllByText('SKILL.md').length).toBeGreaterThan(0)
   expect(screen.getByText('只是一句旁注')).toBeTruthy()
 })

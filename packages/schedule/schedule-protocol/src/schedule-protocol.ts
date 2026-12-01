@@ -297,7 +297,11 @@ export const scheduleProtocol = defineProtocol({
       ),
       outcomes: {
         succeeded: ruleCodec(
-          object({ upcoming: { rule: array(upcoming) }, complete: { rule: boolean } }),
+          object({
+            upcoming: { rule: array(upcoming) },
+            complete: { rule: boolean },
+            remainingJobs: { rule: nullable(count), optional: true, since: 4 },
+          }),
         ),
         invalid: refused.invalid,
         unsupported: refused.unsupported,

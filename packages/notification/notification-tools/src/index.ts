@@ -18,3 +18,4 @@ export {
   notificationsParameterCodec,
 } from './protocol.ts'
 export type { NotificationsArguments, NotificationsCommandName } from './protocol.ts'
+export { OFFICIAL_SKILLS, type OfficialSkill } from './skills.ts'

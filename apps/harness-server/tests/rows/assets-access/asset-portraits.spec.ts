@@ -10,13 +10,22 @@ import { COUNT_PY, WORDCOUNT } from '../../self-extension/support.ts'
 
 type Assets = ProtocolClients['assets']
 
-type Mapping = Readonly<{ name: string; definition: { instructions?: { text: string }[] } }>
+type Reference = Readonly<{ capability: { category: string; name: string }; resident?: boolean }>
+type Mapping = Readonly<{
+  name: string
+  definition: { instructions?: { text: string }[]; references: Reference[] }
+}>
 const release = JSON.parse(
   readFileSync(join(import.meta.dirname, '../../../config/serve.distribution.json'), 'utf8'),
 ) as { rows: { id: string; config: { mappings: Mapping[] } }[] }
-const codingSections = (
+const codingDefinition = (
   release.rows.find(row => row.id === 'agent-adoptions')?.config.mappings ?? []
-).find(mapping => mapping.name === 'coding')?.definition.instructions
+).find(mapping => mapping.name === 'coding')?.definition
+const codingSections = codingDefinition?.instructions
+const residentOf = (category: string) =>
+  (codingDefinition?.references ?? [])
+    .filter(one => one.resident === true && one.capability.category === category)
+    .map(one => one.capability.name)
 
 async function portraitOf(
   assets: Assets,
@@ -98,10 +107,12 @@ describe('assets/v1 draws the portrait of a held asset on the release tree', () 
               ]),
             }),
             expect.objectContaining({
-              value: [
-                { kind: 'asset', category: 'skill', name: 'skill-authoring', state: held },
-                { kind: 'asset', category: 'skill', name: 'extending-the-app', state: held },
-              ],
+              value: residentOf('skill').map(name => ({
+                kind: 'asset',
+                category: 'skill',
+                name,
+                state: held,
+              })),
             }),
             {
               name: '引用了但不常驻',
@@ -119,7 +130,8 @@ describe('assets/v1 draws the portrait of a held asset on the release tree', () 
         expect(system.indexOf('- skill-authoring')).toBeLessThan(
           system.indexOf('- extending-the-app'),
         )
-        expect(bars.bars).toHaveLength(22)
+        expect(residentOf('skill')).toEqual(expect.arrayContaining(['skill-authoring']))
+        expect(bars.bars).toHaveLength(residentOf('tool').length)
         const target = coding.sections[2]!.blocks[0]
         if (target?.kind !== 'footprint') throw new Error('seen')
         expect(JSON.parse(target.texts[0]!.text)).toMatchObject({

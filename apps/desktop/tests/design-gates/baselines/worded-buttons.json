@@ -7,6 +7,9 @@
     "apps/desktop/src/page/shell/page-ask.tsx | 空闲时换": {
       "choice": 1
     },
+    "packages/assets/assets-ui/src/view/asset-page.tsx | {before}": {
+      "name": 1
+    },
     "packages/assets/assets-ui/src/view/category-head.tsx | 收起/新建": {
       "R9": 1
     },
@@ -15,6 +18,9 @@
     },
     "packages/assets/assets-ui/src/view/create-form.tsx | 选择目录": {
       "value": 1
+    },
+    "packages/assets/assets-ui/src/view/portrait-view.tsx | {item.text}": {
+      "name": 1
     },
     "packages/assets/assets-ui/src/view/setting-row.tsx | 设置": {
       "commit": 1
@@ -69,6 +75,9 @@
     },
     "packages/model/model-ui/src/view/run-failure-remedy.tsx | 去填/换模型": {
       "primary": 1
+    },
+    "packages/notification/notification-ui/src/view/condition-form.tsx | 确定": {
+      "commit": 1
     },
     "packages/notification/notification-ui/src/view/destinations-pane.tsx | 加上": {
       "commit": 1

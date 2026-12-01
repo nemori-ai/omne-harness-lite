@@ -22,13 +22,17 @@ export type CategoryContribution = Readonly<{
   /** What a change of one of this category does, told by its owner; without it the assets tell from the holding. */
   effect?: CategoryEffect
   portrait?: CategoryPortrait
+  brings?: CategoryBrings
 }>
+
+export type CategoryBrings = 'source' | 'code' | 'data'
 
 export type CategoryListing = Readonly<{
   category: string
   display: CategoryDisplay
   creation: CreationMode
   point: string
+  brings?: CategoryBrings
 }>
 
 export type CategoryUnusable = Readonly<{
@@ -104,9 +108,15 @@ const listings = new WeakMap<CategoryContribution, Registered>()
 function registered(contribution: CategoryContribution): Registered {
   const known = listings.get(contribution)
   if (known !== undefined) return known
-  const { contract, display, generalCreation, point, effect, portrait } = contribution
+  const { contract, display, generalCreation, point, effect, portrait, brings } = contribution
   const creation = creationOf(contract, generalCreation)
-  const listing = Object.freeze({ category: contract.category, display, creation, point })
+  const listing = Object.freeze({
+    category: contract.category,
+    display,
+    creation,
+    point,
+    ...(brings === undefined ? {} : { brings }),
+  })
   const made = Object.freeze({ contract, listing, effect, portrait })
   listings.set(contribution, made)
   return made
@@ -204,8 +214,10 @@ export function categoryViewOf(read: (asker: CategoryAsker) => CategoryReading):
 
 /** Checks a contribution and freezes what a reader is given. It throws on a contribution that names nothing. */
 export function admitCategory(contribution: CategoryContribution): CategoryContribution {
-  const { contract, display, generalCreation, point, effect, portrait } = contribution
+  const { contract, display, generalCreation, point, effect, portrait, brings } = contribution
   if (contract.category === '') throw new TypeError('category name is empty')
+  if (brings !== undefined && !['source', 'code', 'data'].includes(brings))
+    throw new TypeError('category brings is not source, code or data')
   if (point === '') throw new TypeError('category point is empty')
   if ([display.title, display.summary, display.creation, display.authoring].includes(''))
     throw new TypeError('category display is incomplete')
@@ -224,6 +236,7 @@ export function admitCategory(contribution: CategoryContribution): CategoryContr
     point,
     ...(effect === undefined ? {} : { effect }),
     ...(portrait === undefined ? {} : { portrait }),
+    ...(brings === undefined ? {} : { brings }),
   })
 }
 

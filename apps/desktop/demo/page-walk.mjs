@@ -586,7 +586,7 @@ async function walk(browser, origin, proofs, elsewhere) {
     }
     const tool = await wait('the page of Shell', titled('Shell'))
     const selected = assetTabs().find(item => item.getAttribute('aria-selected') === 'true')?.textContent
-    const before = tool.querySelector('.assets-asset-before')?.textContent
+    const before = tool.querySelector('.list-reading-toolbar-name button')?.textContent
     if (before !== 'coding') throw new Error('the toolbar does not name the one before: ' + before)
     tool.querySelector('button[aria-label="回到 coding"]').click()
     await wait('coding again', titled('coding'))

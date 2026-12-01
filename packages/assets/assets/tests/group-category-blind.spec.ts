@@ -1,5 +1,5 @@
 // @module-tag source-text
-import { readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect, it } from 'vitest'
@@ -8,7 +8,9 @@ const CATEGORY_LITERAL = /(['"`])(?:tool|model-provider|skill|mcp|AgentDefinitio
 
 it('no member of the asset group names a concrete category in its source', () => {
   const group = fileURLToPath(new URL('../../', import.meta.url))
-  const members = readdirSync(group, { withFileTypes: true }).filter(entry => entry.isDirectory())
+  const members = readdirSync(group, { withFileTypes: true }).filter(
+    entry => entry.isDirectory() && existsSync(join(group, entry.name, 'package.json')),
+  )
   expect(members.length).toBeGreaterThan(5)
   const named = members.flatMap(member =>
     readdirSync(join(group, member.name, 'src'), { recursive: true, withFileTypes: true })

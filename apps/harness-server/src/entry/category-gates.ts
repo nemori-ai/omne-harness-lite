@@ -26,6 +26,8 @@ export const categoryGateTemplateSchema = z.strictObject({
       z.strictObject({
         id: SettingsIdSchema,
         title: z.string().min(1),
+        /** What picking a value decides, said to a person; `{name}` stands for the name of the capability. */
+        description: z.string().min(1),
         default: z.enum(['deny', 'ask', 'auto']),
       }),
     )
@@ -58,13 +60,12 @@ export function categoryGateIdentity({ category, ownerId, gates }: CategoryGateT
 
 /** How a gate of a capability is presented; read from the template each time, never from a stored copy. */
 export function categoryGatePresentation(
-  template: CategoryGateTemplate,
   name: string,
   gate: CategoryGate,
 ): Readonly<{ title: string; description: string }> {
   return {
     title: gate.title,
-    description: `控制 ${template.category} 类别里 ${name} 的「${gate.title}」。允许调用不代表对端可用或操作一定成功。`,
+    description: gate.description.replaceAll('{name}', name),
   }
 }
 
@@ -83,7 +84,7 @@ function gatePermission(
     effects,
     interpretationRef: _interpretation,
     ...rules
-  } = gateRules({ ...categoryGatePresentation(template, name, gate), default: gate.default })
+  } = gateRules({ ...categoryGatePresentation(name, gate), default: gate.default })
   const group = `${categoryCapabilityId(template.category, name)}.permissions`
   return {
     ...rules,
@@ -170,6 +171,27 @@ export function gatedCategoryContract(
   }
 }
 
+type StoredItem = SettingDefinitions['items'][number]
+
+/** A gate's permission worded as the stored copy was, so the declaration matches what was stored at publication. */
+function asStored<P extends PermissionDefinition>(permission: P, item: StoredItem | undefined): P {
+  if (item === undefined) return permission
+  const { presentation } = item
+  const label = (id: string) => presentation.enumLabels?.find(found => found.value === id)
+  return {
+    ...permission,
+    title: presentation.title,
+    description: presentation.description,
+    approvalEffect: presentation.impact,
+    values: permission.values.map(value => {
+      const stored = label(value.id)
+      return stored === undefined
+        ? value
+        : { ...value, title: stored.title, description: stored.description }
+    }),
+  }
+}
+
 export function categoryGateRelease(input: {
   template: CategoryGateTemplate
   publication: AssetPublicationRef
@@ -191,11 +213,15 @@ export function categoryGateRelease(input: {
   }
   const implementationRef = `${category}/${canonicalDigest(publication).slice(7)}`
   const gates = template.gates.map(gate => {
-    const { effects, ...permission } = gatePermission(template, name, gate, settings.version, {
+    const { effects, ...made } = gatePermission(template, name, gate, settings.version, {
       origin,
       itemId: gate.id,
       revision: version,
     })
+    const permission = asStored(
+      made,
+      settings.items.find(item => item.id === gate.id),
+    )
     const binding = {
       capabilityId: permission.capabilityId,
       enforcementKey: permission.enforcementKey,
@@ -255,7 +281,12 @@ export function storedCategoryGateTemplate(
     if (item.category !== 'governance') continue
     const pick = item.default.kind === 'value' ? pickOf(item.default.value) : undefined
     if (pick === undefined) return undefined
-    gates.push({ id: item.id, title: item.presentation.title, default: pick })
+    gates.push({
+      id: item.id,
+      title: item.presentation.title,
+      description: item.presentation.description,
+      default: pick,
+    })
   }
   const template = categoryGateTemplateSchema.safeParse({
     category: publication.category,

@@ -295,6 +295,7 @@ function Rail({ entries, data, reading, chosen, choose, extras, generic, head, l
         <>
           {lead(category)}
           {head(category, labelOf(category))}
+          <div className="assets-category-slot">{extras.categorySlot(category)}</div>
           {page.node}
         </>
       )

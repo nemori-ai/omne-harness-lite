@@ -59,6 +59,7 @@ describe('an agent installing code that runs, under the run-code gate of OmneExt
               category: 'plugin',
               name: 'clock',
               dir: 'work/clock',
+              brings: 'code',
             }),
           ])
           const card = await pendingCard(tree, session, 'the publish')
@@ -76,6 +77,7 @@ describe('an agent installing code that runs, under the run-code gate of OmneExt
               category: 'plugin',
               name: 'clock-2',
               dir: 'work/clock',
+              brings: 'code',
             }),
           ])
           expect(denied).toContain(
@@ -83,7 +85,13 @@ describe('an agent installing code that runs, under the run-code gate of OmneExt
           )
           expect(denied).not.toContain('done OmneExtensions publish')
           const skin = await ask([
-            extensions('publish', { id: 'op-2', category: 'skin', name: 'calm', dir: 'work/calm' }),
+            extensions('publish', {
+              id: 'op-2',
+              category: 'skin',
+              name: 'calm',
+              dir: 'work/calm',
+              brings: 'data',
+            }),
           ])
           expect(skin).toContain('done OmneExtensions publish')
           const off = await ask([

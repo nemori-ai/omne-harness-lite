@@ -78,6 +78,11 @@ const TABLE: Readonly<Record<string, Entry>> = {
     injects: [],
     phase: 'composition',
   },
+  'mcp-notification': {
+    provides: ['mcpEventConsumer'],
+    injects: ['mcpNotificationPrincipal', 'tenantDomainScannerPrincipal'],
+    phase: 'composition',
+  },
   dispatch: {
     provides: ['dispatching', 'dispatchReconciling'],
     injects: [
@@ -173,6 +178,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
   'plugin-access': { provides: ['pluginReports'], injects: ['accessRegistry', 'principalIssuer'] },
   'plugin-host': { injects: ['assetCategories'] },
   'plugin-notification': { provides: [], injects: [], phase: 'composition' },
+  'plugin-outbound': { provides: [], injects: ['storageSync'], phase: 'composition' },
   'plugin-server': {
     provides: ['pluginServer'],
     injects: [
@@ -276,6 +282,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
       'notificationSources',
       'notificationChannels',
       'notificationChanges',
+      'notificationDemand',
       'notificationStanding',
     ],
     injects: [
@@ -284,6 +291,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
       'tenantDomainLookup',
       'tenantDomains',
       'tenantDomainScannerPrincipal',
+      'notificationPrincipal',
     ],
     phase: 'composition',
   },

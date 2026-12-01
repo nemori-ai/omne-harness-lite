@@ -473,9 +473,9 @@ describe('answers', () => {
     rejects(codec, { ...base, content: { kind: 'directory' }, standing: { kind: 'selected' } })
   })
 
-  it('a portrait came at revision 9 and is a read', () => {
+  it('a portrait came at revision 10 and is a read', () => {
     const operation = operations['describe-asset-portrait']
-    expect([operation.identity, operation.effect, operation.since]).toEqual(['login', 'read', 9])
+    expect([operation.identity, operation.effect, operation.since]).toEqual(['login', 'read', 10])
   })
 
   it('a portrait carries every block and inline kind, or null when the category draws none', () => {
@@ -577,6 +577,29 @@ describe('answers', () => {
       ],
     }
     rejects(codec, blocks({ kind: 'rows', columns: [], rows: [nested] }))
+  })
+
+  it('an effect names the hosts it reaches from revision 9, and not before', () => {
+    const codec = operations['describe-asset'].outcomes.succeeded
+    const effect = { places: [], clients: null, advice: null, disable: null, remove: null }
+    const base = {
+      item: row,
+      revision: 3,
+      content: { kind: 'data', body: {} },
+      standing: { kind: 'selected' },
+      settings: false,
+    }
+    const reaching = {
+      ...base,
+      effect: { ...effect, reaches: ['feeds.example.com', '127.0.0.1:8080'] },
+    }
+    expectRoundTrip(codec, reaching)
+    const read = codec.read(tree(reaching), limits)
+    if (!read.ok) throw new Error('the reaching effect does not read')
+    const older = codec.write(read.value, limits, 8)
+    expect(older.ok && JSON.parse(writeJsonText(older.value))).toEqual({ ...base, effect })
+    expect(codec.read(tree(reaching), limits, 8).ok).toBe(false)
+    rejects(codec, { ...base, effect: { ...effect, reaches: [''] } })
   })
 
   it('a creation answers the version, the holding and whether it changed; a refusal its reason', () => {

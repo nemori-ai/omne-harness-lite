@@ -60,6 +60,7 @@ export {
   contractsFor,
   createCategoryPoint,
   unknownCategory,
+  type CategoryBrings,
   type CategoryContribution,
   type CategoryDisplay,
   type CategoryListing,

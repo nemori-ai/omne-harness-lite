@@ -120,7 +120,7 @@ const impactLine = object({
   says: { rule: said },
   ...titles,
 })
-/** Where a held one is placed and whether each place is in effect, and what disabling or removing it takes back. */
+/** Where a held one is placed and whether each place is in effect, what disabling or removing it takes back, and from revision 9 the hosts it reaches. */
 const assetEffect = object({
   places: {
     rule: array(
@@ -142,6 +142,7 @@ const assetEffect = object({
   advice: { rule: nullable(text) },
   disable: { rule: nullable(array(impactLine)) },
   remove: { rule: nullable(array(impactLine)) },
+  reaches: { rule: array(text), optional: true, since: 9 },
 })
 const assetContent = oneOf(
   object({ kind: { rule: literal('data') }, body: { rule: json } }),
@@ -579,7 +580,7 @@ export const assetsProtocol = defineProtocol({
     },
     'describe-asset-portrait': {
       ...assetRead,
-      since: 9,
+      since: 10,
       body: ruleCodec(object({ ...ofTenant, ...capability })),
       outcomes: {
         succeeded: ruleCodec(object({ portrait: { rule: nullable(assetPortrait) } })),

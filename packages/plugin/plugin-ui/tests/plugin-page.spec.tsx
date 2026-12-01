@@ -50,7 +50,9 @@ const entryWith = (
   row: { name: 'tool-kit', enabled, summary: null },
   settings: settings.map(key => ({
     key,
-    view: { kind: ordinary.has(key) ? 'ordinary' : 'permission' },
+    view: {
+      kind: ordinary.has(key) ? 'ordinary' : key.startsWith('secret:') ? 'secret' : 'permission',
+    },
   })),
   detail,
   action: { kind: 'none' },
@@ -317,6 +319,25 @@ describe('the settings and permissions of one plugin', () => {
     expect(declared.asked).toEqual(['open t plugin:tool-kit', 'close plugin:tool-kit'])
   })
 
+  it('draws a secret its manifest declares beside the permission, so a person sets the credential here', () => {
+    const fake = viewOf({ kind: 'read', asset: { effect: EFFECT } }, true, [
+      'invoke',
+      'secret:token',
+    ])
+    render(
+      <PluginPage
+        governance={fake.governance}
+        tenant="t"
+        pointAt="tool-kit"
+        go={() => undefined}
+      />,
+    )
+    const rows = [...screen.getByRole('region', { name: 'tool-kit' }).querySelectorAll('p')]
+    expect(
+      rows.map(row => row.textContent).filter(text => text?.startsWith('asset ') === true),
+    ).toEqual(['asset invoke', 'asset secret:token'])
+  })
+
   it('disabled, draws none of its rows and says they apply, and are changed here, once it is enabled', () => {
     const declared = declaredOf({ 'plugin:tool-kit': ['greeting'] })
     const fake = viewOf({ kind: 'read', asset: { effect: EFFECT } }, false, ['invoke'], declared)
@@ -491,6 +512,31 @@ describe('enabling a plugin from its page (C307)', () => {
     fireEvent.click(screen.getByRole('switch', { name: '启用「tool-kit」' }))
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(setEnabled.mock.calls).toEqual([['tool-kit', true]])
+  })
+
+  const hostsUnder = (within: HTMLElement): readonly (readonly string[])[] =>
+    [...within.querySelectorAll('dt')]
+      .filter(term => term.textContent === '会连')
+      .map(term =>
+        [...(term.nextElementSibling?.querySelectorAll('li') ?? [])].map(
+          li => li.textContent ?? '',
+        ),
+      )
+
+  it('names the hosts it reaches, one by one, in its facts and in the panel that asks to enable it', () => {
+    const hosts = ['feeds.example.com', '127.0.0.1:8080']
+    shown({ kind: 'read', asset: { effect: { ...withCode, reaches: hosts } } }, false)
+    const page = screen.getByRole('region', { name: 'tool-kit' })
+    expect(hostsUnder(page)).toEqual([hosts])
+    fireEvent.click(screen.getByRole('switch', { name: '启用「tool-kit」' }))
+    expect(hostsUnder(screen.getByRole('dialog'))).toEqual([hosts])
+  })
+
+  it('draws no hosts line where it reaches none', () => {
+    shown({ kind: 'read', asset: { effect: withCode } }, false)
+    expect(hostsUnder(screen.getByRole('region', { name: 'tool-kit' }))).toEqual([])
+    fireEvent.click(screen.getByRole('switch', { name: '启用「tool-kit」' }))
+    expect(hostsUnder(screen.getByRole('dialog'))).toEqual([])
   })
 
   it('waits for what it would install while it is read, and cannot be confirmed before', () => {

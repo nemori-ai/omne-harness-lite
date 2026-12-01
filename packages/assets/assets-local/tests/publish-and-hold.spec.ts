@@ -6,7 +6,13 @@ import migration from '../src/migration.ts'
 import { mutate } from '../src/mutations.ts'
 import reads from '../src/read.ts'
 import { canonical } from '../src/encoding.ts'
-import { readHolding, readSummary, readVersion, selectedVersion } from '../src/records.ts'
+import {
+  readAsset,
+  readHolding,
+  readSummary,
+  readVersion,
+  selectedVersion,
+} from '../src/records.ts'
 import { mutationSchema, type Mutation } from '../src/schema.ts'
 
 const databases: DatabaseSync[] = []
@@ -215,6 +221,51 @@ describe('publishAndHold: the version and the holding in one participant call', 
       changed: true,
     })
     expect(held(port)).toMatchObject({ selection: { kind: 'pinned', version: 'v1' } })
+  })
+
+  const removeHolding = (port: ParticipantPort, expectedRevision: number) =>
+    run(
+      port,
+      mutationSchema.parse({
+        kind: 'changeHolding',
+        operationId: `remove-${expectedRevision}`,
+        holdingRef: REF,
+        scopeRef: 'tenant-a',
+        expectedRevision,
+        change: { kind: 'remove' },
+      }),
+    )
+
+  it('移除之后用更早一版的内容新建（#1872）：新持有固定在交上来的这一版，最新版不后退', () => {
+    const port = open()
+    run(port, publishAndHold('p1', 'v1'))
+    run(port, at(1, publishAndHold('p2', 'v2')))
+    removeHolding(port, 1)
+    expect(run(port, at(2, publishAndHold('p3', 'v1', { holdingRef: 'again' })))).toEqual({
+      kind: 'committed',
+      operationId: 'p3',
+      revision: 2,
+      changed: true,
+    })
+    const again = held(port, 'again')
+    expect(again).toMatchObject({ state: 'held', selection: { kind: 'pinned', version: 'v1' } })
+    expect(again && selectedVersion(port, again)?.version.version).toBe('v1')
+    expect(readAsset(port, domain, REF)).toMatchObject({ latestVersion: 'v2', revision: 2 })
+  })
+
+  it('移除之后用最新版的内容新建：新持有跟随，发布这一步不写', () => {
+    const port = open()
+    run(port, publishAndHold('p1', 'v1'))
+    run(port, at(1, publishAndHold('p2', 'v2')))
+    removeHolding(port, 1)
+    expect(run(port, at(2, publishAndHold('p3', 'v2', { holdingRef: 'again' })))).toEqual({
+      kind: 'committed',
+      operationId: 'p3',
+      revision: 2,
+      changed: true,
+    })
+    expect(held(port, 'again')).toMatchObject({ selection: { kind: 'follow' } })
+    expect(readAsset(port, domain, REF)).toMatchObject({ latestVersion: 'v2', revision: 2 })
   })
 
   it('已移除：答 holding_removed', () => {

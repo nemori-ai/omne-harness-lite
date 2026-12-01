@@ -87,9 +87,10 @@ const answer = object({
   result: { rule: result },
 })
 
-/** A source's latest observation; a failed one says why, in the source adapter's words. */
+/** A source's latest observation and what it gives, if the release says; a failed one says why, in its own words. */
 const sourceStanding = object({
   source: { rule: text },
+  title: { rule: text, optional: true, since: 3 },
   observation: { rule: literal('changed', 'unchanged', 'failed') },
   reason: { rule: nullable(text) },
   consecutiveFailures: { rule: count },

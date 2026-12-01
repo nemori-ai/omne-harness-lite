@@ -19,7 +19,8 @@
     gap: var(--omne-space-inline);
   }
 
-  .omne-rail-pane-body:has(.list-reading-toolbar) > .assets-category-head {
+  .omne-rail-pane-body:has(.list-reading-toolbar) > .assets-category-head,
+  .omne-rail-pane-body:has(.list-reading-toolbar) > .assets-category-slot {
     display: none;
   }
 
@@ -585,7 +586,8 @@
 
   .assets-portrait-document:not([data-whole]) .assets-portrait-document-body {
     max-height: 50vh;
-    overflow: hidden;
+    overflow: clip;
+    overflow-clip-margin: var(--omne-ring-room);
     mask-image: linear-gradient(to bottom, black 70%, transparent);
   }
 

@@ -1,8 +1,13 @@
 import {
   Ago,
   DeleteIcon,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
   IconButton,
   InlineConfirm,
+  MoreIcon,
   ReadBlock,
   Section,
   Segmented,
@@ -11,13 +16,17 @@ import {
   type SegmentedOption,
 } from '@omne-harness/ui-kit'
 import { encodeInstant } from '@omne-harness/utc-instant'
-import type { JSX, ReactNode } from 'react'
+import { useState, type JSX, type ReactNode } from 'react'
 import {
   attachmentOf,
+  filterKey,
+  filterText,
   subscriptionLanding,
   subscriptionsOf,
   typeRowsOf,
+  type Attribute,
   type Catalogue,
+  type Filter,
   type Level,
   type Scope,
   type Subscription,
@@ -29,6 +38,7 @@ import {
   notificationPreferencesType,
 } from '../parts.ts'
 import { AGENT_POSTS_SOURCE } from '../model/sessions.ts'
+import { ConditionForm } from './condition-form.tsx'
 import { Landed } from './landed.tsx'
 import { blockReadOf, type PaneProps } from './pane.ts'
 
@@ -55,11 +65,36 @@ const objectName = (props: PaneProps, source: string, type: string, subject: str
     () => subject,
   )
 
-function scopeName(props: PaneProps, item: Pick<Subscription, 'source' | 'type' | 'scope'>) {
+type Key = Pick<Subscription, 'source' | 'type' | 'scope' | 'filter'>
+
+function scopeName(props: PaneProps, item: Key) {
   return item.scope.kind === 'subject'
     ? objectName(props, item.source, item.type, item.scope.equals)
     : scopeText(item.scope)
 }
+
+const filtered = (filter: Filter | undefined): filter is Filter => filterKey(filter) !== ''
+
+const keyText = (item: Key, attributes: readonly Attribute[]): string =>
+  filtered(item.filter)
+    ? `${scopeText(item.scope)} · ${filterText(item.filter, attributes)}`
+    : scopeText(item.scope)
+
+function keyName(props: PaneProps, item: Key, attributes: readonly Attribute[]): ReactNode {
+  if (!filtered(item.filter)) return scopeName(props, item)
+  return (
+    <>
+      {scopeName(props, item)}
+      {` · ${filterText(item.filter, attributes)}`}
+    </>
+  )
+}
+
+const keyOf = ({ source, type, scope, filter }: Key) =>
+  filtered(filter) ? { source, type, scope, filter } : { source, type, scope }
+
+const landingOf = (item: Key): string =>
+  subscriptionLanding(item.source, item.type, item.scope, item.filter)
 
 function LevelChoice(
   props: Readonly<{ label: string; value: Level; busy: boolean; onChange: (level: Level) => void }>,
@@ -95,15 +130,15 @@ function TypeRowView({
   const presence = catalogue.sources
     .find(known => known.name === source)
     ?.types.find(known => known.name === type)?.subject.presence
-  const pick = (subject: string) =>
-    driver.write({
-      kind: 'subscription',
-      source,
-      type,
-      scope: { kind: 'subject', equals: subject },
-      level: 'weak',
-      note: null,
-    })
+  const [adding, setAdding] = useState(false)
+  const [added, setAdded] = useState<string | null>(null)
+  const narrow = (key: Omit<Key, 'source' | 'type'>) => {
+    const narrower = keyOf({ source, type, ...key })
+    driver.write({ kind: 'subscription', ...narrower, level: 'weak', note: null })
+    setAdded(landingOf(narrower))
+  }
+  const pick = (subject: string) => narrow({ scope: { kind: 'subject', equals: subject } })
+  const shown = row.subjects.some(item => landingOf(item) === added)
   return (
     <li className="notification-subscriptions-type" {...notificationPreferencesType.props}>
       <div className="notification-subscriptions-line">
@@ -125,13 +160,25 @@ function TypeRowView({
             <UndoIcon aria-hidden="true" />
           </IconButton>
         )}
+        {row.attributes.length === 0 ? null : (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <IconButton label={`${row.label}的更多`} size="icon-compact">
+                <MoreIcon aria-hidden="true" />
+              </IconButton>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={() => setAdding(true)}>加条件</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
       </div>
       <Landed held={attachmentOf(state, landing)} />
       {row.subjects.length === 0 ? null : (
         <ul className="notification-subscriptions-subjects">
           {row.subjects.map(item => {
-            const at = subscriptionLanding(source, type, item.scope)
-            const named = `${row.label}：${scopeText(item.scope)}`
+            const at = landingOf(item)
+            const named = `${row.label}：${keyText(item, row.attributes)}`
             return (
               <li
                 key={at}
@@ -140,7 +187,7 @@ function TypeRowView({
               >
                 <div className="notification-subscriptions-line">
                   <span className="notification-subscriptions-name">
-                    {scopeName(props, { source, type, scope: item.scope })}
+                    {keyName(props, item, row.attributes)}
                   </span>
                   <LevelChoice
                     label={`${named}的强度`}
@@ -149,9 +196,7 @@ function TypeRowView({
                     onChange={level =>
                       driver.write({
                         kind: 'subscription',
-                        source,
-                        type,
-                        scope: item.scope,
+                        ...keyOf(item),
                         level,
                         note: item.note,
                       })
@@ -159,9 +204,7 @@ function TypeRowView({
                   />
                   <Remove
                     label={`删掉${named}`}
-                    onConfirm={() =>
-                      driver.write({ kind: 'unsubscribe', source, type, scope: item.scope })
-                    }
+                    onConfirm={() => driver.write({ kind: 'unsubscribe', ...keyOf(item) })}
                   />
                 </div>
                 <Landed held={attachmentOf(state, at)} />
@@ -170,6 +213,19 @@ function TypeRowView({
           })}
         </ul>
       )}
+      {adding ? (
+        <ConditionForm
+          id={`notification-subscriptions-condition-${source}-${type}`}
+          label={`${row.label}加条件`}
+          attributes={row.attributes}
+          onAdd={filter => {
+            setAdding(false)
+            narrow({ scope: ALL, filter })
+          }}
+          onClose={() => setAdding(false)}
+        />
+      ) : null}
+      {added === null || shown ? null : <Landed held={attachmentOf(state, added)} />}
       {presence === undefined || presence === 'none'
         ? null
         : props.picker(source, { tenant: props.tenant, type, picked: null, pick }, () => null)}
@@ -219,16 +275,17 @@ function MineRow({
   const source = catalogue.sources.find(known => known.name === item.source)
   const type = source?.types.find(known => known.name === item.type)
   const named = `${source?.label ?? item.source} · ${type?.label ?? item.type}`
-  const landing = subscriptionLanding(item.source, item.type, item.scope)
+  const attributes = type?.attributes ?? []
+  const landing = landingOf(item)
   return (
     <li className="notification-subscriptions-mine" {...notificationPreferencesMine.props}>
       <div className="notification-subscriptions-entry">
         <div className="notification-subscriptions-facts">
           <span className="notification-subscriptions-name">{named}</span>
           <span className="notification-subscriptions-quiet">
-            {item.scope.kind === 'all' ? null : (
+            {item.scope.kind === 'all' && !filtered(item.filter) ? null : (
               <>
-                {scopeName(props, item)}
+                {keyName(props, item, attributes)}
                 {' · '}
               </>
             )}
@@ -240,15 +297,8 @@ function MineRow({
           {item.expired ? <StateWord state="expired" /> : null}
         </div>
         <Remove
-          label={`删掉${named}：${scopeText(item.scope)}`}
-          onConfirm={() =>
-            props.driver.write({
-              kind: 'unsubscribe',
-              source: item.source,
-              type: item.type,
-              scope: item.scope,
-            })
-          }
+          label={`删掉${named}：${keyText(item, attributes)}`}
+          onConfirm={() => props.driver.write({ kind: 'unsubscribe', ...keyOf(item) })}
         />
       </div>
       {above ? null : <Landed held={attachmentOf(props.state, landing)} />}
@@ -286,7 +336,7 @@ function Subscriptions({
           <ul className="notification-subscriptions-list">
             {mine.map(item => (
               <MineRow
-                key={subscriptionLanding(item.source, item.type, item.scope)}
+                key={landingOf(item)}
                 props={props}
                 item={item}
                 catalogue={catalogue}

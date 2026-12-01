@@ -68,6 +68,26 @@ export type RunsProps = Readonly<{
   onOpen: (row: OpenedJob) => void
 }>
 
+/** The latest slot among the rows read: the dispatcher has disposed every time up to it, so none of them is still planned. */
+function disposedUntil(first: Reading<Page>): number | undefined {
+  if (first.kind !== 'read') return undefined
+  const slot = first.value.items.find(row => row.kind === 'slot')
+  return slot === undefined ? undefined : Date.parse(encodeInstant(slot.at))
+}
+
+const stillPlanned = (preview: Preview, until: number | undefined): Preview =>
+  until === undefined
+    ? preview
+    : {
+        ...preview,
+        upcoming: preview.upcoming.filter(item => Date.parse(encodeInstant(item.at)) > until),
+      }
+
+const stillTaken = (preview: Preview): Preview =>
+  preview.remainingJobs === undefined || preview.remainingJobs === null
+    ? preview
+    : { ...preview, upcoming: preview.upcoming.slice(0, preview.remainingJobs) }
+
 /** The runs of one schedule: a blocked notice, the next times, what happened; a part with nothing in it is not drawn. */
 export function ScheduleRuns(props: RunsProps): JSX.Element | null {
   const { client, tenant, schedule, round, preview, rereadPreview, reasons, control, count } = props
@@ -77,6 +97,7 @@ export function ScheduleRuns(props: RunsProps): JSX.Element | null {
       signal === undefined ? {} : { signal },
     )
   const [first, reread] = useReading<Page>(schedule, signal => readPage(null, signal), round)
+  const until = disposedUntil(first)
   const unplanned = control === undefined ? undefined : unplannedText(control)
   const room: CSSProperties =
     preview.kind === 'reading'
@@ -84,7 +105,9 @@ export function ScheduleRuns(props: RunsProps): JSX.Element | null {
       : {}
   const blocked = reasons !== undefined && reasons.length > 0
   const noUpcoming =
-    unplanned === undefined && preview.kind === 'read' && preview.value.upcoming.length === 0
+    unplanned === undefined &&
+    preview.kind === 'read' &&
+    stillTaken(stillPlanned(preview.value, until)).upcoming.length === 0
   const noneHappened = first.kind === 'read' && first.value.items.length === 0
   if (!blocked && noUpcoming && noneHappened) return null
   return (
@@ -98,7 +121,7 @@ export function ScheduleRuns(props: RunsProps): JSX.Element | null {
           {unplanned === undefined ? (
             <div style={room}>
               <ReadBlock read={shown(preview, previewRefusal)} onRetry={rereadPreview}>
-                {value => <UpcomingList preview={value} />}
+                {value => <UpcomingList preview={stillTaken(stillPlanned(value, until))} />}
               </ReadBlock>
             </div>
           ) : (

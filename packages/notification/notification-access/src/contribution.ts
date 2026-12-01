@@ -21,6 +21,7 @@ import type { NotificationChangeFeed, NotificationFaces, NotificationPrincipals 
 import {
   channelOf,
   destinationOf,
+  filterOf,
   instantText,
   marksOf,
   plainOf,
@@ -71,6 +72,8 @@ function subscriptionRefusal(reason: SubscriptionRefusal) {
     case 'not-subscribable':
     case 'scope-does-not-fit':
       return invalid(reason)
+    case 'filter-does-not-fit':
+      return { outcome: 'invalid', body: { reason: 'request', why: reason } } as const
     case 'invalid-request':
     case 'invalid-scope':
     case 'invalid-term':
@@ -90,13 +93,14 @@ function ceilingRefusal(reason: CeilingRefusal) {
 
 const CONTENT_CONFLICT = { outcome: 'conflict', body: { reason: 'different-content' } } as const
 
-/** What the protocol answers for each refusal of a send. A send through it has no origin, so its causal depth is never over the limit. */
+/** What the protocol answers for each refusal of a send. A send through it has no origin and no attributes, so neither can be refused. */
 const SEND_REFUSALS = {
   'too-large': invalid('too-large'),
   'content-too-large': invalid('too-large'),
   'unknown-event-type': invalid('unknown-event-type'),
   'standing-type': invalid('standing-type'),
   'invalid-subject': invalid('invalid-subject'),
+  'undeclared-attribute': REQUEST,
   'naming-not-allowed': invalid('naming-not-allowed'),
   'recipient-not-admissible': invalid('recipient-not-admissible'),
   conflict: CONTENT_CONFLICT,
@@ -328,9 +332,12 @@ function subscriptionHandlers(input: NotificationContributionInput) {
   const setSubscription: Handlers['set-subscription'] = async (call, body) => {
     const ready = await prepare(input, call.principal, body.tenant)
     if (ready.outcome !== null) return ready
-    const { tenant: _, term, ...rest } = body
+    const { tenant: _, term, filter, ...rest } = body
+    const conditions = filter === undefined ? undefined : filterOf(filter)
+    if (conditions === null) return REQUEST
     const change = {
       ...rest,
+      ...(conditions === undefined ? {} : { filter: conditions }),
       term: term.kind === 'until' ? { kind: term.kind, at: instantText(term.at) } : term,
     }
     return committing(
@@ -343,7 +350,10 @@ function subscriptionHandlers(input: NotificationContributionInput) {
   const removeSubscription: Handlers['remove-subscription'] = async (call, body) => {
     const ready = await prepare(input, call.principal, body.tenant)
     if (ready.outcome !== null) return ready
-    const { tenant: _, ...key } = body
+    const { tenant: _, filter, ...rest } = body
+    const conditions = filter === undefined ? undefined : filterOf(filter)
+    if (conditions === null) return REQUEST
+    const key = { ...rest, ...(conditions === undefined ? {} : { filter: conditions }) }
     return committing(
       () => ready.faces.subscriptions.remove(ready.ctx, key),
       (_none, recalled) => committed(recalled, {}),

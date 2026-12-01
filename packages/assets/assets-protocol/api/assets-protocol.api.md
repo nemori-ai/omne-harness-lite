@@ -4045,6 +4045,7 @@ export declare const assetsProtocol: {
                             readonly standing: string;
                             readonly title?: string;
                         }[];
+                        readonly reaches?: readonly string[];
                         readonly remove: readonly {
                             readonly id: string | null;
                             readonly key: string;
@@ -4449,7 +4450,7 @@ export declare const assetsProtocol: {
             readonly identity: 'login';
             readonly effect: 'read';
             readonly limit: 'small';
-            readonly since: 9;
+            readonly since: 10;
             readonly body: import("@omne-harness/public-contract").Codec<{
                 readonly category: string;
                 readonly name: string;

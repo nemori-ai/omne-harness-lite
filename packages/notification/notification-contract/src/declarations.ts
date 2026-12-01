@@ -1,4 +1,6 @@
 import type { DeliveryResult, DeliveryUnit } from './delivery-model.ts'
+import type { AttributeDeclaration } from './filter.ts'
+import type { SourcePull } from './pull.ts'
 import type {
   ChannelName,
   EventTypeName,
@@ -29,12 +31,15 @@ export type EventTypeDeclaration = Readonly<{
   nameable: readonly RecipientKind[]
   defaults: Readonly<Record<RecipientKind, Level>>
   external: boolean
+  attributes?: readonly AttributeDeclaration[]
 }>
 
 export type SourceDeclaration = Readonly<{
   name: SourceName
   label: string
   types: readonly EventTypeDeclaration[]
+  pull?: SourcePull
+  pullEveryMs?: number
 }>
 
 export type SourceLookup =
@@ -67,6 +72,7 @@ export type ChannelAddressRule = Readonly<{
 }>
 
 export type ChannelDelivery = Readonly<{
+  principal: unknown
   tenant: TenantId
   recipient: RecipientRef
   address: string

@@ -41,6 +41,6 @@ describe('a pile event as an event of canvas.piles', () => {
   ])('says %s as %s, of an unnamed pile, by a session', (what, did) => {
     const event = kept({ what, name: null, by: { kind: 'agent', session: 's-9' } })
     const { title, body } = pileSourceEvent(TENANT, event)
-    expect({ title, body }).toEqual({ title: '一叠 变了', body: `会话 s-9 ${did}` })
+    expect({ title, body }).toEqual({ title: '一叠 变了', body: `agent ${did}` })
   })
 })

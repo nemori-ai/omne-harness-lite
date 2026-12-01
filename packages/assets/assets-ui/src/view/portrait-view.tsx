@@ -95,12 +95,7 @@ export function Inlines({
             return go === undefined ? (
               <span key={index}>{item.text}</span>
             ) : (
-              <Button
-                key={index}
-                variant="link"
-                className="assets-portrait-setting"
-                onClick={() => go(item.item)}
-              >
+              <Button key={index} variant="link" onClick={() => go(item.item)}>
                 {item.text}
               </Button>
             )
@@ -133,16 +128,21 @@ function Original({ text }: Readonly<{ text: Measured }>) {
 
 function Document({ text }: Readonly<{ text: Measured }>) {
   const [whole, setWhole] = useState(false)
+  const body = useId()
   return (
     <div className="assets-portrait-document" data-whole={whole ? '' : undefined}>
-      <div className="assets-portrait-document-body">
+      <div id={body} className="assets-portrait-document-body">
         <Prose text={text.text} unlinked />
       </div>
-      {!whole && (
-        <Button variant="link" className="assets-portrait-more" onClick={() => setWhole(true)}>
-          展开全文
-        </Button>
-      )}
+      <DisclosureTrigger
+        open={whole}
+        controls={body}
+        onToggle={() => setWhole(!whole)}
+        size="compact"
+        className="assets-portrait-more"
+      >
+        全文
+      </DisclosureTrigger>
       <Cut text={text} />
     </div>
   )
@@ -251,7 +251,7 @@ function Footprint({ block }: Readonly<{ block: Extract<Block, { kind: 'footprin
     </span>
   )
   return (
-    <Disclosure label={label} triggerClassName="assets-portrait-trigger">
+    <Disclosure label={label}>
       {block.texts.map((text, index) => (
         <Original key={index} text={text} />
       ))}

@@ -6,6 +6,7 @@ import {
   type StandingItems,
 } from '@omne-harness/notification'
 import {
+  PULL_TROUBLES_KEY,
   standingItemsSchema,
   tenantIdSchema,
   type StandingRead,
@@ -22,17 +23,18 @@ import type {
 
 export const DELIVERY_BLOCKED_KEY = 'notification.delivery-blocked'
 
-const descriptor = Object.freeze({
-  key: DELIVERY_BLOCKED_KEY,
-  kind: 'supplied',
-  schema: standingItemsSchema,
-  consumers: ['coordinator'],
-  required: true,
-  disclosure: 'plain',
-  carriesPrevious: false,
-  volatility: 'per-read',
-  recovery: 'reread',
-} satisfies SuppliedBlockDescriptor<typeof DELIVERY_BLOCKED_KEY, unknown>)
+const descriptorOf = <K extends `${string}.${string}`>(key: K) =>
+  Object.freeze({
+    key,
+    kind: 'supplied',
+    schema: standingItemsSchema,
+    consumers: ['coordinator'],
+    required: true,
+    disclosure: 'plain',
+    carriesPrevious: false,
+    volatility: 'per-read',
+    recovery: 'reread',
+  } satisfies SuppliedBlockDescriptor<K, unknown>)
 
 function textOf(tenant: LegalTenantId): TenantId | null {
   const text = tenantCodec.encode(tenant)
@@ -40,13 +42,16 @@ function textOf(tenant: LegalTenantId): TenantId | null {
   return parsed?.success ? parsed.data : null
 }
 
-/** Notification publishes its blocked destinations as a block; it does not know who reads it. */
-function deliveryBlockedBlock(blocked: (tenant: TenantId) => Promise<StandingRead>): StaticBlock {
+/** Notification publishes its standing items as a block; it does not know who reads it. */
+function standingBlock(
+  key: `${string}.${string}`,
+  items: (tenant: TenantId) => Promise<StandingRead>,
+): StaticBlock {
   return Object.freeze({
-    declaration: descriptor,
+    declaration: descriptorOf(key),
     supply: async ({ tenant }) => {
       const text = textOf(tenant)
-      const read: StandingRead = text === null ? { kind: 'unknown' } : await blocked(text)
+      const read: StandingRead = text === null ? { kind: 'unknown' } : await items(text)
       if (read.kind === 'ok') return { kind: 'value', value: read.items }
       return { kind: read.kind === 'unknown' ? 'unknown' : 'unavailable' }
     },
@@ -73,8 +78,18 @@ export function standingContribution(
   blocked: (tenant: TenantId) => Promise<StandingRead>,
 ): StaticContribution {
   return Object.freeze({
-    blocks: [deliveryBlockedBlock(blocked)],
+    blocks: [standingBlock(DELIVERY_BLOCKED_KEY, blocked)],
     needs: [standingItemsBinding(DELIVERY_BLOCKED_KEY)],
+  })
+}
+
+/** 信源断了 of the sources that pull, as a block of its own bound to the same need. */
+export function pullTroublesContribution(
+  troubles: (tenant: TenantId) => Promise<StandingRead>,
+): StaticContribution {
+  return Object.freeze({
+    blocks: [standingBlock(PULL_TROUBLES_KEY, troubles)],
+    needs: [standingItemsBinding(PULL_TROUBLES_KEY)],
   })
 }
 

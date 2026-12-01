@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import {
+  filterKey,
   instantSchema,
   recipientKey,
   recipientRefSchema,
@@ -14,6 +15,7 @@ import {
   type StrategyRecord,
   type SubscriptionKey,
   type WakeCeiling,
+  type PullState,
 } from '@omne-harness/notification-contract'
 import type { NotificationTxn, SendRecord, UnitMembership } from '@omne-harness/notification'
 import type { QueryRows, SqlValue } from '@omne-harness/sql-contract/worker'
@@ -23,11 +25,14 @@ import {
   acceptedNotificationSchema,
   marksSchema,
   MEMBERS_TABLE,
+  SUBSCRIPTIONS_TABLE,
   ROW_LIMIT,
   STRATEGIES_TABLE,
   CEILINGS_TABLE,
   FAILURES_TABLE,
   FOCUS_TABLE,
+  PULLS_TABLE,
+  pullStateSchema,
   strategyFailureRowSchema,
   strategyRecordSchema,
   sendRecordSchema,
@@ -83,6 +88,7 @@ const subscriptionParams = (key: SubscriptionKey) => [
   key.source,
   key.type,
   scopeKey(key),
+  filterKey(key.filter),
 ]
 
 export function boxEntry(record: NotificationRecord, send: SendRecord): BoxEntry {
@@ -186,6 +192,10 @@ export function failuresOf(port: SqlPort) {
   )
 }
 
+export function pullStatesOf(port: SqlPort): PullState[] {
+  return rows(port, pullStateSchema, `SELECT record FROM ${PULLS_TABLE} ORDER BY source`, [])
+}
+
 type StrategyPart =
   | 'strategy'
   | 'putStrategy'
@@ -195,9 +205,16 @@ type StrategyPart =
   | 'putCeiling'
   | 'strategyFailure'
   | 'putStrategyFailure'
+  | 'putPullState'
 
 function strategyTxn(port: SqlPort): Pick<NotificationTxn, StrategyPart> {
   return {
+    putPullState(state) {
+      port.execute(
+        `INSERT INTO ${PULLS_TABLE} (source, record) VALUES (?, ?) ON CONFLICT(source) DO UPDATE SET record = excluded.record`,
+        [state.source, JSON.stringify(state)],
+      )
+    },
     focus: recipient => focusOf(port, recipient),
     putFocus(recipient, on) {
       const sql = on
@@ -273,7 +290,7 @@ export function sqlTxn(port: SqlPort): NotificationTxn {
       rows(
         port,
         subscriptionSchema,
-        'SELECT record FROM nt_subscriptions WHERE source = ? AND type = ? ORDER BY rowid',
+        `SELECT record FROM ${SUBSCRIPTIONS_TABLE} WHERE source = ? AND type = ? ORDER BY rowid`,
         [source, type],
       ),
     expireSubscription(key) {
@@ -285,7 +302,7 @@ export function sqlTxn(port: SqlPort): NotificationTxn {
         rows(
           port,
           subscriptionSchema,
-          'SELECT record FROM nt_subscriptions WHERE recipient = ? AND source = ? AND type = ? AND scope = ?',
+          `SELECT record FROM ${SUBSCRIPTIONS_TABLE} WHERE recipient = ? AND source = ? AND type = ? AND scope = ? AND filter = ?`,
           subscriptionParams(key),
         ),
       ),
@@ -293,18 +310,18 @@ export function sqlTxn(port: SqlPort): NotificationTxn {
       rows(
         port,
         subscriptionSchema,
-        'SELECT record FROM nt_subscriptions WHERE recipient = ? ORDER BY rowid',
+        `SELECT record FROM ${SUBSCRIPTIONS_TABLE} WHERE recipient = ? ORDER BY rowid`,
         [recipientKey(recipient)],
       ),
     putSubscription(subscription) {
       port.execute(
-        'INSERT INTO nt_subscriptions (recipient, source, type, scope, record) VALUES (?, ?, ?, ?, ?) ON CONFLICT(recipient, source, type, scope) DO UPDATE SET record = excluded.record',
+        `INSERT INTO ${SUBSCRIPTIONS_TABLE} (recipient, source, type, scope, filter, record) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(recipient, source, type, scope, filter) DO UPDATE SET record = excluded.record`,
         [...subscriptionParams(subscription), JSON.stringify(subscription)],
       )
     },
     deleteSubscription(key) {
       port.execute(
-        'DELETE FROM nt_subscriptions WHERE recipient = ? AND source = ? AND type = ? AND scope = ?',
+        `DELETE FROM ${SUBSCRIPTIONS_TABLE} WHERE recipient = ? AND source = ? AND type = ? AND scope = ? AND filter = ?`,
         subscriptionParams(key),
       )
     },

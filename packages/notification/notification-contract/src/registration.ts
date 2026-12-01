@@ -49,11 +49,18 @@ const eventTypeShape = z.object({
   defaults: z.object({ person: levelSchema, agent: levelSchema }),
   external: z.boolean(),
 })
-const sourceShape = z.object({
-  name: z.string(),
-  label: z.string(),
-  types: z.array(eventTypeShape),
-})
+const sourceShape = z
+  .object({
+    name: z.string(),
+    label: z.string(),
+    types: z.array(eventTypeShape),
+    pull: fn.optional(),
+    pullEveryMs: z.number().int().positive().optional(),
+  })
+  .refine(source => (source.pull === undefined) === (source.pullEveryMs === undefined), {
+    message: 'pull and pullEveryMs come together',
+    path: ['pull'],
+  })
 const channelShape = z.object({
   name: channelNameSchema,
   label: z.string(),

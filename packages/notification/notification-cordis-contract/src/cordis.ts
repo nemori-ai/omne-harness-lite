@@ -12,6 +12,7 @@ import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/co
 import {
   admitSource,
   channelProblem,
+  withPullStanding,
   holdChannel,
   sourceProblem,
   strategyProblem,
@@ -20,6 +21,7 @@ import {
   type ChannelName,
   type NotificationCatalog,
   type NotificationChangeFeed,
+  type NotificationDemand,
   type NotificationDestinations,
   type NotificationInbox,
   type NotificationSending,
@@ -122,8 +124,33 @@ export const NOTIFICATION_SOURCES_POINT = 'notification.sources'
 
 export const NOTIFICATION_CHANNELS_POINT = 'notification.channels'
 
-const SOURCE_EXAMPLE =
-  '{"point":"notification.sources","key":"notes.reminders","data":{"name":"notes.reminders","label":"Notes","types":[{"name":"due","label":"A note is due","description":"A note the person asked to be reminded of is due.","kind":{"kind":"event"},"subject":{"presence":"optional","hint":"the title of the note"},"subscribable":["person"],"nameable":[],"defaults":{"person":"strong","agent":"off"},"external":false}]}}'
+export const SOURCE_EXAMPLE = [
+  '{"point":"notification.sources","key":"notes.reminders","module":"source.js","export":"source"}',
+  'source.js:',
+  'export function source() {',
+  '  return {',
+  '    name: "notes.reminders",',
+  '    label: "Notes",',
+  '    types: [{',
+  '      name: "due",',
+  '      label: "A note is due",',
+  '      description: "A note the person asked to be reminded of is due.",',
+  '      kind: { kind: "event" },',
+  '      subject: { presence: "optional", hint: "the title of the note" },',
+  '      subscribable: ["person"],',
+  '      nameable: [],',
+  '      defaults: { person: "strong", agent: "off" },',
+  '      external: false,',
+  '    }],',
+  '    pullEveryMs: 60000,',
+  '    pull: async ({ cursor }) => ({ events: [], cursor }),',
+  '  }',
+  '}',
+].join('\n')
+
+export const SOURCES_CALLER = Object.freeze({ argument: 0, field: 'principal' })
+
+export const CHANNELS_CALLER = Object.freeze({ argument: 0, field: 'principal' })
 
 export const CHANNEL_EXAMPLE = [
   '{"point":"notification.channels","key":"notes-log","module":"channel.js","export":"channel"}',
@@ -147,21 +174,23 @@ const sourcesContract: Contract = Object.freeze({
   arity: 'keyed-one',
   keyFrom: null,
   key: 'the name of the source',
-  gives: 'nothing: the item is the declaration of the source',
+  gives:
+    'when pull is called: the principal it acts as, the tenant and the cursor its last pull gave back (null the first time); it answers the events since then, oldest first, and the next cursor',
+  caller: SOURCES_CALLER,
   item: Object.freeze({
-    kind: 'data',
+    kind: 'effect',
     fields: Object.freeze({ name: 'string', label: 'string', types: 'array' }),
   }),
   resolve: 'conflict',
   binding: 'run',
   onError:
-    'a name with two declarations is no source the tenant can send as or subscribe to; nor is a declaration that does not hold or whose name is not its key',
+    'a name with two declarations is no source the tenant can send as or subscribe to; nor is a declaration that does not hold or whose name is not its key. A pull that throws or passes the time limit has pulled nothing this time and is tried again later; failing as many times in a row as it may, the source publishes 信源断了 until a pull lands',
   version: 1,
-  revision: 3,
+  revision: 4,
   keys: 'public',
   conformance: null,
   summary:
-    'The notification sources: each item is the declaration of one, its event types and who may be named. Read in the scope of the tenant who sends or subscribes; a source of the deployment is locked.',
+    'The notification sources: each item is the declaration of one, its event types and who may be named, and an optional pull the host calls every pullEveryMs while someone subscribes. Read in the scope of the tenant who sends or subscribes; a source of the deployment is locked.',
   example: SOURCE_EXAMPLE,
 })
 
@@ -172,7 +201,9 @@ const channelsContract: Contract = Object.freeze({
   arity: 'keyed-one',
   keyFrom: null,
   key: 'the name of the channel',
-  gives: 'when a delivery is due: the tenant, the recipient, the address and the unit',
+  gives:
+    'when a delivery is due: the principal it delivers as, the tenant, the recipient, the address and the unit; a channel of a plugin finds its ports on the same argument',
+  caller: CHANNELS_CALLER,
   item: Object.freeze({
     kind: 'effect',
     fields: Object.freeze({
@@ -189,7 +220,7 @@ const channelsContract: Contract = Object.freeze({
   onError:
     'a deliver that throws or fails is a failed delivery, retried by the rules of the tenant; a name with two channels is absent, and so is a channel that does not hold or whose name is not its key',
   version: 1,
-  revision: 1,
+  revision: 2,
   keys: 'private',
   conformance: null,
   summary:
@@ -307,12 +338,15 @@ export function sourcesOn(tree: Pick<DynamisService, 'registry'>, scopeOf: Scope
       if (one === 'none') return { kind: 'absent' }
       return one === 'two' || one === 'unread'
         ? { kind: 'unreadable' }
-        : { kind: 'registered', declaration: one }
+        : { kind: 'registered', declaration: withPullStanding(one) }
     },
     list(tenant: TenantId): readonly SourceLookup[] {
       const read = held<SourceDeclaration>(tree, SOURCES, scopeOf(tenant))
       if (read === undefined) return [{ kind: 'unreadable' }]
-      return read.map(declaration => ({ kind: 'registered', declaration }))
+      return read.map(declaration => ({
+        kind: 'registered',
+        declaration: withPullStanding(declaration),
+      }))
     },
   }
 }
@@ -383,7 +417,7 @@ export function putChannel(ctx: Context, channel: ChannelContribution): void {
   )
 }
 
-/** The extension point `notification.sources`. Registering is the effect of the caller (IC-13). */
+/** The extension point `notification.sources`. `register` is the effect of the caller (IC-13); `registerFor` puts one in the scope of a tenant, unlocked, replaces its last one of that name, and answers how to take it back. */
 export abstract class NotificationSourcesService extends Service {
   static readonly provide = 'notificationSources'
   protected readonly tree: DynamisService
@@ -398,6 +432,8 @@ export abstract class NotificationSourcesService extends Service {
   register(declaration: SourceDeclaration): void {
     putSource(this.ctx, declaration)
   }
+
+  abstract registerFor(tenant: TenantId, declaration: SourceDeclaration): () => void
 
   abstract lookup(name: SourceName, tenant: TenantId): SourceLookup
 }
@@ -424,7 +460,7 @@ export abstract class NotificationChannelsService extends Service {
 }
 export const notificationChannelsKey = NotificationChannelsService.provide
 
-/** What this group publishes about itself: the standing items of its blocked destinations. */
+/** What this group publishes about itself: the standing items of its blocked destinations, and of the sources whose pulls failed. */
 export abstract class NotificationStandingService extends Service {
   static readonly provide = 'notificationStanding'
 
@@ -433,6 +469,7 @@ export abstract class NotificationStandingService extends Service {
   }
 
   abstract readonly blocked: (tenant: TenantId) => Promise<StandingRead>
+  abstract readonly pullTroubles: (tenant: TenantId) => Promise<StandingRead>
 }
 export const notificationStandingKey = NotificationStandingService.provide
 
@@ -448,6 +485,18 @@ export abstract class NotificationChangesService extends Service implements Noti
 }
 export const notificationChangesKey = NotificationChangesService.provide
 
+/** @owner packages/notification/notification-cordis-contract */
+export abstract class NotificationDemandService extends Service implements NotificationDemand {
+  static readonly provide = 'notificationDemand'
+
+  constructor(ctx: Context) {
+    super(ctx, NotificationDemandService.provide)
+  }
+
+  abstract readonly wanted: NotificationDemand['wanted']
+}
+export const notificationDemandKey = NotificationDemandService.provide
+
 declare module '@deepseek-ai/cordis' {
   interface Context {
     notificationSending: NotificationSendingService
@@ -457,6 +506,7 @@ declare module '@deepseek-ai/cordis' {
     notificationCatalog: NotificationCatalogService
     notificationSources: NotificationSourcesService
     notificationChanges: NotificationChangesService
+    notificationDemand: NotificationDemandService
     notificationChannels: NotificationChannelsService
     notificationStanding: NotificationStandingService
   }

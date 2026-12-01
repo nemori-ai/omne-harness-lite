@@ -2,11 +2,12 @@
   "digests": {
     "1": "sha256:a374d0554dab0a7894b244147840be815a9f2435c5a42962c1d0ca1509872fca",
     "2": "sha256:7fcc6d6901c28b2941856ac286baf6858f7795b32abebe1272ce0f05a1b40f50",
-    "3": "sha256:d4de777c99c4120ddd8edffc522f5febca06f2d76b360cc06a32a297268c0d02"
+    "3": "sha256:d4de777c99c4120ddd8edffc522f5febca06f2d76b360cc06a32a297268c0d02",
+    "4": "sha256:6c16f6e0154ac5b36a1a1711076ef6f4d81cb2b4cfeb13feeb7f70a6b5b07bf4"
   },
   "major": 3,
   "name": "schedule",
-  "revision": 3,
+  "revision": 4,
   "rules": {
     "observations": {
       "observe-jobs": {
@@ -1955,6 +1956,21 @@
                 "rule": {
                   "kind": "boolean"
                 }
+              },
+              "remainingJobs": {
+                "optional": true,
+                "rule": {
+                  "kind": "one-of",
+                  "rules": [
+                    {
+                      "kind": "count"
+                    },
+                    {
+                      "kind": "null"
+                    }
+                  ]
+                },
+                "since": 4
               },
               "upcoming": {
                 "rule": {

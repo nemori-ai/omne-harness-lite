@@ -1,11 +1,12 @@
 {
   "digests": {
     "1": "sha256:29b67b1c2ae921be44950e1ff93485d773c0aa209ad839f3b778475c57287693",
-    "2": "sha256:9afa4242fd14d0d1bfc08736ff90d4a8dc03f2b4a25fb2e89c8cd033b2194377"
+    "2": "sha256:9afa4242fd14d0d1bfc08736ff90d4a8dc03f2b4a25fb2e89c8cd033b2194377",
+    "3": "sha256:a4014e5e1add07839b218c3dd78fd40e6efe8eab314b553796c44b0e3b95b3da"
   },
   "major": 1,
   "name": "calendar",
-  "revision": 2,
+  "revision": 3,
   "rules": {
     "observations": {},
     "operations": {
@@ -719,6 +720,13 @@
                                 "rule": {
                                   "kind": "text"
                                 }
+                              },
+                              "title": {
+                                "optional": true,
+                                "rule": {
+                                  "kind": "text"
+                                },
+                                "since": 3
                               }
                             },
                             "kind": "object"
