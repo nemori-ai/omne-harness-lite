@@ -107,6 +107,7 @@ describe('the tally of the readings', () => {
       changes: 1,
       fullscanSteps: 5,
       vmSteps: 40,
+      writtenBytes: 7,
       plan,
     })
     readings.statements('d', [
@@ -131,6 +132,7 @@ describe('the tally of the readings', () => {
         changes: 2,
         fullscanSteps: 10,
         vmSteps: 80,
+        writtenBytes: 14,
       },
       {
         domain: 'd',
@@ -141,6 +143,7 @@ describe('the tally of the readings', () => {
         changes: 3,
         fullscanSteps: 15,
         vmSteps: 120,
+        writtenBytes: 21,
       },
     ])
   })

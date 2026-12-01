@@ -13,7 +13,9 @@ type ReadTally = { read: number; unavailable: number; cancelled: number }
 type CommitTally = { -readonly [K in Exclude<keyof StorageCommitCount, 'domain'>]: number }
 type QueryTally = { answered: number; unknown: number }
 type ParticipantTally = { committed: number; bytes: number }
-type StatementTally = { -readonly [K in keyof StorageStatementCount]: StorageStatementCount[K] }
+type StatementTally = {
+  -readonly [K in keyof StorageStatementCount]-?: Exclude<StorageStatementCount[K], undefined>
+}
 export type CommandBytes = Readonly<{ participant: string; bytes: number }>
 
 const SEPARATOR = '\u0000'
@@ -109,6 +111,7 @@ export class Readings {
           changes: 0,
           fullscanSteps: 0,
           vmSteps: 0,
+          writtenBytes: 0,
           plan: [],
         }),
       )
@@ -118,6 +121,7 @@ export class Readings {
       tally.changes += delta.changes
       tally.fullscanSteps += delta.fullscanSteps
       tally.vmSteps += delta.vmSteps
+      tally.writtenBytes += delta.writtenBytes
       if (plan !== null && tally.plan.length === 0) tally.plan = plan
     }
   }

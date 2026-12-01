@@ -1,0 +1,43 @@
+import type { JsonValue } from './types.ts'
+
+const sealed = new WeakSet<object>()
+
+function childrenOf(node: JsonValue): readonly JsonValue[] {
+  if (node.kind === 'array') return node.items
+  return node.kind === 'object' ? node.entries.map(entry => entry.value) : []
+}
+
+function freeze(node: JsonValue): void {
+  if (node.kind === 'array') Object.freeze(node.items)
+  if (node.kind === 'object') {
+    for (const entry of node.entries) Object.freeze(entry)
+    Object.freeze(node.entries)
+  }
+  Object.freeze(node)
+}
+
+export function sealJson<T extends JsonValue>(value: T): T {
+  const open = new Set<JsonValue>()
+  const done = new Set<JsonValue>()
+  const pending: { node: JsonValue; entered: boolean }[] = [{ node: value, entered: false }]
+  for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
+    const { node } = next
+    if (next.entered) {
+      open.delete(node)
+      done.add(node)
+      continue
+    }
+    if (open.has(node)) throw new TypeError('value is not a json-text tree: it has a cycle')
+    if (sealed.has(node) || done.has(node)) continue
+    open.add(node)
+    pending.push({ node, entered: true })
+    for (const child of childrenOf(node)) pending.push({ node: child, entered: false })
+  }
+  for (const node of done) freeze(node)
+  sealed.add(value)
+  return value
+}
+
+export function isSealedJson(value: JsonValue): boolean {
+  return sealed.has(value)
+}

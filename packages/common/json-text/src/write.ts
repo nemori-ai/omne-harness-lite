@@ -1,7 +1,11 @@
 import { RFC_8259_NUMBER } from './read.ts'
+import { isSealedJson } from './seal.ts'
 import type { JsonValue } from './types.ts'
 
-type Pending = Readonly<{ text: string }> | Readonly<{ node: unknown }>
+type Pending =
+  | Readonly<{ text: string }>
+  | Readonly<{ text: string; unit: object; at: number }>
+  | Readonly<{ node: unknown }>
 
 function malformed(what: string): TypeError {
   return new TypeError(`value is not a json-text tree: ${what}`)
@@ -65,16 +69,24 @@ function leafText(kind: unknown, node: object): string {
   }
 }
 
-function open(node: unknown, pending: Pending[]): string {
+const written = new WeakMap<object, string>()
+
+function closing(node: object, text: string, at: number): Pending {
+  return isSealedJson(node as JsonValue) ? { text, unit: node, at } : { text }
+}
+
+function open(node: unknown, pending: Pending[], at: number): string {
   if (typeof node !== 'object' || node === null) throw malformed('a node is not an object')
+  const known = written.get(node)
+  if (known !== undefined) return known
   const kind = field(node, 'kind')
   switch (kind) {
     case 'array':
-      pending.push({ text: ']' })
+      pending.push(closing(node, ']', at))
       pushItems(field(node, 'items'), pending)
       return '['
     case 'object':
-      pending.push({ text: '}' })
+      pending.push(closing(node, '}', at))
       pushEntries(field(node, 'entries'), pending)
       return '{'
     default:
@@ -85,7 +97,16 @@ function open(node: unknown, pending: Pending[]): string {
 export function writeJsonText(value: JsonValue): string {
   const parts: string[] = []
   const pending: Pending[] = [{ node: value }]
-  for (let next = pending.pop(); next !== undefined; next = pending.pop())
-    parts.push('text' in next ? next.text : open(next.node, pending))
+  for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
+    if (!('text' in next)) {
+      parts.push(open(next.node, pending, parts.length))
+      continue
+    }
+    parts.push(next.text)
+    if (!('unit' in next)) continue
+    const text = parts.splice(next.at).join('')
+    written.set(next.unit, text)
+    parts.push(text)
+  }
   return parts.join('')
 }

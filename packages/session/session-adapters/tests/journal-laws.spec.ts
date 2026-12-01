@@ -702,6 +702,30 @@ describe('cursor.moved carries the changed top-level members only; no new fact, 
       [...held.values()].filter(value => JSON.stringify(value).includes('observe-builtin')),
     ).toHaveLength(1)
   })
+
+  it('the adopted request is a block that refers to its record: the record is written once, the request block carries none of it, and reading back gives the same request', () => {
+    const adopted = {
+      reference: 'call-1',
+      fixed: evidence('fixed-1'),
+      schema: sampleCheckpoint().schema,
+      record: { continuation: { messagePrefix: ['msg-1', 'msg-2', 'msg-only-in-record'] } },
+    } as never
+    const before = sampleCheckpoint()
+    const after = { ...before, adoptedRequest: adopted }
+    const held = new Map(blobsOf(before))
+    const written = blobsOf(after).filter(([digest]) => !held.has(digest))
+    const members = cursorOf(after, { kind: 'advancing' })
+    const block = new Map(written).get(members.adoptedRequest!.digest)
+    expect(JSON.stringify(block)).not.toContain('msg-only-in-record')
+    expect(
+      written.filter(([, value]) => JSON.stringify(value).includes('msg-only-in-record')),
+    ).toHaveLength(1)
+    const read = checkpointOf(
+      { cursor: members, steps: [], voided: [] },
+      new Map([...held, ...written]),
+    )
+    expect(read.adoptedRequest).toEqual(adopted)
+  })
 })
 
 type JournalScene = Awaited<ReturnType<typeof journalScene>>

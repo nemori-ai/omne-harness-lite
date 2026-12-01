@@ -762,6 +762,7 @@ export type StorageStatementCount = Readonly<{
     changes: number;
     fullscanSteps: number;
     vmSteps: number;
+    writtenBytes?: number;
     plan: readonly string[];
 }>;
 export type StorageQueryCount = Readonly<{

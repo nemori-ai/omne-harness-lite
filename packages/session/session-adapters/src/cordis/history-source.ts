@@ -58,7 +58,7 @@ import type {
   SessionAdoptedRequests,
 } from '@omne-harness/session-cordis-contract'
 import { sessionAdoptedRequestsKey, sessionKey } from '@omne-harness/session-cordis-contract/cordis'
-import { canonical } from '../testing/canonical.ts'
+import { canonical, isKept, keep } from '../testing/canonical.ts'
 import { under, type ParentScope } from './context-scope-readers.ts'
 
 const LOGGER = 'session-adapters/history-source'
@@ -91,8 +91,27 @@ const ADOPTED_AUTHORITY: AdoptedRequestSource<unknown>['authority'] = {
   digest: 'session-ad04:adopted',
 }
 
+const coverageDigests = new WeakMap<object, string>()
+
 function coverageDigest(coverage: Coverage): string {
-  return createHash('sha256').update(canonical(coverage)).digest('base64url')
+  const known = coverageDigests.get(coverage)
+  if (known !== undefined) return known
+  const made = createHash('sha256').update(canonical(coverage)).digest('base64url')
+  if (isKept(coverage)) coverageDigests.set(coverage, made)
+  return made
+}
+
+type Decoded = ReturnType<typeof decodeFixedRequestRecord>
+const decodedRecords = new WeakMap<object, Decoded>()
+
+function decodedRecord(record: unknown): Decoded {
+  if (typeof record !== 'object' || record === null || !isKept(record))
+    return decodeFixedRequestRecord(record)
+  const known = decodedRecords.get(record)
+  if (known !== undefined) return known
+  const made = keep(decodeFixedRequestRecord(record))
+  decodedRecords.set(record, made)
+  return made
 }
 
 interface WorkReads {
@@ -600,7 +619,7 @@ class SessionHolderSources extends ContextHolderSourcesService<unknown> {
     located: Located,
     saved: SessionAdoptedRequest,
   ): SourceRead<AdoptedRequestFact> | Readonly<{ kind: 'other-scope' }> {
-    const decoded = decodeFixedRequestRecord(saved.record)
+    const decoded = decodedRecord(saved.record)
     if ('failure' in decoded) return invalid('adopted', 'unsupported-format')
     const record = decoded.ok
     if (tenantText(record.target.tenant) !== located.tenant) return DENIED

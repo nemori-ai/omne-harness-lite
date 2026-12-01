@@ -6,14 +6,18 @@ import {
   decodeModelInstanceId,
   type TransportFailure,
 } from '@omne-harness/model-contract'
-import type { MaterializedTransport, SendDemand } from '@omne-harness/model-contract/provider'
+import {
+  judgeFixedModelRequest,
+  type MaterializedTransport,
+  type SendDemand,
+} from '@omne-harness/model-contract/provider'
 import {
   composeFamilies,
   createNetworkResources,
   type PiTransportConfig,
 } from '@omne-harness/pi-ai-transport'
 import { OPENAI_RECORDS } from '@omne-harness/pi-ai-openai'
-import { sendResourcesOver } from '../src/send-resources.ts'
+import { demandOf, sameRequest, sendResourcesOver } from '../src/send-resources.ts'
 import { proofContext } from './support/proof-context.ts'
 import { readRecordFixture } from './support/records.ts'
 
@@ -264,5 +268,22 @@ describe('real materialization provenance', () => {
     } finally {
       await h.close()
     }
+  })
+})
+
+describe('what an acquired demand holds', () => {
+  it('keeps a judged request by reference, copies one that was not judged, and compares by reference first', () => {
+    const judged = take(judgeFixedModelRequest(structuredClone(request)))
+    const kept = demandOf({ ...demand, request: judged })
+    expect(kept.request).toBe(judged)
+    expect(kept.supplier).not.toBe(demand.supplier)
+    expect(kept.supplier).toEqual(demand.supplier)
+    const plain = structuredClone(request)
+    const copied = demandOf({ ...demand, request: plain })
+    expect(copied.request).not.toBe(plain)
+    expect(copied.request).toEqual(plain)
+    expect(sameRequest(judged, kept.request)).toBe(true)
+    expect(sameRequest(structuredClone(judged), kept.request)).toBe(true)
+    expect(sameRequest({ ...judged, messages: [] } as never, kept.request)).toBe(false)
   })
 })
