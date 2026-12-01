@@ -17,6 +17,7 @@ const TENANT_B =
 
 const ENVIRONMENT = {
   calendar: 'cn-legal-holidays',
+  title: '中国法定节假日',
   timezone: 'Asia/Shanghai',
   revision: '3',
   version: '2026.1',
@@ -25,6 +26,7 @@ const CALENDARS = {
   calendars: [
     {
       calendar: 'cn-legal-holidays',
+      title: '中国法定节假日',
       timezone: 'Asia/Shanghai',
       version: '2026.1',
       coverageStart: '2026-01-01',
@@ -32,6 +34,7 @@ const CALENDARS = {
     },
     {
       calendar: 'jp-legal-holidays',
+      title: '日本法定节假日',
       timezone: 'Asia/Tokyo',
       version: null,
       coverageStart: null,
@@ -202,6 +205,7 @@ it('P4 looks up one day and says what kind of day it is, with the calendar it wa
     outcome: 'succeeded',
     body: {
       calendar: 'cn-legal-holidays',
+      title: '中国法定节假日',
       version: '2026.1',
       coverageStart: '2026-01-01',
       coverageEnd: '2026-12-31',
@@ -297,9 +301,16 @@ it('H1 the health joins the rows: one state word at the row end from the table, 
         {
           ...CALENDARS.calendars[0]!,
           calendar: 'us-federal-holidays',
+          title: '美国联邦假日',
           timezone: 'America/New_York',
         },
-        { ...CALENDARS.calendars[0]!, calendar: 'kr-holidays', timezone: 'Asia/Seoul' },
+        {
+          calendar: 'kr-holidays',
+          timezone: 'Asia/Seoul',
+          version: '2026.1',
+          coverageStart: '2026-01-01',
+          coverageEnd: '2026-12-31',
+        },
       ],
     },
   })
@@ -325,10 +336,11 @@ it('H1 the health joins the rows: one state word at the row end from the table, 
   expect(late.querySelector('.setting-row-hint')?.textContent).toBe(
     'America/New_York · 覆盖到 2026-12-31，还剩 29 天',
   )
-  expect(wordOf(rowOf('kr-holidays'))).toBe('排队中')
+  expect(wordOf(rowOf('Asia/Seoul 的一份日历'))).toBe('排队中')
+  expect(document.querySelector('#calendar-shipped')?.textContent).not.toContain('kr-holidays')
 })
 
-it('H2 the word for a supply or a horizon nobody can grade is the unknown one', async () => {
+it('H2 a supply or a horizon not checked yet has no word: the row stays quiet until a check result exists', async () => {
   const { fake } = await opened()
   await answer(await fake.next('list-calendars'), { outcome: 'succeeded', body: CALENDARS })
   await answer(
@@ -338,11 +350,12 @@ it('H2 the word for a supply or a horizon nobody can grade is the unknown one', 
       { calendar: 'jp-legal-holidays', horizon: 'unknown' },
     ),
   )
-  expect(wordOf(rowOf('中国法定节假日'))).toBe('结果不明')
-  expect(wordOf(rowOf('日本法定节假日'))).toBe('结果不明')
+  expect(wordOf(rowOf('中国法定节假日'))).toBeNull()
+  expect(wordOf(rowOf('日本法定节假日'))).toBeNull()
+  expect(document.querySelector('#calendar-shipped')?.textContent).not.toContain('结果不明')
 })
 
-it('H3 failed sources fold away under their row as facts: each source with its reason, the failures, the domain words', async () => {
+it('H3 failed sources fold away under their row as facts: each source with its reason, then the failures in a row', async () => {
   const { fake } = await opened()
   await answer(await fake.next('list-calendars'), { outcome: 'succeeded', body: CALENDARS })
   await answer(
@@ -389,8 +402,29 @@ it('H3 failed sources fold away under their row as facts: each source with its r
     ['cao-syukujitsu-csv', '连不上来源'],
     ['holiday-api', '没有给出原因'],
     ['连续失败', '2 次'],
-    ['说明', 'Some source observations are unknown'],
   ])
+})
+
+it('H3b one failure in a row is not counted, and the domain words for the machine are not shown', async () => {
+  const { fake } = await opened()
+  await answer(await fake.next('list-calendars'), { outcome: 'succeeded', body: CALENDARS })
+  await answer(
+    await fake.next('read-supply-health'),
+    health({
+      calendar: 'jp-legal-holidays',
+      supply: 'failed',
+      consecutiveFailures: 1,
+      sources: [
+        { source: 'holiday-api', observation: 'failed', reason: null, consecutiveFailures: 1 },
+      ],
+      reasons: ['Some source observations are unknown'],
+    }),
+  )
+  const row = rowOf('日本法定节假日')
+  fireEvent.click(within(row).getByRole('button', { name: '为什么失败' }))
+  const text = within(row).getByLabelText('日本法定节假日的来源').textContent
+  expect(text).not.toContain('连续失败')
+  expect(text).not.toContain('Some source')
 })
 
 it('H4 the list read and the health still out: the rows are drawn with no word, a loading state under them', async () => {

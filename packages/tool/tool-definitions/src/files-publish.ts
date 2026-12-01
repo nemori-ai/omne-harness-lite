@@ -38,13 +38,16 @@ function block(value: unknown): ToolMessageContentBlock {
   return judged.ok
 }
 
+/** A delivery that did not happen: the call fails with this reason. */
+export type PublishRefusal = Readonly<{ refused: string }>
+
 export async function publishFile(
   path: string,
   header: string,
   environment: Pick<FilesAuthorEnvironment, 'files' | 'media'>,
   maxBytes: number,
   command: 'publish' | 'preview' = 'publish',
-): Promise<ToolResult<ToolMessageContentBlock>> {
+): Promise<ToolResult<ToolMessageContentBlock> | PublishRefusal> {
   const content: ToolMessageContentBlock[] = []
   const result = (text: string) => ({
     content: [
@@ -57,11 +60,13 @@ export async function publishFile(
   })
   const name = path.split(/[/\\]/u).at(-1) ?? ''
   if (!name || Array.from(name).some(character => character.charCodeAt(0) < 32))
-    return result(`rejected reason=invalid ${header} the file name is not publishable`)
+    return { refused: `rejected reason=invalid ${header} the file name is not publishable` }
   const read = await environment.files.read({ path, limitBytes: maxBytes + 1 })
-  if (read.kind !== 'done') return result(confirmation(read, () => ''))
+  if (read.kind !== 'done') return { refused: confirmation(read, () => '') }
   if (!read.value.eof || read.value.bytes.byteLength > maxBytes)
-    return result(`rejected reason=over-budget ${header} the file is larger than ${maxBytes} bytes`)
+    return {
+      refused: `rejected reason=over-budget ${header} the file is larger than ${maxBytes} bytes`,
+    }
   const extension = name.slice(name.lastIndexOf('.') + 1).toLowerCase()
   const stored = await environment.media.put({
     mediaType: TYPES[extension] ?? 'application/octet-stream',
@@ -69,11 +74,11 @@ export async function publishFile(
   })
   if ('failure' in stored) {
     const failure = stored.failure
+    const said = `${header} the file was not confirmed stored: ${failure.reason}`
+    if (failure.kind === 'unknown') return result(`unknown ${said}`)
     const status =
-      failure.kind === 'unknown' || failure.kind === 'unavailable'
-        ? failure.kind
-        : `rejected reason=${failure.kind}`
-    return result(`${status} ${header} the file was not confirmed stored: ${failure.reason}`)
+      failure.kind === 'unavailable' ? 'unavailable' : `rejected reason=${failure.kind}`
+    return { refused: `${status} ${said}` }
   }
   const { ref, facts } = stored.ok
   content.push(

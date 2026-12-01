@@ -41,7 +41,7 @@ it('E1 under the name, one status line: nothing while it is connected, else the 
     connection: { state: 'lost', reason: 'the endpoint could not be reached' },
   })
   shownWith(fakeStatus(answered(lost, null)).status)
-  expect(await screen.findByText('连不上：连不上它的地址')).toBeTruthy()
+  expect(await screen.findByText('连不上：它的地址打不开')).toBeTruthy()
   fireEvent.click(within(section()).getByRole('button', { name: '详情' }))
   expect(await screen.findByText('the endpoint could not be reached')).toBeTruthy()
   cleanup()
@@ -54,7 +54,7 @@ it('E1 under the name, one status line: nothing while it is connected, else the 
     connection: { state: 'degraded', reason: 'the actions of the endpoint could not be listed' },
   })
   shownWith(fakeStatus(answered(degraded, null)).status)
-  expect(await screen.findByText('动作取不全：动作清单没取全')).toBeTruthy()
+  expect(await screen.findByText('动作取不全：对方没有列出动作')).toBeTruthy()
 })
 
 it('E8 while the endpoint is read, the status line says so through the loading part', () => {

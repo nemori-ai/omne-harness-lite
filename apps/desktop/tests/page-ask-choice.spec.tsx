@@ -34,13 +34,15 @@ function choice(answers: readonly boolean[]) {
 }
 
 describe('the choice behind the told note that asks whether to switch the page', () => {
-  it('shows the note, who published it, when, and the commit', () => {
+  it('asks when to switch and says what switching now does, who published it and when; not the note the told note already says, nor the commit', () => {
     choice([])
-    expect(screen.getByText('界面有新的一版')).toBeTruthy()
-    expect(screen.getByText('侧栏能放到右边')).toBeTruthy()
+    expect(screen.getByText('什么时候换')).toBeTruthy()
+    expect(screen.getByText('现在换会重新载入界面。')).toBeTruthy()
+    expect(screen.queryByText('界面有新的一版')).toBeNull()
+    expect(screen.queryByText('侧栏能放到右边')).toBeNull()
     expect(screen.getByText('omne release')).toBeTruthy()
     expect(screen.getByText('2026-11-29 12:00')).toBeTruthy()
-    expect(screen.getByText('b016c19dc')).toBeTruthy()
+    expect(screen.queryByText(/b016c19dc/u)).toBeNull()
   })
 
   it.each([
@@ -59,9 +61,7 @@ describe('the choice behind the told note that asks whether to switch the page',
   it('a choice the main process did not take stays open and says so', async () => {
     const run = choice([false])
     fireEvent.click(screen.getByRole('button', { name: '现在换' }))
-    await waitFor(() =>
-      expect(screen.getByRole('status').textContent).toBe('没有交给应用，再试一次'),
-    )
+    await waitFor(() => expect(screen.getByRole('status').textContent).toBe('没有选上，再选一次'))
     expect(run.chosen()).toBe(0)
   })
 })

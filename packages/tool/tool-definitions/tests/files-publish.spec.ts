@@ -64,19 +64,22 @@ describe('Files publish', () => {
     expect(fixture.puts[0]?.mediaType).toBe(mediaType)
   })
 
-  it('does not store partial reads, oversized files, or a refused path', async () => {
-    const fixture = filesFixture({ '/large.txt': '123456' })
+  it('fails the call, with its reason, for partial reads, oversized files, a missing path or a refused store', async () => {
+    const fixture = filesFixture({ '/large.txt': '123456', '/report.exe': 'x' })
     const author = value(createFilesAuthor(filesConstruction({ openMaxBytes: 5 })))
-    for (const path of ['/large.txt', '/missing']) {
-      const result = (await runRaw(
-        author,
-        'publish',
-        { path },
-        fixture.environment,
-      )) as ToolResult<ToolMessageContentBlock>
-      expect(result.content).toHaveLength(1)
-    }
+    const publish = (path: string, environment = fixture.environment) =>
+      runRaw(author, 'publish', { path }, environment)
+    await expect(publish('/large.txt')).rejects.toThrow(
+      'rejected reason=over-budget path=\\"/large.txt\\" the file is larger than 5 bytes',
+    )
+    await expect(publish('/missing')).rejects.toThrow(
+      /rejected request=\\"[^\\]*\\" reason=notFound/,
+    )
     expect(fixture.puts).toHaveLength(0)
+    fixture.stored.answer = () => fail({ kind: 'invalid', reason: 'not a deliverable type' })
+    await expect(publish('/report.exe')).rejects.toThrow(
+      'rejected reason=invalid path=\\"/report.exe\\" the file was not confirmed stored: not a deliverable type',
+    )
     const partial = {
       ...fixture.environment,
       files: {
@@ -95,14 +98,8 @@ describe('Files publish', () => {
         }),
       },
     }
-    const result = (await runRaw(
-      author,
-      'publish',
-      { path: '/partial' },
-      partial,
-    )) as ToolResult<ToolMessageContentBlock>
-    expect(result.content).toHaveLength(1)
-    expect(fixture.puts).toHaveLength(0)
+    await expect(publish('/partial', partial)).rejects.toThrow(/reason=over-budget/)
+    expect(fixture.puts).toHaveLength(1)
   })
 
   it('keeps storage uncertainty explicit and returns no file reference', async () => {

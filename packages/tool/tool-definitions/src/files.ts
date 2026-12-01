@@ -179,23 +179,12 @@ async function publish(
       maxBytes,
       command,
     )
-    return {
-      ...result,
-      content: result.content.map(block =>
-        block.kind === 'text'
-          ? {
-              ...block,
-              text: explainedRefusal(block.text, {
-                command,
-                args,
-                scope: environment.scope,
-                directory,
-              }),
-            }
-          : block,
-      ),
-    }
+    if (!('refused' in result)) return result
+    const said = { command, args, scope: environment.scope, directory }
+    return { refused: explainedRefusal(result.refused, said) }
   })
+  // A delivery that did not happen is a failed call, not a result that reads as one.
+  if ('refused' in value) throw new Error(`${value.refused}${note}`)
   return {
     ...value,
     content: value.content.map(block =>

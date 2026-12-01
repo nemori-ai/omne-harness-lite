@@ -260,12 +260,18 @@ it('D1 picking one opens its record: the name, who made it and how long ago, onl
     outcome: 'succeeded',
     body: {
       upcoming: [
-        NEXT,
-        { ...NEXT, at: instant('2026-12-31T09:00:00Z'), local: '2026-12-31T17:00:00' },
+        { ...NEXT, calendarTitle: '中国法定节假日' },
+        {
+          ...NEXT,
+          calendarTitle: '中国法定节假日',
+          at: instant('2026-12-31T09:00:00Z'),
+          local: '2026-12-31T17:00:00',
+        },
       ],
       complete: false,
     },
   })
+  expect(screen.getByText('工作日按中国法定节假日算。')).toBeTruthy()
   expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('月报提醒')
   const byline = screen.getByRole('heading', { level: 2 }).nextElementSibling
   expect(byline?.textContent).toMatch(/^agent 在一个会话里建的 · \S/)

@@ -83,3 +83,34 @@ describe('the server says the protocol does not have this name (V3)', () => {
     expect(await endOf(reply)).toEqual({ kind: 'uncertain' })
   })
 })
+
+describe('the server is too busy to take the request in (429 with the limit it hit)', () => {
+  const busy: Reply = { status: 429, headers: { 'x-omne-limit': 'in-flight-requests' }, body: '' }
+
+  it('a call is reported as not sent: the server refused it before reading it, so nothing ran', async () => {
+    expect(await callOf(busy)).toEqual({ kind: 'not-sent' })
+  })
+
+  it('an observation ends as not sent', async () => {
+    expect(await endOf(busy)).toEqual({ kind: 'not-sent' })
+  })
+
+  it('the header alone is not the refusal: an answer that carries it is still read as the answer', async () => {
+    const answered: Reply = {
+      status: 200,
+      headers: { 'content-type': 'application/json', 'x-omne-limit': 'in-flight-requests' },
+      body: '{"outcome":"succeeded","body":{}}',
+    }
+    expect(await callOf(answered)).toEqual({
+      kind: 'answered',
+      outcome: 'succeeded',
+      body: { kind: 'object', entries: [] },
+    })
+  })
+
+  it('a 429 that does not name the limit is not that answer: it may come from elsewhere, so it stays uncertain', async () => {
+    const bare: Reply = { status: 429, body: '' }
+    expect(await callOf(bare)).toEqual({ kind: 'uncertain' })
+    expect(await endOf(bare)).toEqual({ kind: 'uncertain' })
+  })
+})

@@ -30,7 +30,17 @@ const cutName = (name: string): string => {
 }
 export type MemberNaming = (path: readonly string[]) => string
 export const memberById: MemberNaming = path => path.join('/')
-export const sessionById: SessionNaming = () => '一个会话'
+const UNNAMED = '一个会话'
+export const sessionById: SessionNaming = () => UNNAMED
+
+export function sessionLines(sessions: readonly string[], say: SessionNaming): readonly string[] {
+  const said = [...new Set(sessions)].map(say)
+  const named = said.filter(line => line !== UNNAMED)
+  const unnamed = said.length - named.length
+  if (unnamed === 0) return named
+  const rest = unnamed === 1 ? UNNAMED : `${unnamed} 个会话`
+  return [...named, named.length === 0 || unnamed === 1 ? rest : `另外 ${rest}`]
+}
 export function sessionsNamed(names: ReadonlyMap<string, string>): SessionNaming {
   return session => {
     const name = names.get(session)
@@ -56,8 +66,36 @@ export function availabilityText(availability: DrbAvailabilityBody): string | nu
   }
 }
 
+const HAN = /[一-鿿]/u
+const REFUSAL_WORDS: Readonly<Record<string, string>> = {
+  'not-found': '找不到这份 DRB：它不在，或已删除。',
+  released: '这份 DRB 已经释放，不能再经它做事。',
+  'already-released': '它已经释放了。',
+  'already-deleted': '它已经删除了。',
+  'impact-changed': '影响变了：重新看过再确认。',
+  'stale-revision': '它刚被别处改过：重新打开再改。',
+  'unknown-member': '这一样成员不在了。',
+  'member-not-found': '这一样成员指向的东西不在了，或你看不到它。',
+  'too-many-members': '成员太多了：分一部分到另一份 DRB。',
+  cycle: '这样放会绕成一个圈：去掉其中一份。',
+  'unknown-kind': '这一类资源这里认不出。',
+  'unknown-operation': '这一样成员做不了这件事。',
+  'invalid-operation': '这一样成员做不了这件事。',
+  unsupported: '这一样成员现在做不了这件事。',
+  'out-of-scope': '超出了这一样成员管的范围。',
+  'refused-by-tool': '被拒绝了。',
+}
+
 export function refusalText(refusal: DrbRefusalBody): string {
-  return `${refusal.reason}。下一步：${refusal.next}`
+  if (HAN.test(refusal.reason))
+    return HAN.test(refusal.next)
+      ? `${refusal.reason}。下一步：${refusal.next}`
+      : `${refusal.reason}。`
+  return REFUSAL_WORDS[refusal.code] ?? '这次没有做成。'
+}
+
+export function unreadText(reason: string): string {
+  return HAN.test(reason) ? `此刻读不到：${reason}` : '此刻读不到，稍后再试。'
 }
 
 /** What a refused read draws: the domain's reason and next step, or that it is not there. */

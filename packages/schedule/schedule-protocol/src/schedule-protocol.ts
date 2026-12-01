@@ -36,11 +36,12 @@ const author = oneOf(
   object({ kind: { rule: literal('system') } }),
 )
 
-/** One upcoming time, and the calendar and version its working days came from. */
+/** One upcoming time, and the calendar and version its working days came from; the calendar's name when it has one. */
 const upcoming = object({
   at: { rule: instant },
   local: { rule: text },
   calendar: { rule: nullable(text) },
+  calendarTitle: { rule: text, optional: true, since: 3 },
   version: { rule: nullable(text) },
 })
 

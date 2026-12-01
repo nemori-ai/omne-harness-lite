@@ -32,7 +32,7 @@ export function CanvasBack(props: CanvasBackProps): JSX.Element {
   return (
     <div className="canvas-view" aria-label="画布" {...canvasView.props}>
       {owner === undefined ? (
-        <InlineNotice tone="neutral">读不懂当前的租户。</InlineNotice>
+        <InlineNotice tone="danger">读不出当前账户，这一页打不开。重新登录再试。</InlineNotice>
       ) : (
         <Canvas key={props.tenant} {...props} owner={owner} />
       )}

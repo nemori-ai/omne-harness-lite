@@ -19,6 +19,15 @@ type Active = {
 }
 type Open = Extract<WebPreviewCommand, { action: 'open' }>
 
+/** Why a page did not load, from Chromium's net error code: what the person can tell apart; the code itself is not theirs. */
+export function loadFailure(code: number): string {
+  if (code === -105) return '找不到这个网址'
+  if (code === -106) return '这台电脑没有连上网络'
+  if ([-7, -102, -109, -118].includes(code)) return '连不上这个网站'
+  if (code <= -200 && code > -300) return '这个网站的证书不可信'
+  return '这个网页没有打开'
+}
+
 export class WebPreviewWindow {
   private scopes = new Map<string, Scope>()
   private active: Active | undefined
@@ -143,7 +152,7 @@ export class WebPreviewWindow {
     })
     view.webContents.on('did-fail-load', (_event, code, _description, _url, mainFrame) => {
       if (mainFrame && code !== -3 && this.active === opened)
-        opened.failure = `这个网页没有打开（错误 ${code}）。可以刷新，或在系统浏览器打开。`
+        opened.failure = `${loadFailure(code)}。可以刷新，或在系统浏览器打开。`
     })
     view.webContents.on('did-start-navigation', () => {
       opened.failure = null
@@ -151,7 +160,7 @@ export class WebPreviewWindow {
       storage.permissionUrl = null
     })
     view.webContents.on('render-process-gone', () => {
-      opened.failure = '网页进程已停止'
+      opened.failure = '这个网页崩溃了。可以刷新，或在系统浏览器打开。'
     })
     this.window.contentView.addChildView(view)
     return opened

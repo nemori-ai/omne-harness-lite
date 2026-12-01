@@ -31,6 +31,12 @@ describe('what a drawing of a tool call is told of the call', () => {
     )
   })
 
+  it('a call the tool answered failed is failed, and its result is the reason', () => {
+    const failed = call({ result: { parts: [words('a', 'invalid reason=x')], outcome: 'failed' } })
+    expect(toolCallState(failed)).toBe('failed')
+    expect(toolResultText(failed)).toBe('invalid reason=x')
+  })
+
   it('the result is its words, one under another; what is not words is left out', () => {
     expect(toolResultText(call())).toBeNull()
     expect(

@@ -43,23 +43,20 @@ export function inConflict(
 }
 
 const NOTE: Readonly<Record<Exclude<KindStanding['kind'], 'declared'>, string>> = {
-  undeclared: '这一类现在没有声明',
+  undeclared: '这类东西现在显示不了',
   unreadable: '现在读不到',
 }
 
-/** The kind's name for people when it is declared; otherwise the name it is declared under. */
-export const kindName = (item: CanvasItemBody, standing: KindStanding): string =>
-  standing.kind === 'declared' ? standing.label : item.reference.kind
+/** The kind's name for people when it is declared; otherwise what it is to the person, never the name it is declared under. */
+export const kindName = (standing: KindStanding): string =>
+  standing.kind === 'declared' ? standing.label : '一样东西'
 
-function Generic({
-  item,
-  standing,
-  note,
-}: Readonly<{ item: CanvasItemBody; standing: KindStanding; note?: string }>) {
+function Generic({ standing, note }: Readonly<{ standing: KindStanding; note?: string }>) {
   return (
     <div className="canvas-generic" data-standing={standing.kind}>
-      <span className="canvas-generic-kind">{kindName(item, standing)}</span>
-      <span className="canvas-generic-ref">{item.reference.ref}</span>
+      {standing.kind === 'declared' ? (
+        <span className="canvas-generic-kind">{kindName(standing)}</span>
+      ) : null}
       {note === undefined ? null : <span className="canvas-generic-note">{note}</span>}
     </div>
   )
@@ -78,11 +75,11 @@ export type ElementProps = Readonly<{
 /** A thing on the sheet: drawn by its kind's drawing while the kind is declared, else generic with why. */
 export function Element({ host, scope, item, standing, frame, round }: ElementProps): ReactNode {
   if (standing.kind !== 'declared')
-    return <Generic item={item} standing={standing} note={NOTE[standing.kind]} />
+    return <Generic standing={standing} note={NOTE[standing.kind]} />
   const generic = (): ReactNode => {
     const owners = inConflict(host, CANVAS_ELEMENT, item.reference.kind, scope)
     const note = owners === undefined ? {} : { note: `这一类有两份画法，互相冲突：${owners}` }
-    return <Generic item={item} standing={standing} {...note} />
+    return <Generic standing={standing} {...note} />
   }
   const subject = { reference: item.reference, frame }
   return (

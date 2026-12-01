@@ -252,7 +252,7 @@ describe('giving a key to an action', () => {
     const command = { id: 'slash-command.x', kind: 'command', keys: [] } as const
     expect(judgeBinding(MAP, command, 'Mod+J')).toEqual({
       ok: false,
-      why: '键只能绑到控制与界面动作上',
+      why: '这一项不能绑键',
     })
     const onPage = action('a.page', 'G', 'page')
     expect(judgeBinding(MAP, onPage, 'J')).toEqual({ ok: true, chord: 'J' })
@@ -267,7 +267,7 @@ describe('giving a key to an action', () => {
     })
     expect(judgeBinding(MAP, action('a.page', 'G', 'page'), 'Mod+.')).toMatchObject({
       ok: false,
-      why: '和 session.stop 撞了',
+      why: '和另一条命令撞了',
     })
     expect(
       judgeBinding(MAP, action('a.page', 'G', 'page'), 'Mod+.', id =>

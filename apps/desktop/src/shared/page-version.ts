@@ -26,41 +26,39 @@ export type PageNotice =
 export type PageVersionAnswer = Readonly<{ version: string; notice: PageNotice | null }>
 
 // The told note at home holds two short lines, about seventeen characters: each sentence fits them whole.
-/** A version installed from the server is named `<name>-<12 of its digest>`; one from the command line `page-<…>`. */
-export function shortName(version: string): string {
-  const [, label, digest] = /^(.+)-([0-9a-f]{12})$/u.exec(version) ?? []
-  if (label === undefined || digest === undefined) return version.slice(0, 6)
-  return label === 'page' ? digest.slice(0, 6) : label
-}
+const files = '文件缺了或被改过'
+const signature = '签名不可信'
+const start = '打开时起不来'
 
-const named = (version: string): string =>
-  version === BUILTIN_PAGE ? '自带版本' : `版本 ${shortName(version)}`
-
+/** What a refusal means to the person; a reason not here is for the log only. */
 const REFUSALS: Readonly<Record<string, string>> = {
-  'manifest-missing': '没有清单',
-  'manifest-invalid': '清单读不成',
-  'signature-missing': '没有签名，没装',
-  'signature-invalid': '签名不对，没装',
-  'digest-mismatch': '文件被改过',
-  'file-missing': '缺文件',
-  'unlisted-file': '多了文件',
-  'load-failed': '试起时没加载',
-  'renderer-gone': '试起时倒下了',
-  'not-mounted': '试起时没显示',
+  'manifest-missing': files,
+  'manifest-invalid': files,
+  'digest-mismatch': files,
+  'file-missing': files,
+  'unlisted-file': files,
+  'signature-missing': signature,
+  'signature-invalid': signature,
+  'load-failed': start,
+  'renderer-gone': start,
+  'not-mounted': start,
 }
 
 export type PageNoticeText = Readonly<{ title: string; body?: string; tone: 'info' | 'attention' }>
 
-/** What the person reads: what happened to the page and which version is in use now. The log has the rest. */
+/** What the person reads: what happened to the interface and what is in use now. Versions and reasons in full are in the log. */
 export function pageNoticeText(notice: PageNotice): PageNoticeText {
-  const why = (reason: string): string => REFUSALS[reason] ?? reason
-  if (notice.kind === 'switched') return { tone: 'info', title: `页面已换到${named(notice.to)}` }
-  if (notice.kind === 'fell' || notice.kind === 'back') {
-    const title = `页面${notice.kind === 'fell' ? '退回' : '回到'}${named(notice.to)}`
-    return { tone: 'attention', title, body: `停掉 ${shortName(notice.from)}` }
+  const why = (reason: string): { body?: string } => {
+    const said = REFUSALS[reason]
+    return said === undefined ? {} : { body: said }
   }
+  if (notice.kind === 'switched') return { tone: 'info', title: '界面换成了新的一版' }
+  if (notice.kind === 'fell')
+    return { tone: 'attention', title: '新的一版界面起不来', body: '已退回上一版' }
+  if (notice.kind === 'back')
+    return { tone: 'attention', title: '回到了上一版', body: '刚才那一版不会再换上' }
   if (notice.kind === 'ask') return { tone: 'info', title: '界面有新的一版', body: notice.note }
   if (notice.kind === 'unusable')
-    return { tone: 'attention', title: '页面这次用自带版本', body: why(notice.reason) }
-  return { tone: 'attention', title: '新版页面没换上', body: why(notice.reason) }
+    return { tone: 'attention', title: '这次用自带的界面', ...why(notice.reason) }
+  return { tone: 'attention', title: '新的一版没装上', ...why(notice.reason) }
 }

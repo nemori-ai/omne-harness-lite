@@ -1,7 +1,7 @@
 import { FILE_SUFFIXES, IMAGE_SUFFIXES, insidePackage } from '@omne-harness/plugin-protocol'
 import { pluginProtocol } from '@omne-harness/plugin-protocol'
 import type { TenantId } from '@omne-harness/public-contract'
-import { createClient, type Transport } from '@omne-harness/sdk/core'
+import { createClient, type ReadRetry, type Transport } from '@omne-harness/sdk/core'
 import { PLUGIN_FILES } from '../shared/plugin-path.ts'
 
 /** `shut` is true for a file that could run as a page of its own: its answer carries a policy that lets nothing in it run. */
@@ -71,13 +71,14 @@ export async function* partsOf(
   }
 }
 
-/** Opens one file of a plugin through `plugin/v1`, over a transport that carries the login. Whether it is there is known from its first part. */
+/** Opens one file of a plugin through `plugin/v1`, over a transport that carries the login. Whether it is there is known from its first part; a part the server cannot give now is asked for again by `readRetry`. */
 export async function openPluginFile(
   transport: Transport,
   tenant: TenantId,
   at: PluginFileAt,
+  readRetry: ReadRetry,
 ): Promise<PluginFileAnswer> {
-  const client = createClient(pluginProtocol, transport)
+  const client = createClient(pluginProtocol, transport, { readRetry })
   const { name, version, path } = at
   const ask = (offset: number) =>
     client['read-file']({ tenant, name, version, path, offset, limit: PART_BYTES })

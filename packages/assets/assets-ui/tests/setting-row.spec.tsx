@@ -252,27 +252,54 @@ it('R7 a text written puts the saved mark on the line under 设置, which is qui
   expect(row('时区').querySelector('[data-inline-notice]')).toBeNull()
 })
 
-it('R8 a switch shows the value in effect; flipped, 设置 writes it', async () => {
-  const fake = await opened([
-    ordinary('strict', '严格模式', 'boolean', {
-      default: { kind: 'set', value: { kind: 'boolean', value: true } },
-      effective: {
-        value: { kind: 'set', value: { kind: 'boolean', value: true } },
-        source: 'default',
-      },
-    }),
-  ])
+const strictOn = () =>
+  ordinary('strict', '严格模式', 'boolean', {
+    default: { kind: 'set', value: { kind: 'boolean', value: true } },
+    effective: {
+      value: { kind: 'set', value: { kind: 'boolean', value: true } },
+      source: 'default',
+    },
+  })
+
+it('R8 a switch shows the value in effect and writes when flipped, as a plugin’s does; there is no 设置', async () => {
+  const fake = await opened([strictOn()])
   const strict = within(row('严格模式'))
   expect(strict.getByRole('switch').getAttribute('aria-checked')).toBe('true')
   expect(row('严格模式').querySelector('.assets-setting-switch')?.textContent).toBe('开')
-  const set = strict.getByRole('button', { name: '设置' }) as HTMLButtonElement
-  expect(set.disabled).toBe(true)
+  expect(strict.queryByRole('button', { name: '设置' })).toBeNull()
   fireEvent.click(strict.getByRole('switch'))
-  fireEvent.click(set)
   const write = await fake.next('set-setting')
   expect(write.body).toMatchObject({
     value: { kind: 'ordinary', value: { kind: 'boolean', value: false } },
   })
+})
+
+it('R8b while the flip is out the switch shows the side sent and takes no other flip; refused, it goes back and says why', async () => {
+  const fake = await opened([strictOn()])
+  const toggle = () => within(row('严格模式')).getByRole('switch')
+  fireEvent.click(toggle())
+  await settle()
+  expect([toggle().getAttribute('aria-checked'), toggle().getAttribute('aria-busy')]).toEqual([
+    'false',
+    'true',
+  ])
+  fireEvent.click(toggle())
+  await settle()
+  expect(writes(fake)).toHaveLength(1)
+  await answer(fake, 'set-setting', { outcome: 'not-writable', body: { reason: 'out-of-bound' } })
+  expect(toggle().getAttribute('aria-checked')).toBe('true')
+  expect(within(row('严格模式')).getByRole('alert').textContent).toContain(
+    '这一档越过了上层允许的范围',
+  )
+})
+
+it('R8c a flip whose result is unknown stays on the side sent, with 再确认一次 under the row', async () => {
+  const fake = await opened([strictOn()])
+  fireEvent.click(within(row('严格模式')).getByRole('switch'))
+  await answer(fake, 'set-setting', { outcome: 'unknown' })
+  await answer(fake, 'set-setting', { outcome: 'uncertain' })
+  expect(within(row('严格模式')).getByRole('switch').getAttribute('aria-checked')).toBe('false')
+  expect(within(row('严格模式')).getByRole('button', { name: '再确认一次' })).toBeTruthy()
 })
 
 it('R9 the result is unknown: the control stays on the pick sent and the line under the row is neutral', async () => {

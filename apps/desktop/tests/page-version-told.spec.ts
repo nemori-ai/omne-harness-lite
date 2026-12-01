@@ -44,8 +44,8 @@ describe('页面把版本的事告诉人', () => {
     expect(run.said()?.toast).toEqual({
       id: 'page-version',
       tone: 'attention',
-      title: '页面退回自带版本',
-      body: '停掉 page-2',
+      title: '新的一版界面起不来',
+      body: '已退回上一版',
     })
     expect(run.calls).toEqual(['GET /device/page-version', 'POST /device/page-version/told'])
   })
@@ -62,7 +62,7 @@ describe('页面把版本的事告诉人', () => {
   it('没登录：写在登录入口的那一行', async () => {
     const run = page({ kind: 'switched', to: 'page-4a5b6c7d8e9f' }, { signedIn: false })
     expect(await run.result).toBe('told')
-    expect(run.gate).toEqual(['页面已换到版本 4a5b6c'])
+    expect(run.gate).toEqual(['界面换成了新的一版'])
   })
 
   it('没有要说的，或答的不是这个地址该答的：什么都不写', async () => {
@@ -80,7 +80,7 @@ describe('页面把版本的事告诉人', () => {
     expect(await browser).toBe('nothing')
   })
 
-  it('每一种要说的事各有一句，短到告知笺的两行写得下：出了什么事，现在用的是哪一版', () => {
+  it('每一种要说的事各有一句，短到告知笺的两行写得下：出了什么事，现在用的是哪一版；不写版本的摘要，不认得的原因只进日志', () => {
     const texts = (
       [
         { kind: 'switched', to: 'page-4a5b6c7d8e9f' },
@@ -91,20 +91,22 @@ describe('页面把版本的事告诉人', () => {
         { kind: 'refused', reason: 'signature-invalid' },
         { kind: 'back', from: '0.3.0-4a5b6c7d8e9f', to: '0.2.0-0a1b2c3d4e5f' },
         { kind: 'switched', to: '0.2.0-0a1b2c3d4e5f' },
+        { kind: 'refused', reason: 'ENOENT: no such file, open /tmp/page/manifest.json' },
       ] as const
     ).map(notice => {
       const { title, body } = pageNoticeText(notice)
       return body === undefined ? title : `${title}：${body}`
     })
     expect(texts).toEqual([
-      '页面已换到版本 4a5b6c',
-      '页面退回版本 0a1b2c：停掉 4a5b6c',
-      '页面退回自带版本：停掉 4a5b6c',
-      '页面这次用自带版本：文件被改过',
-      '新版页面没换上：试起时没显示',
-      '新版页面没换上：签名不对，没装',
-      '页面回到版本 0.2.0：停掉 0.3.0',
-      '页面已换到版本 0.2.0',
+      '界面换成了新的一版',
+      '新的一版界面起不来：已退回上一版',
+      '新的一版界面起不来：已退回上一版',
+      '这次用自带的界面：文件缺了或被改过',
+      '新的一版没装上：打开时起不来',
+      '新的一版没装上：签名不可信',
+      '回到了上一版：刚才那一版不会再换上',
+      '界面换成了新的一版',
+      '新的一版没装上',
     ])
     // Two lines of the note at home are about seventeen full-width characters; a Latin one takes half of one.
     const wide = (text: string): number =>

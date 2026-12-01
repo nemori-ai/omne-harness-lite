@@ -106,3 +106,14 @@ describe('Escape lets go of what is selected', () => {
     expect(page('b').dataset['selected']).toBeUndefined()
   })
 })
+
+describe('a tenant the shell gives that cannot be read', () => {
+  it('says the account cannot be read and how to go on, and reads no canvas', async () => {
+    const world = await opening(undefined, 'not a tenant')
+    await settle()
+    const notice = screen.getByRole('alert')
+    expect(notice.textContent).toBe('读不出当前账户，这一页打不开。重新登录再试。')
+    expect(notice.dataset['tone']).toBe('danger')
+    expect(world.fake.calls).toEqual([])
+  })
+})

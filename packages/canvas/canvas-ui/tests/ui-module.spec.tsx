@@ -101,7 +101,7 @@ it('an empty canvas is drawn as a sheet as wide and high as the server says, on 
   ;(await fake.next('look')).answer({ outcome: 'succeeded', body: EMPTY })
   ;(await fake.next('kinds')).answer({ outcome: 'succeeded', body: { kinds: [] } })
   await settle()
-  const paper = screen.getByRole('region', { name: '纸，宽 1600，高 900' })
+  const paper = screen.getByRole('region', { name: '纸' })
   const sheet = paper.querySelector<HTMLElement>('.omne-paper-sheet')
   expect(sheet?.style.getPropertyValue('--omne-paper-width')).toBe('1600')
   expect(sheet?.style.getPropertyValue('--omne-paper-height')).toBe('900')
@@ -120,7 +120,7 @@ it('a canvas that cannot be read now says so and is not drawn as an empty sheet;
   fireEvent.click(screen.getByRole('button', { name: '重试' }))
   ;(await fake.next('look')).answer({ outcome: 'succeeded', body: EMPTY })
   await settle()
-  expect(screen.getByRole('region', { name: '纸，宽 1600，高 900' })).toBeTruthy()
+  expect(screen.getByRole('region', { name: '纸' })).toBeTruthy()
 })
 
 it('a read that never arrives is not readable now either, and a refusal says it is refused', async () => {
