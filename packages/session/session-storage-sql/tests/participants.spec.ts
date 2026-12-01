@@ -159,7 +159,9 @@ describe('the ./participants entry', () => {
       './codec.ts',
       './work-cache.ts',
       './session-reply.ts',
+      './execution-record-codec.ts',
     ])
+    expect(valuesOf('execution-record-codec.ts')).toEqual(['./session-reply.ts'])
   })
 
   it('re-exports the one landing, which takes values only from the reply reader and the work cache', () => {

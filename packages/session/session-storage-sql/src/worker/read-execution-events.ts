@@ -1,27 +1,7 @@
-import type { JsonValue } from '@omne-harness/sql-contract'
 import { isCount } from '../codec.ts'
-import { FACT_COLUMNS, factOutput, factRows, sessionHead } from './fact-rows.ts'
-import { big, handler, oneRow, PAGE_ROWS, scopeOf, text, type Row } from './support.ts'
-
-const parse = (cell: Row[string] | undefined): JsonValue =>
-  cell === null || cell === undefined ? null : (JSON.parse(text(cell)) as JsonValue)
-
-function eventOutput(row: Row): JsonValue {
-  const fact = factOutput(row)
-  const event = (fact.event ?? {}) as Readonly<Record<string, JsonValue>>
-  return {
-    sequence: fact.sequence,
-    published: String(big(row['pub'])),
-    ord: fact.ord,
-    kind: fact.kind,
-    kinds: fact.kinds,
-    source: event['source'] ?? null,
-    consequences: event['consequences'] ?? null,
-    control: event['control'] ?? null,
-    batch: event['batch'] ?? null,
-    body: fact.body,
-  }
-}
+import { eventOutput, headOf } from './execution-events.ts'
+import { FACT_COLUMNS, factRows, sessionHead } from './fact-rows.ts'
+import { big, handler, oneRow, PAGE_ROWS, scopeOf } from './support.ts'
 
 export default handler('execution-record.events', (input, port) => {
   const scope = scopeOf(input)
@@ -50,10 +30,7 @@ export default handler('execution-record.events', (input, port) => {
   const page = rows.slice(0, PAGE_ROWS)
   return {
     kind: 'events',
-    revision: text(head['revision']),
-    receipt: parse(head['receipt']),
-    emittedThrough: text(head['emitted_through']),
-    ended: parse(head['ended']),
+    ...headOf(head),
     events: page.map(eventOutput),
     next: rows.length > PAGE_ROWS ? String(big(page.at(-1)!['eseq'])) : null,
   }

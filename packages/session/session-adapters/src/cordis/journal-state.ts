@@ -5,8 +5,9 @@ import type {
   SessionId,
   SessionLogConsequence,
 } from '@omne-harness/session-contract'
+import { publishedCountsOf } from '@omne-harness/session-storage-sql/participants'
 import type { DomainRef, SqlStorage, TenantDomainLookup } from '@omne-harness/sql-contract'
-import { readEvents, readerOf, type Reader } from './journal-read.ts'
+import { readEvents, readerOf, type EventsRead, type Reader } from './journal-read.ts'
 
 export type InterpretableEvent = Readonly<{
   sequence: string
@@ -77,12 +78,20 @@ export async function readExecutionInterpretation(
 ): Promise<InterpretationRead> {
   const resolved = await resolvedOf(options, target.tenant)
   if ('kind' in resolved) return resolved
-  const read = await readEvents(
-    resolved.read,
-    { tenant: resolved.tenant, session: target.session },
+  const kept = publishedCountsOf(options.storage).events(
+    JSON.stringify([resolved.tenant, target.session]),
     target.execution,
-    target.after,
+    BigInt(target.after),
   )
+  const read: EventsRead =
+    kept === null
+      ? await readEvents(
+          resolved.read,
+          { tenant: resolved.tenant, session: target.session },
+          target.execution,
+          target.after,
+        )
+      : { kind: 'read', ...kept }
   if (read.kind === 'absent') return { kind: 'read', execution: null }
   if (read.kind === 'unavailable') return read
   return {

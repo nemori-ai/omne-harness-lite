@@ -56,11 +56,18 @@ async function interpreted(
   const base = s.storage
   s.storage = {
     ...base,
-    commit: request => {
+    commit: async request => {
       for (const command of request.commands)
         if (command.participant === 'execution-record')
           bytes.written.push(JSON.stringify(command.facts).length)
-      return base.commit(request)
+      const result = await base.commit(request)
+      if (!heads.undecided || result.kind !== 'committed') return result
+      const responses = result.responses.map(entry =>
+        entry.reply.kind === 'participated'
+          ? { ...entry, reply: { kind: 'participated' as const, response: entry.reply.response } }
+          : entry,
+      )
+      return { ...result, responses: responses as unknown as typeof result.responses }
     },
     read: async (request, readOptions) => {
       const result = await base.read(request, readOptions)

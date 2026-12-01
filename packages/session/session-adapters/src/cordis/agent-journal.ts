@@ -1258,7 +1258,7 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
     const { dropped } = foldFull(book.full, execution, prepared, pub)
     const released = settleBlocks(book.refs, prepared, book, job.execution)
     book.published = pub
-    counts.confirm(book.key, pub)
+    counts.confirm(book.key, pub, entry?.reply.carried)
     job.copy.cell.mutate(() => {
       const root = job.copy.cell.state()
       root.agent.view = book.view
