@@ -568,6 +568,27 @@ type Context = Readonly<{
   upto?: bigint
 }>
 
+export const FACTS_AFTER = `SELECT eseq AS sequence, event, kinds FROM er_fact
+  WHERE tenant = ? AND execution = ? AND session = ? AND eseq > ? ORDER BY eseq LIMIT ?`
+export const FACT_AT = `SELECT eseq AS sequence, event, kinds FROM er_fact
+  WHERE tenant = ? AND execution = ? AND session = ? AND eseq = ? LIMIT ?`
+
+/**
+ * The facts of an execution past what was read, and the focused one when it lies before. Two reads by the event
+ * index: as one `eseq > ? OR eseq = ?`, a store without statistics walked every fact of the session.
+ */
+export function factsAfter(
+  read: Reader,
+  execution: readonly [string, string, string],
+  at: Readonly<{ after: bigint; focused: bigint }>,
+): Row[] {
+  const before = at.focused >= 0n && at.focused <= at.after
+  return [
+    ...(before ? read(FACT_AT, [...execution, at.focused]) : []),
+    ...read(FACTS_AFTER, [...execution, at.after]),
+  ]
+}
+
 function focusedSequence(context: Context, execution: string): bigint {
   const event = context.focus.event
   return event !== null && event.execution === execution ? BigInt(event.sequence) : -1n
@@ -595,18 +616,10 @@ function boundaryOf(
   const ended = endedOf(row['ended'])
   if (ended === 'malformed') return null
   const readThrough = executionReadThrough(snapshot as WorkSnapshot, start.run, execution) ?? '0'
-  const events = read(
-    `SELECT eseq AS sequence, event, kinds FROM er_fact
-      WHERE tenant = ? AND execution = ? AND session = ? AND (eseq > ? OR eseq = ?)
-      ORDER BY eseq LIMIT ?`,
-    [
-      scope.tenant,
-      execution,
-      scope.session,
-      BigInt(readThrough),
-      focusedSequence(context, execution),
-    ],
-  ).map(row => ({ ...row, event: packed(row['event']) }))
+  const events = factsAfter(read, [scope.tenant, execution, scope.session], {
+    after: BigInt(readThrough),
+    focused: focusedSequence(context, execution),
+  }).map(row => ({ ...row, event: packed(row['event']) }))
   const facts = factsOf(events)
   if (facts === null) return null
   const interpreted =
