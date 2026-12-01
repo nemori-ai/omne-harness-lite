@@ -291,6 +291,27 @@ describe('the outbox handed to Notification', () => {
     expect(memberEvent(TENANT, life as never, { title: 'M', by: null }).alsoAbout).toEqual([])
   })
 
+  it('names a session by the first eight characters of its id in the title, and by all of it in the body', () => {
+    const consumer = 'a'.repeat(56) + '0123abcd'
+    const by = { kind: 'agent', consumer, principal: 'p' } as const
+    const item = {
+      id: 'operation:drb_00000001:3',
+      kind: 'operation',
+      drb: 'drb_00000001' as DrbId,
+      seq: 3,
+      by,
+      member: ['m1'],
+      operation: 'write',
+      call: null,
+      at: '2026-12-01T09:00:00.000Z',
+    } as const
+    const event = operationEvent(TENANT, item as never, { title: 'Leaf', path: 'drafts' })
+    expect([event.title, event.body.startsWith(`发起者：agent（会话 ${consumer}）`)]).toEqual([
+      'Leaf：agent（会话 aaaaaaaa…）在「drafts」做了 write',
+      true,
+    ])
+  })
+
   it('runs one drain at a time per tenant, and one more after it when a commit comes during it', async () => {
     const runs: string[] = []
     let release: () => void = () => {}

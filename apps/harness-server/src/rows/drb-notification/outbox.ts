@@ -14,7 +14,9 @@ import {
 import { sendAsSource, sourceRequest, type SourceEvent } from '../notification/source-send.ts'
 import { DRB_MEMBER, DRB_OPERATION, DRB_RELEASED, DRB_SOURCE } from './source.ts'
 
-const whoOf = (by: Actor) => (by.kind === 'person' ? '人' : `agent（会话 ${by.consumer}）`)
+const shortOf = (ref: string) => (ref.length > 12 ? `${ref.slice(0, 8)}…` : ref)
+const whoOf = (by: Actor, short = false) =>
+  by.kind === 'person' ? '人' : `agent（会话 ${short ? shortOf(by.consumer) : by.consumer}）`
 const verbOf = (how: 'released' | 'deleted') => (how === 'released' ? '已释放' : '已删除')
 const locatorOf = (drb: DrbId) => ({ kind: 'drb', ref: drb })
 export const ABOUT_LIMIT = 16
@@ -91,7 +93,7 @@ export function operationEvent(
     type: DRB_OPERATION,
     subject: item.drb,
     alsoAbout,
-    title: `${named.title}：${who}在「${named.path}」做了 ${item.operation}`,
+    title: `${named.title}：${whoOf(item.by, true)}在「${named.path}」做了 ${item.operation}`,
     body: `发起者：${who}；成员：${named.path}（${item.member.join('/')}）；操作：${item.operation}；${call}${more === '' ? '' : `。${more}`}`,
     locator: locatorOf(item.drb),
   }
