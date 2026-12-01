@@ -91,6 +91,21 @@
       "config": {}
     },
     {
+      "id": "goal-notification",
+      "plugin": "stubPlugin",
+      "config": {}
+    },
+    {
+      "id": "dispatch-notification",
+      "plugin": "stubPlugin",
+      "config": {}
+    },
+    {
+      "id": "canvas-notification",
+      "plugin": "stubPlugin",
+      "config": {}
+    },
+    {
       "id": "media-storage-sql",
       "plugin": "stubPlugin",
       "config": {}

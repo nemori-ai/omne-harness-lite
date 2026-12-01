@@ -1,7 +1,12 @@
 import { z } from 'zod'
 import { scopeOfLayer } from '@omne-harness/assets'
 import { canvasAppKind, tenantIdSchema, type TenantId } from '@omne-harness/canvas-contract'
-import { canvasChangesKey, canvasKey, putKind } from '@omne-harness/canvas-cordis-contract/cordis'
+import {
+  canvasChangesKey,
+  canvasKey,
+  canvasPileEventsKey,
+  putKind,
+} from '@omne-harness/canvas-cordis-contract/cordis'
 import { canvasPersistenceParticipant, canvasPolicySchema } from '@omne-harness/canvas-local'
 import { createCanvasLocalPlugin } from '@omne-harness/canvas-local/cordis'
 import { dynamisKey } from '@omne-harness/dynamis-cordis/cordis'
@@ -41,7 +46,7 @@ export const canvasRow = defineRow({
   implementation: 'real',
   swap: 'rerun',
   manifest: {
-    provides: [canvasKey, canvasChangesKey],
+    provides: [canvasKey, canvasChangesKey, canvasPileEventsKey],
     injects: [storageKey, dynamisKey, tenantDomainLookupKey],
     sameProviderGroup: null,
   },

@@ -279,6 +279,21 @@
       "config": {}
     },
     {
+      "id": "goal-notification",
+      "plugin": "goalNotificationRow",
+      "config": {}
+    },
+    {
+      "id": "dispatch-notification",
+      "plugin": "dispatchNotificationRow",
+      "config": {}
+    },
+    {
+      "id": "canvas-notification",
+      "plugin": "canvasNotificationRow",
+      "config": {}
+    },
+    {
       "id": "media-storage-sql",
       "plugin": "mediaStorageSqlRow",
       "config": {}

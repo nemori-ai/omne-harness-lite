@@ -14,7 +14,6 @@ import {
 } from '@omne-harness/notification-cordis-contract/cordis'
 import { describe, expect, it } from 'vitest'
 import { defineRow } from '../../../src/row.ts'
-import { canvasNotificationRow } from '../../../src/rows/canvas-notification/index.ts'
 import { savedLoginProof, savedTenant } from '../../r9/support.ts'
 import {
   onReleaseTreeRuns,
@@ -48,13 +47,6 @@ const PROBE_KIND: AddedRow = {
       },
     },
   }),
-}
-
-const CANVAS_NOTIFICATION: AddedRow = {
-  id: 'canvas-notification',
-  plugin: 'canvasNotificationRow',
-  config: {},
-  definition: canvasNotificationRow,
 }
 
 /** One call of canvas/v1 as the owner; its outcome must be succeeded. */
@@ -139,7 +131,7 @@ async function walk(tree: ReleaseTree) {
 
 const options = {
   script: toolCallsThenText(() => []),
-  addedRows: [PROBE_KIND, CANVAS_NOTIFICATION],
+  addedRows: [PROBE_KIND],
 }
 const changed = (title: string, body: string) => ({
   type: 'changed',

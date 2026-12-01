@@ -63,6 +63,21 @@ const TABLE: Readonly<Record<string, Entry>> = {
     injects: [],
     phase: 'composition',
   },
+  'goal-notification': {
+    provides: [],
+    injects: [],
+    phase: 'composition',
+  },
+  'dispatch-notification': {
+    provides: [],
+    injects: [],
+    phase: 'composition',
+  },
+  'canvas-notification': {
+    provides: [],
+    injects: [],
+    phase: 'composition',
+  },
   dispatch: {
     provides: ['dispatching', 'dispatchReconciling'],
     injects: [
@@ -132,7 +147,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
   'system-extensions': { provides: ['harnessSystemExtensions'], injects: ['dynamis'] },
   'goal-check': { provides: [], injects: ['harnessSystemExtensions'] },
   canvas: {
-    provides: ['canvas', 'canvasChanges'],
+    provides: ['canvas', 'canvasChanges', 'canvasPileEvents'],
     injects: ['storage', 'dynamis', 'tenantDomainLookup'],
     phase: 'composition',
   },

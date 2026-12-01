@@ -6,25 +6,16 @@ import { tenantCodec } from '@omne-harness/legal-identity'
 import { tenantIdSchema as notificationTenant } from '@omne-harness/notification-contract'
 import { notificationInboxKey } from '@omne-harness/notification-cordis-contract/cordis'
 import { describe, expect, it } from 'vitest'
-import { dispatchNotificationRow } from '../../../src/rows/dispatch-notification/index.ts'
 import { toolRuntimeHolder } from '../../../src/rows/tool-runtime/holder.ts'
 import {
   historyOf,
   onReleaseTree,
   pollUntil,
   toolCallsThenText,
-  type AddedRow,
   type ReleaseTree,
 } from '../../support/release-tree.ts'
 
 const PERSON = { kind: 'person' } as const
-const ROW: AddedRow = {
-  id: 'dispatch-notification',
-  plugin: 'dispatchNotification',
-  config: {},
-  definition: dispatchNotificationRow,
-}
-
 /** What the owner's inbox holds from dispatch.reports, by type. */
 async function inbox(tree: ReleaseTree) {
   const tenant = tenantCodec.encode(tree.registrar().tenant)
@@ -66,7 +57,7 @@ describe('dispatch as a source of notification, on the release tree', () => {
     { tags: ['slow'], timeout: 300_000 },
     async () => {
       await onReleaseTree(
-        { script: toolCallsThenText(() => []), permission: 'bypass-permissions', addedRows: [ROW] },
+        { script: toolCallsThenText(() => []), permission: 'bypass-permissions' },
         async tree => {
           const { tenant } = tree.registrar()
           const parent = await tree.startSession('Say hello.')

@@ -7,7 +7,6 @@ import { tenantIdSchema } from '@omne-harness/notification-contract'
 import { notificationInboxKey } from '@omne-harness/notification-cordis-contract/cordis'
 import { goalReconcilingKey } from '@omne-harness/goal-cordis-contract/cordis'
 import { describe, expect, it } from 'vitest'
-import { goalNotificationRow } from '../../../src/rows/goal-notification/index.ts'
 import { settledSession } from '../../governance/tenant-settings-support.ts'
 import { savedTenant } from '../../r9/support.ts'
 import { sessionRef, tenantOf } from '../../support/protocol-clients.ts'
@@ -15,20 +14,12 @@ import {
   onReleaseTree,
   pollUntil,
   toolCallsThenText,
-  type AddedRow,
   type ReleaseTree,
 } from '../../support/release-tree.ts'
 import { DRAFT } from '../goal/journey.ts'
 import { treeOf } from '../media-intake/support.ts'
 
 const PERSON = { kind: 'person' } as const
-const ROW: AddedRow = {
-  id: 'goal-notification',
-  plugin: 'goalNotification',
-  config: {},
-  definition: goalNotificationRow,
-}
-
 /** The owing column of every kept goal: the debt is cleared once the closure was taken. */
 function owing(storageRoot: string): unknown[] {
   const domains = join(storageRoot, 'domains')
@@ -90,7 +81,7 @@ describe('goals as a source of notification, on the release tree', () => {
     { tags: ['slow'], timeout: 300_000 },
     async () => {
       const exitCode = await onReleaseTree(
-        { script: toolCallsThenText(() => []), addedRows: [ROW], permission: 'bypass-permissions' },
+        { script: toolCallsThenText(() => []), permission: 'bypass-permissions' },
         async tree => {
           const { goal } = tree.clients
           const text = savedTenant(tree.home)
