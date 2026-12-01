@@ -13,6 +13,7 @@ import {
   pluginBodyContract,
   pluginCategoryDisplay,
   pluginPluginsPoint,
+  skinBodyContract,
 } from '@omne-harness/plugin-host-local'
 
 const encoder = new TextEncoder()
@@ -349,5 +350,70 @@ describe('judging a body', () => {
     const body = await bodyOf()
     expect(contract.deriveDeclarations(body)).toEqual({ entries: [] })
     expect(contract.references(body)).toEqual([])
+  })
+})
+
+describe('the settings of a plugin', () => {
+  const TOKEN = { name: 'token', title: 'API token', header: 'authorization', format: 'Bearer {}' }
+  const KEY = { name: 'key', title: 'Key of the feed', header: 'x-api-key', format: '{}' }
+  async function settingsOf(outbound: unknown) {
+    const { contract } = world()
+    const text = JSON.stringify({
+      schema: 1,
+      name: 'feeds',
+      summary: 'Reads feeds.',
+      server: { members: [], ...(outbound !== undefined && { outbound }) },
+    })
+    const answer = await contract.layout!.inspect(packageOf({ 'plugin.json': text }))
+    if (!('ok' in answer)) throw new Error(JSON.stringify(answer))
+    return contract.settings?.(answer.ok)
+  }
+  const item = (id: string, title: string, header: string) => ({
+    id,
+    groupId: 'credentials',
+    category: 'placement-identity',
+    presentation: {
+      title,
+      description: `这份 plugin 向外发请求时带的凭据，放进请求头 ${header}。`,
+      impact: '下一次请求带上新值；没有设时带这份凭据的请求被拒。',
+      clear: '这一层不再提供这份凭据。',
+      adoption: 'next-read',
+    },
+    valueSchema: { type: 'string', minLength: 1 },
+    default: { kind: 'absent' },
+    merge: 'override',
+    sensitivity: 'secret',
+  })
+
+  it('are one secret item for each credential the manifest declares to reach out with', async () => {
+    const content = {
+      providerId: 'plugin.outbound',
+      definitionId: 'feeds',
+      groups: [
+        {
+          id: 'credentials',
+          parentId: null,
+          title: '凭据',
+          description: 'plugin feeds 向外发请求时由宿主放进请求头的凭据。',
+          order: 0,
+        },
+      ],
+      items: [
+        item('token', 'API token', 'authorization'),
+        item('key', 'Key of the feed', 'x-api-key'),
+      ],
+    }
+    const version = digestBytes(encoder.encode(JSON.stringify(content)))
+    expect(await settingsOf({ hosts: ['x.io'], credentials: [TOKEN, KEY] })).toEqual({
+      ...content,
+      version,
+    })
+  })
+
+  it('are none without a credential, and a skin declares none', async () => {
+    expect(await settingsOf(undefined)).toBeNull()
+    expect(await settingsOf({ hosts: ['x.io'] })).toBeNull()
+    expect(await settingsOf({ hosts: ['x.io'], credentials: [] })).toBeNull()
+    expect(skinBodyContract(createCategoryPoint()).settings).toBeUndefined()
   })
 })
