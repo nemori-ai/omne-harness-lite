@@ -196,6 +196,18 @@ it("lists an endpoint a plugin put, and adopts it with the plugin's settings for
   ])
 })
 
+it('a tenant that never registered assets holds no endpoint: only what its plugins put, and no held one is asked of; assets that cannot be had are not known', async () => {
+  const none = { ...placedFacts(), assets: async () => 'none' as const }
+  expect(await heldEndpointRefs(none, home)).toEqual(succeed([placedRef]))
+  const adoption = createEndpointAdoption({ ...none, placed: async () => succeed([]) })
+  expect(await adoption.endpoints({ principal: null, tenant: home }, null)).toEqual(succeed([]))
+  expect(await adoption.endpoint({ principal: null, tenant: home }, ref)).toEqual(
+    succeed('not-adopted'),
+  )
+  const away = { ...placedFacts(), assets: async () => undefined }
+  expect(await heldEndpointRefs(away, home)).toEqual(fail('unknown'))
+})
+
 it("binds the grant of a plugin's OAuth endpoint to the plugin and the key; a static one says why it cannot connect", async () => {
   const asker = { principal: null, tenant: home }
   const oauth = await createEndpointAdoption(placedFacts({}, 'oauth')).endpoint(asker, placedRef)

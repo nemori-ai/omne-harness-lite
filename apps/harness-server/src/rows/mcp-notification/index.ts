@@ -70,7 +70,10 @@ function troublesBlock(adapter: () => McpNotificationAdapter | undefined): Stati
     declaration: descriptor,
     supply: async ({ tenant }) => {
       const text = textOf(tenant as TenantId)
-      const value = text === null ? null : (adapter()?.troubles(text) ?? null)
+      const made = adapter()
+      if (text === null || made === undefined) return { kind: 'unknown' } as const
+      if (made.troubles(text) === null) await made.look(text, 'start')
+      const value = made.troubles(text)
       return value === null ? ({ kind: 'unknown' } as const) : ({ kind: 'value', value } as const)
     },
   })

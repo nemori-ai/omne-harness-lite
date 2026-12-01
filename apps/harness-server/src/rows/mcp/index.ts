@@ -116,7 +116,12 @@ const UNKNOWN = { kind: 'unknown' } as const
 function factsOf(ctx: Context, stamp: AdoptionStamp): EndpointFacts {
   const layersOf = askerLayersOf(ctx, MCP_CATEGORY)
   return {
-    assets: async tenantRef => ctx.get(tenantAssetsKey, false)?.open(tenantRef),
+    async assets(tenantRef) {
+      const service = ctx.get(tenantAssetsKey, false)
+      const opened = await service?.open(tenantRef)
+      if (service === undefined || opened !== undefined) return opened
+      return (await service.standing(tenantRef)) === 'unregistered' ? 'none' : undefined
+    },
     placed: tenant => placedEndpoints(ctx, layersOf, tenant),
     settings: keptSettings(async tenant => {
       const service = ctx.get(tenantAssetSettingsKey, false)
