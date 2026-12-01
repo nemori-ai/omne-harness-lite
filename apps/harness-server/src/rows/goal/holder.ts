@@ -1,6 +1,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type {
   GoalCalls,
+  GoalClosures,
   GoalDecisions,
   GoalExamining,
   GoalHistory,
@@ -17,6 +18,8 @@ export type GoalHolder = {
   decisions: GoalDecisions | null
   examining: GoalExamining | null
   changes: GoalChangePublisher | null
+  /** Whoever tells people that a goal settled; mounted by the row that makes goals a source of notification. */
+  closures?: GoalClosures | null
   /** What a tenant set of examinations, read at each use; null from it when that cannot be read. */
   examination: ((tenant: string) => Promise<ExaminationSettings | null>) | null
 }
@@ -34,6 +37,7 @@ export function goalHolder(ctx: Context): GoalHolder {
     decisions: null,
     examining: null,
     changes: null,
+    closures: null,
     examination: null,
   }
   holders.set(root, created)

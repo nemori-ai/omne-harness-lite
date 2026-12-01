@@ -78,6 +78,8 @@ export function createInProcessStore(): GoalStore {
 
   return {
     commit: (tenant, command) => commit(tenant, 'commit', command),
+    closureTold: (tenant, session, generation) =>
+      commit(tenant, 'closure-told', { session, generation }),
     latest: (tenant, session) => read(tenant, 'latest', session),
     owing: tenant => read(tenant, 'owing'),
     examinedBy: (tenant, examiner) => read(tenant, 'examinedBy', examiner),

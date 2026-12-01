@@ -8,6 +8,7 @@ import {
   type GoalRefusal,
   type Outcome,
 } from '@omne-harness/goal-contract'
+import { closureOf, settlesDebt, withClosure } from './closures.ts'
 import type { Decided, Rules } from './decide.ts'
 import type { GoalsDependencies } from './goals.ts'
 import { createHanding } from './handing.ts'
@@ -55,6 +56,17 @@ export function createWriting(deps: GoalsDependencies) {
     await store.commit(tenant, { session: record.session, expected: record.version, next })
   }
 
+  async function tellClosure(tenant: string, record: GoalRecord): Promise<void> {
+    const closure = closureOf(record)
+    if (closure === null) return
+    const unknown = () => ({ kind: 'unknown' }) as const
+    const answer = await Promise.resolve()
+      .then(() => deps.closures?.told(tenant, closure) ?? ({ kind: 'unavailable' } as const))
+      .catch(unknown)
+    if (!settlesDebt(answer)) return deps.hints.wake(tenant)
+    await store.closureTold(tenant, record.session, record.state.generation)
+  }
+
   function told(tenant: string, key: string): void {
     if (isImpliedKey(key)) return
     try {
@@ -67,7 +79,8 @@ export function createWriting(deps: GoalsDependencies) {
   /** Writes a decision on the record it was made on. `stale`: somebody wrote meanwhile, decide again. */
   async function commit(tenant: string, before: GoalRecord | null, next: GoalRecord) {
     const expected = before?.version ?? 0
-    const answer = await store.commit(tenant, { session: next.session, expected, next })
+    const owed = withClosure(before, next, deps.clock.now())
+    const answer = await store.commit(tenant, { session: next.session, expected, next: owed })
     if (answer.kind === 'unknown') return UNKNOWN
     if (answer.kind === 'rolled-back') return UNAVAILABLE
     if (answer.value.kind === 'stale') return 'stale'
@@ -75,6 +88,7 @@ export function createWriting(deps: GoalsDependencies) {
     told(tenant, next.session)
     await handing.released(tenant, before, record)
     await deliver(tenant, record)
+    await tellClosure(tenant, record)
     await handing.hand(tenant, record)
     if (record.examination.arrived) deps.hints.wake(tenant)
     return done(record)
@@ -122,5 +136,5 @@ export function createWriting(deps: GoalsDependencies) {
 
   const { briefOf, standingOf, hand, watch, settleOwed } = handing
   const owed = { briefOf, standingOf, hand, watch, settleOwed }
-  return { permitted, settle, factsOf, written, deliver, commit, ...owed }
+  return { permitted, settle, factsOf, written, deliver, tellClosure, commit, ...owed }
 }
