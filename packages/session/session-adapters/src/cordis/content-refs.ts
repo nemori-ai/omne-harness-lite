@@ -48,6 +48,7 @@ export function listedDigests(payload: string): string[] {
 type CursorLike = Readonly<{
   passages?: Readonly<{ digest?: string }>
   chain?: Readonly<{ digest?: string }> | null
+  adoptedRequest?: Readonly<{ digest?: string }> | null
 }>
 
 export function cursorReach(
@@ -65,6 +66,7 @@ export function cursorReach(
     for (const declaration of inner(call)) into.add(declaration)
   }
   for (const declaration of inner(members?.chain?.digest)) into.add(declaration)
+  for (const record of inner(members?.adoptedRequest?.digest)) into.add(record)
   return into
 }
 
