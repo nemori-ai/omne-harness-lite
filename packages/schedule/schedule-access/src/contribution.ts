@@ -100,7 +100,6 @@ function operationKey(tenant: string, kind: string, id: string) {
   )
 }
 
-/** The parameters a client sends, as the schedule takes them: names to text, numbers or truth values. */
 function parametersOf(tree: JsonValue): ScheduleFeatureParameters | undefined {
   const parsed = ScheduleFeatureParametersSchema.safeParse(JSON.parse(writeJsonText(tree)))
   return parsed.success ? parsed.data : undefined
@@ -273,22 +272,9 @@ function readHandlers(
   input: ScheduleContributionInput,
 ): Pick<
   Handlers,
-  | 'list-schedules'
-  | 'read-schedule'
-  | 'read-revisions'
-  | 'read-agenda'
-  | 'preview'
-  | 'list-features'
+  'list-schedules' | 'read-schedule' | 'read-revisions' | 'read-agenda' | 'preview'
 > {
   return {
-    async 'list-features'(call, body) {
-      const ready = await prepare(call.principal, body.tenant)
-      if (ready.outcome !== null) return ready
-      const catalog = await read(() => ready.faces.queries.features(ready.context, {}))
-      if (catalog === undefined) return UNAVAILABLE
-      if (catalog.kind === 'error') return refused(catalog.error, [])
-      return { outcome: 'succeeded', body: { items: catalog.value.features.map(featureOf) } }
-    },
     async 'list-schedules'(call, body) {
       const ready = await prepare(call.principal, body.tenant)
       if (ready.outcome !== null) return ready
@@ -430,56 +416,9 @@ function writeHandlers({
   defaultsOf,
 }: Steps): Pick<
   Handlers,
-  | 'create-schedule'
-  | 'query-create-schedule'
-  | 'manage-schedule'
-  | 'query-manage-schedule'
-  | 'subscribe-feature'
-  | 'change-subscription'
+  'create-schedule' | 'query-create-schedule' | 'manage-schedule' | 'query-manage-schedule'
 > {
   return {
-    async 'subscribe-feature'(call, body) {
-      const ready = await prepare(call.principal, body.tenant)
-      if (ready.outcome !== null) return ready
-      const feature = ScheduleRefSchema.safeParse(body.feature)
-      if (!feature.success) return invalid('unknown_feature')
-      const parameters = parametersOf(body.parameters)
-      if (parameters === undefined) return invalid('invalid_parameters')
-      const meta = {
-        operationKey: operationKey(ready.tenantText, 'subscribe', body.subscribeId),
-        expectedRevision: null,
-      }
-      return commit(
-        () =>
-          ready.faces.commands.subscribe(ready.context, {
-            feature: feature.data,
-            parameters,
-            meta,
-          }),
-        ['invalid', 'unsupported', 'conflict', 'limited'],
-      )
-    },
-    async 'change-subscription'(call, body) {
-      const ready = await prepare(call.principal, body.tenant)
-      if (ready.outcome !== null) return ready
-      const scheduleId = ScheduleIdSchema.safeParse(body.schedule)
-      if (!scheduleId.success) return { outcome: 'not-visible', body: {} }
-      const parameters = parametersOf(body.parameters)
-      if (parameters === undefined) return invalid('invalid_parameters')
-      const meta = {
-        operationKey: operationKey(ready.tenantText, 'change-subscription', body.actionId),
-        expectedRevision: body.revision,
-      }
-      return commit(
-        () =>
-          ready.faces.commands.changeSubscription(ready.context, {
-            scheduleId: scheduleId.data,
-            parameters,
-            meta,
-          }),
-        ['invalid', 'unsupported', 'conflict', 'limited', 'not-visible'],
-      )
-    },
     async 'create-schedule'(call, body) {
       const ready = await prepare(call.principal, body.tenant)
       if (ready.outcome !== null) return ready
@@ -525,6 +464,65 @@ function writeHandlers({
         ready.faces,
         { kind: 'execute', owner: ready.context.owner, input: command },
         ['not-visible'],
+      )
+    },
+  }
+}
+
+function featureHandlers({
+  prepare,
+  read,
+  commit,
+}: Steps): Pick<Handlers, 'list-features' | 'subscribe-feature' | 'change-subscription'> {
+  return {
+    async 'list-features'(call, body) {
+      const ready = await prepare(call.principal, body.tenant)
+      if (ready.outcome !== null) return ready
+      const catalog = await read(() => ready.faces.queries.features(ready.context, {}))
+      if (catalog === undefined) return UNAVAILABLE
+      if (catalog.kind === 'error') return refused(catalog.error, [])
+      return { outcome: 'succeeded', body: { items: catalog.value.features.map(featureOf) } }
+    },
+    async 'subscribe-feature'(call, body) {
+      const ready = await prepare(call.principal, body.tenant)
+      if (ready.outcome !== null) return ready
+      const feature = ScheduleRefSchema.safeParse(body.feature)
+      if (!feature.success) return invalid('unknown_feature')
+      const parameters = parametersOf(body.parameters)
+      if (parameters === undefined) return invalid('invalid_parameters')
+      const meta = {
+        operationKey: operationKey(ready.tenantText, 'subscribe', body.subscribeId),
+        expectedRevision: null,
+      }
+      return commit(
+        () =>
+          ready.faces.commands.subscribe(ready.context, {
+            feature: feature.data,
+            parameters,
+            meta,
+          }),
+        ['invalid', 'unsupported', 'conflict', 'limited'],
+      )
+    },
+    async 'change-subscription'(call, body) {
+      const ready = await prepare(call.principal, body.tenant)
+      if (ready.outcome !== null) return ready
+      const scheduleId = ScheduleIdSchema.safeParse(body.schedule)
+      if (!scheduleId.success) return { outcome: 'not-visible', body: {} }
+      const parameters = parametersOf(body.parameters)
+      if (parameters === undefined) return invalid('invalid_parameters')
+      const meta = {
+        operationKey: operationKey(ready.tenantText, 'change-subscription', body.actionId),
+        expectedRevision: body.revision,
+      }
+      return commit(
+        () =>
+          ready.faces.commands.changeSubscription(ready.context, {
+            scheduleId: scheduleId.data,
+            parameters,
+            meta,
+          }),
+        ['invalid', 'unsupported', 'conflict', 'limited', 'not-visible'],
       )
     },
   }
@@ -663,7 +661,12 @@ export function createScheduleContribution(
 ): Omit<AccessContribution<ScheduleProtocol>, 'protocol'> {
   const steps = stepsOf(input)
   return {
-    operations: { ...readHandlers(steps, input), ...writeHandlers(steps), ...jobHandlers(steps) },
+    operations: {
+      ...readHandlers(steps, input),
+      ...writeHandlers(steps),
+      ...featureHandlers(steps),
+      ...jobHandlers(steps),
+    },
     observations: { 'observe-jobs': createJobObservation(input) },
   }
 }

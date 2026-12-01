@@ -1128,6 +1128,11 @@ describe('agent work a person writes is completed before it is read', () => {
 })
 
 describe('system features', () => {
+  const params = (value: object) => {
+    const read = tree(value)
+    if (read.kind !== 'object') throw new TypeError('parameters')
+    return read
+  }
   const catalog = ScheduleFeatureCatalogSchema.parse({
     features: [
       {
@@ -1205,14 +1210,14 @@ describe('system features', () => {
     tenant: tenantId,
     subscribeId: 's-1',
     feature: 'daily-digest',
-    parameters: tree({ hour: 8 }),
+    parameters: params({ hour: 8 }),
   }
   const change = {
     tenant: tenantId,
     actionId: 'a-1',
     schedule: ID,
     revision: 2,
-    parameters: tree({ hour: 7, quiet: true }),
+    parameters: params({ hour: 7, quiet: true }),
   }
   const committed = { kind: 'committed', operationRef: 'op-1', value: subscribed, replayed: false }
 
@@ -1340,7 +1345,7 @@ describe('system features', () => {
       outcome: 'invalid',
       body: { code: 'unknown_feature' },
     })
-    const nested = tree({ hour: { at: 8 } })
+    const nested = params({ hour: { at: 8 } })
     expect(await ops['subscribe-feature'](call, { ...subscribe, parameters: nested })).toEqual({
       outcome: 'invalid',
       body: { code: 'invalid_parameters' },

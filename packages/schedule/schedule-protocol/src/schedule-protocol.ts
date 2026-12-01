@@ -44,11 +44,9 @@ const upcoming = object({
   calendar: { rule: nullable(text) },
   calendarTitle: { rule: text, optional: true, since: 3 },
   version: { rule: nullable(text) },
-  /** When it is really due: the time plus the stagger offset of a subscription; absent when nothing staggers it. */
   dueAt: { rule: instant, optional: true, since: 5 },
 })
 
-/** What a schedule made by subscribing to a system feature keeps of it. */
 const subscription = object({
   feature: { rule: text },
   featureVersion: { rule: positive },
@@ -229,7 +227,6 @@ const jobDetail = object({
   },
 })
 
-/** A system feature on the point now: whether a person may subscribe, each parameter with its default, the stagger window. */
 const feature = object({
   name: { rule: text },
   version: { rule: positive },
