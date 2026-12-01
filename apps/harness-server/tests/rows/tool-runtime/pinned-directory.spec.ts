@@ -135,7 +135,7 @@ describe('the fence of a call is the directory pinned in its own request', () =>
     const holder = toolRuntimeHolder({ root: {} } as unknown as Context)
     // A principal named `stranger` is verified and is not the work principal of a session.
     const identity = {
-      sessionWork: async (principal: unknown) => ({
+      caller: async (principal: unknown) => ({
         kind: principal === 'stranger' ? 'denied' : 'session',
       }),
     } as never

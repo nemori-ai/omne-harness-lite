@@ -47,14 +47,16 @@ export type CallOutcome =
 export type Calling = (
   target: Readonly<{ tool: string; command: string }>,
   args: Json,
+  accepted?: (call: string) => Promise<void>,
 ) => Promise<CallOutcome>
 
-/** Tool's program calls, admitted by the gate of the target tool. `call` serves an asker who brings no `Calling` of its own. */
+/** Tool's program calls, admitted by the gate of the target tool. `call` serves an asker who brings no `Calling` of its own, on the DRB the operation is done through; `accepted` names the call once the tool took it. */
 export interface ProgramCalls {
   call(
     asker: Asker,
     target: Readonly<{ tool: string; command: string }>,
     args: Json,
+    on: Readonly<{ drb: DrbId; accepted?: (call: string) => Promise<void> }>,
   ): Promise<CallOutcome>
   unsettled(asker: Asker, calls: readonly string[]): Promise<PortRead<readonly string[]>>
   outcome(asker: Asker, call: string): Promise<PortRead<Json>>

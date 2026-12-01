@@ -3,8 +3,9 @@ import { tenantCodec } from '@omne-harness/legal-identity'
 import type { ToolInvocationQueries } from '@omne-harness/tool-contract'
 import { decodeToolInvocationRef } from '@omne-harness/tool-contract/provider'
 
-export const NO_ROUTE =
-  'this deployment has no way to make a call for an asker that brings no calling of its own'
+import { NO_ROUTE } from './person-calls.ts'
+
+export { NO_ROUTE }
 const unread = (reason: string): PortRead<never> => ({ kind: 'unavailable', reason })
 const plain = (value: unknown): Json => JSON.parse(JSON.stringify(value)) as Json
 
@@ -42,10 +43,15 @@ async function phaseOf(
 }
 const OVER: ReadonlySet<string> = new Set(['settled', 'not-accepted'])
 
-/** DRB's program calls over the tool runtime: a call is read in the name of who asks; nothing is called for an asker without a calling. */
-export function drbProgramCalls(queries: () => Queries | undefined): ProgramCalls {
-  return {
+/** DRB's program calls over the tool runtime: a call is read in the name of who asks; only a person is called for without a calling of its own. */
+export function drbProgramCalls(
+  queries: () => Queries | undefined,
+  person: Pick<ProgramCalls, 'call'> = {
     call: async () => ({ kind: 'unavailable', reason: NO_ROUTE }),
+  },
+): ProgramCalls {
+  return {
+    call: (asker, target, args, on) => person.call(asker, target, args, on),
     async unsettled(asker, calls) {
       const live: string[] = []
       for (const call of new Set(calls)) {

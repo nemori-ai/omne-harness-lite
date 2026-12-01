@@ -104,7 +104,12 @@ export function kindsOf(kinds: Readonly<Record<string, ResourceKind>>): Resource
   }
 }
 
-export type Call = Readonly<{ asker: Asker; target: OperationSpec['target']; args: Json }>
+export type Call = Readonly<{
+  asker: Asker
+  target: OperationSpec['target']
+  args: Json
+  on: Readonly<{ drb: DrbId }>
+}>
 
 /** Every port of DRB as a double that keeps what it was asked and answers what the test sets. */
 export function fakePorts() {
@@ -118,7 +123,10 @@ export function fakePorts() {
   const live = new Set<string>()
   const scheduled = new Map<DrbId, readonly string[]>()
   const answers = { select: DONE, able: DONE, hand: DONE, subscribe: DONE }
-  let nextCall: ((call: Call, id: string) => CallOutcome) | null = null
+  type Accepted = ((call: string) => Promise<void>) | undefined
+  let nextCall:
+    | ((call: Call, id: string, accepted: Accepted) => CallOutcome | Promise<CallOutcome>)
+    | null = null
   const consumers: Consumers = {
     async using(_tenant: TenantId, drbs: readonly DrbId[]) {
       const using: Consumer[] = []
@@ -159,13 +167,13 @@ export function fakePorts() {
   }
   const schedules: Schedules = { intending: async (_tenant, drb) => read(scheduled.get(drb) ?? []) }
   const programCalls: ProgramCalls = {
-    async call(asker, target, args) {
-      const call = { asker, target, args }
+    async call(asker, target, args, on) {
+      const call = { asker, target, args, on: { drb: on.drb } }
       calls.push(call)
       const id = `call-${String(calls.length)}`
       return nextCall === null
         ? { kind: 'called', call: id, result: { did: target.command, args } }
-        : nextCall(call, id)
+        : nextCall(call, id, on.accepted)
     },
     unsettled: async (_asker, asked) => read(asked.filter(call => live.has(call))),
     outcome: async (_asker, call) => read({ outcomeOf: call, ended: !live.has(call) }),

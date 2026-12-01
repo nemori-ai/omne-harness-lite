@@ -9,6 +9,7 @@ import {
   sessionScopeOwnersKey,
 } from '@omne-harness/session-cordis-contract/cordis'
 import type { EntryEnv, EntryObjectModule } from '../types.ts'
+import { withPersonScopes } from '../rows/tool-runtime/person-call.ts'
 import { createExecutionAuthorityModules } from './execution-authorities.ts'
 import { createRuntimeContextTrustModule, runtimeContextTrust } from './runtime-context-trust.ts'
 import {
@@ -84,7 +85,7 @@ export const executionAuthorities: readonly EntryObjectModule[] =
     implementation: module.implementation,
     install(scope, env) {
       const bound = createExecutionAuthorityModules({
-        readBindings: () => sessionScopesOf(env).bindings,
+        readBindings: () => withPersonScopes(sessionScopesOf(env).bindings),
       })[index]
       if (bound === undefined) throw new Error('execution authority module index out of range')
       return bound.install(scope, env)

@@ -255,6 +255,7 @@ describe('doing something through a DRB', () => {
         asker: ASKER,
         target: { tool: 'Files', command: 'write' },
         args: { path: '/root/drafts/poster.md', text: 'hi' },
+        on: { drb: w.id },
       },
     ])
     expect(
@@ -339,6 +340,27 @@ describe('doing something through a DRB', () => {
     expect(valueOf(await w.services.close.impact(ASKER, w.id, 'release')).impact.unsettled).toEqual(
       ['operation #2', 'operation #5'],
     )
+  })
+
+  it('notes a call as soon as the tool names it, once, so a call whose end is not known is still found (806)', async () => {
+    const w = await setup()
+    w.ports.answerCalls(async (_call, id, accepted) => {
+      await accepted?.(id)
+      return { kind: 'unknown', call: id }
+    })
+    expect(await w.run('drafts.send', { path: 'a' }, 'k1')).toEqual({ kind: 'unknown' })
+    w.ports.answerCalls(async (_call, id, accepted) => {
+      await accepted?.(id)
+      return { kind: 'called', call: id, result: null }
+    })
+    expect(valueOf(await w.run('drafts.send', { path: 'b' }, 'k2')).call).toBe('call-2')
+    const notes = valueOf(await w.services.manage.history(ASKER, w.id, 1, 10))
+      .map(entry => entry.what)
+      .filter(what => what.kind === 'call')
+    expect(notes).toEqual([
+      { kind: 'call', of: 2, call: 'call-1' },
+      { kind: 'call', of: 4, call: 'call-2' },
+    ])
   })
 
   it('does nothing through a released DRB, nor through an inner one that was released', async () => {

@@ -145,7 +145,7 @@ export function callOf(
 }
 
 // The wait mode: run_in_background, or a command that starts in the background; admission judges.
-function modeOf(
+export function modeOf(
   definition: ToolAvailability['definition'],
   effectiveArguments: string,
 ): ToolInvokeRequest['mode'] {
@@ -179,7 +179,7 @@ async function sessionOf(
   }
 }
 
-function consumerOf(release: Trusted): ToolConsumerProfile {
+export function consumerOf(release: Trusted): ToolConsumerProfile {
   const { capabilities, conversion, attachmentAccess } = release.manifest.consumer
   return { capabilities, conversion, attachmentAccess }
 }

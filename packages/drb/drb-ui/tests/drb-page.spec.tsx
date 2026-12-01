@@ -362,6 +362,29 @@ it('gives an operation with an effect outside one request key, so sending it aga
   expect(within(operation as HTMLElement).queryByRole('status')).toBeNull()
 })
 
+it('says an unknown end of an operation with an effect outside may be asked again with the same key, and asks with it', async () => {
+  const answers = [
+    { outcome: 'unknown' },
+    { outcome: 'no-change', body: { call: 'c', result: null } },
+  ]
+  const { fake, page } = await opened('Spring', { do: () => answers.shift()! })
+  await menu(page.getByRole('button', { name: 'drafts 能做的操作' }), '发出去')
+  fireEvent.change(page.getByLabelText('path'), { target: { value: 'b.md' } })
+  fireEvent.click(page.getByRole('button', { name: '发出' }))
+  await settle()
+  expect(page.getByText('结果不知道')).toBeTruthy()
+  expect(
+    page.getByText('不知道它做了没有。再按一次发出会用同一个请求键问它的结局，不会重做。'),
+  ).toBeTruthy()
+  fireEvent.click(page.getByRole('button', { name: '发出' }))
+  await settle()
+  expect(fake.sent.filter(each => each.name === 'do').map(each => each.body.request)).toEqual([
+    'req-1',
+    'req-1',
+  ])
+  expect(page.queryByText('结果不知道')).toBeNull()
+})
+
 it('hands it to a session picked from those that can take it, none chosen by default, and closes when it is handed', async () => {
   const askedOf: string[] = []
   const picker: DrbSessionPicker = {

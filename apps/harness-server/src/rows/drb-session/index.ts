@@ -18,9 +18,18 @@ import { installRowGrant } from '../authorization/row-grants.ts'
 import { coordinatorPrincipalsOf } from '../session-adapters/coordinator.ts'
 import { sessionConsumers, workFactsOf, type ConsumerReads } from './consumers.ts'
 import { drbHandoffSource, drbHandoffs } from './handoffs.ts'
+import { createPersonArrivals, createPersonCalls, personCallReceiver } from './person-calls.ts'
 import { drbProgramCalls } from './program-calls.ts'
-import { drbTargets } from './targets.ts'
-import { toolRuntimeKey, type ToolRuntimeService } from '@omne-harness/tool-cordis-contract/cordis'
+import { drbDirectoryTargets, drbTargets } from './targets.ts'
+import { releaseOf } from '../../entry/tool-release.ts'
+import { toolOperatorSettingsKey } from '../tool-host/operator-settings.ts'
+import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
+import { PERSON_CALL_CONSUMER } from '../tool-runtime/person-call.ts'
+import {
+  toolCatalogKey,
+  toolRuntimeKey,
+  type ToolRuntimeService,
+} from '@omne-harness/tool-cordis-contract/cordis'
 
 export const drbSessionConfig = z.strictObject({})
 
@@ -64,8 +73,25 @@ export const drbSessionRow = defineRow({
   async body(ctx, raw) {
     drbSessionConfig.parse(raw)
     installRowGrant(ctx, DRB_COMPONENT)
-    const calls = drbProgramCalls(
-      () => (ctx.get(toolRuntimeKey) as ToolRuntimeService<unknown, never> | undefined)?.queries,
+    const runtime = () => ctx.get(toolRuntimeKey) as ToolRuntimeService<unknown, never> | undefined
+    const arrivals = createPersonArrivals()
+    const holder = toolRuntimeHolder(ctx)
+    const person = createPersonCalls({
+      verifier: () => holder.verifier(),
+      issue: tenant => holder.personCalls(tenant),
+      roots: input => drbDirectoryTargets(ctx).roots(input),
+      catalog: () => ctx.get(toolCatalogKey),
+      runtime,
+      release: () => releaseOf(ctx),
+      operatorSettings: tool => ctx.get(toolOperatorSettingsKey)?.read(tool),
+      arrivals,
+    })
+    const calls = drbProgramCalls(() => runtime()?.queries, person)
+    ctx.inject([toolRuntimeKey], child =>
+      (child.get(toolRuntimeKey) as ToolRuntimeService<unknown, never>).registerResultReceiver(
+        PERSON_CALL_CONSUMER.owner,
+        personCallReceiver(arrivals),
+      ),
     )
     const reads = consumerReads(ctx, ctx.get(DRB_PRINCIPAL_KEY) as unknown)
     const consumers = sessionConsumers(reads)

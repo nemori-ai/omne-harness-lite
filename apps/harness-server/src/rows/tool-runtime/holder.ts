@@ -23,6 +23,7 @@ import {
   type ToolBodyStore,
   type ToolInstantClock,
 } from '@omne-harness/tool-contract/provider'
+import type { TenantId } from '@omne-harness/legal-identity'
 import type { SessionWorkPrincipals } from '@omne-harness/session-contract'
 import type { SchemaProvider } from '@omne-harness/schema-provider'
 import type { LocalToolRuntimeInput } from '@omne-harness/tool-host-local/cordis'
@@ -51,6 +52,8 @@ export type ToolRuntimeHolder = {
   schemaProvider: SchemaProvider | null
   bodySchemas: NonNullable<LocalToolRuntimeInput['bodySchemas']> | null
   workPrincipals: () => SessionWorkPrincipals<unknown> | undefined
+  /** Issues the principal of a person's own call again, for the tenant of that person only. */
+  personCalls: (tenant: TenantId) => unknown
   verifier: () => PrincipalVerifier | undefined
   standing: () => TenantStandingSource | undefined
   bundle: Readonly<{ value: ToolRuntimeBundle; configDigest: string }> | null
@@ -104,6 +107,7 @@ export function toolRuntimeHolder(ctx: Context): ToolRuntimeHolder {
     schemaProvider: null,
     bodySchemas: null,
     workPrincipals: () => undefined,
+    personCalls: () => undefined,
     verifier: () => undefined,
     standing: () => undefined,
     bundle: null,
