@@ -14,14 +14,10 @@ class Progress {
     this.#keys = keys
     this.#hash = hash
   }
-  taken(text: DigestText): number {
-    if (text.head !== this.#head || this.#keys.length > text.pieces.length) return -1
-    for (let at = 0; at < this.#keys.length; at += 1)
-      if (text.pieces[at]?.key !== this.#keys[at]) return -1
-    return this.#keys.length
-  }
-  resumed(): Hash {
-    return this.#hash.copy()
+  resume(text: DigestText): Readonly<{ hash: Hash; from: number }> | null {
+    if (text.head !== this.#head) return null
+    for (const [at, key] of this.#keys.entries()) if (text.pieces[at]?.key !== key) return null
+    return { hash: this.#hash.copy(), from: this.#keys.length }
   }
 }
 
@@ -34,11 +30,11 @@ export function digestText(
   encoding: 'hex' | 'base64url',
   earlier: DigestState | null = null,
 ): Digested {
-  const taken = earlier === null ? -1 : earlier.taken(text)
-  const hash =
-    earlier === null || taken === -1 ? createHash('sha256').update(text.head) : earlier.resumed()
-  for (let at = Math.max(taken, 0); at < text.pieces.length; at += 1)
-    hash.update(text.pieces[at]?.text() ?? '')
+  const { hash, from } = earlier?.resume(text) ?? {
+    hash: createHash('sha256').update(text.head),
+    from: 0,
+  }
+  for (const piece of text.pieces.slice(from)) hash.update(piece.text())
   const state = new Progress(
     text.head,
     text.pieces.map(piece => piece.key),

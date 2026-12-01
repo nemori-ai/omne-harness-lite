@@ -2,24 +2,24 @@ import type { JsonValue } from './types.ts'
 
 const sealed = new WeakSet<object>()
 
-function childrenOf(node: object): readonly unknown[] {
-  const items: unknown = Reflect.get(node, 'items')
-  if (Array.isArray(items)) return [items, ...items]
-  const entries: unknown = Reflect.get(node, 'entries')
-  if (!Array.isArray(entries)) return []
-  return [
-    entries,
-    ...entries.flatMap((entry: unknown) =>
-      typeof entry === 'object' && entry !== null ? [entry, Reflect.get(entry, 'value')] : [],
-    ),
-  ]
+function childrenOf(node: JsonValue): readonly JsonValue[] {
+  if (node.kind === 'array') return node.items
+  return node.kind === 'object' ? node.entries.map(entry => entry.value) : []
+}
+
+function freeze(node: JsonValue): void {
+  if (node.kind === 'array') Object.freeze(node.items)
+  if (node.kind === 'object') {
+    for (const entry of node.entries) Object.freeze(entry)
+    Object.freeze(node.entries)
+  }
+  Object.freeze(node)
 }
 
 export function sealJson<T extends JsonValue>(value: T): T {
-  if (sealed.has(value)) return value
-  const open = new Set<object>()
-  const done = new Set<object>()
-  const pending: { node: object; entered: boolean }[] = [{ node: value, entered: false }]
+  const open = new Set<JsonValue>()
+  const done = new Set<JsonValue>()
+  const pending: { node: JsonValue; entered: boolean }[] = [{ node: value, entered: false }]
   for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
     const { node } = next
     if (next.entered) {
@@ -31,10 +31,9 @@ export function sealJson<T extends JsonValue>(value: T): T {
     if (sealed.has(node) || done.has(node)) continue
     open.add(node)
     pending.push({ node, entered: true })
-    for (const child of childrenOf(node))
-      if (typeof child === 'object' && child !== null) pending.push({ node: child, entered: false })
+    for (const child of childrenOf(node)) pending.push({ node: child, entered: false })
   }
-  for (const node of done) Object.freeze(node)
+  for (const node of done) freeze(node)
   sealed.add(value)
   return value
 }

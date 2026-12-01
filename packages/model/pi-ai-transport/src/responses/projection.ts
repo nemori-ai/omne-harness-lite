@@ -252,11 +252,7 @@ function apply(built: Built, message: ChatMessage, added: Contribution, path: st
   built.last = added.turn.role
 }
 
-type Remembered = Readonly<{
-  contribution: Contribution
-  treatment: string | null
-  wired: readonly (readonly [name: string, wire: string])[]
-}>
+type Remembered = Readonly<{ contribution: Contribution; treatment: string | null }>
 
 const remembered = new WeakMap<ResponsesRecord, WeakMap<ChatMessage, Remembered>>()
 
@@ -283,24 +279,11 @@ function contributionOf(
   }
   const treatment = treatmentKey(context.treatment)
   const known = kept.get(message)
-  if (
-    known?.treatment === treatment &&
-    known.wired.every(([name, wire]) => context.names.wire(name) === wire)
-  )
-    return { ok: known.contribution }
-  const wired: (readonly [string, string])[] = []
-  const names: ToolNames = {
-    wire: name => {
-      const wire = context.names.wire(name)
-      wired.push([name, wire])
-      return wire
-    },
-    canonical: wire => context.names.canonical(wire),
-  }
-  const made = contributionAnew(message, path, { ...context, names })
+  if (known?.treatment === treatment) return { ok: known.contribution }
+  const made = contributionAnew(message, path, context)
   if (!('ok' in made) || !isJudgedModelMessage(message) || refersToMedia(message)) return made
   if (made.ok.turn !== null) freezeThrough(made.ok.turn)
-  kept.set(message, { contribution: freezeThrough(made.ok), treatment, wired })
+  kept.set(message, { contribution: freezeThrough(made.ok), treatment })
   return made
 }
 

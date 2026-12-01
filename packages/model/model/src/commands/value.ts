@@ -44,16 +44,15 @@ function canonicalArray(value: readonly unknown[]): string {
   return `[${entries.join(',')}]`
 }
 function member(value: object, key: string): string {
-  const descriptor = Object.getOwnPropertyDescriptor(value, key)
-  if (descriptor === undefined || !('value' in descriptor))
-    throw new TypeError('Model values must be data')
+  const descriptor = Object.getOwnPropertyDescriptor(value, key) ?? {}
+  if (!('value' in descriptor)) throw new TypeError('Model values must be data')
   return `${JSON.stringify(key)}:${canonical(descriptor.value)}`
 }
 
 const COMMA: DigestPiece = Object.freeze({ key: Object.freeze({}), text: () => ',' })
 
-type Split = Readonly<{ head: string; pieces: readonly DigestPiece[]; tail: string }>
-const splits = new WeakMap<object, Split | null>()
+type Split = Readonly<{ head: string; pieces: readonly DigestPiece[]; tail: string; first: object }>
+const splits = new WeakMap<object, Split>()
 
 function splitOf(request: object): Split | null {
   const known = splits.get(request)
@@ -61,31 +60,27 @@ function splitOf(request: object): Split | null {
   const messages: unknown = Object.hasOwn(request, 'messages')
     ? Reflect.get(request, 'messages')
     : undefined
-  if (!Array.isArray(messages)) {
-    splits.set(request, null)
-    return null
-  }
+  if (!Array.isArray(messages)) return null
+  const judged: readonly object[] = messages
+  const [first] = judged
+  if (first === undefined) return null
   const keys = Object.keys(request).sort()
   const at = keys.indexOf('messages')
-  const made: Split | null =
-    at === -1
-      ? null
-      : {
-          head: `{${keys
-            .slice(0, at)
-            .map(key => `${member(request, key)},`)
-            .join('')}"messages":[`,
-          pieces: messages.flatMap((message: unknown, index): DigestPiece[] => {
-            if (typeof message !== 'object' || message === null)
-              throw new TypeError('a judged request holds its messages as objects')
-            const piece = { key: message, text: () => canonical(message) }
-            return index === 0 ? [piece] : [COMMA, piece]
-          }),
-          tail: `]${keys
-            .slice(at + 1)
-            .map(key => `,${member(request, key)}`)
-            .join('')}}`,
-        }
+  const made: Split = {
+    head: `{${keys
+      .slice(0, at)
+      .map(key => `${member(request, key)},`)
+      .join('')}"messages":[`,
+    pieces: judged.flatMap((message, index): DigestPiece[] => {
+      const piece = { key: message, text: () => canonical(message) }
+      return index === 0 ? [piece] : [COMMA, piece]
+    }),
+    tail: `]${keys
+      .slice(at + 1)
+      .map(key => `,${member(request, key)}`)
+      .join('')}}`,
+    first,
+  }
   splits.set(request, made)
   return made
 }
@@ -109,9 +104,8 @@ function canonicalObject(value: object): string {
 const progress = new WeakMap<object, DigestState>()
 
 function splitDigest(split: Split): string {
-  const first = split.pieces[0]?.key
-  const done = digestText(split, 'hex', first === undefined ? null : (progress.get(first) ?? null))
-  if (first !== undefined) progress.set(first, done.state)
+  const done = digestText(split, 'hex', progress.get(split.first) ?? null)
+  progress.set(split.first, done.state)
   return done.digest
 }
 const judgedDigests = new WeakMap<object, string>()

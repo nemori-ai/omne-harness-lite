@@ -48,23 +48,11 @@ export function calibratedMethod(
 }
 
 const TOKEN_INPUT = '\u0000omne-token-input\u0000'
+const MARK = JSON.stringify(TOKEN_INPUT)
 const COMMA: DigestPiece = Object.freeze({ key: Object.freeze({}), text: () => ',' })
 const progress = new WeakMap<object, DigestState>()
-const escapedUnits = new WeakMap<JsonValue, string>()
 
 const escaped = (text: string): string => JSON.stringify(text).slice(1, -1)
-
-function escapedUnit(unit: JsonValue): string {
-  const known = escapedUnits.get(unit)
-  if (known !== undefined) return known
-  const made = escaped(writeJsonText(unit))
-  if (isSealedJson(unit)) escapedUnits.set(unit, made)
-  return made
-}
-
-function entriesText(entries: readonly JsonEntry[]): string {
-  return writeJsonText({ kind: 'object', entries }).slice(1, -1)
-}
 
 export function calibratedDigest(
   input: Readonly<{
@@ -88,35 +76,32 @@ export function calibratedDigest(
       calibration.anchor === null && calibration.outputs.length === 0 ? undefined : calibration,
   })
   const tokenInput = sorted(measure.representation.tokenInput)
-  const entries = tokenInput.kind === 'object' ? tokenInput.entries : []
-  const at = entries.findIndex(entry => entry.key === 'messages')
-  const messages = entries[at]?.value
   const outer = JSON.stringify(fixedWith(TOKEN_INPUT))
-  const mark = JSON.stringify(TOKEN_INPUT)
-  const where = outer.indexOf(mark)
-  if (messages?.kind !== 'array' || where === -1 || outer.includes(mark, where + 1))
+  const where = outer.indexOf(MARK)
+  const [messages, ...after] = tokenInput.kind === 'object' ? tokenInput.entries : []
+  const units =
+    messages?.key === 'messages' && messages.value.kind === 'array' ? messages.value.items : []
+  const [unit] = units
+  if (unit === undefined || !isSealedJson(unit) || outer.includes(MARK, where + 1))
     return createHash('sha256')
       .update(JSON.stringify(fixedWith(writeJsonText(tokenInput))))
       .digest('hex')
-  const before = entries.slice(0, at)
-  const after = entries.slice(at + 1)
-  const head = `${outer.slice(0, where)}"${escaped(
-    `{${before.length === 0 ? '' : `${entriesText(before)},`}"messages":[`,
-  )}`
-  const pieces = messages.items.flatMap((unit, index): DigestPiece[] => {
-    const piece = { key: isSealedJson(unit) ? unit : {}, text: () => escapedUnit(unit) }
+  const pieces = units.flatMap((each, index): DigestPiece[] => {
+    const piece = { key: isSealedJson(each) ? each : {}, text: () => escaped(writeJsonText(each)) }
     return index === 0 ? [piece] : [COMMA, piece]
   })
-  const tail = `${escaped(`]${after.length === 0 ? '' : `,${entriesText(after)}`}}`)}"${outer.slice(
-    where + mark.length,
-  )}`
-  const first = pieces[0]?.key
+  const rest =
+    after.length === 0 ? '' : `,${writeJsonText({ kind: 'object', entries: after }).slice(1, -1)}`
   const done = digestText(
-    { head, pieces, tail },
+    {
+      head: `${outer.slice(0, where)}"${escaped('{"messages":[')}`,
+      pieces,
+      tail: `${escaped(`]${rest}}`)}"${outer.slice(where + MARK.length)}`,
+    },
     'hex',
-    first === undefined ? null : (progress.get(first) ?? null),
+    progress.get(unit) ?? null,
   )
-  if (first !== undefined) progress.set(first, done.state)
+  progress.set(unit, done.state)
   return done.digest
 }
 

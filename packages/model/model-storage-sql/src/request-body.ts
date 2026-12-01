@@ -39,13 +39,13 @@ type Cut = Readonly<{ text: string; digestWith(digest: Digest): string }>
 type Written = Readonly<{ text: string; encoded: number }>
 const written = new WeakMap<object, Written>()
 
-function writtenOf(message: unknown): Written {
-  const key = typeof message === 'object' && message !== null ? message : null
-  const known = key === null ? undefined : written.get(key)
+function writtenOf(message: object): Written {
+  const judged = isJudgedModelMessage(message)
+  const known = judged ? written.get(message) : undefined
   if (known !== undefined) return known
   const text = JSON.stringify(message)
   const made = { text, encoded: encodedBytes(text) }
-  if (key !== null && isJudgedModelMessage(message)) written.set(key, made)
+  if (judged) written.set(message, made)
   return made
 }
 
@@ -63,17 +63,21 @@ function kept(text: string): Cut {
 }
 
 type Run = Readonly<{
-  members: readonly unknown[]
+  members: readonly object[]
   leading: boolean
   bytes: number
   cuts: readonly Cut[]
 }>
 const runs = new WeakMap<object, Run>()
 
-function runOf(members: readonly unknown[], leading: boolean, bytes: number): readonly Cut[] {
-  const [first] = members
-  const key = typeof first === 'object' && first !== null ? first : null
-  const known = key === null ? undefined : runs.get(key)
+function runOf(
+  first: object,
+  members: readonly object[],
+  leading: boolean,
+  bytes: number,
+): readonly Cut[] {
+  const judged = members.every(isJudgedModelMessage)
+  const known = judged ? runs.get(first) : undefined
   if (
     known !== undefined &&
     known.leading === leading &&
@@ -86,8 +90,7 @@ function runOf(members: readonly unknown[], leading: boolean, bytes: number): re
     .map((member, at) => (leading || at > 0 ? ',' : '') + writtenOf(member).text)
     .join('')
   const cuts = chunksOf(text, bytes).map(kept)
-  if (key !== null && members.every(isJudgedModelMessage))
-    runs.set(key, { members, leading, bytes, cuts })
+  if (judged) runs.set(first, { members, leading, bytes, cuts })
   return cuts
 }
 
@@ -97,16 +100,16 @@ const MARK_TEXT = JSON.stringify(MARK)
 function envelopeOf(request: FixedModelRequest): Readonly<{ head: string; tail: string }> | null {
   const text = JSON.stringify({ ...request, messages: MARK })
   const at = text.indexOf(MARK_TEXT)
-  if (at === -1 || text.includes(MARK_TEXT, at + 1)) return null
+  if (text.includes(MARK_TEXT, at + 1)) return null
   return { head: `${text.slice(0, at)}[`, tail: `]${text.slice(at + MARK_TEXT.length)}` }
 }
 
-type Part = Readonly<{ size: number; message: number | null; text: () => string }>
+type Part = Readonly<{ size: number; message: object | null; text: () => string }>
 
 const QUOTES = 2
 
 function cutRequest(request: FixedModelRequest, bytes: number): readonly Cut[] {
-  const messages: readonly unknown[] | null = 'messages' in request ? request.messages : null
+  const messages: readonly object[] | null = 'messages' in request ? request.messages : null
   const envelope = messages === null ? null : envelopeOf(request)
   if (messages === null || envelope === null)
     return chunksOf(JSON.stringify(request), bytes).map(once)
@@ -120,7 +123,7 @@ function cutRequest(request: FixedModelRequest, bytes: number): readonly Cut[] {
     ...messages.map((message, at): Part => {
       const { text, encoded } = writtenOf(message)
       const comma = at > 0 ? ',' : ''
-      return { size: encoded - QUOTES + comma.length, message: at, text: () => comma + text }
+      return { size: encoded - QUOTES + comma.length, message, text: () => comma + text }
     }),
     outer(envelope.tail),
   ]
@@ -137,10 +140,11 @@ function cutRequest(request: FixedModelRequest, bytes: number): readonly Cut[] {
     size += part.size
   }
   return groups.flatMap(group => {
-    const first = group[0]?.message ?? null
-    if (first !== null && group.every(part => part.message !== null))
-      return runOf(messages.slice(first, first + group.length), first > 0, bytes)
-    return chunksOf(group.map(part => part.text()).join(''), bytes).map(once)
+    const members = group.flatMap(part => (part.message === null ? [] : [part.message]))
+    const [first] = members
+    if (first === undefined || members.length < group.length)
+      return chunksOf(group.map(part => part.text()).join(''), bytes).map(once)
+    return runOf(first, members, first !== messages[0], bytes)
   })
 }
 

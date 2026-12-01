@@ -30,7 +30,7 @@ const entriesText = (entries: readonly JsonEntry[]): string =>
 
 function longestList(entries: readonly JsonEntry[]): number {
   let at = -1
-  let longest = -1
+  let longest = 0
   for (const [index, { value }] of entries.entries())
     if (value.kind === 'array' && value.items.length > longest) {
       at = index
@@ -40,23 +40,27 @@ function longestList(entries: readonly JsonEntry[]): number {
 }
 
 export function bodyDigest(body: JsonValue, bytes: Uint8Array): string {
-  const at = body.kind === 'object' && isSealedJson(body) ? longestList(body.entries) : -1
-  const list = at === -1 || body.kind !== 'object' ? undefined : body.entries[at]
-  if (list === undefined || list.value.kind !== 'array') return digestOf(bytes)
-  const before = body.kind === 'object' ? body.entries.slice(0, at) : []
-  const after = body.kind === 'object' ? body.entries.slice(at + 1) : []
-  const head = `{${before.length === 0 ? '' : `${entriesText(before)},`}${JSON.stringify(list.key)}:[`
-  const pieces = list.value.items.flatMap((item, index): DigestPiece[] => {
-    const piece = { key: isSealedJson(item) ? item : {}, text: () => writeJsonText(item) }
+  if (body.kind !== 'object' || !isSealedJson(body)) return digestOf(bytes)
+  const at = longestList(body.entries)
+  const list = body.entries[at]
+  const items = list?.value.kind === 'array' ? list.value.items : []
+  const [item] = items
+  if (list === undefined || item === undefined || !isSealedJson(item)) return digestOf(bytes)
+  const before = body.entries.slice(0, at)
+  const after = body.entries.slice(at + 1)
+  const pieces = items.flatMap((each, index): DigestPiece[] => {
+    const piece = { key: isSealedJson(each) ? each : {}, text: () => writeJsonText(each) }
     return index === 0 ? [piece] : [COMMA, piece]
   })
-  const tail = `]${after.length === 0 ? '' : `,${entriesText(after)}`}}`
-  const first = pieces[0]?.key
   const done = digestText(
-    { head, pieces, tail },
+    {
+      head: `{${before.length === 0 ? '' : `${entriesText(before)},`}${JSON.stringify(list.key)}:[`,
+      pieces,
+      tail: `]${after.length === 0 ? '' : `,${entriesText(after)}`}}`,
+    },
     'hex',
-    first === undefined ? null : (progress.get(first) ?? null),
+    progress.get(item) ?? null,
   )
-  if (first !== undefined) progress.set(first, done.state)
+  progress.set(item, done.state)
   return done.digest
 }
