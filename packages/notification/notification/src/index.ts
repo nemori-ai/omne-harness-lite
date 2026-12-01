@@ -20,3 +20,14 @@ export {
 } from './delivery.ts'
 export { createCatalog, type CatalogDependencies } from './catalog.ts'
 export { createDemand, type DemandDependencies } from './demand.ts'
+export {
+  PULL_BACKOFF_CAP_MS,
+  PULL_FAILURE_LIMIT,
+  PULL_FLOOR_MS,
+  afterPull,
+  firstPullState,
+  pullDue,
+  pullInterval,
+  readPullAnswer,
+  type PullOutcome,
+} from './pulling.ts'
