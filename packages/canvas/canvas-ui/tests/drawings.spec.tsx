@@ -46,11 +46,11 @@ describe('a thing is drawn by the drawing put on its kind', () => {
     expect(within(page('a')).getByText('note:ref-a:sheet')).toBeTruthy()
   })
 
-  it('with nobody putting one, a declared kind is the generic page: its name and the reference', async () => {
+  it('with nobody putting one, a declared kind is the generic page: its name, not the reference', async () => {
     await opened(canvas([NOTE_A]))
     expect(standing('a')).toBe('declared')
     expect(page('a').querySelector('.canvas-generic-kind')?.textContent).toBe('便签')
-    expect(page('a').querySelector('.canvas-generic-ref')?.textContent).toBe('ref-a')
+    expect(page('a').textContent).not.toContain('ref-a')
     expect(note('a')).toBeNull()
   })
 })
@@ -60,8 +60,9 @@ describe('what the canvas cannot draw has its own look each; none is empty, none
     const world = await opened(canvas([NOTE_A]), [])
     await put(world.root, 'notes-ui', NOTE, say('note'))
     expect(standing('a')).toBe('undeclared')
-    expect(note('a')).toBe('这一类现在没有声明')
-    expect(page('a').querySelector('.canvas-generic-kind')?.textContent).toBe(NOTE)
+    expect(note('a')).toBe('这类东西现在显示不了')
+    expect(page('a').querySelector('.canvas-generic-kind')).toBeNull()
+    expect(page('a').textContent).not.toContain(NOTE)
   })
 
   it('kinds that cannot be read are a basis that cannot be had', async () => {
@@ -106,7 +107,7 @@ describe('what the canvas cannot draw has its own look each; none is empty, none
     await put(world.root, 'notes-ui', NOTE, () => {
       throw new Error('cannot draw')
     })
-    expect(page('a').querySelector('.canvas-generic-ref')?.textContent).toBe('ref-a')
+    expect(page('a').querySelector('.canvas-generic-kind')?.textContent).toBe('便签')
     expect(note('a')).toBeNull()
   })
 
@@ -124,7 +125,7 @@ describe('what the canvas cannot draw has its own look each; none is empty, none
       console.error = quiet
     }
     expect(standing('a')).toBe('declared')
-    expect(page('a').querySelector('.canvas-generic-ref')?.textContent).toBe('ref-a')
+    expect(page('a').querySelector('.canvas-generic-kind')?.textContent).toBe('便签')
     expect(within(page('b')).getByText('other:ref-b:sheet')).toBeTruthy()
   })
 })

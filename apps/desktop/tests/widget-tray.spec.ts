@@ -22,7 +22,7 @@ describe('the menu of the menu bar item', () => {
     ).toEqual([
       { kind: 'row', key: 'clock.face', label: '番茄钟', checked: true },
       { kind: 'row', key: 'todo.list', label: '待办', checked: false },
-      { kind: 'refused', label: '⌃⌥Space 没有注册上：被别的应用占着' },
+      { kind: 'refused', label: '⌃⌥Space 被别的应用占着，按了唤不出小组件' },
       { kind: 'separator' },
       { kind: 'main', label: '打开主窗口' },
       { kind: 'quit', label: '退出 Omne' },

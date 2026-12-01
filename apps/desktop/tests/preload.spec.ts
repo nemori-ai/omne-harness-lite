@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { VISUAL_IPC, type OmneDesktopBridge } from '../src/shared/desktop-bridge.ts'
+import { CONNECTION_IPC, VISUAL_IPC, type OmneDesktopBridge } from '../src/shared/desktop-bridge.ts'
 
 const wire = vi.hoisted(() => ({
   sendSync: vi.fn<() => unknown>(() => ({ record: null, pending: false })),
   expose: vi.fn<(key: string, bridge: OmneDesktopBridge) => void>(),
-  invoke: vi.fn<(channel: string, payload: unknown) => Promise<unknown>>(),
+  invoke: vi.fn<(channel: string, payload?: unknown) => Promise<unknown>>(),
+  on: vi.fn<(channel: string, listener: (event: unknown, value: unknown) => void) => void>(),
 }))
 vi.mock('electron', () => ({
   contextBridge: { exposeInMainWorld: wire.expose },
@@ -16,7 +17,7 @@ async function load(): Promise<OmneDesktopBridge['visual']> {
   expect(wire.expose).toHaveBeenCalledOnce()
   const [key, bridge] = wire.expose.mock.calls[0]!
   expect(key).toBe('omneDesktop')
-  expect(Object.keys(bridge).sort()).toEqual(['printPreview', 'visual', 'webPreview'])
+  expect(Object.keys(bridge).sort()).toEqual(['connection', 'printPreview', 'visual', 'webPreview'])
   return bridge.visual
 }
 
@@ -64,4 +65,27 @@ it('survives an unavailable seed and distinguishes a denied read from an empty m
   expect(visual.seed).toBeNull()
   expect(() => visual.read()).toThrow('visual mirror unavailable')
   expect(visual.read()).toEqual({ record: null, pending: false })
+})
+
+it('asks whether the connection is given up on the first subscription only, then follows what the main process tells', async () => {
+  await load()
+  const connection = wire.expose.mock.calls[0]![1].connection!
+  expect(wire.invoke).not.toHaveBeenCalled()
+  let told = 0
+  wire.invoke.mockResolvedValueOnce(true)
+  const stop = connection.subscribe(() => void (told += 1))
+  connection.subscribe(() => undefined)
+  await Promise.resolve()
+  await Promise.resolve()
+  expect(wire.invoke.mock.calls).toEqual([[CONNECTION_IPC.read]])
+  expect([connection.current(), told]).toEqual([true, 1])
+  const [channel, changed] = wire.on.mock.calls[0]!
+  expect(channel).toBe(CONNECTION_IPC.changed)
+  changed({}, true)
+  expect(told).toBe(1)
+  changed({}, false)
+  expect([connection.current(), told]).toEqual([false, 2])
+  stop()
+  changed({}, true)
+  expect(told).toBe(2)
 })

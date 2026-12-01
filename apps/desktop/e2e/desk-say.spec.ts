@@ -17,7 +17,7 @@ const replyIn = (note: Locator) => note.locator('.omne-say-reply-text')
 const part = (on: Page, selector: string): Promise<string | null> =>
   on.evaluate(`document.querySelector('${selector}')?.getAttribute('data-omne-part') ?? null`)
 
-test('说话笺只有一块：窗口里写半句不发，到桌面上单击形，字在；Escape 再单击，字还在；发出去，字清掉，agent 回的话出现在笺里；桌面上写的半句，回窗口里开也在，桌面上的先收，回的话也在', async ({
+test('说话笺只有一块：窗口里写半句不发，到桌面上单击形，字在；Escape 再单击，字还在；发出去，字清掉，agent 回的话出现在笺里；回窗口里开，桌面上的先收，回的话也在；桌面上写下一句，回窗口里字在，回的话离开', async ({
   launchApp,
 }) => {
   test.setTimeout(180_000)
@@ -66,14 +66,25 @@ test('说话笺只有一块：窗口里写半句不发，到桌面上单击形�
     await expect(replyIn(noteOn(desk))).toContainText(REPLY, { timeout: 30_000 })
   })
 
+  await test.step('回窗口里按随身入口：桌面上的先收，回的话也在', async () => {
+    await page.getByRole('button', { name: COMPANION }).click()
+    await expect(noteIn(page)).toBeVisible({ timeout: 10_000 })
+    await expect(noteOn(desk)).toHaveCount(0, { timeout: 10_000 })
+    await expect(replyIn(noteIn(page))).toContainText(REPLY)
+  })
+
   const other = `桌面上的半句 ${randomUUID().slice(0, 6)}`
-  await test.step('在桌面上再写半句不发，回窗口里按随身入口：窗口里的笺里是这半句，桌面上的已经收起', async () => {
+  await test.step('在桌面上再写半句不发，回窗口里按随身入口：窗口里的笺里是这半句；人写下一句，回的话离开笺（DT-63）', async () => {
+    await blurMain(app)
+    await deskFigure(desk).click()
+    await expect(noteOn(desk)).toBeVisible({ timeout: 10_000 })
     await fieldOf(desk).fill(other)
+    await expect(replyIn(noteOn(desk))).toHaveCount(0)
     await page.getByRole('button', { name: COMPANION }).click()
     await expect(noteIn(page)).toBeVisible({ timeout: 10_000 })
     await expect(fieldOf(page)).toHaveValue(other)
     await expect(noteOn(desk)).toHaveCount(0, { timeout: 10_000 })
-    await expect(replyIn(noteIn(page))).toContainText(REPLY)
+    await expect(replyIn(noteIn(page))).toHaveCount(0)
   })
 
   await test.step('在窗口里按 Escape 再按随身入口：字还在', async () => {

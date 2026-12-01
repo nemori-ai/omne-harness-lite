@@ -130,7 +130,7 @@ function AwayGroup(
   const shown =
     away.kind === 'read'
       ? away.items.filter(item => {
-          const name = kindName(item, standingOf(kinds, item.reference.kind))
+          const name = kindName(standingOf(kinds, item.reference.kind))
           return `${name} ${item.reference.ref}`.toLowerCase().includes(sought)
         })
       : []

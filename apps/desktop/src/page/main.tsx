@@ -8,7 +8,7 @@ import { VIEW_MARK, viewOfQuery, type ViewAsked } from '../shared/view.ts'
 import { missingAtForwarding } from '../shared/wire.ts'
 import { assembly, ownerName, pageAssembly } from './assembly.tsx'
 import { connectPageBridge, httpChannel } from './bridge.ts'
-import { watchConnectivity } from './connectivity.ts'
+import { givenUpOver, watchConnectivity } from './connectivity.ts'
 import { keepBootTokens } from './shell/boot-tokens.ts'
 import { storedFacePreference } from './shell/face.ts'
 import { adoptChanges, tokenOf, tokensOf } from './shell/changes-sheet.ts'
@@ -175,7 +175,7 @@ async function main(): Promise<void> {
       <Shell
         appName="omne"
         state={state}
-        connectivity={watched}
+        connectivity={givenUpOver(watched, window.omneDesktop?.connection)}
         theme={{
           current: () => visual.getSnapshot().effective.theme,
           select: choice => theme.select(choice),

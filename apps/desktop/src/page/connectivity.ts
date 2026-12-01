@@ -1,7 +1,8 @@
 import type { JsonValue } from '@omne-harness/json-text'
 import type { ObserveEnd, Transport } from '@omne-harness/sdk/core'
 
-export type Connectivity = 'connecting' | 'connected' | 'disconnected'
+/** `given-up`: the desktop app has stopped bringing the connection back, until the person tries again. */
+export type Connectivity = 'connecting' | 'connected' | 'disconnected' | 'given-up'
 
 export type WatchedTransport = {
   readonly transport: Transport
@@ -43,6 +44,35 @@ export function watchConnectivity(inner: Transport): WatchedTransport {
       listeners.add(listener)
       return () => {
         listeners.delete(listener)
+      }
+    },
+  }
+}
+
+type GivenUp = Readonly<{ current(): boolean; subscribe(listener: () => void): () => void }>
+
+/** The page's own connectivity, except while the desktop app says it has given up. */
+export function givenUpOver(
+  watched: Pick<WatchedTransport, 'current' | 'subscribe'>,
+  givenUp: GivenUp | undefined,
+): Pick<WatchedTransport, 'current' | 'subscribe'> {
+  if (givenUp === undefined) return watched
+  const current = (): Connectivity => (givenUp.current() ? 'given-up' : watched.current())
+  return {
+    current,
+    subscribe(listener) {
+      let last = current()
+      const changed = (): void => {
+        const next = current()
+        if (next === last) return
+        last = next
+        listener(next)
+      }
+      const stopWatched = watched.subscribe(changed)
+      const stopGivenUp = givenUp.subscribe(changed)
+      return () => {
+        stopWatched()
+        stopGivenUp()
       }
     },
   }

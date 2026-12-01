@@ -33,7 +33,7 @@ export function trayMenu(state: TrayState): readonly TrayLine[] {
   }))
   const refused: TrayLine[] = state.refused.map(chord => ({
     kind: 'refused',
-    label: `${glyph(chord)} 没有注册上：被别的应用占着`,
+    label: `${glyph(chord)} 被别的应用占着，按了唤不出小组件`,
   }))
   const head = [...rows, ...refused]
   return [
