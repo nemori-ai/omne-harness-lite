@@ -22,13 +22,6 @@
     min-height: var(--omne-control-height);
   }
 
-  .plugin-skin-builtin {
-    display: flex;
-    align-items: center;
-    gap: var(--omne-space-inline);
-    font-size: var(--omne-text-ui);
-  }
-
   .plugin-skin-plain {
     display: grid;
     gap: var(--omne-space-inline);

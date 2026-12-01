@@ -50,7 +50,7 @@ const ACTIONS: readonly ActionItem[] = [
 
 const NO_KEYS = {}
 
-function page(given: Readonly<Record<string, string>> = NO_KEYS) {
+function page(given: Readonly<Record<string, string>> = NO_KEYS, actions = ACTIONS) {
   const written: string[] = []
   let revision = 0
   const port: PreferencePort = {
@@ -64,7 +64,7 @@ function page(given: Readonly<Record<string, string>> = NO_KEYS) {
   const bindings = new KeyBindings(port, { read: () => null, write: () => undefined }, 'keys.mac')
   render(
     <KeysPage
-      actions={{ items: () => ACTIONS, subscribe: () => () => undefined }}
+      actions={{ items: () => actions, subscribe: () => () => undefined }}
       bindings={bindings}
       keys={{ now: () => given, subscribe: () => () => undefined }}
       mac
@@ -85,8 +85,9 @@ const press = async (key: string, code: string, held: KeyboardEventInit = {}) =>
 describe('the page of commands and keys (C16)', () => {
   it('lists every command but the Skills by group: name, what it does, slash form, key and whether it can run now', () => {
     page()
-    const groups = screen.getAllByRole('region').map(region => region.getAttribute('aria-label'))
-    expect(groups).toEqual(['系统命令', '控制', '界面动作'])
+    const groups = screen.getAllByRole('rowgroup').map(group => group.getAttribute('aria-label'))
+    expect(groups).toEqual(['系统命令', '提示词命令', '控制', '界面动作'])
+    expect(screen.getAllByRole('table')).toHaveLength(1)
     expect(screen.queryByText('评审')).toBeNull()
     expect(row('停止这一轮').textContent).toContain('/stop')
     expect(row('停止这一轮').textContent).toContain('⌘.')
@@ -95,12 +96,25 @@ describe('the page of commands and keys (C16)', () => {
     expect(row('停止这一轮').cells[3]!.textContent).toBe('')
     expect(row('换模型').textContent).toContain('/model')
     expect(within(row('换模型')).queryByRole('button', { name: '改键' })).toBeNull()
-    for (const table of screen.getAllByRole('table'))
+    for (const group of screen.getAllByRole('rowgroup'))
       expect(
-        within(table)
+        within(group)
           .getAllByRole('columnheader')
           .map(head => head.textContent || head.getAttribute('aria-label')),
       ).toEqual(['命令', '做什么', '键', '状态', '改键'])
+  })
+
+  it('with no session open the two groups of commands stay, each saying why it lists none', () => {
+    page(
+      NO_KEYS,
+      ACTIONS.filter(each => each.kind !== 'command'),
+    )
+    const groups = screen.getAllByRole('rowgroup').map(group => group.getAttribute('aria-label'))
+    expect(groups).toEqual(['系统命令', '提示词命令', '控制', '界面动作'])
+    for (const name of ['系统命令', '提示词命令'])
+      expect(screen.getByRole('rowgroup', { name }).textContent).toContain(
+        '打开一段会话才列得出：这一组的命令随会话而定',
+      )
   })
 
   it('a row takes the next key; the change is marked, saved to the account, and can be put back', async () => {

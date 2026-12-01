@@ -82,7 +82,7 @@ export function GlideMenu({
   const moveTo = useCallback(
     (target: EventTarget | null): void => {
       const row = target instanceof Element ? target.closest<HTMLElement>(ROW) : null
-      if (row === null) return
+      if (row === null || row.closest('[data-glide-menu]') !== container.current) return
       standingOn.current = row
       measure(row)
     },

@@ -75,7 +75,7 @@ import {
   useSaidOnce,
   type HeadingFold,
 } from './heading-fold.tsx'
-import { useModelChoiceAsked } from '../model/model-choice-ask.ts'
+import { useModelChoiceAsked, usePermissionChoiceAsked } from '../model/model-choice-ask.ts'
 import { PartDrawContext } from './part-draw.ts'
 import { ItemView, speakerOf } from './parts.tsx'
 import { useFollowBottom } from './scroll.ts'
@@ -378,20 +378,24 @@ function SessionMore({
   readonly choices: (session: string) => ReactNode
 }) {
   const [said, say] = useState<string | null>(null)
-  const [open, setOpen] = useState<'shut' | 'open' | 'model'>('shut')
+  const [open, setOpen] = useState<'shut' | 'open' | 'model' | 'mode'>('shut')
   const menu = useMemo<HeadingFold>(
     () => ({
       place: 'menu',
       folded,
       say,
-      ...(open === 'model' ? { opening: FOLD_RANK.model } : {}),
+      ...(open === 'model' || open === 'mode' ? { opening: FOLD_RANK[open] } : {}),
     }),
     [folded, open],
   )
   const asked = useCallback(() => {
     if (folded >= FOLD_RANK.model) setOpen('model')
   }, [folded])
+  const askedMode = useCallback(() => {
+    if (folded >= FOLD_RANK.mode) setOpen('mode')
+  }, [folded])
   useModelChoiceAsked(session, asked)
+  usePermissionChoiceAsked(session, askedMode)
   useSaidOnce(said, say)
   return (
     <>

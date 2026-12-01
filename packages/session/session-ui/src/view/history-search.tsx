@@ -30,6 +30,7 @@ import {
   type SearchView,
 } from '../model/history-search.ts'
 import type { ArchivedDirectory } from '../model/paper.ts'
+import { readableSnippet } from '../model/search-snippet.ts'
 import { sessionName, shownBy } from '../model/session-list.ts'
 import type { SessionWorkspaces } from '../model/session-workspaces.ts'
 import { ReadOnEnd } from './read-on-end.tsx'
@@ -77,7 +78,7 @@ function HitRow({
   now: number
   onOpen: () => void
 }) {
-  const { before, match, after } = hit.snippet
+  const { before, match, after } = readableSnippet(hit.snippet)
   return (
     <li>
       <ListReadingRow

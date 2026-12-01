@@ -381,7 +381,7 @@ describe('the creation slot inside the assets of one category', () => {
       operation: 'c-1',
       answer: created as never,
     })
-    expect(done.state.creating).toEqual({ kind: 'done', text: '已新建 notes。' })
+    expect(done.state.creating).toEqual({ kind: 'done', text: '已新建 notes。', name: 'notes' })
     expect(done.effects).toEqual([{ kind: 'list', token: done.state.issued, after: null }])
   })
 

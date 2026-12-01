@@ -146,6 +146,18 @@ describe('the page of the skins', () => {
     expect(within(rowOf('自带的样子')).queryByText('在用')).toBeNull()
   })
 
+  it('takes the look it shipped with off a press on its words, which stand as the other rows stand (UR-0722)', () => {
+    const t = shown([INK, SEA], { ink: UP, sea: UP })
+    act(() => void fireEvent.click(screen.getByRole('radio', { name: '深海' })))
+    expect(t.worn.at(-1)).toBe('sea')
+    act(() => void fireEvent.click(within(rowOf('自带的样子')).getByText('自带的样子')))
+    expect(t.worn.at(-1)).toBeUndefined()
+    expect(within(rowOf('自带的样子')).getByText('在用')).toBeDefined()
+    const builtIn = rowOf('自带的样子').querySelector('.list-reading-row')
+    expect(builtIn?.children[1]?.className).toBe('list-reading-row-body')
+    expect(builtIn?.lastElementChild?.className).toBe('list-reading-row-time')
+  })
+
   it('opens the details of a skin from the body of its row, which say whether it is worn', () => {
     shown([INK, SEA], { ink: UP, sea: UP })
     act(() => void fireEvent.click(within(rowOf('深海')).getByRole('button')))

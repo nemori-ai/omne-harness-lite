@@ -2,6 +2,7 @@ import { PART_ATTRIBUTE, type ActionItem, type ActionKey } from '@omne-harness/s
 import { reachable } from '@omne-harness/ui-kit'
 import {
   sessionHeaderModel,
+  sessionHeaderMore,
   sessionHeaderPermission,
   sessionListNew,
   sessionTranscript,
@@ -19,6 +20,7 @@ export type SessionActionDeps = Readonly<{
   calls: CallControls
   show: (page: string) => void
   pages: Readonly<{ conversation: string; search: string }>
+  permission: Readonly<{ open(session: string): void }>
 }>
 
 const CONTROL = '这一轮'
@@ -81,6 +83,29 @@ function press(selector: string): true | string {
 const pressed = (selector: string) => (): void => {
   const done = press(selector)
   if (done !== true) throw new Error(done)
+}
+
+function permissionChoice(deps: SessionActionDeps) {
+  const part = sessionHeaderPermission
+  const folded = (): boolean =>
+    document.querySelector(`[data-folded] ${partAt(part)}`) !== null &&
+    controlAt(partAt(sessionHeaderMore)) !== undefined
+  const session = (): string | undefined => {
+    const state = deps.driver()?.getState().session
+    return state?.kind === 'open' ? state.session : undefined
+  }
+  return {
+    available: (): true | string =>
+      controlAt(partAt(part)) !== undefined || (folded() && session() !== undefined)
+        ? true
+        : NO_CONTROL,
+    run: (): void => {
+      const open = session()
+      if (controlAt(partAt(part)) === undefined && folded() && open !== undefined)
+        return deps.permission.open(open)
+      pressed(partAt(part))()
+    },
+  }
 }
 
 function runControls(deps: SessionActionDeps): readonly ActionItem[] {
@@ -244,8 +269,7 @@ function moves(deps: SessionActionDeps): readonly ActionItem[] {
     }),
     ui('session.pick-permission', '选权限处理模式', VIEW, 34, {
       keys: at('global', 'Mod+Shift+P'),
-      available: there(partAt(sessionHeaderPermission)),
-      run: pressed(partAt(sessionHeaderPermission)),
+      ...permissionChoice(deps),
     }),
     ui('session.side-panel', '展开或收起侧边区', VIEW, 35, {
       keys: at('global', 'Mod+Alt+B'),
