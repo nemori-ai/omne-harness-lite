@@ -11,6 +11,8 @@ export type StoreRead<T> = Readonly<{ kind: 'read'; value: T }> | Readonly<{ kin
 /** The goals of the tenants. A write is one commit of one tenant and runs one script. */
 export interface GoalStore {
   commit(tenant: string, command: CommitCommand): Promise<StoreAnswer<CommitResult>>
+  /** The closure of that goal was handed over: cleared whatever was written since; cleared twice is cleared once. */
+  closureTold(tenant: string, session: string, generation: number): Promise<StoreAnswer<null>>
   latest(tenant: string, session: string): Promise<StoreRead<GoalRecord | null>>
   /** The goals that still owe their session a reminder, the examining side a batch, or the outside their closure. */
   owing(tenant: string): Promise<StoreRead<readonly GoalRecord[]>>

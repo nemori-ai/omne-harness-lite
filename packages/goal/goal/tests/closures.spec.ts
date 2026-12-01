@@ -149,4 +149,16 @@ describe('telling a closure through the port', () => {
       { at: expect.any(String) },
     ])
   })
+
+  it('a debt left owed is cleared after the next goal was set, and is not told again', async () => {
+    const { goals, tell, store, direct } = await cancelOne('unavailable')
+    value(await goals.write(OWNER, direct({ operation: 'op-2' })))
+    tell.state.kind = 'taken'
+    await goals.reconcile(TENANT)
+    expect(tell.told).toHaveLength(2)
+    const owing = await store.owing(TENANT)
+    expect(owing.kind === 'read' ? owing.value.map(row => row.state.generation) : null).toEqual([])
+    await goals.reconcile(TENANT)
+    expect(tell.told).toHaveLength(2)
+  })
 })

@@ -3,7 +3,8 @@ import { expect, it } from 'vitest'
 it('the public entries export the registry, its ports and the test doubles', async () => {
   const root = (await import('@omne-harness/goal')) as Record<string, unknown>
   expect(Object.keys(root).sort()).toEqual(
-    ['ask', 'changedIn', 'closureOf', 'commitGoal', 'createGoals', 'decideCommand'].concat([
+    ['ask', 'changedIn', 'clearClosure', 'closureOf', 'commitGoal', 'createGoals'].concat([
+      'decideCommand',
       'decideWrite',
       'describeProposal',
       'digestOf',

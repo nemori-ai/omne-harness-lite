@@ -1,6 +1,6 @@
 import { owesExamination, type GoalRecord, type JudgeModel } from '@omne-harness/goal-contract'
 import type { GoalStore, StoreAnswer, StoreRead } from '../store.ts'
-import { commitGoal, type GoalTxn } from '../txn.ts'
+import { clearClosure, commitGoal, type GoalTxn } from '../txn.ts'
 
 /** One tenant's goals, every one a session ever had, in the order they were set. */
 export type TenantGoals = GoalRecord[]
@@ -12,6 +12,8 @@ export function memoryTxn(rows: TenantGoals): GoalTxn {
     )
   return {
     latest: session => rows.findLast(row => row.session === session) ?? null,
+    generation: (session, generation) =>
+      rows.find(row => row.session === session && row.state.generation === generation) ?? null,
     insert(record) {
       const live = rows.some(
         row => row.session === record.session && row.state.status !== 'settled',
@@ -70,6 +72,16 @@ export function createMemoryGoalStore(): MemoryGoalStore {
       } catch {
         return { kind: 'rolled-back' }
       }
+    },
+    async closureTold(tenant, session, generation) {
+      const pending = fault
+      fault = null
+      if (pending === 'rolled-back') return { kind: 'rolled-back' }
+      if (pending === 'unknown-before-commit') return { kind: 'unknown' }
+      clearClosure(memoryTxn(of(tenant)), { session, generation })
+      return pending === 'unknown-after-commit'
+        ? { kind: 'unknown' }
+        : { kind: 'committed', value: null }
     },
     latest: (tenant, session) => read(tenant, rows => memoryTxn(rows).latest(session)),
     owing: tenant => read(tenant, rows => rows.filter(owes)),

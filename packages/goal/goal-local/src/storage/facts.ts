@@ -32,6 +32,13 @@ export function sqlTxn(port: SqlPort): GoalTxn {
           [session],
         ).rows,
       )[0] ?? null,
+    generation: (session, generation) =>
+      parsed(
+        port.execute('SELECT record FROM gl_goals WHERE session = ? AND generation = ?', [
+          session,
+          generation,
+        ]).rows,
+      )[0] ?? null,
     insert(record) {
       port.execute(
         'INSERT INTO gl_goals (session, generation, version, live, owing, examiner, record) VALUES (?, ?, ?, ?, ?, ?, ?)',

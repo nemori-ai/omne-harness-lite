@@ -6,7 +6,6 @@ import {
   type GoalRecord,
 } from '@omne-harness/goal-contract'
 import type { GoalStore, StoreAnswer, StoreRead } from '../store.ts'
-import type { CommitResult } from '../txn.ts'
 
 export type StoreConformanceCase = Readonly<{
   name: string
@@ -65,7 +64,7 @@ export function conformanceGoal(change: Partial<GoalRecord> = {}, generation = 1
   }
 }
 
-function committed(answer: StoreAnswer<CommitResult>): CommitResult {
+function committed<T>(answer: StoreAnswer<T>): T {
   hold(answer.kind === 'committed', `the commit answered ${answer.kind}`)
   return answer.value
 }
@@ -192,6 +191,36 @@ export const storeConformance: readonly StoreConformanceCase[] = [
       const next = { ...closed, closure: null }
       committed(await store.commit(T1, { session: S1, expected: 2, next }))
       hold(read(await store.owing(T1)).length === 0, 'a cleared closure is still listed')
+    },
+  },
+  {
+    name: 'a closure owed by a goal is cleared after the next goal was set; the next goal and its version stay as they are',
+    async run(open) {
+      const store = await open()
+      const live = conformanceGoal()
+      committed(await store.commit(T1, { session: S1, expected: 0, next: live }))
+      const closed = { ...settled(live), closure: { at: '2026-12-01T00:00:00.000Z' } }
+      committed(await store.commit(T1, { session: S1, expected: 1, next: closed }))
+      const next = conformanceGoal({ version: 3 }, 2)
+      const written = committed(await store.commit(T1, { session: S1, expected: 2, next }))
+      hold(written.kind === 'written', 'the next goal stood')
+      hold(committed(await store.closureTold(T1, S1, 1)) === null, 'the clearing stood')
+      hold(read(await store.owing(T1)).length === 0, 'a cleared closure is still listed')
+      hold(same(read(await store.latest(T1, S1)), written.record), 'the next goal was touched')
+    },
+  },
+  {
+    name: 'a closure cleared twice is cleared once, and a goal that is not there is left alone',
+    async run(open) {
+      const store = await open()
+      const closed = { ...settled(conformanceGoal()), closure: { at: '2026-12-01T00:00:00.000Z' } }
+      committed(await store.commit(T1, { session: S1, expected: 0, next: closed }))
+      committed(await store.closureTold(T1, S1, 1))
+      const once = read(await store.latest(T1, S1))
+      committed(await store.closureTold(T1, S1, 1))
+      committed(await store.closureTold(T1, S1, 7))
+      hold(same(once, { ...closed, version: 1, closure: null }), 'the first clearing is not kept')
+      hold(same(read(await store.latest(T1, S1)), once), 'a second clearing changed the goal')
     },
   },
   {

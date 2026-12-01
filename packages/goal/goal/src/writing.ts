@@ -64,12 +64,7 @@ export function createWriting(deps: GoalsDependencies) {
       .then(() => deps.closures?.told(tenant, closure) ?? ({ kind: 'unavailable' } as const))
       .catch(unknown)
     if (!settlesDebt(answer)) return deps.hints.wake(tenant)
-    const latest = await store.latest(tenant, record.session)
-    if (latest.kind === 'unavailable' || latest.value === null) return
-    const current = latest.value
-    if (current.state.generation !== record.state.generation) return
-    const next = { ...current, closure: null }
-    await store.commit(tenant, { session: record.session, expected: current.version, next })
+    await store.closureTold(tenant, record.session, record.state.generation)
   }
 
   function told(tenant: string, key: string): void {
