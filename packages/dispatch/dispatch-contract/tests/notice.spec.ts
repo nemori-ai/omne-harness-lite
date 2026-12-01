@@ -50,11 +50,12 @@ const EVENTS: readonly DispatchEvent[] = [
 it('owes an event exactly on the steps that make a dispatch report or fail', () => {
   const table: Record<string, Record<string, string | null>> = {}
   for (const event of EVENTS) {
-    table[event.kind] = {}
+    const row: Record<string, string | null> = {}
     for (const state of DISPATCH_STATES) {
       const result = transition(dispatchIn(state), event, T1)
-      table[event.kind][state] = result.kind === 'changed' ? result.next.notice : '-'
+      row[state] = result.kind === 'changed' ? result.next.notice : '-'
     }
+    table[event.kind] = row
   }
   expect(table).toEqual({
     'session-created': {
