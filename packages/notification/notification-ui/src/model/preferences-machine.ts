@@ -3,6 +3,7 @@ import {
   isTieredParams,
   type NotificationChannelBody,
   type NotificationDestinationBody,
+  type NotificationFilterBody,
   type NotificationProtocol,
   type NotificationSourceBody,
   type NotificationStrategyBody,
@@ -23,6 +24,8 @@ export type Subscription = NotificationSubscriptionBody
 export type Destination = NotificationDestinationBody
 export type Level = Subscription['level']
 export type Scope = Subscription['scope']
+export type Filter = NotificationFilterBody
+export type Attribute = NonNullable<NotificationSourceBody['types'][number]['attributes']>[number]
 export type MinLevel = Destination['minLevel']
 
 export type Plan =
@@ -59,10 +62,11 @@ export type Write =
       source: string
       type: string
       scope: Scope
+      filter?: Filter
       level: Level
       note: string | null
     }>
-  | Readonly<{ kind: 'unsubscribe'; source: string; type: string; scope: Scope }>
+  | Readonly<{ kind: 'unsubscribe'; source: string; type: string; scope: Scope; filter?: Filter }>
   | Readonly<{ kind: 'strategy'; params: TieredParamsBody | null }>
   | Readonly<{ kind: 'focus'; on: boolean }>
   | Readonly<{ kind: 'add-destination'; channel: string; address: string; minLevel: MinLevel }>
@@ -148,8 +152,24 @@ export type Step = Readonly<{ state: State; effects: readonly Effect[] }>
 
 const still = (state: State): Step => ({ state, effects: [] })
 
-export const subscriptionLanding = (source: string, type: string, scope: Scope): string =>
-  JSON.stringify(['subscription', source, type, scope])
+const valuesOf = (condition: Filter[number]): readonly string[] =>
+  'equals' in condition ? [condition.equals] : [...new Set(condition.in)].sort()
+
+export function filterKey(filter: Filter | undefined): string {
+  if (filter === undefined || filter.length === 0) return ''
+  const named = filter.map(condition => [condition.attribute, valuesOf(condition)] as const)
+  return JSON.stringify(named.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+}
+
+export const subscriptionLanding = (
+  source: string,
+  type: string,
+  scope: Scope,
+  filter?: Filter,
+): string => {
+  const key = filterKey(filter)
+  return JSON.stringify(['subscription', source, type, scope, ...(key === '' ? [] : [key])])
+}
 export const STRATEGY_LANDING = 'strategy'
 export const FOCUS_LANDING = 'focus'
 export const destinationLanding = (id: string): string => JSON.stringify(['destination', id])
@@ -160,7 +180,7 @@ function landingOf(state: State, write: Write): string {
   switch (write.kind) {
     case 'subscription':
     case 'unsubscribe':
-      return subscriptionLanding(write.source, write.type, write.scope)
+      return subscriptionLanding(write.source, write.type, write.scope, write.filter)
     case 'strategy':
       return STRATEGY_LANDING
     case 'focus':
@@ -282,8 +302,13 @@ function write(state: State, change: Write): Step {
   }
 }
 
-const sameKey = (a: Subscription, b: Pick<Subscription, 'source' | 'type' | 'scope'>) =>
-  a.source === b.source && a.type === b.type && JSON.stringify(a.scope) === JSON.stringify(b.scope)
+type Key = Pick<Subscription, 'source' | 'type' | 'scope' | 'filter'>
+
+const sameKey = (a: Key, b: Key) =>
+  a.source === b.source &&
+  a.type === b.type &&
+  JSON.stringify(a.scope) === JSON.stringify(b.scope) &&
+  filterKey(a.filter) === filterKey(b.filter)
 
 function withCatalogue(state: State, change: (value: Catalogue) => Catalogue): State {
   const { value } = state.subscriptions
@@ -374,6 +399,7 @@ export const TEXTS = {
   'term-in-past': '期限已过',
   'not-subscribable': '这一类不许订',
   'scope-does-not-fit': '范围与这一类的对象不合',
+  'filter-does-not-fit': '条件与这一类能筛的属性不合',
   address: '这个渠道不收这样的地址',
   'not-found': '这个去处已经不在了',
   'not-writable': '这个去处不能删',
@@ -382,6 +408,7 @@ export const TEXTS = {
 function refusal(answer: Written['answer']): string {
   if (answer.outcome !== 'invalid') return TEXTS.refused
   const body = (answer as { body: { reason: string; why?: string } }).body
+  if (body.why === 'filter-does-not-fit') return TEXTS['filter-does-not-fit']
   if (body.reason === 'bound-shorter')
     return `这个 agent 的「${batchLabel(body.why ?? '')}」最多等的时间比这里的时段短，先改它的提醒方式或把时段放短`
   if (body.reason === 'not-usable' && body.why !== undefined && body.why !== '')
@@ -513,6 +540,7 @@ export type TypeRow = Readonly<{
   type: string
   label: string
   kind: 'event' | 'standing'
+  attributes: readonly Attribute[]
   /** What this type comes as now: the person's subscription to all of it, or the type's default for a person. */
   value: Level
   fromDefault: boolean
@@ -528,19 +556,37 @@ export function typeRowsOf(state: State): readonly TypeRow[] {
       .filter(type => type.subscribable.includes('person'))
       .map(type => {
         const mine = list.filter(item => item.source === source.name && item.type === type.name)
-        const all = mine.find(item => item.scope.kind === 'all' && !item.expired)
+        const plain = (item: Subscription) =>
+          item.scope.kind === 'all' && filterKey(item.filter) === ''
+        const all = mine.find(item => plain(item) && !item.expired)
         return {
           source: source.name,
           sourceLabel: source.label,
           type: type.name,
           label: type.label,
           kind: type.kind,
+          attributes: type.attributes ?? [],
           value: all?.level ?? type.defaults.person,
           fromDefault: all === undefined,
-          subjects: mine.filter(item => item.scope.kind !== 'all'),
+          subjects: mine.filter(item => !plain(item)),
         }
       }),
   )
+}
+
+export function filterText(filter: Filter, attributes: readonly Attribute[]): string {
+  const said = filter.map(condition => {
+    const name = attributes.find(known => known.name === condition.attribute)?.label
+    const what = 'equals' in condition ? condition.equals : `${condition.in.join('、')} 之一`
+    return `${name ?? condition.attribute} 是 ${what}`
+  })
+  return `只要 ${said.join('，')}`
+}
+
+export function conditionOf(attribute: string, written: readonly string[]): Filter[number] | null {
+  const values = [...new Set(written.map(value => value.trim()).filter(value => value !== ''))]
+  if (values.length === 0) return null
+  return values.length === 1 ? { attribute, equals: values[0]! } : { attribute, in: values }
 }
 
 export function typeNameOf(state: State, source: string, type: string | null): string {

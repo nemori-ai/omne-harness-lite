@@ -9,7 +9,7 @@ import type { ObjectPicker } from '../src/view/pane.ts'
 import { SubscriptionsPane } from '../src/view/subscriptions-pane.tsx'
 import { stubAnimation } from './fixtures/dom-stubs.ts'
 import { createFakeClient } from './fixtures/fake-client.ts'
-import { SOURCES, subscription } from './fixtures/preferences.ts'
+import { SOURCES, eventType, subscription } from './fixtures/preferences.ts'
 
 const TENANT_TEXT =
   '{"organization":"org_00000000000000000000000000","account":"acc_00000000000000000000000001"}'
@@ -258,5 +258,167 @@ describe('the pane of subscriptions', () => {
     await shown()
     expect(screen.queryByText('你的订阅')).toBeNull()
     expect(screen.queryByText('还没有订阅')).toBeNull()
+  })
+})
+
+describe('conditions on the attributes a type declares', () => {
+  const ATTRIBUTES = [
+    { name: 'service', label: 'service', atSource: false },
+    { name: 'region', label: '地区', atSource: true },
+  ]
+  const DECLARED = [
+    {
+      ...SOURCES[0]!,
+      types: [
+        eventType('done', { attributes: ATTRIBUTES }),
+        eventType('waiting', { kind: 'standing' }),
+      ],
+    },
+  ]
+  const BILLING = [{ attribute: 'service', equals: 'billing' }]
+  const ROW = '类型 done：全部 · 只要 service 是 billing'
+
+  beforeAll(() => {
+    Object.assign(Element.prototype, {
+      hasPointerCapture: () => false,
+      releasePointerCapture: () => undefined,
+      setPointerCapture: () => undefined,
+      scrollIntoView: () => undefined,
+    })
+  })
+
+  async function adding(type: string) {
+    const more = screen.getByRole('button', { name: `${type}的更多` })
+    fireEvent.pointerDown(more, { button: 0, ctrlKey: false })
+    fireEvent.click(await screen.findByRole('menuitem', { name: '加条件' }))
+    await settle()
+    return within(screen.getByRole('form', { name: `${type}加条件` }))
+  }
+  const write = (form: ReturnType<typeof within>, at: number, value: string) =>
+    fireEvent.change(form.getAllByRole('textbox', { name: '值' })[at]!, { target: { value } })
+
+  it('only a type that declares attributes has the entry to add a condition', async () => {
+    await shown([], picks, DECLARED)
+    expect(
+      screen.getAllByRole('button', { name: /的更多$/ }).map(b => b.getAttribute('aria-label')),
+    ).toEqual(['类型 done的更多'])
+  })
+
+  it('an attribute and one value subscribe to all of the type on that condition, weak', async () => {
+    const fake = await shown([], picks, DECLARED)
+    const form = await adding('类型 done')
+    write(form, 0, ' billing ')
+    fireEvent.click(form.getByRole('button', { name: '确定' }))
+    const call = await fake.next('set-subscription')
+    expect(call.body).toEqual({
+      ...target,
+      source: 'demo.things',
+      type: 'done',
+      scope: ALL,
+      filter: BILLING,
+      level: 'weak',
+      note: null,
+      term: { kind: 'standing' },
+    })
+    expect(screen.queryByRole('form', { name: '类型 done加条件' })).toBeNull()
+  })
+
+  it('several values are a condition that the attribute is one of them', async () => {
+    const fake = await shown([], picks, DECLARED)
+    const form = await adding('类型 done')
+    fireEvent.keyDown(form.getByRole('combobox', { name: '属性' }), { key: 'Enter' })
+    fireEvent.click(await screen.findByRole('option', { name: '地区' }))
+    write(form, 0, 'eu')
+    fireEvent.click(form.getByRole('button', { name: '再加一个值' }))
+    write(form, 1, 'us')
+    fireEvent.click(form.getByRole('button', { name: '再加一个值' }))
+    write(form, 2, 'eu')
+    fireEvent.click(form.getByRole('button', { name: '确定' }))
+    const call = await fake.next('set-subscription')
+    expect(call.body).toEqual({
+      ...target,
+      source: 'demo.things',
+      type: 'done',
+      scope: ALL,
+      filter: [{ attribute: 'region', in: ['eu', 'us'] }],
+      level: 'weak',
+      note: null,
+      term: { kind: 'standing' },
+    })
+  })
+
+  it('when the condition does not fit the type, the row of the type says so', async () => {
+    const fake = await shown([], picks, DECLARED)
+    write(await adding('类型 done'), 0, 'billing')
+    fireEvent.click(screen.getByRole('button', { name: '确定' }))
+    ;(await fake.next('set-subscription')).answer({
+      outcome: 'invalid',
+      body: { reason: 'request', why: 'filter-does-not-fit' },
+    })
+    await settle()
+    expect(alerts()).toEqual([TEXTS['filter-does-not-fit']])
+    expect(screen.queryByRole('group', { name: `${ROW}的强度` })).toBeNull()
+  })
+
+  it('a subscription on a condition is its own row: its level and its removal carry the condition', async () => {
+    const fake = await shown(
+      [subscription('done', ALL, 'strong', { filter: BILLING })],
+      picks,
+      DECLARED,
+    )
+    expect(levelOf('类型 done的强度')).toBe('弱')
+    expect(screen.queryAllByRole('button', { name: /恢复默认$/ })).toEqual([])
+    choose(`${ROW}的强度`, '不收')
+    const call = await fake.next('set-subscription')
+    expect(call.body).toEqual({
+      ...target,
+      source: 'demo.things',
+      type: 'done',
+      scope: ALL,
+      filter: BILLING,
+      level: 'off',
+      note: null,
+      term: { kind: 'standing' },
+    })
+    call.answer(ok(subscription('done', ALL, 'off', { filter: BILLING })))
+    await settle()
+    confirmRemove(`删掉${ROW}`)
+    const removal = await fake.next('remove-subscription')
+    expect(removal.body).toEqual({
+      ...target,
+      source: 'demo.things',
+      type: 'done',
+      scope: ALL,
+      filter: BILLING,
+    })
+  })
+
+  it('your subscriptions write the condition after the scope', async () => {
+    await shown(
+      [
+        subscription('done', ALL, 'weak', { filter: BILLING }),
+        subscription('done', ALL, 'strong', {
+          filter: [{ attribute: 'service', in: ['billing', 'search'] }],
+        }),
+        subscription('done', { kind: 'subject', equals: 's-1' }, 'weak', {
+          filter: [
+            { attribute: 'region', equals: 'eu' },
+            { attribute: 'service', equals: 'billing' },
+          ],
+        }),
+      ],
+      picks,
+      DECLARED,
+    )
+    const rows = [
+      ...document.querySelectorAll(
+        '[data-omne-part="notification.preferences.subscriptions.mine"]',
+      ),
+    ].map(row => row.textContent)
+    expect(rows).toEqual([
+      '演示的来源 · 类型 done全部 · 只要 service 是 billing · 弱通知',
+      '演示的来源 · 类型 done全部 · 只要 service 是 billing、search 之一 · 强通知',
+      '演示的来源 · 类型 done「s-1」 · 只要 地区 是 eu，service 是 billing · 弱通知',
+    ])
   })
 })

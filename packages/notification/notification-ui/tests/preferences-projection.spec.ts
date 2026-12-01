@@ -109,6 +109,22 @@ describe('the projections before anything is read', () => {
     expect(FOCUS_LANDING).toBe('focus')
     expect(destinationLanding('d1')).toBe('["destination","d1"]')
   })
+
+  it('a filter lands on one key whatever order its conditions and values come in', () => {
+    const one = subscriptionLanding('s', 't', ALL, [
+      { attribute: 'b', in: ['y', 'x'] },
+      { attribute: 'a', equals: '1' },
+    ])
+    const other = subscriptionLanding('s', 't', ALL, [
+      { attribute: 'a', in: ['1'] },
+      { attribute: 'b', in: ['x', 'y', 'x'] },
+    ])
+    expect([one, other]).toEqual([
+      '["subscription","s","t",{"kind":"all"},"[[\\"a\\",[\\"1\\"]],[\\"b\\",[\\"x\\",\\"y\\"]]]"]',
+      one,
+    ])
+    expect(subscriptionLanding('s', 't', ALL, [])).toBe(subscriptionLanding('s', 't', ALL))
+  })
 })
 
 describe('subscriptions with writes on their way', () => {
