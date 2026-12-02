@@ -229,7 +229,7 @@ await journey(
     if (daily?.schedule === undefined)
       return { result: '走不通', where: '没有建出要归档的安排', checks }
 
-    // 5: the first morning. The Job does its work; its archive waits and nothing is kept.
+    // The Jobs of the schedule and what became of each one's archive.
     const nextOf = () => omne(['schedule', 'show', '--schedule', daily.schedule])?.body?.next?.at
     const jobs = () =>
       (omne(['schedule', 'jobs', '--schedule', daily.schedule])?.body?.items ?? []).flatMap(item =>
@@ -256,13 +256,26 @@ await journey(
       d.step(`早上（${String(due)}）：作业 ${short([done[0]?.state, done[0]?.outcome])}`)
       return { due, job: done[0] }
     }
-    const day1 = await morning()
-    await sleep(20_000)
-    const waiting = archiveOf(day1.job)
+    // A morning ends with its Job done or failed on its own; a failed Job has nothing to archive.
+    const days = []
+    /** Walks mornings until one more Job succeeded, at most `most` of them; answers that morning, or none. */
+    const untilOneSucceeds = async most => {
+      for (let turn = 0; turn < most; turn += 1) {
+        const day = await morning()
+        await sleep(20_000)
+        const one = { ...day, ok: day.job?.outcome === 'succeeded', archive: archiveOf(day.job) }
+        days.push(one)
+        if (one.ok) return one
+      }
+      return undefined
+    }
+
+    // 5: the first morning whose Job succeeds: its archive waits and nothing is kept.
+    const firstDone = await untilOneSucceeds(3)
     check(
-      '第一天早上作业做成了；归档等着，成品库里没有简报',
-      day1.job?.outcome === 'succeeded' && waiting?.state === 'pending' && briefs().length === 0,
-      short([day1.job?.outcome, waiting, briefs()]),
+      '有一个早上的作业做成了；它的归档等着，成品库里没有简报',
+      firstDone !== undefined && firstDone.archive?.state === 'pending' && briefs().length === 0,
+      short([days.map(day => [day.job?.outcome, day.job?.reason, day.archive?.state]), briefs()]),
     )
 
     // 6: the owner confirms once on the schedule; the morning owed is kept.
@@ -280,7 +293,7 @@ await journey(
     const owed = await until(
       async () => briefs(),
       list => list.length >= 1,
-      5,
+      firstDone === undefined ? 0.2 : 5,
     )
     check(
       '所有者确认一次：欠着的那一期补上了，成品库里一份简报，「要你处理」里那一件没了',
@@ -293,42 +306,34 @@ await journey(
     const firstBrief =
       owed[0] === undefined ? '' : readFileSync(join(root, '成品库', owed[0]), 'utf8')
 
-    // 7: later mornings. Each Job that succeeds leaves its own version; one that fails leaves none and says why.
-    const later = []
-    for (let turn = 0; turn < 3 && later.filter(each => each.ok).length < 1; turn += 1) {
-      const day = await morning()
-      const ok = day.job?.outcome === 'succeeded'
-      const want = 1 + later.filter(each => each.ok).length + Number(ok)
-      const files = await until(
-        async () => briefs(),
-        list => list.length >= want,
-        ok ? 5 : 1,
-      )
-      const archive = archiveOf(day.job)
-      later.push({ ok, outcome: day.job?.outcome, reason: day.job?.reason, archive, files })
-    }
-    const succeeded = later.filter(each => each.ok)
-    const failed = later.filter(each => !each.ok)
-    const both = briefs()
-    check(
-      '之后的早上：做成的那一期又存一份，两期各一个文件、名字里的时刻不同，前一份原样',
-      succeeded.length === 1 &&
-        both.length === 2 &&
-        new Set(both).size === 2 &&
-        succeeded[0]?.archive?.state === 'handed' &&
-        readFileSync(join(root, '成品库', owed[0] ?? ''), 'utf8') === firstBrief,
-      short([later.map(each => [each.outcome, each.reason, each.archive?.state]), both]),
+    // 7: a later morning whose Job succeeds leaves its own version, at once: the confirmation stands.
+    const second = firstDone === undefined ? undefined : await untilOneSucceeds(3)
+    const both = await until(
+      async () => briefs(),
+      list => list.length >= 2,
+      second === undefined ? 0.2 : 5,
     )
     check(
-      '作业自己没做成的那一期不归档，写明原因；它不留文件',
+      '之后做成的那一期又存一份：两期各一个文件、名字里的时刻不同，前一份原样',
+      second !== undefined &&
+        both.length === 2 &&
+        new Set(both).size === 2 &&
+        archiveOf(second.job)?.state === 'handed' &&
+        readFileSync(join(root, '成品库', owed[0] ?? ''), 'utf8') === firstBrief,
+      short([days.map(day => [day.job?.outcome, day.job?.reason, day.archive?.state]), both]),
+    )
+    const failed = days.filter(day => !day.ok)
+    check(
+      '作业自己没做成的那几期不归档、写明原因，也不留文件',
       failed.every(
-        each =>
-          each.archive?.state === 'refused' &&
-          /no (final )?result/u.test(each.archive?.refusal ?? ''),
-      ),
-      short(
-        failed.map(each => [each.outcome, each.reason, each.archive?.state, each.archive?.refusal]),
-      ),
+        day =>
+          day.archive?.state === 'refused' &&
+          /no (final )?result/u.test(day.archive?.refusal ?? ''),
+      ) && briefs().length === days.filter(day => day.ok).length,
+      short(failed.map(day => [day.job?.outcome, day.job?.reason, day.archive?.refusal])),
+    )
+    d.step(
+      `一共走了 ${String(days.length)} 个早上：做成 ${String(days.length - failed.length)} 份，作业自己没做成 ${String(failed.length)} 份（原因 ${short(failed.map(day => day.job?.reason))}）`,
     )
     const record = (await drbs('history', { drb, after: 0, limit: 100, kinds: ['operation'] }))
       ?.body
