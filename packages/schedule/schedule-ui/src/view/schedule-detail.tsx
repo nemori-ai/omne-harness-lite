@@ -168,7 +168,7 @@ function ScheduleReading({
   return (
     <>
       <ReadingToolbar
-        name={picked.name}
+        name={detail.kind === 'read' ? scheduleName(detail.value) : picked.name}
         back={
           <IconButton label="回到列表" onClick={onBack}>
             <BackIcon aria-hidden="true" />

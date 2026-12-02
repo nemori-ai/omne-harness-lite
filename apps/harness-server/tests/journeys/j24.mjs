@@ -293,20 +293,40 @@ await journey(
     const firstBrief =
       owed[0] === undefined ? '' : readFileSync(join(root, '成品库', owed[0]), 'utf8')
 
-    // 7: the second morning leaves its own version; the first is as it was.
-    const day2 = await morning()
-    const both = await until(
-      async () => briefs(),
-      list => list.length >= 2,
-      5,
-    )
+    // 7: later mornings. Each Job that succeeds leaves its own version; one that fails leaves none and says why.
+    const later = []
+    for (let turn = 0; turn < 3 && later.filter(each => each.ok).length < 1; turn += 1) {
+      const day = await morning()
+      const ok = day.job?.outcome === 'succeeded'
+      const want = 1 + later.filter(each => each.ok).length + Number(ok)
+      const files = await until(
+        async () => briefs(),
+        list => list.length >= want,
+        ok ? 5 : 1,
+      )
+      const archive = archiveOf(day.job)
+      later.push({ ok, outcome: day.job?.outcome, reason: day.job?.reason, archive, files })
+    }
+    const succeeded = later.filter(each => each.ok)
+    const failed = later.filter(each => !each.ok)
+    const both = briefs()
     check(
-      '第二天早上又一份：两期各一个文件，名字里的时刻不同，前一份原样',
-      day2.job?.outcome === 'succeeded' &&
+      '之后的早上：做成的那一期又存一份，两期各一个文件、名字里的时刻不同，前一份原样',
+      succeeded.length === 1 &&
         both.length === 2 &&
         new Set(both).size === 2 &&
+        succeeded[0]?.archive?.state === 'handed' &&
         readFileSync(join(root, '成品库', owed[0] ?? ''), 'utf8') === firstBrief,
-      short([day2.job?.outcome, both]),
+      short([later.map(each => [each.outcome, each.reason, each.archive?.state]), both]),
+    )
+    check(
+      '作业自己没做成的那一期不归档，写明原因；它不留文件',
+      failed.every(
+        each => each.archive?.state === 'refused' && /no (final )?result/u.test(each.archive?.refusal ?? ''),
+      ),
+      short(
+        failed.map(each => [each.outcome, each.reason, each.archive?.state, each.archive?.refusal]),
+      ),
     )
     const record = (await drbs('history', { drb, after: 0, limit: 100, kinds: ['operation'] }))
       ?.body
@@ -315,7 +335,7 @@ await journey(
       .map(entry => entry.by?.kind)
     check(
       '经手记录里：人存的、agent 存的与归档存的各有其人，归档记在确认的人名下',
-      keeps.filter(kind => kind === 'person').length >= 3 && keeps.includes('agent'),
+      keeps.filter(kind => kind === 'person').length === 3 && keeps.includes('agent'),
       short(keeps),
     )
 

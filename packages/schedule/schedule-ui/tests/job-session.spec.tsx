@@ -161,6 +161,7 @@ it('S0 a jump that names a schedule opens the page on that schedule: its record 
     },
   })
   expect(screen.getByRole('heading', { name: '每日回信' })).toBeTruthy()
+  expect(document.querySelector('.list-reading-toolbar-name')?.textContent).toBe('每日回信')
   expect(screen.getByRole('button', { name: '确认归档' })).toBeTruthy()
   expect(world.fake.calls.filter(call => call.operation === 'read-job')).toEqual([])
 })
