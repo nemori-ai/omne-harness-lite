@@ -100,6 +100,7 @@ it('keeps the DRBs, their records, the request keys, what keys adopted and what 
       adoption: ADOPTION,
     })
     expect(value(await store.outbox(T1))).toEqual([
+      { id: `unsub:${B}`, kind: 'unsubscribe-members', drb: B, at: at(3) },
       { id: `closed:${B}`, kind: 'source-closed', drb: B, how: 'released', at: at(3) },
     ])
     const recalled = await store.create(T1, { ...creation('drb_0000000c' as DrbId, 'ra') })

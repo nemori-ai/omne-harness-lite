@@ -385,6 +385,7 @@ describe('what a close is judged against', () => {
     const outbox = await w.store.outbox(TENANT)
     expect(outbox.kind === 'read' && outbox.value.map(item => item.id)).toEqual([
       `operation:${id}:2`,
+      `unsub:${id}`,
     ])
   })
 })
@@ -564,7 +565,7 @@ describe('doing through a DRB: the answers', () => {
       refusal: {
         code: 'out-of-scope',
         reason: 'outside',
-        next: 'stay within what this member covers',
+        next: 'give what this operation takes, as show lists its parameters, and stay within what this member covers',
       },
     })
     expect(await w.run('drafts.send')).toEqual({
@@ -614,6 +615,15 @@ describe('doing through a DRB: the answers', () => {
         reason: 'the person said no',
         next: 'the gate of the tool itself decides this',
       },
+    })
+    w.ports.answerCalls(() => ({
+      kind: 'refused',
+      reason: 'no programs',
+      next: 'call it yourself',
+    }))
+    expect(await w.run('drafts.send', 'k2')).toEqual({
+      kind: 'refused',
+      refusal: { code: 'refused-by-tool', reason: 'no programs', next: 'call it yourself' },
     })
     expect(await w.run('drafts.send', 'k1')).toEqual({
       kind: 'refused',

@@ -367,6 +367,8 @@ describe('S-DRB16 a schedule whose Jobs work in a DRB, on the release tree', () 
           ).toEqual([['blocked', `the DRB ${id} was released`]])
 
           const member = await drb.withSchedule(schedule)
+          const scope = { kind: 'subject', equals: schedule }
+          const types = ['started', 'succeeded', 'failed', 'cancelled', 'blocked']
           expect({
             availability: member?.['availability'],
             operations: ((member?.['operations'] ?? []) as readonly { name: string }[]).map(
@@ -379,7 +381,12 @@ describe('S-DRB16 a schedule whose Jobs work in a DRB, on the release tree', () 
             changes: {
               state: 'observable',
               source: 'schedule.jobs',
-              filter: { scope: { kind: 'subject', equals: schedule } },
+              filter: { scope },
+              subscriptions: [...types, 'result.notify', 'result.inbox'].map(type => ({
+                type,
+                scope,
+              })),
+              standing: { state: 'watching' },
             },
           })
         },

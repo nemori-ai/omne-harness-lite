@@ -2,54 +2,103 @@ import type {
   Asker,
   Consumers,
   DrbId,
+  Json,
   PortAnswer,
   PortRead,
+  Recipient,
   Subscriptions,
+  Target,
   TenantId as DrbTenantId,
 } from '@omne-harness/drb-contract'
 import {
   tenantIdSchema,
   type CallContext,
-  type NotificationSending,
   type NotificationSubscriptions,
+  type RecipientRef,
+  type Subscription,
+  type SubscriptionKey,
   type TenantId,
 } from '@omne-harness/notification-contract'
+import type { CallOrigin } from '../tool-bindings/live-calls.ts'
 import { DRB_SOURCE, ORDINARY_TYPES } from './source.ts'
 
 export type SubscriptionReads = Readonly<{
   subscriptions(): NotificationSubscriptions | undefined
-  sending(): NotificationSending | undefined
   consumers(): Consumers | undefined
-  /** The tool call an asker acts in now, so Notification records the session and the call that subscribed. */
-  callOf(asker: Asker): string | undefined
+  originOf(asker: Asker): CallOrigin | undefined
+  lend<T>(tenant: TenantId, origin: CallOrigin, run: () => Promise<T>): Promise<T>
 }>
 
+/** Who a subscription DRB writes is written for: a call of a session, or the owner of the tenant. */
+type Origin = (CallOrigin & Readonly<{ kind: 'agent' }>) | Readonly<{ kind: 'owner' }>
+const OWNER = { kind: 'owner' } as const
+
 const agentOf = (consumer: string) => ({ kind: 'agent', ref: consumer }) as const
-const scopeOf = (drb: DrbId) => ({ kind: 'subject', equals: drb }) as const
-const NOT_THERE: PortAnswer = { kind: 'unavailable', reason: 'Notification is not there' }
+const refOf = (recipient: Recipient): RecipientRef =>
+  recipient.kind === 'person' ? { kind: 'person' } : agentOf(recipient.consumer)
+const NOT_THERE = { kind: 'unavailable', reason: 'Notification is not there' } as const
 const NO_TENANT: PortAnswer = { kind: 'refused', reason: 'the tenant is no tenant of Notification' }
-const NO_FILTER: PortAnswer = {
-  kind: 'refused',
-  reason: 'a DRB is subscribed to as a whole: it takes no filter',
-}
 
 const tenantOf = (tenant: DrbTenantId): TenantId | null => {
   const parsed = tenantIdSchema.safeParse(tenant)
   return parsed.success ? parsed.data : null
 }
 
-/** The consumer's own context: Notification lets an agent subscribe only itself. */
-function agentContext(
-  tenant: TenantId,
-  consumer: string,
-  principal: unknown,
-  call?: string,
-): CallContext {
-  const actor = { kind: 'agent', recipient: agentOf(consumer) } as const
+/** The recipient's own context: Notification lets an agent subscribe only itself, and the owner anyone of the tenant. */
+function contextOf(tenant: TenantId, recipient: Recipient, call?: string): CallContext {
+  if (recipient.kind === 'person') return { tenant, subject: null, actor: OWNER }
+  const actor = { kind: 'agent', recipient: agentOf(recipient.consumer) } as const
   return call === undefined
-    ? { tenant, subject: principal, actor }
-    : { tenant, subject: principal, actor, call }
+    ? { tenant, subject: null, actor }
+    : { tenant, subject: null, actor, call }
 }
+
+function originOf(value: Json): Origin | null {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null
+  const { kind, actorRef, session, call } = value as Record<string, Json>
+  if (kind === 'owner') return OWNER
+  const named = [actorRef, session, call].every(each => typeof each === 'string' && each !== '')
+  return kind === 'agent' && named
+    ? { kind, actorRef: actorRef as string, session: session as string, call: call as string }
+    : null
+}
+
+/** The subscriptions of Notification one target is: a DRB is each ordinary event type of `drb.drbs` about it; a member is one event type of its own source. */
+export function keysOf(recipient: Recipient, target: Target): SubscriptionKey[] {
+  const to = refOf(recipient)
+  if (target.kind === 'drb')
+    return ORDINARY_TYPES.map(type => ({
+      recipient: to,
+      source: DRB_SOURCE,
+      type,
+      scope: { kind: 'subject', equals: target.drb },
+    })) as SubscriptionKey[]
+  const { type, scope, filter } = target.entry
+  const key = { recipient: to, source: target.source, type, scope: scope ?? { kind: 'all' } }
+  return [filter === undefined ? key : { ...key, filter }] as SubscriptionKey[]
+}
+
+const same = (a: unknown, b: unknown): boolean =>
+  JSON.stringify(sorted(a)) === JSON.stringify(sorted(b))
+function sorted(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(sorted)
+  if (typeof value !== 'object' || value === null) return value
+  return Object.fromEntries(
+    Object.entries(value)
+      .sort(([a], [b]) => (a < b ? -1 : 1))
+      .map(([key, each]) => [key, sorted(each)]),
+  )
+}
+const stands = (listed: readonly Subscription[], key: SubscriptionKey): boolean =>
+  listed.some(
+    each =>
+      each.level !== 'off' &&
+      !each.expired &&
+      each.source === key.source &&
+      each.type === key.type &&
+      same(each.scope, key.scope) &&
+      same(each.filter ?? {}, key.filter ?? {}),
+  )
 
 /** Every answer done is done; otherwise the first that is not, in the order unknown, unavailable, refused. */
 function joined(answers: readonly Readonly<{ kind: string; reason?: unknown }>[]): PortAnswer {
@@ -64,83 +113,125 @@ function joined(answers: readonly Readonly<{ kind: string; reason?: unknown }>[]
 
 const unknownOnThrow = () => ({ kind: 'unknown' }) as const
 
-/** DRB's subscriptions port over Notification: a session subscribes its own agent to one DRB as a scope
- * of the source `drb.drbs`; the closing of that scope ends it. */
+/** DRB's subscriptions port over Notification: what DRB derives from its intents is written as the recipient's own subscriptions, by who asked to follow. */
 export function drbSubscriptions(reads: SubscriptionReads): Subscriptions {
+  async function listed(tenant: TenantId, recipient: Recipient) {
+    const subscriptions = reads.subscriptions()
+    if (subscriptions === undefined) return null
+    const answer = await subscriptions
+      .list(contextOf(tenant, recipient), refOf(recipient))
+      .catch(unknownOnThrow)
+    return answer.kind === 'done' ? answer.value : null
+  }
+
   return {
-    async subscribe(asker, consumer, drb, filter) {
-      if (filter !== null) return NO_FILTER
-      const tenant = tenantOf(asker.tenant)
-      if (tenant === null) return NO_TENANT
-      const subscriptions = reads.subscriptions()
-      if (subscriptions === undefined) return NOT_THERE
-      const ctx = agentContext(tenant, consumer, asker.principal, reads.callOf(asker))
-      const answers = []
-      for (const type of ORDINARY_TYPES) {
-        const change = {
-          recipient: agentOf(consumer),
-          source: DRB_SOURCE,
-          type,
-          scope: scopeOf(drb),
-          level: 'weak',
-          note: null,
-          term: { kind: 'standing' },
-        } as const
-        answers.push(await subscriptions.set(ctx, change).catch(unknownOnThrow))
-      }
-      return joined(answers)
+    async origin(asker, recipient): Promise<PortRead<Json>> {
+      if (recipient.kind === 'person') return { kind: 'read', value: OWNER }
+      const origin = reads.originOf(asker)
+      if (origin === undefined || origin.session !== recipient.consumer)
+        return {
+          kind: 'unavailable',
+          reason: 'a session follows from a tool call of its own; ask in that session',
+        }
+      return { kind: 'read', value: { kind: 'agent', ...origin } }
     },
 
-    async unsubscribe(asker, consumer, drb) {
-      const tenant = tenantOf(asker.tenant)
-      if (tenant === null) return NO_TENANT
-      const subscriptions = reads.subscriptions()
-      if (subscriptions === undefined) return NOT_THERE
-      const ctx = agentContext(tenant, consumer, asker.principal, reads.callOf(asker))
-      const answers = []
-      for (const type of ORDINARY_TYPES) {
-        const key = { recipient: agentOf(consumer), source: DRB_SOURCE, type, scope: scopeOf(drb) }
-        answers.push(await subscriptions.remove(ctx, key).catch(unknownOnThrow))
-      }
-      return joined(answers)
+    async has(tenant, recipient, target) {
+      const notified = tenantOf(tenant)
+      const found = notified === null ? null : await listed(notified, recipient)
+      if (found === null) return NOT_THERE
+      return { kind: 'read', value: keysOf(recipient, target).every(key => stands(found, key)) }
     },
 
-    async prune(tenant, consumer, drbs) {
-      if (drbs.length === 0) return { kind: 'done' }
+    async write(tenant, wanted) {
       const notified = tenantOf(tenant)
       if (notified === null) return NO_TENANT
-      const sending = reads.sending()
-      if (sending === undefined) return NOT_THERE
-      const ctx = { tenant: notified, subject: null, actor: { kind: 'system', source: DRB_SOURCE } }
-      const pruning = { source: DRB_SOURCE, recipient: agentOf(consumer), scopes: [...drbs] }
-      return joined([await sending.prune(ctx as CallContext, pruning).catch(unknownOnThrow)])
+      const subscriptions = reads.subscriptions()
+      if (subscriptions === undefined) return NOT_THERE
+      const origin = originOf(wanted.origin)
+      if (origin === null) return { kind: 'refused', reason: 'nobody is named as who follows' }
+      const { recipient, level } = wanted
+      const ctx: CallContext =
+        origin.kind === 'owner'
+          ? { tenant: notified, subject: null, actor: OWNER }
+          : contextOf(notified, recipient, origin.call)
+      const setting = async () => {
+        const answers = []
+        for (const key of keysOf(recipient, wanted.target)) {
+          const change = { ...key, level, note: null, term: { kind: 'standing' } } as const
+          answers.push(await subscriptions.set(ctx, change).catch(unknownOnThrow))
+        }
+        return joined(answers)
+      }
+      return origin.kind === 'owner' ? setting() : reads.lend(notified, origin, setting)
+    },
+
+    async remove(tenant, recipient, target) {
+      const notified = tenantOf(tenant)
+      if (notified === null) return NO_TENANT
+      const subscriptions = reads.subscriptions()
+      if (subscriptions === undefined) return NOT_THERE
+      const answers = []
+      for (const key of keysOf(recipient, target))
+        answers.push(
+          await subscriptions.remove(contextOf(notified, recipient), key).catch(unknownOnThrow),
+        )
+      return joined(answers)
+    },
+
+    async standing(tenant, drb) {
+      const following = await subscribers(tenant, drb)
+      if (following.kind !== 'read') return following
+      const value = following.value.map(({ consumer, written }) => {
+        const by = written.find(each => each.creator.kind === 'agent')?.creator
+        const origin: Origin =
+          by?.kind === 'agent'
+            ? {
+                kind: 'agent',
+                actorRef: by.actorRef,
+                session: by.originatingSessionRef,
+                call: by.originatingCallRef,
+              }
+            : OWNER
+        return { consumer, origin }
+      })
+      return { kind: 'read', value }
     },
 
     async of(tenant, drb): Promise<PortRead<readonly string[]>> {
-      const notified = tenantOf(tenant)
-      const subscriptions = reads.subscriptions()
-      const consumers = reads.consumers()
-      if (notified === null || subscriptions === undefined || consumers === undefined)
-        return { kind: 'unavailable', reason: 'Notification or the sessions are not there' }
-      const using = await consumers.using(tenant, [drb])
-      if (using.kind !== 'read') return using
-      const subscribed: string[] = []
-      for (const { ref } of using.value) {
-        const listed = await subscriptions
-          .list(agentContext(notified, ref, null), agentOf(ref))
-          .catch(unknownOnThrow)
-        if (listed.kind !== 'done')
-          return { kind: 'unavailable', reason: `Notification answered ${listed.kind}` }
-        const on = listed.value.some(
-          each =>
-            each.source === DRB_SOURCE &&
-            each.scope.kind === 'subject' &&
-            each.scope.equals === drb &&
-            each.level !== 'off',
-        )
-        if (on) subscribed.push(ref)
-      }
-      return { kind: 'read', value: subscribed }
+      const following = await subscribers(tenant, drb)
+      return following.kind === 'read'
+        ? { kind: 'read', value: following.value.map(each => each.consumer) }
+        : following
     },
+  }
+
+  /** The sessions using a DRB that stand subscribed to it as a scope of `drb.drbs`, each with those subscriptions. */
+  async function subscribers(
+    tenant: DrbTenantId,
+    drb: DrbId,
+  ): Promise<
+    PortRead<readonly Readonly<{ consumer: string; written: readonly Subscription[] }>[]>
+  > {
+    const notified = tenantOf(tenant)
+    const consumers = reads.consumers()
+    if (notified === null || reads.subscriptions() === undefined || consumers === undefined)
+      return { kind: 'unavailable', reason: 'Notification or the sessions are not there' }
+    const using = await consumers.using(tenant, [drb])
+    if (using.kind !== 'read') return using
+    const found = []
+    for (const { ref } of using.value) {
+      const all = await listed(notified, { kind: 'session', consumer: ref })
+      if (all === null) return { kind: 'unavailable', reason: 'Notification did not answer' }
+      const written = all.filter(
+        each =>
+          each.source === DRB_SOURCE &&
+          each.scope.kind === 'subject' &&
+          each.scope.equals === drb &&
+          each.level !== 'off',
+      )
+      if (written.length > 0) found.push({ consumer: ref, written })
+    }
+    return { kind: 'read', value: found }
   }
 }

@@ -25,6 +25,21 @@ function world(answer: DefinitionLook | Error = { kind: 'read', type: 'master' }
   return { kind, asked }
 }
 const MASTER = { kind: 'read', type: 'master' } as const
+
+it('writes one subscription for each event type of the reports, about this definition', async () => {
+  const kind = createAgentKind({ events: ['delivered', 'failed'], typeOf: async () => MASTER })
+  const scope = { kind: 'subject', equals: 'designer' }
+  expect(await kind.changes(member(), ASKER)).toEqual({
+    state: 'observable',
+    source: 'dispatch.reports',
+    filter: { scope },
+    subscriptions: [
+      { type: 'delivered', scope },
+      { type: 'failed', scope },
+    ],
+    standing: { state: 'watching' },
+  })
+})
 const NON_MASTER = { kind: 'read', type: 'non-master' } as const
 const UNSEEN = { kind: 'read', type: null } as const
 const DOWN = { kind: 'unavailable', reason: 'the catalog is not there' } as const

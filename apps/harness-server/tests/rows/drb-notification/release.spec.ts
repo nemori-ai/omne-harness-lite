@@ -11,51 +11,18 @@ import {
   type ResourceKind,
 } from '@omne-harness/drb-contract'
 import { drbKey, putResourceKind } from '@omne-harness/drb-cordis-contract/cordis'
-import { tenantIdSchema } from '@omne-harness/notification-contract'
-import { notificationInboxKey } from '@omne-harness/notification-cordis-contract/cordis'
 import {
   scheduleProgramsKey,
   type ScheduleProgramsService,
 } from '@omne-harness/schedule-cordis-contract/cordis'
 import { simulatedTime } from '@omne-harness/time-source/simulated'
-import { drbTenantOf } from '../../../src/rows/drb-session/targets.ts'
 import {
   historyOf,
   onReleaseTreeRuns,
   pollUntil,
-  toolCallsByRequest,
-  toolResults,
   type ReleaseTree,
 } from '../../support/release-tree.ts'
-
-type Call = Readonly<{ tool: string; command: string; params: Record<string, unknown> }>
-type Message = Readonly<{ role: string; content: unknown; tool_calls?: readonly unknown[] }>
-type Reply = { outcome: string; body: Record<string, unknown> }
-
-const plan = (...steps: readonly (readonly Call[])[]) => `PLAN ${JSON.stringify(steps)} END`
-const textOf = (message: Message): string =>
-  typeof message.content === 'string' ? message.content : JSON.stringify(message.content)
-
-// The model makes the calls of the step it is at: one step for each of its earlier turns with calls.
-const planned = toolCallsByRequest(body => {
-  const { messages } = JSON.parse(body) as { messages: readonly Message[] }
-  const at = messages.findLastIndex(
-    message => message.role === 'user' && /PLAN /u.test(textOf(message)),
-  )
-  const found = at < 0 ? null : /PLAN (.*) END/su.exec(textOf(messages[at]!))?.[1]
-  if (found === null || found === undefined) return []
-  const text =
-    typeof messages[at]!.content === 'string' ? found : (JSON.parse(`"${found}"`) as string)
-  const steps = JSON.parse(text) as readonly (readonly Call[])[]
-  const done = messages
-    .slice(at + 1)
-    .filter(message => message.role === 'assistant' && (message.tool_calls?.length ?? 0) > 0).length
-  return (steps[done] ?? []).map((call, index) => ({
-    id: `call_${String(at)}_${String(done)}_${String(index)}`,
-    tool: call.tool,
-    arguments: JSON.stringify({ command: call.command, intent: 'test call', params: call.params }),
-  }))
-})
+import { askerOf, drbCall, heard, planned, runsOf, sessionOf, stepOf } from './tree.ts'
 
 const KIND = 'test.directory'
 /** A kind for this test only: a member is a directory on this machine with one operation, write. */
@@ -89,64 +56,6 @@ const directoryKind: ResourceKind = {
     layer: [],
   }),
   settle: async () => ({ state: 'done' }),
-}
-
-const drbCall = (command: string, params: Record<string, unknown>): Call => ({
-  tool: 'DRB',
-  command,
-  params,
-})
-
-async function ok(tree: ReleaseTree, args: readonly string[]): Promise<Reply> {
-  const ran = await tree.cli(args)
-  expect(ran.status, ran.stderr).toBe(0)
-  return JSON.parse(ran.stdout) as Reply
-}
-
-const runsOf = (entries: readonly { kind: string }[]) =>
-  entries.filter(entry => entry.kind === 'run.terminal').length
-
-/** One step of a session: one input whose run ends; it answers the tool results of that run alone. */
-const stepOf =
-  (tree: ReleaseTree, session: string) =>
-  async (...calls: readonly Call[]) => {
-    const before = await historyOf(tree, session)
-    await ok(tree, ['send-input', '--session', session, '--text', plan(calls)])
-    const entries = await pollUntil(
-      `${String(runsOf(before) + 1)} runs of ${session} end`,
-      () => historyOf(tree, session),
-      seen => runsOf(seen) > runsOf(before),
-    )
-    return toolResults(entries).slice(toolResults(before).length).join('\n')
-  }
-
-/** A session of the coding definition and its steps. */
-async function sessionOf(tree: ReleaseTree) {
-  const created = await ok(tree, ['create-session', '--definition', 'coding'])
-  const session = String(created.body['session'])
-  return { session, step: stepOf(tree, session) }
-}
-
-const askerOf = (tree: ReleaseTree) => {
-  const { tenant, principal } = tree.registrar()
-  return { tenant: drbTenantOf(tenant)!, principal }
-}
-
-/** What a session's agent holds from DRB, oldest first: the identity, the type and the title. */
-async function heard(tree: ReleaseTree, session: string) {
-  const recipient = { kind: 'agent', ref: session } as const
-  const ctx = {
-    tenant: tenantIdSchema.parse(askerOf(tree).tenant),
-    subject: null,
-    actor: { kind: 'agent', recipient },
-  } as const
-  const page = await tree.scope
-    .get(notificationInboxKey)
-    ?.list(ctx, { recipient, filter: 'all', after: null, limit: 50 })
-  if (page?.kind !== 'done') return page?.kind ?? 'absent'
-  return page.value.entries
-    .filter(entry => entry.source === 'drb.drbs')
-    .map(entry => [entry.identity.eventId, entry.type, entry.title])
 }
 
 /** A, subscribed, makes and uses a DRB of one directory; B uses it, and subscribes too when asked; A writes once through it when asked. */
@@ -436,7 +345,10 @@ describe('DRB as a source of notification, on the release tree', () => {
             )
             expect(released.kind).toBe('done')
             const pending = await services.outbox.pending(askerOf(tree).tenant)
-            expect(pending.kind === 'read' && pending.value.map(item => item.id)).toEqual([
+            const owed = pending.kind === 'read' ? pending.value.map(item => item.id) : pending
+            // A reconciling owed by an earlier commit may still wait here; what the release owes is these two, in this order.
+            expect(Array.isArray(owed) && owed.filter(id => !id.startsWith('subs:'))).toEqual([
+              `unsub:${facts.id}`,
               `closed:${facts.id}`,
             ])
           },
@@ -448,7 +360,11 @@ describe('DRB as a source of notification, on the release tree', () => {
               async () => [await heard(tree, facts.a), await heard(tree, facts.b)],
               all => all.every(each => Array.isArray(each) && each.length >= 1),
             )
-            const again = await services.use.subscribe(askerOf(tree), facts.a, facts.id, null)
+            const again = await services.use.subscribe(askerOf(tree), {
+              recipient: { kind: 'session', consumer: facts.a },
+              drb: facts.id,
+              member: null,
+            })
             await services.manage.create(
               askerOf(tree),
               { kind: 'person', principal: 'owner' },
@@ -562,11 +478,12 @@ describe('DRB as a source of notification, on the release tree', () => {
             () => services.outbox.pending(askerOf(tree).tenant),
             read => read.kind === 'read' && read.value.length === 0,
           )
+          const whileAsleep = await heard(tree, o.session)
           const shown = await o.step(drbCall('show', {}))
           expect([
             asleep,
             (await heard(tree, i.session)).length,
-            await heard(tree, o.session),
+            whileAsleep,
             /state\\*"\s*:\s*\\*"awake/u.test(shown),
             shown.includes('没有变化') || /no change/iu.test(shown),
             await sleepsOf(services, tree, outer),
@@ -580,6 +497,18 @@ describe('DRB as a source of notification, on the release tree', () => {
               ['slept', 'system'],
               ['woke', 'agent'],
             ],
+          ])
+          // Awake again, the session that follows it is told once that its sleep was not watched: not what happened meanwhile.
+          const record = await services.manage.history(askerOf(tree), outer, 0, 50)
+          const last = record.kind === 'done' ? record.value.at(-1) : undefined
+          const told = await pollUntil(
+            'O to hear that the outer DRB woke',
+            () => heard(tree, o.session),
+            all => Array.isArray(all) && all.length >= 1,
+          )
+          expect([last?.what, told]).toEqual([
+            { kind: 'checked', members: [] },
+            [[`woke:${outer}:${String(last?.seq)}`, 'drb.woke', 'outer：醒了']],
           ])
         },
       ])

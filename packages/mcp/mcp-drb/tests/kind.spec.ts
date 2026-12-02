@@ -1,4 +1,4 @@
-import type { Asker, Json, ResourceRef, Role, TenantId } from '@omne-harness/drb-contract'
+import type { Asker, Instant, Json, ResourceRef, Role, TenantId } from '@omne-harness/drb-contract'
 import {
   bindScope,
   createMcpEndpointKind,
@@ -276,6 +276,116 @@ describe('the changes of a member', () => {
     ],
   ])('%s', async (_, answer, scope, changes) => {
     expect(await world(answer).kind.changes(member(scope), ASKER)).toEqual(changes)
+  })
+
+  it('writes one subscription for each event kind the scope can be told by, and says whether its events arrive', async () => {
+    const since = '2026-12-02T10:00:00.000Z' as Instant
+    const events = [
+      { name: 'Reply Received', type: 'reply-received-x1a2b3c4d', attributes: ['thread'] },
+      { name: 'digest.ready', type: 'digest.ready', attributes: [] },
+      { name: 'legacy', attributes: ['thread'] },
+    ]
+    const watched = world(found({ events, watching: { state: 'watching' } })).kind
+    expect(await watched.changes(member({ thread: 't-42' }), ASKER)).toEqual({
+      state: 'observable',
+      source: 'mcp.mail-abc',
+      filter: { filter: { thread: { equals: 't-42' } } },
+      subscriptions: [
+        {
+          type: 'reply-received-x1a2b3c4d',
+          scope: { kind: 'all' },
+          filter: { thread: { equals: 't-42' } },
+        },
+      ],
+      standing: { state: 'watching' },
+    })
+    const standing = { state: 'interrupted', since, reason: 'the connection is down' } as const
+    const cut = world(found({ events, watching: standing })).kind
+    expect(await cut.changes(member(), ASKER)).toEqual({
+      state: 'observable',
+      source: 'mcp.mail-abc',
+      filter: { filter: {} },
+      subscriptions: [
+        { type: 'reply-received-x1a2b3c4d', scope: { kind: 'all' } },
+        { type: 'digest.ready', scope: { kind: 'all' } },
+      ],
+      standing,
+    })
+    const plain = { state: 'observable', source: 'mcp.mail-abc', filter: { filter: {} } }
+    const untyped = world(found({ events: [events[2]!], watching: { state: 'watching' } })).kind
+    const unwatched = world(found({ events })).kind
+    expect([
+      await untyped.changes(member(), ASKER),
+      await unwatched.changes(member(), ASKER),
+    ]).toEqual([plain, plain])
+  })
+
+  it('says what it last was, and when its actions were listed, while the endpoint cannot be reached; never that it is ready', async () => {
+    const listedAt = '2026-12-02T09:30:00.000Z' as Instant
+    const unreachable = { reason: 'the stream broke', listedAt }
+    const cut = (facts: Partial<EndpointFacts> = {}) => world(found({ ...facts, unreachable })).kind
+    const reason = 'the endpoint cannot be reached now: the stream broke'
+    expect([
+      await cut().availability(member({ thread: 't-42' }), ASKER),
+      await cut({ programmable: false }).availability(member(), ASKER),
+      await cut().availability(member({ nope: 'x' }), ASKER),
+      await cut().resolve(member(), ASKER),
+    ]).toEqual([
+      { state: 'basis-unavailable', reason, lastKnown: { state: 'ready', at: listedAt } },
+      { state: 'basis-unavailable', reason, lastKnown: { state: 'missing', at: listedAt } },
+      { state: 'basis-unavailable', reason, lastKnown: { state: 'unavailable', at: listedAt } },
+      { state: 'found', title: 'mail', describe: '接入点 mail' },
+    ])
+  })
+
+  it('on waking lists the actions again and says whether the member was checked', async () => {
+    const listedAt = '2026-12-02T09:30:00.000Z' as Instant
+    const waking = async (facts: Partial<EndpointFacts>, refresh?: boolean | Error) => {
+      const asked: string[] = []
+      const kind = createMcpEndpointKind({
+        look: async () => found(facts),
+        ...(refresh === undefined
+          ? {}
+          : {
+              async refresh(asker, endpoint) {
+                expect(asker).toEqual(ASKER)
+                asked.push(endpoint)
+                if (refresh instanceof Error) throw refresh
+                return refresh
+              },
+            }),
+      })
+      return [await kind.settle(member(), 'wake', 'drb_1' as never, ASKER), asked]
+    }
+    const unlisted = {
+      state: 'done',
+      verified: false,
+      note: 'its actions could not be listed again',
+    }
+    expect([
+      await waking({}, true),
+      await waking({}),
+      await waking({}, false),
+      await waking({}, new Error('boom')),
+      await waking({ unreachable: { reason: 'the stream broke', listedAt } }, false),
+    ]).toEqual([
+      [{ state: 'done', verified: true }, ['mail']],
+      [{ state: 'done', verified: true }, []],
+      [unlisted, ['mail']],
+      [unlisted, ['mail']],
+      [
+        {
+          state: 'done',
+          verified: false,
+          note: 'the endpoint cannot be reached now: the stream broke',
+        },
+        ['mail'],
+      ],
+    ])
+    const { kind, asked } = world()
+    for (const event of ['sleep', 'release', 'delete'] as const)
+      expect(await kind.settle(member(), event, 'drb_1' as never, ASKER)).toEqual({ state: 'done' })
+    expect(asked).toEqual([])
   })
 
   it('gives a session nothing and has nothing to settle', async () => {

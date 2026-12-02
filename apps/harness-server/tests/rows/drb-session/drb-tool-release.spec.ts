@@ -546,7 +546,7 @@ describe('S-DRB06: a member whose changes can only be queried', () => {
               how: 'list and read read it again; the workspace does not watch its directories',
             },
           ],
-          `done DRB subscribe\n{"subscribed":"${String(shown['drb'])}"}`,
+          `done DRB subscribe\n{"subscribed":"${String(shown['drb'])}","following":1,"waiting":[]}`,
         ])
       })
       expect(exitCode).toBe(0)

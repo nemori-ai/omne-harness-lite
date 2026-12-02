@@ -169,6 +169,13 @@ describe('what a session reaches, on the release tree', () => {
     async () => {
       const exitCode = await onReleaseTree(options, async tree => {
         const drb = drbOf(tree)
+        // The intent ends when the session leaves; what was written for it is removed by the reconciling after that commit.
+        const unfollowed = (id: DrbId) =>
+          pollUntil(
+            'its subscriptions to end',
+            () => drb.around(id),
+            now => now.subscribers.length === 0,
+          )
         const poster = await drb.make('poster')
         const away = await drb.make('away')
         const s = await sessionOf(tree)
@@ -186,7 +193,7 @@ describe('what a session reaches, on the release tree', () => {
           () => drb.noted(poster),
           n => n.length === 2,
         )
-        expect([await drb.noted(poster), await drb.around(poster)]).toEqual([
+        expect([await drb.noted(poster), await unfollowed(poster)]).toEqual([
           [used(s.session), left(s.session)],
           { subscribers: [], users: [] },
         ])
@@ -201,7 +208,7 @@ describe('what a session reaches, on the release tree', () => {
           () => drb.noted(poster),
           n => n.length === 4,
         )
-        expect([await drb.noted(poster), await drb.around(poster)]).toEqual([
+        expect([await drb.noted(poster), await unfollowed(poster)]).toEqual([
           [used(s.session), left(s.session), used(t.session), left(t.session)],
           { subscribers: [], users: [] },
         ])
@@ -291,10 +298,13 @@ describe('what a session reaches, on the release tree', () => {
             remove: [member as never],
           }),
         )
-        expect([await subscribedBy(tree, s.session), await drb.around(inner)]).toEqual([
-          [],
-          { subscribers: [], users: [] },
-        ])
+        // The intent ends in the adjusting commit; what was written for it is removed by the reconciling after it.
+        const after = await pollUntil(
+          'the subscription to the inner DRB to end',
+          async () => [await subscribedBy(tree, s.session), await drb.around(inner)],
+          ([subscribed]) => Array.isArray(subscribed) && subscribed.length === 0,
+        )
+        expect(after).toEqual([[], { subscribers: [], users: [] }])
       })
       expect(exitCode).toBe(0)
     },

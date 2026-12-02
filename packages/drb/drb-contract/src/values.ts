@@ -38,18 +38,32 @@ export type Json =
   | readonly Json[]
   | { readonly [key: string]: Json }
 
+export const MEMBER_LIMIT = 64
+
+export const DEFINITION_LIMITS = Object.freeze({
+  title: 120,
+  purpose: 600,
+  scope: 600,
+  roleName: 80,
+  rolePurpose: 400,
+  identity: 500,
+  neverReason: 200,
+  idleMinutes: 525_600,
+})
+const L = DEFINITION_LIMITS
+
 /** What a member points to: the kind names who answers for it, the rest is that kind's own. */
 export const resourceRefSchema = z
   .strictObject({
     kind: kindNameSchema,
-    identity: z.string().min(1).max(500),
+    identity: z.string().min(1).max(L.identity),
     scope: jsonSchema.optional(),
   })
   .readonly()
 export type ResourceRef = z.infer<typeof resourceRefSchema>
 
 export const roleSchema = z
-  .strictObject({ name: z.string().min(1).max(80), purpose: z.string().max(400) })
+  .strictObject({ name: z.string().min(1).max(L.roleName), purpose: z.string().max(L.rolePurpose) })
   .readonly()
 export type Role = z.infer<typeof roleSchema>
 
@@ -59,9 +73,9 @@ export const memberSchema = z
 export type Member = z.infer<typeof memberSchema>
 export type MemberPath = readonly MemberId[]
 
-const minutes = z.number().int().min(1).max(525_600)
+const minutes = z.number().int().min(1).max(L.idleMinutes)
 export const sleepPolicySchema = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('never'), reason: z.string().max(200) }).readonly(),
+  z.strictObject({ kind: z.literal('never'), reason: z.string().max(L.neverReason) }).readonly(),
   z.strictObject({ kind: z.literal('idle'), afterMinutes: minutes }).readonly(),
 ])
 export type SleepPolicy = z.infer<typeof sleepPolicySchema>
@@ -69,17 +83,17 @@ export type SleepPolicy = z.infer<typeof sleepPolicySchema>
 export const definitionSchema = z
   .strictObject({
     revision: z.number().int().min(1),
-    title: z.string().min(1).max(120),
-    purpose: z.string().max(600),
-    scope: z.string().max(600),
-    members: z.array(memberSchema).max(64).readonly(),
+    title: z.string().min(1).max(L.title),
+    purpose: z.string().max(L.purpose),
+    scope: z.string().max(L.scope),
+    members: z.array(memberSchema).max(MEMBER_LIMIT).readonly(),
     sleep: sleepPolicySchema,
   })
   .readonly()
 export type Definition = z.infer<typeof definitionSchema>
 const heldDefinitionSchema = definitionSchema
   .unwrap()
-  .extend({ title: z.string().max(120) })
+  .extend({ title: z.string().max(L.title) })
   .readonly()
 
 const ref = z.string().min(1).max(500)
@@ -148,8 +162,15 @@ export type RecordWhat =
   | Readonly<{ kind: 'handoff'; to: string; input: string }>
   | Readonly<{ kind: 'note'; member: MemberPath | null; words: string; request: string | null }>
   | Readonly<{ kind: 'used' | 'left'; consumer: string }>
+  | Readonly<{ kind: 'checked'; members: readonly MemberCheck[] }>
   /** At release this operation had not ended: its call, or `operation #<seq>` while it had made none yet; nothing of it is read into this DRB afterwards. */
   | Readonly<{ kind: 'unsettled-at-release'; call: string }>
+export type MemberCheck = Readonly<{
+  member: MemberId
+  role: string
+  verified: boolean
+  note?: string
+}>
 export type RecordEntry = Readonly<{
   drb: DrbId
   seq: number

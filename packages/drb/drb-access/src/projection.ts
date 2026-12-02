@@ -6,9 +6,12 @@ import {
 } from '@omne-harness/json-text'
 import { tenantCodec, type TenantId as LegalTenantId } from '@omne-harness/legal-identity'
 import { encodeInstant, parseInstant, type Instant } from '@omne-harness/utc-instant'
+import { lastKnownOf, subscriptionsOf, watchingOf } from '@omne-harness/drb-contract'
 import type {
   Actor,
+  Availability,
   Change,
+  ChangesAnswer,
   Drb,
   DrbView,
   ImpactView,
@@ -26,6 +29,7 @@ import type {
   DrbBody,
   DrbEntryBody,
   DrbRemarkBody,
+  DrbWakingBody,
   DrbImpactBody,
   DrbMemberViewBody,
   DrbRefusalBody,
@@ -135,7 +139,6 @@ export function memberViewOf(view: MemberView): DrbMemberViewBody {
   return {
     member: { id: member.id, ref: refOf(member.ref), role: roleIn(member.role) },
     resolved,
-    availability,
     operations:
       'unsupported' in operations
         ? { state: 'unsupported', reason: operations.unsupported }
@@ -149,26 +152,61 @@ export function memberViewOf(view: MemberView): DrbMemberViewBody {
               conditions: each.conditions,
             })),
           },
-    changes:
-      changes.state === 'observable'
-        ? { state: 'observable', source: changes.source, filter: treeOf(changes.filter) }
-        : changes,
+    availability: availabilityOf(availability),
+    changes: changesOf(changes),
   }
 }
 
-type Wired = Readonly<{ entries: DrbEntryBody[]; notes?: DrbRemarkBody[] }>
+function availabilityOf(answer: Availability): DrbMemberViewBody['availability'] {
+  if (answer.state !== 'basis-unavailable') return answer
+  const last = lastKnownOf(answer)
+  const unread = { state: answer.state, reason: answer.reason }
+  return last === null
+    ? unread
+    : { ...unread, lastKnown: { state: last.state, at: instantOf(last.at) } }
+}
+
+function changesOf(answer: ChangesAnswer): DrbMemberViewBody['changes'] {
+  if (answer.state !== 'observable') return answer
+  const subscriptions = subscriptionsOf(answer)?.map(({ type, scope, filter }) => ({
+    type,
+    ...(scope === undefined ? {} : { scope }),
+    ...(filter === undefined ? {} : { filter: treeOf(filter) }),
+  }))
+  const watched = watchingOf(answer)
+  const standing =
+    watched?.state === 'interrupted' ? { ...watched, since: instantOf(watched.since) } : watched
+  return {
+    state: 'observable',
+    source: answer.source,
+    filter: treeOf(answer.filter),
+    ...(subscriptions === undefined ? {} : { subscriptions }),
+    ...(standing === null ? {} : { standing }),
+  }
+}
+
+type Wired = Readonly<{ entries: DrbEntryBody[]; notes?: DrbRemarkBody[]; wakes?: DrbWakingBody[] }>
 /** The record as the protocol carries it: a remark is no entry of the kinds revision 1 knows, so remarks go in a list of their own. */
 export function recordOf(read: readonly RecordRead[]): Wired {
   const entries: DrbEntryBody[] = []
   const notes: DrbRemarkBody[] = []
+  const wakes: DrbWakingBody[] = []
   for (const { seq, at, by, what, fate } of read) {
     const head = { seq, at: instantOf(at), by: actorOf(by) }
+    if (what.kind === 'checked') {
+      wakes.push({ ...head, members: what.members.map(each => ({ ...each })) })
+      continue
+    }
     if (what.kind === 'note') {
       const { member, words, request } = what
       notes.push({ ...head, member: member === null ? null : [...member], words, request })
     } else entries.push(fate === null ? { ...head, what } : { ...head, what, fate })
   }
-  return notes.length === 0 ? { entries } : { entries, notes }
+  return {
+    entries,
+    ...(notes.length === 0 ? {} : { notes }),
+    ...(wakes.length === 0 ? {} : { wakes }),
+  }
 }
 
 export function viewOf(view: DrbView): DrbViewBody {
@@ -195,9 +233,11 @@ export function viewOf(view: DrbView): DrbViewBody {
           }
         : users,
     subscribers: view.subscribers,
+    recorded: view.recorded,
     recent: recent.entries,
     handoffs: recordOf(view.handoffs).entries,
     ...(recent.notes === undefined ? {} : { notes: recent.notes }),
+    ...(recent.wakes === undefined ? {} : { wakes: recent.wakes }),
     pending: view.pending.map(({ member, event, since, reason }) => ({
       member,
       event,

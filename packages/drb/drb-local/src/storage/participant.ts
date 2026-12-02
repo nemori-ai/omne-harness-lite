@@ -8,6 +8,7 @@ import {
   recordOperation,
   sleepDrb,
   writePending,
+  writeSubscription,
   type DrbTxn,
 } from '@omne-harness/drb'
 import type { JsonValue } from '@omne-harness/sql-contract'
@@ -26,6 +27,7 @@ const RUN: Record<ScriptName, (txn: DrbTxn, command: never) => unknown> = {
   pending: writePending,
   dropOutbox,
   adopt: adoptSelection,
+  subscription: writeSubscription,
 }
 
 export default {

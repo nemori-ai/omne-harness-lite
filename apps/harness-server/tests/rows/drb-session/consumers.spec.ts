@@ -9,8 +9,10 @@ import type {
 } from '@omne-harness/session-contract'
 import type { DrbTargetCheck } from '@omne-harness/session-access'
 import { deriveSessionOperation, type SessionManagement } from '@omne-harness/session-contract'
+import type { WorkSnapshot } from '@omne-harness/session-contract'
 import {
   sessionConsumers,
+  workFactsOf,
   type ConsumerReads,
   type WorkFacts,
 } from '../../../src/rows/drb-session/consumers.ts'
@@ -80,6 +82,43 @@ const page = (
   next: string | null = null,
   completeness: SessionListPage['completeness'] = 'complete',
 ): SessionListPage => ({ items, next, completeness })
+
+describe('whether a session works now, as Session itself judges whether a Run goes on or can start', () => {
+  const work = (over: Record<string, unknown>) =>
+    ({
+      lifecycle: 'dormant',
+      frozen: null,
+      run: { kind: 'none' },
+      pending: [],
+      creation: {},
+      ...over,
+    }) as unknown as WorkSnapshot
+  const terminal = { kind: 'terminal', terminal: { run: 'run_1' } }
+  it.each([
+    ['nothing to do', {}, false],
+    ['a Run is active', { run: { kind: 'active' } }, true],
+    ['an input that starts a Run waits', { pending: ['inp_1'] }, true],
+    [
+      'its last Run failed and it waits for a person, the input back in the queue',
+      { run: terminal, awaitingPerson: true, pending: ['inp_1'] },
+      false,
+    ],
+    [
+      'only an input that starts nothing waits',
+      { pending: ['inp_1'], quietInputs: ['inp_1'] },
+      false,
+    ],
+    [
+      'only an input held back waits',
+      { pending: ['inp_1'], deferredInputs: [{ input: 'inp_1' }] },
+      false,
+    ],
+    ['it is frozen with an input waiting', { frozen: { reason: 'x' }, pending: ['inp_1'] }, false],
+    ['it is still being made', { lifecycle: 'initializing' }, true],
+  ])('%s', (_name, over, busy) => {
+    expect(workFactsOf(work(over)).busy).toBe(busy)
+  })
+})
 
 describe('the consumers port: the sessions not archived that selected a DRB now', () => {
   it('answers the sessions that selected this DRB over every page, each with when it went idle, null while busy', async () => {

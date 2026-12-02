@@ -13,6 +13,7 @@ import {
   type SettleEvent,
 } from '@omne-harness/drb-contract'
 import { graphOf, type DrbTxn } from '../txn.ts'
+import { endIntentsOf } from './subscribe.ts'
 
 export type CloseCommand = Readonly<{
   action: 'release' | 'delete'
@@ -69,6 +70,7 @@ export function closeDrb(txn: DrbTxn, command: CloseCommand): CloseResult {
   if (wasOpen) {
     for (const call of [...new Set(command.unsettled)].sort())
       txn.appendRecord(id, at, by, { kind: 'unsettled-at-release', call })
+    endIntentsOf(txn, id, at)
     txn.putOutbox({ id: `closed:${id}`, kind: 'source-closed', drb: id, how, at })
   }
   if (action === 'release') txn.appendRecord(id, at, by, { kind: how, revision })

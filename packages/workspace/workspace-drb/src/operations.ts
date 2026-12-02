@@ -38,7 +38,8 @@ type Shape = Readonly<{
 const SHAPES: readonly Shape[] = [
   {
     name: 'find',
-    summary: 'Find names or file content under this member.',
+    summary:
+      'Find names or file content under this member; next_offset and truncated tell when more is left.',
     command: 'find',
     pathRequired: false,
     fields: {
@@ -52,7 +53,8 @@ const SHAPES: readonly Shape[] = [
   },
   {
     name: 'list',
-    summary: 'List the entries of a directory under this member.',
+    summary:
+      'List the entries of a directory under this member; next_offset tells where the rest begins.',
     command: 'list',
     pathRequired: false,
     fields: { offset: count, limit: positive },
@@ -60,7 +62,8 @@ const SHAPES: readonly Shape[] = [
   },
   {
     name: 'read',
-    summary: 'Read a UTF-8 text file under this member, with its version.',
+    summary:
+      'Read a UTF-8 text file under this member, with its version; next_offset_bytes and eof tell when the file goes on.',
     command: 'read',
     pathRequired: true,
     fields: { offset_bytes: count, limit_bytes: positive },

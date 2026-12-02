@@ -50,7 +50,7 @@ import {
   type TenantDomainRegistration,
 } from '../governance/tenant-domain-registration-service.ts'
 import { productionStorageCatalog } from '../storage/production-catalog.ts'
-import { liveCallOrigin } from '../tool-bindings/live-calls.ts'
+import { callOrigin } from '../tool-bindings/live-calls.ts'
 import { createNotificationAuthority } from './authority.ts'
 import { notificationSessionSide } from './session-side.ts'
 import { subscriptionCreators } from './creators.ts'
@@ -132,7 +132,7 @@ export const notificationRow = defineRow({
           sessionOfTenant: async (tenant, session) =>
             notificationSessionSide(ctx).sessionOfTenant?.(tenant, session),
         }),
-        creators: subscriptionCreators(liveCallOrigin(ctx)),
+        creators: subscriptionCreators(callOrigin(ctx)),
         standing: createStandingItemsReader<unknown>({
           scope: () => ctx.get(runtimeContextTenantScopeKey),
           principal: async tenant => ctx.get(tenantScopePrincipalsKey)?.forTenant(tenant) ?? null,

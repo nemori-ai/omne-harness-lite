@@ -26,8 +26,15 @@ const plain = (value: JsonValue | null): Json =>
 const REFUSED: ReadonlySet<ProgramCallFailureKind> = new Set(['denied', 'unsupported', 'invalid'])
 const NOT_NOW: ReadonlySet<ProgramCallFailureKind> = new Set(['unavailable', 'limit'])
 
+const direct = ({ tool, command }: Readonly<{ tool: string; command: string }>) =>
+  `DRB reaches a member by a program call, which this target does not take: call ${tool} ${command} yourself with the same input`
+
 /** What one answer of a program call is to DRB. The target ran and failed: the call was made, and its failure is its result. */
-export function callOutcomeOf(answer: ProgramCallAnswer, child: string | null): CallOutcome {
+export function callOutcomeOf(
+  answer: ProgramCallAnswer,
+  child: string | null,
+  target?: Readonly<{ tool: string; command: string }>,
+): CallOutcome {
   if (answer.kind === 'value')
     return child === null
       ? { kind: 'unknown', call: null }
@@ -35,6 +42,8 @@ export function callOutcomeOf(answer: ProgramCallAnswer, child: string | null): 
   const { kind, effect, message } = answer.failure
   if (kind === 'failed' && effect !== 'unknown' && child !== null)
     return { kind: 'called', call: child, result: { failed: message } }
+  if (effect === 'none' && kind === 'unsupported' && target !== undefined)
+    return { kind: 'refused', reason: message, next: direct(target) }
   if (effect === 'none' && REFUSED.has(kind)) return { kind: 'refused', reason: message }
   if (effect === 'none' && NOT_NOW.has(kind)) return { kind: 'unavailable', reason: message }
   return { kind: 'unknown', call: child }
@@ -46,36 +55,42 @@ export type ChildReads = Pick<ToolInvocationQueries<unknown, never>, 'lookup' | 
 type Lookup = Awaited<ReturnType<ChildReads['lookup']>>
 type Page = Awaited<ReturnType<ChildReads['readResult']>>
 
-const textOf = (page: Page): string | null => {
-  if ('failure' in page) return null
-  const texts = page.ok.value.content.flatMap(block =>
-    (block as { kind?: string }).kind === 'text' ? [(block as { text: string }).text] : [],
-  )
-  return texts.length === 0 ? null : texts.join('\n')
+export type ResultText = Readonly<{ texts: readonly string[]; whole: boolean }>
+
+/** The text of a result read to its last page. Null when its first page cannot be read; `whole` is false when a later one cannot. */
+export async function resultTextOf(
+  read: (after: string | null) => Promise<Page>,
+): Promise<ResultText | null> {
+  const texts: string[] = []
+  for (let after: string | null = null; ;) {
+    const page: Page | null = await read(after).catch(() => null)
+    if (page === null || 'failure' in page) return after === null ? null : { texts, whole: false }
+    for (const block of page.ok.value.content)
+      if ((block as { kind?: string }).kind === 'text') texts.push((block as { text: string }).text)
+    if (typeof page.ok.next !== 'string') return { texts, whole: true }
+    after = page.ok.next
+  }
 }
 
 /** The call as the target itself ended it: done with what it said, or null while that is not known. */
 export function settledOutcomeOf(
   child: string,
   lookup: Lookup,
-  page: Page | null,
+  read: ResultText | null,
 ): CallOutcome | null {
   if ('failure' in lookup || lookup.ok.kind !== 'found') return null
   const { state } = lookup.ok
   if (state.phase !== 'settled' || state.terminal.kind !== 'completed') return null
-  const text = page === null ? null : textOf(page)
-  return {
-    kind: 'called',
-    call: child,
-    result:
-      text === null
-        ? {
-            completed: true,
-            effect: state.effect.kind,
-            text: 'the text of the result cannot be read',
-          }
-        : { text },
+  if (read === null || read.texts.length === 0) {
+    const text = 'the text of the result cannot be read'
+    return {
+      kind: 'called',
+      call: child,
+      result: { completed: true, effect: state.effect.kind, text },
+    }
   }
+  const text = read.texts.join('\n')
+  return { kind: 'called', call: child, result: read.whole ? { text } : { text, truncated: true } }
 }
 
 /** The calls a `DRB do` makes through the program calls bound to its own scope; settled before the scope ends when one was made. */
@@ -109,11 +124,11 @@ export function drbCallingOf(
       'ok' in lookup && lookup.ok.kind === 'found' && lookup.ok.state.phase === 'settled'
         ? lookup.ok.state.result
         : null
-    const page =
+    const read =
       result === null
         ? null
-        : await faces.readResult({ ...at, result, after: null }).catch(() => null)
-    return settledOutcomeOf(child, lookup, page)
+        : await resultTextOf(after => faces.readResult({ ...at, result, after }))
+    return settledOutcomeOf(child, lookup, read)
   }
   const calling: Calling = async (target, args) => {
     const tree = readJsonText(JSON.stringify(args), ARGUMENT_LIMITS)
@@ -125,7 +140,7 @@ export function drbCallingOf(
       .catch(() => undefined)
     const child = await childOf()
     const outcome: CallOutcome =
-      answer === undefined ? { kind: 'unknown', call: child } : callOutcomeOf(answer, child)
+      answer === undefined ? { kind: 'unknown', call: child } : callOutcomeOf(answer, child, target)
     if (outcome.kind !== 'unknown' || child === null) return outcome
     return (await ownOutcome(child)) ?? outcome
   }

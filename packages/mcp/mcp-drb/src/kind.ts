@@ -1,4 +1,5 @@
 import {
+  settledOnWake,
   NO_CONTRIBUTION,
   type Asker,
   type Availability,
@@ -8,7 +9,9 @@ import {
   type OperationSpec,
   type Resolved,
   type ResourceKind,
+  type Instant,
   type ResourceRef,
+  type Watching,
 } from '@omne-harness/drb-contract'
 import { isEndpointName } from '@omne-harness/mcp-contract'
 
@@ -22,17 +25,20 @@ export type McpAction = Readonly<{
   parameters: readonly string[]
   schema: Json
 }>
-export type McpEventKind = Readonly<{ name: string; attributes: readonly string[] }>
+/** `type` is the event type of the endpoint's notification source this kind is told as: a kind without one cannot be subscribed to. */
+export type McpEventKind = Readonly<{ name: string; attributes: readonly string[]; type?: string }>
 
 export type EndpointFacts = Readonly<{
   tool: string
-  /** The notification source of the endpoint; null when it declares no event kind. */
   source: string | null
   usable: Readonly<{ ok: true }> | Readonly<{ ok: false; reason: string }>
-  /** The setting «program calls» of the endpoint: off, or unreadable, is false. */
+  /** The setting «program calls» of the endpoint: off, or unreadable, is false. A person who asks is not held to it: the row answers true for one. */
   programmable: boolean
   actions: readonly McpAction[]
   events: readonly McpEventKind[]
+  watching?: Watching
+  /** Set while the endpoint cannot be reached though its actions were listed before: why, and when that listing was taken. */
+  unreachable?: Readonly<{ reason: string; listedAt: Instant }>
 }>
 
 export type EndpointLook =
@@ -43,6 +49,7 @@ export type EndpointLook =
 /** What the kind asks of MCP: the endpoint of this name as this asker holds it, now. Not held, not eligible and absent are one answer. */
 export type McpMemberPorts = Readonly<{
   look(asker: Asker, endpoint: string): Promise<EndpointLook>
+  refresh?(asker: Asker, endpoint: string): Promise<boolean>
 }>
 
 type Scope = Readonly<Record<string, string>>
@@ -96,6 +103,18 @@ const covers = (scope: Scope, names: readonly string[]) =>
 function available(look: Look): Availability {
   if (look.state === 'not-found') return { state: 'unavailable', reason: NOT_FOUND }
   if (look.state === 'basis-unavailable') return look
+  const told = listed(look)
+  const { unreachable } = look.facts
+  if (unreachable === undefined) return told
+  return {
+    state: 'basis-unavailable',
+    reason: `the endpoint cannot be reached now: ${unreachable.reason}`,
+    lastKnown: { state: told.state, at: unreachable.listedAt },
+  }
+}
+
+type Told = Exclude<Availability, { state: 'basis-unavailable' }>
+function listed(look: Extract<Look, { state: 'found' }>): Told {
   const { facts, scope } = look
   if (!facts.usable.ok)
     return {
@@ -174,7 +193,8 @@ function changesOf(found: Extract<Look, { state: 'found' }>): ChangesAnswer {
   const { facts, scope } = found
   if (facts.source === null || facts.events.length === 0)
     return { state: 'unsupported', reason: 'this endpoint declares no event kind' }
-  if (!facts.events.some(event => covers(scope, event.attributes)))
+  const covered = facts.events.filter(event => covers(scope, event.attributes))
+  if (covered.length === 0)
     return {
       state: 'unsupported',
       reason: `no event kind of this endpoint can be filtered by ${Object.keys(scope).join(', ')}`,
@@ -182,7 +202,15 @@ function changesOf(found: Extract<Look, { state: 'found' }>): ChangesAnswer {
   const filter = Object.fromEntries(
     Object.entries(scope).map(([name, value]) => [name, { equals: value }]),
   )
-  return { state: 'observable', source: facts.source, filter: { filter } }
+  const legacy = { state: 'observable', source: facts.source, filter: { filter } } as const
+  const types = covered.flatMap(event => (event.type === undefined ? [] : [event.type]))
+  if (types.length === 0 || facts.watching === undefined) return legacy
+  const narrowed = Object.keys(filter).length === 0 ? {} : { filter }
+  return {
+    ...legacy,
+    subscriptions: types.map(type => ({ type, scope: { kind: 'all' }, ...narrowed })),
+    standing: facts.watching,
+  }
 }
 
 export function createMcpEndpointKind(ports: McpMemberPorts): ResourceKind {
@@ -216,6 +244,13 @@ export function createMcpEndpointKind(ports: McpMemberPorts): ResourceKind {
       return found === null ? { state: 'unsupported', reason: NOT_FOUND } : changesOf(found)
     },
     contributes: async () => NO_CONTRIBUTION,
-    settle: async () => ({ state: 'done' }),
+    async settle(ref, event, _drb, asker) {
+      if (event !== 'wake') return { state: 'done' }
+      const fresh = (await ports.refresh?.(asker, ref.identity).catch(() => false)) ?? true
+      const now = settledOnWake(available(await lookAt(ports, ref, asker)))
+      return fresh || (now.state === 'done' && now.verified === false)
+        ? now
+        : { state: 'done', verified: false, note: 'its actions could not be listed again' }
+    },
   }
 }

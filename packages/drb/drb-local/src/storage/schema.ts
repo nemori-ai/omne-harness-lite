@@ -5,10 +5,14 @@ import {
   instantSchema,
   memberIdSchema,
   resourceRefSchema,
+  subscriptionEntrySchema,
+  type Feed,
+  type Intent,
   type Json,
   type OutboxItem,
   type PendingSettle,
   type RecordEntry,
+  type Written,
 } from '@omne-harness/drb-contract'
 import type { AdoptedSelection, RequestRecord } from '@omne-harness/drb'
 
@@ -17,6 +21,7 @@ export const PROTOCOL = 'drb-persistence/1'
 export const HANDLER = 'drb.repository'
 export const MIGRATION = { owner: PARTICIPANT, id: 'drb-1' }
 export const CONSUMERS_MIGRATION = { owner: PARTICIPANT, id: 'drb-2' }
+export const FOLLOW_MIGRATION = { owner: PARTICIPANT, id: 'drb-3' }
 export const TABLES = [
   'drb_drbs',
   'drb_records',
@@ -27,11 +32,21 @@ export const TABLES = [
   'drb_adoptions',
 ]
 
+/** The tables of `drb-3`: who follows what, how each member is subscribed to, and what was written in Notification. */
+export const FOLLOW_TABLES = ['drb_intents', 'drb_feeds', 'drb_written']
+export const ALL_TABLES = [...TABLES, ...FOLLOW_TABLES]
+
 const seq = z.number().int().positive()
 const text = z.string()
 const revisioned = z.strictObject({
   kind: z.enum(['created', 'adjusted', 'derived', 'slept', 'woke', 'released', 'deleted']),
   revision: z.number().int().min(1),
+})
+const memberCheckSchema = z.strictObject({
+  member: memberIdSchema,
+  role: text,
+  verified: z.boolean(),
+  note: text.optional(),
 })
 const recordWhatSchema = z.union([
   revisioned,
@@ -52,6 +67,7 @@ const recordWhatSchema = z.union([
     request: text.nullable(),
   }),
   z.strictObject({ kind: z.enum(['used', 'left']), consumer: text }),
+  z.strictObject({ kind: z.literal('checked'), members: z.array(memberCheckSchema) }),
   z.strictObject({ kind: z.literal('unsettled-at-release'), call: text }),
 ])
 
@@ -95,6 +111,23 @@ export const outboxItemSchema = z.discriminatedUnion('kind', [
   }),
   z.strictObject({
     id: text,
+    kind: z.literal('woke'),
+    drb: drbIdSchema,
+    seq,
+    by: actorSchema,
+    checks: z.array(memberCheckSchema),
+    at: instantSchema,
+    outers: z.array(drbIdSchema).optional(),
+  }),
+  z.strictObject({ id: text, kind: z.literal('subscriptions'), at: instantSchema }),
+  z.strictObject({
+    id: text,
+    kind: z.literal('unsubscribe-members'),
+    drb: drbIdSchema,
+    at: instantSchema,
+  }),
+  z.strictObject({
+    id: text,
     kind: z.literal('note'),
     drb: drbIdSchema,
     seq,
@@ -130,6 +163,36 @@ export const adoptedSelectionSchema = z.strictObject({
   layer: z.array(z.strictObject({ key: text, source: jsonSchema, from })),
 }) as unknown as z.ZodType<AdoptedSelection>
 
+const recipientSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('session'), consumer: text }),
+  z.strictObject({ kind: z.literal('person') }),
+])
+const levelSchema = z.enum(['weak', 'strong'])
+export const intentSchema = z.strictObject({
+  drb: drbIdSchema,
+  recipient: recipientSchema,
+  member: z.array(memberIdSchema).nullable(),
+  level: levelSchema,
+  origin: jsonSchema,
+  at: instantSchema,
+}) as unknown as z.ZodType<Intent>
+export const feedSchema = z.strictObject({
+  within: drbIdSchema,
+  member: memberIdSchema,
+  feed: z.strictObject({ source: text, entries: z.array(subscriptionEntrySchema) }).nullable(),
+}) as unknown as z.ZodType<Feed>
+export const writtenSchema = z.strictObject({
+  recipient: recipientSchema,
+  target: z.discriminatedUnion('kind', [
+    z.strictObject({ kind: z.literal('drb'), drb: drbIdSchema }),
+    z.strictObject({ kind: z.literal('member'), source: text, entry: subscriptionEntrySchema }),
+  ]),
+  level: levelSchema,
+  origin: jsonSchema,
+  state: z.enum(['writing', 'written', 'theirs', 'refused']),
+  reason: text.optional(),
+}) as unknown as z.ZodType<Written>
+
 /** The most rows one statement may return. More is a failure, never a shorter answer. */
 export const ROW_LIMIT = 20_000
 
@@ -144,5 +207,6 @@ export const SCRIPTS = [
   'pending',
   'dropOutbox',
   'adopt',
+  'subscription',
 ] as const
 export type ScriptName = (typeof SCRIPTS)[number]

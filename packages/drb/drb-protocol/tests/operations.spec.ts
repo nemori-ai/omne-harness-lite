@@ -160,6 +160,7 @@ describe('reading', () => {
       pending: [{ member: 'm1', event: 'release', since: at, reason: 'still busy' }],
     }
     expectRoundTrip(operations.show.outcomes.succeeded, view)
+    expectRoundTrip(operations.show.outcomes.succeeded, { ...view, recorded: 7 })
     expectRoundTrip(operations.show.outcomes.succeeded, {
       ...view,
       drb: released,
@@ -219,7 +220,107 @@ describe('reading', () => {
     expect([...accepted, readSample(operations.history.body, kinds).ok]).toEqual(
       Array(5).fill(false),
     )
-    expect(revisionOf(drbProtocol)).toBe(2)
+  })
+
+  it('from revision 3 a member says what it last was when it cannot tell now, and how its changes are subscribed to and watched', () => {
+    const scope = { kind: 'subject', equals: 's1' }
+    const told = (availability: object, changes: object) => ({
+      drb,
+      members: [{ ...memberView, availability, changes }],
+    })
+    const observable = { state: 'observable', source: 'schedule.jobs', filter: { scope } }
+    const samples = [
+      told({ state: 'basis-unavailable', reason: 'the connection is down' }, observable),
+      told(
+        {
+          state: 'basis-unavailable',
+          reason: 'the connection is down',
+          lastKnown: { state: 'ready', at },
+        },
+        {
+          ...observable,
+          subscriptions: [
+            { type: 'started', scope },
+            { type: 'reply.received', scope: { kind: 'all' }, filter: { thread: { equals: 't' } } },
+            { type: 'result.inbox', scope: { kind: 'subject-prefix', prefix: 'job/' } },
+            { type: 'failed' },
+          ],
+          standing: { state: 'interrupted', since: at, reason: 'the connection is down' },
+        },
+      ),
+      told(
+        { state: 'ready' },
+        { ...observable, subscriptions: [], standing: { state: 'watching' } },
+      ),
+    ]
+    for (const sample of samples) expectRoundTrip(operations.create.outcomes.succeeded, sample)
+    const bad = [
+      told(
+        { state: 'basis-unavailable', reason: 'r', lastKnown: { state: 'gone', at } },
+        observable,
+      ),
+      told({ state: 'ready' }, { ...observable, standing: { state: 'interrupted' } }),
+      told({ state: 'ready' }, { ...observable, subscriptions: [{ scope }] }),
+      told(
+        { state: 'ready' },
+        { ...observable, subscriptions: [{ type: 'a', scope: { kind: 'near' } }] },
+      ),
+    ]
+    expect(bad.map(each => readSample(operations.create.outcomes.succeeded, each).ok)).toEqual(
+      Array(4).fill(false),
+    )
+    expect(revisionOf(drbProtocol)).toBe(3)
+  })
+
+  it('from revision 3 carries what a waking found of each member, apart from the entries, in show and in history', () => {
+    const waking = {
+      seq: 7,
+      at,
+      by: agent,
+      members: [
+        { member: 'm1', role: 'drafts', verified: true },
+        { member: 'm2', role: 'mail', verified: false, note: 'the connection is down' },
+      ],
+    }
+    expectRoundTrip(operations.history.outcomes.succeeded, { entries: [], wakes: [waking] })
+    expectRoundTrip(operations.history.outcomes.succeeded, { entries: [], wakes: [] })
+    const bad = [
+      { ...waking, members: [{ member: 'm1', role: 'drafts' }] },
+      { ...waking, members: [{ member: 'm1', role: 'drafts', verified: 'yes' }] },
+      { at, by: agent, members: [] },
+    ]
+    expect(
+      bad.map(
+        each =>
+          readSample(operations.history.outcomes.succeeded, { entries: [], wakes: [each] }).ok,
+      ),
+    ).toEqual([false, false, false])
+  })
+
+  it('from revision 3 a read says whether it left something out: more on a list and a history, the whole count of the record on a view', () => {
+    expectRoundTrip(operations.list.outcomes.succeeded, { drbs: [], more: true })
+    expectRoundTrip(operations.history.outcomes.succeeded, { entries: [], more: false })
+    expect(readSample(operations.list.outcomes.succeeded, { drbs: [], more: 'yes' }).ok).toBe(false)
+    expect(readSample(operations.history.outcomes.succeeded, { entries: [], more: 1 }).ok).toBe(
+      false,
+    )
+  })
+
+  it('from revision 3 follows one member by its name and answers how many subscriptions stand', () => {
+    const body = { tenant, drb: 'drb_1', consumer: 'session-1', filter: null }
+    expectRoundTrip(operations.subscribe.body, body)
+    expectRoundTrip(operations.subscribe.body, { ...body, member: 'mail' })
+    expectRoundTrip(operations.unsubscribe.body, {
+      tenant,
+      drb: 'drb_1',
+      consumer: 's',
+      member: 'a/b',
+    })
+    const waiting = ['session:session-1 mcp.mail reply.received: not written yet']
+    expectRoundTrip(operations.subscribe.outcomes.succeeded, { following: 2, waiting })
+    expectRoundTrip(operations.subscribe.outcomes.succeeded, {})
+    expectRoundTrip(operations.unsubscribe.outcomes.succeeded, { following: 0, waiting: [] })
+    expect(readSample(operations.subscribe.body, { ...body, member: 7 }).ok).toBe(false)
   })
 
   it('from revision 2 leaves a remark on a DRB or a member under an optional request key, and reads it back in the record', () => {

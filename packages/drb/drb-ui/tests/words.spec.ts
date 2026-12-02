@@ -35,6 +35,13 @@ it('says a refusal written for an agent by its code, one written for a person as
   expect(refusalText(refusal('request-conflict', 'this key was used', 'use a new key'))).toBe(
     '这次没有做成。',
   )
+  expect(
+    ['too-long', 'empty', 'out-of-range'].map(code => refusalText(refusal(code, 'x', 'y'))),
+  ).toEqual([
+    '有一栏写得太长了：写短一些再试。',
+    '标题或角色的名字还空着。',
+    '闲置多久之后睡，要在 1 分钟到一年之间。',
+  ])
   expect(unreadText('the DRB storage cannot be read now')).toBe('此刻读不到，稍后再试。')
   expect(unreadText('通知暂时不在')).toBe('此刻读不到：通知暂时不在')
 })

@@ -74,7 +74,7 @@ it('works as members of a DRB: the capability goes into the layer, the object is
     refusal: {
       code: 'out-of-scope',
       reason: 'this member is skill:draft; it names no other extension',
-      next: 'stay within what this member covers',
+      next: 'give what this operation takes, as show lists its parameters, and stay within what this member covers',
     },
   })
 
