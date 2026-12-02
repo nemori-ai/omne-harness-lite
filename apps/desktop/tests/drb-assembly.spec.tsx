@@ -89,7 +89,7 @@ describe('the desktop assembly and DRB', () => {
     expect(domainProtocols).toContain(drbProtocol)
   })
 
-  it('with drbs/v1: the DRB page is in the sidebar, it picks sessions from the session interface, and a new session can start at a DRB', async () => {
+  it('with drbs/v2: the DRB page is in the sidebar, it picks sessions from the session interface, and a new session can start at a DRB', async () => {
     const shell = await mounted(true)
     expect(shell.items('pages').find(page => page.id === 'drbs')).toMatchObject({
       title: 'DRB',
@@ -106,7 +106,7 @@ describe('the desktop assembly and DRB', () => {
     expect(options.map(option => option.textContent)).toEqual(['不选工作区', '写论文'])
   })
 
-  it('without drbs/v1: the session interface lists no DRB, and the DRB page says what it lacks', async () => {
+  it('without drbs/v2: the session interface lists no DRB, and the DRB page says what it lacks', async () => {
     const shell = await mounted(false)
     expect(screen.queryByRole('button', { name: '新会话的工作区' })).toBeNull()
     expect(shell.lacks('pages', 'drbs')).toEqual([{ kind: 'connecting' }])

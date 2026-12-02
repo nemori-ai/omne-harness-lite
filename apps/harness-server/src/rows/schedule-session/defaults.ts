@@ -2,7 +2,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import { tenantCodec, workspaceCodec, type TenantId } from '@omne-harness/legal-identity'
 import type { ScheduleSessionDefaults } from '@omne-harness/schedule-contract'
 import {
-  workspaceSelection,
+  selectedResource,
   type Modes,
   type SessionId,
   type WorkSnapshot,
@@ -24,19 +24,26 @@ export function savedModesOf(modes: Modes): ForNew['modes'] {
   }
 }
 
-/** The workspace a session stands at as a schedule saves it; null when it stands at none. Undefined: its id has no text. */
-export function savedWorkspaceOf(
+/** The resource a session selects now as a schedule saves it: its workspace, none, or the DRB in place of a workspace. Undefined: the workspace id has no text. */
+export function savedResourceOf(
   work: Pick<WorkSnapshot, 'creation' | 'changes'>,
-): ForNew['workspace'] | undefined {
-  const selected = workspaceSelection(work)
-  if (selected === null) return null
+): Pick<ForNew, 'workspace' | 'drbRef'> | undefined {
+  const selected = selectedResource(work)
+  if (selected === null) return { workspace: null }
+  if (selected.kind === 'drb') return { workspace: null, drbRef: selected.drb }
   const text = workspaceCodec.encode(selected.workspace)
   const { attachment } = selected
   if (!text.ok) return undefined
-  return { workspaceRef: text.value, instanceRef: attachment.instance, basisRef: attachment.basis }
+  return {
+    workspace: {
+      workspaceRef: text.value,
+      instanceRef: attachment.instance,
+      basisRef: attachment.basis,
+    },
+  }
 }
 
-/** What a new session takes from the session a tool call is in: its definition, its modes now and its workspace. Undefined: one of them cannot be read now. */
+/** What a new session takes from the session a tool call is in: its definition, its modes now and the resource it selects. Undefined: one of them cannot be read now. */
 export async function sessionDefaultsOf(
   ctx: Context,
   tenant: TenantId,
@@ -58,12 +65,12 @@ export async function sessionDefaultsOf(
     installation.readModes(access),
   ])
   if (!('ok' in work) || modes.kind !== 'read') return undefined
-  const workspace = savedWorkspaceOf(work.ok)
-  if (workspace === undefined) return undefined
+  const resource = savedResourceOf(work.ok)
+  if (resource === undefined) return undefined
   return {
     agentDefinitionRef: work.ok.definition.name,
     modes: savedModesOf(modes.modes),
-    workspace,
+    ...resource,
   }
 }
 

@@ -1,0 +1,238 @@
+// @module-tag slow
+// Starts the release tree, holds a mail thread of an MCP endpoint in a DRB, sends through it, and follows the thread.
+import { afterEach, describe, expect, it } from 'vitest'
+import { tenantCodec } from '@omne-harness/legal-identity'
+import { tenantIdSchema } from '@omne-harness/notification-contract'
+import {
+  notificationInboxKey,
+  notificationSubscriptionsKey,
+} from '@omne-harness/notification-cordis-contract/cordis'
+import {
+  historyOf,
+  onReleaseTree,
+  pollUntil,
+  toolCallsByRequest,
+  toolResults,
+  type ReleaseTree,
+} from '../../support/release-tree.ts'
+import { modernPeer, type ModernPeer } from '../mcp/peer.ts'
+
+type Call = Readonly<{ tool: string; command: string; params: Record<string, unknown> }>
+type Message = Readonly<{ role: string; content: unknown; tool_calls?: readonly unknown[] }>
+
+const plan = (calls: readonly Call[]) => `PLAN ${JSON.stringify(calls)} END`
+const textOf = (message: Message): string =>
+  typeof message.content === 'string' ? message.content : JSON.stringify(message.content)
+const planned = toolCallsByRequest(body => {
+  const { messages } = JSON.parse(body) as { messages: readonly Message[] }
+  const at = messages.findLastIndex(
+    message => message.role === 'user' && /PLAN /u.test(textOf(message)),
+  )
+  const found = at < 0 ? null : /PLAN (.*) END/su.exec(textOf(messages[at]!))?.[1]
+  if (found === null || found === undefined) return []
+  if (messages.slice(at + 1).some(message => message.role === 'assistant')) return []
+  const text =
+    typeof messages[at]!.content === 'string' ? found : (JSON.parse(`"${found}"`) as string)
+  return (JSON.parse(text) as readonly Call[]).map((call, index) => ({
+    id: `call_${String(at)}_${String(index)}`,
+    tool: call.tool,
+    arguments: JSON.stringify({ command: call.command, intent: 'test call', params: call.params }),
+  }))
+})
+
+const PERSON = { kind: 'person' } as const
+// What the peer's schema of send_reply is once the thread the member binds is taken out.
+const SEND_PARAMETERS = {
+  $schema: 'https://json-schema.org/draft/2020-12/schema',
+  type: 'object',
+  properties: { text: { type: 'string' } },
+  required: ['text'],
+}
+const peers: ModernPeer[] = []
+afterEach(async () => {
+  await Promise.all(peers.splice(0).map(peer => peer.close()))
+})
+
+async function ran(tree: ReleaseTree, args: readonly string[]): Promise<string> {
+  const done = await tree.cli(args)
+  expect(done.status, `${args.join(' ')}: ${done.stdout}${done.stderr}`).toBe(0)
+  return done.stdout
+}
+
+function owner(tree: ReleaseTree) {
+  const tenant = tenantCodec.encode(tree.registrar().tenant)
+  if (!tenant.ok) throw new Error('fixture: the tenant')
+  return {
+    tenant: tenantIdSchema.parse(tenant.value),
+    subject: null,
+    actor: { kind: 'owner' },
+  } as const
+}
+
+async function inbox(tree: ReleaseTree, source: string) {
+  const page = await tree.scope.get(notificationInboxKey)?.list(owner(tree), {
+    recipient: PERSON,
+    filter: 'all',
+    after: null,
+    limit: 50,
+  })
+  if (page?.kind !== 'done') return page?.kind ?? 'absent'
+  return page.value.entries
+    .filter(each => each.source === source)
+    .map(each => each.identity.eventId)
+    .sort()
+}
+
+const drbCall = (command: string, params: Record<string, unknown>): Call => ({
+  tool: 'DRB',
+  command,
+  params,
+})
+const sending = (request: string, thread?: string) =>
+  drbCall('do', {
+    operation: 'thread.send_reply',
+    input: { text: 'Is the size right?', ...(thread === undefined ? {} : { thread }) },
+    request,
+  })
+
+describe('a mail thread of an MCP endpoint as a member of a DRB, on the release tree', () => {
+  it(
+    'sends in the thread through the DRB, answers not known when the receipt is lost, recalls the same request without a second mail, and its changes are the replies in that thread only',
+    { tags: ['slow'], timeout: 480_000 },
+    async () => {
+      const peer = await modernPeer([], {
+        events: [
+          {
+            name: 'reply.received',
+            description: 'a reply came in a thread',
+            delivery: ['poll', 'push'],
+            inputSchema: { type: 'object', properties: { thread: { type: 'string' } } },
+            payloadSchema: { type: 'object' },
+          },
+        ],
+        mail: true,
+      })
+      peers.push(peer)
+      const options = { script: planned, permission: 'bypass-permissions' }
+      const exitCode = await onReleaseTree(options, async tree => {
+        const data = '{"name":"mail","transport":"streamable-http","auth":"none"}'
+        await ran(tree, ['asset', 'create', 'mcp:mail', '--data', data])
+        await ran(tree, [
+          'setting',
+          'set',
+          'mcp:mail',
+          'target',
+          '--value',
+          JSON.stringify(peer.target),
+        ])
+        await ran(tree, ['setting', 'set', 'mcp:mail', 'program-calls', '--value', 'true'])
+        await ran(tree, ['mcp', 'refresh', 'mail'])
+
+        const created = JSON.parse(
+          await ran(tree, ['create-session', '--definition', 'coding']),
+        ) as { body: { session: string } }
+        const session = created.body.session
+        let runs = 0
+        const step = async (...calls: readonly Call[]) => {
+          await ran(tree, ['send-input', '--session', session, '--text', plan(calls)])
+          runs += 1
+          const entries = await pollUntil(
+            `${String(runs)} runs end`,
+            () => historyOf(tree, session),
+            seen => seen.filter(entry => entry.kind === 'run.terminal').length >= runs,
+          )
+          return toolResults(entries).at(-1) ?? ''
+        }
+
+        const made = await step(
+          drbCall('create', {
+            title: 'poster',
+            purpose: 'ask Zhang San about the size',
+            scope: '',
+            members: [
+              {
+                ref: { kind: 'mcp.endpoint', identity: 'mail', scope: { thread: 't-42' } },
+                role: { name: 'thread', purpose: 'the mail thread with Zhang San' },
+              },
+            ],
+            request: 'make-poster',
+            use: true,
+          }),
+        )
+        expect(made).toMatch(/^done DRB create/u)
+        const shownText = await step(drbCall('show', {}))
+        const shown = JSON.parse(shownText.slice(shownText.indexOf('{'))) as {
+          members: readonly Record<string, unknown>[]
+        }
+        const [member] = shown.members
+        expect(member?.['availability']).toEqual({ state: 'ready' })
+        expect(member?.['operations']).toEqual([
+          {
+            name: 'send_reply',
+            summary: 'Sends a reply in a mail thread.',
+            parameters: SEND_PARAMETERS,
+            effect: 'external',
+            conditions: [],
+          },
+        ])
+
+        const outside = await step(sending('mail-0', 't-43'))
+        expect(outside).toMatch(/out-of-scope/u)
+        expect(peer.mail.sent()).toEqual([])
+
+        peer.mail.lose(true)
+        const lost = await step(sending('mail-1'))
+        expect(lost).toMatch(/^it is not known whether the call was made or how it ended/u)
+        expect(peer.mail.sent()).toEqual([{ thread: 't-42', text: 'Is the size right?' }])
+        peer.mail.lose(false)
+        const again = await step(sending('mail-1'))
+        expect(again).toMatch(/"recalled":true/u)
+        expect(peer.mail.sent()).toEqual([{ thread: 't-42', text: 'Is the size right?' }])
+
+        const changes = member?.['changes'] as
+          | Readonly<{ state: 'observable'; source: string; filter: object }>
+          | undefined
+        if (changes?.state !== 'observable') throw new Error(JSON.stringify(changes))
+        expect(changes.filter).toEqual({ filter: { thread: { equals: 't-42' } } })
+        const subscriptions = tree.scope.get(notificationSubscriptionsKey)
+        // The kind reaches a person weak by default: only the thread of the member means the rest is not received.
+        const off = await subscriptions?.set(owner(tree), {
+          recipient: PERSON,
+          source: changes.source,
+          type: 'reply.received',
+          scope: { kind: 'all' },
+          level: 'off',
+          note: null,
+          term: { kind: 'standing' },
+        } as never)
+        expect(off?.kind).toBe('done')
+        const set = await subscriptions?.set(owner(tree), {
+          recipient: PERSON,
+          source: changes.source,
+          type: 'reply.received',
+          scope: { kind: 'all' },
+          ...changes.filter,
+          level: 'weak',
+          note: null,
+          term: { kind: 'standing' },
+        } as never)
+        expect(set?.kind).toBe('done')
+        await pollUntil(
+          'the stream to be open',
+          async () => peer.log.open(),
+          open => open === 1,
+        )
+        const inThread = peer.log.emit('reply.received', { thread: 't-42', text: 'Yes' })
+        peer.log.emit('reply.received', { thread: 't-43', text: 'Another' })
+        const later = peer.log.emit('reply.received', { thread: 't-42', text: 'Send the file' })
+        const seen = await pollUntil(
+          'the two replies in t-42 in the inbox',
+          () => inbox(tree, changes.source),
+          all => Array.isArray(all) && all.length >= 2,
+        )
+        expect(seen).toEqual([inThread, later].sort())
+      })
+      expect(exitCode).toBe(0)
+    },
+  )
+})

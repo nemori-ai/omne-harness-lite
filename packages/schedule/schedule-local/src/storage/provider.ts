@@ -21,7 +21,7 @@ import {
   storageScopeSchema,
 } from './schema.ts'
 import { queryView, unknownView, type ReceiptOptions, type RecoveryTarget } from './results.ts'
-import { managementStore, readRepository } from './store.ts'
+import { intendingReader, managementStore, readRepository } from './store.ts'
 import { createScheduleManagementOperationRef } from '@omne-harness/schedule'
 import { z } from 'zod'
 export type ScheduleManagementSqlOptions = Readonly<{
@@ -36,6 +36,7 @@ export type ScheduleManagementSqlOptions = Readonly<{
 export type ScheduleManagementSqlBackend = Readonly<{
   store: ScheduleManagementStore
   persistence: ScheduleManagementPersistence
+  intending: ReturnType<typeof intendingReader>
 }>
 function receiptOptions(options: ScheduleManagementSqlOptions): ReceiptOptions {
   return { ...options, guardParticipant: options.guards.participant }
@@ -184,5 +185,6 @@ export function createScheduleManagementSqlBackend(
   return {
     store: managementStore(options.storage, scope, options.transactionDomain),
     persistence: { commit: command => commit(bound, command), query: input => query(bound, input) },
+    intending: intendingReader(options.storage, scope, options.transactionDomain),
   }
 }

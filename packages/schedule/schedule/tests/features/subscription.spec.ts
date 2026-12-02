@@ -53,11 +53,13 @@ const subscribe = (
   over: Partial<ScheduleFeature> | 'absent' = {},
   parameters: ScheduleFeatureParameters = {},
   owned = [record().view],
+  assigned = false,
 ) =>
   decideSubscribe({
     feature: over === 'absent' ? undefined : { ...feature, ...over },
     parameters,
     owned,
+    assigned,
   })
 const outcome = (decision: ReturnType<typeof decideSubscribe>) =>
   decision.kind === 'refused'
@@ -73,8 +75,12 @@ describe('subscribe', () => {
   it('refuses a feature not on the point', () => {
     expect(outcome(subscribe('absent'))).toEqual('unknown_feature')
   })
-  it('refuses a feature the owner cannot control', () => {
-    expect(outcome(subscribe({ controllable: false }))).toEqual('not_controllable')
+  it('refuses a feature the owner cannot control, unless the system assigns it to itself', () => {
+    const assigned = outcome(subscribe({ controllable: false }, {}, [record().view], true))
+    expect([outcome(subscribe({ controllable: false })), assigned]).toEqual([
+      'not_controllable',
+      outcome(subscribe()),
+    ])
   })
   it('makes the definition from the template, with defaults and a stored offset', () => {
     const offset = staggerOffsetMs({

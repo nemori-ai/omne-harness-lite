@@ -195,6 +195,7 @@ describe('system principals against the release action matrix (验收 2)', () =>
       principals.coordinator,
       systemOf(issuer, 'restart-scanner'),
       systemOf(issuer, ENTRY_COMPONENTS.mcpNotification),
+      systemOf(issuer, ENTRY_COMPONENTS.personCalls),
     ]
     expect(SYSTEM_ACTION_MATRIX).toHaveLength(14)
     for (const row of SYSTEM_ACTION_MATRIX) {
@@ -273,6 +274,7 @@ describe('system principals against the release action matrix (验收 2)', () =>
       'governanceInstallationPrincipals',
       'mcp-notification',
       'notification',
+      'personCalls',
       'schedule',
       'sessionModesPrincipals',
       'sessionPrincipals.coordinator',

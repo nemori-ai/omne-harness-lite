@@ -46,6 +46,8 @@ export abstract class NotificationSendingService extends Service implements Noti
 
   abstract readonly send: NotificationSending['send']
   abstract readonly querySend: NotificationSending['querySend']
+  abstract readonly closeScope: NotificationSending['closeScope']
+  abstract readonly prune: NotificationSending['prune']
 }
 export const notificationSendingKey = NotificationSendingService.provide
 

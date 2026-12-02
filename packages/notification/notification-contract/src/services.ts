@@ -26,6 +26,12 @@ import type {
   subscriptionKeySchema,
 } from './decide-subscription.ts'
 import type { Subscription } from './model.ts'
+import type {
+  ScopeClosed,
+  ScopeClosingInput,
+  ScopeCloseRefusal,
+  ScopePruneInput,
+} from './scopes.ts'
 
 export type Actor =
   | Readonly<{ kind: 'owner' }>
@@ -62,6 +68,14 @@ export interface NotificationSending {
     ctx: CallContext,
     identity: SendIdentityInput,
   ): Promise<Outcome<SendStatus, ParseRefusal | 'not-permitted'>>
+  closeScope(
+    ctx: CallContext,
+    closing: ScopeClosingInput,
+  ): Promise<Outcome<ScopeClosed, ParseRefusal | ScopeCloseRefusal>>
+  prune(
+    ctx: CallContext,
+    prune: ScopePruneInput,
+  ): Promise<Outcome<null, ParseRefusal | 'not-permitted'>>
 }
 
 export type InboxFilter = 'unresolved' | 'all'

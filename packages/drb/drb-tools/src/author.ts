@@ -1,4 +1,4 @@
-import type { Actor, Asker } from '@omne-harness/drb-contract'
+import type { Actor, Asker, DrbId } from '@omne-harness/drb-contract'
 import { writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import { fail, succeed } from '@omne-harness/operation-result'
 import type { CommandTable, ToolGate } from '@omne-harness/tool-contract'
@@ -14,7 +14,7 @@ import {
   type ToolOperation,
   type ToolOperationParameters,
 } from '@omne-harness/tool-contract/provider'
-import { HANDLERS, type Handler, type Reaching, type Ready } from './commands.ts'
+import { HANDLERS, wakeUsed, type Handler, type Reaching, type Ready } from './commands.ts'
 import { drbSourceOf } from './port.ts'
 import {
   drbAdoption,
@@ -158,6 +158,7 @@ export async function answerDrb(
   }
   const ready = await readyOf(args.command, execution)
   if (!('services' in ready)) return ready
+  await wakeUsed(ready, args.command, (args.params as Readonly<{ drb?: DrbId }>).drb)
   const handler = HANDLERS[args.command] as Handler<Reaching>
   return handler(ready, args.params as never)
 }

@@ -70,9 +70,9 @@ const COMMITS = [
 ]
 const INPUT = ['create', 'derive', 'adjust', 'handoff', 'do']
 
-describe('drbs/v1', () => {
-  it('is drbs major 1 with four reads, eleven commits and one observation, each for a login', () => {
-    expect([drbProtocol.name, drbProtocol.major]).toEqual(['drbs', 1])
+describe('drbs/v2', () => {
+  it('is drbs major 2 with four reads, eleven commits and one observation, each for a login', () => {
+    expect([drbProtocol.name, drbProtocol.major]).toEqual(['drbs', 2])
     expect(Object.keys(operations).sort()).toEqual([...READS, ...COMMITS].sort())
     expect(Object.keys(observations)).toEqual(['changed'])
     for (const [name, each] of Object.entries(operations))

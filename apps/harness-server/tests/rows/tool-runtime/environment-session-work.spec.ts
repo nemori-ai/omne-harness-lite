@@ -1,19 +1,18 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Context } from '@deepseek-ai/cordis'
-import type { VerifiedSessionWork } from '../../../src/rows/tool-runtime/session-work.ts'
-import type { ReleaseToolIdentity } from '../../../src/rows/tool-runtime/access.ts'
+import type {
+  ReleaseToolCaller,
+  ReleaseToolIdentity,
+} from '../../../src/rows/tool-runtime/access.ts'
 import { createReleaseEnvironment } from '../../../src/rows/tool-runtime/environment.ts'
 import { toolRuntimeHolder } from '../../../src/rows/tool-runtime/holder.ts'
 import { fixtureTenant } from '../../entry/support.ts'
 
 const TENANT = fixtureTenant('a')
 
-function environmentOver(verdict: VerifiedSessionWork) {
+function environmentOver(verdict: ReleaseToolCaller) {
   const warn = vi.fn()
-  const identity = {
-    sessionWork: async () => verdict,
-    sessionOf: async () => undefined,
-  } as unknown as ReleaseToolIdentity
+  const identity = { caller: async () => verdict } as unknown as ReleaseToolIdentity
   const holder = toolRuntimeHolder({ root: {} } as unknown as Context)
   const { input } = createReleaseEnvironment(holder, identity, {
     workspaces: () => undefined,
@@ -43,7 +42,7 @@ function environmentOver(verdict: VerifiedSessionWork) {
 }
 
 describe('a session work principal that the verifier cannot answer for', () => {
-  const unreadable: VerifiedSessionWork = { kind: 'unavailable', diagnostic: 'verifier down' }
+  const unreadable: ReleaseToolCaller = { kind: 'unavailable', diagnostic: 'verifier down' }
 
   it('is unavailable, not notAuthorized, for the facility guard, with a warning', async () => {
     const world = environmentOver(unreadable)
@@ -61,6 +60,15 @@ describe('a session work principal that the verifier cannot answer for', () => {
 
   it('stays a refusal, without a warning, when the principal was checked and is not a session work principal', async () => {
     const world = environmentOver({ kind: 'denied' })
+    expect(await world.authorize()).toBe('notAuthorized')
+    expect(await world.name()).toMatchObject({ failure: { kind: 'denied' } })
+    expect(world.warn).not.toHaveBeenCalled()
+  })
+})
+
+describe('the call of a person whose origin no binding fenced', () => {
+  it('is refused by the facility guard and the naming, without a warning', async () => {
+    const world = environmentOver({ kind: 'person', tenant: TENANT, account: 'acc' })
     expect(await world.authorize()).toBe('notAuthorized')
     expect(await world.name()).toMatchObject({ failure: { kind: 'denied' } })
     expect(world.warn).not.toHaveBeenCalled()

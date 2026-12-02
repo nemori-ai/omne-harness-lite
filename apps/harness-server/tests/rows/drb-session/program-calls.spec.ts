@@ -72,7 +72,8 @@ describe("DRB's program calls over the tool runtime", () => {
 
   it('makes no call for an asker without its own calling', async () => {
     const { calls } = port(null)
-    expect(await calls.call(ASKER, { tool: 'Files', command: 'write' }, {})).toEqual({
+    const on = { drb: 'drb_1' as never }
+    expect(await calls.call(ASKER, { tool: 'Files', command: 'write' }, {}, on)).toEqual({
       kind: 'unavailable',
       reason: NO_ROUTE,
     })

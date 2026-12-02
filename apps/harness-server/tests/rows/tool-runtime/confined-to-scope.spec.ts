@@ -266,11 +266,14 @@ describe('the binding hands the retained view as both retention ledgers (#1137)'
 })
 
 describe('the facility guard of a call holds the files pinned when the call was prepared', () => {
-  const bound = async (directory: Readonly<Record<string, unknown>>) => {
+  const bound = async (
+    directory: Readonly<Record<string, unknown>>,
+    caller: Readonly<{ kind: string }> = { kind: 'session' },
+  ) => {
     const scope = decodeScopeRef({ ref: 'session-scope:pinned-files' })
     if ('failure' in scope) throw new Error('fixture scope')
     const holder = toolRuntimeHolder({ root: {} } as unknown as Context)
-    const identity = { sessionWork: async () => ({ kind: 'session' }) }
+    const identity = { caller: async () => caller }
     const { input } = createReleaseEnvironment(holder, identity as unknown as ReleaseToolIdentity, {
       workspaces: () => undefined,
       commitAttempts: 1,
@@ -312,5 +315,24 @@ describe('the facility guard of a call holds the files pinned when the call was 
     const authorize = await bound({ path: ROOT, workspace: null })
     expect(await authorize('read', outside)).toBe('notAuthorized')
     expect(await authorize('read', inside)).toBe('authorized')
+  })
+
+  it('holds the call of a person to the files it was pinned to, as it holds a session', async () => {
+    const person = { kind: 'person' }
+    const authorize = await bound({ path: ROOT, workspace: null, files: { write: ROOT } }, person)
+    const seen = [
+      await authorize('read', outside),
+      await authorize('write', outside),
+      await authorize('write', inside),
+    ]
+    expect(seen).toEqual(['authorized', 'notAuthorized', 'authorized'])
+  })
+
+  it('authorizes nothing for a principal that is neither a session nor a person', async () => {
+    const authorize = await bound({ path: ROOT, workspace: null }, { kind: 'denied' })
+    expect([await authorize('read', inside), await authorize('write', inside)]).toEqual([
+      'notAuthorized',
+      'notAuthorized',
+    ])
   })
 })

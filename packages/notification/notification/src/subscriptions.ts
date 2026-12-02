@@ -28,8 +28,10 @@ import {
 } from '@omne-harness/notification-contract'
 import { ask, type Clock, type NotificationAuthority, type SubscriptionCreators } from './ports.ts'
 import { minutesOf } from './delivery.ts'
+import { admitScope, SCOPE_ADMIT_TIMEOUT_MS } from './scope-admission.ts'
 import type { NotificationSources, NotificationStrategies } from './registries.ts'
-import type { NotificationStore } from './store.ts'
+import type { NotificationStore, StoreAnswer } from './store.ts'
+import type { SubscribeResult } from './transactions/subscribe.ts'
 import type { RecipientDefaults } from './transactions/destinations.ts'
 
 export type SubscriptionsDependencies = Readonly<{
@@ -44,11 +46,17 @@ export type SubscriptionsDependencies = Readonly<{
   strategies?: NotificationStrategies
   defaultBeatMinutes?: number | null
   changed?: (tenant: TenantId) => void
+  admitTimeoutMs?: number
 }>
 
 const UNAVAILABLE = { kind: 'basis-unavailable' } as const
 const refuse = <const R>(reason: R) => ({ kind: 'refused', reason }) as const
 type Blocked = typeof UNAVAILABLE | ReturnType<typeof refuse<'not-permitted'>>
+
+function afterWrite(answer: StoreAnswer<SubscribeResult>): Blocked | { kind: 'unknown' } | null {
+  if (answer.kind === 'unknown') return { kind: 'unknown' }
+  return answer.kind === 'rolled-back' || answer.value.kind === 'stale' ? UNAVAILABLE : null
+}
 
 function declaredType(
   sources: NotificationSources,
@@ -124,9 +132,7 @@ export function createSubscriptions(deps: SubscriptionsDependencies): Notificati
     next: Subscription | null,
   ): Promise<Blocked | { kind: 'unknown' } | null> {
     const command = { key, expected, next, defaults: deps.defaults }
-    const answer = await deps.store.subscribe(ctx.tenant, command)
-    if (answer.kind === 'unknown') return { kind: 'unknown' }
-    return answer.kind === 'rolled-back' || answer.value.kind === 'stale' ? UNAVAILABLE : null
+    return afterWrite(await deps.store.subscribe(ctx.tenant, command))
   }
 
   return {
@@ -146,9 +152,17 @@ export function createSubscriptions(deps: SubscriptionsDependencies): Notificati
       if (decided.kind === 'recalled')
         return { kind: 'done', recalled: true, value: decided.current }
       if (decided.kind !== 'set') return decided
+      const timeout = deps.admitTimeoutMs ?? SCOPE_ADMIT_TIMEOUT_MS
+      const admitted = await admitScope(deps.sources, change, ctx.tenant, timeout)
+      if (admitted === 'closed') return refuse('scope-closed')
+      if (admitted === 'unavailable') return UNAVAILABLE
       const next = { ...key, level, note, term, creator: decided.creator, expired: false }
-      const failed = await write(ctx, key, current.value, next)
-      return failed ?? { kind: 'done', recalled: false, value: next }
+      const scoped = admitted === 'open' ? { scoped: { now: deps.clock.now() } } : {}
+      const command = { key, expected: current.value, next, defaults: deps.defaults, ...scoped }
+      const answer = await deps.store.subscribe(ctx.tenant, command)
+      if (answer.kind === 'committed' && answer.value.kind === 'scope-closed')
+        return refuse('scope-closed')
+      return afterWrite(answer) ?? { kind: 'done', recalled: false, value: next }
     },
 
     async remove(ctx, input) {

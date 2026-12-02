@@ -40,6 +40,7 @@ import { sourcedEntriesOf, sourceListsName } from '../../entry/tool-entry-source
 import { releaseOf } from '../../entry/tool-release.ts'
 import type { ToolReleaseManifest } from '../../entry/tool-release-manifest.ts'
 import { hostOffers, programOffered } from '../execution-host/offers.ts'
+import { personCallOf } from '../tool-runtime/person-call.ts'
 import { sessionWorkOf } from '../tool-runtime/session-work.ts'
 import { definitionDigest } from './definition-digest.ts'
 
@@ -97,15 +98,19 @@ async function workSession(
   ctx: Context,
   principal: unknown,
   tenant: JudgeInput['tenant'],
-): Promise<Readonly<{ session: string }> | Readonly<{ problem: string }>> {
+): Promise<
+  Readonly<{ session: string }> | Readonly<{ person: string }> | Readonly<{ problem: string }>
+> {
   const verifier: PrincipalVerifier | undefined = ctx.get(principalVerifierKey)
   if (verifier === undefined) return { problem: 'principal verifier absent' }
   const verified = await verifier.verify(principal)
   if (verified.kind !== 'verified') return { problem: 'principal is not verified' }
   const work = sessionWorkOf(verified.principal, tenant)
-  return work === undefined
+  if (work !== undefined) return { session: work.session }
+  const person = personCallOf(verified.principal, tenant)
+  return person === undefined
     ? { problem: 'not a session work principal of this tenant' }
-    : { session: work.session }
+    : { person: person.account }
 }
 
 type Modality = ModalityRequirement['modalities'][number]
@@ -277,23 +282,24 @@ function allowedFacts(
   })
 }
 
+const principalAndTenant = (input: JudgeInput) => ({
+  principal: input.principal,
+  tenant: input.tenant,
+})
+
 async function judgeRelease(ctx: Context, reads: ModelReads, input: JudgeInput): ReturnType<Judge> {
   const release = releaseOf(ctx)
   if (release.kind !== 'trusted') return unavailable('release snapshot unavailable')
   const work = await workSession(ctx, input.principal, input.tenant)
   if ('problem' in work) return unavailable(work.problem)
-  if (
-    !inRelease(release, input.definition, input.layer) &&
-    !heldBy(ctx, input) &&
-    !fromSource(ctx, input)
-  )
-    return denied
+  const adopted = inRelease(release, input.definition, input.layer) || heldBy(ctx, input)
+  if (!adopted && ('person' in work || !fromSource(ctx, input))) return denied
   const confirmed = release.manifest.consumer
   if (!confirmedTextConsumer(input.consumer, confirmed))
     return unavailable('consumer material is not a confirmed text consumer')
   const beyond = commandAddedModalities(input.definition, input.command)
-  const access = { principal: input.principal, tenant: input.tenant, session: work.session }
-  const products = await productsOf(ctx, reads, access, beyond)
+  const access = 'person' in work ? null : { ...principalAndTenant(input), session: work.session }
+  const products = access === null ? NO_PRODUCTS : await productsOf(ctx, reads, access, beyond)
   if ('unreadable' in products) return unavailable(products.unreadable)
   return allowedFacts(
     input.definition,

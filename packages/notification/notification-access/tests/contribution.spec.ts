@@ -259,6 +259,7 @@ describe('what the plugin does not let through', () => {
       'filter-does-not-fit',
       { outcome: 'invalid', body: { reason: 'request', why: 'filter-does-not-fit' } },
     ],
+    ['scope-closed', { outcome: 'invalid', body: { reason: 'request', detail: 'scope-closed' } }],
     ['not-permitted', { outcome: 'denied' }],
     ['not-own-recipient', { outcome: 'denied' }],
   ] as const)('a subscription the domain refuses as %s has one answer', async (reason, answer) => {

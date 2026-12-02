@@ -96,7 +96,7 @@ type Sent = Awaited<ReturnType<NotificationSending['send']>>
 type Queried = Awaited<ReturnType<NotificationSending['querySend']>>
 
 function sending(send: () => Promise<Sent>, query: () => Promise<Queried>): NotificationSending {
-  return { send, querySend: query }
+  return { send, querySend: query, closeScope: never, prune: never }
 }
 const never = async (): Promise<never> => {
   throw new Error('not asked')

@@ -93,6 +93,8 @@ export function createSqlNotificationStore(options: NotificationSqlOptions): Not
     remind: (tenant, command) => commit(tenant, 'remind', command),
     recordDelivery: (tenant, command) => commit(tenant, 'recordDelivery', command),
     setPullState: (tenant, command) => commit(tenant, 'setPullState', command),
+    closeScope: (tenant, command) => commit(tenant, 'closeScope', command),
+    prune: (tenant, command) => commit(tenant, 'prune', command),
     send: (tenant, identity) => read(tenant, 'send', identity),
     box: (tenant, query) => read(tenant, 'box', query),
     notification: (tenant, ref) => read(tenant, 'notification', ref),

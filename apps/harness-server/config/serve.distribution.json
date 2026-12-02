@@ -1296,6 +1296,11 @@
       "config": {}
     },
     {
+      "id": "drb-notification",
+      "plugin": "drbNotificationRow",
+      "config": {}
+    },
+    {
       "id": "server-entry",
       "plugin": "serverEntryRow",
       "config": {}

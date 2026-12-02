@@ -55,13 +55,20 @@ export const ScheduleWorkspaceInputSchema = z.strictObject({
   basisRef: ref,
 })
 export const ScheduleMaterialInputSchema = z.strictObject({ resourceRef: ref, versionRef: ref })
+const ONE_RESOURCE = 'A new session selects a workspace or a DRB, not both'
+const oneResource = (value: Readonly<{ workspace?: unknown; drbRef?: unknown }>) =>
+  value.drbRef === undefined || value.workspace === null || value.workspace === undefined
+/** The selected resource of a new session is its workspace, or the DRB `drbRef` names; work saved before there was a DRB has no `drbRef`. */
 export const ScheduleAgentSessionPlanSchema = z.discriminatedUnion('mode', [
-  z.strictObject({
-    mode: z.literal('new'),
-    agentDefinitionRef: ref,
-    modes: ScheduleAgentModesSchema,
-    workspace: ScheduleWorkspaceInputSchema.nullable(),
-  }),
+  z
+    .strictObject({
+      mode: z.literal('new'),
+      agentDefinitionRef: ref,
+      modes: ScheduleAgentModesSchema,
+      workspace: ScheduleWorkspaceInputSchema.nullable(),
+      drbRef: ref.optional(),
+    })
+    .refine(oneResource, ONE_RESOURCE),
   z.strictObject({ mode: z.literal('existing'), sessionRef: ref }),
 ])
 export const ScheduleWorkSchema = z.discriminatedUnion('kind', [
@@ -133,12 +140,15 @@ export const ScheduleWorkAsWrittenSchema = z.discriminatedUnion('kind', [
     kind: z.literal('agent'),
     instruction: ScheduleInstructionSchema,
     session: z.discriminatedUnion('mode', [
-      z.strictObject({
-        mode: z.literal('new'),
-        agentDefinitionRef: ref.optional(),
-        modes: ScheduleAgentModesSchema.optional(),
-        workspace: ScheduleWorkspaceInputSchema.nullable().optional(),
-      }),
+      z
+        .strictObject({
+          mode: z.literal('new'),
+          agentDefinitionRef: ref.optional(),
+          modes: ScheduleAgentModesSchema.optional(),
+          workspace: ScheduleWorkspaceInputSchema.nullable().optional(),
+          drbRef: ref.optional(),
+        })
+        .refine(oneResource, ONE_RESOURCE),
       z.strictObject({ mode: z.literal('existing'), sessionRef: ref }),
     ]),
     materials: z.array(ScheduleMaterialInputSchema).optional(),

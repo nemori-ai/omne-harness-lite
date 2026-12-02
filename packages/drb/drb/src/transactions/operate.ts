@@ -1,6 +1,7 @@
 import {
   admit,
   decideRequest,
+  outersOf,
   refusal,
   standingOf,
   type Actor,
@@ -10,7 +11,7 @@ import {
   type RecordWhat,
   type Refusal,
 } from '@omne-harness/drb-contract'
-import type { DrbTxn } from '../txn.ts'
+import { graphOf, type DrbTxn } from '../txn.ts'
 
 export type OperationCommand = Readonly<{
   drb: DrbId
@@ -77,10 +78,40 @@ export type NoteResult =
   | Readonly<{ kind: 'noted'; seq: number }>
   | Readonly<{ kind: 'refused'; refusal: Refusal<'not-found' | 'released'> }>
 
+/** The operation a call note closes, owed to Notification while the DRB is awake: the source tells only while in use. */
+function owedOperation(txn: DrbTxn, drb: DrbId, what: NoteCommand['what']): void {
+  if (what.kind !== 'call' && what.kind !== 'no-call') return
+  if (standingOf(txn.drb(drb) ?? undefined) !== 'awake') return
+  const entry = txn.records(drb, what.of - 1, 1)[0]
+  if (entry?.seq !== what.of || entry.what.kind !== 'operation') return
+  const { member, operation } = entry.what
+  const call = what.kind === 'call' ? what.call : null
+  const id = `operation:${drb}:${entry.seq}`
+  txn.putOutbox({
+    id,
+    kind: 'operation',
+    drb,
+    seq: entry.seq,
+    by: entry.by,
+    member,
+    operation,
+    call,
+    at: entry.at,
+    outers: outersOf(graphOf(txn), drb),
+  })
+}
+
 /** Appends what happened around a DRB. Starting to use it and handing over need it in use; the rest only that it is there. */
 export function noteRecord(txn: DrbTxn, { drb, by, at, what }: NoteCommand): NoteResult {
   const needsUse = what.kind === 'used' || what.kind === 'handoff'
   const admission = admit(needsUse ? 'work' : 'view', standingOf(txn.drb(drb) ?? undefined))
   if (admission.kind === 'refused') return { kind: 'refused', refusal: admission.refusal }
-  return { kind: 'noted', seq: txn.appendRecord(drb, at, by, what) }
+  // A handoff to one consumer under one request key is one handoff: delivered again, its record is recalled.
+  const key = what.kind === 'handoff' ? ([`handoff:${drb}:${what.to}`, what.input] as const) : null
+  const before = key === null ? null : txn.request(...key)
+  if (before !== null) return { kind: 'noted', seq: before.result as number }
+  const seq = txn.appendRecord(drb, at, by, what)
+  if (key !== null) txn.putRequest(...key, { intent: key[0], result: seq })
+  owedOperation(txn, drb, what)
+  return { kind: 'noted', seq }
 }

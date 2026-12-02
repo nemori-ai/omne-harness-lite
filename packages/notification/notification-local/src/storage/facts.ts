@@ -21,6 +21,8 @@ import type { NotificationTxn, SendRecord, UnitMembership } from '@omne-harness/
 import type { QueryRows, SqlValue } from '@omne-harness/sql-contract/worker'
 import {
   beatSchema,
+  CLOSED_SCOPES_TABLE,
+  closedScopeSchema,
   destinationSchema,
   acceptedNotificationSchema,
   marksSchema,
@@ -254,6 +256,41 @@ function strategyTxn(port: SqlPort): Pick<NotificationTxn, StrategyPart> {
   }
 }
 
+function scopeTxn(
+  port: SqlPort,
+): Pick<NotificationTxn, 'replaceSend' | 'subscriptionsIn' | 'closedScope' | 'putClosedScope'> {
+  return {
+    replaceSend(record) {
+      const { source, eventId } = record.identity
+      const sql = 'UPDATE nt_sends SET record = ? WHERE source = ? AND event_id = ?'
+      port.execute(sql, [JSON.stringify(record), source, eventId])
+    },
+    subscriptionsIn: (source, scope) =>
+      rows(
+        port,
+        subscriptionSchema,
+        `SELECT record FROM ${SUBSCRIPTIONS_TABLE} WHERE source = ? AND scope = ? ORDER BY rowid`,
+        [source, JSON.stringify({ kind: 'subject', equals: scope })],
+      ),
+    closedScope: (source, scope) =>
+      one(
+        rows(
+          port,
+          closedScopeSchema,
+          `SELECT record FROM ${CLOSED_SCOPES_TABLE} WHERE source = ? AND scope = ?`,
+          [source, scope],
+        ),
+      ),
+    putClosedScope(record) {
+      port.execute(`INSERT INTO ${CLOSED_SCOPES_TABLE} (source, scope, record) VALUES (?, ?, ?)`, [
+        record.source,
+        record.scope,
+        JSON.stringify(record),
+      ])
+    },
+  }
+}
+
 /** The person is a recipient of every tenant, written or not, and always the first. */
 export function recipientsOf(port: SqlPort): RecipientRef[] {
   const sql = "SELECT record FROM nt_recipients WHERE recipient <> 'person' ORDER BY rowid"
@@ -280,6 +317,7 @@ export function sqlTxn(port: SqlPort): NotificationTxn {
       const sql = 'INSERT INTO nt_sends (source, event_id, record) VALUES (?, ?, ?)'
       port.execute(sql, [source, eventId, JSON.stringify(record)])
     },
+    ...scopeTxn(port),
     recipients: () => recipientsOf(port),
     ensureRecipient(recipient) {
       const sql =

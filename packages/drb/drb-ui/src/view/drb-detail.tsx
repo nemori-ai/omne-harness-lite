@@ -29,6 +29,7 @@ import {
 import { encodeInstant } from '@omne-harness/utc-instant'
 import { useState, type JSX } from 'react'
 import { useReading } from '../model/reading.ts'
+import { useReader } from '../model/reader.ts'
 import { useSessionNaming } from '../model/session-names.ts'
 import type { DrbSessionPicker } from '../model/sessions.ts'
 import {
@@ -48,9 +49,12 @@ import { drbMember, drbRecord } from '../parts.ts'
 import { ClosePanel, type Closing } from './close-panel.tsx'
 import { Drawn } from './drawn.tsx'
 import { HandToSession } from './hand-to-session.tsx'
+import { HandoffPanel } from './handoff-panel.tsx'
 import { MemberOperation } from './member-operation.tsx'
 
 type Client = ClientOf<DrbProtocol>
+
+const NO_PICKER: Reader<DrbSessionPicker> = { get: () => undefined, subscribe: () => () => {} }
 
 export type DrbDetailProps = Readonly<{
   client: Client
@@ -74,8 +78,10 @@ export function DrbDetail(props: DrbDetailProps): JSX.Element {
     quiet,
   )
   const [closing, setClosing] = useState<Closing | null>(null)
+  const [handing, setHanding] = useState(false)
   const shown = view.kind === 'read' ? view.value : null
   const say = useSessionNaming(props.sessions, tenant)
+  const picker = useReader(props.sessions ?? NO_PICKER)
   return (
     <>
       <ReadingToolbar
@@ -86,7 +92,14 @@ export function DrbDetail(props: DrbDetailProps): JSX.Element {
           </IconButton>
         }
       >
-        {shown === null ? null : <Actions view={shown} onClose={setClosing} {...props} />}
+        {shown === null ? null : (
+          <Actions
+            view={shown}
+            onClose={setClosing}
+            onHand={picker === undefined ? undefined : () => setHanding(true)}
+            {...props}
+          />
+        )}
       </ReadingToolbar>
       <ReadingDocument>
         <Drawn reading={view} reread={reread} refused={refusedText}>
@@ -108,19 +121,39 @@ export function DrbDetail(props: DrbDetailProps): JSX.Element {
           onCancel={() => setClosing(null)}
         />
       )}
+      {!handing || picker === undefined ? null : (
+        <HandoffPanel
+          client={client}
+          tenant={tenant}
+          drb={picked.id}
+          picker={picker}
+          newId={props.newId}
+          onDone={() => {
+            setHanding(false)
+            props.onChanged()
+          }}
+          onCancel={() => setHanding(false)}
+        />
+      )}
     </>
   )
 }
 
-/** Handing to a session is the one action shown; releasing and deleting, seldom done, are in ⋯. */
+/** Handing to a session is the one action shown; asking one to take over, releasing and deleting are in ⋯. */
 function Actions({
   view,
   onClose,
+  onHand,
   client,
   tenant,
   sessions,
   onChanged,
-}: DrbDetailProps & Readonly<{ view: DrbViewBody; onClose: (closing: Closing) => void }>) {
+}: DrbDetailProps &
+  Readonly<{
+    view: DrbViewBody
+    onClose: (closing: Closing) => void
+    onHand: (() => void) | undefined
+  }>) {
   const released = view.standing === 'released'
   return (
     <>
@@ -140,6 +173,9 @@ function Actions({
           </IconButton>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
+          {released || onHand === undefined ? null : (
+            <DropdownMenuItem onSelect={onHand}>请求接手…</DropdownMenuItem>
+          )}
           {released ? (
             <DropdownMenuItem onSelect={() => onClose('delete')}>删除…</DropdownMenuItem>
           ) : (

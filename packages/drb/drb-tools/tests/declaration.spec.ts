@@ -58,6 +58,9 @@ describe('the DRB declaration', () => {
       /^create \{title, purpose, scope, members, request, sleep\?, use\?\} - /,
     )
     expect(line('leave')).toMatch(/^leave \{\} - /)
+    expect(line('subscribe')).toMatch(
+      /^subscribe \{drb\?\} - .*subscribe with Notifications to the source and filter show gives/,
+    )
     expect(line('impact')).toMatch(/^impact \{drb, action=release\|delete\} - /)
     expect(line('release')).toMatch(/^release \{drb, basis\} - /)
     expect(line('delete')).toMatch(/^delete \{drb, basis\} - /)

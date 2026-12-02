@@ -86,6 +86,7 @@ const ref = z.string().min(1).max(500)
 export const actorSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('person'), principal: ref }).readonly(),
   z.strictObject({ kind: z.literal('agent'), principal: ref, consumer: ref }).readonly(),
+  z.strictObject({ kind: z.literal('system'), component: ref }).readonly(),
 ])
 export type Actor = z.infer<typeof actorSchema>
 

@@ -49,7 +49,8 @@ export function sessionsNamed(names: ReadonlyMap<string, string>): SessionNaming
 }
 
 export function actorText(actor: DrbActorBody, say: SessionNaming = sessionById): string {
-  return actor.kind === 'person' ? '你' : `agent（${say(actor.consumer)}）`
+  if (actor.kind === 'person') return '你'
+  return actor.kind === 'system' ? '系统' : `agent（${say(actor.consumer)}）`
 }
 
 const HAN = /[一-鿿]/u
