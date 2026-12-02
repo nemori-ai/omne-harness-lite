@@ -259,6 +259,22 @@ const handoff: Handler<'handoff'> = async (ready, params) => {
   )
 }
 
+const note: Handler<'note'> = async (ready, params) => {
+  const drb = await acting(ready, 'note', params.drb)
+  if (isAnswer(drb)) return drb
+  const input = {
+    drb,
+    member: params.member ?? null,
+    words: params.message,
+    request: params.request ?? null,
+  }
+  return writing(
+    'note',
+    () => ready.services.use.note(ready.asker, ready.by, input),
+    noted => ({ drb, noted: noted.seq, recalled: noted.recalled }),
+  )
+}
+
 const history: Handler<'history'> = async (ready, params) => {
   const drb = await acting(ready, 'history', params.drb)
   if (isAnswer(drb)) return drb
@@ -327,6 +343,7 @@ const USING: ReadonlySet<DrbCommandName> = new Set([
   'subscribe',
   'unsubscribe',
   'handoff',
+  'note',
   'history',
   'impact',
 ])
@@ -354,6 +371,7 @@ export const HANDLERS: { readonly [K in Reaching]: Handler<K> } = {
   subscribe,
   unsubscribe,
   handoff,
+  note,
   history,
   impact,
   release: closing('release'),

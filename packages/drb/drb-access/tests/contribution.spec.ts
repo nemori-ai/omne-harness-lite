@@ -27,6 +27,7 @@ const SAMPLES: Readonly<Record<Name, (drb: string) => unknown>> = {
   subscribe: drb => ({ tenant: TENANT, drb, consumer: 'session-2', filter: null }),
   unsubscribe: drb => ({ tenant: TENANT, drb, consumer: 'session-2' }),
   handoff: drb => ({ tenant: TENANT, drb, to: 'session-2', request: 'h1', words: 'go on' }),
+  note: drb => ({ tenant: TENANT, drb, member: null, words: 'the 12th', request: null }),
   do: drb => ({
     tenant: TENANT,
     drb,
@@ -280,6 +281,38 @@ describe('using, through the real services', () => {
       shown.body.handoffs.map((each: any) => [each.what, each.fate]),
       shown.body.recent.filter((each: any) => 'fate' in each).length,
     ]).toEqual([[[what, ended]], [[what, ended]], 1])
+  })
+})
+
+describe('leaving a remark, through the real services', () => {
+  it('records it once under a request key, names a member as do names it, and refuses one that is not there', async () => {
+    const w = world()
+    const drb = await w.make()
+    const said = { tenant: TENANT, drb, member: 'drafts', words: 'too dark', request: 'n1' }
+    const first = await w.call('note', said)
+    const again = await w.call('note', said)
+    const missing = await w.call('note', { ...said, member: 'nowhere', request: 'n2' })
+    const record = await w.call('history', {
+      tenant: TENANT,
+      drb,
+      after: 0,
+      limit: 10,
+      kinds: ['note'],
+    })
+    expect([
+      first.outcome,
+      [again.outcome, again.body.seq === first.body.seq],
+      [missing.outcome, missing.body.code],
+      [
+        record.body.entries,
+        record.body.notes.map((each: any) => [each.by, each.words, each.member.length]),
+      ],
+    ]).toEqual([
+      'succeeded',
+      ['no-change', true],
+      ['invalid', 'unknown-member'],
+      [[], [[person, 'too dark', 1]]],
+    ])
   })
 })
 

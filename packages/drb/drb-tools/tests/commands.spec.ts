@@ -410,6 +410,39 @@ describe('handoff', () => {
   })
 })
 
+describe('note', () => {
+  it('leaves a remark on the DRB this session uses or on one member, once under a request key, and hands nothing to any session', async () => {
+    const { d, a, id } = await oneDrb(true)
+    const whole = await a.ok('note', { message: 'the date is the 12th' })
+    const first = await a.ok('note', { message: 'too dark', member: 'files', request: 'n1' })
+    const again = await a.ok('note', { message: 'too dark', member: 'files', request: 'n1' })
+    const said = (await a.ok('history', { kinds: ['note'] })).value.records
+    expect([
+      whole.head,
+      whole.value.drb,
+      [first.value.recalled, again.value.recalled, again.value.noted === first.value.noted],
+      said.map((each: any) => [each.what.words, each.what.member?.length ?? null]),
+      d.ports.handed,
+    ]).toEqual([
+      'done DRB note',
+      id,
+      [false, true, true],
+      [
+        ['the date is the 12th', null],
+        ['too dark', 1],
+      ],
+      [],
+    ])
+  })
+
+  it('refuses a member that is not there and says how a member is named', async () => {
+    const { a } = await oneDrb(true)
+    expect((await a.failure('note', { message: 'x', member: 'nowhere' })).reason).toBe(
+      'refused unknown-member: no member "nowhere". Next: show lists the members; a member is named as do names it.',
+    )
+  })
+})
+
 describe('history', () => {
   it('reads what was done with the DRB, the operation and the call it led to', async () => {
     const { a, id } = await oneDrb(true)

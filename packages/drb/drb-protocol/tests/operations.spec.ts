@@ -65,14 +65,15 @@ const COMMITS = [
   'subscribe',
   'unsubscribe',
   'handoff',
+  'note',
   'do',
   'release',
   'delete',
 ]
-const INPUT = ['create', 'derive', 'adjust', 'handoff', 'do']
+const INPUT = ['create', 'derive', 'adjust', 'handoff', 'note', 'do']
 
 describe('drbs/v2', () => {
-  it('is drbs major 2 with four reads, eleven commits and one observation, each for a login', () => {
+  it('is drbs major 2 with four reads, twelve commits and one observation, each for a login', () => {
     expect([drbProtocol.name, drbProtocol.major]).toEqual(['drbs', 2])
     expect(Object.keys(operations).sort()).toEqual([...READS, ...COMMITS].sort())
     expect(Object.keys(observations)).toEqual(['changed'])
@@ -219,6 +220,23 @@ describe('reading', () => {
       Array(5).fill(false),
     )
     expect(revisionOf(drbProtocol)).toBe(2)
+  })
+
+  it('from revision 2 leaves a remark on a DRB or a member under an optional request key, and reads it back in the record', () => {
+    const whole = { tenant, drb: 'drb_1', member: null, words: 'the 12th', request: null }
+    expectRoundTrip(operations.note.body, whole)
+    expectRoundTrip(operations.note.body, { ...whole, member: 'spring/final', request: 'n1' })
+    expectRoundTrip(operations.note.outcomes.succeeded, { seq: 7 })
+    expectRoundTrip(operations.note.outcomes['no-change'], { seq: 7 })
+    const said = { seq: 7, at, by: person, member: ['m1', 'm2'], words: 'the 12th', request: 'n1' }
+    expectRoundTrip(operations.history.outcomes.succeeded, {
+      entries: [],
+      notes: [said, { ...said, seq: 8, by: agent, member: null, request: null }],
+    })
+    const asEntry = { seq: 7, at, by: person, what: { kind: 'note', ...said } }
+    expect(readSample(operations.history.outcomes.succeeded, { entries: [asEntry] }).ok).toBe(false)
+    expect(readSample(operations.note.body, { ...whole, words: undefined }).ok).toBe(false)
+    expect(operations.note.since).toBe(2)
   })
 
   it('reads the impact of a release or a delete with its basis', () => {

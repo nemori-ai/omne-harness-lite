@@ -305,6 +305,67 @@ describe('DRB as a source of notification, on the release tree', () => {
   )
 
   it(
+    'S-DRB21: a remark left on a member reaches each session that follows the DRB once, none that only uses it, and enters no session as a user input',
+    { tags: ['slow'], timeout: 480_000 },
+    async () => {
+      const directory = realpathSync(mkdtempSync(join(tmpdir(), 'drb-note-')))
+      const exitCodes = await onReleaseTreeRuns(options, [
+        async tree => {
+          const { a, b, id, services } = await subscribedAndUsing(tree, directory, {
+            writes: false,
+            bSubscribes: true,
+          })
+          const c = await sessionOf(tree)
+          expect(await c.step(drbCall('use', { drb: id }))).toContain('done DRB use')
+          const words = 'the date is the 12th, not the 11th'
+          const note = drbCall('note', { message: words, member: 'drafts', request: 'n1' })
+          const first = await stepOf(tree, a)(note)
+          const again = await stepOf(tree, a)(note)
+          const notesOf = async (session: string) => {
+            const all = await heard(tree, session)
+            return Array.isArray(all) ? all.filter(([, type]) => type === 'drb.note') : all
+          }
+          const toB = await pollUntil(
+            'the remark reaches B',
+            () => notesOf(b),
+            all => Array.isArray(all) && all.length >= 1,
+          )
+          const read = await services.manage.history(askerOf(tree), id, 0, 50, ['note'])
+          if (read.kind !== 'done') throw new Error(JSON.stringify(read))
+          const seq = read.value[0]!.seq
+          await stepOf(tree, b)(drbCall('show', {}))
+          const asUser = async (session: string) =>
+            (await historyOf(tree, session)).filter(
+              entry => entry.kind === 'message.user' && JSON.stringify(entry).includes('12th'),
+            ).length
+          expect([
+            first.includes('done DRB note'),
+            again.includes('"recalled":true'),
+            toB,
+            await notesOf(c.session),
+            read.value.map(each => each.what),
+            [await asUser(b), await asUser(c.session)],
+          ]).toEqual([
+            true,
+            true,
+            [
+              [
+                `note:${id}:${String(seq)}`,
+                'drb.note',
+                `poster：agent（会话 ${shortOf(a)}）对「drafts」留了反馈`,
+              ],
+            ],
+            [],
+            [{ kind: 'note', member: [expect.any(String)], words, request: 'n1' }],
+            [0, 0],
+          ])
+        },
+      ])
+      expect(exitCodes).toEqual([0])
+    },
+  )
+
+  it(
     'S-DRB09: refuses a handoff to an archived session, and hands one to a session that can take it once however often it is sent',
     { tags: ['slow'], timeout: 480_000 },
     async () => {

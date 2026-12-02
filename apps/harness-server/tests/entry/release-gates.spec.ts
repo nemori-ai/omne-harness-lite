@@ -132,6 +132,7 @@ describe('the gates of the release tools', () => {
         'subscribe',
         'unsubscribe',
         'handoff',
+        'note',
         'history',
         'impact',
         'derive',

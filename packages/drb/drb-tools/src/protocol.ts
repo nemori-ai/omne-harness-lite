@@ -62,6 +62,7 @@ export const drbCommandNames = [
   'subscribe',
   'unsubscribe',
   'handoff',
+  'note',
   'history',
   'impact',
   'release',
@@ -84,6 +85,7 @@ const RECORD_KINDS = [
   'call',
   'no-call',
   'handoff',
+  'note',
   'used',
   'left',
   'unsettled-at-release',
@@ -148,6 +150,12 @@ const shapes = {
     request,
     drb: drb.optional(),
   }),
+  note: z.strictObject({
+    message: z.string().min(1).max(4000),
+    member: z.string().min(1).max(400).optional(),
+    request: request.optional(),
+    drb: drb.optional(),
+  }),
   history: z.strictObject({
     drb: drb.optional(),
     after: z.int().min(0).optional(),
@@ -199,6 +207,7 @@ export const drbSummaries: Readonly<Record<DrbCommandName, string>> = {
   unsubscribe: 'Stop following the changes of a DRB.',
   handoff:
     'Hand work over to the named session; refused when that session cannot take it, never given to another.',
+  note: 'Leave a remark on the DRB, or on one member (member: named as in do, without an operation), for those who follow it. It asks nobody to act: to have a session act on it, handoff.',
   history:
     'What was done with a DRB: changes, operations with the calls they led to, handoffs with where each went. kinds reads only those kinds, e.g. ["handoff"].',
   impact: 'What releasing or deleting a DRB touches now, with the basis to confirm.',

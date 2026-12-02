@@ -71,6 +71,8 @@
 - `MemberView` · `services.d.ts`
 - `NO_CONTRIBUTION` · `resource.d.ts`
 - `NewMember` · `services.d.ts`
+- `NoteInput` · `services.d.ts`
+- `Noted` · `services.d.ts`
 - `Operation` · `lifecycle.d.ts`
 - `OperationSpec` · `resource.d.ts`
 - `OperationView` · `services.d.ts`
@@ -596,6 +598,16 @@ export type OutboxItem = Readonly<{
     call: string | null;
     at: Instant;
     outers?: readonly DrbId[];
+}> | Readonly<{
+    id: string;
+    kind: 'note';
+    drb: DrbId;
+    seq: number;
+    by: Actor;
+    member: MemberPath | null;
+    words: string;
+    at: Instant;
+    outers?: readonly DrbId[];
 }>;
 export type PendingSettle = Readonly<{
     drb: DrbId;
@@ -722,7 +734,18 @@ export interface DrbUse {
         request: string;
         words: string;
     }>): Promise<Outcome<null>>;
+    note(asker: Asker, by: Actor, input: NoteInput): Promise<Outcome<Noted>>;
 }
+export type NoteInput = Readonly<{
+    drb: DrbId;
+    member: string | null;
+    words: string;
+    request: string | null;
+}>;
+export type Noted = Readonly<{
+    seq: number;
+    recalled: boolean;
+}>;
 export interface DrbOperate {
     do(asker: Asker, by: Actor, input: DoInput, calling?: Calling): Promise<Outcome<Done>>;
 }
@@ -1059,6 +1082,11 @@ export type RecordWhat = Readonly<{
     kind: 'handoff';
     to: string;
     input: string;
+}> | Readonly<{
+    kind: 'note';
+    member: MemberPath | null;
+    words: string;
+    request: string | null;
 }> | Readonly<{
     kind: 'used' | 'left';
     consumer: string;

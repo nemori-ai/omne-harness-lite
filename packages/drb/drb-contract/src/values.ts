@@ -146,6 +146,7 @@ export type RecordWhat =
   | Readonly<{ kind: 'call'; of: number; call: string }>
   | Readonly<{ kind: 'no-call'; of: number; reason: string }>
   | Readonly<{ kind: 'handoff'; to: string; input: string }>
+  | Readonly<{ kind: 'note'; member: MemberPath | null; words: string; request: string | null }>
   | Readonly<{ kind: 'used' | 'left'; consumer: string }>
   /** At release this operation had not ended: its call, or `operation #<seq>` while it had made none yet; nothing of it is read into this DRB afterwards. */
   | Readonly<{ kind: 'unsettled-at-release'; call: string }>

@@ -5,6 +5,7 @@ export {
   type DrbBody,
   type DrbEntryBody,
   type DrbFateBody,
+  type DrbRemarkBody,
   type DrbImpactBody,
   type DrbMemberViewBody,
   type DrbOperationBody,

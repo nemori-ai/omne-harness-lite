@@ -7,7 +7,7 @@ import type { DrbChangeFeed, DrbFaces, DrbPrincipals } from './ports.ts'
 import {
   changeIn,
   drbOf,
-  entryOf,
+  recordOf,
   impactOf,
   memberViewOf,
   newMembersIn,
@@ -125,7 +125,7 @@ function manageHandlers(input: DrbContributionInput) {
     return reading(
       () =>
         ready.faces.manage.history(ready.asker, id(body.drb), body.after, body.limit, body.kinds),
-      entries => succeeded({ entries: entries.map(entryOf) }),
+      read => succeeded(recordOf(read)),
     )
   }
   const create: Handlers['create'] = async (call, body) => {
@@ -237,7 +237,17 @@ function useHandlers(input: DrbContributionInput) {
       () => succeeded({}),
     )
   }
-  return { use, leave, subscribe, unsubscribe, handoff }
+  const note: Handlers['note'] = async (call, body) => {
+    const ready = await prepare(input, call.principal, body.tenant)
+    if (ready.outcome !== null) return ready
+    const { member, words, request } = body
+    return committing(
+      () =>
+        ready.faces.use.note(ready.asker, ready.by, { drb: id(body.drb), member, words, request }),
+      done => recalled(done.recalled, { seq: done.seq }),
+    )
+  }
+  return { use, leave, subscribe, unsubscribe, handoff, note }
 }
 
 function workHandlers(input: DrbContributionInput) {

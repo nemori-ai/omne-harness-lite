@@ -147,6 +147,7 @@ const RECORD_KINDS = [
   'call',
   'no-call',
   'handoff',
+  'note',
   'used',
   'left',
   'unsettled-at-release',
@@ -171,6 +172,14 @@ const entry = object({
   what: { rule: what },
   fate: { rule: fate, optional: true, since: 2 },
 })
+const remark = object({
+  seq: { rule: count },
+  at: { rule: instant },
+  by: { rule: actor },
+  member: { rule: nullable(array(text)) },
+  words: { rule: string },
+  request: { rule: nullable(text) },
+})
 const view = object({
   drb: { rule: drb },
   standing: { rule: literal('awake', 'sleeping', 'released') },
@@ -186,6 +195,7 @@ const view = object({
   subscribers: { rule: portRead(array(text)) },
   recent: { rule: array(entry) },
   handoffs: { rule: array(entry), optional: true, since: 2 },
+  notes: { rule: array(remark), optional: true, since: 2 },
   pending: {
     rule: array(
       object({
@@ -237,6 +247,7 @@ const ofDrb = { ...ofTenant, drb: { rule: text } } as const
 
 const read = { identity: 'login', effect: 'read', limit: 'small', countsAsAccess: true } as const
 const commit = { ...read, effect: 'commit' } as const
+const noted = ruleCodec(object({ seq: { rule: count } }))
 /** `invalid` is a refusal of DRB other than not found; `not-found` is the same answer for absent, deleted and unseen. */
 const refusals = { invalid: refusal, 'not-found': refusal } as const
 
@@ -276,7 +287,15 @@ export const drbProtocol = defineProtocol({
           },
         }),
       ),
-      outcomes: { succeeded: ruleCodec(object({ entries: { rule: array(entry) } })), ...refusals },
+      outcomes: {
+        succeeded: ruleCodec(
+          object({
+            entries: { rule: array(entry) },
+            notes: { rule: array(remark), optional: true, since: 2 },
+          }),
+        ),
+        ...refusals,
+      },
     },
     create: {
       ...commit,
@@ -382,6 +401,20 @@ export const drbProtocol = defineProtocol({
       ),
       outcomes: { succeeded: none, ...refusals },
     },
+    note: {
+      ...commit,
+      limit: 'input',
+      since: 2,
+      body: ruleCodec(
+        object({
+          ...ofDrb,
+          member: { rule: nullable(text) },
+          words: { rule: string },
+          request: { rule: nullable(text) },
+        }),
+      ),
+      outcomes: { succeeded: noted, 'no-change': noted, ...refusals },
+    },
     /** One operation of a member, `<member>.<operation>`; `call` names the call of the target tool. */
     do: {
       ...commit,
@@ -436,6 +469,7 @@ export type DrbOperationBody = RuleValue<typeof operation>
 export type DrbAvailabilityBody = RuleValue<typeof availability>
 export type DrbActorBody = RuleValue<typeof actor>
 export type DrbEntryBody = RuleValue<typeof entry>
+export type DrbRemarkBody = RuleValue<typeof remark>
 export type DrbFateBody = RuleValue<typeof fate>
 export type DrbImpactBody = RuleValue<typeof impact>
 export type DrbRefusalBody = RuleValue<typeof refusalRule>
