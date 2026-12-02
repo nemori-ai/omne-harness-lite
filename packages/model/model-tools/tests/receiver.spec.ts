@@ -8,6 +8,7 @@ import {
   type CallWaits,
   type SendAnswer,
 } from '../src/index.ts'
+import { contentOf } from '../src/outcome.ts'
 import { SESSION, TOOL_CALL, VERSION, delivery, ids, value, wait } from './deliveries.ts'
 import { TENANT } from './world.ts'
 
@@ -170,5 +171,12 @@ describe('the receiver of the results of Models calls', () => {
     if (!('ok' in answer) || !('ok' in again)) throw new Error('taken')
     expect(again.ok.evidence.digest).not.toBe(answer.ok.evidence.digest)
     expect([sent, scheduled]).toEqual([[], []])
+  })
+
+  it('reads a chat as its text, the partial text of a reply cut short included', () => {
+    const partial = { kind: 'partial', content: 'text', value: 'two', trims: [] } as const
+    const thinking = { kind: 'partial', content: 'thinking', value: 'hmm', trims: [] } as const
+    expect(contentOf('chat', [partial, thinking] as never)).toBe('two')
+    expect(contentOf('chat', [])).toBe('')
   })
 })

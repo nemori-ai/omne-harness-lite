@@ -66,6 +66,42 @@ const reference = z.strictObject({
   bytes: z.string().regex(/^(0|[1-9][0-9]*)$/u),
   digest: z.string().min(1).max(200),
 })
+// The ask of a decision call, as the decision contract has it: one material, and named questions of three types.
+const material = [
+  z.string().min(1),
+  z.array(z.unknown()).min(1),
+  z.record(z.string(), z.unknown()),
+] as const
+const state = z.union(material).describe('The material to judge: text, or a JSON object or list.')
+const guidance = z.union([...material, z.null()])
+const question = z.discriminatedUnion('type', [
+  z.strictObject({
+    type: z
+      .literal('noul')
+      .describe('Whether a statement holds; answered as a probability from 0 to 1.'),
+    instructions: guidance.optional(),
+    criteria: z.strictObject({ true: guidance.optional(), false: guidance.optional() }).optional(),
+  }),
+  z.strictObject({
+    type: z
+      .literal('choice')
+      .describe('Which one of named options; answered with one option name.'),
+    instructions: guidance.optional(),
+    criteria: z
+      .record(z.string().min(1), guidance)
+      .describe('Each option by its name, with what it means.'),
+  }),
+  z.strictObject({
+    type: z.literal('score').describe('How far along a scale; answered with a score.'),
+    instructions: guidance.optional(),
+    criteria: z.array(state).min(1).describe('The levels of the scale, from lowest to highest.'),
+  }),
+])
+const ask = z.strictObject({
+  state,
+  questions: z.record(z.string().min(1), question).describe('Each question by a name you choose.'),
+})
+
 const shapes = {
   help: z.strictObject({ name: z.enum(modelsCommandNames).optional() }),
   providers: z.strictObject({}),
@@ -82,7 +118,7 @@ const shapes = {
     media: z.array(reference).min(1).max(8).optional(),
     maxOutputTokens: z.int().min(1).max(1_000_000).optional(),
   }),
-  decide: z.strictObject({ model, ask: z.record(z.string(), z.unknown()) }),
+  decide: z.strictObject({ model, ask }),
 } as const satisfies Record<ModelsCommandName, z.ZodType>
 
 export type ModelsArguments = {

@@ -417,4 +417,15 @@ describe('the bridge of the wait of a Models call', () => {
     expect(await invalidate(down.bridge)).toMatchObject(away)
     expect(down.cancelled).toEqual([])
   })
+
+  it('says when the model stopped at its output limit, and keeps the text it gave so far', async () => {
+    const cut = world({ termination: { kind: 'completed', reason: 'limit' } })
+    cut.state.pages = ['two']
+    const answered = JSON.stringify(await resolve(cut))
+    expect(answered).toContain('{"key":"limit","value":{"kind":"boolean","value":true}}')
+    const whole = JSON.stringify(
+      await resolve(world({ termination: { kind: 'completed', reason: 'stop' } })),
+    )
+    expect(whole).toContain('{"key":"limit","value":{"kind":"boolean","value":false}}')
+  })
 })

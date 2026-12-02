@@ -152,7 +152,8 @@ async function readContent(access: Access, found: Waited, settlement: Settlement
 
 async function answerOf(access: Access, found: Waited, settlement: Settlement) {
   const { termination } = settlement
-  const base = { call: found.text, result: settlement.version }
+  const limit = termination.kind === 'completed' && termination.reason === 'limit'
+  const base = { call: found.text, result: settlement.version, limit }
   if (termination.kind === 'failed')
     return callWaitAnswer({
       ...base,

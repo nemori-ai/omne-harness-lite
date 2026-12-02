@@ -4,9 +4,10 @@ import { decisionAnswersOf, type ResultPart, type Settlement } from '@omne-harne
 export function contentOf(purpose: string, parts: readonly ResultPart[]): string | undefined {
   if (purpose !== 'decide')
     return parts
-      .flatMap(part =>
-        part.kind === 'sealed' && part.block.kind === 'text' ? [part.block.text] : [],
-      )
+      .flatMap(part => {
+        if (part.kind === 'sealed') return part.block.kind === 'text' ? [part.block.text] : []
+        return part.content === 'text' ? [part.value] : []
+      })
       .join('\n')
   const answers = decisionAnswersOf(parts)
   return answers === null ? undefined : JSON.stringify(answers)

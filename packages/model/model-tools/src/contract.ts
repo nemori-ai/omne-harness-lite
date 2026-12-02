@@ -14,12 +14,13 @@ import { OWNER } from './protocol.ts'
 export const ANSWER_CONTENT_BYTES = 400_000
 
 export type CallWaitRequest = Readonly<{ call: string }>
-/** How a Model call ended, with what it gave: the reply text of a chat, the answers of a decide as JSON text. */
+/** How a Model call ended (limit: at its output limit), with what it gave: a chat's reply, a decide's answers as JSON. */
 export type CallWaitResponse = Readonly<{
   call: string
   result: string
   outcome: 'completed' | 'failed' | 'interrupted'
   content: string | null
+  limit: boolean
   truncated: boolean
   fault: Readonly<{ cause: string; diagnostic: string }> | null
 }>
@@ -39,6 +40,7 @@ const responseDocument = closed({
   result: string,
   outcome: { enum: ['completed', 'failed', 'interrupted'] },
   content: orNull(string),
+  limit: { type: 'boolean' },
   truncated: { type: 'boolean' },
   fault: orNull(closed({ cause: string, diagnostic: string })),
 })
@@ -132,6 +134,7 @@ export function callWaitAnswer(
       result: text(response.result),
       outcome: text(response.outcome),
       content: shown === null ? NULL : text(shown),
+      limit: { kind: 'boolean', value: response.limit },
       truncated: { kind: 'boolean', value: truncated },
       fault:
         fault === null

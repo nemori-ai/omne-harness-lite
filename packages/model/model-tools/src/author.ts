@@ -51,6 +51,8 @@ const guide = [
   'Models reads the models of this tenant the way a person sees them in the model list: search lists the candidates of a kind with whether each can be used and why not; inspect gives the facts of one model; providers gives the providers and whether each has a usable key.',
   'A model you cannot use says why: not enabled, no key, a modality it does not take, locked, or out of your scope. The tenant turns models on and sets keys; Models only reads them.',
   'The price of a call is not known before it: its cost is recorded after it. Live models are listed, but a live call is started by a live loop, not by Models.',
+  'chat asks one model one question without tools. maxOutputTokens counts the reasoning of a reasoning model too: a small one can end the call before any text, and the result then says the model stopped at its limit.',
+  'decide asks a decision model typed questions about one material, for example {"model": "<a decisions model>", "ask": {"state": "The build passed on the last commit.", "questions": {"passed": {"type": "noul"}, "verdict": {"type": "choice", "criteria": {"ship": "safe to release", "hold": "needs more work"}}}}}. A noul question is answered with a probability that it holds, a choice question with one option name, a score question with a score.',
   'A failure starts with its reason, then says what to do.',
 ].join('\n\n')
 

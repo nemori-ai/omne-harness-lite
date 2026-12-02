@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest'
 import { readJsonText } from '@omne-harness/json-text'
 import { readToolRegistration } from '@omne-harness/tool-contract/binding'
 import { deriveDefinition, judgeToolDefinition } from '@omne-harness/tool-contract/provider'
-import { createModelsAuthor, modelsCommandNames, modelsToolModule } from '../src/index.ts'
+import {
+  createModelsAuthor,
+  modelsCommandNames,
+  modelsContract,
+  modelsParameterCodec,
+  modelsToolModule,
+} from '../src/index.ts'
 
 const json = (value: unknown) => {
   const read = readJsonText(JSON.stringify(value), {
@@ -69,5 +75,28 @@ describe('the Models declaration', () => {
   it('refuses a construction other than resultMaxBytes', () => {
     expect(createModelsAuthor(json({ resultMaxBytes: 10 }))).toHaveProperty('failure')
     expect(createModelsAuthor(json({ resultMaxBytes: 100, extra: 1 }))).toHaveProperty('failure')
+  })
+
+  it('spells out the ask of decide: one material and named questions of three types', () => {
+    const schema = JSON.stringify(modelsContract('decide').schema)
+    for (const said of [
+      '"noul"',
+      '"choice"',
+      '"score"',
+      'The material to judge',
+      'Each question by a name',
+    ])
+      expect(schema).toContain(said)
+    const codec = modelsParameterCodec('decide')
+    const parse = (ask: unknown) => {
+      const text = JSON.stringify({ model: 'm', ask })
+      return codec.parse({ original: text, effective: text, complete: true })
+    }
+    const asked = { state: 'Seven is prime.', questions: { holds: { type: 'noul' } } }
+    expect(parse(asked)).toMatchObject({ ok: { command: 'decide', params: { ask: asked } } })
+    expect(parse({ state: 'Seven is prime.' })).toMatchObject({ failure: { kind: 'invalid' } })
+    expect(parse({ state: 'x', questions: { q: { type: 'guess' } } })).toMatchObject({
+      failure: { kind: 'invalid' },
+    })
   })
 })

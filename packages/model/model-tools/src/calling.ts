@@ -27,6 +27,10 @@ import { OWNER, type ArgumentsOf, type CallCommand } from './protocol.ts'
 type Segment = Outcome<AuthorSegment<Uint8Array, Said>, ToolPrimitiveFailure>
 type CallArgs = ArgumentsOf<CallCommand>
 
+const LIMIT =
+  'the model stopped at its output limit before it finished; maxOutputTokens counts its reasoning too, so ask again with a higher one'
+const EMPTY = 'the model finished and gave no text'
+
 /** What the call ends with when its wait is closed before the Model call ended. */
 export const CALL_CLOSED_RESULT =
   'This call stopped waiting, and its Model call was asked to stop. If it still ends, what it gave comes to this session as a reminder.'
@@ -48,6 +52,7 @@ const answerSchema = z.strictObject({
   result: z.string(),
   outcome: z.enum(['completed', 'failed', 'interrupted']),
   content: z.string().nullable(),
+  limit: z.boolean(),
   truncated: z.boolean(),
   fault: z.strictObject({ cause: z.string(), diagnostic: z.string() }).nullable(),
 })
@@ -203,9 +208,16 @@ function ended(
   if (answer.outcome === 'interrupted')
     return refused(`the call to ${model} was stopped before it finished.`)
   const content = answer.content ?? ''
-  const cut = answer.truncated
-    ? { truncated: 'what it gave is longer than a result carries and was cut' }
-    : {}
+  const cut = {
+    ...(answer.truncated
+      ? { truncated: 'what it gave is longer than a result carries and was cut' }
+      : {}),
+    ...(answer.limit
+      ? { limit: LIMIT }
+      : content === '' && purpose === 'chat'
+        ? { empty: EMPTY }
+        : {}),
+  }
   const data =
     purpose === 'decide'
       ? { model, answers: JSON.parse(content) as unknown, ...cut }
