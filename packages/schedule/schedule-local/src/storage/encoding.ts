@@ -11,8 +11,27 @@ import {
   type ManagementCommit,
   type OperationIdentity,
 } from '@omne-harness/schedule'
-import type { JsonValue, SqlIdentity, StorageScope } from '@omne-harness/sql-contract'
+import {
+  inputDigestV2,
+  type FactCommandV2,
+  type JsonValue,
+  type ReceiptV2,
+  type SqlIdentity,
+  type StorageScope,
+} from '@omne-harness/sql-contract'
 
+/** A receipt of any build of the domain is the one of these commands when its digest binds the combination it names to them. */
+export function receiptOf(receipt: ReceiptV2, commands: readonly FactCommandV2[]): boolean {
+  return (
+    receipt.inputDigest ===
+    inputDigestV2({
+      identity: receipt.identity,
+      combinationVersion: receipt.combinationVersion,
+      manifestDigest: receipt.manifestDigest,
+      commands,
+    })
+  )
+}
 export function json(value: unknown): JsonValue {
   return ScheduleJsonValueSchema.parse(value)
 }

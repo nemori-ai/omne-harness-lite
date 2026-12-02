@@ -11,7 +11,7 @@ import {
   type ScheduleOperationView,
 } from '@omne-harness/schedule-contract'
 import type { SqlStorage, StorageScope } from '@omne-harness/sql-contract'
-import { commandMatches, domainError, json, ownerMatches, sqlIdentity } from './encoding.ts'
+import { commandMatches, domainError, ownerMatches, sqlIdentity } from './encoding.ts'
 import { scheduleManagementGuardRequirement, type ScheduleManagementSqlGuards } from './guards.ts'
 import {
   bindingSchema,
@@ -20,7 +20,7 @@ import {
   recoveryScopeSchema,
   storageScopeSchema,
 } from './schema.ts'
-import { queryView, unknownView, type ReceiptOptions, type RecoveryTarget } from './results.ts'
+import { managementCommands, queryView, unknownView, type RecoveryTarget } from './results.ts'
 import { intendingReader, managementStore, readRepository } from './store.ts'
 import { createScheduleManagementOperationRef } from '@omne-harness/schedule'
 import { z } from 'zod'
@@ -38,9 +38,6 @@ export type ScheduleManagementSqlBackend = Readonly<{
   persistence: ScheduleManagementPersistence
   intending: ReturnType<typeof intendingReader>
 }>
-function receiptOptions(options: ScheduleManagementSqlOptions): ReceiptOptions {
-  return { ...options, guardParticipant: options.guards.participant }
-}
 function persistenceResult(view: ScheduleOperationView, replayed: boolean): PersistenceResult {
   if (view.kind === 'committed' || view.kind === 'noChange')
     return { kind: 'recorded', view, replayed }
@@ -79,17 +76,13 @@ async function commit(
   }
   const identity = sqlIdentity(options.scope, options.transactionDomain, operation)
   try {
-    const original = queryView(
-      await options.storage.query(identity),
-      receiptOptions(options),
-      operation,
-    )
+    const original = queryView(await options.storage.query(identity), options, operation)
     if (original.kind !== 'notCommitted') return persistenceResult(original, true)
     const decision = decideScheduleManagement(command.input)
     if (decision.kind === 'rejected') return decision
     const requirement = scheduleManagementGuardRequirement(options.scope, command)
-    const guard = options.guards.command(requirement)
-    if (guard.participant !== options.guards.participant)
+    const commands = managementCommands(options.guards, requirement)
+    if (commands[0]?.participant !== options.guards.participant)
       return {
         kind: 'rejected',
         error: domainError(
@@ -102,15 +95,15 @@ async function commit(
       identity,
       combinationVersion: options.combinationVersion,
       manifestDigest: options.manifestDigest,
-      commands: [guard, { participant: PARTICIPANT, facts: { requirement: json(requirement) } }],
+      commands,
     })
     if (result.kind === 'committed' || result.kind === 'rolled_back')
-      return persistenceResult(queryView(result, receiptOptions(options), operation), false)
+      return persistenceResult(queryView(result, options, operation), false)
     if (result.kind === 'identity_conflict')
-      return persistenceResult(queryView(result.existing, receiptOptions(options), operation), true)
+      return persistenceResult(queryView(result.existing, options, operation), true)
     if (result.kind === 'unknown') return unknown
     return persistenceResult(
-      queryView(await options.storage.query(identity), receiptOptions(options), operation),
+      queryView(await options.storage.query(identity), options, operation),
       true,
     )
   } catch {
@@ -158,7 +151,7 @@ async function query(
       kind: 'ok',
       value: queryView(
         await options.storage.query(sqlIdentity(options.scope, options.transactionDomain, target)),
-        receiptOptions(options),
+        options,
         target,
       ),
     }

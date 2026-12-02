@@ -3,7 +3,7 @@ import { z } from 'zod'
 import type { DispatchCommand, DispatchPending, DispatchStore } from '@omne-harness/schedule'
 import { ScheduleRevisionViewSchema, type ScheduleOwner } from '@omne-harness/schedule-contract'
 import type { FactCommandV2, SqlStorage, StorageScope } from '@omne-harness/sql-contract'
-import { digest, json } from './encoding.ts'
+import { digest, json, receiptOf } from './encoding.ts'
 import { scheduleDispatchRequirement } from './dispatch-commit.ts'
 import {
   dispatchCommandSchema,
@@ -114,15 +114,23 @@ export function createScheduleDispatchSqlStore(options: ScheduleDispatchSqlOptio
         )
         const guard = options.guards.dispatch(requirement)
         if (guard.participant !== options.guards.participant) return { kind: 'unknown' }
+        const commands = [
+          guard,
+          { participant: PARTICIPANT, facts: { dispatch: json(requirement) } },
+        ]
         const result = await options.storage.commit({
           identity: identity(options, command),
           combinationVersion: options.combinationVersion,
           manifestDigest: options.manifestDigest,
-          commands: [guard, { participant: PARTICIPANT, facts: { dispatch: json(requirement) } }],
+          commands,
         })
         if (result.kind === 'committed') return { kind: 'committed', replayed: result.recalled }
         if (result.kind === 'rolled_back') return { kind: 'stale' }
-        return { kind: 'unknown' }
+        if (result.kind !== 'identity_conflict' || !receiptOf(result.existing, commands))
+          return { kind: 'unknown' }
+        return result.existing.kind === 'committed'
+          ? { kind: 'committed', replayed: true }
+          : { kind: 'stale' }
       } catch {
         return { kind: 'unknown' }
       }
