@@ -170,6 +170,25 @@ const historyRow = oneOf(
   }),
 )
 
+const handing = literal('pending', 'unknown', 'handed', 'refused')
+
+const delivery = object({
+  item: { rule: literal('publication', 'return', 'archive') },
+  state: { rule: handing },
+  at: { rule: instant },
+  operationKey: { rule: text },
+  target: { rule: nullable(text) },
+  result: {
+    rule: object({
+      ref: { rule: text },
+      seriesId: { rule: nullable(text) },
+      scheduledAt: { rule: nullable(instant) },
+    }),
+  },
+  ref: { rule: nullable(text) },
+  refusal: { rule: nullable(text) },
+})
+
 /** One Job read in full: its fixed work, where it runs, why it stands where it is, and each step. */
 const jobDetail = object({
   ...jobCard.fields,
@@ -216,7 +235,7 @@ const jobDetail = object({
     rule: array(
       object({
         event: { rule: literal('started', 'succeeded', 'failed', 'cancelled', 'blocked', 'due') },
-        state: { rule: literal('pending', 'unknown', 'handed', 'refused') },
+        state: { rule: handing },
         at: { rule: instant },
         ref: { rule: nullable(text) },
         refusal: { rule: nullable(text) },
@@ -225,6 +244,7 @@ const jobDetail = object({
     optional: true,
     since: 2,
   },
+  deliveries: { rule: array(delivery), optional: true, since: 6 },
 })
 
 const feature = object({
