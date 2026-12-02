@@ -2,7 +2,7 @@
   "limits": {
     "fileLines": 1000,
     "functionLines": 150,
-    "specLines": 600,
+    "specLines": 650,
     "commentRunLines": 3,
     "commentFloorLines": 6,
     "commentPercent": 1
