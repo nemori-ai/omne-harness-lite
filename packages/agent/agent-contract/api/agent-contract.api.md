@@ -475,6 +475,7 @@ export declare const adoptionShape: z.ZodObject<{
     revision: z.ZodString;
     digest: z.ZodString;
 }, z.core.$strict>;
+export declare const RUNTIME_DATA_LIMITS: JsonLimits;
 export type Checked<T> = {
     readonly kind: 'valid';
     readonly value: T;
@@ -502,7 +503,7 @@ export declare function openCheckDomain(): SchemaProvider;
 export declare function closeCheckDomain(provider: SchemaProvider): void;
 export declare function copyPlain(value: unknown, limits?: JsonLimits): Plain;
 export declare function checkJson<T>(id: string, schema: z.ZodType<T>, value: unknown, domain?: SchemaProvider): Promise<Checked<T>>;
-export declare function checkJsonSchema(id: string, document: Readonly<Record<string, unknown>>, value: unknown): Promise<Checked<unknown>>;
+export declare function checkJsonSchema(id: string, document: Readonly<Record<string, unknown>>, value: unknown, limits?: JsonLimits): Promise<Checked<unknown>>;
 export {};
 ```
 
