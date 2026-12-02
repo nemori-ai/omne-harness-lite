@@ -309,7 +309,7 @@ describe('S-DRB04: an operation through the DRB passes the gate of the action it
         await send([sending('mail-2')])
         const denied = await ended()
         expect([denied, await tree.cards({ sessionRef: session, states: ['pending'] })]).toEqual([
-          'refused refused-by-tool: rule. Next: the gate of the tool itself decides this.\nThe tool reported that this call failed; the text above says why.',
+          'refused refused-by-tool: permission-policy. Next: the gate of the tool itself decides this.\nThe tool reported that this call failed; the text above says why.',
           [],
         ])
         expect(peer.mail.sent()).toEqual([])
