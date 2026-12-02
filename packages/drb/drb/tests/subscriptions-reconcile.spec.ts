@@ -198,7 +198,7 @@ describe('how the DRB stands, and whom it reaches', () => {
     ])
   })
 
-  it('takes over old subscriptions only once they can be read', async () => {
+  it('takes over old subscriptions only once they can be read; a refusal settles the asking, nothing is left of it', async () => {
     const w = await campaign()
     const { subscriptions } = portsOf(w)
     const standing = subscriptions.standing
@@ -211,7 +211,11 @@ describe('how the DRB stands, and whom it reaches', () => {
     valueOf(await w.services.close.release(ASKER, PERSON, gone, basis))
     w.ports.legacy.set(gone, [{ consumer: 'session-1', origin: {} }])
     subscriptions.standing = standing
-    await settle(w)
+    w.ports.answers.subscribe = { kind: 'refused', reason: 'not-subscribable' }
+    expect(await settle(w)).toEqual({ kind: 'done' })
+    expect((await w.rows()).written.map(row => [row.state, row.reason])).toEqual([
+      ['refused', 'not-subscribable'],
+    ])
     expect((await w.rows()).intents.map(each => [each.drb, each.level, each.origin])).toEqual([
       [w.id, 'weak', { call: 'call-old' }],
     ])
