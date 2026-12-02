@@ -82,7 +82,7 @@ const OWNER = 'harness-server.schedule'
 const nowOf = (ctx: Context) => () => ScheduleInstantSchema.parse(instantTextOf(ctx, 'schedule'))
 
 const positive = z.int().min(1)
-/** How the dispatcher watches: its round interval, the longest gap still counted as watched, the slots per round. */
+/** How the dispatcher watches: its round interval, the longest gap still counted as watched, the slots per round, and how long a Job waits for a busy session before it is blocked. */
 export const scheduleRowConfig = z.strictObject({
   dispatch: z
     .strictObject({
@@ -90,6 +90,7 @@ export const scheduleRowConfig = z.strictObject({
       gapMs: positive.default(120_000),
       roundLimit: positive.max(50).default(20),
       classifyPages: positive.max(100).default(10),
+      busyWaitMs: positive.default(30 * 60_000),
     })
     .prefault({}),
 })

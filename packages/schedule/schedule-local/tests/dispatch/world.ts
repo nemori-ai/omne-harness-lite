@@ -118,6 +118,7 @@ export async function dispatchWorld(options: DispatchWorldOptions = {}) {
         gapMs: options.gapMs ?? 5 * MINUTE,
         roundLimit: 20,
         classifyPages: 10,
+        busyWaitMs: 1_800_000,
       },
     } satisfies ScheduleDispatchOptions
   }

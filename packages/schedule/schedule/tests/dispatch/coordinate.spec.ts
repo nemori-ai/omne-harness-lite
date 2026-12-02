@@ -54,6 +54,7 @@ function world(answers: Answers = {}, commits: (command: DispatchCommand) => boo
   }
   const ports = {
     owner,
+    busyWaitMs: 1_800_000,
     executor: () => executor,
     commit: async (command: DispatchCommand) => {
       if (command.kind !== 'step') throw new Error('step expected')

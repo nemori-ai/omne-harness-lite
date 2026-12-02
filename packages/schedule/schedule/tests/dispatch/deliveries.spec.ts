@@ -184,7 +184,13 @@ describe('a round of the dispatcher with deliveries', () => {
       },
       carrier: c.of,
       time: { now: () => Date.parse(at), after: () => () => {}, at: () => () => {} },
-      policy: { intervalMs: 1000, gapMs: 1000, roundLimit: 5, classifyPages: 1 },
+      policy: {
+        intervalMs: 1000,
+        gapMs: 1000,
+        roundLimit: 5,
+        classifyPages: 1,
+        busyWaitMs: 1_800_000,
+      },
     } as never)
     await dispatcher.round()
     archived = { kind: 'taken', ref: 'a1' }

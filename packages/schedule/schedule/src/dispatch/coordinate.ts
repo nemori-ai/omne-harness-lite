@@ -15,12 +15,22 @@ export type CoordinationPorts = Readonly<{
   owner: ScheduleOwner
   executor(work: ScheduleWork): ScheduleJobExecutor | undefined
   commit(command: DispatchCommand): Promise<boolean>
+  /** How long a Job waits for a busy target before it is blocked. */
+  busyWaitMs: number
 }>
 
-const fromStart = (answer: Exclude<ScheduleExecutorStart, { kind: 'unknown' }>): JobEvent =>
-  answer.kind === 'started'
-    ? { kind: 'taken', executionRef: answer.executionRef, running: answer.running }
-    : { kind: 'notStarted', recoverable: answer.recoverable, reason: answer.reason }
+type Asked = Readonly<{ at: ScheduleInstant; limitMs: number }>
+const fromStart = (
+  answer: Exclude<ScheduleExecutorStart, { kind: 'unknown' }>,
+  asked: Asked,
+): JobEvent => {
+  if (answer.kind === 'started')
+    return { kind: 'taken', executionRef: answer.executionRef, running: answer.running }
+  const { recoverable, reason } = answer
+  return answer.busy === true && recoverable
+    ? { kind: 'notStarted', recoverable, reason, busy: asked }
+    : { kind: 'notStarted', recoverable, reason }
+}
 
 const fromInspection = (
   answer: Exclude<ScheduleExecutorInspection, { kind: 'unknown' }>,
@@ -76,10 +86,16 @@ export async function coordinateJob(
     executionRef: facts.executionRef,
     acceptedAt: job.acceptedAt,
   })
-  if (facts.state === 'accepted' || facts.state === 'blocked') {
+  const asked = { at, limitMs: ports.busyWaitMs }
+  const waitingSince = facts.state === 'waiting' ? facts.busySince : undefined
+  if (facts.state === 'accepted' || facts.state === 'blocked' || waitingSince !== undefined) {
+    // While it waits under the limit it only looks: a busy target costs no commit a round.
+    const looks =
+      waitingSince !== undefined && Date.parse(at) - Date.parse(waitingSince) < asked.limitMs
+    if (looks && (await executor.check(target())).kind !== 'ready') return moved
     if (!(await step({ kind: 'startIntent' }))) return moved
     const started = await executor.start(target())
-    if (started.kind !== 'unknown') await step(fromStart(started))
+    if (started.kind !== 'unknown') await step(fromStart(started, asked))
   } else if (facts.state === 'startPending' || facts.state === 'running') {
     if (facts.stopState === 'requested' && facts.executionRef !== null)
       await step(fromStop(await executor.requestStop(target(), 'graceful')))

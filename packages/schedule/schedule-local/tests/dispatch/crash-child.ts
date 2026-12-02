@@ -60,7 +60,13 @@ const dispatcher = createScheduleDispatcher(
     time: time.source,
     standing: async () => ({ kind: 'eligible' }),
     missingCarriers: () => [],
-    policy: { intervalMs: MINUTE, gapMs: 5 * MINUTE, roundLimit: 20, classifyPages: 10 },
+    policy: {
+      intervalMs: MINUTE,
+      gapMs: 5 * MINUTE,
+      roundLimit: 20,
+      classifyPages: 10,
+      busyWaitMs: 1_800_000,
+    },
   },
 )
 const report = await dispatcher.round()
