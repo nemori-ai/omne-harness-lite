@@ -7,7 +7,7 @@ import { context } from '../storage/data.ts'
 import { dispatchWorld, everyMinute, MINUTE } from './world.ts'
 
 const SERIES = '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b'
-const work = (returnTo: string | null) =>
+const work = (returnTo: string | null, attention = 'silent') =>
   ScheduleWorkSchema.parse({
     kind: 'agent',
     instruction: { purpose: '整理回信' },
@@ -23,7 +23,7 @@ const work = (returnTo: string | null) =>
       audience: { kind: 'userDeliverable', target: { kind: 'owner' } },
       publication: { kind: 'provider', providerRef: 'session' },
       resultSeriesId: SERIES,
-      attention: 'silent',
+      attention,
       archive: { kind: 'provider', providerRef: 'drb', targetRef: 'drb_1/成品库' },
     },
   })
@@ -49,8 +49,9 @@ async function world() {
     const command = { kind: 'step', owner, jobId, revision, event, next: moved.next, at: at() }
     return held.commit(command as never)
   }
-  const direct = async (jobId: string, returnTo: string | null) => {
-    const command = { kind: 'direct', owner, jobId, work: work(returnTo), at: at(), by: 'agent' }
+  const direct = async (jobId: string, returnTo: string | null, attention?: string) => {
+    const made = work(returnTo, attention)
+    const command = { kind: 'direct', owner, jobId, work: made, at: at(), by: 'agent' }
     const done = await held.commit(command as never)
     if (done.kind !== 'committed') throw new Error(JSON.stringify(done))
   }
@@ -242,6 +243,72 @@ describe(
             .toSorted((left, right) => (String(left[0]) < String(right[0]) ? -1 : 1)),
         )
         expect(new Set(returns.map(item => item.delivery.result.ref)).size).toBe(2)
+      } finally {
+        await t.dispatcher.close()
+        await t.w.close()
+      }
+    })
+
+    it('a publication that took writes the event its attention asks for in the same commit; one that has not taken, or a silent one, writes none', async () => {
+      const t = await world()
+      const jobs = { notify: randomUUID(), inbox: randomUUID(), silent: randomUUID() }
+      const results = () =>
+        t.w
+          .rows(
+            "SELECT job_id, event, state, notice FROM sc_job_notices WHERE event LIKE 'result.%' ORDER BY event",
+          )
+          .map(row => [
+            row['job_id'],
+            row['event'],
+            row['state'],
+            JSON.parse(String(row['notice'])),
+          ])
+      try {
+        for (const [attention, job] of Object.entries(jobs)) {
+          await t.direct(job, null, attention)
+          await t.step(job, { kind: 'startIntent' })
+          await t.step(job, { kind: 'taken', executionRef: 'ses_child', running: true })
+          await t.step(job, { kind: 'ended', report: 'succeeded', result: true, reason: '' })
+        }
+        const publish = (job: string, from: object, next: object, at: string) =>
+          t.store.commit({
+            kind: 'delivery',
+            owner: t.owner,
+            jobId: job as never,
+            item: 'publication',
+            from,
+            next,
+            at,
+          } as never)
+        const pending = { state: 'pending', ref: null, refusal: null }
+        const unknown = { state: 'unknown', ref: null, refusal: null }
+        const archived = { state: 'handed', ref: 'a-1', refusal: null }
+        const archive = { kind: 'delivery', owner: t.owner, jobId: jobs.notify, at: t.at() }
+        await t.store.commit({
+          ...archive,
+          item: 'archive',
+          from: pending,
+          next: archived,
+        } as never)
+        await publish(jobs.notify, pending, unknown, t.at())
+        expect(results()).toEqual([])
+        const at = t.at()
+        for (const [job, from] of [
+          [jobs.notify, unknown],
+          [jobs.inbox, pending],
+          [jobs.silent, pending],
+        ] as const)
+          await publish(
+            job,
+            from,
+            { state: 'handed', ref: `${job}:publication`, refusal: null },
+            at,
+          )
+        const row = { at, reason: null, ref: null, refusal: null }
+        expect(results()).toEqual([
+          [jobs.inbox, 'result.inbox', 'pending', row],
+          [jobs.notify, 'result.notify', 'pending', row],
+        ])
       } finally {
         await t.dispatcher.close()
         await t.w.close()

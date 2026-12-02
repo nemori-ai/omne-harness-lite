@@ -895,6 +895,17 @@ describe('Jobs: list, read, cancel, start', () => {
     expect(await read(detail)).toEqual({ outcome: 'succeeded', body: shownJob })
   })
 
+  it('leaves out the two events of a published result: schedule/v3 cannot say them, and they reach their audience through Notification', async () => {
+    const result = (event: string) => ({ event, state: 'pending', at, ref: null, refusal: null })
+    const notices = [...detail.notices, result('result.notify'), result('result.inbox')]
+    const body = { tenant: tenantId, job: JOB }
+    const ops = world({ 'job.get': ok({ ...detail, notices }) }).ops
+    expect(wire('read-job', await ops['read-job'](call, body))).toEqual({
+      outcome: 'succeeded',
+      body: shownJob,
+    })
+  })
+
   it('cancels with a key from the tenant, the client id and the Job; unknown and a throw are unknown', async () => {
     const body = { tenant: tenantId, actionId: 'c-1', job: JOB }
     const committed = world({ 'job.cancel': ok({ outcome: 'committed', detail }) })

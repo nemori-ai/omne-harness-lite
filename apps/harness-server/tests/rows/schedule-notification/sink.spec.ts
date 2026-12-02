@@ -54,7 +54,7 @@ const request = (
 })
 
 describe('noticeRequest', () => {
-  it('gives each of the six events its whole send', () => {
+  it('gives each of the eight events its whole send', () => {
     const reason = { reason: '缺模型' }
     expect([
       noticeRequest(notice('started')),
@@ -63,6 +63,8 @@ describe('noticeRequest', () => {
       noticeRequest(notice('cancelled')),
       noticeRequest(notice('blocked', reason)),
       noticeRequest(notice('due', { content: { title: '喝水', body: ' 起来走走 ' } })),
+      noticeRequest(notice('result.notify')),
+      noticeRequest(notice('result.inbox')),
     ]).toEqual([
       request('schedule.jobs', 'started', '晨报 开始了', ''),
       request('schedule.jobs', 'succeeded', '晨报 成功了', ''),
@@ -70,6 +72,8 @@ describe('noticeRequest', () => {
       request('schedule.jobs', 'cancelled', '晨报 取消了', ''),
       request('schedule.jobs', 'blocked', '晨报 受阻了', '缺模型'),
       request('schedule.reminders', 'due', '喝水', ' 起来走走 ', [{ kind: 'person' }]),
+      request('schedule.jobs', 'result.notify', '晨报 成果到了', '', [{ kind: 'person' }]),
+      request('schedule.jobs', 'result.inbox', '晨报 成果到了', '', [{ kind: 'person' }]),
     ])
   })
 
