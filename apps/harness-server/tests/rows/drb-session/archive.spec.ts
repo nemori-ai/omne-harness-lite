@@ -13,7 +13,7 @@ import {
   archiveKeyOf,
   archiveTargetOf,
   drbArchiveCarrier,
-  periodNameOf,
+  periodOf,
   type ArchiveAuthor,
   type ArchiveContent,
 } from '../../../src/rows/drb-session/archive.ts'
@@ -30,6 +30,7 @@ const TENANT_TEXT = (() => {
 const DRB = 'drb_00000001'
 const TARGET = `${DRB}:成品库.write:daily.md`
 const DUE = '2026-12-01T09:00:00.000Z'
+const TEXT = 'the formal result'
 const JOB = ScheduleJobIdSchema.parse('00000000-0000-4000-8000-000000000001')
 const IDENTITY = `series-1:${DUE}`
 const OWNER = { kind: 'tenant', tenantId: TENANT_TEXT, ownerId: 'owner-1' }
@@ -82,29 +83,25 @@ describe('the target of an archive into a DRB', () => {
     ]).toEqual([
       { drb: DRB, operation: '成品库.write', name: 'daily.md' },
       { drb: DRB, operation: 'outer/inner.write:a', name: 'b.md' },
-      `an archive into a DRB is written <drb>:<member>.<operation>:<file name>, not ${DRB}:成品库.write`,
-      'an archive into a DRB is written <drb>:<member>.<operation>:<file name>, not drb-x:成品库.write:a.md',
-      `an archive into a DRB is written <drb>:<member>.<operation>:<file name>, not ${DRB}::a.md`,
-      `an archive into a DRB is written <drb>:<member>.<operation>:<file name>, not ${DRB}:成品库.write:`,
-      'an archive into a DRB is written <drb>:<member>.<operation>:<file name>, not daily.md',
+      `an archive into a DRB is written <drb>:<member>.<operation>:<file name> (the operation takes name, text and at, as keep of a workspace member does), not ${DRB}:成品库.write`,
+      'an archive into a DRB is written <drb>:<member>.<operation>:<file name> (the operation takes name, text and at, as keep of a workspace member does), not drb-x:成品库.write:a.md',
+      `an archive into a DRB is written <drb>:<member>.<operation>:<file name> (the operation takes name, text and at, as keep of a workspace member does), not ${DRB}::a.md`,
+      `an archive into a DRB is written <drb>:<member>.<operation>:<file name> (the operation takes name, text and at, as keep of a workspace member does), not ${DRB}:成品库.write:`,
+      'an archive into a DRB is written <drb>:<member>.<operation>:<file name> (the operation takes name, text and at, as keep of a workspace member does), not daily.md',
     ])
   })
 
-  it('names each period its own file: the time it was due, else the result itself, before the extension', () => {
+  it('keeps each period under the name of the target, at the time it was due; a Job of no slot at the time its result was delivered', () => {
+    const noSlot = { ...deliveryOf(), result: resultAt(null, JOB) }
+    const later = { ...noSlot, at: ScheduleInstantSchema.parse('2026-12-02T09:00:00.000Z') }
     expect([
-      periodNameOf('daily.md', resultAt(DUE)),
-      periodNameOf('reports/daily.tar.gz', resultAt(DUE)),
-      periodNameOf('daily', resultAt(DUE)),
-      periodNameOf('.daily', resultAt(DUE)),
-      periodNameOf('daily.md', resultAt('2026-12-02T09:00:00.000Z')),
-      periodNameOf('daily.md', resultAt(null, JOB)),
+      periodOf('daily.md', TEXT, deliveryOf()),
+      periodOf('reports/daily.tar.gz', TEXT, noSlot),
+      periodOf('daily.md', 'other', later),
     ]).toEqual([
-      'daily-20261201T090000Z.md',
-      'reports/daily.tar-20261201T090000Z.gz',
-      'daily-20261201T090000Z',
-      '.daily-20261201T090000Z',
-      'daily-20261202T090000Z.md',
-      `daily-${JOB}.md`,
+      { name: 'daily.md', text: TEXT, at: DUE },
+      { name: 'reports/daily.tar.gz', text: TEXT, at: DUE },
+      { name: 'daily.md', text: 'other', at: '2026-12-02T09:00:00.000Z' },
     ])
   })
 
@@ -129,7 +126,6 @@ const READY: ArchiveAuthor = {
   by: { kind: 'person', principal: 'person-1' },
   calling,
 }
-const TEXT = 'the formal result'
 const READ: ArchiveContent = { kind: 'read', text: TEXT }
 
 /** A carrier over an operate that answers each `do` in turn, and what it was asked. */
@@ -171,7 +167,7 @@ const notMade: Outcome<Done> = {
 const TARGETED = { drb: DRB, operation: '成品库.write', name: 'daily.md' }
 
 describe('the archive carrier of DRB', () => {
-  it('does the operation of the member as the author, with the formal result, the period file and the first key', async () => {
+  it('does the operation of the member as the author, with the name, the formal result, the time the period was due and the first key', async () => {
     const { carrier, asked, authored } = carrierOver([made('call-1', { text: 'written' })])
     expect(await carrier.hand(deliveryOf())).toEqual({ kind: 'taken', ref: 'call-1' })
     expect([authored, asked]).toEqual([
@@ -183,7 +179,7 @@ describe('the archive carrier of DRB', () => {
           {
             drb: DRB,
             operation: '成品库.write',
-            input: { path: 'daily-20261201T090000Z.md', text: TEXT },
+            input: { name: 'daily.md', text: TEXT, at: DUE },
             request: archiveKeyOf(IDENTITY, TARGET, 0),
           },
           calling,
@@ -277,11 +273,12 @@ describe('the archive carrier of DRB', () => {
       {
         kind: 'refused',
         reason:
-          'an archive into a DRB is written <drb>:<member>.<operation>:<file name>, not daily.md',
+          'an archive into a DRB is written <drb>:<member>.<operation>:<file name> (the operation takes name, text and at, as keep of a workspace member does), not daily.md',
       },
       {
         kind: 'refused',
-        reason: 'an archive into a DRB is written <drb>:<member>.<operation>:<file name>, not ',
+        reason:
+          'an archive into a DRB is written <drb>:<member>.<operation>:<file name> (the operation takes name, text and at, as keep of a workspace member does), not ',
       },
       { kind: 'unavailable' },
       { kind: 'refused', reason: 'the session is archived' },

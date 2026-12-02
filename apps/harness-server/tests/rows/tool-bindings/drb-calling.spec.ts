@@ -27,6 +27,10 @@ const ok = <T>(read: { ok: T } | { failure: unknown }): T => {
 const CALL = ok(decodeToolCallId('tcall_drb_test'))
 const ADMISSION = ok(decodeToolOperationId('top_drb_test'))
 const REF = ok(encodeToolInvocationRef({ tenant: TENANT, call: CALL, admission: ADMISSION }))
+const SECOND = ok(decodeToolCallId('tcall_drb_second'))
+const SECOND_REF = ok(
+  encodeToolInvocationRef({ tenant: TENANT, call: SECOND, admission: ADMISSION }),
+)
 const failure = (
   kind: ProgramCallFailureKind,
   effect: 'none' | 'occurred' | 'unknown',
@@ -38,7 +42,12 @@ const failure = (
 describe('what one answer of a program call is to DRB', () => {
   it('a value is a call made, with its value as the result; without the child it is not known', () => {
     const value = { kind: 'value', value: { kind: 'string', value: 'x' }, external: false } as never
-    expect(callOutcomeOf(value, REF)).toEqual({ kind: 'called', call: REF, result: 'x' })
+    expect(callOutcomeOf(value, REF)).toEqual({
+      kind: 'called',
+      call: REF,
+      result: 'x',
+      value: 'x',
+    })
     expect(callOutcomeOf(value, null)).toEqual({ kind: 'unknown', call: null })
   })
 
@@ -95,7 +104,10 @@ function withTools(given: ProgramCallAnswer = { kind: 'value', value: null, exte
   let settled = 0
   const table = {
     phase: 'open',
-    positions: [{ ordinal: 0, child: CALL, admission: ADMISSION, state: 'registered' }],
+    positions: [
+      { ordinal: 0, child: CALL, admission: ADMISSION, state: 'registered' },
+      { ordinal: 1, child: SECOND, admission: ADMISSION, state: 'registered' },
+    ],
   }
   const tools = {
     async call(input: unknown) {
@@ -150,6 +162,22 @@ const settled = (terminal: object, effect = 'unknown') =>
 const said = (text: string, next: string | null = null) =>
   ({ ok: { value: { content: [{ kind: 'text', text }], data: { kind: 'none' } }, next } }) as never
 const NO_VALUE = failure('failed', 'unknown')
+
+describe('a DRB do whose operation first needs another', () => {
+  it('makes its second call at the next position, and names each child by its own reference', async () => {
+    const w = withTools()
+    const { calling } = drbCallingOf(w.bound, ACCESS, () => undefined)
+    const first = await calling!({ tool: 'Files', command: 'read' }, {})
+    const second = await calling!({ tool: 'Files', command: 'write' }, {})
+    expect([first, second]).toEqual([
+      { kind: 'called', call: REF, result: null },
+      { kind: 'called', call: SECOND_REF, result: null },
+    ])
+    expect(w.asked.map(each => (each as { ordinal: number; entry: string }).ordinal)).toEqual([
+      0, 1,
+    ])
+  })
+})
 
 describe('what the call itself ended with, when the program could not tell', () => {
   it('reads the child as the caller and answers called with what the target said', async () => {
@@ -235,6 +263,20 @@ describe('what the call itself ended with, when the program could not tell', () 
       kind: 'called',
       call: REF,
       result: { text: 'one', truncated: true },
+    })
+    const json = (value: unknown) => ({ kind: 'json', contract: {}, schema: {}, value })
+    const withData = (page: any, value: unknown) => ({
+      ok: { ...page.ok, value: { ...page.ok.value, data: json(value) } },
+    })
+    pages.set(null, withData(said('one', 'p2'), { kind: 'object', entries: [] }))
+    pages.set('p2', withData(said('two'), { kind: 'string', value: 'later' }))
+    const given = await resultTextOf(read)
+    expect(given).toEqual({ texts: ['one', 'two'], whole: true, data: {} })
+    expect(settledOutcomeOf(REF, settled({ kind: 'completed' }), given)).toEqual({
+      kind: 'called',
+      call: REF,
+      result: { text: 'one\ntwo' },
+      value: {},
     })
     pages.set(null, { failure: { kind: 'unavailable' } })
     expect(await resultTextOf(read)).toBeNull()

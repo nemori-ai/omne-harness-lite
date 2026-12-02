@@ -1,12 +1,19 @@
 // @module-tag slow
 // Starts the release tree; a schedule archives each period's formal result into a member of a DRB.
-import { mkdtempSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  writeFileSync,
+} from 'node:fs'
 import { request as httpRequest } from 'node:http'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { bindDirectoryPath, type DrbServices, type ResourceKind } from '@omne-harness/drb-contract'
-import { drbKey, putResourceKind } from '@omne-harness/drb-cordis-contract/cordis'
+import type { DrbServices } from '@omne-harness/drb-contract'
+import { drbKey } from '@omne-harness/drb-cordis-contract/cordis'
 import { accountCodec, tenantCodec } from '@omne-harness/legal-identity'
 import {
   ScheduleJobIdSchema,
@@ -29,38 +36,15 @@ import {
 } from '../../support/release-tree.ts'
 import { DRAFT, WRITE } from '../goal/journey.ts'
 
-const KIND = 'test.directory'
-/** A kind for this test only: a member is a directory on this machine, with one operation that writes a new file. */
-const directoryKind: ResourceKind = {
-  title: 'Test directory',
-  reference: 'a directory on this machine by its absolute path',
-  resolve: async ref => ({ state: 'found', title: ref.identity, describe: 'a directory' }),
-  availability: async () => ({ state: 'ready' }),
-  operations: async ref => ({
-    state: 'supported',
-    value: [
-      {
-        name: 'write',
-        summary: 'write a new file in this directory',
-        parameters: { type: 'object' },
-        target: { tool: 'Files', command: 'write' },
-        effect: 'internal',
-        bind(input) {
-          const { path, text } = input as { path: string; text: string }
-          const bound = bindDirectoryPath(ref.identity, path)
-          return bound.ok
-            ? { ok: true, arguments: { path: bound.path, text, mode: 'create' } }
-            : { ok: false, reason: bound.reason }
-        },
-      },
-    ],
-  }),
-  changes: async () => ({ state: 'unsupported', reason: 'not in this test' }),
-  contributes: async ref => ({
-    roots: [{ directory: ref.identity, scope: { read: [ref.identity], write: [ref.identity] } }],
-    layer: [],
-  }),
-  settle: async () => ({ state: 'done' }),
+/** A member that only keeps: the directory `成品库` of a workspace instance registered for this test. */
+async function products(tree: ReleaseTree, root: string) {
+  mkdirSync(join(root, '成品库'), { recursive: true })
+  const registered = succeeded(await tree.cli(['workspace', 'register', root]))
+  return {
+    kind: 'workspace',
+    identity: String(registered['workspace']),
+    scope: { instance: String(registered['instance']), directory: '成品库', keeps: true },
+  }
 }
 
 const TRACK = {
@@ -102,7 +86,7 @@ const archiving = (label: string, drb: string, jobs: number) => ({
         archive: {
           kind: 'provider',
           providerRef: 'drb',
-          targetRef: `${drb}:成品库.write:daily.md`,
+          targetRef: `${drb}:成品库.keep:daily.md`,
         },
       },
     },
@@ -280,7 +264,8 @@ describe('S-DRB16: a schedule archives each period into the products of a DRB', 
     'stores each period in its own file, recalls a period asked again, once the DRB is released the archive is refused while the publication stands, and a schedule an agent made publishes and is refused its archive',
     { tags: ['slow'], timeout: 300_000 },
     async () => {
-      const directory = realpathSync(mkdtempSync(join(tmpdir(), 'drb-archive-')))
+      const root = realpathSync(mkdtempSync(join(tmpdir(), 'drb-archive-')))
+      const directory = join(root, '成品库')
       const options = {
         permission: 'bypass-permissions',
         collaboration: 'auto-drive' as const,
@@ -290,7 +275,6 @@ describe('S-DRB16: a schedule archives each period into the products of a DRB', 
       }
       await onReleaseTreeRuns(options, [
         async tree => {
-          putResourceKind(tree.scope, KIND, directoryKind)
           const services = tree.scope.get(drbKey) as DrbServices
           const { tenant, principal } = tree.registrar()
           const asker = { tenant: drbTenantOf(tenant)!, principal }
@@ -300,10 +284,7 @@ describe('S-DRB16: a schedule archives each period into the products of a DRB', 
             purpose: '每天早上整理回信',
             scope: '',
             members: [
-              {
-                ref: { kind: KIND, identity: directory },
-                role: { name: '成品库', purpose: '成品' },
-              },
+              { ref: await products(tree, root), role: { name: '成品库', purpose: '成品' } },
             ],
             request: 'make-replies',
           })
@@ -375,13 +356,17 @@ describe('S-DRB16: a schedule archives each period into the products of a DRB', 
             2,
           ])
 
-          const agents = realpathSync(mkdtempSync(join(tmpdir(), 'drb-archive-agent-')))
+          const agentRoot = realpathSync(mkdtempSync(join(tmpdir(), 'drb-archive-agent-')))
+          const agents = join(agentRoot, '成品库')
           const other = await services.manage.create(asker, person, {
             title: '代理的回信',
             purpose: 'agent 建的安排归档到这里',
             scope: '',
             members: [
-              { ref: { kind: KIND, identity: agents }, role: { name: '成品库', purpose: '成品' } },
+              {
+                ref: await products(tree, agentRoot),
+                role: { name: '成品库', purpose: '成品' },
+              },
             ],
             request: 'make-agent-replies',
           })
@@ -394,7 +379,7 @@ describe('S-DRB16: a schedule archives each period into the products of a DRB', 
               [
                 'archive',
                 'refused',
-                'an agent made this schedule: the gate of 成品库.write is judged for the Agent action that makes the call, and no Agent action makes an archive; a person can make the schedule instead, or the Job can store it through DRB itself',
+                'an agent made this schedule: the gate of 成品库.keep is judged for the Agent action that makes the call, and no Agent action makes an archive; a person can make the schedule instead, or the Job can store it through DRB itself',
               ],
             ],
             [],

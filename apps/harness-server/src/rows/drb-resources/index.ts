@@ -23,6 +23,7 @@ import { workspaceOutsideFilesKey } from '../workspace-outside-files/service.ts'
 import { dispatchMemberPorts } from './dispatch.ts'
 import { mediaMemberPorts } from './media.ts'
 import { scheduleMemberPorts } from './schedule.ts'
+import { instantTextOf } from '../../entry/time.ts'
 import { workspaceMemberPorts } from './workspace.ts'
 
 export const drbResourcesConfig = z.strictObject({})
@@ -45,6 +46,7 @@ export const drbResourcesRow = defineRow({
     ctx.inject([dynamisKey, workspaceInstancesKey], child => {
       const kind = createWorkspaceKind(
         workspaceMemberPorts({
+          now: () => instantTextOf(ctx, 'drb-resources'),
           instances: () => child.get(workspaceInstancesKey, false),
           outsideFiles: () => child.get(workspaceOutsideFilesKey, false),
         }),

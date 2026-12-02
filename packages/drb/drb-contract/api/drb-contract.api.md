@@ -85,6 +85,7 @@
 - `NoteInput` · `services.d.ts`
 - `Noted` · `services.d.ts`
 - `Operation` · `lifecycle.d.ts`
+- `OperationSource` · `resource.d.ts`
 - `OperationSpec` · `resource.d.ts`
 - `OperationView` · `services.d.ts`
 - `OutboxItem` · `services.d.ts`
@@ -417,6 +418,7 @@ export type CallOutcome = Readonly<{
     kind: 'called';
     call: string;
     result: Json;
+    value?: Json;
 }> | Readonly<{
     kind: 'refused';
     reason: string;
@@ -603,9 +605,15 @@ export type Supported<T> = Readonly<{
 export type Bound = Readonly<{
     ok: true;
     arguments: Json;
+    request?: string;
 }> | Readonly<{
     ok: false;
     reason: string;
+}>;
+export type OperationSource = Readonly<{
+    member: string;
+    operation: string;
+    input: Json;
 }>;
 export type OperationSpec = Readonly<{
     name: string;
@@ -615,7 +623,8 @@ export type OperationSpec = Readonly<{
         tool: string;
         command: string;
     }>;
-    bind(input: Json, scope: Json | undefined): Bound;
+    bind(input: Json, scope: Json | undefined, given?: Json): Bound;
+    source?(input: Json): OperationSource | null;
     conditions?: readonly string[];
     effect: 'internal' | 'external';
 }>;

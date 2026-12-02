@@ -38,19 +38,13 @@ export function archiveTargetOf(targetRef: string): ArchiveTarget | string {
   const operation = targetRef.slice(first + 1, last)
   const name = targetRef.slice(last + 1)
   if (first < 0 || first === last || !drb.success || operation === '' || name === '')
-    return `an archive into a DRB is written <drb>:<member>.<operation>:<file name>, not ${targetRef}`
+    return `an archive into a DRB is written <drb>:<member>.<operation>:<file name> (the operation takes name, text and at, as keep of a workspace member does), not ${targetRef}`
   return { drb: drb.data, operation, name }
 }
 
-/** The name of one period's file: the time it was due (to the second, UTC), else the result's own identity, before the extension. */
-export function periodNameOf(name: string, result: ScheduleDelivery['result']): string {
-  const { scheduledAt, ref } = result
-  const stamp =
-    scheduledAt === null
-      ? ref
-      : `${scheduledAt.slice(0, 19).replaceAll('-', '').replaceAll(':', '')}Z`
-  const dot = name.lastIndexOf('.')
-  return dot <= 0 ? `${name}-${stamp}` : `${name.slice(0, dot)}-${stamp}${name.slice(dot)}`
+/** What one period is kept as: the name the target gives, the formal result, and the instant the period was due; a Job of no slot is of the instant its result was delivered. The operation the target names makes the file of it (`keep` of a workspace member). */
+export function periodOf(name: string, text: string, delivery: ScheduleDelivery): Json {
+  return { name, text, at: delivery.result.scheduledAt ?? delivery.at }
 }
 
 export function archiveKeyOf(identity: string, targetRef: string, n: number): string {
@@ -144,7 +138,7 @@ export function archiveOf(
     if (author.kind !== 'ready') return author
     const content = await ports.contentOf(delivery)
     if (content.kind !== 'read') return content
-    const input = { path: periodNameOf(target.name, delivery.result), text: content.text }
+    const input = periodOf(target.name, content.text, delivery)
     for (let n = 0; n < KEYS; n += 1) {
       const doing = {
         drb: target.drb,
