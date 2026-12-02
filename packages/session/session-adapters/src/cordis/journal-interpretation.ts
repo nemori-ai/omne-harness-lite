@@ -82,7 +82,7 @@ const causeOf = (failure: Uninterpretable): string =>
     ? `invalid ${failure.field} ${failure.reason}`
     : `quarantined ${failure.diagnostic}`
 
-type Retry = Readonly<{ wait: number; calls: number }>
+export type Retry = Readonly<{ wait: number; calls: number }>
 
 const SAID_EXECUTIONS = 4096
 

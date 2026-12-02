@@ -1,3 +1,4 @@
+import { setTimeout as delay } from 'node:timers/promises'
 import type { Context } from '@deepseek-ai/cordis'
 import { tenantCodec, tenantEquals, type TenantId } from '@omne-harness/legal-identity'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
@@ -43,6 +44,11 @@ import {
 } from '@omne-harness/session-cordis-contract/cordis'
 import type { SessionCoordinatorPrincipalFailure } from './agent-drive.ts'
 import { readableBy, under, type ParentScope, type Registered } from './context-scope-readers.ts'
+import {
+  DEFAULT_JOURNAL_INTERPRETATION_RETRY,
+  nextRetry,
+  type Retry,
+} from './journal-interpretation.ts'
 
 const LOGGER = 'session-adapters/context-holder'
 const SCOPE_INDEX_ENTRIES = 4096
@@ -566,19 +572,21 @@ function startReplay<P>(ctx: Context, shared: Shared<P>): void {
     bound: Bound,
     scope: ScopeRef,
     records: readonly ContextRecord[],
-  ): Promise<void> {
+  ): Promise<Synced> {
     for (const [index, record] of records.entries()) {
       const state = states.get(scope.ref)
-      if (state === undefined || state.phase !== 'open') return
+      if (state === undefined || state.phase !== 'open') return SYNCED
       if (state.covered.has(record.input.commit.commit)) continue
       let answer: Awaited<ReturnType<typeof holder.applyCommit>>
       try {
         answer = await holder.applyCommit(principal, chained(records, index))
       } catch (cause) {
-        logger.warn(`applyCommit of ${record.input.commit.commit} threw: ${describe(cause)}`)
-        return
+        return {
+          kind: 'unavailable',
+          diagnostic: `applyCommit of ${record.input.commit.commit} threw: ${describe(cause)}`,
+        }
       }
-      if (closed) return
+      if (closed) return STOPPED
       switch (answer.kind) {
         case 'applied': {
           const final = new Map(state.final)
@@ -595,40 +603,52 @@ function startReplay<P>(ctx: Context, shared: Shared<P>): void {
           continue
         }
         case 'invalid':
-          if (answer.reason === 'out-of-order')
-            return recover(principal, bound, scope, records, state)
+          if (answer.reason === 'out-of-order') {
+            await recover(principal, bound, scope, records, state)
+            return SYNCED
+          }
           logger.error(`applyCommit of ${record.input.commit.commit} answered ${answer.reason}`)
-          return
+          return SYNCED
         case 'refused':
-          if (answer.reason === 'replay-incomplete')
-            return recover(principal, bound, scope, records, state)
+          if (answer.reason === 'replay-incomplete') {
+            await recover(principal, bound, scope, records, state)
+            return SYNCED
+          }
           if (answer.reason === 'scope-ended') states.set(scope.ref, { ...state, phase: 'ended' })
           else
             logger.warn(
               `applyCommit of ${record.input.commit.commit} was refused: ${answer.reason}`,
             )
-          return
+          return SYNCED
         case 'unavailable':
         case 'unknown':
-          return
+          return {
+            kind: 'unavailable',
+            diagnostic: `applyCommit of ${record.input.commit.commit} answered ${answer.kind}`,
+          }
         default: {
           const exhaustive: never = answer
           return exhaustive
         }
       }
     }
+    return SYNCED
   }
 
   async function apply(read: Extract<Read<P>, { kind: 'read' }>, bound: Bound): Promise<Synced> {
+    let behind: Synced | null = null
     for (const [ref, { scope, records }] of read.scopes) {
       if (closed) return STOPPED
       remember(shared, ref, bound)
       const state = states.get(ref)
       if (state === undefined || state.phase === 'failed')
         await recover(read.principal, bound, scope, records, state)
-      else if (state.phase === 'open') await catchUp(read.principal, bound, scope, records)
+      else if (state.phase === 'open') {
+        const caught = await catchUp(read.principal, bound, scope, records)
+        if (caught.kind === 'unavailable') behind ??= caught
+      }
     }
-    return SYNCED
+    return behind ?? SYNCED
   }
 
   async function sync(bound: Bound): Promise<Synced> {
@@ -741,20 +761,40 @@ function startReplay<P>(ctx: Context, shared: Shared<P>): void {
     },
   }
 
+  const behind = new Map<string, Retry>()
+  const stopping = new AbortController()
+  const follow = (bound: Bound, key: string, retry: Retry | null): Promise<void> =>
+    serialize(key, () => sync(bound)).then(
+      synced => {
+        if (synced.kind !== 'unavailable') {
+          behind.delete(key)
+          return
+        }
+        if (closed || (retry === null && behind.has(key))) return
+        const next = nextRetry(DEFAULT_JOURNAL_INTERPRETATION_RETRY, retry)
+        behind.set(key, next)
+        logger.warn(
+          `call ${next.calls} of the sync of a session answered unavailable (${synced.diagnostic}); again in ${next.wait} ms`,
+        )
+        void delay(next.wait, undefined, { signal: stopping.signal }).then(
+          () => (behind.get(key) === next ? follow(bound, key, next) : undefined),
+          () => undefined,
+        )
+      },
+      cause => logger.warn(`the sync of a session failed: ${describe(cause)}`),
+    )
   ctx.on('session-cordis-contract/committed', (tenant, session, _revision, _source, kinds) => {
     if (closed || !kinds.some(kind => input.translation.kinds.includes(kind))) return
     const bound = { tenant, session }
     const key = sessionKeyOf(bound)
     if (key === undefined) return
-    return serialize(key, () => sync(bound)).then(
-      () => undefined,
-      cause => logger.warn(`the sync of a session failed: ${describe(cause)}`),
-    )
+    return follow(bound, key, null)
   })
   ctx.effect(() => {
     shared.link.replay = fiber
     return () => {
       closed = true
+      stopping.abort()
       if (shared.link.replay === fiber) shared.link.replay = undefined
     }
   })

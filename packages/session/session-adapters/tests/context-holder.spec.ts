@@ -1,5 +1,5 @@
 import { Context, Service } from '@deepseek-ai/cordis'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import { fail, succeed } from '@omne-harness/operation-result'
 import {
@@ -237,6 +237,7 @@ async function assembled(options: Assembly = {}) {
   })
   const faults = {
     outOfOrder: 0,
+    applyUnavailable: 0,
     finish: 0,
     history: false,
     principal: false,
@@ -343,6 +344,10 @@ async function assembled(options: Assembly = {}) {
       if (faults.outOfOrder > 0) {
         faults.outOfOrder--
         return { kind: 'invalid', reason: 'out-of-order', current: 0 }
+      }
+      if (faults.applyUnavailable > 0) {
+        faults.applyUnavailable--
+        return { kind: 'unavailable', cause: 'replay' }
       }
       return this.memory.applyCommit(principal, input)
     }
@@ -785,6 +790,37 @@ describe('the replay sub-plugin is the only caller of applyCommit', () => {
     expect(lastInput(f, 'applyCommit')).toEqual({ ...later, after: { commit: 's3' } })
     await f.committed(A, [REGISTRATION])
     expect(f.methods().filter(method => method === 'applyCommit')).toHaveLength(1)
+  })
+
+  it('a later record whose read fails is applied once the records read again, with no further commit', async () => {
+    const f = await assembled()
+    seedA(f)
+    await f.committed(A, [REGISTRATION, STEP])
+    const later = add(atA, 'r4', 'test.later', 3, 'checkpointed')
+    f.append(A, REGISTRATION, later)
+    f.faults.history = true
+    await f.committed(A, [REGISTRATION])
+    expect(f.methods()).toEqual(['beginReplay', 'finishReplay'])
+    f.faults.history = false
+    await vi.waitFor(() =>
+      expect(f.methods()).toEqual(['beginReplay', 'finishReplay', 'applyCommit']),
+    )
+    expect(lastInput(f, 'applyCommit')).toEqual({ ...later, after: { commit: 's3' } })
+  })
+
+  it('a later record that Runtime Context cannot take now is applied again, with no further commit', async () => {
+    const f = await assembled()
+    seedA(f)
+    await f.committed(A, [REGISTRATION, STEP])
+    const later = add(atA, 'r4', 'test.later', 3, 'checkpointed')
+    f.append(A, REGISTRATION, later)
+    f.faults.applyUnavailable = 1
+    await f.committed(A, [REGISTRATION])
+    await vi.waitFor(() =>
+      expect(f.methods()).toEqual(['beginReplay', 'finishReplay', 'applyCommit', 'applyCommit']),
+    )
+    await f.committed(A, [REGISTRATION])
+    expect(f.methods().filter(method => method === 'applyCommit')).toHaveLength(2)
   })
 
   it('chains each later record after the record before it, a step after a registration too', async () => {
