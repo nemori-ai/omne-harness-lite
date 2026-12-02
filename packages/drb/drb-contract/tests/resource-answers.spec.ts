@@ -18,8 +18,9 @@ describe('the subscriptions an observable answer gives', () => {
     [{ type: 'changed', scope: { kind: 'subject', equals: 'p1' } }],
     [{ type: 'reply.received', scope: { kind: 'all' }, filter: { thread: { equals: 't-42' } } }],
     [{ type: 'result.inbox', scope: { kind: 'subject-prefix', prefix: 'job/' } }],
-    [{ type: 'failed', filter: { repo: { in: ['a', 'b'] } } }],
+    [{ type: 'failed', filter: { repo: { in: ['alpha', 'b'] } } }],
     [{ type: 'started' }],
+    [{ type: 'a', filter: { thread: { equals: 'a long thread id' } } }],
   ])('reads %j as written', entry => {
     expect(subscriptionsOf(observable({ subscriptions: [entry] }))).toEqual([entry])
   })
@@ -36,6 +37,16 @@ describe('the subscriptions an observable answer gives', () => {
     ['a field it does not have', { subscriptions: [{ type: 'a', level: 'strong' }] }],
     ['one bad entry among good ones', { subscriptions: [{ type: 'a' }, { type: '' }] }],
     ['a source that is no source name', { source: 'mail', subscriptions: [{ type: 'a' }] }],
+    [
+      'a source with more before its name',
+      { source: 'x mcp.mail', subscriptions: [{ type: 'a' }] },
+    ],
+    ['a source with more after its name', { source: 'mcp.mail!', subscriptions: [{ type: 'a' }] }],
+    ['a type with more after its name', { subscriptions: [{ type: 'reply.received now' }] }],
+    [
+      'a condition on an empty value',
+      { subscriptions: [{ type: 'a', filter: { t: { equals: '' } } }] },
+    ],
   ])('reads nothing from %s', (_, rest) => {
     expect(subscriptionsOf(observable(rest))).toBeNull()
   })
@@ -44,6 +55,10 @@ describe('the subscriptions an observable answer gives', () => {
     expect(subscriptionsOf({ state: 'query-only', how: 'read it again' })).toBeNull()
     expect(subscriptionsOf({ state: 'unsupported', reason: 'no events' })).toBeNull()
     expect(watchingOf({ state: 'query-only', how: 'read it again' })).toBeNull()
+    const carried = { subscriptions: [{ type: 'a' }], standing: { state: 'watching' } }
+    const dressed = { state: 'query-only', how: 'read it again', source: 'a.b', ...carried }
+    expect(subscriptionsOf(dressed as never)).toBeNull()
+    expect(watchingOf(dressed as never)).toBeNull()
   })
 })
 
