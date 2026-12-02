@@ -78,6 +78,8 @@ describe('listing and reading an inbox', () => {
       acceptedAt: '2026-11-18T06:00:00.000Z',
       marks: { seenAt: null, snoozedUntil: null, resolved: null, supersededBy: null },
       external: true,
+      subject: 'repo/a',
+      replaceKey: null,
     }
     expect(
       await w.inbox.list(w.ctx, { recipient: person, filter: 'all', after: null, limit: 10 }),
@@ -87,7 +89,6 @@ describe('listing and reading an inbox', () => {
       recalled: false,
       value: {
         ...summary,
-        subject: 'repo/a',
         at: '2026-11-18T05:59:00.000Z',
         body: 'Body e1',
         locator: null,

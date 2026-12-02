@@ -63,6 +63,10 @@ export const notificationsCommandNames = [
 ] as const
 export type NotificationsCommandName = (typeof notificationsCommandNames)[number]
 
+/** The two types of a post. A post without one is routine. */
+export const postTypes = ['urgent', 'routine'] as const
+export type PostType = (typeof postTypes)[number]
+
 /** The agent's own name for one post. With the emitter it makes the event id, so the same id again is the same post. */
 const id = z.string().regex(/^[A-Za-z0-9._-]{1,64}$/)
 const notification = z.strictObject({
@@ -83,6 +87,7 @@ const shapes = {
     locator: locatorSchema.optional(),
     replace: z.string().min(1).max(120).optional(),
     renotify: z.boolean().optional(),
+    type: z.enum(postTypes).optional(),
   }),
   sent: z.strictObject({ id }),
   inbox: z.strictObject({
@@ -127,7 +132,7 @@ export type ArgumentsOf<K extends NotificationsCommandName> = Extract<
 
 export const notificationsSummaries: Readonly<Record<NotificationsCommandName, string>> = {
   help: 'Read command usage.',
-  send: 'Post one item to the owner. The same id again is the same post and writes nothing; replace supersedes your earlier post with that key.',
+  send: 'Post one item to the owner. type is urgent for what the owner should know soon, routine (the default) for regular content such as a periodic report. The same id again is the same post and writes nothing; replace supersedes your earlier post with that key.',
   sent: 'Whether a post was accepted, and how each recipient disposed it.',
   inbox: 'List your own inbox, oldest first. Unresolved only unless filter is all.',
   read: 'Read one notification of your inbox in full. Reading does not mark it.',

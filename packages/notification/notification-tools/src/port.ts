@@ -8,6 +8,7 @@ import type {
   RecipientRef,
 } from '@omne-harness/notification-contract'
 import type { ToolExecutionContext, ToolExecutionScope } from '@omne-harness/tool-contract/provider'
+import type { PostType } from './protocol.ts'
 
 export type NotificationToolFaces = Readonly<{
   sending: NotificationSending
@@ -22,7 +23,7 @@ export type NotificationToolFaces = Readonly<{
 export type NotificationCallSource = Readonly<{
   tenant: string
   call: string
-  posts: Readonly<{ source: string; type: string }>
+  posts: Readonly<{ source: string; types: Readonly<Record<PostType, string>> }>
   faces(): NotificationToolFaces | undefined
   /** The context of the agent this call runs for: its actor is that agent. */
   context(): Promise<CallContext | undefined>

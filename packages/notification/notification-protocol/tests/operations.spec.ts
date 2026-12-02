@@ -278,7 +278,22 @@ describe('the inbox', () => {
     const older = refused.write(read.value, limits, 4)
     expect(older.ok && JSON.parse(writeJsonText(older.value))).toEqual({ reason: 'request' })
     expect(refused.read(tree(closed), limits, 4).ok).toBe(false)
-    expect(revisionOf(notificationProtocol)).toBe(5)
+  })
+
+  it('says what an entry is about and its replace key from revision 6, and before that leaves them out', () => {
+    const told = { ...summary, subject: 'ses_1', replaceKey: 'weekly' }
+    const listed = operations['list-inbox'].outcomes.succeeded
+    for (const entry of [told, { ...summary, subject: null, replaceKey: null }, summary])
+      expectRoundTrip(listed, { entries: [entry], next: null })
+    expect(readSample(listed, { entries: [{ ...told, replaceKey: 7 }], next: null }).ok).toBe(false)
+    const read = readSample(listed, { entries: [told], next: null })
+    if (!read.ok) throw new Error('the entry does not read')
+    const older = listed.write(read.value, limits, 5)
+    expect(older.ok && JSON.parse(writeJsonText(older.value))).toEqual({
+      entries: [summary],
+      next: null,
+    })
+    expect(revisionOf(notificationProtocol)).toBe(6)
   })
 
   it('answers what became of a send', () => {

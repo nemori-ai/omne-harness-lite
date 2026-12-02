@@ -4,11 +4,12 @@
     "2": "sha256:cc2059f2ae27994944576edf011afc3e183e91e741d0538dfabaa54a4d03c12e",
     "3": "sha256:c7be1ca86361901025ac65a374a62d53b3f38bf6d5fd5c051fa7a6797a96689e",
     "4": "sha256:42669fb99aed59a3e743ea1f37fd8c448a9de40ccd102323dda0c2b6bd1a386b",
-    "5": "sha256:d90583f4688073371a26355e6255a5b4d2e2abed4a33acf1ad96c31852ff8226"
+    "5": "sha256:d90583f4688073371a26355e6255a5b4d2e2abed4a33acf1ad96c31852ff8226",
+    "6": "sha256:5235362c56e47833130e7c88d2295d3323eb19b7fced17aca3c4e98d8d83288e"
   },
   "major": 2,
   "name": "notification",
-  "revision": 5,
+  "revision": 6,
   "rules": {
     "observations": {
       "observe-changes": {
@@ -1273,6 +1274,21 @@
                           ]
                         }
                       },
+                      "replaceKey": {
+                        "optional": true,
+                        "rule": {
+                          "kind": "one-of",
+                          "rules": [
+                            {
+                              "kind": "text"
+                            },
+                            {
+                              "kind": "null"
+                            }
+                          ]
+                        },
+                        "since": 6
+                      },
                       "sequence": {
                         "rule": {
                           "kind": "positive-integer"
@@ -1282,6 +1298,21 @@
                         "rule": {
                           "kind": "text"
                         }
+                      },
+                      "subject": {
+                        "optional": true,
+                        "rule": {
+                          "kind": "one-of",
+                          "rules": [
+                            {
+                              "kind": "text"
+                            },
+                            {
+                              "kind": "null"
+                            }
+                          ]
+                        },
+                        "since": 6
                       },
                       "title": {
                         "rule": {
@@ -3080,6 +3111,21 @@
                     }
                   ]
                 }
+              },
+              "replaceKey": {
+                "optional": true,
+                "rule": {
+                  "kind": "one-of",
+                  "rules": [
+                    {
+                      "kind": "text"
+                    },
+                    {
+                      "kind": "null"
+                    }
+                  ]
+                },
+                "since": 6
               },
               "sequence": {
                 "rule": {

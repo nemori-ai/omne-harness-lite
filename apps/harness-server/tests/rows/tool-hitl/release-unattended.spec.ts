@@ -28,7 +28,7 @@ const SUBSCRIBE = JSON.stringify({
   command: 'subscribe',
   params: {
     source: 'agent.posts',
-    type: 'post',
+    type: 'routine',
     level: 'weak',
     scope: { kind: 'subject', equals: 'build' },
     note: 'watch the build',

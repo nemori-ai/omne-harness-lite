@@ -93,6 +93,7 @@ function causeOf(cause: Cause): NotificationSummaryBody['cause'] {
 export function summaryOf(summary: NotificationSummary): NotificationSummaryBody {
   const { identity, recipient, sequence, type, title, level, cause, acceptedAt, marks, external } =
     summary
+  const { subject, replaceKey } = summary
   return {
     source: identity.source,
     event: identity.eventId,
@@ -105,6 +106,8 @@ export function summaryOf(summary: NotificationSummary): NotificationSummaryBody
     acceptedAt: instantOf(acceptedAt),
     marks: marksOf(marks),
     external,
+    subject,
+    replaceKey,
   }
 }
 

@@ -132,23 +132,24 @@ describe('the policy the provider loads', () => {
 })
 
 describe('the sources this group registers for itself', () => {
-  it('what agents post: a one-off event about the agent that wrote it, weak for people, off for agents', () => {
+  it('what agents post: two one-off event types about the agent that wrote it, an urgent one strong for people and a routine one weak, both off for agents', () => {
+    const type = (name: string, label: string, use: string, person: 'weak' | 'strong') => ({
+      name,
+      label,
+      description: `一个 agent 写给人或别的 agent 看的一条${use}。对象是写它的那个 agent。`,
+      kind: { kind: 'event' },
+      subject: { presence: 'required', hint: '写这一条的 agent 的引用' },
+      subscribable: ['person', 'agent'],
+      nameable: ['person', 'agent'],
+      defaults: { person, agent: 'off' },
+      external: false,
+    })
     expect(AGENT_POSTS).toEqual({
       name: 'agent.posts',
       label: 'Agent 写的',
       types: [
-        {
-          name: 'post',
-          label: 'Agent 写的一条',
-          description:
-            '一个 agent 整理好、写给人或别的 agent 看的一条内容。对象是写它的那个 agent。',
-          kind: { kind: 'event' },
-          subject: { presence: 'required', hint: '写这一条的 agent 的引用' },
-          subscribable: ['person', 'agent'],
-          nameable: ['person', 'agent'],
-          defaults: { person: 'weak', agent: 'off' },
-          external: false,
-        },
+        type('urgent', '要紧的一条', '要人尽快知道的事', 'strong'),
+        type('routine', '例行的一条', '例行的内容，例如定期的报告', 'weak'),
       ],
     })
   })

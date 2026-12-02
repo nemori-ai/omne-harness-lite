@@ -46,7 +46,10 @@ import { commandArguments, deriveDefinition } from '@omne-harness/tool-contract/
 export const TENANT = 't1'
 export const person: RecipientRef = { kind: 'person' }
 export const agent = (ref: string) => ({ kind: 'agent', ref }) as const
-export const POSTS = { source: 'agent.posts', type: 'post' } as const
+export const POSTS = {
+  source: 'agent.posts',
+  types: { urgent: 'urgent', routine: 'routine' },
+} as const
 export const NOW = '2026-11-18T06:00:00.000Z'
 
 export const json = (value: unknown) => {
@@ -90,9 +93,9 @@ export function domain() {
   sources.register({
     name: sourceNameSchema.parse(POSTS.source),
     label: 'Agent posts',
-    types: [
-      event(POSTS.type, { subject: { presence: 'required', hint: 'the agent that wrote it' } }),
-    ],
+    types: [POSTS.types.urgent, POSTS.types.routine].map(name =>
+      event(name, { subject: { presence: 'required', hint: 'the agent that wrote it' } }),
+    ),
   })
   sources.register({
     name: sourceNameSchema.parse('demo.things'),

@@ -52,7 +52,7 @@ const unresolved = async (tree: ReleaseTree) =>
 
 describe('the Notifications tool on the release tree', () => {
   it(
-    'posts for the owner as the agent of its session, keeps the newest under one replace key of one agent, and takes no identity from the model',
+    'posts for the owner as the agent of its session, routine and weak unless urgent, which is strong; keeps the newest under one replace key of one agent, and takes no identity from the model',
     { tags: ['slow'], timeout: 300_000 },
     async () => {
       const scripted = [
@@ -73,6 +73,11 @@ describe('the Notifications tool on the release tree', () => {
           'call_inbox',
           JSON.stringify({ command: 'inbox', params: { filter: 'all' } }),
         ],
+        [
+          'notifications: urgent',
+          'call_urgent',
+          post({ id: 'u1', title: '构建坏了', type: 'urgent' }),
+        ],
       ] as const
       /** Each input asks for one call; a call the conversation already holds is not made again. */
       let declared = false
@@ -92,7 +97,7 @@ describe('the Notifications tool on the release tree', () => {
         expect(rest).toEqual([])
         expect(entry).toMatchObject({
           source: 'agent.posts',
-          type: 'post',
+          type: 'routine',
           title: '周报',
           level: 'weak',
           cause: { kind: 'named' },
@@ -144,6 +149,19 @@ describe('the Notifications tool on the release tree', () => {
         const own = await settled(tree, await tree.startSession('notifications: inbox'), 'inbox')
         expect(own).toContain('done Notifications inbox')
         expect(own).not.toContain('周报')
+
+        const urgent = await settled(
+          tree,
+          await tree.startSession('notifications: urgent'),
+          'urgent',
+        )
+        expect(urgent).toContain('done Notifications send')
+        const arrived = (await unresolved(tree)).filter(item =>
+          String(item['event']).endsWith('.u1'),
+        )
+        expect(
+          arrived.map(({ source, type, title, level }) => ({ source, type, title, level })),
+        ).toEqual([{ source: 'agent.posts', type: 'urgent', title: '构建坏了', level: 'strong' }])
       })
       expect(exitCode).toBe(0)
     },

@@ -25,7 +25,7 @@ const subscribe = (label: string) =>
     command: 'subscribe',
     params: {
       source: 'agent.posts',
-      type: 'post',
+      type: 'routine',
       level: 'weak',
       scope: { kind: 'subject', equals: label },
       note: `看 ${label} 写的`,
@@ -104,7 +104,7 @@ describe('a subscription of the Notifications tool on the release tree', () => {
             state: 'given',
             rows: [
               { label: '来源', value: 'agent.posts' },
-              { label: '事件类型', value: 'post' },
+              { label: '事件类型', value: 'routine' },
               { label: '范围', value: '对象是「once」' },
               { label: '强弱', value: '弱提醒' },
               { label: '期限', value: '一直有效' },

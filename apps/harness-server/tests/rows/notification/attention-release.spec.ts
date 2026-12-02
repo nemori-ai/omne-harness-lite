@@ -95,7 +95,7 @@ const script = toolCallsByRequest(body => {
         tool: 'Notifications',
         arguments: call('subscribe', {
           source: 'agent.posts',
-          type: 'post',
+          type: 'routine',
           level: 'strong',
           scope: { kind: 'subject', equals: subscribed },
           note: 'take note',

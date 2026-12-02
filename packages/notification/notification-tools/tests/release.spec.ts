@@ -96,15 +96,31 @@ describe('what a send would post, shown on its release card', () => {
   it('names the owner as the recipient, the title and the body, reading and writing nothing', async () => {
     expect(await described({ id: 'p-1', title: '构建好了', body: '主干的构建通过了' })).toEqual([
       { label: '收件人', value: '你' },
+      { label: '类型', value: '例行的一条' },
       { label: '标题', value: '构建好了' },
       { label: '正文', value: '主干的构建通过了' },
     ])
   })
 
+  it.each([
+    ['urgent', '要紧的一条'],
+    ['routine', '例行的一条'],
+  ] as const)(
+    'says a post of type %s is %s, and leaves its level to the recipient',
+    async (type, words) => {
+      expect(await described({ id: 'p-7', title: '构建坏了', type })).toEqual([
+        { label: '收件人', value: '你' },
+        { label: '类型', value: words },
+        { label: '标题', value: '构建坏了' },
+      ])
+    },
+  )
+
   it('says which earlier post it replaces, and whether replacing alerts again', async () => {
     expect(await described({ id: 'p-2', title: '日报', replace: 'daily', renotify: true })).toEqual(
       [
         { label: '收件人', value: '你' },
+        { label: '类型', value: '例行的一条' },
         { label: '标题', value: '日报' },
         { label: '替换', value: '顶替替换键为「daily」的旧一条' },
         { label: '顶替时再提醒', value: '是' },
@@ -118,7 +134,7 @@ describe('what a send would post, shown on its release card', () => {
 
   it('shows no body row for a blank body, and a body of exactly one row as written', async () => {
     expect((await described({ id: 'p-5', title: 'T', body: '   ' })).map(row => row.label)).toEqual(
-      ['收件人', '标题'],
+      ['收件人', '类型', '标题'],
     )
     const whole = '字'.repeat(500)
     expect((await described({ id: 'p-6', title: 'T', body: whole })).at(-1)).toEqual({

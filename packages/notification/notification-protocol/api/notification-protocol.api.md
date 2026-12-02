@@ -412,6 +412,36 @@ declare const summary: {
             readonly optional: true;
             readonly since: 3;
         };
+        readonly subject: {
+            readonly rule: {
+                readonly kind: 'one-of';
+                readonly rules: readonly [
+                    {
+                        readonly kind: 'text';
+                    },
+                    {
+                        readonly kind: 'null';
+                    }
+                ];
+            };
+            readonly optional: true;
+            readonly since: 6;
+        };
+        readonly replaceKey: {
+            readonly rule: {
+                readonly kind: 'one-of';
+                readonly rules: readonly [
+                    {
+                        readonly kind: 'text';
+                    },
+                    {
+                        readonly kind: 'null';
+                    }
+                ];
+            };
+            readonly optional: true;
+            readonly since: 6;
+        };
     };
 };
 declare const view: {
@@ -749,6 +779,21 @@ declare const view: {
             };
             readonly optional: true;
             readonly since: 3;
+        };
+        readonly replaceKey: {
+            readonly rule: {
+                readonly kind: 'one-of';
+                readonly rules: readonly [
+                    {
+                        readonly kind: 'text';
+                    },
+                    {
+                        readonly kind: 'null';
+                    }
+                ];
+            };
+            readonly optional: true;
+            readonly since: 6;
         };
         readonly subject: {
             rule: {
@@ -1659,8 +1704,10 @@ export declare const notificationProtocol: {
                             readonly kind: "agent";
                             readonly ref: string;
                         };
+                        readonly replaceKey?: string | null;
                         readonly sequence: number;
                         readonly source: string;
+                        readonly subject?: string | null;
                         readonly title: string;
                         readonly type: string;
                     }[];
@@ -1785,6 +1832,7 @@ export declare const notificationProtocol: {
                         readonly kind: "agent";
                         readonly ref: string;
                     };
+                    readonly replaceKey?: string | null;
                     readonly sequence: number;
                     readonly source: string;
                     readonly subject: string | null;

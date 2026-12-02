@@ -85,6 +85,9 @@
     "packages/notification/notification-ui/src/view/entry-row.tsx | {entry.title}": {
       "name": 1
     },
+    "packages/notification/notification-ui/src/view/post-row.tsx | {named}": {
+      "name": 1
+    },
     "packages/notification/notification-ui/src/view/standing-section.tsx | {item.title}": {
       "name": 1
     },
