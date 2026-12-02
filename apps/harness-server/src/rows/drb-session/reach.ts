@@ -14,8 +14,10 @@ const KINDS = [
 ]
 
 /** What a session reaches now, read from its state when a batch that may change it is committed; undefined when the batch cannot. */
+const mayChange = (kinds: readonly string[]) => kinds.some(kind => KINDS.includes(kind))
+
 export function reachOf(kinds: readonly string[], work: WorkFacts): DrbId | null | undefined {
-  if (!kinds.some(kind => KINDS.includes(kind))) return undefined
+  if (!mayChange(kinds)) return undefined
   const { selection } = work
   return !work.archived && selection?.kind === 'drb' ? (selection.drb as DrbId) : null
 }
@@ -38,6 +40,7 @@ export function followReach(
     await use.moved(asker, by, session, to)
   }
   ctx.on('session-cordis-contract/committed', (tenant, session, _revision, _source, kinds) => {
+    if (!mayChange(kinds)) return
     const key = `${String(tenant)}/${session}`
     const next = (chains.get(key) ?? Promise.resolve())
       .then(() => tell(tenant, session, kinds))
