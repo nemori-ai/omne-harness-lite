@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path'
 import { isUnknown } from '../environment/field.ts'
 import { comparable } from '../judgment/comparable.ts'
 import type { Blocked } from '../judgment/growth.ts'
-import { FACILITY, headOf, type Reading, type Result } from './result.ts'
+import { FACILITY, headOf, ranToItsEnd, type Reading, type Result } from './result.ts'
 
 export type Baseline = Readonly<{
   schema: 1
@@ -37,6 +37,8 @@ export function baselineOf(result: Result): Baseline | Blocked {
       state: 'blocked',
       reason: 'the working tree was not clean: the result cannot be a baseline',
     }
+  if (!ranToItsEnd(result))
+    return { state: 'blocked', reason: 'the suite did not run to its end: it counted nothing' }
   return {
     schema: 1,
     facilityMajor: result.facility.major,

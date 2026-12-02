@@ -47,6 +47,11 @@ export type Result = Readonly<{
   limits: readonly string[]
 }>
 
+export const UNRUN = 'the suite ran to its end'
+
+export const ranToItsEnd = (result: Pick<Result, 'gates'>): boolean =>
+  !result.gates.some(gate => gate.name === UNRUN)
+
 export const headOf = (result: Result): ResultHead => ({
   workload: result.ids.workload,
   assembly: result.ids.assembly,

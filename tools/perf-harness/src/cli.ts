@@ -35,6 +35,7 @@ import {
   FACILITY,
   outcomeOf,
   readResult,
+  UNRUN,
   writeResult,
   type Outcome,
   type Result,
@@ -189,8 +190,6 @@ async function recorded(
     rmSync(dataDirectory, { recursive: true, force: true })
   }
 }
-
-const UNRUN = 'the suite ran to its end'
 
 const measured = (setting: Setting, root: string, one: Chosen): Promise<Result> =>
   recorded(setting, root, one, async dataDirectory => {

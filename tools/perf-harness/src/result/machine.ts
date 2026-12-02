@@ -4,7 +4,7 @@ import { isUnknown, unknown, type Field } from '../environment/field.ts'
 import type { Probe, Spread } from '../environment/probes.ts'
 import { largestDrift } from '../environment/record.ts'
 import { median, type Blocked } from '../judgment/growth.ts'
-import type { Result } from './result.ts'
+import { ranToItsEnd, type Result } from './result.ts'
 
 export const CALIBRATION_RUNS = 3
 
@@ -110,6 +110,9 @@ export function machineTimesOf(results: readonly Result[]): MachineTimes | Block
   const [first] = results
   if (first === undefined)
     return blocked('there is no result to take the times of this machine from')
+  const unrun = results.find(result => !ranToItsEnd(result))
+  if (unrun !== undefined)
+    return blocked(`${unrun.suite}.${unrun.tier} did not run to its end: it timed nothing`)
   const unfit = results.find(result => result.fitness.baseline !== 'fit')
   if (unfit !== undefined)
     return blocked(

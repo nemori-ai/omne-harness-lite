@@ -333,6 +333,20 @@ describe('the command line', () => {
     expect(printed).toContain('# b (short): pass')
   })
 
+  it('keeps no baseline of counts from a suite that did not run to its end', async () => {
+    const broken: Suite = {
+      ...suiteOf('a', () => counts(10)),
+      measure: () => Promise.reject(new Error('round 1 did not end')),
+    }
+    const both = setting([broken, suiteOf('b', () => counts(10))])
+    expect(await perf(['run', '--write-baseline'], both, io)).toBe(2)
+    expect(errors).toEqual([
+      'a: no baseline written: the suite did not run to its end: it counted nothing',
+    ])
+    expect(readBaseline(both.baselines, 'a', 'short')).toBeNull()
+    expect(readBaseline(both.baselines, 'b', 'short')).not.toBeNull()
+  })
+
   it('writes a baseline of the counts, and later runs are held against it item by item', async () => {
     const first = setting([suiteOf('a', () => counts(10))])
     expect(await perf(['run', 'a', '--tier', 'full', '--write-baseline'], first, io)).toBe(0)
@@ -715,6 +729,18 @@ describe('the command line', () => {
       })
       expect(await perf(['calibrate', ...dirty], setting([]), io)).toBe(2)
       expect(errors.at(-1)).toContain('b.short cannot be a baseline')
+      expect(existsSync(join(scratch, 'baselines', 'machines'))).toBe(false)
+    })
+
+    it('takes no times from a run whose suite did not run to its end', async () => {
+      const broken: Suite = {
+        ...suiteOf('a', () => counts(10)),
+        measure: () => Promise.reject(new Error('round 1 did not end')),
+      }
+      expect(await perf(['calibrate', ...(await runs([broken], 3))], setting([]), io)).toBe(2)
+      expect(errors.at(-1)).toBe(
+        'no times of this machine written: a.short did not run to its end: it timed nothing',
+      )
       expect(existsSync(join(scratch, 'baselines', 'machines'))).toBe(false)
     })
 
