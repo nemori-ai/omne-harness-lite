@@ -23,12 +23,15 @@ import { workspaceOutsideFilesKey } from '../workspace-outside-files/service.ts'
 import { dispatchMemberPorts } from './dispatch.ts'
 import { mediaMemberPorts } from './media.ts'
 import { scheduleMemberPorts } from './schedule.ts'
+import { instantTextOf } from '../../entry/time.ts'
 import { workspaceMemberPorts } from './workspace.ts'
 
 export const drbResourcesConfig = z.strictObject({})
 
-const typesOf = (source: { types: readonly { name: string }[] }) =>
-  source.types.map(type => type.name)
+/** The one-time events of a source: what a member's changes can be subscribed to. A standing item is read, not sent. */
+type Typed = Readonly<{ name: string; kind: Readonly<{ kind: string }> }>
+const typesOf = (source: { types: readonly Typed[] }) =>
+  source.types.filter(type => type.kind.kind === 'event').map(type => type.name)
 const PILE_CHANGES = { source: CANVAS_PILES.name, event: typesOf(CANVAS_PILES)[0]! }
 
 /** The kinds of resource a DRB holds from the workspace, the assets, the canvas, MCP, dispatch, schedule and media: each is put on
@@ -45,6 +48,7 @@ export const drbResourcesRow = defineRow({
     ctx.inject([dynamisKey, workspaceInstancesKey], child => {
       const kind = createWorkspaceKind(
         workspaceMemberPorts({
+          now: () => instantTextOf(ctx, 'drb-resources'),
           instances: () => child.get(workspaceInstancesKey, false),
           outsideFiles: () => child.get(workspaceOutsideFilesKey, false),
         }),

@@ -56,7 +56,11 @@ import '@omne-harness/plugin-ui/plugin-ui.css'
 import type { ProtocolContract } from '@omne-harness/public-contract'
 import * as React from 'react'
 import '@omne-harness/schedule-ui/schedule-ui.css'
-import { createScheduleUiModule, scheduleJobTarget } from '@omne-harness/schedule-ui/cordis'
+import {
+  createScheduleUiModule,
+  scheduleJobTarget,
+  scheduleTarget,
+} from '@omne-harness/schedule-ui/cordis'
 import {
   conversationTarget,
   createSessionUiModule,
@@ -157,6 +161,7 @@ const STANDING_TARGETS = {
   calendar: () => ({ page: CALENDAR_PAGE_ID }),
   extension: (ref: string) => ({ page: ASSETS_PAGE, subject: ref }),
   job: scheduleJobTarget,
+  schedule: scheduleTarget,
   session: (ref: string) => conversationTarget(ref),
 } as const
 

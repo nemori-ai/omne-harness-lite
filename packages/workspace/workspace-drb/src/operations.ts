@@ -1,7 +1,9 @@
+import { createHash } from 'node:crypto'
 import {
   bindDirectoryPath,
   type Bound,
   type Json,
+  type OperationSource,
   type OperationSpec,
 } from '@omne-harness/drb-contract'
 
@@ -27,6 +29,8 @@ type Shape = Readonly<{
   name: string
   summary: string
   command: string
+  /** True: it creates or changes a file in place, so a member that only keeps does not have it. */
+  changes?: true
   /** False: a path left out means the directory of the member itself. */
   pathRequired: boolean
   fields: Readonly<Record<string, object>>
@@ -73,6 +77,7 @@ const SHAPES: readonly Shape[] = [
     name: 'create',
     summary: 'Create a new UTF-8 text file under this member.',
     command: 'write',
+    changes: true,
     pathRequired: true,
     fields: { text, parents: { type: 'boolean' } },
     required: ['text'],
@@ -82,6 +87,7 @@ const SHAPES: readonly Shape[] = [
     name: 'replace',
     summary: 'Replace a file under this member, only at the version read before.',
     command: 'write',
+    changes: true,
     pathRequired: true,
     fields: { text, expected_version: text },
     required: ['text', 'expected_version'],
@@ -90,7 +96,7 @@ const SHAPES: readonly Shape[] = [
   },
 ]
 
-const refuse = (reason: string): Bound => ({ ok: false, reason })
+const refuse = (reason: string) => ({ ok: false, reason }) as const
 const isObject = (value: Json): value is JsonObject =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
@@ -111,9 +117,157 @@ function bindShape(shape: Shape, root: string, input: Json): Bound {
   return { ok: true, arguments: { ...input, ...shape.fixed, path: bound.path } }
 }
 
-/** The operations of one workspace member, each handed to the file tool with paths bound under `root`. */
-export function fileOperations(root: string): readonly OperationSpec[] {
-  return SHAPES.map(shape => ({
+const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/u
+const nameField = {
+  type: 'string',
+  description: 'The name of what is kept, relative to this member: poster.md, or a/poster.md.',
+}
+
+/** A name split where the time of a version goes: before the extension of its last segment; a leading dot starts none. */
+function parts(name: string): readonly [stem: string, extension: string] {
+  const dot = name.lastIndexOf('.')
+  return dot <= name.lastIndexOf('/') + 1 ? [name, ''] : [name.slice(0, dot), name.slice(dot)]
+}
+
+export function versionName(name: string, at: string): string {
+  const [stem, extension] = parts(name)
+  return `${stem}-${at.slice(0, 19).replaceAll('-', '').replaceAll(':', '')}Z${extension}`
+}
+
+const namedIn = (input: JsonObject, allowed: readonly string[], op: string): string | null => {
+  const unknown = Object.keys(input).filter(key => !allowed.includes(key))
+  if (unknown.length > 0) return `${op} has no field ${unknown.join(', ')}`
+  return typeof input['name'] === 'string' ? null : `${op} needs name`
+}
+
+function keepAt(root: string, name: string, at: string, text: string): Bound {
+  const placed = bindDirectoryPath(root, versionName(name, at))
+  if (!placed.ok) return refuse(REFUSED[placed.reason])
+  const digest = createHash('sha256')
+    .update(JSON.stringify([placed.path, text]))
+    .digest('hex')
+  return {
+    ok: true,
+    arguments: { path: placed.path, text, mode: 'create', parents: true },
+    request: `keep:${digest}`,
+  }
+}
+
+const TOO_LONG =
+  'the file is longer than one read gives, so it cannot be kept whole from here; read it in parts and keep with text'
+
+type Keeping = Readonly<{ name: string; when: string; text?: string; from?: OperationSource }>
+
+const whenOf = (at: Json | undefined, now: () => string): string | null => {
+  if (at === undefined) return now()
+  return typeof at === 'string' && INSTANT.test(at) ? at : null
+}
+
+function contentOf(text?: Json, from?: Json): Pick<Keeping, 'text' | 'from'> | string {
+  if (text !== undefined && from !== undefined) return 'keep takes text or from, not both'
+  if (typeof text === 'string') return { text }
+  if (text !== undefined) return 'text is text'
+  if (from === undefined) return 'keep needs text, or from: a file of another member of this DRB'
+  const source = isObject(from) ? from : {}
+  const { member, path } = source
+  if (typeof member !== 'string' || typeof path !== 'string' || Object.keys(source).length !== 2)
+    return 'from is {member, path}: a member of this DRB and a file under it'
+  return { from: { member, operation: 'read', input: { path } } }
+}
+
+/** What a keep asks for, or why it is not one. */
+function keepingOf(now: () => string, input: Json): Keeping | string {
+  if (!isObject(input)) return 'the input is an object of named fields'
+  const wrong = namedIn(input, ['name', 'text', 'from', 'at'], 'keep')
+  if (wrong !== null) return wrong
+  const { name, text, from, at } = input as { name: string; text?: Json; from?: Json; at?: Json }
+  const when = whenOf(at, now)
+  if (when === null) return 'at is an instant, as 2026-12-02T09:00:00.000Z'
+  const content = contentOf(text, from)
+  return typeof content === 'string' ? content : { name, when, ...content }
+}
+
+function bindKeep(root: string, now: () => string, input: Json, given?: Json): Bound {
+  const keeping = keepingOf(now, input)
+  if (typeof keeping === 'string') return refuse(keeping)
+  const { name, when, text } = keeping
+  if (text !== undefined) return keepAt(root, name, when, text)
+  const placed = keepAt(root, name, when, '')
+  if (!placed.ok) return placed
+  if (given === undefined) return refuse('the file from is taken of has not been read')
+  const read = isObject(given) ? given : {}
+  if (typeof read['text'] !== 'string') return refuse('the member read gave no text')
+  return read['eof'] === true ? keepAt(root, name, when, read['text']) : refuse(TOO_LONG)
+}
+
+/** The read a keep with `from` waits on; null when the keep needs none or would be refused as it is. */
+function sourceOfKeep(root: string, now: () => string, input: Json): OperationSource | null {
+  const keeping = keepingOf(now, input)
+  if (typeof keeping === 'string' || keeping.from === undefined) return null
+  return keepAt(root, keeping.name, keeping.when, '').ok ? keeping.from : null
+}
+
+function bindVersions(root: string, input: Json): Bound {
+  if (!isObject(input)) return refuse('the input is an object of named fields')
+  const wrong = namedIn(input, ['name', 'offset', 'limit'], 'versions')
+  if (wrong !== null) return refuse(wrong)
+  const { name, ...page } = input as { name: string } & JsonObject
+  const placed = bindDirectoryPath(root, name)
+  if (!placed.ok) return refuse(REFUSED[placed.reason])
+  const [stem] = parts(placed.path)
+  const slash = stem.lastIndexOf('/')
+  const pattern = `${stem.slice(slash + 1)}-`
+  return { ok: true, arguments: { ...page, path: stem.slice(0, slash), pattern, match: 'name' } }
+}
+
+const versioning = (root: string, now: () => string): readonly OperationSpec[] => [
+  {
+    name: 'keep',
+    summary:
+      'Keep one version: a new file named by name with the time before its extension; nothing kept is replaced. Give text, or from {member, path} to take a file of another member of this DRB.',
+    parameters: {
+      type: 'object',
+      properties: {
+        name: nameField,
+        text,
+        from: {
+          type: 'object',
+          properties: { member: text, path: text },
+          required: ['member', 'path'],
+          additionalProperties: false,
+        },
+        at: { type: 'string', description: 'The instant this version is of. Left out: now.' },
+      },
+      required: ['name'],
+      additionalProperties: false,
+    },
+    target: { tool: 'Files', command: 'write' },
+    bind: (input, _scope, given) => bindKeep(root, now, input, given),
+    source: input => sourceOfKeep(root, now, input),
+    effect: 'internal',
+  },
+  {
+    name: 'versions',
+    summary:
+      'List the versions kept under a name: the files named by it with a time, in its directory; next_offset and truncated tell when more is left.',
+    parameters: {
+      type: 'object',
+      properties: { name: nameField, offset: count, limit: positive },
+      required: ['name'],
+      additionalProperties: false,
+    },
+    target: { tool: 'Files', command: 'find' },
+    bind: input => bindVersions(root, input),
+    effect: 'internal',
+  },
+]
+
+export type FileOptions = Readonly<{ keeps: boolean; now(): string }>
+
+/** The operations of one workspace member, each handed to the file tool with paths bound under `root`. A member that only keeps has none that creates or changes a file in place. */
+export function fileOperations(root: string, options: FileOptions): readonly OperationSpec[] {
+  const shapes = SHAPES.filter(shape => !(options.keeps && shape.changes === true))
+  const plain = shapes.map<OperationSpec>(shape => ({
     name: shape.name,
     summary: shape.summary,
     parameters: {
@@ -127,4 +281,5 @@ export function fileOperations(root: string): readonly OperationSpec[] {
     effect: 'internal',
     ...(shape.conditions === undefined ? {} : { conditions: shape.conditions }),
   }))
+  return [...plain, ...versioning(root, options.now)]
 }

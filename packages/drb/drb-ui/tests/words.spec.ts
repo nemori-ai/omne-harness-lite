@@ -89,3 +89,22 @@ it('says a session began or stopped using it as what DRB saw when the system mar
     '你让会话「写海报」 不再用它',
   ])
 })
+
+it('says keeping a version and listing the versions by what they are, as the other operations of a member', () => {
+  const said = (operation: string) =>
+    entryText(
+      {
+        seq: 1,
+        at: '2026-12-02T00:00:00.000Z',
+        by: { kind: 'person', principal: 'p' },
+        what: { kind: 'operation', member: ['m2'], operation, request: null, intent: 'x' },
+      } as never,
+      sessionById,
+      () => '「成品库」',
+    )
+  expect([said('keep'), said('versions'), said('read')]).toEqual([
+    '你经成员「成品库」发起了存一版',
+    '你经成员「成品库」发起了列出各版',
+    '你经成员「成品库」发起了读文件',
+  ])
+})

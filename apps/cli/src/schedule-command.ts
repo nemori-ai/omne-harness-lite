@@ -88,6 +88,27 @@ const rework = (kind: 'revise' | 'replace') =>
       : { kind, definition, reason: text(read.values, '--reason') }
   })
 
+/** The owner's word on the archive of a schedule an agent made; `--withdraw` takes it back. Recalled by the id it was sent with. */
+const confirmArchive: Spec = {
+  options: ['--schedule', '--revision', '--action-id'],
+  required: ['--schedule', '--revision'],
+  switches: ['--withdraw', QUERY],
+  send(read, { tenant, newId, messageId }) {
+    const revision = countOf(read.values.get('--revision'))
+    if (revision === undefined) return 'revision'
+    const queried = read.values.has(QUERY)
+    if (queried && !read.values.has('--action-id')) return 'action-id'
+    const body = {
+      tenant,
+      actionId: read.values.get('--action-id') ?? newId(),
+      schedule: text(read.values, '--schedule'),
+      revision,
+      confirm: !read.values.has('--withdraw'),
+    }
+    return call(queried ? 'query-confirm-archive' : 'confirm-archive', body, messageId)
+  },
+}
+
 const SPECS: Readonly<Record<string, Spec>> = {
   list: {
     options: ['--state'],
@@ -249,6 +270,7 @@ const SPECS: Readonly<Record<string, Spec>> = {
   resume: control('resume'),
   stop: control('stop'),
   discard: control('discard'),
+  'confirm-archive': confirmArchive,
 }
 
 function fileReader(values: Option) {

@@ -7,7 +7,7 @@ import type { ClientOf } from '@omne-harness/sdk/core'
 import type { PointItem } from '@omne-harness/shell-contract'
 import { serveProtocol } from '@omne-harness/shell-contract/testing'
 import { parseInstant, type Instant } from '@omne-harness/utc-instant'
-import { createScheduleUiModule, scheduleJobTarget } from '../src/cordis.ts'
+import { createScheduleUiModule, scheduleJobTarget, scheduleTarget } from '../src/cordis.ts'
 import { openerOf, provenanceText, sessionOf } from '../src/model/job-session.ts'
 import type { JobDetail } from '../src/model/jobs.ts'
 import { stubAnimation } from './fixtures/dom-stubs.ts'
@@ -138,6 +138,33 @@ async function jumped(job: object, handed: 'both' | 'neither' = 'both') {
   await answer(read, { outcome: 'succeeded', body: job })
   return world
 }
+
+it('S0 a jump that names a schedule opens the page on that schedule: its record is read by the id the jump gave, with no Job read', async () => {
+  const world = await assembled()
+  expect(scheduleTarget('sch_9')).toEqual({ page: 'schedules', subject: 'schedule:sch_9' })
+  world.page(scheduleTarget('sch_9').subject)
+  const read = await world.fake.next('read-schedule')
+  expect(read.body).toEqual({ tenant: readTenantText(TENANT), schedule: 'sch_9' })
+  await answer(read, {
+    outcome: 'succeeded',
+    body: {
+      schedule: 'sch_9',
+      label: '每日回信',
+      control: 'exhausted',
+      standing: 'ready',
+      author: { kind: 'agent', session: 's-9' },
+      next: null,
+      revision: 4,
+      createdAt: JOB.acceptedAt,
+      definition: {},
+      archive: { state: 'awaiting', target: 'drb_1:成品库.keep:daily.md' },
+    },
+  })
+  expect(screen.getByRole('heading', { name: '每日回信' })).toBeTruthy()
+  expect(document.querySelector('.list-reading-toolbar-name')?.textContent).toBe('每日回信')
+  expect(screen.getByRole('button', { name: '确认归档' })).toBeTruthy()
+  expect(world.fake.calls.filter(call => call.operation === 'read-job')).toEqual([])
+})
 
 it('S1 a jump that names a Job opens the page on that Job, and 回到日程 goes back to the list', async () => {
   const { fake } = await jumped(JOB)

@@ -73,6 +73,11 @@ export function unplannedText(control: ScheduleCard['control']): string | undefi
   return `${CONTROL_WORDS[control]}，不会再到点。`
 }
 
+export function archivePlace(target: string): string {
+  const [, member, name] = /^[^:]+:(.+)\.[^.:]+:([^:]+)$/u.exec(target) ?? []
+  return member === undefined || name === undefined ? target : `「${member}」的 ${name}`
+}
+
 /** What a schedule says of itself when it is not the normal one, in effect and able to run on time: the word its
  * row and its record both write, and the tone the record gives it. */
 export type StateNote = Readonly<{

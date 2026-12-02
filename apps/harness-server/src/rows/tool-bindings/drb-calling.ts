@@ -11,8 +11,6 @@ import {
   type ProgramCallFailureKind,
 } from '@omne-harness/tool-contract'
 
-/** One `DRB do` makes one call, so it always stands at the first position. */
-const ORDINAL = 0
 const ARGUMENT_LIMITS = {
   maxBytes: 262_144,
   maxDepth: 16,
@@ -35,10 +33,12 @@ export function callOutcomeOf(
   child: string | null,
   target?: Readonly<{ tool: string; command: string }>,
 ): CallOutcome {
-  if (answer.kind === 'value')
+  if (answer.kind === 'value') {
+    const value = plain(answer.value)
     return child === null
       ? { kind: 'unknown', call: null }
-      : { kind: 'called', call: child, result: plain(answer.value) }
+      : { kind: 'called', call: child, result: value, ...(value === null ? {} : { value }) }
+  }
   const { kind, effect, message } = answer.failure
   if (kind === 'failed' && effect !== 'unknown' && child !== null)
     return { kind: 'called', call: child, result: { failed: message } }
@@ -55,19 +55,23 @@ export type ChildReads = Pick<ToolInvocationQueries<unknown, never>, 'lookup' | 
 type Lookup = Awaited<ReturnType<ChildReads['lookup']>>
 type Page = Awaited<ReturnType<ChildReads['readResult']>>
 
-export type ResultText = Readonly<{ texts: readonly string[]; whole: boolean }>
+export type ResultText = Readonly<{ texts: readonly string[]; whole: boolean; data?: Json }>
 
 /** The text of a result read to its last page. Null when its first page cannot be read; `whole` is false when a later one cannot. */
 export async function resultTextOf(
   read: (after: string | null) => Promise<Page>,
 ): Promise<ResultText | null> {
   const texts: string[] = []
+  let given: Readonly<{ data?: Json }> = {}
   for (let after: string | null = null; ;) {
     const page: Page | null = await read(after).catch(() => null)
-    if (page === null || 'failure' in page) return after === null ? null : { texts, whole: false }
+    if (page === null || 'failure' in page)
+      return after === null ? null : { texts, whole: false, ...given }
     for (const block of page.ok.value.content)
       if ((block as { kind?: string }).kind === 'text') texts.push((block as { text: string }).text)
-    if (typeof page.ok.next !== 'string') return { texts, whole: true }
+    const { data } = page.ok.value
+    if (after === null && data?.kind === 'json') given = { data: plain(data.value) }
+    if (typeof page.ok.next !== 'string') return { texts, whole: true, ...given }
     after = page.ok.next
   }
 }
@@ -90,7 +94,13 @@ export function settledOutcomeOf(
     }
   }
   const text = read.texts.join('\n')
-  return { kind: 'called', call: child, result: read.whole ? { text } : { text, truncated: true } }
+  const result = read.whole ? { text } : { text, truncated: true }
+  return {
+    kind: 'called',
+    call: child,
+    result,
+    ...(read.data === undefined ? {} : { value: read.data }),
+  }
 }
 
 /** The calls a `DRB do` makes through the program calls bound to its own scope; settled before the scope ends when one was made. */
@@ -102,11 +112,12 @@ export function drbCallingOf(
   const { tenant } = access
   const tools = programToolsOf(scope.context)
   if (tools === undefined) return { calling: undefined, settle: async () => undefined }
-  let used = false
-  const childOf = async () => {
+  // One `DRB do` makes one call, or two when its operation first needs another: each stands at the next position.
+  let made = 0
+  const childOf = async (ordinal: number) => {
     const table = await tools.table().catch(() => undefined)
     if (table === undefined || 'failure' in table) return null
-    const position = table.ok.positions.find(each => each.ordinal === ORDINAL)
+    const position = table.ok.positions.find(each => each.ordinal === ordinal)
     if (position === undefined) return null
     const { child: call, admission } = position
     const reference = encodeToolInvocationRef({ tenant, call, admission })
@@ -133,12 +144,13 @@ export function drbCallingOf(
   const calling: Calling = async (target, args) => {
     const tree = readJsonText(JSON.stringify(args), ARGUMENT_LIMITS)
     if (tree.kind !== 'ok') return { kind: 'refused', reason: 'the arguments are not bounded JSON' }
-    used = true
+    const ordinal = made
+    made += 1
     const entry = `${target.tool}.${target.command}`
     const answer = await tools
-      .call({ ordinal: ORDINAL, entry, arguments: tree.value })
+      .call({ ordinal, entry, arguments: tree.value })
       .catch(() => undefined)
-    const child = await childOf()
+    const child = await childOf(ordinal)
     const outcome: CallOutcome =
       answer === undefined ? { kind: 'unknown', call: child } : callOutcomeOf(answer, child, target)
     if (outcome.kind !== 'unknown' || child === null) return outcome
@@ -147,7 +159,7 @@ export function drbCallingOf(
   return {
     calling,
     async settle() {
-      if (used) await tools.settle().catch(() => undefined)
+      if (made > 0) await tools.settle().catch(() => undefined)
     },
   }
 }

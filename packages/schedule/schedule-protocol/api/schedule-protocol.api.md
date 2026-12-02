@@ -81,6 +81,15 @@ export declare const scheduleProtocol: {
         readonly 'read-schedule': {
             readonly outcomes: {
                 readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly archive?: {
+                        readonly state: "awaiting";
+                        readonly target: string;
+                    } | {
+                        readonly at: import("@omne-harness/utc-instant").Instant;
+                        readonly by: string;
+                        readonly state: "confirmed";
+                        readonly target: string;
+                    };
                     readonly author: {
                         readonly kind: "human";
                     } | {
@@ -236,6 +245,15 @@ export declare const scheduleProtocol: {
         readonly 'create-schedule': {
             readonly outcomes: {
                 readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly archive?: {
+                        readonly state: "awaiting";
+                        readonly target: string;
+                    } | {
+                        readonly at: import("@omne-harness/utc-instant").Instant;
+                        readonly by: string;
+                        readonly state: "confirmed";
+                        readonly target: string;
+                    };
                     readonly author: {
                         readonly kind: "human";
                     } | {
@@ -302,6 +320,15 @@ export declare const scheduleProtocol: {
         readonly 'query-create-schedule': {
             readonly outcomes: {
                 readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly archive?: {
+                        readonly state: "awaiting";
+                        readonly target: string;
+                    } | {
+                        readonly at: import("@omne-harness/utc-instant").Instant;
+                        readonly by: string;
+                        readonly state: "confirmed";
+                        readonly target: string;
+                    };
                     readonly author: {
                         readonly kind: "human";
                     } | {
@@ -357,6 +384,15 @@ export declare const scheduleProtocol: {
         readonly 'manage-schedule': {
             readonly outcomes: {
                 readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly archive?: {
+                        readonly state: "awaiting";
+                        readonly target: string;
+                    } | {
+                        readonly at: import("@omne-harness/utc-instant").Instant;
+                        readonly by: string;
+                        readonly state: "confirmed";
+                        readonly target: string;
+                    };
                     readonly author: {
                         readonly kind: "human";
                     } | {
@@ -437,6 +473,15 @@ export declare const scheduleProtocol: {
         readonly 'query-manage-schedule': {
             readonly outcomes: {
                 readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly archive?: {
+                        readonly state: "awaiting";
+                        readonly target: string;
+                    } | {
+                        readonly at: import("@omne-harness/utc-instant").Instant;
+                        readonly by: string;
+                        readonly state: "confirmed";
+                        readonly target: string;
+                    };
                     readonly author: {
                         readonly kind: "human";
                     } | {
@@ -498,6 +543,145 @@ export declare const scheduleProtocol: {
                     readonly reason: string | null;
                 };
                 readonly actionId: string;
+                readonly revision: number;
+                readonly schedule: string;
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+            }>;
+        };
+        readonly 'confirm-archive': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly archive?: {
+                        readonly state: "awaiting";
+                        readonly target: string;
+                    } | {
+                        readonly at: import("@omne-harness/utc-instant").Instant;
+                        readonly by: string;
+                        readonly state: "confirmed";
+                        readonly target: string;
+                    };
+                    readonly author: {
+                        readonly kind: "human";
+                    } | {
+                        readonly kind: "agent";
+                        readonly session: string;
+                    } | {
+                        readonly kind: "system";
+                    };
+                    readonly control: "active" | "discarded" | "draft" | "exhausted" | "paused" | "stopped" | "superseded";
+                    readonly createdAt: import("@omne-harness/utc-instant").Instant;
+                    readonly definition: import("@omne-harness/json-text").JsonValue;
+                    readonly label: string | null;
+                    readonly next: {
+                        readonly at: import("@omne-harness/utc-instant").Instant;
+                        readonly calendar: string | null;
+                        readonly calendarTitle?: string;
+                        readonly dueAt?: import("@omne-harness/utc-instant").Instant;
+                        readonly local: string;
+                        readonly version: string | null;
+                    } | null;
+                    readonly reasons?: readonly string[];
+                    readonly revision: number;
+                    readonly schedule: string;
+                    readonly standing: "blocked" | "ready" | "terminallyInvalidated";
+                    readonly subscription?: {
+                        readonly feature: string;
+                        readonly featureVersion: number;
+                        readonly parameters: {
+                            readonly kind: 'object';
+                            readonly entries: readonly import("@omne-harness/json-text").JsonEntry[];
+                        };
+                        readonly policyVersion: string;
+                        readonly staggerOffsetMs: number;
+                    };
+                }>;
+                readonly invalid: import("@omne-harness/public-contract").Codec<{
+                    readonly code: string;
+                    readonly reason?: string;
+                }>;
+                readonly conflict: import("@omne-harness/public-contract").Codec<{
+                    readonly code: string;
+                }>;
+                readonly 'not-visible': import("@omne-harness/public-contract").Codec<{}>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+                readonly unknown: true;
+            };
+            readonly identity: 'login';
+            readonly effect: 'commit';
+            readonly limit: 'small';
+            readonly countsAsAccess: true;
+            readonly since: 7;
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly actionId: string;
+                readonly confirm: boolean;
+                readonly revision: number;
+                readonly schedule: string;
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+            }>;
+        };
+        readonly 'query-confirm-archive': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly archive?: {
+                        readonly state: "awaiting";
+                        readonly target: string;
+                    } | {
+                        readonly at: import("@omne-harness/utc-instant").Instant;
+                        readonly by: string;
+                        readonly state: "confirmed";
+                        readonly target: string;
+                    };
+                    readonly author: {
+                        readonly kind: "human";
+                    } | {
+                        readonly kind: "agent";
+                        readonly session: string;
+                    } | {
+                        readonly kind: "system";
+                    };
+                    readonly control: "active" | "discarded" | "draft" | "exhausted" | "paused" | "stopped" | "superseded";
+                    readonly createdAt: import("@omne-harness/utc-instant").Instant;
+                    readonly definition: import("@omne-harness/json-text").JsonValue;
+                    readonly label: string | null;
+                    readonly next: {
+                        readonly at: import("@omne-harness/utc-instant").Instant;
+                        readonly calendar: string | null;
+                        readonly calendarTitle?: string;
+                        readonly dueAt?: import("@omne-harness/utc-instant").Instant;
+                        readonly local: string;
+                        readonly version: string | null;
+                    } | null;
+                    readonly reasons?: readonly string[];
+                    readonly revision: number;
+                    readonly schedule: string;
+                    readonly standing: "blocked" | "ready" | "terminallyInvalidated";
+                    readonly subscription?: {
+                        readonly feature: string;
+                        readonly featureVersion: number;
+                        readonly parameters: {
+                            readonly kind: 'object';
+                            readonly entries: readonly import("@omne-harness/json-text").JsonEntry[];
+                        };
+                        readonly policyVersion: string;
+                        readonly staggerOffsetMs: number;
+                    };
+                }>;
+                readonly 'not-committed': import("@omne-harness/public-contract").Codec<{}>;
+                readonly 'not-visible': import("@omne-harness/public-contract").Codec<{}>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+            };
+            readonly identity: 'login';
+            readonly effect: 'read';
+            readonly limit: 'small';
+            readonly countsAsAccess: true;
+            readonly since: 7;
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly actionId: string;
+                readonly confirm: boolean;
                 readonly revision: number;
                 readonly schedule: string;
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;
@@ -1096,6 +1280,15 @@ export declare const scheduleProtocol: {
         readonly 'subscribe-feature': {
             readonly outcomes: {
                 readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly archive?: {
+                        readonly state: "awaiting";
+                        readonly target: string;
+                    } | {
+                        readonly at: import("@omne-harness/utc-instant").Instant;
+                        readonly by: string;
+                        readonly state: "confirmed";
+                        readonly target: string;
+                    };
                     readonly author: {
                         readonly kind: "human";
                     } | {
@@ -1165,6 +1358,15 @@ export declare const scheduleProtocol: {
         readonly 'change-subscription': {
             readonly outcomes: {
                 readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly archive?: {
+                        readonly state: "awaiting";
+                        readonly target: string;
+                    } | {
+                        readonly at: import("@omne-harness/utc-instant").Instant;
+                        readonly by: string;
+                        readonly state: "confirmed";
+                        readonly target: string;
+                    };
                     readonly author: {
                         readonly kind: "human";
                     } | {

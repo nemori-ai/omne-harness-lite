@@ -359,7 +359,7 @@ describe('doing something through a DRB', () => {
     const w = await setup()
     w.ports.answerCalls(async (_call, id, accepted) => {
       await accepted?.(id)
-      return { kind: 'unknown', call: id }
+      return { kind: 'unknown', call: null }
     })
     expect(await w.run('drafts.send', { path: 'a' }, 'k1')).toEqual({ kind: 'unknown' })
     w.ports.answerCalls(async (_call, id, accepted) => {

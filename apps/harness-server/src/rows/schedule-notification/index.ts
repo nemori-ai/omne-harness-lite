@@ -3,8 +3,14 @@ import {
   notificationSendingKey,
   notificationSourcesKey,
 } from '@omne-harness/notification-cordis-contract/cordis'
-import { scheduleCarriersKey } from '@omne-harness/schedule-cordis-contract/cordis'
+import { runtimeContextTenantBlocksKey } from '@omne-harness/runtime-context-cordis-contract/cordis'
+import type { ScheduleQueries } from '@omne-harness/schedule-contract'
+import {
+  scheduleCarriersKey,
+  scheduleQueriesKey,
+} from '@omne-harness/schedule-cordis-contract/cordis'
 import { defineRow } from '../../row.ts'
+import { archiveAwaitingContribution } from './archive-standing.ts'
 import { createReturnCarrier } from './returns.ts'
 import { createScheduleNoticeSink } from './sink.ts'
 import { SCHEDULE_SOURCES } from './sources.ts'
@@ -27,6 +33,11 @@ export const scheduleNotificationRow = defineRow({
         { kind: 'return', ref: null },
         createReturnCarrier(() => child[notificationSendingKey]),
       )
+    })
+    // 归档等确认 is bound only while Notification is there to read it.
+    ctx.inject([notificationSourcesKey, runtimeContextTenantBlocksKey], child => {
+      const queries = () => child.get(scheduleQueriesKey, false) as ScheduleQueries | undefined
+      child[runtimeContextTenantBlocksKey].register(archiveAwaitingContribution(queries))
     })
     return { stop: async () => ({ kind: 'settled' as const }) }
   },

@@ -572,6 +572,8 @@ system
           notification-ui#1  [effective]
         schedule.activation
           schedule-ui#1  [effective]
+        schedule.archive
+          schedule-ui#1  [effective]
         schedule.edit
           schedule-ui#1  [effective]
         schedule.feature

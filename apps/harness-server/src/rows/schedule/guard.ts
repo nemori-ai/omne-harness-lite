@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import {
   scheduleManagementGuardsFact,
+  scheduleManagementRequirementFacts,
   scheduleManagementSqlMaterials,
   type ScheduleDispatchRequirement,
   type ScheduleManagementSqlGuards,
@@ -34,7 +35,7 @@ export const scheduleGuards: ScheduleManagementSqlGuards = {
   participant: SCHEDULE_GUARD.participant,
   command: requirement => ({
     participant: SCHEDULE_GUARD.participant,
-    facts: { requirement: JSON.parse(JSON.stringify(requirement)) },
+    facts: { requirement: scheduleManagementRequirementFacts(requirement) },
   }),
 }
 

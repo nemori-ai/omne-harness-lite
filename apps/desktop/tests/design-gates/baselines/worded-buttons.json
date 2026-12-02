@@ -103,6 +103,9 @@
     "packages/schedule/schedule-ui/src/view/schedule-detail.tsx | {named}": {
       "name": 1
     },
+    "packages/schedule/schedule-ui/src/view/schedule-detail.tsx | 确认归档": {
+      "commit": 1
+    },
     "packages/schedule/schedule-ui/src/view/schedule-form.tsx | 新建/保存": {
       "commit": 1
     },

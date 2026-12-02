@@ -2,9 +2,8 @@ import type { Context } from '@deepseek-ai/cordis'
 import { z } from 'zod'
 import type { DrbServices } from '@omne-harness/drb-contract'
 import { drbKey, drbPortsKey, type DrbPortsService } from '@omne-harness/drb-cordis-contract/cordis'
-import type { TenantId } from '@omne-harness/legal-identity'
 import { scheduleCarriersKey } from '@omne-harness/schedule-cordis-contract/cordis'
-import type { SessionDirectory, SessionId } from '@omne-harness/session-contract'
+import type { SessionDirectory } from '@omne-harness/session-contract'
 import {
   sessionInputSourcesKey,
   sessionKey,
@@ -22,8 +21,8 @@ import { coordinatorPrincipalsOf } from '../session-adapters/coordinator.ts'
 import { sessionConsumers, workFactsOf, type ConsumerReads } from './consumers.ts'
 import { drbHandoffSource, drbHandoffs } from './handoffs.ts'
 import { DRB_ARCHIVE, drbArchiveCarrier } from './archive.ts'
-import { archiveAuthorOf, type SessionLife } from './archive-author.ts'
-import { jobContentOf } from './archive-content.ts'
+import { archiveAuthorOf } from './archive-author.ts'
+import { jobContentOf, scheduleViewOf } from './archive-content.ts'
 import {
   createPersonArrivals,
   createPersonCalls,
@@ -70,29 +69,6 @@ function consumerReads(ctx: Context, system: unknown): ConsumerReads {
   }
 }
 
-/** Whether a session can still act: its work read as the session itself, archived and frozen cannot. */
-async function sessionLifeOf(
-  ctx: Context,
-  tenant: TenantId,
-  session: SessionId,
-): Promise<SessionLife> {
-  const unavailable = (reason: string): SessionLife => ({ kind: 'unavailable', reason })
-  if (ctx.get(sessionWorkPrincipalsKey, false) === undefined)
-    return unavailable('sessions cannot be read now')
-  const issued = await coordinatorPrincipalsOf(ctx)({ tenant, session }).catch(() => undefined)
-  if (issued === undefined || ('failure' in issued && issued.failure.kind === 'unavailable'))
-    return unavailable('the session of the agent cannot be read now')
-  const gone = `the session ${session} of the agent that made the schedule`
-  if ('failure' in issued) return { kind: 'blocked', reason: `${gone} is ${issued.failure.kind}` }
-  const work = await sessionWorkReaderOf(ctx)({ principal: issued.ok, tenant, session })
-  if (work === undefined) return unavailable('the session of the agent cannot be read now')
-  if ('failure' in work) return { kind: 'blocked', reason: `${gone} is ${work.failure.kind}` }
-  const { lifecycle } = work.ok
-  return lifecycle === 'archived' || lifecycle === 'frozen'
-    ? { kind: 'blocked', reason: `${gone} is ${lifecycle}` }
-    : { kind: 'open' }
-}
-
 /** The side of sessions that knows DRB: it attaches DRB's consumers port while DRB's ports are there.
  * The DRB targets that session access and the step use read DRB at each call (`targets.ts`). */
 export const drbSessionRow = defineRow({
@@ -128,7 +104,7 @@ export const drbSessionRow = defineRow({
       authorOf: archiveAuthorOf({
         personCalls: tenant => holder.personCalls(tenant),
         calls: createTenantCalls(personPorts),
-        sessionLife: (tenant, session) => sessionLifeOf(ctx, tenant, session),
+        scheduleOf: (owner, schedule) => scheduleViewOf(ctx, owner, schedule),
       }),
       contentOf: delivery => jobContentOf(ctx, delivery),
     })

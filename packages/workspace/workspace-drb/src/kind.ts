@@ -27,16 +27,22 @@ export type FileReach = Readonly<{
 
 /** What the workspace kind asks of the workspace domain. Each is asked in the asker's name, now. */
 export type WorkspaceMemberPorts = Readonly<{
-  /** The attachment verification of one instance for this asker. It writes nothing. */
   verify(
     asker: Asker,
     at: Readonly<{ workspace: string; instance: InstanceId }>,
   ): Promise<Verification>
   /** How far the asker's file requests reach when a session works at `root`, a directory under the instance's `instance`. */
   reach(asker: Asker, root: string, instance: string): Promise<Read<FileReach>>
+  /** The instant a version kept now is of. */
+  now(): string
 }>
 
-type Target = Readonly<{ workspace: string; instance: InstanceId; directory: string | null }>
+type Target = Readonly<{
+  workspace: string
+  instance: InstanceId
+  directory: string | null
+  keeps: boolean
+}>
 
 type Look =
   | Readonly<{ state: 'ready'; target: Target; root: string; instance: string }>
@@ -46,19 +52,20 @@ type Look =
 
 const NOT_FOUND = 'no such workspace instance, or you may not see it'
 const WRITTEN =
-  'a workspace instance, or one directory under it: identity is the workspace id, scope names the instance and may name a directory relative to its root: {"kind":"workspace","identity":"wsp_…","scope":{"instance":"wsi_…","directory":"drafts"}}'
+  'a workspace instance, or one directory under it: identity is the workspace id, scope names the instance and may name a directory relative to its root; keeps: true makes it a member that only keeps versions (nothing in it is created or changed any other way): {"kind":"workspace","identity":"wsp_…","scope":{"instance":"wsi_…","directory":"drafts"}}'
 
-/** The scope is `{ instance, directory? }`: anything else names no member. */
+/** The scope is `{ instance, directory?, keeps? }`, `keeps` only as true: anything else names no member. */
 function targetOf(ref: ResourceRef): Target | null {
   const scope = ref.scope
   if (typeof scope !== 'object' || scope === null || Array.isArray(scope)) return null
-  const { instance, directory, ...rest } = scope as Readonly<Record<string, Json>>
-  if (Object.keys(rest).length > 0) return null
+  const { instance, directory, keeps, ...rest } = scope as Readonly<Record<string, Json>>
+  if (Object.keys(rest).length > 0 || (keeps !== undefined && keeps !== true)) return null
   const id = instanceId(instance)
   if (id === null) return null
-  if (directory === undefined) return { workspace: ref.identity, instance: id, directory: null }
+  const head = { workspace: ref.identity, instance: id, keeps: keeps === true }
+  if (directory === undefined) return { ...head, directory: null }
   if (typeof directory !== 'string' || !bindDirectoryPath('.', directory).ok) return null
-  return { workspace: ref.identity, instance: id, directory }
+  return { ...head, directory }
 }
 
 function rootOf(verified: string, directory: string | null): string {
@@ -138,6 +145,7 @@ function usable(look: Look): Extract<Look, { state: 'ready' }> | string {
 
 /** The DRB resource kind `workspace`: an instance of a workspace, or a directory under it. */
 export function createWorkspaceKind(ports: WorkspaceMemberPorts): ResourceKind {
+  const optionsOf = (target: Target) => ({ keeps: target.keeps, now: () => ports.now() })
   return {
     title: '工作区的目录',
     reference: WRITTEN,
@@ -147,7 +155,7 @@ export function createWorkspaceKind(ports: WorkspaceMemberPorts): ResourceKind {
       const look = usable(await lookAt(ports, ref, asker))
       return typeof look === 'string'
         ? { state: 'unsupported', reason: look }
-        : { state: 'supported', value: fileOperations(look.root) }
+        : { state: 'supported', value: fileOperations(look.root, optionsOf(look.target)) }
     },
     changes: async () => ({
       state: 'query-only',

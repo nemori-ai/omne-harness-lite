@@ -138,6 +138,8 @@ const OPERATION_WORDS: Readonly<Record<string, string>> = {
   read: '读文件',
   create: '新建文件',
   replace: '改写文件',
+  keep: '存一版',
+  versions: '列出各版',
   show: '查看情况',
   impact: '查看改动的影响',
   publish: '发布新版本',

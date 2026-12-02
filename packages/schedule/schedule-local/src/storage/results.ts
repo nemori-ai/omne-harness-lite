@@ -18,12 +18,12 @@ import {
   commandMatches,
   domainError,
   equal,
-  json,
   receiptOf,
   sqlIdentity,
 } from './encoding.ts'
 import {
   scheduleManagementGuardRequirement,
+  scheduleManagementRequirementFacts,
   type ScheduleManagementGuardRequirement,
   type ScheduleManagementSqlGuards,
 } from './guards.ts'
@@ -51,7 +51,10 @@ export function managementCommands(
 ): readonly FactCommandV2[] {
   return [
     guards.command(requirement),
-    { participant: PARTICIPANT, facts: { requirement: json(requirement) } },
+    {
+      participant: PARTICIPANT,
+      facts: { requirement: scheduleManagementRequirementFacts(requirement) },
+    },
   ]
 }
 export function unknownView(
