@@ -33,15 +33,21 @@ const NEW_SESSION = ['agentDefinitionRef', 'modes', 'workspace'] as const
 const record = (value: unknown): Json | null =>
   typeof value === 'object' && value !== null ? (value as Json) : null
 
+function placedRef(at: string, ref: unknown, defaults: ScheduleSessionDefaults): unknown {
+  if (ref !== CURRENT) return ref
+  return (
+    defaults.current ?? {
+      kind: 'refused',
+      reason: `${at}: ${CURRENT} names the session of the caller, and this caller is in none`,
+    }
+  )
+}
+const isStop = (value: unknown): value is Stop => record(value)?.['kind'] === 'refused'
+
 function sessionOf(session: Json, defaults: ScheduleSessionDefaults): Json | Stop {
   if (session['mode'] === 'existing') {
-    if (session['sessionRef'] !== CURRENT) return session
-    return defaults.current === null
-      ? {
-          kind: 'refused',
-          reason: `session.sessionRef: ${CURRENT} names the session of the caller, and this caller is in none`,
-        }
-      : { ...session, sessionRef: defaults.current }
+    const sessionRef = placedRef('session.sessionRef', session['sessionRef'], defaults)
+    return isStop(sessionRef) ? sessionRef : { ...session, sessionRef }
   }
   if (NEW_SESSION.every(name => name in session)) return session
   if (defaults.forNew === null) return { kind: 'basis-unavailable' }
@@ -61,8 +67,16 @@ export function completeAgentWork(work: unknown, defaults: ScheduleSessionDefaul
   const placed = sessionOf(session, defaults)
   if ('kind' in placed && (placed['kind'] === 'refused' || placed['kind'] === 'basis-unavailable'))
     return placed as Stop
+  const back = record(written['returnTo'])
+  const targetRef =
+    back === null ? null : placedRef('returnTo.targetRef', back['targetRef'], defaults)
+  if (isStop(targetRef)) return targetRef
+  const returnTo = back === null ? written['returnTo'] : { ...back, targetRef }
   const rest = { materials: [], returnTo: null, resultPolicy: DEFAULT_AGENT_RESULT_POLICY }
-  return { kind: 'completed', work: { ...rest, ...written, session: placed } }
+  return {
+    kind: 'completed',
+    work: { ...rest, ...written, ...('returnTo' in written ? { returnTo } : {}), session: placed },
+  }
 }
 
 /** A definition with the work its execution carries completed; any other definition as it is. */
