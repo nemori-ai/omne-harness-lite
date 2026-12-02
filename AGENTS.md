@@ -143,19 +143,25 @@ Cordis 提供机制：一棵插件树；依赖齐了才启动，依赖没了就�
 
 ## 做事方式
 
-两句总纲，七个想法，一个立场。正文在同名技能里，记不清就加载。
+一个前提，两句总纲，九个想法，一个立场。正文在同名技能里，记不清就加载。
 
-**少即是多。** 少的是范围与产出，不是验证：差异之外不做，同一个结构只设计一次，能自己做的不转手。管拆、找差异、转手。
+**你不是人。** 人的做法是对人的成本最划算的做法：人读码、建模慢，跑实验时可以去做别的。你正相反：读、盘点、建模、推导快，一次运行让整个回路停下来等，发现得越晚，返工越挤占上下文。所以能读能算的不跑，能一次盘全的不逐个撞。你也有比人更重的短处：自评不可靠，会把猜的说成知道的，规则错了也照做。所以证据要确定，回看要独立，规则要懂原因。
 
-**慢即是快。** 慢的是不可逆的和决定后面很多步的地方，不是所有地方：先定形再写，先对再好，先有证据再说完成，先查再定。管定形、建、证、问。
+前提的展开在技能 `single-session-dev-flow` 的「你不是人」一页；每个想法的技能里另有一节「人会怎样做」。
+
+**少即是多。** 少的是范围与产出，不是验证：差异之外不做，同一个结构只设计一次，一类问题只修一次，能自己做的不转手。管拆、找差异、升维、转手。
+
+**慢即是快。** 慢的是不可逆的和决定后面很多步的地方，不是所有地方：先定形再写，先暴露再推进，先对再好，先有证据再说完成，先查再定。管定形、早暴露、建、证、问。
 
 - **拆。** 先找独立变化的量和各自的拥有者，交叉成表逐格看，同一个结构只设计一次。`think-orthogonal`
 - **找差异。** 先写它应该是什么样，再看它现在是什么样。差异就是全部工作，不多做。`think-ought-vs-is`
+- **升维。** 回到第一性原理：要守的性质、必须做的功、下限、归属。看导数，不只看值：斜率与曲率，这一类以什么速率出现、什么在产生它。在最划算的那一阶动手，往上升要有证据。`think-higher-order`
 - **定形。** 碰到状态与操作先写全化表，翻成领域模型和对象模型，再写代码。`think-model-first`
+- **早暴露。** 先列会让后面白做的假设，每条放到最早、最便宜能推翻它的那一层：推导与模型、类型与静态检查、性质测试、先红的用例、影子运行、真实系统，并且先建。能读能算的不跑；要跑先写预测，一次分开全部候选。`think-expose-early`
 - **建。** 先做对，再专门做好一轮。好不好看结构读数、差分变异和品味核对单。`think-right-then-well`
 - **证。** 每个结论带证据，或者标明是推出来的、猜的。证据要真的检验了它声称检验的东西。`think-evidence`
 - **转手。** 写不下来的上下文用得多的事自己做；决定后面很多步的事放在每一步都看得见的回路里；一块多大由接的一方验得完多少定。`think-closed-loop`
-- **问。** 没说清的地方先分清归谁：事实去试，惯例去查，偏好归人。人不在时两种读法都满足，或选限制更少的一种，收在一处并明说。不猜。`think-unknowns`
+- **问。** 没说清的地方先分清归谁：事实先读、先算，读不出再跑，惯例去查，偏好归人。人不在时两种读法都满足，或选限制更少的一种，收在一处并明说。不猜。`think-unknowns`
 - **对人。** 看到需求不清、不值得做，或一程大过人验得完的量，说一次，带依据和建议。人催进度而约定的验证还没跑完，也说一次：还要多久，卡在哪。人定了就照做。`candid-friend`
 
 <!-- END:pqw-skills-resident-card -->
@@ -181,7 +187,9 @@ pqw 技能里写「从项目接入点取」的地方都读这一节；没填的�
 | 槽位 | omne 的值 |
 | --- | --- |
 | 类型检查与 lint 命令 | `pnpm run typecheck`；`pnpm run lint:rules`；`pnpm run lint:oxlint`；`pnpm run lint:deps` |
-| 改动成员的合入检查 | `pnpm run preflight`，再在每个改动成员目录 `pnpm exec vitest run --mode fast` 与 `--mode slow`，有 `acceptance/` 的再 `pnpm run acceptance`。准入不在切片之间跑，在一程最终的头上只跑一次（见 `omne-card` 的「进轨道」）；没通过就把失败归类后补证，不重排整跑，见 `omne-card` 技能的[准入证据怎样取得](.meta_harness/agents/skills/omne-card/canonical/references/admission-evidence.md) |
+| 改动成员的合入检查 | `pnpm run preflight`，再在每个改动成员目录 `pnpm exec vitest run --mode fast` 与 `--mode slow`，有 `acceptance/` 的再 `pnpm run acceptance`。准入证据不在切片之间拼，在一程最终的头上按影响面拼一次、对着基线判（见 `omne-card` 的「进轨道」）；整次 `pnpm run admission` 只在负责人点名整跑或拼不出证据时起，没通过就把失败归类后补证，不重排整跑，见 `omne-card` 技能的[准入证据怎样取得](.meta_harness/agents/skills/omne-card/canonical/references/admission-evidence.md) |
+| 基线失败清单怎样取 | 在起点的干净检出上（另开一棵工作树检出起点提交，装依赖、构建被测成员），在成员目录对这组用例文件跑 `pnpm exec vitest run --mode <fast 或 slow> --reporter=json --outputFile=<工作树外的路径> <用例文件…>`；本程的报告同样出 JSON，两份交给 pqw `test-diff.mjs`。准入没过时怎样归类、对照集怎样记，见 `omne-card` 技能的[准入证据怎样取得](.meta_harness/agents/skills/omne-card/canonical/references/admission-evidence.md) |
+| 影响面怎样算到用例文件 | `BASELINE=<起点> pnpm run check:plan` 按 [`tools/test-runner/test-runs.config.json`](tools/test-runner/test-runs.config.json) 的影响面规则列出要跑的成员与层（规则见 [test-runner 的规格](tools/test-runner/SPEC.md#影响面计划)）；成员内到用例文件，在成员目录跑 `pnpm exec vitest related --run <改动的文件…>`；发行树的端到端（`apps/harness-server/tests/rows/`）不经导入图连到领域包，按改动的行名与领域名找：`git grep -l <行名> apps/harness-server/tests/rows` |
 | 结构读数的覆盖率文件、范围与带位线 | `pnpm run closeout:metrics -- --base <起点> [--scope <路径>...]`：按改动成员各出一份 lcov（写到工作树外）、各调一次 pqw `metrics.mjs`，线与断言写法取自 `repo-toolchain.config.json`；切片收口用缺省的快层，一程全量加 `--full`，并另跑 [`loop:status --base <起点>`](docs/clean-loop.md#入口)。行为见 [pqw-adapter 的规格](tools/pqw-adapter/SPEC.md)，参数见命令的帮助 |
 | 差分变异的范围与点名文件 | `pnpm run closeout:mutation -- --base <起点> --scope <关键位置>...`：先 `--plan-only` 看范围，超过上限要给 `--scope` 或 `--files`；按改动成员各调一次 pqw `mutation.mjs`。[风险级别](docs/architecture/assurance.md#按风险选择接受实现的看法)的路径下限：`pnpm run risk -- --base <起点>` |
 | 项目合入检查已按整程改动跑结构读数与差分变异时的命令 | 无 |
@@ -234,6 +242,7 @@ pqw 技能里写「从项目接入点取」的地方都读这一节；没填的�
 | 文档、AGENTS 或技能维护 | 文档加载 pqw `clear-writing`，AGENTS 加载 pqw `write-agents-md`，技能加载官方 `skill-creator`；改了源、锚点或路径之后，核对入向链接与生成物 | 拆、找差异 |
 | 研发流程、发卡、合入与发行 | 环节做法读 pqw 技能；发卡、合入、提升与接受加载 `omne-card`；环境准备见 [CONTRIBUTING](CONTRIBUTING.md#开始工作) | 转手、证、对人 |
 | 量性能、比两个提交、判一处改动有没有让读写量变差 | 加载 `perf-evaluation`：选套件、跑、比、读报告都在里面；命令是 `pnpm run perf`。判定与可比性归 [`tools/perf-harness/SPEC.md`](tools/perf-harness/SPEC.md)，套件与代价模型归 [`benchmarks/SPEC.md`](benchmarks/SPEC.md)。读完报告的结局与每道门就停 | 证、找差异 |
+| 对照业界做法量差距：复量做法记分板、看 0.1.x → 0.2.0 的泛目标函数收敛到哪、核或改一条判定、加一批外部做法 | 加载 `practice-scorecard`：去哪看、怎样验一条判定、怎样计分与和上次比都在里面；命令是 `node tools/practice-scorecard/src/cli.mjs`。量表的形状与计分规则归 [`tools/practice-scorecard/SPEC.md`](tools/practice-scorecard/SPEC.md)。它不是门禁，只在有人要量时跑。跑完 `score --base` 得出变化就停 | 证、找差异 |
 | Cordis 来源、生命周期或 API | 加载手册的来源核对，优先[官方资料](https://github.com/deepseek-ai/deepseek-harness/tree/master/docs)，固定采用版本；未覆盖行为保留假设并以源码或验证补足 | 证、找差异 |
 
 ## Cursor Cloud specific instructions
