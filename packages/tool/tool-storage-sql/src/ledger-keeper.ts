@@ -1,14 +1,26 @@
 import {
+  INITIAL_REVISION,
   recordKey,
   type LedgerCommit,
   type LedgerCommitInput,
   type LedgerDomain,
+  type LedgerDueRead,
   type LedgerRead,
   type LedgerRecord,
   type LedgerRecordRead,
   type LedgerWrite,
   type ToolLedgerStore,
 } from '@omne-harness/tool'
+import {
+  DUE_KEPT,
+  dueAfter,
+  dueAnswer,
+  dueIndexOf,
+  LAST_INSTANT,
+  nameOf,
+  touchesDue,
+  type DueIndex,
+} from './due-index.ts'
 
 const KEPT_DOMAINS = 512
 
@@ -42,31 +54,20 @@ export function snapshotOf(read: Complete): Snapshot {
   }
 }
 
-export type ReadPlan = Readonly<{ kind: 'answer'; read: Complete }> | Readonly<{ kind: 'whole' }>
-
-export function planRead(held: Snapshot | undefined): ReadPlan {
-  if (held === undefined || !held.whole || held.records.size === 0) return { kind: 'whole' }
-  return {
-    kind: 'answer',
-    read: {
-      kind: 'complete',
-      revision: held.revision,
-      records: [...held.records.values()],
-    },
-  }
+export function planRead(held: Snapshot | undefined, settled: boolean): Complete | null {
+  if (held === undefined || !held.whole || !settled) return null
+  return { kind: 'complete', revision: held.revision, records: [...held.records.values()] }
 }
 
-export type RecordPlan =
-  | Readonly<{ kind: 'answer'; read: Extract<LedgerRecordRead, { kind: 'complete' }> }>
-  | Readonly<{ kind: 'ask' }>
-
-export function planRecord(held: Snapshot | undefined, key: string): RecordPlan {
-  const record = held?.records.get(key)
-  if (held === undefined || record === undefined) return { kind: 'ask' }
-  return {
-    kind: 'answer',
-    read: { kind: 'complete', revision: held.revision, record },
-  }
+export function planRecord(
+  held: Snapshot | undefined,
+  key: string,
+  settled: boolean,
+): Extract<LedgerRecordRead, { kind: 'complete' }> | null {
+  if (held === undefined) return null
+  const record = held.records.get(key) ?? null
+  if (record === null && !(held.whole && settled)) return null
+  return { kind: 'complete', revision: held.revision, record }
 }
 
 export function judged(
@@ -80,7 +81,7 @@ export function judged(
   return {
     revision: answer.revision,
     records: inKeyOrder(records),
-    whole: same && held.whole,
+    whole: (same && held.whole) || answer.revision === INITIAL_REVISION,
   }
 }
 
@@ -146,6 +147,10 @@ class Crossings {
     return this.#busy.has(domain) || (this.#moved.get(domain) ?? this.#floor) > mark
   }
 
+  idle(domain: string): boolean {
+    return !this.#busy.has(domain)
+  }
+
   async during<T>(domain: string, commit: () => Promise<T>): Promise<T> {
     this.#move(domain)
     this.#busy.set(domain, (this.#busy.get(domain) ?? 0) + 1)
@@ -173,26 +178,63 @@ class Crossings {
 export class LedgerKeeper {
   readonly crossings = new Crossings()
   readonly #kept = new Map<string, Snapshot>()
+  readonly #due = new Map<string, DueIndex>()
+  /** Domains with a commit answered unknown: that write may still land at any later time. */
+  readonly #doubted = new Set<string>()
+  #doubtful = false
 
   get(domain: string): Snapshot | undefined {
     return this.#kept.get(domain)
   }
 
+  doubt(domain: string): void {
+    if (this.#doubtful) return
+    if (this.#doubted.size < KEPT_DOMAINS) this.#doubted.add(domain)
+    else {
+      this.#doubtful = true
+      this.#doubted.clear()
+    }
+  }
+
+  /** No commit of the domain is in flight and none was answered unknown. */
+  settled(domain: string): boolean {
+    return this.crossings.idle(domain) && !this.#doubtful && !this.#doubted.has(domain)
+  }
+
   set(domain: string, snapshot: Snapshot | null): void {
-    this.#kept.delete(domain)
-    if (snapshot === null) return
-    this.#kept.set(domain, snapshot)
-    if (this.#kept.size <= KEPT_DOMAINS) return
-    const oldest = this.#kept.keys().next().value
-    if (oldest !== undefined) this.#kept.delete(oldest)
+    bounded(this.#kept, domain, snapshot)
+  }
+
+  dueOf(tenant: string): DueIndex | undefined {
+    return this.#due.get(tenant)
+  }
+
+  setDue(tenant: string, index: DueIndex | null): void {
+    bounded(this.#due, tenant, index)
   }
 }
 
-type Raw = Pick<ToolLedgerStore, 'read' | 'readRecord' | 'commit'>
+function bounded<T>(kept: Map<string, T>, key: string, value: T | null): void {
+  kept.delete(key)
+  if (value === null) return
+  kept.set(key, value)
+  if (kept.size <= KEPT_DOMAINS) return
+  const oldest = kept.keys().next().value
+  if (oldest !== undefined) kept.delete(oldest)
+}
+
+type Raw = Pick<ToolLedgerStore, 'read' | 'readRecord' | 'commit' | 'due'>
+type Tenant = LedgerDomain['tenant']
+
+const tenantKey = (tenant: Tenant): readonly string[] => [
+  tenant.organization.text,
+  tenant.account.text,
+]
+const keyOf = (domain: LedgerDomain): string =>
+  JSON.stringify([...tenantKey(domain.tenant), domain.kind, nameOf(domain)])
+const dueKeyOf = (tenant: Tenant): string => JSON.stringify(['due', ...tenantKey(tenant)])
 
 export function keeping(keeper: LedgerKeeper, raw: Raw): Raw {
-  const keyOf = (domain: LedgerDomain): string => JSON.stringify(domain)
-
   const whole = async (domain: LedgerDomain, key: string): Promise<LedgerRead> => {
     const mark = keeper.crossings.mark()
     const answer = await raw.read(domain)
@@ -218,26 +260,61 @@ export function keeping(keeper: LedgerKeeper, raw: Raw): Raw {
 
   const read = async (domain: LedgerDomain): Promise<LedgerRead> => {
     const key = keyOf(domain)
-    const plan = planRead(keeper.get(key))
-    return plan.kind === 'answer' ? plan.read : whole(domain, key)
+    return planRead(keeper.get(key), keeper.settled(key)) ?? whole(domain, key)
   }
 
   const readRecord = async (domain: LedgerDomain, record: string): Promise<LedgerRecordRead> => {
     const key = keyOf(domain)
-    const plan = planRecord(keeper.get(key), record)
-    return plan.kind === 'answer' ? plan.read : ask(domain, key, record)
+    return planRecord(keeper.get(key), record, keeper.settled(key)) ?? ask(domain, key, record)
+  }
+
+  const due = async (
+    tenant: Tenant,
+    now: Parameters<Raw['due']>[1],
+    limit: number,
+  ): Promise<LedgerDueRead> => {
+    const key = dueKeyOf(tenant)
+    if (!Number.isSafeInteger(limit) || limit < 0 || !keeper.settled(key))
+      return raw.due(tenant, now, limit)
+    const held = keeper.dueOf(key)
+    if (held !== undefined) return dueAnswer(held, now, limit)
+    const mark = keeper.crossings.mark()
+    const all = await raw.due(tenant, LAST_INSTANT, DUE_KEPT)
+    if (all.kind !== 'complete') return all
+    const index = dueIndexOf(all)
+    if (index === null) return raw.due(tenant, now, limit)
+    if (!keeper.crossings.crossed(key, mark)) keeper.setDue(key, index)
+    return dueAnswer(index, now, limit)
   }
 
   const commit = async (input: LedgerCommitInput): Promise<LedgerCommit> => {
     const key = keyOf(input.domain)
-    let answer: LedgerCommit
-    try {
-      answer = await keeper.crossings.during(key, () => raw.commit(input))
-    } catch (error) {
+    const dueKey = touchesDue(input) ? dueKeyOf(input.domain.tenant) : null
+    const lost = (): void => {
+      keeper.doubt(key)
       keeper.set(key, null)
-      throw error
+      if (dueKey === null) return
+      keeper.doubt(dueKey)
+      keeper.setDue(dueKey, null)
     }
-    keeper.set(key, afterCommit(keeper.get(key), input, answer))
+    const sent = async (): Promise<LedgerCommit> => {
+      let answer: LedgerCommit
+      try {
+        answer = await raw.commit(input)
+      } catch (error) {
+        lost()
+        throw error
+      }
+      if (answer.kind === 'unknown') lost()
+      keeper.set(key, afterCommit(keeper.get(key), input, answer))
+      const index = dueKey === null ? undefined : keeper.dueOf(dueKey)
+      if (answer.kind === 'committed' && dueKey !== null && index !== undefined)
+        keeper.setDue(dueKey, dueAfter(index, input))
+      return answer
+    }
+    const answer = await keeper.crossings.during(key, () =>
+      dueKey === null ? sent() : keeper.crossings.during(dueKey, sent),
+    )
     if (answer.kind === 'conflict')
       for (const assertion of input.asserts ?? []) {
         const asserted = keyOf(assertion.domain)
@@ -246,5 +323,5 @@ export function keeping(keeper: LedgerKeeper, raw: Raw): Raw {
     return answer
   }
 
-  return { read, readRecord, commit }
+  return { read, readRecord, commit, due }
 }

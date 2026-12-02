@@ -1,5 +1,6 @@
 import { memoryAccess } from '@omne-harness/session-contract/testing'
 import { describe, expect, it } from 'vitest'
+import { ClosedKeep } from '../src/cordis/closed-keep.ts'
 import { fetchClosed, heldOrigins, restoreRecords } from '../src/cordis/item-read.ts'
 import { SharedMap } from '../src/journal/shared-map.ts'
 import {
@@ -93,6 +94,7 @@ describe('the closed items under a key prefix', () => {
       session: 'session',
       fetched: new Map<string, unknown>([[underText(ref), []]]),
       lentBlocks: new Map<string, string>(),
+      kept: new ClosedKeep(),
     }
     let reads = 0
     const read = async () => {

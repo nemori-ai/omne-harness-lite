@@ -62,13 +62,14 @@ import {
   type PendingPage,
 } from './reads.ts'
 import { AdmittedBodies, refOf, type AdmittedBody } from './admitted-bodies.ts'
-import { callViewOf, type CallViewBounds } from './call-view.ts'
+import { CALL_VIEW_CALL_BYTES, callViewOf, type CallViewBounds } from './call-view.ts'
 import { chunkDigest, discardBody, putChunk, writeBody } from './body-facts.ts'
 import { RequestBodies, type BodyLimits, type RequestPiece } from './request-body.ts'
 import { DISPATCH_FACT_KEPT_COLUMNS, dispatchFactRows } from './dispatch-facts.ts'
 import { DISPATCH_FACT_WRITTEN } from './fact-effort-schema.ts'
 import { insert, updateCells, upsertRows } from './rows.ts'
 import { MODEL_PARTICIPANT, PROTOCOL, TABLES } from './schema.ts'
+import { callRowsOf } from './reads.ts'
 import { viewedCalls } from './viewed-calls.ts'
 import {
   FactError,
@@ -929,6 +930,20 @@ function write(port: ParticipantPort, facts: WriteFacts): ParticipantReply {
   return { kind: 'participated', response: { version: nextVersion(facts.expected) } }
 }
 
+function withView(
+  port: ParticipantPort,
+  facts: Readonly<Record<string, JsonValue>>,
+  reply: ParticipantReply,
+): ParticipantReply {
+  const { tenant, call } = facts
+  if (reply.kind !== 'participated' || typeof tenant !== 'string' || typeof call !== 'string')
+    return reply
+  const view = callRowsOf(port, tenant, call, null)
+  const text = view === 'over-bound' ? null : JSON.stringify(view)
+  if (text === null || text.length > CALL_VIEW_CALL_BYTES) return reply
+  return { ...reply, carried: text }
+}
+
 const participant: ParticipantModule = {
   participant: MODEL_PARTICIPANT,
   protocol: PROTOCOL,
@@ -936,11 +951,11 @@ const participant: ParticipantModule = {
     try {
       switch (facts['intent']) {
         case 'write':
-          return write(port, writeFacts(facts))
+          return withView(port, facts, write(port, writeFacts(facts)))
         case 'body-chunk':
-          return putChunk(port, facts)
+          return withView(port, facts, putChunk(port, facts))
         case 'body-discard':
-          return discardBody(port, facts)
+          return withView(port, facts, discardBody(port, facts))
         default:
           return { kind: 'unsupported', basis: { reason: 'the facts name no known intent' } }
       }

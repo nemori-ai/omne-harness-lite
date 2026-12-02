@@ -1,6 +1,6 @@
 # 形式模型与规格、代码的对照
 
-本页对照 `session-adapters/verification` 下六个有限模型：进程代次与准入记录（`generation-handoff`）、Agent 事实族（`journal-facts`）、执行日志的开放集（`journal-open-set`）、会话工作目录（`working-directory`）、执行记录的确认与回收（`execution-settlement`）、日志解释与条目消费的次序（`binding-order`）。条款在包组规格 [`packages/session/SPEC.md`](../../SPEC.md)；Agent 一侧的承诺在 [Agent 规格](../../../agent/SPEC.md)。模型检查只说明有限范围内的设计性质。配置预期见下表；运行器按预期判读，正控要求无反例，负控要求命中指定性质。手写的无界证明见 [proofs/](proofs/)。
+本页对照 `session-adapters/verification` 下七个有限模型：进程代次与准入记录（`generation-handoff`）、Agent 事实族（`journal-facts`）、执行日志的开放集（`journal-open-set`）、会话工作目录（`working-directory`）、执行记录的确认与回收（`execution-settlement`）、日志解释与条目消费的次序（`binding-order`）、跨调用留着的关闭条目（`closed-keep`）。条款在包组规格 [`packages/session/SPEC.md`](../../SPEC.md)；Agent 一侧的承诺在 [Agent 规格](../../../agent/SPEC.md)。模型检查只说明有限范围内的设计性质。配置预期见下表；运行器按预期判读，正控要求无反例，负控要求命中指定性质。手写的无界证明见 [proofs/](proofs/)。
 
 ## generation-handoff
 
@@ -247,3 +247,25 @@
 | `HandOver`                | `T5` 的交接：会话还没解释绑定时答 `NOT_INTERPRETED`，Agent 按依赖等待                                                                                         |
 | `Interpret`、`Unconsumed` | `journal-interpretation.ts` 的 `awaitsDelivery`：事件处理的交付（占位，或版本相同的结果）还在消费位置之后，就停在这个事件之前，只先提交这个事件里还没有的绑定 |
 | `Consume`                 | `tool-log-consumption.ts` 的 `round` 与 `translate`                                                                                                           |
+
+## closed-keep
+
+`ClosedKeep.tla` 检查执行记录的提供者跨调用留着的关闭条目：一个执行的条目，存储不再改关闭条目的本体，只会丢内容或在结清时整执行回收。提供者在自己的发布答复里确认头，调用开头头可能动过时读一次头；一次调用里答出的「有」以调用开头的头为准，之后别的写入者的发布被这次调用的发布所带的头挡住，所以性质在提供者的头等于存储的头的时刻陈述。
+
+| 性质（模型名）      | 含义                                           | 负控：去掉的控制                                                    |
+| ------------------- | ---------------------------------------------- | ------------------------------------------------------------------- |
+| `KeptIsHeld`        | 头对得上时，副本里的每个条目存储里都有         | `bad-no-clear-on-foreign` 调用开头见到更新的头不清副本；`bad-no-forget-settled` 本进程结清时不去掉这个执行的条目 |
+| `LentContentIsHeld` | 头对得上时，借出的内容存储里都还在             | `bad-keep-content` 连内容一起留                                     |
+
+| 模型                         | 实现                                                                                                                       |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `Fetch`                      | `item-read.ts` 的 `fetchClosed`：读到的关闭条目经 `ClosedKeep.keep` 留下，有内容的、材料、点名的块没读到的不留            |
+| `Sync`                       | `agent-journal.ts` 的 `sync`：冷的、或读到的头比本进程知道的新时 `kept.clear()`                                    |
+| `OwnSettle` 的 `ForgetSettled` | `settled-executions.ts` 的 `forget`：执行进入已结清时 `kept.settled(execution)`；本进程的结清与读到的结清都经这里     |
+| `Evict`                      | `closed-keep.ts` 的字节上界，从最早留下的开始放掉                                                                          |
+
+| 配置                                                       | 预期                       |
+| ---------------------------------------------------------- | -------------------------- |
+| `keep`                                                     | 无反例（正控）             |
+| `bad-no-clear-on-foreign`、`bad-no-forget-settled`         | 命中 `KeptIsHeld`          |
+| `bad-keep-content`                                         | 命中 `LentContentIsHeld`   |

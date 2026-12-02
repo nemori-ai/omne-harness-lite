@@ -38,6 +38,16 @@ export function readReceipt(db: DatabaseSync, identity: SqlIdentity): ReceiptV2 
   return row === undefined ? null : (JSON.parse(unpackText(row.receipt)) as ReceiptV2)
 }
 
+const stored = (receipt: ReceiptV2): ReceiptV2 =>
+  ({
+    ...receipt,
+    responses: receipt.responses.map(entry =>
+      entry.reply.kind === 'participated' && entry.reply.carried !== undefined
+        ? { ...entry, reply: { kind: 'participated', response: entry.reply.response } }
+        : entry,
+    ),
+  }) as unknown as ReceiptV2
+
 export function insertReceipt(db: DatabaseSync, receipt: ReceiptV2): void {
   compiledOnce(
     db,
@@ -47,7 +57,7 @@ export function insertReceipt(db: DatabaseSync, receipt: ReceiptV2): void {
     receipt.identity.operationKey,
     receipt.kind,
     receipt.inputDigest,
-    packText(JSON.stringify(receipt)),
+    packText(JSON.stringify(stored(receipt))),
   )
 }
 
@@ -188,10 +198,16 @@ function judgeReply(
   if (typeof reply !== 'object' || reply === null) return null
   const record = reply as Record<string, unknown>
   switch (record['kind']) {
-    case 'participated':
-      return 'response' in record && isStrictJson(record['response'])
-        ? { kind: 'ok', reply: { kind: 'participated', response: record['response'] } }
-        : null
+    case 'participated': {
+      if (!('response' in record) || !isStrictJson(record['response'])) return null
+      const carried = record['carried']
+      if (carried !== undefined && typeof carried !== 'string') return null
+      const response = record['response']
+      return {
+        kind: 'ok',
+        reply: { kind: 'participated', response, ...(carried === undefined ? {} : { carried }) },
+      }
+    }
     case 'conflict':
     case 'unsupported':
       return 'basis' in record && isStrictJson(record['basis'])
@@ -322,6 +338,7 @@ export function runParticipants(
   const entries: (ParticipatedEntry | StoppingEntry)[] = []
   const cell = new Map<string, JsonValue>()
   const factsOf = new Map(request.commands.map(command => [command.participant, command.facts]))
+  const carrying: Carrying[] = []
   let responseBytes = 0
   for (const name of order) {
     const descriptor = descriptors.get(name) as ParticipantDescriptor
@@ -346,6 +363,10 @@ export function runParticipants(
           category: 'response_limit',
           diagnostic: clipDiagnostic('response_limit', env.maxDiagnosticBytes),
         }
+      else if (reply.kind === 'participated' && reply.carried !== undefined) {
+        const carried = utf8Length(reply.carried)
+        carrying.push({ at: entries.length, size: size + carried, carried })
+      }
     }
     if (reply.kind === 'participated' && run.kind === 'participated') {
       for (const [id, value] of run.provided) cell.set(id, value)
@@ -353,7 +374,27 @@ export function runParticipants(
       continue
     }
     entries.push({ participant: name, protocol: descriptor.protocol, reply } as StoppingEntry)
-    return { kind: 'stopped', entries }
+    return { kind: 'stopped', entries: withinBudget(entries, carrying, responseBytes, env) }
   }
-  return { kind: 'participated', entries }
+  return { kind: 'participated', entries: withinBudget(entries, carrying, responseBytes, env) }
+}
+
+type Carrying = Readonly<{ at: number; size: number; carried: number }>
+
+function withinBudget(
+  entries: (ParticipatedEntry | StoppingEntry)[],
+  carrying: readonly Carrying[],
+  responseBytes: number,
+  env: WorkerEnv,
+): (ParticipatedEntry | StoppingEntry)[] {
+  let total = responseBytes
+  for (const { at, size, carried } of carrying) {
+    if (size <= env.maxResponseBytes && total + carried <= env.maxOperationResponseBytes) {
+      total += carried
+      continue
+    }
+    const entry = entries[at] as ParticipatedEntry
+    entries[at] = { ...entry, reply: { kind: 'participated', response: entry.reply.response } }
+  }
+  return entries
 }

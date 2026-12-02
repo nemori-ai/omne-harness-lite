@@ -103,7 +103,7 @@ const lookup = (s: SqlScene) => ({
 
 async function interpretation(s: SqlScene, after = '0') {
   const read = await readExecutionInterpretation(
-    { storage: s.storage, tenantDomainLookup: lookup(s) },
+    { storage: { ...s.storage, database: {} }, tenantDomainLookup: lookup(s) },
     { tenant: s.access.tenant, session: s.access.session, execution: s.execution, after },
   )
   if (read.kind !== 'read' || read.execution === null) throw new Error('the execution is not read')
@@ -313,7 +313,7 @@ describe('path P: the interpretation plugin reads the events after its progress 
       events: output.events.filter(fact => fact.sequence !== '2'),
     }))
     const read = await readExecutionInterpretation(
-      { storage: s.storage, tenantDomainLookup: lookup(s) },
+      { storage: { ...s.storage, database: {} }, tenantDomainLookup: lookup(s) },
       { tenant: s.access.tenant, session: s.access.session, execution: s.execution, after: '0' },
     )
     expect(read).toMatchObject({
@@ -340,7 +340,7 @@ describe('path P: the interpretation plugin reads the events after its progress 
   }
   const readOf = (s: SqlScene, after = '0') =>
     readExecutionInterpretation(
-      { storage: s.storage, tenantDomainLookup: lookup(s) },
+      { storage: { ...s.storage, database: {} }, tenantDomainLookup: lookup(s) },
       { tenant: s.access.tenant, session: s.access.session, execution: s.execution, after },
     )
 
@@ -390,7 +390,7 @@ describe('path P: the interpretation plugin reads the events after its progress 
   it('an execution of another session reads as none', async () => {
     const s = await eventful('facts-other-session')
     const read = await readExecutionInterpretation(
-      { storage: s.storage, tenantDomainLookup: lookup(s) },
+      { storage: { ...s.storage, database: {} }, tenantDomainLookup: lookup(s) },
       {
         tenant: s.access.tenant,
         session: 'another-session' as never,

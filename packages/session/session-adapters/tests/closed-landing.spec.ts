@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { ClosedKeep } from '../src/cordis/closed-keep.ts'
 import { fetchClosed } from '../src/cordis/item-read.ts'
 import { SharedMap } from '../src/journal/shared-map.ts'
 import { emptySessionView, type PublishedBatch } from '../src/journal/index.ts'
@@ -80,6 +81,7 @@ describe('reading closed items back in the rounds of one call', () => {
     session: 'session',
     fetched,
     lentBlocks: new Map<string, string>(),
+    kept: new ClosedKeep(),
   })
   const never = () => Promise.reject(new Error('the store must not be read'))
 
@@ -104,4 +106,24 @@ describe('reading closed items back in the rounds of one call', () => {
     expect(answer).toContain('scripted')
     expect(asked).toEqual([expect.objectContaining({ keys: [{ family: 'answer', item: 'c' }] })])
   })
+})
+
+it('a round asks the store for every item under a key even when it keeps the item of that key', async () => {
+  const keep = new ClosedKeep()
+  keep.keep(EXECUTION, { family: 'answer', item: 'b/', open: false, pub: '1', body: {} }, new Map())
+  const lender = {
+    tenantText: 'tenant',
+    session: 'session',
+    fetched: new Map<string, unknown>(),
+    lentBlocks: new Map<string, string>(),
+    kept: keep,
+  }
+  const asked: unknown[] = []
+  const read = async (_handler: string, input: unknown) => {
+    asked.push(input)
+    return { kind: 'unread' as const, reason: 'scripted' }
+  }
+  const under = { execution: EXECUTION, family: 'answer', item: 'b/', under: true } as ItemRef
+  expect(await fetchClosed(read as never, lender, [under])).toContain('scripted')
+  expect(asked).toHaveLength(1)
 })

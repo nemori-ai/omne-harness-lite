@@ -125,6 +125,7 @@ import {
   unsettled,
   type FullViews,
 } from './item-read.ts'
+import { ClosedKeep } from './closed-keep.ts'
 import { EVENT_PAGE, eventsAfter, newTurns, turn, type Turns } from './event-stream.ts'
 import { SharedMap } from '../journal/shared-map.ts'
 import { boundariesOf, captureFresh, projectionOf, type Fault } from './event-projection.ts'
@@ -154,6 +155,7 @@ import {
   fetchBlobs,
   forget,
   reclaimedCommit,
+  rested,
 } from './settled-executions.ts'
 import { resolveDomain } from './journal-state.ts'
 
@@ -236,6 +238,7 @@ type Book<P> = {
   // Closed items this call read back by original key (null: the store holds none), by itemText.
   readonly fetched: Map<string, unknown>
   readonly lentBlocks: Map<string, string>
+  readonly kept: ClosedKeep
   readonly full: FullViews
   origins: CommonRoot['agent']['callOrigins']
   readonly turns: Turns
@@ -553,6 +556,7 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
         refs: new ContentRefs(),
         fetched: new Map(),
         lentBlocks: new Map(),
+        kept: new ClosedKeep(),
         origins: new SharedMap(),
         full: new Map(),
         turns: newTurns(),
@@ -571,16 +575,7 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
   let resting: Book<P> | null = null
   function rest(book: Book<P>): void {
     if (resting !== null && resting !== book) {
-      if (resting.users === 0 && quiescent(resting)) {
-        resting.copy = null
-        resting.view = emptySessionView()
-        resting.published = null
-        resting.blobs.clear()
-        resting.parsed.clear()
-        resting.loaded.clear()
-        resting.settled.clear()
-        resting.full.clear()
-      }
+      if (resting.users === 0 && quiescent(resting)) rested(resting)
       resting = null
     }
     if (quiescent(book)) resting = book
@@ -849,6 +844,7 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
       published = Number(root.published)
       counts.confirm(book.key, published)
     }
+    if (book.published === null || book.published < published) book.kept.clear()
     const read = readerOf(options.storage, domain)
     // Cold: the open items of the session. Another writer published: the open items of the
     // executions its batches touched, read again.
@@ -1219,7 +1215,7 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
     const { dropped } = foldFull(book.full, execution, prepared, pub)
     const released = settleBlocks(book.refs, prepared, book, job.execution)
     book.published = pub
-    counts.confirm(book.key, pub)
+    counts.confirm(book.key, pub, entry?.reply.carried)
     job.copy.cell.mutate(() => {
       const root = job.copy.cell.state()
       root.agent.view = book.view

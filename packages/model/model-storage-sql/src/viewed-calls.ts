@@ -9,6 +9,7 @@ import type {
 } from '@omne-harness/sql-contract'
 import { callKey, toldOf, type CallTold, type CallView } from './call-view.ts'
 import { parseCallRead, type CallRead } from './documents.ts'
+import { MODEL_PARTICIPANT } from './schema.ts'
 import {
   CALL_HANDLER,
   readCall,
@@ -27,6 +28,9 @@ export type ViewedCalls = Readonly<{
     request: CommitRequestV2,
   ): Promise<CommitResultV2>
 }>
+
+const viewIn = (result: Extract<CommitResultV2, { kind: 'committed' }>): string | undefined =>
+  result.responses.find(item => item.participant === MODEL_PARTICIPANT)?.reply.carried
 
 export function viewedCalls(storage: SqlStorage, view: CallView): ViewedCalls {
   return {
@@ -55,12 +59,14 @@ export function viewedCalls(storage: SqlStorage, view: CallView): ViewedCalls {
       const key = callKey(domain.transactionDomain, tenant, call)
       view.sent(key)
       let told: CallTold = 'unknown'
+      let carried: string | undefined
       try {
         const result = await storage.commit(request)
         told = toldOf(result)
+        if (result.kind === 'committed') carried = viewIn(result)
         return result
       } finally {
-        view.told(key, told)
+        view.told(key, told, carried)
       }
     },
   }

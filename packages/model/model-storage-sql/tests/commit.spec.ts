@@ -1702,7 +1702,8 @@ describe('a read of a call beside a write of it', () => {
       }),
     )
     const call = callId('unserved')
-    await write(store, call, opId('admit'), () => admitted(call, opId('admit')))
+    const writer = createSqlModelStorage(options({ ...provider.storage, database: {} }))
+    await write(writer, call, opId('admit'), () => admitted(call, opId('admit')))
     const seen = () =>
       store.run(() => ({ ok: store.documents(A).calls.has(call) }), { tenant: A, call })
     failing.next = true
