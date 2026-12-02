@@ -15,6 +15,8 @@ import {
   TABLES,
 } from './schema.ts'
 import {
+  DELIVERIES_MIGRATION,
+  DELIVERIES_TABLES,
   DISPATCH_MIGRATION,
   DISPATCH_TABLES,
   DRB_MIGRATION,
@@ -22,7 +24,7 @@ import {
   NOTICES_TABLES,
 } from './dispatch-schema.ts'
 
-const OWNED = [...TABLES, ...DISPATCH_TABLES, ...NOTICES_TABLES]
+const OWNED = [...TABLES, ...DISPATCH_TABLES, ...NOTICES_TABLES, ...DELIVERIES_TABLES]
 
 export type ScheduleManagementSqlMaterials = Readonly<{
   participants: readonly ParticipantDescriptor[]
@@ -44,6 +46,7 @@ export function scheduleManagementSqlMaterials(): ScheduleManagementSqlMaterials
   const dispatchMigration = file('dispatch-migration')
   const noticesMigration = file('notices-migration')
   const drbMigration = file('drb-migration')
+  const deliveriesMigration = file('deliveries-migration')
   return {
     participants: [
       {
@@ -79,6 +82,12 @@ export function scheduleManagementSqlMaterials(): ScheduleManagementSqlMaterials
         checksum: drbMigration.digest,
         requires: [MIGRATION, DISPATCH_MIGRATION, NOTICES_MIGRATION],
       },
+      {
+        ...DELIVERIES_MIGRATION,
+        moduleUrl: deliveriesMigration.moduleUrl,
+        checksum: deliveriesMigration.digest,
+        requires: [MIGRATION, DISPATCH_MIGRATION, NOTICES_MIGRATION, DRB_MIGRATION],
+      },
     ],
     readHandlers: [
       {
@@ -88,7 +97,13 @@ export function scheduleManagementSqlMaterials(): ScheduleManagementSqlMaterials
         codeDigest: reader.digest,
         ordering: 'snapshot',
         readTables: OWNED,
-        requiresMigrations: [MIGRATION, DISPATCH_MIGRATION, NOTICES_MIGRATION, DRB_MIGRATION],
+        requiresMigrations: [
+          MIGRATION,
+          DISPATCH_MIGRATION,
+          NOTICES_MIGRATION,
+          DRB_MIGRATION,
+          DELIVERIES_MIGRATION,
+        ],
         maxRowsRead: 505,
         maxOutputBytes: 8 * 1024 * 1024,
       },

@@ -41,6 +41,7 @@ const pendingSchema = z.strictObject({
     earliest: z.string().nullable(),
     jobs: z.array(z.unknown()),
     notices: z.array(z.unknown()),
+    deliveries: z.array(z.unknown()),
   }),
 })
 

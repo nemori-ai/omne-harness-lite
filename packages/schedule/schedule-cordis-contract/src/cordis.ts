@@ -11,6 +11,8 @@ import {
 import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import type {
   ScheduleCommands,
+  ScheduleDelivery,
+  ScheduleDeliveryCarrier,
   ScheduleJobExecutor,
   ScheduleJobs,
   ScheduleNoticeSink,
@@ -156,9 +158,9 @@ const carriersContract: Contract = Object.freeze({
   name: SCHEDULE_CARRIERS_POINT,
   title: '日程的成果与通知承接者',
   key: 'the carrier: its kind, then :ref when it names one',
-  revision: 2,
+  revision: 3,
   gives:
-    'one event of a Job, to the carrier that tells people; nothing to the others: their item says that the carrier is here',
+    'one event of a Job, to the carrier that tells people; one delivery of a concluded Job (a publication, a return, an archive) under its operation key, to the carrier that takes it',
   item: Object.freeze({ kind: 'effect', fields: Object.freeze({ kind: 'string' }) }),
   onError: 'a carrier put twice is not here: work that selects it is blocked as missing it',
   scopes: Object.freeze({
@@ -257,9 +259,26 @@ export class ScheduleCarriersService extends DeploymentPoint {
     super(ctx, ScheduleCarriersService.provide, carriersContract)
   }
 
-  register(carrier: ScheduleResultCarrier): void {
+  /** Puts a carrier of results. One that takes deliveries comes with how it is handed one and asked after it; without them deliveries to it wait. */
+  register(carrier: ScheduleResultCarrier, takes?: ScheduleDeliveryCarrier): void {
     const { kind, ref } = carrier
-    this.putItem(SCHEDULE_CARRIERS_POINT, carrierKey(carrier), { kind, ref })
+    const hands =
+      takes === undefined
+        ? {}
+        : {
+            hand: (delivery: ScheduleDelivery) => takes.hand(delivery),
+            query: (delivery: ScheduleDelivery) => takes.query(delivery),
+          }
+    this.putItem(SCHEDULE_CARRIERS_POINT, carrierKey(carrier), { kind, ref, ...hands })
+  }
+
+  delivery(carrier: ScheduleResultCarrier): ScheduleDeliveryCarrier | undefined {
+    const item = this.one<Partial<ScheduleDeliveryCarrier>>(
+      SCHEDULE_CARRIERS_POINT,
+      carrierKey(carrier),
+    )
+    const { hand, query } = item ?? {}
+    return hand === undefined || query === undefined ? undefined : { hand, query }
   }
 
   /** Puts the carrier that tells people: reminders are accepted while it is here, and the events of Jobs go to it. */

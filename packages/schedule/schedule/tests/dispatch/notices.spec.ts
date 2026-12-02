@@ -235,7 +235,15 @@ describe('a round of the dispatcher', () => {
   function round(given: ScheduleNoticeSink | undefined) {
     const commits: DispatchCommand[] = []
     let reads = 0
-    const empty = { stale: [], due: [], active: false, watch: null, earliest: null, jobs: [] }
+    const empty = {
+      stale: [],
+      due: [],
+      active: false,
+      watch: null,
+      earliest: null,
+      jobs: [],
+      deliveries: [],
+    }
     const dispatcher = createDispatcher({
       owner,
       store: {

@@ -1,10 +1,12 @@
 import type {
   ScheduleCandidate,
+  ScheduleDeliveryCarrier,
   ScheduleInstant,
   ScheduleOwner,
   ScheduleJobExecutor,
   ScheduleNoticeSink,
   SchedulePurpose,
+  ScheduleResultCarrier,
   ScheduleWork,
 } from '@omne-harness/schedule-contract'
 import type { ScheduleRecord } from '../management/types.ts'
@@ -54,6 +56,7 @@ export type DispatcherPorts = Readonly<{
   standing(owner: ScheduleOwner): Promise<OwnerStanding>
   executor(work: ScheduleWork): ScheduleJobExecutor | undefined
   notices?: () => ScheduleNoticeSink | undefined
+  carrier?: (carrier: ScheduleResultCarrier) => ScheduleDeliveryCarrier | undefined
   time: DispatcherTime
   policy: Readonly<{ intervalMs: number; gapMs: number; roundLimit: number; classifyPages: number }>
   report?: (error: unknown) => void

@@ -88,7 +88,8 @@ export function createNewSessionExecutor(calls: ExecutorCalls): ScheduleJobExecu
       if (typeof taken === 'string') return never(taken)
       const { ids, work } = taken
       const { agentDefinitionRef: agent, modes, workspace, drbRef } = work.session
-      const creation = { agent, modes, workspace, drb: drbRef ?? null }
+      const parent = work.returnTo?.targetRef ?? null
+      const creation = { agent, modes, workspace, drb: drbRef ?? null, parent }
       const created = await sessions
         .create({ ...at(ids), operation: ids.create, creation })
         .catch(() => UNKNOWN)

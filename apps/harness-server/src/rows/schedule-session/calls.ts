@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
 import { goalsKey, type GoalsService } from '@omne-harness/goal-cordis-contract/cordis'
 import { GOAL_SOURCES, NO_ENTRY } from '@omne-harness/goal-session'
@@ -112,12 +113,28 @@ export function refusedBy(failure: SessionFailure): Created {
   return { kind: 'refused', recoverable: failure.kind === 'denied', reason }
 }
 
+export function relationOf(
+  parent: string | null,
+  session: string,
+): Pick<SessionCreation, 'relation'> {
+  if (parent === null) return {}
+  const digest = createHash('sha256').update(session).digest('hex')
+  const basis = {
+    owner: '@omne-harness/schedule-session',
+    record: `schedule-job-session/${session}`,
+    revision: '1',
+    digest: `sha256:${digest}`,
+  }
+  return { relation: { kind: 'child', parent: parent as SessionId, basis } }
+}
+
 async function creationOf(
   ctx: Context,
   system: unknown,
   tenant: TenantId,
-  creation: Parameters<ExecutorCalls['sessions']['create']>[0]['creation'],
+  input: Parameters<ExecutorCalls['sessions']['create']>[0],
 ): Promise<SessionCreation | Created> {
+  const { creation } = input
   const mappings = ctx.get(definitionMappingsKey)
   if (mappings === undefined) return UNKNOWN
   const resolved = await mappedDefinitionFor(mappings, { tenant }, creation.agent)
@@ -148,6 +165,7 @@ async function creationOf(
         : { kind: 'explicit', value: { ...fixed, permission, collaboration } },
     initial: null,
     attendance: 'unattended',
+    ...relationOf(creation.parent, input.session),
   }
 }
 
@@ -204,7 +222,7 @@ export function executorCallsOf(ctx: Context, ports: ScheduleSessionPorts): Exec
         if (tenant === undefined)
           return { kind: 'refused', recoverable: false, reason: 'not-a-tenant' }
         const service = intake()
-        const creation = await creationOf(ctx, system, tenant, input.creation)
+        const creation = await creationOf(ctx, system, tenant, input)
         if ('kind' in creation) return creation
         if (service === undefined) return UNKNOWN
         const request = {

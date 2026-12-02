@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import {
   ScheduleCandidateSchema,
+  ScheduleDeliveryItemSchema,
   ScheduleIdSchema,
   ScheduleInstantSchema,
   ScheduleJobIdSchema,
@@ -18,6 +19,9 @@ export const NOTICES_MIGRATION = { owner: PARTICIPANT, id: 'schedule-notices-1' 
 export const NOTICES_TABLES = ['sc_job_notices']
 /** The schedules that select a DRB, by the DRB: a column of `sc_schedules`. */
 export const DRB_MIGRATION = { owner: PARTICIPANT, id: 'schedule-drb-1' }
+/** What concluded Jobs deliver besides their execution, one row per Job and item. */
+export const DELIVERIES_MIGRATION = { owner: PARTICIPANT, id: 'schedule-deliveries-1' }
+export const DELIVERIES_TABLES = ['sc_job_deliveries']
 export const DISPATCH_TABLES = [
   'sc_watch',
   'sc_dispatch',
@@ -143,6 +147,14 @@ export const dispatchCommandSchema = z.discriminatedUnion('kind', [
     ...target,
     jobId: ScheduleJobIdSchema,
     event: ScheduleNoticeEventSchema,
+    from: noticeFactsSchema,
+    next: noticeFactsSchema,
+  }),
+  z.strictObject({
+    kind: z.literal('delivery'),
+    ...target,
+    jobId: ScheduleJobIdSchema,
+    item: ScheduleDeliveryItemSchema,
     from: noticeFactsSchema,
     next: noticeFactsSchema,
   }),
