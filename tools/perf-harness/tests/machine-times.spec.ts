@@ -173,9 +173,7 @@ describe('the times of this machine, taken from runs of the same work', () => {
     expect(reasonOf([...three(), resultOf({ assembly: 'asm-2' })])).toBe(
       'a.full: the runs measured different assemblies',
     )
-    expect(reasonOf([resultOf(), resultOf()])).toBe(
-      'a.full: 2 runs, a baseline of times takes 3',
-    )
+    expect(reasonOf([resultOf(), resultOf()])).toBe('a.full: 2 runs, a baseline of times takes 3')
     expect(reasonOf(three())).toBe('written')
   })
 })
@@ -189,10 +187,7 @@ describe('the file of the times of this machine', () => {
     const times = timesOf(three())
     writeMachineTimes(directory, times)
     expect(readMachineTimes(directory, 'cfg-1')).toEqual(times)
-    writeFileSync(
-      machineFile(directory, 'cfg-3'),
-      JSON.stringify({ ...times, config: 'cfg-1' }),
-    )
+    writeFileSync(machineFile(directory, 'cfg-3'), JSON.stringify({ ...times, config: 'cfg-1' }))
     expect(readMachineTimes(directory, 'cfg-3')).toBeNull()
     writeFileSync(machineFile(directory, 'cfg-1'), JSON.stringify({ ...times, schema: 2 }))
     expect(readMachineTimes(directory, 'cfg-1')).toBeNull()
