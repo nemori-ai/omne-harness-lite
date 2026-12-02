@@ -84,7 +84,6 @@ export type ExecutionRoutedJournalOptions<P> = SessionLogJournalOptions<P> &
   Readonly<{ routeCacheEntries?: number }>
 
 type Journal<P> = AgentJournal<P>
-type RoutedJournal<P> = Journal<P> & Required<Pick<Journal<P>, 'readFinish'>>
 
 type Materials<P> = AgentMaterials<P, ContentBlock>
 type SessionView<P> = SessionLogJournalProvider<P>
@@ -99,10 +98,6 @@ const unavailable = (diagnostic: string): Failure => ({
 
 const isSettled = (value: unknown): value is ReceptionSettled =>
   typeof value === 'object' && value !== null && 'kind' in value
-
-// An optional read the routed Journal does not hold answers unavailable, never an empty value.
-const unread = <T>(answer: Outcome<T, Failure> | undefined, what: string): Outcome<T, Failure> =>
-  answer ?? fail(unavailable(`the session Journal has no ${what} read`))
 
 async function indexedSession<P>(
   options: ExecutionRoutedJournalOptions<P>,
@@ -281,36 +276,19 @@ export function createExecutionRoutedJournal<P>(options: ExecutionRoutedJournalO
     return routedWrite(action, scope, view => call(view.journal))
   }
 
-  const journal: RoutedJournal<P> = {
+  const journal: Journal<P> = {
     capabilities: {
       coordination: 'coordinated',
       participants: new Set(['message', 'context-transition', 'custody', 'processed']),
     },
-    open: input => written('open', input, j => j.open(input)),
     attach: input => written('attach', input, j => j.attach(input)),
     detach: input => written('detach', input, j => j.detach(input)),
-    commit: input => written('commit', input, j => j.commit(input)),
     submit: input => written('submit', input, j => j.submit(input)),
     control: input => written('control', input, j => j.control(input)),
     acknowledge: input => written('acknowledge', input, j => j.acknowledge(input)),
     recordResult: input => written('recordResult', input, j => j.recordResult(input)),
     recordControl: input => written('recordControl', input, j => j.recordControl(input)),
-    recordHandoff: input => written('recordHandoff', input, j => j.recordHandoff(input)),
-    prepareFinish: input => routed('prepareFinish', input, j => j.prepareFinish(input)),
-    tryFinish: input => written('tryFinish', input, j => j.tryFinish(input)),
-    commitSettlement: input => written('commitSettlement', input, j => j.commitSettlement(input)),
-    recordTerminalObservation: input =>
-      written('recordTerminalObservation', input, j => j.recordTerminalObservation(input)),
-    readCancellationInstallation: input =>
-      routed('readCancellationInstallation', input, async j =>
-        unread(await j.readCancellationInstallation?.(input), 'cancellation installation'),
-      ),
-    load: input => routed('load', input, j => j.load(input)),
     inputs: input => routed('inputs', input, j => j.inputs(input)),
-    readReplyAdmissions: input =>
-      routed('readReplyAdmissions', input, j => j.readReplyAdmissions(input)),
-    readFinish: input =>
-      routed('readFinish', input, async j => unread(await j.readFinish?.(input), 'finish')),
     query: input => routed('query', input, j => j.query(input)),
     inputAcceptance: input => routed('inputAcceptance', input, j => j.inputAcceptance(input)),
     output: {
@@ -655,25 +633,14 @@ export class SessionLogAgentJournalProvider extends AgentJournalService<unknown>
   static readonly Config = configSchema
 
   readonly capabilities: AgentJournal<unknown>['capabilities']
-  readonly open: AgentJournal<unknown>['open']
   readonly attach: AgentJournal<unknown>['attach']
   readonly detach: AgentJournal<unknown>['detach']
-  readonly commit: AgentJournal<unknown>['commit']
   readonly submit: AgentJournal<unknown>['submit']
   readonly control: AgentJournal<unknown>['control']
   readonly acknowledge: AgentJournal<unknown>['acknowledge']
   readonly recordResult: AgentJournal<unknown>['recordResult']
   readonly recordControl: AgentJournal<unknown>['recordControl']
-  readonly recordHandoff: AgentJournal<unknown>['recordHandoff']
-  readonly prepareFinish: AgentJournal<unknown>['prepareFinish']
-  readonly tryFinish: AgentJournal<unknown>['tryFinish']
-  readonly commitSettlement: AgentJournal<unknown>['commitSettlement']
-  readonly recordTerminalObservation: AgentJournal<unknown>['recordTerminalObservation']
-  readonly readCancellationInstallation: AgentJournal<unknown>['readCancellationInstallation']
-  readonly load: AgentJournal<unknown>['load']
   readonly inputs: AgentJournal<unknown>['inputs']
-  readonly readReplyAdmissions: AgentJournal<unknown>['readReplyAdmissions']
-  readonly readFinish: NonNullable<AgentJournal<unknown>['readFinish']>
   readonly query: AgentJournal<unknown>['query']
   readonly inputAcceptance: AgentJournal<unknown>['inputAcceptance']
   readonly output: AgentJournal<unknown>['output']
@@ -681,7 +648,6 @@ export class SessionLogAgentJournalProvider extends AgentJournalService<unknown>
   constructor(
     ctx: Context,
     config: AgentJournalProviderConfig,
-    cancellation?: SessionLogJournalOptions<unknown>['cancellation'],
     report?: SessionLogJournalOptions<unknown>['report'],
     descriptors?: DescriptorCatalog,
     directory?: StepDirectory<unknown>,
@@ -755,29 +721,17 @@ export class SessionLogAgentJournalProvider extends AgentJournalService<unknown>
       ...(config.routeCacheEntries === undefined
         ? {}
         : { routeCacheEntries: config.routeCacheEntries }),
-      ...(cancellation === undefined ? {} : { cancellation }),
     })
     const journal = routed.journal
     this.capabilities = journal.capabilities
-    this.open = journal.open
     this.attach = journal.attach
     this.detach = journal.detach
-    this.commit = journal.commit
     this.submit = journal.submit
     this.control = journal.control
     this.acknowledge = journal.acknowledge
     this.recordResult = journal.recordResult
     this.recordControl = journal.recordControl
-    this.recordHandoff = journal.recordHandoff
-    this.prepareFinish = journal.prepareFinish
-    this.tryFinish = journal.tryFinish
-    this.commitSettlement = journal.commitSettlement
-    this.recordTerminalObservation = journal.recordTerminalObservation
-    this.readCancellationInstallation = journal.readCancellationInstallation
-    this.load = journal.load
     this.inputs = journal.inputs
-    this.readReplyAdmissions = journal.readReplyAdmissions
-    this.readFinish = journal.readFinish
     this.query = journal.query
     this.inputAcceptance = journal.inputAcceptance
     this.output = journal.output
@@ -811,7 +765,6 @@ export class SessionLogAgentJournalProvider extends AgentJournalService<unknown>
 }
 
 export type SessionAgentJournalPluginInput = Readonly<{
-  cancellation?: SessionLogJournalOptions<unknown>['cancellation']
   report?: SessionLogJournalOptions<unknown>['report']
   /** The blocks the model may be told; given, each step first tells the model the runtime context. */
   reminders?: Readonly<{ descriptors: DescriptorCatalog }>
@@ -822,11 +775,11 @@ export type SessionAgentJournalPluginInput = Readonly<{
 export function createSessionAgentJournalPlugin(
   input: SessionAgentJournalPluginInput = {},
 ): typeof SessionLogAgentJournalProvider {
-  const { cancellation, report, reminders, workingDirectory } = input
+  const { report, reminders, workingDirectory } = input
   return class SessionLogAgentJournalPlugin extends SessionLogAgentJournalProvider {
     static override readonly inject = reminders === undefined ? JOURNAL_INJECT : REMINDING_INJECT
     constructor(ctx: Context, config: AgentJournalProviderConfig) {
-      super(ctx, config, cancellation, report, reminders?.descriptors, workingDirectory?.(ctx))
+      super(ctx, config, report, reminders?.descriptors, workingDirectory?.(ctx))
     }
   }
 }

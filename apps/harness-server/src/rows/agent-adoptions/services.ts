@@ -7,7 +7,6 @@ import {
   MAX_ASSET_PAGE,
 } from '@omne-harness/assets'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
-import { agentEvaluator } from '@omne-harness/agent'
 import {
   definitionListing,
   judgeAdoption,
@@ -189,23 +188,7 @@ export class AgentAdoptionsImpl extends AgentAdoptionsService<unknown> {
       return fail({ kind: 'invalid', field: 'adoption', reason: read.reason })
     return succeed({
       definition: read.side.definition,
-      evaluator: agentEvaluator,
       extensions: read.side.extensions,
     })
-  }
-
-  readonly handover: AgentAdoptions<unknown>['handover'] = async input => {
-    for (const field of ['from', 'to'] as const) {
-      const judged = judgeAdoption(input[field])
-      if ('failure' in judged)
-        return fail({ kind: 'invalid', field, reason: judged.failure.reason })
-      if (this.agentSideOf(judged.ok) === undefined)
-        return fail({
-          kind: 'invalid',
-          field,
-          reason: 'not a definition adoption of this deployment',
-        })
-    }
-    return fail({ kind: 'unsupported' })
   }
 }

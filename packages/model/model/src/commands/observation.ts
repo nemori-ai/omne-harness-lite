@@ -236,7 +236,7 @@ export function createModelObservationStorage<P>(
           diagnostic: 'confirmation-unavailable',
         },
       }
-    if (!call) return { failure: { kind: 'invalid', field: 'call', reason: 'not-found' } }
+    if (!call) return { failure: { kind: 'invalid', field: 'reference', reason: 'not-accepted' } }
     return { ok: undefined }
   }
   const source =

@@ -27,7 +27,7 @@ import type {
 import { canonicalText, doubleEvidence, tenantText } from './testing-case.ts'
 import type { RecordFault } from './testing-journal-entries.ts'
 
-export type KeptOperation =
+type KeptOperation =
   | { kind: 'record'; text: string; receipt: CommandReceipt; entry: AgentJournalEntry }
   | { kind: 'received'; text: string; value: ReceivedCommitValue }
   | { kind: 'excluded'; text: string; evidence: DurableEvidence }

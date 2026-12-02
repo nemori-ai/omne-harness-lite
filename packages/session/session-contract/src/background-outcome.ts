@@ -53,6 +53,7 @@ export type BackgroundStep =
       controls: readonly ControlProgress[]
       /** The last short number given, this step's included. */
       ordinal?: number
+      calls?: readonly BackgroundCallRecord[]
     }>
   | Readonly<{ kind: 'rejected'; failure: SessionFailure }>
 
@@ -103,6 +104,8 @@ function decideBackgrounded(
     return invalid('producer', 'the call is already backgrounded')
   const ordinal = (snapshot.backgroundOrdinal ?? 0) + 1
   const { producer, label, how: source } = fact
+  const bound = snapshot.consumptions.find(item => item.id === consumption)?.binding.producer
+  const record = { consumption, producer: bound ?? producer, ordinal, label, source }
   return {
     kind: 'entries',
     entries: [
@@ -115,6 +118,7 @@ function decideBackgrounded(
     placeholders: [...placeholders, consumption],
     controls: snapshot.controls,
     ordinal,
+    calls: [...(snapshot.backgroundCalls ?? []), record as BackgroundCallRecord],
   }
 }
 

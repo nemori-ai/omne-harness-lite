@@ -11,18 +11,19 @@ import {
   decodeAgentOperationId,
   decodeConsumptionId,
   decodeInputId,
-  decodeStepId,
   type AcceptedInput,
-  type AgentCheckpoint,
   type AgentExecutionId,
-  type AgentJournal,
+  type AgentLoopJournal,
   type DurableEvidence,
+  type LoopJournalOpen,
+  type LoopRecordEntry,
   type ModelReceptionTargets,
   type PendingCall,
 } from '@omne-harness/agent-contract'
 import {
   agentJournalEntriesKey,
   agentJournalKey,
+  agentLoopJournalKey,
   agentMaterialsKey,
   agentModelReceptionTargetsKey,
   agentReceivedCommitsKey,
@@ -87,7 +88,6 @@ import {
   agentJournalCombination,
   createAgentJournalRow,
 } from '../../src/rows/agent-journal/index.ts'
-import { releaseCancellation } from '../../src/entry/cancellation-installation.ts'
 import { sessionStorageRow } from '../../src/rows/session-storage/index.ts'
 import { storageRow } from '../../src/rows/storage/index.ts'
 import { declared, loadTree, makeBase, type LoadedTree } from '../rows/session-fixtures/tree.ts'
@@ -162,38 +162,21 @@ const callOf = (name: string): ModelCallId => must(decodeModelCallId(`mcall_${na
 const modelOp = (name: string) => must(decodeModelOperationId(`mop_${name}`))
 const agentOp = (text: string) => must(decodeAgentOperationId(text))
 
-function checkpoint(): AgentCheckpoint {
-  const adoption = { owner: 'test', name: 'checkpoint', revision: '1', digest: 'test:checkpoint' }
-  return {
-    schema: adoption,
-    definition: adoption,
-    step: must(decodeStepId('step-1')),
-    position: 'E3',
-    calls: [],
-    passages: [],
-    batch: null,
-    inputBatch: null,
-    requestPreparation: null,
-    compaction: null,
-    adoptedContext: null,
-    guard: null,
-    chain: null,
-    priorConditions: null,
-    currentHandoff: null,
-    replyAdmissionRead: { kind: 'unverified' },
-    voided: [],
-  }
-}
-
 const DEFINITION = { owner: 'test', name: 'definition', revision: '1', digest: 'test:definition' }
 const PROVIDER = { owner: 'test', name: 'message-handoff', revision: '1', digest: 'test:handoff' }
+const LOOP = {
+  name: 'careful',
+  version: 'sha256:careful-v1',
+  startedAt: 1_700_000_000_000,
+  seed: 7,
+}
 
 function openInputOf(
   access: SessionAccess<string>,
   execution: AgentExecutionId,
   grant: DurableEvidence,
   initial: AcceptedInput,
-): Parameters<AgentJournal<string>['open']>[0] {
+): LoopJournalOpen<string> {
   const entry = agentOp(`open-${access.session}`)
   const runtime = {
     instance: must(decodeAgentInstanceId('instance-1')),
@@ -236,7 +219,7 @@ function openInputOf(
       },
     ],
     runtime,
-    checkpoint: checkpoint(),
+    adoption: LOOP,
   }
 }
 
@@ -276,7 +259,7 @@ async function journalTree(base: ReturnType<typeof makeBase>) {
         domainRule: 'organization-account/1',
       }),
       // This world has no Runtime Context: the journal here does not tell the model.
-      declared(createAgentJournalRow({ cancellation: releaseCancellation }), {
+      declared(createAgentJournalRow(), {
         combinationVersion: combination.combinationVersion,
       }),
       declared(probe),
@@ -296,7 +279,7 @@ type JournalTree = Awaited<ReturnType<typeof journalTree>>
 
 async function openRun(t: JournalTree, access: SessionAccess<string>) {
   const port = t.service<SessionTransactionPort<string>>(sessionTransactionsKey)
-  const journal = t.service<AgentJournal<string>>(agentJournalKey)
+  const loops = t.service<AgentLoopJournal<string>>(agentLoopJournalKey)
   const value = creation({ initial: ordinaryInput('input-1') })
   const create: SessionCommand = {
     kind: 'create',
@@ -348,7 +331,7 @@ async function openRun(t: JournalTree, access: SessionAccess<string>) {
     priority: 'ordinary',
   }
   const opened = ok(
-    await journal.open(openInputOf(access, execution, started.receipt.source, initial)),
+    await loops.openLoop(openInputOf(access, execution, started.receipt.source, initial)),
   )
   ok(
     await port.commit({
@@ -383,8 +366,8 @@ async function waitOn(
   execution: AgentExecutionId,
   names: readonly string[],
 ) {
-  const journal = t.service<AgentJournal<string>>(agentJournalKey)
-  const loaded = ok(await journal.load({ ...access, execution }))
+  const loops = t.service<AgentLoopJournal<string>>(agentLoopJournalKey)
+  const loaded = ok(await loops.loadLoop({ ...access, execution }))
   const authority = loaded.executionAttachment
   if (authority === null) throw new Error('fixture: attached')
   const calls = names.map((name): Extract<PendingCall, { kind: 'model' }> => ({
@@ -402,22 +385,29 @@ async function waitOn(
     position: consumerOf(execution),
     fixed: evidence(`request-${name}`),
   }))
-  const waits = calls.map(pending => ({ kind: 'producer' as const, pending }))
+  // Each call as the loop issues it: asked, past its before-call pass, then out with its effect.
+  const append = calls.flatMap(({ action }, index): LoopRecordEntry[] => {
+    const call = index + 1
+    const target = { kind: 'model' as const, action }
+    const point = 'before_model_call' as const
+    return [
+      { kind: 'asked', call, target, request: null },
+      { kind: 'agent-pass', call, point, action: null, chain: [] },
+      { kind: 'agent-passed', call, point, action: null, outcome: 'go', effect: null },
+      { kind: 'issued', call, target },
+    ]
+  })
   ok(
-    await journal.commit({
+    await loops.appendLoop({
       ...access,
       execution,
       operation: agentOp('pending-calls'),
       authority,
       expected: loaded.revision,
-      checkpoint: { ...loaded.checkpoint, calls },
-      state: { kind: 'waiting', waits },
-      events: [{ kind: 'waiting', waits }],
+      append,
+      events: [],
       effects: calls.map(pending => ({ pending, action: pending.action, authority })),
       caller: { kind: 'none' },
-      replyAdmission: null,
-      handoff: null,
-      finish: null,
     }),
   )
 }

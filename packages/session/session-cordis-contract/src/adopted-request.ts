@@ -30,7 +30,7 @@ export type SessionRequestChoicesRead =
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
 
 export interface SessionAdoptedRequests<P> {
-  /** The request adopted for the model call named by `reference`; without one, the latest of the session. */
+  /** The request adopted for the model call `reference` names while the record holds it; else the latest. */
   readAdoptedRequest(
     input: Readonly<{ access: Access<P>; session: SessionId; reference?: string }>,
   ): Promise<SessionAdoptedRequestRead>

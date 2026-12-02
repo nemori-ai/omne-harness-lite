@@ -2,7 +2,7 @@ import type {
   Access,
   AgentExecutionId,
   AgentInstanceId,
-  ExecutionSnapshot,
+  ExecutionStatusSnapshot,
   NestedActionAdmission,
   Reply,
 } from '@omne-harness/agent-contract'
@@ -11,8 +11,8 @@ import type { TenantId } from '@omne-harness/legal-identity'
 type Asked = Access<unknown> & Readonly<{ execution: AgentExecutionId }>
 
 export type NestedEntryInput = Readonly<{
-  /** Reads the execution after the access check of the host. */
-  load(request: Asked): Reply<ExecutionSnapshot>
+  /** Reads where the execution is attached after the access check of the host, whichever record it keeps. */
+  load(request: Asked): Reply<Pick<ExecutionStatusSnapshot, 'executionAttachment'>>
   /** The entry of the runtime that runs on this host now, when there is one. */
   runtimeOf(tenant: TenantId, instance: AgentInstanceId): NestedActionAdmission<unknown> | undefined
   record(level: 'error', message: string): void

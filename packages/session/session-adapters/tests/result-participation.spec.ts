@@ -1,29 +1,13 @@
 import { it, expect } from 'vitest'
 import { scene, ok, operation, evidence } from './fixtures/common-journal.ts'
+import { issue } from './fixtures/loop-writes.ts'
+import { resultsOf } from './fixtures/progression.ts'
 import { toolCall } from './fixtures/tool-call.ts'
 
 async function prepared(name: string) {
   const s = await scene(name),
     tool = toolCall(s.access.tenant, name)
-  ok(
-    await s.view.journal.commit({
-      ...s.access,
-      execution: s.execution,
-      operation: operation('original-pending'),
-      authority: s.opened.authority,
-      expected: s.opened.receipt.revision,
-      checkpoint: { ...s.checkpoint, batch: tool.batch },
-      state: { kind: 'advancing' },
-      events: [],
-      effects: [
-        { action: tool.pending.action, pending: tool.pending, authority: s.opened.authority },
-      ],
-      caller: { kind: 'none' },
-      replyAdmission: null,
-      handoff: null,
-      finish: null,
-    }),
-  )
+  await issue(s, 'original-pending', [tool.pending])
   const request = {
     ...s.access,
     execution: s.execution,
@@ -69,8 +53,7 @@ for (const kind of ['custody', 'processed'] as const)
     expect(bound).toBeDefined()
     expect(result).toBeDefined()
     expect(bound?.revision).not.toBe(result?.revision)
-    const loaded = ok(await s.view.journal.load({ ...s.access, execution: s.execution }))
-    expect(loaded.results).toHaveLength(1)
+    expect(resultsOf(s)).toHaveLength(1)
     expect(ok(await s.backend.transactions.readWork(s.access)).waiting).toEqual([])
     const root = s.view.controls.root()
     expect(ok(await s.view.journal.recordResult(request))).toEqual(receipt)
@@ -89,7 +72,7 @@ it('an unknown preparation stops the new result; retry recognizes the old regist
   expect(await s.view.journal.recordResult(s.request)).toMatchObject({
     failure: { kind: 'commit-unknown' },
   })
-  expect(ok(await s.view.journal.load({ ...s.access, execution: s.execution })).results).toEqual([])
+  expect(resultsOf(s)).toEqual([])
   const rows = s.backend.controls.entriesOf(s.access.tenant, s.access.session)
   expect(rows.filter(row => row.kind === 'call.bound')).toHaveLength(1)
   expect(rows.some(row => row.kind === 'call.result-preserved')).toBe(false)
@@ -107,11 +90,10 @@ for (const point of ['before-publish', 'after-publish'] as const)
     expect(await s.view.journal.recordResult(s.request)).toMatchObject({
       failure: { kind: point === 'before-publish' ? 'unavailable' : 'commit-unknown' },
     })
-    const rows = s.backend.controls.entriesOf(s.access.tenant, s.access.session),
-      loaded = ok(await s.view.journal.load({ ...s.access, execution: s.execution }))
+    const rows = s.backend.controls.entriesOf(s.access.tenant, s.access.session)
     expect(rows.filter(row => row.kind === 'call.bound')).toHaveLength(1)
     expect(rows.some(row => row.kind === 'call.result-preserved')).toBe(point === 'after-publish')
-    expect(loaded.results.length).toBe(point === 'after-publish' ? 1 : 0)
+    expect(resultsOf(s).length).toBe(point === 'after-publish' ? 1 : 0)
     ok(await s.view.journal.recordResult(s.request))
     expect(
       s.backend.controls

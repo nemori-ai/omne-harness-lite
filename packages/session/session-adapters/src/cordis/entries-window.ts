@@ -23,7 +23,7 @@ import { canonical } from '../testing/canonical.ts'
 
 const ENTRY_PAGE = 256
 
-export type WindowItem<E> = Readonly<{ sequence: string; entry: E }>
+type WindowItem<E> = Readonly<{ sequence: string; entry: E }>
 
 export async function entriesAfter<P>(
   read: AgentJournalEntries<P>['read'],

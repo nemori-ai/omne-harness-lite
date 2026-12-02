@@ -1,8 +1,9 @@
-import type { AgentProvider } from '@omne-harness/agent'
+import type { RoutedRuntime } from './loop-routing.ts'
 import type {
   Access,
   AgentAccessOperation,
   AgentAccessTarget,
+  AgentExecutionId,
   AgentExecutionRecovery,
   AgentInstanceId,
   AgentJournal,
@@ -43,7 +44,7 @@ export type RecoveryEntryInput = Readonly<{
   live(
     tenant: TenantId,
     instance: AgentInstanceId,
-  ): Readonly<{ provider: AgentProvider<unknown> | null; reported: AgentState }> | null
+  ): Readonly<{ provider: RoutedRuntime | null; reported: AgentState }> | null
   journal: AgentJournal<unknown>
   loops: Pick<AgentLoopJournal<unknown>, 'loadLoop'>
   lostContact: ((instance: AgentInstanceId) => DurableEvidence | null) | undefined
@@ -53,24 +54,16 @@ export type RecoveryEntryInput = Readonly<{
 /** The recovery entry of a host: Journal reads, a detach that takes over a live runtime only when allowed, a handover asked of the runtime that holds the attachment. */
 export function recoveryEntry(input: RecoveryEntryInput): AgentExecutionRecovery<unknown> {
   const { through, qualify, live, journal } = input
-  const on = (execution: Parameters<AgentJournal<unknown>['load']>[0]['execution']) =>
-    ({ kind: 'execution', execution }) as const
+  const on = (execution: AgentExecutionId) => ({ kind: 'execution', execution }) as const
   return {
     query: request =>
       through(request, 'query', on(request.execution), () => journal.query(request)),
-    load: request => through(request, 'load', on(request.execution), () => journal.load(request)),
-    // The one place a status splits: an execution that keeps a loop record answers from it, any other from its snapshot.
     status: request =>
       through(request, 'load', on(request.execution), async () => {
         const { principal, tenant, execution } = request
         const looped = await input.loops.loadLoop({ principal, tenant, execution })
-        if ('ok' in looped) {
-          const { revision, state, history, executionAttachment } = looped.ok
-          return succeed({ execution, revision, state, history, executionAttachment })
-        }
-        const loaded = await journal.load({ principal, tenant, execution })
-        if ('failure' in loaded) return loaded
-        const { revision, state, history, executionAttachment } = loaded.ok
+        if ('failure' in looped) return looped
+        const { revision, state, history, executionAttachment } = looped.ok
         return succeed({ execution, revision, state, history, executionAttachment })
       }),
     reconcile: request =>

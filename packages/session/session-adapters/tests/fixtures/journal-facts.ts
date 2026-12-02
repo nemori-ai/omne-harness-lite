@@ -22,7 +22,6 @@ import {
   batchBytes,
   emptySessionView,
   fold,
-  heldBy,
   holdText,
   refOf,
   type Batch,
@@ -32,6 +31,8 @@ import {
   type PublishedBatch,
   type Ref,
 } from '../../src/journal/index.ts'
+import { materialHold } from '../../src/journal/facts.ts'
+import { canonical } from '../../src/testing/canonical.ts'
 import type { Random } from './property.ts'
 
 function minted<T>(decoded: { ok: T } | { failure: unknown }, text: string): T {
@@ -85,10 +86,37 @@ type Builder = {
   held: HoldRef[]
 }
 
-// What the Journal writes beside a cursor move: the holds the checkpoint gained and let go, read
-// from its calls the way the Journal reads them.
+// The holds an execution recorded before loop records wrote beside a cursor move: the action, the
+// consumption and the request each waiting call was fixed on, until Tool accepted that request.
+function heldBy(calls: readonly PendingCall[]): HoldRef[] {
+  const unaccepted = calls.filter(
+    call =>
+      !(
+        call.kind === 'tool' &&
+        call.association === 'associated' &&
+        call.acceptance === 'accepted'
+      ),
+  )
+  const named = (kind: HoldRef[0], ids: readonly string[]): HoldRef[] =>
+    [...new Set(ids)].map(id => [kind, id])
+  return [
+    ...named(
+      'action',
+      calls.map(call => call.action),
+    ),
+    ...named(
+      'consumption',
+      calls.map(call => call.consumption),
+    ),
+    ...named(
+      'material',
+      unaccepted.map(call => materialHold(canonical(call.fixed))),
+    ),
+  ]
+}
+
 function holdsOf(builder: Builder, step: StepId, calls: readonly PendingCall[]): FactBody[] {
-  const next = heldBy({ calls, batch: null, passages: [], compaction: null } as never)
+  const next = heldBy(calls)
   const wanted = new Set(next.map(holdText))
   const had = new Set(builder.held.map(holdText))
   const held = next.filter(ref => !had.has(holdText(ref)))
@@ -260,6 +288,7 @@ function roundBatches(builder: Builder, rng: Random): void {
         attempt: 0,
         action: modelAction,
         reference,
+        consumption: modelConsumption,
         cause: 'not-accepted',
         basis: evidence(`${builder.execution}/not-accepted/${builder.step}`),
       },

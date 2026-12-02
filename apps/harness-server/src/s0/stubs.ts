@@ -431,7 +431,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
     ],
   },
   'session-conditions': {
-    provides: ['agentConditions'],
+    provides: ['agentConditions', 'agentRunCancels'],
     injects: ['definitionMappings', 'session', 'storage', 'tenantDomainLookup'],
   },
   'agent-journal': {
@@ -502,6 +502,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
       'agentLoopSelection',
       'agentLoopDefinitions',
       'agentLoopPrograms',
+      'agentRunCancels',
       'agentHostPrincipal',
       'telemetry',
     ],

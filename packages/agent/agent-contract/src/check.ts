@@ -29,6 +29,16 @@ const DECLARATION_LIMITS: JsonLimits = {
   maxNumberLength: 100,
 }
 
+/** The bounds of data a run hands on: an object a loop hands a point, an output a member gives back. */
+export const RUNTIME_DATA_LIMITS: JsonLimits = {
+  maxDepth: 64,
+  maxMembers: 10_000,
+  maxItems: 1_000_000,
+  maxStringLength: 10_000_000,
+  maxNumberLength: 100,
+  maxBytes: 50_000_000,
+}
+
 const budget: SchemaBudget = {
   maxSnapshots: 4,
   maxConstructDepth: 40,
@@ -254,10 +264,11 @@ export async function checkJsonSchema(
   id: string,
   document: Readonly<Record<string, unknown>>,
   value: unknown,
+  limits: JsonLimits = DECLARATION_LIMITS,
 ): Promise<Checked<unknown>> {
-  const plain = copyPlain(value)
+  const plain = copyPlain(value, limits)
   if (!plain.ok) return { kind: 'local-refusal', reason: plain.reason }
-  const read = readPlainDocument(plain.value, DECLARATION_LIMITS)
+  const read = readPlainDocument(plain.value, limits)
   if (read === undefined || read.kind !== 'ok')
     return { kind: 'local-refusal', reason: 'malformed' }
   const ref = defineSchema({

@@ -1,44 +1,55 @@
 import type { ContentBlock } from '@omne-harness/content-block'
 import {
+  decodeAgentOperationId,
+  foldLoopRecord,
   loopObligations,
+  type Access,
+  type AgentExecutionId,
+  type AgentOperationId,
+  type CommandReceipt,
   type ControlRecord,
   type Failure,
-  type LoopRecordEntry,
+  type LoopObligation,
   type LoopRecordRead,
   type LoopRecordView,
   type PendingCall,
 } from '@omne-harness/agent-contract'
+import { succeed, type Outcome } from '@omne-harness/operation-result'
 import {
   advanceModelControl,
   advanceToolControl,
   controlOperation,
   establishCancellation,
+  releaseCommand,
   toolControlOf,
 } from '../control.ts'
-import { contactMainCall } from '../loop/contact.ts'
-import { cancelInterrupt } from '../loop/coordinator-helpers.ts'
-import type { LoopDrive, Step } from './drive.ts'
-import { modelReceived } from './model-call.ts'
+import { accessGuard } from '../access.ts'
+import { cancelInterrupt } from '../call-interrupts.ts'
+import { agentEvidence } from '../identities.ts'
+import type { LoopDrive, LoopEngineDependencies, Step } from './drive.ts'
+import { stopsAsked } from './reading.ts'
+import { minted } from './requests.ts'
 
-// Controls live on the record: each one on a call goes to its callee once, whoever asked. After a cancel the decider
-// sleeps; each call still waited for is told, handed to the custodian, and the end waits on no call of unknown fate.
-
-type Fate = 'handed' | 'unknown' | Readonly<{ kind: 'lost'; failure: Failure }>
+// Controls live on the record: each one on a call goes to its callee once, whoever asked. A cancel is established and
+// each call still waited for is told it is no longer held; what is left to close belongs to the end.
 
 export class ControlSteps<P, B extends ContentBlock> {
   private readonly host: LoopDrive<P, B>
+  private readonly declined = new Set<string>()
+  private readonly cancelling = new Set<string>()
 
   constructor(host: LoopDrive<P, B>) {
     this.host = host
   }
 
-  /** Sends the next accepted control on a call that has not reached its callee yet; null when every one has. */
+  // A control not concluded is owed: the normal end waits for it, since Session hears no stage after the end.
   async forward(read: LoopRecordRead): Promise<Step | null> {
     const { deps, access, execution } = this.host
+    this.host.controlsOwed = false
     for (const record of read.controls) {
       const { stages } = record
-      if (stages['producer-confirmed'] !== undefined || stages['physically-stopped'] !== undefined)
-        continue
+      if (stages['producer-confirmed']?.state === 'reached') continue
+      if (stages['physically-stopped']?.state === 'reached') continue
       const tool = toolControlOf(record)
       const advanced =
         record.modelInvocation !== undefined
@@ -47,12 +58,18 @@ export class ControlSteps<P, B extends ContentBlock> {
             ? null
             : await advanceToolControl(deps, access, execution, tool)
       if (advanced === null) continue
-      return 'failure' in advanced ? this.host.unless(advanced.failure) : 'progress'
+      if ('failure' in advanced) return this.host.unless(advanced.failure)
+      this.host.controlsOwed = true
     }
     return null
   }
 
-  async cancel(read: LoopRecordRead, view: LoopRecordView, cancel: ControlRecord): Promise<Step> {
+  // Null once the cancel is established and every call waited for was told; the drive then hands it to the end.
+  async cancel(
+    read: LoopRecordRead,
+    view: LoopRecordView,
+    cancel: ControlRecord,
+  ): Promise<Step | null> {
     const { deps, access, execution } = this.host
     const { stages } = cancel
     if (
@@ -62,21 +79,56 @@ export class ControlSteps<P, B extends ContentBlock> {
       const established = await establishCancellation(deps.journal, access, execution, cancel)
       return 'failure' in established ? this.host.unless(established.failure) : 'progress'
     }
-    const asked = await this.ask(read, view, cancel)
-    if (asked !== null) return asked
-    const append: LoopRecordEntry[] =
-      view.state.kind === 'open' ? [{ kind: 'cancelled', control: cancel.operation }] : []
-    let unknown = false
-    for (const { call } of loopObligations(view)) {
-      const fate = await this.fateOf(this.pendingOf(read, view, call))
-      if (typeof fate === 'object') return fate
-      if (fate === 'unknown') unknown = true
-      else append.push({ kind: 'custody', call, why: 'cancel' })
+    return this.ask(read, view, cancel)
+  }
+
+  async askStop(read: LoopRecordRead): Promise<Step | null> {
+    const { deps, access, execution } = this.host
+    for (const { key, output } of stopsAsked(read.entries)) {
+      if (this.declined.has(key)) continue
+      if (this.cancelling.has(key)) return 'idle'
+      const guard = accessGuard<P>(access.tenant, deps.access)
+      const passed = await guard(access, 'control', { kind: 'execution', execution })
+      if ('failure' in passed) {
+        if (passed.failure.kind !== 'denied') return this.host.unless(passed.failure)
+        this.declined.add(key)
+        continue
+      }
+      const operation = minted(decodeAgentOperationId(key), key)
+      const reason = agentEvidence(`${execution}/${key}`, output)
+      const asked = await deps.loops.runs.request({ ...access, execution, operation, reason })
+      if ('failure' in asked) {
+        if (asked.failure.kind !== 'denied') return this.host.unless(asked.failure)
+        this.declined.add(key)
+        continue
+      }
+      this.cancelling.add(key)
+      return 'idle'
     }
-    if (!unknown) append.push({ kind: 'finished', outcome: { kind: 'cancelled' } })
-    return append.length > 0
-      ? this.host.commit(read, 0, `cancel-${view.length}`, { append })
-      : 'idle'
+    return null
+  }
+
+  async release(read: LoopRecordRead, view: LoopRecordView): Promise<Step | null> {
+    const card = loopObligations(view).find(owed => owed.kind === 'card')
+    if (card?.kind !== 'card') return null
+    const urgent = await this.urgent(read)
+    if (urgent === null) return null
+    if ('failure' in urgent) return this.host.unless(urgent.failure)
+    return this.host.cards.release(read, view, card.round, urgent.ok)
+  }
+
+  private async urgent(read: LoopRecordRead): Promise<Outcome<AgentOperationId, Failure> | null> {
+    const { deps, access, execution } = this.host
+    const left = await deps.journal.inputs({ ...access, execution, watermark: read.inputWatermark })
+    if ('failure' in left) return left
+    for (const input of left.ok.batch.ordered) {
+      const found = await deps.journal.inputAcceptance({ ...access, execution, input })
+      if ('failure' in found) return found
+      const entry = found.ok?.entry
+      const value = entry?.kind === 'submit' ? entry.value : entry?.initial
+      if (found.ok !== null && value?.priority === 'urgent') return succeed(found.ok.handoff.entry)
+    }
+    return null
   }
 
   // The control that tells a callee it is no longer held, one per call, accepted before the call is handed over.
@@ -86,8 +138,8 @@ export class ControlSteps<P, B extends ContentBlock> {
     cancel: ControlRecord,
   ): Promise<Step | null> {
     const { deps, access, execution } = this.host
-    for (const { call } of loopObligations(view)) {
-      const pending = this.pendingOf(read, view, call)
+    for (const owed of loopObligations(view)) {
+      const pending = pendingOf(read, owed)
       const interrupt = pending === null ? null : cancelInterrupt(access, cancel, pending)
       if (interrupt === null) continue
       const operation = controlOperation(execution, cancel.operation, interrupt.stage)
@@ -102,33 +154,40 @@ export class ControlSteps<P, B extends ContentBlock> {
     }
     return null
   }
+}
 
-  private pendingOf(read: LoopRecordRead, view: LoopRecordView, call: number): PendingCall | null {
-    const recorded = view.calls[call - 1]
-    if (recorded?.kind !== 'issued' || recorded.target.kind === 'finish') return null
-    const { action } = recorded.target
-    return read.effects.find(item => item.action === action)?.pending ?? null
-  }
+function pendingOf(read: LoopRecordRead, owed: LoopObligation): PendingCall | null {
+  if (!('action' in owed)) return null
+  return read.effects.find(item => item.action === owed.action)?.pending ?? null
+}
 
-  // A call is handed over unless whether its callee took it is not known: that one holds the end.
-  private async fateOf(pending: PendingCall | null): Promise<Fate> {
-    if (pending === null) return 'handed'
-    if (pending.kind === 'tool')
-      return pending.association === 'associated' && pending.acceptance === 'unknown'
-        ? 'unknown'
-        : 'handed'
-    const { deps, access } = this.host
-    const contact = await contactMainCall(deps, access, pending, () =>
-      modelReceived(deps, this.host.at(), pending),
-    )
-    switch (contact.kind) {
-      case 'journal-failed':
-        return { kind: 'lost', failure: contact.failure }
-      case 'unknown':
-      case 'model-failed':
-        return 'unknown'
-      default:
-        return 'handed'
-    }
+/** An urgent input frees the step from the record, not a memory: its calls' releases here, its card in `release`. */
+export async function releaseWaits<P, B extends ContentBlock>(
+  deps: LoopEngineDependencies<P, B>,
+  { principal, tenant, execution }: Access<P> & Readonly<{ execution: AgentExecutionId }>,
+  receipt: CommandReceipt,
+): Promise<Outcome<CommandReceipt, Failure>> {
+  const access = { principal, tenant }
+  const read = await deps.loops.journal.loadLoop({ ...access, execution })
+  if ('failure' in read) return read
+  const folded = foldLoopRecord(read.ok.entries)
+  if (!('ok' in folded) || folded.ok.state.kind !== 'open') return succeed(receipt)
+  if (read.ok.controls.some(control => control.command.kind === 'cancel')) return succeed(receipt)
+  for (const owed of loopObligations(folded.ok)) {
+    const pending = pendingOf(read.ok, owed)
+    if (pending === null) continue
+    const command = releaseCommand(access, pending, receipt.evidence)
+    if ('failure' in command) return command
+    if (command.ok === null) continue
+    const operation = controlOperation(execution, receipt.operation, `release/${pending.reference}`)
+    const accepted = await deps.journal.control({
+      ...access,
+      execution,
+      operation,
+      command: command.ok,
+    })
+    if ('failure' in accepted && !['invalid', 'terminal'].includes(accepted.failure.kind))
+      return accepted
   }
+  return succeed(receipt)
 }

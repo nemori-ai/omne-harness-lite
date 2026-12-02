@@ -12,16 +12,11 @@ import type {
   AgentAccessCheck,
   AgentAdoptions,
   AgentClock,
-  AgentExecutionRecovery,
-  AgentHandle,
   AgentInstanceId,
   AgentJournal,
   AgentJournalEntries,
   AgentMaterials,
   AgentRegistrationHandle,
-  AgentRuntime,
-  AgentRuntimeControl,
-  NestedActionAdmission,
   CallerCommit,
   ContextCompaction,
   CompactionInputReader,
@@ -58,7 +53,7 @@ export type AgentConfiguration = Readonly<{
   jointCommits: readonly Exclude<CallerCommit['kind'], 'none'>[]
   coordination: JournalCapabilities['coordination']
   loopGuardPolicy: Adoption
-  maxRunSteps?: number
+  maxLoopCalls?: number
 }>
 
 export type AgentRuntimeOptions = Readonly<{
@@ -112,12 +107,3 @@ type ToolRequestInput<P> = Access<P> &
     effectiveArguments: string
     consumer: T.ToolInvokeRequest['consumer']
   }>
-
-export interface AgentProvider<P> {
-  readonly runtime: AgentRuntime<P>
-  readonly observation: AgentHandle<P>
-  readonly recovery: AgentExecutionRecovery<P>
-  readonly control: AgentRuntimeControl<P>
-  /** Asks the running execution whether an action a program makes under a waiting tool call may run. */
-  readonly nested: NestedActionAdmission<P>
-}

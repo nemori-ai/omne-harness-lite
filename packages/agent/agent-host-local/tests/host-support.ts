@@ -1,5 +1,5 @@
 import { Context, type Fiber } from '@deepseek-ai/cordis'
-import { createAgentRuntime } from '@omne-harness/agent'
+import { createLoopRuntime } from '@omne-harness/agent'
 import {
   createTestAgentDependencies,
   type TestAgentControls,
@@ -16,9 +16,11 @@ import {
   type AgentJournal,
   type AgentJournalEntries,
   type AgentJournalEntry,
+  type AgentLoopJournal,
   type AgentRegistrationHandle,
   type AgentState,
   type Failure,
+  type LoopRecordEntry,
 } from '@omne-harness/agent-contract'
 import {
   ActionAdmissionService,
@@ -42,6 +44,7 @@ import {
   LoopDefinitionsService,
   LoopJournalService,
   LoopProgramsService,
+  RunCancelsService,
   LoopSelectionService,
   agentInstancesPlugin,
 } from '@omne-harness/agent-cordis-contract/cordis'
@@ -168,6 +171,7 @@ export const INJECTED = [
   'agentLoopSelection',
   'agentLoopDefinitions',
   'agentLoopPrograms',
+  'agentRunCancels',
   'agentHostPrincipal',
 ] as const
 export type Injected = (typeof INJECTED)[number]
@@ -203,6 +207,7 @@ const services: Readonly<Record<Exclude<Injected, 'agentHostPrincipal'>, unknown
   agentLoopSelection: LoopSelectionService,
   agentLoopDefinitions: LoopDefinitionsService,
   agentLoopPrograms: LoopProgramsService,
+  agentRunCancels: RunCancelsService,
 }
 
 export function serve(
@@ -273,7 +278,7 @@ export type World = Readonly<{
   dispose(): Promise<void>
 }>
 
-export type JournalCall = Readonly<{ method: 'load' | 'recordControl'; principal: unknown }>
+export type JournalCall = Readonly<{ method: 'recordControl'; principal: unknown }>
 
 export type QuiesceScript = 'drained' | 'unresolved' | 'hang' | 'throw' | 'drained-kept'
 
@@ -305,8 +310,8 @@ export function occupied(instance: AgentInstanceId): AgentState {
 function withRuntimeDuties(
   world: Pick<World, 'handles' | 'quiesced' | 'quiesceAnswers'>,
 ): RuntimeFactory {
-  return async (dependencies, options) => {
-    const made = await createAgentRuntime(dependencies, options)
+  return async (dependencies, options, reports) => {
+    const made = createLoopRuntime(dependencies, options, reports)
     const handle = dependencies.registration
     if ('failure' in made || handle === null) return made
     const { instance } = options.binding
@@ -314,50 +319,80 @@ function withRuntimeDuties(
     let draining = false
     const refuse = (diagnostic: string): Outcome<never, Failure> =>
       fail({ kind: 'unavailable', owner: 'runtime-duties', diagnostic })
-    const { runtime } = made.ok
+    const engine = made.ok
     return succeed({
-      ...made.ok,
-      runtime: {
-        instance: runtime.instance,
-        invoke(input) {
-          if (draining) return Promise.resolve(refuse('the runtime is draining'))
-          handle.report({ state: occupied(instance) })
-          return runtime.invoke(input)
-        },
-        resume(input) {
-          if (draining) return Promise.resolve(refuse('the runtime is draining'))
-          return runtime.resume(input)
-        },
+      ...engine,
+      invoke(input) {
+        if (draining) return Promise.resolve(refuse('the runtime is draining'))
+        handle.report({ state: occupied(instance) })
+        return engine.invoke(input)
       },
-      control: {
-        handOver: input => made.ok.control.handOver(input),
-        async quiesce(input) {
-          draining = true
-          world.quiesced.push(instance)
-          const decision = await dependencies.access.check({
-            access: { principal: input.principal, tenant: input.tenant },
-            operation: 'quiesce',
-            target: { kind: 'instance', instance },
-          })
-          if (decision.kind !== 'allowed') {
-            draining = false
-            return fail({ kind: 'denied', action: 'quiesce' })
-          }
-          const script = world.quiesceAnswers.shift() ?? 'drained'
-          if (script === 'unresolved') {
-            draining = false
-            return succeed({ kind: 'unresolved', remaining: [], evidence: input.reason })
-          }
-          if (script === 'hang') return new Promise(() => {})
-          if (script === 'throw') throw new Error('the runtime broke during quiesce')
-          if (script === 'drained-kept')
-            return succeed({ kind: 'drained', remaining: [], evidence: input.reason })
-          const withdrawn = await handle.withdraw(input)
-          if ('failure' in withdrawn) return withdrawn
+      resume(input) {
+        if (draining) return Promise.resolve(refuse('the runtime is draining'))
+        return engine.resume(input)
+      },
+      async quiesce(input) {
+        draining = true
+        world.quiesced.push(instance)
+        const decision = await dependencies.access.check({
+          access: { principal: input.principal, tenant: input.tenant },
+          operation: 'quiesce',
+          target: { kind: 'instance', instance },
+        })
+        if (decision.kind !== 'allowed') {
+          draining = false
+          return fail({ kind: 'denied', action: 'quiesce' })
+        }
+        const script = world.quiesceAnswers.shift() ?? 'drained'
+        if (script === 'unresolved') {
+          draining = false
+          return succeed({ kind: 'unresolved', remaining: [], evidence: input.reason })
+        }
+        if (script === 'hang') return new Promise(() => {})
+        if (script === 'throw') throw new Error('the runtime broke during quiesce')
+        if (script === 'drained-kept')
           return succeed({ kind: 'drained', remaining: [], evidence: input.reason })
-        },
+        const withdrawn = await handle.withdraw(input)
+        if ('failure' in withdrawn) return withdrawn
+        return succeed({ kind: 'drained', remaining: [], evidence: input.reason })
       },
     })
+  }
+}
+
+/** A loop journal that opens `execution` and reads back `entries`, and takes no commit: the engine drives it no further. */
+export function recordedLoop(
+  execution: AgentExecutionId,
+  entries: readonly LoopRecordEntry[],
+): AgentLoopJournal<unknown> {
+  const evidence = { owner: 'test-loops', record: 'r', revision: '1', digest: 'sha256:r' }
+  return {
+    openLoop: async input =>
+      succeed({
+        receipt: {
+          operation: input.operation,
+          execution,
+          revision: '1',
+          evidence,
+          state: 'applied',
+        },
+        authority: {
+          execution,
+          executionAttachment: ok(decodeExecutionAttachmentId('loop-attachment')),
+          instance: input.runtime.instance,
+          generation: '1',
+          source: evidence,
+        },
+      }) as never,
+    appendLoop: async () => fail({ kind: 'unavailable', owner: 'test-loops', diagnostic: 'none' }),
+    loadLoop: async () =>
+      succeed({
+        revision: '1',
+        entries,
+        inputWatermark: evidence,
+        effects: [],
+        controls: [],
+      }) as never,
   }
 }
 
@@ -390,10 +425,6 @@ export async function openWorld(options: WorldOptions = {}): Promise<World> {
   const base = controls.journal.port
   const logged: typeof base = {
     ...base,
-    load(input) {
-      journalCalls.push({ method: 'load', principal: input.principal })
-      return base.load(input)
-    },
     recordControl(input) {
       journalCalls.push({ method: 'recordControl', principal: input.principal })
       return base.recordControl(input)
@@ -451,6 +482,7 @@ export async function openWorld(options: WorldOptions = {}): Promise<World> {
     agentLoopSelection: loops.selection,
     agentLoopDefinitions: loops.definitions,
     agentLoopPrograms: loops.programs,
+    agentRunCancels: loops.runs,
   }
   const fibers: Record<string, Fiber> = {}
   for (const key of Object.keys(services) as (keyof typeof services)[]) {
@@ -466,7 +498,7 @@ export async function openWorld(options: WorldOptions = {}): Promise<World> {
   const factory: RuntimeFactory =
     options.factory === 'duties'
       ? withRuntimeDuties({ handles, quiesced, quiesceAnswers })
-      : (deps, opts, extras) => createAgentRuntime(deps, opts, extras)
+      : async (deps, opts, reports) => createLoopRuntime(deps, opts, reports)
   const configured = 'config' in options
   const plugin =
     options.plugin ??

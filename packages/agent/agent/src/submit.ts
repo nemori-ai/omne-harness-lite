@@ -10,15 +10,10 @@ import type {
   MessageHandoff,
   Reply,
 } from '@omne-harness/agent-contract'
-import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
-import { rejectedInput } from './loop/initial-admission.ts'
+import { fail, type Outcome } from '@omne-harness/operation-result'
+import { rejectedInput } from './initial-admission.ts'
 
 export type SubmitInput<P> = Parameters<AgentExecutionInput<P>['submit']>[0]
-
-export type SubmitPorts<P> = Readonly<{
-  journal: Pick<AgentJournal<P>, 'load' | 'submit' | 'inputAcceptance'>
-  handoff: Pick<MessageHandoff<P>, 'prepare'>
-}>
 
 /** Whether the execution has ended, read from whichever record it keeps. */
 export type Ended<P> = (
@@ -33,16 +28,6 @@ function requestOf<P>(input: SubmitInput<P>): InputHandoff {
     entry: { kind: 'submit', operation, execution, value },
     source: { kind: 'external-input', input: value.id },
   }
-}
-
-export function submitInput<P>(
-  ports: SubmitPorts<P>,
-  input: SubmitInput<P>,
-): Promise<Outcome<CommandReceipt, Failure>> {
-  return submitAccepting(ports, input, async at => {
-    const loaded = await ports.journal.load(at)
-    return 'failure' in loaded ? loaded : succeed(loaded.ok.state.kind === 'ended')
-  })
 }
 
 export async function submitAccepting<P>(

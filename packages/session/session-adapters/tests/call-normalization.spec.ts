@@ -3,6 +3,7 @@ import { decodeActionId, type PendingCall, type ProducedResult } from '@omne-har
 import { sampleReceivedModelResult } from '@omne-harness/agent-contract/testing'
 import { resolveModelInvocationRef } from '@omne-harness/model-contract'
 import { scene, ok, operation, operationId, evidence, instance } from './fixtures/common-journal.ts'
+import { append, askedOf, callOf, issue, nextCall, read } from './fixtures/loop-writes.ts'
 import { toolCall } from './fixtures/tool-call.ts'
 
 function modelCall(tenant: Parameters<typeof sampleReceivedModelResult>[0]) {
@@ -34,49 +35,15 @@ it('registers multiple producers with their original purposes and keeps event se
     model = modelCall(s.access.tenant),
     calls = [tool.pending, model.pending],
     waits = calls.map(pending => ({ kind: 'producer' as const, pending }))
+  await issue(s, 'wait', calls, { events: [{ kind: 'waiting', waits }] })
+  // Later appends move the head; the event keeps the sequence it was written at.
   let receipt = ok(
-    await s.view.journal.commit({
-      ...s.access,
-      execution: s.execution,
-      operation: operation('wait'),
-      authority: s.opened.authority,
-      expected: s.opened.receipt.revision,
-      checkpoint: { ...s.checkpoint, calls },
-      state: { kind: 'waiting', waits },
-      events: [{ kind: 'waiting', waits }],
-      effects: calls.map(pending => ({
-        pending,
-        action: pending.action,
-        authority: s.opened.authority,
-      })),
-      caller: { kind: 'none' },
-      replyAdmission: null,
-      handoff: null,
-      finish: null,
-    }),
+    await append(s, 'head-0', { append: [askedOf(nextCall(await read(s)), 'head-0')] }),
   )
-  let written = receipt
-  for (let i = 0; i < 3; i++) {
+  for (let i = 1; i < 3; i++)
     receipt = ok(
-      await s.view.journal.commit({
-        ...s.access,
-        execution: s.execution,
-        operation: operation(`head-${i}`),
-        authority: s.opened.authority,
-        expected: receipt.revision,
-        checkpoint: s.checkpoint,
-        state: { kind: 'advancing' },
-        events: [],
-        effects: [],
-        caller: { kind: 'none' },
-        replyAdmission: null,
-        handoff: null,
-        finish: null,
-      }),
+      await append(s, `head-${i}`, { append: [askedOf(nextCall(await read(s)), `head-${i}`)] }),
     )
-    if (i === 0) written = receipt
-    else expect(receipt.revision).toBe(written.revision)
-  }
   ok(
     await s.backend.controls.interpret({
       ...s.access,
@@ -91,9 +58,9 @@ it('registers multiple producers with their original purposes and keeps event se
     'extension',
   ])
   expect(snapshot.run.kind === 'active' && snapshot.run.execution).toMatchObject({
-    revision: '3',
+    revision: receipt.revision,
     readThrough: '1',
-    evidence: written.evidence,
+    evidence: receipt.evidence,
   })
   const rows = s.backend.controls
     .entriesOf(s.access.tenant, s.access.session)
@@ -105,28 +72,10 @@ it('registers multiple producers with their original purposes and keeps event se
     )
   expect(new Set(rows.map(row => row.revision)).size).toBe(1)
 })
-it('a producer event uses the original effect after checkpoint movement and remains bound to its initiating attempt', async () => {
+it('a producer event uses the original effect after a takeover and remains bound to its initiating attempt', async () => {
   const s = await scene('producer-first'),
     model = modelCall(s.access.tenant)
-  let receipt = ok(
-    await s.view.journal.commit({
-      ...s.access,
-      execution: s.execution,
-      operation: operation('original-effect'),
-      authority: s.opened.authority,
-      expected: s.opened.receipt.revision,
-      checkpoint: { ...s.checkpoint, calls: [model.pending] },
-      state: { kind: 'advancing' },
-      events: [],
-      effects: [
-        { pending: model.pending, action: model.pending.action, authority: s.opened.authority },
-      ],
-      caller: { kind: 'none' },
-      replyAdmission: null,
-      handoff: null,
-      finish: null,
-    }),
-  )
+  await issue(s, 'original-effect', [model.pending])
   const before = ok(await s.backend.transactions.readWork(s.access))
   if (before.run.kind !== 'active') throw new Error('active expected')
   const old = before.run.advance!.attempt
@@ -159,21 +108,19 @@ it('a producer event uses the original effect after checkpoint movement and rema
       takeover: evidence('takeover'),
     }),
   )
-  receipt = ok(
-    await s.view.journal.commit({
-      ...s.access,
-      execution: s.execution,
-      operation: operation('producer'),
+  // The new attempt answers the call the old attempt issued, with the result it produced.
+  const { consumption } = model.pending
+  const receipt = ok(
+    await append(s, 'producer', {
       authority: attached.authority,
-      expected: attached.receipt.revision,
-      checkpoint: s.checkpoint,
-      state: { kind: 'advancing' },
-      events: [{ kind: 'producer', result: model.result, consumption: model.pending.consumption }],
-      effects: [],
-      caller: { kind: 'none' },
-      replyAdmission: null,
-      handoff: null,
-      finish: null,
+      append: [
+        {
+          kind: 'fed',
+          call: await callOf(s, model.pending.action),
+          answer: { kind: 'received', consumption },
+        },
+      ],
+      events: [{ kind: 'producer', result: model.result, consumption }],
     }),
   )
   ok(
@@ -194,23 +141,8 @@ it('an unassociated Tool intent retains its original identity when a later event
     tool = toolCall(s.access.tenant),
     { reference: _reference, acceptance: _acceptance, ...rest } = tool.pending,
     intent: PendingCall = { ...rest, association: 'intent' }
-  let receipt = ok(
-    await s.view.journal.commit({
-      ...s.access,
-      execution: s.execution,
-      operation: operation('intent'),
-      authority: s.opened.authority,
-      expected: s.opened.receipt.revision,
-      checkpoint: { ...s.checkpoint, calls: [intent] },
-      state: { kind: 'waiting', waits: [{ kind: 'producer', pending: intent }] },
-      events: [{ kind: 'waiting', waits: [{ kind: 'producer', pending: intent }] }],
-      effects: [{ pending: intent, action: intent.action, authority: s.opened.authority }],
-      caller: { kind: 'none' },
-      replyAdmission: null,
-      handoff: null,
-      finish: null,
-    }),
-  )
+  const waits = (pending: PendingCall) => [{ kind: 'producer' as const, pending }]
+  await issue(s, 'intent', [intent], { events: [{ kind: 'waiting', waits: waits(intent) }] })
   ok(
     await s.backend.controls.interpret({
       ...s.access,
@@ -220,21 +152,12 @@ it('an unassociated Tool intent retains its original identity when a later event
     }),
   )
   expect(ok(await s.backend.transactions.readWork(s.access)).consumptions).toEqual([])
-  receipt = ok(
-    await s.view.journal.commit({
-      ...s.access,
-      execution: s.execution,
-      operation: operation('associate'),
-      authority: s.opened.authority,
-      expected: receipt.revision,
-      checkpoint: { ...s.checkpoint, calls: [tool.pending] },
-      state: { kind: 'waiting', waits: [{ kind: 'producer', pending: tool.pending }] },
-      events: [{ kind: 'waiting', waits: [{ kind: 'producer', pending: tool.pending }] }],
-      effects: [],
-      caller: { kind: 'none' },
-      replyAdmission: null,
-      handoff: null,
-      finish: null,
+  // Tool accepted the call: the same effect, now naming the invocation.
+  ok(
+    await append(s, 'associate', {
+      append: [],
+      effects: [{ pending: tool.pending, action: intent.action, authority: s.opened.authority }],
+      events: [{ kind: 'waiting', waits: waits(tool.pending) }],
     }),
   )
   ok(

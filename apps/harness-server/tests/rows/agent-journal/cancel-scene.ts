@@ -3,19 +3,19 @@ import {
   decodeAgentInstanceId,
   decodeAgentOperationId,
   decodeInputId,
-  decodeStepId,
 } from '@omne-harness/agent-contract'
 import type {
   AcceptedInput,
-  AgentCheckpoint,
   AgentExecutionId,
   AgentJournal,
+  AgentLoopJournal,
   AgentOperationId,
+  Authority,
   DurableEvidence,
-  ExecutionSnapshot,
-  FinishAuthorization,
+  LoopJournalOpen,
+  LoopRecordRead,
 } from '@omne-harness/agent-contract'
-import { agentJournalKey } from '@omne-harness/agent-cordis-contract/cordis'
+import { agentJournalKey, agentLoopJournalKey } from '@omne-harness/agent-cordis-contract/cordis'
 import type { Outcome } from '@omne-harness/operation-result'
 import type {
   SessionAccess,
@@ -52,29 +52,6 @@ const must = <T>(outcome: Outcome<T, unknown>): T => ok(outcome as Outcome<T, ne
 
 export const operation = (text: string): AgentOperationId => must(decodeAgentOperationId(text))
 
-function checkpoint(): AgentCheckpoint {
-  const adoption = { owner: 'test', name: 'checkpoint', revision: '1', digest: 'test:checkpoint' }
-  return {
-    schema: adoption,
-    definition: adoption,
-    step: must(decodeStepId('step-1')),
-    position: 'E3',
-    calls: [],
-    passages: [],
-    batch: null,
-    inputBatch: null,
-    requestPreparation: null,
-    compaction: null,
-    adoptedContext: null,
-    guard: null,
-    chain: null,
-    priorConditions: null,
-    currentHandoff: null,
-    replyAdmissionRead: { kind: 'unverified' },
-    voided: [],
-  }
-}
-
 const PROVIDER = {
   owner: 'test',
   name: 'message-handoff',
@@ -82,13 +59,19 @@ const PROVIDER = {
   digest: 'test:message-handoff',
 }
 const DEFINITION = { owner: 'test', name: 'definition', revision: '1', digest: 'test:definition' }
+const ADOPTION = {
+  name: 'careful',
+  version: 'sha256:careful-v1',
+  startedAt: 1_700_000_000_000,
+  seed: 7,
+}
 
 function openInputOf(
   access: SessionAccess<string>,
   execution: AgentExecutionId,
   grant: DurableEvidence,
   initial: AcceptedInput,
-): Parameters<AgentJournal<string>['open']>[0] {
+): LoopJournalOpen<string> {
   const entry = operation(`open-${access.session}`)
   const runtime = {
     instance: must(decodeAgentInstanceId('instance-1')),
@@ -131,20 +114,25 @@ function openInputOf(
       },
     ],
     runtime,
-    checkpoint: checkpoint(),
+    adoption: ADOPTION,
   }
 }
 
-export type Run = Readonly<{ access: SessionAccess<string>; execution: AgentExecutionId }>
+export type Run = Readonly<{
+  access: SessionAccess<string>
+  execution: AgentExecutionId
+  authority: Authority
+}>
 
 export type CancelTree = Readonly<{
   tree: LoadedTree
   journal: AgentJournal<string>
+  loops: AgentLoopJournal<string>
   openRun(access: SessionAccess<string>): Promise<Run>
   release(): void
 }>
 
-export async function cancelTree(cancellation: 'release' | 'absent'): Promise<CancelTree> {
+export async function cancelTree(): Promise<CancelTree> {
   const base = makeBase()
   const combination = agentJournalCombination()
   const policy = accessPolicyRow(request => ({
@@ -167,20 +155,16 @@ export async function cancelTree(cancellation: 'release' | 'absent'): Promise<Ca
         directoryFile: base.directoryFile,
         domainRule: 'organization-account/1',
       }),
-      declared(
-        cancellation === 'release'
-          ? createAgentJournalRow({
-              cancellation: (await import('../../../src/entry/cancellation-installation.ts'))
-                .releaseCancellation,
-            })
-          : createAgentJournalRow({}),
-        { combinationVersion: combination.combinationVersion },
-      ),
+      declared(createAgentJournalRow(), {
+        combinationVersion: combination.combinationVersion,
+      }),
     ],
   })
   const journal = tree.service<AgentJournal<string>>(agentJournalKey)
+  const loops = tree.service<AgentLoopJournal<string>>(agentLoopJournalKey)
   const port = tree.service<SessionTransactionPort<string>>(sessionTransactionsKey)
-  if (journal === undefined || port === undefined) throw new Error('the tree provides no Journal')
+  if (journal === undefined || loops === undefined || port === undefined)
+    throw new Error('the tree provides no Journal')
   async function openRun(access: SessionAccess<string>): Promise<Run> {
     const value = creation({ initial: ordinaryInput('input-1') })
     const create: SessionCommand = {
@@ -233,7 +217,7 @@ export async function cancelTree(cancellation: 'release' | 'absent'): Promise<Ca
       priority: 'ordinary',
     }
     const opened = ok(
-      await journal!.open(openInputOf(access, execution, started.receipt.source, initial)),
+      await loops!.openLoop(openInputOf(access, execution, started.receipt.source, initial)),
     )
     ok(
       await port!.commit({
@@ -255,9 +239,9 @@ export async function cancelTree(cancellation: 'release' | 'absent'): Promise<Ca
         guards: [],
       }),
     )
-    return { access, execution }
+    return { access, execution, authority: opened.authority }
   }
-  return { tree, journal, openRun, release: () => base.release() }
+  return { tree, journal, loops, openRun, release: () => base.release() }
 }
 
 export const sameTenant = (a: SessionAccess<string>, b: SessionAccess<string>) =>
@@ -290,92 +274,29 @@ export async function requestCancel(
   })
 }
 
-const load = async (journal: AgentJournal<string>, run: Run): Promise<ExecutionSnapshot> =>
-  ok(await journal.load({ ...run.access, execution: run.execution }))
+export const read = async (loops: AgentLoopJournal<string>, run: Run): Promise<LoopRecordRead> =>
+  ok(await loops.loadLoop({ ...run.access, execution: run.execution }))
 
-function authorizationOf(
-  snapshot: ExecutionSnapshot,
-  control: AgentOperationId,
-): Extract<FinishAuthorization, { kind: 'cancel' }> {
-  const record = snapshot.controls.find(item => item.operation === control)
-  if (record === undefined) throw new Error('the control should be saved')
-  return { kind: 'cancel', control, source: record.stages.accepted.source }
-}
-
+/** The loop ends cancelled under the control: one append, as the engine writes it once the cancel stands. */
 export async function endCancelled(
-  journal: AgentJournal<string>,
+  loops: AgentLoopJournal<string>,
   run: Run,
-  installation: DurableEvidence,
+  as: SessionAccess<string> = run.access,
   control: AgentOperationId = cancelId,
 ) {
-  const common = async (name: string) => {
-    const snapshot = await load(journal, run)
-    return {
-      snapshot,
-      common: {
-        ...run.access,
-        execution: run.execution,
-        operation: operation(name),
-        authorization: authorizationOf(snapshot, control),
-        expected: snapshot.revision,
-      },
-    }
-  }
-  const first = await common('cancel-establish')
-  const established = await journal.commitSettlement({
-    ...first.common,
-    installation,
-    kind: 'establish-cancellation',
-    predecessor: null,
-  })
-  if ('failure' in established) return established
-  const second = await common('cancel-judge')
-  const route = second.snapshot.settlement.route
-  if (route === null) throw new Error('a route is expected')
-  const judged = await journal.commitSettlement({
-    ...second.common,
-    installation,
-    kind: 'judge-cancellation',
-    candidate: route.candidate,
-    route: route.record,
-  })
-  if ('failure' in judged) return judged
-  const third = await common('cancel-prepare')
-  const prepared = await journal.prepareFinish({
-    ...third.common,
-    candidate: third.snapshot.settlement.candidate!.candidate,
-  })
-  if ('failure' in prepared) return prepared
-  const fourth = await load(journal, run)
-  if (fourth.state.kind !== 'settling') throw new Error('the execution should be settling')
-  return journal.tryFinish({
-    ...run.access,
+  const current = await read(loops, run)
+  return loops.appendLoop({
+    ...as,
     execution: run.execution,
     operation: operation('cancel-end'),
-    authorization: authorizationOf(fourth, control),
-    expected: fourth.revision,
-    intent: fourth.state.intent,
+    authority: run.authority,
+    expected: current.revision,
+    append: [
+      { kind: 'cancelled', control },
+      { kind: 'finished', outcome: { kind: 'cancelled' } },
+    ],
+    events: [],
+    effects: [],
+    caller: { kind: 'none' },
   })
 }
-
-export async function establishAs(
-  journal: AgentJournal<string>,
-  run: Run,
-  intruder: SessionAccess<string>,
-  installation: DurableEvidence,
-  control: AgentOperationId = cancelId,
-) {
-  const snapshot = await load(journal, run)
-  return journal.commitSettlement({
-    ...intruder,
-    execution: run.execution,
-    operation: operation('foreign-establish'),
-    authorization: authorizationOf(snapshot, control),
-    expected: snapshot.revision,
-    installation,
-    kind: 'establish-cancellation',
-    predecessor: null,
-  })
-}
-
-export { load }

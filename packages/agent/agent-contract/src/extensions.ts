@@ -11,23 +11,12 @@ import type {
   PassageId,
   UtcInstantText,
 } from './identity.ts'
+import type { AgentPoint } from './loop-record.ts'
 import type { CardAnswer, CardRemark, Subject } from './passages.ts'
 
-export const POSITIONS = [
-  'execution_started',
-  'before_compaction',
-  'after_compaction',
-  'before_model_call',
-  'after_model_call',
-  'before_action',
-  'after_action',
-  'before_terminal',
-  'after_terminal',
-] as const
-export type Position = (typeof POSITIONS)[number]
 /** A point a loop definition declares, written <loop>.<point>. */
 export type LoopPointPosition = `${string}.${string}`
-export type ExtensionPosition = Position | LoopPointPosition
+export type ExtensionPosition = AgentPoint | LoopPointPosition
 export type Dimension =
   | Readonly<{ ending: 'complete_reply' | 'failure' }>
   | Readonly<{ scope: 'each' | 'batch' }>
@@ -39,7 +28,7 @@ export type ExtensionImplementationDeclaration =
   | Readonly<{ kind: 'builtin'; builtinName: string }>
   | Readonly<{ kind: 'command'; interpreter: string; entry: string; timeout: string }>
 export type NeedDeclaration = Readonly<{ name: string; schema: Adoption; required: boolean }>
-export type LoopExtensionDeclaration<Where extends ExtensionPosition = Position> = Readonly<{
+export type LoopExtensionDeclaration<Where extends ExtensionPosition = AgentPoint> = Readonly<{
   name: string
   position: Where
   dimension?: Dimension
@@ -63,7 +52,7 @@ export const ACTION_ADMISSION_IMPLEMENTATION: Adoption = Object.freeze({
 })
 
 export type ExtensionInput = Readonly<{
-  position: Position
+  position: AgentPoint
   dimension?: Dimension
   subject: Subject
   earlier: readonly Conclusion[]
@@ -75,6 +64,7 @@ export type ExtensionInput = Readonly<{
 export type LoopPointObject = Readonly<{ [key: string]: unknown }>
 export type LoopPointOutput =
   | Readonly<{ kind: 'observed' }>
+  | Extract<ExtensionOutput, { kind: 'inject' }>
   | Readonly<{ kind: 'rewrite'; subject: LoopPointObject }>
   | Readonly<{ kind: 'veto'; reason: string }>
 /** What a member at a loop point concluded; `error` says why it is not the member's own output. */
@@ -109,7 +99,7 @@ export type ExtensionOutput =
 export type DecisionCardDraft = Readonly<{
   explanation: string
   options: readonly [CardOption, ...CardOption[]]
-  about: Readonly<{ position: Position; action?: ActionId }>
+  about: Readonly<{ position: ExtensionPosition; action?: ActionId }>
   proposedRewrite?: Readonly<{ option: CardOption['id']; effectiveArguments: string }>
   /** Filled by the card's issuer under the human-intervention card contract; the Agent does not read it. */
   detail?: JsonValue
@@ -143,7 +133,7 @@ export type ActionIdentity =
       call: M.ModelCallId
     }>
   | Readonly<{
-      position: Exclude<Position, 'before_action' | 'after_action' | 'after_model_call'>
+      position: Exclude<AgentPoint, 'before_action' | 'after_action' | 'after_model_call'>
       action?: never
       call?: never
     }>

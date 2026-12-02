@@ -1,3 +1,4 @@
+import type { AgentPoint } from './loop-record.ts'
 import type { PreparedCompactionCommit, CompactionOutcome } from './compaction.ts'
 import type { Message } from '@omne-harness/message'
 import type { ContentBlock } from '@omne-harness/content-block'
@@ -24,7 +25,6 @@ import type {
   LoopExtensionDeclaration,
   LoopExtensionImplementation,
   LoopPointPosition,
-  Position,
 } from './extensions.ts'
 import type {
   Access,
@@ -113,7 +113,7 @@ export type PassageProgress =
     }>
 export type Passage = Readonly<{
   id: PassageId
-  position: Position
+  position: AgentPoint
   dimension: Dimension | null
   purpose: 'main' | null
   action: ActionId | null
@@ -180,7 +180,7 @@ export type ChainMember = Readonly<{
 /** The extension chain of one pass: read once when the pass begins, saved with the first requested call, then fixed. */
 export type ExtensionChain = Readonly<{
   pass: string
-  position: Position
+  position: AgentPoint
   dimension: Dimension | null
   purpose: 'main' | null
   members: readonly ChainMember[]
@@ -188,7 +188,7 @@ export type ExtensionChain = Readonly<{
   basis: DurableEvidence | null /** Set when the tenant-enabled members could not be read after the terminal: this pass was not observed. */
   unread?: DurableEvidence
 }>
-export type EnabledExtension<Where extends ExtensionPosition = Position> = Readonly<{
+export type EnabledExtension<Where extends ExtensionPosition = AgentPoint> = Readonly<{
   declaration: LoopExtensionDeclaration<Where>
   implementation: Adoption
 }>
@@ -198,7 +198,7 @@ export interface EnabledExtensions<P> {
     input: Access<P> &
       Readonly<{
         execution: AgentExecutionId
-        position: Position
+        position: AgentPoint
         dimension: Dimension | null
         purpose: 'main' | null
       }>,
@@ -225,12 +225,17 @@ export interface ExtensionImplementations<P> {
   ): Reply<LoopExtensionImplementation>
 }
 export interface SystemExtensions<P> {
-  resolve(input: Access<P> & Readonly<{ passage: Passage }>): Reply<LoopExtensionImplementation>
+  resolve(
+    input: Access<P> & Readonly<{ passage: Passage | LoopPointPassage }>,
+  ): Reply<LoopExtensionImplementation>
+  readPoint(
+    input: Access<P> & Readonly<{ execution: AgentExecutionId; point: LoopPointPosition }>,
+  ): Reply<readonly EnabledExtension<LoopPointPosition>[]>
   read(
     input: Access<P> &
       Readonly<{
         execution: AgentExecutionId
-        position: Position
+        position: AgentPoint
         dimension: Dimension | null
         purpose: 'main' | null
       }>,

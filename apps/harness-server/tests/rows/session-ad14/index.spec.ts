@@ -117,6 +117,7 @@ describe('the session-ad14 row: declaration', () => {
     const declaration = rowDeclarationOf(sessionAd14Row)
     expect(declaration).toEqual({
       row: 'session-ad14',
+      swap: 'rerun',
       implementation: 'real',
       manifest: {
         provides: ['sessionAgentDrive'],

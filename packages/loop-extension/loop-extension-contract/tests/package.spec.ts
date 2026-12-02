@@ -8,7 +8,7 @@ import {
   loopExtensionBodyContract,
   loopExtensionCategoryDisplay,
 } from '@omne-harness/loop-extension-contract'
-import { POSITIONS } from '@omne-harness/agent-contract'
+import { AGENT_POINTS } from '@omne-harness/agent-contract'
 import type { JsonValue, PackageReader } from '@omne-harness/assets'
 import { fail } from '@omne-harness/operation-result'
 import { builtin, command, packageOf, text } from './support.ts'
@@ -296,13 +296,14 @@ describe('the texts a person and an agent read', () => {
     expect(item?.presentation.description).toContain('持有它不等于运行它')
   })
 
-  it('the authoring text carries a whole declaration that the contract accepts, and the nine positions', async () => {
+  it("the authoring text carries a whole declaration that the contract accepts, Agent's points and how a loop's point is written", async () => {
     const lines = (loopExtensionCategoryDisplay.authoring ?? '').split('\n')
     const start = lines.indexOf('extension.json:')
     const declaration = JSON.parse(lines.slice(start + 1, start + 3).join('')) as { entry?: string }
     const body = await bodyOf({ [DECLARATION_PATH]: text(declaration), 'watch.mjs': '' })
     expect(declarationOf(body)?.name).toBe('watch')
-    for (const position of POSITIONS)
-      expect(loopExtensionCategoryDisplay.authoring).toContain(position)
+    for (const point of AGENT_POINTS)
+      expect(loopExtensionCategoryDisplay.authoring).toContain(point)
+    expect(loopExtensionCategoryDisplay.authoring).toContain('<loop>.<point>')
   })
 })

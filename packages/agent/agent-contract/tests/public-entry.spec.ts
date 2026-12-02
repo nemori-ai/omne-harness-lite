@@ -639,10 +639,8 @@ it('classifies an attribute item string separately from a broken attribute', asy
   ).toEqual({ kind: 'refused', reason: 'malformed' })
 })
 
-const NINE_POSITIONS = [
+const AGENT_POINT_NAMES = [
   'execution_started',
-  'before_compaction',
-  'after_compaction',
   'before_model_call',
   'after_model_call',
   'before_action',
@@ -650,7 +648,7 @@ const NINE_POSITIONS = [
   'before_terminal',
   'after_terminal',
 ] as const
-const BEFORE = ['before_compaction', 'before_model_call', 'before_action', 'before_terminal']
+const BEFORE = ['before_model_call', 'before_action', 'before_terminal']
 const POWER_NAMES = ['observe', 'rewrite', 'veto'] as const
 
 function dimensionAt(position: string): Record<string, unknown> {
@@ -671,8 +669,8 @@ function judgeOne(declaration: Record<string, unknown>) {
   return judgeLoopExtensions([declaration])
 }
 
-it('accepts every declared power at each of the nine positions', async () => {
-  for (const position of NINE_POSITIONS) {
+it("accepts every declared power at each of Agent's seven points", async () => {
+  for (const position of AGENT_POINT_NAMES) {
     for (const power of POWER_NAMES) {
       const judged = await judgeOne(declare(position, power))
       expect(judged, `${position} ${power}`).toEqual({
@@ -683,8 +681,15 @@ it('accepts every declared power at each of the nine positions', async () => {
   }
 })
 
-it('refuses the position names that the nine-position set removed', async () => {
-  for (const position of ['attempt_started', 'before_persist_message', 'after_persist_message']) {
+// Compaction is the official loop's: its points are written default.before_compaction and default.after_compaction.
+it("refuses position names that are not Agent's points, the bare compaction ones among them", async () => {
+  for (const position of [
+    'attempt_started',
+    'before_persist_message',
+    'after_persist_message',
+    'before_compaction',
+    'after_compaction',
+  ]) {
     expect(await judgeOne(declare(position, 'observe'))).toMatchObject({
       kind: 'refused',
       reason: 'unknown-position',
@@ -700,7 +705,7 @@ it('accepts a veto or rewrite declaration at the positions that follow the chang
 })
 
 it('caps a workspace source at observe at every position and drops the source from the value', async () => {
-  for (const position of NINE_POSITIONS) {
+  for (const position of AGENT_POINT_NAMES) {
     const observed = await judgeOne(declare(position, 'observe', { source: 'workspace' }))
     expect(observed, position).toEqual({ kind: 'accepted', value: [declare(position, 'observe')] })
     for (const power of ['rewrite', 'veto']) {
@@ -864,7 +869,7 @@ it('allows an onError policy by power at a before position and only ignore elsew
     rewrite: ['ignore', 'record'],
     veto: ['ignore', 'record', 'treat_as_veto'],
   }
-  for (const position of NINE_POSITIONS) {
+  for (const position of AGENT_POINT_NAMES) {
     for (const power of POWER_NAMES) {
       for (const onError of ['ignore', 'record', 'treat_as_veto']) {
         const allowed = BEFORE.includes(position)
@@ -888,7 +893,7 @@ it('allows an onError policy by power at a before position and only ignore elsew
 })
 
 it('allows unavailability veto only for a veto extension at a before position', async () => {
-  for (const position of NINE_POSITIONS) {
+  for (const position of AGENT_POINT_NAMES) {
     for (const power of POWER_NAMES) {
       const skip = await judgeOne(declare(position, power, { unavailability: 'skip' }))
       expect(skip.kind, `${position} ${power} skip`).toBe('accepted')

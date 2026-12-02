@@ -7,23 +7,26 @@ import type {
   DurableEvidence,
   Failure,
   LoopData,
-  Material,
+  LoopRecordView,
   PendingCall,
   Preparation,
   ReceivedEntry,
 } from '@omne-harness/agent-contract'
 import type { ContentBlock } from '@omne-harness/content-block'
 import type { TenantId } from '@omne-harness/legal-identity'
-import { judgeModelRequest } from '@omne-harness/model-contract/provider'
-import { succeed, type Outcome } from '@omne-harness/operation-result'
+import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { canonical } from '../canonical.ts'
 import type { AgentDependencies } from '../construction.ts'
-import { invocationParts, mainConsumption, mainInvocation, stepOf } from '../loop/identities.ts'
-import { consumeModelResult, type ModelResult } from '../loop/model-result.ts'
-import { mainPositionOf } from '../loop/snapshot-reads.ts'
-import { actionOf } from '../loop/tools.ts'
+import {
+  invocationParts,
+  mainConsumption,
+  mainInvocation,
+  mainPositionOf,
+  stepOf,
+} from '../identities.ts'
+import { consumeModelResult, type ModelResult } from '../model-result.ts'
+import { actionOf } from '../tool-calls.ts'
 import { readModelDeliveryMaterial } from '../receiving-material.ts'
-import { json, plain } from '../receiving-values.ts'
 import type { LoopToolCall } from './requests.ts'
 
 // A model call of a loop execution, named by its call number: the number stands for the step of the current loop.
@@ -37,51 +40,30 @@ export const modelPosition = (execution: AgentExecutionId, call: number) =>
 export function modelPending(
   tenant: TenantId,
   execution: AgentExecutionId,
-  call: number,
+  [call, attempt]: readonly [number, number],
   action: ActionId,
   fixed: DurableEvidence,
 ): ModelPending {
-  return { kind: 'model', purpose: 'main', action, ...modelSeat(tenant, execution, call), fixed }
+  const seat = modelSeat(tenant, execution, call, attempt)
+  return { kind: 'model', purpose: 'main', action, ...seat, fixed }
 }
 
-const fixedModelRequestSchema = {
-  owner: 'agent',
-  name: 'fixed-model-request',
-  revision: '1',
-  digest: 'agent:fixed-model-request/1',
-} as const
-
-export const modelRequestMaterial = (
-  request: ReadyRequest['request'],
-): Extract<Material<ContentBlock>, { kind: 'facts' }> => ({
-  kind: 'facts',
-  schema: fixedModelRequestSchema,
-  value: json(request),
-})
-
-export function fixedModelRequestOf(
-  material: Material<ContentBlock>,
-): ReadyRequest['request'] | null {
-  if (
-    material.kind !== 'facts' ||
-    canonical(material.schema) !== canonical(fixedModelRequestSchema)
-  )
-    return null
-  try {
-    const judged = judgeModelRequest('llm', plain(material.value))
-    return 'failure' in judged ? null : judged.ok
-  } catch {
-    return null
-  }
-}
+/** Which attempt a model call is at: one more for each time the Model authoritatively took no call of it. */
+export const attemptOf = (view: Pick<LoopRecordView, 'voided'>, call: number): number =>
+  view.voided.filter(item => item.call === call && item.cause === 'not-accepted').length
 
 type Seat = Pick<ModelPending, 'consumption' | 'position' | 'reference'>
 
-/** Where the result of model call k is received: fixed by the tenant, the execution and k alone. */
-export const modelSeat = (tenant: TenantId, execution: AgentExecutionId, call: number): Seat => ({
-  consumption: mainConsumption(execution, stepOf(call)),
+/** Where the result of model call k is received: fixed by the tenant, the execution, k and its attempt alone. */
+const modelSeat = (
+  tenant: TenantId,
+  execution: AgentExecutionId,
+  call: number,
+  attempt: number,
+): Seat => ({
+  consumption: mainConsumption(execution, stepOf(call), attempt),
   position: modelPosition(execution, call),
-  reference: mainInvocation(tenant, execution, stepOf(call)),
+  reference: mainInvocation(tenant, execution, stepOf(call), attempt),
 })
 
 function dataOf(tree: ActionToolCall['arguments']): LoopData {
@@ -102,6 +84,8 @@ function dataOf(tree: ActionToolCall['arguments']): LoopData {
 
 /** What the decider hears of a model call: the reply's text and the actions it proposes, or why there is none. */
 export function modelAnswer(result: ModelResult): LoopData {
+  if (result.kind === 'interrupted')
+    return { ok: false, interrupted: true, text: 'the model call was interrupted', actions: [] }
   if (result.kind !== 'reply')
     return { ok: false, text: `the model gave no usable reply (${result.kind})`, actions: [] }
   const { blocks } = result.reply
@@ -123,7 +107,6 @@ export type ResultReads<P> = Readonly<{
 }>
 type At<P> = Access<P> & Readonly<{ execution: AgentExecutionId }>
 
-/** The entry that received the result of a model call, or null while none has arrived. */
 export async function modelReceived<P>(
   reads: ResultReads<P>,
   at: At<P>,
@@ -153,7 +136,11 @@ export async function modelResultOf<P>(
   if ('failure' in material) return material
   const delivery = readModelDeliveryMaterial({ principal, tenant }, material.ok, expected)
   if (delivery?.kind !== 'result')
-    throw new TypeError(`the model result of call ${call} is not readable`)
+    return fail({
+      kind: 'invalid',
+      field: 'result',
+      reason: `the model result of call ${call} is not readable`,
+    })
   const { call: model } = invocationParts(delivery.key.reference, tenant)
   return consumeModelResult([execution, stepOf(call)], {
     produced: {
@@ -180,19 +167,21 @@ export function proposedAction(result: ModelResult, model: number, id: string): 
   return { action: action.id, act: action, original, effectiveArguments: action.effectiveArguments }
 }
 
-/** Reads back the action a recorded act asked: the reply of the model call that proposed it. */
-export async function askedAction<P>(
+export type AskedIndex = Readonly<{ model: number; attempt: number; id: string }>
+
+export function askedIndex(request: LoopData, index: number): AskedIndex | null {
+  const asked = request as Readonly<{ model?: unknown; attempt?: unknown; ids?: unknown }> | null
+  const id = Array.isArray(asked?.ids) ? (asked.ids as readonly unknown[])[index] : undefined
+  if (typeof asked?.model !== 'number' || typeof asked.attempt !== 'number') return null
+  return typeof id === 'string' ? { model: asked.model, attempt: asked.attempt, id } : null
+}
+
+export async function askedReply<P>(
   reads: ResultReads<P>,
   at: At<P>,
-  request: LoopData,
-): Promise<Outcome<ActCall | null, Failure>> {
-  const asked = request as Readonly<{ model?: unknown; id?: unknown }> | null
-  if (typeof asked?.model !== 'number' || typeof asked.id !== 'string') return succeed(null)
-  const model = asked.model
-  const entry = await modelReceived(reads, at, modelSeat(at.tenant, at.execution, model))
+  { model, attempt }: Pick<AskedIndex, 'model' | 'attempt'>,
+): Promise<Outcome<ModelResult | null, Failure>> {
+  const entry = await modelReceived(reads, at, modelSeat(at.tenant, at.execution, model, attempt))
   if ('failure' in entry) return entry
-  if (entry.ok === null) return succeed(null)
-  const result = await modelResultOf(reads, at, model, entry.ok)
-  if ('failure' in result) return result
-  return succeed(proposedAction(result.ok, model, asked.id))
+  return entry.ok === null ? succeed(null) : modelResultOf(reads, at, model, entry.ok)
 }

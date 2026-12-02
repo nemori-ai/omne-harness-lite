@@ -1,5 +1,6 @@
 // @module-tag slow
 import { testAdoption, testToolDefinition } from '@omne-harness/agent/testing'
+import { agentLoopJournalKey } from '@omne-harness/agent-cordis-contract/cordis'
 import { afterEach, describe, expect, it } from 'vitest'
 import { EARLIER, intakeAccess, ok, strangerAccess } from './world.ts'
 import { ad04RowsOf, historyReadGrowth, type RoundCount } from './w2-measure.ts'
@@ -42,9 +43,9 @@ describe('J1: three rounds of one conversation', () => {
     })
 
     const execution = await w.execution()
-    expect(await w.journal().load({ ...strangerAccess, execution })).toEqual({
-      failure: { kind: 'denied', action: 'load' },
-    })
+    expect(
+      await w.ctx.get(agentLoopJournalKey)!.loadLoop({ ...strangerAccess, execution }),
+    ).toEqual({ failure: { kind: 'denied', action: 'loadLoop' } })
     expect(await w.transactions.readWork(strangerAccess)).toMatchObject({
       failure: { kind: 'denied' },
     })

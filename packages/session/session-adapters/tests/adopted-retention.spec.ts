@@ -49,7 +49,7 @@ async function mounted(s: SqlScene) {
           execution: at.execution,
         }),
       ),
-    journal: () => c.journal(),
+    ports: () => c.ports(),
     latest: () => requests().readAdoptedRequest({ access: s.access, session: s.access.session }),
     choices: (tag: string) =>
       requests().readRequestChoices({
@@ -82,22 +82,22 @@ async function world(name: string) {
 describe('the adopted request of a session outlives the settle of its execution', () => {
   it('the latest adoption reads the same before and after each settle, across a second execution and a restart', async () => {
     const { s, target, m } = await world('retained-latest')
-    const opened = await openHanded(s, m.journal())
-    await adopt(s, m.journal(), opened, target, '1', { representations: [representation('a')] })
+    await openHanded(s, m.ports())
+    await adopt(s, m.ports(), target, '1', { representations: [representation('a')] })
     const first = await m.latest()
     expect(first).toMatchObject({
       kind: 'value',
       value: { execution: s.execution, reference: invocation(s.access.tenant, '1') },
     })
-    await endOpened(s, m.journal(), opened, refusedByModel())
+    await endOpened(s, m.ports(), refusedByModel())
     await m.interpret(s)
     await settled(s)
     expect(await m.latest()).toEqual(first)
 
     const s2 = await nextRun(s, 2)
-    const opened2 = await openHanded(s2, m.journal(), '2')
+    await openHanded(s2, m.ports(), '2')
     expect(await m.latest()).toEqual(first)
-    await adopt(s2, m.journal(), opened2, target, '2', { representations: [representation('b')] })
+    await adopt(s2, m.ports(), target, '2', { representations: [representation('b')] })
     const second = await m.latest()
     expect(second).toMatchObject({
       kind: 'value',
@@ -105,7 +105,7 @@ describe('the adopted request of a session outlives the settle of its execution'
     })
     if (first.kind !== 'value' || second.kind !== 'value') throw new Error('two values expected')
     expect(BigInt(second.value!.order) > BigInt(first.value!.order)).toBe(true)
-    await endOpened(s2, m.journal(), opened2, refusedByModel())
+    await endOpened(s2, m.ports(), refusedByModel())
     await m.interpret(s2)
     await settled(s2)
     expect(await m.latest()).toEqual(second)
@@ -117,11 +117,11 @@ describe('the adopted request of a session outlives the settle of its execution'
 
   it('the choices of each adopted request read the same while its execution lives, after it settles and after a restart; a call never adopted reads null', async () => {
     const { s, target, m } = await world('retained-choices')
-    const opened = await openHanded(s, m.journal())
-    await adopt(s, m.journal(), opened, target, '1', { representations: [representation('a')] })
+    await openHanded(s, m.ports())
+    await adopt(s, m.ports(), target, '1', { representations: [representation('a')] })
     const live = await m.choices('1')
     expect(live).toEqual({ kind: 'value', value: [choiceOf('a')] })
-    await endAndSettle(s, m.journal(), opened)
+    await endAndSettle(s, m.ports())
     expect(await m.choices('1')).toEqual(live)
     expect(await m.choices('never')).toEqual({ kind: 'value', value: null })
 
@@ -133,11 +133,11 @@ describe('the adopted request of a session outlives the settle of its execution'
 
   it('two model calls of one execution that adopt byte-identical records each get their choices', async () => {
     const { s, target, m } = await world('retained-identical')
-    const opened = await openHanded(s, m.journal())
+    await openHanded(s, m.ports())
     const values = { representations: [representation('a')] }
-    await adopt(s, m.journal(), opened, target, '1', values)
+    await adopt(s, m.ports(), target, '1', values)
     const one = await m.latest()
-    await adopt(s, m.journal(), opened, target, '2', { ...values, bytesOf: '1' })
+    await adopt(s, m.ports(), target, '2', { ...values, bytesOf: '1' })
     const two = await m.latest()
     if (one.kind !== 'value' || two.kind !== 'value') throw new Error('two values expected')
     expect(two.value?.reference).not.toBe(one.value?.reference)

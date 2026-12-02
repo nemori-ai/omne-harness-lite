@@ -1,6 +1,7 @@
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import { judgeContentBlock } from '@omne-harness/content-block'
+import { judgeJsonValue } from '@omne-harness/json-text'
 import { judgeMessage, parseMessageId, parseRecordEntryRef } from '@omne-harness/message'
 import {
   OVER_LIMIT_METRICS,
@@ -11,17 +12,20 @@ import {
   readProfileResolution,
 } from '@omne-harness/model-contract'
 import { z } from 'zod'
-import type {
-  CompactionHandoff,
-  CompactionInput,
-  CompactionOutcome,
-  CompactionRequest,
-  CompactionTaskRef,
-  CompactionTaskState,
+import {
+  COMPACTION_FAILURES,
+  type CompactionHandoff,
+  type CompactionInput,
+  type CompactionOutcome,
+  type CompactionRequest,
+  type CompactionTaskRef,
+  type CompactionTaskState,
 } from './compaction.ts'
+import type { NeededCompaction } from './loop-record.ts'
 import {
   decodeActionId,
   decodeCompactionOperationId,
+  decodePassageId,
   decodeCompactionTaskId,
   judgeAdoption,
   judgeEvidence,
@@ -146,7 +150,7 @@ const outcome = z.discriminatedUnion('kind', [
   }),
   z.strictObject({
     kind: z.literal('failed'),
-    reason: z.enum(['execution-failed', 'execution-limit', 'invalid-output', 'source-lost']),
+    reason: z.enum(COMPACTION_FAILURES),
     diagnostic: text,
   }),
   z.strictObject({ kind: z.literal('cancelled'), operation }),
@@ -185,6 +189,25 @@ const handoff = z.discriminatedUnion('kind', [
     completion: evidence,
   }),
 ])
+
+const neededCompaction = z.strictObject({
+  kind: z.literal('needs-compaction'),
+  id: checked(decodeActionId),
+  purpose: z.enum(['main', 'extension']),
+  position: consumer,
+  source: evidence,
+  state: checked(value => {
+    const judged = judgeJsonValue(value)
+    return 'ok' in judged ? succeed(judged.ok) : fail(judged.rejected)
+  }),
+  schema: adopted,
+  original: z.strictObject({
+    input: evidence,
+    alterations: z.array(evidence),
+    beforeModelCall: z.array(checked(decodePassageId)).nullable(),
+  }),
+  input: z.strictObject({ source: evidence, schema: adopted, digest: text }),
+})
 
 function freeze<T>(value: T): T {
   if (typeof value === 'object' && value !== null && !Object.isFrozen(value)) {
@@ -272,4 +295,12 @@ export function decodeCompactionOutcome(
   text: string,
 ): Outcome<CompactionOutcome, StructureFailure> {
   return decode(outcome, text)
+}
+
+/** A saved preparation that needs compaction, as an execution record keeps it. */
+export function judgeNeededCompaction(value: unknown): Outcome<NeededCompaction, StructureFailure> {
+  const parsed = neededCompaction.safeParse(value)
+  return parsed.success
+    ? succeed(freeze(parsed.data))
+    : fail({ field: parsed.error.issues[0]?.path.join('/') ?? '', reason: 'type' })
 }

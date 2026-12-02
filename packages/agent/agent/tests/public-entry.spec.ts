@@ -14,13 +14,10 @@ function forbidden(specifier: string): boolean {
   )
 }
 
-it('root entry exports the factory, evaluator, checkpoint, control advance, step limit default, producer receivers, the action and Tool qualification reads, the custody evidence, the tool request material and the telemetry facade; construction shapes are types', () => {
+it('root entry exports the loop engine and the official loop definition, the producer receivers, the action and Tool qualification reads, the custody evidence, the tool request material and the telemetry facade; construction shapes are types', () => {
   expect(Object.keys(agent).sort()).toEqual([
     'AGENT_CONSUMER_OWNER',
-    'DEFAULT_MAX_RUN_STEPS',
-    'advanceControl',
-    'agentCheckpointSchema',
-    'agentEvaluator',
+    'OFFICIAL_LOOP',
     'agentModelDeliverySchema',
     'agentPassSegments',
     'agentToolDeliverySchema',
@@ -29,7 +26,6 @@ it('root entry exports the factory, evaluator, checkpoint, control advance, step
     'createAgentCompactionCustodyEvidence',
     'createAgentCustodyEvidence',
     'createAgentModelReceiver',
-    'createAgentRuntime',
     'createAgentTelemetry',
     'createAgentToolReceiver',
     'createLoopRuntime',
@@ -42,7 +38,7 @@ it('root entry exports the factory, evaluator, checkpoint, control advance, step
   ])
 })
 
-it('testing entry exports the memory Journal, the scripted doubles, the clock and the assembly', async () => {
+it('testing entry exports the memory Journal, the scripted doubles, the clock, the assembly and a Model call waiting with no loop', async () => {
   const testing = await import('@omne-harness/agent/testing')
   expect(Object.keys(testing).sort()).toEqual([
     'TEST_OWNER',
@@ -63,9 +59,11 @@ it('testing entry exports the memory Journal, the scripted doubles, the clock an
     'createTableConditions',
     'createTestAgentDependencies',
     'createToolReceiverFixture',
+    'openWaitingModelCall',
     'readyPreparation',
     'testAdoption',
     'testEvidence',
+    'testModelRequest',
     'testToolDefinition',
   ])
 })

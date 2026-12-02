@@ -82,7 +82,7 @@ function issueReason(path: readonly (string | number)[], value: unknown): Refusa
 
 const utf8 = new TextEncoder()
 
-export function utf8Length(text: string): number {
+function utf8Length(text: string): number {
   return utf8.encode(text).byteLength
 }
 

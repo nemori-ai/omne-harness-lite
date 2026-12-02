@@ -3,11 +3,12 @@ import {
   decodeAgentExecutionId,
   decodeInputId,
   decodeActionId,
+  decodeStepId,
   judgeEvidence,
   judgeHandoffPrepare,
   judgeInputOrigin,
   type AgentAccessCheck,
-  type ExecutionSnapshot,
+  type LoopRecordRead,
   type HandoffOutcome,
   type MessageHandoff,
   type PendingHandoff,
@@ -628,24 +629,24 @@ describe('the invoke and submit branches', () => {
 describe('the execution branch', () => {
   async function prepared(name: string) {
     const f = await provided(name)
-    const opened = ok(await f.c.journal().open(f.s.openInput))
-    const loaded = ok(await f.c.journal().load({ ...agentAccess(f.s), execution: f.s.execution }))
+    const opened = ok(await f.c.ports().loopJournal.openLoop(f.s.openInput))
+    const ports = f.c.ports()
+    const loaded = ok(
+      await ports.loopJournal.loadLoop({ ...agentAccess(f.s), execution: f.s.execution }),
+    )
     const request = replyRequest(f.s, loaded, 'reply-01')
     ok(
-      await f.c.journal().commit({
+      await ports.loopJournal.appendLoop({
         ...agentAccess(f.s),
         execution: f.s.execution,
         operation: operation('prepare-h'),
         authority: opened.authority,
         expected: loaded.revision,
-        checkpoint: { ...loaded.checkpoint, position: 'Q2', currentHandoff: request.reference },
-        state: { kind: 'advancing' },
+        append: [],
         events: [],
         effects: [],
         caller: { kind: 'none' },
-        replyAdmission: null,
         handoff: { kind: 'prepare', request },
-        finish: null,
       }),
     )
     return { ...f, request, advance: opened.authority }
@@ -744,16 +745,18 @@ describe('lookup', () => {
   })
 })
 
-function replyRequest(s: SqlScene, snapshot: ExecutionSnapshot, name: string): PendingHandoff {
+const STEP = ok(decodeStepId('loop-step-2'))
+
+function replyRequest(s: SqlScene, snapshot: LoopRecordRead, name: string): PendingHandoff {
   const call = ok(decodeModelCallId(`mcall_${'0'.repeat(20)}${name.slice(-2).padStart(2, '0')}`))
   return {
     kind: 'execution',
     reference: { kind: 'execution', execution: s.execution, operation: operation(name) },
     predecessor: snapshot.revision,
-    position: { step: snapshot.checkpoint.step, node: 'I3', slot: null },
+    position: { step: STEP, node: 'loop', slot: 'reply' },
     source: {
       kind: 'model-reply',
-      step: snapshot.checkpoint.step,
+      step: STEP,
       action: ok(decodeActionId(`action-${name}`)),
       call,
       result: {

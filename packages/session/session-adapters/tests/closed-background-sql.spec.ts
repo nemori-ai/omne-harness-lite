@@ -1,11 +1,21 @@
 import { expect, it } from 'vitest'
-import type { ReceivedEntry } from '@omne-harness/agent-contract'
-import { resolveToolInvocationRef } from '@omne-harness/tool-contract'
+import type { PendingCall, ReceivedEntry } from '@omne-harness/agent-contract'
+import { resolveToolInvocationRef, type ToolInvocationRef } from '@omne-harness/tool-contract'
 import { decodeToolResultVersion } from '@omne-harness/tool-contract/provider'
 import { evidence } from '@omne-harness/session-contract/testing'
-import { heldBy, holdText, resultKey } from '../src/journal/index.ts'
+import { resultKey } from '../src/journal/index.ts'
 import { ok, operation } from './fixtures/common-journal.ts'
 import { endOpened, refusedByModel } from './fixtures/finish.ts'
+import {
+  append,
+  askedOf,
+  callOf,
+  issue,
+  nextCall,
+  read,
+  type LoopScene,
+  type LoopWrite,
+} from './fixtures/loop-writes.ts'
 import { handed, sqlScene } from './fixtures/sql-scene.ts'
 import { keptToolCall, toolCall } from './fixtures/tool-call.ts'
 
@@ -15,33 +25,38 @@ const MATERIAL = {
   value: { kind: 'string' as const, value: 'delivered' },
 }
 
+async function background(s: LoopScene, pending: PendingCall, reference: ToolInvocationRef) {
+  const call = await callOf(s, pending.action)
+  const processed = {
+    kind: 'producer' as const,
+    result: {
+      producer: {
+        kind: 'tool' as const,
+        call: ok(resolveToolInvocationRef(reference, s.access.tenant)).call,
+      },
+      version: 'placeholder',
+      delivery: 'tdel_0',
+      source: evidence('placeholder'),
+    },
+    consumption: pending.consumption,
+  }
+  ok(
+    await append(s, 'placeholder-processed', {
+      append: [
+        { kind: 'custody', call, action: null, why: 'background' },
+        { kind: 'fed', call, answer: { kind: 'inline', value: 'backgrounded' } },
+      ],
+      events: [processed],
+    }),
+  )
+}
+
 it('the outcome of a backgrounded call is kept as a result of its own, after the placeholder closed', async () => {
   const s = await sqlScene('closed-background')
   try {
-    const journal = s.view.journal
-    const { authority } = ok(await journal.open(s.openInput))
-    const load = async () => ok(await journal.load({ ...s.access, execution: s.execution }))
-    const commit = async (name: string, change: object) => {
-      const loaded = await load()
-      ok(
-        await journal.commit({
-          ...s.access,
-          execution: s.execution,
-          operation: operation(name),
-          authority,
-          expected: loaded.revision,
-          checkpoint: loaded.checkpoint,
-          state: { kind: 'advancing' },
-          events: [],
-          effects: [],
-          caller: { kind: 'none' },
-          replyAdmission: null,
-          handoff: null,
-          finish: null,
-          ...change,
-        }),
-      )
-    }
+    ok(await s.view.loopJournal.openLoop(s.openInput))
+    const commit = async (name: string) =>
+      ok(await append(s, name, { append: [askedOf(nextCall(await read(s)), name)] }))
     const tool = toolCall(s.access.tenant, 'background')
     const { pending } = tool
     if (tool.entry.delivery.producer !== 'tool') throw new Error('fixture: a Tool entry')
@@ -64,12 +79,7 @@ it('the outcome of a backgrounded call is kept as a result of its own, after the
       },
     }
     const waits = [{ kind: 'producer' as const, pending }]
-    await commit('wait', {
-      checkpoint: { ...(await load()).checkpoint, calls: [pending] },
-      state: { kind: 'waiting', waits },
-      events: [{ kind: 'waiting', waits }],
-      effects: [{ action: pending.action, pending, authority }],
-    })
+    await issue(s, 'wait', [pending], { events: [{ kind: 'waiting', waits }] })
     const receive = async (name: string, entry: ReceivedEntry, view = s.view) => {
       const { material: _material, ...draft } = entry
       const answer = ok(
@@ -85,26 +95,9 @@ it('the outcome of a backgrounded call is kept as a result of its own, after the
       return answer.value
     }
     const placed = await receive('placeholder', placeholder)
-    // The loop fills the slot with the placeholder and moves on: the call leaves the checkpoint.
-    await commit('placeholder-processed', {
-      checkpoint: { ...(await load()).checkpoint, calls: [] },
-      events: [
-        {
-          kind: 'producer',
-          result: {
-            producer: {
-              kind: 'tool',
-              call: ok(resolveToolInvocationRef(reference, s.access.tenant)).call,
-            },
-            version: 'placeholder',
-            delivery: 'tdel_0',
-            source: evidence('placeholder'),
-          },
-          consumption: pending.consumption,
-        },
-      ],
-    })
-    for (const step of [1, 2, 3]) await commit(`later-${String(step)}`, {})
+    // The record hands the call over with its placeholder processed, and moves on.
+    await background(s, pending, reference)
+    for (const step of [1, 2, 3]) await commit(`later-${String(step)}`)
     const open = (family: string, item: string) =>
       s.controls
         ?.select(`SELECT open FROM er_item WHERE family = '${family}' AND item = '${item}'`)
@@ -146,32 +139,11 @@ it('the outcome of a backgrounded call is kept as a result of its own, after the
 // left the checkpoint. What the tests need to go on from there.
 async function backgrounded(name: string) {
   const s = await sqlScene(name)
-  const journal = s.view.journal
-  const opened = ok(await journal.open(s.openInput))
+  const opened = ok(await s.view.loopJournal.openLoop(s.openInput))
   ok(await handed(s, String(s.initial.id), opened.receipt.evidence))
-  const { authority } = opened
-  const load = async () => ok(await journal.load({ ...s.access, execution: s.execution }))
-  const commit = async (step: string, change: object) => {
-    const loaded = await load()
-    ok(
-      await journal.commit({
-        ...s.access,
-        execution: s.execution,
-        operation: operation(step),
-        authority,
-        expected: loaded.revision,
-        checkpoint: loaded.checkpoint,
-        state: { kind: 'advancing' },
-        events: [],
-        effects: [],
-        caller: { kind: 'none' },
-        replyAdmission: null,
-        handoff: null,
-        finish: null,
-        ...change,
-      }),
-    )
-  }
+  const load = () => read(s)
+  const commit = async (step: string, write: Partial<LoopWrite> = {}) =>
+    ok(await append(s, step, { append: [askedOf(nextCall(await read(s)), step)], ...write }))
   const tool = toolCall(s.access.tenant, 'background')
   const { pending } = tool
   if (tool.entry.delivery.producer !== 'tool') throw new Error('fixture: a Tool entry')
@@ -187,12 +159,7 @@ async function backgrounded(name: string) {
       account: null,
     })
   const waits = [{ kind: 'producer' as const, pending }]
-  await commit('wait', {
-    checkpoint: { ...(await load()).checkpoint, calls: [pending] },
-    state: { kind: 'waiting', waits },
-    events: [{ kind: 'waiting', waits }],
-    effects: [{ action: pending.action, pending, authority }],
-  })
+  await issue(s, 'wait', [pending], { events: [{ kind: 'waiting', waits }] })
   const receive = async (step: string, entry: ReceivedEntry, view = s.view) => {
     const { material: _material, ...draft } = entry
     const committed = ok(
@@ -211,24 +178,7 @@ async function backgrounded(name: string) {
     'placeholder',
     entryOf({ kind: 'placeholder', producer: 'tool', reference }),
   )
-  await commit('placeholder-processed', {
-    checkpoint: { ...(await load()).checkpoint, calls: [] },
-    events: [
-      {
-        kind: 'producer',
-        result: {
-          producer: {
-            kind: 'tool',
-            call: ok(resolveToolInvocationRef(reference, s.access.tenant)).call,
-          },
-          version: 'placeholder',
-          delivery: 'tdel_0',
-          source: evidence('placeholder'),
-        },
-        consumption: pending.consumption,
-      },
-    ],
-  })
+  await background(s, pending, reference)
   const receivedOf = async (view = s.view) =>
     ok(
       await view.entries.receivedOf({
@@ -237,14 +187,14 @@ async function backgrounded(name: string) {
         consumption: pending.consumption,
       }),
     )
-  return { s, journal, opened, authority, load, commit, receive, versioned, placed, receivedOf }
+  return { s, load, commit, receive, versioned, placed, receivedOf }
 }
 
 it('results that come after the execution ended each take the next place, whichever replica keeps them', async () => {
   const b = await backgrounded('closed-background-ended')
   const { s } = b
   try {
-    await endOpened(s, b.journal, b.opened, refusedByModel())
+    await endOpened(s, s.view, refusedByModel())
     expect((await b.load()).state.kind).toBe('ended')
     // The call ends after its execution did, and reports twice. Each report reaches a replica
     // that has only the store: the second must not take the place of the first.
@@ -262,13 +212,13 @@ it('the outcome of a backgrounded call is read with its placeholder after a step
   const b = await backgrounded('closed-background-wide')
   const { s } = b
   try {
-    for (const step of [1, 2, 3]) await b.commit(`later-${String(step)}`, {})
+    for (const step of [1, 2, 3]) await b.commit(`later-${String(step)}`)
     const closed = s.controls
       ?.select(`SELECT open FROM er_item WHERE family = 'result' AND execution = '${s.execution}'`)
       .rows.map(row => Number(row[0]))
     expect(new Set(closed)).toEqual(new Set([0]))
-    // The Run goes on to a step that waits on many calls at once: what the checkpoint holds is
-    // still known, whatever its size.
+    // The Run goes on to a step that waits on many calls at once: what the record holds is still
+    // known, whatever its size.
     const tools = []
     for (let at = 0; at < WIDE; at += 1)
       tools.push(
@@ -277,61 +227,34 @@ it('the outcome of a backgrounded call is read with its placeholder after a step
           `wide-${String(at)}`,
         ),
       )
-    const first = tools[0]!
     const waits = tools.map(tool => ({ kind: 'producer' as const, pending: tool.pending }))
-    await b.commit('wide-wait', {
-      checkpoint: {
-        ...(await b.load()).checkpoint,
-        batch: {
-          ...first.batch,
-          actions: tools.flatMap(tool => tool.batch.actions),
-          barrier: {
-            kind: 'open',
-            evidence: evidence('action-barrier'),
-            approved: [first.pending.action, ...tools.slice(1).map(tool => tool.pending.action)],
-          },
-          slots: tools.flatMap(tool => tool.batch.slots),
-        },
-      },
-      state: { kind: 'waiting', waits },
-      events: [{ kind: 'waiting', waits }],
-      effects: tools.map(tool => ({
-        action: tool.pending.action,
-        pending: tool.pending,
-        authority: b.authority,
-      })),
-    })
-    // The store keeps one open item for each thing the checkpoint holds, no more and no fewer.
-    const openHolds = () =>
-      (
+    const pendings = tools.map(tool => tool.pending)
+    await issue(s, 'wide-wait', pendings, { events: [{ kind: 'waiting', waits }] })
+    // The store keeps one open intent for each call the record still waits on.
+    const openIntents = () =>
+      Number(
         s.controls?.select(
-          `SELECT item FROM er_item WHERE family = 'hold' AND open = 1 AND execution = '${s.execution}'`,
-        ).rows ?? []
+          `SELECT count(*) FROM er_item WHERE family = 'intent' AND open = 1 AND execution = '${s.execution}'`,
+        ).rows[0]?.[0],
       )
-        .map(row => String(row[0]).replace(/@\d+$/u, ''))
-        .sort()
-    const heldNow = async () =>
-      heldBy((await b.load()).checkpoint)
-        .map(holdText)
-        .sort()
-    expect(openHolds()).toEqual(await heldNow())
-    expect(openHolds().length).toBeGreaterThan(2 * WIDE)
+    expect(openIntents()).toBe(WIDE)
 
     const final = await b.receive('outcome', b.versioned('tres_1'), s.fresh())
     expect(await b.receivedOf(s.fresh())).toEqual([b.placed.entry, final.entry])
     expect(await b.receivedOf()).toEqual([b.placed.entry, final.entry])
 
-    // The step lets every call go: what it held closes with that commit, on whichever replica.
-    await b.commit('wide-done', {
-      checkpoint: { ...(await b.load()).checkpoint, batch: null, calls: [] },
-    })
-    expect(openHolds()).toEqual(await heldNow())
-    const openIntents = s.controls?.select(
-      `SELECT count(*) FROM er_item WHERE family = 'intent' AND open = 1 AND execution = '${s.execution}'`,
-    ).rows[0]?.[0]
-    expect(Number(openIntents)).toBe(0)
-    const cold = ok(await s.fresh().journal.load({ ...s.access, execution: s.execution }))
-    expect(cold.checkpoint).toEqual((await b.load()).checkpoint)
+    // The record answers every call: what it held closes with that append, on whichever replica.
+    const answered = await Promise.all(
+      pendings.map(async pending => ({
+        kind: 'fed' as const,
+        call: await callOf(s, pending.action),
+        answer: { kind: 'inline' as const, value: null },
+      })),
+    )
+    ok(await append(s, 'wide-done', { append: answered }))
+    expect(openIntents()).toBe(0)
+    const cold = ok(await s.fresh().loopJournal.loadLoop({ ...s.access, execution: s.execution }))
+    expect(cold).toEqual(await b.load())
   } finally {
     await s.close()
   }

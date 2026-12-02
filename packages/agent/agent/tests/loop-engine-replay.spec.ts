@@ -31,8 +31,8 @@ const asked = (tool: string, call = 2, args: LoopData = README): LoopRecordEntry
 })
 type Point = Extract<LoopRecordEntry, { kind: 'agent-pass' }>['point']
 const passed = (call: number, point: Point): LoopRecordEntry[] => [
-  { kind: 'agent-pass', call, point, chain: [] },
-  { kind: 'agent-passed', call, point, outcome: 'go', effect: null },
+  { kind: 'agent-pass', call, point, action: null, chain: [] },
+  { kind: 'agent-passed', call, point, action: null, outcome: 'go', effect: null },
 ]
 const issued = (tool: string, call = 2): LoopRecordEntry[] => [
   asked(tool, call),
@@ -80,7 +80,7 @@ describe('a wake replays the decider against its record', () => {
   it('asks the first call of a record that holds only the adoption', async () => {
     expect(await woke({ reader }, [ADOPTED])).toEqual({
       kind: 'asked',
-      calls: [{ call: 1, request: { kind: 'take' } }],
+      calls: [{ call: 1, request: { kind: 'take', wait: false } }],
     })
   })
 
@@ -132,7 +132,7 @@ describe('a wake replays the decider against its record', () => {
     const acting: LoopScript = async call => {
       await call('take')
       await call('model')
-      return call('act', { id: 'call-b', name: 'read_file', arguments: {} })
+      return call('act', { ids: ['call-b'] })
     }
     const fedModel: LoopRecordEntry = {
       kind: 'fed',
@@ -142,8 +142,8 @@ describe('a wake replays the decider against its record', () => {
     const act: LoopRecordEntry = {
       kind: 'asked',
       call: 3,
-      target: { kind: 'act', action: 'step-2/tool/0' as ActionId },
-      request: { model: 2, id: 'call-a' },
+      target: { kind: 'act', actions: ['step-2/tool/0' as ActionId] },
+      request: { model: 2, ids: ['call-a'] },
     }
     expect(await woke({ reader }, [ADOPTED, ...taken, model])).toEqual({
       kind: 'diverged',
@@ -198,7 +198,9 @@ describe('a wake replays the decider against its record', () => {
     })
     expect(await woke({ throws }, [ADOPTED], 'throws')).toEqual({
       kind: 'asked',
-      calls: [{ call: 1, request: { kind: 'fail', reason: 'RangeError: out of plan' } }],
+      calls: [
+        { call: 1, request: { kind: 'fail', reason: 'RangeError: out of plan', cannotFit: false } },
+      ],
     })
   })
 

@@ -7,7 +7,7 @@ import {
 } from '@omne-harness/session-contract'
 import type { SessionState } from './root.ts'
 import { digestOf, rowData, canonical } from './session-values.ts'
-export type RunSource = Readonly<{
+type RunSource = Readonly<{
   run: RunId
   execution: string
   source: DurableEvidence
@@ -74,7 +74,7 @@ export function withAttemptRecords(
   return { ...previous, attempts, attemptsByExecution, grants, grantByAttempt }
 }
 
-export function entryEvidence(namespace: string, row: HistoryEntry): DurableEvidence {
+function entryEvidence(namespace: string, row: HistoryEntry): DurableEvidence {
   return {
     owner: 'session-memory-journal',
     record: `${namespace}/session/${row.id}`,

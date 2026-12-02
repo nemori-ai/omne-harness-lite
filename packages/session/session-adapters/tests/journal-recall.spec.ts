@@ -45,8 +45,7 @@ function storedBatches(s: SqlScene) {
 describe('a recognition that recalls derives the saved delivery’s receipt, warm or cold', () => {
   it('query of the second operation, the receipt derived from its stored batch and the first receipt are one', async () => {
     const s = await sqlScene('recall-received')
-    const journal = s.view.journal
-    ok(await journal.open(s.openInput))
+    ok(await s.view.loopJournal.openLoop(s.openInput))
     const entry = sampleReceivedModelResult(s.access.tenant, 'recall-received')
     const record = (name: string) =>
       s.view.entries.record({
@@ -60,7 +59,11 @@ describe('a recognition that recalls derives the saved delivery’s receipt, war
     const again = ok(await record('again'))
     expect(again).toEqual(first)
     const warm = ok(
-      await journal.query({ ...s.access, execution: s.execution, operation: operation('again') }),
+      await s.view.journal.query({
+        ...s.access,
+        execution: s.execution,
+        operation: operation('again'),
+      }),
     )
     expect(warm).toEqual({ kind: 'committed', receipt: first })
 

@@ -12,7 +12,8 @@ import { resolveModelInvocationRef } from '@omne-harness/model-contract'
 import { deriveDriveOperation, expandHistoryEntries } from '@omne-harness/session-contract'
 import { memoryAccess, memoryOtherAccess } from '@omne-harness/session-contract/testing'
 import { toolCall } from './fixtures/tool-call.ts'
-import { accept, end, start, take } from './fixtures/progression.ts'
+import { handOver, issue } from './fixtures/loop-writes.ts'
+import { accept, end, resultsOf, start, take } from './fixtures/progression.ts'
 
 type ResultScene = Awaited<ReturnType<typeof resultCall>>
 type ResultRequest = Parameters<ResultScene['view']['journal']['recordResult']>[0]
@@ -78,11 +79,15 @@ for (const retainedBy of ['custody', 'processed'] as const)
       release: { kind: 'confirmed' as const, receipt: evidence('producer-release') },
     }
     const confirmation = ok(await s.view.journal.recordResult(request)),
-      agent = ok(await s.view.journal.load(request)),
+      agent = { results: resultsOf(s) },
       before = ok(await s.backend.transactions.readWork(s.access)),
       reconcile = { ...s.access, execution: s.execution, operation: operationId('reconcile') }
+    // A processed and released result is settled: nothing of it is open (its completion and release are set).
     if (retainedBy === 'processed')
-      expect(agent.results, 'a processed and released result left the snapshot').toEqual([])
+      expect(agent.results[0]).toMatchObject({
+        completion: evidence('processed'),
+        release: request.release,
+      })
     else expect(agent.results[0]?.release).toEqual(request.release)
     expect(before.consumptions[0]?.results[0]?.release).toBe('pending')
     const receipt = ok(await s.backend.controls.reconcile(reconcile)),
@@ -109,20 +114,20 @@ for (const retainedBy of ['custody', 'processed'] as const)
       ),
     ).toBeNull()
     expect(s.view.controls.root()).toBe(root)
-    expect(ok(await s.view.journal.load(request))).toEqual(agent)
+    expect({ results: resultsOf(s) }).toEqual(agent)
     expect(after.consumptions[0]?.results).toHaveLength(1)
   })
 
 for (const point of ['before-publish', 'after-publish'] as const)
   it(`keeps the Agent confirmation separate from a ${point} Session fault and recovers the original operation`, async () => {
     const s = await confirmed(`release-${point}`),
-      agent = ok(await s.view.journal.load(s.request)),
+      agent = ok(await s.view.loopJournal.loadLoop(s.request)),
       root = s.view.controls.root()
     s.backend.controls.faultSession(s.reconcile, point)
     expect(await s.backend.controls.reconcile(s.reconcile)).toMatchObject({
       failure: { kind: point === 'before-publish' ? 'unavailable' : 'commit-unknown' },
     })
-    expect(ok(await s.view.journal.load(s.request))).toEqual(agent)
+    expect(ok(await s.view.loopJournal.loadLoop(s.request))).toEqual(agent)
     expect(releaseRows(s)).toHaveLength(point === 'before-publish' ? 0 : 1)
     expect(s.view.controls.root()).toBe(root + (point === 'after-publish' ? 1n : 0n))
     expect(ok(await s.backend.transactions.queryOperation(s.reconcile)).kind).toBe(
@@ -156,8 +161,7 @@ for (const boundary of ['agent', 'session', 'gap'] as const)
     expect(releaseRows(s)).toEqual([])
     qualification.agent = true
     qualification.session = true
-    if (boundary !== 'gap')
-      expect(ok(await s.view.journal.load(s.request)).results[0]?.release.kind).toBe('confirmed')
+    if (boundary !== 'gap') expect(resultsOf(s)[0]?.release.kind).toBe('confirmed')
   })
 
 it('keeps multiple Tool versions and consumptions distinct in one Session publication and one operation answer', async () => {
@@ -174,27 +178,8 @@ it('keeps multiple Tool versions and consumptions distinct in one Session public
     ok(await s.view.journal.recordResult(request))
     requests.push(request)
   }
-  const other = toolCall(s.access.tenant, 'second-consumption'),
-    loaded = ok(await s.view.journal.load(s.request))
-  ok(
-    await s.view.journal.commit({
-      ...s.access,
-      execution: s.execution,
-      operation: operation('other-pending'),
-      authority: s.opened.authority,
-      expected: loaded.revision,
-      checkpoint: { ...loaded.checkpoint, batch: other.batch },
-      state: { kind: 'advancing' },
-      events: [],
-      effects: [
-        { action: other.pending.action, pending: other.pending, authority: s.opened.authority },
-      ],
-      caller: { kind: 'none' },
-      replyAdmission: null,
-      handoff: null,
-      finish: null,
-    }),
-  )
+  const other = toolCall(s.access.tenant, 'second-consumption')
+  await issue(s, 'other-pending', [other.pending])
   const otherRequest = {
     ...s.request,
     operation: operation('other-custody'),
@@ -352,8 +337,9 @@ it('projects late custody release on an ended execution and its original Run aft
   const s = await resultCall('release-old-run')
   ok(await s.view.journal.recordResult(s.request))
   await take(s)
-  expect(await end(s)).toMatchObject({ ok: { kind: 'changed' } })
-  expect(ok(await s.view.journal.load(s.request)).state.kind).not.toBe('ended')
+  ok(await handOver(s, 'background', s.tool.pending))
+  expect(await end(s)).toEqual({ failure: { kind: 'changed' } })
+  expect(ok(await s.view.loopJournal.loadLoop(s.request)).state.kind).not.toBe('ended')
   ok(
     await s.backend.controls.interpret({
       ...s.access,
@@ -362,7 +348,8 @@ it('projects late custody release on an ended execution and its original Run aft
       operation: operationId('taken'),
     }),
   )
-  expect(ok(await end(s, 'end-after-taken')).kind).toBe('ended')
+  ok(await end(s, 'end-after-taken'))
+  expect(ok(await s.view.loopJournal.loadLoop(s.request)).state.kind).toBe('ended')
   ok(
     await s.backend.controls.interpret({
       ...s.access,
@@ -460,7 +447,7 @@ it('publishes independently proved control progress and Tool release in one full
   expect(releaseRows(s).map(item => item.source)).toEqual([evidence('confirmation')])
   expect(rows.at(-1)?.origin.source).toEqual(evidence('confirmation'))
   expect(
-    ok(await s.view.journal.load(s.request)).controls[0]?.stages['duty-released'],
+    ok(await s.view.loopJournal.loadLoop(s.request)).controls[0]?.stages['duty-released'],
   ).toBeUndefined()
 })
 
@@ -501,30 +488,13 @@ it('leaves Model confirmation unresolved through reconciliation and the existing
       position: entry.consumer,
       fixed: evidence('model-request'),
     },
-    loaded = ok(await s.view.journal.load(s.request)),
     result = {
       producer: { kind: 'model' as const, call },
       version: 'model-result',
       delivery: 'delivery',
       source: evidence('model-settlement'),
     }
-  ok(
-    await s.view.journal.commit({
-      ...s.access,
-      execution: s.execution,
-      operation: operation('model-pending'),
-      authority: s.opened.authority,
-      expected: loaded.revision,
-      checkpoint: { ...loaded.checkpoint, calls: [pending] },
-      state: { kind: 'advancing' },
-      events: [],
-      effects: [{ pending, action: pending.action, authority: s.opened.authority }],
-      caller: { kind: 'none' },
-      replyAdmission: null,
-      handoff: null,
-      finish: null,
-    }),
-  )
+  await issue(s, 'model-pending', [pending])
   const request = {
     ...s.request,
     operation: operation('model-result'),

@@ -132,12 +132,11 @@ describe('request preparation', () => {
 })
 
 describe('adoptions and conditions tables', () => {
-  it('adoptions resolve only the exact adoption in the table; handover is unavailable until scripted', async () => {
+  it('adoptions resolve only the exact adoption in the table', async () => {
     const adoptions = createTableAdoptions<string>()
     const exact = testAdoption('definition')
     const resolution = stub<Parameters<typeof adoptions.define>[1]>({
       definition: 'd',
-      evaluator: 'e',
       extensions: [],
     })
     adoptions.define(exact, resolution)
@@ -146,7 +145,6 @@ describe('adoptions and conditions tables', () => {
     expect(
       failure(await adoptions.port.resolve({ ...access, adoption: { ...exact, digest: 'other' } })),
     ).toEqual(unscripted('agentAdoptions'))
-    expect(failure(await adoptions.port.handover(stub({ ...access }))).kind).toBe('unavailable')
   })
 
   it('conditions answer the table entry of the advancing execution and unavailable otherwise', async () => {

@@ -12,7 +12,7 @@ it.each(['committed', 'not-submitted'] as const)(
   async standing => {
     const s = await sqlScene('cold-guidance-identity', { storage: 'real' })
     try {
-      ok(await s.view.journal.open(s.openInput))
+      ok(await s.view.loopJournal.openLoop(s.openInput))
       const access = s.access
       const scope = openContextScope({ ...access, snapshot: ok(await s.port.readWork(access)) })
       if (!scope) throw new Error('missing scope')

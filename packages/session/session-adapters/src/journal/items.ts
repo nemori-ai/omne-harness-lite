@@ -1,12 +1,17 @@
 import { SharedMap, forkOf } from './shared-map.ts'
-import { factKey, holdText, materialHold, resultKey, type HoldKind } from './facts.ts'
-import type { AgentExecutionId, ConsumptionId } from '@omne-harness/agent-contract'
+import { factKey, holdText, materialHold, type HoldKind } from './facts.ts'
+import type { AgentExecutionId } from '@omne-harness/agent-contract'
+import { canonical } from '../testing/canonical.ts'
 import { inputOpen } from './inputs.ts'
 import {
   emptyExecutionView,
   handoffKey,
   heldBatchOf,
+  isLoopRecord,
+  loopCustodyKept,
+  loopFold,
   loopOwedActions,
+  loopCompacting,
   loopUnprocessed,
   type CustodyView,
   type HandoffView,
@@ -16,7 +21,6 @@ import {
   type ExecutionView,
   type IntentView,
   type MaterialView,
-  type ObligationView,
   type RequestView,
   type ResultView,
 } from './view.ts'
@@ -38,7 +42,7 @@ type List = Readonly<{
   order(entry: never): readonly number[]
 }>
 
-export type ItemFamily = Readonly<{
+type ItemFamily = Readonly<{
   family: string
   holder: Table | List
   open: (entry: never, view: ExecutionView, item: string) => boolean
@@ -108,7 +112,7 @@ export function settled(view: ExecutionView | undefined): boolean {
   if (view === undefined || view.finish.ended === null || view.acknowledged < view.emitted)
     return false
   for (const obligation of view.finish.obligations.values()) if (!obligation.settled) return false
-  return true
+  return loopCustodyKept(view)
 }
 
 type Open = (entry: Entry, view: ExecutionView, item: string) => boolean
@@ -131,7 +135,7 @@ const fallbackRequest = (view: ExecutionView): RequestView | undefined =>
 
 const heldSets = new WeakMap<readonly HoldView[], ReadonlySet<string>>()
 
-export function held(view: ExecutionView, kind: HoldKind, id: string): boolean {
+function held(view: ExecutionView, kind: HoldKind, id: string): boolean {
   let set = heldSets.get(view.holds)
   if (set === undefined) {
     set = new Set(
@@ -142,13 +146,51 @@ export function held(view: ExecutionView, kind: HoldKind, id: string): boolean {
   return set.has(holdText([kind, id]))
 }
 
+const loopExecution = (view: ExecutionView): boolean =>
+  view.opened !== null && isLoopRecord(view.opened.schema)
+
 const intentHeld = (item: IntentView, view: ExecutionView): boolean =>
   held(view, 'action', item.action) ||
   loopOwedActions(view).has(item.action) ||
   loopUnprocessed(view, item.pending.consumption)
 
+type LoopHolds = Readonly<{ sources: ReadonlySet<string>; actions: ReadonlySet<string> }>
+
+const loopHoldsOf = new WeakMap<ExecutionView, LoopHolds>()
+
+function loopHolds(view: ExecutionView): LoopHolds {
+  const known = loopHoldsOf.get(view)
+  if (known !== undefined) return known
+  const taken = new Set<string>()
+  for (const item of view.bindings) if (item.taken && !item.unbound) taken.add(item.consumption)
+  const untaken = (intent: IntentView | undefined) =>
+    intent === undefined || !taken.has(intent.pending.consumption)
+  const sources = new Set<string>()
+  for (const intent of view.intents.values())
+    if (intentHeld(intent, view) && untaken(intent)) sources.add(canonical(intent.pending.fixed))
+  const actions = new Set<string>()
+  for (const { action, slot, held: background } of loopFold(view)?.acts ?? [])
+    if (slot === null && !background && untaken(view.intents.get(action))) actions.add(action)
+  const holds = { sources, actions }
+  loopHoldsOf.set(view, holds)
+  return holds
+}
+
+function loopHeld(item: MaterialView, view: ExecutionView, key: string): boolean {
+  const holds = loopHolds(view)
+  return (
+    holds.sources.has(key) ||
+    (item.consumer.purpose === 'action' && holds.actions.has(item.consumer.position))
+  )
+}
+
+const loopJudged = (view: ExecutionView): number =>
+  view.loop.reduce((last, item) => Math.max(last, item.pub), 0)
+
 export const materialHeld = (item: MaterialView, view: ExecutionView, key: string): boolean =>
-  held(view, 'material', materialHold(key)) || item.pub > view.holdsJudged
+  loopExecution(view)
+    ? item.pub > loopJudged(view) || loopHeld(item, view, key)
+    : held(view, 'material', materialHold(key)) || item.pub > view.holdsJudged
 
 export const materialReleased = (item: MaterialView, view: ExecutionView, key: string): boolean =>
   item.readers === 'until-release' && !materialHeld(item, view, key)
@@ -161,7 +203,7 @@ export const releasedMaterials = (view: ExecutionView): ReadonlySet<string> =>
   )
 
 export function callHeld(consumption: string, view: ExecutionView): boolean {
-  if (held(view, 'consumption', consumption)) return true
+  if (held(view, 'consumption', consumption) || loopCompacting(view, consumption)) return true
   for (const intent of view.intents.values())
     if (intent.pending.consumption === consumption && intentHeld(intent, view)) return true
   return false
@@ -173,21 +215,9 @@ const owed = (item: ResultView): boolean =>
 const resultOpen = (item: ResultView, view: ExecutionView): boolean =>
   owed(item) || callHeld(item.consumption, view)
 
-export function sourceOpen(id: string, view: ExecutionView): boolean {
-  const [kind, key] = JSON.parse(id) as [string, string]
-  if (kind === 'call') {
-    const intent = view.intents.get(key as never)
-    return intent !== undefined && intentHeld(intent, view)
-  }
-  if (kind !== 'result') return true
-  const [, version, consumption] = JSON.parse(key) as [unknown, string, ConsumptionId]
-  const result = view.results.get(resultKey(consumption, version))
-  return result !== undefined && resultOpen(result, view)
-}
-
 export const EXEC_FAMILY = 'exec'
 
-export const ITEM_FAMILIES: readonly ItemFamily[] = [
+const ITEM_FAMILIES: readonly ItemFamily[] = [
   {
     family: 'attachment',
     holder: list(at('attachments'), item => item.authority.executionAttachment, byPub),
@@ -238,7 +268,7 @@ export const ITEM_FAMILIES: readonly ItemFamily[] = [
       item => [item.sequence],
     ),
     open: (item: AdmissionView, view: ExecutionView) =>
-      item.sequence >= (view.cursor.admissionsFrom ?? 0),
+      !loopExecution(view) && item.sequence >= (view.cursor.admissionsFrom ?? 0),
   },
   { family: 'handoff', holder: table(at('handoffs')), open: handoffOpen },
   {
@@ -288,6 +318,7 @@ export const ITEM_FAMILIES: readonly ItemFamily[] = [
     family: 'binding',
     holder: list(at('bindings'), item => item.reference, byPubOrd),
     open: (item: BindingView, view: ExecutionView) => {
+      if (item.unbound !== undefined) return false
       let any = false
       for (const result of view.results.values()) {
         if (result.consumption !== item.consumption) continue
@@ -318,12 +349,7 @@ export const ITEM_FAMILIES: readonly ItemFamily[] = [
     open: always,
   },
   { family: 'list', holder: table(finishAt('lists')), open: always },
-  {
-    family: 'obligation',
-    holder: table(finishAt('obligations')),
-    open: (item: ObligationView, view: ExecutionView, id: string) =>
-      !item.settled || sourceOpen(id, view),
-  },
+  { family: 'obligation', holder: table(finishAt('obligations')), open: always },
 ]
 
 const EXEC_MEMBERS = [
@@ -347,7 +373,7 @@ const EXEC_MEMBERS = [
 type ExecBody = Pick<ExecutionView, 'execution' | (typeof EXEC_MEMBERS)[number]> &
   Readonly<{ finish: Pick<ExecutionView['finish'], 'current' | 'ended'> }>
 
-export function execBody(view: ExecutionView): ExecBody {
+function execBody(view: ExecutionView): ExecBody {
   const { finish } = view
   return {
     execution: view.execution,

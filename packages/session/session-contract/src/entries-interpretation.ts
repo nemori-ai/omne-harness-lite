@@ -223,6 +223,7 @@ function interpret(
         admitted.push(...step.admitted)
         current = { ...current, backgroundPlaceholders: step.placeholders, controls: step.controls }
         if (step.ordinal !== undefined) current = { ...current, backgroundOrdinal: step.ordinal }
+        if (step.calls !== undefined) current = { ...current, backgroundCalls: step.calls }
         return
       }
       const decision = decideProducerFact(

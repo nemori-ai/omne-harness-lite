@@ -1,10 +1,10 @@
 import {
-  POSITIONS,
+  AGENT_POINTS,
   POWERS,
   isLoopPointPosition,
   type ExtensionPosition,
   type LoopExtensionDeclaration,
-  type Position,
+  type AgentPoint,
   type Power,
 } from '@omne-harness/agent-contract'
 import {
@@ -39,17 +39,15 @@ export const loopExtensionCategoryDisplay: CategoryDisplay = Object.freeze({
     'for await (const chunk of process.stdin) text += chunk',
     'const request = JSON.parse(text)',
     "process.stdout.write(JSON.stringify({ kind: 'observed' }))",
-    'name is the name it is published under. position is where in the loop it runs: execution_started, before_compaction, after_compaction, before_model_call, after_model_call, before_action, after_action, before_terminal, after_terminal.',
+    "name is the name it is published under. position is where it runs: one of Agent's points (execution_started, before_model_call, after_model_call, before_action, after_action, before_terminal, after_terminal), or a point a loop definition declares, written <loop>.<point>; the official loop default declares before_compaction, after_compaction and batch_ready.",
     'power is the most it may do there: observe, rewrite or veto. onError (optional) says what an error of the script means: ignore, record, or treat_as_veto for a veto.',
     'The script reads one JSON request from standard input: mode (fresh or replay) and input (position, subject, earlier). It writes one JSON output to standard output and exits 0: { "kind": "observed" }, or { "kind": "veto", "reason": "..." } where the power is veto. Anything else, a nonzero exit or a timeout is recorded as an error. It gets no way to call back into the system.',
     'Holding one does not run it: after it is published, turn its setting run on. It then runs from the next time the loop passes its position, in every session of the tenant; turning run off stops it the same way.',
   ].join('\n'),
 })
 
-const POSITION_TEXT: Readonly<Record<Position, string>> = {
+const POINT_TEXT: Readonly<Record<AgentPoint, string>> = {
   execution_started: '执行开始之后',
-  before_compaction: '压缩之前',
-  after_compaction: '压缩之后',
   before_model_call: '调模型之前',
   after_model_call: '调模型之后',
   before_action: '执行动作之前',
@@ -71,7 +69,7 @@ const ERROR_TEXT: Readonly<Record<NonNullable<LoopExtensionDeclaration['onError'
 type Declaration = LoopExtensionDeclaration<ExtensionPosition>
 
 function placeText(position: ExtensionPosition): string {
-  if (oneOf(POSITIONS, position)) return POSITION_TEXT[position as Position]
+  if (oneOf(AGENT_POINTS, position)) return POINT_TEXT[position as AgentPoint]
   const [loop, point] = position.split('.')
   return `环 ${loop ?? ''} 声明的点 ${point ?? ''}`
 }
@@ -154,7 +152,7 @@ export function declarationOf(body: unknown): Declaration | null {
   const kind = record(declaration?.['implementation'])?.['kind']
   if (declaration === null || typeof declaration['name'] !== 'string') return null
   const { position } = declaration
-  if (!oneOf(POSITIONS, position) && !isLoopPointPosition(position)) return null
+  if (!oneOf(AGENT_POINTS, position) && !isLoopPointPosition(position)) return null
   if (!oneOf(POWERS, declaration['power'])) return null
   return oneOf(['builtin', 'command'], kind) ? (declaration as Declaration) : null
 }

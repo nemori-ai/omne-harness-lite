@@ -817,6 +817,7 @@ export type BackgroundStep = Readonly<{
     placeholders: readonly ConsumptionId[];
     controls: readonly ControlProgress[];
     ordinal?: number;
+    calls?: readonly BackgroundCallRecord[];
 }> | Readonly<{
     kind: 'rejected';
     failure: SessionFailure;
@@ -1046,6 +1047,8 @@ export declare function associated(binding: CallBinding, purpose: string): Sessi
 export declare function validateRegistration(snapshot: WorkSnapshot, registration: SessionCallRegistration, run?: RunId): void;
 export declare function legacyRegistration(snapshot: WorkSnapshot, consumption: ConsumptionId, binding: CallBinding): SessionCallRegistration;
 export declare function registerCall(draft: Draft, consumption: ConsumptionId, registration: SessionCallRegistration, source: DurableEvidence, association: DurableEvidence | null): void;
+export declare function voidCall(draft: Draft, consumption: ConsumptionId, basis: DurableEvidence): null;
+export declare function unassociateCall(draft: Draft, consumption: ConsumptionId): null;
 export declare function registeredWaiting(draft: Draft, run: RunId, calls: readonly SessionCallWait[], other: readonly Waiting[]): void;
 export declare function validateResult(binding: CallBinding, result: ProducedResult): void;
 export declare const waitKey: (wait: SessionCallWait) => string;
@@ -1086,6 +1089,7 @@ export type SessionCallRecord = Readonly<{
     registration: SessionCallRegistration;
     registered: DurableEvidence;
     association: DurableEvidence | null;
+    voided?: DurableEvidence;
 }>;
 export type SessionCallWait = Readonly<{
     consumption: ConsumptionId;
@@ -1767,6 +1771,14 @@ export type SessionEntry = Readonly<{
     completion: DurableEvidence;
     participation: Participation | null;
     position: string | null;
+}> | Readonly<{
+    kind: 'call.voided';
+    consumption: ConsumptionId;
+    basis: DurableEvidence;
+}> | Readonly<{
+    kind: 'call.unassociated';
+    consumption: ConsumptionId;
+    basis: DurableEvidence;
 }> | Readonly<{
     kind: 'call.backgrounded';
     consumption: ConsumptionId;
@@ -3580,6 +3592,10 @@ export type SessionOperationElements = Readonly<{
     run: RunId;
     basis: BoundedClose;
 }> | Readonly<{
+    kind: 'agent-cancel';
+    run: RunId;
+    stop: string;
+}> | Readonly<{
     kind: 'result';
     command: 'preserveResult' | 'completeExternalConsumption';
     consumption: ConsumptionId;
@@ -4155,6 +4171,14 @@ export type SessionLogConsequence = Readonly<{
     consumption: ConsumptionId;
     binding: CallBinding;
 }> | Readonly<{
+    kind: 'call-voided';
+    consumption: ConsumptionId;
+    basis: DurableEvidence;
+}> | Readonly<{
+    kind: 'call-unassociated';
+    consumption: ConsumptionId;
+    basis: DurableEvidence;
+}> | Readonly<{
     kind: 'producer';
     consumption: ConsumptionId;
     binding: CallBinding;
@@ -4263,8 +4287,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:0676ceb4ddf0ed7fef481413f01085c1c3c0908f3c6a3b3ec6f2d23e7ccb2a4f";
-export declare const SESSION_RELEASE_DIGEST = "sha256:0676ceb4ddf0ed7fef481413f01085c1c3c0908f3c6a3b3ec6f2d23e7ccb2a4f";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:caff56cf07b9e9f5207ad2634a9888d64e371093018318ddfac0036b38da52df";
+export declare const SESSION_RELEASE_DIGEST = "sha256:caff56cf07b9e9f5207ad2634a9888d64e371093018318ddfac0036b38da52df";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -6139,6 +6163,12 @@ export type CompactionCallChange = Readonly<{
     consumption: string;
     version: string;
     processed: boolean;
+}> | Readonly<{
+    kind: 'voided';
+    consumption: string;
+}> | Readonly<{
+    kind: 'unassociated';
+    consumption: string;
 }>;
 export declare function compactionCallChangeOf(row: HistoryEntry): Outcome<CompactionCallChange | null, string>;
 ```

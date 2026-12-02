@@ -1,4 +1,4 @@
-import type { InputBatch, Reply } from './evaluation.ts'
+import type { AdoptedRequest, InputBatch, ModelReplyAdmission, Reply } from './evaluation.ts'
 import type {
   AgentEventBody,
   CommandReceipt,
@@ -14,16 +14,21 @@ import type {
   DurableEvidence,
   ExecutionRevision,
 } from './identity.ts'
-import type { CallerCommit, EffectIntent, OriginalInputAcceptance } from './journal.ts'
+import type {
+  CallerCommit,
+  EffectIntent,
+  HandoffChange,
+  OriginalInputAcceptance,
+} from './journal.ts'
 import type { LoopAdoptionPin, LoopRecordEntry } from './loop-record.ts'
-import type { InvokeRuntimeContext } from './passages.ts'
+import type { InvokeRuntimeContext, PendingHandoff } from './passages.ts'
 
-/** The format of a loop execution record: an execution opened with it keeps no checkpoint, and `load` answers `invalid` on `execution` for it. */
+/** The format of a loop execution record: the schema an execution opened with `openLoop` is adopted under. */
 export const LOOP_RECORD_SCHEMA: Adoption = Object.freeze({
   owner: 'packages/agent/agent-contract',
   name: 'loop-record',
-  revision: '1',
-  digest: 'agent-contract:loop-record/1',
+  revision: '2',
+  digest: 'agent-contract:loop-record/2',
 })
 
 export type LoopJournalOpen<P> = ExecutionMutation<P> &
@@ -37,11 +42,15 @@ export type LoopJournalCommit<P> = ExecutionMutation<P> &
   Readonly<{
     authority: Authority
     expected: ExecutionRevision
-    /** Empty only when the commit restates issued effects to record that Tool accepted them. */
+    /** Empty only when the commit restates issued effects to record that Tool accepted them, or prepares a handoff. */
     append: readonly LoopRecordEntry[]
     events: readonly Exclude<AgentEventBody, { kind: 'ended' | 'entry' }>[]
     effects: readonly EffectIntent[]
     caller: CallerCommit
+    /** A message the execution writes is prepared before message admission judges it, and resolved where it applies. */
+    handoff?: Extract<HandoffChange, { kind: 'prepare' | 'resolve' }>
+    replyAdmission?: ModelReplyAdmission
+    adopted?: Readonly<{ request: AdoptedRequest; coverage: DurableEvidence | null }>
   }>
 
 export type LoopRecordRead = Readonly<{
@@ -53,11 +62,11 @@ export type LoopRecordRead = Readonly<{
   history: DurableEvidence
   executionAttachment: Authority | null
   definition: Adoption
-  /** The batch the latest take took, or null before the first. */
   inputBatch: InputBatch | null
-  /** The controls the Journal accepted for this execution, with the stages each reached. */
   controls: readonly ControlRecord[]
   state: ExecutionState
+  /** The handoff prepared and not yet resolved: message admission is asked about this request, not a new one. */
+  handoff: PendingHandoff | null
 }>
 
 export interface AgentLoopJournal<P> {
@@ -65,6 +74,6 @@ export interface AgentLoopJournal<P> {
     input: LoopJournalOpen<P>,
   ): Reply<Readonly<{ receipt: CommandReceipt; authority: Authority }>>
   appendLoop(input: LoopJournalCommit<P>): Reply<CommandReceipt>
-  /** A checkpoint execution keeps no loop record: it answers `invalid` on `execution`. */
+  /** An execution that keeps no loop record answers `invalid` on `execution`. */
   loadLoop(input: Access<P> & Readonly<{ execution: AgentExecutionId }>): Reply<LoopRecordRead>
 }

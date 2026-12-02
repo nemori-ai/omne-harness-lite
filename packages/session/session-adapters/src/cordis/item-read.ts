@@ -38,7 +38,7 @@ export type OpenItemsRead = ItemsRead | Readonly<{ kind: 'settled'; published: n
 
 const unread = (diagnostic: string): ItemsRead => ({ kind: 'unavailable', diagnostic })
 
-export function contentsOf(items: readonly ExecutionItem[], into: Map<string, string>): void {
+function contentsOf(items: readonly ExecutionItem[], into: Map<string, string>): void {
   for (const { content } of items)
     if (content !== undefined) into.set(blobRef(content).digest, content)
 }

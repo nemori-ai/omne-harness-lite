@@ -1,13 +1,11 @@
 // @module-tag slow
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { DatabaseSync } from 'node:sqlite'
 import { expect, it } from 'vitest'
-import type { LoopExtensionDeclaration, Passage } from '@omne-harness/agent-contract'
+import type { Conclusion, LoopExtensionDeclaration } from '@omne-harness/agent-contract'
+import { agentLoopJournalKey } from '@omne-harness/agent-cordis-contract/cordis'
 import type { BuiltinExtensions } from '@omne-harness/loop-extension-contract'
-import { unpackText } from '@omne-harness/sql-contract/worker'
 import { shellRound, shellScript } from '../../governance/tenant-settings-support.ts'
-import type { GatewayScript } from '../../fixtures/model-gateway.ts'
 import { historyOf, onReleaseTree, type ReleaseTree } from '../../support/release-tree.ts'
 import { assetOf, tenantOf } from './support.ts'
 
@@ -33,70 +31,38 @@ appendFileSync('watch.log', request.mode + ' ' + request.input.position + '\\n')
 process.stdout.write(JSON.stringify({ kind: 'observed' }))
 `
 
-function sqliteFiles(dir: string): string[] {
-  return readdirSync(dir, { withFileTypes: true }).flatMap(entry =>
-    entry.isDirectory()
-      ? sqliteFiles(join(dir, entry.name))
-      : /\.(sqlite|db)$/u.test(entry.name)
-        ? [join(dir, entry.name)]
-        : [],
-  )
-}
+type Call = Readonly<{ position: string; conclusion: Conclusion }>
 
-type Call = Omit<Passage, 'declaration'>
-const RANK = { requested: 0, asked: 1, resolved: 2, applied: 3 } as const
-
-// The extension calls the execution records hold now, each in the furthest state it reached. An
-// execution record lives as long as its Run: it is reclaimed when the Run is settled.
-function extensionCalls(storageRoot: string, calls = new Map<string, Call>()): readonly Call[] {
-  for (const file of sqliteFiles(storageRoot)) {
-    const db = new DatabaseSync(file, { readOnly: true })
-    try {
-      const table = "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'er_block'"
-      if (db.prepare(table).get() === undefined) continue
-      for (const row of db.prepare('SELECT payload FROM er_block').all()) {
-        let value: Partial<Call>
-        try {
-          value = JSON.parse(unpackText(row['payload'] as Uint8Array)) as Partial<Call>
-        } catch {
-          continue
-        }
-        if (value.implementation?.owner !== 'loop-extension' || value.progress === undefined)
-          continue
-        const call = value as Call
-        // A call id is unique within one execution; its input names the execution.
-        const key = `${call.id}|${call.input.digest}`
-        const known = calls.get(key)
-        if (known === undefined || RANK[call.progress.kind] >= RANK[known.progress.kind])
-          calls.set(key, call)
+// The conclusions of extension members as Agent appends them to the execution records, once each.
+function watchMembers(tree: ReleaseTree): () => readonly Call[] {
+  const calls = new Map<string, Call>()
+  const loops = tree.scope.get(agentLoopJournalKey)
+  if (loops === undefined) throw new Error('the release has no agentLoopJournal')
+  const append = loops.appendLoop.bind(loops)
+  Reflect.set(loops, 'appendLoop', async (input: Parameters<typeof append>[0]) => {
+    const answer = await append(input)
+    if ('ok' in answer)
+      for (const entry of input.append) {
+        if (entry.kind !== 'agent-member') continue
+        const conclusion = entry.conclusion as unknown as Conclusion
+        if (conclusion.implementation.owner !== 'loop-extension') continue
+        const key = [input.execution, entry.call, entry.point, entry.action, entry.index].join('|')
+        calls.set(key, { position: entry.point, conclusion })
       }
-    } finally {
-      db.close()
-    }
-  }
-  return [...calls.values()]
+    return answer
+  })
+  return () => [...calls.values()]
 }
 
-const conclusionOf = (call: Call | undefined) =>
-  call?.progress.kind === 'resolved' || call?.progress.kind === 'applied'
-    ? call.progress.conclusion
-    : undefined
+const conclusionOf = (call: Call | undefined) => call?.conclusion
 
 async function kindsOf(tree: ReleaseTree, session: string): Promise<string[]> {
   return (await historyOf(tree, session)).map(entry => String(entry.kind))
 }
 
 it('with a builtin probe and a command probe enabled, the same request leaves in the execution record exactly the calls of these two and their consequence, each naming its extension; a failing and an unlawful version are recorded as errors and the Run goes on', async () => {
-  // Read while each Run is still open: at its model request that carries the tool result.
-  const seen = new Map<string, Call>()
-  let root: string | undefined
-  const script: GatewayScript = async input => {
-    if (root !== undefined && input.body.includes('"role":"tool"')) extensionCalls(root, seen)
-    return shellScript(input)
-  }
-  const recorded = (): readonly Call[] => [...seen.values()]
-  const exit = await onReleaseTree({ script }, async tree => {
-    root = tree.storageRoot
+  const exit = await onReleaseTree({ script: shellScript }, async tree => {
+    const recorded = watchMembers(tree)
     const tenant = await tenantOf(tree)
     const workspace = join(dirname(tree.storageRoot), 'workspace')
     const ledgers = join(tree.storageRoot, 'loop-extension-calls')
@@ -123,7 +89,7 @@ it('with a builtin probe and a command probe enabled, the same request leaves in
     })
     expect(await kindsOf(tree, guarded.session)).toEqual(await kindsOf(tree, without.session))
     const first = recorded()
-    expect(first.map(call => [call.implementation, call.position]).toSorted()).toEqual(
+    expect(first.map(call => [call.conclusion.implementation, call.position]).toSorted()).toEqual(
       [
         [
           { owner: 'loop-extension', name: 'guard', revision: guard, digest: assetOf('guard') },
@@ -136,7 +102,7 @@ it('with a builtin probe and a command probe enabled, the same request leaves in
       ].toSorted(),
     )
     const byName = (calls: readonly Call[], name: string) =>
-      calls.filter(call => call.implementation.name === name)
+      calls.filter(call => call.conclusion.implementation.name === name)
     expect(conclusionOf(byName(first, 'guard')[0])).toMatchObject({
       extension: 'guard',
       output: { kind: 'veto', reason: 'the guard probe does not let Shell run' },
@@ -159,7 +125,7 @@ it('with a builtin probe and a command probe enabled, the same request leaves in
     const failed = await shellRound(tree, 'fail')
     expect(failed.started).toBe(true)
     const second = byName(recorded(), 'watch').find(
-      call => call.implementation.revision === failing,
+      call => call.conclusion.implementation.revision === failing,
     )
     expect(conclusionOf(second)).toMatchObject({ skipped: 'errored' })
     expect(JSON.stringify(conclusionOf(second))).toContain('nonzero_exit')
@@ -170,7 +136,7 @@ it('with a builtin probe and a command probe enabled, the same request leaves in
     const garbled = await shellRound(tree, 'garbled')
     expect(garbled.started).toBe(true)
     const third = byName(recorded(), 'watch').find(
-      call => call.implementation.revision === unlawful,
+      call => call.conclusion.implementation.revision === unlawful,
     )
     expect(conclusionOf(third)).toMatchObject({ skipped: 'errored' })
     expect(JSON.stringify(conclusionOf(third))).toContain('bad_output')

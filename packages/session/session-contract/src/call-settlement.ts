@@ -114,6 +114,7 @@ const settledInBackground = (snapshot: WorkSnapshot, call: SessionCall): boolean
 /** The open rule: a call is open work while a control or the background refers to it, or it is still out. A call whose final delivery is in the log is no longer out. */
 export function callOpen(snapshot: WorkSnapshot, call: SessionCall): boolean {
   if (referenced(snapshot, call)) return true
+  if (call.record.voided !== undefined) return false
   if (call.consumed?.delivered !== undefined || settledInBackground(snapshot, call)) return false
   const active = snapshot.run.kind === 'active'
   if (call.record.registration.kind === 'tool-intent') return active

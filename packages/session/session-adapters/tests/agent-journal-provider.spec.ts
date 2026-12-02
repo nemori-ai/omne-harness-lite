@@ -7,6 +7,7 @@ import {
   type AcceptedInput,
   type AgentJournal,
   type AgentJournalEntries,
+  type AgentLoopJournal,
   type AgentMaterials,
   type AgentReceivedCommits,
   type AgentReceivedRecords,
@@ -19,15 +20,15 @@ import {
 } from '@omne-harness/agent-contract'
 import {
   agentJournalCoreConformance,
-  createTestCancellationPolicy,
   sampleReceivedModelResult,
-  testCancellationPolicyInstallation,
   type AgentJournalCoreFixture,
+  type AgentJournalCoreJournal,
   type AgentJournalCoreOpened,
 } from '@omne-harness/agent-contract/testing'
 import {
   agentJournalEntriesKey,
   agentJournalKey,
+  agentLoopJournalKey,
   agentMaterialsKey,
   agentModelReceptionTargetsKey,
   agentReceivedCommitsKey,
@@ -72,11 +73,20 @@ import { createSessionLogJournal, materialSessionOf } from '../src/cordis/agent-
 import { createSessionJournalInterpretationPlugin } from '../src/cordis/journal-interpretation.ts'
 import {
   createExecutionRoutedJournal,
-  createSessionAgentJournalPlugin,
   SessionLogAgentJournalProvider,
   type ExecutionRoutedJournalOptions,
 } from '../src/cordis/agent-journal-provider.ts'
-import { checkpoint, instance, ok, openInput, operation } from './fixtures/common-journal.ts'
+import { instance, ok, openInput, operation } from './fixtures/common-journal.ts'
+import { adopt } from './fixtures/adopted-settled.ts'
+import {
+  append,
+  askedOf,
+  issue,
+  nextCall,
+  read,
+  takeLoop,
+  type LoopScene,
+} from './fixtures/loop-writes.ts'
 import {
   cordisScene,
   handed,
@@ -85,9 +95,7 @@ import {
   type SqlScene,
   type SqlSceneOptions,
 } from './fixtures/sql-scene.ts'
-import { invocation, m0Checkpoint } from './fixtures/adopted-request.ts'
-import { endWithFailure, noReplyWithFault, refusedByModel } from './fixtures/finish.ts'
-import { MODEL_CALL } from './fixtures/main-reply.ts'
+import { invocation } from './fixtures/adopted-request.ts'
 import { toolCall } from './fixtures/tool-call.ts'
 
 const PENDING = 0
@@ -241,6 +249,8 @@ async function assembled(
     return found as T
   }
   const journal = () => face<AgentJournal<string>>(agentJournalKey)
+  const loop = () => face<AgentLoopJournal<string>>(agentLoopJournalKey)
+  const ports = (): Ports => ({ journal: journal(), loopJournal: loop() })
   const entries = () => face<AgentJournalEntries<string>>(agentJournalEntriesKey)
   const materials = () => face<AgentMaterials<string, ContentBlock>>(agentMaterialsKey)
   const adopted = () => face<SessionAdoptedRequests<unknown>>(sessionAdoptedRequestsKey)
@@ -252,6 +262,8 @@ async function assembled(
     ctx,
     plugin,
     journal,
+    loop,
+    ports,
     entries,
     materials,
     adopted,
@@ -263,25 +275,17 @@ async function assembled(
   }
 }
 
-type TestCancellation = Readonly<{
-  installation: typeof testCancellationPolicyInstallation
-  policy: ReturnType<typeof createTestCancellationPolicy>
-}>
-const testCancellation = (): TestCancellation => ({
-  installation: testCancellationPolicyInstallation,
-  policy: createTestCancellationPolicy(),
-})
+type Ports = LoopScene['view']
 
-async function direct(s: SqlScene, cancellation?: TestCancellation) {
+async function direct(s: SqlScene) {
   const services = servicesOf(s, await otherDomainOf(s))
-  const journal = createSessionLogJournal<string>({
+  const view = createSessionLogJournal<string>({
     storage: services.storage,
     tenantDomainLookup: services.lookup,
     sessionAccessCheck: { check: services.check },
     combination: s.combination,
-    ...(cancellation === undefined ? {} : { cancellation }),
-  }).forSession(s.access).journal
-  return { journal: () => journal, wiring: services.wiring }
+  }).forSession(s.access)
+  return { journal: () => view.journal, loop: () => view.loopJournal, wiring: services.wiring }
 }
 
 const scenes: SqlScene[] = []
@@ -355,7 +359,6 @@ async function secondSession(s: SqlScene, name: string) {
       instance: instance(),
       grant: started.receipt.source,
       initial,
-      checkpoint: checkpoint(),
     }),
   }
 }
@@ -421,12 +424,12 @@ describe('loading and stopping on real Cordis', () => {
 
   it('answers unavailable through a reference held after the plugin stopped, and writes nothing', async () => {
     const s = await scene('route-held')
-    const { plugin, journal } = await assembled(s)
-    const held = journal()
-    ok(await held.open(s.openInput))
+    const { plugin, loop } = await assembled(s)
+    const held = loop()
+    ok(await held.openLoop(s.openInput))
     const commits = s.commits.length
     await plugin.dispose()
-    expect(await held.load({ ...s.access, execution: s.execution })).toMatchObject({
+    expect(await held.loadLoop({ ...s.access, execution: s.execution })).toMatchObject({
       failure: { kind: 'unavailable', owner: 'session-log-journal' },
     })
     expect(s.commits.length).toBe(commits)
@@ -450,40 +453,17 @@ describe('routing by tenant and execution', () => {
   it('opens and loads the execution of each of two sessions on its own session log', async () => {
     const s = await scene('route-a')
     const b = await secondSession(s, 'route-b')
-    const { journal } = await assembled(s)
-    const openedA = ok(await journal().open(s.openInput))
-    const openedB = ok(await journal().open(b.openInput))
+    const { loop, ports } = await assembled(s)
+    ok(await loop().openLoop(s.openInput))
+    const openedB = ok(await loop().openLoop(b.openInput))
     expect(sessionOf(s, s.execution)).toBe(String(s.access.session))
     expect(sessionOf(s, b.execution)).toBe(String(b.access.session))
 
-    const before = ok(await journal().load({ ...b.access, execution: b.execution }))
-    const loaded = ok(await journal().load({ ...s.access, execution: s.execution }))
-    const page = ok(
-      await journal().inputs({
-        ...s.access,
-        execution: s.execution,
-        watermark: loaded.inputWatermark,
-      }),
-    )
-    ok(
-      await journal().commit({
-        ...s.access,
-        execution: s.execution,
-        operation: operation('route-a-take'),
-        authority: openedA.authority,
-        expected: loaded.revision,
-        checkpoint: { ...loaded.checkpoint, inputBatch: page.batch },
-        state: { kind: 'advancing' },
-        events: [{ kind: 'input-taken', batch: page.batch }],
-        effects: [],
-        caller: { kind: 'none' },
-        replyAdmission: null,
-        handoff: null,
-        finish: null,
-      }),
-    )
-    const afterA = ok(await journal().load({ ...s.access, execution: s.execution }))
-    const afterB = ok(await journal().load({ ...b.access, execution: b.execution }))
+    const before = ok(await loop().loadLoop({ ...b.access, execution: b.execution }))
+    const loaded = ok(await loop().loadLoop({ ...s.access, execution: s.execution }))
+    await takeLoop({ access: s.access, execution: s.execution, view: ports() })
+    const afterA = ok(await loop().loadLoop({ ...s.access, execution: s.execution }))
+    const afterB = ok(await loop().loadLoop({ ...b.access, execution: b.execution }))
     expect(afterA.revision).not.toBe(loaded.revision)
     expect(afterB.revision).toBe(before.revision)
     expect(openedB.receipt.execution).toBe(b.execution)
@@ -492,14 +472,14 @@ describe('routing by tenant and execution', () => {
   it('reads the index once per execution, and a new instance rebuilds the route from storage', async () => {
     const s = await scene('route-cache')
     const first = await assembled(s)
-    ok(await first.journal().open(s.openInput))
-    const reload = () => first.journal().load({ ...s.access, execution: s.execution })
+    ok(await first.loop().openLoop(s.openInput))
+    const reload = () => first.loop().loadLoop({ ...s.access, execution: s.execution })
     const loaded = ok(await reload())
     ok(await reload())
     expect(first.wiring.indexReads).toEqual([s.domain.scope.tenant])
 
     const second = await assembled(s)
-    const again = ok(await second.journal().load({ ...s.access, execution: s.execution }))
+    const again = ok(await second.loop().loadLoop({ ...s.access, execution: s.execution }))
     expect(second.wiring.indexReads).toEqual([s.domain.scope.tenant])
     expect(again.revision).toBe(loaded.revision)
   })
@@ -507,12 +487,12 @@ describe('routing by tenant and execution', () => {
   it('keeps routing correctly past the bound of its route cache', async () => {
     const s = await scene('route-bound')
     const b = await secondSession(s, 'route-bound-b')
-    const { journal, wiring } = await assembled(s, { routeCacheEntries: 1 })
-    ok(await journal().open(s.openInput))
-    ok(await journal().open(b.openInput))
+    const { wiring, loop } = await assembled(s, { routeCacheEntries: 1 })
+    ok(await loop().openLoop(s.openInput))
+    ok(await loop().openLoop(b.openInput))
     for (let round = 0; round < 2; round += 1) {
-      expect(ok(await journal().load({ ...s.access, execution: s.execution })).revision).toBe('1')
-      expect(ok(await journal().load({ ...b.access, execution: b.execution })).revision).toBe('1')
+      expect(ok(await loop().loadLoop({ ...s.access, execution: s.execution })).revision).toBe('1')
+      expect(ok(await loop().loadLoop({ ...b.access, execution: b.execution })).revision).toBe('1')
     }
     expect(wiring.indexReads).toHaveLength(6)
   })
@@ -521,38 +501,37 @@ describe('routing by tenant and execution', () => {
 describe('an execution that is not the caller tenant’s', () => {
   it('an execution no Run started and an execution of another tenant get the same denied, and nothing is written', async () => {
     const s = await scene('route-denied')
-    const { journal, wiring } = await assembled(s)
-    const opened = ok(await journal().open(s.openInput))
+    const { journal, wiring, loop } = await assembled(s)
+    const opened = ok(await loop().openLoop(s.openInput))
     const commits = s.commits.length
     const unknown = ok(decodeAgentExecutionId('run_never/execution'))
     const calls: [
       string,
       (execution: typeof unknown, access: typeof s.access) => Promise<unknown>,
     ][] = [
-      ['open', (execution, access) => journal().open({ ...s.openInput, ...access, execution })],
-      ['load', (execution, access) => journal().load({ ...access, execution })],
+      [
+        'openLoop',
+        (execution, access) => loop().openLoop({ ...s.openInput, ...access, execution }),
+      ],
+      ['loadLoop', (execution, access) => loop().loadLoop({ ...access, execution })],
       [
         'query',
         (execution, access) =>
           journal().query({ ...access, execution, operation: operation('route-query') }),
       ],
       [
-        'commit',
+        'appendLoop',
         (execution, access) =>
-          journal().commit({
+          loop().appendLoop({
             ...access,
             execution,
-            operation: operation('route-denied-commit'),
+            operation: operation('route-denied-append'),
             authority: opened.authority,
             expected: opened.receipt.revision,
-            checkpoint: s.checkpoint,
-            state: { kind: 'advancing' },
+            append: [askedOf(1, 'route-denied')],
             events: [],
             effects: [],
             caller: { kind: 'none' },
-            replyAdmission: null,
-            handoff: null,
-            finish: null,
           }),
       ],
       [
@@ -591,20 +570,20 @@ describe('an execution that is not the caller tenant’s', () => {
 
   it('an index that cannot be read is unavailable, never denied; an unregistered tenant is unavailable', async () => {
     const s = await scene('route-unreadable')
-    const { journal, wiring } = await assembled(s)
+    const { wiring, loop } = await assembled(s)
     wiring.failIndex = true
-    expect(await journal().open(s.openInput)).toMatchObject({
+    expect(await loop().openLoop(s.openInput)).toMatchObject({
       failure: { kind: 'unavailable', owner: 'session-log-journal' },
     })
     wiring.failIndex = false
-    ok(await journal().open(s.openInput))
+    ok(await loop().openLoop(s.openInput))
 
     const commits = s.commits.length
     const stranger = {
       ...s.access,
       tenant: testingTenant('org_c0nf0rmance0thr33000000000', 'acc_c0nf0rmance0thr33000000000'),
     }
-    expect(await journal().load({ ...stranger, execution: s.execution })).toMatchObject({
+    expect(await loop().loadLoop({ ...stranger, execution: s.execution })).toMatchObject({
       failure: { kind: 'unavailable', owner: 'session-log-journal' },
     })
     expect(s.commits.length).toBe(commits)
@@ -624,11 +603,11 @@ function factsMaterial(name: string): Material<ContentBlock> {
 
 async function waitingOnModel(
   s: SqlScene,
-  journal: AgentJournal<string>,
+  ports: Ports,
   name: string,
   quiet = false,
 ): Promise<Omit<ReceivedEntry, 'material'>> {
-  const opened = ok(await journal.open(s.openInput))
+  ok(await ports.loopJournal.openLoop(s.openInput))
   const result = sampleReceivedModelResult(s.access.tenant, name)
   if (result.delivery.producer !== 'model') throw new Error('fixture: a Model entry')
   const pending: Extract<PendingCall, { kind: 'model' }> = {
@@ -641,23 +620,10 @@ async function waitingOnModel(
     fixed: evidence('request'),
   }
   const waits = [{ kind: 'producer' as const, pending }]
-  ok(
-    await journal.commit({
-      ...s.access,
-      execution: s.execution,
-      operation: operation(`pending-${name}`),
-      authority: opened.authority,
-      expected: opened.receipt.revision,
-      checkpoint: { ...s.checkpoint, calls: [pending] },
-      state: quiet ? { kind: 'advancing' } : { kind: 'waiting', waits },
-      events: quiet ? [] : [{ kind: 'waiting', waits }],
-      effects: [{ pending, action: pending.action, authority: opened.authority }],
-      caller: { kind: 'none' },
-      replyAdmission: null,
-      handoff: null,
-      finish: null,
-    }),
-  )
+  const scene = { access: s.access, execution: s.execution, view: ports }
+  await issue(scene, `pending-${name}`, [pending], {
+    events: quiet ? [] : [{ kind: 'waiting', waits }],
+  })
   const { material: _material, ...draft } = result
   return draft
 }
@@ -665,10 +631,10 @@ async function waitingOnModel(
 describe('agentReceivedCommits and agentModelReceptionTargets: the result receiver faces', () => {
   it('commits a received delivery routed by its execution, as one fact the Journal reads', async () => {
     const s = await scene('recv-commit')
-    const { plugin, journal, entries, received } = await assembled(s)
+    const { plugin, entries, received, loop, ports } = await assembled(s)
     for (const key of [agentReceivedCommitsKey, agentModelReceptionTargetsKey])
       expect(provides(plugin, key), key).toBe(true)
-    const draft = await waitingOnModel(s, journal(), 'recv-commit')
+    const draft = await waitingOnModel(s, ports(), 'recv-commit')
     const input = {
       ...s.access,
       execution: s.execution,
@@ -678,14 +644,14 @@ describe('agentReceivedCommits and agentModelReceptionTargets: the result receiv
     }
     const saved = ok(await received().commit(input))
     if (saved.kind !== 'committed') throw new Error(`received ${saved.kind}`)
-    const loaded = ok(await journal().load({ ...s.access, execution: s.execution }))
+    const loaded = ok(await loop().loadLoop({ ...s.access, execution: s.execution }))
     const read = ok(
       await entries().read({ ...s.access, execution: s.execution, after: null, limit: 100 }),
     )
     expect(read.items.map(item => item.entry)).toContainEqual(saved.value.entry)
     expect(ok(await received().commit(input))).toEqual(saved)
     expect(ok(await received().query(input))).toEqual(saved)
-    expect(ok(await journal().load({ ...s.access, execution: s.execution })).revision).toBe(
+    expect(ok(await loop().loadLoop({ ...s.access, execution: s.execution })).revision).toBe(
       loaded.revision,
     )
     const unknown = ok(decodeAgentExecutionId('recv-nobody'))
@@ -699,7 +665,7 @@ describe('agentReceivedCommits and agentModelReceptionTargets: the result receiv
     const s = await scene('recv-records')
     const first = await assembled(s)
     expect(provides(first.plugin, agentReceivedRecordsKey)).toBe(true)
-    const draft = await waitingOnModel(s, first.journal(), 'recv-records')
+    const draft = await waitingOnModel(s, first.ports(), 'recv-records')
     const input = {
       ...s.access,
       execution: s.execution,
@@ -712,10 +678,10 @@ describe('agentReceivedCommits and agentModelReceptionTargets: the result receiv
     const saved = ok(await first.received().commit(input))
     if (saved.kind !== 'committed') throw new Error(`received ${saved.kind}`)
     const revision = ok(
-      await first.journal().load({ ...s.access, execution: s.execution }),
+      await first.loop().loadLoop({ ...s.access, execution: s.execution }),
     ).revision
     expect(ok(await first.records().query(input))).toEqual(saved)
-    expect(ok(await first.journal().load({ ...s.access, execution: s.execution })).revision).toBe(
+    expect(ok(await first.loop().loadLoop({ ...s.access, execution: s.execution })).revision).toBe(
       revision,
     )
     await first.plugin.dispose()
@@ -726,7 +692,7 @@ describe('agentReceivedCommits and agentModelReceptionTargets: the result receiv
   it('answers the binding the committed PendingCall made, after the call left the checkpoint and in a new instance', async () => {
     const s = await scene('recv-targets')
     const first = await assembled(s)
-    const draft = await waitingOnModel(s, first.journal(), 'recv-targets')
+    const draft = await waitingOnModel(s, first.ports(), 'recv-targets')
     const pending = draft.delivery.producer === 'model' ? draft.delivery.key.reference : null
     if (pending === null) throw new Error('fixture: a Model entry')
     const all = ok(await first.targets().forExecution({ access: s.access, execution: s.execution }))
@@ -734,31 +700,16 @@ describe('agentReceivedCommits and agentModelReceptionTargets: the result receiv
     const [target] = all
     expect(target?.execution).toBe(s.execution)
     expect(target?.pending.reference).toBe(pending)
-    const attached = ok(await first.journal().load({ ...s.access, execution: s.execution }))
+    const attached = ok(await first.loop().loadLoop({ ...s.access, execution: s.execution }))
     expect(target?.instance).toBe(attached.executionAttachment?.instance)
     const query = { access: s.access, consumer: draft.consumer, reference: pending }
     expect(ok(await first.targets().resolve({ ...query, execution: s.execution }))).toEqual(target)
 
-    const loaded = ok(await first.journal().load({ ...s.access, execution: s.execution }))
-    const attach = loaded.executionAttachment
-    if (attach === null) throw new Error('fixture: attached')
-    ok(
-      await first.journal().commit({
-        ...s.access,
-        execution: s.execution,
-        operation: operation('drop-call'),
-        authority: attach,
-        expected: loaded.revision,
-        checkpoint: { ...loaded.checkpoint, calls: [] },
-        state: { kind: 'advancing' },
-        events: [],
-        effects: [],
-        caller: { kind: 'none' },
-        replyAdmission: null,
-        handoff: null,
-        finish: null,
-      }),
-    )
+    // The call is answered: the record no longer waits on it, and its binding still resolves.
+    const at = { access: s.access, execution: s.execution, view: first.ports() }
+    const call = nextCall(await read(at)) - 1
+    const answer = { kind: 'inline' as const, value: null }
+    ok(await append(at, 'drop-call', { append: [{ kind: 'fed', call, answer }] }))
     expect(ok(await first.targets().resolve({ ...query, execution: s.execution }))).toEqual(target)
 
     await first.plugin.dispose()
@@ -771,8 +722,8 @@ describe('agentReceivedCommits and agentModelReceptionTargets: the result receiv
 
   it('a resolve without a route, or routed to an execution that holds no such binding, is denied', async () => {
     const s = await scene('recv-route')
-    const { journal, targets } = await assembled(s)
-    const draft = await waitingOnModel(s, journal(), 'recv-route')
+    const { targets, ports } = await assembled(s)
+    const draft = await waitingOnModel(s, ports(), 'recv-route')
     if (draft.delivery.producer !== 'model') throw new Error('fixture: a Model entry')
     const query = {
       access: s.access,
@@ -793,8 +744,8 @@ describe('agentReceivedCommits and agentModelReceptionTargets: the result receiv
 
   it('a route to another execution of the same session does not resolve the binding of the first', async () => {
     const s = await scene('recv-sibling')
-    const { journal, targets } = await assembled(s)
-    const draft = await waitingOnModel(s, journal(), 'recv-sibling', true)
+    const { targets, ports } = await assembled(s)
+    const draft = await waitingOnModel(s, ports(), 'recv-sibling', true)
     if (draft.delivery.producer !== 'model') throw new Error('fixture: a Model entry')
     const sibling = await nextRun(s, 2)
     expect(sibling.execution).not.toBe(s.execution)
@@ -813,28 +764,12 @@ describe('agentReceivedCommits and agentModelReceptionTargets: the result receiv
   })
 })
 
-async function withToolCall(s: SqlScene, journal: AgentJournal<string>, name: string) {
-  const opened = ok(await journal.open(s.openInput))
+async function withToolCall(s: SqlScene, ports: Ports, name: string) {
+  const opened = ok(await ports.loopJournal.openLoop(s.openInput))
   const tool = toolCall(s.access.tenant, name)
-  ok(
-    await journal.commit({
-      ...s.access,
-      execution: s.execution,
-      operation: operation(`tool-${name}`),
-      authority: opened.authority,
-      expected: opened.receipt.revision,
-      checkpoint: { ...s.checkpoint, batch: tool.batch },
-      state: { kind: 'advancing' },
-      events: [],
-      effects: [
-        { action: tool.pending.action, pending: tool.pending, authority: opened.authority },
-      ],
-      caller: { kind: 'none' },
-      replyAdmission: null,
-      handoff: null,
-      finish: null,
-    }),
-  )
+  await issue({ access: s.access, execution: s.execution, view: ports }, `tool-${name}`, [
+    tool.pending,
+  ])
   return { tool, instance: opened.authority.instance }
 }
 
@@ -843,7 +778,8 @@ describe('agentToolReceptionTargets: the Tool result receiver face', () => {
     const s = await scene('tool-targets', { storage: 'real' })
     const first = await assembled(s)
     expect(provides(first.plugin, agentToolReceptionTargetsKey)).toBe(true)
-    const { tool, instance: original } = await withToolCall(s, first.journal(), 'tool-targets')
+    const { tool, instance: original } = await withToolCall(s, first.ports(), 'tool-targets')
+    const at = { access: s.access, execution: s.execution, view: first.ports() }
     const query = {
       access: s.access,
       consumer: tool.pending.position,
@@ -853,38 +789,16 @@ describe('agentToolReceptionTargets: the Tool result receiver face', () => {
     const target = {
       execution: s.execution,
       instance: original,
-      definition: s.checkpoint.definition,
+      definition: (await read(at)).definition,
       pending: tool.pending,
     }
     expect(ok(await first.toolTargets().resolve(query))).toEqual(target)
     expect(
       ok(await first.toolTargets().forExecution({ access: s.access, execution: s.execution })),
     ).toEqual([target])
-    const current = ok(await first.journal().load({ ...s.access, execution: s.execution }))
-    if (current.executionAttachment === null)
-      throw new Error('the test execution must still be attached')
-    ok(
-      await first.journal().commit({
-        ...s.access,
-        execution: s.execution,
-        operation: operation('change-after-original-tool-binding'),
-        authority: current.executionAttachment,
-        expected: current.revision,
-        checkpoint: {
-          ...current.checkpoint,
-          definition: { ...current.checkpoint.definition, revision: 'later' },
-          batch: null,
-          calls: [],
-        },
-        state: { kind: 'advancing' },
-        events: [],
-        effects: [],
-        caller: { kind: 'none' },
-        replyAdmission: null,
-        handoff: null,
-        finish: null,
-      }),
-    )
+    // A later write of the record leaves the binding the issue made.
+    const later = askedOf(nextCall(await read(at)), 'after-original-tool-binding')
+    ok(await append(at, 'change-after-original-tool-binding', { append: [later] }))
     expect(ok(await first.toolTargets().resolve(query))).toEqual(target)
     await first.plugin.dispose()
     const second = await assembled(s)
@@ -893,8 +807,8 @@ describe('agentToolReceptionTargets: the Tool result receiver face', () => {
 
   it('an unknown call on the right route is no binding (null); no route, another tenant or a route that holds nothing is denied', async () => {
     const s = await scene('tool-route')
-    const { journal, toolTargets } = await assembled(s)
-    const { tool } = await withToolCall(s, journal(), 'tool-route')
+    const { toolTargets, ports } = await assembled(s)
+    const { tool } = await withToolCall(s, ports(), 'tool-route')
     const query = {
       access: s.access,
       consumer: tool.pending.position,
@@ -917,11 +831,11 @@ describe('agentToolReceptionTargets: the Tool result receiver face', () => {
 
   it('a route to another execution of the same session does not resolve the binding of the first', async () => {
     const s = await scene('tool-sibling')
-    const { journal, toolTargets } = await assembled(s)
-    const { tool } = await withToolCall(s, journal(), 'tool-sibling')
+    const { toolTargets, loop, ports } = await assembled(s)
+    const { tool } = await withToolCall(s, ports(), 'tool-sibling')
     const sibling = await nextRun(s, 2)
     expect(sibling.execution).not.toBe(s.execution)
-    ok(await journal().open(sibling.openInput))
+    ok(await loop().openLoop(sibling.openInput))
     const query = {
       access: s.access,
       consumer: tool.pending.position,
@@ -938,37 +852,20 @@ describe('agentToolReceptionTargets: the Tool result receiver face', () => {
 })
 
 describe('sessionAdoptedRequests: the a part of a session, from the same plugin body', () => {
-  async function m0(s: SqlScene, journal: AgentJournal<string>, authority: unknown, tag: string) {
-    const loaded = ok(await journal.load({ ...s.access, execution: s.execution }))
+  // The step that adopts the main request of `tag` issues its model call, answered before the next.
+  async function m0(s: SqlScene, ports: Ports, _authority: unknown, tag: string) {
     const scope = { ref: 'scope:adopted-plugin' } as never
-    const { adoptedRequest, adoptedContext } = m0Checkpoint({ tenant: s.access.tenant, scope }, tag)
-    return ok(
-      await journal.commit({
-        ...s.access,
-        execution: s.execution,
-        operation: operation(`m0-${tag}`),
-        authority: authority as never,
-        expected: loaded.revision,
-        checkpoint: { ...loaded.checkpoint, adoptedRequest, adoptedContext },
-        state: { kind: 'advancing' },
-        events: [],
-        effects: [],
-        caller: { kind: 'none' },
-        replyAdmission: null,
-        handoff: null,
-        finish: null,
-      }),
-    )
+    return adopt(s, ports, { tenant: s.access.tenant, scope }, tag)
   }
 
   it('answers null before the first M0 and the saved request after it, checking history.readAdoptedRequest on the session each call', async () => {
     const s = await scene('adopted-plugin')
-    const { plugin, journal, adopted, wiring } = await assembled(s)
+    const { plugin, adopted, wiring, loop, ports } = await assembled(s)
     expect(provides(plugin, sessionAdoptedRequestsKey)).toBe(true)
     const read = () => adopted().readAdoptedRequest({ access: s.access, session: s.access.session })
-    const open = ok(await journal().open(s.openInput))
+    const open = ok(await loop().openLoop(s.openInput))
     expect(await read()).toEqual({ kind: 'value', value: null })
-    await m0(s, journal(), open.authority, '1')
+    await m0(s, ports(), open.authority, '1')
     const answer = await read()
     // The order is the publication that adopted the request: the M0, the last one.
     const [[pub]] = s.controls!.select(
@@ -987,10 +884,10 @@ describe('sessionAdoptedRequests: the a part of a session, from the same plugin 
 
   it('gives every read of the same adoption the same record, parsed once and changed by no reader', async () => {
     const s = await scene('adopted-plugin-same')
-    const { journal, adopted } = await assembled(s)
+    const { adopted, loop, ports } = await assembled(s)
     const read = () => adopted().readAdoptedRequest({ access: s.access, session: s.access.session })
-    const open = ok(await journal().open(s.openInput))
-    await m0(s, journal(), open.authority, '1')
+    const open = ok(await loop().openLoop(s.openInput))
+    await m0(s, ports(), open.authority, '1')
     const first = await read()
     const parse = vi.spyOn(JSON, 'parse')
     const again = await read()
@@ -1002,12 +899,10 @@ describe('sessionAdoptedRequests: the a part of a session, from the same plugin 
     expect(parsed).toBe(0)
   })
 
-  it('answers the request adopted for the call a reference names, the latest without one, and null for a call it has none of', async () => {
+  it('answers the request adopted for the call a reference names while it is held, the latest without one, and null for a call it has none of', async () => {
     const s = await scene('adopted-plugin-reference')
-    const { adopted, journal, wiring } = await assembled(s)
-    const open = ok(await journal().open(s.openInput))
-    await m0(s, journal(), open.authority, '1')
-    await m0(s, journal(), open.authority, '2')
+    const { adopted, wiring, loop, ports } = await assembled(s)
+    const open = ok(await loop().openLoop(s.openInput))
     const read = (reference?: string) =>
       adopted().readAdoptedRequest({
         access: s.access,
@@ -1015,27 +910,26 @@ describe('sessionAdoptedRequests: the a part of a session, from the same plugin 
         ...(reference === undefined ? {} : { reference }),
       })
     const named = (tag: string) => invocation(s.access.tenant, tag)
-    expect(await read(named('1'))).toMatchObject({
-      kind: 'value',
-      value: { reference: named('1') },
-    })
-    expect(await read(named('2'))).toMatchObject({
-      kind: 'value',
-      value: { reference: named('2') },
-    })
+    await m0(s, ports(), open.authority, '1')
+    const first = await read(named('1'))
+    expect(first).toMatchObject({ kind: 'value', value: { reference: named('1') } })
+    await m0(s, ports(), open.authority, '2')
+    const second = await read(named('2'))
+    expect(second).toMatchObject({ kind: 'value', value: { reference: named('2') } })
     expect(await read()).toMatchObject({ kind: 'value', value: { reference: named('2') } })
+    // The first call was answered and a later request adopted: its use ended, the record no longer holds it.
+    expect(await read(named('1'))).toEqual({ kind: 'value', value: null })
     expect(await read(named('3'))).toEqual({ kind: 'value', value: null })
     expect(wiring.decided.at(-1)).toMatchObject({ operation: 'history.readAdoptedRequest' })
-    const [first, second] = [await read(named('1')), await read(named('2'))]
     if (first.kind !== 'value' || second.kind !== 'value') throw new Error('expected two values')
     expect(BigInt(first.value!.order) < BigInt(second.value!.order)).toBe(true)
   })
 
   it('a denied access is denied, an undecided one or a throwing check unavailable, and nothing is read', async () => {
     const s = await scene('adopted-plugin-access')
-    const { adopted, wiring, journal } = await assembled(s)
-    const open = ok(await journal().open(s.openInput))
-    await m0(s, journal(), open.authority, '1')
+    const { adopted, wiring, loop, ports } = await assembled(s)
+    const open = ok(await loop().openLoop(s.openInput))
+    await m0(s, ports(), open.authority, '1')
     const read = () => adopted().readAdoptedRequest({ access: s.access, session: s.access.session })
     const reads = wiring.reads
     wiring.decide = () => ({ kind: 'denied' })
@@ -1079,9 +973,9 @@ describe('sessionAdoptedRequests: the a part of a session, from the same plugin 
 
   it('the choices of a call check history.readAdoptedRequest on the session: denied, undecided and unminted answer as the adopted request does', async () => {
     const s = await scene('adopted-plugin-choices')
-    const { adopted, wiring, journal } = await assembled(s)
-    const open = ok(await journal().open(s.openInput))
-    await m0(s, journal(), open.authority, '1')
+    const { adopted, wiring, loop, ports } = await assembled(s)
+    const open = ok(await loop().openLoop(s.openInput))
+    await m0(s, ports(), open.authority, '1')
     const reference = invocation(s.access.tenant, '1')
     const read = (access = s.access) =>
       adopted().readRequestChoices({ access, session: s.access.session, reference })
@@ -1107,9 +1001,9 @@ describe('sessionAdoptedRequests: the a part of a session, from the same plugin 
 describe('agentJournalEntries and agentMaterials: the same provider as agentJournal', () => {
   it('serves the three keys from its own fiber, removes the three together when it stops, and a held reference then answers unavailable', async () => {
     const s = await scene('faces-fiber')
-    const { ctx, plugin, journal, entries, materials } = await assembled(s)
+    const { ctx, plugin, entries, materials, loop } = await assembled(s)
     for (const key of FACES) expect(provides(plugin, key), key).toBe(true)
-    ok(await journal().open(s.openInput))
+    ok(await loop().openLoop(s.openInput))
     const value = factsMaterial('kept')
     const source = ok(
       await s.view.materials.preserve({
@@ -1150,8 +1044,8 @@ describe('agentJournalEntries and agentMaterials: the same provider as agentJour
 
   it('a delivery the result receiver saved in the session log is one fact to all three faces', async () => {
     const s = await scene('faces-received')
-    const { journal, entries, materials } = await assembled(s)
-    const draft = await waitingOnModel(s, journal(), 'faces-received')
+    const { entries, materials, loop, ports } = await assembled(s)
+    const draft = await waitingOnModel(s, ports(), 'faces-received')
     const material = factsMaterial('faces-received')
     const saved = ok(
       await s.view.received.commit({
@@ -1165,7 +1059,7 @@ describe('agentJournalEntries and agentMaterials: the same provider as agentJour
     if (saved.kind !== 'committed') throw new Error(`received ${saved.kind}`)
     const { entry, receipt } = saved.value
 
-    const loaded = ok(await journal().load({ ...s.access, execution: s.execution }))
+    const loaded = ok(await loop().loadLoop({ ...s.access, execution: s.execution }))
     const read = ok(
       await entries().read({ ...s.access, execution: s.execution, after: null, limit: 100 }),
     )
@@ -1182,15 +1076,15 @@ describe('agentJournalEntries and agentMaterials: the same provider as agentJour
         }),
       ),
     ).toEqual(receipt)
-    expect(ok(await journal().load({ ...s.access, execution: s.execution })).revision).toBe(
+    expect(ok(await loop().loadLoop({ ...s.access, execution: s.execution })).revision).toBe(
       loaded.revision,
     )
   })
 
   it('a record whose reply was lost is decided by the Journal of the same provider: excluded once the storage proves it never ran', async () => {
     const s = await scene('faces-lost')
-    const { journal, entries, wiring } = await assembled(s)
-    ok(await journal().open(s.openInput))
+    const { journal, entries, wiring, loop } = await assembled(s)
+    ok(await loop().openLoop(s.openInput))
     const input = {
       ...s.access,
       execution: s.execution,
@@ -1208,8 +1102,8 @@ describe('agentJournalEntries and agentMaterials: the same provider as agentJour
 
   it('records for an execution no Run started as for one of another tenant: the same denied, nothing written', async () => {
     const s = await scene('faces-denied')
-    const { journal, entries } = await assembled(s)
-    ok(await journal().open(s.openInput))
+    const { entries, loop } = await assembled(s)
+    ok(await loop().openLoop(s.openInput))
     const commits = s.commits.length
     const record = (access: typeof s.access, execution: typeof s.execution) =>
       entries().record({
@@ -1228,8 +1122,8 @@ describe('agentJournalEntries and agentMaterials: the same provider as agentJour
 
   it('reads a material through the session its source names; another tenant and a foreign source are unavailable', async () => {
     const s = await scene('faces-materials')
-    const { journal, materials, wiring } = await assembled(s)
-    ok(await journal().open(s.openInput))
+    const { materials, wiring, loop } = await assembled(s)
+    ok(await loop().openLoop(s.openInput))
     const value = factsMaterial('kept')
     const source = ok(
       await s.view.materials.preserve({
@@ -1254,8 +1148,8 @@ describe('agentJournalEntries and agentMaterials: the same provider as agentJour
 
   it('a material read is ordered with the writes of the same session: it waits for the write in flight', async () => {
     const s = await scene('faces-ordering')
-    const { journal, entries, materials, wiring } = await assembled(s)
-    ok(await journal().open(s.openInput))
+    const { entries, materials, wiring, loop } = await assembled(s)
+    ok(await loop().openLoop(s.openInput))
     const value = factsMaterial('ordered')
     const source = ok(
       await s.view.materials.preserve({
@@ -1297,98 +1191,17 @@ describe('agentJournalEntries and agentMaterials: the same provider as agentJour
   })
 })
 
-describe('readFinish: the finish candidate of a settling or ended execution', () => {
-  it('through the plugin, a model-refused end: null before any candidate, the current intent while settling, the final intent with the capacity refusal after the end', async () => {
-    const s = await scene('finish-refused')
-    const { journal } = await assembled(s)
-    const seen = await endWithFailure(s, journal(), refusedByModel())
-
-    expect(seen.beforeCandidate).toEqual({ ok: null })
-    expect(seen.whileSettling).toEqual({ ok: seen.settlingIntent })
-    expect(seen.ended.state.kind).toBe('ended')
-    expect(seen.afterEnd).toEqual({ ok: seen.finalIntent })
-    const final = ok(seen.afterEnd)
-    expect(final?.conclusion).toEqual({ kind: 'fail', cause: evidence('finish-cause') })
-    expect(final?.failure).toMatchObject({
-      kind: 'model-refused',
-      call: MODEL_CALL,
-      failure: { kind: 'denied' },
-    })
-    expect(final?.obligations).not.toBeNull()
-  })
-
-  it('straight from forSession, a no-reply end carries the fault of the settlement: cause and upstreamStatus as written', async () => {
-    const s = await scene('finish-no-reply')
-    const { journal } = await direct(s)
-    const seen = await endWithFailure(s, journal(), noReplyWithFault())
-
-    expect(seen.afterEnd).toEqual({ ok: seen.finalIntent })
-    const final = ok(seen.afterEnd)
-    expect(final?.failure).toMatchObject({
-      kind: 'no-reply',
-      call: MODEL_CALL,
-      fault: { cause: 'upstream-unavailable', upstreamStatus: '504' },
-    })
-  })
-
-  it('answers the six members of the FinishIntent and nothing else: no checkpoint, no message body', async () => {
-    const s = await scene('finish-closed')
-    const { journal } = await assembled(s)
-    const seen = await endWithFailure(s, journal(), noReplyWithFault())
-    const final = ok(seen.afterEnd)
-    if (final === null) throw new Error('a final intent is expected')
-
-    expect(Object.keys(final).sort()).toEqual(
-      [
-        'beforeTerminal',
-        'candidate',
-        'conclusion',
-        'failure',
-        'inputWatermark',
-        'obligations',
-      ].sort(),
-    )
-    const text = JSON.stringify(final)
-    expect(text).not.toContain(JSON.stringify(s.initial.content))
-    expect(text).not.toContain('"checkpoint"')
-    expect(text).not.toContain('"permissions"')
-  })
-
-  it('an execution of another tenant and one no Run started get the same denied, and nothing is written', async () => {
-    const s = await scene('finish-denied')
-    const { journal, wiring } = await assembled(s)
-    const read = journal().readFinish
-    expect(read).toBeDefined()
-    if (read === undefined) return
-    await endWithFailure(s, journal(), refusedByModel())
-    const commits = s.commits.length
-    const unknown = ok(decodeAgentExecutionId('run_never/execution'))
-
-    const foreign = await read({ ...other, execution: s.execution })
-    const never = await read({ ...s.access, execution: unknown })
-    expect(foreign).toEqual({ failure: { kind: 'denied', action: 'readFinish' } })
-    expect(never).toEqual(foreign)
-    expect(s.commits.length).toBe(commits)
-    expect(wiring.indexReads.filter(tenant => tenant === textOf(other.tenant))).toHaveLength(1)
-  })
-})
-
 const coreFixtureVia = (via: 'plugin' | 'direct'): AgentJournalCoreFixture<string> => ({
-  async open(name, options = {}): Promise<AgentJournalCoreOpened<string>> {
+  async open(name): Promise<AgentJournalCoreOpened<string>> {
     const s = await scene(`${via === 'plugin' ? 'pj' : 'pd'}-${name}`.slice(0, 48))
-    const installation = options.cancellationPolicy === 'absent' ? undefined : testCancellation()
-    const { journal: current, wiring } =
-      via === 'plugin'
-        ? await assembled(
-            s,
-            {},
-            installation === undefined
-              ? SessionLogAgentJournalProvider
-              : createSessionAgentJournalPlugin({ cancellation: installation }),
-          )
-        : await direct(s, installation)
+    const {
+      journal: current,
+      loop,
+      wiring,
+    } = via === 'plugin' ? await assembled(s) : await direct(s)
     const base = current()
-    const opened = ok(await base.open(s.openInput))
+    const loopBase = loop()
+    const opened = ok(await loopBase.openLoop(s.openInput))
     ok(await handed(s, String(s.initial.id), opened.receipt.evidence))
     const faults = new Map<string, Fault>()
     const faulted =
@@ -1403,14 +1216,11 @@ const coreFixtureVia = (via: 'plugin' | 'direct'): AgentJournalCoreFixture<strin
         }
       }
     const handedOver = new Set<string>()
-    const journal: AgentJournal<string> = {
+    const journal: AgentJournalCoreJournal<string> = {
       ...base,
+      ...loopBase,
       recordControl: faulted('recordControl', base.recordControl),
-      recordHandoff: faulted('recordHandoff', base.recordHandoff),
-      commit: faulted('commit', base.commit),
-      prepareFinish: faulted('prepareFinish', base.prepareFinish),
-      tryFinish: faulted('tryFinish', base.tryFinish),
-      commitSettlement: faulted('commitSettlement', base.commitSettlement),
+      appendLoop: faulted('appendLoop', loopBase.appendLoop),
       async submit(input) {
         const answered = await faulted('submit', base.submit)(input)
         if (
@@ -1424,6 +1234,7 @@ const coreFixtureVia = (via: 'plugin' | 'direct'): AgentJournalCoreFixture<strin
         return answered
       },
     }
+    const at = { ...s.access, execution: s.execution }
     return {
       journal,
       access: s.access,
@@ -1431,8 +1242,6 @@ const coreFixtureVia = (via: 'plugin' | 'direct'): AgentJournalCoreFixture<strin
       execution: s.execution,
       receipt: opened.receipt,
       authority: opened.authority,
-      checkpoint: s.checkpoint,
-      installation: installation?.installation ?? null,
       acceptInput: async label => {
         const interpreter = await cordisScene(s, {
           acknowledge: () => async () => fail({ kind: 'unsupported' }),
@@ -1474,28 +1283,16 @@ const coreFixtureVia = (via: 'plugin' | 'direct'): AgentJournalCoreFixture<strin
         }
       },
       produceResult: async label => {
+        // A tool call issued with its effect: its placeholder result goes to custody.
         const tool = toolCall(s.access.tenant, label)
-        const loaded = ok(await base.load({ ...s.access, execution: s.execution }))
-        const attachment = loaded.executionAttachment
-        if (attachment === null) throw new Error('an active attachment is expected')
-        ok(
-          await base.commit({
-            ...s.access,
+        await issue(
+          {
+            access: s.access,
             execution: s.execution,
-            operation: operation(`pending-${label}`),
-            authority: attachment,
-            expected: loaded.revision,
-            checkpoint: { ...loaded.checkpoint, batch: tool.batch },
-            state: { kind: 'advancing' },
-            events: [],
-            effects: [
-              { action: tool.pending.action, pending: tool.pending, authority: attachment },
-            ],
-            caller: { kind: 'none' },
-            replyAdmission: null,
-            handoff: null,
-            finish: null,
-          }),
+            view: { journal: base, loopJournal: loopBase },
+          },
+          `pending-${label}`,
+          [tool.pending],
         )
         return {
           result: tool.placeholder,
@@ -1534,8 +1331,7 @@ const coreFixtureVia = (via: 'plugin' | 'direct'): AgentJournalCoreFixture<strin
         )
         return ok(
           await base.attach({
-            ...s.access,
-            execution: s.execution,
+            ...at,
             operation: operation(`attach-${label}`),
             instance: instance(label),
             grant: claimed.receipt.source,
@@ -1548,8 +1344,7 @@ const coreFixtureVia = (via: 'plugin' | 'direct'): AgentJournalCoreFixture<strin
   },
 })
 
-const UNCOVERABLE =
-  /^uncovered: the fixture has no (cancellation policy installation|hostRecord control|qualify control|seedLegacyCandidate control|seedLegacyCandidate and hostRecord controls|replyAdmissions controls)$/u
+const UNCOVERABLE = /^uncovered: the fixture has no (otherAccess control)$/u
 
 const PROVIDER_GAPS: readonly Readonly<{
   name: string
@@ -1564,14 +1359,6 @@ const PROVIDER_GAPS: readonly Readonly<{
       error.message.startsWith('recordResult') &&
       JSON.stringify((error as { actual?: unknown }).actual) === '[0,0]' &&
       JSON.stringify((error as { expected?: unknown }).expected) === '[1,0]',
-  },
-  {
-    name: 'judge-cancellation: a result without custody is a blocked judgment',
-    gap: 'the custody of a result is refused: Session holds no producer binding of the consumption (session-contract decide-results: no matching producer binding)',
-    pinned: error =>
-      error instanceof Error &&
-      error.message.startsWith('the custody should succeed') &&
-      error.message.includes('no matching producer binding'),
   },
 ]
 
@@ -1618,23 +1405,23 @@ describe('routing on the real sqlite-provider', () => {
     async () => {
       const s = await scene('route-real', { storage: 'real' })
       const b = await secondSession(s, 'route-real-b')
-      const { journal } = await assembled(s)
-      ok(await journal().open(s.openInput))
-      ok(await journal().open(b.openInput))
-      expect(ok(await journal().load({ ...s.access, execution: s.execution })).revision).toBe('1')
-      expect(ok(await journal().load({ ...b.access, execution: b.execution })).revision).toBe('1')
+      const { loop } = await assembled(s)
+      ok(await loop().openLoop(s.openInput))
+      ok(await loop().openLoop(b.openInput))
+      expect(ok(await loop().loadLoop({ ...s.access, execution: s.execution })).revision).toBe('1')
+      expect(ok(await loop().loadLoop({ ...b.access, execution: b.execution })).revision).toBe('1')
       const commits = s.commits.length
-      const foreign = await journal().load({ ...other, execution: s.execution })
-      const never = await journal().load({
+      const foreign = await loop().loadLoop({ ...other, execution: s.execution })
+      const never = await loop().loadLoop({
         ...s.access,
         execution: ok(decodeAgentExecutionId('run_never/execution')),
       })
-      expect(foreign).toEqual({ failure: { kind: 'denied', action: 'load' } })
+      expect(foreign).toEqual({ failure: { kind: 'denied', action: 'loadLoop' } })
       expect(never).toEqual(foreign)
       expect(s.commits.length).toBe(commits)
       const second = await assembled(s)
       expect(
-        ok(await second.journal().load({ ...b.access, execution: b.execution })).revision,
+        ok(await second.loop().loadLoop({ ...b.access, execution: b.execution })).revision,
       ).toBe('1')
     },
   )
@@ -1656,150 +1443,13 @@ async function routedDirect(
   return { routed, wiring: services.wiring }
 }
 
-async function cancelThrough(journal: AgentJournal<string>, s: SqlScene) {
-  const control = operation('cancel-control')
-  ok(
-    await journal.control({
-      ...s.access,
-      execution: s.execution,
-      operation: control,
-      command: { kind: 'cancel', reason: evidence('cancel') },
-    }),
-  )
-  ok(
-    await journal.recordControl({
-      ...s.access,
-      execution: s.execution,
-      operation: operation('cancel-intent'),
-      target: control,
-      stage: 'intent-established',
-      state: 'reached',
-      source: evidence('intent'),
-    }),
-  )
-  const common = async (name: string) => {
-    const snapshot = ok(await journal.load({ ...s.access, execution: s.execution }))
-    const record = snapshot.controls.find(item => item.operation === control)
-    if (record === undefined) throw new Error('the control should be saved')
-    return {
-      snapshot,
-      common: {
-        ...s.access,
-        execution: s.execution,
-        operation: operation(name),
-        authorization: {
-          kind: 'cancel' as const,
-          control,
-          source: record.stages.accepted.source,
-        },
-        expected: snapshot.revision,
-        installation: testCancellationPolicyInstallation.record,
-      },
-    }
-  }
-  const first = await common('cancel-establish')
-  const established = await journal.commitSettlement({
-    ...first.common,
-    kind: 'establish-cancellation',
-    predecessor: null,
-  })
-  if ('failure' in established) return established
-  const second = await common('cancel-judge')
-  const route = second.snapshot.settlement.route
-  if (route === null) throw new Error('a route is expected')
-  return journal.commitSettlement({
-    ...second.common,
-    kind: 'judge-cancellation',
-    candidate: route.candidate,
-    route: route.record,
-  })
-}
-
-describe('the cancellation installation handed to the session-log Journal', () => {
-  it('hands the installation of its options to the Journal of the session: the policy judges once', async () => {
-    const s = await scene('d35-hand')
-    let judged = 0
-    const policy = createTestCancellationPolicy()
-    const { routed } = await routedDirect(s, {
-      cancellation: {
-        installation: testCancellationPolicyInstallation,
-        policy: {
-          ...policy,
-          judge: input => {
-            judged += 1
-            return policy.judge(input)
-          },
-        },
-      },
-    })
-    const opened = ok(await routed.journal.open(s.openInput))
-    ok(await handed(s, String(s.initial.id), opened.receipt.evidence))
-    expect(ok(await cancelThrough(routed.journal, s))).toMatchObject({
-      judgment: { decision: { kind: 'allowed' } },
-    })
-    expect(judged).toBe(1)
-  })
-
-  it('without an installation in its options the cancellation variants answer unavailable, as before', async () => {
-    const s = await scene('d35-none')
-    const { routed } = await routedDirect(s)
-    ok(await routed.journal.open(s.openInput))
-    expect(await cancelThrough(routed.journal, s)).toMatchObject({
-      failure: { kind: 'unavailable' },
-    })
-  })
-})
-
-describe('the plugin factory carries the installation the entry hands in', () => {
-  it('a plugin made with an installation loads on real Cordis, hands it to the session Journal: the policy judges once, and stops with the three keys', async () => {
-    const s = await scene('d35-plugin')
-    let judged = 0
-    const policy = createTestCancellationPolicy()
-    const Plugin = createSessionAgentJournalPlugin({
-      cancellation: {
-        installation: testCancellationPolicyInstallation,
-        policy: {
-          ...policy,
-          judge: input => {
-            judged += 1
-            return policy.judge(input)
-          },
-        },
-      },
-    })
-    const { ctx, plugin, journal } = await assembled(s, {}, Plugin)
-    expect(plugin.state).toBe(ACTIVE)
-    const opened = ok(await journal().open(s.openInput))
-    ok(await handed(s, String(s.initial.id), opened.receipt.evidence))
-    expect(ok(await cancelThrough(journal(), s))).toMatchObject({
-      judgment: { decision: { kind: 'allowed' } },
-    })
-    expect(judged).toBe(1)
-    await plugin.dispose()
-    for (const key of FACES) expect(ctx.get(key), key).toBeUndefined()
-  })
-
-  for (const [label, input] of [
-    ['without an input', undefined],
-    ['with an input that holds no installation', {}],
-  ] as const)
-    it(`a plugin made ${label} answers unavailable for the cancellation variants`, async () => {
-      const s = await scene(`d35-plugin-none-${input === undefined ? 'a' : 'b'}`)
-      const { journal } = await assembled(s, {}, createSessionAgentJournalPlugin(input))
-      ok(await journal().open(s.openInput))
-      expect(await cancelThrough(journal(), s)).toMatchObject({
-        failure: { kind: 'unavailable' },
-      })
-    })
-})
-
 describe('a material to preserve names an execution, and goes to its session', () => {
   it('preserve with an execution is saved in the session of that execution and read back from its source', async () => {
     const s = await scene('k9-save')
     const b = await secondSession(s, 'k9-save-b')
-    const { journal, materials } = await assembled(s)
-    ok(await journal().open(s.openInput))
-    ok(await journal().open(b.openInput))
+    const { materials, loop } = await assembled(s)
+    ok(await loop().openLoop(s.openInput))
+    ok(await loop().openLoop(b.openInput))
     const value = factsMaterial('kept-by-execution')
     const source = ok(
       await materials().preserve({
@@ -1819,8 +1469,8 @@ describe('a material to preserve names an execution, and goes to its session', (
 
   it('a preserve carries no operation of its own: one riding along on the request does not name the write', async () => {
     const s = await scene('k9-named')
-    const { journal, materials } = await assembled(s)
-    ok(await journal().open(s.openInput))
+    const { materials, loop } = await assembled(s)
+    ok(await loop().openLoop(s.openInput))
     const value = factsMaterial('stage')
     const request = {
       ...s.access,
@@ -1836,8 +1486,8 @@ describe('a material to preserve names an execution, and goes to its session', (
 
   it('an execution of another tenant and one no Run started are denied and nothing is written', async () => {
     const s = await scene('k9-denied')
-    const { journal, materials } = await assembled(s)
-    ok(await journal().open(s.openInput))
+    const { materials, loop } = await assembled(s)
+    ok(await loop().openLoop(s.openInput))
     const commits = s.commits.length
     const value = factsMaterial('refused')
     const unknown = ok(decodeAgentExecutionId('run_never/execution'))
@@ -1862,8 +1512,8 @@ describe('a material to preserve names an execution, and goes to its session', (
 
   it('an execution index that cannot be read is unavailable, not denied, and nothing is written', async () => {
     const s = await scene('k9-index')
-    const { journal, materials, wiring } = await assembled(s)
-    ok(await journal().open(s.openInput))
+    const { materials, wiring, loop } = await assembled(s)
+    ok(await loop().openLoop(s.openInput))
     const commits = s.commits.length
     wiring.failIndex = true
     const answer = await materials().preserve({
@@ -1879,8 +1529,8 @@ describe('a material to preserve names an execution, and goes to its session', (
 
   it('preserve with an execution after the plugin stopped is unavailable and writes nothing', async () => {
     const s = await scene('k9-stopped')
-    const { journal, materials, plugin } = await assembled(s)
-    ok(await journal().open(s.openInput))
+    const { materials, plugin, loop } = await assembled(s)
+    ok(await loop().openLoop(s.openInput))
     const held = materials()
     await plugin.dispose()
     const commits = s.commits.length
@@ -1914,18 +1564,18 @@ describe('trigger: the plugin names each successful write of the Journal', () =>
   }
 
   it('trigger: one successful write is followed by exactly one event naming tenant, session and execution', async () => {
-    const { s, seen, journal } = await listening('ad02-one')
-    ok(await journal().open(s.openInput))
+    const { s, seen, loop } = await listening('ad02-one')
+    ok(await loop().openLoop(s.openInput))
     await flush()
     expect(seen).toEqual([[s.access.tenant, s.access.session, s.execution]])
   })
 
   it('trigger: an entries write is one event too, and a read is none', async () => {
-    const { s, seen, journal, entries } = await listening('ad02-entries')
-    ok(await journal().open(s.openInput))
+    const { s, seen, journal, entries, loop } = await listening('ad02-entries')
+    ok(await loop().openLoop(s.openInput))
     await flush()
     seen.length = 0
-    const loaded = ok(await journal().load({ ...s.access, execution: s.execution }))
+    const loaded = ok(await loop().loadLoop({ ...s.access, execution: s.execution }))
     ok(
       await journal().inputs({
         ...s.access,
@@ -1950,46 +1600,42 @@ describe('trigger: the plugin names each successful write of the Journal', () =>
   })
 
   it('trigger: a write that fails and a call that was never routed send no event', async () => {
-    const { s, seen, journal } = await listening('ad02-fail')
-    const opened = ok(await journal().open(s.openInput))
+    const { s, seen, loop } = await listening('ad02-fail')
+    const opened = ok(await loop().openLoop(s.openInput))
     await flush()
     seen.length = 0
-    const stale = await journal().commit({
+    const stale = await loop().appendLoop({
       ...s.access,
       execution: s.execution,
       operation: operation('ad02-stale'),
       authority: opened.authority,
       expected: '99' as typeof opened.receipt.revision,
-      checkpoint: s.checkpoint,
-      state: { kind: 'advancing' },
+      append: [askedOf(1, 'ad02-stale')],
       events: [],
       effects: [],
       caller: { kind: 'none' },
-      replyAdmission: null,
-      handoff: null,
-      finish: null,
     })
     expect(stale).toHaveProperty('failure')
-    const never = await journal().open({
+    const never = await loop().openLoop({
       ...s.openInput,
       execution: ok(decodeAgentExecutionId('run_never/execution')),
     })
-    expect(never).toEqual({ failure: { kind: 'denied', action: 'open' } })
+    expect(never).toEqual({ failure: { kind: 'denied', action: 'openLoop' } })
     await flush()
     expect(seen).toEqual([])
   })
 
   it('trigger: a write through a reference held after the plugin stopped sends no event', async () => {
-    const { s, seen, journal, plugin } = await listening('ad02-stopped')
-    const held = journal()
+    const { s, seen, plugin, loop } = await listening('ad02-stopped')
+    const held = loop()
     await plugin.dispose()
-    expect(await held.open(s.openInput)).toMatchObject(unavailableHere)
+    expect(await held.openLoop(s.openInput)).toMatchObject(unavailableHere)
     await flush()
     expect(seen).toEqual([])
   })
 
   it('trigger: a write in flight when the plugin stops sends no event', async () => {
-    const { s, seen, journal, plugin, wiring } = await listening('ad02-inflight')
+    const { s, seen, plugin, wiring, loop } = await listening('ad02-inflight')
     let reached!: () => void
     const writing = new Promise<void>(resolve => {
       reached = resolve
@@ -1999,7 +1645,7 @@ describe('trigger: the plugin names each successful write of the Journal', () =>
       release = resolve
     })
     wiring.hold = { reached, released }
-    const write = journal().open(s.openInput)
+    const write = loop().openLoop(s.openInput)
     await writing
     await plugin.dispose()
     release()
@@ -2010,11 +1656,11 @@ describe('trigger: the plugin names each successful write of the Journal', () =>
 
   it('trigger: a listener that throws does not change the answer of the write', async () => {
     const s = await scene('ad02-throws')
-    const { ctx, journal } = await assembled(s)
+    const { ctx, loop } = await assembled(s)
     ctx.on(PUBLISHED, () => {
       throw new Error('listener fault')
     })
-    expect(ok(await journal().open(s.openInput)).receipt.execution).toBe(s.execution)
+    expect(ok(await loop().openLoop(s.openInput)).receipt.execution).toBe(s.execution)
     await flush()
   })
 
@@ -2025,6 +1671,6 @@ describe('trigger: the plugin names each successful write of the Journal', () =>
         throw new Error('callback fault')
       },
     })
-    expect(ok(await routed.journal.open(s.openInput)).receipt.execution).toBe(s.execution)
+    expect(ok(await routed.loopJournal.openLoop(s.openInput)).receipt.execution).toBe(s.execution)
   })
 })

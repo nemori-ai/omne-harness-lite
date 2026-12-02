@@ -231,7 +231,7 @@ async function toolRound(
     await until(
       () =>
         commits.some(commit => commit.result.kind === 'rejected_before_accept') ||
-        commits.some(commit => commit.commands.some(c => c.text.includes('"A2/commit@'))) ||
+        commits.some(commit => commit.commands.some(c => isIntent(c.text))) ||
         permissionTrace.some(value => value.stage === 'admission' && value.result !== 'allow'),
       'the A2 intent commit or a refusal',
       60_000,

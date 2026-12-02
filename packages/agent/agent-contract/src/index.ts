@@ -17,7 +17,6 @@ export type {
   LoopPointDeclaration,
 } from './loop-definition.ts'
 export { loopBodyContract, loopDefinitionLayout } from './loop-package.ts'
-export { endsWithUntakenInput, obligationCategoryOf } from './finishing.ts'
 export {
   AGENT_TYPES,
   ATTRIBUTE_ITEMS,
@@ -28,7 +27,6 @@ export {
 export {
   ACTION_ADMISSION_DECLARATION,
   ACTION_ADMISSION_IMPLEMENTATION,
-  POSITIONS,
   POWERS,
 } from './extensions.ts'
 export { judgeAgentDefinition } from './judge-definition.ts'
@@ -36,16 +34,14 @@ export { judgeExtensionDeclaration, judgeLoopExtensions } from './judge-extensio
 export { judgeHandoffPrepare, judgeInputOrigin } from './judge-handoff.ts'
 export {
   DECISION_CARD_DRAFT_SCHEMA,
-  POSITION_OUTPUTS,
+  POINT_OUTPUTS,
   cardDraftOf,
   cardRequestOf,
+  judgeCardDraft,
   judgeExtensionOutput,
+  judgeInjectedReminder,
 } from './judge-output.ts'
-export type {
-  ExtensionOutputJudgeInput,
-  PositionOutputKey,
-  PositionOutputs,
-} from './judge-output.ts'
+export type { ExtensionOutputJudgeInput, PointOutputKey, PointOutputs } from './judge-output.ts'
 export type {
   AgentDefinition,
   AgentDefinitionListing,
@@ -89,8 +85,13 @@ export {
 } from './identity.ts'
 export type * from './evaluation.ts'
 export type * from './compaction.ts'
-export { compactionGeneration, compactionRequestText, compactionInputText } from './compaction.ts'
-export { acceptanceIn, openItems, type OpenScope } from './snapshot.ts'
+export {
+  COMPACTION_FAILURES,
+  compactionGeneration,
+  compactionRequestText,
+  compactionInputText,
+} from './compaction.ts'
+export { acceptanceIn } from './snapshot.ts'
 export {
   encodeCompactionRequest,
   decodeCompactionRequest,
@@ -112,10 +113,23 @@ export type * from './passages.ts'
 export type * from './receiving.ts'
 export type * from './request.ts'
 export type * from './loop-ports.ts'
+export type * from './loop-act.ts'
+export type * from './loop-record-rules.ts'
 export type * from './loop-record.ts'
+export type * from './loop-outcome.ts'
+export { loopConclusion } from './loop-outcome.ts'
 export type * from './loop-journal.ts'
 export { LOOP_RECORD_SCHEMA } from './loop-journal.ts'
-export { AGENT_POINTS, extendLoopRecord, foldLoopRecord, loopObligations } from './loop-record.ts'
+export {
+  AGENT_POINTS,
+  extendLoopRecord,
+  foldLoopRecord,
+  LOOP_CARD_CLOSINGS,
+  loopHumanWaits,
+  loopObligations,
+  loopSendable,
+  NEEDS_COMPACTION,
+} from './loop-record.ts'
 export { decodeLoopRecordEntry } from './loop-record-codec.ts'
 export type { BatchJudgment, Judgment, OutputRefusalReason, RefusalReason } from './judgment.ts'
 

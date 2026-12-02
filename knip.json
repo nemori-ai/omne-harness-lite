@@ -19,19 +19,27 @@
     },
     "packages/*/*": {
       "entry": [
-        "src/index.ts"
+        "src/index.ts",
+        "tests/**/*.{ts,mts,tsx}",
+        "acceptance/**/*.{ts,mts}"
       ],
       "project": [
-        "src/**/*.ts"
+        "src/**/*.ts",
+        "tests/**/*.{ts,mts,tsx}",
+        "acceptance/**/*.{ts,mts}"
       ]
     },
     "apps/*": {
       "entry": [
         "src/index.ts",
-        "src/bin.ts"
+        "src/bin.ts",
+        "tests/**/*.{ts,mts,tsx}",
+        "acceptance/**/*.{ts,mts}"
       ],
       "project": [
-        "src/**/*.ts"
+        "src/**/*.ts",
+        "tests/**/*.{ts,mts,tsx}",
+        "acceptance/**/*.{ts,mts}"
       ]
     },
     "tools/repo-toolchain": {
@@ -122,5 +130,6 @@
         "@omne-harness/cli"
       ]
     }
-  }
+  },
+  "vitest": false
 }

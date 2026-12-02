@@ -23,7 +23,7 @@ Asks the model until it has no more actions, then lets the review point look at 
 const SCRIPT = `await take()
 for (;;) {
   const reply = await model()
-  if (reply.actions.length > 0) { await Promise.all(reply.actions.map(act)); continue }
+  if (reply.actions.length > 0) { await act({ ids: reply.actions.map(action => action.id) }); continue }
   const review = await extend({ point: 'review', object: { text: reply.text } })
   if (!review.veto) return finish(reply.text)
 }

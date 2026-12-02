@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import type { Authority, DurableEvidence } from '@omne-harness/agent-contract'
+import type {
+  Authority,
+  DurableEvidence,
+  LoopJournalCommit,
+  LoopRecordRead,
+} from '@omne-harness/agent-contract'
 import type { SessionAttemptRecord, WorkSnapshot } from '@omne-harness/session-contract'
 import { guard, ordinaryInput } from '@omne-harness/session-contract/testing'
 import { decodeInputId } from '@omne-harness/agent-contract'
@@ -16,6 +21,7 @@ import {
 } from './fixtures/common-journal.ts'
 import { throughSessionLog } from '@omne-harness/session-storage-sql/participants'
 import { sqlScene, type SqlScene } from './fixtures/sql-scene.ts'
+import { askedOf, nextCall } from './fixtures/loop-writes.ts'
 
 const scenes: { close(): Promise<void> }[] = []
 afterEach(async () => {
@@ -27,10 +33,10 @@ type Lane = Readonly<{
   access: SqlScene['access']
   sessionAccess: SqlScene['sessionAccess']
   execution: SqlScene['execution']
-  checkpoint: SqlScene['checkpoint']
   grant: DurableEvidence
   authority: Authority
   journal: SqlScene['view']['journal']
+  loopJournal: SqlScene['view']['loopJournal']
   commit: SqlScene['port']['commit']
   readWork(): Promise<WorkSnapshot>
   submitSource: 'receipt' | 'origin'
@@ -39,16 +45,16 @@ type Lane = Readonly<{
 async function sqlLane(name: string): Promise<Lane> {
   const s = await sqlScene(name)
   scenes.push(s)
-  const opened = ok(await s.view.journal.open(s.openInput))
+  const opened = ok(await s.view.loopJournal.openLoop(s.openInput))
   return {
     name,
     access: s.access,
     sessionAccess: s.sessionAccess,
     execution: s.execution,
-    checkpoint: s.checkpoint,
     grant: s.grant,
     authority: opened.authority,
     journal: s.view.journal,
+    loopJournal: s.view.loopJournal,
     commit: input => s.port.commit(input),
     readWork: async () => ok(await s.port.readWork(s.sessionAccess)),
     submitSource: 'receipt',
@@ -62,10 +68,10 @@ async function memoryLane(name: string): Promise<Lane> {
     access: s.access,
     sessionAccess: s.access,
     execution: s.execution,
-    checkpoint: s.checkpoint,
     grant: s.input.runtime.grant as DurableEvidence,
     authority: s.opened.authority,
     journal: s.view.journal,
+    loopJournal: s.view.loopJournal,
     commit: input => s.backend.transactions.commit(input as never),
     readWork: async () => ok(await s.backend.transactions.readWork(s.access)),
     submitSource: 'origin',
@@ -118,27 +124,22 @@ const attemptsOf = (work: WorkSnapshot): readonly SessionAttemptRecord[] => {
   return work.historyIndex.attempts
 }
 
-type CommitInput = Parameters<Lane['journal']['commit']>[0]
-
+// A write that obliges nothing: a call the record asks for and does not issue.
 const commitInput = (
   lane: Lane,
   authority: Authority,
   name: string,
-  revision: CommitInput['expected'],
-): CommitInput => ({
+  record: LoopRecordRead,
+): LoopJournalCommit<string> => ({
   ...lane.access,
   execution: lane.execution,
   operation: operation(name),
   authority,
-  expected: revision,
-  checkpoint: lane.checkpoint,
-  state: { kind: 'advancing' as const },
+  expected: record.revision,
+  append: [askedOf(nextCall(record), name)],
   events: [],
   effects: [],
-  caller: { kind: 'none' as const },
-  replyAdmission: null,
-  handoff: null,
-  finish: null,
+  caller: { kind: 'none' },
 })
 
 for (const [kind, lane] of [
@@ -175,12 +176,12 @@ for (const [kind, lane] of [
       const l = await lane(`grant-stale-${kind === 'the SQL provider' ? 'sql' : 'memory'}`)
       const second = await takeover(l, '2')
       expect(second.authority.instance).toBe(l.authority.instance)
-      const loaded = ok(await l.journal.load({ ...l.access, execution: l.execution }))
+      const loaded = ok(await l.loopJournal.loadLoop({ ...l.access, execution: l.execution }))
+      expect(await l.loopJournal.appendLoop(commitInput(l, l.authority, 'former', loaded))).toEqual(
+        { failure: { kind: 'stale-advance' } },
+      )
       expect(
-        await l.journal.commit(commitInput(l, l.authority, 'former', loaded.revision)),
-      ).toEqual({ failure: { kind: 'stale-advance' } })
-      expect(
-        ok(await l.journal.commit(commitInput(l, second.authority, 'current', loaded.revision)))
+        ok(await l.loopJournal.appendLoop(commitInput(l, second.authority, 'current', loaded)))
           .state,
       ).toBe('applied')
     })
@@ -229,8 +230,8 @@ describe('the SQL provider: the Session snapshot of a write cannot be read', () 
   it('answers unavailable to the current Authority, not stale-advance; the same commit goes through once the read answers', async () => {
     const l = await sqlLane('grant-unreadable')
     const s = scenes.at(-1) as SqlScene
-    const loaded = ok(await l.journal.load({ ...l.access, execution: l.execution }))
-    const input = commitInput(l, l.authority, 'during', loaded.revision)
+    const loaded = ok(await l.loopJournal.loadLoop({ ...l.access, execution: l.execution }))
+    const input = commitInput(l, l.authority, 'during', loaded)
     // A commit of the session whose outcome stayed unknown: from here on the snapshot is read from the store, not answered from the view of the writer.
     await throughSessionLog(
       {
@@ -251,9 +252,9 @@ describe('the SQL provider: the Session snapshot of a write cannot be read', () 
             diagnostic: null,
           }
         : answer
-    const refused = await l.journal.commit(input)
+    const refused = await l.loopJournal.appendLoop(input)
     s.rewriteReads.current = null
     expect(refused).toMatchObject({ failure: { kind: 'unavailable' } })
-    expect(ok(await l.journal.commit(input)).state).toBe('applied')
+    expect(ok(await l.loopJournal.appendLoop(input)).state).toBe('applied')
   })
 })

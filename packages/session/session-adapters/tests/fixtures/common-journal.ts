@@ -3,13 +3,12 @@ import {
   decodeAgentInstanceId,
   decodeAgentOperationId,
   decodeInputId,
-  decodeStepId,
   type AcceptedInput,
   type Access,
-  type AgentCheckpoint,
   type AgentExecutionId,
   type AgentInstanceId,
   type AgentJournal,
+  type LoopJournalOpen,
   type AgentOperationId,
   type DurableEvidence,
   type OriginalInputAcceptance,
@@ -35,11 +34,6 @@ import {
   guard,
   evidence,
 } from '@omne-harness/session-contract/testing'
-import {
-  createTestCancellationPolicy,
-  testCancellationPolicyInstallation,
-  type TestHostRecord,
-} from '@omne-harness/agent-contract/testing'
 import { createMemorySessionJournal } from '../../src/testing.ts'
 
 export function ok<T, F>(outcome: Outcome<T, F>): T {
@@ -48,44 +42,16 @@ export function ok<T, F>(outcome: Outcome<T, F>): T {
 }
 export const operation = (text: string) => ok(decodeAgentOperationId(text))
 export const instance = (text = 'instance-1') => ok(decodeAgentInstanceId(text))
-export function checkpoint(): AgentCheckpoint {
-  const adoption = { owner: 'test', name: 'checkpoint', revision: '1', digest: 'test:checkpoint' }
-  return {
-    schema: adoption,
-    definition: adoption,
-    step: ok(decodeStepId('step-1')),
-    position: 'E3',
-    calls: [],
-    passages: [],
-    batch: null,
-    inputBatch: null,
-    requestPreparation: null,
-    compaction: null,
-    adoptedContext: null,
-    guard: null,
-    chain: null,
-    priorConditions: null,
-    currentHandoff: null,
-    replyAdmissionRead: { kind: 'unverified' },
-    voided: [],
-  }
-}
 export type SceneQualification = {
   agent: boolean | ((action: string) => boolean)
   session: boolean | 'unavailable'
   hold?: (request: SessionAccessRequest<string>) => Promise<void> | undefined
 }
-export type SceneFinishing = Readonly<{
-  cancellationPolicy?: 'installed' | 'absent'
-  hostRecords?: ReadonlyMap<string, TestHostRecord>
-}>
 export async function scene(
   session = 'journal-session',
   budget?: { entries: number; bytes: number; capacityBytes: number },
   qualification: SceneQualification = { agent: true, session: true },
-  finishing: SceneFinishing = {},
   tenant: 'own' | 'other' = 'own',
-  record: 'checkpoint' | 'loop' = 'checkpoint',
 ) {
   const access =
     tenant === 'other' ? memoryOtherAccess('intruder', session) : memoryAccess('tester', session)
@@ -124,15 +90,6 @@ export async function scene(
       return (typeof agent === 'function' ? agent(action) : agent) ? 'allowed' : 'denied'
     },
     ...(budget ? { budget } : {}),
-    ...(finishing.cancellationPolicy === 'absent'
-      ? {}
-      : {
-          cancellation: {
-            installation: testCancellationPolicyInstallation,
-            policy: createTestCancellationPolicy(),
-          },
-        }),
-    ...(finishing.hostRecords === undefined ? {} : { hostRecords: finishing.hostRecords }),
   })
   const value = creation({ initial: ordinaryInput('input-1') })
   const command: Extract<SessionCommand, { kind: 'create' }> = {
@@ -175,7 +132,6 @@ export async function scene(
   const admitted = ok(
     await backend.transactions.readInput({ ...access, input: snapshot.run.initial[0] }),
   )
-  const opening = checkpoint()
   const initial: AcceptedInput = {
     id: ok(decodeInputId(admitted.input)),
     content: admitted.message,
@@ -189,24 +145,9 @@ export async function scene(
     instance: instance(),
     grant: started.receipt.source,
     initial,
-    checkpoint: opening,
   })
-  const { checkpoint: _opening, ...looped } = input
-  const opened =
-    record === 'loop'
-      ? ok(await view.loopJournal.openLoop({ ...looped, adoption: LOOP_ADOPTION }))
-      : ok(await view.journal.open(input))
-  return {
-    access,
-    accessCheck,
-    backend,
-    view,
-    execution,
-    opened,
-    input,
-    initial,
-    checkpoint: opening,
-  }
+  const opened = ok(await view.loopJournal.openLoop(input))
+  return { access, accessCheck, backend, view, execution, opened, input, initial }
 }
 
 const HANDOFF_PROVIDER = {
@@ -231,10 +172,9 @@ export function openInput(
     instance: AgentInstanceId
     grant: DurableEvidence | null
     initial: AcceptedInput | readonly AcceptedInput[]
-    checkpoint: AgentCheckpoint
   }>,
-): Parameters<AgentJournal<string>['open']>[0] {
-  const { access, execution, operation: entry, checkpoint: initialCheckpoint } = fields
+): LoopJournalOpen<string> {
+  const { access, execution, operation: entry } = fields
   const runtime = {
     instance: fields.instance,
     scope: evidence(`scope/${execution}`),
@@ -278,7 +218,7 @@ export function openInput(
     operation: entry,
     originals: [first, ...rest],
     runtime,
-    checkpoint: initialCheckpoint,
+    adoption: LOOP_ADOPTION,
   }
 }
 

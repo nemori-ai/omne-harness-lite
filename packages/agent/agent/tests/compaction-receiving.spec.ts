@@ -18,7 +18,7 @@ import {
   receiveCompaction,
   cancelCompaction,
   type CompactionConsumerPorts,
-} from '../src/loop/compaction.ts'
+} from '../src/compaction-task.ts'
 import { createAgentCompactionCustodyEvidence } from '../src/compaction-custody.ts'
 
 function ok<T>(value: { ok: T } | { failure: unknown }): T {

@@ -31,7 +31,6 @@ it('a backgrounded call hands its outcome back to the conversation after the Run
         : { content: [replyText(`tool-${index}`, `file ${index}`)] },
     defaultDelayMs: 0,
     earlier: 'session',
-    reception: 'routed',
   })
   worlds.push(w)
   await w.createSession('w2-background')
@@ -60,7 +59,6 @@ it('a backgrounded call that ends after its Run ended still hands its outcome ba
     }),
     defaultDelayMs: 0,
     earlier: 'session',
-    reception: 'routed',
   })
   worlds.push(w)
   await w.createSession('w2-background-ended')
@@ -93,7 +91,6 @@ it('a result version that comes late for a call the Run is done with is kept', a
     }),
     defaultDelayMs: 0,
     earlier: 'session',
-    reception: 'routed',
   })
   worlds.push(w)
   await w.createSession('w2-late-version')
@@ -119,7 +116,6 @@ it('two backgrounded calls that end one after the other, after their Run ended, 
     }),
     defaultDelayMs: 0,
     earlier: 'session',
-    reception: 'routed',
   })
   worlds.push(w)
   await w.createSession('w2-background-ended-twice')

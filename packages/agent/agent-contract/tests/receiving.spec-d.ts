@@ -24,10 +24,12 @@ import type {
   AgentJournalEntry,
   Authority,
   CommandReceipt,
-  ExecutionSnapshot,
+  ExecutionStatusSnapshot,
   JournalEntryItem,
   JournalEntryPage,
   JournalEntryRecord,
+  LoopRecordEntry,
+  LoopRecordRead,
   ReceivedDelivery,
   ReceivedEntry,
   Reply,
@@ -95,9 +97,10 @@ describe('the record input', () => {
   })
 })
 
-describe('the snapshot', () => {
-  it('carries no receiving entries: they are read through the paged and per-consumption reads', () => {
-    expectTypeOf<Extract<keyof ExecutionSnapshot, 'entries'>>().toEqualTypeOf<never>()
+describe('the execution reads', () => {
+  it('carry no receiving entries: they are read through the paged and per-consumption reads', () => {
+    expectTypeOf<Extract<keyof ExecutionStatusSnapshot, 'entries'>>().toEqualTypeOf<never>()
+    expectTypeOf<LoopRecordRead['entries'][number]>().toEqualTypeOf<LoopRecordEntry>()
     expectTypeOf<AgentJournalEntries<string>['read']>().returns.toEqualTypeOf<
       Reply<JournalEntryPage>
     >()

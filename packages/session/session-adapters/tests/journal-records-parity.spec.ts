@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PendingCall, PendingHandoff } from '@omne-harness/agent-contract'
-import { decodeActionId } from '@omne-harness/agent-contract'
+import { decodeActionId, decodeStepId } from '@omne-harness/agent-contract'
 import { resolveModelInvocationRef } from '@omne-harness/model-contract'
 import { sampleReceivedModelResult } from '@omne-harness/agent-contract/testing'
 import { assistantMessage, evidence } from '@omne-harness/session-contract/testing'
@@ -18,13 +18,13 @@ import { canonical } from '../src/testing/canonical.ts'
 import { fullViewOf } from '../src/testing/closed-items.ts'
 import { JOURNAL_OWNER } from '../src/testing/journal-values.ts'
 import { ok, operation, scene } from './fixtures/common-journal.ts'
+import { append, askedOf, callOf, issue, nextCall, read, takeLoop } from './fixtures/loop-writes.ts'
 
 const PROJECTED: readonly ExecutionField[] = [
   'id',
   'tenant',
   'revision',
   'state',
-  'checkpoint',
   'attachments',
   'inputs',
   'inputRevisions',
@@ -34,17 +34,14 @@ const PROJECTED: readonly ExecutionField[] = [
   'controls',
   'results',
   'effects',
-  'observations',
   'stageReceipts',
-  'observed',
   'admissions',
   'entries',
   'events',
-  'finishing',
   'resultRevisions',
   'admissionLedger',
   'handoffs',
-  'custodyAttempts',
+  'effectOperations',
   'serial',
 ]
 
@@ -53,29 +50,7 @@ describe('the reader records projected from the fold', () => {
     const s = await scene('records-parity')
     const journal = s.view.journal
     const authority = s.opened.authority
-    const commit = async (name: string, change: object) => {
-      const loaded = ok(await journal.load({ ...s.access, execution: s.execution }))
-      return ok(
-        await journal.commit({
-          ...s.access,
-          execution: s.execution,
-          operation: operation(name),
-          authority,
-          expected: loaded.revision,
-          checkpoint: loaded.checkpoint,
-          state: { kind: 'advancing' },
-          events: [],
-          effects: [],
-          caller: { kind: 'none' },
-          replyAdmission: null,
-          handoff: null,
-          finish: null,
-          ...change,
-        }),
-      )
-    }
-    const loaded = ok(await journal.load({ ...s.access, execution: s.execution }))
-    await commit('move', { checkpoint: { ...loaded.checkpoint, position: 'E2' } })
+    await takeLoop(s)
     const result = sampleReceivedModelResult(s.access.tenant, 'records-parity')
     if (result.delivery.producer !== 'model') throw new Error('fixture: a Model entry')
     const pending: Extract<PendingCall, { kind: 'model' }> = {
@@ -100,16 +75,7 @@ describe('the reader records projected from the fold', () => {
       { kind: 'producer' as const, pending },
       { kind: 'producer' as const, pending: pending2 },
     ]
-    const waiting = ok(await journal.load({ ...s.access, execution: s.execution }))
-    await commit('wait', {
-      checkpoint: { ...waiting.checkpoint, calls: [pending, pending2] },
-      state: { kind: 'waiting', waits },
-      events: [{ kind: 'waiting', waits }],
-      effects: [
-        { action: pending.action, pending, authority },
-        { action: pending2.action, pending: pending2, authority },
-      ],
-    })
+    await issue(s, 'wait', [pending, pending2], { events: [{ kind: 'waiting', waits }] })
     ok(
       await s.view.entries.record({
         ...s.access,
@@ -145,26 +111,33 @@ describe('the reader records projected from the fold', () => {
     )
     const { key } = result.delivery
     if (key.kind !== 'result') throw new Error('fixture: a Model result key')
-    const handled = ok(await journal.load({ ...s.access, execution: s.execution }))
-    await commit('processed', {
-      // The step is done with the first call: its result closes once processed.
-      checkpoint: { ...handled.checkpoint, calls: [pending2] },
-      events: [
-        {
-          kind: 'producer',
-          result: {
-            producer: {
-              kind: 'model',
-              call: ok(resolveModelInvocationRef(key.reference, s.access.tenant)).call,
-            },
-            version: key.result,
-            delivery: null,
-            source: evidence('produced'),
+    // The step is done with the first call: its result closes once processed.
+    ok(
+      await append(s, 'processed', {
+        append: [
+          {
+            kind: 'fed',
+            call: await callOf(s, pending.action),
+            answer: { kind: 'received', consumption: pending.consumption },
           },
-          consumption: result.consumption,
-        },
-      ],
-    })
+        ],
+        events: [
+          {
+            kind: 'producer',
+            result: {
+              producer: {
+                kind: 'model',
+                call: ok(resolveModelInvocationRef(key.reference, s.access.tenant)).call,
+              },
+              version: key.result,
+              delivery: null,
+              source: evidence('produced'),
+            },
+            consumption: result.consumption,
+          },
+        ],
+      }),
+    )
     const replyCall = ok(resolveModelInvocationRef(key.reference, s.access.tenant)).call
     ok(
       await journal.control({
@@ -174,13 +147,13 @@ describe('the reader records projected from the fold', () => {
         command: { kind: 'interrupt-model', call: replyCall, reason: evidence('interrupt') },
       }),
     )
-    const atReply = ok(await journal.load({ ...s.access, execution: s.execution }))
-    const step = atReply.checkpoint.step
+    const atReply = await read(s)
+    const step = ok(decodeStepId('loop-take-0'))
     const request: PendingHandoff = {
       kind: 'execution',
       reference: { kind: 'execution', execution: s.execution, operation: operation('reply') },
       predecessor: atReply.revision,
-      position: { step, node: 'I3', slot: null },
+      position: { step, node: 'loop', slot: 'reply' },
       source: {
         kind: 'model-reply',
         step,
@@ -197,33 +170,31 @@ describe('the reader records projected from the fold', () => {
       originalAdvance: authority,
       predecessorHandoff: null,
     }
-    await commit('prepare-reply', {
-      checkpoint: { ...atReply.checkpoint, position: 'Q2', currentHandoff: request.reference },
-      handoff: { kind: 'prepare', request },
-    })
-    const beforeJa = ok(await journal.load({ ...s.access, execution: s.execution }))
-    await commit('reject-reply', {
-      checkpoint: { ...beforeJa.checkpoint, position: 'Q4', currentHandoff: null },
-      replyAdmission: {
-        step,
-        action: pending.action,
-        call: replyCall,
-        resultVersion: key.result,
-        decision: 'rejected',
-        source: evidence('rejected'),
-      },
-      handoff: {
-        kind: 'resolve',
-        outcome: {
-          request,
-          origin: null,
-          provider: { owner: 'suite', name: 'handoff', revision: '1', digest: 'suite:handoff' },
-          qualification: evidence('qualification/reply'),
-          record: evidence('record/reply'),
-          decision: { kind: 'rejected', reason: 'malformed', evidence: evidence('rejected') },
+    ok(await append(s, 'prepare-reply', { append: [], handoff: { kind: 'prepare', request } }))
+    ok(
+      await append(s, 'reject-reply', {
+        append: [askedOf(nextCall(await read(s)), 'reject-reply')],
+        replyAdmission: {
+          step,
+          action: pending.action,
+          call: replyCall,
+          resultVersion: key.result,
+          decision: 'rejected',
+          source: evidence('rejected'),
         },
-      },
-    })
+        handoff: {
+          kind: 'resolve',
+          outcome: {
+            request,
+            origin: null,
+            provider: { owner: 'suite', name: 'handoff', revision: '1', digest: 'suite:handoff' },
+            qualification: evidence('qualification/reply'),
+            record: evidence('record/reply'),
+            decision: { kind: 'rejected', reason: 'malformed', evidence: evidence('rejected') },
+          },
+        },
+      }),
+    )
     ok(
       await s.view.materials.preserve({
         ...s.access,
