@@ -18,7 +18,9 @@ export type Word = Readonly<
 >
 
 /** Where a Job stands in the words of the schedule page; none for one that succeeded, the expected end. */
-export function jobWord(job: Pick<JobCard, 'state' | 'outcome' | 'stop'>): Word | undefined {
+export function jobWord(
+  job: Pick<JobCard, 'state' | 'outcome' | 'stop' | 'reason'>,
+): Word | undefined {
   if (job.state === 'concluded') {
     if (job.outcome === 'succeeded') return undefined
     if (job.outcome === 'cancelled') return { state: 'cancelled', tone: 'neutral' }
@@ -26,7 +28,8 @@ export function jobWord(job: Pick<JobCard, 'state' | 'outcome' | 'stop'>): Word 
   }
   if (job.stop === 'unknown') return { word: '不知道停没停', tone: 'neutral' }
   if (job.stop !== 'none') return { word: '正在停下', tone: 'neutral' }
-  if (job.state === 'waiting') return { word: '等前一次', tone: 'neutral' }
+  if (job.state === 'waiting')
+    return { word: job.reason === 'session-busy' ? '等会话空' : '等前一次', tone: 'neutral' }
   if (job.state === 'running') return { word: '执行中', tone: 'neutral' }
   if (job.state === 'blocked') return { word: '暂时受阻', tone: 'caution' }
   return { word: '待开始', tone: 'neutral' }

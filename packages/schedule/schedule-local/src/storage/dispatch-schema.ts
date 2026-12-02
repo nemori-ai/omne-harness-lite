@@ -87,6 +87,7 @@ const jobFactsSchema = z.strictObject({
   executionRef: z.string().min(1).nullable(),
   outcome: z.enum(['succeeded', 'failed', 'cancelled']).nullable(),
   reason: z.string().nullable(),
+  busySince: z.string().min(1).optional(),
 })
 const jobEventSchema = z.discriminatedUnion('kind', [
   z.strictObject({
@@ -104,7 +105,12 @@ const jobEventSchema = z.discriminatedUnion('kind', [
     executionRef: z.string().min(1),
     running: z.boolean(),
   }),
-  z.strictObject({ kind: z.literal('notStarted'), recoverable: z.boolean(), reason: z.string() }),
+  z.strictObject({
+    kind: z.literal('notStarted'),
+    recoverable: z.boolean(),
+    reason: z.string(),
+    busy: z.strictObject({ at: z.string().min(1), limitMs: z.number().positive() }).optional(),
+  }),
   z.strictObject({
     kind: z.literal('ended'),
     report: z.enum(['succeeded', 'failed', 'stopped']),

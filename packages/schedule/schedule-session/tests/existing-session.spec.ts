@@ -172,6 +172,7 @@ describe('start', () => {
       kind: 'notStarted',
       recoverable: true,
       reason: BUSY,
+      busy: true,
     })
     expect((await w.goalOf(HERE))?.state).toMatchObject({
       status: 'settled',
@@ -265,6 +266,7 @@ describe('start', () => {
       kind: 'notStarted',
       recoverable: true,
       reason: BUSY,
+      busy: true,
     })
     expect(w.store.rows(TENANT)).toEqual([])
   })

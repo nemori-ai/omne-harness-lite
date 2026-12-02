@@ -29,7 +29,13 @@ function world() {
       job: async () => ({ kind: 'ok', value: null }),
     },
     time: { now: () => 0, after: () => () => {}, at: () => () => {} },
-    policy: { intervalMs: 1000, gapMs: 1000, roundLimit: 5, classifyPages: 1 },
+    policy: {
+      intervalMs: 1000,
+      gapMs: 1000,
+      roundLimit: 5,
+      classifyPages: 1,
+      busyWaitMs: 1_800_000,
+    },
   } as never)
   const release = async () => {
     gates.shift()?.()
@@ -77,7 +83,13 @@ describe('waking the dispatcher', () => {
         job: async () => ({ kind: 'ok', value: null }),
       },
       time: { now: () => 0, after: () => () => {}, at: () => () => {} },
-      policy: { intervalMs: 1000, gapMs: 1000, roundLimit: 5, classifyPages: 1 },
+      policy: {
+        intervalMs: 1000,
+        gapMs: 1000,
+        roundLimit: 5,
+        classifyPages: 1,
+        busyWaitMs: 1_800_000,
+      },
       report: (error: unknown) => void reported.push(error),
     } as never)
     dispatcher.wake()
@@ -115,7 +127,13 @@ describe('starting a Job directly', () => {
         return accepts === undefined ? undefined : { accepts }
       },
       time: { now: () => 0, after: () => () => {}, at: () => () => {} },
-      policy: { intervalMs: 1000, gapMs: 1000, roundLimit: 5, classifyPages: 1 },
+      policy: {
+        intervalMs: 1000,
+        gapMs: 1000,
+        roundLimit: 5,
+        classifyPages: 1,
+        busyWaitMs: 1_800_000,
+      },
     } as never)
     return { dispatcher, commits, asked }
   }

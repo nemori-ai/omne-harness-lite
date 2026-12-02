@@ -392,6 +392,55 @@ describe('handoff', () => {
     d.ports.without('handoffs')
     expect(await a.failure('handoff', handing)).toMatchObject({ kind: 'unavailable' })
   })
+
+  it('show and history say where the handoff went, as the session side answers now; history reads by kind', async () => {
+    const { d, a } = await oneDrb(true)
+    await a.ok('handoff', handing)
+    const working = { kind: 'working', run: 'run-3' } as const
+    d.ports.fates.set('session-2/h1', { kind: 'read', value: working })
+    const shown = (await a.ok('show')).value
+    const read = (await a.ok('history', { kinds: ['handoff'] })).value.records
+    const what = { kind: 'handoff', to: 'session-2', input: 'h1' }
+    expect([
+      shown.handoffs.map((each: any) => [each.what, each.fate]),
+      shown.recent.filter((each: any) => 'fate' in each).length,
+      read.map((each: any) => [each.what, each.fate]),
+    ]).toEqual([[[what, working]], 1, [[what, working]]])
+    expect((await a.failure('history', { kinds: ['handover'] })).kind).toBe('invalid')
+  })
+})
+
+describe('note', () => {
+  it('leaves a remark on the DRB this session uses or on one member, once under a request key, and hands nothing to any session', async () => {
+    const { d, a, id } = await oneDrb(true)
+    const whole = await a.ok('note', { message: 'the date is the 12th' })
+    const first = await a.ok('note', { message: 'too dark', member: 'files', request: 'n1' })
+    const again = await a.ok('note', { message: 'too dark', member: 'files', request: 'n1' })
+    const said = (await a.ok('history', { kinds: ['note'] })).value.records
+    expect([
+      whole.head,
+      whole.value.drb,
+      [first.value.recalled, again.value.recalled, again.value.noted === first.value.noted],
+      said.map((each: any) => [each.what.words, each.what.member?.length ?? null]),
+      d.ports.handed,
+    ]).toEqual([
+      'done DRB note',
+      id,
+      [false, true, true],
+      [
+        ['the date is the 12th', null],
+        ['too dark', 1],
+      ],
+      [],
+    ])
+  })
+
+  it('refuses a member that is not there and says how a member is named', async () => {
+    const { a } = await oneDrb(true)
+    expect((await a.failure('note', { message: 'x', member: 'nowhere' })).reason).toBe(
+      'refused unknown-member: no member "nowhere". Next: show lists the members; a member is named as do names it.',
+    )
+  })
 })
 
 describe('history', () => {

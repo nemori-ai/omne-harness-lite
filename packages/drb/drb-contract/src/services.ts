@@ -21,7 +21,8 @@ import type {
   Member,
   MemberId,
   MemberPath,
-  RecordEntry,
+  RecordKind,
+  RecordRead,
   Refusal,
   ResourceRef,
   Role,
@@ -66,6 +67,17 @@ export type OutboxItem =
       at: Instant
       outers?: readonly DrbId[]
     }>
+  | Readonly<{
+      id: string
+      kind: 'note'
+      drb: DrbId
+      seq: number
+      by: Actor
+      member: MemberPath | null
+      words: string
+      at: Instant
+      outers?: readonly DrbId[]
+    }>
 
 export type PendingSettle = Readonly<{
   drb: DrbId
@@ -99,7 +111,8 @@ export type DrbView = Readonly<{
   aggregate: Aggregate | null
   users: PortRead<readonly Consumer[]>
   subscribers: PortRead<readonly string[]>
-  recent: readonly RecordEntry[]
+  recent: readonly RecordRead[]
+  handoffs: readonly RecordRead[]
   pending: readonly PendingSettle[]
 }>
 
@@ -165,7 +178,8 @@ export interface DrbManage {
     id: DrbId,
     after: number,
     limit: number,
-  ): Promise<Outcome<readonly RecordEntry[]>>
+    kinds?: readonly RecordKind[],
+  ): Promise<Outcome<readonly RecordRead[]>>
 }
 
 export interface DrbUse {
@@ -186,7 +200,15 @@ export interface DrbUse {
     by: Actor,
     input: Readonly<{ drb: DrbId; to: string; request: string; words: string }>,
   ): Promise<Outcome<null>>
+  note(asker: Asker, by: Actor, input: NoteInput): Promise<Outcome<Noted>>
 }
+export type NoteInput = Readonly<{
+  drb: DrbId
+  member: string | null
+  words: string
+  request: string | null
+}>
+export type Noted = Readonly<{ seq: number; recalled: boolean }>
 
 export interface DrbOperate {
   do(asker: Asker, by: Actor, input: DoInput, calling?: Calling): Promise<Outcome<Done>>

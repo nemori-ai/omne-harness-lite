@@ -26,6 +26,7 @@ export const jobRecordSchema = z.strictObject({
   purpose: SchedulePurposeSchema,
   definitionRevision: z.int().nonnegative(),
   reason: z.string().nullable().default(null),
+  busySince: z.string().min(1).optional(),
   run: ScheduleJobRunSchema,
 })
 export type JobRecord = z.infer<typeof jobRecordSchema>
@@ -39,12 +40,13 @@ export function factsOf(job: JobRecord): JobFacts | null {
     executionRef: body.executionRef,
     outcome: body.outcome === 'unknown' ? null : body.outcome,
     reason: job.reason,
+    ...(job.busySince === undefined ? {} : { busySince: job.busySince }),
   }
 }
 
 /** A Job record carrying the facts after one step at `at`: the summary's revision moves by one; the run notes when it started and ended. */
 export function withFacts(job: JobRecord, facts: JobFacts, at: string): JobRecord {
-  const { summary, run } = job
+  const { summary, run, busySince: _, ...kept } = job
   const body =
     facts.state === 'concluded'
       ? {
@@ -62,8 +64,9 @@ export function withFacts(job: JobRecord, facts: JobFacts, at: string): JobRecor
           outcome: null,
         }
   return jobRecordSchema.parse({
-    ...job,
+    ...kept,
     reason: facts.reason,
+    ...(facts.busySince === undefined ? {} : { busySince: facts.busySince }),
     summary: { ...summary, revision: summary.revision + 1, body, stopState: facts.stopState },
     run: {
       ...run,

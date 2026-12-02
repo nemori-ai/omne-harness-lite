@@ -83,7 +83,12 @@ export function createDispatcher(ports: DispatcherPorts) {
         disposed += done
         moved += done
       }
-      const coordination = { owner: ports.owner, executor: ports.executor, commit: committed }
+      const coordination = {
+        owner: ports.owner,
+        executor: ports.executor,
+        commit: committed,
+        busyWaitMs: ports.policy.busyWaitMs,
+      }
       for (const job of jobs) moved += await coordinateJob(coordination, job, at)
       const telling = { owner: ports.owner, notices: ports.notices, commit: committed }
       for (const item of pending.value.notices) moved += await handNotice(telling, item, at)

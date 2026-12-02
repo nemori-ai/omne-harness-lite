@@ -47,6 +47,8 @@
 - `DrbServices` · `services.d.ts`
 - `DrbUse` · `services.d.ts`
 - `DrbView` · `services.d.ts`
+- `HandoffFate` · `values.d.ts`
+- `HandoffStanding` · `values.d.ts`
 - `Handoffs` · `ports.d.ts`
 - `IdleFacts` · `idle.d.ts`
 - `IdleStep` · `idle.d.ts`
@@ -69,6 +71,8 @@
 - `MemberView` · `services.d.ts`
 - `NO_CONTRIBUTION` · `resource.d.ts`
 - `NewMember` · `services.d.ts`
+- `NoteInput` · `services.d.ts`
+- `Noted` · `services.d.ts`
 - `Operation` · `lifecycle.d.ts`
 - `OperationSpec` · `resource.d.ts`
 - `OperationView` · `services.d.ts`
@@ -79,6 +83,8 @@
 - `PortRead` · `ports.d.ts`
 - `ProgramCalls` · `ports.d.ts`
 - `RecordEntry` · `values.d.ts`
+- `RecordKind` · `values.d.ts`
+- `RecordRead` · `values.d.ts`
 - `RecordWhat` · `values.d.ts`
 - `Refusal` · `values.d.ts`
 - `RequestResult` · `record.d.ts`
@@ -298,7 +304,7 @@ export declare function admit(operation: Operation, standing: Standing): Admissi
 
 ```ts
 import type { Asker, ResourceKind } from './resource.ts';
-import type { DrbId, Instant, Json, TenantId } from './values.ts';
+import type { DrbId, HandoffStanding, Instant, Json, TenantId } from './values.ts';
 export type PortRead<T> = Readonly<{
     kind: 'read';
     value: T;
@@ -335,6 +341,7 @@ export interface Subscriptions {
 export interface Handoffs {
     able(asker: Asker, to: string): Promise<PortAnswer>;
     hand(asker: Asker, to: string, input: string, words: string): Promise<PortAnswer>;
+    fate(asker: Asker, to: string, input: string): Promise<PortRead<HandoffStanding>>;
 }
 export interface Schedules {
     intending(tenant: TenantId, drb: DrbId): Promise<PortRead<readonly string[]>>;
@@ -553,7 +560,7 @@ import type { Standing } from './lifecycle.ts';
 import type { Calling, Consumer, PortAnswer, PortRead } from './ports.ts';
 import type { Impact } from './release.ts';
 import type { Asker, Availability, ChangesAnswer, KindView, Resolved, SettleEvent } from './resource.ts';
-import type { Actor, Drb, DrbId, Instant, Json, Member, MemberId, MemberPath, RecordEntry, Refusal, ResourceRef, Role, SleepPolicy, TenantId } from './values.ts';
+import type { Actor, Drb, DrbId, Instant, Json, Member, MemberId, MemberPath, RecordKind, RecordRead, Refusal, ResourceRef, Role, SleepPolicy, TenantId } from './values.ts';
 export type Outcome<T> = Readonly<{
     kind: 'done';
     value: T;
@@ -591,6 +598,16 @@ export type OutboxItem = Readonly<{
     call: string | null;
     at: Instant;
     outers?: readonly DrbId[];
+}> | Readonly<{
+    id: string;
+    kind: 'note';
+    drb: DrbId;
+    seq: number;
+    by: Actor;
+    member: MemberPath | null;
+    words: string;
+    at: Instant;
+    outers?: readonly DrbId[];
 }>;
 export type PendingSettle = Readonly<{
     drb: DrbId;
@@ -624,7 +641,8 @@ export type DrbView = Readonly<{
     aggregate: Aggregate | null;
     users: PortRead<readonly Consumer[]>;
     subscribers: PortRead<readonly string[]>;
-    recent: readonly RecordEntry[];
+    recent: readonly RecordRead[];
+    handoffs: readonly RecordRead[];
     pending: readonly PendingSettle[];
 }>;
 export type NewMember = Readonly<{
@@ -701,7 +719,7 @@ export interface DrbManage {
         drb: Drb;
         added: readonly MemberId[];
     }>>>;
-    history(asker: Asker, id: DrbId, after: number, limit: number): Promise<Outcome<readonly RecordEntry[]>>;
+    history(asker: Asker, id: DrbId, after: number, limit: number, kinds?: readonly RecordKind[]): Promise<Outcome<readonly RecordRead[]>>;
 }
 export interface DrbUse {
     use(asker: Asker, by: Actor, consumer: string, drb: DrbId, request: string): Promise<Outcome<null>>;
@@ -716,7 +734,18 @@ export interface DrbUse {
         request: string;
         words: string;
     }>): Promise<Outcome<null>>;
+    note(asker: Asker, by: Actor, input: NoteInput): Promise<Outcome<Noted>>;
 }
+export type NoteInput = Readonly<{
+    drb: DrbId;
+    member: string | null;
+    words: string;
+    request: string | null;
+}>;
+export type Noted = Readonly<{
+    seq: number;
+    recalled: boolean;
+}>;
 export interface DrbOperate {
     do(asker: Asker, by: Actor, input: DoInput, calling?: Calling): Promise<Outcome<Done>>;
 }
@@ -1054,6 +1083,11 @@ export type RecordWhat = Readonly<{
     to: string;
     input: string;
 }> | Readonly<{
+    kind: 'note';
+    member: MemberPath | null;
+    words: string;
+    request: string | null;
+}> | Readonly<{
     kind: 'used' | 'left';
     consumer: string;
 }> | Readonly<{
@@ -1066,6 +1100,33 @@ export type RecordEntry = Readonly<{
     at: Instant;
     by: Actor;
     what: RecordWhat;
+}>;
+export type RecordKind = RecordWhat['kind'];
+export type HandoffStanding = Readonly<{
+    kind: 'waiting';
+    returnedFrom: string | null;
+}> | Readonly<{
+    kind: 'working';
+    run: string;
+}> | Readonly<{
+    kind: 'ended';
+    outcome: 'completed' | 'failed' | 'cancelled';
+    run: string;
+}> | Readonly<{
+    kind: 'settled';
+    by: 'cancelled' | 'archived' | 'frozen';
+}> | Readonly<{
+    kind: 'not-taken';
+    reason: string;
+}> | Readonly<{
+    kind: 'absent';
+}>;
+export type HandoffFate = HandoffStanding | Readonly<{
+    kind: 'unavailable';
+    reason: string;
+}>;
+export type RecordRead = RecordEntry & Readonly<{
+    fate: HandoffFate | null;
 }>;
 export {};
 ```

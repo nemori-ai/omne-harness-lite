@@ -9,14 +9,11 @@ import {
   type Asker,
   type Bound,
   type Calling,
-  type DrbId,
-  type Member,
-  type MemberId,
   type MemberPath,
   type OperationSpec,
-  type Tenant,
 } from '@omne-harness/drb-contract'
 import { done, refused, unavailable, uncommitted, UNKNOWN } from '../outcome.ts'
+import { pathOf } from './address.ts'
 import { liveOf, NO_PORT, type DrbDependencies } from './context.ts'
 
 const UNNAMED = refusal(
@@ -30,21 +27,6 @@ function split(operation: string): Readonly<{ members: readonly string[]; name: 
   if (dot <= 0 || dot === operation.length - 1) return null
   const members = operation.slice(0, dot).split('/')
   return members.some(each => each === '') ? null : { members, name: operation.slice(dot + 1) }
-}
-
-/** The path of ids the names lead to, each name the id of a member or the name of the role of exactly one. */
-function pathOf(tenant: Tenant, from: DrbId, names: readonly string[]): MemberPath | string {
-  const path: MemberId[] = []
-  let within = from
-  for (const name of names) {
-    const members = tenant.get(within)?.definition.members ?? []
-    const hits = members.filter((each: Member) => each.id === name || each.role.name === name)
-    if (hits.length !== 1)
-      return hits.length === 0 ? `no member "${name}"` : `"${name}" names several members`
-    path.push(hits[0]!.id)
-    within = hits[0]!.ref.identity as DrbId
-  }
-  return path
 }
 
 const unknownMember = (reason: string) => refused(refusal('unknown-member', reason, UNNAMED.next))

@@ -277,6 +277,7 @@ export const RELEASE_UNGATED: Readonly<Partial<Record<string, readonly string[]>
     'subscribe',
     'unsubscribe',
     'handoff',
+    'note',
     'history',
     'impact',
     'derive',

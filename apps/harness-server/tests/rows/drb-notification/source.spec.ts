@@ -23,7 +23,7 @@ async function released(
 }
 
 describe('DRB as a source of notification', () => {
-  it('is a source Notification takes: three types on one DRB, the closing one strong, its scopes closed by it, and a standing 收尾没收完 strong for a person', () => {
+  it('is a source Notification takes: four types on one DRB, the closing one strong, its scopes closed by it, and a standing 收尾没收完 strong for a person', () => {
     const declared = drbSource(async () => 'open')
     expect(sourceProblem(declared)).toBe(null)
     expect(
@@ -37,6 +37,7 @@ describe('DRB as a source of notification', () => {
     ).toEqual([
       ['drb.operation', { kind: 'event' }, { person: 'off', agent: 'off' }, 'required', []],
       ['drb.member', { kind: 'event' }, { person: 'off', agent: 'off' }, 'required', []],
+      ['drb.note', { kind: 'event' }, { person: 'off', agent: 'off' }, 'required', []],
       ['drb.released', { kind: 'event' }, { person: 'strong', agent: 'strong' }, 'required', []],
       [
         'drb.unsettled',
@@ -80,7 +81,7 @@ describe('DRB as a source of notification', () => {
 })
 
 describe('the subscriptions port over Notification', () => {
-  it('subscribes the session’s own agent to one DRB on both ordinary types, recalls it, lists it, and ends it on unsubscribe', async () => {
+  it('subscribes the session’s own agent to one DRB on its three ordinary types, recalls it, lists it, and ends it on unsubscribe', async () => {
     const w = world()
     const id = await w.make('Spring', [['drafts', '/drafts']])
     w.drbPorts.selected.set('session-1', id)
@@ -104,6 +105,7 @@ describe('the subscriptions port over Notification', () => {
     expect(await w.subscribed('session-1')).toEqual([
       ['drb.operation', scope, 'weak', creator],
       ['drb.member', scope, 'weak', creator],
+      ['drb.note', scope, 'weak', creator],
     ])
     expect(await w.port.of(TENANT, id)).toEqual({ kind: 'read', value: ['session-1'] })
     expect(await w.services().use.unsubscribe(asker, 'session-1', id)).toEqual({
@@ -174,6 +176,42 @@ describe('the outbox handed to Notification', () => {
           'drb.operation',
           'Spring：agent（会话 session-2）在「drafts」做了 write',
         ],
+      ],
+      [],
+    ])
+  })
+
+  it('sends a remark under the identity of its record to the sessions subscribed, naming who said it and on which member, and to no other', async () => {
+    const w = world()
+    const id = await w.make('Spring', [['drafts', '/drafts']])
+    w.drbPorts.selected.set('session-1', id)
+    w.drbPorts.selected.set('session-2', id)
+    await w.services().use.subscribe(w.askerOf('session-1'), 'session-1', id, null)
+    const said = { drb: id, member: 'drafts', words: 'the 12th, not the 11th', request: 'n1' }
+    const noted = await w.services().use.note(SYSTEM, w.by('session-2'), said)
+    await w.services().use.note(SYSTEM, w.by('session-2'), said)
+    await w
+      .services()
+      .use.note(
+        SYSTEM,
+        { kind: 'person', principal: 'ana' },
+        { ...said, member: null, request: null },
+      )
+    await w.drain()
+    const seq = noted.kind === 'done' ? noted.value.seq : 0
+    expect([
+      await w.pending(),
+      await w.boxOf(agent('session-1')),
+      await w.boxOf(agent('session-2')),
+    ]).toEqual([
+      [],
+      [
+        [
+          `note:${id}:${String(seq)}`,
+          'drb.note',
+          'Spring：agent（会话 session-2）对「drafts」留了反馈',
+        ],
+        [`note:${id}:${String(seq + 1)}`, 'drb.note', 'Spring：人留了反馈'],
       ],
       [],
     ])

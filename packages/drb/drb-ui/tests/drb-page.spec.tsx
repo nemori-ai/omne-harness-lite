@@ -605,7 +605,7 @@ it('has no asking to take over on a released DRB or without the picker, and says
     within(screen.getByRole('menu'))
       .getAllByRole('menuitem')
       .map(item => item.textContent)
-  expect(items()).toEqual(['释放…'])
+  expect(items()).toEqual(['留下反馈…', '释放…'])
   cleanup()
   const none = await handing(
     {},
@@ -702,4 +702,68 @@ it('reads the list and the open one again when the server says they may have cha
     fake.names().filter(n => n === 'list').length - before[0]!,
     fake.names().filter(n => n === 'show').length - before[1]!,
   ]).toEqual([1, 1])
+})
+
+it('says where each handoff went, opens the round that took it, keeps a handoff that fell out of the recent entries, and shows remarks among them', async () => {
+  const handoff = (seq: number, to: string, fate: unknown) => ({
+    seq,
+    at,
+    by: person,
+    what: { kind: 'handoff', to, input: `req-${String(seq)}` },
+    fate,
+  })
+  const older = handoff(2, 'session-7', { kind: 'ended', outcome: 'completed', run: 'run-2' })
+  const waiting = handoff(5, 'session-8', { kind: 'waiting', returnedFrom: null })
+  const said = { seq: 4, at, by: person, member: null, words: '日期是 12 号', request: null }
+  const opens: (readonly [string, string | undefined])[] = []
+  const { page } = await opened(
+    'Spring',
+    {
+      show: () => ({
+        outcome: 'succeeded',
+        body: { ...VIEW, recent: [waiting], handoffs: [older, waiting], notes: [said] },
+      }),
+    },
+    {
+      sessions: readerOf(HANDOFF_PICKER),
+      onOpenSession: (session: string, run?: string) => opens.push([session, run]),
+    },
+  )
+  const lines = within(page.getByRole('region', { name: '经手记录' }))
+    .getAllByRole('listitem')
+    .map(item => item.textContent)
+  expect(lines.map(text => text?.split(' · ').slice(0, -1).join(' · '))).toEqual([
+    expect.stringMatching(/接手 · 处理完了$/u),
+    '你留了反馈：日期是 12 号',
+    expect.stringMatching(/接手 · 在等$/u),
+  ])
+  const buttons = page.getAllByRole('button', { name: '打开这次处理' })
+  expect(buttons).toHaveLength(1)
+  fireEvent.click(buttons[0]!)
+  expect(opens).toEqual([['session-7', 'run-2']])
+})
+
+it('leaves a remark on the whole DRB or one member under one request key, and reads the page again', async () => {
+  const { fake, page } = await opened('Spring', {
+    note: () => ({ outcome: 'succeeded', body: { seq: 9 } }),
+  })
+  await menu(page.getByRole('button', { name: '更多' }), '留下反馈…')
+  const dialog = await screen.findByRole('dialog')
+  const leave = () => screen.getByRole('button', { name: '留下' }) as HTMLButtonElement
+  expect(leave().disabled).toBe(true)
+  fireEvent.change(within(dialog).getByRole('textbox', { name: '反馈' }), {
+    target: { value: '日期是 12 号' },
+  })
+  fireEvent.click(leave())
+  await settle()
+  expect(fake.sent.filter(each => each.name === 'note').map(each => each.body)).toEqual([
+    {
+      tenant: expect.anything(),
+      drb: SPRING.id,
+      member: null,
+      words: '日期是 12 号',
+      request: expect.any(String),
+    },
+  ])
+  expect(screen.queryByRole('dialog')).toBeNull()
 })

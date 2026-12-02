@@ -23,10 +23,11 @@ const DRB_SOURCE = 'drb.drbs'
 export const drbChoicesKey = serviceKey<DrbChoices>('drb.choices')
 
 /** What the assembly hands in: where a session is picked, as the session interface provides it, without which the page
- * hands to no session; and the notification page's point of pickers, without which a DRB is only subscribed to as a whole. */
+ * hands to no session; the notification page's point of pickers, without which a DRB is only subscribed to as a whole; and where a session opens, at a run when one is named, without which a handoff links to none. */
 export type DrbUiOptions = Readonly<{
   sessions?: ServiceKey<DrbSessionPicker>
   objectPickers?: RenderPointSink<ObjectPickerSubject>
+  conversation?: (session: string, run?: string) => Readonly<{ page: string; subject: string }>
 }>
 
 /** The DRB page, placed whether or not `drbs/v2` is served. */
@@ -40,6 +41,16 @@ export function createDrbUiModule(options: DrbUiOptions = {}) {
     apply(shell, { drb: client, sessions }, provide) {
       for (const part of drbParts) part.declare(shell)
       const choices = createDrbChoices(client)
+      const { conversation } = options
+      const opener =
+        conversation === undefined
+          ? {}
+          : {
+              onOpenSession: (session: string, run?: string) => {
+                const target = conversation(session, run)
+                shell.navigate(target.page, target.subject)
+              },
+            }
       provide(drbChoicesKey, choices)
       shell.contribute('pages', {
         id: DRB_PAGE_ID,
@@ -48,7 +59,13 @@ export function createDrbUiModule(options: DrbUiOptions = {}) {
         icon: 'matter',
         render: ({ scope }) =>
           scope === undefined ? null : (
-            <DrbPage client={client} tenant={scope} sessions={sessions} onChange={choices.touch} />
+            <DrbPage
+              client={client}
+              tenant={scope}
+              sessions={sessions}
+              onChange={choices.touch}
+              {...opener}
+            />
           ),
       })
       options.objectPickers?.put(shell, DRB_SOURCE, ({ subject }) => (

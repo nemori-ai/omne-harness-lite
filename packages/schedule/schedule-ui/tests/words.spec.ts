@@ -10,7 +10,7 @@ import {
   unplannedText,
 } from '../src/model/words.ts'
 import { parseInstant } from '@omne-harness/utc-instant'
-import { slotFact, type SlotRow } from '../src/model/jobs.ts'
+import { jobWord, slotFact, type SlotRow } from '../src/model/jobs.ts'
 
 describe('the words a person reads for a schedule', () => {
   it('every control has its own word', () => {
@@ -110,6 +110,17 @@ describe('the words a person reads for a schedule', () => {
       },
     } as unknown as SlotRow
     expect(slotFact(row, 0)).toBe(fact)
+  })
+
+  it('a Job that waits says what it waits for: an earlier run, or its session to be quiet', () => {
+    const waiting = { state: 'waiting', outcome: null, stop: 'none' } as const
+    expect([
+      jobWord({ ...waiting, reason: null }),
+      jobWord({ ...waiting, reason: 'session-busy' }),
+    ]).toEqual([
+      { word: '等前一次', tone: 'neutral' },
+      { word: '等会话空', tone: 'neutral' },
+    ])
   })
 
   it('a run not started says nothing of its time; one still running says how long it has run', () => {

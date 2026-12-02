@@ -19,6 +19,7 @@ const ORDER = [
   'subscribe',
   'unsubscribe',
   'handoff',
+  'note',
   'history',
   'impact',
   'release',
@@ -33,7 +34,7 @@ const commandsOf = (definition: ReturnType<typeof author>['definition']) => {
 }
 
 describe('the DRB declaration', () => {
-  it('is one wrapped declaration named DRB with the sixteen commands in the order of the rule', () => {
+  it('is one wrapped declaration named DRB with the seventeen commands in the order of the rule', () => {
     const definition = commandsOf(author().definition)
     expect(judgeToolDefinition(definition)).toHaveProperty('ok')
     expect(definition.encoding).toBe('wrapped')

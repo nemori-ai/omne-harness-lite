@@ -95,7 +95,11 @@ describe('the release grant table', () => {
   })
 
   it('gives DRB listing the sessions of a tenant and handing one an input as its source, and nothing else', () => {
-    expect(MAINTENANCE_GRANTS.drb.purposes).toEqual(['session-directory', 'session-input'])
+    expect(MAINTENANCE_GRANTS.drb.purposes).toEqual([
+      'session-directory',
+      'session-input',
+      'input-fate',
+    ])
   })
 
   it('gives the tool residency principal resident-references only', () => {
@@ -265,6 +269,7 @@ describe('the holder projection', () => {
     ])
     expect(projection.drb).toEqual([
       { table: 'session', operation: 'accept', purpose: 'session-input' },
+      { table: 'session', operation: 'readInputFate', purpose: 'input-fate' },
       { table: 'session', operation: 'directory.list', purpose: 'session-directory' },
     ])
   })

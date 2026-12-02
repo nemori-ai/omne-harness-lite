@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { createDrbServices } from '@omne-harness/drb'
 import { createMemoryStore, directoryKind, fakePorts, kindsOf } from '@omne-harness/drb/testing'
-import type { Actor, DrbId, Instant } from '@omne-harness/drb-contract'
+import type { Actor, DrbId, HandoffFate, Instant } from '@omne-harness/drb-contract'
+import type { InputFate } from '@omne-harness/session-contract'
 import { drbHandoffs, type HandoffReads } from '../../../src/rows/drb-session/handoffs.ts'
 import { drbTenantOf } from '../../../src/rows/drb-session/targets.ts'
 import { fixtureTenant } from '../../entry/support.ts'
@@ -31,6 +32,9 @@ function world() {
     principal: unknown
   }[] = []
   const live = { session: true }
+  const asked: { session: unknown; input: unknown; principal: unknown; tenant: string }[] = []
+  /** What Session answers for the fate of an input: a fate, a failure kind, or a throw. */
+  const fate: { answer: InputFate | 'denied' | 'unavailable' | 'throws' } = { answer: 'denied' }
   const reads: HandoffReads = {
     system: 'drb-system',
     directory: () =>
@@ -58,6 +62,23 @@ function world() {
               principal: request.principal,
             })
             return { ok: {} } as never
+          }
+        : undefined,
+    fate: () =>
+      live.session
+        ? async request => {
+            asked.push({
+              session: request.session,
+              input: request.input,
+              principal: request.principal,
+              tenant: keyOf(request.tenant),
+            })
+            if (fate.answer === 'throws') throw new Error('the log cannot be read')
+            return (
+              typeof fate.answer === 'string'
+                ? { failure: { kind: fate.answer } }
+                : { ok: fate.answer }
+            ) as never
           }
         : undefined,
   }
@@ -91,7 +112,12 @@ function world() {
       ? history.value.filter(each => each.what.kind === 'handoff').map(each => each.what)
       : history
   }
-  return { live, accepted, make, hand, handoffsOf }
+  const fateOf = async (drb: DrbId): Promise<readonly (HandoffFate | null)[]> => {
+    const history = await services.manage.history(ASKER, drb, 0, 50, ['handoff'])
+    if (history.kind !== 'done') throw new Error(JSON.stringify(history))
+    return history.value.map(each => each.fate)
+  }
+  return { live, accepted, asked, fate, make, hand, handoffsOf, fateOf }
 }
 
 const refused = (reason: string) => ({
@@ -148,5 +174,106 @@ describe('handing a DRB over to a session: each cell of the table', () => {
     const twice = [await w.hand(drb, 's-live'), await w.hand(drb, 's-live')]
     expect(twice.map(each => each.kind)).toEqual(['basis-unavailable', 'basis-unavailable'])
     expect([w.accepted, await w.handoffsOf(drb)]).toEqual([[], []])
+  })
+})
+
+const RUN = 'run-7' as never
+const CELLS: readonly (readonly [
+  string,
+  InputFate | 'denied' | 'unavailable' | 'throws',
+  HandoffFate,
+])[] = [
+  [
+    'pending, never returned',
+    { kind: 'pending', returnedFrom: null },
+    { kind: 'waiting', returnedFrom: null },
+  ],
+  [
+    'pending, returned from a run',
+    { kind: 'pending', returnedFrom: RUN },
+    { kind: 'waiting', returnedFrom: 'run-7' },
+  ],
+  ['taken', { kind: 'taken', run: RUN }, { kind: 'working', run: 'run-7' }],
+  [
+    'answered, the run still going',
+    { kind: 'answered', run: RUN, terminal: 'active' },
+    { kind: 'working', run: 'run-7' },
+  ],
+  [
+    'answered, completed',
+    { kind: 'answered', run: RUN, terminal: 'completed' },
+    { kind: 'ended', outcome: 'completed', run: 'run-7' },
+  ],
+  [
+    'answered, failed',
+    { kind: 'answered', run: RUN, terminal: 'failed' },
+    { kind: 'ended', outcome: 'failed', run: 'run-7' },
+  ],
+  [
+    'answered, cancelled',
+    { kind: 'answered', run: RUN, terminal: 'cancelled' },
+    { kind: 'ended', outcome: 'cancelled', run: 'run-7' },
+  ],
+  [
+    'settled with a cancel',
+    { kind: 'settled', by: 'cancelled', run: RUN },
+    { kind: 'settled', by: 'cancelled' },
+  ],
+  [
+    'settled by archiving',
+    { kind: 'settled', by: 'archived', run: null },
+    { kind: 'settled', by: 'archived' },
+  ],
+  [
+    'settled by freezing',
+    { kind: 'settled', by: 'frozen', run: null },
+    { kind: 'settled', by: 'frozen' },
+  ],
+  [
+    'refused by the session',
+    { kind: 'refused', reason: 'no such source' },
+    { kind: 'not-taken', reason: 'no such source' },
+  ],
+  ['no such input, or one the caller may not read', 'denied', { kind: 'absent' }],
+  [
+    'a session that cannot be read now',
+    'unavailable',
+    { kind: 'unavailable', reason: 'the session answered unavailable' },
+  ],
+  ['a read that throws', 'throws', { kind: 'unavailable', reason: 'the session did not answer' }],
+]
+
+describe('where a handoff went: each cell of the table, read from the fate of its input (DRB-20)', () => {
+  it.each(CELLS)('%s', async (_name, answer, expected) => {
+    const w = world()
+    const drb = await w.make()
+    await w.hand(drb, 's-live')
+    w.fate.answer = answer
+    expect(await w.fateOf(drb)).toEqual([expected])
+  })
+
+  it('asks after the very input it handed over, as DRB\u2019s own system part, in the asker\u2019s tenant', async () => {
+    const w = world()
+    const drb = await w.make()
+    await w.hand(drb, 's-live')
+    await w.fateOf(drb)
+    expect(w.asked).toEqual([
+      {
+        session: 's-live',
+        input: w.accepted[0]!.input,
+        principal: 'drb-system',
+        tenant: keyOf(fixtureTenant('a')),
+      },
+    ])
+  })
+
+  it('answers unavailable while Session is not there', async () => {
+    const w = world()
+    const drb = await w.make()
+    await w.hand(drb, 's-live')
+    w.live.session = false
+    expect(await w.fateOf(drb)).toEqual([
+      { kind: 'unavailable', reason: 'Session is not there now' },
+    ])
   })
 })

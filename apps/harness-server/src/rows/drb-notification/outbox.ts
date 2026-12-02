@@ -12,7 +12,7 @@ import {
   type NotificationSending,
 } from '@omne-harness/notification-contract'
 import { sendAsSource, sourceRequest, type SourceEvent } from '../notification/source-send.ts'
-import { DRB_MEMBER, DRB_OPERATION, DRB_RELEASED, DRB_SOURCE } from './source.ts'
+import { DRB_MEMBER, DRB_NOTE, DRB_OPERATION, DRB_RELEASED, DRB_SOURCE } from './source.ts'
 
 const shortOf = (ref: string) => (ref.length > 12 ? `${ref.slice(0, 8)}…` : ref)
 function whoOf(by: Actor, short = false): string {
@@ -102,6 +102,29 @@ export function operationEvent(
   }
 }
 
+const WORDS_LIMIT = 2000
+export function noteEvent(
+  tenant: DrbTenantId,
+  item: Extract<OutboxItem, { kind: 'note' }>,
+  named: Readonly<{ title: string; path: string | null }>,
+): SourceEvent {
+  const { alsoAbout, more } = aboutOf(item.outers)
+  const where = named.path === null ? '' : `对「${named.path}」`
+  const words =
+    item.words.length > WORDS_LIMIT
+      ? `${item.words.slice(0, WORDS_LIMIT)}…（全文在这份 DRB 的经手里）`
+      : item.words
+  return {
+    ...base(tenant, item),
+    type: DRB_NOTE,
+    subject: item.drb,
+    alsoAbout,
+    title: `${named.title}：${whoOf(item.by, true)}${where}留了反馈`,
+    body: `${whoOf(item.by)}${where}留的反馈：${words}${more === '' ? '' : `\n${more}`}`,
+    locator: locatorOf(item.drb),
+  }
+}
+
 export function memberEvent(
   tenant: DrbTenantId,
   item: Extract<OutboxItem, { kind: 'member-life' }>,
@@ -156,6 +179,13 @@ async function handOver(
     return (
       (await sendAsSource(reads.sending(), operationEvent(tenant, item, named))).kind === 'taken'
     )
+  }
+  if (item.kind === 'note') {
+    const named = {
+      title: (await factsOf(services, tenant, item.drb)).title,
+      path: item.member === null ? null : await pathNames(services, tenant, item.drb, item.member),
+    }
+    return (await sendAsSource(reads.sending(), noteEvent(tenant, item, named))).kind === 'taken'
   }
   if (item.kind === 'member-life') {
     const member = await factsOf(services, tenant, item.member)

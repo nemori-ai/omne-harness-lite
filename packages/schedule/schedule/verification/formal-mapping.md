@@ -96,6 +96,7 @@
 | `Intend`、`Issue`、`flight` | 开始的意图落库；调用执行方的 `start`；在途的调用 |
 | `ExecStart`、`ExecRefuse`、`ExecFinish`、`ExecStop` | 执行方那边：承接、不承接、结束、停下 |
 | `LearnStarted`、`LearnNotStarted`、`Record` | 协调按 `inspect` 的答复落库 |
+| `blocked` 与 `Retry` | 没开始、可以再问开始的两种落点：受阻，与「等会话空」（实现里是 `waiting` 带着 `busySince`）。两者在模型里是同一个状态：都没有开始，都可以再走到「开始未定」，取消都记开始前已取消；前序安静不放行它（`Release` 只放行等前序的那一种）。发不发受阻的通知、等了多久，模型不建 |
 | `Cancel`、`SendStop`、`StopUnknown` | 取消命令；`requestStop`；执行方答不知道 |
 
 ## 时隙处置与 Job 执行的配置预期

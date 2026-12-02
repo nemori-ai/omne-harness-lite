@@ -49,7 +49,13 @@ function world() {
   const asked: { after: string; count: number; counted: number }[] = []
   const ports = {
     owner: { kind: 'tenant', tenantId: 't', ownerId: 'o' },
-    policy: { intervalMs: 1000, gapMs: 1000, roundLimit: 10, classifyPages: 5 },
+    policy: {
+      intervalMs: 1000,
+      gapMs: 1000,
+      roundLimit: 10,
+      classifyPages: 5,
+      busyWaitMs: 1_800_000,
+    },
     standing: async () => ({ kind: 'eligible' }),
     missingCarriers: () => [],
     async predict(_record: unknown, after: ScheduleInstant, count: number, counted: number) {

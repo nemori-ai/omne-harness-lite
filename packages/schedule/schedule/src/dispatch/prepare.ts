@@ -58,7 +58,13 @@ export type DispatcherPorts = Readonly<{
   notices?: () => ScheduleNoticeSink | undefined
   carrier?: (carrier: ScheduleResultCarrier) => ScheduleDeliveryCarrier | undefined
   time: DispatcherTime
-  policy: Readonly<{ intervalMs: number; gapMs: number; roundLimit: number; classifyPages: number }>
+  policy: Readonly<{
+    intervalMs: number
+    gapMs: number
+    roundLimit: number
+    classifyPages: number
+    busyWaitMs: number
+  }>
   report?: (error: unknown) => void
   /** Told after each committed dispatch command: what readers see of Jobs and history may have changed. */
   changed?: () => void

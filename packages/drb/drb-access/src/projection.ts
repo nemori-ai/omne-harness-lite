@@ -17,7 +17,7 @@ import type {
   MemberId,
   MemberView,
   NewMember,
-  RecordEntry,
+  RecordRead,
   Refusal,
   ResourceRef,
   SleepPolicy,
@@ -25,6 +25,7 @@ import type {
 import type {
   DrbBody,
   DrbEntryBody,
+  DrbRemarkBody,
   DrbImpactBody,
   DrbMemberViewBody,
   DrbRefusalBody,
@@ -155,12 +156,24 @@ export function memberViewOf(view: MemberView): DrbMemberViewBody {
   }
 }
 
-export function entryOf(entry: RecordEntry): DrbEntryBody {
-  return { seq: entry.seq, at: instantOf(entry.at), by: actorOf(entry.by), what: entry.what }
+type Wired = Readonly<{ entries: DrbEntryBody[]; notes?: DrbRemarkBody[] }>
+/** The record as the protocol carries it: a remark is no entry of the kinds revision 1 knows, so remarks go in a list of their own. */
+export function recordOf(read: readonly RecordRead[]): Wired {
+  const entries: DrbEntryBody[] = []
+  const notes: DrbRemarkBody[] = []
+  for (const { seq, at, by, what, fate } of read) {
+    const head = { seq, at: instantOf(at), by: actorOf(by) }
+    if (what.kind === 'note') {
+      const { member, words, request } = what
+      notes.push({ ...head, member: member === null ? null : [...member], words, request })
+    } else entries.push(fate === null ? { ...head, what } : { ...head, what, fate })
+  }
+  return notes.length === 0 ? { entries } : { entries, notes }
 }
 
 export function viewOf(view: DrbView): DrbViewBody {
   const { aggregate, users } = view
+  const recent = recordOf(view.recent)
   if (view.standing === 'deleted' || view.standing === 'absent')
     throw new TypeError('drb-access: a view of a DRB that is not there')
   return {
@@ -182,7 +195,9 @@ export function viewOf(view: DrbView): DrbViewBody {
           }
         : users,
     subscribers: view.subscribers,
-    recent: view.recent.map(entryOf),
+    recent: recent.entries,
+    handoffs: recordOf(view.handoffs).entries,
+    ...(recent.notes === undefined ? {} : { notes: recent.notes }),
     pending: view.pending.map(({ member, event, since, reason }) => ({
       member,
       event,

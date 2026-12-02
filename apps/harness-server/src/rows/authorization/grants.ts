@@ -49,7 +49,7 @@ export const MAINTENANCE_GRANTS: Readonly<Record<GrantHolder, ReleaseGrant>> = O
   [GOAL_COMPONENT]: record(GOAL_COMPONENT, ['session-create', 'session-input']),
   [SCHEDULE_COMPONENT]: record(SCHEDULE_COMPONENT, ['session-create']),
   [NOTIFICATION_COMPONENT]: record(NOTIFICATION_COMPONENT, ['session-input']),
-  [DRB_COMPONENT]: record(DRB_COMPONENT, ['session-directory', 'session-input']),
+  [DRB_COMPONENT]: record(DRB_COMPONENT, ['session-directory', 'session-input', 'input-fate']),
   [AGENT_HOST_COMPONENT]: record(AGENT_HOST_COMPONENT, [
     'agent-instance-publish',
     'agent-instance-quiesce',

@@ -2,20 +2,30 @@ export type JobState = 'accepted' | 'waiting' | 'startPending' | 'running' | 'bl
 export type StopState = 'none' | 'requested' | 'pending' | 'confirmed' | 'unknown'
 export type JobOutcome = 'succeeded' | 'failed' | 'cancelled'
 
-/** The main action of a Job: where it is, whether a stop was asked, and, once concluded, how it ended. */
+/** The main action of a Job: where it is, whether a stop was asked, and, once concluded, how it ended. `busySince`: since when it waits, or waited, for its target to be quiet; absent when it never did or has started. */
 export type JobFacts = Readonly<{
   state: JobState
   stopState: StopState
   executionRef: string | null
   outcome: JobOutcome | null
   reason: string | null
+  busySince?: string | undefined
 }>
+
+/** The target has work of its own that will end: asked at `at`, under a limit on the wait. */
+export type BusyWait = Readonly<{ at: string; limitMs: number }>
+export const SESSION_BUSY = 'session-busy'
 
 export type JobEvent =
   | Readonly<{ kind: 'predecessorsQuiet' }>
   | Readonly<{ kind: 'startIntent' }>
   | Readonly<{ kind: 'taken'; executionRef: string; running: boolean }>
-  | Readonly<{ kind: 'notStarted'; recoverable: boolean; reason: string }>
+  | Readonly<{
+      kind: 'notStarted'
+      recoverable: boolean
+      reason: string
+      busy?: BusyWait | undefined
+    }>
   | Readonly<{ kind: 'cancel' }>
   | Readonly<{
       kind: 'ended'
@@ -66,17 +76,35 @@ function stopEvent(job: JobFacts, kind: 'stopSent' | 'stopConfirmed' | 'stopUnkn
   return job.stopState === stopState ? same : move({ ...job, stopState })
 }
 
+const MINUTE = 60_000
+
+/** A start that found the target busy: the Job waits from the first such answer, and is blocked once it waited the limit. */
+function foundBusy(job: JobFacts, { at, limitMs }: BusyWait): JobStep {
+  const busySince = job.busySince ?? at
+  return Date.parse(at) - Date.parse(busySince) < limitMs
+    ? move({ ...job, state: 'waiting', busySince, reason: SESSION_BUSY })
+    : move({
+        ...job,
+        state: 'blocked',
+        busySince,
+        reason: `the session stayed busy past the wait limit of ${String(Math.round(limitMs / MINUTE))} min`,
+      })
+}
+
 /** The progression table of a Job's main action; every state answers every event. */
 export function advanceJob(job: JobFacts, event: JobEvent): JobStep {
   if (event.kind === 'stopSent' || event.kind === 'stopConfirmed' || event.kind === 'stopUnknown')
     return job.state === 'concluded' ? same : stopEvent(job, event.kind)
+  const forTarget = job.state === 'waiting' && job.busySince !== undefined
   if (event.kind === 'predecessorsQuiet')
-    return job.state === 'waiting' ? move({ ...job, state: 'accepted' }) : same
+    return job.state === 'waiting' && !forTarget ? move({ ...job, state: 'accepted' }) : same
   switch (job.state) {
     case 'concluded':
       return event.kind === 'startIntent' ? refuse : same
     case 'waiting':
       if (event.kind === 'cancel') return conclude(job, 'cancelled', 'cancelled-before-start')
+      if (event.kind === 'startIntent' && forTarget)
+        return move({ ...job, state: 'startPending' }, 'start')
       return refuse
     case 'accepted':
       if (event.kind === 'startIntent')
@@ -93,7 +121,9 @@ export function advanceJob(job: JobFacts, event: JobEvent): JobStep {
       if (event.kind === 'cancel')
         return job.stopState === 'none' ? move({ ...job, stopState: 'requested' }) : same
       if (event.kind === 'taken') {
-        const next = { ...job, executionRef: event.executionRef }
+        const { busySince, ...rest } = job
+        const reason = busySince === undefined ? job.reason : null
+        const next = { ...rest, executionRef: event.executionRef, reason }
         if (event.running)
           return move(
             { ...next, state: 'running' },
@@ -105,9 +135,10 @@ export function advanceJob(job: JobFacts, event: JobEvent): JobStep {
       }
       if (event.kind === 'notStarted') {
         if (job.stopState !== 'none') return conclude(job, 'cancelled', 'cancelled-before-start')
-        return event.recoverable
-          ? move({ ...job, state: 'blocked', reason: event.reason })
-          : conclude(job, 'failed', event.reason)
+        if (!event.recoverable) return conclude(job, 'failed', event.reason)
+        if (event.busy !== undefined) return foundBusy(job, event.busy)
+        const { busySince: _, ...rest } = job
+        return move({ ...rest, state: 'blocked', reason: event.reason })
       }
       return ended(job, event)
     case 'running':

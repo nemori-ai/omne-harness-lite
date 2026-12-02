@@ -35,6 +35,7 @@ const NOT_KNOWN: Readonly<Partial<Record<DrbCommandName, string>>> = {
     'it is not known whether the DRB was made. derive with the same request recalls it and does not make a second one',
   handoff:
     'it is not known whether the handoff arrived. handoff with the same request is taken once',
+  note: 'it is not known whether the remark was recorded. history kinds ["note"] shows it; note with the same request records it once',
 }
 const NOT_KNOWN_ELSE = 'it is not known whether this took effect; show tells how it stands now'
 

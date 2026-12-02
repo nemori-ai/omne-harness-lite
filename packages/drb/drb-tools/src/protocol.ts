@@ -6,6 +6,7 @@ import {
   resourceRefSchema,
   roleSchema,
   sleepPolicySchema,
+  type RecordKind,
 } from '@omne-harness/drb-contract'
 import { fail, succeed } from '@omne-harness/operation-result'
 import type { ParameterContract } from '@omne-harness/tool-contract'
@@ -61,6 +62,7 @@ export const drbCommandNames = [
   'subscribe',
   'unsubscribe',
   'handoff',
+  'note',
   'history',
   'impact',
   'release',
@@ -71,6 +73,23 @@ export const drbCommandNames = [
 export type DrbCommandName = (typeof drbCommandNames)[number]
 
 const drb = drbIdSchema
+const RECORD_KINDS = [
+  'created',
+  'adjusted',
+  'derived',
+  'slept',
+  'woke',
+  'released',
+  'deleted',
+  'operation',
+  'call',
+  'no-call',
+  'handoff',
+  'note',
+  'used',
+  'left',
+  'unsettled-at-release',
+] as const satisfies readonly RecordKind[]
 const request = z.string().min(1).max(200)
 const title = z.string().min(1).max(120)
 const purpose = z.string().max(600)
@@ -131,10 +150,17 @@ const shapes = {
     request,
     drb: drb.optional(),
   }),
+  note: z.strictObject({
+    message: z.string().min(1).max(4000),
+    member: z.string().min(1).max(400).optional(),
+    request: request.optional(),
+    drb: drb.optional(),
+  }),
   history: z.strictObject({
     drb: drb.optional(),
     after: z.int().min(0).optional(),
     limit: z.int().min(1).max(200).optional(),
+    kinds: z.array(z.enum(RECORD_KINDS)).min(1).max(RECORD_KINDS.length).optional(),
   }),
   impact: z.strictObject({ drb, action: z.enum(['release', 'delete']) }),
   release: z.strictObject({ drb, basis: z.string().min(1).max(200) }),
@@ -168,7 +194,7 @@ export type DrbArguments = {
 export type ArgumentsOf<K extends DrbCommandName> = Extract<DrbArguments, { command: K }>
 
 export const drbSummaries: Readonly<Record<DrbCommandName, string>> = {
-  show: 'A DRB: purpose, members and whether each is usable, their operations and changes, who uses it, who subscribed, recent records. Without drb: the one this session uses.',
+  show: 'A DRB: purpose, members and whether each is usable, their operations and changes, who uses it, who subscribed, recent records, and the latest handoffs each with its fate (waiting, working, ended, settled, not-taken). Without drb: the one this session uses.',
   do: 'Do one operation of a member, written <member>.<operation> (nested: <member>/<member>.<operation>), through the target tool and its own gate. The tool result comes back as it is.',
   find: 'Find the DRBs of this tenant by text and state.',
   create: 'Make a DRB for one piece of work. With use, this session uses it at once.',
@@ -181,7 +207,9 @@ export const drbSummaries: Readonly<Record<DrbCommandName, string>> = {
   unsubscribe: 'Stop following the changes of a DRB.',
   handoff:
     'Hand work over to the named session; refused when that session cannot take it, never given to another.',
-  history: 'What was done with a DRB: changes, operations with the calls they led to, handoffs.',
+  note: 'Leave a remark on the DRB, or on one member (member: named as in do, without an operation), for those who follow it. It asks nobody to act: to have a session act on it, handoff.',
+  history:
+    'What was done with a DRB: changes, operations with the calls they led to, handoffs with where each went. kinds reads only those kinds, e.g. ["handoff"].',
   impact: 'What releasing or deleting a DRB touches now, with the basis to confirm.',
   release:
     'End the DRB: nothing can be done through it any more and its subscribers are told. The person is asked; refused when the impact changed since the basis.',

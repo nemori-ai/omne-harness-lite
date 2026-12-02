@@ -3,7 +3,9 @@ import type {
   DrbAvailabilityBody,
   DrbBody,
   DrbEntryBody,
+  DrbFateBody,
   DrbRefusalBody,
+  DrbRemarkBody,
   DrbViewBody,
 } from '@omne-harness/drb-protocol'
 import type { StateLabel } from '@omne-harness/ui-kit'
@@ -143,6 +145,40 @@ const OPERATION_WORDS: Readonly<Record<string, string>> = {
 const operationText = (operation: string): string =>
   Object.hasOwn(OPERATION_WORDS, operation) ? OPERATION_WORDS[operation]! : '一次操作'
 
+const ENDED = { completed: '处理完了', failed: '处理失败了', cancelled: '处理被取消了' } as const
+const SETTLED = { cancelled: '被取消', archived: '会话已归档', frozen: '会话已冻结' } as const
+
+export function fateText(fate: DrbFateBody): string {
+  switch (fate.kind) {
+    case 'waiting':
+      return fate.returnedFrom === null ? '在等' : '在等（上一轮没做成）'
+    case 'working':
+      return '正在处理'
+    case 'ended':
+      return ENDED[fate.outcome]
+    case 'settled':
+      return `没处理就了结了（${SETTLED[fate.by]}）`
+    case 'not-taken':
+      return '会话没收下'
+    case 'absent':
+      return '找不到这次接手'
+    case 'unavailable':
+      return '此刻读不到它的去向'
+  }
+}
+
+export const fateRun = (fate: DrbFateBody | undefined): string | undefined =>
+  fate !== undefined && (fate.kind === 'working' || fate.kind === 'ended') ? fate.run : undefined
+
+export function remarkText(
+  remark: DrbRemarkBody,
+  say: SessionNaming = sessionById,
+  member: MemberNaming = memberById,
+): string {
+  const where = remark.member === null ? '' : `对成员${member(remark.member)}`
+  return `${actorText(remark.by, say)}${where}留了反馈：${remark.words}`
+}
+
 /** One line of the record as a person reads it; none for the call an operation led to (the record's bookkeeping). */
 export function entryText(
   entry: DrbEntryBody,
@@ -159,7 +195,9 @@ export function entryText(
     case 'no-call':
       return `有一次操作没有发出：${what.reason}`
     case 'handoff':
-      return `${who}请${say(what.to)} 接手`
+      return entry.fate === undefined
+        ? `${who}请${say(what.to)} 接手`
+        : `${who}请${say(what.to)} 接手 · ${fateText(entry.fate)}`
     case 'used':
       return entry.by.kind === 'system'
         ? `${say(what.consumer)}开始用它`

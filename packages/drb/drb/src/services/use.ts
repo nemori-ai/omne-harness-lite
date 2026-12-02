@@ -1,6 +1,7 @@
-import type { Outcome, PortAnswer } from '@omne-harness/drb-contract'
+import type { NoteInput, Noted, Outcome, PortAnswer } from '@omne-harness/drb-contract'
 import {
   admit,
+  memberAt,
   reach,
   refusal,
   standingOf,
@@ -9,10 +10,12 @@ import {
   type Asker,
   type DrbId,
   type Json,
+  type MemberPath,
   type Standing,
 } from '@omne-harness/drb-contract'
 import { done, refused, unavailable, uncommitted, unread, UNKNOWN } from '../outcome.ts'
-import { NO_PORT, type DrbDependencies } from './context.ts'
+import { pathOf } from './address.ts'
+import { liveOf, NO_PORT, type DrbDependencies } from './context.ts'
 import { reconcile } from './reach.ts'
 
 const ported = (answer: PortAnswer): Outcome<null> => {
@@ -26,6 +29,8 @@ const ported = (answer: PortAnswer): Outcome<null> => {
         next: 'show says how it stands',
       })
 }
+
+const NO_WORDS = refusal('invalid-note', 'a remark says something', 'give the words of the remark')
 
 const OUT_OF_REACH = refusal(
   'out-of-reach',
@@ -135,6 +140,33 @@ export function createUse(deps: DrbDependencies) {
       const what = { kind: 'handoff', to: input.to, input: input.request } as const
       const noted = await store.note(asker.tenant, { drb: input.drb, by, at: clock.now(), what })
       return noted.kind === 'committed' ? done(null) : uncommitted(noted)
+    },
+
+    /** Leaves a remark on a DRB or one member of it. It is data for those who follow the DRB: it asks nobody to act. */
+    async note(asker: Asker, by: Actor, input: NoteInput): Promise<Outcome<Noted>> {
+      const { drb, words, request } = input
+      if (words.trim() === '') return refused(NO_WORDS)
+      let member: MemberPath | null = null
+      if (input.member !== null) {
+        const live = await liveOf(deps, asker)
+        if (live.kind !== 'done') return live
+        const path = pathOf(live.value.tenant, drb, input.member.split('/'))
+        if (typeof path === 'string' || memberAt(live.value.tenant, drb, path) === null)
+          return refused(
+            refusal(
+              'unknown-member',
+              typeof path === 'string' ? path : 'that member is not reachable now',
+              'show lists the members; a member is named as do names it',
+            ),
+          )
+        member = path
+      }
+      const what = { kind: 'note', member, words, request } as const
+      const noted = await store.note(asker.tenant, { drb, by, at: clock.now(), what })
+      if (noted.kind !== 'committed') return uncommitted(noted)
+      const { value } = noted
+      if (value.kind === 'refused') return refused(value.refusal)
+      return done({ seq: value.seq, recalled: value.recalled === true })
     },
   }
 }
