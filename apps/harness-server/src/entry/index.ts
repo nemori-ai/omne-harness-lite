@@ -8,6 +8,7 @@ import { dispatchPrincipal } from './dispatch-principal.ts'
 import { drbPrincipal } from './drb-principal.ts'
 import { goalPrincipal } from './goal-principal.ts'
 import { mcpNotificationPrincipal } from './mcp-notification-principal.ts'
+import { modelToolsPrincipal } from './model-tools-principal.ts'
 import { notificationPrincipal } from './notification-principal.ts'
 import { schedulePrincipal } from './schedule-principal.ts'
 import { executionAuthorities, scopedRuntimeContextTrust } from './execution-wiring.ts'
@@ -41,6 +42,7 @@ export const entryObjects: readonly EntryObjectModule[] = [
   goalPrincipal,
   schedulePrincipal,
   notificationPrincipal,
+  modelToolsPrincipal,
   drbPrincipal,
   mcpNotificationPrincipal,
   toolReleaseRegistrant,

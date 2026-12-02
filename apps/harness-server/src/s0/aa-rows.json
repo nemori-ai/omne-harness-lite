@@ -107,6 +107,8 @@
     "schedule-session",
     "notification-session",
     "goal-command",
+    "model-tools",
+    "model-tools-session",
     "goal-decisions",
     "system-extensions",
     "goal-check",
@@ -582,6 +584,12 @@
       "names": [
         "notificationPrincipal",
         "sessionWorkPrincipals"
+      ]
+    },
+    {
+      "row": "model-tools-session",
+      "names": [
+        "modelToolsPrincipal"
       ]
     },
     {

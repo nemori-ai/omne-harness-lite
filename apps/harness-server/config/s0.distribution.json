@@ -531,6 +531,16 @@
       "config": {}
     },
     {
+      "id": "model-tools",
+      "plugin": "stubPlugin",
+      "config": {}
+    },
+    {
+      "id": "model-tools-session",
+      "plugin": "stubPlugin",
+      "config": {}
+    },
+    {
       "id": "goal-decisions",
       "plugin": "stubPlugin",
       "config": {}

@@ -17,6 +17,7 @@ import type { ModelCommandsEvidence, ModelInitialExecution } from '@omne-harness
 import { fail, succeed } from '@omne-harness/operation-result'
 import { DEFAULT_COMPACTION_CONSUMER } from '@omne-harness/context-compaction'
 import { GOAL_DECISIONS_CONSUMER, verifyDecisionHandoff } from '@omne-harness/goal-decisions'
+import { MODELS_CONSUMER, verifyModelsHandoff } from '@omne-harness/model-tools'
 import type { CompactionModelEvidence } from './compaction-evidence.ts'
 
 export type EvidenceSources = Readonly<{
@@ -69,6 +70,15 @@ export function createModelEvidence(
           ? fail<ModelFailure>({
               kind: 'handoff-invalid',
               reason: 'not the proof of this decision call',
+            })
+          : succeed(proof)
+      }
+      if (given.consumer.owner === MODELS_CONSUMER) {
+        const proof = verifyModelsHandoff(given)
+        return proof === null
+          ? fail<ModelFailure>({
+              kind: 'handoff-invalid',
+              reason: 'not the proof of this Models call',
             })
           : succeed(proof)
       }

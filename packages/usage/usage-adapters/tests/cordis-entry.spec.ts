@@ -10,7 +10,11 @@ import {
 import { createUsageAdaptersPlugin } from '@omne-harness/usage-adapters/cordis'
 
 const input = {
-  owners: { agent: '@omne-harness/agent', compaction: '@omne-harness/context-compaction' },
+  owners: {
+    agent: '@omne-harness/agent',
+    compaction: '@omne-harness/context-compaction',
+    models: '@omne-harness/model-tools',
+  },
   limits: { model: { page: 200, works: 100 }, tool: { page: 500, works: 64 } },
   pageBytes: 65536,
 }

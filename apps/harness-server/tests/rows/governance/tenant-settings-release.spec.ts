@@ -53,6 +53,8 @@ it('a login principal sets the Shell run permission to deny on the release tree 
         'Jobs/start:auto',
         'Loops/read:auto',
         'Loops/select:auto',
+        'Models/call:ask',
+        'Models/read:auto',
         'Notifications/read:auto',
         'Notifications/send:ask',
         'Notifications/subscribe:auto',
