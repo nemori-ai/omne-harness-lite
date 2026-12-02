@@ -1,6 +1,8 @@
 import { z } from 'zod'
 import {
   advanceJob,
+  deliveriesOf,
+  deliveryResultOf,
   noticesOf,
   type DispatchJob,
   type JobEvent,
@@ -79,7 +81,7 @@ export function readJob(port: ReadPort, owner: ScheduleOwner, jobId: string): Jo
   return row === undefined ? null : jobRecordSchema.parse(JSON.parse(z.string().parse(row[0])))
 }
 
-/** Saves the facts after one step, and the events that step made happen, in the same commit. */
+/** Saves the facts after one step, and the events and deliveries (one pending row per item its work selects) that step made happen, in the same commit. */
 function stepped(
   port: ParticipantPort,
   owner: ScheduleOwner,
@@ -91,7 +93,10 @@ function stepped(
     event: unknown
   }>,
 ) {
-  saveJob(port, owner, withFacts(input.job, input.after, input.at), input.event)
+  const next = withFacts(input.job, input.after, input.at)
+  saveJob(port, owner, next, input.event)
+  if (input.before.state !== 'concluded' && input.after.state === 'concluded')
+    recordDeliveries(port, owner, next, input.at)
   for (const event of noticesOf(input.before, input.after))
     recordNotice(port, owner, {
       jobId: input.job.summary.jobId,
@@ -116,6 +121,35 @@ export function recordNotice(
       canonical({ at: input.at, reason: input.reason, ref: null, refusal: null }),
     ],
   )
+}
+
+function recordDeliveries(
+  port: ParticipantPort,
+  owner: ScheduleOwner,
+  job: JobRecord,
+  at: string,
+): void {
+  const work = job.purpose.kind === 'execution' ? job.purpose.work : null
+  if (work === null) return
+  const { jobId } = job.summary
+  const result = deliveryResultOf(work, jobId, job.slot?.scheduledAt ?? null)
+  for (const plan of deliveriesOf(work))
+    port.execute(
+      "INSERT OR IGNORE INTO sc_job_deliveries (owner, job_id, item, state, delivery) VALUES (?, ?, ?, 'pending', ?)",
+      [
+        canonical(owner),
+        jobId,
+        plan.item,
+        canonical({
+          at,
+          carrier: plan.carrier,
+          target: plan.target,
+          result,
+          ref: null,
+          refusal: null,
+        }),
+      ],
+    )
 }
 
 export function saveJob(

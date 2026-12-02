@@ -83,7 +83,7 @@ export const SCHEDULE_REMINDERS: SourceDeclaration = {
   ],
 }
 
-/** What a timed handoff reports to the agent it names. Declared here; nothing sends it yet. */
+/** What a timed handoff reports to the agent of the master session it returns to: only the named one gets it, so no agent has it by default. */
 export const SCHEDULE_HANDOFFS: SourceDeclaration = {
   name: sourceNameSchema.parse('schedule.handoffs'),
   label: '定时交接',
@@ -93,7 +93,7 @@ export const SCHEDULE_HANDOFFS: SourceDeclaration = {
       subscribable: ['agent'],
       nameable: ['agent'],
       person: 'off',
-      agent: 'strong',
+      agent: 'off',
     }),
   ],
 }

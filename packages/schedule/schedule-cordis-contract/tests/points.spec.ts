@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { list } from '@omne-harness/dynamis'
 import { DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import type {
-  ScheduleArchiveCarrier,
+  ScheduleDelivery,
+  ScheduleDeliveryCarrier,
   ScheduleNoticeSink,
   ScheduleJobExecutor,
   ScheduleProgram,
@@ -175,43 +176,41 @@ describe('the notification carrier at schedule.carriers', () => {
   })
 })
 
-describe('an archive carrier at schedule.carriers', () => {
-  const ARCHIVE: ScheduleResultCarrier = { kind: 'archive', ref: 'drb' }
-  const carrier: ScheduleArchiveCarrier = {
-    archive: async () => ({ kind: 'unknown', reason: 'probe' }),
+describe('a carrier that takes deliveries at schedule.carriers', () => {
+  const RETURN: ScheduleResultCarrier = { kind: 'return', ref: null }
+  const handed: string[] = []
+  const takes: ScheduleDeliveryCarrier = {
+    hand: async delivery => (handed.push(`hand:${delivery.operationKey}`), { kind: 'unknown' }),
+    query: async delivery => (handed.push(`query:${delivery.operationKey}`), { kind: 'absent' }),
   }
-  const registersArchive = (name: string) => ({
-    name,
-    inject: [scheduleCarriersKey],
-    apply: (ctx: Context) => ctx.scheduleCarriers.registerArchive('drb', carrier),
-  })
+  const delivery = { operationKey: 'job-1:return' } as ScheduleDelivery
 
-  it('is there under archive:<ref> with its function while its row is loaded, and gone with it', async () => {
+  it('hands a delivery and asks after one while its row is loaded; one without its functions, or gone, takes none', async () => {
     const { root } = await tree()
-    const fiber = await root.plugin(registersArchive('archive'))
-    expect([
-      root.scheduleCarriers.has(ARCHIVE),
-      root.scheduleCarriers.archive('drb'),
-      root.scheduleCarriers.archive('other'),
-    ]).toEqual([true, { archive: carrier.archive }, undefined])
-    await fiber.dispose()
-    expect([root.scheduleCarriers.has(ARCHIVE), root.scheduleCarriers.archive('drb')]).toEqual([
-      false,
-      undefined,
-    ])
-  })
-
-  it('an archive carrier put without its function is there and gives no carrier', async () => {
-    const { root } = await tree()
-    await root.plugin({
-      name: 'bare',
+    const fiber = await root.plugin({
+      name: 'return',
       inject: [scheduleCarriersKey],
-      apply: (ctx: Context) => ctx.scheduleCarriers.register(ARCHIVE),
+      apply: (ctx: Context) => ctx.scheduleCarriers.register(RETURN, takes),
     })
-    expect([root.scheduleCarriers.has(ARCHIVE), root.scheduleCarriers.archive('drb')]).toEqual([
+    const taking = root.scheduleCarriers.delivery(RETURN)
+    expect([
+      root.scheduleCarriers.has(RETURN),
+      await taking?.hand(delivery),
+      await taking?.query(delivery),
+      handed,
+    ]).toEqual([
       true,
-      undefined,
+      { kind: 'unknown' },
+      { kind: 'absent' },
+      ['hand:job-1:return', 'query:job-1:return'],
     ])
+    await fiber.dispose()
+    expect(root.scheduleCarriers.delivery(RETURN)).toBeUndefined()
+    await root.plugin(registersCarrier('bare'))
+    expect([
+      root.scheduleCarriers.has(PUBLICATION),
+      root.scheduleCarriers.delivery(PUBLICATION),
+    ]).toEqual([true, undefined])
   })
 })
 

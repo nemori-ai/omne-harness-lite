@@ -1,5 +1,8 @@
 import type {
   ScheduleCarrierNeed,
+  ScheduleDeliveryPlan,
+  ScheduleDeliveryResult,
+  ScheduleInstant,
   ScheduleExecutorAcceptance,
   ScheduleJobExecutor,
   ScheduleOwner,
@@ -15,20 +18,42 @@ export function workPathOf(work: ScheduleWork): ScheduleWorkPath {
 function workNeeds(work: ScheduleWork): ScheduleCarrierNeed[] {
   const executor = { kind: 'executor', ref: workPathOf(work) } as const
   if (work.kind === 'program') return [executor, { kind: 'program', ref: work.programRef }]
+  return [executor, ...deliveriesOf(work).map(plan => plan.carrier)]
+}
+
+/** The deliveries a work selects, in the order they are told: a publication, a return to the master session, an archive; program work delivers none. */
+export function deliveriesOf(work: ScheduleWork): readonly ScheduleDeliveryPlan[] {
+  if (work.kind === 'program') return []
   const { publication, archive } = work.resultPolicy
+  const plan = (
+    item: ScheduleDeliveryPlan['item'],
+    ref: string | null,
+    target: string | null,
+  ): ScheduleDeliveryPlan => ({ item, carrier: { kind: item, ref }, target })
   return [
-    executor,
     ...(publication.kind === 'none'
       ? []
       : [
-          {
-            kind: 'publication' as const,
-            ref: publication.kind === 'provider' ? publication.providerRef : null,
-          },
+          plan(
+            'publication',
+            publication.kind === 'provider' ? publication.providerRef : null,
+            null,
+          ),
         ]),
-    ...(work.returnTo === null ? [] : [{ kind: 'return' as const, ref: work.returnTo.targetRef }]),
-    ...(archive.kind === 'none' ? [] : [{ kind: 'archive' as const, ref: archive.providerRef }]),
+    ...(work.returnTo === null ? [] : [plan('return', null, work.returnTo.targetRef)]),
+    ...(archive.kind === 'none' ? [] : [plan('archive', archive.providerRef, archive.targetRef)]),
   ]
+}
+
+/** The identity of one Job's result: in a series, the series and the time its period was due, so no period overwrites another; else the Job. */
+export function deliveryResultOf(
+  work: ScheduleWork,
+  jobId: string,
+  scheduledAt: ScheduleInstant | null,
+): ScheduleDeliveryResult {
+  const seriesId = work.kind === 'agent' ? work.resultPolicy.resultSeriesId : null
+  if (seriesId === null || scheduledAt === null) return { ref: jobId, seriesId, scheduledAt }
+  return { ref: `${seriesId}:${scheduledAt}`, seriesId, scheduledAt }
 }
 
 /** Every carrier a purpose selects; the work is accepted only when each of them is here. The events of a Job wait for theirs. */
