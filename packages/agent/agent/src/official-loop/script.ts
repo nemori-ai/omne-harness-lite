@@ -19,7 +19,10 @@ for (;;) {
   if (reply.ok && reply.actions.length > 0) {
     const done = await act({ ids: reply.actions.map(action => action.id) })
     if (done.outcomes.some(outcome => outcome.kind !== 'denied'))
-      await extend({ point: 'batch_ready', object: done })
+      await extend({
+        point: 'batch_ready',
+        object: { outcomes: done.outcomes.map(({ id, kind }) => ({ id, kind })) },
+      })
     continue
   }
   if (progression === 'continue') continue

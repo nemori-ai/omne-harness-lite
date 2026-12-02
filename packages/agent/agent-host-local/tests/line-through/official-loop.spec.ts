@@ -11,6 +11,7 @@ import {
   createScriptedMessageHandoff,
   testAdoption,
   testEvidence,
+  testToolDefinition,
 } from '@omne-harness/agent/testing'
 import { scriptedCompaction } from './compaction-world.ts'
 import { appendedTo, openLoop, openOfficial as officialIn } from './loop-world.ts'
@@ -154,6 +155,65 @@ describe('the official loop default', () => {
       'batch_ready',
     ])
     expect(await assistantTexts(w)).toEqual(['both read'])
+  })
+
+  it('hands batch_ready the scope of the batch, not what the tools said: a big batch of long results passes', async () => {
+    const CALLS = 70
+    const model = counted(input =>
+      input.index === 0
+        ? {
+            parts: Array.from({ length: CALLS }, (_, at) => toolCallBlock(`call-${at}`)),
+            reason: 'tool-suggestions',
+          }
+        : { parts: [replyText('done', 'all read')], reason: 'stop' },
+    )
+    const w = await openOfficial({
+      model,
+      tool: index => ({ content: [replyText(`file-${index}`, 'x'.repeat(12_000))] }),
+    })
+    const landed = appendedTo(w)
+    await w.createSession('official-big-batch')
+    await w.runRound(1, 'read them all', 120_000)
+    expect(await w.lastOutcome()).toBe('completed')
+    const [handed] = landed.flatMap(entry => (entry.kind === 'pass-opened' ? [entry.object] : []))
+    const { outcomes } = handed as Readonly<{ outcomes: readonly Record<string, unknown>[] }>
+    expect(outcomes).toHaveLength(CALLS)
+    expect(new Set(outcomes.map(outcome => Object.keys(outcome).sort().join()))).toEqual(
+      new Set(['id,kind']),
+    )
+    expect(new Set(outcomes.map(outcome => outcome['kind']))).toEqual(new Set(['result']))
+  }, 180_000)
+
+  it('describes each action of a batch as often as any other, however far into the batch it is', async () => {
+    const CALLS = 20
+    const described = new Map<string, number>()
+    const model = counted(input =>
+      input.index === 0
+        ? {
+            parts: Array.from({ length: CALLS }, (_, at) => toolCallBlock(`call-${at}`)),
+            reason: 'tool-suggestions',
+          }
+        : { parts: [replyText('done', 'all read')], reason: 'stop' },
+    )
+    const w = await openOfficial({
+      model,
+      tool: index => ({ content: [replyText(`file-${index}`, 'a file')] }),
+      toolRequests: {
+        describe: async input => {
+          described.set(input.action, (described.get(input.action) ?? 0) + 1)
+          return {
+            ok: { kind: 'tool', definition: testToolDefinition(testAdoption('w2-read_file')) },
+          }
+        },
+      },
+    })
+    await w.createSession('official-described')
+    await w.runRound(1, 'read them all', 60_000)
+    expect(await w.lastOutcome()).toBe('completed')
+    const times = [...described.values()]
+    expect(times).toHaveLength(CALLS)
+    expect(new Set(times).size).toBe(1)
+    expect(times[0]).toBeLessThanOrEqual(2)
   })
 
   it('compacts when the request needs it, through its two points, and asks again', async () => {

@@ -1,13 +1,8 @@
-import {
-  judgeJsonValue,
-  writeJsonText,
-  type JsonLimits,
-  type JsonValue,
-} from '@omne-harness/json-text'
+import { judgeJsonValue, writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import type * as M from '@omne-harness/model-contract'
 import { parseInstant } from '@omne-harness/utc-instant'
 import { z } from 'zod'
-import { adoptionShape, copyPlain, isRecord } from './check.ts'
+import { adoptionShape, copyPlain, isRecord, RUNTIME_DATA_LIMITS } from './check.ts'
 import {
   POWERS,
   type CardOption,
@@ -161,15 +156,6 @@ function asOwnerTyped<T>(value: unknown): T {
   return value as T
 }
 
-const OUTPUT_LIMITS: JsonLimits = {
-  maxDepth: 64,
-  maxMembers: 10_000,
-  maxItems: 1_000_000,
-  maxStringLength: 10_000_000,
-  maxNumberLength: 100,
-  maxBytes: 50_000_000,
-}
-
 const text = z.string().min(1)
 const data = z.record(z.string(), z.unknown())
 const jsonValue = z.custom<JsonValue>(value => 'ok' in judgeJsonValue(value))
@@ -228,7 +214,7 @@ const outputSchema = z.discriminatedUnion('kind', [
 type Parsed = z.output<typeof outputSchema>
 
 function parseOutput(value: unknown): Parsed | undefined {
-  const copied = copyPlain(value, OUTPUT_LIMITS)
+  const copied = copyPlain(value, RUNTIME_DATA_LIMITS)
   if (!copied.ok) return undefined
   const parsed = outputSchema.safeParse(copied.value)
   return parsed.success ? parsed.data : undefined
@@ -410,7 +396,7 @@ export function judgeInjectedReminder(value: unknown): InjectedMessage | null {
 
 /** A card a member at a loop point asks a person with, judged by the same shape as at Agent's points. */
 export function judgeCardDraft(value: unknown): DecisionCardDraft | null {
-  const copied = copyPlain(value, OUTPUT_LIMITS)
+  const copied = copyPlain(value, RUNTIME_DATA_LIMITS)
   if (!copied.ok) return null
   const parsed = card.safeParse(copied.value)
   return parsed.success ? freezeDeep(copyCard(parsed.data)) : null

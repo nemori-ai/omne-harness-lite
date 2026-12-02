@@ -11,6 +11,24 @@ import { canonical } from '../canonical.ts'
 import { OFFICIAL_SCRIPT } from './script.ts'
 
 const OBJECT = { type: 'object' } as const
+/** The scope of a batch, in the order of its ids: what each action came to, not what its tool said. */
+const BATCH_SCOPE = {
+  type: 'object',
+  properties: {
+    outcomes: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          id: { type: 'string' },
+          kind: { enum: ['result', 'background', 'denied'] },
+        },
+        required: ['id', 'kind'],
+      },
+    },
+  },
+  required: ['outcomes'],
+} as const
 
 const POINTS: readonly LoopPointDeclaration[] = [
   {
@@ -30,7 +48,7 @@ const POINTS: readonly LoopPointDeclaration[] = [
   {
     name: 'batch_ready',
     side: 'after',
-    shape: { type: 'object', properties: { outcomes: { type: 'array' } }, required: ['outcomes'] },
+    shape: BATCH_SCOPE,
     allows: ['inject', 'ask'],
     rewritable: [],
   },

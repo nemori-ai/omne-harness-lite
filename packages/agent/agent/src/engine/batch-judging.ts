@@ -26,6 +26,7 @@ import {
   sourceHalt,
   verdictOf,
 } from './admission-steps.ts'
+import type { ToolCallDescription } from '../construction.ts'
 import { toolRequestMaterial } from '../tool-calls.ts'
 import type { BatchCall, BatchSteps } from './batch-steps.ts'
 import { asking, plainData } from './card-steps.ts'
@@ -64,6 +65,10 @@ type Decided = Exclude<AdmissionDecision, { kind: 'unavailable' | 'undecidable' 
 export class BatchJudging<P, B extends ContentBlock> {
   private readonly host: LoopDrive<P, B>
   private readonly steps: BatchSteps<P, B>
+  private described: Readonly<{ call: number; actions: Map<ActionId, ToolCallDescription> }> = {
+    call: -1,
+    actions: new Map(),
+  }
 
   constructor(host: LoopDrive<P, B>, steps: BatchSteps<P, B>) {
     this.host = host
@@ -198,28 +203,30 @@ export class BatchJudging<P, B extends ContentBlock> {
     const requests = host.deps.toolRequests
     if (requests === undefined)
       return { kind: 'undecidable', reason: 'no trusted Tool request source is assembled' }
-    const consumer = loopConsumer(host.execution, action)
-    const described = await requests.describe({
-      ...host.at(),
-      action,
-      original,
-      effectiveArguments,
-      consumer,
-    })
-    if ('failure' in described)
-      return (
-        sourceHalt(described.failure) ?? {
-          kind: 'step',
-          step: await host.unless(described.failure),
-        }
-      )
-    if (described.ok.kind === 'answered')
+    if (this.described.call !== batch.call)
+      this.described = { call: batch.call, actions: new Map() }
+    let described = this.described.actions.get(action)
+    if (described === undefined) {
+      const consumer = loopConsumer(host.execution, action)
+      const asked = await requests.describe({
+        ...host.at(),
+        action,
+        original,
+        effectiveArguments,
+        consumer,
+      })
+      if ('failure' in asked)
+        return sourceHalt(asked.failure) ?? { kind: 'step', step: await host.unless(asked.failure) }
+      described = asked.ok
+      this.described.actions.set(action, described)
+    }
+    if (described.kind === 'answered')
       return {
         kind: 'verdict',
         action,
-        verdict: deniedBy('tool-requests', described.ok.text, null),
+        verdict: deniedBy('tool-requests', described.text, null),
       }
-    const { definition } = described.ok
+    const { definition } = described
     const place = { id: `${action}/before_action`, action, position: 'before_action' as const }
     const subject = {
       action,
@@ -246,7 +253,7 @@ export class BatchJudging<P, B extends ContentBlock> {
     return {
       kind: 'ask',
       ask: { action, original, effectiveArguments: left, definition: definition.adoption },
-      concurrent: described.ok.concurrent === true,
+      concurrent: described.concurrent === true,
     }
   }
 

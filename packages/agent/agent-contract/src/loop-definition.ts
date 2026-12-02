@@ -1,7 +1,7 @@
 import { type CategoryDisplay, type JsonValue, type JudgeContext } from '@omne-harness/assets'
 import { writeJsonText } from '@omne-harness/json-text'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
-import { checkJsonSchema } from './check.ts'
+import { checkJsonSchema, RUNTIME_DATA_LIMITS } from './check.ts'
 import type { LoopPointPosition } from './extensions.ts'
 import { summaryProblem } from './judge-definition.ts'
 
@@ -230,7 +230,12 @@ export async function pointObjectProblem(
   object: unknown,
 ): Promise<string | null> {
   if (!isPlain(object)) return 'the object is not a JSON object'
-  const checked = await checkJsonSchema(`agent.loop-point.${point.name}`, point.shape, object)
+  const checked = await checkJsonSchema(
+    `agent.loop-point.${point.name}`,
+    point.shape,
+    object,
+    RUNTIME_DATA_LIMITS,
+  )
   switch (checked.kind) {
     case 'valid':
       return null
