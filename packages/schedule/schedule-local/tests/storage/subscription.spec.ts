@@ -13,6 +13,8 @@ import {
   type ScheduleManagementResult,
 } from '@omne-harness/schedule-contract'
 import { commandDigest, digest } from '../../src/storage/encoding.ts'
+import { scheduleManagementRequirementFacts } from '../../src/storage/guards.ts'
+import { managementCommands } from '../../src/storage/results.ts'
 import { access, context, createCommand, definition, now, recovery } from './data.ts'
 import { openWorld, type World } from './world.ts'
 
@@ -259,6 +261,27 @@ describe('the digest of a stored command', () => {
     expect(commandDigest(command as never)).toEqual(
       digest(['omne.schedule.management.sql-command/1', legacy]),
     )
+
+    // What a receipt binds is the requirement as an earlier build wrote it: no archive confirmation where there is none.
+    const requirement = { binding: { command }, quotaEffect: { kind: 'none' } } as never
+    const before = JSON.parse(
+      JSON.stringify(requirement, (key, value: unknown) =>
+        key === 'archiveConfirmation' ? undefined : value,
+      ),
+    )
+    const guards = { participant: 'guard', command: () => ({ participant: 'guard', facts: {} }) }
+    expect(JSON.stringify(before)).toContain('"subscription":null')
+    expect([
+      scheduleManagementRequirementFacts(requirement),
+      managementCommands(guards, requirement)[1]?.facts,
+    ]).toEqual([before, { requirement: before }])
+    const confirmed = { by: 'alice', at: now, targetRef: 'drb_1:a.keep:x' }
+    const kept = {
+      binding: {
+        command: { input: { current: { view: { ...view, archiveConfirmation: confirmed } } } },
+      },
+    } as never
+    expect(scheduleManagementRequirementFacts(kept)).toEqual(JSON.parse(JSON.stringify(kept)))
   })
 })
 
