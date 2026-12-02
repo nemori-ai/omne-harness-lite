@@ -42,11 +42,12 @@ it('publishes complete permission and Settings declarations from the actual veri
       if (projected.kind !== 'projected') throw new Error('release did not project Settings')
       expect(settings!.groups).toEqual(projected.definition.groups)
       expect(settings!.items[index]).toEqual(projected.definition.items[0])
-      const ceiling = { ask: ['deny', 'ask'], deny: ['deny'] } as const
-      expect(permission.defaultRule).toEqual({
-        pick: gate.default,
-        allowedSet: gate.ceiling === undefined ? null : ceiling[gate.ceiling],
-      })
+      // A gate under a ceiling has only the values no wider than it, and its default no second bound.
+      const under = { ask: ['deny', 'ask'], deny: ['deny'] } as const
+      expect([permission.values.map(value => value.id), permission.defaultRule]).toEqual([
+        gate.ceiling === undefined ? ['deny', 'ask', 'auto'] : under[gate.ceiling],
+        { pick: gate.default, allowedSet: null },
+      ])
       expect(permission.supportedScopes.map(scope => scope.kind)).toEqual([
         'one-time-call',
         'session',

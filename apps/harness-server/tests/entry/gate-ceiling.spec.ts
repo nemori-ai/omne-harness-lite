@@ -110,24 +110,99 @@ const effectiveOf = (evaluation: PermissionEvaluation) => {
 }
 
 describe('the ceiling of a gate bounds what every layer picks (C)', () => {
-  it('declares the ceiling as the bound of the author default', () => {
-    const declared = (ceiling: 'ask' | 'deny', pick: 'ask' | 'deny') =>
-      governanceWith(ceiling, pick).declaration.permissions.map(permission => [
-        permission.enforcementKey,
-        permission.defaultRule,
-      ])
-    expect(declared('ask', 'ask')).toEqual([
-      ['tool.read', { pick: 'auto', allowedSet: null }],
-      ['tool.run', { pick: 'ask', allowedSet: ['deny', 'ask'] }],
+  const offered = (ceiling: 'ask' | 'deny', pick: 'ask' | 'deny') => {
+    const { declaration, interpretations } = governanceWith(ceiling, pick)
+    return declaration.permissions.map((permission, index) => [
+      permission.enforcementKey,
+      permission.values.map(value => value.id),
+      permission.comparison,
+      permission.defaultRule,
+      interpretations[index]!.effects,
     ])
-    expect(declared('deny', 'deny')).toEqual([
-      ['tool.read', { pick: 'auto', allowedSet: null }],
-      ['tool.run', { pick: 'deny', allowedSet: ['deny'] }],
+  }
+  const read = [
+    'tool.read',
+    ['deny', 'ask', 'auto'],
+    {
+      strictOrder: ['deny', 'ask', 'auto'],
+      distances: [
+        [0, 1, 2],
+        [1, 0, 1],
+        [2, 1, 0],
+      ],
+    },
+    { pick: 'auto', allowedSet: null },
+    [
+      { value: 'deny', effect: 'deny' },
+      { value: 'ask', effect: 'need-decision' },
+      { value: 'auto', effect: 'allow' },
+    ],
+  ]
+
+  it('declares only the values no wider than the ceiling, and no second bound on the default', () => {
+    expect(offered('ask', 'ask')).toEqual([
+      read,
+      [
+        'tool.run',
+        ['deny', 'ask'],
+        {
+          strictOrder: ['deny', 'ask'],
+          distances: [
+            [0, 1],
+            [1, 0],
+          ],
+        },
+        { pick: 'ask', allowedSet: null },
+        [
+          { value: 'deny', effect: 'deny' },
+          { value: 'ask', effect: 'need-decision' },
+        ],
+      ],
+    ])
+    expect(offered('deny', 'deny')).toEqual([
+      read,
+      [
+        'tool.run',
+        ['deny'],
+        { strictOrder: ['deny'], distances: [[0]] },
+        { pick: 'deny', allowedSet: null },
+        [{ value: 'deny', effect: 'deny' }],
+      ],
     ])
   })
 
-  it('a ceiling of ask: a tenant picking auto gets ask, picking deny gets deny', () => {
-    expect(effectiveOf(material('ask', 'auto'))).toEqual('ask')
+  it('declares the release and delete gates of DRB with deny and ask only', () => {
+    const drb = release.manifest.entries.find(item => item.asset.name === 'DRB')
+    if (drb === undefined) throw new Error('DRB release missing')
+    const { asset, module, definition, gates } = drb
+    const derived = toolPermissionRelease({
+      name: 'DRB',
+      adoption: asset.adoption,
+      module,
+      definition,
+      gates,
+    })
+    expect(drb.governance).toEqual(derived)
+    expect(
+      derived.declaration.permissions.map(permission => [
+        permission.enforcementKey,
+        permission.values,
+        permission.defaultRule,
+      ]),
+    ).toEqual(
+      ['tool.release', 'tool.delete'].map(key => [
+        key,
+        [
+          { id: 'deny', title: '不允许', description: 'agent 不能用。', permitsOperation: false },
+          { id: 'ask', title: '询问', description: '每次先问你。', permitsOperation: true },
+        ],
+        { pick: 'ask', allowedSet: null },
+      ]),
+    )
+  })
+
+  it('a ceiling of ask: a tenant picking ask or nothing gets ask, picking deny gets deny', () => {
+    expect(effectiveOf(material('ask', 'ask'))).toEqual('ask')
     expect(effectiveOf(material('ask', null))).toEqual('ask')
     expect(evaluatePermission(material('ask', 'deny'))).toMatchObject({
       kind: 'denied',
@@ -135,19 +210,21 @@ describe('the ceiling of a gate bounds what every layer picks (C)', () => {
     })
   })
 
-  it('a ceiling of deny: whatever a tenant picks is deny', () => {
-    for (const pick of ['auto', 'ask', null])
-      expect(effectiveOf(material('deny', pick))).toEqual('deny')
+  it('a ceiling of deny: a tenant picking nothing gets deny, picking deny denies', () => {
+    expect([material('deny', null), material('deny', 'deny')].map(effectiveOf)).toEqual([
+      'deny',
+      'denied',
+    ])
   })
 
-  it('refuses a tenant writing auto under a ceiling of ask, and writes ask or deny', () => {
+  it('refuses a tenant writing auto under a ceiling of ask as no value of it, and writes ask or deny', () => {
     const judge = (pick: string) =>
       judgePermissionAssignment({
         layer: 'tenant',
         rule: { pick, allowedSet: null },
         current: material('ask', null),
       })
-    expect(judge('auto')).toEqual({ kind: 'denied', reason: 'outside-bound' })
+    expect(judge('auto')).toEqual({ kind: 'invalid-input', reason: 'rule' })
     expect(judge('ask')).toEqual({ kind: 'valid', basis: 'current-bounds' })
     expect(judge('deny')).toEqual({ kind: 'valid', basis: 'restrictive' })
   })
