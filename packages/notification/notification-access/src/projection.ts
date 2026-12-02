@@ -124,7 +124,7 @@ export function viewOf(view: NotificationView): NotificationViewBody {
 /** Who made a subscription, as a schedule's author is shown: an agent by its session. */
 function creatorOf(creator: Subscription['creator']): NotificationSubscriptionBody['creator'] {
   return creator.kind === 'agent'
-    ? { kind: 'agent', session: creator.originatingSessionRef }
+    ? { kind: 'agent', session: creator.originatingSessionRef, call: creator.originatingCallRef }
     : { kind: creator.kind }
 }
 

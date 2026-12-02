@@ -53,6 +53,7 @@ const READS = [
   'read-notification',
   'query-send',
   'list-subscriptions',
+  'list-tenant-subscriptions',
   'read-beat',
   'read-strategy',
   'list-destinations',
@@ -75,7 +76,7 @@ const COMMITS = [
 ]
 
 describe('notification/v2', () => {
-  it('is notification major 2 with ten reads, twelve commits and one observation', () => {
+  it('is notification major 2 with eleven reads, twelve commits and one observation', () => {
     expect([notificationProtocol.name, notificationProtocol.major]).toEqual(['notification', 2])
     expect(Object.keys(operations).sort()).toEqual([...READS, ...COMMITS].sort())
     expect(Object.keys(observations)).toEqual(['observe-changes'])
@@ -293,7 +294,27 @@ describe('the inbox', () => {
       entries: [summary],
       next: null,
     })
-    expect(revisionOf(notificationProtocol)).toBe(6)
+  })
+
+  it("lists every recipient's subscriptions of the tenant from revision 7, an agent's creator with its call", () => {
+    const listed = operations['list-tenant-subscriptions']
+    expect(listed.since).toBe(7)
+    expectRoundTrip(listed.body, { tenant })
+    expect(readSample(listed.body, { tenant, recipient: person }).ok).toBe(false)
+    const byAgent = {
+      ...subscription,
+      creator: { kind: 'agent', session: 'session-1', call: 'call-1' },
+    }
+    const byOwner = { ...subscription, recipient: person, creator: { kind: 'human' } }
+    expectRoundTrip(listed.outcomes.succeeded, { subscriptions: [byAgent, byOwner] })
+    expectRoundTrip(listed.outcomes.succeeded, { subscriptions: [subscription] })
+    const read = readSample(listed.outcomes.succeeded, { subscriptions: [byAgent] })
+    if (!read.ok) throw new Error('the subscription does not read')
+    const older = operations['list-subscriptions'].outcomes.succeeded.write(read.value, limits, 6)
+    expect(older.ok && JSON.parse(writeJsonText(older.value))).toEqual({
+      subscriptions: [subscription],
+    })
+    expect(revisionOf(notificationProtocol)).toBe(7)
   })
 
   it('answers what became of a send', () => {

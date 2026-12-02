@@ -270,6 +270,19 @@
   padding-inline-start: var(--omne-space-block);
 }
 
+.notification-subscriptions-group {
+  display: grid;
+  gap: var(--omne-space-inline);
+  min-width: 0;
+}
+
+.notification-subscriptions-group-title {
+  margin: 0;
+  color: var(--omne-ink-muted);
+  font-size: var(--omne-text-caption);
+  font-weight: var(--omne-weight-strong);
+}
+
 .notification-subscriptions-type,
 .notification-subscriptions-subject,
 .notification-subscriptions-mine,

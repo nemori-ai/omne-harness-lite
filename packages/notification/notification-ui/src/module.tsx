@@ -3,7 +3,7 @@ import {
   type NotificationProtocol,
 } from '@omne-harness/notification-protocol'
 import type { ClientOf } from '@omne-harness/sdk/core'
-import { needPoint, needProtocol, type ServiceKey } from '@omne-harness/shell-contract'
+import { needPoint, needProtocol, type Reader, type ServiceKey } from '@omne-harness/shell-contract'
 import { defineUiModule, type ShellService } from '@omne-harness/shell-contract/cordis'
 import { InboxHub } from './model/inbox-hub.ts'
 import {
@@ -40,7 +40,12 @@ function sectionsOf(shell: ShellService) {
   )
 }
 
-function contribute(shell: ShellService, hub: InboxHub, options: NotificationUiOptions): void {
+function contribute(
+  shell: ShellService,
+  hub: InboxHub,
+  options: NotificationUiOptions,
+  titles: Reader<SessionTitles> | undefined,
+): void {
   const targets = options.targets ?? {}
   shell.contribute('pages', {
     id: PAGE_ID,
@@ -59,6 +64,7 @@ function contribute(shell: ShellService, hub: InboxHub, options: NotificationUiO
           picker={(source, picked, none) =>
             notificationObjectPicker.draw(shell, source, picked, none)
           }
+          titles={titles}
           locate={locator => {
             const target = Object.hasOwn(targets, locator.kind)
               ? targets[locator.kind]?.(locator.ref)
@@ -119,7 +125,7 @@ export function createNotificationUiModule(options: NotificationUiOptions = {}) 
           />
         ),
       )
-      contribute(shell, hub, options)
+      contribute(shell, hub, options, sessionTitles)
       const stopArrivals = watchStrongArrivals({
         hub,
         scope: shell.scope,

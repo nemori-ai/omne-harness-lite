@@ -40,6 +40,7 @@ import {
 import { AGENT_POSTS_SOURCE } from '../model/sessions.ts'
 import { ConditionForm } from './condition-form.tsx'
 import { Landed } from './landed.tsx'
+import { useSessionTitle } from './post-row.tsx'
 import { blockReadOf, type PaneProps } from './pane.ts'
 
 const LEVEL_WORDS: Readonly<Record<Level, string>> = { off: '不收', weak: '弱', strong: '强' }
@@ -260,6 +261,48 @@ const creatorName = (props: PaneProps, creator: Subscription['creator']): ReactN
     </>
   )
 
+type Creator = Subscription['creator']
+
+/** What one subscription is: its type, scope, level, term, who made it when that was not the person, and its note. */
+function SubscriptionFacts({
+  props,
+  item,
+  catalogue,
+  creator,
+}: Readonly<{
+  props: PaneProps
+  item: Subscription
+  catalogue: Catalogue
+  creator: (creator: Creator) => ReactNode
+}>): JSX.Element {
+  const { named, attributes } = namesOf(catalogue, item)
+  return (
+    <div className="notification-subscriptions-facts">
+      <span className="notification-subscriptions-name">{named}</span>
+      <span className="notification-subscriptions-quiet">
+        {item.scope.kind === 'all' && !filtered(item.filter) ? null : (
+          <>
+            {keyName(props, item, attributes)}
+            {' · '}
+          </>
+        )}
+        {MINE_LEVEL[item.level]}
+        {termText(item.term)}
+        {creator(item.creator)}
+        {item.note === null ? null : ` · ${item.note}`}
+      </span>
+      {item.expired ? <StateWord state="expired" /> : null}
+    </div>
+  )
+}
+
+function namesOf(catalogue: Catalogue, item: Subscription) {
+  const source = catalogue.sources.find(known => known.name === item.source)
+  const type = source?.types.find(known => known.name === item.type)
+  const named = `${source?.label ?? item.source} · ${type?.label ?? item.type}`
+  return { named, attributes: type?.attributes ?? [] }
+}
+
 function MineRow({
   props,
   item,
@@ -272,30 +315,17 @@ function MineRow({
   /** Whether the same subscription has a row in the catalogue above, which then says what became of a write. */
   above: boolean
 }>): JSX.Element {
-  const source = catalogue.sources.find(known => known.name === item.source)
-  const type = source?.types.find(known => known.name === item.type)
-  const named = `${source?.label ?? item.source} · ${type?.label ?? item.type}`
-  const attributes = type?.attributes ?? []
+  const { named, attributes } = namesOf(catalogue, item)
   const landing = landingOf(item)
   return (
     <li className="notification-subscriptions-mine" {...notificationPreferencesMine.props}>
       <div className="notification-subscriptions-entry">
-        <div className="notification-subscriptions-facts">
-          <span className="notification-subscriptions-name">{named}</span>
-          <span className="notification-subscriptions-quiet">
-            {item.scope.kind === 'all' && !filtered(item.filter) ? null : (
-              <>
-                {keyName(props, item, attributes)}
-                {' · '}
-              </>
-            )}
-            {MINE_LEVEL[item.level]}
-            {termText(item.term)}
-            {creatorName(props, item.creator)}
-            {item.note === null ? null : ` · ${item.note}`}
-          </span>
-          {item.expired ? <StateWord state="expired" /> : null}
-        </div>
+        <SubscriptionFacts
+          props={props}
+          item={item}
+          catalogue={catalogue}
+          creator={made => creatorName(props, made)}
+        />
         <Remove
           label={`删掉${named}：${keyText(item, attributes)}`}
           onConfirm={() => props.driver.write({ kind: 'unsubscribe', ...keyOf(item) })}
@@ -303,6 +333,66 @@ function MineRow({
       </div>
       {above ? null : <Landed held={attachmentOf(props.state, landing)} />}
     </li>
+  )
+}
+
+/** An agent makes its subscriptions in its own session, which already heads the group. */
+const agentCreatorName = (creator: Creator): ReactNode =>
+  creator.kind === 'agent' ? ' · agent 建的' : creator.kind === 'system' ? ' · 系统订的' : null
+
+function AgentGroup({
+  props,
+  session,
+  items,
+  catalogue,
+}: Readonly<{
+  props: PaneProps
+  session: string
+  items: readonly Subscription[]
+  catalogue: Catalogue
+}>): JSX.Element {
+  const title = useSessionTitle(props.titles, props.tenant, session)
+  return (
+    <div className="notification-subscriptions-group">
+      <h4 className="notification-subscriptions-group-title">{title ?? '一个会话'}</h4>
+      <ul className="notification-subscriptions-list">
+        {items.map(item => (
+          <li key={landingOf(item)} className="notification-subscriptions-mine">
+            <SubscriptionFacts
+              props={props}
+              item={item}
+              catalogue={catalogue}
+              creator={agentCreatorName}
+            />
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+/** The subscriptions of the tenant's agents, by the session each agent is in. Only seen here, never changed. */
+function AgentSubscriptions({
+  props,
+  catalogue,
+}: Readonly<{ props: PaneProps; catalogue: Catalogue }>): JSX.Element | null {
+  const sessions = new Map<string, Subscription[]>()
+  for (const item of catalogue.agents)
+    if (item.recipient.kind === 'agent')
+      sessions.set(item.recipient.ref, [...(sessions.get(item.recipient.ref) ?? []), item])
+  if (sessions.size === 0) return null
+  return (
+    <Section id="notification-subscriptions-agents" title="agent 的订阅">
+      {[...sessions].map(([session, items]) => (
+        <AgentGroup
+          key={session}
+          props={props}
+          session={session}
+          items={items}
+          catalogue={catalogue}
+        />
+      ))}
+    </Section>
   )
 }
 
@@ -346,6 +436,7 @@ function Subscriptions({
           </ul>
         </Section>
       )}
+      <AgentSubscriptions props={props} catalogue={catalogue} />
     </div>
   )
 }

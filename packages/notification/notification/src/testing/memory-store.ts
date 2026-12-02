@@ -422,6 +422,7 @@ export function createMemoryStore(): MemoryStore {
       read(tenant, facts => facts.subscriptions.get(subscriptionKey(key)) ?? null),
     subscriptions: async (tenant, recipient) =>
       read(tenant, facts => memoryTxn(facts).subscriptionsOf(recipient)),
+    tenantSubscriptions: async tenant => read(tenant, facts => [...facts.subscriptions.values()]),
     beat: async (tenant, recipient) => read(tenant, facts => beatOf(facts, recipient)),
     strategy: async (tenant, recipient) => read(tenant, facts => strategyOf(facts, recipient)),
     focus: async (tenant, recipient) =>

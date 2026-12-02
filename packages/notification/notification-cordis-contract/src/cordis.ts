@@ -81,6 +81,7 @@ export abstract class NotificationSubscriptionsService
   abstract readonly set: NotificationSubscriptions['set']
   abstract readonly remove: NotificationSubscriptions['remove']
   abstract readonly list: NotificationSubscriptions['list']
+  abstract readonly listTenant: NotificationSubscriptions['listTenant']
   abstract readonly beat: NotificationSubscriptions['beat']
   abstract readonly setBeat: NotificationSubscriptions['setBeat']
   abstract readonly strategy: NotificationSubscriptions['strategy']

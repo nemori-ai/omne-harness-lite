@@ -15,6 +15,8 @@ import {
 import { useState, type JSX, type ReactNode } from 'react'
 import type { InboxDriver } from '../model/inbox-driver.ts'
 import type { InboxHub } from '../model/inbox-hub.ts'
+import type { SessionTitles } from '../model/sessions.ts'
+import type { Reader } from '@omne-harness/shell-contract'
 import {
   keyOf,
   labelOf,
@@ -50,6 +52,8 @@ export type InboxPageProps = Readonly<{
   row?: RowDrawer
   /** What draws a source's picker of one object; a source with none can only be subscribed to as a whole. */
   picker?: ObjectPicker
+  /** Where the titles of the tenant's sessions are read, to name the session of an agent's subscriptions. */
+  titles?: Reader<SessionTitles> | undefined
   /** Where the locator of a thing still open leads; without it the locator is written as text. */
   locate?: Locate
 }>
@@ -78,6 +82,7 @@ export function InboxPage(props: InboxPageProps): JSX.Element {
       focus={props.focus}
       row={props.row ?? OWN_ROW}
       picker={props.picker ?? NO_PICKER}
+      titles={props.titles}
       locate={props.locate ?? NOWHERE}
     />
   )
@@ -91,6 +96,7 @@ type InboxProps = Readonly<{
   focus: string | undefined
   row: RowDrawer
   picker: ObjectPicker
+  titles: Reader<SessionTitles> | undefined
   locate: Locate
 }>
 
@@ -130,6 +136,7 @@ function Inbox(props: InboxProps): JSX.Element {
             tenant={tenant}
             tenantText={props.tenantText}
             picker={props.picker}
+            titles={props.titles}
           />
         ) : (
           <>

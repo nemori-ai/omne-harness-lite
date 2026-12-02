@@ -13,6 +13,7 @@ import {
   type ReleaseTree,
 } from '../../support/release-tree.ts'
 import { answerCard, pendingCard, setGate } from '../authorization/release-flow-support.ts'
+import { savedLoginProof, savedTenant } from '../../r9/support.ts'
 
 const NOTIFICATIONS = { kind: 'asset', category: 'tool', name: 'Notifications' } as const
 const NOTE = '它写完就告诉我'
@@ -95,9 +96,25 @@ async function subscriptionsOf(tree: ReleaseTree, session: string) {
   return tree.scope.get(notificationSubscriptionsKey)?.list(asAgent, own)
 }
 
+/** Every recipient's subscriptions of the tenant, as the owner reads them over notification/v2. */
+async function tenantSubscriptions(tree: ReleaseTree): Promise<unknown> {
+  const url = `http://127.0.0.1:${String(tree.port)}/api/notification/v2/list-tenant-subscriptions`
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      authorization: `Bearer ${savedLoginProof(tree.home)}`,
+      'omne-message-id': 'm-tenant-subscriptions',
+      'omne-contract-revision': '7',
+    },
+    body: JSON.stringify({ tenant: savedTenant(tree.home) }),
+  })
+  return { status: response.status, ...((await response.json()) as object) }
+}
+
 describe('notifications scene 3: the owner asks before an agent subscribes', () => {
   it(
-    'the card lists the subscription; an event before the release wakes nobody, one after it brings the event and the note; the subscription records the agent and its session as its creator',
+    'the card lists the subscription; an event before the release wakes nobody, one after it brings the event and the note; the subscription records the agent and its session as its creator, and the owner sees it',
     { tags: ['slow'], timeout: 480_000 },
     async () => {
       const options = {
@@ -171,6 +188,30 @@ describe('notifications scene 3: the owner asks before an agent subscribes', () 
               expired: false,
             },
           ],
+        })
+        const stored = await subscriptionsOf(tree, watcher)
+        const callRef =
+          stored?.kind === 'done' && stored.value[0]?.creator.kind === 'agent'
+            ? stored.value[0].creator.originatingCallRef
+            : null
+        expect(await tenantSubscriptions(tree)).toEqual({
+          status: 200,
+          outcome: 'succeeded',
+          body: {
+            subscriptions: [
+              {
+                recipient: { kind: 'agent', ref: watcher },
+                source: 'agent.posts',
+                type: 'routine',
+                scope: { kind: 'subject', equals: writer },
+                level: 'strong',
+                note: NOTE,
+                term: { kind: 'standing' },
+                creator: { kind: 'agent', session: watcher, call: callRef },
+                expired: false,
+              },
+            ],
+          },
         })
       })
       expect(exitCode).toBe(0)
