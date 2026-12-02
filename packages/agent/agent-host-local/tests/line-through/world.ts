@@ -3,7 +3,6 @@ import { mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Context, Service, type Fiber } from '@deepseek-ai/cordis'
-import { agentEvaluator } from '@omne-harness/agent'
 import {
   createManualAgentClock,
   createScriptedAccessCheck,
@@ -22,6 +21,7 @@ import {
   decodeAgentExecutionId,
   type AgentExecutionId,
   type AgentJournal,
+  type AgentLoopJournal,
   type AgentReceivedProvider,
   type DurableEvidence,
   type RuntimeConditions,
@@ -50,6 +50,7 @@ import {
   agentInstancesPlugin,
   agentJournalEntriesKey,
   agentJournalKey,
+  agentLoopJournalKey,
   agentMaterialsKey,
   agentModelReceptionTargetsKey,
   agentReceivedCommitsKey,
@@ -81,7 +82,7 @@ import {
   ModelRequestPreparationService,
   ModelRuntimeService,
 } from '@omne-harness/model-cordis-contract/cordis'
-import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
+import { succeed, type Outcome } from '@omne-harness/operation-result'
 import {
   createDefaultCompactionPolicy,
   createDefaultRepresentationPolicy,
@@ -94,7 +95,10 @@ import {
   type SourceRead,
 } from '@omne-harness/request-context-contract'
 import {
+  countingBasis,
   createAssemblyFixture,
+  createScriptedInputMeter,
+  fixtureBudget,
   createMemoryAdoptedSource,
   createMemoryReadEligibility,
   createTestingPrincipalBinding,
@@ -117,6 +121,7 @@ import {
   createSessionJournalInterpretationPlugin,
   createSessionLogJournal,
   createSessionMessageHandoffPlugin,
+  createSessionRunCancelsPlugin,
   SessionLogAgentJournalProvider,
   type JournalPublicationReport,
 } from '@omne-harness/session-adapters/cordis'
@@ -203,6 +208,7 @@ import {
   type AgentModelReceiver,
 } from '../../src/index.ts'
 import { agentHostPlugin, type AgentHostConfig } from '../../src/cordis.ts'
+import { defaultLoops } from './official-script.ts'
 
 const COMBINATION = 'c1'
 export const SESSION = 'cp3-session'
@@ -446,13 +452,15 @@ export type LineWorldOptions = Readonly<{
   wrapProvider?: <T extends object>(provider: T) => T
   wrapModels?: (models: ModelRuntime<unknown>) => ModelRuntime<unknown>
   wrapModelReceiver?: (receiver: AgentModelReceiver<unknown>) => AgentModelReceiver<unknown>
-  // 'routed': the receivers find their targets and write their results through the Cordis-routed journal, as agent-host does in production.
-  reception?: 'routed'
   journalReport?: (report: JournalPublicationReport) => void
   // The loop ports beside the Session's loop journal; without them no session chooses a loop.
-  loops?: Omit<ReturnType<typeof unchosenLoops<unknown>>, 'journal'>
+  loops?: Omit<ReturnType<typeof unchosenLoops<unknown>>, 'journal' | 'runs'>
   /** The assembly starts its business rows with these tenants deployed, as a process start does. */
   deployedTenants?: readonly TenantId[]
+  /** The compaction service; without it a scripted provider answers unavailable. */
+  compaction?: object
+  /** How many input tokens a request measures; without it every request measures one. */
+  measure?: (input: unknown) => number
 }>
 
 async function replyWithText(admission: ModelAdmission): Promise<unknown> {
@@ -681,6 +689,11 @@ export async function openLineWorld(options: LineWorldOptions = {}) {
     if (found === undefined) throw new Error('agentJournal is not provided')
     return found as AgentJournal<unknown>
   }
+  const loopJournal = (): AgentLoopJournal<unknown> => {
+    const found = ctx.get(agentLoopJournalKey)
+    if (found === undefined) throw new Error('agentLoopJournal is not provided')
+    return found
+  }
   const sessionLog = createSessionLogJournal<unknown>({
     storage,
     tenantDomainLookup: lookup,
@@ -700,7 +713,7 @@ export async function openLineWorld(options: LineWorldOptions = {}) {
       throw new Error('the routed Agent journal services are not provided')
     return { journal, entries, materials, received } as AgentReceivedProvider<unknown, ContentBlock>
   }
-  const receivedProvider = options.reception === 'routed' ? routedProvider() : sessionLog
+  const receivedProvider = routedProvider()
 
   const probeView = createSessionLogJournal<unknown>({
     storage: seeing,
@@ -721,15 +734,15 @@ export async function openLineWorld(options: LineWorldOptions = {}) {
       summary: 'Works on what the person asks for.',
       name: 'assistant',
     } as never,
-    evaluator: agentEvaluator,
     extensions: [],
   })
   const clock = createManualAgentClock('2026-01-01T00:00:00Z')
   const handoff = createScriptedMessageHandoff<unknown>()
   const conditions = createTableConditions<unknown>()
   const selection = createScriptedModelSelection<unknown>()
-  const loops = options.loops ?? unchosenLoops<unknown>()
+  const loops = options.loops ?? defaultLoops()
   const admission = createScriptedActionAdmission<unknown>()
+  const cards = createScriptedDecisionCards<unknown>()
   const extensions = createScriptedExtensions<unknown>()
   const scriptedHandoff: readonly (readonly [unknown, object, string])[] =
     options.handoff === 'external' ? [] : [[MessageHandoffService, handoff.port, 'MessageHandoff']]
@@ -744,7 +757,7 @@ export async function openLineWorld(options: LineWorldOptions = {}) {
     [LoopDefinitionsService, loops.definitions, 'LoopDefinitions'],
     [LoopProgramsService, loops.programs, 'LoopPrograms'],
     [ExtensionImplementationsService, extensions.port, 'Extensions'],
-    [DecisionCardsService, createScriptedDecisionCards<unknown>().port, 'DecisionCards'],
+    [DecisionCardsService, cards.port, 'DecisionCards'],
     [ActionAdmissionService, admission.port, 'ActionAdmission'],
     [RegisteredReadsService, createScriptedReads<unknown>().port, 'Reads'],
   ] as const)
@@ -754,9 +767,24 @@ export async function openLineWorld(options: LineWorldOptions = {}) {
     serviceOf(ToolRuntimeService as unknown as AbstractService, tools.port, 'ToolRuntime'),
   )
 
+  const { measure } = options
   const fixture = createAssemblyFixture({
     tenant: TENANT,
     rows: EARLIER.map((text, index) => historyRow(index, text)),
+    ...(measure === undefined
+      ? {}
+      : {
+          preparation: {
+            // The checks name the supplier this world puts on the profile, as a real meter does.
+            meter: createScriptedInputMeter(countingBasis, input => {
+              const budget = fixtureBudget(String(measure(input)))
+              const supplier = testAdoption('cp3-supplier')
+              return {
+                ok: { ...budget, checks: budget.checks.map(check => ({ ...check, supplier })) },
+              }
+            }),
+          },
+        }),
     policies: {
       compaction: createDefaultCompactionPolicy({
         config: {},
@@ -980,50 +1008,18 @@ export async function openLineWorld(options: LineWorldOptions = {}) {
     {
       provider: options.wrapProvider?.(receivedProvider) ?? receivedProvider,
       access: access.port,
-      targets:
-        options.reception === 'routed'
-          ? {
-              forExecution(input) {
-                const targets = ctx.get(agentModelReceptionTargetsKey)
-                if (targets === undefined)
-                  throw new Error('agentModelReceptionTargets is not provided')
-                return targets.forExecution(input)
-              },
-              resolve(input) {
-                const targets = ctx.get(agentModelReceptionTargetsKey)
-                if (targets === undefined)
-                  throw new Error('agentModelReceptionTargets is not provided')
-                return targets.resolve(input)
-              },
-            }
-          : {
-              async forExecution(input) {
-                const loaded = await probeLog.load({ ...input.access, execution: input.execution })
-                if ('failure' in loaded) return loaded
-                const instance = loaded.ok.executionAttachment?.instance
-                return succeed(
-                  loaded.ok.effects.flatMap(effect =>
-                    effect.pending.kind === 'model' && instance !== undefined
-                      ? [{ execution: input.execution, instance, pending: effect.pending }]
-                      : [],
-                  ),
-                )
-              },
-              async resolve(input) {
-                const execution = await runExecution()
-                if (execution !== null) {
-                  const loaded = await probeLog.load({ ...input.access, execution })
-                  if ('failure' in loaded) return loaded
-                  const pending = loaded.ok.effects
-                    .map(effect => effect.pending)
-                    .find(item => item.kind === 'model' && item.reference === input.reference)
-                  const instance = loaded.ok.executionAttachment?.instance
-                  if (pending !== undefined && pending.kind === 'model' && instance !== undefined)
-                    return succeed({ execution, instance, pending })
-                }
-                return fail({ kind: 'denied', action: 'resolve' })
-              },
-            },
+      targets: {
+        forExecution(input) {
+          const targets = ctx.get(agentModelReceptionTargetsKey)
+          if (targets === undefined) throw new Error('agentModelReceptionTargets is not provided')
+          return targets.forExecution(input)
+        },
+        resolve(input) {
+          const targets = ctx.get(agentModelReceptionTargetsKey)
+          if (targets === undefined) throw new Error('agentModelReceptionTargets is not provided')
+          return targets.resolve(input)
+        },
+      },
       models: scripted.provider.runtime.calls,
       capacity: () => ({
         records: options.receiverRecords ?? 10000,
@@ -1070,11 +1066,10 @@ export async function openLineWorld(options: LineWorldOptions = {}) {
   await mount(
     serviceOf(ModelRuntimeService, options.wrapModels?.(models) ?? models, 'ModelRuntime'),
   )
-  // These lines never reach the compaction budget; a scripted provider answers unavailable.
   await mount(
     serviceOf(
       ContextCompactionService as unknown as AbstractService,
-      UNSCRIPTED_COMPACTION,
+      options.compaction ?? UNSCRIPTED_COMPACTION,
       'Compaction',
     ),
   )
@@ -1090,6 +1085,7 @@ export async function openLineWorld(options: LineWorldOptions = {}) {
       coordinator: input => workPrincipals.forSession({ actor: 'coordinator', ...input }),
     }),
   )
+  await mount(createSessionRunCancelsPlugin())
   const extra =
     typeof options.plugins === 'function'
       ? options.plugins({
@@ -1164,6 +1160,8 @@ export async function openLineWorld(options: LineWorldOptions = {}) {
     receivedProvider,
     access,
     admission: admission.admit,
+    handoff,
+    cards,
     extensions: extensions.resolve,
     tools,
     scripted,
@@ -1177,6 +1175,7 @@ export async function openLineWorld(options: LineWorldOptions = {}) {
     intake,
     bindings,
     journal,
+    loopJournal,
     fresh: () =>
       createSessionLogJournal<unknown>({
         storage,
@@ -1184,6 +1183,13 @@ export async function openLineWorld(options: LineWorldOptions = {}) {
         sessionAccessCheck: sessionChecks as never,
         combination,
       }).forSession({ tenant: TENANT, session: sessionId(SESSION) as SessionId }).journal,
+    freshLoop: () =>
+      createSessionLogJournal<unknown>({
+        storage,
+        tenantDomainLookup: lookup,
+        sessionAccessCheck: sessionChecks as never,
+        combination,
+      }).forSession({ tenant: TENANT, session: sessionId(SESSION) as SessionId }).loopJournal,
     freshEntries: () =>
       createSessionLogJournal<unknown>({
         storage,

@@ -8,7 +8,8 @@ import {
   type LoopData,
   type LoopEffectTarget,
 } from '@omne-harness/agent-contract'
-import { AGENT_OWNER } from '../loop/identities.ts'
+import type { Outcome } from '@omne-harness/operation-result'
+import { AGENT_OWNER } from '../identities.ts'
 import { requestOf } from './script.ts'
 
 // A program's call to the outside as Agent asks it, read from the recorded request: the engine asks admission with it, the qualification checks it.
@@ -17,9 +18,16 @@ export type LoopToolCall = Readonly<{ original: ActionToolCall; effectiveArgumen
 
 type JsonTree = ActionToolCall['arguments']
 
-export function loopAction(call: number): ActionId {
-  const action = decodeActionId(`loop-call-${call}`)
-  if (!('ok' in action)) throw new TypeError(`loop-call-${call} is not an action id`)
+export function minted<T>(outcome: Outcome<T, unknown>, text: string): T {
+  if ('failure' in outcome) throw new TypeError(`the loop engine minted ${text}, which was refused`)
+  return outcome.ok
+}
+
+/** The action of a loop call; each attempt after the first, sent again once the Model took no call, has its own. */
+export function loopAction(call: number, attempt = 0): ActionId {
+  const text = attempt === 0 ? `loop-call-${call}` : `loop-call-${call}-a${attempt}`
+  const action = decodeActionId(text)
+  if (!('ok' in action)) throw new TypeError(`${text} is not an action id`)
   return action.ok
 }
 

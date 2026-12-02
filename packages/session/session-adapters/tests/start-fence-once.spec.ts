@@ -35,7 +35,7 @@ it('the memory journal refuses a second start fence of one Tool operation', asyn
 it('the stored journal refuses a second start fence of one Tool operation', async () => {
   const s = await sqlScene('fence-once')
   try {
-    const opened = ok(await s.view.journal.open(s.openInput))
+    const opened = ok(await s.view.loopJournal.openLoop(s.openInput))
     const given = { view: s.view, access: s.access, execution: s.execution, opened }
     expect(await secondFence(given as never)).toMatchObject({ failure: { kind: 'conflict' } })
   } finally {

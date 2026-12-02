@@ -9,6 +9,7 @@ import {
   submitInput,
 } from './fixtures/common-journal.ts'
 import { take, cancel, start, freeze, accept, end, handed } from './fixtures/progression.ts'
+import { askedOf, commitOf, nextCall, read } from './fixtures/loop-writes.ts'
 
 it('interprets an old taken before selecting a successor and never admits the same input twice', async () => {
   const s = await scene('old-taken')
@@ -55,23 +56,14 @@ it('hands the original untaken input to a successor with a second actual admissi
   )
   expect(ok(await s.backend.transactions.readWork(s.access)).pending).toEqual([])
   const root = s.view.controls.root()
-  expect(
-    await s.view.journal.commit({
-      ...s.access,
-      execution: s.execution,
-      operation: operation('stale-old'),
-      authority: s.opened.authority,
-      expected: s.opened.receipt.revision,
-      checkpoint: s.checkpoint,
-      state: { kind: 'advancing' },
-      events: [],
-      effects: [],
-      caller: { kind: 'none' },
-      replyAdmission: null,
-      handoff: null,
-      finish: null,
-    }),
-  ).toMatchObject({ failure: { kind: 'stale-advance' } })
+  const stale = await commitOf(s, 'stale-old', {
+    append: [askedOf(nextCall(await read(s)), 'stale-old')],
+    authority: s.opened.authority,
+    expected: s.opened.receipt.revision,
+  })
+  expect(await s.view.loopJournal.appendLoop(stale)).toMatchObject({
+    failure: { kind: 'stale-advance' },
+  })
   expect(s.view.controls.root()).toBe(root)
 })
 it('an inactive freeze excludes historical taken from the final release set', async () => {
@@ -144,7 +136,8 @@ it('a normally ended execution can be cancelled before interpretation without ch
       operation: operationId('taken'),
     }),
   )
-  expect(ok(await end(s)).kind).toBe('ended')
+  ok(await end(s))
+  expect((await read(s)).state.kind).toBe('ended')
   ok(await cancel(s))
   await accept(s, 'input-2')
   const next = ok(await start(s))
@@ -197,7 +190,8 @@ for (const final of ['cancel', 'finish', 'archive', 'ended'] as const)
     })
     ok(await handed(s))
     await take(s)
-    expect(ok(await end(s)).kind).toBe('ended')
+    ok(await end(s))
+    expect((await read(s)).state.kind).toBe('ended')
     ok(await freeze(s))
     const state = ok(await s.backend.transactions.readWork(s.access))
     if (state.run.kind !== 'active') throw new Error('active expected')

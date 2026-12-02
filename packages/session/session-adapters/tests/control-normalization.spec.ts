@@ -10,26 +10,8 @@ import {
 } from './fixtures/common-journal.ts'
 
 it('accepted alone cannot reconcile cancellation and the original independent stages remain distinct', async () => {
-  const { backend, view, access, execution, opened, checkpoint } = await scene('cancel-stages')
-  const loaded = ok(await view.journal.load({ ...access, execution })),
-    page = ok(await view.journal.inputs({ ...access, execution, watermark: loaded.inputWatermark }))
-  ok(
-    await view.journal.commit({
-      ...access,
-      execution,
-      operation: operation('take'),
-      authority: opened.authority,
-      expected: loaded.revision,
-      checkpoint: { ...checkpoint, inputBatch: page.batch },
-      state: { kind: 'advancing' },
-      events: [{ kind: 'input-taken', batch: page.batch }],
-      effects: [],
-      caller: { kind: 'none' },
-      replyAdmission: null,
-      handoff: null,
-      finish: null,
-    }),
-  )
+  const { backend, view, access, execution } = await scene('cancel-stages')
+  await takeLoop({ access, execution, view }, 'take')
   ok(
     await backend.controls.interpret({
       ...access,
@@ -104,7 +86,7 @@ it('accepted alone cannot reconcile cancellation and the original independent st
       item => item.operation === control,
     )?.state,
   ).toBe('reconciled')
-  const stored = ok(await view.journal.load({ ...access, execution })).controls[0]!
+  const stored = ok(await view.loopJournal.loadLoop({ ...access, execution })).controls[0]!
   expect(stored.stages['duty-released']).toBeUndefined()
   expect(stored.stages['physically-stopped']).toBeUndefined()
   expect(stored.stages['producer-confirmed']).toBeUndefined()
@@ -134,7 +116,8 @@ it('an unrelated independent Agent control is observed without inventing a Sessi
   expect(backend.controls.entriesOf(access.tenant, access.session)).toHaveLength(before)
   expect(ok(await backend.transactions.readWork(access)).controls).toEqual([])
 })
-import { keptToolCall, toolCall } from './fixtures/tool-call.ts'
+import { toolCall } from './fixtures/tool-call.ts'
+import { append, feed, handOver, issue, sentAction, takeLoop } from './fixtures/loop-writes.ts'
 import { cancel } from './fixtures/progression.ts'
 import type { PendingCall } from '@omne-harness/agent-contract'
 
@@ -146,27 +129,7 @@ it('producer confirmation and physical stop cannot discharge the selected unasso
       return { ...pending, association: 'intent' } as PendingCall
     }),
     waits = calls.map(pending => ({ kind: 'producer' as const, pending }))
-  ok(
-    await s.view.journal.commit({
-      ...s.access,
-      execution: s.execution,
-      operation: operation('intents'),
-      authority: s.opened.authority,
-      expected: s.opened.receipt.revision,
-      checkpoint: { ...s.checkpoint, calls },
-      state: { kind: 'waiting', waits },
-      events: [{ kind: 'waiting', waits }],
-      effects: calls.map(pending => ({
-        pending,
-        action: pending.action,
-        authority: s.opened.authority,
-      })),
-      caller: { kind: 'none' },
-      replyAdmission: null,
-      handoff: null,
-      finish: null,
-    }),
-  )
+  await issue(s, 'intents', calls, { events: [{ kind: 'waiting', waits }] })
   ok(
     await s.backend.controls.interpret({
       ...s.access,
@@ -247,46 +210,12 @@ it('producer confirmation and physical stop cannot discharge the selected unasso
   expect(after.controls[0]).toMatchObject({ pendingUnassociatedWaiting: [], state: 'reconciled' })
   expect(after.waiting).toEqual([])
 })
-it('an original completed Tool slot clears direct stopping only after the corresponding K intent is propagated', async () => {
+it('a Tool call the record fed its result before the stop clears direct stopping only after the K intent is propagated', async () => {
   const s = await scene('already-completed-tool'),
-    tool = await keptToolCall(s),
-    slot = tool.background.slots[0]!,
-    batch = {
-      ...tool.batch,
-      slots: [
-        {
-          action: slot.action,
-          each: null,
-          candidateDigest: null,
-          handoff: null,
-          kind: 'result' as const,
-          result: tool.placeholder,
-          terminal: { kind: 'completed' as const },
-          custody: evidence('custody'),
-          completion: null,
-        },
-      ],
-    },
+    tool = toolCall(s.access.tenant),
     waits = [{ kind: 'producer' as const, pending: tool.pending }]
-  ok(
-    await s.view.journal.commit({
-      ...s.access,
-      execution: s.execution,
-      operation: operation('completed'),
-      authority: s.opened.authority,
-      expected: s.opened.receipt.revision,
-      checkpoint: { ...s.checkpoint, batch },
-      state: { kind: 'waiting', waits },
-      events: [{ kind: 'waiting', waits }],
-      effects: [
-        { action: tool.pending.action, pending: tool.pending, authority: s.opened.authority },
-      ],
-      caller: { kind: 'none' },
-      replyAdmission: null,
-      handoff: null,
-      finish: null,
-    }),
-  )
+  await issue(s, 'completed', [tool.pending], { events: [{ kind: 'waiting', waits }] })
+  ok(await feed(s, 'completed-result', tool.pending))
   ok(
     await s.backend.controls.interpret({
       ...s.access,
@@ -344,57 +273,89 @@ it('an original completed Tool slot clears direct stopping only after the corres
   })
 })
 
-import { decodeToolWaitId } from '@omne-harness/tool-contract/provider'
-for (const proof of ['no-response', 'placeholder', 'late'] as const)
-  it(`does not use a ${proof} Tool slot as pre-interrupt completion`, async () => {
-    const s = await scene(`tool-stop-${proof}`),
-      tool = await keptToolCall(s),
-      slot = tool.background.slots[0]!,
-      waits = [{ kind: 'producer' as const, pending: tool.pending }]
-    const completed = {
-      ...tool.batch,
-      slots: [
+it('an action of a batch whose slot the record filled with its result before the stop clears direct stopping', async () => {
+  const s = await scene('already-received-action'),
+    tool = toolCall(s.access.tenant)
+  const call = await sentAction(s, tool),
+    action = tool.pending.action
+  ok(
+    await append(s, 'received', {
+      append: [
+        { kind: 'agent-pass', call, point: 'after_action', action, chain: [] },
+        { kind: 'agent-passed', call, point: 'after_action', action, outcome: 'go', effect: null },
         {
-          action: slot.action,
-          each: null,
-          candidateDigest: null,
-          handoff: null,
-          kind: 'result' as const,
-          result: tool.placeholder,
-          terminal:
-            proof === 'no-response'
-              ? {
-                  kind: 'no-response' as const,
-                  wait: ok(decodeToolWaitId('wait')),
-                  reason: 'no response',
-                }
-              : { kind: 'completed' as const },
-          custody: evidence('custody'),
-          completion: null,
+          kind: 'slot',
+          call,
+          action,
+          slot: { kind: 'received', consumption: tool.pending.consumption },
         },
       ],
-    }
-    const batch =
-      proof === 'placeholder' ? tool.background : proof === 'late' ? tool.batch : completed
-    ok(
-      await s.view.journal.commit({
-        ...s.access,
-        execution: s.execution,
-        operation: operation('original'),
-        authority: s.opened.authority,
-        expected: s.opened.receipt.revision,
-        checkpoint: { ...s.checkpoint, batch },
-        state: { kind: 'waiting', waits },
-        events: [{ kind: 'waiting', waits }],
-        effects: [
-          { action: tool.pending.action, pending: tool.pending, authority: s.opened.authority },
-        ],
-        caller: { kind: 'none' },
-        replyAdmission: null,
-        handoff: null,
-        finish: null,
-      }),
-    )
+    }),
+  )
+  ok(
+    await s.backend.controls.interpret({
+      ...s.access,
+      execution: s.execution,
+      sequence: '1',
+      operation: operationId('waiting'),
+    }),
+  )
+  const control = operationId('stop'),
+    target = operation(deriveDriveOperation({ kind: 'control', execution: s.execution, control }))
+  ok(
+    await s.backend.transactions.commit({
+      access: s.access,
+      command: {
+        kind: 'control',
+        input: {
+          tenant: s.access.tenant,
+          session: s.access.session,
+          operation: control,
+          intent: { kind: 'stop-call', producer: { kind: 'tool', call: tool.pending.reference } },
+        },
+      },
+      guards: [],
+    }),
+  )
+  ok(
+    await s.view.journal.control({
+      ...s.access,
+      execution: s.execution,
+      operation: target,
+      command: { kind: 'interrupt-tool', call: tool.call, reason: evidence('stop') },
+    }),
+  )
+  ok(
+    await s.view.journal.recordControl({
+      ...s.access,
+      execution: s.execution,
+      operation: operation('intent'),
+      target,
+      stage: 'intent-established',
+      state: 'reached',
+      source: evidence('intent'),
+    }),
+  )
+  ok(
+    await s.backend.controls.reconcile({
+      ...s.access,
+      execution: s.execution,
+      operation: operationId('received-proof'),
+    }),
+  )
+  expect(ok(await s.backend.transactions.readWork(s.access)).controls[0]).toMatchObject({
+    state: 'reconciled',
+    pending: [],
+  })
+})
+
+for (const proof of ['placeholder', 'late'] as const)
+  it(`does not use a ${proof} Tool result as pre-interrupt completion`, async () => {
+    const s = await scene(`tool-stop-${proof}`),
+      tool = toolCall(s.access.tenant),
+      waits = [{ kind: 'producer' as const, pending: tool.pending }]
+    await issue(s, 'original', [tool.pending], { events: [{ kind: 'waiting', waits }] })
+    if (proof === 'placeholder') ok(await handOver(s, 'placeholder', tool.pending))
     ok(
       await s.backend.controls.interpret({
         ...s.access,
@@ -428,7 +389,7 @@ for (const proof of ['no-response', 'placeholder', 'late'] as const)
         command: { kind: 'interrupt-tool', call: tool.call, reason: evidence('stop') },
       }),
     )
-    const receipt = ok(
+    ok(
       await s.view.journal.recordControl({
         ...s.access,
         execution: s.execution,
@@ -439,24 +400,7 @@ for (const proof of ['no-response', 'placeholder', 'late'] as const)
         source: evidence('intent'),
       }),
     )
-    if (proof === 'late')
-      ok(
-        await s.view.journal.commit({
-          ...s.access,
-          execution: s.execution,
-          operation: operation('late-result'),
-          authority: s.opened.authority,
-          expected: receipt.revision,
-          checkpoint: { ...s.checkpoint, batch: completed },
-          state: { kind: 'advancing' },
-          events: [],
-          effects: [],
-          caller: { kind: 'none' },
-          replyAdmission: null,
-          handoff: null,
-          finish: null,
-        }),
-      )
+    if (proof === 'late') ok(await feed(s, 'late-result', tool.pending))
     ok(
       await s.backend.controls.reconcile({
         ...s.access,
@@ -471,25 +415,7 @@ it('reconciles each original same-call K independently and requires its own prop
   const s = await scene('two-original-controls'),
     tool = toolCall(s.access.tenant),
     waits = [{ kind: 'producer' as const, pending: tool.pending }]
-  ok(
-    await s.view.journal.commit({
-      ...s.access,
-      execution: s.execution,
-      operation: operation('pending'),
-      authority: s.opened.authority,
-      expected: s.opened.receipt.revision,
-      checkpoint: { ...s.checkpoint, batch: tool.batch },
-      state: { kind: 'waiting', waits },
-      events: [{ kind: 'waiting', waits }],
-      effects: [
-        { pending: tool.pending, action: tool.pending.action, authority: s.opened.authority },
-      ],
-      caller: { kind: 'none' },
-      replyAdmission: null,
-      handoff: null,
-      finish: null,
-    }),
-  )
+  await issue(s, 'pending', [tool.pending], { events: [{ kind: 'waiting', waits }] })
   ok(
     await s.backend.controls.interpret({
       ...s.access,
@@ -645,7 +571,7 @@ it('urgent interruption is propagated by the original submit without fabricating
     }),
   )
   expect(ok(await s.backend.transactions.readWork(s.access)).controls[0]?.state).toBe('reconciled')
-  expect(ok(await s.view.journal.load({ ...s.access, execution: s.execution })).controls).toEqual(
-    [],
-  )
+  expect(
+    ok(await s.view.loopJournal.loadLoop({ ...s.access, execution: s.execution })).controls,
+  ).toEqual([])
 })

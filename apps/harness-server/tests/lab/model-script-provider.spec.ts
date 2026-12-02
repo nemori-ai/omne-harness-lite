@@ -78,6 +78,15 @@ describe('a gateway whose script passes a request on', () => {
     for (const close of closing.splice(0)) await close()
   })
 
+  it('keeps trusting a gateway that is still open when one opened before it closes', async () => {
+    const first = await startModelGateway(request => scriptedAnswer(SCRIPT, request))
+    first.trustInProcess()
+    const second = await lab(() => null)
+    await first.close()
+    const answered = await fetch(second.url, { method: 'POST', body: chat('你好') })
+    expect(answered.status).toBe(200)
+  })
+
   it('tells each request how long it spent answering the ones before it, and nothing for the first', async () => {
     const told: (number | undefined)[] = []
     const gateway = await startModelGateway(request => {

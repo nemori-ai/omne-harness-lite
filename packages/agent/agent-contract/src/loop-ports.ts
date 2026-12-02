@@ -1,5 +1,5 @@
 import type { Reply } from './evaluation.ts'
-import type { Access, AgentExecutionId } from './identity.ts'
+import type { Access, AgentExecutionId, AgentOperationId, DurableEvidence } from './identity.ts'
 import type { LoopDefinition } from './loop-definition.ts'
 import type { LoopData } from './loop-record.ts'
 
@@ -12,6 +12,21 @@ export interface LoopSelection<P> {
 
 /** A loop definition by name: the exact version held now. */
 export type ResolvedLoop = Readonly<{ name: string; version: string; definition: LoopDefinition }>
+
+/** The owner of the Run took the request to cancel it, or the Run had already ended. */
+export type RunCancelAnswer = 'requested' | 'ended'
+
+/** Asks the owner of the Run an execution advances to cancel it: what a member's stop as cancelled is (Agent SPEC 293). */
+export interface RunCancels<P> {
+  request(
+    input: Access<P> &
+      Readonly<{
+        execution: AgentExecutionId
+        operation: AgentOperationId
+        reason: DurableEvidence
+      }>,
+  ): Reply<RunCancelAnswer>
+}
 
 export interface LoopDefinitions<P> {
   resolve(input: Access<P> & Readonly<{ name: string }>): Reply<ResolvedLoop>

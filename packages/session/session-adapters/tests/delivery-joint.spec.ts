@@ -8,6 +8,7 @@ import {
   submitInput,
   type SceneQualification,
 } from './fixtures/common-journal.ts'
+import { read, say, takeWrite } from './fixtures/loop-writes.ts'
 import { accept, take, type Scene } from './fixtures/progression.ts'
 import { rowData } from '../src/testing/session-values.ts'
 
@@ -31,59 +32,13 @@ async function viewOf(s: Scene) {
 }
 
 async function takeRequest(s: Scene, name: string) {
-  const loaded = ok(await s.view.journal.load({ ...s.access, execution: s.execution }))
-  const page = ok(
-    await s.view.journal.inputs({
-      ...s.access,
-      execution: s.execution,
-      watermark: loaded.inputWatermark,
-    }),
-  )
-  return {
-    loaded,
-    request: {
-      ...s.access,
-      execution: s.execution,
-      operation: operation(name),
-      authority: s.opened.authority,
-      expected: loaded.revision,
-      checkpoint: { ...loaded.checkpoint, inputBatch: page.batch },
-      state: { kind: 'advancing' as const },
-      events: [{ kind: 'input-taken' as const, batch: page.batch }],
-      effects: [],
-      caller: { kind: 'none' as const },
-      replyAdmission: null,
-      handoff: null,
-      finish: null,
-    },
-  }
+  return { loaded: await read(s), request: await takeWrite(s, name) }
 }
 
 async function reply(s: Scene, name: string) {
-  const loaded = ok(await s.view.journal.load({ ...s.access, execution: s.execution }))
   const message = assistantMessage(name)
-  return ok(
-    await s.view.journal.commit({
-      ...s.access,
-      execution: s.execution,
-      operation: operation(`reply-${name}`),
-      authority: s.opened.authority,
-      expected: loaded.revision,
-      checkpoint: loaded.checkpoint,
-      state: { kind: 'advancing' },
-      events: [{ kind: 'message', message, source: evidence(`admission-${name}`) }],
-      effects: [],
-      caller: {
-        kind: 'message',
-        message,
-        source: evidence(`source-${name}`),
-        admission: evidence(`admission-${name}`),
-      },
-      replyAdmission: null,
-      handoff: null,
-      finish: null,
-    }),
-  )
+  const source = evidence(`source-${name}`)
+  return ok(await say(s, `reply-${name}`, message, source, evidence(`admission-${name}`)))
 }
 
 describe('the step that takes a batch delivers it to the model view', () => {
@@ -127,12 +82,15 @@ describe('the step that takes a batch delivers it to the model view', () => {
     const { loaded, request } = await takeRequest(s, 'take-refused')
     qualification.session = false
 
-    expect(await s.view.journal.commit(request)).toMatchObject({ failure: { kind: 'denied' } })
+    expect(await s.view.loopJournal.appendLoop(request)).toMatchObject({
+      failure: { kind: 'denied' },
+    })
 
     qualification.session = true
-    const after = ok(await s.view.journal.load({ ...s.access, execution: s.execution }))
+    const after = ok(await s.view.loopJournal.loadLoop({ ...s.access, execution: s.execution }))
     expect(after.revision).toBe(loaded.revision)
-    expect(after.checkpoint.inputBatch).toEqual(loaded.checkpoint.inputBatch)
+    expect(after.inputBatch).toEqual(loaded.inputBatch)
+    expect(after.entries).toEqual(loaded.entries)
     expect(delivered(s)).toEqual([])
     expect(await viewOf(s)).toEqual([])
   })

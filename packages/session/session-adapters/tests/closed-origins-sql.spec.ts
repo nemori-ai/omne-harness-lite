@@ -5,6 +5,7 @@ import { resolveModelInvocationRef } from '@omne-harness/model-contract'
 import { evidence } from '@omne-harness/session-contract/testing'
 import { readExecutionInterpretation } from '../src/cordis/journal-state.ts'
 import { ok, operation } from './fixtures/common-journal.ts'
+import { callOf, commitOf, issue } from './fixtures/loop-writes.ts'
 import { sqlScene } from './fixtures/sql-scene.ts'
 
 // One call from its wait to the processing of its result; `cold` commits the processing through
@@ -12,30 +13,7 @@ import { sqlScene } from './fixtures/sql-scene.ts'
 async function consequences(name: string, cold: boolean) {
   const s = await sqlScene(name)
   try {
-    const journal = s.view.journal
-    const { authority } = ok(await journal.open(s.openInput))
-    const load = async () => ok(await journal.load({ ...s.access, execution: s.execution }))
-    const commit = async (id: string, change: object, view = s.view) => {
-      const loaded = await load()
-      ok(
-        await view.journal.commit({
-          ...s.access,
-          execution: s.execution,
-          operation: operation(id),
-          authority,
-          expected: loaded.revision,
-          checkpoint: loaded.checkpoint,
-          state: { kind: 'advancing' },
-          events: [],
-          effects: [],
-          caller: { kind: 'none' },
-          replyAdmission: null,
-          handoff: null,
-          finish: null,
-          ...change,
-        }),
-      )
-    }
+    ok(await s.view.loopJournal.openLoop(s.openInput))
     const result = sampleReceivedModelResult(s.access.tenant, 'origins')
     if (result.delivery.producer !== 'model' || result.delivery.key.kind !== 'result')
       throw new Error('fixture: a Model result entry')
@@ -50,12 +28,7 @@ async function consequences(name: string, cold: boolean) {
       fixed: evidence('request'),
     }
     const waits = [{ kind: 'producer' as const, pending }]
-    await commit('wait', {
-      checkpoint: { ...(await load()).checkpoint, calls: [pending] },
-      state: { kind: 'waiting', waits },
-      events: [{ kind: 'waiting', waits }],
-      effects: [{ action: pending.action, pending, authority }],
-    })
+    await issue(s, 'wait', [pending], { events: [{ kind: 'waiting', waits }] })
     const { material: _material, ...draft } = result
     ok(
       await s.view.received!.commit({
@@ -70,28 +43,32 @@ async function consequences(name: string, cold: boolean) {
         },
       }),
     )
-    await commit(
-      'processed',
-      {
-        checkpoint: { ...(await load()).checkpoint, calls: [] },
-        events: [
-          {
-            kind: 'producer',
-            result: {
-              producer: {
-                kind: 'model',
-                call: ok(resolveModelInvocationRef(key.reference, s.access.tenant)).call,
-              },
-              version: key.result,
-              delivery: null,
-              source: evidence('produced'),
+    // The write is made on what the warm provider read; the cold one commits it having read nothing.
+    const processed = await commitOf(s, 'processed', {
+      append: [
+        {
+          kind: 'fed',
+          call: await callOf(s, pending.action),
+          answer: { kind: 'received', consumption: pending.consumption },
+        },
+      ],
+      events: [
+        {
+          kind: 'producer',
+          result: {
+            producer: {
+              kind: 'model',
+              call: ok(resolveModelInvocationRef(key.reference, s.access.tenant)).call,
             },
-            consumption: result.consumption,
+            version: key.result,
+            delivery: null,
+            source: evidence('produced'),
           },
-        ],
-      },
-      cold ? s.fresh() : s.view,
-    )
+          consumption: result.consumption,
+        },
+      ],
+    })
+    ok(await (cold ? s.fresh() : s.view).loopJournal.appendLoop(processed))
     const read = await readExecutionInterpretation(
       {
         storage: s.storage,

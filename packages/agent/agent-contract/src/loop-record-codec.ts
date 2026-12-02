@@ -1,28 +1,59 @@
+import { decodeModelCallId, faultProblem, type ModelFault } from '@omne-harness/model-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { Failure } from './evaluation.ts'
 import {
   decodeActionId,
   decodeAgentOperationId,
+  decodeCardRoundId,
+  decodeCompactionTaskId,
   decodeConsumptionId,
   decodeInputBatchId,
+  decodePassageId,
+  judgeEvidence,
+  type ActionId,
+  type DurableEvidence,
 } from './identity.ts'
 import {
   AGENT_POINTS,
+  LOOP_CARD_CLOSINGS,
   type AgentPoint,
   type LoopAdoptionPin,
   type LoopAnswer,
+  type LoopCompactionTask,
   type LoopData,
   type LoopEffectTarget,
-  type LoopFailure,
   type LoopFinishTarget,
-  type LoopOutcome,
+  type LoopIssueTarget,
   type LoopRecordEntry,
 } from './loop-record.ts'
+import type { LoopFailure, LoopFailureCause, LoopOutcome } from './loop-outcome.ts'
+import type { LoopAdmissionAnswer, LoopSlot, LoopVerdict } from './loop-act.ts'
+import type { DenialCategory } from './passages.ts'
+import { COMPACTION_FAILURES } from './compaction.ts'
+import { judgeNeededCompaction } from './compaction-codec.ts'
 
 type Plain = Readonly<Record<string, unknown>>
 type Read<T> = Outcome<T, string>
 
 const CATEGORIES = ['exception', 'invariant', 'rejected'] as const
+const CAUSES = [
+  'no-reply',
+  'cannot-fit',
+  'compaction-failed',
+  'message-rejected',
+  'model-refused',
+] as const
+const REFUSALS = ['denied', 'invalid', 'unsupported'] as const
+const FITS = ['fixed', 'protected-floor', 'after-compaction'] as const
+const UNDONE = [...COMPACTION_FAILURES, 'cancelled'] as const
+const LIMITS = ['calls'] as const
+const DENIALS = [
+  'rule',
+  'not-released',
+  'prohibited',
+  'card-closed',
+  'guidance',
+] as const satisfies readonly DenialCategory[]
 const FAILURE_KINDS = [
   'busy',
   'changed',
@@ -93,18 +124,73 @@ function adoption(value: unknown): Read<LoopAdoptionPin> {
   return succeed({ name: named.ok, version: versioned.ok, startedAt: at.ok, seed: seeded.ok })
 }
 
+function cause(value: Plain, extra: readonly string[]): Read<LoopFailureCause> {
+  const kind = oneOf(value['kind'], CAUSES, 'the cause')
+  if (!('ok' in kind)) return kind
+  if (kind.ok === 'no-reply') {
+    const read = fields(value, ['kind', 'call', 'fault', 'truncated', ...extra], 'the cause')
+    if (!('ok' in read)) return read
+    const call = identity(decodeModelCallId, value['call'], 'the model call')
+    if (!('ok' in call)) return call
+    const { fault, truncated } = value
+    const problem = fault === null ? null : faultProblem(fault)
+    if (problem !== null) return fail(`the fault has no valid ${problem}`)
+    if (typeof truncated !== 'boolean') return fail('the truncation is not a boolean')
+    return succeed({ kind: kind.ok, call: call.ok, fault: fault as ModelFault | null, truncated })
+  }
+  if (kind.ok === 'cannot-fit') {
+    const read = fields(value, ['kind', 'reason', ...extra], 'the cause')
+    if (!('ok' in read)) return read
+    const reason = oneOf(value['reason'], FITS, 'the reason it cannot fit')
+    return 'ok' in reason ? succeed({ kind: kind.ok, reason: reason.ok }) : reason
+  }
+  if (kind.ok === 'model-refused') {
+    const read = fields(value, ['kind', 'failure', ...extra], 'the cause')
+    if (!('ok' in read)) return read
+    const refused = oneOf(value['failure'], REFUSALS, 'the refusal')
+    return 'ok' in refused ? succeed({ kind: kind.ok, failure: refused.ok }) : refused
+  }
+  if (kind.ok === 'compaction-failed') {
+    const read = fields(value, ['kind', 'reason', ...extra], 'the cause')
+    if (!('ok' in read)) return read
+    const reason = oneOf(value['reason'], UNDONE, 'the reason the compaction failed')
+    return 'ok' in reason ? succeed({ kind: kind.ok, reason: reason.ok }) : reason
+  }
+  const read = fields(value, ['kind', ...extra], 'the cause')
+  return 'ok' in read ? succeed({ kind: kind.ok }) : read
+}
+
 function failure(value: unknown): Read<LoopFailure> {
-  const read = fields(value, ['category', 'failureKind', 'diagnostic', 'at'], 'the failure')
+  if (!isPlain(value)) return fail('the failure is not an object')
+  const { diagnostic } = value
+  if (typeof diagnostic !== 'string') return fail('the diagnostic is not text')
+  const at = text(value['at'], 'the instant of the failure')
+  if (!('ok' in at)) return at
+  const named = judgeEvidence(value['cause'])
+  if (!('ok' in named)) return fail('the cause of the failure is not evidence')
+  const common = { diagnostic, at: at.ok, cause: named.ok }
+  if (value['kind'] === 'extension-stop') {
+    const read = fields(value, ['kind', 'diagnostic', 'at', 'cause'], 'the failure')
+    return 'ok' in read ? succeed({ kind: 'extension-stop', ...common }) : read
+  }
+  if (value['kind'] === 'guard') {
+    const read = fields(value, ['kind', 'limit', 'diagnostic', 'at', 'cause'], 'the failure')
+    if (!('ok' in read)) return read
+    const limit = oneOf(read.ok['limit'], LIMITS, 'the limit reached')
+    return 'ok' in limit ? succeed({ kind: 'guard', limit: limit.ok, ...common }) : limit
+  }
+  if (value['kind'] !== 'node-failed') {
+    const caused = cause(value, ['diagnostic', 'at', 'cause'])
+    return 'ok' in caused ? succeed({ ...caused.ok, ...common }) : caused
+  }
+  const keys = ['kind', 'category', 'failureKind', 'diagnostic', 'at', 'cause']
+  const read = fields(value, keys, 'the failure')
   if (!('ok' in read)) return read
   const category = oneOf(read.ok['category'], CATEGORIES, 'the failure category')
   if (!('ok' in category)) return category
   const kind = oneOf(read.ok['failureKind'], FAILURE_KINDS, 'the failure kind')
   if (!('ok' in kind)) return kind
-  const diagnostic = read.ok['diagnostic']
-  if (typeof diagnostic !== 'string') return fail('the diagnostic is not text')
-  const at = text(read.ok['at'], 'the instant of the failure')
-  if (!('ok' in at)) return at
-  return succeed({ category: category.ok, failureKind: kind.ok, diagnostic, at: at.ok })
+  return succeed({ kind: 'node-failed', category: category.ok, failureKind: kind.ok, ...common })
 }
 
 function outcome(value: unknown, kinds: readonly LoopOutcome['kind'][]): Read<LoopOutcome> {
@@ -121,24 +207,50 @@ function outcome(value: unknown, kinds: readonly LoopOutcome['kind'][]): Read<Lo
   return 'ok' in failed ? succeed({ kind: 'fail', failure: failed.ok }) : failed
 }
 
-function effectTarget(value: Plain): Read<LoopEffectTarget> {
+function actionOrNull(value: unknown): Read<ActionId | null> {
+  return value === null ? succeed(null) : identity(decodeActionId, value, 'the action')
+}
+
+function issueTarget(value: Plain): Read<LoopIssueTarget> {
   const kind = value['kind']
   const keys = kind === 'tool' ? ['kind', 'tool', 'action'] : ['kind', 'action']
   const read = fields(value, keys, 'the target')
   if (!('ok' in read)) return read
   const action = identity(decodeActionId, value['action'], 'the action')
   if (!('ok' in action)) return action
-  if (kind === 'model' || kind === 'act') return succeed({ kind, action: action.ok })
+  if (kind === 'model' || kind === 'compact') return succeed({ kind, action: action.ok })
   const tool = text(value['tool'], 'the tool')
   return 'ok' in tool ? succeed({ kind: 'tool', tool: tool.ok, action: action.ok }) : tool
 }
 
-function target(value: unknown, finish: boolean): Read<LoopEffectTarget | LoopFinishTarget> {
+function actTarget(value: Plain): Read<LoopEffectTarget> {
+  const read = fields(value, ['kind', 'actions'], 'the target')
+  if (!('ok' in read)) return read
+  const listed = value['actions']
+  if (!Array.isArray(listed)) return fail('the actions are not a list')
+  const actions: ActionId[] = []
+  for (const item of listed) {
+    const action = identity(decodeActionId, item, 'an action')
+    if (!('ok' in action)) return action
+    actions.push(action.ok)
+  }
+  return succeed({ kind: 'act', actions })
+}
+
+type TargetOf = 'asked' | 'issued' | 'blocked'
+
+const TARGET_KINDS: Readonly<Record<TargetOf, readonly string[]>> = {
+  asked: ['model', 'act', 'tool', 'compact'],
+  issued: ['model', 'tool', 'compact', 'finish'],
+  blocked: ['model', 'tool', 'compact'],
+}
+
+function target(value: unknown, of: TargetOf): Read<LoopEffectTarget | LoopFinishTarget> {
   if (!isPlain(value)) return fail('the target is not an object')
-  const kinds = finish ? ['model', 'act', 'tool', 'finish'] : ['model', 'act', 'tool']
-  const kind = oneOf(value['kind'], kinds, 'the target')
+  const kind = oneOf(value['kind'], TARGET_KINDS[of], 'the target')
   if (!('ok' in kind)) return kind
-  if (kind.ok !== 'finish') return effectTarget(value)
+  if (kind.ok === 'act') return actTarget(value)
+  if (kind.ok !== 'finish') return issueTarget(value)
   const read = fields(value, ['kind', 'outcome'], 'the target')
   if (!('ok' in read)) return read
   const ends = outcome(read.ok['outcome'], ['complete', 'fail'])
@@ -148,6 +260,10 @@ function target(value: unknown, finish: boolean): Read<LoopEffectTarget | LoopFi
 
 function answer(value: unknown): Read<LoopAnswer> {
   if (!isPlain(value)) return fail('the answer is not an object')
+  if (value['kind'] === 'slots') {
+    const read = fields(value, ['kind'], 'the answer')
+    return 'ok' in read ? succeed({ kind: 'slots' }) : read
+  }
   if (value['kind'] === 'received') {
     const read = fields(value, ['kind', 'consumption'], 'the answer')
     if (!('ok' in read)) return read
@@ -156,11 +272,72 @@ function answer(value: unknown): Read<LoopAnswer> {
       ? succeed({ kind: 'received', consumption: consumption.ok })
       : consumption
   }
+  if (value['kind'] === 'failed') {
+    const read = fields(value, ['kind', 'consumption', 'cause', 'diagnostic'], 'the answer')
+    if (!('ok' in read)) return read
+    const given = value['consumption']
+    const consumption =
+      given === null ? succeed(null) : identity(decodeConsumptionId, given, 'the consumption')
+    if (!('ok' in consumption)) return consumption
+    const { diagnostic } = value
+    if (typeof diagnostic !== 'string') return fail('the diagnostic is not text')
+    const caused = isPlain(value['cause'])
+      ? cause(value['cause'], [])
+      : fail('the cause is not an object')
+    if (!('ok' in caused)) return caused
+    return succeed({ kind: 'failed', consumption: consumption.ok, cause: caused.ok, diagnostic })
+  }
+  if (value['kind'] === 'rejected') {
+    const read = fields(value, ['kind', 'consumption', 'reason'], 'the answer')
+    if (!('ok' in read)) return read
+    const consumption = identity(decodeConsumptionId, value['consumption'], 'the consumption')
+    if (!('ok' in consumption)) return consumption
+    const reason = value['reason']
+    return typeof reason === 'string'
+      ? succeed({ kind: 'rejected', consumption: consumption.ok, reason })
+      : fail('the reason is not text')
+  }
   const read = fields(value, ['kind', 'value'], 'the answer')
   if (!('ok' in read)) return read
   if (value['kind'] !== 'inline') return fail('the answer is unknown')
   const inline = data(value['value'], 'the answer')
   return 'ok' in inline ? succeed({ kind: 'inline', value: inline.ok }) : inline
+}
+
+function compactionTask(value: unknown): Read<LoopCompactionTask> {
+  const read = fields(value, ['task', 'consumption', 'consumer'], 'the compaction task')
+  if (!('ok' in read)) return read
+  const named = fields(read.ok['task'], ['authority', 'task', 'requestDigest'], 'the task')
+  if (!('ok' in named)) return named
+  const authority = text(named.ok['authority'], 'the authority')
+  const task = identity(decodeCompactionTaskId, named.ok['task'], 'the task')
+  const requestDigest = text(named.ok['requestDigest'], 'the request digest')
+  const consumption = identity(decodeConsumptionId, read.ok['consumption'], 'the consumption')
+  const consumer = fields(
+    read.ok['consumer'],
+    ['owner', 'work', 'position', 'purpose'],
+    'the consumer',
+  )
+  if (!('ok' in authority)) return authority
+  if (!('ok' in task)) return task
+  if (!('ok' in requestDigest)) return requestDigest
+  if (!('ok' in consumption)) return consumption
+  if (!('ok' in consumer)) return consumer
+  const [owner, work, position, purpose] = ['owner', 'work', 'position', 'purpose'].map(
+    key => consumer.ok[key],
+  )
+  if (
+    typeof owner !== 'string' ||
+    typeof work !== 'string' ||
+    typeof position !== 'string' ||
+    typeof purpose !== 'string'
+  )
+    return fail('the consumer is not text')
+  return succeed({
+    task: { authority: authority.ok, task: task.ok, requestDigest: requestDigest.ok },
+    consumption: consumption.ok,
+    consumer: { owner, work, position, purpose },
+  })
 }
 
 type Decode = (entry: Plain, call: number) => Read<LoopRecordEntry>
@@ -176,7 +353,7 @@ const CALLS: Readonly<Record<string, readonly [readonly string[], Decode]>> = {
   asked: [
     ['target', 'request'],
     (entry, call) => {
-      const aimed = target(entry['target'], false)
+      const aimed = target(entry['target'], 'asked')
       if (!('ok' in aimed)) return aimed
       const request = data(entry['request'], 'the request')
       if (!('ok' in request)) return request
@@ -191,20 +368,22 @@ const CALLS: Readonly<Record<string, readonly [readonly string[], Decode]>> = {
   issued: [
     ['target'],
     (entry, call) => {
-      const aimed = target(entry['target'], true)
-      return 'ok' in aimed ? succeed({ kind: 'issued', call, target: aimed.ok }) : aimed
+      const aimed = target(entry['target'], 'issued')
+      if (!('ok' in aimed)) return aimed
+      const issued = aimed.ok as LoopIssueTarget | LoopFinishTarget
+      return succeed({ kind: 'issued', call, target: issued })
     },
   ],
   blocked: [
     ['target', 'by', 'reason'],
     (entry, call) => {
-      const aimed = target(entry['target'], false)
+      const aimed = target(entry['target'], 'blocked')
       if (!('ok' in aimed)) return aimed
       const by = text(entry['by'], 'the blocker')
       if (!('ok' in by)) return by
       const reason = entry['reason']
       if (typeof reason !== 'string') return fail('the reason is not text')
-      const effect = aimed.ok as LoopEffectTarget
+      const effect = aimed.ok as LoopIssueTarget
       return succeed({ kind: 'blocked', call, target: effect, by: by.ok, reason })
     },
   ],
@@ -239,13 +418,257 @@ const CALLS: Readonly<Record<string, readonly [readonly string[], Decode]>> = {
       return 'ok' in given ? succeed({ kind: 'fed', call, answer: given.ok }) : given
     },
   ],
-  custody: [
-    ['why'],
+  'compaction-needed': [
+    ['preparation'],
     (entry, call) => {
-      const why = oneOf(entry['why'], ['background', 'cancel'] as const, 'the custody reason')
-      return 'ok' in why ? succeed({ kind: 'custody', call, why: why.ok }) : why
+      const preparation = judgeNeededCompaction(entry['preparation'])
+      return 'ok' in preparation
+        ? succeed({ kind: 'compaction-needed', call, preparation: preparation.ok })
+        : fail('the preparation is not one that needs compaction')
     },
   ],
+  compacting: [
+    ['task'],
+    (entry, call) => {
+      const task = compactionTask(entry['task'])
+      return 'ok' in task ? succeed({ kind: 'compacting', call, task: task.ok }) : task
+    },
+  ],
+  compacted: [
+    ['transition'],
+    (entry, call) => {
+      const transition = judgeEvidence(entry['transition'])
+      return 'ok' in transition
+        ? succeed({ kind: 'compacted', call, transition: transition.ok })
+        : fail('the transition is not evidence')
+    },
+  ],
+  voided: [
+    ['action', 'cause', 'again', 'basis'],
+    (entry, call) => {
+      const action = actionOrNull(entry['action'])
+      if (!('ok' in action)) return action
+      if (action.ok === null) return fail('the voided intent names no action')
+      const cause = oneOf(entry['cause'], ['not-accepted', 'lost'] as const, 'the void cause')
+      if (!('ok' in cause)) return cause
+      const again = actionOrNull(entry['again'])
+      if (!('ok' in again)) return again
+      const basis = judgeEvidence(entry['basis'])
+      if (!('ok' in basis)) return fail('the basis of the void is not evidence')
+      const voided = { call, action: action.ok, cause: cause.ok, again: again.ok, basis: basis.ok }
+      return succeed({ kind: 'voided', ...voided })
+    },
+  ],
+  custody: [
+    ['action', 'why'],
+    (entry, call) => {
+      const action = actionOrNull(entry['action'])
+      if (!('ok' in action)) return action
+      const why = oneOf(entry['why'], ['background', 'cancel'] as const, 'the custody reason')
+      if (!('ok' in why)) return why
+      return succeed({ kind: 'custody', call, action: action.ok, why: why.ok })
+    },
+  ],
+  judged: [
+    ['action', 'verdict'],
+    (entry, call) => {
+      const action = identity(decodeActionId, entry['action'], 'the action')
+      if (!('ok' in action)) return action
+      const given = verdict(entry['verdict'])
+      if (!('ok' in given)) return given
+      return succeed({ kind: 'judged', call, action: action.ok, verdict: given.ok })
+    },
+  ],
+  'nested-asked': [
+    ['parent', 'ordinal', 'request'],
+    (entry, call) => {
+      const at = position(entry)
+      if (!('ok' in at)) return at
+      const request = data(entry['request'], 'the nested request')
+      return 'ok' in request
+        ? succeed({ kind: 'nested-asked', call, ...at.ok, request: request.ok })
+        : request
+    },
+  ],
+  'nested-judged': [
+    ['parent', 'ordinal', 'verdict'],
+    (entry, call) => {
+      const at = position(entry)
+      if (!('ok' in at)) return at
+      const given = verdict(entry['verdict'])
+      return 'ok' in given
+        ? succeed({ kind: 'nested-judged', call, ...at.ok, verdict: given.ok })
+        : given
+    },
+  ],
+  sent: [
+    ['action'],
+    (entry, call) => {
+      const action = identity(decodeActionId, entry['action'], 'the action')
+      return 'ok' in action ? succeed({ kind: 'sent', call, action: action.ok }) : action
+    },
+  ],
+  slot: [
+    ['action', 'slot'],
+    (entry, call) => {
+      const action = identity(decodeActionId, entry['action'], 'the action')
+      if (!('ok' in action)) return action
+      const filled = slot(entry['slot'])
+      if (!('ok' in filled)) return filled
+      return succeed({ kind: 'slot', call, action: action.ok, slot: filled.ok })
+    },
+  ],
+  said: [
+    ['action'],
+    (entry, call) => {
+      const action = identity(decodeActionId, entry['action'], 'the action')
+      return 'ok' in action ? succeed({ kind: 'said', call, action: action.ok }) : action
+    },
+  ],
+}
+
+function position(entry: Plain): Read<Readonly<{ parent: ActionId; ordinal: number }>> {
+  const parent = identity(decodeActionId, entry['parent'], 'the parent')
+  if (!('ok' in parent)) return parent
+  const ordinal = whole(entry['ordinal'], 0, 'the ordinal')
+  return 'ok' in ordinal ? succeed({ parent: parent.ok, ordinal: ordinal.ok }) : ordinal
+}
+
+function verdict(value: unknown): Read<LoopVerdict> {
+  if (!isPlain(value)) return fail('the verdict is not an object')
+  if (value['kind'] === 'allowed') {
+    const read = fields(value, ['kind', 'concurrent', 'request', 'admission'], 'the verdict')
+    if (!('ok' in read)) return read
+    const { concurrent } = read.ok
+    if (typeof concurrent !== 'boolean') return fail('the concurrency is not a boolean')
+    const admission = admissionAnswer(read.ok['admission'])
+    if (!('ok' in admission)) return admission
+    const kept = read.ok['request'] === null ? succeed(null) : judgeEvidence(read.ok['request'])
+    if (!('ok' in kept)) return fail('the allowed request is not evidence')
+    return succeed({ kind: 'allowed', concurrent, request: kept.ok, admission: admission.ok })
+  }
+  if (value['kind'] !== 'denied') return fail('the verdict is unknown')
+  const read = fields(value, ['kind', 'by', 'reason', 'category', 'admission'], 'the verdict')
+  if (!('ok' in read)) return read
+  const admission =
+    read.ok['admission'] === null ? succeed(null) : admissionAnswer(read.ok['admission'])
+  if (!('ok' in admission)) return admission
+  const by = text(read.ok['by'], 'the denier')
+  if (!('ok' in by)) return by
+  const reason = read.ok['reason']
+  if (typeof reason !== 'string') return fail('the reason is not text')
+  const raw = read.ok['category']
+  const category = raw === null ? succeed(null) : oneOf(raw, DENIALS, 'the denial category')
+  if (!('ok' in category)) return category
+  return succeed({
+    kind: 'denied',
+    by: by.ok,
+    reason,
+    category: category.ok,
+    admission: admission.ok,
+  })
+}
+
+function admissionAnswer(value: unknown): Read<LoopAdmissionAnswer> {
+  const read = fields(value, ['evidence', 'notice'], 'the admission answer')
+  if (!('ok' in read)) return read
+  const evidence = judgeEvidence(read.ok['evidence'])
+  if (!('ok' in evidence)) return fail('the admission evidence is not evidence')
+  const notice = read.ok['notice']
+  if (notice !== null && typeof notice !== 'string') return fail('the notice is not text')
+  return succeed({ evidence: evidence.ok, notice })
+}
+
+function slot(value: unknown): Read<LoopSlot> {
+  if (!isPlain(value)) return fail('the slot is not an object')
+  const kind = oneOf(
+    value['kind'],
+    ['received', 'background', 'denied', 'refused'] as const,
+    'the slot',
+  )
+  if (!('ok' in kind)) return kind
+  if (kind.ok === 'received') {
+    const read = fields(value, ['kind', 'consumption'], 'the slot')
+    if (!('ok' in read)) return read
+    const consumption = identity(decodeConsumptionId, value['consumption'], 'the consumption')
+    return 'ok' in consumption
+      ? succeed({ kind: 'received', consumption: consumption.ok })
+      : consumption
+  }
+  if (kind.ok === 'refused') {
+    const read = fields(value, ['kind', 'reason'], 'the slot')
+    if (!('ok' in read)) return read
+    const reason = read.ok['reason']
+    return typeof reason === 'string'
+      ? succeed({ kind: 'refused', reason })
+      : fail('the reason is not text')
+  }
+  const read = fields(value, ['kind'], 'the slot')
+  return 'ok' in read ? succeed({ kind: kind.ok }) : read
+}
+
+const CARD_OPENED: readonly [readonly string[], Decode] = [
+  ['action', 'point', 'passage', 'round', 'request'],
+  (entry, call) => {
+    const action = actionOrNull(entry['action'])
+    if (!('ok' in action)) return action
+    const point = text(entry['point'], 'the point')
+    if (!('ok' in point)) return point
+    const passage = identity(decodePassageId, entry['passage'], 'the passage')
+    if (!('ok' in passage)) return passage
+    const round = identity(decodeCardRoundId, entry['round'], 'the round')
+    if (!('ok' in round)) return round
+    const request = data(entry['request'], 'the card request')
+    if (!('ok' in request)) return request
+    return succeed({
+      kind: 'card-opened',
+      call,
+      action: action.ok,
+      point: point.ok,
+      passage: passage.ok,
+      round: round.ok,
+      request: request.ok,
+    })
+  },
+]
+
+const CARD_FIELDS: Readonly<Record<string, readonly string[]>> = {
+  'card-presented': ['kind', 'round', 'cards'],
+  'card-answered': ['kind', 'round', 'answer'],
+  'card-closed': ['kind', 'round', 'why', 'control'],
+}
+
+function cardRound(value: Plain): Read<LoopRecordEntry> {
+  const kind = value['kind'] as string
+  const read = fields(value, CARD_FIELDS[kind] ?? [], 'the entry')
+  if (!('ok' in read)) return read
+  const round = identity(decodeCardRoundId, value['round'], 'the round')
+  if (!('ok' in round)) return round
+  if (kind === 'card-presented') {
+    const listed = value['cards']
+    if (!Array.isArray(listed)) return fail('the cards are not a list')
+    const cards: DurableEvidence[] = []
+    for (const item of listed) {
+      const card = judgeEvidence(item)
+      if (!('ok' in card)) return fail('a card is not evidence')
+      cards.push(card.ok)
+    }
+    return succeed({ kind, round: round.ok, cards })
+  }
+  if (kind === 'card-answered') {
+    const given = data(value['answer'], 'the card answer')
+    return 'ok' in given ? succeed({ kind, round: round.ok, answer: given.ok }) : given
+  }
+  const why = oneOf(value['why'], LOOP_CARD_CLOSINGS, 'the closing')
+  if (!('ok' in why)) return why
+  if (why.ok !== 'released')
+    return 'control' in value
+      ? fail('only a released card names a control')
+      : succeed({ kind: 'card-closed', round: round.ok, why: why.ok })
+  const control = identity(decodeAgentOperationId, value['control'], 'the control')
+  return 'ok' in control
+    ? succeed({ kind: 'card-closed', round: round.ok, why: why.ok, control: control.ok })
+    : control
 }
 
 function agentPoint(value: unknown): Read<AgentPoint> {
@@ -254,18 +677,21 @@ function agentPoint(value: unknown): Read<AgentPoint> {
 
 const AGENT: Readonly<Record<string, readonly [readonly string[], Decode]>> = {
   'agent-pass': [
-    ['point', 'chain'],
+    ['point', 'chain', 'action'],
     (entry, call) => {
       const point = agentPoint(entry['point'])
       if (!('ok' in point)) return point
       const chain = entry['chain']
       if (!Array.isArray(chain) || !chain.every(item => 'ok' in text(item, 'a member')))
         return fail('the chain is not a list of members')
-      return succeed({ kind: 'agent-pass', call, point: point.ok, chain: chain as string[] })
+      const action = actionOrNull(entry['action'])
+      if (!('ok' in action)) return action
+      const opened = { point: point.ok, action: action.ok, chain: chain as string[] }
+      return succeed({ kind: 'agent-pass', call, ...opened })
     },
   ],
   'agent-member': [
-    ['point', 'index', 'conclusion'],
+    ['point', 'index', 'conclusion', 'action'],
     (entry, call) => {
       const point = agentPoint(entry['point'])
       if (!('ok' in point)) return point
@@ -273,17 +699,20 @@ const AGENT: Readonly<Record<string, readonly [readonly string[], Decode]>> = {
       if (!('ok' in index)) return index
       const conclusion = data(entry['conclusion'], 'the conclusion')
       if (!('ok' in conclusion)) return conclusion
+      const action = actionOrNull(entry['action'])
+      if (!('ok' in action)) return action
       return succeed({
         kind: 'agent-member',
         call,
         point: point.ok,
+        action: action.ok,
         index: index.ok,
         conclusion: conclusion.ok,
       })
     },
   ],
   'agent-passed': [
-    ['point', 'outcome', 'effect'],
+    ['point', 'outcome', 'effect', 'action'],
     (entry, call) => {
       const point = agentPoint(entry['point'])
       if (!('ok' in point)) return point
@@ -291,23 +720,34 @@ const AGENT: Readonly<Record<string, readonly [readonly string[], Decode]>> = {
       if (!('ok' in ended)) return ended
       const effect = data(entry['effect'], 'the pass effect')
       if (!('ok' in effect)) return effect
+      const action = actionOrNull(entry['action'])
+      if (!('ok' in action)) return action
       return succeed({
         kind: 'agent-passed',
         call,
         point: point.ok,
+        action: action.ok,
         outcome: ended.ok,
         effect: effect.ok,
       })
     },
   ],
   reminded: [
-    ['point', 'index'],
+    ['point', 'index', 'action'],
     (entry, call) => {
-      const point = agentPoint(entry['point'])
+      const point = text(entry['point'], 'the point')
       if (!('ok' in point)) return point
       const index = whole(entry['index'], 0, 'the member index')
       if (!('ok' in index)) return index
-      return succeed({ kind: 'reminded', call, point: point.ok, index: index.ok })
+      const action = actionOrNull(entry['action'])
+      if (!('ok' in action)) return action
+      return succeed({
+        kind: 'reminded',
+        call,
+        point: point.ok,
+        action: action.ok,
+        index: index.ok,
+      })
     },
   ],
 }
@@ -328,13 +768,16 @@ export function decodeLoopRecordEntry(value: unknown): Read<LoopRecordEntry> {
     const control = identity(decodeAgentOperationId, value['control'], 'the control')
     return 'ok' in control ? succeed({ kind: 'cancelled', control: control.ok }) : control
   }
+  if (kind === 'card-presented' || kind === 'card-answered' || kind === 'card-closed')
+    return cardRound(value)
   if (kind === 'finished') {
     const read = fields(value, ['kind', 'outcome'], 'the entry')
     if (!('ok' in read)) return read
     const ends = outcome(value['outcome'], ['complete', 'cancelled', 'fail'])
     return 'ok' in ends ? succeed({ kind: 'finished', outcome: ends.ok }) : ends
   }
-  const agent = typeof kind === 'string' ? AGENT[kind] : undefined
+  const agent =
+    kind === 'card-opened' ? CARD_OPENED : typeof kind === 'string' ? AGENT[kind] : undefined
   const known = agent ?? (typeof kind === 'string' ? CALLS[kind] : undefined)
   if (known === undefined) return fail('the entry is of an unknown kind')
   const [keys, decode] = known

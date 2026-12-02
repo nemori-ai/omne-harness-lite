@@ -131,17 +131,6 @@ function settledOf(
   execution: MemoryExecution,
   through: number,
 ): SessionControlSettlement[] {
-  const background = (root.agent.background.get(execution.id) ?? []).flatMap(fragment =>
-    Number(fragment.receipt.revision) <= through
-      ? [
-          {
-            kind: fragment.slot.kind,
-            binding: fragment.binding,
-            revision: String(fragment.receipt.revision),
-          },
-        ]
-      : [],
-  )
   const model = (root.agent.modelSettlements.get(execution.id) ?? []).flatMap(fragment =>
     Number(fragment.receipt.revision) <= through
       ? [
@@ -153,7 +142,18 @@ function settledOf(
         ]
       : [],
   )
-  return [...background, ...model]
+  const calls = (root.agent.callSettlements.get(execution.id) ?? []).flatMap(fragment =>
+    Number(fragment.receipt.revision) <= through
+      ? [
+          {
+            kind: fragment.kind,
+            binding: fragment.binding,
+            revision: String(fragment.receipt.revision),
+          },
+        ]
+      : [],
+  )
+  return [...model, ...calls]
 }
 
 function urgentOf(root: CommonRoot, execution: MemoryExecution): SessionControlEvidence['urgent'] {
@@ -173,7 +173,7 @@ function urgentOf(root: CommonRoot, execution: MemoryExecution): SessionControlE
   })
 }
 
-export function controlEvidence(
+function controlEvidence(
   root: CommonRoot,
   execution: MemoryExecution,
   records: readonly ControlRecord[],
@@ -202,7 +202,7 @@ export function controlEventEvidence(
   return controlEvidence(root, execution, records, Number(original.revision))
 }
 
-export function decideOnRoot(
+function decideOnRoot(
   root: CommonRoot,
   execution: MemoryExecution,
   evidence: SessionControlEvidence,

@@ -30,6 +30,8 @@ import {
   judgeAuthority,
   judgeEvidence,
   type StructureFailure,
+  nestedActionOf,
+  nestedPositionOf,
 } from '@omne-harness/agent-contract'
 
 type Decode = (value: unknown) => unknown
@@ -566,5 +568,21 @@ describe('the Passage of the official admission of an action', () => {
   it('fails as the Passage decoder does when the name passes the identity limit', () => {
     const long = minted(decodeActionId('a'.repeat(AGENT_IDENTITY_MAX_LENGTH)))
     expect(admissionPassageOf(long)).toEqual({ failure: { field: 'PassageId', reason: 'length' } })
+  })
+})
+
+describe('the position of a nested action', () => {
+  const minted = <T>(decoded: { ok: T } | { failure: unknown }): T => {
+    if ('failure' in decoded) throw new Error('fixture identity refused')
+    return decoded.ok
+  }
+  const parent = minted(decodeActionId('step-1/tool/0'))
+
+  it('names the parent action and the ordinal, and reads them back', () => {
+    const id = minted(nestedActionOf(parent, 7))
+    expect(id).toBe('step-1/tool/0/nested/7')
+    expect(nestedPositionOf(id)).toEqual({ parent, ordinal: 7 })
+    expect(nestedPositionOf(parent)).toBeNull()
+    expect(nestedPositionOf(minted(decodeActionId('a/nested/07')))).toBeNull()
   })
 })

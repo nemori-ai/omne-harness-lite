@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ExecutionRevision } from '@omne-harness/agent-contract'
-import { reconciliationDelayAt, reconciliationPacer } from '../src/loop/reconciliation.ts'
+import { reconciliationDelayAt, reconciliationPacer } from '../src/reconciliation.ts'
 
 const revision = (text: string) => text as ExecutionRevision
 

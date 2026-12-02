@@ -1,15 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import type { AgentCheckpoint, AgentJournal, Material } from '@omne-harness/agent-contract'
+import type { Authority, LoopJournalCommit, Material } from '@omne-harness/agent-contract'
 import type { ContentBlock } from '@omne-harness/content-block'
 import { evidence } from '@omne-harness/session-contract/testing'
 import { createSessionLogJournal } from '../src/cordis/agent-journal.ts'
-import { ok, operation } from './fixtures/common-journal.ts'
+import { ok } from './fixtures/common-journal.ts'
+import { askedOf, commitOf, nextCall, read, type LoopScene } from './fixtures/loop-writes.ts'
 import { random, type Random } from './fixtures/property.ts'
 import { unpackText } from '@omne-harness/sql-contract/worker'
 import { sqlScene, type SqlScene } from './fixtures/sql-scene.ts'
-
-type Journal = AgentJournal<string>
-type Authority = Parameters<Journal['commit']>[0]['authority']
 
 const CONSUMER = { owner: 'suite', work: 'work', position: 'at', purpose: 'action' }
 
@@ -36,30 +34,16 @@ function sceneOptions(s: SqlScene) {
 
 const cold = (s: SqlScene) => createSessionLogJournal<string>(sceneOptions(s)).forSession(s.access)
 
-type CommitInput = Parameters<Journal['commit']>[0]
-
-function commitInput(
+/** An append whose one entry asks a call, on the revision the writer read. */
+async function appendInput(
   s: SqlScene,
+  writer: LoopScene['view'],
   authority: Authority,
   name: string,
-  revision: CommitInput['expected'],
-  checkpoint: AgentCheckpoint,
-): CommitInput {
-  return {
-    ...s.access,
-    execution: s.execution,
-    operation: operation(name),
-    authority,
-    expected: revision,
-    checkpoint,
-    state: { kind: 'advancing' },
-    events: [],
-    effects: [],
-    caller: { kind: 'none' },
-    replyAdmission: null,
-    handoff: null,
-    finish: null,
-  }
+): Promise<LoopJournalCommit<string>> {
+  const at = { access: s.access, execution: s.execution, view: writer }
+  const append = [askedOf(nextCall(await read(at)), name)]
+  return commitOf(at, name, { append, authority })
 }
 
 type Row = Readonly<{ pub: number; kinds: string[] }>
@@ -98,30 +82,26 @@ type Step = Readonly<{ name: string; expectKinds: string[] | null }>
 
 async function run(s: SqlScene, rng: Random, steps: number) {
   let writer = s.view
-  const authority = ok(await writer.journal.open(s.openInput)).authority
+  const authority = ok(await writer.loopJournal.openLoop(s.openInput)).authority
   const expected: Step[] = [{ name: 'open', expectKinds: null }]
   const bytes: number[] = []
   let materials = 0
-  let position = 1
+  let last: LoopJournalCommit<string> | null = null
   for (let at = 0; at < steps; at += 1) {
     const choice = rng.int(10)
     const before = published(s)
     if (choice < 5) {
-      position += 1
-      const loaded = ok(await writer.journal.load({ ...s.access, execution: s.execution }))
-      const input = commitInput(s, authority, `c${String(at)}`, loaded.revision, {
-        ...loaded.checkpoint,
-        position: `E${String(position)}`,
-      })
+      const input = await appendInput(s, writer, authority, `c${String(at)}`)
       if (choice === 4) {
         s.controls?.loseNextReply()
-        expect(await writer.journal.commit(input)).toMatchObject({
+        expect(await writer.loopJournal.appendLoop(input)).toMatchObject({
           failure: { kind: 'commit-unknown' },
         })
         writer = cold(s)
       }
-      ok(await writer.journal.commit(input))
-      expected.push({ name: `commit ${String(at)}`, expectKinds: ['cursor.moved'] })
+      ok(await writer.loopJournal.appendLoop(input))
+      last = input
+      expected.push({ name: `append ${String(at)}`, expectKinds: ['loop.entry'] })
     } else if (choice < 8) {
       const fresh = choice !== 7 || materials === 0
       const name = fresh ? `m${String(materials)}` : `m${String(rng.int(materials))}`
@@ -142,13 +122,10 @@ async function run(s: SqlScene, rng: Random, steps: number) {
       expect(published(s)).toBe(before)
       continue
     } else {
-      const loaded = ok(await writer.journal.load({ ...s.access, execution: s.execution }))
-      ok(
-        await writer.journal.commit(
-          commitInput(s, authority, `same${String(at)}`, loaded.revision, loaded.checkpoint),
-        ),
-      )
-      expected.push({ name: `same ${String(at)}`, expectKinds: [] })
+      // The retry of an append brings no new fact: it publishes nothing.
+      if (last !== null) ok(await writer.loopJournal.appendLoop(last))
+      expect(published(s)).toBe(before)
+      continue
     }
     bytes.push(familyBytes(s, published(s)))
   }
@@ -175,10 +152,10 @@ describe('one source of position across mixed writes, takeovers and crashes', ()
       const rows = publications(s)
       expect(guard(rows, expected), `seed ${String(seed)}`).toBeNull()
       expect(published(s)).toBe(rows.length)
-      const warm = ok(await writer.journal.load({ ...s.access, execution: s.execution }))
-      const fresh = ok(await cold(s).journal.load({ ...s.access, execution: s.execution }))
+      const warm = ok(await writer.loopJournal.loadLoop({ ...s.access, execution: s.execution }))
+      const fresh = ok(await cold(s).loopJournal.loadLoop({ ...s.access, execution: s.execution }))
       expect(fresh.revision).toBe(warm.revision)
-      expect(fresh.checkpoint).toEqual(warm.checkpoint)
+      expect(fresh.entries).toEqual(warm.entries)
     })
   }
 
@@ -194,11 +171,11 @@ describe('one source of position across mixed writes, takeovers and crashes', ()
   it('negative control: a publication the core did not append is what the guard refuses', () => {
     const expected: Step[] = [
       { name: 'open', expectKinds: null },
-      { name: 'commit', expectKinds: ['cursor.moved'] },
+      { name: 'append', expectKinds: ['loop.entry'] },
     ]
     const good: Row[] = [
       { pub: 1, kinds: ['exec.opened'] },
-      { pub: 2, kinds: ['cursor.moved'] },
+      { pub: 2, kinds: ['loop.entry'] },
     ]
     expect(guard(good, expected)).toBeNull()
     const extra: Row[] = [good[0]!, { pub: 2, kinds: [] }, { ...good[1]!, pub: 3 }]

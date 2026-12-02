@@ -9,6 +9,7 @@ bad-reask-overrides.cfg AnswerWins
 bad-compact-again.cfg CompactOnce
 bad-release-in-mem.cfg NoDup
 bad-finish-open.cfg ObligationsClosed
+bad-early-allow.cfg RefusedSendsNothing
 witness-answered.cfg NeverAnswered
 witness-compacted.cfg NeverCompacted
 witness-background.cfg NeverBackground

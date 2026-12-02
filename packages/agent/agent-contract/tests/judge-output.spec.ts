@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
-  POSITION_OUTPUTS,
+  POINT_OUTPUTS,
   judgeExtensionOutput,
   type ExtensionOutputJudgeInput,
-  type Position,
-  type PositionOutputKey,
+  type AgentPoint,
+  type PointOutputKey,
   type Subject,
 } from '@omne-harness/agent-contract'
 
@@ -24,27 +24,11 @@ const KINDS: readonly Kind[] = [
 
 const TABLE: Readonly<
   Record<
-    PositionOutputKey,
+    PointOutputKey,
     Readonly<{ allowed: readonly Kind[]; effective: Readonly<Record<Power, readonly Kind[]>> }>
   >
 > = {
   execution_started: {
-    allowed: ['observed', 'inject', 'stop', 'ask'],
-    effective: {
-      observe: ['observed'],
-      rewrite: ['observed', 'inject'],
-      veto: ['observed', 'inject', 'stop', 'ask'],
-    },
-  },
-  before_compaction: {
-    allowed: ['observed', 'inject', 'veto', 'stop', 'ask'],
-    effective: {
-      observe: ['observed'],
-      rewrite: ['observed', 'inject'],
-      veto: ['observed', 'inject', 'veto', 'stop', 'ask'],
-    },
-  },
-  after_compaction: {
     allowed: ['observed', 'inject', 'stop', 'ask'],
     effective: {
       observe: ['observed'],
@@ -116,20 +100,13 @@ const TABLE: Readonly<
 
 type Where = Pick<ExtensionOutputJudgeInput, 'position' | 'dimension' | 'purpose' | 'trigger'>
 
-const WHERE: Readonly<Record<PositionOutputKey, Where>> = {
+const WHERE: Readonly<Record<PointOutputKey, Where>> = {
   execution_started: {
     position: 'execution_started',
     dimension: null,
     purpose: null,
     trigger: null,
   },
-  before_compaction: {
-    position: 'before_compaction',
-    dimension: null,
-    purpose: null,
-    trigger: null,
-  },
-  after_compaction: { position: 'after_compaction', dimension: null, purpose: null, trigger: null },
   'before_model_call/main': {
     position: 'before_model_call',
     dimension: null,
@@ -165,7 +142,7 @@ const WHERE: Readonly<Record<PositionOutputKey, Where>> = {
   after_terminal: { position: 'after_terminal', dimension: null, purpose: null, trigger: null },
 }
 
-const ROWS = Object.keys(TABLE) as PositionOutputKey[]
+const ROWS = Object.keys(TABLE) as PointOutputKey[]
 
 const message = {
   id: 'msg_aaaaaaaaaaaaaaaaaaaaaa',
@@ -173,10 +150,8 @@ const message = {
   blocks: [{ kind: 'text', text: 'result' }],
 }
 
-const SUBJECTS: Readonly<Record<PositionOutputKey, Record<string, unknown>>> = {
+const SUBJECTS: Readonly<Record<PointOutputKey, Record<string, unknown>>> = {
   execution_started: { execution: 'exec-1', conditions: { owner: 'o' } },
-  before_compaction: { preparation: { kind: 'needs-compaction', plan: 'p' } },
-  after_compaction: { transition: { kind: 'committed' } },
   'before_model_call/main': {
     purpose: 'main',
     preparation: {
@@ -236,7 +211,7 @@ const card = {
   proposedRewrite: { option: 'yes', effectiveArguments: '{}' },
 }
 
-function rewrittenSubject(row: PositionOutputKey): Record<string, unknown> {
+function rewrittenSubject(row: PointOutputKey): Record<string, unknown> {
   const subject = structuredClone(SUBJECTS[row])
   if (row === 'before_model_call/main') {
     const preparation = subject.preparation as { input: Record<string, unknown> }
@@ -250,7 +225,7 @@ function rewrittenSubject(row: PositionOutputKey): Record<string, unknown> {
   return subject
 }
 
-function sampleOutput(kind: Kind, row: PositionOutputKey): unknown {
+function sampleOutput(kind: Kind, row: PointOutputKey): unknown {
   switch (kind) {
     case 'observed':
       return { kind }
@@ -275,7 +250,7 @@ type FixtureOverrides = Partial<Omit<ExtensionOutputJudgeInput, 'subject'>> &
   Readonly<{ subject?: Record<string, unknown> }>
 
 function inputFor(
-  row: PositionOutputKey,
+  row: PointOutputKey,
   power: Power,
   output: unknown,
   overrides: FixtureOverrides = {},
@@ -290,27 +265,27 @@ function reasonOf(judged: ReturnType<typeof judgeExtensionOutput>): string {
 
 describe('the position output table', () => {
   it('is exported as data that matches the design table and cannot be edited', () => {
-    expect(Object.keys(POSITION_OUTPUTS).sort()).toEqual([...ROWS].sort())
+    expect(Object.keys(POINT_OUTPUTS).sort()).toEqual([...ROWS].sort())
     for (const row of ROWS) {
-      expect(POSITION_OUTPUTS[row].allowed, row).toEqual(TABLE[row].allowed)
+      expect(POINT_OUTPUTS[row].allowed, row).toEqual(TABLE[row].allowed)
     }
-    expect(POSITION_OUTPUTS['before_model_call/main'].rewritable).toEqual([
+    expect(POINT_OUTPUTS['before_model_call/main'].rewritable).toEqual([
       ['preparation', 'input', 'system'],
       ['preparation', 'input', 'messages'],
       ['preparation', 'input', 'tools'],
       ['preparation', 'input', 'toolChoice'],
       ['preparation', 'input', 'parameters'],
     ])
-    expect(POSITION_OUTPUTS.before_action.rewritable).toEqual([['effectiveArguments']])
-    expect(POSITION_OUTPUTS['after_action/each'].rewritable).toEqual([['candidate', 'blocks']])
+    expect(POINT_OUTPUTS.before_action.rewritable).toEqual([['effectiveArguments']])
+    expect(POINT_OUTPUTS['after_action/each'].rewritable).toEqual([['candidate', 'blocks']])
     for (const row of ROWS) {
       if (!['before_model_call/main', 'before_action', 'after_action/each'].includes(row)) {
-        expect(POSITION_OUTPUTS[row].rewritable, row).toEqual([])
+        expect(POINT_OUTPUTS[row].rewritable, row).toEqual([])
       }
     }
-    expect(Object.isFrozen(POSITION_OUTPUTS)).toBe(true)
-    expect(Object.isFrozen(POSITION_OUTPUTS.before_action)).toBe(true)
-    expect(Object.isFrozen(POSITION_OUTPUTS.before_action.allowed)).toBe(true)
+    expect(Object.isFrozen(POINT_OUTPUTS)).toBe(true)
+    expect(Object.isFrozen(POINT_OUTPUTS.before_action)).toBe(true)
+    expect(Object.isFrozen(POINT_OUTPUTS.before_action.allowed)).toBe(true)
   })
 
   for (const row of ROWS) {
@@ -403,10 +378,10 @@ describe('ask', () => {
       card: {
         explanation: '',
         options: [{ id: 'ok', label: 'OK' }],
-        about: { position: 'after_compaction' },
+        about: { position: 'execution_started' },
       },
     }
-    const judged = judgeExtensionOutput(inputFor('after_compaction', 'veto', minimal))
+    const judged = judgeExtensionOutput(inputFor('execution_started', 'veto', minimal))
     expect(judged).toEqual({ kind: 'accepted', value: minimal })
     expect(judged.kind === 'accepted' && Object.keys(judged.value)).toEqual(['kind', 'card'])
   })
@@ -432,7 +407,7 @@ describe('rewrite', () => {
     ).toMatchObject({ kind: 'accepted' })
   })
 
-  const touches: readonly (readonly [string, PositionOutputKey, Record<string, unknown>])[] = [
+  const touches: readonly (readonly [string, PointOutputKey, Record<string, unknown>])[] = [
     [
       'a field outside the rewritable ones at before_action',
       'before_action',
@@ -601,17 +576,21 @@ describe('the seven steps in order', () => {
   it('refuses an unknown position and an unknown power before anything else', () => {
     const base = inputFor('before_action', 'veto', 'junk')
     expect(
-      reasonOf(judgeExtensionOutput({ ...base, position: 'before_persist_message' as Position })),
+      reasonOf(judgeExtensionOutput({ ...base, position: 'before_persist_message' as AgentPoint })),
     ).toBe('position_unknown')
     expect(
-      reasonOf(judgeExtensionOutput({ ...base, position: 'attempt_started' as Position })),
+      reasonOf(judgeExtensionOutput({ ...base, position: 'attempt_started' as AgentPoint })),
     ).toBe('position_unknown')
     expect(reasonOf(judgeExtensionOutput({ ...base, power: 'grant' as Power }))).toBe(
       'power_unknown',
     )
     expect(
       reasonOf(
-        judgeExtensionOutput({ ...base, position: 'nowhere' as Position, power: 'grant' as Power }),
+        judgeExtensionOutput({
+          ...base,
+          position: 'nowhere' as AgentPoint,
+          power: 'grant' as Power,
+        }),
       ),
     ).toBe('position_unknown')
   })
@@ -817,7 +796,7 @@ describe('the seven steps in order', () => {
     expect(
       reasonOf(
         judgeExtensionOutput(
-          inputFor('after_compaction', 'rewrite', sampleOutput('veto', 'after_compaction')),
+          inputFor('execution_started', 'rewrite', sampleOutput('veto', 'execution_started')),
         ),
       ),
     ).toBe('output_not_allowed_at_position')

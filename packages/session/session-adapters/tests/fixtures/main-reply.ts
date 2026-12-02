@@ -1,22 +1,23 @@
 import {
   decodeActionId,
-  type AgentJournal,
+  decodeStepId,
+  type Authority,
   type DurableEvidence,
+  type HandoffDecision,
+  type LoopJournalCommit,
+  type PendingHandoff,
 } from '@omne-harness/agent-contract'
 import { judgeMessage, type Message } from '@omne-harness/message'
 import { decodeModelCallId } from '@omne-harness/model-contract'
 import { decodeToolCallId } from '@omne-harness/tool-contract'
 import { assistantMessage } from '@omne-harness/session-contract/testing'
 import { ok, operation } from './common-journal.ts'
+import { nextCall, read } from './loop-writes.ts'
 import { sqlScene, type SqlScene } from './sql-scene.ts'
 
-export type Journal = AgentJournal<string>
-export type Commit = Parameters<Journal['commit']>[0]
-export type Request = Extract<NonNullable<Commit['handoff']>, { kind: 'prepare' }>['request']
-export type Decision = Extract<
-  NonNullable<Commit['handoff']>,
-  { kind: 'resolve' }
->['outcome']['decision']
+export type Commit = LoopJournalCommit<string>
+export type Request = PendingHandoff
+export type Decision = HandoffDecision
 
 export const PROVIDER = {
   owner: 'suite',
@@ -54,15 +55,18 @@ export type Source = 'model-reply' | 'tool-result'
 
 export async function opened(name: string) {
   const s = await sqlScene(name)
-  const open = ok(await s.view.journal.open(s.openInput))
+  const open = ok(await s.view.loopJournal.openLoop(s.openInput))
   return { s, authority: open.authority }
 }
 
 export async function load(s: SqlScene) {
-  return ok(await s.view.journal.load({ ...s.access, execution: s.execution }))
+  return read(s)
 }
 
-export async function prepared(s: SqlScene, authority: Commit['authority'], source: Source) {
+const STEP = ok(decodeStepId('loop-step-2'))
+
+/** Prepares the hand-off of a reply or a tool result alone, as a loop execution does before message admission. */
+export async function prepared(s: SqlScene, authority: Authority, source: Source) {
   const loaded = await load(s)
   const candidate = judgeMessage(
     source === 'model-reply' ? assistantMessage('reply') : toolMessage(),
@@ -78,16 +82,12 @@ export async function prepared(s: SqlScene, authority: Commit['authority'], sour
     kind: 'execution',
     reference: { kind: 'execution', execution: s.execution, operation: operation(`h-${source}`) },
     predecessor: loaded.revision,
-    position: {
-      step: loaded.checkpoint.step,
-      node: source === 'model-reply' ? 'I3' : 'T5',
-      slot: null,
-    },
+    position: { step: STEP, node: 'loop', slot: source === 'model-reply' ? 'reply' : 'result' },
     source:
       source === 'model-reply'
         ? {
             kind: 'model-reply',
-            step: loaded.checkpoint.step,
+            step: STEP,
             action: ACTION,
             call: MODEL_CALL,
             result: result({ kind: 'model', call: MODEL_CALL }),
@@ -103,49 +103,53 @@ export async function prepared(s: SqlScene, authority: Commit['authority'], sour
     predecessorHandoff: null,
   } as Request
   ok(
-    await s.view.journal.commit({
+    await s.view.loopJournal.appendLoop({
       ...s.access,
       execution: s.execution,
       operation: operation(`p-${source}`),
       authority,
       expected: loaded.revision,
-      checkpoint: { ...loaded.checkpoint, position: 'Q2', currentHandoff: request.reference },
-      state: { kind: 'advancing' },
+      append: [],
       events: [],
       effects: [],
       caller: { kind: 'none' },
-      replyAdmission: null,
       handoff: { kind: 'prepare', request },
-      finish: null,
     }),
   )
   return request
 }
 
+/** The append that applies the outcome of the prepared hand-off: the next call it asks, the message and its history. */
 export async function applied(
   s: SqlScene,
-  authority: Commit['authority'],
+  authority: Authority,
   request: Request,
   decision: Decision,
 ): Promise<Commit> {
   const loaded = await load(s)
-  const reply = request.source.kind === 'model-reply'
   const admission = decision.kind === 'prepared' ? decision.admission : decision.evidence
+  const action = ok(decodeActionId(`loop-call-${nextCall(loaded)}`))
   return {
     ...s.access,
     execution: s.execution,
     operation: operation(`ja-${request.source.kind}`),
     authority,
     expected: loaded.revision,
-    checkpoint: { ...loaded.checkpoint, position: 'Q4', currentHandoff: null },
-    state: { kind: 'advancing' },
+    append: [
+      {
+        kind: 'asked',
+        call: nextCall(loaded),
+        target: { kind: 'tool', tool: 'Files', action },
+        request: null,
+      },
+    ],
     events:
       decision.kind === 'prepared'
         ? [{ kind: 'message', message: decision.message, source: decision.admission }]
         : [],
     effects: [],
     caller:
-      !reply && decision.kind === 'prepared'
+      decision.kind === 'prepared'
         ? {
             kind: 'message',
             message: decision.message,
@@ -153,16 +157,18 @@ export async function applied(
             admission: decision.admission,
           }
         : { kind: 'none' },
-    replyAdmission: reply
+    ...(request.source.kind === 'model-reply'
       ? {
-          step: loaded.checkpoint.step,
-          action: ACTION,
-          call: MODEL_CALL,
-          resultVersion: RESULT_VERSION,
-          decision: decision.kind === 'prepared' ? 'admitted' : 'rejected',
-          source: admission,
+          replyAdmission: {
+            step: STEP,
+            action: ACTION,
+            call: MODEL_CALL,
+            resultVersion: RESULT_VERSION,
+            decision: decision.kind === 'prepared' ? 'admitted' : 'rejected',
+            source: admission,
+          },
         }
-      : null,
+      : {}),
     handoff: {
       kind: 'resolve',
       outcome: {
@@ -174,8 +180,7 @@ export async function applied(
         decision,
       },
     },
-    finish: null,
-  } as Commit
+  }
 }
 
 export const admitted = (request: Request): Decision => ({

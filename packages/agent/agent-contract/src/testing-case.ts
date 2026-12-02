@@ -20,7 +20,7 @@ export function uncoveredCase(name: string, capability: string): ConformanceCase
   }
 }
 
-export const DOUBLE_EVENT_SCHEMA: Adoption = Object.freeze({
+const DOUBLE_EVENT_SCHEMA: Adoption = Object.freeze({
   owner: 'double',
   name: 'agent-event',
   revision: '1',

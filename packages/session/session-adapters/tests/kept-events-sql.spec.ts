@@ -5,6 +5,7 @@ import { resolveModelInvocationRef } from '@omne-harness/model-contract'
 import { evidence } from '@omne-harness/session-contract/testing'
 import { readExecutionInterpretation } from '../src/cordis/journal-state.ts'
 import { ok, operation } from './fixtures/common-journal.ts'
+import { askedOf, commitOf, feed, issue, nextCall, read } from './fixtures/loop-writes.ts'
 import { sqlScene, type SqlScene } from './fixtures/sql-scene.ts'
 
 const EVENTS = 'execution-record.events'
@@ -29,30 +30,7 @@ function reader(s: SqlScene, cold: boolean) {
 it('the events a provider of this process published are read back as the store reads them, without a read', async () => {
   const s = await sqlScene('kept-events')
   try {
-    const journal = s.view.journal
-    const { authority } = ok(await journal.open(s.openInput))
-    const load = async () => ok(await journal.load({ ...s.access, execution: s.execution }))
-    const commit = async (id: string, change: object) => {
-      const loaded = await load()
-      ok(
-        await journal.commit({
-          ...s.access,
-          execution: s.execution,
-          operation: operation(id),
-          authority,
-          expected: loaded.revision,
-          checkpoint: loaded.checkpoint,
-          state: { kind: 'advancing' },
-          events: [],
-          effects: [],
-          caller: { kind: 'none' },
-          replyAdmission: null,
-          handoff: null,
-          finish: null,
-          ...change,
-        }),
-      )
-    }
+    ok(await s.view.loopJournal.openLoop(s.openInput))
     const warm = reader(s, false)
     const cold = reader(s, true)
     let cursor = 0
@@ -84,12 +62,7 @@ it('the events a provider of this process published are read back as the store r
       fixed: evidence('request'),
     }
     const waits = [{ kind: 'producer' as const, pending }]
-    await commit('wait', {
-      checkpoint: { ...(await load()).checkpoint, calls: [pending] },
-      state: { kind: 'waiting', waits },
-      events: [{ kind: 'waiting', waits }],
-      effects: [{ action: pending.action, pending, authority }],
-    })
+    await issue(s, 'wait', [pending], { events: [{ kind: 'waiting', waits }] })
     await step()
     const { material: _material, ...draft } = result
     ok(
@@ -105,8 +78,7 @@ it('the events a provider of this process published are read back as the store r
         },
       }),
     )
-    await commit('processed', {
-      checkpoint: { ...(await load()).checkpoint, calls: [] },
+    const processed = await feed(s, 'processed', pending, {
       events: [
         {
           kind: 'producer',
@@ -123,26 +95,12 @@ it('the events a provider of this process published are read back as the store r
         },
       ],
     })
+    ok(processed)
     expect(await step()).toBe(0)
-    const other = s.fresh()
-    const loaded = await load()
-    ok(
-      await other.journal.commit({
-        ...s.access,
-        execution: s.execution,
-        operation: operation('by-another'),
-        authority,
-        expected: loaded.revision,
-        checkpoint: loaded.checkpoint,
-        state: { kind: 'advancing' },
-        events: [],
-        effects: [],
-        caller: { kind: 'none' },
-        replyAdmission: null,
-        handoff: null,
-        finish: null,
-      }),
-    )
+    const another = await commitOf(s, 'by-another', {
+      append: [askedOf(nextCall(await read(s)), 'by-another')],
+    })
+    ok(await s.fresh().loopJournal.appendLoop(another))
     expect(await step()).toBe(0)
   } finally {
     await s.close()

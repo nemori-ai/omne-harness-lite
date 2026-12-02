@@ -83,7 +83,7 @@ function logReceiptOf(
     : null
 }
 
-export interface MemorySessionTransactions<P> extends SessionTransactionPort<P> {
+interface MemorySessionTransactions<P> extends SessionTransactionPort<P> {
   readonly durability: 'none'
   readonly controls: Readonly<{
     entriesOf(tenant: TenantId, session: SessionId): readonly HistoryEntry[]
@@ -134,7 +134,7 @@ export function commitAccessMatches<P>(
   )
 }
 
-export interface MemorySessionLogTransactions<P> extends MemorySessionTransactions<P> {
+interface MemorySessionLogTransactions<P> extends MemorySessionTransactions<P> {
   readonly commitLog: NonNullable<SessionTransactionPort<P>['commitLog']>
   readonly controls: MemorySessionTransactions<P>['controls'] &
     Readonly<{
@@ -176,7 +176,7 @@ function keyOf(tenant: TenantId, session: SessionId): Outcome<string, SessionFai
   return succeed(`${text.value}\u0000${session}`)
 }
 
-export function pendingReasonsOf(snapshot: WorkSnapshot): readonly PendingReason[] {
+function pendingReasonsOf(snapshot: WorkSnapshot): readonly PendingReason[] {
   const reasons: PendingReason[] = []
   if (snapshot.tasks.some(task => task.kind === 'initialization')) reasons.push('initialization')
   if (snapshot.unresolved.length > 0) reasons.push('unresolved')

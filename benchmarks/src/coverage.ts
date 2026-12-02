@@ -72,6 +72,10 @@ export const NOT_COVERED: Readonly<Record<string, string>> = {
     'a result the product keeps apart from the log; the tool-result suite stays under that size',
   'call.background-settled':
     'a background command that ends; those of the background-calls suite sleep to the end',
+  'call.voided':
+    'a call its callee says it never took or lost, or one Tool refuses; every workload has each call taken',
+  'call.unassociated':
+    'a tool call Tool says it did not take, so the loop takes the association back; every workload has Tool take each call',
   'extension.passage': 'a loop extension of the tenant; no workload installs one',
 }
 

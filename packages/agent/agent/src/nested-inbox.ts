@@ -5,7 +5,7 @@ import type {
   NestedActionVerdict,
 } from '@omne-harness/agent-contract'
 import { canonical } from './canonical.ts'
-import type { NestedRequest } from './loop/nested.ts'
+import type { NestedRequest } from './nested.ts'
 
 type Asked<P> = Parameters<NestedActionAdmission<P>['admit']>[0]
 type Entry = {

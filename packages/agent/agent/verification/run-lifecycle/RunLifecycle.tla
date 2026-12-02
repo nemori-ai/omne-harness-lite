@@ -28,7 +28,7 @@ EXTENDS Naturals, FiniteSets, TLC
 
 CONSTANTS
   MaxSteps,            \* steps the environment may drive (bound of the model)
-  MaxRunSteps,         \* the configured step limit (factory `maxRunSteps`)
+  MaxRunSteps,         \* the step bound; the engine bounds calls instead (`maxLoopCalls`)
   MaxActions,          \* tool calls one reply may carry: 1 or 2
   MaxCrashes, MaxRefuse, MaxRejects, MaxTicks, MaxUnknown,
   MaxAdmUnavailable,   \* times the admission may answer unavailable before it answers
@@ -349,7 +349,7 @@ Decide ==
            /\ UNCHANGED <<env, run>>
         \/ Refuse
 
-(* F1: the candidate; F3: tryFinish, the only terminal commit. *)
+(* F1: the candidate; F3: the finishing append, the only terminal commit. *)
 Candidate ==
   /\ Ready /\ d.node = "F1"
   /\ UNCHANGED <<m, acts, w>>

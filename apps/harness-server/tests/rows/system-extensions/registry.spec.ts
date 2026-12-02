@@ -167,3 +167,20 @@ describe('the system source the Agent host reads', () => {
     expect(stranger).toMatchObject({ failure: { diagnostic: 'no system extension is a' } })
   })
 })
+
+describe("the system source at a loop's points", () => {
+  it('gives a member placed at a loop point at that point alone, and never at Agent points', async () => {
+    const { root, registry } = await registryOf(['first'])
+    const source = systemExtensionsOf(root)
+    const atAgent = member('a')
+    const atPoint = {
+      ...member('b'),
+      declaration: { name: 'b', position: 'default.after_compaction' },
+    } as unknown as EnabledExtension
+    registry.contribute(provider('first', atAgent, atPoint).contributed)
+    expect(await source.read({} as never)).toEqual({ ok: [atAgent] })
+    const read = (point: string) => source.readPoint({ point } as never)
+    expect(await read('default.after_compaction')).toEqual({ ok: [atPoint] })
+    expect(await read('default.before_compaction')).toEqual({ ok: [] })
+  })
+})

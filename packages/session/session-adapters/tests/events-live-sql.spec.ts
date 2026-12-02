@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest'
 import { evidence, ok, operation } from './fixtures/common-journal.ts'
+import { append, askedOf, callOf, issue, nextCall, read } from './fixtures/loop-writes.ts'
 import { sqlScene } from './fixtures/sql-scene.ts'
 import { keptToolCall } from './fixtures/tool-call.ts'
 
@@ -7,8 +8,8 @@ it('a live stream of events goes on across the writes after which the replica is
   const s = await sqlScene('events-live')
   const stop = new AbortController()
   try {
-    const journal = s.view.journal
-    const { authority } = ok(await journal.open(s.openInput))
+    const { journal } = s.view
+    ok(await s.view.loopJournal.openLoop(s.openInput))
     const seen: string[] = []
     const failed: unknown[] = []
     const stream = journal.output.events({
@@ -28,36 +29,11 @@ it('a live stream of events goes on across the writes after which the replica is
         failed.push(error)
       }
     })()
-    const load = async () => ok(await journal.load({ ...s.access, execution: s.execution }))
-    const commit = async (name: string, change: object) => {
-      const loaded = await load()
-      ok(
-        await journal.commit({
-          ...s.access,
-          execution: s.execution,
-          operation: operation(name),
-          authority,
-          expected: loaded.revision,
-          checkpoint: loaded.checkpoint,
-          state: { kind: 'advancing' },
-          events: [],
-          effects: [],
-          caller: { kind: 'none' },
-          replyAdmission: null,
-          handoff: null,
-          finish: null,
-          ...change,
-        }),
-      )
-    }
+    const commit = async (name: string) =>
+      ok(await append(s, name, { append: [askedOf(nextCall(await read(s)), name)] }))
     const tool = await keptToolCall({ view: s.view, access: s.access, execution: s.execution })
     const waits = [{ kind: 'producer' as const, pending: tool.pending }]
-    await commit('wait', {
-      checkpoint: { ...(await load()).checkpoint, calls: [tool.pending] },
-      state: { kind: 'waiting', waits },
-      events: [{ kind: 'waiting', waits }],
-      effects: [{ action: tool.pending.action, pending: tool.pending, authority }],
-    })
+    await issue(s, 'wait', [tool.pending], { events: [{ kind: 'waiting', waits }] })
     await vi.waitFor(() => expect(seen).toContain('waiting'))
     // Caught up, the stream waits: it reads nothing until the book turns.
     let reads = 0
@@ -68,9 +44,17 @@ it('a live stream of events goes on across the writes after which the replica is
     await new Promise(resolve => setTimeout(resolve, 50))
     s.rewriteReads.current = null
     expect(reads).toBe(0)
-    // The step lets the call go: open items close, and the provider rebuilds its replica.
-    await commit('let-go', { checkpoint: { ...(await load()).checkpoint, calls: [] } })
-    for (const step of [1, 2]) await commit(`later-${String(step)}`, {})
+    // The record hands the call over: open items close, and the provider rebuilds its replica.
+    const call = await callOf(s, tool.pending.action)
+    ok(
+      await append(s, 'let-go', {
+        append: [
+          { kind: 'custody', call, action: null, why: 'background' },
+          { kind: 'fed', call, answer: { kind: 'inline', value: 'backgrounded' } },
+        ],
+      }),
+    )
+    for (const step of [1, 2]) await commit(`later-${String(step)}`)
     ok(
       await journal.control({
         ...s.access,

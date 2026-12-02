@@ -33,6 +33,7 @@ import {
   type ToolDeliveryReader,
 } from '../src/cordis/tool-log-consumption.ts'
 import { ok, operation, operationId, scene } from './fixtures/common-journal.ts'
+import { issue } from './fixtures/loop-writes.ts'
 import { cancel } from './fixtures/progression.ts'
 import { toolCall } from './fixtures/tool-call.ts'
 import {
@@ -53,25 +54,7 @@ async function toolScene(name: string, bind = true) {
   const s = await scene(name)
   const tool = toolCall(s.access.tenant, name)
   const waits = [{ kind: 'producer' as const, pending: tool.pending }]
-  ok(
-    await s.view.journal.commit({
-      ...s.access,
-      execution: s.execution,
-      operation: operation('pending'),
-      authority: s.opened.authority,
-      expected: s.opened.receipt.revision,
-      checkpoint: { ...s.checkpoint, calls: [tool.pending] },
-      state: { kind: 'waiting', waits },
-      events: [{ kind: 'waiting', waits }],
-      effects: [
-        { pending: tool.pending, action: tool.pending.action, authority: s.opened.authority },
-      ],
-      caller: { kind: 'none' },
-      replyAdmission: null,
-      handoff: null,
-      finish: null,
-    }),
-  )
+  await issue(s, 'pending', [tool.pending], { events: [{ kind: 'waiting', waits }] })
   const bindCall = async () =>
     ok(
       await s.backend.controls.interpret({
@@ -920,7 +903,7 @@ describe('AD-06 trigger: the event of the Journal plugin wakes the consumption',
       wraps: {
         load: async input => {
           loads += 1
-          const loaded = await s.view.journal.load(input)
+          const loaded = await s.view.status(input)
           return 'ok' in loaded && loads === 2
             ? succeed({ ...loaded.ok, revision: `${loaded.ok.revision}-moved` as never })
             : loaded

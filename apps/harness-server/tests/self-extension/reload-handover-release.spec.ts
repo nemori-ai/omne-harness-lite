@@ -115,7 +115,7 @@ describe('a person reloads a session while its run goes on, on the release tree'
   )
 
   it(
-    'while the Model is asked: the reload waits for the step to end, then the run is handed over and the call is not sent again',
+    'while the Model is asked: the run is handed over as soon as its commit is settled, and the call is not sent again',
     { tags: ['slow'], timeout: 300_000 },
     async () => {
       const model = recordingModel()
@@ -159,16 +159,18 @@ describe('a person reloads a session while its run goes on, on the release tree'
               async () => held,
               count => count === 1,
             )
-            let answered = false
-            const reloading = reload(tree, child, 'reload-1').finally(() => (answered = true))
-            await sleep(1_500)
-            expect(answered).toBe(false)
-
-            gate.resolve()
-            expect(answerOf(await reloading)).toEqual({
+            // Agent SPEC「受理、恢复与接管」: the handover does not wait for the call; the next attempt takes its answer.
+            const reloading = reload(tree, child, 'reload-1')
+            const answered = await Promise.race([
+              reloading,
+              sleep(60_000).then(() => 'still waiting'),
+            ])
+            expect(typeof answered === 'string' ? answered : answerOf(answered)).toEqual({
               outcome: 'succeeded',
               body: { kind: 'handed-over' },
             })
+
+            gate.resolve()
             writeFileSync(join(project, 'second'), 'SECOND-DONE')
             const after = await runEnds(tree, child, 2)
 

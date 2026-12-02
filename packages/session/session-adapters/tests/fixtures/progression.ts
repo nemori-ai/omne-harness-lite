@@ -1,8 +1,4 @@
-import {
-  decodeAgentExecutionId,
-  decodeInputId,
-  type JournalCommit,
-} from '@omne-harness/agent-contract'
+import { decodeAgentExecutionId, decodeInputId, type Waiting } from '@omne-harness/agent-contract'
 import { creation, ordinaryInput, guard } from '@omne-harness/session-contract/testing'
 import {
   scene,
@@ -13,6 +9,7 @@ import {
   instance,
   openInput,
 } from './common-journal.ts'
+import { finishLoop, takeLoop } from './loop-writes.ts'
 export type Scene = Awaited<ReturnType<typeof scene>>
 export async function handed(
   s: Scene,
@@ -67,39 +64,8 @@ export async function accept(s: Scene, id: string) {
     priority: 'ordinary' as const,
   }
 }
-export async function take(
-  s: Scene,
-  name = 'take',
-  waits: readonly import('@omne-harness/agent-contract').Waiting[] = [],
-) {
-  const loaded = ok(await s.view.journal.load({ ...s.access, execution: s.execution })),
-    page = ok(
-      await s.view.journal.inputs({
-        ...s.access,
-        execution: s.execution,
-        watermark: loaded.inputWatermark,
-      }),
-    )
-  return ok(
-    await s.view.journal.commit({
-      ...s.access,
-      execution: s.execution,
-      operation: operation(name),
-      authority: s.opened.authority,
-      expected: loaded.revision,
-      checkpoint: { ...loaded.checkpoint, inputBatch: page.batch },
-      state: waits.length ? { kind: 'waiting', waits } : { kind: 'advancing' },
-      events: [
-        { kind: 'input-taken', batch: page.batch },
-        ...(waits.length ? [{ kind: 'waiting' as const, waits }] : []),
-      ],
-      effects: [],
-      caller: { kind: 'none' },
-      replyAdmission: null,
-      handoff: null,
-      finish: null,
-    }),
-  )
+export async function take(s: Scene, name = 'take', waits: readonly Waiting[] = []) {
+  return takeLoop(s, name, waits)
 }
 export async function cancel(s: Scene, name = 'cancel') {
   const snapshot = ok(await s.backend.transactions.readWork(s.access))
@@ -175,70 +141,17 @@ export async function start(s: Scene, name = 'second') {
     instance: instance(`instance-${name}`),
     grant: result.ok.receipt.source,
     initial,
-    checkpoint: s.checkpoint,
   })
-  const opened = ok(await s.view.journal.open(input))
+  const opened = ok(await s.view.loopJournal.openLoop(input))
   return { ok: { ...s, execution, input, opened, initial } }
 }
-export async function prepareEnd(s: Scene, name = 'end') {
-  const load = async () => ok(await s.view.journal.load({ ...s.access, execution: s.execution }))
-  const commit = async (step: string, finish: JournalCommit<string>['finish']) => {
-    const loaded = await load()
-    ok(
-      await s.view.journal.commit({
-        ...s.access,
-        execution: s.execution,
-        operation: operation(`${name}-${step}`),
-        authority: loaded.executionAttachment ?? s.opened.authority,
-        expected: loaded.revision,
-        checkpoint: { ...loaded.checkpoint, position: step },
-        state: { kind: 'settling' },
-        events: [],
-        effects: [],
-        caller: { kind: 'none' },
-        replyAdmission: null,
-        handoff: null,
-        finish: finish === null ? null : { ...finish, inputWatermark: loaded.inputWatermark },
-      }),
-    )
-  }
-  await commit('F1', {
-    origin: evidence(`${name}-origin`),
-    conclusion: { kind: 'complete' },
-    failure: null,
-    inputWatermark: evidence('replaced'),
-    conditions: evidence(`${name}-conditions`),
-  })
-  await commit('F2', null)
-  const settling = await load()
-  if (settling.state.kind !== 'settling') throw new Error('settling expected')
-  ok(
-    await s.view.journal.prepareFinish({
-      ...s.access,
-      execution: s.execution,
-      operation: operation(`${name}-prepare`),
-      authorization: {
-        kind: 'advancement',
-        authority: settling.executionAttachment ?? s.opened.authority,
-      },
-      expected: settling.revision,
-      candidate: settling.state.intent.candidate,
-    }),
-  )
-  return load()
+/** Ends the execution complete, as the engine does once it took every input it holds. */
+export async function end(s: Scene, name = 'end') {
+  return finishLoop(s, name)
 }
-export async function end(s: Scene, name = 'end', ready?: Awaited<ReturnType<typeof prepareEnd>>) {
-  const loaded = ready ?? (await prepareEnd(s, name))
-  if (loaded.state.kind !== 'settling') throw new Error('settling expected')
-  return s.view.journal.tryFinish({
-    ...s.access,
-    execution: s.execution,
-    operation: operation(name),
-    expected: loaded.revision,
-    authorization: {
-      kind: 'advancement',
-      authority: loaded.executionAttachment ?? s.opened.authority,
-    },
-    intent: loaded.state.intent,
-  })
+/** The result responsibilities the Journal holds for the execution: no execution read lists them. */
+export function resultsOf(s: Pick<Scene, 'view' | 'execution'>) {
+  const found = [...s.view.controls.records().values()].find(item => item.id === s.execution)
+  if (found === undefined) throw new Error(`the Journal holds no execution ${s.execution}`)
+  return structuredClone(found.results)
 }

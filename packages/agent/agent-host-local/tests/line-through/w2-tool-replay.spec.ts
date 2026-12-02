@@ -6,7 +6,6 @@ import { openW2World, replyText, toolCallBlock } from './w2-world.ts'
 it('answers saved to a Tool result pushed again for its settled execution, and keeps it out of the next Run', async () => {
   const release = Promise.withResolvers<void>()
   const w = await openW2World({
-    reception: 'routed',
     model: a =>
       a.index === 0
         ? { parts: [toolCallBlock('first-tool')], reason: 'tool-suggestions' }

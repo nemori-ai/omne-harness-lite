@@ -4,6 +4,7 @@ import {
   type AgentJournal,
   type CommandReceipt,
   type Failure,
+  type LoopJournalCommit,
 } from '@omne-harness/agent-contract'
 import type { Outcome } from '@omne-harness/operation-result'
 import { judgeMessage } from '@omne-harness/message'
@@ -21,6 +22,7 @@ import {
   submitInput,
   type SceneQualification,
 } from './fixtures/common-journal.ts'
+import { sayWrite, takeLoop } from './fixtures/loop-writes.ts'
 import { resultCall } from './fixtures/result-call.ts'
 import { accept, take } from './fixtures/progression.ts'
 import { retainedCompaction, compactionFixtureGeneration } from './fixtures/compaction.ts'
@@ -34,7 +36,7 @@ const outrun = {
   },
 }
 type Joint = 'message' | 'context-transition' | 'custody' | 'processed'
-type CommitRequest = Parameters<AgentJournal<string>['commit']>[0]
+type CommitRequest = LoopJournalCommit<string>
 type ResultRequest = Parameters<AgentJournal<string>['recordResult']>[0]
 type Prepared = Readonly<{
   s: Scene
@@ -46,34 +48,21 @@ type Prepared = Readonly<{
 
 async function messageScene(name: string, qualification: SceneQualification): Promise<Prepared> {
   const s = await scene(name, undefined, qualification)
-  const taken = await take(s)
+  await take(s)
   const message = assistantMessage('answer')
-  const request: CommitRequest = {
-    ...s.access,
-    execution: s.execution,
-    operation: operation('message-tail'),
-    authority: s.opened.authority,
-    expected: taken.revision,
-    checkpoint: s.checkpoint,
-    state: { kind: 'advancing' },
-    events: [{ kind: 'message', message, source: evidence('message-admission') }],
-    effects: [],
-    caller: {
-      kind: 'message',
-      message,
-      source: evidence('message-source'),
-      admission: evidence('message-admission'),
-    },
-    replyAdmission: null,
-    handoff: null,
-    finish: null,
-  }
+  const request = await sayWrite(
+    s,
+    'message-tail',
+    message,
+    evidence('message-source'),
+    evidence('message-admission'),
+  )
   return {
     s,
     joint: 'message',
     command: 'recordMessage',
     request,
-    write: () => s.view.journal.commit(request),
+    write: () => s.view.loopJournal.appendLoop(request),
   }
 }
 
@@ -98,35 +87,18 @@ async function compactionScene(name: string, qualification: SceneQualification):
     derivation: compactionFixtureGeneration,
   })
   if (!('ok' in judged)) throw new Error('valid compaction message required')
+  await takeLoop(s, 'compaction-take')
   const retained = await retainedCompaction(
     { ...s, history: s.backend.transactions.history },
     judged.ok,
   )
-  const request: CommitRequest = {
-    ...s.access,
-    execution: s.execution,
-    operation: operation('compact'),
-    authority: s.opened.authority,
-    expected: retained.receipt.revision,
-    checkpoint: retained.checkpoint,
-    state: { kind: 'advancing' },
-    events: [],
-    effects: [],
-    replyAdmission: null,
-    handoff: null,
-    finish: null,
-    caller: {
-      kind: 'context-transition',
-      value: retained.value,
-      admission: evidence('admitted-summary'),
-    },
-  }
+  const request = retained.write
   return {
     s,
     joint: 'context-transition',
     command: 'commitDerived',
     request,
-    write: () => s.view.journal.commit(request),
+    write: () => s.view.loopJournal.appendLoop(request),
   }
 }
 

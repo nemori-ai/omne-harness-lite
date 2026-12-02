@@ -11,7 +11,7 @@ import {
   type AgentRuntime,
   type CommandReceipt,
   type ExecutionControl,
-  type ExecutionSnapshot,
+  type ExecutionStatusSnapshot,
   type Failure,
   type Reply,
 } from '@omne-harness/agent-contract'
@@ -180,7 +180,7 @@ async function assembled(options: { mount?: readonly string[] } = {}) {
       instance: AgentInstanceId,
     ) => Outcome<'handle', Failure> | Promise<Outcome<'handle', Failure>>)[],
     query: [] as Awaited<ReturnType<AgentExecutionRecoveryService<unknown>['query']>>[],
-    load: [] as Awaited<ReturnType<AgentExecutionRecoveryService<unknown>['load']>>[],
+    status: [] as Awaited<ReturnType<AgentExecutionRecoveryService<unknown>['status']>>[],
     contact: [] as Awaited<ReturnType<AgentExecutionRecoveryService<unknown>['contact']>>[],
     handOver: [] as Awaited<ReturnType<AgentExecutionRecoveryService<unknown>['handOver']>>[],
     submit: [] as Outcome<CommandReceipt, Failure>[],
@@ -257,18 +257,12 @@ async function assembled(options: { mount?: readonly string[] } = {}) {
         succeed({ kind: 'committed', receipt: receiptFor(input.operation, 'committed') })
       )
     }
-    readonly load: AgentExecutionRecoveryService<unknown>['load'] = async input => {
-      calls.push({ method: 'load', input })
-      return (
-        script.load.shift() ??
-        fail({ kind: 'unavailable', owner: 'test', diagnostic: 'no load scripted' })
-      )
-    }
     readonly status: AgentExecutionRecoveryService<unknown>['status'] = async input => {
-      const loaded = await this.load(input)
-      if ('failure' in loaded) return loaded
-      const { execution, revision, state, history, executionAttachment } = loaded.ok
-      return { ok: { execution, revision, state, history, executionAttachment } }
+      calls.push({ method: 'status', input })
+      return (
+        script.status.shift() ??
+        fail({ kind: 'unavailable', owner: 'test', diagnostic: 'no status scripted' })
+      )
     }
     readonly reconcile: AgentExecutionRecoveryService<unknown>['reconcile'] = async input => {
       calls.push({ method: 'reconcile', input })
@@ -752,7 +746,7 @@ describe('another tenant is never served', () => {
     const f = await assembled()
     f.script.query.push(fail({ kind: 'denied', action: 'query' }))
     expect(await f.drive().query(target())).toEqual({ failure: { kind: 'denied' } })
-    f.script.load.push(fail({ kind: 'denied', action: 'load' }))
+    f.script.status.push(fail({ kind: 'denied', action: 'status' }))
     expect(
       await f.drive().inspect({ tenant: A.tenant, session: A.session, execution: EXECUTION }),
     ).toEqual({ failure: { kind: 'denied' } })
@@ -1036,15 +1030,15 @@ const authority = {
   source: evidence('attached'),
 }
 function snapshot(
-  state: ExecutionSnapshot['state'],
+  state: ExecutionStatusSnapshot['state'],
   attachment: typeof authority | null,
-): ExecutionSnapshot {
+): ExecutionStatusSnapshot {
   return {
     revision: agentRevision,
     state,
     executionAttachment: attachment,
     history: evidence('history'),
-  } as unknown as ExecutionSnapshot
+  } as unknown as ExecutionStatusSnapshot
 }
 
 describe('detach hands back the loaded attachment', () => {
@@ -1059,9 +1053,9 @@ describe('detach hands back the loaded attachment', () => {
 
   it('loads the Authority and detaches with it and a reason basis', async () => {
     const f = await assembled()
-    f.script.load.push(succeed(snapshot({ kind: 'advancing' }, authority)))
+    f.script.status.push(succeed(snapshot({ kind: 'advancing' }, authority)))
     expect(await f.drive().detach(detachInput)).toEqual({ ok: evidence('handed-back') })
-    expect(f.methods()).toEqual(['load', 'detach'])
+    expect(f.methods()).toEqual(['status', 'detach'])
     expect(f.calls[1]!.input).toMatchObject({
       operation: 'dop_detach-1',
       authority,
@@ -1071,18 +1065,18 @@ describe('detach hands back the loaded attachment', () => {
 
   it('recognizes an attachment that was handed back already: it answers that handover and does not detach', async () => {
     const f = await assembled()
-    f.script.load.push(
+    f.script.status.push(
       succeed(snapshot({ kind: 'suspended', handoff: evidence('handover') }, null)),
     )
     expect(await f.drive().detach(detachInput)).toEqual({ ok: evidence('handover') })
-    expect(f.methods()).toEqual(['load'])
+    expect(f.methods()).toEqual(['status'])
   })
 
   it('without an attachment it answers unavailable and does not detach', async () => {
     const f = await assembled()
-    f.script.load.push(succeed(snapshot({ kind: 'advancing' }, null)))
+    f.script.status.push(succeed(snapshot({ kind: 'advancing' }, null)))
     expect(await f.drive().detach(detachInput)).toHaveProperty('failure.kind', 'unavailable')
-    expect(f.methods()).toEqual(['load'])
+    expect(f.methods()).toEqual(['status'])
   })
 })
 
@@ -1098,9 +1092,9 @@ describe('handOver asks the runtime that holds the attachment, for a reload', ()
 
   it('loads the Authority and asks with it and a reason basis; it does not detach by force', async () => {
     const f = await assembled()
-    f.script.load.push(succeed(snapshot({ kind: 'advancing' }, authority)))
+    f.script.status.push(succeed(snapshot({ kind: 'advancing' }, authority)))
     expect(await f.drive().handOver(handOverInput)).toEqual({ ok: evidence('handed-over') })
-    expect(f.methods()).toEqual(['load', 'handOver'])
+    expect(f.methods()).toEqual(['status', 'handOver'])
     expect(f.calls[1]!.input).toMatchObject({
       operation: 'dop_handover-1',
       authority,
@@ -1110,18 +1104,18 @@ describe('handOver asks the runtime that holds the attachment, for a reload', ()
 
   it('answers the handoff of an execution that is suspended already, and asks nothing', async () => {
     const f = await assembled()
-    f.script.load.push(
+    f.script.status.push(
       succeed(snapshot({ kind: 'suspended', handoff: evidence('handover') }, null)),
     )
     expect(await f.drive().handOver(handOverInput)).toEqual({ ok: evidence('handover') })
-    expect(f.methods()).toEqual(['load'])
+    expect(f.methods()).toEqual(['status'])
   })
 
   it.each(['terminal', 'stale-advance', 'busy'] as const)(
     'passes the refusal %s on as it is',
     async kind => {
       const f = await assembled()
-      f.script.load.push(succeed(snapshot({ kind: 'advancing' }, authority)))
+      f.script.status.push(succeed(snapshot({ kind: 'advancing' }, authority)))
       f.script.handOver.push(fail({ kind }))
       expect(await f.drive().handOver(handOverInput)).toEqual({ failure: { kind } })
     },
@@ -1135,7 +1129,7 @@ describe('inspect maps the snapshot and never says missing', () => {
   it.each<
     [
       string,
-      ExecutionSnapshot['state'],
+      ExecutionStatusSnapshot['state'],
       typeof authority | null,
       Partial<Awaited<ReturnType<AgentDrivePort['inspect']>>>,
     ]
@@ -1210,7 +1204,7 @@ describe('inspect maps the snapshot and never says missing', () => {
     ],
   ])('%s', async (_name, state, attachment, expected) => {
     const f = await assembled()
-    f.script.load.push(succeed(snapshot(state, attachment)))
+    f.script.status.push(succeed(snapshot(state, attachment)))
     expect(await inspect(f)).toEqual(expected)
   })
 
@@ -1221,7 +1215,7 @@ describe('inspect maps the snapshot and never says missing', () => {
 
   it('asks the host about the runtime of an active attachment, and carries a lost judgment as evidence', async () => {
     const f = await assembled()
-    f.script.load.push(succeed(snapshot({ kind: 'advancing' }, authority)))
+    f.script.status.push(succeed(snapshot({ kind: 'advancing' }, authority)))
     f.script.contact.push(succeed({ kind: 'lost', evidence: evidence('host-lock') }))
     expect(await inspect(f)).toHaveProperty('ok.lost', evidence('host-lock'))
     const asked = f.calls.find(call => call.method === 'contact')
@@ -1237,14 +1231,14 @@ describe('inspect maps the snapshot and never says missing', () => {
     ],
   ])('has no lost judgment for %s, and the status is still answered', async (_name, contact) => {
     const f = await assembled()
-    f.script.load.push(succeed(snapshot({ kind: 'advancing' }, authority)))
+    f.script.status.push(succeed(snapshot({ kind: 'advancing' }, authority)))
     f.script.contact.push(contact)
     expect(await inspect(f)).toMatchObject({
       ok: { state: 'open', attachment: 'active', lost: null },
     })
   })
 
-  it.each<[string, ExecutionSnapshot['state'], typeof authority | null]>([
+  it.each<[string, ExecutionStatusSnapshot['state'], typeof authority | null]>([
     ['a suspended execution', { kind: 'suspended', handoff: evidence('h') }, null],
     ['an execution without attachment', { kind: 'reconciling' }, null],
     [
@@ -1258,7 +1252,7 @@ describe('inspect maps the snapshot and never says missing', () => {
     ],
   ])('does not ask the host about %s', async (_name, state, attachment) => {
     const f = await assembled()
-    f.script.load.push(succeed(snapshot(state, attachment)))
+    f.script.status.push(succeed(snapshot(state, attachment)))
     await inspect(f)
     expect(f.calls.some(call => call.method === 'contact')).toBe(false)
   })
@@ -1269,23 +1263,23 @@ describe('inspect maps the snapshot and never says missing', () => {
     f.ctx.on('session-adapters/agent-published', (...named) => {
       woken.push(named)
     })
-    const others: [ExecutionSnapshot['state'], typeof authority | null][] = [
+    const others: [ExecutionStatusSnapshot['state'], typeof authority | null][] = [
       [{ kind: 'advancing' }, authority],
       [{ kind: 'suspended', handoff: evidence('h') }, null],
       [{ kind: 'reconciling' }, null],
     ]
     for (const [state, attachment] of others) {
-      f.script.load.push(succeed(snapshot(state, attachment)))
+      f.script.status.push(succeed(snapshot(state, attachment)))
       await inspect(f)
     }
     await new Promise(resolve => setTimeout(resolve, 0))
     expect(woken).toEqual([])
-    const ended: ExecutionSnapshot['state'] = {
+    const ended: ExecutionStatusSnapshot['state'] = {
       kind: 'ended',
       conclusion: { kind: 'complete' },
       disposition: evidence('disposition'),
     }
-    f.script.load.push(succeed(snapshot(ended, null)))
+    f.script.status.push(succeed(snapshot(ended, null)))
     expect(await inspect(f)).toHaveProperty('ok.state', 'ended')
     await new Promise(resolve => setTimeout(resolve, 0))
     expect(woken).toEqual([[A.tenant, A.session, EXECUTION]])

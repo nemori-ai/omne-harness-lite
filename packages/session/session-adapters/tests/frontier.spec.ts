@@ -1,40 +1,16 @@
 import { it, expect } from 'vitest'
-import { scene, ok, operation, operationId, evidence } from './fixtures/common-journal.ts'
+import { scene, ok, operationId, evidence } from './fixtures/common-journal.ts'
+import { takeLoop } from './fixtures/loop-writes.ts'
 
 it('frozen cancellation first interprets the complete captured suffix, including waiting after Q disappears', async () => {
-  const { backend, view, access, execution, opened, checkpoint } = await scene('frontier', {
+  const { backend, view, access, execution } = await scene('frontier', {
     entries: 1,
     bytes: 512,
     capacityBytes: 1024 * 1024,
   })
-  const loaded = ok(await view.journal.load({ ...access, execution })),
-    page = ok(await view.journal.inputs({ ...access, execution, watermark: loaded.inputWatermark }))
-  ok(
-    await view.journal.commit({
-      ...access,
-      execution,
-      operation: operation('taken-and-wait'),
-      authority: opened.authority,
-      expected: loaded.revision,
-      checkpoint: { ...checkpoint, inputBatch: page.batch },
-      state: {
-        kind: 'waiting',
-        waits: [{ kind: 'dependency', owner: 'test', position: 'before_model' }],
-      },
-      events: [
-        { kind: 'input-taken', batch: page.batch },
-        {
-          kind: 'waiting',
-          waits: [{ kind: 'dependency', owner: 'test', position: 'before_model' }],
-        },
-      ],
-      effects: [],
-      caller: { kind: 'none' },
-      replyAdmission: null,
-      handoff: null,
-      finish: null,
-    }),
-  )
+  await takeLoop({ access, execution, view }, 'taken-and-wait', [
+    { kind: 'dependency', owner: 'test', position: 'before_model' },
+  ])
   ok(
     await backend.transactions.commit({
       access,

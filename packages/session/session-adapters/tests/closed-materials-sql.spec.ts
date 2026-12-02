@@ -12,7 +12,8 @@ import { EXECUTION_ITEM_KEYS_A_READ } from '@omne-harness/session-storage-sql/pa
 import { readItems } from '../src/cordis/item-read.ts'
 import { readerOf } from '../src/cordis/journal-read.ts'
 import { canonical } from '../src/testing/canonical.ts'
-import { ok, operation } from './fixtures/common-journal.ts'
+import { ok } from './fixtures/common-journal.ts'
+import { append, askedOf, callOf, issue, nextCall, read } from './fixtures/loop-writes.ts'
 import { sqlScene } from './fixtures/sql-scene.ts'
 import { keptToolCall } from './fixtures/tool-call.ts'
 
@@ -24,12 +25,10 @@ const factsMaterial = (name: string): Material<ContentBlock> => ({
   value: { kind: 'string', value: name },
 })
 
-it('a preserved material closes once the checkpoint stops naming it, and is read back by its source', async () => {
+it('a preserved material closes once the record holds no call fixed on it, and is read back by its source', async () => {
   const s = await sqlScene('closed-materials')
   try {
-    const journal = s.view.journal
-    const { authority } = ok(await journal.open(s.openInput))
-    const load = async () => ok(await journal.load({ ...s.access, execution: s.execution }))
+    ok(await s.view.loopJournal.openLoop(s.openInput))
     const preserve = (identity: string, value: Material<ContentBlock>, view = s.view) =>
       view.materials.preserve({
         ...s.access,
@@ -51,26 +50,6 @@ it('a preserved material closes once the checkpoint stops naming it, and is read
       position: result.consumer,
       fixed,
     })
-    const hold = async (name: string, calls: readonly PendingCall[]) => {
-      const loaded = await load()
-      ok(
-        await journal.commit({
-          ...s.access,
-          execution: s.execution,
-          operation: operation(name),
-          authority,
-          expected: loaded.revision,
-          checkpoint: { ...loaded.checkpoint, calls },
-          state: { kind: 'advancing' },
-          events: [],
-          effects: [],
-          caller: { kind: 'none' },
-          replyAdmission: null,
-          handoff: null,
-          finish: null,
-        }),
-      )
-    }
     const open = (source: DurableEvidence) =>
       s.controls
         ?.select(
@@ -82,8 +61,9 @@ it('a preserved material closes once the checkpoint stops naming it, and is read
     const kept = ok(await preserve('a', first))
     const named = ok(await preserve('named', factsMaterial('named')))
     expect(open(kept)).toEqual([1])
-    // The checkpoint names one of the two: the other closes with this move.
-    await hold('names-one', [pendingOn(named)])
+    // The record issues a call fixed on one of the two: the other closes with this append.
+    const call = pendingOn(named)
+    await issue(s, 'names-one', [call])
     expect(open(kept)).toEqual([0])
     expect(open(named)).toEqual([1])
 
@@ -100,9 +80,18 @@ it('a preserved material closes once the checkpoint stops naming it, and is read
     expect(again).not.toEqual(kept)
     expect(ok(await preserve('c', first))).toEqual(again)
 
-    // A material the checkpoint names stays open across later moves.
-    await hold('names-it-still', [pendingOn(named)])
-    await hold('names-none', [])
+    // A material a held call is fixed on stays open across later appends; answered, the call lets it go.
+    ok(await append(s, 'names-it-still', { append: [askedOf(nextCall(await read(s)), 'still')] }))
+    expect(open(named)).toEqual([1])
+    const failed = { kind: 'model-refused', failure: 'denied' } as const
+    const answer = {
+      kind: 'failed',
+      consumption: null,
+      cause: failed,
+      diagnostic: 'refused',
+    } as const
+    const fed = { kind: 'fed', call: await callOf(s, call.action), answer } as const
+    ok(await append(s, 'names-none', { append: [fed] }))
     expect(open(named)).toEqual([0])
     expect(ok(await s.fresh().materials.read({ ...s.access, source: named }))).toEqual(
       factsMaterial('named'),
@@ -115,8 +104,7 @@ it('a preserved material closes once the checkpoint stops naming it, and is read
 it('a preserve writes the same about a material whether or not its consumer is bound', async () => {
   const s = await sqlScene('preserve-bound')
   try {
-    const journal = s.view.journal
-    const { authority } = ok(await journal.open(s.openInput))
+    ok(await s.view.loopJournal.openLoop(s.openInput))
     const tool = await keptToolCall({ view: s.view, access: s.access, execution: s.execution })
     const preserve = async (identity: string) =>
       ok(
@@ -149,25 +137,8 @@ it('a preserve writes the same about a material whether or not its consumer is b
       return rest
     }
     const unbound = await preserve('before-the-call')
-    const loaded = ok(await journal.load({ ...s.access, execution: s.execution }))
     const waits = [{ kind: 'producer' as const, pending: tool.pending }]
-    ok(
-      await journal.commit({
-        ...s.access,
-        execution: s.execution,
-        operation: operation('intend'),
-        authority,
-        expected: loaded.revision,
-        checkpoint: { ...loaded.checkpoint, calls: [tool.pending] },
-        state: { kind: 'waiting', waits },
-        events: [{ kind: 'waiting', waits }],
-        effects: [{ action: tool.pending.action, pending: tool.pending, authority }],
-        caller: { kind: 'none' },
-        replyAdmission: null,
-        handoff: null,
-        finish: null,
-      }),
-    )
+    await issue(s, 'intend', [tool.pending], { events: [{ kind: 'waiting', waits }] })
     // The call is bound now: the replica knows which execution consumes at this position.
     const bound = await preserve('after-the-call')
     expect(await kept(bound)).toEqual(await kept(unbound))
@@ -179,7 +150,7 @@ it('a preserve writes the same about a material whether or not its consumer is b
 it('reads back by key more items of one execution than one request to the store may name', async () => {
   const s = await sqlScene('items-past-one-request')
   try {
-    ok(await s.view.journal.open(s.openInput))
+    ok(await s.view.loopJournal.openLoop(s.openInput))
     const sources: DurableEvidence[] = []
     for (let index = 0; index <= EXECUTION_ITEM_KEYS_A_READ; index += 1)
       sources.push(

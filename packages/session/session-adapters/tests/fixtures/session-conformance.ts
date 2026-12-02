@@ -15,7 +15,8 @@ import {
 } from '@omne-harness/session-contract/testing'
 import { tenantEquals } from '@omne-harness/legal-identity'
 import { createMemorySessionJournal } from '../../src/testing.ts'
-import { ok, operation, instance, checkpoint, openInput, submitInput } from './common-journal.ts'
+import { ok, operation, instance, openInput, submitInput } from './common-journal.ts'
+import { read, sayWrite } from './loop-writes.ts'
 
 export function sessionFixture(): SessionTransactionsFixture<string> {
   const initialization = createMemoryInitializationSource(),
@@ -52,38 +53,24 @@ export function sessionFixture(): SessionTransactionsFixture<string> {
     publishMessageParticipation: async input => {
       const execution = ok(decodeAgentExecutionId(input.execution)),
         agentOperation = operation(input.operation)
-      const loaded = ok(await view.journal.load({ ...access, execution }))
+      const scene = { access, execution, view }
+      const loaded = await read(scene)
       if (loaded.state.kind === 'ended') throw new Error('original execution already ended')
       if (!loaded.executionAttachment) throw new Error('original attachment unavailable')
-      const receipt = ok(
-        await view.journal.commit({
-          ...access,
-          execution,
-          operation: agentOperation,
-          authority: loaded.executionAttachment,
-          expected: loaded.revision,
-          checkpoint: loaded.checkpoint,
-          state: loaded.state,
-          events: [{ kind: 'message', message: input.value.message, source: input.value.source }],
-          effects: [],
-          replyAdmission: null,
-          handoff: null,
-          finish: null,
-          caller: {
-            kind: 'message',
-            message: input.value.message,
-            source: input.value.source,
-            admission: input.value.admission,
-          },
-        }),
-      )
+      // The hand-off of the message is prepared first; the append that applies it joins the Session.
+      const { message, source, admission } = input.value
+      const write = await sayWrite(scene, input.operation, message, source, admission)
+      const receipt = ok(await view.loopJournal.appendLoop(write))
       const resolution = ok(
         await view.journal.query({ ...access, execution, operation: agentOperation }),
       )
       assert.equal(resolution.kind, 'committed')
       if (resolution.kind !== 'committed') throw new Error('original Agent receipt unavailable')
       assert.deepEqual(resolution.receipt, receipt)
-      assert.equal(ok(await view.journal.load({ ...access, execution })).revision, receipt.revision)
+      assert.equal(
+        ok(await view.loopJournal.loadLoop({ ...access, execution })).revision,
+        receipt.revision,
+      )
       return {
         execution,
         operation: agentOperation,
@@ -109,7 +96,7 @@ export function sessionFixture(): SessionTransactionsFixture<string> {
         content: admitted.message,
         priority: 'ordinary' as const,
       }
-      const loaded = await view.journal.load({ ...access, execution })
+      const loaded = await view.loopJournal.loadLoop({ ...access, execution })
       if ('failure' in loaded) {
         const original = openInput({
           access,
@@ -118,10 +105,9 @@ export function sessionFixture(): SessionTransactionsFixture<string> {
           instance: instance(),
           grant: ok(backend.controls.originalGrant({ ...access, execution })),
           initial: value,
-          checkpoint: checkpoint(),
         })
-        ok(view.controls.planEvidence(original, 'open', input.receipt))
-        ok(await view.journal.open(original))
+        ok(view.controls.planEvidence(original, 'openLoop', input.receipt))
+        ok(await view.loopJournal.openLoop(original))
       } else {
         const original = submitInput(
           access,

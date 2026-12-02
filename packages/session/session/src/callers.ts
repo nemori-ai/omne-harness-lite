@@ -48,7 +48,7 @@ const ADMITTED: Readonly<Record<FaceOperation, readonly SessionCallerClass[]>> =
   queryOperation: [I, C, M],
   loadRecovery: [C, M],
   readModelSelection: [I, M],
-  cancelRun: [I, M],
+  cancelRun: [I, C, M],
   stopCall: [I, C, M],
   retryRun: [I],
   queryControlOperation: [I, M],

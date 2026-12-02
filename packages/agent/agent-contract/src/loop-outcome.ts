@@ -1,0 +1,36 @@
+import type { ModelCallId, ModelFault } from '@omne-harness/model-contract'
+import type { COMPACTION_FAILURES } from './compaction.ts'
+import type { AgentConclusion, Failure } from './evaluation.ts'
+import type { DurableEvidence } from './identity.ts'
+
+/** Why a call ends its execution as failed, in the kinds a Run's end tells; the failure's `cause` is what its conclusion cites. */
+export type LoopFailureCause =
+  | Readonly<{ kind: 'no-reply'; call: ModelCallId; fault: ModelFault | null; truncated: boolean }>
+  | Readonly<{ kind: 'cannot-fit'; reason: 'fixed' | 'protected-floor' | 'after-compaction' }>
+  | Readonly<{
+      kind: 'compaction-failed'
+      reason: (typeof COMPACTION_FAILURES)[number] | 'cancelled'
+    }>
+  | Readonly<{ kind: 'message-rejected' }>
+  | Readonly<{ kind: 'model-refused'; failure: 'denied' | 'invalid' | 'unsupported' }>
+export type LoopFailure = Readonly<{ diagnostic: string; at: string; cause: DurableEvidence }> &
+  (
+    | Readonly<{
+        kind: 'node-failed'
+        category: 'exception' | 'invariant' | 'rejected'
+        failureKind: Failure['kind']
+      }>
+    | Readonly<{ kind: 'extension-stop' }>
+    | Readonly<{ kind: 'guard'; limit: 'calls' }>
+    | LoopFailureCause
+  )
+
+export type LoopOutcome =
+  | Readonly<{ kind: 'complete' }>
+  | Readonly<{ kind: 'cancelled' }>
+  | Readonly<{ kind: 'fail'; failure: LoopFailure }>
+
+export const loopConclusion = (outcome: LoopOutcome, basis: DurableEvidence): AgentConclusion =>
+  outcome.kind === 'complete'
+    ? { kind: 'complete' }
+    : { kind: outcome.kind, cause: outcome.kind === 'fail' ? outcome.failure.cause : basis }

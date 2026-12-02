@@ -3,13 +3,12 @@ import { assistantMessage } from '@omne-harness/session-contract/testing'
 import { registerSessionNotifier } from '@omne-harness/session-storage-sql'
 import type { SqlStorage } from '@omne-harness/sql-contract'
 import { afterEach, describe, expect, it } from 'vitest'
-import type { AgentJournal } from '@omne-harness/agent-contract'
 import { createSessionLogJournal } from '../src/cordis/agent-journal.ts'
-import { evidence, ok, operation } from './fixtures/common-journal.ts'
+import { evidence, ok } from './fixtures/common-journal.ts'
+import { sayWrite, takeLoop } from './fixtures/loop-writes.ts'
 import { handed, sqlScene, type SqlScene } from './fixtures/sql-scene.ts'
 
 type Notice = Parameters<SessionNotifier['committed']>[0]
-type CommitInput = Parameters<AgentJournal<string>['commit']>[0]
 
 const scenes: SqlScene[] = []
 const unregisters: (() => void)[] = []
@@ -24,50 +23,10 @@ async function scene(name: string) {
   return s
 }
 
-const loadOf = async (s: SqlScene) =>
-  ok(await s.view.journal.load({ ...s.access, execution: s.execution }))
-
-async function commitInput(s: SqlScene, label: string, change: Partial<CommitInput>) {
-  const loaded = await loadOf(s)
-  const authority = loaded.executionAttachment
-  if (authority === null) throw new Error('an active attachment is expected')
-  return {
-    ...s.access,
-    execution: s.execution,
-    operation: operation(label),
-    authority,
-    expected: loaded.revision,
-    checkpoint: loaded.checkpoint,
-    state: { kind: 'advancing' },
-    events: [],
-    effects: [],
-    caller: { kind: 'none' },
-    replyAdmission: null,
-    handoff: null,
-    finish: null,
-    ...change,
-  } as CommitInput
-}
-
 async function started(s: SqlScene) {
-  const opened = ok(await s.view.journal.open(s.openInput))
+  const opened = ok(await s.view.loopJournal.openLoop(s.openInput))
   ok(await handed(s, String(s.initial.id), opened.receipt.evidence))
-  const loaded = await loadOf(s)
-  const page = ok(
-    await s.view.journal.inputs({
-      ...s.access,
-      execution: s.execution,
-      watermark: loaded.inputWatermark,
-    }),
-  )
-  ok(
-    await s.view.journal.commit(
-      await commitInput(s, 'take', {
-        checkpoint: { ...loaded.checkpoint, inputBatch: page.batch },
-        events: [{ kind: 'input-taken', batch: page.batch }],
-      }),
-    ),
-  )
+  await takeLoop(s, 'take')
 }
 
 async function kindsOf(s: SqlScene, revision: string): Promise<readonly string[]> {
@@ -88,6 +47,10 @@ describe('the Session participation of an Agent journal commit, the fourth commi
   it('its batch is told once, with the revision, the batch evidence and the kinds of the log', async () => {
     const s = await scene('journal-notice')
     await started(s)
+    // The hand-off is prepared first, in a write of its own: the notice is of the one that applies it.
+    const message = assistantMessage('the main reply')
+    const source = evidence('message-source')
+    const input = await sayWrite(s, 'message', message, source, evidence('message-admission'))
     const notices: Notice[] = []
     unregisters.push(
       registerSessionNotifier(s.storage, {
@@ -97,17 +60,7 @@ describe('the Session participation of an Agent journal commit, the fourth commi
         },
       }),
     )
-    const message = assistantMessage('the main reply')
-    const input = await commitInput(s, 'message', {
-      events: [{ kind: 'message', message, source: evidence('message-admission') }],
-      caller: {
-        kind: 'message',
-        message,
-        source: evidence('message-source'),
-        admission: evidence('message-admission'),
-      },
-    })
-    ok(await s.view.journal.commit(input))
+    ok(await s.view.loopJournal.appendLoop(input))
     await new Promise(resolve => setTimeout(resolve, 0))
     expect(notices).toHaveLength(1)
     const [notice] = notices as [Notice]
@@ -117,7 +70,7 @@ describe('the Session participation of an Agent journal commit, the fourth commi
     expect(notice.kinds).toEqual(['message.assistant'])
     expect([...notice.kinds].sort()).toEqual(await kindsOf(s, notice.revision))
 
-    ok(await s.view.journal.commit(input))
+    ok(await s.view.loopJournal.appendLoop(input))
     await new Promise(resolve => setTimeout(resolve, 0))
     expect(notices).toHaveLength(1)
   })
@@ -156,8 +109,8 @@ describe('a Session reply with a result the Journal cannot decode', () => {
             Promise.resolve({ kind: 'allowed', evidence: evidence(`access/${request.operation}`) }),
         },
         combination: s.combination,
-      }).forSession(s.access).journal
-      const opened = ok(await journal.open(s.openInput))
+      }).forSession(s.access)
+      const opened = ok(await journal.loopJournal.openLoop(s.openInput))
       expect(opened.receipt.state).toBe('applied')
     } finally {
       await s.close()

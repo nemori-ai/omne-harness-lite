@@ -53,11 +53,7 @@ import {
 } from './journal.ts'
 import { createScriptedToolRuntime, type ScriptedToolRuntime } from './tools.ts'
 import { scriptModelContact, type ScriptedModelContact } from './model-contact.ts'
-import {
-  decodeActionId,
-  decodeAgentOperationId,
-  decodeConsumptionId,
-} from '@omne-harness/agent-contract'
+import { decodeActionId, decodeConsumptionId } from '@omne-harness/agent-contract'
 import {
   decodeToolCallId,
   decodeToolOperationId,
@@ -67,7 +63,7 @@ import {
 import { decodeToolDeliveryId, decodeToolResultVersion } from '@omne-harness/tool-contract/provider'
 import type { ToolReceiverDependencies, ToolReceptionTarget } from '../tool-receiving-types.ts'
 import { canonical } from '../canonical.ts'
-import { testEvidence } from './fixtures.ts'
+import { testAdoption, testEvidence } from './fixtures.ts'
 
 export { createManualAgentClock } from './clock.ts'
 export type { ManualAgentClock } from './clock.ts'
@@ -85,6 +81,7 @@ export {
   createTableAdoptions,
   createTableConditions,
   readyPreparation,
+  testModelRequest,
   testAdoption,
   testEvidence,
   TEST_OWNER,
@@ -105,11 +102,12 @@ export type {
 export { createMemoryAgentJournal } from './journal.ts'
 export type {
   JointCommitKind,
-  JointFact,
   JournalRead,
   JournalWrite,
   MemoryAgentJournal,
   MemoryAgentJournalOptions,
+  MemoryExecutionView,
+  MemorySeed,
   ParticipantResponse,
   WriteFault,
 } from './journal.ts'
@@ -269,7 +267,8 @@ function defaultModelInstance(): ModelInstanceId {
   return decoded.ok
 }
 
-export type { ModelReceiverFixture } from './model-receiver.ts'
+export type { ModelReceiverFixture, WaitingModelCall } from './model-receiver.ts'
+export { openWaitingModelCall } from './model-receiver.ts'
 
 export function createModelReceiverFixture(): Promise<ModelReceiverFixture> {
   const { tenant } = createScriptedConformanceSubject()
@@ -289,18 +288,14 @@ export type ToolReceiverFixture = Readonly<{
 }>
 
 export async function createToolReceiverFixture(): Promise<ToolReceiverFixture> {
-  const base = await createModelReceiverFixture()
+  const { tenant } = createScriptedConformanceSubject()
   function value<T>(result: { ok: T } | { failure: unknown }): T {
     if ('failure' in result) throw new Error('invalid Tool receiver fixture')
     return result.ok
   }
-  const snapshot = value(
-    await base.journal.port.load({ ...base.access, execution: base.execution }),
-  )
-  if (!snapshot.executionAttachment) throw new Error('fixture attachment required')
   const reference = value(
     encodeToolInvocationRef({
-      tenant: base.access.tenant,
+      tenant,
       call: value(decodeToolCallId('receiver-tool')),
       admission: value(decodeToolOperationId('receiver-tool-admission')),
     }),
@@ -316,27 +311,17 @@ export async function createToolReceiverFixture(): Promise<ToolReceiverFixture> 
     position: { owner: 'agent', work: 'opaque-tool-work', position: 'tool', purpose: 'result' },
     fixed: testEvidence('fixed-tool'),
   }
-  value(
-    await base.journal.port.commit({
-      ...base.access,
-      execution: base.execution,
-      operation: value(decodeAgentOperationId('associate-tool')),
-      authority: snapshot.executionAttachment,
-      expected: snapshot.revision,
-      checkpoint: { ...snapshot.checkpoint, calls: [pending] },
-      state: { kind: 'advancing' },
-      finish: null,
-      handoff: null,
-      events: [],
-      effects: [],
-      caller: { kind: 'none' },
-      replyAdmission: null,
-    }),
+  const base = await assembleModelReceiverFixture(
+    tenant,
+    sampleReceivedModelAccount(tenant, 'receiver-fixture'),
+    [pending],
   )
+  const authority = base.journal.view(base.execution, tenant)?.executionAttachment
+  if (!authority) throw new Error('fixture attachment required')
   const target: ToolReceptionTarget = {
     execution: base.execution,
-    instance: snapshot.executionAttachment.instance,
-    definition: structuredClone(snapshot.checkpoint.definition),
+    instance: authority.instance,
+    definition: testAdoption('definition'),
     pending,
   }
   const dependencies: ToolReceiverDependencies<string> = {

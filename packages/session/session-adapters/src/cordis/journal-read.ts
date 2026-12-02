@@ -45,7 +45,7 @@ export const readerOf =
   (handler, input) =>
     readOutput(storage, { domain, handler, protocol: EXECUTION_RECORD_PROTOCOL, input })
 
-export type ReadBatch = Readonly<{
+type ReadBatch = Readonly<{
   pub: number
   batch: PublishedBatch | null
   events: readonly ExecutionFact[]
@@ -75,7 +75,7 @@ function rowOf(scope: Scope, pub: number, operation: string | null, fact: Execut
   }
 }
 
-export function splitBatch(scope: Scope, stored: ExecutionBatch): ReadBatch | 'malformed' {
+function splitBatch(scope: Scope, stored: ExecutionBatch): ReadBatch | 'malformed' {
   const pub = Number(stored.published)
   const sorted = [...stored.facts].sort((left, right) => left.ord - right.ord)
   const family: FactRow[] = []

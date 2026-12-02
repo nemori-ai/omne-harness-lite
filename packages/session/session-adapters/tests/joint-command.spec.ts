@@ -32,7 +32,7 @@ const state = (over: Partial<JointState> = {}): JointState => ({
   ...over,
 })
 const command = (ordered: readonly string[] | null, caller: CallerCommit, s = state()) =>
-  jointCommandOf(scope, write(ordered), 'commit', receipt, caller, s)
+  jointCommandOf(scope, write(ordered), 'appendLoop', receipt, caller, s)
 
 describe('the Session command of a joint write', () => {
   it('a write that takes a batch delivers the inputs the model has not been shown, in batch order', () => {
@@ -76,16 +76,16 @@ describe('the Session command of a joint write', () => {
       [['a', 'b'], shown],
     ] as const) {
       expect(command(ordered, none, s)).toBeUndefined()
-      expect(joinsSession(write(ordered), 'commit', none, s)).toBe(false)
+      expect(joinsSession(write(ordered), 'appendLoop', none, s)).toBe(false)
     }
     expect(jointCommandOf(scope, write(['a']), 'submit', receipt, none, state())).toBeUndefined()
     expect(joinsSession(write(['a']), 'submit', none, state())).toBe(false)
   })
 
   it('a batch to deliver joins the Session; without the Session state it fails', () => {
-    expect(joinsSession(write(['a']), 'commit', none, state())).toBe(true)
+    expect(joinsSession(write(['a']), 'appendLoop', none, state())).toBe(true)
     for (const s of [state({ snapshot: null }), state({ snapshot: undefined })]) {
-      expect(joinsSession(write(['a']), 'commit', none, s)).toBe(true)
+      expect(joinsSession(write(['a']), 'appendLoop', none, s)).toBe(true)
       expect(command(['a'], none, s)).toMatchObject({
         failure: { kind: 'unavailable', owner: 'session-delivery' },
       })
@@ -93,7 +93,7 @@ describe('the Session command of a joint write', () => {
   })
 
   it('a caller hands its own command over; with an empty batch it still does, with a batch it fails', () => {
-    expect(joinsSession(write(null), 'commit', reply, state())).toBe(true)
+    expect(joinsSession(write(null), 'appendLoop', reply, state())).toBe(true)
     for (const ordered of [null, []] as const)
       expect(command(ordered, reply)).toMatchObject({
         ok: {

@@ -16,7 +16,7 @@ export type InterpretableEvent = Readonly<{
   control: SessionControlEvidence | null
 }>
 
-export type ExecutionInterpretation = Readonly<{
+type ExecutionInterpretation = Readonly<{
   revision: string
   head: DurableEvidence
   emittedThrough: string

@@ -18,7 +18,6 @@ describe('#1369: the result of a call let go after its Run was cancelled', () =>
     const release = Promise.withResolvers<void>()
     const armed = { on: false, failed: 0 }
     const w = await openW2World({
-      reception: 'routed',
       model: a =>
         a.index === 0
           ? {

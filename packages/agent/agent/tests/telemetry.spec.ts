@@ -4,8 +4,7 @@ import { createCapturingTelemetry } from '@omne-harness/telemetry-contract/testi
 import { describe, expect, it, vi } from 'vitest'
 import type { AgentMeasureEvent } from '@omne-harness/agent'
 import { agentPassSegments, createAgentTelemetry } from '../src/telemetry.ts'
-import { execution, ok, tenantA } from './journal-support.ts'
-import { eventsOf, invoke, loopAssembly } from './loop-support.ts'
+import { execution, tenantA } from './journal-support.ts'
 
 const instance = { owner: '@omne-harness/harness-server', ref: 'agent-host' }
 
@@ -51,23 +50,6 @@ function end(
     outcome,
   }
 }
-
-describe('the tenant of the Agent segment', () => {
-  it('every start and end carries the tenant of the binding', async () => {
-    const events: AgentMeasureEvent[] = []
-    const assembly = await loopAssembly([execution()], d => d, undefined, undefined, {
-      measure: event => events.push(event),
-    })
-    const handle = ok(await invoke(assembly))
-    assembly.release.open()
-    await eventsOf(handle)
-    await vi.waitFor(() => {
-      expect(events.filter(event => event.pass === 'run').at(-1)?.phase).toBe('end')
-    })
-    expect(events.length).toBeGreaterThanOrEqual(4)
-    for (const event of events) expect(event.tenant).toBe(tenantA)
-  })
-})
 
 describe('the Agent pass as a telemetry segment', () => {
   it('start and end become one segment named after the pass, scoped to the tenant, with the execution as attempt', () => {
@@ -116,34 +98,6 @@ describe('the Agent pass as a telemetry segment', () => {
     telemetry.measure(end(2, 'ok'))
     expect(capture.records().map(record => record.kind)).toEqual(['segment-start'])
     expect(capture.dropped()).toBe(1)
-  })
-
-  it('over the real runtime, one invoke is captured as the accept pass then the run passes of the tenant', async () => {
-    const capture = createCapturingTelemetry()
-    const telemetry = createAgentTelemetry(capture.port, { instance })
-    const assembly = await loopAssembly([execution()], d => d, undefined, undefined, {
-      measure: telemetry.measure,
-    })
-    const handle = ok(await invoke(assembly))
-    assembly.release.open()
-    await eventsOf(handle)
-    await vi.waitFor(() => {
-      const runs = capture
-        .records()
-        .filter(record => record.definition.name === 'omne.agent.pass.run')
-      expect(runs.at(-1)?.kind).toBe('segment-end')
-    })
-    const names = capture.records().map(record => `${record.kind}:${record.definition.name}`)
-    expect(names.slice(0, 3)).toEqual([
-      'segment-start:omne.agent.pass.accept',
-      'segment-end:omne.agent.pass.accept',
-      'segment-start:omne.agent.pass.run',
-    ])
-    for (const record of capture.records()) {
-      expect(actingScopeEquals(record.binding.scope, tenantScope(tenantA))).toBe(true)
-      expect(record.binding.attempt).toEqual({ owner: '@omne-harness/agent', ref: 'exec-1' })
-    }
-    expect(capture.dropped()).toBe(0)
   })
 })
 

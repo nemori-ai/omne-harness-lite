@@ -449,7 +449,7 @@ const AGENT_HOST = {
   loopGuardPolicy: { ...ADOPTION, name: 'local-single-user/loop-guard' },
   instanceIdleMs: 60_000,
   haltLimit: 3,
-  maxRunSteps: 500,
+  maxLoopCalls: 2000,
 } as const
 
 const LOCAL_NODE = 'local'

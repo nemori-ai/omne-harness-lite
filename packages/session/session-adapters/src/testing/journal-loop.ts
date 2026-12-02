@@ -3,6 +3,7 @@ import {
   extendLoopRecord,
   foldLoopRecord,
   LOOP_RECORD_SCHEMA,
+  loopConclusion,
   type Access,
   type AgentConclusion,
   type AgentEventBody,
@@ -15,29 +16,38 @@ import {
   type ExecutionMutation,
   type ExecutionState,
   type Failure,
-  type FailureCandidate,
-  type FinishIntent,
   type InputBatch,
   type LoopJournalCommit,
   type LoopJournalOpen,
-  type LoopOutcome,
   type LoopRecordEntry,
   type LoopRecordView,
   type PendingCall,
   type StepId,
 } from '@omne-harness/agent-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
-import type { FactBody } from '../journal/facts.ts'
+import type { RunFailure } from '@omne-harness/session-contract'
+import {
+  refOf,
+  unassociatedEvent,
+  voidedEvent,
+  type FactBody,
+  type FactOf,
+} from '../journal/facts.ts'
+import { blobOf } from '../journal/decide.ts'
 import { canonical } from './canonical.ts'
 import type { ExecutionView } from '../journal/view.ts'
 import { eventFacts, intendedFacts } from './commit-steps.ts'
 import { loopStep } from './execution-progress.ts'
 import { copy, invalid } from './journal-handoff-checks.ts'
-import type { NewBindings } from './journal-receiving.ts'
+import type { NewBindings } from './binding-targets.ts'
 import { storedLoopEntry } from '../journal/loop-entries.ts'
 import { openedBlobs, openedFacts } from './journal-open.ts'
 import { openLoopKey, revisionOf, semanticKey } from './journal-values.ts'
+import { checkedHandoff, pendingHandoff, type Landing } from './journal-loop-handoff.ts'
+import { compactionClose, type CompactionClose } from './journal-loop-compaction.ts'
+import type { Stored } from './material-table.ts'
 import { receiptIn } from './operation-answers.ts'
+import type { AdmissionScope } from './reply-admissions.ts'
 import type {
   Attempt,
   JointCommitKind,
@@ -47,8 +57,6 @@ import type {
   LoopProgress,
   MemoryExecution,
 } from './journal.ts'
-
-// The writer of a loop execution: it opens with the adoption, appends entries and reads them back.
 
 type Opened = Readonly<{ receipt: CommandReceipt; authority: Authority }>
 
@@ -91,14 +99,18 @@ export type LoopHooks<P> = Readonly<{
     cause: DurableEvidence,
   ): void
   watermarkOf(execution: MemoryExecution): DurableEvidence
+  admissionScope(execution: MemoryExecution): AdmissionScope
   standingOf(execution: MemoryExecution): Readonly<{
     history: DurableEvidence
     executionAttachment: Authority | null
   }>
   participation(kind: JointCommitKind): Attempt<CommandReceipt> | undefined
   participates(kind: JointCommitKind): boolean
-  newBindings(execution: MemoryExecution, instance: Authority['instance']): NewBindings
-  applyBindings(execution: MemoryExecution, bound: NewBindings): void
+  receiving: Readonly<{
+    newBindings(execution: LoopExecution, instance: Authority['instance']): NewBindings
+    applyBindings(execution: MemoryExecution, bound: NewBindings): void
+  }>
+  retained(received: DurableEvidence): Stored | undefined
   viewOf(execution: AgentExecutionId): ExecutionView
   damaged(diagnostic: string): Failure
 }>
@@ -132,21 +144,29 @@ function takesOf(input: LoopJournalCommit<unknown>): Outcome<readonly Take[], Fa
   return succeed(paired)
 }
 
-// A call to the outside is issued and given its effect in the same commit (AG-35), and only it.
+// A call to the outside or an action of a batch goes out with its effect in one commit (AG-35); a compaction has none.
 function unpairedEffect(
   input: LoopJournalCommit<unknown>,
   added: readonly EffectIntent[],
 ): Failure | undefined {
-  const issued = input.append.flatMap(entry =>
-    entry.kind === 'issued' && entry.target.kind !== 'finish' ? [entry.target.action] : [],
-  )
+  const issued = input.append.flatMap(entry => {
+    if (entry.kind === 'sent') return [entry.action]
+    const outside =
+      entry.kind === 'issued' && entry.target.kind !== 'finish' && entry.target.kind !== 'compact'
+    return outside ? [entry.target.action] : []
+  })
   const intended = added.map(effect => effect.action)
   return issued.length === intended.length && issued.every(action => intended.includes(action))
     ? undefined
     : invalid('effects', 'each issued call to the outside comes with its effect, and only it')
 }
 
-type Effects = Readonly<{ added: readonly EffectIntent[]; accepted: readonly EffectIntent[] }>
+type Effects = Readonly<{
+  added: readonly EffectIntent[]
+  accepted: readonly EffectIntent[]
+  released: readonly EffectIntent[]
+  unbound: readonly FactOf<'target.unbound'>[]
+}>
 
 const unassociated = (pending: PendingCall): PendingCall => {
   if (pending.kind !== 'tool' || pending.association !== 'associated') return pending
@@ -154,14 +174,27 @@ const unassociated = (pending: PendingCall): PendingCall => {
   return { ...rest, association: 'intent' }
 }
 
-// An effect is new, one the execution knows, or one it knows that Tool has now accepted.
+// The reference Tool answered it never took, when the effect is the known one with that association taken back.
+function takenBack(known: EffectIntent, effect: EffectIntent): string | null {
+  const { pending } = known
+  if (pending.kind !== 'tool' || pending.association !== 'associated') return null
+  const intent = { ...known, pending: unassociated(pending) }
+  return semanticKey('effect', effect) === semanticKey('effect', intent)
+    ? String(pending.reference)
+    : null
+}
+
+// An effect is new, one the execution knows, one it knows that Tool has now accepted, or one whose association is taken back.
 function effectsOf(
   execution: LoopExecution,
   effects: readonly EffectIntent[],
   operation: LoopJournalCommit<unknown>['operation'],
+  basis: DurableEvidence,
 ): Outcome<Effects, Failure> {
   const added: EffectIntent[] = []
   const accepted: EffectIntent[] = []
+  const released: EffectIntent[] = []
+  const unbound: FactOf<'target.unbound'>[] = []
   for (const effect of effects) {
     const known = execution.effects.find(existing => existing.action === effect.action)
     if (known === undefined) added.push(effect)
@@ -173,26 +206,28 @@ function effectsOf(
         semanticKey('effect', { ...effect, pending: unassociated(effect.pending) })
     )
       accepted.push(effect)
-    else return fail({ kind: 'conflict', operation })
+    else {
+      const reference = takenBack(known, effect)
+      if (reference === null) return fail({ kind: 'conflict', operation })
+      const { consumption } = known.pending
+      released.push(effect)
+      unbound.push({ kind: 'target.unbound', reference, consumption, basis })
+    }
   }
-  return succeed({ added, accepted })
+  return succeed({ added, accepted, released, unbound })
 }
-
-const conclusionOf = (outcome: LoopOutcome, cause: DurableEvidence): AgentConclusion =>
-  outcome.kind === 'complete' ? { kind: 'complete' } : { kind: outcome.kind, cause }
-
-const compacts = (caller: LoopJournalCommit<unknown>['caller']): boolean =>
-  caller.kind === 'context-transition' ||
-  ((caller.kind === 'custody' || caller.kind === 'processed') &&
-    caller.result.producer.kind === 'compaction')
 
 type Judged = Readonly<{
   execution: LoopExecution
+  landing: Landing
+  closing: CompactionClose | null
   entries: readonly LoopRecordEntry[]
   extended: LoopRecordView
   takes: readonly Take[]
   added: readonly EffectIntent[]
   accepted: readonly EffectIntent[]
+  released: readonly EffectIntent[]
+  unbound: readonly FactOf<'target.unbound'>[]
 }>
 
 const refusal = (failure: Failure): Attempt<CommandReceipt> => ({
@@ -200,23 +235,49 @@ const refusal = (failure: Failure): Attempt<CommandReceipt> => ({
   value: fail(failure),
 })
 
+function recognised(execution: LoopExecution, effect: EffectIntent): boolean {
+  const known = execution.effects.find(existing => existing.action === effect.action)
+  if (known !== undefined && takenBack(known, effect) !== null) return true
+  return (
+    known?.pending.kind === 'tool' &&
+    known.pending.association === 'intent' &&
+    effect.pending.kind === 'tool' &&
+    effect.pending.association === 'associated' &&
+    semanticKey('effect', known) ===
+      semanticKey('effect', { ...effect, pending: unassociated(effect.pending) })
+  )
+}
+
 function closesCancel<P>(execution: LoopExecution, input: LoopJournalCommit<P>): boolean {
   const cancels = new Set(
     execution.controls.flatMap(control =>
       control.command.kind === 'cancel' ? [control.operation] : [],
     ),
   )
-  if (cancels.size === 0 || input.append.length === 0) return false
-  if (input.events.length > 0 || input.effects.length > 0 || input.caller.kind !== 'none')
-    return false
+  if (cancels.size === 0 || input.caller.kind !== 'none') return false
+  if (input.events.some(body => body.kind !== 'waiting')) return false
+  if (!input.effects.every(effect => recognised(execution, effect))) return false
+  if (input.append.length === 0) return input.effects.length > 0
+  const { calls } = execution.loop.view
   return input.append.every(entry => {
     switch (entry.kind) {
       case 'cancelled':
         return cancels.has(entry.control)
       case 'custody':
         return entry.why === 'cancel'
+      case 'card-closed':
+        return entry.why === 'cancelled'
       case 'finished':
         return entry.outcome.kind === 'cancelled'
+      case 'slot':
+        return entry.slot.kind === 'refused'
+      case 'fed': {
+        const call = calls[entry.call - 1]
+        const outside = call?.kind === 'issued' && call.target.kind !== 'finish'
+        return entry.answer.kind === 'inline' && outside
+      }
+      case 'voided':
+        return entry.again === null
       default:
         return false
     }
@@ -238,53 +299,70 @@ function observesEnd<P>(input: LoopJournalCommit<P>): boolean {
 const observationId = (call: number): string =>
   canonical(['terminal-observation', `${call}/after_terminal`])
 
-// Whether the commit stands where the execution is: its own events, its authority (or the cancel it closes out), its revision.
+// Whether the commit stands: its own events, its authority or else only what closes a cancel out (Agent SPEC「取消与责任」), its revision.
 function standing<P>(
   hooks: LoopHooks<P>,
   input: LoopJournalCommit<P>,
   key: string,
   execution: LoopExecution,
 ): Attempt<CommandReceipt> | undefined {
-  const allocated = input.events.find(
-    body => (body.kind as string) === 'entry' || (body.kind as string) === 'ended',
+  const allocated = input.events.find(body =>
+    ['entry', 'ended', 'voided', 'unassociated'].includes(body.kind),
   )
   if (allocated !== undefined)
     return refusal(invalid('events', `the Journal allocates the ${allocated.kind} event body`))
   const original = hooks.recognized<CommandReceipt>(input, key)
   if (original !== undefined) return { kind: 'answer', value: original }
   const observes = observesEnd(input)
-  if (execution.state.kind === 'ended' && !observes) return refusal({ kind: 'terminal' })
   if (!hooks.holds(execution, input.authority) && !closesCancel(execution, input) && !observes)
     return refusal({ kind: 'stale-advance' })
+  if (execution.state.kind === 'ended' && !observes) return refusal({ kind: 'terminal' })
   return observes || input.expected === revisionOf(execution.revision)
     ? undefined
     : refusal({ kind: 'changed' })
 }
 
+function strayRelease(execution: LoopExecution, entry: LoopRecordEntry): boolean {
+  if (entry.kind !== 'card-closed' || entry.why !== 'released') return false
+  return !execution.handoffs.some(
+    ({ handoff }) =>
+      handoff.kind === 'input' &&
+      handoff.entry === entry.control &&
+      execution.inputs.some(each => each.id === handoff.input && each.priority === 'urgent'),
+  )
+}
+
 function appendedOf<P>(
   execution: LoopExecution,
   input: LoopJournalCommit<P>,
-): Outcome<Pick<Judged, 'entries' | 'extended' | 'takes' | 'added' | 'accepted'>, Failure> {
+  basis: DurableEvidence,
+): Outcome<
+  Pick<Judged, 'entries' | 'extended' | 'takes' | 'added' | 'accepted' | 'released' | 'unbound'>,
+  Failure
+> {
   const entries = parsedEntries(input.append)
   if (!('ok' in entries)) return entries
   const extended = extendLoopRecord(execution.loop.view, entries.ok)
   if (!('ok' in extended))
     return fail(invalid('append', `entry ${extended.failure.at} breaks ${extended.failure.rule}`))
+  if (entries.ok.some(entry => strayRelease(execution, entry)))
+    return fail(invalid('append', 'a card is released only for an urgent input of the execution'))
   const takes = takesOf(input)
   if (!('ok' in takes)) return takes
-  const effects = effectsOf(execution, input.effects, input.operation)
+  const effects = effectsOf(execution, input.effects, input.operation, basis)
   if (!('ok' in effects)) return effects
   const unpaired = unpairedEffect(input, effects.ok.added)
   if (unpaired !== undefined) return fail(unpaired)
   const completes = input.caller.kind === 'processed'
-  if (entries.ok.length === 0 && effects.ok.accepted.length === 0 && !completes)
+  const prepares = input.handoff?.kind === 'prepare'
+  const { accepted, unbound } = effects.ok
+  if (entries.ok.length === 0 && accepted.length + unbound.length === 0 && !completes && !prepares)
     return fail(
       invalid(
         'append',
-        'a commit appends entries, records that Tool accepted a call or processes a result',
+        'a commit appends entries, records that Tool accepted or never took a call, processes a result or prepares a handoff',
       ),
     )
-  if (compacts(input.caller)) return fail(invalid('caller', 'a loop execution does not compact'))
   return succeed({ entries: entries.ok, extended: extended.ok, takes: takes.ok, ...effects.ok })
 }
 
@@ -298,10 +376,67 @@ function judged<P>(
   const execution = found.ok
   const stands = standing(hooks, input, key, execution)
   if (stands !== undefined) return stands
-  const appended = appendedOf(execution, input)
+  const basis = hooks.ownEvidence(execution.id, key, execution.revision + 1)
+  const appended = appendedOf(execution, input, basis)
   if (!('ok' in appended)) return { kind: 'answer', value: appended }
+  const landing = checkedHandoff(execution, input)
+  if (!('ok' in landing)) return { kind: 'answer', value: landing }
+  const closing = compactionClose(execution, input, appended.ok.extended, hooks.retained)
+  if (!('ok' in closing)) return { kind: 'answer', value: closing }
   const refused = input.caller.kind === 'none' ? undefined : hooks.participation(input.caller.kind)
-  return refused ?? { execution, ...appended.ok }
+  return refused ?? { execution, landing: landing.ok, closing: closing.ok, ...appended.ok }
+}
+
+function voidsOf(
+  execution: LoopExecution,
+  entries: readonly LoopRecordEntry[],
+  step: StepId,
+): FactOf<'intent.voided'>[] {
+  return entries.flatMap((entry): FactOf<'intent.voided'>[] => {
+    if (entry.kind !== 'voided') return []
+    const effect = execution.effects.find(item => item.action === entry.action)
+    if (effect === undefined) throw new TypeError(`the voided call ${entry.call} has no effect`)
+    const { action, cause } = entry
+    const basis = copy(entry.basis)
+    const { consumption } = effect.pending
+    if (effect.pending.kind === 'tool') {
+      if (cause !== 'not-accepted') throw new TypeError(`a tool intent is not voided as ${cause}`)
+      return [{ kind: 'intent.voided', intent: 'tool', step, action, consumption, cause, basis }]
+    }
+    const { reference } = effect.pending
+    const attempt = execution.loop.view.voided.filter(
+      item => item.call === entry.call && item.cause === 'not-accepted',
+    ).length
+    const voided = { step, attempt, action, reference, consumption, cause, basis }
+    return [{ kind: 'intent.voided', intent: 'model', ...voided }]
+  })
+}
+
+function adoptedOf<P>(
+  execution: LoopExecution,
+  input: LoopJournalCommit<P>,
+  step: StepId,
+): Readonly<{ facts: FactBody[]; blobs: ReturnType<typeof blobOf>[] }> {
+  const { adopted } = input
+  const issued = input.append.find(
+    entry => entry.kind === 'issued' && entry.target.kind === 'model',
+  )
+  if (adopted === undefined || issued?.kind !== 'issued') return { facts: [], blobs: [] }
+  const { request } = adopted
+  const attempt = execution.loop.view.voided.filter(
+    item => item.call === issued.call && item.cause === 'not-accepted',
+  ).length
+  const fact: FactBody = {
+    kind: 'request.adopted',
+    step,
+    attempt,
+    reference: request.reference,
+    fixed: copy(request.fixed),
+    schema: copy(request.schema),
+    record: refOf(request.record),
+    coverage: adopted.coverage === null ? null : copy(adopted.coverage),
+  }
+  return { facts: [fact], blobs: [blobOf(request.record)] }
 }
 
 function batched<P>(
@@ -314,17 +449,27 @@ function batched<P>(
   const revision = execution.revision + 1
   const evidence = hooks.ownEvidence(execution.id, key, revision)
   const step = judge.takes.at(-1)?.step ?? execution.loop.step
+  const handed = judge.landing(revision, evidence, hooks.admissionScope(execution))
+  const { closing } = judge
+  const completion = closing?.completion ?? evidence
   const brought = eventFacts(execution, input.events, {
     step,
     evidence,
     taken: taken => judge.takes.find(item => item.batch.id === taken.id)?.step ?? step,
-    publishes: true,
+    publishes: handed.publishes,
   })
   const from = execution.loop.entries.length
   const stored = judge.entries.map(storedLoopEntry)
+  const adopted = adoptedOf(execution, input, step)
+  const voids = voidsOf(execution, judge.entries, step)
   const facts: FactBody[] = [
     ...brought.facts,
+    ...handed.facts,
+    ...(closing?.facts(completion) ?? []),
     ...intendedFacts(judge.added, step),
+    ...voids,
+    ...judge.unbound,
+    ...adopted.facts,
     ...stored.map((item, at): FactBody => ({
       kind: 'loop.entry',
       index: from + at,
@@ -346,18 +491,24 @@ function batched<P>(
       })
   const finished = judge.entries.find(entry => entry.kind === 'finished')?.outcome ?? null
   const disposition = hooks.plannedReceipt(execution, input.operation, key).evidence
-  const conclusion = finished === null ? null : conclusionOf(finished, evidence)
+  const conclusion = finished === null ? null : loopConclusion(finished, evidence)
   if (conclusion !== null)
     facts.push({ kind: 'finish.ended', candidate: input.operation, conclusion, disposition })
-  const bound = hooks.newBindings(
+  const bound = hooks.receiving.newBindings(
     { ...execution, effects: [...judge.added, ...judge.accepted] },
     input.authority.instance,
   )
   return {
     kind: 'batch',
     facts: [...facts, ...bound.facts],
-    blobs: [...brought.blobs, ...bound.blobs, ...stored.flatMap(item => item.blobs)],
-    kinds: input.caller.kind === 'none' ? [] : [input.caller.kind],
+    blobs: [
+      ...adopted.blobs,
+      ...brought.blobs,
+      ...handed.blobs,
+      ...bound.blobs,
+      ...stored.flatMap(item => item.blobs),
+    ],
+    kinds: input.caller.kind === 'none' ? [] : (closing?.kinds ?? [input.caller.kind]),
     derive: receiptIn,
     project: (_batch, folded) => {
       if (folded.revision !== revision)
@@ -369,17 +520,26 @@ function batched<P>(
         view: judge.extended,
         ...(last === undefined ? {} : { step: last.step, inputBatch: copy(last.batch) }),
       }
-      hooks.applyBindings(execution, bound)
+      const released = judge.unbound.map(item => item.reference)
+      hooks.receiving.applyBindings(execution, { ...bound, released })
+      for (const entry of judge.entries) {
+        if (entry.kind !== 'voided') continue
+        execution.effects = execution.effects.filter(effect => effect.action !== entry.action)
+        execution.effectOperations.delete(entry.action)
+      }
       for (const effect of judge.added) {
         execution.effects.push(copy(effect))
-        execution.finishing.effectOperations.set(effect.action, input.operation)
+        execution.effectOperations.set(effect.action, input.operation)
       }
-      for (const effect of judge.accepted) {
+      for (const effect of [...judge.accepted, ...judge.released]) {
         const at = execution.effects.findIndex(existing => existing.action === effect.action)
         execution.effects[at] = copy(effect)
       }
+      handed.apply(revision)
+      closing?.apply(revision, completion)
       execution.revision = revision
-      hooks.appendEvents(execution, input.events, evidence)
+      const allocated = [...voids.map(voidedEvent), ...judge.unbound.map(unassociatedEvent)]
+      hooks.appendEvents(execution, [...input.events, ...allocated], evidence)
       if (conclusion !== null) ended(hooks, execution, conclusion, disposition)
     },
   }
@@ -401,48 +561,45 @@ function ended<P>(
   )
 }
 
-export function loopFailureOf(
-  loop: LoopExecution['loop'],
-  source: DurableEvidence,
-): FailureCandidate | null {
+const failureOf = (loop: LoopExecution['loop']) => {
   const finished = loop.view.state
-  if (finished.kind !== 'finished' || finished.outcome.kind !== 'fail') return null
-  const { failure } = finished.outcome
-  return {
-    kind: 'node-failed',
-    node: `loop:${loop.view.adoption.name}`,
-    category: failure.category,
-    failureKind: failure.failureKind,
-    diagnostic: failure.diagnostic,
-    step: null,
-    at: failure.at,
-    source: copy(source),
+  return finished.kind === 'finished' && finished.outcome.kind === 'fail'
+    ? finished.outcome.failure
+    : null
+}
+
+export function loopRunFailureOf(loop: LoopExecution['loop']): RunFailure | null {
+  const failure = failureOf(loop)
+  if (failure === null) return null
+  switch (failure.kind) {
+    case 'node-failed':
+      return {
+        kind: failure.kind,
+        node: `loop:${loop.view.adoption.name}`,
+        category: failure.category,
+        failureKind: failure.failureKind,
+        ...(failure.diagnostic === '' ? {} : { diagnostic: failure.diagnostic }),
+      }
+    case 'no-reply': {
+      const { fault } = failure
+      return {
+        kind: failure.kind,
+        cause: fault?.cause ?? null,
+        upstreamStatus: fault?.upstreamStatus ?? null,
+        diagnostic: fault?.diagnostic ?? null,
+        ...(fault?.throttled === true ? { throttled: true as const } : {}),
+      }
+    }
+    case 'cannot-fit':
+      return { kind: failure.kind, reason: failure.reason }
+    case 'model-refused':
+      return { kind: failure.kind, failure: failure.failure }
+    default:
+      return { kind: failure.kind }
   }
 }
 
-function intent<P>(
-  hooks: LoopHooks<P>,
-  execution: LoopExecution,
-): Outcome<FinishIntent | null, Failure> {
-  const ended = hooks.viewOf(execution.id).finish.ended
-  if (ended === null || execution.loop.view.state.kind !== 'finished') return succeed(null)
-  if (ended.candidate === null) return fail(hooks.damaged('a loop execution ended by no operation'))
-  const failure = loopFailureOf(execution.loop, ended.disposition)
-  return succeed({
-    candidate: ended.candidate,
-    conclusion: copy(ended.conclusion),
-    inputWatermark: hooks.watermarkOf(execution),
-    obligations: null,
-    beforeTerminal: null,
-    failure,
-  })
-}
-
-function stateOf(execution: LoopExecution): ExecutionState {
-  const { state } = execution
-  if (state.kind === 'settling') throw new TypeError(`loop execution ${execution.id} is settling`)
-  return copy(state)
-}
+const stateOf = (execution: LoopExecution): ExecutionState => copy(execution.state)
 
 export function createLoopJournal<P>(hooks: LoopHooks<P>) {
   const port: AgentLoopJournal<P> = {
@@ -521,9 +678,10 @@ export function createLoopJournal<P>(hooks: LoopHooks<P>) {
         definition: copy(execution.loop.definition),
         inputBatch: copy(execution.loop.inputBatch),
         controls: copy(execution.controls),
+        handoff: pendingHandoff(execution),
       })
     },
   }
 
-  return { port, intent: (execution: LoopExecution) => intent(hooks, execution) }
+  return { port }
 }
