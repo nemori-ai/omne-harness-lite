@@ -801,10 +801,10 @@ describe('a gate whose ceiling is ask, in a session that skips asking (关口的
   const ceilinged = { id: 'run', title: '执行', default: 'ask', ceiling: 'ask' } as const
   const plainGate = { id: 'run', title: '执行', default: 'ask' } as const
 
-  it('asks a person whether the tenant picked auto or ask, and refuses what it picked deny', async () => {
-    expect(await bounded('auto', ceilinged)).toMatchObject({ kind: 'ask' })
+  it('asks a person when the tenant picked ask, refuses what it picked deny, and decides no auto it cannot pick', async () => {
     expect(await bounded('ask', ceilinged)).toMatchObject({ kind: 'ask' })
     expect(await bounded('deny', ceilinged)).toMatchObject({ kind: 'deny' })
+    expect(await bounded('auto', ceilinged)).toMatchObject({ kind: 'undecidable' })
   })
 
   it('skips the ask as before when the gate the action belongs to carries no ceiling', async () => {

@@ -556,7 +556,7 @@ describe('S-DRB06: a member whose changes can only be queried', () => {
 
 describe('S-DRB10: the gate of an agent releasing a DRB is asked of a person at most', () => {
   it(
-    'refuses auto for it in the settings, offers only deny and ask, and still asks a person',
+    'offers only deny and ask for it in the settings, takes no auto, and still asks a person',
     { tags: ['slow'], timeout: 300_000 },
     async () => {
       const directory = realpathSync(mkdtempSync(join(tmpdir(), 'drb-release-gate-')))
@@ -585,11 +585,8 @@ describe('S-DRB10: the gate of an agent releasing a DRB is asked of a person at 
         if (impact.kind !== 'done') throw new Error(JSON.stringify(impact))
         await send([drbCall('release', { drb: id, basis: impact.value.basis })])
         const card = await pendingCard(tree, session, 'DRB release')
-        const { choices, bound, effective } = before.item as unknown as Readonly<{
-          choices: readonly Readonly<{ value: string }>[]
-          bound: readonly string[]
-          effective: unknown
-        }>
+        if (before.item.kind !== 'permission') throw new Error(JSON.stringify(before.item))
+        const { choices, bound, effective } = before.item
         expect([
           written,
           choices.map(choice => choice.value),
@@ -597,9 +594,9 @@ describe('S-DRB10: the gate of an agent releasing a DRB is asked of a person at 
           effective,
           card.question.kind,
         ]).toEqual([
-          { kind: 'not-writable', reason: 'out-of-bound' },
-          ['deny', 'ask', 'auto'],
+          { kind: 'invalid' },
           ['deny', 'ask'],
+          null,
           { kind: 'value', value: 'ask', source: 'default' },
           'release',
         ])
