@@ -67,6 +67,8 @@ const answers: Readonly<Record<string, unknown>> = {
   'create-schedule': detail,
   'query-create-schedule': detail,
   'manage-schedule': detail,
+  'confirm-archive': detail,
+  'query-confirm-archive': detail,
 }
 
 async function serve(own: Readonly<Record<string, unknown>> = answers) {
@@ -154,6 +156,31 @@ describe('omne schedule', () => {
     expect(body(service, 'manage-schedule')).toMatchObject({ schedule: 's-1', revision: 3, action })
   })
 
+  it('confirms the archive of a schedule an agent made, takes the confirmation back, and recalls either by the id it was sent with', async () => {
+    const service = await serve()
+    const at = ['schedule', 'confirm-archive', '--schedule', 's-1', '--revision', '3']
+    expect((await cli(at)).code).toBe(0)
+    expect(body(service, 'confirm-archive')).toEqual({
+      tenant: tenantText,
+      actionId: expect.any(String),
+      schedule: 's-1',
+      revision: 3,
+      confirm: true,
+    })
+    await cli([...at, '--withdraw', '--action-id', 'a-7'])
+    expect(body(service, 'confirm-archive')).toMatchObject({ actionId: 'a-7', confirm: false })
+    expect((await cli([...at, '--query'])).code).toBe(2)
+    expect(body(service, 'query-confirm-archive')).toBeUndefined()
+    await cli([...at, '--withdraw', '--action-id', 'a-7', '--query'])
+    expect(body(service, 'query-confirm-archive')).toEqual({
+      tenant: tenantText,
+      actionId: 'a-7',
+      schedule: 's-1',
+      revision: 3,
+      confirm: false,
+    })
+  })
+
   it('edits the instruction from a JSON file: the goal body the agent work is to achieve', async () => {
     const service = await serve()
     const path = definitionFile('{"purpose":"写周报","criteria":[]}')
@@ -194,6 +221,8 @@ describe('omne schedule', () => {
   it.each([
     [['create', '--definition-file', '/no/such/file.json']],
     [['pause', '--schedule', 's-1', '--revision', 'x']],
+    [['confirm-archive', '--schedule', 's-1', '--revision', 'x']],
+    [['confirm-archive', '--schedule', 's-1']],
     [['list', '--state', 'gone']],
     [['preview']],
     [['preview', '--schedule', 's', '--definition-file', '/x.json']],

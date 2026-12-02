@@ -49,7 +49,15 @@ export const ScheduleCommandSchema = z.discriminatedUnion('action', [
   }),
   z.strictObject({
     ...common,
-    action: z.enum(['pause', 'resume', 'stop', 'promote', 'discard']),
+    action: z.enum([
+      'pause',
+      'resume',
+      'stop',
+      'promote',
+      'discard',
+      'confirmArchive',
+      'withdrawArchiveConfirmation',
+    ]),
     reason: ScheduleReasonSchema.nullable(),
   }),
   z.strictObject({

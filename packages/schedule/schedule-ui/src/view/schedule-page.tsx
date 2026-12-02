@@ -61,19 +61,21 @@ const DESCRIPTION = '定好什么时候提醒你、什么时候让 agent 干活�
 const NONE_YET = '还没有日程'
 const NONE_CURRENT = '没有当前的日程；已结束的在「全部，含已结束的」里。'
 const LIST_REFUSED = () => '日程列表现在读不出。'
+const JUMPED = '这份日程'
 
 export type SchedulePageProps = Readonly<{
   client: Client
   tenant: string
   /** The Job a jump to this page names: the page opens on it. */
   job?: string
+  schedule?: string
   onOpenSession?: JobDetailProps['onOpenSession']
   titles?: SessionTitlesReader
   previewDelayMs?: number
 }>
 
 export function SchedulePage(props: SchedulePageProps): JSX.Element {
-  const { client, tenant, job, onOpenSession, titles } = props
+  const { client, tenant, job, schedule, onOpenSession, titles } = props
   const id = readTenantText(tenant)
   if (id === undefined)
     return (
@@ -90,11 +92,13 @@ export function SchedulePage(props: SchedulePageProps): JSX.Element {
     )
   const more = {
     ...(job === undefined ? {} : { job }),
+    ...(schedule === undefined ? {} : { schedule }),
     ...(onOpenSession === undefined ? {} : { onOpenSession }),
     ...(titles === undefined ? {} : { titles }),
     ...(props.previewDelayMs === undefined ? {} : { previewDelayMs: props.previewDelayMs }),
   }
-  return <Schedules client={client} tenant={id} key={`${tenant} ${job ?? ''}`} {...more} />
+  const key = `${tenant} ${job ?? ''} ${schedule ?? ''}`
+  return <Schedules client={client} tenant={id} key={key} {...more} />
 }
 
 /** The list and the reading pane, read again behind what is shown each time the page is shown again or the server tells
@@ -103,17 +107,23 @@ function Schedules({
   client,
   tenant,
   job,
+  schedule,
   onOpenSession,
   titles,
   previewDelayMs,
 }: Readonly<{ client: Client; tenant: TenantId }> &
-  Pick<SchedulePageProps, 'job' | 'onOpenSession' | 'titles' | 'previewDelayMs'>): JSX.Element {
+  Pick<
+    SchedulePageProps,
+    'job' | 'schedule' | 'onOpenSession' | 'titles' | 'previewDelayMs'
+  >): JSX.Element {
   const [span, setSpan] = useState<Span>('current')
   const [round, setRound] = useState(0)
   const [quiet, setQuiet] = useState(0)
-  const [chosen, setChosen] = useState<Opened | undefined>(
-    job === undefined ? undefined : { kind: 'job', job },
-  )
+  const [chosen, setChosen] = useState<Opened | undefined>(() => {
+    if (job !== undefined) return { kind: 'job', job }
+    if (schedule === undefined) return undefined
+    return { kind: 'schedule', picked: { schedule, name: JUMPED } }
+  })
   const page = useRef<HTMLDivElement>(null)
   const opener = onOpenSession === undefined ? {} : { onOpenSession }
   const readPage: ReadPage = (cursor, signal) =>

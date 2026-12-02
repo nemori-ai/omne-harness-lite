@@ -7,12 +7,13 @@ import {
 import {
   ScheduleCallContextSchema,
   ScheduleFeatureInfoSchema,
+  ScheduleViewSchema,
   type ScheduleCallContext,
   type ScheduleFeature,
   type ScheduleManagementResult,
 } from '@omne-harness/schedule-contract'
 import { commandDigest, digest } from '../../src/storage/encoding.ts'
-import { context, createCommand, definition, recovery } from './data.ts'
+import { access, context, createCommand, definition, now, recovery } from './data.ts'
 import { openWorld, type World } from './world.ts'
 
 const { label: _label, ...rest } = definition
@@ -214,14 +215,48 @@ describe('one live subscription per owner and feature, kept in the commit', () =
 })
 
 describe('the digest of a stored command', () => {
-  it('is the digest it had before subscriptions and due times were added, when it has neither', () => {
-    const command = createCommand('legacy')
+  it('is the digest it had before subscriptions, due times and archive confirmations were added, when it has none of them', () => {
+    const made = createCommand('legacy')
+    const view = ScheduleViewSchema.parse({
+      scheduleId: made.input.allocatedId,
+      owner: context.owner,
+      author: { kind: 'human', actorRef: context.actor.actorRef },
+      createdBy: context.actor.actorRef,
+      createdAt: now,
+      definition,
+      revision: 1,
+      definitionRevision: 1,
+      stateRevision: 1,
+      timeRuleRevision: 1,
+      control: 'paused',
+      standing: access().currentStanding,
+      nextOccurrence: null,
+      predecessorId: null,
+      successorId: null,
+      promotedBy: null,
+      promotedAt: null,
+      discardedBy: null,
+      discardedAt: null,
+      sourceScheduleKey: null,
+      eligibleConsumed: 0,
+      acceptedJobCount: 0,
+      observedAt: now,
+    })
+    const current = {
+      view,
+      activationExclusive: now,
+      quota: { kind: 'held', reservationRef: 'reservation:1' },
+      adoptedBasis: null,
+      definitionRef: 'definition:1',
+    } as const
+    const command = { ...made, input: { ...made.input, current } }
+    const later = ['subscription', 'dueAt', 'archiveConfirmation']
+    const text = JSON.stringify(command)
+    expect(later.map(field => text.includes(`"${field}":null`))).toEqual([true, true, true])
     const legacy = JSON.parse(
-      JSON.stringify(command, (key, value: unknown) =>
-        key === 'subscription' || key === 'dueAt' ? undefined : value,
-      ),
+      JSON.stringify(command, (key, value: unknown) => (later.includes(key) ? undefined : value)),
     )
-    expect(commandDigest(command)).toEqual(
+    expect(commandDigest(command as never)).toEqual(
       digest(['omne.schedule.management.sql-command/1', legacy]),
     )
   })

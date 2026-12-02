@@ -200,6 +200,15 @@ export const schedulePause = definePart({
   when: '打开的日程生效或暂停时',
 })
 
+export const scheduleArchive = definePart({
+  name: 'schedule.archive',
+  label: '归档的确认',
+  summary: 'agent 建的日程把成果存到哪，等你确认还是已经确认',
+  within: 'schedule.reading',
+  depths: ['tokens', 'style'],
+  when: '打开的日程由 agent 建并且要归档时',
+})
+
 export const scheduleParts = [
   scheduleRefresh,
   scheduleFilter,
@@ -224,4 +233,5 @@ export const scheduleParts = [
   schedulePreview,
   scheduleEdit,
   schedulePause,
+  scheduleArchive,
 ] as const

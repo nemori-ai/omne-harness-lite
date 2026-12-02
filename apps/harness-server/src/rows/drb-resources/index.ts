@@ -28,8 +28,10 @@ import { workspaceMemberPorts } from './workspace.ts'
 
 export const drbResourcesConfig = z.strictObject({})
 
-const typesOf = (source: { types: readonly { name: string }[] }) =>
-  source.types.map(type => type.name)
+/** The one-time events of a source: what a member's changes can be subscribed to. A standing item is read, not sent. */
+type Typed = Readonly<{ name: string; kind: Readonly<{ kind: string }> }>
+const typesOf = (source: { types: readonly Typed[] }) =>
+  source.types.filter(type => type.kind.kind === 'event').map(type => type.name)
 const PILE_CHANGES = { source: CANVAS_PILES.name, event: typesOf(CANVAS_PILES)[0]! }
 
 /** The kinds of resource a DRB holds from the workspace, the assets, the canvas, MCP, dispatch, schedule and media: each is put on

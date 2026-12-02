@@ -64,6 +64,7 @@ export type ScheduleContributionInput = Readonly<{
 type Operations = ScheduleProtocol['operations']
 type Handlers = AccessContribution<ScheduleProtocol>['operations']
 type Manage = BodyOf<Operations['manage-schedule']>
+type ConfirmArchive = BodyOf<Operations['confirm-archive']>
 type Create = BodyOf<Operations['create-schedule']>
 
 const UNAVAILABLE = Object.freeze({ outcome: 'basis-unavailable' as const })
@@ -103,6 +104,20 @@ function operationKey(tenant: string, kind: string, id: string) {
 function parametersOf(tree: JsonValue): ScheduleFeatureParameters | undefined {
   const parsed = ScheduleFeatureParametersSchema.safeParse(JSON.parse(writeJsonText(tree)))
   return parsed.success ? parsed.data : undefined
+}
+
+function archiveCommandOf(tenant: string, body: ConfirmArchive): ScheduleCommand | undefined {
+  const scheduleId = ScheduleIdSchema.safeParse(body.schedule)
+  if (!scheduleId.success) return undefined
+  return {
+    scheduleId: scheduleId.data,
+    meta: {
+      operationKey: operationKey(tenant, 'confirm-archive', body.actionId),
+      expectedRevision: body.revision,
+    },
+    action: body.confirm ? 'confirmArchive' : 'withdrawArchiveConfirmation',
+    reason: null,
+  } as ScheduleCommand
 }
 
 type Read<T> = T | Unread | undefined
@@ -416,7 +431,12 @@ function writeHandlers({
   defaultsOf,
 }: Steps): Pick<
   Handlers,
-  'create-schedule' | 'query-create-schedule' | 'manage-schedule' | 'query-manage-schedule'
+  | 'create-schedule'
+  | 'query-create-schedule'
+  | 'manage-schedule'
+  | 'query-manage-schedule'
+  | 'confirm-archive'
+  | 'query-confirm-archive'
 > {
   return {
     async 'create-schedule'(call, body) {
@@ -459,6 +479,28 @@ function writeHandlers({
         return command?.unread === 'basis-unavailable'
           ? UNAVAILABLE
           : { outcome: 'not-visible', body: {} }
+      return recall(
+        ready.context,
+        ready.faces,
+        { kind: 'execute', owner: ready.context.owner, input: command },
+        ['not-visible'],
+      )
+    },
+    async 'confirm-archive'(call, body) {
+      const ready = await prepare(call.principal, body.tenant)
+      if (ready.outcome !== null) return ready
+      const command = archiveCommandOf(ready.tenantText, body)
+      if (command === undefined) return invalid('invalid_input')
+      return commit(
+        () => ready.faces.commands.execute(ready.context, command),
+        ['invalid', 'conflict', 'not-visible'],
+      )
+    },
+    async 'query-confirm-archive'(call, body) {
+      const ready = await prepare(call.principal, body.tenant)
+      if (ready.outcome !== null) return ready
+      const command = archiveCommandOf(ready.tenantText, body)
+      if (command === undefined) return { outcome: 'not-visible', body: {} }
       return recall(
         ready.context,
         ready.faces,

@@ -67,7 +67,7 @@ export function sqlIdentity(
   }
 }
 /** Fields added after commands were first stored; null ones are left out, so a stored command keeps its digest. */
-const LATER_FIELDS = new Set(['subscription', 'dueAt'])
+const LATER_FIELDS = new Set(['subscription', 'dueAt', 'archiveConfirmation'])
 export function commandDigest(command: ManagementCommit) {
   const stored: unknown = JSON.parse(
     JSON.stringify(command, (key, value: unknown) =>

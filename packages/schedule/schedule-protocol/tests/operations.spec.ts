@@ -22,7 +22,7 @@ const detail = {
 }
 
 describe('schedule/v3', () => {
-  it('has the read and commit operations of the design, the Job operations and one observation; the notices of a Job come with the second revision, the name of a calendar with the third, how many Jobs a preview may still take with the fourth, the deliveries of a Job with the sixth', () => {
+  it('has the read and commit operations of the design, the Job operations and one observation; the notices of a Job come with the second revision, the name of a calendar with the third, how many Jobs a preview may still take with the fourth, the deliveries of a Job with the sixth, the confirmation of an archive with the seventh', () => {
     expect(Object.keys(operations)).toEqual([
       'list-schedules',
       'read-schedule',
@@ -33,6 +33,8 @@ describe('schedule/v3', () => {
       'query-create-schedule',
       'manage-schedule',
       'query-manage-schedule',
+      'confirm-archive',
+      'query-confirm-archive',
       'list-jobs',
       'read-job',
       'read-session-jobs',
@@ -54,12 +56,14 @@ describe('schedule/v3', () => {
         'since' in operation ? [[name, operation.since, operation.effect]] : [],
       ),
     ).toEqual([
+      ['confirm-archive', 7, 'commit'],
+      ['query-confirm-archive', 7, 'read'],
       ['list-features', 5, 'read'],
       ['subscribe-feature', 5, 'commit'],
       ['change-subscription', 5, 'commit'],
     ])
     expect(Object.keys(scheduleProtocol.observations)).toEqual(['observe-jobs'])
-    expect(revisionOf(scheduleProtocol)).toBe(6)
+    expect(revisionOf(scheduleProtocol)).toBe(7)
   })
 
   it('lists the system features, an empty list too; subscribes with parameters and changes them; a schedule of a subscription says so and when it is really due', () => {
@@ -244,6 +248,33 @@ describe('schedule/v3', () => {
         revision: 2,
         action,
       })
+  })
+
+  it('carries the confirmation of an archive and its withdrawal, each recalled by the same body; a detail says whether the archive waits for its owner or who confirmed it', () => {
+    for (const confirm of [true, false]) {
+      const body = { tenant, actionId: 'a-2', schedule: 'sched-1', revision: 2, confirm }
+      expectRoundTrip(operations['confirm-archive'].body, body)
+      expectRoundTrip(operations['query-confirm-archive'].body, body)
+    }
+    const succeeded = operations['confirm-archive'].outcomes.succeeded
+    const target = 'drb_1:成品库.keep:daily.md'
+    expectRoundTrip(succeeded, { ...detail, archive: { state: 'awaiting', target } })
+    expectRoundTrip(succeeded, {
+      ...detail,
+      archive: { state: 'confirmed', target, by: 'acc_1', at },
+    })
+    expect([
+      readSample(succeeded, { ...detail, archive: { state: 'confirmed', target } }).ok,
+      readSample(succeeded, { ...detail, archive: { state: 'awaiting', target, by: 'acc_1', at } })
+        .ok,
+      readSample(operations['list-schedules'].outcomes.succeeded, {
+        items: [{ ...card, archive: { state: 'awaiting', target } }],
+        next: null,
+      }).ok,
+    ]).toEqual([false, false, false])
+    expect(Object.keys(operations['query-confirm-archive'].outcomes)).toEqual(
+      Object.keys(operations['query-manage-schedule'].outcomes),
+    )
   })
 
   it('previews a saved schedule or a definition, with the calendar of each time', () => {

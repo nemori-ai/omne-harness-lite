@@ -33,6 +33,7 @@ const context = {
 } as unknown as ScheduleCallContext
 const at = '2026-11-17T00:00:00.000Z'
 const ID = '7d1c2c0e-3b1f-4a52-9c1b-8f3e2a6d5b40'
+const REMINDER = { kind: 'reminder' }
 const view = (control: string) => ({
   scheduleId: ID,
   owner: { kind: 'tenant', tenantId: 't', ownerId: 'a' },
@@ -44,7 +45,7 @@ const view = (control: string) => ({
   },
   createdBy: 'p',
   createdAt: at,
-  definition: { label: control },
+  definition: { label: control, purpose: REMINDER },
   revision: 2,
   control,
   standing: { kind: 'ready' },
@@ -580,6 +581,125 @@ describe('recall', () => {
         ...manage({ kind: 'pause', reason: null }),
         schedule: 'x',
       }),
+    ).toEqual({ outcome: 'not-visible', body: {} })
+    expect(asked).toEqual([])
+  })
+})
+
+/** A schedule an agent made that archives each period into TARGET, as its view stands confirmed or not. */
+const TARGET = 'drb_1:成品库.keep:daily.md'
+const archiving = (archiveConfirmation: unknown) => ({
+  ...view('active'),
+  definition: {
+    label: 'daily',
+    purpose: {
+      kind: 'execution',
+      work: {
+        kind: 'agent',
+        resultPolicy: { archive: { kind: 'provider', providerRef: 'drb', targetRef: TARGET } },
+      },
+    },
+  },
+  archiveConfirmation,
+})
+const confirming = (confirm: boolean) => ({
+  tenant: tenantId,
+  actionId: 'a-9',
+  schedule: ID,
+  revision: 2,
+  confirm,
+})
+
+describe('the confirmation of an archive', () => {
+  const done = (value: unknown) => ({
+    kind: 'committed',
+    operationRef: 'o',
+    value,
+    replayed: false,
+  })
+
+  it("sends the owner's word and its withdrawal as the two domain commands, under one key per client id, and answers whether the archive still waits", async () => {
+    const waiting = world({ execute: done(archiving(null)) })
+    const answer = await waiting.ops['confirm-archive'](call, confirming(false))
+    expect(answer).toMatchObject({
+      outcome: 'succeeded',
+      body: { archive: { state: 'awaiting', target: TARGET } },
+    })
+    const confirmed = { by: 'acc_1', at, targetRef: TARGET }
+    const stands = world({ execute: done(archiving(confirmed)) })
+    expect(
+      wire('confirm-archive', await stands.ops['confirm-archive'](call, confirming(true))),
+    ).toMatchObject({
+      outcome: 'succeeded',
+      body: { archive: { state: 'confirmed', target: TARGET, by: 'acc_1', at } },
+    })
+    const sent = [...waiting.asked, ...stands.asked].map(([, input]) => input)
+    expect(sent).toMatchObject([
+      { scheduleId: ID, action: 'withdrawArchiveConfirmation', reason: null },
+      { scheduleId: ID, action: 'confirmArchive', reason: null, meta: { expectedRevision: 2 } },
+    ])
+    const keys = sent.map(input => (input as { meta: { operationKey: string } }).meta.operationKey)
+    expect([keys[0] === keys[1], keys[0]?.startsWith('confirm-archive:')]).toEqual([true, true])
+  })
+
+  it('says nothing of an archive where none waits for the owner: a confirmation of another target is none of this one', async () => {
+    const other = world({ get: ok(archiving({ by: 'acc_1', at, targetRef: 'drb_2:a.keep:x' })) })
+    const read = { tenant: tenantId, schedule: ID }
+    expect(await other.ops['read-schedule'](call, read)).toMatchObject({
+      body: { archive: { state: 'awaiting', target: TARGET } },
+    })
+    const plain = await world({ get: ok(view('active')) }).ops['read-schedule'](call, read)
+    expect('archive' in (plain as { body: object }).body).toBe(false)
+  })
+
+  it('answers a refusal as the domain gave it, a conflict of revisions too; an unknown write stays unknown; a malformed id is refused before asking', async () => {
+    const refusing = (code: string) =>
+      world({ execute: { kind: 'rejected', error: error(code) } }).ops['confirm-archive'](
+        call,
+        confirming(true),
+      )
+    expect([
+      await refusing('invalid_transition'),
+      await refusing('revision_conflict'),
+      await refusing('forbidden'),
+    ]).toMatchObject([
+      { outcome: 'invalid', body: { code: 'invalid_transition' } },
+      { outcome: 'conflict', body: { code: 'revision_conflict' } },
+      { outcome: 'not-visible' },
+    ])
+    const unknown = world({ execute: new Error('the wire broke') })
+    expect(await unknown.ops['confirm-archive'](call, confirming(true))).toMatchObject({
+      outcome: 'unknown',
+    })
+    const { ops, asked } = world({})
+    expect(await ops['confirm-archive'](call, { ...confirming(true), schedule: 'x' })).toEqual({
+      outcome: 'invalid',
+      body: { code: 'invalid_input' },
+    })
+    expect(asked).toEqual([])
+  })
+
+  it('is recalled by the same body: committed is the schedule, never committed says so, and a malformed id was never sent', async () => {
+    const committed = {
+      kind: 'ok',
+      value: { kind: 'committed', operationRef: 'o', result: archiving(null), replayed: true },
+    }
+    const recalled = world({ queryOperation: committed })
+    expect(await recalled.ops['query-confirm-archive'](call, confirming(true))).toMatchObject({
+      outcome: 'succeeded',
+      body: { archive: { state: 'awaiting' } },
+    })
+    expect(recalled.asked).toMatchObject([
+      [
+        'queryOperation',
+        {
+          identity: { operation: 'schedule.confirmArchive', aggregate: { kind: 'entity', id: ID } },
+        },
+      ],
+    ])
+    const { ops, asked } = world({})
+    expect(
+      await ops['query-confirm-archive'](call, { ...confirming(true), schedule: 'x' }),
     ).toEqual({ outcome: 'not-visible', body: {} })
     expect(asked).toEqual([])
   })
@@ -1262,7 +1382,7 @@ describe('system features', () => {
       revision: 2,
       subscription: { ...subscription, parameters: tree({ hour: 8 }) },
       createdAt: instant(at),
-      definition: tree({ label: 'active' }),
+      definition: tree({ label: 'active', purpose: REMINDER }),
     },
   }
   const subscribe = {

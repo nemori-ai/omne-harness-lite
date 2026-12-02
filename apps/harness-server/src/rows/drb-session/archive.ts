@@ -11,19 +11,18 @@ import {
   type Outcome,
 } from '@omne-harness/drb-contract'
 import type {
-  ScheduleAuthor,
   ScheduleDelivery,
   ScheduleDeliveryCarrier,
   ScheduleJobDetail,
   ScheduleNoticeAnswer,
   ScheduleNoticeStanding,
-  ScheduleOwner,
 } from '@omne-harness/schedule-contract'
 
 export const DRB_ARCHIVE = 'drb'
 /** How many fresh keys one result may take when DRB answers that the call of a key was not made. */
 const KEYS = 8
 
+export const NO_AUTHOR = 'a Job of no schedule has no author to archive as'
 export type ArchiveTarget = Readonly<{ drb: DrbId; operation: string; name: string }>
 export type ArchiveAnswer =
   | Readonly<{ kind: 'archived'; ref: string; recalled: boolean }>
@@ -76,11 +75,7 @@ export type ArchiveContent = Readonly<{ kind: 'read'; text: string }> | Refusal
 
 export type DrbArchivePorts = Readonly<{
   operate(): DrbServices['operate'] | undefined
-  authorOf(
-    owner: ScheduleOwner,
-    author: ScheduleAuthor,
-    target: ArchiveTarget,
-  ): Promise<ArchiveAuthor>
+  authorOf(delivery: ScheduleDelivery, target: ArchiveTarget): Promise<ArchiveAuthor>
   contentOf(delivery: ScheduleDelivery): Promise<ArchiveContent>
 }>
 
@@ -127,14 +122,13 @@ export function archiveOf(
   return async delivery => {
     if (delivery.outcome !== 'succeeded')
       return { kind: 'blocked', reason: `the Job ${delivery.outcome}: it has no result to archive` }
-    if (delivery.author === null)
-      return { kind: 'blocked', reason: 'a Job of no schedule has no author to archive as' }
+    if (delivery.author === null) return { kind: 'blocked', reason: NO_AUTHOR }
     const targetRef = delivery.target ?? ''
     const target = archiveTargetOf(targetRef)
     if (typeof target === 'string') return { kind: 'blocked', reason: target }
     const operate = ports.operate()
     if (operate === undefined) return { kind: 'unavailable', reason: 'DRB is not there' }
-    const author = await ports.authorOf(delivery.owner, delivery.author, target)
+    const author = await ports.authorOf(delivery, target)
     if (author.kind !== 'ready') return author
     const content = await ports.contentOf(delivery)
     if (content.kind !== 'read') return content
