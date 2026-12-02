@@ -20,9 +20,11 @@ import { drbTenantOf } from '../../../src/rows/drb-session/targets.ts'
 import { bodyOf, savedLoginProof, savedTenant, type CliRun } from '../../r9/support.ts'
 import { answeringDecisions } from '../../support/decisions-script.ts'
 import {
+  historyOf,
   onReleaseTreeRuns,
   pollUntil,
   toolCallsByRequest,
+  toolResults,
   type ReleaseTree,
 } from '../../support/release-tree.ts'
 import { DRAFT, WRITE } from '../goal/journey.ts'
@@ -129,6 +131,53 @@ async function scheduled(tree: ReleaseTree, label: string, drb: string, jobs: nu
   return String(succeeded(await tree.cli(create))['schedule'])
 }
 
+type Message = Readonly<{ role: string; content: unknown; tool_calls?: readonly unknown[] }>
+const textOf = (message: Message): string =>
+  typeof message.content === 'string' ? message.content : JSON.stringify(message.content)
+
+/** The master session makes the one call its last input plans; a Job session does the work of DRAFT. */
+const script = toolCallsByRequest(body => {
+  const { messages } = JSON.parse(body) as { messages: readonly Message[] }
+  const at = messages.findLastIndex(
+    message => message.role === 'user' && /PLAN /u.test(textOf(message)),
+  )
+  if (at >= 0) {
+    if (messages.slice(at + 1).some(message => message.role === 'assistant')) return []
+    const found = /PLAN (.*) END/su.exec(textOf(messages[at]!))?.[1] ?? '{}'
+    const text =
+      typeof messages[at]!.content === 'string' ? found : (JSON.parse(`"${found}"`) as string)
+    const { tool, ...call } = JSON.parse(text) as { tool: string }
+    return [{ id: `call_${String(at)}`, tool, arguments: JSON.stringify(call) }]
+  }
+  if (!body.includes(DRAFT.purpose) || body.includes(TRACK.id)) return []
+  return body.includes(WRITE.id) ? [TRACK] : [WRITE]
+})
+
+/** A schedule an agent makes through the tool `Schedules` in a session of its own. */
+async function scheduledByAgent(tree: ReleaseTree, label: string, drb: string) {
+  const opened = await tree.cli(['create-session', '--definition', 'coding'])
+  const session = String(succeeded(opened)['session'])
+  const { binding: _b, calendarOverlay: _c, ...definition } = archiving(label, drb, 1)
+  const create = { tool: 'Schedules', command: 'create', params: { definition } }
+  const sent = await tree.cli([
+    'send-input',
+    '--session',
+    session,
+    '--text',
+    `PLAN ${JSON.stringify(create)} END`,
+  ])
+  expect(sent.status, sent.stdout + sent.stderr).toBe(0)
+  const entries = await pollUntil(
+    `the agent of ${session} to make the schedule`,
+    () => historyOf(tree, session),
+    seen => seen.some(entry => entry.kind === 'run.terminal'),
+  )
+  const result = toolResults(entries).at(-1) ?? ''
+  return String(
+    (JSON.parse(result.slice(result.indexOf('\n') + 1)) as Record<string, unknown>)['schedule'],
+  )
+}
+
 function ownerContext(tree: ReleaseTree): ScheduleCallContext {
   const { tenant } = tree.registrar()
   const text = tenantCodec.encode(tenant)
@@ -228,23 +277,14 @@ function asPerson(tree: ReleaseTree, operation: string, body: unknown): Promise<
 
 describe('S-DRB16: a schedule archives each period into the products of a DRB', () => {
   it(
-    'stores each period in its own file, recalls a period asked again, and once the DRB is released the archive is refused while the publication stands',
+    'stores each period in its own file, recalls a period asked again, once the DRB is released the archive is refused while the publication stands, and a schedule an agent made publishes and is refused its archive',
     { tags: ['slow'], timeout: 300_000 },
     async () => {
       const directory = realpathSync(mkdtempSync(join(tmpdir(), 'drb-archive-')))
-      const work = toolCallsByRequest(body =>
-        !body.includes(DRAFT.purpose)
-          ? []
-          : body.includes(TRACK.id)
-            ? []
-            : body.includes(WRITE.id)
-              ? [TRACK]
-              : [WRITE],
-      )
       const options = {
         permission: 'bypass-permissions',
         collaboration: 'auto-drive' as const,
-        script: answeringDecisions(work, () => ({ criterion: 'holds' })),
+        script: answeringDecisions(script, () => ({ criterion: 'holds' })),
         time: fastTime(),
         rowConfig: { schedule: { dispatch: { intervalMs: 5_000, gapMs: 600_000 } } },
       }
@@ -333,6 +373,31 @@ describe('S-DRB16: a schedule archives each period into the products of a DRB', 
               ],
             ],
             2,
+          ])
+
+          const agents = realpathSync(mkdtempSync(join(tmpdir(), 'drb-archive-agent-')))
+          const other = await services.manage.create(asker, person, {
+            title: '代理的回信',
+            purpose: 'agent 建的安排归档到这里',
+            scope: '',
+            members: [
+              { ref: { kind: KIND, identity: agents }, role: { name: '成品库', purpose: '成品' } },
+            ],
+            request: 'make-agent-replies',
+          })
+          if (other.kind !== 'done') throw new Error(JSON.stringify(other))
+          const byAgent = await scheduledByAgent(tree, 'replies-by-agent', other.value.drb.id)
+          const [agentJob] = await delivered(tree, byAgent, 1)
+          expect([agentJob && deliveriesOf(agentJob), readdirSync(agents)]).toEqual([
+            [
+              ['publication', 'handed', null],
+              [
+                'archive',
+                'refused',
+                'an agent made this schedule: the gate of 成品库.write is judged for the Agent action that makes the call, and no Agent action makes an archive; a person can make the schedule instead, or the Job can store it through DRB itself',
+              ],
+            ],
+            [],
           ])
         },
       ])

@@ -363,7 +363,7 @@ describe('as whom an archive is done', () => {
       {
         kind: 'blocked',
         reason:
-          'an agent made this schedule: the gate of 成品库.write is judged for the Agent action that makes the call, and no Agent action makes an archive; a person can make the schedule instead',
+          'an agent made this schedule: the gate of 成品库.write is judged for the Agent action that makes the call, and no Agent action makes an archive; a person can make the schedule instead, or the Job can store it through DRB itself',
       },
       archived,
       {

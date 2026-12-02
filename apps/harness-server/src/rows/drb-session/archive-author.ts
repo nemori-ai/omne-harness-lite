@@ -23,7 +23,7 @@ const blocked = (reason: string): ArchiveAuthor => ({ kind: 'blocked', reason })
 /** The gate of an agent's archive cannot be judged: the current permission is read for the Agent action that makes a call (HS-52). */
 const agentGate = (target: ArchiveTarget): ArchiveAuthor =>
   blocked(
-    `an agent made this schedule: the gate of ${target.operation} is judged for the Agent action that makes the call, and no Agent action makes an archive; a person can make the schedule instead`,
+    `an agent made this schedule: the gate of ${target.operation} is judged for the Agent action that makes the call, and no Agent action makes an archive; a person can make the schedule instead, or the Job can store it through DRB itself`,
   )
 
 /** As whom an archive is done: the person who made the schedule, through the person's own call in the tenant's environment. */
