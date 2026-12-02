@@ -5,11 +5,11 @@ import {
   type AgentJournal,
   type AgentOperationId,
   type AgentReceivedCommits,
-  type FailureCandidate,
-  type FinishIntent,
+  type LoopFailure,
   type Material,
   type ModelReceptionTargets,
   type PendingCall,
+  type ProducedResult,
   type ReceivedEntry,
   type ToolReceptionTargets,
 } from '@omne-harness/agent-contract'
@@ -38,7 +38,15 @@ import { createSessionJournalInterpretationPlugin } from '../src/cordis/journal-
 import { createSessionModelLogConsumptionPlugin } from '../src/cordis/model-log-consumption.ts'
 import { receivedAll } from '../src/cordis/received-all.ts'
 import { createSessionToolLogConsumptionPlugin } from '../src/cordis/tool-log-consumption.ts'
-import { ok, operation } from './fixtures/common-journal.ts'
+import { LOOP_ADOPTION, ok, operation } from './fixtures/common-journal.ts'
+import {
+  append,
+  callOf,
+  handOver,
+  issue,
+  takeLoop,
+  type LoopScene,
+} from './fixtures/loop-writes.ts'
 import {
   cannotFit,
   endOpened,
@@ -112,10 +120,8 @@ function terminalEnd(s: SqlScene): unknown {
   return (JSON.parse(text) as { body: { end: unknown } }).body.end
 }
 
-function endOfFinish(intent: FinishIntent): unknown {
-  const failure: FailureCandidate | null = intent.failure
-  const conclusion = intent.conclusion.kind
-  if (failure === null) return { conclusion, failure: null }
+function endOfLoop(failure: LoopFailure): unknown {
+  const conclusion = 'fail'
   if (failure.kind === 'no-reply')
     return {
       conclusion,
@@ -128,16 +134,16 @@ function endOfFinish(intent: FinishIntent): unknown {
       },
     }
   if (failure.kind === 'model-refused')
-    return { conclusion, failure: { kind: failure.kind, failure: failure.failure.kind } }
+    return { conclusion, failure: { kind: failure.kind, failure: failure.failure } }
   if (failure.kind === 'node-failed')
     return {
       conclusion,
       failure: {
         kind: failure.kind,
-        node: failure.node,
+        node: `loop:${LOOP_ADOPTION.name}`,
         category: failure.category,
         failureKind: failure.failureKind,
-        ...(failure.diagnostic === undefined ? {} : { diagnostic: failure.diagnostic }),
+        ...(failure.diagnostic === '' ? {} : { diagnostic: failure.diagnostic }),
       },
     }
   if (failure.kind === 'cannot-fit')
@@ -185,33 +191,28 @@ type Scene = Awaited<ReturnType<typeof cordisScene>>
 
 // Opens the execution and hands it over; the writes of the Agent records that follow.
 async function opening(s: SqlScene, c: Scene) {
-  const journal = c.journal()
+  const ports = c.ports()
   const received = c.ctx.get(agentReceivedCommitsKey) as AgentReceivedCommits<string, ContentBlock>
-  const opened = ok(await journal.open(s.openInput))
+  const opened = ok(await ports.loopJournal.openLoop(s.openInput))
   ok(await handed(s, String(s.initial.id), opened.receipt.evidence))
   const { authority } = opened
-  const load = async () => ok(await journal.load({ ...s.access, execution: s.execution }))
-  const commit = async (step: string, change: object) => {
-    const loaded = await load()
-    ok(
-      await journal.commit({
-        ...s.access,
-        execution: s.execution,
-        operation: operation(step),
-        authority,
-        expected: loaded.revision,
-        checkpoint: loaded.checkpoint,
-        state: { kind: 'advancing' },
-        events: [],
-        effects: [],
-        caller: { kind: 'none' },
-        replyAdmission: null,
-        handoff: null,
-        finish: null,
-        ...change,
-      }),
-    )
+  const scene: LoopScene = { access: s.access, execution: s.execution, view: ports }
+  const wait = (step: string, pending: PendingCall, named = true) =>
+    issue(scene, step, [pending], {
+      events: named ? [{ kind: 'waiting', waits: [{ kind: 'producer', pending }] }] : [],
+    })
+  const fed = async (step: string, pending: PendingCall, result?: ProducedResult) => {
+    const call = await callOf(scene, pending.action)
+    const answer = { kind: 'received' as const, consumption: pending.consumption }
+    const events =
+      result === undefined
+        ? []
+        : [{ kind: 'producer' as const, result, consumption: pending.consumption }]
+    ok(await append(scene, step, { append: [{ kind: 'fed', call, answer }], events }))
   }
+  const backgrounded = async (step: string, pending: PendingCall) =>
+    ok(await handOver(scene, step, pending))
+  const end = () => endOpened(s, ports, refusedByModel())
   const receive = async (step: string, entry: ReceivedEntry, material: Material<ContentBlock>) => {
     const { material: _material, ...draft } = entry
     const answer = ok(
@@ -225,49 +226,34 @@ async function opening(s: SqlScene, c: Scene) {
     )
     if (answer.kind !== 'committed') throw new Error(`received ${answer.kind}`)
   }
-  return { journal, opened, authority, load, commit, receive }
+  return { ports, opened, authority, loop: scene, wait, fed, backgrounded, end, receive }
 }
 
 // A Tool call goes to the background and the execution ends; the outcome comes after the end.
 // The Agent may process the placeholder before the end or end without it (a cancelled Run).
 async function backgroundedThenEnded(s: SqlScene, c: Scene, processed: boolean) {
-  const { journal, opened, authority, load, commit, receive } = await opening(s, c)
+  const { wait, fed, end, receive } = await opening(s, c)
   const tool = toolCall(s.access.tenant, 'background')
   if (tool.entry.delivery.producer !== 'tool') throw new Error('fixture: a Tool entry')
   // The call waits in this execution: its consumer is this execution's work.
   const consumer = { ...tool.entry.consumer, work: s.execution }
   const account = { ...tool.entry, consumer }
   const pending = { ...tool.pending, position: consumer }
-  const waits = [{ kind: 'producer' as const, pending }]
-  await commit('wait', {
-    checkpoint: { ...(await load()).checkpoint, calls: [pending] },
-    state: { kind: 'waiting', waits },
-    events: [{ kind: 'waiting', waits }],
-    effects: [{ action: pending.action, pending, authority }],
-  })
+  await wait('wait', pending)
   const placeholder = placeholderEntry(account)
   await receive('placeholder', placeholder, placeholderMaterial(s.access.tenant, placeholder))
   if (processed)
-    await commit('placeholder-processed', {
-      checkpoint: { ...(await load()).checkpoint, calls: [] },
-      events: [
-        {
-          kind: 'producer',
-          result: {
-            producer: {
-              kind: 'tool',
-              call: ok(resolveToolInvocationRef(tool.entry.delivery.key.reference, s.access.tenant))
-                .call,
-            },
-            version: 'placeholder',
-            delivery: 'tdel_0',
-            source: evidence('placeholder'),
-          },
-          consumption: pending.consumption,
-        },
-      ],
+    await fed('placeholder-processed', pending, {
+      producer: {
+        kind: 'tool',
+        call: ok(resolveToolInvocationRef(tool.entry.delivery.key.reference, s.access.tenant)).call,
+      },
+      version: 'placeholder',
+      delivery: 'tdel_0',
+      source: evidence('placeholder'),
     })
-  await endOpened(s, journal, opened, refusedByModel())
+  else await fed('placeholder-taken', pending)
+  await end()
   const outcome = resultEntry(account)
   await receive('outcome', outcome, outcomeMaterial(s.access.tenant, outcome))
 }
@@ -275,7 +261,7 @@ async function backgroundedThenEnded(s: SqlScene, c: Scene, processed: boolean) 
 // A Model call waits and its result is kept; the Agent processes it or ends without it. The end is
 // the last write of the Agent records.
 async function modelResultThenEnded(s: SqlScene, c: Scene, processed: boolean) {
-  const { journal, opened, authority, load, commit, receive } = await opening(s, c)
+  const { wait, fed, end, receive } = await opening(s, c)
   const sample = sampleReceivedModelResult(s.access.tenant, 'late')
   const result = { ...sample, consumer: { ...sample.consumer, work: s.execution } }
   const { key } = result.delivery
@@ -289,35 +275,25 @@ async function modelResultThenEnded(s: SqlScene, c: Scene, processed: boolean) {
     position: result.consumer,
     fixed: evidence('request'),
   }
-  const waits = [{ kind: 'producer' as const, pending }]
-  await commit('wait', {
-    checkpoint: { ...(await load()).checkpoint, calls: [pending] },
-    state: { kind: 'waiting', waits },
-    events: [{ kind: 'waiting', waits }],
-    effects: [{ action: pending.action, pending, authority }],
-  })
+  await wait('wait', pending)
   const { material: _material, ...draft } = result
   await receive('model-result', result, modelMaterialOf(s.access.tenant, draft))
-  if (processed)
-    await commit('model-processed', {
-      checkpoint: { ...(await load()).checkpoint, calls: [] },
-      events: [
-        {
-          kind: 'producer',
-          result: {
-            producer: {
-              kind: 'model',
-              call: ok(resolveModelInvocationRef(pending.reference, s.access.tenant)).call,
-            },
-            version: String(key.result),
-            delivery: null,
-            source: evidence('model-result'),
+  await fed(
+    'model-processed',
+    pending,
+    processed
+      ? {
+          producer: {
+            kind: 'model',
+            call: ok(resolveModelInvocationRef(pending.reference, s.access.tenant)).call,
           },
-          consumption: pending.consumption,
-        },
-      ],
-    })
-  await endOpened(s, journal, opened, refusedByModel())
+          version: String(key.result),
+          delivery: null,
+          source: evidence('model-result'),
+        }
+      : undefined,
+  )
+  await end()
 }
 
 const targetOf = (s: SqlScene) => ({
@@ -376,18 +352,12 @@ function keptResult(s: SqlScene, producer: Producer) {
 }
 
 async function processedWhereRegistered(s: SqlScene, c: Scene, producer: Producer) {
-  const { journal, opened, authority, load, commit, receive } = await opening(s, c)
+  const { wait, fed, end, receive } = await opening(s, c)
   const kept = keptResult(s, producer)
-  await commit('issue', {
-    checkpoint: { ...(await load()).checkpoint, calls: [kept.pending] },
-    effects: [{ action: kept.pending.action, pending: kept.pending, authority }],
-  })
+  await wait('issue', kept.pending, false)
   await receive('result', kept.entry, kept.material)
-  await commit('processed', {
-    checkpoint: { ...(await load()).checkpoint, calls: [] },
-    events: [{ kind: 'producer', result: kept.result, consumption: kept.pending.consumption }],
-  })
-  await endOpened(s, journal, opened, refusedByModel())
+  await fed('processed', kept.pending, kept.result)
+  await end()
 }
 
 async function consuming(s: SqlScene, c: Scene, producer: Producer) {
@@ -444,47 +414,22 @@ describe('the Session acknowledges an execution once it has received all of it',
   it('while the Run goes on there is no acknowledgement: the revision does not move and nothing is acknowledged', async () => {
     const s = await scene('settle-running')
     const f = await interpreting(s)
-    const journal = f.c.journal()
-    const opened = ok(await journal.open(s.openInput))
+    const journal = f.c.ports()
+    const opened = ok(await journal.loopJournal.openLoop(s.openInput))
     ok(await handed(s, String(s.initial.id), opened.receipt.evidence))
-    const loaded = ok(await journal.load({ ...s.access, execution: s.execution }))
-    const page = ok(
-      await journal.inputs({
-        ...s.access,
-        execution: s.execution,
-        watermark: loaded.inputWatermark,
-      }),
-    )
-    ok(
-      await journal.commit({
-        ...s.access,
-        execution: s.execution,
-        operation: operation('take'),
-        authority: opened.authority,
-        expected: loaded.revision,
-        checkpoint: { ...loaded.checkpoint, inputBatch: page.batch },
-        state: { kind: 'advancing' },
-        events: [{ kind: 'input-taken', batch: page.batch }],
-        effects: [],
-        caller: { kind: 'none' },
-        replyAdmission: null,
-        handoff: null,
-        finish: null,
-      }),
-    )
-    const before = ok(await journal.load({ ...s.access, execution: s.execution }))
+    await takeLoop({ access: s.access, execution: s.execution, view: journal })
+    const before = ok(await journal.loopJournal.loadLoop({ ...s.access, execution: s.execution }))
     expect((await f.interpret()).readThrough).toBe('1')
-    const after = ok(await journal.load({ ...s.access, execution: s.execution }))
+    const after = ok(await journal.loopJournal.loadLoop({ ...s.access, execution: s.execution }))
     expect(after.revision).toBe(before.revision)
-    expect(after.output).toEqual({ emittedThrough: '1', acknowledgedThrough: null })
-    expect(headOf(s)).toMatchObject({ acknowledged: '0', settled: null })
+    expect(headOf(s)).toMatchObject({ emitted: '1', acknowledged: '0', settled: null })
   })
 
   it('an ended execution the Session received in full is acknowledged and settles: the contents leave in that commit, the tombstone and the operation records stay, the history reads the same', async () => {
     const s = await scene('settle-ended')
     const held = gate()
     const f = await interpreting(s, { acknowledge: held.acknowledge })
-    await endWithFailure(s, f.c.journal(), refusedByModel())
+    await endWithFailure(s, f.c.ports(), refusedByModel())
     await f.interpret()
     expect(headOf(s)).toMatchObject({ acknowledged: '0', settled: null })
     const operations = rowsOf(s, 'er_operation')
@@ -506,8 +451,9 @@ describe('the Session acknowledges an execution once it has received all of it',
     expect(history(s)).toEqual(before)
     expect(ok(await s.port.readWork(s.sessionAccess)).executions).toEqual(work.executions)
 
-    const journal = f.c.journal()
-    expect(await journal.load({ ...s.access, execution: s.execution })).toEqual(
+    const ports = f.c.ports()
+    const journal = ports.journal
+    expect(await ports.loopJournal.loadLoop({ ...s.access, execution: s.execution })).toEqual(
       fail({ kind: 'terminal' }),
     )
     expect(
@@ -544,7 +490,7 @@ describe('the Session acknowledges an execution once it has received all of it',
       work: (snapshot: WorkSnapshot) =>
         open.held ? { ...snapshot, consumptions: [...snapshot.consumptions, call] } : snapshot,
     })
-    await endWithFailure(s, f.c.journal(), refusedByModel())
+    await endWithFailure(s, f.c.ports(), refusedByModel())
     await f.interpret()
     await new Promise(resolve => setTimeout(resolve, 100))
     expect(headOf(s)).toMatchObject({ acknowledged: '0', settled: null })
@@ -565,16 +511,19 @@ describe('the Session acknowledges an execution once it has received all of it',
     ['a failed node whose failure disclosed a line', nodeFailedDisclosed],
     ['a request that cannot fit', cannotFit],
   ])(
-    'the failure of %s goes into the terminal entry field for field as readFinish gave it, and stays there after the records leave',
+    'the failure of %s goes into the terminal entry field for field as the record ended with it, and stays there after the records leave',
     async (_label, failure) => {
       const s = await scene(`settle-failure-${failure.name}`)
       const held = gate()
       const f = await interpreting(s, { acknowledge: held.acknowledge })
-      const journal = f.c.journal()
-      await endWithFailure(s, journal, failure())
-      const read = () => journal.readFinish!({ ...s.access, execution: s.execution })
-      const finish = ok(await read())
-      if (finish === null) throw new Error('an ended execution reads its finish')
+      const journal = f.c.ports()
+      const written = failure()
+      await endWithFailure(s, journal, written)
+      const read = () => journal.loopJournal.loadLoop({ ...s.access, execution: s.execution })
+      expect(ok(await read()).entries.at(-1)).toEqual({
+        kind: 'finished',
+        outcome: { kind: 'fail', failure: written },
+      })
       await f.interpret()
       held.state.open = true
       await f.interpret()
@@ -582,14 +531,14 @@ describe('the Session acknowledges an execution once it has received all of it',
       expect(rowsOf(s, 'er_fact')).toBe(0)
       expect(rowsOf(s, 'er_item')).toBe(0)
       expect(await read()).toEqual(fail({ kind: 'terminal' }))
-      expect(terminalEnd(s)).toEqual(endOfFinish(finish))
+      expect(terminalEnd(s)).toEqual(endOfLoop(written))
     },
   )
 
   it('the Agent side settles only once the acknowledgement reaches the last emitted event', async () => {
     const s = await scene('settle-agent-side')
     const f = await interpreting(s, { acknowledge: gate().acknowledge })
-    await endWithFailure(s, f.c.journal(), refusedByModel())
+    await endWithFailure(s, f.c.ports(), refusedByModel())
     const emitted = headOf(s)!.emitted
     const acknowledge = (through: string) =>
       s.view.journal.acknowledge({
@@ -608,7 +557,7 @@ describe('the Session acknowledges an execution once it has received all of it',
   it('the judgment reads the Session alone: a running Run, an execution without its end, and a call bound to it each answer not yet', async () => {
     const s = await scene('settle-judgment')
     const f = await interpreting(s, { acknowledge: gate().acknowledge })
-    await endWithFailure(s, f.c.journal(), refusedByModel())
+    await endWithFailure(s, f.c.ports(), refusedByModel())
     await f.interpret()
     const work = ok(await s.port.readWork(s.sessionAccess))
     const held = receivedAll(work, s.execution)
@@ -643,22 +592,22 @@ describe('the Session acknowledges an execution once it has received all of it',
   it('an acknowledgement cut off after the interpretation committed is made up when the next writer generation opens the tenant', async () => {
     const s = await scene('settle-restart')
     const first = await interpreting(s, { acknowledge: gate().acknowledge })
-    await endWithFailure(s, first.c.journal(), refusedByModel())
+    await endWithFailure(s, first.c.ports(), refusedByModel())
     await first.interpret()
     expect(headOf(s)).toMatchObject({ acknowledged: '0', settled: null })
     await first.c.dispose()
 
     const next = await interpreting(s)
-    ok(await next.c.journal().load({ ...s.access, execution: s.execution }))
+    ok(await next.c.ports().loopJournal.loadLoop({ ...s.access, execution: s.execution }))
     const head = await settled(s)
     expect(head.acknowledged).toBe(head.emitted)
   })
 
   it('a block two executions of one session both name is stored for each: every block the open items of the second name is its own or shared', async () => {
     const s = await scene('blocks-per-execution')
-    ok(await s.view.journal.open(s.openInput))
+    ok(await s.view.loopJournal.openLoop(s.openInput))
     const sibling = await nextRun(s, 2)
-    ok(await s.view.journal.open(sibling.openInput))
+    ok(await s.view.loopJournal.openLoop(sibling.openInput))
     const select = (sql: string) => s.controls?.select(sql).rows ?? []
     const own = (execution: string) =>
       new Set(
@@ -685,7 +634,7 @@ describe('the Session acknowledges an execution once it has received all of it',
   it('opening the tenant alone, with no read or write of an execution, makes up an acknowledgement cut off in the last writer generation', async () => {
     const s = await scene('open-tenant-wakes')
     const first = await interpreting(s, { acknowledge: gate().acknowledge })
-    await endWithFailure(s, first.c.journal(), refusedByModel())
+    await endWithFailure(s, first.c.ports(), refusedByModel())
     await first.interpret()
     expect(headOf(s)).toMatchObject({ acknowledged: '0', settled: null })
     await first.c.dispose()
@@ -706,7 +655,7 @@ describe('the Session acknowledges an execution once it has received all of it',
   it('opening the tenant alone, with no read or write of an execution, removes the tombstones and operation records the last writer generation settled', async () => {
     const s = await scene('open-tenant-sweeps')
     const f = await interpreting(s)
-    await endWithFailure(s, f.c.journal(), refusedByModel())
+    await endWithFailure(s, f.c.ports(), refusedByModel())
     await f.interpret()
     await settled(s)
     expect(rowsOf(s, 'er_operation')).toBeGreaterThan(0)
@@ -745,14 +694,14 @@ describe('the Session acknowledges an execution once it has received all of it',
   it('the next writer generation removes the tombstone and the operation records, and a write then gets the refusal of an execution no Run started', async () => {
     const s = await scene('settle-sweep')
     const f = await interpreting(s)
-    await endWithFailure(s, f.c.journal(), refusedByModel())
+    await endWithFailure(s, f.c.ports(), refusedByModel())
     await f.interpret()
     await settled(s)
     expect(rowsOf(s, 'er_operation')).toBeGreaterThan(0)
     await f.c.dispose()
 
     const next = await interpreting(s)
-    const journal = next.c.journal()
+    const journal = next.c.ports().journal
     const write = (execution: string) =>
       journal.acknowledge({
         ...s.access,
@@ -777,10 +726,10 @@ describe('the Session acknowledges an execution once it has received all of it',
         return inner(input)
       },
     })
-    await endWithFailure(s, f.c.journal(), refusedByModel())
+    await endWithFailure(s, f.c.ports(), refusedByModel())
     await f.interpret()
     const head = await settled(s)
-    const journal = f.c.journal()
+    const journal = f.c.ports().journal
     const asked = await journal.query({ ...s.access, execution: s.execution, operation: lost[0]! })
     const revision = String(
       s.controls?.select(`SELECT revision FROM er_execution WHERE execution = '${s.execution}'`)
@@ -790,7 +739,7 @@ describe('the Session acknowledges an execution once it has received all of it',
       ok: { kind: 'committed', receipt: { operation: lost[0], revision, state: 'applied' } },
     })
     expect(head.acknowledged).toBe(head.emitted)
-    expect(await journal.load({ ...s.access, execution: s.execution })).toEqual(
+    expect(await f.c.ports().loopJournal.loadLoop({ ...s.access, execution: s.execution })).toEqual(
       fail({ kind: 'terminal' }),
     )
   })
@@ -899,13 +848,14 @@ describe('the Session acknowledges an execution once it has received all of it',
         return inner(input)
       },
     })
-    await endWithFailure(s, f.c.journal(), refusedByModel())
+    await endWithFailure(s, f.c.ports(), refusedByModel())
     await f.interpret()
     await settled(s)
 
     unreadable.retired = false
-    const journal = f.c.journal()
-    expect(await journal.load({ ...s.access, execution: s.execution })).toEqual(
+    const ports = f.c.ports()
+    const journal = ports.journal
+    expect(await ports.loopJournal.loadLoop({ ...s.access, execution: s.execution })).toEqual(
       fail({ kind: 'terminal' }),
     )
     expect(headOf(s)?.settled ?? null).not.toBeNull()
@@ -922,7 +872,7 @@ describe('a delivery pushed to the consumption position of a settled execution',
   it('resolves to the settlement, whose evidence is the receipt on the tombstone, for a Model and a Tool call alike; an execution no Run started is still refused', async () => {
     const s = await scene('settled-targets')
     const f = await interpreting(s)
-    await endWithFailure(s, f.c.journal(), refusedByModel())
+    await endWithFailure(s, f.c.ports(), refusedByModel())
     await f.interpret()
     await settled(s)
     const receipt = JSON.parse(
@@ -971,11 +921,11 @@ function settlingOnItsFirstBlock(s: SqlScene, settle: () => Promise<unknown>): v
 async function heldUnsettled(s: SqlScene, beforeEnd: () => Promise<unknown> = async () => null) {
   const held = gate()
   const f = await interpreting(s, { acknowledge: held.acknowledge })
-  const journal = f.c.journal()
-  const opened = ok(await journal.open(s.openInput))
+  const journal = f.c.ports()
+  const opened = ok(await journal.loopJournal.openLoop(s.openInput))
   ok(await handed(s, String(s.initial.id), opened.receipt.evidence))
   await beforeEnd()
-  await endOpened(s, journal, opened, refusedByModel())
+  await endOpened(s, journal, refusedByModel())
   await f.interpret()
   expect(headOf(s)).toMatchObject({ settled: null })
   const settle = async () => {
@@ -989,33 +939,33 @@ async function heldUnsettled(s: SqlScene, beforeEnd: () => Promise<unknown> = as
 describe('a reader whose book holds the open view of an execution that settles before it reads the blocks of that view', () => {
   it('a read of another execution forgets the settled one and answers', async () => {
     const s = await scene('settles-beside-read')
-    const reader = s.fresh().journal
+    const reader = s.fresh().loopJournal
     const { f, settle } = await heldUnsettled(s, async () =>
-      ok(await reader.load({ ...s.access, execution: s.execution })),
+      ok(await reader.loadLoop({ ...s.access, execution: s.execution })),
     )
     const sibling = await nextRun(s, 2)
-    ok(await f.c.journal().open(sibling.openInput))
+    ok(await f.c.ports().loopJournal.openLoop(sibling.openInput))
     settlingOnItsFirstBlock(s, settle)
     const access = { ...s.access, execution: sibling.execution }
-    const loaded = await reader.load(access)
+    const loaded = await reader.loadLoop(access)
     expect(headOf(s)?.settled ?? null).not.toBeNull()
-    expect(loaded).toEqual(await f.c.journal().load(access))
+    expect(loaded).toEqual(await f.c.ports().loopJournal.loadLoop(access))
   })
 
   it('a read of the settled execution answers terminal, and the next read of it asks for no block', async () => {
     const s = await scene('settles-while-read')
     const { settle } = await heldUnsettled(s)
     settlingOnItsFirstBlock(s, settle)
-    const reader = s.fresh().journal
+    const reader = s.fresh().loopJournal
     const access = { ...s.access, execution: s.execution }
-    expect(await reader.load(access)).toEqual(fail({ kind: 'terminal' }))
+    expect(await reader.loadLoop(access)).toEqual(fail({ kind: 'terminal' }))
     expect(headOf(s)?.settled ?? null).not.toBeNull()
     const reads: string[] = []
     s.rewriteReads.current = (request, answer) => {
       reads.push(request.handler)
       return answer
     }
-    expect(await reader.load(access)).toEqual(fail({ kind: 'terminal' }))
+    expect(await reader.loadLoop(access)).toEqual(fail({ kind: 'terminal' }))
     expect(reads).not.toContain('execution-record.blob')
   })
 })
@@ -1054,28 +1004,18 @@ describe('an Agent event that registers a call and processes its result kept bef
         coordinator: async () => succeed(s.access.principal),
       }).plugin,
     )
-    const { journal, opened, authority, load, commit, receive } = await opening(s, c)
+    const { authority, loop, wait, fed, end, receive } = await opening(s, c)
     const kept = keptResult(s, 'tool')
     if (kept.pending.kind !== 'tool') throw new Error('fixture: a Tool call')
     const { reference: _reference, acceptance: _acceptance, ...fields } = kept.pending
     const intent: PendingCall = { ...fields, association: 'intent' }
-    const waits = [{ kind: 'producer' as const, pending: intent }]
-    await commit('intent', {
-      checkpoint: { ...(await load()).checkpoint, calls: [intent] },
-      state: { kind: 'waiting', waits },
-      events: [{ kind: 'waiting', waits }],
-      effects: [{ action: intent.action, pending: intent, authority }],
-    })
+    await wait('intent', intent)
     await vi.waitFor(() => expect(kindsOf(s)).toContain('call.bound'), { timeout: 5000 })
-    await commit('associated', {
-      checkpoint: { ...(await load()).checkpoint, calls: [kept.pending] },
-    })
+    const effects = [{ action: intent.action, pending: kept.pending, authority }]
+    ok(await append(loop, 'associated', { append: [], effects }))
     await receive('result', kept.entry, kept.material)
-    await commit('processed', {
-      checkpoint: { ...(await load()).checkpoint, calls: [kept.pending] },
-      events: [{ kind: 'producer', result: kept.result, consumption: kept.pending.consumption }],
-    })
-    await endOpened(s, journal, opened, refusedByModel())
+    await fed('processed', kept.pending, kept.result)
+    await end()
     const head = await settled(s)
     expect(head.acknowledged).toBe(head.emitted)
     const order = callOrder(s)
@@ -1153,46 +1093,28 @@ describe('an Agent event that processes a delivery', () => {
     const c = await cordisScene(s)
     disposers.push(() => c.dispose())
     const coordinator = async () => succeed(s.access.principal)
-    const { authority, load, commit, receive } = await opening(s, c)
+    const { wait, fed, receive } = await opening(s, c)
     const tool = toolCall(s.access.tenant, 'background')
     if (tool.entry.delivery.producer !== 'tool') throw new Error('fixture: a Tool entry')
     const consumer = { ...tool.entry.consumer, work: s.execution }
     const account = { ...tool.entry, consumer }
     const pending = { ...tool.pending, position: consumer }
-    const waits = [{ kind: 'producer' as const, pending }]
-    await commit('wait', {
-      checkpoint: { ...(await load()).checkpoint, calls: [pending] },
-      state: { kind: 'waiting', waits },
-      events: [{ kind: 'waiting', waits }],
-      effects: [{ action: pending.action, pending, authority }],
-    })
+    await wait('wait', pending)
     const placeholder = placeholderEntry(account)
     await receive('placeholder', placeholder, placeholderMaterial(s.access.tenant, placeholder))
     // Issued with no event that names it, as the Agent did before it named a call at its association.
     const other = toolCall(s.access.tenant, 'unnamed')
     const otherConsumer = { ...other.entry.consumer, work: s.execution }
     const issued = { ...other.pending, position: otherConsumer }
-    await commit('issue-unnamed', {
-      checkpoint: { ...(await load()).checkpoint, calls: [pending, issued] },
-      effects: [{ action: issued.action, pending: issued, authority }],
-    })
+    await wait('issue-unnamed', issued, false)
     const unnamed = { ...other.entry, consumer: otherConsumer }
     const { material: _material, ...draft } = unnamed
     await receive('unnamed-account', unnamed, toolMaterialOf(s.access.tenant, draft))
-    await commit('placeholder-processed', {
-      checkpoint: { ...(await load()).checkpoint, calls: [issued] },
-      events: [
-        {
-          kind: 'producer',
-          result: {
-            producer: { kind: 'tool', call: tool.call },
-            version: 'placeholder',
-            delivery: 'tdel_0',
-            source: evidence('placeholder'),
-          },
-          consumption: pending.consumption,
-        },
-      ],
+    await fed('placeholder-processed', pending, {
+      producer: { kind: 'tool', call: tool.call },
+      version: 'placeholder',
+      delivery: 'tdel_0',
+      source: evidence('placeholder'),
     })
     const outcome = resultEntry(account)
     await receive('outcome', outcome, outcomeMaterial(s.access.tenant, outcome))
@@ -1217,22 +1139,17 @@ describe('a material kept after its execution ended', () => {
     const s = await scene('material-of-ended')
     const c = await cordisScene(s)
     disposers.push(() => c.dispose())
-    const { journal, opened, authority, load, commit, receive } = await opening(s, c)
+    const { wait, backgrounded, end, receive } = await opening(s, c)
     const tool = toolCall(s.access.tenant, 'background')
     if (tool.entry.delivery.producer !== 'tool') throw new Error('fixture: a Tool entry')
     const consumer = { ...tool.entry.consumer, work: s.execution }
     const account = { ...tool.entry, consumer }
     const pending = { ...tool.pending, position: consumer }
-    const waits = [{ kind: 'producer' as const, pending }]
-    await commit('wait', {
-      checkpoint: { ...(await load()).checkpoint, calls: [pending] },
-      state: { kind: 'waiting', waits },
-      events: [{ kind: 'waiting', waits }],
-      effects: [{ action: pending.action, pending, authority }],
-    })
+    await wait('wait', pending)
     const placeholder = placeholderEntry(account)
     await receive('placeholder', placeholder, placeholderMaterial(s.access.tenant, placeholder))
-    await endOpened(s, journal, opened, refusedByModel())
+    await backgrounded('placeholder-held', pending)
+    await end()
     const outcome = resultEntry(account)
     const material = outcomeMaterial(s.access.tenant, outcome)
     await receive('outcome', outcome, material)

@@ -1,4 +1,3 @@
-import { agentEvaluator } from '@omne-harness/agent'
 import type { AdoptionEvidenceCommand } from '@omne-harness/session-contract'
 import { modesAdoptionOf } from '../../../src/rows/agent-adoptions/definition-mappings.ts'
 import { describe, expect, test } from 'vitest'
@@ -273,34 +272,13 @@ describe('an unknown definition produces no business write', () => {
       },
       extensions: [],
     })
-    expect(value.known.ok.evaluator).toBe(agentEvaluator)
   })
 
-  test('a malformed adoption is invalid and a handover has no target in wave 1', async () => {
-    const { value } = await withLiveTree(mappingConfig(), async ({ agent }) => {
-      const snapshot = {} as never
-      const original = {} as never
-      return {
-        malformed: await agent.resolve({ ...access, adoption: { owner: '' } as never }),
-        handoverUnknown: await agent.handover({
-          ...access,
-          from: candidateOf('alpha'),
-          to: candidateOf('missing'),
-          snapshot,
-          original,
-        }),
-        handoverKnown: await agent.handover({
-          ...access,
-          from: candidateOf('alpha'),
-          to: candidateOf('beta'),
-          snapshot,
-          original,
-        }),
-      }
-    })
+  test('a malformed adoption is invalid', async () => {
+    const { value } = await withLiveTree(mappingConfig(), async ({ agent }) => ({
+      malformed: await agent.resolve({ ...access, adoption: { owner: '' } as never }),
+    }))
     expect(failureOf(value.malformed)).toMatchObject({ kind: 'invalid', field: 'adoption' })
-    expect(failureOf(value.handoverUnknown)).toMatchObject({ kind: 'invalid', field: 'to' })
-    expect(failureOf(value.handoverKnown)).toEqual({ kind: 'unsupported' })
   })
 })
 

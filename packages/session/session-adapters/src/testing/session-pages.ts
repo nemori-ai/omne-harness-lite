@@ -16,11 +16,11 @@ export type Cursor = Readonly<{
   pageBytes: number
 }>
 
-export function entryBytes(entry: HistoryEntry): number {
+function entryBytes(entry: HistoryEntry): number {
   return Buffer.byteLength(canonicalText(entry), 'utf8')
 }
 
-export function encodeCursor(cursor: Cursor): string {
+function encodeCursor(cursor: Cursor): string {
   return Buffer.from(JSON.stringify(cursor), 'utf8').toString('base64url')
 }
 

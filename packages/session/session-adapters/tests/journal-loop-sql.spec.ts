@@ -12,8 +12,7 @@ afterEach(async () => {
 async function opened(name: string) {
   const s = await sqlScene(name, { storage: 'real' })
   scenes.push(s)
-  const { checkpoint: _opening, ...looped } = s.openInput
-  const receipt = ok(await s.view.loopJournal.openLoop({ ...looped, adoption: LOOP_ADOPTION }))
+  const receipt = ok(await s.view.loopJournal.openLoop(s.openInput))
   ok(await handed(s, String(s.initial.id), receipt.receipt.evidence))
   return { s, authority: receipt.authority }
 }
@@ -69,15 +68,23 @@ describe('a loop execution on SQL storage', () => {
     const request = { name: 'tool', arguments: { content: 'x'.repeat(5000), role: 'note' } }
     const member = JSON.stringify({ source: 'tenant', system: 'z'.repeat(200) })
     const passed = [
-      { kind: 'agent-pass', call: 2, point: 'before_action', chain: [member] },
+      { kind: 'agent-pass', call: 2, point: 'before_action', action: null, chain: [member] },
       {
         kind: 'agent-member',
         call: 2,
         point: 'before_action',
+        action: null,
         index: 0,
         conclusion: { output: { kind: 'observed' } },
       },
-      { kind: 'agent-passed', call: 2, point: 'before_action', outcome: 'go', effect: null },
+      {
+        kind: 'agent-passed',
+        call: 2,
+        point: 'before_action',
+        action: null,
+        outcome: 'go',
+        effect: null,
+      },
     ] as const
     await commit('ask', {
       append: [{ kind: 'asked', call: 2, target, request }, ...passed],
@@ -110,10 +117,12 @@ describe('a loop execution on SQL storage', () => {
   it('opens only with an adoption the record can keep, and a refused open leaves no execution', async () => {
     const s = await sqlScene('loop-sql-adoption', { storage: 'real' })
     scenes.push(s)
-    const { checkpoint: _opening, ...looped } = s.openInput
     const at = { ...s.access, execution: s.execution }
     expect(
-      await s.view.loopJournal.openLoop({ ...looped, adoption: { ...LOOP_ADOPTION, seed: 0.5 } }),
+      await s.view.loopJournal.openLoop({
+        ...s.openInput,
+        adoption: { ...LOOP_ADOPTION, seed: 0.5 },
+      }),
     ).toMatchObject({ failure: { kind: 'invalid', field: 'adoption' } })
     expect(await s.view.loopJournal.loadLoop(at)).toMatchObject({ failure: { kind: 'denied' } })
   })
@@ -128,15 +137,16 @@ describe('a loop execution on SQL storage', () => {
   it('settles an execution whose end has observers only once they concluded', async () => {
     const s = await sqlScene('loop-sql-observed')
     scenes.push(s)
-    const { checkpoint: _opening, ...looped } = s.openInput
-    const receipt = ok(await s.view.loopJournal.openLoop({ ...looped, adoption: LOOP_ADOPTION }))
+    const receipt = ok(await s.view.loopJournal.openLoop(s.openInput))
     ok(await handed(s, String(s.initial.id), receipt.receipt.evidence))
     const at = { ...s.access, execution: s.execution }
     const failure = {
+      kind: 'node-failed' as const,
       category: 'rejected' as const,
       failureKind: 'invalid' as const,
       diagnostic: 'the loop gave up',
       at: '2026-11-28T09:00:00.000Z',
+      cause: { owner: 'agent', record: 'run/loop/stopped', revision: '1', digest: 'sha256:x' },
     }
     const outcome = { kind: 'fail' as const, failure }
     const end: LoopJournalCommit<string> = {
@@ -149,7 +159,7 @@ describe('a loop execution on SQL storage', () => {
       caller: { kind: 'none' },
       append: [
         { kind: 'issued', call: 1, target: { kind: 'finish', outcome } },
-        { kind: 'agent-pass', call: 1, point: 'after_terminal', chain: ['witness'] },
+        { kind: 'agent-pass', call: 1, point: 'after_terminal', action: null, chain: ['witness'] },
         { kind: 'finished', outcome },
       ],
     }
@@ -176,10 +186,18 @@ describe('a loop execution on SQL storage', () => {
             kind: 'agent-member',
             call: 1,
             point: 'after_terminal',
+            action: null,
             index: 0,
             conclusion: { output: { kind: 'observed' } },
           },
-          { kind: 'agent-passed', call: 1, point: 'after_terminal', outcome: 'go', effect: null },
+          {
+            kind: 'agent-passed',
+            call: 1,
+            point: 'after_terminal',
+            action: null,
+            outcome: 'go',
+            effect: null,
+          },
         ],
       }),
     )

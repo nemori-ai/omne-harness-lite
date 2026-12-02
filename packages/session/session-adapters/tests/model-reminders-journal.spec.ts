@@ -3,7 +3,8 @@ import type { SystemReminderMessage } from '@omne-harness/message'
 import type { SqlStorage } from '@omne-harness/sql-contract'
 import type { ModelReminders, StepDirectory } from '@omne-harness/session-adapters/cordis'
 import { createSessionLogJournal } from '../src/cordis/agent-journal.ts'
-import { evidence, ok, operation } from './fixtures/common-journal.ts'
+import { evidence, ok } from './fixtures/common-journal.ts'
+import { say } from './fixtures/loop-writes.ts'
 import { assistantMessage } from '@omne-harness/session-contract/testing'
 import { sqlScene, takeInputs, type SqlScene } from './fixtures/sql-scene.ts'
 
@@ -66,7 +67,7 @@ function journalOf(
     },
     combination: s.combination,
     reminders,
-  }).forSession(s.access).journal
+  }).forSession(s.access)
 }
 
 async function modelView(s: SqlScene) {
@@ -86,7 +87,7 @@ describe('the journal tells the model before a step takes its inputs (C4, C7)', 
   it('commits the reminder first: it is the first message the model sees, before the delivered input', async () => {
     const s = await sqlScene('reminders-first')
     try {
-      ok(await s.view.journal.open(s.openInput))
+      ok(await s.view.loopJournal.openLoop(s.openInput))
       const { reminders, calls, inputs } = scripted()
       await takeInputs(s, journalOf(s, reminders))
       expect(await modelView(s)).toEqual(['system_reminder', 'user'])
@@ -107,35 +108,14 @@ describe('the journal tells the model before a step takes its inputs (C4, C7)', 
   it('a write that begins no step tells the model nothing', async () => {
     const s = await sqlScene('reminders-only-steps')
     try {
-      ok(await s.view.journal.open(s.openInput))
+      ok(await s.view.loopJournal.openLoop(s.openInput))
       const { reminders, calls } = scripted()
       const journal = journalOf(s, reminders)
       await takeInputs(s, journal)
       const prepared = calls.filter(call => call.startsWith('prepare')).length
-      const loaded = ok(await journal.load({ ...s.access, execution: s.execution }))
+      const scene = { access: s.access, execution: s.execution, view: journal }
       const message = assistantMessage('reply')
-      ok(
-        await journal.commit({
-          ...s.access,
-          execution: s.execution,
-          operation: operation('reply'),
-          authority: loaded.executionAttachment!,
-          expected: loaded.revision,
-          checkpoint: loaded.checkpoint,
-          state: { kind: 'advancing' },
-          events: [{ kind: 'message', message, source: evidence('reply-admission') }],
-          effects: [],
-          caller: {
-            kind: 'message',
-            message,
-            source: evidence('reply-source'),
-            admission: evidence('reply-admission'),
-          },
-          replyAdmission: null,
-          handoff: null,
-          finish: null,
-        }),
-      )
+      ok(await say(scene, 'reply', message, evidence('reply-source'), evidence('reply-admission')))
       expect(calls.filter(call => call.startsWith('prepare'))).toHaveLength(prepared)
       expect(await modelView(s)).toEqual(['system_reminder', 'user', 'assistant'])
     } finally {
@@ -146,7 +126,7 @@ describe('the journal tells the model before a step takes its inputs (C4, C7)', 
   it('a read that fails fails the step: no reminder, no delivered input', async () => {
     const s = await sqlScene('reminders-fail')
     try {
-      ok(await s.view.journal.open(s.openInput))
+      ok(await s.view.loopJournal.openLoop(s.openInput))
       const { reminders, calls } = scripted('fail')
       await expect(takeInputs(s, journalOf(s, reminders))).rejects.toThrow(/scripted read failure/)
       expect(await modelView(s)).toEqual([])
@@ -159,7 +139,7 @@ describe('the journal tells the model before a step takes its inputs (C4, C7)', 
   it('a reminder commit with an unknown answer fails the step and tells nothing as told', async () => {
     const s = await sqlScene('reminders-unknown')
     try {
-      ok(await s.view.journal.open(s.openInput))
+      ok(await s.view.loopJournal.openLoop(s.openInput))
       const { reminders, calls } = scripted()
       const lost: SqlStorage = {
         ...s.storage,
@@ -201,7 +181,7 @@ describe('the journal settles the working directory before a step, then tells th
   it('refreshes before it reads what to tell, with the selection of the snapshot it writes on', async () => {
     const s = await sqlScene('directory-first')
     try {
-      ok(await s.view.journal.open(s.openInput))
+      ok(await s.view.loopJournal.openLoop(s.openInput))
       const { reminders, calls } = scripted()
       const { directory, inputs } = settling(calls)
       await takeInputs(s, journalOf(s, reminders, s.storage, directory))
@@ -229,35 +209,14 @@ describe('the journal settles the working directory before a step, then tells th
   it('a write that begins no step leaves the working directory as the step has it', async () => {
     const s = await sqlScene('directory-only-steps')
     try {
-      ok(await s.view.journal.open(s.openInput))
+      ok(await s.view.loopJournal.openLoop(s.openInput))
       const { reminders, calls } = scripted()
       const journal = journalOf(s, reminders, s.storage, settling(calls).directory)
       await takeInputs(s, journal)
       const refreshed = calls.filter(call => call === 'refresh').length
-      const loaded = ok(await journal.load({ ...s.access, execution: s.execution }))
+      const scene = { access: s.access, execution: s.execution, view: journal }
       const message = assistantMessage('reply')
-      ok(
-        await journal.commit({
-          ...s.access,
-          execution: s.execution,
-          operation: operation('reply'),
-          authority: loaded.executionAttachment!,
-          expected: loaded.revision,
-          checkpoint: loaded.checkpoint,
-          state: { kind: 'advancing' },
-          events: [{ kind: 'message', message, source: evidence('reply-admission') }],
-          effects: [],
-          caller: {
-            kind: 'message',
-            message,
-            source: evidence('reply-source'),
-            admission: evidence('reply-admission'),
-          },
-          replyAdmission: null,
-          handoff: null,
-          finish: null,
-        }),
-      )
+      ok(await say(scene, 'reply', message, evidence('reply-source'), evidence('reply-admission')))
       expect(calls.filter(call => call === 'refresh')).toHaveLength(refreshed)
     } finally {
       await s.close()
@@ -267,7 +226,7 @@ describe('the journal settles the working directory before a step, then tells th
   it('commits a changed value into the session log before the step, then writes the step on it', async () => {
     const s = await sqlScene('directory-commit')
     try {
-      ok(await s.view.journal.open(s.openInput))
+      ok(await s.view.loopJournal.openLoop(s.openInput))
       const { reminders, calls } = scripted()
       const value = { state: 'default', directory: '/srv/default', files: {} } as const
       const snapshots: unknown[] = []
@@ -300,7 +259,7 @@ describe('the journal settles the working directory before a step, then tells th
   it('a step commit with an unknown answer fails the step, named, and the next write takes it back', async () => {
     const s = await sqlScene('directory-commit-unknown')
     try {
-      ok(await s.view.journal.open(s.openInput))
+      ok(await s.view.loopJournal.openLoop(s.openInput))
       const { reminders, calls } = scripted()
       const value = { state: 'default', directory: '/srv/default', files: {} } as const
       const directory: StepDirectory<string> = {
@@ -339,7 +298,7 @@ describe('the journal settles the working directory before a step, then tells th
   it('a verification that cannot be done fails the step: nothing is told, no input is delivered', async () => {
     const s = await sqlScene('directory-fail')
     try {
-      ok(await s.view.journal.open(s.openInput))
+      ok(await s.view.loopJournal.openLoop(s.openInput))
       const { reminders, calls } = scripted()
       const journal = journalOf(s, reminders, s.storage, settling(calls, 'unavailable').directory)
       await expect(takeInputs(s, journal)).rejects.toThrow(/scripted verification failure/)

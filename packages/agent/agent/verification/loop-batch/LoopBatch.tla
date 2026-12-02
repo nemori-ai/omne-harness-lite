@@ -13,7 +13,7 @@
 EXTENDS Naturals, Sequences
 
 CONSTANTS MaxCrash, WithCompaction, WithUrgent, WithCancel, WithCards, FullJudging, BadNoBarrier, BadEager, BadPresentInMem, BadReaskOverrides, BadCompactAgain,
-          BadReleaseInMem, BadFinishOpen
+          BadReleaseInMem, BadFinishOpen, BadEarlyAllow
 
 VARIABLES rec, mem, effects, presents, tasks, releases, crashes, urgent
 
@@ -132,11 +132,15 @@ SetToSeqDeny(s) ==
   (IF ~Judged(s, "a") THEN <<E("judged", "a", "deny")>> ELSE <<>>)
   \o (IF ~Judged(s, "b") THEN <<E("judged", "b", "deny")>> ELSE <<>>)
 
+\* 放行只在这一遍之后本批没有待判的动作时落盘：判不了让整批被拒，存早了的允许会被发出。
+\* 坏的实现一个动作获准就存。
+AllowNow(s, x) == BadEarlyAllow \/ \A y \in Acts \ {x} : Judged(s, y)
+
 \* 准入：放行、拒绝、要人定（开卡），或判不了（整批没判的都拒，开着的卡关掉）。
 Admit(x) ==
   /\ Live /\ Has(rec, "before", x) /\ ValOf(rec, "before", x) = "go"
   /\ ~Judged(rec, x) /\ ~Has(rec, "card-open", x)
-  /\ \/ rec' = Append(rec, E("judged", x, "allow"))
+  /\ \/ AllowNow(rec, x) /\ rec' = Append(rec, E("judged", x, "allow"))
      \/ rec' = Append(rec, E("judged", x, "deny"))
      \/ WithCards /\ rec' = Append(rec, E("card-open", x, ""))
      \/ FullJudging /\ rec' = rec \o <<E("undecidable", x, "")>> \o SetToSeqClose(rec) \o SetToSeqDeny(rec)
@@ -160,6 +164,7 @@ PersonAnswers(x) ==
 \* 带人的答复交回准入：按人的答复判。
 HandBack(x) ==
   /\ Live /\ Has(rec, "card-answered", x) /\ ~Judged(rec, x)
+  /\ ValOf(rec, "card-answered", x) = "deny" \/ AllowNow(rec, x)
   /\ rec' = Append(rec, E("judged", x, ValOf(rec, "card-answered", x)))
   /\ UNCHANGED mem /\ Keep
 
@@ -169,11 +174,26 @@ Reask(x) ==
   /\ Live /\ Has(rec, "card-open", x) /\ ~Judged(rec, x) /\ ~Has(rec, "reasked", x)
   /\ \E y \in Acts \ {x} : Judged(rec, y)
   /\ \/ /\ CardOpen(rec, x)
-        /\ \/ rec' = rec \o <<E("reasked", x, ""), E("card-closed", x, "superseded"), E("judged", x, "allow")>>
+        /\ \/ AllowNow(rec, x) /\ rec' = rec \o <<E("reasked", x, ""), E("card-closed", x, "superseded"), E("judged", x, "allow")>>
            \/ rec' = rec \o <<E("reasked", x, ""), E("card-closed", x, "superseded"), E("judged", x, "deny")>>
            \/ rec' = Append(rec, E("reasked", x, ""))
      \/ /\ BadReaskOverrides /\ Has(rec, "card-answered", x)
         /\ \E v \in {"allow", "deny"} : rec' = rec \o <<E("reasked", x, ""), E("judged", x, v)>>
+  /\ UNCHANGED mem /\ Keep
+
+\* 一遍判完一批：每个还没结论的动作都能判了（「调用之前」已放行且没有卡，或卡已答），一次提交
+\* 写下全部结论；答过卡的按人的答复。
+Ready(s, x) == \/ Has(s, "before", x) /\ ValOf(s, "before", x) = "go" /\ ~Has(s, "card-open", x)
+               \/ Has(s, "card-answered", x)
+Verdicts(U, v) == (IF "a" \in U THEN <<E("judged", "a", v["a"])>> ELSE <<>>)
+                  \o (IF "b" \in U THEN <<E("judged", "b", v["b"])>> ELSE <<>>)
+JudgeAll ==
+  /\ Live /\ HasT(rec, "act-asked")
+  /\ LET U == {x \in Acts : ~Judged(rec, x)} IN
+       /\ U # {} /\ \A x \in U : Ready(rec, x)
+       /\ \E v \in [U -> {"allow", "deny"}] :
+            /\ \A x \in U : Has(rec, "card-answered", x) => v[x] = ValOf(rec, "card-answered", x)
+            /\ rec' = rec \o Verdicts(U, v)
   /\ UNCHANGED mem /\ Keep
 
 \* 卡片的提供者作废一张没等到答复的卡：按拒绝，不算人的拒答。
@@ -269,7 +289,7 @@ Crash ==
   /\ UNCHANGED <<rec, effects, presents, tasks, releases, urgent>>
 
 Engine ==
-  \/ AskModel \/ AskCompact \/ AskAct \/ ActFed \/ Finish \/ CancelClose
+  \/ AskModel \/ AskCompact \/ AskAct \/ ActFed \/ Finish \/ CancelClose \/ JudgeAll
   \/ \E x \in Acts : Before(x) \/ Vetoed(x) \/ Admit(x) \/ Present(x) \/ HandBack(x) \/ Reask(x)
                      \/ Send(x) \/ DenySlot(x) \/ ReleaseCall(x) \/ ReleaseCard(x)
 
@@ -287,6 +307,9 @@ Before_(i) == SubSeq(rec, 1, i - 1)
 \* 屏障：一批里任何动作发出之前，每个动作都有结论、没有开着的卡、至少一个获准。
 BarrierBeforeDispatch ==
   \A i \in 1..Len(rec) : rec[i].t = "sent" => Barrier(Before_(i))
+
+\* 判不了：这一批一个动作也不发，先前得到的允许也不算（SPEC「动作与工具」）。
+RefusedSendsNothing == HasT(rec, "undecidable") => \A x \in Acts : ~Sent(rec, x)
 
 \* 先后：b 发出之前，a 被拒或已有槽位。
 OrderRule ==

@@ -2,6 +2,8 @@ import type { ContentBlock } from '@omne-harness/content-block'
 import {
   decodeAgentOperationId,
   type Failure,
+  type LoopAct,
+  type LoopFailureCause,
   type LoopRecordEntry,
   type LoopRecordRead,
   type ProducedResult,
@@ -11,9 +13,10 @@ import type { Message } from '@omne-harness/message'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { resolveToolInvocationRef, type ToolInvocationRef } from '@omne-harness/tool-contract'
 import type { TenantId } from '@omne-harness/legal-identity'
-import { agentEvidence } from '../loop/identities.ts'
+import { agentEvidence } from '../identities.ts'
 import { readToolDeliveryMaterial } from '../tool-receiving-material.ts'
 import type { Commit, LoopDrive, Step } from './drive.ts'
+import { isSaid, type MessageAt } from './message-steps.ts'
 import { modelResultOf } from './model-call.ts'
 
 type ToolDelivery = Extract<
@@ -36,74 +39,131 @@ export function toolResultOf(
   }
 }
 
+// Where a result lands: the call it feeds, or action `index` of the batch it fills a slot of.
+type Place = Readonly<{ call: number; index: number | undefined }>
+const keyOf = (place: Place): string => `${place.call}/${place.index ?? '-'}`
+const phaseOf = (place: Place): string =>
+  place.index === undefined ? 'processed' : `processed-${place.index}`
+
+function receivedAt(
+  entry: LoopRecordEntry,
+  acts: readonly LoopAct[],
+): Readonly<{ place: Place; consumption: ReceivedEntry['consumption'] }> | null {
+  if (
+    entry.kind === 'fed' &&
+    (entry.answer.kind === 'received' || entry.answer.kind === 'rejected')
+  )
+    return { place: { call: entry.call, index: undefined }, consumption: entry.answer.consumption }
+  if (entry.kind !== 'slot' || entry.slot.kind !== 'received') return null
+  const index = acts
+    .filter(act => act.call === entry.call)
+    .findIndex(act => act.action === entry.action)
+  return { place: { call: entry.call, index }, consumption: entry.slot.consumption }
+}
+
 // A received result is fed, then processed: the commit that processes it brings its producer event, so
 // Session finds the call it answers. A message goes into history in the commit before.
 export class ResultSteps<P, B extends ContentBlock> {
   private readonly host: LoopDrive<P, B>
-  private readonly processed = new Set<number>()
+  private readonly processed = new Set<string>()
 
   constructor(host: LoopDrive<P, B>) {
     this.host = host
   }
 
+  /** Feeds a call its result, or fills the slot of action `index` of a batch with it, then marks it processed. */
   async present(
     read: LoopRecordRead,
     call: number,
     consumption: ReceivedEntry['consumption'],
     result: ProducedResult,
-    message: Message | null,
+    message: Readonly<{ message: Message; at: MessageAt }> | null,
+    slot?: Readonly<{ entry: LoopRecordEntry; index: number }>,
   ): Promise<Step> {
-    const fed: LoopRecordEntry = { kind: 'fed', call, answer: { kind: 'received', consumption } }
-    const processing = this.processing(call, consumption, result)
-    if (message === null) return this.processedBy(read, call, { append: [fed], ...processing })
-    const said = this.host.said(call, message)
-    const step = await this.host.write(read, call, 'fed', { append: [fed], ...said })
+    const fed: LoopRecordEntry = slot?.entry ?? {
+      kind: 'fed',
+      call,
+      answer: { kind: 'received', consumption },
+    }
+    const at = { call, index: slot?.index }
+    const processing = this.processing(at, consumption, result)
+    if (message === null) return this.processedBy(read, at, { append: [fed], ...processing })
+    const said = await this.host.messages.say(read, message.at, message.message)
+    if (!isSaid(said)) return said
+    const landed: LoopRecordEntry =
+      said.rejected === null || slot !== undefined
+        ? fed
+        : { kind: 'fed', call, answer: { kind: 'rejected', consumption, reason: said.rejected } }
+    const phase = slot === undefined ? 'fed' : `slot-${slot.index}`
+    const step = await this.host.write(read, call, phase, { append: [landed], ...said.parts })
     if (step !== 'progress') return step === 'changed' ? 'idle' : step
     const again = await this.host.deps.loops.journal.loadLoop(this.host.at())
-    if ('failure' in again) return { kind: 'lost', failure: again.failure }
-    return this.processedBy(again.ok, call, processing)
+    if ('failure' in again) return this.host.unless(again.failure)
+    return this.processedBy(again.ok, at, processing)
   }
 
-  /** Processes every result fed before this drive whose processing is not known to have landed. */
+  /** Answers a call with the failure it ends the execution on; its result is processed in the same commit. */
+  fail(
+    read: LoopRecordRead,
+    call: number,
+    consumption: ReceivedEntry['consumption'],
+    result: ProducedResult,
+    cause: LoopFailureCause,
+    diagnostic: string,
+  ): Promise<Step> {
+    const place = { call, index: undefined }
+    const fed: LoopRecordEntry = {
+      kind: 'fed',
+      call,
+      answer: { kind: 'failed', consumption, cause, diagnostic },
+    }
+    return this.processedBy(read, place, {
+      append: [fed],
+      ...this.processing(place, consumption, result),
+    })
+  }
+
+  /** Processes every result fed or slotted before this drive whose processing is not known to have landed. */
   async reprocess(read: LoopRecordRead): Promise<Step | null> {
+    const acts = this.host.folded(read).acts
     for (const entry of read.entries) {
-      if (entry.kind !== 'fed' || entry.answer.kind !== 'received') continue
-      const { call } = entry
-      if (this.processed.has(call)) continue
-      const operation = decodeAgentOperationId(`loop-${call}-processed`)
-      if ('failure' in operation) throw new TypeError(`call ${call} names no operation`)
+      const at = receivedAt(entry, acts)
+      if (at === null || this.processed.has(keyOf(at.place))) continue
+      const operation = decodeAgentOperationId(`loop-${at.place.call}-${phaseOf(at.place)}`)
+      if ('failure' in operation) throw new TypeError(`call ${at.place.call} names no operation`)
       const known = await this.host.deps.journal.query({
         ...this.host.at(),
         operation: operation.ok,
       })
       if ('failure' in known) return this.host.unless(known.failure)
       if (known.ok.kind !== 'unknown') {
-        this.processed.add(call)
+        this.processed.add(keyOf(at.place))
         continue
       }
-      const { consumption } = entry.answer
-      const result = await this.producedOf(read, call, consumption)
+      const result = await this.producedOf(read, at.place.call, at.consumption)
       if ('failure' in result) return this.host.unless(result.failure)
-      return this.processedBy(read, call, this.processing(call, consumption, result.ok))
+      return this.processedBy(read, at.place, this.processing(at.place, at.consumption, result.ok))
     }
     return null
   }
 
   private processing(
-    call: number,
+    place: Place,
     consumption: ReceivedEntry['consumption'],
     result: ProducedResult,
   ) {
-    const completion = agentEvidence(`${this.host.execution}/loop/call-${call}/fed`, consumption)
+    const named = place.index === undefined ? 'fed' : `slot-${place.index}`
+    const record = `${this.host.execution}/loop/call-${place.call}/${named}`
+    const completion = agentEvidence(record, consumption)
     return {
       events: [{ kind: 'producer' as const, result, consumption }],
       caller: { kind: 'processed' as const, result, consumption, completion },
     }
   }
 
-  private async processedBy(read: LoopRecordRead, call: number, change: Commit): Promise<Step> {
-    const step = await this.host.commit(read, call, 'processed', change)
-    if (step === 'progress') this.processed.add(call)
+  private async processedBy(read: LoopRecordRead, place: Place, change: Commit): Promise<Step> {
+    const step = await this.host.commit(read, place.call, phaseOf(place), change)
+    if (step === 'progress') this.processed.add(keyOf(place))
     return step
   }
 

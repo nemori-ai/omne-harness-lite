@@ -4,7 +4,7 @@ import { canonical } from '../testing/canonical.ts'
 
 export type GrantedAttachment = Readonly<{ authority: Authority; grant: DurableEvidence | null }>
 
-export function attachmentOf<A extends GrantedAttachment>(
+function attachmentOf<A extends GrantedAttachment>(
   attachments: readonly A[],
   authority: Authority,
 ): A | undefined {

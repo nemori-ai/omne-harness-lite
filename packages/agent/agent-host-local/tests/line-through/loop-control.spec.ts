@@ -18,7 +18,11 @@ import {
   loopJournal,
   openLoop,
   silent,
+  stopToolCall,
   takenAsInput,
+  toolReferenceAt,
+  toolTakesControls,
+  twoCallsOut,
   waitedToolCall,
 } from './loop-world.ts'
 
@@ -34,6 +38,67 @@ const builder: LoopScript = async call => {
 }
 
 const background = { kind: 'inline', value: { ok: true, background: true } }
+
+// Session hears no stage of a control after the record ends: the end waits until the call is known stopped.
+describe('a control on a loop call that Tool refuses', () => {
+  it('is followed until the call has stopped, and only then does the record end (W-1)', async () => {
+    const gate = Promise.withResolvers<void>()
+    let ran = true
+    const w = await openLoop(worlds, builder, {
+      model: silent,
+      tool: index =>
+        index === 0
+          ? { content: [replyText('built', 'built')], hold: gate.promise }
+          : { content: [replyText(`read-${index}`, 'read')] },
+    })
+    w.tools.queries.contact.always(() => ({ ok: { kind: ran ? 'holding' : 'settled' } }))
+    const journal = loopJournal(w) as unknown as {
+      appendLoop: (input: { append: readonly LoopRecordEntry[] }) => Promise<unknown>
+    }
+    const append = journal.appendLoop.bind(journal)
+    const atEnd: unknown[] = []
+    await w.createSession('loop-interrupt-refused')
+    await w.accept('in-1', 'build it')
+    await w.until(() => w.tools.invoke.calls.length === 1, 15_000)
+    const execution = await w.execution()
+    const reference = await waitedToolCall(w, execution)
+    const interrupt = async () =>
+      ok(await loopJournal(w).loadLoop({ ...w.agentAccess, execution })).controls.find(
+        record => record.command.kind === 'interrupt-tool',
+      )?.stages
+    journal.appendLoop = async input => {
+      if (input.append.some(entry => entry.kind === 'finished')) atEnd.push(await interrupt())
+      return append(input)
+    }
+    let attempt = 0
+    await w.until(async () => {
+      attempt += 1
+      const stop = await w.intake.work.stopCall({
+        ...intakeAccess,
+        operation: operationId(`interrupt-${attempt}`),
+        producer: { kind: 'tool', call: reference },
+      })
+      return 'ok' in stop && stop.ok.answer.kind !== 'not-found'
+    }, 15_000)
+    await w.until(() => w.tools.commands.control.calls.length > 0, 15_000)
+    gate.resolve()
+    // The result is in while Tool still holds the call: the end passes before_terminal and waits on the control.
+    await w.until(
+      async () =>
+        (await entriesOf(w, execution)).some(
+          entry => entry.kind === 'agent-passed' && entry.point === 'before_terminal',
+        ),
+      15_000,
+    )
+    ran = false
+    await w.until(() => w.endedRuns().length === 1, 30_000)
+    expect(atEnd).toEqual([
+      expect.objectContaining({
+        'physically-stopped': expect.objectContaining({ state: 'reached' }),
+      }),
+    ])
+  })
+})
 
 describe('a loop call that goes to the background', () => {
   it('is handed to the custodian when Tool started it there: the decider hears it went, and its result becomes an input, never an answer', async () => {
@@ -119,7 +184,7 @@ describe('a loop call that goes to the background', () => {
       await call('take')
       let reply = (await call('model')) as Reply
       while (reply.actions.length > 0) {
-        for (const action of reply.actions) await call('act', action)
+        await call('act', { ids: reply.actions.map(action => action.id) })
         reply = (await call('model')) as Reply
       }
       return call('finish')
@@ -151,8 +216,11 @@ describe('a loop call that goes to the background', () => {
       'assistant',
     ])
     expect(JSON.stringify(view.at(-2)?.blocks)).toContain('started in the background')
+    const execution = await w.execution()
     gate.resolve()
     await w.until(async () => await takenAsInput(w, await backgroundConsumption(w)), 15_000)
+    // The placeholder hands the call to the custodian: nothing the record owes holds its settlement.
+    await w.until(() => w.settled(execution), 15_000)
   })
 })
 
@@ -215,7 +283,7 @@ describe('a loop execution over its budget', () => {
         },
       },
     }
-    const w = await openW2World({ reception: 'routed', model: silent, loops: limited })
+    const w = await openW2World({ model: silent, loops: limited })
     worlds.push(w)
     limited.choose('script')
     const appended: LoopRecordEntry[] = []
@@ -239,5 +307,27 @@ describe('a loop execution over its budget', () => {
         outcome: { kind: 'fail', failure: { diagnostic: 'the calls limit was exceeded' } },
       },
     })
+  })
+})
+
+describe('an interrupt on one of two loop calls out at once', () => {
+  it('SingleCallIsolation, OtherCallsProgress: Tool is told about the named call alone, the other is answered as it ends, and the execution completes', async () => {
+    const pair = twoCallsOut()
+    const w = await openLoop(worlds, pair.script, { model: silent, tool: pair.tool })
+    const told: { reference: string; intent: string }[] = []
+    toolTakesControls(w, told)
+    await w.createSession('loop-interrupt-one-of-two')
+    await w.accept('in-1', 'read both')
+    await w.until(() => w.tools.invoke.calls.length === 2, 15_000)
+    await stopToolCall(w, toolReferenceAt(0), 'interrupt-a')
+    await w.until(() => told.length > 0, 15_000)
+    pair.open()
+    await w.until(() => w.endedRuns().length === 1, 30_000)
+    expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
+    expect(told).toEqual([{ reference: toolReferenceAt(0), intent: 'stop' }])
+    expect(pair.heard).toMatchObject([
+      { ok: true, text: 'read 0' },
+      { ok: true, text: 'read 1' },
+    ])
   })
 })

@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   decodeInputId,
-  type AgentJournal,
   type DurableEvidence,
+  type LoopJournalCommit,
   type Waiting,
 } from '@omne-harness/agent-contract'
 import { fail, succeed } from '@omne-harness/operation-result'
@@ -30,6 +30,15 @@ import {
 } from '../src/cordis/journal-interpretation.ts'
 import { ok, operation, scene, submitInput } from './fixtures/common-journal.ts'
 import { cordisScene, handed, nextRun, sqlScene, type SqlScene } from './fixtures/sql-scene.ts'
+import {
+  append,
+  askedOf,
+  nextCall,
+  read,
+  say,
+  takeLoop,
+  type LoopScene,
+} from './fixtures/loop-writes.ts'
 
 type CommitLog = NonNullable<SessionTransactionPort<string>['commitLog']>
 type Sent = Readonly<{ observation: SessionLogCommitObservation }>
@@ -152,7 +161,7 @@ async function reaches(s: SqlScene, through: string) {
   await vi.waitFor(async () => expect(await readThrough(s)).toBe(through), { timeout: 5000 })
 }
 
-async function submitted(s: SqlScene, journal: AgentJournal<string>, label: string) {
+async function submitted(s: SqlScene, ports: Ports, label: string) {
   const value = ordinaryInput(`input-${label}`)
   const accepted = ok(
     await s.port.commit({
@@ -176,77 +185,47 @@ async function submitted(s: SqlScene, journal: AgentJournal<string>, label: stri
     priority: 'ordinary' as const,
   }
   const receipt = ok(
-    await journal.submit(submitInput(s.access, s.execution, operation(`submit-${label}`), input)),
+    await ports.journal.submit(
+      submitInput(s.access, s.execution, operation(`submit-${label}`), input),
+    ),
   )
   return { input, receipt }
 }
 
 type Where = Pick<SqlScene, 'access' | 'execution'>
+type Ports = LoopScene['view']
+const at = (s: Where, ports: Ports): LoopScene => ({ ...s, view: ports })
 
+// A write of `events` on a call the record asks for and does not issue; a message goes through its hand-off.
 async function committed(
   s: Where,
-  journal: AgentJournal<string>,
+  ports: Ports,
   label: string,
-  events: Parameters<AgentJournal<string>['commit']>[0]['events'],
-  waits: readonly Waiting[] = [],
+  events: LoopJournalCommit<string>['events'],
+  _waits: readonly Waiting[] = [],
 ) {
-  const loaded = ok(await journal.load({ ...s.access, execution: s.execution }))
-  const authority = loaded.executionAttachment
-  if (authority === null) throw new Error('an active attachment is expected')
+  const scene = at(s, ports)
+  const [first] = events
+  if (events.length === 1 && first?.kind === 'message')
+    return ok(await say(scene, label, first.message, evidence(`${label}/record`), first.source))
   return ok(
-    await journal.commit({
-      ...s.access,
-      execution: s.execution,
-      operation: operation(label),
-      authority,
-      expected: loaded.revision,
-      checkpoint: loaded.checkpoint,
-      state: waits.length > 0 ? { kind: 'waiting', waits } : { kind: 'advancing' },
-      events,
-      effects: [],
-      caller: { kind: 'none' },
-      replyAdmission: null,
-      handoff: null,
-      finish: null,
-    }),
+    await append(scene, label, { append: [askedOf(nextCall(await read(scene)), label)], events }),
   )
 }
 
-async function take(s: Where, journal: AgentJournal<string>) {
-  const loaded = ok(await journal.load({ ...s.access, execution: s.execution }))
-  const authority = loaded.executionAttachment
-  if (authority === null) throw new Error('an active attachment is expected')
-  const page = ok(
-    await journal.inputs({ ...s.access, execution: s.execution, watermark: loaded.inputWatermark }),
-  )
-  return ok(
-    await journal.commit({
-      ...s.access,
-      execution: s.execution,
-      operation: operation('take'),
-      authority,
-      expected: loaded.revision,
-      checkpoint: { ...loaded.checkpoint, inputBatch: page.batch },
-      state: { kind: 'advancing' },
-      events: [{ kind: 'input-taken', batch: page.batch }],
-      effects: [],
-      caller: { kind: 'none' },
-      replyAdmission: null,
-      handoff: null,
-      finish: null,
-    }),
-  )
+async function take(s: Where, ports: Ports) {
+  return takeLoop(at(s, ports))
 }
 
-async function started(s: SqlScene, journal: AgentJournal<string>) {
-  const opened = ok(await journal.open(s.openInput))
+async function started(s: SqlScene, ports: Ports) {
+  const opened = ok(await ports.loopJournal.openLoop(s.openInput))
   ok(await handed(s, String(s.initial.id), opened.receipt.evidence))
-  await take(s, journal)
+  await take(s, ports)
 }
 
 const dependency = (position: string): Waiting => ({ kind: 'dependency', owner: 'test', position })
 
-async function round(s: SqlScene, journal: AgentJournal<string>, n: number) {
+async function round(s: SqlScene, journal: Ports, n: number) {
   await committed(s, journal, `round-${n}-message`, [
     { kind: 'message', message: assistantMessage(`round ${n}`), source: evidence(`message-${n}`) },
   ])
@@ -264,7 +243,7 @@ function logOperations(s: SqlScene): string[] {
 describe('an Agent publication is interpreted after its event', () => {
   it('the take publishes input-taken; the plugin commits it and the Session command that reads the history passes', async () => {
     const f = await interpreted('ad02-open')
-    const journal = f.c.journal()
+    const journal = f.c.ports()
     await started(f.s, journal)
     await reaches(f.s, '1')
     expect(f.sent.map(item => item.observation.consequences.map(c => c.kind))).toEqual([
@@ -276,7 +255,7 @@ describe('an Agent publication is interpreted after its event', () => {
 
   it('without the plugin the same Session command answers unavailable: the event stays unread', async () => {
     const f = await interpreted('ad02-none', { plugin: 'later' })
-    const journal = f.c.journal()
+    const journal = f.c.ports()
     await started(f.s, journal)
     const { input, receipt } = await submitted(f.s, journal, 'two')
     expect(await handed(f.s, String(input.id), receipt.evidence)).toMatchObject({
@@ -287,7 +266,7 @@ describe('an Agent publication is interpreted after its event', () => {
 
   it('an observed event is not committed; the next committed event covers it', async () => {
     const f = await interpreted('ad02-observed')
-    const journal = f.c.journal()
+    const journal = f.c.ports()
     await started(f.s, journal)
     await reaches(f.s, '1')
     await round(f.s, journal, 1)
@@ -304,7 +283,7 @@ describe('an Agent publication is interpreted after its event', () => {
         operation: input.observation.operation,
       })
     })
-    await started(f.s, f.c.journal())
+    await started(f.s, f.c.ports())
     await reaches(f.s, '1')
     await settle()
     expect(f.sent).toHaveLength(2)
@@ -314,7 +293,7 @@ describe('an Agent publication is interpreted after its event', () => {
 
   it('the same event twice commits once: the second read starts after the saved progress', async () => {
     const f = await interpreted('ad02-twice')
-    await started(f.s, f.c.journal())
+    await started(f.s, f.c.ports())
     await reaches(f.s, '1')
     await settle()
     expect(f.sent).toHaveLength(1)
@@ -336,14 +315,13 @@ describe('an Agent publication is interpreted after its event', () => {
 })
 
 describe('the execution head moves between the read and the commit', () => {
+  // One write that moves the head: a message would take two, its hand-off prepared first.
   const moveHead = (f: Awaited<ReturnType<typeof interpreted>>, label: string) =>
-    committed(f.s, f.s.view.journal, label, [
-      { kind: 'message', message: assistantMessage(label), source: evidence(label) },
-    ])
+    committed(f.s, f.s.view, label, [])
 
   it('Session answers changed; the call reads the new head and commits there', async () => {
     const f = await interpreted('ad02-moved', { plugin: 'later' })
-    await started(f.s, f.c.journal())
+    await started(f.s, f.c.ports())
     await f.mountPlugin()
     const answers: Awaited<ReturnType<CommitLog>>[] = []
     f.script.push(async (inner, input) => {
@@ -365,7 +343,7 @@ describe('the execution head moves between the read and the commit', () => {
 
   it('a head that keeps moving: the call stops after its second read with changed', async () => {
     const f = await interpreted('ad02-moving', { plugin: 'later' })
-    await started(f.s, f.c.journal())
+    await started(f.s, f.c.ports())
     await f.mountPlugin()
     for (const label of ['moving-1', 'moving-2'])
       f.script.push(async (inner, input) => {
@@ -387,7 +365,7 @@ describe('the execution head moves between the read and the commit', () => {
         await moveHead(f, label)
         return inner(input)
       })
-    await started(f.s, f.c.journal())
+    await started(f.s, f.c.ports())
     await reaches(f.s, '1')
     expect(f.sent).toHaveLength(3)
     expect(new Set(f.sent.map(item => item.observation.sequence))).toEqual(new Set(['1']))
@@ -401,38 +379,19 @@ describe('the execution head moves between the read and the commit', () => {
         await moveHead(f, label)
         return inner(input)
       })
-    await started(f.s, f.c.journal())
+    await started(f.s, f.c.ports())
     await reaches(f.s, '1')
     expect(f.sent).toHaveLength(6)
     expect(logOperations(f.s)).toEqual([f.sent[5]?.observation.operation])
   })
 })
 
-async function takeNothing(s: Where, journal: AgentJournal<string>, label: string) {
-  const loaded = ok(await journal.load({ ...s.access, execution: s.execution }))
-  const authority = loaded.executionAttachment
-  if (authority === null) throw new Error('an active attachment is expected')
-  const page = ok(
-    await journal.inputs({ ...s.access, execution: s.execution, watermark: loaded.inputWatermark }),
-  )
+async function takeNothing(s: Where, ports: Ports, label: string) {
+  const scene = at(s, ports)
+  const { inputWatermark: watermark } = await read(scene)
+  const page = ok(await ports.journal.inputs({ ...s.access, execution: s.execution, watermark }))
   if (page.batch.ordered.length !== 0) throw new Error('an empty batch is expected')
-  return ok(
-    await journal.commit({
-      ...s.access,
-      execution: s.execution,
-      operation: operation(label),
-      authority,
-      expected: loaded.revision,
-      checkpoint: { ...loaded.checkpoint, inputBatch: page.batch },
-      state: { kind: 'advancing' },
-      events: [{ kind: 'input-taken', batch: page.batch }],
-      effects: [],
-      caller: { kind: 'none' },
-      replyAdmission: null,
-      handoff: null,
-      finish: null,
-    }),
-  )
+  return takeLoop(scene, label)
 }
 
 describe('a step that took no input', () => {
@@ -440,7 +399,7 @@ describe('a step that took no input', () => {
 
   it('the empty input-taken is not committed; the next committed event covers it', async () => {
     const f = await interpreted('ad02-empty-take')
-    const journal = f.c.journal()
+    const journal = f.c.ports()
     await started(f.s, journal)
     await reaches(f.s, '1')
     await takeNothing(f.s, journal, 'take-nothing')
@@ -451,13 +410,13 @@ describe('a step that took no input', () => {
 
   it('a Journal copy rebuilt from the durable records loads after the empty take and goes on', async () => {
     const f = await interpreted('ad02-empty-rebuilt')
-    const journal = f.c.journal()
+    const journal = f.c.ports()
     await started(f.s, journal)
     await takeNothing(f.s, journal, 'take-nothing')
-    await committed(f.s, f.s.view.journal, 'other-writer', [
+    await committed(f.s, f.s.view, 'other-writer', [
       { kind: 'message', message: assistantMessage('other'), source: evidence('other-writer') },
     ])
-    ok(await f.s.fresh().journal.load({ ...f.s.access, execution: f.s.execution }))
+    ok(await f.s.fresh().loopJournal.loadLoop({ ...f.s.access, execution: f.s.execution }))
     await committed(f.s, journal, 'wait-after-rebuild', [{ kind: 'waiting', waits }], waits)
     await reaches(f.s, '4')
   })
@@ -471,10 +430,10 @@ describe('a step that took no input', () => {
         sequence,
         operation: operationId(`interpret-empty-${sequence}`),
       })
-    await take(m, m.view.journal)
+    await take(m, m.view)
     ok(await interpret('1'))
-    await takeNothing(m, m.view.journal, 'take-nothing')
-    await committed(m, m.view.journal, 'wait-after-empty', [{ kind: 'waiting', waits }], waits)
+    await takeNothing(m, m.view, 'take-nothing')
+    await committed(m, m.view, 'wait-after-empty', [{ kind: 'waiting', waits }], waits)
     ok(await interpret('3'))
     const snapshot = ok(await m.backend.transactions.readWork(m.access))
     const own = snapshot.run.kind === 'active' ? snapshot.run.execution : undefined
@@ -493,7 +452,7 @@ describe('a Session participant rollback that answers unavailable', () => {
   it('the event is interpreted again after a backoff, with no later event, and commits once', async () => {
     const f = await interpreted('ad02-rollback')
     f.script.push(rollback)
-    await started(f.s, f.c.journal())
+    await started(f.s, f.c.ports())
     await reaches(f.s, '1')
     expect(f.sent).toHaveLength(2)
     expect(f.sent[1]?.observation).toEqual(f.sent[0]?.observation)
@@ -503,7 +462,7 @@ describe('a Session participant rollback that answers unavailable', () => {
   it('rollbacks one after the other are tried again until the commit goes through', async () => {
     const f = await interpreted('ad02-rollbacks')
     for (let n = 0; n < 6; n += 1) f.script.push(rollback)
-    await started(f.s, f.c.journal())
+    await started(f.s, f.c.ports())
     await reaches(f.s, '1')
     expect(f.sent).toHaveLength(7)
     expect(logOperations(f.s)).toHaveLength(1)
@@ -514,7 +473,7 @@ describe('a Session participant rollback that answers unavailable', () => {
       retry: { initialMs: 60_000, multiplier: 2, maxMs: 60_000 },
     })
     f.script.push(rollback)
-    await started(f.s, f.c.journal())
+    await started(f.s, f.c.ports())
     await vi.waitFor(() => expect(f.logged.some(line => /; again in /.test(line))).toBe(true), {
       timeout: 5000,
     })
@@ -532,7 +491,7 @@ describe('a Session participant rollback that answers unavailable', () => {
   it('a plugin that stops during the backoff sends no more', async () => {
     const f = await interpreted('ad02-rollback-stop')
     for (let n = 0; n < 1000; n += 1) f.script.push(rollback)
-    await started(f.s, f.c.journal())
+    await started(f.s, f.c.ports())
     await vi.waitFor(() => expect(f.sent.length).toBeGreaterThan(2), { timeout: 5000 })
     await f.fiber?.dispose()
     const sent = f.sent.length
@@ -567,7 +526,7 @@ describe('an event that Session can never take', () => {
     async (_name, failure, cause) => {
       const f = await interpreted('ad02-uninterpretable')
       for (let n = 0; n < 4; n += 1) f.script.push(async () => fail(failure))
-      await started(f.s, f.c.journal())
+      await started(f.s, f.c.ports())
       await vi.waitFor(async () => expect(await terminalOf(f.s)).not.toBeNull(), { timeout: 5000 })
       const terminal = await terminalOf(f.s)
       expect(terminal).toMatchObject({ outcome: 'failed' })
@@ -609,7 +568,7 @@ describe('an event that Session can never take', () => {
       )
       return fail(gone)
     })
-    await started(f.s, f.c.journal())
+    await started(f.s, f.c.ports())
     await vi.waitFor(async () => expect(await terminalOf(f.s)).not.toBeNull(), { timeout: 5000 })
     await settle()
     expect(await terminalOf(f.s)).toMatchObject({ outcome: 'cancelled' })
@@ -634,7 +593,7 @@ describe('an event that Session can never take', () => {
             }
       return fail(gone)
     })
-    await started(f.s, f.c.journal())
+    await started(f.s, f.c.ports())
     await vi.waitFor(() => expect(f.logged.some(line => line.includes(gone.diagnostic))).toBe(true))
     await settle()
     expect((await work(f.s)).run.kind).toBe('active')
@@ -644,7 +603,7 @@ describe('an event that Session can never take', () => {
   it('the next Run starts and takes the input along: Session owes no reading to the execution it closed', async () => {
     const f = await interpreted('ad02-uninterpretable-successor')
     f.script.push(async () => fail(gone))
-    await started(f.s, f.c.journal())
+    await started(f.s, f.c.ports())
     await vi.waitFor(async () => expect(await terminalOf(f.s)).not.toBeNull(), { timeout: 5000 })
     const left = (await work(f.s)).pending
     expect(left).toHaveLength(1)
@@ -652,8 +611,8 @@ describe('an event that Session can never take', () => {
     expect(next.execution).not.toBe(f.s.execution)
     const { run } = await work(f.s)
     expect(run.kind === 'active' ? run.initial.slice(0, 1) : null).toEqual(left)
-    const journal = f.c.journal()
-    const opened = ok(await journal.open(next.openInput))
+    const journal = f.c.ports()
+    const opened = ok(await journal.loopJournal.openLoop(next.openInput))
     ok(await handed(next, String(next.initial.id), opened.receipt.evidence, 'again'))
     await take(next, journal)
     await vi.waitFor(async () => expect(await readThroughOf2(f.s, next.execution)).toBe('1'), {
@@ -665,12 +624,12 @@ describe('an event that Session can never take', () => {
   it('each such Run closes under its own operation: the Run after it closes the same way', async () => {
     const f = await interpreted('ad02-uninterpretable-twice')
     f.script.push(async () => fail(gone))
-    await started(f.s, f.c.journal())
+    await started(f.s, f.c.ports())
     await vi.waitFor(async () => expect(await terminalOf(f.s)).not.toBeNull(), { timeout: 5000 })
     const first = await terminalOf(f.s)
     const next = await nextRun(f.s, 2)
-    const journal = f.c.journal()
-    const opened = ok(await journal.open(next.openInput))
+    const journal = f.c.ports()
+    const opened = ok(await journal.loopJournal.openLoop(next.openInput))
     ok(await handed(next, String(next.initial.id), opened.receipt.evidence, 'again'))
     f.script.push(async () => fail(gone))
     await take(next, journal)
@@ -693,7 +652,7 @@ describe('an event that Session can never take', () => {
       return closes === 1 ? fail({ kind: 'changed', revision: '0' }) : port.commit(request)
     }) as typeof port.commit
     f.s.port = { ...port, commit }
-    await started(f.s, f.c.journal())
+    await started(f.s, f.c.ports())
     await vi.waitFor(async () => expect(await terminalOf(f.s)).not.toBeNull(), { timeout: 5000 })
     expect(await terminalOf(f.s)).toMatchObject({ outcome: 'failed' })
     expect(closes).toBe(2)
@@ -752,7 +711,7 @@ describe('the backoff of the event queue and its one retry per execution (#1216 
       retry: { initialMs: 1, multiplier: 3, maxMs: 5 },
     })
     for (let n = 0; n < 4; n += 1) f.script.push(rollback)
-    await started(f.s, f.c.journal())
+    await started(f.s, f.c.ports())
     await reaches(f.s, '1')
     expect(retries(f.logged)).toEqual([
       [1, 'unavailable', '1'],
@@ -772,7 +731,7 @@ describe('the backoff of the event queue and its one retry per execution (#1216 
       throw new Error('the reply was lost')
     }
     for (let n = 0; n < 3; n += 1) f.script.push(lost)
-    await started(f.s, f.c.journal())
+    await started(f.s, f.c.ports())
     await reaches(f.s, '1')
     expect(f.sent).toHaveLength(4)
     expect(new Set(f.sent.map(item => item.observation.operation)).size).toBe(1)
@@ -792,7 +751,7 @@ describe('the backoff of the event queue and its one retry per execution (#1216 
         f.target.execution,
       )
     f.script.push(rollback)
-    await started(f.s, f.c.journal())
+    await started(f.s, f.c.ports())
     await vi.waitFor(() => expect(retries(f.logged)).toHaveLength(1), { timeout: 5000 })
     f.script.push(rollback)
     await publish()
@@ -800,7 +759,7 @@ describe('the backoff of the event queue and its one retry per execution (#1216 
     await publish()
     await reaches(f.s, '1')
     f.script.push(rollback)
-    await round(f.s, f.c.journal(), 1)
+    await round(f.s, f.c.ports(), 1)
     await vi.waitFor(() => expect(f.sent).toHaveLength(4), { timeout: 5000 })
     await settle()
     expect(retries(f.logged)).toHaveLength(1)
@@ -810,10 +769,10 @@ describe('the backoff of the event queue and its one retry per execution (#1216 
   it('once a retry committed, a later failure of the execution gets a retry of its own', async () => {
     const f = await interpreted('ad02-retry-again')
     f.script.push(rollback)
-    await started(f.s, f.c.journal())
+    await started(f.s, f.c.ports())
     await reaches(f.s, '1')
     f.script.push(rollback)
-    await round(f.s, f.c.journal(), 1)
+    await round(f.s, f.c.ports(), 1)
     await reaches(f.s, '3')
     expect(retries(f.logged).map(([calls]) => calls)).toEqual([1, 1])
   })
@@ -823,7 +782,7 @@ describe('the backoff of the event queue and its one retry per execution (#1216 
       retry: { initialMs: 60_000, multiplier: 2, maxMs: 60_000 },
     })
     f.script.push(rollback)
-    await started(f.s, f.c.journal())
+    await started(f.s, f.c.ports())
     await vi.waitFor(() => expect(retries(f.logged)).toHaveLength(1), { timeout: 5000 })
     const timers = () => process.getActiveResourcesInfo().filter(kind => kind === 'Timeout').length
     const waiting = timers()
@@ -834,7 +793,7 @@ describe('the backoff of the event queue and its one retry per execution (#1216 
   it('a call that ends without a retry logs what it left: a refusal, or events with no decided consequences', async () => {
     const f = await interpreted('ad02-ends')
     f.script.push(async () => fail<SessionFailure>({ kind: 'denied', action: 'commitLog' }))
-    await started(f.s, f.c.journal())
+    await started(f.s, f.c.ports())
     await vi.waitFor(() => expect(f.logged).toHaveLength(1), { timeout: 5000 })
     expect(f.logged[0]).toBe(`the interpretation of ${f.s.execution} answered denied`)
     await f.c.ctx.serial(
@@ -846,7 +805,7 @@ describe('the backoff of the event queue and its one retry per execution (#1216 
     await reaches(f.s, '1')
     expect(f.logged).toHaveLength(1)
     f.heads.undecided = true
-    await round(f.s, f.c.journal(), 1)
+    await round(f.s, f.c.ports(), 1)
     await vi.waitFor(() => expect(f.logged).toHaveLength(3), { timeout: 5000 })
     expect(f.logged.slice(1)).toEqual([
       `1 events of ${f.s.execution} have no decided consequences`,
@@ -860,7 +819,7 @@ describe('what commits nothing', () => {
   it('a stopped plugin commits nothing, and a call through it answers unavailable', async () => {
     const f = await interpreted('ad02-stopped')
     await f.fiber?.dispose()
-    await started(f.s, f.c.journal())
+    await started(f.s, f.c.ports())
     await settle()
     expect(f.sent).toHaveLength(0)
     expect(await readThrough(f.s)).toBe('0')
@@ -877,7 +836,7 @@ describe('what commits nothing', () => {
     })
     f.c.ctx.on('session-adapters/agent-published', () => held)
     const fiber = await f.mountPlugin()
-    await started(f.s, f.c.journal())
+    await started(f.s, f.c.ports())
     await settle()
     const reads = stateReads(f.s)
     f.sent.length = 0
@@ -897,7 +856,7 @@ describe('what commits nothing', () => {
 
   it('without sessionTransactions the plugin stays pending and commits nothing', async () => {
     const f = await interpreted('ad02-pending', { transactions: 'absent' })
-    await started(f.s, f.c.journal())
+    await started(f.s, f.c.ports())
     await settle()
     expect(f.sent).toHaveLength(0)
     expect(await readThrough(f.s)).toBe('0')
@@ -908,7 +867,7 @@ describe('what commits nothing', () => {
 
   it("an event that names another tenant's session commits nothing", async () => {
     const f = await interpreted('ad02-foreign')
-    await started(f.s, f.c.journal())
+    await started(f.s, f.c.ports())
     await reaches(f.s, '1')
     await settle()
     f.sent.length = 0
@@ -930,7 +889,7 @@ describe('what commits nothing', () => {
   it('a view that refuses commitLog (a delegated view) gets nothing committed, and it is not retried', async () => {
     const f = await interpreted('ad02-denied')
     f.script.push(async () => fail<SessionFailure>({ kind: 'denied', action: 'commitLog' }))
-    await started(f.s, f.c.journal())
+    await started(f.s, f.c.ports())
     await settle()
     expect(f.sent).toHaveLength(1)
     expect(await readThrough(f.s)).toBe('0')
@@ -941,7 +900,7 @@ describe('what commits nothing', () => {
 describe('with the production Journal: a cancelled Run with a non-observed tail', () => {
   it('the next startRun answers unavailable until the plugin committed the tail, then passes', async () => {
     const f = await interpreted('ad02-r2d28')
-    const journal = f.c.journal()
+    const journal = f.c.ports()
     await started(f.s, journal)
     await reaches(f.s, '1')
     const { input, receipt } = await submitted(f.s, journal, 'two')
@@ -991,7 +950,7 @@ describe('with the production Journal: a cancelled Run with a non-observed tail'
 describe('commits per round do not grow with the rounds before it', () => {
   async function counted(rounds: number) {
     const f = await interpreted(`ad02-count-${rounds}`)
-    const journal = f.c.journal()
+    const journal = f.c.ports()
     await started(f.s, journal)
     await reaches(f.s, '1')
     const perRound: number[] = []
@@ -1044,7 +1003,7 @@ describe('interprets the control events of a Session cancel (deferred control fa
   }
 
   function agentSteps(
-    journal: AgentJournal<string>,
+    journal: Ports,
     access: SqlScene['access'],
     execution: SqlScene['execution'],
     control: ReturnType<typeof operationId>,
@@ -1053,7 +1012,7 @@ describe('interprets the control events of a Session cancel (deferred control fa
     return [
       async () =>
         ok(
-          await journal.control({
+          await journal.journal.control({
             ...access,
             execution,
             operation: target,
@@ -1063,7 +1022,7 @@ describe('interprets the control events of a Session cancel (deferred control fa
       ...stages.map(
         stage => async () =>
           ok(
-            await journal.recordControl({
+            await journal.journal.recordControl({
               ...access,
               execution,
               operation: operation(stage),
@@ -1084,7 +1043,7 @@ describe('interprets the control events of a Session cancel (deferred control fa
 
   async function production(name: string) {
     const f = await interpreted(name)
-    const journal = f.c.journal()
+    const journal = f.c.ports()
     await started(f.s, journal)
     await reaches(f.s, '1')
     const { input, receipt } = await submitted(f.s, journal, 'two')
@@ -1105,31 +1064,7 @@ describe('interprets the control events of a Session cancel (deferred control fa
 
   async function memory(name: string) {
     const m = await scene(name)
-    const loaded = ok(await m.view.journal.load({ ...m.access, execution: m.execution }))
-    const page = ok(
-      await m.view.journal.inputs({
-        ...m.access,
-        execution: m.execution,
-        watermark: loaded.inputWatermark,
-      }),
-    )
-    ok(
-      await m.view.journal.commit({
-        ...m.access,
-        execution: m.execution,
-        operation: operation('take'),
-        authority: m.opened.authority,
-        expected: loaded.revision,
-        checkpoint: { ...m.checkpoint, inputBatch: page.batch },
-        state: { kind: 'advancing' },
-        events: [{ kind: 'input-taken', batch: page.batch }],
-        effects: [],
-        caller: { kind: 'none' },
-        replyAdmission: null,
-        handoff: null,
-        finish: null,
-      }),
-    )
+    await takeLoop(m)
     const interpret = (sequence: string) =>
       m.backend.controls.interpret({
         ...m.access,
@@ -1141,7 +1076,7 @@ describe('interprets the control events of a Session cancel (deferred control fa
     const control = await cancelRun(m.backend.transactions, m.access)
     const progress: Progress[] = []
     let sequence = 1
-    for (const step of agentSteps(m.view.journal, m.access, m.execution, control)) {
+    for (const step of agentSteps(m.view, m.access, m.execution, control)) {
       await step()
       sequence += 1
       ok(await interpret(String(sequence)))
@@ -1205,14 +1140,16 @@ function startRun(s: SqlScene, name: string) {
 describe('a session with earlier Runs: the bytes of one Run do not grow with the Runs before it', () => {
   async function runs(count: number) {
     const f = await interpreted('ad02-runs')
-    const journal = f.c.journal()
-    const other = f.s.view.journal
+    const journal = f.c.ports()
+    const other = f.s.view
     const perRun: { written: number; read: number }[] = []
     const executions: SqlScene['execution'][] = []
     let where: SqlScene = f.s
     for (let k = 1; k <= count; k += 1) {
       const mark = { written: f.bytes.written.length, read: f.bytes.read.length }
-      const opened = ok(await journal.open(k === 1 ? f.s.openInput : (where as SqlScene).openInput))
+      const opened = ok(
+        await journal.loopJournal.openLoop(k === 1 ? f.s.openInput : (where as SqlScene).openInput),
+      )
       ok(await handed(where, String(where.initial.id), opened.receipt.evidence))
       await take(where, journal)
       await committed(where, other, `run-${k}-message`, [
@@ -1249,10 +1186,10 @@ describe('a session with earlier Runs: the bytes of one Run do not grow with the
     { timeout: 60_000 },
     async () => {
       const { executions, journal, s } = await runs(3)
-      const fresh = s.fresh().journal
+      const fresh = s.fresh().loopJournal
       for (const execution of executions)
-        expect(await fresh.load({ ...s.access, execution })).toEqual(
-          await journal.load({ ...s.access, execution }),
+        expect(await fresh.loadLoop({ ...s.access, execution })).toEqual(
+          await journal.loopJournal.loadLoop({ ...s.access, execution }),
         )
     },
   )

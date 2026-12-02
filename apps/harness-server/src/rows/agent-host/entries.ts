@@ -45,7 +45,6 @@ export function agentHostEntries(): readonly RowEntry[] {
       key: agentExecutionRecoveryKey,
       unavailable: {
         query: unavailable,
-        load: unavailable,
         status: unavailable,
         reconcile: unavailable,
         detach: unavailable,

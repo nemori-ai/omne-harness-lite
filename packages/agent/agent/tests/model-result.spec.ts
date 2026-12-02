@@ -9,7 +9,7 @@ import {
   type Settlement,
   type Termination,
 } from '@omne-harness/model-contract'
-import { consumeModelResult, noReplyReason } from '../src/loop/model-result.ts'
+import { consumeModelResult, noReplyReason } from '../src/model-result.ts'
 import { settlement as decodeSettlement } from '../src/receiving-values.ts'
 import { acceptedInput, evidence, execution, ok, producedResult } from './journal-support.ts'
 

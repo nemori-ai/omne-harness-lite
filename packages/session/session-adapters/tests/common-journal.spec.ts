@@ -10,11 +10,12 @@ import {
   evidence,
   submitInput,
 } from './fixtures/common-journal.ts'
+import { say, takeLoop } from './fixtures/loop-writes.ts'
 
 describe('common Session log', () => {
   it('creates Session and opens Agent from its original grant', async () => {
     const { view, access, execution, opened } = await scene()
-    const snapshot = ok(await view.journal.load({ ...access, execution }))
+    const snapshot = ok(await view.loopJournal.loadLoop({ ...access, execution }))
     expect(
       ok(await view.entries.read({ ...access, execution, after: null, limit: 10 })).items,
     ).toEqual([])
@@ -27,28 +28,9 @@ describe('common Session log', () => {
 })
 
 it('can finalize after scanning an observed-only tail without a cursor-only write', async () => {
-  const { backend, view, access, execution, opened, checkpoint } = await scene('observed-tail')
-  const loaded = ok(await view.journal.load({ ...access, execution }))
-  const batch = ok(
-    await view.journal.inputs({ ...access, execution, watermark: loaded.inputWatermark }),
-  )
-  ok(
-    await view.journal.commit({
-      ...access,
-      execution,
-      operation: operation('take'),
-      authority: opened.authority,
-      expected: loaded.revision,
-      checkpoint: { ...checkpoint, inputBatch: batch.batch },
-      state: { kind: 'advancing' },
-      events: [{ kind: 'input-taken', batch: batch.batch }],
-      effects: [],
-      caller: { kind: 'none' },
-      replyAdmission: null,
-      handoff: null,
-      finish: null,
-    }),
-  )
+  const { backend, view, access, execution } = await scene('observed-tail')
+  const s = { access, execution, view }
+  await takeLoop(s, 'take')
   ok(
     await backend.controls.interpret({
       ...access,
@@ -73,7 +55,7 @@ it('can finalize after scanning an observed-only tail without a cursor-only writ
       guards: [],
     }),
   )
-  const submitted = ok(
+  ok(
     await view.journal.submit(
       submitInput(access, execution, operation('submit-2'), {
         id: ok(decodeInputId(value.input)),
@@ -85,26 +67,13 @@ it('can finalize after scanning an observed-only tail without a cursor-only writ
   )
   const message = assistantMessage('answer')
   ok(
-    await view.journal.commit({
-      ...access,
-      execution,
-      operation: operation('message-tail'),
-      authority: opened.authority,
-      expected: submitted.revision,
-      checkpoint: { ...checkpoint, inputBatch: batch.batch },
-      state: { kind: 'advancing' },
-      events: [{ kind: 'message', message, source: evidence('message-admission') }],
-      effects: [],
-      caller: {
-        kind: 'message',
-        message,
-        source: evidence('message-source'),
-        admission: evidence('message-admission'),
-      },
-      replyAdmission: null,
-      handoff: null,
-      finish: null,
-    }),
+    await say(
+      s,
+      'message-tail',
+      message,
+      evidence('message-source'),
+      evidence('message-admission'),
+    ),
   )
   const before = ok(await backend.transactions.readWork(access))
   await backend.controls.interpret({

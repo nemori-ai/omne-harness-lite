@@ -34,9 +34,11 @@ let scenes = 0
 async function world() {
   const s = await sqlScene(`history-cursor-${++scenes}`)
   disposers.push(() => s.close())
-  ok(await s.view.journal.open(s.openInput))
-  await takeInputs(s, s.view.journal)
-  const head = ok(await s.view.journal.load({ ...s.access, execution: s.execution })).history
+  ok(await s.view.loopJournal.openLoop(s.openInput))
+  await takeInputs(s, s.view)
+  const head = ok(
+    await s.view.loopJournal.loadLoop({ ...s.access, execution: s.execution }),
+  ).history
   const history = (s.port as unknown as SessionFaces<unknown>).history
   const work = s.port as unknown as SessionFaces<unknown>['work']
   const sent: Sent[] = []

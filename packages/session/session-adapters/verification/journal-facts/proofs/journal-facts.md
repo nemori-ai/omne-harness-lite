@@ -98,7 +98,7 @@ TLC 的 `bad-whole-rewrite-p4` 与 `-p4-ratio` 说明整份重写让每批权重
 
 **推导。**设计里 `Refuse` 是唯一把 `lastCommit` 置为 `"rejected"` 的动作，它在同一步把 `slot` 置为 `"failed"`；另一分支置 `"retry"` 并保持槽位，命令随后重发。没有别的动作把 `lastCommit` 改回 `"rejected"`。
 
-这是对驱动闭包的单步要求，不需要推广。实现上是 `packages/agent/agent/src/provider.ts` 的驱动闭包看 `runExecution` 的返回值，失败时槽位改 `failed` 并写 warn。TLC 的 `bad-silent-stop` 复现了没有这一步的症状：存储拒绝之后槽位仍为 `running`，没有任何后续动作。
+这是对驱动闭包的单步要求，不需要推广。实现上是引擎停下时向宿主报告：`packages/agent/agent-host-local/src/loop-routing.ts` 的 `engineReports` 在 `stopped` 里记下这次停下并写 warn。TLC 的 `bad-silent-stop` 复现了没有这一步的症状：存储拒绝之后槽位仍为 `running`，没有任何后续动作。
 
 ## 8 模型没有证明的
 

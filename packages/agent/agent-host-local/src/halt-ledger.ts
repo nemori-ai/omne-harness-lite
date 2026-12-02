@@ -1,12 +1,9 @@
-import type { AgentExecutionId, Failure, StepId } from '@omne-harness/agent-contract'
-import { fail, succeed } from '@omne-harness/operation-result'
-import type { RuntimeFactory } from './host.ts'
-import type { AgentHostConfig } from './host-config.ts'
+import type { AgentExecutionId, Failure } from '@omne-harness/agent-contract'
 
 export const DEFAULT_HALT_LIMIT = 3
 export const HALT_LEDGER_EXECUTIONS = 256
 
-export type Halt = Readonly<{ step: StepId | null; node: string | null; failure: Failure['kind'] }>
+export type Halt = Readonly<{ step: string | null; failure: Failure['kind'] }>
 
 export type HaltLedger = Readonly<{
   record(execution: AgentExecutionId, halt: Halt): void
@@ -37,56 +34,16 @@ export function createHaltLedger(
     refusal(execution) {
       const streak = streaks.get(execution)
       if (streak === undefined || streak.count < policy.limit) return null
-      const { step, node, failure } = streak.last
+      const { step, failure } = streak.last
       const where = step === null ? 'before the first step' : `at ${step}`
       return {
         kind: 'invalid',
         field: 'execution',
-        reason: `halted ${String(streak.count)} times ${where}, last at ${node ?? 'no node'} on ${failure}`,
+        reason: `halted ${String(streak.count)} times ${where} on ${failure}`,
       }
     },
     forget(execution) {
       streaks.delete(execution)
     },
-  }
-}
-
-export function haltBounded(
-  factory: RuntimeFactory,
-  ledger: HaltLedger,
-  warn: (message: string) => void,
-): RuntimeFactory {
-  return async (dependencies, options, extras) => {
-    const { haltLimit: _limit, ...configuration } = options.configuration as AgentHostConfig
-    const created = await factory(
-      dependencies,
-      { ...options, configuration },
-      {
-        ...extras,
-        failed(event) {
-          const { execution, step, node, failure } = event
-          ledger.record(execution, { step, node, failure: failure.kind })
-          extras.failed(event)
-        },
-        endedFailed(event) {
-          ledger.forget(event.execution)
-          extras.endedFailed(event)
-        },
-      },
-    )
-    if ('failure' in created) return created
-    const { runtime } = created.ok
-    return succeed({
-      ...created.ok,
-      runtime: {
-        ...runtime,
-        resume(input) {
-          const refused = ledger.refusal(input.execution)
-          if (refused === null) return runtime.resume(input)
-          warn(`agent run is not resumed: execution=${input.execution} ${refused.reason}`)
-          return Promise.resolve(fail(refused))
-        },
-      },
-    })
   }
 }

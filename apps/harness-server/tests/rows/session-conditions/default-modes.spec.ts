@@ -82,13 +82,13 @@ describe('the tenant-default modes of a session', () => {
 })
 
 describe('the row declaration', () => {
-  test('provides agentConditions and injects the four keys of the stubs table', () => {
+  test('provides agentConditions and agentRunCancels and injects the four keys of the stubs table', () => {
     const declaration = rowDeclarationOf(sessionConditionsRow)
     expect(declaration?.implementation).toBe('real')
     const table = serveProfile().stubManifests.get('session-conditions' as never)
     expect([...(declaration?.manifest.injects ?? [])].sort()).toEqual(
       [...(table?.injects ?? [])].sort(),
     )
-    expect(declaration?.manifest.provides).toEqual(['agentConditions'])
+    expect(declaration?.manifest.provides).toEqual(['agentConditions', 'agentRunCancels'])
   })
 })

@@ -157,22 +157,24 @@ export async function startModelGateway(
     server.listen(0, '127.0.0.1', () => resolve())
   })
   const { port } = server.address() as AddressInfo
-  let restore: string[] | undefined
+  let trusted = false
   return {
     url: `https://127.0.0.1:${String(port)}${GATEWAY_PATH}`,
     certPath,
     requests: () => count,
     authorizations: () => [...authorizations],
+    // Each gateway adds and takes back its own certificate only: another gateway of the process may trust its own.
     trustInProcess: () => {
-      if (restore !== undefined) return
-      restore = getCACertificates('default')
-      setDefaultCACertificates([...restore, cert])
+      if (trusted) return
+      trusted = true
+      setDefaultCACertificates([...getCACertificates('default'), cert])
     },
     close: async () => {
       server.closeAllConnections()
       await new Promise<void>(resolve => server.close(() => resolve()))
-      if (restore !== undefined) setDefaultCACertificates(restore)
-      restore = undefined
+      if (trusted)
+        setDefaultCACertificates(getCACertificates('default').filter(each => each !== cert))
+      trusted = false
       rmSync(directory, { recursive: true, force: true })
     },
   }

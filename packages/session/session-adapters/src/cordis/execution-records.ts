@@ -11,7 +11,7 @@ import { blobRowDigest } from './journal-batch.ts'
 import { READ_ATTEMPTS, type Reader } from './journal-read.ts'
 
 // What Session's readers of an execution need: its attachments, and the request of one handoff when asked.
-export type ExecutionRecords = Readonly<{
+type ExecutionRecords = Readonly<{
   attachments: MemoryExecution['attachments']
   request: HandoffRecord['request'] | null
 }>

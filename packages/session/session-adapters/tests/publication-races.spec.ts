@@ -1,5 +1,6 @@
 import { it, expect } from 'vitest'
 import { scene, ok, operation, operationId, evidence } from './fixtures/common-journal.ts'
+import { askedOf, commitOf, nextCall, read, takeLoop } from './fixtures/loop-writes.ts'
 
 async function frozen(name: string) {
   const s = await scene(name)
@@ -41,31 +42,7 @@ it('a taken publication wins against paused final preparation and forces a fresh
     guards: [],
   })
   await pause.reached
-  const loaded = ok(await s.view.journal.load({ ...s.access, execution: s.execution })),
-    page = ok(
-      await s.view.journal.inputs({
-        ...s.access,
-        execution: s.execution,
-        watermark: loaded.inputWatermark,
-      }),
-    )
-  ok(
-    await s.view.journal.commit({
-      ...s.access,
-      execution: s.execution,
-      operation: operation('late-taken'),
-      authority: s.opened.authority,
-      expected: loaded.revision,
-      checkpoint: { ...s.checkpoint, inputBatch: page.batch },
-      state: { kind: 'advancing' },
-      events: [{ kind: 'input-taken', batch: page.batch }],
-      effects: [],
-      caller: { kind: 'none' },
-      replyAdmission: null,
-      handoff: null,
-      finish: null,
-    }),
-  )
+  await takeLoop(s, 'late-taken')
   pause.release()
   ok(await finishing)
   const rows = s.backend.controls.entriesOf(s.access.tenant, s.access.session)
@@ -117,23 +94,11 @@ it('a Session publication with a lost reply is recognized before another prepara
 it('revoked Agent qualification is checked again after a publication pause', async () => {
   const qualification = { agent: true, session: true },
     s = await scene('revoked-agent', undefined, qualification)
-  const request = {
-    ...s.access,
-    execution: s.execution,
-    operation: operation('paused'),
-    authority: s.opened.authority,
-    expected: s.opened.receipt.revision,
-    checkpoint: s.checkpoint,
-    state: { kind: 'advancing' as const },
-    events: [],
-    effects: [],
-    caller: { kind: 'none' as const },
-    replyAdmission: null,
-    handoff: null,
-    finish: null,
-  }
-  const pause = s.view.controls.pauseWrite(request, 'commit'),
-    writing = s.view.journal.commit(request)
+  const request = await commitOf(s, 'paused', {
+    append: [askedOf(nextCall(await read(s)), 'paused')],
+  })
+  const pause = s.view.controls.pauseWrite(request, 'appendLoop'),
+    writing = s.view.loopJournal.appendLoop(request)
   await pause.reached
   const root = s.view.controls.root()
   qualification.agent = false
@@ -187,12 +152,17 @@ it('rejects an unminted opaque tenant through routed reads, writes and live outp
     view = s.backend.sessionView(s.access.session),
     access = { ...s.access, tenant: structuredClone(s.access.tenant) },
     root = s.view.controls.root()
-  expect(await view.journal.load({ ...access, execution: s.execution })).toMatchObject({
-    failure: { kind: 'denied' },
-  })
-  expect(await view.journal.open({ ...s.input, ...access })).toMatchObject({
-    failure: { kind: 'denied' },
-  })
+  // The routed view carries the Agent ports a test reaches through it: a read and a write of them.
+  const asked = { ...access, execution: s.execution, operation: operation('open') }
+  expect(await view.journal.query(asked)).toMatchObject({ failure: { kind: 'denied' } })
+  expect(
+    await view.journal.acknowledge({
+      ...asked,
+      operation: operation('ack'),
+      through: '1',
+      receipt: null,
+    }),
+  ).toMatchObject({ failure: { kind: 'denied' } })
   expect(
     (
       await view.journal.output

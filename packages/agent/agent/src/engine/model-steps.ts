@@ -1,26 +1,34 @@
 import type { ContentBlock } from '@omne-harness/content-block'
 import {
+  NEEDS_COMPACTION,
   type ActionId,
   type Failure,
+  type LoopCompaction,
+  type LoopIssueTarget,
   type LoopRecordRead,
+  type LoopRecordView,
   type Preparation,
   type ReceivedEntry,
+  type LoopRecordEntry,
 } from '@omne-harness/agent-contract'
 import type { ModelCallId, ModelFault } from '@omne-harness/model-contract'
-import { succeed, type Outcome } from '@omne-harness/operation-result'
-import { contactMainCall } from '../loop/contact.ts'
-import { invocationParts } from '../loop/identities.ts'
-import { beforeModelCall, preparedBy } from '../loop/extension-positions.ts'
+import type { Outcome } from '@omne-harness/operation-result'
+import { contactMainCall } from '../contact.ts'
+import { agentEvidence, invocationParts, stepOf } from '../identities.ts'
+import { noReplyReason } from '../model-result.ts'
+import { beforeModelCall, preparedBy } from '../model-call-pass.ts'
+import type { OutsideCall, Stance, Standing } from './call-life.ts'
+import { clockDefect, waitOn } from './change-wait.ts'
+import { lastAnswered } from './compact-steps.ts'
 import type { AskedEntry, LoopDrive, Step } from './drive.ts'
 import {
-  fixedModelRequestOf,
   modelPending,
   modelPosition,
-  modelRequestMaterial,
   modelReceived,
   modelResultOf,
   type ModelPending,
   type ReadyRequest,
+  attemptOf,
 } from './model-call.ts'
 import { vetoReason } from './passes.ts'
 import { loopAction } from './requests.ts'
@@ -29,19 +37,27 @@ import { loopAction } from './requests.ts'
 
 export class ModelSteps<P, B extends ContentBlock> {
   private readonly modelRequests = new Map<number, ReadyRequest['request']>()
-  private readonly acceptance = new Map<number, 'accepted' | 'unknown'>()
+  private readonly acceptance = new Map<ActionId, 'accepted' | 'unknown'>()
   private readonly assembled = new Map<number, Outcome<Preparation, Failure>>()
   private readonly host: LoopDrive<P, B>
+  private readonly backedOff = new Set<number>()
 
   constructor(host: LoopDrive<P, B>) {
     this.host = host
   }
 
-  async issue(read: LoopRecordRead, asked: AskedEntry, open: ReadonlySet<ActionId>): Promise<Step> {
+  async issue(
+    read: LoopRecordRead,
+    asked: AskedEntry & Readonly<{ target: Extract<LoopIssueTarget, { kind: 'model' }> }>,
+    open: ReadonlySet<ActionId>,
+  ): Promise<Step> {
     const { call, target } = asked
     const inputs = read.inputBatch
     if (inputs === null)
       return this.host.halt('invariant', `call ${call}: model() before any take()`)
+    const untimed = await this.backoff(read, call)
+    if (untimed !== null) return { kind: 'lost', failure: untimed }
+    if (this.host.signal.aborted) return 'idle'
     const advance = this.host.authority
     const conditions = await this.host.deps.conditions.read({
       ...this.host.access,
@@ -69,21 +85,41 @@ export class ModelSteps<P, B extends ContentBlock> {
         ...asking,
         action: target.action,
         inputs,
-        definition: read.definition,
+        definition: this.host.definition,
         selection,
         previous,
         alterations: before?.alterations ?? [],
         beforeModelCall: before?.passages ?? null,
       })
-    const assembled = this.assembled.get(call) ?? (await prepare(selected.ok, null, null))
+    const resumed = resumeOf(this.host.folded(read), call)
+    const assembled =
+      this.assembled.get(call) ??
+      (resumed === null
+        ? await prepare(selected.ok, null, null)
+        : await this.host.deps.requests.resume({
+            ...this.host.access,
+            advance,
+            original: resumed.preparation,
+            transition: resumed.transition,
+            history: read.history,
+            selection: selected.ok,
+          }))
     if ('failure' in assembled) return this.host.unless(assembled.failure)
+    if (resumed === null && assembled.ok.kind === 'ready')
+      return this.host.halt(
+        'invariant',
+        `call ${call}: the request was ready before before_model_call`,
+      )
+    const unprepared = await this.unready(read, asked, assembled.ok, resumed !== null)
+    if (unprepared !== null) return unprepared
+    this.assembled.set(call, assembled)
+    if (assembled.ok.kind === 'ready') return this.send(read, asked, open, assembled.ok)
     if (assembled.ok.kind !== 'assembled')
       return this.host.halt('rejected', `call ${call}: the model request is ${assembled.ok.kind}`)
-    this.assembled.set(call, assembled)
     const id = `${target.action}/before_model_call`
     const place = { id, action: null, position: 'before_model_call', dimension: null } as const
     const subject = { purpose: 'main' as const, preparation: assembled.ok }
-    const passed = await this.host.pass(read, call, { ...place, purpose: 'main' }, subject)
+    const passed = await this.host.pass(read, call, null, { ...place, purpose: 'main' }, subject)
     if (typeof passed !== 'object' || !('effect' in passed)) return passed
     if (passed.effect.route === 'vetoed') {
       const reason = vetoReason(passed.effect)
@@ -111,82 +147,181 @@ export class ModelSteps<P, B extends ContentBlock> {
     const previous = preparedBy(passed.effect, assembled.ok)
     const ready = await prepare(chosen.ok, previous, before)
     if ('failure' in ready) return this.host.unless(ready.failure)
+    const unready = await this.unready(read, asked, ready.ok, resumed !== null)
+    if (unready !== null) return unready
     if (ready.ok.kind !== 'ready')
       return this.host.halt('rejected', `call ${call}: the model request is ${ready.ok.kind}`)
-    const fixed = await this.host.deps.materials.preserve({
-      ...this.host.at(),
-      identity: `${this.host.execution}/${target.action}/request`,
-      consumer: modelPosition(this.host.execution, call),
-      value: modelRequestMaterial(ready.ok.request),
-      readers: 'until-release',
-    })
-    if ('failure' in fixed) return this.host.unless(fixed.failure)
+    return this.send(read, asked, open, ready.ok)
+  }
+
+  private async send(
+    read: LoopRecordRead,
+    {
+      call,
+      target,
+    }: AskedEntry & Readonly<{ target: Extract<LoopIssueTarget, { kind: 'model' }> }>,
+    open: ReadonlySet<ActionId>,
+    ready: ReadyRequest,
+  ): Promise<Step> {
+    const { request } = ready
+    const advance = this.host.authority
+    const attempt = attemptOf(this.host.folded(read), call)
     const { tenant } = this.host.access
-    const pending = modelPending(tenant, this.host.execution, call, target.action, fixed.ok)
+    const pending = modelPending(
+      tenant,
+      this.host.execution,
+      [call, attempt],
+      target.action,
+      ready.source,
+    )
     const effect = { action: target.action, pending, authority: advance }
-    this.modelRequests.set(call, ready.ok.request)
+    this.modelRequests.set(call, request)
     const waits = this.host.waitsOf(read, new Set([...open, target.action]), effect)
-    return this.host.commit(read, call, 'issue', {
+    return this.host.commit(read, call, attempt === 0 ? 'issue' : `issue-${attempt}`, {
       append: [{ kind: 'issued', call, target }],
       effects: [effect],
       events: [{ kind: 'waiting', waits }],
+      adopted: {
+        request: {
+          reference: pending.reference,
+          fixed: ready.source,
+          schema: ready.schema,
+          record: ready.state,
+        },
+        coverage: ready.coverage,
+      },
     })
   }
 
-  async settle(read: LoopRecordRead, call: number, action: ActionId): Promise<Step> {
-    const effect = read.effects.find(item => item.action === action)
-    if (effect?.pending.kind !== 'model')
-      throw new TypeError(`call ${call} was issued without its model effect`)
-    const pending = effect.pending
+  // A request that needs compaction is not sent, its preparation saved; one that cannot fit fails the execution.
+  private unready(
+    read: LoopRecordRead,
+    {
+      call,
+      target,
+    }: AskedEntry & Readonly<{ target: Extract<LoopIssueTarget, { kind: 'model' }> }>,
+    preparation: Preparation,
+    resumed: boolean,
+  ): Promise<Step> | null {
+    if (preparation.kind === 'needs-compaction' && !resumed) {
+      const text = 'the request needs compaction'
+      return this.host.commit(read, call, 'needs-compaction', {
+        append: [
+          { kind: 'blocked', call, target, by: NEEDS_COMPACTION, reason: text },
+          { kind: 'compaction-needed', call, preparation },
+          {
+            kind: 'fed',
+            call,
+            answer: { kind: 'inline', value: { ok: false, blocked: NEEDS_COMPACTION, text } },
+          },
+        ],
+      })
+    }
+    if (preparation.kind !== 'needs-compaction' && preparation.kind !== 'cannot-fit') return null
+    const reason = preparation.kind === 'cannot-fit' ? preparation.reason : 'after-compaction'
+    const diagnostic =
+      preparation.kind === 'cannot-fit'
+        ? `cannot fit (${reason}): ${preparation.diagnostic}`
+        : 'cannot fit (after-compaction): the request needs compaction again'
+    const cause = { kind: 'cannot-fit', reason } as const
+    return this.host.commit(read, call, 'cannot-fit', {
+      append: [
+        { kind: 'blocked', call, target, by: 'cannot-fit', reason: diagnostic },
+        { kind: 'fed', call, answer: { kind: 'failed', consumption: null, cause, diagnostic } },
+      ],
+    })
+  }
+
+  async holds(pending: ModelPending): Promise<boolean | null> {
+    if (this.acceptance.get(pending.action) !== 'accepted') return null
+    let asked
+    try {
+      const at = { ...this.host.access, reference: pending.reference }
+      asked = await this.host.deps.models.calls.contact(at)
+    } catch {
+      return true
+    }
+    if ('failure' in asked || asked.ok.kind === 'unknown' || asked.ok.kind === 'holding')
+      return true
+    if (asked.ok.kind !== 'settled') this.acceptance.set(pending.action, 'unknown')
+    return false
+  }
+
+  async settle(
+    read: LoopRecordRead,
+    view: LoopRecordView,
+    owed: OutsideCall,
+    stance: Stance,
+  ): Promise<Step> {
+    const standing = await this.host.life.stand(read, view, owed, stance)
+    switch (standing.kind) {
+      case 'arrived': {
+        const effect = read.effects.find(item => item.action === owed.action)
+        if (effect?.pending.kind !== 'model')
+          throw new TypeError(`call ${owed.call} was issued without its model effect`)
+        return this.feed(read, owed.call, effect.pending, standing.entry, stance)
+      }
+      case 'placeholder':
+        throw new TypeError(`call ${owed.call}: a model call does not move to the background`)
+      case 'unanswered':
+        return this.host.life.unanswered(read, view, owed, standing)
+      case 'moved':
+        return standing.step
+      case 'held':
+      case 'unknown':
+        return 'idle'
+    }
+  }
+
+  async stand(
+    read: LoopRecordRead,
+    call: number,
+    pending: ModelPending,
+    stance: Stance,
+  ): Promise<Standing> {
+    const { action } = pending
     const received = await modelReceived(this.host.deps, this.host.at(), pending)
-    if ('failure' in received) return { kind: 'lost', failure: received.failure }
-    if (received.ok !== null) return this.feed(read, call, pending, received.ok)
+    if ('failure' in received)
+      return { kind: 'moved', step: await this.host.unless(received.failure) }
+    if (received.ok !== null) return { kind: 'arrived', entry: received.ok }
     const request = this.modelRequests.get(call)
-    const known = this.acceptance.get(call)
-    if (request !== undefined && known === undefined) return this.admit(call, pending, request)
-    if (known === 'accepted') return 'idle'
+    const known = this.acceptance.get(action)
+    if (stance === 'advancing' && request !== undefined && known === undefined)
+      return { kind: 'moved', step: await this.admit(read, call, pending, request) }
+    if (known === 'accepted') return { kind: 'held' }
     const contact = await contactMainCall(this.host.deps, this.host.access, pending, () =>
       modelReceived(this.host.deps, this.host.at(), pending),
     )
     switch (contact.kind) {
       case 'journal-failed':
-        return { kind: 'lost', failure: contact.failure }
+        return { kind: 'moved', step: { kind: 'lost', failure: contact.failure } }
       case 'received':
-        return 'progress'
+        return { kind: 'moved', step: 'progress' }
       case 'holding':
       case 'settled':
-        this.acceptance.set(call, 'accepted')
-        return 'idle'
+        this.acceptance.set(action, 'accepted')
+        return { kind: 'held' }
       case 'lost':
-      case 'not-accepted': {
-        // The Model never took it, so the request a lost drive kept is sent now under the original call.
-        const kept = contact.kind === 'lost' ? null : await this.requestOf(call, pending)
-        if (kept !== null && 'failure' in kept) return this.host.unless(kept.failure)
-        if (kept?.ok) return this.admit(call, pending, kept.ok)
-        const text = contact.kind === 'lost' ? 'the model call was lost' : 'the model took no call'
-        return this.host.commit(read, call, contact.kind, {
-          append: [
-            {
-              kind: 'fed',
-              call,
-              answer: { kind: 'inline', value: { ok: false, text, actions: [] } },
-            },
-          ],
-        })
-      }
+        return { kind: 'unanswered', why: 'lost', reason: 'the model call was lost' }
+      case 'not-accepted':
+        return stance === 'advancing'
+          ? { kind: 'moved', step: await this.again(read, call, pending) }
+          : { kind: 'unanswered', why: 'not-taken', reason: 'the model took no call' }
       case 'unknown':
       case 'model-failed':
-        return 'idle'
+        return { kind: 'unknown' }
     }
   }
 
+  // Not now waits and asks again as it was; a definite refusal ends the execution; else unknown (Agent SPEC 229, 230).
   private async admit(
+    read: LoopRecordRead,
     call: number,
     pending: ModelPending,
     request: ReadyRequest['request'],
   ): Promise<Step> {
     const { call: model, admission } = invocationParts(pending.reference, this.host.access.tenant)
-    this.acceptance.set(call, 'unknown')
+    this.acceptance.set(pending.action, 'unknown')
     const admitted = await this.host.deps.models.calls
       .admit({
         ...this.host.access,
@@ -196,34 +331,53 @@ export class ModelSteps<P, B extends ContentBlock> {
         consumer: pending.position,
       })
       .catch(() => null)
-    if (admitted !== null && 'ok' in admitted && admitted.ok.reference === pending.reference)
-      this.acceptance.set(call, 'accepted')
-    return 'progress'
+    if (admitted === null) return 'progress'
+    if ('ok' in admitted) {
+      if (admitted.ok.reference === pending.reference)
+        this.acceptance.set(pending.action, 'accepted')
+      return 'progress'
+    }
+    const { failure } = admitted
+    if (failure.kind === 'unavailable' || failure.kind === 'stale-instance') {
+      this.acceptance.delete(pending.action)
+      const diagnostic = failure.kind === 'unavailable' ? failure.diagnostic : 'stale instance'
+      return this.host.unless({ kind: 'unavailable', owner: '@omne-harness/model', diagnostic })
+    }
+    if (failure.kind !== 'denied' && failure.kind !== 'invalid' && failure.kind !== 'unsupported')
+      return 'progress'
+    const cause = { kind: 'model-refused', failure: failure.kind } as const
+    const diagnostic = `the model refused the call (${failure.kind})`
+    const answer = { kind: 'failed', consumption: null, cause, diagnostic } as const
+    return this.host.commit(read, call, 'model-refused', {
+      append: [{ kind: 'fed', call, answer }],
+    })
   }
 
-  // A call the Model ended as failed passes after_model_call on its failure. A reason says why the pass cannot be formed.
-  private async requestOf(
-    call: number,
-    pending: ModelPending,
-  ): Promise<Outcome<ReadyRequest['request'] | null, Failure>> {
-    const held = this.modelRequests.get(call)
-    if (held !== undefined) return succeed(held)
-    const kept = await this.host.deps.materials.read({ ...this.host.access, source: pending.fixed })
-    if ('failure' in kept) return kept.failure.kind === 'reclaimed' ? succeed(null) : kept
-    return succeed(fixedModelRequestOf(kept.ok))
+  private again(read: LoopRecordRead, call: number, pending: ModelPending): Promise<Step> {
+    const { action, reference } = pending
+    this.assembled.delete(call)
+    this.modelRequests.delete(call)
+    this.acceptance.delete(action)
+    const attempt = attemptOf(this.host.folded(read), call)
+    const basis = agentEvidence(`${this.host.execution}/${action}/voided`, {
+      reference,
+      answer: 'not-accepted',
+    })
+    const again = loopAction(call, attempt + 1)
+    return this.host.commit(read, call, `voided-${attempt}`, {
+      append: [{ kind: 'voided', call, action, cause: 'not-accepted', again, basis }],
+    })
   }
 
   private async failed(
     read: LoopRecordRead,
     call: number,
-    pending: ModelPending,
     model: ModelCallId,
     fault: ModelFault,
   ): Promise<Step | Readonly<{ unformed: string }> | null> {
-    const kept = await this.requestOf(call, pending)
-    if ('failure' in kept) return this.host.unless(kept.failure)
-    const request = kept.ok
-    if (request === null) return { unformed: 'the request of the failed model call is not kept' }
+    const request = this.modelRequests.get(call)
+    if (request === undefined)
+      return { unformed: 'the request of the failed model call is not kept' }
     const dispatches = await this.host.deps.models.calls.dispatches({
       ...this.host.access,
       call: model,
@@ -247,8 +401,19 @@ export class ModelSteps<P, B extends ContentBlock> {
       dispatches: dispatches.ok,
       retry: null,
     }
-    const passed = await this.host.pass(read, call, place, subject)
+    const passed = await this.host.pass(read, call, null, place, subject)
     return typeof passed === 'object' && 'effect' in passed ? null : passed
+  }
+
+  // After a reply was rejected, the next model call waits the configured denial backoff first; once per call.
+  private async backoff(read: LoopRecordRead, call: number): Promise<Failure | null> {
+    if (this.backedOff.has(call)) return null
+    this.backedOff.add(call)
+    if (rejectedInARow(read.entries) === 0) return null
+    const waited = await waitOn(this.host.deps.clock, this.host.backoffMs, this.host.signal).catch(
+      clockDefect,
+    )
+    return typeof waited === 'object' ? waited : null
   }
 
   private async feed(
@@ -256,10 +421,12 @@ export class ModelSteps<P, B extends ContentBlock> {
     call: number,
     pending: ModelPending,
     entry: ReceivedEntry,
+    stance: Stance,
   ): Promise<Step> {
     const result = await modelResultOf(this.host.deps, this.host.at(), call, entry)
-    if ('failure' in result) return { kind: 'lost', failure: result.failure }
+    if ('failure' in result) return this.host.unless(result.failure)
     const { producer } = result.ok.produced
+    let stopped = false
     if (result.ok.kind === 'reply' && producer.kind === 'model') {
       const model = producer.call
       const place = {
@@ -277,26 +444,78 @@ export class ModelSteps<P, B extends ContentBlock> {
         termination: result.ok.settlement.termination,
         account: null,
       }
-      const passed = await this.host.pass(read, call, place, subject)
+      const passed = await this.host.pass(read, call, null, place, subject)
       if (typeof passed !== 'object' || !('effect' in passed)) return passed
+      stopped = stance === 'closing' && passed.effect.stops.length > 0
     }
     const { termination } = result.ok.settlement
-    const failed =
-      termination.kind === 'failed' && producer.kind === 'model'
-        ? await this.failed(read, call, pending, producer.call, termination.fault)
+    const callFailed = termination.kind === 'failed'
+    if (producer.kind === 'model' && (callFailed || result.ok.kind === 'unusable')) {
+      const failed = callFailed
+        ? await this.failed(read, call, producer.call, termination.fault)
         : null
-    if (failed !== null && !(typeof failed === 'object' && 'unformed' in failed)) return failed
-    const message = result.ok.kind === 'reply' ? result.ok.reply : null
-    const presented = await this.host.results.present(
-      read,
-      call,
-      entry.consumption,
-      result.ok.produced,
-      message,
-    )
-    // The result is answered first, so nothing stays open when the execution ends on it.
-    return failed !== null && presented === 'progress'
-      ? this.host.halt('rejected', `call ${call}: ${failed.unformed}`)
-      : presented
+      if (failed !== null && !(typeof failed === 'object' && 'unformed' in failed)) return failed
+      const waiting = stance === 'advancing' ? await this.host.ends.inputWaits(read) : false
+      if (typeof waiting !== 'boolean') return waiting
+      const { produced } = result.ok
+      if (waiting) return this.host.results.present(read, call, entry.consumption, produced, null)
+      const unformed = failed === null ? '' : `; ${failed.unformed}`
+      const reason = noReplyReason(result.ok)
+      return this.host.results.fail(
+        read,
+        call,
+        entry.consumption,
+        produced,
+        callFailed
+          ? { kind: 'no-reply', call: producer.call, fault: termination.fault, truncated: false }
+          : {
+              kind: 'no-reply',
+              call: producer.call,
+              fault: null,
+              truncated: reason === 'model-truncated',
+            },
+        callFailed
+          ? `the model call failed (${termination.fault.cause}): ${termination.fault.diagnostic}${unformed}`
+          : `the model call gave no usable reply (${reason})`,
+      )
+    }
+    const message =
+      !stopped && result.ok.kind === 'reply' && producer.kind === 'model'
+        ? {
+            message: result.ok.reply,
+            at: {
+              call,
+              slot: 'reply',
+              source: {
+                kind: 'model-reply' as const,
+                step: stepOf(call),
+                action: pending.action,
+                call: producer.call,
+                result: result.ok.produced,
+              },
+            },
+          }
+        : null
+    return this.host.results.present(read, call, entry.consumption, result.ok.produced, message)
   }
+}
+
+function rejectedInARow(entries: readonly LoopRecordEntry[]): number {
+  const replies = entries.flatMap(entry =>
+    entry.kind === 'fed' && (entry.answer.kind === 'rejected' || entry.answer.kind === 'received')
+      ? [entry.answer.kind]
+      : [],
+  )
+  const kept = replies.findLastIndex(kind => kind !== 'rejected')
+  return replies.length - 1 - kept
+}
+
+/** The compaction the history adopted for the compact call answered last before this model call, if it was one. */
+function resumeOf(
+  view: LoopRecordView,
+  call: number,
+): (LoopCompaction & Readonly<{ transition: NonNullable<LoopCompaction['transition']> }>) | null {
+  const last = lastAnswered(view, call)
+  const found = view.compactions.find(item => item.compact !== null && item.compact === last)
+  return found?.transition == null ? null : { ...found, transition: found.transition }
 }

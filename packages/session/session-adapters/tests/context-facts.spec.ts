@@ -255,7 +255,7 @@ describe('the scope lookup of the facts plugin', () => {
   })
 
   it('a scope of another tenant that a session log names is unknown, never the tenant of that log', async () => {
-    const foreign = await scene('context-facts-foreign', undefined, undefined, undefined, 'other')
+    const foreign = await scene('context-facts-foreign', undefined, undefined, 'other')
     const theirs = ok(await foreign.backend.transactions.readWork(foreign.access))
       .contextScopes?.[0]
     if (theirs === undefined) throw new Error('fixture: the foreign session has no scope')

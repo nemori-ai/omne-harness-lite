@@ -35,7 +35,6 @@ import {
 } from '@omne-harness/sql-contract/cordis'
 import { sessionContextBlocks } from '../../assembly/context-definitions.ts'
 import { sessionWorkingDirectoryKey } from '../session-ad03/working-directory.ts'
-import { releaseCancellation } from '../../entry/cancellation-installation.ts'
 import { TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY } from '../../entry/tenant-domain-scanner.ts'
 import { defineRow } from '../../row.ts'
 import { openRegisteredTenants } from '../registered-tenants.ts'
@@ -120,7 +119,6 @@ export function createAgentJournalRow(input: SessionAgentJournalPluginInput = {}
 
 // Before each step the release settles the working directory, then tells the model the context.
 export const agentJournalRow = createAgentJournalRow({
-  cancellation: releaseCancellation,
   reminders: { descriptors: sessionContextBlocks },
   workingDirectory: ctx => ({
     inspectHistory: async (input, scopes) =>

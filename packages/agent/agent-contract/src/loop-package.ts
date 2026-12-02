@@ -120,7 +120,7 @@ function judge(body: unknown, context?: JudgeContext): Judgment {
     : Object.freeze({ ok: false, rejected: decoded.failure.code })
 }
 
-const ALLOW_TEXT = { rewrite: '可改写', veto: '可否决', ask: '可问人' } as const
+const ALLOW_TEXT = { rewrite: '可改写', inject: '可提醒', veto: '可否决', ask: '可问人' } as const
 const MAX_FACTS = 8
 
 function pointText(point: LoopPointDeclaration): string {

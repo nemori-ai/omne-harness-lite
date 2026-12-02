@@ -25,7 +25,8 @@ import { fail } from '@omne-harness/operation-result'
 import { canonical } from '../../src/testing/canonical.ts'
 import { sessionView } from '../../src/testing/session-view.ts'
 import { createMemorySessionJournal } from '../../src/testing.ts'
-import { ok, operation, instance, checkpoint, evidence, openInput } from './common-journal.ts'
+import { ok, operation, instance, evidence, openInput } from './common-journal.ts'
+import { finishLoop, takeWrite } from './loop-writes.ts'
 
 export function entriesFixture() {
   const initialization = createMemoryInitializationSource(),
@@ -115,7 +116,7 @@ export function entriesFixture() {
       ok(backend.controls.loadHistory(seed))
       const grant = ok(backend.controls.originalGrant({ ...who, session, execution }))
       const opened = ok(
-        await provider.journal.open(
+        await bound({ ...who, execution }).loopJournal.openLoop(
           openInput({
             access: who,
             execution,
@@ -128,7 +129,6 @@ export function entriesFixture() {
               source: initial.origin,
               priority: 'ordinary',
             },
-            checkpoint: checkpoint(),
           }),
         ),
       )
@@ -155,31 +155,14 @@ export function entriesFixture() {
       ).authority
     },
     async end(who, execution) {
-      let loaded = ok(await provider.journal.load({ ...who, execution }))
-      const authority = loaded.executionAttachment
-      if (!authority) throw new Error('no attachment')
-      const page = ok(
-        await provider.journal.inputs({ ...who, execution, watermark: loaded.inputWatermark }),
-      )
-      ok(
-        await provider.journal.commit({
-          ...who,
-          execution,
-          operation: operation('fixture-take'),
-          authority,
-          expected: loaded.revision,
-          checkpoint: { ...loaded.checkpoint, inputBatch: page.batch },
-          state: { kind: 'advancing' },
-          events: [{ kind: 'input-taken', batch: page.batch }],
-          effects: [],
-          caller: { kind: 'none' },
-          replyAdmission: null,
-          handoff: null,
-          finish: null,
-        }),
+      const scene = { access: who, execution, view: bound({ ...who, execution }) }
+      const take = await takeWrite(scene, 'fixture-take')
+      ok(await scene.view.loopJournal.appendLoop(take))
+      const [batch] = take.events.flatMap(event =>
+        event.kind === 'input-taken' ? [event.batch] : [],
       )
       const taken = (await listEvents(who, execution))?.find(
-        event => event.body.kind === 'input-taken' && event.body.batch.id === page.batch.id,
+        event => event.body.kind === 'input-taken' && event.body.batch.id === batch?.id,
       )
       if (!taken) throw new Error('no input-taken event for the fixture batch')
       ok(
@@ -191,71 +174,19 @@ export function entriesFixture() {
           sequence: taken.sequence,
         }),
       )
-      const settle = async (step: string, finish: boolean) => {
-        const current = ok(await provider.journal.load({ ...who, execution }))
-        ok(
-          await provider.journal.commit({
-            ...who,
-            execution,
-            operation: operation(`fixture-${step}`),
-            authority,
-            expected: current.revision,
-            checkpoint: { ...current.checkpoint, position: step },
-            state: { kind: 'settling' },
-            events: [],
-            effects: [],
-            caller: { kind: 'none' },
-            replyAdmission: null,
-            handoff: null,
-            finish: finish
-              ? {
-                  origin: evidence('fixture-origin'),
-                  conclusion: { kind: 'complete' },
-                  failure: null,
-                  inputWatermark: current.inputWatermark,
-                  conditions: evidence('fixture-conditions'),
-                }
-              : null,
-          }),
-        )
-      }
-      await settle('F1', true)
-      await settle('F2', false)
-      loaded = ok(await provider.journal.load({ ...who, execution }))
-      if (loaded.state.kind !== 'settling') throw new Error('settling expected')
-      ok(
-        await provider.journal.prepareFinish({
-          ...who,
-          execution,
-          operation: operation('fixture-prepare'),
-          authorization: { kind: 'advancement', authority },
-          expected: loaded.revision,
-          candidate: loaded.state.intent.candidate,
-        }),
-      )
-      loaded = ok(await provider.journal.load({ ...who, execution }))
-      if (loaded.state.kind !== 'settling') throw new Error('settling expected')
-      const result = ok(
-        await provider.journal.tryFinish({
-          ...who,
-          execution,
-          operation: operation('fixture-end'),
-          authorization: { kind: 'advancement', authority },
-          expected: loaded.revision,
-          intent: loaded.state.intent,
-        }),
-      )
-      if (result.kind !== 'ended') throw new Error(JSON.stringify(result))
+      ok(await finishLoop(scene, 'fixture-end'))
     },
     async read(who, execution) {
-      const loaded = await provider.journal.load({ ...who, execution })
+      const loaded = await bound({ ...who, execution }).loopJournal.loadLoop({ ...who, execution })
       if ('failure' in loaded) return undefined
       const read = await provider.entries.read({ ...who, execution, after: null, limit: 10_000 })
       return 'ok' in read ? read.ok.items.map(item => item.entry) : undefined
     },
     events: listEvents,
     async detach(who, execution) {
-      const loaded = ok(await provider.journal.load({ ...who, execution }))
+      const loaded = ok(
+        await bound({ ...who, execution }).loopJournal.loadLoop({ ...who, execution }),
+      )
       const authority = loaded.executionAttachment
       if (!authority) throw new Error('no current attachment to detach')
       ok(

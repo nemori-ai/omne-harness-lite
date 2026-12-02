@@ -26,8 +26,6 @@ import type { ModelReminders } from './model-reminders.ts'
 import { createModelTellingSteps } from './model-telling-steps.ts'
 import type { StepDirectory } from './working-directory-step.ts'
 
-export type { ModelReminders } from './model-reminders.ts'
-
 // Before a step takes its inputs the model is told the runtime context: the reminder is its own
 // Session commit, and the step is written again on the revision it made.
 

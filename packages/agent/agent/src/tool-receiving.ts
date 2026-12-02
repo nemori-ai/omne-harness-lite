@@ -22,7 +22,7 @@ import {
   type ToolSavedReceipt,
 } from '@omne-harness/tool-contract'
 import { canonical } from './canonical.ts'
-import { actionPositionExecution } from './loop/identities.ts'
+import { actionPositionExecution } from './identities.ts'
 import { tenantKey } from './receiving-state.ts'
 import {
   toolDeliveryMaterial,

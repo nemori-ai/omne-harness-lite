@@ -4,10 +4,9 @@ import {
   decodeAgentOperationId,
   decodeInputId,
   type AgentOperationId,
-  type ExecutionSnapshot,
-  type SettlementRequest,
+  type Authority,
+  type LoopRecordEntry,
 } from '@omne-harness/agent-contract'
-import { testCancellationPolicyInstallation } from '@omne-harness/agent-contract/testing'
 import { deriveDriveOperation } from '@omne-harness/session-contract'
 import { creation, guard, operationId } from '@omne-harness/session-contract/testing'
 import {
@@ -19,15 +18,10 @@ import {
   openInput,
   submitInput,
 } from './fixtures/common-journal.ts'
-import { accept, cancel, end, handed, prepareEnd, start, take } from './fixtures/progression.ts'
+import { accept, cancel, end, handed, start, take } from './fixtures/progression.ts'
+import { append, askedOf, finishWrite, nextCall, read } from './fixtures/loop-writes.ts'
 
 type Scene = Awaited<ReturnType<typeof scene>>
-type Snapshot = ExecutionSnapshot
-type Request = SettlementRequest<string>
-type Common = Pick<
-  Extract<Request, { kind: 'judge-cancellation' }>,
-  'principal' | 'tenant' | 'execution' | 'operation' | 'authorization' | 'expected' | 'installation'
->
 
 function sessionCancelControl(s: Scene, name = 'cancel') {
   return ok(
@@ -35,12 +29,6 @@ function sessionCancelControl(s: Scene, name = 'cancel') {
       deriveDriveOperation({ kind: 'control', execution: s.execution, control: operationId(name) }),
     ),
   )
-}
-
-function cancelAuthorization(snapshot: Snapshot, control: AgentOperationId) {
-  const record = snapshot.controls.find(item => item.operation === control)
-  if (record === undefined) throw new Error('the control should be saved')
-  return { kind: 'cancel' as const, control, source: record.stages.accepted.source }
 }
 
 async function effective(s: Scene, control: AgentOperationId) {
@@ -65,70 +53,19 @@ async function effective(s: Scene, control: AgentOperationId) {
   )
 }
 
-async function windDown(
+/** The append that ends the record cancelled under `control`, once that control took effect. */
+async function cancelledEnd(
   s: Scene,
   control: AgentOperationId,
-  decision: 'allowed' | 'blocked' = 'allowed',
-  predecessor: AgentOperationId | null = null,
-): Promise<Snapshot> {
+  authority: Authority,
+  name: string,
+) {
   await effective(s, control)
-  const load = async () => ok(await s.view.journal.load({ ...s.access, execution: s.execution }))
-  const settle = async (name: string, build: (common: Common) => Request) => {
-    const snapshot = await load()
-    const common: Common = {
-      ...s.access,
-      execution: s.execution,
-      operation: operation(name),
-      authorization: cancelAuthorization(snapshot, control),
-      expected: snapshot.revision,
-      installation: testCancellationPolicyInstallation.record,
-    }
-    return ok(await s.view.journal.commitSettlement(build(common)))
-  }
-  await settle('establish', common => ({
-    ...common,
-    kind: 'establish-cancellation',
-    predecessor,
-  }))
-  const established = await load()
-  const route = established.settlement.route
-  if (route === null) throw new Error('a route is expected')
-  const judged = await settle('judge', common => ({
-    ...common,
-    kind: 'judge-cancellation',
-    candidate: route.candidate,
-    route: route.record,
-  }))
-  expect(judged).toMatchObject({ judgment: { decision: { kind: decision } } })
-  const snapshot = await load()
-  ok(
-    await s.view.journal.prepareFinish({
-      ...s.access,
-      execution: s.execution,
-      operation: operation('prepare'),
-      authorization: cancelAuthorization(snapshot, control),
-      expected: snapshot.revision,
-      candidate: route.candidate,
-    }),
-  )
-  return load()
-}
-
-function cancelFinish(s: Scene, ready: Snapshot, name: string) {
-  if (ready.state.kind !== 'settling') throw new Error('settling expected')
-  const control =
-    ready.settlement.route?.kind === 'cancellation'
-      ? ready.settlement.route.control
-      : ready.controls.find(item => item.command.kind === 'cancel')?.operation
-  if (control === undefined) throw new Error('a cancel control is expected')
-  return {
-    ...s.access,
-    execution: s.execution,
-    operation: operation(name),
-    authorization: cancelAuthorization(ready, control),
-    expected: ready.revision,
-    intent: ready.state.intent,
-  }
+  const ends: LoopRecordEntry[] = [
+    { kind: 'cancelled', control },
+    { kind: 'finished', outcome: { kind: 'cancelled' } },
+  ]
+  return append(s, name, { append: ends, authority })
 }
 
 async function claim(s: Scene, label: string) {
@@ -194,7 +131,6 @@ async function startWithoutOpen(s: Scene) {
       source: admitted.origin,
       priority: 'ordinary' as const,
     },
-    checkpoint: s.checkpoint,
   }
 }
 
@@ -233,7 +169,8 @@ describe('the binding declares coordinated and co-checks open and submit', () =>
     const s = await scene('open-denied')
     ok(await handed(s))
     await take(s)
-    expect(ok(await end(s)).kind).toBe('ended')
+    ok(await end(s))
+    expect((await read(s)).state.kind).toBe('ended')
     for (const sequence of ['1', '2']) {
       ok(
         await s.backend.controls.interpret({
@@ -247,19 +184,19 @@ describe('the binding declares coordinated and co-checks open and submit', () =>
     await accept(s, 'input-next')
     const fresh = await startWithoutOpen(s)
     expect(
-      await s.view.journal.open(
+      await s.view.loopJournal.openLoop(
         openInput({ ...fresh, operation: operation('open-no-grant'), grant: null }),
       ),
-    ).toMatchObject({ failure: { kind: 'denied', action: 'open' } })
+    ).toMatchObject({ failure: { kind: 'denied', action: 'openLoop' } })
     expect(
-      await s.view.journal.open(
+      await s.view.loopJournal.openLoop(
         openInput({
           ...fresh,
           operation: operation('open-no-source'),
           initial: { ...fresh.initial, source: null },
         }),
       ),
-    ).toMatchObject({ failure: { kind: 'denied', action: 'open' } })
+    ).toMatchObject({ failure: { kind: 'denied', action: 'openLoop' } })
     expect(
       await s.view.journal.query({
         ...s.access,
@@ -268,9 +205,41 @@ describe('the binding declares coordinated and co-checks open and submit', () =>
       }),
     ).toMatchObject({ failure: { kind: 'denied' } })
     expect(
-      ok(await s.view.journal.open(openInput({ ...fresh, operation: operation('open-fresh') })))
-        .receipt.state,
+      ok(
+        await s.view.loopJournal.openLoop(
+          openInput({ ...fresh, operation: operation('open-fresh') }),
+        ),
+      ).receipt.state,
     ).toBe('applied')
+  })
+
+  it('openLoop without the Agent authorization is denied and writes nothing; authorized, it opens', async () => {
+    let authorized = true
+    const agent = (action: string) => action !== 'openLoop' || authorized
+    const s = await scene('open-unauthorized', undefined, { agent, session: true })
+    ok(await handed(s))
+    await take(s)
+    ok(await end(s))
+    for (const sequence of ['1', '2'])
+      ok(
+        await s.backend.controls.interpret({
+          ...s.access,
+          execution: s.execution,
+          operation: operationId(`interpret-${sequence}`),
+          sequence,
+        }),
+      )
+    await accept(s, 'input-next')
+    const fresh = await startWithoutOpen(s)
+    authorized = false
+    const root = s.view.controls.root()
+    const input = openInput({ ...fresh, operation: operation('open-unauthorized') })
+    expect(await s.view.loopJournal.openLoop(input)).toMatchObject({
+      failure: { kind: 'denied', action: 'openLoop' },
+    })
+    expect(s.view.controls.root()).toBe(root)
+    authorized = true
+    expect(ok(await s.view.loopJournal.openLoop(input)).receipt.state).toBe('applied')
   })
 
   it('submit without the intake.routed source is denied; with it the input is accepted', async () => {
@@ -316,29 +285,18 @@ describe('attach follows the source check of the attempt grant', () => {
     const work = ok(await s.backend.transactions.readWork(s.access))
     expect(work.run).toMatchObject({ kind: 'terminal', terminal: { outcome: 'cancelled' } })
     const attached = ok(await attach(s, 'wind-down', s.input.runtime.grant))
+    const advance = askedOf(nextCall(await read(s)), 'advance-after-cancel')
     expect(
-      await s.view.journal.commit({
-        ...s.access,
-        execution: s.execution,
-        operation: operation('advance-after-cancel'),
-        authority: attached.authority,
-        expected: attached.receipt.revision,
-        checkpoint: s.checkpoint,
-        state: { kind: 'advancing' },
-        events: [],
-        effects: [],
-        caller: { kind: 'none' },
-        replyAdmission: null,
-        handoff: null,
-        finish: null,
-      }),
+      await append(s, 'advance-after-cancel', { append: [advance], authority: attached.authority }),
     ).toMatchObject({ failure: { kind: 'stale-advance' } })
-    const ready = await windDown(s, sessionCancelControl(s))
-    if (ready.state.kind !== 'settling') throw new Error('settling expected')
-    const finished = ok(await s.view.journal.tryFinish(cancelFinish(s, ready, 'cancelled-end')))
-    expect(finished.kind).toBe('ended')
-    const ended = ok(await s.view.journal.load({ ...s.access, execution: s.execution }))
-    expect(ended.state).toMatchObject({ kind: 'ended', conclusion: { kind: 'cancelled' } })
+    const ended = ok(
+      await cancelledEnd(s, sessionCancelControl(s), attached.authority, 'cancelled-end'),
+    )
+    expect(ended.state).toBe('applied')
+    expect((await read(s)).state).toMatchObject({
+      kind: 'ended',
+      conclusion: { kind: 'cancelled' },
+    })
   })
 
   it('cancel wind-down: an attempt granted before the last one is denied, the last one attaches', async () => {
@@ -373,7 +331,8 @@ describe('attach follows the source check of the attempt grant', () => {
     const s = await scene('attach-ended')
     ok(await handed(s))
     await take(s)
-    expect(ok(await end(s)).kind).toBe('ended')
+    ok(await end(s))
+    expect((await read(s)).state.kind).toBe('ended')
     const root = s.view.controls.root()
     expect(await attach(s, 'late', null)).toMatchObject({ failure: { kind: 'terminal' } })
     expect(await attach(s, 'late-granted', s.input.runtime.grant)).toMatchObject({
@@ -383,106 +342,92 @@ describe('attach follows the source check of the attempt grant', () => {
   })
 })
 
-describe('tryFinish takes the Session participant into the same conditional commit', () => {
-  it('an input the Session accepted but did not hand over is reported as FinishResult.changed, not as a failure', async () => {
+describe('the end of a loop record takes the Session participant into the same conditional commit', () => {
+  it('a complete end while Session holds an input it did not hand over answers changed and writes nothing', async () => {
     const s = await scene('finish-pending-input')
     ok(await handed(s))
     await take(s)
     await accept(s, 'input-2')
-    const loaded = await prepareEnd(s)
     const root = s.view.controls.root()
-    expect(await end(s, 'end', loaded)).toEqual({
-      ok: { kind: 'changed', revision: loaded.revision },
-    })
+    expect(await end(s, 'end')).toEqual({ failure: { kind: 'changed' } })
     expect(s.view.controls.root()).toBe(root)
-    expect(
-      ok(await s.view.journal.load({ ...s.access, execution: s.execution })).state.kind,
-    ).not.toBe('ended')
+    expect((await read(s)).state.kind).not.toBe('ended')
   })
 
-  it('on the cancelled Run the judgment under a control that the run.terminal entry does not name carries the Session fact changed, is blocked, and tryFinish does not end', async () => {
+  it('on the cancelled Run a cancelled end under a control the run.terminal entry does not name answers changed and does not end', async () => {
     const s = await scene('finish-cancel-other-control')
     ok(await handed(s))
     await take(s)
     ok(await cancel(s))
-    ok(await attach(s, 'wind-down', s.input.runtime.grant))
-    const ready = await windDown(s, operation('agent-only-cancel'), 'blocked')
-    const judgment = ready.settlement.judgments.at(-1)
-    expect(judgment?.input.participants).toMatchObject({
-      kind: 'coordinated',
-      participants: [
-        {
-          owner: 'session',
-          protocol: { name: 'pa-02-terminal-participation' },
-          condition: { kind: 'changed' },
-        },
-      ],
-    })
+    const attached = ok(await attach(s, 'wind-down', s.input.runtime.grant))
+    await effective(s, operation('agent-only-cancel'))
     const root = s.view.controls.root()
-    expect(await s.view.journal.tryFinish(cancelFinish(s, ready, 'other-end'))).toMatchObject({
-      ok: { kind: 'blocked', reason: 'inputs' },
-    })
+    expect(
+      await append(s, 'other-end', {
+        append: [
+          { kind: 'cancelled', control: operation('agent-only-cancel') },
+          { kind: 'finished', outcome: { kind: 'cancelled' } },
+        ],
+        authority: attached.authority,
+      }),
+    ).toEqual({ failure: { kind: 'changed' } })
     expect(s.view.controls.root()).toBe(root)
+    expect((await read(s)).state.kind).not.toBe('ended')
   })
 
-  it('a judgment while the Run is active carries the input Session accepted and did not hand over as a blocked participant condition', async () => {
+  it('while the Run is active a cancelled end under an Agent-only control answers changed', async () => {
     const s = await scene('judge-pending-input')
     ok(await handed(s))
     await take(s)
-    const pending = await accept(s, 'input-2')
-    const ready = await windDown(s, operation('agent-only-cancel'), 'blocked')
-    const judgment = ready.settlement.judgments.at(-1)
-    expect(judgment?.input.participants).toMatchObject({
-      kind: 'coordinated',
-      participants: [
-        {
-          owner: 'session',
-          condition: { kind: 'blocked', category: 'inputs', source: pending.source },
-        },
-      ],
-    })
-    expect(judgment?.decision).toMatchObject({
-      kind: 'blocked',
-      reasons: [{ category: 'inputs', source: pending.source }],
-    })
+    await accept(s, 'input-2')
+    const root = s.view.controls.root()
+    const authority = (await read(s)).executionAttachment ?? (null as never)
+    expect(
+      await cancelledEnd(s, operation('agent-only-cancel'), authority, 'agent-only-end'),
+    ).toEqual({ failure: { kind: 'changed' } })
+    expect((await read(s)).state.kind).not.toBe('ended')
+    expect(root).toBeDefined()
   })
 
-  it('a judgment under the control the run.terminal entry names carries the Session fact ready', async () => {
+  it('a cancelled end under the control the run.terminal entry names ends the record cancelled', async () => {
     const s = await scene('judge-session-cancel')
     ok(await handed(s))
     await take(s)
     ok(await cancel(s))
-    ok(await attach(s, 'wind-down', s.input.runtime.grant))
-    const ready = await windDown(s, sessionCancelControl(s))
-    expect(ready.settlement.judgments.at(-1)?.input.participants).toMatchObject({
-      participants: [{ owner: 'session', condition: { kind: 'ready' } }],
+    const attached = ok(await attach(s, 'wind-down', s.input.runtime.grant))
+    ok(await cancelledEnd(s, sessionCancelControl(s), attached.authority, 'session-end'))
+    expect((await read(s)).state).toMatchObject({
+      kind: 'ended',
+      conclusion: { kind: 'cancelled' },
     })
   })
 
-  it('on the cancelled Run a cancel end that presents the complete candidate fixed before the cancel is denied by the Journal and writes nothing', async () => {
+  it('on the cancelled Run a complete end with the finish call asked before the cancel is refused under the cancel authority and writes nothing', async () => {
     const s = await scene('finish-cancel-complete')
     ok(await handed(s))
     await take(s)
-    const complete = await prepareEnd(s)
-    if (complete.state.kind !== 'settling') throw new Error('settling expected')
+    const finishing = await finishWrite(s, 'complete-end')
+    const [asked] = finishing.append
+    ok(await append(s, 'finish-asked', { append: [asked!] }))
     ok(await cancel(s))
+    const attached = ok(await attach(s, 'wind-down', s.input.runtime.grant))
     const control = sessionCancelControl(s)
     await effective(s, control)
-    const current = ok(await s.view.journal.load({ ...s.access, execution: s.execution }))
+    ok(
+      await append(s, 'settle-cancelled', {
+        append: [{ kind: 'cancelled', control }],
+        authority: attached.authority,
+      }),
+    )
     const root = s.view.controls.root()
-    const answered = await s.view.journal.tryFinish({
-      ...s.access,
-      execution: s.execution,
-      operation: operation('complete-end'),
-      authorization: cancelAuthorization(current, control),
-      expected: current.revision,
-      intent: complete.state.intent,
+    const answered = await append(s, 'complete-end', {
+      append: [{ kind: 'finished', outcome: { kind: 'complete' } }],
+      authority: attached.authority,
     })
-    expect(answered).toEqual({ failure: { kind: 'denied', action: 'tryFinish' } })
+    // The wind-down attachment may only end the record cancelled: a complete end is an advance.
+    expect(answered).toEqual({ failure: { kind: 'stale-advance' } })
     expect(s.view.controls.root()).toBe(root)
-    expect(
-      ok(await s.view.journal.load({ ...s.access, execution: s.execution })).state.kind,
-    ).not.toBe('ended')
+    expect((await read(s)).state.kind).not.toBe('ended')
   })
 
   it('after the run.terminal entry cancelled, the advancement end is stale-advance, the cancel route ends the execution, and the read end event is recognized; one run.terminal entry throughout', async () => {
@@ -493,28 +438,23 @@ describe('tryFinish takes the Session participant into the same conditional comm
       s.backend.controls
         .entriesOf(s.access.tenant, s.access.session)
         .filter(row => row.kind === 'run.terminal')
-    const complete = await prepareEnd(s)
-    if (complete.state.kind !== 'settling') throw new Error('settling expected')
+    const complete = await finishWrite(s, 'advance-end')
     ok(await cancel(s))
     expect(terminals()).toHaveLength(1)
     const cancelledRun = ok(await s.backend.transactions.readWork(s.access)).run
     expect(cancelledRun).toMatchObject({ kind: 'terminal', terminal: { outcome: 'cancelled' } })
     const root = s.view.controls.root()
-    expect(await end(s, 'advance-end', complete)).toEqual({ failure: { kind: 'stale-advance' } })
+    expect(await s.view.loopJournal.appendLoop(complete)).toEqual({
+      failure: { kind: 'stale-advance' },
+    })
     expect(s.view.controls.root()).toBe(root)
     expect(terminals()).toHaveLength(1)
-    const ready = await windDown(
-      s,
-      sessionCancelControl(s),
-      'allowed',
-      complete.state.intent.candidate,
-    )
-    expect(ok(await s.view.journal.tryFinish(cancelFinish(s, ready, 'cancel-end')))).toMatchObject({
+    const attached = ok(await attach(s, 'wind-down', s.input.runtime.grant))
+    ok(await cancelledEnd(s, sessionCancelControl(s), attached.authority, 'cancel-end'))
+    expect((await read(s)).state).toMatchObject({
       kind: 'ended',
+      conclusion: { kind: 'cancelled' },
     })
-    expect(
-      ok(await s.view.journal.load({ ...s.access, execution: s.execution })).state,
-    ).toMatchObject({ kind: 'ended', conclusion: { kind: 'cancelled' } })
     expect(terminals()).toHaveLength(1)
     const page = ok(
       await s.view.journal.output.read({

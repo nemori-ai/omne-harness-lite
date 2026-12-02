@@ -1,7 +1,7 @@
 // @module-tag slow
 import type { Plugin } from '@deepseek-ai/cordis'
 import { afterEach, describe, expect, it } from 'vitest'
-import { agentEvaluator, createAgentRuntime } from '@omne-harness/agent'
+import { createLoopRuntime } from '@omne-harness/agent'
 import {
   decodeAgentExecutionId,
   decodeAgentOperationId,
@@ -9,10 +9,12 @@ import {
   decodeInputId,
   type AcceptedInput,
   type AgentInstanceId,
+  type AgentLoopJournal,
   type AgentRegistrationHandle,
 } from '@omne-harness/agent-contract'
 import {
   agentInstanceProvisionKey,
+  agentLoopJournalKey,
   agentInstancesKey,
   type AgentInstanceProvisionService,
   type AgentInstancesService,
@@ -58,27 +60,24 @@ type Duties = Readonly<{
 }>
 
 function dutiesFactory(duties: Duties): AgentHostRuntimeFactory {
-  return async (dependencies, options) => {
-    const made = await createAgentRuntime(dependencies, options)
+  return async (dependencies, options, reports) => {
+    const made = createLoopRuntime(dependencies, options, reports)
     const handle = dependencies.registration
     if ('failure' in made || handle === null) return made
     const { instance } = options.binding
     duties.handles.set(instance, handle)
     return succeed({
       ...made.ok,
-      control: {
-        handOver: input => made.ok.control.handOver(input),
-        async quiesce(input) {
-          duties.quiesced.push(instance)
-          const script = duties.scripts.shift() ?? 'drained'
-          if (script === 'hang') return new Promise(() => {})
-          if (script === 'unresolved')
-            return succeed({ kind: 'unresolved', remaining: [], evidence: input.reason })
-          const withdrawn = await handle.withdraw(input)
-          if ('failure' in withdrawn)
-            return fail({ kind: 'unavailable', owner: 'test-duties', diagnostic: 'withdraw' })
-          return succeed({ kind: 'drained', remaining: [], evidence: input.reason })
-        },
+      async quiesce(input) {
+        duties.quiesced.push(instance)
+        const script = duties.scripts.shift() ?? 'drained'
+        if (script === 'hang') return new Promise(() => {})
+        if (script === 'unresolved')
+          return succeed({ kind: 'unresolved', remaining: [], evidence: input.reason })
+        const withdrawn = await handle.withdraw(input)
+        if ('failure' in withdrawn)
+          return fail({ kind: 'unavailable', owner: 'test-duties', diagnostic: 'withdraw' })
+        return succeed({ kind: 'drained', remaining: [], evidence: input.reason })
       },
     })
   }
@@ -189,13 +188,10 @@ describe('the agent-host row: ordered stop with the Agent factory of this releas
           references: [],
           attributes: [],
         },
-        evaluator: agentEvaluator,
         extensions: [],
       })
-      started.doubles.controls.journal.failNext('open', {
-        kind: 'commit-unknown',
-        outcome: 'pending',
-      })
+      const loops = started.tree.service<AgentLoopJournal<string>>(agentLoopJournalKey)!
+      loops.openLoop = async input => fail({ kind: 'commit-unknown', operation: input.operation })
       const invoked = await runtime.invoke({
         ...caller,
         execution: ok(decodeAgentExecutionId('row-stop-execution')),

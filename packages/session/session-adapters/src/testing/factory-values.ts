@@ -16,10 +16,12 @@ import { canonical } from './session-values.ts'
 
 // Values of the memory Session journal factory that read none of its state.
 
+// The caller a Journal write brings to a joint Session commit. A compaction result joins only
+// through the context transition that adopts it, never through its custody or processing.
 export function sessionCaller<P>(input: ExecutionMutation<P>, method: JournalWrite): CallerCommit {
   const caller =
-    method === 'commit' || method === 'appendLoop'
-      ? (input as Parameters<AgentJournal<P>['commit']>[0] | LoopJournalCommit<P>).caller
+    method === 'appendLoop'
+      ? (input as LoopJournalCommit<P>).caller
       : method === 'recordResult'
         ? (input as Parameters<AgentJournal<P>['recordResult']>[0]).transfer
         : { kind: 'none' as const }

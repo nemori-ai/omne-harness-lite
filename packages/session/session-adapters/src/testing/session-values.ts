@@ -24,7 +24,7 @@ import { canonical } from './canonical.ts'
 export { canonical }
 export const digestOf = (value: unknown) =>
   createHash('sha256').update(canonical(value)).digest('hex')
-export function plain(value: JsonValue): unknown {
+function plain(value: JsonValue): unknown {
   switch (value.kind) {
     case 'null':
       return null
@@ -57,7 +57,7 @@ export function decodedRow(row: HistoryEntry): {
     return { ok: { kind: row.kind, targets: value['targets'] } }
   return { ok: { kind: row.kind } }
 }
-export function messageOf(row: HistoryEntry): Message | null {
+function messageOf(row: HistoryEntry): Message | null {
   const value = rowData(row)
   if (!('message' in value)) return null
   const judged = judgeMessage(value['message'])

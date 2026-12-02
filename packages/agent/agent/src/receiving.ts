@@ -17,7 +17,7 @@ import {
 } from '@omne-harness/model-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { canonical } from './canonical.ts'
-import { AGENT_OWNER, positionExecution } from './loop/identities.ts'
+import { AGENT_OWNER, positionExecution } from './identities.ts'
 import {
   modelDeliveryMaterial,
   modelReceivedDraft,

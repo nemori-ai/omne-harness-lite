@@ -1,17 +1,13 @@
 export {
   BATCH_MAX_FACTS,
   BATCH_OVERHEAD_BYTES,
-  EVENT_OF,
-  eventKindOf,
-  FACT_KINDS,
+  unassociatedEvent,
+  voidedEvent,
   FACT_MAX_BYTES,
-  REVIVABLE_EXCLUSIONS,
   batchBytes,
   bytesOf,
   contentPath,
-  decodeBatch,
   decodeRows,
-  digestOf,
   encodeBatch,
   factKey,
   holdText,
@@ -20,29 +16,18 @@ export {
   resultsUnder,
 } from './facts.ts'
 export type {
-  Attempt,
-  AttachmentBasis,
   Batch,
   BatchEnvelope,
-  ContentType,
-  CursorMember,
-  CursorMembers,
   ExclusionReason,
   FactBody,
-  FactFailure,
-  FactKind,
   FactOf,
   FactRow,
-  HoldKind,
   HoldRef,
   NoContent,
   ParticipationKind,
-  PassageBlock,
-  PassageIndex,
   ProducerCall,
   PublishedBatch,
   Ref,
-  ResultKey,
   ResultStage,
 } from './facts.ts'
 export { advances, fold, foldAll, foldItems } from './fold.ts'
@@ -53,20 +38,13 @@ export {
   materialHeld,
   materialReleased,
   releasedMaterials,
-  sourceOpen,
-  itemChanges,
   viewItems,
   viewOfItems,
-  ITEM_FAMILIES,
   EXEC_FAMILY,
   type ItemChange,
-  type ItemFamily,
-  type ViewItem,
 } from './items.ts'
 export {
   emptyExecutionView,
-  custodiesUnder,
-  custodyKey,
   emptySessionView,
   handoffKey,
   receivedBy,
@@ -77,16 +55,11 @@ export {
 export type {
   AdmissionView,
   AttachmentView,
-  CandidateView,
   ControlView,
   EventView,
-  ExclusionEntry,
   ExecutionView,
-  FinishView,
-  CustodyView,
   HandoffView,
   InputView,
-  IntentView,
   OperationEntry,
   MaterialView,
   RequestView,
@@ -95,20 +68,8 @@ export type {
   SessionJournalView,
   Stamp,
 } from './view.ts'
-export { answer, answeredRevision, batchEvidence, receiptOf, stampOfReceipt } from './answer.ts'
+export { answer, batchEvidence, receiptOf, stampOfReceipt } from './answer.ts'
 export type { Answer, Mint } from './answer.ts'
-export {
-  batchOf,
-  blobOf,
-  blobsOf,
-  checkpointOf,
-  cursorMoved,
-  cursorOf,
-  cursorPlaced,
-  heldBy,
-  holdsMoved,
-  keyKnown,
-  movedMembers,
-} from './decide.ts'
-export { modelAttempt, voidedFacts } from './voided.ts'
-export type { BatchRefusal, Blob, BlobStore } from './decide.ts'
+export { batchOf, blobOf } from './decide.ts'
+
+export type { Blob, BlobStore } from './decide.ts'

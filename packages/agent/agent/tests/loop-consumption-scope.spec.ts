@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { decodeActionId, decodeConsumptionId } from '@omne-harness/agent-contract'
-import { mainConsumption, stepOf, toolConsumption } from '../src/loop/identities.ts'
+import { mainConsumption, stepOf, toolConsumption } from '../src/identities.ts'
 import { execution, ok } from './journal-support.ts'
 
 describe('a consumption names its execution as well as its step', () => {

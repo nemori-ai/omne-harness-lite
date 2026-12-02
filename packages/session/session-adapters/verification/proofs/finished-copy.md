@@ -12,14 +12,14 @@
 2. 保留的内存账本有界：没有使用者的静止 Book 若还温热，就是 R。理由：Book 只在自己的使用者结清时变成“静止且无使用者”，那时它成为 R；R 被替换时，无使用者的旧 R 回冷态，有使用者的旧 R 在其使用者结清时重新成为 R。所以无使用者的静止温热 Book 至多一个，其余温热 Book 都有在途的任务或观察。H 非空时不清副本，不因查询暂不可用而忘记未知或排除写入。活动 execution 存在时也不清副本。临时错误不被当成终结事实。
 3. H 为空且全部加载执行已终结时，V、C、p 与 D 都只是耐久事实的派生物：没有只存在于内存的写入。回到冷态不丢原事实。下次操作先读当前持久根、核资格，因 p=null 走冷启动：读未终结的执行及其事实，被点名的已终结执行按需整读。这条路径与进程重启后的路径是同一条，认回索引与 adopted request 来源由它从耐久事实取得。外部提交在两次调用之间到达时，仍由该根检查发现。冷启动的读取量只与未终结的执行有关，所以回到冷态不使后续操作的代价随会话历史增长。
 4. Q 的成功分支和失败分支都返回 void，故排队尾不持有本次答复。调用者仍通过 run 取得原值或原拒绝。此变换不吞调用者的异常，也不把失败改成业务成功。
-5. P 对终态观察项必须完整。原终结事实与 checkpoint 的 after_terminal passages 确定每项身份、顺序、实现和 terminal。observation.recorded 只把对应项的 observed 从 null 变成原依据。按 passage 查表后依原顺序投影，与写者在 tryFinish 和 recordTerminalObservation 的更新相同。未登记项不能由“没有记录”推成“没有责任”。
+5. P 对终态观察项必须完整。结束那一次追加的执行记录写下 `after_terminal` 的经过，确定每一项的身份、顺序与实现。之后追加的成员结论与经过结果只补上对应那一项的结论。投影按执行记录的折叠依原顺序给出，与写者追加时的更新相同。还没有结论的项不能由「没有记录」推成「没有责任」。
 
 ## 守护及声明边界
 
-[session-log-journal-finish.spec.ts](../../tests/session-log-journal-finish.spec.ts) 经生产 Journal 和真实 SQLite 材料的测试存储验证公开结果：终态快照的每个对象在调用者不再持有时可回收（含折叠事实与已解码的块）；原终局与原 operation 可认回；冷读保留两个观察项的顺序；登记其中一项后冷读、认回仍一致。
+[session-log-journal-finish.spec.ts](../../tests/session-log-journal-finish.spec.ts) 经生产 Journal 和真实 SQLite 材料的测试存储验证公开结果：终态快照的每个对象在调用者不再持有时可回收（含折叠事实与已解码的块）；原终局与原 operation 可认回；冷读保留终态的经过；追加它的结论之后冷读、认回仍一致。
 
-[session-log-journal-replay.spec.ts](../../tests/session-log-journal-replay.spec.ts)、[session-log-journal-custody.spec.ts](../../tests/session-log-journal-custody.spec.ts) 与 [session-log-journal.spec.ts](../../tests/session-log-journal.spec.ts) 继续守住保留/重建回放、保管、未知答复、两实例竞争和共同提交。
+[session-log-journal.spec.ts](../../tests/session-log-journal.spec.ts) 继续守住未知答复、两实例竞争和共同提交。
 
 这是局部归纳论证，不是机器穷举整个实现。它不保证 GC 的执行时刻。公开内存反例使用同进程 GC。
 
-内存边界：已静止会话的 Book 只留排队身份。未终结执行的 V 只持有开放项，C 是 V 的投影，开放项一关闭，下一次调用就从 V 重建 C；两者随开放工作变化，不随该执行的历史增长。收尾中与已结束的执行另持全视图，它随 Run 数增长，不随步数增长。`readExecutionRecords` 按原键读存储里的项，不再折叠。真实发行上的组合读数见历史成本对照（`apps/harness-server/tests/history-cost/control.ts`）：强制回收后的活堆按调用记录。
+内存边界：已静止会话的 Book 只留排队身份。未终结执行的 V 只持有开放项，C 是 V 的投影，开放项一关闭，下一次调用就从 V 重建 C；两者随开放工作变化，不随该执行的历史增长。收尾中与已结束的执行另持全视图，它随 Run 数增长，不随步数增长。`readExecutionRecords` 按原键读存储里的项，不再折叠。真实发行上的组合读数由性能套件 `multi-round`（全档 200 轮另守服务端的常驻内存）与 `tool-result` 量，规则见 [benchmarks/SPEC.md](../../../../../benchmarks/SPEC.md)。

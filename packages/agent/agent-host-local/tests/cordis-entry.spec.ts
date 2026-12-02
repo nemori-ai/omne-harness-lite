@@ -31,6 +31,7 @@ it('exports the agent-host plugin with its static inject list', async () => {
     'agentLoopSelection',
     'agentLoopDefinitions',
     'agentLoopPrograms',
+    'agentRunCancels',
     'agentHostPrincipal',
   ])
 })

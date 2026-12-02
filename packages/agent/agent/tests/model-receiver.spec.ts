@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import {
   createAgentModelReceiver as assembleReceiver,
   createModelReceiverState,
-  agentEvaluator,
   type ModelReceiverDependencies,
   type ModelReceiverState,
   readModelDeliveryMaterial,
@@ -20,23 +19,21 @@ import {
 import { decodeAgentExecutionId } from '@omne-harness/agent-contract'
 import { canonical } from '../src/canonical.ts'
 import { modelDeliveryMaterial, modelReceivedDraft } from '../src/receiving-material.ts'
-import { createExecutionCoordinator } from '../src/loop/coordinator.ts'
 import {
   acceptedInput,
-  checkpoint,
   consumption,
   evidence,
   execution,
   instance,
   ok,
-  openInput,
   operation,
   otherTenant,
+  seedInput,
   tenantB,
-  loadWithEntries,
+  viewWithEntries,
 } from './journal-support.ts'
-import { alice, loopAssembly } from './loop-support.ts'
-import { options } from './factory-support.ts'
+import { alice } from './loop-support.ts'
+import { settledModelResult } from './model-call-support.ts'
 
 function createAgentModelReceiver<P>(
   dependencies: ModelReceiverDependencies<P>,
@@ -46,40 +43,8 @@ function createAgentModelReceiver<P>(
 }
 
 async function setup() {
-  const assembly = await loopAssembly([execution()])
-  assembly.controls.access.check.always(input =>
-    input.operation === 'receive-result'
-      ? { kind: 'denied' }
-      : { kind: 'allowed', evidence: evidence('access') },
-  )
-  const coordinator = createExecutionCoordinator({
-    ports: assembly.dependencies,
-    binding: options().binding,
-    compactionProvider: options().configuration.compactionProvider,
-    evaluator: agentEvaluator,
-    access: alice,
-    execution: execution(),
-    operation: operation('invoke-receiver'),
-    initial: [acceptedInput('input-receiver')],
-    grant: null,
-    idle() {},
-  })
-  const authority = ok(await coordinator.accept())
-  assembly.release.open()
-  ok(await coordinator.runExecution())
-  const snapshot = await loadWithEntries(assembly.dependencies, {
-    ...alice,
-    execution: execution(),
-  })
-  const pending = snapshot.checkpoint.calls[0]
-  if (!pending || pending.kind !== 'model') throw new Error('model pending expected')
-  const pusher = assembly.controls.pusher
-  if (!pusher) throw new Error('public pusher required')
-  const { resolveModelInvocationRef } = await import('@omne-harness/model-contract')
-  const reference = ok(resolveModelInvocationRef(pending.reference, alice.tenant))
-  const pushed = await pusher.settled({ tenant: alice.tenant, call: reference.call })
-  if (pushed.delivery === null) throw new Error('frozen envelope required')
-  assembly.controls.access.check.always(() => ({ kind: 'allowed', evidence: evidence('access') }))
+  const { assembly, waiting, delivery } = await settledModelResult()
+  const { pending, authority } = waiting
   const dependencies: ModelReceiverDependencies<string> = {
     provider: assembly.controls.journal.provider,
     access: assembly.controls.access.port,
@@ -89,15 +54,13 @@ async function setup() {
   }
   const state = createModelReceiverState<string>()
   const receiver = createAgentModelReceiver(dependencies, state)
-  const delivery = pushed.delivery
   const push = () =>
     receiver.push({ access: alice, delivery, signal: new AbortController().signal })
   return {
     assembly,
-    coordinator,
     authority,
     pending,
-    delivery: pushed.delivery,
+    delivery,
     dependencies,
     state,
     receiver,
@@ -192,7 +155,7 @@ describe('host Model receiver', () => {
   it('jointly saves complete material and recalls it after detach and reassembly', async () => {
     const s = await setup()
     const saved = ok(await s.push())
-    const snapshot = await loadWithEntries(s.assembly.dependencies, {
+    const snapshot = await viewWithEntries(s.assembly.controls.journal, {
       ...alice,
       execution: execution(),
     })
@@ -228,7 +191,7 @@ describe('host Model receiver', () => {
       const s = await setup()
       s.assembly.controls.journal.failNext('received', { kind: 'commit-unknown', outcome })
       expect(await s.push()).toEqual({ failure: { kind: 'outcome-unknown' } })
-      const before = await loadWithEntries(s.dependencies.provider, {
+      const before = await viewWithEntries(s.assembly.controls.journal, {
         ...alice,
         execution: execution(),
       })
@@ -244,7 +207,7 @@ describe('host Model receiver', () => {
       if (outcome === 'dropped')
         expect(replay).toEqual({ failure: { kind: 'unavailable', dependency: 'responsibility' } })
       else expect(replay).toHaveProperty('ok')
-      const after = await loadWithEntries(s.dependencies.provider, {
+      const after = await viewWithEntries(s.assembly.controls.journal, {
         ...alice,
         execution: execution(),
       })
@@ -391,7 +354,7 @@ describe('reception capacity', () => {
     expect(await s.receiver.push({ ...input, delivery: complete })).toHaveProperty('ok')
     await drainTasks(s.state)
     expect(
-      (await loadWithEntries(s.dependencies.provider, { ...alice, execution: execution() }))
+      (await viewWithEntries(s.assembly.controls.journal, { ...alice, execution: execution() }))
         .entries,
     ).toHaveLength(1)
   })
@@ -420,7 +383,7 @@ describe('reception capacity', () => {
         }),
       ).toEqual({ failure: { kind: 'backpressured', resource } })
       expect(
-        (await loadWithEntries(s.dependencies.provider, { ...alice, execution: execution() }))
+        (await viewWithEntries(s.assembly.controls.journal, { ...alice, execution: execution() }))
           .entries,
       ).toEqual([])
     },
@@ -443,7 +406,7 @@ describe('reception capacity', () => {
     expect(await push()).toEqual(saved)
     expect(s.state.receptions.size).toBe(0)
     expect(
-      (await loadWithEntries(s.dependencies.provider, { ...alice, execution: execution() }))
+      (await viewWithEntries(s.assembly.controls.journal, { ...alice, execution: execution() }))
         .entries,
     ).toHaveLength(1)
   })
@@ -484,7 +447,7 @@ describe('reception capacity', () => {
       await receiver.push({ access: alice, delivery, signal: new AbortController().signal }),
     ).toEqual({ failure: { kind: 'backpressured', resource: 'attachments' } })
     expect(
-      (await loadWithEntries(s.dependencies.provider, { ...alice, execution: execution() }))
+      (await viewWithEntries(s.assembly.controls.journal, { ...alice, execution: execution() }))
         .entries,
     ).toEqual([])
   })
@@ -630,7 +593,7 @@ describe('reception capacity', () => {
       }),
     ).toHaveProperty('ok')
     expect(
-      (await loadWithEntries(s.dependencies.provider, { ...alice, execution: execution() }))
+      (await viewWithEntries(s.assembly.controls.journal, { ...alice, execution: execution() }))
         .entries,
     ).toHaveLength(1)
   })
@@ -730,7 +693,7 @@ describe('receiver failure boundaries', () => {
     expect(
       ok(await s.receiver.push({ access: alice, delivery: s.delivery, signal: controller.signal })),
     ).toEqual(saved)
-    const snapshot = await loadWithEntries(s.dependencies.provider, {
+    const snapshot = await viewWithEntries(s.assembly.controls.journal, {
       ...alice,
       execution: execution(),
     })
@@ -794,7 +757,8 @@ it('refuses a non-original admission, result relation, tenant, and authoritative
     failure: { kind: 'invalid', field: 'key.reference', reason: 'not-accepted' },
   })
   expect(
-    (await loadWithEntries(s.dependencies.provider, { ...alice, execution: execution() })).entries,
+    (await viewWithEntries(s.assembly.controls.journal, { ...alice, execution: execution() }))
+      .entries,
   ).toEqual([])
 })
 
@@ -823,18 +787,16 @@ it.each(['same', 'different'] as const)(
       [alice, execution('later-execution'), later],
       [foreign, execution(), { ...later, reference: foreignReference }],
     ] as const)
-      ok(
-        await s.dependencies.provider.journal.open(
-          openInput({
-            ...who,
-            execution: id,
-            operation: operation(`open-${id}`),
-            instance: instance(),
-            grant: null,
-            initial: [acceptedInput(`input-${id}`)],
-            checkpoint: { ...checkpoint('M6'), calls: [pending] },
-          }),
-        ),
+      s.assembly.controls.journal.seed(
+        seedInput({
+          ...who,
+          execution: id,
+          operation: operation(`open-${id}`),
+          instance: instance(),
+          grant: null,
+          initial: [acceptedInput(`input-${id}`)],
+          calls: [pending],
+        }),
       )
     const target = ok(
       await s.dependencies.targets.resolve({
@@ -867,7 +829,7 @@ it.each(['same', 'different'] as const)(
     ).toEqual({ failure: { kind: 'invalid', field: 'consumer', reason: 'not-original' } })
     ok(await s.push())
     expect(
-      (await loadWithEntries(s.dependencies.provider, { ...alice, execution: execution() }))
+      (await viewWithEntries(s.assembly.controls.journal, { ...alice, execution: execution() }))
         .entries,
     ).toHaveLength(1)
     for (const [who, id] of [
@@ -875,7 +837,7 @@ it.each(['same', 'different'] as const)(
       [foreign, execution()],
     ] as const)
       expect(
-        (await loadWithEntries(s.dependencies.provider, { ...who, execution: id })).entries,
+        (await viewWithEntries(s.assembly.controls.journal, { ...who, execution: id })).entries,
       ).toEqual([])
   },
 )
@@ -1098,18 +1060,16 @@ it.each(['retry', 'recover'] as const)(
         ),
         position: { ...s.pending.position, work: suffix },
       }
-      ok(
-        await s.dependencies.provider.journal.open(
-          openInput({
-            ...access,
-            execution: id,
-            operation: operation(`open-${suffix}`),
-            instance: instance(suffix),
-            grant: null,
-            initial: [acceptedInput(suffix)],
-            checkpoint: { ...checkpoint(), calls: [pending] },
-          }),
-        ),
+      s.assembly.controls.journal.seed(
+        seedInput({
+          ...access,
+          execution: id,
+          operation: operation(`open-${suffix}`),
+          instance: instance(suffix),
+          grant: null,
+          initial: [acceptedInput(suffix)],
+          calls: [pending],
+        }),
       )
       expect(ok(await s.receiver[method]({ access, execution: id, signal: signal() }))).toEqual({
         pending: 0,
@@ -1361,7 +1321,7 @@ it('freezes the original binding workset before authorization and excludes a con
     signal: signal(),
   })
   await entered.promise
-  const attached = ok(
+  ok(
     await s.dependencies.provider.journal.attach({
       ...alice,
       execution: execution(),
@@ -1372,27 +1332,7 @@ it('freezes the original binding workset before authorization and excludes a con
       recovery: evidence('later-recovery'),
     }),
   )
-  const snapshot = await loadWithEntries(s.dependencies.provider, {
-    ...alice,
-    execution: execution(),
-  })
-  ok(
-    await s.dependencies.provider.journal.commit({
-      ...alice,
-      execution: execution(),
-      operation: operation('later-binding'),
-      authority: attached.authority,
-      expected: snapshot.revision,
-      checkpoint: { ...snapshot.checkpoint, calls: [laterPending] },
-      state: { kind: 'advancing' },
-      finish: null,
-      handoff: null,
-      events: [],
-      effects: [],
-      caller: { kind: 'none' },
-      replyAdmission: null,
-    }),
-  )
+  expect(s.assembly.controls.journal.issue(execution(), [laterPending], alice.tenant)).toBe(true)
   const prior = withAccount(s.delivery)
   if (prior.kind !== 'result' || !prior.accounts[0]?.account) throw new Error('account required')
   const delivery: ModelDelivery = {

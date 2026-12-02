@@ -3,7 +3,8 @@ import { deriveSessionOperation } from '@omne-harness/session-contract'
 import { evidence, instance, ok, operation, operationId, scene } from './fixtures/common-journal.ts'
 import { memoryOtherAccess } from '@omne-harness/session-contract/testing'
 import { resultCall } from './fixtures/result-call.ts'
-import { accept, end, start, take } from './fixtures/progression.ts'
+import { handOver, issue } from './fixtures/loop-writes.ts'
+import { accept, end, resultsOf, start, take } from './fixtures/progression.ts'
 import { toolCall } from './fixtures/tool-call.ts'
 
 type ResultScene = Awaited<ReturnType<typeof resultCall>>
@@ -39,7 +40,7 @@ function sessionOperation(s: ResultScene, request: ResultRequest) {
 async function observed(s: ResultScene, request: ResultRequest) {
   return {
     root: s.view.controls.root(),
-    agent: ok(await s.view.journal.load(request)),
+    agent: { record: ok(await s.view.loopJournal.loadLoop(request)), results: resultsOf(s) },
     work: ok(await s.backend.transactions.readWork(s.access)),
     rows: s.backend.controls.entriesOf(s.access.tenant, s.access.session),
     agentAnswer: await s.view.journal.query(request),
@@ -66,7 +67,8 @@ async function lifecycle(
   const original = ok(await s.backend.transactions.readWork(s.access))
   if (original.run.kind !== 'active') throw new Error('original active Run required')
   if (state !== 'active') {
-    expect(ok(await end(s))).toMatchObject({ kind: 'ended' })
+    ok(await handOver(s, 'original-background', s.tool.pending))
+    ok(await end(s))
     ok(
       await s.backend.controls.interpret({
         ...s.access,
@@ -220,34 +222,15 @@ for (const kind of ['custody', 'processed'] as const)
     if (after.run.kind !== 'active') throw new Error('active Run required')
     expect(after.run.advance?.attempt).not.toBe(before.run.advance?.attempt)
     expect(after.consumptions[0]?.binding.initiatingAttempt).toBe(before.run.advance?.attempt)
-    expect(ok(await s.view.journal.load(request)).results[1]?.result).toEqual(request.result)
+    expect(resultsOf(s)[1]?.result).toEqual(request.result)
     expect(after.consumptions[0]?.results).toHaveLength(2)
   })
 
 it('custody does not interpret an unrelated waiting event or advance its readThrough', async () => {
   const s = await lifecycle('custody-independent-interpretation', 'active'),
     other = toolCall(s.access.tenant, 'unrelated'),
-    loaded = ok(await s.view.journal.load(s.request)),
     waits = [{ kind: 'producer' as const, pending: other.pending }]
-  ok(
-    await s.view.journal.commit({
-      ...s.access,
-      execution: s.execution,
-      operation: operation('unrelated-wait'),
-      authority: s.opened.authority,
-      expected: loaded.revision,
-      checkpoint: { ...loaded.checkpoint, calls: [other.pending] },
-      state: { kind: 'waiting', waits },
-      events: [{ kind: 'waiting', waits }],
-      effects: [
-        { action: other.pending.action, pending: other.pending, authority: s.opened.authority },
-      ],
-      caller: { kind: 'none' },
-      replyAdmission: null,
-      handoff: null,
-      finish: null,
-    }),
-  )
+  await issue(s, 'unrelated-wait', [other.pending], { events: [{ kind: 'waiting', waits }] })
   const request = lateRequest(s, 'custody'),
     before = await observed(s, request),
     metrics = s.backend.controls.frontierMetrics()
@@ -322,7 +305,7 @@ for (const kind of ['custody', 'processed'] as const)
       expect(s.view.controls.root()).toBe(before.root)
       expect(s.backend.controls.entriesOf(s.access.tenant, s.access.session)).toEqual(before.rows)
       if (boundary === 'gap') {
-        expect(await s.view.journal.load(request)).toMatchObject({
+        expect(await s.view.loopJournal.loadLoop(request)).toMatchObject({
           failure: { kind: 'unavailable', diagnostic: 'confirmed result history gap' },
         })
         expect(await s.view.journal.query(request)).toEqual(before.agentAnswer)
@@ -336,7 +319,8 @@ for (const kind of ['custody', 'processed'] as const)
       pause = s.view.controls.pauseWrite(request, 'recordResult'),
       writing = s.view.journal.recordResult(request)
     await pause.reached
-    expect(ok(await end(s))).toMatchObject({ kind: 'ended' })
+    ok(await handOver(s, 'concurrent-background', s.tool.pending))
+    ok(await end(s))
     ok(
       await s.backend.controls.interpret({
         ...s.access,
@@ -349,7 +333,7 @@ for (const kind of ['custody', 'processed'] as const)
     const successor = ok(await start(s, 'successor')),
       before = await observed(s, request),
       successorBefore = ok(
-        await successor.view.journal.load({ ...s.access, execution: successor.execution }),
+        await successor.view.loopJournal.loadLoop({ ...s.access, execution: successor.execution }),
       )
     pause.release()
     const response = await writing
@@ -365,7 +349,9 @@ for (const kind of ['custody', 'processed'] as const)
       expect(after.agent.results[1]?.result).toEqual(request.result)
     }
     expect(
-      ok(await successor.view.journal.load({ ...s.access, execution: successor.execution })),
+      ok(
+        await successor.view.loopJournal.loadLoop({ ...s.access, execution: successor.execution }),
+      ),
     ).toEqual(successorBefore)
   })
 
@@ -387,13 +373,13 @@ it('does not replace missing original Pending material with the current executio
       },
     },
     root = s.view.controls.root(),
-    agent = ok(await s.view.journal.load(request)),
+    agent = ok(await s.view.loopJournal.loadLoop(request)),
     work = ok(await s.backend.transactions.readWork(s.access))
   expect(await s.view.journal.recordResult(request)).toMatchObject({
     failure: { kind: 'unavailable', diagnostic: 'result original pending and invocation' },
   })
   expect(s.view.controls.root()).toBe(root)
-  expect(ok(await s.view.journal.load(request))).toEqual(agent)
+  expect(ok(await s.view.loopJournal.loadLoop(request))).toEqual(agent)
   expect(ok(await s.backend.transactions.readWork(s.access))).toEqual(work)
   expect(await s.view.journal.query(request)).toEqual({ ok: { kind: 'unknown' } })
 })

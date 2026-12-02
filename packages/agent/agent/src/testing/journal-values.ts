@@ -2,9 +2,11 @@ import {
   decodeExecutionAttachmentId,
   decodeExecutionRevision,
   decodeInputBatchId,
+  type AgentOperationId,
   type DurableEvidence,
   type ExecutionAttachmentId,
   type ExecutionRevision,
+  type Failure,
   type InputBatchId,
 } from '@omne-harness/agent-contract'
 import type { Outcome } from '@omne-harness/operation-result'
@@ -12,18 +14,29 @@ import { canonical } from '../canonical.ts'
 
 export const JOURNAL_OWNER = 'memory-agent-journal'
 
+export const conflict = (operation: AgentOperationId): Extract<Failure, { kind: 'conflict' }> => ({
+  kind: 'conflict',
+  operation,
+})
+export const invalid = (field: string, reason: string): Failure => ({
+  kind: 'invalid',
+  field,
+  reason,
+})
+
+export function copy<T>(value: T): T {
+  return structuredClone(value)
+}
+
+export function sameValue(left: unknown, right: unknown): boolean {
+  return canonical(left) === canonical(right)
+}
+
 export function semanticKey(method: string, input: object): string {
   const rest = Object.fromEntries(
     Object.entries(input).filter(([key]) => key !== 'principal' && key !== 'tenant'),
   )
   return `${method}:${canonical(rest)}`
-}
-
-export function openKey(input: Readonly<{ runtime: object }>): string {
-  const runtime = Object.fromEntries(
-    Object.entries(input.runtime).filter(([key]) => key !== 'instance'),
-  )
-  return semanticKey('open', { ...input, runtime })
 }
 
 function minted<T>(decoded: Outcome<T, unknown>, text: string): T {

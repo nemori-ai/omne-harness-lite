@@ -289,7 +289,7 @@ describe('what a step of the recovery leaves when it fails', () => {
   it('a resume that the Agent refuses because the execution cannot go on closes the Run as failed, with the refusal as its cause', async () => {
     const { h, run } = await acceptedRun()
     const agent = handedOver(h)
-    const reason = 'halted 3 times at step-2, last at F3 on invalid'
+    const reason = 'halted 3 times at step-2 on invalid'
     agent.resume.mockImplementation(async () => ({
       failure: { kind: 'refused', failure: 'invalid', field: 'execution', reason },
     }))

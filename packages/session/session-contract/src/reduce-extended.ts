@@ -14,7 +14,13 @@ import {
   invalidAt,
   missingAt,
 } from './session-validation.ts'
-import { associated, registerCall, registeredWaiting } from './call-state.ts'
+import {
+  associated,
+  registerCall,
+  registeredWaiting,
+  unassociateCall,
+  voidCall,
+} from './call-state.ts'
 import {
   applyBackgroundSettled,
   applyBackgroundStop,
@@ -413,6 +419,10 @@ export function applyExtended(
     case 'call.execution-fact':
     case 'account.linked':
       return applyProducerFact(draft, entry)
+    case 'call.voided':
+      return voidCall(draft, entry.consumption, entry.basis)
+    case 'call.unassociated':
+      return unassociateCall(draft, entry.consumption)
     case 'call.backgrounded':
       return applyBackgrounded(draft, entry)
     case 'call.background-settled':

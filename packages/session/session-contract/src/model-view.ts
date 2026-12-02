@@ -218,6 +218,9 @@ export function compactionReads(
           item =>
             item.id === value.consumption &&
             item.results.every(result => result.completion === null),
+        ) &&
+        !(snapshot.callRegistrations ?? []).some(
+          item => item.consumption === value.consumption && item.voided !== undefined,
         ))
     const ref = parseRecordEntryRef(entry.id)
     return relevant && ref !== null ? [ref] : []

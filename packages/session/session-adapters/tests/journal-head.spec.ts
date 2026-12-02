@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import type { AgentCheckpoint, AgentJournal, Material } from '@omne-harness/agent-contract'
+import type { Material } from '@omne-harness/agent-contract'
 import type { ContentBlock } from '@omne-harness/content-block'
-import { ok, operation } from './fixtures/common-journal.ts'
+import { ok } from './fixtures/common-journal.ts'
+import { askedOf, commitOf, nextCall, read } from './fixtures/loop-writes.ts'
 import { unpackText } from '@omne-harness/sql-contract/worker'
 import { sqlScene, type SqlScene } from './fixtures/sql-scene.ts'
 
@@ -15,32 +16,10 @@ function factsMaterial(name: string): Material<ContentBlock> {
   }
 }
 
-type Journal = AgentJournal<string>
-type Authority = Parameters<Journal['commit']>[0]['authority']
-
-async function commit(
-  s: SqlScene,
-  journal: Journal,
-  authority: Authority,
-  name: string,
-  change: (checkpoint: AgentCheckpoint) => AgentCheckpoint,
-) {
-  const loaded = ok(await journal.load({ ...s.access, execution: s.execution }))
-  return journal.commit({
-    ...s.access,
-    execution: s.execution,
-    operation: operation(name),
-    authority,
-    expected: loaded.revision,
-    checkpoint: change(loaded.checkpoint),
-    state: { kind: 'advancing' },
-    events: [],
-    effects: [],
-    caller: { kind: 'none' },
-    replyAdmission: null,
-    handoff: null,
-    finish: null,
-  })
+/** An append whose one entry asks a call: the record's own facts, under the core envelope. */
+async function commit(s: SqlScene, name: string) {
+  const append = [askedOf(nextCall(await read(s)), name)]
+  return s.view.loopJournal.appendLoop(await commitOf(s, name, { append }))
 }
 
 function lastFamilyKinds(s: SqlScene): string[] {
@@ -64,11 +43,10 @@ function lastEnvelopeDigest(s: SqlScene): string {
 describe('the head of the provider and the log of the core across a material preserve', () => {
   it('the commit after a preserve still stores the facts of the core, with the core envelope', async () => {
     const s = await sqlScene('head-preserve')
-    const journal = s.view.journal
-    const authority = ok(await journal.open(s.openInput)).authority
-    ok(await commit(s, journal, authority, 'before', c => ({ ...c, position: 'E2' })))
-    expect(lastFamilyKinds(s)).toEqual(['cursor.moved'])
-    expect(lastEnvelopeDigest(s)).toMatch(/^commit:/)
+    ok(await s.view.loopJournal.openLoop(s.openInput))
+    ok(await commit(s, 'before'))
+    expect(lastFamilyKinds(s)).toEqual(['loop.entry'])
+    expect(lastEnvelopeDigest(s)).toMatch(/^appendLoop:/)
 
     ok(
       await s.view.materials.preserve({
@@ -81,8 +59,8 @@ describe('the head of the provider and the log of the core across a material pre
     )
     expect(lastFamilyKinds(s)).toEqual(['material.preserved'])
 
-    ok(await commit(s, journal, authority, 'after', c => ({ ...c, position: 'E3' })))
-    expect(lastFamilyKinds(s)).toEqual(['cursor.moved'])
-    expect(lastEnvelopeDigest(s)).toMatch(/^commit:/)
+    ok(await commit(s, 'after'))
+    expect(lastFamilyKinds(s)).toEqual(['loop.entry'])
+    expect(lastEnvelopeDigest(s)).toMatch(/^appendLoop:/)
   })
 })

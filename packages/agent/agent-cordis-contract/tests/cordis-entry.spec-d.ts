@@ -4,7 +4,6 @@ import type {
   NestedActionAdmission,
   AgentExecutionId,
   AgentClock,
-  AgentJournal,
   AgentJournalEntries,
   AgentReceivedCommits,
   AgentReceivedRecords,
@@ -101,18 +100,6 @@ it('types the two result receiver faces of the Journal provider with their ports
   expectTypeOf(ctx.agentToolReceptionTargets).toEqualTypeOf<ToolReceptionTargetsService<unknown>>()
   expectTypeOf<ToolReceptionTargetsService<string>['resolve']>().toEqualTypeOf<
     ToolReceptionTargets<string>['resolve']
-  >()
-})
-
-it('declares the three finishing operations of the Journal port as abstract members', () => {
-  expectTypeOf<AgentJournalService<string>['prepareFinish']>().toEqualTypeOf<
-    AgentJournal<string>['prepareFinish']
-  >()
-  expectTypeOf<AgentJournalService<string>['tryFinish']>().toEqualTypeOf<
-    AgentJournal<string>['tryFinish']
-  >()
-  expectTypeOf<AgentJournalService<string>['commitSettlement']>().toEqualTypeOf<
-    AgentJournal<string>['commitSettlement']
   >()
 })
 

@@ -1,21 +1,19 @@
-import { pendingCalls } from './pending.ts'
+import { newAssociation, pendingCalls, referenceOf } from './pending.ts'
 export { pendingCalls } from './pending.ts'
 import { corrupt, unavailable } from './history-failure.ts'
 import { itemText, peekClosed } from './closed-items.ts'
 import { ASSOCIATION_FAMILY, ORIGIN_FAMILY } from './closed-rows.ts'
 export { HistoryFailure, corrupt, unavailable } from './history-failure.ts'
 import { normalizeControl } from './control.ts'
-import { captureHuman, humanWaiting } from './human.ts'
+import { captureLoopHuman, humanWaiting } from './human.ts'
 import type {
   AgentEvent,
   Authority,
   CommandReceipt,
-  FailureCandidate,
   PendingCall,
   ProducedResult as AgentResult,
 } from '@omne-harness/agent-contract'
-import { intentOf } from './journal-finishing.ts'
-import { loopFailureOf } from './journal-loop.ts'
+import { loopRunFailureOf } from './journal-loop.ts'
 import { resolveModelInvocationRef } from '@omne-harness/model-contract'
 import { resolveToolInvocationRef } from '@omne-harness/tool-contract'
 import { uninterpretedCalls } from '@omne-harness/session-contract'
@@ -32,7 +30,6 @@ import type {
   CallBinding,
   ProducedResult,
   RunEnd,
-  RunFailure,
   WorkSnapshot,
   DurableEvidence,
   SessionBatchRecord,
@@ -80,7 +77,7 @@ export function authorityAttempt(
   if (attachment === undefined) unavailable('original Authority to grant relationship')
   return grantAttempt(root, execution, attachment.grant)
 }
-export function originalPending(
+function originalPending(
   root: CommonRoot,
   execution: MemoryExecution,
   pending: PendingCall,
@@ -112,13 +109,7 @@ export function originalPending(
     (pending.kind !== 'model' || initial.reference !== pending.reference)
   )
     corrupt('Model invocation changed')
-  if (
-    initial.kind === 'tool' &&
-    initial.association === 'associated' &&
-    (pending.kind !== 'tool' ||
-      pending.association !== 'associated' ||
-      initial.reference !== pending.reference)
-  )
+  if (initial.kind === 'tool' && initial.association === 'associated' && pending.kind !== 'tool')
     corrupt('Tool invocation changed')
   authorityAttempt(root, execution.id, effect.authority)
   return { pending, authority: effect.authority }
@@ -221,14 +212,15 @@ function callConsequences(
       consumption,
       registration: registration(root, execution, origin.pending),
     })
-  if (origin.association?.sequence === event.sequence) {
-    const associated = registration(root, execution, origin.association.pending)
+  const association = associationOf(root, execution, pending)
+  if (association?.sequence === event.sequence) {
+    const associated = registration(root, execution, association.pending)
     if (associated.kind !== 'associated') corrupt('original association')
     result.push({
       kind: 'call-association',
       consumption,
       binding: associated.binding,
-      source: origin.association.source,
+      source: association.source,
     })
   }
   return result
@@ -249,62 +241,11 @@ function takenConsequences(
   ]
 }
 
-type Candidate<K extends FailureCandidate['kind']> = Extract<FailureCandidate, { kind: K }>
-
-const nodeFailureOf = (failure: Candidate<'node-failed'>): RunFailure => ({
-  kind: failure.kind,
-  node: failure.node,
-  category: failure.category,
-  failureKind: failure.failureKind,
-  ...(failure.diagnostic === undefined ? {} : { diagnostic: failure.diagnostic }),
-})
-
-const noReplyOf = ({ kind, fault }: Candidate<'no-reply'>): RunFailure => ({
-  kind,
-  cause: fault?.cause ?? null,
-  upstreamStatus: fault?.upstreamStatus ?? null,
-  diagnostic: fault?.diagnostic ?? null,
-  ...(fault?.throttled === true ? { throttled: true as const } : {}),
-})
-
-function runFailureOf(failure: FailureCandidate): RunFailure {
-  switch (failure.kind) {
-    case 'node-failed':
-      return nodeFailureOf(failure)
-    case 'model-refused':
-      return { kind: failure.kind, failure: failure.failure.kind }
-    case 'no-reply':
-      return noReplyOf(failure)
-    case 'cannot-fit':
-      return { kind: failure.kind, reason: failure.reason }
-    case 'request-rejected':
-    case 'compaction-invalid':
-    case 'compaction-failed':
-    case 'message-rejected':
-    case 'extension-stop':
-    case 'guard':
-      return { kind: failure.kind }
-    default: {
-      const exhaustive: never = failure
-      return exhaustive
-    }
-  }
-}
-
 function runEndOf(execution: MemoryExecution): RunEnd | null {
-  if (execution.loop !== null) {
-    if (execution.state.kind !== 'ended') return null
-    const failure = loopFailureOf(execution.loop, execution.state.disposition)
-    return {
-      conclusion: execution.state.conclusion.kind,
-      failure: failure === null ? null : runFailureOf(failure),
-    }
-  }
-  const intent = intentOf(execution.finishing)
-  if (intent === undefined) return null
+  if (execution.state.kind !== 'ended') return null
   return {
-    conclusion: intent.conclusion.kind,
-    failure: intent.failure === null ? null : runFailureOf(intent.failure),
+    conclusion: execution.state.conclusion.kind,
+    failure: execution.loop === null ? null : loopRunFailureOf(execution.loop),
   }
 }
 
@@ -324,6 +265,22 @@ export function normalizeAgentEvent(
     case 'message':
     case 'entry':
       return [{ kind: 'observed' }]
+    case 'voided':
+      return [
+        {
+          kind: 'call-voided',
+          consumption: String(body.consumption) as ConsumptionId,
+          basis: body.basis,
+        },
+      ]
+    case 'unassociated':
+      return [
+        {
+          kind: 'call-unassociated',
+          consumption: String(body.consumption) as ConsumptionId,
+          basis: body.basis,
+        },
+      ]
     case 'ended':
       return [
         {
@@ -428,20 +385,34 @@ function rememberCallOrigin(
     root.agent.closed.set(itemText(refOf(ORIGIN_FAMILY)), origin)
     return
   }
-  if (
-    prior.pending.kind === 'tool' &&
-    prior.pending.association === 'intent' &&
-    value.kind === 'tool' &&
-    value.association === 'associated' &&
-    prior.association === null
-  ) {
-    const association = { sequence: event.sequence, pending: value, source: event.cause }
-    root.agent.callOrigins.set(key, { ...prior, association })
-    root.agent.closed.set(itemText(refOf(ASSOCIATION_FAMILY)), association)
-  }
+  if (!newAssociation(prior.pending, value) || associationOf(root, execution, value) !== null)
+    return
+  const association = { sequence: event.sequence, pending: value, source: event.cause }
+  root.agent.callOrigins.set(key, { ...prior, association })
+  root.agent.closed.set(itemText(associationRef(execution, value)), association)
 }
 
 type CallOrigin = CommonRoot['agent']['callOrigins'] extends Map<string, infer V> ? V : never
+type Association = NonNullable<CallOrigin['association']>
+
+// Every association of a call is its own item, by the consumption and the reference Tool took it under.
+const associationRef = (execution: MemoryExecution, pending: PendingCall) => ({
+  execution: execution.id,
+  family: ASSOCIATION_FAMILY,
+  item: canonical([pending.consumption, referenceOf(pending)]),
+})
+
+function associationOf(
+  root: CommonRoot,
+  execution: MemoryExecution,
+  pending: PendingCall,
+): Association | null {
+  const reference = referenceOf(pending)
+  if (reference === null) return null
+  const held = root.agent.callOrigins.get(`${execution.id}\0${pending.consumption}`)?.association
+  if (held !== null && held !== undefined && referenceOf(held.pending) === reference) return held
+  return peekClosed(root.agent, associationRef(execution, pending)) as Association | null
+}
 
 // The origin of a call: what the record remembers, else the two items it was written as. A core
 // that has neither takes the call for new; the store refuses a second origin and names the first.
@@ -456,7 +427,7 @@ function originOf(
     peekClosed(root.agent, { execution: execution.id, family, item: consumption })
   const first = at(ORIGIN_FAMILY) as Pick<CallOrigin, 'first' | 'pending'> | null
   if (first === null) return undefined
-  return { ...first, association: (at(ASSOCIATION_FAMILY) as CallOrigin['association']) ?? null }
+  return { ...first, association: null }
 }
 
 export function captureEventOriginal(
@@ -477,17 +448,17 @@ export function captureEventOriginal(
   root.agent.pendingEvents.set(`${execution.id}\0${event.sequence}`, pending)
   for (const value of pending) rememberCallOrigin(root, execution, event, value)
   if (
-    execution.loop === null &&
+    execution.loop !== null &&
     event.body.kind === 'waiting' &&
     event.body.waits.some(wait => wait.kind === 'human')
   )
     root.agent.human.set(
       `${execution.id}\0${event.sequence}`,
-      captureHuman(event, execution.checkpoint, receipt),
+      captureLoopHuman(event, execution.loop.entries, receipt),
     )
 }
 const normalized = new WeakMap<AgentEvent, readonly SessionLogConsequence[]>()
-export function normalize(
+function normalize(
   root: CommonRoot,
   execution: MemoryExecution,
   event: AgentEvent,

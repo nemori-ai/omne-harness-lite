@@ -10,3 +10,5 @@ reach-applied.cfg NeverAppliedAfterRun
 reach-hot-install.cfg NeverHotInstall
 reach-replay.cfg NeverReplayed
 reach-revoked.cfg NeverSkippedRevoked
+live-cancel.cfg pass
+bad-end-waits.cfg temporal

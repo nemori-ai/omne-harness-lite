@@ -1,6 +1,5 @@
 import type {
   AgentEventBody,
-  AgentOperationId,
   DurableEvidence,
   EffectIntent,
   Failure,
@@ -17,7 +16,7 @@ import { stepBegun } from './journal-open.ts'
 import type { Attempt, JointCommitKind, MemoryExecution, ParticipantResponse } from './journal.ts'
 import { JOURNAL_OWNER, semanticKey } from './journal-values.ts'
 
-// The steps a checkpoint commit and a loop commit share: what they bring and what they consume.
+// The steps of a loop commit: what it brings and what it consumes.
 
 type Results = MemoryExecution['results']
 type Consumed = Readonly<{
@@ -25,22 +24,6 @@ type Consumed = Readonly<{
   consumption: Results[number]['consumption']
 }>
 export type Responsibility = Readonly<{ index: number; held: Results[number] }>
-
-/** The effects the execution does not know yet; a known action with another body conflicts. */
-export function newEffectsOf(
-  execution: Pick<MemoryExecution, 'effects'>,
-  effects: readonly EffectIntent[],
-  operation: AgentOperationId,
-): Outcome<readonly EffectIntent[], Failure> {
-  const added: EffectIntent[] = []
-  for (const effect of effects) {
-    const known = execution.effects.find(existing => existing.action === effect.action)
-    if (known === undefined) added.push(effect)
-    else if (semanticKey('effect', known) !== semanticKey('effect', effect))
-      return fail({ kind: 'conflict', operation })
-  }
-  return succeed(added)
-}
 
 /** Where the execution keeps the consumer responsibility for the result a commit consumes. */
 export function responsibilityOf(

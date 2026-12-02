@@ -10,7 +10,6 @@ import {
   type ClosedTable,
   type ItemRef,
 } from '../src/testing/closed-items.ts'
-import { custodyChain } from '../src/testing/journal-handoff-checks.ts'
 import { evidence } from './fixtures/journal-facts.ts'
 
 // The three places that decide what a core may land, read back and chain, with no journal behind.
@@ -104,58 +103,5 @@ describe('reading closed items back in the rounds of one call', () => {
     const answer = await fetchClosed(read as never, lenderOf(fetched), [ref('a'), ref('c')])
     expect(answer).toContain('scripted')
     expect(asked).toEqual([expect.objectContaining({ keys: [{ family: 'answer', item: 'c' }] })])
-  })
-})
-
-describe('the custody chain of a hand-off', () => {
-  const attempt = (predecessor: string | null) =>
-    ({
-      handoff: {},
-      original: {},
-      custody: predecessor === null ? null : { predecessor: { operation: predecessor } },
-    }) as never
-  const states =
-    (table: Record<string, 'committed' | 'excluded'>) =>
-    (operation: string): 'committed' | 'excluded' | undefined =>
-      table[operation]
-
-  it('has no chain without a root attempt', () => {
-    expect(custodyChain([['rh-2' as never, attempt('rh-1')]], states({}) as never)).toBeNull()
-  })
-
-  it('stops at an attempt whose outcome is not known', () => {
-    expect(custodyChain([['rh-1' as never, attempt(null)]], states({}) as never)).toEqual({
-      root: 'rh-1',
-      chain: [],
-      committed: null,
-    })
-  })
-
-  it('follows each excluded attempt to its successor and names the one that committed', () => {
-    const attempts = [
-      ['rh-3' as never, attempt('rh-2')],
-      ['rh-1' as never, attempt(null)],
-      ['rh-2' as never, attempt('rh-1')],
-    ] as never
-    const table = { 'rh-1': 'excluded', 'rh-2': 'excluded', 'rh-3': 'committed' } as const
-    expect(custodyChain(attempts, states(table) as never)).toEqual({
-      root: 'rh-1',
-      chain: [
-        { operation: 'rh-1', predecessor: null, state: 'excluded' },
-        { operation: 'rh-2', predecessor: 'rh-1', state: 'excluded' },
-        { operation: 'rh-3', predecessor: 'rh-2', state: 'committed' },
-      ],
-      committed: 'rh-3',
-    })
-  })
-
-  it('a root that committed is the whole chain', () => {
-    expect(
-      custodyChain([['rh-1' as never, attempt(null)]], states({ 'rh-1': 'committed' }) as never),
-    ).toEqual({
-      root: 'rh-1',
-      chain: [{ operation: 'rh-1', predecessor: null, state: 'committed' }],
-      committed: 'rh-1',
-    })
   })
 })

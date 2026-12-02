@@ -14,7 +14,7 @@ import { executionKey, HistoryFailure, unavailable } from './history.ts'
 import type { JournalCell, CommonRoot } from './root.ts'
 
 export type ReadBudget = Readonly<{ entries: number; bytes: number; capacityBytes: number }>
-export type FrontierMetrics = { entries: number; bytes: number; yields: number; passes: number }
+type FrontierMetrics = { entries: number; bytes: number; yields: number; passes: number }
 export const defaultBudget: ReadBudget = {
   entries: 128,
   bytes: 256 * 1024,

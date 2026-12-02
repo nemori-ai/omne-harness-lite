@@ -113,7 +113,7 @@ function deliveryRef(delivery: ReceivedEntry['delivery'], tenant: TenantId) {
 }
 
 function boundCompaction<P>(execution: MemoryExecution, input: Input<P>): Failure | undefined {
-  const task = execution.checkpoint.compaction
+  const task = execution.compaction
   const delivery = input.entry.delivery
   return task !== null &&
     delivery.producer === 'compaction' &&
@@ -603,7 +603,7 @@ export function createJournalReceiving<P>(hooks: Hooks<P>) {
     controls,
     targets: targetPort,
     remember(execution: MemoryExecution, instance: AgentInstanceId) {
-      for (const pending of execution.checkpoint.calls) {
+      for (const { pending } of execution.effects) {
         if (pending.kind === 'tool') {
           if (pending.association !== 'associated') continue
           const key = targetKey(execution, pending.reference)
@@ -611,7 +611,7 @@ export function createJournalReceiving<P>(hooks: Hooks<P>) {
             targets.set(key, {
               execution: execution.id,
               instance,
-              definition: structuredClone(execution.checkpoint.definition),
+              definition: structuredClone(execution.definition),
               pending: structuredClone(pending),
             })
           consumerExecutions.set(

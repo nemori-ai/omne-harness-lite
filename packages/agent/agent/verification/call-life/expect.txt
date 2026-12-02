@@ -1,0 +1,4 @@
+valid.cfg pass
+bad-custody-intent.cfg NoCustodyWithoutProducer
+bad-writer.cfg temporal
+bad-rehand.cfg NoHandOverWhileClosing

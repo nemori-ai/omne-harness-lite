@@ -25,8 +25,8 @@ describe('a Run that starts from every input that waits', () => {
       const waiting = Array.from({ length: count - 1 }, (_, at) => waitingInput(at, bytes))
       const s = await sqlScene(`opening-batch-${String(count)}`, { storage: 'real', waiting })
       scenes.push(s)
-      ok(await s.view.journal.open(s.openInput))
-      await takeInputs(s, s.view.journal)
+      ok(await s.view.loopJournal.openLoop(s.openInput))
+      await takeInputs(s, s.view)
 
       const work = ok(await s.port.readWork(s.sessionAccess))
       const batch = [ordinaryInput('input-1'), ...waiting]

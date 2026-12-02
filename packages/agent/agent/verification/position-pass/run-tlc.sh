@@ -19,6 +19,7 @@ while read -r cfg want; do
     got=pass
   else
     got="$(grep -o -E 'Invariant [A-Za-z]+ is violated' "$log" | head -1 | awk '{print $2}')"
+    [ -z "$got" ] && grep -q 'Temporal properties were violated' "$log" && got=temporal
     [ -z "$got" ] && got=error
   fi
   states="$(grep -o -E '[0-9]+ distinct states found' "$log" | tail -1)"
