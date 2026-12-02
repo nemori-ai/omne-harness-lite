@@ -770,7 +770,7 @@ function startReplay<P>(ctx: Context, shared: Shared<P>): void {
           behind.delete(key)
           return
         }
-        if (closed || (retry === null && behind.has(key))) return
+        if (closed) return
         const next = nextRetry(DEFAULT_JOURNAL_INTERPRETATION_RETRY, retry)
         behind.set(key, next)
         logger.warn(

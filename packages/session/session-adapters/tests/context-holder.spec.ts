@@ -238,6 +238,7 @@ async function assembled(options: Assembly = {}) {
   const faults = {
     outOfOrder: 0,
     applyUnavailable: 0,
+    applyThrows: 0,
     finish: 0,
     history: false,
     principal: false,
@@ -348,6 +349,10 @@ async function assembled(options: Assembly = {}) {
       if (faults.applyUnavailable > 0) {
         faults.applyUnavailable--
         return { kind: 'unavailable', cause: 'replay' }
+      }
+      if (faults.applyThrows > 0) {
+        faults.applyThrows--
+        throw new Error('the holder broke')
       }
       return this.memory.applyCommit(principal, input)
     }
@@ -778,6 +783,11 @@ describe('a Session scope hangs under the scope its tenant has above it', () => 
   })
 })
 
+const applied = (f: Awaited<ReturnType<typeof assembled>>): number =>
+  f.methods().filter(method => method === 'applyCommit').length
+const begins = (f: Awaited<ReturnType<typeof assembled>>): number =>
+  f.sessionCalls.filter(call => call.method === 'begin').length
+
 describe('the replay sub-plugin is the only caller of applyCommit', () => {
   it('applies a later registration by its original commit and full input, once', async () => {
     const f = await assembled()
@@ -821,6 +831,80 @@ describe('the replay sub-plugin is the only caller of applyCommit', () => {
     )
     await f.committed(A, [REGISTRATION])
     expect(f.methods().filter(method => method === 'applyCommit')).toHaveLength(2)
+  })
+
+  it('a later record that Runtime Context threw on is applied again, with no further commit', async () => {
+    const f = await assembled()
+    seedA(f)
+    await f.committed(A, [REGISTRATION, STEP])
+    f.append(A, REGISTRATION, add(atA, 'r4', 'test.later', 3, 'checkpointed'))
+    f.faults.applyThrows = 1
+    await f.committed(A, [REGISTRATION])
+    await vi.waitFor(() =>
+      expect(f.methods()).toEqual(['beginReplay', 'finishReplay', 'applyCommit', 'applyCommit']),
+    )
+  })
+
+  it('a read that keeps failing is followed until it reads, and a second failure after that is followed too', async () => {
+    const f = await assembled()
+    seedA(f)
+    await f.committed(A, [REGISTRATION, STEP])
+    f.append(A, REGISTRATION, add(atA, 'r4', 'test.later', 3, 'checkpointed'))
+    f.faults.history = true
+    await f.committed(A, [REGISTRATION])
+    await new Promise(done => setTimeout(done, 400))
+    f.faults.history = false
+    await vi.waitFor(() => expect(applied(f)).toBe(1), { timeout: 3000 })
+    f.append(A, REGISTRATION, add(atA, 'r5', 'test.later.two', 4, 'checkpointed'))
+    f.faults.history = true
+    await f.committed(A, [REGISTRATION])
+    f.faults.history = false
+    await vi.waitFor(() => expect(applied(f)).toBe(2))
+  })
+
+  it('once it has caught up it reads no more: a retry that a later commit overtook does not run', async () => {
+    const f = await assembled()
+    seedA(f)
+    await f.committed(A, [REGISTRATION, STEP])
+    f.append(A, REGISTRATION, add(atA, 'r4', 'test.later', 3, 'checkpointed'))
+    f.faults.history = true
+    await f.committed(A, [REGISTRATION])
+    f.faults.history = false
+    await f.committed(A, [REGISTRATION])
+    expect(applied(f)).toBe(1)
+    const read = begins(f)
+    await new Promise(done => setTimeout(done, 300))
+    expect(begins(f)).toBe(read)
+  })
+
+  it('a session behind is followed by one retry at a time, however many notices failed', async () => {
+    const f = await assembled()
+    seedA(f)
+    await f.committed(A, [REGISTRATION, STEP])
+    f.append(A, REGISTRATION, add(atA, 'r4', 'test.later', 3, 'checkpointed'))
+    f.faults.history = true
+    await f.committed(A, [REGISTRATION])
+    await f.committed(A, [REGISTRATION])
+    await f.committed(A, [REGISTRATION])
+    const read = begins(f)
+    f.faults.history = false
+    await vi.waitFor(() => expect(applied(f)).toBe(1))
+    await new Promise(done => setTimeout(done, 300))
+    expect(begins(f) - read).toBe(1)
+  })
+
+  it('a follower whose plugin stopped tries no more', async () => {
+    const f = await assembled()
+    seedA(f)
+    await f.committed(A, [REGISTRATION, STEP])
+    f.append(A, REGISTRATION, add(atA, 'r4', 'test.later', 3, 'checkpointed'))
+    f.faults.history = true
+    await f.committed(A, [REGISTRATION])
+    await f.replayFiber.dispose()
+    f.faults.history = false
+    const read = begins(f)
+    await new Promise(done => setTimeout(done, 300))
+    expect(begins(f)).toBe(read)
   })
 
   it('chains each later record after the record before it, a step after a registration too', async () => {

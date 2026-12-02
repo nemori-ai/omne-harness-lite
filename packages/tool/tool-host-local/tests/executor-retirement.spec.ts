@@ -310,6 +310,24 @@ it('the interval runs again a call whose runs make no progress less often each t
   }
 })
 
+it('the interval does not run a call that is running now', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+  try {
+    const w = await world()
+    expect(w.executor.remember(w.f.access)).toBe(true)
+    const held = w.recovery.hold()
+    const running = w.controlled.run(w.step)
+    for (let turn = 0; turn < 5; turn += 1) await new Promise(done => setImmediate(done))
+    vi.advanceTimersByTime(RETRY_MS * 5)
+    expect(w.controlled.scheduled).toEqual([])
+    held.resolve()
+    await running
+    await w.executor.close()
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
 it('a read before the run that cannot answer is handed to the driver, not to every tick', async () => {
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'] })
   try {
