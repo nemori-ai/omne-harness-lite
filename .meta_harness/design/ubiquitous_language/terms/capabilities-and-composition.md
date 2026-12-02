@@ -330,19 +330,38 @@
 
 ### UL-loop-definition · 环定义 · Loop Definition
 
-> **中**：一份 [Agent Loop](agent-runtime-loop.md#ul-agent-loop--agent-loop--agent-loop) 的**资产**：一段脚本、一句说明，
+> **中**：一份 [Agent Loop](agent-runtime-loop.md#ul-agent-loop--agent-loop--agent-loop) 的**资产**：一张[环图](agent-runtime-loop.md#ul-loop-graph--环图--loop-graph)、一句说明，
 > 加上它声明的 [Loop 拓展点](agent-runtime-loop.md#ul-loop-extension-point--loop-拓展点--loop-extension-point)。
 > **发布出不可变的版本**；一个会话选了它，之后开始的每一次 [Agent 执行](agent-runtime-loop.md#ul-agent-execution--agent-执行--agent-execution)在开始时钉住当时的那一版。
 >
-> **EN**: An **asset** that holds one agent loop: a script, a one-line summary, and the loop
+> **EN**: An **asset** that holds one agent loop: a loop graph, a one-line summary, and the loop
 > extension points it declares. **It is published as immutable versions**; once a session
 > selects it, each agent execution that starts afterwards pins the version current at its start.
 
 - **形态**：变体（父：[资产](#ul-asset--资产--asset)）
-- **出处**：[产品页 可替换的环](../../product/agent-progression/design.md#可替换的环)（rev 8）；负责人 2026-11-26、2026-11-28
-- **⚠️ 别混**：**它不是 [Agent 定义](#ul-agent-definition--agent-定义--agent-definition)**——
-  Agent 定义说这个 agent 是谁、能用什么；环定义说一次执行怎样往前推。同一个 Agent 定义可以跑在不同的环上
+- **出处**：[产品页 可替换的环](../../product/agent-progression/design.md#可替换的环)（rev 10）；负责人 2026-11-26、2026-11-28、2026-12-02
+- **⚠️ 别混 ①**：**它不是 [Agent 定义](#ul-agent-definition--agent-定义--agent-definition)**——
+  Agent 定义说这个 agent 是谁、能用什么；环定义说一次执行怎样往前推。同一个 Agent 定义可以跑在不同的环上，
+  同一个环可以被几份 Agent 定义用；Agent 定义写缺省的环与许用的范围
+- **⚠️ 别混 ②**：**它不是[工作流定义](#ul-workflow-definition--工作流定义--workflow-definition)**——两者装的是同一种环图；
+  环定义被会话选来推进它的每一次执行，工作流定义被按名字发起、跑一次、交回一个结局
 - **注意**：会话选了哪个环，是会话的事实；一次执行用的是哪一版，是那次执行的事实。两者分开查
+- **弃用**：~~环的脚本~~。环的内容是数据，不是一段要运行的程序
+
+### UL-workflow-definition · 工作流定义 · Workflow Definition
+
+> **中**：一份可以按名字发起的[动态工作流](interaction-and-dispatch.md#ul-dynamic-workflow--动态工作流--dynamic-workflow)的**资产**：
+> 一张[环图](agent-runtime-loop.md#ul-loop-graph--环图--loop-graph)，加上输入的形状与结局的形状。**发布出不可变的版本**；每次发起钉住当时的那一版。
+>
+> **EN**: An **asset** that holds one dynamic workflow that can be launched by name: a loop
+> graph plus the shape of its input and the shape of its outcome. **It is published as
+> immutable versions**; each launch pins the version current at that moment.
+
+- **形态**：变体（父：[资产](#ul-asset--资产--asset)）
+- **出处**：[元能力：存下来再用](../../product/meta-capabilities/design.md#存下来再用)（rev 24）
+- **别混**：**不是[环定义](#ul-loop-definition--环定义--loop-definition)**——它不被会话选，也不声明拓展点；
+  它的环图里没有对话那一组节点，也没有[到人的节点](agent-runtime-loop.md#ul-person-node--到人的节点--person-node)
+- **注意**：当场交出去跑的一张图与存下来的这一份是同一种数据，差别只在有没有人持有它
 
 ### UL-loop-extension · 拓展件 · Loop Extension
 
@@ -569,7 +588,7 @@
 > Skins are a category of their own among the assets. They are not listed with the plugins.
 
 - **形态**：变体（父：[插件](#ul-plugin--插件--plugin)）
-- **出处**：[桌面应用：皮肤](../../product/desktop-application/design.md#皮肤)（rev 17）
+- **出处**：[桌面应用：皮肤](../../product/desktop-application/design.md#皮肤)（rev 19）
 - **别混 ①**：不是主题。主题是浅色、深色、跟随系统三选一，由应用自带；皮肤是持有的资产，一套皮肤自己要顾到浅色与深色
 - **别混 ②**：启用不等于在用。启用是这一套装着、可以用；界面此刻用哪一套是人在这台设备上的[观感偏好](interaction-and-dispatch.md#ul-look-and-feel-preference--观感偏好--look-and-feel-preference)
 - **别混 ③**：一份只改几处样子的普通 plugin 不是皮肤：它没有在清单里写明，不进皮肤这一类，也不受「至多用一套」的约束
@@ -747,7 +766,7 @@
 > no asset summary and the interface shows only the name of the asset.
 
 - **形态**：属性
-- **出处**：[桌面应用「资产」](../../product/desktop-application/design.md#资产)（rev 17）
+- **出处**：[桌面应用「资产」](../../product/desktop-application/design.md#资产)（rev 19）
 - **别混**：不是类别的显示声明：那是一类资产的名字与说明，这一条说的是一份资产的一个版本。不是[包的清单](#ul-package-manifest--包的清单--package-manifest)：清单列文件，简介是给人看的摘要
 
 
@@ -766,7 +785,7 @@
 > gives no portrait, no asset of that category has one.
 
 - **形态**：视图
-- **出处**：[桌面应用「资产」](../../product/desktop-application/design.md#资产)（rev 17）
+- **出处**：[桌面应用「资产」](../../product/desktop-application/design.md#资产)（rev 19）
 - **别混**：不是[资产简介](#ul-asset-summary--资产简介--asset-summary)：简介在发布时随一个版本定下，全貌按租户此刻的事实现算，会随别的资产与定义变。不是资产的内容：全貌是这一类对内容的说明，不是内容本身
 
 ### UL-context-footprint · 上下文足迹 · Context Footprint
@@ -781,7 +800,7 @@
 > moment in the next round under the current definitions.
 
 - **形态**：视图（[资产全貌](#ul-asset-portrait--资产全貌--asset-portrait)的一部分）
-- **出处**：[桌面应用「资产」](../../product/desktop-application/design.md#资产)（rev 17）
+- **出处**：[桌面应用「资产」](../../product/desktop-application/design.md#资产)（rev 19）
 - **别混**：不是[系统提示词](record-and-context.md#ul-system-prompt--系统提示词--system-prompt)或一次请求的输入：那是许多资产与事实合起来的一次请求，足迹只看一份资产带来的那几段。不是已有会话里定下的那一份：已有会话留着它采用时的版本，足迹说的是下一轮
 ### UL-asset-upload · 资产上传 · Asset Upload
 
@@ -799,7 +818,7 @@
 > sending the files again; no published fact is lost.
 
 - **形态**：对象
-- **出处**：[桌面应用「资产」](../../product/desktop-application/design.md#资产)（rev 17） · [资产包组规格「资产上传」](../../../../packages/assets/SPEC.md#资产上传)
+- **出处**：[桌面应用「资产」](../../product/desktop-application/design.md#资产)（rev 19） · [资产包组规格「资产上传」](../../../../packages/assets/SPEC.md#资产上传)
 - **别混**：不是[资产版本](#ul-asset-version--资产版本--asset-version)，也不是草稿：它没有版本线，不能被持有或选用。不是发布流程内部的暂存：那是发布自己换入之前的落脚处
 
 ### UL-skill-package · Skill 包 · Skill Package
@@ -910,7 +929,7 @@
 > **EN**: The actions an agent can recognize and attempt in a session. It has two sources: resident entries placed in the context, which are a record fixed at the adoption point and only grow within a session; and entries discoverable through the access entry point, computed from the subject's facts at that moment and never stored as a set. A resident entry becomes unavailable, and keeps its identity, when its definition changes or it is disabled, unloaded or revoked. An attempt is not execution authorization; an unavailable entry returns its reason through a stand-in.
 
 - **形态**：视图
-- **出处**：[工具执行产品页 定义、已知能力与一次执行](../../product/tool-execution/design.md#定义已知能力与一次执行)（rev 15） · [元能力 Tools()](../../product/meta-capabilities/design.md#meta-tools)（rev 23） · [PF-004 §4 动作空间](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-004-agent-definition-and-assembly/design.md#动作空间) · [§6.3 三类变化背后只有一条判据](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-004-agent-definition-and-assembly/design.md#三类变化背后只有一条判据系统提示词的成分会不会变) · [§6.5](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-004-agent-definition-and-assembly/design.md#65-权限变化动作空间不变)（rev 20）
+- **出处**：[工具执行产品页 定义、已知能力与一次执行](../../product/tool-execution/design.md#定义已知能力与一次执行)（rev 15） · [元能力 Tools()](../../product/meta-capabilities/design.md#meta-tools)（rev 24） · [PF-004 §4 动作空间](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-004-agent-definition-and-assembly/design.md#动作空间) · [§6.3 三类变化背后只有一条判据](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-004-agent-definition-and-assembly/design.md#三类变化背后只有一条判据系统提示词的成分会不会变) · [§6.5](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-004-agent-definition-and-assembly/design.md#65-权限变化动作空间不变)（rev 20）
 - **别混**：能力身份可见不等于定义内容、实现绑定或可执行集合不变；也不要求每次提示词包含全部已知能力。能发现的那部分就是[工具条目](reach-and-availability.md#ul-tool-entry--工具条目--tool-entry)与此刻合法可用的 Skill，主体此刻没有使用资格的不出现。
 - **注意**：封存的 PF-004 把它写成「由合法纳入会话的能力条目投影、整体单调增加」。现行产品里只有常驻那部分是这样，见 [C-79](../conflicts.md#c-79能发现的范围与会话已知能力)。
 
@@ -940,7 +959,7 @@
 > necessarily resident, and can be neither disabled nor replaced.**
 
 - **形态**：对象
-- **出处**：[元能力：meta](../../product/meta-capabilities/design.md#使用者与范围)（rev 23） · [meta 与常驻的关系](../../product/meta-capabilities/design.md#必需入口常驻与命令可用性)（rev 23）
+- **出处**：[元能力：meta](../../product/meta-capabilities/design.md#使用者与范围)（rev 24） · [meta 与常驻的关系](../../product/meta-capabilities/design.md#必需入口常驻与命令可用性)（rev 24）
 - **⚠️ 注意 ①**：**「不可禁用」说的是那扇门，不是门后的每一条命令。**
   [权限照常作用在命令这一级](../../product/meta-capabilities/design.md#必需入口常驻与命令可用性)——
   **一条命令可以被关掉，而那扇门关不掉**。
@@ -978,7 +997,7 @@
 > resident budget is **on entry points, not on individual actions**.
 
 - **形态**：视图
-- **出处**：[PF-006 §4 槽位](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-006-tools-and-skills/design.md#槽位)（rev 24） · [元能力：产品规则](../../product/meta-capabilities/design.md#必需入口常驻与命令可用性)（rev 23）
+- **出处**：[PF-006 §4 槽位](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-006-tools-and-skills/design.md#槽位)（rev 24） · [元能力：产品规则](../../product/meta-capabilities/design.md#必需入口常驻与命令可用性)（rev 24）
 - **别混**：**裸写「槽位」不作数**——它专指系统提示词里的那种占位
 - **注意**：**不占槽位不等于不在[动作空间](#ul-action-space--动作空间--action-space)里**——见[三层正交](reach-and-availability.md#三层正交这是本卷的地基)
 

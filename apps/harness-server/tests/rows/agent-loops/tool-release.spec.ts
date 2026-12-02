@@ -6,12 +6,11 @@ import {
   askerIn,
   extensions,
   files,
-  plannedModel,
+  plannedFollowing,
   type PlannedCall,
 } from '../../support/planned-calls.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
-import { onReleaseTree, textsOf, toolCallsByRequest } from '../../support/release-tree.ts'
-import type { GatewayScript } from '../../fixtures/model-gateway.ts'
+import { onReleaseTree, textsOf } from '../../support/release-tree.ts'
 import { settled } from '../dispatch/release-support.ts'
 
 const LOOP = `---
@@ -30,56 +29,12 @@ const loops = (command: string, params: Record<string, unknown> = {}): PlannedCa
 const write = (path: string, text: string) =>
   files('write', { path, text, mode: 'create', parents: true })
 
-type Message = Readonly<{
-  role: string
-  content: unknown
-  tool_call_id?: string
-  tool_calls?: readonly Readonly<{ id: string; function: Readonly<{ arguments: string }> }>[]
-}>
-const recovers = (message: Message) =>
-  message.tool_calls?.every(call => call.function.arguments.includes('"read_result"')) === true
-
-/** The recovery call a forward not yet ended names (pending, or its association not yet confirmed), as Tools tells the model to copy it. */
-function recoveryOf(message: Message | undefined): unknown {
-  if (message?.role !== 'tool' || typeof message.content !== 'string') return undefined
-  try {
-    const answer = JSON.parse(message.content) as { next?: unknown }
-    return typeof answer.next === 'object' && answer.next !== null ? answer.next : undefined
-  } catch {
-    return undefined
-  }
-}
-
-// The planned model, which also does what Tools asks of a forward still pending: it reads the result
-// with the recovery call before the next step, and those reads are not steps of the plan.
-const following: GatewayScript = request => {
-  const body = JSON.parse(request.body) as { messages: readonly Message[] }
-  const next = recoveryOf(body.messages.at(-1))
-  if (next !== undefined) {
-    const id = `recover_${String(body.messages.length)}`
-    return toolCallsByRequest(() => [{ id, tool: 'Tools', arguments: JSON.stringify(next) }])(
-      request,
-    )
-  }
-  const reads = new Set(
-    body.messages
-      .filter(recovers)
-      .flatMap(message => message.tool_calls?.map(call => call.id) ?? []),
-  )
-  const messages = body.messages.filter(
-    message =>
-      !recovers(message) &&
-      !(message.tool_call_id !== undefined && reads.has(message.tool_call_id)),
-  )
-  return plannedModel({ ...request, body: JSON.stringify({ ...body, messages }) })
-}
-
 describe('the Loops tool on the release tree', () => {
   it(
     'an agent writes a loop and selects it: this run keeps its loop, the next run is the new one; a name it does not hold is refused',
     { tags: ['slow'], timeout: 420_000 },
     async () => {
-      const options = { script: following, permission: 'bypass-permissions' }
+      const options = { script: plannedFollowing, permission: 'bypass-permissions' }
       const exitCode = await onReleaseTree(options, async tree => {
         const created = await tree.cli(['create-session', '--definition', 'coding'])
         expect(created.status, created.stderr).toBe(0)

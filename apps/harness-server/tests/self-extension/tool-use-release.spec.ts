@@ -22,7 +22,7 @@ const CODING_RESIDENTS = (
         mappings?: {
           definition: {
             name: string
-            references: { capability: { category: string; name: string } }[]
+            references: { capability: { category: string; name: string }; resident?: boolean }[]
           }
         }[]
       }
@@ -31,7 +31,9 @@ const CODING_RESIDENTS = (
 ).rows
   .find(row => row.id === 'agent-adoptions')
   ?.config?.mappings?.find(mapping => mapping.definition.name === 'coding')
-  ?.definition.references.filter(reference => reference.capability.category === 'tool')
+  ?.definition.references.filter(
+    reference => reference.capability.category === 'tool' && reference.resident !== false,
+  )
   .map(reference => reference.capability.name)
   .toSorted()
 

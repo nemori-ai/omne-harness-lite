@@ -68,6 +68,10 @@ const EXPECTED: Readonly<
     ['message', 'auto', ['message']],
     ['report', 'auto', ['report']],
   ],
+  Models: [
+    ['read', 'auto', ['help', 'providers', 'search', 'inspect']],
+    ['call', 'ask', ['chat', 'decide']],
+  ],
   Goal: [
     ['read', 'auto', ['help', 'show', 'brief']],
     ['propose', 'auto', ['propose']],

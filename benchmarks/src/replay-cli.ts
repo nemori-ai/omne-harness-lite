@@ -34,9 +34,10 @@ const USAGE = `Usage: replay <command>
         replay a shape from where the data directory stands, a chunk of rounds at a time; keep the
         steps and, each time the history passes a mark, the state
   measure --shape <file> --state <mark> --states <directory> --out <file> [--data <directory>]
-        [--root <checkout>] [--steps <count>] [--profile <directory>]
+        [--root <checkout>] [--steps <count>] [--profile <directory>] [--observe]
         put a kept state back where it was kept from (--data: its content is replaced), go on for
         some steps with the build of a checkout, write the steps; --state start needs no --data
+        --observe: one client watches the session all the while, as the desktop does
   report --steps <file> [--steps <file> ...]
         print what a step costs by stretch, and the gates of a long session`
 
@@ -179,9 +180,10 @@ async function measure(given: Readonly<Record<string, string | undefined>>): Pro
   }
   const directory = await placeOf(given['data'], state, states)
   try {
-    const { steps } = await runRounds({ root, dataDirectory: directory }, rounds, {
+    const { steps, frames } = await runRounds({ root, dataDirectory: directory }, rounds, {
       ...tier.setup,
       history: false,
+      ...(given['observe'] === undefined ? {} : { observe: true }),
       ...(given['profile'] === undefined ? {} : { profileTo: given['profile'] }),
       ...(at.session === null
         ? {}
@@ -190,7 +192,9 @@ async function measure(given: Readonly<Record<string, string | undefined>>): Pro
           }),
     })
     writeFileSync(out, steps.map(step => `${JSON.stringify(step)}\n`).join(''))
-    say(`${String(steps.length)} steps from ${state} written to ${out}`)
+    say(
+      `${String(steps.length)} steps from ${state} written to ${out}${frames === undefined ? '' : `; the watching client got ${String(frames)} frames`}`,
+    )
   } finally {
     if (state === 'start') rmSync(directory, { recursive: true, force: true })
   }
@@ -282,13 +286,16 @@ const { positionals, values } = parseArgs({
     until: { type: 'string' },
     out: { type: 'string' },
     profile: { type: 'string' },
+    observe: { type: 'boolean' },
     steps: { type: 'string', multiple: true },
   },
 })
 const [command] = positionals
-const single = { ...values, steps: values.steps?.[0] } as Readonly<
-  Record<string, string | undefined>
->
+const single = {
+  ...values,
+  steps: values.steps?.[0],
+  observe: values.observe === true ? 'yes' : undefined,
+} as Readonly<Record<string, string | undefined>>
 if (command === 'grow') await grow(single)
 else if (command === 'measure') await measure(single)
 else if (command === 'report' && values.steps !== undefined) report(values.steps)
