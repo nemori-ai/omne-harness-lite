@@ -5,7 +5,9 @@ import {
   type DrbId,
   type Instant,
   type MemberId,
+  type PendingSettle,
   type ResourceRef,
+  type SettleEvent,
   type TenantId,
 } from '@omne-harness/drb-contract'
 import type { DrbStore, StoreAnswer, StoreRead } from '../store.ts'
@@ -292,6 +294,50 @@ export const storeConformance: readonly StoreCase[] = [
     },
   },
   {
+    name: 'a noted call owes Notification the operation it ends while the DRB is awake, with who did it and the call; asleep or released it owes none',
+    async run(create) {
+      const store = await create()
+      committed(await store.create(T1, creation('a', [dir('/w1')])))
+      type Called = { kind: 'call'; call: string } | { kind: 'no-call'; reason: string }
+      const did = async (intent: string, minute: number) => {
+        const done = committed(await store.operation(T1, operation('a', null, intent, minute)))
+        return done.kind === 'recorded' ? done.seq : -1
+      }
+      const note = (of: number, what: Called) =>
+        store.note(T1, { drb: id('a'), by: BY, at: at(9), what: { ...what, of } })
+      const sleep = (to: 'sleeping' | 'awake') =>
+        store.sleep(T1, { id: id('a'), to, by: PERSON, at: at(9) })
+      const called = await did('i1', 2)
+      committed(await note(called, { kind: 'call', call: 'call-9' }))
+      const none = await did('i2', 3)
+      committed(await note(none, { kind: 'no-call', reason: 'denied' }))
+      const asleep = await did('i3', 4)
+      committed(await sleep('sleeping'))
+      committed(await note(asleep, { kind: 'call', call: 'call-10' }))
+      committed(await sleep('awake'))
+      const late = await did('i4', 5)
+      committed(await store.close(T1, closing('a', { seenSeq: late })))
+      committed(await note(late, { kind: 'call', call: 'call-11' }))
+      const owed = (seq: number, call: string | null, minute: number) => ({
+        id: `operation:${id('a')}:${String(seq)}`,
+        kind: 'operation',
+        drb: id('a'),
+        seq,
+        by: BY,
+        member: [m(1)],
+        operation: 'write',
+        call,
+        at: at(minute),
+        outers: [],
+      })
+      const outbox = value(await store.outbox(T1))
+      assert.deepEqual(
+        outbox.filter(item => item.kind === 'operation'),
+        [owed(called, 'call-9', 2), owed(none, null, 3)],
+      )
+    },
+  },
+  {
     name: 'a release holds only on the basis confirmed, and not when an operation was started since the impact was read',
     async run(create) {
       const store = await create()
@@ -355,6 +401,7 @@ export const storeConformance: readonly StoreCase[] = [
             member: id('a'),
             how: 'released',
             at: at(9),
+            outers: [],
           },
         ],
       )
@@ -476,6 +523,80 @@ export const storeConformance: readonly StoreCase[] = [
       committed(await store.close(T1, closing('a', { seenSeq: 3 })))
       const late = committed(await sleep('sleeping', 6))
       assert.equal(late.kind === 'refused' && late.refusal.code, 'released')
+    },
+  },
+  {
+    name: 'the last touch of a DRB is the latest time of an entry of its record that is no sleep or wake, and nothing before it is made or after it is deleted',
+    async run(create) {
+      const store = await create()
+      const before = value(await store.touched(T1, id('a')))
+      committed(await store.create(T1, creation('a')))
+      committed(await store.create(T1, creation('b')))
+      const note = (consumer: string, minute: number) =>
+        store.note(T1, {
+          drb: id('a'),
+          by: BY,
+          at: at(minute),
+          what: { kind: 'used', consumer },
+        })
+      committed(await note('s1', 7))
+      committed(await note('s2', 4))
+      committed(await store.sleep(T1, { id: id('a'), to: 'sleeping', by: PERSON, at: at(8) }))
+      committed(await store.sleep(T1, { id: id('a'), to: 'awake', by: PERSON, at: at(9) }))
+      const touched = await Promise.all([
+        store.touched(T1, id('a')),
+        store.touched(T1, id('b')),
+        store.touched(T2, id('a')),
+      ])
+      committed(await store.close(T1, closing('a', { action: 'delete' })))
+      assert.deepEqual(
+        [before, ...touched.map(value), value(await store.touched(T1, id('a')))],
+        [null, at(7), at(1), null, null],
+      )
+    },
+  },
+  {
+    name: 'every settle a tenant has not finished is read at once, in the order first kept; a put again keeps its place and a drop takes it out',
+    async run(create) {
+      const store = await create()
+      const empty = value(await store.allPending(T1))
+      const kept = (drb: string, member: number, event: SettleEvent, minute: number) =>
+        ({
+          drb: id(drb),
+          member: m(member),
+          event,
+          since: at(minute),
+          reason: 'busy',
+        }) as PendingSettle
+      const put = async (pending: PendingSettle, tenant = T1) =>
+        committed(await store.pending(tenant, { kind: 'put', pending }))
+      const carried = {
+        ...kept('a', 1, 'release', 4),
+        ref: { kind: 'test.directory', identity: '/mail', scope: 'inbox' },
+        role: 'mail',
+      } as PendingSettle
+      await put(kept('b', 2, 'release', 3))
+      await put(carried)
+      await put(kept('a', 1, 'sleep', 5))
+      await put(kept('c', 1, 'delete', 6), T2)
+      await put({ ...kept('b', 2, 'release', 3), reason: 'still busy' })
+      const whole = value(await store.allPending(T1))
+      committed(
+        await store.pending(T1, { kind: 'drop', drb: id('a'), member: m(1), event: 'sleep' }),
+      )
+      assert.deepEqual(
+        [empty, whole, value(await store.allPending(T1)), value(await store.allPending(T2))],
+        [
+          [],
+          [
+            { ...kept('b', 2, 'release', 3), reason: 'still busy' },
+            carried,
+            kept('a', 1, 'sleep', 5),
+          ],
+          [{ ...kept('b', 2, 'release', 3), reason: 'still busy' }, carried],
+          [kept('c', 1, 'delete', 6)],
+        ],
+      )
     },
   },
   {

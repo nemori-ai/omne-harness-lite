@@ -1,6 +1,11 @@
 import type { JsonValue } from '@omne-harness/json-text'
 import { fail } from '@omne-harness/operation-result'
-import type { CommandTable, ToolCommandRelease, ToolGate } from '@omne-harness/tool-contract'
+import type {
+  CommandTable,
+  ToolCommandRelease,
+  ToolGate,
+  ToolProgramAccess,
+} from '@omne-harness/tool-contract'
 import {
   commandGuide,
   defineCommandTool,
@@ -24,6 +29,7 @@ import {
   type JobsCommandName,
 } from './jobs-protocol.ts'
 import { jobsOf } from './port.ts'
+import { programAccessOf, programOf, returnsOf } from './program.ts'
 import { answeredOrFailed } from './text.ts'
 
 const GATES: readonly ToolGate[] = [
@@ -55,7 +61,7 @@ const menu: CommandTable = {
     name,
     summary: jobsSummaries[name],
     parameters: { kind: 'declared', value: jobsContract(name) },
-    returns,
+    returns: returnsOf('Jobs', name, returns),
   })),
 }
 
@@ -90,6 +96,7 @@ export function createJobsAuthor(
       summary: string
       operation: ToolOperation<null, ToolMessageContentBlock>
       release: ToolCommandRelease
+      program: ToolProgramAccess
       readOnly: boolean
     }
   > = {}
@@ -102,13 +109,14 @@ export function createJobsAuthor(
       Extract<ToolOperationParameters, { kind: 'declared' }>
     >({
       parameters: { kind: 'declared', value: jobsContract(name) },
-      returns,
+      returns: returnsOf('Jobs', name, returns),
       author: {
         kind: 'ordinary',
         parameters: jobsParameterCodec(name),
         waits: [],
         executor: jobsExecutor,
         ...textResult('Jobs', maximum),
+        program: programOf('Jobs', name),
       },
     })
     if ('failure' in operation)
@@ -117,6 +125,7 @@ export function createJobsAuthor(
       summary: jobsSummaries[name],
       operation: operation.ok,
       release: { gate: GATE_OF[name] },
+      program: programAccessOf('Jobs', name),
       readOnly: GATE_OF[name] === 'read',
     }
   }

@@ -289,6 +289,9 @@ export const RELEASE_PROGRAMMABLE: readonly string[] = Object.freeze([
   'Web',
   'Skills',
   'Shell',
+  'Agents',
+  'Schedules',
+  'Jobs',
 ])
 export function namedUngated(tool: string): readonly string[] {
   return RELEASE_UNGATED[tool] ?? []

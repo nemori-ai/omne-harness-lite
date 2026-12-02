@@ -347,6 +347,7 @@ export const notificationProtocol = defineProtocol({
               rule: literal('request', 'term-in-past', 'not-subscribable', 'scope-does-not-fit'),
             },
             why: { rule: literal('filter-does-not-fit'), optional: true, since: 4 },
+            detail: { rule: literal('scope-closed'), optional: true, since: 5 },
           }),
         ),
       },

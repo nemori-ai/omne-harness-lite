@@ -29,6 +29,11 @@ import {
   SESSION_MAINTAINER_COMPONENT,
 } from '../rows/authorization/grants.ts'
 import { SESSION_WORK_OWNER } from '../rows/authorization/principals.ts'
+import {
+  accountTextOf,
+  PERSON_CALLS_COMPONENT,
+  PERSON_CALLS_OWNER,
+} from '../rows/tool-runtime/person-call.ts'
 import { SESSION_WORK_COMPONENT } from '../rows/tool-runtime/session-work.ts'
 import type { EntryEnv, EntryObjectModule } from '../types.ts'
 
@@ -49,6 +54,7 @@ export const ENTRY_COMPONENTS = Object.freeze({
   notification: NOTIFICATION_COMPONENT,
   drb: DRB_COMPONENT,
   mcpNotification: MCP_NOTIFICATION_COMPONENT,
+  personCalls: PERSON_CALLS_COMPONENT,
 })
 
 type EntryPrincipals = Readonly<{
@@ -68,6 +74,7 @@ type EntryPrincipals = Readonly<{
   notificationActor: SystemPrincipal
   drbActor: SystemPrincipal
   mcpNotificationActor: SystemPrincipal
+  personCallsActor: SystemPrincipal
 }>
 
 function issueSystem(issuer: PrincipalIssuer, component: string): SystemPrincipal {
@@ -98,6 +105,7 @@ function createEntryPrincipals(): EntryPrincipals {
     notificationActor: issueSystem(issuer, ENTRY_COMPONENTS.notification),
     drbActor: issueSystem(issuer, ENTRY_COMPONENTS.drb),
     mcpNotificationActor: issueSystem(issuer, ENTRY_COMPONENTS.mcpNotification),
+    personCallsActor: issueSystem(issuer, ENTRY_COMPONENTS.personCalls),
   })
 }
 
@@ -222,6 +230,22 @@ export function sessionWorkIssuerOf(env: EntryEnv): SessionWorkIssue {
       tenant,
       work: { owner: SESSION_WORK_OWNER, work: session },
     })
+}
+
+export function personCallIssuerOf(
+  env: EntryEnv,
+): (tenant: TenantId) => ActingForTenantPrincipal | undefined {
+  const { issuer, personCallsActor } = principalsOf(env)
+  return (tenant: TenantId): ActingForTenantPrincipal | undefined => {
+    const account = accountTextOf(tenant)
+    if (account === undefined) return undefined
+    const result = issuer.issueActingForTenant({
+      actor: personCallsActor,
+      tenant,
+      work: { owner: PERSON_CALLS_OWNER, work: account },
+    })
+    return 'ok' in result ? result.ok : undefined
+  }
 }
 
 class EntryPrincipalVerifier extends PrincipalVerifierService {

@@ -1,8 +1,8 @@
 {
   "digests": {
-    "1": "sha256:010e422d398114ff0778c4603df9bb5c5a72d0a7d594eedac23bd4fc91d4b1d3"
+    "1": "sha256:01d4d8b8fa5c1392d61a314ed025bc6de04c1b45ca4fadff01a5f94e92bbaf60"
   },
-  "major": 1,
+  "major": 2,
   "name": "drbs",
   "revision": 1,
   "rules": {
@@ -372,6 +372,24 @@
                               }
                             },
                             "kind": "object"
+                          },
+                          {
+                            "fields": {
+                              "component": {
+                                "rule": {
+                                  "kind": "text"
+                                }
+                              },
+                              "kind": {
+                                "rule": {
+                                  "kind": "literal",
+                                  "values": [
+                                    "system"
+                                  ]
+                                }
+                              }
+                            },
+                            "kind": "object"
                           }
                         ]
                       }
@@ -605,6 +623,24 @@
                                         "principal": {
                                           "rule": {
                                             "kind": "text"
+                                          }
+                                        }
+                                      },
+                                      "kind": "object"
+                                    },
+                                    {
+                                      "fields": {
+                                        "component": {
+                                          "rule": {
+                                            "kind": "text"
+                                          }
+                                        },
+                                        "kind": {
+                                          "rule": {
+                                            "kind": "literal",
+                                            "values": [
+                                              "system"
+                                            ]
                                           }
                                         }
                                       },
@@ -861,6 +897,24 @@
                               }
                             },
                             "kind": "object"
+                          },
+                          {
+                            "fields": {
+                              "component": {
+                                "rule": {
+                                  "kind": "text"
+                                }
+                              },
+                              "kind": {
+                                "rule": {
+                                  "kind": "literal",
+                                  "values": [
+                                    "system"
+                                  ]
+                                }
+                              }
+                            },
+                            "kind": "object"
                           }
                         ]
                       }
@@ -1094,6 +1148,24 @@
                                         "principal": {
                                           "rule": {
                                             "kind": "text"
+                                          }
+                                        }
+                                      },
+                                      "kind": "object"
+                                    },
+                                    {
+                                      "fields": {
+                                        "component": {
+                                          "rule": {
+                                            "kind": "text"
+                                          }
+                                        },
+                                        "kind": {
+                                          "rule": {
+                                            "kind": "literal",
+                                            "values": [
+                                              "system"
+                                            ]
                                           }
                                         }
                                       },
@@ -1546,6 +1618,24 @@
                               }
                             },
                             "kind": "object"
+                          },
+                          {
+                            "fields": {
+                              "component": {
+                                "rule": {
+                                  "kind": "text"
+                                }
+                              },
+                              "kind": {
+                                "rule": {
+                                  "kind": "literal",
+                                  "values": [
+                                    "system"
+                                  ]
+                                }
+                              }
+                            },
+                            "kind": "object"
                           }
                         ]
                       }
@@ -1779,6 +1869,24 @@
                                         "principal": {
                                           "rule": {
                                             "kind": "text"
+                                          }
+                                        }
+                                      },
+                                      "kind": "object"
+                                    },
+                                    {
+                                      "fields": {
+                                        "component": {
+                                          "rule": {
+                                            "kind": "text"
+                                          }
+                                        },
+                                        "kind": {
+                                          "rule": {
+                                            "kind": "literal",
+                                            "values": [
+                                              "system"
+                                            ]
                                           }
                                         }
                                       },
@@ -2288,6 +2396,24 @@
                               }
                             },
                             "kind": "object"
+                          },
+                          {
+                            "fields": {
+                              "component": {
+                                "rule": {
+                                  "kind": "text"
+                                }
+                              },
+                              "kind": {
+                                "rule": {
+                                  "kind": "literal",
+                                  "values": [
+                                    "system"
+                                  ]
+                                }
+                              }
+                            },
+                            "kind": "object"
                           }
                         ]
                       }
@@ -2521,6 +2647,24 @@
                                         "principal": {
                                           "rule": {
                                             "kind": "text"
+                                          }
+                                        }
+                                      },
+                                      "kind": "object"
+                                    },
+                                    {
+                                      "fields": {
+                                        "component": {
+                                          "rule": {
+                                            "kind": "text"
+                                          }
+                                        },
+                                        "kind": {
+                                          "rule": {
+                                            "kind": "literal",
+                                            "values": [
+                                              "system"
+                                            ]
                                           }
                                         }
                                       },
@@ -2853,6 +2997,24 @@
                               }
                             },
                             "kind": "object"
+                          },
+                          {
+                            "fields": {
+                              "component": {
+                                "rule": {
+                                  "kind": "text"
+                                }
+                              },
+                              "kind": {
+                                "rule": {
+                                  "kind": "literal",
+                                  "values": [
+                                    "system"
+                                  ]
+                                }
+                              }
+                            },
+                            "kind": "object"
                           }
                         ]
                       }
@@ -3086,6 +3248,24 @@
                                         "principal": {
                                           "rule": {
                                             "kind": "text"
+                                          }
+                                        }
+                                      },
+                                      "kind": "object"
+                                    },
+                                    {
+                                      "fields": {
+                                        "component": {
+                                          "rule": {
+                                            "kind": "text"
+                                          }
+                                        },
+                                        "kind": {
+                                          "rule": {
+                                            "kind": "literal",
+                                            "values": [
+                                              "system"
+                                            ]
                                           }
                                         }
                                       },
@@ -3538,6 +3718,24 @@
                               }
                             },
                             "kind": "object"
+                          },
+                          {
+                            "fields": {
+                              "component": {
+                                "rule": {
+                                  "kind": "text"
+                                }
+                              },
+                              "kind": {
+                                "rule": {
+                                  "kind": "literal",
+                                  "values": [
+                                    "system"
+                                  ]
+                                }
+                              }
+                            },
+                            "kind": "object"
                           }
                         ]
                       }
@@ -3771,6 +3969,24 @@
                                         "principal": {
                                           "rule": {
                                             "kind": "text"
+                                          }
+                                        }
+                                      },
+                                      "kind": "object"
+                                    },
+                                    {
+                                      "fields": {
+                                        "component": {
+                                          "rule": {
+                                            "kind": "text"
+                                          }
+                                        },
+                                        "kind": {
+                                          "rule": {
+                                            "kind": "literal",
+                                            "values": [
+                                              "system"
+                                            ]
                                           }
                                         }
                                       },
@@ -4532,6 +4748,24 @@
                                 }
                               },
                               "kind": "object"
+                            },
+                            {
+                              "fields": {
+                                "component": {
+                                  "rule": {
+                                    "kind": "text"
+                                  }
+                                },
+                                "kind": {
+                                  "rule": {
+                                    "kind": "literal",
+                                    "values": [
+                                      "system"
+                                    ]
+                                  }
+                                }
+                              },
+                              "kind": "object"
                             }
                           ]
                         }
@@ -5120,6 +5354,24 @@
                                 }
                               },
                               "kind": "object"
+                            },
+                            {
+                              "fields": {
+                                "component": {
+                                  "rule": {
+                                    "kind": "text"
+                                  }
+                                },
+                                "kind": {
+                                  "rule": {
+                                    "kind": "literal",
+                                    "values": [
+                                      "system"
+                                    ]
+                                  }
+                                }
+                              },
+                              "kind": "object"
                             }
                           ]
                         }
@@ -5357,6 +5609,24 @@
                                           }
                                         },
                                         "kind": "object"
+                                      },
+                                      {
+                                        "fields": {
+                                          "component": {
+                                            "rule": {
+                                              "kind": "text"
+                                            }
+                                          },
+                                          "kind": {
+                                            "rule": {
+                                              "kind": "literal",
+                                              "values": [
+                                                "system"
+                                              ]
+                                            }
+                                          }
+                                        },
+                                        "kind": "object"
                                       }
                                     ]
                                   }
@@ -5528,6 +5798,24 @@
                               "principal": {
                                 "rule": {
                                   "kind": "text"
+                                }
+                              }
+                            },
+                            "kind": "object"
+                          },
+                          {
+                            "fields": {
+                              "component": {
+                                "rule": {
+                                  "kind": "text"
+                                }
+                              },
+                              "kind": {
+                                "rule": {
+                                  "kind": "literal",
+                                  "values": [
+                                    "system"
+                                  ]
                                 }
                               }
                             },
@@ -5765,6 +6053,24 @@
                                         "principal": {
                                           "rule": {
                                             "kind": "text"
+                                          }
+                                        }
+                                      },
+                                      "kind": "object"
+                                    },
+                                    {
+                                      "fields": {
+                                        "component": {
+                                          "rule": {
+                                            "kind": "text"
+                                          }
+                                        },
+                                        "kind": {
+                                          "rule": {
+                                            "kind": "literal",
+                                            "values": [
+                                              "system"
+                                            ]
                                           }
                                         }
                                       },
@@ -5976,6 +6282,24 @@
                               }
                             },
                             "kind": "object"
+                          },
+                          {
+                            "fields": {
+                              "component": {
+                                "rule": {
+                                  "kind": "text"
+                                }
+                              },
+                              "kind": {
+                                "rule": {
+                                  "kind": "literal",
+                                  "values": [
+                                    "system"
+                                  ]
+                                }
+                              }
+                            },
+                            "kind": "object"
                           }
                         ]
                       }
@@ -6209,6 +6533,24 @@
                                         "principal": {
                                           "rule": {
                                             "kind": "text"
+                                          }
+                                        }
+                                      },
+                                      "kind": "object"
+                                    },
+                                    {
+                                      "fields": {
+                                        "component": {
+                                          "rule": {
+                                            "kind": "text"
+                                          }
+                                        },
+                                        "kind": {
+                                          "rule": {
+                                            "kind": "literal",
+                                            "values": [
+                                              "system"
+                                            ]
                                           }
                                         }
                                       },
@@ -6670,6 +7012,24 @@
                                 "principal": {
                                   "rule": {
                                     "kind": "text"
+                                  }
+                                }
+                              },
+                              "kind": "object"
+                            },
+                            {
+                              "fields": {
+                                "component": {
+                                  "rule": {
+                                    "kind": "text"
+                                  }
+                                },
+                                "kind": {
+                                  "rule": {
+                                    "kind": "literal",
+                                    "values": [
+                                      "system"
+                                    ]
                                   }
                                 }
                               },

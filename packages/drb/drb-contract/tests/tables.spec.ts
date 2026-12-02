@@ -13,6 +13,7 @@ import {
   innerAvailability,
   leavesOf,
   memberAt,
+  outersOf,
   pathBetween,
   resourceRefSchema,
   standingOf,
@@ -229,6 +230,20 @@ describe('members and what they answer', () => {
   it('names the DRBs in use that hold one as a direct member', () => {
     expect(holdersOf(tenant, id('b'))).toEqual([id('a')])
     expect(holdersOf(tenant, id('a'))).toEqual([])
+  })
+
+  it('names the DRBs in use that reach one through members, nearest first, each once', () => {
+    const graph = tenantOf(
+      drb('b'),
+      drb('c', [inner('b')]),
+      drb('d', [inner('b')]),
+      drb('a', [inner('c'), inner('d'), inner('b')]),
+      drb('f', [inner('a')]),
+      drb('e', [inner('b')], RELEASED),
+    )
+    expect(outersOf(graph, id('b'))).toEqual([id('c'), id('d'), id('a'), id('f')])
+    expect(outersOf(graph, id('c'))).toEqual([id('a'), id('f')])
+    expect(outersOf(graph, id('f'))).toEqual([])
   })
 
   it('marks each member and infers nothing about the whole', () => {

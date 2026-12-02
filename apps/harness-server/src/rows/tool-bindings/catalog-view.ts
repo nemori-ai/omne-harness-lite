@@ -26,6 +26,7 @@ import {
   type RecordedResident,
 } from '../tool-host/held-recorded.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
+import { verifyPersonCall } from '../tool-runtime/person-call.ts'
 import { verifySessionWork } from '../tool-runtime/session-work.ts'
 
 type CatalogWork = Pick<
@@ -69,14 +70,14 @@ async function heldEntries(
   held: ReleaseCatalogViewPorts['held'],
   access: Access<unknown>,
   official: ReadonlySet<string>,
-  work: CatalogWork,
+  given: CatalogWork['residents'],
 ): Promise<readonly Entry[] | undefined> {
   if (held === undefined) return []
   const turn = held.turn === undefined ? null : await held.turn(access)
   if (turn === undefined) return undefined
   const names = await held.names(access, turn)
   if (names === undefined) return undefined
-  const residents = new Set(work.residents.map(item => item.capability))
+  const residents = new Set(given.map(item => item.capability))
   const entries = new Map<string, Entry>()
   for (const name of names) {
     if (official.has(name)) continue
@@ -92,7 +93,7 @@ async function heldEntries(
     })
   }
   // A resident whose tool is not in force now keeps the version the session took: the catalog answers for it in its shape.
-  for (const resident of work.residents) {
+  for (const resident of given) {
     if (resident.definition !== undefined) continue
     if (official.has(resident.capability) || entries.has(resident.capability)) continue
     const recorded = await held.recorded?.(access, resident)
@@ -117,6 +118,49 @@ function sourcedEntries(access: Access<unknown>, work: CatalogWork): readonly En
   })
 }
 
+type Trusted = Extract<ToolRelease, { kind: 'trusted' }>
+const releaseEntries = (
+  ports: ReleaseCatalogViewPorts,
+  release: Trusted,
+  residents: ReadonlySet<string>,
+): Entry[] =>
+  release.manifest.entries.map(entry => {
+    const knownDefinition = ports.knownDefinition?.(entry.asset.name)
+    return {
+      key: { layer: { kind: 'official' as const }, asset: entry.asset },
+      resident: residents.has(entry.asset.name),
+      ...(knownDefinition === undefined ? {} : { knownDefinition }),
+    }
+  })
+
+async function personView(
+  ports: ReleaseCatalogViewPorts,
+  access: Access<unknown>,
+  account: string,
+) {
+  const release = ports.release()
+  if (release.kind !== 'trusted') return unavailable('release unavailable')
+  const entries = releaseEntries(ports, release, new Set())
+  const official = new Set(release.manifest.entries.map(entry => entry.asset.name))
+  const held = await heldEntries(ports.held, access, official, [])
+  if (held === undefined) return unavailable('what the tenant holds cannot be read')
+  entries.push(...held)
+  const keys = entries.map(entry => ({
+    key: entry.key,
+    knownDefinition: entry.knownDefinition?.adoption ?? null,
+  }))
+  return succeed({
+    scope: {
+      owner: '@omne-harness/harness-server',
+      record: `tool-catalog:person:${account}`,
+      revision: '1',
+      digest: canonicalDigest({ tenant: access.tenant, account }),
+    },
+    revision: canonicalDigest({ person: account, entries: keys }),
+    entries,
+  })
+}
+
 export function createReleaseCatalogView(
   ports: ReleaseCatalogViewPorts,
 ): LocalToolCatalogViewSource<unknown> {
@@ -125,7 +169,10 @@ export function createReleaseCatalogView(
       try {
         const verified = await verifySessionWork(ports.verifier(), access.principal, access.tenant)
         if (verified.kind === 'unavailable') return unavailable(verified.diagnostic)
-        if (verified.kind === 'denied') return denied()
+        if (verified.kind === 'denied') {
+          const person = await verifyPersonCall(ports.verifier(), access.principal, access.tenant)
+          return person.kind === 'person' ? personView(ports, access, person.account) : denied()
+        }
         const session = verified.session as SessionId
         const work = await ports.readWork({ ...access, session })
         if (work === undefined) return unavailable('Session absent')
@@ -142,16 +189,9 @@ export function createReleaseCatalogView(
         if (release.kind !== 'trusted') return unavailable('release unavailable')
         const residents = new Set(work.ok.residents.map(item => item.capability))
         // Every tool of the release, and every tool this tenant holds in force: what is lawful now, not what the definition names.
-        const entries: Entry[] = release.manifest.entries.map(entry => {
-          const knownDefinition = ports.knownDefinition?.(entry.asset.name)
-          return {
-            key: { layer: { kind: 'official' as const }, asset: entry.asset },
-            resident: residents.has(entry.asset.name),
-            ...(knownDefinition === undefined ? {} : { knownDefinition }),
-          }
-        })
+        const entries = releaseEntries(ports, release, residents)
         const official = new Set(release.manifest.entries.map(entry => entry.asset.name))
-        const held = await heldEntries(ports.held, access, official, work.ok)
+        const held = await heldEntries(ports.held, access, official, work.ok.residents)
         // Unread, a session whose residents are all of the release goes on with those; one that keeps another tool waits.
         if (
           held === undefined &&

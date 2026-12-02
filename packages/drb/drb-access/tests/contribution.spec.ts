@@ -181,6 +181,23 @@ describe('managing, through the real services', () => {
   })
 })
 
+describe('a DRB the idle check put to sleep, read by a person', () => {
+  it('shows it asleep, and its record says the system slept it, without waking it', async () => {
+    const w = world()
+    const drb = await w.make()
+    const system = { kind: 'system', component: 'drb.idle-check' } as const
+    const asker = { tenant: TENANT as never, principal: PERSON }
+    expect((await w.services.close.sleep(asker, system, drb as never)).kind).toEqual('done')
+    const shown = await w.call('show', { tenant: TENANT, drb })
+    const record = await w.call('history', { tenant: TENANT, drb, after: 1, limit: 10 })
+    expect([
+      shown.outcome,
+      shown.body.standing,
+      record.body.entries.map((each: any) => [each.by, each.what.kind]),
+    ]).toEqual(['succeeded', 'sleeping', [[system, 'slept']]])
+  })
+})
+
 describe('using, through the real services', () => {
   it('asks the named session to use it and to leave, and records the person', async () => {
     const w = world()
@@ -248,7 +265,7 @@ describe('using, through the real services', () => {
     })
     expect([handed.outcome, w.ports.handed]).toEqual([
       'succeeded',
-      [{ to: 'session-2', input: 'h1', words: 'go on' }],
+      [{ to: 'session-2', input: 'h1', words: `接手 DRB ${drb}：go on` }],
     ])
   })
 })

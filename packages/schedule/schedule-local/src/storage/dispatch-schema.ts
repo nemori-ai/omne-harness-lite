@@ -16,6 +16,8 @@ import { PARTICIPANT, quotaEffectSchema, quotaHoldingSchema, storageScopeSchema 
 export const DISPATCH_MIGRATION = { owner: PARTICIPANT, id: 'schedule-dispatch-1' }
 export const NOTICES_MIGRATION = { owner: PARTICIPANT, id: 'schedule-notices-1' }
 export const NOTICES_TABLES = ['sc_job_notices']
+/** The schedules that select a DRB, by the DRB: a column of `sc_schedules`. */
+export const DRB_MIGRATION = { owner: PARTICIPANT, id: 'schedule-drb-1' }
 export const DISPATCH_TABLES = [
   'sc_watch',
   'sc_dispatch',

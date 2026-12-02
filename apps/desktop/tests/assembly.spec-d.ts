@@ -4,6 +4,7 @@ import { canvasElement, canvasIntake, canvasPicker } from '@omne-harness/canvas-
 import { createDrbUiModule, drbChoicesKey } from '@omne-harness/drb-ui/cordis'
 import { createMcpUiModule } from '@omne-harness/mcp-ui/cordis'
 import { modelChoicesKey } from '@omne-harness/model-ui/cordis'
+import { inboxSections, notificationObjectPicker } from '@omne-harness/notification-ui/cordis'
 import { createMediaUiModule, mediaPictureIntakeKey } from '@omne-harness/media-ui/cordis'
 import {
   createSessionUiModule,
@@ -95,4 +96,10 @@ it('the sessions the session interface lists fit what the DRB page picks one fro
   expectTypeOf(createDrbUiModule).toBeCallableWith({ sessions: sessionPickerKey })
   // @ts-expect-error a list of DRBs is not a list of sessions
   createDrbUiModule({ sessions: drbChoicesKey })
+})
+
+it('the point of pickers on the notification page fits where the DRB interface puts its picker', () => {
+  expectTypeOf(createDrbUiModule).toBeCallableWith({ objectPickers: notificationObjectPicker })
+  // @ts-expect-error the point of a section of the notification page draws no picker
+  createDrbUiModule({ objectPickers: inboxSections })
 })

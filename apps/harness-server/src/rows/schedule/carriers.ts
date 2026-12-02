@@ -89,17 +89,17 @@ export function programExecutorOf(carriers: Carriers): ScheduleJobExecutor {
   }
 }
 
-function present(carriers: Carriers, need: ScheduleCarrierNeed, tenant: string): boolean {
+function present(carriers: Carriers, need: ScheduleCarrierNeed, tenant: string | null): boolean {
   if (need.kind === 'executor') return carriers.executors.get(need.ref) !== undefined
   if (need.kind === 'program') return carriers.programs.get(need.ref, tenant) !== undefined
   return carriers.results.has(need)
 }
 
-/** The carriers a purpose of this tenant selects that are not registered now, by name. */
+/** The carriers a purpose of this tenant selects that are not registered now, by name; null reads the deployment's programs. */
 export function missingCarriers(
   carriers: Carriers,
   purpose: SchedulePurpose,
-  tenant: string,
+  tenant: string | null,
 ): readonly string[] {
   return carriersOf(purpose)
     .filter(need => !present(carriers, need, tenant))

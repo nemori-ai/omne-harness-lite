@@ -48,10 +48,14 @@ export type NotificationLocalConfiguration = Omit<NotificationLocalOptions, 'sql
 class LocalSending extends NotificationSendingService {
   readonly send: NotificationSending['send']
   readonly querySend: NotificationSending['querySend']
+  readonly closeScope: NotificationSending['closeScope']
+  readonly prune: NotificationSending['prune']
   constructor(ctx: Context, face: NotificationSending) {
     super(ctx)
     this.send = face.send
     this.querySend = face.querySend
+    this.closeScope = face.closeScope
+    this.prune = face.prune
   }
 }
 

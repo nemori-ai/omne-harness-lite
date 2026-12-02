@@ -1,7 +1,13 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { createScheduleManagementIdentity, staggerOffsetMs } from '@omne-harness/schedule'
 import {
+  assignSystemFeatures,
+  createScheduleManagementIdentity,
+  staggerOffsetMs,
+} from '@omne-harness/schedule'
+import {
+  ScheduleCallContextSchema,
   ScheduleFeatureInfoSchema,
+  type ScheduleCallContext,
   type ScheduleFeature,
   type ScheduleManagementResult,
 } from '@omne-harness/schedule-contract'
@@ -39,13 +45,19 @@ afterEach(async () => {
   feature = made()
   await Promise.all(worlds.splice(0).map(world => world.close()))
 })
-async function world() {
-  const value = await openWorld({ features })
+async function world(over: Parameters<typeof openWorld>[0] = {}) {
+  const value = await openWorld({ features, ...over })
   worlds.push(value)
   return value
 }
-const subscribe = (w: World, key: string, parameters = {}, name = 'tea.daily') =>
-  w.commands.subscribe(context, {
+const subscribe = (
+  w: World,
+  key: string,
+  parameters = {},
+  name = 'tea.daily',
+  caller: ScheduleCallContext = context,
+) =>
+  w.commands.subscribe(caller, {
     feature: name,
     parameters,
     meta: { operationKey: key, expectedRevision: null },
@@ -213,4 +225,99 @@ describe('the digest of a stored command', () => {
       digest(['omne.schedule.management.sql-command/1', legacy]),
     )
   })
+})
+
+const system = ScheduleCallContextSchema.parse({
+  ...context,
+  principalRef: 'harness-server.schedule',
+  owner: { kind: 'system', systemScopeRef: 'harness-server.schedule' },
+  actor: { kind: 'system', actorRef: 'harness-server.schedule' },
+})
+const systemWorld = () =>
+  world({ scope: { kind: 'system' }, transactionDomain: 'system.schedule', context: system })
+const schedules = (w: World) => w.sql('SELECT count(*) AS n FROM sc_schedules')[0]?.['n']
+
+describe('a feature no one can control is taken only when the system assigns it to itself', () => {
+  it('a system actor for the system owner: laid out as its schedule, written by the system', async () => {
+    feature = made({ controllable: false })
+    const w = await systemWorld()
+    const view = committed(await subscribe(w, 'system:tea.daily:1', {}, 'tea.daily', system))
+    expect([view.owner, view.author, view.subscription?.feature]).toEqual([
+      system.owner,
+      { kind: 'system', principalRef: 'harness-server.schedule' },
+      'tea.daily',
+    ])
+  }, 15000)
+
+  it('a person for the system owner is refused as not controllable', async () => {
+    feature = made({ controllable: false })
+    const w = await systemWorld()
+    const person = { ...system, actor: { kind: 'human', actorRef: 'alice' } } as const
+    const refused = await subscribe(w, 'k', {}, 'tea.daily', person)
+    expect([outcome(refused), schedules(w)]).toEqual(['not_controllable', 0])
+  }, 15000)
+
+  it('a system actor for a tenant owner is refused as not controllable', async () => {
+    feature = made({ controllable: false })
+    const w = await world()
+    const actor = { ...context, actor: { kind: 'system', actorRef: 'harness-server.schedule' } }
+    const refused = await subscribe(w, 'k', {}, 'tea.daily', actor as ScheduleCallContext)
+    expect([outcome(refused), schedules(w)]).toEqual(['not_controllable', 0])
+  }, 15000)
+})
+
+describe('laying out the features no one can control, in the system application', () => {
+  let catalog: ScheduleFeature[] | 'unreadable' = []
+  const source = {
+    lookup: (name: string) =>
+      catalog === 'unreadable'
+        ? ('unreadable' as const)
+        : (catalog.find(each => each.name === name) ?? ('absent' as const)),
+    list: () => catalog,
+  }
+  const open = () =>
+    world({
+      scope: { kind: 'system' },
+      transactionDomain: 'system.schedule',
+      context: system,
+      features: source,
+    })
+  const assign = (w: World) =>
+    assignSystemFeatures({ features: source, subscribe: w.commands.subscribe }, system)
+  const shape = (all: Awaited<ReturnType<typeof assign>>) =>
+    all === 'unreadable' ? all : all.map(each => [each.operationKey, each.outcome])
+
+  it('none of its key yet: one schedule under the fixed key; a controllable feature is left to subscriptions', async () => {
+    catalog = [made({ controllable: false }), made({ name: 'tea.weekly', controllable: true })]
+    const w = await open()
+    const first = await assign(w)
+    expect([shape(first), schedules(w)]).toEqual([[['system:tea.daily:1', 'laidOut']], 1])
+  }, 15000)
+
+  it('the same key again answers the first result and writes nothing', async () => {
+    catalog = [made({ controllable: false })]
+    const w = await open()
+    const first = await assign(w)
+    const again = await assign(w)
+    const [made1] = first === 'unreadable' ? [] : first
+    expect({ again, n: schedules(w) }).toEqual({
+      again: [{ ...made1, outcome: 'present', result: { ...made1!.result, replayed: true } }],
+      n: 1,
+    })
+  }, 15000)
+
+  it('another live one of the feature counts as present and writes nothing', async () => {
+    catalog = [made({ controllable: false })]
+    const w = await open()
+    await assign(w)
+    catalog = [made({ controllable: false, version: 2 })]
+    const later = await assign(w)
+    expect([shape(later), schedules(w)]).toEqual([[['system:tea.daily:2', 'present']], 1])
+  }, 15000)
+
+  it('a catalog that cannot be read answers unreadable', async () => {
+    catalog = 'unreadable'
+    const w = await open()
+    expect([await assign(w), schedules(w)]).toEqual(['unreadable', 0])
+  }, 15000)
 })

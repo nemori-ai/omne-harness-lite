@@ -11,9 +11,17 @@ import type {
   ToolHostAccess,
 } from '@omne-harness/tool-host-local'
 import type { LocalToolRuntimeInput } from '@omne-harness/tool-host-local/cordis'
+import type { ConsumerRef } from '@omne-harness/tool-contract'
 import { SESSION_WORK_OWNER } from '../authorization/principals.ts'
 import { createToolAccessGuard, createToolAccountsGuard } from '../authorization/tool-access.ts'
 import type { ToolRuntimeHolder } from './holder.ts'
+import {
+  PERSON_CALL_CONSUMER,
+  PERSON_CALLS_COMPONENT,
+  PERSON_CALLS_OWNER,
+  personCallOf,
+  verifyPersonCall,
+} from './person-call.ts'
 import {
   SESSION_WORK_COMPONENT,
   sessionWorkOf,
@@ -50,33 +58,92 @@ async function projectWith(
   verifier: PrincipalVerifier,
   principal: unknown,
 ): ReturnType<LocalToolRuntimeInput['subjects']['project']> {
-  const verdict = await verifySessionWork(verifier, principal)
+  const verdict = await callerWith(verifier, principal)
   if (verdict.kind === 'unavailable') return unavailableSubject(verdict.diagnostic)
   if (verdict.kind === 'denied') return deniedSubject()
-  const subject: LocalToolControlSubject = {
-    tenant: verdict.principal.tenant,
-    kind: 'acting-for-tenant',
-    actor: { component: SESSION_WORK_COMPONENT },
-    work: { owner: SESSION_WORK_OWNER, work: verdict.session },
-  }
+  const subject: LocalToolControlSubject =
+    verdict.kind === 'session'
+      ? {
+          tenant: verdict.tenant,
+          kind: 'acting-for-tenant',
+          actor: { component: SESSION_WORK_COMPONENT },
+          work: { owner: SESSION_WORK_OWNER, work: verdict.session },
+        }
+      : {
+          tenant: verdict.tenant,
+          kind: 'acting-for-tenant',
+          actor: { component: PERSON_CALLS_COMPONENT },
+          work: { owner: PERSON_CALLS_OWNER, work: verdict.account },
+        }
   return succeed(subject)
+}
+
+type TenantJson = Readonly<{
+  name: 'TenantId'
+  organization: Readonly<{ name: 'OrganizationId'; text: string }>
+  account: Readonly<{ name: 'AccountId'; text: string }>
+}>
+
+function tenantJson(tenant: TenantId): TenantJson {
+  return {
+    name: 'TenantId',
+    organization: { name: 'OrganizationId', text: tenant.organization.text },
+    account: { name: 'AccountId', text: tenant.account.text },
+  }
 }
 
 function encodePrincipal(principal: unknown): PrincipalJson {
   const work = sessionWorkOf(principal)
-  if (work === undefined)
-    throw new TypeError('Only a session work principal is kept in an invocation source')
-  const tenant = work.principal.tenant
+  if (work !== undefined)
+    return {
+      kind: 'acting-for-tenant',
+      actor: { kind: 'system', component: SESSION_WORK_COMPONENT },
+      work: { owner: SESSION_WORK_OWNER, work: work.session },
+      tenant: tenantJson(work.principal.tenant),
+    }
+  const person = personCallOf(principal)
+  if (person === undefined)
+    throw new TypeError('Only a session work or a person call principal is kept in a source')
   return {
     kind: 'acting-for-tenant',
-    actor: { kind: 'system', component: SESSION_WORK_COMPONENT },
-    work: { owner: SESSION_WORK_OWNER, work: work.session },
-    tenant: {
-      name: 'TenantId',
-      organization: { name: 'OrganizationId', text: tenant.organization.text },
-      account: { name: 'AccountId', text: tenant.account.text },
-    },
+    actor: { kind: 'system', component: PERSON_CALLS_COMPONENT },
+    work: { owner: PERSON_CALLS_OWNER, work: person.account },
+    tenant: tenantJson(person.principal.tenant),
   }
+}
+
+/** Who calls: the work of a session, or a person; each named by what it is, verified now. */
+export type ReleaseToolCaller =
+  | Readonly<{ kind: 'session'; tenant: TenantId; session: string }>
+  | Readonly<{ kind: 'person'; tenant: TenantId; account: string }>
+  | Readonly<{ kind: 'denied' }>
+  | Readonly<{ kind: 'unavailable'; diagnostic: string }>
+
+async function callerWith(
+  verifier: PrincipalVerifier,
+  principal: unknown,
+  tenant?: TenantId,
+): Promise<ReleaseToolCaller> {
+  const work = await verifySessionWork(verifier, principal, tenant)
+  if (work.kind === 'session')
+    return { kind: 'session', tenant: work.principal.tenant, session: work.session }
+  if (work.kind === 'unavailable') return work
+  const person = await verifyPersonCall(verifier, principal, tenant)
+  if (person.kind === 'person')
+    return { kind: 'person', tenant: person.principal.tenant, account: person.account }
+  return person
+}
+
+/** The consumer each caller may name: the Agent's action for a session, the person's own calls for a person. */
+function consumerFits(caller: ReleaseToolCaller, consumer: ConsumerRef): boolean {
+  if (caller.kind === 'session')
+    return consumer.owner === AGENT_CONSUMER_OWNER && consumer.purpose === AGENT_CONSUMER_PURPOSE
+  return (
+    caller.kind === 'person' &&
+    consumer.owner === PERSON_CALL_CONSUMER.owner &&
+    consumer.purpose === PERSON_CALL_CONSUMER.purpose &&
+    consumer.work === caller.account
+  )
 }
 
 export const releasePrincipalCodec: PrincipalCodec<unknown> = Object.freeze({
@@ -91,6 +158,7 @@ export type ReleaseToolIdentity = Readonly<{
   sourceAuthority: ToolInvokeAuthority<unknown>
   sessionOf(principal: unknown, tenant: TenantId): Promise<string | undefined>
   sessionWork(principal: unknown, tenant: TenantId): Promise<VerifiedSessionWork>
+  caller(principal: unknown, tenant: TenantId): Promise<ReleaseToolCaller>
 }>
 
 export function createReleaseToolIdentity(holder: ToolRuntimeHolder): ReleaseToolIdentity {
@@ -140,28 +208,40 @@ export function createReleaseToolIdentity(holder: ToolRuntimeHolder): ReleaseToo
         })
       }
     },
+    async resolvePersonCall({ tenant, account }) {
+      const principal = holder.personCalls(tenant)
+      if (principal === undefined)
+        return fail({
+          kind: 'unavailable',
+          dependency: 'personCalls',
+          diagnostic: 'the person call principal was not issued',
+        })
+      return personCallOf(principal, tenant)?.account === account
+        ? succeed<unknown>(principal)
+        : fail({ kind: 'denied', action: 'tool-person-call' })
+    },
   }
+
+  const caller = (principal: unknown, tenant?: TenantId) => callerWith(verifier, principal, tenant)
+  const notCaller = (verdict: ReleaseToolCaller): AccessVerdict =>
+    verdict.kind === 'unavailable'
+      ? { kind: 'unavailable', diagnostic: 'principal verifier unavailable' }
+      : { kind: 'denied', reason: 'not-a-session-work-principal' }
 
   const sourceAuthority: ToolInvokeAuthority<unknown> = {
     async qualify(input): Promise<AccessVerdict> {
-      const projected = await project(input.principal)
-      if ('failure' in projected)
-        return projected.failure.kind === 'denied'
-          ? { kind: 'denied', reason: 'not-a-session-work-principal' }
-          : { kind: 'unavailable', diagnostic: 'principal verifier unavailable' }
-      if (!tenantEquals(projected.ok.tenant, input.tenant))
+      const verdict = await caller(input.principal)
+      if (verdict.kind !== 'session' && verdict.kind !== 'person') return notCaller(verdict)
+      if (!tenantEquals(verdict.tenant, input.tenant))
         return { kind: 'denied', reason: 'foreign-tenant' }
-      return input.consumer.owner === AGENT_CONSUMER_OWNER &&
-        input.consumer.purpose === AGENT_CONSUMER_PURPOSE
-        ? { kind: 'allowed' }
-        : { kind: 'denied', reason: 'not-an-agent-action-consumer' }
+      if (consumerFits(verdict, input.consumer)) return { kind: 'allowed' }
+      return verdict.kind === 'session'
+        ? { kind: 'denied', reason: 'not-an-agent-action-consumer' }
+        : { kind: 'denied', reason: 'not-a-person-call-consumer' }
     },
     async samePrincipal({ current, original }): Promise<AccessVerdict> {
-      const projected = await project(current)
-      if ('failure' in projected)
-        return projected.failure.kind === 'denied'
-          ? { kind: 'denied', reason: 'not-a-session-work-principal' }
-          : { kind: 'unavailable', diagnostic: 'principal verifier unavailable' }
+      const verdict = await caller(current)
+      if (verdict.kind !== 'session' && verdict.kind !== 'person') return notCaller(verdict)
       try {
         return canonicalDigest(encodePrincipal(current)) === canonicalDigest(original)
           ? { kind: 'allowed' }
@@ -178,5 +258,6 @@ export function createReleaseToolIdentity(holder: ToolRuntimeHolder): ReleaseToo
     sourceAuthority,
     sessionOf,
     sessionWork,
+    caller,
   })
 }

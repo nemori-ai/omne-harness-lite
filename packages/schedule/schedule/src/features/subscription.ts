@@ -1,5 +1,6 @@
 import {
   ScheduleDefinitionSchema,
+  type ScheduleCallContext,
   type ScheduleDefinition,
   type ScheduleDomainError,
   type ScheduleFeature,
@@ -84,17 +85,24 @@ export function plannedSubscription(
   return { ...plan.subscription, staggerOffsetMs: offset }
 }
 
-/** Subscribing an owner: the feature on the point, controllable, parameters as declared, no live subscription of the owner to it. */
+/** Whether the call is the system assigning a feature to itself: a system actor for a system owner. */
+export function assignedBySystem(context: Pick<ScheduleCallContext, 'owner' | 'actor'>): boolean {
+  return context.owner.kind === 'system' && context.actor.kind === 'system'
+}
+
+/** Subscribing an owner: the feature on the point, controllable or assigned by the system, parameters as declared, no live subscription of the owner to it. */
 export function decideSubscribe(
   input: Readonly<{
     feature: ScheduleFeature | undefined
     parameters: ScheduleFeatureParameters
     owned: readonly ScheduleView[]
+    assigned: boolean
   }>,
 ): SubscriptionDecision {
   const { feature } = input
   if (feature === undefined) return refused('unknown_feature', 'No such system feature')
-  if (!feature.controllable) return refused('not_controllable', 'The feature is not controllable')
+  if (!feature.controllable && !input.assigned)
+    return refused('not_controllable', 'The feature is not controllable')
   const parameters = featureParameters(feature, input.parameters)
   if (parameters === null) return refused('invalid_parameters', 'Parameters do not match')
   const live = input.owned.some(

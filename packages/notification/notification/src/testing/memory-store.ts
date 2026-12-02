@@ -3,6 +3,7 @@ import {
   recipientKey,
   type Beat,
   type BoxEntry,
+  type ClosedScope,
   type Destination,
   type DestinationRef,
   type InboxPage,
@@ -35,6 +36,7 @@ import {
 import { writeDestination } from '../transactions/destinations.ts'
 import { markNotification, snoozeNotification } from '../transactions/mark.ts'
 import { writePullState } from '../transactions/pull.ts'
+import { closeScope, pruneScopes } from '../transactions/scopes.ts'
 import {
   writeBeat,
   writeCeiling,
@@ -61,6 +63,7 @@ export type TenantFacts = {
   reminders: Set<string>
   members: Map<string, Member>
   pulls: Map<string, PullState>
+  closedScopes: Map<string, ClosedScope>
   sequence: number
 }
 
@@ -89,6 +92,7 @@ const emptyFacts = (): TenantFacts => ({
   reminders: new Set(),
   members: new Map(),
   pulls: new Map(),
+  closedScopes: new Map(),
   sequence: 0,
 })
 
@@ -170,6 +174,20 @@ export function memoryTxn(facts: TenantFacts): NotificationTxn {
     send: (source, eventId) => facts.sends.get(sendKey(source, eventId)) ?? null,
     insertSend(record) {
       facts.sends.set(sendKey(record.identity.source, record.identity.eventId), record)
+    },
+    replaceSend(record) {
+      facts.sends.set(sendKey(record.identity.source, record.identity.eventId), record)
+    },
+    subscriptionsIn: (source, scope) =>
+      [...facts.subscriptions.values()].filter(
+        subscription =>
+          subscription.source === source &&
+          subscription.scope.kind === 'subject' &&
+          subscription.scope.equals === scope,
+      ),
+    closedScope: (source, scope) => facts.closedScopes.get(sendKey(source, scope)) ?? null,
+    putClosedScope(record) {
+      facts.closedScopes.set(sendKey(record.source, record.scope), record)
     },
     recipients: () => [...facts.recipients.values()],
     ensureRecipient(recipient) {
@@ -324,14 +342,16 @@ function summary(facts: TenantFacts, record: NotificationRecord): NotificationSu
 type Commit = <T>(tenant: TenantId, script: (txn: NotificationTxn) => T) => Promise<StoreAnswer<T>>
 type Read = <T>(tenant: TenantId, query: (facts: TenantFacts) => T) => StoreRead<T>
 
-function pullFaces(
+function sourceFaces(
   commit: Commit,
   read: Read,
-): Pick<NotificationStore, 'setPullState' | 'pullStates'> {
+): Pick<NotificationStore, 'setPullState' | 'pullStates' | 'closeScope' | 'prune'> {
   const bySource = (a: PullState, b: PullState) =>
     a.source < b.source ? -1 : a.source > b.source ? 1 : 0
   return {
     setPullState: (tenant, command) => commit(tenant, txn => writePullState(txn, command)),
+    closeScope: (tenant, command) => commit(tenant, txn => closeScope(txn, command)),
+    prune: (tenant, command) => commit(tenant, txn => pruneScopes(txn, command)),
     pullStates: async tenant => read(tenant, facts => [...facts.pulls.values()].sort(bySource)),
   }
 }
@@ -409,7 +429,7 @@ export function createMemoryStore(): MemoryStore {
     formBeat: (tenant, command) => commit(tenant, txn => formBeatUnit(txn, command)),
     remind: (tenant, command) => commit(tenant, txn => remindStanding(txn, command)),
     recordDelivery: (tenant, command) => commit(tenant, txn => recordDelivery(txn, command)),
-    ...pullFaces(commit, read),
+    ...sourceFaces(commit, read),
     destinations: async (tenant, recipient) =>
       read(tenant, facts => memoryTxn(facts).destinations(recipient)),
     delivery: async (tenant, now) =>

@@ -8,6 +8,7 @@ import {
   commandGuide,
   deriveDefinition,
   judgeToolDefinition,
+  programFunctions,
 } from '@omne-harness/tool-contract/provider'
 import {
   agentsCommandNames,
@@ -73,6 +74,37 @@ describe('the Agents declaration', () => {
       unless: [],
       start: 'launch',
     })
+  })
+
+  it('opens dispatch, show and withdraw to programs with a value each, and closes the others', () => {
+    const { created } = author()
+    const definition = deriveDefinition(
+      {
+        asset: { name: 'Agents', adoption: agentsToolModule.executor },
+        requiredCapabilities: [],
+        programmable: true,
+      },
+      created.facts,
+    )
+    expect(judgeToolDefinition(definition)).toHaveProperty('ok')
+    if (definition.kind !== 'commands') throw new Error('commands')
+    expect(definition.commands.map(item => [item.name, item.program])).toEqual([
+      ['help', { kind: 'closed' }],
+      ['targets', { kind: 'closed' }],
+      ['dispatch', { kind: 'open', unless: [] }],
+      ['show', { kind: 'open', unless: [] }],
+      ['withdraw', { kind: 'open', unless: [] }],
+      ['report', { kind: 'closed' }],
+      ['message', { kind: 'closed' }],
+      ['list', { kind: 'closed' }],
+    ])
+    expect(
+      programFunctions(definition).map(one => [one.command, one.returns.program.kind]),
+    ).toEqual([
+      ['dispatch', 'json'],
+      ['show', 'json'],
+      ['withdraw', 'json'],
+    ])
   })
 
   it('needs an intent on a dispatch, which runs in the background, and on no other command', () => {

@@ -17,6 +17,7 @@ import {
   sourceNameSchema,
   termSchema,
   type Beat,
+  type ClosedScope,
   type Destination,
   type NotificationRecord,
   type PullState,
@@ -52,6 +53,9 @@ export const PULLS_TABLE = 'nt_pulls'
 export const FILTER_MIGRATION = { owner: PARTICIPANT, id: 'notification-5' }
 /** Subscriptions keyed by their filter too; `nt_subscriptions` is empty from the fifth migration on. */
 export const SUBSCRIPTIONS_TABLE = 'nt_subscriptions_v2'
+export const CLOSED_MIGRATION = { owner: PARTICIPANT, id: 'notification-6' }
+/** The scopes a source closed, keyed by source and scope in the tenant's domain. */
+export const CLOSED_SCOPES_TABLE = 'nt_closed_scopes'
 export const ALL_TABLES = [
   ...TABLES,
   MEMBERS_TABLE,
@@ -61,6 +65,7 @@ export const ALL_TABLES = [
   FAILURES_TABLE,
   PULLS_TABLE,
   SUBSCRIPTIONS_TABLE,
+  CLOSED_SCOPES_TABLE,
 ]
 
 export const sendRecordSchema = z.strictObject({
@@ -97,6 +102,14 @@ export const subscriptionSchema = z.strictObject({
   creator: creatorSchema,
   expired: z.boolean(),
 }) satisfies z.ZodType<Subscription>
+
+export const closedScopeSchema = z.strictObject({
+  source: sourceNameSchema,
+  scope: z.string().min(1),
+  event: sendIdentitySchema,
+  levels: z.strictObject({ person: z.enum(['weak', 'strong']), agent: z.enum(['weak', 'strong']) }),
+  closedAt: instantSchema,
+}) satisfies z.ZodType<ClosedScope>
 
 export const beatSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('default') }),
@@ -214,5 +227,7 @@ export const SCRIPTS = [
   'remind',
   'recordDelivery',
   'setPullState',
+  'closeScope',
+  'prune',
 ] as const
 export type ScriptName = (typeof SCRIPTS)[number]

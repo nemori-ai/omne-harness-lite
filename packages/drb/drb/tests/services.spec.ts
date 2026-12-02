@@ -255,6 +255,7 @@ describe('doing something through a DRB', () => {
         asker: ASKER,
         target: { tool: 'Files', command: 'write' },
         args: { path: '/root/drafts/poster.md', text: 'hi' },
+        on: { drb: w.id },
       },
     ])
     expect(
@@ -341,6 +342,27 @@ describe('doing something through a DRB', () => {
     )
   })
 
+  it('notes a call as soon as the tool names it, once, so a call whose end is not known is still found (806)', async () => {
+    const w = await setup()
+    w.ports.answerCalls(async (_call, id, accepted) => {
+      await accepted?.(id)
+      return { kind: 'unknown', call: id }
+    })
+    expect(await w.run('drafts.send', { path: 'a' }, 'k1')).toEqual({ kind: 'unknown' })
+    w.ports.answerCalls(async (_call, id, accepted) => {
+      await accepted?.(id)
+      return { kind: 'called', call: id, result: null }
+    })
+    expect(valueOf(await w.run('drafts.send', { path: 'b' }, 'k2')).call).toBe('call-2')
+    const notes = valueOf(await w.services.manage.history(ASKER, w.id, 1, 10))
+      .map(entry => entry.what)
+      .filter(what => what.kind === 'call')
+    expect(notes).toEqual([
+      { kind: 'call', of: 2, call: 'call-1' },
+      { kind: 'call', of: 4, call: 'call-2' },
+    ])
+  })
+
   it('does nothing through a released DRB, nor through an inner one that was released', async () => {
     const w = await setup()
     const basis = valueOf(await w.services.close.impact(ASKER, w.inside, 'release')).basis
@@ -348,7 +370,7 @@ describe('doing something through a DRB', () => {
     expect(codeOf(await w.run('more/notes.search', { path: 'x' }))).toBe('unknown-member')
     const outer = valueOf(await w.services.close.impact(ASKER, w.id, 'release')).basis
     valueOf(await w.services.close.release(ASKER, PERSON, w.id, outer))
-    expect(codeOf(await w.run('drafts.write', { path: 'a' }))).toBe('unknown-member')
+    expect(codeOf(await w.run('drafts.write', { path: 'a' }))).toBe('released')
     expect(w.ports.calls).toEqual([])
   })
 })
@@ -400,7 +422,9 @@ describe('using, handing over and ending a DRB', () => {
     expect(codeOf(await w.services.use.handoff(ASKER, PERSON, input))).toBe('refused-by-consumer')
     w.ports.answers.hand = { kind: 'done' }
     valueOf(await w.services.use.handoff(ASKER, PERSON, input))
-    expect(w.ports.handed).toEqual([{ to: 'session-2', input: 'h1', words: 'please go on' }])
+    expect(w.ports.handed).toEqual([
+      { to: 'session-2', input: 'h1', words: `接手 DRB ${id}：please go on` },
+    ])
     valueOf(await w.services.use.subscribe(ASKER, 'session-1', id, null))
     expect([...(w.ports.subscribed.get(id) ?? [])]).toEqual(['session-1'])
     w.ports.without('subscriptions', 'handoffs')
@@ -409,6 +433,27 @@ describe('using, handing over and ending a DRB', () => {
       reason: 'nothing adapts the port "subscriptions" of DRB now',
     })
     expect((await w.services.use.handoff(ASKER, PERSON, input)).kind).toBe('basis-unavailable')
+  })
+
+  it('asks whether the named consumer can take over before handing, and records one handoff per request key', async () => {
+    const w = world()
+    const id = await w.make('Spring', [])
+    const input = { drb: id, to: 'session-2', request: 'h1', words: 'please go on' }
+    w.ports.answers.able = { kind: 'refused', reason: 'the session is archived' }
+    expect(await w.services.use.handoff(ASKER, PERSON, input)).toMatchObject({
+      refusal: { code: 'refused-by-consumer', reason: 'the session is archived' },
+    })
+    expect(w.ports.handed).toEqual([])
+    w.ports.answers.able = { kind: 'done' }
+    valueOf(await w.services.use.handoff(ASKER, PERSON, input))
+    valueOf(await w.services.use.handoff(ASKER, PERSON, input))
+    valueOf(await w.services.use.handoff(ASKER, PERSON, { ...input, to: 'session-3' }))
+    expect(
+      valueOf(await w.services.manage.history(ASKER, id, 1, 10)).map(entry => entry.what),
+    ).toEqual([
+      { kind: 'handoff', to: 'session-2', input: 'h1' },
+      { kind: 'handoff', to: 'session-3', input: 'h1' },
+    ])
   })
 
   it('gives no impact and closes nothing while one of the four ports cannot be read', async () => {
@@ -595,6 +640,30 @@ describe('using, handing over and ending a DRB', () => {
       state: 'open',
       sleep: 'awake',
     })
+  })
+
+  it('says how a DRB stands from its own row: awake, asleep, released, deleted, or never there', async () => {
+    const w = world()
+    const id = await w.make('Spring', [['drafts', dir('/drafts')]])
+    const standing = async () => valueOf(await w.services.use.standing(ASKER, id))
+    const seen = [await standing()]
+    valueOf(await w.services.close.sleep(ASKER, PERSON, id))
+    seen.push(await standing())
+    const basis = valueOf(await w.services.close.impact(ASKER, id, 'release')).basis
+    valueOf(await w.services.close.release(ASKER, PERSON, id, basis))
+    seen.push(await standing())
+    valueOf(await w.services.close.delete(ASKER, PERSON, id, 'any'))
+    seen.push(await standing())
+    seen.push(valueOf(await w.services.use.standing(ASKER, 'drb_nevernever' as DrbId)))
+    seen.push(valueOf(await w.services.use.standing(OTHER, id)))
+    expect(seen).toEqual(['awake', 'sleeping', 'released', 'deleted', 'absent', 'absent'])
+  })
+
+  it('says it cannot tell how a DRB stands while its row cannot be read, not that it is not there', async () => {
+    const w = world()
+    const id = await w.make('Spring', [['drafts', dir('/drafts')]])
+    w.store.unreadable(true)
+    expect((await w.services.use.standing(ASKER, id)).kind).toBe('basis-unavailable')
   })
 })
 

@@ -211,6 +211,7 @@ describe('serve: the release tree of doubles', () => {
         'drb:real',
         'drb-session:real',
         'drb-resources:real',
+        'drb-notification:real',
         'server-entry:real',
         'identity-access:real',
         'session-access:real',
@@ -245,9 +246,9 @@ describe('serve: the release tree of doubles', () => {
         scope: 'serving',
         accepting: true,
         outcome: 'ready',
-        enabledRows: 142,
+        enabledRows: 143,
         barrierCalls: 1,
-        implementations: { real: 140, 'contract-double': 0, 's0-double': 2 },
+        implementations: { real: 141, 'contract-double': 0, 's0-double': 2 },
       })
       expect(run.of('shutdown-result')[0]).toMatchObject({ overall: 'settled' })
       expect(run.stderr).toEqual(['serve: stop requested: test: startup seen'])

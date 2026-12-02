@@ -2,6 +2,7 @@ import type { PendingSettle } from '@omne-harness/drb-contract'
 import {
   decideClose,
   holdersOf,
+  outersOf,
   refusal,
   type Actor,
   type CloseResult as Decision,
@@ -11,7 +12,7 @@ import {
   type MemberId,
   type SettleEvent,
 } from '@omne-harness/drb-contract'
-import type { DrbTxn } from '../txn.ts'
+import { graphOf, type DrbTxn } from '../txn.ts'
 
 export type CloseCommand = Readonly<{
   action: 'release' | 'delete'
@@ -62,7 +63,8 @@ export function closeDrb(txn: DrbTxn, command: CloseCommand): CloseResult {
   const open = drb as Drb
   const wasOpen = open.life.state === 'open'
   const how = action === 'release' ? 'released' : 'deleted'
-  const holders = holdersOf(new Map(txn.live().map(each => [each.id, each])), id)
+  const graph = graphOf(txn)
+  const holders = holdersOf(graph, id)
   const revision = open.definition.revision
   if (wasOpen) {
     for (const call of [...new Set(command.unsettled)].sort())
@@ -78,6 +80,7 @@ export function closeDrb(txn: DrbTxn, command: CloseCommand): CloseResult {
       member: id,
       how,
       at,
+      outers: outersOf(graph, holder),
     })
   const life = { state: how, at, by } as const
   if (action === 'release') {

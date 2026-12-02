@@ -30,6 +30,7 @@ const MEMBERS = 64
 const actor = oneOf(
   object({ kind: is('person'), principal: { rule: text } }),
   object({ kind: is('agent'), principal: { rule: text }, consumer: { rule: text } }),
+  object({ kind: is('system'), component: { rule: text } }),
 )
 const ref = object({
   kind: { rule: text },
@@ -209,7 +210,7 @@ const refusals = { invalid: refusal, 'not-found': refusal } as const
 /** The commands of the tool DRB on the same services. After `unknown` the same body again recalls what became of it. */
 export const drbProtocol = defineProtocol({
   name: 'drbs',
-  major: 1,
+  major: 2,
   operations: {
     list: {
       ...read,

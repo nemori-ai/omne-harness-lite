@@ -17,6 +17,7 @@ import {
 import {
   DISPATCH_MIGRATION,
   DISPATCH_TABLES,
+  DRB_MIGRATION,
   NOTICES_MIGRATION,
   NOTICES_TABLES,
 } from './dispatch-schema.ts'
@@ -42,6 +43,7 @@ export function scheduleManagementSqlMaterials(): ScheduleManagementSqlMaterials
   const reader = file('read')
   const dispatchMigration = file('dispatch-migration')
   const noticesMigration = file('notices-migration')
+  const drbMigration = file('drb-migration')
   return {
     participants: [
       {
@@ -71,6 +73,12 @@ export function scheduleManagementSqlMaterials(): ScheduleManagementSqlMaterials
         checksum: noticesMigration.digest,
         requires: [MIGRATION, DISPATCH_MIGRATION],
       },
+      {
+        ...DRB_MIGRATION,
+        moduleUrl: drbMigration.moduleUrl,
+        checksum: drbMigration.digest,
+        requires: [MIGRATION, DISPATCH_MIGRATION, NOTICES_MIGRATION],
+      },
     ],
     readHandlers: [
       {
@@ -80,7 +88,7 @@ export function scheduleManagementSqlMaterials(): ScheduleManagementSqlMaterials
         codeDigest: reader.digest,
         ordering: 'snapshot',
         readTables: OWNED,
-        requiresMigrations: [MIGRATION, DISPATCH_MIGRATION, NOTICES_MIGRATION],
+        requiresMigrations: [MIGRATION, DISPATCH_MIGRATION, NOTICES_MIGRATION, DRB_MIGRATION],
         maxRowsRead: 505,
         maxOutputBytes: 8 * 1024 * 1024,
       },

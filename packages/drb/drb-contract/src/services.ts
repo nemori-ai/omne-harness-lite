@@ -52,6 +52,19 @@ export type OutboxItem =
       member: DrbId
       how: 'released' | 'deleted'
       at: Instant
+      outers?: readonly DrbId[]
+    }>
+  | Readonly<{
+      id: string
+      kind: 'operation'
+      drb: DrbId
+      seq: number
+      by: Actor
+      member: MemberPath
+      operation: string
+      call: string | null
+      at: Instant
+      outers?: readonly DrbId[]
     }>
 
 export type PendingSettle = Readonly<{
@@ -60,6 +73,8 @@ export type PendingSettle = Readonly<{
   event: SettleEvent
   since: Instant
   reason: string
+  ref?: ResourceRef
+  role?: string
 }>
 
 export type OperationView = Readonly<{
@@ -164,6 +179,7 @@ export interface DrbUse {
   leave(asker: Asker, by: Actor, consumer: string, request: string): Promise<Outcome<DrbId | null>>
   subscribe(asker: Asker, consumer: string, drb: DrbId, filter: Json | null): Promise<Outcome<null>>
   unsubscribe(asker: Asker, consumer: string, drb: DrbId): Promise<Outcome<null>>
+  standing(asker: Asker, drb: DrbId): Promise<Outcome<Standing>>
   handoff(
     asker: Asker,
     by: Actor,
@@ -181,7 +197,26 @@ export interface DrbClose {
   delete(asker: Asker, by: Actor, id: DrbId, basis: string): Promise<Outcome<Closed>>
   sleep(asker: Asker, by: Actor, id: DrbId): Promise<Outcome<Closed>>
   wake(asker: Asker, by: Actor, id: DrbId): Promise<Outcome<Closed>>
+  idle(asker: Asker, by: Actor): Promise<Outcome<IdleSweep>>
+  retry(asker: Asker, by: Actor): Promise<Outcome<SettleSweep>>
+  unsettled(asker: Asker): Promise<Outcome<readonly Unsettled[]>>
 }
+export type IdleSweep = Readonly<{
+  slept: readonly DrbId[]
+  woke: readonly DrbId[]
+  unread: readonly Readonly<{ drb: DrbId; reason: string }>[]
+}>
+export type SettleKey = Readonly<{ drb: DrbId; member: MemberId; event: SettleEvent }>
+export type SettleSweep = Readonly<{
+  settled: readonly SettleKey[]
+  left: readonly (SettleKey & Readonly<{ reason: string }>)[]
+}>
+export type Unsettled = Readonly<{
+  drb: DrbId
+  title: string
+  roles: readonly string[]
+  since: Instant
+}>
 
 export interface DrbSelections {
   of(asker: Asker, id: DrbId): Promise<Outcome<Selection>>

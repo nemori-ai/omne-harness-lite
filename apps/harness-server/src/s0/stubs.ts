@@ -160,10 +160,15 @@ const TABLE: Readonly<Record<string, Entry>> = {
   'media-canvas': { provides: [], injects: ['dynamis', 'canvas'] },
   drb: {
     provides: ['drb', 'drbResources', 'drbPorts', 'drbChanges'],
-    injects: ['storage', 'dynamis', 'tenantDomainLookup'],
+    injects: ['storage', 'dynamis', 'tenantDomainLookup', 'tenantDomainScannerPrincipal'],
     phase: 'composition',
   },
   'drb-session': { provides: [], injects: ['drbPrincipal'], phase: 'composition' },
+  'drb-notification': {
+    provides: [],
+    injects: ['tenantDomainScannerPrincipal'],
+    phase: 'composition',
+  },
   'drb-resources': { provides: [], injects: [], phase: 'composition' },
   usage: { provides: ['usage', 'usageSources'], injects: ['dynamis'] },
   'usage-adapters': { provides: ['usageSessionScope'], injects: ['usageSources'] },
@@ -591,6 +596,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
       'mcpCallbackReceiver',
       'mcpEndpointConnect',
       'residentEndpoints',
+      'mcpMemberLook',
     ],
     injects: [
       'tenantAssets',

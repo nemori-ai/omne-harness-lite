@@ -1,9 +1,12 @@
 import { z } from 'zod'
 import {
   drbSchema,
+  instantSchema,
   type Drb,
   type DrbId,
+  type Instant,
   type ListQuery,
+  type PendingSettle,
   type RecordEntry,
 } from '@omne-harness/drb-contract'
 import type { DrbTxn, OperationEntry } from '@omne-harness/drb'
@@ -66,6 +69,18 @@ export function operationsOf(entries: readonly RecordEntry[]): OperationEntry[] 
   return entries
     .filter(entry => entry.what.kind === 'operation')
     .map(({ seq }) => ({ seq, call: calls.get(seq) ?? null }))
+}
+
+export function touchedOf(port: SqlPort, drb: DrbId): Instant | null {
+  const [row] = port.execute(
+    "SELECT max(json_extract(record, '$.at')) FROM drb_records WHERE drb = ? AND kind NOT IN ('slept', 'woke') LIMIT 1",
+    [drb],
+  ).rows
+  return instantSchema.nullable().parse(row?.[0] ?? null)
+}
+
+export function allPendingOf(port: SqlPort): PendingSettle[] {
+  return rows(port, pendingSettleSchema, 'SELECT record FROM drb_pending ORDER BY rowid', [])
 }
 
 const recordsSql = (where: string) =>

@@ -1,0 +1,211 @@
+import type {
+  Actor,
+  DrbId,
+  DrbServices,
+  Member,
+  OutboxItem,
+  TenantId as DrbTenantId,
+} from '@omne-harness/drb-contract'
+import {
+  tenantIdSchema,
+  type CallContext,
+  type NotificationSending,
+} from '@omne-harness/notification-contract'
+import { sendAsSource, sourceRequest, type SourceEvent } from '../notification/source-send.ts'
+import { DRB_MEMBER, DRB_OPERATION, DRB_RELEASED, DRB_SOURCE } from './source.ts'
+
+const shortOf = (ref: string) => (ref.length > 12 ? `${ref.slice(0, 8)}…` : ref)
+function whoOf(by: Actor, short = false): string {
+  if (by.kind === 'person') return '人'
+  if (by.kind === 'system') return '系统'
+  return `agent（会话 ${short ? shortOf(by.consumer) : by.consumer}）`
+}
+const verbOf = (how: 'released' | 'deleted') => (how === 'released' ? '已释放' : '已删除')
+const locatorOf = (drb: DrbId) => ({ kind: 'drb', ref: drb })
+export const ABOUT_LIMIT = 16
+
+function aboutOf(
+  outers: readonly DrbId[] | undefined,
+): Readonly<{ alsoAbout: DrbId[]; more: string }> {
+  const all = outers ?? []
+  const more = all.length - ABOUT_LIMIT
+  return {
+    alsoAbout: all.slice(0, ABOUT_LIMIT),
+    more: more > 0 ? `另有 ${String(more)} 份外层没列。` : '',
+  }
+}
+
+type Facts = Readonly<{ title: string; by: Actor | null }>
+
+/** The title and who closed it, as DRB shows it now; a DRB it cannot show is named by its id. */
+async function factsOf(services: DrbServices, tenant: DrbTenantId, drb: DrbId): Promise<Facts> {
+  const shown = await services.manage.show({ tenant, principal: null }, drb).catch(() => null)
+  if (shown?.kind !== 'done') return { title: drb, by: null }
+  const { definition, life } = shown.value.drb
+  return {
+    title: definition.title === '' ? drb : definition.title,
+    by: life.state === 'open' ? null : life.by,
+  }
+}
+
+function base(
+  tenant: DrbTenantId,
+  item: OutboxItem,
+): Pick<SourceEvent, 'tenant' | 'source' | 'eventId' | 'at' | 'named'> {
+  return { tenant, source: DRB_SOURCE, eventId: item.id, at: item.at, named: [] }
+}
+
+async function membersOf(
+  services: DrbServices,
+  tenant: DrbTenantId,
+  drb: DrbId,
+): Promise<readonly Member[]> {
+  const shown = await services.manage.show({ tenant, principal: null }, drb).catch(() => null)
+  return shown?.kind === 'done' ? shown.value.drb.definition.members : []
+}
+
+async function pathNames(
+  services: DrbServices,
+  tenant: DrbTenantId,
+  drb: DrbId,
+  path: readonly string[],
+): Promise<string> {
+  const names: string[] = []
+  let holder: DrbId | null = drb
+  for (const id of path) {
+    const members: readonly Member[] =
+      holder === null ? [] : await membersOf(services, tenant, holder)
+    const member = members.find(each => each.id === id)
+    names.push(member?.role.name ?? id)
+    holder = member?.ref.kind === 'drb' ? (member.ref.identity as DrbId) : null
+  }
+  return names.join('/')
+}
+
+/** An operation done through a DRB, under the identity of its record: handed again, it is recalled. */
+export function operationEvent(
+  tenant: DrbTenantId,
+  item: Extract<OutboxItem, { kind: 'operation' }>,
+  named: Readonly<{ title: string; path: string }>,
+): SourceEvent {
+  const call = item.call === null ? '没有发出调用' : `调用 ${item.call}`
+  const who = whoOf(item.by)
+  const { alsoAbout, more } = aboutOf(item.outers)
+  return {
+    ...base(tenant, item),
+    type: DRB_OPERATION,
+    subject: item.drb,
+    alsoAbout,
+    title: `${named.title}：${whoOf(item.by, true)}在「${named.path}」做了 ${item.operation}`,
+    body: `发起者：${who}；成员：${named.path}（${item.member.join('/')}）；操作：${item.operation}；${call}${more === '' ? '' : `。${more}`}`,
+    locator: locatorOf(item.drb),
+  }
+}
+
+export function memberEvent(
+  tenant: DrbTenantId,
+  item: Extract<OutboxItem, { kind: 'member-life' }>,
+  member: Facts,
+): SourceEvent {
+  const { alsoAbout, more } = aboutOf(item.outers)
+  return {
+    ...base(tenant, item),
+    type: DRB_MEMBER,
+    subject: item.holder,
+    alsoAbout,
+    title: `成员${verbOf(item.how)}：${member.title}`,
+    body: `这份 DRB 的成员 ${member.title}（${item.member}）${verbOf(item.how)}。${more}`,
+    locator: locatorOf(item.holder),
+  }
+}
+
+export function closingEvent(
+  tenant: DrbTenantId,
+  item: Extract<OutboxItem, { kind: 'source-closed' }>,
+  drb: Facts,
+): SourceEvent {
+  const who = drb.by === null ? '' : `${whoOf(drb.by)}`
+  return {
+    ...base(tenant, item),
+    type: DRB_RELEASED,
+    subject: item.drb,
+    title: `DRB ${verbOf(item.how)}：${drb.title}`,
+    body: `${who}${item.how === 'released' ? '释放' : '删除'}了这份 DRB；之后不再收到它的变化。`,
+    locator: locatorOf(item.drb),
+  }
+}
+
+export type OutboxReads = Readonly<{
+  services(): DrbServices | undefined
+  sending(): NotificationSending | undefined
+}>
+
+/** Hands one item to Notification; true only when Notification took it. */
+async function handOver(
+  reads: OutboxReads,
+  tenant: DrbTenantId,
+  item: OutboxItem,
+): Promise<boolean> {
+  const services = reads.services()
+  if (services === undefined) return false
+  if (item.kind === 'operation') {
+    const named = {
+      title: (await factsOf(services, tenant, item.drb)).title,
+      path: await pathNames(services, tenant, item.drb, item.member),
+    }
+    return (
+      (await sendAsSource(reads.sending(), operationEvent(tenant, item, named))).kind === 'taken'
+    )
+  }
+  if (item.kind === 'member-life') {
+    const member = await factsOf(services, tenant, item.member)
+    const event = memberEvent(tenant, item, member)
+    return (await sendAsSource(reads.sending(), event)).kind === 'taken'
+  }
+  const sending = reads.sending()
+  const notified = tenantIdSchema.safeParse(tenant)
+  if (sending === undefined || !notified.success) return false
+  const facts = await factsOf(services, tenant, item.drb)
+  const { identity, event } = sourceRequest(closingEvent(tenant, item, facts))
+  const closing = { identity, scope: item.drb, at: event.at, content: event.content }
+  const ctx = {
+    tenant: notified.data,
+    subject: null,
+    actor: { kind: 'system', source: DRB_SOURCE },
+  }
+  const answer = await sending.closeScope(ctx as CallContext, closing).catch(() => null)
+  return answer?.kind === 'done'
+}
+
+/** Hands every pending item of a tenant over in the order committed; only what Notification took is
+ * marked handed, the rest waits for the next commit or the next start. */
+export async function drainOutbox(reads: OutboxReads, tenant: DrbTenantId): Promise<void> {
+  const outbox = reads.services()?.outbox
+  if (outbox === undefined) return
+  const pending = await outbox.pending(tenant)
+  if (pending.kind !== 'read') return
+  for (const item of pending.value)
+    if (await handOver(reads, tenant, item)) await outbox.handed(tenant, item.id)
+}
+
+/** One drain at a time per tenant: a commit during a drain runs one more after it. */
+export function serialDrains(drain: (tenant: DrbTenantId) => Promise<void>) {
+  const running = new Map<string, { again: boolean; done: Promise<void> }>()
+  return (tenant: DrbTenantId): Promise<void> => {
+    const now = running.get(tenant)
+    if (now !== undefined) {
+      now.again = true
+      return now.done
+    }
+    const slot = { again: true, done: Promise.resolve() }
+    slot.done = (async () => {
+      while (slot.again) {
+        slot.again = false
+        await drain(tenant).catch(() => {})
+      }
+      running.delete(tenant)
+    })()
+    running.set(tenant, slot)
+    return slot.done
+  }
+}
