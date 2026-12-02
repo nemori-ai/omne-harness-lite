@@ -38,7 +38,7 @@ type Session<P> = {
   resume: Step<P> | null
 }
 
-const idle: DriverStop = { kind: 'idle' }
+const idle: DriverStop = { kind: 'idle', progressed: false }
 const aborted = (): DriverStop => ({ kind: 'blocked', diagnostic: 'the run was aborted' })
 const sourceFailure = (): ToolFailure => ({
   kind: 'unavailable',

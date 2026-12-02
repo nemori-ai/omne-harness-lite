@@ -3,6 +3,8 @@ import { succeed } from '@omne-harness/operation-result'
 import {
   canonicalDigest,
   createToolDriver,
+  laterRunDelayMs,
+  type DriverStop,
   type ToolDependencies,
   type ToolLedger,
   type ToolLedgerRecovery,
@@ -53,6 +55,8 @@ type Entry = {
   complete: boolean
   dormant: boolean
   progress: string
+  quietRuns: number
+  ticksLeft: number
 }
 
 function drivenLater(progress: string): boolean {
@@ -62,6 +66,9 @@ function drivenLater(progress: string): boolean {
 }
 
 const RESCAN_MS = 60_000
+
+const progressed = (stop: DriverStop): boolean =>
+  (stop.kind === 'idle' || stop.kind === 'yielded') && stop.progressed
 
 function logTo(ctx: Context): (level: 'warn' | 'info', message: string) => void {
   return (level, message) => {
@@ -178,6 +185,8 @@ export function createRuntimeExecutor(input: ExecutorInput) {
       complete: false,
       dormant: false,
       progress: 'not-run',
+      quietRuns: 0,
+      ticksLeft: 0,
     })
     return true
   }
@@ -375,6 +384,8 @@ export function createRuntimeExecutor(input: ExecutorInput) {
         if (await lost.handled(step, before.ok, entry, forget)) return
         const progress = await driver.advance(step)
         stops.stopped(keyOf(step), step.call, progress)
+        entry.quietRuns = progressed(progress) ? 0 : entry.quietRuns + 1
+        entry.ticksLeft = ticksAfter(entry.quietRuns)
         entry.progress =
           progress.kind === 'failed'
             ? `${progress.kind}/${progress.failure.kind}${progress.failure.kind === 'unavailable' ? `/${progress.failure.dependency}` : ''}`
@@ -405,9 +416,14 @@ export function createRuntimeExecutor(input: ExecutorInput) {
     },
   })
   const retryMs = settings.configuration.driverRetryDelayMs ?? 1000
+  const ticksAfter = (quietRuns: number): number =>
+    Math.ceil(laterRunDelayMs(retryMs, quietRuns) / retryMs)
   const timer = setInterval(() => {
     for (const entry of calls.values()) {
-      if (entry.retiring || entry.complete || entry.dormant || drivenLater(entry.progress)) continue
+      if (entry.retiring || entry.complete || entry.dormant || entry.running) continue
+      if (drivenLater(entry.progress)) continue
+      entry.ticksLeft -= 1
+      if (entry.ticksLeft > 0) continue
       void dependencies.instances.schedule(entry.wake).catch(() => undefined)
     }
   }, retryMs)

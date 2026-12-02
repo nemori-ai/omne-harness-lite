@@ -277,6 +277,39 @@ it('the interval does not reschedule a call whose last run the driver owns', asy
   }
 })
 
+it('the interval runs again a call whose runs make no progress less often each time, down to once a minute', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+  try {
+    const unavailable = async () =>
+      fail({
+        kind: 'unavailable' as const,
+        dependency: 'tool-result-receiver',
+        diagnostic: 'absent',
+      })
+    const w = await world({
+      retryMs: 1000,
+      receiver: unavailable as unknown as ExecutorInput['receiver'],
+    })
+    expect(w.executor.remember(w.f.access)).toBe(true)
+    const ticksBetween: number[] = []
+    for (let run = 0; run < 8; run += 1) {
+      await w.controlled.run(w.step)
+      const before = w.controlled.scheduled.length
+      let ticks = 0
+      while (w.controlled.scheduled.length === before && ticks < 120) {
+        vi.advanceTimersByTime(1000)
+        ticks += 1
+      }
+      ticksBetween.push(ticks)
+    }
+    expect(w.executor.diagnostics().progress).toEqual(['idle'])
+    expect(ticksBetween).toEqual([2, 4, 8, 16, 32, 60, 60, 60])
+    await w.executor.close()
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
 it('a read before the run that cannot answer is handed to the driver, not to every tick', async () => {
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'] })
   try {

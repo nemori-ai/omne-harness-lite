@@ -35,7 +35,7 @@ describe('the log of the runs that stop on trouble', () => {
 
   it('writes an info when the call goes on, and nothing for runs that never stopped on trouble', () => {
     const { lines, log } = logged()
-    log.stopped('k', call, { kind: 'idle' })
+    log.stopped('k', call, { kind: 'idle', progressed: false })
     log.stopped('k', call, unavailable)
     log.stopped('k', call, { kind: 'yielded', progressed: true })
     log.stopped('k', call, { kind: 'waiting', key: 'q' })
@@ -56,7 +56,7 @@ describe('the log of the runs that stop on trouble', () => {
 
   it('names no trouble for a stop that is not a failure or a block', () => {
     for (const stop of [
-      { kind: 'idle' },
+      { kind: 'idle', progressed: false },
       { kind: 'waiting', key: 'q' },
       { kind: 'yielded', progressed: false },
     ] as const)

@@ -21,7 +21,7 @@ type Responding = Extract<WaitRecord, { phase: 'responding' }>
 
 const CONTINUE: Result = { kind: 'continue', progressed: true }
 const STALLED: Result = { kind: 'continue', progressed: false }
-const IDLE: Result = { kind: 'idle' }
+const IDLE: Result = { kind: 'idle', progressed: false }
 
 function failed(failure: ToolFailure): Result {
   return { kind: 'failed', failure }
