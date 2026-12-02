@@ -181,7 +181,6 @@ export async function untilEnd(
   }
 }
 
-/** A person's call of the target, made only for a person logged in for the tenant. */
 export function createPersonCalls(ports: PersonCallPorts): Pick<ProgramCalls, 'call'> {
   const route = createTenantCalls(ports)
   return {
@@ -194,8 +193,7 @@ export function createPersonCalls(ports: PersonCallPorts): Pick<ProgramCalls, 'c
   }
 }
 
-/** A call of the target made as a call of its own in the tenant's environment, over the roots of the DRB.
- * It judges no asker: whoever routes a call here has judged who it is for. */
+/** A call of its own in the tenant's environment, over the roots of the DRB; the caller has judged who it is for. */
 export function createTenantCalls(ports: PersonCallPorts): Pick<ProgramCalls, 'call'> {
   type Target = Readonly<{ tool: string; command: string }>
   async function availableTarget(

@@ -275,13 +275,11 @@ export class ScheduleCarriersService extends DeploymentPoint {
     return hand === undefined || query === undefined ? undefined : { hand, query }
   }
 
-  /** Puts an archive carrier `archive:<ref>` with the function that stores one result. */
   registerArchive(ref: string, carrier: ScheduleArchiveCarrier): void {
     const item = { kind: 'archive', ref, archive: carrier.archive }
     this.putItem(SCHEDULE_CARRIERS_POINT, carrierKey({ kind: 'archive', ref }), item)
   }
 
-  /** The archive carrier `archive:<ref>`; undefined when it is not here or brought no function. */
   archive(ref: string): ScheduleArchiveCarrier | undefined {
     const key = carrierKey({ kind: 'archive', ref })
     const item = this.one<Partial<ScheduleArchiveCarrier>>(SCHEDULE_CARRIERS_POINT, key)

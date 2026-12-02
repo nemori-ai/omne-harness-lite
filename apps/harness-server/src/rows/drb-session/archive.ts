@@ -16,7 +16,6 @@ import type {
   ScheduleArchiveRequest,
 } from '@omne-harness/schedule-contract'
 
-/** The archive carrier DRB puts at `schedule.carriers`: `archive:drb`. */
 export const DRB_ARCHIVE = 'drb'
 /** How many fresh keys one result may take when DRB answers that the call of a key was not made. */
 const KEYS = 8
@@ -50,7 +49,6 @@ export function archiveKeyOf(identity: string, targetRef: string, n: number): st
   return `archive-${digest.slice(0, 32)}-${String(n)}`
 }
 
-/** As whom the archive is done: who asks DRB, who is recorded, how the target is called. */
 export type ArchiveAuthor =
   | Readonly<{ kind: 'ready'; asker: Asker; by: Actor; calling: Calling }>
   | Readonly<{ kind: 'blocked' | 'unavailable'; reason: string }>
@@ -65,11 +63,10 @@ const isRecord = (value: Json): value is Readonly<Record<string, Json>> =>
 const fieldOf = (value: Json | undefined, key: string): Json | undefined =>
   value !== undefined && isRecord(value) ? value[key] : undefined
 
-/** What a call that was made came to: archived, failed, or not known yet. */
 function madeAnswer(done: Done): ScheduleArchiveAnswer {
-  const archived = { kind: 'archived', ref: done.call ?? '', recalled: done.recalled } as const
-  const failed = fieldOf(done.result, 'failed')
   if (done.call === null) return { kind: 'unknown', reason: 'DRB names no call of this archive' }
+  const archived = { kind: 'archived', ref: done.call, recalled: done.recalled } as const
+  const failed = fieldOf(done.result, 'failed')
   if (failed !== undefined)
     return { kind: 'failed', reason: `the operation failed: ${String(failed)}` }
   if (!done.recalled) return archived
