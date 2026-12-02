@@ -257,7 +257,7 @@ function Occupancy({ subject }: { readonly subject: WidgetSubject }): React.JSX.
       ? occupancyReading(loaded.value, at => momentLabel.format(dateOf(at)))
       : null
   return reading === null ? null : (
-    <Present shape="reading" fallback="usage.percent" label="上下文" data={reading} />
+    <Present shape="reading" fallback="usage.ring" label="上下文" data={reading} />
   )
 }
 
