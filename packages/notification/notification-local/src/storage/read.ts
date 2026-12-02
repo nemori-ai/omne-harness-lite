@@ -38,6 +38,8 @@ import {
   PROTOCOL,
   sendRecordSchema,
   storedUnitSchema,
+  subscriptionSchema,
+  SUBSCRIPTIONS_TABLE,
 } from './schema.ts'
 
 /** One request per read of the repository. `args` are the arguments of that read, in order. */
@@ -136,6 +138,10 @@ const READS = {
   subscription: (port: SqlPort, key: never) => sqlTxn(port).subscription(key),
   subscriptions: (port: SqlPort, recipient: RecipientRef) =>
     sqlTxn(port).subscriptionsOf(recipient),
+  tenantSubscriptions: (port: SqlPort) =>
+    select(port, `SELECT record FROM ${SUBSCRIPTIONS_TABLE} ORDER BY rowid`, []).map(row =>
+      parsed(subscriptionSchema, row[0]),
+    ),
   subscriptionsFor: (port: SqlPort, source: never, type: never) =>
     sqlTxn(port).subscriptionsFor(source, type),
   beat: beatOf,

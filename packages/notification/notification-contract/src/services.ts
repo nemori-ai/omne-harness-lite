@@ -175,6 +175,7 @@ export interface NotificationSubscriptions {
     ctx: CallContext,
     recipient: RecipientRef,
   ): Promise<Outcome<readonly Subscription[], RecipientRefusal>>
+  listTenant(ctx: CallContext): Promise<Outcome<readonly Subscription[], 'not-permitted'>>
   beat(ctx: CallContext, recipient: RecipientRef): Promise<Outcome<Beat, RecipientRefusal>>
   setBeat(
     ctx: CallContext,

@@ -100,6 +100,7 @@ export function createSqlNotificationStore(options: NotificationSqlOptions): Not
     notification: (tenant, ref) => read(tenant, 'notification', ref),
     subscription: (tenant, key) => read(tenant, 'subscription', key),
     subscriptions: (tenant, recipient) => read(tenant, 'subscriptions', recipient),
+    tenantSubscriptions: tenant => read(tenant, 'tenantSubscriptions'),
     beat: (tenant, recipient) => read(tenant, 'beat', recipient),
     strategy: (tenant, recipient) => read(tenant, 'strategy', recipient),
     focus: (tenant, recipient) => read(tenant, 'focus', recipient),

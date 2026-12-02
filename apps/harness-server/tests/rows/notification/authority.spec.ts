@@ -32,7 +32,7 @@ const SOURCES = [
   'notification.system',
   'extensions.changes',
 ] as const
-const TOWARDS = ['read-inbox', 'dispose', 'subscribe-for', 'manage-destinations'] as const
+const TOWARDS = ['read-inbox', 'dispose', 'manage-destinations'] as const
 
 const isOwn = (actor: Actor, recipient: RecipientRef) =>
   actor.kind === 'owner'
@@ -55,6 +55,12 @@ describe('who may do what with notifications', () => {
         const expected =
           isOwn(actor, recipient) && (kind !== 'manage-destinations' || actor.kind === 'owner')
         expect(mayDo(actor, { kind, recipient })).toBe(expected)
+      })
+
+      it('subscribes: the owner for any recipient of the tenant, an agent for itself', () => {
+        expect(mayDo(actor, { kind: 'subscribe-for', recipient })).toBe(
+          actor.kind === 'owner' || isOwn(actor, recipient),
+        )
       })
 
       it('configures attention: the owner for any recipient of the tenant, an agent for itself', () => {
@@ -141,6 +147,45 @@ describe('a named agent and the tenant', () => {
         { kind: 'be-recipient', recipient: person },
       ),
     ]).toEqual(['denied', 'allowed'])
+    expect(asked).toEqual([])
+  })
+})
+
+describe('the owner subscribing for an agent', () => {
+  const tenant = tenantIdSchema.parse('tenant/o/a')
+  const subscribing = (ref: string): AuthorityAction => ({
+    kind: 'subscribe-for',
+    recipient: agent(ref),
+  })
+  const asked: string[] = []
+  const authority = createNotificationAuthority({
+    sessionOfTenant: async (given, session) => {
+      asked.push(`${given}:${session}`)
+      if (session === 'unread') return undefined
+      return session === 'ses_here'
+    },
+  })
+  const as = (actor: Actor): CallContext => ({ tenant, subject: {}, actor })
+
+  it('is allowed for an agent of this tenant, refused for one of another tenant, and no answer while that cannot be read', async () => {
+    expect(
+      await Promise.all(
+        ['ses_here', 'ses_elsewhere', 'unread'].map(ref =>
+          authority.decide(as(owner), subscribing(ref)),
+        ),
+      ),
+    ).toEqual(['allowed', 'denied', 'unavailable'])
+    expect(asked).toEqual(['tenant/o/a:ses_here', 'tenant/o/a:ses_elsewhere', 'tenant/o/a:unread'])
+  })
+
+  it('leaves an agent subscribing only for itself, and asks nothing for the person or for an agent itself', async () => {
+    asked.length = 0
+    const self: Actor = { kind: 'agent', recipient: agent('ses_here') }
+    expect([
+      await authority.decide(as(self), subscribing('ses_other')),
+      await authority.decide(as(self), subscribing('ses_here')),
+      await authority.decide(as(owner), { kind: 'subscribe-for', recipient: person }),
+    ]).toEqual(['denied', 'allowed', 'allowed'])
     expect(asked).toEqual([])
   })
 })

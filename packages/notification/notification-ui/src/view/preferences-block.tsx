@@ -1,7 +1,9 @@
 import type { TenantId } from '@omne-harness/public-contract'
 import { RailPane } from '@omne-harness/ui-kit'
 import { useState, type JSX } from 'react'
+import type { Reader } from '@omne-harness/shell-contract'
 import type { InboxHub } from '../model/inbox-hub.ts'
+import type { SessionTitles } from '../model/sessions.ts'
 import { PANES, type Pane } from '../model/preferences-machine.ts'
 import {
   notificationPreferences,
@@ -27,13 +29,20 @@ export type PreferencesBlockProps = Readonly<{
   /** The tenant as the shell gives it, for a picker. */
   tenantText: string
   picker: ObjectPicker
+  titles?: Reader<SessionTitles> | undefined
 }>
 
 /** What the person subscribes to, how they are reminded and where it goes: three panes, one shown at a time. */
 export function PreferencesBlock(props: PreferencesBlockProps): JSX.Element {
   const { driver, state } = usePreferences(props.hub, props.tenant)
   const [shown, setShown] = useState<Pane>('subscriptions')
-  const pane: PaneProps = { driver, state, tenant: props.tenantText, picker: props.picker }
+  const pane: PaneProps = {
+    driver,
+    state,
+    tenant: props.tenantText,
+    picker: props.picker,
+    titles: props.titles,
+  }
   return (
     <section
       className="notification-preferences"

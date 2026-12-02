@@ -9,7 +9,7 @@ import { notificationRowPost } from '../parts.ts'
 const NONE: Reader<SessionTitles> = { get: () => undefined, subscribe: () => () => {} }
 
 /** The title of a session as the assembly lends it; null while it is not read, untitled, or cannot be read. */
-function useSessionTitle(
+export function useSessionTitle(
   titles: Reader<SessionTitles> | undefined,
   tenant: string,
   session: string | null,

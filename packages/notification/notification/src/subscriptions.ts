@@ -3,6 +3,7 @@ import {
   effectiveStrategy,
   findEventType,
   parseWith,
+  recipientKey,
   recipientRefSchema,
   sameRecipient,
   subscriptionChangeSchema,
@@ -189,6 +190,8 @@ export function createSubscriptions(deps: SubscriptionsDependencies): Notificati
       return { kind: 'done', recalled: false, value: read.value }
     },
 
+    listTenant: ctx => tenantSubscriptions(deps, ctx),
+
     async beat(ctx, input) {
       const recipient = parseWith(recipientRefSchema, input)
       if ('refused' in recipient) return refuse('invalid-request')
@@ -218,6 +221,28 @@ export function createSubscriptions(deps: SubscriptionsDependencies): Notificati
 
     ...strategyMethods(deps, gate),
   }
+}
+
+async function tenantSubscriptions(
+  deps: SubscriptionsDependencies,
+  ctx: CallContext,
+): ReturnType<NotificationSubscriptions['listTenant']> {
+  if (ctx.actor.kind !== 'owner') return refuse('not-permitted')
+  const read = await deps.store.tenantSubscriptions(ctx.tenant)
+  if (read.kind === 'unavailable') return UNAVAILABLE
+  const recipients = new Map(
+    read.value.map(({ recipient }) => [recipientKey(recipient), recipient]),
+  )
+  const answers = await Promise.all(
+    [...recipients].map(async ([key, recipient]) => {
+      const answer = await ask(deps.authority, ctx, { kind: 'subscribe-for', recipient })
+      return [key, answer] as const
+    }),
+  )
+  if (answers.some(([, answer]) => answer === 'unavailable')) return UNAVAILABLE
+  const allowed = new Set(answers.filter(([, a]) => a === 'allowed').map(([key]) => key))
+  const value = read.value.filter(({ recipient }) => allowed.has(recipientKey(recipient)))
+  return { kind: 'done', recalled: false, value }
 }
 
 type Gate = (

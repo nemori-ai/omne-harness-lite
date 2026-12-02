@@ -331,6 +331,16 @@ function subscriptionHandlers(input: NotificationContributionInput) {
     )
   }
 
+  const listTenantSubscriptions: Handlers['list-tenant-subscriptions'] = async (call, body) => {
+    const ready = await prepare(input, call.principal, body.tenant)
+    if (ready.outcome !== null) return ready
+    return reading(
+      () => ready.faces.subscriptions.listTenant(ready.ctx),
+      found => succeeded({ subscriptions: found.map(subscriptionOf) }),
+      () => DENIED,
+    )
+  }
+
   const setSubscription: Handlers['set-subscription'] = async (call, body) => {
     const ready = await prepare(input, call.principal, body.tenant)
     if (ready.outcome !== null) return ready
@@ -427,6 +437,7 @@ function subscriptionHandlers(input: NotificationContributionInput) {
 
   return {
     'list-subscriptions': listSubscriptions,
+    'list-tenant-subscriptions': listTenantSubscriptions,
     'set-subscription': setSubscription,
     'remove-subscription': removeSubscription,
     'read-beat': readBeat,

@@ -43,6 +43,7 @@ const withSubscriptions = (subscriptions: unknown[], sources: unknown = SOURCES)
         token: 1,
         sources: ok({ sources }) as never,
         subscriptions: ok({ subscriptions }) as never,
+        tenant: null,
       },
     ],
     OPENED,

@@ -1181,6 +1181,13 @@ declare const subscription: {
                                     readonly kind: 'text';
                                 };
                             };
+                            readonly call: {
+                                readonly rule: {
+                                    readonly kind: 'text';
+                                };
+                                readonly optional: true;
+                                readonly since: 7;
+                            };
                         };
                     },
                     {
@@ -2025,6 +2032,7 @@ export declare const notificationProtocol: {
                         readonly creator: {
                             readonly kind: "human";
                         } | {
+                            readonly call?: string;
                             readonly kind: "agent";
                             readonly session: string;
                         } | {
@@ -2088,12 +2096,76 @@ export declare const notificationProtocol: {
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;
             }>;
         };
+        readonly 'list-tenant-subscriptions': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly subscriptions: readonly {
+                        readonly creator: {
+                            readonly kind: "human";
+                        } | {
+                            readonly call?: string;
+                            readonly kind: "agent";
+                            readonly session: string;
+                        } | {
+                            readonly kind: "system";
+                        };
+                        readonly expired: boolean;
+                        readonly filter?: readonly ({
+                            readonly attribute: string;
+                            readonly equals: string;
+                        } | {
+                            readonly attribute: string;
+                            readonly in: readonly string[];
+                        })[];
+                        readonly level: "off" | "strong" | "weak";
+                        readonly note: string | null;
+                        readonly recipient: {
+                            readonly kind: "person";
+                        } | {
+                            readonly kind: "agent";
+                            readonly ref: string;
+                        };
+                        readonly scope: {
+                            readonly kind: "all";
+                        } | {
+                            readonly equals: string;
+                            readonly kind: "subject";
+                        } | {
+                            readonly kind: "subject-prefix";
+                            readonly prefix: string;
+                        };
+                        readonly source: string;
+                        readonly term: {
+                            readonly kind: "standing";
+                        } | {
+                            readonly kind: "once";
+                        } | {
+                            readonly at: import("@omne-harness/utc-instant").Instant;
+                            readonly kind: "until";
+                        };
+                        readonly type: string;
+                    }[];
+                }>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+            };
+            readonly identity: 'login';
+            readonly effect: 'read';
+            readonly limit: 'small';
+            readonly countsAsAccess: true;
+            readonly since: 7;
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+            }>;
+        };
         readonly 'set-subscription': {
             readonly outcomes: {
                 readonly succeeded: import("@omne-harness/public-contract").Codec<{
                     readonly creator: {
                         readonly kind: "human";
                     } | {
+                        readonly call?: string;
                         readonly kind: "agent";
                         readonly session: string;
                     } | {
@@ -2139,6 +2211,7 @@ export declare const notificationProtocol: {
                     readonly creator: {
                         readonly kind: "human";
                     } | {
+                        readonly call?: string;
                         readonly kind: "agent";
                         readonly session: string;
                     } | {

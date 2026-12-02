@@ -79,6 +79,7 @@ class LocalSubscriptions extends NotificationSubscriptionsService {
   readonly set: NotificationSubscriptions['set']
   readonly remove: NotificationSubscriptions['remove']
   readonly list: NotificationSubscriptions['list']
+  readonly listTenant: NotificationSubscriptions['listTenant']
   readonly beat: NotificationSubscriptions['beat']
   readonly setBeat: NotificationSubscriptions['setBeat']
   readonly strategy: NotificationSubscriptions['strategy']
@@ -90,6 +91,7 @@ class LocalSubscriptions extends NotificationSubscriptionsService {
     this.set = face.set
     this.remove = face.remove
     this.list = face.list
+    this.listTenant = face.listTenant
     this.beat = face.beat
     this.setBeat = face.setBeat
     this.strategy = face.strategy

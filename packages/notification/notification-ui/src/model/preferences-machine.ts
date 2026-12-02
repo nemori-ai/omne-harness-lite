@@ -50,6 +50,7 @@ export type Read<T> = Readonly<{ status: Status; reading: number | null; value: 
 export type Catalogue = Readonly<{
   sources: readonly NotificationSourceBody[]
   subscriptions: readonly Subscription[]
+  agents: readonly Subscription[]
 }>
 export type Places = Readonly<{
   destinations: readonly Destination[]
@@ -134,6 +135,7 @@ export type Event =
       token: number
       sources: Answer<'list-sources'>
       subscriptions: Answer<'list-subscriptions'>
+      tenant: Answer<'list-tenant-subscriptions'> | null
     }>
   | Readonly<{ kind: 'strategy-read'; token: number; answer: Answer<'read-strategy'> }>
   | Readonly<{
@@ -466,6 +468,8 @@ function written(state: State, event: Written): Step {
   return readAgain(failed, held.write)
 }
 
+const NO_TENANT_READ = { body: { subscriptions: [] as readonly Subscription[] } }
+
 const succeeded = <A extends { outcome: string }>(answer: A) =>
   answer.outcome === 'succeeded' ? (answer as Extract<A, { outcome: 'succeeded' }>) : null
 
@@ -489,10 +493,15 @@ const HANDLERS: Handlers = {
   'subscriptions-read': (state, event) => {
     const sources = succeeded(event.sources)
     const subscriptions = succeeded(event.subscriptions)
+    const tenant = event.tenant === null ? NO_TENANT_READ : succeeded(event.tenant)
     const value =
-      sources === null || subscriptions === null
+      sources === null || subscriptions === null || tenant === null
         ? null
-        : { sources: sources.body.sources, subscriptions: subscriptions.body.subscriptions }
+        : {
+            sources: sources.body.sources,
+            subscriptions: subscriptions.body.subscriptions,
+            agents: tenant.body.subscriptions.filter(item => item.recipient.kind === 'agent'),
+          }
     return settle(state, 'subscriptions', event.token, value)
   },
   'strategy-read': (state, event) => {

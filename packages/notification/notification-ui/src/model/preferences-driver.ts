@@ -113,11 +113,19 @@ export class PreferencesDriver {
       return
     }
     if (pane === 'subscriptions') {
+      const ofTenant = client['list-tenant-subscriptions']
       void Promise.all([
         notSent(() => client['list-sources'](tenant)),
         notSent(() => client['list-subscriptions'](target)),
-      ]).then(([sources, subscriptions]) =>
-        this.dispatch({ kind: 'subscriptions-read', token, sources, subscriptions }),
+        ofTenant === undefined ? null : notSent(() => ofTenant(tenant)),
+      ]).then(([sources, subscriptions, tenantRead]) =>
+        this.dispatch({
+          kind: 'subscriptions-read',
+          token,
+          sources,
+          subscriptions,
+          tenant: tenantRead,
+        }),
       )
       return
     }
