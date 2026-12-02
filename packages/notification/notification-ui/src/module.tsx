@@ -6,10 +6,15 @@ import type { ClientOf } from '@omne-harness/sdk/core'
 import { needPoint, needProtocol, type ServiceKey } from '@omne-harness/shell-contract'
 import { defineUiModule, type ShellService } from '@omne-harness/shell-contract/cordis'
 import { InboxHub } from './model/inbox-hub.ts'
-import { AGENT_POSTS_SOURCE, type NotificationSessionPicker } from './model/sessions.ts'
+import {
+  AGENT_POSTS_SOURCE,
+  type NotificationSessionPicker,
+  type SessionTitles,
+} from './model/sessions.ts'
 import { watchStrongArrivals } from './model/strong-arrivals.ts'
 import { inboxSections, notificationEntry, notificationObjectPicker } from './points.ts'
 import { InboxPage } from './view/inbox-page.tsx'
+import { PostRow } from './view/post-row.tsx'
 import { SessionObjectPicker } from './view/session-object-picker.tsx'
 import { UnresolvedBadge } from './view/unresolved-badge.tsx'
 import { notificationParts } from './parts.ts'
@@ -69,6 +74,8 @@ function contribute(shell: ShellService, hub: InboxHub, options: NotificationUiO
 /** What the assembly hands in: where the sessions of a tenant are listed, as the session interface provides it. Without it the posts of agents can only be subscribed to as a whole. */
 export type NotificationUiOptions = Readonly<{
   sessions?: ServiceKey<NotificationSessionPicker>
+  /** Where the titles of a tenant's sessions are read, to name the session an agent posted from. */
+  sessionTitles?: ServiceKey<SessionTitles>
   /** By the kind of a locator: the page, and the subject on it, where a thing still open is dealt with. */
   targets?: Readonly<Record<string, (ref: string) => Readonly<{ page: string; subject?: string }>>>
 }>
@@ -80,8 +87,9 @@ export function createNotificationUiModule(options: NotificationUiOptions = {}) 
     needs: {
       notification: needProtocol<ClientOf<NotificationProtocol>>(notificationProtocol),
       sessions: needPoint(options.sessions, { optional: true }),
+      sessionTitles: needPoint(options.sessionTitles, { optional: true }),
     },
-    apply(shell, { notification: client, sessions }) {
+    apply(shell, { notification: client, sessions, sessionTitles }) {
       const hub = new InboxHub({ client })
       for (const part of notificationParts) part.declare(shell)
       inboxSections.declare(shell)
@@ -91,6 +99,26 @@ export function createNotificationUiModule(options: NotificationUiOptions = {}) 
         notificationObjectPicker.put(shell, AGENT_POSTS_SOURCE, ({ subject }) => (
           <SessionObjectPicker sessions={sessions} subject={subject} />
         ))
+      const toSession = options.targets?.['session']
+      const open =
+        toSession &&
+        ((session: string) => {
+          const target = toSession(session)
+          shell.navigate(target.page, target.subject)
+        })
+      notificationEntry.put(shell, AGENT_POSTS_SOURCE, ({ scope, subject, generic }) =>
+        scope === undefined ? (
+          generic()
+        ) : (
+          <PostRow
+            entry={subject}
+            tenant={scope}
+            generic={generic}
+            titles={sessionTitles}
+            open={open}
+          />
+        ),
+      )
       contribute(shell, hub, options)
       const stopArrivals = watchStrongArrivals({
         hub,

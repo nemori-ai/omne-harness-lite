@@ -43,6 +43,15 @@ export const notificationRowTitle = definePart({
   when: '有通知时',
 })
 
+export const notificationRowPost = definePart({
+  name: 'notification.row.post',
+  label: 'Agent 写的一条出自哪个会话',
+  summary: '写它的 agent 所在的会话，点一下打开；会被新的一份顶替时也写在这里',
+  within: 'notification.row',
+  depths: ['tokens', 'style'],
+  when: '这一条是 agent 写的',
+})
+
 export const notificationRowActions = definePart({
   name: 'notification.row.actions',
   label: '通知的动作',
@@ -219,6 +228,7 @@ export const notificationParts = [
   notificationPageGroup,
   notificationRow,
   notificationRowTitle,
+  notificationRowPost,
   notificationRowActions,
   notificationRowSnooze,
   notificationRowDetail,

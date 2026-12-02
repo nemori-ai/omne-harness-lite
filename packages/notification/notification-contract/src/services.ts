@@ -99,12 +99,14 @@ export type NotificationSummary = Readonly<{
   acceptedAt: Instant
   marks: Marks
   external: boolean
+  subject: string | null
+  replaceKey: string | null
 }>
 
 export type InboxPage = Readonly<{ entries: readonly NotificationSummary[]; next: number | null }>
 
 export type NotificationView = NotificationSummary &
-  Readonly<{ subject: string | null; at: Instant; body: string; locator: Locator | null }>
+  Readonly<{ at: Instant; body: string; locator: Locator | null }>
 
 export type NotificationRef = Readonly<{ recipient: RecipientRef; identity: SendIdentity }>
 export type NotificationRefInput = Readonly<{

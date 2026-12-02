@@ -219,6 +219,8 @@ system
         model-ui#1  [effective]
     notification
       notification.entry  [keyed-one]
+        agent.posts
+          notification-ui#1  [effective]
       notification.inbox-sections  [list, v1.2]
         decisions-in-inbox  [effective, human-intervention-ui#1]
       notification.object-picker  [keyed-one]
@@ -561,6 +563,8 @@ system
         notification.row.actions
           notification-ui#1  [effective]
         notification.row.detail
+          notification-ui#1  [effective]
+        notification.row.post
           notification-ui#1  [effective]
         notification.row.snooze
           notification-ui#1  [effective]

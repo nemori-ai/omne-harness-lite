@@ -166,6 +166,16 @@
 
 /* What opens under a row starts where its copy does: the row's inline padding, the mark and the gap.
    It sits above the title's press, so what is in it can be pressed and selected. */
+/* Under a post of an agent: the session it came from, a link in the meta's voice, on the copy column. */
+.notification-post {
+  margin: 0;
+  padding: 0 calc(var(--spacing) * 3) var(--omne-space-inline)
+    calc(var(--spacing) * 5.5 + var(--omne-icon-label));
+  color: var(--omne-ink-muted);
+  font-size: var(--omne-text-caption);
+  line-height: var(--omne-leading-wrapped);
+}
+
 .notification-more {
   position: relative;
   z-index: 1;

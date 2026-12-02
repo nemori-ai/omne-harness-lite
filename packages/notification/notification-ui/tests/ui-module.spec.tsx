@@ -62,7 +62,7 @@ it('without the protocol client it keeps its page and puts nothing else', async 
   expect(shell.items('attached')).toEqual([])
 })
 
-it('declares its twenty-two parts, whether or not the protocol is served', async () => {
+it('declares its twenty-three parts, whether or not the protocol is served', async () => {
   const { root, shell } = await startShell()
   await root.plugin(notificationUiModule)
   const read = partsOn(shell.registry())
@@ -93,6 +93,7 @@ it('declares its twenty-two parts, whether or not the protocol is served', async
     ['notification.row', 'notification.page.group'],
     ['notification.row.actions', 'notification.row'],
     ['notification.row.detail', 'notification.row'],
+    ['notification.row.post', 'notification.row'],
     ['notification.row.snooze', 'notification.row.actions'],
     ['notification.row.title', 'notification.row'],
   ])

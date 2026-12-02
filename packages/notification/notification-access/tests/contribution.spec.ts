@@ -295,6 +295,8 @@ describe('the inbox', () => {
             acceptedAt: NOW,
             marks: none,
             external: false,
+            subject: 'repo/a',
+            replaceKey: null,
           },
         ],
         next: 1,
@@ -340,6 +342,8 @@ describe('the inbox', () => {
       acceptedAt: NOW,
       marks: none,
       external: true,
+      subject: 'repo/a',
+      replaceKey: null,
     }
     expect(
       await w.call('list-inbox', { recipient: person, filter: 'all', after: null, limit: 10 }),
@@ -348,7 +352,6 @@ describe('the inbox', () => {
       outcome: 'succeeded',
       body: {
         ...entry,
-        subject: 'repo/a',
         at: '2026-11-18T05:59:00.000Z',
         body: 'Body x1',
         locator: null,
