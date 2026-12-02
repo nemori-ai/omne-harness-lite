@@ -9,6 +9,7 @@ import {
   type OperationSpec,
   type Resolved,
   type ResourceKind,
+  type Instant,
   type ResourceRef,
   type Watching,
 } from '@omne-harness/drb-contract'
@@ -29,14 +30,15 @@ export type McpEventKind = Readonly<{ name: string; attributes: readonly string[
 
 export type EndpointFacts = Readonly<{
   tool: string
-  /** The notification source of the endpoint; null when it declares no event kind. */
   source: string | null
   usable: Readonly<{ ok: true }> | Readonly<{ ok: false; reason: string }>
-  /** The setting «program calls» of the endpoint: off, or unreadable, is false. */
+  /** The setting «program calls» of the endpoint: off, or unreadable, is false. A person who asks is not held to it: the row answers true for one. */
   programmable: boolean
   actions: readonly McpAction[]
   events: readonly McpEventKind[]
   watching?: Watching
+  /** Set while the endpoint cannot be reached though its actions were listed before: why, and when that listing was taken. */
+  unreachable?: Readonly<{ reason: string; listedAt: Instant }>
 }>
 
 export type EndpointLook =
@@ -47,6 +49,7 @@ export type EndpointLook =
 /** What the kind asks of MCP: the endpoint of this name as this asker holds it, now. Not held, not eligible and absent are one answer. */
 export type McpMemberPorts = Readonly<{
   look(asker: Asker, endpoint: string): Promise<EndpointLook>
+  refresh?(asker: Asker, endpoint: string): Promise<boolean>
 }>
 
 type Scope = Readonly<Record<string, string>>
@@ -100,6 +103,18 @@ const covers = (scope: Scope, names: readonly string[]) =>
 function available(look: Look): Availability {
   if (look.state === 'not-found') return { state: 'unavailable', reason: NOT_FOUND }
   if (look.state === 'basis-unavailable') return look
+  const told = listed(look)
+  const { unreachable } = look.facts
+  if (unreachable === undefined) return told
+  return {
+    state: 'basis-unavailable',
+    reason: `the endpoint cannot be reached now: ${unreachable.reason}`,
+    lastKnown: { state: told.state, at: unreachable.listedAt },
+  }
+}
+
+type Told = Exclude<Availability, { state: 'basis-unavailable' }>
+function listed(look: Extract<Look, { state: 'found' }>): Told {
   const { facts, scope } = look
   if (!facts.usable.ok)
     return {
@@ -230,9 +245,12 @@ export function createMcpEndpointKind(ports: McpMemberPorts): ResourceKind {
     },
     contributes: async () => NO_CONTRIBUTION,
     async settle(ref, event, _drb, asker) {
-      return event === 'wake'
-        ? settledOnWake(available(await lookAt(ports, ref, asker)))
-        : { state: 'done' }
+      if (event !== 'wake') return { state: 'done' }
+      const fresh = (await ports.refresh?.(asker, ref.identity).catch(() => false)) ?? true
+      const now = settledOnWake(available(await lookAt(ports, ref, asker)))
+      return fresh || now.state !== 'done' || now.verified === false
+        ? now
+        : { state: 'done', verified: false, note: 'its actions could not be listed again' }
     },
   }
 }

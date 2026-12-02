@@ -241,6 +241,51 @@ describe('a DRB the idle check put to sleep, read by a person', () => {
       record.body.entries.map((each: any) => [each.by, each.what.kind]),
     ]).toEqual(['succeeded', 'sleeping', [[system, 'slept']]])
   })
+
+  it('carries what a waking found of each member apart from the entries, in show and in the history read by kind', async () => {
+    const w = world()
+    const drb = await w.make()
+    const asker = { tenant: TENANT as never, principal: PERSON }
+    expect((await w.services.close.sleep(asker, person as never, drb as never)).kind).toEqual(
+      'done',
+    )
+    expect((await w.services.close.wake(asker, person as never, drb as never)).kind).toEqual('done')
+    const members = [
+      {
+        member: 'm1',
+        role: 'drafts',
+        verified: false,
+        note: 'its kind does not say whether it checked',
+      },
+    ]
+    const shown = await w.call('show', { tenant: TENANT, drb })
+    const woke = await w.call('history', {
+      tenant: TENANT,
+      drb,
+      after: 0,
+      limit: 10,
+      kinds: ['woke'],
+    })
+    const slept = await w.call('history', {
+      tenant: TENANT,
+      drb,
+      after: 0,
+      limit: 10,
+      kinds: ['slept'],
+    })
+    const wakes = [{ seq: 4, at: at(6), by: person, members }]
+    expect([
+      shown.body.recent.map((each: any) => each.what.kind),
+      shown.body.wakes,
+      woke.body,
+      slept.body.wakes,
+    ]).toEqual([
+      ['created', 'slept', 'woke'],
+      wakes,
+      { entries: [{ seq: 3, at: at(4), by: person, what: { kind: 'woke', revision: 1 } }], wakes },
+      undefined,
+    ])
+  })
 })
 
 describe('using, through the real services', () => {

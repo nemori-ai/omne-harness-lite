@@ -12,7 +12,14 @@ import {
   type NotificationSending,
 } from '@omne-harness/notification-contract'
 import { sendAsSource, sourceRequest, type SourceEvent } from '../notification/source-send.ts'
-import { DRB_MEMBER, DRB_NOTE, DRB_OPERATION, DRB_RELEASED, DRB_SOURCE } from './source.ts'
+import {
+  DRB_MEMBER,
+  DRB_NOTE,
+  DRB_OPERATION,
+  DRB_RELEASED,
+  DRB_SOURCE,
+  DRB_WOKE,
+} from './source.ts'
 
 const shortOf = (ref: string) => (ref.length > 12 ? `${ref.slice(0, 8)}…` : ref)
 function whoOf(by: Actor, short = false): string {
@@ -125,6 +132,33 @@ export function noteEvent(
   }
 }
 
+export function wokeEvent(
+  tenant: DrbTenantId,
+  item: Extract<OutboxItem, { kind: 'woke' }>,
+  title: string,
+): SourceEvent {
+  const { alsoAbout, more } = aboutOf(item.outers)
+  const checked = item.checks.filter(each => each.verified).map(each => `「${each.role}」`)
+  const unchecked = item.checks
+    .filter(each => !each.verified)
+    .map(each => `「${each.role}」（${each.note ?? '没有说明'}）`)
+  const lines = [
+    '它睡着期间的变化没有被感知：要知道现在的样子，重新查看。',
+    checked.length === 0 ? '' : `醒来时核对到了：${checked.join('、')}。`,
+    unchecked.length === 0 ? '' : `核不了：${unchecked.join('、')}。`,
+    more,
+  ]
+  return {
+    ...base(tenant, item),
+    type: DRB_WOKE,
+    subject: item.drb,
+    alsoAbout,
+    title: `${title}：醒了${unchecked.length === 0 ? '' : `，有 ${String(unchecked.length)} 样核不了`}`,
+    body: lines.filter(line => line !== '').join('\n'),
+    locator: locatorOf(item.drb),
+  }
+}
+
 export function memberEvent(
   tenant: DrbTenantId,
   item: Extract<OutboxItem, { kind: 'member-life' }>,
@@ -183,6 +217,10 @@ async function handOver(reads: OutboxReads, tenant: DrbTenantId, item: Handed): 
       path: item.member === null ? null : await pathNames(services, tenant, item.drb, item.member),
     }
     return (await sendAsSource(reads.sending(), noteEvent(tenant, item, named))).kind === 'taken'
+  }
+  if (item.kind === 'woke') {
+    const { title } = await factsOf(services, tenant, item.drb)
+    return (await sendAsSource(reads.sending(), wokeEvent(tenant, item, title))).kind === 'taken'
   }
   if (item.kind === 'member-life') {
     const member = await factsOf(services, tenant, item.member)

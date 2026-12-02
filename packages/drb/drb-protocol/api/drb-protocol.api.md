@@ -18,6 +18,7 @@
 - `DrbRefusalBody` · `drb-protocol.d.ts`
 - `DrbRemarkBody` · `drb-protocol.d.ts`
 - `DrbViewBody` · `drb-protocol.d.ts`
+- `DrbWakingBody` · `drb-protocol.d.ts`
 - `drbProtocol` · `drb-protocol.d.ts`
 
 ## 声明文件 `drb-protocol.d.ts`
@@ -1715,6 +1716,118 @@ declare const remark: {
                         readonly kind: 'null';
                     }
                 ];
+            };
+        };
+    };
+};
+declare const waking: {
+    readonly kind: 'object';
+    readonly fields: {
+        readonly seq: {
+            rule: {
+                readonly kind: 'count';
+            };
+        };
+        readonly at: {
+            rule: {
+                readonly kind: 'instant';
+            };
+        };
+        readonly by: {
+            rule: {
+                readonly kind: 'one-of';
+                readonly rules: readonly [
+                    {
+                        readonly kind: 'object';
+                        readonly fields: {
+                            readonly kind: {
+                                rule: {
+                                    readonly kind: 'literal';
+                                    readonly values: readonly [
+                                        "person"
+                                    ];
+                                };
+                            };
+                            readonly principal: {
+                                rule: {
+                                    readonly kind: 'text';
+                                };
+                            };
+                        };
+                    },
+                    {
+                        readonly kind: 'object';
+                        readonly fields: {
+                            readonly kind: {
+                                rule: {
+                                    readonly kind: 'literal';
+                                    readonly values: readonly [
+                                        "agent"
+                                    ];
+                                };
+                            };
+                            readonly principal: {
+                                rule: {
+                                    readonly kind: 'text';
+                                };
+                            };
+                            readonly consumer: {
+                                rule: {
+                                    readonly kind: 'text';
+                                };
+                            };
+                        };
+                    },
+                    {
+                        readonly kind: 'object';
+                        readonly fields: {
+                            readonly kind: {
+                                rule: {
+                                    readonly kind: 'literal';
+                                    readonly values: readonly [
+                                        "system"
+                                    ];
+                                };
+                            };
+                            readonly component: {
+                                rule: {
+                                    readonly kind: 'text';
+                                };
+                            };
+                        };
+                    }
+                ];
+            };
+        };
+        readonly members: {
+            rule: {
+                readonly kind: 'array';
+                readonly item: {
+                    readonly kind: 'object';
+                    readonly fields: {
+                        readonly member: {
+                            rule: {
+                                readonly kind: 'text';
+                            };
+                        };
+                        readonly role: {
+                            rule: {
+                                readonly kind: 'string';
+                            };
+                        };
+                        readonly verified: {
+                            rule: {
+                                readonly kind: 'boolean';
+                            };
+                        };
+                        readonly note: {
+                            readonly rule: {
+                                readonly kind: 'string';
+                            };
+                            readonly optional: true;
+                        };
+                    };
+                };
             };
         };
     };
@@ -3684,6 +3797,125 @@ declare const view: {
             readonly optional: true;
             readonly since: 2;
         };
+        readonly wakes: {
+            readonly rule: {
+                readonly kind: 'array';
+                readonly item: {
+                    readonly kind: 'object';
+                    readonly fields: {
+                        readonly seq: {
+                            rule: {
+                                readonly kind: 'count';
+                            };
+                        };
+                        readonly at: {
+                            rule: {
+                                readonly kind: 'instant';
+                            };
+                        };
+                        readonly by: {
+                            rule: {
+                                readonly kind: 'one-of';
+                                readonly rules: readonly [
+                                    {
+                                        readonly kind: 'object';
+                                        readonly fields: {
+                                            readonly kind: {
+                                                rule: {
+                                                    readonly kind: 'literal';
+                                                    readonly values: readonly [
+                                                        "person"
+                                                    ];
+                                                };
+                                            };
+                                            readonly principal: {
+                                                rule: {
+                                                    readonly kind: 'text';
+                                                };
+                                            };
+                                        };
+                                    },
+                                    {
+                                        readonly kind: 'object';
+                                        readonly fields: {
+                                            readonly kind: {
+                                                rule: {
+                                                    readonly kind: 'literal';
+                                                    readonly values: readonly [
+                                                        "agent"
+                                                    ];
+                                                };
+                                            };
+                                            readonly principal: {
+                                                rule: {
+                                                    readonly kind: 'text';
+                                                };
+                                            };
+                                            readonly consumer: {
+                                                rule: {
+                                                    readonly kind: 'text';
+                                                };
+                                            };
+                                        };
+                                    },
+                                    {
+                                        readonly kind: 'object';
+                                        readonly fields: {
+                                            readonly kind: {
+                                                rule: {
+                                                    readonly kind: 'literal';
+                                                    readonly values: readonly [
+                                                        "system"
+                                                    ];
+                                                };
+                                            };
+                                            readonly component: {
+                                                rule: {
+                                                    readonly kind: 'text';
+                                                };
+                                            };
+                                        };
+                                    }
+                                ];
+                            };
+                        };
+                        readonly members: {
+                            rule: {
+                                readonly kind: 'array';
+                                readonly item: {
+                                    readonly kind: 'object';
+                                    readonly fields: {
+                                        readonly member: {
+                                            rule: {
+                                                readonly kind: 'text';
+                                            };
+                                        };
+                                        readonly role: {
+                                            rule: {
+                                                readonly kind: 'string';
+                                            };
+                                        };
+                                        readonly verified: {
+                                            rule: {
+                                                readonly kind: 'boolean';
+                                            };
+                                        };
+                                        readonly note: {
+                                            readonly rule: {
+                                                readonly kind: 'string';
+                                            };
+                                            readonly optional: true;
+                                        };
+                                    };
+                                };
+                            };
+                        };
+                    };
+                };
+            };
+            readonly optional: true;
+            readonly since: 3;
+        };
         readonly pending: {
             rule: {
                 readonly kind: 'array';
@@ -4265,6 +4497,27 @@ export declare const drbProtocol: {
                         readonly kind: "unavailable";
                         readonly reason: string;
                     };
+                    readonly wakes?: readonly {
+                        readonly at: import("@omne-harness/utc-instant").Instant;
+                        readonly by: {
+                            readonly kind: "person";
+                            readonly principal: string;
+                        } | {
+                            readonly consumer: string;
+                            readonly kind: "agent";
+                            readonly principal: string;
+                        } | {
+                            readonly component: string;
+                            readonly kind: "system";
+                        };
+                        readonly members: readonly {
+                            readonly member: string;
+                            readonly note?: string;
+                            readonly role: string;
+                            readonly verified: boolean;
+                        }[];
+                        readonly seq: number;
+                    }[];
                 }>;
                 readonly "basis-unavailable": true;
                 readonly denied: true;
@@ -4382,6 +4635,27 @@ export declare const drbProtocol: {
                         readonly request: string | null;
                         readonly seq: number;
                         readonly words: string;
+                    }[];
+                    readonly wakes?: readonly {
+                        readonly at: import("@omne-harness/utc-instant").Instant;
+                        readonly by: {
+                            readonly kind: "person";
+                            readonly principal: string;
+                        } | {
+                            readonly consumer: string;
+                            readonly kind: "agent";
+                            readonly principal: string;
+                        } | {
+                            readonly component: string;
+                            readonly kind: "system";
+                        };
+                        readonly members: readonly {
+                            readonly member: string;
+                            readonly note?: string;
+                            readonly role: string;
+                            readonly verified: boolean;
+                        }[];
+                        readonly seq: number;
                     }[];
                 }>;
                 readonly "basis-unavailable": true;
@@ -5814,6 +6088,7 @@ export type DrbAvailabilityBody = RuleValue<typeof availability>;
 export type DrbActorBody = RuleValue<typeof actor>;
 export type DrbEntryBody = RuleValue<typeof entry>;
 export type DrbRemarkBody = RuleValue<typeof remark>;
+export type DrbWakingBody = RuleValue<typeof waking>;
 export type DrbFateBody = RuleValue<typeof fate>;
 export type DrbImpactBody = RuleValue<typeof impact>;
 export type DrbRefusalBody = RuleValue<typeof refusalRule>;
@@ -5823,5 +6098,5 @@ export {};
 ## 声明文件 `index.d.ts`
 
 ```ts
-export { drbProtocol, type DrbActorBody, type DrbAvailabilityBody, type DrbBody, type DrbEntryBody, type DrbFateBody, type DrbRemarkBody, type DrbImpactBody, type DrbMemberViewBody, type DrbOperationBody, type DrbProtocol, type DrbRefusalBody, type DrbViewBody, } from './drb-protocol.ts';
+export { drbProtocol, type DrbActorBody, type DrbAvailabilityBody, type DrbBody, type DrbEntryBody, type DrbFateBody, type DrbRemarkBody, type DrbWakingBody, type DrbImpactBody, type DrbMemberViewBody, type DrbOperationBody, type DrbProtocol, type DrbRefusalBody, type DrbViewBody, } from './drb-protocol.ts';
 ```

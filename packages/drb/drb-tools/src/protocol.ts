@@ -88,6 +88,7 @@ const RECORD_KINDS = [
   'note',
   'used',
   'left',
+  'checked',
   'unsettled-at-release',
 ] as const satisfies readonly RecordKind[]
 const request = z.string().min(1).max(200)

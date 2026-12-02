@@ -16,8 +16,11 @@ import {
   type IdleFacts,
   type Impact,
   type Instant,
+  type Member,
+  type MemberCheck,
   type MemberId,
   type ResourceRef,
+  type Settled,
   type SettleEvent,
   type TenantId,
 } from '@omne-harness/drb-contract'
@@ -107,6 +110,7 @@ async function impactOf(
 
 type Held = Readonly<{ ref: ResourceRef; role: string }>
 
+type Settling = Readonly<{ left: string | null; settled: Settled | undefined }>
 async function settleMember(
   deps: DrbDependencies,
   asker: Asker,
@@ -114,14 +118,17 @@ async function settleMember(
   key: SettleKey,
   held: Held,
   since: Instant,
-): Promise<string | null> {
+): Promise<Settling> {
   const kind = asking.kind(held.ref)
   const settled = await (async () => kind?.settle(held.ref, key.event, key.drb, asker))().catch(
     () => undefined,
   )
   if (settled?.state === 'done') {
     const dropped = await deps.store.pending(asker.tenant, { kind: 'drop', ...key })
-    return dropped.kind === 'committed' ? null : 'the DRB storage did not drop it'
+    return {
+      left: dropped.kind === 'committed' ? null : 'the DRB storage did not drop it',
+      settled,
+    }
   }
   const reason =
     kind === null
@@ -129,7 +136,15 @@ async function settleMember(
       : (settled?.reason ?? 'its kind did not answer')
   const pending = { ...key, since, reason, ref: held.ref, role: held.role }
   await deps.store.pending(asker.tenant, { kind: 'put', pending })
-  return reason
+  return { left: reason, settled }
+}
+
+function checkOf(member: Member, { left, settled }: Settling): MemberCheck {
+  const head = { member: member.id, role: member.role.name }
+  if (settled?.state !== 'done') return { ...head, verified: false, note: left ?? 'not checked' }
+  if (settled.verified === true) return { ...head, verified: true }
+  const note = settled.note ?? 'its kind does not say whether it checked'
+  return { ...head, verified: false, note }
 }
 
 /** Lets the kind of each member finish what the event asks; what does not finish is kept as pending with the member's ref and role, so a retry finds it after a delete too, and keeps the time it was first kept. */
@@ -138,18 +153,31 @@ async function settle(
   asker: Asker,
   drb: Drb,
   event: SettleEvent,
-): Promise<readonly string[]> {
+): Promise<Readonly<{ unfinished: readonly string[]; checks: readonly MemberCheck[] }>> {
   const live = await liveOf(deps, asker)
-  if (live.kind !== 'done') return drb.definition.members.map(member => member.role.name)
+  const members = drb.definition.members.filter(member => member.ref.kind !== DRB_KIND)
+  if (live.kind !== 'done') {
+    const note = 'the DRB storage cannot be read now'
+    return {
+      unfinished: drb.definition.members.map(member => member.role.name),
+      checks: members.map(each => ({
+        member: each.id,
+        role: each.role.name,
+        verified: false,
+        note,
+      })),
+    }
+  }
   const unfinished: string[] = []
-  for (const member of drb.definition.members) {
-    if (member.ref.kind === DRB_KIND) continue
+  const checks: MemberCheck[] = []
+  for (const member of members) {
     const key = { drb: drb.id, member: member.id, event }
     const held = { ref: member.ref, role: member.role.name }
-    const left = await settleMember(deps, asker, live.value.asking, key, held, deps.clock.now())
-    if (left !== null) unfinished.push(member.role.name)
+    const done = await settleMember(deps, asker, live.value.asking, key, held, deps.clock.now())
+    if (done.left !== null) unfinished.push(member.role.name)
+    checks.push(checkOf(member, done))
   }
-  return unfinished
+  return { unfinished, checks }
 }
 
 async function holdersOf(
@@ -195,7 +223,7 @@ async function retry(deps: DrbDependencies, asker: Asker): Promise<Outcome<Settl
     const reason =
       held === undefined
         ? 'its member is not in the DRB any more'
-        : await settleMember(deps, asker, live.value.asking, key, held, since)
+        : (await settleMember(deps, asker, live.value.asking, key, held, since)).left
     if (reason === null) settled.push(key)
     else left.push({ ...key, reason })
   }
@@ -284,7 +312,9 @@ async function close(
     const detail = result.basis === undefined ? {} : { detail: { basis: result.basis } }
     return refused({ ...result.refusal, ...detail })
   }
-  const pending = result.wasOpen ? await settle(deps, asker, ready.before as Drb, action) : []
+  const pending = result.wasOpen
+    ? (await settle(deps, asker, ready.before as Drb, action)).unfinished
+    : []
   return done({ drb: result.drb, pending })
 }
 
@@ -299,9 +329,14 @@ async function sleep(
   if (answer.kind !== 'committed') return uncommitted(answer)
   if (answer.value.kind === 'refused') return refused(answer.value.refusal)
   const { drb, kind } = answer.value
-  const event = to === 'sleeping' ? 'sleep' : 'wake'
-  if (kind === 'changed' && to === 'awake') await settlingOf(deps).refresh(asker, id)
-  return done({ drb, pending: kind === 'changed' ? await settle(deps, asker, drb, event) : [] })
+  if (kind !== 'changed') return done({ drb, pending: [] })
+  if (to === 'sleeping')
+    return done({ drb, pending: (await settle(deps, asker, drb, 'sleep')).unfinished })
+  await settlingOf(deps).refresh(asker, id)
+  const { unfinished, checks } = await settle(deps, asker, drb, 'wake')
+  const what = { kind: 'checked', members: checks } as const
+  await deps.store.note(asker.tenant, { drb: id, by, at: deps.clock.now(), what })
+  return done({ drb, pending: unfinished })
 }
 
 type Graph = ReadonlyMap<DrbId, Drb>

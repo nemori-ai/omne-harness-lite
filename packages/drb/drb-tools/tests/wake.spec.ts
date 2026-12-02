@@ -28,7 +28,25 @@ describe('a sleeping DRB the agent uses again', () => {
     const { d, a, id } = await asleep()
     const { value } = await a.ok('show')
     expect(value.state).toEqual('awake')
-    expect(await lastOf(d, id)).toEqual(['woke', AGENT])
+    const read = await d.services.manage.history(ASKER, id, 0, 50)
+    if (read.kind !== 'done') throw new Error(JSON.stringify(read))
+    expect(read.value.slice(-2).map(entry => [entry.what, entry.by])).toEqual([
+      [{ kind: 'woke', revision: 1 }, AGENT],
+      [
+        {
+          kind: 'checked',
+          members: [
+            {
+              member: 'm1',
+              role: 'files',
+              verified: false,
+              note: 'its kind does not say whether it checked',
+            },
+          ],
+        },
+        AGENT,
+      ],
+    ])
   })
 
   it.each([
@@ -91,6 +109,7 @@ describe('a sleeping DRB the agent uses again', () => {
       'used',
       'slept',
       'woke',
+      'checked',
     ])
   })
 })

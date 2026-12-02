@@ -73,6 +73,7 @@
 - `MEMBER_LIMIT` · `adjust.d.ts`
 - `Member` · `values.d.ts`
 - `MemberAvailability` · `aggregate.d.ts`
+- `MemberCheck` · `values.d.ts`
 - `MemberId` · `values.d.ts`
 - `MemberPath` · `values.d.ts`
 - `MemberView` · `services.d.ts`
@@ -654,7 +655,7 @@ import type { Calling, Consumer, PortAnswer, PortRead } from './ports.ts';
 import type { Impact } from './release.ts';
 import type { Followed, Level, Recipient } from './subscriptions.ts';
 import type { Asker, Availability, ChangesAnswer, KindView, Resolved, SettleEvent } from './resource.ts';
-import type { Actor, Drb, DrbId, Instant, Json, Member, MemberId, MemberPath, RecordKind, RecordRead, Refusal, ResourceRef, Role, SleepPolicy, TenantId } from './values.ts';
+import type { Actor, Drb, DrbId, Instant, Json, Member, MemberCheck, MemberId, MemberPath, RecordKind, RecordRead, Refusal, ResourceRef, Role, SleepPolicy, TenantId } from './values.ts';
 export type Outcome<T> = Readonly<{
     kind: 'done';
     value: T;
@@ -690,6 +691,15 @@ export type OutboxItem = Readonly<{
     member: MemberPath;
     operation: string;
     call: string | null;
+    at: Instant;
+    outers?: readonly DrbId[];
+}> | Readonly<{
+    id: string;
+    kind: 'woke';
+    drb: DrbId;
+    seq: number;
+    by: Actor;
+    checks: readonly MemberCheck[];
     at: Instant;
     outers?: readonly DrbId[];
 }> | Readonly<{
@@ -1295,8 +1305,17 @@ export type RecordWhat = Readonly<{
     kind: 'used' | 'left';
     consumer: string;
 }> | Readonly<{
+    kind: 'checked';
+    members: readonly MemberCheck[];
+}> | Readonly<{
     kind: 'unsettled-at-release';
     call: string;
+}>;
+export type MemberCheck = Readonly<{
+    member: MemberId;
+    role: string;
+    verified: boolean;
+    note?: string;
 }>;
 export type RecordEntry = Readonly<{
     drb: DrbId;

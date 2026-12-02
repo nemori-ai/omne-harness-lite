@@ -345,7 +345,10 @@ describe('DRB as a source of notification, on the release tree', () => {
             )
             expect(released.kind).toBe('done')
             const pending = await services.outbox.pending(askerOf(tree).tenant)
-            expect(pending.kind === 'read' && pending.value.map(item => item.id)).toEqual([
+            const owed = pending.kind === 'read' ? pending.value.map(item => item.id) : pending
+            // A reconciling owed by an earlier commit may still wait here; what the release owes is these two, in this order.
+            expect(Array.isArray(owed) && owed.filter(id => !id.startsWith('subs:'))).toEqual([
+              `unsub:${facts.id}`,
               `closed:${facts.id}`,
             ])
           },
@@ -475,11 +478,12 @@ describe('DRB as a source of notification, on the release tree', () => {
             () => services.outbox.pending(askerOf(tree).tenant),
             read => read.kind === 'read' && read.value.length === 0,
           )
+          const whileAsleep = await heard(tree, o.session)
           const shown = await o.step(drbCall('show', {}))
           expect([
             asleep,
             (await heard(tree, i.session)).length,
-            await heard(tree, o.session),
+            whileAsleep,
             /state\\*"\s*:\s*\\*"awake/u.test(shown),
             shown.includes('没有变化') || /no change/iu.test(shown),
             await sleepsOf(services, tree, outer),
@@ -493,6 +497,18 @@ describe('DRB as a source of notification, on the release tree', () => {
               ['slept', 'system'],
               ['woke', 'agent'],
             ],
+          ])
+          // Awake again, the session that follows it is told once that its sleep was not watched: not what happened meanwhile.
+          const record = await services.manage.history(askerOf(tree), outer, 0, 50)
+          const last = record.kind === 'done' ? record.value.at(-1) : undefined
+          const told = await pollUntil(
+            'O to hear that the outer DRB woke',
+            () => heard(tree, o.session),
+            all => Array.isArray(all) && all.length >= 1,
+          )
+          expect([last?.what, told]).toEqual([
+            { kind: 'checked', members: [] },
+            [[`woke:${outer}:${String(last?.seq)}`, 'drb.woke', 'outer：醒了']],
           ])
         },
       ])

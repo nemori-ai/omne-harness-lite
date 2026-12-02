@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import type { DrbId, DrbServices } from '@omne-harness/drb-contract'
+import type { DrbId, DrbServices, Instant, MemberCheck, MemberId } from '@omne-harness/drb-contract'
 import { sourceProblem } from '@omne-harness/notification-contract'
 import {
   memberEvent,
   operationEvent,
   serialDrains,
+  wokeEvent,
 } from '../../../src/rows/drb-notification/outbox.ts'
 import { drbAdmission, drbSource } from '../../../src/rows/drb-notification/source.ts'
 import { NOTIFIED, PERSON, TENANT, agent, follow, world } from './world.ts'
@@ -22,8 +23,10 @@ async function released(
   if (done.kind !== 'done') throw new Error(JSON.stringify(done))
 }
 
+const ORDINARY = ['drb.operation', 'drb.member', 'drb.note', 'drb.woke']
+
 describe('DRB as a source of notification', () => {
-  it('is a source Notification takes: four types on one DRB, the closing one strong, its scopes closed by it, and a standing 收尾没收完 strong for a person', () => {
+  it('is a source Notification takes: five types on one DRB, the closing one strong, its scopes closed by it, and a standing 收尾没收完 strong for a person', () => {
     const declared = drbSource(async () => 'open')
     expect(sourceProblem(declared)).toBe(null)
     expect(
@@ -38,6 +41,7 @@ describe('DRB as a source of notification', () => {
       ['drb.operation', { kind: 'event' }, { person: 'off', agent: 'off' }, 'required', []],
       ['drb.member', { kind: 'event' }, { person: 'off', agent: 'off' }, 'required', []],
       ['drb.note', { kind: 'event' }, { person: 'off', agent: 'off' }, 'required', []],
+      ['drb.woke', { kind: 'event' }, { person: 'off', agent: 'off' }, 'required', []],
       ['drb.released', { kind: 'event' }, { person: 'strong', agent: 'strong' }, 'required', []],
       [
         'drb.unsettled',
@@ -81,7 +85,7 @@ describe('DRB as a source of notification', () => {
 })
 
 describe('the subscriptions port over Notification', () => {
-  it('subscribes the session’s own agent to one DRB on its three ordinary types, recalls it, lists it, and ends it on unsubscribe', async () => {
+  it('subscribes the session’s own agent to one DRB on its four ordinary types, recalls it, lists it, and ends it on unsubscribe', async () => {
     const w = world()
     const id = await w.make('Spring', [['drafts', '/drafts']])
     w.drbPorts.selected.set('session-1', id)
@@ -101,6 +105,7 @@ describe('the subscriptions port over Notification', () => {
       ['drb.operation', scope, 'weak', creator],
       ['drb.member', scope, 'weak', creator],
       ['drb.note', scope, 'weak', creator],
+      ['drb.woke', scope, 'weak', creator],
     ])
     expect(await w.port.of(TENANT, id)).toEqual({ kind: 'read', value: ['session-1'] })
     expect(await w.services().use.unsubscribe(asker, follow('session-1', id))).toEqual({
@@ -169,7 +174,7 @@ describe('the subscriptions port over Notification', () => {
     }
     const scope = { kind: 'subject', equals: id }
     expect(await w.subscribed('session-1')).toEqual(
-      ['drb.operation', 'drb.member', 'drb.note'].map(type => [type, scope, 'strong', creator]),
+      ORDINARY.map(type => [type, scope, 'strong', creator]),
     )
     expect(await w.port.standing(TENANT, id)).toEqual({
       kind: 'read',
@@ -299,6 +304,74 @@ describe('the subscriptions port over Notification', () => {
       [],
       { kind: 'refused', reason: 'Notification answered scope-closed' },
     ])
+  })
+
+  it('takes over a subscription that stood before intents were recorded, and writes the ordinary types it did not have', async () => {
+    const w = world()
+    const id = await w.make('Spring', [['drafts', '/drafts']])
+    w.drbPorts.selected.set('session-1', id)
+    const scope = { kind: 'subject', equals: id } as const
+    const earlier = await w.subscribeDirectly('session-1', ['drb.operation', 'drb.member'], scope)
+    expect(earlier).toEqual(['done', 'done'])
+    w.live.calls = false
+    expect(await w.services().outbox.settle(TENANT, 'subscriptions')).toEqual({ kind: 'done' })
+    const creator = {
+      kind: 'agent',
+      actorRef: 'agent-of-session-1',
+      originatingSessionRef: 'session-1',
+      originatingCallRef: 'call-of-session-1',
+    }
+    expect(await w.subscribed('session-1')).toEqual(
+      ORDINARY.map(type => [type, scope, 'weak', creator]),
+    )
+    const basis = await w
+      .services()
+      .close.impact({ tenant: TENANT, principal: 'ana' }, id, 'release')
+    expect(basis.kind === 'done' && basis.value.impact.subscribers).toEqual(['session-1'])
+  })
+
+  it('tells who follows a DRB that it woke: what was checked, what could not be, and that its sleep was not watched', async () => {
+    const w = world()
+    const id = await w.make('Spring', [['drafts', '/drafts']])
+    w.drbPorts.selected.set('session-1', id)
+    await w.services().use.subscribe(w.askerOf('session-1'), follow('session-1', id))
+    const ana = { tenant: TENANT, principal: 'ana' }
+    await w.services().close.sleep(ana, PERSON, id)
+    await w.drain()
+    expect(await w.boxOf(agent('session-1'))).toEqual([])
+    await w.services().close.wake(ana, PERSON, id)
+    await w.drain()
+    const [entry] = await w.inboxOf(agent('session-1'))
+    expect([await w.pending(), entry?.type, entry?.title]).toEqual([
+      [],
+      'drb.woke',
+      'Spring：醒了，有 1 样核不了',
+    ])
+    const item = (checks: readonly MemberCheck[]) =>
+      ({
+        id: 'woke:x:9',
+        kind: 'woke',
+        drb: id,
+        seq: 9,
+        by: PERSON,
+        checks,
+        at: '2026-12-01T09:00:00.000Z' as Instant,
+      }) as const
+    const unwatched = '它睡着期间的变化没有被感知：要知道现在的样子，重新查看。'
+    const drafts = { member: 'm1' as MemberId, role: 'drafts', verified: true }
+    const mail = { member: 'm2' as MemberId, role: 'mail', verified: true }
+    expect(wokeEvent(TENANT, item([drafts, mail]), 'Spring')).toMatchObject({
+      type: 'drb.woke',
+      subject: id,
+      title: 'Spring：醒了',
+      body: `${unwatched}\n醒来时核对到了：「drafts」、「mail」。`,
+    })
+    const cut = { ...mail, verified: false, note: 'the connection is down' }
+    const unsaid = { member: 'm3' as MemberId, role: 'brief', verified: false }
+    expect(wokeEvent(TENANT, item([drafts, cut, unsaid]), 'Spring')).toMatchObject({
+      title: 'Spring：醒了，有 2 样核不了',
+      body: `${unwatched}\n醒来时核对到了：「drafts」。\n核不了：「mail」（the connection is down）、「brief」（没有说明）。`,
+    })
   })
 
   it('tells the sessions subscribed to an outer DRB that a member DRB was released', async () => {

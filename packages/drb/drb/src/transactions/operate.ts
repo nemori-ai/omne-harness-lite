@@ -70,7 +70,10 @@ export type NoteCommand = Readonly<{
   drb: DrbId
   by: Actor
   at: Instant
-  what: Extract<RecordWhat, { kind: 'call' | 'no-call' | 'handoff' | 'used' | 'left' | 'note' }>
+  what: Extract<
+    RecordWhat,
+    { kind: 'call' | 'no-call' | 'handoff' | 'used' | 'left' | 'note' | 'checked' }
+  >
 }>
 export type NoteResult =
   | Readonly<{ kind: 'noted'; seq: number; recalled?: true }>
@@ -130,7 +133,7 @@ function remark(txn: DrbTxn, drb: DrbId, by: Actor, at: Instant, what: Remark): 
 
 /** Appends what happened around a DRB. Starting to use it, handing over and the call of an operation need it in use; the rest only that it is there. */
 export function noteRecord(txn: DrbTxn, { drb, by, at, what }: NoteCommand): NoteResult {
-  const needsUse = what.kind === 'used' || what.kind === 'handoff' || what.kind === 'note'
+  const needsUse = ['used', 'handoff', 'note', 'checked'].includes(what.kind)
   // The record of a released DRB stops at the release: a call made through it afterwards is not noted.
   const stops = what.kind === 'call' || what.kind === 'no-call'
   const operation = needsUse || stops ? 'work' : 'view'
@@ -144,5 +147,10 @@ export function noteRecord(txn: DrbTxn, { drb, by, at, what }: NoteCommand): Not
   const seq = txn.appendRecord(drb, at, by, what)
   if (key !== null) txn.putRequest(...key, { intent: key[0], result: seq })
   owedOperation(txn, drb, what)
+  if (what.kind === 'checked' && standingOf(txn.drb(drb) ?? undefined) === 'awake') {
+    const outers = outersOf(graphOf(txn), drb)
+    const id = `woke:${drb}:${String(seq)}`
+    txn.putOutbox({ id, kind: 'woke', drb, seq, by, checks: what.members, at, outers })
+  }
   return { kind: 'noted', seq }
 }

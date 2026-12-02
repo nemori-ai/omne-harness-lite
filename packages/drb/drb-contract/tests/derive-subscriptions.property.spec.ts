@@ -232,7 +232,8 @@ describe('the subscriptions DRB keeps written, as a function of the intents', ()
       }),
       { numRuns: RUNS },
     )
-    expect(leaves).toBeGreaterThan(50)
+    // About fifty of the runs name a member that is no DRB; the floor is far below what chance gives.
+    expect(leaves).toBeGreaterThan(15)
   })
 
   it('names a feed by the DRB and the member it was answered for', () => {

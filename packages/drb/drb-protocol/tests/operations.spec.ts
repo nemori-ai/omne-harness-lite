@@ -271,6 +271,48 @@ describe('reading', () => {
     expect(revisionOf(drbProtocol)).toBe(3)
   })
 
+  it('from revision 3 carries what a waking found of each member, apart from the entries, in show and in history', () => {
+    const waking = {
+      seq: 7,
+      at,
+      by: agent,
+      members: [
+        { member: 'm1', role: 'drafts', verified: true },
+        { member: 'm2', role: 'mail', verified: false, note: 'the connection is down' },
+      ],
+    }
+    expectRoundTrip(operations.history.outcomes.succeeded, { entries: [], wakes: [waking] })
+    expectRoundTrip(operations.history.outcomes.succeeded, { entries: [], wakes: [] })
+    const bad = [
+      { ...waking, members: [{ member: 'm1', role: 'drafts' }] },
+      { ...waking, members: [{ member: 'm1', role: 'drafts', verified: 'yes' }] },
+      { at, by: agent, members: [] },
+    ]
+    expect(
+      bad.map(
+        each =>
+          readSample(operations.history.outcomes.succeeded, { entries: [], wakes: [each] }).ok,
+      ),
+    ).toEqual([false, false, false])
+  })
+
+  it('from revision 3 follows one member by its name and answers how many subscriptions stand', () => {
+    const body = { tenant, drb: 'drb_1', consumer: 'session-1', filter: null }
+    expectRoundTrip(operations.subscribe.body, body)
+    expectRoundTrip(operations.subscribe.body, { ...body, member: 'mail' })
+    expectRoundTrip(operations.unsubscribe.body, {
+      tenant,
+      drb: 'drb_1',
+      consumer: 's',
+      member: 'a/b',
+    })
+    const waiting = ['session:session-1 mcp.mail reply.received: not written yet']
+    expectRoundTrip(operations.subscribe.outcomes.succeeded, { following: 2, waiting })
+    expectRoundTrip(operations.subscribe.outcomes.succeeded, {})
+    expectRoundTrip(operations.unsubscribe.outcomes.succeeded, { following: 0, waiting: [] })
+    expect(readSample(operations.subscribe.body, { ...body, member: 7 }).ok).toBe(false)
+  })
+
   it('from revision 2 leaves a remark on a DRB or a member under an optional request key, and reads it back in the record', () => {
     const whole = { tenant, drb: 'drb_1', member: null, words: 'the 12th', request: null }
     expectRoundTrip(operations.note.body, whole)

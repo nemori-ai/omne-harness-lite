@@ -29,7 +29,7 @@ const agent = (session: string): RecipientRef => ({ kind: 'agent', ref: session 
 const CODER = { kind: 'subject', equals: 'coding' } as const
 const reports = ['delivered', 'failed'].map(type => ['dispatch.reports', type, CODER, 'weak'])
 const itself = (id: DrbId) =>
-  ['drb.operation', 'drb.member', 'drb.note'].map(type => [
+  ['drb.operation', 'drb.member', 'drb.note', 'drb.woke'].map(type => [
     'drb.drbs',
     type,
     { kind: 'subject', equals: id },
@@ -136,25 +136,49 @@ describe('following a DRB and its members, on the release tree', () => {
 
         expect((await services.close.sleep(asker, by, id)).kind).toBe('done')
         const asleep = [[], itself(id), itself(id)]
-        expect(
-          await pollUntil('only the DRB itself stands', all, now => now[0]?.length === 0),
-        ).toEqual(asleep)
+        const same = (wanted: unknown) => (now: unknown) =>
+          JSON.stringify(now) === JSON.stringify(wanted)
+        expect(await pollUntil('only the DRB itself to stand', all, same(asleep))).toEqual(asleep)
         expect((await report(tree, 'r2')).kind).toBe('taken')
         expect((await services.close.wake(asker, by, id)).kind).toBe('done')
-        expect(
-          await pollUntil('the members stand again', all, now => now[0]?.length === 2),
-        ).toEqual(awake)
+        expect(await pollUntil('the members to stand again', all, same(awake))).toEqual(awake)
 
         const impact = await services.close.impact(asker, id, 'release')
         if (impact.kind !== 'done') throw new Error(JSON.stringify(impact))
         expect((await services.close.release(asker, by, id, impact.value.basis)).kind).toBe('done')
+        const record = await services.manage.history(asker, id, 0, 50)
+        const checked =
+          record.kind === 'done'
+            ? record.value.findLast(entry => entry.what.kind === 'checked')
+            : undefined
+        expect(checked?.what).toEqual({
+          kind: 'checked',
+          members: [
+            { member: 'm1', role: 'coder', verified: true },
+            {
+              member: 'm2',
+              role: 'brief',
+              verified: false,
+              note: 'its kind does not say whether it checked',
+            },
+          ],
+        })
+        // B follows the whole DRB: it heard that it woke, with what could not be checked. A follows one member only.
+        const woke = [
+          `woke:${id}:${String(checked?.seq)}`,
+          'drb.woke',
+          'poster：醒了，有 1 样核不了',
+        ]
         const closing = [`closed:${id}`, 'drb.released', 'DRB 已释放：poster']
         const told = await pollUntil(
           'the release reaches who followed the whole',
           async () => [await heard(tree, b.session), await all()],
           ([notices]) => Array.isArray(notices) && notices.some(each => each[1] === 'drb.released'),
         )
-        expect(told).toEqual([[closing], [[], [], []]])
+        expect(told).toEqual([
+          [woke, closing],
+          [[], [], []],
+        ])
         expect((await report(tree, 'r3')).kind).toBe('taken')
         expect([
           await heardReports(tree, a.session),

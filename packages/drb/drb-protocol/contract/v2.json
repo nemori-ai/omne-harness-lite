@@ -2,7 +2,7 @@
   "digests": {
     "1": "sha256:01d4d8b8fa5c1392d61a314ed025bc6de04c1b45ca4fadff01a5f94e92bbaf60",
     "2": "sha256:8b2c95878c6d82cf8a9017d67db0bbf7039735b374168dfff0a305014fe9c550",
-    "3": "sha256:1eea17fff07bf94b3c28af96be39e2e7ac1c566798bf8f3b50dbf6d8eeabacdd"
+    "3": "sha256:e17f2dbe87dd27e95c84d4903814dbecdfe33a64b557a07a81c57dad504703bf"
   },
   "major": 2,
   "name": "drbs",
@@ -5862,6 +5862,125 @@
                   "kind": "array"
                 },
                 "since": 2
+              },
+              "wakes": {
+                "optional": true,
+                "rule": {
+                  "item": {
+                    "fields": {
+                      "at": {
+                        "rule": {
+                          "kind": "instant"
+                        }
+                      },
+                      "by": {
+                        "rule": {
+                          "kind": "one-of",
+                          "rules": [
+                            {
+                              "fields": {
+                                "kind": {
+                                  "rule": {
+                                    "kind": "literal",
+                                    "values": [
+                                      "person"
+                                    ]
+                                  }
+                                },
+                                "principal": {
+                                  "rule": {
+                                    "kind": "text"
+                                  }
+                                }
+                              },
+                              "kind": "object"
+                            },
+                            {
+                              "fields": {
+                                "consumer": {
+                                  "rule": {
+                                    "kind": "text"
+                                  }
+                                },
+                                "kind": {
+                                  "rule": {
+                                    "kind": "literal",
+                                    "values": [
+                                      "agent"
+                                    ]
+                                  }
+                                },
+                                "principal": {
+                                  "rule": {
+                                    "kind": "text"
+                                  }
+                                }
+                              },
+                              "kind": "object"
+                            },
+                            {
+                              "fields": {
+                                "component": {
+                                  "rule": {
+                                    "kind": "text"
+                                  }
+                                },
+                                "kind": {
+                                  "rule": {
+                                    "kind": "literal",
+                                    "values": [
+                                      "system"
+                                    ]
+                                  }
+                                }
+                              },
+                              "kind": "object"
+                            }
+                          ]
+                        }
+                      },
+                      "members": {
+                        "rule": {
+                          "item": {
+                            "fields": {
+                              "member": {
+                                "rule": {
+                                  "kind": "text"
+                                }
+                              },
+                              "note": {
+                                "optional": true,
+                                "rule": {
+                                  "kind": "string"
+                                }
+                              },
+                              "role": {
+                                "rule": {
+                                  "kind": "string"
+                                }
+                              },
+                              "verified": {
+                                "rule": {
+                                  "kind": "boolean"
+                                }
+                              }
+                            },
+                            "kind": "object"
+                          },
+                          "kind": "array"
+                        }
+                      },
+                      "seq": {
+                        "rule": {
+                          "kind": "count"
+                        }
+                      }
+                    },
+                    "kind": "object"
+                  },
+                  "kind": "array"
+                },
+                "since": 3
               }
             },
             "kind": "object"
@@ -9229,6 +9348,125 @@
                     }
                   ]
                 }
+              },
+              "wakes": {
+                "optional": true,
+                "rule": {
+                  "item": {
+                    "fields": {
+                      "at": {
+                        "rule": {
+                          "kind": "instant"
+                        }
+                      },
+                      "by": {
+                        "rule": {
+                          "kind": "one-of",
+                          "rules": [
+                            {
+                              "fields": {
+                                "kind": {
+                                  "rule": {
+                                    "kind": "literal",
+                                    "values": [
+                                      "person"
+                                    ]
+                                  }
+                                },
+                                "principal": {
+                                  "rule": {
+                                    "kind": "text"
+                                  }
+                                }
+                              },
+                              "kind": "object"
+                            },
+                            {
+                              "fields": {
+                                "consumer": {
+                                  "rule": {
+                                    "kind": "text"
+                                  }
+                                },
+                                "kind": {
+                                  "rule": {
+                                    "kind": "literal",
+                                    "values": [
+                                      "agent"
+                                    ]
+                                  }
+                                },
+                                "principal": {
+                                  "rule": {
+                                    "kind": "text"
+                                  }
+                                }
+                              },
+                              "kind": "object"
+                            },
+                            {
+                              "fields": {
+                                "component": {
+                                  "rule": {
+                                    "kind": "text"
+                                  }
+                                },
+                                "kind": {
+                                  "rule": {
+                                    "kind": "literal",
+                                    "values": [
+                                      "system"
+                                    ]
+                                  }
+                                }
+                              },
+                              "kind": "object"
+                            }
+                          ]
+                        }
+                      },
+                      "members": {
+                        "rule": {
+                          "item": {
+                            "fields": {
+                              "member": {
+                                "rule": {
+                                  "kind": "text"
+                                }
+                              },
+                              "note": {
+                                "optional": true,
+                                "rule": {
+                                  "kind": "string"
+                                }
+                              },
+                              "role": {
+                                "rule": {
+                                  "kind": "string"
+                                }
+                              },
+                              "verified": {
+                                "rule": {
+                                  "kind": "boolean"
+                                }
+                              }
+                            },
+                            "kind": "object"
+                          },
+                          "kind": "array"
+                        }
+                      },
+                      "seq": {
+                        "rule": {
+                          "kind": "count"
+                        }
+                      }
+                    },
+                    "kind": "object"
+                  },
+                  "kind": "array"
+                },
+                "since": 3
               }
             },
             "kind": "object"

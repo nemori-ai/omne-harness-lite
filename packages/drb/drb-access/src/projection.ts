@@ -29,6 +29,7 @@ import type {
   DrbBody,
   DrbEntryBody,
   DrbRemarkBody,
+  DrbWakingBody,
   DrbImpactBody,
   DrbMemberViewBody,
   DrbRefusalBody,
@@ -184,19 +185,28 @@ function changesOf(answer: ChangesAnswer): DrbMemberViewBody['changes'] {
   }
 }
 
-type Wired = Readonly<{ entries: DrbEntryBody[]; notes?: DrbRemarkBody[] }>
+type Wired = Readonly<{ entries: DrbEntryBody[]; notes?: DrbRemarkBody[]; wakes?: DrbWakingBody[] }>
 /** The record as the protocol carries it: a remark is no entry of the kinds revision 1 knows, so remarks go in a list of their own. */
 export function recordOf(read: readonly RecordRead[]): Wired {
   const entries: DrbEntryBody[] = []
   const notes: DrbRemarkBody[] = []
+  const wakes: DrbWakingBody[] = []
   for (const { seq, at, by, what, fate } of read) {
     const head = { seq, at: instantOf(at), by: actorOf(by) }
+    if (what.kind === 'checked') {
+      wakes.push({ ...head, members: what.members.map(each => ({ ...each })) })
+      continue
+    }
     if (what.kind === 'note') {
       const { member, words, request } = what
       notes.push({ ...head, member: member === null ? null : [...member], words, request })
     } else entries.push(fate === null ? { ...head, what } : { ...head, what, fate })
   }
-  return notes.length === 0 ? { entries } : { entries, notes }
+  return {
+    entries,
+    ...(notes.length === 0 ? {} : { notes }),
+    ...(wakes.length === 0 ? {} : { wakes }),
+  }
 }
 
 export function viewOf(view: DrbView): DrbViewBody {
@@ -226,6 +236,7 @@ export function viewOf(view: DrbView): DrbViewBody {
     recent: recent.entries,
     handoffs: recordOf(view.handoffs).entries,
     ...(recent.notes === undefined ? {} : { notes: recent.notes }),
+    ...(recent.wakes === undefined ? {} : { wakes: recent.wakes }),
     pending: view.pending.map(({ member, event, since, reason }) => ({
       member,
       event,

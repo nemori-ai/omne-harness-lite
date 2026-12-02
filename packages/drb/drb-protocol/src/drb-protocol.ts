@@ -210,6 +210,18 @@ const remark = object({
   words: { rule: string },
   request: { rule: nullable(text) },
 })
+const check = object({
+  member: { rule: text },
+  role: { rule: string },
+  verified: { rule: boolean },
+  note: { rule: string, optional: true },
+})
+const waking = object({
+  seq: { rule: count },
+  at: { rule: instant },
+  by: { rule: actor },
+  members: { rule: array(check) },
+})
 const view = object({
   drb: { rule: drb },
   standing: { rule: literal('awake', 'sleeping', 'released') },
@@ -226,6 +238,7 @@ const view = object({
   recent: { rule: array(entry) },
   handoffs: { rule: array(entry), optional: true, since: 2 },
   notes: { rule: array(remark), optional: true, since: 2 },
+  wakes: { rule: array(waking), optional: true, since: 3 },
   pending: {
     rule: array(
       object({
@@ -328,6 +341,7 @@ export const drbProtocol = defineProtocol({
           object({
             entries: { rule: array(entry) },
             notes: { rule: array(remark), optional: true, since: 2 },
+            wakes: { rule: array(waking), optional: true, since: 3 },
           }),
         ),
         ...refusals,
@@ -517,6 +531,7 @@ export type DrbAvailabilityBody = RuleValue<typeof availability>
 export type DrbActorBody = RuleValue<typeof actor>
 export type DrbEntryBody = RuleValue<typeof entry>
 export type DrbRemarkBody = RuleValue<typeof remark>
+export type DrbWakingBody = RuleValue<typeof waking>
 export type DrbFateBody = RuleValue<typeof fate>
 export type DrbImpactBody = RuleValue<typeof impact>
 export type DrbRefusalBody = RuleValue<typeof refusalRule>

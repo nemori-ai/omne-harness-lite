@@ -131,7 +131,13 @@ function manageHandlers(input: DrbContributionInput) {
     if (ready.outcome !== null) return ready
     return reading(
       () =>
-        ready.faces.manage.history(ready.asker, id(body.drb), body.after, body.limit, body.kinds),
+        ready.faces.manage.history(
+          ready.asker,
+          id(body.drb),
+          body.after,
+          body.limit,
+          body.kinds?.includes('woke') ? [...body.kinds, 'checked'] : body.kinds,
+        ),
       read => succeeded(recordOf(read)),
     )
   }

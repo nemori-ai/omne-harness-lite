@@ -148,8 +148,15 @@ export type RecordWhat =
   | Readonly<{ kind: 'handoff'; to: string; input: string }>
   | Readonly<{ kind: 'note'; member: MemberPath | null; words: string; request: string | null }>
   | Readonly<{ kind: 'used' | 'left'; consumer: string }>
+  | Readonly<{ kind: 'checked'; members: readonly MemberCheck[] }>
   /** At release this operation had not ended: its call, or `operation #<seq>` while it had made none yet; nothing of it is read into this DRB afterwards. */
   | Readonly<{ kind: 'unsettled-at-release'; call: string }>
+export type MemberCheck = Readonly<{
+  member: MemberId
+  role: string
+  verified: boolean
+  note?: string
+}>
 export type RecordEntry = Readonly<{
   drb: DrbId
   seq: number

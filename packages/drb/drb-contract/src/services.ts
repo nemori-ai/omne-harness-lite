@@ -20,6 +20,7 @@ import type {
   Instant,
   Json,
   Member,
+  MemberCheck,
   MemberId,
   MemberPath,
   RecordKind,
@@ -65,6 +66,16 @@ export type OutboxItem =
       member: MemberPath
       operation: string
       call: string | null
+      at: Instant
+      outers?: readonly DrbId[]
+    }>
+  | Readonly<{
+      id: string
+      kind: 'woke'
+      drb: DrbId
+      seq: number
+      by: Actor
+      checks: readonly MemberCheck[]
       at: Instant
       outers?: readonly DrbId[]
     }>

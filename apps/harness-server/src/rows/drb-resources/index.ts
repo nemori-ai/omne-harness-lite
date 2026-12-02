@@ -70,9 +70,9 @@ export const drbResourcesRow = defineRow({
       )
     })
     ctx.inject([dynamisKey, mcpMemberLookKey], child => {
-      const look = child.get(mcpMemberLookKey)?.look
-      if (look === undefined) return
-      putResourceKind(child, MCP_ENDPOINT_KIND, createMcpEndpointKind({ look }))
+      const { look, refresh } = child.get(mcpMemberLookKey) ?? {}
+      if (look === undefined || refresh === undefined) return
+      putResourceKind(child, MCP_ENDPOINT_KIND, createMcpEndpointKind({ look, refresh }))
     })
     ctx.inject([dynamisKey, agentDefinitionCatalogKey], child => {
       const kind = createAgentKind({

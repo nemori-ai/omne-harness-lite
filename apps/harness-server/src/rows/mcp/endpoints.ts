@@ -22,7 +22,7 @@ import type {
 } from '@omne-harness/mcp-contract/provider'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { canonicalDigest } from '@omne-harness/tool'
-import { classify } from '../authorization/principals.ts'
+import { known } from './principal-key.ts'
 import { credentialBinding, CREDENTIAL_ITEM } from './credential.ts'
 
 export const MCP_CATEGORY = mcpEndpointGates.category
@@ -325,7 +325,7 @@ export function createEndpointEligibility(
 ): UseEligibility<unknown> {
   return {
     async check(asker, endpoint) {
-      const who = classify(asker.principal)
+      const who = known(asker.principal)
       if (who === null) return NOT_ELIGIBLE
       if (
         who.column === 'system'

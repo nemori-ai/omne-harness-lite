@@ -42,6 +42,12 @@ const revisioned = z.strictObject({
   kind: z.enum(['created', 'adjusted', 'derived', 'slept', 'woke', 'released', 'deleted']),
   revision: z.number().int().min(1),
 })
+const memberCheckSchema = z.strictObject({
+  member: memberIdSchema,
+  role: text,
+  verified: z.boolean(),
+  note: text.optional(),
+})
 const recordWhatSchema = z.union([
   revisioned,
   z.strictObject({
@@ -61,6 +67,7 @@ const recordWhatSchema = z.union([
     request: text.nullable(),
   }),
   z.strictObject({ kind: z.enum(['used', 'left']), consumer: text }),
+  z.strictObject({ kind: z.literal('checked'), members: z.array(memberCheckSchema) }),
   z.strictObject({ kind: z.literal('unsettled-at-release'), call: text }),
 ])
 
@@ -99,6 +106,16 @@ export const outboxItemSchema = z.discriminatedUnion('kind', [
     member: z.array(memberIdSchema),
     operation: text,
     call: text.nullable(),
+    at: instantSchema,
+    outers: z.array(drbIdSchema).optional(),
+  }),
+  z.strictObject({
+    id: text,
+    kind: z.literal('woke'),
+    drb: drbIdSchema,
+    seq,
+    by: actorSchema,
+    checks: z.array(memberCheckSchema),
     at: instantSchema,
     outers: z.array(drbIdSchema).optional(),
   }),
