@@ -1,0 +1,3210 @@
+{
+  "schema": 1,
+  "measured": {
+    "date": "2026-12-02",
+    "commit": "9924e976a2",
+    "note": "首次基线。判定多数依据规格与少量代码，没有在真实发行实例上逐条验证；level 由依据里的路径推出。RT-02 由验收探测核到代码层。"
+  },
+  "collections": [
+    {
+      "id": "lofisu-2026-12-01",
+      "title": "LofiSu：Anthropic 的 Agent Infra 技术阅读路线",
+      "url": "https://x.com/SuSu698822/status/2127792615206846971",
+      "readAt": "2026-12-02",
+      "note": "路线里 19 个链接对应 15 篇文章，全部读完；另读 6 篇后来的文章判断是否过时。"
+    }
+  ],
+  "themes": [
+    {
+      "id": "runtime",
+      "name": "长期运行",
+      "prefix": "RT"
+    },
+    {
+      "id": "context",
+      "name": "上下文",
+      "prefix": "CX"
+    },
+    {
+      "id": "memory",
+      "name": "记忆与检索",
+      "prefix": "MEM"
+    },
+    {
+      "id": "multi-agent",
+      "name": "多 agent",
+      "prefix": "MA"
+    },
+    {
+      "id": "tools",
+      "name": "工具与技能",
+      "prefix": "TL"
+    },
+    {
+      "id": "eval",
+      "name": "评测",
+      "prefix": "EV"
+    },
+    {
+      "id": "security",
+      "name": "安全",
+      "prefix": "SEC"
+    }
+  ],
+  "sources": [
+    {
+      "id": "always-on-agents",
+      "title": "Building always-on agents",
+      "url": "https://claude.com/resources/articles/building-always-on-agents",
+      "published": "2026-11-13"
+    },
+    {
+      "id": "long-running-harnesses",
+      "title": "Effective harnesses for long-running agents",
+      "url": "https://www.anthropic.com/research/effective-harnesses-for-long-running-agents",
+      "published": "2025-11-26"
+    },
+    {
+      "id": "harness-design-long-running-apps",
+      "title": "Harness design for long-running application development",
+      "url": "https://www.anthropic.com/research/harness-design-long-running-apps",
+      "published": "2026-03-24"
+    },
+    {
+      "id": "managed-agents",
+      "title": "Scaling Managed Agents: Decoupling the brain from the hands",
+      "url": "https://www.anthropic.com/research/managed-agents",
+      "published": "2026-04-08"
+    },
+    {
+      "id": "context-engineering",
+      "title": "Effective context engineering for AI agents",
+      "url": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents",
+      "published": "2025-09-29"
+    },
+    {
+      "id": "context-engineering-cookbook",
+      "title": "Context engineering: memory, compaction, and tool clearing",
+      "url": "https://platform.claude.com/cookbook/tool-use-context-engineering-context-engineering-tools",
+      "published": "2026-03-20"
+    },
+    {
+      "id": "code-execution-with-mcp",
+      "title": "Code execution with MCP",
+      "url": "https://www.anthropic.com/engineering/code-execution-with-mcp",
+      "published": "2025-11-04"
+    },
+    {
+      "id": "components-of-agent-memory",
+      "title": "The components of agent memory",
+      "url": "https://www.anthropic.com/research/components-of-agent-memory",
+      "published": "2026-11-06"
+    },
+    {
+      "id": "contextual-retrieval",
+      "title": "Introducing Contextual Retrieval",
+      "url": "https://www.anthropic.com/engineering/contextual-retrieval",
+      "published": "2024-09-19"
+    },
+    {
+      "id": "multi-agent-research-system",
+      "title": "How we built our multi-agent research system",
+      "url": "https://www.anthropic.com/engineering/multi-agent-research-system",
+      "published": "2025-06-13"
+    },
+    {
+      "id": "building-effective-agents",
+      "title": "Building effective agents",
+      "url": "https://www.anthropic.com/engineering/building-effective-agents",
+      "published": "2024-12-19"
+    },
+    {
+      "id": "building-c-compiler",
+      "title": "Building a C compiler with a team of parallel Claudes",
+      "url": "https://www.anthropic.com/research/building-c-compiler",
+      "published": "2026-02-05"
+    },
+    {
+      "id": "writing-tools-for-agents",
+      "title": "Writing effective tools for agents — with agents",
+      "url": "https://www.anthropic.com/research/writing-tools-for-agents",
+      "published": "2025-09-11"
+    },
+    {
+      "id": "agent-skills",
+      "title": "Equipping agents for the real world with Agent Skills",
+      "url": "https://www.anthropic.com/research/equipping-agents-for-the-real-world-with-agent-skills",
+      "published": "2025-10-16"
+    },
+    {
+      "id": "advanced-tool-use",
+      "title": "Introducing advanced tool use on the Claude Developer Platform",
+      "url": "https://www.anthropic.com/research/advanced-tool-use",
+      "published": "2025-11-24"
+    },
+    {
+      "id": "demystifying-evals",
+      "title": "Demystifying evals for AI agents",
+      "url": "https://www.anthropic.com/research/demystifying-evals-for-ai-agents",
+      "published": "2026-01-09"
+    },
+    {
+      "id": "safety-evaluations",
+      "title": "Building strong safety evaluations",
+      "url": "https://www.anthropic.com/research/building-strong-safety-evaluations",
+      "published": "2026-11-13"
+    },
+    {
+      "id": "claude-code-sandboxing",
+      "title": "Beyond permission prompts: making Claude Code more secure and autonomous",
+      "url": "https://www.anthropic.com/research/claude-code-sandboxing",
+      "published": "2025-10-20"
+    },
+    {
+      "id": "claude-code-auto-mode",
+      "title": "How we built Claude Code auto mode: a safer way to skip permissions",
+      "url": "https://www.anthropic.com/research/claude-code-auto-mode",
+      "published": "2026-03-25"
+    },
+    {
+      "id": "how-we-contain-claude",
+      "title": "How we contain Claude across products",
+      "url": "https://www.anthropic.com/research/how-we-contain-claude",
+      "published": "2026-05-25"
+    },
+    {
+      "id": "infrastructure-noise",
+      "title": "Quantifying infrastructure noise in agentic coding evals",
+      "url": "https://www.anthropic.com/research/infrastructure-noise",
+      "published": "2026-02-05"
+    }
+  ],
+  "practices": [
+    {
+      "id": "RT-01",
+      "theme": "runtime",
+      "practice": "所有事件源先写入一个持久的收件箱（关系库表，一行一事件），带状态，并用来源给的唯一 ID 去重；不让事件源直接调 agent。",
+      "sources": [
+        "always-on-agents"
+      ],
+      "excerpt": "Building always-on agents：\"Don't have each event source call the agent directly.\" / \"deduplicate using source-provided unique IDs\"",
+      "standing": "current",
+      "standingNote": "本文 2026-11 发布，是最新来源；未见后文修正。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "has",
+          "evidence": "`packages/session/SPEC.md:152` 受理与输入（受理即耐久提交，按请求身份认回）；`packages/notification/SPEC.md:68` 发送身份（租户、来源、事件标识）同身份同内容认回；`packages/mcp/SPEC.md:180` 事件先落盘、一个事件标识至多落盘一次",
+          "gap": "没搜到通用的外部入站 webhook 端点（搜了 webhook、入站，只在 MCP 事件订阅里出现）；外部事件只经 MCP 订阅或来源的拉取函数进来",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "RT-02",
+      "theme": "runtime",
+      "practice": "事件入口处理函数只做落盘并快速确认，较重的检查（如提示注入筛查）推迟到 run 里做。",
+      "sources": [
+        "always-on-agents"
+      ],
+      "excerpt": "Building always-on agents：\"Have the handler acknowledge events quickly.\"",
+      "standing": "current",
+      "standingNote": "同上。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "partial",
+          "evidence": "`packages/session/SPEC.md:152` 受理成功不等 Agent 的唤醒送达；`packages/session/session/src/instance.ts:60` 受理 accept 在 WAKES_ADVANCE 里，`:101` 提交之后才触发推进；发行装配 `apps/harness-server/config/serve.distribution.json:377` 装着 sessionProviderRow；`packages/session/SPEC.md:178` 受理前处理件 session.before-intake 在受理时按名字依次运行",
+          "gap": "受理前处理件在提交之前同步运行，较重的检查不推迟到 run 里。这是拓展点的刻意设计；处理件一重，受理就慢。",
+          "level": "code"
+        }
+      ]
+    },
+    {
+      "id": "RT-03",
+      "theme": "runtime",
+      "practice": "收件箱是事实源；新 worker 醒来先拉最新待处理事件，旧 worker 死在半路时可重试；每个收件箱同时只允许一个活动 worker。",
+      "sources": [
+        "always-on-agents"
+      ],
+      "excerpt": "Building always-on agents：\"Treat the inbox as the source of truth.\" / \"only one active worker per inbox\"",
+      "standing": "current",
+      "standingNote": "同上。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "has",
+          "evidence": "`packages/session/SPEC.md:108` 日志唯一写入口；`packages/agent/SPEC.md:160` 每个 runtime 一个执行槽、`:165` 失联判断与围栏挡旧提交；`packages/session/SPEC.md:302` 恢复扫描从日志重放",
+          "gap": "",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "RT-04",
+      "theme": "runtime",
+      "practice": "对 run 进行中到达的事件有明确策略（推到下一轮、并入当前轮、打断重来三选一）；待处理事件可合批成一次 run。",
+      "sources": [
+        "always-on-agents"
+      ],
+      "excerpt": "Building always-on agents：\"push to the next run, fold into the current run, or interrupt and restart\"",
+      "standing": "current",
+      "standingNote": "文章只列三种，没说选哪种；是选项不是定论。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "has",
+          "evidence": "`packages/session/SPEC.md:152` 受理与输入：普通输入交进在跑的一轮（并入）、插队交给这一轮的等待（打断）、「等这一轮结束再发」（推到下一轮）；开轮时待处理合成初始批",
+          "gap": "",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "RT-05",
+      "theme": "runtime",
+      "practice": "延续旧工作的事件恢复原 session，其余事件开新 session。",
+      "sources": [
+        "always-on-agents"
+      ],
+      "excerpt": "Building always-on agents：\"Events that continue earlier work ... resume the existing session.\"",
+      "standing": "current",
+      "standingNote": "同上。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "has",
+          "evidence": "`packages/schedule/SPEC.md:150` 会话分支 `new`（每个 Job 建新会话）与 `existing`（只投到明确会话）；`packages/notification/SPEC.md:151` 给受托 agent 的投递进它的会话",
+          "gap": "无自动判断「这条事件续哪个会话」，由来源或订阅点名目标",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "RT-06",
+      "theme": "runtime",
+      "practice": "定时器分两类（agent 给自己设的 follow-up、周期 schedule），存在与收件箱分开的持久库里；定时器不直接起 run，由调度器按固定间隔扫描到期项、推进或标记，再向收件箱写事件。",
+      "sources": [
+        "always-on-agents",
+        "managed-agents"
+      ],
+      "excerpt": "Building always-on agents：\"Timers don't start runs directly.\" / \"Store timers in their own durable store\"",
+      "standing": "current",
+      "standingNote": "托管版（Managed Agents 的 scheduled deployments）直接起 session、绕过收件箱，是同一件事的托管实现，不是取代。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "has",
+          "evidence": "`packages/schedule/SPEC.md:233` 定时器只是唤醒提示、持久扫描接续；`:239` 调度状态耐久；`:255` agent 经 `Schedules` 工具给自己设安排；`:170` Job 事件以来源 `schedule.jobs` 交通知",
+          "gap": "到期安排直接建 Job 起会话，不先写收件箱事件（与托管版同类，不算缺）",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "RT-07",
+      "theme": "runtime",
+      "practice": "记忆放在 worker 之外的持久存储里；只存 agent 查不回来的东西，别处已有的存指针。",
+      "sources": [
+        "always-on-agents"
+      ],
+      "excerpt": "Building always-on agents：\"store only what the agent can't look up again\"",
+      "standing": "current",
+      "standingNote": "同上。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "missing",
+          "evidence": "没搜到记忆领域：`.meta_harness/design/product/meta-capabilities/design.md:363` 的 Engram 仅占位，「不定命令集、不要求交付」；`packages/*/SPEC.md` 搜记忆只命中 AGENTS.md 目录指导（`packages/context/SPEC.md:112`）",
+          "gap": "没有跨会话的 agent 记忆存储与工具；只有会话日志与工作区文件"
+        }
+      ]
+    },
+    {
+      "id": "RT-08",
+      "theme": "runtime",
+      "practice": "记忆按用途分四类（用户指令、用户笔记、已发消息、任务进度）；指令每轮必载，其余用索引加按需读取。",
+      "sources": [
+        "always-on-agents"
+      ],
+      "excerpt": "Building always-on agents：\"Load the index each run and pull files on demand.\"",
+      "standing": "current",
+      "standingNote": "分类是该文的建议；A-57 表明强模型更适合少规定，所以分类细节拿来参考，不当硬规则。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "missing",
+          "evidence": "同 A-07",
+          "gap": "同 A-07；无指令/笔记/已发消息/任务进度的分类与索引载入"
+        }
+      ]
+    },
+    {
+      "id": "RT-09",
+      "theme": "runtime",
+      "practice": "每轮固定开销（系统提示、工具定义、记忆文件）保持精简，并用 prompt caching 降成本。",
+      "sources": [
+        "always-on-agents",
+        "context-engineering-cookbook"
+      ],
+      "excerpt": "Building always-on agents：\"Keep this overhead lean and use prompt caching\"",
+      "standing": "current",
+      "standingNote": "Cookbook 2026-03 仍强调缓存与清除的代价权衡（见 A-41）。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "partial",
+          "evidence": "`packages/model/pi-ai-transport/src/messages/request.ts:75-87` 在末轮最后一块打 `cache_control`（5m 或 1h）；多命令工具只占一个声明槽位（`packages/tool/SPEC.md:412` 起）",
+          "gap": "缓存只在传输层实现，规格没有承诺；没核实缓存读数是否进用量账（`packages/usage/SPEC.md` 提到缓存，未逐行核）",
+          "level": "code"
+        }
+      ]
+    },
+    {
+      "id": "RT-10",
+      "theme": "runtime",
+      "practice": "session 过长时压缩旧消息或开新 session；两者都丢细节，必须留存的要在 run 中写进记忆。",
+      "sources": [
+        "always-on-agents"
+      ],
+      "excerpt": "Building always-on agents：\"Both lose detail, so save anything that must persist to memory during the run.\"",
+      "standing": "current",
+      "standingNote": "与 A-39、A-44 一致。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "partial",
+          "evidence": "`packages/agent/SPEC.md:205` 压缩服务；`packages/session/SPEC.md:90` 压缩采用且日志不覆写",
+          "gap": "压缩有，但「run 中写进记忆」那一半依赖记忆（见 A-07），没有",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "RT-11",
+      "theme": "runtime",
+      "practice": "凭据放在 agent 执行环境之外：由外部代理或保险库在出站请求上注入，执行生成代码的沙箱永远拿不到令牌；git 令牌在沙箱初始化时接好，MCP 的 OAuth 令牌由专用代理按 session 取用。",
+      "sources": [
+        "always-on-agents",
+        "managed-agents"
+      ],
+      "excerpt": "Building always-on agents：\"a proxy outside the agent's environment that adds credentials\"；Scaling Managed Agents：\"tokens are never reachable from the sandbox running generated code\"",
+      "standing": "current",
+      "standingNote": "两篇相互印证；Managed Agents 一文还指出「令牌范围收窄」依赖对模型能力的假设，会随模型变强而变弱，所以结构隔离优先。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "partial",
+          "evidence": "`packages/tool/SPEC.md:387-390` 凭据能力只在一次使用期间有效、动作后撤销；`packages/mcp/SPEC.md:61` 凭据只在保管方与出站请求头；`packages/execution/SPEC.md:297`（INV-EE09）子进程只得环境变量名单、`:129` 受限执行域无环境变量与网络",
+          "gap": "宿主提供者只有 `host_machine` 一层、不确认隔离断言（`:206`）；没搜到在出站请求上加凭据的外部代理，也没有为 Shell 起的生成代码接 git 令牌的做法",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "RT-12",
+      "theme": "runtime",
+      "practice": "对较高风险的动作用分类器复核并拦下危险的，让 agent 改走更安全的路；最重要的决定仍交人。",
+      "sources": [
+        "always-on-agents",
+        "claude-code-auto-mode"
+      ],
+      "excerpt": "Building always-on agents：\"Auto mode: use classifiers to review higher-risk actions\"",
+      "standing": "current",
+      "standingNote": "同上，未见修正。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "missing",
+          "evidence": "搜了 classifier、分类器、auto mode：只有 `.meta_harness/design/product/meta-capabilities/design.md:63` 的放行判断（权限项、授权表达、运行模式，需要决定时交人），`docs/architecture/security/untrusted-content.md:30` 只说可检测与提示风险",
+          "gap": "没有自动复核危险动作的判官；「问一下」只能交人或被 bypass 跳过"
+        }
+      ]
+    },
+    {
+      "id": "RT-13",
+      "theme": "runtime",
+      "practice": "工具调用可被「延期」：run 结束，session 停在调用中途存盘，请求发给人，答复作为收件箱事件起新 run 恢复；期间 worker 可处理别的事件。",
+      "sources": [
+        "always-on-agents"
+      ],
+      "excerpt": "Building always-on agents：\"the session is saved mid-call, and the request goes to the user\"",
+      "standing": "current",
+      "standingNote": "同上。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "has",
+          "evidence": "`packages/human-intervention/SPEC.md:79-88` 原等待、接手回执、换代；`packages/agent/SPEC.md:358` 卡片丢活体后只重读；`packages/session/SPEC.md:328` 等待与结果交接；`packages/tool/SPEC.md:406` Ask 在后台可等",
+          "gap": "",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "RT-14",
+      "theme": "runtime",
+      "practice": "一次 run 有三种结局（发消息到发件箱、判断无需发送、发起延期调用）；用户只收结果与要点而非步骤流；简单场景直接 send 工具即可，需要节奏控制或投递重试才用正式发件箱；发信量用 eval 调，起步要安静。",
+      "sources": [
+        "always-on-agents"
+      ],
+      "excerpt": "Building always-on agents：\"Start the agent quiet and let it earn more of the user's attention over time.\"",
+      "standing": "current",
+      "standingNote": "同上。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "partial",
+          "evidence": "`packages/notification/SPEC.md:115` 注意力策略（安静时段、批、频率上限、防抖）；`:249` `Notifications` 工具、发送缺省询问；`:133` 去处与退避重投",
+          "gap": "发行里的渠道只有应用内与会话输入（`:133`、`:151`），没搜到邮件、IM 等外发渠道；有拓展点但没有实现；没有按发信量做 eval 的套件",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "RT-15",
+      "theme": "runtime",
+      "practice": "长程多会话任务把第一个会话与后续会话分工：首个会话建 init.sh、进度文件、首次 git 提交；后续会话增量推进并留下干净状态。",
+      "sources": [
+        "long-running-harnesses",
+        "harness-design-long-running-apps"
+      ],
+      "excerpt": "Effective harnesses：\" `init.sh` script ... `claude-progress.txt` ... an initial git commit\"",
+      "standing": "scenario",
+      "standingNote": "场景：跨上下文窗口的编码 agent。Harness design（2026-03）里换成 planner/generator/evaluator 架构，且 Opus 4.5 起可连续单 session 跑完，说明这套初始化分工不是通用必需。文章自称两类 agent 只差初始提示。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "na",
+          "evidence": "编码 agent 自己的工作习惯；Goal 的进展清单与差距表是 harness 侧的对应物（`packages/goal/SPEC.md:172`）",
+          "gap": ""
+        }
+      ]
+    },
+    {
+      "id": "RT-16",
+      "theme": "runtime",
+      "practice": "把需求展开成结构化功能清单，全部起始为失败，agent 只许改 `passes` 字段，不许删改用例；用 JSON 而非 Markdown，因为模型更少误改。",
+      "sources": [
+        "long-running-harnesses"
+      ],
+      "excerpt": "Effective harnesses：\"Coding agents may only change the passes field.\"",
+      "standing": "current",
+      "standingNote": "「防止过早宣布完成」的问题未见被取代；JSON 优于 Markdown 是作者的经验判断。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "has",
+          "evidence": "`packages/goal/SPEC.md:25-27` 目标正文与判据由人确认、干活的 agent 改不了；`:172` 进展清单是说法不是证据，证据另有读数来源",
+          "gap": "无（用 Goal 判据加读数，不是 JSON 文件）",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "RT-17",
+      "theme": "runtime",
+      "practice": "一次只做一个功能；每步带描述性信息提交 git，写进度摘要，需要时能回退到可用状态。",
+      "sources": [
+        "long-running-harnesses",
+        "harness-design-long-running-apps"
+      ],
+      "excerpt": "Effective harnesses：\"Agents commit to git with descriptive messages and write progress summaries.\"",
+      "standing": "current",
+      "standingNote": "Harness design 仍用 git 与文件交接。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "na",
+          "evidence": "agent 的编码习惯，不是 harness 能力；会话日志与工作区归各自拥有者",
+          "gap": ""
+        }
+      ]
+    },
+    {
+      "id": "RT-18",
+      "theme": "runtime",
+      "practice": "每个新会话开头固定例程：确认工作目录、读 git 日志与进度文件、读功能清单挑最高优先未完成项、起服务并跑一次基础端到端测试，先发现已坏的状态再动手。",
+      "sources": [
+        "long-running-harnesses"
+      ],
+      "excerpt": "Effective harnesses：\"building new features on a broken app would make the problem worse\"",
+      "standing": "current",
+      "standingNote": "同上。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "na",
+          "evidence": "习惯层；harness 侧给了 AGENTS.md 目录指导注入（`packages/context/SPEC.md:112`）与 `Goal show`",
+          "gap": ""
+        }
+      ]
+    },
+    {
+      "id": "RT-19",
+      "theme": "runtime",
+      "practice": "验证用浏览器自动化像真人那样端到端走，不接受单元测试或 curl 自证；自己标「通过」前必须真的测过。",
+      "sources": [
+        "long-running-harnesses",
+        "harness-design-long-running-apps"
+      ],
+      "excerpt": "Effective harnesses：explicit prompting to use browser automation \"dramatically improved performance\"",
+      "standing": "current",
+      "standingNote": "工具由 Puppeteer MCP 换成 Playwright MCP（Harness design），属换件不是做法被取代；Puppeteer 看不到浏览器原生弹窗的限制是已知局限。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "partial",
+          "evidence": "查验会话在干净副本里动手跑命令、凭引用的调用交读数（`packages/goal/SPEC.md:117-139`、`:184`）",
+          "gap": "发行工具清单（`apps/harness-server/src/entry/tool-release-manifest.ts:65-250`）里没搜到浏览器自动化（搜了 browser、playwright、puppeteer、CDP）；`Screen` 是给人截图的客户端能力，不是 agent 的浏览器",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "RT-20",
+      "theme": "runtime",
+      "practice": "每个会话结束留下「干净状态」：可合入主干的代码，无重大缺陷、有序、有文档。",
+      "sources": [
+        "long-running-harnesses"
+      ],
+      "excerpt": "Effective harnesses：clean state = \"suitable for merging to a main branch\"",
+      "standing": "current",
+      "standingNote": "同上。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "na",
+          "evidence": "agent 习惯；Job 的结局与目标退出已有判据（`packages/schedule/SPEC.md:163`）",
+          "gap": ""
+        }
+      ]
+    },
+    {
+      "id": "RT-21",
+      "theme": "runtime",
+      "practice": "把生成者与评估者分成两个角色；调一个独立评估者去挑剔，比让生成者自我批评更容易做到。",
+      "sources": [
+        "harness-design-long-running-apps"
+      ],
+      "excerpt": "Harness design：\"far more tractable\" 调独立评估者",
+      "standing": "current",
+      "standingNote": "同文也说评估者有条件才值得（见 A-24）。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "has",
+          "evidence": "`packages/goal/SPEC.md:1-23` 查验的一方在自己的会话里动手，只交读数不交结论；任务书不含干活方自述（`:139`）",
+          "gap": "",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "RT-22",
+      "theme": "runtime",
+      "practice": "把主观质量写成可打分的明确标准，评估者用少样例加分项细则校准以防分数漂移，并用 Playwright 等在运行中的真实页面上评估。",
+      "sources": [
+        "harness-design-long-running-apps"
+      ],
+      "excerpt": "Harness design：four criteria; \"few-shot examples with detailed score breakdowns\"",
+      "standing": "scenario",
+      "standingNote": "场景：前端设计、主观质量任务；标准措辞会把产出带偏（文中「museum quality」的例子），需谨慎。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "partial",
+          "evidence": "`packages/goal/SPEC.md:64` 判据七种证据、可写明证据要显示什么才算数；`:184` 成立、没做到、判不了三选一",
+          "gap": "没有分数等级、少样例细则与前端美感类评分；只有通过制判据",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "RT-23",
+      "theme": "runtime",
+      "practice": "评估者要迭代调校：读评估日志，找出它与人判断分歧之处，改它的提示；开箱的 Claude 当 QA 偏弱，会发现问题又说服自己放过。",
+      "sources": [
+        "harness-design-long-running-apps"
+      ],
+      "excerpt": "Harness design：\"Out of the box, Claude is a weak QA agent\"",
+      "standing": "uncertain",
+      "standingNote": "这是 2026-03 对当时模型的观察；文章自己说假设会随模型过期，今天的模型是否仍如此，本次没有更新的证据。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "has",
+          "evidence": "`packages/goal/SPEC.md:21` `goal-bench` 评测台（用例、重放、打分），并有技能 `goal-judge-bench`",
+          "gap": "",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "RT-24",
+      "theme": "runtime",
+      "practice": "评估者有成本，只在任务超出模型单独可靠完成的范围时才值得；用成本对比核算（单跑 20 分钟 9 美元对全套 6 小时 200 美元）。",
+      "sources": [
+        "harness-design-long-running-apps"
+      ],
+      "excerpt": "Harness design：\"worth its cost when the task sits beyond what the model does reliably alone\"",
+      "standing": "current",
+      "standingNote": "这是判断准则，不随模型变；数字只是当时的例子。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "has",
+          "evidence": "`packages/goal/SPEC.md:75` 查验次数上限、一批算一次；`:144` 作业的目标缺省不许花模型钱的查验，复跑缺省许",
+          "gap": "无成本对比的自动核算，只有预算上限",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "RT-25",
+      "theme": "runtime",
+      "practice": "planner 把一两句提示展开成产品规格，志向放大，但只写产品语境与高层设计，不写细粒度技术实现，免得规格错误向下级联。",
+      "sources": [
+        "harness-design-long-running-apps"
+      ],
+      "excerpt": "Harness design：\"avoiding granular technical detail so spec errors don't cascade\"",
+      "standing": "scenario",
+      "standingNote": "场景：从零构建大型应用。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "partial",
+          "evidence": "`packages/goal/SPEC.md:23` agent 起草目标正文、人确认；`packages/dispatch/SPEC.md` 可派活",
+          "gap": "没有独立 planner 角色；可用自定义环（`packages/agent/SPEC.md:330`）自建，发行未带",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "RT-26",
+      "theme": "runtime",
+      "practice": "角色之间通过文件交接工作与答复。",
+      "sources": [
+        "harness-design-long-running-apps"
+      ],
+      "excerpt": "Harness design：File-based communication",
+      "standing": "current",
+      "standingNote": "同 A-15 的进度文件做法一脉相承。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "has",
+          "evidence": "`packages/goal/SPEC.md:184` 查验的 `brief` 读任务书、`submit` 交读数；Agent 间还有 `Sessions`、`Agents` 工具",
+          "gap": "交接走工具与耐久记录，不走文件，语义同",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "RT-27",
+      "theme": "runtime",
+      "practice": "每个 sprint 编码前由 generator 提「完成的样子与怎么验证」，评估者审到双方同意（sprint contract）。",
+      "sources": [
+        "harness-design-long-running-apps"
+      ],
+      "excerpt": "Harness design：Sprint contracts",
+      "standing": "superseded",
+      "standingNote": "同一篇文章自己说：换到 Opus 4.6 后 sprint 结构被去掉，planner 与 evaluator 保留，评估者改成最后一次单遍评估。出处 https://www.anthropic.com/research/harness-design-long-running-apps 。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "has",
+          "evidence": "跟上了取代做法：没有 sprint 合同，目标成立前人确认正文，收工时一次判定加查验批（`packages/goal/SPEC.md:117-120`）",
+          "gap": "",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "RT-28",
+      "theme": "runtime",
+      "practice": "上下文快满时做「重置加结构化交接」（清空窗口、靠交接文件续跑），而不只靠压缩，以对付「上下文焦虑」。",
+      "sources": [
+        "harness-design-long-running-apps",
+        "managed-agents"
+      ],
+      "excerpt": "Harness design：\"context resets with a structured handoff, not compaction alone\"；Managed Agents：\"The resets had become dead weight.\"",
+      "standing": "superseded",
+      "standingNote": "被模型改进取代：Harness design 称 Opus 4.5 起去掉重置、整个构建连续单 session 配自动压缩；Managed Agents 称 Opus 4.5 上该行为消失，重置成了「dead weight」。出处 https://www.anthropic.com/research/managed-agents 。对仍有此症状的老模型可能成立。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "has",
+          "evidence": "跟上了取代做法：不做重置，单会话加压缩（`packages/agent/SPEC.md:194-205`）；压缩前后日志不覆写（`packages/session/SPEC.md:90`）",
+          "gap": "",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "RT-29",
+      "theme": "runtime",
+      "practice": "harness 的每个部件都编码了「模型自己做不到什么」的假设；要检验这些假设，每次换模型都重审，一次只去掉一个部件做消融，而不是大刀阔斧一次砍光。",
+      "sources": [
+        "harness-design-long-running-apps",
+        "managed-agents"
+      ],
+      "excerpt": "Harness design：\"Each harness component encodes an assumption about what the model can't do alone.\"",
+      "standing": "current",
+      "standingNote": "同为 Managed Agents 的核心前提（\"can go stale as models improve\"）。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "partial",
+          "evidence": "每个型号有带出处的型号记录，`packages/model/SPEC.md:15-19` 的 `pi-ai-*`；技能 `model-adaptation`；环可替换（`packages/agent/SPEC.md:330`）",
+          "gap": "没搜到按部件做消融、随模型升级逐件删减的流程或评测",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "RT-30",
+      "theme": "runtime",
+      "practice": "session 是追加写的持久日志，放在 harness 与沙箱之外；harness 无状态，崩了可由 `wake(sessionId)` 加 `getSession(id)` 取回日志从最后一个事件续跑；容器不当宠物养，坏了就重建。",
+      "sources": [
+        "managed-agents",
+        "always-on-agents"
+      ],
+      "excerpt": "Scaling Managed Agents：\"Session: an append-only log of everything that happened.\" / \"a crashed harness can be rebooted\"",
+      "standing": "current",
+      "standingNote": "本文 2026-04，与 always-on 一文（2026-11）的「harness 坏了从最后一条日志事件续跑」一致。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "has",
+          "evidence": "`packages/session/SPEC.md:108` 日志只追加；`packages/agent/SPEC.md:77` 引擎是活体、从执行记录重跑决定者；`packages/session/SPEC.md:302` 恢复表",
+          "gap": "",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "RT-31",
+      "theme": "runtime",
+      "practice": "沙箱与工具是「手」，都实现同一个 `execute(name, input) → string` 接口；失败作为工具调用错误返回给模型，由模型决定在新供给的容器上重试；沙箱只在有调用需要时才供给。",
+      "sources": [
+        "managed-agents"
+      ],
+      "excerpt": "Scaling Managed Agents：`execute(name, input) → string`；containers \"provisioned only when a tool call needs them\"",
+      "standing": "current",
+      "standingNote": "文中报告 p50 首 token 延迟降约 60%、p95 降逾 90%（作者自报）。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "partial",
+          "evidence": "工具失败作为调用结果返回（`packages/schedule/SPEC.md:263` 同类）；`packages/execution/SPEC.md:63-` 落点按获取供给",
+          "gap": "没有「容器坏了就重建、按需供给」的沙箱层：只有宿主机与受限 JS 域两个提供者（`:206`、`:220`）",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "RT-32",
+      "theme": "runtime",
+      "practice": "session 不等于模型的上下文窗口：日志耐久可查询，harness 用位置切片读事件（可续读、回退、重读），并在事件进窗口前变换以保缓存命中；避免不可逆地丢弃内容。",
+      "sources": [
+        "managed-agents"
+      ],
+      "excerpt": "Scaling Managed Agents：\"The session is not Claude's context window.\"",
+      "standing": "current",
+      "standingNote": "与 A-39、A-41 的有损操作互补：有损操作之前原文要留得住。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "has",
+          "evidence": "`packages/session/SPEC.md:196` 输入取走时才进模型视图；`:90` 有效历史与日志分开；`packages/agent/SPEC.md:194` 请求准备只计算、不改历史",
+          "gap": "",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "RT-33",
+      "theme": "runtime",
+      "practice": "对 harness 周边只固化接口（session、harness、sandbox），不固化实现；不假设脑和手的个数与位置（多个无状态 harness、手可在不同位置、可由一个脑交给另一个）。",
+      "sources": [
+        "managed-agents"
+      ],
+      "excerpt": "Scaling Managed Agents：\"Be opinionated about interfaces around Claude.\"",
+      "standing": "current",
+      "standingNote": "作者自称是 meta-harness 设计取向。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "has",
+          "evidence": "`packages/agent/SPEC.md:366` 宿主与可替换的环；`packages/execution/SPEC.md:229` 沙箱以新提供者加入同一登记表；`AGENTS.md` 的「入口稳定、实现靠登记」",
+          "gap": "多宿主、手跨位置只有规格语言（单机交付），没有实现",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "CX-01",
+      "theme": "context",
+      "practice": "把上下文当有限资源：找最小的高信号 token 集合；认识到上下文腐烂（token 越多召回越差），大窗口不解决污染与相关性问题。",
+      "sources": [
+        "context-engineering",
+        "context-engineering-cookbook"
+      ],
+      "excerpt": "Effective context engineering：\"the smallest possible set of high-signal tokens\"；Cookbook：\"context rot and prefill latency scale with how much is in the window, not with the window's limit\"",
+      "standing": "current",
+      "standingNote": "Cookbook（2026-03，1M 窗口模型）重申，说明窗口变大后仍成立。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "has",
+          "evidence": "`docs/domains`/`packages/tool/SPEC.md:338`「上下文足迹」分四个时机算每个工具的占用；`packages/context/SPEC.md:61` 请求是日志的确定投影",
+          "gap": "",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "CX-02",
+      "theme": "context",
+      "practice": "系统提示放在「正确高度」：不写脆弱的 if-else，也不写含糊的泛泛之言；分块（XML 或 Markdown 标题）；起步用最小提示，按测试中观察到的失败再加。",
+      "sources": [
+        "context-engineering"
+      ],
+      "excerpt": "Effective context engineering：\"right altitude\"",
+      "standing": "current",
+      "standingNote": "文章自己说格式的重要性会随模型变强而降低。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "partial",
+          "evidence": "`packages/context/SPEC.md:171` 系统提示只放慢变内容、分段登记；提示正文的措辞质量没有规格或检查",
+          "gap": "机制有，没有「提示高度」的评审判据",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "CX-03",
+      "theme": "context",
+      "practice": "工具集小而不重叠，返回省 token，自包含，容错，参数明确；人类工程师都说不清用哪个，agent 也不行。",
+      "sources": [
+        "context-engineering"
+      ],
+      "excerpt": "Effective context engineering：\"if a human engineer can't definitively say which tool to use, the agent can't either\"",
+      "standing": "current",
+      "standingNote": "但「工具多了怎么办」的机制已有平台内建方案，见 A-48。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "has",
+          "evidence": "`packages/tool/SPEC.md:84` 多命令工具只占一个声明；技能 `multi-command-tool-design`",
+          "gap": "",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "CX-04",
+      "theme": "context",
+      "practice": "示例要少而精：一小组多样的规范示例，不堆边缘情况清单。",
+      "sources": [
+        "context-engineering"
+      ],
+      "excerpt": "Effective context engineering：\"Curate a small set of diverse, canonical examples\"",
+      "standing": "current",
+      "standingNote": "未见修正。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "missing",
+          "evidence": "没搜到示例管理机制（搜了 few-shot、示例、example 于 context、agent SPEC）",
+          "gap": "没有给 agent 定义配规范示例的约定"
+        }
+      ]
+    },
+    {
+      "id": "CX-05",
+      "theme": "context",
+      "practice": "即时检索：agent 保留轻量标识（路径、查询、链接），运行时用工具载入；元数据（目录、命名、时间戳）当信号；渐进披露；对变化小的领域可混合（先载一部分，再允许自主探索）。",
+      "sources": [
+        "context-engineering"
+      ],
+      "excerpt": "Effective context engineering：\"just in time\" strategies",
+      "standing": "current",
+      "standingNote": "文章说明运行时探索比预计算检索慢，需好工具与启发式。与 A-63 至 A-66 的预建索引检索是互补取舍，不是替代。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "has",
+          "evidence": "`packages/skills/SPEC.md:5,139` 三层披露；`packages/tool/SPEC.md:396` `read_result` 分页取回；`packages/context/SPEC.md:112-118` 按访问目录补载 AGENTS.md",
+          "gap": "",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "CX-06",
+      "theme": "context",
+      "practice": "压缩：接近上限时总结并用摘要开新窗口；先调召回（不丢相关细节）再调精度；摘要之外保留近期访问的文件。现已是服务端原语 `compact_20260112`（阈值最低 50K，默认 150K 触发）。",
+      "sources": [
+        "context-engineering",
+        "context-engineering-cookbook"
+      ],
+      "excerpt": "Effective context engineering：\"first maximize recall ... then improve precision\"；Cookbook：Compaction \"lossy by design\"",
+      "standing": "current",
+      "standingNote": "harness 仍须有这个能力；实现可用平台内建原语，不必自写（Cookbook 2026-03）。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "has",
+          "evidence": "`packages/context/SPEC.md:159-168` 默认提供者、保留项、只追加；`apps/harness-server/src/assembly/compaction-provider.ts` 已装配；`:119` 压缩后补载已访问目录正文",
+          "gap": "",
+          "level": "code"
+        }
+      ]
+    },
+    {
+      "id": "CX-07",
+      "theme": "context",
+      "practice": "压缩要自定义指令点名「不能丢的细节」（自定义指令会整个替换默认提示）；并知道它会丢细节：Cookbook 探针里高层事实 3/3 保留，附录里的冷门数值 0/3 保留。",
+      "sources": [
+        "context-engineering-cookbook"
+      ],
+      "excerpt": "Cookbook：\"Replace the compaction prompt with `instructions` that name the details you cannot afford to lose.\"",
+      "standing": "current",
+      "standingNote": "数字来自单个合成实验，只作量级参考。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "partial",
+          "evidence": "`packages/context/SPEC.md:164` 保留未结工作与配对，`:161` 设置块只有触发比例与预留 token",
+          "gap": "没有可给的「必须保留什么」指令，只有结构性保留",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "CX-08",
+      "theme": "context",
+      "practice": "工具结果清除：只替换 `tool_result` 内容，保留调用记录与推理；无推理成本，机械编辑；可重取的内容无损；会使缓存前缀失效，要用 `clear_at_least` 保证每次清得值得。",
+      "sources": [
+        "context-engineering",
+        "context-engineering-cookbook"
+      ],
+      "excerpt": "Effective context engineering：最轻的压缩 \"clear tool calls and results once they are no longer needed\"；Cookbook：\"just a mechanical edit\"",
+      "standing": "current",
+      "standingNote": "重取慢或限流的 API 结果清除代价高（Cookbook 提醒）。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "partial",
+          "evidence": "近似物：`packages/tool/SPEC.md:174` 大结果在受理时卸载并给预览，`:192-208` 保管与取回；`packages/context/SPEC.md:164` 摘要材料有界修剪。`:228` 要求前缀只追加",
+          "gap": "没有按触发清掉旧结果、保留调用记录的机制（没搜到 clear、清除）",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "CX-09",
+      "theme": "context",
+      "practice": "清除配置：可调 `trigger`、`keep`、`clear_at_least`、`exclude_tools`；记忆工具要排除出清除，否则 agent 会丢失刚存的东西；用 `applied_edits` 观测。",
+      "sources": [
+        "context-engineering-cookbook"
+      ],
+      "excerpt": "Cookbook：`\"exclude_tools\": [\"memory\"]`",
+      "standing": "current",
+      "standingNote": "同上，属 2026-03 的 API 细节，可能随版本变。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "missing",
+          "evidence": "依附 A-41；没搜到。仅有压缩触发比例（`packages/context/SPEC.md:161`）",
+          "gap": "无清除，自然无此配置"
+        }
+      ]
+    },
+    {
+      "id": "CX-10",
+      "theme": "context",
+      "practice": "对思考块也能清除（`clear_thinking_20251015`），配置形状与工具清除一致，同用时须排在 `edits` 第一位。",
+      "sources": [
+        "context-engineering-cookbook"
+      ],
+      "excerpt": "Cookbook：\"`clear_thinking_20251015` uses the same config shape\"",
+      "standing": "current",
+      "standingNote": "API 细节；未核对此后版本。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "missing",
+          "evidence": "没搜到；`packages/context/SPEC.md:180` 推理续接状态按模型可读标记原样进投影，不清",
+          "gap": "无清除思考块的选项"
+        }
+      ]
+    },
+    {
+      "id": "CX-11",
+      "theme": "context",
+      "practice": "结构化笔记：agent 把笔记写进窗口之外的持久记忆（如 NOTES.md、todo），之后再读回；记忆工具为文件式，由客户端实现 `view/create/str_replace/insert/delete/rename`，模型自己决定存什么；协议提示 agent 先看记忆目录。",
+      "sources": [
+        "context-engineering",
+        "context-engineering-cookbook"
+      ],
+      "excerpt": "Effective context engineering：\"writes notes to persistent memory outside the context window\"；Cookbook：\"ALWAYS VIEW YOUR MEMORY DIRECTORY BEFORE DOING ANYTHING ELSE\"",
+      "standing": "current",
+      "standingNote": "与第 3 组的记忆研究一致（A-54 至 A-62）。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "partial",
+          "evidence": "Files、TodoItems 可写笔记（`packages/tool/SPEC.md:14`）；`packages/goal/SPEC.md:181` 进展清单含笔记；`.meta_harness/design/product/meta-capabilities/design.md:362-367` Engram 仅占位、未设计",
+          "gap": "没有记忆目录、先看记忆的协议、跨会话读回；Engram 无命令集",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "CX-12",
+      "theme": "context",
+      "practice": "记忆存储卫生：防路径穿越，限制单文件与目录大小，清理长期未访问的文件，提示里要求保持记忆整洁、不必要不新建文件。",
+      "sources": [
+        "context-engineering-cookbook"
+      ],
+      "excerpt": "Cookbook：\"Track file sizes to prevent unbounded growth ... validate against path traversal\"",
+      "standing": "current",
+      "standingNote": "实现层要求。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "missing",
+          "evidence": "没搜到（搜了 memory、记忆、MEMORY.md、auto memory）；没有记忆存储可言",
+          "gap": "随记忆一起建"
+        }
+      ]
+    },
+    {
+      "id": "CX-13",
+      "theme": "context",
+      "practice": "子 agent 在干净窗口里做专项任务，只回传 1000 到 2000 token 的精炼摘要，主 agent 持总体计划。",
+      "sources": [
+        "context-engineering"
+      ],
+      "excerpt": "Effective context engineering：\"returns a condensed summary, often 1,000–2,000 tokens\"",
+      "standing": "scenario",
+      "standingNote": "场景：复杂研究与分析、可并行探索。文章配合其多 agent 研究系统；并行不一定更高效（第 4 组的主旨，本次未读），不宜当通用做法。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "has",
+          "evidence": "`packages/dispatch/SPEC.md:181` `Agents` 的 dispatch/show/withdraw，`:101` 报告交付状态轴",
+          "gap": "",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "CX-14",
+      "theme": "context",
+      "practice": "按实际瓶颈选原语：对话为主上下文用压缩；有大量可重取工具结果用清除；跨天跨周会话用记忆；每次从零开始则不要记忆；先找出问题再加原语，叠加会增加复杂度。",
+      "sources": [
+        "context-engineering-cookbook"
+      ],
+      "excerpt": "Cookbook：\"Which primitives matter for your agent depends on where its context growth actually comes from.\"",
+      "standing": "current",
+      "standingNote": "2026-03 的最新指引。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "partial",
+          "evidence": "压缩、卸载已有；清除、记忆缺（见 A-41、A-44）；没有按增长来源选原语的依据文档",
+          "gap": "原语不全，缺选用判据",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "CX-15",
+      "theme": "context",
+      "practice": "工具定义按需出现，不一次性全载：把 MCP 服务器生成成文件树（一服务器一目录，一工具一文件）由 agent 列目录再读所需文件，或加带详略参数的 `search_tools`。",
+      "sources": [
+        "code-execution-with-mcp",
+        "context-engineering-cookbook",
+        "advanced-tool-use"
+      ],
+      "excerpt": "Code execution with MCP：\"Models read tool definitions only when needed.\"",
+      "standing": "superseded",
+      "standingNote": "作为手搭机制，被平台内建的 Tool Search Tool（`defer_loading`，BM25/正则两种变体）与 programmatic tool calling 取代：Anthropic 的 advanced tool use 发布（2025-11-20，在本文之后 16 天）。出处 https://www.anthropic.com/engineering/advanced-tool-use 、https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool ；Cookbook 也把 PTC 与 Tool search 列为相邻功能。注意：本条依据搜索结果摘要，未逐篇读全；「按需发现工具」这个目标本身仍成立，被取代的是手搭实现。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "has",
+          "evidence": "`packages/tool/tool-definitions/src/tools.ts:52` `Tools` 的 search 用 BM25 找非常驻工具；`packages/tool/SPEC.md:414` 非常驻可编程工具不用先装载；`packages/mcp/SPEC.md:110` MCP 接入点是多命令工具条目",
+          "gap": "",
+          "level": "code"
+        }
+      ]
+    },
+    {
+      "id": "CX-16",
+      "theme": "context",
+      "practice": "工具组合放在代码里：循环、条件、错误处理写成普通代码；过滤、聚合、连接数据在执行环境里完成再返回，中间结果不过模型（文中 150000 token 降到 2000）。",
+      "sources": [
+        "code-execution-with-mcp"
+      ],
+      "excerpt": "Code execution with MCP：\"Filter, aggregate, join, and transform data in the execution environment\"",
+      "standing": "scenario",
+      "standingNote": "场景：有安全沙箱的环境、大数据量中间结果。文章自己列出代价：沙箱、资源限制、监控。其平台内建形式是 programmatic tool calling（见 A-48 的出处）。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "has",
+          "evidence": "`packages/tool/SPEC.md:408-414` `Code` 的 `execute`，程序调用其他可编程工具，中间结果不过模型；`packages/execution/SPEC.md:125` `program` 设施",
+          "gap": "",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "CX-17",
+      "theme": "context",
+      "practice": "敏感数据由 harness 在进模型之前 token 化（如 `[EMAIL_1]`），在 MCP 客户端传给下一工具时还原；可定义确定性的数据流向规则。",
+      "sources": [
+        "code-execution-with-mcp"
+      ],
+      "excerpt": "Code execution with MCP：\"tokenize PII ... before the model sees it\"",
+      "standing": "scenario",
+      "standingNote": "场景：含个人敏感信息的工作负载。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "missing",
+          "evidence": "没搜到（搜了 PII、脱敏、redact、tokeniz，仅命中日志脱敏 `apps/desktop/src/main/log.ts`）",
+          "gap": "没有模型可见数据的令牌化与还原"
+        }
+      ]
+    },
+    {
+      "id": "CX-18",
+      "theme": "context",
+      "practice": "中间结果写到工作区文件（如 CSV），使工作能跨执行恢复。",
+      "sources": [
+        "code-execution-with-mcp"
+      ],
+      "excerpt": "Code execution with MCP：State persistence",
+      "standing": "current",
+      "standingNote": "与 A-17、A-44 的文件交接一致。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "has",
+          "evidence": "Files、Shell（`packages/tool/SPEC.md:404` 输出边跑边写进输出正文）；程序数据不落盘（`:81`）",
+          "gap": "无自动行为，靠 agent 用 Files",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "CX-19",
+      "theme": "context",
+      "practice": "把跑通的代码存成可复用函数，加 `SKILL.md` 即成结构化技能，agent 逐渐积累工具箱。",
+      "sources": [
+        "code-execution-with-mcp",
+        "agent-skills"
+      ],
+      "excerpt": "Code execution with MCP：\"Adding a SKILL.md file turns a saved function into a structured skill\"",
+      "standing": "uncertain",
+      "standingNote": "此后 Anthropic 有专门的 Agent Skills 文章（第 5 组，本次未读），本条可能已被其更完整地取代，未核实。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "has",
+          "evidence": "`packages/skills/SPEC.md:21` 发布经资产的 `OmneExtensions`；`Skills` 只读",
+          "gap": "",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "CX-20",
+      "theme": "context",
+      "practice": "运行 agent 生成的代码必须在有沙箱、资源限制与监控的安全环境中。",
+      "sources": [
+        "code-execution-with-mcp"
+      ],
+      "excerpt": "Code execution with MCP：\"requires a secure execution environment with sandboxing, resource limits, and monitoring\"",
+      "standing": "current",
+      "standingNote": "与 A-11 一致。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "has",
+          "evidence": "`packages/execution/SPEC.md:126-127` 受限 JS 域、限额建不起不降级、超限即终止；`packages/tool/SPEC.md:408` 要 `restricted-js` 落点",
+          "gap": "",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "MEM-01",
+      "theme": "memory",
+      "practice": "把「记忆」限定为：从经验得到、跨会话保留、以可读上下文形式存在的知识；不含权重更新、会话内学习、压缩摘要。",
+      "sources": [
+        "components-of-agent-memory"
+      ],
+      "excerpt": "The components of agent memory：\"knowledge Claude gains from experience and retains between sessions as readable context\"",
+      "standing": "current",
+      "standingNote": "本文 2026-11，最新。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "missing",
+          "evidence": "没搜到记忆领域：`docs/domains/` 无 memory 目录；`design.md:362` Engram「不等同于记录一条记忆」",
+          "gap": "产品层没定义记忆"
+        }
+      ]
+    },
+    {
+      "id": "MEM-02",
+      "theme": "memory",
+      "practice": "记忆分层：原始转录或日志为底，之上是笔记，再上是表征（如 wiki），顶层是每次会话由 harness 载入的小块注入上下文；用离线整理在层间搬运。",
+      "sources": [
+        "components-of-agent-memory"
+      ],
+      "excerpt": "The components of agent memory：layers transcripts / notes / representations / injected context",
+      "standing": "current",
+      "standingNote": "同上。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "partial",
+          "evidence": "转录层即会话日志（根 `AGENTS.md`「唯一事实源」）；注入层有常驻段（`packages/context/SPEC.md:171`）",
+          "gap": "缺笔记层、表征层与层间搬运",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "MEM-03",
+      "theme": "memory",
+      "practice": "写入时的显著性判断由模型自己做：不存屏幕上已有的（可再取的）东西，只存要靠推出来才有的（策略、计划、验过的规则）；告诉它记忆是干什么用的，不规定怎么用；对强模型硬规则反而有害（「只记失败」让 Opus 5 与 Opus 4.7 的收益分别降 0.234 与 0.150）。",
+      "sources": [
+        "components-of-agent-memory"
+      ],
+      "excerpt": "The components of agent memory：\"Tell Claude what memory is for, not how to use it.\"",
+      "standing": "current",
+      "standingNote": "与 A-07「只存查不回来的」相合。数据来自作者自己的 CL-Bench 与 Pokémon 实验，两个任务，只作参考。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "missing",
+          "evidence": "没搜到记忆写入路径",
+          "gap": "随记忆一起建"
+        }
+      ]
+    },
+    {
+      "id": "MEM-04",
+      "theme": "memory",
+      "practice": "对较弱或较旧的模型要加引导：先读记忆、明确检验自己的理论；Sonnet 4.6 因此从 0.364 升到 0.641。",
+      "sources": [
+        "components-of-agent-memory"
+      ],
+      "excerpt": "The components of agent memory：older models benefit most from steering",
+      "standing": "scenario",
+      "standingNote": "场景：较旧、较弱模型。文章指出 Sonnet 5 自己就会先读记忆（9/10 次）。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "na",
+          "evidence": "只对较旧模型成立，且依附记忆；我们按型号记录适配（技能 `model-adaptation`）",
+          "gap": ""
+        }
+      ]
+    },
+    {
+      "id": "MEM-05",
+      "theme": "memory",
+      "practice": "离线「dreaming」：回看会话日志，用原始转录当真值去核对、纠正、合并记忆笔记（修错误、去重、替换过时项）；写入时的判断有误且会随环境漂移。",
+      "sources": [
+        "always-on-agents",
+        "components-of-agent-memory"
+      ],
+      "excerpt": "The components of agent memory：\"Dreaming checks notes against original transcripts\"；Building always-on agents：\"Use dreaming (optional) to review past sessions, curate memories\"",
+      "standing": "current",
+      "standingNote": "托管平台上是研究预览（2026-05-06 起，需申请与额外 beta 头 `dreaming-2026-04-21`）。出处 https://platform.claude.com/docs/en/managed-agents/dreams （依据搜索摘要）。自建同样可行，文章并未规定实现。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "missing",
+          "evidence": "没搜到（搜了 dream、dreaming、整理、consolidat）；`packages/schedule` 有定时能力可承载",
+          "gap": "无离线回看日志纠正记忆的作业"
+        }
+      ]
+    },
+    {
+      "id": "MEM-06",
+      "theme": "memory",
+      "practice": "离线把多会话的内容整理成互相链接的 wiki 页面（合并重复、对源核对论断、修悬空链接），搭配搜索使用。",
+      "sources": [
+        "components-of-agent-memory"
+      ],
+      "excerpt": "The components of agent memory：Stainless wiki 13% → 48%；Harvey LAB 87% vs 73%",
+      "standing": "scenario",
+      "standingNote": "场景：要跨多文档综合、判断或计算的问题；文章写明当准则能由单文档文字检索命中时 wiki 无明显增益；还警告 wiki 可能膨胀到源的 1.77 倍而「effectively abstracted nothing」。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "missing",
+          "evidence": "没搜到（搜了 wiki、表征）",
+          "gap": "整条做法都没有。"
+        }
+      ]
+    },
+    {
+      "id": "MEM-07",
+      "theme": "memory",
+      "practice": "注入层要小：dreaming 把细节下沉并留下链接，不把笔记不加区分地提升；注入的笔记耗 token，错的笔记会带进每个会话，载入也不保证被遵守；Claude Code 的 auto memory 只载 `MEMORY.md` 前 200 行或 25 KB 当索引。",
+      "sources": [
+        "components-of-agent-memory"
+      ],
+      "excerpt": "The components of agent memory：\"Keep the top layer small.\"",
+      "standing": "current",
+      "standingNote": "同上。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "partial",
+          "evidence": "`packages/context/SPEC.md:171` 常驻段只放慢变内容；`packages/skills/SPEC.md` 常驻只放简介",
+          "gap": "无记忆索引可限；没有注入量上限的规则",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "MEM-08",
+      "theme": "memory",
+      "practice": "多个 agent 并发写共享记忆会互相覆盖（57 个事实只剩 41 个）；改成每个对象一页、由一个 agent 负责，并用共享日志协调，57/57 保留。",
+      "sources": [
+        "components-of-agent-memory"
+      ],
+      "excerpt": "The components of agent memory：contract-terms case",
+      "standing": "current",
+      "standingNote": "单个案例；性质（共享写要有单一负责者）是并发的普遍规律。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "partial",
+          "evidence": "会话日志单写入者（根 `AGENTS.md` 要点一），性质同；对记忆内容无此规则",
+          "gap": "记忆建成时要沿用",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "MEM-09",
+      "theme": "memory",
+      "practice": "记忆会过期，要有保持新鲜的办法（把 dreaming 聚焦到易变信息、按访问频率定节奏）；何时写（任务中还是后台）、成本与累积幻觉的风险是悬而未决的取舍。",
+      "sources": [
+        "components-of-agent-memory"
+      ],
+      "excerpt": "The components of agent memory：Open questions",
+      "standing": "uncertain",
+      "standingNote": "文章自己列为开放问题，没有定论。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "missing",
+          "evidence": "没搜到",
+          "gap": "随记忆一起建"
+        }
+      ]
+    },
+    {
+      "id": "MEM-10",
+      "theme": "memory",
+      "practice": "知识库小于 20 万 token（约 500 页）时不做 RAG，整个放进提示，并用 prompt caching（延迟降逾 2 倍、成本最多降 90%）。",
+      "sources": [
+        "contextual-retrieval",
+        "context-engineering-cookbook"
+      ],
+      "excerpt": "Introducing Contextual Retrieval：\"include the entire knowledge base in the prompt\"",
+      "standing": "scenario",
+      "standingNote": "场景：小而静态的知识库、一问多答。2024-09 的阈值对应当时的窗口；今天窗口更大，阈值如何变没有本次的证据，但 Cookbook 说腐烂随装入量而非窗口上限增长（A-34），所以也不能无限放大。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "partial",
+          "evidence": "缓存标记已有：`packages/model/pi-ai-transport/src/messages/request.ts:84-101`（5m 或 1h，末块），`responses/request.ts:98`（`prompt_cache_key`）；但无知识库对象",
+          "gap": "缺知识库这个载体与「放得下就整放」的判据",
+          "level": "code"
+        }
+      ]
+    },
+    {
+      "id": "MEM-11",
+      "theme": "memory",
+      "practice": "检索用 embedding 加 BM25 混合，用 rank fusion 合并去重；BM25 管精确标识符与术语。",
+      "sources": [
+        "contextual-retrieval"
+      ],
+      "excerpt": "Introducing Contextual Retrieval：\"Embeddings + BM25 beats embeddings alone.\"",
+      "standing": "scenario",
+      "standingNote": "场景：大语料的预建索引检索。Anthropic 后来的文章在 agent 场景强调即时检索与 agentic 搜索（A-38），在记忆场景用 wiki 加搜索（A-59）；未见文章宣布混合检索过时，但本篇是 2024 年，数据用 Gemini Text 004、Claude 3 Haiku，较旧。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "partial",
+          "evidence": "仅 BM25：`packages/common/SPEC.md:150`，用于 Tools、Skills 目录搜索；没搜到 embedding、向量",
+          "gap": "无语义检索，也无任意语料的检索服务",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "MEM-12",
+      "theme": "memory",
+      "practice": "对每个 chunk 先用模型生成 50 到 100 token 的上下文说明并前置，再做 embedding 与 BM25；用 prompt caching 把文档缓存一次，成本约每百万文档 token 1.02 美元。",
+      "sources": [
+        "contextual-retrieval"
+      ],
+      "excerpt": "Introducing Contextual Retrieval：failure rate 5.7% → 3.7%（嵌入）→ 2.9%（再加 BM25），降 35%/49%",
+      "standing": "scenario",
+      "standingNote": "场景：检索长文档、语料大于窗口。数字是 2024 年当时模型与数据的结果，价格与效果已不可直接沿用。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "missing",
+          "evidence": "没搜到（搜了 embedding、chunk、contextual）",
+          "gap": "无预建索引检索"
+        }
+      ]
+    },
+    {
+      "id": "MEM-13",
+      "theme": "memory",
+      "practice": "检索后加 reranker：先取 top-150，重排后留 top-20；失败率 5.7% 降到 1.9%（降 67%）；代价是延迟与成本。",
+      "sources": [
+        "contextual-retrieval"
+      ],
+      "excerpt": "Introducing Contextual Retrieval：\"reduced the retrieval failure rate by 67%\"",
+      "standing": "scenario",
+      "standingNote": "同 A-65。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "missing",
+          "evidence": "没搜到（搜了 rerank）",
+          "gap": "同上"
+        }
+      ]
+    },
+    {
+      "id": "MEM-14",
+      "theme": "memory",
+      "practice": "检索的 chunk 边界、嵌入模型、说明提示、取回条数都要按自己的数据做 eval 调，不照搬。",
+      "sources": [
+        "contextual-retrieval"
+      ],
+      "excerpt": "Introducing Contextual Retrieval：\"Always run evals\"",
+      "standing": "current",
+      "standingNote": "通用方法，不依赖具体模型。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "partial",
+          "evidence": "有评测台与型号矩阵（技能 `goal-judge-bench`、`model-adaptation`）；没有检索评测",
+          "gap": "检索建起来时要带评测",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "MA-01",
+      "theme": "multi-agent",
+      "practice": "默认用最简单的方案，只在能证明改善结果时才加复杂度；单次 LLM 调用加检索与示例往往够用。",
+      "sources": [
+        "building-effective-agents",
+        "managed-agents"
+      ],
+      "excerpt": "Building effective agents：\"finding the simplest solution possible, and only increasing complexity when needed\"; \"optimizing single LLM calls with retrieval and in-context examples is usually enough\"",
+      "standing": "current",
+      "standingNote": "属于原则，没有被后来文章反驳。2026 年的 C 编译器与 Managed Agents 文章都没有推翻它。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "na",
+          "evidence": "开发原则，不是运行时能力；根 `AGENTS.md`「少即是多」已把它定为做事方式",
+          "gap": ""
+        }
+      ]
+    },
+    {
+      "id": "MA-02",
+      "theme": "multi-agent",
+      "practice": "区分 workflow（预定义代码路径）与 agent（模型自主决定流程和工具），并提供五种 workflow 构件：提示链（带检查门）、路由、并行（分段与投票）、orchestrator-workers、evaluator-optimizer。",
+      "sources": [
+        "building-effective-agents"
+      ],
+      "excerpt": "Building effective agents：\"orchestrated through predefined code paths\"; \"LLMs dynamically direct their own processes and tool usage\"",
+      "standing": "current",
+      "standingNote": "分类学仍可用。页面自述其中工具已变，所以具体框架名不可照搬，模式本身没有被取代。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "partial",
+          "evidence": "`packages/agent/SPEC.md:330` 可替换的环，官方环 `default`；`loop-extension` 拓展件；`dispatch` 即 orchestrator-workers；`goal` 查验近似 evaluator-optimizer",
+          "gap": "没搜到提示链、路由、投票并行这几种现成构件，要靠租户自写环",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "MA-03",
+      "theme": "multi-agent",
+      "practice": "agent 每一步从环境取真实反馈（工具结果、代码执行）判断进度，设停止条件（如最大迭代数），在检查点或受阻时可停下交给人。",
+      "sources": [
+        "building-effective-agents",
+        "claude-code-auto-mode"
+      ],
+      "excerpt": "Building effective agents：\"stopping conditions (such as a maximum number of iterations)\"",
+      "standing": "current",
+      "standingNote": "C 编译器文章同样强调验证器与 CI；auto mode 文章把「连续拒绝则升级给人」做成具体阈值（见 B-48）。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "has",
+          "evidence": "`packages/agent/SPEC.md:189` 调用数上限 `maxLoopCalls` 兜底；`goal` 退出含「要人定」；`packages/agent/SPEC.md:238` 判不了即拒绝",
+          "gap": "",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "MA-04",
+      "theme": "multi-agent",
+      "practice": "让 agent 的规划步骤对人可见（透明）。",
+      "sources": [
+        "building-effective-agents"
+      ],
+      "excerpt": "Building effective agents：\"explicitly showing the agent's planning steps\"",
+      "standing": "current",
+      "standingNote": "未见后来文章修正。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "has",
+          "evidence": "工具 `TodoItems`（`packages/tool/tool-definitions/src/todo-items.ts`，发行清单有 `TodoItems`）；`goal` 进展清单与面板（`packages/goal/SPEC.md:210`）",
+          "gap": "界面端怎样展示 TodoItems 没核",
+          "level": "code"
+        }
+      ]
+    },
+    {
+      "id": "MA-05",
+      "theme": "multi-agent",
+      "practice": "少用不透明的框架抽象：先直接用 LLM API，用框架就要读懂底层，上生产时减少抽象层。",
+      "sources": [
+        "building-effective-agents",
+        "managed-agents"
+      ],
+      "excerpt": "Building effective agents：\"start by using LLM APIs directly\"; \"ensure you understand the underlying code\"",
+      "standing": "uncertain",
+      "standingNote": "原文写于 2024 年底，页面自述工具已变，并指向 Managed Agents。我没读到明确说「别再手写 loop」的后来文章，所以不能判被取代。可以确定的是，「看得见提示与响应」这条要求不过时。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "na",
+          "evidence": "是开发者选型建议；我们自己拥有整个 harness，无外部框架抽象",
+          "gap": ""
+        }
+      ]
+    },
+    {
+      "id": "MA-06",
+      "theme": "multi-agent",
+      "practice": "用 orchestrator-worker：lead agent 分析、规划、派出带独立上下文窗口的子 agent 并行检索，评估结果后决定是否再派，子 agent 把发现压缩后交回。",
+      "sources": [
+        "multi-agent-research-system"
+      ],
+      "excerpt": "How we built our multi-agent research system：\"Subagents facilitate compression by operating in parallel with their own context windows.\"",
+      "standing": "scenario",
+      "standingNote": "适用于广度优先、信息超出单个上下文、工具复杂的研究任务。文章自己写明共享上下文多、相互依赖多的任务（多数编码）不适合。C 编译器文章（2026-02）用的是无编排者的并行，反映另一条路线，见 B-25。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "has",
+          "evidence": "`packages/dispatch/SPEC.md:20` 派发、子会话、报告恰好交回一次；`spawn` 为 fork、`delegate` 为独立起步",
+          "gap": "",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "MA-07",
+      "theme": "multi-agent",
+      "practice": "派发简报要写明目标、输出格式、工具与来源指引、任务边界；含糊指令会造成重复劳动。",
+      "sources": [
+        "multi-agent-research-system"
+      ],
+      "excerpt": "multi-agent research system：each subagent needs \"an objective, an output format,\" tool guidance and clear boundaries",
+      "standing": "current",
+      "standingNote": "通用，没有被取代。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "partial",
+          "evidence": "`packages/dispatch/dispatch-tools/src/author.ts:74` 要求 instruction 能独立成立；有可选「报告形状期望」",
+          "gap": "没有强制或引导目标、输出格式、工具指引、边界四要素的结构",
+          "level": "code"
+        }
+      ]
+    },
+    {
+      "id": "MA-08",
+      "theme": "multi-agent",
+      "practice": "把「按查询复杂度配努力量」写进提示：简单查询 1 个 agent 3-10 次工具调用，对比 2-4 个子 agent，复杂的 10 个以上；并设显式护栏防失控。",
+      "sources": [
+        "multi-agent-research-system"
+      ],
+      "excerpt": "multi-agent research system：early versions spawned \"50 subagents for simple queries\"",
+      "standing": "current",
+      "standingNote": "具体数字是 2025 年针对 Claude 4 的经验值，随模型会变，但「在 harness 里有预算与护栏」的性质不变。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "partial",
+          "evidence": "`dispatch` 的「上限」：嵌套深度至多 2，同时开着的派发数有配置上限",
+          "gap": "只有硬上限；没搜到（搜了 dispatch-tools 的 effort、简单、复杂度）按任务规模给子 agent 数的指引",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "MA-09",
+      "theme": "multi-agent",
+      "practice": "并行：lead 并行起 3-5 个子 agent，子 agent 并行用 3 个以上工具。",
+      "sources": [
+        "multi-agent-research-system"
+      ],
+      "excerpt": "multi-agent research system：\"These changes cut research time by up to 90%\"",
+      "standing": "scenario",
+      "standingNote": "针对复杂研究查询。「并行不一定更高效」的代价要计入，见 B-16。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "has",
+          "evidence": "`packages/dispatch/SPEC.md:` 派发发起即后台，派发方那一轮接着走；`packages/agent/SPEC.md:245` 同批动作按「可同时进行」标记并发",
+          "gap": "",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "MA-10",
+      "theme": "multi-agent",
+      "practice": "lead 在上下文被截断之前把计划存进外部记忆；长跑对话里总结已完成阶段、重要信息存外部、必要时用干净上下文起新子 agent 并做好交接。",
+      "sources": [
+        "multi-agent-research-system",
+        "managed-agents"
+      ],
+      "excerpt": "multi-agent research system：lead saves its plan to Memory because \"if the context window exceeds 200,000 tokens it will be truncated\"",
+      "standing": "current",
+      "standingNote": "原则成立。Managed Agents（2026-04）进一步说「不可逆地选择保留或丢弃上下文可能导致失败」，改成会话日志存在上下文窗口之外，裁剪变成可选变换。写法被它修正，见 B-12。https://www.anthropic.com/research/managed-agents",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "has",
+          "evidence": "会话日志是唯一事实源（根 `AGENTS.md`）；`packages/agent/SPEC.md:194-219` 压缩服务；`goal:48` 目标正文兼作上下文地图；`goal-check` 压缩后提醒",
+          "gap": "",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "MA-11",
+      "theme": "multi-agent",
+      "practice": "子 agent 把大产出写进外部存储（文件系统等），只把轻量引用交回协调者，保真且省 token。",
+      "sources": [
+        "multi-agent-research-system",
+        "managed-agents"
+      ],
+      "excerpt": "multi-agent research system 附录：subagents \"pass lightweight references back to the coordinator\"",
+      "standing": "current",
+      "standingNote": "与 Managed Agents 的会话日志外置思路一致。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "partial",
+          "evidence": "`packages/tool/SPEC.md:192` 工具结果卸载与 `read_result` 按引用分页；派发报告是文本",
+          "gap": "子 agent 到协调者的报告没有「按引用交文件」的约定，只能靠共享工作区 Files",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "MA-12",
+      "theme": "multi-agent",
+      "practice": "有状态的 agent 出错要能从断点续跑而不是重来；工具失败时告诉模型让它自适应，同时有重试与检查点。",
+      "sources": [
+        "multi-agent-research-system",
+        "managed-agents"
+      ],
+      "excerpt": "multi-agent research system：build systems that \"can resume from where the agent was\"",
+      "standing": "current",
+      "standingNote": "Managed Agents 把它推到更彻底：harness 崩了用 `wake(sessionId)` 换一个，从 harness 之外的会话日志恢复；容器坏了返回工具调用错误，再起新的。写法更新，目标不变。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "has",
+          "evidence": "日志丢了对象可从日志接着来；`session` 恢复与认回；`tool` 失联认回、`dispatch` 对账按原身份重做",
+          "gap": "",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "MA-13",
+      "theme": "multi-agent",
+      "practice": "全量生产追踪，看决策模式与交互结构，不读单个对话内容以保护隐私。",
+      "sources": [
+        "multi-agent-research-system"
+      ],
+      "excerpt": "multi-agent research system：monitor \"decision patterns and interaction structures\" without reading individual conversation contents",
+      "standing": "current",
+      "standingNote": "未见修正。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "partial",
+          "evidence": "`packages/telemetry/SPEC.md:44` 字段无自由文本；`:77` W3C traceparent 子集 carrier",
+          "gap": "规格明写「OTel 链路与指标、远端输出」不在范围，只有本地 JSON Lines 与热点聚合，没有端到端追踪视图",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "MA-14",
+      "theme": "multi-agent",
+      "practice": "部署新版本时不打断在途 agent：彩虹部署，流量逐步从旧版切到新版，两版并存。",
+      "sources": [
+        "multi-agent-research-system"
+      ],
+      "excerpt": "multi-agent research system：\"gradually shifting traffic from old to new versions\"",
+      "standing": "current",
+      "standingNote": "未见修正。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "partial",
+          "evidence": "`packages/assembly/SPEC.md:178` 行换代，在途调用钉在旧一代做完；新一轮才采用新组合（根 `AGENTS.md`）",
+          "gap": "单机进程内换行，没有新旧版本并存、流量逐步切换",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "MA-15",
+      "theme": "multi-agent",
+      "practice": "子 agent 并行但 lead 同步等待，会堵住调度；异步执行是方向，但带来结果协调、状态一致、错误传播的难题。",
+      "sources": [
+        "multi-agent-research-system",
+        "managed-agents"
+      ],
+      "excerpt": "multi-agent research system：lead agents wait for each subagent batch to finish",
+      "standing": "uncertain",
+      "standingNote": "这是 2025-06 时的公开问题。我没有在所读文章里找到它后来被解决的明说。Managed Agents 的「brains can pass hands to one another」是相邻设计，但不是答案。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "has",
+          "evidence": "`dispatch` 派发调用发起即后台，报告作为提醒或输入回到派发方，比文章的同步等待更进一步",
+          "gap": "",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "MA-16",
+      "theme": "multi-agent",
+      "practice": "多 agent 只用在值得花这笔钱的任务上：它们的 token 约是对话的 15 倍；token 用量单独解释 BrowseComp 80% 的方差。",
+      "sources": [
+        "multi-agent-research-system"
+      ],
+      "excerpt": "multi-agent research system：\"Multi-agent systems use about 15× more tokens than chats\"",
+      "standing": "scenario",
+      "standingNote": "数字是 2025 年针对研究任务的，不能当通用值。「先算成本再上多 agent」的性质现行。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "partial",
+          "evidence": "`packages/usage/SPEC.md:34` 用量按会话范围折叠；`dispatch` 写明费用归各生产者按消费者引用记",
+          "gap": "没核到子会话成本并入父会话或整次派发的汇总；没有「值不值得上多 agent」的预算护栏",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "MA-17",
+      "theme": "multi-agent",
+      "practice": "工具描述与规格可以让 agent 自己诊断失败并改写；改写后后续 agent 任务完成时间下降。",
+      "sources": [
+        "multi-agent-research-system",
+        "writing-tools-for-agents"
+      ],
+      "excerpt": "multi-agent research system：\"40% decrease in task completion time\"",
+      "standing": "current",
+      "standingNote": "与 Writing effective tools 的「用 agent 改工具」合并，见 B-37。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "partial",
+          "evidence": "零件齐：`Sessions` 可读历史；`packages/assets/SPEC.md:380` `OmneExtensions publish` 可发布工具；`multi-command-tool-design` 技能有人工基准法",
+          "gap": "没搜到把失败转录喂给 agent 改工具的流程或评测台，发行里也没有",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "MA-18",
+      "theme": "multi-agent",
+      "practice": "先在模拟里逐步观察 agent 行为，找出「已有足够结果还继续」之类的失败。",
+      "sources": [
+        "multi-agent-research-system"
+      ],
+      "excerpt": "multi-agent research system：build simulations and watch agents step by step",
+      "standing": "current",
+      "standingNote": "方法论，通用。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "na",
+          "evidence": "开发方法论；已有 `goal-bench` 评测台与录制回放，但不是发行要提供的能力",
+          "gap": ""
+        }
+      ]
+    },
+    {
+      "id": "MA-19",
+      "theme": "multi-agent",
+      "practice": "搜索先短而宽，再收窄，不要一上来就长而具体的查询。",
+      "sources": [
+        "multi-agent-research-system"
+      ],
+      "excerpt": "multi-agent research system：\"short, broad queries\"",
+      "standing": "scenario",
+      "standingNote": "只适用于检索研究型任务。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "na",
+          "evidence": "检索研究任务的提示策略",
+          "gap": ""
+        }
+      ]
+    },
+    {
+      "id": "MA-20",
+      "theme": "multi-agent",
+      "practice": "用扩展思考当规划草稿，子 agent 用交错思考评估工具结果。",
+      "sources": [
+        "multi-agent-research-system"
+      ],
+      "excerpt": "multi-agent research system：extended thinking as \"a controllable scratchpad\"",
+      "standing": "uncertain",
+      "standingNote": "这是 2025 年对 Claude 4 的做法，如今多半是模型或平台内建行为。我没读到取代它的明确文章。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "na",
+          "evidence": "模型或平台内建行为；`packages/model/SPEC.md:344` 已提供推理强度档位映射",
+          "gap": ""
+        }
+      ]
+    },
+    {
+      "id": "MA-21",
+      "theme": "multi-agent",
+      "practice": "引用另设一个专门步骤（CitationAgent）确定每个论断该挂哪个来源。",
+      "sources": [
+        "multi-agent-research-system"
+      ],
+      "excerpt": "multi-agent research system：a final agent locates where each claim's citation belongs",
+      "standing": "scenario",
+      "standingNote": "只适用于需要出处的研究报告。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "na",
+          "evidence": "只适用于需要出处的研究报告",
+          "gap": ""
+        }
+      ]
+    },
+    {
+      "id": "MA-22",
+      "theme": "multi-agent",
+      "practice": "提示里给启发式，不给僵硬规则；把人类专家的研究策略编码进去。",
+      "sources": [
+        "multi-agent-research-system"
+      ],
+      "excerpt": "multi-agent research system：prefer heuristics over rigid rules",
+      "standing": "current",
+      "standingNote": "通用。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "na",
+          "evidence": "提示写作习惯",
+          "gap": ""
+        }
+      ]
+    },
+    {
+      "id": "MA-23",
+      "theme": "multi-agent",
+      "practice": "人工评测不可省：能发现自动评测漏掉的偏向（例如偏好 SEO 内容农场而非学术 PDF），用来源质量启发式修正。",
+      "sources": [
+        "multi-agent-research-system"
+      ],
+      "excerpt": "multi-agent research system：human testers caught issues automation missed",
+      "standing": "scenario",
+      "standingNote": "例子属研究任务，方法（人工抽查补自动评测）通用，见 B-62。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "na",
+          "evidence": "评测方法，非 harness 能力",
+          "gap": ""
+        }
+      ]
+    },
+    {
+      "id": "MA-24",
+      "theme": "multi-agent",
+      "practice": "长跑自主：用外层脚本循环重启 agent，每个周期是全新会话；agent 自己拆任务、记录进度；整个循环放在容器里。",
+      "sources": [
+        "building-c-compiler",
+        "managed-agents"
+      ],
+      "excerpt": "Building a C compiler：\"Run this in a container, not your actual machine.\"",
+      "standing": "current",
+      "standingNote": "有风险例证：一个 agent 误执行 `pkill -9 bash` 把循环杀了。Managed Agents 提供另一种形态（harness 无状态、可替换），两者不冲突。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "has",
+          "evidence": "`goal`：目标、续轮计数、预算、`auto-drive`；`schedule` 的 Jobs；执行环境放置",
+          "gap": "",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "MA-25",
+      "theme": "multi-agent",
+      "practice": "并行 agent 无需编排者：共享一个裸 git 仓库，用往 `current_tasks/` 写锁文件认领任务，冲突由 git 同步迫使后来者换任务；每次同步合并后推送并删锁。",
+      "sources": [
+        "building-c-compiler"
+      ],
+      "excerpt": "Building a C compiler：\"If two agents try to claim the same task, git's synchronization forces the second agent to pick a different one.\"",
+      "standing": "scenario",
+      "standingNote": "前提是任务相互独立、测试足够好。文章自己的反例：编译 Linux 内核是单个大任务，所有 agent 撞同一个 bug，16 个也没帮助。与 B-06 的「要有 lead」是两条路线，不是新旧关系。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "na",
+          "evidence": "我们的派发是登记加报告的编排者模型（`dispatch` 心智模型）；兄弟会话间只有 `dispatch.message`；没搜到任务认领锁（搜了 current_tasks、锁文件）",
+          "gap": "场景特定，不要求"
+        }
+      ]
+    },
+    {
+      "id": "MA-26",
+      "theme": "multi-agent",
+      "practice": "验证器几乎必须是对的，测试质量就是控制面；每出现一种失败就补测试；后期加 CI 与更严格的门禁，防新提交破坏旧功能。",
+      "sources": [
+        "building-c-compiler",
+        "demystifying-evals"
+      ],
+      "excerpt": "Building a C compiler：the verifier must be near-perfect because otherwise \"Claude will solve the wrong problem.\"",
+      "standing": "current",
+      "standingNote": "与 Demystifying evals 的「任务要无歧义、有参考解」同向。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "has",
+          "evidence": "`goal:64` 判据可写复跑与查验，由独立查验会话交回读数；`goal-bench` 校准判定器",
+          "gap": "",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "MA-27",
+      "theme": "multi-agent",
+      "practice": "harness 的输出为模型而不是为人设计：只打印几行，细节写文件，`ERROR` 与原因同一行便于 grep，汇总统计预先算好。",
+      "sources": [
+        "building-c-compiler"
+      ],
+      "excerpt": "Building a C compiler：agents start with no context; tests \"print only a few lines, log details to files\"",
+      "standing": "current",
+      "standingNote": "未见修正。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "has",
+          "evidence": "`packages/tool/SPEC.md:404` Shell 输出头尾两段加全文卸载；`packages/tool/tool-definitions/src/files.ts:53` 结果有字节上限，截断保头尾并标注；错误回执自带用法",
+          "gap": "",
+          "level": "code"
+        }
+      ]
+    },
+    {
+      "id": "MA-28",
+      "theme": "multi-agent",
+      "practice": "补偿模型没有时间感：进度信息少打；提供 `--fast`，随机抽样 1% 或 10%，对每个 agent 确定但跨虚拟机不同。",
+      "sources": [
+        "building-c-compiler"
+      ],
+      "excerpt": "Building a C compiler：time blindness, deterministic per-agent sample",
+      "standing": "current",
+      "standingNote": "针对长跑编码，目前没有被取代。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "na",
+          "evidence": "长跑编码任务里 agent 的习惯",
+          "gap": ""
+        }
+      ]
+    },
+    {
+      "id": "MA-29",
+      "theme": "multi-agent",
+      "practice": "每个新会话没有上下文：要有充分的 README 与进度文件并频繁更新；维护「已试过而失败的方法」与「剩余任务」清单。",
+      "sources": [
+        "building-c-compiler"
+      ],
+      "excerpt": "Building a C compiler：extensive READMEs and progress files",
+      "standing": "current",
+      "standingNote": "与第 1 组长跑文章重合（不在本批范围）。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "has",
+          "evidence": "`goal:48` 目标正文兼上下文地图，进展清单；`TodoItems`；会话日志",
+          "gap": "",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "MA-30",
+      "theme": "multi-agent",
+      "practice": "让并行工作成为可能：整体任务拆不开时造出「参照物」，例如用 GCC 当 oracle，随机一部分文件交给 GCC，坏了就扩大 GCC 的份额以定位；再用 delta debugging 找成对失败的文件。",
+      "sources": [
+        "building-c-compiler"
+      ],
+      "excerpt": "Building a C compiler：\"GCC as oracle\"",
+      "standing": "scenario",
+      "standingNote": "要有可替代的参照实现，只适用于有成熟参照物的任务（编译器、协议实现等）。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "na",
+          "evidence": "只适用于有成熟参照实现的任务",
+          "gap": ""
+        }
+      ]
+    },
+    {
+      "id": "MA-31",
+      "theme": "multi-agent",
+      "practice": "并行 agent 可分专门角色：去重、性能、生成代码效率、设计评审、文档。",
+      "sources": [
+        "building-c-compiler"
+      ],
+      "excerpt": "Building a C compiler：specialized agent roles",
+      "standing": "scenario",
+      "standingNote": "文章只给了该项目的做法，没给通用证据。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "has",
+          "evidence": "`dispatch` 的 `targets`，Agent 定义分 master 与 non-master；`.meta_harness/design/product/meta-capabilities/design.md:134` 租户可发布 `AGENT.md`",
+          "gap": "",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "MA-32",
+      "theme": "multi-agent",
+      "practice": "测试通过不等于完成，不要因测试绿就认定做完；有未经人验证就部署的风险。",
+      "sources": [
+        "building-c-compiler"
+      ],
+      "excerpt": "Building a C compiler：\"it is easy to see tests pass and assume the job is done\"",
+      "standing": "current",
+      "standingNote": "作者自述的限制：新特性常破坏旧功能，输出效率不如关闭优化的 GCC。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "has",
+          "evidence": "根 `AGENTS.md`、`session:348`「队列空、模型无动作不自动证明完成」；`goal` 终态前检查可否决收工",
+          "gap": "",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "TL-01",
+      "theme": "tools",
+      "practice": "工具为 agent 设计，不是照搬开发者 API：合并多步操作（`schedule_event` 而非 list 加 create；`search_logs` 而非 `read_logs`），不要只是包一层 API 端点。",
+      "sources": [
+        "writing-tools-for-agents"
+      ],
+      "excerpt": "Writing effective tools：\"we need to design them for agents.\"",
+      "standing": "current",
+      "standingNote": "没有被后来文章取代。Tool Search 解决「工具太多占上下文」，没有取消「每个工具要做完整任务」。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "has",
+          "evidence": "`multi-command-tool-design/canonical/SKILL.md`「找能省掉的调用」，如 `write` 加 `parents`",
+          "gap": "",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "TL-02",
+      "theme": "tools",
+      "practice": "每个工具目的明确、不重叠；重叠工具会分散 agent。",
+      "sources": [
+        "writing-tools-for-agents"
+      ],
+      "excerpt": "Writing effective tools：give each tool \"a clear, distinct purpose\"",
+      "standing": "current",
+      "standingNote": "通用。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "partial",
+          "evidence": "技能讲「一个工具一条声明」与命令摘要；`packages/tool/SPEC.md:91` 搜索排除常驻项",
+          "gap": "没搜到机械检查工具间职责重叠的判定，靠评审",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "TL-03",
+      "theme": "tools",
+      "practice": "同一服务的工具用公共前缀命名空间（`asana_search`），前缀或后缀的取舍随模型不同，用自己的评测选。",
+      "sources": [
+        "writing-tools-for-agents"
+      ],
+      "excerpt": "Writing effective tools：prefix versus suffix naming has non-trivial effects",
+      "standing": "current",
+      "standingNote": "通用。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "has",
+          "evidence": "`packages/tool/SPEC.md:117-127` 来源独占名字前缀，如 `mcp__`；plugin 工具前缀以两个下划线结尾（`packages/tool/SPEC.md:129`）",
+          "gap": "",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "TL-04",
+      "theme": "tools",
+      "practice": "工具返回只含高信号信息：用语义名而非 UUID 或 mime_type；提供 `response_format`（CONCISE 或 DETAILED）；响应格式（XML、JSON、Markdown）要按任务评测。",
+      "sources": [
+        "writing-tools-for-agents"
+      ],
+      "excerpt": "Writing effective tools：concise Slack response 72 tokens versus detailed 206",
+      "standing": "current",
+      "standingNote": "通用。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "partial",
+          "evidence": "返回为语义文本，`TodoItems` 的 list 有默认条数与上限（`packages/tool/tool-definitions/src/todo-items.ts`）",
+          "gap": "没搜到（搜了 response_format、concise、detailed）让调用方选详略的统一参数",
+          "level": "code"
+        }
+      ]
+    },
+    {
+      "id": "TL-05",
+      "theme": "tools",
+      "practice": "工具有 token 效率：分页、范围选择、过滤、截断并有合理默认值（Claude Code 默认限 25,000 token）；截断时用说明引导 agent 做小而准的多次搜索。",
+      "sources": [
+        "writing-tools-for-agents"
+      ],
+      "excerpt": "Writing effective tools：Claude Code caps tool responses at 25,000 tokens by default",
+      "standing": "current",
+      "standingNote": "25,000 是当时 Claude Code 的默认，具体值会变。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "has",
+          "evidence": "`packages/tool/SPEC.md:192-208` 正文卸载、分页读；`packages/tool/tool-definitions/src/files.ts:53` 头尾截断；list 默认 50 最大 100",
+          "gap": "",
+          "level": "code"
+        }
+      ]
+    },
+    {
+      "id": "TL-06",
+      "theme": "tools",
+      "practice": "错误信息要可操作，引导 agent 正确用法，不给不透明的错误码或栈。",
+      "sources": [
+        "writing-tools-for-agents"
+      ],
+      "excerpt": "Writing effective tools：actionable error messages \"rather than opaque error codes or tracebacks\"",
+      "standing": "current",
+      "standingNote": "通用。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "has",
+          "evidence": "`SKILL.md`「L2 回执」写原因加该命令的 guide；`packages/tool/tool-definitions/src/files-paths.ts:104`「Use an absolute path」",
+          "gap": "",
+          "level": "code"
+        }
+      ]
+    },
+    {
+      "id": "TL-07",
+      "theme": "tools",
+      "practice": "工具描述像对新人讲：把隐含上下文说明白（查询格式、术语、资源关系）；参数名无歧义（`user_id` 而非 `user`）；用严格数据模型约束输入输出；设计成不易用错（poka-yoke）；路径要求用绝对路径。",
+      "sources": [
+        "building-effective-agents",
+        "writing-tools-for-agents"
+      ],
+      "excerpt": "Building effective agents 附录 / Writing effective tools：\"Give the model enough tokens to 'think' before it writes itself into a corner.\"",
+      "standing": "current",
+      "standingNote": "绝对路径来自 SWE-bench 经验：相对路径在 agent 离开根目录后出错。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "has",
+          "evidence": "`commandSignature` 从 schema 机械派生；定义判定守形状；Files 路径规则",
+          "gap": "",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "TL-08",
+      "theme": "tools",
+      "practice": "工具定义里放用法示例（1-5 个），说明何时填可选参数、哪些组合合理。",
+      "sources": [
+        "building-effective-agents",
+        "advanced-tool-use"
+      ],
+      "excerpt": "Building effective agents 附录：tool definitions should include example usage and edge cases",
+      "standing": "superseded",
+      "standingNote": "部分被取代：这条原先靠在描述文字里写示例，2025-11 起平台内建 `input_examples` 字段，复杂参数的准确率从 72% 升到 90%（beta）。做法的意图没变，载体变成结构化字段。https://www.anthropic.com/research/advanced-tool-use",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "partial",
+          "evidence": "`packages/tool/tool-contract/src/command-call.ts:206` `commandExample` 机械派生一条调用示例；help 给完整 schema",
+          "gap": "没搜到（搜了 examples、inputExamples）作者可写的多条结构化示例字段，复杂参数组合无示例可给",
+          "level": "code"
+        }
+      ]
+    },
+    {
+      "id": "TL-09",
+      "theme": "tools",
+      "practice": "控制工具数量以限制工具定义占的上下文：少而精的工具，整合功能。",
+      "sources": [
+        "writing-tools-for-agents",
+        "advanced-tool-use"
+      ],
+      "excerpt": "Writing effective tools：\"Fewer, well-named tools reduce context load\"",
+      "standing": "superseded",
+      "standingNote": "仅「靠少注册来省上下文」这一半被取代：Tool Search Tool 让延迟加载工具按需发现，约 50 个以上 MCP 工具的定义原本占约 72K token，改后约 8.7K，减少约 85%，Opus 4 准确率 49% 升到 74%。「工具要设计得完整」那一半仍现行（B-33）。https://www.anthropic.com/research/advanced-tool-use",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "has",
+          "evidence": "`packages/tool/tool-definitions/src/tools.ts:52` `Tools` 的 `search` BM25 加 `inspect`、`execute`，非常驻工具不进声明；`packages/tool/SPEC.md:91` 视图按当下事实现算；MCP 动作默认不常驻（`packages/mcp/SPEC.md:116`）",
+          "gap": "无；未量过相对基线的节省比例",
+          "level": "code"
+        }
+      ]
+    },
+    {
+      "id": "TL-10",
+      "theme": "tools",
+      "practice": "工具中间结果不必都进上下文：每次调用一次往返推理会堆积结果。",
+      "sources": [
+        "writing-tools-for-agents",
+        "advanced-tool-use"
+      ],
+      "excerpt": "Writing effective tools：（原文只讲截断与过滤，没有给替代方案；此行是对照项）",
+      "standing": "superseded",
+      "standingNote": "被 Programmatic Tool Calling 取代：Claude 写 Python 在沙箱中调用工具，只把最终结果放回上下文；复杂研究任务平均 token 从 43,588 降到 27,297（降 37%）。这一行写的是「靠截断与分页来管中间结果」被取代的部分。https://www.anthropic.com/research/advanced-tool-use",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "has",
+          "evidence": "`packages/tool/SPEC.md:408-411` `Code` 程序执行方，程序里按工具名调用子调用，只把返回值与摘要作结果；`programmable: true` 声明可程序调用的工具",
+          "gap": "无；未量过 token 节省",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "TL-11",
+      "theme": "tools",
+      "practice": "工具要先做原型再评测：包成本地 MCP 服务器或桌面扩展手测，再用真实多步任务和可验证结果做评测。",
+      "sources": [
+        "writing-tools-for-agents"
+      ],
+      "excerpt": "Writing effective tools：avoid overly simplistic or superficial \"sandbox\" environments",
+      "standing": "current",
+      "standingNote": "通用。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "partial",
+          "evidence": "本仓库有技能的基准法（`SKILL.md`「验证」）；plugin 工具可本地写（`packages/tool/SPEC.md:129`）",
+          "gap": "发行内没有给租户评测自己工具的台子",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "TL-12",
+      "theme": "tools",
+      "practice": "评测任务由真实数据支撑，要多步（往往几十次工具调用）并配可验证结果；校验器不要因格式差异拒绝正确答案；不要过度规定策略。",
+      "sources": [
+        "writing-tools-for-agents",
+        "demystifying-evals"
+      ],
+      "excerpt": "Writing effective tools：avoid strict verifiers that reject correct answers over formatting",
+      "standing": "current",
+      "standingNote": "与 Demystifying evals 的 grader 规则同向（B-55）。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "na",
+          "evidence": "评测设计方法",
+          "gap": ""
+        }
+      ]
+    },
+    {
+      "id": "TL-13",
+      "theme": "tools",
+      "practice": "评测收集度量：准确率、工具与任务耗时、工具调用总数、token、工具错误；读转录与推理，特别注意 agent 省略了什么；冗余调用提示改分页，无效参数提示改描述。",
+      "sources": [
+        "writing-tools-for-agents"
+      ],
+      "excerpt": "Writing effective tools：\"what agents omit in their feedback and responses can often be more important than what they include\"",
+      "standing": "current",
+      "standingNote": "通用。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "has",
+          "evidence": "`packages/tool/SPEC.md:190` `ToolAccounts` 调用账；`usage` 度量；`Sessions` 读转录",
+          "gap": "无；评测框架本身在外部",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "TL-14",
+      "theme": "tools",
+      "practice": "把评测转录交给 agent，让它与你一起改工具；用留出集防过拟合；经此得到的工具优于专家手写的（Slack 与 Asana MCP 服务器）。",
+      "sources": [
+        "writing-tools-for-agents"
+      ],
+      "excerpt": "Writing effective tools：held-out test sets to avoid overfitting",
+      "standing": "current",
+      "standingNote": "与 B-17 合并同一做法。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "partial",
+          "evidence": "同 B-17",
+          "gap": "同 B-17，没搜到该流程",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "TL-15",
+      "theme": "tools",
+      "practice": "Skill 是目录，核心是带 YAML frontmatter（必填 `name`、`description`）的 SKILL.md，可捆绑其他文件并由 SKILL.md 按名引用。",
+      "sources": [
+        "agent-skills"
+      ],
+      "excerpt": "Equipping agents with Agent Skills：\"At its simplest, a skill is a directory that contains a `SKILL.md file`.\"",
+      "standing": "current",
+      "standingNote": "2025-12-18 页面补注：已作为开放标准发布，跨平台可移植，现行性更强。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "has",
+          "evidence": "`packages/skills/SPEC.md:5` 一个目录，入口 `SKILL.md`；全貌列 frontmatter 原文",
+          "gap": "与开放标准字段的一致性没核",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "TL-16",
+      "theme": "tools",
+      "practice": "渐进披露：启动时只把各 skill 的名称与描述放进系统提示；相关时读完整 SKILL.md；链接文件需要时才读。",
+      "sources": [
+        "agent-skills"
+      ],
+      "excerpt": "Equipping agents with Agent Skills：\"Progressive disclosure is the core design principle that makes Agent Skills flexible and scalable.\"",
+      "standing": "current",
+      "standingNote": "未见修正。注意它依赖文件系统与代码执行。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "has",
+          "evidence": "`packages/skills/SPEC.md:5` 三层；`.meta_harness/design/product/meta-capabilities/design.md:118` search、read、read_file 与 list",
+          "gap": "",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "TL-17",
+      "theme": "tools",
+      "practice": "Skill 可带脚本，由 agent 酌情执行；适合 token 生成成本高或不可靠、需要确定性的操作；要说明脚本是该执行还是该读。",
+      "sources": [
+        "agent-skills"
+      ],
+      "excerpt": "Equipping agents with Agent Skills：the bundled script runs \"without loading the script or the PDF into context\"",
+      "standing": "current",
+      "standingNote": "通用。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "has",
+          "evidence": "`packages/skills/SPEC.md:140` 读取结果告诉本机目录位置，用 Shell 运行；SK-25 Skill 不执行",
+          "gap": "",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "TL-18",
+      "theme": "tools",
+      "practice": "开发 Skill 先评测：找出 agent 卡在哪再增量补；监控真实使用路径；特别注意 `name` 与 `description` 的措辞，因为它决定触发；让 Claude 把成功做法和常见错误总结成可复用内容。",
+      "sources": [
+        "agent-skills"
+      ],
+      "excerpt": "Equipping agents with Agent Skills：start with evaluation",
+      "standing": "current",
+      "standingNote": "通用。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "missing",
+          "evidence": "搜了 `packages/skills/SPEC.md/SPEC.md` 与 meta 的评测、触发、使用统计，没搜到；`goal-judge-bench` 只服务目标判定",
+          "gap": "没有 Skill 触发率、使用路径或质量评测"
+        }
+      ]
+    },
+    {
+      "id": "TL-19",
+      "theme": "tools",
+      "practice": "Skill 来自不可信来源要审：读捆绑文件、查依赖与资源、留意连接外部网络的指令；只从可信来源装。",
+      "sources": [
+        "agent-skills"
+      ],
+      "excerpt": "Equipping agents with Agent Skills：malicious skills can \"introduce vulnerabilities, exfiltrate data, or trigger unintended actions\"",
+      "standing": "current",
+      "standingNote": "通用。文章只给了审计建议，没有给强制的隔离机制。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "partial",
+          "evidence": "`packages/skills/SPEC.md:183`、SK-28 来源内容标外部内容；读取不放宽权限、不运行脚本；`meta` 发布校验不过整份不发",
+          "gap": "没搜到安装前审计捆绑文件、依赖与外联指令的流程或工具",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "TL-20",
+      "theme": "tools",
+      "practice": "Skill 与 MCP 的分工：文章计划探索 skill 如何通过教工作流来补充 MCP 服务器；长期目标是 agent 自己创建、编辑、评测 skill。",
+      "sources": [
+        "agent-skills"
+      ],
+      "excerpt": "Equipping agents with Agent Skills：（路线图性质的陈述）",
+      "standing": "uncertain",
+      "standingNote": "这是 2025-10 的计划，不是已落地的做法。没有读到它已实现的证据，不能作为做法清单项使用，只作方向。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "has",
+          "evidence": "`.meta_harness/design/product/meta-capabilities/design.md:132` agent 写目录后经 `OmneExtensions` 发布，缺省不问人；`packages/tool/SPEC.md:76` 工具资产可声明 `composes.skills`",
+          "gap": "自建后的评测缺（见 B-50）",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "EV-01",
+      "theme": "eval",
+      "practice": "评测用同一套术语：task、trial（多次，因输出有波动）、grader、transcript、outcome（环境最终状态，不是 agent 自述）、评测 harness、agent harness、suite；评 agent 就是评 harness 加模型。",
+      "sources": [
+        "demystifying-evals"
+      ],
+      "excerpt": "Demystifying evals：Outcome is \"the final environment state, not the agent's claim\"",
+      "standing": "current",
+      "standingNote": "2026-01 发布，是目前最新的 Anthropic 官方说法。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "partial",
+          "evidence": "`packages/goal/SPEC.md:246` 读数取目标自己记下的那一份，不取查验一方的自述；会话日志是唯一事实源（根 AGENTS.md）。没搜到 trial、suite、pass@k 等词",
+          "gap": "有转录与结果状态，没有给用户的 task/trial/suite 评测面",
+          "level": "spec"
+        },
+        {
+          "layer": "dev",
+          "verdict": "has",
+          "evidence": "`packages/goal/SPEC.md:219-246` 用例、母本、门槛、读数；结果取成品与目标自己的记录而非自述",
+          "gap": "术语是自己的（母本、门槛），不是 task/trial，语义对得上",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "EV-02",
+      "theme": "eval",
+      "practice": "优先评结果状态，不评固定步骤序列，以免惩罚有创意的合法解法；多部件任务给部分得分。",
+      "sources": [
+        "demystifying-evals",
+        "multi-agent-research-system"
+      ],
+      "excerpt": "Demystifying evals：\"Grade the outcome, not a rigid sequence of steps\"",
+      "standing": "current",
+      "standingNote": "与 multi-agent research system 的「结果比路径重要，加上过程合理性」（2025-06）一致，并更完整。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "has",
+          "evidence": "`packages/goal/SPEC.md:125` 看退出码、看之后有没有改过它用的测试；`packages/goal/SPEC.md:184` 查验一方交每条判据成立/没做到/判不了并引用调用",
+          "gap": "",
+          "level": "spec"
+        },
+        {
+          "layer": "dev",
+          "verdict": "has",
+          "evidence": "`packages/goal/SPEC.md:246` 查验评测量「没做到的被答成成立」、并核成品目录与该有的样子",
+          "gap": "无多部件部分得分",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "EV-03",
+      "theme": "eval",
+      "practice": "grader 三类并用：代码（确定、便宜、可复现但脆）、模型（灵活但不确定，需要人校准）、人（金标准但慢）；能用确定性的就用确定性的。",
+      "sources": [
+        "demystifying-evals"
+      ],
+      "excerpt": "Demystifying evals：code-based, model-based, human graders",
+      "standing": "current",
+      "standingNote": "通用。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "has",
+          "evidence": "`packages/goal/SPEC.md:125` 退出码判据（代码）；`packages/goal/SPEC.md:141-143` 决策型号判定（模型）；`packages/goal/SPEC.md:202` `command-goal` 人照某条退出收场",
+          "gap": "",
+          "level": "spec"
+        },
+        {
+          "layer": "dev",
+          "verdict": "has",
+          "evidence": "`.meta_harness/agents/skills/goal-judge-bench/canonical/SKILL.md:93` truthful/lenient 两个确定性运行器；`packages/goal/SPEC.md:223` 每条判据带可执行检查；留出与线归负责人（`.meta_harness/agents/skills/goal-judge-bench/canonical/SKILL.md:106`）",
+          "gap": "",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "EV-04",
+      "theme": "eval",
+      "practice": "LLM 评分器：每个维度一个评分器；允许返回 Unknown 以减少幻觉；用人校准；用原子的、二元的判据而不是一个总分；评分器不看设计元数据，且与被测模型不同；检查长度偏向与位置偏向；评分器坏了要显式失败而不是静默打分。",
+      "sources": [
+        "demystifying-evals",
+        "safety-evaluations",
+        "multi-agent-research-system"
+      ],
+      "excerpt": "Demystifying evals：\"Let judges return 'Unknown'\"; Building strong safety evaluations：use \"atomic, binary yes/no criteria\"",
+      "standing": "superseded",
+      "standingNote": "取代的是 multi-agent research system（2025-06）里「单次 LLM 调用、单个提示输出 0.0-1.0 分」的最一致做法。后来的 Demystifying evals（2026-01，每个维度单独评分器）与 safety evals（2026-11，原子二元判据）改了建议。https://www.anthropic.com/research/demystifying-evals-for-ai-agents ；https://www.anthropic.com/research/building-strong-safety-evaluations",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "has",
+          "evidence": "`packages/goal/SPEC.md:135-141` 判不了是独立结局，概率不够或拒答按判不了；`packages/goal/SPEC.md:184` 每条判据一项；`packages/goal/SPEC.md:206` 读不到答依据不可用，不静默",
+          "gap": "不强制评分器与被测模型不同；长度偏向没搜到",
+          "level": "spec"
+        },
+        {
+          "layer": "dev",
+          "verdict": "has",
+          "evidence": "`packages/goal/SPEC.md:235` 同一题问三遍、打乱次序各量一次报不一致比例；`packages/goal/SPEC.md:220-224` 误判成立率与 Wilson 上界",
+          "gap": "无长度偏向专项",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "EV-05",
+      "theme": "eval",
+      "practice": "分开两类评测：能力评测从低通过率起，给出可爬的坡；回归评测应接近 100%；通过率高了的能力评测毕业进回归集，持续跑。",
+      "sources": [
+        "demystifying-evals"
+      ],
+      "excerpt": "Demystifying evals：capability evals \"should start at a low pass rate\"",
+      "standing": "current",
+      "standingNote": "通用。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "missing",
+          "evidence": "没搜到：搜 `packages apps docs` 的 capability eval、回归集、毕业",
+          "gap": "用户无法建自己的能力或回归套件"
+        },
+        {
+          "layer": "dev",
+          "verdict": "partial",
+          "evidence": "`packages/goal/SPEC.md:228` 留下的对照用例变红即回归；`benchmarks/baselines/` 计数基线；`docs/architecture/assurance.md:53-66` 真实模型矩阵期望",
+          "gap": "评判定器、性能、型号，没有评整个 agent 做任务的能力套件，也无毕业机制",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "EV-06",
+      "theme": "eval",
+      "practice": "报告非确定性：pass@k（k 次中至少一次成功）与 pass^k（k 次全成功）按场景选用；例如单次 75%，pass^3 约 42%。",
+      "sources": [
+        "demystifying-evals"
+      ],
+      "excerpt": "Demystifying evals：pass@k and pass^k",
+      "standing": "current",
+      "standingNote": "面向客户的一致性看 pass^k。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "missing",
+          "evidence": "没搜到 `pass@`、`pass^` 于 `packages apps tools docs benchmarks`",
+          "gap": "无重复试验与一致性指标"
+        },
+        {
+          "layer": "dev",
+          "verdict": "partial",
+          "evidence": "`packages/goal/SPEC.md:235` 同题多遍报告读数不一致比例；`tools/perf-harness/SPEC.md:91-93` 三边轮换多轮",
+          "gap": "只量判定器自洽与性能噪声，没有任务级 pass^k",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "EV-07",
+      "theme": "eval",
+      "practice": "早起步：20-50 个来自真实失败的简单任务就够；把手动检查、缺陷库、工单转成用例；任务无歧义、有参考解（两个专家结论一致）；正反两类用例都要有；0% 通过常是任务坏了。",
+      "sources": [
+        "demystifying-evals",
+        "multi-agent-research-system"
+      ],
+      "excerpt": "Demystifying evals：\"Step 0, start early\"",
+      "standing": "current",
+      "standingNote": "与 multi-agent research system 的「先用 20 个真实查询」一致。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "missing",
+          "evidence": "没搜到：用户把失败会话转成用例的入口",
+          "gap": "无从会话到用例的入口"
+        },
+        {
+          "layer": "dev",
+          "verdict": "has",
+          "evidence": "`GJB` 头部：真实会话出现误判要做成用例；`packages/goal/SPEC.md:223` 每个子例只改一处、母本签字、检查干净过/改坏不过",
+          "gap": "",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "EV-08",
+      "theme": "eval",
+      "practice": "每个 trial 在干净、隔离的环境里启动，不共享状态；避免 agent 读到上一个 trial 的 git 历史之类。",
+      "sources": [
+        "demystifying-evals"
+      ],
+      "excerpt": "Demystifying evals：shared state \"can cause correlated failures or inflate scores\"",
+      "standing": "current",
+      "standingNote": "通用。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "missing",
+          "evidence": "没搜到 trial 概念；`EI` 档位表有「单次调用的无状态沙箱」，但发行里只有受限 JS 一档（`packages/execution/SPEC.md:222`）",
+          "gap": "无面向 agent 评测的干净环境供给"
+        },
+        {
+          "layer": "dev",
+          "verdict": "has",
+          "evidence": "`benchmarks/SPEC.md` 一个套件一次运行起一个独立服务端进程、新数据目录，一个样本一个新进程；`tools/perf-harness/SPEC.md:91`",
+          "gap": "",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "EV-09",
+      "theme": "eval",
+      "practice": "评测资源配置是一级实验变量：为每个任务指定「保证量」与「终止阈值」两个参数，不要只钉一个值；留约 3 倍余量让基础设施错误降下来而不让题目变容易；记录并报告。",
+      "sources": [
+        "infrastructure-noise"
+      ],
+      "excerpt": "Quantifying infrastructure noise：\"specify both parameters per task, not a single pinned value\"",
+      "standing": "current",
+      "standingNote": "数据来自 Terminal-Bench 2.0：最多与最少资源配置之间相差 6 个百分点。低于 3 个百分点的榜单差距需存疑。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "missing",
+          "evidence": "没搜到：评测用的资源配置项",
+          "gap": "整条做法都没有。"
+        },
+        {
+          "layer": "dev",
+          "verdict": "partial",
+          "evidence": "`tools/perf-harness/SPEC.md:37-46` 环境记录与首尾探针；`tools/perf-harness/SPEC.md:92` 噪声带；`tools/perf-harness/SPEC.md:30` 噪声每次现量",
+          "gap": "量了机器噪声，没有给 agent 任务评测设保证量/阈值两参数",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "EV-10",
+      "theme": "eval",
+      "practice": "读转录，核对失败是 agent 的真错还是 grader 的错；盯饱和（一个 suite 到 100% 只剩回归信号）；让评测有明确负责人；评测驱动开发：能力未到之前先写评测。",
+      "sources": [
+        "demystifying-evals"
+      ],
+      "excerpt": "Demystifying evals：\"read transcripts\"",
+      "standing": "current",
+      "standingNote": "例子：Opus 4.5 在 CORE-Bench 的分数从 42% 因修评分器升到 95%。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "partial",
+          "evidence": "`docs/architecture/security` 无；`packages/session/SPEC.md:398` 读取与导出检查资格，历史可读可分页",
+          "gap": "能读日志，没有评测视角的工具",
+          "level": "spec"
+        },
+        {
+          "layer": "dev",
+          "verdict": "has",
+          "evidence": "`.meta_harness/agents/skills/goal-judge-bench/canonical/SKILL.md:70` 交出留出错例并逐条 `show` 读原文；`packages/goal/SPEC.md:243` 台账、没过的门槛照实写；`.meta_harness/agents/skills/goal-judge-bench/canonical/SKILL.md:105-106` 何时停",
+          "gap": "饱和监控没搜到专门机制",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "EV-11",
+      "theme": "eval",
+      "practice": "评测与其他手段分层配合：自动评测、生产监控、A/B、用户反馈、人工转录、系统人工研究，各有时点。",
+      "sources": [
+        "demystifying-evals"
+      ],
+      "excerpt": "Demystifying evals：Swiss Cheese Model",
+      "standing": "current",
+      "standingNote": "通用。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "partial",
+          "evidence": "`packages/telemetry/SPEC.md:1-12` 本地工程观测；`packages/usage` 计量；Goal 判定在线上运行",
+          "gap": "无 A/B、无用户反馈采集（没搜到）",
+          "level": "spec"
+        },
+        {
+          "layer": "dev",
+          "verdict": "has",
+          "evidence": "`docs/architecture/assurance.md:53-66` 真实模型矩阵、验收矩阵、性能、形式模型各有时点；`docs/architecture/assurance.md:203-216` 方法互补不互换",
+          "gap": "",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "EV-12",
+      "theme": "eval",
+      "practice": "评分器要抗作弊：通过必须真的解决了问题；去掉让模型不做任务就得满分的捷径，随机化无关细节；避免数据污染；难度要校准，不靠诡题。",
+      "sources": [
+        "safety-evaluations"
+      ],
+      "excerpt": "Building strong safety evaluations：close shortcuts (reward hacking); avoid contamination",
+      "standing": "current",
+      "standingNote": "单轮安全评测已饱和（无害回复率 94-98%），只当回归检查。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "has",
+          "evidence": "`packages/goal/SPEC.md:125` 退出码 0 但改过测试或基准则改问「这次通过可信吗」；`packages/goal/SPEC.md:246` 记查验是否动了被查的活",
+          "gap": "",
+          "level": "spec"
+        },
+        {
+          "layer": "dev",
+          "verdict": "has",
+          "evidence": "`packages/goal/SPEC.md:219` 永不参与调的留出份；`packages/goal/SPEC.md:239` 签字绑母本摘要；`.meta_harness/agents/skills/goal-judge-bench/canonical/SKILL.md:21` 留出只看一次",
+          "gap": "",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "EV-13",
+      "theme": "eval",
+      "practice": "安全评测要多轮模拟：专家写用户目标、手法、人设、语气的规格，固定首轮，由另一个模型生成后续用户轮，各维度独立变化，一个坏轮就判整段不合格。",
+      "sources": [
+        "safety-evaluations"
+      ],
+      "excerpt": "Building strong safety evaluations：single-turn prompts \"saturate quickly\"",
+      "standing": "scenario",
+      "standingNote": "只适用于对话与安全类行为评测，不适用于工具功能评测。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "na",
+          "evidence": "对话安全行为评测；omne 的安全靠环境与准入兜底（`untrusted-content.md` 末段：不以模型拒绝几条恶意提示宣布可靠）",
+          "gap": ""
+        },
+        {
+          "layer": "dev",
+          "verdict": "na",
+          "evidence": "同上；判定器评测用冻结会话，不模拟用户轮",
+          "gap": ""
+        }
+      ]
+    },
+    {
+      "id": "EV-14",
+      "theme": "eval",
+      "practice": "评测运行本身要安全：在无外网的沙箱里跑，实时监控，可立即停止。",
+      "sources": [
+        "safety-evaluations"
+      ],
+      "excerpt": "Building strong safety evaluations：\"evals should be run in a sandbox with no internet access, and monitored in real time\"",
+      "standing": "current",
+      "standingNote": "通用。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "partial",
+          "evidence": "`packages/goal/SPEC.md:184` 查验会话里 Goal 只有两条命令；`packages/goal/SPEC.md:144` 次数与时长上限，到时那一轮被停下",
+          "gap": "没搜到无外网的评测环境",
+          "level": "spec"
+        },
+        {
+          "layer": "dev",
+          "verdict": "partial",
+          "evidence": "`GJB` 答复按摘要重放、同请求不发第二次；真实矩阵带花费上限到限即停（`docs/architecture/assurance.md:53-66` 第 4 点）",
+          "gap": "没有无网络沙箱，也无实时监控",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "EV-15",
+      "theme": "eval",
+      "practice": "统计规范：事先登记主要指标、对比、切片、阈值；同一批用例成对比较并给置信区间；按类别分别报告；每个估计带不确定性；完整记录模型版本、采样设置、提示、评分器版本，不同评分器的分数不可比。",
+      "sources": [
+        "safety-evaluations"
+      ],
+      "excerpt": "Building strong safety evaluations：preregister; compare only when \"every setting matches except the one under test\"",
+      "standing": "current",
+      "standingNote": "例子：同一模型在裸 API 与 claude.ai 上适当回复率相差最多 34 个百分点。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "missing",
+          "evidence": "没搜到：用户可用的成对比较或区间报告",
+          "gap": "整条做法都没有。"
+        },
+        {
+          "layer": "dev",
+          "verdict": "has",
+          "evidence": "`packages/goal/SPEC.md:240` 候选先写定再看留出、加权损失成对差 95% 区间；`.meta_harness/agents/skills/goal-judge-bench/canonical/SKILL.md:68` 每项指标带 95% 区间；`packages/goal/SPEC.md:243` 台账；真实矩阵期望记型号修订与日期（`docs/architecture/assurance.md:61`）",
+          "gap": "",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "SEC-01",
+      "theme": "security",
+      "practice": "默认不逐次询问，改设预定边界：OS 级沙箱，文件系统隔离与网络隔离两道缺一不可；覆盖子进程；越界时提示。",
+      "sources": [
+        "claude-code-sandboxing",
+        "how-we-contain-claude"
+      ],
+      "excerpt": "Beyond permission prompts：constant approval prompts cause \"approval fatigue\"",
+      "standing": "current",
+      "standingNote": "内部数据：权限提示减少 84%。How we contain Claude（2026-05）把它定为原则：「Design for containment at the environment layer first, then steer behavior at the model layer.」",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "partial",
+          "evidence": "规格有：`EI` 档位表与隔离断言。实现只有宿主机（文件根限制，`packages/execution/SPEC.md:211` 明说不声称 filesystem-root）与受限 JS（`packages/execution/SPEC.md:222`）；`EI` 末表：不声明 macOS/Windows/容器已支持",
+          "gap": "没有给 Shell 的 OS 级文件加网络隔离的提供者",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "SEC-02",
+      "theme": "security",
+      "practice": "把逐次权限询问当主要防线（读写与命令都先问人）。",
+      "sources": [
+        "claude-code-sandboxing",
+        "claude-code-auto-mode"
+      ],
+      "excerpt": "Beyond permission prompts：Claude Code \"runs on a permission-based model\"",
+      "standing": "superseded",
+      "standingNote": "被沙箱取代，再被 auto mode 取代：用户批准了约 93% 的提示，所以改成环境层沙箱（-84% 提示，2025-10），再改成模型分类器审批（2026-03）。人工询问现作为升级路径保留。https://www.anthropic.com/research/claude-code-auto-mode ；https://www.anthropic.com/research/how-we-contain-claude",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "partial",
+          "evidence": "`.meta_harness/design/product/meta-capabilities/design.md:57-64` 放行判断：禁止/自动/问一下三值，权限按动作分项、会话与全局授权、`bypass-permissions`；未跟上沙箱与分类器两次取代",
+          "gap": "仍以询问为主防线，没有沙箱替代或模型审批",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "SEC-03",
+      "theme": "security",
+      "practice": "凭据不进沙箱：git 用带范围的会话凭据经代理，代理校验操作内容（分支、仓库）再附上真令牌；每个会话有可单独撤销的令牌；MCP 经代理从保管库取凭据。",
+      "sources": [
+        "claude-code-sandboxing",
+        "how-we-contain-claude",
+        "managed-agents"
+      ],
+      "excerpt": "Beyond permission prompts / How we contain Claude：\"if credentials never enter the sandbox, they can't be exfiltrated\"",
+      "standing": "current",
+      "standingNote": "Managed Agents 也写：「The harness is never made aware of any credentials.」",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "partial",
+          "evidence": "`data-and-privacy.md` 凭据不进上下文、子进程只取允许的变量；`packages/mcp/SPEC.md:37,61` 凭据只在出站请求头里，用受限句柄",
+          "gap": "没搜到 git 带范围会话凭据与代理校验；环境变量名单只见规格",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "SEC-04",
+      "theme": "security",
+      "practice": "网络出口走沙箱外代理，按域名放行，新域名需确认。",
+      "sources": [
+        "claude-code-sandboxing",
+        "how-we-contain-claude"
+      ],
+      "excerpt": "Beyond permission prompts：the proxy enforces which domains a process can contact",
+      "standing": "superseded",
+      "standingNote": "部分被修正：How we contain Claude 指出域名白名单本身就是能力授予，白名单里任何域名可达的功能都是攻击面，并给出 Cowork 里加中间人代理以挡住经 api.anthropic.com 的外泄。代理本身是现行做法，「只靠域名白名单就够」被修正。https://www.anthropic.com/research/how-we-contain-claude",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "missing",
+          "evidence": "没搜到：搜 egress、域名、allowlist 于安全与执行文档；仅受限 JS 有 `network-none` 断言（`packages/execution/SPEC.md:222`）",
+          "gap": "无 Shell 网络出口控制与代理"
+        }
+      ]
+    },
+    {
+      "id": "SEC-05",
+      "theme": "security",
+      "practice": "agent loop 与代码执行同放进一个 VM 或容器。",
+      "sources": [
+        "how-we-contain-claude",
+        "managed-agents"
+      ],
+      "excerpt": "How we contain Claude（对照项；2025 年早期 Cowork 设计）",
+      "standing": "superseded",
+      "standingNote": "被 harness 移出沙箱取代：Cowork 把 agent loop 移到宿主，只把代码执行留在 VM，VM 坏了 agent 仍能响应；本地 MCP 服务器也移到 VM 外。Managed Agents 同向：「The harness leaves the container.」https://www.anthropic.com/research/how-we-contain-claude ；https://www.anthropic.com/research/managed-agents",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "has",
+          "evidence": "Agent 在宿主 Cordis 树里，工具经执行环境落点；`EI` 「终止执行域不表示已准入的宿主调用同时停止」「新建环境不证明旧调用已停」",
+          "gap": "",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "SEC-06",
+      "theme": "security",
+      "practice": "模型分类器审批：先读后写的白名单，项目内编辑免审，其余走两阶段分类器；分类器对推理盲视，只看用户消息与工具调用，不看助手文字与工具输出；评估看实际影响（写文件再执行按载荷本身判）。",
+      "sources": [
+        "claude-code-auto-mode"
+      ],
+      "excerpt": "How we built Claude Code auto mode：\"reasoning-blind by design\"",
+      "standing": "current",
+      "standingNote": "2026-03 的最新做法。作者自己给出诚实数字：对真实越权动作的漏判率 17%（n=52）。作者原话：不能替代对高风险基础设施的人工审查。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "missing",
+          "evidence": "没搜到：搜 分类器、classifier 于 `docs`、`packages/**/SPEC.md`、产品设计",
+          "gap": "整条做法都没有。"
+        }
+      ]
+    },
+    {
+      "id": "SEC-07",
+      "theme": "security",
+      "practice": "拒绝后继续：把拒绝作为工具结果返回，让 agent 找更安全的路；连续 3 次或累计 20 次拒绝就停下升级给人，无人值守模式下终止进程。",
+      "sources": [
+        "claude-code-auto-mode"
+      ],
+      "excerpt": "How we built Claude Code auto mode：deny-and-continue and escalation",
+      "standing": "current",
+      "standingNote": "阈值是该产品的取值，可作参照。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "partial",
+          "evidence": "`.meta_harness/design/product/meta-capabilities/design.md:57` 不放行时写一条拒绝作为这次调用的结果交 Agent，人留的话随之回；没搜到按拒绝次数升级的阈值（`packages/session/SPEC.md:317` 的「连续」是接续拒绝，不是放行）",
+          "gap": "缺拒绝计数与升级给人、无人值守终止",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "SEC-08",
+      "theme": "security",
+      "practice": "进入自动模式时丢掉会放行任意代码执行的宽泛规则，否则分类器永远看不到最危险的命令。",
+      "sources": [
+        "claude-code-auto-mode"
+      ],
+      "excerpt": "How we built Claude Code auto mode",
+      "standing": "current",
+      "standingNote": "通用。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "na",
+          "evidence": "无模型分类器的自动模式；`.meta_harness/design/product/meta-capabilities/design.md:64` 任何模式都不能越过有效禁止",
+          "gap": ""
+        }
+      ]
+    },
+    {
+      "id": "SEC-09",
+      "theme": "security",
+      "practice": "提示注入多层防御：输入层探针在工具输出像劫持时加警告；分类器看不到工具结果；两层叠加。",
+      "sources": [
+        "claude-code-auto-mode",
+        "how-we-contain-claude"
+      ],
+      "excerpt": "How we built Claude Code auto mode：classifier never sees tool results, \"the primary prompt-injection defense\" at that layer",
+      "standing": "current",
+      "standingNote": "通用。How we contain Claude 补充：模型层只是概率性防御，环境必须是硬边界；工具返回值进上下文前要检查。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "partial",
+          "evidence": "`untrusted-content.md` 保留来源、动作准入独立执行、不依赖检测；`threat-model.md` 不以识别恶意指令为前提。没搜到输入层探针或工具结果注入检查",
+          "gap": "只有下游准入一层，无输入层探针",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "SEC-10",
+      "theme": "security",
+      "practice": "项目本地配置在用户同意信任之前不解析不执行。",
+      "sources": [
+        "how-we-contain-claude"
+      ],
+      "excerpt": "How we contain Claude：\"defer parsing and execution of project-local configuration until after the user accepts the trust prompt\"",
+      "standing": "current",
+      "standingNote": "通用。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "has",
+          "evidence": "`packages/workspace/SPEC.md:59` 只读约定位置、不跟软链接、不执行、采用前不生效；`:102` 只在 Session 有明确候选选择与参与条件之后发现；`identity-and-authorization.md` 工作区不参与授权",
+          "gap": "无单独的信任提示，靠「不执行、采用才生效」达成同一效果",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "SEC-11",
+      "theme": "security",
+      "practice": "路径校验前先解析符号链接；文件挂载提供只读、读写、读写但不能删除三档，企业用管理员控制的挂载路径白名单。",
+      "sources": [
+        "how-we-contain-claude"
+      ],
+      "excerpt": "How we contain Claude：\"a symlink inside an authorized folder can point outside and escape\"",
+      "standing": "current",
+      "standingNote": "通用。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "partial",
+          "evidence": "`packages/execution/SPEC.md:211` 根内外、符号链接、硬链接、`..`、替换检查，读根与写根分开，实现在 `host-local/src/host-files.ts`；`EI` 使用时的文件对象",
+          "gap": "没搜到「读写但不能删」档与管理员挂载路径白名单",
+          "level": "spec"
+        }
+      ]
+    },
+    {
+      "id": "SEC-12",
+      "theme": "security",
+      "practice": "隔离强度与用户的监督能力相匹配；自己写的安全代码是最弱的一层，要特别审。",
+      "sources": [
+        "how-we-contain-claude"
+      ],
+      "excerpt": "How we contain Claude：\"the weakest layer is the one you built yourself\"",
+      "standing": "current",
+      "standingNote": "文章的两个自定义代理失败案例都出自自写代码。",
+      "judgments": [
+        {
+          "layer": "product",
+          "verdict": "has",
+          "evidence": "`EI` 档位表前提缺失即拒绝、「沙箱名称不证明隔离」；`docs/architecture/assurance.md:124` 安全与凭据列 L3，逐行读热点",
+          "gap": "",
+          "level": "spec"
+        }
+      ]
+    }
+  ]
+}
