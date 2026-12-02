@@ -48,7 +48,7 @@ describe('the keys subscriptions are kept under: they are stored, so each is wri
       type: 'reply.received',
       scope: { kind: 'subject', equals: 't-42' },
       filter: { thread: { equals: 't-42' }, any: ['b', 'a'], none: null },
-    })
+    } as never)
     expect(targetKey(full)).toBe(
       'member:["mcp.mail","reply.received",{"equals":"t-42","kind":"subject"},{"any":["b","a"],"none":null,"thread":{"equals":"t-42"}}]',
     )
