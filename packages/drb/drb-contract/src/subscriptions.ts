@@ -42,10 +42,8 @@ export const intentKey = (intent: Pick<Intent, 'drb' | 'recipient' | 'member'>):
 const sorted = (value: unknown): unknown => {
   if (Array.isArray(value)) return value.map(sorted)
   if (typeof value !== 'object' || value === null) return value
-  const entries = Object.entries(value).filter(([, each]) => each !== undefined)
-  return Object.fromEntries(
-    entries.sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => [k, sorted(v)]),
-  )
+  const entries = Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1))
+  return Object.fromEntries(entries.map(([k, v]) => [k, sorted(v)]))
 }
 export const recipientKey = (recipient: Recipient): string =>
   recipient.kind === 'person' ? 'person' : `session:${recipient.consumer}`
@@ -111,8 +109,6 @@ export function deriveSubscriptions(input: Deriving): readonly Wanted[] {
     }
   }
   for (const intent of input.intents) {
-    const standing = standingOf(tenant.get(intent.drb))
-    if (standing !== 'awake' && standing !== 'sleeping') continue
     if (!input.reaches(intent.recipient, intent.drb)) continue
     if (intent.member === null) whole(intent, intent.drb)
     else one(intent, intent.member)

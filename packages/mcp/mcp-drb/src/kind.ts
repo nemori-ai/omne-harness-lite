@@ -248,7 +248,7 @@ export function createMcpEndpointKind(ports: McpMemberPorts): ResourceKind {
       if (event !== 'wake') return { state: 'done' }
       const fresh = (await ports.refresh?.(asker, ref.identity).catch(() => false)) ?? true
       const now = settledOnWake(available(await lookAt(ports, ref, asker)))
-      return fresh || now.state !== 'done' || now.verified === false
+      return fresh || (now.state === 'done' && now.verified === false)
         ? now
         : { state: 'done', verified: false, note: 'its actions could not be listed again' }
     },

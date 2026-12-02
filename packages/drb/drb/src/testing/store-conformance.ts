@@ -807,6 +807,8 @@ export const storeConformance: readonly StoreCase[] = [
       assert.deepEqual(value(await store.following(T2)), { intents: [], feeds: [], written: [] })
       const ids = async () => value(await store.outbox(T1)).map(item => item.id)
       assert.deepEqual(await ids(), ['subs:1', 'subs:2', 'subs:3', 'subs:4'])
+      committed(await subscribe({ kind: 'feeds', feeds: [quiet], at: at(8) }))
+      assert.deepEqual((await ids()).at(-1), 'subs:5')
       committed(await store.sleep(T1, { id: id('b'), to: 'sleeping', by: PERSON, at: at(9) }))
       const left = { kind: 'leave', consumer: 's1', reached: [id('b')], at: at(10) } as const
       assert.deepEqual(committed(await subscribe(left)), { kind: 'done', changed: 2 })
@@ -821,14 +823,16 @@ export const storeConformance: readonly StoreCase[] = [
         [
           { kind: 'done', changed: 0 },
           { kind: 'done', changed: 1 },
-          ['subs:1', 'subs:2', 'subs:3', 'subs:4', 'subs:5', 'subs:6'],
+          ['subs:1', 'subs:2', 'subs:3', 'subs:4', 'subs:5', 'subs:6', 'subs:7'],
         ],
       )
       committed(await store.close(T1, closing('b')))
       assert.deepEqual(
-        [value(await store.following(T1)).intents, (await ids()).slice(6)],
+        [value(await store.following(T1)).intents, (await ids()).slice(7)],
         [[], [`unsub:${id('b')}`, `closed:${id('b')}`]],
       )
+      const late = committed(await intend(intent('b', null, 13)))
+      assert.equal(late.kind === 'refused' && late.refusal.code, 'released')
       assert.deepEqual(committed(await subscribe({ kind: 'forget', key, at: at(12) })), {
         kind: 'done',
         changed: 0,

@@ -100,6 +100,46 @@ describe('waking a DRB', () => {
     expect([(await w.record()).length, (await w.owed()).length]).toEqual([seq, 1])
   })
 
+  it('says of every member that it was not checked when the DRBs cannot be read at the waking, and keeps a settle the storage did not drop', async () => {
+    const state = { blind: false, stuck: false }
+    const w = world(['/hidden'], {
+      kinds: { thing: thingKind(WAKING) },
+      over: real => ({
+        live: tenant =>
+          state.blind ? Promise.resolve({ kind: 'unavailable' }) : real.live(tenant),
+        following: tenant =>
+          state.blind ? Promise.resolve({ kind: 'unavailable' }) : real.following(tenant),
+        pending: (tenant, command) =>
+          state.stuck && command.kind === 'drop'
+            ? Promise.resolve({ kind: 'unknown' })
+            : real.pending(tenant, command),
+      }),
+    })
+    const id = await w.make('Spring', [
+      ['seen', thing('seen')],
+      ['cut', thing('cut')],
+    ])
+    valueOf(await w.services.close.sleep(ASKER, PERSON, id))
+    state.blind = true
+    const woke = valueOf(await w.services.close.wake(ASKER, PERSON, id))
+    state.blind = false
+    const note = 'the DRB storage cannot be read now'
+    const last = valueOf(await w.services.manage.history(ASKER, id, 0, 50)).at(-1)
+    expect([woke.pending, last?.what]).toEqual([
+      ['seen', 'cut'],
+      {
+        kind: 'checked',
+        members: [
+          { member: 'm1', role: 'seen', verified: false, note },
+          { member: 'm2', role: 'cut', verified: false, note },
+        ],
+      },
+    ])
+    valueOf(await w.services.close.sleep(ASKER, PERSON, id))
+    state.stuck = true
+    expect(valueOf(await w.services.close.wake(ASKER, PERSON, id)).pending).toEqual(['seen', 'cut'])
+  })
+
   it('records an empty check for a DRB of no members, and a kind that answers as revision 2 did as not checked', async () => {
     const w = world()
     const id = await w.make('Empty', [])

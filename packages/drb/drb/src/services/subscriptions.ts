@@ -41,7 +41,7 @@ export async function feedsFrom(asking: Asking, tenant: Tenant, from: DrbId): Pr
     for (const member of tenant.get(id)!.definition.members) {
       if (member.ref.kind === DRB_KIND) await visit(member.ref.identity as DrbId)
       else {
-        const answer = await asking.changes(member.ref).catch(() => null)
+        const answer = await asking.changesTold(member.ref)
         if (answer === null) continue
         const entries = subscriptionsOf(answer)
         const feed =
@@ -66,32 +66,39 @@ function closedSource(graph: Tenant, row: Written): boolean {
 type Passing = Readonly<{ store: DrbStore; subscriptions: Subscriptions; tenant: TenantId }>
 const unanswered = () => ({ kind: 'unknown' }) as const
 
+const stands = (row: Written | undefined, wanted: Wanted): boolean =>
+  row !== undefined &&
+  STANDS.has(row.state) &&
+  (row.level === wanted.level || row.state !== 'written')
+
 /** Writes what should stand and does not yet: the row is kept as being written before Notification is asked, so an answer that is lost is asked for again. Answers how many are left. */
 async function writeMissing(
   { store, subscriptions, tenant }: Passing,
   desired: ReadonlyMap<string, Wanted>,
   rows: ReadonlyMap<string, Written>,
 ): Promise<number> {
-  let left = 0
   const put = async (row: Written) =>
     (await store.subscription(tenant, { kind: 'row', row })).kind === 'committed'
+  const claim = async (wanted: Wanted): Promise<'theirs' | 'writing' | null> => {
+    const has = await subscriptions.has(tenant, wanted.recipient, wanted.target)
+    if (has.kind !== 'read') return null
+    const state = has.value ? 'theirs' : 'writing'
+    return (await put({ ...wanted, state })) ? state : null
+  }
+  const ask = async (wanted: Wanted): Promise<boolean> => {
+    const answer = await subscriptions.write(tenant, wanted).catch(unanswered)
+    if (answer.kind === 'done') return put({ ...wanted, state: 'written' })
+    if (answer.kind !== 'refused') return false
+    await put({ ...wanted, state: 'refused', reason: answer.reason })
+    return true
+  }
+  let left = 0
   for (const [key, wanted] of desired) {
     const row = rows.get(key)
-    const settled = row !== undefined && STANDS.has(row.state)
-    if (settled && (row.level === wanted.level || row.state !== 'written')) continue
-    if (row === undefined) {
-      const has = await subscriptions.has(tenant, wanted.recipient, wanted.target)
-      if (has.kind === 'read' && has.value && (await put({ ...wanted, state: 'theirs' }))) continue
-      if (has.kind !== 'read' || has.value || !(await put({ ...wanted, state: 'writing' }))) {
-        left += 1
-        continue
-      }
-    }
-    const answer = await subscriptions.write(tenant, wanted).catch(unanswered)
-    if (answer.kind === 'done') left += (await put({ ...wanted, state: 'written' })) ? 0 : 1
-    else if (answer.kind === 'refused')
-      await put({ ...wanted, state: 'refused', reason: answer.reason })
-    else left += 1
+    if (stands(row, wanted)) continue
+    const claimed = row === undefined ? await claim(wanted) : 'writing'
+    if (claimed === 'theirs') continue
+    if (claimed === null || !(await ask(wanted))) left += 1
   }
   return left
 }
@@ -115,6 +122,11 @@ async function removeStale(
   return left
 }
 
+const nameOf = (target: Wanted['target']): string =>
+  target.kind === 'drb' ? target.drb : `${target.source} ${target.entry.type}`
+const whyNot = (row: Written | undefined): string =>
+  row?.state === 'refused' ? (row.reason ?? 'refused') : 'not written yet'
+
 async function followedOf(
   store: DrbStore,
   tenant: TenantId,
@@ -128,11 +140,7 @@ async function followedOf(
   for (const { recipient, target } of wanted) {
     const row = rows.get(wantedKey({ recipient, target }))
     if (row?.state === 'written' || row?.state === 'theirs') following += 1
-    else {
-      const what = target.kind === 'drb' ? target.drb : `${target.source} ${target.entry.type}`
-      const why = row?.state === 'refused' ? (row.reason ?? 'refused') : 'not written yet'
-      waiting.push(`${recipientKey(recipient)} ${what}: ${why}`)
-    }
+    else waiting.push(`${recipientKey(recipient)} ${nameOf(target)}: ${whyNot(row)}`)
   }
   return { following, waiting }
 }
@@ -142,13 +150,17 @@ export function createSubscriptionSettling(deps: DrbDependencies) {
   const adopted = new Set<TenantId>()
 
   /** Takes over the whole-DRB subscriptions that stood before intents were recorded, once for a tenant in a process. */
-  async function adopt(tenant: TenantId, live: readonly Drb[], at: Intent['at']): Promise<boolean> {
-    const { subscriptions } = deps.ports()
-    if (adopted.has(tenant) || subscriptions === undefined) return adopted.has(tenant)
+  async function adopt(
+    subscriptions: Subscriptions,
+    tenant: TenantId,
+    live: readonly Drb[],
+  ): Promise<void> {
+    if (adopted.has(tenant)) return
+    const at = deps.clock.now()
     const intents: Intent[] = []
     for (const drb of live.filter(each => each.life.state === 'open')) {
       const standing = await subscriptions.standing(tenant, drb.id)
-      if (standing.kind !== 'read') return false
+      if (standing.kind !== 'read') return
       for (const { consumer, origin } of standing.value)
         intents.push({
           drb: drb.id,
@@ -161,10 +173,9 @@ export function createSubscriptionSettling(deps: DrbDependencies) {
     }
     if (intents.length > 0) {
       const answer = await store.subscription(tenant, { kind: 'adopt', intents })
-      if (answer.kind !== 'committed') return false
+      if (answer.kind !== 'committed') return
     }
     adopted.add(tenant)
-    return true
   }
 
   async function reaching(tenant: TenantId, graph: Tenant, recipients: readonly Recipient[]) {
@@ -189,7 +200,7 @@ export function createSubscriptionSettling(deps: DrbDependencies) {
     const { subscriptions } = deps.ports()
     const live = await store.live(tenant)
     if (subscriptions === undefined || live.kind !== 'read') return null
-    await adopt(tenant, live.value, deps.clock.now())
+    await adopt(subscriptions, tenant, live.value)
     const read = await store.following(tenant)
     if (read.kind !== 'read') return null
     const { intents, feeds, written } = read.value

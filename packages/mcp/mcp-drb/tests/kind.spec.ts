@@ -311,6 +311,13 @@ describe('the changes of a member', () => {
       ],
       standing,
     })
+    const plain = { state: 'observable', source: 'mcp.mail-abc', filter: { filter: {} } }
+    const untyped = world(found({ events: [events[2]!], watching: { state: 'watching' } })).kind
+    const unwatched = world(found({ events })).kind
+    expect([
+      await untyped.changes(member(), ASKER),
+      await unwatched.changes(member(), ASKER),
+    ]).toEqual([plain, plain])
   })
 
   it('says what it last was, and when its actions were listed, while the endpoint cannot be reached; never that it is ready', async () => {
