@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { SESSION_SIDE } from '@omne-harness/drb/testing'
 import { drbProtocol } from '@omne-harness/drb-protocol'
 import { OTHER, PERSON, TENANT, dir, role, world, type Name } from './fixtures/world.ts'
 
@@ -218,8 +219,8 @@ describe('using, through the real services', () => {
     })
     const record = await w.call('history', { tenant: TENANT, drb, after: 1, limit: 10 })
     expect(record.body.entries.map((each: any) => [each.by, each.what])).toEqual([
-      [person, { kind: 'used', consumer: 'session-2' }],
-      [person, { kind: 'left', consumer: 'session-2' }],
+      [SESSION_SIDE, { kind: 'used', consumer: 'session-2' }],
+      [SESSION_SIDE, { kind: 'left', consumer: 'session-2' }],
     ])
     expect(w.ports.selecting.at(-1)).toEqual({ consumer: 'session-2', drb: null, request: 'c2' })
   })
@@ -250,6 +251,7 @@ describe('using, through the real services', () => {
     const w = world()
     const drb = await w.make()
     const sample = { tenant: TENANT, drb, consumer: 'session-2', filter: { member: 'm1' } }
+    w.ports.selected.set('session-2', drb as never)
     expect((await w.call('subscribe', sample)).outcome).toBe('succeeded')
     expect([...(w.ports.subscribed.get(drb as never) ?? [])]).toEqual(['session-2'])
     expect(

@@ -52,6 +52,7 @@ import {
 import { productionStorageCatalog } from '../storage/production-catalog.ts'
 import { liveCallOrigin } from '../tool-bindings/live-calls.ts'
 import { createNotificationAuthority } from './authority.ts'
+import { notificationSessionSide } from './session-side.ts'
 import { subscriptionCreators } from './creators.ts'
 import { createTenantBindings, NOTIFICATION_PARTICIPANTS, type Combination } from './binding.ts'
 import { OWNER_POSTS } from './owner-source.ts'
@@ -127,7 +128,10 @@ export const notificationRow = defineRow({
       policy,
       sql: bindings,
       ports: {
-        authority: createNotificationAuthority(),
+        authority: createNotificationAuthority({
+          sessionOfTenant: async (tenant, session) =>
+            notificationSessionSide(ctx).sessionOfTenant?.(tenant, session),
+        }),
         creators: subscriptionCreators(liveCallOrigin(ctx)),
         standing: createStandingItemsReader<unknown>({
           scope: () => ctx.get(runtimeContextTenantScopeKey),

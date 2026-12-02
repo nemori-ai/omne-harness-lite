@@ -35,6 +35,7 @@ export {
   type OperationResult,
 } from './transactions/operate.ts'
 export { adoptSelection, type AdoptCommand, type AdoptResult } from './transactions/select.ts'
+export { marksOf, stillUsing, type UseMark } from './use-records.ts'
 export type { AdoptedSelection, DrbTxn, OperationEntry, RequestRecord } from './txn.ts'
 
 import { actorSchema, refusal, type DrbServices, type PortAnswer } from '@omne-harness/drb-contract'
@@ -74,7 +75,7 @@ export function createDrbServices(deps: DrbDependencies): DrbServices {
   const { store } = deps
   return {
     manage: actorChecked(createManage(deps), ['create', 'derive', 'adjust']),
-    use: actorChecked(createUse(deps), ['use', 'leave', 'handoff']),
+    use: actorChecked(createUse(deps), ['use', 'leave', 'moved', 'handoff']),
     operate: actorChecked(createOperate(deps), ['do']),
     close: actorChecked(createClose(deps), ['release', 'delete', 'sleep', 'wake', 'idle']),
     selection: createSelection(deps),

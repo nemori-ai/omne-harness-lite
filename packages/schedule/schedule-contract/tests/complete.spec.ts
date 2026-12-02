@@ -185,6 +185,21 @@ describe('completing agent work before it is read by the schema', () => {
     )
   })
 
+  it('a return to `current` is to the session the caller is in, the same as a session named `current`', () => {
+    const back = { returnTo: { kind: 'external', targetRef: 'current' } }
+    const work = completed(agent({ mode: 'new' }, back), HERE)
+    expect(work).toMatchObject({ returnTo: { kind: 'external', targetRef: 'session-7' } })
+    expect(ScheduleWorkSchema.parse(work)).toEqual(work)
+    for (const defaults of [PERSON, NOWHERE])
+      expect(
+        completeAgentWork(agent({ mode: 'existing', sessionRef: 's-1' }, back), defaults),
+      ).toEqual({
+        kind: 'refused',
+        reason:
+          'returnTo.targetRef: current names the session of the caller, and this caller is in none',
+      })
+  })
+
   it.each([
     ['program work', { kind: 'program', programRef: 'p', input: {} }],
     ['agent work without a session', { kind: 'agent', instruction }],

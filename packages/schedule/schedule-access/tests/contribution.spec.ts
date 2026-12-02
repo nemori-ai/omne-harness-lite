@@ -847,6 +847,54 @@ describe('Jobs: list, read, cancel, start', () => {
     })
   })
 
+  it('hands the publication, return and archive of a Job as the domain answers them, each on its own; a domain that reads none gives none', async () => {
+    const result = { ref: `series-1:${at}`, seriesId: 'series-1', scheduledAt: at }
+    const deliveries = [
+      {
+        item: 'publication',
+        state: 'handed',
+        at,
+        operationKey: 'k-publication',
+        target: null,
+        result,
+        ref: 'published-1',
+        refusal: null,
+      },
+      {
+        item: 'return',
+        state: 'unknown',
+        at,
+        operationKey: 'k-return',
+        target: 'session-master',
+        result,
+        ref: null,
+        refusal: null,
+      },
+      {
+        item: 'archive',
+        state: 'refused',
+        at,
+        operationKey: 'k-archive',
+        target: 'drb-1:reports.save:2026-11.md',
+        result: { ref: JOB, seriesId: null, scheduledAt: null },
+        ref: null,
+        refusal: 'the author is an agent',
+      },
+    ]
+    const body = { tenant: tenantId, job: JOB }
+    const read = async (answer: unknown) =>
+      wire('read-job', await world({ 'job.get': ok(answer) }).ops['read-job'](call, body))
+    expect(await read({ ...detail, deliveries })).toEqual({
+      outcome: 'succeeded',
+      body: { ...shownJob, deliveries },
+    })
+    expect(await read({ ...detail, deliveries: [] })).toEqual({
+      outcome: 'succeeded',
+      body: { ...shownJob, deliveries: [] },
+    })
+    expect(await read(detail)).toEqual({ outcome: 'succeeded', body: shownJob })
+  })
+
   it('cancels with a key from the tenant, the client id and the Job; unknown and a throw are unknown', async () => {
     const body = { tenant: tenantId, actionId: 'c-1', job: JOB }
     const committed = world({ 'job.cancel': ok({ outcome: 'committed', detail }) })

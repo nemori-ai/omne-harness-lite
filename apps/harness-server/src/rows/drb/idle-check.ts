@@ -19,6 +19,6 @@ export const DRB_IDLE_FEATURE = sweepFeature({
   name: DRB_IDLE_CHECK,
   title: 'DRB 闲置检查',
   description:
-    '每五分钟看一遍闲置后睡的 DRB：用它的会话都闲满策略写的分钟数，或没有会话用它、最后一条经手（睡与醒不算）过了这么久，就让它睡下；睡着的再被用到时醒来。',
+    '每五分钟看一遍闲置后睡的 DRB：用它的会话都闲满策略写的分钟数，或没有会话用它、最后一条经手（睡与醒不算）过了这么久，就让它睡下；睡着的再被用到时醒来。也对一遍哪些会话在用哪份 DRB，经手里漏记的补上。',
   policy: 'drb-idle-1',
 })

@@ -29,7 +29,7 @@ import {
 import { deliveredOf, sessionOf } from '../model/job-session.ts'
 import { readOnce, UNREADABLE_TEXT, useReading, type Reading } from '../model/reading.ts'
 import { useSessionTitle, type SessionTitlesReader } from '../model/session-titles.ts'
-import { localText } from '../model/words.ts'
+import { localText, sessionText } from '../model/words.ts'
 import { scheduleJob, scheduleJobCancel } from '../parts.ts'
 import { shown } from './shown.ts'
 import { JobWord } from './job-word.tsx'
@@ -220,6 +220,64 @@ function Notices({ notices }: Readonly<{ notices: JobDetail['notices'] }>): JSX.
   )
 }
 
+type Delivery = NonNullable<JobDetail['deliveries']>[number]
+
+const DELIVERY_ORDER: readonly Delivery['item'][] = ['publication', 'return', 'archive']
+const DELIVERY_WORDS: Readonly<Record<Delivery['item'], string>> = {
+  publication: '发布',
+  return: '回传',
+  archive: '归档',
+}
+
+type DeliveryProps = Readonly<{
+  delivery: Delivery
+  tenant: TenantId
+  titles: SessionTitlesReader | undefined
+}>
+
+function DeliveryRow({ delivery, tenant, titles }: DeliveryProps): JSX.Element {
+  const { item, target, refusal } = delivery
+  const verb = DELIVERY_WORDS[item]
+  const master = item === 'return' && target !== null ? target : undefined
+  const title = useSessionTitle(titles, tenant, master)
+  const to =
+    target === null ? null : master === undefined ? (
+      <>
+        到 <code>{target}</code>
+      </>
+    ) : (
+      `给${sessionText(title)}`
+    )
+  const said: Readonly<Record<Delivery['state'], ReactNode>> = {
+    handed: (
+      <>
+        已{verb}
+        {to}
+      </>
+    ),
+    pending: (
+      <>
+        还没{verb}
+        {to}
+      </>
+    ),
+    unknown: (
+      <>
+        {verb}
+        {to}，还不知道成没成，会再查
+      </>
+    ),
+    refused: (
+      <>
+        {verb}
+        {to}，<StateWord state="refused" />
+        {refusal === null ? null : `：${refusal}`}
+      </>
+    ),
+  }
+  return <FactRow term={verb}>{said[delivery.state]}</FactRow>
+}
+
 type JobProps = Readonly<{
   detail: JobDetail
   tenant: TenantId
@@ -269,6 +327,18 @@ function Job({ detail, tenant, titles, onOpenSession }: JobProps): JSX.Element {
             <span>{carried}</span>
             {open}
           </FactRow>
+        )}
+        {DELIVERY_ORDER.flatMap(item =>
+          (detail.deliveries ?? [])
+            .filter(delivery => delivery.item === item)
+            .map(delivery => (
+              <DeliveryRow
+                key={delivery.operationKey}
+                delivery={delivery}
+                tenant={tenant}
+                titles={titles}
+              />
+            )),
         )}
       </FactList>
       <Notices notices={detail.notices} />

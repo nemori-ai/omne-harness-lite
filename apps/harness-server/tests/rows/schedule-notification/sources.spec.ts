@@ -72,7 +72,7 @@ describe('the sources of the schedule', () => {
             'required',
             ['agent'],
             ['agent'],
-            { person: 'off', agent: 'strong' },
+            { person: 'off', agent: 'off' },
             false,
           ],
         ],

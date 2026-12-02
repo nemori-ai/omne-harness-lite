@@ -63,9 +63,9 @@ describe('who may do what with notifications', () => {
         )
       })
 
-      it('admits the person and the actor itself as a recipient, and no other agent', () => {
+      it('admits the person, the actor itself, and any agent a source of the system names; no other agent', () => {
         expect(mayDo(actor, { kind: 'be-recipient', recipient })).toBe(
-          recipient.kind === 'person' || isOwn(actor, recipient),
+          recipient.kind === 'person' || actor.kind === 'system' || isOwn(actor, recipient),
         )
       })
     })
@@ -80,10 +80,75 @@ describe('who may do what with notifications', () => {
   })
 })
 
+describe('who may be named', () => {
+  const handoffs: Actor = { kind: 'system', source: sourceNameSchema.parse('schedule.handoffs') }
+  const master = agent('ses_master')
+
+  it('a source of the system names the agent of a session: the return of a timed handoff to its master', () => {
+    expect(mayDo(handoffs, { kind: 'be-recipient', recipient: master })).toBe(true)
+  })
+
+  it('an agent still cannot name another agent', () => {
+    expect(mayDo(agentA, { kind: 'be-recipient', recipient: master })).toBe(false)
+  })
+
+  it('the owner still names only the person, never an agent', () => {
+    expect([
+      mayDo(owner, { kind: 'be-recipient', recipient: master }),
+      mayDo(owner, { kind: 'be-recipient', recipient: person }),
+    ]).toEqual([false, true])
+  })
+})
+
+describe('a named agent and the tenant', () => {
+  const tenant = tenantIdSchema.parse('tenant/o/a')
+  const handoffs: Actor = { kind: 'system', source: sourceNameSchema.parse('schedule.handoffs') }
+  const naming = (ref: string): AuthorityAction => ({ kind: 'be-recipient', recipient: agent(ref) })
+  const asked: string[] = []
+  const authority = createNotificationAuthority({
+    sessionOfTenant: async (given, session) => {
+      asked.push(`${given}:${session}`)
+      if (session === 'unread') return undefined
+      if (session === 'throws') throw new Error('lost')
+      return session === 'ses_here'
+    },
+  })
+
+  it('is refused when the session it names is not of this tenant, and is no answer while that cannot be read', async () => {
+    const ctx: CallContext = { tenant, subject: {}, actor: handoffs }
+    expect(
+      await Promise.all(
+        ['ses_here', 'ses_elsewhere', 'unread', 'throws'].map(ref =>
+          authority.decide(ctx, naming(ref)),
+        ),
+      ),
+    ).toEqual(['allowed', 'denied', 'unavailable', 'unavailable'])
+    expect(asked).toEqual([
+      'tenant/o/a:ses_here',
+      'tenant/o/a:ses_elsewhere',
+      'tenant/o/a:unread',
+      'tenant/o/a:throws',
+    ])
+  })
+
+  it('asks nothing when the kind rule already refuses, nor for the person', async () => {
+    asked.length = 0
+    const asAgent: CallContext = { tenant, subject: {}, actor: agentA }
+    expect([
+      await authority.decide(asAgent, naming('ses_here')),
+      await authority.decide(
+        { tenant, subject: {}, actor: handoffs },
+        { kind: 'be-recipient', recipient: person },
+      ),
+    ]).toEqual(['denied', 'allowed'])
+    expect(asked).toEqual([])
+  })
+})
+
 describe('the authority port', () => {
   const tenant = tenantIdSchema.parse('tenant/o/a')
   const ctx = (actor: Actor): CallContext => ({ tenant, subject: {}, actor })
-  const authority = createNotificationAuthority()
+  const authority = createNotificationAuthority({ sessionOfTenant: async () => true })
   const destination = (channel: string) => ({ channel }) as unknown as Destination
 
   it('answers allowed or denied from the actor of the context, at every call', async () => {

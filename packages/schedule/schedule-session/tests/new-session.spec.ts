@@ -209,6 +209,7 @@ describe('start', () => {
           },
           workspace: null,
           drb: null,
+          parent: null,
         },
       },
     ])
@@ -229,6 +230,17 @@ describe('start', () => {
     expect(w.made).toMatchObject([
       { creation: { workspace: { workspaceRef: 'w', instanceRef: 'i', basisRef: 'b' } } },
     ])
+  })
+
+  it('creates the session as a child of the master session the work returns to', async () => {
+    const w = world()
+    const returnTo = { kind: 'external', targetRef: 'ses_master' }
+    const resultPolicy = { ...(workOf() as { resultPolicy: object }).resultPolicy }
+    const job = jobOf({ work: workOf({ returnTo, resultPolicy }) })
+    expect(await w.executor.start(job)).toMatchObject({ kind: 'started' })
+    expect(w.made.map(made => (made as { creation: { parent: unknown } }).creation.parent)).toEqual(
+      ['ses_master'],
+    )
   })
 
   it('creates the session with the DRB the work selects, and no workspace', async () => {
