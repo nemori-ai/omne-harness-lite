@@ -12,8 +12,6 @@ import type { HistoryBasis, SessionHistory } from './history-index.ts'
 import type { SessionWorkReply } from '../participants.ts'
 import { readVersion, type Executor } from './support.ts'
 
-export const WORK_CARRIED_BYTES = 4 * 1024 * 1024
-
 export function callsBefore(
   prepared: WorkSnapshot | null,
   batch: Readonly<{ revision: string; entries: readonly HistoryEntry[] }>,
@@ -21,9 +19,7 @@ export function callsBefore(
 ): JsonValue | null {
   if (prepared === null) return null
   const keys = batchCallKeys(prepared, batch as never)
-  if (keys === null || keys.consumptions.length + keys.producers.length === 0)
-    return encodeValue([])
-  return encodeValue(left(keys))
+  return encodeValue(keys === null ? [] : left(keys))
 }
 
 const carriedIndex = (history: SessionHistory): CarriedIndex => ({
@@ -45,8 +41,7 @@ export function carriedOf(
     calls,
     ...(basis === null ? {} : { basis: carriedIndex(basis) }),
   }
-  const text = JSON.stringify(carried)
-  return text.length > WORK_CARRIED_BYTES ? undefined : text
+  return JSON.stringify(carried)
 }
 
 export const WORK_BASIS_BYTES = 16 * 1024

@@ -9,7 +9,8 @@ import {
 import { createMemoryToolLedgerStore } from '@omne-harness/tool/testing'
 import { decodeToolRevision } from '@omne-harness/tool-contract/provider'
 import { createSqlToolLedgerStore } from '../src/index.ts'
-import { keeping, LedgerKeeper } from '../src/ledger-keeper.ts'
+import { DUE_KEPT } from '../src/due-index.ts'
+import { judged, keeping, LedgerKeeper, snapshotOf } from '../src/ledger-keeper.ts'
 import { openApp, TENANT_A } from './fixtures/app.ts'
 
 function revision(text: string) {
@@ -76,6 +77,16 @@ function scene() {
     names,
   }
 }
+
+it('a record read at the revision of a whole snapshot leaves it whole', () => {
+  const whole = snapshotOf({ kind: 'complete', revision: revision('7'), records: [host('a')] })
+  const after = judged(
+    whole,
+    { kind: 'complete', revision: revision('7'), record: host('a') },
+    keyOf('a'),
+  )
+  expect(after.whole).toBe(true)
+})
 
 describe('reads after a whole read or a commit', () => {
   it('answer from the snapshot without a round trip', async () => {
@@ -366,6 +377,50 @@ describe('the due read', () => {
     await schedule(s, s.raw, DOMAIN, [{ kind: 'schedule', key: 't1', dueAt: at(5) }])
     expect(await s.store.due(TENANT_A, LAST, 100)).toEqual(await s.memory.due(TENANT_A, LAST, 100))
     expect(await s.store.due(TENANT_A, LAST, 100)).toMatchObject({ entries: [{ key: 't1' }] })
+  })
+
+  it('keeps an index only from a read that cannot have been cut', async () => {
+    const tripsWith = async (count: number) => {
+      const s = scene()
+      await schedule(
+        s,
+        s.raw,
+        DOMAIN,
+        Array.from({ length: count }, (_, index) => ({
+          kind: 'schedule' as const,
+          key: `t${String(index)}`,
+          dueAt: at(1),
+        })),
+      )
+      for (let round = 0; round < 2; round += 1)
+        expect(await s.store.due(TENANT_A, LAST, 3)).toEqual(await s.memory.due(TENANT_A, LAST, 3))
+      return s.trips.due
+    }
+    expect(await tripsWith(DUE_KEPT - 1)).toBe(1)
+    expect(await tripsWith(DUE_KEPT)).toBe(4)
+  })
+
+  it('folds a write into the entries of its own domain and key only', async () => {
+    const s = scene()
+    const QUEUE: LedgerDomain = { kind: 'queue', tenant: TENANT_A, key: 'kept' }
+    const key = keyOf('r')
+    await schedule(s, s.store, DOMAIN, [{ kind: 'schedule', key, dueAt: at(1) }])
+    await schedule(s, s.store, QUEUE, [
+      { kind: 'put', record: host('r') },
+      { kind: 'schedule', key, dueAt: at(2) },
+    ])
+    expect(await s.store.due(TENANT_A, LAST, 100)).toEqual(await s.memory.due(TENANT_A, LAST, 100))
+    const deleted = await schedule(s, s.store, QUEUE, [
+      { kind: 'delete', key },
+      { kind: 'schedule', key: 'later', dueAt: at(9) },
+    ])
+    expect(deleted.kind).toBe('committed')
+    await schedule(s, s.store, DOMAIN, [{ kind: 'drop' }])
+    expect(await s.store.due(TENANT_A, LAST, 100)).toEqual(await s.memory.due(TENANT_A, LAST, 100))
+    expect(await s.store.due(TENANT_A, LAST, 100)).toMatchObject({
+      entries: [{ key }, { key: 'later' }],
+    })
+    expect(s.trips.due).toBe(1)
   })
 })
 

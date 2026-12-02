@@ -29,7 +29,7 @@ const domainOf = (domain: LedgerDomain): LedgerDomain =>
 
 /** SQLite's BINARY collation: the bytes of the UTF-8 text. */
 const byBytes = (left: string, right: string): number =>
-  Buffer.compare(Buffer.from(left, 'utf8'), Buffer.from(right, 'utf8'))
+  Buffer.compare(Buffer.from(left), Buffer.from(right))
 
 /** The order of the due read: `ORDER BY due_at, key, kind, name`. */
 function inReadOrder(left: DueEntry, right: DueEntry): number {

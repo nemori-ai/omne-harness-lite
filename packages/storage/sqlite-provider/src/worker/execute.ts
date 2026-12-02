@@ -338,6 +338,7 @@ export function runParticipants(
   const entries: (ParticipatedEntry | StoppingEntry)[] = []
   const cell = new Map<string, JsonValue>()
   const factsOf = new Map(request.commands.map(command => [command.participant, command.facts]))
+  const carrying: Carrying[] = []
   let responseBytes = 0
   for (const name of order) {
     const descriptor = descriptors.get(name) as ParticipantDescriptor
@@ -364,12 +365,7 @@ export function runParticipants(
         }
       else if (reply.kind === 'participated' && reply.carried !== undefined) {
         const carried = utf8Length(reply.carried)
-        if (
-          size + carried <= env.maxResponseBytes &&
-          responseBytes + carried <= env.maxOperationResponseBytes
-        )
-          responseBytes += carried
-        else reply = { kind: 'participated', response: reply.response }
+        carrying.push({ at: entries.length, size: size + carried, carried })
       }
     }
     if (reply.kind === 'participated' && run.kind === 'participated') {
@@ -378,7 +374,27 @@ export function runParticipants(
       continue
     }
     entries.push({ participant: name, protocol: descriptor.protocol, reply } as StoppingEntry)
-    return { kind: 'stopped', entries }
+    return { kind: 'stopped', entries: withinBudget(entries, carrying, responseBytes, env) }
   }
-  return { kind: 'participated', entries }
+  return { kind: 'participated', entries: withinBudget(entries, carrying, responseBytes, env) }
+}
+
+type Carrying = Readonly<{ at: number; size: number; carried: number }>
+
+function withinBudget(
+  entries: (ParticipatedEntry | StoppingEntry)[],
+  carrying: readonly Carrying[],
+  responseBytes: number,
+  env: WorkerEnv,
+): (ParticipatedEntry | StoppingEntry)[] {
+  let total = responseBytes
+  for (const { at, size, carried } of carrying) {
+    if (size <= env.maxResponseBytes && total + carried <= env.maxOperationResponseBytes) {
+      total += carried
+      continue
+    }
+    const entry = entries[at] as ParticipatedEntry
+    entries[at] = { ...entry, reply: { kind: 'participated', response: entry.reply.response } }
+  }
+  return entries
 }

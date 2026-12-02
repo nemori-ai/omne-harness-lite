@@ -588,29 +588,16 @@ function wholeBatch(entries: readonly HistoryEntry[], fold: WorkFold): boolean {
   )
 }
 
-function carriedEntries(fold: WorkFold, texts: readonly string[]): HistoryEntry[] | null {
-  let entries: HistoryEntry[]
-  try {
-    entries = readEntryTexts(texts)
-  } catch (error) {
-    if (!(error instanceof StoredEntryMalformed)) throw error
-    return null
-  }
-  return wholeBatch(entries, fold) ? entries : null
-}
-
 function carriedBasis(
   carried: CarriedIndex,
-  mine: Attempts | undefined,
-): Readonly<{ index: SessionHistoryIndex; reads: SessionHistoryReads }> | null {
+): Readonly<{ index: SessionHistoryIndex; reads: SessionHistoryReads }> {
   const basis = decodeValue(carried.value) as Readonly<{
     index: SessionHistoryIndex
     reads: SessionHistoryReads
   }>
-  const attempts = attemptsOf({ attempts: carried.attempts }, basis.index.attempts, mine)
-  return attempts === null
-    ? null
-    : { index: { ...basis.index, attempts }, reads: { ...basis.reads, attempts } }
+  const attempts = basis.index.attempts
+  if (carried.attempts !== '') attemptDigests.set(attempts, carried.attempts)
+  return { index: basis.index, reads: { ...basis.reads, attempts } }
 }
 
 async function decisionBasis(
@@ -668,7 +655,7 @@ async function folded(
 ): Promise<Indexed | null> {
   const { carried } = fold
   const entries =
-    carried === undefined ? await batchEntries(reach, fold) : carriedEntries(fold, carried.entries)
+    carried === undefined ? await batchEntries(reach, fold) : readEntryTexts(carried.entries)
   if (entries === null) {
     counts.stale += 1
     return null
@@ -680,7 +667,7 @@ async function folded(
     const basis =
       carried?.basis === undefined
         ? await decisionBasis(reach, held, fold)
-        : carriedBasis(carried.basis, held.historyIndex?.attempts)
+        : carriedBasis(carried.basis)
     if (basis === null) {
       counts.stale += 1
       return null

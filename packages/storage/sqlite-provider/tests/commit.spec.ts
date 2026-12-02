@@ -234,6 +234,45 @@ describe('a value a participant carries to the caller', () => {
     })
     expect(rows('select count(*) as n from t_ledger')).toEqual([{ n: 1 }])
   })
+
+  const RESPONSES =
+    JSON.stringify({ changes: '1', id: '1' }).length +
+    JSON.stringify({ count: '1', max: '1', saw: '1' }).length
+  const LEDGER_CARRIED = JSON.stringify({ echo: 'n' })
+  const AUDITOR_CARRIED = JSON.stringify({ saw: '1' })
+  const budget = (operation: number) =>
+    ready({ maxDiagnosticBytes: 64, maxResponseBytes: 64, maxOperationResponseBytes: operation })
+  const carryingBoth = () =>
+    commitRequest(built, {
+      commands: [command('ledger', { mode: 'carried' }), command('auditor', { mode: 'carried' })],
+    })
+  const carriedOf = (result: Awaited<ReturnType<Provider['storage']['commit']>>) =>
+    result.kind === 'committed'
+      ? result.responses.map(entry => (entry.reply as { carried?: string }).carried ?? null)
+      : result.kind
+
+  it('takes only what the operation budget leaves after every response, and never fails the commit', async () => {
+    const { storage } = await budget(RESPONSES + LEDGER_CARRIED.length - 1)
+    const committed = await storage.commit(
+      commitRequest(built, {
+        commands: [command('ledger', { mode: 'carried' }), command('auditor')],
+      }),
+    )
+    expect(carriedOf(committed)).toEqual([null, null])
+  })
+
+  it('counts each value it keeps against the operation budget, in command order', async () => {
+    const { storage } = await budget(RESPONSES + LEDGER_CARRIED.length + AUDITOR_CARRIED.length - 1)
+    expect(carriedOf(await storage.commit(carryingBoth()))).toEqual([LEDGER_CARRIED, null])
+  })
+
+  it('keeps every value that fits the operation budget exactly', async () => {
+    const { storage } = await budget(RESPONSES + LEDGER_CARRIED.length + AUDITOR_CARRIED.length)
+    expect(carriedOf(await storage.commit(carryingBoth()))).toEqual([
+      LEDGER_CARRIED,
+      AUDITOR_CARRIED,
+    ])
+  })
 })
 
 describe('failure classification (SPEC 7.6)', () => {
@@ -252,6 +291,7 @@ describe('failure classification (SPEC 7.6)', () => {
     ['catch-participate', 'sql_error'],
     ['throw', 'participant_threw'],
     ['invalid', 'invalid_reply'],
+    ['carried-number', 'invalid_reply'],
     ['big', 'response_limit'],
   ]
   for (const [mode, category] of cases) {

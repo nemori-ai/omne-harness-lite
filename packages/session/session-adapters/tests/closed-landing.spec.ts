@@ -109,6 +109,26 @@ describe('reading closed items back in the rounds of one call', () => {
   })
 })
 
+it('a round asks the store for every item under a key even when it keeps the item of that key', async () => {
+  const keep = new ClosedKeep()
+  keep.keep(EXECUTION, { family: 'answer', item: 'b/', open: false, pub: '1', body: {} }, new Map())
+  const lender = {
+    tenantText: 'tenant',
+    session: 'session',
+    fetched: new Map<string, unknown>(),
+    lentBlocks: new Map<string, string>(),
+    kept: keep,
+  }
+  const asked: unknown[] = []
+  const read = async (_handler: string, input: unknown) => {
+    asked.push(input)
+    return { kind: 'unread' as const, reason: 'scripted' }
+  }
+  const under = { execution: EXECUTION, family: 'answer', item: 'b/', under: true } as ItemRef
+  expect(await fetchClosed(read as never, lender, [under])).toContain('scripted')
+  expect(asked).toHaveLength(1)
+})
+
 describe('the custody chain of a hand-off', () => {
   const attempt = (predecessor: string | null) =>
     ({

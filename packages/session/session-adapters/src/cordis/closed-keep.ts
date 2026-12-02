@@ -14,14 +14,19 @@ type Kept = Readonly<{
 }>
 
 function frozen<T>(value: T): T {
-  if (typeof value !== 'object' || value === null || Object.isFrozen(value)) return value
-  for (const member of Object.values(value)) frozen(member)
+  if (Object.isFrozen(value)) return value
+  for (const member of Object.values(value as object)) frozen(member)
   return Object.freeze(value)
 }
 
 export class ClosedKeep {
   readonly #items = new Map<string, Kept>()
+  readonly #bound: number
   #bytes = 0
+
+  constructor(bound = KEPT_CLOSED_BYTES) {
+    this.#bound = bound
+  }
 
   keep(
     execution: AgentExecutionId,
@@ -44,7 +49,7 @@ export class ClosedKeep {
     this.#items.set(text, { execution, body: frozen(item.body), blocks: named, bytes })
     this.#bytes += bytes
     for (const oldest of this.#items.keys()) {
-      if (this.#bytes <= KEPT_CLOSED_BYTES) break
+      if (this.#bytes <= this.#bound) break
       this.#remove(oldest)
     }
   }

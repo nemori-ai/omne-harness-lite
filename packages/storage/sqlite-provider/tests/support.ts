@@ -111,6 +111,7 @@ export default {
     const response = { id: String(result.lastInsertRowid), changes: String(result.changes) }
     if (facts.mode === 'carried') return { kind: 'participated', response, carried: JSON.stringify({ echo: note }) }
     if (facts.mode === 'carried-big') return { kind: 'participated', response, carried: 'x'.repeat(70000) }
+    if (facts.mode === 'carried-number') return { kind: 'participated', response, carried: 42 }
     return { kind: 'participated', response }
   },
 }
@@ -123,7 +124,9 @@ export default {
     const id = port.requireFact({ key: 'ledger.id', protocol: '1' })
     if (facts.mode === 'conflict') return { kind: 'conflict', basis: { why: 'auditor-conflict' } }
     const rows = port.execute('select count(*), max(id) from t_ledger', [])
-    return { kind: 'participated', response: { saw: id, count: String(rows.rows[0][0]), max: String(rows.rows[0][1]) } }
+    const response = { saw: id, count: String(rows.rows[0][0]), max: String(rows.rows[0][1]) }
+    if (facts.mode === 'carried') return { kind: 'participated', response, carried: JSON.stringify({ saw: id }) }
+    return { kind: 'participated', response }
   },
 }
 `

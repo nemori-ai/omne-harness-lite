@@ -882,7 +882,7 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
       published = Number(root.published)
       counts.confirm(book.key, published)
     }
-    if (excluded || book.published === null || book.published < published) book.kept.clear()
+    if (book.published === null || book.published < published) book.kept.clear()
     const read = readerOf(options.storage, domain)
     // Cold: the open items of the session. Another writer published: the open items of the
     // executions its batches touched, read again.

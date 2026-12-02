@@ -84,6 +84,26 @@ describe('what a provider keeps of the closed items it read', () => {
     expect(names.length).toBeLessThan(5)
   })
 
+  it('counts each body and the blocks it names against its bound, an item kept again once', () => {
+    const row = blobRowDigest(DIGEST)
+    const named = item('1', { body: { block: { digest: DIGEST, size: 1 } } })
+    const plain = item('2', { body: 'y' })
+    const sizes =
+      JSON.stringify(named.body).length +
+      row.length +
+      'xx'.length +
+      JSON.stringify(plain.body).length
+    const keepBoth = (bound: number) => {
+      const keep = new ClosedKeep(bound)
+      keep.keep(A, named, new Map([[row, 'xx']]))
+      keep.keep(A, named, new Map([[row, 'xx']]))
+      keep.keep(A, plain, new Map())
+      return [...lent(keep).fetched.keys()].map(text => (JSON.parse(text) as string[])[2])
+    }
+    expect(keepBoth(sizes)).toEqual(['1', '2'])
+    expect(keepBoth(sizes - 1)).toEqual(['2'])
+  })
+
   it('hands out a body no reader can change', () => {
     const keep = new ClosedKeep()
     keep.keep(A, item('1', { body: { deep: [1] } }), new Map())

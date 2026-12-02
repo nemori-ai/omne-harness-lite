@@ -260,7 +260,7 @@
 | 模型                         | 实现                                                                                                                       |
 | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | `Fetch`                      | `item-read.ts` 的 `fetchClosed`：读到的关闭条目经 `ClosedKeep.keep` 留下，有内容的、材料、点名的块没读到的不留            |
-| `Sync`                       | `agent-journal.ts` 的 `sync`：被排除、冷的、或读到的头比本进程知道的新时 `kept.clear()`                                    |
+| `Sync`                       | `agent-journal.ts` 的 `sync`：冷的、或读到的头比本进程知道的新时 `kept.clear()`                                    |
 | `OwnSettle` 的 `ForgetSettled` | `settled-executions.ts` 的 `forget`：执行进入已结清时 `kept.settled(execution)`；本进程的结清与读到的结清都经这里     |
 | `Evict`                      | `closed-keep.ts` 的字节上界，从最早留下的开始放掉                                                                          |
 

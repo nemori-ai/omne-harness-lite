@@ -54,32 +54,20 @@ export function snapshotOf(read: Complete): Snapshot {
   }
 }
 
-export type ReadPlan = Readonly<{ kind: 'answer'; read: Complete }> | Readonly<{ kind: 'whole' }>
-
-export function planRead(held: Snapshot | undefined, settled: boolean): ReadPlan {
-  if (held === undefined || !held.whole || !settled) return { kind: 'whole' }
-  return {
-    kind: 'answer',
-    read: {
-      kind: 'complete',
-      revision: held.revision,
-      records: [...held.records.values()],
-    },
-  }
+export function planRead(held: Snapshot | undefined, settled: boolean): Complete | null {
+  if (held === undefined || !held.whole || !settled) return null
+  return { kind: 'complete', revision: held.revision, records: [...held.records.values()] }
 }
 
-export type RecordPlan =
-  | Readonly<{ kind: 'answer'; read: Extract<LedgerRecordRead, { kind: 'complete' }> }>
-  | Readonly<{ kind: 'ask' }>
-
-export function planRecord(held: Snapshot | undefined, key: string, settled: boolean): RecordPlan {
-  if (held === undefined) return { kind: 'ask' }
+export function planRecord(
+  held: Snapshot | undefined,
+  key: string,
+  settled: boolean,
+): Extract<LedgerRecordRead, { kind: 'complete' }> | null {
+  if (held === undefined) return null
   const record = held.records.get(key) ?? null
-  if (record === null && !(held.whole && settled)) return { kind: 'ask' }
-  return {
-    kind: 'answer',
-    read: { kind: 'complete', revision: held.revision, record },
-  }
+  if (record === null && !(held.whole && settled)) return null
+  return { kind: 'complete', revision: held.revision, record }
 }
 
 export function judged(
@@ -272,14 +260,12 @@ export function keeping(keeper: LedgerKeeper, raw: Raw): Raw {
 
   const read = async (domain: LedgerDomain): Promise<LedgerRead> => {
     const key = keyOf(domain)
-    const plan = planRead(keeper.get(key), keeper.settled(key))
-    return plan.kind === 'answer' ? plan.read : whole(domain, key)
+    return planRead(keeper.get(key), keeper.settled(key)) ?? whole(domain, key)
   }
 
   const readRecord = async (domain: LedgerDomain, record: string): Promise<LedgerRecordRead> => {
     const key = keyOf(domain)
-    const plan = planRecord(keeper.get(key), record, keeper.settled(key))
-    return plan.kind === 'answer' ? plan.read : ask(domain, key, record)
+    return planRecord(keeper.get(key), record, keeper.settled(key)) ?? ask(domain, key, record)
   }
 
   const due = async (

@@ -6,7 +6,7 @@ import type {
 } from '@omne-harness/session-contract'
 import type { JsonValue, RecordedReply } from '@omne-harness/sql-contract'
 import { decodeValue, isCount } from './codec.ts'
-import type { CarriedIndex, WorkCarried, WorkFold } from './work-cache.ts'
+import type { WorkCarried, WorkFold } from './work-cache.ts'
 
 export const SESSION_PARTICIPANT = 'session'
 export const EXECUTION_RECORD_PARTICIPANT = 'execution-record'
@@ -40,29 +40,8 @@ export function recordOf(
   return isJsonRecord(value) ? value : null
 }
 
-function carriedIndexOf(value: JsonValue | undefined): CarriedIndex | null | undefined {
-  if (value === undefined) return undefined
-  const index = recordOf(value)
-  if (index === null || index['value'] === undefined || typeof index['attempts'] !== 'string')
-    return null
-  return { value: index['value'], attempts: index['attempts'] }
-}
-
-function carriedOf(text: string | undefined): WorkCarried | undefined {
-  if (text === undefined) return undefined
-  const carried = recordOf(JSON.parse(text) as JsonValue)
-  if (carried === null) return undefined
-  const { entries, calls } = carried
-  const basis = carriedIndexOf(carried['basis'])
-  if (!Array.isArray(entries) || !entries.every(entry => typeof entry === 'string'))
-    return undefined
-  if (calls === undefined || basis === null) return undefined
-  return {
-    entries: entries as string[],
-    calls,
-    ...(basis === undefined ? {} : { basis }),
-  }
-}
+const carriedOf = (text: string | undefined): WorkCarried | undefined =>
+  text === undefined ? undefined : (JSON.parse(text) as WorkCarried)
 
 function workReplyOf(
   value: JsonValue | undefined,
