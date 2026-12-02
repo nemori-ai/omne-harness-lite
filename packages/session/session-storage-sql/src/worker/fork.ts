@@ -75,6 +75,7 @@ export type View = Readonly<{
   inherited: bigint
   upper(): bigint
   rows(after: bigint, upper: bigint, limit: number, columns?: string): Row[]
+  sizes(after: bigint, upper: bigint, limit: number): Row[]
   rowOf(entry: string): Row | undefined
 }>
 
@@ -83,6 +84,25 @@ export function viewOf(port: Executor, scope: Scope, epoch: string): View {
   const inherited = segments.at(-1)?.upto ?? 0n
   const own: Piece = { session: scope.session, epoch, above: inherited, upto: null }
   const key = (piece: Piece) => [scope.tenant, piece.session, piece.epoch]
+  const piecesOf = (after: bigint, upper: bigint, limit: number, selected: string): Row[] => {
+    const out: Row[] = []
+    for (const piece of [...segments, own]) {
+      const from = after > piece.above ? after : piece.above
+      const to = piece.upto === null || upper < piece.upto ? upper : piece.upto
+      const wanted = limit - out.length
+      if (from >= to || wanted < 1) continue
+      const rows = rowsOf(
+        port,
+        `SELECT ${selected} FROM sl_model_view
+          WHERE tenant = ? AND session = ? AND epoch = ? AND seq > ? AND seq <= ? ORDER BY seq LIMIT ?`,
+        [...key(piece), from, to, BigInt(wanted)],
+      )
+      if (piece.upto !== null && BigInt(rows.length) < to - from && rows.length < wanted)
+        throw new SegmentUnreadable(`rows of a segment under ${piece.session} are not there`)
+      out.push(...rows)
+    }
+    return out
+  }
   return {
     inherited,
     upper() {
@@ -94,23 +114,10 @@ export function viewOf(port: Executor, scope: Scope, epoch: string): View {
       return last === undefined ? inherited : big(last['seq'])
     },
     rows(after, upper, limit, columns = VIEW_COLUMNS) {
-      const out: Row[] = []
-      for (const piece of [...segments, own]) {
-        const from = after > piece.above ? after : piece.above
-        const to = piece.upto === null || upper < piece.upto ? upper : piece.upto
-        const wanted = limit - out.length
-        if (from >= to || wanted < 1) continue
-        const rows = rowsOf(
-          port,
-          `SELECT ${columns}, ${PROVENANCE_COLUMN} FROM sl_model_view
-            WHERE tenant = ? AND session = ? AND epoch = ? AND seq > ? AND seq <= ? ORDER BY seq LIMIT ?`,
-          [...key(piece), from, to, BigInt(wanted)],
-        )
-        if (piece.upto !== null && BigInt(rows.length) < to - from && rows.length < wanted)
-          throw new SegmentUnreadable(`rows of a segment under ${piece.session} are not there`)
-        out.push(...rows)
-      }
-      return out
+      return piecesOf(after, upper, limit, `${columns}, ${PROVENANCE_COLUMN}`)
+    },
+    sizes(after, upper, limit) {
+      return piecesOf(after, upper, limit, 'seq, bytes')
     },
     rowOf(entry) {
       for (const piece of [own, ...segments]) {

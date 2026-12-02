@@ -54,7 +54,7 @@ it.each(FORGED)('a point read refuses %s from the SQL boundary', async (_name, o
 })
 
 it.each(FORGED)(
-  'a point read of a kept domain refuses %s from the SQL boundary',
+  'a point read of a domain kept from point reads refuses %s from the SQL boundary',
   async (_name, output) => {
     const { app, store, forge } = await forging(output)
     try {
@@ -65,7 +65,7 @@ it.each(FORGED)(
         writes: [{ kind: 'put', record: { kind: 'host', host: { key: 'seed', value: 1 } } }],
       })
       expect(seeded.kind).toBe('committed')
-      expect(await store.read(DOMAIN)).toMatchObject({ kind: 'complete' })
+      expect(await store.readRecord(DOMAIN, 'host:seed')).toMatchObject({ kind: 'complete' })
       forge()
       expect(await store.readRecord(DOMAIN, 'host:wanted')).toMatchObject({
         kind: 'unavailable',

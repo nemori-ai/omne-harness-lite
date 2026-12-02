@@ -16,6 +16,7 @@ import {
 } from '@omne-harness/session-contract'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import type { JsonValue } from '@omne-harness/sql-contract'
+import { callsBefore } from './work-carried.ts'
 import type { ParticipantPort } from '@omne-harness/sql-contract/worker'
 import { decodeValue } from '../codec.ts'
 import { readCoveringSnapshot, type CoveringSnapshot } from './log.ts'
@@ -33,6 +34,7 @@ export type EntriesBatch = Readonly<{
   snapshot: WorkSnapshot
   entries: readonly HistoryEntry[]
   left: CallsLeft
+  calls?: JsonValue | null
   answer: SessionEntriesReceipt
   /** System inputs the interpretation accepted; written to `sl_input` in the same transaction. */
   admitted: readonly Extract<RoutedInput, { kind: 'ordinary' }>[]
@@ -148,6 +150,7 @@ export function judgeEntries(
   const entries = assignPositions(port, { tenant, session }, revision, decision.entries)
   const left = callsLeft(port, { tenant, session })
   const reduced = reduce(previous, { revision, entries } as never, undefined, left)
+  const calls = callsBefore(previous, { revision, entries }, left)
   if (reduced.kind === 'quarantined')
     return {
       kind: 'stopped',
@@ -165,6 +168,7 @@ export function judgeEntries(
       snapshot: reduced.snapshot,
       entries,
       left: reduced,
+      calls,
       answer: {
         operation: observation.operation,
         through: decision.progress.through,

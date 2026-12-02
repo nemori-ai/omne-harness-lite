@@ -13,6 +13,7 @@ import {
 } from '@omne-harness/session-contract'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import type { JsonValue } from '@omne-harness/sql-contract'
+import { callsBefore } from './work-carried.ts'
 import type { ParticipantPort } from '@omne-harness/sql-contract/worker'
 import { decodeValue, plainOf } from '../codec.ts'
 import type { JournalRow } from './entries.ts'
@@ -47,6 +48,8 @@ export type LogBatch = Readonly<{
   snapshot: WorkSnapshot
   entries: readonly HistoryEntry[]
   left: CallsLeft
+  calls?: JsonValue | null
+  history?: SessionHistory
   answer: SessionLogReceipt
   decision: HistoryBasis
 }>
@@ -239,14 +242,16 @@ function batchOf(
   const { session } = observation
   const revision = String(journal.tail + 1n)
   const entries = assignPositions(port, { tenant, session }, revision, projected.entries)
+  const left = callsLeft(port, { tenant, session })
   const reduced = reduce(
     projected.prepared,
     { revision, entries } as never,
     projected.history.reads,
-    callsLeft(port, { tenant, session }),
+    left,
   )
   if (reduced.kind === 'quarantined')
     return { kind: 'stopped', failure: { kind: 'quarantined', diagnostic: reduced.diagnostic } }
+  const calls = callsBefore(projected.prepared, { revision, entries }, left)
   const progress = progressRowOf(entries, observation)
   const readThrough = executionReadThrough(reduced.snapshot, observation.run, observation.execution)
   if (progress === undefined || readThrough === null)
@@ -264,6 +269,8 @@ function batchOf(
       snapshot,
       entries,
       left: reduced,
+      calls,
+      history: projected.history,
       answer: {
         operation: observation.operation,
         execution: observation.execution,

@@ -76,6 +76,7 @@ const accept = (port: Port, a: App, input: string) =>
 
 async function sessionOf(runs: number): Promise<App> {
   const a = await app()
+  a.provider.answerWithoutCarried(true)
   ok(await a.create(TENANT_A))
   for (let run = 1; run <= runs; run += 1) {
     ok(await a.accept(TENANT_A, SESSION, `input-${String(run)}`))

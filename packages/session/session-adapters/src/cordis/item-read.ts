@@ -20,6 +20,7 @@ import {
 import { SharedMap } from '../journal/shared-map.ts'
 import type { Prepared } from './journal-publication.ts'
 import { READ_ATTEMPTS, type Reader } from './journal-read.ts'
+import type { ClosedKeep } from './closed-keep.ts'
 import { refsIn } from './content-refs.ts'
 import { fetchBlobClosure } from './block-read.ts'
 import { blobRef, blobRowDigest, factDigestOf } from './journal-batch.ts'
@@ -150,6 +151,7 @@ type Lender = Readonly<{
   session: string
   fetched: Map<string, unknown>
   lentBlocks: Map<string, string>
+  kept: ClosedKeep
 }>
 
 async function readAsked(
@@ -190,7 +192,8 @@ export async function fetchClosed(
     lender.fetched.has(ref.under === true ? underText(ref) : itemText(ref))
   const refs = asked.filter(ref => !alreadyRead(ref))
   if (refs.length === 0) return 'a round needs closed items the call has already read'
-  for (const [execution, wanted] of Map.groupBy(refs, ref => ref.execution)) {
+  const unkept = refs.filter(ref => ref.under === true || !lender.kept.lend(itemText(ref), lender))
+  for (const [execution, wanted] of Map.groupBy(unkept, ref => ref.execution)) {
     const items = await readAsked(read, lender, execution, wanted)
     if (typeof items === 'string') return items
     for (const item of items)
@@ -202,6 +205,7 @@ export async function fetchClosed(
     const scope = { tenant: lender.tenantText, execution }
     const missing = await fetchBlobClosure(read, scope, rows, lender.lentBlocks)
     if (missing !== null) return `the content block ${missing} of a closed item is not readable`
+    for (const item of items) lender.kept.keep(execution, item, lender.lentBlocks)
   }
   return null
 }

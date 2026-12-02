@@ -114,12 +114,14 @@ export type FollowerOptions = Readonly<{
   log: HistoryLogReader
   limits: FollowLimits
   intervalMs: number
+  settleMs: number
   compactPages: number
   report(diagnostic: string): void
 }>
 
 export type HistoryFollower = Readonly<{
   poke(tenant: TenantId): void
+  nudge(tenant: TenantId): void
   idle(): Promise<void>
   stop(): void
 }>
@@ -132,6 +134,7 @@ type Followed = {
   running: Promise<void> | null
   again: boolean
   settled: Settled | null
+  settling: ReturnType<typeof setTimeout> | null
 }
 
 export function createHistoryFollower(options: FollowerOptions): HistoryFollower {
@@ -168,11 +171,42 @@ export function createHistoryFollower(options: FollowerOptions): HistoryFollower
     } while (entry.again && !stopped)
   }
 
+  function entryOf(tenant: TenantId): Followed {
+    const key = JSON.stringify(tenant)
+    const entry = tenants.get(key) ?? {
+      tenant,
+      running: null,
+      again: false,
+      settled: null,
+      settling: null,
+    }
+    tenants.set(key, entry)
+    return entry
+  }
+
+  function unsettle(entry: Followed): void {
+    if (entry.settling === null) return
+    clearTimeout(entry.settling)
+    entry.settling = null
+  }
+
+  function nudge(tenant: TenantId): void {
+    if (stopped) return
+    const entry = entryOf(tenant)
+    if (entry.running !== null) entry.again = true
+    else if (entry.settling === null) {
+      entry.settling = setTimeout(() => {
+        entry.settling = null
+        poke(entry.tenant)
+      }, options.settleMs)
+      entry.settling.unref()
+    }
+  }
+
   function poke(tenant: TenantId): void {
     if (stopped) return
-    const key = JSON.stringify(tenant)
-    const entry = tenants.get(key) ?? { tenant, running: null, again: false, settled: null }
-    tenants.set(key, entry)
+    const entry = entryOf(tenant)
+    unsettle(entry)
     if (entry.running !== null) entry.again = true
     else
       entry.running = follow(entry).finally(() => {
@@ -187,7 +221,9 @@ export function createHistoryFollower(options: FollowerOptions): HistoryFollower
 
   return {
     poke,
+    nudge,
     async idle() {
+      for (const entry of tenants.values()) if (entry.settling !== null) poke(entry.tenant)
       for (;;) {
         const running = [...tenants.values()].flatMap(entry => entry.running ?? [])
         if (running.length === 0) return
@@ -197,6 +233,7 @@ export function createHistoryFollower(options: FollowerOptions): HistoryFollower
     stop() {
       stopped = true
       clearInterval(timer)
+      for (const entry of tenants.values()) unsettle(entry)
     },
   }
 }

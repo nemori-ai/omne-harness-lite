@@ -13,7 +13,7 @@ export type CallView = Readonly<{
   begin(): number
   keep(key: string, text: string, begun: number): void
   sent(key: string): void
-  told(key: string, outcome: CallTold): void
+  told(key: string, outcome: CallTold, carried?: string): void
   readonly size: number
   readonly bytes: number
 }>
@@ -32,6 +32,7 @@ export function createCallView(bounds: CallViewBounds = {}): CallView {
   const held = new Map<string, string>()
   const onTheWay = new Map<string, number>()
   const doubted = new Set<string>()
+  const crowded = new Set<string>()
   let used = 0
   let epoch = 0
   const drop = (key: string): void => {
@@ -41,6 +42,16 @@ export function createCallView(bounds: CallViewBounds = {}): CallView {
     used -= text.length
   }
   const current = (key: string): boolean => !onTheWay.has(key) && !doubted.has(key)
+  const hold = (key: string, text: string): void => {
+    drop(key)
+    if (text.length > largest) return
+    held.set(key, text)
+    used += text.length
+    for (const oldest of held.keys()) {
+      if (held.size <= calls && used <= budget) break
+      drop(oldest)
+    }
+  }
   return {
     hit(key) {
       const text = current(key) ? held.get(key) : undefined
@@ -51,26 +62,21 @@ export function createCallView(bounds: CallViewBounds = {}): CallView {
     },
     begin: () => epoch,
     keep(key, text, begun) {
-      if (!current(key) || begun !== epoch) return
-      drop(key)
-      if (text.length > largest) return
-      held.set(key, text)
-      used += text.length
-      for (const oldest of held.keys()) {
-        if (held.size <= calls && used <= budget) break
-        drop(oldest)
-      }
+      if (current(key) && begun === epoch) hold(key, text)
     },
     sent(key) {
+      if (onTheWay.has(key)) crowded.add(key)
       onTheWay.set(key, (onTheWay.get(key) ?? 0) + 1)
     },
-    told(key, outcome) {
+    told(key, outcome, carried) {
       const left = (onTheWay.get(key) ?? 1) - 1
       if (left === 0) onTheWay.delete(key)
       else onTheWay.set(key, left)
       drop(key)
       if (outcome === 'unknown') doubted.add(key)
       else epoch += 1
+      if (carried !== undefined && !crowded.has(key) && current(key)) hold(key, carried)
+      if (left === 0) crowded.delete(key)
     },
     get size() {
       return held.size

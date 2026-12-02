@@ -6,7 +6,7 @@ import type {
 } from '@omne-harness/session-contract'
 import type { JsonValue, RecordedReply } from '@omne-harness/sql-contract'
 import { decodeValue, isCount } from './codec.ts'
-import type { WorkFold } from './work-cache.ts'
+import type { WorkCarried, WorkFold } from './work-cache.ts'
 
 export const SESSION_PARTICIPANT = 'session'
 export const EXECUTION_RECORD_PARTICIPANT = 'execution-record'
@@ -40,12 +40,19 @@ export function recordOf(
   return isJsonRecord(value) ? value : null
 }
 
-function workReplyOf(value: JsonValue | undefined): SessionWorkReply | undefined {
+const carriedOf = (text: string | undefined): WorkCarried | undefined =>
+  text === undefined ? undefined : (JSON.parse(text) as WorkCarried)
+
+function workReplyOf(
+  value: JsonValue | undefined,
+  carriedValue: string | undefined,
+): SessionWorkReply | undefined {
   const work = recordOf(value)
   if (work === null) return undefined
   const { tail, published, bytes, first, last, indexed, basis } = work
   const counts = [tail, published, first, last].every(isCount)
   if (!counts || typeof bytes !== 'number' || typeof indexed !== 'boolean') return undefined
+  const carried = carriedOf(carriedValue)
   return {
     tail: tail as string,
     published: published as string,
@@ -54,6 +61,7 @@ function workReplyOf(value: JsonValue | undefined): SessionWorkReply | undefined
     last: last as string,
     indexed,
     ...(basis === undefined ? {} : { basis }),
+    ...(carried === undefined ? {} : { carried }),
   }
 }
 
@@ -88,13 +96,14 @@ function batchReplyOf(value: JsonValue | undefined): SessionCommittedBatch | und
 
 function freshOf(
   response: Readonly<{ readonly [key: string]: JsonValue }>,
+  carried: string | undefined,
 ): Readonly<{ work?: SessionWorkReply; batch?: SessionCommittedBatch }> {
-  const work = workReplyOf(response['work'])
+  const work = workReplyOf(response['work'], carried)
   const batch = batchReplyOf(response['batch'])
   return { ...(work === undefined ? {} : { work }), ...(batch === undefined ? {} : { batch }) }
 }
 
-function participationOf(response: JsonValue): SessionParticipation {
+function participationOf(response: JsonValue, carried: string | undefined): SessionParticipation {
   const record = recordOf(response)
   const digest = record?.['digest']
   if (record === null || typeof digest !== 'string')
@@ -104,14 +113,14 @@ function participationOf(response: JsonValue): SessionParticipation {
     result: decodeValue(record['result'] ?? null),
     recovered: record['recovered'] === true,
     digest,
-    ...freshOf(record),
+    ...freshOf(record, carried),
   }
 }
 
 export function decodeSessionReply(reply: RecordedReply): SessionParticipation {
   switch (reply.kind) {
     case 'participated':
-      return participationOf(reply.response)
+      return participationOf(reply.response, reply.carried)
     case 'conflict': {
       const failure = recordOf(reply.basis)?.['failure']
       return failure === undefined
@@ -134,5 +143,5 @@ export function writtenOf(
   const response = recordOf(reply.response)
   if (response === null || typeof response['digest'] !== 'string') return null
   if (response['recovered'] === true) return null
-  return freshOf(response)
+  return freshOf(response, reply.carried)
 }

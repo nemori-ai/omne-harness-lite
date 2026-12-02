@@ -17,7 +17,7 @@ import {
 } from '@omne-harness/session-storage-sql/participants'
 import type { DomainRef, SqlStorage } from '@omne-harness/sql-contract'
 import { commitJournal, type GenerationMemory, type JournalCombination } from '../journal-commit.ts'
-import type { SessionJournalView } from '../journal/index.ts'
+import { emptySessionView, type SessionJournalView } from '../journal/index.ts'
 import { EXEC_FAMILY } from '../journal/items.ts'
 import { SharedMap } from '../journal/shared-map.ts'
 import { fetchNamed } from './block-read.ts'
@@ -93,6 +93,7 @@ export type SettledBook = {
   readonly settled: Set<string>
   readonly origins: Readonly<{ keys(): Iterable<string>; delete(key: string): unknown }>
   readonly refs: Readonly<{ settled(execution: string): void }>
+  readonly kept: Readonly<{ settled(execution: string): void }>
 }
 
 export function forget(book: SettledBook, execution: string): void {
@@ -100,8 +101,33 @@ export function forget(book: SettledBook, execution: string): void {
   book.loaded.delete(execution)
   book.settled.add(execution)
   book.refs.settled(execution)
+  book.kept.settled(execution)
   for (const key of book.origins.keys())
     if (key.startsWith(`${execution}\0`)) book.origins.delete(key)
+}
+
+type RestingBook = {
+  copy: unknown
+  view: SessionJournalView
+  published: number | null
+  readonly blobs: Map<string, string>
+  readonly parsed: Map<string, unknown>
+  readonly loaded: Set<string>
+  readonly settled: Set<string>
+  readonly full: Readonly<{ clear(): void }>
+  readonly kept: Readonly<{ clear(): void }>
+}
+
+export function rested(book: RestingBook): void {
+  book.copy = null
+  book.view = emptySessionView()
+  book.published = null
+  book.blobs.clear()
+  book.parsed.clear()
+  book.loaded.clear()
+  book.settled.clear()
+  book.full.clear()
+  book.kept.clear()
 }
 
 export function evict(book: SettledBook, execution: AgentExecutionId): void {
