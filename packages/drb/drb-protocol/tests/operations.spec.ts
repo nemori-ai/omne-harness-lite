@@ -160,6 +160,7 @@ describe('reading', () => {
       pending: [{ member: 'm1', event: 'release', since: at, reason: 'still busy' }],
     }
     expectRoundTrip(operations.show.outcomes.succeeded, view)
+    expectRoundTrip(operations.show.outcomes.succeeded, { ...view, recorded: 7 })
     expectRoundTrip(operations.show.outcomes.succeeded, {
       ...view,
       drb: released,
@@ -294,6 +295,15 @@ describe('reading', () => {
           readSample(operations.history.outcomes.succeeded, { entries: [], wakes: [each] }).ok,
       ),
     ).toEqual([false, false, false])
+  })
+
+  it('from revision 3 a read says whether it left something out: more on a list and a history, the whole count of the record on a view', () => {
+    expectRoundTrip(operations.list.outcomes.succeeded, { drbs: [], more: true })
+    expectRoundTrip(operations.history.outcomes.succeeded, { entries: [], more: false })
+    expect(readSample(operations.list.outcomes.succeeded, { drbs: [], more: 'yes' }).ok).toBe(false)
+    expect(readSample(operations.history.outcomes.succeeded, { entries: [], more: 1 }).ok).toBe(
+      false,
+    )
   })
 
   it('from revision 3 follows one member by its name and answers how many subscriptions stand', () => {

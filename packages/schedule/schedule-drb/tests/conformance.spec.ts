@@ -26,6 +26,7 @@ async function subject(): Promise<KindSubject> {
     found: { kind: 'schedule', identity: ID },
     absent: { kind: 'schedule', identity: '00000000-0000-4000-8000-000000000009' },
     observable: { kind: 'schedule', identity: ID },
+    partial: {},
   }
 }
 

@@ -46,7 +46,7 @@ export interface Schedules {
 
 export type CallOutcome =
   | Readonly<{ kind: 'called'; call: string; result: Json }>
-  | Readonly<{ kind: 'refused'; reason: string }>
+  | Readonly<{ kind: 'refused'; reason: string; next?: string }>
   | Readonly<{ kind: 'unavailable'; reason: string }>
   /** The call may have been made: `call` names it when that much is known. */
   | Readonly<{ kind: 'unknown'; call: string | null }>

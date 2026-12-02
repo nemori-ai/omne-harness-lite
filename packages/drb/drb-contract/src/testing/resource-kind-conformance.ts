@@ -9,7 +9,7 @@ import {
   type Role,
 } from '../index.ts'
 
-/** A kind with members to ask after: one the asker sees and one that is not there; the same kind over a domain that cannot be read now; and, where the kind has them, who sees nothing, a member whose changes can be subscribed to and one that only can be read again. */
+/** A kind with members to ask after: one the asker sees and one that is not there; the same kind over a domain that cannot be read now; and, where the kind has them, who sees nothing, a member whose changes can be subscribed to and one that only can be read again. `partial` names each operation whose result may be a part of what was asked for, with the fields of the result that say so; empty when every result is whole. */
 export type KindSubject = Readonly<{
   kind: ResourceKind
   blind: ResourceKind
@@ -20,6 +20,7 @@ export type KindSubject = Readonly<{
   stranger?: Asker
   observable?: ResourceRef
   queryOnly?: ResourceRef
+  partial: Readonly<Record<string, readonly string[]>>
 }>
 export type KindCase = Readonly<{
   name: string
@@ -88,6 +89,21 @@ export const resourceKindCases: readonly KindCase[] = [
       for (const each of offered.value) {
         assert.ok(each.target.tool !== '' && each.target.command !== '')
         assert.ok(['internal', 'external'].includes(each.effect))
+      }
+    },
+  },
+  {
+    name: 'an operation whose result may be a part of what was asked for says in its summary which fields of the result tell',
+    async run(make) {
+      const { kind, asker, found, role, partial } = await make()
+      const offered = await kind.operations(found, role, asker)
+      const specs = offered.state === 'supported' ? offered.value : []
+      for (const [name, marks] of Object.entries(partial)) {
+        const spec = specs.find(each => each.name === name)
+        assert.ok(spec !== undefined, `no operation ${name}`)
+        assert.ok(marks.length > 0, `${name} names no field`)
+        for (const mark of marks)
+          assert.ok(spec.summary.includes(mark), `${name} does not name ${mark}: ${spec.summary}`)
       }
     },
   },

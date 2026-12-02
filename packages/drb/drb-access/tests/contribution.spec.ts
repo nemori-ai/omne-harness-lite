@@ -114,7 +114,12 @@ describe('managing, through the real services', () => {
       text: 'spring',
       limit: 10,
     })
-    expect(listed).toEqual({ outcome: 'succeeded', body: { drbs: [made.body.drb] } })
+    expect(listed).toEqual({
+      outcome: 'succeeded',
+      body: { drbs: [made.body.drb], more: false },
+    })
+    const first = await w.call('list', { tenant: TENANT, state: 'open', text: '', limit: 1 })
+    expect([first.body.drbs.length, first.body.more]).toEqual([1, false])
     const shown = await w.call('show', { tenant: TENANT, drb: made.body.drb.id })
     expect([shown.outcome, shown.body.standing, shown.body.aggregate]).toEqual([
       'succeeded',
@@ -198,6 +203,12 @@ describe('managing, through the real services', () => {
     ])
     const stale = await w.call('adjust', { tenant: TENANT, drb, expected: 1, change: {} })
     expect([stale.outcome, stale.body.code]).toEqual(['invalid', 'stale-revision'])
+    const one = await w.call('history', { tenant: TENANT, drb, after: 0, limit: 1 })
+    expect([one.body.entries.map((each: any) => each.seq), one.body.more]).toEqual([[1], true])
+    const rest = await w.call('history', { tenant: TENANT, drb, after: 1, limit: 1 })
+    expect([rest.body.entries.map((each: any) => each.seq), rest.body.more]).toEqual([[2], false])
+    const shown = await w.call('show', { tenant: TENANT, drb })
+    expect(shown.body.recorded).toBe(2)
   })
 
   it('derives a new one from it and reads the record after a sequence number', async () => {
@@ -221,7 +232,7 @@ describe('managing, through the real services', () => {
     ]).toEqual(['succeeded', { drb, revision: 1 }, [dir('/drafts')]])
     expect(await w.call('history', { tenant: TENANT, drb, after: 1, limit: 10 })).toEqual({
       outcome: 'succeeded',
-      body: { entries: [] },
+      body: { entries: [], more: false },
     })
   })
 })
@@ -282,7 +293,11 @@ describe('a DRB the idle check put to sleep, read by a person', () => {
     ]).toEqual([
       ['created', 'slept', 'woke'],
       wakes,
-      { entries: [{ seq: 3, at: at(4), by: person, what: { kind: 'woke', revision: 1 } }], wakes },
+      {
+        entries: [{ seq: 3, at: at(4), by: person, what: { kind: 'woke', revision: 1 } }],
+        wakes,
+        more: false,
+      },
       undefined,
     ])
   })

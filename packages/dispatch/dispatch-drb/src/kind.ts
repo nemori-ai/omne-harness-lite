@@ -116,7 +116,8 @@ function operationsOf({ name }: Extract<Look, { state: 'found' }>): OperationSpe
     },
     {
       name: 'show',
-      summary: 'Read one dispatch: its state, its report, and where the report went.',
+      summary:
+        'Read one dispatch: its state, its report (truncated tells when it was cut), and where the report went.',
       parameters: ofDispatch,
       target: { tool: 'Agents', command: 'show' },
       bind: passThrough,

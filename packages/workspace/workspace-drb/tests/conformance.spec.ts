@@ -24,6 +24,11 @@ async function subject(): Promise<KindSubject> {
     found: member({ instance: INSTANCE }),
     absent: member({ instance: INSTANCE }, 'ws-9'),
     queryOnly: member({ instance: INSTANCE }),
+    partial: {
+      find: ['next_offset', 'truncated'],
+      list: ['next_offset'],
+      read: ['next_offset_bytes', 'eof'],
+    },
   }
 }
 

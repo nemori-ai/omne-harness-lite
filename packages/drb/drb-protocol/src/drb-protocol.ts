@@ -235,6 +235,7 @@ const view = object({
     rule: portRead(array(object({ ref: { rule: text }, idleSince: { rule: nullable(instant) } }))),
   },
   subscribers: { rule: portRead(array(text)) },
+  recorded: { rule: count, optional: true, since: 3 },
   recent: { rule: array(entry) },
   handoffs: { rule: array(entry), optional: true, since: 2 },
   notes: { rule: array(remark), optional: true, since: 2 },
@@ -315,7 +316,15 @@ export const drbProtocol = defineProtocol({
           limit: { rule: pageLimit },
         }),
       ),
-      outcomes: { succeeded: ruleCodec(object({ drbs: { rule: array(drb) } })), invalid: refusal },
+      outcomes: {
+        succeeded: ruleCodec(
+          object({
+            drbs: { rule: array(drb) },
+            more: { rule: boolean, optional: true, since: 3 },
+          }),
+        ),
+        invalid: refusal,
+      },
     },
     show: {
       ...read,
@@ -342,6 +351,7 @@ export const drbProtocol = defineProtocol({
             entries: { rule: array(entry) },
             notes: { rule: array(remark), optional: true, since: 2 },
             wakes: { rule: array(waking), optional: true, since: 3 },
+            more: { rule: boolean, optional: true, since: 3 },
           }),
         ),
         ...refusals,

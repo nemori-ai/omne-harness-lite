@@ -14,6 +14,7 @@ import type {
   PortRead,
   RecordRead,
 } from '@omne-harness/drb-contract'
+import { pageOf } from '@omne-harness/drb-contract'
 import type { DrbCallSource } from './port.ts'
 import type { ArgumentsOf, DrbCommandName } from './protocol.ts'
 import { completed, reading, refusedText, unavailable, writing, type Answer } from './results.ts'
@@ -106,6 +107,7 @@ function viewOf(view: DrbView) {
     aggregate: view.aggregate,
     users: shownRead(view.users),
     subscribers: shownRead(view.subscribers),
+    recorded: view.recorded,
     recent: view.recent.map(shownEntry),
     handoffs: view.handoffs.map(shownEntry),
     pending: view.pending,
@@ -136,15 +138,15 @@ const doOperation: Handler<'do'> = async (ready, params) => {
 }
 
 const find: Handler<'find'> = (ready, params) => {
-  const query = {
-    state: params.state ?? 'open',
-    text: params.text ?? '',
-    limit: params.limit ?? 20,
-  }
+  const limit = params.limit ?? 20
+  const query = { state: params.state ?? 'open', text: params.text ?? '', limit: limit + 1 }
   return reading(
     'find',
     () => ready.services.manage.list(ready.asker, query),
-    drbs => ({ drbs: drbs.map(drb => ({ ...headOf(drb), state: drb.life.state })) }),
+    found => {
+      const { items, more } = pageOf(found, limit)
+      return { drbs: items.map(drb => ({ ...headOf(drb), state: drb.life.state })), more }
+    },
   )
 }
 
@@ -283,14 +285,14 @@ const history: Handler<'history'> = async (ready, params) => {
   const drb = await acting(ready, 'history', params.drb)
   if (isAnswer(drb)) return drb
   const after = params.after ?? 0
+  const limit = params.limit ?? 50
   return reading(
     'history',
-    () => ready.services.manage.history(ready.asker, drb, after, params.limit ?? 50, params.kinds),
-    records => ({
-      drb,
-      records: records.map(shownEntry),
-      after: records.at(-1)?.seq ?? after,
-    }),
+    () => ready.services.manage.history(ready.asker, drb, after, limit + 1, params.kinds),
+    read => {
+      const { items, more } = pageOf(read, limit)
+      return { drb, records: items.map(shownEntry), after: items.at(-1)?.seq ?? after, more }
+    },
   )
 }
 

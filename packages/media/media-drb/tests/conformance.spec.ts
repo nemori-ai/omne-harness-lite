@@ -18,6 +18,7 @@ async function subject(): Promise<KindSubject> {
     found: object(),
     absent: object(REFERENCE.replace('k1', 'k9')),
     queryOnly: object(),
+    partial: {},
   }
 }
 

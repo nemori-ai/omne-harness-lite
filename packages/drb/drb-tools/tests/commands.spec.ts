@@ -167,11 +167,12 @@ describe('find', () => {
             state: 'open',
           },
         ],
+        more: false,
       },
     })
     expect(await a.ok('find', { state: 'released' })).toEqual({
       head: 'done DRB find',
-      value: { drbs: [] },
+      value: { drbs: [], more: false },
     })
   })
 

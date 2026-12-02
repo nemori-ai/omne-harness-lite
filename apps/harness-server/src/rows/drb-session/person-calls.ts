@@ -21,7 +21,7 @@ import { toolLimitsOf } from '../../entry/tool-limits.ts'
 import type { ToolRelease } from '../../entry/tool-release.ts'
 import { classify } from '../authorization/principals.ts'
 import { HELD_TOOL_SETTINGS } from '../tool-host/held-tools.ts'
-import { settledOutcomeOf, type ChildReads } from '../tool-bindings/drb-calling.ts'
+import { resultTextOf, settledOutcomeOf, type ChildReads } from '../tool-bindings/drb-calling.ts'
 import {
   accountTextOf,
   PERSON_CALL_CONSUMER,
@@ -140,10 +140,11 @@ export async function endOf(
   const { state } = found.ok
   if (state.phase !== 'settled') return null
   if (state.terminal.kind === 'completed') {
-    const page = await runtime.queries
-      .readResult({ ...at, reference, result: state.result, after: null })
-      .catch(() => null)
-    return settledOutcomeOf(call, found, page)
+    const { result } = state
+    const read = await resultTextOf(after =>
+      runtime.queries.readResult({ ...at, reference, result, after }),
+    )
+    return settledOutcomeOf(call, found, read)
   }
   if (state.effect.kind === 'unknown') return { kind: 'unknown', call } as const
   const failed = state.terminal.kind

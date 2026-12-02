@@ -115,9 +115,8 @@ async function callOnce(
   }
   await note({ kind: 'no-call', of, reason: called.reason })
   if (called.kind === 'unavailable') return unavailable(called.reason)
-  return refused(
-    refusal('refused-by-tool', called.reason, 'the gate of the tool itself decides this'),
-  )
+  const next = called.next ?? 'the gate of the tool itself decides this'
+  return refused(refusal('refused-by-tool', called.reason, next))
 }
 
 /** Does one operation of a member through a DRB: it is recorded first, then the target tool is called once in the caller's name. */

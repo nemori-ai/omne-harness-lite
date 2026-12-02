@@ -2,7 +2,7 @@ import {
   admit,
   decideAdjust,
   decideRequest,
-  MEMBER_LIMIT,
+  definitionProblem,
   refusal,
   standingOf,
   DRB_KIND,
@@ -12,6 +12,7 @@ import {
   type Drb,
   type DrbId,
   type Instant,
+  type LimitRefusal,
   type MemberId,
   type Refusal,
   type ResourceRef,
@@ -36,7 +37,7 @@ export type CreateCommand = Readonly<{
   request: string
   intent: string
 }>
-export type CreateRefusal = Refusal<'request-conflict' | 'too-many-members' | 'not-found'>
+export type CreateRefusal = Refusal<'request-conflict' | 'not-found'> | LimitRefusal
 export type CreateResult =
   | Readonly<{ kind: 'created' | 'recalled'; drb: Drb }>
   | Readonly<{ kind: 'refused'; refusal: CreateRefusal }>
@@ -67,14 +68,8 @@ export function createDrb(txn: DrbTxn, command: CreateCommand): CreateResult {
       ? refuse(refusal('not-found', 'the DRB this request made is gone', 'use a new request key'))
       : { kind: 'recalled', drb: made }
   }
-  if (command.members.length > MEMBER_LIMIT)
-    return refuse(
-      refusal(
-        'too-many-members',
-        `a DRB holds at most ${String(MEMBER_LIMIT)} members`,
-        'put some into a DRB of their own',
-      ),
-    )
+  const unfit = definitionProblem(command)
+  if (unfit !== null) return refuse(unfit)
   if (derivedFrom !== null) {
     const admission = admit('derive', standingOf(txn.drb(derivedFrom.drb) ?? undefined))
     if (admission.kind === 'refused') return refuse(admission.refusal as CreateRefusal)

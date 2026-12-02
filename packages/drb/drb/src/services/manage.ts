@@ -36,11 +36,11 @@ import type { Asking } from '../asking.ts'
 import { done, refused, unavailable, uncommitted, unread } from '../outcome.ts'
 import { liveOf, NO_PORT, type DrbDependencies } from './context.ts'
 import { pruneAround } from './reach.ts'
+import { recordsOf } from './records.ts'
 import { settlingOf } from './subscriptions.ts'
 
 const RECENT = 20
 const HANDOFFS = 5
-const ALL = 10_000
 
 /** Each entry as it is read: a handoff with where its input is now, asked of the session side this time. */
 async function readOf(
@@ -127,7 +127,7 @@ async function viewOf(deps: DrbDependencies, asker: Asker, drb: Drb): Promise<Ou
   const live = await liveOf(deps, asker)
   if (live.kind !== 'done') return live
   const [records, pending] = await Promise.all([
-    deps.store.records(asker.tenant, drb.id, 0, ALL),
+    recordsOf(deps.store, asker.tenant, drb.id),
     deps.store.pendingOf(asker.tenant, drb.id),
   ])
   if (records.kind === 'unavailable') return unread(records)
@@ -162,6 +162,7 @@ async function viewOf(deps: DrbDependencies, asker: Asker, drb: Drb): Promise<Ou
           ),
     users,
     subscribers,
+    recorded: records.value.length,
     recent: readIn(recent),
     handoffs: readIn(handed),
     pending: pending.value,
@@ -324,13 +325,14 @@ export function createManage(deps: DrbDependencies) {
       if (read.kind === 'unavailable') return unread(read)
       if (admit('view', standingOf(read.value ?? undefined)).kind === 'refused')
         return refused(NOT_FOUND)
-      const all = kinds !== undefined
-      const records = await store.records(asker.tenant, id, after, all ? ALL : limit)
+      const asked = (read: readonly RecordEntry[]) =>
+        kinds === undefined ? read : read.filter(({ what }) => kinds.includes(what.kind))
+      const records =
+        kinds === undefined
+          ? await store.records(asker.tenant, id, after, limit)
+          : await recordsOf(store, asker.tenant, id, after, read => asked(read).length >= limit)
       if (records.kind === 'unavailable') return unread(records)
-      const asked = all
-        ? records.value.filter(({ what }) => kinds.includes(what.kind)).slice(0, limit)
-        : records.value
-      return done(await readOf(deps, asker, asked))
+      return done(await readOf(deps, asker, asked(records.value).slice(0, limit)))
     },
   }
 }

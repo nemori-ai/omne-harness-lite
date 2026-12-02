@@ -1,5 +1,6 @@
 import type { AccessContribution } from '@omne-harness/access-cordis-contract'
 import type { Actor, Asker, DrbId, MemberId, Outcome, Refusal } from '@omne-harness/drb-contract'
+import { pageOf } from '@omne-harness/drb-contract'
 import type { DrbProtocol, DrbRefusalBody } from '@omne-harness/drb-protocol'
 import type { TenantId as LegalTenantId } from '@omne-harness/legal-identity'
 import { createChangeObservation } from './observe-changes.ts'
@@ -113,8 +114,11 @@ function manageHandlers(input: DrbContributionInput) {
     if (ready.outcome !== null) return ready
     const { state, text, limit } = body
     const listed = await reading(
-      () => ready.faces.manage.list(ready.asker, { state, text, limit }),
-      drbs => succeeded({ drbs: drbs.map(drbOf) }),
+      () => ready.faces.manage.list(ready.asker, { state, text, limit: limit + 1 }),
+      found => {
+        const { items, more } = pageOf(found, limit)
+        return succeeded({ drbs: items.map(drbOf), more })
+      },
     )
     return listed.outcome === 'not-found' ? { outcome: 'invalid', body: listed.body } : listed
   }
@@ -135,10 +139,13 @@ function manageHandlers(input: DrbContributionInput) {
           ready.asker,
           id(body.drb),
           body.after,
-          body.limit,
+          body.limit + 1,
           body.kinds?.includes('woke') ? [...body.kinds, 'checked'] : body.kinds,
         ),
-      read => succeeded(recordOf(read)),
+      read => {
+        const { items, more } = pageOf(read, body.limit)
+        return succeeded({ ...recordOf(items), more })
+      },
     )
   }
   const create: Handlers['create'] = async (call, body) => {

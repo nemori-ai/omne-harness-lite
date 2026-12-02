@@ -616,6 +616,15 @@ describe('doing through a DRB: the answers', () => {
         next: 'the gate of the tool itself decides this',
       },
     })
+    w.ports.answerCalls(() => ({
+      kind: 'refused',
+      reason: 'no programs',
+      next: 'call it yourself',
+    }))
+    expect(await w.run('drafts.send', 'k2')).toEqual({
+      kind: 'refused',
+      refusal: { code: 'refused-by-tool', reason: 'no programs', next: 'call it yourself' },
+    })
     expect(await w.run('drafts.send', 'k1')).toEqual({
       kind: 'refused',
       refusal: {

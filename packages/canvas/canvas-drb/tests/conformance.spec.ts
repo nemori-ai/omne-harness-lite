@@ -22,6 +22,7 @@ async function subject(): Promise<KindSubject> {
     found: pile('p1'),
     absent: pile('p9'),
     observable: pile('p1'),
+    partial: {},
   }
 }
 

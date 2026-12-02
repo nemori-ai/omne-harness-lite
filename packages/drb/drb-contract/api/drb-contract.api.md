@@ -27,6 +27,7 @@
 - `Contribution` · `resource.d.ts`
 - `CreateInput` · `services.d.ts`
 - `Created` · `services.d.ts`
+- `DEFINITION_LIMITS` · `values.d.ts`
 - `DRB_KIND` · `values.d.ts`
 - `DRB_KIND_VIEW` · `resource.d.ts`
 - `DRB_RESOURCES_POINT` · `resource.d.ts`
@@ -34,6 +35,7 @@
 - `DeriveInput` · `services.d.ts`
 - `Derived` · `derive.d.ts`
 - `Deriving` · `subscriptions.d.ts`
+- `Described` · `limits.d.ts`
 - `DirectoryRoot` · `resource.d.ts`
 - `DoInput` · `services.d.ts`
 - `Done` · `services.d.ts`
@@ -69,8 +71,9 @@
 - `Leaf` · `derive.d.ts`
 - `Level` · `subscriptions.d.ts`
 - `Life` · `values.d.ts`
+- `LimitRefusal` · `limits.d.ts`
 - `ListQuery` · `services.d.ts`
-- `MEMBER_LIMIT` · `adjust.d.ts`
+- `MEMBER_LIMIT` · `values.d.ts`
 - `Member` · `values.d.ts`
 - `MemberAvailability` · `aggregate.d.ts`
 - `MemberCheck` · `values.d.ts`
@@ -131,6 +134,7 @@
 - `decideClose` · `release.d.ts`
 - `decideIdle` · `idle.d.ts`
 - `decideRequest` · `record.d.ts`
+- `definitionProblem` · `limits.d.ts`
 - `definitionSchema` · `values.d.ts`
 - `deriveSelection` · `derive.d.ts`
 - `deriveSubscriptions` · `subscriptions.d.ts`
@@ -149,6 +153,7 @@
 - `memberIdSchema` · `values.d.ts`
 - `memberSchema` · `values.d.ts`
 - `outersOf` · `adjust.d.ts`
+- `pageOf` · `limits.d.ts`
 - `pathBetween` · `adjust.d.ts`
 - `pathKey` · `subscriptions.d.ts`
 - `reach` · `derive.d.ts`
@@ -178,6 +183,7 @@
 ## 声明文件 `adjust.d.ts`
 
 ```ts
+import { type LimitRefusal } from './limits.ts';
 import { type Drb, type DrbId, type MemberId, type Refusal, type ResourceRef, type Role, type SleepPolicy } from './values.ts';
 export type Tenant = ReadonlyMap<DrbId, Drb>;
 export type Change = Readonly<{
@@ -200,7 +206,7 @@ export type Change = Readonly<{
         role: Role;
     }>[];
 }>;
-export type AdjustRefusal = Refusal<'not-found' | 'released' | 'stale-revision' | 'unknown-member' | 'cycle' | 'too-many-members'>;
+export type AdjustRefusal = Refusal<'not-found' | 'released' | 'stale-revision' | 'unknown-member' | 'cycle'> | LimitRefusal;
 export type AdjustResult = Readonly<{
     kind: 'adjusted';
     drb: Drb;
@@ -212,7 +218,6 @@ export type AdjustResult = Readonly<{
     current?: number;
     through?: readonly DrbId[];
 }>;
-export declare const MEMBER_LIMIT = 64;
 export declare function pathBetween(tenant: Tenant, from: DrbId, to: DrbId): readonly DrbId[] | null;
 export declare function decideAdjust(tenant: Tenant, id: DrbId, expected: number, change: Change, now: Drb['updatedAt']): AdjustResult;
 export declare function holdersOf(tenant: Tenant, inner: DrbId): readonly DrbId[];
@@ -305,6 +310,7 @@ export * from './bind.ts';
 export * from './derive.ts';
 export * from './idle.ts';
 export * from './lifecycle.ts';
+export * from './limits.ts';
 export type * from './ports.ts';
 export * from './record.ts';
 export * from './release.ts';
@@ -331,6 +337,28 @@ export type Admission = Readonly<{
 }>;
 export declare function standingOf(drb: Drb | undefined): Standing;
 export declare function admit(operation: Operation, standing: Standing): Admission;
+```
+
+## 声明文件 `limits.d.ts`
+
+```ts
+import { type Refusal, type ResourceRef, type Role, type SleepPolicy } from './values.ts';
+export type Described = Readonly<{
+    title: string;
+    purpose: string;
+    scope: string;
+    members: readonly Readonly<{
+        ref: ResourceRef;
+        role: Role;
+    }>[];
+    sleep: SleepPolicy;
+}>;
+export type LimitRefusal = Refusal<'too-many-members' | 'too-long' | 'empty' | 'out-of-range'>;
+export declare function definitionProblem(described: Described): LimitRefusal | null;
+export declare function pageOf<T>(read: readonly T[], limit: number): Readonly<{
+    items: readonly T[];
+    more: boolean;
+}>;
 ```
 
 ## 声明文件 `ports.d.ts`
@@ -392,6 +420,7 @@ export type CallOutcome = Readonly<{
 }> | Readonly<{
     kind: 'refused';
     reason: string;
+    next?: string;
 }> | Readonly<{
     kind: 'unavailable';
     reason: string;
@@ -754,6 +783,7 @@ export type DrbView = Readonly<{
     aggregate: Aggregate | null;
     users: PortRead<readonly Consumer[]>;
     subscribers: PortRead<readonly string[]>;
+    recorded: number;
     recent: readonly RecordRead[];
     handoffs: readonly RecordRead[];
     pending: readonly PendingSettle[];
@@ -1009,6 +1039,7 @@ export type KindSubject = Readonly<{
     stranger?: Asker;
     observable?: ResourceRef;
     queryOnly?: ResourceRef;
+    partial: Readonly<Record<string, readonly string[]>>;
 }>;
 export type KindCase = Readonly<{
     name: string;
@@ -1037,6 +1068,17 @@ export declare const DRB_KIND = "drb";
 export type Json = string | number | boolean | null | readonly Json[] | {
     readonly [key: string]: Json;
 };
+export declare const MEMBER_LIMIT = 64;
+export declare const DEFINITION_LIMITS: Readonly<{
+    title: 120;
+    purpose: 600;
+    scope: 600;
+    roleName: 80;
+    rolePurpose: 400;
+    identity: 500;
+    neverReason: 200;
+    idleMinutes: 525600;
+}>;
 export declare const resourceRefSchema: z.ZodReadonly<z.ZodObject<{
     kind: z.ZodString;
     identity: z.ZodString;

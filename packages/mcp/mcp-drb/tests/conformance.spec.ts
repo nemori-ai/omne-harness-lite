@@ -42,6 +42,7 @@ async function subject(): Promise<KindSubject> {
     found: { kind: 'mcp.endpoint', identity: 'mail', scope: { thread: 't-42' } },
     absent: { kind: 'mcp.endpoint', identity: 'gone' },
     observable: { kind: 'mcp.endpoint', identity: 'mail', scope: { thread: 't-42' } },
+    partial: {},
   }
 }
 

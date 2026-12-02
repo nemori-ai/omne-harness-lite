@@ -2,9 +2,8 @@ import { z } from 'zod'
 import { readJsonText, writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import {
   drbIdSchema,
+  kindNameSchema,
   memberIdSchema,
-  resourceRefSchema,
-  roleSchema,
   sleepPolicySchema,
   type RecordKind,
 } from '@omne-harness/drb-contract'
@@ -93,11 +92,18 @@ const RECORD_KINDS = [
 ] as const satisfies readonly RecordKind[]
 const request = z.string().min(1).max(200)
 const memberPath = z.string().min(1).max(400)
-const title = z.string().min(1).max(120)
-const purpose = z.string().max(600)
-const scope = z.string().max(600)
+// How much a definition holds is judged in one place, the domain: its refusal tells the limit, what was given and what to do next.
+const title = z.string()
+const purpose = z.string()
+const scope = z.string()
+const resourceRefSchema = z.strictObject({
+  kind: kindNameSchema,
+  identity: z.string(),
+  scope: z.json().optional(),
+})
+const roleSchema = z.strictObject({ name: z.string(), purpose: z.string() })
 const newMember = z.strictObject({ ref: resourceRefSchema, role: roleSchema })
-const members = z.array(newMember).max(64)
+const members = z.array(newMember)
 
 const shapes = {
   show: z.strictObject({ drb: drb.optional() }),
@@ -131,10 +137,7 @@ const shapes = {
     scope: scope.optional(),
     sleep,
     remove: z.array(memberIdSchema).max(64).optional(),
-    add: z
-      .array(newMember.extend({ at: z.int().min(0).optional() }))
-      .max(64)
-      .optional(),
+    add: z.array(newMember.extend({ at: z.int().min(0).optional() })).optional(),
     move: z
       .array(z.strictObject({ member: memberIdSchema, to: z.int().min(0) }))
       .max(64)
@@ -196,9 +199,9 @@ export type DrbArguments = {
 export type ArgumentsOf<K extends DrbCommandName> = Extract<DrbArguments, { command: K }>
 
 export const drbSummaries: Readonly<Record<DrbCommandName, string>> = {
-  show: 'A DRB: purpose, members and whether each is usable, their operations and changes, who uses it, who subscribed, recent records, and the latest handoffs each with its fate (waiting, working, ended, settled, not-taken). Without drb: the one this session uses.',
-  do: 'Do one operation of a member, written <member>.<operation> (nested: <member>/<member>.<operation>), through the target tool and its own gate. The tool result comes back as it is.',
-  find: 'Find the DRBs of this tenant by text and state.',
+  show: 'A DRB: purpose, members and whether each is usable, their operations and changes, who uses it, who subscribed, the latest records (recorded counts them all) and the latest handoffs each with its fate (waiting, working, ended, settled, not-taken). Without drb: the one this session uses.',
+  do: 'Do one operation of a member, written <member>.<operation> (nested: <member>/<member>.<operation>), through the target tool and its own gate; result holds what the target answered.',
+  find: 'Find the DRBs of this tenant by text and state; more: true tells that others match too.',
   create: 'Make a DRB for one piece of work. With use, this session uses it at once.',
   use: 'This session uses this DRB from now on.',
   leave: 'This session stops using its DRB; its subscriptions end. The DRB stays as it is.',
@@ -211,7 +214,7 @@ export const drbSummaries: Readonly<Record<DrbCommandName, string>> = {
     'Hand work over to the named session; refused when that session cannot take it, never given to another.',
   note: 'Leave a remark on the DRB, or on one member (member: named as in do, without an operation), for those who follow it. It asks nobody to act: to have a session act on it, handoff.',
   history:
-    'What was done with a DRB: changes, operations with the calls they led to, handoffs with where each went. kinds reads only those kinds, e.g. ["handoff"].',
+    'What was done with a DRB: changes, operations with the calls they led to, handoffs with where each went. kinds reads only those kinds, e.g. ["handoff"]; more: true tells that entries are left, after reads on.',
   impact: 'What releasing or deleting a DRB touches now, with the basis to confirm.',
   release:
     'End the DRB: nothing can be done through it any more and its subscribers are told. The person is asked; refused when the impact changed since the basis.',

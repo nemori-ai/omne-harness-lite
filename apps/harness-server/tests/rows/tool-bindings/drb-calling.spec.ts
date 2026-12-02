@@ -12,6 +12,7 @@ import { attachProgramTools } from '@omne-harness/tool-contract/provider'
 import {
   callOutcomeOf,
   drbCallingOf,
+  resultTextOf,
   settledOutcomeOf,
   type ChildReads,
 } from '../../../src/rows/tool-bindings/drb-calling.ts'
@@ -57,6 +58,19 @@ describe('what one answer of a program call is to DRB', () => {
     ['unknown', 'unknown', { kind: 'unknown', call: REF }],
   ] as const)('%s with effect %s', (kind, effect, expected) => {
     expect(callOutcomeOf(failure(kind, effect), REF)).toEqual(expected)
+  })
+
+  it('a target that takes no program call is refused with how to reach it: by calling the tool itself', () => {
+    const target = { tool: 'Canvas', command: 'look' }
+    expect(callOutcomeOf(failure('unsupported', 'none'), null, target)).toEqual({
+      kind: 'refused',
+      reason: 'unsupported none',
+      next: 'DRB reaches a member by a program call, which this target does not take: call Canvas look yourself with the same input',
+    })
+    expect(callOutcomeOf(failure('denied', 'none'), null, target)).toEqual({
+      kind: 'refused',
+      reason: 'denied none',
+    })
   })
 })
 
@@ -133,8 +147,8 @@ const settled = (terminal: object, effect = 'unknown') =>
       state: { phase: 'settled', result: 'v1', terminal, effect: { kind: effect } },
     },
   }) as never
-const said = (text: string) =>
-  ({ ok: { value: { content: [{ kind: 'text', text }], data: { kind: 'none' } } } }) as never
+const said = (text: string, next: string | null = null) =>
+  ({ ok: { value: { content: [{ kind: 'text', text }], data: { kind: 'none' } }, next } }) as never
 const NO_VALUE = failure('failed', 'unknown')
 
 describe('what the call itself ended with, when the program could not tell', () => {
@@ -164,7 +178,7 @@ describe('what the call itself ended with, when the program could not tell', () 
     ])
   })
 
-  it('says the call completed when its text cannot be read, and stays unknown while it is not known how it ended', () => {
+  it('says the call completed when its text cannot be read, and stays unknown while it is not known how it ended', async () => {
     expect(settledOutcomeOf(REF, settled({ kind: 'completed' }, 'not-occurred'), null)).toEqual({
       kind: 'called',
       call: REF,
@@ -177,7 +191,13 @@ describe('what the call itself ended with, when the program could not tell', () 
     const unreadable = {
       failure: { kind: 'not-found', target: 'result', reason: 'released' },
     } as never
-    expect(settledOutcomeOf(REF, settled({ kind: 'completed' }), unreadable)).toMatchObject({
+    expect(
+      settledOutcomeOf(
+        REF,
+        settled({ kind: 'completed' }),
+        await resultTextOf(async () => unreadable),
+      ),
+    ).toMatchObject({
       result: { completed: true, effect: 'unknown' },
     })
     const running = { ok: { kind: 'found', state: { phase: 'running' } } } as never
@@ -185,6 +205,44 @@ describe('what the call itself ended with, when the program could not tell', () 
     const interrupted = settled({ kind: 'interrupted', cause: { kind: 'control' } })
     expect(settledOutcomeOf(REF, interrupted, null)).toBeNull()
     expect(settledOutcomeOf(REF, { failure: { kind: 'denied' } } as never, null)).toBeNull()
+  })
+
+  it('reads a result of several pages to its end, and marks one whose later page cannot be read', async () => {
+    const pages = new Map<string | null, unknown>([
+      [null, said('one', 'p2')],
+      ['p2', said('two', 'p3')],
+      ['p3', said('three')],
+    ])
+    const asked: (string | null)[] = []
+    const read = async (after: string | null) => {
+      asked.push(after)
+      return pages.get(after) as never
+    }
+    const whole = await resultTextOf(read)
+    expect([whole, asked]).toEqual([
+      { texts: ['one', 'two', 'three'], whole: true },
+      [null, 'p2', 'p3'],
+    ])
+    expect(settledOutcomeOf(REF, settled({ kind: 'completed' }), whole)).toEqual({
+      kind: 'called',
+      call: REF,
+      result: { text: 'one\ntwo\nthree' },
+    })
+    pages.set('p2', { failure: { kind: 'unavailable' } })
+    const cut = await resultTextOf(read)
+    expect(cut).toEqual({ texts: ['one'], whole: false })
+    expect(settledOutcomeOf(REF, settled({ kind: 'completed' }), cut)).toEqual({
+      kind: 'called',
+      call: REF,
+      result: { text: 'one', truncated: true },
+    })
+    pages.set(null, { failure: { kind: 'unavailable' } })
+    expect(await resultTextOf(read)).toBeNull()
+    expect(
+      await resultTextOf(async () => {
+        throw new Error('away')
+      }),
+    ).toBeNull()
   })
 
   it('stays unknown when the child cannot be read', async () => {

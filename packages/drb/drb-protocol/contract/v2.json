@@ -2,7 +2,7 @@
   "digests": {
     "1": "sha256:01d4d8b8fa5c1392d61a314ed025bc6de04c1b45ca4fadff01a5f94e92bbaf60",
     "2": "sha256:8b2c95878c6d82cf8a9017d67db0bbf7039735b374168dfff0a305014fe9c550",
-    "3": "sha256:e17f2dbe87dd27e95c84d4903814dbecdfe33a64b557a07a81c57dad504703bf"
+    "3": "sha256:a7f586c836e3686d79f0cb807a8d892c6530d4fef1ea6505f5ccb01704ef0e36"
   },
   "major": 2,
   "name": "drbs",
@@ -5741,6 +5741,13 @@
                   "kind": "array"
                 }
               },
+              "more": {
+                "optional": true,
+                "rule": {
+                  "kind": "boolean"
+                },
+                "since": 3
+              },
               "notes": {
                 "optional": true,
                 "rule": {
@@ -6681,6 +6688,13 @@
                   },
                   "kind": "array"
                 }
+              },
+              "more": {
+                "optional": true,
+                "rule": {
+                  "kind": "boolean"
+                },
+                "since": 3
               }
             },
             "kind": "object"
@@ -9226,6 +9240,13 @@
                   },
                   "kind": "array"
                 }
+              },
+              "recorded": {
+                "optional": true,
+                "rule": {
+                  "kind": "count"
+                },
+                "since": 3
               },
               "standing": {
                 "rule": {

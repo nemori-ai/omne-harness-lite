@@ -125,6 +125,7 @@ export type DrbView = Readonly<{
   aggregate: Aggregate | null
   users: PortRead<readonly Consumer[]>
   subscribers: PortRead<readonly string[]>
+  recorded: number
   recent: readonly RecordRead[]
   handoffs: readonly RecordRead[]
   pending: readonly PendingSettle[]

@@ -35,6 +35,9 @@ const absent = (name: string) => `no resource kind "${name}" is there now`
 const failed = (name: string, error: unknown) =>
   `the resource kind "${name}" did not answer: ${error instanceof Error ? error.message : 'it threw'}`
 
+const slow = (name: string, ms: number) =>
+  `the resource kind "${name}" did not answer within ${String(ms / 1000)} s, the time one answer may take; only this member is affected, ask again`
+
 /** One answer of a kind within a time limit: a throw or a timeout is the fallback for this member only. */
 async function within<T>(
   ms: number,
@@ -44,7 +47,7 @@ async function within<T>(
 ) {
   let timer: ReturnType<typeof setTimeout> | undefined
   const late = new Promise<T>(resolve => {
-    timer = setTimeout(() => resolve(fallback(failed(name, new Error('it timed out')))), ms)
+    timer = setTimeout(() => resolve(fallback(slow(name, ms))), ms)
   })
   try {
     return await Promise.race([

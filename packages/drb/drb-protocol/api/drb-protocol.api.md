@@ -2833,6 +2833,13 @@ declare const view: {
                 ];
             };
         };
+        readonly recorded: {
+            readonly rule: {
+                readonly kind: 'count';
+            };
+            readonly optional: true;
+            readonly since: 3;
+        };
         readonly recent: {
             rule: {
                 readonly kind: 'array';
@@ -4128,6 +4135,7 @@ export declare const drbProtocol: {
                         readonly minted: number;
                         readonly updatedAt: import("@omne-harness/utc-instant").Instant;
                     }[];
+                    readonly more?: boolean;
                 }>;
                 readonly invalid: import("@omne-harness/public-contract").Codec<{
                     readonly code: string;
@@ -4479,6 +4487,7 @@ export declare const drbProtocol: {
                             readonly kind: "unsettled-at-release";
                         };
                     }[];
+                    readonly recorded?: number;
                     readonly standing: "awake" | "released" | "sleeping";
                     readonly subscribers: {
                         readonly kind: "read";
@@ -4618,6 +4627,7 @@ export declare const drbProtocol: {
                             readonly kind: "unsettled-at-release";
                         };
                     }[];
+                    readonly more?: boolean;
                     readonly notes?: readonly {
                         readonly at: import("@omne-harness/utc-instant").Instant;
                         readonly by: {

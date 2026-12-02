@@ -25,6 +25,7 @@ async function subject(): Promise<KindSubject> {
     found: { kind: 'dispatch.agent', identity: 'designer' },
     absent: { kind: 'dispatch.agent', identity: 'nobody' },
     observable: { kind: 'dispatch.agent', identity: 'designer' },
+    partial: { show: ['truncated'] },
   }
 }
 

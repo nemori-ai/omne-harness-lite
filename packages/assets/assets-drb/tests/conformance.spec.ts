@@ -18,6 +18,7 @@ async function subject(): Promise<KindSubject> {
     found: asset('object'),
     absent: asset('object', 'skill:gone'),
     queryOnly: asset('object'),
+    partial: {},
   }
 }
 
