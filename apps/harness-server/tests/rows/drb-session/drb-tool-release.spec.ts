@@ -1,6 +1,14 @@
 // @module-tag slow
 // Starts the release tree; the agent makes, shows, leaves and releases a DRB with the DRB tool.
-import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
 import { request } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -12,6 +20,8 @@ import { drbKey, putResourceKind } from '@omne-harness/drb-cordis-contract/cordi
 import { drbTenantOf } from '../../../src/rows/drb-session/targets.ts'
 import { savedLoginProof, savedTenant } from '../../r9/support.ts'
 import { answerCard, pendingCard } from '../authorization/release-flow-support.ts'
+import { faceOf } from '../../governance/tenant-settings-support.ts'
+import { loginAccess } from '../../model/public-stream-support.ts'
 import {
   historyOf,
   onReleaseTree,
@@ -196,7 +206,11 @@ describe('an agent works with a DRB through the DRB tool', () => {
 })
 
 /** A session of the coding definition that made and selected a DRB of one directory, and its steps. */
-async function inOwnDrb(tree: ReleaseTree, directory: string) {
+async function inOwnDrb(
+  tree: ReleaseTree,
+  directory: string,
+  ref: Record<string, unknown> = { kind: KIND, identity: directory },
+) {
   putResourceKind(tree.scope, KIND, directoryKind)
   const created = await ok(tree, ['create-session', '--definition', 'coding'])
   const session = String(created.body['session'])
@@ -218,9 +232,7 @@ async function inOwnDrb(tree: ReleaseTree, directory: string) {
       title: 'drafts',
       purpose: 'drafts of a poster',
       scope: '',
-      members: [
-        { ref: { kind: KIND, identity: directory }, role: { name: 'drafts', purpose: 'drafts' } },
-      ],
+      members: [{ ref, role: { name: 'drafts', purpose: 'drafts' } }],
       request: 'make-drafts',
       use: true,
     }),
@@ -498,6 +510,157 @@ describe('S-DRB06: a person does an operation of a member on the panel', () => {
           all => all.length >= 1,
         )
         expect(heard).toEqual([['drb.operation', 'drafts：人在「drafts」做了 write']])
+      })
+      expect(exitCode).toBe(0)
+    },
+  )
+})
+
+/** The last tool result of a step, from its JSON on: what show answers. */
+const jsonOf = (entries: Awaited<ReturnType<typeof historyOf>>) => {
+  const text = toolResults(entries).at(-1) ?? ''
+  return JSON.parse(text.slice(text.indexOf('{'))) as Record<string, unknown>
+}
+
+describe('S-DRB06: a member whose changes can only be queried', () => {
+  it(
+    'shows that a workspace member can only be queried and how, and a subscription to the DRB itself is made as ever',
+    { tags: ['slow'], timeout: 300_000 },
+    async () => {
+      const blog = realpathSync(mkdtempSync(join(tmpdir(), 'drb-query-only-')))
+      const exitCode = await onReleaseTree(options, async tree => {
+        const registered = (await ok(tree, ['workspace', 'register', blog])).body
+        const ref = {
+          kind: 'workspace',
+          identity: String(registered['workspace']),
+          scope: { instance: String(registered['instance']) },
+        }
+        const { step } = await inOwnDrb(tree, blog, ref)
+        const shown = jsonOf((await step(drbCall('show', {}))).entries)
+        const members = shown['members'] as readonly Readonly<{ changes: unknown }>[]
+        const subscribed = toolResults((await step(drbCall('subscribe', {}))).entries).at(-1)
+        expect([members.map(member => member.changes), subscribed]).toEqual([
+          [
+            {
+              state: 'query-only',
+              how: 'list and read read it again; the workspace does not watch its directories',
+            },
+          ],
+          `done DRB subscribe\n{"subscribed":"${String(shown['drb'])}"}`,
+        ])
+      })
+      expect(exitCode).toBe(0)
+    },
+  )
+})
+
+describe('S-DRB10: the gate of an agent releasing a DRB is asked of a person at most', () => {
+  it(
+    'refuses auto for it in the settings, offers only deny and ask, and still asks a person',
+    { tags: ['slow'], timeout: 300_000 },
+    async () => {
+      const directory = realpathSync(mkdtempSync(join(tmpdir(), 'drb-release-gate-')))
+      const asking = { ...options, permission: 'auto_permission' }
+      const exitCode = await onReleaseTree(asking, async tree => {
+        const face = faceOf(tree)
+        const { principal, tenant } = await loginAccess(tree)
+        const owner = { kind: 'asset', category: 'tool', name: 'DRB' } as const
+        const item = { principal, tenant, owner, item: 'release' }
+        const before = await face.describe(item)
+        if (before.kind !== 'described') throw new Error(JSON.stringify(before))
+        const written = await face.set({
+          ...item,
+          operation: 'release-auto',
+          expectedRevision: before.item.revision,
+          value: { kind: 'permission', pick: 'auto' },
+        })
+        const { session, send } = await inOwnDrb(tree, directory)
+        const services = tree.scope.get(drbKey) as DrbServices
+        const { tenant: of, principal: who } = tree.registrar()
+        const asker = { tenant: drbTenantOf(of)!, principal: who }
+        const listed = await services.manage.list(asker, { state: 'open', text: '', limit: 10 })
+        if (listed.kind !== 'done') throw new Error(JSON.stringify(listed))
+        const id = listed.value[0]!.id
+        const impact = await services.close.impact(asker, id, 'release')
+        if (impact.kind !== 'done') throw new Error(JSON.stringify(impact))
+        await send([drbCall('release', { drb: id, basis: impact.value.basis })])
+        const card = await pendingCard(tree, session, 'DRB release')
+        const { choices, bound, effective } = before.item as unknown as Readonly<{
+          choices: readonly Readonly<{ value: string }>[]
+          bound: readonly string[]
+          effective: unknown
+        }>
+        expect([
+          written,
+          choices.map(choice => choice.value),
+          bound,
+          effective,
+          card.question.kind,
+        ]).toEqual([
+          { kind: 'not-writable', reason: 'out-of-bound' },
+          ['deny', 'ask', 'auto'],
+          ['deny', 'ask'],
+          { kind: 'value', value: 'ask', source: 'default' },
+          'release',
+        ])
+      })
+      expect(exitCode).toBe(0)
+    },
+  )
+})
+
+describe('S-DRB11: an operation still running when its DRB is released', () => {
+  it(
+    'ends after the release with its result in the session that made it, stays unsettled at release in the record, and leaves the directory and its files',
+    { tags: ['slow'], timeout: 300_000 },
+    async () => {
+      const directory = realpathSync(mkdtempSync(join(tmpdir(), 'drb-released-running-')))
+      writeFileSync(join(directory, 'kept.md'), 'kept')
+      const asking = { ...options, permission: 'auto_permission' }
+      const exitCode = await onReleaseTree(asking, async tree => {
+        const { session, send, count } = await inOwnDrb(tree, directory)
+        await send([writing('b.md', 'w3')])
+        const runs = count()
+        const card = await pendingCard(tree, session, 'Files write')
+        const services = tree.scope.get(drbKey) as DrbServices
+        const { tenant, principal } = tree.registrar()
+        const asker = { tenant: drbTenantOf(tenant)!, principal }
+        const listed = await services.manage.list(asker, { state: 'open', text: '', limit: 10 })
+        if (listed.kind !== 'done') throw new Error(JSON.stringify(listed))
+        const id = listed.value[0]!.id
+        const impact = await services.close.impact(asker, id, 'release')
+        if (impact.kind !== 'done') throw new Error(JSON.stringify(impact))
+        const person = { kind: 'person', principal: 'owner' } as const
+        const released = await services.close.release(asker, person, id, impact.value.basis)
+        expect(released.kind).toBe('done')
+        await answerCard(tree, card, ['--option', 'allow-once'], 'allow-files-write')
+        const entries = await pollUntil(
+          'the run of the operation to end',
+          () => historyOf(tree, session),
+          seen => seen.filter(entry => entry.kind === 'run.terminal').length >= runs,
+        )
+        const history = await services.manage.history(asker, id, 0, 50)
+        if (history.kind !== 'done') throw new Error(JSON.stringify(history))
+        const seq = history.value.find(entry => entry.what.kind === 'operation')?.seq
+        expect([
+          toolResults(entries).at(-1),
+          history.value.map(({ what }) =>
+            what.kind === 'unsettled-at-release' ? what : what.kind,
+          ),
+          readdirSync(directory).sort(),
+          readFileSync(join(directory, 'kept.md'), 'utf8'),
+        ]).toEqual([
+          expect.stringMatching(/^done DRB do\n\{"call":"[^"]+[^]*"effect":"created"/u),
+          [
+            'created',
+            'used',
+            'operation',
+            { kind: 'unsettled-at-release', call: `operation #${String(seq)}` },
+            'released',
+          ],
+          ['b.md', 'kept.md'],
+          'kept',
+        ])
       })
       expect(exitCode).toBe(0)
     },
