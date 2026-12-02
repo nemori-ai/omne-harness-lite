@@ -16,6 +16,8 @@
 }
 .usage-panel[data-position='status'] {
   display: block;
+  /* The composer row sizes it by its content: a size container would count as zero wide and spill over the next control. */
+  container-type: normal;
 }
 .usage-panel-bar,
 .usage-edit-bar {
@@ -150,6 +152,15 @@
   white-space: nowrap;
 }
 .usage-percent[data-tone='caution'] {
+  color: var(--omne-caution-ink);
+}
+/* The context in the composer row: a small ring in faint ink that fills with the share; amber when it needs care. */
+.usage-ring {
+  display: inline-flex;
+  color: var(--omne-ink-faint);
+  border-radius: var(--omne-radius-control);
+}
+.usage-ring[data-tone='caution'] {
   color: var(--omne-caution-ink);
 }
 }

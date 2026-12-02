@@ -10,6 +10,7 @@ import {
   formatPercent,
   LineChart,
   ShareBar,
+  ShareRing,
   Sparkline,
   StackedBarChart,
   StatBlock,
@@ -444,5 +445,29 @@ describe('the chart words', () => {
     cleanup()
     const stat = render(<StatBlock label="T" value={null} copy={copy} />).container
     expect(stat.querySelector('[aria-label="Unknown"]')).not.toBeNull()
+  })
+})
+
+describe('ShareRing', () => {
+  const filled = (share: number) =>
+    Number(
+      render(<ShareRing share={share} />)
+        .container.querySelector('.omne-share-ring-fill')
+        ?.getAttribute('stroke-dasharray')
+        ?.split(' ')[0],
+    )
+  it.each([
+    [0, 0],
+    [25, 0.25],
+    [100, 1],
+    [140, 1],
+    [-5, 0],
+  ])('a share of %s fills %s of the ring, never past full', (share, part) => {
+    expect(filled(share)).toBeCloseTo(part * 2 * Math.PI * 5, 5)
+  })
+  it('carries no words and is hidden from the reader: the one using it names it', () => {
+    const svg = render(<ShareRing share={40} />).container.querySelector('svg')
+    expect(svg?.getAttribute('aria-hidden')).toBe('true')
+    expect(svg?.textContent).toBe('')
   })
 })

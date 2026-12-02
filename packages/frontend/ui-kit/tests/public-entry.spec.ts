@@ -73,6 +73,7 @@ const REST = [
   'formatPercent',
   'LineChart',
   'ShareBar',
+  'ShareRing',
   'Sparkline',
   'StackedBarChart',
   'StatBlock',

@@ -763,6 +763,7 @@ system
           usage.share-bar  [effective, usage-ui#1]
           usage.share-list  [effective, usage-ui#1]
         reading
+          usage.ring  [effective, usage-ui#1]
           usage.percent  [effective, usage-ui#1]
         series
           usage.stacked-bar  [effective, usage-ui#1]

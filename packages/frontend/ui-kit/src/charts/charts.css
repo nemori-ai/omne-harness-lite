@@ -89,6 +89,23 @@
   height: 1.4em;
   vertical-align: middle;
 }
+.omne-share-ring {
+  display: block;
+  width: var(--omne-icon-compact);
+  height: var(--omne-icon-compact);
+  transform: rotate(-90deg);
+}
+.omne-share-ring circle {
+  fill: none;
+  stroke-width: 2;
+}
+.omne-share-ring-track {
+  stroke: var(--omne-line);
+}
+.omne-share-ring-fill {
+  stroke: currentColor;
+  stroke-linecap: round;
+}
 .omne-stat {
   display: grid;
   gap: 0.1em;
