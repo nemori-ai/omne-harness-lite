@@ -418,6 +418,54 @@ describe('DRB as a source of notification, on the release tree', () => {
   )
 
   it(
+    'S-DRB12: deleting a DRB in use and subscribed closes it once for each session subscribed, and nothing of it comes after',
+    { tags: ['slow'], timeout: 480_000 },
+    async () => {
+      const directory = realpathSync(mkdtempSync(join(tmpdir(), 'drb-delete-')))
+      const exitCodes = await onReleaseTreeRuns(options, [
+        async tree => {
+          const { a, b, id, services } = await subscribedAndUsing(tree, directory, {
+            writes: false,
+            bSubscribes: true,
+          })
+          const impact = await services.close.impact(askerOf(tree), id, 'delete')
+          if (impact.kind !== 'done') throw new Error(JSON.stringify(impact))
+          const person = { kind: 'person', principal: 'owner' } as const
+          const deleted = await services.close.delete(askerOf(tree), person, id, impact.value.basis)
+          expect(deleted.kind).toBe('done')
+          const seen = await pollUntil(
+            'the closing reaches A and B',
+            async () => [await heard(tree, a), await heard(tree, b)],
+            all => all.every(each => Array.isArray(each) && each.length >= 1),
+          )
+          const write = { operation: 'drafts.write', input: { path: 'b.md', text: 'x' } }
+          const after = await stepOf(tree, a)(drbCall('do', { ...write, drb: id }))
+          await pollUntil(
+            'nothing owed',
+            () => services.outbox.pending(askerOf(tree).tenant),
+            read => read.kind === 'read' && read.value.length === 0,
+          )
+          const closing = [`closed:${id}`, 'drb.released', `DRB 已删除：${id}`]
+          expect([
+            seen,
+            await heard(tree, a),
+            await heard(tree, b),
+            after,
+            await shownAs(services, tree, id),
+          ]).toEqual([
+            [[closing], [closing]],
+            [closing],
+            [closing],
+            'refused not-found: no such DRB. Next: find lists the DRBs of this tenant.\nThe tool reported that this call failed; the text above says why.',
+            'not-found',
+          ])
+        },
+      ])
+      expect(exitCodes).toEqual([0])
+    },
+  )
+
+  it(
     'S-DRB15: an outer DRB idle a minute sleeps on the idle check, hears nothing through its inner one, and wakes when its session shows it',
     { tags: ['slow'], timeout: 480_000 },
     async () => {
@@ -535,6 +583,12 @@ async function idleCheck(tree: ReleaseTree) {
   const signal = new AbortController().signal
   const context = { signal, jobId: 'job-idle', principal: { kind: 'system' } } as const
   expect(await program.run({}, context as never)).toEqual({ result: true })
+}
+
+/** What show answers: the code of a refusal, or the kind of answer. */
+async function shownAs(services: DrbServices, tree: ReleaseTree, id: DrbId) {
+  const shown = await services.manage.show(askerOf(tree), id)
+  return shown.kind === 'refused' ? shown.refusal.code : shown.kind
 }
 
 async function standingOf(services: DrbServices, tree: ReleaseTree, id: DrbId) {
