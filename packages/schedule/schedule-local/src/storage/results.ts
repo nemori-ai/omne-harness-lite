@@ -7,14 +7,21 @@ import {
   ScheduleNotCommittedProofsSchema,
   type ScheduleOperationView,
 } from '@omne-harness/schedule-contract'
-import {
-  inputDigestV2,
-  type FactCommandV2,
-  type QueryResultV2,
-  type ReceiptV2,
-  type StorageScope,
+import type {
+  FactCommandV2,
+  QueryResultV2,
+  ReceiptV2,
+  StorageScope,
 } from '@omne-harness/sql-contract'
-import { commandDigest, commandMatches, domainError, equal, json, sqlIdentity } from './encoding.ts'
+import {
+  commandDigest,
+  commandMatches,
+  domainError,
+  equal,
+  json,
+  receiptOf,
+  sqlIdentity,
+} from './encoding.ts'
 import {
   scheduleManagementGuardRequirement,
   type ScheduleManagementGuardRequirement,
@@ -75,22 +82,13 @@ function validBinding(
     commandMatches(options.scope, binding.command)
   )
 }
-/** A receipt of any build of this domain is the original one when its digest binds the combination it names to the commands its binding implies. */
 function sameRequest(
   receipt: ReceiptV2,
   options: ReceiptOptions,
   binding: ScheduleManagementGuardBinding,
 ): boolean {
   const requirement = scheduleManagementGuardRequirement(binding.scope, binding.command)
-  return (
-    receipt.inputDigest ===
-    inputDigestV2({
-      identity: receipt.identity,
-      combinationVersion: receipt.combinationVersion,
-      manifestDigest: receipt.manifestDigest,
-      commands: managementCommands(options.guards, requirement),
-    })
-  )
+  return receiptOf(receipt, managementCommands(options.guards, requirement))
 }
 function mismatch(
   binding: ScheduleManagementGuardBinding,
