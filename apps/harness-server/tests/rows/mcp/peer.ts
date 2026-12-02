@@ -68,6 +68,43 @@ async function listenFree(server: Server): Promise<number> {
 }
 
 /** A real MCP peer on this machine: its actions can be changed, and it counts what it was asked. */
+type PeerOauth = NonNullable<PeerOptions['oauth']>
+type SeenAuthorization = { request: string; header: string | null }
+
+function oauthAnswered(
+  oauth: PeerOauth,
+  target: string,
+  request: IncomingMessage,
+  response: ServerResponse,
+  seen: SeenAuthorization[],
+): boolean {
+  const metadata = `${new URL(target).origin}/.well-known/oauth-protected-resource/mcp`
+  if (request.url === new URL(metadata).pathname) {
+    response.writeHead(200, { 'content-type': 'application/json' }).end(
+      JSON.stringify({
+        resource: target,
+        authorization_servers: [oauth.authorizationServer],
+        scopes_supported: ['read'],
+      }),
+    )
+    return true
+  }
+  seen.push({
+    request: `${request.method ?? ''} ${request.url ?? ''}`,
+    header: request.headers.authorization ?? null,
+  })
+  const verdict = oauth.check(request.headers.authorization)
+  if (verdict === 'ok') return false
+  const challenge =
+    verdict === 'unauthorized'
+      ? `Bearer resource_metadata="${metadata}"`
+      : 'Bearer error="insufficient_scope", scope="write"'
+  response
+    .writeHead(verdict === 'unauthorized' ? 401 : 403, { 'www-authenticate': challenge })
+    .end()
+  return true
+}
+
 export async function testPeer(
   initial: readonly PeerAction[],
   options: PeerOptions = {},
@@ -130,7 +167,11 @@ export async function testPeer(
   let target = ''
   const server: Server = createServer(async (request, response) => {
     response.setHeader('connection', 'close')
-    if (options.oauth !== undefined && (await oauthAnswered(request, response))) return
+    if (
+      options.oauth !== undefined &&
+      oauthAnswered(options.oauth, target, request, response, authorizations)
+    )
+      return
     if (
       options.bearer !== undefined &&
       request.headers.authorization !== `Bearer ${options.bearer}`
@@ -168,36 +209,6 @@ export async function testPeer(
       }),
     )
   })
-  async function oauthAnswered(request: IncomingMessage, response: ServerResponse) {
-    const oauth = options.oauth
-    if (oauth === undefined) return false
-    const metadata = `${new URL(target).origin}/.well-known/oauth-protected-resource/mcp`
-    if (request.url === new URL(metadata).pathname) {
-      response.writeHead(200, { 'content-type': 'application/json' }).end(
-        JSON.stringify({
-          resource: target,
-          authorization_servers: [oauth.authorizationServer],
-          scopes_supported: ['read'],
-        }),
-      )
-      return true
-    }
-    authorizations.push({
-      request: `${request.method ?? ''} ${request.url ?? ''}`,
-      header: request.headers.authorization ?? null,
-    })
-    const verdict = oauth.check(request.headers.authorization)
-    if (verdict === 'ok') return false
-    const challenge =
-      verdict === 'unauthorized'
-        ? `Bearer resource_metadata="${metadata}"`
-        : 'Bearer error="insufficient_scope", scope="write"'
-    response
-      .writeHead(verdict === 'unauthorized' ? 401 : 403, { 'www-authenticate': challenge })
-      .end()
-    return true
-  }
-
   const port = await listenFree(server)
   target = `http://127.0.0.1:${String(port)}/mcp`
   return {
@@ -478,6 +489,7 @@ export async function modernPeer(
     events?: readonly PeerEventType[]
     skills?: Record<string, string>
     mail?: true
+    oauth?: PeerOauth
   }> = {},
 ): Promise<ModernPeer> {
   const skills =
@@ -559,7 +571,10 @@ export async function modernPeer(
     return server
   })
   const serve = toNodeHandler(handler)
+  let target = ''
   const server: Server = createServer((request, response) => {
+    if (options.oauth !== undefined && oauthAnswered(options.oauth, target, request, response, []))
+      return
     const chunks: Buffer[] = []
     request.on('data', chunk => chunks.push(chunk as Buffer))
     request.on('end', () => {
@@ -589,9 +604,9 @@ export async function modernPeer(
       )
     })
   })
-  const port = await listenFree(server)
+  target = `http://127.0.0.1:${String(await listenFree(server))}/mcp`
   return {
-    target: `http://127.0.0.1:${String(port)}/mcp`,
+    target,
     asked,
     answers,
     offer(actions) {
