@@ -63,9 +63,9 @@ describe('who may do what with notifications', () => {
         )
       })
 
-      it('admits the person and the actor itself as a recipient, and no other agent', () => {
+      it('admits the person, the actor itself, and any agent a source of the system names; no other agent', () => {
         expect(mayDo(actor, { kind: 'be-recipient', recipient })).toBe(
-          recipient.kind === 'person' || isOwn(actor, recipient),
+          recipient.kind === 'person' || actor.kind === 'system' || isOwn(actor, recipient),
         )
       })
     })
@@ -77,6 +77,26 @@ describe('who may do what with notifications', () => {
           true,
         )
     })
+  })
+})
+
+describe('who may be named', () => {
+  const handoffs: Actor = { kind: 'system', source: sourceNameSchema.parse('schedule.handoffs') }
+  const master = agent('ses_master')
+
+  it('a source of the system names the agent of a session: the return of a timed handoff to its master', () => {
+    expect(mayDo(handoffs, { kind: 'be-recipient', recipient: master })).toBe(true)
+  })
+
+  it('an agent still cannot name another agent', () => {
+    expect(mayDo(agentA, { kind: 'be-recipient', recipient: master })).toBe(false)
+  })
+
+  it('the owner still names only the person, never an agent', () => {
+    expect([
+      mayDo(owner, { kind: 'be-recipient', recipient: master }),
+      mayDo(owner, { kind: 'be-recipient', recipient: person }),
+    ]).toEqual([false, true])
   })
 })
 

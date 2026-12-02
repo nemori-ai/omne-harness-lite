@@ -34,7 +34,8 @@ const RULES: Rules = {
   'subscribe-for': own,
   'configure-attention': (actor, action) => actor.kind === 'owner' || own(actor, action),
   'manage-destinations': (actor, action) => actor.kind === 'owner' && own(actor, action),
-  'be-recipient': (actor, action) => action.recipient.kind === 'person' || own(actor, action),
+  'be-recipient': (actor, action) =>
+    action.recipient.kind === 'person' || actor.kind === 'system' || own(actor, action),
   'list-catalog': () => true,
   'know-source': () => true,
 }

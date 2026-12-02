@@ -2,6 +2,8 @@
 import { writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { tenantCodec } from '@omne-harness/legal-identity'
+import { tenantIdSchema } from '@omne-harness/notification-contract'
+import { notificationInboxKey } from '@omne-harness/notification-cordis-contract/cordis'
 import { identitiesOf } from '@omne-harness/schedule-session'
 import { simulatedTime } from '@omne-harness/time-source/simulated'
 import { describe, expect, it } from 'vitest'
@@ -93,6 +95,25 @@ async function concluded(tree: ReleaseTree, schedule: string) {
   return done.map(row => row.job ?? {})
 }
 
+/** What the inbox of the agent of a session holds, as that agent reads it, each notification in full. */
+async function agentInbox(tree: ReleaseTree, session: string) {
+  const tenant = tenantCodec.encode(tree.registrar().tenant)
+  if (!tenant.ok) throw new Error('fixture: the tenant')
+  const recipient = { kind: 'agent', ref: session } as const
+  const asAgent = {
+    tenant: tenantIdSchema.parse(tenant.value),
+    subject: null,
+    actor: { kind: 'agent', recipient },
+  } as const
+  const inbox = tree.scope.get(notificationInboxKey)
+  const page = await inbox?.list(asAgent, { recipient, filter: 'all', after: null, limit: 50 })
+  const entries = page?.kind === 'done' ? page.value.entries : []
+  const read = await Promise.all(
+    entries.map(entry => inbox?.read(asAgent, { recipient, identity: entry.identity })),
+  )
+  return read.flatMap(view => (view?.kind === 'done' ? [view.value] : []))
+}
+
 const createMaster = async (tree: ReleaseTree) => {
   const created = await tree.cli(['create-session', '--definition', 'coding'])
   expect(created.status, created.stderr).toBe(0)
@@ -107,7 +128,7 @@ const childOf = (tree: ReleaseTree, jobId: string) => {
 
 describe('a timed handoff on the release tree', () => {
   it(
-    'at the due minute a child of the master session does the work and its report is read through the Job; a master archived before then gets no child and no run, and is not replaced',
+    'at the due minute a child of the master session does the work; the master agent gets one named return pointing at the report; a master archived before then is not replaced, and the return stays in its inbox',
     { tags: ['slow'], timeout: 300_000 },
     async () => {
       const child = toolCallsByRequest(body =>
@@ -145,12 +166,41 @@ describe('a timed handoff on the release tree', () => {
               master,
               'unattended',
             ])
+            const returned = await pollUntil(
+              'the return in the inbox of the master agent',
+              () => agentInbox(tree, master),
+              entries => entries.length > 0,
+            )
+            expect(
+              returned.map(view => [
+                view.source,
+                view.type,
+                view.identity.eventId,
+                view.cause.kind,
+                view.locator,
+                view.body,
+              ]),
+            ).toEqual([
+              [
+                'schedule.handoffs',
+                'report',
+                `${jobId}:return`,
+                'named',
+                { kind: 'job', ref: jobId },
+                `作业：${jobId}\n会话：${session}`,
+              ],
+            ])
             const shown = succeeded(await tree.cli(['schedule', 'job', '--job', jobId]))
             expect(shown['where']).toMatchObject({
               kind: 'session',
               session,
               account: { outcome: 'achieved', deliverables: ['CHANGELOG.md'] },
             })
+            await pollUntil(
+              'the master agent woken by the return',
+              () => historyOf(tree, master),
+              entries => entries.some(entry => entry.kind === 'run.started'),
+            )
 
             const archivedMaster = await createMaster(tree)
             const archived = await tree.archive(archivedMaster)
@@ -160,8 +210,18 @@ describe('a timed handoff on the release tree', () => {
             expect(failed.map(job => [job['state'], job['outcome'], job['reason']])).toEqual([
               ['concluded', 'failed', 'archived'],
             ])
+            const kept = await pollUntil(
+              'the return to the archived master kept in its inbox',
+              () => agentInbox(tree, archivedMaster),
+              entries => entries.length > 0,
+            )
+            expect(kept.map(entry => [entry.source, entry.type])).toEqual([
+              ['schedule.handoffs', 'report'],
+            ])
             const history = await historyOf(tree, archivedMaster)
             expect(history.filter(entry => entry.kind === 'run.started')).toEqual([])
+            const once = await agentInbox(tree, master)
+            expect(once.map(view => view.identity.eventId)).toEqual([`${jobId}:return`])
           },
         ],
       )
