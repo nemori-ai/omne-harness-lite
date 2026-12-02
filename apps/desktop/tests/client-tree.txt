@@ -572,6 +572,8 @@ system
           notification-ui#1  [effective]
         schedule.activation
           schedule-ui#1  [effective]
+        schedule.edit
+          schedule-ui#1  [effective]
         schedule.feature
           schedule-ui#1  [effective]
         schedule.feature.cancel
@@ -584,6 +586,10 @@ system
           schedule-ui#1  [effective]
         schedule.filter
           schedule-ui#1  [effective]
+        schedule.form
+          schedule-ui#1  [effective]
+        schedule.form.preview
+          schedule-ui#1  [effective]
         schedule.happened
           schedule-ui#1  [effective]
         schedule.job
@@ -594,7 +600,11 @@ system
           schedule-ui#1  [effective]
         schedule.list.row
           schedule-ui#1  [effective]
+        schedule.new
+          schedule-ui#1  [effective]
         schedule.page
+          schedule-ui#1  [effective]
+        schedule.pause
           schedule-ui#1  [effective]
         schedule.reading
           schedule-ui#1  [effective]

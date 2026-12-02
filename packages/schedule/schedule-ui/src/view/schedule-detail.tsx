@@ -5,9 +5,13 @@ import {
   Ago,
   BackIcon,
   Button,
+  EditIcon,
   FactList,
   FactRow,
   IconButton,
+  InlineNotice,
+  PauseIcon,
+  PlayIcon,
   ReadingDocument,
   ReadingToolbar,
   StatusPill,
@@ -15,10 +19,12 @@ import {
 } from '@omne-harness/ui-kit'
 import { encodeInstant } from '@omne-harness/utc-instant'
 import { useState, type JSX } from 'react'
-import { useReading } from '../model/reading.ts'
+import { filledOf, type Filled } from '../model/form.ts'
+import { readOnce, useReading, type Answer } from '../model/reading.ts'
 import { useSessionTitle, type SessionTitlesReader } from '../model/session-titles.ts'
 import {
   authorText,
+  ENDED,
   nextText,
   scheduleName,
   sessionText,
@@ -29,7 +35,9 @@ import {
 import { shown } from './shown.ts'
 import { JobDetailView, type JobDetailProps, type OpenedJob } from './job-detail.tsx'
 import { ScheduleRuns } from './schedule-runs.tsx'
-import { scheduleTitle } from '../parts.ts'
+import { ScheduleForm } from './schedule-form.tsx'
+import { CHANGED_TEXT, settledOf, UNKNOWN_TEXT } from '../model/writes.ts'
+import { scheduleEdit, schedulePause, scheduleTitle } from '../parts.ts'
 
 type Client = ClientOf<ScheduleProtocol>
 type Preview = Succeeded<'preview'>
@@ -48,13 +56,44 @@ export type ScheduleDetailProps = Readonly<{
   titles?: SessionTitlesReader
   shown?: number
   featureTitle?: (feature: string) => string | undefined
+  onSaved?: (detail: ScheduleDetail) => void
+  previewDelayMs?: number
 }>
+
+type Editing = Readonly<{ detail: ScheduleDetail; filled: Filled }>
 
 /** The reading pane on one schedule, or on one of its Jobs; each new `shown` of the page reads both again. */
 export function ScheduleDetailView(props: ScheduleDetailProps): JSX.Element {
   const { client, tenant, picked, shown = 0 } = props
   const [job, setJob] = useState<OpenedJob | null>(null)
-  const round = shown
+  const [editing, setEditing] = useState<Editing | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  const [tick, setTick] = useState(0)
+  const round = shown + tick
+  const saved = (detail: ScheduleDetail) => {
+    setEditing(null)
+    setNotice(null)
+    setTick(value => value + 1)
+    props.onSaved?.(detail)
+  }
+  const changed = () => {
+    setEditing(null)
+    setNotice(CHANGED_TEXT)
+    setTick(value => value + 1)
+  }
+  if (editing !== null)
+    return (
+      <ScheduleForm
+        client={client}
+        tenant={tenant}
+        mode={{ kind: 'edit', ...editing }}
+        backLabel={`回到${picked.name}`}
+        onBack={() => setEditing(null)}
+        onDone={saved}
+        onChanged={changed}
+        {...(props.previewDelayMs === undefined ? {} : { previewDelayMs: props.previewDelayMs })}
+      />
+    )
   if (job !== null)
     return (
       <JobDetailView
@@ -68,7 +107,20 @@ export function ScheduleDetailView(props: ScheduleDetailProps): JSX.Element {
         {...(props.titles === undefined ? {} : { titles: props.titles })}
       />
     )
-  return <ScheduleReading {...props} round={round} onOpen={setJob} />
+  return (
+    <ScheduleReading
+      {...props}
+      round={round}
+      onOpen={setJob}
+      notice={notice}
+      onEdit={detail => {
+        const filled = filledOf(detail.definition)
+        if (filled !== undefined) setEditing({ detail, filled })
+      }}
+      onSaved={saved}
+      onChanged={changed}
+    />
+  )
 }
 
 /** The record and its runs, each read on its own; the runs come once the record has its answer, so nothing moves. */
@@ -82,8 +134,18 @@ function ScheduleReading({
   onOpenSession,
   titles,
   featureTitle,
+  notice,
+  onEdit,
+  onSaved,
+  onChanged,
 }: ScheduleDetailProps &
-  Readonly<{ round: number; onOpen: (job: OpenedJob) => void }>): JSX.Element {
+  Readonly<{
+    round: number
+    onOpen: (job: OpenedJob) => void
+    notice: string | null
+    onEdit: (detail: ScheduleDetail) => void
+    onChanged: () => void
+  }>): JSX.Element {
   const { schedule } = picked
   const [detail, rereadDetail] = useReading<ScheduleDetail>(
     schedule,
@@ -110,8 +172,20 @@ function ScheduleReading({
             <BackIcon aria-hidden="true" />
           </IconButton>
         }
-      />
+      >
+        {detail.kind === 'read' && (
+          <Actions
+            client={client}
+            tenant={tenant}
+            detail={detail.value}
+            onEdit={onEdit}
+            onSaved={detail => onSaved?.(detail)}
+            onChanged={onChanged}
+          />
+        )}
+      </ReadingToolbar>
       <ReadingDocument>
+        {notice === null ? null : <InlineNotice tone="neutral">{notice}</InlineNotice>}
         <ReadBlock read={shown(detail, () => '看不到这条日程。')} onRetry={rereadDetail}>
           {value => (
             <Record
@@ -141,6 +215,98 @@ function ScheduleReading({
           />
         )}
       </ReadingDocument>
+    </>
+  )
+}
+
+type Hold = 'pause' | 'resume'
+type Holding =
+  | Readonly<{ kind: 'idle' }>
+  | Readonly<{ kind: 'pending' }>
+  | Readonly<{ kind: 'told'; text: string }>
+  | Readonly<{ kind: 'unknown'; act: Hold; again: () => Promise<Answer> }>
+
+const stamp = (): string => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`
+
+function Actions({
+  client,
+  tenant,
+  detail,
+  onEdit,
+  onSaved,
+  onChanged,
+}: Readonly<{
+  client: Client
+  tenant: TenantId
+  detail: ScheduleDetail
+  onEdit: (detail: ScheduleDetail) => void
+  onSaved: (detail: ScheduleDetail) => void
+  onChanged: () => void
+}>): JSX.Element | null {
+  const [state, setState] = useState<Holding>({ kind: 'idle' })
+  if (detail.subscription !== undefined || ENDED.has(detail.control)) return null
+  const editable = filledOf(detail.definition) !== undefined
+  const hold: Hold | undefined =
+    detail.control === 'active' ? 'pause' : detail.control === 'paused' ? 'resume' : undefined
+  const run = async (act: Hold, send: () => Promise<Answer>, recall: () => Promise<Answer>) => {
+    setState({ kind: 'pending' })
+    const settled = settledOf(act, await readOnce<ScheduleDetail>(send))
+    if (settled.kind === 'done') {
+      setState({ kind: 'idle' })
+      return onSaved(settled.detail)
+    }
+    if (settled.kind === 'changed') {
+      setState({ kind: 'idle' })
+      return onChanged()
+    }
+    if (settled.kind === 'told') return setState({ kind: 'told', text: settled.said.text })
+    if (settled.kind === 'not-done') return setState({ kind: 'idle' })
+    return setState({ kind: 'unknown', act, again: recall })
+  }
+  const toggle = (act: Hold) => {
+    const body = {
+      tenant,
+      actionId: `${act}:${detail.schedule}:${stamp()}`,
+      schedule: detail.schedule,
+      revision: detail.revision,
+      action: { kind: act, reason: null },
+    }
+    void run(
+      act,
+      () => client['manage-schedule'](body),
+      () => client['query-manage-schedule'](body),
+    )
+  }
+  const pending = state.kind === 'pending'
+  return (
+    <>
+      {state.kind === 'told' && <InlineNotice tone="neutral">{state.text}</InlineNotice>}
+      {state.kind === 'unknown' && (
+        <InlineNotice
+          tone="neutral"
+          action={{
+            label: '再确认一次',
+            onClick: () => void run(state.act, state.again, state.again),
+          }}
+        >
+          {UNKNOWN_TEXT[state.act]}
+        </InlineNotice>
+      )}
+      {editable && (
+        <IconButton label="修改" {...scheduleEdit.props} onClick={() => onEdit(detail)}>
+          <EditIcon aria-hidden="true" />
+        </IconButton>
+      )}
+      {hold !== undefined && (
+        <IconButton
+          label={hold === 'pause' ? '暂停' : '恢复'}
+          {...schedulePause.props}
+          disabled={pending}
+          onClick={() => toggle(hold)}
+        >
+          {hold === 'pause' ? <PauseIcon aria-hidden="true" /> : <PlayIcon aria-hidden="true" />}
+        </IconButton>
+      )}
     </>
   )
 }

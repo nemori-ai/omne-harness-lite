@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "The schedule interface module: the schedule page, a read-only list of the schedules of the tenant and the detail of one",
+  "description": "The schedule interface module: the schedule page, the schedules of the tenant, the detail of one and the form that creates or changes one",
   "engines": {
     "node": ">=24"
   },
