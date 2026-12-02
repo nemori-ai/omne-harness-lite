@@ -306,6 +306,37 @@ describe('laying out the features no one can control, in the system application'
     })
   }, 15000)
 
+  it('a later build, under its own combination of the domain, answers the first result of the build before', async () => {
+    catalog = [made({ controllable: false })]
+    const place = {
+      scope: { kind: 'system' },
+      transactionDomain: 'system.schedule',
+      context: system,
+      features: source,
+    } as const
+    const before = await openWorld(place)
+    const first = await assign(before)
+    await before.close()
+    const after = await world({ ...place, root: before.root, later: true })
+    const again = await assign(after)
+    const [made1] = first === 'unreadable' ? [] : first
+    expect({
+      again,
+      n: schedules(after),
+      builds: after.sql(
+        'SELECT combination_version AS v, manifest_digest AS m FROM _sql_registration ORDER BY v',
+      ),
+    }).toEqual({
+      again: [{ ...made1, outcome: 'present', result: { ...made1!.result, replayed: true } }],
+      n: 1,
+      builds: [
+        { v: 'fixture-schedule/1', m: before.combination.manifestDigest },
+        { v: 'fixture-schedule/2', m: after.combination.manifestDigest },
+      ],
+    })
+    expect(after.combination.manifestDigest).not.toBe(before.combination.manifestDigest)
+  }, 15000)
+
   it('another live one of the feature counts as present and writes nothing', async () => {
     catalog = [made({ controllable: false })]
     const w = await open()
