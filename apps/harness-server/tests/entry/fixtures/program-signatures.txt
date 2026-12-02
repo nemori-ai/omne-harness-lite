@@ -45,3 +45,26 @@ declare const Skills: {
   /** Read one text file of a Skill by its path inside the Skill directory. */
   read_file(params: { skill: string; path: string; offset?: number }): Promise<{ text: string; start: number; end: number; total: number; directory: string | null }>
 }
+
+declare const Schedules: {
+  /** One schedule: definition, state, author and the next time. */
+  show(params: { schedule: string }): Promise<{ schedule: string; label: string; control: string; revision: number; author: string; next: Record<string, unknown> | null; subscription?: Record<string, unknown>; definition: Record<string, unknown> }>
+  /** Pause an active schedule. */
+  pause(params: { schedule: string; revision: number; reason?: string }): Promise<{ schedule: string; label: string; control: string; revision: number; author: string; next: Record<string, unknown> | null; subscription?: Record<string, unknown>; operation: string }>
+  /** Resume a paused schedule. */
+  resume(params: { schedule: string; revision: number; reason?: string }): Promise<{ schedule: string; label: string; control: string; revision: number; author: string; next: Record<string, unknown> | null; subscription?: Record<string, unknown>; operation: string }>
+}
+
+declare const Jobs: {
+  /** Start one Job now, outside any schedule: agent work in a new session or in one that exists (current is this session), or a registered program. It counts toward no schedule. */
+  start(params: { work: { kind: "program"; programRef: string; input: unknown } | { kind: "agent"; instruction: unknown; session: { mode: "new"; agentDefinitionRef?: string; modes?: { permission: "never" | "auto_permission" | "bypass-permissions"; environmentAdoptionRef: string; collaboration: "co-work" | "auto-drive" }; workspace?: { workspaceRef: string; instanceRef: string; basisRef: string } | null; drbRef?: string } | { mode: "existing"; sessionRef: string }; materials?: { resourceRef: string; versionRef: string }[]; returnTo?: { kind: "external"; targetRef: string } | null; resultPolicy?: { audience: { kind: "masterInternal" } | { kind: "userDeliverable"; target: { kind: "owner" } | { kind: "authorizedTarget"; targetRef: string } }; publication: { kind: "none" } | { kind: "master" } | { kind: "provider"; providerRef: string }; resultSeriesId: string | null; attention: "silent" | "inbox" | "notify"; archive: { kind: "none" } | { kind: "provider"; providerRef: string; targetRef: string } } } }): Promise<{ job: string; state: string; outcome: string | null; stop: string; acceptedAt: string; schedule: string | null; slot: string | null; work: Record<string, unknown> | null; reason?: string | null; where?: Record<string, unknown> | null; steps?: string[] }>
+}
+
+declare const Agents: {
+  /** Hand one piece of work to another agent in a new session. It runs in the background at once: delegate and spawn report back later as a reminder; handoff ends when the new session exists. */
+  dispatch(params: { mode: "spawn" | "delegate" | "handoff"; agent: string; instruction: string; expectation?: string }): Promise<{ dispatch: string; session: string; state: string; report?: string; reportIs?: string; truncated?: string; expectation?: string | null; note?: string }>
+  /** Read one dispatch: its state, its report, where the report went, and how far a stop got. */
+  show(params: { dispatch: string }): Promise<{ dispatch: string; mode: string; agent: string; session: string; dispatcher: string; state: string; report?: Record<string, unknown>; failure?: Record<string, unknown>; stop?: Record<string, unknown>; delivery: string | null; expectation?: string | null }>
+  /** Take back a dispatch you made, before its report. Asks its run to stop; it does not archive the session. */
+  withdraw(params: { dispatch: string }): Promise<{ dispatch: string; state: string; stop: Record<string, unknown> | null; recalled: boolean; note: string }>
+}

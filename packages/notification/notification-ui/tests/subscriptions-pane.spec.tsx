@@ -156,6 +156,21 @@ describe('the pane of subscriptions', () => {
     })
   })
 
+  it('an object whose scope is closed is told as a fact under the type, not as a failure', async () => {
+    const fake = await shown()
+    fireEvent.click(screen.getByRole('button', { name: '挑 done' }))
+    ;(await fake.next('set-subscription')).answer({
+      outcome: 'invalid',
+      body: { reason: 'request', detail: 'scope-closed' },
+    })
+    await settle()
+    expect(alerts()).toEqual([])
+    expect(screen.getAllByRole('status').map(node => node.textContent)).toEqual([
+      TEXTS['scope-closed'],
+    ])
+    expect(screen.queryByRole('group', { name: '类型 done：s-1的强度' })).toBeNull()
+  })
+
   it('a source with no picker draws nothing to add an object with', async () => {
     await shown([], noPicker)
     expect(screen.queryAllByRole('button').filter(b => b.textContent?.startsWith('挑'))).toEqual([])

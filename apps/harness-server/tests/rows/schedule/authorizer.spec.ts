@@ -28,6 +28,14 @@ const create = (initial: 'active' | 'draft') =>
       meta: { operationKey: 'k', expectedRevision: null },
     },
   }) as unknown as ManagementRequest
+const system = {
+  principalRef: 'harness-server.schedule',
+  owner: { kind: 'system', systemScopeRef: 'harness-server.schedule' },
+  actor: { kind: 'system', actorRef: 'harness-server.schedule' },
+  authContextRef: 'harness-server.schedule',
+  requestId: 'request-1',
+  originatingSessionRef: null,
+} as unknown as ScheduleCallContext
 const LIVE: CallOrigin = { actorRef: 'agent-1', session: 'session-1', call: 'request-1' }
 
 function reading(origin: CallOrigin | null = LIVE) {
@@ -106,6 +114,42 @@ describe('the schedule management authorizer', () => {
     }
   })
 
+  it('lets the system act on its own schedules, written by the system, and reads no live call for it', async () => {
+    const { live, asked } = reading()
+    const answer = await call(live, system, create('active'))
+    const read = await live.read.observe({ context: system, action: 'list' } as never)
+    expect({
+      authority: answer.kind === 'ok' ? answer.value.authority : answer,
+      read: read.kind === 'ok' ? read.value.owner : read,
+      recovery: await live.management.authorizeRecovery({ context: system } as never),
+      asked,
+    }).toEqual({
+      authority: {
+        scope: {
+          owner: system.owner,
+          principalRef: system.principalRef,
+          actor: system.actor,
+          originatingSessionRef: null,
+        },
+        authorOnCreate: { kind: 'system', principalRef: 'harness-server.schedule' },
+        role: 'system',
+        authorityVersion: 'harness-server.schedule/1',
+        guardRef: 'harness-server.schedule/authority',
+      },
+      read: system.owner,
+      recovery: {
+        kind: 'ok',
+        value: {
+          owner: system.owner,
+          principalRef: system.principalRef,
+          actor: system.actor,
+          originatingSessionRef: null,
+        },
+      },
+      asked: [],
+    })
+  })
+
   it('refuses a context that is neither the owner nor an agent of a session', async () => {
     const { live } = reading()
     const read = await live.read.observe({ context: context('agent', null), action: 'list' })
@@ -150,6 +194,12 @@ describe('whose schedule an agent is acting on', () => {
     [
       'any caller on a non-tenant schedule',
       { ...context('human'), owner: { kind: 'system' } } as unknown as ScheduleCallContext,
+      'other',
+    ],
+    ['the system on its own schedule', system, 'system'],
+    [
+      'the system on a tenant schedule',
+      { ...system, owner } as unknown as ScheduleCallContext,
       'other',
     ],
   ])('names %s as %s', (_, given, expected) => {

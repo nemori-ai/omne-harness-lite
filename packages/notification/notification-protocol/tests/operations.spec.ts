@@ -1,7 +1,8 @@
 import { revisionOf } from '@omne-harness/public-contract'
 import { describe, expect, it } from 'vitest'
 import { notificationProtocol } from '@omne-harness/notification-protocol'
-import { expectRoundTrip, readSample, tenant } from './fixtures/samples.ts'
+import { writeJsonText } from '@omne-harness/json-text'
+import { expectRoundTrip, limits, readSample, tenant, tree } from './fixtures/samples.ts'
 
 const { operations, observations } = notificationProtocol
 const person = { kind: 'person' }
@@ -265,7 +266,19 @@ describe('the inbox', () => {
     const refused = operations['set-subscription'].outcomes.invalid
     expectRoundTrip(refused, { reason: 'request', why: 'filter-does-not-fit' })
     expect(readSample(refused, { reason: 'request', why: 'other' }).ok).toBe(false)
-    expect(revisionOf(notificationProtocol)).toBe(4)
+  })
+
+  it('says a subscription is refused because its scope is closed from revision 5, and before that only that it is refused', () => {
+    const refused = operations['set-subscription'].outcomes.invalid
+    const closed = { reason: 'request', detail: 'scope-closed' }
+    expectRoundTrip(refused, closed)
+    expect(readSample(refused, { reason: 'request', detail: 'other' }).ok).toBe(false)
+    const read = readSample(refused, closed)
+    if (!read.ok) throw new Error('the closed refusal does not read')
+    const older = refused.write(read.value, limits, 4)
+    expect(older.ok && JSON.parse(writeJsonText(older.value))).toEqual({ reason: 'request' })
+    expect(refused.read(tree(closed), limits, 4).ok).toBe(false)
+    expect(revisionOf(notificationProtocol)).toBe(5)
   })
 
   it('answers what became of a send', () => {

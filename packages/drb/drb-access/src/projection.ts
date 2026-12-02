@@ -96,9 +96,9 @@ export const newMembersIn = (members: readonly Readonly<{ ref: WireRef; role: Wi
 export const sleepIn = (sleep: SleepPolicy | undefined) => (sleep === undefined ? {} : { sleep })
 
 export function actorOf(actor: Actor): DrbBody['createdBy'] {
-  return actor.kind === 'person'
-    ? { kind: 'person', principal: actor.principal }
-    : { kind: 'agent', principal: actor.principal, consumer: actor.consumer }
+  if (actor.kind === 'person') return { kind: 'person', principal: actor.principal }
+  if (actor.kind === 'system') return { kind: 'system', component: actor.component }
+  return { kind: 'agent', principal: actor.principal, consumer: actor.consumer }
 }
 
 export function drbOf(drb: Drb): DrbBody {

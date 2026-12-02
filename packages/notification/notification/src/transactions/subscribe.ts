@@ -12,21 +12,37 @@ import {
 } from '@omne-harness/notification-contract'
 import type { NotificationTxn } from '../txn.ts'
 import { ensureRecipient, type RecipientDefaults } from './destinations.ts'
+import { oweNotice } from './scopes.ts'
 
-/** `expected` is the subscription the decision was made on. A different one now is stale. */
+/** `expected` is the subscription the decision was made on. A different one now is stale. `scoped`: the source closes this scope, so a set first looks for it among the closed ones. */
 export type SubscribeCommand = Readonly<{
   key: SubscriptionKey
   expected: Subscription | null
   next: Subscription | null
   defaults: RecipientDefaults
+  scoped?: Readonly<{ now: Instant }>
 }>
 
-export type SubscribeResult = Readonly<{ kind: 'written' }> | Readonly<{ kind: 'stale' }>
+export type SubscribeResult =
+  | Readonly<{ kind: 'written' }>
+  | Readonly<{ kind: 'stale' }>
+  | Readonly<{ kind: 'scope-closed' }>
+
+function closedOn(txn: NotificationTxn, command: SubscribeCommand) {
+  const { key, next, scoped } = command
+  if (scoped === undefined || next === null || key.scope.kind !== 'subject') return null
+  return txn.closedScope(key.source, key.scope.equals)
+}
 
 export function writeSubscription(
   txn: NotificationTxn,
   command: SubscribeCommand,
 ): SubscribeResult {
+  const closed = closedOn(txn, command)
+  if (closed !== null) {
+    oweNotice(txn, closed, command.key.recipient, command.defaults, command.scoped!.now)
+    return { kind: 'scope-closed' }
+  }
   if (!sameSubscription(txn.subscription(command.key), command.expected)) return { kind: 'stale' }
   if (command.next === null) txn.deleteSubscription(command.key)
   else {

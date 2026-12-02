@@ -126,11 +126,13 @@ describe('the usage interface module in its three places (C27)', () => {
     cleanup()
     render(<>{anchored(shell, 'session.status')[0]?.render({ scope: TENANT, subject: SESSION })}</>)
     await settle()
-    expect(document.querySelector('.usage-percent [aria-hidden="true"]')?.textContent).toBe('0.75%')
+    expect(document.querySelector('.usage-ring')?.getAttribute('aria-label')).toMatch(
+      /^上下文 0\.75%，/u,
+    )
     expect(
       document
         .querySelector('[data-omne-part="usage.occupancy"]')
-        ?.classList.contains('usage-percent'),
+        ?.classList.contains('usage-ring'),
     ).toBe(true)
     expect(
       document.querySelector('[data-omne-part="usage.panel"]')?.getAttribute('data-position'),
@@ -198,18 +200,27 @@ describe('the usage interface module in its three places (C27)', () => {
     expect(document.querySelector('.usage-panel[data-position="tenant"] .fact-list')).toBeNull()
   })
 
-  it('in the status, a known occupancy is one quiet number; what it is, as of when, is in its hint', async () => {
+  it('in the status, a known occupancy is a small ring with no words; what it is, as of when, is in its hint', async () => {
     const status = await statusWith(() => ({ outcome: 'succeeded', body: KNOWN_OCCUPANCY }))
-    const figure = status?.querySelector<HTMLElement>('.usage-percent')
-    const said = figure?.getAttribute('title') ?? ''
+    const ring = status?.querySelector<HTMLElement>('.usage-ring')
+    const said = ring?.getAttribute('aria-label') ?? ''
     expect(said).toMatch(
       /^上下文 0\.75%，截至上一次请求（\d{2}\/\d{2} \d{2}:\d{2} · openai\/gpt-5\.6-sol）$/u,
     )
-    expect(figure?.querySelector('[aria-hidden="true"]')?.textContent).toBe('0.75%')
-    expect(screen.getByText(said).className).toBe('sr-only')
-    expect(status?.textContent).toBe(`0.75%${said}`)
-    expect(figure?.dataset['tone']).toBeUndefined()
-    expect(status?.querySelector('[role="meter"], svg')).toBeNull()
+    expect(ring?.getAttribute('role')).toBe('img')
+    expect(ring?.tabIndex).toBe(0)
+    expect(status?.textContent).toBe('')
+    const fill =
+      ring?.querySelector('.omne-share-ring-fill')?.getAttribute('stroke-dasharray') ?? ''
+    expect(Number(fill.split(' ')[0])).toBeCloseTo((0.75 / 100) * 2 * Math.PI * 5, 5)
+    expect(ring?.dataset['tone']).toBeUndefined()
+  })
+
+  it('fills the ring no further than full when the share is past 100%', async () => {
+    const status = await statusWith(() => known('120', null))
+    const fill =
+      status?.querySelector('.omne-share-ring-fill')?.getAttribute('stroke-dasharray') ?? ''
+    expect(Number(fill.split(' ')[0])).toBeCloseTo(2 * Math.PI * 5, 5)
   })
 
   it.each([
@@ -217,9 +228,9 @@ describe('the usage interface module in its three places (C27)', () => {
     ['past 100% with no mark', '120', null, 'caution'],
     ['at the compaction mark', '80', '80', undefined],
     ['at 100% with no mark', '100', null, undefined],
-  ])('the number is amber %s, else muted', async (_case, percent, mark, tone) => {
+  ])('the ring is amber %s, else faint', async (_case, percent, mark, tone) => {
     const status = await statusWith(() => known(percent, mark))
-    expect(status?.querySelector<HTMLElement>('.usage-percent')?.dataset['tone']).toBe(tone)
+    expect(status?.querySelector<HTMLElement>('.usage-ring')?.dataset['tone']).toBe(tone)
   })
 
   it.each([
@@ -238,7 +249,9 @@ describe('the usage interface module in its three places (C27)', () => {
     const status = await statusWith(occupancy as () => Answer | Promise<never>)
     expect(status).not.toBeNull()
     expect(status?.textContent).toBe('')
-    expect(status?.querySelector('.usage-percent, [role="meter"], svg, [role="status"]')).toBeNull()
+    expect(
+      status?.querySelector('.usage-ring, .usage-percent, [role="img"], svg, [role="status"]'),
+    ).toBeNull()
   })
 
   it('keeps its page without the usage protocol, and puts the session side and status only while it is served', async () => {

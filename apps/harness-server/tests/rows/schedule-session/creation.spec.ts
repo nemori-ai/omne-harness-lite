@@ -35,7 +35,7 @@ const job = (n: number) => ({
   tenant: TENANT,
   session: `session-${String(n)}`,
   operation: `sop_${String(n)}`,
-  creation: { agent: 'coding', modes: MODES, workspace: null },
+  creation: { agent: 'coding', modes: MODES, workspace: null, drb: null },
 })
 
 function fixture() {

@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
 import type { CalendarQueries } from '@omne-harness/calendar-contract'
+import type { Schedules } from '@omne-harness/drb-contract'
+import { drbPortsKey, type DrbPortsService } from '@omne-harness/drb-cordis-contract/cordis'
 import { calendarQueryKey } from '@omne-harness/calendar-cordis-contract/cordis'
 import { dynamisKey } from '@omne-harness/dynamis-cordis/cordis'
 import {
@@ -10,6 +12,7 @@ import {
   type ScheduleCommands,
   type ScheduleDomainError,
   type ScheduleJobs,
+  type ScheduleOwner,
   type ScheduleQueries,
 } from '@omne-harness/schedule-contract'
 import {
@@ -24,6 +27,7 @@ import {
   scheduleProgramsKey,
   scheduleQueriesKey,
 } from '@omne-harness/schedule-cordis-contract/cordis'
+import { assignSystemFeatures, type OwnerStanding } from '@omne-harness/schedule'
 import {
   createScheduleCalendarEnvironment,
   createScheduleLocalApplication,
@@ -32,6 +36,7 @@ import {
 import {
   combinationManifest,
   manifestDigest,
+  type DomainRef,
   type SqlStorage,
   type TenantDomainLookup,
 } from '@omne-harness/sql-contract'
@@ -141,8 +146,10 @@ class Watchers {
 type Host = Readonly<{
   watchers: Watchers
   applicationOf(context: ScheduleCallContext): Promise<ScheduleLocalApplication | undefined>
+  intending: Schedules['intending']
   /** Opens the application of every tenant the directory lists, so each has a dispatcher without waiting for a call. */
   watchAll(): Promise<void>
+  assign(): Promise<void>
   close(): Promise<void>
 }>
 
@@ -154,25 +161,56 @@ async function registration() {
   return { combinationVersion: `harness-schedule/${digest.slice(0, 16)}`, manifestDigest: digest }
 }
 
-async function openTenantApplication(
-  ctx: Context,
-  config: ScheduleRowConfig,
-  carriers: Carriers & Readonly<{ changed: (tenant: string) => void }>,
-  tenantRef: string,
-  combination: () => Promise<Readonly<{ combinationVersion: string; manifestDigest: string }>>,
-): Promise<ScheduleLocalApplication | undefined> {
-  const storage = ctx.get(storageKey) as SqlStorage
-  const domains = ctx.get(tenantDomainLookupKey) as TenantDomainLookup
-  const independent = () =>
-    ctx.get(tenantIndependentSettingsKey) as TenantIndependentSettingsService
+type Place = Readonly<{
+  domain: DomainRef
+  owner: ScheduleOwner
+  tenant: string | null
+  watched: string
+  standing: () => Promise<OwnerStanding>
+}>
+
+export const SYSTEM_SCHEDULE_OWNER = { kind: 'system', systemScopeRef: OWNER } as const
+const SYSTEM_PLACE: Place = {
+  domain: { scope: { kind: 'system' }, transactionDomain: 'system.schedule' },
+  owner: SYSTEM_SCHEDULE_OWNER,
+  tenant: null,
+  watched: 'system',
+  standing: async () => ({ kind: 'eligible' }),
+}
+const SYSTEM_CALLER: ScheduleCallContext = {
+  principalRef: OWNER,
+  owner: SYSTEM_SCHEDULE_OWNER,
+  actor: { kind: 'system', actorRef: OWNER },
+  authContextRef: OWNER,
+  requestId: `${OWNER}/assign`,
+  originatingSessionRef: null,
+}
+
+async function tenantPlace(ctx: Context, tenantRef: string): Promise<Place | undefined> {
   const domain = await tenantDomainOf(
     {
-      lookup: domains,
+      lookup: ctx.get(tenantDomainLookupKey) as TenantDomainLookup,
       registration: ctx.get(tenantDomainRegistrationKey) as TenantDomainRegistration | undefined,
     },
     tenantRef,
   )
-  if (domain === undefined) return undefined
+  const owner = ownerOf(tenantRef)
+  if (domain === undefined || owner === undefined) return undefined
+  const standing = standingOf(ctx, tenantRef)
+  return { domain, owner, tenant: tenantRef, watched: tenantRef, standing }
+}
+
+async function openApplication(
+  ctx: Context,
+  config: ScheduleRowConfig,
+  carriers: Carriers & Readonly<{ changed: (watched: string) => void }>,
+  place: Place,
+  combination: () => Promise<Readonly<{ combinationVersion: string; manifestDigest: string }>>,
+): Promise<ScheduleLocalApplication | undefined> {
+  const storage = ctx.get(storageKey) as SqlStorage
+  const independent = () =>
+    ctx.get(tenantIndependentSettingsKey) as TenantIndependentSettingsService
+  const { domain, owner } = place
   const fixed = await combination()
   const registered = await storage.registerCombination({
     scope: domain.scope,
@@ -181,8 +219,6 @@ async function openTenantApplication(
     participants: SCHEDULE_PARTICIPANTS,
   })
   if (registered.kind !== 'registered') return undefined
-  const owner = ownerOf(tenantRef)
-  if (owner === undefined) return undefined
   const calendar = ctx.get(calendarQueryKey) as CalendarQueries
   const authorizers = createScheduleAuthorizers({ origin: liveCallOrigin(ctx), now: nowOf(ctx) })
   const features = featureSource(ctx)
@@ -251,43 +287,46 @@ async function openTenantApplication(
       owner,
       guards: scheduleDispatchGuards,
       time: runTimeOf(ctx),
-      standing: standingOf(ctx, tenantRef),
-      missingCarriers: purpose => missingCarriers(carriers, purpose, tenantRef),
+      standing: place.standing,
+      missingCarriers: purpose => missingCarriers(carriers, purpose, place.tenant),
       executor: work => executorOf(carriers, work),
       notices: () => carriers.results.notices(),
       policy: config.dispatch,
       report: error =>
         ctx.logger('schedule').warn('schedule dispatch round failed: %s', String(error)),
-      changed: () => carriers.changed(tenantRef),
+      changed: () => carriers.changed(place.watched),
     },
   })
 }
 
-/** One schedule application per tenant, in the tenant's own domain; registered the first time it is asked. */
-function createTenantHost(ctx: Context, config: ScheduleRowConfig, carriers: Carriers): Host {
+/** One application per tenant in its own domain, one for the system in `system.schedule` that the release lays out. */
+function createHost(ctx: Context, config: ScheduleRowConfig, carriers: Carriers): Host {
   const opened = new Map<string, Promise<ScheduleLocalApplication | undefined>>()
   const watchers = new Watchers()
   let combination:
     | Promise<Readonly<{ combinationVersion: string; manifestDigest: string }>>
     | undefined
+  const told = { ...carriers, changed: (watched: string) => watchers.changed(watched) }
+  const fixed = () => (combination ??= registration())
 
-  const open = (tenantRef: string) =>
-    openTenantApplication(
-      ctx,
-      config,
-      { ...carriers, changed: tenant => watchers.changed(tenant) },
-      tenantRef,
-      () => (combination ??= registration()),
-    )
-
-  function openTenant(tenantRef: string): Promise<ScheduleLocalApplication | undefined> {
-    let opening = opened.get(tenantRef)
+  async function openAt(
+    key: string,
+    place: () => Promise<Place | undefined>,
+  ): Promise<ScheduleLocalApplication | undefined> {
+    let opening = opened.get(key)
     if (opening === undefined) {
-      opening = open(tenantRef).catch(() => undefined)
-      opened.set(tenantRef, opening)
+      opening = place()
+        .then(found => found && openApplication(ctx, config, told, found, fixed))
+        .catch(() => undefined)
+      opened.set(key, opening)
     }
-    return opening
+    const application = await opening
+    if (application === undefined && opened.get(key) === opening) opened.delete(key)
+    return application
   }
+  const openTenant = (tenantRef: string) =>
+    openAt(`tenant:${tenantRef}`, () => tenantPlace(ctx, tenantRef))
+  const openSystem = () => openAt('system', async () => SYSTEM_PLACE)
 
   return {
     watchers,
@@ -299,17 +338,36 @@ function createTenantHost(ctx: Context, config: ScheduleRowConfig, carriers: Car
       if (listed?.kind !== 'ready') return
       await Promise.all(listed.entries.map(entry => openTenant(entry.tenant)))
     },
-    async applicationOf(context) {
-      if (context.owner.kind !== 'tenant') return undefined
-      const tenantRef = context.owner.tenantId
-      let opening = opened.get(tenantRef)
-      if (opening === undefined) {
-        opening = open(tenantRef).catch(() => undefined)
-        opened.set(tenantRef, opening)
+    async assign() {
+      const system = await openSystem()
+      if (system === undefined) {
+        ctx.logger('schedule').warn('the system schedule application could not be opened')
+        return
       }
-      const application = await opening
-      if (application === undefined) opened.delete(tenantRef)
-      return application
+      const subscribe: ScheduleCommands['subscribe'] = (c, i) => system.commands.subscribe(c, i)
+      const assigned = await assignSystemFeatures(
+        { features: featureSource(ctx), subscribe },
+        SYSTEM_CALLER,
+      )
+      const failed =
+        assigned === 'unreadable'
+          ? ['the feature catalog']
+          : assigned.filter(each => each.outcome === 'refused' || each.outcome === 'unknown')
+      for (const each of failed)
+        ctx.logger('schedule').warn('a system feature was not laid out: %s', JSON.stringify(each))
+    },
+    async intending(tenantRef, drb) {
+      const owner = ownerOf(tenantRef)
+      if (owner === undefined) return { kind: 'read', value: [] }
+      const application = await openTenant(tenantRef)
+      const read = await application?.intending(owner, drb)
+      if (read?.kind === 'ok') return { kind: 'read', value: read.value }
+      return { kind: 'unavailable', reason: 'the schedules of the tenant cannot be read now' }
+    },
+    async applicationOf(context) {
+      const { owner } = context
+      if (owner.kind === 'tenant') return openTenant(owner.tenantId)
+      return owner.systemScopeRef === OWNER ? openSystem() : undefined
     },
     async close() {
       watchers.close()
@@ -320,7 +378,7 @@ function createTenantHost(ctx: Context, config: ScheduleRowConfig, carriers: Car
   }
 }
 
-/** Each call goes to the application of the tenant that owns it; another tenant's store is never asked. */
+/** Each call goes to the application of its owner; another owner's store is never asked. */
 class Commands extends ScheduleCommandsService {
   readonly create: ScheduleCommands['create']
   readonly execute: ScheduleCommands['execute']
@@ -449,14 +507,24 @@ export const scheduleRow = defineRow({
     const carriers = createCarriers(ctx)
     carriers.executors.register('program', programExecutorOf(carriers))
     declareScheduleFeatures(ctx)
-    const host = createTenantHost(ctx, scheduleRowConfig.parse(raw ?? {}), carriers)
+    const host = createHost(ctx, scheduleRowConfig.parse(raw ?? {}), carriers)
     new Commands(ctx, host)
     new Queries(ctx, host)
     new Jobs(ctx, host)
+    ctx.inject([drbPortsKey], child => {
+      ;(child.get(drbPortsKey) as DrbPortsService).attach('schedules', {
+        intending: (tenant, drb) => host.intending(tenant, drb),
+      })
+    })
     return {
-      /** After every row applied, so the programs and carriers rows register are there for the first round. */
+      /** After every row applied, so the programs, carriers and features rows put are there for the first round. */
       async start() {
         void host.watchAll()
+        void host
+          .assign()
+          .catch((error: unknown) =>
+            ctx.logger('schedule').warn('system features were not laid out: %s', String(error)),
+          )
       },
       async stop() {
         await host.close()

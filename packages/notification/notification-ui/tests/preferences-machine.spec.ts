@@ -431,6 +431,18 @@ describe('one write, the same way for every kind', () => {
     expect(said(remove, { outcome: 'not-writable' })).toBe('这个去处不能删')
   })
 
+  it('a subscription on a scope that is closed is held as told, with no failure and nothing read again', () => {
+    const [set] = CASES as Case[] as [Case]
+    const sent = run([{ kind: 'write', write: set.write }], READY).state
+    const answer = { outcome: 'invalid', body: { reason: 'request', detail: 'scope-closed' } }
+    const after = run([written(set, answer)], sent)
+    expect(after.state.attachments[set.landing]).toEqual({
+      kind: 'told',
+      text: '这一份已经关了，不再收订阅',
+    })
+    expect(after.effects).toEqual([])
+  })
+
   it('closing clears what writes came to and keeps those still waiting', () => {
     const [set, , strategy, , focus] = CASES as [Case, Case, Case, Case, Case]
     const state = run(

@@ -74,6 +74,8 @@ function subscriptionRefusal(reason: SubscriptionRefusal) {
       return invalid(reason)
     case 'filter-does-not-fit':
       return { outcome: 'invalid', body: { reason: 'request', why: reason } } as const
+    case 'scope-closed':
+      return { outcome: 'invalid', body: { reason: 'request', detail: reason } } as const
     case 'invalid-request':
     case 'invalid-scope':
     case 'invalid-term':

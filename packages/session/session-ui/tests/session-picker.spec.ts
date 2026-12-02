@@ -27,6 +27,7 @@ it('lists the sessions that can take work, latest first, every page, each by the
       [
         { ...listed('ses_old', '旧的'), lastActivityAt: at('2026-11-01T00:00:00Z') },
         { ...listed('ses_cold', '冻住的', 'frozen'), lastActivityAt: at('2026-11-29T00:00:00Z') },
+        { ...listed('ses_done', '归档的', 'archived'), lastActivityAt: at('2026-11-30T00:00:00Z') },
       ],
       'c2',
     ),

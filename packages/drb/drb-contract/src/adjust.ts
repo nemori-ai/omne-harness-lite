@@ -185,9 +185,23 @@ export function decideAdjust(
   }
 }
 
-/** The DRBs that hold this one as a direct member and are in use: the reverse edges of the member graph. */
+/** The DRBs that hold this one as a direct member and are awake: the reverse edges of the member graph. A sleeping one does not hear, nor pass on. */
 export function holdersOf(tenant: Tenant, inner: DrbId): readonly DrbId[] {
   return [...tenant.values()]
-    .filter(drb => drb.life.state === 'open' && innerOf(drb).includes(inner))
+    .filter(drb => standingOf(drb) === 'awake' && innerOf(drb).includes(inner))
     .map(drb => drb.id)
+}
+
+/** The DRBs awake that reach this one through members, nearest first, each once: the holders, then theirs. */
+export function outersOf(tenant: Tenant, inner: DrbId): readonly DrbId[] {
+  const seen = new Set<DrbId>([inner])
+  const outers: DrbId[] = []
+  for (let layer = [inner]; layer.length > 0;) {
+    layer = [...new Set(layer.flatMap(each => holdersOf(tenant, each)))].filter(
+      each => !seen.has(each),
+    )
+    for (const each of layer) seen.add(each)
+    outers.push(...layer)
+  }
+  return outers
 }

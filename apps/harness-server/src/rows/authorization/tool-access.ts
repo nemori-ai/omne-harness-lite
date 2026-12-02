@@ -8,6 +8,7 @@ import type {
 } from '@omne-harness/tool'
 import type { StartCoordinatorAccess } from '@omne-harness/tool-host-local'
 import type { AdmissionReader } from './action-admission.ts'
+import { personCallOf } from '../tool-runtime/person-call.ts'
 import { classify } from './principals.ts'
 
 type Action = ToolLedgerAction | 'start' | 'invalidate'
@@ -46,9 +47,16 @@ function qualifiedColumn(column: 'login' | 'work', action: Action): boolean {
   return column === 'work' || MEMBER_READS.has(action)
 }
 
+/** A person's own call acts in every way the work of a session does on the calls it makes. */
+function columnOf(principal: unknown) {
+  const person = personCallOf(principal)
+  if (person !== undefined) return { column: 'work' as const, principal: person.principal }
+  return classify(principal)
+}
+
 function qualificationRequest(input: Input): AdmissionInput | undefined {
   const { principal, tenant, call, action } = input
-  const who = classify(principal)
+  const who = columnOf(principal)
   if (
     call === null ||
     typeof call !== 'string' ||

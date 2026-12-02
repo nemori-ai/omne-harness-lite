@@ -1,8 +1,10 @@
 import type { Outcome, DoInput, Done } from '@omne-harness/drb-contract'
 import {
+  admit,
   canonicalIntent,
   memberAt,
   refusal,
+  standingOf,
   type Actor,
   type Asker,
   type Bound,
@@ -113,14 +115,20 @@ async function callOnce(
   of: number,
   note: Note,
 ): Promise<Outcome<Done>> {
-  const called = await call(aimed.target, aimed.arguments).catch(() => undefined)
+  let noted: string | null = null
+  const noteCall = async (made: string) => {
+    if (noted !== null) return
+    noted = made
+    await note({ kind: 'call', of, call: made })
+  }
+  const called = await call(aimed.target, aimed.arguments, noteCall).catch(() => undefined)
   if (called === undefined) return UNKNOWN
   if (called.kind === 'called') {
-    await note({ kind: 'call', of, call: called.call })
+    await noteCall(called.call)
     return done({ call: called.call, result: called.result, recalled: false })
   }
   if (called.kind === 'unknown') {
-    if (called.call !== null) await note({ kind: 'call', of, call: called.call })
+    if (called.call !== null) await noteCall(called.call)
     return UNKNOWN
   }
   await note({ kind: 'no-call', of, reason: called.reason })
@@ -138,11 +146,19 @@ export function createOperate(deps: DrbDependencies) {
       if (split(input.operation) === null) return refused(UNNAMED)
       const live = await liveOf(deps, asker)
       if (live.kind !== 'done') return live
+      const admission = admit('work', standingOf(live.value.tenant.get(input.drb)))
+      if (admission.kind === 'refused') return refused(admission.refusal)
       const aimed = await aim(live.value, input)
       if (aimed.kind !== 'aimed') return aimed
       const { programCalls } = deps.ports()
       const call: Calling | undefined =
-        calling ?? (programCalls && ((target, args) => programCalls.call(asker, target, args)))
+        calling ??
+        (programCalls &&
+          ((target, args, accepted) =>
+            programCalls.call(asker, target, args, {
+              drb: input.drb,
+              ...(accepted === undefined ? {} : { accepted }),
+            })))
       if (call === undefined) return unavailable(NO_PORT('program-calls'))
       const recorded = await store.operation(asker.tenant, {
         drb: input.drb,

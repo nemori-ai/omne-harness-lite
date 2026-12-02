@@ -48,6 +48,9 @@
 - `DrbUse` · `services.d.ts`
 - `DrbView` · `services.d.ts`
 - `Handoffs` · `ports.d.ts`
+- `IdleFacts` · `idle.d.ts`
+- `IdleStep` · `idle.d.ts`
+- `IdleSweep` · `services.d.ts`
 - `Impact` · `release.d.ts`
 - `ImpactView` · `services.d.ts`
 - `Instant` · `values.d.ts`
@@ -88,6 +91,8 @@
 - `Schedules` · `ports.d.ts`
 - `Selection` · `services.d.ts`
 - `SettleEvent` · `resource.d.ts`
+- `SettleKey` · `services.d.ts`
+- `SettleSweep` · `services.d.ts`
 - `Settled` · `resource.d.ts`
 - `SleepPolicy` · `values.d.ts`
 - `Standing` · `lifecycle.d.ts`
@@ -95,6 +100,7 @@
 - `Supported` · `resource.d.ts`
 - `Tenant` · `adjust.d.ts`
 - `TenantId` · `values.d.ts`
+- `Unsettled` · `services.d.ts`
 - `actorSchema` · `values.d.ts`
 - `admit` · `lifecycle.d.ts`
 - `aggregate` · `aggregate.d.ts`
@@ -103,6 +109,7 @@
 - `canonicalIntent` · `record.d.ts`
 - `decideAdjust` · `adjust.d.ts`
 - `decideClose` · `release.d.ts`
+- `decideIdle` · `idle.d.ts`
 - `decideRequest` · `record.d.ts`
 - `definitionSchema` · `values.d.ts`
 - `deriveSelection` · `derive.d.ts`
@@ -117,6 +124,7 @@
 - `memberAt` · `derive.d.ts`
 - `memberIdSchema` · `values.d.ts`
 - `memberSchema` · `values.d.ts`
+- `outersOf` · `adjust.d.ts`
 - `pathBetween` · `adjust.d.ts`
 - `pruneSubscriptions` · `derive.d.ts`
 - `reach` · `derive.d.ts`
@@ -127,6 +135,7 @@
 - `sleepPolicySchema` · `values.d.ts`
 - `standingOf` · `lifecycle.d.ts`
 - `tenantIdSchema` · `values.d.ts`
+- `touchedAt` · `idle.d.ts`
 
 ## 声明文件 `adjust.d.ts`
 
@@ -169,6 +178,7 @@ export declare const MEMBER_LIMIT = 64;
 export declare function pathBetween(tenant: Tenant, from: DrbId, to: DrbId): readonly DrbId[] | null;
 export declare function decideAdjust(tenant: Tenant, id: DrbId, expected: number, change: Change, now: Drb['updatedAt']): AdjustResult;
 export declare function holdersOf(tenant: Tenant, inner: DrbId): readonly DrbId[];
+export declare function outersOf(tenant: Tenant, inner: DrbId): readonly DrbId[];
 ```
 
 ## 声明文件 `aggregate.d.ts`
@@ -233,6 +243,22 @@ export declare function memberAt(tenant: Tenant, from: DrbId, path: MemberPath):
 }> | null;
 ```
 
+## 声明文件 `idle.d.ts`
+
+```ts
+import type { Instant, RecordEntry, SleepPolicy } from './values.ts';
+export type IdleStep = 'sleep' | 'wake' | 'stay';
+export type IdleFacts = Readonly<{
+    policy: SleepPolicy;
+    sleeping: boolean;
+    users: readonly (Instant | null)[];
+    touched: Instant;
+    now: Instant;
+}>;
+export declare function decideIdle(facts: IdleFacts): IdleStep;
+export declare function touchedAt(records: readonly RecordEntry[]): Instant | null;
+```
+
 ## 声明文件 `index.d.ts`
 
 ```ts
@@ -240,6 +266,7 @@ export * from './adjust.ts';
 export * from './aggregate.ts';
 export * from './bind.ts';
 export * from './derive.ts';
+export * from './idle.ts';
 export * from './lifecycle.ts';
 export type * from './ports.ts';
 export * from './record.ts';
@@ -306,6 +333,7 @@ export interface Subscriptions {
     prune(tenant: TenantId, consumer: string, drbs: readonly DrbId[]): Promise<PortAnswer>;
 }
 export interface Handoffs {
+    able(asker: Asker, to: string): Promise<PortAnswer>;
     hand(asker: Asker, to: string, input: string, words: string): Promise<PortAnswer>;
 }
 export interface Schedules {
@@ -328,12 +356,15 @@ export type CallOutcome = Readonly<{
 export type Calling = (target: Readonly<{
     tool: string;
     command: string;
-}>, args: Json) => Promise<CallOutcome>;
+}>, args: Json, accepted?: (call: string) => Promise<void>) => Promise<CallOutcome>;
 export interface ProgramCalls {
     call(asker: Asker, target: Readonly<{
         tool: string;
         command: string;
-    }>, args: Json): Promise<CallOutcome>;
+    }>, args: Json, on: Readonly<{
+        drb: DrbId;
+        accepted?: (call: string) => Promise<void>;
+    }>): Promise<CallOutcome>;
     unsettled(asker: Asker, calls: readonly string[]): Promise<PortRead<readonly string[]>>;
     outcome(asker: Asker, call: string): Promise<PortRead<Json>>;
 }
@@ -548,6 +579,18 @@ export type OutboxItem = Readonly<{
     member: DrbId;
     how: 'released' | 'deleted';
     at: Instant;
+    outers?: readonly DrbId[];
+}> | Readonly<{
+    id: string;
+    kind: 'operation';
+    drb: DrbId;
+    seq: number;
+    by: Actor;
+    member: MemberPath;
+    operation: string;
+    call: string | null;
+    at: Instant;
+    outers?: readonly DrbId[];
 }>;
 export type PendingSettle = Readonly<{
     drb: DrbId;
@@ -555,6 +598,8 @@ export type PendingSettle = Readonly<{
     event: SettleEvent;
     since: Instant;
     reason: string;
+    ref?: ResourceRef;
+    role?: string;
 }>;
 export type OperationView = Readonly<{
     name: string;
@@ -663,6 +708,7 @@ export interface DrbUse {
     leave(asker: Asker, by: Actor, consumer: string, request: string): Promise<Outcome<DrbId | null>>;
     subscribe(asker: Asker, consumer: string, drb: DrbId, filter: Json | null): Promise<Outcome<null>>;
     unsubscribe(asker: Asker, consumer: string, drb: DrbId): Promise<Outcome<null>>;
+    standing(asker: Asker, drb: DrbId): Promise<Outcome<Standing>>;
     handoff(asker: Asker, by: Actor, input: Readonly<{
         drb: DrbId;
         to: string;
@@ -679,7 +725,35 @@ export interface DrbClose {
     delete(asker: Asker, by: Actor, id: DrbId, basis: string): Promise<Outcome<Closed>>;
     sleep(asker: Asker, by: Actor, id: DrbId): Promise<Outcome<Closed>>;
     wake(asker: Asker, by: Actor, id: DrbId): Promise<Outcome<Closed>>;
+    idle(asker: Asker, by: Actor): Promise<Outcome<IdleSweep>>;
+    retry(asker: Asker, by: Actor): Promise<Outcome<SettleSweep>>;
+    unsettled(asker: Asker): Promise<Outcome<readonly Unsettled[]>>;
 }
+export type IdleSweep = Readonly<{
+    slept: readonly DrbId[];
+    woke: readonly DrbId[];
+    unread: readonly Readonly<{
+        drb: DrbId;
+        reason: string;
+    }>[];
+}>;
+export type SettleKey = Readonly<{
+    drb: DrbId;
+    member: MemberId;
+    event: SettleEvent;
+}>;
+export type SettleSweep = Readonly<{
+    settled: readonly SettleKey[];
+    left: readonly (SettleKey & Readonly<{
+        reason: string;
+    }>)[];
+}>;
+export type Unsettled = Readonly<{
+    drb: DrbId;
+    title: string;
+    roles: readonly string[];
+    since: Instant;
+}>;
 export interface DrbSelections {
     of(asker: Asker, id: DrbId): Promise<Outcome<Selection>>;
     adopt(asker: Asker, id: DrbId, key: string): Promise<Outcome<Selection>>;
@@ -793,6 +867,10 @@ export declare const actorSchema: z.ZodDiscriminatedUnion<[
         kind: z.ZodLiteral<"agent">;
         principal: z.ZodString;
         consumer: z.ZodString;
+    }, z.core.$strict>>,
+    z.ZodReadonly<z.ZodObject<{
+        kind: z.ZodLiteral<"system">;
+        component: z.ZodString;
     }, z.core.$strict>>
 ], "kind">;
 export type Actor = z.infer<typeof actorSchema>;
@@ -816,6 +894,10 @@ export declare const lifeSchema: z.ZodDiscriminatedUnion<[
                 kind: z.ZodLiteral<"agent">;
                 principal: z.ZodString;
                 consumer: z.ZodString;
+            }, z.core.$strict>>,
+            z.ZodReadonly<z.ZodObject<{
+                kind: z.ZodLiteral<"system">;
+                component: z.ZodString;
             }, z.core.$strict>>
         ], "kind">;
     }, z.core.$strict>>,
@@ -831,6 +913,10 @@ export declare const lifeSchema: z.ZodDiscriminatedUnion<[
                 kind: z.ZodLiteral<"agent">;
                 principal: z.ZodString;
                 consumer: z.ZodString;
+            }, z.core.$strict>>,
+            z.ZodReadonly<z.ZodObject<{
+                kind: z.ZodLiteral<"system">;
+                component: z.ZodString;
             }, z.core.$strict>>
         ], "kind">;
     }, z.core.$strict>>
@@ -877,6 +963,10 @@ export declare const drbSchema: z.ZodReadonly<z.ZodObject<{
             kind: z.ZodLiteral<"agent">;
             principal: z.ZodString;
             consumer: z.ZodString;
+        }, z.core.$strict>>,
+        z.ZodReadonly<z.ZodObject<{
+            kind: z.ZodLiteral<"system">;
+            component: z.ZodString;
         }, z.core.$strict>>
     ], "kind">;
     derivedFrom: z.ZodNullable<z.ZodReadonly<z.ZodObject<{
@@ -903,6 +993,10 @@ export declare const drbSchema: z.ZodReadonly<z.ZodObject<{
                     kind: z.ZodLiteral<"agent">;
                     principal: z.ZodString;
                     consumer: z.ZodString;
+                }, z.core.$strict>>,
+                z.ZodReadonly<z.ZodObject<{
+                    kind: z.ZodLiteral<"system">;
+                    component: z.ZodString;
                 }, z.core.$strict>>
             ], "kind">;
         }, z.core.$strict>>,
@@ -918,6 +1012,10 @@ export declare const drbSchema: z.ZodReadonly<z.ZodObject<{
                     kind: z.ZodLiteral<"agent">;
                     principal: z.ZodString;
                     consumer: z.ZodString;
+                }, z.core.$strict>>,
+                z.ZodReadonly<z.ZodObject<{
+                    kind: z.ZodLiteral<"system">;
+                    component: z.ZodString;
                 }, z.core.$strict>>
             ], "kind">;
         }, z.core.$strict>>

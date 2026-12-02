@@ -339,7 +339,24 @@ describe('what a close is judged against', () => {
     expect(await w.services.close.release(ASKER, PERSON, id, 'any')).toStrictEqual(NOT_FOUND)
   })
 
-  it('deletes a released DRB that had operations without a basis, and takes nothing more from it', async () => {
+  it('refuses an operation through a released DRB as released, and one through a DRB not there as not found', async () => {
+    const w = world()
+    const id = await w.make('Spring', [['drafts', dir('/drafts')]])
+    const basis = valueOf(await w.services.close.impact(ASKER, id, 'release')).basis
+    valueOf(await w.services.close.release(ASKER, PERSON, id, basis))
+    expect(await operate(w, id, 'drafts.write')).toEqual({
+      kind: 'refused',
+      refusal: {
+        code: 'released',
+        reason: 'this DRB was released: nothing is done through it any more',
+        next: expect.any(String),
+      },
+    })
+    expect((await operate(w, 'drb_nothere0', 'drafts.write')).kind).toBe('refused')
+    expect(JSON.stringify(await operate(w, 'drb_nothere0', 'drafts.write'))).toContain('not-found')
+  })
+
+  it('deletes a released DRB that had operations without a basis, takes nothing more from it and keeps what the operation owes', async () => {
     const w = world()
     const id = await w.make('Spring', [['drafts', dir('/drafts')]])
     valueOf(await operate(w, id, 'drafts.write'))
@@ -359,7 +376,9 @@ describe('what a close is judged against', () => {
     })
     expect(w.store.facts(TENANT).graph).toBe(graph + 1)
     const outbox = await w.store.outbox(TENANT)
-    expect(outbox.kind === 'read' && outbox.value.map(item => item.id)).toEqual([])
+    expect(outbox.kind === 'read' && outbox.value.map(item => item.id)).toEqual([
+      `operation:${id}:2`,
+    ])
   })
 })
 
@@ -712,5 +731,46 @@ describe('who makes the one call of an operation', () => {
     }
     expect(await w.services.operate.do(ASKER, AGENT, doing, counted)).toEqual({ kind: 'unknown' })
     expect(again).toBe(0)
+  })
+})
+
+describe('what an event of a DRB is about', () => {
+  it('names the DRBs in use that reach it at the commit, nearest first and each once, and no released one', async () => {
+    const w = world()
+    const leaf = await w.make('leaf', [['drafts', dir('/drafts')]])
+    const left = await w.make('left', [['leaf', inner(leaf)]])
+    const right = await w.make('right', [['leaf', inner(leaf)]])
+    const top = await w.make('top', [
+      ['left', inner(left)],
+      ['right', inner(right)],
+    ])
+    const gone = await w.make('gone', [['leaf', inner(leaf)]])
+    const basis = valueOf(await w.services.close.impact(ASKER, gone, 'release')).basis
+    valueOf(await w.services.close.release(ASKER, PERSON, gone, basis))
+    valueOf(await operate(w, leaf, 'drafts.write'))
+    const outbox = await w.store.outbox(TENANT)
+    const operation =
+      outbox.kind === 'read' ? outbox.value.find(each => each.kind === 'operation') : null
+    expect(operation).toEqual({
+      id: `operation:${leaf}:2`,
+      kind: 'operation',
+      drb: leaf,
+      seq: 2,
+      by: AGENT,
+      member: ['m1'],
+      operation: 'write',
+      call: 'call-1',
+      at: expect.any(String),
+      outers: [left, right, top],
+    })
+    const released = valueOf(await w.services.close.impact(ASKER, leaf, 'release')).basis
+    valueOf(await w.services.close.release(ASKER, PERSON, leaf, released))
+    const after = await w.store.outbox(TENANT)
+    const lives =
+      after.kind === 'read' ? after.value.filter(each => each.kind === 'member-life') : []
+    expect(lives.map(each => [each.holder, each.outers])).toEqual([
+      [left, [top]],
+      [right, [top]],
+    ])
   })
 })

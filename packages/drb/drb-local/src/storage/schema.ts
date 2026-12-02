@@ -4,6 +4,7 @@ import {
   drbIdSchema,
   instantSchema,
   memberIdSchema,
+  resourceRefSchema,
   type Json,
   type OutboxItem,
   type PendingSettle,
@@ -71,6 +72,19 @@ export const outboxItemSchema = z.discriminatedUnion('kind', [
     member: drbIdSchema,
     how,
     at: instantSchema,
+    outers: z.array(drbIdSchema).optional(),
+  }),
+  z.strictObject({
+    id: text,
+    kind: z.literal('operation'),
+    drb: drbIdSchema,
+    seq,
+    by: actorSchema,
+    member: z.array(memberIdSchema),
+    operation: text,
+    call: text.nullable(),
+    at: instantSchema,
+    outers: z.array(drbIdSchema).optional(),
   }),
 ]) as unknown as z.ZodType<OutboxItem>
 
@@ -80,6 +94,8 @@ export const pendingSettleSchema = z.strictObject({
   event: z.enum(['sleep', 'wake', 'release', 'delete']),
   since: instantSchema,
   reason: text,
+  ref: resourceRefSchema.optional(),
+  role: text.optional(),
 }) as unknown as z.ZodType<PendingSettle>
 
 const jsonSchema = z.json() as unknown as z.ZodType<Json>

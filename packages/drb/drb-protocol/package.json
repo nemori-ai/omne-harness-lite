@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "The public protocol drbs/v1: a person lists, reads, builds, adjusts, uses, works through and closes the DRBs of a tenant, and one observation. Pure data",
+  "description": "The public protocol drbs/v2: a person lists, reads, builds, adjusts, uses, works through and closes the DRBs of a tenant, and one observation. Pure data",
   "engines": {
     "node": ">=24"
   },

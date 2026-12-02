@@ -50,11 +50,13 @@ export type ConsumerReads = Readonly<{
 const PAGE = 200
 type Unread = Readonly<{ kind: 'unavailable'; reason: string }>
 const unread = (reason: string): Unread => ({ kind: 'unavailable', reason })
+export const answered = (failure: Readonly<{ kind: string; diagnostic?: string }>): string =>
+  failure.diagnostic === undefined ? failure.kind : `${failure.kind}: ${failure.diagnostic}`
 const read = <T>(value: T): PortRead<T> => ({ kind: 'read', value })
 
 /** Every session of the tenant that is not archived, or why they cannot all be read. */
-async function unarchived(
-  reads: ConsumerReads,
+export async function unarchived(
+  reads: Pick<ConsumerReads, 'directory' | 'system'>,
   tenant: TenantId,
 ): Promise<readonly SessionListItem[] | Unread> {
   const directory = reads.directory()
@@ -63,7 +65,7 @@ async function unarchived(
   let after: string | null = null
   do {
     const page = await directory.list({ principal: reads.system, tenant, after, limit: PAGE })
-    if ('failure' in page) return unread(`the session directory answered ${page.failure.kind}`)
+    if ('failure' in page) return unread(`the session directory answered ${answered(page.failure)}`)
     items.push(...page.ok.items)
     if (page.ok.next === null && page.ok.completeness === 'partial')
       return unread('the session directory gave a partial list')

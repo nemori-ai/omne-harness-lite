@@ -19,6 +19,9 @@ function namesProblem(declaration: SourceDeclaration): string | null {
       return `invalid or repeated event type in ${declaration.name}: ${String(type.name)}`
     names.add(type.name)
   }
+  const closing = declaration.scopes?.closing
+  if (closing !== undefined && !names.has(closing))
+    return `the closing type of ${declaration.name} is not one of its types: ${String(closing)}`
   return null
 }
 
@@ -56,6 +59,7 @@ const sourceShape = z
     types: z.array(eventTypeShape),
     pull: fn.optional(),
     pullEveryMs: z.number().int().positive().optional(),
+    scopes: z.object({ closing: z.string(), admit: fn }).optional(),
   })
   .refine(source => (source.pull === undefined) === (source.pullEveryMs === undefined), {
     message: 'pull and pullEveryMs come together',

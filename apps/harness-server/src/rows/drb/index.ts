@@ -1,7 +1,12 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { z } from 'zod'
 import { scopeOfLayer } from '@omne-harness/assets'
-import { instantSchema, tenantIdSchema, type TenantId } from '@omne-harness/drb-contract'
+import {
+  instantSchema,
+  tenantIdSchema,
+  type DrbServices,
+  type TenantId,
+} from '@omne-harness/drb-contract'
 import {
   drbChangesKey,
   drbKey,
@@ -12,12 +17,23 @@ import { drbPersistenceParticipant } from '@omne-harness/drb-local'
 import { createDrbLocalPlugin } from '@omne-harness/drb-local/cordis'
 import { dynamisKey } from '@omne-harness/dynamis-cordis/cordis'
 import {
+  placeScheduleFeature,
+  scheduleProgramsKey,
+  type ScheduleProgramsService,
+} from '@omne-harness/schedule-cordis-contract/cordis'
+import {
   combinationManifest,
   manifestDigest,
   type SqlStorage,
   type TenantDomainLookup,
+  type TenantDomains,
 } from '@omne-harness/sql-contract'
-import { storageKey, tenantDomainLookupKey } from '@omne-harness/sql-contract/cordis'
+import {
+  storageKey,
+  tenantDomainLookupKey,
+  tenantDomainsKey,
+} from '@omne-harness/sql-contract/cordis'
+import { TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY } from '../../entry/tenant-domain-scanner.ts'
 import { instantTextOf } from '../../entry/time.ts'
 import { defineRow } from '../../row.ts'
 import {
@@ -26,6 +42,9 @@ import {
 } from '../governance/tenant-domain-registration-service.ts'
 import { productionStorageCatalog } from '../storage/production-catalog.ts'
 import { createDomainBindings, type Combination } from '../storage/tenant-bindings.ts'
+import { DRB_IDLE_FEATURE, idleCheckProgram } from './idle-check.ts'
+import { DRB_SETTLE_FEATURE, settleRetryProgram } from './settle-retry.ts'
+import type { SweepReads } from './sweep.ts'
 
 export const drbConfig = z.strictObject({
   /** How long one question to a resource kind may take before its member answers that the basis is unavailable. */
@@ -52,7 +71,7 @@ export const drbRow = defineRow({
   swap: 'rerun',
   manifest: {
     provides: [drbKey, drbResourcesKey, drbPortsKey, drbChangesKey],
-    injects: [storageKey, dynamisKey, tenantDomainLookupKey],
+    injects: [storageKey, dynamisKey, tenantDomainLookupKey, TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY],
     sameProviderGroup: null,
   },
   lifecycle: { kind: 'body', phase: 'composition' },
@@ -82,6 +101,22 @@ export const drbRow = defineRow({
       scopeOf: (tenant: TenantId) => scopeOfLayer('tenant', tenant),
     })
     await provider.await()
+    ctx.inject([scheduleProgramsKey, drbKey], child => {
+      const reads: SweepReads = {
+        services: () => child.get(drbKey) as DrbServices | undefined,
+        async listing() {
+          const directory = child.get(tenantDomainsKey) as TenantDomains<unknown> | undefined
+          if (directory === undefined)
+            return { kind: 'unavailable', diagnostic: 'no tenant listing' }
+          return directory.enumerate({ principal: child.get(TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY) })
+        },
+      }
+      const programs = child.get(scheduleProgramsKey) as ScheduleProgramsService
+      programs.register(idleCheckProgram(reads))
+      programs.register(settleRetryProgram(reads))
+      placeScheduleFeature(child, DRB_IDLE_FEATURE)
+      placeScheduleFeature(child, DRB_SETTLE_FEATURE)
+    })
     return {
       async stop() {
         await provider.dispose()

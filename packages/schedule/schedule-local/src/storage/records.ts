@@ -45,6 +45,23 @@ export function liveSubscriptions(
     .map(row => recordSchema.parse(JSON.parse(z.string().parse(row[0]))).view)
     .filter(view => view.subscription?.feature === feature)
 }
+const drbOf = (view: ScheduleView): string | null => {
+  const { purpose } = view.definition
+  if (purpose.kind !== 'execution' || purpose.work.kind !== 'agent') return null
+  const { session } = purpose.work
+  return session.mode === 'new' ? (session.drbRef ?? null) : null
+}
+const INTENDING = 200
+/** The schedules of the owner that have not ended and whose new session selects this DRB; more than a read answers is no answer. */
+export function intendingIds(port: Pick<ReadPort, 'execute'>, owner: ScheduleOwner, drb: string) {
+  const rows = port.execute(
+    "SELECT schedule_id FROM sc_schedules WHERE owner = ? AND drb_ref = ? AND control IN ('draft', 'active', 'paused') AND standing <> 'terminallyInvalidated' ORDER BY schedule_id LIMIT ?",
+    [canonical(owner), drb, INTENDING + 1],
+  ).rows
+  if (rows.length > INTENDING)
+    throw new Error('More schedules select the DRB than one read answers')
+  return rows.map(row => z.string().parse(row[0]))
+}
 export function saveRecord(port: ParticipantPort, value: ScheduleRecord) {
   const record = recordSchema.parse(value)
   const { view } = record
@@ -53,7 +70,7 @@ export function saveRecord(port: ParticipantPort, value: ScheduleRecord) {
   const device =
     purpose.kind === 'execution' && purpose.scope.kind === 'device' ? purpose.scope.deviceRef : null
   port.execute(
-    'INSERT INTO sc_schedules (owner, schedule_id, author, agent_ref, control, standing, created_by, device_ref, calendar_id, purpose, record) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(owner, schedule_id) DO UPDATE SET author=excluded.author, agent_ref=excluded.agent_ref, control=excluded.control, standing=excluded.standing, created_by=excluded.created_by, device_ref=excluded.device_ref, calendar_id=excluded.calendar_id, purpose=excluded.purpose, record=excluded.record',
+    'INSERT INTO sc_schedules (owner, schedule_id, author, agent_ref, control, standing, created_by, device_ref, calendar_id, purpose, record, drb_ref) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(owner, schedule_id) DO UPDATE SET author=excluded.author, agent_ref=excluded.agent_ref, control=excluded.control, standing=excluded.standing, created_by=excluded.created_by, device_ref=excluded.device_ref, calendar_id=excluded.calendar_id, purpose=excluded.purpose, record=excluded.record, drb_ref=excluded.drb_ref',
     [
       owner,
       view.scheduleId,
@@ -68,6 +85,7 @@ export function saveRecord(port: ParticipantPort, value: ScheduleRecord) {
         : (record.adoptedBasis?.calendarId ?? null),
       purpose.kind,
       canonical(record),
+      drbOf(view),
     ],
   )
   const definition = canonical(view.definition)

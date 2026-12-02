@@ -6,6 +6,7 @@ import type {
 } from '@omne-harness/human-intervention'
 import { hitlCommandBinding } from '@omne-harness/human-intervention-local'
 import { hitlDecisionWait } from '@omne-harness/human-intervention-tool'
+import { ASKS_A_PERSON, PERSON_CALL_CONSUMER } from '../../../src/rows/tool-runtime/person-call.ts'
 import { inProcessPrincipalAuthority, standingPrincipalRef } from '@omne-harness/identity'
 import { readJsonText, writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import { succeed } from '@omne-harness/operation-result'
@@ -76,6 +77,7 @@ function world(
     closed?: 'cancelled' | 'terminal' | 'continued' | null
     tool?: string
     original?: string
+    consumer?: Readonly<Record<string, string>>
   }> = {},
 ) {
   const original = options.original ?? ORIGINAL
@@ -158,7 +160,12 @@ function world(
     recoveryOf: async () =>
       succeed({
         request: {
-          consumer: { owner: 'agent', work: 'exec-1', position: 'a1', purpose: 'action' },
+          consumer: options.consumer ?? {
+            owner: 'agent',
+            work: 'exec-1',
+            position: 'a1',
+            purpose: 'action',
+          },
           availability: { kind: 'available', definition: { name: options.tool ?? 'Ask' } },
         },
         waitRequest: options.kept === null ? null : { wait, request: options.kept ?? original },
@@ -311,6 +318,15 @@ describe('the Tool decision owner over HITL', () => {
       expect(w.calls.prepared).toEqual([])
       expect(w.calls.registered).toEqual([])
     }
+  })
+
+  it('refuses the decision a call of a person asks for partway through: not done now, no card (806)', async () => {
+    const person = { ...PERSON_CALL_CONSUMER, work: 'acc', position: 'p1' }
+    const w = world({ consumer: person })
+    expect(await w.ensure()).toEqual({
+      failure: { kind: 'unsupported', adoption: hitlDecisionWait.adoption, reason: ASKS_A_PERSON },
+    })
+    expect([w.calls.prepared, w.calls.registered]).toEqual([[], []])
   })
 
   it('refuses an ask wait under another contract, without writing to HITL', async () => {

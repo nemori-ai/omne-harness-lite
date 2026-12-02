@@ -8,6 +8,7 @@ import {
   type Asker,
   type DrbId,
   type Json,
+  type Standing,
 } from '@omne-harness/drb-contract'
 import { done, refused, unavailable, uncommitted, unread, UNKNOWN } from '../outcome.ts'
 import { NO_PORT, type DrbDependencies } from './context.ts'
@@ -109,6 +110,12 @@ export function createUse(deps: DrbDependencies) {
       return ported(await subscriptions.unsubscribe(asker, consumer, drb))
     },
 
+    /** How a DRB stands, from its own row alone: what admitting a subscription to it asks. */
+    async standing(asker: Asker, drb: DrbId): Promise<Outcome<Standing>> {
+      const read = await store.get(asker.tenant, drb)
+      return read.kind === 'unavailable' ? unread(read) : done(standingOf(read.value ?? undefined))
+    },
+
     /** Hands something over to a named consumer: refused when that one cannot take it, never given to another. */
     async handoff(
       asker: Asker,
@@ -119,7 +126,10 @@ export function createUse(deps: DrbDependencies) {
       if (admitted.kind !== 'done') return admitted
       const { handoffs } = deps.ports()
       if (handoffs === undefined) return unavailable(NO_PORT('handoffs'))
-      const handed = ported(await handoffs.hand(asker, input.to, input.request, input.words))
+      const able = ported(await handoffs.able(asker, input.to))
+      if (able.kind !== 'done') return able
+      const words = `接手 DRB ${input.drb}：${input.words}`
+      const handed = ported(await handoffs.hand(asker, input.to, input.request, words))
       if (handed.kind !== 'done') return handed
       const what = { kind: 'handoff', to: input.to, input: input.request } as const
       const noted = await store.note(asker.tenant, { drb: input.drb, by, at: clock.now(), what })

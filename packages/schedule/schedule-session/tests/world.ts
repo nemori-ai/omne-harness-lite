@@ -147,6 +147,8 @@ export function world() {
     changes: { changed: () => {} },
   })
   const definitions = new Set(['coding'])
+  /** The DRBs a new session can select: null when it can, else why not; one not here is not readable. */
+  const drbs = new Map<string, string | null>()
   const made: unknown[] = []
   const stopped: unknown[] = []
   const ended = new Map<string, GoalOutcome>()
@@ -166,6 +168,10 @@ export function world() {
         return faults.definition
           ? { kind: 'unavailable' }
           : { kind: 'read', value: definitions.has(agent) }
+      },
+      async selectable({ drb }) {
+        const answer = drbs.get(drb)
+        return answer === undefined ? { kind: 'unavailable' } : { kind: 'read', value: answer }
       },
       async create(input) {
         if (faults.create !== null) return faults.create
@@ -251,6 +257,7 @@ export function world() {
     authority,
     goalSessions,
     definitions,
+    drbs,
     made,
     stopped,
     faults,

@@ -122,6 +122,63 @@ describe('persistent control subjects', () => {
     expect(f.qualified).not.toContain(f.a)
   })
 
+  it('keeps a person call as its subject and resolves that person again after rebuild (806)', async () => {
+    const f = fixture()
+    const person = { session: 'acc-1', revision: 'p' }
+    const again = { session: 'acc-1', revision: 'p2' }
+    const asked: unknown[] = []
+    const personal: Partial<LocalToolControlSubjectsInput<Principal>> = {
+      project: async principal =>
+        principal === person || principal === again
+          ? succeed({
+              tenant: tenantA,
+              kind: 'acting-for-tenant',
+              actor: { component: 'personCalls' },
+              work: { owner: 'harness.person-calls', work: principal.session },
+            })
+          : f.input.project(principal),
+      resolvePersonCall: async input => {
+        asked.push(input)
+        return succeed(again)
+      },
+    }
+    const subject = ok(await f.build(personal).capture({ ...context, principal: person }))
+    const rebuilt = f.build(personal)
+    const seen = {
+      matches: await rebuilt.matches({ ...context, principal: again, subject }),
+      session: await rebuilt.matches({ ...context, principal: f.a, subject }),
+      qualify: await rebuilt.qualify({ ...context, subject }),
+      unresolved: await f.build({ project: personal.project! }).qualify({ ...context, subject }),
+    }
+    expect(seen).toEqual({
+      matches: { kind: 'allowed' },
+      session: { kind: 'denied', reason: 'controller-binding-mismatch' },
+      qualify: { kind: 'allowed' },
+      unresolved: {
+        kind: 'unavailable',
+        diagnostic: 'the original controller association or its current authority is unavailable',
+      },
+    })
+    expect(asked).toEqual([{ tenant: tenantA, account: 'acc-1' }])
+    expect(f.qualified.at(-1)).toBe(again)
+  })
+
+  it('refuses a subject that names the person calls with the owner of a session', async () => {
+    const f = fixture()
+    const mixed = f.build({
+      project: async () =>
+        succeed({
+          tenant: tenantA,
+          kind: 'acting-for-tenant',
+          actor: { component: 'personCalls' },
+          work: { owner: 'session', work: 'acc-1' },
+        } as unknown as LocalToolControlSubject),
+    })
+    expect(await mixed.capture({ ...context, principal: f.a })).toEqual({
+      failure: { kind: 'denied', action: 'control' },
+    })
+  })
+
   it('rejects another Session and forged credentials with the same visible fields', async () => {
     const f = fixture()
     const adapter = f.build()

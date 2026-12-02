@@ -123,7 +123,7 @@ export function MemberOperation(props: MemberOperationProps): JSX.Element {
         <CloseIcon aria-hidden="true" />
       </IconButton>
       {problem === null ? null : <InlineNotice tone="danger">{problem}</InlineNotice>}
-      {told === null ? null : <ToldLine told={told} />}
+      {told === null ? null : <ToldLine told={told} again={request !== null} />}
     </div>
   )
 }
@@ -144,20 +144,25 @@ function OneField({
           checked={value === 'true'}
           onCheckedChange={checked => onChange(checked ? 'true' : 'false')}
         />
-      ) : (
+      ) : field.kind === 'number' ? (
         <Input
           id={id}
-          inputMode={field.kind === 'number' ? 'decimal' : 'text'}
+          inputMode="decimal"
           value={value}
           onChange={event => onChange(event.target.value)}
         />
+      ) : (
+        <Textarea id={id} rows={1} value={value} onChange={event => onChange(event.target.value)} />
       )}
     </Field>
   )
 }
 
-/** What became of an operation: one that was done shows what it gave back, and nothing when it gave nothing back. */
-function ToldLine({ told }: Readonly<{ told: Told }>): JSX.Element | null {
+const UNKNOWN_AGAIN = '不知道它做了没有。再按一次发出会用同一个请求键问它的结局，不会重做。'
+const UNKNOWN_ONCE = '不知道它做了没有。在经手记录里看它的结局，先别再做一次。'
+
+/** What became of an operation: one that was done shows what it gave back, and nothing when it gave nothing back. One with a request key may be sent again to learn its end. */
+function ToldLine({ told, again }: Readonly<{ told: Told; again: boolean }>): JSX.Element | null {
   switch (told.kind) {
     case 'done':
       return told.result === 'null' ? null : <Prose text={`\`\`\`json\n${told.result}\n\`\`\``} />
@@ -170,7 +175,7 @@ function ToldLine({ told }: Readonly<{ told: Told }>): JSX.Element | null {
     case 'unknown':
       return (
         <InlineNotice tone="neutral" title="结果不知道">
-          不知道它做了没有。在经手记录里看它的结局，先别再做一次。
+          {again ? UNKNOWN_AGAIN : UNKNOWN_ONCE}
         </InlineNotice>
       )
     case 'not-done':
