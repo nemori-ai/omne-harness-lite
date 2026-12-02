@@ -9,7 +9,7 @@ import {
   type PendingSettle,
   type RecordEntry,
 } from '@omne-harness/drb-contract'
-import type { DrbTxn, OperationEntry } from '@omne-harness/drb'
+import { stillUsing, type DrbTxn, type OperationEntry } from '@omne-harness/drb'
 import type { QueryRows, SqlValue } from '@omne-harness/sql-contract/worker'
 import {
   adoptedSelectionSchema,
@@ -81,6 +81,24 @@ export function touchedOf(port: SqlPort, drb: DrbId): Instant | null {
 
 export function allPendingOf(port: SqlPort): PendingSettle[] {
   return rows(port, pendingSettleSchema, 'SELECT record FROM drb_pending ORDER BY rowid', [])
+}
+
+const marks = (port: SqlPort, sql: string, param: string) =>
+  select(port, sql, [param]).map(([drb, consumer, kind]) => ({
+    drb: text.parse(drb),
+    consumer: text.parse(consumer),
+    used: kind === 'used',
+  }))
+const MARKS = "SELECT drb, json_extract(record, '$.what.consumer'), kind FROM drb_records WHERE"
+
+export function usedByOf(port: SqlPort, consumer: string): string[] {
+  const sql = `${MARKS} kind IN ('used', 'left') AND json_extract(record, '$.what.consumer') = ? ORDER BY drb, seq`
+  return stillUsing(marks(port, sql, consumer)).map(pair => pair.drb)
+}
+
+export function usersOfDrb(port: SqlPort, drb: string): string[] {
+  const sql = `${MARKS} drb = ? AND kind IN ('used', 'left') ORDER BY seq`
+  return stillUsing(marks(port, sql, drb)).map(pair => pair.consumer)
 }
 
 const recordsSql = (where: string) =>

@@ -161,9 +161,13 @@ export function entryText(
     case 'handoff':
       return `${who}请${say(what.to)} 接手`
     case 'used':
-      return `${who}让${say(what.consumer)} 用它`
+      return entry.by.kind === 'system'
+        ? `${say(what.consumer)}开始用它`
+        : `${who}让${say(what.consumer)} 用它`
     case 'left':
-      return `${who}让${say(what.consumer)} 不再用它`
+      return entry.by.kind === 'system'
+        ? `${say(what.consumer)}不再用它`
+        : `${who}让${say(what.consumer)} 不再用它`
     case 'unsettled-at-release':
       return '释放时有一次调用结局不知道'
     default:

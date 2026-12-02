@@ -15,6 +15,7 @@ import type { ReadPort, SqlValue } from '@omne-harness/sql-contract/worker'
 import { canonical } from './encoding.ts'
 import { jobRecordSchema, readJob, type JobRecord } from './dispatch-jobs.ts'
 import { jobNotices } from './dispatch-notices.ts'
+import { jobDeliveries } from './dispatch-deliveries.ts'
 import { storageScopeSchema } from './schema.ts'
 
 const common = { scope: storageScopeSchema, owner: ScheduleOwnerSchema }
@@ -215,6 +216,7 @@ export function readJobDetail(port: ReadPort, owner: ScheduleOwner, jobId: strin
     executionWhere: whereOf(work, executionRef),
     events,
     notices: jobNotices(port, owner, jobId),
+    deliveries: jobDeliveries(port, owner, jobId),
   }
 }
 

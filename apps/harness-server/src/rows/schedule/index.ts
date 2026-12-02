@@ -291,6 +291,7 @@ async function openApplication(
       missingCarriers: purpose => missingCarriers(carriers, purpose, place.tenant),
       executor: work => executorOf(carriers, work),
       notices: () => carriers.results.notices(),
+      carrier: need => carriers.results.delivery(need),
       policy: config.dispatch,
       report: error =>
         ctx.logger('schedule').warn('schedule dispatch round failed: %s', String(error)),

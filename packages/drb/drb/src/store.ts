@@ -56,4 +56,6 @@ export interface DrbStore {
   /** Every settle of the tenant not finished yet, in the order they were first kept. */
   allPending(tenant: TenantId): Promise<StoreRead<readonly PendingSettle[]>>
   adoption(tenant: TenantId, key: string): Promise<StoreRead<AdoptedSelection | null>>
+  usedBy(tenant: TenantId, consumer: string): Promise<StoreRead<readonly DrbId[]>>
+  usersOf(tenant: TenantId, drb: DrbId): Promise<StoreRead<readonly string[]>>
 }

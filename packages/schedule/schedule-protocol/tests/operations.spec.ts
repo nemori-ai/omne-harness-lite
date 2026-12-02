@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { revisionOf } from '@omne-harness/public-contract'
+import { projectRule, revisionOf } from '@omne-harness/public-contract'
 import { scheduleProtocol } from '@omne-harness/schedule-protocol'
 import { expectRoundTrip, readSample, tenant } from './fixtures/samples.ts'
 
@@ -22,7 +22,7 @@ const detail = {
 }
 
 describe('schedule/v3', () => {
-  it('has the read and commit operations of the design, the Job operations and one observation; the notices of a Job come with the second revision, the name of a calendar with the third, how many Jobs a preview may still take with the fourth', () => {
+  it('has the read and commit operations of the design, the Job operations and one observation; the notices of a Job come with the second revision, the name of a calendar with the third, how many Jobs a preview may still take with the fourth, the deliveries of a Job with the sixth', () => {
     expect(Object.keys(operations)).toEqual([
       'list-schedules',
       'read-schedule',
@@ -59,7 +59,7 @@ describe('schedule/v3', () => {
       ['change-subscription', 5, 'commit'],
     ])
     expect(Object.keys(scheduleProtocol.observations)).toEqual(['observe-jobs'])
-    expect(revisionOf(scheduleProtocol)).toBe(5)
+    expect(revisionOf(scheduleProtocol)).toBe(6)
   })
 
   it('lists the system features, an empty list too; subscribes with parameters and changes them; a schedule of a subscription says so and when it is really due', () => {
@@ -315,6 +315,75 @@ describe('schedule/v3', () => {
       { kind: 'session', session: 's-9', account: { ...account, deliverables: 'report.md' } },
     ])
       expect(readSample(read, carried(wrong)).ok).toBe(false)
+  })
+
+  it('a Job reads its publication, return and archive each on its own: state, operation, target, result and refusal; a reader of the fifth revision does not see them', () => {
+    const read = operations['read-job'].outcomes.succeeded
+    const moment = '2027-01-01T00:01:00.000Z'
+    const job = {
+      job: 'job-1',
+      state: 'concluded',
+      outcome: 'succeeded',
+      stop: 'none',
+      origin: 'due',
+      acceptedAt: moment,
+      startedAt: moment,
+      endedAt: moment,
+      schedule: 's',
+      slot: moment,
+      local: null,
+      calendar: null,
+      version: null,
+      revision: 1,
+      work: { kind: 'agent' },
+      reason: null,
+      where: null,
+      events: [],
+      notices: [],
+    }
+    const result = {
+      ref: 'series-1:2027-01-01T00:01:00.000Z',
+      seriesId: 'series-1',
+      scheduledAt: moment,
+    }
+    const delivery = (
+      item: string,
+      state: string,
+      target: string | null,
+      refusal: string | null,
+    ) => ({
+      item,
+      state,
+      at: moment,
+      operationKey: `${item}:job-1`,
+      target,
+      result,
+      ref: state === 'handed' ? `${item}-ref` : null,
+      refusal,
+    })
+    const deliveries = [
+      delivery('publication', 'handed', null, null),
+      delivery('return', 'unknown', 'session-master', null),
+      delivery('archive', 'refused', 'drb-1:reports.save:2027-01.md', 'the author is an agent'),
+      {
+        ...delivery('archive', 'pending', 'drb-1:reports.save:x.md', null),
+        result: { ref: 'job-1', seriesId: null, scheduledAt: null },
+      },
+    ]
+    expectRoundTrip(read, { ...job, deliveries })
+    expectRoundTrip(read, job)
+    for (const wrong of [
+      delivery('notice', 'handed', null, null),
+      delivery('archive', 'failed', 'drb-1:reports.save:x.md', null),
+      { ...delivery('return', 'handed', 's', null), result: undefined },
+    ])
+      expect(readSample(read, { ...job, deliveries: [wrong] }).ok).toBe(false)
+    const { rule } = read
+    if (rule === undefined) throw new Error('a Job is read by a rule')
+    const fields = (of: { kind: string; fields?: object }) => Object.keys(of.fields ?? {})
+    expect(fields(rule).filter(name => !fields(projectRule(rule, 5)).includes(name))).toEqual([
+      'deliveries',
+    ])
   })
 
   it('an invalid answer says which code, and may say why in words; an edit carries the instruction as data, not as text', () => {

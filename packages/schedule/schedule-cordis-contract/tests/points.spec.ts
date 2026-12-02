@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { list } from '@omne-harness/dynamis'
 import { DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import type {
+  ScheduleDelivery,
+  ScheduleDeliveryCarrier,
   ScheduleNoticeSink,
   ScheduleJobExecutor,
   ScheduleProgram,
@@ -171,6 +173,44 @@ describe('the notification carrier at schedule.carriers', () => {
     })
     expect(root.scheduleCarriers.has(NOTIFICATION)).toBe(true)
     expect(root.scheduleCarriers.notices()).toBeUndefined()
+  })
+})
+
+describe('a carrier that takes deliveries at schedule.carriers', () => {
+  const RETURN: ScheduleResultCarrier = { kind: 'return', ref: null }
+  const handed: string[] = []
+  const takes: ScheduleDeliveryCarrier = {
+    hand: async delivery => (handed.push(`hand:${delivery.operationKey}`), { kind: 'unknown' }),
+    query: async delivery => (handed.push(`query:${delivery.operationKey}`), { kind: 'absent' }),
+  }
+  const delivery = { operationKey: 'job-1:return' } as ScheduleDelivery
+
+  it('hands a delivery and asks after one while its row is loaded; one without its functions, or gone, takes none', async () => {
+    const { root } = await tree()
+    const fiber = await root.plugin({
+      name: 'return',
+      inject: [scheduleCarriersKey],
+      apply: (ctx: Context) => ctx.scheduleCarriers.register(RETURN, takes),
+    })
+    const taking = root.scheduleCarriers.delivery(RETURN)
+    expect([
+      root.scheduleCarriers.has(RETURN),
+      await taking?.hand(delivery),
+      await taking?.query(delivery),
+      handed,
+    ]).toEqual([
+      true,
+      { kind: 'unknown' },
+      { kind: 'absent' },
+      ['hand:job-1:return', 'query:job-1:return'],
+    ])
+    await fiber.dispose()
+    expect(root.scheduleCarriers.delivery(RETURN)).toBeUndefined()
+    await root.plugin(registersCarrier('bare'))
+    expect([
+      root.scheduleCarriers.has(PUBLICATION),
+      root.scheduleCarriers.delivery(PUBLICATION),
+    ]).toEqual([true, undefined])
   })
 })
 

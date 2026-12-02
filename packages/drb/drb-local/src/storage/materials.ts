@@ -5,7 +5,15 @@ import type {
   ParticipantDescriptor,
   ReadHandlerDescriptor,
 } from '@omne-harness/sql-contract'
-import { HANDLER, MIGRATION, PARTICIPANT, PROTOCOL, ROW_LIMIT, TABLES } from './schema.ts'
+import {
+  CONSUMERS_MIGRATION,
+  HANDLER,
+  MIGRATION,
+  PARTICIPANT,
+  PROTOCOL,
+  ROW_LIMIT,
+  TABLES,
+} from './schema.ts'
 
 export type DrbSqlMaterials = Readonly<{
   participants: readonly ParticipantDescriptor[]
@@ -24,6 +32,7 @@ function file(name: string) {
 export function drbSqlMaterials(): DrbSqlMaterials {
   const participant = file('participant')
   const migration = file('migration')
+  const consumers = file('migration-consumers')
   const reader = file('read')
   return {
     participants: [
@@ -42,6 +51,12 @@ export function drbSqlMaterials(): DrbSqlMaterials {
     ],
     migrations: [
       { ...MIGRATION, moduleUrl: migration.moduleUrl, checksum: migration.digest, requires: [] },
+      {
+        ...CONSUMERS_MIGRATION,
+        moduleUrl: consumers.moduleUrl,
+        checksum: consumers.digest,
+        requires: [MIGRATION],
+      },
     ],
     readHandlers: [
       {
@@ -51,7 +66,7 @@ export function drbSqlMaterials(): DrbSqlMaterials {
         codeDigest: reader.digest,
         ordering: 'snapshot',
         readTables: TABLES,
-        requiresMigrations: [MIGRATION],
+        requiresMigrations: [MIGRATION, CONSUMERS_MIGRATION],
         maxRowsRead: 4 * ROW_LIMIT,
         maxOutputBytes: 8 * 1024 * 1024,
       },

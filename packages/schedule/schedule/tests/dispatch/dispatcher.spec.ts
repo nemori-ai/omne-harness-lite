@@ -21,6 +21,7 @@ function world() {
           earliest: null,
           jobs: [],
           notices: [],
+          deliveries: [],
         }
         return { kind: 'ok', value }
       },

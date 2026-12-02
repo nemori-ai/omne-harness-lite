@@ -24,6 +24,7 @@ import {
 import { done, refused, unavailable, uncommitted, unread } from '../outcome.ts'
 import type { Asking } from '../asking.ts'
 import { liveOf, NO_PORT, type DrbDependencies } from './context.ts'
+import { reconcileTenant } from './reach.ts'
 
 const RECORDS = 100_000
 const STAYS = ['成员本身：它们指向的东西不动', '各会话的记录，以及经它发出的调用的结局']
@@ -334,7 +335,7 @@ async function idle(deps: DrbDependencies, asker: Asker, by: Actor): Promise<Out
   const swept = {
     slept: [] as DrbId[],
     woke: [] as DrbId[],
-    unread: [] as IdleSweep['unread'][number][],
+    unread: [...(await reconcileTenant(deps, asker, by, all.value))],
   }
   for (const drb of all.value) {
     const standing = standingOf(drb)
@@ -342,7 +343,8 @@ async function idle(deps: DrbDependencies, asker: Asker, by: Actor): Promise<Out
       continue
     const facts = await idleFacts(deps, asker, graph, drb)
     if (typeof facts === 'string') {
-      swept.unread.push({ drb: drb.id, reason: facts })
+      if (!swept.unread.some(each => each.drb === drb.id && each.reason === facts))
+        swept.unread.push({ drb: drb.id, reason: facts })
       continue
     }
     const step = decideIdle(facts)
