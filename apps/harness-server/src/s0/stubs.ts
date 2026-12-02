@@ -79,7 +79,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
     phase: 'composition',
   },
   'mcp-notification': {
-    provides: ['mcpEventConsumer'],
+    provides: ['mcpEventConsumer', 'mcpEventTroubles'],
     injects: ['mcpNotificationPrincipal', 'tenantDomainScannerPrincipal'],
     phase: 'composition',
   },
