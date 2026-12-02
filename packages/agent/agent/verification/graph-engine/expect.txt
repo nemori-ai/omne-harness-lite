@@ -1,0 +1,13 @@
+positive-settle.cfg pass
+positive-settle-wide.cfg pass
+positive-first.cfg pass
+positive-first-limited.cfg pass
+witness-done.cfg NeverDone
+witness-won.cfg NeverWon
+witness-exhausted.cfg NeverExhausted
+witness-cancelled.cfg NeverCancelled
+bad-feed-by-callno.cfg Refold
+bad-snap-drops-rounds.cfg SnapOK
+bad-no-bound.cfg CallsBounded
+bad-no-limit.cfg LimitHeld
+bad-keep-losers.cfg OneWinner

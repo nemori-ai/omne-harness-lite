@@ -139,7 +139,8 @@
 | [UL-connector](terms/capabilities-and-composition.md#ul-connector--连接件--connector) | 连接件 | Connector | 一个外部消息来源的接入件，**方向相反**；声明事件目录、持有上配事件订阅；两种投递方式（已有会话开口接收 / 事件开新会话，后者必配触发会话的默认运行模式）；带身份鉴权，接哪个账号是持有上的落点与身份类设置 |
 | [UL-connector-event-type](terms/capabilities-and-composition.md#ul-connector-event-type--连接件事件类型--connector-event-type) | 连接件事件类型 | Connector Event Type | 连接件正文里声明的一种会送进来的外部事件：类型名 + 说明 + 消息包形状；每条外部消息恰属一种 |
 | [UL-event-subscription](terms/capabilities-and-composition.md#ul-event-subscription--事件订阅--event-subscription) | 事件订阅 | Event Subscription | 连接件持有上的一项偏好类设置：目录里哪几种真的送进来，只在持有那一侧求值；agent 不在运行时改它 |
-| [UL-loop-definition](terms/capabilities-and-composition.md#ul-loop-definition--环定义--loop-definition) | 环定义 | Loop Definition | 一份 Agent Loop 的资产：脚本、说明与它声明的拓展点；会话选它，之后开始的每次执行钉住当时的一版 |
+| [UL-loop-definition](terms/capabilities-and-composition.md#ul-loop-definition--环定义--loop-definition) | 环定义 | Loop Definition | 一份 Agent Loop 的资产：一张环图、说明与它声明的拓展点；会话选它，之后开始的每次执行钉住当时的一版 |
+| [UL-workflow-definition](terms/capabilities-and-composition.md#ul-workflow-definition--工作流定义--workflow-definition) | 工作流定义 | Workflow Definition | 一份可以按名字发起的动态工作流的资产：一张环图，加输入与结局的形状；不被会话选 |
 | [UL-loop-extension](terms/capabilities-and-composition.md#ul-loop-extension--拓展件--loop-extension) | 拓展件 | Loop Extension | 挂在 loop 拓展点上的一段判断或动作，**第八类资产**；无「放宽」档，可否决含落卡片等人；不可用处置是它自己的声明，不是设置也不是权限 |
 | [UL-modality-converter](terms/capabilities-and-composition.md#ul-modality-converter--模态转换件--modality-converter) | 模态转换件 | Modality Converter | 媒体把非文字内容转成别的表示的机制，由**转换件定义**与**转换引擎**组成；人发的接纳前转，工具产出的需要时转；结局四种；**不站在拓展点上，不归 Model** |
 | [UL-converter-definition](terms/capabilities-and-composition.md#ul-converter-definition--转换件定义--converter-definition) | 转换件定义 | Converter Definition | 写明一种媒体用哪个引擎、什么参数、内容去哪的资产，类别 `converter`，名字是媒体种类；按层同名替换（父：资产） |
@@ -250,6 +251,11 @@
 | [UL-attempt-fence](terms/agent-runtime-loop.md#ul-attempt-fence--尝试栅栏--attempt-fence) | 尝试栅栏 | Attempt Fence | 同一次运行只有最大序号的尝试能推进运行；已发动作的响应体与迟到账仍保留 |
 | [UL-run-terminal-state](terms/agent-runtime-loop.md#ul-run-terminal-state--运行终态--run-terminal-state) | 运行终态 | Run Terminal State | **恰有三种**，只从一个出口落账；**等人不是终态** |
 | [UL-agent-loop](terms/agent-runtime-loop.md#ul-agent-loop--agent-loop--agent-loop) | Agent Loop | Agent Loop | 推进一次运行的那个**纯函数**；**被求值的那个，不是求值它的那个** |
+| [UL-loop-graph](terms/agent-runtime-loop.md#ul-loop-graph--环图--loop-graph) | 环图 | Loop Graph | 一个环的全部内容，写成数据：有名字的节点、起点、变量；每种结局有去处，回路带上限；**不是一段要运行的程序** |
+| [UL-loop-node](terms/agent-runtime-loop.md#ul-loop-node--环节点--loop-node) | 环节点 | Loop Node | 环图上的一个位置：站在它上面就是在做它那一件事、等它的结局；**不是 Loop 拓展点** |
+| [UL-person-node](terms/agent-runtime-loop.md#ul-person-node--到人的节点--person-node) | 到人的节点 | Person Node | 另一头是人的环节点，多一种结局「没有人」；**无人值守的会话里不存在** |
+| [UL-loop-marking](terms/agent-runtime-loop.md#ul-loop-marking--环的站位--loop-marking) | 环的站位 | Loop Marking | 一次执行此刻站在环图的哪几个节点上，连同份数与回路的次数；由记下的事实算出，**拓扑不变，站位在变** |
+| [UL-closing-disposition](terms/agent-runtime-loop.md#ul-closing-disposition--收口处置--closing-disposition) | 收口处置 | Closing Disposition | 会话随创建固定的一项事实：执行被取消收口时在途的调用交保管还是撤回；**只有承载会话取撤回** |
 | [UL-agent-runtime](terms/agent-runtime-loop.md#ul-agent-runtime--agent-runtime--agent-runtime) | agent runtime | Agent Runtime | **求值 loop、通过执行挂接推进 Agent 执行的那个协程**；全系统**唯一的 event loop**，不持有状态；**不再与执行尝试一一对应**；**一次执行结束后回空闲、保持登记，可承接下一次执行**，执行之间不沿用授权与取消状态等 |
 | [UL-agent-execution](terms/agent-runtime-loop.md#ul-agent-execution--agent-执行--agent-execution) | Agent 执行 | Agent Execution | Agent 的一次逻辑执行；**换执行挂接或换 agent runtime 接续仍是同一次**；Agent 不要求也不解释会话、运行、执行尝试 |
 | [UL-execution-attachment](terms/agent-runtime-loop.md#ul-execution-attachment--执行挂接--execution-attachment) | 执行挂接 | Execution Attachment | 一副 agent runtime 对某一次 Agent 执行的一次物理承接；**有自己的身份与围栏，换挂接不使执行成为新的一次**；**不是「附件」，不许简称 attachment**；旧说法 ~~挂载~~ ~~Agent Attachment~~ |
@@ -440,6 +446,8 @@
 | [UL-subagent](terms/interaction-and-dispatch.md#ul-subagent--子-agent--subagent) | 子 agent | Subagent | 会话是当前会话之**子会话**的那个；**`handoff` 与第三方 harness 不算** |
 | [UL-dispatch-report](terms/interaction-and-dispatch.md#ul-dispatch-report--派发报告--dispatch-report) | 派发报告 | Dispatch Report | **终结这次派发，不是那个会话**；只来一次 |
 | [UL-dispatch-record](terms/interaction-and-dispatch.md#ul-dispatch-record--派发记录--dispatch-record) | 派发记录 | Dispatch Record | 一次派发留下的耐久记录；**不住在会话日志里，也不住在那次调用里** |
+| [UL-dynamic-workflow](terms/interaction-and-dispatch.md#ul-dynamic-workflow--动态工作流--dynamic-workflow) | 动态工作流 | Dynamic Workflow | agent 把一件铺得开的活编排成一张环图一次交出去，后台跑完，结局回到对话；问不到人，人和发起者都能中断 |
+| [UL-carrier-session](terms/interaction-and-dispatch.md#ul-carrier-session--承载会话--carrier-session) | 承载会话 | Carrier Session | 承载一次动态工作流的子会话：无人值守，只收一份输入，只跑一次，收口处置是撤回；人能点进去看图 |
 | [UL-hitl](terms/interaction-and-dispatch.md#ul-hitl--人在回路--human-in-the-loop) | 人在回路 | Human in the Loop | 停下来等人，**没有上限** |
 | [UL-run-wait-state](terms/interaction-and-dispatch.md#ul-run-wait-state--运行等待态--run-wait-state) | 运行等待态 | Run Wait State | 系统算出来的、**直接把 run 停住**的那种等 |
 | [UL-decision-card](terms/interaction-and-dispatch.md#ul-decision-card--决策卡片--decision-card) | 决策卡片 | Decision Card | 让人**当场**就能判断；**一张只能答一次**；来源三种：agent / 系统 / 拓展件 |
