@@ -4,7 +4,13 @@ import { createDrbServices } from '@omne-harness/drb'
 import { createDrbContribution, type DrbFaces } from '@omne-harness/drb-access'
 import type { DrbId, Instant, TenantId } from '@omne-harness/drb-contract'
 import { drbProtocol, type DrbProtocol } from '@omne-harness/drb-protocol'
-import { createMemoryStore, directoryKind, fakePorts, kindsOf } from '@omne-harness/drb/testing'
+import {
+  createMemoryStore,
+  directoryKind,
+  fakePorts,
+  kindsOf,
+  SESSION_SIDE,
+} from '@omne-harness/drb/testing'
 
 const limits: JsonLimits = {
   maxBytes: 100_000,
@@ -80,6 +86,9 @@ export function world() {
     },
     kindTimeoutMs: 200,
   })
+  ports.follow((asker, consumer, from, to) =>
+    services.use.moved(asker, SESSION_SIDE, consumer, from, to),
+  )
   const listeners = new Set<(tenant: TenantId) => void>()
   const state = {
     login: 'ok' as 'ok' | 'denied' | 'basis-unavailable' | 'throws',
