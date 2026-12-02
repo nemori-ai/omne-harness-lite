@@ -1,7 +1,13 @@
 import { readJsonText } from '@omne-harness/json-text'
 import { createDrbServices } from '@omne-harness/drb'
 import type { DrbId, DrbServices, Instant, PortRead, TenantId } from '@omne-harness/drb-contract'
-import { createMemoryStore, directoryKind, fakePorts, kindsOf } from '@omne-harness/drb/testing'
+import {
+  createMemoryStore,
+  directoryKind,
+  fakePorts,
+  kindsOf,
+  SESSION_SIDE,
+} from '@omne-harness/drb/testing'
 import {
   answerDrb,
   attachDrbSource,
@@ -58,6 +64,7 @@ export function domain() {
     },
     kindTimeoutMs: 200,
   })
+  ports.follow((asker, consumer, to) => services.use.moved(asker, SESSION_SIDE, consumer, to))
   return { store, ports, services }
 }
 export type Domain = ReturnType<typeof domain>

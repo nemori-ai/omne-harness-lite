@@ -3,6 +3,7 @@ import type { DrbStore } from '@omne-harness/drb'
 import type { JsonValue } from '@omne-harness/sql-contract'
 import type { SqlValue } from '@omne-harness/sql-contract/worker'
 import migration from '../../src/storage/migration.ts'
+import consumers from '../../src/storage/migration-consumers.ts'
 import participant from '../../src/storage/participant.ts'
 import reader from '../../src/storage/read.ts'
 import { storeOver } from '../../src/storage/store.ts'
@@ -35,6 +36,7 @@ export function createInProcessStore(): DrbStore {
     if (db === undefined) {
       db = new DatabaseSync(':memory:')
       migration.up(portOf(db))
+      consumers.up(portOf(db))
       databases.set(tenant, db)
     }
     return db

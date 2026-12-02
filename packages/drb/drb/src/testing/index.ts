@@ -1,4 +1,4 @@
-export { brokenKind, directoryKind, fakePorts, kindsOf, type Call } from './fakes.ts'
+export { brokenKind, directoryKind, fakePorts, kindsOf, SESSION_SIDE, type Call } from './fakes.ts'
 export {
   createMemoryStore,
   emptyFacts,

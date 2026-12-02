@@ -25,12 +25,17 @@ import {
   type WorkSnapshot,
 } from '@omne-harness/session-contract'
 
-/** What the port needs of a session's work: what it selected, and whether a Run is active or an input waits. */
-export type WorkFacts = Readonly<{ selection: ReturnType<typeof selectedResource>; busy: boolean }>
+/** What the port needs of a session's work: what it selected, whether it is archived, and whether a Run is active or an input waits. */
+export type WorkFacts = Readonly<{
+  selection: ReturnType<typeof selectedResource>
+  archived: boolean
+  busy: boolean
+}>
 
 export function workFactsOf(work: WorkSnapshot): WorkFacts {
   return {
     selection: selectedResource(work),
+    archived: work.lifecycle === 'archived',
     busy: work.run.kind === 'active' || work.pending.length > 0,
   }
 }
