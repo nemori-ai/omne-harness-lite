@@ -41,6 +41,7 @@ const CONSTRUCTION: Readonly<Record<string, unknown>> = {
   },
   Sessions: { resultMaxBytes: 4096 },
   Agents: { resultMaxBytes: 4096 },
+  Models: { resultMaxBytes: 4096 },
   Goal: { resultMaxBytes: 4096 },
   SwitchWorkspace: { resultMaxBytes: 4096 },
   Loops: { resultMaxBytes: 4096 },

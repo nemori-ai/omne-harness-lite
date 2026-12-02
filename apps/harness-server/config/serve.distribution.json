@@ -116,6 +116,11 @@
               "tool": "Agents"
             },
             {
+              "id": "models",
+              "effect": "allow",
+              "tool": "Models"
+            },
+            {
               "id": "goal",
               "effect": "allow",
               "tool": "Goal"
@@ -517,7 +522,7 @@
               "owner": "harness-server-release",
               "name": "coding",
               "revision": "1",
-              "digest": "sha256:f4fcf3bc06936474bf2b994203699cf8907d6b4750947080e37cbe728e175f64"
+              "digest": "sha256:4c50dbe857a9c31a017170157fbc99df146e641913c8181738a5b8ca36bfa725"
             },
             "execution": {
               "owner": "harness-server-release",
@@ -654,6 +659,13 @@
                     "name": "Agents"
                   },
                   "resident": true
+                },
+                {
+                  "capability": {
+                    "category": "tool",
+                    "name": "Models"
+                  },
+                  "resident": false
                 },
                 {
                   "capability": {
@@ -1251,6 +1263,16 @@
     {
       "id": "goal-command",
       "plugin": "goalCommandRow",
+      "config": {}
+    },
+    {
+      "id": "model-tools",
+      "plugin": "modelToolsRow",
+      "config": {}
+    },
+    {
+      "id": "model-tools-session",
+      "plugin": "modelToolsSessionRow",
       "config": {}
     },
     {

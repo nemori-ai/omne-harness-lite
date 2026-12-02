@@ -29,6 +29,7 @@ import { MCP_NOTIFICATION_PRINCIPAL_KEY } from '../../entry/mcp-notification-pri
 import { TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY } from '../../entry/tenant-domain-scanner.ts'
 import { instantTextOf } from '../../entry/time.ts'
 import { defineRow } from '../../row.ts'
+import { McpEventTroublesService, mcpEventTroublesKey } from '../mcp/member-look.ts'
 import { principalKey } from '../mcp/principal-key.ts'
 import { sendAsSource } from '../notification/source-send.ts'
 import { standingItemsBinding } from '../notification/standing.ts'
@@ -164,7 +165,7 @@ export const mcpNotificationRow = defineRow({
   implementation: 'real',
   swap: 'rerun',
   manifest: {
-    provides: [mcpEventConsumerKey],
+    provides: [mcpEventConsumerKey, mcpEventTroublesKey],
     injects: [MCP_NOTIFICATION_PRINCIPAL_KEY, TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY],
     sameProviderGroup: null,
   },
@@ -209,6 +210,7 @@ export const mcpNotificationRow = defineRow({
           principalKey(principal),
         )
         adapter = made
+        new McpEventTroublesService(child, tenant => made.troubles(tenant))
         child[runtimeContextTenantBlocksKey].register({
           blocks: [troublesBlock(() => adapter)],
           needs: [standingItemsBinding(MCP_EVENT_TROUBLES_KEY)],

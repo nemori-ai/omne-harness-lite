@@ -293,7 +293,7 @@ async function judgeRelease(ctx: Context, reads: ModelReads, input: JudgeInput):
   const work = await workSession(ctx, input.principal, input.tenant)
   if ('problem' in work) return unavailable(work.problem)
   const adopted = inRelease(release, input.definition, input.layer) || heldBy(ctx, input)
-  if (!adopted && ('person' in work || !fromSource(ctx, input))) return denied
+  if (!adopted && !fromSource(ctx, input)) return denied
   const confirmed = release.manifest.consumer
   if (!confirmedTextConsumer(input.consumer, confirmed))
     return unavailable('consumer material is not a confirmed text consumer')

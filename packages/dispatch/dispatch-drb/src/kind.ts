@@ -1,5 +1,7 @@
 import {
   NO_CONTRIBUTION,
+  settledOnWake,
+  watchedBySubject,
   type Asker,
   type Bound,
   type Json,
@@ -19,6 +21,8 @@ export type DefinitionLook =
 /** What the kind asks of dispatch: the type of the definition of this name as the asker sees it now, or null when it sees none. */
 export type DispatchMemberPorts = Readonly<{
   typeOf(asker: Asker, name: string): Promise<DefinitionLook>
+  /** The event types of the source `dispatch.reports`: a definition is subscribed to by them. */
+  events?: readonly string[]
 }>
 
 type Look =
@@ -112,7 +116,8 @@ function operationsOf({ name }: Extract<Look, { state: 'found' }>): OperationSpe
     },
     {
       name: 'show',
-      summary: 'Read one dispatch: its state, its report, and where the report went.',
+      summary:
+        'Read one dispatch: its state, its report (truncated tells when it was cut), and where the report went.',
       parameters: ofDispatch,
       target: { tool: 'Agents', command: 'show' },
       bind: passThrough,
@@ -131,7 +136,7 @@ function operationsOf({ name }: Extract<Look, { state: 'found' }>): OperationSpe
 
 /** The DRB resource kind `dispatch.agent`: an agent definition that work can be handed to. */
 export function createAgentKind(ports: DispatchMemberPorts): ResourceKind {
-  return {
+  const kind: ResourceKind = {
     title: '派发的 Agent 定义',
     reference: WRITTEN,
     async resolve(ref, asker) {
@@ -158,13 +163,14 @@ export function createAgentKind(ports: DispatchMemberPorts): ResourceKind {
       const found = seen(await lookAt(ports, ref, asker))
       return found === null
         ? { state: 'unsupported', reason: NOT_FOUND }
-        : {
-            state: 'observable',
-            source: REPORTS_SOURCE,
-            filter: { scope: { kind: 'subject', equals: found.name } },
-          }
+        : watchedBySubject(REPORTS_SOURCE, ports.events, found.name)
     },
     contributes: async () => NO_CONTRIBUTION,
-    settle: async () => ({ state: 'done' }),
+    async settle(ref, event, _drb, asker) {
+      return event === 'wake'
+        ? settledOnWake(await kind.availability(ref, asker))
+        : { state: 'done' }
+    },
   }
+  return kind
 }

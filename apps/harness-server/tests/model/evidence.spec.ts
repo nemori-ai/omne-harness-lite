@@ -12,6 +12,7 @@ import { createModelEvidence } from '../../src/model/evidence.ts'
 import type { ModelCommandsEvidence } from '@omne-harness/model/commands'
 import { createDefaultRetryPolicy } from '@omne-harness/model'
 import { DEFAULT_COMPACTION_CONSUMER } from '@omne-harness/context-compaction'
+import { MODELS_CONSUMER, callCompletion } from '@omne-harness/model-tools'
 
 function must<T>(outcome: { ok: T } | { failure: unknown }): T {
   if ('ok' in outcome) return outcome.ok
@@ -92,6 +93,18 @@ it('routes the ACK of the Agent owner to the Agent custody evidence', async () =
   const ack = ackOf(AGENT_CONSUMER_OWNER)
   expect(await evidenceWith(asked).handoff(ack)).toHaveProperty('ok')
   expect(asked).toHaveLength(1)
+})
+
+it('accepts the ACK of a Models call only with the proof its receiver gives, and never asks the Agent adapter', async () => {
+  const asked: AgentCustodyQuestion<unknown>[] = []
+  const ack = ackOf(MODELS_CONSUMER)
+  const proof = callCompletion(ack.call, ack.result)
+  const retained = { ...ack, evidence: { kind: 'retained', custody: proof } } as const
+  expect(await evidenceWith(asked).handoff(retained)).toEqual({ ok: proof })
+  expect(await evidenceWith(asked).handoff(ack)).toEqual({
+    failure: { kind: 'handoff-invalid', reason: 'not the proof of this Models call' },
+  })
+  expect(asked).toEqual([])
 })
 
 it('answers unavailable for the ACK of another owner and does not ask the Agent adapter', async () => {

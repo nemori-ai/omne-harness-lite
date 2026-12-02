@@ -155,14 +155,24 @@ describe('an asset held as a work object', () => {
 })
 
 describe('changes and settling', () => {
-  it('can only be queried, and has nothing to settle', async () => {
+  it('can only be queried, has nothing to settle, and on waking says whether it could be read', async () => {
     const world = assetWorld()
     expect(await world.kind.changes(OBJECT, ASKER)).toEqual({
       state: 'query-only',
       how: 'show reads it again',
     })
-    for (const event of ['sleep', 'wake', 'release', 'delete'] as const)
+    for (const event of ['sleep', 'release', 'delete'] as const)
       expect(await world.kind.settle(TOOL, event, DRB, ASKER)).toEqual({ state: 'done' })
     expect(world.asked).toEqual([])
+    expect(await world.kind.settle(TOOL, 'wake', DRB, ASKER)).toEqual({
+      state: 'done',
+      verified: true,
+    })
+    world.answers({ kind: 'unavailable' })
+    expect(await world.kind.settle(TOOL, 'wake', DRB, ASKER)).toEqual({
+      state: 'done',
+      verified: false,
+      note: 'the assets cannot be read now',
+    })
   })
 })

@@ -340,9 +340,10 @@ describe('the refusals say what and what next', () => {
       kind: 'refused',
       refusal: {
         code: 'too-many-members',
-        reason: 'a DRB holds at most 64 members',
-        next: 'put some of them into a DRB of their own',
+        reason: 'a DRB holds at most 64 members; this would be 65',
+        next: 'put some of them into a DRB of their own and hold that DRB as one member',
       },
+      current: 1,
     })
   })
 

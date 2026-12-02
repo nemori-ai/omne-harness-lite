@@ -36,6 +36,8 @@ export function storeOver({ commit, read }: StoreWays): DrbStore {
     pending: (tenant, command) => commit(tenant, 'pending', command),
     dropOutbox: (tenant, id) => commit(tenant, 'dropOutbox', { id }),
     adopt: (tenant, command) => commit(tenant, 'adopt', command),
+    subscription: (tenant, command) => commit(tenant, 'subscription', command),
+    following: tenant => read(tenant, 'following', []),
     get: (tenant, id) => read(tenant, 'get', [id]),
     live: tenant => read(tenant, 'live', []),
     list: (tenant, query) => read(tenant, 'list', [query]),

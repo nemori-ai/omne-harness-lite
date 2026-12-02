@@ -1,4 +1,12 @@
-import type { Instant, OutboxItem, PendingSettle, ListQuery } from '@omne-harness/drb-contract'
+import type {
+  Feed,
+  Instant,
+  Intent,
+  ListQuery,
+  OutboxItem,
+  PendingSettle,
+  Written,
+} from '@omne-harness/drb-contract'
 import type { AdjustResult, Drb, DrbId, RecordEntry, TenantId } from '@omne-harness/drb-contract'
 import type { CloseCommand, CloseResult, PendingCommand } from './transactions/close.ts'
 import type {
@@ -15,6 +23,7 @@ import type {
   OperationResult,
 } from './transactions/operate.ts'
 import type { AdoptCommand, AdoptResult } from './transactions/select.ts'
+import type { SubscriptionCommand, SubscriptionResult } from './transactions/subscribe.ts'
 import type { AdoptedSelection, OperationEntry } from './txn.ts'
 
 /** What a commit answered. `unknown`: it is not known whether the facts were written. */
@@ -37,6 +46,10 @@ export interface DrbStore {
   pending(tenant: TenantId, command: PendingCommand): Promise<StoreAnswer<null>>
   dropOutbox(tenant: TenantId, id: string): Promise<StoreAnswer<null>>
   adopt(tenant: TenantId, command: AdoptCommand): Promise<StoreAnswer<AdoptResult>>
+  subscription(
+    tenant: TenantId,
+    command: SubscriptionCommand,
+  ): Promise<StoreAnswer<SubscriptionResult>>
 
   get(tenant: TenantId, id: DrbId): Promise<StoreRead<Drb | null>>
   /** Every DRB of the tenant that is not deleted: what the member graph and a derivation are read from. */
@@ -58,4 +71,11 @@ export interface DrbStore {
   adoption(tenant: TenantId, key: string): Promise<StoreRead<AdoptedSelection | null>>
   usedBy(tenant: TenantId, consumer: string): Promise<StoreRead<readonly DrbId[]>>
   usersOf(tenant: TenantId, drb: DrbId): Promise<StoreRead<readonly string[]>>
+  following(
+    tenant: TenantId,
+  ): Promise<
+    StoreRead<
+      Readonly<{ intents: readonly Intent[]; feeds: readonly Feed[]; written: readonly Written[] }>
+    >
+  >
 }

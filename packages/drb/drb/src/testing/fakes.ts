@@ -11,9 +11,12 @@ import type {
   ProgramCalls,
   ResourceKinds,
   DrbPorts,
+  Wanted,
 } from '@omne-harness/drb-contract'
 import {
   bindDirectoryPath,
+  recipientKey,
+  wantedKey,
   NO_CONTRIBUTION,
   type Asker,
   type DrbId,
@@ -124,12 +127,22 @@ export function fakePorts() {
   const selecting: Readonly<{ consumer: string; drb: DrbId | null; request: string }>[] = []
   const idle = new Map<string, Instant | null>()
   const subscribed = new Map<DrbId, Set<string>>()
-  const pruned: Readonly<{ consumer: string; drbs: readonly DrbId[] }>[] = []
   const handed: Readonly<{ to: string; input: string; words: string }>[] = []
   const calls: Call[] = []
   const live = new Set<string>()
   const scheduled = new Map<DrbId, readonly string[]>()
-  const answers = { select: DONE, able: DONE, hand: DONE, subscribe: DONE }
+  const notified = new Map<string, Pick<Wanted, 'recipient' | 'target'> & Partial<Wanted>>()
+  const writes: Wanted[] = []
+  const legacy = new Map<DrbId, readonly Readonly<{ consumer: string; origin: Json }>[]>()
+  const answers: Record<'select' | 'able' | 'hand' | 'subscribe' | 'remove', PortAnswer> &
+    Record<'origin', PortAnswer> = {
+    select: DONE,
+    able: DONE,
+    hand: DONE,
+    subscribe: DONE,
+    remove: DONE,
+    origin: DONE,
+  }
   /** What the session side answers for a handoff, by `<to>/<request key>`; one not set is absent. */
   const fates = new Map<string, PortRead<HandoffStanding>>()
   type Accepted = ((call: string) => Promise<void>) | undefined
@@ -156,18 +169,29 @@ export function fakePorts() {
   }
   const subscriptions: Subscriptions = {
     of: async (_tenant, drb) => read([...(subscribed.get(drb) ?? [])]),
-    async subscribe(_asker, consumer, drb) {
-      if (answers.subscribe.kind === 'done')
-        subscribed.set(drb, new Set([...(subscribed.get(drb) ?? []), consumer]))
-      return answers.subscribe
-    },
-    async unsubscribe(_asker, consumer, drb) {
-      subscribed.get(drb)?.delete(consumer)
+    standing: async (_tenant, drb) => read(legacy.get(drb) ?? []),
+    origin: async (_asker, recipient) =>
+      answers.origin.kind === 'done'
+        ? read({ wrote: recipientKey(recipient) })
+        : { kind: 'unavailable', reason: 'no call of the asker is open' },
+    has: async (_tenant, recipient, target) => read(notified.has(wantedKey({ recipient, target }))),
+    async write(_tenant, wanted) {
+      writes.push(wanted)
+      if (answers.subscribe.kind !== 'done') return answers.subscribe
+      notified.set(wantedKey(wanted), wanted)
+      const { recipient, target } = wanted
+      if (target.kind === 'drb' && recipient.kind === 'session')
+        subscribed.set(
+          target.drb,
+          new Set([...(subscribed.get(target.drb) ?? []), recipient.consumer]),
+        )
       return DONE
     },
-    async prune(_tenant, consumer, drbs) {
-      pruned.push({ consumer, drbs })
-      for (const drb of drbs) subscribed.get(drb)?.delete(consumer)
+    async remove(_tenant, recipient, target) {
+      if (answers.remove.kind !== 'done') return answers.remove
+      notified.delete(wantedKey({ recipient, target }))
+      if (target.kind === 'drb' && recipient.kind === 'session')
+        subscribed.get(target.drb)?.delete(recipient.consumer)
       return DONE
     },
   }
@@ -203,7 +227,9 @@ export function fakePorts() {
     selecting,
     idle,
     subscribed,
-    pruned,
+    notified,
+    writes,
+    legacy,
     handed,
     fates,
     calls,

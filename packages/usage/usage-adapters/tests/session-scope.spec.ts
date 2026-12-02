@@ -12,7 +12,12 @@ const org = organizationCodec.parse(`org_${'0'.repeat(26)}`)
 const acc = accountCodec.parse(`acc_${'1'.repeat(26)}`)
 if (!org.ok || !acc.ok) throw new Error('fixture tenant')
 const tenant = composeTenant(org.value, acc.value)
-const owners = { agent: '@omne-harness/agent', compaction: '@omne-harness/context-compaction' }
+const owners = {
+  agent: '@omne-harness/agent',
+  compaction: '@omne-harness/context-compaction',
+  models: '@omne-harness/model-tools',
+}
+const MODELS = { owner: owners.models, works: ['s-1'] }
 
 /** A payload as the session history hands it out: the typed JSON tree, not plain JSON. */
 const tree = (value: unknown): unknown => {
@@ -70,7 +75,7 @@ const resolve = (face: unknown) =>
   })
 
 describe('a session as usage consumer scopes (C20)', () => {
-  it('gives its executions under the agent and its compactions under the compaction provider, over every page', async () => {
+  it('gives its executions under the agent, its compactions under the compaction provider, over every page, and its Models calls under the tool', async () => {
     const h = history([
       page([started('exec-1'), compacted('compaction/k1')], 'c-1'),
       page([started('exec-2'), started('exec-1')], null),
@@ -81,6 +86,7 @@ describe('a session as usage consumer scopes (C20)', () => {
         consumers: [
           { owner: owners.agent, works: ['exec-1', 'exec-2'] },
           { owner: owners.compaction, works: [taskWork('compaction/k1')] },
+          MODELS,
         ],
       },
     })
@@ -124,19 +130,23 @@ describe('a session as usage consumer scopes (C20)', () => {
       ),
     ])
     expect(await resolve(h.face)).toEqual({
-      ok: { kind: 'found', consumers: [{ owner: owners.agent, works: ['exec-1'] }] },
+      ok: { kind: 'found', consumers: [{ owner: owners.agent, works: ['exec-1'] }, MODELS] },
     })
     expect(await resolve(history([page([], null)]).face)).toEqual({
-      ok: { kind: 'found', consumers: [] },
+      ok: { kind: 'found', consumers: [MODELS] },
     })
   })
 
   it('stops reading when the history says it is exhausted, or gives no next page', async () => {
     const done = history([{ ok: { entries: [started('exec-1')], next: 'more', exhausted: true } }])
-    expect(await resolve(done.face)).toMatchObject({ ok: { consumers: [{ works: ['exec-1'] }] } })
+    expect(await resolve(done.face)).toMatchObject({
+      ok: { consumers: [{ works: ['exec-1'] }, MODELS] },
+    })
     expect(done.asked).toHaveLength(1)
     const ended = history([{ ok: { entries: [started('exec-2')], next: null, exhausted: false } }])
-    expect(await resolve(ended.face)).toMatchObject({ ok: { consumers: [{ works: ['exec-2'] }] } })
+    expect(await resolve(ended.face)).toMatchObject({
+      ok: { consumers: [{ works: ['exec-2'] }, MODELS] },
+    })
     expect(ended.asked).toHaveLength(1)
   })
 

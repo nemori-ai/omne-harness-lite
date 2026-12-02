@@ -2,7 +2,13 @@ import type { AccessContribution, AnswerOf } from '@omne-harness/access-cordis-c
 import { readJsonText, writeJsonText, type JsonLimits } from '@omne-harness/json-text'
 import { createDrbServices } from '@omne-harness/drb'
 import { createDrbContribution, type DrbFaces } from '@omne-harness/drb-access'
-import type { DrbId, Instant, TenantId } from '@omne-harness/drb-contract'
+import {
+  NO_CONTRIBUTION,
+  type DrbId,
+  type Instant,
+  type ResourceKind,
+  type TenantId,
+} from '@omne-harness/drb-contract'
 import { drbProtocol, type DrbProtocol } from '@omne-harness/drb-protocol'
 import {
   createMemoryStore,
@@ -62,6 +68,41 @@ function wire<K extends Name>(name: K, answer: AnswerOf<Operations[K]>) {
 }
 
 export const dir = (identity: string) => ({ kind: 'workspace', identity })
+
+export const CUT = '2026-11-30T09:00:00.000Z' as Instant
+/** A kind that answers by revision 3: the member `live` is watched, `cut` cannot be told now and says what it last was, `plain` answers as revision 2 did. */
+export const feedKind: ResourceKind = {
+  title: 'Feed',
+  reference: 'a feed by its name: {"kind":"feed","identity":"live"}',
+  resolve: async ref => ({ state: 'found', title: ref.identity, describe: 'a feed' }),
+  availability: async ref =>
+    ref.identity === 'cut'
+      ? { state: 'basis-unavailable', reason: 'cut off', lastKnown: { state: 'ready', at: CUT } }
+      : { state: 'ready' },
+  operations: async () => ({ state: 'unsupported', reason: 'a feed is only read' }),
+  async changes(ref) {
+    const legacy = {
+      state: 'observable',
+      source: 'feed.items',
+      filter: { feed: ref.identity },
+    } as const
+    if (ref.identity === 'plain') return legacy
+    const filter = { tag: { in: ['a', 'b'] } }
+    return {
+      ...legacy,
+      subscriptions: [
+        { type: 'item.added', scope: { kind: 'subject', equals: ref.identity } },
+        { type: 'item.removed', filter },
+      ],
+      standing:
+        ref.identity === 'cut'
+          ? { state: 'interrupted', since: CUT, reason: 'cut off' }
+          : { state: 'watching' },
+    }
+  },
+  contributes: async () => NO_CONTRIBUTION,
+  settle: async () => ({ state: 'done' }),
+}
 export const role = (name: string) => ({ name, purpose: `the ${name}` })
 
 /** The real services of DRB over a memory store, a kind of directories and every port as a double, behind the plugin. */
@@ -72,7 +113,7 @@ export function world() {
   let minute = 0
   const services = createDrbServices({
     store,
-    kinds: kindsOf({ workspace: directoryKind(new Set(['/hidden'])) }),
+    kinds: kindsOf({ workspace: directoryKind(new Set(['/hidden'])), feed: feedKind }),
     ports: ports.ports,
     clock: {
       now: () => {

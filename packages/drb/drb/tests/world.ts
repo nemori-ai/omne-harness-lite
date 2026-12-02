@@ -81,8 +81,29 @@ export function world(
     })
     return valueOf(made).drb.id
   }
-  return { store, ports, services, make }
+  /** What the row does after every commit: hands the outbox over in order; an item DRB settles itself is handed when it says done, and `source-closed` of a DRB waits for its `unsubscribe-members`. */
+  async function drain(): Promise<string[]> {
+    const pending = await services.outbox.pending(TENANT)
+    if (pending.kind !== 'read') throw new Error('the outbox cannot be read')
+    const held = new Set<string>()
+    const handed: string[] = []
+    for (const item of pending.value) {
+      if (item.kind === 'source-closed' && held.has(item.drb)) continue
+      const own = item.kind === 'subscriptions' || item.kind === 'unsubscribe-members'
+      if (own && (await services.outbox.settle(TENANT, item.kind)).kind !== 'done') {
+        if (item.kind === 'unsubscribe-members') held.add(item.drb)
+        continue
+      }
+      await services.outbox.handed(TENANT, item.id)
+      handed.push(item.id)
+    }
+    return handed
+  }
+  return { store, ports, services, make, drain }
 }
+
+export const follow = (consumer: string, drb: DrbId, member: string | null = null) =>
+  ({ recipient: { kind: 'session', consumer }, drb, member }) as const
 
 export function valueOf<T>(outcome: Outcome<T>): T {
   if (outcome.kind !== 'done') throw new Error(`not done: ${JSON.stringify(outcome)}`)

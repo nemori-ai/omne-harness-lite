@@ -1048,6 +1048,9 @@ importers:
       '@omne-harness/media-cordis-contract':
         specifier: workspace:*
         version: link:../../packages/media/media-cordis-contract
+      '@omne-harness/media-drb':
+        specifier: workspace:*
+        version: link:../../packages/media/media-drb
       '@omne-harness/media-engine-pdf':
         specifier: workspace:*
         version: link:../../packages/media/media-engine-pdf
@@ -1087,6 +1090,9 @@ importers:
       '@omne-harness/model-storage-sql':
         specifier: workspace:*
         version: link:../../packages/model/model-storage-sql
+      '@omne-harness/model-tools':
+        specifier: workspace:*
+        version: link:../../packages/model/model-tools
       '@omne-harness/notification':
         specifier: workspace:*
         version: link:../../packages/notification/notification
@@ -1424,6 +1430,9 @@ importers:
       '@omne-harness/mcp-protocol':
         specifier: workspace:*
         version: link:../../packages/mcp/mcp-protocol
+      '@omne-harness/model-protocol':
+        specifier: workspace:*
+        version: link:../../packages/model/model-protocol
       '@omne-harness/page-bundle-protocol':
         specifier: workspace:*
         version: link:../../packages/assembly/page-bundle-protocol
@@ -6002,6 +6011,25 @@ importers:
         specifier: 'catalog:'
         version: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.13.6)(@vitest/coverage-v8@4.1.11)(happy-dom@21.0.4)(vite@8.3.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
 
+  packages/media/media-drb:
+    dependencies:
+      '@omne-harness/drb-contract':
+        specifier: workspace:*
+        version: link:../../drb/drb-contract
+      '@omne-harness/media-contract':
+        specifier: workspace:*
+        version: link:../media-contract
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.13.6
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.13.6)(@vitest/coverage-v8@4.1.11)(happy-dom@21.0.4)(vite@8.3.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
   packages/media/media-engine-pdf:
     dependencies:
       '@omne-harness/media-contract':
@@ -6516,6 +6544,49 @@ importers:
       fast-check:
         specifier: 'catalog:'
         version: 4.10.2
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.13.6)(@vitest/coverage-v8@4.1.11)(happy-dom@21.0.4)(vite@8.3.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
+  packages/model/model-tools:
+    dependencies:
+      '@omne-harness/content-block':
+        specifier: workspace:*
+        version: link:../../common/content-block
+      '@omne-harness/json-text':
+        specifier: workspace:*
+        version: link:../../common/json-text
+      '@omne-harness/legal-identity':
+        specifier: workspace:*
+        version: link:../../common/legal-identity
+      '@omne-harness/message':
+        specifier: workspace:*
+        version: link:../../common/message
+      '@omne-harness/modality':
+        specifier: workspace:*
+        version: link:../../common/modality
+      '@omne-harness/model-contract':
+        specifier: workspace:*
+        version: link:../model-contract
+      '@omne-harness/operation-result':
+        specifier: workspace:*
+        version: link:../../common/operation-result
+      '@omne-harness/schema-provider':
+        specifier: workspace:*
+        version: link:../../schema/schema-provider
+      '@omne-harness/tool-contract':
+        specifier: workspace:*
+        version: link:../../tool/tool-contract
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.5
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.13.6
       typescript:
         specifier: 'catalog:'
         version: 7.0.2

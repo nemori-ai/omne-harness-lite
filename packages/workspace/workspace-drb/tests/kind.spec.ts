@@ -233,14 +233,24 @@ describe('what a workspace member brings, its changes and its settling', () => {
     )
   })
 
-  it('can only be queried for changes, and has nothing to settle', async () => {
+  it('can only be queried for changes, has nothing to settle, and on waking says whether it could be read', async () => {
     const world = workspaceWorld()
     expect(await world.kind.changes(WHOLE, ASKER)).toEqual({
       state: 'query-only',
       how: 'list and read read it again; the workspace does not watch its directories',
     })
-    for (const event of ['sleep', 'wake', 'release', 'delete'] as const)
+    for (const event of ['sleep', 'release', 'delete'] as const)
       expect(await world.kind.settle(WHOLE, event, DRB, ASKER)).toEqual({ state: 'done' })
     expect(world.asked).toEqual([])
+    expect(await world.kind.settle(WHOLE, 'wake', DRB, ASKER)).toEqual({
+      state: 'done',
+      verified: true,
+    })
+    world.verifies({ kind: 'unavailable', diagnostic: 'the workspace row is not there' })
+    expect(await world.kind.settle(WHOLE, 'wake', DRB, ASKER)).toEqual({
+      state: 'done',
+      verified: false,
+      note: 'the workspace row is not there',
+    })
   })
 })

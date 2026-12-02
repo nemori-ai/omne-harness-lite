@@ -42,6 +42,7 @@ import {
   webToolModule,
 } from '@omne-harness/tool-definitions'
 import { agentsToolModule } from '@omne-harness/dispatch-tools'
+import { modelsToolModule } from '@omne-harness/model-tools'
 import { jobsToolModule, schedulesToolModule } from '@omne-harness/schedule-tools'
 import { TOOL_RESIDENCY_PRINCIPAL_KEY } from '../../src/entry/tool-residency-principal.ts'
 import {
@@ -178,13 +179,14 @@ describe('the current definitions Tool reads by name', () => {
 })
 
 describe('what a program may call in the release', () => {
-  it('marks Files, Web, Skills, Shell, Agents, Schedules and Jobs programmable, and no other tool', async () => {
+  it('marks Files, Web, Skills, Shell, Agents, Models, Schedules and Jobs programmable, and no other tool', async () => {
     const fixture = await releaseFixture()
     const programmable = fixture.manifest.entries.filter(entry => entry.programmable)
     expect(programmable.map(entry => entry.asset.name).sort()).toEqual([
       'Agents',
       'Files',
       'Jobs',
+      'Models',
       'Schedules',
       'Shell',
       'Skills',
@@ -203,6 +205,7 @@ describe('what a program may call in the release', () => {
       Web: okOf(webToolModule.createAuthor(tree(made.Web)), 'Web').facts,
       Skills: okOf(skillsToolModule.createAuthor(tree(made.Skills)), 'Skills').facts,
       Agents: okOf(agentsToolModule.createAuthor(tree(made.Agents)), 'Agents').facts,
+      Models: okOf(modelsToolModule.createAuthor(tree(made.Models)), 'Models').facts,
       Schedules: okOf(schedulesToolModule.createAuthor(tree(made.Schedules)), 'Schedules').facts,
       Jobs: okOf(jobsToolModule.createAuthor(tree(made.Jobs)), 'Jobs').facts,
     } as const
@@ -223,7 +226,7 @@ describe('what a program may call in the release', () => {
         .replaceAll(/\/\*\*.*?\*\//gs, '')
         .trim(),
     ).toBe('')
-    expect(Buffer.byteLength(text)).toBeLessThan(8 * 1024)
+    expect(Buffer.byteLength(text)).toBeLessThan(12 * 1024)
   })
 
   it('opens only the one-shot execute of Shell, closed when the call names a terminal', async () => {
@@ -406,6 +409,7 @@ describe('the startup snapshot', () => {
       '@omne-harness/assets-tools',
       '@omne-harness/agent-tools',
       '@omne-harness/drb-tools',
+      '@omne-harness/model-tools',
     ])
   })
 

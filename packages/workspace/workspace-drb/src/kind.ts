@@ -1,4 +1,5 @@
 import {
+  settledOnWake,
   bindDirectoryPath,
   NO_CONTRIBUTION,
   type Asker,
@@ -168,6 +169,10 @@ export function createWorkspaceKind(ports: WorkspaceMemberPorts): ResourceKind {
         ],
       }
     },
-    settle: async () => ({ state: 'done' }),
+    async settle(ref, event, _drb, asker) {
+      return event === 'wake'
+        ? settledOnWake(available(await lookAt(ports, ref, asker)))
+        : { state: 'done' }
+    },
   }
 }

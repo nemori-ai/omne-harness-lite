@@ -61,7 +61,7 @@ it('takes the services at each call: present, a list is read through them', asyn
   const body = bodyOf('list', { tenant: TENANT, state: 'open', text: '', limit: 5 })
   expect(await contribution.operations.list(call, body)).toEqual({
     outcome: 'succeeded',
-    body: { drbs: [] },
+    body: { drbs: [], more: false },
   })
 })
 

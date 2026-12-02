@@ -1,5 +1,5 @@
-// A session as consumer scopes: its executions under the agent's owner, and its compactions under
-// the compaction provider's owner, each rebuilt from the session's history.
+// A session as consumer scopes: its executions (agent) and compactions (compaction provider), rebuilt
+// from its history, and the calls of the Models tool, whose work is the session itself.
 import { decodeCompactionTaskId, encodeCompactionTaskRef } from '@omne-harness/agent-contract'
 import type { JsonValue } from '@omne-harness/json-text'
 import type { TenantId } from '@omne-harness/legal-identity'
@@ -7,7 +7,7 @@ import { fail, succeed } from '@omne-harness/operation-result'
 import type { HistoryEntry, SessionHistory, SessionId } from '@omne-harness/session-contract'
 import type { UsageConsumer, UsageSessionScope } from '@omne-harness/usage-contract'
 
-export type ScopeOwners = Readonly<{ agent: string; compaction: string }>
+export type ScopeOwners = Readonly<{ agent: string; compaction: string; models: string }>
 
 const KINDS = ['run.started', 'message.compaction'] as const
 
@@ -34,6 +34,7 @@ function compactionWork(entry: HistoryEntry, tenant: TenantId): string | null {
 function consumersOf(
   entries: readonly HistoryEntry[],
   tenant: TenantId,
+  session: string,
   owners: ScopeOwners,
 ): readonly UsageConsumer[] {
   const executions = new Set<string>()
@@ -47,6 +48,7 @@ function consumersOf(
   const scopes: UsageConsumer[] = []
   if (executions.size > 0) scopes.push({ owner: owners.agent, works: [...executions] })
   if (compactions.size > 0) scopes.push({ owner: owners.compaction, works: [...compactions] })
+  scopes.push({ owner: owners.models, works: [session] })
   return scopes
 }
 
@@ -87,7 +89,10 @@ export function sessionUsageScope<P>(
       } catch {
         return fail({ kind: 'unavailable', diagnostic: 'the session history threw' })
       }
-      return succeed({ kind: 'found', consumers: consumersOf(entries, tenant, input.owners) })
+      return succeed({
+        kind: 'found',
+        consumers: consumersOf(entries, tenant, session, input.owners),
+      })
     },
   }
 }

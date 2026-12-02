@@ -69,7 +69,7 @@ async function releasedWith(services: DrbServices, title: string, roles: readonl
 }
 
 describe('收尾没收完 as a standing item of DRB', () => {
-  it('is one item per DRB, titled with its name and the roles it waits for, cut to what a title holds', () => {
+  it('is one item per DRB, titled with its name and the roles it waits for; one too long for a title ends in an ellipsis', () => {
     const long = '长'.repeat(300)
     const items = unsettledItems([
       {
@@ -100,7 +100,7 @@ describe('收尾没收完 as a standing item of DRB', () => {
         source: 'drb.drbs',
         type: 'drb.unsettled',
         subject: 'drb_00000002',
-        title: [...`「${long}」收尾没收完：还差 x`].slice(0, 200).join(''),
+        title: `「${'长'.repeat(198)}…`,
         locator: { kind: 'drb', ref: 'drb_00000002' },
         since: '2026-12-01T09:01:00.000Z',
       },

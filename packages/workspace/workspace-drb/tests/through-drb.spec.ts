@@ -64,7 +64,7 @@ it('works as a member of a DRB: shown usable, an operation bound to the file too
     refusal: {
       code: 'out-of-scope',
       reason: 'path leaves this member by ..',
-      next: 'stay within what this member covers',
+      next: 'give what this operation takes, as show lists its parameters, and stay within what this member covers',
     },
   })
 

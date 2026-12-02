@@ -1,5 +1,12 @@
-import { touchedAt } from '@omne-harness/drb-contract'
-import type { OutboxItem, PendingSettle, ListQuery } from '@omne-harness/drb-contract'
+import { feedKey, intentKey, touchedAt, wantedKey } from '@omne-harness/drb-contract'
+import type {
+  Feed,
+  Intent,
+  ListQuery,
+  OutboxItem,
+  PendingSettle,
+  Written,
+} from '@omne-harness/drb-contract'
 import type {
   Actor,
   Drb,
@@ -17,6 +24,7 @@ import { adjustDrb, createDrb, sleepDrb } from '../transactions/manage.ts'
 import { noteRecord, recordOperation } from '../transactions/operate.ts'
 import { adoptSelection } from '../transactions/select.ts'
 import type { AdoptedSelection, DrbTxn, OperationEntry, RequestRecord } from '../txn.ts'
+import { writeSubscription } from '../transactions/subscribe.ts'
 import { marksOf, stillUsing } from '../use-records.ts'
 
 export type TenantFacts = {
@@ -28,6 +36,10 @@ export type TenantFacts = {
   outbox: Map<string, OutboxItem>
   pending: Map<string, PendingSettle>
   adoptions: Map<string, AdoptedSelection>
+  intents: Map<string, Intent>
+  feeds: Map<string, Feed>
+  written: Map<string, Written>
+  ticks: Map<string, number>
 }
 
 export const emptyFacts = (): TenantFacts => ({
@@ -39,6 +51,10 @@ export const emptyFacts = (): TenantFacts => ({
   outbox: new Map(),
   pending: new Map(),
   adoptions: new Map(),
+  intents: new Map(),
+  feeds: new Map(),
+  written: new Map(),
+  ticks: new Map(),
 })
 
 const pendingKey = (drb: DrbId, member: MemberId, event: SettleEvent) =>
@@ -83,6 +99,19 @@ export function memoryTxn(facts: TenantFacts): DrbTxn {
     dropAdoptions(drb) {
       for (const [key, adoption] of facts.adoptions)
         if (adoption.drb === drb) facts.adoptions.delete(key)
+    },
+    intents: () => [...facts.intents.values()],
+    putIntent: intent => void facts.intents.set(intentKey(intent), intent),
+    dropIntent: key => facts.intents.delete(key),
+    feeds: () => [...facts.feeds.values()],
+    putFeed: feed => void facts.feeds.set(feedKey(feed.within, feed.member), feed),
+    written: () => [...facts.written.values()],
+    putWritten: row => void facts.written.set(wantedKey(row), row),
+    dropWritten: key => void facts.written.delete(key),
+    tick(name) {
+      const next = (facts.ticks.get(name) ?? 0) + 1
+      facts.ticks.set(name, next)
+      return next
     },
     putOutbox: item => void facts.outbox.set(item.id, item),
     outbox: () => [...facts.outbox.values()],
@@ -130,6 +159,10 @@ export function createMemoryStore(): MemoryStore {
     outbox: new Map(facts.outbox),
     pending: new Map(facts.pending),
     adoptions: new Map(facts.adoptions),
+    intents: new Map(facts.intents),
+    feeds: new Map(facts.feeds),
+    written: new Map(facts.written),
+    ticks: new Map(facts.ticks),
   })
   async function commit<T>(tenant: TenantId, run: (txn: DrbTxn) => T): Promise<StoreAnswer<T>> {
     const fail = failing
@@ -159,6 +192,9 @@ export function createMemoryStore(): MemoryStore {
     pending: (tenant, command) => commit(tenant, txn => writePending(txn, command)),
     dropOutbox: (tenant, id) => commit(tenant, txn => dropOutbox(txn, { id })),
     adopt: (tenant, command) => commit(tenant, txn => adoptSelection(txn, command)),
+    subscription: (tenant, command) => commit(tenant, txn => writeSubscription(txn, command)),
+    following: tenant =>
+      read(tenant, txn => ({ intents: txn.intents(), feeds: txn.feeds(), written: txn.written() })),
     get: (tenant, id) => read(tenant, txn => txn.drb(id)),
     live: tenant => read(tenant, txn => txn.live()),
     list: (tenant, query) =>

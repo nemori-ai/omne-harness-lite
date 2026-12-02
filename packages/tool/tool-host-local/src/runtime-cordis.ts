@@ -153,7 +153,7 @@ export function createLocalToolRuntimePlugins(given: LocalToolRuntimeInput) {
     records: {
       name: 'local-tool-records',
       apply(ctx: Context) {
-        records ??= createRuntimeRecords(input, stages)
+        records ??= createRuntimeRecords(input, stages, async wake => host?.schedule(wake))
         publishRuntimeRecords(ctx, records)
       },
     },

@@ -86,7 +86,11 @@ export const DIAGNOSTICS_KINDS = [
   'message.compaction',
 ] as const
 
-export function modelRowsOperatorConfig(options: { storageRoot: string; modelRoute?: string }) {
+export function modelRowsOperatorConfig(options: {
+  storageRoot: string
+  modelRoute?: string
+  unacknowledgedResults?: number
+}) {
   const profiles = {
     retryPolicy: { owner: 'r9', name: 'retry', revision: '1', digest: '0'.repeat(64) },
     compactionTriggerPercent: '80',
@@ -161,13 +165,18 @@ export function modelRowsOperatorConfig(options: { storageRoot: string; modelRou
         evidence: { ...MODEL_TEST_ADOPTION, name: 'goal-decisions-consumer-evidence' },
         work: { kind: 'exempt' },
       },
+      {
+        consumerOwner: '@omne-harness/model-tools',
+        evidence: { ...MODEL_TEST_ADOPTION, name: 'model-tools-consumer-evidence' },
+        work: { kind: 'exempt' },
+      },
     ],
     limits: {
       scanPageCalls: 100,
       resultPageParts: 16,
       resultPageTargetBytes: 4096,
       readIdleMs: 1000,
-      unacknowledgedResults: 1,
+      unacknowledgedResults: options.unacknowledgedResults ?? 1,
     },
     requestChunkBytes: 65536,
     combinationVersion: COMBINATION_VERSION,
@@ -323,6 +332,7 @@ export function toolRowsOperatorConfig(options: { storageRoot: string; exaEndpoi
       AppView: { resultMaxBytes: 65_536, ...LOCAL_IMAGE_BUDGET },
       Sessions: { resultMaxBytes: 131_072 },
       Agents: { resultMaxBytes: 1_048_576 },
+      Models: { resultMaxBytes: 131_072 },
       Goal: { resultMaxBytes: 1_048_576 },
       SwitchWorkspace: { resultMaxBytes: 65_536 },
       Loops: { resultMaxBytes: 65_536 },
@@ -441,6 +451,7 @@ export function operatorLayer(options: {
   modelRoute?: string
   maxJsonDepth?: number
   exaEndpoint?: string
+  unacknowledgedResults?: number
 }): unknown {
   const deadline = options.shutdownDeadlineMs ?? SHUTDOWN_DEADLINE_MS
   const model = modelRowsOperatorConfig(options)

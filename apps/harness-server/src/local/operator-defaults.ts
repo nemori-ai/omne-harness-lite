@@ -1,4 +1,5 @@
 import { GOAL_DECISIONS_CONSUMER } from '@omne-harness/goal-decisions'
+import { MODELS_CONSUMER } from '@omne-harness/model-tools'
 import { z } from 'zod'
 import { pathsOf, type ServerLocations } from './locations.ts'
 import { isSecretName, type ServerSettings, type StorageLimits } from './settings.ts'
@@ -198,6 +199,11 @@ function modelRecords(combinationVersion: string) {
       {
         consumerOwner: GOAL_DECISIONS_CONSUMER,
         evidence: { ...ADOPTION, name: 'local-single-user/goal-decisions-consumer-evidence' },
+        work: { kind: 'exempt' },
+      },
+      {
+        consumerOwner: MODELS_CONSUMER,
+        evidence: { ...ADOPTION, name: 'local-single-user/model-tools-consumer-evidence' },
         work: { kind: 'exempt' },
       },
     ],
@@ -566,6 +572,7 @@ const LOCAL_TOOL_CONSTRUCTION = Object.freeze({
   AppView: { resultMaxBytes: 65_536, ...LOCAL_IMAGE_BUDGET },
   Sessions: { resultMaxBytes: 131_072 },
   Agents: { resultMaxBytes: 1_048_576 },
+  Models: { resultMaxBytes: 131_072 },
   Goal: { resultMaxBytes: 1_048_576 },
   SwitchWorkspace: { resultMaxBytes: 65_536 },
   Loops: { resultMaxBytes: 65_536 },

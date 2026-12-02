@@ -172,6 +172,10 @@ export const drbExecutor = {
   },
 }
 
+/** One result too large to give: how large, how much one result holds, and how to ask for less. */
+const tooLarge = (bytes: number, maximum: number) =>
+  `the DRB result has ${String(bytes)} bytes; one result holds at most ${String(maximum)}. Ask for less: find and history take limit, and an operation of a member takes its own narrower input`
+
 const constructionSchema = z.strictObject({ resultMaxBytes: z.int().min(64) })
 
 type Operation = ToolOperation<null, ToolMessageContentBlock>
@@ -205,10 +209,12 @@ function operationOf(name: DrbCommandName, maximum: number) {
       },
       output: {
         adoption: drbAdoption,
-        check: ({ value }: { value: unknown }) =>
-          typeof value === 'string' && utf8(value).byteLength <= maximum
+        check: ({ value }: { value: unknown }) => {
+          const bytes = typeof value === 'string' ? utf8(value).byteLength : -1
+          return typeof value === 'string' && bytes <= maximum
             ? succeed(value)
-            : fail({ reason: 'the DRB result exceeds resultMaxBytes' }),
+            : fail({ reason: tooLarge(bytes, maximum) })
+        },
       },
       renderer: { render: (value: string) => succeed(value) },
       program: { kind: 'none' },

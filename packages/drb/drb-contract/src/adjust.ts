@@ -1,4 +1,5 @@
 import { admit, standingOf } from './lifecycle.ts'
+import { definitionProblem, type LimitRefusal } from './limits.ts'
 import {
   DRB_KIND,
   refusal,
@@ -27,9 +28,9 @@ export type Change = Readonly<{
   roles?: readonly Readonly<{ id: MemberId; role: Role }>[]
 }>
 
-export type AdjustRefusal = Refusal<
-  'not-found' | 'released' | 'stale-revision' | 'unknown-member' | 'cycle' | 'too-many-members'
->
+export type AdjustRefusal =
+  | Refusal<'not-found' | 'released' | 'stale-revision' | 'unknown-member' | 'cycle'>
+  | LimitRefusal
 export type AdjustResult =
   | Readonly<{ kind: 'adjusted'; drb: Drb; added: readonly MemberId[]; touchesGraph: boolean }>
   | Readonly<{
@@ -38,8 +39,6 @@ export type AdjustResult =
       current?: number
       through?: readonly DrbId[]
     }>
-
-export const MEMBER_LIMIT = 64
 
 const innerOf = (drb: Drb): readonly DrbId[] =>
   drb.definition.members
@@ -161,14 +160,6 @@ export function decideAdjust(
     addMembers(tenant, id, draft, change.add ?? []) ??
     moveAndRename(draft, change)
   if (refused !== null) return refused
-  if (draft.members.length > MEMBER_LIMIT)
-    return refuse(
-      refusal(
-        'too-many-members',
-        `a DRB holds at most ${String(MEMBER_LIMIT)} members`,
-        'put some of them into a DRB of their own',
-      ),
-    )
   const next: Definition = {
     revision: definition.revision + 1,
     title: change.title ?? definition.title,
@@ -177,6 +168,8 @@ export function decideAdjust(
     members: draft.members,
     sleep: change.sleep ?? definition.sleep,
   }
+  const unfit = definitionProblem(next)
+  if (unfit !== null) return refuse(unfit, { current: definition.revision })
   return {
     kind: 'adjusted',
     drb: { ...(drb as Drb), definition: next, minted: draft.minted, updatedAt: now },

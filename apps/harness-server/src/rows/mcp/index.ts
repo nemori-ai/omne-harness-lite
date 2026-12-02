@@ -11,6 +11,7 @@ import {
   mcpEndpointGates,
   type ActionDiscovery,
   type ActionInvoker,
+  type EndpointStatus,
   type Millis,
 } from '@omne-harness/mcp-contract'
 import type {
@@ -73,7 +74,16 @@ import { keptAdoption, keptSettings, type AdoptionStamp, type HeldRefs } from '.
 import { placedEndpoints, placedSettingsKey } from './placed.ts'
 import { askerLayersOf } from '../tenant-assets/asker-layers.ts'
 import { createOutputCheck } from './output-check.ts'
-import { McpMemberLookService, mcpMemberLook, mcpMemberLookKey } from './member-look.ts'
+import {
+  McpMemberLookService,
+  mcpEventTroublesKey,
+  mcpMemberLook,
+  mcpMemberLookKey,
+  mcpMemberRefresh,
+  type MemberSources,
+} from './member-look.ts'
+import { domainCallerOf } from '../tool-bindings/domain-caller.ts'
+import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
 import { mcpPersonAsk } from './person.ts'
 import { mountMcpOAuth } from './oauth.ts'
 import { sweepingRemoved } from './removed-holdings.ts'
@@ -335,15 +345,26 @@ const mcpPlugin: Plugin.Object = {
       },
     })
     sources.contribute(source)
-    new McpMemberLookService(
-      ctx,
-      mcpMemberLook({
-        held,
-        programmable: (tenant, endpoint) => programCallsOpen(facts, tenant, endpoint),
-        discovery: () =>
-          ctx.get(mcpActionDiscoveryKey, false) as ActionDiscovery<unknown> | undefined,
-      }),
-    )
+    const memberSources: MemberSources = {
+      held,
+      programmable: (tenant, endpoint) => programCallsOpen(facts, tenant, endpoint),
+      discovery: () =>
+        ctx.get(mcpActionDiscoveryKey, false) as ActionDiscovery<unknown> | undefined,
+      // An asker that is no agent of a session is the person acting for the tenant.
+      person: async (asker, tenant) =>
+        (await domainCallerOf(toolRuntimeHolder(ctx).verifier(), asker.principal, tenant)) ===
+        undefined,
+      troubles: tenant => ctx.get(mcpEventTroublesKey, false)?.of(tenant) ?? null,
+      connectBound: config.bridge.connectBoundMs as Millis,
+      async connection(access, ref) {
+        const status = ctx.get(mcpEndpointStatusKey, false) as
+          | EndpointStatus<unknown, unknown>
+          | undefined
+        const seen = await status?.inspect(access, ref)
+        return seen !== undefined && 'ok' in seen ? seen.ok.connection : undefined
+      },
+    }
+    new McpMemberLookService(ctx, mcpMemberLook(memberSources), mcpMemberRefresh(memberSources))
     ctx.plugin(
       mcpSkillSourcePlugin({
         endpoints: asker => held(asker.tenant),
