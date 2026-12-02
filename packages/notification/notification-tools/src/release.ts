@@ -9,14 +9,18 @@ function opening(text: string): string {
   return points.length <= TEXT_LIMIT ? text : `${points.slice(0, TEXT_LIMIT - 1).join('')}…`
 }
 
-/** What one send would post, for the person who releases it: always to the owner, as the call wrote it. */
+const POST_TYPES = { urgent: '要紧的一条', routine: '例行的一条' } as const
+
+/** What one send would post, for the person who releases it: always to the owner, as the call wrote it. Its type,
+ * not its level: the level is the recipient's choice for that type. */
 export const describeSend: ToolReleaseDescriber<NotificationsArguments> = async ({
   arguments: args,
 }) => {
   if (args.command !== 'send') throw new TypeError('only send is described')
-  const { title, body, replace, renotify } = args.params
+  const { title, body, replace, renotify, type } = args.params
   const rows: ReleaseRow[] = [
     { label: '收件人', value: '你' },
+    { label: '类型', value: POST_TYPES[type ?? 'routine'] },
     { label: '标题', value: opening(title) },
   ]
   if (body !== undefined && body.trim() !== '') rows.push({ label: '正文', value: opening(body) })

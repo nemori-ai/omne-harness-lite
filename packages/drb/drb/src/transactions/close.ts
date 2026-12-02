@@ -37,7 +37,7 @@ function operationSince(txn: DrbTxn, drb: DrbId, seenSeq: number): boolean {
   return txn.records(drb, seenSeq, RECORD_PAGE).some(entry => entry.what.kind === 'operation')
 }
 
-/** Releases or deletes a DRB in one commit: its life, the record, a snapshot of each call that has not ended, and what is owed to those that subscribed to it and to the DRBs that hold it. An operation recorded after the impact was read makes the confirmed basis stale. / */
+/** Releases or deletes a DRB in one commit: its life, the record, a snapshot of each operation that has not ended, and what is owed to those that subscribed to it and to the DRBs that hold it. An operation recorded after the impact was read makes the confirmed basis stale. / */
 export function closeDrb(txn: DrbTxn, command: CloseCommand): CloseResult {
   const { action, id, confirmed, seenSeq, by, at } = command
   const drb = txn.drb(id) ?? undefined

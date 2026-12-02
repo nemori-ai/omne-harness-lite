@@ -1,22 +1,42 @@
 // @module-tag slow
 import { writeFileSync } from 'node:fs'
+import { setTimeout as sleep } from 'node:timers/promises'
 import { dirname, join } from 'node:path'
 import { tenantCodec } from '@omne-harness/legal-identity'
-import { tenantIdSchema } from '@omne-harness/notification-contract'
-import { notificationInboxKey } from '@omne-harness/notification-cordis-contract/cordis'
-import { scheduleCarriersKey } from '@omne-harness/schedule-cordis-contract/cordis'
+import { accountCodec } from '@omne-harness/legal-identity'
+import { TIERED_KIND, tenantIdSchema, tieredDefaults } from '@omne-harness/notification-contract'
+import {
+  notificationInboxKey,
+  notificationSubscriptionsKey,
+} from '@omne-harness/notification-cordis-contract/cordis'
+import { UNIT_ORIGIN_OWNER } from '@omne-harness/notification-session'
+import {
+  ScheduleJobIdSchema,
+  type ScheduleCallContext,
+  type ScheduleOwner,
+} from '@omne-harness/schedule-contract'
+import { runtimeContextTenantScopeKey } from '@omne-harness/runtime-context-cordis-contract/cordis'
+import {
+  scheduleCarriersKey,
+  scheduleExecutorsKey,
+  scheduleJobsKey,
+} from '@omne-harness/schedule-cordis-contract/cordis'
 import { identitiesOf } from '@omne-harness/schedule-session'
 import { simulatedTime } from '@omne-harness/time-source/simulated'
 import { describe, expect, it } from 'vitest'
+import { tenantScopeIssuerOf } from '../../../src/entry/principals.ts'
+import { createStandingItemsReader } from '../../../src/rows/notification/standing.ts'
 import { bodyOf, type CliRun } from '../../r9/support.ts'
 import { answeringDecisions } from '../../support/decisions-script.ts'
 import {
   historyOf,
   onReleaseTreeRuns,
+  type Entry,
   pollUntil,
   toolCallsByRequest,
   type ReleaseTree,
 } from '../../support/release-tree.ts'
+import type { GatewayScript } from '../../../src/lab/model-gateway/gateway.ts'
 import { DRAFT, WRITE } from '../goal/journey.ts'
 
 const TRACK = {
@@ -126,6 +146,64 @@ const childOf = (tree: ReleaseTree, jobId: string) => {
   const owner = { kind: 'tenant', tenantId: text.ok ? text.value : '', ownerId: '' }
   return identitiesOf({ owner: owner as never, jobId: jobId as never })?.session ?? ''
 }
+
+/** What needs the owner, from notification: the standing items of the tenant. */
+function standingOf(tree: ReleaseTree) {
+  const { tenant } = tree.registrar()
+  const principal = tenantScopeIssuerOf(tree.env)(tenant)
+  const text = tenantCodec.encode(tenant)
+  if (principal === undefined || !text.ok) throw new Error('fixture: the tenant-level scope')
+  const reader = createStandingItemsReader<unknown>({
+    scope: () => tree.scope.get(runtimeContextTenantScopeKey),
+    principal: async () => principal,
+  })
+  return async () => {
+    const read = await reader.read(tenantIdSchema.parse(text.value))
+    return read.kind === 'ok'
+      ? read.items
+          .filter(item => item.source === 'notification.system')
+          .map(item => [item.type, item.title])
+      : read.kind
+  }
+}
+
+function ownerOf(tree: ReleaseTree): ScheduleOwner {
+  const { tenant } = tree.registrar()
+  const text = tenantCodec.encode(tenant)
+  const account = accountCodec.encode(tenant.account)
+  if (!text.ok || !account.ok) throw new Error('fixture: the tenant')
+  return { kind: 'tenant', tenantId: text.value, ownerId: account.value } as ScheduleOwner
+}
+const accountOf = (tree: ReleaseTree): string => {
+  const account = accountCodec.encode(tree.registrar().tenant.account)
+  return account.ok ? account.value : ''
+}
+const asOwner = (tree: ReleaseTree): ScheduleCallContext => ({
+  principalRef: 'test',
+  owner: ownerOf(tree),
+  actor: { kind: 'human', actorRef: accountOf(tree) },
+  authContextRef: 'test',
+  requestId: 'test',
+  originatingSessionRef: null,
+})
+
+const isUnitInput = (entry: Entry) =>
+  entry.kind === 'message.system_reminder' &&
+  (entry.payload as { source?: { owner?: unknown } }).source?.owner === UNIT_ORIGIN_OWNER
+const count = (entries: readonly Entry[], kind: string) =>
+  entries.filter(entry => entry.kind === kind).length
+
+/** A gate a scripted model request waits at until the test opens it. */
+function gate() {
+  let open = () => {}
+  const opened = new Promise<void>(resolve => {
+    open = resolve
+  })
+  return { open, opened }
+}
+
+/** A local minute of UTC, as a recurrence names it. */
+const localOf = (epochMs: number) => new Date(epochMs).toISOString().slice(0, 19)
 
 describe('a timed handoff on the release tree', () => {
   it(
@@ -249,6 +327,215 @@ describe('a timed handoff on the release tree', () => {
             })
             expect(sent).toEqual({ kind: 'refused', reason: 'recipient-not-admissible' })
             expect(await agentInbox(tree, elsewhere)).toEqual([])
+          },
+        ],
+      )
+    },
+  )
+
+  it(
+    'the return to a master archived before it: the delivery is blocked, the return stays in its inbox, the owner sees it among what needs them, and no other session gets it',
+    { tags: ['slow'], timeout: 300_000 },
+    async () => {
+      await onReleaseTreeRuns(
+        {
+          permission: 'bypass-permissions',
+          collaboration: 'auto-drive',
+          script: answeringDecisions(
+            toolCallsByRequest(() => []),
+            () => ({ criterion: 'holds' }),
+          ),
+          time: fastTime(),
+          rowConfig: { schedule: { dispatch: { intervalMs: 5_000, gapMs: 600_000 } } },
+        },
+        [
+          async tree => {
+            const standing = standingOf(tree)
+            const master = await createMaster(tree)
+            const other = await createMaster(tree)
+            expect('ok' in (await tree.archive(master))).toBe(true)
+            expect(await standing()).toEqual([])
+            const schedule = await scheduled(tree, 'blocked-handoff', master)
+            const done = await concluded(tree, schedule)
+            const jobId = String(done[0]?.['job'])
+            const kept = await pollUntil(
+              'the return kept in the inbox of the archived master',
+              () => agentInbox(tree, master),
+              entries => entries.length > 0,
+            )
+            expect(kept.map(view => [view.source, view.identity.eventId, view.cause.kind])).toEqual(
+              [['schedule.handoffs', `${jobId}:return`, 'named']],
+            )
+            expect(
+              await pollUntil(
+                'the blocked delivery among what needs the owner',
+                standing,
+                items => Array.isArray(items) && items.length > 0,
+              ),
+            ).toEqual([['delivery-blocked', '通知推不到「会话输入」']])
+            expect((await historyOf(tree, master)).filter(e => e.kind === 'run.started')).toEqual(
+              [],
+            )
+            expect(await agentInbox(tree, other)).toEqual([])
+            expect((await historyOf(tree, other)).filter(e => e.kind === 'run.started')).toEqual([])
+          },
+        ],
+      )
+    },
+  )
+
+  it(
+    'a child still at work makes the next slots skip and starting its Job again answers the same child; the return finds the master busy, stays out of its turn, and wakes it after',
+    { tags: ['slow'], timeout: 300_000 },
+    async () => {
+      const HOLD = 'wait for go-master'
+      const child = gate()
+      const work = toolCallsByRequest(body => {
+        const messages = (JSON.parse(body) as { messages?: readonly { role?: string }[] }).messages
+        const last = messages?.at(-1)
+        if (body.includes(HOLD))
+          return last?.role !== 'tool' && JSON.stringify(last ?? '').includes(HOLD)
+            ? [
+                {
+                  id: 'call_wait_master',
+                  tool: 'Shell',
+                  arguments: JSON.stringify({
+                    command: 'execute',
+                    intent: 'wait for a file',
+                    params: { script: 'while [ ! -f go-master ]; do sleep 0.1; done' },
+                  }),
+                },
+              ]
+            : []
+        if (!body.includes(DRAFT.purpose) || body.includes(TRACK.id)) return []
+        return body.includes(WRITE.id) ? [TRACK] : [WRITE]
+      })
+      // The child's first request waits at the gate: its Job stays at work while the next slots come.
+      const holding: GatewayScript = async request => {
+        if (request.body.includes(DRAFT.purpose) && !request.body.includes(WRITE.id))
+          await child.opened
+        return work(request)
+      }
+      const time = simulatedTime({ wall: Date.parse('2027-03-01T00:00:10.000Z') })
+      time.run({ speed: 30 })
+      await onReleaseTreeRuns(
+        {
+          permission: 'bypass-permissions',
+          collaboration: 'auto-drive',
+          script: answeringDecisions(holding, () => ({ criterion: 'holds' })),
+          time: { source: time.source, protocol: 'simulated-clock' },
+          extraHistoryKinds: ['message.system_reminder'],
+          rowConfig: { schedule: { dispatch: { intervalMs: 5_000, gapMs: 600_000 } } },
+        },
+        [
+          async tree => {
+            const masterRef = await tree.startSession(HOLD)
+            await pollUntil(
+              'the master to wait in its turn',
+              () => historyOf(tree, masterRef),
+              entries => entries.some(entry => entry.kind === 'message.assistant'),
+            )
+            const text = tenantCodec.encode(tree.registrar().tenant)
+            const tenant = tenantIdSchema.parse(text.ok ? text.value : '')
+            const own = { kind: 'agent', ref: masterRef } as const
+            const asMaster = { tenant, subject: null, actor: { kind: 'agent', recipient: own } }
+            // A beat each minute; held while busy up to a bound far past this test.
+            const beat = { ...tieredDefaults(1).batches[0]!, boundMs: 3_600_000 }
+            const params = { ...tieredDefaults(1), batches: [beat], holdWhenBusy: true }
+            const set = await tree.scope
+              .get(notificationSubscriptionsKey)
+              ?.setStrategy(asMaster as never, own, { kind: TIERED_KIND, params })
+            expect(set).toMatchObject({ kind: 'done' })
+
+            const first = Math.ceil(time.source.now() / 60_000) * 60_000 + 60_000
+            const three = {
+              ...handoff('busy-handoff', masterRef),
+              recurrence: {
+                kind: 'cron',
+                expression: '* * * * *',
+                begin: localOf(first - 1000),
+                until: localOf(first + 150_000),
+              },
+              limits: { eligibleLimit: null, jobLimit: null, excludeDates: [] },
+            }
+            const file = join(dirname(tree.home), 'busy-handoff.json')
+            writeFileSync(file, JSON.stringify(three))
+            const create = ['schedule', 'create', '--definition-file', file, '--create-id', 'b']
+            const schedule = String(succeeded(await tree.cli(create))['schedule'])
+            type Row = Readonly<{ kind: string; at: string; disposition: string; reason: string }>
+            const slots = async () => {
+              const read = await tree.cli(['schedule', 'jobs', '--schedule', schedule])
+              if (read.result?.['outcome'] === 'basis-unavailable') return []
+              return (succeeded(read)['items'] as (Row & { job: Record<string, unknown> | null })[])
+                .filter(row => row.kind === 'slot')
+                .map(row => [row.at, row.disposition, row.reason, row.job?.['job'] ?? null])
+                .sort((left, right) => String(left[0]).localeCompare(String(right[0])))
+            }
+            const disposed = await pollUntil(
+              'three slots disposed',
+              slots,
+              seen => seen.length === 3,
+            )
+            const jobId = String(disposed[0]?.[3])
+            const at = (n: number) => new Date(first + n * 60_000).toISOString()
+            expect(disposed).toEqual([
+              [at(0), 'acceptedExecution', 'accepted', jobId],
+              [at(1), 'skipped', 'overlap', null],
+              [at(2), 'skipped', 'overlap', null],
+            ])
+            const children = async () =>
+              (
+                succeeded(await tree.cli(['list-sessions']))['sessions'] as Record<
+                  string,
+                  unknown
+                >[]
+              )
+                .filter(item => item['parent'] === masterRef)
+                .map(item => item['session'])
+            const made = childOf(tree, jobId)
+            expect(await children()).toEqual([made])
+
+            // Starting the Job again, as after a lost answer, answers the child it already has.
+            const detail = await tree.scope
+              .get(scheduleJobsKey)
+              ?.get(asOwner(tree), { jobId: ScheduleJobIdSchema.parse(jobId) })
+            if (detail?.kind !== 'ok' || detail.value.purpose.kind !== 'execution')
+              throw new Error(`fixture: the Job ${JSON.stringify(detail)}`)
+            const again = await tree.scope
+              .get(scheduleExecutorsKey)
+              ?.get('agent.new')
+              ?.start({
+                owner: ownerOf(tree),
+                jobId: detail.value.job.jobId,
+                scheduleId: detail.value.scheduleId,
+                work: detail.value.purpose.work,
+                executionRef: null,
+                acceptedAt: detail.value.job.acceptedAt,
+              })
+            expect(again).toEqual({ kind: 'started', executionRef: made, running: true })
+            expect(await children()).toEqual([made])
+
+            child.open()
+            await pollUntil(
+              'the return in the inbox of the busy master',
+              () => agentInbox(tree, masterRef),
+              entries => entries.length === 1,
+            )
+            // Beats of its strategy pass while the turn goes on: the return stays out of it.
+            await sleep(4000)
+            const during = await historyOf(tree, masterRef)
+            expect([count(during, 'run.terminal'), during.filter(isUnitInput).length]).toEqual([
+              0, 0,
+            ])
+            writeFileSync(join(dirname(tree.storageRoot), 'workspace', 'go-master'), '')
+            const after = await pollUntil(
+              'the return to wake the master after its turn',
+              () => historyOf(tree, masterRef),
+              entries => entries.some(isUnitInput),
+            )
+            const input = after.findIndex(isUnitInput)
+            expect(count(after.slice(0, input), 'run.terminal')).toBe(1)
+            expect(after.filter(isUnitInput).length).toBe(1)
           },
         ],
       )

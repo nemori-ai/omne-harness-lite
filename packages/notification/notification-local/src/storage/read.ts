@@ -38,6 +38,8 @@ import {
   PROTOCOL,
   sendRecordSchema,
   storedUnitSchema,
+  subscriptionSchema,
+  SUBSCRIPTIONS_TABLE,
 } from './schema.ts'
 
 /** One request per read of the repository. `args` are the arguments of that read, in order. */
@@ -63,7 +65,7 @@ function summaries(
     const record = notificationOf(row[0], row[1])
     const send = parsed(sendRecordSchema, row[2])
     const { identity, recipient, sequence, level, cause, acceptedAt, marks } = record
-    const { type, subject, at, content } = send.event
+    const { type, subject, replaceKey, at, content } = send.event
     const summary: NotificationSummary = {
       identity,
       recipient,
@@ -76,8 +78,10 @@ function summaries(
       acceptedAt,
       marks,
       external: send.external,
+      subject,
+      replaceKey,
     }
-    return { summary, rest: { subject, at, body: content.body, locator: content.locator } }
+    return { summary, rest: { at, body: content.body, locator: content.locator } }
   })
 }
 
@@ -134,6 +138,10 @@ const READS = {
   subscription: (port: SqlPort, key: never) => sqlTxn(port).subscription(key),
   subscriptions: (port: SqlPort, recipient: RecipientRef) =>
     sqlTxn(port).subscriptionsOf(recipient),
+  tenantSubscriptions: (port: SqlPort) =>
+    select(port, `SELECT record FROM ${SUBSCRIPTIONS_TABLE} ORDER BY rowid`, []).map(row =>
+      parsed(subscriptionSchema, row[0]),
+    ),
   subscriptionsFor: (port: SqlPort, source: never, type: never) =>
     sqlTxn(port).subscriptionsFor(source, type),
   beat: beatOf,

@@ -437,3 +437,113 @@ describe('conditions on the attributes a type declares', () => {
     ])
   })
 })
+
+describe("the subscriptions of the tenant's agents", () => {
+  const agentMade = (session: string, call: string) => ({ kind: 'agent', session, call }) as const
+  const ofAgent = (session: string, type: string, more: object = {}) =>
+    subscription(type, ALL, 'strong', {
+      recipient: { kind: 'agent', ref: session },
+      creator: agentMade(session, `call-${session}`),
+      ...more,
+    })
+  const asked: string[][] = []
+  const source = {
+    read: async (_tenant: unknown, sessions: readonly string[]) => {
+      asked.push([...sessions])
+      return new Map(sessions.map(session => [session, session === 's-1' ? '写周报' : null]))
+    },
+  }
+  const titles = { get: () => source, subscribe: () => () => {} }
+
+  function ShownWithTitles({ driver }: { driver: PreferencesDriver }): ReactNode {
+    const state = useSyncExternalStore(driver.subscribe, driver.getState)
+    return (
+      <SubscriptionsPane
+        driver={driver}
+        state={state}
+        tenant={TENANT_TEXT}
+        picker={noPicker}
+        titles={titles}
+      />
+    )
+  }
+
+  async function withAgents(tenantSubscriptions: unknown[] | null, mine: unknown[] = []) {
+    const fake = createFakeClient({ tenantSubscriptions: tenantSubscriptions !== null })
+    const driver = new PreferencesDriver({ client: fake.client, tenant })
+    driver.open()
+    ;(await fake.next('list-sources')).answer(ok({ sources: SOURCES }))
+    ;(await fake.next('list-subscriptions')).answer(ok({ subscriptions: mine }))
+    if (tenantSubscriptions !== null)
+      (await fake.next('list-tenant-subscriptions')).answer(
+        ok({ subscriptions: tenantSubscriptions }),
+      )
+    render(<ShownWithTitles driver={driver} />)
+    await settle()
+    return fake
+  }
+
+  const section = () => screen.queryByRole('region', { name: 'agent 的订阅' })
+  const groupsOf = (region: HTMLElement) =>
+    within(region)
+      .getAllByRole('heading', { level: 4 })
+      .map(heading => ({
+        title: heading.textContent,
+        rows: [...(heading.nextElementSibling?.querySelectorAll('li') ?? [])].map(
+          row => row.textContent,
+        ),
+      }))
+
+  it('groups them by the session each agent is in, titled by that session, and writes that the agent made them', async () => {
+    asked.length = 0
+    const mine = subscription('done', ALL, 'weak')
+    const fake = await withAgents(
+      [
+        mine,
+        ofAgent('s-1', 'done', { note: '写完告诉我' }),
+        ofAgent('s-2', 'waiting', { level: 'weak', term: { kind: 'once' } }),
+        ofAgent('s-1', 'agents-only', { creator: { kind: 'human' } }),
+      ],
+      [mine],
+    )
+    const region = section()
+    expect(region).not.toBeNull()
+    expect(groupsOf(region!)).toEqual([
+      {
+        title: '写周报',
+        rows: [
+          '演示的来源 · 类型 done强通知 · agent 建的 · 写完告诉我',
+          '演示的来源 · 类型 agents-only强通知',
+        ],
+      },
+      { title: '一个会话', rows: ['演示的来源 · 类型 waiting弱通知 · 只提醒一次 · agent 建的'] },
+    ])
+    expect(asked).toEqual([['s-1'], ['s-2']])
+    expect(within(region!).queryAllByRole('button')).toEqual([])
+    expect(fake.calls.find(call => call.operation === 'list-tenant-subscriptions')?.body).toEqual({
+      tenant,
+    })
+  })
+
+  it('draws no section when no agent has a subscription, nor when the server has no such read', async () => {
+    await withAgents([subscription('done', ALL, 'weak')])
+    expect(section()).toBeNull()
+    cleanup()
+    await withAgents(null)
+    expect(section()).toBeNull()
+    expect(screen.getByText('演示的来源')).toBeTruthy()
+  })
+
+  it('a read of them that fails leaves the whole pane unreadable, not empty', async () => {
+    const fake = createFakeClient({ tenantSubscriptions: true })
+    const driver = new PreferencesDriver({ client: fake.client, tenant })
+    driver.open()
+    ;(await fake.next('list-sources')).answer(ok({ sources: SOURCES }))
+    ;(await fake.next('list-subscriptions')).answer(ok({ subscriptions: [] }))
+    ;(await fake.next('list-tenant-subscriptions')).answer(denied)
+    render(<ShownWithTitles driver={driver} />)
+    await settle()
+    expect(driver.getState().subscriptions.status).toBe('unreadable')
+    expect(section()).toBeNull()
+  })
+})

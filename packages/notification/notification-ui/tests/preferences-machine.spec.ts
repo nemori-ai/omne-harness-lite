@@ -48,6 +48,7 @@ const subscriptionsRead = (token: number, sources: any, subscriptions: any): Eve
   token,
   sources,
   subscriptions,
+  tenant: null,
 })
 const strategyRead = (token: number, answer: any): Event => ({
   kind: 'strategy-read',

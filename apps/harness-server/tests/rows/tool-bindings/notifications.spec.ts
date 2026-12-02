@@ -71,7 +71,10 @@ describe('the Notifications binding of the release', () => {
   it('reaches the services as the agent of the verified session, posting as agent.posts; without a session to read, how deep its turn stands is not told', async () => {
     const w = await world()
     const bound = notificationsOf(w.bind().context)
-    expect(bound?.posts).toEqual({ source: 'agent.posts', type: 'post' })
+    expect(bound?.posts).toEqual({
+      source: 'agent.posts',
+      types: { urgent: 'urgent', routine: 'routine' },
+    })
     expect(await bound?.causalDepth()).toBeUndefined()
     expect(bound?.now()).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/)
     const reached = await bound?.reach()

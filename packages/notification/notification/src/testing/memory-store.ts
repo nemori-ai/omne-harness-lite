@@ -336,6 +336,8 @@ function summary(facts: TenantFacts, record: NotificationRecord): NotificationSu
     acceptedAt,
     marks,
     external: send.external,
+    subject: send.event.subject,
+    replaceKey: send.event.replaceKey,
   }
 }
 
@@ -420,6 +422,7 @@ export function createMemoryStore(): MemoryStore {
       read(tenant, facts => facts.subscriptions.get(subscriptionKey(key)) ?? null),
     subscriptions: async (tenant, recipient) =>
       read(tenant, facts => memoryTxn(facts).subscriptionsOf(recipient)),
+    tenantSubscriptions: async tenant => read(tenant, facts => [...facts.subscriptions.values()]),
     beat: async (tenant, recipient) => read(tenant, facts => beatOf(facts, recipient)),
     strategy: async (tenant, recipient) => read(tenant, facts => strategyOf(facts, recipient)),
     focus: async (tenant, recipient) =>
@@ -496,10 +499,9 @@ export function createMemoryStore(): MemoryStore {
         const record = facts.notifications.get(notificationKey(ref.recipient, ref.identity))
         if (record === undefined) return null
         const { event } = facts.sends.get(sendKey(ref.identity.source, ref.identity.eventId))!
-        const { subject, at, content } = event
+        const { at, content } = event
         return {
           ...summary(facts, record),
-          subject,
           at,
           body: content.body,
           locator: content.locator,

@@ -499,3 +499,54 @@ describe('the beat of a recipient', () => {
     })
   })
 })
+
+describe('the owner reads every recipient of the tenant', () => {
+  const agentCall = { ...change(), level: 'weak' } as const
+
+  it('lists every recipient its subscriptions came to, each with its recipient and its creator', async () => {
+    const w = world()
+    const byAgent = await w.subscriptions.set({ ...w.as('a'), call: 'call-7' }, agentCall)
+    const byOwner = await w.subscriptions.set(w.ctx, change({ recipient: person, note: 'mine' }))
+    const values = [byAgent, byOwner].map(set => (set.kind === 'done' ? set.value : null))
+    const before = w.authority.asked().length
+    expect(await w.subscriptions.listTenant(w.ctx)).toEqual({
+      kind: 'done',
+      recalled: false,
+      value: values,
+    })
+    expect(values.map(value => value?.creator)).toEqual([
+      { kind: 'agent', actorRef: 'a', originatingSessionRef: 'a', originatingCallRef: 'call-7' },
+      { kind: 'human', actorRef: 'owner' },
+    ])
+    expect(w.authority.asked().slice(before)).toEqual([
+      { kind: 'subscribe-for', recipient: agent('a') },
+      { kind: 'subscribe-for', recipient: person },
+    ])
+  })
+
+  it('leaves out a recipient the authority refuses, and is no answer while one cannot be decided', async () => {
+    const w = world()
+    await w.subscriptions.set(w.ctx, change())
+    await w.subscriptions.set(w.ctx, change({ recipient: person }))
+    w.authority.answer((_ctx, action) =>
+      'recipient' in action && action.recipient.kind === 'agent' ? 'denied' : 'allowed',
+    )
+    expect(await w.subscriptions.listTenant(w.ctx)).toMatchObject({
+      kind: 'done',
+      value: [{ recipient: person }],
+    })
+    w.authority.answer(() => 'unavailable')
+    expect(await w.subscriptions.listTenant(w.ctx)).toEqual(unavailable)
+    w.authority.answer(() => 'allowed')
+    w.store.fail('read-unavailable')
+    expect(await w.subscriptions.listTenant(w.ctx)).toEqual(unavailable)
+  })
+
+  it('is refused to an agent, before anything is read', async () => {
+    const w = world()
+    await w.subscriptions.set(w.ctx, change())
+    const before = w.authority.asked().length
+    expect(await w.subscriptions.listTenant(w.as('a'))).toEqual(refused('not-permitted'))
+    expect(w.authority.asked().slice(before)).toEqual([])
+  })
+})

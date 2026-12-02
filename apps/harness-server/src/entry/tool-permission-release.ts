@@ -71,18 +71,28 @@ function gatePolicy(name: string, gate: ReleasedGate) {
   })
 }
 
-const UNDER_CEILING = { ask: ['deny', 'ask'], deny: ['deny'] } as const
-
-/** The three values of every gate, as a person reads them now. */
+/** The three values of every gate, strictest first, as a person reads them now. */
 export const GATE_VALUES = [
   { id: 'deny', title: '不允许', description: 'agent 不能用。', permitsOperation: false },
   { id: 'ask', title: '询问', description: '每次先问你。', permitsOperation: true },
   { id: 'auto', title: '自动', description: '直接用，不问你。', permitsOperation: true },
 ] as const
+const GATE_EFFECTS = { deny: 'deny', ask: 'need-decision', auto: 'allow' } as const
+
+/** A gate under a ceiling has only the values no wider than it; without one, all three. */
+function valuesUnder(ceiling: ReleasedGate['ceiling']) {
+  const widest =
+    ceiling === undefined
+      ? GATE_VALUES.length
+      : 1 + GATE_VALUES.findIndex(value => value.id === ceiling)
+  return GATE_VALUES.slice(0, widest)
+}
 
 export function gateRules(
   gate: Pick<ReleasedGate, 'title' | 'default' | 'ceiling'> & { description: string },
 ) {
+  const values = valuesUnder(gate.ceiling)
+  const ids = values.map(value => value.id)
   return {
     title: gate.title,
     description: gate.description,
@@ -93,24 +103,13 @@ export function gateRules(
       { kind: 'tenant', description: '允许本租户中的适用调用，仍受组织上界限制。' },
     ],
     assignmentLayers: ['organization', 'tenant', 'session'],
-    values: GATE_VALUES.map(value => ({ ...value })),
+    values: values.map(value => ({ ...value })),
     comparison: {
-      strictOrder: ['deny', 'ask', 'auto'],
-      distances: [
-        [0, 1, 2],
-        [1, 0, 1],
-        [2, 1, 0],
-      ],
+      strictOrder: ids,
+      distances: ids.map((_, row) => ids.map((_, column) => Math.abs(row - column))),
     },
-    defaultRule: {
-      pick: gate.default,
-      allowedSet: gate.ceiling === undefined ? null : [...UNDER_CEILING[gate.ceiling]],
-    },
-    effects: [
-      { value: 'deny', effect: 'deny' },
-      { value: 'ask', effect: 'need-decision' },
-      { value: 'auto', effect: 'allow' },
-    ],
+    defaultRule: { pick: gate.default, allowedSet: null },
+    effects: ids.map(value => ({ value, effect: GATE_EFFECTS[value] })),
     interpretationRef: PERMISSION_INTERPRETATION,
   } satisfies Pick<
     PermissionDefinition,

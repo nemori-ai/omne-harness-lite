@@ -13,6 +13,7 @@ import {
   MEMBERS_MIGRATION,
   MIGRATION,
   PARTICIPANT,
+  POST_TYPES_MIGRATION,
   PROTOCOL,
   PULL_MIGRATION,
   ROW_LIMIT,
@@ -41,6 +42,7 @@ export function notificationSqlMaterials(): NotificationSqlMaterials {
   const pulls = file('migration-pulls')
   const filters = file('migration-filters')
   const closed = file('migration-closed-scopes')
+  const posts = file('migration-post-types')
   const reader = file('read')
   return {
     participants: [
@@ -89,6 +91,12 @@ export function notificationSqlMaterials(): NotificationSqlMaterials {
         checksum: closed.digest,
         requires: [MIGRATION],
       },
+      {
+        ...POST_TYPES_MIGRATION,
+        moduleUrl: posts.moduleUrl,
+        checksum: posts.digest,
+        requires: [MIGRATION, STRATEGY_MIGRATION, FILTER_MIGRATION],
+      },
     ],
     readHandlers: [
       {
@@ -105,6 +113,7 @@ export function notificationSqlMaterials(): NotificationSqlMaterials {
           PULL_MIGRATION,
           FILTER_MIGRATION,
           CLOSED_MIGRATION,
+          POST_TYPES_MIGRATION,
         ],
         maxRowsRead: 4 * ROW_LIMIT,
         maxOutputBytes: 8 * 1024 * 1024,

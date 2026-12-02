@@ -101,10 +101,13 @@ function owedOperation(txn: DrbTxn, drb: DrbId, what: NoteCommand['what']): void
   })
 }
 
-/** Appends what happened around a DRB. Starting to use it and handing over need it in use; the rest only that it is there. */
+/** Appends what happened around a DRB. Starting to use it, handing over and the call of an operation need it in use; the rest only that it is there. */
 export function noteRecord(txn: DrbTxn, { drb, by, at, what }: NoteCommand): NoteResult {
   const needsUse = what.kind === 'used' || what.kind === 'handoff'
-  const admission = admit(needsUse ? 'work' : 'view', standingOf(txn.drb(drb) ?? undefined))
+  // The record of a released DRB stops at the release: a call made through it afterwards is not noted.
+  const stops = what.kind === 'call' || what.kind === 'no-call'
+  const operation = needsUse || stops ? 'work' : 'view'
+  const admission = admit(operation, standingOf(txn.drb(drb) ?? undefined))
   if (admission.kind === 'refused') return { kind: 'refused', refusal: admission.refusal }
   // A handoff to one consumer under one request key is one handoff: delivered again, its record is recalled.
   const key = what.kind === 'handoff' ? ([`handoff:${drb}:${what.to}`, what.input] as const) : null

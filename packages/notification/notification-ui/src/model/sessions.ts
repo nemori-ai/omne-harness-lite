@@ -1,3 +1,5 @@
+import type { TenantId } from '@omne-harness/public-contract'
+
 /** The source of what agents write for people; the object of its events is the session of the agent that wrote. */
 export const AGENT_POSTS_SOURCE = 'agent.posts'
 
@@ -11,3 +13,11 @@ export type NotificationSessionListing =
 export interface NotificationSessionPicker {
   list(tenant: string): Promise<NotificationSessionListing>
 }
+
+/** What the assembly lends to name a session: the titles of the sessions asked for, null when untitled. */
+export type SessionTitles = Readonly<{
+  read: (
+    tenant: TenantId,
+    sessions: readonly string[],
+  ) => Promise<ReadonlyMap<string, string | null>>
+}>

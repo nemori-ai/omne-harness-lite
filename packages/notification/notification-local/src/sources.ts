@@ -9,22 +9,27 @@ import {
   type StandingItem,
 } from '@omne-harness/notification-contract'
 
-/** What an agent writes for people, or for other agents that subscribed to it. */
+const postType = (name: string, label: string, use: string, person: 'weak' | 'strong') => ({
+  name: eventTypeNameSchema.parse(name),
+  label,
+  description: `一个 agent 写给人或别的 agent 看的一条${use}。对象是写它的那个 agent。`,
+  kind: { kind: 'event' as const },
+  subject: { presence: 'required' as const, hint: '写这一条的 agent 的引用' },
+  subscribable: ['person' as const, 'agent' as const],
+  nameable: ['person' as const, 'agent' as const],
+  defaults: { person, agent: 'off' as const },
+  external: false,
+})
+
+export const AGENT_POST_TYPES = { urgent: 'urgent', routine: 'routine' } as const
+
+/** What an agent writes for people, or for other agents that subscribed to it: an urgent one, strong for people by default, and a routine one, weak. */
 export const AGENT_POSTS: SourceDeclaration = {
   name: sourceNameSchema.parse('agent.posts'),
   label: 'Agent 写的',
   types: [
-    {
-      name: eventTypeNameSchema.parse('post'),
-      label: 'Agent 写的一条',
-      description: '一个 agent 整理好、写给人或别的 agent 看的一条内容。对象是写它的那个 agent。',
-      kind: { kind: 'event' },
-      subject: { presence: 'required', hint: '写这一条的 agent 的引用' },
-      subscribable: ['person', 'agent'],
-      nameable: ['person', 'agent'],
-      defaults: { person: 'weak', agent: 'off' },
-      external: false,
-    },
+    postType(AGENT_POST_TYPES.urgent, '要紧的一条', '要人尽快知道的事', 'strong'),
+    postType(AGENT_POST_TYPES.routine, '例行的一条', '例行的内容，例如定期的报告', 'weak'),
   ],
 }
 

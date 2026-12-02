@@ -81,19 +81,21 @@ it('a login principal sets the Shell run permission to deny on the release tree 
         'Web/fetch:ask',
         'Web/read:auto',
       ])
-      // A gate its owner bounds at ask (DRB release and delete) offers only deny and ask.
-      const boundOf = (value: (typeof permissions)[number]) =>
-        nameOf(value.owner) === 'DRB' ? ['deny', 'ask'] : null
-      for (const value of permissions)
+      // A gate its owner bounds at ask (DRB release and delete) has only deny and ask; no layer bounds any gate.
+      const choicesOf = (value: (typeof permissions)[number]) =>
+        nameOf(value.owner) === 'DRB' ? ['deny', 'ask'] : ['deny', 'ask', 'auto']
+      for (const value of permissions) {
         expect(value).toMatchObject({
           kind: 'permission',
           revision: '0',
           declaration: { title: expect.any(String), appliesAt: expect.any(String) },
           own: null,
           effective: { kind: 'value', value: value.default, source: 'default' },
-          bound: boundOf(value),
+          bound: null,
           editable: { kind: 'yes' },
         })
+        expect(value.choices.map(choice => choice.value)).toEqual(choicesOf(value))
+      }
       const before = await face.describe(item)
       expect(before).toMatchObject({ kind: 'described', item: { kind: 'permission', own: null } })
       if (before.kind !== 'described') throw new Error(JSON.stringify(before))

@@ -37,7 +37,8 @@ function pathOf(params: Fields): string | null {
   return textOf(params['path']) ?? textOf(fieldsOf(first)['path'])
 }
 
-/** What a tool call of this release was, in the terms a judging of goals reads: the tools here are the release's own. */
+/** What a tool call of this release was, in the terms a judging of goals reads: the tools here are the release's own.
+ * The result of a call of another tool is often a receipt, so its reading carries the arguments it was called with. */
 export const describeCall: DescribeCall = ({ tool, arguments: given, result }) => {
   const args = fieldsOf(given)
   const command = textOf(args['command'])
@@ -48,7 +49,11 @@ export const describeCall: DescribeCall = ({ tool, arguments: given, result }) =
     const exit = exitOf(result)
     return { tool: name, command: script, path: null, exit, writes: false, output: result }
   }
-  const writes = tool === 'Files' && wroteFile(command, result)
+  if (tool !== 'Files') {
+    const output = `arguments ${JSON.stringify(params)}\n${result}`
+    return { tool: name, command: null, path: pathOf(params), exit: null, writes: false, output }
+  }
+  const writes = wroteFile(command, result)
   const output = (writes ? writtenOf(command, params) : null) ?? result
   return { tool: name, command: null, path: pathOf(params), exit: null, writes, output }
 }
