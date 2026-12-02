@@ -43,7 +43,7 @@ const asAgent = (session: string): CallContext => ({
 
 /** DRB and Notification in memory, joined by the row's adapters: the source, the subscriptions port and the outbox. */
 export function world() {
-  const authority = createNotificationAuthority()
+  const authority = createNotificationAuthority({ sessionOfTenant: async () => true })
   const sources = createSourceRegistry()
   const store = notificationMemory()
   const clock = fakeClock('2026-12-01T09:00:00.000Z')

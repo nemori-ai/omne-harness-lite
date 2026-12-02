@@ -100,10 +100,55 @@ describe('who may be named', () => {
   })
 })
 
+describe('a named agent and the tenant', () => {
+  const tenant = tenantIdSchema.parse('tenant/o/a')
+  const handoffs: Actor = { kind: 'system', source: sourceNameSchema.parse('schedule.handoffs') }
+  const naming = (ref: string): AuthorityAction => ({ kind: 'be-recipient', recipient: agent(ref) })
+  const asked: string[] = []
+  const authority = createNotificationAuthority({
+    sessionOfTenant: async (given, session) => {
+      asked.push(`${given}:${session}`)
+      if (session === 'unread') return undefined
+      if (session === 'throws') throw new Error('lost')
+      return session === 'ses_here'
+    },
+  })
+
+  it('is refused when the session it names is not of this tenant, and is no answer while that cannot be read', async () => {
+    const ctx: CallContext = { tenant, subject: {}, actor: handoffs }
+    expect(
+      await Promise.all(
+        ['ses_here', 'ses_elsewhere', 'unread', 'throws'].map(ref =>
+          authority.decide(ctx, naming(ref)),
+        ),
+      ),
+    ).toEqual(['allowed', 'denied', 'unavailable', 'unavailable'])
+    expect(asked).toEqual([
+      'tenant/o/a:ses_here',
+      'tenant/o/a:ses_elsewhere',
+      'tenant/o/a:unread',
+      'tenant/o/a:throws',
+    ])
+  })
+
+  it('asks nothing when the kind rule already refuses, nor for the person', async () => {
+    asked.length = 0
+    const asAgent: CallContext = { tenant, subject: {}, actor: agentA }
+    expect([
+      await authority.decide(asAgent, naming('ses_here')),
+      await authority.decide(
+        { tenant, subject: {}, actor: handoffs },
+        { kind: 'be-recipient', recipient: person },
+      ),
+    ]).toEqual(['denied', 'allowed'])
+    expect(asked).toEqual([])
+  })
+})
+
 describe('the authority port', () => {
   const tenant = tenantIdSchema.parse('tenant/o/a')
   const ctx = (actor: Actor): CallContext => ({ tenant, subject: {}, actor })
-  const authority = createNotificationAuthority()
+  const authority = createNotificationAuthority({ sessionOfTenant: async () => true })
   const destination = (channel: string) => ({ channel }) as unknown as Destination
 
   it('answers allowed or denied from the actor of the context, at every call', async () => {

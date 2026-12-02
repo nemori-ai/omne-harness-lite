@@ -45,11 +45,21 @@ export function mayDo(actor: Actor, action: AuthorityAction): boolean {
   return rule(actor, action)
 }
 
-/** The actor of a context comes from a trusted adapter: the access row for a login, the tool binding for a call. */
-export function createNotificationAuthority(): NotificationAuthority {
+export type AuthorityPorts = Readonly<{
+  /** Whether a session is of the tenant; undefined: it cannot be read now. */
+  sessionOfTenant(tenant: string, session: string): Promise<boolean | undefined>
+}>
+
+/** The actor of a context comes from a trusted adapter: the access row for a login, the tool binding for a call. A named agent is then asked after: a session of another tenant is refused, one that cannot be read is no answer. */
+export function createNotificationAuthority(ports: AuthorityPorts): NotificationAuthority {
   return {
     async decide(ctx, action) {
-      return mayDo(ctx.actor, action) ? 'allowed' : 'denied'
+      if (!mayDo(ctx.actor, action)) return 'denied'
+      if (action.kind !== 'be-recipient' || action.recipient.kind !== 'agent') return 'allowed'
+      const ofTenant = await ports
+        .sessionOfTenant(ctx.tenant, action.recipient.ref)
+        .catch(() => undefined)
+      return ofTenant === undefined ? 'unavailable' : ofTenant ? 'allowed' : 'denied'
     },
     async disclosure(_tenant, destination) {
       return destination.channel === IN_APP ? { kind: 'full' } : { kind: 'title-only' }

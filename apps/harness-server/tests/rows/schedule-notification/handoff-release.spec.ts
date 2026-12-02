@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import { tenantIdSchema } from '@omne-harness/notification-contract'
 import { notificationInboxKey } from '@omne-harness/notification-cordis-contract/cordis'
+import { scheduleCarriersKey } from '@omne-harness/schedule-cordis-contract/cordis'
 import { identitiesOf } from '@omne-harness/schedule-session'
 import { simulatedTime } from '@omne-harness/time-source/simulated'
 import { describe, expect, it } from 'vitest'
@@ -222,6 +223,32 @@ describe('a timed handoff on the release tree', () => {
             expect(history.filter(entry => entry.kind === 'run.started')).toEqual([])
             const once = await agentInbox(tree, master)
             expect(once.map(view => view.identity.eventId)).toEqual([`${jobId}:return`])
+
+            // A return named to a session that is not of this tenant is refused, and nothing reaches it.
+            const elsewhere = `ses_${'f'.repeat(60)}`
+            const carrier = tree.scope
+              .get(scheduleCarriersKey)
+              ?.delivery({ kind: 'return', ref: null })
+            const text = tenantCodec.encode(tree.registrar().tenant)
+            const sent = await carrier?.hand({
+              owner: { kind: 'tenant', tenantId: text.ok ? text.value : '', ownerId: 'o' } as never,
+              author: null,
+              jobId: jobId as never,
+              scheduleId: null,
+              label: null,
+              item: 'return',
+              carrier: { kind: 'return', ref: null },
+              target: elsewhere,
+              operationKey: `${jobId}:return-elsewhere`,
+              outcome: 'succeeded',
+              reason: null,
+              executionRef: session,
+              result: { ref: jobId, seriesId: null, scheduledAt: null },
+              content: { kind: 'job', jobId: jobId as never, executionRef: session },
+              at: new Date().toISOString() as never,
+            })
+            expect(sent).toEqual({ kind: 'refused', reason: 'recipient-not-admissible' })
+            expect(await agentInbox(tree, elsewhere)).toEqual([])
           },
         ],
       )
