@@ -1,4 +1,4 @@
-import type { LoopData } from '@omne-harness/agent-contract'
+import type { LoopData, LoopMapNode, LoopRegion } from '@omne-harness/agent-contract'
 
 /** Where a call is asked from: the maps and shares on the way down, then the node. */
 export type LoopPlace = Readonly<{
@@ -34,6 +34,7 @@ export type LoopRegionState = Readonly<{
 }>
 
 export type LoopFault = Readonly<{
+  kind: 'evaluation' | 'transitions'
   place: LoopPlace
   exit: string | null
   source: string | null
@@ -65,6 +66,13 @@ export type LoopFeedRefusal = Readonly<{
   code: 'failed' | 'not-waiting' | 'no-such-outcome'
   reason: string
 }>
+
+/** The map a region stands on while it waits for shares: the check lets it wait for them nowhere else. */
+export function mapAt(graph: LoopRegion, node: string): LoopMapNode {
+  const map = graph.nodes[node]
+  if (map?.kind !== 'map') throw new TypeError(`${node} waits for shares and is no map`)
+  return map
+}
 
 export const walkedKey = (node: string, exit: string, route: number) =>
   `${node}/${exit}/${String(route)}`

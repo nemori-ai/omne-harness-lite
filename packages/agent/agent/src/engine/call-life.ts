@@ -15,6 +15,7 @@ import { askTool } from '../contact.ts'
 import { agentEvidence, toolConsumption } from '../identities.ts'
 import { fixedRequestOf, toolRequestMaterial } from '../tool-calls.ts'
 import type { LoopDrive, Step } from './drive.ts'
+import { MODEL_NOT_TAKEN } from './graph-decider.ts'
 import { loopConsumer } from './requests.ts'
 
 export type Unanswered = Extract<Standing, { kind: 'unanswered' }>
@@ -51,7 +52,7 @@ const unbound = (effect: EffectIntent): EffectIntent => {
 
 const MODEL_ANSWERS = {
   lost: { ok: false, lost: true, text: 'the model call was lost', actions: [] },
-  'not-taken': { ok: false, text: 'the model took no call', actions: [] },
+  'not-taken': { ok: false, text: MODEL_NOT_TAKEN, actions: [] },
 } as const
 
 export class CallLife<P, B extends ContentBlock> {

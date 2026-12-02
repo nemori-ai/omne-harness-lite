@@ -4,6 +4,7 @@ import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { checkJsonSchema, RUNTIME_DATA_LIMITS } from './check.ts'
 import type { LoopPointPosition } from './extensions.ts'
 import { summaryProblem } from './judge-definition.ts'
+import type { LoopData } from './loop-record.ts'
 
 export const LOOP_FILE = 'LOOP.md'
 export const LOOP_SCRIPT = 'loop.ts'
@@ -24,6 +25,8 @@ export type LoopDefinition = Readonly<{
   summary: string
   description: string
   source: string
+  /** The loop as a graph; a definition that has one is decided by the graph engine, not by its source. */
+  graph?: LoopData
   points: readonly LoopPointDeclaration[]
 }>
 

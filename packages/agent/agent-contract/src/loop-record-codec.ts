@@ -46,7 +46,7 @@ const CAUSES = [
 const REFUSALS = ['denied', 'invalid', 'unsupported'] as const
 const FITS = ['fixed', 'protected-floor', 'after-compaction'] as const
 const UNDONE = [...COMPACTION_FAILURES, 'cancelled'] as const
-const LIMITS = ['calls'] as const
+const LIMITS = ['calls', 'transitions'] as const
 const DENIALS = [
   'rule',
   'not-released',
@@ -251,11 +251,15 @@ function target(value: unknown, of: TargetOf): Read<LoopEffectTarget | LoopFinis
   if (!('ok' in kind)) return kind
   if (kind.ok === 'act') return actTarget(value)
   if (kind.ok !== 'finish') return issueTarget(value)
-  const read = fields(value, ['kind', 'outcome'], 'the target')
+  const read = fields(value, ['kind', 'outcome', 'vetoable'], 'the target')
   if (!('ok' in read)) return read
   const ends = outcome(read.ok['outcome'], ['complete', 'fail'])
   if (!('ok' in ends)) return ends
-  return succeed({ kind: 'finish', outcome: ends.ok as LoopFinishTarget['outcome'] })
+  const asked = { kind: 'finish', outcome: ends.ok as LoopFinishTarget['outcome'] } as const
+  if (!('vetoable' in read.ok)) return succeed(asked)
+  return read.ok['vetoable'] === true
+    ? succeed({ ...asked, vetoable: true })
+    : fail('vetoable is written and is not true')
 }
 
 function answer(value: unknown): Read<LoopAnswer> {

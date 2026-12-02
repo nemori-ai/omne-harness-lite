@@ -11,6 +11,7 @@ import {
 } from '@omne-harness/agent-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import {
+  mapAt,
   walkedKey,
   type LoopAdvance,
   type LoopAsk,
@@ -71,7 +72,7 @@ function placeOf({ region, within }: Spot): LoopPlace {
 }
 
 const faulted = (spot: Spot, exit: string | null, source: string | null, reason: string) =>
-  new Faulted({ place: placeOf(spot), exit, source, reason })
+  new Faulted({ kind: 'evaluation', place: placeOf(spot), exit, source, reason })
 
 function valueOf(spot: Spot, exit: string | null, source: string, answer?: LoopData): LoopData {
   const names = { ...spot.around, ...spot.region.vars, ...(answer === undefined ? {} : { answer }) }
@@ -97,8 +98,8 @@ function shareSpot(of: Spot, node: LoopMapNode, shares: Shares, share: number): 
 function callers(spot: Spot): (readonly [number, Spot])[] {
   const { waiting, node } = spot.region
   if (waiting.for === 'call') return [[waiting.call, spot]]
-  const map = spot.graph.nodes[node]
-  if (waiting.for !== 'shares' || map?.kind !== 'map') return []
+  if (waiting.for !== 'shares') return []
+  const map = mapAt(spot.graph, node)
   return Object.keys(waiting.open).flatMap(share =>
     callers(shareSpot(spot, map, waiting, Number(share))),
   )
@@ -180,13 +181,16 @@ function enter(spot: Spot, name: string): void {
   run.transitions += 1
   region.node = name
   region.waiting = { for: 'nothing' }
-  if (run.transitions > run.budget.transitions)
-    throw faulted(
-      spot,
-      null,
-      null,
-      `more than ${String(run.budget.transitions)} transitions without a call`,
-    )
+  if (run.transitions > run.budget.transitions) {
+    const reason = `more than ${String(run.budget.transitions)} transitions without a call`
+    throw new Faulted({
+      kind: 'transitions',
+      place: placeOf(spot),
+      exit: null,
+      source: null,
+      reason,
+    })
+  }
   const node = graph.nodes[name]!
   const optional = (source: string | null) => (source === null ? null : valueOf(spot, null, source))
   switch (node.kind) {

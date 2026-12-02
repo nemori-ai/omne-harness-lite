@@ -4,7 +4,7 @@ import {
   type LoopGraph,
   type LoopRegion,
 } from '@omne-harness/agent-contract'
-import type { LoopEngineState, LoopRegionState } from './state.ts'
+import { mapAt, type LoopEngineState, type LoopRegionState } from './state.ts'
 
 export type LoopWalked = Readonly<{
   node: string
@@ -45,10 +45,9 @@ function regionStanding(
   graph: LoopRegion,
   { node, walked, waiting }: LoopRegionState,
 ): LoopStanding {
-  const map = graph.nodes[node]
   const call = waiting.for === 'call' ? waiting.call : null
-  if (waiting.for !== 'shares' || map?.kind !== 'map')
-    return { node, call, walked: walkedOf(graph, walked), shares: null }
+  if (waiting.for !== 'shares') return { node, call, walked: walkedOf(graph, walked), shares: null }
+  const map = mapAt(graph, node)
   const shares = waiting.items.map((_, share): LoopShareStanding => {
     const open = waiting.open[share]
     if (open !== undefined)

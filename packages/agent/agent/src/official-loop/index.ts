@@ -8,6 +8,7 @@ import type {
 } from '@omne-harness/agent-contract'
 import { succeed } from '@omne-harness/operation-result'
 import { canonical } from '../canonical.ts'
+import { OFFICIAL_GRAPH } from './graph.ts'
 import { OFFICIAL_SCRIPT } from './script.ts'
 
 const OBJECT = { type: 'object' } as const
@@ -61,14 +62,15 @@ const definition = {
   description:
     'The loop a session runs when it chooses none: the order of the current loop, with points before and after a compaction and after a batch is ready.',
   source: OFFICIAL_SCRIPT,
+  graph: OFFICIAL_GRAPH,
   points: POINTS,
 }
 
-/** The loop Agent ships under the name `default`; its version is the digest of its script and its points. */
+/** The loop Agent ships under the name `default`; its version is the digest of its graph and its points. */
 export const OFFICIAL_LOOP: ResolvedLoop = {
   name: definition.name,
   version: `sha256:${createHash('sha256')
-    .update(canonical({ source: definition.source, points: definition.points }))
+    .update(canonical({ graph: definition.graph, points: definition.points }))
     .digest('hex')}`,
   definition,
 }

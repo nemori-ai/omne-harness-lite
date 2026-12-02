@@ -386,6 +386,7 @@ describe('what the engine refuses and what makes an execution fail', () => {
     const failed = answer(graph, begin(graph), 1, 'result', { count: 3 })
 
     expect(failed.state.fault).toEqual({
+      kind: 'evaluation',
       place: { shares: [], node: 'ask' },
       exit: 'result',
       source: 'answer.count',
@@ -431,7 +432,10 @@ describe('what the engine refuses and what makes an execution fail', () => {
       ok: {
         calls: [],
         transitions: 51,
-        state: { issued: 1, fault: { reason: 'more than 50 transitions without a call' } },
+        state: {
+          issued: 1,
+          fault: { kind: 'transitions', reason: 'more than 50 transitions without a call' },
+        },
       },
     })
   })

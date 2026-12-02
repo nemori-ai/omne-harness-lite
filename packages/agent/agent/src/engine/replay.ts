@@ -23,6 +23,7 @@ export type Wake =
   | Readonly<{ kind: 'waiting' }>
   /** The decider asked something else than the record holds at this call. */
   | Readonly<{ kind: 'diverged'; call: number; reason: string }>
+  | Readonly<{ kind: 'exceeded'; diagnostic: string }>
 
 export type WakeInput<P> = Access<P> &
   Readonly<{

@@ -27,9 +27,9 @@ export type ScriptRequest =
   | Readonly<{ kind: 'compact' }>
   | Readonly<{ kind: 'extend'; point: string; object: LoopData }>
   | Readonly<{ kind: 'finish'; reply: string | null }>
-  | Readonly<{ kind: 'fail'; reason: string; cannotFit: boolean }>
+  | Readonly<{ kind: 'fail'; reason: string; cannotFit: boolean; vetoable: boolean }>
 
-const isRecord = (value: LoopData): value is Readonly<{ [key: string]: LoopData }> =>
+export const isRecord = (value: LoopData): value is Readonly<{ [key: string]: LoopData }> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
 /** The request a call makes, or why the vocabulary has no such request. */
@@ -65,12 +65,13 @@ export function requestOf(call: LoopProgramCall): ScriptRequest | string {
         ? { kind: 'finish', reply: argument }
         : 'finish() takes the reply text or nothing'
     case 'fail':
-      if (typeof argument === 'string') return { kind: 'fail', reason: argument, cannotFit: false }
+      if (typeof argument === 'string')
+        return { kind: 'fail', reason: argument, cannotFit: false, vetoable: true }
       return isRecord(argument) &&
         typeof argument['reason'] === 'string' &&
         argument['cause'] === 'cannot-fit' &&
         Object.keys(argument).length === 2
-        ? { kind: 'fail', reason: argument['reason'], cannotFit: true }
+        ? { kind: 'fail', reason: argument['reason'], cannotFit: true, vetoable: true }
         : "fail() takes a reason or { reason, cause: 'cannot-fit' }"
     default:
       return `${entry} is not a call a loop can make`
@@ -89,9 +90,14 @@ export function endingOf(outcome: LoopProgramOutcome): ScriptRequest {
             : JSON.stringify(outcome.value),
       }
     case 'threw':
-      return { kind: 'fail', reason: `${outcome.name}: ${outcome.message}`, cannotFit: false }
+      return {
+        kind: 'fail',
+        reason: `${outcome.name}: ${outcome.message}`,
+        cannotFit: false,
+        vetoable: true,
+      }
     case 'stopped':
-      return { kind: 'fail', reason: outcome.reason, cannotFit: false }
+      return { kind: 'fail', reason: outcome.reason, cannotFit: false, vetoable: true }
   }
 }
 

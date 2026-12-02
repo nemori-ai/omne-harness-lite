@@ -2561,6 +2561,7 @@ export declare function parseLoopGraph(raw: unknown, catalog: LoopNodeCatalog): 
 import { type CategoryDisplay, type JudgeContext } from '@omne-harness/assets';
 import { type Outcome } from '@omne-harness/operation-result';
 import type { LoopPointPosition } from './extensions.ts';
+import type { LoopData } from './loop-record.ts';
 export declare const LOOP_FILE = "LOOP.md";
 export declare const LOOP_SCRIPT = "loop.ts";
 export declare const LOOP_POINT_ALLOWS: readonly [
@@ -2582,6 +2583,7 @@ export type LoopDefinition = Readonly<{
     summary: string;
     description: string;
     source: string;
+    graph?: LoopData;
     points: readonly LoopPointDeclaration[];
 }>;
 export type LoopDefinitionRefusal = 'invalid-name' | 'name-mismatch' | 'invalid-summary' | 'invalid-description' | 'invalid-source' | 'invalid-points' | 'unknown-field';
@@ -2800,7 +2802,7 @@ export type LoopFailure = Readonly<{
     kind: 'extension-stop';
 }> | Readonly<{
     kind: 'guard';
-    limit: 'calls';
+    limit: 'calls' | 'transitions';
 }> | LoopFailureCause);
 export type LoopOutcome = Readonly<{
     kind: 'complete';
@@ -2956,6 +2958,7 @@ export type LoopFinishTarget = Readonly<{
         kind: 'fail';
         failure: LoopFailure;
     }>;
+    vetoable?: true;
 }>;
 export type LoopAnswer = Readonly<{
     kind: 'received';

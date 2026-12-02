@@ -60,7 +60,8 @@ import { CallLife, openActions, type Stance } from './call-life.ts'
 import { PassRun } from './pass-run.ts'
 import { CompactSteps } from './compact-steps.ts'
 import { isSaid, MessageSteps } from './message-steps.ts'
-import { wake, type AskedCall } from './replay.ts'
+import { deciderOf, type Decider } from './graph-decider.ts'
+import type { AskedCall } from './replay.ts'
 import {
   chainOf,
   concludeMember,
@@ -160,6 +161,7 @@ export type DriveFor<P> = Readonly<{
   loop: LoopDefinition
   backoffMs: number
   callLimit: number
+  transitionLimit: number
   compactionProvider: CompactionProviderBinding
   delaysMs: readonly number[]
   toolConcurrency: number
@@ -195,6 +197,7 @@ export class LoopDrive<P, B extends ContentBlock> {
   readonly loop: LoopDefinition
   readonly backoffMs: number
   private readonly callLimit: number
+  private readonly decider: Decider<P>
   readonly compactionProvider: CompactionProviderBinding
   readonly toolConcurrency: number
   private readonly endedFailed: (failure: LoopFailure) => void
@@ -226,6 +229,7 @@ export class LoopDrive<P, B extends ContentBlock> {
     this.loop = of.loop
     this.backoffMs = of.backoffMs
     this.callLimit = of.callLimit
+    this.decider = deciderOf(of.loop, deps.loops.programs, of.transitionLimit)
     this.compactionProvider = of.compactionProvider
     this.toolConcurrency = of.toolConcurrency
     this.endedFailed = of.endedFailed
@@ -417,22 +421,17 @@ export class LoopDrive<P, B extends ContentBlock> {
     }
     if (pending.length > 0) return 'idle'
     const asked = view.calls.find(isAskedEnd)
-    if (asked !== undefined) {
-      const { call, target } = asked
-      return this.ends.close(read.ok, view, { kind: 'script', call, outcome: target.outcome })
-    }
+    if (asked !== undefined)
+      return this.ends.close(read.ok, view, { ...asked.target, kind: 'script', call: asked.call })
     const answers = await this.answers.of(read.ok, view)
     if ('failure' in answers) return this.unless(answers.failure)
-    const woke = await wake(this.deps.loops.programs, {
-      ...this.at(),
-      source: this.loop.source,
-      view,
-      answers: answers.ok,
-    })
+    const woke = await this.decider({ ...this.at(), view, answers: answers.ok })
     if ('failure' in woke) return this.unless(woke.failure)
     switch (woke.ok.kind) {
       case 'waiting':
         return 'idle'
+      case 'exceeded':
+        return this.stop({ kind: 'guard', limit: 'transitions', diagnostic: woke.ok.diagnostic })
       case 'diverged': {
         const veto = this.unTakenVeto(view, woke.ok.call)
         return veto === null
@@ -491,7 +490,8 @@ export class LoopDrive<P, B extends ContentBlock> {
             : nodeFailure('exception', request.reason),
         )
         if ('failure' in failure) return { kind: 'lost', failure: failure.failure }
-        return this.ends.ask(read, view, { kind: 'fail', failure: failure.ok }, call)
+        const ending = { kind: 'fail', failure: failure.ok } as const
+        return this.ends.ask(read, view, ending, call, null, request.vetoable)
       }
     }
   }

@@ -199,7 +199,15 @@ describe('a wake replays the decider against its record', () => {
     expect(await woke({ throws }, [ADOPTED], 'throws')).toEqual({
       kind: 'asked',
       calls: [
-        { call: 1, request: { kind: 'fail', reason: 'RangeError: out of plan', cannotFit: false } },
+        {
+          call: 1,
+          request: {
+            kind: 'fail',
+            reason: 'RangeError: out of plan',
+            cannotFit: false,
+            vetoable: true,
+          },
+        },
       ],
     })
   })
