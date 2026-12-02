@@ -266,6 +266,21 @@ describe('a value a participant carries to the caller', () => {
     expect(carriedOf(await storage.commit(carryingBoth()))).toEqual([LEDGER_CARRIED, null])
   })
 
+  it('keeps a value that fits one reply budget exactly', async () => {
+    const reply = JSON.stringify({ changes: '1', id: '1' }).length + LEDGER_CARRIED.length
+    const { storage } = await ready({
+      maxDiagnosticBytes: reply,
+      maxResponseBytes: reply,
+      maxOperationResponseBytes: 1024,
+    })
+    const committed = await storage.commit(
+      commitRequest(built, {
+        commands: [command('ledger', { mode: 'carried' }), command('auditor')],
+      }),
+    )
+    expect(carriedOf(committed)).toEqual([LEDGER_CARRIED, null])
+  })
+
   it('keeps every value that fits the operation budget exactly', async () => {
     const { storage } = await budget(RESPONSES + LEDGER_CARRIED.length + AUDITOR_CARRIED.length)
     expect(carriedOf(await storage.commit(carryingBoth()))).toEqual([

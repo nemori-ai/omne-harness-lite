@@ -76,6 +76,29 @@ describe('the events a process keeps of what it published', () => {
     expect(doubted.get(SESSION)).toBe(0)
   })
 
+  it('join every page that follows the run, however many came before', () => {
+    const counts = new PublishedCounts()
+    counts.confirm(SESSION, 1, JSON.stringify([touched(A, page(2, [1, 2]))]))
+    counts.confirm(SESSION, 2, JSON.stringify([touched(A, page(3, [3]))]))
+    counts.confirm(SESSION, 3, JSON.stringify([touched(A, page(4, [4]))]))
+    expect(counts.events(SESSION, A, 0n)?.events).toHaveLength(4)
+  })
+
+  it('keep an execution again from a page after it was let go', () => {
+    const counts = new PublishedCounts()
+    counts.confirm(SESSION, 1, JSON.stringify([touched(A, null)]))
+    counts.confirm(SESSION, 2, JSON.stringify([touched(A, page(3, [3]))]))
+    expect(counts.events(SESSION, A, 2n)).toMatchObject({ events: [{ sequence: '3' }] })
+  })
+
+  it('fold what a publication carried back after a read already counted it', () => {
+    const counts = new PublishedCounts()
+    counts.confirm(SESSION, 1, JSON.stringify([touched(A, page(1, [1]))]))
+    counts.confirm(SESSION, 2)
+    counts.confirm(SESSION, 2, JSON.stringify([touched(A, page(2, [2]))]))
+    expect(counts.events(SESSION, A, 1n)).toMatchObject({ events: [{ sequence: '2' }] })
+  })
+
   it('answer again once a count in doubt reads back unchanged', () => {
     const counts = new PublishedCounts()
     counts.confirm(SESSION, 1, JSON.stringify([touched(A, page(1, [1]))]))
@@ -166,8 +189,10 @@ describe('the events a process keeps of what it published', () => {
     over.confirm(SESSION, 1, JSON.stringify([touched(A, page(513, run(513)))]))
     expect(over.events(SESSION, A, 0n)).toBeNull()
     const joined = new PublishedCounts()
-    joined.confirm(SESSION, 1, JSON.stringify([touched(A, page(512, run(512)))]))
-    joined.confirm(SESSION, 2, JSON.stringify([touched(A, page(513, [513]))]))
+    joined.confirm(SESSION, 1, JSON.stringify([touched(A, page(511, run(511)))]))
+    joined.confirm(SESSION, 2, JSON.stringify([touched(A, page(512, [512]))]))
+    expect(joined.events(SESSION, A, 0n)?.events).toHaveLength(512)
+    joined.confirm(SESSION, 3, JSON.stringify([touched(A, page(513, [513]))]))
     expect(joined.events(SESSION, A, 0n)).toBeNull()
   })
 
