@@ -1,6 +1,8 @@
 import { defineProtocol, ruleCodec, type Rule, type RuleValue } from '@omne-harness/public-contract'
 
-type Fields = Readonly<Record<string, { readonly rule: Rule; readonly optional?: true }>>
+type Fields = Readonly<
+  Record<string, { readonly rule: Rule; readonly optional?: true; readonly since?: number }>
+>
 
 const text = { kind: 'text' } as const
 const string = { kind: 'string' } as const
@@ -133,11 +135,41 @@ const what = oneOf(
   object({ kind: { rule: literal('used', 'left') }, consumer: { rule: text } }),
   object({ kind: is('unsettled-at-release'), call: { rule: text } }),
 )
+const RECORD_KINDS = [
+  'created',
+  'adjusted',
+  'derived',
+  'slept',
+  'woke',
+  'released',
+  'deleted',
+  'operation',
+  'call',
+  'no-call',
+  'handoff',
+  'used',
+  'left',
+  'unsettled-at-release',
+] as const
+const fate = oneOf(
+  object({ kind: is('waiting'), returnedFrom: { rule: nullable(text) } }),
+  object({ kind: is('working'), run: { rule: text } }),
+  object({
+    kind: is('ended'),
+    outcome: { rule: literal('completed', 'failed', 'cancelled') },
+    run: { rule: text },
+  }),
+  object({ kind: is('settled'), by: { rule: literal('cancelled', 'archived', 'frozen') } }),
+  object({ kind: is('not-taken'), reason: { rule: string } }),
+  object({ kind: is('absent') }),
+  object({ kind: is('unavailable'), reason: { rule: string } }),
+)
 const entry = object({
   seq: { rule: count },
   at: { rule: instant },
   by: { rule: actor },
   what: { rule: what },
+  fate: { rule: fate, optional: true, since: 2 },
 })
 const view = object({
   drb: { rule: drb },
@@ -153,6 +185,7 @@ const view = object({
   },
   subscribers: { rule: portRead(array(text)) },
   recent: { rule: array(entry) },
+  handoffs: { rule: array(entry), optional: true, since: 2 },
   pending: {
     rule: array(
       object({
@@ -231,7 +264,18 @@ export const drbProtocol = defineProtocol({
     },
     history: {
       ...read,
-      body: ruleCodec(object({ ...ofDrb, after: { rule: count }, limit: { rule: pageLimit } })),
+      body: ruleCodec(
+        object({
+          ...ofDrb,
+          after: { rule: count },
+          limit: { rule: pageLimit },
+          kinds: {
+            rule: atMost(RECORD_KINDS.length, literal(...RECORD_KINDS)),
+            optional: true,
+            since: 2,
+          },
+        }),
+      ),
       outcomes: { succeeded: ruleCodec(object({ entries: { rule: array(entry) } })), ...refusals },
     },
     create: {
@@ -392,5 +436,6 @@ export type DrbOperationBody = RuleValue<typeof operation>
 export type DrbAvailabilityBody = RuleValue<typeof availability>
 export type DrbActorBody = RuleValue<typeof actor>
 export type DrbEntryBody = RuleValue<typeof entry>
+export type DrbFateBody = RuleValue<typeof fate>
 export type DrbImpactBody = RuleValue<typeof impact>
 export type DrbRefusalBody = RuleValue<typeof refusalRule>

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { revisionOf } from '@omne-harness/public-contract'
 import { drbProtocol } from '@omne-harness/drb-protocol'
 import { expectRoundTrip, readSample, tenant } from './fixtures/samples.ts'
 
@@ -173,6 +174,51 @@ describe('reading', () => {
   it('reads the record after a sequence number', () => {
     expectRoundTrip(operations.history.body, { tenant, drb: 'drb_1', after: 0, limit: 50 })
     expectRoundTrip(operations.history.outcomes.succeeded, { entries: [] })
+  })
+
+  it('from revision 2 a handoff carries where its input went, show keeps the latest handoffs, and history reads by kind', () => {
+    const handed = {
+      seq: 5,
+      at,
+      by: person,
+      what: { kind: 'handoff', to: 'session-2', input: 'r1' },
+    }
+    const fates = [
+      { kind: 'waiting', returnedFrom: null },
+      { kind: 'waiting', returnedFrom: 'run-1' },
+      { kind: 'working', run: 'run-2' },
+      { kind: 'ended', outcome: 'completed', run: 'run-2' },
+      { kind: 'ended', outcome: 'failed', run: 'run-2' },
+      { kind: 'ended', outcome: 'cancelled', run: 'run-2' },
+      { kind: 'settled', by: 'archived' },
+      { kind: 'not-taken', reason: 'no such source' },
+      { kind: 'absent' },
+      { kind: 'unavailable', reason: 'Session is not there now' },
+    ]
+    const entries = fates.map(fate => ({ ...handed, fate }))
+    expectRoundTrip(operations.history.outcomes.succeeded, { entries })
+    expectRoundTrip(operations.history.body, {
+      tenant,
+      drb: 'drb_1',
+      after: 0,
+      limit: 50,
+      kinds: ['handoff', 'operation'],
+    })
+    const bad = [
+      { kind: 'ended', outcome: 'done', run: 'run-2' },
+      { kind: 'working' },
+      { kind: 'settled', by: 'timeout' },
+      { kind: 'done' },
+    ]
+    const accepted = bad.map(
+      fate =>
+        readSample(operations.history.outcomes.succeeded, { entries: [{ ...handed, fate }] }).ok,
+    )
+    const kinds = { tenant, drb: 'drb_1', after: 0, limit: 50, kinds: ['handover'] }
+    expect([...accepted, readSample(operations.history.body, kinds).ok]).toEqual(
+      Array(5).fill(false),
+    )
+    expect(revisionOf(drbProtocol)).toBe(2)
   })
 
   it('reads the impact of a release or a delete with its basis', () => {

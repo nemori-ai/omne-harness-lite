@@ -269,6 +269,17 @@ describe('using, through the real services', () => {
       'succeeded',
       [{ to: 'session-2', input: 'h1', words: `接手 DRB ${drb}：go on` }],
     ])
+    const ended = { kind: 'ended', outcome: 'completed', run: 'run-4' } as const
+    w.ports.fates.set('session-2/h1', { kind: 'read', value: ended })
+    const what = { kind: 'handoff', to: 'session-2', input: 'h1' }
+    const byKind = { tenant: TENANT, drb, after: 0, limit: 10, kinds: ['handoff'] }
+    const read = await w.call('history', byKind)
+    const shown = await w.call('show', { tenant: TENANT, drb })
+    expect([
+      read.body.entries.map((each: any) => [each.what, each.fate]),
+      shown.body.handoffs.map((each: any) => [each.what, each.fate]),
+      shown.body.recent.filter((each: any) => 'fate' in each).length,
+    ]).toEqual([[[what, ended]], [[what, ended]], 1])
   })
 })
 

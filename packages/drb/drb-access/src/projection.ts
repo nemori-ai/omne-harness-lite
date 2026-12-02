@@ -17,7 +17,7 @@ import type {
   MemberId,
   MemberView,
   NewMember,
-  RecordEntry,
+  RecordRead,
   Refusal,
   ResourceRef,
   SleepPolicy,
@@ -155,8 +155,10 @@ export function memberViewOf(view: MemberView): DrbMemberViewBody {
   }
 }
 
-export function entryOf(entry: RecordEntry): DrbEntryBody {
-  return { seq: entry.seq, at: instantOf(entry.at), by: actorOf(entry.by), what: entry.what }
+export function entryOf(entry: RecordRead): DrbEntryBody {
+  const { seq, at, by, what, fate } = entry
+  const body = { seq, at: instantOf(at), by: actorOf(by), what }
+  return fate === null ? body : { ...body, fate }
 }
 
 export function viewOf(view: DrbView): DrbViewBody {
@@ -183,6 +185,7 @@ export function viewOf(view: DrbView): DrbViewBody {
         : users,
     subscribers: view.subscribers,
     recent: view.recent.map(entryOf),
+    handoffs: view.handoffs.map(entryOf),
     pending: view.pending.map(({ member, event, since, reason }) => ({
       member,
       event,

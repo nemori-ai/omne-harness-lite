@@ -14,7 +14,7 @@ import {
 } from '@omne-harness/session-cordis-contract/cordis'
 import { DRB_PRINCIPAL_KEY } from '../../entry/drb-principal.ts'
 import { sessionWorkReaderOf } from '../../entry/tool-requests.ts'
-import { sessionsPortDeps } from '../session-input-sources/port.ts'
+import { inputFateRead, sessionsPortDeps } from '../session-input-sources/port.ts'
 import { defineRow } from '../../row.ts'
 import { DRB_COMPONENT } from '../authorization/grants.ts'
 import { installRowGrant } from '../authorization/row-grants.ts'
@@ -144,7 +144,11 @@ export const drbSessionRow = defineRow({
     const reads = consumerReads(ctx, ctx.get(DRB_PRINCIPAL_KEY) as unknown)
     const consumers = sessionConsumers(reads)
     followReach(ctx, reads, { kind: 'system', component: DRB_COMPONENT })
-    const handoffs = drbHandoffs({ ...reads, accept: sessionsPortDeps(ctx).accept })
+    const handoffs = drbHandoffs({
+      ...reads,
+      accept: sessionsPortDeps(ctx).accept,
+      fate: inputFateRead(ctx),
+    })
     ctx.inject([drbPortsKey], child => {
       ;(child.get(drbPortsKey) as DrbPortsService).attach('consumers', consumers)
       ;(child.get(drbPortsKey) as DrbPortsService).attach('programCalls', calls)

@@ -123,7 +123,8 @@ function manageHandlers(input: DrbContributionInput) {
     const ready = await prepare(input, call.principal, body.tenant)
     if (ready.outcome !== null) return ready
     return reading(
-      () => ready.faces.manage.history(ready.asker, id(body.drb), body.after, body.limit),
+      () =>
+        ready.faces.manage.history(ready.asker, id(body.drb), body.after, body.limit, body.kinds),
       entries => succeeded({ entries: entries.map(entryOf) }),
     )
   }

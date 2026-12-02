@@ -392,6 +392,22 @@ describe('handoff', () => {
     d.ports.without('handoffs')
     expect(await a.failure('handoff', handing)).toMatchObject({ kind: 'unavailable' })
   })
+
+  it('show and history say where the handoff went, as the session side answers now; history reads by kind', async () => {
+    const { d, a } = await oneDrb(true)
+    await a.ok('handoff', handing)
+    const working = { kind: 'working', run: 'run-3' } as const
+    d.ports.fates.set('session-2/h1', { kind: 'read', value: working })
+    const shown = (await a.ok('show')).value
+    const read = (await a.ok('history', { kinds: ['handoff'] })).value.records
+    const what = { kind: 'handoff', to: 'session-2', input: 'h1' }
+    expect([
+      shown.handoffs.map((each: any) => [each.what, each.fate]),
+      shown.recent.filter((each: any) => 'fate' in each).length,
+      read.map((each: any) => [each.what, each.fate]),
+    ]).toEqual([[[what, working]], 1, [[what, working]]])
+    expect((await a.failure('history', { kinds: ['handover'] })).kind).toBe('invalid')
+  })
 })
 
 describe('history', () => {

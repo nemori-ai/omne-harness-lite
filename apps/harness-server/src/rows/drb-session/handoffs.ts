@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto'
-import type { Handoffs, PortAnswer } from '@omne-harness/drb-contract'
+import type { Handoffs, HandoffStanding, PortAnswer, PortRead } from '@omne-harness/drb-contract'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import {
   parseInputSourceName,
   sourceRequestIdentities,
+  type InputFate,
   type InputId,
   type InputSourceDeclaration,
   type InputSourceName,
@@ -59,7 +60,36 @@ export type HandoffReads = Readonly<{
   directory(): SessionDirectory<unknown> | undefined
   system: unknown
   accept(): SessionService['work']['accept'] | undefined
+  fate(): SessionService['work']['readInputFate'] | undefined
 }>
+
+const identitiesOf = (tenant: TenantId, to: string, request: string) =>
+  sourceRequestIdentities({
+    tenant,
+    source: DRB_HANDOFF_SOURCE,
+    session: to as SessionId,
+    request,
+  })
+
+/** Where a handoff stands, from where its input is in the session. Session answers an input it never took as one the caller may not read: `fate` gives both as absent. */
+export function handoffStandingOf(fate: InputFate): HandoffStanding {
+  switch (fate.kind) {
+    case 'pending':
+      return { kind: 'waiting', returnedFrom: fate.returnedFrom }
+    case 'taken':
+      return { kind: 'working', run: fate.run }
+    case 'answered':
+      return fate.terminal === 'active'
+        ? { kind: 'working', run: fate.run }
+        : { kind: 'ended', outcome: fate.terminal, run: fate.run }
+    case 'settled':
+      return { kind: 'settled', by: fate.by }
+    case 'refused':
+      return { kind: 'not-taken', reason: fate.reason }
+  }
+}
+
+const unreadFate = (reason: string): PortRead<HandoffStanding> => ({ kind: 'unavailable', reason })
 
 const PAGE = 200
 const ARCHIVED: PortAnswer = { kind: 'refused', reason: 'the session is archived' }
@@ -119,15 +149,9 @@ export function drbHandoffs(reads: HandoffReads): Handoffs {
       const accept = reads.accept()
       if (accept === undefined) return { kind: 'unavailable', reason: 'Session is not there now' }
       if (words === '') return { kind: 'refused', reason: 'a handoff says what to take over' }
-      const send = {
-        source: DRB_HANDOFF_SOURCE,
-        session: to as SessionId,
-        text: words,
-        request: input,
-      }
-      const ids = sourceRequestIdentities({ ...send, tenant: legal.value })
-      const value = reminderInput(send.text, send.request, ids.input)
-      const request = { principal: reads.system, tenant: legal.value, session: send.session }
+      const ids = identitiesOf(legal.value, to, input)
+      const value = reminderInput(words, input, ids.input)
+      const request = { principal: reads.system, tenant: legal.value, session: to as SessionId }
       const answer = await accept({ ...request, value, operation: ids.accept }).catch(() => null)
       if (answer === null) return { kind: 'unknown' }
       if ('ok' in answer) return { kind: 'done' }
@@ -136,6 +160,23 @@ export function drbHandoffs(reads: HandoffReads): Handoffs {
       if (failure.kind === 'unavailable' || failure.kind === 'quarantined')
         return { kind: 'unavailable', reason: `the session answered ${failure.kind}` }
       return { kind: 'refused', reason: refusalOf(failure) }
+    },
+
+    async fate(asker, to, input) {
+      const legal = tenantCodec.parse(asker.tenant)
+      if (!legal.ok) return { kind: 'read', value: { kind: 'absent' } }
+      const read = reads.fate()
+      if (read === undefined) return unreadFate('Session is not there now')
+      const request = { principal: reads.system, tenant: legal.value, session: to as SessionId }
+      const answer = await read({
+        ...request,
+        input: identitiesOf(legal.value, to, input).input,
+      }).catch(() => null)
+      if (answer === null) return unreadFate('the session did not answer')
+      if ('ok' in answer) return { kind: 'read', value: handoffStandingOf(answer.ok) }
+      return answer.failure.kind === 'denied'
+        ? { kind: 'read', value: { kind: 'absent' } }
+        : unreadFate(`the session answered ${answer.failure.kind}`)
     },
   }
 }

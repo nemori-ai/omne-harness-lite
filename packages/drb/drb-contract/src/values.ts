@@ -129,7 +129,7 @@ export const refusal = <C extends string>(code: C, reason: string, next: string)
   next,
 })
 
-/** One entry of what was done with a DRB. Appended only; an operation points to its call and copies no outcome. */
+/** One entry of what was done with a DRB. Appended only; an operation points to its call and copies no outcome, and where a handoff went is read from its session each time (`RecordRead.fate`, null on other entries), never kept. */
 export type RecordWhat =
   | Readonly<{
       kind: 'created' | 'adjusted' | 'derived' | 'slept' | 'woke' | 'released' | 'deleted'
@@ -156,3 +156,14 @@ export type RecordEntry = Readonly<{
   by: Actor
   what: RecordWhat
 }>
+export type RecordKind = RecordWhat['kind']
+
+export type HandoffStanding =
+  | Readonly<{ kind: 'waiting'; returnedFrom: string | null }>
+  | Readonly<{ kind: 'working'; run: string }>
+  | Readonly<{ kind: 'ended'; outcome: 'completed' | 'failed' | 'cancelled'; run: string }>
+  | Readonly<{ kind: 'settled'; by: 'cancelled' | 'archived' | 'frozen' }>
+  | Readonly<{ kind: 'not-taken'; reason: string }>
+  | Readonly<{ kind: 'absent' }>
+export type HandoffFate = HandoffStanding | Readonly<{ kind: 'unavailable'; reason: string }>
+export type RecordRead = RecordEntry & Readonly<{ fate: HandoffFate | null }>

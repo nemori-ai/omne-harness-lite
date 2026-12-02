@@ -2,8 +2,10 @@ import type {
   Consumer,
   Consumers,
   PortAnswer,
+  PortRead,
   Subscriptions,
   Handoffs,
+  HandoffStanding,
   Schedules,
   CallOutcome,
   ProgramCalls,
@@ -128,6 +130,8 @@ export function fakePorts() {
   const live = new Set<string>()
   const scheduled = new Map<DrbId, readonly string[]>()
   const answers = { select: DONE, able: DONE, hand: DONE, subscribe: DONE }
+  /** What the session side answers for a handoff, by `<to>/<request key>`; one not set is absent. */
+  const fates = new Map<string, PortRead<HandoffStanding>>()
   type Accepted = ((call: string) => Promise<void>) | undefined
   // What the session adapter does after the session commits a selection: tell DRB what the consumer reaches now.
   let follower: Follow | null = null
@@ -173,6 +177,7 @@ export function fakePorts() {
       if (answers.hand.kind === 'done') handed.push({ to, input, words })
       return answers.hand
     },
+    fate: async (_asker, to, input) => fates.get(`${to}/${input}`) ?? read({ kind: 'absent' }),
   }
   const schedules: Schedules = { intending: async (_tenant, drb) => read(scheduled.get(drb) ?? []) }
   const programCalls: ProgramCalls = {
@@ -200,6 +205,7 @@ export function fakePorts() {
     subscribed,
     pruned,
     handed,
+    fates,
     calls,
     live,
     scheduled,

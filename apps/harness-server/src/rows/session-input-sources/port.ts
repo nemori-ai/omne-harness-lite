@@ -124,6 +124,17 @@ export function sessionsPortDeps(ctx: Context): SessionsPortDeps {
   }
 }
 
+/** Where an input is now, as the intake caller class reads it; undefined while Session is not there. It is not lent to plugins. */
+export function inputFateRead(
+  ctx: Context,
+): () => SessionService['work']['readInputFate'] | undefined {
+  const intake = ctx.intercept(sessionKey, { caller: 'intake' })
+  return () => {
+    const work = (intake.get(sessionKey, false) as SessionService | undefined)?.work
+    return work && (request => work.readInputFate(request))
+  }
+}
+
 export const sessionsPortEntry = (ctx: Context) => ({
   point: PORTS_POINT,
   key: SESSIONS_PORT,

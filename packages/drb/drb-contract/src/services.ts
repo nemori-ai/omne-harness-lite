@@ -21,7 +21,8 @@ import type {
   Member,
   MemberId,
   MemberPath,
-  RecordEntry,
+  RecordKind,
+  RecordRead,
   Refusal,
   ResourceRef,
   Role,
@@ -99,7 +100,8 @@ export type DrbView = Readonly<{
   aggregate: Aggregate | null
   users: PortRead<readonly Consumer[]>
   subscribers: PortRead<readonly string[]>
-  recent: readonly RecordEntry[]
+  recent: readonly RecordRead[]
+  handoffs: readonly RecordRead[]
   pending: readonly PendingSettle[]
 }>
 
@@ -165,7 +167,8 @@ export interface DrbManage {
     id: DrbId,
     after: number,
     limit: number,
-  ): Promise<Outcome<readonly RecordEntry[]>>
+    kinds?: readonly RecordKind[],
+  ): Promise<Outcome<readonly RecordRead[]>>
 }
 
 export interface DrbUse {

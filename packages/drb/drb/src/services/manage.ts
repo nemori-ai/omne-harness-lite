@@ -26,15 +26,44 @@ import {
   type DrbId,
   type Member,
   type MemberId,
+  type HandoffFate,
   type RecordEntry,
+  type RecordKind,
+  type RecordRead,
   type SleepPolicy,
 } from '@omne-harness/drb-contract'
 import type { Asking } from '../asking.ts'
 import { done, refused, unavailable, uncommitted, unread } from '../outcome.ts'
-import { liveOf, type DrbDependencies } from './context.ts'
+import { liveOf, NO_PORT, type DrbDependencies } from './context.ts'
 import { pruneAround } from './reach.ts'
 
 const RECENT = 20
+const HANDOFFS = 5
+const ALL = 10_000
+
+/** Each entry as it is read: a handoff with where its input is now, asked of the session side this time. */
+async function readOf(
+  deps: DrbDependencies,
+  asker: Asker,
+  entries: readonly RecordEntry[],
+): Promise<readonly RecordRead[]> {
+  const { handoffs } = deps.ports()
+  const fateOf = async (to: string, input: string): Promise<HandoffFate> => {
+    if (handoffs === undefined) return { kind: 'unavailable', reason: NO_PORT('handoffs') }
+    try {
+      const fate = await handoffs.fate(asker, to, input)
+      return fate.kind === 'read' ? fate.value : fate
+    } catch {
+      return { kind: 'unavailable', reason: 'the handoffs port did not answer' }
+    }
+  }
+  return Promise.all(
+    entries.map(async entry => ({
+      ...entry,
+      fate: entry.what.kind === 'handoff' ? await fateOf(entry.what.to, entry.what.input) : null,
+    })),
+  )
+}
 const DEFAULT_SLEEP: SleepPolicy = { kind: 'never', reason: 'no sleep policy was given' }
 const NOT_FOUND = refusal('not-found', 'no such DRB', 'find lists the DRBs of this tenant')
 
@@ -97,7 +126,7 @@ async function viewOf(deps: DrbDependencies, asker: Asker, drb: Drb): Promise<Ou
   const live = await liveOf(deps, asker)
   if (live.kind !== 'done') return live
   const [records, pending] = await Promise.all([
-    deps.store.records(asker.tenant, drb.id, 0, 10_000),
+    deps.store.records(asker.tenant, drb.id, 0, ALL),
     deps.store.pendingOf(asker.tenant, drb.id),
   ])
   if (records.kind === 'unavailable') return unread(records)
@@ -114,6 +143,12 @@ async function viewOf(deps: DrbDependencies, asker: Asker, drb: Drb): Promise<Ou
       nobody<Consumer>(),
     ports.subscriptions?.of(asker.tenant, drb.id) ?? nobody<string>(),
   ])
+  const recent = records.value.slice(-RECENT)
+  const handed = records.value.filter(({ what }) => what.kind === 'handoff').slice(-HANDOFFS)
+  const shown = [...new Set([...handed, ...recent])].sort((a, b) => a.seq - b.seq)
+  const read = await readOf(deps, asker, shown)
+  const readIn = (entries: readonly RecordEntry[]) =>
+    read.filter(each => entries.some(entry => entry.seq === each.seq))
   return done({
     drb,
     standing: standingOf(drb),
@@ -126,7 +161,8 @@ async function viewOf(deps: DrbDependencies, asker: Asker, drb: Drb): Promise<Ou
           ),
     users,
     subscribers,
-    recent: records.value.slice(-RECENT),
+    recent: readIn(recent),
+    handoffs: readIn(handed),
     pending: pending.value,
   })
 }
@@ -280,13 +316,19 @@ export function createManage(deps: DrbDependencies) {
       id: DrbId,
       after: number,
       limit: number,
-    ): Promise<Outcome<readonly RecordEntry[]>> {
+      kinds?: readonly RecordKind[],
+    ): Promise<Outcome<readonly RecordRead[]>> {
       const read = await store.get(asker.tenant, id)
       if (read.kind === 'unavailable') return unread(read)
       if (admit('view', standingOf(read.value ?? undefined)).kind === 'refused')
         return refused(NOT_FOUND)
-      const records = await store.records(asker.tenant, id, after, limit)
-      return records.kind === 'unavailable' ? unread(records) : done(records.value)
+      const all = kinds !== undefined
+      const records = await store.records(asker.tenant, id, after, all ? ALL : limit)
+      if (records.kind === 'unavailable') return unread(records)
+      const asked = all
+        ? records.value.filter(({ what }) => kinds.includes(what.kind)).slice(0, limit)
+        : records.value
+      return done(await readOf(deps, asker, asked))
     },
   }
 }

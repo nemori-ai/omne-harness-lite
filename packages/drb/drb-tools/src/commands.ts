@@ -12,6 +12,7 @@ import type {
   MemberView,
   Outcome as DrbOutcome,
   PortRead,
+  RecordRead,
 } from '@omne-harness/drb-contract'
 import type { DrbCallSource } from './port.ts'
 import type { ArgumentsOf, DrbCommandName } from './protocol.ts'
@@ -88,6 +89,8 @@ const headOf = (drb: Drb) => ({
   revision: drb.definition.revision,
 })
 
+const shownEntry = ({ fate, ...entry }: RecordRead) => (fate === null ? entry : { ...entry, fate })
+
 function viewOf(view: DrbView) {
   const { drb } = view
   return {
@@ -103,7 +106,8 @@ function viewOf(view: DrbView) {
     aggregate: view.aggregate,
     users: shownRead(view.users),
     subscribers: shownRead(view.subscribers),
-    recent: view.recent,
+    recent: view.recent.map(shownEntry),
+    handoffs: view.handoffs.map(shownEntry),
     pending: view.pending,
   }
 }
@@ -261,8 +265,12 @@ const history: Handler<'history'> = async (ready, params) => {
   const after = params.after ?? 0
   return reading(
     'history',
-    () => ready.services.manage.history(ready.asker, drb, after, params.limit ?? 50),
-    records => ({ drb, records, after: records.at(-1)?.seq ?? after }),
+    () => ready.services.manage.history(ready.asker, drb, after, params.limit ?? 50, params.kinds),
+    records => ({
+      drb,
+      records: records.map(shownEntry),
+      after: records.at(-1)?.seq ?? after,
+    }),
   )
 }
 
