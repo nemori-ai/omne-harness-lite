@@ -250,73 +250,137 @@ describe('the request of a Tool action, preserved with no reader once its holdin
   })
 })
 
+/** A batch of two allowed actions; the request of the second is kept for it until its holding ends. */
+async function batchOfTwo(name: string) {
+  const s = await sqlScene(name)
+  ok(await s.view.loopJournal.openLoop(s.openInput))
+  const [a, b] = [toolCall(s.access.tenant, `${name}-a`), toolCall(s.access.tenant, `${name}-b`)]
+  const call = nextCall(await read(s))
+  const judged = (action: Associated['action']) =>
+    [
+      { kind: 'agent-pass', call, point: 'before_action', action, chain: [] },
+      { kind: 'agent-passed', call, point: 'before_action', action, outcome: 'go', effect: null },
+      {
+        kind: 'judged',
+        call,
+        action,
+        verdict: {
+          kind: 'allowed',
+          concurrent: false,
+          request: null,
+          admission: { evidence: evidence('admitted'), notice: null },
+        },
+      },
+    ] as const
+  const actions = [a.pending.action, b.pending.action]
+  const asked = { kind: 'asked', call, target: { kind: 'act', actions }, request: null } as const
+  ok(await append(s, 'judge', { append: [asked, ...judged(actions[0]!), ...judged(actions[1]!)] }))
+  const preserve = (identity: string, purpose: string) =>
+    s.view.materials.preserve({
+      ...s.access,
+      execution: s.execution,
+      identity,
+      consumer: { ...b.pending.position, position: b.pending.action, purpose },
+      value: requestOf(identity),
+      readers: 'until-release',
+    })
+  const value = requestOf('request-b')
+  const kept = ok(await preserve('request-b', 'action'))
+  const send = async (tool: typeof a) => {
+    const authority = (await read(s)).executionAttachment ?? (null as never)
+    const waits = [{ kind: 'producer' as const, pending: tool.pending }]
+    ok(
+      await append(s, `send-${tool.pending.action}`, {
+        append: [{ kind: 'sent', call, action: tool.pending.action }],
+        effects: [{ action: tool.pending.action, pending: tool.pending, authority }],
+        events: [{ kind: 'waiting', waits }],
+      }),
+    )
+  }
+  /** Its result went to the background: the slot of the action is filled, so the next action may be sent. */
+  const slot = async (tool: typeof a) => {
+    const entry = {
+      kind: 'slot',
+      call,
+      action: tool.pending.action,
+      slot: { kind: 'background' },
+    } as const
+    ok(await append(s, `slot-${tool.pending.action}`, { append: [entry] }))
+  }
+  const fresh = (source: DurableEvidence) => s.fresh().materials.read({ ...s.access, source })
+  return { s, a, b, call, value, kept, preserve, send, slot, fresh }
+}
+
 describe('the request of an action of a batch, kept before the action is sent', () => {
   it('stays held while the action has no slot, whatever the other actions of the batch append in between', async () => {
-    const s = await sqlScene('batch-request-held')
+    const t = await batchOfTwo('batch-request-held')
     try {
-      ok(await s.view.loopJournal.openLoop(s.openInput))
-      const [a, b] = [toolCall(s.access.tenant, 'batch-a'), toolCall(s.access.tenant, 'batch-b')]
-      const call = nextCall(await read(s))
-      const judged = (action: Associated['action']) =>
-        [
-          { kind: 'agent-pass', call, point: 'before_action', action, chain: [] },
-          {
-            kind: 'agent-passed',
-            call,
-            point: 'before_action',
-            action,
-            outcome: 'go',
-            effect: null,
-          },
-          {
-            kind: 'judged',
-            call,
-            action,
-            verdict: {
-              kind: 'allowed',
-              concurrent: false,
-              request: null,
-              admission: { evidence: evidence('admitted'), notice: null },
-            },
-          },
-        ] as const
-      const actions = [a.pending.action, b.pending.action]
-      const asked = {
-        kind: 'asked',
-        call,
-        target: { kind: 'act', actions },
-        request: null,
-      } as const
-      ok(
-        await append(s, 'judge', {
-          append: [asked, ...judged(actions[0]!), ...judged(actions[1]!)],
-        }),
-      )
-      const value = requestOf('batch-b')
-      const consumer = { ...b.pending.position, position: b.pending.action, purpose: 'action' }
-      const kept = ok(
-        await s.view.materials.preserve({
-          ...s.access,
-          execution: s.execution,
-          identity: 'request-b',
-          consumer,
-          value,
-          readers: 'until-release',
-        }),
-      )
-      const authority = (await read(s)).executionAttachment ?? (null as never)
-      const waits = [{ kind: 'producer' as const, pending: a.pending }]
-      ok(
-        await append(s, 'send-a', {
-          append: [{ kind: 'sent', call, action: actions[0]! }],
-          effects: [{ action: actions[0]!, pending: a.pending, authority }],
-          events: [{ kind: 'waiting', waits }],
-        }),
-      )
-      expect(open(s, kept)).toBe(1)
-      expect(ok(await s.fresh().materials.read({ ...s.access, source: kept }))).toEqual(value)
+      await t.send(t.a)
+      expect(open(t.s, t.kept)).toBe(1)
+      expect(ok(await t.fresh(t.kept))).toEqual(t.value)
     } finally {
-      await s.close()
+      await t.s.close()
+    }
+  })
+
+  it('goes in the commit that fills the slot of its action: its content row is gone and it reads reclaimed', async () => {
+    const t = await batchOfTwo('batch-request-slot')
+    try {
+      await t.send(t.a)
+      await t.slot(t.a)
+      await t.send(t.b)
+      expect(open(t.s, t.kept)).toBe(1)
+      await t.slot(t.b)
+      expect(open(t.s, t.kept)).toBe(0)
+      expect(contents(t.s, t.kept)).toBe(0)
+      expect(await t.fresh(t.kept)).toEqual({ failure: { kind: 'reclaimed' } })
+    } finally {
+      await t.s.close()
+    }
+  })
+
+  it('goes when the Run is cancelled after its action was sent, once the action is handed over', async () => {
+    const t = await batchOfTwo('batch-request-cancelled')
+    try {
+      await t.send(t.a)
+      await t.slot(t.a)
+      await t.send(t.b)
+      const control = operation('cancel')
+      const command = { kind: 'cancel' as const, reason: evidence('cancel') }
+      ok(
+        await t.s.view.journal.control({
+          ...t.s.access,
+          execution: t.s.execution,
+          operation: control,
+          command,
+        }),
+      )
+      ok(await append(t.s, 'cancelled', { append: [{ kind: 'cancelled', control }] }))
+      expect(open(t.s, t.kept)).toBe(1)
+      const handed = {
+        kind: 'custody',
+        call: t.call,
+        action: t.b.pending.action,
+        why: 'cancel',
+      } as const
+      ok(await append(t.s, 'handed-over-b', { append: [handed] }))
+      expect(open(t.s, t.kept)).toBe(0)
+      expect(await t.fresh(t.kept)).toEqual({ failure: { kind: 'reclaimed' } })
+    } finally {
+      await t.s.close()
+    }
+  })
+
+  it('keeps only what is kept for the action: a material at the same position for another purpose goes', async () => {
+    const t = await batchOfTwo('batch-request-purpose')
+    try {
+      const other = ok(await t.preserve('model-b', 'model'))
+      await t.send(t.a)
+      expect(open(t.s, t.kept)).toBe(1)
+      expect(open(t.s, other)).toBe(0)
+      expect(await t.fresh(other)).toEqual({ failure: { kind: 'reclaimed' } })
+    } finally {
+      await t.s.close()
     }
   })
 })
