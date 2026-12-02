@@ -11,9 +11,13 @@ import {
   type Outcome,
 } from '@omne-harness/drb-contract'
 import type {
-  ScheduleArchiveAnswer,
-  ScheduleArchiveCarrier,
-  ScheduleArchiveRequest,
+  ScheduleAuthor,
+  ScheduleDelivery,
+  ScheduleDeliveryCarrier,
+  ScheduleJobDetail,
+  ScheduleNoticeAnswer,
+  ScheduleNoticeStanding,
+  ScheduleOwner,
 } from '@omne-harness/schedule-contract'
 
 export const DRB_ARCHIVE = 'drb'
@@ -21,6 +25,10 @@ export const DRB_ARCHIVE = 'drb'
 const KEYS = 8
 
 export type ArchiveTarget = Readonly<{ drb: DrbId; operation: string; name: string }>
+export type ArchiveAnswer =
+  | Readonly<{ kind: 'archived'; ref: string; recalled: boolean }>
+  | Readonly<{ kind: 'blocked' | 'failed' | 'unavailable' | 'unknown'; reason: string }>
+type Refusal = Extract<ArchiveAnswer, { reason: string }>
 
 /** The target `<drb>:<member path>.<operation>:<file name>`; a text saying what is wrong otherwise. */
 export function archiveTargetOf(targetRef: string): ArchiveTarget | string {
@@ -34,14 +42,17 @@ export function archiveTargetOf(targetRef: string): ArchiveTarget | string {
   return { drb: drb.data, operation, name }
 }
 
-/** The name of one period's file: the time it was due, to the second in UTC, goes before the extension. */
-export function periodNameOf(name: string, dueAt: string): string {
-  const stamp = `${dueAt.slice(0, 19).replaceAll('-', '').replaceAll(':', '')}Z`
+/** The name of one period's file: the time it was due (to the second, UTC), else the result's own identity, before the extension. */
+export function periodNameOf(name: string, result: ScheduleDelivery['result']): string {
+  const { scheduledAt, ref } = result
+  const stamp =
+    scheduledAt === null
+      ? ref
+      : `${scheduledAt.slice(0, 19).replaceAll('-', '').replaceAll(':', '')}Z`
   const dot = name.lastIndexOf('.')
   return dot <= 0 ? `${name}-${stamp}` : `${name.slice(0, dot)}-${stamp}${name.slice(dot)}`
 }
 
-/** The request key of the n-th try of one result into one target: the same result asks the same keys in the same order. */
 export function archiveKeyOf(identity: string, targetRef: string, n: number): string {
   const digest = createHash('sha256')
     .update(JSON.stringify([identity, targetRef]))
@@ -49,13 +60,34 @@ export function archiveKeyOf(identity: string, targetRef: string, n: number): st
   return `archive-${digest.slice(0, 32)}-${String(n)}`
 }
 
+/** The formal result of a concluded Job, from facts that no longer change: the session it ran in and what its goal delivered there. */
+export function formalTextOf(detail: ScheduleJobDetail): string | null {
+  const where = detail.executionWhere
+  if (where?.kind !== 'session' || where.account === null) return null
+  const { outcome, deliverables } = where.account
+  return [
+    `作业 ${detail.job.jobId}`,
+    `会话：${where.sessionRef}`,
+    `目标：${outcome ?? '未知'}`,
+    '交付物：',
+    ...deliverables.map(each => `- ${each}`),
+    '',
+  ].join('\n')
+}
+
 export type ArchiveAuthor =
   | Readonly<{ kind: 'ready'; asker: Asker; by: Actor; calling: Calling }>
-  | Readonly<{ kind: 'blocked' | 'unavailable'; reason: string }>
+  | Refusal
+export type ArchiveContent = Readonly<{ kind: 'read'; text: string }> | Refusal
 
 export type DrbArchivePorts = Readonly<{
   operate(): DrbServices['operate'] | undefined
-  authorOf(request: ScheduleArchiveRequest, drb: DrbId): Promise<ArchiveAuthor>
+  authorOf(
+    owner: ScheduleOwner,
+    author: ScheduleAuthor,
+    target: ArchiveTarget,
+  ): Promise<ArchiveAuthor>
+  contentOf(delivery: ScheduleDelivery): Promise<ArchiveContent>
 }>
 
 const isRecord = (value: Json): value is Readonly<Record<string, Json>> =>
@@ -63,7 +95,7 @@ const isRecord = (value: Json): value is Readonly<Record<string, Json>> =>
 const fieldOf = (value: Json | undefined, key: string): Json | undefined =>
   value !== undefined && isRecord(value) ? value[key] : undefined
 
-function madeAnswer(done: Done): ScheduleArchiveAnswer {
+function madeAnswer(done: Done): ArchiveAnswer {
   if (done.call === null) return { kind: 'unknown', reason: 'DRB names no call of this archive' }
   const archived = { kind: 'archived', ref: done.call, recalled: done.recalled } as const
   const failed = fieldOf(done.result, 'failed')
@@ -79,7 +111,7 @@ function madeAnswer(done: Done): ScheduleArchiveAnswer {
 }
 
 /** DRB's answer to one try in the words of an archive; null when the key's call was not made and a fresh key may try. */
-function answerOf(outcome: Outcome<Done> | undefined): ScheduleArchiveAnswer | null {
+function answerOf(outcome: Outcome<Done> | undefined): ArchiveAnswer | null {
   if (outcome === undefined) return { kind: 'unknown', reason: 'DRB did not answer' }
   switch (outcome.kind) {
     case 'done':
@@ -95,31 +127,64 @@ function answerOf(outcome: Outcome<Done> | undefined): ScheduleArchiveAnswer | n
   }
 }
 
-/** Stores one period's result as a file through the operation of a DRB member, as the author of the schedule. */
-export function drbArchiveCarrier(ports: DrbArchivePorts): ScheduleArchiveCarrier {
-  return {
-    async archive(request) {
-      const target = archiveTargetOf(request.target.targetRef)
-      if (typeof target === 'string') return { kind: 'blocked', reason: target }
-      const operate = ports.operate()
-      if (operate === undefined) return { kind: 'unavailable', reason: 'DRB is not there' }
-      const author = await ports.authorOf(request, target.drb)
-      if (author.kind !== 'ready') return author
-      const { result } = request
-      const input = { path: periodNameOf(target.name, result.dueAt), text: result.text }
-      for (let n = 0; n < KEYS; n += 1) {
-        const doing = {
-          drb: target.drb,
-          operation: target.operation,
-          input,
-          request: archiveKeyOf(result.identity, request.target.targetRef, n),
-        }
-        const answer = answerOf(
-          await operate.do(author.asker, author.by, doing, author.calling).catch(() => undefined),
-        )
-        if (answer !== null) return answer
+export function archiveOf(
+  ports: DrbArchivePorts,
+): (delivery: ScheduleDelivery) => Promise<ArchiveAnswer> {
+  return async delivery => {
+    if (delivery.outcome !== 'succeeded')
+      return { kind: 'blocked', reason: `the Job ${delivery.outcome}: it has no result to archive` }
+    if (delivery.author === null)
+      return { kind: 'blocked', reason: 'a Job of no schedule has no author to archive as' }
+    const targetRef = delivery.target ?? ''
+    const target = archiveTargetOf(targetRef)
+    if (typeof target === 'string') return { kind: 'blocked', reason: target }
+    const operate = ports.operate()
+    if (operate === undefined) return { kind: 'unavailable', reason: 'DRB is not there' }
+    const author = await ports.authorOf(delivery.owner, delivery.author, target)
+    if (author.kind !== 'ready') return author
+    const content = await ports.contentOf(delivery)
+    if (content.kind !== 'read') return content
+    const input = { path: periodNameOf(target.name, delivery.result), text: content.text }
+    for (let n = 0; n < KEYS; n += 1) {
+      const doing = {
+        drb: target.drb,
+        operation: target.operation,
+        input,
+        request: archiveKeyOf(delivery.result.ref, targetRef, n),
       }
-      return { kind: 'unavailable', reason: `no call was made in ${String(KEYS)} tries` }
-    },
+      const answer = answerOf(
+        await operate.do(author.asker, author.by, doing, author.calling).catch(() => undefined),
+      )
+      if (answer !== null) return answer
+    }
+    return { kind: 'unavailable', reason: `no call was made in ${String(KEYS)} tries` }
+  }
+}
+
+function handed(answer: ArchiveAnswer): ScheduleNoticeAnswer {
+  switch (answer.kind) {
+    case 'archived':
+      return { kind: 'taken', ref: answer.ref }
+    case 'blocked':
+    case 'failed':
+      return { kind: 'refused', reason: answer.reason }
+    default:
+      return { kind: answer.kind }
+  }
+}
+
+function standing(answer: ArchiveAnswer): ScheduleNoticeStanding {
+  if (answer.kind === 'archived') return { kind: 'taken', ref: answer.ref }
+  return answer.kind === 'blocked' || answer.kind === 'failed'
+    ? { kind: 'absent' }
+    : { kind: 'unknown' }
+}
+
+/** The archive carrier `archive:drb`. Asking after a delivery does it again under the same key: DRB recalls the call, never makes it twice. */
+export function drbArchiveCarrier(ports: DrbArchivePorts): ScheduleDeliveryCarrier {
+  const archive = archiveOf(ports)
+  return {
+    hand: async delivery => handed(await archive(delivery)),
+    query: async delivery => standing(await archive(delivery)),
   }
 }

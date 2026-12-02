@@ -5,8 +5,9 @@ import { tenantCodec } from '@omne-harness/legal-identity'
 import {
   ScheduleAuthorSchema,
   ScheduleInstantSchema,
+  ScheduleJobIdSchema,
   ScheduleOwnerSchema,
-  type ScheduleArchiveRequest,
+  type ScheduleDelivery,
 } from '@omne-harness/schedule-contract'
 import {
   archiveKeyOf,
@@ -14,6 +15,7 @@ import {
   drbArchiveCarrier,
   periodNameOf,
   type ArchiveAuthor,
+  type ArchiveContent,
 } from '../../../src/rows/drb-session/archive.ts'
 import { archiveAuthorOf, type SessionLife } from '../../../src/rows/drb-session/archive-author.ts'
 import { drbTenantOf } from '../../../src/rows/drb-session/targets.ts'
@@ -27,24 +29,45 @@ const TENANT_TEXT = (() => {
 })()
 const DRB = 'drb_00000001'
 const TARGET = `${DRB}:成品库.write:daily.md`
+const DUE = '2026-12-01T09:00:00.000Z'
+const JOB = ScheduleJobIdSchema.parse('00000000-0000-4000-8000-000000000001')
+const IDENTITY = `series-1:${DUE}`
+const OWNER = { kind: 'tenant', tenantId: TENANT_TEXT, ownerId: 'owner-1' }
 
-function requestOf(
-  over: Readonly<{ author?: unknown; owner?: unknown; targetRef?: string; identity?: string }> = {},
-): ScheduleArchiveRequest {
+function deliveryOf(
+  over: Readonly<{
+    author?: unknown
+    owner?: unknown
+    target?: string | null
+    outcome?: ScheduleDelivery['outcome']
+  }> = {},
+): ScheduleDelivery {
   return {
-    owner: ScheduleOwnerSchema.parse(
-      over.owner ?? { kind: 'tenant', tenantId: TENANT_TEXT, ownerId: 'owner-1' },
-    ),
-    author: ScheduleAuthorSchema.parse(over.author ?? { kind: 'human', actorRef: 'person-1' }),
-    target: { providerRef: 'drb', targetRef: over.targetRef ?? TARGET },
-    result: {
-      identity: over.identity ?? 'series-1@2026-12-01T09:00:00.000Z',
-      dueAt: ScheduleInstantSchema.parse('2026-12-01T09:00:00.000Z'),
-      reportRef: 'report-1',
-      text: 'the replies of the morning',
-    },
+    owner: ScheduleOwnerSchema.parse(over.owner ?? OWNER),
+    author:
+      over.author === null
+        ? null
+        : ScheduleAuthorSchema.parse(over.author ?? { kind: 'human', actorRef: 'person-1' }),
+    jobId: JOB,
+    scheduleId: null,
+    label: 'replies',
+    item: 'archive',
+    carrier: { kind: 'archive', ref: 'drb' },
+    target: over.target === undefined ? TARGET : over.target,
+    operationKey: 'op-1',
+    outcome: over.outcome ?? 'succeeded',
+    reason: null,
+    executionRef: 'ses-9',
+    result: { ref: IDENTITY, seriesId: 'series-1', scheduledAt: ScheduleInstantSchema.parse(DUE) },
+    content: { kind: 'job', jobId: JOB, executionRef: 'ses-9' },
+    at: ScheduleInstantSchema.parse(DUE),
   }
 }
+const resultAt = (scheduledAt: string | null, ref = IDENTITY): ScheduleDelivery['result'] => ({
+  ref,
+  seriesId: null,
+  scheduledAt: scheduledAt === null ? null : ScheduleInstantSchema.parse(scheduledAt),
+})
 
 describe('the target of an archive into a DRB', () => {
   it('reads <drb>:<member>.<operation>:<file name>, and says what is wrong with any other', () => {
@@ -67,20 +90,21 @@ describe('the target of an archive into a DRB', () => {
     ])
   })
 
-  it('names each period its own file: the time it was due goes before the extension', () => {
-    const due = '2026-12-01T09:00:00.000Z'
+  it('names each period its own file: the time it was due, else the result itself, before the extension', () => {
     expect([
-      periodNameOf('daily.md', due),
-      periodNameOf('reports/daily.tar.gz', due),
-      periodNameOf('daily', due),
-      periodNameOf('.daily', due),
-      periodNameOf('daily.md', '2026-12-02T09:00:00.000Z'),
+      periodNameOf('daily.md', resultAt(DUE)),
+      periodNameOf('reports/daily.tar.gz', resultAt(DUE)),
+      periodNameOf('daily', resultAt(DUE)),
+      periodNameOf('.daily', resultAt(DUE)),
+      periodNameOf('daily.md', resultAt('2026-12-02T09:00:00.000Z')),
+      periodNameOf('daily.md', resultAt(null, JOB)),
     ]).toEqual([
       'daily-20261201T090000Z.md',
       'reports/daily.tar-20261201T090000Z.gz',
       'daily-20261201T090000Z',
       '.daily-20261201T090000Z',
       'daily-20261202T090000Z.md',
+      `daily-${JOB}.md`,
     ])
   })
 
@@ -105,11 +129,14 @@ const READY: ArchiveAuthor = {
   by: { kind: 'person', principal: 'person-1' },
   calling,
 }
+const TEXT = 'the formal result'
+const READ: ArchiveContent = { kind: 'read', text: TEXT }
 
 /** A carrier over an operate that answers each `do` in turn, and what it was asked. */
 function carrierOver(
   answers: readonly (Outcome<Done> | 'throws')[],
   author: ArchiveAuthor = READY,
+  content: ArchiveContent = READ,
 ) {
   const asked: Doing[] = []
   const authored: unknown[] = []
@@ -124,10 +151,11 @@ function carrierOver(
   } as DrbServices['operate']
   const carrier = drbArchiveCarrier({
     operate: () => operate,
-    authorOf: async (request, drb) => {
-      authored.push([request.author, drb])
+    authorOf: async (owner, who, target) => {
+      authored.push([owner, who, target])
       return author
     },
+    contentOf: async () => content,
   })
   return { carrier, asked, authored }
 }
@@ -136,17 +164,18 @@ const made = (call: string | null, result: unknown, recalled = false): Outcome<D
   kind: 'done',
   value: { call, result: result as never, recalled },
 })
+const notMade: Outcome<Done> = {
+  kind: 'refused',
+  refusal: refusal('not-made', 'the call of this request was not made', 'use a new key'),
+}
+const TARGETED = { drb: DRB, operation: '成品库.write', name: 'daily.md' }
 
 describe('the archive carrier of DRB', () => {
-  it('does the operation of the member as the author, with the period file and the first key', async () => {
+  it('does the operation of the member as the author, with the formal result, the period file and the first key', async () => {
     const { carrier, asked, authored } = carrierOver([made('call-1', { text: 'written' })])
-    expect(await carrier.archive(requestOf())).toEqual({
-      kind: 'archived',
-      ref: 'call-1',
-      recalled: false,
-    })
+    expect(await carrier.hand(deliveryOf())).toEqual({ kind: 'taken', ref: 'call-1' })
     expect([authored, asked]).toEqual([
-      [[{ kind: 'human', actorRef: 'person-1' }, DRB]],
+      [[OWNER, { kind: 'human', actorRef: 'person-1' }, TARGETED]],
       [
         [
           READY.kind === 'ready' ? READY.asker : null,
@@ -154,8 +183,8 @@ describe('the archive carrier of DRB', () => {
           {
             drb: DRB,
             operation: '成品库.write',
-            input: { path: 'daily-20261201T090000Z.md', text: 'the replies of the morning' },
-            request: archiveKeyOf('series-1@2026-12-01T09:00:00.000Z', TARGET, 0),
+            input: { path: 'daily-20261201T090000Z.md', text: TEXT },
+            request: archiveKeyOf(IDENTITY, TARGET, 0),
           },
           calling,
         ],
@@ -164,34 +193,24 @@ describe('the archive carrier of DRB', () => {
   })
 
   it('takes the next key only when DRB says the call of a key was not made', async () => {
-    const notMade: Outcome<Done> = {
-      kind: 'refused',
-      refusal: refusal('not-made', 'the call of this request was not made', 'use a new key'),
-    }
     const { carrier, asked } = carrierOver([notMade, notMade, made('call-3', { text: 'ok' })])
-    expect(await carrier.archive(requestOf())).toEqual({
-      kind: 'archived',
-      ref: 'call-3',
-      recalled: false,
-    })
-    const identity = 'series-1@2026-12-01T09:00:00.000Z'
+    expect(await carrier.hand(deliveryOf())).toEqual({ kind: 'taken', ref: 'call-3' })
     expect(asked.map(each => each[2].request)).toEqual(
-      [0, 1, 2].map(n => archiveKeyOf(identity, TARGET, n)),
+      [0, 1, 2].map(n => archiveKeyOf(IDENTITY, TARGET, n)),
     )
     const never = carrierOver(Array.from({ length: 8 }, () => notMade))
-    expect([await never.carrier.archive(requestOf()), never.asked.length]).toEqual([
-      { kind: 'unavailable', reason: 'no call was made in 8 tries' },
+    expect([await never.carrier.hand(deliveryOf()), never.asked.length]).toEqual([
+      { kind: 'unavailable' },
       8,
     ])
   })
 
-  it('answers what DRB answered in the words of an archive', async () => {
+  it('answers what DRB answered in the words of a delivery, handed and asked after', async () => {
     const released: Outcome<Done> = {
       kind: 'refused',
       refusal: refusal('released', 'this DRB was released', 'none'),
     }
-    const answers = []
-    for (const outcome of [
+    const outcomes = [
       released,
       { kind: 'basis-unavailable', reason: 'the DRB storage cannot be read now' },
       { kind: 'unknown' },
@@ -201,41 +220,72 @@ describe('the archive carrier of DRB', () => {
       made('call-1', { state: 'settled', terminal: { kind: 'completed' } }, true),
       made('call-1', { state: 'settled', terminal: { kind: 'failed' } }, true),
       made('call-1', { state: 'running' }, true),
-    ] as const)
-      answers.push(await carrierOver([outcome]).carrier.archive(requestOf()))
-    expect(answers).toEqual([
-      { kind: 'blocked', reason: 'released: this DRB was released' },
-      { kind: 'unavailable', reason: 'the DRB storage cannot be read now' },
-      { kind: 'unknown', reason: 'DRB does not know what became of the operation' },
-      { kind: 'unknown', reason: 'DRB did not answer' },
-      { kind: 'failed', reason: 'the operation failed: failed' },
-      { kind: 'unknown', reason: 'DRB names no call of this archive' },
-      { kind: 'archived', ref: 'call-1', recalled: true },
-      { kind: 'failed', reason: 'the operation ended failed' },
-      { kind: 'unknown', reason: 'the call of this archive has not ended yet' },
+    ] as const
+    const hands = []
+    const queries = []
+    for (const outcome of outcomes) {
+      hands.push(await carrierOver([outcome]).carrier.hand(deliveryOf()))
+      queries.push(await carrierOver([outcome]).carrier.query(deliveryOf()))
+    }
+    expect([hands, queries]).toEqual([
+      [
+        { kind: 'refused', reason: 'released: this DRB was released' },
+        { kind: 'unavailable' },
+        { kind: 'unknown' },
+        { kind: 'unknown' },
+        { kind: 'refused', reason: 'the operation failed: failed' },
+        { kind: 'unknown' },
+        { kind: 'taken', ref: 'call-1' },
+        { kind: 'refused', reason: 'the operation ended failed' },
+        { kind: 'unknown' },
+      ],
+      [
+        { kind: 'absent' },
+        { kind: 'unknown' },
+        { kind: 'unknown' },
+        { kind: 'unknown' },
+        { kind: 'absent' },
+        { kind: 'unknown' },
+        { kind: 'taken', ref: 'call-1' },
+        { kind: 'absent' },
+        { kind: 'unknown' },
+      ],
     ])
   })
 
-  it('does nothing for a target it cannot read, without DRB, or when the author cannot act', async () => {
-    const bad = carrierOver([])
+  it('does nothing for a Job that did not succeed, one of no author, a target it cannot read, without DRB, an author who cannot act, or a result it cannot read', async () => {
+    const quiet = carrierOver([])
     const blocked = carrierOver([], { kind: 'blocked', reason: 'the session is archived' })
+    const unread = carrierOver([], READY, { kind: 'unavailable', reason: 'no account' })
     const absent = drbArchiveCarrier({
       operate: () => undefined,
       authorOf: async () => READY,
+      contentOf: async () => READ,
     })
     expect([
-      await bad.carrier.archive(requestOf({ targetRef: 'daily.md' })),
-      await absent.archive(requestOf()),
-      await blocked.carrier.archive(requestOf()),
-      bad.authored.length + bad.asked.length + blocked.asked.length,
+      await quiet.carrier.hand(deliveryOf({ outcome: 'failed' })),
+      await quiet.carrier.hand(deliveryOf({ author: null })),
+      await quiet.carrier.hand(deliveryOf({ target: 'daily.md' })),
+      await quiet.carrier.hand(deliveryOf({ target: null })),
+      await absent.hand(deliveryOf()),
+      await blocked.carrier.hand(deliveryOf()),
+      await unread.carrier.hand(deliveryOf()),
+      quiet.authored.length + quiet.asked.length + blocked.asked.length + unread.asked.length,
     ]).toEqual([
+      { kind: 'refused', reason: 'the Job failed: it has no result to archive' },
+      { kind: 'refused', reason: 'a Job of no schedule has no author to archive as' },
       {
-        kind: 'blocked',
+        kind: 'refused',
         reason:
           'an archive into a DRB is written <drb>:<member>.<operation>:<file name>, not daily.md',
       },
-      { kind: 'unavailable', reason: 'DRB is not there' },
-      { kind: 'blocked', reason: 'the session is archived' },
+      {
+        kind: 'refused',
+        reason: 'an archive into a DRB is written <drb>:<member>.<operation>:<file name>, not ',
+      },
+      { kind: 'unavailable' },
+      { kind: 'refused', reason: 'the session is archived' },
+      { kind: 'unavailable' },
       0,
     ])
   })
@@ -265,22 +315,24 @@ describe('as whom an archive is done', () => {
     originatingSessionRef: 'ses-1',
     originatingCallRef: 'call-0',
   }
+  const owner = ScheduleOwnerSchema.parse(OWNER)
+  const target = { ...TARGETED, drb: DRB as never }
+  const as = (who: unknown) => ScheduleAuthorSchema.parse(who)
 
-  it('is the person who made it, or the agent while its session can act; the call goes to the tenant', async () => {
-    const open = authorOf({ kind: 'open' })
-    const person = await open(requestOf(), DRB as never)
-    const agent = await open(requestOf({ author: AGENT }), DRB as never)
+  it('is the person who made it; the call goes to the tenant and names the DRB', async () => {
+    const person = await authorOf({ kind: 'open' })(
+      owner,
+      as({ kind: 'human', actorRef: 'person-1' }),
+      target,
+    )
     const accepted = async () => undefined
-    if (person.kind !== 'ready' || agent.kind !== 'ready') throw new Error('not ready')
+    if (person.kind !== 'ready') throw new Error('not ready')
     await person.calling({ tool: 'Files', command: 'write' }, { a: 1 }, accepted)
-    await agent.calling({ tool: 'Files', command: 'write' }, {})
+    await person.calling({ tool: 'Files', command: 'write' }, {})
     const asker = { tenant: drbTenant, principal: 'person-calls' }
-    expect([person.asker, person.by, agent.asker, agent.by, lives, calls]).toEqual([
+    expect([person.asker, person.by, calls]).toEqual([
       asker,
       { kind: 'person', principal: 'person-1' },
-      asker,
-      { kind: 'agent', principal: 'agent-1', consumer: 'ses-1' },
-      [[A, 'ses-1']],
       [
         [asker, { tool: 'Files', command: 'write' }, { a: 1 }, { drb: DRB, accepted }],
         [asker, { tool: 'Files', command: 'write' }, {}, { drb: DRB }],
@@ -288,32 +340,43 @@ describe('as whom an archive is done', () => {
     ])
   })
 
-  it('is no one for the system, for an archived session, or while no call can be issued', async () => {
+  it('is no one for an agent, whose archive no Agent action makes a call for, nor for the system, an archived session, or while no call can be issued', async () => {
     const archived: SessionLife = { kind: 'blocked', reason: 'the session ses-1 is archived' }
+    const human = as({ kind: 'human', actorRef: 'person-1' })
     expect([
+      await authorOf({ kind: 'open' })(owner, as(AGENT), target),
+      await authorOf(archived)(owner, as(AGENT), target),
+      await authorOf({ kind: 'open' })(owner, as({ kind: 'system', principalRef: 'sys' }), target),
       await authorOf({ kind: 'open' })(
-        requestOf({ author: { kind: 'system', principalRef: 'sys' } }),
-        DRB as never,
+        ScheduleOwnerSchema.parse({ kind: 'system', systemScopeRef: 'deployment' }),
+        human,
+        target,
       ),
       await authorOf({ kind: 'open' })(
-        requestOf({ owner: { kind: 'system', systemScopeRef: 'deployment' } }),
-        DRB as never,
+        ScheduleOwnerSchema.parse({ kind: 'tenant', tenantId: 'not-a-tenant', ownerId: 'o' }),
+        human,
+        target,
       ),
-      await authorOf({ kind: 'open' })(
-        requestOf({ owner: { kind: 'tenant', tenantId: 'not-a-tenant', ownerId: 'o' } }),
-        DRB as never,
-      ),
-      await authorOf(archived)(requestOf({ author: AGENT }), DRB as never),
-      await authorOf({ kind: 'open' }, false)(requestOf(), DRB as never),
+      await authorOf({ kind: 'open' }, false)(owner, human, target),
+      lives,
     ]).toEqual([
+      {
+        kind: 'blocked',
+        reason:
+          'an agent made this schedule: the gate of 成品库.write is judged for the Agent action that makes the call, and no Agent action makes an archive; a person can make the schedule instead',
+      },
+      archived,
       {
         kind: 'blocked',
         reason: 'a schedule the system made has no person or agent to archive as',
       },
       { kind: 'blocked', reason: 'a schedule of the system has no tenant to archive in' },
       { kind: 'blocked', reason: 'the owner of the schedule names no tenant' },
-      archived,
       { kind: 'unavailable', reason: 'the call of a person cannot be made now' },
+      [
+        [A, 'ses-1'],
+        [A, 'ses-1'],
+      ],
     ])
   })
 })

@@ -21,8 +21,9 @@ import { installRowGrant } from '../authorization/row-grants.ts'
 import { coordinatorPrincipalsOf } from '../session-adapters/coordinator.ts'
 import { sessionConsumers, workFactsOf, type ConsumerReads } from './consumers.ts'
 import { drbHandoffSource, drbHandoffs } from './handoffs.ts'
-import { drbArchiveCarrier, DRB_ARCHIVE } from './archive.ts'
+import { DRB_ARCHIVE, drbArchiveCarrier } from './archive.ts'
 import { archiveAuthorOf, type SessionLife } from './archive-author.ts'
+import { jobContentOf } from './archive-content.ts'
 import {
   createPersonArrivals,
   createPersonCalls,
@@ -128,9 +129,10 @@ export const drbSessionRow = defineRow({
         calls: createTenantCalls(personPorts),
         sessionLife: (tenant, session) => sessionLifeOf(ctx, tenant, session),
       }),
+      contentOf: delivery => jobContentOf(ctx, delivery),
     })
     ctx.inject([scheduleCarriersKey], child =>
-      child.get(scheduleCarriersKey)?.registerArchive(DRB_ARCHIVE, archive),
+      child.get(scheduleCarriersKey)?.register({ kind: 'archive', ref: DRB_ARCHIVE }, archive),
     )
     ctx.inject([toolRuntimeKey], child =>
       (child.get(toolRuntimeKey) as ToolRuntimeService<unknown, never>).registerResultReceiver(
