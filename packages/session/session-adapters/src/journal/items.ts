@@ -1,6 +1,6 @@
 import { SharedMap, forkOf } from './shared-map.ts'
-import { factKey, holdText, materialHold, resultKey, type HoldKind } from './facts.ts'
-import type { AgentExecutionId, ConsumptionId } from '@omne-harness/agent-contract'
+import { factKey, holdText, materialHold, type HoldKind } from './facts.ts'
+import type { AgentExecutionId } from '@omne-harness/agent-contract'
 import { canonical } from '../testing/canonical.ts'
 import { inputOpen } from './inputs.ts'
 import {
@@ -21,7 +21,6 @@ import {
   type ExecutionView,
   type IntentView,
   type MaterialView,
-  type ObligationView,
   type RequestView,
   type ResultView,
 } from './view.ts'
@@ -216,18 +215,6 @@ const owed = (item: ResultView): boolean =>
 const resultOpen = (item: ResultView, view: ExecutionView): boolean =>
   owed(item) || callHeld(item.consumption, view)
 
-function sourceOpen(id: string, view: ExecutionView): boolean {
-  const [kind, key] = JSON.parse(id) as [string, string]
-  if (kind === 'call') {
-    const intent = view.intents.get(key as never)
-    return intent !== undefined && intentHeld(intent, view)
-  }
-  if (kind !== 'result') return true
-  const [, version, consumption] = JSON.parse(key) as [unknown, string, ConsumptionId]
-  const result = view.results.get(resultKey(consumption, version))
-  return result !== undefined && resultOpen(result, view)
-}
-
 export const EXEC_FAMILY = 'exec'
 
 const ITEM_FAMILIES: readonly ItemFamily[] = [
@@ -362,12 +349,7 @@ const ITEM_FAMILIES: readonly ItemFamily[] = [
     open: always,
   },
   { family: 'list', holder: table(finishAt('lists')), open: always },
-  {
-    family: 'obligation',
-    holder: table(finishAt('obligations')),
-    open: (item: ObligationView, view: ExecutionView, id: string) =>
-      !item.settled || sourceOpen(id, view),
-  },
+  { family: 'obligation', holder: table(finishAt('obligations')), open: always },
 ]
 
 const EXEC_MEMBERS = [
