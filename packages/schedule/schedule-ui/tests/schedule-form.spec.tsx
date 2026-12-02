@@ -429,3 +429,86 @@ it.each([
   for (const name of ['修改', '暂停', '恢复'])
     expect(screen.queryByRole('button', { name })).toBeNull()
 })
+
+type Frames = AsyncGenerator<{ kind: 'changed' }, { kind: 'unavailable' }>
+/** Observations the test drives: the first ends at once, as one opened before the protocol is pinned does; each later
+ * one says a change when the test says so. */
+function observations() {
+  const opened: { frame: () => void }[] = []
+  const observe = (_open: unknown, options: { signal: AbortSignal }): Frames => {
+    const first = opened.length === 0
+    const waiting: (() => void)[] = []
+    opened.push({ frame: () => waiting.shift()?.() })
+    return (async function* () {
+      if (first) return { kind: 'unavailable' as const }
+      while (!options.signal.aborted) {
+        await new Promise<void>(resolve => waiting.push(resolve))
+        yield { kind: 'changed' as const }
+      }
+      return { kind: 'unavailable' as const }
+    })()
+  }
+  return { opened, observe }
+}
+
+it('R1 a resume the dispatcher has not yet given its next time: an observation that ended is opened again, and its frame reads the next time in', async () => {
+  const watch = observations()
+  fake = createFakeClient<Client>(OPERATIONS)
+  Object.assign(fake.client, { observe: { 'observe-jobs': watch.observe } })
+  const paused = { ...CARD, control: 'paused', next: null }
+  render(<SchedulePage client={fake.client} tenant={TENANT} previewDelayMs={0} />)
+  await answer(await fake.next('list-schedules'), {
+    outcome: 'succeeded',
+    body: { items: [paused], next: null },
+  })
+  fireEvent.click(screen.getByRole('button', { name: /^喝水/ }))
+  await answer(await fake.next('read-schedule'), {
+    outcome: 'succeeded',
+    body: { ...DETAIL, ...paused },
+  })
+  press('恢复')
+  const resumed = { ...DETAIL, control: 'active', next: null, revision: 3 }
+  await answer(await fake.next('manage-schedule'), { outcome: 'succeeded', body: resumed })
+  await answer(named('read-schedule').at(-1)!, { outcome: 'succeeded', body: resumed })
+  expect(screen.getByText('没有下一次')).toBeTruthy()
+  await act(() => new Promise(resolve => setTimeout(resolve, 700)))
+  expect(watch.opened).toHaveLength(2)
+  const reads = named('read-schedule').length
+  await act(async () => {
+    watch.opened[1]!.frame()
+    await new Promise(resolve => setTimeout(resolve, 0))
+  })
+  expect(named('read-schedule').length).toBe(reads + 1)
+  await answer(named('read-schedule').at(-1)!, {
+    outcome: 'succeeded',
+    body: { ...resumed, next: CARD.next },
+  })
+  expect(document.querySelector('[aria-label="日程详情"]')?.textContent).toBe(
+    '下一次2026-12-02 09:00',
+  )
+  expect(screen.queryByText('没有下一次')).toBeNull()
+})
+
+const disabledOf = (name: string) => {
+  const button = screen.getByRole('button', { name }) as HTMLButtonElement
+  return [button.disabled, button.getAttribute('aria-disabled')]
+}
+
+it('A1 新建日程 cannot be pressed only while the new form is open, and says so; the form’s 新建 only while it is being sent', async () => {
+  await opened()
+  expect(disabledOf('新建日程')).toEqual([false, null])
+  press('修改')
+  expect(disabledOf('新建日程')).toEqual([false, null])
+  press('新建日程')
+  expect(disabledOf('新建日程')).toEqual([true, null])
+  expect(disabledOf('新建')).toEqual([false, null])
+  type('名字', '喝水')
+  type('正文', '起来喝水')
+  fireEvent.submit(form())
+  await settle()
+  expect(disabledOf('新建')).toEqual([true, null])
+  await answer(await fake.next('create-schedule'), { outcome: 'limited', body: {} })
+  expect(disabledOf('新建')).toEqual([false, null])
+  press('回到列表')
+  expect(disabledOf('新建日程')).toEqual([false, null])
+})
