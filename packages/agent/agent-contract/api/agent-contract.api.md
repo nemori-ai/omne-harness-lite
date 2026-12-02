@@ -191,7 +191,9 @@
 - `JournalSubmitLineage` · `journal.d.ts`
 - `Judgment` · `judgment.d.ts`
 - `LOOP_CARD_CLOSINGS` · `loop-record.d.ts`
+- `LOOP_DEFINITION_CATALOG` · `loop-catalog.d.ts`
 - `LOOP_FILE` · `loop-definition.d.ts`
+- `LOOP_GRAPH_LIMITS` · `loop-check.d.ts`
 - `LOOP_POINT_ALLOWS` · `loop-definition.d.ts`
 - `LOOP_RECORD_SCHEMA` · `loop-journal.d.ts`
 - `LOOP_SCRIPT` · `loop-definition.d.ts`
@@ -200,11 +202,14 @@
 - `LoopAdmissionAnswer` · `loop-act.d.ts`
 - `LoopAdoptionPin` · `loop-record.d.ts`
 - `LoopAnswer` · `loop-record.d.ts`
+- `LoopBound` · `loop-graph.d.ts`
 - `LoopCall` · `loop-record.d.ts`
+- `LoopCallNode` · `loop-graph.d.ts`
 - `LoopCard` · `loop-record.d.ts`
 - `LoopCardClosing` · `loop-record.d.ts`
 - `LoopCardState` · `loop-record.d.ts`
 - `LoopChoice` · `loop-ports.d.ts`
+- `LoopChoiceNode` · `loop-graph.d.ts`
 - `LoopCompaction` · `loop-record.d.ts`
 - `LoopCompactionTask` · `loop-record.d.ts`
 - `LoopData` · `loop-record.d.ts`
@@ -213,18 +218,30 @@
 - `LoopDefinitionRefusal` · `loop-definition.d.ts`
 - `LoopDefinitions` · `loop-ports.d.ts`
 - `LoopEffectTarget` · `loop-record.d.ts`
+- `LoopExit` · `loop-graph.d.ts`
 - `LoopExtensionDeclaration` · `extensions.d.ts`
 - `LoopExtensionImplementation` · `extensions.d.ts`
 - `LoopFailure` · `loop-outcome.d.ts`
 - `LoopFailureCause` · `loop-outcome.d.ts`
+- `LoopField` · `loop-graph.d.ts`
+- `LoopFieldRule` · `loop-catalog.d.ts`
 - `LoopFinishTarget` · `loop-record.d.ts`
+- `LoopGraph` · `loop-graph.d.ts`
+- `LoopGraphProblem` · `loop-graph.d.ts`
+- `LoopGraphProblemCode` · `loop-graph.d.ts`
 - `LoopHumanWait` · `loop-record.d.ts`
 - `LoopIssueTarget` · `loop-record.d.ts`
 - `LoopJournalCommit` · `loop-journal.d.ts`
 - `LoopJournalOpen` · `loop-journal.d.ts`
+- `LoopMapNode` · `loop-graph.d.ts`
 - `LoopNested` · `loop-record.d.ts`
+- `LoopNode` · `loop-graph.d.ts`
+- `LoopNodeCatalog` · `loop-catalog.d.ts`
+- `LoopNodeEntry` · `loop-catalog.d.ts`
+- `LoopNodeVariant` · `loop-catalog.d.ts`
 - `LoopObligation` · `loop-record.d.ts`
 - `LoopOutcome` · `loop-outcome.d.ts`
+- `LoopPersonVariant` · `loop-catalog.d.ts`
 - `LoopPointAllow` · `loop-definition.d.ts`
 - `LoopPointConclusion` · `extensions.d.ts`
 - `LoopPointDeclaration` · `loop-definition.d.ts`
@@ -237,15 +254,20 @@
 - `LoopProgramOutcome` · `loop-ports.d.ts`
 - `LoopProgramRun` · `loop-ports.d.ts`
 - `LoopPrograms` · `loop-ports.d.ts`
+- `LoopRaiseNode` · `loop-graph.d.ts`
 - `LoopRecordBreak` · `loop-record-rules.d.ts`
 - `LoopRecordEntry` · `loop-record.d.ts`
 - `LoopRecordRead` · `loop-journal.d.ts`
 - `LoopRecordRule` · `loop-record-rules.d.ts`
 - `LoopRecordState` · `loop-record.d.ts`
 - `LoopRecordView` · `loop-record.d.ts`
+- `LoopRegion` · `loop-graph.d.ts`
+- `LoopReturnNode` · `loop-graph.d.ts`
+- `LoopRoute` · `loop-graph.d.ts`
 - `LoopSelection` · `loop-ports.d.ts`
 - `LoopSlot` · `loop-act.d.ts`
 - `LoopVerdict` · `loop-act.d.ts`
+- `LoopWay` · `loop-graph.d.ts`
 - `Material` · `passages.d.ts`
 - `MaterialDescription` · `passages.d.ts`
 - `MaterialReaders` · `passages.d.ts`
@@ -341,6 +363,7 @@
 - `agentDefinitionCategoryDisplay` · `body-contract.d.ts`
 - `cardDraftOf` · `judge-output.d.ts`
 - `cardRequestOf` · `judge-output.d.ts`
+- `checkLoopExpression` · `loop-expression.d.ts`
 - `compactionGeneration` · `compaction.d.ts`
 - `compactionInputText` · `compaction.d.ts`
 - `compactionRequestText` · `compaction.d.ts`
@@ -377,6 +400,7 @@
 - `encodeCompactionRequest` · `compaction-codec.d.ts`
 - `encodeCompactionTaskRef` · `compaction-codec.d.ts`
 - `encodeCompactionTaskState` · `compaction-codec.d.ts`
+- `evaluateLoopExpression` · `loop-expression.d.ts`
 - `extendLoopRecord` · `loop-record.d.ts`
 - `foldLoopRecord` · `loop-record.d.ts`
 - `isLoopPointPosition` · `loop-definition.d.ts`
@@ -396,15 +420,23 @@
 - `loopConclusion` · `loop-outcome.d.ts`
 - `loopDefinitionCategoryDisplay` · `loop-definition.d.ts`
 - `loopDefinitionLayout` · `loop-package.d.ts`
+- `loopExitRoutes` · `loop-graph.d.ts`
+- `loopGraphData` · `loop-graph.d.ts`
 - `loopHumanWaits` · `loop-record.d.ts`
+- `loopNodeExits` · `loop-graph.d.ts`
+- `loopNodeVariant` 仅类型 · `loop-catalog.d.ts`
+- `loopNodeWays` 仅类型 · `loop-graph.d.ts`
 - `loopObligations` · `loop-record.d.ts`
 - `loopPointPosition` · `loop-definition.d.ts`
+- `loopRegionReach` 仅类型 · `loop-graph.d.ts`
 - `loopSendable` · `loop-record.d.ts`
 - `nestedActionOf` · `identity.d.ts`
 - `nestedPositionOf` · `identity.d.ts`
+- `parseLoopGraph` · `loop-check.d.ts`
 - `pointObjectProblem` · `loop-definition.d.ts`
 - `stepOfToolAction` · `identity.d.ts`
 - `toolActionOf` · `identity.d.ts`
+- `unattendedLoopGraph` · `loop-unattended.d.ts`
 
 ## 入口 `./testing` · `testing.d.ts`
 
@@ -2013,6 +2045,13 @@ export { agentBodyContract, agentDefinitionCategoryDisplay } from './body-contra
 export { LOOP_FILE, LOOP_POINT_ALLOWS, LOOP_SCRIPT, decodeLoopDefinition, isLoopPointPosition, loopDefinitionCategoryDisplay, loopPointPosition, pointObjectProblem, } from './loop-definition.ts';
 export type { LoopDefinition, LoopDefinitionProblem, LoopDefinitionRefusal, LoopPointAllow, LoopPointDeclaration, } from './loop-definition.ts';
 export { loopBodyContract, loopDefinitionLayout } from './loop-package.ts';
+export { checkLoopExpression, evaluateLoopExpression } from './loop-expression.ts';
+export type * from './loop-graph.ts';
+export { loopExitRoutes, loopGraphData, loopNodeExits } from './loop-graph.ts';
+export type * from './loop-catalog.ts';
+export { LOOP_DEFINITION_CATALOG } from './loop-catalog.ts';
+export { LOOP_GRAPH_LIMITS, parseLoopGraph } from './loop-check.ts';
+export { unattendedLoopGraph } from './loop-unattended.ts';
 export { AGENT_TYPES, ATTRIBUTE_ITEMS, INSTRUCTION_LIMITS, SUMMARY_LIMITS, definitionListing, } from './definition.ts';
 export { ACTION_ADMISSION_DECLARATION, ACTION_ADMISSION_IMPLEMENTATION, POWERS, } from './extensions.ts';
 export { judgeAgentDefinition } from './judge-definition.ts';
@@ -2347,6 +2386,175 @@ export type LoopAct = Readonly<{
 }>;
 ```
 
+## 声明文件 `loop-catalog.d.ts`
+
+```ts
+import { z } from 'zod';
+import type { LoopData } from './loop-record.ts';
+export type LoopFieldRule = Readonly<{
+    form: 'expression';
+    required: boolean;
+}> | Readonly<{
+    form: 'literal';
+    required: boolean;
+    accepts: z.ZodType;
+}>;
+export type LoopNodeVariant = Readonly<{
+    field: string;
+    equals: LoopData;
+    outcomes: readonly string[];
+}>;
+export type LoopPersonVariant = LoopNodeVariant & Readonly<{
+    unattended: string;
+}>;
+export type LoopNodeEntry = Readonly<{
+    fields: Readonly<Record<string, LoopFieldRule>>;
+    outcomes: readonly string[];
+}> & (Readonly<{
+    where: 'top';
+    variants: readonly (LoopNodeVariant | LoopPersonVariant)[];
+}> | Readonly<{
+    where: 'anywhere';
+    variants: readonly LoopNodeVariant[];
+}>);
+export type LoopNodeCatalog = Readonly<Record<string, LoopNodeEntry>>;
+export declare function loopNodeVariant(entry: LoopNodeEntry, literals: Readonly<Record<string, LoopData>>): LoopNodeVariant | LoopPersonVariant | null;
+export declare const LOOP_DEFINITION_CATALOG: {
+    readonly take: {
+        readonly where: 'top';
+        readonly fields: {
+            readonly wait: LoopFieldRule;
+        };
+        readonly outcomes: readonly [
+            "taken"
+        ];
+        readonly variants: readonly [
+            {
+                readonly field: 'wait';
+                readonly equals: true;
+                readonly outcomes: readonly [
+                    "taken",
+                    "nobody"
+                ];
+                readonly unattended: 'nobody';
+            }
+        ];
+    };
+    readonly model: {
+        readonly where: 'top';
+        readonly fields: {};
+        readonly outcomes: readonly [
+            "reply",
+            "interrupted",
+            "no_reply",
+            "not_taken",
+            "rejected",
+            "needs_compaction",
+            "lost",
+            "blocked"
+        ];
+        readonly variants: readonly [
+        ];
+    };
+    readonly act: {
+        readonly where: 'top';
+        readonly fields: {
+            readonly actions: LoopFieldRule;
+        };
+        readonly outcomes: readonly [
+            "done"
+        ];
+        readonly variants: readonly [
+        ];
+    };
+    readonly compact: {
+        readonly where: 'top';
+        readonly fields: {};
+        readonly outcomes: readonly [
+            "done"
+        ];
+        readonly variants: readonly [
+        ];
+    };
+    readonly extend: {
+        readonly where: 'anywhere';
+        readonly fields: {
+            readonly point: LoopFieldRule;
+            readonly side: LoopFieldRule;
+            readonly object: LoopFieldRule;
+        };
+        readonly outcomes: readonly [
+            "passed"
+        ];
+        readonly variants: readonly [
+            {
+                readonly field: 'side';
+                readonly equals: 'before';
+                readonly outcomes: readonly [
+                    "passed",
+                    "vetoed"
+                ];
+            }
+        ];
+    };
+    readonly tool: {
+        readonly where: 'anywhere';
+        readonly fields: {
+            readonly name: LoopFieldRule;
+            readonly arguments: LoopFieldRule;
+        };
+        readonly outcomes: readonly [
+            "result",
+            "failed",
+            "blocked"
+        ];
+        readonly variants: readonly [
+        ];
+    };
+    readonly finish: {
+        readonly where: 'top';
+        readonly fields: {
+            readonly reply: LoopFieldRule;
+        };
+        readonly outcomes: readonly [
+            "vetoed"
+        ];
+        readonly variants: readonly [
+        ];
+    };
+    readonly fail: {
+        readonly where: 'top';
+        readonly fields: {
+            readonly reason: LoopFieldRule;
+            readonly cause: LoopFieldRule;
+            readonly vetoable: LoopFieldRule;
+        };
+        readonly outcomes: readonly [
+        ];
+        readonly variants: readonly [
+            {
+                readonly field: 'vetoable';
+                readonly equals: true;
+                readonly outcomes: readonly [
+                    "vetoed"
+                ];
+            }
+        ];
+    };
+};
+```
+
+## 声明文件 `loop-check.d.ts`
+
+```ts
+import type { JsonLimits } from '@omne-harness/json-text';
+import { type Outcome } from '@omne-harness/operation-result';
+import { type LoopNodeCatalog } from './loop-catalog.ts';
+import { type LoopGraph, type LoopGraphProblem } from './loop-graph.ts';
+export declare const LOOP_GRAPH_LIMITS: JsonLimits;
+export declare function parseLoopGraph(raw: unknown, catalog: LoopNodeCatalog): Outcome<LoopGraph, readonly LoopGraphProblem[]>;
+```
+
 ## 声明文件 `loop-definition.d.ts`
 
 ```ts
@@ -2388,6 +2596,110 @@ export declare const isLoopPointPosition: (value: unknown) => value is LoopPoint
 export declare function pointObjectProblem(point: LoopPointDeclaration, object: unknown): Promise<string | null>;
 export declare function decodeLoopDefinition(body: unknown, context?: JudgeContext): Decoded<LoopDefinition>;
 export declare const loopDefinitionCategoryDisplay: CategoryDisplay;
+export {};
+```
+
+## 声明文件 `loop-expression.d.ts`
+
+```ts
+import { type Outcome } from '@omne-harness/operation-result';
+import type { LoopData } from './loop-record.ts';
+export declare function checkLoopExpression(source: string, readable: readonly string[]): string | null;
+export declare function evaluateLoopExpression(source: string, data: Readonly<Record<string, LoopData>>): Outcome<LoopData, string>;
+```
+
+## 声明文件 `loop-graph.d.ts`
+
+```ts
+import type { LoopData } from './loop-record.ts';
+export type LoopBound = Readonly<{
+    by: 'budget';
+}> | Readonly<{
+    by: 'count';
+    max: number;
+    exhausted: string;
+}>;
+export type LoopRoute = Readonly<{
+    to: string;
+    set: Readonly<Record<string, string>>;
+    back: LoopBound | null;
+}>;
+export type LoopExit = Readonly<{
+    guarded: readonly (LoopRoute & Readonly<{
+        when: string;
+    }>)[];
+    otherwise: LoopRoute;
+}>;
+export type LoopField = Readonly<{
+    form: 'expression';
+    source: string;
+}> | Readonly<{
+    form: 'literal';
+    value: LoopData;
+}>;
+export type LoopCallNode = Readonly<{
+    kind: 'call';
+    entry: string;
+    request: Readonly<Record<string, LoopField>>;
+    exits: Readonly<Record<string, LoopExit>>;
+    unattended: string | null;
+}>;
+export type LoopChoiceNode = Readonly<{
+    kind: 'choice';
+    evaluated: LoopExit;
+}>;
+export type LoopMapNode = Readonly<{
+    kind: 'map';
+    over: string;
+    limit: number | null;
+    body: LoopRegion;
+}> & (Readonly<{
+    join: 'settle';
+    done: LoopExit;
+}> | Readonly<{
+    join: 'first';
+    won: LoopExit;
+    none: LoopExit;
+}>);
+export type LoopReturnNode = Readonly<{
+    kind: 'return';
+    value: string | null;
+}>;
+export type LoopRaiseNode = Readonly<{
+    kind: 'raise';
+    reason: string | null;
+}>;
+export type LoopNode = LoopCallNode | LoopChoiceNode | LoopMapNode | LoopReturnNode | LoopRaiseNode;
+export type LoopRegion = Readonly<{
+    start: string;
+    vars: Readonly<Record<string, LoopData>>;
+    nodes: Readonly<Record<string, LoopNode>>;
+}>;
+declare const checked: unique symbol;
+export type LoopGraph = LoopRegion & Readonly<{
+    [checked]: true;
+}>;
+export type LoopGraphProblemCode = 'malformed' | 'unknown-start' | 'invalid-name' | 'unknown-kind' | 'misplaced-kind' | 'unknown-field' | 'missing-field' | 'invalid-field' | 'missing-exit' | 'extra-exit' | 'invalid-table' | 'invalid-bound' | 'unknown-target' | 'unknown-variable' | 'invalid-expression' | 'unbounded-cycle' | 'unreachable';
+export type LoopGraphProblem = Readonly<{
+    code: LoopGraphProblemCode;
+    path: readonly string[];
+    node: string | null;
+    exit: string | null;
+    reason: string;
+}>;
+export declare function loopNodeExits(node: LoopNode): readonly (readonly [
+    string,
+    LoopExit
+])[];
+export declare function loopExitRoutes(exit: LoopExit): readonly LoopRoute[];
+export type LoopWay = Readonly<{
+    outcome: string;
+    to: string;
+    bound: boolean;
+}>;
+export declare function loopNodeWays(node: LoopNode): readonly LoopWay[];
+export declare function loopRegionReach({ start, nodes }: LoopRegion): ReadonlySet<string>;
+export declare function loopGraphData({ start, vars, nodes }: LoopRegion): LoopData;
 export {};
 ```
 
@@ -2947,6 +3259,13 @@ export declare function loopObligations(view: LoopRecordView): readonly LoopObli
 export declare function loopHumanWaits(view: LoopRecordView): readonly LoopHumanWait[];
 export declare function loopSendable(view: LoopRecordView, call: CallNo): readonly ActionId[];
 export {};
+```
+
+## 声明文件 `loop-unattended.d.ts`
+
+```ts
+import { type LoopGraph } from './loop-graph.ts';
+export declare function unattendedLoopGraph(graph: LoopGraph): LoopGraph;
 ```
 
 ## 声明文件 `passages.d.ts`
