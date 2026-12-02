@@ -653,6 +653,157 @@ describe('the command line', () => {
     expect(lines.join('\n')).toContain('a: times are blocked on this machine: Node')
   })
 
+  describe('the times of this machine', () => {
+    const runs = async (suites: readonly Suite[], times: number, over: Partial<Setting> = {}) => {
+      const directories: string[] = []
+      for (let run = 0; run < times; run += 1) {
+        const out = join(scratch, `run-${String(run)}`)
+        await perf(['run', '--out', out], setting(suites, over), io)
+        directories.push(out)
+      }
+      return directories
+    }
+
+    it('takes the median, lowest and highest of every reading that is not a count over three runs', async () => {
+      const directories = await runs([suiteOf('a', () => counts(10))], 3)
+      lines = []
+      expect(await perf(['calibrate', ...directories], setting([]), io)).toBe(0)
+      const file = lines[0]?.replace('Times of this machine: ', '') ?? ''
+      const written = JSON.parse(readFileSync(file, 'utf8')) as {
+        config: string
+        commits: string[]
+        probes: unknown
+        times: Record<string, { runs: number; readings: Record<string, unknown> }>
+      }
+      expect(file).toBe(join(scratch, 'baselines', 'machines', `${written.config}.json`))
+      expect(written.commits).toEqual(['c'.repeat(40)])
+      expect(written.probes).toEqual(steady)
+      expect(written.times['a.short']).toMatchObject({
+        runs: 3,
+        readings: { 'a step': { median: 12, low: 12, high: 12, unit: 'ms' } },
+      })
+      expect(Object.keys(written.times['a.short']?.readings ?? {})).toEqual(['a step'])
+      expect(lines.join('\n')).toContain('the probes moved at most 0.0% within a run (line 10.0%)')
+      lines = []
+      await perf(['env', 'a'], setting([suiteOf('a', () => counts(10))]), io)
+      expect((JSON.parse(lines.join('\n')) as { baselines: object }).baselines).toMatchObject({
+        timesOfThisMachine: { commits: ['c'.repeat(40)], works: 1 },
+      })
+    })
+
+    it('writes nothing from fewer than three runs of a suite, or from a run that cannot be a baseline', async () => {
+      const two = await runs([suiteOf('a', () => counts(10))], 2)
+      const short = 'no times of this machine written: a.short: 2 runs, a baseline of times takes 3'
+      expect(await perf(['calibrate'], setting([]), io)).toBe(2)
+      expect(await perf(['calibrate', ...two], setting([]), io)).toBe(2)
+      expect(errors.at(-1)).toBe(short)
+      expect(await perf(['calibrate', ...two, `${two[0] ?? ''}/`], setting([]), io)).toBe(2)
+      expect(errors.at(-1)).toBe(short)
+      expect(
+        await perf(['calibrate', ...two, join(scratch, 'run-0', 'a.short')], setting([]), io),
+      ).toBe(2)
+      expect(errors.at(-1)).toBe(
+        'no times of this machine written: a.short: 2 runs, a baseline of times takes 3',
+      )
+      const clean = setting([]).sources
+      const dirty = await runs([suiteOf('b', () => counts(10))], 3, {
+        sources: {
+          ...clean,
+          run: (command, args) =>
+            args.includes('status') ? ' M x.ts\n' : clean.run(command, args),
+        },
+      })
+      expect(await perf(['calibrate', ...dirty], setting([]), io)).toBe(2)
+      expect(errors.at(-1)).toContain('b.short cannot be a baseline')
+      expect(existsSync(join(scratch, 'baselines', 'machines'))).toBe(false)
+    })
+
+    it('holds the probes of a later run to the times of this machine, and only once there are some', async () => {
+      const suite = suiteOf('a', () => counts(10))
+      const out = join(scratch, 'later')
+      await perf(
+        ['run', '--out', out],
+        setting([suite], { probe: () => ({ ...steady, computeMs: 30 }) }),
+        io,
+      )
+      expect(resultIn(join(out, 'a.short')).fitness.probesHold).toBeNull()
+      await perf(['calibrate', ...(await runs([suite], 3))], setting([]), io)
+      await perf(
+        ['run', '--out', out],
+        setting([suite], { probe: () => ({ ...steady, computeMs: 30 }) }),
+        io,
+      )
+      expect(resultIn(join(out, 'a.short')).fitness).toMatchObject({
+        probesHold: false,
+        reasons: ['the probes drifted from the baseline of this machine: compute'],
+      })
+    })
+  })
+
+  describe('two objects asked one question', () => {
+    const objectOf = (id: string, wallMs: number, question = 'one'): Suite => ({
+      ...suiteOf(
+        id,
+        () => counts(10),
+        () => Promise.resolve({ measures: { 'wall ms': wallMs }, digests: ['requests 2'] }),
+      ),
+      plan: tier => ({
+        workload: { suite: 'shared', tier, question },
+        assembly: { object: id },
+        settings: { journalMode: 'wal', synchronous: 'full' },
+        release: true,
+      }),
+    })
+
+    it('runs each once, then times them in rounds of the first, the first again and the second', async () => {
+      const order: string[] = []
+      const watched = (suite: Suite): Suite => ({
+        ...suite,
+        sample: async (tier, place) => {
+          order.push(suite.id)
+          return suite.sample(tier, place)
+        },
+      })
+      const suites = [watched(objectOf('ours', 100)), watched(objectOf('theirs', 80))]
+      expect(await perf(['versus', 'theirs', 'ours'], setting(suites), io)).toBe(1)
+      const printed = lines.join('\n')
+      expect(printed).toContain('# theirs (short): pass')
+      expect(printed).toContain('# ours (short): pass')
+      expect(printed).toContain('ours against theirs: wall ms slower after 10 rounds (median 25.0%')
+      expect(order.slice(0, 3).sort()).toEqual(['ours', 'theirs', 'theirs'])
+      expect(order).toHaveLength(30)
+      const kept = join(scratch, 'results', '2026-11-27T12-00-00-000Z')
+      expect(resultIn(join(kept, 'base', 'theirs.short')).suite).toBe('theirs')
+      expect(resultIn(join(kept, 'candidate', 'ours.short')).suite).toBe('ours')
+    })
+
+    it('compares nothing between two suites that ask different questions, or without two suites', async () => {
+      const suites = [objectOf('ours', 100), objectOf('theirs', 80, 'another')]
+      expect(await perf(['versus', 'theirs', 'ours'], setting(suites), io)).toBe(2)
+      expect(errors.at(-1)).toBe('theirs and ours ask different questions: nothing is compared')
+      expect(await perf(['versus', 'ours'], setting(suites), io)).toBe(2)
+      expect(await perf(['versus', 'ours', 'nobody'], setting(suites), io)).toBe(2)
+      expect(lines).toEqual([])
+    })
+
+    it('does not time two objects when either did not do the work', async () => {
+      const broken = { ...objectOf('theirs', 80), measure: () => Promise.resolve(counts(11)) }
+      let sampled = 0
+      const ours = {
+        ...objectOf('ours', 100),
+        sample: () => (
+          (sampled += 1),
+          Promise.resolve({ measures: { 'wall ms': 1 }, digests: [] })
+        ),
+      }
+      expect(await perf(['versus', 'theirs', 'ours'], setting([broken, ours]), io)).toBe(1)
+      expect(lines.join('\n')).toContain(
+        'theirs: the object did not pass the gates of the work: speed is not judged',
+      )
+      expect(sampled).toBe(0)
+    })
+  })
+
   it('answers 2 and says what is wrong on wrong use', async () => {
     const one = setting([suiteOf('a', () => counts(10))])
     expect(await perf([], one, io)).toBe(2)

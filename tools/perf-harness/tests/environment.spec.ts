@@ -271,6 +271,20 @@ describe('on this machine', () => {
     }
   })
 
+  it('takes the load of the machine through the reading port, so a described machine has the load it describes', () => {
+    const directory = realpathSync(mkdtempSync(join(tmpdir(), 'perf-harness-')))
+    try {
+      const watching = watch(described(), {
+        dataDirectory: directory,
+        settings: { journalMode: 'wal', synchronous: 'full' },
+        probe: () => steady,
+      })
+      expect(watching.end().state.loadBefore).toEqual([0.12, 0.3, 0.41])
+    } finally {
+      rmSync(directory, { recursive: true, force: true })
+    }
+  })
+
   it('answers unknown for a probe that cannot write, and refuses a setting that is not a plain word', () => {
     const nowhere = probe('/nonexistent/perf-harness', { journalMode: 'wal', synchronous: 'full' })
     expect(nowhere.syncWrite).toEqual({ unknown: 'cannot write in the data directory' })

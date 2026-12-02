@@ -70,6 +70,15 @@ export type Watch = Readonly<{
 
 const WATCH_MS = 1000
 
+const LOAD = /^(\d+(?:\.\d+)?) (\d+(?:\.\d+)?) (\d+(?:\.\d+)?) /u
+
+function loadOf(sources: Sources): [number, number, number] {
+  const found = sources.platform === 'linux' ? LOAD.exec(sources.read('/proc/loadavg') ?? '') : null
+  return found === null
+    ? (loadavg() as [number, number, number])
+    : [Number(found[1]), Number(found[2]), Number(found[3])]
+}
+
 export function watch(
   sources: Sources,
   input: Readonly<{
@@ -85,7 +94,7 @@ export function watch(
   })
   const take = input.probe ?? probe
   const first = take(input.dataDirectory, input.settings)
-  const load = (): [number, number, number] => loadavg() as [number, number, number]
+  const load = (): [number, number, number] => loadOf(sources)
   const from = momentOf(sources, new Date(), load())
   let low = from.availableMiB
   const timer = setInterval(() => {

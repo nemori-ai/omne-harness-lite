@@ -55,6 +55,9 @@ function pairs(first: Probe, last: Probe): [string, number, number][] {
   ]
 }
 
+export const largestDrift = (first: Probe, last: Probe): number =>
+  Math.max(0, ...pairs(first, last).map(([, a, b]) => drift(a, b)))
+
 const drifted = (first: Probe, last: Probe, line: number): string[] =>
   pairs(first, last)
     .filter(([, a, b]) => drift(a, b) > line)

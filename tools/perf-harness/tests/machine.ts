@@ -30,6 +30,7 @@ const FILES: Readonly<Record<string, string>> = {
   '/etc/os-release': 'NAME="Ubuntu"\nID=ubuntu\nVERSION_ID="20.04"\n',
   '/etc/hostname': `${HOST}\n`,
   '/proc/sys/kernel/osrelease': '5.15.0-1084-aws\n',
+  '/proc/loadavg': '0.12 0.30 0.41 1/812 40321\n',
   '/proc/sys/kernel/hostname': `${HOST}\n`,
   '/sys/devices/system/clocksource/clocksource0/current_clocksource': 'tsc\n',
   '/proc/sys/kernel/randomize_va_space': '2\n',

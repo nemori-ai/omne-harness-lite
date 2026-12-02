@@ -10,8 +10,9 @@ import {
 import { join, resolve } from 'node:path'
 import { besideOf, checkoutOf, watch } from './environment/collect.ts'
 import type { Sources } from './environment/field.ts'
+import { configIdOf, workloadIdOf } from './environment/ids.ts'
 import type { CommitSettings, Probe } from './environment/probes.ts'
-import { fitnessOf, idsOf, type Environment } from './environment/record.ts'
+import { fitnessOf, idsOf, LINES, type Environment } from './environment/record.ts'
 import { attribute, attributionReport, type CpuProfile } from './judgment/attribution.ts'
 import type { Blocked } from './judgment/growth.ts'
 import type { PairedVerdict } from './judgment/paired.ts'
@@ -23,6 +24,12 @@ import {
   readBaseline,
   writeBaseline,
 } from './result/baseline.ts'
+import {
+  CALIBRATION_RUNS,
+  machineTimesOf,
+  readMachineTimes,
+  writeMachineTimes,
+} from './result/machine.ts'
 import { reportOf } from './result/report.ts'
 import {
   FACILITY,
@@ -32,7 +39,7 @@ import {
   type Outcome,
   type Result,
 } from './result/result.ts'
-import { runPaired, type PairedRun } from './suite/paired-run.ts'
+import { runPaired, type PairedRun, type Sample } from './suite/paired-run.ts'
 import { affected, select, type Measured, type Plan, type Suite } from './suite/suite.ts'
 
 export type Io = Readonly<{ out: (line: string) => void; err: (line: string) => void }>
@@ -64,6 +71,12 @@ const USAGE = [
   '                                  run one suite with the processor profile of the server on, and',
   '                                  print where its processor time grows from the early units of',
   '                                  the run to the late ones; gates nothing',
+  '  versus <suite> <suite> [--tier <tier>] [--out <directory>]',
+  '                                  two suites that put one question to two objects: run each',
+  '                                  once, then time them in rounds of the first, the first again,',
+  '                                  the second',
+  '  calibrate <run directory> ...   take the times of this machine from three runs or more of',
+  '                                  the same suites and keep them beside the baselines',
   '  affected --base <commit>        list the suites the changes since a commit may move',
   '  report <result directory>       print the report of a result again',
   'Exit: 0 pass; 1 a gate failed, counts differ or the candidate is slower; 2 blocked or wrong use.',
@@ -164,7 +177,11 @@ async function recorded(
       tier: one?.tier ?? '',
       ids: idsOf(environment),
       environment,
-      fitness: fitnessOf(environment, setting.pinnedNode),
+      fitness: fitnessOf(
+        environment,
+        setting.pinnedNode,
+        readMachineTimes(setting.baselines, configIdOf(watching.machine))?.probes,
+      ),
       ...outcome,
       limits: one?.suite.limits ?? [],
     }
@@ -220,11 +237,7 @@ async function env(setting: Setting, parsed: Parsed, io: Io): Promise<number> {
                       counts.workload === result.ids.workload &&
                       counts.assembly === result.ids.assembly,
                   },
-          timesOfThisMachine: existsSync(
-            join(setting.baselines, 'machines', `${result.ids.config}.json`),
-          )
-            ? 'present'
-            : 'none',
+          timesOfThisMachine: timesOfThisMachine(setting.baselines, result.ids.config),
         },
         pinnedNode: setting.pinnedNode,
         fitness: result.fitness,
@@ -235,6 +248,13 @@ async function env(setting: Setting, parsed: Parsed, io: Io): Promise<number> {
     ),
   )
   return 0
+}
+
+function timesOfThisMachine(baselines: string, config: string): object | 'none' {
+  const times = readMachineTimes(baselines, config)
+  return times === null
+    ? 'none'
+    : { commits: times.commits, works: Object.keys(times.times).length }
 }
 
 const stamp = (at: Date): string => at.toISOString().replaceAll(/[:.]/g, '-')
@@ -269,6 +289,42 @@ async function run(setting: Setting, parsed: Parsed, io: Io): Promise<number> {
   return worst
 }
 
+function resultsUnder(directory: string): readonly string[] | Blocked {
+  if (existsSync(join(directory, 'result.json'))) return [resolve(directory)]
+  if (!existsSync(directory)) return { state: 'blocked', reason: `there is no ${directory}` }
+  return readdirSync(directory, { withFileTypes: true })
+    .filter(entry => entry.isDirectory() && existsSync(join(directory, entry.name, 'result.json')))
+    .map(entry => resolve(directory, entry.name))
+}
+
+const percent = (value: number): string => `${(value * 100).toFixed(1)}%`
+
+function calibrate(setting: Setting, parsed: Parsed, io: Io): number {
+  if (parsed.names.length === 0) {
+    io.err(`calibrate needs the directories of ${String(CALIBRATION_RUNS)} runs or more`)
+    return 2
+  }
+  const found = parsed.names.map(resultsUnder)
+  const missing = found.find((one): one is Blocked => 'state' in one)
+  const read = [...new Set(found.flatMap(one => ('state' in one ? [] : one)))].map(readResult)
+  const broken = missing ?? read.find((one): one is Blocked => 'state' in one)
+  const made = broken ?? machineTimesOf(read as Result[])
+  if ('state' in made) {
+    io.err(`no times of this machine written: ${made.reason}`)
+    return 2
+  }
+  io.out(`Times of this machine: ${writeMachineTimes(setting.baselines, made)}`)
+  for (const [key, work] of Object.entries(made.times))
+    io.out(
+      `- ${key}: ${String(Object.keys(work.readings).length)} readings over ${String(work.runs)} runs`,
+    )
+  const { probeDrift, loadPerCore, stolen } = made.seen
+  io.out(
+    `Seen in these runs: the probes moved at most ${percent(probeDrift)} within a run (line ${percent(LINES.probeDrift)}); the load before a run was at most ${loadPerCore.toFixed(2)} a core (line ${String(LINES.loadPerCore)}); the host took at most ${stolen === null ? 'an unknown share' : percent(stolen)} (line ${percent(LINES.stolen)}).`,
+  )
+  return 0
+}
+
 function compareResults(directories: readonly string[], io: Io): number {
   const [base, candidate] = directories.map(readResult) as [Result | Blocked, Result | Blocked]
   if ('state' in base || 'state' in candidate) {
@@ -287,10 +343,9 @@ function compareResults(directories: readonly string[], io: Io): number {
 }
 
 const band = (verdict: PairedVerdict): string => {
-  const share = (value: number): string => `${(value * 100).toFixed(1)}%`
   if (verdict.noise === null || verdict.change === null || verdict.median === null)
     return verdict.reason
-  return `median ${share(verdict.median)}, middle half ${share(verdict.change.low)} to ${share(verdict.change.high)}, noise ${share(verdict.noise.low)} to ${share(verdict.noise.high)}, least ${verdict.least?.base.toFixed(0) ?? '?'} against ${verdict.least?.candidate.toFixed(0) ?? '?'}`
+  return `median ${percent(verdict.median)}, middle half ${percent(verdict.change.low)} to ${percent(verdict.change.high)}, noise ${percent(verdict.noise.low)} to ${percent(verdict.noise.high)}, least ${verdict.least?.base.toFixed(0) ?? '?'} against ${verdict.least?.candidate.toFixed(0) ?? '?'}`
 }
 
 function timed(suite: string, paired: PairedRun, io: Io): number {
@@ -364,20 +419,79 @@ async function compareCommits(setting: Setting, parsed: Parsed, io: Io): Promise
       continue
     }
     const paired = await runPaired(
-      async side => {
-        mkdirSync(setting.scratch, { recursive: true })
-        const dataDirectory = mkdtempSync(join(setting.scratch, 'perf-'))
-        try {
-          return await one.suite.sample(one.tier, { root: rootOf[side], dataDirectory })
-        } finally {
-          rmSync(dataDirectory, { recursive: true, force: true })
-        }
-      },
+      side => sampledIn(setting, rootOf[side])(one),
       one.suite.changes === undefined ? {} : { minimumChange: one.suite.changes },
     )
     worst = Math.max(worst, timed(one.suite.id, paired, io))
   }
   return worst
+}
+
+const sampledIn =
+  (setting: Setting, root: string) =>
+  async (one: Chosen): Promise<Sample> => {
+    mkdirSync(setting.scratch, { recursive: true })
+    const dataDirectory = mkdtempSync(join(setting.scratch, 'perf-'))
+    try {
+      return await one.suite.sample(one.tier, { root, dataDirectory })
+    } finally {
+      rmSync(dataDirectory, { recursive: true, force: true })
+    }
+  }
+
+async function versus(setting: Setting, parsed: Parsed, io: Io): Promise<number> {
+  if (parsed.names.length !== 2) {
+    io.err('versus needs two suites that put one question to two objects')
+    return 2
+  }
+  const picked = parsed.names.map(name => choose(setting, [name], parsed.options))
+  const wrong = picked.find((one): one is string => typeof one === 'string')
+  if (wrong !== undefined) {
+    io.err(wrong)
+    return 2
+  }
+  const [base, candidate] = picked.map(one => (one as readonly Chosen[])[0]) as [Chosen, Chosen]
+  const [asked, other] = [base, candidate].map(one =>
+    workloadIdOf(one.suite.plan(one.tier).workload),
+  )
+  if (asked !== other) {
+    io.err(
+      `${base.suite.id} and ${candidate.suite.id} ask different questions: nothing is compared`,
+    )
+    return 2
+  }
+  const out = text(parsed.options, '--out') ?? join(setting.results, stamp(setting.now()))
+  const sides = { base, candidate }
+  const results: Result[] = []
+  for (const [side, one] of Object.entries(sides)) {
+    const result = await measured(setting, setting.root, one)
+    const directory = join(out, side, `${one.suite.id}.${one.tier}`)
+    writeResult(directory, result)
+    io.out(
+      reportOf(
+        result,
+        compareCounts(readBaseline(setting.baselines, one.suite.id, one.tier), result),
+      ),
+    )
+    io.out(`Result: ${directory}`)
+    results.push(result)
+  }
+  const unrun = results.find(result => outcomeOf(result) !== 'pass')
+  const unfit = results.find(result => result.fitness.times === 'blocked')
+  if (unrun !== undefined || unfit !== undefined) {
+    io.out(
+      unrun === undefined
+        ? `${unfit?.suite ?? ''}: times are blocked on this machine: ${unfit?.fitness.reasons.join('; ') ?? ''}`
+        : `${unrun.suite}: the object did not pass the gates of the work: speed is not judged`,
+    )
+    return unrun === undefined ? 2 : EXIT[outcomeOf(unrun)]
+  }
+  const sample = sampledIn(setting, setting.root)
+  const paired = await runPaired(
+    side => sample(side === 'candidate' ? candidate : base),
+    base.suite.changes === undefined ? {} : { minimumChange: base.suite.changes },
+  )
+  return timed(`${candidate.suite.id} against ${base.suite.id}`, paired, io)
 }
 
 function compare(setting: Setting, parsed: Parsed, io: Io): Promise<number> | number {
@@ -513,6 +627,8 @@ const COMMANDS: ReadonlyMap<
   ['env', env],
   ['run', run],
   ['compare', compare],
+  ['versus', versus],
+  ['calibrate', calibrate],
   ['profile', profile],
   ['affected', changedSince],
   ['report', report],
