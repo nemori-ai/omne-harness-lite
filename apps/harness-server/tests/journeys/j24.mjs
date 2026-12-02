@@ -322,7 +322,9 @@ await journey(
     check(
       '作业自己没做成的那一期不归档，写明原因；它不留文件',
       failed.every(
-        each => each.archive?.state === 'refused' && /no (final )?result/u.test(each.archive?.refusal ?? ''),
+        each =>
+          each.archive?.state === 'refused' &&
+          /no (final )?result/u.test(each.archive?.refusal ?? ''),
       ),
       short(
         failed.map(each => [each.outcome, each.reason, each.archive?.state, each.archive?.refusal]),
