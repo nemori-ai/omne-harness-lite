@@ -41,7 +41,9 @@ describe('the Notifications declaration', () => {
     const menu = commandMenu(definition).split('\n')
     expect(menu[0]).toContain('{"command": <name>, "params": {…fields}}')
     const line = (name: string) => menu.find(item => item.startsWith(`${name} `))
-    expect(line('send')).toMatch(/^send \{id, title, body\?, locator\?, replace\?, renotify\?\} - /)
+    expect(line('send')).toMatch(
+      /^send \{id, title, body\?, locator\?, replace\?, renotify\?, type\?=urgent\|routine\} - /,
+    )
     expect(line('sent')).toMatch(/^sent \{id\} - /)
     expect(line('inbox')).toMatch(/^inbox \{filter\?=unresolved\|all, after\?, limit\?\} - /)
     for (const name of ['read', 'done', 'dismiss', 'restore'])
@@ -60,7 +62,15 @@ describe('the Notifications declaration', () => {
   it('has no field through which a model could say who posts, from where, or how deep', () => {
     const fields = (name: 'send' | 'sent') =>
       Object.keys(JSON.parse(writeJsonText(notificationsContract(name).schema)).properties)
-    expect(fields('send')).toEqual(['id', 'title', 'body', 'locator', 'replace', 'renotify'])
+    expect(fields('send')).toEqual([
+      'id',
+      'title',
+      'body',
+      'locator',
+      'replace',
+      'renotify',
+      'type',
+    ])
     expect(fields('sent')).toEqual(['id'])
   })
 

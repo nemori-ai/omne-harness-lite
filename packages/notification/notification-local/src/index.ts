@@ -22,4 +22,4 @@ export {
   notificationPolicySchema,
   type NotificationPolicy,
 } from './policy.ts'
-export { AGENT_POSTS, NOTIFICATION_SYSTEM } from './sources.ts'
+export { AGENT_POST_TYPES, AGENT_POSTS, NOTIFICATION_SYSTEM } from './sources.ts'

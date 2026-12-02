@@ -166,7 +166,7 @@ describe('the builtin source, channel and standing items', () => {
     const post = {
       identity: { tenant: T1, source: 'agent.posts', eventId: 'p1' },
       event: {
-        type: 'post',
+        type: 'routine',
         subject: 'agent-7',
         at: '2026-11-18T06:00:00.000Z',
         content: { title: '周报', body: '本周三件事。', locator: null },
