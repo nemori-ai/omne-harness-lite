@@ -1,28 +1,24 @@
 import { describe, expect, it } from 'vitest'
 import type { WorkFacts } from '../../../src/rows/drb-session/consumers.ts'
-import { moveOf } from '../../../src/rows/drb-session/reach.ts'
+import { reachOf } from '../../../src/rows/drb-session/reach.ts'
 
-const drb = (id: string) => ({ kind: 'drb', drb: id, basis: `${id}@1` }) as const
-const facts = (selection: string | null, previous: string | null): WorkFacts => ({
-  selection: selection === null ? null : drb(selection),
-  previous: previous === null ? null : drb(previous),
+const facts = (selection: string | null, archived = false): WorkFacts => ({
+  selection: selection === null ? null : { kind: 'drb', drb: selection, basis: `${selection}@1` },
+  archived,
   busy: false,
 })
 
-describe('what a committed batch changed in what a session reaches', () => {
-  it('reads one move from the kinds of the batch, and none from a batch that changed nothing of it', () => {
-    const work = facts('drb_b', 'drb_a')
+describe('what a session reaches when a committed batch may have changed it', () => {
+  it('reads it from the state of the session, and nothing from a batch that cannot change it', () => {
     const cases = [
-      [['session.workspace-changed'], { from: 'drb_a', to: 'drb_b' }],
-      [['session.archived'], { from: 'drb_b', to: null }],
-      [['session.unarchived'], { from: null, to: 'drb_b' }],
-      [['session.created', 'session.workspace-changed'], { from: null, to: 'drb_b' }],
-      [['run.terminal'], null],
+      [['session.workspace-changed'], facts('drb_b'), 'drb_b'],
+      [['session.workspace-changed'], facts(null), null],
+      [['session.created'], facts('drb_b'), 'drb_b'],
+      [['session.unarchived'], facts('drb_b'), 'drb_b'],
+      [['session.archived'], facts('drb_b', true), null],
+      [['session.workspace-changed'], facts('drb_b', true), null],
+      [['run.terminal'], facts('drb_b'), undefined],
     ] as const
-    expect(cases.map(([kinds]) => moveOf(kinds, work))).toEqual(cases.map(([, move]) => move))
-    expect(moveOf(['session.workspace-changed'], facts(null, 'drb_a'))).toEqual({
-      from: 'drb_a',
-      to: null,
-    })
+    expect(cases.map(([kinds, work]) => reachOf(kinds, work))).toEqual(cases.map(each => each[2]))
   })
 })

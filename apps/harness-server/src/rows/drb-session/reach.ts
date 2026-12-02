@@ -6,18 +6,18 @@ import type { SessionId } from '@omne-harness/session-contract'
 import type {} from '@omne-harness/session-cordis-contract/cordis'
 import type { ConsumerReads, WorkFacts } from './consumers.ts'
 
-type Move = Readonly<{ from: DrbId | null; to: DrbId | null }>
-const drbOf = (selected: WorkFacts['selection']): DrbId | null =>
-  selected?.kind === 'drb' ? (selected.drb as DrbId) : null
+const KINDS = [
+  'session.created',
+  'session.workspace-changed',
+  'session.archived',
+  'session.unarchived',
+]
 
-/** What a committed batch changed in what the session reaches; null when it changed nothing of it. */
-export function moveOf(kinds: readonly string[], work: WorkFacts): Move | null {
-  const now = drbOf(work.selection)
-  if (kinds.includes('session.archived')) return { from: now, to: null }
-  if (kinds.includes('session.unarchived') || kinds.includes('session.created'))
-    return { from: null, to: now }
-  if (kinds.includes('session.workspace-changed')) return { from: drbOf(work.previous), to: now }
-  return null
+/** What a session reaches now, read from its state when a batch that may change it is committed; undefined when the batch cannot. */
+export function reachOf(kinds: readonly string[], work: WorkFacts): DrbId | null | undefined {
+  if (!kinds.some(kind => KINDS.includes(kind))) return undefined
+  const { selection } = work
+  return !work.archived && selection?.kind === 'drb' ? (selection.drb as DrbId) : null
 }
 
 /** After the session writer commits, tells DRB what each session reaches now, one session at a time. */
@@ -31,11 +31,11 @@ export function followReach(
     const work = await reads.readWork(tenant, session)
     const text = tenantCodec.encode(tenant)
     if (work === undefined || 'failure' in work || !text.ok) return
-    const move = moveOf(kinds, work.ok)
+    const to = reachOf(kinds, work.ok)
     const use = (ctx.get(drbKey, false) as DrbService | undefined)?.use
-    if (move === null || use === undefined) return
+    if (to === undefined || use === undefined) return
     const asker = { tenant: text.value as DrbTenantId, principal: reads.system }
-    await use.moved(asker, by, session, move.from, move.to)
+    await use.moved(asker, by, session, to)
   }
   ctx.on('session-cordis-contract/committed', (tenant, session, _revision, _source, kinds) => {
     const key = `${String(tenant)}/${session}`

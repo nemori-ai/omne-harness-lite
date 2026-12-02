@@ -114,12 +114,7 @@ export type Call = Readonly<{
 /** Who the session side is when it tells DRB that what a consumer reaches changed. */
 export const SESSION_SIDE = Object.freeze({ kind: 'system', component: 'session' } as const)
 
-type Follow = (
-  asker: Asker,
-  consumer: string,
-  from: DrbId | null,
-  to: DrbId | null,
-) => Promise<unknown>
+type Follow = (asker: Asker, consumer: string, to: DrbId | null) => Promise<unknown>
 
 /** Every port of DRB as a double that keeps what it was asked and answers what the test sets. */
 export function fakePorts() {
@@ -149,9 +144,8 @@ export function fakePorts() {
     async select(asker, consumer, drb, request) {
       selecting.push({ consumer, drb, request })
       if (answers.select.kind !== 'done') return answers.select
-      const from = selected.get(consumer) ?? null
       selected.set(consumer, drb)
-      await follower?.(asker, consumer, from, drb)
+      await follower?.(asker, consumer, drb)
       return answers.select
     },
     selected: async (_tenant, consumer) => read(selected.get(consumer) ?? null),

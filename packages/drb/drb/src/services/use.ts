@@ -13,9 +13,7 @@ import {
 } from '@omne-harness/drb-contract'
 import { done, refused, unavailable, uncommitted, unread, UNKNOWN } from '../outcome.ts'
 import { NO_PORT, type DrbDependencies } from './context.ts'
-import { pruneOutOfReach } from './reach.ts'
-
-type Noted = Readonly<{ kind: 'used' | 'left'; consumer: string }>
+import { reconcile } from './reach.ts'
 
 const ported = (answer: PortAnswer): Outcome<null> => {
   if (answer.kind === 'done') return done(null)
@@ -58,12 +56,6 @@ export function createUse(deps: DrbDependencies) {
     return reach(tenant, from).includes(drb) ? done(null) : refused(OUT_OF_REACH)
   }
 
-  async function noted(asker: Asker, by: Actor, drb: DrbId | null, what: Noted) {
-    if (drb === null) return done(null)
-    const answer = await store.note(asker.tenant, { drb, by, at: clock.now(), what })
-    return answer.kind === 'committed' ? done(null) : uncommitted(answer)
-  }
-
   return {
     async use(
       asker: Asker,
@@ -94,20 +86,9 @@ export function createUse(deps: DrbDependencies) {
       return left.kind === 'done' ? done(before.value) : left
     },
 
-    /** The one place a change of what a consumer reaches lands: it ends the subscriptions out of reach, then notes who left and who came. */
-    async moved(
-      asker: Asker,
-      by: Actor,
-      consumer: string,
-      from: DrbId | null,
-      to: DrbId | null,
-    ): Promise<Outcome<null>> {
-      await pruneOutOfReach(deps, asker, consumer, to)
-      if (from === to) return done(null)
-      const left = await noted(asker, by, from, { kind: 'left', consumer })
-      const came = await noted(asker, by, to, { kind: 'used', consumer })
-      return left.kind === 'done' ? came : left
-    },
+    /** What the consumer reaches now, told after the change was committed: the record is brought to it by state. */
+    moved: (asker: Asker, by: Actor, consumer: string, to: DrbId | null): Promise<Outcome<null>> =>
+      reconcile(deps, asker, by, consumer, to),
 
     async subscribe(
       asker: Asker,

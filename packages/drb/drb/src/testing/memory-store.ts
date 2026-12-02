@@ -17,6 +17,7 @@ import { adjustDrb, createDrb, sleepDrb } from '../transactions/manage.ts'
 import { noteRecord, recordOperation } from '../transactions/operate.ts'
 import { adoptSelection } from '../transactions/select.ts'
 import type { AdoptedSelection, DrbTxn, OperationEntry, RequestRecord } from '../txn.ts'
+import { marksOf, stillUsing } from '../use-records.ts'
 
 export type TenantFacts = {
   drbs: Map<DrbId, Drb>
@@ -175,6 +176,16 @@ export function createMemoryStore(): MemoryStore {
     pendingOf: (tenant, drb) => read(tenant, txn => txn.pending(drb)),
     allPending: tenant => read(tenant, (_txn, facts) => [...facts.pending.values()]),
     adoption: (tenant, key) => read(tenant, txn => txn.adoption(key)),
+    usedBy: (tenant, consumer) =>
+      read(tenant, (_txn, facts) =>
+        stillUsing(marksOf([...facts.records.values()].flat()))
+          .filter(pair => pair.consumer === consumer)
+          .map(pair => pair.drb as DrbId),
+      ),
+    usersOf: (tenant, drb) =>
+      read(tenant, (_txn, facts) =>
+        stillUsing(marksOf(facts.records.get(drb) ?? [])).map(pair => pair.consumer),
+      ),
     failNext: kind => void (failing = kind),
     unreadable: on => void (blind = on),
     commits: () => commits,

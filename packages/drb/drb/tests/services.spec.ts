@@ -454,7 +454,7 @@ describe('using, handing over and ending a DRB', () => {
     valueOf(await w.services.use.use(ASKER, AGENT, 'session-1', outer, 'u1'))
     valueOf(await w.services.use.subscribe(ASKER, 'session-1', leaf, null))
     valueOf(await w.services.use.subscribe(ASKER, 'session-1', outer, null))
-    valueOf(await w.services.use.moved(ASKER, by, 'session-1', outer, outer))
+    valueOf(await w.services.use.moved(ASKER, by, 'session-1', outer))
     expect(w.ports.pruned.at(-1)).toEqual({ consumer: 'session-1', drbs: [other] })
     const held = await w.store.get(ASKER.tenant, outer)
     const member = held.kind === 'read' ? held.value?.definition.members[0]?.id : undefined
@@ -464,7 +464,7 @@ describe('using, handing over and ending a DRB', () => {
       new Set(),
       new Set(['session-1']),
     ])
-    valueOf(await w.services.use.moved(ASKER, by, 'session-1', outer, null))
+    valueOf(await w.services.use.moved(ASKER, by, 'session-1', null))
     expect(w.ports.pruned.at(-1)).toEqual({ consumer: 'session-1', drbs: [leaf, outer, other] })
     expect([w.ports.subscribed.get(leaf), w.ports.subscribed.get(outer)]).toEqual([
       new Set(),
@@ -479,6 +479,66 @@ describe('using, handing over and ending a DRB', () => {
         [by, { kind: 'left', consumer: 'session-1' }],
       ],
       [],
+    ])
+  })
+
+  it('marks a quick change from A to B to C by state: told twice or late, each begins and stops once', async () => {
+    const w = world()
+    const [a, b, c] = [await w.make('A', []), await w.make('B', []), await w.make('C', [])]
+    const by = { kind: 'system', component: 'session' } as const
+    valueOf(await w.services.use.use(ASKER, AGENT, 'session-1', a, 'u1'))
+    const told = [b, c, c, c].map(to => w.services.use.moved(ASKER, by, 'session-1', to))
+    expect((await Promise.all(told)).map(each => each.kind)).toEqual([
+      'done',
+      'done',
+      'done',
+      'done',
+    ])
+    const marks = async (id: DrbId) =>
+      valueOf(await w.services.manage.history(ASKER, id, 1, 10)).map(e => e.what.kind)
+    expect([await marks(a), await marks(b), await marks(c)]).toEqual([
+      ['used', 'left'],
+      ['used', 'left'],
+      ['used'],
+    ])
+  })
+
+  it('makes up in the idle pass what a session side never told: who uses what by the consumers port, the record brought to it once', async () => {
+    const w = world()
+    const [a, b, c] = [await w.make('A', []), await w.make('B', []), await w.make('C', [])]
+    valueOf(await w.services.use.use(ASKER, AGENT, 'session-1', a, 'u1'))
+    valueOf(await w.services.use.use(ASKER, AGENT, 'session-3', c, 'u3'))
+    valueOf(await w.services.use.subscribe(ASKER, 'session-1', a, null))
+    w.ports.follow(async () => undefined)
+    w.ports.selected.set('session-1', b)
+    w.ports.selected.set('session-2', c)
+    w.ports.selected.set('session-3', null)
+    const sweep = { kind: 'system', component: 'drb.idle-check' } as const
+    const passes = [await w.services.close.idle(ASKER, sweep)]
+    const users = async (id: DrbId) =>
+      valueOf(await w.services.manage.history(ASKER, id, 1, 10)).map(e => [
+        e.by.kind,
+        e.what.kind,
+        (e.what as { consumer: string }).consumer,
+      ])
+    const after = [await users(a), await users(b), await users(c)]
+    passes.push(await w.services.close.idle(ASKER, sweep))
+    expect([passes, after, await users(a), w.ports.subscribed.get(a)]).toEqual([
+      [0, 1].map(() => ({ kind: 'done', value: { slept: [], woke: [], unread: [] } })),
+      [
+        [
+          ['system', 'used', 'session-1'],
+          ['system', 'left', 'session-1'],
+        ],
+        [['system', 'used', 'session-1']],
+        [
+          ['system', 'used', 'session-3'],
+          ['system', 'used', 'session-2'],
+          ['system', 'left', 'session-3'],
+        ],
+      ],
+      after[0],
+      new Set(),
     ])
   })
 

@@ -2,6 +2,7 @@ import { expect, it } from 'vitest'
 import {
   actorText,
   availabilityText,
+  entryText,
   refusalText,
   sessionById,
   sessionLines,
@@ -58,4 +59,26 @@ it('says who acted: you, an agent of a session, or the system', () => {
     actorText({ kind: 'agent', principal: 'a', consumer: 's-1' }, say),
     actorText({ kind: 'system', component: 'drb.idle-check' }, say),
   ]).toEqual(['你', 'agent（会话「写海报」）', '系统'])
+})
+
+it('says a session began or stopped using it as what DRB saw when the system marked it, and who made it so otherwise', () => {
+  const say = sessionsNamed(new Map([['s-1', '写海报']]))
+  const entry = (by: object, kind: 'used' | 'left') =>
+    entryText(
+      { seq: 1, at: '2026-12-02T00:00:00.000Z', by, what: { kind, consumer: 's-1' } } as never,
+      say,
+    )
+  const system = { kind: 'system', component: 'drb' }
+  const person = { kind: 'person', principal: 'p' }
+  expect([
+    entry(system, 'used'),
+    entry(system, 'left'),
+    entry(person, 'used'),
+    entry(person, 'left'),
+  ]).toEqual([
+    '会话「写海报」开始用它',
+    '会话「写海报」不再用它',
+    '你让会话「写海报」 用它',
+    '你让会话「写海报」 不再用它',
+  ])
 })

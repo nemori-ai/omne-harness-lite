@@ -64,9 +64,7 @@ export function domain() {
     },
     kindTimeoutMs: 200,
   })
-  ports.follow((asker, consumer, from, to) =>
-    services.use.moved(asker, SESSION_SIDE, consumer, from, to),
-  )
+  ports.follow((asker, consumer, to) => services.use.moved(asker, SESSION_SIDE, consumer, to))
   return { store, ports, services }
 }
 export type Domain = ReturnType<typeof domain>

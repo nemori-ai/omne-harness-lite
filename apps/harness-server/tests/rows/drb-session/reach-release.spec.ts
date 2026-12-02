@@ -217,6 +217,60 @@ describe('what a session reaches, on the release tree', () => {
   )
 
   it(
+    'marks a quick change from A to B to C by state: each DRB begins and stops being used at most once, and the record ends at C',
+    { tags: ['slow'], timeout: 480_000 },
+    async () => {
+      const exitCode = await onReleaseTree(options, async tree => {
+        const drb = drbOf(tree)
+        const [a, b, c] = [await drb.make('a'), await drb.make('b'), await drb.make('c')]
+        const r = await sessionOf(tree)
+        await ok(tree, ['select-resource', '--session', r.session, '--drb', a])
+        await pollUntil(
+          'R begins with A',
+          () => drb.noted(a),
+          n => n.length === 1,
+        )
+        for (const id of [b, c])
+          await ok(tree, ['select-resource', '--session', r.session, '--drb', id])
+        await pollUntil(
+          'R ends at C',
+          () => drb.noted(c),
+          n => n.length === 1,
+        )
+        await pollUntil(
+          'R leaves A',
+          () => drb.noted(a),
+          n => n.length === 2,
+        )
+        const atB = await drb.noted(b)
+        expect([[], [used(r.session), left(r.session)]]).toContainEqual(atB)
+        // The same wake told twice more reads the same state: it marks nothing. The next selection is taken after them.
+        for (const _ of [1, 2])
+          tree.scope.parallel(
+            'session-cordis-contract/committed',
+            tree.registrar().tenant as never,
+            r.session as never,
+            '0' as never,
+            null as never,
+            ['session.workspace-changed'],
+          )
+        await ok(tree, ['select-resource', '--session', r.session, '--drb', a])
+        await pollUntil(
+          'R is back at A',
+          () => drb.noted(a),
+          n => n.length === 3,
+        )
+        expect([await drb.noted(a), await drb.noted(c), await drb.around(a)]).toEqual([
+          [used(r.session), left(r.session), used(r.session)],
+          [used(r.session), left(r.session)],
+          { subscribers: [], users: [r.session] },
+        ])
+      })
+      expect(exitCode).toBe(0)
+    },
+  )
+
+  it(
     'lets a session that selected the outer DRB subscribe to an inner one, and ends that when the outer one lets the inner one go',
     { tags: ['slow'], timeout: 480_000 },
     async () => {

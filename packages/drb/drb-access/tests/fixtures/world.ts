@@ -86,9 +86,7 @@ export function world() {
     },
     kindTimeoutMs: 200,
   })
-  ports.follow((asker, consumer, from, to) =>
-    services.use.moved(asker, SESSION_SIDE, consumer, from, to),
-  )
+  ports.follow((asker, consumer, to) => services.use.moved(asker, SESSION_SIDE, consumer, to))
   const listeners = new Set<(tenant: TenantId) => void>()
   const state = {
     login: 'ok' as 'ok' | 'denied' | 'basis-unavailable' | 'throws',
