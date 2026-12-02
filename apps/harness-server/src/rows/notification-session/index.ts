@@ -21,7 +21,8 @@ import { NOTIFICATION_PRINCIPAL_KEY } from '../../entry/notification-principal.t
 import { defineRow } from '../../row.ts'
 import { NOTIFICATION_COMPONENT } from '../authorization/grants.ts'
 import { installRowGrant } from '../authorization/row-grants.ts'
-import { runningOf } from './running.ts'
+import { notificationSessionSide } from '../notification/session-side.ts'
+import { runningOf, sessionOfTenantOf } from './running.ts'
 
 export const notificationSessionConfig = z.strictObject({
   /** The least time between two strong units into one session. */
@@ -77,6 +78,9 @@ export const notificationSessionRow = defineRow({
       running: runningOf(ctx),
     })
     ctx.inject([notificationChannelsKey, dynamisKey], child => putChannel(child, channel))
+    const side = notificationSessionSide(ctx)
+    const sessionOfTenant = sessionOfTenantOf(ctx)
+    side.sessionOfTenant = sessionOfTenant
     // A turn that ended frees its session: what was held while it ran is looked at again.
     ctx.on('session-cordis-contract/committed', (tenant, _session, _revision, _source, kinds) => {
       const text = tenantCodec.encode(tenant)
@@ -85,6 +89,7 @@ export const notificationSessionRow = defineRow({
     })
     return {
       async stop() {
+        if (side.sessionOfTenant === sessionOfTenant) side.sessionOfTenant = null
         return { kind: 'settled' }
       },
     }
