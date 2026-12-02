@@ -233,6 +233,11 @@ await journey(
       .filter(item => item.source === 'schedule.jobs')
       .map(item => [item.type, item.level])
     d.step(`人收件箱里日程来源的提醒：${short(scheduleNotes)}`)
+    check(
+      '会话正忙的那几个早上，没有一条「受阻」的提醒',
+      !scheduleNotes.some(([type]) => type === 'blocked'),
+      short(scheduleNotes),
+    )
     const body = await client['read-notification']({
       tenant,
       recipient: { kind: 'person' },
