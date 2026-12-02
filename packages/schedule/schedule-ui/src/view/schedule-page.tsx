@@ -175,7 +175,11 @@ function Schedules({
           >
             <RetryIcon aria-hidden="true" />
           </IconButton>
-          <Button {...scheduleNew.props} onClick={() => setChosen({ kind: 'new' })}>
+          <Button
+            {...scheduleNew.props}
+            disabled={opened?.kind === 'new'}
+            onClick={() => setChosen({ kind: 'new' })}
+          >
             <AddIcon aria-hidden="true" />
             新建日程
           </Button>

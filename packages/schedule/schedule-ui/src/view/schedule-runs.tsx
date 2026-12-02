@@ -29,7 +29,7 @@ type Page = Succeeded<'list-jobs'>
 const PAGE_LIMIT = 20
 const msOf = (at: Instant) => Date.parse(encodeInstant(at))
 
-/** Reads again each time the server says the tenant's Jobs may have changed; nothing when it cannot observe. */
+/** Reads again each time the server says the tenant's Jobs may have changed; one that ends is opened again after a pause. */
 export function useJobChanges(client: Client, tenant: TenantId, changed: () => void): void {
   const latest = useRef(changed)
   latest.current = changed
@@ -37,24 +37,41 @@ export function useJobChanges(client: Client, tenant: TenantId, changed: () => v
     const observe = (client as { observe?: Record<string, unknown> }).observe?.['observe-jobs']
     if (typeof observe !== 'function') return
     const abort = new AbortController()
-    const frames = (observe as Client['observe']['observe-jobs'])(
-      { tenant },
-      { signal: abort.signal },
-    )
+    const { signal } = abort
+    const follow = async (): Promise<boolean> => {
+      let heard = false
+      const frames = (observe as Client['observe']['observe-jobs'])({ tenant }, { signal })
+      for (let next = await frames.next(); next.done !== true; next = await frames.next()) {
+        if (signal.aborted) return heard
+        heard = true
+        latest.current()
+      }
+      return heard
+    }
     void (async () => {
-      try {
-        for (;;) {
-          const next = await frames.next()
-          if (next.done === true || abort.signal.aborted) return
-          latest.current()
-        }
-      } catch {
-        return
+      for (let attempt = 0; !signal.aborted; attempt += 1) {
+        if (await follow().catch(() => false)) attempt = 0
+        if (signal.aborted) return
+        await pause(REOPEN_MS[Math.min(attempt, REOPEN_MS.length - 1)] ?? 0, signal)
       }
     })()
     return () => abort.abort()
   }, [client, tenant])
 }
+
+const REOPEN_MS = [500, 1_000, 2_000, 5_000, 10_000] as const
+const pause = (ms: number, signal: AbortSignal): Promise<void> =>
+  new Promise(resolve => {
+    const timer = setTimeout(resolve, ms)
+    signal.addEventListener(
+      'abort',
+      () => {
+        clearTimeout(timer)
+        resolve()
+      },
+      { once: true },
+    )
+  })
 
 export type RunsProps = Readonly<{
   client: Client
