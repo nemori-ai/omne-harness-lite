@@ -16,6 +16,7 @@ import {
   directoryKind,
   fakePorts,
   kindsOf,
+  SESSION_SIDE,
   type MemoryStore,
 } from '../src/testing/index.ts'
 
@@ -65,6 +66,9 @@ export function world(
     },
     kindTimeoutMs: 200,
   })
+  ports.follow((asker, consumer, from, to) =>
+    services.use.moved(asker, SESSION_SIDE, consumer, from, to),
+  )
   async function make(
     title: string,
     members: readonly (readonly [string, ResourceRef])[],

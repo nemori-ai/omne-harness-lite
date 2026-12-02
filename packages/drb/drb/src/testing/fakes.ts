@@ -111,6 +111,16 @@ export type Call = Readonly<{
   on: Readonly<{ drb: DrbId }>
 }>
 
+/** Who the session side is when it tells DRB that what a consumer reaches changed. */
+export const SESSION_SIDE = Object.freeze({ kind: 'system', component: 'session' } as const)
+
+type Follow = (
+  asker: Asker,
+  consumer: string,
+  from: DrbId | null,
+  to: DrbId | null,
+) => Promise<unknown>
+
 /** Every port of DRB as a double that keeps what it was asked and answers what the test sets. */
 export function fakePorts() {
   const selected = new Map<string, DrbId | null>()
@@ -124,6 +134,8 @@ export function fakePorts() {
   const scheduled = new Map<DrbId, readonly string[]>()
   const answers = { select: DONE, able: DONE, hand: DONE, subscribe: DONE }
   type Accepted = ((call: string) => Promise<void>) | undefined
+  // What the session adapter does after the session commits a selection: tell DRB what the consumer reaches now.
+  let follower: Follow | null = null
   let nextCall:
     | ((call: Call, id: string, accepted: Accepted) => CallOutcome | Promise<CallOutcome>)
     | null = null
@@ -134,9 +146,12 @@ export function fakePorts() {
         if (at !== null && drbs.includes(at)) using.push({ ref, idleSince: idle.get(ref) ?? null })
       return read(using)
     },
-    async select(_asker, consumer, drb, request) {
+    async select(asker, consumer, drb, request) {
       selecting.push({ consumer, drb, request })
-      if (answers.select.kind === 'done') selected.set(consumer, drb)
+      if (answers.select.kind !== 'done') return answers.select
+      const from = selected.get(consumer) ?? null
+      selected.set(consumer, drb)
+      await follower?.(asker, consumer, from, drb)
       return answers.select
     },
     selected: async (_tenant, consumer) => read(selected.get(consumer) ?? null),
@@ -197,6 +212,9 @@ export function fakePorts() {
     answers,
     answerCalls(next: typeof nextCall) {
       nextCall = next
+    },
+    follow(next: Follow) {
+      follower = next
     },
   }
 }

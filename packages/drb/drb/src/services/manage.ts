@@ -32,6 +32,7 @@ import {
 import type { Asking } from '../asking.ts'
 import { done, refused, unavailable, uncommitted, unread } from '../outcome.ts'
 import { liveOf, type DrbDependencies } from './context.ts'
+import { pruneAround } from './reach.ts'
 
 const RECENT = 20
 const DEFAULT_SLEEP: SleepPolicy = { kind: 'never', reason: 'no sleep policy was given' }
@@ -270,6 +271,7 @@ export function createManage(deps: DrbDependencies) {
         }
         return refused({ ...why, detail })
       }
+      await pruneAround(deps, asker, id)
       return done({ drb: answer.value.drb, added: answer.value.added })
     },
 

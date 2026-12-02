@@ -414,7 +414,7 @@ describe('using, handing over and ending a DRB', () => {
     expect(w.ports.pruned.at(-1)).toEqual({ consumer: 'session-1', drbs: [id] })
   })
 
-  it('hands over to the consumer named and to no other, and subscribes only while it is in use', async () => {
+  it('hands over to the consumer named and to no other, and subscribes only one whose selection reaches it', async () => {
     const w = world()
     const id = await w.make('Spring', [])
     const input = { drb: id, to: 'session-2', request: 'h1', words: 'please go on' }
@@ -425,6 +425,16 @@ describe('using, handing over and ending a DRB', () => {
     expect(w.ports.handed).toEqual([
       { to: 'session-2', input: 'h1', words: `接手 DRB ${id}：please go on` },
     ])
+    expect(await w.services.use.subscribe(ASKER, 'session-1', id, null)).toEqual({
+      kind: 'refused',
+      refusal: {
+        code: 'out-of-reach',
+        reason: 'what this consumer selected does not reach this DRB',
+        next: 'use it, or a DRB that has it as a member, first',
+      },
+    })
+    expect(w.ports.subscribed.get(id)).toBeUndefined()
+    valueOf(await w.services.use.use(ASKER, AGENT, 'session-1', id, 'u1'))
     valueOf(await w.services.use.subscribe(ASKER, 'session-1', id, null))
     expect([...(w.ports.subscribed.get(id) ?? [])]).toEqual(['session-1'])
     w.ports.without('subscriptions', 'handoffs')
@@ -433,6 +443,43 @@ describe('using, handing over and ending a DRB', () => {
       reason: 'nothing adapts the port "subscriptions" of DRB now',
     })
     expect((await w.services.use.handoff(ASKER, PERSON, input)).kind).toBe('basis-unavailable')
+  })
+
+  it('takes every change of what a consumer reaches in one place: subscriptions out of reach end, who left and who came is noted once', async () => {
+    const w = world()
+    const leaf = await w.make('Leaf', [])
+    const outer = await w.make('Outer', [['leaf', inner(leaf)]])
+    const other = await w.make('Other', [])
+    const by = { kind: 'system', component: 'session' } as const
+    valueOf(await w.services.use.use(ASKER, AGENT, 'session-1', outer, 'u1'))
+    valueOf(await w.services.use.subscribe(ASKER, 'session-1', leaf, null))
+    valueOf(await w.services.use.subscribe(ASKER, 'session-1', outer, null))
+    valueOf(await w.services.use.moved(ASKER, by, 'session-1', outer, outer))
+    expect(w.ports.pruned.at(-1)).toEqual({ consumer: 'session-1', drbs: [other] })
+    const held = await w.store.get(ASKER.tenant, outer)
+    const member = held.kind === 'read' ? held.value?.definition.members[0]?.id : undefined
+    valueOf(await w.services.manage.adjust(ASKER, PERSON, outer, 1, { remove: [member!] }))
+    expect(w.ports.pruned.at(-1)).toEqual({ consumer: 'session-1', drbs: [leaf, other] })
+    expect([w.ports.subscribed.get(leaf), w.ports.subscribed.get(outer)]).toEqual([
+      new Set(),
+      new Set(['session-1']),
+    ])
+    valueOf(await w.services.use.moved(ASKER, by, 'session-1', outer, null))
+    expect(w.ports.pruned.at(-1)).toEqual({ consumer: 'session-1', drbs: [leaf, outer, other] })
+    expect([w.ports.subscribed.get(leaf), w.ports.subscribed.get(outer)]).toEqual([
+      new Set(),
+      new Set(),
+    ])
+    const noted = async (id: DrbId) =>
+      valueOf(await w.services.manage.history(ASKER, id, 1, 10)).map(e => [e.by, e.what])
+    expect([await noted(outer), await noted(leaf)]).toEqual([
+      [
+        [by, { kind: 'used', consumer: 'session-1' }],
+        [PERSON, { kind: 'adjusted', revision: 2 }],
+        [by, { kind: 'left', consumer: 'session-1' }],
+      ],
+      [],
+    ])
   })
 
   it('asks whether the named consumer can take over before handing, and records one handoff per request key', async () => {

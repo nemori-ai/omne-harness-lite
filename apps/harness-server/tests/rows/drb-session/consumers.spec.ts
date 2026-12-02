@@ -42,6 +42,7 @@ function item(session: string, lastActivityAt: string | null): SessionListItem {
 
 const selecting = (drb: string | null, busy = false): WorkFacts => ({
   selection: drb === null ? null : { kind: 'drb', drb, basis: 'in-use@1' },
+  previous: null,
   busy,
 })
 

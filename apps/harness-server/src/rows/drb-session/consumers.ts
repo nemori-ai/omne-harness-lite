@@ -25,12 +25,16 @@ import {
   type WorkSnapshot,
 } from '@omne-harness/session-contract'
 
-/** What the port needs of a session's work: what it selected, and whether a Run is active or an input waits. */
-export type WorkFacts = Readonly<{ selection: ReturnType<typeof selectedResource>; busy: boolean }>
+type Selected = ReturnType<typeof selectedResource>
+/** What the port needs of a session's work: what it selected and before its last change, and whether a Run is active or an input waits. */
+export type WorkFacts = Readonly<{ selection: Selected; previous: Selected; busy: boolean }>
 
 export function workFactsOf(work: WorkSnapshot): WorkFacts {
+  const changes = work.changes ?? []
+  const last = changes.findLastIndex(change => change.kind === 'workspace')
   return {
     selection: selectedResource(work),
+    previous: selectedResource({ creation: work.creation, changes: changes.slice(0, last) }),
     busy: work.run.kind === 'active' || work.pending.length > 0,
   }
 }

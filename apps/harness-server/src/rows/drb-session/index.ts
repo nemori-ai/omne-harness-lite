@@ -20,6 +20,7 @@ import { sessionConsumers, workFactsOf, type ConsumerReads } from './consumers.t
 import { drbHandoffSource, drbHandoffs } from './handoffs.ts'
 import { createPersonArrivals, createPersonCalls, personCallReceiver } from './person-calls.ts'
 import { drbProgramCalls } from './program-calls.ts'
+import { followReach } from './reach.ts'
 import { drbDirectoryTargets, drbTargets } from './targets.ts'
 import { releaseOf } from '../../entry/tool-release.ts'
 import { toolOperatorSettingsKey } from '../tool-host/operator-settings.ts'
@@ -95,6 +96,7 @@ export const drbSessionRow = defineRow({
     )
     const reads = consumerReads(ctx, ctx.get(DRB_PRINCIPAL_KEY) as unknown)
     const consumers = sessionConsumers(reads)
+    followReach(ctx, reads, { kind: 'system', component: DRB_COMPONENT })
     const handoffs = drbHandoffs({ ...reads, accept: sessionsPortDeps(ctx).accept })
     ctx.inject([drbPortsKey], child => {
       ;(child.get(drbPortsKey) as DrbPortsService).attach('consumers', consumers)
