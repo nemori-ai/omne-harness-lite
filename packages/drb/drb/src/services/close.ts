@@ -253,7 +253,7 @@ async function admitted(
   return now.kind === 'done' ? { kind: 'admitted', before: before.value, view: now.value } : now
 }
 
-const UNSEEN = { basis: '', seenSeq: 0, calls: [] as readonly string[] }
+const UNSEEN = { basis: '', seenSeq: 0, impact: { unsettled: [] as readonly string[] } }
 
 async function close(
   deps: DrbDependencies,
@@ -265,14 +265,14 @@ async function close(
 ): Promise<Outcome<Closed>> {
   const ready = await admitted(deps, action, asker, id)
   if (ready.kind !== 'admitted') return ready
-  const { basis, seenSeq, calls } = ready.view ?? UNSEEN
+  const { basis, seenSeq, impact } = ready.view ?? UNSEEN
   const answer = await deps.store.close(asker.tenant, {
     action,
     id,
     confirmed: ready.view === undefined ? '' : confirmed,
     current: basis,
     seenSeq,
-    unsettled: calls,
+    unsettled: impact.unsettled,
     by,
     at: deps.clock.now(),
   })
