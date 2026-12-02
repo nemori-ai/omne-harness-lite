@@ -5,6 +5,7 @@ import {
   type TenantManagement,
 } from '@omne-harness/assets'
 import {
+  settledOnWake,
   NO_CONTRIBUTION,
   type Asker,
   type Availability,
@@ -129,6 +130,10 @@ export function createAssetKind(ports: AssetMemberPorts): ResourceKind {
         layer: [{ key: `asset:${ref.identity}`, source: { kind: 'asset', asset: ref.identity } }],
       }
     },
-    settle: async () => ({ state: 'done' }),
+    async settle(ref, event, _drb, asker) {
+      return event === 'wake'
+        ? settledOnWake(available(await lookAt(ports, ref, asker)))
+        : { state: 'done' }
+    },
   }
 }

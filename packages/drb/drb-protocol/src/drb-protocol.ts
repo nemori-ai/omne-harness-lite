@@ -84,6 +84,14 @@ const availability = oneOf(
   object({
     state: { rule: literal('unavailable', 'basis-unavailable') },
     reason: { rule: string },
+    lastKnown: {
+      rule: object({
+        state: { rule: literal('ready', 'missing', 'unavailable') },
+        at: { rule: instant },
+      }),
+      optional: true,
+      since: 3,
+    },
   }),
 )
 const operation = object({
@@ -93,8 +101,30 @@ const operation = object({
   effect: { rule: literal('internal', 'external') },
   conditions: { rule: array(string) },
 })
+const subscription = object({
+  type: { rule: text },
+  scope: {
+    rule: oneOf(
+      object({ kind: is('all') }),
+      object({ kind: is('subject'), equals: { rule: text } }),
+      object({ kind: is('subject-prefix'), prefix: { rule: text } }),
+    ),
+    optional: true,
+  },
+  filter: { rule: json, optional: true },
+})
+const watching = oneOf(
+  object({ state: is('watching') }),
+  object({ state: is('interrupted'), since: { rule: instant }, reason: { rule: string } }),
+)
 const changes = oneOf(
-  object({ state: is('observable'), source: { rule: text }, filter: { rule: json } }),
+  object({
+    state: is('observable'),
+    source: { rule: text },
+    filter: { rule: json },
+    subscriptions: { rule: array(subscription), optional: true, since: 3 },
+    standing: { rule: watching, optional: true, since: 3 },
+  }),
   object({ state: is('query-only'), how: { rule: string } }),
   object({ state: is('unsupported'), reason: { rule: string } }),
 )

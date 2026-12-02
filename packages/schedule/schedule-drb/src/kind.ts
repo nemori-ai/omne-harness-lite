@@ -1,5 +1,7 @@
 import {
   NO_CONTRIBUTION,
+  settledOnWake,
+  watchedBySubject,
   type Asker,
   type Availability,
   type Json,
@@ -19,6 +21,8 @@ export type ScheduleLook =
 /** What the kind asks of schedule: the schedule of this id as the asker reads it now, or null when it sees none. */
 export type ScheduleMemberPorts = Readonly<{
   view(asker: Asker, schedule: string): Promise<ScheduleLook>
+  /** The event types of the source `schedule.jobs`: a schedule is subscribed to by them. */
+  events?: readonly string[]
 }>
 
 type Look =
@@ -124,7 +128,7 @@ function operationsOf(view: ScheduleView): OperationSpec[] {
 
 /** The DRB resource kind `schedule`: one schedule of the asker's owner. */
 export function createScheduleKind(ports: ScheduleMemberPorts): ResourceKind {
-  return {
+  const kind: ResourceKind = {
     title: '日程的安排',
     reference: WRITTEN,
     async resolve(ref, asker) {
@@ -148,13 +152,14 @@ export function createScheduleKind(ports: ScheduleMemberPorts): ResourceKind {
       const view = seen(await lookAt(ports, ref, asker))
       return view === null
         ? { state: 'unsupported', reason: NOT_FOUND }
-        : {
-            state: 'observable',
-            source: JOBS_SOURCE,
-            filter: { scope: { kind: 'subject', equals: view.scheduleId } },
-          }
+        : watchedBySubject(JOBS_SOURCE, ports.events, view.scheduleId)
     },
     contributes: async () => NO_CONTRIBUTION,
-    settle: async () => ({ state: 'done' }),
+    async settle(ref, event, _drb, asker) {
+      return event === 'wake'
+        ? settledOnWake(await kind.availability(ref, asker))
+        : { state: 'done' }
+    },
   }
+  return kind
 }

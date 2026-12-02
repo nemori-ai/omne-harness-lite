@@ -26,6 +26,7 @@ it('the public entry exports the values, the resource protocol and the pure deci
     'innerAvailability',
     'instantSchema',
     'kindNameSchema',
+    'lastKnownOf',
     'leavesOf',
     'lifeSchema',
     'memberAt',
@@ -39,9 +40,14 @@ it('the public entry exports the values, the resource protocol and the pure deci
     'refusal',
     'resourceRefSchema',
     'roleSchema',
+    'settledOnWake',
     'sleepPolicySchema',
     'standingOf',
+    'subscriptionEntrySchema',
+    'subscriptionsOf',
     'tenantIdSchema',
     'touchedAt',
+    'watchedBySubject',
+    'watchingOf',
   ])
 })

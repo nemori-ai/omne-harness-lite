@@ -1,4 +1,5 @@
 import {
+  settledOnWake,
   NO_CONTRIBUTION,
   type Asker,
   type Availability,
@@ -9,6 +10,7 @@ import {
   type Resolved,
   type ResourceKind,
   type ResourceRef,
+  type Watching,
 } from '@omne-harness/drb-contract'
 import { isEndpointName } from '@omne-harness/mcp-contract'
 
@@ -22,7 +24,8 @@ export type McpAction = Readonly<{
   parameters: readonly string[]
   schema: Json
 }>
-export type McpEventKind = Readonly<{ name: string; attributes: readonly string[] }>
+/** `type` is the event type of the endpoint's notification source this kind is told as: a kind without one cannot be subscribed to. */
+export type McpEventKind = Readonly<{ name: string; attributes: readonly string[]; type?: string }>
 
 export type EndpointFacts = Readonly<{
   tool: string
@@ -33,6 +36,7 @@ export type EndpointFacts = Readonly<{
   programmable: boolean
   actions: readonly McpAction[]
   events: readonly McpEventKind[]
+  watching?: Watching
 }>
 
 export type EndpointLook =
@@ -174,7 +178,8 @@ function changesOf(found: Extract<Look, { state: 'found' }>): ChangesAnswer {
   const { facts, scope } = found
   if (facts.source === null || facts.events.length === 0)
     return { state: 'unsupported', reason: 'this endpoint declares no event kind' }
-  if (!facts.events.some(event => covers(scope, event.attributes)))
+  const covered = facts.events.filter(event => covers(scope, event.attributes))
+  if (covered.length === 0)
     return {
       state: 'unsupported',
       reason: `no event kind of this endpoint can be filtered by ${Object.keys(scope).join(', ')}`,
@@ -182,7 +187,15 @@ function changesOf(found: Extract<Look, { state: 'found' }>): ChangesAnswer {
   const filter = Object.fromEntries(
     Object.entries(scope).map(([name, value]) => [name, { equals: value }]),
   )
-  return { state: 'observable', source: facts.source, filter: { filter } }
+  const legacy = { state: 'observable', source: facts.source, filter: { filter } } as const
+  const types = covered.flatMap(event => (event.type === undefined ? [] : [event.type]))
+  if (types.length === 0 || facts.watching === undefined) return legacy
+  const narrowed = Object.keys(filter).length === 0 ? {} : { filter }
+  return {
+    ...legacy,
+    subscriptions: types.map(type => ({ type, scope: { kind: 'all' }, ...narrowed })),
+    standing: facts.watching,
+  }
 }
 
 export function createMcpEndpointKind(ports: McpMemberPorts): ResourceKind {
@@ -216,6 +229,10 @@ export function createMcpEndpointKind(ports: McpMemberPorts): ResourceKind {
       return found === null ? { state: 'unsupported', reason: NOT_FOUND } : changesOf(found)
     },
     contributes: async () => NO_CONTRIBUTION,
-    settle: async () => ({ state: 'done' }),
+    async settle(ref, event, _drb, asker) {
+      return event === 'wake'
+        ? settledOnWake(available(await lookAt(ports, ref, asker)))
+        : { state: 'done' }
+    },
   }
 }

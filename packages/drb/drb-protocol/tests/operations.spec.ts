@@ -219,7 +219,56 @@ describe('reading', () => {
     expect([...accepted, readSample(operations.history.body, kinds).ok]).toEqual(
       Array(5).fill(false),
     )
-    expect(revisionOf(drbProtocol)).toBe(2)
+  })
+
+  it('from revision 3 a member says what it last was when it cannot tell now, and how its changes are subscribed to and watched', () => {
+    const scope = { kind: 'subject', equals: 's1' }
+    const told = (availability: object, changes: object) => ({
+      drb,
+      members: [{ ...memberView, availability, changes }],
+    })
+    const observable = { state: 'observable', source: 'schedule.jobs', filter: { scope } }
+    const samples = [
+      told({ state: 'basis-unavailable', reason: 'the connection is down' }, observable),
+      told(
+        {
+          state: 'basis-unavailable',
+          reason: 'the connection is down',
+          lastKnown: { state: 'ready', at },
+        },
+        {
+          ...observable,
+          subscriptions: [
+            { type: 'started', scope },
+            { type: 'reply.received', scope: { kind: 'all' }, filter: { thread: { equals: 't' } } },
+            { type: 'result.inbox', scope: { kind: 'subject-prefix', prefix: 'job/' } },
+            { type: 'failed' },
+          ],
+          standing: { state: 'interrupted', since: at, reason: 'the connection is down' },
+        },
+      ),
+      told(
+        { state: 'ready' },
+        { ...observable, subscriptions: [], standing: { state: 'watching' } },
+      ),
+    ]
+    for (const sample of samples) expectRoundTrip(operations.create.outcomes.succeeded, sample)
+    const bad = [
+      told(
+        { state: 'basis-unavailable', reason: 'r', lastKnown: { state: 'gone', at } },
+        observable,
+      ),
+      told({ state: 'ready' }, { ...observable, standing: { state: 'interrupted' } }),
+      told({ state: 'ready' }, { ...observable, subscriptions: [{ scope }] }),
+      told(
+        { state: 'ready' },
+        { ...observable, subscriptions: [{ type: 'a', scope: { kind: 'near' } }] },
+      ),
+    ]
+    expect(bad.map(each => readSample(operations.create.outcomes.succeeded, each).ok)).toEqual(
+      Array(4).fill(false),
+    )
+    expect(revisionOf(drbProtocol)).toBe(3)
   })
 
   it('from revision 2 leaves a remark on a DRB or a member under an optional request key, and reads it back in the record', () => {

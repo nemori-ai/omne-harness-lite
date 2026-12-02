@@ -5,7 +5,7 @@ import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import { MCP_SOURCE_PREFIX } from '@omne-harness/mcp-bridge'
 import type { ActionDiscovery, EndpointRef, KnownAction } from '@omne-harness/mcp-contract'
 import type { EndpointFacts, EndpointLook, McpMemberPorts } from '@omne-harness/mcp-drb'
-import { attributesOf, offered, sourceNameOf } from '../mcp-notification/sources.ts'
+import { attributesOf, offered, sourceNameOf, typeNameOf } from '../mcp-notification/sources.ts'
 import type { HeldRefs } from './kept-adoption.ts'
 
 export const mcpMemberLookKey = 'mcpMemberLook'
@@ -82,9 +82,11 @@ export function mcpMemberLook(sources: MemberSources): McpMemberPorts['look'] {
           ? { ok: true }
           : { ok: false, reason: 'its actions have not been listed yet; refresh the endpoint' },
       programmable,
+      watching: { state: 'watching' },
       actions: catalog.ok.kind === 'acquired' ? catalog.ok.actions.map(actionOf) : [],
       events: types.map(type => ({
         name: type.name,
+        type: typeNameOf(type.name),
         attributes: attributesOf(type).map(each => each.name),
       })),
     }

@@ -59,6 +59,7 @@
 - `Json` · `values.d.ts`
 - `KindLookup` · `ports.d.ts`
 - `KindView` · `resource.d.ts`
+- `LastKnown` · `resource-answers.d.ts`
 - `LayerSource` · `resource.d.ts`
 - `Leaf` · `derive.d.ts`
 - `Life` · `values.d.ts`
@@ -102,11 +103,13 @@
 - `Settled` · `resource.d.ts`
 - `SleepPolicy` · `values.d.ts`
 - `Standing` · `lifecycle.d.ts`
+- `SubscriptionEntry` · `resource-answers.d.ts`
 - `Subscriptions` · `ports.d.ts`
 - `Supported` · `resource.d.ts`
 - `Tenant` · `adjust.d.ts`
 - `TenantId` · `values.d.ts`
 - `Unsettled` · `services.d.ts`
+- `Watching` · `resource-answers.d.ts`
 - `actorSchema` · `values.d.ts`
 - `admit` · `lifecycle.d.ts`
 - `aggregate` · `aggregate.d.ts`
@@ -125,6 +128,7 @@
 - `innerAvailability` · `aggregate.d.ts`
 - `instantSchema` · `values.d.ts`
 - `kindNameSchema` · `values.d.ts`
+- `lastKnownOf` · `resource-answers.d.ts`
 - `leavesOf` · `derive.d.ts`
 - `lifeSchema` · `values.d.ts`
 - `memberAt` · `derive.d.ts`
@@ -138,10 +142,21 @@
 - `refusal` · `values.d.ts`
 - `resourceRefSchema` · `values.d.ts`
 - `roleSchema` · `values.d.ts`
+- `settledOnWake` · `resource-answers.d.ts`
 - `sleepPolicySchema` · `values.d.ts`
 - `standingOf` · `lifecycle.d.ts`
+- `subscriptionEntrySchema` · `resource-answers.d.ts`
+- `subscriptionsOf` · `resource-answers.d.ts`
 - `tenantIdSchema` · `values.d.ts`
 - `touchedAt` · `idle.d.ts`
+- `watchedBySubject` · `resource-answers.d.ts`
+- `watchingOf` · `resource-answers.d.ts`
+
+## 入口 `./testing` · `testing/index.d.ts`
+
+- `KindCase` · `testing/resource-kind-conformance.d.ts`
+- `KindSubject` · `testing/resource-kind-conformance.d.ts`
+- `resourceKindCases` · `testing/resource-kind-conformance.d.ts`
 
 ## 声明文件 `adjust.d.ts`
 
@@ -277,6 +292,7 @@ export * from './lifecycle.ts';
 export type * from './ports.ts';
 export * from './record.ts';
 export * from './release.ts';
+export * from './resource-answers.ts';
 export * from './resource.ts';
 export type * from './services.ts';
 export * from './values.ts';
@@ -443,9 +459,59 @@ export type CloseResult = Readonly<{
 export declare function decideClose(action: 'release' | 'delete', drb: Drb | undefined, confirmed: string, current: string): CloseResult;
 ```
 
+## 声明文件 `resource-answers.d.ts`
+
+```ts
+import { z } from 'zod';
+import type { Availability, ChangesAnswer, Settled } from './resource.ts';
+import { type Instant } from './values.ts';
+export type LastKnown = Readonly<{
+    state: 'ready' | 'missing' | 'unavailable';
+    at: Instant;
+}>;
+export declare const subscriptionEntrySchema: z.ZodObject<{
+    type: z.ZodString;
+    scope: z.ZodOptional<z.ZodDiscriminatedUnion<[
+        z.ZodObject<{
+            kind: z.ZodLiteral<"all">;
+        }, z.core.$strict>,
+        z.ZodObject<{
+            kind: z.ZodLiteral<"subject">;
+            equals: z.ZodString;
+        }, z.core.$strict>,
+        z.ZodObject<{
+            kind: z.ZodLiteral<"subject-prefix">;
+            prefix: z.ZodString;
+        }, z.core.$strict>
+    ], "kind">>;
+    filter: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnion<readonly [
+        z.ZodObject<{
+            equals: z.ZodString;
+        }, z.core.$strict>,
+        z.ZodObject<{
+            in: z.ZodArray<z.ZodString>;
+        }, z.core.$strict>
+    ]>>>;
+}, z.core.$strict>;
+export type SubscriptionEntry = Readonly<z.infer<typeof subscriptionEntrySchema>>;
+export type Watching = Readonly<{
+    state: 'watching';
+}> | Readonly<{
+    state: 'interrupted';
+    since: Instant;
+    reason: string;
+}>;
+export declare function subscriptionsOf(answer: ChangesAnswer): readonly SubscriptionEntry[] | null;
+export declare function watchingOf(answer: ChangesAnswer): Watching | null;
+export declare function lastKnownOf(answer: Availability): LastKnown | null;
+export declare function watchedBySubject(source: string, types: readonly string[] | undefined, subject: string): ChangesAnswer;
+export declare function settledOnWake(now: Availability): Settled;
+```
+
 ## 声明文件 `resource.d.ts`
 
 ```ts
+import type { LastKnown, SubscriptionEntry, Watching } from './resource-answers.ts';
 import type { DrbId, Json, ResourceRef, Role, TenantId } from './values.ts';
 export type Asker = Readonly<{
     tenant: TenantId;
@@ -473,6 +539,7 @@ export type Availability = Readonly<{
 }> | Readonly<{
     state: 'basis-unavailable';
     reason: string;
+    lastKnown?: LastKnown;
 }>;
 export type Supported<T> = Readonly<{
     state: 'supported';
@@ -504,6 +571,8 @@ export type ChangesAnswer = Readonly<{
     state: 'observable';
     source: string;
     filter: Json;
+    subscriptions?: readonly SubscriptionEntry[];
+    standing?: Watching;
 }> | Readonly<{
     state: 'query-only';
     how: string;
@@ -527,6 +596,8 @@ export declare const NO_CONTRIBUTION: Contribution;
 export type SettleEvent = 'sleep' | 'wake' | 'release' | 'delete';
 export type Settled = Readonly<{
     state: 'done';
+    verified?: boolean;
+    note?: string;
 }> | Readonly<{
     state: 'basis-unavailable';
     reason: string;
@@ -801,6 +872,34 @@ export type DrbServices = Readonly<{
     selection: DrbSelections;
     outbox: DrbOutbox;
 }>;
+```
+
+## 声明文件 `testing/index.d.ts`
+
+```ts
+export { resourceKindCases, type KindCase, type KindSubject } from './resource-kind-conformance.ts';
+```
+
+## 声明文件 `testing/resource-kind-conformance.d.ts`
+
+```ts
+import { type Asker, type ResourceKind, type ResourceRef, type Role } from '../index.ts';
+export type KindSubject = Readonly<{
+    kind: ResourceKind;
+    blind: ResourceKind;
+    asker: Asker;
+    role: Role;
+    found: ResourceRef;
+    absent: ResourceRef;
+    stranger?: Asker;
+    observable?: ResourceRef;
+    queryOnly?: ResourceRef;
+}>;
+export type KindCase = Readonly<{
+    name: string;
+    run(make: () => Promise<KindSubject>): Promise<void>;
+}>;
+export declare const resourceKindCases: readonly KindCase[];
 ```
 
 ## 声明文件 `values.d.ts`

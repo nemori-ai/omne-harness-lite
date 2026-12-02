@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { SESSION_SIDE } from '@omne-harness/drb/testing'
 import { drbProtocol } from '@omne-harness/drb-protocol'
-import { OTHER, PERSON, TENANT, dir, role, world, type Name } from './fixtures/world.ts'
+import { CUT, OTHER, PERSON, TENANT, dir, role, world, type Name } from './fixtures/world.ts'
 
 const at = (minute: number) => `2026-11-30T10:${String(minute).padStart(2, '0')}:00.000Z`
 const person = { kind: 'person', principal: PERSON }
@@ -123,6 +123,49 @@ describe('managing, through the real services', () => {
     ])
     expect(shown.body.recent).toEqual([
       { seq: 1, at: at(1), by: person, what: { kind: 'created', revision: 1 } },
+    ])
+  })
+
+  it('carries what a member last was, how its changes are subscribed to and whether it is watched; a kind of revision 2 carries none', async () => {
+    const w = world()
+    const feed = (identity: string) => ({ ref: { kind: 'feed', identity }, role: role(identity) })
+    const body = {
+      tenant: TENANT,
+      title: 'Feeds',
+      purpose: '',
+      scope: '',
+      members: [feed('live'), feed('cut'), feed('plain')],
+      request: 'feeds',
+    }
+    const made = await w.call('create', body)
+    const told = made.body.members.map((each: any) => [each.availability, each.changes])
+    const legacy = (identity: string) => ({
+      state: 'observable',
+      source: 'feed.items',
+      filter: { feed: identity },
+    })
+    const subscriptions = (identity: string) => [
+      { type: 'item.added', scope: { kind: 'subject', equals: identity } },
+      { type: 'item.removed', filter: { tag: { in: ['a', 'b'] } } },
+    ]
+    expect(told).toEqual([
+      [
+        { state: 'ready' },
+        {
+          ...legacy('live'),
+          subscriptions: subscriptions('live'),
+          standing: { state: 'watching' },
+        },
+      ],
+      [
+        { state: 'basis-unavailable', reason: 'cut off', lastKnown: { state: 'ready', at: CUT } },
+        {
+          ...legacy('cut'),
+          subscriptions: subscriptions('cut'),
+          standing: { state: 'interrupted', since: CUT, reason: 'cut off' },
+        },
+      ],
+      [{ state: 'ready' }, legacy('plain')],
     ])
   })
 

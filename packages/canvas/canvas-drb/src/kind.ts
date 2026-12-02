@@ -5,6 +5,7 @@ import {
   type Pile,
 } from '@omne-harness/canvas-contract'
 import {
+  settledOnWake,
   NO_CONTRIBUTION,
   type Asker,
   type Availability,
@@ -95,13 +96,20 @@ export function createCanvasPileKind(ports: CanvasPilePorts): ResourceKind {
     },
     async changes(ref): Promise<ChangesAnswer> {
       if (ports.changes === undefined) return { state: 'query-only', how: 'look reads it again' }
+      const { source, event } = ports.changes
       return {
         state: 'observable',
-        source: ports.changes.source,
-        filter: { event: ports.changes.event, pile: ref.identity },
+        source,
+        filter: { event, pile: ref.identity },
+        subscriptions: [{ type: event, scope: { kind: 'subject', equals: ref.identity } }],
+        standing: { state: 'watching' },
       }
     },
     contributes: async () => NO_CONTRIBUTION,
-    settle: async () => ({ state: 'done' }),
+    async settle(ref, event, _drb, asker) {
+      return event === 'wake'
+        ? settledOnWake(available(await lookAt(ports, ref, asker)))
+        : { state: 'done' }
+    },
   }
 }

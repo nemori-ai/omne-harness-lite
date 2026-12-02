@@ -6,9 +6,12 @@ import {
 } from '@omne-harness/json-text'
 import { tenantCodec, type TenantId as LegalTenantId } from '@omne-harness/legal-identity'
 import { encodeInstant, parseInstant, type Instant } from '@omne-harness/utc-instant'
+import { lastKnownOf, subscriptionsOf, watchingOf } from '@omne-harness/drb-contract'
 import type {
   Actor,
+  Availability,
   Change,
+  ChangesAnswer,
   Drb,
   DrbView,
   ImpactView,
@@ -135,7 +138,6 @@ export function memberViewOf(view: MemberView): DrbMemberViewBody {
   return {
     member: { id: member.id, ref: refOf(member.ref), role: roleIn(member.role) },
     resolved,
-    availability,
     operations:
       'unsupported' in operations
         ? { state: 'unsupported', reason: operations.unsupported }
@@ -149,10 +151,36 @@ export function memberViewOf(view: MemberView): DrbMemberViewBody {
               conditions: each.conditions,
             })),
           },
-    changes:
-      changes.state === 'observable'
-        ? { state: 'observable', source: changes.source, filter: treeOf(changes.filter) }
-        : changes,
+    availability: availabilityOf(availability),
+    changes: changesOf(changes),
+  }
+}
+
+function availabilityOf(answer: Availability): DrbMemberViewBody['availability'] {
+  if (answer.state !== 'basis-unavailable') return answer
+  const last = lastKnownOf(answer)
+  const unread = { state: answer.state, reason: answer.reason }
+  return last === null
+    ? unread
+    : { ...unread, lastKnown: { state: last.state, at: instantOf(last.at) } }
+}
+
+function changesOf(answer: ChangesAnswer): DrbMemberViewBody['changes'] {
+  if (answer.state !== 'observable') return answer
+  const subscriptions = subscriptionsOf(answer)?.map(({ type, scope, filter }) => ({
+    type,
+    ...(scope === undefined ? {} : { scope }),
+    ...(filter === undefined ? {} : { filter: treeOf(filter) }),
+  }))
+  const watched = watchingOf(answer)
+  const standing =
+    watched?.state === 'interrupted' ? { ...watched, since: instantOf(watched.since) } : watched
+  return {
+    state: 'observable',
+    source: answer.source,
+    filter: treeOf(answer.filter),
+    ...(subscriptions === undefined ? {} : { subscriptions }),
+    ...(standing === null ? {} : { standing }),
   }
 }
 

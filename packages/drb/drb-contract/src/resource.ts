@@ -1,3 +1,4 @@
+import type { LastKnown, SubscriptionEntry, Watching } from './resource-answers.ts'
 import type { DrbId, Json, ResourceRef, Role, TenantId } from './values.ts'
 
 /** Who asks. Every answer is given by what this asker may see and do. */
@@ -13,8 +14,7 @@ export type Availability =
   | Readonly<{ state: 'ready' }>
   | Readonly<{ state: 'missing'; condition: string; next: string }>
   | Readonly<{ state: 'unavailable'; reason: string }>
-  | Readonly<{ state: 'basis-unavailable'; reason: string }>
-
+  | Readonly<{ state: 'basis-unavailable'; reason: string; lastKnown?: LastKnown }>
 export type Supported<T> =
   | Readonly<{ state: 'supported'; value: T }>
   | Readonly<{ state: 'unsupported'; reason: string }>
@@ -35,7 +35,13 @@ export type OperationSpec = Readonly<{
 }>
 
 export type ChangesAnswer =
-  | Readonly<{ state: 'observable'; source: string; filter: Json }>
+  | Readonly<{
+      state: 'observable'
+      source: string
+      filter: Json
+      subscriptions?: readonly SubscriptionEntry[]
+      standing?: Watching
+    }>
   | Readonly<{ state: 'query-only'; how: string }>
   | Readonly<{ state: 'unsupported'; reason: string }>
 
@@ -51,7 +57,7 @@ export const NO_CONTRIBUTION: Contribution = Object.freeze({ roots: [], layer: [
 
 export type SettleEvent = 'sleep' | 'wake' | 'release' | 'delete'
 export type Settled =
-  | Readonly<{ state: 'done' }>
+  | Readonly<{ state: 'done'; verified?: boolean; note?: string }>
   | Readonly<{ state: 'basis-unavailable'; reason: string }>
 
 /** One kind of resource on the point `drb.resources`: it answers the six questions of one member. */
