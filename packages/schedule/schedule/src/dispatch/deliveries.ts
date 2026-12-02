@@ -4,15 +4,32 @@ import type {
   ScheduleDeliveryItem,
   ScheduleInstant,
   ScheduleNoticeAnswer,
+  ScheduleNoticeEvent,
   ScheduleNoticeStanding,
   ScheduleOwner,
   ScheduleResultCarrier,
+  ScheduleWork,
 } from '@omne-harness/schedule-contract'
 import { advanceNotice, type NoticeFacts } from './notices.ts'
 import type { DispatchCommand } from './types.ts'
 
 /** One delivery of a concluded Job and how far it got: the same table as a notice, under its own operation key. */
 export type DispatchDelivery = Readonly<{ delivery: ScheduleDelivery; facts: NoticeFacts }>
+
+/** The two events a published result tells its audience. */
+export type ResultNoticeEvent = Extract<ScheduleNoticeEvent, 'result.notify' | 'result.inbox'>
+
+/** The event one delivery's step makes happen: a publication that took tells its audience as the result policy's attention asks; silent, and an internal audience (silent by the contract), tell none. */
+export function resultNoticeOf(
+  work: ScheduleWork | null,
+  item: ScheduleDeliveryItem,
+  next: NoticeFacts,
+): ResultNoticeEvent | null {
+  if (work?.kind !== 'agent' || item !== 'publication' || next.state !== 'handed') return null
+  const { attention } = work.resultPolicy
+  if (attention === 'silent') return null
+  return attention === 'notify' ? 'result.notify' : 'result.inbox'
+}
 
 export type DeliveryPorts = Readonly<{
   owner: ScheduleOwner

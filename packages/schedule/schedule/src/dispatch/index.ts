@@ -48,4 +48,10 @@ export {
   type NoticePorts,
   type NoticeStep,
 } from './notices.ts'
-export { handDelivery, type DeliveryPorts, type DispatchDelivery } from './deliveries.ts'
+export {
+  handDelivery,
+  resultNoticeOf,
+  type DeliveryPorts,
+  type DispatchDelivery,
+  type ResultNoticeEvent,
+} from './deliveries.ts'

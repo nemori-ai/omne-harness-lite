@@ -21,7 +21,12 @@ const HAPPENED: Readonly<Record<Exclude<ScheduleNoticeEvent, 'due'>, string>> = 
   failed: '失败了',
   cancelled: '取消了',
   blocked: '受阻了',
+  'result.notify': '成果到了',
+  'result.inbox': '成果到了',
 }
+
+/** The events named to a person: a reminder to its owner, a published result to its audience (Notification's person of the tenant). */
+const NAMED: ReadonlySet<ScheduleNoticeEvent> = new Set(['due', 'result.notify', 'result.inbox'])
 
 const sourceOf = (notice: ScheduleNotice) =>
   notice.event === 'due' ? SCHEDULE_REMINDERS.name : SCHEDULE_JOBS.name
@@ -55,7 +60,7 @@ function noticeEvent(notice: ScheduleNotice): SourceEvent | null {
     at: notice.at,
     ...contentOf(notice),
     locator: { kind: 'job', ref: notice.jobId },
-    named: notice.event === 'due' ? [{ kind: 'person' }] : [],
+    named: NAMED.has(notice.event) ? [{ kind: 'person' }] : [],
   }
 }
 

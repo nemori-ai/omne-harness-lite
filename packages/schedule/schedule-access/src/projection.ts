@@ -17,6 +17,7 @@ import {
   type ScheduleSubscription,
   type ScheduleJobDelivery,
   type ScheduleJobDetail,
+  type ScheduleJobNotice,
   type ScheduleJobRun,
   type ScheduleRevisionView,
   type ScheduleWork,
@@ -269,6 +270,11 @@ function whereOf(where: ScheduleJobDetail['executionWhere']) {
   return { kind: 'session' as const, session: where.sessionRef, account }
 }
 
+const V3_NOTICE_EVENTS = ['started', 'succeeded', 'failed', 'cancelled', 'blocked', 'due'] as const
+type V3Notice = ScheduleJobNotice & Readonly<{ event: (typeof V3_NOTICE_EVENTS)[number] }>
+const sayableInV3 = (notice: ScheduleJobNotice): notice is V3Notice =>
+  (V3_NOTICE_EVENTS as readonly string[]).includes(notice.event)
+
 function deliveryOf(delivery: ScheduleJobDelivery) {
   const { result } = delivery
   return {
@@ -291,7 +297,9 @@ export function jobDetailOf(detail: ScheduleJobDetail) {
     work: treeOf(work),
     where: whereOf(detail.executionWhere),
     events: detail.events.map(event => ({ ...event, at: instantOf(event.at) })),
-    notices: detail.notices.map(notice => ({ ...notice, at: instantOf(notice.at) })),
+    notices: detail.notices
+      .filter(sayableInV3)
+      .map(notice => ({ ...notice, at: instantOf(notice.at) })),
     ...(detail.deliveries === undefined ? {} : { deliveries: detail.deliveries.map(deliveryOf) }),
   } as const
 }

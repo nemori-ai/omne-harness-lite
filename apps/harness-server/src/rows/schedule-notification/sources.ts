@@ -7,6 +7,7 @@ import {
 } from '@omne-harness/notification-contract'
 
 const SCHEDULE = '哪一份安排'
+const JOB_SUBJECT = '哪一份安排；不属于安排的作业写作业自己'
 
 const event = (
   name: string,
@@ -28,9 +29,19 @@ const event = (
 
 const job = (name: string, label: string, description: string, person: Level) =>
   event(name, label, description, {
-    subject: { presence: 'required', hint: '哪一份安排；不属于安排的作业写作业自己' },
+    subject: { presence: 'required', hint: JOB_SUBJECT },
     subscribable: ['person', 'agent'],
     nameable: [],
+    person,
+    agent: 'off',
+  })
+
+/** A Job's published result, named to the audience of its result policy: only people can be named, and no agent gets it by default. */
+const result = (name: string, label: string, description: string, person: Level) =>
+  event(name, label, description, {
+    subject: { presence: 'required', hint: JOB_SUBJECT },
+    subscribable: ['person', 'agent'],
+    nameable: ['person'],
     person,
     agent: 'off',
   })
@@ -64,6 +75,18 @@ export const SCHEDULE_JOBS: SourceDeclaration = {
       '作业受阻',
       '一份作业到点却缺它要的东西，开不了工；只在第一次受阻时说。对象是它所属的安排或作业自己。',
       'strong',
+    ),
+    result(
+      'result.notify',
+      '成果到了，提醒我',
+      '一份作业的成果发布了，成果政策要求提醒；点名给成果的受众。对象是它所属的安排或作业自己。',
+      'strong',
+    ),
+    result(
+      'result.inbox',
+      '成果到了',
+      '一份作业的成果发布了，成果政策要求放进收件箱；点名给成果的受众。对象是它所属的安排或作业自己。',
+      'weak',
     ),
   ],
 }
