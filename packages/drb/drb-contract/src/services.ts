@@ -177,7 +177,6 @@ export interface DrbUse {
     request: string,
   ): Promise<Outcome<null>>
   leave(asker: Asker, by: Actor, consumer: string, request: string): Promise<Outcome<DrbId | null>>
-  /** What the consumer reaches changed, from one selected DRB (or none) to another: the adapter of the consumer tells it after the change is committed. */
   moved(
     asker: Asker,
     by: Actor,
