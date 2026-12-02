@@ -15,6 +15,7 @@ import {
   type ScheduleExecutionRow,
   type ScheduleFeatureInfo,
   type ScheduleSubscription,
+  type ScheduleJobDelivery,
   type ScheduleJobDetail,
   type ScheduleJobRun,
   type ScheduleRevisionView,
@@ -268,6 +269,15 @@ function whereOf(where: ScheduleJobDetail['executionWhere']) {
   return { kind: 'session' as const, session: where.sessionRef, account }
 }
 
+function deliveryOf(delivery: ScheduleJobDelivery) {
+  const { result } = delivery
+  return {
+    ...delivery,
+    at: instantOf(delivery.at),
+    result: { ...result, scheduledAt: at(result.scheduledAt) },
+  } as const
+}
+
 export function jobDetailOf(detail: ScheduleJobDetail) {
   const work = detail.purpose.kind === 'execution' ? detail.purpose.work : null
   return {
@@ -282,5 +292,6 @@ export function jobDetailOf(detail: ScheduleJobDetail) {
     where: whereOf(detail.executionWhere),
     events: detail.events.map(event => ({ ...event, at: instantOf(event.at) })),
     notices: detail.notices.map(notice => ({ ...notice, at: instantOf(notice.at) })),
+    ...(detail.deliveries === undefined ? {} : { deliveries: detail.deliveries.map(deliveryOf) }),
   } as const
 }

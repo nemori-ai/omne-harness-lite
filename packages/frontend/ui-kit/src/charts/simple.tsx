@@ -146,6 +146,24 @@ export function Sparkline({
   )
 }
 
+const RING = 2 * Math.PI * 5
+
+export function ShareRing({ share }: { readonly share: number }): React.JSX.Element {
+  const filled = (Math.min(Math.max(share, 0), 100) / 100) * RING
+  return (
+    <svg className="omne-share-ring" viewBox="0 0 14 14" aria-hidden="true">
+      <circle className="omne-share-ring-track" cx="7" cy="7" r="5" />
+      <circle
+        className="omne-share-ring-fill"
+        cx="7"
+        cy="7"
+        r="5"
+        strokeDasharray={`${String(filled)} ${String(RING)}`}
+      />
+    </svg>
+  )
+}
+
 export function StatBlock({
   label,
   value,

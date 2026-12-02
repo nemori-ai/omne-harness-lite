@@ -31,7 +31,14 @@ export {
   type StopState,
 } from './job.ts'
 export { coordinateJob, type CoordinationPorts } from './coordinate.ts'
-export { carriersOf, needText, workAcceptance, workPathOf } from './carriers.ts'
+export {
+  carriersOf,
+  deliveriesOf,
+  deliveryResultOf,
+  needText,
+  workAcceptance,
+  workPathOf,
+} from './carriers.ts'
 export {
   advanceNotice,
   handNotice,
@@ -41,3 +48,4 @@ export {
   type NoticePorts,
   type NoticeStep,
 } from './notices.ts'
+export { handDelivery, type DeliveryPorts, type DispatchDelivery } from './deliveries.ts'

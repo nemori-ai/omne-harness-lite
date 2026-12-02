@@ -41,9 +41,12 @@ export function temporaryRoot() {
   mkdirSync(parent, { recursive: true })
   return realpathSync(mkdtempSync(join(parent, 'case-')))
 }
-function catalog(): SqlMaterialCatalog {
+const FIRST_GUARD_MIGRATION = { owner: GUARD, id: 'fixture-schedule-guards-1' }
+/** A later build adds a migration of the guard: its manifest, so its combination, differs from the first build's. */
+function catalog(later: boolean): SqlMaterialCatalog {
   const own = scheduleManagementSqlMaterials()
   const migration = material('guard-migration')
+  const next = material('later-migration')
   return {
     catalogProtocol: 'sql-catalog/1',
     participants: [
@@ -74,12 +77,22 @@ function catalog(): SqlMaterialCatalog {
     migrations: [
       ...own.migrations,
       {
-        owner: GUARD,
-        id: 'fixture-schedule-guards-1',
+        ...FIRST_GUARD_MIGRATION,
         moduleUrl: migration.moduleUrl,
         checksum: migration.codeDigest,
         requires: [],
       },
+      ...(later
+        ? [
+            {
+              owner: GUARD,
+              id: 'fixture-schedule-guards-2',
+              moduleUrl: next.moduleUrl,
+              checksum: next.codeDigest,
+              requires: [FIRST_GUARD_MIGRATION],
+            },
+          ]
+        : []),
     ],
     readHandlers: own.readHandlers,
     declaredCombinations: { tenant: null, system: null },
@@ -94,19 +107,21 @@ export async function openWorld(
     context?: ScheduleCallContext
     transactionDomain?: string
     features?: ScheduleManagementDependencies['features']
+    later?: boolean
   } = {},
 ) {
   const context = options.context ?? defaultContext
   const root = options.root ?? temporaryRoot()
   const scope: StorageScope = options.scope ?? { kind: 'tenant', tenant: 't1' }
-  const materials = catalog()
+  const later = options.later === true
+  const materials = catalog(later)
   const participants = materials.participants.map(item => item.participant)
   const manifest = combinationManifest({ catalog: materials, participants })
   if (manifest.kind !== 'manifest') throw new Error(JSON.stringify(manifest))
   const combination = {
     scope,
     transactionDomain: options.transactionDomain ?? 'tenant/fixture-organization/fixture-account',
-    combinationVersion: 'fixture-schedule/1',
+    combinationVersion: later ? 'fixture-schedule/2' : 'fixture-schedule/1',
     manifestDigest: manifestDigest(manifest.manifest),
     participants,
   }

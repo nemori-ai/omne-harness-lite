@@ -16,6 +16,7 @@ export const PARTICIPANT = 'drb.persistence'
 export const PROTOCOL = 'drb-persistence/1'
 export const HANDLER = 'drb.repository'
 export const MIGRATION = { owner: PARTICIPANT, id: 'drb-1' }
+export const CONSUMERS_MIGRATION = { owner: PARTICIPANT, id: 'drb-2' }
 export const TABLES = [
   'drb_drbs',
   'drb_records',

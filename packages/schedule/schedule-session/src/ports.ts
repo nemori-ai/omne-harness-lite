@@ -5,12 +5,13 @@ type At = Readonly<{ tenant: string; session: string }>
 export type Read<T> = Readonly<{ kind: 'read'; value: T }> | Readonly<{ kind: 'unavailable' }>
 
 type NewSession = Extract<ScheduleAgentSessionPlan, { mode: 'new' }>
-/** What a Job fixes of the session it creates: its selected resource is the workspace, or the DRB `drb` names. The assembly adds what the definition and the release fix. */
+/** What a Job fixes of the session it creates: its selected resource is the workspace, or the DRB `drb` names; `parent` is the master session the work returns to, whose child it is (null: a main session). The assembly adds what the definition and the release fix. */
 export type CreationOfJob = Readonly<{
   agent: string
   modes: NewSession['modes']
   workspace: NewSession['workspace']
   drb: string | null
+  parent: string | null
 }>
 
 export type Created =
