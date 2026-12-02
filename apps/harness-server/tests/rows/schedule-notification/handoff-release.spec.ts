@@ -4,10 +4,13 @@ import { dirname, join } from 'node:path'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import { tenantIdSchema } from '@omne-harness/notification-contract'
 import { notificationInboxKey } from '@omne-harness/notification-cordis-contract/cordis'
+import { runtimeContextTenantScopeKey } from '@omne-harness/runtime-context-cordis-contract/cordis'
 import { scheduleCarriersKey } from '@omne-harness/schedule-cordis-contract/cordis'
 import { identitiesOf } from '@omne-harness/schedule-session'
 import { simulatedTime } from '@omne-harness/time-source/simulated'
 import { describe, expect, it } from 'vitest'
+import { tenantScopeIssuerOf } from '../../../src/entry/principals.ts'
+import { createStandingItemsReader } from '../../../src/rows/notification/standing.ts'
 import { bodyOf, type CliRun } from '../../r9/support.ts'
 import { answeringDecisions } from '../../support/decisions-script.ts'
 import {
@@ -125,6 +128,26 @@ const childOf = (tree: ReleaseTree, jobId: string) => {
   const text = tenantCodec.encode(tree.registrar().tenant)
   const owner = { kind: 'tenant', tenantId: text.ok ? text.value : '', ownerId: '' }
   return identitiesOf({ owner: owner as never, jobId: jobId as never })?.session ?? ''
+}
+
+/** What needs the owner, from notification: the standing items of the tenant. */
+function standingOf(tree: ReleaseTree) {
+  const { tenant } = tree.registrar()
+  const principal = tenantScopeIssuerOf(tree.env)(tenant)
+  const text = tenantCodec.encode(tenant)
+  if (principal === undefined || !text.ok) throw new Error('fixture: the tenant-level scope')
+  const reader = createStandingItemsReader<unknown>({
+    scope: () => tree.scope.get(runtimeContextTenantScopeKey),
+    principal: async () => principal,
+  })
+  return async () => {
+    const read = await reader.read(tenantIdSchema.parse(text.value))
+    return read.kind === 'ok'
+      ? read.items
+          .filter(item => item.source === 'notification.system')
+          .map(item => [item.type, item.title])
+      : read.kind
+  }
 }
 
 describe('a timed handoff on the release tree', () => {
@@ -249,6 +272,57 @@ describe('a timed handoff on the release tree', () => {
             })
             expect(sent).toEqual({ kind: 'refused', reason: 'recipient-not-admissible' })
             expect(await agentInbox(tree, elsewhere)).toEqual([])
+          },
+        ],
+      )
+    },
+  )
+
+  it(
+    'the return to a master archived before it: the delivery is blocked, the return stays in its inbox, the owner sees it among what needs them, and no other session gets it',
+    { tags: ['slow'], timeout: 300_000 },
+    async () => {
+      await onReleaseTreeRuns(
+        {
+          permission: 'bypass-permissions',
+          collaboration: 'auto-drive',
+          script: answeringDecisions(
+            toolCallsByRequest(() => []),
+            () => ({ criterion: 'holds' }),
+          ),
+          time: fastTime(),
+          rowConfig: { schedule: { dispatch: { intervalMs: 5_000, gapMs: 600_000 } } },
+        },
+        [
+          async tree => {
+            const standing = standingOf(tree)
+            const master = await createMaster(tree)
+            const other = await createMaster(tree)
+            expect('ok' in (await tree.archive(master))).toBe(true)
+            expect(await standing()).toEqual([])
+            const schedule = await scheduled(tree, 'blocked-handoff', master)
+            const done = await concluded(tree, schedule)
+            const jobId = String(done[0]?.['job'])
+            const kept = await pollUntil(
+              'the return kept in the inbox of the archived master',
+              () => agentInbox(tree, master),
+              entries => entries.length > 0,
+            )
+            expect(kept.map(view => [view.source, view.identity.eventId, view.cause.kind])).toEqual(
+              [['schedule.handoffs', `${jobId}:return`, 'named']],
+            )
+            expect(
+              await pollUntil(
+                'the blocked delivery among what needs the owner',
+                standing,
+                items => Array.isArray(items) && items.length > 0,
+              ),
+            ).toEqual([['delivery-blocked', '通知推不到「会话输入」']])
+            expect((await historyOf(tree, master)).filter(e => e.kind === 'run.started')).toEqual(
+              [],
+            )
+            expect(await agentInbox(tree, other)).toEqual([])
+            expect((await historyOf(tree, other)).filter(e => e.kind === 'run.started')).toEqual([])
           },
         ],
       )
