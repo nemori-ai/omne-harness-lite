@@ -706,6 +706,7 @@ export interface DrbManage {
 export interface DrbUse {
     use(asker: Asker, by: Actor, consumer: string, drb: DrbId, request: string): Promise<Outcome<null>>;
     leave(asker: Asker, by: Actor, consumer: string, request: string): Promise<Outcome<DrbId | null>>;
+    moved(asker: Asker, by: Actor, consumer: string, to: DrbId | null): Promise<Outcome<null>>;
     subscribe(asker: Asker, consumer: string, drb: DrbId, filter: Json | null): Promise<Outcome<null>>;
     unsubscribe(asker: Asker, consumer: string, drb: DrbId): Promise<Outcome<null>>;
     standing(asker: Asker, drb: DrbId): Promise<Outcome<Standing>>;

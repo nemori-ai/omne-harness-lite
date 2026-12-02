@@ -700,4 +700,37 @@ export const storeConformance: readonly StoreCase[] = [
       )
     },
   },
+  {
+    name: 'who still uses a DRB is the last mark of each consumer in its record, read by the consumer and by the DRB, and nothing of a deleted one',
+    async run(create) {
+      const store = await create()
+      for (const name of ['a', 'b', 'c']) committed(await store.create(T1, creation(name)))
+      const mark = (drb: string, consumer: string, kind: 'used' | 'left', minute: number) =>
+        store.note(T1, { drb: id(drb), by: BY, at: at(minute), what: { kind, consumer } })
+      committed(await mark('a', 's1', 'used', 2))
+      committed(await mark('b', 's1', 'used', 3))
+      committed(await mark('a', 's1', 'left', 4))
+      committed(await mark('a', 's2', 'used', 5))
+      committed(await mark('c', 's1', 'used', 6))
+      committed(await mark('c', 's1', 'left', 7))
+      committed(await mark('c', 's1', 'used', 8))
+      const read = async () => [
+        value(await store.usedBy(T1, 's1')),
+        value(await store.usedBy(T1, 's2')),
+        value(await store.usedBy(T1, 's3')),
+        value(await store.usersOf(T1, id('a'))),
+        value(await store.usersOf(T1, id('c'))),
+        value(await store.usedBy(T2, 's1')),
+      ]
+      const before = await read()
+      committed(await store.close(T1, closing('c', { action: 'delete' })))
+      assert.deepEqual(
+        [before, await read()],
+        [
+          [[id('b'), id('c')], [id('a')], [], ['s2'], ['s1'], []],
+          [[id('b')], [id('a')], [], ['s2'], [], []],
+        ],
+      )
+    },
+  },
 ]
