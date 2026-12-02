@@ -4,11 +4,12 @@
     "2": "sha256:7fcc6d6901c28b2941856ac286baf6858f7795b32abebe1272ce0f05a1b40f50",
     "3": "sha256:d4de777c99c4120ddd8edffc522f5febca06f2d76b360cc06a32a297268c0d02",
     "4": "sha256:6c16f6e0154ac5b36a1a1711076ef6f4d81cb2b4cfeb13feeb7f70a6b5b07bf4",
-    "5": "sha256:c43fd600cc447159faca22ac6a94fb1ac97a2c381f1db9f94581c4998cd42dfd"
+    "5": "sha256:c43fd600cc447159faca22ac6a94fb1ac97a2c381f1db9f94581c4998cd42dfd",
+    "6": "sha256:2bf9862527fd6e9838c1526c09ca3de8050894d46ba0da6da66cf154c13fc058"
   },
   "major": 3,
   "name": "schedule",
-  "revision": 5,
+  "revision": 6,
   "rules": {
     "observations": {
       "observe-jobs": {
@@ -100,6 +101,126 @@
                           }
                         ]
                       }
+                    },
+                    "deliveries": {
+                      "optional": true,
+                      "rule": {
+                        "item": {
+                          "fields": {
+                            "at": {
+                              "rule": {
+                                "kind": "instant"
+                              }
+                            },
+                            "item": {
+                              "rule": {
+                                "kind": "literal",
+                                "values": [
+                                  "publication",
+                                  "return",
+                                  "archive"
+                                ]
+                              }
+                            },
+                            "operationKey": {
+                              "rule": {
+                                "kind": "text"
+                              }
+                            },
+                            "ref": {
+                              "rule": {
+                                "kind": "one-of",
+                                "rules": [
+                                  {
+                                    "kind": "text"
+                                  },
+                                  {
+                                    "kind": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "refusal": {
+                              "rule": {
+                                "kind": "one-of",
+                                "rules": [
+                                  {
+                                    "kind": "text"
+                                  },
+                                  {
+                                    "kind": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "result": {
+                              "rule": {
+                                "fields": {
+                                  "ref": {
+                                    "rule": {
+                                      "kind": "text"
+                                    }
+                                  },
+                                  "scheduledAt": {
+                                    "rule": {
+                                      "kind": "one-of",
+                                      "rules": [
+                                        {
+                                          "kind": "instant"
+                                        },
+                                        {
+                                          "kind": "null"
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  "seriesId": {
+                                    "rule": {
+                                      "kind": "one-of",
+                                      "rules": [
+                                        {
+                                          "kind": "text"
+                                        },
+                                        {
+                                          "kind": "null"
+                                        }
+                                      ]
+                                    }
+                                  }
+                                },
+                                "kind": "object"
+                              }
+                            },
+                            "state": {
+                              "rule": {
+                                "kind": "literal",
+                                "values": [
+                                  "pending",
+                                  "unknown",
+                                  "handed",
+                                  "refused"
+                                ]
+                              }
+                            },
+                            "target": {
+                              "rule": {
+                                "kind": "one-of",
+                                "rules": [
+                                  {
+                                    "kind": "text"
+                                  },
+                                  {
+                                    "kind": "null"
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "kind": "object"
+                        },
+                        "kind": "array"
+                      },
+                      "since": 6
                     },
                     "endedAt": {
                       "rule": {
@@ -2643,6 +2764,126 @@
                   ]
                 }
               },
+              "deliveries": {
+                "optional": true,
+                "rule": {
+                  "item": {
+                    "fields": {
+                      "at": {
+                        "rule": {
+                          "kind": "instant"
+                        }
+                      },
+                      "item": {
+                        "rule": {
+                          "kind": "literal",
+                          "values": [
+                            "publication",
+                            "return",
+                            "archive"
+                          ]
+                        }
+                      },
+                      "operationKey": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      },
+                      "ref": {
+                        "rule": {
+                          "kind": "one-of",
+                          "rules": [
+                            {
+                              "kind": "text"
+                            },
+                            {
+                              "kind": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "refusal": {
+                        "rule": {
+                          "kind": "one-of",
+                          "rules": [
+                            {
+                              "kind": "text"
+                            },
+                            {
+                              "kind": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "result": {
+                        "rule": {
+                          "fields": {
+                            "ref": {
+                              "rule": {
+                                "kind": "text"
+                              }
+                            },
+                            "scheduledAt": {
+                              "rule": {
+                                "kind": "one-of",
+                                "rules": [
+                                  {
+                                    "kind": "instant"
+                                  },
+                                  {
+                                    "kind": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "seriesId": {
+                              "rule": {
+                                "kind": "one-of",
+                                "rules": [
+                                  {
+                                    "kind": "text"
+                                  },
+                                  {
+                                    "kind": "null"
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "kind": "object"
+                        }
+                      },
+                      "state": {
+                        "rule": {
+                          "kind": "literal",
+                          "values": [
+                            "pending",
+                            "unknown",
+                            "handed",
+                            "refused"
+                          ]
+                        }
+                      },
+                      "target": {
+                        "rule": {
+                          "kind": "one-of",
+                          "rules": [
+                            {
+                              "kind": "text"
+                            },
+                            {
+                              "kind": "null"
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    "kind": "object"
+                  },
+                  "kind": "array"
+                },
+                "since": 6
+              },
               "endedAt": {
                 "rule": {
                   "kind": "one-of",
@@ -3747,6 +3988,126 @@
                   ]
                 }
               },
+              "deliveries": {
+                "optional": true,
+                "rule": {
+                  "item": {
+                    "fields": {
+                      "at": {
+                        "rule": {
+                          "kind": "instant"
+                        }
+                      },
+                      "item": {
+                        "rule": {
+                          "kind": "literal",
+                          "values": [
+                            "publication",
+                            "return",
+                            "archive"
+                          ]
+                        }
+                      },
+                      "operationKey": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      },
+                      "ref": {
+                        "rule": {
+                          "kind": "one-of",
+                          "rules": [
+                            {
+                              "kind": "text"
+                            },
+                            {
+                              "kind": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "refusal": {
+                        "rule": {
+                          "kind": "one-of",
+                          "rules": [
+                            {
+                              "kind": "text"
+                            },
+                            {
+                              "kind": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "result": {
+                        "rule": {
+                          "fields": {
+                            "ref": {
+                              "rule": {
+                                "kind": "text"
+                              }
+                            },
+                            "scheduledAt": {
+                              "rule": {
+                                "kind": "one-of",
+                                "rules": [
+                                  {
+                                    "kind": "instant"
+                                  },
+                                  {
+                                    "kind": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "seriesId": {
+                              "rule": {
+                                "kind": "one-of",
+                                "rules": [
+                                  {
+                                    "kind": "text"
+                                  },
+                                  {
+                                    "kind": "null"
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "kind": "object"
+                        }
+                      },
+                      "state": {
+                        "rule": {
+                          "kind": "literal",
+                          "values": [
+                            "pending",
+                            "unknown",
+                            "handed",
+                            "refused"
+                          ]
+                        }
+                      },
+                      "target": {
+                        "rule": {
+                          "kind": "one-of",
+                          "rules": [
+                            {
+                              "kind": "text"
+                            },
+                            {
+                              "kind": "null"
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    "kind": "object"
+                  },
+                  "kind": "array"
+                },
+                "since": 6
+              },
               "endedAt": {
                 "rule": {
                   "kind": "one-of",
@@ -4322,6 +4683,126 @@
                     }
                   ]
                 }
+              },
+              "deliveries": {
+                "optional": true,
+                "rule": {
+                  "item": {
+                    "fields": {
+                      "at": {
+                        "rule": {
+                          "kind": "instant"
+                        }
+                      },
+                      "item": {
+                        "rule": {
+                          "kind": "literal",
+                          "values": [
+                            "publication",
+                            "return",
+                            "archive"
+                          ]
+                        }
+                      },
+                      "operationKey": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      },
+                      "ref": {
+                        "rule": {
+                          "kind": "one-of",
+                          "rules": [
+                            {
+                              "kind": "text"
+                            },
+                            {
+                              "kind": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "refusal": {
+                        "rule": {
+                          "kind": "one-of",
+                          "rules": [
+                            {
+                              "kind": "text"
+                            },
+                            {
+                              "kind": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "result": {
+                        "rule": {
+                          "fields": {
+                            "ref": {
+                              "rule": {
+                                "kind": "text"
+                              }
+                            },
+                            "scheduledAt": {
+                              "rule": {
+                                "kind": "one-of",
+                                "rules": [
+                                  {
+                                    "kind": "instant"
+                                  },
+                                  {
+                                    "kind": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "seriesId": {
+                              "rule": {
+                                "kind": "one-of",
+                                "rules": [
+                                  {
+                                    "kind": "text"
+                                  },
+                                  {
+                                    "kind": "null"
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "kind": "object"
+                        }
+                      },
+                      "state": {
+                        "rule": {
+                          "kind": "literal",
+                          "values": [
+                            "pending",
+                            "unknown",
+                            "handed",
+                            "refused"
+                          ]
+                        }
+                      },
+                      "target": {
+                        "rule": {
+                          "kind": "one-of",
+                          "rules": [
+                            {
+                              "kind": "text"
+                            },
+                            {
+                              "kind": "null"
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    "kind": "object"
+                  },
+                  "kind": "array"
+                },
+                "since": 6
               },
               "endedAt": {
                 "rule": {
@@ -5124,6 +5605,126 @@
                           ]
                         }
                       },
+                      "deliveries": {
+                        "optional": true,
+                        "rule": {
+                          "item": {
+                            "fields": {
+                              "at": {
+                                "rule": {
+                                  "kind": "instant"
+                                }
+                              },
+                              "item": {
+                                "rule": {
+                                  "kind": "literal",
+                                  "values": [
+                                    "publication",
+                                    "return",
+                                    "archive"
+                                  ]
+                                }
+                              },
+                              "operationKey": {
+                                "rule": {
+                                  "kind": "text"
+                                }
+                              },
+                              "ref": {
+                                "rule": {
+                                  "kind": "one-of",
+                                  "rules": [
+                                    {
+                                      "kind": "text"
+                                    },
+                                    {
+                                      "kind": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "refusal": {
+                                "rule": {
+                                  "kind": "one-of",
+                                  "rules": [
+                                    {
+                                      "kind": "text"
+                                    },
+                                    {
+                                      "kind": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "result": {
+                                "rule": {
+                                  "fields": {
+                                    "ref": {
+                                      "rule": {
+                                        "kind": "text"
+                                      }
+                                    },
+                                    "scheduledAt": {
+                                      "rule": {
+                                        "kind": "one-of",
+                                        "rules": [
+                                          {
+                                            "kind": "instant"
+                                          },
+                                          {
+                                            "kind": "null"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    "seriesId": {
+                                      "rule": {
+                                        "kind": "one-of",
+                                        "rules": [
+                                          {
+                                            "kind": "text"
+                                          },
+                                          {
+                                            "kind": "null"
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  },
+                                  "kind": "object"
+                                }
+                              },
+                              "state": {
+                                "rule": {
+                                  "kind": "literal",
+                                  "values": [
+                                    "pending",
+                                    "unknown",
+                                    "handed",
+                                    "refused"
+                                  ]
+                                }
+                              },
+                              "target": {
+                                "rule": {
+                                  "kind": "one-of",
+                                  "rules": [
+                                    {
+                                      "kind": "text"
+                                    },
+                                    {
+                                      "kind": "null"
+                                    }
+                                  ]
+                                }
+                              }
+                            },
+                            "kind": "object"
+                          },
+                          "kind": "array"
+                        },
+                        "since": 6
+                      },
                       "endedAt": {
                         "rule": {
                           "kind": "one-of",
@@ -5605,6 +6206,126 @@
                     }
                   ]
                 }
+              },
+              "deliveries": {
+                "optional": true,
+                "rule": {
+                  "item": {
+                    "fields": {
+                      "at": {
+                        "rule": {
+                          "kind": "instant"
+                        }
+                      },
+                      "item": {
+                        "rule": {
+                          "kind": "literal",
+                          "values": [
+                            "publication",
+                            "return",
+                            "archive"
+                          ]
+                        }
+                      },
+                      "operationKey": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      },
+                      "ref": {
+                        "rule": {
+                          "kind": "one-of",
+                          "rules": [
+                            {
+                              "kind": "text"
+                            },
+                            {
+                              "kind": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "refusal": {
+                        "rule": {
+                          "kind": "one-of",
+                          "rules": [
+                            {
+                              "kind": "text"
+                            },
+                            {
+                              "kind": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "result": {
+                        "rule": {
+                          "fields": {
+                            "ref": {
+                              "rule": {
+                                "kind": "text"
+                              }
+                            },
+                            "scheduledAt": {
+                              "rule": {
+                                "kind": "one-of",
+                                "rules": [
+                                  {
+                                    "kind": "instant"
+                                  },
+                                  {
+                                    "kind": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "seriesId": {
+                              "rule": {
+                                "kind": "one-of",
+                                "rules": [
+                                  {
+                                    "kind": "text"
+                                  },
+                                  {
+                                    "kind": "null"
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "kind": "object"
+                        }
+                      },
+                      "state": {
+                        "rule": {
+                          "kind": "literal",
+                          "values": [
+                            "pending",
+                            "unknown",
+                            "handed",
+                            "refused"
+                          ]
+                        }
+                      },
+                      "target": {
+                        "rule": {
+                          "kind": "one-of",
+                          "rules": [
+                            {
+                              "kind": "text"
+                            },
+                            {
+                              "kind": "null"
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    "kind": "object"
+                  },
+                  "kind": "array"
+                },
+                "since": 6
               },
               "endedAt": {
                 "rule": {
