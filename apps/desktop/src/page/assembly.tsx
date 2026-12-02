@@ -234,7 +234,11 @@ export function pageAssembly({ store, looks, viewing }: PageOptions): Assembly {
         modelChoice: sessionModelChoiceKey,
       }),
       workspaceUiModule,
-      createDrbUiModule({ sessions: sessionPickerKey, objectPickers: notificationObjectPicker }),
+      createDrbUiModule({
+        sessions: sessionPickerKey,
+        objectPickers: notificationObjectPicker,
+        conversation: conversationTarget,
+      }),
       createUsageUiModule({
         sessionSide,
         sessionStatus,

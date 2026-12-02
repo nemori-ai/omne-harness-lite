@@ -21,6 +21,7 @@ import {
   IconButton,
   InlineNotice,
   MoreIcon,
+  OpenIcon,
   ReadingDocument,
   ReadingToolbar,
   Section,
@@ -36,10 +37,12 @@ import {
   actorText,
   availabilityText,
   entryText,
+  fateRun,
   memberById,
   type MemberNaming,
   type SessionNaming,
   refusedText,
+  remarkText,
   sessionLines,
   STANDING_WORD,
   unaskedText,
@@ -51,6 +54,7 @@ import { Drawn } from './drawn.tsx'
 import { HandToSession } from './hand-to-session.tsx'
 import { HandoffPanel } from './handoff-panel.tsx'
 import { MemberOperation } from './member-operation.tsx'
+import { NotePanel } from './note-panel.tsx'
 
 type Client = ClientOf<DrbProtocol>
 
@@ -63,6 +67,7 @@ export type DrbDetailProps = Readonly<{
   quiet: number
   newId: () => string
   sessions?: Reader<DrbSessionPicker>
+  onOpenSession?: (session: string, run?: string) => void
   onBack: () => void
   /** The DRB was deleted: the reading pane closes and the list is read again. */
   onGone: () => void
@@ -79,6 +84,7 @@ export function DrbDetail(props: DrbDetailProps): JSX.Element {
   )
   const [closing, setClosing] = useState<Closing | null>(null)
   const [handing, setHanding] = useState(false)
+  const [noting, setNoting] = useState(false)
   const shown = view.kind === 'read' ? view.value : null
   const say = useSessionNaming(props.sessions, tenant)
   const picker = useReader(props.sessions ?? NO_PICKER)
@@ -97,6 +103,7 @@ export function DrbDetail(props: DrbDetailProps): JSX.Element {
             view={shown}
             onClose={setClosing}
             onHand={picker === undefined ? undefined : () => setHanding(true)}
+            onNote={() => setNoting(true)}
             {...props}
           />
         )}
@@ -119,6 +126,19 @@ export function DrbDetail(props: DrbDetailProps): JSX.Element {
             else props.onChanged()
           }}
           onCancel={() => setClosing(null)}
+        />
+      )}
+      {!noting || shown === null ? null : (
+        <NotePanel
+          client={client}
+          tenant={tenant}
+          view={shown}
+          newId={props.newId}
+          onDone={() => {
+            setNoting(false)
+            props.onChanged()
+          }}
+          onCancel={() => setNoting(false)}
         />
       )}
       {!handing || picker === undefined ? null : (
@@ -144,6 +164,7 @@ function Actions({
   view,
   onClose,
   onHand,
+  onNote,
   client,
   tenant,
   sessions,
@@ -153,6 +174,7 @@ function Actions({
     view: DrbViewBody
     onClose: (closing: Closing) => void
     onHand: (() => void) | undefined
+    onNote: () => void
   }>) {
   const released = view.standing === 'released'
   return (
@@ -176,6 +198,7 @@ function Actions({
           {released || onHand === undefined ? null : (
             <DropdownMenuItem onSelect={onHand}>请求接手…</DropdownMenuItem>
           )}
+          {released ? null : <DropdownMenuItem onSelect={onNote}>留下反馈…</DropdownMenuItem>}
           {released ? (
             <DropdownMenuItem onSelect={() => onClose('delete')}>删除…</DropdownMenuItem>
           ) : (
@@ -240,7 +263,7 @@ function Reading({
       <PortList id="drb-subscribers" title="谁订了" read={view.subscribers}>
         {value => sessionLines(value, say)}
       </PortList>
-      <Record view={view} say={say} member={member} />
+      <Record view={view} say={say} member={member} onOpenSession={props.onOpenSession} />
     </>
   )
 }
@@ -277,22 +300,46 @@ function PortList<T>({
   )
 }
 
-function Record({
-  view,
-  say,
-  member,
-}: Readonly<{ view: DrbViewBody; say: SessionNaming; member: MemberNaming }>) {
-  const lines = view.recent.flatMap(entry => {
+type RecordProps = Readonly<{
+  view: DrbViewBody
+  say: SessionNaming
+  member: MemberNaming
+  onOpenSession: DrbDetailProps['onOpenSession']
+}>
+
+function Record({ view, say, member, onOpenSession }: RecordProps) {
+  const recent = new Set(view.recent.map(entry => entry.seq))
+  const older = (view.handoffs ?? []).filter(entry => !recent.has(entry.seq))
+  const entries = [...older, ...view.recent].flatMap(entry => {
     const text = entryText(entry, say, member)
-    return text === null ? [] : [{ entry, text }]
+    const { what, fate } = entry
+    const run = fateRun(fate)
+    const opens = what.kind === 'handoff' && run !== undefined ? { session: what.to, run } : null
+    return text === null ? [] : [{ seq: entry.seq, at: entry.at, text, opens }]
   })
+  const remarks = (view.notes ?? []).map(remark => ({
+    seq: remark.seq,
+    at: remark.at,
+    text: remarkText(remark, say, member),
+    opens: null,
+  }))
+  const lines = [...entries, ...remarks].sort((a, b) => a.seq - b.seq)
   if (lines.length === 0) return null
   return (
     <Section id="drb-record" title="经手记录" {...drbRecord.props}>
       <ul>
-        {lines.map(({ entry, text }) => (
-          <li key={entry.seq}>
-            {text} · <Ago at={encodeInstant(entry.at)} />
+        {lines.map(({ seq, at, text, opens }) => (
+          <li key={seq}>
+            {text} · <Ago at={encodeInstant(at)} />
+            {opens === null || onOpenSession === undefined ? null : (
+              <IconButton
+                label="打开这次处理"
+                size="icon-compact"
+                onClick={() => onOpenSession(opens.session, opens.run)}
+              >
+                <OpenIcon aria-hidden="true" />
+              </IconButton>
+            )}
           </li>
         ))}
       </ul>
