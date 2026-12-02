@@ -922,7 +922,7 @@
 > **EN**: An identifiable schedule containing its own routine description together with one-off or recurring timing rules, temporal bounds, and catch-up and overlap declarations. Actual work instances are represented by scheduled jobs.
 
 - **形态**：对象
-- **出处**：[日程与作业：安排与单次工作](../../product/schedules-and-jobs/design.md#schedule-job-model)（rev 8）
+- **出处**：[日程与作业：安排与单次工作](../../product/schedules-and-jobs/design.md#schedule-job-model)（rev 9）
 - **别混**：Routine 是它所包含的工作描述；Scheduled Job 是据它开展的某一次工作，不是日程自身。
 
 ### UL-system-schedule · 系统日程 · System Schedule
@@ -932,7 +932,7 @@
 > **EN**: A schedule owned by the system itself for its own predefined mechanical operations. It belongs to no account, organization, or tenant, retains schedule identity and lifecycle semantics, and does not start an agent session for execution.
 
 - **形态**：变体（父：[日程](#ul-schedule--日程--schedule)）
-- **出处**：[日程与作业 J-SJ07](../../product/schedules-and-jobs/design.md#j-sj07-系统按部署条件做机械工作)（rev 8）
+- **出处**：[日程与作业 J-SJ07](../../product/schedules-and-jobs/design.md#j-sj07-系统按部署条件做机械工作)（rev 9）
 - **别混**：系统出厂提供 Routine，不使采用它的租户日程归系统；系统负责调度一份日程也不决定其所有者。
 
 ### UL-job · 作业 · Job
@@ -942,7 +942,7 @@
 > **EN**: One admitted unit of work with its own identity, frozen requirements, creation provenance, and outcomes. A human or agent can request it directly. A scheduler can request it for a schedule occurrence. It performs execution, notification, or both. Execution uses a program or an agent in a new or existing session.
 
 - **形态**：对象
-- **出处**：[日程与作业：安排与单次工作](../../product/schedules-and-jobs/design.md#schedule-job-model)（rev 8）
+- **出处**：[日程与作业：安排与单次工作](../../product/schedules-and-jobs/design.md#schedule-job-model)（rev 9）
 - **别混**：来源会话、执行会话与结果回传目标分别表达。Job 不等于 Session 或 Run，也不要求必须有 Schedule。
 
 ### UL-scheduled-job · 定时作业 · Scheduled Job
@@ -952,7 +952,7 @@
 > **EN**: A job admitted for a valid schedule occurrence. It retains the schedule, occurrence, and schedule author, using the identity and lifecycle of a job.
 
 - **形态**：变体（父：[作业](#ul-job--作业--job)）
-- **出处**：[日程与作业：安排与单次工作](../../product/schedules-and-jobs/design.md#schedule-job-model)（rev 8）
+- **出处**：[日程与作业：安排与单次工作](../../product/schedules-and-jobs/design.md#schedule-job-model)（rev 9）
 - **别混**：调度器是这次 Job 的触发者，不替代安排作者，也不改变工作所有者。
 
 ### UL-scheduled-execution · 定时执行 · Scheduled Execution
@@ -962,7 +962,7 @@
 > **EN**: The process of executing an accepted scheduled job according to its frozen intent, by invoking a registered program or delivering instructions to a new or specified existing agent session.
 
 - **形态**：过程
-- **出处**：[日程与作业：执行意图](../../product/schedules-and-jobs/design.md#execution-modes)（rev 8）
+- **出处**：[日程与作业：执行意图](../../product/schedules-and-jobs/design.md#execution-modes)（rev 9）
 - **别混**：谁创建安排不决定执行路径。输入已受理或会话空闲都不等于本次目标已完成。
 
 ### UL-scheduled-notification · 定时通知 · Scheduled Notification
@@ -972,7 +972,7 @@
 > **EN**: The process of notifying a target tenant as part of scheduled work, either in a notification-only job or combined with execution in the same job. The notification action does not create an additional agent work session.
 
 - **形态**：过程
-- **出处**：[日程与作业：提醒与事件通知](../../product/schedules-and-jobs/design.md#reminder)（rev 8）
+- **出处**：[日程与作业：提醒与事件通知](../../product/schedules-and-jobs/design.md#reminder)（rev 9）
 - **别混**：执行并通知同时承担两部分工作，不等于纯通知，也不拆成两个到期 Job；通知时机与送达判据由产品规则定义。
 
 ### UL-schedule-date-policy · 日程日期处理策略 · Schedule Date Policy
@@ -982,7 +982,7 @@
 > **EN**: A property of a schedule specifying whether a base candidate on a non-working date is retained, skipped, or moved to the preceding or following working date. It is distinct from recurrence rules, explicit excluded dates, and catch-up policy.
 
 - **形态**：属性
-- **出处**：[日程与作业：时间与日期规则](../../product/schedules-and-jobs/design.md#time-rules)（rev 8）
+- **出处**：[日程与作业：时间与日期规则](../../product/schedules-and-jobs/design.md#time-rules)（rev 9）
 - **别混**：它改变未接受候选的日期，不移动已有 Job，也不把未来候选提前接受为工作。
 
 ### UL-schedule-catch-up-policy · 日程补跑策略 · Schedule Catch-up Policy
@@ -992,7 +992,7 @@
 > **EN**: A schedule property specifying whether missed occurrences that have not produced jobs may be caught up and, when enabled, the maximum number of most recent missed occurrences selected relative to the recovery processing time. It does not rerun existing jobs.
 
 - **形态**：属性
-- **出处**：[日程与作业：恢复与补跑](../../product/schedules-and-jobs/design.md#recovery)（rev 8）
+- **出处**：[日程与作业：恢复与补跑](../../product/schedules-and-jobs/design.md#recovery)（rev 9）
 - **别混**：补跑上限不是时间长度，也不是一次分页大小；已经创建但等待执行的 Job 不是漏过时刻。
 
 ### UL-schedule-overlap-policy · 日程重叠策略 · Schedule Overlap Policy
@@ -1002,7 +1002,7 @@
 > **EN**: A schedule property choosing how new due work interacts with earlier unfinished actions of the same schedule: skip the new occurrence, stop prior work before starting it, run independently in parallel, or wait and execute in order. Job identities and result ownership remain separate.
 
 - **形态**：属性
-- **出处**：[日程与作业 J-SJ05](../../product/schedules-and-jobs/design.md#j-sj05-遇到前序尚未结束的动作)（rev 8）
+- **出处**：[日程与作业 J-SJ05](../../product/schedules-and-jobs/design.md#j-sj05-遇到前序尚未结束的动作)（rev 9）
 - **别混**：并行不合并会话或结果；停止是新增控制事实，不回写先前 Job 的工作要求或撤销已发生外部效果。
 
 ### UL-job-notification-policy · 作业通知策略 · Job Notification Policy
@@ -1012,7 +1012,7 @@
 > **EN**: A retired term. It used to mean the property of the work intent that declared which execution events of an execute-and-notify job notify the target tenant, and what each notification contains. From schedules revision 8 there is no such property: every actual event of a job is handed to the notification domain, and notification subscriptions and attention strategies decide who is reminded and how urgently. The content of a notify-only job is still part of the work intent.
 
 - **形态**：属性
-- **出处**：[日程与作业：提醒与事件通知](../../product/schedules-and-jobs/design.md#reminder)（rev 8）
+- **出处**：[日程与作业：提醒与事件通知](../../product/schedules-and-jobs/design.md#reminder)（rev 9）
 - **别混**：纯通知在到期时发送已定义内容；通知事件、发送尝试、送达与已读是不同事实。此属性不另立可管理对象。
 
 
@@ -1023,7 +1023,7 @@
 > **EN**: An identifiable adoption of a system schedule definition by one owner, retaining the selected version, parameters, management state, and acceptance history. Cancellation prevents new admissions while existing jobs retain their responsibilities.
 
 - **形态**：对象
-- **出处**：[日程与作业：系统功能订阅](../../product/schedules-and-jobs/design.md#subscriptions)（rev 8）
+- **出处**：[日程与作业：系统功能订阅](../../product/schedules-and-jobs/design.md#subscriptions)（rev 9）
 - **别混**：它不是连接件的事件订阅，也不复制或修改系统功能定义。不同订阅者的同刻工作分别去重。
 
 ## 工程遥测的输出怎么换
@@ -1057,7 +1057,7 @@
 > **EN**: Ending the open life of a DRB. After it takes effect, nobody can run an operation through the DRB, and nothing more arrives through it: no changes, no progress, no results. Each recipient (a session or a person) subscribed at that moment gets one release notice, and then all those subscriptions end. The DRB stays as released: its description, configuration and record can still be read and used for derivation, but it never becomes open again. Release deletes nothing, does not change the life of any member, and does not undo external effects that already happened. When an agent starts it, a person must first confirm this one action and its impact; if the impact changes after the confirmation, the release does not take effect.
 
 - **形态**：过程
-- **出处**：[DRB：收场](../../product/drb/design.md#收场不用睡眠释放参考新建与删除)（rev 2）
+- **出处**：[DRB：收场](../../product/drb/design.md#收场不用睡眠释放参考新建与删除)（rev 3）
 - **别混 ①**：不是[放行](interaction-and-dispatch.md#ul-release-detail--放行详情--release-detail)，也不是[交付责任解除](#ul-delivery-release--交付责任解除--delivery-release)。英文都带 release，含义各不相同。
 - **别混 ②**：不是不用，也不是睡眠或删除。一个会话不用它只结束这个会话的订阅；睡眠保留在用；删除去掉它自己的说明、配置与记录，删除在用的一份时带上释放的后果。
 

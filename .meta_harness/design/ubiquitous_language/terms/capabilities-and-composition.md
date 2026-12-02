@@ -1449,7 +1449,7 @@
 > **EN**: A pluggable capability for creating and managing work arranged over time, scheduling due work, and triggering execution or notification actions, supporting the system’s own mechanical work as well as short-, medium-, and long-term undertakings for harness agents and users.
 
 - **形态**：总称
-- **出处**：[日程与作业：产品需求](../../product/schedules-and-jobs/design.md#产品需求描述)（rev 8）
+- **出处**：[日程与作业：产品需求](../../product/schedules-and-jobs/design.md#产品需求描述)（rev 9）
 - **别混**：能力本身不同于一份 Schedule。
 
 ### UL-routine · 工作例程 · Routine
@@ -1459,7 +1459,7 @@
 > **EN**: The work-description data held within a schedule, specifying the mechanical action or agent objective and applicable notification content and target tenant for its jobs. It excludes timing rules and per-job progress or results, and has no independent identity or lifecycle. Factory-provided forms are preset descriptions used to populate this data.
 
 - **形态**：属性
-- **出处**：[日程与作业：产品需求](../../product/schedules-and-jobs/design.md#产品需求描述)（rev 8）
+- **出处**：[日程与作业：产品需求](../../product/schedules-and-jobs/design.md#产品需求描述)（rev 9）
 - **别混**：各次 Job 共用工作定义，不共享执行状态；不同 Schedule 不共同引用一个可变 Routine 对象。
 
 ### UL-calendar-service · 日历服务 · Calendar Service
@@ -1490,7 +1490,7 @@
 > **EN**: A versioned definition of a recurring product feature, specifying its work template, timing, controllability, parameter defaults, and applicability. Schedule subscriptions adopt the definition and produce work independently.
 
 - **形态**：对象
-- **出处**：[日程与作业：系统功能订阅](../../product/schedules-and-jobs/design.md#subscriptions)（rev 8）
+- **出处**：[日程与作业：系统功能订阅](../../product/schedules-and-jobs/design.md#subscriptions)（rev 9）
 - **别混**：它不是平台机械维护的系统日程，也不是某份 Schedule 内无独立身份的 Routine 属性。
 
 ### UL-drb · DRB · DRB
@@ -1500,7 +1500,7 @@
 > **EN**: A set of resources that a user puts together for one piece of work, together with the purpose and scope of each, kept as one thing with its own identity. The full name is dynamic resource bundle. It belongs to one tenant. The system assigns its identity and never reuses it; its title is not its identity. A session can choose it as its selected resource, and several sessions can choose the same DRB at once. It exists when no session has chosen it. It owns only its description, its members, its life and its record. The content of a member, what can be done with it and what can be observed about it stay with the original owner of that resource. Its life is open, released or deleted; an open DRB is awake or asleep. A released or deleted DRB never becomes open again.
 
 - **形态**：对象
-- **出处**：[DRB：产品需求描述](../../product/drb/design.md#产品需求描述)（rev 2）
+- **出处**：[DRB：产品需求描述](../../product/drb/design.md#产品需求描述)（rev 3）
 - **别混 ①**：不是[工作区](scope-and-resolution.md#ul-workspace--工作区--workspace)。工作区是一处登记了治理的物理资源；DRB 不保存内容，一个工作区可以是它的一样成员，两份 DRB 也可以都放同一个工作区。
 - **别混 ②**：不是[资产组合](#ul-asset-composition--资产组合--asset-composition)。资产组合是资产之间、资产与 agent 之间的关系；DRB 是用户为一件事持有的东西，一份资产可以是它的一样成员。
 - **注意**：一份 DRB 可以把别的 DRB 放进来当成员，成员关系不成环。释放、删除或让一份睡眠，不改变它的成员（包括里层的 DRB）的生命周期。
@@ -1513,7 +1513,7 @@
 > **EN**: One resource in a DRB: which resource it points to (its resource kind, the identity that kind gives it, and the scope that kind reads), together with its role in this piece of work (a name and a one-line purpose). Its identity is the DRB plus a member id. The member id is stable within the DRB; a resource that is removed and then added again is a new member. Members are ordered. Making something a member neither transfers its ownership nor copies it.
 
 - **形态**：对象
-- **出处**：[DRB：DRB、成员与资源种类](../../product/drb/design.md#drb成员与资源种类)（rev 2）
+- **出处**：[DRB：DRB、成员与资源种类](../../product/drb/design.md#drb成员与资源种类)（rev 3）
 - **别混**：不是那样资源本身。同一个目录可以是两份 DRB 的成员，用途与范围各不相同；从一份 DRB 里移走它，目录照旧在。
 
 
@@ -1524,7 +1524,7 @@
 > **EN**: A class of resources that can be a member of a DRB. A domain that owns such resources gets this kind by contributing one item to the DRB extension point `drb.resources`. Its identity is its key on that point, and it appears and disappears with the contribution that carries it. The item answers: how to recognise a resource of this class, whether it can be used now, which operations it offers in this piece of work, whether its changes can be subscribed to, what it brings to a session that chose the DRB (working-directory roots and candidates for the selected resource layer), and what to wind up when the DRB sleeps, wakes, is released or is deleted. What it cannot do, it says it does not support. The DRB domain knows no concrete resource kind.
 
 - **形态**：对象
-- **出处**：[DRB：DRB、成员与资源种类](../../product/drb/design.md#drb成员与资源种类)（rev 2）
+- **出处**：[DRB：DRB、成员与资源种类](../../product/drb/design.md#drb成员与资源种类)（rev 3）
 - **别混**：不是[受管资源](grounding-and-isolation.md#ul-managed-resource--受管资源--managed-resource)。受管资源是可能跨进程存活、要进账本的进程、终端与文件批次。
 - **注意**：工作区、资产、画布的一叠与 DRB 自己各是一种。一份 Plugin 也可以带来一种。
 
@@ -1536,7 +1536,7 @@
 > **EN**: Creating a new DRB with an existing DRB as the reference. The new DRB has a new identity and records which DRB and which revision it was derived from. A person or an agent decides, member by member, whether to keep, refer to or newly create it. The reference DRB may be open or released. The new DRB does not inherit the in-flight calls, subscriptions, confirmations or using sessions of the reference DRB.
 
 - **形态**：过程
-- **出处**：[DRB：收场](../../product/drb/design.md#收场不用睡眠释放参考新建与删除)（rev 2）
+- **出处**：[DRB：收场](../../product/drb/design.md#收场不用睡眠释放参考新建与删除)（rev 3）
 - **别混**：不是选用。选用已有的一份保留原身份；参考新建得到另一份。
 
 
