@@ -140,7 +140,7 @@ await journey(
       operation: `${drafts?.member?.id}.read`,
       input: { path: '海报.md' },
     })
-    const version = JSON.stringify(opened ?? '').match(/"version\\?":\\?"([^"\\]+)/u)?.[1]
+    const version = JSON.stringify(opened ?? '').match(/version(?:\\?":\\?"|=\\+")([^"\\]+)/u)?.[1]
     const edited = await drbs('do', {
       drb,
       request: 'j23-person-edit',
@@ -151,7 +151,11 @@ await journey(
         text: '# 春季活动海报\n\n活动日期：5 月 12 日。\n',
       },
     })
-    d.step(`人经资料改了草稿：${short(edited?.outcome)}`)
+    check(
+      '人经资料改了草稿：文件里的日期变了',
+      edited?.outcome === 'succeeded' && /12 日/u.test(d.read('workspace/草稿箱/海报.md')),
+      short([version, edited?.outcome, edited?.body?.reason]),
+    )
     await sleep(8000)
     const a1 = await inbox('a')
     const b1 = await inbox('b')
@@ -162,7 +166,7 @@ await journey(
     )
     check(
       '订整份的会话收到回信，也收到有人经资料改了草稿',
-      b1.includes('回信甲') && /做了/u.test(b1),
+      b1.includes('回信甲') && /做了 replace/u.test(b1),
       short(b1.slice(0, 300)),
     )
 

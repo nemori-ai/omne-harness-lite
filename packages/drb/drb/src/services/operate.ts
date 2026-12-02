@@ -29,6 +29,8 @@ function split(operation: string): Readonly<{ members: readonly string[]; name: 
   return members.some(each => each === '') ? null : { members, name: operation.slice(dot + 1) }
 }
 
+const NOT_BOUND =
+  'give what this operation takes, as show lists its parameters, and stay within what this member covers'
 const unknownMember = (reason: string) => refused(refusal('unknown-member', reason, UNNAMED.next))
 const REQUEST_REQUIRED = refusal(
   'request-required',
@@ -68,8 +70,7 @@ async function aim(live: Live, input: DoInput): Promise<Aimed | Outcome<never>> 
   }
   if (spec.effect === 'external' && input.request === null) return refused(REQUEST_REQUIRED)
   const bound = spec.bind(input.input, leaf.member.ref.scope)
-  if (!bound.ok)
-    return refused(refusal('out-of-scope', bound.reason, 'stay within what this member covers'))
+  if (!bound.ok) return refused(refusal('out-of-scope', bound.reason, NOT_BOUND))
   return { kind: 'aimed', path, name: named.name, target: spec.target, arguments: bound.arguments }
 }
 

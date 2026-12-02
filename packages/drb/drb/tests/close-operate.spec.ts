@@ -565,7 +565,7 @@ describe('doing through a DRB: the answers', () => {
       refusal: {
         code: 'out-of-scope',
         reason: 'outside',
-        next: 'stay within what this member covers',
+        next: 'give what this operation takes, as show lists its parameters, and stay within what this member covers',
       },
     })
     expect(await w.run('drafts.send')).toEqual({
