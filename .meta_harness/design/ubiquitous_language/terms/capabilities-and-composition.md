@@ -339,7 +339,7 @@
 > selects it, each agent execution that starts afterwards pins the version current at its start.
 
 - **形态**：变体（父：[资产](#ul-asset--资产--asset)）
-- **出处**：[产品页 可替换的环](../../product/agent-progression/design.md#可替换的环)（rev 9）；负责人 2026-11-26、2026-11-28、2026-12-02
+- **出处**：[产品页 可替换的环](../../product/agent-progression/design.md#可替换的环)（rev 10）；负责人 2026-11-26、2026-11-28、2026-12-02
 - **⚠️ 别混 ①**：**它不是 [Agent 定义](#ul-agent-definition--agent-定义--agent-definition)**——
   Agent 定义说这个 agent 是谁、能用什么；环定义说一次执行怎样往前推。同一个 Agent 定义可以跑在不同的环上，
   同一个环可以被几份 Agent 定义用；Agent 定义写缺省的环与许用的范围
@@ -588,7 +588,7 @@
 > Skins are a category of their own among the assets. They are not listed with the plugins.
 
 - **形态**：变体（父：[插件](#ul-plugin--插件--plugin)）
-- **出处**：[桌面应用：皮肤](../../product/desktop-application/design.md#皮肤)（rev 18）
+- **出处**：[桌面应用：皮肤](../../product/desktop-application/design.md#皮肤)（rev 19）
 - **别混 ①**：不是主题。主题是浅色、深色、跟随系统三选一，由应用自带；皮肤是持有的资产，一套皮肤自己要顾到浅色与深色
 - **别混 ②**：启用不等于在用。启用是这一套装着、可以用；界面此刻用哪一套是人在这台设备上的[观感偏好](interaction-and-dispatch.md#ul-look-and-feel-preference--观感偏好--look-and-feel-preference)
 - **别混 ③**：一份只改几处样子的普通 plugin 不是皮肤：它没有在清单里写明，不进皮肤这一类，也不受「至多用一套」的约束
@@ -766,7 +766,7 @@
 > no asset summary and the interface shows only the name of the asset.
 
 - **形态**：属性
-- **出处**：[桌面应用「资产」](../../product/desktop-application/design.md#资产)（rev 18）
+- **出处**：[桌面应用「资产」](../../product/desktop-application/design.md#资产)（rev 19）
 - **别混**：不是类别的显示声明：那是一类资产的名字与说明，这一条说的是一份资产的一个版本。不是[包的清单](#ul-package-manifest--包的清单--package-manifest)：清单列文件，简介是给人看的摘要
 
 
@@ -785,7 +785,7 @@
 > gives no portrait, no asset of that category has one.
 
 - **形态**：视图
-- **出处**：[桌面应用「资产」](../../product/desktop-application/design.md#资产)（rev 18）
+- **出处**：[桌面应用「资产」](../../product/desktop-application/design.md#资产)（rev 19）
 - **别混**：不是[资产简介](#ul-asset-summary--资产简介--asset-summary)：简介在发布时随一个版本定下，全貌按租户此刻的事实现算，会随别的资产与定义变。不是资产的内容：全貌是这一类对内容的说明，不是内容本身
 
 ### UL-context-footprint · 上下文足迹 · Context Footprint
@@ -800,7 +800,7 @@
 > moment in the next round under the current definitions.
 
 - **形态**：视图（[资产全貌](#ul-asset-portrait--资产全貌--asset-portrait)的一部分）
-- **出处**：[桌面应用「资产」](../../product/desktop-application/design.md#资产)（rev 18）
+- **出处**：[桌面应用「资产」](../../product/desktop-application/design.md#资产)（rev 19）
 - **别混**：不是[系统提示词](record-and-context.md#ul-system-prompt--系统提示词--system-prompt)或一次请求的输入：那是许多资产与事实合起来的一次请求，足迹只看一份资产带来的那几段。不是已有会话里定下的那一份：已有会话留着它采用时的版本，足迹说的是下一轮
 ### UL-asset-upload · 资产上传 · Asset Upload
 
@@ -818,7 +818,7 @@
 > sending the files again; no published fact is lost.
 
 - **形态**：对象
-- **出处**：[桌面应用「资产」](../../product/desktop-application/design.md#资产)（rev 18） · [资产包组规格「资产上传」](../../../../packages/assets/SPEC.md#资产上传)
+- **出处**：[桌面应用「资产」](../../product/desktop-application/design.md#资产)（rev 19） · [资产包组规格「资产上传」](../../../../packages/assets/SPEC.md#资产上传)
 - **别混**：不是[资产版本](#ul-asset-version--资产版本--asset-version)，也不是草稿：它没有版本线，不能被持有或选用。不是发布流程内部的暂存：那是发布自己换入之前的落脚处
 
 ### UL-skill-package · Skill 包 · Skill Package

@@ -2,7 +2,7 @@
 id: PD-desktop-application
 title: 桌面应用
 status: draft
-revision: 18
+revision: 19
 relations:
   supersedes: []
   depends-on: []
