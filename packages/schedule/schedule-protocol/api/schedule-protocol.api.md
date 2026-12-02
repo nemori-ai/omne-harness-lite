@@ -578,6 +578,20 @@ export declare const scheduleProtocol: {
                 readonly succeeded: import("@omne-harness/public-contract").Codec<{
                     readonly acceptedAt: import("@omne-harness/utc-instant").Instant;
                     readonly calendar: string | null;
+                    readonly deliveries?: readonly {
+                        readonly at: import("@omne-harness/utc-instant").Instant;
+                        readonly item: "archive" | "publication" | "return";
+                        readonly operationKey: string;
+                        readonly ref: string | null;
+                        readonly refusal: string | null;
+                        readonly result: {
+                            readonly ref: string;
+                            readonly scheduledAt: import("@omne-harness/utc-instant").Instant | null;
+                            readonly seriesId: string | null;
+                        };
+                        readonly state: "handed" | "pending" | "refused" | "unknown";
+                        readonly target: string | null;
+                    }[];
                     readonly endedAt: import("@omne-harness/utc-instant").Instant | null;
                     readonly events: readonly {
                         readonly at: import("@omne-harness/utc-instant").Instant;
@@ -643,6 +657,20 @@ export declare const scheduleProtocol: {
                     readonly items: readonly {
                         readonly acceptedAt: import("@omne-harness/utc-instant").Instant;
                         readonly calendar: string | null;
+                        readonly deliveries?: readonly {
+                            readonly at: import("@omne-harness/utc-instant").Instant;
+                            readonly item: "archive" | "publication" | "return";
+                            readonly operationKey: string;
+                            readonly ref: string | null;
+                            readonly refusal: string | null;
+                            readonly result: {
+                                readonly ref: string;
+                                readonly scheduledAt: import("@omne-harness/utc-instant").Instant | null;
+                                readonly seriesId: string | null;
+                            };
+                            readonly state: "handed" | "pending" | "refused" | "unknown";
+                            readonly target: string | null;
+                        }[];
                         readonly endedAt: import("@omne-harness/utc-instant").Instant | null;
                         readonly events: readonly {
                             readonly at: import("@omne-harness/utc-instant").Instant;
@@ -709,6 +737,20 @@ export declare const scheduleProtocol: {
                     readonly job: {
                         readonly acceptedAt: import("@omne-harness/utc-instant").Instant;
                         readonly calendar: string | null;
+                        readonly deliveries?: readonly {
+                            readonly at: import("@omne-harness/utc-instant").Instant;
+                            readonly item: "archive" | "publication" | "return";
+                            readonly operationKey: string;
+                            readonly ref: string | null;
+                            readonly refusal: string | null;
+                            readonly result: {
+                                readonly ref: string;
+                                readonly scheduledAt: import("@omne-harness/utc-instant").Instant | null;
+                                readonly seriesId: string | null;
+                            };
+                            readonly state: "handed" | "pending" | "refused" | "unknown";
+                            readonly target: string | null;
+                        }[];
                         readonly endedAt: import("@omne-harness/utc-instant").Instant | null;
                         readonly events: readonly {
                             readonly at: import("@omne-harness/utc-instant").Instant;
@@ -776,6 +818,20 @@ export declare const scheduleProtocol: {
                 readonly succeeded: import("@omne-harness/public-contract").Codec<{
                     readonly acceptedAt: import("@omne-harness/utc-instant").Instant;
                     readonly calendar: string | null;
+                    readonly deliveries?: readonly {
+                        readonly at: import("@omne-harness/utc-instant").Instant;
+                        readonly item: "archive" | "publication" | "return";
+                        readonly operationKey: string;
+                        readonly ref: string | null;
+                        readonly refusal: string | null;
+                        readonly result: {
+                            readonly ref: string;
+                            readonly scheduledAt: import("@omne-harness/utc-instant").Instant | null;
+                            readonly seriesId: string | null;
+                        };
+                        readonly state: "handed" | "pending" | "refused" | "unknown";
+                        readonly target: string | null;
+                    }[];
                     readonly endedAt: import("@omne-harness/utc-instant").Instant | null;
                     readonly events: readonly {
                         readonly at: import("@omne-harness/utc-instant").Instant;
@@ -842,6 +898,20 @@ export declare const scheduleProtocol: {
                 readonly succeeded: import("@omne-harness/public-contract").Codec<{
                     readonly acceptedAt: import("@omne-harness/utc-instant").Instant;
                     readonly calendar: string | null;
+                    readonly deliveries?: readonly {
+                        readonly at: import("@omne-harness/utc-instant").Instant;
+                        readonly item: "archive" | "publication" | "return";
+                        readonly operationKey: string;
+                        readonly ref: string | null;
+                        readonly refusal: string | null;
+                        readonly result: {
+                            readonly ref: string;
+                            readonly scheduledAt: import("@omne-harness/utc-instant").Instant | null;
+                            readonly seriesId: string | null;
+                        };
+                        readonly state: "handed" | "pending" | "refused" | "unknown";
+                        readonly target: string | null;
+                    }[];
                     readonly endedAt: import("@omne-harness/utc-instant").Instant | null;
                     readonly events: readonly {
                         readonly at: import("@omne-harness/utc-instant").Instant;
@@ -914,6 +984,20 @@ export declare const scheduleProtocol: {
                 readonly succeeded: import("@omne-harness/public-contract").Codec<{
                     readonly acceptedAt: import("@omne-harness/utc-instant").Instant;
                     readonly calendar: string | null;
+                    readonly deliveries?: readonly {
+                        readonly at: import("@omne-harness/utc-instant").Instant;
+                        readonly item: "archive" | "publication" | "return";
+                        readonly operationKey: string;
+                        readonly ref: string | null;
+                        readonly refusal: string | null;
+                        readonly result: {
+                            readonly ref: string;
+                            readonly scheduledAt: import("@omne-harness/utc-instant").Instant | null;
+                            readonly seriesId: string | null;
+                        };
+                        readonly state: "handed" | "pending" | "refused" | "unknown";
+                        readonly target: string | null;
+                    }[];
                     readonly endedAt: import("@omne-harness/utc-instant").Instant | null;
                     readonly events: readonly {
                         readonly at: import("@omne-harness/utc-instant").Instant;

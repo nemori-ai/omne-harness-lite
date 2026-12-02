@@ -69,10 +69,10 @@ const answers: Readonly<Record<string, unknown>> = {
   'manage-schedule': detail,
 }
 
-async function serve() {
+async function serve(own: Readonly<Record<string, unknown>> = answers) {
   const service = await startFakeService((seen: Seen) =>
-    Object.hasOwn(answers, seen.operation)
-      ? { outcome: 'succeeded', body: answers[seen.operation] }
+    Object.hasOwn(own, seen.operation)
+      ? { outcome: 'succeeded', body: own[seen.operation] }
       : defaultAnswer(seen),
   )
   services.push(service)
@@ -223,6 +223,36 @@ describe('omne schedule', () => {
     expect((await cli(['schedule', 'session-jobs', '--session', 's-9'])).code).toBe(0)
     expect(body(service, 'read-session-jobs')).toEqual({ tenant: tenantText, session: 's-9' })
     expect((await cli(['schedule', 'session-jobs'])).code).toBe(2)
+  })
+
+  it('prints the publication, return and archive of a Job each on its own, as the protocol reads them', async () => {
+    const result = { ref: 'j-1', seriesId: null, scheduledAt: null }
+    const deliveries = [
+      {
+        item: 'publication',
+        state: 'handed',
+        at: '2027-01-01T00:02:00.000Z',
+        operationKey: 'k-1',
+        target: null,
+        result,
+        ref: 'p-1',
+        refusal: null,
+      },
+      {
+        item: 'archive',
+        state: 'refused',
+        at: '2027-01-01T00:02:00.000Z',
+        operationKey: 'k-2',
+        target: 'drb-1:reports.save:a.md',
+        result,
+        ref: null,
+        refusal: 'the author is an agent',
+      },
+    ]
+    await serve({ 'read-job': { ...job, deliveries } })
+    const shown = await cli(['schedule', 'job', '--job', 'j-1'])
+    expect(shown.code, shown.stderr).toBe(0)
+    expect(JSON.parse(shown.stdout).body.deliveries).toEqual(deliveries)
   })
 
   it('cancels a Job with a fresh client id; recalls it only by the id it was sent with', async () => {
