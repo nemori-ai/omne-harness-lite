@@ -222,9 +222,10 @@ describe('system features on the release tree', () => {
               a: accepted(await slots(a, aTenant, aSchedule)),
               b: accepted(await slots(b, bTenant, bSchedule)),
             }),
-            got => got.a.length > 0 && got.b.length > 0,
+            // The simulated clock runs fast: under load one tenant may be a period ahead, so wait for a time both have.
+            got => got.a.some(mine => got.b.some(theirs => theirs.at === mine.at)),
           )
-          const first = both.a.at(-1)!.at
+          const first = both.a.find(mine => both.b.some(theirs => theirs.at === mine.at))!.at
           expect(both.b.map(each => each.at)).toContain(first)
           const notes = new Set(ran.map(each => each.note))
           expect([...notes].sort()).toEqual(['A', 'hello'])

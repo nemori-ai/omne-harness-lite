@@ -333,10 +333,12 @@ describe('S-DRB16 a schedule whose Jobs work in a DRB, on the release tree', () 
             () => jobsOf(tree, schedule),
             jobs => jobs.some(job => job['state'] === 'concluded'),
           )
-          expect(first.map(job => [job['state'], job['outcome'], job['reason']])).toEqual([
+          // Under load the fast simulated clock may have accepted the next Job already; the first that concluded is the one read.
+          const ended = first.filter(job => job['state'] === 'concluded')
+          expect(ended.map(job => [job['state'], job['outcome'], job['reason']])).toEqual([
             ['concluded', 'failed', 'judge-unavailable'],
           ])
-          const session = sessionOfJob(tree, String(first[0]?.['job']))
+          const session = sessionOfJob(tree, String(ended[0]?.['job']))
           const told = (await historyOf(tree, session))
             .filter(entry => entry.kind === 'message.system_reminder')
             .map(entry => JSON.stringify(entry.payload))
