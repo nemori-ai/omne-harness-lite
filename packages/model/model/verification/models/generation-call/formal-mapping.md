@@ -1,0 +1,113 @@
+# GenerationCall：一次生成调用的生命周期
+
+本目录的模型检查包组规格的五条承诺：「[不变式](../../../../SPEC.md#不变式)」的 MD-62 到 MD-66。规则在规格的「[生成调用](../../../../SPEC.md#生成调用)」。模型只证明列出的有限状态，不证明实现。
+
+## 1. 建模的对象
+
+一次生成调用，从受理到收场。模型里有三方：
+- Model：耐久事实，加一个会丢的活体。
+- 上游。
+- 媒体：存下并持有，不丢。
+
+接口的两种成帧都在模型里，初始状态二选一：
+- `job`：提交一次，拿到作业句柄，之后凭句柄续收。
+- `sync`：同一个应答里交出产出。
+
+上游能不能取消也是初始状态二选一。
+
+| 变量 | 归谁 | 含义 |
+| --- | --- | --- |
+| `send` | Model，耐久 | 发送状态：未发出、可能已发出 |
+| `job` | Model，耐久 | 发出记录里有没有作业句柄 |
+| `sealed` | Model，耐久 | 已写成结果块的产出 |
+| `cancel` | Model，耐久 | 控制意图：取消；`Models` 的等待失效时也取消 |
+| `outcome` | Model，耐久 | 结局：完成、被中断、失败；失败带成因 `upstream`、`output`、`deadline`、`runtime` |
+| `late` | Model，耐久 | 请求里的期限已过 |
+| `body`、`own`、`collecting`、`reply` | 活体 | 活体在不在；是不是它记下了发送；是不是正在收产出；提交应答在不在线上 |
+| `framing`、`cancellable`、`up`、`upDone`、`subs` | 上游 | 成帧；能不能取消；作业的状态；有没有完成过；收到过几次提交 |
+| `held` | 媒体 | 已存下并被持有的产出 |
+| `crashes` | 只为检查 | 活体丢过几次 |
+
+## 2. 规则
+
+1. 先耐久地记「可能已发出」（`RecordSend`），再由记下它的这个活体启动一次（`Start`）。围栏里读到控制就不启动，确认未发出，以被中断收场（`CancelAtFence`）。
+2. 作业型接口的提交应答带句柄到达，与这一批的其余事实同一次提交写下（`RecvSubmitted`）。
+3. 续收只读，凭句柄问上游（`Follow`）：
+   - 完成了就开始收产出。
+   - 失败了就以 `upstream` 失败。
+   - 被取消了就以被中断收场。
+   - 已过期就以 `output` 失败。
+   - 期限只在续收时判，过了就以 `deadline` 失败（`Deadline`）。
+4. 同步接口在应答里交出产出（`RecvSync`）。它也有期限（`SyncDeadline`），取消让传输停流（`SyncStop`）。
+5. 每份产出先存进媒体、被持有（`Store`），之后才写成块（`Seal`）。全部写成块才以完成收场（`SettleCompleted`）。地址过期就以 `output` 失败，已存的仍被持有（`OutputLost`）。
+6. 新的活体只按耐久事实接手（`Takeover`）：
+   - 没发出的照常推进。
+   - 有句柄的接着续收。
+   - 可能已发出而没有句柄的是发送未知，以 `runtime` 失败收场，不再提交。
+7. 取消随时可以到（`RequestCancel`）。上游能取消、而且有句柄时，上游可能停下（`UpCancelled`）；不能取消的照样跑完。
+
+公平性逐个动作给，只给这几样：
+- Model 自己的步骤；
+- 宿主的接手；
+- 媒体收下：前提是媒体终究可用；
+- 时间过去。
+
+上游完成不完成、失败、过期，取消来不来，活体丢不丢，都没有公平性。
+
+## 3. 性质
+
+| 性质 | 说的是什么 | 规格 |
+| --- | --- | --- |
+| `OneSubmission` | 上游收到的提交至多一次 | MD-62 |
+| `RuntimeLostOnlyWithoutJob` | 有句柄的调用不以 `runtime` 失败收场 | MD-63 |
+| `SealedAreHeld`、`CompletedHasStoredProducts`、`SealedStable` | 写成块的产出都已存下并被持有；完成的调用每份产出都已写成块；块与持有不会被抹掉 | MD-64 |
+| `CompletedOnlyIfUpstreamDone`、`InterruptedHonest` | 上游没说完成就不以完成收场；被中断只在没发出或上游确认停下时成立 | MD-65 |
+| `Settles` | 每次调用终究收场；上游永不答复、活体丢有限次时也成立 | MD-66 |
+| `TypeOK`、`JobOnlyForJobs`、`OutcomeStable` | 取值合法；句柄只在作业型接口上有；结局成立后不变 | — |
+
+## 4. 配置
+
+`check.py` 逐个跑并判结果，日志与摘要写到 `--out`，不写进本目录。正面的配置活体至多丢两次，其余至多一次；都是两份产出。
+
+| 配置 | 改坏了什么 | 应当的结果 |
+| --- | --- | --- |
+| `positive` | 没有 | 全过 |
+| `resubmit-on-takeover` | 接手时没有句柄就当它没发出，重新提交 | `OneSubmission` 红 |
+| `lost-with-job` | 有句柄也记 `runtime` | `RuntimeLostOnlyWithoutJob` 红 |
+| `seal-before-store` | 没存进媒体也写成块 | `SealedAreHeld` 红 |
+| `settle-early` | 有一份写成块就以完成收场 | `CompletedHasStoredProducts` 红 |
+| `interrupt-on-request` | 作业已提交，取消一请求就以被中断收场，不等上游 | `InterruptedHonest` 红 |
+| `no-deadline` | 没有期限 | `Settles` 红 |
+| 九份 `*-reachable` | 没有。各带一条「永远不会」 | 那一条红，说明对应的状态到得了 |
+
+`*-reachable` 盖住的状态：
+- 完成：作业型与同步接口各一次；活体丢过之后凭句柄完成；取消了而上游照样完成。
+- 作业提交之后被中断。
+- 三种失败：`output`、`deadline`、`runtime`。
+- 部分产出已存下之后失败。
+
+
+## 5. 模型到代码
+
+| 模型里的 | 代码里的 |
+| --- | --- |
+| 耐久的六个变量 | 调用聚合与它的发出记录，写入者是 `ModelCommands`；`job` 是 `DispatchRecord.job`，`sealed` 是结果块，`late` 是固定请求里的期限与时钟的比较 |
+| `RecordSend`、`CancelAtFence`、`Start` | 发送边界与围栏 |
+| `RecvSubmitted` | 传输事实 `submitted` 经 `preserve` 写下 |
+| `Follow`、`Deadline` | 驱动的续收阶段与发送边界的 `follow` |
+| `Store`、`Seal` | 驱动收到 `product` 先调 `ModelProductStore.store`，再交出 `block-seal` |
+| `SettleCompleted`、`OutputLost` | 收场；成因 `output-unavailable` |
+| `Takeover` | 驱动接手的规则 |
+| `UpCancelled`、`SyncStop` | 发送边界的 `cancelJob`；同步接口的停流 |
+| 上游的动作 | 四份生成引擎的事实流与假上游件 |
+
+映射函数：发出记录的 `send ∈ {started, unknown}` 映成 `maybe-sent`；`job ≠ 空` 映成 `TRUE`；结果块的引用集映成 `sealed`；媒体假件里持有方是这次调用的消费者引用的对象映成 `held`。
+
+## 6. 模型不覆盖的
+
+- 有上界：一次调用，两份产出，活体至多丢两次。
+- 存储提交结果不知道。沿用 [CallEnds](../call-ends/formal-mapping.md) 的认回。
+- 媒体拒收（超过上限、类型不收、额度满）。它和地址过期同一个去处（`output-unavailable`），由用例守。
+- 计划停止：续收中的活体放下等待就退，不写终局。这与「活体丢了」在模型里是同一个动作。
+- 结果交给消费者之后的事。交给谁、交几处，归 `model-tools` 的接收方，对照见 [`model-tools` 的规格](../../../../SPEC.md#models-工具)。
+- 费用与补查。沿用现有的账目规则。
