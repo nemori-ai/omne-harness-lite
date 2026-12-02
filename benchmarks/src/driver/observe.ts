@@ -7,6 +7,41 @@ import { sessionProtocol } from '@omne-harness/session-protocol'
 
 type Login = Readonly<{ tenantId: string; loginProof: string }>
 
+export type Observing = Readonly<{ stop: () => Promise<number> }>
+
+/** One client watching the session the whole time, as the desktop does: every frame is read and dropped. */
+export function keepObserving(
+  input: Readonly<{ directory: string; server: string; session: string }>,
+): Observing {
+  const login = JSON.parse(
+    readFileSync(join(input.directory, 'omne', 'login.json'), 'utf8'),
+  ) as Login
+  const tenant = readTenantText(login.tenantId)
+  if (tenant === undefined) throw new Error('the login of the client names no tenant')
+  const transport = createHttpProtocolTransport({
+    origin: input.server,
+    credentials: () => ({ proof: login.loginProof }),
+  })
+  const leave = new AbortController()
+  const frames = createClient(sessionProtocol, transport).observe['observe-session'](
+    { tenant, session: input.session } as never,
+    { signal: leave.signal, messageId: randomUUID() },
+  )
+  let count = 0
+  const drained = (async () => {
+    try {
+      for await (const _ of frames) count += 1
+    } catch {}
+  })()
+  return {
+    stop: async () => {
+      leave.abort()
+      await drained
+      return count
+    },
+  }
+}
+
 export async function firstFrame(
   input: Readonly<{ directory: string; server: string; session: string }>,
 ): Promise<string> {
