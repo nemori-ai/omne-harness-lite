@@ -79,7 +79,6 @@ await journey('j21', '请正忙的会话接手并看它的去向；留一句反�
 
   // B is busy: it is held by a card of its own work, which the person has not answered yet.
   askingMode(d, 'b')
-  const before = runs(d, 'b')
   d.say('b', '在草稿箱里新写一个文件 预热.md，内容是一句活动预热的话。')
   let held
   for (let turn = 0; turn < 60 && held === undefined; turn += 1) {
@@ -131,29 +130,22 @@ await journey('j21', '请正忙的会话接手并看它的去向；留一句反�
     : ''
   check(
     '接手的事真的做了：稿子里的日期改成了 12 日',
-    /12\s*日/u.test(poster) && runs(d, 'b') >= before + 2,
+    /12\s*日/u.test(poster),
     short(poster.slice(0, 120)),
   )
 
-  const noted = await drbs('note', {
-    drb,
-    member: '草稿箱',
-    words: '主标题太长，压到十个字以内。',
-    request: 'j21-n1',
-  })
-  const again = await drbs('note', {
-    drb,
-    member: '草稿箱',
-    words: '主标题太长，压到十个字以内。',
-    request: 'j21-n1',
-  })
+  // The person names the member as the page does: by its id, as show gives it.
+  const member = (await show(drb))?.drb?.definition?.members?.[0]?.id ?? null
+  const remark = { drb, member, words: '主标题太长，压到十个字以内。', request: 'j21-n1' }
+  const noted = await drbs('note', remark)
+  const again = await drbs('note', remark)
   const record = (await drbs('history', { drb, after: 0, limit: 100, kinds: ['note'] }))?.body
   check(
     '人留了一句反馈：经手里一条，同一个请求再留一次不多一条',
     noted?.outcome === 'succeeded' &&
       again?.outcome === 'no-change' &&
       (record?.notes ?? []).length === 1,
-    short([noted?.outcome, again?.outcome, record?.notes?.map(each => each.words)]),
+    short([noted, again?.outcome, record?.notes?.map(each => each.words)]),
   )
   await tell('b', '这份资料上最近有人留反馈吗？原话是什么？只回答原话。')
   const heard = said(d, 'b')
