@@ -105,7 +105,13 @@ describe('a Models call across a restart of the server, real processes (C7)', ()
       const operatorPath = join(scratch.base, 'operator.json')
       writeOperator(
         operatorPath,
-        operatorLayer({ storageRoot: scratch.storageRoot, port, modelRoute: gateway.url }),
+        // The agent asks its next step while the Models call still holds a share of the tenant.
+        operatorLayer({
+          storageRoot: scratch.storageRoot,
+          port,
+          modelRoute: gateway.url,
+          unacknowledgedResults: 8,
+        }),
       )
       const start = () =>
         startServer({

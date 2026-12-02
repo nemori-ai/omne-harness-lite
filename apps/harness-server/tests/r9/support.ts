@@ -86,7 +86,11 @@ export const DIAGNOSTICS_KINDS = [
   'message.compaction',
 ] as const
 
-export function modelRowsOperatorConfig(options: { storageRoot: string; modelRoute?: string }) {
+export function modelRowsOperatorConfig(options: {
+  storageRoot: string
+  modelRoute?: string
+  unacknowledgedResults?: number
+}) {
   const profiles = {
     retryPolicy: { owner: 'r9', name: 'retry', revision: '1', digest: '0'.repeat(64) },
     compactionTriggerPercent: '80',
@@ -172,7 +176,7 @@ export function modelRowsOperatorConfig(options: { storageRoot: string; modelRou
       resultPageParts: 16,
       resultPageTargetBytes: 4096,
       readIdleMs: 1000,
-      unacknowledgedResults: 8,
+      unacknowledgedResults: options.unacknowledgedResults ?? 1,
     },
     requestChunkBytes: 65536,
     combinationVersion: COMBINATION_VERSION,
@@ -447,6 +451,7 @@ export function operatorLayer(options: {
   modelRoute?: string
   maxJsonDepth?: number
   exaEndpoint?: string
+  unacknowledgedResults?: number
 }): unknown {
   const deadline = options.shutdownDeadlineMs ?? SHUTDOWN_DEADLINE_MS
   const model = modelRowsOperatorConfig(options)

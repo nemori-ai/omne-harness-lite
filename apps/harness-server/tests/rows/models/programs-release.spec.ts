@@ -71,7 +71,8 @@ describe('Models from a program, on the release tree (C8)', () => {
       }
       const script = answeringDecisions(models, () => ({ criterion: 'holds' }), asked)
       const exitCode = await onReleaseTree(
-        { script, permission: 'bypass-permissions' },
+        // Four Models calls of one program hold a share of the tenant each at once.
+        { script, permission: 'bypass-permissions', unacknowledgedResults: 8 },
         async tree => {
           const tenant = tenantOf(savedTenant(tree.home))
           const llms = (await routes(tree, tenant, 'llm')).slice(0, 3)
