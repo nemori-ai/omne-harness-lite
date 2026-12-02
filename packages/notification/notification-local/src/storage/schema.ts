@@ -56,6 +56,8 @@ export const SUBSCRIPTIONS_TABLE = 'nt_subscriptions_v2'
 export const CLOSED_MIGRATION = { owner: PARTICIPANT, id: 'notification-6' }
 /** The scopes a source closed, keyed by source and scope in the tenant's domain. */
 export const CLOSED_SCOPES_TABLE = 'nt_closed_scopes'
+/** Rewrites the posts of agents, and what names their one old type, as the routine one. No table of its own. */
+export const POST_TYPES_MIGRATION = { owner: PARTICIPANT, id: 'notification-7' }
 export const ALL_TABLES = [
   ...TABLES,
   MEMBERS_TABLE,

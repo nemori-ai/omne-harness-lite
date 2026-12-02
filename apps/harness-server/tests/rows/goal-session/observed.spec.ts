@@ -94,7 +94,7 @@ describe('a tool call of this release as a judging reads it', () => {
     })
   })
 
-  it('reads a call of any other tool by its name and its result, with or without the command wrapping', () => {
+  it('reads a call of any other tool by its name, the arguments it was called with and its result', () => {
     const plain = { tool: 'Agents', arguments: { path: 'x' }, result: 'ok' }
     expect(describeCall(plain)).toEqual({
       tool: 'Agents',
@@ -102,11 +102,37 @@ describe('a tool call of this release as a judging reads it', () => {
       path: 'x',
       exit: null,
       writes: false,
-      output: 'ok',
+      output: 'arguments {"path":"x"}\nok',
     })
     expect(describeCall({ tool: 'Tools', arguments: null, result: 'ok' })).toMatchObject({
       tool: 'Tools',
       path: null,
+      output: 'arguments {}\nok',
+    })
+  })
+
+  it('shows what a call whose result is a receipt was asked to do', () => {
+    const params = {
+      id: 'report-1',
+      title: '日报',
+      body: '本期 2 条',
+      type: 'routine',
+      replace: 'report:issues',
+    }
+    const receipt =
+      'done Notifications send\n{"id":"report-1","recipients":[{"kind":"person"}],"recalled":false}'
+    const read = describeCall({
+      tool: 'Notifications',
+      arguments: wrapped('send', params),
+      result: receipt,
+    })
+    expect(read).toEqual({
+      tool: 'Notifications send',
+      command: null,
+      path: null,
+      exit: null,
+      writes: false,
+      output: `arguments ${JSON.stringify(params)}\n${receipt}`,
     })
   })
 })

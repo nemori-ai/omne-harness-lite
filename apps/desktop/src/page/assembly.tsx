@@ -201,7 +201,11 @@ export function pageAssembly({ store, looks, viewing }: PageOptions): Assembly {
         inboxSections,
       }),
       createGoalUiModule({ sessionSide, conversation: conversationTarget }),
-      createNotificationUiModule({ sessions: sessionPickerKey, targets: STANDING_TARGETS }),
+      createNotificationUiModule({
+        sessions: sessionPickerKey,
+        sessionTitles: sessionTitlesKey,
+        targets: STANDING_TARGETS,
+      }),
       createScheduleUiModule({
         releaseDetail,
         conversation: conversationTarget,

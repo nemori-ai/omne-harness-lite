@@ -43,10 +43,14 @@ const term = oneOf(
   object({ kind: kind('once') }),
   object({ kind: kind('until'), at: { rule: instant } }),
 )
-/** Who made a subscription: a person, an agent in one session, or the system. */
+/** Who made a subscription: a person, an agent in one session by one tool call, or the system. */
 const creator = oneOf(
   object({ kind: kind('human') }),
-  object({ kind: kind('agent'), session: { rule: text } }),
+  object({
+    kind: kind('agent'),
+    session: { rule: text },
+    call: { rule: text, optional: true, since: 7 },
+  }),
   object({ kind: kind('system') }),
 )
 const filter = array(
@@ -85,6 +89,8 @@ const summaryFields = {
   acceptedAt: { rule: instant },
   marks: { rule: marks },
   external: { rule: boolean, optional: true, since: 3 },
+  subject: { rule: nullable(text), optional: true, since: 6 },
+  replaceKey: { rule: nullable(text), optional: true, since: 6 },
 } as const
 const summary = object(summaryFields)
 const locator = nullable(object({ kind: { rule: text }, ref: { rule: text } }))
@@ -334,6 +340,12 @@ export const notificationProtocol = defineProtocol({
         succeeded: ruleCodec(object({ subscriptions: { rule: array(subscription) } })),
         invalid: invalid(),
       },
+    },
+    'list-tenant-subscriptions': {
+      ...read,
+      since: 7,
+      body: ruleCodec(object(ofTenant)),
+      outcomes: { succeeded: ruleCodec(object({ subscriptions: { rule: array(subscription) } })) },
     },
     'set-subscription': {
       ...commit,

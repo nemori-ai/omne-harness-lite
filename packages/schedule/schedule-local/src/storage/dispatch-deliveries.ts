@@ -1,5 +1,10 @@
 import { z } from 'zod'
-import { advanceNotice, type DispatchDelivery, type NoticeFacts } from '@omne-harness/schedule'
+import {
+  advanceNotice,
+  resultNoticeOf,
+  type DispatchDelivery,
+  type NoticeFacts,
+} from '@omne-harness/schedule'
 import {
   ScheduleDeliveryItemSchema,
   ScheduleDeliveryResultSchema,
@@ -11,7 +16,7 @@ import {
 } from '@omne-harness/schedule-contract'
 import type { ParticipantPort, ReadPort } from '@omne-harness/sql-contract/worker'
 import { canonical, equal } from './encoding.ts'
-import { readJob } from './dispatch-jobs.ts'
+import { readJob, recordNotice } from './dispatch-jobs.ts'
 import { readRecord } from './records.ts'
 
 const stored = z.strictObject({
@@ -134,7 +139,8 @@ const moves = (from: NoticeFacts, next: NoticeFacts) => {
   return step.kind === 'move' && equal(step.next, next)
 }
 
-/** Moves one delivery under the lock when its stored facts are still `from`; no other delivery of the Job, nor the Job, is touched. */
+/** Moves one delivery under the lock when its stored facts are still `from`; no other delivery of the Job, nor the Job, is touched.
+ * A publication that took writes the event its attention asks for, pending, in the same commit. */
 export function commitDelivery(
   port: ParticipantPort,
   input: Readonly<{
@@ -143,6 +149,7 @@ export function commitDelivery(
     item: ScheduleDeliveryItem
     from: NoticeFacts
     next: NoticeFacts
+    at: string
   }>,
 ): boolean {
   const found = port.execute(
@@ -164,5 +171,10 @@ export function commitDelivery(
       input.item,
     ],
   )
+  const job = readJob(port, input.owner, input.jobId)
+  const work = job?.purpose.kind === 'execution' ? job.purpose.work : null
+  const event = resultNoticeOf(work, input.item, input.next)
+  if (event !== null)
+    recordNotice(port, input.owner, { jobId: input.jobId, event, at: input.at, reason: null })
   return true
 }

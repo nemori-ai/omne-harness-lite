@@ -167,7 +167,7 @@ describe('what the impact says', () => {
     )
   })
 
-  it('asks the calls only of the operations whose call is known, and counts the unknown ones as not settled', async () => {
+  it('asks the calls only of the operations whose call is known, counts the unknown ones as not settled, and keeps each as not known at the release', async () => {
     const w = world()
     const asked: (readonly string[])[] = []
     const calls = w.ports.ports().programCalls!
@@ -189,6 +189,13 @@ describe('what the impact says', () => {
     const view = valueOf(await w.services.close.impact(ASKER, id, 'release'))
     expect(asked).toEqual([['call-1']])
     expect(view.impact.unsettled).toEqual(['call-1', 'operation #6'])
+    valueOf(await w.services.close.release(ASKER, PERSON, id, view.basis))
+    const records = valueOf(await w.services.manage.history(ASKER, id, 0, 50))
+    expect(records.slice(-3).map(entry => entry.what)).toEqual([
+      { kind: 'unsettled-at-release', call: 'call-1' },
+      { kind: 'unsettled-at-release', call: 'operation #6' },
+      { kind: 'released', revision: 1 },
+    ])
   })
 
   it('counts a port this deployment does not adapt as nothing, and still names it when the action itself needs the port', async () => {
@@ -476,7 +483,7 @@ describe('closing at the store', () => {
     })
   })
 
-  it('writes the record of what happened around a DRB only while it is there, and of use and handoff only while it is in use', async () => {
+  it('writes the record of what happened around a DRB only while it is there, and of use, handoff and the call of an operation only while it is in use', async () => {
     const w = world()
     const id = await w.make('Spring', [])
     const basis = valueOf(await w.services.close.impact(ASKER, id, 'release')).basis
@@ -491,6 +498,8 @@ describe('closing at the store', () => {
     }
     expect(await note({ kind: 'used', consumer: 's' })).toBe('released')
     expect(await note({ kind: 'handoff', to: 's', input: 'i' })).toBe('released')
+    expect(await note({ kind: 'call', of: 1, call: 'call-9' })).toBe('released')
+    expect(await note({ kind: 'no-call', of: 1, reason: 'not made' })).toBe('released')
     expect(await note({ kind: 'left', consumer: 's' })).toBe('noted')
   })
 })

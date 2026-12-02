@@ -198,6 +198,7 @@ describe('adoptedContextDefinitions: the definitions the release adopted', () =>
         { capability: { category: 'skill', name: 'skill-authoring' }, resident: true },
         { capability: { category: 'skill', name: 'extending-the-app' }, resident: true },
         { capability: { category: 'skill', name: 'connect-source' }, resident: true },
+        { capability: { category: 'skill', name: 'watch-and-report' }, resident: true },
       ],
       attributes: [{ item: 'model' }],
     })

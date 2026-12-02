@@ -122,4 +122,28 @@
   gap: calc(var(--spacing) * 3);
   padding-block: calc(var(--spacing) * 2);
 }
+.schedule-form {
+  display: grid;
+  gap: calc(var(--spacing) * 4);
+  max-width: calc(var(--spacing) * 160);
+}
+.schedule-weekdays {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--spacing) * 3);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.schedule-weekdays > legend {
+  margin-bottom: calc(var(--spacing) * 2);
+  padding: 0;
+  color: var(--omne-ink-muted);
+  font-size: var(--omne-text-ui);
+}
+.schedule-weekday {
+  display: inline-flex;
+  gap: var(--spacing);
+  align-items: center;
+}
 }

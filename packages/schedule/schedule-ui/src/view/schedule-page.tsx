@@ -2,6 +2,8 @@ import { readTenantText, type TenantId } from '@omne-harness/public-contract'
 import type { ScheduleProtocol } from '@omne-harness/schedule-protocol'
 import type { ClientOf } from '@omne-harness/sdk/core'
 import {
+  AddIcon,
+  Button,
   EmptyState,
   IconButton,
   InlineNotice,
@@ -26,6 +28,7 @@ import {
   scheduleName,
   stateNote,
   type ScheduleCard,
+  type ScheduleDetail,
   type Succeeded,
 } from '../model/words.ts'
 import { shown } from './shown.ts'
@@ -33,6 +36,7 @@ import { ReadOnEnd } from './read-on-end.tsx'
 import { JobDetailView, type JobDetailProps } from './job-detail.tsx'
 import type { JobDetail } from '../model/jobs.ts'
 import { ScheduleDetailView, type Picked } from './schedule-detail.tsx'
+import { ScheduleForm } from './schedule-form.tsx'
 import { FeaturesEntry, FeaturesView, hasFeatures } from './features.tsx'
 import type { Catalog } from '../model/features.ts'
 import { useJobChanges } from './schedule-runs.tsx'
@@ -40,6 +44,7 @@ import {
   scheduleFilter,
   scheduleList,
   scheduleListRow,
+  scheduleNew,
   schedulePage,
   scheduleReading,
   scheduleRefresh,
@@ -52,7 +57,7 @@ type ReadPage = (cursor: string | null, signal: AbortSignal) => Promise<Answer>
 
 const PAGE_LIMIT = 50
 const TITLE = '日程'
-const DESCRIPTION = '要建或改日程，在会话里告诉 agent。'
+const DESCRIPTION = '定好什么时候提醒你、什么时候让 agent 干活；在会话里也能让 agent 建。'
 const NONE_YET = '还没有日程'
 const NONE_CURRENT = '没有当前的日程；已结束的在「全部，含已结束的」里。'
 const LIST_REFUSED = () => '日程列表现在读不出。'
@@ -64,6 +69,7 @@ export type SchedulePageProps = Readonly<{
   job?: string
   onOpenSession?: JobDetailProps['onOpenSession']
   titles?: SessionTitlesReader
+  previewDelayMs?: number
 }>
 
 export function SchedulePage(props: SchedulePageProps): JSX.Element {
@@ -86,6 +92,7 @@ export function SchedulePage(props: SchedulePageProps): JSX.Element {
     ...(job === undefined ? {} : { job }),
     ...(onOpenSession === undefined ? {} : { onOpenSession }),
     ...(titles === undefined ? {} : { titles }),
+    ...(props.previewDelayMs === undefined ? {} : { previewDelayMs: props.previewDelayMs }),
   }
   return <Schedules client={client} tenant={id} key={`${tenant} ${job ?? ''}`} {...more} />
 }
@@ -98,8 +105,9 @@ function Schedules({
   job,
   onOpenSession,
   titles,
+  previewDelayMs,
 }: Readonly<{ client: Client; tenant: TenantId }> &
-  Pick<SchedulePageProps, 'job' | 'onOpenSession' | 'titles'>): JSX.Element {
+  Pick<SchedulePageProps, 'job' | 'onOpenSession' | 'titles' | 'previewDelayMs'>): JSX.Element {
   const [span, setSpan] = useState<Span>('current')
   const [round, setRound] = useState(0)
   const [quiet, setQuiet] = useState(0)
@@ -128,11 +136,19 @@ function Schedules({
   useJobChanges(client, tenant, again)
   useEndedSpan(client, tenant, job, setSpan)
   const none = first.kind === 'read' && first.value.items.length === 0
-  const empty = none && !hasFeatures(catalog)
   const gone =
     chosen?.kind === 'features' && catalog.kind === 'read' && catalog.value.items.length === 0
   const opened = gone ? undefined : chosen
   const open = opened !== undefined
+  const empty = none && !hasFeatures(catalog) && !open
+  const delay = previewDelayMs === undefined ? {} : { previewDelayMs }
+  const saved = (detail: ScheduleDetail) => {
+    setChosen({
+      kind: 'schedule',
+      picked: { schedule: detail.schedule, name: scheduleName(detail) },
+    })
+    again()
+  }
   const picked = opened?.kind === 'schedule' ? opened.picked : undefined
   const [returning, setReturning] = useState<Returning | undefined>(undefined)
   useEffect(() => {
@@ -151,13 +167,23 @@ function Schedules({
       detail={open}
       {...schedulePage.props}
       actions={
-        <IconButton
-          label="刷新"
-          {...scheduleRefresh.props}
-          onClick={() => setRound(value => value + 1)}
-        >
-          <RetryIcon aria-hidden="true" />
-        </IconButton>
+        <>
+          <IconButton
+            label="刷新"
+            {...scheduleRefresh.props}
+            onClick={() => setRound(value => value + 1)}
+          >
+            <RetryIcon aria-hidden="true" />
+          </IconButton>
+          <Button
+            {...scheduleNew.props}
+            disabled={opened?.kind === 'new'}
+            onClick={() => setChosen({ kind: 'new' })}
+          >
+            <AddIcon aria-hidden="true" />
+            新建日程
+          </Button>
+        </>
       }
     >
       <ListReadingWorkspace detail={open} empty={empty}>
@@ -194,52 +220,129 @@ function Schedules({
           </ReadBlock>
         </ListReadingDirectory>
         <ListReadingMain {...scheduleReading.props} reading={readingOf(opened)}>
-          {opened?.kind === 'job' ? (
-            <JobDetailView
-              key={`${opened.job} ${round}`}
-              client={client}
-              tenant={tenant}
-              opened={{ job: opened.job, local: undefined }}
-              backLabel="回到日程"
-              onBack={() => back(undefined)}
-              round={round + quiet}
-              {...opener}
-              {...(titles === undefined ? {} : { titles })}
-            />
-          ) : opened?.kind === 'features' ? (
-            <FeaturesView
-              client={client}
-              tenant={tenant}
-              catalog={catalog}
-              rereadCatalog={rereadCatalog}
-              round={round + quiet}
-              onBack={() => back(FEATURES)}
-              onChanged={again}
-            />
-          ) : picked === undefined ? (
-            <ReadingState>
-              {none ? (
-                <NoneHere client={client} tenant={tenant} span={span} again={round + quiet} />
-              ) : (
-                <EmptyState icon={TimeIcon} title="选一个日程看它的安排。" />
-              )}
-            </ReadingState>
-          ) : (
-            <ScheduleDetailView
-              key={`${picked.schedule} ${round}`}
-              client={client}
-              tenant={tenant}
-              picked={picked}
-              shown={quiet}
-              onBack={() => back(picked.schedule)}
-              featureTitle={feature => titleIn(catalog, feature)}
-              {...opener}
-              {...(titles === undefined ? {} : { titles })}
-            />
-          )}
+          <ReadingPane
+            client={client}
+            tenant={tenant}
+            opened={opened}
+            round={round}
+            quiet={quiet}
+            none={none}
+            span={span}
+            catalog={catalog}
+            rereadCatalog={rereadCatalog}
+            back={back}
+            saved={saved}
+            again={again}
+            {...delay}
+            {...opener}
+            {...(titles === undefined ? {} : { titles })}
+          />
         </ListReadingMain>
       </ListReadingWorkspace>
     </ListReadingPage>
+  )
+}
+
+type PaneProps = Readonly<{
+  client: Client
+  tenant: TenantId
+  opened: Opened | undefined
+  round: number
+  quiet: number
+  none: boolean
+  span: Span
+  catalog: Reading<Catalog>
+  rereadCatalog: () => void
+  back: (row: Returning | undefined) => void
+  saved: (detail: ScheduleDetail) => void
+  again: () => void
+}> &
+  Pick<SchedulePageProps, 'onOpenSession' | 'titles' | 'previewDelayMs'>
+
+function ReadingPane({
+  client,
+  tenant,
+  opened,
+  round,
+  quiet,
+  none,
+  span,
+  catalog,
+  rereadCatalog,
+  back,
+  saved,
+  again,
+  onOpenSession,
+  titles,
+  previewDelayMs,
+}: PaneProps): JSX.Element {
+  const later = previewDelayMs === undefined ? {} : { previewDelayMs }
+  const opener = onOpenSession === undefined ? {} : { onOpenSession }
+  const named = titles === undefined ? {} : { titles }
+  if (opened?.kind === 'new')
+    return (
+      <ScheduleForm
+        client={client}
+        tenant={tenant}
+        mode={{ kind: 'new' }}
+        backLabel="回到列表"
+        onBack={() => back(undefined)}
+        onDone={saved}
+        onChanged={again}
+        {...later}
+      />
+    )
+  if (opened?.kind === 'job')
+    return (
+      <JobDetailView
+        key={`${opened.job} ${round}`}
+        client={client}
+        tenant={tenant}
+        opened={{ job: opened.job, local: undefined }}
+        backLabel="回到日程"
+        onBack={() => back(undefined)}
+        round={round + quiet}
+        {...opener}
+        {...named}
+      />
+    )
+  if (opened?.kind === 'features')
+    return (
+      <FeaturesView
+        client={client}
+        tenant={tenant}
+        catalog={catalog}
+        rereadCatalog={rereadCatalog}
+        round={round + quiet}
+        onBack={() => back(FEATURES)}
+        onChanged={again}
+      />
+    )
+  if (opened === undefined)
+    return (
+      <ReadingState>
+        {none ? (
+          <NoneHere client={client} tenant={tenant} span={span} again={round + quiet} />
+        ) : (
+          <EmptyState icon={TimeIcon} title="选一个日程看它的安排。" />
+        )}
+      </ReadingState>
+    )
+  const { picked } = opened
+  return (
+    <ScheduleDetailView
+      key={`${picked.schedule} ${round}`}
+      client={client}
+      tenant={tenant}
+      picked={picked}
+      shown={quiet}
+      onBack={() => back(picked.schedule)}
+      featureTitle={feature => titleIn(catalog, feature)}
+      onSaved={saved}
+      {...later}
+      {...opener}
+      {...named}
+    />
   )
 }
 
@@ -248,10 +351,12 @@ type Opened =
   | Readonly<{ kind: 'schedule'; picked: Picked }>
   | Readonly<{ kind: 'job'; job: string }>
   | Readonly<{ kind: 'features' }>
+  | Readonly<{ kind: 'new' }>
 
 function readingOf(opened: Opened | undefined): string | null {
   if (opened === undefined) return null
   if (opened.kind === 'schedule') return opened.picked.schedule
+  if (opened.kind === 'new') return 'new'
   return opened.kind === 'job' ? `job ${opened.job}` : 'features'
 }
 

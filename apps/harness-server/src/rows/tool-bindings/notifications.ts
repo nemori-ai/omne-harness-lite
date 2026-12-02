@@ -7,7 +7,7 @@ import {
   notificationSendingKey,
   notificationSubscriptionsKey,
 } from '@omne-harness/notification-cordis-contract/cordis'
-import { AGENT_POSTS } from '@omne-harness/notification-local'
+import { AGENT_POST_TYPES, AGENT_POSTS } from '@omne-harness/notification-local'
 import {
   attachNotifications,
   bindNotifications,
@@ -24,7 +24,7 @@ import { holdLiveCall } from './live-calls.ts'
 
 type Parent = CallAccess<unknown> & Readonly<{ request: FixedToolRequest }>
 
-const POSTS = { source: AGENT_POSTS.name, type: AGENT_POSTS.types[0]!.name }
+const POSTS = { source: AGENT_POSTS.name, types: AGENT_POST_TYPES }
 
 function facesOf(ctx: Context): NotificationToolFaces | undefined {
   const sending = ctx.get(notificationSendingKey)

@@ -43,6 +43,7 @@ describe('the detail on a release card, on the release tree', () => {
             state: 'given',
             rows: [
               { label: '收件人', value: '你' },
+              { label: '类型', value: '例行的一条' },
               { label: '标题', value: '构建好了' },
               { label: '正文', value: '主干的构建通过了' },
             ],

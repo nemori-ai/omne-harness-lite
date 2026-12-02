@@ -9,7 +9,7 @@ import {
 } from './values.ts'
 import type { ScheduleReminderContentSchema } from './work.ts'
 
-/** What can happen to a Job that is told once: the five events of its work, and a reminder coming due. */
+/** What can happen to a Job that is told once: the five events of its work, a reminder coming due, and its result published to an audience that asked to be told. */
 export const ScheduleNoticeEventSchema = z.enum([
   'started',
   'succeeded',
@@ -17,6 +17,8 @@ export const ScheduleNoticeEventSchema = z.enum([
   'cancelled',
   'blocked',
   'due',
+  'result.notify',
+  'result.inbox',
 ])
 export type ScheduleNoticeEvent = z.infer<typeof ScheduleNoticeEventSchema>
 

@@ -3,8 +3,10 @@ import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { OFFICIAL_SKILLS } from '@omne-harness/notification-tools'
 
-it('brings one official Skill, connect-source, whose SKILL.md names itself', () => {
-  expect(OFFICIAL_SKILLS.map(skill => skill.name)).toEqual(['connect-source'])
-  const text = readFileSync(join(OFFICIAL_SKILLS[0]!.directory, 'SKILL.md'), 'utf8')
-  expect(text.split('\n').slice(0, 2)).toEqual(['---', 'name: connect-source'])
+it('brings two official Skills, connect-source and watch-and-report, each SKILL.md naming itself', () => {
+  expect(OFFICIAL_SKILLS.map(skill => skill.name)).toEqual(['connect-source', 'watch-and-report'])
+  for (const skill of OFFICIAL_SKILLS) {
+    const text = readFileSync(join(skill.directory, 'SKILL.md'), 'utf8')
+    expect(text.split('\n').slice(0, 2)).toEqual(['---', `name: ${skill.name}`])
+  }
 })

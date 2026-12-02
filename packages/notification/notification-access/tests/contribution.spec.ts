@@ -48,6 +48,7 @@ const SAMPLES: Record<Name, Record<string, unknown>> = {
   'snooze-notification': { ...ref('e1'), until: '2026-11-18T07:00:00.000Z' },
   'query-send': { source: 'demo.things', event: 'e1' },
   'list-subscriptions': { recipient: person },
+  'list-tenant-subscriptions': {},
   'set-subscription': change,
   'remove-subscription': key,
   'read-beat': { recipient: person },
@@ -295,6 +296,8 @@ describe('the inbox', () => {
             acceptedAt: NOW,
             marks: none,
             external: false,
+            subject: 'repo/a',
+            replaceKey: null,
           },
         ],
         next: 1,
@@ -340,6 +343,8 @@ describe('the inbox', () => {
       acceptedAt: NOW,
       marks: none,
       external: true,
+      subject: 'repo/a',
+      replaceKey: null,
     }
     expect(
       await w.call('list-inbox', { recipient: person, filter: 'all', after: null, limit: 10 }),
@@ -348,7 +353,6 @@ describe('the inbox', () => {
       outcome: 'succeeded',
       body: {
         ...entry,
-        subject: 'repo/a',
         at: '2026-11-18T05:59:00.000Z',
         body: 'Body x1',
         locator: null,
@@ -640,6 +644,37 @@ describe('subscriptions and the beat', () => {
     expect(await w.call('remove-subscription', key)).toEqual({ outcome: 'succeeded', body: {} })
     expect(await w.call('remove-subscription', key)).toEqual({ outcome: 'no-change', body: {} })
     expect(await w.call('list-subscriptions', { recipient: person })).toMatchObject({
+      body: { subscriptions: [] },
+    })
+  })
+
+  it("lists every recipient's subscriptions of the tenant to the owner, an agent's with its session and call, and denies an agent", async () => {
+    const w = world()
+    const forAgent = { ...change, recipient: agent('a'), level: 'weak' }
+    w.state.actor = { kind: 'agent', recipient: agent('a') }
+    w.creators.set({
+      kind: 'agent',
+      actorRef: 'p',
+      originatingSessionRef: 'a',
+      originatingCallRef: 'call-1',
+    })
+    expect(await w.call('set-subscription', forAgent)).toMatchObject({ outcome: 'succeeded' })
+    expect(await w.call('list-tenant-subscriptions', {})).toEqual({ outcome: 'denied' })
+    w.state.actor = { kind: 'owner' }
+    w.creators.set({ kind: 'human', actorRef: 'owner' })
+    expect(await w.call('set-subscription', change)).toMatchObject({ outcome: 'succeeded' })
+    const byAgent = {
+      ...forAgent,
+      creator: { kind: 'agent', session: 'a', call: 'call-1' },
+      expired: false,
+    }
+    const byOwner = { ...change, creator: { kind: 'human' }, expired: false }
+    expect(await w.call('list-tenant-subscriptions', {})).toEqual({
+      outcome: 'succeeded',
+      body: { subscriptions: [byAgent, byOwner] },
+    })
+    expect(await w.call('list-tenant-subscriptions', { tenant: OTHER })).toEqual({
+      outcome: 'succeeded',
       body: { subscriptions: [] },
     })
   })

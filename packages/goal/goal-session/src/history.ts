@@ -15,7 +15,13 @@ export type MadeCall = Readonly<{ tool: string; arguments: unknown; result: stri
 export type CallReading = Omit<ObservedCall, 'ref' | 'order'>
 export type DescribeCall = (call: MadeCall) => CallReading
 
-type Tagged = Readonly<{ kind?: unknown; value?: unknown; entries?: unknown; items?: unknown }>
+type Tagged = Readonly<{
+  kind?: unknown
+  value?: unknown
+  lexeme?: unknown
+  entries?: unknown
+  items?: unknown
+}>
 type Block = Readonly<{
   kind?: unknown
   callId?: unknown
@@ -39,7 +45,7 @@ export function plainOf(value: unknown): unknown {
       ]),
     )
   if (tagged.kind === 'array' && Array.isArray(tagged.items)) return tagged.items.map(plainOf)
-  if (tagged.kind === 'number') return Number(tagged.value)
+  if (tagged.kind === 'number') return Number(tagged.lexeme)
   if (tagged.kind === 'null') return null
   return 'value' in tagged ? tagged.value : value
 }

@@ -43,7 +43,7 @@
 > its own right; settings and permissions are two kinds of **attribute on** it.
 > **The catalog retains eight entries; Connector is on hold pending a decision on whether it remains an asset, while the other seven remain in scope. The model provider and the converter definition are two more kinds of asset.**
 
-- **目录状态**：Connector 的资产存在性及相关设计搁置，其余七类继续成立；保留的 Connector 列项不是当前交付承诺。[模型供应商](#ul-model-provider--模型供应商--model-provider)不在八个列项里，归[资产与规则的类别清单](../../product/assets-and-rules/design.md#产品需求描述)（rev 10）。[转换件定义](#ul-converter-definition--转换件定义--converter-definition)也不在八个列项里，归[媒体：转换件可以换](../../product/media/design.md#转换件可以换)（rev 1）。
+- **目录状态**：Connector 的资产存在性及相关设计搁置，其余七类继续成立；保留的 Connector 列项不是当前交付承诺。[模型供应商](#ul-model-provider--模型供应商--model-provider)不在八个列项里，归[资产与规则的类别清单](../../product/assets-and-rules/design.md#产品需求描述)（rev 10）。[转换件定义](#ul-converter-definition--转换件定义--converter-definition)也不在八个列项里，归[媒体：转换件可以换](../../product/media/design.md#转换件可以换)（rev 2）。
 - **形态**：对象
 - **出处**：[PF-001 §4 设置、权限、资产](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-001-identity-scope-and-agent-constraints/design.md#设置权限资产)（rev 26） · [资产的种类](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-001-identity-scope-and-agent-constraints/design.md#资产的种类)（rev 26）
 - **别混**：知识、经验、报告、附件与文件**都不是资产**——它们是 agent **读写的对象**，**不参与组装**
@@ -427,8 +427,8 @@
 - **形态**：总称
 - **出处**：[媒体：为它准备别的表示](../../product/media/design.md#为它准备别的表示) ·
   [agent 拿到的图片](../../product/media/design.md#agent-拿到的图片) ·
-  [转换件可以换](../../product/media/design.md#转换件可以换)（rev 1） ·
-  [模型调用：多模态内容及转换](../../product/model-invocation/design.md#多模态内容及转换)（rev 8）
+  [转换件可以换](../../product/media/design.md#转换件可以换)（rev 2） ·
+  [模型调用：多模态内容及转换](../../product/model-invocation/design.md#多模态内容及转换)（rev 9）
 - **⚠️ 别混 ①**：**不是[结果卸载](execution-and-outcome.md#ul-result-offloading--结果卸载--result-offloading)**——
   那是把**太大**的工具结果换成占位、原件离开消息；转换件处理的是**读不懂**，**原件一步没动**
 - **⚠️ 别混 ②**：**不是[拓展件](#ul-loop-extension--拓展件--loop-extension)**——它不挂在任何 Loop 拓展点上，Agent 只看到已经带着表示的消息
@@ -454,8 +454,8 @@
 > it.
 
 - **形态**：变体（父：[资产](#ul-asset--资产--asset)）
-- **出处**：[媒体：转换件可以换](../../product/media/design.md#转换件可以换)（rev 1） ·
-  [模型调用：多模态内容及转换](../../product/model-invocation/design.md#多模态内容及转换)（rev 8）
+- **出处**：[媒体：转换件可以换](../../product/media/design.md#转换件可以换)（rev 2） ·
+  [模型调用：多模态内容及转换](../../product/model-invocation/design.md#多模态内容及转换)（rev 9）
 - **别混**：**不是[转换引擎](#ul-converter-engine--转换引擎--converter-engine)**——定义是数据，引擎是做事的部件；定义生效而它指名的引擎此刻不在时，这种媒体的转换答不可用，不当成没有转换件
 - **注意 ①**：发行版自带语音与 PDF 两份
 - **注意 ②**：内容要送出本机时，界面在转换之前说明去向；是否要组织或租户先许可，产品未裁，见[媒体：按租户许可内容外传](../../product/media/design.md#按租户许可内容外传)
@@ -476,7 +476,7 @@
 > back to another engine and does not treat the case as having no converter.
 
 - **形态**：对象
-- **出处**：[媒体：转换件可以换](../../product/media/design.md#转换件可以换)（rev 1）
+- **出处**：[媒体：转换件可以换](../../product/media/design.md#转换件可以换)（rev 2）
 - **别混**：**不是[拓展件](#ul-loop-extension--拓展件--loop-extension)**——它不挂在 Loop 拓展点上，登记进的是媒体
 - **注意**：精确的声明与登记规则归 [Media 规格的转换件：定义与引擎](../../../../packages/media/SPEC.md#转换件定义与引擎)
 
@@ -1027,7 +1027,7 @@
   [档案的身份：所在范围加路由名](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-013-model-profiles-and-invocation/design.md#档案的身份所在范围加路由名) ·
   [PF-013 flows §3.1 一条模型档案](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-013-model-profiles-and-invocation/flows.md#31-一条模型档案)（rev 17） ·
   [模型调用：多模态内容及转换](../../product/model-invocation/design.md#多模态内容及转换) ·
-  [档案、选择与实际调用](../../product/model-invocation/design.md#档案选择与实际调用)（rev 8）
+  [档案、选择与实际调用](../../product/model-invocation/design.md#档案选择与实际调用)（rev 9）
 - **⚠️ 别混 ①**：**官方档案 / 自建档案**（谁建的、落在哪一层）**不是
   [官方件](circulation-and-entitlement.md#ul-official-asset--官方件--official-asset) /
   [自定义件](circulation-and-entitlement.md#ul-customized-asset--自定义件--customized-asset)**——
@@ -1047,21 +1047,24 @@
 
 ### UL-model-kind · 模型类型 · Model Kind
 
-> **中**：**一条[模型档案](#ul-model-profile--模型档案--model-profile)按调用的方式属于的那一类，取 `llm`、`decisions`、`live` 三者之一。**
-> `llm` 是一问一答的生成，回复一段一段到达。`decisions` 是对一份材料答一组固定题型的题，一次交回全部答案。
+> **中**：**一条[模型档案](#ul-model-profile--模型档案--model-profile)按调用的方式属于的那一类，取 `llm`、`decisions`、`live`、`generation` 四者之一。**
+> `llm` 是一问一答，回复一段一段到达。`decisions` 是对一份材料答一组固定题型的题，一次交回全部答案。
 > `live` 是一通持续的实时会话，进行中双方都在送内容。
+> `generation` 是按一组参数提交一次，产出一份或几份整份的图、视频或音频；上游可能把它排成作业，几分钟后才完成。
 > **它说的是怎样调用，不是收发什么**：一条档案收发哪些[模态](record-and-context.md#ul-modality--模态--modality)另外写明，两者互不决定。
 > 同一个上游型号在一家[模型供应商](#ul-model-provider--模型供应商--model-provider)下可以有两条模型类型不同的档案。
 >
-> **EN**: **The class that a model profile belongs to by the way it is called, one of `llm`, `decisions`
-> and `live`.** An `llm` call is one request, and its reply arrives in parts. A `decisions` call puts a fixed
+> **EN**: **The class that a model profile belongs to by the way it is called, one of `llm`, `decisions`,
+> `live` and `generation`.** An `llm` call is one request, and its reply arrives in parts. A `decisions` call puts a fixed
 > set of typed questions to one material and returns all answers at one time. A `live` call is one
-> continuous real-time session, and both sides send content while it runs. **The kind states how the model
+> continuous real-time session, and both sides send content while it runs. A `generation` call submits one
+> set of parameters one time and gives one or more whole images, videos or audio items. The upstream can
+> queue it as a job that takes minutes to finish. **The kind states how the model
 > is called, not what it takes and gives**: a profile states its modalities separately, and neither decides
 > the other. One upstream model can have two profiles of different kinds under the same model provider.
 
 - **形态**：属性（[模型档案](#ul-model-profile--模型档案--model-profile)身份的一部分）
-- **出处**：[模型调用：档案、选择与实际调用](../../product/model-invocation/design.md#档案选择与实际调用)（rev 8）
+- **出处**：[模型调用：档案、选择与实际调用](../../product/model-invocation/design.md#档案选择与实际调用)（rev 9）
 - **别混**：**不是[模态](record-and-context.md#ul-modality--模态--modality)**——模态说进出的是文字、图片还是语音；一个 `llm` 型号可以输出图片，它仍是 `llm`
 - **别混 ②**：**不是型号的家族或厂商**——同一个型号经两种接口提供时属于两类
 
@@ -1084,7 +1087,7 @@
 - **出处**：[PF-013 §4 官方档案 / 自建档案](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-013-model-profiles-and-invocation/design.md#官方档案--自建档案) ·
   [§5.6](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-013-model-profiles-and-invocation/design.md#56-凭据挂在范围上不挂在档案上) ·
   [§6.3](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-013-model-profiles-and-invocation/design.md#63-官方与自建在同一份列表里)（rev 17） ·
-  [模型调用：档案、选择与实际调用](../../product/model-invocation/design.md#档案选择与实际调用)（rev 8）
+  [模型调用：档案、选择与实际调用](../../product/model-invocation/design.md#档案选择与实际调用)（rev 9）
 - **⚠️ 别混**：**不是[官方件](circulation-and-entitlement.md#ul-official-asset--官方件--official-asset)**——官方件说的是资产的来源，而档案不是资产；**所以这里叫「档案」不叫「件」**
 
 ### UL-custom-model-profile · 自建档案 · Custom Model Profile
@@ -1147,7 +1150,7 @@
 - **形态**：属性
 - **出处**：[PF-013 §4 模型档案](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-013-model-profiles-and-invocation/design.md#模型档案) ·
   [§5.12 系统自带一件默认的](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-013-model-profiles-and-invocation/design.md#系统自带一件默认的所以开箱就有重试)（rev 17） ·
-  [模型调用：凭据的范围](../../product/model-invocation/design.md#凭据的范围)（rev 8）
+  [模型调用：凭据的范围](../../product/model-invocation/design.md#凭据的范围)（rev 9）
 - **注意**：它是[试尽](execution-and-outcome.md#ul-retry-exhaustion--试尽--retry-exhaustion)这个判断的**输入**，不是试尽的定义
 - **别混**：**列表里的每一项是对一家[模型供应商](#ul-model-provider--模型供应商--model-provider)的引用，不是模型供应商本身**——
   模型供应商是一份资产，档案不是资产、只引用它；[模型凭据](#ul-model-credential--模型凭据--model-credential)按模型供应商与层配置，不挂在档案或这一项上
@@ -1189,7 +1192,7 @@
 > asset tells one provider apart from another. An official provider counts as held by every legitimate tenant.
 
 - **形态**：变体（父：[资产](#ul-asset--资产--asset)）
-- **出处**：[模型调用：凭据的范围](../../product/model-invocation/design.md#凭据的范围)（rev 8） ·
+- **出处**：[模型调用：凭据的范围](../../product/model-invocation/design.md#凭据的范围)（rev 9） ·
   [资产与规则：让共同能力可治理，也让具体资产独立发展](../../product/assets-and-rules/design.md#让共同能力可治理也让具体资产独立发展)（rev 12）
 - **别混 ①**：**不是[允许的供应商](#ul-allowed-providers--允许的供应商--allowed-providers)里的一项**——那一项是档案对它的引用；档案不是资产，模型供应商是
 - **别混 ②**：**不是 [Cordis 服务提供者](architecture-core-and-extension.md#ul-cordis-service-provider--cordis-服务提供者--cordis-service-provider)、
@@ -1217,7 +1220,7 @@
 > usable and when it was set, but never the secret value.
 
 - **形态**：属性
-- **出处**：[模型调用：凭据的范围](../../product/model-invocation/design.md#凭据的范围)（rev 8） ·
+- **出处**：[模型调用：凭据的范围](../../product/model-invocation/design.md#凭据的范围)（rev 9） ·
   [资产与规则：设置组合](../../product/assets-and-rules/design.md#settings-composition)（rev 12）
 - **⚠️ 别混 ①**：**不在档案上**——[档案](#ul-model-profile--模型档案--model-profile)不是资产，自身不存凭据；
   凭据是模型供应商这份资产的设置值，依附对它的持有
@@ -1231,17 +1234,18 @@
 
 > **中**：**一家[模型供应商](#ul-model-provider--模型供应商--model-provider)正文里列出的、这家适配的全部型号。**
 > 每一项先说它属于哪种[模型类型](#ul-model-kind--模型类型--model-kind)，再说这家怎样称呼这个型号、它收发哪些[模态](record-and-context.md#ul-modality--模态--modality)、发行时缺省开不开，
-> 以及这一类给人看的事实：`llm` 的是输入窗口多大、能选哪几档[推理强度](#ul-reasoning-effort--推理强度--reasoning-effort)。
+> 以及这一类给人看的事实：`llm` 的是输入窗口多大、能选哪几档[推理强度](#ul-reasoning-effort--推理强度--reasoning-effort)；`generation` 的是产出图、视频还是音频。
 > 一项由模型类型加称呼识别，对应一条同模型类型、同名的[官方档案](#ul-official-model-profile--官方档案--official-model-profile)。
 >
 > **EN**: **The list of all models that a model provider adapts, as its body states it.** Each entry
 > states its model kind, the name the provider gives the model, the modalities it takes and gives, whether
 > the release enables it by default, and the facts of its kind that a person reads: for `llm`, the input
-> window and the reasoning efforts a user can choose. The model kind and the name identify an entry. Each
+> window and the reasoning efforts a user can choose; for `generation`, whether it gives images, videos or
+> audio. The model kind and the name identify an entry. Each
 > entry matches one official model profile with the same model kind and the same routing name.
 
 - **形态**：属性（挂在模型供应商的正文上）
-- **出处**：[模型调用：档案、选择与实际调用](../../product/model-invocation/design.md#档案选择与实际调用) · [凭据的范围](../../product/model-invocation/design.md#凭据的范围)（rev 8）
+- **出处**：[模型调用：档案、选择与实际调用](../../product/model-invocation/design.md#档案选择与实际调用) · [凭据的范围](../../product/model-invocation/design.md#凭据的范围)（rev 9）
 - **别混**：**不是[允许的供应商](#ul-allowed-providers--允许的供应商--allowed-providers)**——那是档案指向供应商；目录是供应商列出它的型号
 - **别混 ②**：**不是设置的「目录」**——资产设置里按目标列出设置项的那份也叫目录，跨 topic 引用写全名
 
@@ -1259,7 +1263,7 @@
 > profile counts as excluded by configuration in the same-name resolution for that tenant.
 
 - **形态**：属性（挂在租户对这家供应商的持有上）
-- **出处**：[模型调用：档案、选择与实际调用](../../product/model-invocation/design.md#档案选择与实际调用) · [用户看到的列表与切换](../../product/model-invocation/design.md#用户看到的列表与切换) · [凭据的范围](../../product/model-invocation/design.md#凭据的范围)（rev 8）
+- **出处**：[模型调用：档案、选择与实际调用](../../product/model-invocation/design.md#档案选择与实际调用) · [用户看到的列表与切换](../../product/model-invocation/design.md#用户看到的列表与切换) · [凭据的范围](../../product/model-invocation/design.md#凭据的范围)（rev 9）
 - **别混**：**不是资产的启禁**——资产的启禁作用于整份资产，官方资产不能禁用；模型启用作用于目录里的一个型号
 - **别混 ②**：**不是[模型切换](#ul-model-switch--模型切换--model-switch)**——切换是会话换选中模型；启用决定一个型号能不能被选
 
@@ -1273,7 +1277,7 @@
 > turns a level into its own request parameter belongs to the adapter of that provider.
 
 - **形态**：属性（[模型请求参数](#ul-model-request-parameters--模型请求参数--model-request-parameters)里的一项）
-- **出处**：[模型调用：档案、选择与实际调用](../../product/model-invocation/design.md#档案选择与实际调用)（rev 8）
+- **出处**：[模型调用：档案、选择与实际调用](../../product/model-invocation/design.md#档案选择与实际调用)（rev 9）
 - **弃用**：~~「推理档位」~~
 
 ### UL-default-reasoning-effort · 缺省推理强度 · Default Reasoning Effort
@@ -1288,7 +1292,7 @@
 > ordinary setting that the provider declares.
 
 - **形态**：属性（挂在租户对这家供应商的持有上）
-- **出处**：[模型调用：档案、选择与实际调用](../../product/model-invocation/design.md#档案选择与实际调用) · [用户看到的列表与切换](../../product/model-invocation/design.md#用户看到的列表与切换)（rev 8）
+- **出处**：[模型调用：档案、选择与实际调用](../../product/model-invocation/design.md#档案选择与实际调用) · [用户看到的列表与切换](../../product/model-invocation/design.md#用户看到的列表与切换)（rev 9）
 - **别混**：**不是供应商自己的默认**——两者都没有时，请求不带推理强度，由供应商按它的默认处理
 
 ### UL-model-request-parameters · 模型请求参数 · Model Request Parameters
@@ -1426,7 +1430,7 @@
 > **EN**: A pluggable capability for creating and managing work arranged over time, scheduling due work, and triggering execution or notification actions, supporting the system’s own mechanical work as well as short-, medium-, and long-term undertakings for harness agents and users.
 
 - **形态**：总称
-- **出处**：[日程与作业：产品需求](../../product/schedules-and-jobs/design.md#产品需求描述)（rev 8）
+- **出处**：[日程与作业：产品需求](../../product/schedules-and-jobs/design.md#产品需求描述)（rev 9）
 - **别混**：能力本身不同于一份 Schedule。
 
 ### UL-routine · 工作例程 · Routine
@@ -1436,7 +1440,7 @@
 > **EN**: The work-description data held within a schedule, specifying the mechanical action or agent objective and applicable notification content and target tenant for its jobs. It excludes timing rules and per-job progress or results, and has no independent identity or lifecycle. Factory-provided forms are preset descriptions used to populate this data.
 
 - **形态**：属性
-- **出处**：[日程与作业：产品需求](../../product/schedules-and-jobs/design.md#产品需求描述)（rev 8）
+- **出处**：[日程与作业：产品需求](../../product/schedules-and-jobs/design.md#产品需求描述)（rev 9）
 - **别混**：各次 Job 共用工作定义，不共享执行状态；不同 Schedule 不共同引用一个可变 Routine 对象。
 
 ### UL-calendar-service · 日历服务 · Calendar Service
@@ -1467,7 +1471,7 @@
 > **EN**: A versioned definition of a recurring product feature, specifying its work template, timing, controllability, parameter defaults, and applicability. Schedule subscriptions adopt the definition and produce work independently.
 
 - **形态**：对象
-- **出处**：[日程与作业：系统功能订阅](../../product/schedules-and-jobs/design.md#subscriptions)（rev 8）
+- **出处**：[日程与作业：系统功能订阅](../../product/schedules-and-jobs/design.md#subscriptions)（rev 9）
 - **别混**：它不是平台机械维护的系统日程，也不是某份 Schedule 内无独立身份的 Routine 属性。
 
 ### UL-drb · DRB · DRB
@@ -1477,7 +1481,7 @@
 > **EN**: A set of resources that a user puts together for one piece of work, together with the purpose and scope of each, kept as one thing with its own identity. The full name is dynamic resource bundle. It belongs to one tenant. The system assigns its identity and never reuses it; its title is not its identity. A session can choose it as its selected resource, and several sessions can choose the same DRB at once. It exists when no session has chosen it. It owns only its description, its members, its life and its record. The content of a member, what can be done with it and what can be observed about it stay with the original owner of that resource. Its life is open, released or deleted; an open DRB is awake or asleep. A released or deleted DRB never becomes open again.
 
 - **形态**：对象
-- **出处**：[DRB：产品需求描述](../../product/drb/design.md#产品需求描述)（rev 2）
+- **出处**：[DRB：产品需求描述](../../product/drb/design.md#产品需求描述)（rev 3）
 - **别混 ①**：不是[工作区](scope-and-resolution.md#ul-workspace--工作区--workspace)。工作区是一处登记了治理的物理资源；DRB 不保存内容，一个工作区可以是它的一样成员，两份 DRB 也可以都放同一个工作区。
 - **别混 ②**：不是[资产组合](#ul-asset-composition--资产组合--asset-composition)。资产组合是资产之间、资产与 agent 之间的关系；DRB 是用户为一件事持有的东西，一份资产可以是它的一样成员。
 - **注意**：一份 DRB 可以把别的 DRB 放进来当成员，成员关系不成环。释放、删除或让一份睡眠，不改变它的成员（包括里层的 DRB）的生命周期。
@@ -1490,7 +1494,7 @@
 > **EN**: One resource in a DRB: which resource it points to (its resource kind, the identity that kind gives it, and the scope that kind reads), together with its role in this piece of work (a name and a one-line purpose). Its identity is the DRB plus a member id. The member id is stable within the DRB; a resource that is removed and then added again is a new member. Members are ordered. Making something a member neither transfers its ownership nor copies it.
 
 - **形态**：对象
-- **出处**：[DRB：DRB、成员与资源种类](../../product/drb/design.md#drb成员与资源种类)（rev 2）
+- **出处**：[DRB：DRB、成员与资源种类](../../product/drb/design.md#drb成员与资源种类)（rev 3）
 - **别混**：不是那样资源本身。同一个目录可以是两份 DRB 的成员，用途与范围各不相同；从一份 DRB 里移走它，目录照旧在。
 
 
@@ -1501,7 +1505,7 @@
 > **EN**: A class of resources that can be a member of a DRB. A domain that owns such resources gets this kind by contributing one item to the DRB extension point `drb.resources`. Its identity is its key on that point, and it appears and disappears with the contribution that carries it. The item answers: how to recognise a resource of this class, whether it can be used now, which operations it offers in this piece of work, whether its changes can be subscribed to, what it brings to a session that chose the DRB (working-directory roots and candidates for the selected resource layer), and what to wind up when the DRB sleeps, wakes, is released or is deleted. What it cannot do, it says it does not support. The DRB domain knows no concrete resource kind.
 
 - **形态**：对象
-- **出处**：[DRB：DRB、成员与资源种类](../../product/drb/design.md#drb成员与资源种类)（rev 2）
+- **出处**：[DRB：DRB、成员与资源种类](../../product/drb/design.md#drb成员与资源种类)（rev 3）
 - **别混**：不是[受管资源](grounding-and-isolation.md#ul-managed-resource--受管资源--managed-resource)。受管资源是可能跨进程存活、要进账本的进程、终端与文件批次。
 - **注意**：工作区、资产、画布的一叠与 DRB 自己各是一种。一份 Plugin 也可以带来一种。
 
@@ -1513,7 +1517,7 @@
 > **EN**: Creating a new DRB with an existing DRB as the reference. The new DRB has a new identity and records which DRB and which revision it was derived from. A person or an agent decides, member by member, whether to keep, refer to or newly create it. The reference DRB may be open or released. The new DRB does not inherit the in-flight calls, subscriptions, confirmations or using sessions of the reference DRB.
 
 - **形态**：过程
-- **出处**：[DRB：收场](../../product/drb/design.md#收场不用睡眠释放参考新建与删除)（rev 2）
+- **出处**：[DRB：收场](../../product/drb/design.md#收场不用睡眠释放参考新建与删除)（rev 3）
 - **别混**：不是选用。选用已有的一份保留原身份；参考新建得到另一份。
 
 

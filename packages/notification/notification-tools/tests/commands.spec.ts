@@ -19,7 +19,11 @@ describe('send', () => {
       value: { id: 'p1', recipients: [person], recalled: false },
     })
     const [entry] = await d.boxOf(person)
-    expect(entry).toMatchObject({ source: POSTS.source, type: POSTS.type, title: 'Title p1' })
+    expect(entry).toMatchObject({
+      source: POSTS.source,
+      type: POSTS.types.routine,
+      title: 'Title p1',
+    })
     const stored = d.store.facts(d.owner.tenant).sends.values().next().value!
     expect(stored.event).toMatchObject({
       subject: 'a1',
@@ -32,6 +36,27 @@ describe('send', () => {
     })
     expect(stored.identity.tenant).toBe(TENANT)
     expect(await d.boxOf(agent('a1'))).toEqual([])
+  })
+
+  it.each([
+    [{}, 'routine'],
+    [{ type: 'routine' }, 'routine'],
+    [{ type: 'urgent' }, 'urgent'],
+  ] as const)('a post with %o is of the %s type the application bound', async (more, type) => {
+    const d = domain()
+    await caller(d, 'a1').ok('send', post('p1', more))
+    const stored = d.store.facts(d.owner.tenant).sends.values().next().value!
+    expect(stored.event.type).toBe(POSTS.types[type])
+  })
+
+  it('a type that is neither urgent nor routine is refused before the domain is asked', async () => {
+    const d = domain()
+    const failure = await caller(d, 'a1').failure('send', post('p1', { type: 'post' }))
+    expect(failure).toEqual({
+      kind: 'invalid',
+      reason: 'type: Invalid option: expected one of "urgent"|"routine"',
+    })
+    expect(d.store.commits()).toBe(0)
   })
 
   it('the same id again is the same post; the same id with other content is a conflict', async () => {
@@ -69,13 +94,13 @@ describe('send', () => {
     const reader = caller(d, 'a2')
     await reader.ok('subscribe', {
       source: POSTS.source,
-      type: POSTS.type,
+      type: POSTS.types.routine,
       level: 'strong',
       scope: { kind: 'subject', equals: 'a1' },
     })
     await caller(d, 'a1').ok('subscribe', {
       source: POSTS.source,
-      type: POSTS.type,
+      type: POSTS.types.routine,
       level: 'strong',
     })
     expect(await caller(d, 'a1').ok('send', post('p1'))).toMatchObject({
@@ -105,13 +130,13 @@ describe('send', () => {
     [{ causalDepth: async () => 4 }, post('p1'), 'unsupported', /^causal-depth-exceeded: /],
     [{}, post('p1', { body: 'x'.repeat(1001) }), 'too-large', /^too-large: /],
     [
-      { posts: { source: 'agent.posts', type: 'nope' } },
+      { posts: { source: 'agent.posts', types: { urgent: 'nope', routine: 'nope' } } },
       post('p1'),
       'invalid',
       /^unknown-event-type: /,
     ],
     [
-      { posts: { source: 'Not A Source', type: 'post' } },
+      { posts: { ...POSTS, source: 'Not A Source' } },
       post('p1'),
       'invalid',
       /^invalid-source-name: /,

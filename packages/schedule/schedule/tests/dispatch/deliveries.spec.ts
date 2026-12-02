@@ -1,5 +1,6 @@
 import {
   ScheduleInstantSchema,
+  ScheduleWorkSchema,
   type ScheduleDelivery,
   type ScheduleDeliveryCarrier,
   type ScheduleNoticeAnswer,
@@ -8,7 +9,11 @@ import {
   type ScheduleResultCarrier,
 } from '@omne-harness/schedule-contract'
 import { describe, expect, it } from 'vitest'
-import { handDelivery, type DispatchDelivery } from '../../src/dispatch/deliveries.ts'
+import {
+  handDelivery,
+  resultNoticeOf,
+  type DispatchDelivery,
+} from '../../src/dispatch/deliveries.ts'
 import { createDispatcher } from '../../src/dispatch/dispatcher.ts'
 import type { NoticeFacts } from '../../src/dispatch/notices.ts'
 import type { DispatchCommand } from '../../src/dispatch/types.ts'
@@ -195,5 +200,61 @@ describe('a round of the dispatcher with deliveries', () => {
       command(publication, facts('pending'), facts('handed', { ref: 'p1' })),
       command(archive, facts('pending'), facts('handed', { ref: 'a1' })),
     ])
+  })
+})
+
+const agentWork = (policy: object) =>
+  ScheduleWorkSchema.parse({
+    kind: 'agent',
+    instruction: { purpose: '整理周报' },
+    session: { mode: 'existing', sessionRef: 'ses_one' },
+    materials: [],
+    returnTo: { kind: 'external', targetRef: 'ses_master' },
+    resultPolicy: {
+      audience: { kind: 'userDeliverable', target: { kind: 'owner' } },
+      publication: { kind: 'provider', providerRef: 'session' },
+      resultSeriesId: null,
+      archive: { kind: 'none' },
+      ...policy,
+    },
+  })
+
+describe('what a published result tells its audience', () => {
+  const handed = facts('handed', { ref: 'p1' })
+  it('a publication that took tells notify, inbox each its own event, and silent none', () => {
+    const told = (['notify', 'inbox', 'silent'] as const).map(attention =>
+      resultNoticeOf(agentWork({ attention }), 'publication', handed),
+    )
+    expect(told).toEqual(['result.notify', 'result.inbox', null])
+  })
+
+  it('tells nothing while the publication has not taken, nor for the other items', () => {
+    const work = agentWork({ attention: 'notify' })
+    const states = (['pending', 'unknown', 'refused'] as const).map(state =>
+      resultNoticeOf(work, 'publication', facts(state)),
+    )
+    const items = (['return', 'archive'] as const).map(item => resultNoticeOf(work, item, handed))
+    expect([...states, ...items]).toEqual([null, null, null, null, null])
+  })
+
+  it('an internal audience, silent by the contract, and work with no result policy tell nothing', () => {
+    const internal = agentWork({
+      audience: { kind: 'masterInternal' },
+      publication: { kind: 'none' },
+      attention: 'silent',
+    })
+    const program = ScheduleWorkSchema.parse({ kind: 'program', programRef: 'p', input: {} })
+    expect([
+      resultNoticeOf(internal, 'publication', handed),
+      resultNoticeOf(program, 'publication', handed),
+      resultNoticeOf(null, 'publication', handed),
+    ]).toEqual([null, null, null])
+    expect(() =>
+      agentWork({
+        audience: { kind: 'masterInternal' },
+        publication: { kind: 'none' },
+        attention: 'notify',
+      }),
+    ).toThrow('Internal results require no publication and silent attention')
   })
 })

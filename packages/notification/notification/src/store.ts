@@ -99,6 +99,7 @@ export interface NotificationStore {
     tenant: TenantId,
     recipient: RecipientRef,
   ): Promise<StoreRead<readonly Subscription[]>>
+  tenantSubscriptions(tenant: TenantId): Promise<StoreRead<readonly Subscription[]>>
   beat(tenant: TenantId, recipient: RecipientRef): Promise<StoreRead<Beat>>
   strategy(tenant: TenantId, recipient: RecipientRef): Promise<StoreRead<StrategyRecord | null>>
   focus(tenant: TenantId, recipient: RecipientRef): Promise<StoreRead<boolean>>

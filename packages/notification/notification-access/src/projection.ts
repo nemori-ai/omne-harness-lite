@@ -93,6 +93,7 @@ function causeOf(cause: Cause): NotificationSummaryBody['cause'] {
 export function summaryOf(summary: NotificationSummary): NotificationSummaryBody {
   const { identity, recipient, sequence, type, title, level, cause, acceptedAt, marks, external } =
     summary
+  const { subject, replaceKey } = summary
   return {
     source: identity.source,
     event: identity.eventId,
@@ -105,6 +106,8 @@ export function summaryOf(summary: NotificationSummary): NotificationSummaryBody
     acceptedAt: instantOf(acceptedAt),
     marks: marksOf(marks),
     external,
+    subject,
+    replaceKey,
   }
 }
 
@@ -121,7 +124,7 @@ export function viewOf(view: NotificationView): NotificationViewBody {
 /** Who made a subscription, as a schedule's author is shown: an agent by its session. */
 function creatorOf(creator: Subscription['creator']): NotificationSubscriptionBody['creator'] {
   return creator.kind === 'agent'
-    ? { kind: 'agent', session: creator.originatingSessionRef }
+    ? { kind: 'agent', session: creator.originatingSessionRef, call: creator.originatingCallRef }
     : { kind: creator.kind }
 }
 

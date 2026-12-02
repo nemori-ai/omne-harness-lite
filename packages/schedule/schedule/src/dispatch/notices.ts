@@ -26,7 +26,7 @@ export type NoticeStep = Readonly<{ kind: 'move'; next: NoticeFacts }> | Readonl
 export function noticesOf(
   before: JobFacts,
   after: JobFacts,
-): readonly Exclude<ScheduleNoticeEvent, 'due'>[] {
+): readonly Exclude<ScheduleNoticeEvent, 'due' | `result.${string}`>[] {
   if (before.state === after.state) return []
   if (after.state === 'running') return ['started']
   if (after.state === 'blocked') return ['blocked']

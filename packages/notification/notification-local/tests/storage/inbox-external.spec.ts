@@ -36,6 +36,8 @@ it('reads back whether each entry came from outside, as recorded when it was acc
     acceptedAt,
     marks: UNMARKED,
     external,
+    subject: 'repo/a',
+    replaceKey: null,
   })
   const x1 = entry('x1', 1, true, '2026-11-18T06:01:00.000Z')
   const query = { recipient: { kind: 'person' }, filter: 'all', after: null, limit: 10 } as const

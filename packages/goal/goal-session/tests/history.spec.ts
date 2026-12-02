@@ -3,6 +3,8 @@ import { HISTORY_PAGE_LIMIT, lastSaid, madeCalls, plainOf } from '../src/index.t
 import { SESSION, TENANT, world } from './world.ts'
 
 const text = (value: string) => ({ kind: 'string', value })
+/** A number as the session log writes it (`toJsonValue` of session-contract): its JSON lexeme. */
+const number = (value: number) => ({ kind: 'number', lexeme: String(value) })
 const object = (entries: Readonly<Record<string, unknown>>) => ({
   kind: 'object',
   entries: Object.entries(entries).map(([key, value]) => ({ key, value })),
@@ -46,7 +48,7 @@ describe('the plain data of a value the history keeps in its tagged form', () =>
     const tagged = object({
       command: text('write'),
       params: object({
-        lines: { kind: 'array', items: [{ kind: 'number', value: '12' }, { kind: 'null' }] },
+        lines: { kind: 'array', items: [number(12), { kind: 'null' }] },
         force: { kind: 'boolean', value: true },
       }),
     })
@@ -54,6 +56,14 @@ describe('the plain data of a value the history keeps in its tagged form', () =>
       command: 'write',
       params: { lines: [12, null], force: true },
     })
+  })
+
+  it('reads a number as the session log writes it', () => {
+    const tagged = object({
+      command: text('inbox'),
+      params: object({ limit: number(50), ratio: number(0.5) }),
+    })
+    expect(plainOf(tagged)).toEqual({ command: 'inbox', params: { limit: 50, ratio: 0.5 } })
   })
 
   it('keeps a value of another shape as it is', () => {

@@ -35,7 +35,7 @@ const script = toolCallsByRequest(body => {
         tool: 'Notifications',
         arguments: call('subscribe', {
           source: 'agent.posts',
-          type: 'post',
+          type: 'routine',
           level: 'strong',
           scope: { kind: 'subject', equals: subscribed },
           note: 'relay it',
@@ -137,7 +137,7 @@ describe('notifications reach the session of an entrusted agent on the release t
         await say(tree, writer, 'post now: p1')
         const woken = wokenIn(await settled(tree, relay, 2))
         expect(woken.map(({ depth }) => depth)).toEqual([1])
-        expect(woken[0]?.text).toContain('Source: agent.posts\nEvent type: post')
+        expect(woken[0]?.text).toContain('Source: agent.posts\nEvent type: routine')
         expect(woken[0]?.text).toContain(`Emitted by: the agent of session ${writer}`)
         expect(woken[0]?.text).toContain('carry it out:\nrelay it')
         expect(woken[0]?.text).toContain('Title: p1')

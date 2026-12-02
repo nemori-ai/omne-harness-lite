@@ -52,7 +52,7 @@ it(
       {
         model: 'deepseek/deepseek-v3.2',
         // Leave room for an ordinary control request on this small-window model.
-        nonresident: ['Code', 'OmneExtensions', 'Schedules'],
+        nonresident: ['Code', 'OmneExtensions', 'Schedules', 'watch-and-report'],
         script: async input => {
           const answer = await answers(input)
           // The selected release record pins DeepInfra as its serving provider.

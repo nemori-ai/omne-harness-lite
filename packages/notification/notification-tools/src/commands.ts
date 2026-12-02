@@ -91,7 +91,7 @@ const send: Handler<'send'> = async (reached, params, bound) => {
   const request = {
     identity: postIdentity(reached, bound, params.id),
     event: {
-      type: bound.posts.type,
+      type: bound.posts.types[params.type ?? 'routine'],
       subject: self.ref,
       at: bound.now(),
       content: { title: params.title, body: params.body ?? '', locator: params.locator ?? null },

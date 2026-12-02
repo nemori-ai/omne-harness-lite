@@ -95,7 +95,7 @@ const script = toolCallsByRequest(body => {
         tool: 'Notifications',
         arguments: call('subscribe', {
           source: 'agent.posts',
-          type: 'post',
+          type: 'routine',
           level: 'strong',
           scope: { kind: 'subject', equals: subscribed },
           note: 'take note',
@@ -462,6 +462,8 @@ describe('the attention strategy of a recipient on the release tree', () => {
         expect(first).toHaveLength(1)
         expect(first[0]).toContain('Title: p1')
         await settled(tree, reader, 3)
+        // An input said while the writer's run is still ending joins that run: wait for it to end first.
+        await settled(tree, writer, 2)
         await say(tree, writer, 'post now: p2')
         await settled(tree, writer, 3)
         await say(tree, writer, 'post now: p3')

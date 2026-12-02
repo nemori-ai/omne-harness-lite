@@ -9,6 +9,7 @@ export type {
   NotificationSessionChoice,
   NotificationSessionListing,
   NotificationSessionPicker,
+  SessionTitles,
 } from './model/sessions.ts'
 export {
   INBOX_SECTIONS,

@@ -7,8 +7,9 @@ import { describe, expect, it } from 'vitest'
 import type { DrbServices } from '@omne-harness/drb-contract'
 import { drbKey } from '@omne-harness/drb-cordis-contract/cordis'
 import { drbTenantOf } from '../../../src/rows/drb-session/targets.ts'
-import { runOmne, savedLoginProof, savedTenant } from '../../r9/support.ts'
+import { runOmne } from '../../r9/support.ts'
 import { onReleaseTree, toolCallsThenText, type ReleaseTree } from '../../support/release-tree.ts'
+import { drbsAs } from './person.ts'
 
 type Reply = { outcome: string; body: Record<string, any> }
 
@@ -16,20 +17,6 @@ async function ok(tree: ReleaseTree, args: readonly string[]): Promise<Reply> {
   const ran = await tree.cli(args)
   expect(ran.status, ran.stderr).toBe(0)
   return JSON.parse(ran.stdout) as Reply
-}
-
-/** One call of `drbs/v2/<operation>` as the account whose client state is `home`. */
-const caller = (tree: ReleaseTree, home: string) => async (operation: string, body: object) => {
-  const response = await fetch(`http://127.0.0.1:${String(tree.port)}/api/drbs/v2/${operation}`, {
-    method: 'POST',
-    headers: {
-      'content-type': 'application/json',
-      authorization: `Bearer ${savedLoginProof(home)}`,
-      'omne-message-id': `m-drb-${operation}`,
-    },
-    body: JSON.stringify({ tenant: savedTenant(home), ...body }),
-  })
-  return (await response.json()) as Reply
 }
 
 async function stranger(tree: ReleaseTree) {
@@ -41,7 +28,7 @@ async function stranger(tree: ReleaseTree) {
     const done = await runOmne({ args, home, server, cwd: base, credential: 'gina-pw-drb-71c2' })
     expect(done.status, done.stderr).toBe(0)
   }
-  return caller(tree, home)
+  return drbsAs(tree, home)
 }
 
 function drbOf(tree: ReleaseTree) {
@@ -92,7 +79,7 @@ describe('a DRB that holds a workspace instance, on the release tree', () => {
         const create = drbOf(tree)
         const id = await create(workspace, instance, ['docs', null])
 
-        const call = caller(tree, tree.home)
+        const call = drbsAs(tree)
         const shown = await call('show', { drb: id })
         expect(shown.outcome).toBe('succeeded')
         const states = (shown.body['members'] as { availability: { state: string } }[]).map(
