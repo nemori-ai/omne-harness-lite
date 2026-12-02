@@ -3,7 +3,7 @@ import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Place as Location } from '@omne-harness/perf-harness'
 import { clientOf } from './driver/client.ts'
-import { firstFrame } from './driver/observe.ts'
+import { firstFrame, keepObserving } from './driver/observe.ts'
 import { startLab, type Lab, type Readings, type StepLine } from './driver/lab.ts'
 import { until } from './driver/process.ts'
 import {
@@ -79,6 +79,7 @@ export type Trajectory = Readonly<{
   requests: number
   session: string
   others: number
+  frames?: number
   profiled?: Profiled
 }>
 
@@ -320,6 +321,7 @@ export type Setup = Readonly<{
   follow?: boolean
   resume?: Readonly<{ session: string; firstRound: number; othersBefore: number }>
   history?: boolean
+  observe?: boolean
 }>
 
 export type Watching = Readonly<{
@@ -483,6 +485,10 @@ export async function runRounds(
       server: lab.server,
     })
     const session = setup.resume?.session ?? (await client.session())
+    const observing =
+      setup.observe === true
+        ? keepObserving({ directory: place.dataDirectory, server: lab.server, session })
+        : null
     const from = process.hrtime.bigint()
     for (const [index, shape] of rounds.entries()) {
       const round = firstRound + index
@@ -531,6 +537,7 @@ export async function runRounds(
     }
     const wallMs = Number(process.hrtime.bigint() - from) / 1e6
     marks.push(Date.now())
+    const frames = observing === null ? null : await observing.stop()
     const history = setup.history === false ? '' : await client.history(session)
     const entryKinds = await lab.entryKinds()
     await close()
@@ -551,6 +558,7 @@ export async function runRounds(
       requests,
       session,
       others,
+      ...(frames === null ? {} : { frames }),
       ...(setup.profileTo === undefined ? {} : { profiled: { startedMs, marks } }),
     }
   } catch (error) {
