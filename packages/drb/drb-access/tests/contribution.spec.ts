@@ -294,13 +294,31 @@ describe('using, through the real services', () => {
   it('subscribes and unsubscribes a consumer, and hands over to a named session', async () => {
     const w = world()
     const drb = await w.make()
-    const sample = { tenant: TENANT, drb, consumer: 'session-2', filter: { member: 'm1' } }
+    const sample = { tenant: TENANT, drb, consumer: 'session-2', filter: null }
     w.ports.selected.set('session-2', drb as never)
-    expect((await w.call('subscribe', sample)).outcome).toBe('succeeded')
+    expect(await w.call('subscribe', { ...sample, filter: { member: 'm1' } })).toEqual({
+      outcome: 'invalid',
+      body: {
+        code: 'invalid-request',
+        reason: 'a DRB is followed as a whole or by one member: it takes no filter',
+        next: 'name the member to follow one member',
+      },
+    })
+    expect(await w.call('subscribe', sample)).toEqual({
+      outcome: 'succeeded',
+      body: { following: 1, waiting: [] },
+    })
     expect([...(w.ports.subscribed.get(drb as never) ?? [])]).toEqual(['session-2'])
-    expect(
-      (await w.call('unsubscribe', { tenant: TENANT, drb, consumer: 'session-2' })).outcome,
-    ).toBe('succeeded')
+    const one = await w.call('subscribe', { ...sample, member: 'drafts' })
+    expect([one.outcome, one.body.code, one.body.reason]).toEqual([
+      'invalid',
+      'query-only',
+      'its changes can only be read: search reads it again',
+    ])
+    expect(await w.call('unsubscribe', { tenant: TENANT, drb, consumer: 'session-2' })).toEqual({
+      outcome: 'succeeded',
+      body: { following: 0, waiting: [] },
+    })
     expect([...(w.ports.subscribed.get(drb as never) ?? [])]).toEqual([])
     const handed = await w.call('handoff', {
       tenant: TENANT,

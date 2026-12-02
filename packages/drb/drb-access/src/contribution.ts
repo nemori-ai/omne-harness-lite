@@ -46,6 +46,13 @@ const refused = (refusal: Refusal): Refused =>
     ? { outcome: 'not-found', body: refusalOf(refusal) }
     : { outcome: 'invalid', body: refusalOf(refusal) }
 
+const followOf = (body: Readonly<{ drb: string; consumer: string; member?: string }>) =>
+  ({
+    recipient: { kind: 'session', consumer: body.consumer },
+    drb: body.drb as DrbId,
+    member: body.member ?? null,
+  }) as const
+
 async function settled<T>(call: () => Promise<Outcome<T>>): Promise<Outcome<T> | null> {
   try {
     return await call()
@@ -213,18 +220,23 @@ function useHandlers(input: DrbContributionInput) {
   const subscribe: Handlers['subscribe'] = async (call, body) => {
     const ready = await prepare(input, call.principal, body.tenant)
     if (ready.outcome !== null) return ready
-    const filter = body.filter === null ? null : plainOf(body.filter)
+    if (body.filter !== null && plainOf(body.filter) !== null)
+      return refused({
+        code: 'invalid-request',
+        reason: 'a DRB is followed as a whole or by one member: it takes no filter',
+        next: 'name the member to follow one member',
+      })
     return committing(
-      () => ready.faces.use.subscribe(ready.asker, body.consumer, id(body.drb), filter),
-      () => succeeded({}),
+      () => ready.faces.use.subscribe(ready.asker, followOf(body)),
+      value => succeeded(value),
     )
   }
   const unsubscribe: Handlers['unsubscribe'] = async (call, body) => {
     const ready = await prepare(input, call.principal, body.tenant)
     if (ready.outcome !== null) return ready
     return committing(
-      () => ready.faces.use.unsubscribe(ready.asker, body.consumer, id(body.drb)),
-      () => succeeded({}),
+      () => ready.faces.use.unsubscribe(ready.asker, followOf(body)),
+      value => succeeded(value),
     )
   }
   const handoff: Handlers['handoff'] = async (call, body) => {

@@ -36,6 +36,7 @@ import type { Asking } from '../asking.ts'
 import { done, refused, unavailable, uncommitted, unread } from '../outcome.ts'
 import { liveOf, NO_PORT, type DrbDependencies } from './context.ts'
 import { pruneAround } from './reach.ts'
+import { settlingOf } from './subscriptions.ts'
 
 const RECENT = 20
 const HANDOFFS = 5
@@ -308,6 +309,7 @@ export function createManage(deps: DrbDependencies) {
         return refused({ ...why, detail })
       }
       await pruneAround(deps, asker, id)
+      await settlingOf(deps).refresh(asker, id)
       return done({ drb: answer.value.drb, added: answer.value.added })
     },
 

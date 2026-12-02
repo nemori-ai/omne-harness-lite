@@ -24,6 +24,21 @@ export function liveCalls(ctx: Context): Map<string, LiveCall> {
   return created
 }
 
+const lent = new WeakMap<Context, Map<string, CallOrigin>>()
+/** Origins lent for the time of one write: a row that writes for a call that ended names the session and the call that asked for it. */
+export function lentOrigins(ctx: Context): Map<string, CallOrigin> {
+  const found = lent.get(ctx.root) ?? new Map<string, CallOrigin>()
+  lent.set(ctx.root, found)
+  return found
+}
+
+/** Who a call is: the call while it is open, else an origin lent for it now. */
+export function callOrigin(ctx: Context) {
+  const live = liveCallOrigin(ctx)
+  return (tenantRef: string, call: string): CallOrigin | undefined =>
+    live(tenantRef, call) ?? lentOrigins(ctx).get(liveCallKey(tenantRef, call))
+}
+
 export function liveCallOrigin(ctx: Context) {
   return (tenantRef: string, call: string): CallOrigin | undefined => {
     const live = liveCalls(ctx).get(liveCallKey(tenantRef, call))

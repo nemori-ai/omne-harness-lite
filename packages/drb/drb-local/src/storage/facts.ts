@@ -1,7 +1,10 @@
 import { z } from 'zod'
 import {
   drbSchema,
+  feedKey,
   instantSchema,
+  intentKey,
+  wantedKey,
   type Drb,
   type DrbId,
   type Instant,
@@ -13,7 +16,10 @@ import { stillUsing, type DrbTxn, type OperationEntry } from '@omne-harness/drb'
 import type { QueryRows, SqlValue } from '@omne-harness/sql-contract/worker'
 import {
   adoptedSelectionSchema,
+  feedSchema,
+  intentSchema,
   outboxItemSchema,
+  writtenSchema,
   pendingSettleSchema,
   recordEntrySchema,
   requestRecordSchema,
@@ -185,6 +191,39 @@ export function sqlTxn(port: SqlPort): DrbTxn {
     },
     dropAdoptions(drb) {
       port.execute('DELETE FROM drb_adoptions WHERE drb = ?', [drb])
+    },
+    intents: () => rows(port, intentSchema, 'SELECT record FROM drb_intents ORDER BY rowid', []),
+    putIntent(intent) {
+      port.execute(
+        'INSERT INTO drb_intents (key, drb, record) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET record = excluded.record',
+        [intentKey(intent), intent.drb, JSON.stringify(intent)],
+      )
+    },
+    dropIntent: key =>
+      port.execute('DELETE FROM drb_intents WHERE key = ? RETURNING key', [key]).rows.length > 0,
+    feeds: () => rows(port, feedSchema, 'SELECT record FROM drb_feeds ORDER BY rowid', []),
+    putFeed(feed) {
+      port.execute(
+        'INSERT INTO drb_feeds (key, record) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET record = excluded.record',
+        [feedKey(feed.within, feed.member), JSON.stringify(feed)],
+      )
+    },
+    written: () => rows(port, writtenSchema, 'SELECT record FROM drb_written ORDER BY rowid', []),
+    putWritten(row) {
+      port.execute(
+        'INSERT INTO drb_written (key, record) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET record = excluded.record',
+        [wantedKey(row), JSON.stringify(row)],
+      )
+    },
+    dropWritten(key) {
+      port.execute('DELETE FROM drb_written WHERE key = ?', [key])
+    },
+    tick(name) {
+      const [row] = port.execute(
+        'INSERT INTO drb_graph (name, version) VALUES (?, 1) ON CONFLICT(name) DO UPDATE SET version = version + 1 RETURNING version',
+        [`tick:${name}`],
+      ).rows
+      return Number(count.parse(row?.[0]))
     },
     putOutbox(item) {
       port.execute(

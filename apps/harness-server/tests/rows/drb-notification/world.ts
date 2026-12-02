@@ -30,6 +30,7 @@ import { subscriptionCreators } from '../../../src/rows/notification/creators.ts
 import { drainOutbox, type OutboxReads } from '../../../src/rows/drb-notification/outbox.ts'
 import { drbAdmission, drbSource } from '../../../src/rows/drb-notification/source.ts'
 import { drbSubscriptions } from '../../../src/rows/drb-notification/subscriptions.ts'
+import type { CallOrigin } from '../../../src/rows/tool-bindings/live-calls.ts'
 
 export const TENANT = 'org:acme/acct:ana' as DrbTenantId
 export const NOTIFIED = tenantIdSchema.parse(TENANT)
@@ -62,18 +63,19 @@ export function world() {
   })
   const CALL = 'call-of-'
   const calls = new Map<unknown, string>()
+  /** `calls` false: every tool call has ended, so a creator is known only while the port lends one. */
+  const live = { sending: true, calls: true }
+  const lent = new Map<string, CallOrigin>()
+  const originOfCall = (call: string | undefined): CallOrigin | undefined =>
+    call?.startsWith(CALL)
+      ? { actorRef: `agent-of-${call.slice(CALL.length)}`, session: call.slice(CALL.length), call }
+      : undefined
   const subscriptions = createSubscriptions({
     authority,
     store,
     sources,
-    creators: subscriptionCreators((_tenant, call) =>
-      call.startsWith(CALL)
-        ? {
-            actorRef: `agent-of-${call.slice(CALL.length)}`,
-            session: call.slice(CALL.length),
-            call,
-          }
-        : undefined,
+    creators: subscriptionCreators(
+      (_tenant, call) => (live.calls ? originOfCall(call) : undefined) ?? lent.get(call),
     ),
     clock,
     defaults,
@@ -87,16 +89,22 @@ export function world() {
     clock,
     pageLimit: 50,
   })
-  const live = { sending: true }
   const sendingNow = () => (live.sending ? sending : undefined)
   const drbPorts = fakePorts()
   let minted = 0
   let services: DrbServices
   const port = drbSubscriptions({
     subscriptions: () => subscriptions,
-    sending: sendingNow,
     consumers: () => drbPorts.ports().consumers,
-    callOf: asker => calls.get(asker.principal),
+    originOf: asker => originOfCall(calls.get(asker.principal)),
+    async lend(_tenant, origin, run) {
+      lent.set(origin.call, origin)
+      try {
+        return await run()
+      } finally {
+        lent.delete(origin.call)
+      }
+    },
   })
   services = createDrbServices({
     store: createMemoryStore(),
@@ -172,3 +180,6 @@ export function world() {
     drain: () => drainOutbox(reads, TENANT),
   }
 }
+
+export const follow = (consumer: string, drb: DrbId, member: string | null = null) =>
+  ({ recipient: { kind: 'session', consumer }, drb, member }) as const

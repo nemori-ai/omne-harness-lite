@@ -20,6 +20,7 @@ import {
   type TenantId,
 } from '@omne-harness/drb-contract'
 import type { DrbTxn } from '../txn.ts'
+import { oweSubscriptions } from './subscribe.ts'
 
 export type CreateCommand = Readonly<{
   id: DrbId
@@ -117,6 +118,7 @@ export function adjustDrb(txn: DrbTxn, command: AdjustCommand): AdjustResult {
   if (result.kind !== 'adjusted') return result
   txn.putDrb(result.drb)
   if (result.touchesGraph) txn.bumpGraph()
+  oweSubscriptions(txn, command.at)
   txn.appendRecord(id, at, by, { kind: 'adjusted', revision: result.drb.definition.revision })
   return result
 }
@@ -140,5 +142,6 @@ export function sleepDrb(txn: DrbTxn, { id, to, by, at }: SleepCommand): SleepRe
   txn.putDrb(next)
   const kind = to === 'sleeping' ? 'slept' : 'woke'
   txn.appendRecord(id, at, by, { kind, revision: next.definition.revision })
+  oweSubscriptions(txn, at)
   return { kind: 'changed', drb: next }
 }

@@ -385,6 +385,7 @@ describe('what a close is judged against', () => {
     const outbox = await w.store.outbox(TENANT)
     expect(outbox.kind === 'read' && outbox.value.map(item => item.id)).toEqual([
       `operation:${id}:2`,
+      `unsub:${id}`,
     ])
   })
 })

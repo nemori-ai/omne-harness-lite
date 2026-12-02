@@ -5,10 +5,14 @@ import {
   instantSchema,
   memberIdSchema,
   resourceRefSchema,
+  subscriptionEntrySchema,
+  type Feed,
+  type Intent,
   type Json,
   type OutboxItem,
   type PendingSettle,
   type RecordEntry,
+  type Written,
 } from '@omne-harness/drb-contract'
 import type { AdoptedSelection, RequestRecord } from '@omne-harness/drb'
 
@@ -17,6 +21,7 @@ export const PROTOCOL = 'drb-persistence/1'
 export const HANDLER = 'drb.repository'
 export const MIGRATION = { owner: PARTICIPANT, id: 'drb-1' }
 export const CONSUMERS_MIGRATION = { owner: PARTICIPANT, id: 'drb-2' }
+export const FOLLOW_MIGRATION = { owner: PARTICIPANT, id: 'drb-3' }
 export const TABLES = [
   'drb_drbs',
   'drb_records',
@@ -26,6 +31,10 @@ export const TABLES = [
   'drb_graph',
   'drb_adoptions',
 ]
+
+/** The tables of `drb-3`: who follows what, how each member is subscribed to, and what was written in Notification. */
+export const FOLLOW_TABLES = ['drb_intents', 'drb_feeds', 'drb_written']
+export const ALL_TABLES = [...TABLES, ...FOLLOW_TABLES]
 
 const seq = z.number().int().positive()
 const text = z.string()
@@ -93,6 +102,13 @@ export const outboxItemSchema = z.discriminatedUnion('kind', [
     at: instantSchema,
     outers: z.array(drbIdSchema).optional(),
   }),
+  z.strictObject({ id: text, kind: z.literal('subscriptions'), at: instantSchema }),
+  z.strictObject({
+    id: text,
+    kind: z.literal('unsubscribe-members'),
+    drb: drbIdSchema,
+    at: instantSchema,
+  }),
   z.strictObject({
     id: text,
     kind: z.literal('note'),
@@ -130,6 +146,36 @@ export const adoptedSelectionSchema = z.strictObject({
   layer: z.array(z.strictObject({ key: text, source: jsonSchema, from })),
 }) as unknown as z.ZodType<AdoptedSelection>
 
+const recipientSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('session'), consumer: text }),
+  z.strictObject({ kind: z.literal('person') }),
+])
+const levelSchema = z.enum(['weak', 'strong'])
+export const intentSchema = z.strictObject({
+  drb: drbIdSchema,
+  recipient: recipientSchema,
+  member: z.array(memberIdSchema).nullable(),
+  level: levelSchema,
+  origin: jsonSchema,
+  at: instantSchema,
+}) as unknown as z.ZodType<Intent>
+export const feedSchema = z.strictObject({
+  within: drbIdSchema,
+  member: memberIdSchema,
+  feed: z.strictObject({ source: text, entries: z.array(subscriptionEntrySchema) }).nullable(),
+}) as unknown as z.ZodType<Feed>
+export const writtenSchema = z.strictObject({
+  recipient: recipientSchema,
+  target: z.discriminatedUnion('kind', [
+    z.strictObject({ kind: z.literal('drb'), drb: drbIdSchema }),
+    z.strictObject({ kind: z.literal('member'), source: text, entry: subscriptionEntrySchema }),
+  ]),
+  level: levelSchema,
+  origin: jsonSchema,
+  state: z.enum(['writing', 'written', 'theirs', 'refused']),
+  reason: text.optional(),
+}) as unknown as z.ZodType<Written>
+
 /** The most rows one statement may return. More is a failure, never a shorter answer. */
 export const ROW_LIMIT = 20_000
 
@@ -144,5 +190,6 @@ export const SCRIPTS = [
   'pending',
   'dropOutbox',
   'adopt',
+  'subscription',
 ] as const
 export type ScriptName = (typeof SCRIPTS)[number]

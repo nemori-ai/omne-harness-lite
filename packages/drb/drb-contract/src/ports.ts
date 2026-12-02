@@ -1,4 +1,5 @@
 import type { Asker, ResourceKind } from './resource.ts'
+import type { Recipient, Target, Wanted } from './subscriptions.ts'
 import type { DrbId, HandoffStanding, Instant, Json, TenantId } from './values.ts'
 
 /** What a port read. Anything but `read` means it is not known: it never means there is none. */
@@ -23,9 +24,14 @@ export type PortAnswer =
 /** The subscriptions to a DRB as a source of notifications. They are notification's facts. */
 export interface Subscriptions {
   of(tenant: TenantId, drb: DrbId): Promise<PortRead<readonly string[]>>
-  subscribe(asker: Asker, consumer: string, drb: DrbId, filter: Json | null): Promise<PortAnswer>
-  unsubscribe(asker: Asker, consumer: string, drb: DrbId): Promise<PortAnswer>
-  prune(tenant: TenantId, consumer: string, drbs: readonly DrbId[]): Promise<PortAnswer>
+  standing(
+    tenant: TenantId,
+    drb: DrbId,
+  ): Promise<PortRead<readonly Readonly<{ consumer: string; origin: Json }>[]>>
+  origin(asker: Asker, recipient: Recipient): Promise<PortRead<Json>>
+  has(tenant: TenantId, recipient: Recipient, target: Target): Promise<PortRead<boolean>>
+  write(tenant: TenantId, wanted: Wanted): Promise<PortAnswer>
+  remove(tenant: TenantId, recipient: Recipient, target: Target): Promise<PortAnswer>
 }
 
 export interface Handoffs {

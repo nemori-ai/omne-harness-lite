@@ -1,4 +1,4 @@
-import type { NoteInput, Noted, Outcome, PortAnswer } from '@omne-harness/drb-contract'
+import type { FollowInput, NoteInput, Noted, Outcome, PortAnswer } from '@omne-harness/drb-contract'
 import {
   admit,
   memberAt,
@@ -9,7 +9,6 @@ import {
   type Actor,
   type Asker,
   type DrbId,
-  type Json,
   type MemberPath,
   type Standing,
 } from '@omne-harness/drb-contract'
@@ -17,6 +16,7 @@ import { done, refused, unavailable, uncommitted, unread, UNKNOWN } from '../out
 import { pathOf } from './address.ts'
 import { liveOf, NO_PORT, type DrbDependencies } from './context.ts'
 import { reconcile } from './reach.ts'
+import { subscribeTo, unsubscribeFrom } from './follow.ts'
 
 const ported = (answer: PortAnswer): Outcome<null> => {
   if (answer.kind === 'done') return done(null)
@@ -95,26 +95,9 @@ export function createUse(deps: DrbDependencies) {
     moved: (asker: Asker, by: Actor, consumer: string, to: DrbId | null): Promise<Outcome<null>> =>
       reconcile(deps, asker, by, consumer, to),
 
-    async subscribe(
-      asker: Asker,
-      consumer: string,
-      drb: DrbId,
-      filter: Json | null,
-    ): Promise<Outcome<null>> {
-      const admitted = await inUse(asker, drb)
-      if (admitted.kind !== 'done') return admitted
-      const reached = await reaches(asker, consumer, drb)
-      if (reached.kind !== 'done') return reached
-      const { subscriptions } = deps.ports()
-      if (subscriptions === undefined) return unavailable(NO_PORT('subscriptions'))
-      return ported(await subscriptions.subscribe(asker, consumer, drb, filter))
-    },
-
-    async unsubscribe(asker: Asker, consumer: string, drb: DrbId): Promise<Outcome<null>> {
-      const { subscriptions } = deps.ports()
-      if (subscriptions === undefined) return unavailable(NO_PORT('subscriptions'))
-      return ported(await subscriptions.unsubscribe(asker, consumer, drb))
-    },
+    subscribe: (asker: Asker, input: FollowInput) =>
+      subscribeTo(deps, { inUse, reaches }, asker, input),
+    unsubscribe: (asker: Asker, input: FollowInput) => unsubscribeFrom(deps, asker, input),
 
     /** How a DRB stands, from its own row alone: what admitting a subscription to it asks. */
     async standing(asker: Asker, drb: DrbId): Promise<Outcome<Standing>> {

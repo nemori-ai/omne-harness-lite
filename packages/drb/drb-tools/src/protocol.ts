@@ -91,6 +91,7 @@ const RECORD_KINDS = [
   'unsettled-at-release',
 ] as const satisfies readonly RecordKind[]
 const request = z.string().min(1).max(200)
+const memberPath = z.string().min(1).max(400)
 const title = z.string().min(1).max(120)
 const purpose = z.string().max(600)
 const scope = z.string().max(600)
@@ -142,8 +143,8 @@ const shapes = {
       .max(64)
       .optional(),
   }),
-  subscribe: z.strictObject({ drb: drb.optional() }),
-  unsubscribe: z.strictObject({ drb: drb.optional() }),
+  subscribe: z.strictObject({ member: memberPath.optional(), drb: drb.optional() }),
+  unsubscribe: z.strictObject({ member: memberPath.optional(), drb: drb.optional() }),
   handoff: z.strictObject({
     to: z.string().min(1).max(500),
     message: z.string().min(1).max(4000),
@@ -152,7 +153,7 @@ const shapes = {
   }),
   note: z.strictObject({
     message: z.string().min(1).max(4000),
-    member: z.string().min(1).max(400).optional(),
+    member: memberPath.optional(),
     request: request.optional(),
     drb: drb.optional(),
   }),
@@ -203,8 +204,8 @@ export const drbSummaries: Readonly<Record<DrbCommandName, string>> = {
   adjust:
     'Change members, purpose, scope or sleep at the revision you read; refused when it changed since.',
   subscribe:
-    'Follow the changes of a DRB this session uses, as a whole. To follow one member, subscribe with Notifications to the source and filter show gives for it.',
-  unsubscribe: 'Stop following the changes of a DRB.',
+    'Follow the changes of a DRB this session uses: the whole DRB with the changes of its members, or one member alone (member: named as in do, without an operation). A member whose changes can only be read is refused, saying how to read it.',
+  unsubscribe: 'Stop following a DRB, or the one member named.',
   handoff:
     'Hand work over to the named session; refused when that session cannot take it, never given to another.',
   note: 'Leave a remark on the DRB, or on one member (member: named as in do, without an operation), for those who follow it. It asks nobody to act: to have a session act on it, handoff.',

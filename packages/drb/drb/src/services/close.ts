@@ -25,6 +25,7 @@ import { done, refused, unavailable, uncommitted, unread } from '../outcome.ts'
 import type { Asking } from '../asking.ts'
 import { liveOf, NO_PORT, type DrbDependencies } from './context.ts'
 import { reconcileTenant } from './reach.ts'
+import { settlingOf } from './subscriptions.ts'
 
 const RECORDS = 100_000
 const STAYS = ['成员本身：它们指向的东西不动', '各会话的记录，以及经它发出的调用的结局']
@@ -299,6 +300,7 @@ async function sleep(
   if (answer.value.kind === 'refused') return refused(answer.value.refusal)
   const { drb, kind } = answer.value
   const event = to === 'sleeping' ? 'sleep' : 'wake'
+  if (kind === 'changed' && to === 'awake') await settlingOf(deps).refresh(asker, id)
   return done({ drb, pending: kind === 'changed' ? await settle(deps, asker, drb, event) : [] })
 }
 
@@ -353,6 +355,7 @@ async function idle(deps: DrbDependencies, asker: Asker, by: Actor): Promise<Out
     if (answer.kind === 'done') (step === 'sleep' ? swept.slept : swept.woke).push(drb.id)
     else swept.unread.push({ drb: drb.id, reason: `the ${step} answered ${answer.kind}` })
   }
+  await settlingOf(deps).settle(asker.tenant)
   return done(swept)
 }
 

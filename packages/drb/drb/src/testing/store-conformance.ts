@@ -1,18 +1,24 @@
 import assert from 'node:assert/strict'
 import {
+  intentKey,
+  wantedKey,
   DRB_KIND,
   type Actor,
   type DrbId,
+  type Feed,
   type Instant,
+  type Intent,
   type MemberId,
   type PendingSettle,
   type ResourceRef,
   type SettleEvent,
   type TenantId,
+  type Written,
 } from '@omne-harness/drb-contract'
 import type { DrbStore, StoreAnswer, StoreRead } from '../store.ts'
 import type { CloseCommand } from '../transactions/close.ts'
 import type { CreateCommand } from '../transactions/manage.ts'
+import type { SubscriptionCommand } from '../transactions/subscribe.ts'
 import type { AdoptedSelection } from '../txn.ts'
 
 export type StoreCase = Readonly<{
@@ -384,9 +390,12 @@ export const storeConformance: readonly StoreCase[] = [
       )
       assert.deepEqual(
         value(await store.outbox(T1)).filter(item =>
-          item.kind === 'source-closed' ? item.drb === id('a') : item.member === id('a'),
+          item.kind === 'member-life'
+            ? item.member === id('a')
+            : 'drb' in item && item.drb === id('a') && item.kind !== 'operation',
         ),
         [
+          { id: `unsub:${id('a')}`, kind: 'unsubscribe-members', drb: id('a'), at: at(9) },
           {
             id: `closed:${id('a')}`,
             kind: 'source-closed',
@@ -473,7 +482,7 @@ export const storeConformance: readonly StoreCase[] = [
         value(await store.outbox(T1))
           .filter(item => item.id.includes(id('a')))
           .map(item => item.id),
-        [`closed:${id('a')}`],
+        [`unsub:${id('a')}`, `closed:${id('a')}`],
       )
       assert.deepEqual(committed(await store.close(T1, closing('a', { action: 'delete' }))), {
         kind: 'already',
@@ -731,6 +740,99 @@ export const storeConformance: readonly StoreCase[] = [
           [[id('b')], [id('a')], [], ['s2'], [], []],
         ],
       )
+    },
+  },
+  {
+    name: 'who follows what is kept by recipient, DRB and member; a commit that changes it owes one reconciling; a close ends the intents on that DRB alone and owes the removal before the closing',
+    async run(make) {
+      const store = await make()
+      for (const name of ['a', 'b']) committed(await store.create(T1, creation(name)))
+      const session = { kind: 'session', consumer: 's1' } as const
+      const intent = (drb: string, member: string | null, minute: number): Intent => ({
+        drb: id(drb),
+        recipient: session,
+        member: member === null ? null : [member as MemberId],
+        level: 'weak',
+        origin: { call: 'c1' },
+        at: at(minute),
+      })
+      const entry = { type: 'changed', scope: { kind: 'subject', equals: 'x' } } as const
+      const feed: Feed = {
+        within: id('a'),
+        member: 'm1' as MemberId,
+        feed: { source: 'files.changes', entries: [entry] },
+      }
+      const quiet: Feed = { within: id('a'), member: 'm2' as MemberId, feed: null }
+      const subscribe = (command: SubscriptionCommand) => store.subscription(T1, command)
+      const intend = (i: Intent, feeds: readonly Feed[] = []) =>
+        subscribe({ kind: 'intend', intent: i, feeds })
+      assert.deepEqual(committed(await subscribe({ kind: 'feeds', feeds: [feed], at: at(2) })), {
+        kind: 'done',
+        changed: 0,
+      })
+      assert.deepEqual(value(await store.outbox(T1)), [])
+      committed(await intend(intent('a', null, 3), [feed, quiet]))
+      committed(await intend({ ...intent('a', null, 4), level: 'strong' }))
+      committed(await intend(intent('a', 'm1', 5)))
+      committed(await intend(intent('b', null, 6)))
+      const gone = committed(await intend(intent('nothere', null, 7)))
+      assert.equal(gone.kind === 'refused' && gone.refusal.code, 'not-found')
+      const row: Written = {
+        recipient: session,
+        target: { kind: 'member', source: 'files.changes', entry },
+        level: 'weak',
+        origin: { call: 'c1' },
+        state: 'writing',
+      }
+      committed(await subscribe({ kind: 'row', row }))
+      committed(await subscribe({ kind: 'row', row: { ...row, state: 'refused', reason: 'no' } }))
+      const adopted = [
+        intent('a', null, 8),
+        { ...intent('b', 'm1', 8), recipient: { kind: 'person' } as const },
+      ]
+      assert.deepEqual(committed(await subscribe({ kind: 'adopt', intents: adopted })), {
+        kind: 'done',
+        changed: 1,
+      })
+      assert.deepEqual(value(await store.following(T1)), {
+        intents: [
+          { ...intent('a', null, 4), level: 'strong' },
+          intent('a', 'm1', 5),
+          intent('b', null, 6),
+          adopted[1],
+        ],
+        feeds: [feed, quiet],
+        written: [{ ...row, state: 'refused', reason: 'no' }],
+      })
+      assert.deepEqual(value(await store.following(T2)), { intents: [], feeds: [], written: [] })
+      const ids = async () => value(await store.outbox(T1)).map(item => item.id)
+      assert.deepEqual(await ids(), ['subs:1', 'subs:2', 'subs:3', 'subs:4'])
+      committed(await store.sleep(T1, { id: id('b'), to: 'sleeping', by: PERSON, at: at(9) }))
+      const left = { kind: 'leave', consumer: 's1', reached: [id('b')], at: at(10) } as const
+      assert.deepEqual(committed(await subscribe(left)), { kind: 'done', changed: 2 })
+      assert.deepEqual(committed(await subscribe(left)), { kind: 'done', changed: 0 })
+      const key = intentKey(intent('b', null, 6))
+      assert.deepEqual(
+        [
+          committed(await subscribe({ kind: 'forget', key: 'no such key', at: at(11) })),
+          committed(await subscribe({ kind: 'unrow', key: wantedKey(row) })),
+          await ids(),
+        ],
+        [
+          { kind: 'done', changed: 0 },
+          { kind: 'done', changed: 1 },
+          ['subs:1', 'subs:2', 'subs:3', 'subs:4', 'subs:5', 'subs:6'],
+        ],
+      )
+      committed(await store.close(T1, closing('b')))
+      assert.deepEqual(
+        [value(await store.following(T1)).intents, (await ids()).slice(6)],
+        [[], [`unsub:${id('b')}`, `closed:${id('b')}`]],
+      )
+      assert.deepEqual(committed(await subscribe({ kind: 'forget', key, at: at(12) })), {
+        kind: 'done',
+        changed: 0,
+      })
     },
   },
 ]

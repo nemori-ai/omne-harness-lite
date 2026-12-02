@@ -5349,7 +5349,10 @@ export declare const drbProtocol: {
                     readonly next: string;
                     readonly reason: string;
                 }>;
-                readonly succeeded: import("@omne-harness/public-contract").Codec<{}>;
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly following?: number;
+                    readonly waiting?: readonly string[];
+                }>;
                 readonly "basis-unavailable": true;
                 readonly denied: true;
                 readonly "protocol-rejected": true;
@@ -5363,6 +5366,7 @@ export declare const drbProtocol: {
                 readonly consumer: string;
                 readonly drb: string;
                 readonly filter: import("@omne-harness/json-text").JsonValue | null;
+                readonly member?: string;
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;
             }>;
         };
@@ -5386,7 +5390,10 @@ export declare const drbProtocol: {
                     readonly next: string;
                     readonly reason: string;
                 }>;
-                readonly succeeded: import("@omne-harness/public-contract").Codec<{}>;
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly following?: number;
+                    readonly waiting?: readonly string[];
+                }>;
                 readonly "basis-unavailable": true;
                 readonly denied: true;
                 readonly "protocol-rejected": true;
@@ -5399,6 +5406,7 @@ export declare const drbProtocol: {
             readonly body: import("@omne-harness/public-contract").Codec<{
                 readonly consumer: string;
                 readonly drb: string;
+                readonly member?: string;
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;
             }>;
         };

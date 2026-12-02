@@ -4,6 +4,7 @@ import type { Derived } from './derive.ts'
 import type { Standing } from './lifecycle.ts'
 import type { Calling, Consumer, PortAnswer, PortRead } from './ports.ts'
 import type { Impact } from './release.ts'
+import type { Followed, Level, Recipient } from './subscriptions.ts'
 import type {
   Asker,
   Availability,
@@ -67,6 +68,8 @@ export type OutboxItem =
       at: Instant
       outers?: readonly DrbId[]
     }>
+  | Readonly<{ id: string; kind: 'subscriptions'; at: Instant }>
+  | Readonly<{ id: string; kind: 'unsubscribe-members'; drb: DrbId; at: Instant }>
   | Readonly<{
       id: string
       kind: 'note'
@@ -182,6 +185,13 @@ export interface DrbManage {
   ): Promise<Outcome<readonly RecordRead[]>>
 }
 
+export type FollowInput = Readonly<{
+  recipient: Recipient
+  drb: DrbId
+  member: string | null
+  level?: Level
+}>
+
 export interface DrbUse {
   use(
     asker: Asker,
@@ -192,8 +202,8 @@ export interface DrbUse {
   ): Promise<Outcome<null>>
   leave(asker: Asker, by: Actor, consumer: string, request: string): Promise<Outcome<DrbId | null>>
   moved(asker: Asker, by: Actor, consumer: string, to: DrbId | null): Promise<Outcome<null>>
-  subscribe(asker: Asker, consumer: string, drb: DrbId, filter: Json | null): Promise<Outcome<null>>
-  unsubscribe(asker: Asker, consumer: string, drb: DrbId): Promise<Outcome<null>>
+  subscribe(asker: Asker, input: FollowInput): Promise<Outcome<Followed>>
+  unsubscribe(asker: Asker, input: FollowInput): Promise<Outcome<Followed>>
   standing(asker: Asker, drb: DrbId): Promise<Outcome<Standing>>
   handoff(
     asker: Asker,
@@ -250,6 +260,7 @@ export interface DrbSelections {
 export interface DrbOutbox {
   pending(tenant: TenantId): Promise<PortRead<readonly OutboxItem[]>>
   handed(tenant: TenantId, id: string): Promise<PortAnswer>
+  settle(tenant: TenantId, kind: OutboxItem['kind']): Promise<PortAnswer>
 }
 
 /** The application services of DRB: the one implementation the tool, the protocol and the adapters share. */

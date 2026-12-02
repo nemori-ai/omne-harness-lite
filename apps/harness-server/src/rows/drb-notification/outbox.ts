@@ -164,11 +164,8 @@ export type OutboxReads = Readonly<{
 }>
 
 /** Hands one item to Notification; true only when Notification took it. */
-async function handOver(
-  reads: OutboxReads,
-  tenant: DrbTenantId,
-  item: OutboxItem,
-): Promise<boolean> {
+type Handed = Exclude<OutboxItem, { kind: 'subscriptions' | 'unsubscribe-members' }>
+async function handOver(reads: OutboxReads, tenant: DrbTenantId, item: Handed): Promise<boolean> {
   const services = reads.services()
   if (services === undefined) return false
   if (item.kind === 'operation') {
@@ -214,8 +211,27 @@ export async function drainOutbox(reads: OutboxReads, tenant: DrbTenantId): Prom
   if (outbox === undefined) return
   const pending = await outbox.pending(tenant)
   if (pending.kind !== 'read') return
-  for (const item of pending.value)
-    if (await handOver(reads, tenant, item)) await outbox.handed(tenant, item.id)
+  const held = new Set<DrbId>()
+  for (const item of pending.value) {
+    if (item.kind === 'source-closed' && held.has(item.drb)) continue
+    if (item.kind === 'subscriptions' || item.kind === 'unsubscribe-members') {
+      const settled = await outbox.settle(tenant, item.kind).catch(() => null)
+      if (settled?.kind === 'done') await outbox.handed(tenant, item.id)
+      else if (item.kind === 'unsubscribe-members') held.add(item.drb)
+    } else if (await handOver(reads, tenant, item)) await outbox.handed(tenant, item.id)
+  }
+}
+
+export function withFirstPass(reads: OutboxReads, drain: (tenant: DrbTenantId) => Promise<void>) {
+  const passed = new Set<string>()
+  return async (tenant: DrbTenantId): Promise<void> => {
+    const outbox = reads.services()?.outbox
+    if (outbox !== undefined && !passed.has(tenant)) {
+      const first = await outbox.settle(tenant, 'subscriptions').catch(() => null)
+      if (first?.kind === 'done') passed.add(tenant)
+    }
+    await drain(tenant)
+  }
 }
 
 /** One drain at a time per tenant: a commit during a drain runs one more after it. */

@@ -278,6 +278,12 @@ const ofDrb = { ...ofTenant, drb: { rule: text } } as const
 const read = { identity: 'login', effect: 'read', limit: 'small', countsAsAccess: true } as const
 const commit = { ...read, effect: 'commit' } as const
 const noted = ruleCodec(object({ seq: { rule: count } }))
+const followed = ruleCodec(
+  object({
+    following: { rule: count, optional: true, since: 3 },
+    waiting: { rule: array(string), optional: true, since: 3 },
+  }),
+)
 /** `invalid` is a refusal of DRB other than not found; `not-found` is the same answer for absent, deleted and unseen. */
 const refusals = { invalid: refusal, 'not-found': refusal } as const
 
@@ -414,14 +420,25 @@ export const drbProtocol = defineProtocol({
     subscribe: {
       ...commit,
       body: ruleCodec(
-        object({ ...ofDrb, consumer: { rule: text }, filter: { rule: nullable(json) } }),
+        object({
+          ...ofDrb,
+          consumer: { rule: text },
+          filter: { rule: nullable(json) },
+          member: { rule: text, optional: true, since: 3 },
+        }),
       ),
-      outcomes: { succeeded: none, ...refusals },
+      outcomes: { succeeded: followed, ...refusals },
     },
     unsubscribe: {
       ...commit,
-      body: ruleCodec(object({ ...ofDrb, consumer: { rule: text } })),
-      outcomes: { succeeded: none, ...refusals },
+      body: ruleCodec(
+        object({
+          ...ofDrb,
+          consumer: { rule: text },
+          member: { rule: text, optional: true, since: 3 },
+        }),
+      ),
+      outcomes: { succeeded: followed, ...refusals },
     },
     handoff: {
       ...commit,

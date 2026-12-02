@@ -9,7 +9,6 @@ import {
   deriveSelection,
   leavesOf,
   pathBetween,
-  pruneSubscriptions,
   reach,
   DRB_KIND,
   type Drb,
@@ -273,34 +272,22 @@ describe('the pure decisions of DRB hold over random inputs', () => {
     expect([...outcomes].sort()).toEqual(['conflict', 'new', 'same'])
   })
 
-  it('P8: the subscriptions kept are within reach, and reach agrees with a breadth-first walk over DRBs in use', () => {
+  it('P8: reach agrees with a breadth-first walk over DRBs in use', () => {
     fc.assert(
-      fc.property(
-        fc.array(op, { maxLength: 30 }),
-        name,
-        fc.subarray(NAMES),
-        (ops, selected, subscribed) => {
-          const tenant = run(ops)
-          const oracle = new Set<DrbId>()
-          const queue = [id(selected)]
-          while (queue.length > 0) {
-            const at = queue.shift()!
-            const each = tenant.get(at)
-            if (oracle.has(at) || each === undefined || each.life.state !== 'open') continue
-            oracle.add(at)
-            for (const member of each.definition.members)
-              if (member.ref.kind === DRB_KIND) queue.push(member.ref.identity as DrbId)
-          }
-          expect([...reach(tenant, inner(selected))].sort()).toEqual([...oracle].sort())
-          const kept = pruneSubscriptions(tenant, inner(selected), new Set(subscribed.map(id)))
-          expect([...kept].sort()).toEqual(
-            subscribed
-              .map(id)
-              .filter(each => oracle.has(each))
-              .sort(),
-          )
-        },
-      ),
+      fc.property(fc.array(op, { maxLength: 30 }), name, (ops, selected) => {
+        const tenant = run(ops)
+        const oracle = new Set<DrbId>()
+        const queue = [id(selected)]
+        while (queue.length > 0) {
+          const at = queue.shift()!
+          const each = tenant.get(at)
+          if (oracle.has(at) || each === undefined || each.life.state !== 'open') continue
+          oracle.add(at)
+          for (const member of each.definition.members)
+            if (member.ref.kind === DRB_KIND) queue.push(member.ref.identity as DrbId)
+        }
+        expect([...reach(tenant, inner(selected))].sort()).toEqual([...oracle].sort())
+      }),
       { numRuns: RUNS },
     )
   })

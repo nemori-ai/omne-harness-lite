@@ -228,13 +228,17 @@ const adjust: Handler<'adjust'> = (ready, params) =>
     ({ drb, added }) => ({ ...headOf(drb), added }),
   )
 
+const namedOf = (member: string | undefined) => (member === undefined ? {} : { member })
+const followOf = (consumer: string, drb: DrbId, member: string | undefined) =>
+  ({ recipient: { kind: 'session', consumer }, drb, member: member ?? null }) as const
+
 const subscribe: Handler<'subscribe'> = async (ready, params) => {
   const drb = await acting(ready, 'subscribe', params.drb)
   if (isAnswer(drb)) return drb
   return writing(
     'subscribe',
-    () => ready.services.use.subscribe(ready.asker, ready.session, drb, null),
-    () => ({ subscribed: drb }),
+    () => ready.services.use.subscribe(ready.asker, followOf(ready.session, drb, params.member)),
+    value => ({ subscribed: drb, ...namedOf(params.member), ...value }),
   )
 }
 
@@ -243,8 +247,8 @@ const unsubscribe: Handler<'unsubscribe'> = async (ready, params) => {
   if (isAnswer(drb)) return drb
   return writing(
     'unsubscribe',
-    () => ready.services.use.unsubscribe(ready.asker, ready.session, drb),
-    () => ({ unsubscribed: drb }),
+    () => ready.services.use.unsubscribe(ready.asker, followOf(ready.session, drb, params.member)),
+    () => ({ unsubscribed: drb, ...namedOf(params.member) }),
   )
 }
 

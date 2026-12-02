@@ -2,7 +2,7 @@
   "digests": {
     "1": "sha256:01d4d8b8fa5c1392d61a314ed025bc6de04c1b45ca4fadff01a5f94e92bbaf60",
     "2": "sha256:8b2c95878c6d82cf8a9017d67db0bbf7039735b374168dfff0a305014fe9c550",
-    "3": "sha256:ec622e9270022e75e497d127c87886feaaa262a14553145f2cddcb9781321721"
+    "3": "sha256:1eea17fff07bf94b3c28af96be39e2e7ac1c566798bf8f3b50dbf6d8eeabacdd"
   },
   "major": 2,
   "name": "drbs",
@@ -9261,6 +9261,13 @@
                 ]
               }
             },
+            "member": {
+              "optional": true,
+              "rule": {
+                "kind": "text"
+              },
+              "since": 3
+            },
             "tenant": {
               "rule": {
                 "kind": "tenant"
@@ -9330,7 +9337,25 @@
           },
           "protocol-rejected": true,
           "succeeded": {
-            "fields": {},
+            "fields": {
+              "following": {
+                "optional": true,
+                "rule": {
+                  "kind": "count"
+                },
+                "since": 3
+              },
+              "waiting": {
+                "optional": true,
+                "rule": {
+                  "item": {
+                    "kind": "string"
+                  },
+                  "kind": "array"
+                },
+                "since": 3
+              }
+            },
             "kind": "object"
           },
           "unknown": true
@@ -9349,6 +9374,13 @@
                 "kind": "text"
               }
             },
+            "member": {
+              "optional": true,
+              "rule": {
+                "kind": "text"
+              },
+              "since": 3
+            },
             "tenant": {
               "rule": {
                 "kind": "tenant"
@@ -9418,7 +9450,25 @@
           },
           "protocol-rejected": true,
           "succeeded": {
-            "fields": {},
+            "fields": {
+              "following": {
+                "optional": true,
+                "rule": {
+                  "kind": "count"
+                },
+                "since": 3
+              },
+              "waiting": {
+                "optional": true,
+                "rule": {
+                  "item": {
+                    "kind": "string"
+                  },
+                  "kind": "array"
+                },
+                "since": 3
+              }
+            },
             "kind": "object"
           },
           "unknown": true

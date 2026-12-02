@@ -6,13 +6,14 @@ import type {
   ReadHandlerDescriptor,
 } from '@omne-harness/sql-contract'
 import {
+  ALL_TABLES,
   CONSUMERS_MIGRATION,
+  FOLLOW_MIGRATION,
   HANDLER,
   MIGRATION,
   PARTICIPANT,
   PROTOCOL,
   ROW_LIMIT,
-  TABLES,
 } from './schema.ts'
 
 export type DrbSqlMaterials = Readonly<{
@@ -33,6 +34,7 @@ export function drbSqlMaterials(): DrbSqlMaterials {
   const participant = file('participant')
   const migration = file('migration')
   const consumers = file('migration-consumers')
+  const follow = file('migration-follow')
   const reader = file('read')
   return {
     participants: [
@@ -41,7 +43,7 @@ export function drbSqlMaterials(): DrbSqlMaterials {
         protocol: PROTOCOL,
         moduleUrl: participant.moduleUrl,
         codeDigest: participant.digest,
-        ownedTables: TABLES,
+        ownedTables: ALL_TABLES,
         readTables: [],
         requiresFacts: [],
         providesFacts: [],
@@ -57,6 +59,12 @@ export function drbSqlMaterials(): DrbSqlMaterials {
         checksum: consumers.digest,
         requires: [MIGRATION],
       },
+      {
+        ...FOLLOW_MIGRATION,
+        moduleUrl: follow.moduleUrl,
+        checksum: follow.digest,
+        requires: [CONSUMERS_MIGRATION],
+      },
     ],
     readHandlers: [
       {
@@ -65,8 +73,8 @@ export function drbSqlMaterials(): DrbSqlMaterials {
         moduleUrl: reader.moduleUrl,
         codeDigest: reader.digest,
         ordering: 'snapshot',
-        readTables: TABLES,
-        requiresMigrations: [MIGRATION, CONSUMERS_MIGRATION],
+        readTables: ALL_TABLES,
+        requiresMigrations: [MIGRATION, CONSUMERS_MIGRATION, FOLLOW_MIGRATION],
         maxRowsRead: 4 * ROW_LIMIT,
         maxOutputBytes: 8 * 1024 * 1024,
       },

@@ -6,6 +6,11 @@ export { createManage } from './services/manage.ts'
 export { createOperate } from './services/operate.ts'
 export { createSelection } from './services/selection.ts'
 export { createUse } from './services/use.ts'
+export {
+  writeSubscription,
+  type SubscriptionCommand,
+  type SubscriptionResult,
+} from './transactions/subscribe.ts'
 export type { DrbStore, StoreAnswer, StoreRead } from './store.ts'
 export {
   closeDrb,
@@ -45,6 +50,7 @@ import type { DrbDependencies } from './services/context.ts'
 import { createManage } from './services/manage.ts'
 import { createOperate } from './services/operate.ts'
 import { createSelection } from './services/selection.ts'
+import { settlingOf } from './services/subscriptions.ts'
 import { createUse } from './services/use.ts'
 
 const INVALID_ACTOR = refused(
@@ -92,6 +98,10 @@ export function createDrbServices(deps: DrbDependencies): DrbServices {
         return answer.kind === 'unknown'
           ? { kind: 'unknown' }
           : { kind: 'unavailable', reason: 'the DRB storage did not commit' }
+      },
+      async settle(tenant, kind): Promise<PortAnswer> {
+        if (kind !== 'subscriptions' && kind !== 'unsubscribe-members') return { kind: 'done' }
+        return settlingOf(deps).owed(tenant, kind)
       },
     },
   }

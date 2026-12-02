@@ -1,4 +1,4 @@
-import { pruneSubscriptions, reachedFrom, DRB_KIND } from '@omne-harness/drb-contract'
+import { reach, reachedFrom, DRB_KIND } from '@omne-harness/drb-contract'
 import type {
   Actor,
   Asker,
@@ -13,21 +13,24 @@ import { NO_PORT, type DrbDependencies } from './context.ts'
 
 const UNREAD = 'the DRB storage cannot be read now'
 
-/** Ends the subscriptions of a consumer to the DRBs its selection no longer reaches. */
+/** Ends the intents of a consumer on the DRBs its selection no longer reaches: what was written for them is removed at the next reconciling. */
 export async function pruneOutOfReach(
   deps: DrbDependencies,
   asker: Asker,
   consumer: string,
   selected: DrbId | null,
 ): Promise<void> {
-  const { subscriptions } = deps.ports()
+  const following = await deps.store.following(asker.tenant)
   const live = await deps.store.live(asker.tenant)
-  if (subscriptions === undefined || live.kind === 'unavailable') return
+  if (live.kind === 'unavailable' || following.kind === 'unavailable') return
+  const follows = following.value.intents.some(
+    ({ recipient }) => recipient.kind === 'session' && recipient.consumer === consumer,
+  )
+  if (!follows) return
   const tenant = new Map(live.value.map(drb => [drb.id, drb]))
-  const selection = selected === null ? null : { kind: DRB_KIND, identity: selected }
-  const kept = pruneSubscriptions(tenant, selection, new Set(tenant.keys()))
-  const ended = [...tenant.keys()].filter(id => !kept.has(id))
-  await subscriptions.prune(asker.tenant, consumer, ended)
+  const reached = reach(tenant, selected === null ? null : { kind: DRB_KIND, identity: selected })
+  const command = { kind: 'leave', consumer, reached, at: deps.clock.now() } as const
+  await deps.store.subscription(asker.tenant, command)
 }
 
 /** After a DRB changed its members: the same for each consumer whose selection reaches it. */
@@ -52,7 +55,7 @@ type Mark = Readonly<{ kind: 'used' | 'left'; consumer: string }>
 const chains = new WeakMap<DrbDependencies, Map<string, Promise<unknown>>>()
 
 /** One reconciling at a time for one consumer of one tenant, so two that meet do not mark the same change twice. */
-function serially<T>(deps: DrbDependencies, key: string, run: () => Promise<T>): Promise<T> {
+export function serially<T>(deps: DrbDependencies, key: string, run: () => Promise<T>): Promise<T> {
   const held = chains.get(deps) ?? new Map<string, Promise<unknown>>()
   chains.set(deps, held)
   const next = (held.get(key) ?? Promise.resolve()).then(run, run)
