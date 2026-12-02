@@ -111,7 +111,9 @@ describe('what a host does for one position behind the barrier', () => {
   function disposal(control: () => Promise<unknown>) {
     const invalidated: unknown[] = []
     const controlled: unknown[] = []
+    const scheduled: unknown[] = []
     const made = createProgramDisposal<string, never>({
+      schedule: async wake => void scheduled.push(wake),
       moveGuard: async input => {
         invalidated.push(input)
         return { ok: evidence }
@@ -130,7 +132,7 @@ describe('what a host does for one position behind the barrier', () => {
       parent,
       ordinal: 2,
     }
-    return { made, at, invalidated, controlled }
+    return { made, at, invalidated, controlled, scheduled }
   }
 
   it('bars the start by moving the guard of that position, under one fixed operation', async () => {
@@ -160,6 +162,17 @@ describe('what a host does for one position behind the barrier', () => {
     await made.stop({ ...at, parent: callId('another-parent') })
     const [, , ordinal, other] = controlled as { operation: string }[]
     expect(new Set([first?.operation, ordinal?.operation, other?.operation]).size).toBe(3)
+  })
+
+  // A stop the ledger committed can leave the call duties of its own (closing a wait with its
+  // bridge, releasing its queue slot): only a driver run does them, so the call is scheduled.
+  it('schedules the call of a stop that committed, and no call whose stop did not', async () => {
+    const committed = disposal(async () => ({ ok: { progress: { kind: 'stopped', evidence } } }))
+    await committed.made.stop(committed.at)
+    expect(committed.scheduled).toEqual([{ tenant: committed.at.tenant, call: callId('child') }])
+    const refused = disposal(async () => ({ failure: { kind: 'denied', action: 'control' } }))
+    await refused.made.stop(refused.at)
+    expect(refused.scheduled).toEqual([])
   })
 
   it.each([

@@ -93,3 +93,47 @@ export function askerIn(tree: ReleaseTree) {
     return fresh.join('\n')
   }
 }
+
+type ChatMessage = Readonly<{
+  role: string
+  content: unknown
+  tool_call_id?: string
+  tool_calls?: readonly Readonly<{ id: string; function: Readonly<{ arguments: string }> }>[]
+}>
+const recovers = (message: ChatMessage) =>
+  message.tool_calls?.every(call => call.function.arguments.includes('"read_result"')) === true
+
+/** The recovery call a forward not yet ended names (pending, or its association not yet confirmed), as Tools tells the model to copy it. */
+function recoveryOf(message: ChatMessage | undefined): unknown {
+  if (message?.role !== 'tool' || typeof message.content !== 'string') return undefined
+  try {
+    const answer = JSON.parse(message.content) as { next?: unknown }
+    return typeof answer.next === 'object' && answer.next !== null ? answer.next : undefined
+  } catch {
+    return undefined
+  }
+}
+
+// The planned model, which also does what Tools asks of a forward still pending: it reads the result
+// with the recovery call before the next step, and those reads are not steps of the plan.
+export const plannedFollowing: GatewayScript = request => {
+  const body = JSON.parse(request.body) as { messages: readonly ChatMessage[] }
+  const next = recoveryOf(body.messages.at(-1))
+  if (next !== undefined) {
+    const id = `recover_${String(body.messages.length)}`
+    return toolCallsByRequest(() => [{ id, tool: 'Tools', arguments: JSON.stringify(next) }])(
+      request,
+    )
+  }
+  const reads = new Set(
+    body.messages
+      .filter(recovers)
+      .flatMap(message => message.tool_calls?.map(call => call.id) ?? []),
+  )
+  const messages = body.messages.filter(
+    message =>
+      !recovers(message) &&
+      !(message.tool_call_id !== undefined && reads.has(message.tool_call_id)),
+  )
+  return plannedModel({ ...request, body: JSON.stringify({ ...body, messages }) })
+}

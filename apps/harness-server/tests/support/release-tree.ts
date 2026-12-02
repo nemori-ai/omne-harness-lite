@@ -805,6 +805,8 @@ export type ReleaseTreeOptions = Readonly<{
   dependencyDeadlineMs?: number
   /** The public keys of the publisher whose version directories this tree takes. */
   publisherKeys?: readonly string[]
+  /** How many Model results a tenant may hold unacknowledged at once; absent: 1. */
+  unacknowledgedResults?: number
 }>
 
 export type AddedRow = Readonly<{
@@ -976,6 +978,9 @@ async function serveOnce(
                       storageRoot: dir.storageRoot,
                       port,
                       modelRoute: state.modelRoute,
+                      ...(options.unacknowledgedResults === undefined
+                        ? {}
+                        : { unacknowledgedResults: options.unacknowledgedResults }),
                     }),
                     options,
                   ),

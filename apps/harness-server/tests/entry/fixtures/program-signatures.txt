@@ -68,3 +68,14 @@ declare const Agents: {
   /** Take back a dispatch you made, before its report. Asks its run to stop; it does not archive the session. */
   withdraw(params: { dispatch: string }): Promise<{ dispatch: string; state: string; stop: Record<string, unknown> | null; recalled: boolean; note: string }>
 }
+
+declare const Models: {
+  /** The models of a kind you can use now, what each takes and gives, and why one cannot be used. */
+  search(params: { kind?: "llm" | "decisions" | "live"; input?: ("text" | "image" | "voice" | "video")[]; output?: ("text" | "image" | "voice" | "video")[] }): Promise<Record<string, unknown>>
+  /** The facts of one model: what it takes and gives, its limits and parameters, its usage unit. */
+  inspect(params: { model: string; kind?: "llm" | "decisions" | "live" }): Promise<Record<string, unknown>>
+  /** Ask another model one question, without tools; it sees the media you name. */
+  chat(params: { model: string; prompt: string; system?: string; media?: { storage: string; key: string; mediaType: string; bytes: string; digest: string }[]; maxOutputTokens?: number }): Promise<Record<string, unknown>>
+  /** Put typed questions about one material to a decision model and take its answers. */
+  decide(params: { model: string; ask: { state: string | unknown[] | Record<string, unknown>; questions: Record<string, { type: "noul"; instructions?: string | unknown[] | Record<string, unknown> | null; criteria?: { true?: string | unknown[] | Record<string, unknown> | null; false?: string | unknown[] | Record<string, unknown> | null } } | { type: "choice"; instructions?: string | unknown[] | Record<string, unknown> | null; criteria: Record<string, string | unknown[] | Record<string, unknown> | null> } | { type: "score"; instructions?: string | unknown[] | Record<string, unknown> | null; criteria: (string | unknown[] | Record<string, unknown>)[] }> } }): Promise<Record<string, unknown>>
+}

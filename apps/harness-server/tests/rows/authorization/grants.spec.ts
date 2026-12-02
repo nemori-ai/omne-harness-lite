@@ -63,6 +63,7 @@ describe('the release grant table', () => {
       'dispatch',
       'drb',
       'goal',
+      'model-tools',
       'notification',
       'schedule',
       'sessionPrincipals.maintainer',
@@ -92,6 +93,10 @@ describe('the release grant table', () => {
       'session-input',
       'input-fate',
     ])
+  })
+
+  it('gives Models handing a session the result of a call no call waits for any more, and nothing else', () => {
+    expect(MAINTENANCE_GRANTS['model-tools'].purposes).toEqual(['session-input'])
   })
 
   it('gives DRB listing the sessions of a tenant and handing one an input as its source, and nothing else', () => {

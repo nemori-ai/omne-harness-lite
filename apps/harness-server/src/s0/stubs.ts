@@ -110,6 +110,16 @@ const TABLE: Readonly<Record<string, Entry>> = {
     injects: ['dispatchPrincipal', 'dynamis'],
     phase: 'composition',
   },
+  'model-tools': {
+    provides: [],
+    injects: ['dynamis'],
+    phase: 'composition',
+  },
+  'model-tools-session': {
+    provides: [],
+    injects: ['modelToolsPrincipal'],
+    phase: 'composition',
+  },
   goal: {
     provides: ['goals', 'goalChecking', 'goalReconciling'],
     injects: ['storage', 'tenantDomainLookup', 'tenantDomains', 'tenantDomainScannerPrincipal'],

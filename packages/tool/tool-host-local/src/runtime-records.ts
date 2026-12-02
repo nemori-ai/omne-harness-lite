@@ -40,6 +40,7 @@ const NO_ACCOUNTS_GUARD: ToolAccountsGuard<unknown> = {
 export function createRuntimeRecords(
   input: RuntimeCompositionInput,
   stages: RuntimeStages,
+  schedule: Parameters<typeof createProgramDisposal>[0]['schedule'],
 ): RuntimeRecords {
   // TL-66: a program call starts under the guard of its position and behind no barrier of its program.
   const target = programFenceTarget(input.store, input.access.target)
@@ -82,7 +83,7 @@ export function createRuntimeRecords(
     access: input.access.guard,
     commitAttempts: input.configuration.ledgerCommitAttempts,
     lookup: ledger.reads.lookup,
-    ...createProgramDisposal({ moveGuard: authority.moveOwn, commands: ledger.commands }),
+    ...createProgramDisposal({ moveGuard: authority.moveOwn, commands: ledger.commands, schedule }),
   })
   return { ledger, authority, accounts, children }
 }

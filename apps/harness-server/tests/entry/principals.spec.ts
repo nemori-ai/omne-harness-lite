@@ -273,6 +273,7 @@ describe('system principals against the release action matrix (验收 2)', () =>
       'governanceDirectoryPrincipals',
       'governanceInstallationPrincipals',
       'mcp-notification',
+      'model-tools',
       'notification',
       'personCalls',
       'schedule',

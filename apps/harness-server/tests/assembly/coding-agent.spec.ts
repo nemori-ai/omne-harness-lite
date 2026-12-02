@@ -60,6 +60,7 @@ describe('the coding entry of the release mapping', () => {
       { capability: { category: 'tool', name: 'Canvas' }, resident: true },
       { capability: { category: 'tool', name: 'Sessions' }, resident: true },
       { capability: { category: 'tool', name: 'Agents' }, resident: true },
+      { capability: { category: 'tool', name: 'Models' }, resident: false },
       { capability: { category: 'tool', name: 'Goal' }, resident: true },
       { capability: { category: 'tool', name: 'SwitchWorkspace' }, resident: true },
       { capability: { category: 'tool', name: 'OmneExtensionPoints' }, resident: true },
