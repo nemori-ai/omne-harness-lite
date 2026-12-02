@@ -517,7 +517,7 @@
               "owner": "harness-server-release",
               "name": "coding",
               "revision": "1",
-              "digest": "sha256:ad4b40288adef713063e44b437c3b92fd8682e10a495dc072c99895a012405d7"
+              "digest": "sha256:f4fcf3bc06936474bf2b994203699cf8907d6b4750947080e37cbe728e175f64"
             },
             "execution": {
               "owner": "harness-server-release",
@@ -736,6 +736,13 @@
                   "capability": {
                     "category": "skill",
                     "name": "connect-source"
+                  },
+                  "resident": true
+                },
+                {
+                  "capability": {
+                    "category": "skill",
+                    "name": "watch-and-report"
                   },
                   "resident": true
                 }

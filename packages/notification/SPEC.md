@@ -12,7 +12,7 @@ Notification 包组回答一个问题：一件已经发生的事，怎样可靠�
 | `notification` | 通知的定义拥有者：接下与认回、收件箱与处置、通知订阅、投递去处、目录、投递的推进、来源与渠道两个登记面，以及仓储的端口与事务脚本。只依赖契约 |
 | `notification-cordis-contract` | 服务定义：五个服务面、两个登记面与变化源在 Cordis 里叫什么 |
 | `notification-local` | 本地提供者：SQL 仓储、配置、到期的唤醒与扫描、应用内渠道、本组自己的两个来源、变化的告知、生命周期 |
-| `notification-tools` | 给 agent 的多命令工具 `Notifications`；随发行的官方 Skill `connect-source`（接一个信源：先找带事件的 MCP 服务，没有就写一份拉取的 Plugin，再订上） |
+| `notification-tools` | 给 agent 的多命令工具 `Notifications`；随发行的官方 Skill `connect-source`（接一个信源：先找带事件的 MCP 服务，没有就写一份拉取的 Plugin，再订上）与 `watch-and-report`（盯一件事：订要盯的事件，建一份在本会话里写报告的定时安排，报告是一条带替换键的「例行的一条」，等不得的用「要紧的一条」立刻发） |
 | `notification-session` | 认识会话的适配：投递的输入来源 `notification.delivery`，渠道「会话输入」，一个单元送进会话时的文字，一轮是第几层被叫醒的。依赖通知与会话的契约 |
 | `notification-protocol` | 协议 `notification/v2`：人以租户 owner 的身份能做的操作与一条观察。纯数据 |
 | `notification-access` | 协议的接入插件：处理函数与观察的帧源 |

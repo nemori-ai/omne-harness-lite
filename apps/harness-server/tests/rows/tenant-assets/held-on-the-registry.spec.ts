@@ -120,6 +120,7 @@ describe('what the release brings is on the points of the categories', () => {
             'extending-the-app',
             'skill-authoring',
             'skin-authoring',
+            'watch-and-report',
             'widget-authoring',
           ]),
         )
