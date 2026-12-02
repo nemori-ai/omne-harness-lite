@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { list } from '@omne-harness/dynamis'
 import { DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import type {
+  ScheduleArchiveCarrier,
   ScheduleNoticeSink,
   ScheduleJobExecutor,
   ScheduleProgram,
@@ -171,6 +172,46 @@ describe('the notification carrier at schedule.carriers', () => {
     })
     expect(root.scheduleCarriers.has(NOTIFICATION)).toBe(true)
     expect(root.scheduleCarriers.notices()).toBeUndefined()
+  })
+})
+
+describe('an archive carrier at schedule.carriers', () => {
+  const ARCHIVE: ScheduleResultCarrier = { kind: 'archive', ref: 'drb' }
+  const carrier: ScheduleArchiveCarrier = {
+    archive: async () => ({ kind: 'unknown', reason: 'probe' }),
+  }
+  const registersArchive = (name: string) => ({
+    name,
+    inject: [scheduleCarriersKey],
+    apply: (ctx: Context) => ctx.scheduleCarriers.registerArchive('drb', carrier),
+  })
+
+  it('is there under archive:<ref> with its function while its row is loaded, and gone with it', async () => {
+    const { root } = await tree()
+    const fiber = await root.plugin(registersArchive('archive'))
+    expect([
+      root.scheduleCarriers.has(ARCHIVE),
+      root.scheduleCarriers.archive('drb'),
+      root.scheduleCarriers.archive('other'),
+    ]).toEqual([true, { archive: carrier.archive }, undefined])
+    await fiber.dispose()
+    expect([root.scheduleCarriers.has(ARCHIVE), root.scheduleCarriers.archive('drb')]).toEqual([
+      false,
+      undefined,
+    ])
+  })
+
+  it('an archive carrier put without its function is there and gives no carrier', async () => {
+    const { root } = await tree()
+    await root.plugin({
+      name: 'bare',
+      inject: [scheduleCarriersKey],
+      apply: (ctx: Context) => ctx.scheduleCarriers.register(ARCHIVE),
+    })
+    expect([root.scheduleCarriers.has(ARCHIVE), root.scheduleCarriers.archive('drb')]).toEqual([
+      true,
+      undefined,
+    ])
   })
 })
 

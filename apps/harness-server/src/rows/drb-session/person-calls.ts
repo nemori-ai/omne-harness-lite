@@ -181,8 +181,22 @@ export async function untilEnd(
   }
 }
 
-/** A person's call of the target, made as a call of its own in the tenant's environment, over the roots of the DRB. */
+/** A person's call of the target, made only for a person logged in for the tenant. */
 export function createPersonCalls(ports: PersonCallPorts): Pick<ProgramCalls, 'call'> {
+  const route = createTenantCalls(ports)
+  return {
+    async call(asker, target, args, on) {
+      const parsed = tenantCodec.parse(asker.tenant)
+      if (!parsed.ok || !(await loggedIn(ports.verifier(), asker.principal, parsed.value)))
+        return unavailable(NO_ROUTE)
+      return route.call(asker, target, args, on)
+    },
+  }
+}
+
+/** A call of the target made as a call of its own in the tenant's environment, over the roots of the DRB.
+ * It judges no asker: whoever routes a call here has judged who it is for. */
+export function createTenantCalls(ports: PersonCallPorts): Pick<ProgramCalls, 'call'> {
   type Target = Readonly<{ tool: string; command: string }>
   async function availableTarget(
     catalog: ToolCatalog<unknown>,
@@ -295,7 +309,6 @@ export function createPersonCalls(ports: PersonCallPorts): Pick<ProgramCalls, 'c
       const parsed = tenantCodec.parse(asker.tenant)
       if (!parsed.ok) return unavailable(NO_ROUTE)
       const tenant = parsed.value
-      if (!(await loggedIn(ports.verifier(), asker.principal, tenant))) return unavailable(NO_ROUTE)
       const principal = ports.issue(tenant)
       const account = accountTextOf(tenant)
       const runtime = ports.runtime()

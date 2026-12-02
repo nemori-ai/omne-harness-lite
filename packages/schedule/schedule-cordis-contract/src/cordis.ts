@@ -13,6 +13,7 @@ import type {
   ScheduleCommands,
   ScheduleJobExecutor,
   ScheduleJobs,
+  ScheduleArchiveCarrier,
   ScheduleNoticeSink,
   ScheduleProgram,
   ScheduleQueries,
@@ -156,9 +157,9 @@ const carriersContract: Contract = Object.freeze({
   name: SCHEDULE_CARRIERS_POINT,
   title: '日程的成果与通知承接者',
   key: 'the carrier: its kind, then :ref when it names one',
-  revision: 2,
+  revision: 3,
   gives:
-    'one event of a Job, to the carrier that tells people; nothing to the others: their item says that the carrier is here',
+    'one event of a Job, to the carrier that tells people; one result to archive, to an archive carrier that brings its function; nothing to the others: their item says that the carrier is here',
   item: Object.freeze({ kind: 'effect', fields: Object.freeze({ kind: 'string' }) }),
   onError: 'a carrier put twice is not here: work that selects it is blocked as missing it',
   scopes: Object.freeze({
@@ -272,6 +273,19 @@ export class ScheduleCarriersService extends DeploymentPoint {
     const item = this.one<Partial<ScheduleNoticeSink>>(SCHEDULE_CARRIERS_POINT, 'notification')
     const { hand, query } = item ?? {}
     return hand === undefined || query === undefined ? undefined : { hand, query }
+  }
+
+  /** Puts an archive carrier `archive:<ref>` with the function that stores one result. */
+  registerArchive(ref: string, carrier: ScheduleArchiveCarrier): void {
+    const item = { kind: 'archive', ref, archive: carrier.archive }
+    this.putItem(SCHEDULE_CARRIERS_POINT, carrierKey({ kind: 'archive', ref }), item)
+  }
+
+  /** The archive carrier `archive:<ref>`; undefined when it is not here or brought no function. */
+  archive(ref: string): ScheduleArchiveCarrier | undefined {
+    const key = carrierKey({ kind: 'archive', ref })
+    const item = this.one<Partial<ScheduleArchiveCarrier>>(SCHEDULE_CARRIERS_POINT, key)
+    return item?.archive === undefined ? undefined : { archive: item.archive }
   }
 
   has(carrier: ScheduleResultCarrier): boolean {
