@@ -16,6 +16,49 @@ export const useInMediaPile = (): boolean => useContext(InMediaPile)
 const positionOf = (at: number, count: number): string =>
   at === 0 ? String(count) : `${String(at + 1)}/${String(count)}`
 
+const ARROWS: Readonly<Record<string, number>> = { ArrowLeft: -1, ArrowRight: 1 }
+
+function useSwipe(): (deltaX: number, turn: (by: number) => void) => void {
+  const wheel = useRef(0)
+  const idle = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const turned = useRef(false)
+  return (deltaX, turn) => {
+    if (idle.current !== null) clearTimeout(idle.current)
+    idle.current = setTimeout(() => {
+      wheel.current = 0
+      turned.current = false
+    }, FLIP_IDLE_MS)
+    if (turned.current) return
+    wheel.current += deltaX
+    if (Math.abs(wheel.current) < FLIP_AT) return
+    turned.current = true
+    turn(wheel.current > 0 ? 1 : -1)
+  }
+}
+
+function PileCard({
+  depth,
+  children,
+}: {
+  readonly depth?: number
+  readonly children: React.ReactNode
+}): React.JSX.Element {
+  return (
+    <div
+      className="omne-media-pile-card"
+      data-depth={depth}
+      style={
+        depth === undefined
+          ? undefined
+          : ({ '--omne-media-pile-depth': depth } as React.CSSProperties)
+      }
+      inert={depth !== undefined && depth !== 0}
+    >
+      <InMediaPile.Provider value={true}>{children}</InMediaPile.Provider>
+    </div>
+  )
+}
+
 export function MediaPile({
   items,
   label,
@@ -30,9 +73,7 @@ export function MediaPile({
   const [open, setOpen] = useState(false)
   const [at, setAt] = useState(0)
   const region = useId()
-  const wheel = useRef(0)
-  const idle = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const turned = useRef(false)
+  const swipe = useSwipe()
   const count = items.length
   if (count === 0) return null
   const step = (by: number): void => {
@@ -58,40 +99,22 @@ export function MediaPile({
         aria-label={open ? undefined : `${label}，第 ${String(front + 1)} 张`}
         onWheel={event => {
           if (open || Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return
-          if (idle.current !== null) clearTimeout(idle.current)
-          idle.current = setTimeout(() => {
-            wheel.current = 0
-            turned.current = false
-          }, FLIP_IDLE_MS)
-          if (turned.current) return
-          wheel.current += event.deltaX
-          if (Math.abs(wheel.current) < FLIP_AT) return
-          turned.current = true
-          step(wheel.current > 0 ? 1 : -1)
+          swipe(event.deltaX, step)
         }}
         onKeyDown={event => {
-          if (open || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return
+          const by = ARROWS[event.key]
+          if (open || by === undefined) return
           event.preventDefault()
           event.currentTarget.focus({ preventScroll: true })
-          step(event.key === 'ArrowLeft' ? -1 : 1)
+          step(by)
         }}
       >
         {open
-          ? items.map(item => (
-              <div key={item.key} className="omne-media-pile-card">
-                <InMediaPile.Provider value={true}>{item.content}</InMediaPile.Provider>
-              </div>
-            ))
+          ? items.map(item => <PileCard key={item.key}>{item.content}</PileCard>)
           : layers.map(({ item, depth }) => (
-              <div
-                key={item.key}
-                className="omne-media-pile-card"
-                data-depth={depth}
-                style={{ '--omne-media-pile-depth': depth } as React.CSSProperties}
-                inert={depth !== 0}
-              >
-                <InMediaPile.Provider value={true}>{item.content}</InMediaPile.Provider>
-              </div>
+              <PileCard key={item.key} depth={depth}>
+                {item.content}
+              </PileCard>
             ))}
       </div>
       <DisclosureTrigger

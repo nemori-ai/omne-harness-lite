@@ -91,19 +91,9 @@ function block(value: object): ToolMessageContentBlock | undefined {
 const unreadable = (): Outcome<never, ToolPrimitiveFailure> =>
   fail({ kind: 'invalid', reason: 'what the Model call of this call gave cannot be read' })
 
-/** The result of a generate: each product held for this call and shown to the person, and a receipt.
- * A product this call cannot hold is not shown; the receipt still names it and says why. */
-export async function generated(
-  source: ModelsCallSource,
-  model: string,
-  content: string | null,
-): Promise<Outcome<AuthorSegment<Uint8Array, Generated>, ToolPrimitiveFailure>> {
-  let parsed: z.output<typeof contentSchema>
-  try {
-    parsed = contentSchema.parse(JSON.parse(content ?? ''))
-  } catch {
-    return unreadable()
-  }
+type Content = z.output<typeof contentSchema>
+
+function shownOf(parsed: Content): ToolMessageContentBlock[] | undefined {
   const shown: ToolMessageContentBlock[] = []
   for (const [index, product] of parsed.products.entries()) {
     const made = block({
@@ -114,28 +104,51 @@ export async function generated(
       transcript: null,
       ...(product.facts === undefined ? {} : { facts: product.facts }),
     })
-    if (made === undefined) return unreadable()
+    if (made === undefined) return undefined
     shown.push(made)
   }
-  let notShown: string | undefined
+  return shown
+}
+
+/** Why the products are not shown: the first one this call could not hold. */
+async function notHeld(source: ModelsCallSource, parsed: Content): Promise<string | undefined> {
   for (const product of parsed.products) {
     const held = await source.media.hold({ ref: product.ref }).catch(() => undefined)
-    if (held === undefined || 'failure' in held) {
-      notShown = `the products were made but this call cannot keep them now: ${held?.failure.reason ?? 'media did not answer'}`
-      break
-    }
+    if (held === undefined || 'failure' in held)
+      return `the products were made but this call cannot keep them now: ${held?.failure.reason ?? 'media did not answer'}`
   }
-  const value = {
-    model,
-    products: parsed.products.map(({ kind, ref, facts }) => ({
-      kind,
-      ref: canonical(ref),
-      ...(facts === undefined ? {} : { facts }),
-    })),
-    ...(parsed.usage === undefined ? {} : { usage: parsed.usage }),
-    ...(parsed.cost === undefined ? {} : { cost: parsed.cost }),
-    ...(notShown === undefined ? {} : { notShown }),
+  return undefined
+}
+
+const receiptValue = (model: string, parsed: Content, notShown: string | undefined) => ({
+  model,
+  products: parsed.products.map(({ kind, ref, facts }) => ({
+    kind,
+    ref: canonical(ref),
+    ...(facts === undefined ? {} : { facts }),
+  })),
+  ...(parsed.usage === undefined ? {} : { usage: parsed.usage }),
+  ...(parsed.cost === undefined ? {} : { cost: parsed.cost }),
+  ...(notShown === undefined ? {} : { notShown }),
+})
+
+/** The result of a generate: each product held for this call and shown to the person, and a receipt.
+ * A product this call cannot hold is not shown; the receipt still names it and says why. */
+export async function generated(
+  source: ModelsCallSource,
+  model: string,
+  content: string | null,
+): Promise<Outcome<AuthorSegment<Uint8Array, Generated>, ToolPrimitiveFailure>> {
+  let parsed: Content
+  try {
+    parsed = contentSchema.parse(JSON.parse(content ?? ''))
+  } catch {
+    return unreadable()
   }
+  const shown = shownOf(parsed)
+  if (shown === undefined) return unreadable()
+  const notShown = await notHeld(source, parsed)
+  const value = receiptValue(model, parsed, notShown)
   const receipt = block({
     kind: 'text',
     id: 'Models.generate.text',

@@ -296,23 +296,10 @@ function walkOf(entries: readonly HistoryEntry[]): Walk {
   for (const entry of entries) {
     if (entry.kind === 'call.bound') noteBinding(bound, entry.payload)
     const message = messageOf(entry)
-    const id = idOf(message)
-    if (entry.kind === 'message.user' && id !== null) walk.accepted.set(id, entry.entryId)
-    if (entry.kind === 'message.delivered' && message?.role === 'user' && id !== null)
-      walk.taken.add(id)
-    if (entry.kind === 'message.delivered' && message?.role === 'system_reminder' && id !== null)
-      walk.takenReminders.add(id)
-    if (entry.kind === 'message.system_reminder' && id !== null) walk.reminders.set(id, entry)
+    noteMessage(walk, entry, message)
     if (entry.kind !== 'message.tool' || message === null) continue
     noteActions(acted, message)
-    const parts = toolMessageParts(entry, message)
-    walk.toolParts.set(entry.entryId, parts)
-    for (const part of parts) {
-      if (part.kind !== 'tool-result') continue
-      if (part.result.outcome === 'ended')
-        closed.push({ revision: entry.revision, result: part.result as Closed['result'] })
-      if (!walk.results.has(part.callId)) walk.results.set(part.callId, part.result)
-    }
+    noteToolMessage(walk, closed, entry, message)
   }
   settleClosed(entries, closed)
   for (const [call, action] of acted) {
@@ -320,6 +307,32 @@ function walkOf(entries: readonly HistoryEntry[]): Walk {
     if (reference !== undefined) walk.references.set(call, reference)
   }
   return walk
+}
+
+function noteMessage(walk: Walk, entry: HistoryEntry, message: MessageRead | null): void {
+  const id = idOf(message)
+  if (id === null) return
+  if (entry.kind === 'message.user') walk.accepted.set(id, entry.entryId)
+  if (entry.kind === 'message.system_reminder') walk.reminders.set(id, entry)
+  if (entry.kind !== 'message.delivered') return
+  if (message?.role === 'user') walk.taken.add(id)
+  if (message?.role === 'system_reminder') walk.takenReminders.add(id)
+}
+
+function noteToolMessage(
+  walk: Walk,
+  closed: Closed[],
+  entry: HistoryEntry,
+  message: MessageRead,
+): void {
+  const parts = toolMessageParts(entry, message)
+  walk.toolParts.set(entry.entryId, parts)
+  for (const part of parts) {
+    if (part.kind !== 'tool-result') continue
+    if (part.result.outcome === 'ended')
+      closed.push({ revision: entry.revision, result: part.result as Closed['result'] })
+    if (!walk.results.has(part.callId)) walk.results.set(part.callId, part.result)
+  }
 }
 
 function linkCall(walk: Walk, part: Part): Part {
@@ -424,11 +437,12 @@ const userItem: ItemFrom = (walk, entry) => {
 const deliveredItem: ItemFrom = (walk, entry) => {
   const message = messageOf(entry)
   const id = idOf(message)
-  if (message?.role === 'system_reminder' && id !== null) {
+  if (message === null || id === null) return null
+  if (message.role === 'system_reminder') {
     const reminder = walk.reminders.get(id)
     return reminder === undefined ? null : outcomeItem(walk, reminder)
   }
-  if (message === null || message.role !== 'user' || id === null || walk.drawn.has(id)) return null
+  if (message.role !== 'user' || walk.drawn.has(id)) return null
   walk.drawn.add(id)
   return {
     ...chatOf(walk, message, walk.accepted.get(id) ?? entry.entryId, 'user'),

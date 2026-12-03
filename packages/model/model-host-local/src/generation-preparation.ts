@@ -48,20 +48,26 @@ const TEXT_PROMPT: ModelNeed<'generation'> = Object.freeze({
 const isName = (value: string): value is GenerationParameterName =>
   GENERATION_PARAMETERS.some(name => name === value)
 
+type RuleOf<K extends GenerationValueRule['kind']> = Extract<GenerationValueRule, { kind: K }>
+
+function textValue(rule: RuleOf<'text'>, given: unknown): string | null {
+  if (typeof given !== 'string' || given.length === 0) return null
+  return BigInt(given.length) <= BigInt(rule.maxLength) ? given : null
+}
+
+function integerValue(rule: RuleOf<'integer'>, given: unknown): string | null {
+  const text = typeof given === 'number' && Number.isSafeInteger(given) ? String(given) : given
+  if (typeof text !== 'string' || !/^(0|-?[1-9][0-9]*)$/u.test(text)) return null
+  const value = BigInt(text)
+  return value >= BigInt(rule.min) && value <= BigInt(rule.max) ? text : null
+}
+
 function valueOf(rule: GenerationValueRule, given: unknown): string | boolean | null {
   switch (rule.kind) {
     case 'text':
-      return typeof given === 'string' &&
-        given.length > 0 &&
-        BigInt(given.length) <= BigInt(rule.maxLength)
-        ? given
-        : null
-    case 'integer': {
-      const text = typeof given === 'number' && Number.isSafeInteger(given) ? String(given) : given
-      if (typeof text !== 'string' || !/^(0|-?[1-9][0-9]*)$/u.test(text)) return null
-      const value = BigInt(text)
-      return value >= BigInt(rule.min) && value <= BigInt(rule.max) ? text : null
-    }
+      return textValue(rule, given)
+    case 'integer':
+      return integerValue(rule, given)
     case 'choice':
       return typeof given === 'string' && rule.values.includes(given) ? given : null
     case 'switch':
