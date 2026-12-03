@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
   webSearchBodyContract,
+  webSearchConfigurationSchema,
   releaseSearchConfigurations,
 } from '../../../src/rows/web-search/category.ts'
 import { searchCredentialKey } from '../../../src/rows/web-search/credentials.ts'
@@ -21,6 +22,12 @@ const config = {
 }
 describe('search configuration assets', () => {
   it('refuses unchecked bodies and credential-bearing URLs; official settings are separate holdings', () => {
+    expect(
+      webSearchConfigurationSchema.safeParse({
+        ...config,
+        target: 'https://search.example/search?key=fixture',
+      }).success,
+    ).toBe(false)
     const contract = webSearchBodyContract()
     expect(contract.judge(config).ok).toBe(false)
     const bad = readBodyText(

@@ -33,12 +33,17 @@ export const webSearchConfigurationSchema = z.strictObject({
   protocolVersion: z.literal(1),
   target: z
     .string()
+    .max(8192)
     .url()
     .refine(value => {
       try {
         const url = new URL(value)
         return (
-          ['https:', 'http:'].includes(url.protocol) && !url.username && !url.password && !url.hash
+          ['https:', 'http:'].includes(url.protocol) &&
+          !url.username &&
+          !url.password &&
+          !url.hash &&
+          !url.search
         )
       } catch {
         return false
