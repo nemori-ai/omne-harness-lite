@@ -5661,5 +5661,68 @@
       "revision": "1",
       "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
     }
+  },
+  {
+    "kind": "generation",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-openai/images",
+          "name": "openai/gpt-image-2.6-flare",
+          "revision": "1",
+          "digest": "a858a66718429ccebeec299c58da2a26b3dd09223e2c09ffc2dae59f7dd74a1e"
+        },
+        "provider": "openrouter",
+        "model": "openai/gpt-image-2.6-flare"
+      }
+    ],
+    "fallback": false,
+    "input": [
+      "text"
+    ],
+    "output": [
+      "image"
+    ],
+    "retryPolicy": {
+      "owner": "@omne-harness/model",
+      "name": "retry-policy/no-resend",
+      "revision": "1",
+      "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
+    },
+    "maxProducts": "1",
+    "parameters": [
+      {
+        "name": "prompt",
+        "required": true,
+        "value": {
+          "kind": "text",
+          "maxLength": "32000"
+        }
+      },
+      {
+        "name": "quality",
+        "required": false,
+        "value": {
+          "kind": "choice",
+          "values": [
+            "low",
+            "medium",
+            "high"
+          ]
+        }
+      },
+      {
+        "name": "aspectRatio",
+        "required": false,
+        "value": {
+          "kind": "choice",
+          "values": [
+            "1:1",
+            "2:3",
+            "3:2"
+          ]
+        }
+      }
+    ]
   }
 ]
