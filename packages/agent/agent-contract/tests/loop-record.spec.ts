@@ -30,7 +30,7 @@ const EVIDENCE = { owner: 'agent', record: 'admitted', revision: '1', digest: 's
 const ADMITTED = { evidence: EVIDENCE, notice: null }
 const ADOPTED: LoopRecordEntry = {
   kind: 'adopted',
-  adoption: { name: 'careful', version: 'sha256:v1' },
+  adoption: { name: 'careful', version: 'sha256:v1', attendance: 'attended' },
 }
 const taken = (call: number): LoopRecordEntry => ({
   kind: 'taken',
@@ -575,8 +575,8 @@ describe('reading a stored entry', () => {
     expect(decodeLoopRecordEntry(value)).toMatchObject({ failure: expect.any(String) })
   })
 
-  it('keeps the name and the version of the adopted loop and nothing else: a start time or a seed is refused by its name (D5)', () => {
-    const adoption = { name: 'careful', version: 'sha256:v1' }
+  it('keeps the name, the version and the attendance of the adopted loop and nothing else: a start time or a seed is refused by its name (D5)', () => {
+    const adoption = { name: 'careful', version: 'sha256:v1', attendance: 'attended' }
     expect(decodeLoopRecordEntry({ kind: 'adopted', adoption })).toEqual({ ok: ADOPTED })
     for (const field of ['startedAt', 'seed']) {
       const old = { kind: 'adopted', adoption: { ...adoption, [field]: 7 } }
@@ -585,13 +585,30 @@ describe('reading a stored entry', () => {
       })
     }
     const named = (name: unknown, version: unknown) =>
-      decodeLoopRecordEntry({ kind: 'adopted', adoption: { name, version } })
+      decodeLoopRecordEntry({ kind: 'adopted', adoption: { ...adoption, name, version } })
     expect(named('', 'sha256:v1')).toMatchObject({
       failure: expect.stringContaining('the loop name is not text'),
     })
     expect(named('careful', 7)).toMatchObject({
       failure: expect.stringContaining('the loop version is not text'),
     })
+  })
+
+  it('pins whether a person attends the execution: attended or unattended, and nothing is assumed when it is not said', () => {
+    const pinned = (attendance?: unknown) => ({
+      kind: 'adopted',
+      adoption: {
+        name: 'careful',
+        version: 'sha256:v1',
+        ...(attendance === undefined ? {} : { attendance }),
+      },
+    })
+    for (const attendance of ['attended', 'unattended'])
+      expect(decodeLoopRecordEntry(pinned(attendance))).toEqual({ ok: pinned(attendance) })
+    for (const other of [undefined, 'sometimes', true, null])
+      expect(decodeLoopRecordEntry(pinned(other)), String(other)).toMatchObject({
+        failure: expect.stringContaining('the attendance is unknown'),
+      })
   })
 })
 

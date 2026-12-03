@@ -198,6 +198,7 @@ describe('the agent-host row: ordered stop with the Agent factory of this releas
         operation: ok(decodeAgentOperationId('row-stop-invoke')),
         initial: [heldInput()],
         grant: null,
+        attendance: 'attended',
       })
       expect(invoked).toMatchObject({ failure: { kind: 'commit-unknown' } })
       const result = await shutdownOutcome(started.tree)

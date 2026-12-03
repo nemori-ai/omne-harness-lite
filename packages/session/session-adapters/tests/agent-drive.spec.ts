@@ -170,6 +170,7 @@ async function assembled(options: { mount?: readonly string[] } = {}) {
     ],
   ])
   const controls = new Map<string, readonly unknown[]>()
+  const unattended = new Set<string>()
   const runKey = (access: { tenant: TenantId; session: SessionId }) =>
     JSON.stringify([textOf(access.tenant), access.session])
   const owns = (access: SessionAccess<unknown>) =>
@@ -295,6 +296,7 @@ async function assembled(options: { mount?: readonly string[] } = {}) {
       return succeed({
         run,
         controls: controls.get(runKey(access)) ?? [],
+        ...(unattended.has(runKey(access)) ? { attendance: 'unattended' } : {}),
       } as unknown as WorkSnapshot)
     },
     readInput: async input => {
@@ -350,6 +352,7 @@ async function assembled(options: { mount?: readonly string[] } = {}) {
     principalsAsked,
     runs,
     controls,
+    unattended,
     runKey,
     script,
     provision,
@@ -430,9 +433,19 @@ describe('invoke: the slot of the active Run, then acquire, resolve and invoke',
         },
       ],
       grant: evidence('se15-grant'),
+      attendance: 'attended',
     })
     for (const call of f.calls)
       expect((call.input as { principal?: unknown }).principal, call.method).toBe(principal)
+  })
+
+  it('hands the attendance of the session over with the invoke, and to nobody else', async () => {
+    const f = await assembled()
+    f.unattended.add(f.runKey(A))
+    await f.drive().invoke(invokeInput())
+    const invoked = f.calls.find(call => call.method.startsWith('invoke@'))
+    expect(invoked?.input).toMatchObject({ attendance: 'unattended' })
+    expect(f.acquired).toEqual([expect.not.objectContaining({ attendance: expect.anything() })])
   })
 
   it('the scope of a slot is the same for the same session and differs by tenant and session', () => {

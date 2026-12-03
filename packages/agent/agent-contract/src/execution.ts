@@ -13,6 +13,7 @@ import type {
   Waiting,
 } from './evaluation.ts'
 import type { LoopExtensionDeclaration } from './extensions.ts'
+import type { LoopAttendance } from './loop-unattended.ts'
 import type {
   Access,
   Adoption,
@@ -207,7 +208,11 @@ export interface AgentRuntime<P> {
   readonly instance: AgentInstanceId
   invoke(
     input: ExecutionMutation<P> &
-      Readonly<{ initial: InitialInputs; grant: DurableEvidence | null }>,
+      Readonly<{
+        initial: InitialInputs
+        grant: DurableEvidence | null
+        attendance: LoopAttendance
+      }>,
   ): Reply<AgentExecutionHandle<P>>
   resume(
     input: ExecutionMutation<P> &

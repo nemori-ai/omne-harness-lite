@@ -46,6 +46,7 @@ const operations: readonly Operation[] = [
         ...mutation,
         initial: [acceptedInput('input-1')],
         grant: null,
+        attendance: 'attended',
         loop: 'script',
       }),
   },

@@ -84,8 +84,8 @@ async function atVersion(
 
 // The next process: Session finds the execution handed back and takes it up; Tool, asked about the call the last
 // process started, settles it.
-async function nextProcess(root: string) {
-  const w = await openLoop(worlds, reader, {
+async function nextProcess(root: string, loop: TestLoop = reader) {
+  const w = await openLoop(worlds, loop, {
     model: silent,
     tool: () => ({ content: [replyText('again', 'asked again')] }),
     root,
@@ -168,6 +168,52 @@ describe('a loop execution handed over while its tool call is out', () => {
         { kind: 'issued', call: 3, target: { kind: 'finish', outcome: { kind: 'complete' } } },
       ])
     }, 150_000)
+})
+
+describe('a loop execution nobody attends, handed over while its tool call is out', () => {
+  it('goes on in the next process by the graph derived for nobody: its record pinned the attendance (C6)', async () => {
+    const on = { to: 'wait' }
+    const again = (to: string) => ({ vetoed: { to, back: 'budget' } })
+    // After the read it waits for a person; where nobody attends, that wait is passed by its exit for nobody.
+    const lonely = {
+      start: 'take',
+      nodes: {
+        take: { kind: 'take', exits: { taken: { to: 'read' } } },
+        read: {
+          kind: 'tool',
+          name: '"read_file"',
+          arguments: '{"path": "README.md"}',
+          exits: { result: on, failed: on, blocked: on },
+        },
+        wait: {
+          kind: 'take',
+          wait: true,
+          exits: { taken: { to: 'met' }, nobody: { to: 'alone' } },
+        },
+        met: { kind: 'finish', reply: '"met"', exits: again('met') },
+        alone: { kind: 'finish', reply: '"alone"', exits: again('alone') },
+      },
+    } as LoopData
+    const root = await realpath(await mkdtemp(join(tmpdir(), 'loop-unattended-')))
+    roots.push(root)
+    const first = await openLoop([], lonely, {
+      model: silent,
+      tool: () => ({ content: [replyText('read', 'read')], hold: never() }),
+      root,
+    })
+    await first.createSession('loop-unattended-handover', { attendance: 'unattended' })
+    await first.accept('in-1', 'read it')
+    await first.until(() => first.tools.invoke.calls.length === 1, 15_000)
+    expect(await first.stopHost()).toEqual({ kind: 'settled' })
+    await first.close()
+
+    const { w, landed } = await nextProcess(root, lonely)
+    expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
+    expect(landed.filter(entry => entry.kind === 'taken')).toEqual([])
+    expect(landed.filter(entry => entry.kind === 'issued')).toEqual([
+      { kind: 'issued', call: 3, target: { kind: 'finish', outcome: { kind: 'complete' } } },
+    ])
+  }, 150_000)
 })
 
 describe('a loop execution taken up when the loop it adopted is held at another version', () => {

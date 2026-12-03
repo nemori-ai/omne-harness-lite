@@ -34,7 +34,7 @@ const FAILURE: LoopFailure = {
   cause: evidence('stopped'),
 }
 const ENDED_FAILED: readonly LoopRecordEntry[] = [
-  { kind: 'adopted', adoption: { name: 'default', version: 'v1' } },
+  { kind: 'adopted', adoption: { name: 'default', version: 'v1', attendance: 'attended' } },
   { kind: 'finished', outcome: { kind: 'fail', failure: FAILURE } },
 ]
 const PAGE = { kind: 'page', events: [], next: null } as const
@@ -135,6 +135,7 @@ const invoke = (runtime: Runtime, id = 'exec-1') =>
     operation: operation(`invoke-${id}`),
     initial: [acceptedInput(`input-${id}`, `hello ${id}`)],
     grant: null,
+    attendance: 'attended',
     loop: 'default',
   })
 

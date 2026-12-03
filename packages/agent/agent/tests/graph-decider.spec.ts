@@ -14,11 +14,11 @@ import { graphOf } from './graph-engine/representative.ts'
 const BUDGET = { transitions: 50 }
 const node = (call: number, entry: string, request: Record<string, LoopData>) =>
   ({ call, place: { shares: [], node: entry }, ask: { kind: 'node', entry, request } }) as const
-const official = () => graphDecider(OFFICIAL_GRAPH, BUDGET)
+const official = () => graphDecider(OFFICIAL_GRAPH, BUDGET, 'attended')
 
 const ADOPTED: LoopRecordEntry = {
   kind: 'adopted',
-  adoption: { name: 'official', version: '1' },
+  adoption: { name: 'official', version: '1', attendance: 'attended' },
 }
 const TOOK: LoopRecordEntry[] = [
   { kind: 'taken', call: 1, batch: 'batch-1' as InputBatchId },
@@ -274,6 +274,34 @@ describe('the graph engine as the decider of a drive', () => {
     expect(living.wake(...recordOf(...TOOK, modelAt(2)))).toEqual({ kind: 'waiting' })
   })
 
+  it('walks the graph derived for an execution nobody attends: where the attended one waits for a person, it goes on by the exit for nobody (D1)', () => {
+    const answer = { ok: false, blocked: 'extension', actions: [] }
+    const target = { kind: 'model', action: 'loop-call-2' as ActionId } as const
+    const refused: LoopRecordEntry = {
+      kind: 'blocked',
+      call: 2,
+      target,
+      by: 'admission',
+      reason: 'denied',
+    }
+    const blocked: LoopRecordEntry[] = [
+      ...TOOK,
+      modelAt(2),
+      refused,
+      { kind: 'fed', call: 2, answer: { kind: 'inline', value: answer } },
+    ]
+    expect(official().wake(...recordOf(...blocked))).toEqual({
+      kind: 'asked',
+      calls: [{ call: 3, request: { kind: 'take', wait: true } }],
+    })
+    const alone = graphDecider(OFFICIAL_GRAPH, BUDGET, 'unattended')
+    const reason = 'the model call was blocked and there is nobody to wait for'
+    expect(alone.wake(...recordOf(...blocked))).toEqual({
+      kind: 'asked',
+      calls: [{ call: 3, request: { kind: 'fail', reason, cannotFit: false, vetoable: false } }],
+    })
+  })
+
   it('says where the record holds another call than the graph asks, also for a call it asked before the record held it', () => {
     const diverged = {
       kind: 'diverged',
@@ -387,7 +415,7 @@ describe('the graph engine as the decider of a drive', () => {
   it('refuses a graph that does not pass its check, saying each thing the check found', () => {
     const twice = { start: 'nowhere', nodes: { end: { kind: 'finish', exits: {} } } }
 
-    expect(() => graphDecider(twice, BUDGET)).toThrow(
+    expect(() => graphDecider(twice, BUDGET, 'attended')).toThrow(
       new TypeError(
         'the loop\'s graph does not pass its check: the start "nowhere" is not a node; the nodes are end; end: vetoed: there is no exit for "vetoed"; end\'s outcomes are vetoed',
       ),
@@ -399,7 +427,8 @@ describe('the decider a drive builds on the graph of its loop', () => {
   const nothing = new Map<number, LoopData>()
 
   it('asks the first call of the graph, and stops within the transitions it is given', () => {
-    expect(graphDecider(OFFICIAL_GRAPH, { transitions: 50 }).wake(recordOf()[0], nothing)).toEqual({
+    const within = graphDecider(OFFICIAL_GRAPH, { transitions: 50 }, 'attended')
+    expect(within.wake(recordOf()[0], nothing)).toEqual({
       kind: 'asked',
       calls: [{ call: 1, request: { kind: 'take', wait: false } }],
     })
@@ -409,7 +438,8 @@ describe('the decider a drive builds on the graph of its loop', () => {
       exits: { evaluated: [{ when: 'true', to: 'spin', back: 'budget' }, { to: 'end' }] },
     }
     const spinning = { start: 'spin', nodes: { spin, end: { kind: 'fail', reason: "'over'" } } }
-    expect(graphDecider(spinning, { transitions: 7 }).wake(recordOf()[0], nothing)).toEqual({
+    const round = graphDecider(spinning, { transitions: 7 }, 'attended')
+    expect(round.wake(recordOf()[0], nothing)).toEqual({
       kind: 'exceeded',
       diagnostic: 'more than 7 transitions without a call',
     })

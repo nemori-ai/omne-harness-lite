@@ -202,6 +202,7 @@
 - `LoopAdmissionAnswer` · `loop-act.d.ts`
 - `LoopAdoptionPin` · `loop-record.d.ts`
 - `LoopAnswer` · `loop-record.d.ts`
+- `LoopAttendance` · `loop-unattended.d.ts`
 - `LoopBound` · `loop-graph.d.ts`
 - `LoopCall` · `loop-record.d.ts`
 - `LoopCallNode` · `loop-graph.d.ts`
@@ -1276,6 +1277,7 @@ import type * as T from '@omne-harness/tool-contract';
 import type { AgentDefinition } from './definition.ts';
 import type { AgentConclusion, Failure, InputBatch, ProducedResult, Reply, Waiting } from './evaluation.ts';
 import type { LoopExtensionDeclaration } from './extensions.ts';
+import type { LoopAttendance } from './loop-unattended.ts';
 import type { Access, Adoption, AgentExecutionId, AgentInstanceId, AgentInstant, AgentOperationId, AgentRegistrationId, Authority, ConsumptionId, DurableEvidence, ExecutionAttachmentId, ExecutionRevision, InputId, PassageId } from './identity.ts';
 import type { AgentJournalEntry } from './receiving.ts';
 export type ExecutionState = Readonly<{
@@ -1495,6 +1497,7 @@ export interface AgentRuntime<P> {
     invoke(input: ExecutionMutation<P> & Readonly<{
         initial: InitialInputs;
         grant: DurableEvidence | null;
+        attendance: LoopAttendance;
     }>): Reply<AgentExecutionHandle<P>>;
     resume(input: ExecutionMutation<P> & Readonly<{
         recovery: DurableEvidence;
@@ -2053,7 +2056,7 @@ export { loopExitRoutes, loopGraphData, loopNodeExits } from './loop-graph.ts';
 export type * from './loop-catalog.ts';
 export { LOOP_DEFINITION_CATALOG } from './loop-catalog.ts';
 export { LOOP_GRAPH_LIMITS, parseLoopGraph } from './loop-check.ts';
-export { unattendedLoopGraph } from './loop-unattended.ts';
+export { unattendedLoopGraph, type LoopAttendance } from './loop-unattended.ts';
 export { AGENT_TYPES, ATTRIBUTE_ITEMS, INSTRUCTION_LIMITS, SUMMARY_LIMITS, definitionListing, } from './definition.ts';
 export { ACTION_ADMISSION_DECLARATION, ACTION_ADMISSION_IMPLEMENTATION, POWERS, } from './extensions.ts';
 export { judgeAgentDefinition } from './judge-definition.ts';
@@ -2893,6 +2896,7 @@ import type { LoopRecordBreak } from './loop-record-rules.ts';
 import type { Preparation } from './request.ts';
 import type { CompactionTaskIdentity } from './compaction.ts';
 import type { LoopFailure, LoopFailureCause, LoopOutcome } from './loop-outcome.ts';
+import type { LoopAttendance } from './loop-unattended.ts';
 import type { ConsumerRef } from './identity.ts';
 export type CallNo = number;
 export type LoopData = null | boolean | number | string | readonly LoopData[] | Readonly<{
@@ -2901,6 +2905,7 @@ export type LoopData = null | boolean | number | string | readonly LoopData[] | 
 export type LoopAdoptionPin = Readonly<{
     name: string;
     version: string;
+    attendance: LoopAttendance;
 }>;
 export type LoopIssueTarget = Readonly<{
     kind: 'model';
@@ -3236,6 +3241,7 @@ export {};
 
 ```ts
 import { type LoopGraph } from './loop-graph.ts';
+export type LoopAttendance = 'attended' | 'unattended';
 export declare function unattendedLoopGraph(graph: LoopGraph): LoopGraph;
 ```
 

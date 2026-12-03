@@ -12,6 +12,7 @@ import {
   type AgentRuntimeControl,
   type AgentState,
   type Authority,
+  type LoopAttendance,
   type LoopDefinition,
   type NestedActionAdmission,
   type Failure,
@@ -152,6 +153,7 @@ async function openingOf<P, B extends ContentBlock>(
   const adoption = {
     name: loop,
     version: resolved.ok.version,
+    attendance: input.attendance,
   }
   const request = {
     principal,
@@ -207,6 +209,7 @@ function drivesOf<P, B extends ContentBlock>(
     execution: AgentExecutionId,
     authority: Authority,
     { definition }: Readonly<{ definition: LoopDefinition }>,
+    attendance: LoopAttendance,
   ) =>
     new LoopDrive(deps, {
       access,
@@ -216,6 +219,7 @@ function drivesOf<P, B extends ContentBlock>(
       definition: binding.definition,
       jointCommits: configuration.jointCommits,
       loop: definition,
+      attendance,
       backoffMs: configuration.denialBackoffMs,
       callLimit: maxLoopCallsOf(configuration),
       transitionLimit: maxWakeTransitionsOf(configuration),
@@ -251,8 +255,9 @@ async function attemptOpen<P, B extends ContentBlock>(
       ? { kind: 'unknown', opening: pending.ok, failure }
       : { kind: 'not-taken', failure }
   }
-  const { principal, tenant, execution } = request
-  const drive = driveOf({ principal, tenant }, execution, opened.ok.authority, loop)
+  const { principal, tenant, execution, adoption } = request
+  const at = { principal, tenant }
+  const drive = driveOf(at, execution, opened.ok.authority, loop, adoption.attendance)
   return { kind: 'driven', drive }
 }
 
@@ -400,7 +405,7 @@ export function createLoopRuntime<P, B extends ContentBlock>(
       const reason = `the loop record breaks ${folded.failure.rule} at ${folded.failure.at}`
       return { kind: 'not-taken', failure: { kind: 'invalid', field: 'execution', reason } }
     }
-    const { name, version } = folded.ok.adoption
+    const { name, version, attendance } = folded.ok.adoption
     const pinned = { principal, tenant, name, version }
     const resolved = await resolveLoop(deps.loops.definitions, pinned)
     if ('failure' in resolved) return { kind: 'not-taken', failure: resolved.failure }
@@ -415,7 +420,8 @@ export function createLoopRuntime<P, B extends ContentBlock>(
       takeover: null,
     })
     if ('failure' in attached) return { kind: 'not-taken', failure: attached.failure }
-    const drive = driveOf({ principal, tenant }, execution, attached.ok.authority, resolved.ok)
+    const at = { principal, tenant }
+    const drive = driveOf(at, execution, attached.ok.authority, resolved.ok, attendance)
     return { kind: 'driven', drive }
   }
 }

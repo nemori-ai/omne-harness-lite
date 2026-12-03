@@ -318,6 +318,22 @@ describe('a member that asks a person', () => {
     ])
   })
 
+  it("at Agent's point with nobody attending: no card is presented, and the ask is the member's veto saying nobody is there to ask (AG-52)", async () => {
+    const person = seated(answered('go'))
+    const w = await openWorker(person, { enabledExtensions: guardAtBeforeAction })
+    const modes: ExtensionInvocationMode[] = []
+    asksThenHears(w, 'before_action', modes)
+    await w.createSession('loop-card-member-unattended', { attendance: 'unattended' })
+    await w.runRound(1, 'what does the readme say', 30_000)
+    expect(await w.lastOutcome()).toBe('completed')
+    expect(w.cards.present.calls).toHaveLength(0)
+    expect(modes.map(mode => mode.kind)).toEqual(['fresh'])
+    expect(w.tools.invoke.calls).toHaveLength(0)
+    expect(heardBy(w)).toMatchObject([
+      { outcomes: [{ id: 'call-read', kind: 'denied', text: 'nobody-to-ask' }] },
+    ])
+  })
+
   it('at a point the loop declares: the answer goes back to the member and the loop hears its conclusion', async () => {
     const REVIEW: LoopPointDeclaration = {
       name: 'review',

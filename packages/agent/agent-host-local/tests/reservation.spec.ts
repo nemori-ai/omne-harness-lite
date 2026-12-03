@@ -81,6 +81,7 @@ it('the loop engine keeps an opening slot out of idle reclamation, then releases
     operation: ok(decodeAgentOperationId('reserved-invoke')),
     initial: [initial()],
     grant: null,
+    attendance: 'attended',
   })
   try {
     await entered.promise
@@ -141,6 +142,7 @@ it('the loop engine keeps the slot of an opening whose commit is unknown, and su
       operation: ok(decodeAgentOperationId('unknown-invoke')),
       initial: [initial()],
       grant: null,
+      attendance: 'attended',
     })
   expect(await invoke()).toMatchObject({ failure: { kind: 'commit-unknown' } })
   host.advance(IDLE_MS + 1)
@@ -153,6 +155,7 @@ it('the loop engine keeps the slot of an opening whose commit is unknown, and su
       operation: ok(decodeAgentOperationId(operation)),
       initial: [initial(text)],
       grant: null,
+      attendance: 'attended',
     })
   expect(await otherwise('another-invoke', 'hello')).toMatchObject({ failure: { kind: 'busy' } })
   expect(await otherwise('unknown-invoke', 'not the same')).toMatchObject({
@@ -191,6 +194,7 @@ async function loopHost(entries: readonly LoopRecordEntry[]) {
       operation: ok(decodeAgentOperationId('loop-invoke')),
       initial: [initial()],
       grant: null,
+      attendance: 'attended',
     }),
   )
   await turns()
@@ -201,7 +205,7 @@ async function loopHost(entries: readonly LoopRecordEntry[]) {
 
 const ADOPTED: LoopRecordEntry = {
   kind: 'adopted',
-  adoption: { name: 'stalled', version: '1' },
+  adoption: { name: 'stalled', version: '1', attendance: 'attended' },
 }
 
 it('keeps an instance out of idle reclamation while a loop execution of it is driven', async () => {

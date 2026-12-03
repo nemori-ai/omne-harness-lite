@@ -157,7 +157,11 @@ const HANDOFF_PROVIDER = {
   digest: 'test:message-handoff',
 }
 const DEFINITION = { owner: 'test', name: 'definition', revision: '1', digest: 'test:definition' }
-export const LOOP_ADOPTION = { name: 'careful', version: 'sha256:careful-v1' }
+export const LOOP_ADOPTION = {
+  name: 'careful',
+  version: 'sha256:careful-v1',
+  attendance: 'attended',
+} as const
 
 export function openInput(
   fields: Readonly<{

@@ -18,6 +18,7 @@ import {
   type EffectIntent,
   type Failure,
   type LoopData,
+  type LoopAttendance,
   type LoopDefinition,
   type LoopDefinitions,
   type LoopCall,
@@ -157,6 +158,7 @@ export type DriveFor<P> = Readonly<{
   definition: Adoption
   jointCommits: AgentConfiguration['jointCommits']
   loop: LoopDefinition
+  attendance: LoopAttendance
   backoffMs: number
   callLimit: number
   transitionLimit: number
@@ -227,7 +229,7 @@ export class LoopDrive<P, B extends ContentBlock> {
     this.loop = of.loop
     this.backoffMs = of.backoffMs
     this.callLimit = of.callLimit
-    this.decider = graphDecider(of.loop.graph, { transitions: of.transitionLimit })
+    this.decider = graphDecider(of.loop.graph, { transitions: of.transitionLimit }, of.attendance)
     this.compactionProvider = of.compactionProvider
     this.toolConcurrency = of.toolConcurrency
     this.endedFailed = of.endedFailed

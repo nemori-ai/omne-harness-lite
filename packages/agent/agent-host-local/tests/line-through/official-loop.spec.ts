@@ -10,7 +10,13 @@ import {
   testToolDefinition,
 } from '@omne-harness/agent/testing'
 import { scriptedCompaction } from './compaction-world.ts'
-import { appendedTo, openLoop, openOfficial as officialIn, heardBy } from './loop-world.ts'
+import {
+  appendedTo,
+  heardBy,
+  loopJournal,
+  openLoop,
+  openOfficial as officialIn,
+} from './loop-world.ts'
 import { intakeAccess, ok } from './world.ts'
 import {
   replyText,
@@ -514,6 +520,37 @@ describe('how the official loop ends', () => {
     await w.until(() => w.endedRuns().length >= 1, 30_000)
     expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
     expect(model.asked()).toBe(1)
+  })
+
+  it('fails at once when a member vetoes the model call and nobody attends: there is no input to wait for (D1)', async () => {
+    const member = memberAt('before_model_call', () => ({ kind: 'veto', reason: 'not now' }))
+    const model = counted(() => ({ parts: [replyText('said', 'said it')], reason: 'stop' }))
+    const w = await openOfficial({
+      model,
+      tool: () => ({ content: [] }),
+      enabledExtensions: member.enabledExtensions,
+    })
+    member.install(w)
+    const landed = appendedTo(w)
+    const journal = loopJournal(w)
+    const open = journal.openLoop.bind(journal)
+    const pinned: unknown[] = []
+    Object.assign(journal, {
+      openLoop: (input: Parameters<typeof open>[0]) => {
+        pinned.push(input.adoption)
+        return open(input)
+      },
+    })
+    await w.createSession('official-unattended-vetoed', { attendance: 'unattended' })
+    await w.accept('in-1', 'say something')
+    await w.until(() => w.endedRuns().length >= 1, 30_000)
+    expect(w.endedRuns().map(run => run.outcome)).toEqual(['failed'])
+    expect(pinned).toMatchObject([{ name: 'default', attendance: 'unattended' }])
+    expect(JSON.stringify(failures(landed))).toContain(
+      'the model call was blocked and there is nobody to wait for',
+    )
+    expect(member.asked()).toBe(1)
+    expect(model.asked()).toBe(0)
   })
 
   it('fails as over its budget, saying which, when its calls reach the limit', async () => {

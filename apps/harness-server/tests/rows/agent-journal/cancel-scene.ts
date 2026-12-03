@@ -62,7 +62,8 @@ const DEFINITION = { owner: 'test', name: 'definition', revision: '1', digest: '
 const ADOPTION = {
   name: 'careful',
   version: 'sha256:careful-v1',
-}
+  attendance: 'attended',
+} as const
 
 function openInputOf(
   access: SessionAccess<string>,

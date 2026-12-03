@@ -32,7 +32,12 @@ import {
   type ResultPart,
 } from '@omne-harness/model-contract'
 import { historySessionOf } from '@omne-harness/session-adapters'
-import type { ModelViewRead, RunEnd, SessionHistory } from '@omne-harness/session-contract'
+import type {
+  ModelViewRead,
+  RunEnd,
+  SessionCreation,
+  SessionHistory,
+} from '@omne-harness/session-contract'
 import {
   createSessionAgentJournalPlugin,
   createSessionHistorySource,
@@ -840,7 +845,7 @@ export async function openW2World(options: W2Options) {
     })
   }
 
-  async function createSession(name: string): Promise<void> {
+  async function createSession(name: string, more: Partial<SessionCreation> = {}): Promise<void> {
     await w.probeLog.output.read({
       ...agentAccess,
       execution: executionOf('exec-w2-probe-opening'),
@@ -852,7 +857,7 @@ export async function openW2World(options: W2Options) {
       await w.intake.management.create({
         ...intakeAccess,
         operation: operationId(`${name}-create`),
-        creation: creation(),
+        creation: { ...creation(), ...more },
       }),
     )
     if (earlier !== 'session') return

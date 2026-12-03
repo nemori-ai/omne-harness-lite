@@ -167,7 +167,8 @@ const PROVIDER = { owner: 'test', name: 'message-handoff', revision: '1', digest
 const LOOP = {
   name: 'careful',
   version: 'sha256:careful-v1',
-}
+  attendance: 'attended',
+} as const
 
 function openInputOf(
   access: SessionAccess<string>,

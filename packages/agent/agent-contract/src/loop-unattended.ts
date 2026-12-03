@@ -1,5 +1,8 @@
 import { loopRegionReach, type LoopGraph, type LoopNode } from './loop-graph.ts'
 
+/** Whether a person can be waited for in an execution: said by its coordinator when it starts, and not changed after. */
+export type LoopAttendance = 'attended' | 'unattended'
+
 function unattendedNode(node: LoopNode): LoopNode {
   if (node.kind !== 'call' || node.unattended === null) return node
   return { kind: 'choice', evaluated: node.exits[node.unattended]! }

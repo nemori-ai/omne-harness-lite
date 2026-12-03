@@ -2,6 +2,8 @@ import {
   LOOP_DEFINITION_CATALOG,
   NEEDS_COMPACTION,
   parseLoopGraph,
+  unattendedLoopGraph,
+  type LoopAttendance,
   type LoopData,
   type LoopGraph,
   type LoopRecordView,
@@ -134,9 +136,17 @@ export class GraphDecider {
   }
 }
 
-export function graphDecider(raw: LoopData, budget: LoopBudget): GraphDecider {
+/** The decider of a drive on this graph; where nobody attends, on the graph derived from it that waits for no person. */
+export function graphDecider(
+  raw: LoopData,
+  budget: LoopBudget,
+  attendance: LoopAttendance,
+): GraphDecider {
   const parsed = parseLoopGraph(raw, LOOP_DEFINITION_CATALOG)
-  if ('ok' in parsed) return new GraphDecider(parsed.ok, budget)
+  if ('ok' in parsed) {
+    const graph = attendance === 'unattended' ? unattendedLoopGraph(parsed.ok) : parsed.ok
+    return new GraphDecider(graph, budget)
+  }
   const found = parsed.failure.map(({ node, exit, reason }) => located(node, exit, reason))
   throw new TypeError(`the loop's graph does not pass its check: ${found.join('; ')}`)
 }

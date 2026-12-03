@@ -24,7 +24,7 @@ export { loopExitRoutes, loopGraphData, loopNodeExits } from './loop-graph.ts'
 export type * from './loop-catalog.ts'
 export { LOOP_DEFINITION_CATALOG } from './loop-catalog.ts'
 export { LOOP_GRAPH_LIMITS, parseLoopGraph } from './loop-check.ts'
-export { unattendedLoopGraph } from './loop-unattended.ts'
+export { unattendedLoopGraph, type LoopAttendance } from './loop-unattended.ts'
 export {
   AGENT_TYPES,
   ATTRIBUTE_ITEMS,

@@ -26,18 +26,20 @@ import {
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import { resolveModelInvocationRef } from '@omne-harness/model-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
-import type {
-  Adoption,
-  AgentDrivePort,
-  Control,
-  DriveFailure,
-  DriveReceipt,
-  DriveTarget,
-  DurableEvidence,
-  ExecutionStatus,
-  InputId,
-  SessionFailure,
-  SessionId,
+import {
+  standingOf,
+  type Adoption,
+  type AgentDrivePort,
+  type Attendance,
+  type Control,
+  type DriveFailure,
+  type DriveReceipt,
+  type DriveTarget,
+  type DurableEvidence,
+  type ExecutionStatus,
+  type InputId,
+  type SessionFailure,
+  type SessionId,
 } from '@omne-harness/session-contract'
 import { AgentDrivePortService, sessionKey } from '@omne-harness/session-cordis-contract/cordis'
 import { resolveToolInvocationRef, type ToolCallId } from '@omne-harness/tool-contract'
@@ -69,6 +71,7 @@ type Kept = Readonly<{
 }>
 type Placed = Readonly<{ instance: AgentInstanceId; runtime: AgentRuntime<unknown> }>
 type Slot = Readonly<{ scope: DurableEvidence; definition: Adoption }>
+type Located = Readonly<{ slot: Slot; attendance: Attendance }>
 
 const LOGGER = 'session-adapters/agent-drive'
 
@@ -241,8 +244,9 @@ class SessionAgentDriveProvider<P> extends AgentDrivePortService {
       const prepared = await this.prepare(input)
       if ('failure' in prepared) return prepared
       const { mutation, tenant } = prepared.ok
-      const slot = await this.slotOf(input, mutation.principal, tenant)
-      if ('failure' in slot) return slot
+      const located = await this.slotOf(input, mutation.principal, tenant)
+      if ('failure' in located) return located
+      const { slot, attendance } = located.ok
       const accepted: AcceptedInput[] = []
       for (const one of input.initial) {
         const initial = await this.accepted(input, mutation.principal, one, input.source)
@@ -251,8 +255,8 @@ class SessionAgentDriveProvider<P> extends AgentDrivePortService {
       }
       const [first, ...rest] = accepted
       if (first === undefined) return this.defect('invoke', 'an invoke without an initial input')
-      const started = await this.onSlot('invoke', mutation, slot.ok, runtime =>
-        runtime.invoke({ ...mutation, initial: [first, ...rest], grant: input.grant }),
+      const started = await this.onSlot('invoke', mutation, slot, runtime =>
+        runtime.invoke({ ...mutation, initial: [first, ...rest], grant: input.grant, attendance }),
       )
       if ('failure' in started) return started
       this.keep(tenant, input, started.ok)
@@ -290,9 +294,9 @@ class SessionAgentDriveProvider<P> extends AgentDrivePortService {
       const prepared = await this.prepare(input)
       if ('failure' in prepared) return prepared
       const { mutation, tenant } = prepared.ok
-      const slot = await this.slotOf(input, mutation.principal, tenant)
-      if ('failure' in slot) return slot
-      const resumed = await this.onSlot('resume', mutation, slot.ok, runtime =>
+      const located = await this.slotOf(input, mutation.principal, tenant)
+      if ('failure' in located) return located
+      const resumed = await this.onSlot('resume', mutation, located.ok.slot, runtime =>
         runtime.resume({ ...mutation, recovery: input.recovery, grant: input.grant }),
       )
       if ('failure' in resumed) return resumed
@@ -487,7 +491,7 @@ class SessionAgentDriveProvider<P> extends AgentDrivePortService {
     target: DriveTarget,
     principal: unknown,
     tenant: string,
-  ): Promise<Drive<Slot>> {
+  ): Promise<Drive<Located>> {
     const access = { principal, tenant: target.tenant, session: target.session }
     const work = await this.scope[sessionKey].work.readWork(access)
     if ('failure' in work) return this.sessionFailure('readWork', work.failure)
@@ -502,8 +506,11 @@ class SessionAgentDriveProvider<P> extends AgentDrivePortService {
     if (!sameAdoption(decoded.ok.adoption, run.adoption))
       return this.defect('slot', 'the slot reference names another adoption than the active Run')
     return succeed({
-      scope: sessionScopeEvidence(tenant, target.session),
-      definition: decoded.ok.adoption,
+      slot: {
+        scope: sessionScopeEvidence(tenant, target.session),
+        definition: decoded.ok.adoption,
+      },
+      attendance: standingOf(work.ok).attendance,
     })
   }
 

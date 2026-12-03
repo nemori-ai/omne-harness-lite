@@ -69,6 +69,7 @@ const invokeWith = (runtime: LoopRuntime<Principal>, initial: InitialInputs, id 
     operation: operation(`invoke-${id}`),
     initial,
     grant: null,
+    attendance: 'attended',
     loop: OFFICIAL_LOOP.name,
   })
 
