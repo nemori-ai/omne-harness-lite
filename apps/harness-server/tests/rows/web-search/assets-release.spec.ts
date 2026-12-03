@@ -88,6 +88,47 @@ it(
         kind: 'resolved',
         binding: { configuration: config },
       })
+      // A disconnected picker can miss a creation. Its next subscription and complete list recover it.
+      const prior = new AbortController()
+      const stream = assets.observe['observe-assets']({ tenant }, { signal: prior.signal })
+      expect((await stream.next()).done).toBe(false)
+      prior.abort()
+      await stream.return({ kind: 'aborted' })
+      const publisher = savedClients(tree.port, tree.home).assets
+      expect(
+        (
+          await publisher['create-asset']({
+            tenant,
+            category: 'web-search',
+            name: 'SearchB',
+            operation: 'publish-during-disconnect',
+            body: treeOf(config),
+          })
+        ).outcome,
+      ).toBe('succeeded')
+      const resumed = new AbortController()
+      const again = assets.observe['observe-assets']({ tenant }, { signal: resumed.signal })
+      try {
+        expect((await again.next()).done).toBe(false)
+        const current = await assets['list-assets']({
+          tenant,
+          category: 'web-search',
+          after: null,
+          limit: 100,
+        })
+        if (current.outcome !== 'succeeded') throw new Error('could not reread asset list')
+        expect(current.body.completeness).toBe('complete')
+        expect(current.body.items.map(item => item.name)).toEqual(
+          expect.arrayContaining(['SearchA', 'SearchB']),
+        )
+        expect(await service.resolve({ tenant })).toMatchObject({
+          kind: 'resolved',
+          binding: { selection },
+        })
+      } finally {
+        resumed.abort()
+        await again.return({ kind: 'aborted' })
+      }
       await assets['set-asset-enabled']({
         tenant,
         holding: created.body.holding,
