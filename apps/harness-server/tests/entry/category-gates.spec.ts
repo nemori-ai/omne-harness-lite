@@ -285,6 +285,19 @@ describe('the templates an assembly names', () => {
       categoryGateTemplatesSchema.safeParse([TEMPLATE, { ...TEMPLATE, category: 'other' }]).success,
     ).toBe(false)
   })
+
+  it('take the default of the gates a capability declares for itself as deny, ask or auto alone', () => {
+    const parsed = (declared: unknown) =>
+      categoryGateTemplatesSchema.safeParse([{ ...TEMPLATE, declared }]).success
+    expect(['deny', 'ask', 'auto'].map(value => parsed({ default: value }))).toEqual([
+      true,
+      true,
+      true,
+    ])
+    expect(
+      [{ default: 'allow' }, { default: '' }, {}, { default: 'ask', more: 1 }].map(parsed),
+    ).toEqual([false, false, false, false])
+  })
 })
 
 describe('a capability that carries the gates of its members', () => {

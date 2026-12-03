@@ -21,22 +21,22 @@ describe('the plugin-host row', () => {
 
 describe('the gates a plugin has beyond invoke', () => {
   const view = { atPoint: () => undefined, lookup: () => undefined } as never
-  const bodyOf = (gates: readonly object[], name = 'office', more: readonly object[] = []) => {
+  const bodyOf = (
+    gates: readonly object[] | null,
+    name = 'office',
+    more: readonly object[] = [],
+  ) => {
+    const declaration = {
+      point: 'governance.permission-declarations',
+      key: 'plugin/office',
+      data: { asset: { category: 'plugin', name: 'office' }, gates },
+    }
     const read = readJsonText(
       JSON.stringify({
         schema: 1,
         name,
         summary: 'Office.',
-        server: {
-          members: [
-            {
-              point: 'governance.permission-declarations',
-              key: 'plugin/office',
-              data: { asset: { category: 'plugin', name: 'office' }, gates },
-            },
-            ...more,
-          ],
-        },
+        server: { members: [...(gates === null ? [] : [declaration]), ...more] },
       }),
       {
         maxBytes: 65_536,
@@ -73,6 +73,7 @@ describe('the gates a plugin has beyond invoke', () => {
   })
 
   it('are none for a manifest that declares nothing, or declares for another plugin', async () => {
+    expect(await memberGates(view, bodyOf(null))).toEqual([])
     expect(await memberGates(view, bodyOf([]))).toEqual([])
     expect(await memberGates(view, bodyOf([{ id: 'send', title: '发通知' }], 'other'))).toEqual([])
   })
