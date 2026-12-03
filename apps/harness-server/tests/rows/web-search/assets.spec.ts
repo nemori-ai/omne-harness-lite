@@ -81,7 +81,7 @@ describe('search configuration assets', () => {
         asset: { category: 'web-search', name: 'Test' },
         holding: { providerId: 'test', definitionId: 'test' },
       }
-      const targets = (target?: string) => {
+      const targets = (target?: string, ref = holding) => {
         const views: SettingView[] =
           target === undefined
             ? []
@@ -106,15 +106,33 @@ describe('search configuration assets', () => {
                   editable: { kind: 'yes' },
                 },
               ]
-        return targetBoundSearchCustody(opened.vault, views, [
-          { ref: holding, holdingRef: 'holding-a' },
-        ])
+        return targetBoundSearchCustody(opened.vault, views, [{ ref, holdingRef: 'holding-a' }])
       }
       const managerA = targets('https://a.example/search'),
         managerB = targets('https://b.example/search')
       expect(managerA.bind(key, text.value, null)).toBe('written')
       expect(opened.vault.use(key)).toBe('missing')
       expect(opened.vault.use(a)).toMatchObject({ kind: 'secret' })
+      for (const identity of [
+        { ...holding.holding, providerId: 'another-provider' },
+        { ...holding.holding, definitionId: 'another-definition' },
+      ]) {
+        const other = holdingKey(key.scope, identity, 'apiKey')
+        expect(managerA.bind(other, text.value, null)).toBe('written')
+        expect(opened.vault.use(other)).toMatchObject({ kind: 'secret' })
+        expect(
+          opened.vault.use(searchCredentialKey(other, 'https://a.example/search', 'holding-a')),
+        ).toBe('missing')
+        expect(managerA.unbind(other)).toBe('removed')
+      }
+      const otherCategory = targets('https://b.example/search', {
+        ...holding,
+        asset: { ...holding.asset, category: 'model' },
+      })
+      expect(otherCategory.bind(key, text.value, null)).toBe('written')
+      expect(opened.vault.use(key)).toMatchObject({ kind: 'secret' })
+      expect(opened.vault.use(b)).toBe('missing')
+      expect(otherCategory.unbind(key)).toBe('removed')
       expect(managerA.describe(key)).toEqual(opened.vault.describe(a))
       expect(managerB.describe(key)).toEqual(opened.vault.describe(b))
       for (const incomplete of [targets(), targets('not a URL')]) {
