@@ -35,14 +35,13 @@ const calling = (name: string, text: string): Call => ({
 })
 const texts = (peer: TestPeer) => peer.calls.map(call => call.text)
 
-/** A call that outlasts the wait of Tools ends its round as pending; the agent then reads it again, and so does this. */
+/** A call that outlasts the wait of Tools ends its round as pending, or with its slot not yet confirmed; the agent then reads it again, and so does this. */
 function through(step: (call: Call) => Promise<string>) {
   const pending = (answer: string): Call | undefined => {
     try {
       const read = JSON.parse(answer) as { state?: string; next?: Pick<Call, 'command' | 'params'> }
-      return read.state === 'pending' && read.next !== undefined
-        ? { tool: 'Tools', ...read.next }
-        : undefined
+      const waits = read.state === 'pending' || read.state === 'association-unknown'
+      return waits && read.next !== undefined ? { tool: 'Tools', ...read.next } : undefined
     } catch {
       return undefined
     }
