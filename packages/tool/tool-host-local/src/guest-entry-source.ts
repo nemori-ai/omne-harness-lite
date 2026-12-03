@@ -117,6 +117,15 @@ function resumeOf(name: string, resume: unknown): Pick<GuestTool, 'resume'> {
   return { resume: resume as NonNullable<GuestTool['resume']> }
 }
 
+function namedGateOf(name: string, gate: unknown): Pick<GuestTool, 'gate'> {
+  if (gate === undefined) return {}
+  if (typeof gate !== 'string' || !GATE_ID.test(gate))
+    throw new TypeError(
+      `${name}: gate is the id of one the plugin declares, in lower case letters, digits and -`,
+    )
+  return { gate }
+}
+
 function toolOf(name: string, given: unknown): GuestTool {
   if (!TOOL_NAME.test(name))
     throw new TypeError(`${name}: a tool name is lower case letters, digits and _`)
@@ -129,16 +138,12 @@ function toolOf(name: string, given: unknown): GuestTool {
   if (effect !== 'read' && effect !== 'write')
     throw new TypeError(`${name}: effect is read or write`)
   if (typeof run !== 'function') throw new TypeError(`${name}: run is a function`)
-  if (gate !== undefined && (typeof gate !== 'string' || !GATE_ID.test(gate)))
-    throw new TypeError(
-      `${name}: gate is the id of one the plugin declares, in lower case letters, digits and -`,
-    )
   return {
     summary,
     params,
     effect,
     run: run as GuestTool['run'],
-    ...(typeof gate === 'string' && { gate }),
+    ...namedGateOf(name, gate),
     ...resumeOf(name, resume),
   }
 }
@@ -250,20 +255,16 @@ function gateOf(name: string, tool: GuestTool, declared: ReadonlyMap<string, str
   return { id, title, default: 'ask' }
 }
 
-/** Each tool the code gives becomes the entry prefix + name under its gate; the plugin as capability and no program calls are fixed here, and the function never sees the principal. */
-export function guestEntrySource<P>(
-  made: unknown,
+type Known = Readonly<{ tool: GuestTool; entry: ToolSourceEntry }>
+
+function knownOf(
+  prefix: string,
+  tools: Readonly<Record<string, unknown>>,
   context: GuestEntryContext,
   shape: GuestEntryShape,
-): ToolEntrySource<P, ToolMessageContentBlock> {
-  const prefix = context.key
-  if (!isToolSourcePrefix(prefix))
-    throw new TypeError(`${JSON.stringify(prefix)} is not a prefix: lower case, ending with __`)
-  const tools = isRecord(made) && isRecord(made['tools']) ? made['tools'] : undefined
-  if (tools === undefined || Object.keys(tools).length === 0)
-    throw new TypeError('the code gives { tools }: at least one tool')
+): ReadonlyMap<string, Known> {
   const declared = shape.gates?.(context) ?? new Map<string, string>()
-  const known = new Map<string, Readonly<{ tool: GuestTool; entry: ToolSourceEntry }>>()
+  const known = new Map<string, Known>()
   for (const [short, given] of Object.entries(tools)) {
     const tool = toolOf(short, given)
     const name = `${prefix}${short}`
@@ -276,14 +277,29 @@ export function guestEntrySource<P>(
     }
     known.set(name, { tool, entry })
   }
+  return known
+}
+
+/** Each tool the code gives becomes the entry prefix + name under its gate; the plugin as capability and no program calls are fixed here, and the function never sees the principal. */
+export function guestEntrySource<P>(
+  made: unknown,
+  context: GuestEntryContext,
+  shape: GuestEntryShape,
+): ToolEntrySource<P, ToolMessageContentBlock> {
+  const prefix = context.key
+  if (!isToolSourcePrefix(prefix))
+    throw new TypeError(`${JSON.stringify(prefix)} is not a prefix: lower case, ending with __`)
+  const tools = isRecord(made) && isRecord(made['tools']) ? made['tools'] : undefined
+  if (tools === undefined || Object.keys(tools).length === 0)
+    throw new TypeError('the code gives { tools }: at least one tool')
+  const known = knownOf(prefix, tools, context, shape)
   const traced = <T>(run: () => T): T =>
     context.within === undefined ? run() : context.within(run)
   const { asking } = shape
   type Answer = ToolSourceAnswer<ToolMessageContentBlock>
-  type Found = Readonly<{ tool: GuestTool; entry: ToolSourceEntry }>
 
   /** What the function returned becomes the result, or the call parks on the questions it asked. */
-  function answerOf(name: string, { tool }: Found, input: string, value: unknown, round: number) {
+  function answerOf(name: string, { tool }: Known, input: string, value: unknown, round: number) {
     const settled = settledOf(value, tool.resume !== undefined)
     if (settled.kind === 'breach') throw new Error(settled.reason)
     if (settled.kind === 'done') {
@@ -318,7 +334,7 @@ export function guestEntrySource<P>(
 
   async function called(
     name: string,
-    found: Found,
+    found: Known,
     principal: P,
     input: string,
     round: number,

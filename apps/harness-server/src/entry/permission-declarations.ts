@@ -78,28 +78,30 @@ export type DeclaredGate = Readonly<{ id: string; title: string; description?: s
 const oneLine = (value: unknown): value is string =>
   typeof value === 'string' && value.trim() !== '' && !/[\r\n]/u.test(value) && value.length <= 200
 
+function readGate(
+  written: Readonly<Record<string, unknown>>,
+  before: readonly DeclaredGate[],
+): Readonly<{ gate: DeclaredGate }> | Readonly<{ fault: string }> {
+  const { id, title, description } = written
+  if (typeof id !== 'string' || !GATE_ID.test(id)) return { fault: 'its id is not a gate id' }
+  if (before.some(found => found.id === id)) return { fault: 'it is there twice' }
+  if (!oneLine(title)) return { fault: 'it has no title of one line' }
+  if (description === undefined) return { gate: { id, title } }
+  if (!oneLine(description)) return { fault: 'its description is not one line' }
+  return { gate: { id, title, description } }
+}
+
 function gatesOfItem(item: unknown) {
   const written = isRecord(item) && Array.isArray(item['gates']) ? item['gates'] : []
   const gates: DeclaredGate[] = []
   const faults: string[] = []
   for (const [index, gate] of written.entries()) {
-    const id = isRecord(gate) ? gate['id'] : undefined
-    const at = typeof id === 'string' ? id : `gates[${String(index)}]`
-    const { title, description } = isRecord(gate) ? gate : {}
+    const fields: Readonly<Record<string, unknown>> = isRecord(gate) ? gate : {}
+    const id = fields['id']
     if (typeof id === 'string' && ALWAYS.includes(id)) continue
-    const fault =
-      typeof id !== 'string' || !GATE_ID.test(id)
-        ? 'its id is not a gate id'
-        : gates.some(found => found.id === id)
-          ? 'it is there twice'
-          : !oneLine(title)
-            ? 'it has no title of one line'
-            : description !== undefined && !oneLine(description)
-              ? 'its description is not one line'
-              : null
-    if (fault !== null) faults.push(`${at}: ${fault}`)
-    else if (typeof id === 'string' && typeof title === 'string')
-      gates.push({ id, title, ...(typeof description === 'string' && { description }) })
+    const read = readGate(fields, gates)
+    if ('gate' in read) gates.push(read.gate)
+    else faults.push(`${typeof id === 'string' ? id : `gates[${String(index)}]`}: ${read.fault}`)
   }
   return { gates, faults }
 }
