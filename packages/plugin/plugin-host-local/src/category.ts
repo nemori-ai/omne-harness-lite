@@ -316,22 +316,86 @@ const credentialItem = ({ name, title, header }: OutboundCredential): SettingIte
   sensitivity: 'secret',
 })
 
-function outboundSettings(manifest: PluginManifest): SettingDefinitions | null {
+const OUTBOUND_GROUP = (name: string) => ({
+  id: CREDENTIALS_GROUP,
+  parentId: null,
+  title: '凭据',
+  description: `plugin ${name} 向外发请求时由宿主放进请求头的凭据。`,
+  order: 0,
+})
+
+export type MemberSettingItem = Readonly<{ category: string; key: string; item: SettingItem }>
+
+const GATE_ID = /^[a-z][a-z0-9-]{0,47}$/u
+const PLAIN_KEY = /^[a-z0-9][a-z0-9-]*$/u
+
+export function memberItemId(category: string, key: string, item: string): string {
+  const plain = `${category}-${key}-${item}`
+  if (PLAIN_KEY.test(key) && GATE_ID.test(plain)) return plain
+  const digest = digestBytes(new TextEncoder().encode(key)).replace(/^sha256:/u, '')
+  return `${category}-x${digest.slice(0, 32)}-${item}`
+}
+
+async function itemsOfMember(
+  categories: CategoryView,
+  { side, member }: PlacedMember,
+): Promise<readonly MemberSettingItem[]> {
+  if (side !== 'server' || !('data' in member)) return []
+  const standing = categories.atPoint(member.point, null)
+  if (standing === undefined || 'unusable' in standing) return []
+  const contract = categories.lookup(standing.category, null)
+  const read = dataBody(member.data)
+  if (contract?.settings === undefined || read.kind !== 'ok') return []
+  const declared = await contract.settings(read.value, { capabilityName: member.key })
+  return (declared?.items ?? []).map(item => ({
+    category: standing.category,
+    key: member.key,
+    item,
+  }))
+}
+
+export async function memberSettingItems(
+  categories: CategoryView,
+  body: unknown,
+): Promise<readonly MemberSettingItem[]> {
+  const manifest = manifestOf(body)
+  if (typeof manifest === 'string') throw new Error(manifest)
+  const found = await Promise.all(
+    membersOf(manifest).map(placed => itemsOfMember(categories, placed)),
+  )
+  return found.flat()
+}
+
+const memberGroup = (category: string, key: string) => ({
+  id: `${category}:${key}`,
+  parentId: null,
+  title: key,
+  description: `这份 plugin 带来的 ${key}（${category}）要的秘密。`,
+})
+
+function secretSettings(
+  manifest: PluginManifest,
+  members: readonly MemberSettingItem[],
+): SettingDefinitions | null {
   const credentials = manifest.server?.outbound?.credentials ?? []
-  if (credentials.length === 0) return null
+  const secrets = members.filter(({ item }) => item.sensitivity === 'secret')
+  if (credentials.length === 0 && secrets.length === 0) return null
+  const groups = [...new Set(secrets.map(({ category, key }) => `${category}\n${key}`))]
+    .map(text => text.split('\n') as [string, string])
+    .map(([category, key], index) => ({ ...memberGroup(category, key), order: index + 1 }))
   const content = {
     providerId: OUTBOUND_SETTINGS,
     definitionId: manifest.name,
-    groups: [
-      {
-        id: CREDENTIALS_GROUP,
-        parentId: null,
-        title: '凭据',
-        description: `plugin ${manifest.name} 向外发请求时由宿主放进请求头的凭据。`,
-        order: 0,
-      },
+    groups: [...(credentials.length === 0 ? [] : [OUTBOUND_GROUP(manifest.name)]), ...groups],
+    items: [
+      ...credentials.map(credentialItem),
+      ...secrets.map(({ category, key, item }) => ({
+        ...item,
+        id: memberItemId(category, key, item.id),
+        groupId: memberGroup(category, key).id,
+        presentation: { ...item.presentation, title: `${key}：${item.presentation.title}` },
+      })),
     ],
-    items: credentials.map(credentialItem),
   }
   const version = digestBytes(new TextEncoder().encode(JSON.stringify(content)))
   return { ...content, version }
@@ -341,10 +405,10 @@ function outboundSettings(manifest: PluginManifest): SettingDefinitions | null {
 export function pluginBodyContract(categories: CategoryView): BodyContract {
   return {
     ...packageContract(categories, PLUGIN_CATEGORY, 'plugins', plainFault),
-    settings(body) {
+    async settings(body) {
       const manifest = manifestOf(body)
       if (typeof manifest === 'string') throw new Error(manifest)
-      return outboundSettings(manifest)
+      return secretSettings(manifest, await memberSettingItems(categories, body))
     },
   }
 }

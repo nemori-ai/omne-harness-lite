@@ -60,7 +60,7 @@ describe('the DRB declaration', () => {
     )
     expect(line('leave')).toMatch(/^leave \{\} - /)
     expect(line('subscribe')).toMatch(
-      /^subscribe \{member\?, drb\?\} - .*or one member alone \(member: named as in do, without an operation\)/,
+      /^subscribe \{member\?, drb\?, level\?=weak\|strong\} - .*or one member alone \(member: named as in do, without an operation\)/,
     )
     expect(line('impact')).toMatch(/^impact \{drb, action=release\|delete\} - /)
     expect(line('release')).toMatch(/^release \{drb, basis\} - /)

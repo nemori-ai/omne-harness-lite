@@ -263,6 +263,7 @@
     "@omne-harness/cli": "workspace:*",
     "@omne-harness/content-block": "workspace:*",
     "@omne-harness/drb": "workspace:*",
+    "@omne-harness/drb-protocol": "workspace:*",
     "@omne-harness/goal-protocol": "workspace:*",
     "@omne-harness/human-intervention-protocol": "workspace:*",
     "@omne-harness/identity-protocol": "workspace:*",

@@ -4,10 +4,12 @@ import {
   categoryGateIdentity,
   categoryGateRelease,
   categoryGateTemplatesSchema,
+  gateOfItem,
   gatedCategoryContract,
   gatedSettings,
   storedCategoryGateRelease,
   storedCategoryGateTemplate,
+  templateNamed,
   type CategoryGateTemplate,
 } from '../../src/entry/category-gates.ts'
 import { resolvePermissionInterpretation } from '../../src/rows/governance/permission-interpretation.ts'
@@ -282,5 +284,96 @@ describe('the templates an assembly names', () => {
     expect(
       categoryGateTemplatesSchema.safeParse([TEMPLATE, { ...TEMPLATE, category: 'other' }]).success,
     ).toBe(false)
+  })
+})
+
+describe('a capability that carries the gates of its members', () => {
+  const CARRIER: CategoryGateTemplate = {
+    category: 'bundle',
+    ownerId: 'test.bundle-gates',
+    gates: [{ id: 'invoke', title: '调用工具', description: '{name} 的工具。', default: 'ask' }],
+  }
+  const named = new Map([TEMPLATE, CARRIER].map(template => [template.category, template]))
+  const member = (id: string, pick: 'deny' | 'ask' | 'auto' = 'ask') => ({
+    id,
+    title: 'mail：调用',
+    description: 'mail 的每个动作都按这一项放行。',
+    default: pick,
+  })
+  const carrying = (...more: ReturnType<typeof member>[]): CategoryGateTemplate => ({
+    ...CARRIER,
+    gates: [...CARRIER.gates, ...more],
+  })
+  const body = { kind: 'object', entries: [] } as never
+
+  it('declares one more gate for each the wrapper is given for the body, after the gates of its own category, and is found again from what was stored', async () => {
+    const contract = gatedCategoryContract(
+      { category: 'bundle', judge: async () => ({ ok: true }) } as never,
+      CARRIER,
+      async () => [member('probe-mail-invoke'), member('probe-docs-invoke', 'deny')],
+    )
+    const settings = await contract.settings?.(body, { capabilityName: 'platform' })
+    expect(settings?.items.map(item => [item.id, item.category, item.presentation.title])).toEqual([
+      ['invoke', 'governance', '调用工具'],
+      ['probe-mail-invoke', 'governance', 'mail：调用'],
+      ['probe-docs-invoke', 'governance', 'mail：调用'],
+    ])
+    const stored = storedCategoryGateRelease(
+      { ...publication('platform'), category: 'bundle' },
+      settings!,
+    )
+    expect(stored?.template.gates.map(gate => [gate.id, gate.default])).toEqual([
+      ['invoke', 'ask'],
+      ['probe-mail-invoke', 'ask'],
+      ['probe-docs-invoke', 'deny'],
+    ])
+    expect(
+      stored?.release.declaration.enforcementBindings.map(binding => binding.enforcementKey),
+    ).toEqual(['bundle.invoke', 'bundle.probe-mail-invoke', 'bundle.probe-docs-invoke'])
+    // More gates than a template once held: a plugin is given no bound on what it brings.
+    const many = Array.from({ length: 40 }, (_, index) => member(`probe-m${String(index)}-invoke`))
+    const wide = await gatedCategoryContract(
+      { category: 'bundle', judge: async () => ({ ok: true }) } as never,
+      CARRIER,
+      () => many,
+    ).settings?.(body, { capabilityName: 'platform' })
+    expect(
+      storedCategoryGateRelease({ ...publication('platform'), category: 'bundle' }, wide!)?.release
+        .declaration.enforcementBindings,
+    ).toHaveLength(41)
+  })
+
+  it('is named by the assembly when its own gates are the template of its category and every further gate is a gate another named category has, by its id and its default', () => {
+    expect(templateNamed(named, CARRIER)).toBe(true)
+    expect(templateNamed(named, carrying(member('probe-mail-invoke')))).toBe(true)
+    expect(
+      templateNamed(named, carrying(member('probe-mail-invoke'), member('probe-team-mail-invoke'))),
+    ).toBe(true)
+    const refused: readonly CategoryGateTemplate[] = [
+      carrying(member('probe-mail-invoke', 'auto')),
+      carrying(member('probe-mail-write')),
+      carrying(member('other-mail-invoke')),
+      carrying(member('probe--invoke')),
+      carrying(member('probe-invoke')),
+      carrying(member('bundle-mail-invoke')),
+      { ...carrying(member('probe-mail-invoke')), ownerId: 'someone.else' },
+      { ...carrying(member('probe-mail-invoke')), gates: [member('probe-mail-invoke')] },
+      { ...CARRIER, gates: [{ ...CARRIER.gates[0]!, default: 'auto' }] },
+      { ...TEMPLATE, category: 'unnamed' },
+    ]
+    expect(refused.map(template => templateNamed(named, template))).toEqual(
+      refused.map(() => false),
+    )
+  })
+
+  it('reads a governance item of a member as a gate with the default its category gave, and nothing else as one', () => {
+    const [item] = gatedSettings(TEMPLATE, 'mail', null).items
+    expect(gateOfItem('probe-mail-invoke', 'mail：调用', item!)).toEqual({
+      id: 'probe-mail-invoke',
+      title: 'mail：调用',
+      description: 'mail 的每个动作都按这一项放行。',
+      default: 'ask',
+    })
+    expect(gateOfItem('probe-mail-region', 'mail：区域', OWN.items[0]!)).toBeUndefined()
   })
 })

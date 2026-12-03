@@ -221,6 +221,16 @@
   line-height: var(--omne-leading-reading);
 }
 
+/* What a call was given, when its tool said nothing of it: under the facts, with the breaks of a long text kept. */
+.fact-list.hitl-given-rows {
+  width: auto;
+  margin: calc(var(--spacing) * 1.25) calc(var(--spacing) * 5) 0;
+}
+
+.fact-list.hitl-given-rows dd {
+  white-space: pre-wrap;
+}
+
 .hitl-detail-list {
   margin: 0;
   padding-inline-start: 1.25em;

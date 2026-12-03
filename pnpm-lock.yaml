@@ -1418,6 +1418,9 @@ importers:
       '@omne-harness/drb':
         specifier: workspace:*
         version: link:../../packages/drb/drb
+      '@omne-harness/drb-protocol':
+        specifier: workspace:*
+        version: link:../../packages/drb/drb-protocol
       '@omne-harness/goal-protocol':
         specifier: workspace:*
         version: link:../../packages/goal/goal-protocol

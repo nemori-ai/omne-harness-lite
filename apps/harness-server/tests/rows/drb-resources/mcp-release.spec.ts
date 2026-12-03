@@ -7,42 +7,11 @@ import {
   notificationInboxKey,
   notificationSubscriptionsKey,
 } from '@omne-harness/notification-cordis-contract/cordis'
-import {
-  historyOf,
-  onReleaseTree,
-  pollUntil,
-  toolCallsByRequest,
-  toolResults,
-  type ReleaseTree,
-} from '../../support/release-tree.ts'
+import { onReleaseTree, pollUntil, type ReleaseTree } from '../../support/release-tree.ts'
 import { modernPeer, type ModernPeer } from '../mcp/peer.ts'
 import { answerCard, pendingCard } from '../authorization/release-flow-support.ts'
-import { faceOf } from '../../governance/tenant-settings-support.ts'
-import { loginAccess } from '../../model/public-stream-support.ts'
+import { drbCall, mailInDrb, planned, sending, setMailGate } from './mail-tree.ts'
 import { drbsAs } from './person.ts'
-
-type Call = Readonly<{ tool: string; command: string; params: Record<string, unknown> }>
-type Message = Readonly<{ role: string; content: unknown; tool_calls?: readonly unknown[] }>
-
-const plan = (calls: readonly Call[]) => `PLAN ${JSON.stringify(calls)} END`
-const textOf = (message: Message): string =>
-  typeof message.content === 'string' ? message.content : JSON.stringify(message.content)
-const planned = toolCallsByRequest(body => {
-  const { messages } = JSON.parse(body) as { messages: readonly Message[] }
-  const at = messages.findLastIndex(
-    message => message.role === 'user' && /PLAN /u.test(textOf(message)),
-  )
-  const found = at < 0 ? null : /PLAN (.*) END/su.exec(textOf(messages[at]!))?.[1]
-  if (found === null || found === undefined) return []
-  if (messages.slice(at + 1).some(message => message.role === 'assistant')) return []
-  const text =
-    typeof messages[at]!.content === 'string' ? found : (JSON.parse(`"${found}"`) as string)
-  return (JSON.parse(text) as readonly Call[]).map((call, index) => ({
-    id: `call_${String(at)}_${String(index)}`,
-    tool: call.tool,
-    arguments: JSON.stringify({ command: call.command, intent: 'test call', params: call.params }),
-  }))
-})
 
 const PERSON = { kind: 'person' } as const
 // What the peer's schema of send_reply is once the thread the member binds is taken out.
@@ -56,12 +25,6 @@ const peers: ModernPeer[] = []
 afterEach(async () => {
   await Promise.all(peers.splice(0).map(peer => peer.close()))
 })
-
-async function ran(tree: ReleaseTree, args: readonly string[]): Promise<string> {
-  const done = await tree.cli(args)
-  expect(done.status, `${args.join(' ')}: ${done.stdout}${done.stderr}`).toBe(0)
-  return done.stdout
-}
 
 function owner(tree: ReleaseTree) {
   const tenant = tenantCodec.encode(tree.registrar().tenant)
@@ -87,86 +50,11 @@ async function inbox(tree: ReleaseTree, source: string) {
     .sort()
 }
 
-/** The endpoint mail at the peer, and a session of the coding definition that made and uses a DRB of its thread t-42. */
-async function mailInDrb(tree: ReleaseTree, peer: ModernPeer) {
-  const data = '{"name":"mail","transport":"streamable-http","auth":"none"}'
-  await ran(tree, ['asset', 'create', 'mcp:mail', '--data', data])
-  await ran(tree, ['setting', 'set', 'mcp:mail', 'target', '--value', JSON.stringify(peer.target)])
-  await ran(tree, ['setting', 'set', 'mcp:mail', 'program-calls', '--value', 'true'])
-  await ran(tree, ['mcp', 'refresh', 'mail'])
-  const created = JSON.parse(await ran(tree, ['create-session', '--definition', 'coding'])) as {
-    body: { session: string }
-  }
-  const session = created.body.session
-  let runs = 0
-  const send = (calls: readonly Call[]) =>
-    ran(tree, ['send-input', '--session', session, '--text', plan(calls)])
-  const ended = async () => {
-    runs += 1
-    const entries = await pollUntil(
-      `${String(runs)} runs end`,
-      () => historyOf(tree, session),
-      seen => seen.filter(entry => entry.kind === 'run.terminal').length >= runs,
-    )
-    return toolResults(entries).at(-1) ?? ''
-  }
-  const step = async (...calls: readonly Call[]) => {
-    await send(calls)
-    return ended()
-  }
-  const made = await step(
-    drbCall('create', {
-      title: 'poster',
-      purpose: 'ask Zhang San about the size',
-      scope: '',
-      members: [
-        {
-          ref: { kind: 'mcp.endpoint', identity: 'mail', scope: { thread: 't-42' } },
-          role: { name: 'thread', purpose: 'the mail thread with Zhang San' },
-        },
-      ],
-      request: 'make-poster',
-      use: true,
-    }),
-  )
-  expect(made).toMatch(/^done DRB create/u)
-  return { session, step, send, ended }
-}
-
 async function mailPeer() {
   const peer = await modernPeer([], { mail: true })
   peers.push(peer)
   return peer
 }
-
-/** Sets the tenant's value of the gate of the endpoint mail, as a person does in the settings. */
-async function setMailGate(tree: ReleaseTree, pick: 'deny' | 'ask' | 'auto') {
-  const face = faceOf(tree)
-  const { principal, tenant } = await loginAccess(tree)
-  const owner = { kind: 'asset', category: 'mcp', name: 'mail' } as const
-  const item = { principal, tenant, owner, item: 'invoke' }
-  const before = await face.describe(item)
-  if (before.kind !== 'described') throw new Error(JSON.stringify(before))
-  const written = await face.set({
-    ...item,
-    operation: `mail-gate-${pick}`,
-    expectedRevision: before.item.revision,
-    value: { kind: 'permission', pick },
-  })
-  expect(written).toMatchObject({ kind: 'written' })
-}
-
-const drbCall = (command: string, params: Record<string, unknown>): Call => ({
-  tool: 'DRB',
-  command,
-  params,
-})
-const sending = (request: string, thread?: string) =>
-  drbCall('do', {
-    operation: 'thread.send_reply',
-    input: { text: 'Is the size right?', ...(thread === undefined ? {} : { thread }) },
-    request,
-  })
 
 describe('a mail thread of an MCP endpoint as a member of a DRB, on the release tree', () => {
   it(

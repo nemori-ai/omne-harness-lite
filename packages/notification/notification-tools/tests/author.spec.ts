@@ -78,7 +78,7 @@ describe('the author of Notifications', () => {
     expect([...lines, '', definition.guide].join('\n')).toMatchInlineSnapshot(`
       "Call with {"command": <name>, "params": {…fields}}. In signatures, ? marks an optional field and a|b lists the allowed values.
       help {name?=help|send|sent|inbox|read|done|dismiss|restore|snooze|sources|subscriptions|subscribe|unsubscribe|strategy} - Read command usage.
-      send {id, title, body?, locator?, replace?, renotify?, type?=urgent|routine} - Post one item to the owner. type is urgent for what the owner should know soon, routine (the default) for regular content such as a periodic report. The same id again is the same post and writes nothing; replace supersedes your earlier post with that key.
+      send {id, title, body?, locator?, replace?, renotify?, type?=urgent|routine} - Post one item to the owner. type is urgent for what the owner should know soon, routine (the default) for regular content such as a periodic report. The same id again is the same post and writes nothing; replace supersedes your earlier post with that key. locator is where a click on the post leads, {kind, ref} with kind session, schedule, job or drb and ref its id; leave it out when there is no such place.
       sent {id} - Whether a post was accepted, and how each recipient disposed it.
       inbox {filter?=unresolved|all, after?, limit?} - List your own inbox, oldest first. Unresolved only unless filter is all.
       read {source, event} - Read one notification of your inbox in full. Reading does not mark it.

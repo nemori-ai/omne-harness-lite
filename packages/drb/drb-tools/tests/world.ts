@@ -43,14 +43,14 @@ export const member = (name: string, ref: object) => ({
 })
 
 /** The real DRB services over the memory store, a kind of directories and every port as a double. */
-export function domain() {
+export function domain(more: Parameters<typeof kindsOf>[0] = {}) {
   const store = createMemoryStore()
   const ports = fakePorts()
   let minted = 0
   let minute = 0
   const services = createDrbServices({
     store,
-    kinds: kindsOf({ workspace: directoryKind(new Set(['/hidden'])) }),
+    kinds: kindsOf({ workspace: directoryKind(new Set(['/hidden'])), ...more }),
     ports: ports.ports,
     clock: {
       now: () => {

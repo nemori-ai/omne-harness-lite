@@ -325,10 +325,14 @@ export async function impactOf(ready: Ready, params: ImpactParams): Promise<Impa
     return invalid('give dir for a directory not yet published, or name for a held one.')
   if (params.dir !== undefined && change !== 'publish')
     return invalid(`dir goes with publish; to ask about ${change}, give the name of a held one.`)
-  if (params.dir === undefined && change === 'publish')
-    return invalid('give dir: the directory that would be published.')
   const listing = faces.categories.describe(params.category)
   if (listing === undefined) return invalid(noCategory(faces.categories, params.category))
+  if (params.dir === undefined && change === 'publish')
+    return invalid(
+      'creation' in listing && listing.creation === 'data'
+        ? `category ${params.category} is made from a body: before a publish there is nothing for impact to read. Publish it with data; the person is asked first when the category asks.`
+        : 'give dir: the directory that would be published.',
+    )
   const name = params.name ?? lastSegment(params.dir as string)
   const capability = capabilityOf(params.category, name)
   const asset = await heldAsset(ready, 'impact', capability)

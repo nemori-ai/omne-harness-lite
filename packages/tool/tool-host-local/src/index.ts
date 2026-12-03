@@ -146,3 +146,12 @@ export {
   type GuestEntryShape,
   type GuestTool,
 } from './guest-entry-source.ts'
+export type {
+  GuestAnswers,
+  GuestAsking,
+  GuestContinuations,
+  GuestPersonAnswer,
+  GuestPersonAsk,
+  GuestPersonQuestion,
+  GuestPersonReply,
+} from './guest-asking.ts'

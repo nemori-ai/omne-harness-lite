@@ -45,7 +45,7 @@ export const toolsCommands = [
   {
     name: 'search',
     summary:
-      'Search current lawful nonresident tools with BM25. Copy next to continue. programmable=true lists instead the tools a program can call, the tools in your list too, with their functions.',
+      'Search current lawful nonresident tools with BM25. limit left out reads 10. Copy next into after to continue. programmable=true lists instead the tools a program can call, the tools in your list too, with their functions.',
     schema: object(
       {
         query: { type: 'string' },
@@ -57,7 +57,7 @@ export const toolsCommands = [
             'true: only the tools a program run by Code can call now, each with its functions.',
         },
       },
-      ['query', 'after', 'limit'],
+      ['query'],
     ),
   },
   {
@@ -142,6 +142,9 @@ function parseRead(
     : succeed({ kind: 'read_result', arguments: { kind, reference: decoded.ok, after: null } })
 }
 
+/** How many tools a search reads when it gives no limit. */
+const SEARCH_PAGE = 10
+
 function pageSize(count: JsonValue | undefined): number | undefined {
   const limit = count?.kind === 'number' ? Number(count.lexeme) : NaN
   return Number.isSafeInteger(limit) && limit >= 1 ? limit : undefined
@@ -156,11 +159,11 @@ function narrowing(value: JsonValue | undefined): { programmable?: true } | unde
 function parseSearch(
   value: JsonValue,
 ): Outcome<ParsedToolsCommand, { kind: 'invalid'; reason: string }> {
-  const map = fields(value, ['query', 'after', 'limit'], ['programmable'])
+  const map = fields(value, ['query'], ['after', 'limit', 'programmable'])
   if (map === null) return invalid()
   const query = text(map.get('query'), true),
-    after = nullableText(map.get('after')),
-    limit = pageSize(map.get('limit')),
+    after = map.has('after') ? nullableText(map.get('after')) : null,
+    limit = map.has('limit') ? pageSize(map.get('limit')) : SEARCH_PAGE,
     only = narrowing(map.get('programmable'))
   return query === undefined || after === undefined || limit === undefined || only === undefined
     ? invalid()

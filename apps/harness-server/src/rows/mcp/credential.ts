@@ -95,9 +95,13 @@ function httpHandle(secret: string): HttpCredentialHandle {
 }
 
 // The custody is read at each acquisition: while it is away the answer is `unknown`.
+/** Where the static credential of an endpoint is kept when it is not under the endpoint's own settings. */
+export type CredentialPlace = (tenant: TenantId, holding: string) => SecretBindingKey | undefined
+
 export function createCredentialUse(
   custody: () => CredentialCustody | undefined,
   grants?: GrantUse,
+  place?: CredentialPlace,
 ): CredentialUse<unknown> {
   return {
     async acquire(access, holding, purpose, binding) {
@@ -114,9 +118,10 @@ export function createCredentialUse(
       }
       const store = custody()
       if (store === undefined) return fail('unknown')
+      const elsewhere = place?.(access.tenant, holding)
       let used: ReturnType<SecretCustodyUse['use']>
       try {
-        used = store.use(credentialKey(access.tenant, endpoint))
+        used = store.use(elsewhere ?? credentialKey(access.tenant, endpoint))
       } catch {
         return fail('unknown')
       }
