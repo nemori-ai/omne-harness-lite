@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { readBodyText } from '@omne-harness/assets'
-import { parseSecretText } from '@omne-harness/settings'
+import { parseSecretText, type SettingView } from '@omne-harness/settings'
 import { createSecretVault } from '@omne-harness/settings-local/secrets'
 import { realpathSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -10,7 +10,10 @@ import {
   webSearchConfigurationSchema,
   releaseSearchConfigurations,
 } from '../../../src/rows/web-search/category.ts'
-import { searchCredentialKey } from '../../../src/rows/web-search/credentials.ts'
+import {
+  searchCredentialKey,
+  targetBoundSearchCustody,
+} from '../../../src/rows/web-search/credentials.ts'
 import { holdingKey } from '../../../src/assets/official-holdings.ts'
 
 const config = {
@@ -74,13 +77,62 @@ describe('search configuration assets', () => {
       const a = searchCredentialKey(key, 'https://a.example/search', 'holding-a')
       const b = searchCredentialKey(key, 'https://b.example/search', 'holding-a')
       expect(a).not.toEqual(b)
-      expect(opened.vault.bind(a, text.value, null)).toBe('written')
+      const holding = {
+        asset: { category: 'web-search', name: 'Test' },
+        holding: { providerId: 'test', definitionId: 'test' },
+      }
+      const targets = (target?: string) => {
+        const views: SettingView[] =
+          target === undefined
+            ? []
+            : [
+                {
+                  owner: { kind: 'asset', ...holding.asset },
+                  item: 'target',
+                  revision: '1',
+                  declaration: {
+                    title: 'Receiver',
+                    purpose: 'Search destination',
+                    appliesAt: 'next read',
+                    clearEffect: 'restore default',
+                    group: { id: 'search', title: 'Search', description: 'Search settings' },
+                  },
+                  kind: 'ordinary',
+                  valueSchema: { type: 'string' },
+                  default: { kind: 'unset' },
+                  own: { kind: 'unset' },
+                  effective: { value: { kind: 'set', value: target }, source: 'tenant' },
+                  lockedBy: null,
+                  editable: { kind: 'yes' },
+                },
+              ]
+        return targetBoundSearchCustody(opened.vault, views, [
+          { ref: holding, holdingRef: 'holding-a' },
+        ])
+      }
+      const managerA = targets('https://a.example/search'),
+        managerB = targets('https://b.example/search')
+      expect(managerA.bind(key, text.value, null)).toBe('written')
+      expect(opened.vault.use(key)).toBe('missing')
+      expect(opened.vault.use(a)).toMatchObject({ kind: 'secret' })
+      expect(managerA.describe(key)).toEqual(opened.vault.describe(a))
+      expect(managerB.describe(key)).toEqual(opened.vault.describe(b))
+      for (const incomplete of [targets(), targets('not a URL')]) {
+        expect(incomplete.bind(key, text.value, null)).toBe('not-written')
+        expect(incomplete.unbind(key)).toBe('not-written')
+        expect(incomplete.describe(key)).toBe('unavailable')
+      }
+      expect(managerA.list(key.scope, null, 3)).toEqual(opened.vault.list(key.scope, null, 3))
       expect(opened.vault.use(b)).toBe('missing')
       expect(
         opened.vault.use(
           searchCredentialKey(key, 'https://a.example/search', 'replacement-holding'),
         ),
       ).toBe('missing')
+      managerB.unbind(key)
+      expect(opened.vault.use(a)).toMatchObject({ kind: 'secret' })
+      managerA.unbind(key)
+      expect(opened.vault.use(a)).toBe('missing')
       opened.vault.close()
     } finally {
       rmSync(base, { recursive: true, force: true })

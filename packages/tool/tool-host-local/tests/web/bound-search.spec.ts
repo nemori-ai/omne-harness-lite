@@ -5,6 +5,7 @@ import {
   searchTargetFingerprint,
   searxngSearchCodec,
 } from '../../src/web.ts'
+import { callHostDomain } from '../../src/host-domains.ts'
 import { callAccess, failingNextCommit } from '../coordinator-values.ts'
 import { startWebFixture, type WebFixture } from './fixture.ts'
 
@@ -75,6 +76,17 @@ it('captures the query, native settings and physical destination before waiting 
   requested.query = 'unapproved query'
   wait.resolve(true)
   expect(await running).toEqual({ ok: [] })
+  expect(
+    await position.store.read(
+      callHostDomain(position.call.tenant, 'web-search', position.call.call),
+    ),
+  ).toMatchObject({
+    kind: 'complete',
+    revision: '1',
+    records: [
+      { kind: 'host', host: { key: 'initial-send', value: { target: position.released } } },
+    ],
+  })
   expect(first.seen.length).toBe(before[0]! + 1)
   expect(second.seen.length).toBe(before[1])
   const seen = first.seen.at(-1)

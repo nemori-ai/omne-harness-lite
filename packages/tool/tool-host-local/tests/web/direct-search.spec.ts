@@ -1,7 +1,15 @@
 import { createServer } from 'node:https'
+import { createMemoryToolLedgerStore } from '@omne-harness/tool/testing'
+import { callAccess } from '../coordinator-values.ts'
 import { testTlsIdentity } from './tls-fixture.ts'
 import { afterAll, beforeAll, expect, it } from 'vitest'
-import { executeWebSearch, exaSearchCodec, searxngSearchCodec } from '../../src/web.ts'
+import {
+  executeBoundWebSearch,
+  searchTargetFingerprint,
+  executeWebSearch,
+  exaSearchCodec,
+  searxngSearchCodec,
+} from '../../src/web.ts'
 import { startWebFixture, type WebFixture } from './fixture.ts'
 let server: WebFixture
 beforeAll(async () => {
@@ -222,15 +230,34 @@ it('sends a credential only to its trusted TLS endpoint and does not leak it on 
   try {
     const address = tls.address()
     if (!address || typeof address === 'string') throw new Error('no listener')
-    const result = await executeWebSearch(
+    const transport = {
+      codec: exaSearchCodec,
+      configuration: { type: 'lite' },
+      destination: new URL(`https://127.0.0.1:${String(address.port)}/search`),
+      credential: { header: 'x-api-key', value: 'test-secret-marker' },
+      timeoutMs: 2000,
+      certificateAuthority: testTlsCertificate,
+    }
+    const released = searchTargetFingerprint(
+      'tls-test',
+      transport.destination,
+      transport.configuration,
+      input,
+    )
+    const result = await executeBoundWebSearch(
       {
-        codec: exaSearchCodec,
-        configuration: { type: 'lite' },
-        destination: new URL(`https://127.0.0.1:${String(address.port)}/search`),
-        credential: { header: 'x-api-key', value: 'test-secret-marker' },
-        timeoutMs: 2000,
-        certificateAuthority: testTlsCertificate,
+        store: createMemoryToolLedgerStore(),
+        call: callAccess('tls-test'),
+        released,
+        basis: 'tls-test',
+        requested: input,
+        currentTarget: async () => released,
+        synchronize: async () => {
+          transport.credential.value = 'replacement-key'
+          return true
+        },
       },
+      transport,
       input,
       signal(),
     )
