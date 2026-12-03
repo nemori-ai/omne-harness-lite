@@ -1,4 +1,5 @@
-"""The declared SessionStart command names old worktree skill copies, prints nothing otherwise, and never fails."""
+"""The declared SessionStart command names old worktree skill copies and this checkout's skill copies that differ
+from their sources, prints nothing otherwise, and never fails."""
 import json
 import os
 import shutil
@@ -12,6 +13,8 @@ DECLARED = Path(__file__).parents[2] / "agents/hooks/hooks.yaml"
 SCRIPT = Path(__file__).parents[1] / "src/stale-skills.mjs"
 RELATIVE = Path(".meta_harness/tooling/src/stale-skills.mjs")
 PREFIX = "技能请从当前检出加载；以下工作树里的技能副本可能过期："
+OWN = ("当前检出的技能投影与正文对不上，加载之前先重新生成"
+       "（uv run --locked python .meta_harness/tooling/src/initialize_agents.py --project-root .）：")
 
 
 def _git(cwd: Path, *args: str) -> str:
@@ -110,6 +113,32 @@ def test_nothing_is_printed_when_every_copy_is_current(main):
     for cwd in (main, live):
         ran = _session_start(cwd)
         assert (ran.returncode, ran.stdout, ran.stderr) == (0, "", ""), cwd
+
+
+def test_this_checkout_is_told_which_skill_copies_differ_from_their_sources(main):
+    _add_script(main)
+    sources, copies = main / ".meta_harness/agents/skills", main / ".claude/skills"
+    for name, source, copy in (("changed", "new\n", "old\n"), ("current", "same\n", "same\n"),
+                               ("page-changed", "same\n", "same\n"), ("never-projected", "x\n", None)):
+        (sources / name / "canonical/references").mkdir(parents=True)
+        (sources / name / "canonical/SKILL.md").write_text(source, encoding="utf-8")
+        (sources / name / "canonical/references/page.md").write_text("page\n", encoding="utf-8")
+        if copy is None:
+            continue
+        (copies / name / "references").mkdir(parents=True)
+        (copies / name / "SKILL.md").write_text(copy, encoding="utf-8")
+        (copies / name / "references/page.md").write_text("old page\n" if name == "page-changed" else "page\n",
+                                                          encoding="utf-8")
+    (copies / "from-elsewhere").mkdir()  # a copy with no source here, as an external skill set has
+
+    ran = _session_start(main)
+    assert (ran.returncode, ran.stderr) == (0, "")
+    assert ran.stdout == (OWN + "changed、page-changed\n")
+
+    (copies / "changed/SKILL.md").write_text("new\n", encoding="utf-8")
+    (copies / "page-changed/references/page.md").write_text("page\n", encoding="utf-8")
+    ran = _session_start(main)
+    assert (ran.returncode, ran.stdout, ran.stderr) == (0, "", "")
 
 
 def test_a_failing_hook_prints_nothing_and_exits_zero(main, tmp_path):
