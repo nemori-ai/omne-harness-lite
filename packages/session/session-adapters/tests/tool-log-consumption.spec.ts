@@ -50,9 +50,15 @@ import {
   textOf,
 } from './fixtures/tool-delivery.ts'
 
-async function toolScene(name: string, bind = true) {
+type Consumer = ReceivedEntry['consumer']
+
+async function toolScene(
+  name: string,
+  bind = true,
+  at: (execution: string) => Partial<Consumer> = () => ({}),
+) {
   const s = await scene(name)
-  const tool = toolCall(s.access.tenant, name)
+  const tool = toolCall(s.access.tenant, name, at(String(s.execution)))
   const waits = [{ kind: 'producer' as const, pending: tool.pending }]
   await issue(s, 'pending', [tool.pending], { events: [{ kind: 'waiting', waits }] })
   const bindCall = async () =>
@@ -1196,6 +1202,67 @@ describe('a backgrounded call: the placeholder and the outcome', () => {
       before + added.length,
     )
   })
+
+  // A node of a loop that waits for its own call keeps the outcome: Agent says so of the consumer.
+  it('the outcome of a call a loop node waits for names the execution that waits, settles the call and admits no input while its Run goes on', async () => {
+    const s = await toolScene('bg-awaited', true, work => ({
+      owner: '@omne-harness/agent',
+      work,
+      position: 'loop-call-2',
+      purpose: 'action',
+    }))
+    const entry = placeholderEntry(s.account)
+    await receive(s, entry, 'placeholder', placeholderMaterial(s.access.tenant, entry))
+    const f = await assembled(s)
+    ok(await f.consume())
+    expect(ok(await s.backend.transactions.readWork(s.access)).backgroundPlaceholders).toEqual([
+      s.account.consumption,
+    ])
+    await receive(s, s.result, 'result', resultMaterial(s))
+    const before = s.backend.controls.entriesOf(s.access.tenant, s.access.session).length
+    ok(await f.consume())
+    expect(f.commits.at(-1)!.observation.items[0]!.interpretation.at(-1)).toMatchObject({
+      kind: 'background-outcome',
+      awaitedBy: String(s.execution),
+    })
+    const added = s.backend.controls.entriesOf(s.access.tenant, s.access.session).slice(before)
+    expect(added.map(item => item.kind)).toEqual([
+      'call.execution-fact',
+      'account.linked',
+      'call.background-settled',
+      'entries.interpreted',
+    ])
+    const work = ok(await s.backend.transactions.readWork(s.access))
+    expect(work.backgroundPlaceholders).toEqual([])
+    expect(work.pending).not.toContain(backgroundInputId(producerOf(s), 'tres_1'))
+  })
+
+  it.each([
+    ['an action a model proposed', { position: 'step-1/tool/0' }],
+    ['a consumer of another owner', { owner: 'another-owner' }],
+    ['a consumer of another purpose', { purpose: 'result' }],
+  ])(
+    'the outcome of %s names nobody who waits: it is handed over as before',
+    async (_name, part) => {
+      const s = await toolScene(`bg-handed-${String(Object.keys(part)[0])}`, true, work => ({
+        owner: '@omne-harness/agent',
+        work,
+        position: 'loop-call-2',
+        purpose: 'action',
+        ...part,
+      }))
+      const entry = placeholderEntry(s.account)
+      await receive(s, entry, 'placeholder', placeholderMaterial(s.access.tenant, entry))
+      await receive(s, s.result, 'result', resultMaterial(s))
+      const f = await assembled(s)
+      ok(await f.consume())
+      const outcome = f.commits[0]!.observation.items[1]!.interpretation.at(-1)
+      expect(outcome).toMatchObject({ kind: 'background-outcome' })
+      expect(outcome).not.toHaveProperty('awaitedBy')
+      const work = ok(await s.backend.transactions.readWork(s.access))
+      expect(work.pending).toContain(backgroundInputId(producerOf(s), 'tres_1'))
+    },
+  )
 
   it('a placeholder and the outcome read in one range commit together', async () => {
     const s = await placed('bg-range')

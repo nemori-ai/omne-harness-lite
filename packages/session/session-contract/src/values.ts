@@ -171,7 +171,7 @@ export type Waiting =
   | Readonly<{ kind: 'dependency'; owner: string; position: string }>
 export type BackgroundDisposition =
   | Readonly<{ kind: 'input'; input: InputId }>
-  | Readonly<{ kind: 'kept'; reason: 'archived' | 'frozen' }>
+  | Readonly<{ kind: 'kept'; reason: 'archived' | 'frozen' | 'awaited' }>
 export type ControlTarget =
   | Readonly<{ kind: 'run'; run: RunId }>
   | Readonly<{ kind: 'producer'; producer: ProducerRef }>

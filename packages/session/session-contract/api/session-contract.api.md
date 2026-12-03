@@ -780,7 +780,7 @@ import type { SessionEntry } from './entries.ts';
 import type { HistoryEntry, SessionFailure } from './faces.ts';
 import type { ConsumptionId, InputId } from './identity.ts';
 import type { SessionEntriesInterpretation } from './interpretation-values.ts';
-import type { Decision, EncodedEntry } from './judgments.ts';
+import { type Decision, type EncodedEntry } from './judgments.ts';
 import type { BackgroundDisposition, ControlProgress, ProducerRef, RoutedInput, WorkSnapshot } from './values.ts';
 import { type IntakeTerms } from './input-sources.ts';
 export declare const BACKGROUND_OUTCOME_EVIDENCE_OWNER = "background-tool-execution";
@@ -825,7 +825,11 @@ export type BackgroundStep = Readonly<{
 }>;
 export declare function backgroundInputId(producer: ProducerRef, result: string): InputId;
 export declare function backgroundRecordOf(snapshot: WorkSnapshot, consumption: ConsumptionId): BackgroundCallRecord | null;
-export declare function judgeBackgroundOutcome(snapshot: WorkSnapshot, consumption: ConsumptionId): BackgroundOutcomeJudgment;
+export type CameOutcome = Readonly<{
+    result: string;
+    awaitedBy?: string;
+}>;
+export declare function judgeBackgroundOutcome(snapshot: WorkSnapshot, consumption: ConsumptionId, came?: CameOutcome): BackgroundOutcomeJudgment;
 export declare function withStopReminder(decision: EntriesDecided, snapshot: WorkSnapshot, record: BackgroundCallRecord, stop: BackgroundCallStop, terms: IntakeTerms | undefined): Decision;
 export declare function decideBackground(snapshot: WorkSnapshot, fact: Backgrounded | Outcome, origin: HistoryEntry['origin'], derived: IntakeTerms['derived']): BackgroundStep;
 export declare function applyBackgrounded(draft: Draft, entry: Extract<SessionEntry, {
@@ -3158,6 +3162,7 @@ export type SessionEntriesInterpretation = Extract<ProducerFact, {
     result: string;
     reminder: Message;
     source: DurableEvidence;
+    awaitedBy?: string;
 }> | Readonly<{
     kind: 'observed';
 }>;
@@ -4297,8 +4302,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:393e8df3b0f505a0329402b6f550caf8508ebad61cc1219f936d543046680500";
-export declare const SESSION_RELEASE_DIGEST = "sha256:393e8df3b0f505a0329402b6f550caf8508ebad61cc1219f936d543046680500";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:e9d22328aa8cc75c5b6918c5934c81be8c787cd1c38d34c747dfaaea4ff778a5";
+export declare const SESSION_RELEASE_DIGEST = "sha256:e9d22328aa8cc75c5b6918c5934c81be8c787cd1c38d34c747dfaaea4ff778a5";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -5578,7 +5583,7 @@ export type BackgroundDisposition = Readonly<{
     input: InputId;
 }> | Readonly<{
     kind: 'kept';
-    reason: 'archived' | 'frozen';
+    reason: 'archived' | 'frozen' | 'awaited';
 }>;
 export type ControlTarget = Readonly<{
     kind: 'run';

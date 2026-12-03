@@ -366,6 +366,7 @@
 - `admissionPassageOf` · `identity.d.ts`
 - `agentBodyContract` · `body-contract.d.ts`
 - `agentDefinitionCategoryDisplay` · `body-contract.d.ts`
+- `awaitsOutcome` · `identity.d.ts`
 - `cardDraftOf` · `judge-output.d.ts`
 - `cardRequestOf` · `judge-output.d.ts`
 - `checkLoopExpression` · `loop-expression.d.ts`
@@ -423,6 +424,7 @@
 - `judgeInputOrigin` · `judge-handoff.d.ts`
 - `judgeLoopExtensions` · `judge-extensions.d.ts`
 - `loopBodyContract` · `loop-package.d.ts`
+- `loopCallAction` · `identity.d.ts`
 - `loopCalls` 仅类型 · `loop-graph.d.ts`
 - `loopConclusion` · `loop-outcome.d.ts`
 - `loopDefinitionCategoryDisplay` · `loop-definition.d.ts`
@@ -2037,6 +2039,8 @@ export declare const decodeActionId: IdentityDecoder<ActionId, "ActionId">;
 export declare const decodePassageId: IdentityDecoder<PassageId, "PassageId">;
 export declare function toolActionOf(step: StepId, ordinal: number): ReturnType<typeof decodeActionId>;
 export declare function stepOfToolAction(position: string): StepId | null;
+export declare function loopCallAction(call: number, attempt?: number): ReturnType<typeof decodeActionId>;
+export declare function awaitsOutcome(position: string): boolean;
 export declare function admissionPassageOf(action: ActionId): ReturnType<typeof decodePassageId>;
 export declare function admissionActionOf(passage: PassageId): ActionId | null;
 export declare function nestedActionOf(parent: ActionId, ordinal: number): ReturnType<typeof decodeActionId>;
@@ -2088,7 +2092,7 @@ export { judgeHandoffPrepare, judgeInputOrigin } from './judge-handoff.ts';
 export { DECISION_CARD_DRAFT_SCHEMA, POINT_OUTPUTS, cardDraftOf, cardRequestOf, judgeCardDraft, judgeExtensionOutput, judgeInjectedReminder, } from './judge-output.ts';
 export type { ExtensionOutputJudgeInput, PointOutputKey, PointOutputs } from './judge-output.ts';
 export type { AgentDefinition, AgentDefinitionListing, AgentType, AssetReference, AttributeDeclaration, AttributeItem, CapabilityRef, InstructionSection, } from './definition.ts';
-export { AGENT_IDENTITY_MAX_LENGTH, admissionActionOf, stepOfToolAction, toolActionOf, admissionPassageOf, nestedActionOf, nestedPositionOf, decodeActionBatchId, decodeActionId, decodeAgentExecutionId, decodeAgentInstanceId, decodeAgentOperationId, decodeAgentRegistrationId, decodeCardRoundId, decodeCompactionOperationId, decodeCompactionTaskId, decodeConsumptionId, decodeExecutionAttachmentId, decodeExecutionRevision, decodeInputBatchId, decodeInputId, decodePassageId, decodeReplyAdmissionPageCursor, decodeReplyAdmissionSequence, decodeStepId, judgeAccess, judgeAdoption, judgeAuthority, judgeEvidence, } from './identity.ts';
+export { AGENT_IDENTITY_MAX_LENGTH, admissionActionOf, awaitsOutcome, loopCallAction, stepOfToolAction, toolActionOf, admissionPassageOf, nestedActionOf, nestedPositionOf, decodeActionBatchId, decodeActionId, decodeAgentExecutionId, decodeAgentInstanceId, decodeAgentOperationId, decodeAgentRegistrationId, decodeCardRoundId, decodeCompactionOperationId, decodeCompactionTaskId, decodeConsumptionId, decodeExecutionAttachmentId, decodeExecutionRevision, decodeInputBatchId, decodeInputId, decodePassageId, decodeReplyAdmissionPageCursor, decodeReplyAdmissionSequence, decodeStepId, judgeAccess, judgeAdoption, judgeAuthority, judgeEvidence, } from './identity.ts';
 export type * from './evaluation.ts';
 export type * from './compaction.ts';
 export { COMPACTION_FAILURES, compactionGeneration, compactionRequestText, compactionInputText, } from './compaction.ts';

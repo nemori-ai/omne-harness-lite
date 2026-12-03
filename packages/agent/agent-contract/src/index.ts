@@ -71,6 +71,8 @@ export type {
 export {
   AGENT_IDENTITY_MAX_LENGTH,
   admissionActionOf,
+  awaitsOutcome,
+  loopCallAction,
   stepOfToolAction,
   toolActionOf,
   admissionPassageOf,

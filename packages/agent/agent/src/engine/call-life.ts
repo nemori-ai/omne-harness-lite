@@ -21,7 +21,7 @@ import { loopConsumer } from './requests.ts'
 export type Unanswered = Extract<Standing, { kind: 'unanswered' }>
 export type Standing =
   | Readonly<{ kind: 'arrived'; entry: ReceivedEntry }>
-  | Readonly<{ kind: 'placeholder'; entry: ReceivedEntry }>
+  | Readonly<{ kind: 'placeholder'; entry: ReceivedEntry; result: ReceivedEntry | null }>
   | Readonly<{ kind: 'held' }>
   | Readonly<{ kind: 'unanswered'; why: 'refused' | 'not-taken' | 'lost'; reason: string }>
   | Readonly<{ kind: 'unknown' }>
@@ -36,6 +36,10 @@ type Invoked =
   | Exclude<Step, 'progress' | 'ended'>
   | Readonly<{ kind: 'rejected'; failure: unknown }>
   | Readonly<{ kind: 'accepted'; accepted: EffectIntent }>
+
+export const outcomeOf = (
+  standing: Extract<Standing, { kind: 'arrived' | 'placeholder' }>,
+): ReceivedEntry | null => (standing.kind === 'arrived' ? standing.entry : standing.result)
 
 export const openActions = (view: LoopRecordView): ReadonlySet<ActionId> =>
   new Set(loopObligations(view).flatMap(owed => ('action' in owed ? [owed.action] : [])))
@@ -83,12 +87,13 @@ export class CallLife<P, B extends ContentBlock> {
     })
     if ('failure' in received)
       return { kind: 'moved', step: await this.host.unless(received.failure) }
+    const pushed = received.ok.filter(item => item.delivery.producer === 'tool')
     const delivered = (kind: 'placeholder' | 'result') =>
-      received.ok.find(item => item.delivery.producer === 'tool' && item.delivery.key.kind === kind)
+      pushed.find(item => item.delivery.key.kind === kind) ?? null
     const placeholder = delivered('placeholder')
-    if (placeholder !== undefined) return { kind: 'placeholder', entry: placeholder }
     const result = delivered('result')
-    if (result !== undefined) return { kind: 'arrived', entry: result }
+    if (placeholder !== null) return { kind: 'placeholder', entry: placeholder, result }
+    if (result !== null) return { kind: 'arrived', entry: result }
     return this.contact(read, view, owed, effect, pending, stance)
   }
 

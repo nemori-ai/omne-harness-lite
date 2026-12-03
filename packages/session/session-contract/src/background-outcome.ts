@@ -5,7 +5,7 @@ import { encodeEntry } from './entries.ts'
 import type { HistoryEntry, SessionFailure } from './faces.ts'
 import type { ConsumptionId, InputId } from './identity.ts'
 import type { SessionEntriesInterpretation } from './interpretation-values.ts'
-import type { Decision, EncodedEntry } from './judgments.ts'
+import { cancelEstablished, type Decision, type EncodedEntry } from './judgments.ts'
 import { digestOf } from './operations.ts'
 import type {
   BackgroundDisposition,
@@ -70,8 +70,36 @@ export function backgroundRecordOf(
   return (snapshot.backgroundCalls ?? []).find(item => item.consumption === consumption) ?? null
 }
 
-// Only archiving revokes the outcome (SW-I14); a stopped call's outcome comes back, waking nobody.
+export type CameOutcome = Readonly<{ result: string; awaitedBy?: string }>
+
+const NOBODY_WAITS: CameOutcome = { result: '' }
+
+function stillAwaited(snapshot: WorkSnapshot, consumption: ConsumptionId, came: CameOutcome) {
+  if (came.awaitedBy === undefined) return false
+  const processed = snapshot.consumptions.some(
+    item =>
+      item.id === consumption &&
+      item.results.some(
+        result => result.result.version === came.result && result.completion !== null,
+      ),
+  )
+  const { run } = snapshot
+  const advancing = run.kind === 'active' && run.execution.execution === came.awaitedBy
+  return processed || (advancing && !cancelEstablished(snapshot, run.run))
+}
+
 export function judgeBackgroundOutcome(
+  snapshot: WorkSnapshot,
+  consumption: ConsumptionId,
+  came: CameOutcome = NOBODY_WAITS,
+): BackgroundOutcomeJudgment {
+  const judged = eligibility(snapshot, consumption)
+  const awaited = judged.kind !== 'refused' && stillAwaited(snapshot, consumption, came)
+  return awaited ? { kind: 'kept', reason: 'awaited' } : judged
+}
+
+// Only archiving revokes the outcome (SW-I14); a stopped call's outcome comes back, waking nobody.
+function eligibility(
   snapshot: WorkSnapshot,
   consumption: ConsumptionId,
 ): BackgroundOutcomeJudgment {
@@ -236,7 +264,7 @@ function decideOutcome(
   const bound = outcomeBinding(snapshot, fact)
   if ('kind' in bound) return bound
   const { consumption } = bound
-  const judged = judgeBackgroundOutcome(snapshot, consumption)
+  const judged = judgeBackgroundOutcome(snapshot, consumption, fact)
   if (judged.kind === 'refused') return invalid('producer', 'the call is not backgrounded')
   const placeholders = (snapshot.backgroundPlaceholders ?? []).filter(item => item !== consumption)
   const released = settledControls(snapshot.controls, fact.producer)

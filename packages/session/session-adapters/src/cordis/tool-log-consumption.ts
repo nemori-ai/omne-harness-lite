@@ -1,5 +1,5 @@
 import { sessionExecutionStatusKey, type ReadExecutionStatus } from './execution-status.ts'
-import { stepOfToolAction } from '@omne-harness/agent-contract'
+import { awaitsOutcome, stepOfToolAction } from '@omne-harness/agent-contract'
 import type { Context } from '@deepseek-ai/cordis'
 import type {
   AgentExecutionId,
@@ -214,6 +214,13 @@ function materialDelivery(
   return succeed(envelope.delivery)
 }
 
+const agentAction = (consumer: ToolEntry['consumer']) =>
+  consumer.owner === '@omne-harness/agent' && consumer.purpose === 'action'
+
+// A node of a loop that waits for its own call still takes the outcome: Session is told whose it is.
+const awaitedOf = (consumer: ToolEntry['consumer']) =>
+  agentAction(consumer) && awaitsOutcome(consumer.position) ? { awaitedBy: consumer.work } : {}
+
 // The result of a call whose placeholder the channel holds is also its background outcome; Tool
 // releases a placeholder before it pushes the result, so the placeholder comes first.
 function interpretationOf(
@@ -240,10 +247,7 @@ function interpretationOf(
       ]
     case 'result': {
       const { consumer } = entry
-      const step =
-        consumer.owner === '@omne-harness/agent' && consumer.purpose === 'action'
-          ? stepOfToolAction(consumer.position)
-          : null
+      const step = agentAction(consumer) ? stepOfToolAction(consumer.position) : null
       const batch = JSON.stringify([consumer.work, step ?? consumer.position])
       return [
         {
@@ -268,6 +272,7 @@ function interpretationOf(
                 result: delivery.key.result,
                 reminder: backgroundReminder(call, delivery),
                 source,
+                ...awaitedOf(consumer),
               },
             ]
           : []),

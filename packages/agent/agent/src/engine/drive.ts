@@ -1,5 +1,4 @@
 import type { ContentBlock } from '@omne-harness/content-block'
-import { resolveToolInvocationRef } from '@omne-harness/tool-contract'
 import {
   decodePassageId,
   toolActionOf,
@@ -33,7 +32,6 @@ import {
   type PendingCall,
   type AgentPoint,
   type Subject,
-  type ReceivedEntry,
   type Waiting,
   type CompactionProviderBinding,
 } from '@omne-harness/agent-contract'
@@ -41,7 +39,7 @@ import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { AgentConfiguration, AgentDependencies } from '../construction.ts'
 import { agentEvidence, stepOf } from '../identities.ts'
 import { attemptOf } from './model-call.ts'
-import { placeholderCandidate, toolResultCandidate } from '../tool-messages.ts'
+import { toolResultCandidate } from '../tool-messages.ts'
 import { readToolDeliveryMaterial } from '../tool-receiving-material.ts'
 import {
   admissionDown,
@@ -56,7 +54,7 @@ import type { AgentMeasurer } from '../measure.ts'
 import { Answers } from './answers.ts'
 import { Writes, type Committed } from './writes.ts'
 import { ChangeWait } from './change-wait.ts'
-import { CallLife, openActions, type Stance } from './call-life.ts'
+import { CallLife, openActions, outcomeOf, type Stance } from './call-life.ts'
 import { PassRun } from './pass-run.ts'
 import { CompactSteps } from './compact-steps.ts'
 import { isSaid, MessageSteps } from './message-steps.ts'
@@ -716,38 +714,6 @@ export class LoopDrive<P, B extends ContentBlock> {
     return typeof passed === 'object' && 'effect' in passed ? null : passed
   }
 
-  // The placeholder fills the call's slot: the custodian takes the call, and its later result is Session's alone.
-  private async background(
-    read: LoopRecordRead,
-    issued: IssuedTool,
-    pending: Extract<PendingCall, { kind: 'tool'; association: 'associated' }>,
-    entry: ReceivedEntry,
-  ): Promise<Step> {
-    const { call } = issued
-    const { material: source, ...expected } = entry
-    const material = await this.deps.materials.read({ ...this.access, source })
-    if ('failure' in material) return this.unless(material.failure)
-    const delivery = readToolDeliveryMaterial(this.access, material.ok, expected)
-    if (delivery?.kind !== 'placeholder')
-      throw new TypeError(`the placeholder of call ${call} is not readable`)
-    const act = await this.actionOf(issued, pending)
-    if ('failure' in act) return this.unless(act.failure)
-    const tool = minted(resolveToolInvocationRef(pending.reference, this.access.tenant), 'call')
-    const notice = placeholderCandidate(this.execution, act.ok, tool.call, delivery.source)
-    const text = notice.blocks
-      .flatMap(block => (block.kind === 'text' ? [block.text] : []))
-      .join('')
-    const append: LoopRecordEntry[] = [
-      { kind: 'custody', call, action: null, why: 'background' },
-      {
-        kind: 'fed',
-        call,
-        answer: { kind: 'inline', value: { ok: true, background: true, text } },
-      },
-    ]
-    return this.commit(read, call, 'background', { append })
-  }
-
   private async remind(read: LoopRecordRead, owed: OwedReminder): Promise<Step> {
     const { call, point, action, index, message } = owed
     const at = action === null ? point : `${point}/${action}`
@@ -800,12 +766,13 @@ export class LoopDrive<P, B extends ContentBlock> {
       case 'arrived':
         break
     }
+    // A node waits for the outcome of its call: a placeholder alone feeds nothing (D202).
+    const arrived = outcomeOf(standing)
+    if (arrived === null) return 'idle'
     const pending = read.effects.find(item => item.action === action)?.pending
     if (pending?.kind !== 'tool' || pending.association !== 'associated')
       throw new TypeError(`call ${call} has a delivery but no associated tool effect`)
-    if (standing.kind === 'placeholder')
-      return this.background(read, issued, pending, standing.entry)
-    const { material: source, ...expected } = standing.entry
+    const { material: source, ...expected } = arrived
     const material = await this.deps.materials.read({ ...this.access, source })
     if ('failure' in material) return this.unless(material.failure)
     const delivery = readToolDeliveryMaterial(this.access, material.ok, expected)
@@ -825,7 +792,7 @@ export class LoopDrive<P, B extends ContentBlock> {
     const each = { ...place, dimension: { scope: 'each' as const }, purpose: null }
     const passed = await this.pass(read, call, null, each, subject)
     if (typeof passed !== 'object' || !('effect' in passed)) return passed
-    return this.results.present(read, call, standing.entry.consumption, result, null)
+    return this.results.present(read, call, arrived.consumption, result, null)
   }
 
   private async actionOf(

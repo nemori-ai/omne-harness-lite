@@ -30,6 +30,8 @@ export type SessionEntriesInterpretation =
       result: string
       reminder: Message
       source: DurableEvidence
+      /** The execution a node of whose loop waits for this outcome, as the owner of the consumer says; absent: the call was handed over. */
+      awaitedBy?: string
     }>
   | Readonly<{ kind: 'observed' }>
 

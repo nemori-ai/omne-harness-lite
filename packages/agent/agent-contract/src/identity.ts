@@ -102,6 +102,21 @@ export function stepOfToolAction(position: string): StepId | null {
   return 'ok' in step ? step.ok : null
 }
 
+const LOOP_CALL = /^loop-call-(?:0|[1-9]\d*)(?:-a[1-9]\d*)?$/u
+
+const counts = (value: number) => Number.isSafeInteger(value) && value >= 0
+
+/** The action of a call a loop makes for itself; made again after the callee took none, each attempt has its own. */
+export function loopCallAction(call: number, attempt = 0): ReturnType<typeof decodeActionId> {
+  if (!counts(call) || !counts(attempt)) return fail({ field: 'ActionId', reason: 'type' })
+  return decodeActionId(attempt === 0 ? `loop-call-${call}` : `loop-call-${call}-a${attempt}`)
+}
+
+/** Whether a node of a loop waits at this consumer position for the outcome of its own call: moved to the background, the outcome is still that node's. */
+export function awaitsOutcome(position: string): boolean {
+  return LOOP_CALL.test(position)
+}
+
 const ADMISSION_SUFFIX = '/admission'
 
 export function admissionPassageOf(action: ActionId): ReturnType<typeof decodePassageId> {

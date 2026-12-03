@@ -1,6 +1,6 @@
 import type { BlockId } from '@omne-harness/content-block'
 import {
-  decodeActionId,
+  loopCallAction,
   type ActionId,
   type ActionToolCall,
   type AgentExecutionId,
@@ -24,12 +24,8 @@ export function minted<T>(outcome: Outcome<T, unknown>, text: string): T {
 }
 
 /** The action of a loop call; each attempt after the first, sent again once the Model took no call, has its own. */
-export function loopAction(call: number, attempt = 0): ActionId {
-  const text = attempt === 0 ? `loop-call-${call}` : `loop-call-${call}-a${attempt}`
-  const action = decodeActionId(text)
-  if (!('ok' in action)) throw new TypeError(`${text} is not an action id`)
-  return action.ok
-}
+export const loopAction = (call: number, attempt = 0): ActionId =>
+  minted(loopCallAction(call, attempt), `the action of call ${call}`)
 
 export const loopConsumer = (execution: AgentExecutionId, action: ActionId): ConsumerRef => ({
   owner: AGENT_OWNER,

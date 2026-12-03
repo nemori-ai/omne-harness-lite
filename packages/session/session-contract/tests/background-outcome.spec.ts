@@ -451,6 +451,154 @@ describe('the background outcome totalization', () => {
   })
 })
 
+describe('the outcome of a call a node of the Run still waits for (SE-47)', () => {
+  async function placed() {
+    const c = await bound()
+    succeeded(await commitEntries(c, observation(c, 'p', 0, [[backgrounded]])), 'placeholder')
+    return { c, snapshot: await c.s.read(), awaited: { awaitedBy: c.execution, result: 'rv-1' } }
+  }
+  const KEPT = { kind: 'kept', reason: 'awaited' }
+  const cancelOf = (run: Scene['run']): WorkSnapshot['controls'][number] => ({
+    operation: operationId('cancel'),
+    target: { kind: 'run', run },
+    intent: { kind: 'control', value: { kind: 'cancel-run', run, urgency: 'graceful' } },
+    state: 'propagating',
+    pending: [],
+  })
+  const resultOf = (version: string, completion: unknown) => ({
+    result: { producer, version, delivery: null, source: evidence('result') },
+    custody: evidence('kept'),
+    completion,
+    release: 'pending',
+  })
+  const withResults = (
+    snapshot: WorkSnapshot,
+    of: (item: WorkSnapshot['consumptions'][number]) => WorkSnapshot['consumptions'],
+  ) => ({ ...snapshot, consumptions: snapshot.consumptions.flatMap(of) }) as WorkSnapshot
+  const processed = (snapshot: WorkSnapshot, consumption: Scene['consumption'], version: string) =>
+    withResults(snapshot, item =>
+      item.id !== consumption
+        ? [item]
+        : [
+            { ...item, results: [resultOf(version, evidence('processed'))] } as typeof item,
+            { ...item, id: 'a-call-with-no-result' as Scene['consumption'], results: [] },
+          ],
+    )
+
+  it("is the node's while its Run is the active one and no cancel of it was accepted: the result is kept", async () => {
+    const { c, snapshot, awaited } = await placed()
+    expect(judgeBackgroundOutcome(snapshot, c.consumption, awaited)).toEqual(KEPT)
+  })
+
+  it("is the conversation's once a cancel of that Run was accepted, once the Run ended, and under another execution", async () => {
+    const { c, snapshot, awaited } = await placed()
+    const cancelling = { ...snapshot, controls: [cancelOf(c.run)] }
+    expect(judgeBackgroundOutcome(cancelling, c.consumption, awaited)).toMatchObject({
+      kind: 'input',
+      destination: 'current-run',
+    })
+    const ended = { ...snapshot, run: { kind: 'none' } } as WorkSnapshot
+    expect(judgeBackgroundOutcome(ended, c.consumption, awaited)).toMatchObject({
+      kind: 'input',
+      destination: 'next-run',
+    })
+    const other = { ...awaited, awaitedBy: 'another-execution' }
+    expect(judgeBackgroundOutcome(snapshot, c.consumption, other)).toMatchObject({ kind: 'input' })
+  })
+
+  it('a cancel of another Run, and a stop of the call, do not take it from the node', async () => {
+    const { c, snapshot, awaited } = await placed()
+    const stop: WorkSnapshot['controls'][number] = {
+      operation: operationId('stop'),
+      target: { kind: 'producer', producer },
+      intent: { kind: 'control', value: { kind: 'stop-call', producer } },
+      state: 'propagating',
+      pending: [],
+    }
+    const noise = { ...snapshot, controls: [cancelOf('run-of-before' as Scene['run']), stop] }
+    expect(judgeBackgroundOutcome(noise, c.consumption, awaited)).toEqual(KEPT)
+  })
+
+  it("stays the node's when its execution already processed this result version, whatever the Run is now", async () => {
+    const { c, snapshot, awaited } = await placed()
+    const fed = processed(snapshot, c.consumption, 'rv-1')
+    const cancelled = { ...fed, run: { kind: 'none' }, controls: [cancelOf(c.run)] } as WorkSnapshot
+    expect(judgeBackgroundOutcome(cancelled, c.consumption, awaited)).toEqual(KEPT)
+    // Another version of the result was not the one processed.
+    expect(
+      judgeBackgroundOutcome(cancelled, c.consumption, { ...awaited, result: 'rv-2' }),
+    ).toMatchObject({ kind: 'input' })
+    // A result kept and not yet processed, and a processed result of another call, are not it.
+    const ended = { ...snapshot, run: { kind: 'none' } } as WorkSnapshot
+    const kept = withResults(ended, item =>
+      item.id !== c.consumption
+        ? [item]
+        : [{ ...item, results: [resultOf('rv-1', null)] } as typeof item],
+    )
+    expect(judgeBackgroundOutcome(kept, c.consumption, awaited)).toMatchObject({ kind: 'input' })
+    const another = withResults(ended, item =>
+      item.id !== c.consumption
+        ? [item]
+        : [
+            item,
+            {
+              ...item,
+              id: 'another-consumption' as Scene['consumption'],
+              results: [resultOf('rv-1', evidence('processed'))],
+            } as typeof item,
+          ],
+    )
+    expect(judgeBackgroundOutcome(another, c.consumption, awaited)).toMatchObject({ kind: 'input' })
+    // Without a node that waits, a processed result changes nothing: the placeholder filled a slot.
+    expect(judgeBackgroundOutcome(cancelled, c.consumption)).toMatchObject({ kind: 'input' })
+    expect(judgeBackgroundOutcome(cancelled, c.consumption, { result: 'rv-1' })).toMatchObject({
+      kind: 'input',
+    })
+  })
+
+  it('is refused all the same when the call was never backgrounded: a wait does not make an outcome of it', async () => {
+    const c = await bound()
+    const awaited = { awaitedBy: c.execution, result: 'rv-1' }
+    expect(judgeBackgroundOutcome(await c.s.read(), c.consumption, awaited)).toEqual({
+      kind: 'refused',
+    })
+  })
+
+  it('an outcome nobody is said to wait for is judged as before', async () => {
+    const { c, snapshot } = await placed()
+    expect(judgeBackgroundOutcome(snapshot, c.consumption)).toMatchObject({
+      kind: 'input',
+      destination: 'current-run',
+    })
+    expect(judgeBackgroundOutcome(snapshot, c.consumption, { result: 'rv-1' })).toMatchObject({
+      kind: 'input',
+    })
+  })
+
+  it('settles the call in the commit that interprets the result, and admits no input', async () => {
+    const { c } = await placed()
+    const before = entryCount(c)
+    const waited = { ...outcome(), awaitedBy: c.execution } as SessionEntriesInterpretation
+    succeeded(await commitEntries(c, observation(c, 'r', 1, [[execution, waited]])), 'outcome')
+    const added = await newEntries(c, before)
+    expect(added.map(entry => entry.kind)).toEqual([
+      'call.execution-fact',
+      'call.background-settled',
+      'entries.interpreted',
+    ])
+    expect(added[1]).toEqual({
+      kind: 'call.background-settled',
+      consumption: c.consumption,
+      result: 'rv-1',
+      disposition: KEPT,
+    })
+    const after = await c.s.read()
+    expect(after.backgroundPlaceholders).toEqual([])
+    expect(after.pending).not.toContain(backgroundInputId(producer, 'rv-1'))
+    expect(after.backgroundCalls).toMatchObject([{ consumption: c.consumption, settled: 'kept' }])
+  })
+})
+
 describe('system inputs and the pending budget', () => {
   it('a background input does not count against the pending inputs', () => {
     const user = 'in-user' as InputId
