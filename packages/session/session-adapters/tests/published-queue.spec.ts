@@ -1,5 +1,5 @@
 import { Context } from '@deepseek-ai/cordis'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import type { AgentExecutionId } from '@omne-harness/agent-contract'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import type { SessionId } from '@omne-harness/session-contract'
@@ -7,7 +7,9 @@ import {
   announcePublished,
   subscribePublished,
   type PublishedTarget,
+  type Round,
 } from '../src/cordis/published-queue.ts'
+import { DEFAULT_JOURNAL_INTERPRETATION_RETRY } from '../src/cordis/retry-policy.ts'
 
 const tenant = tenantCodec.parse(
   `{"organization":"org_${'0'.repeat(26)}","account":"acc_${'0'.repeat(26)}"}`,
@@ -30,7 +32,9 @@ function counting() {
     async ({ execution }) => {
       runs.push(execution)
       await open.promise
+      return 'done' as const
     },
+    { policy: DEFAULT_JOURNAL_INTERPRETATION_RETRY, what: 'the work', warn: () => {} },
   )
   const announce = (execution: string) => announcePublished(ctx, () => {}, target(execution))
   const release = () => {
@@ -73,4 +77,59 @@ it('keeps a round for each execution, and a notice after a round began gets a ro
   q.release()
   await settle()
   expect(q.runs).toEqual(['e1', 'e2', 'e1', 'e2'])
+})
+
+it('runs a round that ended on a failure that may pass again after 50, 100, 200 ms, with no notice, until one ends done', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  try {
+    const ctx = new Context()
+    const runs: number[] = []
+    const lines: string[] = []
+    const answers: Round[] = [
+      { again: 'unavailable' },
+      { again: 'unavailable' },
+      { again: 'unavailable' },
+      'done',
+    ]
+    let stopped = false
+    subscribePublished(
+      ctx,
+      () => stopped,
+      async () => {
+        runs.push(Date.now())
+        return answers.shift() ?? 'done'
+      },
+      {
+        policy: DEFAULT_JOURNAL_INTERPRETATION_RETRY,
+        what: 'the work',
+        warn: line => void lines.push(line),
+      },
+    )
+    announcePublished(ctx, () => {}, target('e1'))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(runs).toHaveLength(1)
+    announcePublished(ctx, () => {}, target('e1'))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(runs).toHaveLength(2)
+    await vi.advanceTimersByTimeAsync(49)
+    expect(runs).toHaveLength(2)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(runs).toHaveLength(3)
+    await vi.advanceTimersByTimeAsync(100)
+    expect(runs).toHaveLength(4)
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(runs).toHaveLength(4)
+    expect(lines).toEqual([
+      'call 1 of the work of e1 answered unavailable; again in 50 ms',
+      'call 2 of the work of e1 answered unavailable; again in 100 ms',
+    ])
+    answers.push({ again: 'unavailable' })
+    announcePublished(ctx, () => {}, target('e1'))
+    await vi.advanceTimersByTimeAsync(0)
+    stopped = true
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(runs).toHaveLength(5)
+  } finally {
+    vi.useRealTimers()
+  }
 })

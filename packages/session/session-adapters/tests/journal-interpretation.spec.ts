@@ -24,10 +24,8 @@ import {
 } from '@omne-harness/session-contract/testing'
 import type { JsonValue } from '@omne-harness/sql-contract'
 import { EXECUTION_RECORD_HANDLERS } from '@omne-harness/session-storage-sql/participants'
-import {
-  createSessionJournalInterpretationPlugin,
-  DEFAULT_JOURNAL_INTERPRETATION_RETRY,
-} from '../src/cordis/journal-interpretation.ts'
+import { createSessionJournalInterpretationPlugin } from '../src/cordis/journal-interpretation.ts'
+import { DEFAULT_JOURNAL_INTERPRETATION_RETRY } from '../src/cordis/retry-policy.ts'
 import { ok, operation, scene, submitInput } from './fixtures/common-journal.ts'
 import { cordisScene, handed, nextRun, sqlScene, type SqlScene } from './fixtures/sql-scene.ts'
 import {

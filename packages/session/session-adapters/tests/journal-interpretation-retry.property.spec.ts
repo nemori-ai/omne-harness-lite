@@ -1,11 +1,11 @@
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
+import { remember } from '../src/cordis/journal-interpretation.ts'
 import {
   DEFAULT_JOURNAL_INTERPRETATION_RETRY,
   nextRetry,
-  remember,
   type JournalInterpretationRetry,
-} from '../src/cordis/journal-interpretation.ts'
+} from '../src/cordis/retry-policy.ts'
 
 const policies: fc.Arbitrary<JournalInterpretationRetry> = fc
   .record({

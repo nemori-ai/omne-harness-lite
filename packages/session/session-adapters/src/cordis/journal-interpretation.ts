@@ -1,6 +1,5 @@
 import { sessionExecutionStatusKey } from './execution-status.ts'
 import { createHash } from 'node:crypto'
-import { setTimeout as delay } from 'node:timers/promises'
 import type { Context } from '@deepseek-ai/cordis'
 import type {
   AgentExecutionId,
@@ -45,32 +44,17 @@ import {
   type InterpretationRead,
 } from './journal-state.ts'
 import { announce, subscribePublished } from './published-queue.ts'
+import {
+  DEFAULT_JOURNAL_INTERPRETATION_RETRY,
+  transient,
+  type JournalInterpretationRetry,
+} from './retry-policy.ts'
 import { acknowledgeReceived, type ReceivedAllPorts } from './received-all.ts'
 
 const OWNER = 'session-adapters/journal-interpretation'
 const ROUNDS = 2
 const RECEIVED = { tool: 'tool-received', model: 'model-received' } as const
 const SENDS = 3
-
-export type JournalInterpretationRetry = Readonly<{
-  initialMs: number
-  multiplier: number
-  maxMs: number
-}>
-
-export const DEFAULT_JOURNAL_INTERPRETATION_RETRY: JournalInterpretationRetry = Object.freeze({
-  initialMs: 50,
-  multiplier: 2,
-  maxMs: 5000,
-})
-
-function transient(failure: SessionFailure): boolean {
-  return (
-    failure.kind === 'unavailable' ||
-    failure.kind === 'changed' ||
-    failure.kind === 'commit-unknown'
-  )
-}
 
 type Uninterpretable = Extract<SessionFailure, { kind: 'quarantined' | 'invalid' }>
 
@@ -82,8 +66,6 @@ const causeOf = (failure: Uninterpretable): string =>
     ? `invalid ${failure.field} ${failure.reason}`
     : `quarantined ${failure.diagnostic}`
 
-export type Retry = Readonly<{ wait: number; calls: number }>
-
 const SAID_EXECUTIONS = 4096
 
 export function remember(said: Set<string>, key: string, limit = SAID_EXECUTIONS): void {
@@ -93,11 +75,6 @@ export function remember(said: Set<string>, key: string, limit = SAID_EXECUTIONS
     said.delete(oldest)
     return
   }
-}
-
-export function nextRetry(policy: JournalInterpretationRetry, retry: Retry | null): Retry {
-  if (retry === null) return { wait: policy.initialMs, calls: 1 }
-  return { wait: Math.min(retry.wait * policy.multiplier, policy.maxMs), calls: retry.calls + 1 }
 }
 
 export type JournalInterpretationTarget = Readonly<{
@@ -428,7 +405,6 @@ export function createSessionJournalInterpretationPlugin<P>(
       },
       apply(ctx: Context) {
         let stopped = false
-        const stopping = new AbortController()
         const session = ctx[sessionKey]
         const transactions = ctx[sessionTransactionsKey]
         const storage = ctx[storageKey]
@@ -461,40 +437,27 @@ export function createSessionJournalInterpretationPlugin<P>(
             return unavailable(`a dependency threw: ${describe(cause)}`)
           }
         }
-        const retrying = new Set<string>()
         const said = new Set<string>()
-        const attempt = async (target: JournalInterpretationTarget, retry: Retry | null) => {
-          const key = JSON.stringify([target.session, target.execution])
-          if (said.has(key)) return
-          const answer = await guarded(target)
-          if ('ok' in answer || stopped || !transient(answer.failure)) {
-            if (retry !== null) retrying.delete(key)
-            reportEnd(logger, target.execution, answer)
-            if ('failure' in answer && uninterpretable(answer.failure)) remember(said, key)
-            return
-          }
-          if (retry === null && retrying.has(key)) return
-          retrying.add(key)
-          const next = nextRetry(policy, retry)
-          logger.warn(
-            `call ${next.calls} of the interpretation of ${target.execution} answered ${told(answer.failure)}; again in ${next.wait} ms`,
-          )
-          void delay(next.wait, undefined, { signal: stopping.signal }).then(
-            () => enqueue(target, () => attempt(target, next)),
-            () => undefined,
-          )
-        }
-        const enqueue = subscribePublished(
+        subscribePublished(
           ctx,
           () => stopped,
-          target => attempt(target, null),
+          async target => {
+            const key = JSON.stringify([target.session, target.execution])
+            if (said.has(key)) return 'done'
+            const answer = await guarded(target)
+            if ('failure' in answer && !stopped && transient(answer.failure))
+              return { again: told(answer.failure) }
+            reportEnd(logger, target.execution, answer)
+            if ('failure' in answer && uninterpretable(answer.failure)) remember(said, key)
+            return 'done'
+          },
+          { policy, what: 'the interpretation', warn },
           ['consumed'],
         )
         ctx.effect(() => {
           current = guarded
           return () => {
             stopped = true
-            stopping.abort()
             if (current === guarded) current = null
           }
         })

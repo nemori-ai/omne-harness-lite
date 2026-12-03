@@ -3,7 +3,7 @@ import {
   type ReadExecutionStatus,
 } from '../src/cordis/execution-status.ts'
 import { Context, Service } from '@deepseek-ai/cordis'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   decodeActionId,
   type AgentJournal,
@@ -383,35 +383,47 @@ describe('trigger: the event of the Journal plugin wakes the consumption', () =>
     expect(f.commits).toHaveLength(1)
   })
 
-  it('a failure of the triggered consumption is logged when it appears and when it changes, not on every event', async () => {
+  it('a definite failure of the triggered consumption is logged when it appears, not on every event', async () => {
     const s = await modelScene('trigger-warn')
-    const wraps: Wraps = {
-      entries: async () =>
-        fail({ kind: 'unavailable', owner: 'agentJournalEntries', diagnostic: 'down' }),
-    }
+    const refused = async () => fail({ kind: 'denied', action: 'read' } as never)
+    const wraps: Wraps = { entries: refused }
     const f = await assembled(s, wraps)
     const warned = () => f.logged.filter(line => line.type === 'warn').map(line => line.text)
     await receive(s, s.result, 'trigger-warn')
     await published(f, s)
     await published(f, s)
     await settle()
-    expect(warned()).toEqual([`the consumption of ${s.execution} answered unavailable: down`])
-    wraps.entries = async () =>
-      fail({ kind: 'unavailable', owner: 'agentJournalEntries', diagnostic: 'gone' })
-    await published(f, s)
-    await settle()
-    expect(warned()).toHaveLength(2)
-    expect(warned()[1]).toContain('gone')
+    expect(warned()).toEqual([`the consumption of ${s.execution} answered denied`])
     delete wraps.entries
     await published(f, s)
     await settle()
     expect(f.commits).toHaveLength(1)
-    wraps.entries = async () =>
-      fail({ kind: 'unavailable', owner: 'agentJournalEntries', diagnostic: 'down' })
+    wraps.entries = refused
     await published(f, s)
     await published(f, s)
     await settle()
-    expect(warned()).toHaveLength(3)
+    expect(warned()).toHaveLength(2)
+  })
+
+  it('a failure of the triggered consumption that may pass is run again by the backoff, with no new event, until the entries commit', async () => {
+    const s = await modelScene('trigger-again')
+    let failed = 0
+    const wraps: Wraps = {
+      entries: async () => {
+        failed += 1
+        if (failed === 2) delete wraps.entries
+        return fail({ kind: 'unavailable', owner: 'agentJournalEntries', diagnostic: 'down' })
+      },
+    }
+    const f = await assembled(s, wraps)
+    const warned = () => f.logged.filter(line => line.type === 'warn').map(line => line.text)
+    await receive(s, s.result, 'trigger-again')
+    await published(f, s)
+    await vi.waitFor(() => expect(f.commits).toHaveLength(1), { timeout: 5000 })
+    expect(warned()).toEqual([
+      `call 1 of the model log consumption of ${s.execution} answered unavailable: down; again in 50 ms`,
+      `call 2 of the model log consumption of ${s.execution} answered unavailable: down; again in 100 ms`,
+    ])
   })
 
   it('the execution changes while its entries are read: that round commits nothing and warns nothing, and the round the change wakes commits the entries', async () => {

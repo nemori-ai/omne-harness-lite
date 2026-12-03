@@ -44,11 +44,7 @@ import {
 } from '@omne-harness/session-cordis-contract/cordis'
 import type { SessionCoordinatorPrincipalFailure } from './agent-drive.ts'
 import { readableBy, under, type ParentScope, type Registered } from './context-scope-readers.ts'
-import {
-  DEFAULT_JOURNAL_INTERPRETATION_RETRY,
-  nextRetry,
-  type Retry,
-} from './journal-interpretation.ts'
+import { DEFAULT_JOURNAL_INTERPRETATION_RETRY, nextRetry, type Retry } from './retry-policy.ts'
 
 const LOGGER = 'session-adapters/context-holder'
 const SCOPE_INDEX_ENTRIES = 4096

@@ -2,6 +2,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { AgentExecutionId } from '@omne-harness/agent-contract'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import type { SessionId } from '@omne-harness/session-contract'
+import { nextRetry, type JournalInterpretationRetry, type Retry } from './retry-policy.ts'
 
 const PUBLISHED = 'session-adapters/agent-published'
 const INTERPRETED = 'session-adapters/journal-interpreted'
@@ -17,28 +18,61 @@ export type PublishedTarget = Readonly<{
 export type Wake = 'interpreted' | 'consumed'
 const WAKES = { interpreted: INTERPRETED, consumed: CONSUMED } as const
 
+// A round ends done, or on a failure that may pass: then it is the queue's to run again.
+export type Round = 'done' | Readonly<{ again: string }>
+
+export type RoundRetry = Readonly<{
+  policy: JournalInterpretationRetry
+  what: string
+  warn(line: string): void
+}>
+
 // `work` answers its own failures and must not reject. A round of `work` takes what was published
 // before it began, so a notice for an execution whose round waits in the queue adds no round.
+// A round that ends on a failure that may pass runs again after the backoff, until one ends done:
+// the next notice may never come.
 export function subscribePublished(
   ctx: Context,
   stopped: () => boolean,
-  work: (target: PublishedTarget) => Promise<void>,
+  work: (target: PublishedTarget) => Promise<Round>,
+  retry: RoundRetry,
   also: readonly Wake[] = [],
-): (target: PublishedTarget, run?: () => Promise<void>) => void {
+): (target: PublishedTarget) => void {
   const queues = new Map<string, Promise<void>>()
   const waiting = new Set<string>()
-  const enqueue = (target: PublishedTarget, run?: () => Promise<void>): void => {
+  const retries = new Map<string, Retry>()
+  const later = new Map<string, ReturnType<typeof setTimeout>>()
+  ctx.effect(() => () => {
+    for (const timer of later.values()) clearTimeout(timer)
+    later.clear()
+  })
+  const again = (round: string, target: PublishedTarget, reason: string): void => {
+    if (stopped() || later.has(round)) return
+    const next = nextRetry(retry.policy, retries.get(round) ?? null)
+    retries.set(round, next)
+    retry.warn(
+      `call ${next.calls} of ${retry.what} of ${target.execution} answered ${reason}; again in ${next.wait} ms`,
+    )
+    const timer = setTimeout(() => {
+      later.delete(round)
+      enqueue(target)
+    }, next.wait)
+    later.set(round, timer)
+  }
+  const enqueue = (target: PublishedTarget): void => {
     if (stopped()) return
     const text = tenantCodec.encode(target.tenant)
     if (!text.ok) return
     const key = JSON.stringify([text.value, target.session])
-    const round = run === undefined ? JSON.stringify([key, target.execution]) : null
-    if (round !== null && waiting.has(round)) return
-    if (round !== null) waiting.add(round)
-    const next = (queues.get(key) ?? Promise.resolve()).then(() => {
-      if (round !== null) waiting.delete(round)
-      if (stopped()) return undefined
-      return run === undefined ? work(target) : run()
+    const round = JSON.stringify([key, target.execution])
+    if (waiting.has(round)) return
+    waiting.add(round)
+    const next = (queues.get(key) ?? Promise.resolve()).then(async () => {
+      waiting.delete(round)
+      if (stopped()) return
+      const ended = await work(target)
+      if (ended === 'done') retries.delete(round)
+      else again(round, target, ended.again)
     })
     queues.set(key, next)
     void next.finally(() => {

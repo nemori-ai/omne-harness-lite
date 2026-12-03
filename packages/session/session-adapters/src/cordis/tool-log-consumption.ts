@@ -47,6 +47,7 @@ import { canonical } from '../testing/canonical.ts'
 import type { SessionCoordinatorPrincipalFailure } from './agent-drive.ts'
 import { entriesAfter, entriesBatch, progressOf, savedProgress } from './entries-window.ts'
 import { announce, subscribePublished } from './published-queue.ts'
+import { DEFAULT_JOURNAL_INTERPRETATION_RETRY, transient } from './retry-policy.ts'
 import { acknowledgeReceived, type ReceivedAllPorts } from './received-all.ts'
 
 const OWNER = 'session-adapters/tool-log'
@@ -577,10 +578,12 @@ export function createSessionToolLogConsumptionPlugin(input: SessionToolLogConsu
               try {
                 const principal = await coordinator({ tenant, session: sessionId })
                 if ('failure' in principal) {
+                  if (!stopped && transient(principal.failure))
+                    return { again: `no coordinator principal: ${principal.failure.kind}` }
                   logger.warn(
                     `no coordinator principal for ${execution}: ${principal.failure.kind}`,
                   )
-                  return
+                  return 'done'
                 }
                 const answer = await guarded({
                   principal: principal.ok,
@@ -588,11 +591,19 @@ export function createSessionToolLogConsumptionPlugin(input: SessionToolLogConsu
                   session: sessionId,
                   execution,
                 })
-                if ('failure' in answer)
-                  logger.warn(`the consumption of ${execution} answered ${answer.failure.kind}`)
+                if ('ok' in answer) return 'done'
+                if (!stopped && transient(answer.failure)) return { again: answer.failure.kind }
+                logger.warn(`the consumption of ${execution} answered ${answer.failure.kind}`)
+                return 'done'
               } catch (cause) {
                 logger.error(`trigger: the coordinator threw: ${describe(cause)}`)
+                return 'done'
               }
+            },
+            {
+              policy: DEFAULT_JOURNAL_INTERPRETATION_RETRY,
+              what: 'the tool log consumption',
+              warn: line => logger.warn(line),
             },
             ['interpreted'],
           )

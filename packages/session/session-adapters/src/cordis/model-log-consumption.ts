@@ -43,6 +43,7 @@ import { canonical } from '../testing/canonical.ts'
 import type { SessionCoordinatorPrincipalFailure } from './agent-drive.ts'
 import { entriesAfter, entriesBatch, progressOf, savedProgress } from './entries-window.ts'
 import { announce, subscribePublished } from './published-queue.ts'
+import { DEFAULT_JOURNAL_INTERPRETATION_RETRY, transient } from './retry-policy.ts'
 import { acknowledgeReceived, type ReceivedAllPorts } from './received-all.ts'
 
 const OWNER = 'session-adapters/model-log'
@@ -407,13 +408,19 @@ export function createSessionModelLogConsumptionPlugin<P>(
           () => stopped,
           async target => {
             const answer = await guarded(target)
-            if ('failure' in answer) {
-              const said = failureText(answer.failure)
-              if (failing.get(target.execution) === said) return
+            if ('ok' in answer) {
+              failing.delete(target.execution)
+              return 'done'
+            }
+            const said = failureText(answer.failure)
+            if (!stopped && transient(answer.failure)) return { again: said }
+            if (failing.get(target.execution) !== said) {
               failing.set(target.execution, said)
               logger.warn(`the consumption of ${target.execution} answered ${said}`)
-            } else failing.delete(target.execution)
+            }
+            return 'done'
           },
+          { policy: DEFAULT_JOURNAL_INTERPRETATION_RETRY, what: 'the model log consumption', warn },
           ['interpreted'],
         )
         ctx.effect(() => {

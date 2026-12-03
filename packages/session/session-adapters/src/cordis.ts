@@ -54,9 +54,9 @@ export {
 } from './cordis/conditions.ts'
 export { createSessionRunCancelsPlugin } from './cordis/run-cancels.ts'
 export { createSessionContextHolder } from './cordis/context-holder.ts'
+export type { JournalInterpretationRetry } from './cordis/retry-policy.ts'
 export {
   createSessionJournalInterpretationPlugin,
-  type JournalInterpretationRetry,
   type JournalInterpretationTarget,
   type JournalInterpreted,
   type SessionJournalInterpretationInput,
