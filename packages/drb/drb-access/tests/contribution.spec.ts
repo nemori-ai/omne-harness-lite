@@ -363,7 +363,9 @@ describe('using, through the real services', () => {
       outcome: 'succeeded',
       body: { following: 1, waiting: [] },
     })
-    expect(await follows()).toEqual([{ recipient: { kind: 'person' }, member: null, level: 'weak' }])
+    expect(await follows()).toEqual([
+      { recipient: { kind: 'person' }, member: null, level: 'weak' },
+    ])
     const one = await w.call('follow', { ...body, member: 'drafts' })
     expect([one.outcome, one.body.code]).toEqual(['invalid', 'query-only'])
     expect(await w.call('unfollow', body)).toEqual({

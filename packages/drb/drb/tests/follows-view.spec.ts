@@ -7,9 +7,7 @@ it('shows who follows the DRB and which member of it, each with its level, and n
   const shown = async () => valueOf(await w.services.manage.show(ASKER, w.id)).follows
   expect(await shown()).toEqual([])
   valueOf(await w.services.use.subscribe(ASKER, { recipient: ME, drb: w.id, member: 'li' }))
-  valueOf(
-    await w.services.use.subscribe(ASKER, { ...follow('session-1', w.id), level: 'strong' }),
-  )
+  valueOf(await w.services.use.subscribe(ASKER, { ...follow('session-1', w.id), level: 'strong' }))
   valueOf(await w.services.use.subscribe(ASKER, follow('session-1', w.id, 'zhang')))
   expect(await shown()).toEqual([
     { recipient: ME, member: ['m3'], level: 'weak' },
