@@ -136,6 +136,12 @@ describe('the release card body', () => {
     expect(await rows('{"command":"help","params":{}}')).toBeNull()
     expect(await rows('["a"]')).toBeNull()
     expect(await rows('not json')).toBeNull()
+    expect(await rows('null')).toBeNull()
+    // A tool with one command names its own fields: one called intent or params is a field like any other.
+    expect(await rows('{"intent":"报平安","to":"a@b.c"}')).toEqual([
+      ['intent', '报平安'],
+      ['to', 'a@b.c'],
+    ])
   })
 
   it('keeps the arguments behind a quiet 详情, and says when they are cut short', async () => {
