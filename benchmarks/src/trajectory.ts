@@ -86,6 +86,23 @@ export type Trajectory = Readonly<{
 export type Profiled = Readonly<{ startedMs: number; marks: readonly number[] }>
 
 const TENANT = /^tenant\/[^/]+\/[^/]+$/u
+// What a step writes is in the tenant's own domains. The system domains write on their own clocks
+// (the heartbeat of the schedule), and so does the media index of a tenant, about once a minute:
+// whether one of those falls in a span follows the clock, not the step.
+const CLOCK_WRITERS = ['media.index']
+
+function ownCommits(
+  readings: Readings,
+  of: (item: Readonly<{ committed: number; bytes?: number }>) => number,
+): number {
+  const own = readings.commits.filter(item => TENANT.test(item.domain))
+  const clocked = readings.participants.filter(
+    item => TENANT.test(item.domain) && CLOCK_WRITERS.includes(item.participant),
+  )
+  return (
+    own.reduce((sum, item) => sum + of(item), 0) - clocked.reduce((sum, item) => sum + of(item), 0)
+  )
+}
 
 function domainNames(readings: Readings): ReadonlyMap<string, string> {
   const names = new Map<string, string>()
@@ -141,8 +158,8 @@ function flat(readings: Readings, names: ReadonlyMap<string, string>): Flat {
       : null,
     statements,
     reads: readings.reads.reduce((sum, item) => sum + item.read, 0),
-    commits: readings.commits.reduce((sum, item) => sum + item.committed, 0),
-    bytes: readings.commits.reduce((sum, item) => sum + item.bytes, 0),
+    commits: ownCommits(readings, item => item.committed),
+    bytes: ownCommits(readings, item => item.bytes ?? 0),
     syncs: (readings.syncs ?? []).reduce((sum, item) => sum + item.synced, 0),
     handlers,
     participants,

@@ -609,6 +609,47 @@ describe('the steps of a trajectory', () => {
     ])
   })
 
+  it('count only what the tenant domains committed, less what the media index wrote on its own clock: a heartbeat of the schedule or a minute of the index is not the step', () => {
+    const clocked = (base: StepLine, beats: number, indexed: number): StepLine => ({
+      ...base,
+      storage: {
+        ...base.storage,
+        commits: [
+          ...base.storage.commits,
+          {
+            ...base.storage.commits[0]!,
+            domain: 'system.schedule',
+            committed: beats,
+            bytes: beats * 7,
+          },
+          {
+            ...base.storage.commits[0]!,
+            committed: base.storage.commits[0]!.committed + indexed,
+            bytes: base.storage.commits[0]!.bytes + indexed * 50,
+          },
+        ].filter((item, index) => index !== 0),
+        participants: [
+          ...base.storage.participants,
+          {
+            domain: 'tenant/org_a/acc_b',
+            participant: 'media.index',
+            committed: indexed,
+            bytes: indexed * 50,
+          },
+        ],
+      },
+    })
+    const quiet = stepsOf(lines, places).map(one => [one.commits, one.commitBytes])
+    const noisy = [
+      clocked(lines[0]!, 0, 0),
+      clocked(lines[1]!, 2, 0),
+      clocked(lines[2]!, 2, 1),
+      clocked(lines[3]!, 4, 1),
+      clocked(lines[4]!, 4, 1),
+    ]
+    expect(stepsOf(noisy, places).map(one => [one.commits, one.commitBytes])).toEqual(quiet)
+  })
+
   it('last from the line that opens them to the next line of the trajectory, by the clock of the driver', () => {
     expect(stepsOf(lines, places).map(one => one.wallMs)).toEqual([30, 50, 90])
     const between = [lines[0]!, line(9, 12, 2, null), ...lines.slice(1)]
