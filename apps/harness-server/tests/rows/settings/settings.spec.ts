@@ -420,11 +420,16 @@ describe('the settings row: registry, secret items and governance', () => {
         const listed = items.items({ scope })
         return typeof listed === 'string'
           ? listed
-          : listed.filter(entry => entry.itemId === ITEM && entry.asset.category === 'web-search')
+          : listed.filter(
+              entry =>
+                entry.itemId === ITEM &&
+                entry.asset.category === 'web-search' &&
+                entry.asset.name === 'Exa',
+            )
       }
       expect(webItems()).toMatchObject([{ itemId: ITEM, title: 'API 密钥' }])
       const before = registry.snapshot().definitions.map(entry => entry.version)
-      expect(before).toHaveLength(5)
+      expect(before).toHaveLength(3 + releaseSearchConfigurations().length)
 
       const next: ToolDefinition = structuredClone(definition)
       ;(next.adoption as { digest: string }).digest = `${definition.adoption.digest}-next`
@@ -448,7 +453,7 @@ describe('the settings row: registry, secret items and governance', () => {
       expect(rememberReleaseDefinition(root, generation, next)).toBe(true)
       expect(webItems()).toMatchObject([{ itemId: ITEM, title: 'API 密钥' }])
       const after = registry.snapshot().definitions.map(entry => entry.version)
-      expect(after).toHaveLength(5)
+      expect(after).toHaveLength(3 + releaseSearchConfigurations().length)
       expect(after).not.toEqual(before)
       expect(registry.holdings()).toEqual([
         OPENROUTER,

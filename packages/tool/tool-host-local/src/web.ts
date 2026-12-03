@@ -14,4 +14,13 @@ export {
   type SearxngSearchConfiguration,
 } from './web/searxng-codec.ts'
 
+export { jinaSearchCodec, jinaSearchConfigurationSchema } from './web/jina-codec.ts'
+export { deepseekSearchCodec, deepseekSearchConfigurationSchema } from './web/deepseek-codec.ts'
+export {
+  kimiBasicSearchCodec,
+  kimiBasicSearchConfigurationSchema,
+  kimiProSearchCodec,
+  kimiProSearchConfigurationSchema,
+} from './web/kimi-codec.ts'
+
 export { executeBoundWebSearch, searchTargetFingerprint } from './web/search-position.ts'

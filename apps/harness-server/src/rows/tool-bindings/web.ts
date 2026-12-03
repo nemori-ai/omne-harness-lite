@@ -77,7 +77,12 @@ function searchFor(
         if (used === 'denied') return fail({ kind: 'denied' })
         if (!used || used === 'unavailable')
           return fail({ kind: 'unavailable', diagnostic: 'search credential custody unavailable' })
-        credential = { header: binding.credential.header, value: used.value }
+        if (binding.credential.scheme === 'bearer' && (!used.value || /\s/u.test(used.value)))
+          return fail({ kind: 'unavailable', diagnostic: 'search bearer credential is invalid' })
+        credential = {
+          header: binding.credential.header,
+          value: binding.credential.scheme === 'bearer' ? `Bearer ${used.value}` : used.value,
+        }
       }
       const store = toolRuntimeHolder(ctx).sql?.store
       if (!store)

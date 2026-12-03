@@ -96,6 +96,8 @@ test('Web 选择随另一客户端发布更新，并可去精确的 Exa 资产�
     throw error
   }
   await expect(page.getByRole('option', { name: 'SearchB', exact: true })).toBeVisible()
+  for (const name of ['Jina', 'DeepSeek', 'Kimi-Basic', 'Kimi-Pro'])
+    await expect(page.getByRole('option', { name, exact: true })).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(choice).toContainText('官方 Exa（默认）')
   await page.getByRole('button', { name: '打开Exa资产设置', exact: true }).click()
