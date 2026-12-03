@@ -156,6 +156,11 @@
       "config": {}
     },
     {
+      "id": "web-search",
+      "plugin": "stubPlugin",
+      "config": {}
+    },
+    {
       "id": "media-converters",
       "plugin": "stubPlugin",
       "config": {}

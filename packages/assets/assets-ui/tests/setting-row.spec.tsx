@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeAll, expect, it } from 'vitest'
+import type { RenderDrawer } from '@omne-harness/shell-contract'
+import { ControlDrawContext } from '../src/view/control-draw.ts'
 import type { SettingView } from '@omne-harness/assets-protocol'
 import { SettingsPage } from '../src/index.ts'
 import { stubAnimation } from './fixtures/dom-stubs.ts'
@@ -24,9 +26,18 @@ async function settle(): Promise<void> {
 
 let operation = 0
 
-async function opened(items: readonly SettingView[]): Promise<FakeClient> {
+async function opened(items: readonly SettingView[], drawer?: RenderDrawer): Promise<FakeClient> {
   const fake = createFakeClient()
-  render(<SettingsPage client={fake.client} tenant={TENANT} newId={() => `op-${++operation}`} />)
+  const page = (
+    <SettingsPage client={fake.client} tenant={TENANT} newId={() => `op-${++operation}`} />
+  )
+  render(
+    drawer === undefined ? (
+      page
+    ) : (
+      <ControlDrawContext.Provider value={drawer}>{page}</ControlDrawContext.Provider>
+    ),
+  )
   ;(await fake.next('list-settings')).answer({
     outcome: 'succeeded',
     body: { items, next: null, completeness: 'complete' },
@@ -501,4 +512,51 @@ it('R-pick four choices or fewer are segments, more are a list; either way the m
   expect(list.textContent).toBe('第 3 天')
   expect(within(row('哪一天')).getByText('wed 那一天。')).toBeTruthy()
   expect(within(row('哪一天')).queryByText('mon 那一天。')).toBeNull()
+})
+
+it('edits an ordinary object as JSON, refuses malformed input, and sends the parsed value', async () => {
+  const oldValue = { kind: 'object', entries: [{ key: 'type', value: text('auto') }] } as const
+  const drawer: RenderDrawer = {
+    drawnAt: (_point, _key, _subject, generic, frame) => {
+      const node = generic()
+      return frame === undefined ? node : frame(node)
+    },
+  }
+  const fake = await opened(
+    [
+      ordinary('options', '原生选项', 'object', {
+        own: { kind: 'set', value: oldValue },
+        effective: { value: { kind: 'set', value: oldValue }, source: 'tenant' },
+      }),
+    ],
+    drawer,
+  )
+  const controls = within(row('原生选项'))
+  const input = controls.getByRole('textbox', { name: '原生选项：JSON' })
+  expect((input as HTMLTextAreaElement).value).toBe('{"type":"auto"}')
+  fireEvent.change(input, { target: { value: '{"type":' } })
+  expect(controls.getByRole('button', { name: '设置' }).hasAttribute('disabled')).toBe(true)
+  expect(writes(fake)).toHaveLength(0)
+  fireEvent.change(input, { target: { value: '{"type":"neural"}' } })
+  fireEvent.click(controls.getByRole('button', { name: '设置' }))
+  const sent = await fake.next('set-setting')
+  expect(sent.body).toMatchObject({
+    value: {
+      kind: 'ordinary',
+      value: { kind: 'object', entries: [{ key: 'type', value: text('neural') }] },
+    },
+  })
+})
+
+it('edits ordinary array settings without changing scalar or secret controls', async () => {
+  const fake = await opened([ordinary('domains', '域名', 'array')])
+  const controls = within(row('域名'))
+  const input = controls.getByRole('textbox', { name: '域名：JSON' })
+  fireEvent.change(input, { target: { value: '{}' } })
+  expect(controls.getByRole('button', { name: '设置' }).hasAttribute('disabled')).toBe(true)
+  fireEvent.change(input, { target: { value: '["example.com"]' } })
+  fireEvent.click(controls.getByRole('button', { name: '设置' }))
+  expect((await fake.next('set-setting')).body).toMatchObject({
+    value: { kind: 'ordinary', value: { kind: 'array', items: [text('example.com')] } },
+  })
 })

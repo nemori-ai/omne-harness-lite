@@ -129,6 +129,7 @@ describe('serve: the release tree of doubles', () => {
         'media-model-source:real',
         'media-model-store:real',
         'media-tool-store:real',
+        'web-search:real',
         'media-converters:real',
         'media-engine-transcribe:real',
         'media-engine-pdf:real',

@@ -13,7 +13,7 @@ const declaration = {
   clearEffect: 'c',
   group: { id: 'g', title: 'G', description: 'Group' },
 }
-const WEB = { kind: 'asset', category: 'tool', name: 'Web' } as const
+const WEB = { kind: 'asset', category: 'web-search', name: 'Exa' } as const
 const SHELL = { kind: 'asset', category: 'tool', name: 'Shell' } as const
 const CALENDAR = {
   kind: 'independent',
@@ -164,7 +164,7 @@ type Setup = Readonly<{
 
 function port(setup: Setup = {}) {
   const calls: Calls = []
-  const secrets = setup.secrets === undefined ? [secret('exa.apiKey')] : setup.secrets
+  const secrets = setup.secrets === undefined ? [secret('apiKey')] : setup.secrets
   const catalog = setup.catalog === undefined ? [ordinary('limits.lines')] : setup.catalog
   const s = secrets === null ? undefined : secretFace(secrets, calls, setup.secretRefuse)
   const c = catalog === null ? undefined : catalogFace(catalog, calls, setup.catalogRefuse ?? null)
@@ -190,9 +190,9 @@ const names = (answer: Awaited<ReturnType<TenantSettingsPort['list']>>) =>
 describe('the unified settings port: describe', () => {
   it('answers the secret face when it describes the item, without asking the catalog', async () => {
     const p = port()
-    expect(await p.port.describe(item(WEB, 'exa.apiKey'))).toEqual({
+    expect(await p.port.describe(item(WEB, 'apiKey'))).toEqual({
       kind: 'described',
-      item: secret('exa.apiKey'),
+      item: secret('apiKey'),
     })
     expect(p.calls).toEqual(['secret.describe'])
   })
@@ -219,7 +219,7 @@ describe('the unified settings port: set', () => {
 
   it('a secret value to a secret item at revision 0 is written by the secret face', async () => {
     const p = port()
-    expect(await p.port.set({ ...write(WEB, 'exa.apiKey', '0'), value: secretValue })).toEqual({
+    expect(await p.port.set({ ...write(WEB, 'apiKey', '0'), value: secretValue })).toEqual({
       kind: 'written',
       revision: '0',
     })
@@ -228,7 +228,7 @@ describe('the unified settings port: set', () => {
 
   it('a secret value with a revision other than 0 is a conflict, before any face', async () => {
     const p = port()
-    expect(await p.port.set({ ...write(WEB, 'exa.apiKey', '1'), value: secretValue })).toEqual({
+    expect(await p.port.set({ ...write(WEB, 'apiKey', '1'), value: secretValue })).toEqual({
       kind: 'conflict',
     })
     expect(p.calls).toEqual([])
@@ -259,7 +259,7 @@ describe('the unified settings port: set', () => {
 
   it('another value to a secret item is invalid; to an item no face knows is not-visible', async () => {
     const p = port()
-    expect(await p.port.set({ ...write(WEB, 'exa.apiKey', '0'), value: ordinaryValue })).toEqual({
+    expect(await p.port.set({ ...write(WEB, 'apiKey', '0'), value: ordinaryValue })).toEqual({
       kind: 'invalid',
     })
     expect(p.calls).toEqual(['catalog.set:ordinary', 'secret.describe'])
@@ -272,7 +272,7 @@ describe('the unified settings port: set', () => {
 describe('the unified settings port: clear', () => {
   it('clears a secret item at revision 0 through the secret face', async () => {
     const p = port()
-    expect(await p.port.clear(write(WEB, 'exa.apiKey', '0'))).toEqual({
+    expect(await p.port.clear(write(WEB, 'apiKey', '0'))).toEqual({
       kind: 'written',
       revision: '0',
     })
@@ -281,7 +281,7 @@ describe('the unified settings port: clear', () => {
 
   it('a secret item with a revision other than 0 is a conflict, and nothing is cleared', async () => {
     const p = port()
-    expect(await p.port.clear(write(WEB, 'exa.apiKey', '2'))).toEqual({ kind: 'conflict' })
+    expect(await p.port.clear(write(WEB, 'apiKey', '2'))).toEqual({ kind: 'conflict' })
     expect(p.calls).toEqual(['secret.describe'])
   })
 
@@ -300,14 +300,14 @@ describe('the unified settings port: clear', () => {
 describe('the unified settings port: a source that is not there', () => {
   it('without the catalog face, secret items are still described, set and cleared; the rest is unavailable', async () => {
     const p = port({ catalog: null })
-    expect((await p.port.describe(item(WEB, 'exa.apiKey'))).kind).toBe('described')
+    expect((await p.port.describe(item(WEB, 'apiKey'))).kind).toBe('described')
     expect(
       await p.port.set({
-        ...write(WEB, 'exa.apiKey', '0'),
+        ...write(WEB, 'apiKey', '0'),
         value: { kind: 'secret', secret: 'sentinel-unify' },
       }),
     ).toEqual({ kind: 'written', revision: '0' })
-    expect(await p.port.clear(write(WEB, 'exa.apiKey', '0'))).toEqual({
+    expect(await p.port.clear(write(WEB, 'apiKey', '0'))).toEqual({
       kind: 'written',
       revision: '0',
     })
@@ -405,7 +405,7 @@ describe('the unified settings port: list pages', () => {
 
   it('with an asset filter: secret items and a catalog that does not see the asset list the secret items only', async () => {
     const p = port({ secrets: three, catalog })
-    expect(await p.port.list(listOf(null, 10, { name: 'Web' }))).toEqual({
+    expect(await p.port.list(listOf(null, 10, { name: 'Exa' }))).toEqual({
       kind: 'listed',
       items: three,
       next: null,
@@ -415,7 +415,7 @@ describe('the unified settings port: list pages', () => {
 
   it('with an asset filter: the catalog items of that asset follow its secret items', async () => {
     const p = port({ secrets: three, catalog: [...catalog, ordinary('w.a', WEB)] })
-    const listed = await p.port.list(listOf(null, 10, { name: 'Web' }))
+    const listed = await p.port.list(listOf(null, 10, { name: 'Exa' }))
     expect(names(listed)).toEqual(['s.a', 's.b', 's.c', 'w.a'])
     expect(listed).toMatchObject({ next: null, completeness: 'complete' })
   })

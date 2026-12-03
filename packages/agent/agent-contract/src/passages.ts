@@ -284,7 +284,7 @@ export interface DecisionCards<P> {
 }
 export type DenialCategory = 'rule' | 'not-released' | 'prohibited' | 'card-closed' | 'guidance'
 export type AdmissionDecision =
-  | Readonly<{ kind: 'allow'; evidence: DurableEvidence; notice?: string }>
+  | Readonly<{ kind: 'allow'; evidence: DurableEvidence; notice?: string; releaseTarget?: string }>
   | Readonly<{
       kind: 'deny'
       category: DenialCategory
@@ -307,7 +307,11 @@ export interface ActionAdmission<P> {
         effectiveArguments: string
         definition: Adoption
         permissions: readonly NamedCapturedRead[]
-        decision: Readonly<{ card: DurableEvidence; answer: CardAnswer | CardRemark }> | null
+        decision: Readonly<{
+          card: DurableEvidence
+          answer: CardAnswer | CardRemark
+          questionDetail?: JsonValue
+        }> | null
         /** The batch this action is judged with, and this pass over it; one pass reads each fact once. */
         batch?: Readonly<{ id: ActionBatchId; pass: string }>
         nested?: Readonly<{ parent: ActionId; ordinal: number }>
@@ -321,7 +325,7 @@ export type NestedActionTarget = Readonly<{
   arguments: string
 }>
 export type NestedActionVerdict =
-  | Readonly<{ kind: 'allowed' }>
+  | Readonly<{ kind: 'allowed'; releaseTarget?: string }>
   | Readonly<{ kind: 'denied'; reason: string }>
   | Readonly<{ kind: 'unanswerable'; diagnostic: string }>
 export interface NestedActionAdmission<P> {

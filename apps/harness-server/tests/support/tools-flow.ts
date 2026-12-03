@@ -39,6 +39,69 @@ export function recoveryOf(last: Message | undefined) {
   return undefined
 }
 
+function pendingReadReference(last: Message | undefined): string | null | undefined {
+  if (last?.role !== 'tool') return undefined
+  const texts =
+    typeof last.content === 'string'
+      ? [last.content]
+      : Array.isArray(last.content)
+        ? last.content.flatMap(part => (typeof part?.text === 'string' ? [part.text] : []))
+        : []
+  for (const text of texts) {
+    try {
+      const value: unknown = JSON.parse(text)
+      if (
+        typeof value === 'object' &&
+        value !== null &&
+        'kind' in value &&
+        value.kind === 'pending'
+      ) {
+        return 'reference' in value && typeof value.reference === 'string' ? value.reference : null
+      }
+    } catch {
+      /* Other tool text is not a pending read. */
+    }
+  }
+  return undefined
+}
+
+/** Reads one original Tools invocation until it settles; never repeats execute. */
+export function createToolsRecovery(limit = 40) {
+  if (!Number.isSafeInteger(limit) || limit < 1)
+    throw new Error('invalid Tools recovery read limit')
+  let active: { next: NonNullable<ReturnType<typeof recoveryOf>>; reference: string } | undefined
+  let reads = 0
+  return (last: Message | undefined): ReturnType<typeof recoveryOf> => {
+    const announced = recoveryOf(last)
+    if (announced !== undefined) {
+      const params = announced.params
+      if (
+        announced.command !== 'read_result' ||
+        typeof params !== 'object' ||
+        params === null ||
+        !('reference' in params) ||
+        typeof params.reference !== 'string'
+      )
+        throw new Error('Tools recovery is not an original-reference read')
+      if (active !== undefined && active.reference !== params.reference)
+        throw new Error('Tools recovery changed the original reference')
+      active = { next: structuredClone(announced), reference: params.reference }
+    } else {
+      const pending = pendingReadReference(last)
+      if (pending === undefined) {
+        active = undefined
+        reads = 0
+        return undefined
+      }
+      if (pending === null || active === undefined || pending !== active.reference)
+        throw new Error('pending Tools result does not match the original reference')
+    }
+    if (++reads > limit)
+      throw new Error(`original Tools invocation did not settle after ${String(limit)} reads`)
+    return structuredClone(active.next)
+  }
+}
+
 /** What the server warned, each different line once, in the order they first came. */
 export const warningsOf = (tree: ReleaseTree) =>
   [

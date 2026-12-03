@@ -69,7 +69,7 @@ export type ToolResult<B extends ContentBlock> = Omit<ToolRenderedResult<B>, 'or
       | (Readonly<{ kind: 'offloaded'; summary: readonly B[] }> & ToolOffloadedBody)
   }>
 export type ToolResultData =
-  | Readonly<{ kind: 'none' }>
+  | Readonly<{ kind: 'none'; failure?: import('./program.ts').ProgramCallFailure }>
   | Readonly<{
       kind: 'json'
       contract: Adoption

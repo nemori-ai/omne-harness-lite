@@ -6,6 +6,9 @@ import {
   type AdmissionCheck,
   type AdmissionInput,
 } from '@omne-harness/authorization'
+import { writeJsonText } from '@omne-harness/json-text'
+import { z } from 'zod'
+import type { SearchDestination } from '../web-search/target.ts'
 import { succeed } from '@omne-harness/operation-result'
 import type {
   Adoption,
@@ -39,6 +42,10 @@ export type ToolPermissionReader = () => ToolPermissionCheck | undefined
 export type ResolutionReader = () => ToolActionResolution<unknown> | undefined
 export type { AuthorizationWriter } from './answer-effects.ts'
 type Readers = Readonly<{
+  searchDestination?: (
+    tenant: Request['tenant'],
+    effective: string,
+  ) => Promise<SearchDestination | undefined>
   readAdmission: AdmissionReader
   readAuthorizations?: () => AuthorizationWriter | undefined
   readPermission: ToolPermissionReader
@@ -117,6 +124,7 @@ async function judgedOf(
 }
 
 type Judging = Readonly<{
+  searchDestination?: SearchDestination
   input: Request
   rules: ActionRules
   principal: ToolPermissionAction['principal']
@@ -207,6 +215,9 @@ async function judgeGate(judging: Judging, gate: Judged): Promise<AdmissionDecis
       definition: gate.definition,
       effectiveArguments: gate.effectiveArguments,
       gateTitle: of.title,
+      ...(judging.searchDestination === undefined
+        ? {}
+        : { destination: judging.searchDestination }),
       evidence: current.evidence,
       gate: current.gate,
       lasting,
@@ -222,6 +233,37 @@ async function judgeGate(judging: Judging, gate: Judged): Promise<AdmissionDecis
       rules.revision,
       { rule: ruled, permission: current.evidence, release: current.release },
     ),
+  }
+}
+
+function webCommand(argumentsText: string): string | undefined {
+  try {
+    const parsed = z.object({ command: z.string() }).safeParse(JSON.parse(argumentsText))
+    return parsed.success ? parsed.data.command : undefined
+  } catch {
+    return undefined
+  }
+}
+
+function releasedFingerprint(input: Request): string | undefined {
+  const detail = input.decision?.questionDetail
+  if (detail === undefined) return undefined
+  const card = z
+    .object({
+      detail: z.object({
+        typed: z.object({
+          kind: z.literal('web-search-target'),
+          value: z.string(),
+        }),
+      }),
+    })
+    .safeParse(JSON.parse(writeJsonText(detail)))
+  if (!card.success) return undefined
+  try {
+    const fingerprint: unknown = JSON.parse(card.data.detail.typed.value)
+    return typeof fingerprint === 'string' ? fingerprint : undefined
+  } catch {
+    return undefined
   }
 }
 
@@ -251,7 +293,22 @@ async function judgeAdmitted(
   })
   const gates = await judgedOf(input, who.principal, readers.readResolution, readers.carried)
   if ('kind' in gates) return gates
+  const performed = gates[gates.length - 1]!
+  const search =
+    performed.definition.name === 'Web' && webCommand(performed.effectiveArguments) === 'search'
+  const destination = search
+    ? await readers.searchDestination?.(input.tenant, performed.effectiveArguments)
+    : undefined
+  if (search && destination === undefined)
+    return undecidable('The selected search configuration is unavailable.')
+  if (
+    destination !== undefined &&
+    effect !== null &&
+    releasedFingerprint(input) !== destination.fingerprint
+  )
+    return undecidable('The search destination changed after the release question was opened.')
   const judging = {
+    ...(destination === undefined ? {} : { searchDestination: destination }),
     input,
     rules,
     principal: who.principal,
@@ -264,10 +321,15 @@ async function judgeAdmitted(
     picks: readers.readPicks?.(),
   }
   const applied = effect === null ? null : await answered(judging, gates, effect, readers)
-  if (applied === null) return judgeGates(judging, gates)
-  return applied.kind === 'judge-again'
-    ? noticed(await judgeGates(judging, gates), applied)
-    : applied
+  const verdict =
+    applied === null
+      ? await judgeGates(judging, gates)
+      : applied.kind === 'judge-again'
+        ? noticed(await judgeGates(judging, gates), applied)
+        : applied
+  return verdict.kind === 'allow' && destination !== undefined
+    ? { ...verdict, releaseTarget: destination.fingerprint }
+    : verdict
 }
 
 const noticed = (answer: AdmissionDecision, { notice }: JudgeAgain): AdmissionDecision =>

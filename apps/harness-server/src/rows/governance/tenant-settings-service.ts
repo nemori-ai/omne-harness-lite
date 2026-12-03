@@ -6,6 +6,8 @@ import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import {
   createTenantSettings,
   type AssetTarget,
+  type SettingsChange,
+  type WriteOutcome,
   type SettingView,
   type TenantSettings,
   type TenantSettingsAssetRef,
@@ -14,6 +16,7 @@ import type { SqlStorage } from '@omne-harness/sql-contract'
 import type { CategoryGateTemplate } from '../../entry/category-gates.ts'
 import type { PermissionDeclaration } from '../../entry/permission-declarations.ts'
 import type { ToolRelease } from '../../entry/tool-release.ts'
+import { searchConfigurationSelectionSchema } from '../web-search/category.ts'
 import type { DeclaredAsset } from '../settings/tenant-secrets.ts'
 import { createSettingsGuard, type CardsReader } from '../authorization/settings-access.ts'
 import { actingAdmit, createActingSettings, type ActingSettings } from './acting-settings.ts'
@@ -113,6 +116,7 @@ export type TenantSettingsServiceOptions = Readonly<{
   active(): boolean
   /** Where a card answer is read back; absent, no session work sets a tenant setting. */
   cards?: CardsReader
+  validateWrite?: (tenant: TenantId, command: SettingsChange) => Promise<WriteOutcome | null>
 }>
 
 const unavailable = { kind: 'rejected', reason: 'unavailable' } as const
@@ -171,7 +175,14 @@ export function createTenantSettingsFace(
     writer: {
       async write(input) {
         const settings = await settingsOf(input.tenant)
-        return settings === undefined ? unavailable : settings.writer.write(input)
+        if (settings === undefined) return unavailable
+        return settings.writer.write({
+          ...input,
+          beforeWrite: async () => {
+            const prior = await input.beforeWrite()
+            return prior ?? (await options.validateWrite?.(input.tenant, input.command)) ?? null
+          },
+        })
       },
     },
   })
@@ -195,7 +206,28 @@ export function settingsChangesOf(host: Pick<TenantGovernanceHost, 'settings'>):
 }
 
 /** Provides the settings face people use, and the read of an asset's settings the release's rows use. */
-export function provideTenantSettings(ctx: Context, options: TenantSettingsServiceOptions) {
+export function provideTenantSettings(ctx: Context, given: TenantSettingsServiceOptions) {
+  const options: TenantSettingsServiceOptions = {
+    ...given,
+    validateWrite: async (tenant, command) => {
+      const prior = await given.validateWrite?.(tenant, command)
+      if (prior !== undefined && prior !== null) return prior
+      if (command.itemId !== 'searchConfiguration' || command.target.kind !== 'asset') return null
+      const asset = await settingsHoldingOf(given.host)(tenant, command.target)
+      if (asset?.category !== 'tool' || asset.name !== 'Web') return null
+      if (command.action.kind !== 'set') return null
+      const parsed = searchConfigurationSelectionSchema.safeParse(command.action.value)
+      if (!parsed.success) return { kind: 'invalid' }
+      const service = ctx.get('webSearchConfigurations', false)
+      if (service === undefined) return { kind: 'unavailable' }
+      try {
+        const result = await service.validateSelection({ tenant, selection: parsed.data })
+        return result.kind === 'valid' ? null : { kind: 'not-visible' }
+      } catch {
+        return { kind: 'unavailable' }
+      }
+    },
+  }
   const writes = writeCounts()
   new TenantSettingsImpl(
     ctx,

@@ -30,6 +30,7 @@ export type AssetOrigin = 'customized' | 'official'
 export type AssetRow = AssetEntry &
   Readonly<{
     holding: string
+    settingsHolding?: Readonly<{ providerId: string; definitionId: string }>
     origin: AssetOrigin
     summary: AssetSummary | null
     publisher?: Publisher
@@ -170,6 +171,7 @@ export type StoreOperation =
   | Readonly<{
       kind: 'change'
       holding: string
+      settingsHolding?: Readonly<{ providerId: string; definitionId: string }>
       capability: CapabilityId | null
       change: HoldingChange
       answer: StoreChange
@@ -186,6 +188,7 @@ export type RecalledOperation =
   | Readonly<{
       kind: 'setEnabled'
       holding: string
+      settingsHolding?: Readonly<{ providerId: string; definitionId: string }>
       capability: CapabilityId | null
       enabled: boolean
       outcome: HoldingOutcome
@@ -193,6 +196,7 @@ export type RecalledOperation =
   | Readonly<{
       kind: 'remove'
       holding: string
+      settingsHolding?: Readonly<{ providerId: string; definitionId: string }>
       capability: CapabilityId | null
       outcome: HoldingOutcome
     }>

@@ -154,3 +154,5 @@ export const agentHostRow = createAgentHostRow({
 })
 
 export { modelTokenizersRow } from './rows/model-tokenizers/index.ts'
+
+export { webSearchRow } from './rows/web-search/index.ts'

@@ -392,7 +392,7 @@ export class BatchJudging<P, B extends ContentBlock> {
       }
       const ask = kept.get(entry.action)
       if (ask === undefined) throw new TypeError(`${entry.action} is allowed without its ask`)
-      const request = await this.requested(ask)
+      const request = await this.requested(ask, entry.verdict.admission.releaseTarget)
       if (!('evidence' in request)) return request
       out.push({ ...entry, verdict: { ...entry.verdict, request: request.evidence } })
     }
@@ -401,12 +401,13 @@ export class BatchJudging<P, B extends ContentBlock> {
 
   private async requested(
     ask: AdmissionAsk,
+    releaseTarget?: string,
   ): Promise<Readonly<{ evidence: DurableEvidence }> | Halt | Moved> {
     const { host } = this
     const requests = host.deps.toolRequests
     if (requests === undefined)
       return { kind: 'undecidable', reason: 'no trusted Tool request source is assembled' }
-    const prepared = await allowedRequest(host, requests, ask)
+    const prepared = await allowedRequest(host, requests, ask, releaseTarget)
     if ('unprepared' in prepared) {
       const failure = prepared.unprepared
       return sourceHalt(failure) ?? { kind: 'step', step: await host.unless(failure) }

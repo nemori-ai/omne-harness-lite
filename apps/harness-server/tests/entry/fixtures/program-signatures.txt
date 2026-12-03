@@ -29,7 +29,7 @@ declare const Files: {
 }
 
 declare const Web: {
-  /** Search the web for one natural-language query. Returns titles, urls and short excerpts, not whole pages. Needs the Web setting exa.apiKey. */
+  /** Search the web for one natural-language query. Returns titles, urls and short excerpts, not whole pages. Uses the selected search configuration. */
   search(params: { query: string; limit?: number }): Promise<{ results: { title: string; url: string; published_at: string | null; excerpt: string }[] }>
   /** Read one http or https page with GET and return it as Markdown. Does not run scripts, send cookies or submit forms. */
   fetch(params: { url: string }): Promise<{ url: string; media_type: string; markdown: string; truncated: boolean }>

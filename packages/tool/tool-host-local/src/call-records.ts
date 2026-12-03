@@ -11,7 +11,7 @@ import { decodeToolCallId, type ToolFailure, type ToolRevision } from '@omne-har
 import { callAcquisitions } from './environment-state.ts'
 import { callHostDomain, type HostAggregate } from './host-domains.ts'
 
-const PLAIN: readonly HostAggregate[] = ['source', 'start', 'delivery', 'control']
+const PLAIN: readonly HostAggregate[] = ['source', 'start', 'delivery', 'control', 'web-search']
 
 type Dropped = Outcome<'dropped' | 'changed', ToolFailure>
 

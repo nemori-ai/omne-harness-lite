@@ -94,6 +94,7 @@ export async function forwardWorld() {
     }
   }
   const inspect: ToolCatalog<unknown>['inspect'] = async input =>
+    input.name === 'Web' ||
     input.name === 'Files' ||
     input.name === 'Shell' ||
     input.name === 'Tools' ||
@@ -112,6 +113,7 @@ export async function forwardWorld() {
       failure: { kind: 'unavailable', dependency: 'fixture', diagnostic: 'unused' },
     }),
   }
+  let webResident = true
   let toyResident = false
   const view: LocalToolCatalogViewSource<unknown> = {
     read: async () => ({
@@ -120,12 +122,20 @@ export async function forwardWorld() {
         revision: String(toyResident),
         entries: release.manifest.entries.map(entry => ({
           key: { layer: { kind: 'official' }, asset: entry.asset },
-          resident: entry.asset.name === 'ToyEcho' ? toyResident : true,
+          resident:
+            entry.asset.name === 'ToyEcho'
+              ? toyResident
+              : entry.asset.name === 'Web'
+                ? webResident
+                : true,
         })),
       },
     }),
   }
   return {
+    setWebResident(value: boolean) {
+      webResident = value
+    },
     view,
     setToyResident: (value: boolean) => {
       toyResident = value

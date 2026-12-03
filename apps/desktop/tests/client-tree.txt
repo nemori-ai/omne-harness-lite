@@ -128,6 +128,9 @@ system
         mcp  [effective, mcp-ui#1]
         plugin  [effective, plugin-ui.view#1]
         skin  [effective, plugin-ui.view#1]
+      assets.control  [keyed-one]
+        object
+          web-settings-ui#1  [effective]
       assets.create-form  [keyed-list, v1.2]
         mcp
           mcp-ui.create  [effective, mcp-ui#1]
@@ -140,7 +143,6 @@ system
           model-provider-access  [effective, model-ui#1]
           model-provider-models  [effective, model-ui#1]
       assets.category  [keyed-list, v1.2]
-      assets.control  [keyed-one]
     canvas
       canvas.element  [keyed-one]
         canvas.app

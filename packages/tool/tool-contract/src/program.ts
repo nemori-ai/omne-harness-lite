@@ -128,7 +128,7 @@ export type NestedAdmissionInput<P> = ProgramParent<P> &
     }>
   }>
 export type NestedAdmission =
-  | Readonly<{ kind: 'allowed' }>
+  | Readonly<{ kind: 'allowed'; releaseTarget?: string }>
   | Readonly<{ kind: 'denied'; reason: string }>
   | Readonly<{ kind: 'unanswerable'; diagnostic: string }>
 

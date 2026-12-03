@@ -32,6 +32,7 @@
     "media-model-source",
     "media-model-store",
     "media-tool-store",
+    "web-search",
     "media-converters",
     "media-engine-transcribe",
     "media-engine-pdf",

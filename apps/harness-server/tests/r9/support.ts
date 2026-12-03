@@ -345,9 +345,6 @@ export function toolRowsOperatorConfig(options: { storageRoot: string; exaEndpoi
     },
     web: {
       search: {
-        endpoint: options.exaEndpoint ?? 'https://127.0.0.1:9/search',
-        type: 'lite',
-        highlightChars: 200,
         timeoutMs: 5000,
       },
       fetch: { maxRedirects: 5, timeoutMs: 10_000, maxBodyBytes: 1_048_576 },
