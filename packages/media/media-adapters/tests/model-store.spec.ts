@@ -1,3 +1,4 @@
+import { fail } from '@omne-harness/operation-result'
 import { describe, expect, it } from 'vitest'
 import { createModelProductStore } from '@omne-harness/media-adapters'
 import type { Custody } from '@omne-harness/media-contract'
@@ -40,6 +41,23 @@ describe('the store of products of Model over media', () => {
     const again = ok(await store(storeOver(w.media.custody)))
     expect(again.ref).toEqual(first.ref)
     expect(await w.holders(T1, first.ref)).toBe(1)
+  })
+
+  it('passes on a medium that did not answer, an unknown outcome, and a full store', async () => {
+    const missing = storeOver({
+      put: async () => fail({ kind: 'unavailable', dependency: 'the medium service' }),
+    })
+    expect(await store(missing)).toEqual({
+      failure: { kind: 'unavailable', diagnostic: 'the medium service' },
+    })
+    const unknown = storeOver({ put: async () => fail({ kind: 'outcome-unknown' }) })
+    expect(await store(unknown)).toEqual({
+      failure: { kind: 'unavailable', diagnostic: 'outcome-unknown' },
+    })
+    const full = storeOver({ put: async () => fail({ kind: 'over-budget' }) })
+    expect(await store(full)).toEqual({
+      failure: { kind: 'refused', reason: 'storage-budget' },
+    })
   })
 
   it('answers unavailable while media is not there, and says for good what media refused', async () => {

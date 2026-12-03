@@ -128,6 +128,24 @@ describe('the products of a send', () => {
     },
   )
 
+  it('end the call output-unavailable when storing throws', async () => {
+    const store: ModelProductStore<string> = {
+      async store() {
+        throw new Error('the media service went away')
+      },
+    }
+    const facts = await collect(
+      storingProducts(stream(product(), ENDED), DEMAND, () => store, signal),
+    )
+    expect(facts).toEqual([failedWith('store-threw')])
+  })
+
+  it('end the call when no store is wired at all', async () => {
+    expect(
+      await collect(storingProducts(stream(product(), ENDED), DEMAND, undefined, signal)),
+    ).toEqual([failedWith('product-store-absent')])
+  })
+
   it('end the call when there is no store to take them', async () => {
     expect(
       await collect(storingProducts(stream(product(), ENDED), DEMAND, () => null, signal)),

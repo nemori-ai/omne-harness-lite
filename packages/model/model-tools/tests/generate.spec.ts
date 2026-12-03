@@ -131,6 +131,20 @@ describe('the result of a generate', () => {
     })
   })
 
+  it('says media did not answer when holding a product throws', async () => {
+    let asked = 0
+    const hold: Hold = async ({ ref }) => {
+      asked += 1
+      if (asked === 2) throw new Error('the media service went away')
+      return succeed({ ref, facts: FACTS as never })
+    }
+    const result = await completed(sourceOf({ hold }), twoImages)
+    expect(result.content).toHaveLength(1)
+    expect(receiptOf(result).value).toMatchObject({
+      notShown: 'the products were made but this call cannot keep them now: media did not answer',
+    })
+  })
+
   it.each([null, '', '{}', '{"products":[]}', '{"products":[{"kind":"image"}]}'])(
     'refuses %j as what the Model call gave',
     async content => {

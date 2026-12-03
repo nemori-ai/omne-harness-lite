@@ -201,6 +201,70 @@ describe('the events of a generation', () => {
     expect(reading.refused?.(503, '{}')).toBeNull()
   })
 
+  it('numbers each product, so the call ends with what it made', () => {
+    const reading = send().createDecoder(ACCOUNTING)
+    const first = factsOf(reading.accept(frameOf(COMPLETED)))
+    const second = factsOf(reading.accept(frameOf(COMPLETED)))
+    expect(
+      [...first, ...second].map(fact => (fact.kind === 'product' ? fact.index : null)),
+    ).toEqual(['0', '1'])
+    expect(factsOf(reading.end()).map(fact => fact.kind)).toEqual(['account', 'ended'])
+  })
+
+  it('gives unknowns for counts and cost the event does not carry, and keeps a zero it does', () => {
+    const { usage: _usage, ...withoutUsage } = COMPLETED
+    const reading = send().createDecoder(ACCOUNTING)
+    factsOf(reading.accept(frameOf(withoutUsage)))
+    expect(factsOf(reading.end())[0]).toMatchObject({
+      kind: 'account',
+      value: {
+        usage: [
+          { name: 'input', state: 'unknown', unit: 'token' },
+          { name: 'output', state: 'unknown', unit: 'token' },
+        ],
+        cost: [],
+      },
+    })
+    const zero = send().createDecoder(ACCOUNTING)
+    factsOf(zero.accept(frameOf({ ...COMPLETED, usage: { ...COMPLETED.usage, prompt_tokens: 0 } })))
+    const account = factsOf(zero.end())[0]
+    expect(account).toMatchObject({ kind: 'account' })
+    expect(account.kind === 'account' ? account.value.usage[0] : null).toEqual({
+      name: 'input',
+      state: 'known',
+      lexeme: '0',
+      unit: 'token',
+    })
+  })
+
+  it('reads a product without a media type, and refuses an event that is not an object', () => {
+    const { media_type: _mediaType, ...noType } = COMPLETED
+    const reading = send().createDecoder(ACCOUNTING)
+    expect(factsOf(reading.accept(frameOf(noType)))[0]).toMatchObject({
+      kind: 'product',
+      mediaType: null,
+    })
+    const other = send().createDecoder(ACCOUNTING)
+    expect(other.accept(frameOf(5))).toEqual({
+      failure: {
+        cause: 'upstream-protocol',
+        diagnostic: 'generation-event-not-an-object',
+        upstreamStatus: null,
+      },
+    })
+  })
+
+  it('names an error that carries no code', () => {
+    const reading = send().createDecoder(ACCOUNTING)
+    expect(reading.accept(frameOf({ error: {} }))).toEqual({
+      failure: {
+        cause: 'upstream-unavailable',
+        diagnostic: 'generation-error',
+        upstreamStatus: null,
+      },
+    })
+  })
+
   it('a completed image without bytes is a protocol fault', () => {
     const reading = send().createDecoder(ACCOUNTING)
     expect(reading.accept(frameOf({ ...COMPLETED, b64_json: '' }))).toEqual({
