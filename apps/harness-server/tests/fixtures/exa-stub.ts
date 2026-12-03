@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import type { IncomingMessage } from 'node:http'
 import { createServer } from 'node:https'
 import { execFileSync } from 'node:child_process'
@@ -71,7 +72,7 @@ export async function startExaStub(initial: ExaScript = () => exaResults([])): P
       '-days',
       '1',
       '-subj',
-      '/CN=127.0.0.1',
+      '/CN=search-test-' + randomUUID(),
       '-addext',
       'subjectAltName=IP:127.0.0.1',
     ],

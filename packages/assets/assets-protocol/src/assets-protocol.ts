@@ -103,6 +103,7 @@ const assetRow = object({
   settingsHolding: {
     rule: object({ providerId: { rule: text }, definitionId: { rule: text } }),
     optional: true,
+    since: 11,
   },
   summary: { rule: nullable(assetSummary) },
   from: { rule: text, optional: true, since: 2 },
