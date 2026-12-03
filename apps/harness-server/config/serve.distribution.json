@@ -527,7 +527,7 @@
               "owner": "harness-server-release",
               "name": "coding",
               "revision": "1",
-              "digest": "sha256:4c50dbe857a9c31a017170157fbc99df146e641913c8181738a5b8ca36bfa725"
+              "digest": "sha256:8415267ec8abe4d6e8a6b45bf9a9e4f2b869c5f57a340aa938267b4ac971f7d9"
             },
             "execution": {
               "owner": "harness-server-release",
