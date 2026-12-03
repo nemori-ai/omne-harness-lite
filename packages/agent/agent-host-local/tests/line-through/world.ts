@@ -315,7 +315,21 @@ export type SeenCommit = Readonly<{
   participants: readonly string[]
   result: CommitResultV2
   log: Readonly<{ execution: string; sequence: string | null }> | null
+  /** The hand-over this commit would record a receipt of, when it is one. */
+  handover: Readonly<{ execution: string; input: string }> | null
 }>
+
+type HandoverFact = Readonly<{ kind?: unknown; execution?: unknown; input?: unknown }>
+
+function handoverOf(command: Readonly<{ facts?: unknown }>): SeenCommit['handover'] {
+  const facts = command.facts as
+    | { intent?: unknown; command?: { kind?: unknown; input?: { fact?: HandoverFact } } }
+    | undefined
+  const fact = facts?.intent === 'command' ? facts.command?.input?.fact : undefined
+  return facts?.command?.kind === 'receive' && fact?.kind === 'input-handover'
+    ? { execution: String(fact.execution), input: String(fact.input) }
+    : null
+}
 
 function logOf(command: Readonly<{ facts?: unknown }>): SeenCommit['log'] {
   const facts = command.facts as Readonly<Record<string, unknown>> | undefined
@@ -564,6 +578,7 @@ export async function openLineWorld(options: LineWorldOptions = {}) {
         participants: request.commands.map(item => item.participant),
         result,
         log: request.commands.map(logOf).find(item => item !== null) ?? null,
+        handover: request.commands.map(handoverOf).find(item => item !== null) ?? null,
       })
       return result
     },
