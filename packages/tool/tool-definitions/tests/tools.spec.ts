@@ -167,6 +167,27 @@ describe('Tools complete author', () => {
     expect(await call(command, params)).toHaveProperty('failure')
   })
 
+  it('search takes the query alone: after left out starts at the beginning and limit left out reads ten', async () => {
+    const seen: unknown[] = []
+    const bound = capability({
+      search: async args => {
+        seen.push(args)
+        return succeed({ entries: [], next: null })
+      },
+    })
+    await call('search', { query: 'mail' }, bound)
+    await call('search', { query: 'mail', limit: 5 }, bound)
+    await call('search', { query: 'mail', after: 'opaque-next' }, bound)
+    expect(seen).toEqual([
+      { query: 'mail', after: null, limit: 10 },
+      { query: 'mail', after: null, limit: 5 },
+      { query: 'mail', after: 'opaque-next', limit: 10 },
+    ])
+    expect(textOf(value(await call('help', {})))).toContain(
+      '\nsearch {query, after?, limit?, programmable?} - ',
+    )
+  })
+
   it('shows lawful resident metadata and returns the exact next cursor', async () => {
     const files = value(
       filesToolModule.createAuthor(tree({ resultMaxBytes: 4096, ...OPEN_LIMITS })),

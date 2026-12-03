@@ -37,7 +37,10 @@ export const ScheduleDefinitionSchema = z
     )
       ctx.addIssue({
         code: 'custom',
-        message: 'Only once execution requires a misfire policy',
+        message:
+          value.recurrence.kind === 'once'
+            ? 'A once execution takes a misfire policy: {kind: "lapse"} or {kind: "awaitRecovery"}'
+            : 'misfire must be null: only a once execution takes a misfire policy',
         path: ['purpose', 'misfire'],
       })
     const needsCalendar =

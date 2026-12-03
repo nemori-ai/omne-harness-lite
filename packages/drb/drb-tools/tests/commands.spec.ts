@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { directoryKind } from '@omne-harness/drb/testing'
 import { SESSION, caller, dir, domain, member } from './world.ts'
 
 const FIRST = 'drb_00000001'
@@ -342,6 +343,42 @@ describe('subscribe and unsubscribe', () => {
       { recipient: { kind: 'session', consumer: SESSION }, member: null, level: 'weak' },
     ])
     expect((await a.ok('show')).value.drb).toBe(id)
+  })
+
+  it('subscribe takes the level: strong reaches the session at once, and asking again changes the one it has', async () => {
+    const { a } = await oneDrb(true)
+    await a.ok('subscribe', { level: 'strong' })
+    expect((await a.ok('show')).value.follows).toEqual([
+      { recipient: { kind: 'session', consumer: SESSION }, member: null, level: 'strong' },
+    ])
+    await a.ok('subscribe', { level: 'weak' })
+    expect((await a.ok('show')).value.follows).toEqual([
+      { recipient: { kind: 'session', consumer: SESSION }, member: null, level: 'weak' },
+    ])
+  })
+
+  it('following one member answers what it brings: the source and the subscriptions, as show lists them', async () => {
+    const changes = {
+      state: 'observable',
+      source: 'mcp.mail',
+      filter: { thread: 't-42' },
+      subscriptions: [
+        { type: 'reply.received', scope: { kind: 'all' }, filter: { thread: { equals: 't-42' } } },
+      ],
+    } as const
+    const d = domain({ mail: { ...directoryKind(), changes: async () => changes } })
+    const a = caller(d)
+    const thread = member('thread', { kind: 'mail', identity: 'mail' })
+    const id = await a.make('poster', [drafts, thread], { use: true })
+    expect((await a.ok('subscribe', { member: 'thread', level: 'strong' })).value).toEqual({
+      subscribed: id,
+      member: 'thread',
+      level: 'strong',
+      brings: changes,
+      following: 1,
+      waiting: [],
+    })
+    expect((await a.ok('subscribe')).value).toEqual({ subscribed: id, following: 2, waiting: [] })
   })
 
   it('follow the DRB the session uses', async () => {

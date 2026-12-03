@@ -147,7 +147,11 @@ const shapes = {
       .max(64)
       .optional(),
   }),
-  subscribe: z.strictObject({ member: memberPath.optional(), drb: drb.optional() }),
+  subscribe: z.strictObject({
+    member: memberPath.optional(),
+    drb: drb.optional(),
+    level: z.enum(['weak', 'strong']).optional(),
+  }),
   unsubscribe: z.strictObject({ member: memberPath.optional(), drb: drb.optional() }),
   handoff: z.strictObject({
     to: z.string().min(1).max(500),
@@ -202,13 +206,14 @@ export const drbSummaries: Readonly<Record<DrbCommandName, string>> = {
   show: 'A DRB: purpose, members and whether each is usable, their operations and changes, who uses it, who subscribed, the latest records (recorded counts them all) and the latest handoffs each with its fate (waiting, working, ended, settled, not-taken). Without drb: the one this session uses.',
   do: 'Do one operation of a member, written <member>.<operation> (nested: <member>/<member>.<operation>), through the target tool and its own gate; result holds what the target answered.',
   find: 'Find the DRBs of this tenant by text and state; more: true tells that others match too.',
-  create: 'Make a DRB for one piece of work. With use, this session uses it at once.',
+  create:
+    'Make a DRB for one piece of work. With use, this session uses it at once. The answer says what each member resolved to (a workspace member: its directory) and whether it is ready: there is nothing to look up first.',
   use: 'This session uses this DRB from now on.',
   leave: 'This session stops using its DRB; its subscriptions end. The DRB stays as it is.',
   adjust:
     'Change members, purpose, scope or sleep at the revision you read; refused when it changed since.',
   subscribe:
-    'Follow the changes of a DRB this session uses: the whole DRB with the changes of its members, or one member alone (member: named as in do, without an operation). A member whose changes can only be read is refused, saying how to read it.',
+    'Follow the changes of a DRB this session uses: the whole DRB with the changes of its members, or one member alone (member: named as in do, without an operation). level strong brings each change to you at once; weak (left out) keeps it in your inbox; asking again changes the level. A member whose changes can only be read is refused, saying how to read it.',
   unsubscribe: 'Stop following a DRB, or the one member named.',
   handoff:
     'Hand work over to the named session; refused when that session cannot take it, never given to another.',

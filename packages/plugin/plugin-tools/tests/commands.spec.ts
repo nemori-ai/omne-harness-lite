@@ -265,6 +265,10 @@ describe('show', () => {
       name: 'session.x',
     })
     expect(blind.reason).toContain('The client tree cannot be read now, so it may be there.')
+    const alone = await sighted(world({ clients: [] })).failure('show', { name: 'canvas.x' })
+    expect(alone.reason).toContain(
+      'No client is connected now, so the points of the client are not listed: it may be one of them. Publishing a member for a client point needs no connected client.',
+    )
   })
 })
 

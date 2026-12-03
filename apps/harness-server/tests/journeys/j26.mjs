@@ -11,13 +11,6 @@ import { journey, sleep } from './lib.mjs'
 import { signInAs } from './people.mjs'
 
 const short = value => JSON.stringify(value ?? null).slice(0, 500)
-const json = text => {
-  try {
-    return JSON.parse(text)
-  } catch {
-    return undefined
-  }
-}
 const runs = (d, name) => (d.history(name).match(/^#\d+ run\.terminal:/gmu) ?? []).length
 const once = card =>
   (card?.question?.options ?? []).find(o => o.role === 'approve' && o.offered && !o.lasting)?.id
@@ -37,7 +30,6 @@ await journey(
     }
     const drbs = (operation, body) =>
       d.call('drbs/v2', operation, body, { revision: 4 }).then(answer => answer.json)
-    const omne = args => json(d.omne(args).stdout)
 
     await d.up()
     spawn(

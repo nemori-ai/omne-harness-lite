@@ -100,7 +100,7 @@ export type CanvasArguments = {
 export type ArgumentsOf<K extends CanvasCommandName> = Extract<CanvasArguments, { command: K }>
 
 export const canvasSummaries: Readonly<Record<CanvasCommandName, string>> = {
-  help: 'Read command usage, and how to make a canvas app.',
+  help: 'Read command usage, and how to make a canvas app: a note or any small thing of your own drawn on the canvas, in three steps.',
   look: 'Read the sheet, every item and pile on it, who last moved each, and the revision.',
   away: 'List the items taken off the canvas, newest first. Pass next as before for the page after.',
   kinds: 'List the kinds that can go on the canvas, each with how its ref is written.',

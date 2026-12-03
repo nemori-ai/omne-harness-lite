@@ -222,7 +222,7 @@ DRB 是一个通知来源，范围是一份 DRB，带准入与关闭（[通知�
 
 `drb-tools` 给 agent 一个多命令工具 `DRB`，编码 `wrapped`，菜单与签名从参数契约派生，`help` 给用法。命令按常用的次序：`show`、`do`、`find`、`create`、`use`、`leave`、`adjust`、`subscribe`、`unsubscribe`、`handoff`、`history`、`impact`、`release`、`delete`、`derive`、`help`。`show` 不给 DRB 时看这个会话用着的那份；`do` 的 `operation` 写 `<成员>.<操作>`，套娃时 `<成员>/<成员>.<操作>`；`create` 可带 `use` 让这个会话接着用它。
 
-命令另有 `note`，排在 `handoff` 之后：留一句反馈，可带 `member`（成员路径）。`subscribe` 与 `unsubscribe` 可带 `member`：不带是整份，带了只订那一样。`show` 的每样成员写出可用（依据不可用时带最后已知与时刻）、能不能订与此刻的观察；接手的记录写出去向。视图另带 `follows`：DRB 自己记着的每一条订（谁：人或哪个会话；整份或哪一样成员；强弱），按收件人再按成员排；工具的 `show` 在有人订着时带这一栏，没人订时不带。
+命令另有 `note`，排在 `handoff` 之后：留一句反馈，可带 `member`（成员路径）。`subscribe` 与 `unsubscribe` 可带 `member`：不带是整份，带了只订那一样。`subscribe` 可带 `level`（`weak` 或 `strong`）：不带是 `weak`，变化留在收件箱里；`strong` 让每条变化当即到会话；再订一次换成新给的强度。`show` 的每样成员写出可用（依据不可用时带最后已知与时刻）、能不能订与此刻的观察；接手的记录写出去向。视图另带 `follows`：DRB 自己记着的每一条订（谁：人或哪个会话；整份或哪一样成员；强弱），按收件人再按成员排；工具的 `show` 在有人订着时带这一栏，没人订时不带。
 
 两道关口：`drb.release`「释放 DRB」与 `drb.delete`「删除 DRB」，上界都是问人（[关口的上界](../tool/SPEC.md#关口的上界)），缺省问人。其余命令没有关口：`do` 不在关口上多问一次，嵌套调用的准入按目标工具自己的关口判。释放与删除的放行详情由 `describeRelease` 从参数现算：受影响的会话、订阅者、没收场的操作、什么留着；卡上的依据就是参数里的 `basis`。拒绝是值，带 `code`、原因与下一步；参数错照多命令工具的回执。
 
