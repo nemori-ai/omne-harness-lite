@@ -527,7 +527,7 @@
               "owner": "harness-server-release",
               "name": "coding",
               "revision": "1",
-              "digest": "sha256:4c50dbe857a9c31a017170157fbc99df146e641913c8181738a5b8ca36bfa725"
+              "digest": "sha256:2f65149e6d455d3a7e6c229849af476945f94d68b54c7cdd2d606ff54e08e36c"
             },
             "execution": {
               "owner": "harness-server-release",
@@ -670,7 +670,7 @@
                     "category": "tool",
                     "name": "Models"
                   },
-                  "resident": false
+                  "resident": true
                 },
                 {
                   "capability": {

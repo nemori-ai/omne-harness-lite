@@ -390,7 +390,7 @@ live 调用是一次模型调用，模型类型是 `live`。它是一条开着�
 
 ### `Models` 工具
 
-`model-tools` 带一个给 agent 用的普通工具 `Models`。它不是元工具，会话按需装上。它是 Model 的一个消费者，拥有者 `@omne-harness/model-tools`。
+`model-tools` 带一个给 agent 用的普通工具 `Models`。它不是元工具；发行的编码定义把它设成常驻，所以 `generate` 是会话自己的调用，停下与归档都到得了它。它是 Model 的一个消费者，拥有者 `@omne-harness/model-tools`。
 
 | 命令 | 做什么 | 关口 | 前后台 |
 | --- | --- | --- | --- |

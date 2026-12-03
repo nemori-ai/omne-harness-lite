@@ -44,11 +44,12 @@ export const modelsCommandNames = [
   'providers',
   'search',
   'inspect',
+  'generate',
   'chat',
   'decide',
 ] as const
 /** The commands that make a Model call: each waits for it. */
-export const CALL_COMMANDS = ['chat', 'decide'] as const
+export const CALL_COMMANDS = ['generate', 'chat', 'decide'] as const
 export type CallCommand = (typeof CALL_COMMANDS)[number]
 export type ModelsCommandName = (typeof modelsCommandNames)[number]
 
@@ -111,6 +112,14 @@ const shapes = {
     output: modalities.optional(),
   }),
   inspect: z.strictObject({ model, kind: z.enum(SEARCHABLE_KINDS).optional() }),
+  generate: z.strictObject({
+    model,
+    parameters: z
+      .record(z.string().min(1).max(64), z.union([text, z.number(), z.boolean()]))
+      .describe(
+        'Each parameter by its name, as inspect of the model declares them; prompt is one.',
+      ),
+  }),
   chat: z.strictObject({
     model,
     prompt: text,
@@ -134,6 +143,8 @@ export const modelsSummaries: Readonly<Record<ModelsCommandName, string>> = {
     'The models of a kind you can use now, what each takes and gives, and why one cannot be used.',
   inspect:
     'The facts of one model: what it takes and gives, its limits and parameters, its usage unit.',
+  generate:
+    'Make an image with a generation model; it runs in the background, and the person sees the images.',
   chat: 'Ask another model one question, without tools; it sees the media you name.',
   decide: 'Put typed questions about one material to a decision model and take its answers.',
 }

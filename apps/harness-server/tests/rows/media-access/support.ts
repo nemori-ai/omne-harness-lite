@@ -1,8 +1,11 @@
 import { createHash } from 'node:crypto'
+import { dirname, join } from 'node:path'
 import { crc32, deflateSync } from 'node:zlib'
+import { expect } from 'vitest'
 import { mediaProtocol } from '@omne-harness/media-protocol'
 import { createClient, type ClientOf } from '@omne-harness/sdk/core'
-import { savedTenant } from '../../r9/support.ts'
+import { runOmne, savedTenant } from '../../r9/support.ts'
+import type { ReleaseTree } from '../../support/release-tree.ts'
 import {
   originOf,
   protocolTransport,
@@ -22,6 +25,7 @@ export const MEDIA_ROWS = [
   'media-intake',
   'media-model-source',
   'media-tool-store',
+  'media-model-store',
   'media-converters',
   'media-engine-transcribe',
   'media-engine-pdf',
@@ -35,6 +39,25 @@ export function mediaClientOf(port: number, home: string) {
     protocolTransport(originOf(port), savedCredentials(home)),
   )
   return { client, tenant: tenantOf(savedTenant(home)) }
+}
+
+/** Another person, registered and logged in on the same tree: a tenant of their own. */
+export async function stranger(tree: ReleaseTree) {
+  const base = dirname(tree.home)
+  const home = join(base, 'frank')
+  for (const command of ['register', 'login'])
+    expect(
+      (
+        await runOmne({
+          args: [command, '--login-identifier', 'frank'],
+          home,
+          server: `http://127.0.0.1:${String(tree.port)}`,
+          cwd: base,
+          credential: 'frank-pw-media-release-3c9e',
+        })
+      ).status,
+    ).toBe(0)
+  return mediaClientOf(tree.port, home)
 }
 
 export const digestOf = (bytes: Uint8Array): string =>

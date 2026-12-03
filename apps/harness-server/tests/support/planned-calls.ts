@@ -11,6 +11,8 @@ export type PlannedCall = Readonly<{
   tool: string
   command: string
   params: Record<string, unknown>
+  /** What the call is for; a command that may run in the background needs one. */
+  intent?: string
 }>
 type Message = Readonly<{ role: string; content: unknown; tool_calls?: readonly unknown[] }>
 
@@ -45,8 +47,12 @@ export const extensionPoints = (command: string, params: Record<string, unknown>
   params,
 })
 
-const argumentsOf = ({ tool, command, params }: PlannedCall) =>
-  tool === 'Files' ? { command, intent: 'test call', params } : { command, params }
+const argumentsOf = ({ tool, command, params, intent }: PlannedCall) =>
+  tool === 'Files'
+    ? { command, intent: 'test call', params }
+    : intent === undefined
+      ? { command, params }
+      : { command, intent, params }
 
 /** The model makes the calls of the step it is at: one step for each of its earlier turns with calls. */
 export const plannedModel: GatewayScript = toolCallsByRequest(body => {

@@ -36,16 +36,33 @@ function author() {
 }
 
 describe('the Models declaration', () => {
-  it('is one wrapped declaration with help, the query commands and the two calls', () => {
+  it('is one wrapped declaration with help, the query commands and the three calls', () => {
     const { definition } = author()
     expect(judgeToolDefinition(definition)).toHaveProperty('ok')
     if (definition.kind !== 'commands') throw new Error('commands')
     expect(definition.encoding).toBe('wrapped')
-    const names = ['help', 'providers', 'search', 'inspect', 'chat', 'decide']
+    const names = ['help', 'providers', 'search', 'inspect', 'generate', 'chat', 'decide']
     expect(definition.commands.map(item => item.name)).toEqual(names)
     expect(modelsCommandNames).toEqual(names)
-    expect(definition.backgroundAllowed).toBe(false)
-    expect(definition.commands.filter(item => item.background !== undefined)).toEqual([])
+    expect(definition.backgroundAllowed).toBe(true)
+    expect(
+      definition.commands.flatMap(item =>
+        item.background === undefined ? [] : [[item.name, item.background]],
+      ),
+    ).toEqual([['generate', { unless: [], start: 'launch' }]])
+  })
+
+  it('renders the result of generate: blocks for the person, the receipt value for a program', () => {
+    const { definition, created } = author()
+    if (definition.kind !== 'commands') throw new Error('commands')
+    const generate = definition.commands.find(item => item.name === 'generate')
+    expect(generate?.returns).toMatchObject({
+      kind: 'structured',
+      value: { kind: 'tool-result', contract: { name: 'generate-result-json' } },
+      program: { kind: 'json', schema: { id: '@omne-harness/model-tools/program/generate' } },
+    })
+    // Its images are shown to the person only: what the model perceives stays text.
+    expect(created.facts.declarations.outputModalities).toEqual(['text'])
   })
 
   it('reads through the read gate, which allows by default, and calls through the call gate, which asks', () => {
@@ -67,6 +84,7 @@ describe('the Models declaration', () => {
       providers: 'read',
       search: 'read',
       inspect: 'read',
+      generate: 'call',
       chat: 'call',
       decide: 'call',
     })

@@ -704,6 +704,9 @@ export interface ToolMediaSink {
         mediaType: string;
         bytes: Uint8Array;
     }>): Promise<Outcome<ToolMediaProduct, ToolPrimitiveFailure>>;
+    hold(input: Readonly<{
+        ref: ContentReference;
+    }>): Promise<Outcome<ToolMediaProduct, ToolPrimitiveFailure>>;
 }
 declare const toolWaitContract: unique symbol;
 export type ToolWaitProtocolDefinition<A, K extends 'ask' | 'resource'> = Readonly<{
@@ -3120,7 +3123,7 @@ export declare function judgeToolArguments(input: unknown, limits: JsonLimits): 
 
 ```ts
 import type { CallAccount } from '@omne-harness/call-account';
-import type { ContentBlock } from '@omne-harness/content-block';
+import type { ContentBlock, ContentReference } from '@omne-harness/content-block';
 import type { JsonValue } from '@omne-harness/json-text';
 import type { TenantId } from '@omne-harness/legal-identity';
 import type { Outcome } from '@omne-harness/operation-result';
@@ -3139,6 +3142,10 @@ export interface ToolMediaStore<P> {
         holder: ConsumerRef;
         mediaType: string;
         bytes: Uint8Array;
+    }>): Promise<Outcome<ToolMediaProduct, ToolPrimitiveFailure>>;
+    hold(input: Access<P> & Readonly<{
+        holder: ConsumerRef;
+        ref: ContentReference;
     }>): Promise<Outcome<ToolMediaProduct, ToolPrimitiveFailure>>;
 }
 export interface ToolDecisionBridge<P> {
