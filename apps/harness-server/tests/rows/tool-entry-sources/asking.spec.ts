@@ -44,10 +44,12 @@ function store(fails: Partial<Record<'get' | 'put', 'unavailable' | 'unknown' | 
     data: {
       async get(tenantRef: string, plugin: string, key: string) {
         calls.push(`get ${plugin} ${key}`)
+        const name = JSON.stringify([tenantRef, plugin, key])
+        // What is read is what was there when the read began: the answer comes a moment later.
+        const found = kept.has(name)
         await new Promise(resolve => setImmediate(resolve))
         if (fails.get !== undefined) return failing(fails.get)
-        const name = JSON.stringify([tenantRef, plugin, key])
-        return kept.has(name)
+        return found
           ? { ok: { found: true as const, value: kept.get(name) as never } }
           : { ok: { found: false as const } }
       },

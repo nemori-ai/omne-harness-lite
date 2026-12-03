@@ -461,6 +461,19 @@ describe('the stored values of a held capability are brought onto its current de
     expect(w.settled()).toEqual(['probe:beta@asset-beta'])
   })
 
+  it('one whose holding went while its withdrawal is not known is not settled, though its lease still stands', async () => {
+    const w = world()
+    await w.opened()
+    w.hold([held('alpha')])
+    w.answers.adopt.push('unavailable')
+    await w.changed()
+    w.hold([held('beta')])
+    w.answers.withdraw.push('unknown')
+    await w.changed()
+    expect(w.activeLeases()).toBe(2)
+    expect(w.settled()).toEqual(['probe:beta@asset-beta'])
+  })
+
   it('a settling that throws is a warning: the adoption stands and the others are settled', async () => {
     const w = world()
     w.settlingThrows()
