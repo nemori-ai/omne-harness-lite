@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { refusedText } from './words.ts'
 
 /** Why a read gave no answer the page can draw: none of them is an empty result. */
 export type Unreadable =
@@ -80,4 +81,9 @@ export function useReading<T>(
   }, [key, round, quiet])
   const reload = useCallback(() => setRound(value => value + 1), [])
   return [state.key === key ? state.reading : READING, reload]
+}
+
+export function failedText<T>(reading: Reading<T>): string {
+  if (reading.kind === 'unreadable') return UNREADABLE_TEXT[reading.reason]
+  return reading.kind === 'refused' ? refusedText(reading.outcome, reading.body) : ''
 }

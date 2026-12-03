@@ -388,6 +388,36 @@ it('DRBs are listed beside workspaces: the heading writes the title, and a DRB i
   expect((await fake.next('select-resource')).body).toMatchObject({ resource: at(BLOG) })
 })
 
+it('a session at a DRB opens that DRB where the assembly says its page is; at a workspace, or without such a place, there is nothing to open', async () => {
+  const fake = createFakeClient()
+  const place = (drb: string) => ({ page: 'drbs', subject: drb })
+  const { root, shell } = await mountModule(fake.client, TENANT, { drbPlace: place })
+  const gone: unknown[] = []
+  shell.navigate = (page: string, subject?: string) => void gone.push([page, subject])
+  await act(async () => {
+    holderOf(root).attach(list)
+    providerOf(root, TAKEN.drbChoices).attach(drbs(async () => '写论文'))
+  })
+  await opened(fake, { resource: DRB, state: 'drb', directory: '/srv/drb/repo', roots: ROOTS })
+  gone.length = 0
+  fireEvent.click(screen.getByRole('button', { name: '打开这份 DRB' }))
+  expect(gone).toEqual([['drbs', DRB.drb]])
+  cleanup()
+  const plain = createFakeClient()
+  const other = await mountModule(plain.client, TENANT, { drbPlace: place })
+  await act(async () => void holderOf(other.root).attach(list))
+  await opened(plain, { resource: at(BLOG), state: 'attached', directory: '/srv/blog' })
+  expect(screen.queryByRole('button', { name: '打开这份 DRB' })).toBeNull()
+  cleanup()
+  const bare = createFakeClient()
+  const none = await mountModule(bare.client, TENANT)
+  await act(async () => {
+    providerOf(none.root, TAKEN.drbChoices).attach(drbs(async () => '写论文'))
+  })
+  await opened(bare, { resource: DRB, state: 'drb', directory: '/srv/drb/repo', roots: ROOTS })
+  expect(screen.queryByRole('button', { name: '打开这份 DRB' })).toBeNull()
+})
+
 it('the title of the DRB cannot be read: the heading writes its identity', async () => {
   const fake = createFakeClient()
   const { root } = await mountModule(fake.client, TENANT)

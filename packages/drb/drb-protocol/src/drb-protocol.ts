@@ -222,6 +222,16 @@ const waking = object({
   by: { rule: actor },
   members: { rule: array(check) },
 })
+const follow = object({
+  recipient: {
+    rule: oneOf(
+      object({ kind: is('person') }),
+      object({ kind: is('session'), consumer: { rule: text } }),
+    ),
+  },
+  member: { rule: nullable(array(text)) },
+  level: { rule: literal('weak', 'strong') },
+})
 const view = object({
   drb: { rule: drb },
   standing: { rule: literal('awake', 'sleeping', 'released') },
@@ -235,6 +245,7 @@ const view = object({
     rule: portRead(array(object({ ref: { rule: text }, idleSince: { rule: nullable(instant) } }))),
   },
   subscribers: { rule: portRead(array(text)) },
+  follows: { rule: array(follow), optional: true, since: 4 },
   recorded: { rule: count, optional: true, since: 3 },
   recent: { rule: array(entry) },
   handoffs: { rule: array(entry), optional: true, since: 2 },
@@ -462,6 +473,18 @@ export const drbProtocol = defineProtocol({
           member: { rule: text, optional: true, since: 3 },
         }),
       ),
+      outcomes: { succeeded: followed, ...refusals },
+    },
+    follow: {
+      ...commit,
+      since: 4,
+      body: ruleCodec(object({ ...ofDrb, member: { rule: text, optional: true } })),
+      outcomes: { succeeded: followed, ...refusals },
+    },
+    unfollow: {
+      ...commit,
+      since: 4,
+      body: ruleCodec(object({ ...ofDrb, member: { rule: text, optional: true } })),
       outcomes: { succeeded: followed, ...refusals },
     },
     handoff: {

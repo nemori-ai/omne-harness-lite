@@ -26,6 +26,8 @@ export type Feed = Readonly<{
   feed: Readonly<{ source: string; entries: readonly SubscriptionEntry[] }> | null
 }>
 
+export type Follow = Pick<Intent, 'recipient' | 'member' | 'level'>
+
 export type Target =
   | Readonly<{ kind: 'drb'; drb: DrbId }>
   | Readonly<{ kind: 'member'; source: string; entry: SubscriptionEntry }>

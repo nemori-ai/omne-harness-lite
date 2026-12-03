@@ -18,6 +18,8 @@ export type NotePanelProps = Readonly<{
   client: Client
   tenant: TenantId
   view: DrbViewBody
+  /** The member the remark opens on; null or left out is the whole DRB. */
+  member?: string | null
   newId: () => string
   onDone: () => void
   onCancel: () => void
@@ -36,7 +38,7 @@ type Told = Readonly<{ text: string; unknown: boolean }>
 export function NotePanel(props: NotePanelProps): JSX.Element {
   const { client, tenant, view } = props
   const [request] = useState(props.newId)
-  const [member, setMember] = useState(WHOLE)
+  const [member, setMember] = useState(props.member ?? WHOLE)
   const [words, setWords] = useState('')
   const [pending, setPending] = useState(false)
   const [told, setTold] = useState<Told | null>(null)

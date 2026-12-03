@@ -7,7 +7,7 @@ import { sessionProtocol } from '@omne-harness/session-protocol'
 import type { ShellLogin } from '@omne-harness/shell-contract'
 import { serveProtocol } from '@omne-harness/shell-contract/testing'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
-import { assembly } from '../src/page/assembly.tsx'
+import { assembly, STANDING_TARGETS } from '../src/page/assembly.tsx'
 import { DesktopShell, shellPlugin } from '../src/page/shell/service.ts'
 import { createShellState } from '../src/page/shell/state.ts'
 import { domainProtocols } from '../src/shared/protocols.ts'
@@ -21,6 +21,7 @@ beforeAll(() => {
     releasePointerCapture: () => undefined,
     setPointerCapture: () => undefined,
     scrollIntoView: () => undefined,
+    animate: () => ({ cancel: () => undefined, finished: Promise.resolve() }),
   })
 })
 afterEach(cleanup)
@@ -57,24 +58,26 @@ const sessionClient = () =>
     },
   )
 
-const drbClient = () => ({
-  list: async () => ({
-    outcome: 'succeeded',
-    body: { drbs: [{ id: 'drb_1', definition: { title: '写论文' }, life: { state: 'open' } }] },
-  }),
-  show: never,
+const shown: unknown[] = []
+const LISTED = [{ id: 'drb_1', definition: { title: '写论文' }, life: { state: 'open' } }]
+const drbClient = (drbs: readonly object[]) => ({
+  list: async () => ({ outcome: 'succeeded', body: { drbs } }),
+  show: (body: { drb: string }) => {
+    shown.push(body.drb)
+    return never()
+  },
 })
 
 const ONLY = new Set(['session-ui', 'drb-ui'])
 const modules = (): readonly Plugin.Object[] =>
   assembly.modules.filter(module => ONLY.has(module.name ?? ''))
 
-async function mounted(withDrb: boolean) {
+async function mounted(withDrb: boolean, drbs: readonly object[] = LISTED) {
   const root = new Context()
   await root.plugin(DynamisService)
   await root.plugin(shellPlugin(createShellState(login)))
   await serveProtocol(root, sessionProtocol, sessionClient())
-  if (withDrb) await serveProtocol(root, drbProtocol, drbClient())
+  if (withDrb) await serveProtocol(root, drbProtocol, drbClient(drbs))
   for (const module of modules()) await root.plugin(module)
   const shell = root.get('shell') as unknown as DesktopShell
   const sidebar = shell.items('sidebar').find(item => item.id === 'session-list')!
@@ -104,6 +107,17 @@ describe('the desktop assembly and DRB', () => {
     fireEvent.pointerDown(picker, { button: 0, ctrlKey: false })
     const options = await screen.findAllByRole('menuitemradio')
     expect(options.map(option => option.textContent)).toEqual(['不选工作区', '写论文'])
+  })
+
+  it('a notice that points at a DRB goes to the DRB page, and the page opened on a DRB reads that one', async () => {
+    const shell = await mounted(true, [])
+    const target = STANDING_TARGETS.drb('drb_9')
+    const page = shell.items('pages').find(each => each.id === target.page)!
+    expect(page.title).toBe('DRB')
+    shown.length = 0
+    render(<>{page.render({ scope: TENANT, subject: target.subject })}</>)
+    await settle()
+    expect(shown).toEqual(['drb_9'])
   })
 
   it('without drbs/v2: the session interface lists no DRB, and the DRB page says what it lacks', async () => {
