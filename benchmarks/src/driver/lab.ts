@@ -59,6 +59,7 @@ export type StepLine = Readonly<{
   requestDigest: string
   step: number | null
   gatewayMs?: number
+  settledMs?: number
   storage: Readings
   receivedMs: number
 }>
@@ -165,6 +166,7 @@ export async function startLab(
     files?: Readonly<Record<string, number>>
     compactionTrigger?: string
     profileTo?: string
+    settleSteps?: boolean
   }>,
 ): Promise<Lab> {
   const home = join(input.directory, 'server')
@@ -208,6 +210,7 @@ export async function startLab(
       '--stop-on-stdin-close',
       '--model-script',
       scriptFile,
+      ...(input.settleSteps === true ? ['--settle-steps'] : []),
       ...(input.compactionTrigger === undefined
         ? []
         : ['--compaction-trigger', input.compactionTrigger]),

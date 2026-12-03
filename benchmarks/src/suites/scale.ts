@@ -47,6 +47,7 @@ export type Quantity = Readonly<{
   unit: string
   allowance: number
   of: (span: Span) => number
+  floor?: true
 }>
 
 export const COMMITS: Quantity = {
@@ -55,6 +56,7 @@ export const COMMITS: Quantity = {
   unit: 'commits',
   allowance: 0,
   of: span => span.commits,
+  floor: true,
 }
 export const COMMIT_BYTES: Quantity = {
   what: 'commit bytes',
@@ -69,6 +71,7 @@ export const READS: Quantity = {
   unit: 'reads',
   allowance: READ_ALLOWANCE,
   of: span => span.reads,
+  floor: true,
 }
 export const OWN_BYTES: Quantity = {
   what: 'commit bytes beyond the request',
@@ -145,6 +148,7 @@ const readsBeyond = (
   unit: 'reads',
   allowance,
   of: span => span.reads - readsBy(span, handlers),
+  floor: true,
 })
 
 export const OWN_READS = readsBeyond(
@@ -163,11 +167,18 @@ export const clocked = (quantity: Quantity): Quantity => ({
   allowance: READ_ALLOWANCE,
 })
 
-const valueOf = <T extends Span>(rung: Rung<T>, of: (span: T) => number): number =>
-  rung.steps.length === 0 ? Number.NaN : median(rung.steps.map(of))
+const valueOf = <T extends Span>(rung: Rung<T>, of: (span: T) => number, floor = false): number =>
+  rung.steps.length === 0
+    ? Number.NaN
+    : floor
+      ? Math.min(...rung.steps.map(of))
+      : median(rung.steps.map(of))
 
-const points = <T extends Span>(rungs: readonly Rung<T>[], of: (span: T) => number) =>
-  rungs.map(rung => ({ scale: rung.scale, value: valueOf(rung, of) }))
+const points = <T extends Span>(
+  rungs: readonly Rung<T>[],
+  of: (span: T) => number,
+  floor = false,
+) => rungs.map(rung => ({ scale: rung.scale, value: valueOf(rung, of, floor) }))
 
 const shown = (value: number): string =>
   Number.isInteger(value) ? String(value) : value.toFixed(3)
@@ -176,9 +187,10 @@ function detailOf<T extends Span>(
   verdict: ScaleVerdict,
   rungs: readonly Rung<T>[],
   of: (span: T) => number,
+  floor = false,
 ): string {
   if (verdict.state === 'blocked') return verdict.reason
-  const values = rungs.map(rung => shown(valueOf(rung, of))).join(', ')
+  const values = rungs.map(rung => shown(valueOf(rung, of, floor))).join(', ')
   const ratios = verdict.ratios.map(ratio => ratio.toFixed(4)).join(', ')
   return `values ${values}; ratios ${ratios}; allowance ${String(verdict.allowance)}; ${verdict.perDoubling.toFixed(1)} more for each doubling`
 }
@@ -221,13 +233,14 @@ export function gatesOf<T extends Span>(
   const controls: Control[] = []
   for (const quantity of axis.gated ?? GATED) {
     const name = nameOf(quantity, axis)
-    const verdict = judgeScale(points(rungs, quantity.of), quantity.allowance)
+    const floor = quantity.floor === true
+    const verdict = judgeScale(points(rungs, quantity.of, floor), quantity.allowance)
     const known = axis.known[name]
     gates.push({
       name,
       from: axis.from,
       state: verdict.state,
-      detail: detailOf(verdict, rungs, quantity.of),
+      detail: detailOf(verdict, rungs, quantity.of, floor),
       ...(known === undefined ? {} : { known }),
     })
     const grows = judgeScale(points(rungs, failing.of), quantity.allowance)
@@ -372,7 +385,7 @@ export function readingsOf<T extends Span>(spans: readonly T[], axis: Axis<T>): 
         name: `${nameOf(quantity, axis)} ${at(rung)}`,
         kind: quantity.kind,
         unit: quantity.unit,
-        value: valueOf(rung, quantity.of),
+        value: valueOf(rung, quantity.of, quantity.floor === true),
       })
   for (const rung of rungs)
     readings.push({
@@ -383,12 +396,12 @@ export function readingsOf<T extends Span>(spans: readonly T[], axis: Axis<T>): 
     })
   const top = rungs.at(-1)
   if (top === undefined) return readings
-  const shares = (pick: (span: T) => Readonly<Record<string, number>> | undefined) =>
+  const shares = (pick: (span: T) => Readonly<Record<string, number>> | undefined, floor = false) =>
     [...new Set(top.steps.flatMap(span => Object.keys(pick(span) ?? {})))]
       .sort()
-      .map(name => ({ name, value: valueOf(top, span => pick(span)?.[name] ?? 0) }))
+      .map(name => ({ name, value: valueOf(top, span => pick(span)?.[name] ?? 0, floor) }))
       .filter(share => share.value > 0)
-  for (const share of shares(span => span.byParticipant))
+  for (const share of shares(span => span.byParticipant, true))
     readings.push({
       name: `commits of ${spanOf(axis)} by ${share.name} ${at(top)}`,
       kind: counted,

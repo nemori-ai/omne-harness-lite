@@ -87,21 +87,37 @@ export type Profiled = Readonly<{ startedMs: number; marks: readonly number[] }>
 
 const TENANT = /^tenant\/[^/]+\/[^/]+$/u
 // What a step writes is in the tenant's own domains. The system domains write on their own clocks
-// (the heartbeat of the schedule), and so does the media index of a tenant, about once a minute:
-// whether one of those falls in a span follows the clock, not the step.
-const CLOCK_WRITERS = ['media.index']
+// (the heartbeat of the schedule), and so do the media index of a tenant, about once a minute, and
+// the schedule's management record and guard in a tenant: whether one of those falls in a span
+// follows the clock, not the step. A group is the participants of one commit: the readings count a
+// commit once under each participant in it, so a group takes off one commit and the bytes of each.
+const CLOCK_WRITERS: readonly (readonly string[])[] = [
+  ['media.index'],
+  ['schedule.management.persistence', 'harness-server.schedule.guards'],
+]
 
-function ownCommits(
-  readings: Readings,
-  of: (item: Readonly<{ committed: number; bytes?: number }>) => number,
-): number {
+function clockedIn(readings: Readings): Readonly<{ commits: number; bytes: number }> {
+  const tenant = readings.participants.filter(item => TENANT.test(item.domain))
+  let commits = 0
+  let bytes = 0
+  for (const domain of new Set(tenant.map(item => item.domain)))
+    for (const group of CLOCK_WRITERS) {
+      const members = tenant.filter(
+        item => item.domain === domain && group.includes(item.participant),
+      )
+      commits += Math.max(0, ...members.map(item => item.committed))
+      bytes += members.reduce((sum, item) => sum + (item.bytes ?? 0), 0)
+    }
+  return { commits, bytes }
+}
+
+function ownCommits(readings: Readings): Readonly<{ commits: number; bytes: number }> {
   const own = readings.commits.filter(item => TENANT.test(item.domain))
-  const clocked = readings.participants.filter(
-    item => TENANT.test(item.domain) && CLOCK_WRITERS.includes(item.participant),
-  )
-  return (
-    own.reduce((sum, item) => sum + of(item), 0) - clocked.reduce((sum, item) => sum + of(item), 0)
-  )
+  const clocked = clockedIn(readings)
+  return {
+    commits: own.reduce((sum, item) => sum + item.committed, 0) - clocked.commits,
+    bytes: own.reduce((sum, item) => sum + (item.bytes ?? 0), 0) - clocked.bytes,
+  }
 }
 
 function domainNames(readings: Readings): ReadonlyMap<string, string> {
@@ -126,6 +142,7 @@ type Flat = Readonly<{
 
 function flat(readings: Readings, names: ReadonlyMap<string, string>): Flat {
   const named = (domain: string): string => names.get(domain) ?? domain
+  const own = ownCommits(readings)
   const handlers: Record<string, number> = {}
   for (const item of readings.reads) handlers[`${named(item.domain)}/${item.handler}`] = item.read
   const participants: Record<string, number> = {}
@@ -158,8 +175,8 @@ function flat(readings: Readings, names: ReadonlyMap<string, string>): Flat {
       : null,
     statements,
     reads: readings.reads.reduce((sum, item) => sum + item.read, 0),
-    commits: ownCommits(readings, item => item.committed),
-    bytes: ownCommits(readings, item => item.bytes ?? 0),
+    commits: own.commits,
+    bytes: own.bytes,
     syncs: (readings.syncs ?? []).reduce((sum, item) => sum + item.synced, 0),
     handlers,
     participants,
@@ -219,6 +236,8 @@ type Open = Readonly<{ line: StepLine; place: Place; others: number; before: num
 export type Places = readonly (Place | null)[]
 export type Placing = Places | ((line: number) => Places)
 
+const arrivedMs = (line: StepLine): number => line.receivedMs - (line.settledMs ?? 0)
+
 const gatewayMsOf = (from: StepLine, to: StepLine): Readonly<{ gatewayMs?: number }> =>
   from.gatewayMs === undefined || to.gatewayMs === undefined
     ? {}
@@ -255,7 +274,7 @@ export function stepsOf(lines: readonly StepLine[], placing: Placing, othersBefo
         homeBytes: line.homeBytes,
         otherRequests: open.others,
         othersBefore: open.before,
-        wallMs: line.receivedMs - open.line.receivedMs,
+        wallMs: arrivedMs(line) - arrivedMs(open.line),
         ...gatewayMsOf(open.line, line),
         syncs: b.syncs - a.syncs,
         byHandler: gained(a.handlers, b.handlers),
@@ -339,6 +358,7 @@ export type Setup = Readonly<{
   resume?: Readonly<{ session: string; firstRound: number; othersBefore: number }>
   history?: boolean
   observe?: boolean
+  settle?: boolean
 }>
 
 export type Watching = Readonly<{
@@ -476,6 +496,7 @@ export async function runRounds(
         ? {}
         : { compactionTrigger: setup.compactionTrigger }),
       ...(setup.profileTo === undefined ? {} : { profileTo: setup.profileTo }),
+      settleSteps: setup.settle === true,
     })
     tables = whole === undefined ? [] : [{ from: 0, places: whole.places }]
     return started

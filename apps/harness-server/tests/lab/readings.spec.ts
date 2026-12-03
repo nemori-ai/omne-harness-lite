@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { StorageReadings } from '@omne-harness/sql-contract'
 import {
   entryKindsLine,
+  quieted,
   stepLine,
   storageLine,
   withStatementReadings,
@@ -22,6 +23,42 @@ const COUNTED: StorageReadings = {
 const up: ReadingsSource = { read: () => COUNTED }
 const down: ReadingsSource = { read: null }
 
+describe('waiting for the server to stand still before a step is read', () => {
+  const clocked = (moves: (at: number) => number) => {
+    let at = 0
+    const waits: number[] = []
+    const source: ReadingsSource = {
+      read: () => ({
+        ...COUNTED,
+        reads: [{ domain: 'tenant', handler: 'h', read: moves(at), unavailable: 0, cancelled: 0 }],
+      }),
+    }
+    const wait = (ms: number) => {
+      waits.push(ms)
+      at += ms
+      return Promise.resolve()
+    }
+    return { source, wait, now: () => at, waits }
+  }
+
+  it('waits nothing when the storage is not up', async () => {
+    const { wait, now, waits } = clocked(() => 0)
+    expect(await quieted(down, wait, now)).toBe(0)
+    expect(waits).toEqual([])
+  })
+
+  it('reads every 20 ms and stops once the reads and commits stood still for 100 ms', async () => {
+    const { source, wait, now, waits } = clocked(at => Math.min(at, 60))
+    expect(await quieted(source, wait, now)).toBe(160)
+    expect(new Set(waits)).toEqual(new Set([20]))
+  })
+
+  it('gives up after 2 s on a server that never stands still, and says how long it waited', async () => {
+    const { source, wait, now } = clocked(at => at)
+    expect(await quieted(source, wait, now)).toBe(2000)
+  })
+})
+
 describe('the line a model request leaves in the lab', () => {
   it('numbers the requests from one, and says the bytes and the digest of what was sent', () => {
     const rawBody = '{"model":"m","messages":[{"role":"user","content":"你好"}]}'
@@ -34,11 +71,13 @@ describe('the line a model request leaves in the lab', () => {
       requestDigest: `sha256:${createHash('sha256').update(rawBody).digest('hex')}`,
       step: null,
       gatewayMs: 0,
+      settledMs: 0,
       storage: COUNTED,
     })
     expect(stepLine({ index: 4, rawBody, path: '/p' }, up).request).toBe(5)
     expect(stepLine({ index: 0, rawBody, path: '/p' }, up, 3).step).toBe(3)
     expect(stepLine({ index: 1, rawBody, path: '/p', answeredMs: 12.5 }, up).gatewayMs).toBe(12.5)
+    expect(stepLine({ index: 1, rawBody, path: '/p' }, up, 2, 140).settledMs).toBe(140)
   })
 
   it('says how many of the bytes spell the place the lab runs in, so a count can leave them out', () => {
@@ -47,7 +86,7 @@ describe('the line a model request leaves in the lab', () => {
     const short = '/data/lab/perf-aaaaaa'
     const long = '/data/checkout-with-a-longer-name/lab/perf-bbbbbb'
     const lines = [short, long].map(home =>
-      stepLine({ index: 0, rawBody: at(home), path: '/p' }, up, null, home),
+      stepLine({ index: 0, rawBody: at(home), path: '/p' }, up, null, 0, home),
     )
     expect(lines[0]!.homeBytes).toBe(2 * Buffer.byteLength(short))
     expect(lines[1]!.homeBytes).toBe(2 * Buffer.byteLength(long))

@@ -35,6 +35,7 @@ import {
   LAB_READINGS_ROW,
   labReadingsRow,
   labVisibility,
+  quieted,
   stepLine,
   storageLine,
   type ReadingsSource,
@@ -45,9 +46,11 @@ import {
 const USAGE =
   'usage: harness-server-lab setup [setup options]\n' +
   '       harness-server-lab serve [serve options] [--skip <duration>] [--speed <factor>] [--model-script <file>]\n' +
-  '           [--examiner-model <model>] [--compaction-trigger <percent>]\n' +
+  '           [--settle-steps] [--examiner-model <model>] [--compaction-trigger <percent>]\n' +
   '--model-script: the model is a script read from the file at each request, not a provider;\n' +
   '    the requests its `provider` rules fit go to the provider as they came.\n' +
+  '--settle-steps: before a scripted answer, wait for the storage to read and commit nothing for 100 ms\n' +
+  '    (at most 2 s), so what a step set going in the background is counted in that step.\n' +
   '--examiner-model: every examination of a goal runs under this model, whatever the tenant set.\n' +
   '--compaction-trigger: a compaction is due at this share of the window of the model, 1 to 100.\n' +
   'Control lines on standard input: read | skip <duration> | set <UTC instant> | speed <factor> | readings | entry-kinds'
@@ -57,6 +60,7 @@ const LAB_OPTIONS = {
   skip: { type: 'string' },
   speed: { type: 'string' },
   'model-script': { type: 'string' },
+  'settle-steps': { type: 'boolean' },
   'examiner-model': { type: 'string' },
   'compaction-trigger': { type: 'string' },
 } as const
@@ -95,7 +99,11 @@ function scriptReader(file: string): () => ModelScript {
 }
 
 /** A gateway that answers every model request by the script in `file`; what the script leaves to the provider is passed on. */
-async function scriptedModel(file: string, counted: ReadingsSource): Promise<ModelGateway> {
+async function scriptedModel(
+  file: string,
+  counted: ReadingsSource,
+  settle: boolean,
+): Promise<ModelGateway> {
   const read = scriptReader(file)
   try {
     read()
@@ -103,9 +111,10 @@ async function scriptedModel(file: string, counted: ReadingsSource): Promise<Mod
     throw new UsageError(`--model-script ${file}: ${(error as Error).message}`)
   }
   const gateway = await startModelGateway(
-    request => {
+    async request => {
       const { step, answer } = answeredBy(read(), request)
-      recordWriter(stepLine(request, counted, step))
+      const settledMs = settle ? await quieted(counted) : 0
+      recordWriter(stepLine(request, counted, step, settledMs))
       return answer
     },
     request => providerUrlOf(read(), request),
@@ -118,9 +127,13 @@ type LabModel = Readonly<{ route(inputs: ServeInputs): ServeInputs; close(): Pro
 const PROVIDERS: LabModel = { route: inputs => inputs, close: async () => {} }
 
 /** Where the model requests of this run go: to the providers, or to the script the option names. */
-async function labModel(script: string | undefined, counted: ReadingsSource): Promise<LabModel> {
+async function labModel(
+  script: string | undefined,
+  counted: ReadingsSource,
+  settle: boolean,
+): Promise<LabModel> {
   if (script === undefined) return PROVIDERS
-  const gateway = await scriptedModel(script, counted)
+  const gateway = await scriptedModel(script, counted, settle)
   return {
     route(inputs) {
       const layer = inputs.operator as Parameters<typeof withModelRoute>[0] | undefined
@@ -180,11 +193,12 @@ async function serve(argv: readonly string[]): Promise<number> {
   recordWriter({ kind: 'lab-time', ok: true, command: 'start', ...readingOf(clock), fired: 0 })
   const {
     'model-script': script,
+    'settle-steps': settle,
     'examiner-model': examiner,
     'compaction-trigger': trigger,
     ...given
   } = values
-  const model = await labModel(script, counted)
+  const model = await labModel(script, counted, settle === true)
   try {
     const inputs = withTrigger(
       model.route(await serveInputs({ ...given, 'state-root': dir })),

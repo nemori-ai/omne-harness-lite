@@ -109,6 +109,13 @@ describe('the gates of an axis', () => {
     ).toBe('pass')
   })
 
+  it('read the reads of a rung at its least span: reads the clock adds to a few steps of every rung pass, a read more in every step fails', () => {
+    const timed = round(at => ({ reads: at % 4 === 1 ? 900 : at > 8 ? 960 : 910 }))
+    expect(stateOf(timed, 'reads of a step')?.outcome).toBe('pass')
+    const grown = round(at => ({ reads: at > 8 ? 920 + (at % 3 === 0 ? 40 : 0) : 900 }))
+    expect(stateOf(grown, 'reads of a step')?.outcome).toBe('fail')
+  })
+
   it('are blocked when the request does not grow: the sample that must fail got through', () => {
     const flat = round(() => ({ requestBytes: 60_000 }))
     for (const item of judged(gatesOf(flat, AXIS)))
@@ -398,6 +405,20 @@ describe('the request bytes of a rung', () => {
   })
 })
 
+describe('the counts of a rung that the clock adds to', () => {
+  const batched = round(at => ({
+    commits: at > 8 && at % 2 === 0 ? 79 : 74,
+    byParticipant: { 'tenant-1/tool': at > 8 && at % 2 === 0 ? 35 : 30, 'tenant-1/session': 10 },
+  }))
+  const value = (name: string) => readingsOf(batched, AXIS).find(item => item.name === name)?.value
+
+  it('read the commits of a step, in all and by participant, at the least span of the rung: a tool output saved in more parts in half the steps moves neither', () => {
+    expect(value('commits of a step at step 16')).toBe(74)
+    expect(value('commits of a step by tenant-1/tool at step 16')).toBe(30)
+    expect(value('commits of a step by tenant-1/session at step 16')).toBe(10)
+  })
+})
+
 describe('what a trajectory comes to', () => {
   const trajectory: Trajectory = {
     steps: round(),
@@ -609,8 +630,8 @@ describe('the steps of a trajectory', () => {
     ])
   })
 
-  it('count only what the tenant domains committed, less what the media index wrote on its own clock: a heartbeat of the schedule or a minute of the index is not the step', () => {
-    const clocked = (base: StepLine, beats: number, indexed: number): StepLine => ({
+  it('count only what the tenant domains committed, less what the media index and the schedule wrote on their own clocks: a heartbeat of the schedule, its record and guard in the tenant (one commit, two participants) or a minute of the index is not the step', () => {
+    const clocked = (base: StepLine, beats: number, indexed: number, guarded = 0): StepLine => ({
       ...base,
       storage: {
         ...base.storage,
@@ -624,8 +645,8 @@ describe('the steps of a trajectory', () => {
           },
           {
             ...base.storage.commits[0]!,
-            committed: base.storage.commits[0]!.committed + indexed,
-            bytes: base.storage.commits[0]!.bytes + indexed * 50,
+            committed: base.storage.commits[0]!.committed + indexed + guarded,
+            bytes: base.storage.commits[0]!.bytes + indexed * 50 + guarded * 30,
           },
         ].filter((item, index) => index !== 0),
         participants: [
@@ -636,16 +657,28 @@ describe('the steps of a trajectory', () => {
             committed: indexed,
             bytes: indexed * 50,
           },
+          {
+            domain: 'tenant/org_a/acc_b',
+            participant: 'schedule.management.persistence',
+            committed: guarded,
+            bytes: guarded * 20,
+          },
+          {
+            domain: 'tenant/org_a/acc_b',
+            participant: 'harness-server.schedule.guards',
+            committed: guarded,
+            bytes: guarded * 10,
+          },
         ],
       },
     })
     const quiet = stepsOf(lines, places).map(one => [one.commits, one.commitBytes])
     const noisy = [
       clocked(lines[0]!, 0, 0),
-      clocked(lines[1]!, 2, 0),
-      clocked(lines[2]!, 2, 1),
-      clocked(lines[3]!, 4, 1),
-      clocked(lines[4]!, 4, 1),
+      clocked(lines[1]!, 2, 0, 1),
+      clocked(lines[2]!, 2, 1, 1),
+      clocked(lines[3]!, 4, 1, 3),
+      clocked(lines[4]!, 4, 1, 3),
     ]
     expect(stepsOf(noisy, places).map(one => [one.commits, one.commitBytes])).toEqual(quiet)
   })
@@ -654,6 +687,15 @@ describe('the steps of a trajectory', () => {
     expect(stepsOf(lines, places).map(one => one.wallMs)).toEqual([30, 50, 90])
     const between = [lines[0]!, line(9, 12, 2, null), ...lines.slice(1)]
     expect(stepsOf(between, places)[0]?.wallMs).toBe(30)
+  })
+
+  it('take the wait for the storage to stand still off the moment a line came, so the wait lands in no step', () => {
+    const settled = lines.map((one, index) => ({
+      ...one,
+      receivedMs: one.receivedMs + 7 * index,
+      settledMs: 7 * index,
+    }))
+    expect(stepsOf(settled, places).map(one => one.wallMs)).toEqual([30, 50, 90])
   })
 
   it('count a request the trajectory does not hold into the step it fell in, and open no step for it', () => {
@@ -802,7 +844,7 @@ describe('the suites', () => {
     }
   })
 
-  it('judge the open background calls by what really running calls cost: the reads that rise stand as known, the commits are read by the clock and hold no gate', () => {
+  it('judge the open background calls by what really running calls cost: reads that rise with the open calls fail with nothing to accept them, the commits are read by the clock and hold no gate', () => {
     const measured = [296, 326, 394, 1500]
     const costs = (at: number): Partial<Step> => ({
       reads: measured[Math.ceil(Math.log2(at)) - 1] ?? 296,
@@ -825,10 +867,10 @@ describe('the suites', () => {
     const judgedOf = backgroundJudged(trajectory, { rounds: [], scales: [2, 4, 8, 16] })
     const verdicts = judged(judgedOf)
     const reads = verdicts.find(item => item.gate.name === 'reads of a step')
-    expect([reads?.gate.state, reads?.outcome, reads?.gate.known?.card]).toEqual([
+    expect([reads?.gate.state, reads?.outcome, reads?.gate.known]).toEqual([
       'fail',
-      'pass',
-      '#1823',
+      'fail',
+      undefined,
     ])
     expect(verdicts.find(item => item.gate.name === 'commits of a step')).toBeUndefined()
     expect(
@@ -840,7 +882,7 @@ describe('the suites', () => {
       { ...trajectory, steps: round() },
       { rounds: [], scales: [2, 4, 8, 16] },
     )
-    expect(judged(level).find(item => item.gate.name === 'reads of a step')?.outcome).toBe('fail')
+    expect(judged(level).find(item => item.gate.name === 'reads of a step')?.outcome).toBe('pass')
   })
 
   it('ask different questions: many steps of one round, many rounds of one step', () => {
@@ -982,13 +1024,13 @@ describe('what taking an input comes to', () => {
     others: 0,
   }
 
-  it('reads the commits with the clock: the span starts at a moment of the client, and one more commit can fall in it', () => {
+  it('reads the commits with the clock: the span starts at a moment of the client, and one more commit can fall in it, so a rung is read at its least span', () => {
     const openings = [opening(1, 30), opening(2, 30), opening(3, 30), opening(4, 31)]
     const { readings } = takenMeasured(trajectory, openings, axis)
     const named = (name: string) => readings.find(reading => reading.name === name)
     expect(named('commits of taking an input at round 4')).toMatchObject({
       kind: 'clocked',
-      value: 30.5,
+      value: 30,
     })
     expect(named('commit bytes of taking an input at round 4')).toMatchObject({ kind: 'clocked' })
     expect(named('reads of taking an input at round 4')).toMatchObject({ kind: 'clocked' })

@@ -41,7 +41,7 @@ import {
 } from './scale.ts'
 import { SERIES_ROUNDS, seriesGatesOf, seriesReadingsOf } from './series.ts'
 
-const GENERATOR = 2
+const GENERATOR = 3
 
 const ASSEMBLY = {
   server: 'harness-server-lab',
@@ -121,8 +121,11 @@ export function suiteOf(definition: Definition): Suite {
     if (shape === undefined) throw new Error(`${definition.id} has no tier ${tier}`)
     return shape
   }
-  const run = (tier: Tier, place: Parameters<Suite['measure']>[1]): Promise<Trajectory> =>
-    runRounds(place, tier.rounds, tier.setup)
+  const run = (
+    tier: Tier,
+    place: Parameters<Suite['measure']>[1],
+    settle = false,
+  ): Promise<Trajectory> => runRounds(place, tier.rounds, { ...tier.setup, settle })
   return {
     id: definition.id,
     title: definition.title,
@@ -133,7 +136,7 @@ export function suiteOf(definition: Definition): Suite {
     plan: tier => planOf(definition, tier, tierOf(tier)),
     measure: async (name, place) => {
       const tier = tierOf(name)
-      const trajectory = await run(tier, place)
+      const trajectory = await run(tier, place, true)
       const judged = definition.judge(trajectory, tier)
       return {
         ...judged,
@@ -278,7 +281,7 @@ export const MULTI_ROUND = suiteOf({
   title: 'many rounds of one step: what a step costs as the session grows older',
   limits: [SMALL_TOOL],
   tiers: {
-    short: { rounds: rounds(16), scales: [2, 4, 8, 16] },
+    short: { rounds: rounds(16), scales: [4, 8, 16] },
     full: {
       rounds: rounds(SERIES_ROUNDS),
       scales: [25, 50, 100, 200],
@@ -334,12 +337,6 @@ const launching = (count: number): RoundShape => ({
   steps: Array.from({ length: count }, () => [BACKGROUND]),
 })
 
-const DUE_TIMERS: Acceptance = {
-  card: '#1823',
-  reason:
-    'with calls that really run in the background, the reads of a step rise with the calls that are open: about 295, 326, 390 and 1350 to 1570 at 2, 4, 8 and 16, of which the due timers of the tool ledger (tool.due.read) are 1080 to 1300 at 16, and a step takes 4.3 to 5.2 s there against 0.95 s. Every run of a call instance first reads the due timers of its tenant and wakes the call of the next one (tool-host-local, foreground-timers): a candidate cause, not yet told apart by an experiment. The baseline before this card was taken without the session bus in the environment of the lab: every call handed to the background was then rejected as unavailable at once, and no process ran.',
-}
-
 export const backgroundJudged = (trajectory: Trajectory, tier: Tier): Judged =>
   measuredOf(trajectory, {
     name: 'open background calls',
@@ -348,7 +345,7 @@ export const backgroundJudged = (trajectory: Trajectory, tier: Tier): Judged =>
     placeOf: step => step.step,
     gated: [READS],
     read: [clocked(COMMITS), clocked(COMMIT_BYTES), READS],
-    known: { 'reads of a step': DUE_TIMERS, ...tier.known },
+    known: { ...tier.known },
   })
 
 export const BACKGROUND_CALLS = suiteOf({
@@ -359,7 +356,7 @@ export const BACKGROUND_CALLS = suiteOf({
     'What a command leaves in the log carries process facts that differ from run to run, so the bytes a step commits move by a fraction of a percent and are read with the clocked readings.',
   ],
   tiers: {
-    short: { rounds: [launching(16)], scales: [2, 4, 8, 16] },
+    short: { rounds: [launching(16)], scales: [4, 8, 16] },
     full: { rounds: [launching(32)], scales: [4, 8, 16, 32] },
   },
   judge: backgroundJudged,

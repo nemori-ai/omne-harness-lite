@@ -87,14 +87,46 @@ export type StepLine = Readonly<{
   requestDigest: string
   step: number | null
   gatewayMs: number
+  settledMs: number
   storage: StorageReadings | null
 }>
 
-/** The line a model request leaves as it arrives: which request, what it carried, what the gateway had spent on the ones before, what the storage had counted. */
+const QUIET_POLL_MS = 20
+const QUIET_MS = 100
+const QUIET_LIMIT_MS = 2000
+
+const moved = (readings: StorageReadings): number =>
+  readings.reads.reduce((sum, item) => sum + item.read, 0) +
+  readings.commits.reduce((sum, item) => sum + item.committed, 0)
+
+/** Waits until the storage has read and committed nothing for a while, so that what a step set going in the background is counted in that step; answers how long it waited. */
+export async function quieted(
+  source: ReadingsSource,
+  wait: (ms: number) => Promise<void> = ms => new Promise(done => setTimeout(done, ms)),
+  now: () => number = () => performance.now(),
+): Promise<number> {
+  const read = source.read
+  if (read === null) return 0
+  const from = now()
+  let last = moved(read())
+  let still = from
+  while (now() - from < QUIET_LIMIT_MS) {
+    await wait(QUIET_POLL_MS)
+    const total = moved(read())
+    if (total !== last) {
+      last = total
+      still = now()
+    } else if (now() - still >= QUIET_MS) break
+  }
+  return now() - from
+}
+
+/** The line a model request leaves as it arrives: which request, what it carried, what the gateway had spent on the ones before, how long it waited for the storage to stand still, what the storage had counted. */
 export function stepLine(
   request: Readonly<{ index: number; rawBody: string; path: string; answeredMs?: number }>,
   source: ReadingsSource,
   step: number | null = null,
+  settledMs = 0,
   home: string = homedir(),
 ): StepLine {
   return {
@@ -106,6 +138,7 @@ export function stepLine(
     requestDigest: `sha256:${createHash('sha256').update(request.rawBody).digest('hex')}`,
     step,
     gatewayMs: request.answeredMs ?? 0,
+    settledMs,
     storage: source.read?.() ?? null,
   }
 }
