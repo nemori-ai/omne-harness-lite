@@ -405,6 +405,25 @@ describe('trigger: the event of the Journal plugin wakes the consumption', () =>
     expect(warned()).toHaveLength(2)
   })
 
+  it('an execution the Agent records answer settled owes nothing: the consumption ends done, and is not tried again', async () => {
+    const s = await modelScene('trigger-settled')
+    let loads = 0
+    const f = await assembled(s, {
+      load: async () => {
+        loads += 1
+        return fail({ kind: 'terminal' } as never)
+      },
+    })
+    const warned = () => f.logged.filter(line => line.type === 'warn').map(line => line.text)
+    await receive(s, s.result, 'trigger-settled')
+    await published(f, s)
+    await settle()
+    await new Promise(resolve => setTimeout(resolve, 300))
+    expect(loads).toBe(1)
+    expect(warned()).toEqual([])
+    expect(f.commits).toHaveLength(0)
+  })
+
   it('a failure of the triggered consumption that may pass is run again by the backoff, with no new event, until the entries commit', async () => {
     const s = await modelScene('trigger-again')
     let failed = 0
@@ -669,7 +688,7 @@ describe('failures stay failures and commit nothing', () => {
     expect(f.commits).toHaveLength(0)
   })
 
-  it('a saved position the Journal does not hold answers unavailable', async () => {
+  it('a saved position the Journal does not hold is a definite answer, not one to wait out', async () => {
     const s = await modelScene('progress-ahead')
     await receive(s, s.result, 'result')
     let ahead = false
@@ -679,7 +698,7 @@ describe('failures stay failures and commit nothing', () => {
     ok(await f.consume())
     ahead = true
 
-    expect(await f.consume()).toMatchObject({ failure: { kind: 'unavailable' } })
+    expect(await f.consume()).toMatchObject({ failure: { kind: 'invalid', field: 'load' } })
     expect(f.commits).toHaveLength(1)
   })
 
@@ -749,13 +768,13 @@ describe('failures stay failures and commit nothing', () => {
     expect(ok(await f.consume())).toMatchObject({ committed: true, progress: { through: '1' } })
   })
 
-  it('an execution that Session never recorded answers unavailable', async () => {
+  it('an execution that Session does not track owes nothing: it ends with nothing consumed and loads nothing', async () => {
     const s = await modelScene('unknown-execution')
     await receive(s, s.result, 'result')
     const f = await assembled(s)
 
-    expect(await f.consume({ execution: 'not-this-session' as typeof s.execution })).toMatchObject({
-      failure: { kind: 'unavailable', owner: 'session-history' },
+    expect(await f.consume({ execution: 'not-this-session' as typeof s.execution })).toEqual({
+      ok: { progress: null, committed: false, waiting: 0 },
     })
     expect(f.reads.load).toBe(0)
   })

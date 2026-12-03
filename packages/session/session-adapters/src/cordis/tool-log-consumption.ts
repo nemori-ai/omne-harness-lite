@@ -22,7 +22,6 @@ import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type {
   DurableEvidence,
   Reply,
-  RunId,
   SessionAccess,
   SessionEntriesInterpretation,
   SessionEntriesItem,
@@ -47,6 +46,7 @@ import { canonical } from '../testing/canonical.ts'
 import type { SessionCoordinatorPrincipalFailure } from './agent-drive.ts'
 import { entriesAfter, entriesBatch, progressOf, savedProgress } from './entries-window.ts'
 import { announce, subscribePublished } from './published-queue.ts'
+import { agentFailure, NOTHING_LEFT, runOf, settledOr } from './consumption-answers.ts'
 import { DEFAULT_JOURNAL_INTERPRETATION_RETRY, transient } from './retry-policy.ts'
 import { acknowledgeReceived, type ReceivedAllPorts } from './received-all.ts'
 
@@ -121,27 +121,11 @@ function describe(cause: unknown): string {
   }
 }
 
-function agentFailure(read: string, failure: Failure): Answer<never> {
-  switch (failure.kind) {
-    case 'denied':
-      return fail({ kind: 'denied', action: failure.action })
-    case 'unavailable':
-      return unavailable(failure.diagnostic, failure.owner)
-    default:
-      return unavailable(`${read} answered ${failure.kind}`, 'agent-journal')
-  }
-}
-
 function isToolReceived(entry: AgentJournalEntry): entry is ToolEntry {
   return entry.kind === 'received' && entry.delivery.producer === 'tool'
 }
 
 const isToolItem = (item: JournalEntryItem): item is ToolItem => isToolReceived(item.entry)
-
-function runOf(work: WorkSnapshot, execution: string): RunId | null {
-  if (work.run.kind === 'active' && work.run.execution.execution === execution) return work.run.run
-  return work.executions?.find(item => item.execution.execution === execution)?.run ?? null
-}
 
 const sameText = (left: string, right: string): boolean => left === right
 
@@ -378,8 +362,7 @@ function createToolLogConsumption(
     if ('failure' in work.ok) return work.ok
     const snapshot = work.ok.ok
     const run = runOf(snapshot, target.execution)
-    if (run === null)
-      return unavailable('Session recorded no Run of this execution', 'session-history')
+    if (run === null) return succeed(NOTHING_LEFT)
     const reading = {
       principal: access.principal,
       tenant: access.tenant,
@@ -387,17 +370,17 @@ function createToolLogConsumption(
     }
     const loaded = await bounded('sessionExecutionStatus.read', () => ports.status(reading))
     if ('failure' in loaded) return loaded
-    if ('failure' in loaded.ok) return agentFailure('load', loaded.ok.failure)
+    if ('failure' in loaded.ok) return settledOr('load', loaded.ok.failure)
     const { revision } = loaded.ok.ok
     const saved = savedProgress(snapshot, run, target.execution, CHANNEL)
     const read = await bounded('agentJournalEntries.read', () =>
       entriesAfter(ports.entries, reading, saved?.position ?? null),
     )
     if ('failure' in read) return read
-    if ('failure' in read.ok) return agentFailure('load', read.ok.failure)
+    if ('failure' in read.ok) return settledOr('load', read.ok.failure)
     const again = await bounded('sessionExecutionStatus.read', () => ports.status(reading))
     if ('failure' in again) return again
-    if ('failure' in again.ok) return agentFailure('load', again.ok.failure)
+    if ('failure' in again.ok) return settledOr('load', again.ok.failure)
     const window = read.ok.ok.filter(isToolItem)
     if (again.ok.ok.revision !== revision)
       return succeed({ progress: progressOf(saved), committed: false, waiting: window.length })
@@ -592,8 +575,12 @@ export function createSessionToolLogConsumptionPlugin(input: SessionToolLogConsu
                   execution,
                 })
                 if ('ok' in answer) return 'done'
-                if (!stopped && transient(answer.failure)) return { again: answer.failure.kind }
-                logger.warn(`the consumption of ${execution} answered ${answer.failure.kind}`)
+                const said =
+                  'diagnostic' in answer.failure
+                    ? `${answer.failure.kind}: ${answer.failure.diagnostic}`
+                    : answer.failure.kind
+                if (!stopped && transient(answer.failure)) return { again: said }
+                logger.warn(`the consumption of ${execution} answered ${said}`)
                 return 'done'
               } catch (cause) {
                 logger.error(`trigger: the coordinator threw: ${describe(cause)}`)

@@ -565,12 +565,12 @@ describe('failures stay failures and commit nothing', () => {
     expect(f.commits).toHaveLength(0)
   })
 
-  it('an execution no Run of the session started is unavailable and loads nothing', async () => {
+  it('an execution no Run of the session started owes nothing: it ends with nothing consumed and loads nothing', async () => {
     const s = await toolScene('foreign-execution')
     const f = await assembled(s)
 
-    expect(await f.consume({ execution: 'not-this-session' as typeof s.execution })).toMatchObject({
-      failure: { kind: 'unavailable', owner: 'session-history' },
+    expect(await f.consume({ execution: 'not-this-session' as typeof s.execution })).toEqual({
+      ok: { progress: null, committed: false, waiting: 0 },
     })
     expect(f.reads.load).toBe(0)
   })

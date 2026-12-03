@@ -26,7 +26,6 @@ import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type {
   DurableEvidence,
   Reply,
-  RunId,
   SessionAccess,
   SessionEntriesItem,
   SessionEntriesObservation,
@@ -43,6 +42,7 @@ import { canonical } from '../testing/canonical.ts'
 import type { SessionCoordinatorPrincipalFailure } from './agent-drive.ts'
 import { entriesAfter, entriesBatch, progressOf, savedProgress } from './entries-window.ts'
 import { announce, subscribePublished } from './published-queue.ts'
+import { agentFailure, NOTHING_LEFT, runOf, settledOr } from './consumption-answers.ts'
 import { DEFAULT_JOURNAL_INTERPRETATION_RETRY, transient } from './retry-policy.ts'
 import { acknowledgeReceived, type ReceivedAllPorts } from './received-all.ts'
 
@@ -105,27 +105,11 @@ function describe(cause: unknown): string {
   }
 }
 
-function agentFailure(read: string, failure: Failure): Answer<never> {
-  switch (failure.kind) {
-    case 'denied':
-      return fail({ kind: 'denied', action: failure.action })
-    case 'unavailable':
-      return unavailable(failure.diagnostic, failure.owner)
-    default:
-      return unavailable(`${read} answered ${failure.kind}`, 'agent-journal')
-  }
-}
-
 function isModelReceived(entry: AgentJournalEntry): entry is ModelEntry {
   return entry.kind === 'received' && entry.delivery.producer === 'model'
 }
 
 const isModelItem = (item: JournalEntryItem): item is ModelItem => isModelReceived(item.entry)
-
-function runOf(work: WorkSnapshot, execution: string): RunId | null {
-  if (work.run.kind === 'active' && work.run.execution.execution === execution) return work.run.run
-  return work.executions?.find(item => item.execution.execution === execution)?.run ?? null
-}
 
 const sameText = (left: string, right: string): boolean => left === right
 
@@ -265,21 +249,20 @@ function createModelLogConsumption<P>(
     const work = await ports.readWork(access)
     if ('failure' in work) return work
     const run = runOf(work.ok, target.execution)
-    if (run === null)
-      return unavailable('Session recorded no Run of this execution', 'session-history')
+    if (run === null) return succeed(NOTHING_LEFT)
     const reading = {
       principal: access.principal,
       tenant: access.tenant,
       execution: target.execution,
     }
     const loaded = await ports.status(reading)
-    if ('failure' in loaded) return agentFailure('load', loaded.failure)
+    if ('failure' in loaded) return settledOr('load', loaded.failure)
     const { revision } = loaded.ok
     const saved = savedProgress(work.ok, run, target.execution, CHANNEL)
     const read = await entriesAfter(ports.entries, reading, saved?.position ?? null)
-    if ('failure' in read) return agentFailure('load', read.failure)
+    if ('failure' in read) return settledOr('load', read.failure)
     const again = await ports.status(reading)
-    if ('failure' in again) return agentFailure('load', again.failure)
+    if ('failure' in again) return settledOr('load', again.failure)
     const window = read.ok.filter(isModelItem)
     if (again.ok.revision !== revision)
       return succeed({ progress: progressOf(saved), committed: false, waiting: window.length })
