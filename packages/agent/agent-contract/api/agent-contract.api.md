@@ -227,6 +227,7 @@
 - `LoopField` · `loop-graph.d.ts`
 - `LoopFieldRule` · `loop-catalog.d.ts`
 - `LoopFinishTarget` · `loop-record.d.ts`
+- `LoopFit` · `loop-fit.d.ts`
 - `LoopGraph` · `loop-graph.d.ts`
 - `LoopGraphProblem` · `loop-graph.d.ts`
 - `LoopGraphProblemCode` · `loop-graph.d.ts`
@@ -234,11 +235,15 @@
 - `LoopIssueTarget` · `loop-record.d.ts`
 - `LoopJournalCommit` · `loop-journal.d.ts`
 - `LoopJournalOpen` · `loop-journal.d.ts`
+- `LoopLack` · `loop-fit.d.ts`
 - `LoopMapNode` · `loop-graph.d.ts`
+- `LoopNames` · `loop-fit.d.ts`
+- `LoopNeeds` · `loop-fit.d.ts`
 - `LoopNested` · `loop-record.d.ts`
 - `LoopNode` · `loop-graph.d.ts`
 - `LoopNodeCatalog` · `loop-catalog.d.ts`
 - `LoopNodeEntry` · `loop-catalog.d.ts`
+- `LoopNodeUse` · `loop-catalog.d.ts`
 - `LoopNodeVariant` · `loop-catalog.d.ts`
 - `LoopObligation` · `loop-record.d.ts`
 - `LoopOutcome` · `loop-outcome.d.ts`
@@ -263,6 +268,7 @@
 - `LoopRoute` · `loop-graph.d.ts`
 - `LoopSelection` · `loop-ports.d.ts`
 - `LoopSlot` · `loop-act.d.ts`
+- `LoopStanding` · `loop-fit.d.ts`
 - `LoopVerdict` · `loop-act.d.ts`
 - `LoopWay` · `loop-graph.d.ts`
 - `Material` · `passages.d.ts`
@@ -283,7 +289,7 @@
 - `NestedActionAdmission` · `passages.d.ts`
 - `NestedActionTarget` · `passages.d.ts`
 - `NestedActionVerdict` · `passages.d.ts`
-- `OFFICIAL_LOOP_NAME` · `loop-definition.d.ts`
+- `OFFICIAL_LOOP_NAME` · `loop-name.d.ts`
 - `OriginalInputAcceptance` · `journal.d.ts`
 - `OutputRefusalReason` · `judgment.d.ts`
 - `POINT_OUTPUTS` · `judge-output.d.ts`
@@ -419,8 +425,10 @@
 - `loopDefinitionCategoryDisplay` · `loop-definition.d.ts`
 - `loopDefinitionLayout` · `loop-package.d.ts`
 - `loopExitRoutes` · `loop-graph.d.ts`
+- `loopFit` · `loop-fit.d.ts`
 - `loopGraphData` · `loop-graph.d.ts`
 - `loopHumanWaits` · `loop-record.d.ts`
+- `loopNeeds` · `loop-fit.d.ts`
 - `loopNodeExits` · `loop-graph.d.ts`
 - `loopNodeVariant` 仅类型 · `loop-catalog.d.ts`
 - `loopNodeWays` 仅类型 · `loop-graph.d.ts`
@@ -832,6 +840,8 @@ export type AgentDefinition = {
     readonly attributes: readonly AttributeDeclaration[];
     readonly instructions?: readonly InstructionSection[];
     readonly permissionBounds?: readonly PermissionUpperBound[];
+    readonly defaultLoop?: string;
+    readonly allowedLoops?: readonly string[];
 };
 export type AgentDefinitionListing = Readonly<{
     name: string;
@@ -2063,6 +2073,8 @@ export type * from './loop-catalog.ts';
 export { LOOP_DEFINITION_CATALOG } from './loop-catalog.ts';
 export { LOOP_GRAPH_LIMITS, parseLoopGraph } from './loop-check.ts';
 export { unattendedLoopGraph, type LoopAttendance } from './loop-unattended.ts';
+export type * from './loop-fit.ts';
+export { loopFit, loopNeeds } from './loop-fit.ts';
 export { AGENT_TYPES, ATTRIBUTE_ITEMS, INSTRUCTION_LIMITS, SUMMARY_LIMITS, definitionListing, } from './definition.ts';
 export { ACTION_ADMISSION_DECLARATION, ACTION_ADMISSION_IMPLEMENTATION, POWERS, } from './extensions.ts';
 export { judgeAgentDefinition } from './judge-definition.ts';
@@ -2401,6 +2413,7 @@ export type LoopAct = Readonly<{
 ## 声明文件 `loop-catalog.d.ts`
 
 ```ts
+import type { ModelKind } from '@omne-harness/model-contract';
 import { z } from 'zod';
 import type { LoopData } from './loop-record.ts';
 export type LoopFieldRule = Readonly<{
@@ -2419,9 +2432,20 @@ export type LoopNodeVariant = Readonly<{
 export type LoopPersonVariant = LoopNodeVariant & Readonly<{
     unattended: string;
 }>;
+export type LoopNodeUse = Readonly<{
+    of: 'tool';
+    name: string;
+}> | Readonly<{
+    of: 'tool' | 'definition' | 'workflow';
+    field: string;
+}> | Readonly<{
+    of: 'model';
+    kind: ModelKind;
+}>;
 export type LoopNodeEntry = Readonly<{
     fields: Readonly<Record<string, LoopFieldRule>>;
     outcomes: readonly string[];
+    uses: readonly LoopNodeUse[];
 }> & (Readonly<{
     where: 'top';
     variants: readonly (LoopNodeVariant | LoopPersonVariant)[];
@@ -2440,6 +2464,8 @@ export declare const LOOP_DEFINITION_CATALOG: {
         readonly outcomes: readonly [
             "taken"
         ];
+        readonly uses: readonly [
+        ];
         readonly variants: readonly [
             {
                 readonly field: 'wait';
@@ -2455,6 +2481,12 @@ export declare const LOOP_DEFINITION_CATALOG: {
     readonly model: {
         readonly where: 'top';
         readonly fields: {};
+        readonly uses: readonly [
+            {
+                readonly of: 'model';
+                readonly kind: 'llm';
+            }
+        ];
         readonly outcomes: readonly [
             "reply",
             "interrupted",
@@ -2476,6 +2508,8 @@ export declare const LOOP_DEFINITION_CATALOG: {
         readonly outcomes: readonly [
             "done"
         ];
+        readonly uses: readonly [
+        ];
         readonly variants: readonly [
         ];
     };
@@ -2484,6 +2518,8 @@ export declare const LOOP_DEFINITION_CATALOG: {
         readonly fields: {};
         readonly outcomes: readonly [
             "done"
+        ];
+        readonly uses: readonly [
         ];
         readonly variants: readonly [
         ];
@@ -2497,6 +2533,8 @@ export declare const LOOP_DEFINITION_CATALOG: {
         };
         readonly outcomes: readonly [
             "passed"
+        ];
+        readonly uses: readonly [
         ];
         readonly variants: readonly [
             {
@@ -2520,6 +2558,12 @@ export declare const LOOP_DEFINITION_CATALOG: {
             "failed",
             "blocked"
         ];
+        readonly uses: readonly [
+            {
+                readonly of: 'tool';
+                readonly field: 'name';
+            }
+        ];
         readonly variants: readonly [
         ];
     };
@@ -2530,6 +2574,8 @@ export declare const LOOP_DEFINITION_CATALOG: {
         };
         readonly outcomes: readonly [
             "vetoed"
+        ];
+        readonly uses: readonly [
         ];
         readonly variants: readonly [
         ];
@@ -2542,6 +2588,8 @@ export declare const LOOP_DEFINITION_CATALOG: {
             readonly vetoable: LoopFieldRule;
         };
         readonly outcomes: readonly [
+        ];
+        readonly uses: readonly [
         ];
         readonly variants: readonly [
             {
@@ -2573,6 +2621,7 @@ export declare function parseLoopGraph(raw: unknown, catalog: LoopNodeCatalog): 
 import { type CategoryDisplay, type JudgeContext } from '@omne-harness/assets';
 import { type Outcome } from '@omne-harness/operation-result';
 import type { LoopPointPosition } from './extensions.ts';
+import { OFFICIAL_LOOP_NAME } from './loop-name.ts';
 import type { LoopData } from './loop-record.ts';
 export declare const LOOP_FILE = "LOOP.md";
 export declare const LOOP_GRAPH_FILE = "loop.json";
@@ -2603,14 +2652,13 @@ export type LoopDefinitionProblem = Readonly<{
     reason: string;
 }>;
 export declare const LOOP_POINT_POSITION: RegExp;
-export declare const OFFICIAL_LOOP_NAME = "default";
+export { OFFICIAL_LOOP_NAME };
 type Decoded<Value> = Outcome<Value, LoopDefinitionProblem>;
 export declare const loopPointPosition: (loop: string, point: string) => LoopPointPosition;
 export declare const isLoopPointPosition: (value: unknown) => value is LoopPointPosition;
 export declare function pointObjectProblem(point: LoopPointDeclaration, object: unknown): Promise<string | null>;
 export declare function decodeLoopDefinition(body: unknown, context?: JudgeContext): Decoded<LoopDefinition>;
 export declare const loopDefinitionCategoryDisplay: CategoryDisplay;
-export {};
 ```
 
 ## 声明文件 `loop-expression.d.ts`
@@ -2620,6 +2668,55 @@ import { type Outcome } from '@omne-harness/operation-result';
 import type { LoopData } from './loop-record.ts';
 export declare function checkLoopExpression(source: string, readable: readonly string[]): string | null;
 export declare function evaluateLoopExpression(source: string, data: Readonly<Record<string, LoopData>>): Outcome<LoopData, string>;
+```
+
+## 声明文件 `loop-fit.d.ts`
+
+```ts
+import type { ModelKind } from '@omne-harness/model-contract';
+import type { LoopNodeCatalog } from './loop-catalog.ts';
+import type { LoopGraph } from './loop-graph.ts';
+export type LoopNeeds = Readonly<{
+    tools: readonly string[];
+    definitions: readonly string[];
+    modelKinds: readonly ModelKind[];
+    workflows: readonly string[];
+}>;
+export type LoopNames = Readonly<{
+    kind: 'any';
+}> | Readonly<{
+    kind: 'listed';
+    names: readonly string[];
+}>;
+export type LoopStanding = Readonly<{
+    default: string | null;
+    scope: LoopNames;
+    tools: readonly string[];
+    definitions: readonly string[];
+    modelKinds: readonly ModelKind[];
+    workflows: LoopNames;
+}>;
+export type LoopLack = Readonly<{
+    what: 'scope';
+    loop: string;
+}> | Readonly<{
+    what: 'tool' | 'definition' | 'workflow';
+    name: string;
+}> | Readonly<{
+    what: 'model-kind';
+    kind: ModelKind;
+}>;
+export type LoopFit = Readonly<{
+    fits: true;
+}> | Readonly<{
+    fits: false;
+    lacks: readonly [
+        LoopLack,
+        ...LoopLack[]
+    ];
+}>;
+export declare function loopNeeds(graph: LoopGraph, catalog: LoopNodeCatalog): LoopNeeds;
+export declare function loopFit(loop: string, needs: LoopNeeds, standing: LoopStanding): LoopFit;
 ```
 
 ## 声明文件 `loop-graph.d.ts`
@@ -2777,6 +2874,15 @@ export interface AgentLoopJournal<P> {
         execution: AgentExecutionId;
     }>): Reply<LoopRecordRead>;
 }
+```
+
+## 声明文件 `loop-name.d.ts`
+
+```ts
+export declare const LOOP_NAME_TEXT = "[A-Za-z][A-Za-z0-9_-]{0,63}";
+export declare const LOOP_NAME: RegExp;
+export declare const OFFICIAL_LOOP_NAME = "default";
+export declare function definitionLoopsProblem(defaultLoop: unknown, allowedLoops: unknown): string | undefined;
 ```
 
 ## 声明文件 `loop-outcome.d.ts`

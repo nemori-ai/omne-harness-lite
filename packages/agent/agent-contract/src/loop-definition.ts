@@ -7,6 +7,7 @@ import { summaryProblem } from './judge-definition.ts'
 import { LOOP_DEFINITION_CATALOG } from './loop-catalog.ts'
 import { parseLoopGraph } from './loop-check.ts'
 import type { LoopGraph, LoopRegion } from './loop-graph.ts'
+import { LOOP_NAME, LOOP_NAME_TEXT, OFFICIAL_LOOP_NAME } from './loop-name.ts'
 import type { LoopData } from './loop-record.ts'
 
 export const LOOP_FILE = 'LOOP.md'
@@ -44,15 +45,12 @@ export type LoopDefinitionProblem = Readonly<{ code: LoopDefinitionRefusal; reas
 
 const BODY_KEYS = ['name', 'summary', 'description', 'graph', 'points', 'manifest']
 const POINT_KEYS = ['name', 'side', 'shape', 'allows', 'rewritable']
-const LOOP_NAME_TEXT = '[A-Za-z][A-Za-z0-9_-]{0,63}'
 const POINT_NAME_TEXT = '[a-z][a-z0-9_]{0,63}'
-const LOOP_NAME = new RegExp(`^${LOOP_NAME_TEXT}$`, 'u')
 const POINT_NAME = new RegExp(`^${POINT_NAME_TEXT}$`, 'u')
 /** <loop>.<point>, by the rules of both names. */
 export const LOOP_POINT_POSITION = new RegExp(`^${LOOP_NAME_TEXT}\\.${POINT_NAME_TEXT}$`, 'u')
 const MAX_POINTS = 32
-/** The name of the official loop: a session selects it like any other, and no tenant's loop takes it. */
-export const OFFICIAL_LOOP_NAME = 'default'
+export { OFFICIAL_LOOP_NAME }
 
 type Plain = Readonly<Record<string, unknown>>
 type Decoded<Value> = Outcome<Value, LoopDefinitionProblem>

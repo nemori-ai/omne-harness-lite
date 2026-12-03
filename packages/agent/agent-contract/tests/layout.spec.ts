@@ -59,6 +59,8 @@ references:
 attributes: [model]
 permissionBounds:
   - { capabilityId: Shell, enforcementKey: tool.invoke, allowedSet: [ask] }
+defaultLoop: careful
+allowedLoops: [careful, default]
 ---
 
 You review code.
@@ -106,6 +108,8 @@ describe('an Agent definition written as a directory with AGENT.md', () => {
         text: 'You review code.\n\nReport the problems you find, the worst first.',
       },
     ])
+    expect(body['defaultLoop']).toBe('careful')
+    expect(body['allowedLoops']).toEqual(['careful', 'default'])
     expect(agentBodyContract().references(judged.ok.body)).toEqual([
       { category: 'tool', name: 'Files' },
       { category: 'skill', name: 'review' },
@@ -160,9 +164,15 @@ describe('an Agent definition written as a directory with AGENT.md', () => {
     expect(await refusal(fields(NAMED), 'auditor')).toBe('name-mismatch')
   })
 
+  it('refuses a scope of loops that leaves out the loop a session runs, and says which', async () => {
+    expect(await refusal(fields(NAMED.concat('allowedLoops: [careful]')))).toBe(
+      'AGENT.md: allowedLoops does not list default, the loop a session runs when it selects none',
+    )
+  })
+
   it('refuses a field it does not read, and names the fields it reads', async () => {
     expect(await refusal(fields(NAMED.concat('model: fast')))).toBe(
-      'AGENT.md: the frontmatter has the field "model", which is not read; the fields are name, summary, type, references, attributes, permissionBounds',
+      'AGENT.md: the frontmatter has the field "model", which is not read; the fields are name, summary, type, references, attributes, permissionBounds, defaultLoop, allowedLoops',
     )
   })
 

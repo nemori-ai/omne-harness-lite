@@ -25,6 +25,8 @@ export type * from './loop-catalog.ts'
 export { LOOP_DEFINITION_CATALOG } from './loop-catalog.ts'
 export { LOOP_GRAPH_LIMITS, parseLoopGraph } from './loop-check.ts'
 export { unattendedLoopGraph, type LoopAttendance } from './loop-unattended.ts'
+export type * from './loop-fit.ts'
+export { loopFit, loopNeeds } from './loop-fit.ts'
 export {
   AGENT_TYPES,
   ATTRIBUTE_ITEMS,

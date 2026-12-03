@@ -14,6 +14,7 @@ import {
 import { AGENT_TYPES, INSTRUCTION_LIMITS, attributeItem, type AttributeItem } from './definition.ts'
 import { instructionsProblem, summaryProblem } from './judge-definition.ts'
 import { AGENT_FILE, agentDefinitionLayout } from './layout.ts'
+import { definitionLoopsProblem } from './loop-name.ts'
 
 const CATEGORY = 'AgentDefinition'
 
@@ -39,7 +40,7 @@ export const agentDefinitionCategoryDisplay: CategoryDisplay = Object.freeze({
 })
 
 const schemaRead = readBodyText(
-  '{"kind":"agent-definition-body","properties":{"name":"string","type":"master|non-master","summary":"string","references":"[{capability:{category,name},resident?}]","attributes":"[{item}]","instructions?":"[{id,text}]","permissionBounds?":"[{capabilityId,enforcementKey,allowedSet}]"}}',
+  '{"kind":"agent-definition-body","properties":{"name":"string","type":"master|non-master","summary":"string","references":"[{capability:{category,name},resident?}]","attributes":"[{item}]","instructions?":"[{id,text}]","permissionBounds?":"[{capabilityId,enforcementKey,allowedSet}]","defaultLoop?":"string","allowedLoops?":"[string]"}}',
   {
     maxBytes: 1000,
     maxDepth: 8,
@@ -63,6 +64,7 @@ type BodyRefusal =
   | 'duplicate-attribute'
   | 'invalid-instructions'
   | 'invalid-permission-bounds'
+  | 'invalid-loops'
   | 'unknown-field'
 
 type Refused = { readonly ok: false; readonly rejected: BodyRefusal }
@@ -128,6 +130,7 @@ function decode(body: unknown, context?: JudgeContext): Decoded {
       'invalid-input'
   )
     return reject('invalid-permission-bounds')
+  if (loopsProblem(members) !== undefined) return reject('invalid-loops')
   if (!onlyKeys(members, BODY_KEYS)) return reject('unknown-field')
   return { ok: true, references: references.ids, items: items.items }
 }
@@ -140,8 +143,20 @@ const BODY_KEYS = [
   'attributes',
   'instructions',
   'permissionBounds',
+  'defaultLoop',
+  'allowedLoops',
   'manifest',
 ]
+
+const plainOf = (value: JsonValue | undefined): unknown =>
+  value === undefined ? undefined : JSON.parse(writeJsonText(value))
+
+function loopsProblem(members: readonly Member[]): string | undefined {
+  return definitionLoopsProblem(
+    plainOf(valueAt(members, 'defaultLoop')),
+    plainOf(valueAt(members, 'allowedLoops')),
+  )
+}
 
 function checkStanding(members: readonly Member[]): Refused | undefined {
   const type = textOf(valueAt(members, 'type'))

@@ -48,6 +48,10 @@ export type AgentDefinition = {
   readonly attributes: readonly AttributeDeclaration[]
   readonly instructions?: readonly InstructionSection[]
   readonly permissionBounds?: readonly PermissionUpperBound[]
+  /** The loop a session of this definition runs when it selects none; the official loop when not written. */
+  readonly defaultLoop?: string
+  /** The loops a session of this definition may run; not written, any loop that fits. */
+  readonly allowedLoops?: readonly string[]
 }
 
 export type AgentDefinitionListing = Readonly<{ name: string; type: AgentType; summary: string }>

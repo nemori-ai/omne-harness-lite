@@ -1,3 +1,4 @@
+import type { ModelKind } from '@omne-harness/model-contract'
 import { z } from 'zod'
 import type { LoopData } from './loop-record.ts'
 
@@ -15,10 +16,17 @@ export type LoopNodeVariant = Readonly<{
 /** A variant that waits for a person: when nobody can be waited for, the node leaves by this outcome's exit. */
 export type LoopPersonVariant = LoopNodeVariant & Readonly<{ unattended: string }>
 
-/** One kind of node that issues a call: what it asks with, what it may be answered, where it may stand. */
+/** One thing a kind of node needs the Agent definition of its loop to give: fixed, or named by a field. */
+export type LoopNodeUse =
+  | Readonly<{ of: 'tool'; name: string }>
+  | Readonly<{ of: 'tool' | 'definition' | 'workflow'; field: string }>
+  | Readonly<{ of: 'model'; kind: ModelKind }>
+
+/** One kind of node that issues a call: what it asks with, what it may be answered, where it may stand, what it uses. */
 export type LoopNodeEntry = Readonly<{
   fields: Readonly<Record<string, LoopFieldRule>>
   outcomes: readonly string[]
+  uses: readonly LoopNodeUse[]
 }> &
   (
     | Readonly<{ where: 'top'; variants: readonly (LoopNodeVariant | LoopPersonVariant)[] }>
@@ -54,6 +62,7 @@ export const LOOP_DEFINITION_CATALOG = {
     where: 'top',
     fields: { wait: literal(z.literal(true)) },
     outcomes: ['taken'],
+    uses: [],
     variants: [
       { field: 'wait', equals: true, outcomes: ['taken', 'nobody'], unattended: 'nobody' },
     ],
@@ -61,6 +70,7 @@ export const LOOP_DEFINITION_CATALOG = {
   model: {
     where: 'top',
     fields: {},
+    uses: [{ of: 'model', kind: 'llm' }],
     outcomes: [
       'reply',
       'interrupted',
@@ -73,8 +83,14 @@ export const LOOP_DEFINITION_CATALOG = {
     ],
     variants: [],
   },
-  act: { where: 'top', fields: { actions: expression(true) }, outcomes: ['done'], variants: [] },
-  compact: { where: 'top', fields: {}, outcomes: ['done'], variants: [] },
+  act: {
+    where: 'top',
+    fields: { actions: expression(true) },
+    outcomes: ['done'],
+    uses: [],
+    variants: [],
+  },
+  compact: { where: 'top', fields: {}, outcomes: ['done'], uses: [], variants: [] },
   extend: {
     where: 'anywhere',
     fields: {
@@ -83,18 +99,21 @@ export const LOOP_DEFINITION_CATALOG = {
       object: expression(true),
     },
     outcomes: ['passed'],
+    uses: [],
     variants: [{ field: 'side', equals: 'before', outcomes: ['passed', 'vetoed'] }],
   },
   tool: {
     where: 'anywhere',
     fields: { name: expression(true), arguments: expression(false) },
     outcomes: ['result', 'failed', 'blocked'],
+    uses: [{ of: 'tool', field: 'name' }],
     variants: [],
   },
   finish: {
     where: 'top',
     fields: { reply: expression(false) },
     outcomes: ['vetoed'],
+    uses: [],
     variants: [],
   },
   fail: {
@@ -105,6 +124,7 @@ export const LOOP_DEFINITION_CATALOG = {
       vetoable: literal(z.literal(true)),
     },
     outcomes: [],
+    uses: [],
     variants: [{ field: 'vetoable', equals: true, outcomes: ['vetoed'] }],
   },
 } as const satisfies LoopNodeCatalog

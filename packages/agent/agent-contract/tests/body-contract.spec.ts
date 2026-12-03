@@ -55,6 +55,55 @@ type Row = {
 const rows: readonly Row[] = [
   { label: 'legal full body', content: legal },
   {
+    label: 'a default loop and the loops it allows',
+    content: { ...legal, defaultLoop: 'careful', allowedLoops: ['careful', 'default'] },
+  },
+  { label: 'a default loop with no scope written', content: { ...legal, defaultLoop: 'careful' } },
+  {
+    label: 'a scope that lists the official loop, with no default written',
+    content: { ...legal, allowedLoops: ['default', 'careful'] },
+  },
+  {
+    label: 'a default loop that is not a loop name',
+    content: { ...legal, defaultLoop: 'not a name' },
+    rejected: 'invalid-loops',
+  },
+  {
+    label: 'a default loop that is not text',
+    content: { ...legal, defaultLoop: 7 },
+    rejected: 'invalid-loops',
+  },
+  {
+    label: 'allowed loops that are not a list',
+    content: { ...legal, allowedLoops: 'careful' },
+    rejected: 'invalid-loops',
+  },
+  {
+    label: 'an allowed loop that is not a loop name',
+    content: { ...legal, defaultLoop: 'careful', allowedLoops: ['careful', ''] },
+    rejected: 'invalid-loops',
+  },
+  {
+    label: 'an allowed loop written twice',
+    content: { ...legal, defaultLoop: 'careful', allowedLoops: ['careful', 'careful'] },
+    rejected: 'invalid-loops',
+  },
+  {
+    label: 'a scope that allows no loop',
+    content: { ...legal, allowedLoops: [] },
+    rejected: 'invalid-loops',
+  },
+  {
+    label: 'a default loop the written scope does not allow',
+    content: { ...legal, defaultLoop: 'careful', allowedLoops: ['other'] },
+    rejected: 'invalid-loops',
+  },
+  {
+    label: 'a scope that leaves out the official loop, with no default written',
+    content: { ...legal, allowedLoops: ['careful'] },
+    rejected: 'invalid-loops',
+  },
+  {
     label: 'permission upper bound',
     content: {
       ...legal,
@@ -370,6 +419,7 @@ describe('judge agrees with judgeAgentDefinition', () => {
         'duplicate-attribute',
         'duplicate-capability',
         'incomplete-reference',
+        'invalid-loops',
         'invalid-instructions',
         'invalid-permission-bounds',
         'invalid-resident',

@@ -13,6 +13,7 @@ import {
   type InstructionSection,
 } from './definition.ts'
 import { refused, type Judgment, type RefusalReason } from './judgment.ts'
+import { definitionLoopsProblem } from './loop-name.ts'
 
 const reference = z.strictObject({
   capability: z.strictObject({
@@ -40,6 +41,8 @@ const definition = z.strictObject({
   attributes: z.array(attribute),
   instructions: z.array(instruction).min(1).max(INSTRUCTION_LIMITS.maxSections).optional(),
   permissionBounds: PermissionUpperBoundsSchema.optional(),
+  defaultLoop: z.string().optional(),
+  allowedLoops: z.array(z.string()).optional(),
 })
 
 type Parsed = z.output<typeof definition>
@@ -138,7 +141,8 @@ function acceptDefinition(parsed: Parsed): Judgment<AgentDefinition> {
   }
   const problem =
     summaryProblem(parsed.summary) ??
-    (parsed.instructions === undefined ? undefined : instructionsProblem(parsed.instructions))
+    (parsed.instructions === undefined ? undefined : instructionsProblem(parsed.instructions)) ??
+    definitionLoopsProblem(parsed.defaultLoop, parsed.allowedLoops)
   if (problem !== undefined) return refused('malformed', problem)
   const bounds =
     parsed.permissionBounds === undefined
@@ -159,6 +163,10 @@ function acceptDefinition(parsed: Parsed): Judgment<AgentDefinition> {
       ),
       ...copyInstructions(parsed.instructions),
       ...(bounds === undefined ? {} : { permissionBounds: bounds.bounds }),
+      ...(parsed.defaultLoop === undefined ? {} : { defaultLoop: parsed.defaultLoop }),
+      ...(parsed.allowedLoops === undefined
+        ? {}
+        : { allowedLoops: Object.freeze([...parsed.allowedLoops]) }),
     }),
   }
 }
