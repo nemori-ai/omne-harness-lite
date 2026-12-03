@@ -144,7 +144,7 @@ async function turnOnRelease(calls: readonly Call[], exaKey: string) {
       until(() => connectable('127.0.0.1', port), 'the server to listen', 120_000),
       finished.then(result => {
         throw new Error(
-          `release stopped before listening: ${JSON.stringify({ result, stderr, records: records.slice(-12) })}`,
+          `release stopped before listening: ${JSON.stringify({ result, stderr, startup: records.filter(record => record.kind === 'startup-result'), records: records.slice(-12) })}`,
         )
       }),
     ])

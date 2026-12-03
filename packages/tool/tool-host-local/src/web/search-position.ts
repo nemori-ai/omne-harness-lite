@@ -14,8 +14,9 @@ async function claimSearchPosition(
 ): Promise<'claimed' | 'unknown' | 'unavailable'> {
   const revision = decodeToolRevision('1')
   if ('failure' in revision) throw new TypeError('invalid initial search position revision')
-  const result = await store
-    .commit({
+  let result
+  try {
+    result = await store.commit({
       domain: callHostDomain(tenant, 'web-search', call),
       expected: INITIAL_REVISION,
       revision: revision.ok,
@@ -23,7 +24,9 @@ async function claimSearchPosition(
         { kind: 'put', record: { kind: 'host', host: { key: 'initial-send', value: { target } } } },
       ],
     })
-    .catch(() => ({ kind: 'unknown' as const }))
+  } catch {
+    return 'unknown'
+  }
   return result.kind === 'committed'
     ? 'claimed'
     : result.kind === 'unavailable' || result.kind === 'rejected'
@@ -84,7 +87,9 @@ export async function executeBoundWebSearch(
     actual.limit > requested.limit ||
     !released ||
     target !== released ||
-    (await currentTarget().catch(() => undefined)) !== released
+    (await Promise.resolve()
+      .then(currentTarget)
+      .catch(() => undefined)) !== released
   )
     return fail({
       kind: 'unavailable',
@@ -96,12 +101,20 @@ export async function executeBoundWebSearch(
       kind: claimed,
       diagnostic: 'The original search position could not be acquired.',
     })
-  if (!(await synchronize().catch(() => false)))
+  if (
+    !(await Promise.resolve()
+      .then(synchronize)
+      .catch(() => false))
+  )
     return fail({
       kind: 'unknown',
       diagnostic: 'Durability of the original search position is unknown.',
     })
-  if ((await currentTarget().catch(() => undefined)) !== released)
+  if (
+    (await Promise.resolve()
+      .then(currentTarget)
+      .catch(() => undefined)) !== released
+  )
     return fail({
       kind: 'unavailable',
       diagnostic: 'The released search destination changed before sending.',

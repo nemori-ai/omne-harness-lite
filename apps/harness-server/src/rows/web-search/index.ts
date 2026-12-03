@@ -185,8 +185,12 @@ export class WebSearchConfigurationsService extends Service implements SearchCon
       const engine = ctx.get('webSearchEngines')?.resolve(configuration.engine, tenant)
       if (!engine)
         return { kind: 'unavailable', reason: 'search implementation absent or conflicted' }
-      if (!engine.codec.acceptsConfiguration(configuration.options))
-        return { kind: 'unavailable', reason: 'unsupported search options' }
+      try {
+        if (!engine.codec.acceptsConfiguration(configuration.options))
+          return { kind: 'unavailable', reason: 'unsupported search options' }
+      } catch {
+        return { kind: 'unavailable', reason: 'search implementation could not validate options' }
+      }
       const credential = configuration.credentials[0]
       return {
         kind: 'resolved',

@@ -5,7 +5,7 @@ import {
   searchTargetFingerprint,
   searxngSearchCodec,
 } from '../../src/web.ts'
-import { callAccess } from '../coordinator-values.ts'
+import { callAccess, failingNextCommit } from '../coordinator-values.ts'
 import { startWebFixture, type WebFixture } from './fixture.ts'
 
 let first: WebFixture
@@ -112,3 +112,104 @@ it.each(['commit reply lost', 'synchronization failed'] as const)(
     expect(first.seen.length).toBe(before)
   },
 )
+
+it('classifies synchronously failing custody ports without transmitting', async () => {
+  const { position, transport, requested, signal } = original('throwing-port')
+  const before = first.seen.length
+  const broken = () => {
+    throw new Error('port unavailable')
+  }
+  const search = (overrides: Partial<typeof position>) =>
+    executeBoundWebSearch({ ...position, ...overrides }, transport, requested, signal)
+  expect(await search({ currentTarget: broken })).toMatchObject({
+    failure: { kind: 'unavailable' },
+  })
+  expect(await search({ store: { ...position.store, commit: broken } })).toMatchObject({
+    failure: { kind: 'unknown' },
+  })
+  expect(await search({ synchronize: broken })).toMatchObject({ failure: { kind: 'unknown' } })
+  expect(first.seen.length).toBe(before)
+})
+
+it.each(['unavailable', 'rejected'] as const)(
+  'reports %s from the position ledger without sending',
+  async answer => {
+    const { position, transport, requested, signal } = original('unavailable-position')
+    const before = first.seen.length
+    const store = failingNextCommit(position.store, answer)
+    store.arm()
+    expect(
+      await executeBoundWebSearch({ ...position, store }, transport, requested, signal),
+    ).toMatchObject({ failure: { kind: 'unavailable' } })
+    expect(first.seen.length).toBe(before)
+  },
+)
+
+it('rejects each changed part of the release target before spending a sending position', async () => {
+  const { position, transport, requested, signal } = original('changed-position')
+  const before = [first.seen.length, second.seen.length]
+  const changed = [
+    executeBoundWebSearch(
+      { ...position, basis: 'replacement-generation' },
+      transport,
+      requested,
+      signal,
+    ),
+    executeBoundWebSearch(
+      position,
+      { ...transport, destination: new URL(second.url('/exa')) },
+      requested,
+      signal,
+    ),
+    executeBoundWebSearch(
+      position,
+      { ...transport, configuration: { language: 'de' } },
+      requested,
+      signal,
+    ),
+    executeBoundWebSearch(position, transport, { ...requested, query: 'modified query' }, signal),
+    executeBoundWebSearch(
+      position,
+      transport,
+      { ...requested, limit: requested.limit + 1 },
+      signal,
+    ),
+    executeBoundWebSearch({ ...position, released: undefined }, transport, requested, signal),
+    executeBoundWebSearch(
+      position,
+      { ...transport, configuration: { unsupported: () => undefined } },
+      requested,
+      signal,
+    ),
+  ]
+  for (const result of await Promise.all(changed))
+    expect(result).toMatchObject({ failure: { kind: 'unavailable' } })
+  expect([first.seen.length, second.seen.length]).toEqual(before)
+  first.exa.answer = { status: 200, body: JSON.stringify({ results: [] }) }
+  expect(await executeBoundWebSearch(position, transport, requested, signal)).toEqual({ ok: [] })
+})
+
+it('checks the current generation after committing the position and before physical send', async () => {
+  const { position, transport, requested, signal } = original('withdrawn-position')
+  let current: string | undefined = position.released
+  const before = first.seen.length
+  expect(
+    await executeBoundWebSearch(
+      {
+        ...position,
+        currentTarget: async () => current,
+        synchronize: async () => {
+          current = undefined
+          return true
+        },
+      },
+      transport,
+      requested,
+      signal,
+    ),
+  ).toMatchObject({ failure: { kind: 'unavailable' } })
+  expect(first.seen.length).toBe(before)
+  expect(await executeBoundWebSearch(position, transport, requested, signal)).toMatchObject({
+    failure: { kind: 'unknown' },
+  })
+})
