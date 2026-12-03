@@ -18,6 +18,7 @@ import { GOVERNANCE_PROJECTION_READ } from './storage-materials.ts'
 import { installToolGovernance, toolInstallationGrants } from './tool-installation.ts'
 import { WEB_SEARCH_CATEGORY } from '../web-search/category.ts'
 import { installSearchConfigurations } from '../web-search/installation.ts'
+import { reconcileToolSettings } from './tool-settings-rebase.ts'
 import { installReleaseProviders } from './release-provider-installation.ts'
 import type { ReleaseProvider } from '../../assets/model-providers.ts'
 import type {
@@ -92,6 +93,15 @@ export function prepareInstalledTenantGovernance(input: InstalledTenantOptions) 
     organizationId: organization.value,
     organizationTargets: options.organizationTargets,
     declare: options.declarePermission ?? (() => () => {}),
+    async settle(settings) {
+      const assets = await options.tenantAssets()
+      if (assets === undefined) throw new Error('the local assets of the tenant are unavailable')
+      const { tenantRef } = options.scope
+      await reconcileToolSettings(
+        { releaseSettings, assets, tenantRef, warn: options.warn },
+        settings,
+      )
+    },
     warn: options.warn,
   })
   const { releaseSettings, ...assembly } = prepareTenantGovernanceWithSettings({

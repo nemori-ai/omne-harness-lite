@@ -77,6 +77,9 @@ function factsWith(
         ['client-id', { kind: 'unset', revision: '0' }],
       ]),
     credential: async () => presence(),
+    placedCredential: async () => {
+      throw new Error('an endpoint the tenant holds keeps its credential under its own settings')
+    },
   }
 }
 
@@ -148,7 +151,11 @@ const bodyOf = (auth: string) => ({
   ],
 })
 const placedRef = { name: 'notes', holding: 'plugin:tidy/notes' } as unknown as EndpointRef
-function placedFacts(placed: Partial<PlacedEndpoint> = {}, auth = 'none'): EndpointFacts {
+function placedFacts(
+  placed: Partial<PlacedEndpoint> = {},
+  auth = 'none',
+  kept: Outcome<CredentialPresence, 'unknown'> = succeed({ bound: false, revision: 'unbound' }),
+): EndpointFacts {
   const endpoint = {
     name: 'notes',
     holding: 'plugin:tidy/notes',
@@ -171,7 +178,11 @@ function placedFacts(placed: Partial<PlacedEndpoint> = {}, auth = 'none'): Endpo
       }) as never,
     settings: async (_tenant, key) => (key === 'plugin:tidy/notes' ? settings : new Map()),
     credential: async () => {
-      throw new Error("a plugin's endpoint asks no kept credential")
+      throw new Error("a plugin's endpoint keeps no credential under settings of its own")
+    },
+    placedCredential: async (_tenant, holding) => {
+      if (auth !== 'static') throw new Error('only a static endpoint asks for a kept credential')
+      return holding === 'plugin:tidy/notes' ? kept : fail('unknown')
     },
   }
 }
@@ -208,7 +219,7 @@ it('a tenant that never registered assets holds no endpoint: only what its plugi
   expect(await heldEndpointRefs(away, home)).toEqual(fail('unknown'))
 })
 
-it("binds the grant of a plugin's OAuth endpoint to the plugin and the key; a static one says why it cannot connect", async () => {
+it("binds the grant of a plugin's OAuth endpoint to the plugin and the key; a static one is bound once its credential is kept under the plugin, unset before, and not known while the custody is away", async () => {
   const asker = { principal: null, tenant: home }
   const oauth = await createEndpointAdoption(placedFacts({}, 'oauth')).endpoint(asker, placedRef)
   if (!('ok' in oauth) || oauth.ok === 'not-adopted') throw new Error(JSON.stringify(oauth))
@@ -216,16 +227,18 @@ it("binds the grant of a plugin's OAuth endpoint to the plugin and the key; a st
     kind: 'value',
     value: credentialBinding('plugin:tidy/notes', 'notes', 'oauth'),
   })
-  const staticOne = await createEndpointAdoption(placedFacts({}, 'static')).endpoint(
-    asker,
-    placedRef,
-  )
-  if (!('ok' in staticOne) || staticOne.ok === 'not-adopted')
-    throw new Error(JSON.stringify(staticOne))
-  expect(staticOne.ok.settings.credential).toEqual({
-    kind: 'invalid',
-    text: "a plugin's endpoint cannot hold a static credential: its settings are the plugin's, which carry no secret",
+  const adoptedWith = async (kept?: Outcome<CredentialPresence, 'unknown'>) =>
+    createEndpointAdoption(placedFacts({}, 'static', kept)).endpoint(asker, placedRef)
+  const unbound = await adoptedWith()
+  if (!('ok' in unbound) || unbound.ok === 'not-adopted') throw new Error(JSON.stringify(unbound))
+  expect(unbound.ok.settings.credential).toEqual({ kind: 'absent' })
+  const bound = await adoptedWith(succeed({ bound: true, revision: 'live/1' }))
+  if (!('ok' in bound) || bound.ok === 'not-adopted') throw new Error(JSON.stringify(bound))
+  expect(bound.ok.settings.credential).toEqual({
+    kind: 'value',
+    value: credentialBinding('plugin:tidy/notes', 'notes'),
   })
+  expect(await adoptedWith(fail('unknown'))).toEqual(fail('unknown'))
 })
 
 it('an identity no plugin of the tenant puts now is not adopted and not eligible; a disabled one is refused as disabled', async () => {

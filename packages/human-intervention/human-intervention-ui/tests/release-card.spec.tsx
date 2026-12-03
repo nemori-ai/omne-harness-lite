@@ -89,6 +89,61 @@ describe('the release card body', () => {
     ])
   })
 
+  it('a call the tool gave no detail of shows what it was given as one row a parameter, in the words given; the text stays behind 详情', async () => {
+    const mail = {
+      to: 'zhangsan@example.com',
+      subject: '日期改了',
+      text: '张三，你好！\n活动改到 5 月 12 日。',
+    }
+    const given = (text: string, truncated = false) => {
+      const item = releaseItem()
+      const { question } = item.card
+      if (question.kind !== 'release') throw new Error('release fixture')
+      const next = { ...question, arguments: { text, truncated, digest: 'd' } }
+      return { ...item, card: { ...item.card, question: next } }
+    }
+    const rows = async (text: string, truncated = false) => {
+      cleanup()
+      const card = await shown(given(text, truncated))
+      const list = card.queryByLabelText('这次调用给的参数')
+      return list === null
+        ? null
+        : [...list.querySelectorAll('dt')].map(term => [
+            term.textContent,
+            term.nextElementSibling?.textContent,
+          ])
+    }
+    const wrapped = {
+      command: 'send_mail',
+      intent: 'tell him',
+      params: { ...mail, cc: ['a', 'b'], urgent: true },
+    }
+    expect(await rows(JSON.stringify(wrapped))).toEqual([
+      ['to', 'zhangsan@example.com'],
+      ['subject', '日期改了'],
+      ['text', '张三，你好！\n活动改到 5 月 12 日。'],
+      ['cc', '["a","b"]'],
+      ['urgent', 'true'],
+    ])
+    expect(screen.getByRole('button', { name: '详情' }).getAttribute('aria-expanded')).toBe('false')
+    expect(await rows(JSON.stringify({ command: 'send_mail', intent: 'x', ...mail }))).toEqual([
+      ['to', 'zhangsan@example.com'],
+      ['subject', '日期改了'],
+      ['text', '张三，你好！\n活动改到 5 月 12 日。'],
+    ])
+    expect(await rows('{"cmd":"ls -la"}')).toEqual([['cmd', 'ls -la']])
+    expect(await rows(JSON.stringify(wrapped), true)).toBeNull()
+    expect(await rows('{"command":"help","params":{}}')).toBeNull()
+    expect(await rows('["a"]')).toBeNull()
+    expect(await rows('not json')).toBeNull()
+    expect(await rows('null')).toBeNull()
+    // A tool with one command names its own fields: one called intent or params is a field like any other.
+    expect(await rows('{"intent":"报平安","to":"a@b.c"}')).toEqual([
+      ['intent', '报平安'],
+      ['to', 'a@b.c'],
+    ])
+  })
+
   it('keeps the arguments behind a quiet 详情, and says when they are cut short', async () => {
     const card = await shown()
     const fold = card.getByRole('button', { name: '详情' })

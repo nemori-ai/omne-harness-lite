@@ -197,8 +197,9 @@ describe('a SwitchWorkspace call', () => {
     ],
     [
       { kind: 'refused', reason: 'not-permitted' },
-      'refused reason=not-permitted\nNothing changed.',
+      'refused reason=not-permitted\nNothing changed. workspace takes the id of a workspace you may use (it starts with wsp_): an instance id or a path is not one, and directory takes a path. A directory that is to be a member of a DRB needs no switch: DRB create takes its ref.',
     ],
+    [{ kind: 'refused', reason: 'frozen' }, 'refused reason=frozen\nNothing changed.'],
     [
       { kind: 'half-done', associated: 'wsi_7', reason: 'archived' },
       'half-done associated=wsi_7 reason=archived\nThe directory is now an instance of the workspace, but the session was not switched. Call SwitchWorkspace again with the same directory to finish.',
@@ -232,8 +233,8 @@ describe('a SwitchWorkspace call', () => {
   })
 
   it('keeps a result that is exactly as large as the bound, as text', async () => {
-    const answer = answering({ kind: 'refused', reason: 'not-permitted' }).bound
-    const whole = 'refused reason=not-permitted\nNothing changed.'
+    const answer = answering({ kind: 'refused', reason: 'frozen' }).bound
+    const whole = 'refused reason=frozen\nNothing changed.'
     expect(await fixture(whole.length).run({ none: true }, answer)).toBe(whole)
     // One byte less and it is too large, and so is the sentence that would say by how much.
     expect(await fixture(whole.length - 1).run({ none: true }, answer)).toBe('too-large')

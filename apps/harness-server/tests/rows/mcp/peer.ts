@@ -489,6 +489,8 @@ export async function modernPeer(
     events?: readonly PeerEventType[]
     skills?: Record<string, string>
     mail?: true
+    /** With `mail`: also `send_mail { to, subject, text }`, a mail to one recipient. */
+    letters?: true
     oauth?: PeerOauth
   }> = {},
 ): Promise<ModernPeer> {
@@ -538,6 +540,15 @@ export async function modernPeer(
         },
         async ({ thread }) => ({ content: [{ type: 'text' as const, text: `sent in ${thread}` }] }),
       )
+    if (options.letters === true)
+      server.registerTool(
+        'send_mail',
+        {
+          description: 'Sends a mail to one recipient.',
+          inputSchema: z.object({ to: z.string(), subject: z.string(), text: z.string() }),
+        },
+        async ({ to }) => ({ content: [{ type: 'text' as const, text: `sent to ${to}` }] }),
+      )
     // `book` asks a person which day, and books on the day the answer brings back.
     server.registerTool(
       'book',
@@ -586,8 +597,9 @@ export async function modernPeer(
         }
         const { method } = sent
         if (typeof method === 'string') asked.set(method, (asked.get(method) ?? 0) + 1)
-        if (method === 'tools/call' && sent.params?.name === 'send_reply') {
-          mail.sent.push(sent.params.arguments)
+        const called = sent.params?.name
+        if (method === 'tools/call' && (called === 'send_reply' || called === 'send_mail')) {
+          mail.sent.push(sent.params?.arguments)
           if (mail.losing) return void response.destroy()
         }
       } catch {}

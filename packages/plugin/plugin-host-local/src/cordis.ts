@@ -1,6 +1,6 @@
 import type { Context, Plugin } from '@deepseek-ai/cordis'
 import { assetCategoriesKey } from '@omne-harness/assets-cordis-contract'
-import type { BodyContract } from '@omne-harness/assets'
+import type { BodyContract, CategoryView } from '@omne-harness/assets'
 import type { AssetCategoriesService } from '@omne-harness/assets-cordis-contract/cordis'
 import { pluginEffect, type PluginEffectPorts } from './category-effect.ts'
 import {
@@ -13,7 +13,7 @@ import { skinCategoryDisplay, skinSkinsPoint } from './skin-category.ts'
 
 export type PluginCategoryOptions = Readonly<{
   /** What the application adds to the contract of the category plugin: the gates a plugin's tools are asked by. */
-  gated?: (contract: BodyContract) => BodyContract
+  gated?: (contract: BodyContract, categories: CategoryView) => BodyContract
 }>
 
 /** Registers the two categories of the assets that are Plugin's: plugin, and skin, which is a plugin narrowed. With ports each also tells what a change of one of its own does. */
@@ -31,7 +31,7 @@ export function pluginCategory(
       const effect = ports === undefined ? {} : { effect: pluginEffect(ports(ctx)) }
       categories.contribute(
         {
-          contract: (options.gated ?? (contract => contract))(pluginBodyContract(view)),
+          contract: (options.gated ?? (contract => contract))(pluginBodyContract(view), view),
           display: pluginCategoryDisplay,
           ...effect,
         },

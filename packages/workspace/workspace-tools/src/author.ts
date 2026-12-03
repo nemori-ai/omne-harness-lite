@@ -53,6 +53,9 @@ const returns = {
 export const SWITCH_DESCRIPTION =
   'Change the workspace this session works in. Give exactly one target: directory, workspace, or none. The change takes effect from your next step: every call of this step still runs in the directory it was given, so make the calls that need the new directory in your next step. A result is one line, <kind> then fields, then what it means: done, refused (nothing changed), half-done (a directory was made an instance but the session was not switched: call again with the same directory), unavailable (try again later).'
 
+const NOT_PERMITTED =
+  ' workspace takes the id of a workspace you may use (it starts with wsp_): an instance id or a path is not one, and directory takes a path. A directory that is to be a member of a DRB needs no switch: DRB create takes its ref.'
+
 const NEXT_STEP =
   'This takes effect from your next step. Calls already made in this step, and any made before it ends, still run in the directory they were given.'
 
@@ -62,7 +65,7 @@ export function answerText(answer: SwitchAnswer): string {
     case 'switched':
       return `done ${NAME} directory=${answer.directory ?? 'none'} associated=${answer.associated ? 'yes' : 'no'}\n${NEXT_STEP}`
     case 'refused':
-      return `refused reason=${answer.reason}\nNothing changed.`
+      return `refused reason=${answer.reason}\nNothing changed.${answer.reason === 'not-permitted' ? NOT_PERMITTED : ''}`
     case 'half-done':
       return `half-done associated=${answer.associated} reason=${answer.reason}\nThe directory is now an instance of the workspace, but the session was not switched. Call ${NAME} again with the same directory to finish.`
     case 'unavailable':

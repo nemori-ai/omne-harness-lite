@@ -235,13 +235,32 @@ const namedOf = (member: string | undefined) => (member === undefined ? {} : { m
 const followOf = (consumer: string, drb: DrbId, member: string | undefined) =>
   ({ recipient: { kind: 'session', consumer }, drb, member: member ?? null }) as const
 
+async function changesBroughtBy(ready: Ready, drb: DrbId, member: string | undefined) {
+  if (member === undefined) return {}
+  const view = await ready.services.manage.show(ready.asker, drb).catch(() => undefined)
+  const found =
+    view?.kind === 'done'
+      ? view.value.members?.find(each => [each.member.id, each.member.role.name].includes(member))
+      : undefined
+  return found === undefined ? {} : { brings: found.changes }
+}
+
 const subscribe: Handler<'subscribe'> = async (ready, params) => {
   const drb = await acting(ready, 'subscribe', params.drb)
   if (isAnswer(drb)) return drb
+  const level = params.level === undefined ? {} : { level: params.level }
+  let brought = {}
   return writing(
     'subscribe',
-    () => ready.services.use.subscribe(ready.asker, followOf(ready.session, drb, params.member)),
-    value => ({ subscribed: drb, ...namedOf(params.member), ...value }),
+    async () => {
+      const done = await ready.services.use.subscribe(ready.asker, {
+        ...followOf(ready.session, drb, params.member),
+        ...level,
+      })
+      if (done.kind === 'done') brought = await changesBroughtBy(ready, drb, params.member)
+      return done
+    },
+    value => ({ subscribed: drb, ...namedOf(params.member), ...level, ...brought, ...value }),
   )
 }
 

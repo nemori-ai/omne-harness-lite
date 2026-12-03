@@ -190,6 +190,13 @@ async function said(tree: ReleaseTree, words: string) {
   return { session, results }
 }
 
+/** A concluded Job whose results were all handed on: it reads the same from then on. */
+function settledJob(found: Record<string, unknown>): boolean {
+  const handed = (rows: unknown) =>
+    Array.isArray(rows) && rows.every(row => (row as { state?: unknown }).state !== 'pending')
+  return found['state'] === 'concluded' && handed(found['deliveries']) && handed(found['events'])
+}
+
 async function jobOf(
   tree: ReleaseTree,
   jobId: string,
@@ -382,7 +389,7 @@ describe('a person and an agent do the same things with schedules and Jobs', () 
         async tree => {
           const here = await said(tree, 'parity: here')
           const jobId = jobIn(here.results)
-          const job = await jobOf(tree, jobId, found => found['state'] === 'concluded')
+          const job = await jobOf(tree, jobId, settledJob)
           const where = job['where'] as Carried
           expect(where.session).toBe(here.session)
           const entries = await historyOf(tree, here.session)
@@ -424,7 +431,7 @@ describe('a person and an agent do the same things with schedules and Jobs', () 
               await tree.cli(['schedule', 'start-job', '--work-file', work, '--start-id', 's-9']),
             )['job'],
           )
-          const inNew = await jobOf(tree, fresh, found => found['state'] === 'concluded')
+          const inNew = await jobOf(tree, fresh, settledJob)
           const opened = inNew['where'] as Carried
           const first = (await historyOf(tree, opened.session)).find(
             entry => entry.kind === 'run.started',
