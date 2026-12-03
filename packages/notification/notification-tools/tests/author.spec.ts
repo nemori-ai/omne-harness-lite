@@ -179,3 +179,42 @@ describe('the parameters of a command', () => {
     expect(reasonOf({ id: 'bad id', title: '' }).reason).toMatch(/^id: .+; title: .+$/)
   })
 })
+
+describe('a filter written wrong', () => {
+  const HINT = 'a condition is {"equals": "…"} or {"in": ["…"]}; write {"thread": {"equals": "…"}}'
+  const base = { source: 'mcp.mail', type: 'reply.received', level: 'strong' }
+  const parse = (command: 'subscribe' | 'unsubscribe', params: unknown) => {
+    const text = JSON.stringify(params)
+    return notificationsParameterCodec(command).parse({
+      original: text,
+      effective: text,
+      complete: true,
+    })
+  }
+
+  it.each([
+    ['text', 't-42'],
+    ['a list', ['t-42']],
+    ['an empty condition', {}],
+    ['an unknown condition', { is: 't-42' }],
+  ])('as %s, says the right form with its own attribute', (_kind, condition) => {
+    for (const command of ['subscribe', 'unsubscribe'] as const)
+      expect(parse(command, { ...base, filter: { thread: condition } }), command).toEqual({
+        failure: { kind: 'invalid', reason: `filter.thread: ${HINT}` },
+      })
+  })
+
+  it('takes either right form as before', () => {
+    for (const condition of [{ equals: 't-42' }, { in: ['t-42', 't-43'] }])
+      expect(parse('subscribe', { ...base, filter: { thread: condition } })).toEqual({
+        ok: { command: 'subscribe', params: { ...base, filter: { thread: condition } } },
+      })
+  })
+
+  it('leaves the other refusals as they were', () => {
+    const parsed = parse('subscribe', { ...base, level: 'loud' })
+    if (!('failure' in parsed)) throw new Error('expected a failure')
+    expect(parsed.failure.reason).toMatch(/^level: /)
+    expect(parsed.failure.reason).not.toContain('a condition is')
+  })
+})
