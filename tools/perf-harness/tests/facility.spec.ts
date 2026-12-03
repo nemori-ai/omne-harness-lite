@@ -310,6 +310,68 @@ describe('the command line', () => {
     expect(report).toContain(`Result: ${join(out, 'a.short')}`)
   })
 
+  describe('the load before a suite', () => {
+    const loads = (values: readonly number[], pauses: { count: number }): Partial<Setting> => {
+      const base = setting([]).sources
+      return {
+        sources: {
+          ...base,
+          read: path =>
+            path === '/proc/loadavg'
+              ? `${String(values[Math.min(pauses.count, values.length - 1)])} 1.00 1.00 1/812 40321\n`
+              : base.read(path),
+        },
+        pause: ms => {
+          expect(ms).toBe(5000)
+          pauses.count += 1
+          return Promise.resolve()
+        },
+      }
+    }
+
+    it('waits in steps of five seconds until it falls under the line, then measures a qualified suite', async () => {
+      const pauses = { count: 0 }
+      const out = join(scratch, 'out')
+      const suite = suiteOf('a', () => counts(10))
+      expect(
+        await perf(
+          ['run', 'a', '--out', out],
+          setting([suite], loads([1000, 900, 0.01], pauses)),
+          io,
+        ),
+      ).toBe(0)
+      expect(pauses.count).toBe(2)
+      const result = resultIn(join(out, 'a.short'))
+      expect(result.environment.state.loadBefore[0]).toBe(0.01)
+      expect(result.fitness.stateQualified).toBe(true)
+    })
+
+    it('stops waiting after five minutes and measures a suite that is then not qualified', async () => {
+      const pauses = { count: 0 }
+      const out = join(scratch, 'out')
+      const suite = suiteOf('a', () => counts(10))
+      expect(
+        await perf(['run', 'a', '--out', out], setting([suite], loads([1000], pauses)), io),
+      ).toBe(0)
+      expect(pauses.count).toBe(60)
+      expect(resultIn(join(out, 'a.short')).fitness.reasons).toContain(
+        'the machine was loaded before the run',
+      )
+    })
+
+    it('does not wait to print the record of the machine', async () => {
+      const pauses = { count: 0 }
+      expect(
+        await perf(
+          ['env', 'a'],
+          setting([suiteOf('a', () => counts(10))], loads([1000], pauses)),
+          io,
+        ),
+      ).toBe(0)
+      expect(pauses.count).toBe(0)
+    })
+  })
+
   it('exits 1 when a gate fails and 2 when a suite decides nothing', async () => {
     expect(await perf(['run', 'a'], setting([suiteOf('a', () => counts(11))]), io)).toBe(1)
     const none: Measured = { readings: [], gates: [], controls: [], digests: [] }

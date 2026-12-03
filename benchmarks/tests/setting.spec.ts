@@ -16,3 +16,11 @@ it('keeps results and data under the ignored tmp of the checkout, and baselines 
     pinnedNode: pinnedNode(ROOT),
   })
 })
+
+it('waits for the clock when the facility asks it to pause before a suite', async () => {
+  const pause = settingOf(ROOT, []).pause
+  if (pause === undefined) throw new Error('the setting gives the facility no way to pause')
+  const from = performance.now()
+  await pause(20)
+  expect(performance.now() - from).toBeGreaterThanOrEqual(15)
+})

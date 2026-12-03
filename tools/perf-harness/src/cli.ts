@@ -7,8 +7,9 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs'
+import { availableParallelism } from 'node:os'
 import { join, resolve } from 'node:path'
-import { besideOf, checkoutOf, watch } from './environment/collect.ts'
+import { besideOf, checkoutOf, quiet, watch } from './environment/collect.ts'
 import type { Sources } from './environment/field.ts'
 import { configIdOf, workloadIdOf } from './environment/ids.ts'
 import type { CommitSettings, Probe } from './environment/probes.ts'
@@ -55,6 +56,7 @@ export type Setting = Readonly<{
   sources: Sources
   probe?: (dataDirectory: string, settings: CommitSettings) => Probe
   now: () => Date
+  pause?: (ms: number) => Promise<void>
   prepare?: (commit: string) => Promise<string | Blocked>
 }>
 
@@ -191,8 +193,10 @@ async function recorded(
   }
 }
 
-const measured = (setting: Setting, root: string, one: Chosen): Promise<Result> =>
-  recorded(setting, root, one, async dataDirectory => {
+async function measured(setting: Setting, root: string, one: Chosen): Promise<Result> {
+  if (setting.pause !== undefined)
+    await quiet(setting.sources, availableParallelism() * LINES.loadPerCore, setting.pause)
+  return recorded(setting, root, one, async dataDirectory => {
     try {
       return await one.suite.measure(one.tier, { root, dataDirectory })
     } catch (error) {
@@ -203,6 +207,7 @@ const measured = (setting: Setting, root: string, one: Chosen): Promise<Result> 
       }
     }
   })
+}
 
 async function env(setting: Setting, parsed: Parsed, io: Io): Promise<number> {
   const chosen =

@@ -79,6 +79,20 @@ function loadOf(sources: Sources): [number, number, number] {
     : [Number(found[1]), Number(found[2]), Number(found[3])]
 }
 
+const QUIET_STEP_MS = 5000
+const QUIET_LIMIT_MS = 300_000
+
+export async function quiet(
+  sources: Sources,
+  line: number,
+  pause: (ms: number) => Promise<void>,
+): Promise<void> {
+  for (let waited = 0; loadOf(sources)[0] > line && waited < QUIET_LIMIT_MS;) {
+    await pause(QUIET_STEP_MS)
+    waited += QUIET_STEP_MS
+  }
+}
+
 export function watch(
   sources: Sources,
   input: Readonly<{
