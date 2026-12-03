@@ -31,8 +31,7 @@ export const categoryGateTemplateSchema = z.strictObject({
         default: z.enum(['deny', 'ask', 'auto']),
       }),
     )
-    .min(1)
-    .max(16),
+    .min(1),
 })
 export const categoryGateTemplatesSchema = z
   .array(categoryGateTemplateSchema)
@@ -44,7 +43,10 @@ export const categoryGateTemplatesSchema = z
     'one template for each category and owner',
   )
 export type CategoryGateTemplate = z.infer<typeof categoryGateTemplateSchema>
-type CategoryGate = CategoryGateTemplate['gates'][number]
+export type CategoryGate = CategoryGateTemplate['gates'][number]
+export type MoreGates = (
+  body: Parameters<NonNullable<BodyContract['settings']>>[0],
+) => readonly CategoryGate[] | Promise<readonly CategoryGate[]>
 
 const UNPUBLISHED = { kind: 'asset' as const, assetId: 'unpublished', releaseRef: 'unpublished' }
 const equal = (left: unknown, right: unknown) => canonicalText(left) === canonicalText(right)
@@ -151,10 +153,12 @@ export function gatedCategoryContract(
 export function gatedCategoryContract(
   contract: BodyContract,
   template: CategoryGateTemplate,
+  more?: MoreGates,
 ): BodyContract
 export function gatedCategoryContract(
   contract: BodyContract,
   template: CategoryGateTemplate,
+  more?: MoreGates,
 ): BodyContract {
   if (contract.category !== template.category)
     throw new Error('Category gate template names another category')
@@ -164,11 +168,61 @@ export function gatedCategoryContract(
       const name = context?.capabilityName
       if (name === undefined) throw new Error('Category gate settings need the capability name')
       const given = contract.settings?.(body, context) ?? null
-      return given instanceof Promise
-        ? given.then(settings => gatedSettings(template, name, settings))
-        : gatedSettings(template, name, given)
+      if (more === undefined)
+        return given instanceof Promise
+          ? given.then(settings => gatedSettings(template, name, settings))
+          : gatedSettings(template, name, given)
+      return Promise.all([given, more(body)]).then(([settings, gates]) =>
+        gatedSettings({ ...template, gates: [...template.gates, ...gates] }, name, settings),
+      )
     },
   }
+}
+
+/** Whether a further gate of a template carries, for a member, a gate another named category has: `<category>-<key>-<gate>` with that gate's default. */
+function carriedGate(
+  templates: ReadonlyMap<string, CategoryGateTemplate>,
+  carrier: string,
+  gate: Pick<CategoryGate, 'id' | 'default'>,
+): boolean {
+  return [...templates.values()].some(
+    template =>
+      template.category !== carrier &&
+      template.gates.some(named => {
+        const [front, back] = [`${template.category}-`, `-${named.id}`]
+        const key = gate.id.slice(front.length, gate.id.length - back.length)
+        return (
+          gate.id.startsWith(front) &&
+          gate.id.endsWith(back) &&
+          gate.id.length > front.length + back.length &&
+          !key.startsWith('-') &&
+          gate.default === named.default
+        )
+      }),
+  )
+}
+
+/** Whether a template found with a capability means what the assembly names. */
+export function templateNamed(
+  templates: ReadonlyMap<string, CategoryGateTemplate>,
+  found: CategoryGateTemplate,
+): boolean {
+  const named = templates.get(found.category)
+  if (named === undefined) return false
+  const own = { ...found, gates: found.gates.slice(0, named.gates.length) }
+  return (
+    canonicalText(categoryGateIdentity(named)) === canonicalText(categoryGateIdentity(own)) &&
+    found.gates
+      .slice(named.gates.length)
+      .every(gate => carriedGate(templates, found.category, gate))
+  )
+}
+
+export function gateOfItem(id: string, title: string, item: StoredItem): CategoryGate | undefined {
+  const pick = item.default.kind === 'value' ? pickOf(item.default.value) : undefined
+  return item.category !== 'governance' || pick === undefined
+    ? undefined
+    : { id, title, description: item.presentation.description, default: pick }
 }
 
 type StoredItem = SettingDefinitions['items'][number]

@@ -36,3 +36,5 @@ Each directory is a whole plugin. A test of the release publishes it as it is he
 | `examples/page-reader/` | A tool the agent calls in a session: `reader__read` on `tool.entry-sources`, which reads a page through the port `web`. Whether a call asks the person first follows the permission handling of the session, as for any tool of a plugin: a session that asks when needed asks at the first call, a session that skips asking runs it at once. |
 
 To start from one, copy its directory into the workspace, give it a new name in `plugin.json`, and change what it does.
+
+A tool that needs the person to decide or tell something in the middle of a call asks them itself, on a card: `show tool.entry-sources` gives the form, `resume`. Do not make the agent relay the question. A plugin that brings several MCP servers puts each on `mcp.endpoints`; each has its own permission and key on the plugin's page.

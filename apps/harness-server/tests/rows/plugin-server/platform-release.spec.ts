@@ -1,9 +1,8 @@
 // @module-tag slow
 // C503 (X01, X02) on the release tree: a platform with several products, each an MCP endpoint at its own service.
-// Held by the tenant, each product has its own credential and its own permission, one denied leaves the other, a
-// third is one more endpoint, and a DRB holds two of them. Put by one plugin, each product has its own address and
-// the person works through it in a DRB, but it has no credential and no permission of its own, so an agent's call
-// of it is not let through (it waits for a permission that is never declared): the second case writes down what holds.
+// Held by the tenant or put by one plugin, each product has its own permission and its own credential, one denied
+// leaves the others, and a third is one more endpoint. A product a plugin puts hangs both on the plugin the tenant
+// holds: the permission is one more gate of that plugin and the credential one more of its secrets.
 import { afterEach, describe, expect, it } from 'vitest'
 import type { ActionDiscovery, EndpointRef, Millis } from '@omne-harness/mcp-contract'
 import { mcpActionDiscoveryKey } from '@omne-harness/mcp-cordis-contract/cordis'
@@ -12,6 +11,7 @@ import { savedTenant } from '../../r9/support.ts'
 import { uploadPlugin } from '../../support/plugin-packages.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
 import { onReleaseTree, type ReleaseTree } from '../../support/release-tree.ts'
+import { answerCard, pendingCard } from '../authorization/release-flow-support.ts'
 import { settled } from '../../support/tools-flow.ts'
 import {
   planned,
@@ -35,6 +35,29 @@ const calling = (name: string, text: string): Call => ({
 })
 const texts = (peer: TestPeer) => peer.calls.map(call => call.text)
 
+/** A call that outlasts the wait of Tools ends its round as pending; the agent then reads it again, and so does this. */
+function through(step: (call: Call) => Promise<string>) {
+  const pending = (answer: string): Call | undefined => {
+    try {
+      const read = JSON.parse(answer) as { state?: string; next?: Pick<Call, 'command' | 'params'> }
+      return read.state === 'pending' && read.next !== undefined
+        ? { tool: 'Tools', ...read.next }
+        : undefined
+    } catch {
+      return undefined
+    }
+  }
+  return async (call: Call) => {
+    let answer = await step(call)
+    for (let turn = 0; turn < 8; turn += 1) {
+      const again = pending(answer)
+      if (again === undefined) break
+      answer = await step(again)
+    }
+    return answer
+  }
+}
+
 /** A product's own service; with a key it answers only requests that carry that key. */
 async function product(name: string, key?: string) {
   const actions = [{ name: 'echo', description: `Echoes in ${name}.`, answer: 'echo' } as const]
@@ -44,7 +67,7 @@ async function product(name: string, key?: string) {
 }
 
 type Owner =
-  | Readonly<{ kind: 'asset'; category: 'mcp'; name: string }>
+  | Readonly<{ kind: 'asset'; category: 'mcp' | 'plugin'; name: string }>
   | Readonly<{ kind: 'independent'; providerId: string; definitionId: string }>
 
 function settingsOf(tree: ReleaseTree) {
@@ -138,14 +161,14 @@ describe('a platform with several products, each an MCP endpoint, on the release
           await s.kindOf(owner('docs'), 'invoke'),
         ]).toEqual(['secret', 'secret', 'permission', 'permission'])
 
-        const { step } = await plannedSession(tree)
+        const step = through((await plannedSession(tree)).step)
         expect(await step(calling('mail', 'one'))).toContain('echo answered one')
         expect(await step(calling('docs', 'two'))).toContain('echo answered two')
         expect([texts(mail), texts(docs)]).toEqual([['one'], ['two']])
 
         // One product is denied: it is not called, and the other is as it was.
         await setEndpointGate(tree, 'mail', 'deny')
-        expect(await step(calling('mail', 'three'))).not.toContain('echo answered')
+        expect(await step(calling('mail', 'three'))).toContain('was denied')
         expect(await step(calling('docs', 'four'))).toContain('echo answered four')
         expect([texts(mail), texts(docs)]).toEqual([['one'], ['two', 'four']])
 
@@ -176,11 +199,11 @@ describe('a platform with several products, each an MCP endpoint, on the release
   )
 
   it(
-    'put by one plugin: each product has its own address and connects, a third is added by the plugin alone, the person works through a DRB that holds two; none has a credential or a permission of its own, and one that needs a credential does not connect',
-    { tags: ['slow'], timeout: 200_000 },
+    'put by one plugin: each product has its own permission and, when it signs in with a key, its own credential; an agent calls them through those; one denied leaves the others; a third is added and one taken away by the plugin alone; a disabled plugin takes them all away',
+    { tags: ['slow'], timeout: 300_000 },
     async () => {
       const [mail, docs, sheets] = [
-        await product('mail'),
+        await product('mail', 'mail-key'),
         await product('docs'),
         await product('sheets'),
       ]
@@ -199,7 +222,7 @@ describe('a platform with several products, each an MCP endpoint, on the release
                 data: {
                   name,
                   transport: 'streamable-http',
-                  auth: name === 'vault' ? 'static' : 'none',
+                  auth: name === 'mail' ? 'static' : 'none',
                 },
               })),
             },
@@ -209,13 +232,14 @@ describe('a platform with several products, each an MCP endpoint, on the release
           const made = await uploadPlugin(s.assets, s.tenant, 'platform', files, operation)
           expect(made.outcome, JSON.stringify(made)).toBe('succeeded')
         }
-        const owner = (name: string) =>
+        /** The plugin as the asset the tenant holds: the permission and the credential of each product hang on it. */
+        const held = { kind: 'asset', category: 'plugin', name: 'platform' } as const
+        const own = (name: string) =>
           ({
             kind: 'independent',
             providerId: 'plugin:platform',
             definitionId: `mcp:${name}`,
           }) as const
-        /** Asks the product for its actions again, with the address the person gave it. */
         const refreshed = (name: string) => {
           const discovery = tree.scope.get(mcpActionDiscoveryKey) as ActionDiscovery<unknown>
           const ref = { name, holding: `plugin:platform/${name}` } as unknown as EndpointRef
@@ -228,54 +252,180 @@ describe('a platform with several products, each an MCP endpoint, on the release
           )
         }
         const connect = async (name: string, peer: TestPeer) => {
-          const written = await s.set(owner(name), 'target', text(peer.target), `${name}-target`)
+          const written = await s.set(own(name), 'target', text(peer.target), `${name}-target`)
           expect(written, `the address of ${name}`).toMatchObject({ outcome: 'succeeded' })
           return refreshed(name)
         }
+        const read = async (items: readonly string[]) => {
+          const found: string[] = []
+          for (const item of items) found.push(await s.kindOf(held, item))
+          return found
+        }
+        /** The kinds as they are once they can be read: a permission whose basis is being read answers so for a moment. */
+        const kinds = (items: readonly string[]) =>
+          settled(
+            tree,
+            `the items ${items.join(', ')} to be read`,
+            () => read(items),
+            found => !found.includes('basis-unavailable'),
+          )
+        /** Governance adopts the gates of a version a moment after it is published: until then they read as plain items. */
+        const adopted = (items: readonly string[]) =>
+          settled(
+            tree,
+            `the gates ${items.join(', ')} to be adopted`,
+            () => read(items),
+            found => found.every(kind => kind === 'permission'),
+          )
+        const gate = async (name: string, pick: 'deny' | 'ask' | 'auto') => {
+          const item = `mcp-${name}-invoke`
+          const value = { kind: 'permission', pick } as const
+          const written = await s.set(held, item, value, `${name}-gate-${pick}`)
+          expect(written, `the gate of ${name}`).toMatchObject({ outcome: 'succeeded' })
+        }
+        const secret = (key: string) => ({ kind: 'secret', secret: key }) as const
+
         await publish(['mail', 'docs'], 'up-platform-1')
-        await connect('mail', mail)
+        await adopted(['mcp-mail-invoke', 'mcp-docs-invoke'])
+        // Each product has one permission; the one that signs in with a key has its credential, the other has none.
+        expect(
+          await kinds([
+            'mcp-mail-invoke',
+            'mcp-docs-invoke',
+            'mcp-mail-credential',
+            'mcp-docs-credential',
+          ]),
+        ).toEqual(['permission', 'permission', 'secret', 'not-visible'])
+        // Without its credential the keyed product is not connected and its service is not asked.
+        await s.set(own('mail'), 'target', text(mail.target), 'mail-target')
+        const discovery = tree.scope.get(mcpActionDiscoveryKey) as ActionDiscovery<unknown>
+        const mailRef = { name: 'mail', holding: 'plugin:platform/mail' } as unknown as EndpointRef
+        const before = await discovery.refresh(await loginAccess(tree), {
+          ref: mailRef,
+          connectBound: 2000 as Millis,
+        })
+        expect('failure' in before, JSON.stringify(before)).toBe(true)
+        expect(mail.calls).toEqual([])
+        const kept = await s.set(held, 'mcp-mail-credential', secret('mail-key'), 'mail-credential')
+        expect(kept, 'the credential of mail').toMatchObject({ outcome: 'succeeded' })
+        await refreshed('mail')
         await connect('docs', docs)
 
-        // What a product of a plugin has, and what it has not: read as the person reads it, under either owner.
-        const asAsset = { kind: 'asset', category: 'mcp', name: 'mail' } as const
-        expect([
-          await s.kindOf(owner('mail'), 'target'),
-          await s.kindOf(owner('mail'), 'credential'),
-          await s.kindOf(owner('mail'), 'invoke'),
-          await s.kindOf(asAsset, 'credential'),
-          await s.kindOf(asAsset, 'invoke'),
-        ]).toEqual(['ordinary', 'not-visible', 'not-visible', 'not-visible', 'not-visible'])
+        // An agent calls each through its own permission.
+        const step = through((await plannedSession(tree)).step)
+        expect(await step(calling('mail', 'one'))).toContain('echo answered one')
+        expect(await step(calling('docs', 'two'))).toContain('echo answered two')
+        expect([texts(mail), texts(docs)]).toEqual([['one'], ['two']])
 
-        // A third product: the plugin names it and the person gives it its address; the first two stay connected.
+        // One product is denied: it is not called, and the other is as it was.
+        await gate('mail', 'deny')
+        expect(await step(calling('mail', 'three'))).toContain('was denied')
+        expect(await step(calling('docs', 'four'))).toContain('echo answered four')
+        expect([texts(mail), texts(docs)]).toEqual([['one'], ['two', 'four']])
+
+        // A third product: the plugin names it; what the person set for the first two stays.
         await publish(['mail', 'docs', 'sheets'], 'up-platform-2')
+        await adopted(['mcp-mail-invoke', 'mcp-docs-invoke', 'mcp-sheets-invoke'])
         await connect('sheets', sheets)
-        // The plugin was published again: the first two keep the address the person gave them.
-        await refreshed('docs')
-        await refreshed('mail')
+        expect(await step(calling('sheets', 'five'))).toContain('echo answered five')
+        expect(await step(calling('mail', 'six'))).toContain('was denied')
+        await gate('mail', 'auto')
+        expect(await step(calling('mail', 'seven'))).toContain('echo answered seven')
+        expect(texts(mail)).toEqual(['one', 'seven'])
 
-        const held = await heldInDrb(tree, 'docs', 'sheets', 'five')
-        expect(held).toEqual({
+        const inDrb = await heldInDrb(tree, 'docs', 'sheets', 'eight')
+        expect(inDrb).toEqual({
           members: [
             ['docs', 'ready', ['echo']],
             ['sheets', 'ready', ['echo']],
           ],
           done: 'succeeded',
         })
-        expect([texts(sheets), texts(docs), texts(mail)]).toEqual([['five'], [], []])
 
-        // A product that needs a static credential cannot be put by a plugin: it says so and is not connected.
-        await publish(['mail', 'docs', 'sheets', 'vault'], 'up-platform-3')
-        const keyed = await product('vault', 'vault-key')
-        const addressed = await s.set(owner('vault'), 'target', text(keyed.target), 'vault-target')
-        expect(addressed).toMatchObject({ outcome: 'succeeded' })
-        const vault = { name: 'vault', holding: 'plugin:platform/vault' } as unknown as EndpointRef
+        // The credential of one product is its own: a wrong one closes that product and no other.
+        await s.set(held, 'mcp-mail-credential', secret('docs-key'), 'mail-credential-wrong')
+        expect(await step(calling('mail', 'nine'))).not.toContain('echo answered')
+        expect(await step(calling('docs', 'ten'))).toContain('echo answered ten')
+        expect(texts(mail)).toEqual(['one', 'seven'])
+
+        // A product the plugin no longer names takes its permission away with it.
+        await publish(['mail', 'sheets'], 'up-platform-3')
+        await adopted(['mcp-mail-invoke', 'mcp-sheets-invoke'])
+        expect(
+          await kinds(['mcp-docs-invoke', 'mcp-sheets-invoke', 'mcp-mail-credential']),
+        ).toEqual(['not-visible', 'permission', 'secret'])
+        expect(await step(calling('docs', 'eleven'))).not.toContain('echo answered')
+        expect(texts(docs)).toEqual(['two', 'four', 'ten'])
+
+        // The plugin disabled: none of its products is called.
+        await ran(tree, ['asset', 'disable', 'plugin:platform'])
+        expect(await step(calling('sheets', 'twelve'))).not.toContain('echo answered')
+        expect(texts(sheets)).toEqual(['five', 'eight'])
+      })
+      expect(exitCode).toBe(0)
+    },
+  )
+
+  it(
+    'put by one plugin, in a session that asks: the call of a product waits for a card that names the gate of that product, and goes out once the person lets it through',
+    { tags: ['slow'], timeout: 300_000 },
+    async () => {
+      const docs = await product('docs')
+      const options = { script: planned, permission: 'auto_permission' }
+      const exitCode = await onReleaseTree(options, async tree => {
+        const s = settingsOf(tree)
+        const files = {
+          'plugin.json': JSON.stringify({
+            schema: 1,
+            name: 'platform',
+            summary: 'A platform with one product.',
+            server: {
+              members: [
+                {
+                  point: 'mcp.endpoints',
+                  key: 'docs',
+                  data: { name: 'docs', transport: 'streamable-http', auth: 'none' },
+                },
+              ],
+            },
+          }),
+        }
+        const made = await uploadPlugin(s.assets, s.tenant, 'platform', files, 'up-platform-1')
+        expect(made.outcome, JSON.stringify(made)).toBe('succeeded')
+        const own = {
+          kind: 'independent',
+          providerId: 'plugin:platform',
+          definitionId: 'mcp:docs',
+        } as const
+        const held = { kind: 'asset', category: 'plugin', name: 'platform' } as const
+        await settled(
+          tree,
+          'the gate of docs to be adopted',
+          () => s.kindOf(held, 'mcp-docs-invoke'),
+          kind => kind === 'permission',
+        )
+        await s.set(own, 'target', text(docs.target), 'docs-target')
         const discovery = tree.scope.get(mcpActionDiscoveryKey) as ActionDiscovery<unknown>
-        const refused = await discovery.refresh(await loginAccess(tree), {
-          ref: vault,
-          connectBound: 2000 as Millis,
+        const ref = { name: 'docs', holding: 'plugin:platform/docs' } as unknown as EndpointRef
+        await settled(
+          tree,
+          'the product docs to connect',
+          async () =>
+            discovery.refresh(await loginAccess(tree), { ref, connectBound: 10_000 as Millis }),
+          answer => 'ok' in answer && answer.ok.kind === 'published',
+        )
+        const { session, send, ended } = await plannedSession(tree)
+        await send([calling('docs', 'one')])
+        const card = await pendingCard(tree, session, 'the call of the product')
+        expect(card.question).toMatchObject({
+          kind: 'release',
+          target: { tool: 'mcp__docs', command: 'echo' },
+          gateTitle: 'docs：调用这个接入点的动作',
         })
-        expect(refused).toEqual({ failure: { kind: 'config-invalid', item: 'credential' } })
-        expect(keyed.calls).toEqual([])
+        expect(docs.calls).toEqual([])
+        await answerCard(tree, card, ['--option', 'allow-once'], 'allow-docs')
+        await ended()
+        expect(texts(docs)).toEqual(['one'])
       })
       expect(exitCode).toBe(0)
     },

@@ -148,6 +148,7 @@ function shellOf(
   commands: readonly ToolCommandDeclaration[],
   unadmitted: readonly UnadmittedAction[],
   opening: Opening = 'closed',
+  gate: EndpointGate = MCP_ENDPOINT_GATE,
 ): ToolDefinition {
   const name = `${MCP_SOURCE_PREFIX}${endpoint}`
   const programmable = opening === 'open' ? { programmable: true } : {}
@@ -178,7 +179,7 @@ function shellOf(
     },
     encoding: 'wrapped',
     commands,
-    gates: [{ id: MCP_INVOKE_GATE, title: '调用这个接入点的动作', default: 'ask' }],
+    gates: [{ id: gate.id, title: gate.title, default: 'ask' }],
   }
 }
 
@@ -315,11 +316,18 @@ function commandsOf(actions: readonly KnownAction[], shape: BridgeShape, open: b
 }
 
 /** One endpoint as one multi-command tool: one command for each action that can be offered. */
+export type EndpointGate = Readonly<{ id: string; title: string }>
+export const MCP_ENDPOINT_GATE: EndpointGate = Object.freeze({
+  id: MCP_INVOKE_GATE,
+  title: '调用这个接入点的动作',
+})
+
 export function endpointTool(
   endpoint: EndpointName,
   actions: readonly KnownAction[],
   shape: BridgeShape,
   open = false,
+  gate: EndpointGate = MCP_ENDPOINT_GATE,
 ): Outcome<EndpointTool, 'no-action' | 'definition'> {
   const asked = commandsOf(actions, shape, open)
   const writable =
@@ -329,7 +337,8 @@ export function endpointTool(
   const { commands, unadmitted } = open && !writable ? commandsOf(actions, shape, false) : asked
   if (commands.length === 0) return fail('no-action')
   const opening = writable ? 'open' : open ? 'unwritable' : 'closed'
-  const definition = shellOf(endpoint, commands, unadmitted, opening)
+  const gated = commands.map(command => ({ ...command, release: { gate: gate.id } }))
+  const definition = shellOf(endpoint, gated, unadmitted, opening, gate)
   return 'failure' in judgeToolDefinition(definition)
     ? fail('definition')
     : succeed({ definition, unadmitted })

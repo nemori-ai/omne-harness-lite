@@ -22,7 +22,7 @@ import type {
 } from '@omne-harness/mcp-contract'
 import { millisOf, revisionOf } from '@omne-harness/mcp-contract/testing'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
-import { createMcpEntrySource, type McpAsking } from '../src/index.ts'
+import { createMcpEntrySource, type McpAsking, type McpBridgeDependencies } from '../src/index.ts'
 import { ref, shape } from './support.ts'
 
 export type Principal = Readonly<{ id: string }>
@@ -59,7 +59,11 @@ export const notAcquired: CatalogView = { kind: 'not-acquired' }
 export type World = ReturnType<typeof world>
 
 /** A scripted MCP: what each endpoint reads as, what a refresh does, and what a call comes to. */
-export function world(acquireWaitMs = 50, asking?: McpAsking) {
+export function world(
+  acquireWaitMs = 50,
+  asking?: McpAsking,
+  governedBy?: McpBridgeDependencies<Principal>['governedBy'],
+) {
   const adopted = new Map<TenantId, readonly EndpointRef[] | 'unknown'>()
   const readings = new Map<string, (asker: Access<Principal>) => Reading>()
   const refreshes = new Map<
@@ -137,6 +141,7 @@ export function world(acquireWaitMs = 50, asking?: McpAsking) {
     connectBound: millisOf(7000),
     acquireWaitMs,
     ...(asking === undefined ? {} : { asking }),
+    ...(governedBy === undefined ? {} : { governedBy }),
   })
 
   return {

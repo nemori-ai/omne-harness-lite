@@ -57,6 +57,10 @@ export type EndpointFacts = Readonly<{
     endpoint: string,
   ): Promise<ReadonlyMap<string, EndpointSettingRead> | 'unknown'>
   credential(tenant: TenantId, endpoint: string): Promise<Outcome<CredentialPresence, 'unknown'>>
+  placedCredential(
+    tenant: TenantId,
+    holding: string,
+  ): Promise<Outcome<CredentialPresence, 'unknown'>>
 }>
 
 const UNSET = { kind: 'absent' } as const
@@ -183,9 +187,6 @@ async function settingsOf(
   })
 }
 
-const STATIC_IN_PLUGIN =
-  "a plugin's endpoint cannot hold a static credential: its settings are the plugin's, which carry no secret"
-
 async function placedSettings(
   facts: EndpointFacts,
   tenant: TenantId,
@@ -204,13 +205,17 @@ async function placedSettings(
   if (target === undefined || target.kind === 'secret') return fail('unknown')
   if (timeout === undefined || timeout.kind === 'secret') return fail('unknown')
   if (clientId?.kind === 'secret') return fail('unknown')
-  const binding = auth === 'oauth' ? credentialBinding(holding, name, 'oauth') : undefined
+  const kept =
+    auth === 'static' ? await facts.placedCredential(tenant, holding) : succeed(undefined)
+  if ('failure' in kept) return fail('unknown')
+  const binding =
+    auth === 'oauth'
+      ? credentialBinding(holding, name, 'oauth')
+      : kept.ok?.bound === true
+        ? credentialBinding(holding, name)
+        : undefined
   const credential: EndpointSettings['credential'] =
-    auth === 'static'
-      ? { kind: 'invalid', text: STATIC_IN_PLUGIN }
-      : binding === undefined
-        ? UNSET
-        : { kind: 'value', value: binding }
+    binding === undefined ? UNSET : { kind: 'value', value: binding }
   return succeed({
     settings: {
       target: valueOf(target, isConnectionTarget),
@@ -218,7 +223,12 @@ async function placedSettings(
       credential,
       ...(clientId === undefined ? {} : { clientId: valueOf(clientId, isClientId) }),
     },
-    revisions: [target.revision, timeout.revision, clientId?.revision ?? ''],
+    revisions: [
+      target.revision,
+      timeout.revision,
+      clientId?.revision ?? '',
+      kept.ok?.revision ?? '',
+    ],
   })
 }
 

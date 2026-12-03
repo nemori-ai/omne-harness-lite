@@ -10,6 +10,8 @@ import {
 import { fail, succeed } from '@omne-harness/operation-result'
 import {
   PLUGIN_CATEGORY,
+  memberItemId,
+  memberSettingItems,
   pluginBodyContract,
   pluginCategoryDisplay,
   pluginPluginsPoint,
@@ -408,6 +410,97 @@ describe('the settings of a plugin', () => {
       ...content,
       version,
     })
+  })
+
+  it('take in what the category of a data member keeps secret for it, under the member, and hand out every item of the member for whoever governs it', async () => {
+    const { categories, contract } = world()
+    const settingItem = (id: string, more: object) => ({
+      id,
+      groupId: 'own',
+      category: 'placement-identity',
+      presentation: { title: id, description: 'd', impact: 'i', clear: 'c', adoption: 'next-read' },
+      valueSchema: { type: 'string' },
+      default: { kind: 'absent' },
+      merge: 'override',
+      sensitivity: 'ordinary',
+      ...more,
+    })
+    const asked: unknown[] = []
+    categories.contribute({
+      point: 'x.endpoints',
+      display: { title: 't', summary: 's' },
+      contract: {
+        ...base('endpoint'),
+        judge: () => ({ ok: true }),
+        settings: (body, context) => {
+          asked.push(context)
+          const keyed = field(body, 'auth')?.kind === 'string'
+          return {
+            providerId: 'x',
+            definitionId: 'y',
+            version: 'v',
+            groups: [],
+            items: [
+              settingItem('target', {}),
+              ...(keyed ? [settingItem('credential', { sensitivity: 'secret' })] : []),
+              settingItem('invoke', { category: 'governance' }),
+            ],
+          } as never
+        },
+      },
+    })
+    const member = (key: string, data: object) => ({ point: 'x.endpoints', key, data })
+    const text = JSON.stringify({
+      schema: 1,
+      name: 'platform',
+      summary: 'A platform.',
+      server: {
+        members: [
+          member('mail', { auth: 'static' }),
+          member('docs', {}),
+          { point: 'media.converters', key: 'plain', data: { kind: 'text' } },
+        ],
+        outbound: { hosts: ['x.io'], credentials: [TOKEN] },
+      },
+    })
+    const answer = await contract.layout!.inspect(packageOf({ 'plugin.json': text }))
+    if (!('ok' in answer)) throw new Error(JSON.stringify(answer))
+    const all = await memberSettingItems(categories, answer.ok)
+    expect(all.map(each => [each.category, each.key, each.item.id])).toEqual([
+      ['endpoint', 'mail', 'target'],
+      ['endpoint', 'mail', 'credential'],
+      ['endpoint', 'mail', 'invoke'],
+      ['endpoint', 'docs', 'target'],
+      ['endpoint', 'docs', 'invoke'],
+    ])
+    expect(asked).toEqual([{ capabilityName: 'mail' }, { capabilityName: 'docs' }])
+    const settings = await contract.settings?.(answer.ok)
+    expect(settings?.groups.map(group => [group.id, group.title, group.order])).toEqual([
+      ['credentials', '凭据', 0],
+      ['endpoint:mail', 'mail', 1],
+    ])
+    expect(
+      settings?.items.map(each => [
+        each.id,
+        each.groupId,
+        each.presentation.title,
+        each.sensitivity,
+      ]),
+    ).toEqual([
+      ['token', 'credentials', 'API token', 'secret'],
+      ['endpoint-mail-credential', 'endpoint:mail', 'mail：credential', 'secret'],
+    ])
+    expect(memberItemId('endpoint', 'mail', 'credential')).toBe('endpoint-mail-credential')
+    // A key a gate id cannot hold is stood for by a digest of it: the same each time, the category and the item still readable.
+    const odd = memberItemId('endpoint', 'Team_Mail', 'invoke')
+    expect(odd).toMatch(/^endpoint-x[0-9a-f]{32}-invoke$/u)
+    expect(memberItemId('endpoint', 'Team_Mail', 'invoke')).toBe(odd)
+    expect(memberItemId('endpoint', 'Team_Mail', 'credential')).toBe(
+      odd.replace(/invoke$/u, 'credential'),
+    )
+    expect(memberItemId('endpoint', 'team_mail', 'invoke')).not.toBe(odd)
+    expect(memberItemId('mcp', 'x'.repeat(40), 'invoke')).toMatch(/^mcp-x[0-9a-f]{32}-invoke$/u)
+    expect(memberItemId('mcp', '-mail', 'invoke')).toMatch(/^mcp-x[0-9a-f]{32}-invoke$/u)
   })
 
   it('are none without a credential, and a skin declares none', async () => {
