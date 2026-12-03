@@ -129,6 +129,21 @@ it.each<[string, string, unknown, string | null]>([
     { ...copied.data, gates: [{ ...share, description: 'one\ntwo' }] },
     `share: its description is not one line (${RULES})`,
   ],
+  [
+    'a title of spaces',
+    copied.key,
+    { ...copied.data, gates: [{ id: 'share', title: '   ' }] },
+    `share: it has no title of one line (${RULES})`,
+  ],
+  [
+    'a long title and description, each of one line',
+    copied.key,
+    {
+      ...copied.data,
+      gates: [{ id: 'share', title: '分'.repeat(500), description: 'x'.repeat(500) }],
+    },
+    null,
+  ],
 ])("a plugin notes's item: %s", (_case, key, item, fault) => {
   expect(pluginItemFault(key, item, 'notes')).toBe(fault)
 })
@@ -156,6 +171,12 @@ it('the gates a plugin declares for its tools are the right ones of its own item
   ])
   expect(declaredToolGates('other', placed)).toEqual([share])
   expect(declaredToolGates('third', placed)).toEqual([])
+})
+
+it('the member to copy declares the one gate it shows beside invoke', () => {
+  expect(declaredToolGates('notes', [{ key: copied.key, data: copied.data }])).toEqual([
+    { id: 'share', title: '分享笔记', description: '每次把笔记发给别人之前。' },
+  ])
 })
 
 it("adds no declaration for an item a plugin put, right or wrong: its tools keep the one the category's template gives", async () => {

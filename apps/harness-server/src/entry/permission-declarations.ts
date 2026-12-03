@@ -76,7 +76,7 @@ const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
 export type DeclaredGate = Readonly<{ id: string; title: string; description?: string }>
 
 const oneLine = (value: unknown): value is string =>
-  typeof value === 'string' && value.trim() !== '' && !/[\r\n]/u.test(value) && value.length <= 200
+  typeof value === 'string' && value.trim() !== '' && !/[\r\n]/u.test(value)
 
 function readGate(
   written: Readonly<Record<string, unknown>>,
