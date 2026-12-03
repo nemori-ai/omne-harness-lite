@@ -1,6 +1,6 @@
-import { LoadingIndicator, StateWord, type StateLabel } from '@omne-harness/ui-kit'
+import { LoadingIndicator, MediaPile, StateWord, type StateLabel } from '@omne-harness/ui-kit'
 import type { ToolCallChild } from '@omne-harness/tool-protocol'
-import { Fragment, useCallback, useSyncExternalStore, type ReactNode } from 'react'
+import { useCallback, useSyncExternalStore, type ReactNode } from 'react'
 import { toolCallChildren } from '../parts.ts'
 import type { CallChildrenStore } from '../model/call-children.ts'
 
@@ -27,7 +27,7 @@ function ChildState({ state }: { readonly state: ToolCallChild['state'] }) {
 }
 
 /** The positions under a call, one row each by ordinal; a call with none, or one not read, draws nothing.
- * Under a position that took its result stand the media it keeps for a person, when there is a drawing. */
+ * The media their results keep for a person stand under the rows, piled when there are several. */
 export function CallChildren({
   store,
   tenant,
@@ -45,36 +45,31 @@ export function CallChildren({
   )
   const view = useSyncExternalStore(subscribe, () => store.read(tenant, reference))
   if (view.kind !== 'listed' || view.items.length === 0) return null
+  const kept =
+    media === undefined
+      ? []
+      : view.items.flatMap(item =>
+          (item.media ?? []).map((one, at) => ({
+            key: `${String(item.ordinal)}:${String(at)}:${one.ref.digest}`,
+            content: media(one.kind, one),
+          })),
+        )
   return (
-    <ol aria-label="子调用" className="omne-process-facts" {...toolCallChildren.props}>
-      {view.items.map(item => {
-        const cells = (
-          <>
+    <>
+      <ol aria-label="子调用" className="omne-process-facts" {...toolCallChildren.props}>
+        {view.items.map(item => (
+          <li key={item.ordinal} className="omne-process-row" data-child-state={item.state}>
             <span className="omne-process-term">{item.ordinal}</span>
             <span className="omne-process-term">
               {item.command === null ? item.tool : `${item.tool} ${item.command}`}
             </span>
             <span className="omne-process-intent">{item.preview}</span>
             <ChildState state={item.state} />
-          </>
-        )
-        const kept = media === undefined ? [] : (item.media ?? [])
-        if (media === undefined || kept.length === 0)
-          return (
-            <li key={item.ordinal} className="omne-process-row" data-child-state={item.state}>
-              {cells}
-            </li>
-          )
-        // The row stays one line; what its result shows the person stands under it.
-        return (
-          <li key={item.ordinal} className="omne-process-stack" data-child-state={item.state}>
-            <div className="omne-process-row">{cells}</div>
-            {kept.map((one, at) => (
-              <Fragment key={`${String(at)}:${one.ref.digest}`}>{media(one.kind, one)}</Fragment>
-            ))}
           </li>
-        )
-      })}
-    </ol>
+        ))}
+      </ol>
+      {kept.length === 1 ? kept[0]!.content : null}
+      {kept.length > 1 ? <MediaPile label={`${String(kept.length)} 张图`} items={kept} /> : null}
+    </>
   )
 }

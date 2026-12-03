@@ -32,7 +32,7 @@ function storeOf(items: readonly object[]) {
 }
 
 describe('the media of the positions under a call (C7)', () => {
-  it('stand under the position that keeps them, each drawn by its kind with the medium as content', async () => {
+  it('a single one stands under the rows as it is, drawn by its kind with the medium as content', async () => {
     const image = { kind: 'image', ref: refOf('a'), facts: { kind: 'image', widthPixels: 4 } }
     const store = storeOf([item(0, 'completed', [image]), item(1, 'running')])
     const draw = vi.fn((kind: string, content: unknown) => (
@@ -42,13 +42,34 @@ describe('the media of the positions under a call (C7)', () => {
     expect(await screen.findByAltText('image a')).toBeTruthy()
     expect(draw.mock.calls).toEqual([['image', image]])
     const completed = document.querySelector('[data-child-state="completed"]')
-    expect(completed?.querySelector('img')).not.toBeNull()
-    // The row stays one line of words; the image stands under it, not in it.
-    expect(completed?.querySelector('.omne-process-row img')).toBeNull()
-    expect(completed?.querySelector('.omne-process-row')?.textContent).toBe(
+    // The row stays one line of words; the picture stands under the rows, not in one.
+    expect(completed?.querySelector('img')).toBeNull()
+    expect(document.querySelector('.omne-process-row img')).toBeNull()
+    expect(document.querySelector('.omne-process-row')?.textContent).toBe(
       '0Models generatepicture 0',
     )
-    expect(document.querySelector('[data-child-state="running"] img')).toBeNull()
+    expect(document.querySelector('.omne-media-pile')).toBeNull()
+  })
+
+  it('several pile up under the rows: the top one shows whole and the rest are counted', async () => {
+    const one = { kind: 'image', ref: refOf('a') }
+    const two = { kind: 'image', ref: refOf('b') }
+    render(
+      <CallChildren
+        store={storeOf([item(0, 'completed', [one]), item(1, 'completed', [two])])}
+        tenant={TENANT}
+        reference={REFERENCE}
+        media={(kind, content) => (
+          <img alt={`${kind} ${(content as { ref: { key: string } }).ref.key}`} />
+        )}
+      />,
+    )
+    await screen.findByRole('list', { name: '子调用' })
+    const pile = document.querySelector('.omne-media-pile')
+    expect(pile).not.toBeNull()
+    expect(pile?.querySelectorAll('.omne-media-pile-card')).toHaveLength(2)
+    expect(document.querySelector('.omne-media-pile-count')?.textContent).toBe('2')
+    expect(document.querySelectorAll('ol .omne-process-row img')).toHaveLength(0)
   })
 
   it('draw nothing more without a drawing, or for a position that keeps none', async () => {
