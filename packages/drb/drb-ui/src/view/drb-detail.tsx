@@ -1,7 +1,5 @@
 import type {
-  DrbAvailabilityBody,
   DrbBody,
-  DrbMemberViewBody,
   DrbOperationBody,
   DrbProtocol,
   DrbViewBody,
@@ -35,17 +33,17 @@ import { useSessionNaming } from '../model/session-names.ts'
 import type { DrbSessionPicker } from '../model/sessions.ts'
 import {
   actorText,
-  availabilityText,
   entryText,
+  followedByPerson,
   fateRun,
   memberById,
   type MemberNaming,
   type SessionNaming,
+  refusalText,
   refusedText,
   remarkText,
   sessionLines,
   STANDING_WORD,
-  unaskedText,
   unreadText,
 } from '../model/words.ts'
 import { drbMember, drbRecord } from '../parts.ts'
@@ -53,6 +51,7 @@ import { ClosePanel, type Closing } from './close-panel.tsx'
 import { Drawn } from './drawn.tsx'
 import { HandToSession } from './hand-to-session.tsx'
 import { HandoffPanel } from './handoff-panel.tsx'
+import { MemberLine } from './member-line.tsx'
 import { MemberOperation } from './member-operation.tsx'
 import { NotePanel } from './note-panel.tsx'
 
@@ -68,6 +67,7 @@ export type DrbDetailProps = Readonly<{
   newId: () => string
   sessions?: Reader<DrbSessionPicker>
   onOpenSession?: (session: string, run?: string) => void
+  placeOf?: (ref: Readonly<{ kind: string; identity: string }>) => (() => void) | undefined
   onBack: () => void
   /** The DRB was deleted: the reading pane closes and the list is read again. */
   onGone: () => void
@@ -84,7 +84,7 @@ export function DrbDetail(props: DrbDetailProps): JSX.Element {
   )
   const [closing, setClosing] = useState<Closing | null>(null)
   const [handing, setHanding] = useState(false)
-  const [noting, setNoting] = useState(false)
+  const [noting, setNoting] = useState<Readonly<{ member: string | null }> | undefined>()
   const shown = view.kind === 'read' ? view.value : null
   const say = useSessionNaming(props.sessions, tenant)
   const picker = useReader(props.sessions ?? NO_PICKER)
@@ -103,14 +103,21 @@ export function DrbDetail(props: DrbDetailProps): JSX.Element {
             view={shown}
             onClose={setClosing}
             onHand={picker === undefined ? undefined : () => setHanding(true)}
-            onNote={() => setNoting(true)}
+            onNote={() => setNoting({ member: null })}
             {...props}
           />
         )}
       </ReadingToolbar>
       <ReadingDocument>
         <Drawn reading={view} reread={reread} refused={refusedText}>
-          {value => <Reading view={value} say={say} {...props} />}
+          {value => (
+            <Reading
+              view={value}
+              say={say}
+              onNoteMember={member => setNoting({ member })}
+              {...props}
+            />
+          )}
         </Drawn>
       </ReadingDocument>
       {closing === null ? null : (
@@ -128,17 +135,18 @@ export function DrbDetail(props: DrbDetailProps): JSX.Element {
           onCancel={() => setClosing(null)}
         />
       )}
-      {!noting || shown === null ? null : (
+      {noting === undefined || shown === null ? null : (
         <NotePanel
           client={client}
           tenant={tenant}
           view={shown}
+          member={noting.member}
           newId={props.newId}
           onDone={() => {
-            setNoting(false)
+            setNoting(undefined)
             props.onChanged()
           }}
-          onCancel={() => setNoting(false)}
+          onCancel={() => setNoting(undefined)}
         />
       )}
       {!handing || picker === undefined ? null : (
@@ -211,11 +219,10 @@ function Actions({
 }
 
 /** What it is, whose, in what state, who changed it; then its members, who uses it and what was done. */
-function Reading({
-  view,
-  say,
-  ...props
-}: DrbDetailProps & Readonly<{ view: DrbViewBody; say: SessionNaming }>) {
+type ReadingProps = DrbDetailProps &
+  Readonly<{ view: DrbViewBody; say: SessionNaming; onNoteMember: (member: string) => void }>
+
+function Reading({ view, say, ...props }: ReadingProps) {
   const { drb } = view
   const word = STANDING_WORD[view.standing]
   const roles = new Map(drb.definition.members.map(each => [each.id, each.role.name]))
@@ -349,15 +356,25 @@ function Record({ view, say, member, onOpenSession }: RecordProps) {
 
 type Chosen = Readonly<{ member: string; operation: DrbOperationBody }>
 
+const NOT_FOLLOWED: Readonly<Record<string, string>> = {
+  denied: '你没有权限做这件事。',
+  unknown: '不知道记下没有：再做一次是同一件事，不会订两遍。',
+  'basis-unavailable': '这次没有做：服务暂时不可用，稍后再试。',
+}
+type Told = Readonly<{ member: string; text: string }>
+
 /** The members in order; one operation of one member is open at a time, under that member. */
 function Members({
   view,
   client,
   tenant,
   newId,
+  placeOf,
   onChanged,
-}: DrbDetailProps & Readonly<{ view: DrbViewBody }>) {
+  onNoteMember,
+}: Omit<ReadingProps, 'say'>) {
   const [chosen, choose] = useState<Chosen | null>(null)
+  const [told, setTold] = useState<Told | null>(null)
   if (view.drb.definition.members.length === 0) return null
   if (view.members === null)
     return (
@@ -371,6 +388,19 @@ function Members({
         </FactList>
       </Section>
     )
+  const follow = async (member: string, on: boolean): Promise<void> => {
+    const body = { tenant, drb: view.drb.id, member }
+    try {
+      const answer = await (on ? client.follow(body) : client.unfollow(body))
+      if (answer.outcome === 'succeeded') setTold(null)
+      else if (answer.outcome === 'invalid' || answer.outcome === 'not-found')
+        setTold({ member, text: refusalText(answer.body) })
+      else setTold({ member, text: NOT_FOLLOWED[answer.outcome] ?? '没有收到确定的答复。' })
+    } catch {
+      setTold({ member, text: '请求没有发出。' })
+    }
+    onChanged()
+  }
   return (
     <Section id="drb-members" title="成员">
       {view.members.map(member => (
@@ -378,7 +408,12 @@ function Members({
           <MemberLine
             member={member}
             canWork={view.standing !== 'released'}
+            followed={followedByPerson(view.follows, member.member.id)}
+            told={told?.member === member.member.id ? told.text : null}
+            place={placeOf?.(member.member.ref)}
             onChoose={operation => choose({ member: member.member.id, operation })}
+            onFollow={on => void follow(member.member.id, on)}
+            onNote={() => onNoteMember(member.member.id)}
           />
           {chosen?.member !== member.member.id ? null : (
             <MemberOperation
@@ -396,66 +431,5 @@ function Members({
         </div>
       ))}
     </Section>
-  )
-}
-
-function MemberLine({
-  member,
-  canWork,
-  onChoose,
-}: Readonly<{
-  member: DrbMemberViewBody
-  canWork: boolean
-  onChoose: (operation: DrbOperationBody) => void
-}>) {
-  const { resolved, operations } = member
-  const what =
-    resolved.state === 'found'
-      ? `${resolved.title}：${resolved.describe}`
-      : resolved.state === 'not-found'
-        ? '找不到它，或你看不到它'
-        : unaskedText(resolved.reason)
-  const list = canWork && operations.state === 'supported' ? operations.list : []
-  return (
-    <FactList aria-label={`成员 ${member.member.role.name}`}>
-      <FactRow term={member.member.role.name}>
-        {member.member.role.purpose === '' ? what : `${member.member.role.purpose} · ${what}`}
-      </FactRow>
-      {member.availability.state === 'ready' ? null : (
-        <FactRow term="此刻">
-          <AvailabilityWord availability={member.availability} />
-        </FactRow>
-      )}
-      {list.length === 0 ? null : (
-        <FactRow term="能做">
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <IconButton label={`${member.member.role.name} 能做的操作`} size="icon-compact">
-                <MoreIcon aria-hidden="true" />
-              </IconButton>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start">
-              {list.map(operation => (
-                <DropdownMenuItem key={operation.name} onSelect={() => onChoose(operation)}>
-                  {operation.summary === '' ? operation.name : operation.summary}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </FactRow>
-      )}
-    </FactList>
-  )
-}
-
-function AvailabilityWord({ availability }: Readonly<{ availability: DrbAvailabilityBody }>) {
-  const text = availabilityText(availability)
-  const state = availability.state
-  if (state !== 'unavailable') return <>{text}</>
-  return (
-    <>
-      <StateWord state="unavailable" />
-      {text}
-    </>
   )
 }

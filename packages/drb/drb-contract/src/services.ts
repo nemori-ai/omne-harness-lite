@@ -4,7 +4,7 @@ import type { Derived } from './derive.ts'
 import type { Standing } from './lifecycle.ts'
 import type { Calling, Consumer, PortAnswer, PortRead } from './ports.ts'
 import type { Impact } from './release.ts'
-import type { Followed, Level, Recipient } from './subscriptions.ts'
+import type { Follow, Followed, Level, Recipient } from './subscriptions.ts'
 import type {
   Asker,
   Availability,
@@ -125,6 +125,7 @@ export type DrbView = Readonly<{
   aggregate: Aggregate | null
   users: PortRead<readonly Consumer[]>
   subscribers: PortRead<readonly string[]>
+  follows: readonly Follow[]
   recorded: number
   recent: readonly RecordRead[]
   handoffs: readonly RecordRead[]

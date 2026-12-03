@@ -10,6 +10,7 @@ import {
 } from '@omne-harness/notification-cordis-contract/cordis'
 import { sendAsSource } from '../../../src/rows/notification/source-send.ts'
 import { onReleaseTree, pollUntil, type ReleaseTree } from '../../support/release-tree.ts'
+import { drbsAs } from '../drb-resources/person.ts'
 import { askerOf, drbCall, heard, planned, sessionOf } from './tree.ts'
 
 const READ_ONLY = 'test.read-only'
@@ -185,6 +186,54 @@ describe('following a DRB and its members, on the release tree', () => {
           await heardReports(tree, b.session),
           await heard(tree, a.session),
         ]).toEqual([['r1'], ['r1'], []])
+      })
+      expect(exitCode).toBe(0)
+    },
+  )
+  it(
+    'the person follows one member through drbs/v2 and ends it: the subscription stands in Notification for the owner, and the view lists the follow from revision 4 on',
+    { tags: ['slow'], timeout: 600_000 },
+    async () => {
+      const options = { script: planned, permission: 'bypass-permissions' }
+      const exitCode = await onReleaseTree(options, async tree => {
+        const made = await drbsAs(tree)('create', {
+          title: 'poster',
+          purpose: 'the spring poster',
+          scope: '',
+          members: [
+            {
+              ref: { kind: 'dispatch.agent', identity: 'coding' },
+              role: { name: 'coder', purpose: '' },
+            },
+          ],
+          request: 'make-poster',
+        })
+        expect(made.outcome, JSON.stringify(made.body)).toBe('succeeded')
+        const drb = made.body['drb'].id as string
+        const person = drbsAs(tree, tree.home, 4)
+        const follows = async (revision: number) =>
+          (await drbsAs(tree, tree.home, revision)('show', { drb })).body['follows']
+        expect([await follows(4), await standing(tree, PERSON)]).toEqual([[], []])
+
+        expect(await person('follow', { drb, member: 'coder' })).toEqual({
+          outcome: 'succeeded',
+          body: { following: 2, waiting: [] },
+        })
+        expect(await standing(tree, PERSON)).toEqual(reports)
+        expect([await follows(4), await follows(3)]).toEqual([
+          [{ recipient: { kind: 'person' }, member: ['m1'], level: 'weak' }],
+          undefined,
+        ])
+        const again = await person('follow', { drb, member: 'coder' })
+        expect([again.outcome, await standing(tree, PERSON)]).toEqual(['succeeded', reports])
+
+        expect(await person('unfollow', { drb, member: 'coder' })).toEqual({
+          outcome: 'succeeded',
+          body: { following: 0, waiting: [] },
+        })
+        expect([await follows(4), await standing(tree, PERSON)]).toEqual([[], []])
+        const old = await drbsAs(tree, tree.home, 3)('follow', { drb, member: 'coder' })
+        expect([old.outcome, await standing(tree, PERSON)]).toEqual(['protocol-rejected', []])
       })
       expect(exitCode).toBe(0)
     },

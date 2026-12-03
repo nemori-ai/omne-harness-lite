@@ -1,5 +1,13 @@
 import type { AccessContribution } from '@omne-harness/access-cordis-contract'
-import type { Actor, Asker, DrbId, MemberId, Outcome, Refusal } from '@omne-harness/drb-contract'
+import type {
+  Actor,
+  Asker,
+  DrbId,
+  FollowInput,
+  MemberId,
+  Outcome,
+  Refusal,
+} from '@omne-harness/drb-contract'
 import { pageOf } from '@omne-harness/drb-contract'
 import type { DrbProtocol, DrbRefusalBody } from '@omne-harness/drb-protocol'
 import type { TenantId as LegalTenantId } from '@omne-harness/legal-identity'
@@ -47,12 +55,15 @@ const refused = (refusal: Refusal): Refused =>
     ? { outcome: 'not-found', body: refusalOf(refusal) }
     : { outcome: 'invalid', body: refusalOf(refusal) }
 
-const followOf = (body: Readonly<{ drb: string; consumer: string; member?: string }>) =>
-  ({
-    recipient: { kind: 'session', consumer: body.consumer },
-    drb: body.drb as DrbId,
-    member: body.member ?? null,
-  }) as const
+/** A follow as the domain takes it: of the session named, or of the person who asks when none is. */
+const followOf = (
+  body: Readonly<{ drb: string; consumer?: string; member?: string }>,
+): FollowInput => ({
+  recipient:
+    body.consumer === undefined ? { kind: 'person' } : { kind: 'session', consumer: body.consumer },
+  drb: body.drb as DrbId,
+  member: body.member ?? null,
+})
 
 async function settled<T>(call: () => Promise<Outcome<T>>): Promise<Outcome<T> | null> {
   try {
@@ -252,6 +263,22 @@ function useHandlers(input: DrbContributionInput) {
       value => succeeded(value),
     )
   }
+  const follow: Handlers['follow'] = async (call, body) => {
+    const ready = await prepare(input, call.principal, body.tenant)
+    if (ready.outcome !== null) return ready
+    return committing(
+      () => ready.faces.use.subscribe(ready.asker, followOf(body)),
+      value => succeeded(value),
+    )
+  }
+  const unfollow: Handlers['unfollow'] = async (call, body) => {
+    const ready = await prepare(input, call.principal, body.tenant)
+    if (ready.outcome !== null) return ready
+    return committing(
+      () => ready.faces.use.unsubscribe(ready.asker, followOf(body)),
+      value => succeeded(value),
+    )
+  }
   const handoff: Handlers['handoff'] = async (call, body) => {
     const ready = await prepare(input, call.principal, body.tenant)
     if (ready.outcome !== null) return ready
@@ -272,7 +299,7 @@ function useHandlers(input: DrbContributionInput) {
       done => recalled(done.recalled, { seq: done.seq }),
     )
   }
-  return { use, leave, subscribe, unsubscribe, handoff, note }
+  return { use, leave, subscribe, unsubscribe, follow, unfollow, handoff, note }
 }
 
 function workHandlers(input: DrbContributionInput) {

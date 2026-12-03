@@ -31,7 +31,7 @@ import {
 } from '@omne-harness/human-intervention-ui/cordis'
 import { accountPreferencesKey, identityUiModule } from '@omne-harness/identity-ui/cordis'
 import '@omne-harness/identity-ui/identity-ui.css'
-import { createMcpUiModule } from '@omne-harness/mcp-ui/cordis'
+import { createMcpUiModule, MCP_CATEGORY } from '@omne-harness/mcp-ui/cordis'
 import '@omne-harness/mcp-ui/mcp-ui.css'
 import { createMediaUiModule, mediaPictureIntakeKey } from '@omne-harness/media-ui/cordis'
 import '@omne-harness/media-ui/media-ui.css'
@@ -95,7 +95,11 @@ import { createToolUiModule } from '@omne-harness/tool-ui/cordis'
 import { storedLayouts } from '@omne-harness/usage-ui'
 import { createUsageUiModule } from '@omne-harness/usage-ui/cordis'
 import '@omne-harness/usage-ui/usage-ui.css'
-import { workspaceChoicesKey, workspaceUiModule } from '@omne-harness/workspace-ui/cordis'
+import {
+  WORKSPACES_PAGE_ID,
+  workspaceChoicesKey,
+  workspaceUiModule,
+} from '@omne-harness/workspace-ui/cordis'
 import '@omne-harness/workspace-ui/workspace-ui.css'
 import { PDF_DATA } from '../shared/pdf-data.ts'
 import { pluginFilePath } from '../shared/plugin-path.ts'
@@ -163,6 +167,13 @@ const STANDING_TARGETS = {
   job: scheduleJobTarget,
   schedule: scheduleTarget,
   session: (ref: string) => conversationTarget(ref),
+} as const
+
+const DRB_PLACES = {
+  workspace: () => ({ page: WORKSPACES_PAGE_ID }),
+  'mcp.endpoint': (name: string) => assetsPageTarget(MCP_CATEGORY, name),
+  asset: (ref: string) => ({ page: ASSETS_PAGE, subject: ref }),
+  schedule: scheduleTarget,
 } as const
 
 function pageDrawn(): boolean {
@@ -243,6 +254,7 @@ export function pageAssembly({ store, looks, viewing }: PageOptions): Assembly {
         sessions: sessionPickerKey,
         objectPickers: notificationObjectPicker,
         conversation: conversationTarget,
+        places: DRB_PLACES,
       }),
       createUsageUiModule({
         sessionSide,

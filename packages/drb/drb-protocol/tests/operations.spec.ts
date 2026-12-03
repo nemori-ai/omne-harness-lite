@@ -64,6 +64,8 @@ const COMMITS = [
   'leave',
   'subscribe',
   'unsubscribe',
+  'follow',
+  'unfollow',
   'handoff',
   'note',
   'do',
@@ -269,7 +271,7 @@ describe('reading', () => {
     expect(bad.map(each => readSample(operations.create.outcomes.succeeded, each).ok)).toEqual(
       Array(4).fill(false),
     )
-    expect(revisionOf(drbProtocol)).toBe(3)
+    expect(revisionOf(drbProtocol)).toBe(4)
   })
 
   it('from revision 3 carries what a waking found of each member, apart from the entries, in show and in history', () => {
@@ -321,6 +323,41 @@ describe('reading', () => {
     expectRoundTrip(operations.subscribe.outcomes.succeeded, {})
     expectRoundTrip(operations.unsubscribe.outcomes.succeeded, { following: 0, waiting: [] })
     expect(readSample(operations.subscribe.body, { ...body, member: 7 }).ok).toBe(false)
+  })
+
+  it('from revision 4 the person who asks follows a DRB or one member and ends it, and a view lists who follows what', () => {
+    const body = { tenant, drb: 'drb_1' }
+    for (const name of ['follow', 'unfollow'] as const) {
+      expectRoundTrip(operations[name].body, body)
+      expectRoundTrip(operations[name].body, { ...body, member: 'spring/mail' })
+      expectRoundTrip(operations[name].outcomes.succeeded, { following: 1, waiting: [] })
+      expect(readSample(operations[name].body, { ...body, consumer: 's' }).ok).toBe(false)
+      expect([operations[name].since, operations[name].effect]).toEqual([4, 'commit'])
+    }
+    const VIEW = {
+      drb,
+      standing: 'awake',
+      members: null,
+      aggregate: null,
+      users: { kind: 'read', value: [] },
+      subscribers: { kind: 'read', value: [] },
+      recent: [],
+      pending: [],
+    }
+    const mine = { recipient: { kind: 'person' }, member: ['m1'], level: 'weak' }
+    const session = {
+      recipient: { kind: 'session', consumer: 'session-1' },
+      member: null,
+      level: 'strong',
+    }
+    const shown = readSample(operations.show.outcomes.succeeded, { ...VIEW, follows: [mine] })
+    expect(shown.ok).toBe(true)
+    expectRoundTrip(operations.show.outcomes.succeeded, { ...VIEW, follows: [mine, session] })
+    expectRoundTrip(operations.show.outcomes.succeeded, VIEW)
+    const odd = { ...mine, level: 'loud' }
+    expect(readSample(operations.show.outcomes.succeeded, { ...VIEW, follows: [odd] }).ok).toBe(
+      false,
+    )
   })
 
   it('from revision 2 leaves a remark on a DRB or a member under an optional request key, and reads it back in the record', () => {

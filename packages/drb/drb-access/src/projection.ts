@@ -233,6 +233,11 @@ export function viewOf(view: DrbView): DrbViewBody {
           }
         : users,
     subscribers: view.subscribers,
+    follows: view.follows.map(({ recipient, member, level }) => ({
+      recipient,
+      member: member === null ? null : [...member],
+      level,
+    })),
     recorded: view.recorded,
     recent: recent.entries,
     handoffs: recordOf(view.handoffs).entries,

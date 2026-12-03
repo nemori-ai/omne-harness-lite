@@ -15,7 +15,7 @@ import {
 import { useState, type JSX } from 'react'
 import { fieldsOf, inputOfFields, inputOfJson, jsonText, type FieldSpec } from '../model/fields.ts'
 import type { Answer } from '../model/reading.ts'
-import { refusalText } from '../model/words.ts'
+import { operationLabel, parameterHint, parameterLabel, refusalText } from '../model/words.ts'
 import { drbOperation } from '../parts.ts'
 
 type Client = ClientOf<DrbProtocol>
@@ -93,11 +93,7 @@ export function MemberOperation(props: MemberOperationProps): JSX.Element {
   }
   const id = `drb-do-${member}-${operation.name}`
   return (
-    <div
-      {...drbOperation.props}
-      aria-label={operation.summary === '' ? operation.name : operation.summary}
-      role="group"
-    >
+    <div {...drbOperation.props} aria-label={operationLabel(operation)} role="group">
       {fields === null ? (
         <Field id={id} label="参数（JSON）" hint={jsonText(operation.parameters)}>
           <Textarea id={id} value={json} onChange={event => setJson(event.target.value)} />
@@ -134,8 +130,10 @@ function OneField({
   value,
   onChange,
 }: Readonly<{ id: string; field: FieldSpec; value: string; onChange: (value: string) => void }>) {
-  const label = field.required ? field.name : `${field.name}（可不填）`
-  const hint = field.hint === '' ? {} : { hint: field.hint }
+  const named = parameterLabel(field.name)
+  const label = field.required ? named : `${named}（可不填）`
+  const said = parameterHint(field.hint)
+  const hint = said === '' ? {} : { hint: said }
   return (
     <Field id={id} label={label} {...hint}>
       {field.kind === 'boolean' ? (

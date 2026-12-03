@@ -2833,6 +2833,81 @@ declare const view: {
                 ];
             };
         };
+        readonly follows: {
+            readonly rule: {
+                readonly kind: 'array';
+                readonly item: {
+                    readonly kind: 'object';
+                    readonly fields: {
+                        readonly recipient: {
+                            rule: {
+                                readonly kind: 'one-of';
+                                readonly rules: readonly [
+                                    {
+                                        readonly kind: 'object';
+                                        readonly fields: {
+                                            readonly kind: {
+                                                rule: {
+                                                    readonly kind: 'literal';
+                                                    readonly values: readonly [
+                                                        "person"
+                                                    ];
+                                                };
+                                            };
+                                        };
+                                    },
+                                    {
+                                        readonly kind: 'object';
+                                        readonly fields: {
+                                            readonly kind: {
+                                                rule: {
+                                                    readonly kind: 'literal';
+                                                    readonly values: readonly [
+                                                        "session"
+                                                    ];
+                                                };
+                                            };
+                                            readonly consumer: {
+                                                rule: {
+                                                    readonly kind: 'text';
+                                                };
+                                            };
+                                        };
+                                    }
+                                ];
+                            };
+                        };
+                        readonly member: {
+                            rule: {
+                                readonly kind: 'one-of';
+                                readonly rules: readonly [
+                                    {
+                                        readonly kind: 'array';
+                                        readonly item: {
+                                            readonly kind: 'text';
+                                        };
+                                    },
+                                    {
+                                        readonly kind: 'null';
+                                    }
+                                ];
+                            };
+                        };
+                        readonly level: {
+                            rule: {
+                                readonly kind: 'literal';
+                                readonly values: readonly [
+                                    "weak",
+                                    "strong"
+                                ];
+                            };
+                        };
+                    };
+                };
+            };
+            readonly optional: true;
+            readonly since: 4;
+        };
         readonly recorded: {
             readonly rule: {
                 readonly kind: 'count';
@@ -4251,6 +4326,16 @@ export declare const drbProtocol: {
                         readonly minted: number;
                         readonly updatedAt: import("@omne-harness/utc-instant").Instant;
                     };
+                    readonly follows?: readonly {
+                        readonly level: "strong" | "weak";
+                        readonly member: readonly string[] | null;
+                        readonly recipient: {
+                            readonly kind: "person";
+                        } | {
+                            readonly consumer: string;
+                            readonly kind: "session";
+                        };
+                    }[];
                     readonly handoffs?: readonly {
                         readonly at: import("@omne-harness/utc-instant").Instant;
                         readonly by: {
@@ -5689,6 +5774,86 @@ export declare const drbProtocol: {
             readonly effect: 'commit';
             readonly body: import("@omne-harness/public-contract").Codec<{
                 readonly consumer: string;
+                readonly drb: string;
+                readonly member?: string;
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+            }>;
+        };
+        readonly follow: {
+            readonly outcomes: {
+                readonly invalid: import("@omne-harness/public-contract").Codec<{
+                    readonly code: string;
+                    readonly detail?: {
+                        readonly kind: 'object';
+                        readonly entries: readonly import("@omne-harness/json-text").JsonEntry[];
+                    };
+                    readonly next: string;
+                    readonly reason: string;
+                }>;
+                readonly 'not-found': import("@omne-harness/public-contract").Codec<{
+                    readonly code: string;
+                    readonly detail?: {
+                        readonly kind: 'object';
+                        readonly entries: readonly import("@omne-harness/json-text").JsonEntry[];
+                    };
+                    readonly next: string;
+                    readonly reason: string;
+                }>;
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly following?: number;
+                    readonly waiting?: readonly string[];
+                }>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+                readonly unknown: true;
+            };
+            readonly identity: 'login';
+            readonly limit: 'small';
+            readonly countsAsAccess: true;
+            readonly effect: 'commit';
+            readonly since: 4;
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly drb: string;
+                readonly member?: string;
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+            }>;
+        };
+        readonly unfollow: {
+            readonly outcomes: {
+                readonly invalid: import("@omne-harness/public-contract").Codec<{
+                    readonly code: string;
+                    readonly detail?: {
+                        readonly kind: 'object';
+                        readonly entries: readonly import("@omne-harness/json-text").JsonEntry[];
+                    };
+                    readonly next: string;
+                    readonly reason: string;
+                }>;
+                readonly 'not-found': import("@omne-harness/public-contract").Codec<{
+                    readonly code: string;
+                    readonly detail?: {
+                        readonly kind: 'object';
+                        readonly entries: readonly import("@omne-harness/json-text").JsonEntry[];
+                    };
+                    readonly next: string;
+                    readonly reason: string;
+                }>;
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly following?: number;
+                    readonly waiting?: readonly string[];
+                }>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+                readonly unknown: true;
+            };
+            readonly identity: 'login';
+            readonly limit: 'small';
+            readonly countsAsAccess: true;
+            readonly effect: 'commit';
+            readonly since: 4;
+            readonly body: import("@omne-harness/public-contract").Codec<{
                 readonly drb: string;
                 readonly member?: string;
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;

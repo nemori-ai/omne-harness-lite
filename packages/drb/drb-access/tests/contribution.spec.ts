@@ -26,6 +26,8 @@ const SAMPLES: Readonly<Record<Name, (drb: string) => unknown>> = {
   leave: () => ({ tenant: TENANT, session: 'session-2', controlId: 'c1' }),
   subscribe: drb => ({ tenant: TENANT, drb, consumer: 'session-2', filter: null }),
   unsubscribe: drb => ({ tenant: TENANT, drb, consumer: 'session-2' }),
+  follow: drb => ({ tenant: TENANT, drb }),
+  unfollow: drb => ({ tenant: TENANT, drb }),
   handoff: drb => ({ tenant: TENANT, drb, to: 'session-2', request: 'h1', words: 'go on' }),
   note: drb => ({ tenant: TENANT, drb, member: null, words: 'the 12th', request: null }),
   do: drb => ({
@@ -349,6 +351,26 @@ describe('using, through the real services', () => {
     ).toEqual({
       outcome: 'basis-unavailable',
     })
+  })
+
+  it('the person who asks follows the DRB and ends it; the view lists who follows what', async () => {
+    const w = world()
+    const drb = await w.make()
+    const body = { tenant: TENANT, drb }
+    const follows = async () => (await w.call('show', body)).body.follows
+    expect(await follows()).toEqual([])
+    expect(await w.call('follow', body)).toEqual({
+      outcome: 'succeeded',
+      body: { following: 1, waiting: [] },
+    })
+    expect(await follows()).toEqual([{ recipient: { kind: 'person' }, member: null, level: 'weak' }])
+    const one = await w.call('follow', { ...body, member: 'drafts' })
+    expect([one.outcome, one.body.code]).toEqual(['invalid', 'query-only'])
+    expect(await w.call('unfollow', body)).toEqual({
+      outcome: 'succeeded',
+      body: { following: 0, waiting: [] },
+    })
+    expect(await follows()).toEqual([])
   })
 
   it('subscribes and unsubscribes a consumer, and hands over to a named session', async () => {
