@@ -14,8 +14,4 @@ export {
   type SearxngSearchConfiguration,
 } from './web/searxng-codec.ts'
 
-export {
-  claimSearchPosition,
-  executeBoundWebSearch,
-  searchTargetFingerprint,
-} from './web/search-position.ts'
+export { executeBoundWebSearch, searchTargetFingerprint } from './web/search-position.ts'

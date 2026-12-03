@@ -10,6 +10,7 @@ export type WebSearchRequest = Readonly<{
   body?: string
 }>
 export interface WebSearchCodec {
+  acceptsConfiguration(configuration: unknown): boolean
   encode(input: WebSearchInput, configuration: unknown): Outcome<WebSearchRequest, WebFailure>
   decode(
     value: unknown,

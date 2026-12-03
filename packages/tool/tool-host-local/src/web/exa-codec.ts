@@ -50,9 +50,14 @@ const responseSchema = z.looseObject({
   error: z.unknown().optional(),
 })
 export const exaSearchCodec: WebSearchCodec = Object.freeze<WebSearchCodec>({
+  acceptsConfiguration: configuration =>
+    exaSearchConfigurationSchema.safeParse(configuration).success,
   encode(input, configuration) {
     const parsed = exaSearchConfigurationSchema.safeParse(configuration)
-    if (!parsed.success) return protocolFailure('unsupported Exa configuration')
+    if (!parsed.success)
+      return protocolFailure(
+        `unsupported Exa configuration: ${(parsed.error.issues[0]?.message ?? 'invalid options').slice(0, 256)}`,
+      )
     const { highlightChars, ...settings } = parsed.data
     return succeed({
       method: 'POST',

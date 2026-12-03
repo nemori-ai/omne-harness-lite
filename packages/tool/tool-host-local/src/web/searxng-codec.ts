@@ -39,9 +39,14 @@ const responseSchema = z.looseObject({
   error: z.unknown().optional(),
 })
 export const searxngSearchCodec: WebSearchCodec = Object.freeze<WebSearchCodec>({
+  acceptsConfiguration: configuration =>
+    searxngSearchConfigurationSchema.safeParse(configuration).success,
   encode(input, configuration) {
     const parsed = searxngSearchConfigurationSchema.safeParse(configuration)
-    if (!parsed.success) return protocolFailure('unsupported SearXNG configuration')
+    if (!parsed.success)
+      return protocolFailure(
+        `unsupported SearXNG configuration: ${(parsed.error.issues[0]?.message ?? 'invalid options').slice(0, 256)}`,
+      )
     const config = parsed.data
     const fields: Record<string, string> = { q: input.query, format: 'json' }
     if (config.engines) fields.engines = config.engines.join(',')

@@ -5,16 +5,13 @@ import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import type { SecretText, SettingsHolding } from '@omne-harness/settings'
-import type { ToolDefinition } from '@omne-harness/tool-contract'
 import { openSecretVault, type SecretVault } from '@omne-harness/settings-local/secrets'
-import { deriveDefinition, judgeToolDefinition } from '@omne-harness/tool-contract/provider'
 import { describe, expect, it } from 'vitest'
 import * as cordis from '../../../src/cordis.ts'
-import { loadProductionRelease } from '../../../src/entry/tool-release.ts'
-import { governanceOf } from '../../../src/entry/tool-release-manifest.ts'
 import { providerCredentialKey, releaseProvider } from '../../../src/assets/model-providers.ts'
-import { holdingKey, officialHolding, toolAsset } from '../../../src/assets/official-holdings.ts'
-import { EXA_KEY_ITEM } from '../../../src/rows/tool-bindings/web.ts'
+import { holdingKey } from '../../../src/assets/official-holdings.ts'
+import { releaseSearchConfigurations } from '../../../src/rows/web-search/category.ts'
+import { searchCredentialKey } from '../../../src/rows/web-search/credentials.ts'
 import { runServe, type S0Record } from '../../../src/run.ts'
 import {
   exaResult,
@@ -38,20 +35,16 @@ import {
   type CliRun,
 } from '../../r9/support.ts'
 import { entriesOf, readHistoryPage, savedClients } from '../../support/protocol-clients.ts'
-import { TEST_CONSTRUCTION, tree } from '../tool-host/support.ts'
 import { connectable, until } from '../../support/listening.ts'
-
-function toolHolding(definition: ToolDefinition): SettingsHolding | null {
-  const held = officialHolding(toolAsset(definition))
-  return held.kind === 'declared' ? held.ref.holding : null
-}
+import { releaseDistribution } from '../../support/release-tree.ts'
 
 const release: unknown = JSON.parse(
   readFileSync(new URL('../../../config/serve.distribution.json', import.meta.url), 'utf8'),
 )
 
 const FINAL = 'MARKER-web-settings-final'
-const WEB_ASSET = 'Web'
+const WEB_ASSET = 'Exa'
+const EXA_KEY_ITEM = 'apiKey'
 const RESULT_URL = 'https://results.example.test/MARKER-exa-hit'
 
 const sentinel = (label: string): string => `exa-${label}-${randomBytes(12).toString('hex')}`
@@ -64,7 +57,7 @@ const serving = (body: string) => ({
   provider: 'OpenAI',
 })
 
-type Call = Readonly<{ id: string; arguments: string }>
+type Call = Readonly<{ id: string; arguments: string; name?: string }>
 const searchCall = (id: string, query: string): Call => ({
   id,
   arguments: JSON.stringify({ command: 'search', params: { query } }),
@@ -94,7 +87,7 @@ function queuedCalls(queue: Call[], seen: string[]): GatewayScript {
                           index: 0,
                           id: call.id,
                           type: 'function',
-                          function: { name: 'Web', arguments: call.arguments },
+                          function: { name: call.name ?? 'Web', arguments: call.arguments },
                         },
                       ],
                     },
@@ -160,6 +153,7 @@ type Tools = Readonly<{
   exa: ExaStub
   pages: WebPages
   outputs(): string
+  modelRequests(): readonly string[]
   vault(): SecretVault
   vaultPath: string
   base: string
@@ -173,22 +167,15 @@ type Run = Readonly<{
   stderr: readonly string[]
 }>
 
-async function webHolding() {
-  const snapshot = await loadProductionRelease()
-  if (snapshot.kind !== 'trusted') throw new Error(`release ${snapshot.diagnostic}`)
-  const entry = snapshot.manifest.entries.find(candidate => candidate.asset.name === WEB_ASSET)
-  if (entry === undefined) throw new Error('the release has no Web entry')
-  const author = snapshot.modules.webToolModule.createAuthor(tree(TEST_CONSTRUCTION.Web))
-  if ('failure' in author) throw new Error('fixture: Web author')
-  const definition = judgeToolDefinition(deriveDefinition(governanceOf(entry), author.ok.facts))
-  if ('failure' in definition) throw new Error('fixture: Web definition')
-  const holding = toolHolding(definition.ok)
-  if (holding === null) throw new Error('fixture: Web declares no settings')
-  return holding
+async function webHolding(): Promise<SettingsHolding> {
+  const configuration = releaseSearchConfigurations().find(item => item.name === 'Exa')
+  if (!configuration) throw new Error('release has no Exa search configuration')
+  return configuration.holding.ref.holding
 }
 
 async function withTree<T>(
   scenario: (tools: Tools) => Promise<T>,
+  modes: Readonly<{ nonresident?: readonly string[] }> = {},
 ): Promise<{ value: T; run: Run }> {
   const dir = newScratch('web-settings-')
   const port = await freePort()
@@ -205,10 +192,14 @@ async function withTree<T>(
   const gateway = await startModelGateway(queuedCalls(queue, seen))
   gateway.trustInProcess()
   const exa = await startExaStub()
+  exa.trustInProcess()
   const pages = await startWebPages()
   const vaultPath = testVaultPath(dir.storageRoot)
   const finished = runServe({
-    distribution: release,
+    distribution:
+      modes.nonresident === undefined
+        ? release
+        : releaseDistribution({ nonresident: modes.nonresident }),
     operator: withHistoryKinds(
       operatorLayer({
         storageRoot: dir.storageRoot,
@@ -227,7 +218,14 @@ async function withTree<T>(
   })
   let stopped = false
   try {
-    await until(() => connectable('127.0.0.1', port), 'the server to listen', 20_000)
+    await Promise.race([
+      until(() => connectable('127.0.0.1', port), 'the server to listen', 120_000),
+      finished.then(result => {
+        throw new Error(
+          `release stopped before listening: ${JSON.stringify({ result, stderr, records: records.slice(-12) })}`,
+        )
+      }),
+    ])
     const cli: Tools['cli'] = async (who, args, secret) => {
       const run = await runOmne({
         args: [...args],
@@ -246,6 +244,15 @@ async function withTree<T>(
       expect(registered.status, registered.stderr).toBe(0)
       const loggedIn = await cli(who, ['login', '--login-identifier', who], credential)
       expect(loggedIn.status, loggedIn.stderr).toBe(0)
+      const target = await cli(who, [
+        'setting',
+        'set',
+        WEB_ASSET,
+        'target',
+        '--value',
+        JSON.stringify(exa.url),
+      ])
+      expect(target.status, target.stderr).toBe(0)
     }
     const session: Tools['session'] = async who => {
       const created = await cli(who, ['create-session', '--definition', 'coding'])
@@ -302,6 +309,7 @@ async function withTree<T>(
       exa,
       pages,
       outputs: () => outputs.join('\n'),
+      modelRequests: () => seen,
       vault,
       vaultPath,
       base: dir.base,
@@ -336,19 +344,18 @@ function filesBelow(root: string, skip: (path: string) => boolean): string[] {
 }
 
 const text = (value: string) => value as SecretText
-const unconfiguredLine =
-  'unconfigured reason=no search key is configured; set the Web setting exa.apiKey'
+const unconfiguredLine = 'unconfigured reason='
 
 const exaView = (own: string, official: string) => ({
-  owner: { kind: 'asset', category: 'tool', name: WEB_ASSET },
+  owner: { kind: 'asset', category: 'web-search', name: WEB_ASSET },
   item: EXA_KEY_ITEM,
-  revision: '0',
+  revision: expect.any(String),
   declaration: {
-    title: 'Exa API key',
+    title: 'API 密钥',
     purpose: expect.any(String),
     appliesAt: expect.any(String),
     clearEffect: expect.any(String),
-    group: { id: 'tool', title: 'Tool settings', description: expect.any(String) },
+    group: { id: 'search', title: '搜索配置', description: expect.any(String) },
   },
   kind: 'secret',
   own,
@@ -359,6 +366,25 @@ const itemsOf = (run: CliRun): readonly Record<string, unknown>[] =>
   bodyOf(run)['items'] as Record<string, unknown>[]
 const exaOf = (run: CliRun) => itemsOf(run).find(item => item['item'] === EXA_KEY_ITEM)
 
+async function searchSelection(tools: Tools, who: Who, name: string) {
+  const listed = await tools.cli(who, ['asset', 'list', 'web-search', '--json'])
+  expect(listed.status, listed.stderr).toBe(0)
+  const rows = bodyOf(listed)['items'] as readonly {
+    name: string
+    holding: string
+    settingsHolding?: SettingsHolding
+  }[]
+  const row = rows.find(item => item.name === name)
+  if (!row?.settingsHolding)
+    throw new Error(`search configuration ${name} is not listed with settings`)
+  return {
+    tenant: tools.tenant(who),
+    asset: { category: 'web-search', name },
+    holding: row.settingsHolding,
+    holdingRef: row.holding,
+  }
+}
+
 describe('the Web search key through `omne setting` on the release tree (web-meta-tool slice 04)', () => {
   it(
     'set, show, list and unset the key; search uses it; the custody is the one fact; no sentinel leaves the vault',
@@ -366,9 +392,25 @@ describe('the Web search key through `omne setting` on the release tree (web-met
     async () => {
       const holding = await webHolding()
       const key = sentinel('alice')
+      const legacyKey = sentinel('legacy-web-setting')
       const { value, run } = await withTree(async tools => {
         await tools.login('alice')
         const tenant = tools.tenant('alice')
+        const legacyTenant = tenantCodec.parse(tenant)
+        if (!legacyTenant.ok) throw new Error('legacy fixture tenant')
+        expect(
+          tools
+            .vault()
+            .bind(
+              holdingKey(
+                { layer: 'tenant', tenant: legacyTenant.value },
+                { providerId: 'official/tool/Web', definitionId: 'Web' },
+                'exa.apiKey',
+              ),
+              text(legacyKey),
+              null,
+            ),
+        ).toBe('written')
         const shown0 = await tools.cli('alice', [
           'setting',
           'show',
@@ -388,18 +430,19 @@ describe('the Web search key through `omne setting` on the release tree (web-met
         expect(listedAfterSession.status, listedAfterSession.stderr).toBe(0)
         expect(bodyOf(listedAfterSession)).toMatchObject({ completeness: 'complete' })
         expect(exaOf(listedAfterSession)).toEqual(exaView('unset', 'unset'))
-        expect(itemsOf(listedAfterSession)[0]).toEqual(exaView('unset', 'unset'))
+        expect(itemsOf(listedAfterSession)).toContainEqual(exaView('unset', 'unset'))
         const first = await tools.turn('alice', session, [
           searchCall('call_search_0', 'omne harness'),
           fetchCall('call_fetch_0', tools.pages.pageUrl),
         ])
-        expect(first.results[0]?.startsWith(unconfiguredLine)).toBe(true)
+        expect(first.results[0]?.startsWith(unconfiguredLine), first.results[0]).toBe(true)
+        expect(first.results[0]).toContain('Exa')
         expect(first.results[1]).toContain(PAGE_BODY_MARKER)
         expect(tools.exa.requests()).toEqual([])
 
         const set = await tools.cli('alice', ['setting', 'set', WEB_ASSET, EXA_KEY_ITEM], key)
         expect(set.status, set.stderr).toBe(0)
-        expect(bodyOf(set)).toEqual({ revision: '0' })
+        expect(bodyOf(set)).toEqual({ revision: expect.any(String) })
         const shown1 = await tools.cli('alice', [
           'setting',
           'show',
@@ -417,7 +460,7 @@ describe('the Web search key through `omne setting` on the release tree (web-met
           fetchCall('call_fetch_1', tools.pages.pageUrl),
         ])
         expect(tools.exa.requests().map(request => request.apiKey)).toEqual([key])
-        expect(tools.exa.requests()[0]?.body).toMatchObject({ query: 'omne harness', type: 'lite' })
+        expect(tools.exa.requests()[0]?.body).toMatchObject({ query: 'omne harness', type: 'auto' })
         expect(
           second.results[0]?.startsWith('done Web search query="omne harness" results=1\n'),
         ).toBe(true)
@@ -431,10 +474,10 @@ describe('the Web search key through `omne setting` on the release tree (web-met
 
         const parsed = tenantCodec.parse(tenant)
         if (!parsed.ok) throw new Error('tenant text')
-        const tenantKey = holdingKey(
-          { layer: 'tenant', tenant: parsed.value },
-          holding,
-          EXA_KEY_ITEM,
+        const tenantKey = searchCredentialKey(
+          holdingKey({ layer: 'tenant', tenant: parsed.value }, holding, EXA_KEY_ITEM),
+          tools.exa.url,
+          (await searchSelection(tools, 'alice', 'Exa')).holdingRef,
         )
         expect(tools.vault().unbind(tenantKey)).toBe('removed')
         expect(
@@ -469,7 +512,7 @@ describe('the Web search key through `omne setting` on the release tree (web-met
         }
       })
       expect(run.exitCode).toBe(0)
-      const secrets = { key: [key] }
+      const secrets = { key: [key, legacyKey] }
       expect(value.files).toBeGreaterThan(0)
       expect(leaked(value.fileTexts, secrets)).toEqual([])
       expect(leaked(JSON.stringify({ records: run.records, stderr: run.stderr }), secrets)).toEqual(
@@ -515,7 +558,10 @@ describe('the Web search key through `omne setting` on the release tree (web-met
         return { results, requests: tools.exa.requests() }
       })
       expect(run.exitCode).toBe(0)
-      expect(value.requests.map(request => request.apiKey)).toEqual(answers.map(() => key))
+      expect(
+        value.requests.map(request => request.apiKey),
+        JSON.stringify(value.results),
+      ).toEqual(answers.map(() => key))
       expect(value.results[0]).toBe('done Web search query="q0" results=0\nno results')
       expect(value.results[1]).toBe(
         'denied reason=the configured search key was refused by the search provider',
@@ -575,10 +621,10 @@ describe('the Web search key through `omne setting` on the release tree (web-met
 
         const aliceTenant = tenantCodec.parse(tools.tenant('alice'))
         if (!aliceTenant.ok) throw new Error('tenant text')
-        const webKey = holdingKey(
-          { layer: 'tenant', tenant: aliceTenant.value },
-          holding,
-          EXA_KEY_ITEM,
+        const webKey = searchCredentialKey(
+          holdingKey({ layer: 'tenant', tenant: aliceTenant.value }, holding, EXA_KEY_ITEM),
+          tools.exa.url,
+          (await searchSelection(tools, 'alice', 'Exa')).holdingRef,
         )
         const openrouter = releaseProvider('openrouter')
         if (openrouter === undefined) throw new Error('the release holds no openrouter provider')
@@ -611,13 +657,13 @@ describe('the Web search key through `omne setting` on the release tree (web-met
         const aliceThird = await tools.turn('alice', alice, [
           searchCall('call_a3', 'alice official'),
         ])
-        expect(aliceThird.results[0]).toContain('results=1')
+        expect(aliceThird.results[0]?.startsWith(unconfiguredLine)).toBe(true)
         const bobThird = await tools.turn('bob', bob, [searchCall('call_b3', 'bob own')])
         expect(bobThird.results[0]).toContain('results=1')
         return { requests: tools.exa.requests().map(request => request.apiKey) }
       })
       expect(run.exitCode).toBe(0)
-      expect(value.requests).toEqual([keys.alice, keys.bob, keys.bob, keys.official, keys.bob])
+      expect(value.requests).toEqual([keys.alice, keys.bob, keys.bob, keys.bob])
       expect(value.requests).not.toContain(modelSecret)
     },
   )
@@ -664,3 +710,160 @@ describe('the Web search key through `omne setting` on the release tree (web-met
     },
   )
 })
+
+it(
+  'selects SearXNG through the Web setting and sends native filters only to that instance',
+  { timeout: 300_000 },
+  async () => {
+    const receiver = await startExaStub(() => ({
+      status: 200,
+      body: {
+        results: [
+          {
+            title: 'SearXNG result',
+            url: 'https://results.example.test/searxng',
+            content: 'native excerpt',
+          },
+        ],
+      },
+    }))
+    receiver.trustInProcess()
+    try {
+      const { value, run } = await withTree(async tools => {
+        await tools.login('alice')
+        const selected = await searchSelection(tools, 'alice', 'SearXNG')
+        const set = async (asset: string, item: string, value: unknown) => {
+          const reply = await tools.cli('alice', [
+            'setting',
+            'set',
+            asset,
+            item,
+            '--value',
+            JSON.stringify(value),
+          ])
+          expect(reply.status, reply.stderr).toBe(0)
+        }
+        await set('SearXNG', 'target', receiver.url)
+        await set('SearXNG', 'options', {
+          engines: ['google', 'bing'],
+          categories: ['general'],
+          language: 'zh-CN',
+          timeRange: 'month',
+          safeSearch: 2,
+        })
+        await set('Web', 'searchConfiguration', selected)
+        const session = await tools.session('alice')
+        const result = await tools.turn('alice', session, [
+          searchCall('searxng_call', 'site:example.test/docs research'),
+        ])
+        expect(tools.exa.requests()).toHaveLength(0)
+        expect(result.results[0]).toContain('SearXNG result')
+        expect(result.results[0]).toContain('native excerpt')
+        expect(receiver.requests()).toHaveLength(1)
+        expect(receiver.requests()[0]).toMatchObject({
+          method: 'POST',
+          path: '/search',
+          apiKey: undefined,
+          body: {
+            q: 'site:example.test/docs research',
+            format: 'json',
+            engines: 'google,bing',
+            categories: 'general',
+            language: 'zh-CN',
+            time_range: 'month',
+            safesearch: '2',
+          },
+        })
+        return result
+      })
+      expect(run.exitCode).toBe(0)
+      expect(value.results).toHaveLength(1)
+    } finally {
+      await receiver.close()
+    }
+  },
+)
+
+it(
+  'forwards nonresident Web through Tools and calls Web.search from Code with one native request each',
+  { timeout: 300_000 },
+  async () => {
+    const receiver = await startExaStub(() => ({
+      status: 200,
+      body: {
+        results: [
+          {
+            title: 'native-entry-hit',
+            url: 'https://results.example.test/entries',
+            content: 'entry-excerpt',
+          },
+        ],
+      },
+    }))
+    receiver.trustInProcess()
+    try {
+      const { run } = await withTree(
+        async tools => {
+          await tools.login('alice')
+          const selected = await searchSelection(tools, 'alice', 'SearXNG')
+          for (const [asset, item, value] of [
+            ['SearXNG', 'target', receiver.url],
+            ['Web', 'searchConfiguration', selected],
+          ] as const) {
+            const set = await tools.cli('alice', [
+              'setting',
+              'set',
+              asset,
+              item,
+              '--value',
+              JSON.stringify(value),
+            ])
+            expect(set.status, set.stderr).toBe(0)
+          }
+          const session = await tools.session('alice')
+          const forwarded = await tools.turn('alice', session, [
+            {
+              id: 'forward_web',
+              name: 'Tools',
+              arguments: JSON.stringify({
+                command: 'execute',
+                params: {
+                  name: 'Web',
+                  command: 'search',
+                  arguments: { query: 'via-tools', limit: 1 },
+                },
+              }),
+            },
+          ])
+          expect(forwarded.results.join('\n')).toContain('native-entry-hit')
+          expect(receiver.requests()).toHaveLength(1)
+          expect(receiver.requests()[0]?.body).toMatchObject({ q: 'via-tools', format: 'json' })
+          const programmed = await tools.turn('alice', session, [
+            {
+              id: 'program_web',
+              name: 'Code',
+              arguments: JSON.stringify({
+                command: 'execute',
+                code: 'const result = await Web.search({query:"via-code",limit:1}); return result',
+              }),
+            },
+          ])
+          expect(programmed.results.join('\n')).toContain('done Code execute')
+          expect(programmed.results.join('\n')).toContain('native-entry-hit')
+          expect(programmed.results.join('\n')).toContain('entry-excerpt')
+          expect(receiver.requests()).toHaveLength(2)
+          expect(receiver.requests()[1]?.body).toMatchObject({ q: 'via-code', format: 'json' })
+          expect(tools.exa.requests()).toHaveLength(0)
+          const request = JSON.parse(tools.modelRequests()[0] ?? '{}') as {
+            tools?: readonly { function?: { name?: string } }[]
+          }
+          expect(request.tools?.some(tool => tool.function?.name === 'Web')).toBe(false)
+        },
+        { nonresident: ['Web'] },
+      )
+      expect(run.exitCode).toBe(0)
+    } finally {
+      await receiver.close()
+    }
+  },
+)

@@ -78,7 +78,12 @@ it('maps Exa deep options and rejects unsupported lite combinations before sendi
       input,
       signal(),
     ),
-  ).toMatchObject({ failure: { kind: 'unavailable' } })
+  ).toMatchObject({
+    failure: {
+      kind: 'unavailable',
+      diagnostic: expect.stringContaining('additionalQueries requires deep search'),
+    },
+  })
   expect(server.seen.length).toBe(before)
 })
 it('never forwards secrets over plaintext HTTP', async () => {

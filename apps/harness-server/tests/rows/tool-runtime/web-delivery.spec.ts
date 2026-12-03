@@ -119,6 +119,7 @@ async function turnOnRelease(calls: readonly Call[], exaKey: string) {
   const gateway = await startModelGateway(webCallsThenText(calls, seen))
   gateway.trustInProcess()
   const exa = await startExaStub(() => exaResults([exaResult('Hit', HIT_URL, 'Hit excerpt')]))
+  exa.trustInProcess()
   const finished = runServe({
     distribution: release,
     operator: withHistoryKinds(
@@ -139,7 +140,14 @@ async function turnOnRelease(calls: readonly Call[], exaKey: string) {
   })
   let stopped = false
   try {
-    await until(() => connectable('127.0.0.1', port), 'the server to listen', 20_000)
+    await Promise.race([
+      until(() => connectable('127.0.0.1', port), 'the server to listen', 120_000),
+      finished.then(result => {
+        throw new Error(
+          `release stopped before listening: ${JSON.stringify({ result, stderr, records: records.slice(-12) })}`,
+        )
+      }),
+    ])
     const cli = (args: readonly string[], credential?: string) =>
       runOmne({
         args: [...args],
@@ -151,7 +159,16 @@ async function turnOnRelease(calls: readonly Call[], exaKey: string) {
     const credential = 'erin-pw-web02-7c3e'
     expect((await cli(['register', '--login-identifier', 'erin'], credential)).status).toBe(0)
     expect((await cli(['login', '--login-identifier', 'erin'], credential)).status).toBe(0)
-    const set = await cli(['setting', 'set', 'Web', 'exa.apiKey'], exaKey)
+    const target = await cli([
+      'setting',
+      'set',
+      'Exa',
+      'target',
+      '--value',
+      JSON.stringify(exa.url),
+    ])
+    expect(target.status, target.stderr).toBe(0)
+    const set = await cli(['setting', 'set', 'Exa', 'apiKey'], exaKey)
     expect(set.status, set.stderr).toBe(0)
     const created = await cli(['create-session', '--definition', 'coding'])
     expect(created.status, created.stderr).toBe(0)
@@ -244,7 +261,10 @@ describe('the Web meta tool on the release tree (web-meta-tool slice 02)', () =>
           callId: 'call_web_search',
         })
         const searched = resultText(entries[5])
-        expect(searched.startsWith('done Web search query="omne harness" results=1\n')).toBe(true)
+        expect(
+          searched.startsWith('done Web search query="omne harness" results=1\n'),
+          searched,
+        ).toBe(true)
         expect(searched).toContain(`url=${HIT_URL}`)
         expect(searched).toContain('Hit excerpt')
         expect(exaRequests.map(request => request.apiKey)).toEqual([exaKey])

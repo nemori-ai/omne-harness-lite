@@ -121,8 +121,8 @@ const declaration = {
 }
 export const secretView = {
   kind: 'secret',
-  owner: { kind: 'asset', category: 'tool', name: 'Web' },
-  item: 'exa.apiKey',
+  owner: { kind: 'asset', category: 'web-search', name: 'Exa' },
+  item: 'apiKey',
   revision: settingRevision,
   declaration,
   own: 'available',
@@ -131,7 +131,7 @@ export const secretView = {
 }
 export const ordinaryView = {
   kind: 'ordinary',
-  owner: { kind: 'asset', category: 'tool', name: 'Web' },
+  owner: { kind: 'asset', category: 'web-search', name: 'Exa' },
   item: 'maxResults',
   revision: '0',
   declaration: { ...declaration, title: 'Search results' },

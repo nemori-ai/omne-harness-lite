@@ -7,24 +7,26 @@ import { decodeToolRevision } from '@omne-harness/tool-contract/provider'
 import { callHostDomain } from '../host-domains.ts'
 
 /** The first sender owns position zero. An ambiguous commit grants nobody permission to send. */
-export async function claimSearchPosition(
+async function claimSearchPosition(
   store: ToolLedgerStore,
   { tenant, call }: Pick<CallAccess<unknown>, 'tenant' | 'call'>,
   target: string,
 ): Promise<'claimed' | 'unknown' | 'unavailable'> {
   const revision = decodeToolRevision('1')
   if ('failure' in revision) throw new TypeError('invalid initial search position revision')
-  const result = await store.commit({
-    domain: callHostDomain(tenant, 'web-search', call),
-    expected: INITIAL_REVISION,
-    revision: revision.ok,
-    writes: [
-      { kind: 'put', record: { kind: 'host', host: { key: 'initial-send', value: { target } } } },
-    ],
-  })
+  const result = await store
+    .commit({
+      domain: callHostDomain(tenant, 'web-search', call),
+      expected: INITIAL_REVISION,
+      revision: revision.ok,
+      writes: [
+        { kind: 'put', record: { kind: 'host', host: { key: 'initial-send', value: { target } } } },
+      ],
+    })
+    .catch(() => ({ kind: 'unknown' as const }))
   return result.kind === 'committed'
     ? 'claimed'
-    : result.kind === 'unavailable'
+    : result.kind === 'unavailable' || result.kind === 'rejected'
       ? 'unavailable'
       : 'unknown'
 }
@@ -53,11 +55,21 @@ export async function executeBoundWebSearch(
   query: WebSearchInput,
   signal: AbortSignal,
 ): ReturnType<typeof executeWebSearch> {
-  const frozen = {
-    ...transport,
-    destination: new URL(transport.destination.href),
-    configuration: structuredClone(transport.configuration),
-    ...(transport.credential ? { credential: { ...transport.credential } } : {}),
+  const { released, currentTarget, synchronize } = position
+  let frozen: WebSearchTransportOptions
+  try {
+    frozen = {
+      ...transport,
+      codec: { ...transport.codec, encode: transport.codec.encode, decode: transport.codec.decode },
+      destination: new URL(transport.destination.href),
+      configuration: structuredClone(transport.configuration),
+      ...(transport.credential ? { credential: { ...transport.credential } } : {}),
+    }
+  } catch {
+    return fail({
+      kind: 'unavailable',
+      diagnostic: 'The selected search configuration is unreadable.',
+    })
   }
   const actual = { ...query }
   const requested = { ...position.requested }
@@ -70,9 +82,9 @@ export async function executeBoundWebSearch(
   if (
     actual.query !== requested.query ||
     actual.limit > requested.limit ||
-    !position.released ||
-    target !== position.released ||
-    (await position.currentTarget()) !== position.released
+    !released ||
+    target !== released ||
+    (await currentTarget().catch(() => undefined)) !== released
   )
     return fail({
       kind: 'unavailable',
@@ -84,12 +96,12 @@ export async function executeBoundWebSearch(
       kind: claimed,
       diagnostic: 'The original search position could not be acquired.',
     })
-  if (!(await position.synchronize()))
+  if (!(await synchronize().catch(() => false)))
     return fail({
       kind: 'unknown',
       diagnostic: 'Durability of the original search position is unknown.',
     })
-  if ((await position.currentTarget()) !== position.released)
+  if ((await currentTarget().catch(() => undefined)) !== released)
     return fail({
       kind: 'unavailable',
       diagnostic: 'The released search destination changed before sending.',
