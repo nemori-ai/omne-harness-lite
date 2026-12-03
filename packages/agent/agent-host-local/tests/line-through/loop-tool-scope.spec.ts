@@ -1,0 +1,78 @@
+// @module-tag slow
+import { afterEach, describe, expect, it } from 'vitest'
+import type { LoopData } from '@omne-harness/agent-contract'
+import { straightLoop } from '@omne-harness/agent-contract/testing'
+import { replyText, type W2World } from './w2-world.ts'
+import { appendedTo, openLoop } from './loop-world.ts'
+
+const worlds: W2World[] = []
+afterEach(async () => {
+  for (const world of worlds.splice(0)) await world.close()
+})
+
+// The name of the first tool node is read from the reply; the second is written in the graph, so
+// the Agent definition of the fixture references read_file and nothing else.
+const walked = straightLoop(
+  [
+    'take',
+    'model',
+    ['tool', 'named-by-the-reply', { path: 'A.md' }],
+    ['tool', 'read_file', { path: 'README.md' }],
+  ],
+  { finish: 'walked' },
+) as { nodes: Record<string, Record<string, LoopData>> }
+const byData = {
+  ...walked,
+  nodes: { ...walked.nodes, step_3: { ...walked.nodes['step_3'], name: 'reply.text' } },
+} as LoopData
+
+const saying = (name: string) => () =>
+  ({ parts: [replyText('named', name)], reason: 'stop' }) as const
+
+async function ran(name: string) {
+  const w = await openLoop(worlds, byData, {
+    model: saying(name),
+    tool: index => ({ content: [replyText(`read-${index}`, 'read')] }),
+  })
+  const landed = appendedTo(w)
+  await w.createSession(`loop-scope-${name}`)
+  await w.accept('in-1', 'read what the reply names')
+  await w.until(() => w.endedRuns().length === 1, 15_000)
+  return { w, landed }
+}
+
+describe('a tool a loop names by its data (AG-57)', () => {
+  it('is blocked when the Agent definition references no tool of that name: nothing is issued, and the node hears why', async () => {
+    const { w, landed } = await ran('write_file')
+    expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
+    const reason = 'the definition references no tool named write_file'
+    expect(landed.filter(entry => entry.kind === 'blocked')).toMatchObject([
+      { kind: 'blocked', target: { kind: 'tool', tool: 'write_file' }, by: 'definition', reason },
+    ])
+    const asked = landed.flatMap(entry => (entry.kind === 'blocked' ? [entry.call] : []))
+    expect(landed.filter(entry => entry.kind === 'fed' && asked.includes(entry.call))).toEqual([
+      {
+        kind: 'fed',
+        call: asked[0],
+        answer: { kind: 'inline', value: { ok: false, blocked: 'definition', text: reason } },
+      },
+    ])
+    // Certainly not issued: no intent, no effect, and Tool is asked for the one call the graph writes.
+    const issued = landed.flatMap(entry =>
+      entry.kind === 'issued' && entry.target.kind === 'tool' ? [entry.target.tool] : [],
+    )
+    expect(issued).toEqual(['read_file'])
+    expect(w.tools.invoke.calls).toHaveLength(1)
+  })
+
+  it('goes out as any other call when the definition references it', async () => {
+    const { w, landed } = await ran('read_file')
+    expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
+    expect(landed.filter(entry => entry.kind === 'blocked')).toEqual([])
+    const issued = landed.flatMap(entry =>
+      entry.kind === 'issued' && entry.target.kind === 'tool' ? [entry.target.tool] : [],
+    )
+    expect(issued).toEqual(['read_file', 'read_file'])
+    expect(w.tools.invoke.calls).toHaveLength(2)
+  })
+})

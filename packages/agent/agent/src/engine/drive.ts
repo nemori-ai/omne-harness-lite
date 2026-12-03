@@ -1,6 +1,8 @@
 import type { ContentBlock } from '@omne-harness/content-block'
 import {
   decodePassageId,
+  definitionLoopStanding,
+  loopLackText,
   toolActionOf,
   foldLoopRecord,
   loopHumanWaits,
@@ -146,6 +148,7 @@ export type Commit = Partial<
 >
 export type AskedEntry = Extract<LoopRecordEntry, { kind: 'asked' }>
 type ToolTarget = Extract<LoopIssueTarget, { kind: 'tool' }>
+type AskedTool = AskedEntry & Readonly<{ target: ToolTarget }>
 type IssuedTool = Extract<LoopCall, { kind: 'issued' }> & Readonly<{ target: ToolTarget }>
 
 export type DriveFor<P> = Readonly<{
@@ -417,7 +420,7 @@ export class LoopDrive<P, B extends ContentBlock> {
           : target.kind === 'model'
             ? await this.models.issue(read.ok, { ...asked, target }, open)
             : target.kind === 'tool'
-              ? await this.admit(read.ok, { ...asked, target })
+              ? await this.scoped(read.ok, { ...asked, target })
               : await this.compacts.issue(read.ok, view, { ...asked, target })
       if (moved !== 'idle') return moved
     }
@@ -631,25 +634,33 @@ export class LoopDrive<P, B extends ContentBlock> {
     })
   }
 
+  private block(read: LoopRecordRead, asked: AskedTool, by: string, reason: string) {
+    const { call, target } = asked
+    const value = { ok: false, blocked: by, text: reason }
+    return this.commit(read, call, 'blocked', {
+      append: [
+        { kind: 'blocked', call, target, by, reason },
+        { kind: 'fed', call, answer: { kind: 'inline', value } },
+      ],
+    })
+  }
+
+  // AG-57: a loop reaches the tools its Agent definition gives and no other, also when its data names the tool.
+  private async scoped(read: LoopRecordRead, asked: AskedTool): Promise<Step> {
+    const adopted = await this.deps.adoptions.resolve({ ...this.access, adoption: this.definition })
+    if ('failure' in adopted) return this.unless(adopted.failure)
+    const name = asked.target.tool
+    return definitionLoopStanding(adopted.ok.definition).tools.includes(name)
+      ? this.admit(read, asked)
+      : this.block(read, asked, 'definition', loopLackText({ what: 'tool', name }))
+  }
+
   // A tool the decider calls for itself: its chain, admission, then out; no message goes into history.
-  private async admit(
-    read: LoopRecordRead,
-    asked: AskedEntry & Readonly<{ target: ToolTarget }>,
-  ): Promise<Step> {
+  private async admit(read: LoopRecordRead, asked: AskedTool): Promise<Step> {
     const { call, target } = asked
     const tool = loopToolCall(call, target, asked.request)
     if (tool === null) throw new TypeError(`call ${call} records a request the engine cannot ask`)
-    const blocked = (by: string, reason: string) =>
-      this.commit(read, call, 'blocked', {
-        append: [
-          { kind: 'blocked', call, target, by, reason },
-          {
-            kind: 'fed',
-            call,
-            answer: { kind: 'inline', value: { ok: false, blocked: by, text: reason } },
-          },
-        ],
-      })
+    const blocked = (by: string, reason: string) => this.block(read, asked, by, reason)
     const requests = this.deps.toolRequests
     if (requests === undefined)
       return blocked('assembly', 'no trusted Tool request source is assembled')
@@ -766,7 +777,6 @@ export class LoopDrive<P, B extends ContentBlock> {
       case 'arrived':
         break
     }
-    // A node waits for the outcome of its call: a placeholder alone feeds nothing (D202).
     const arrived = outcomeOf(standing)
     if (arrived === null) return 'idle'
     const pending = read.effects.find(item => item.action === action)?.pending
