@@ -366,6 +366,34 @@ describe('a capability that carries the gates of its members', () => {
     )
   })
 
+  it('is named with a gate an asset declares for itself only when its category says assets may, and with the default the category gives', () => {
+    const declaring = new Map([
+      [TEMPLATE.category, TEMPLATE],
+      [CARRIER.category, { ...CARRIER, declared: { default: 'ask' as const } }],
+    ])
+    const send = {
+      id: 'send',
+      title: '发通知',
+      description: '发通知的工具。',
+      default: 'ask' as const,
+    }
+    expect(templateNamed(declaring, carrying(send))).toBe(true)
+    expect(templateNamed(declaring, carrying(member('probe-mail-invoke'), send))).toBe(true)
+    expect(templateNamed(declaring, carrying({ ...send, default: 'auto' }))).toBe(false)
+    expect(templateNamed(named, carrying(send))).toBe(false)
+    // What was stored carries no word of declared: the assembly's template says it, not the stored copy.
+    const stored = storedCategoryGateTemplate(
+      { ...publication('platform'), category: 'bundle' },
+      gatedSettings(carrying(send), 'platform', null),
+    )
+    expect(stored?.gates.map(gate => [gate.id, gate.default])).toEqual([
+      ['invoke', 'ask'],
+      ['send', 'ask'],
+    ])
+    expect(stored).not.toHaveProperty('declared')
+    expect(templateNamed(declaring, stored!)).toBe(true)
+  })
+
   it('reads a governance item of a member as a gate with the default its category gave, and nothing else as one', () => {
     const [item] = gatedSettings(TEMPLATE, 'mail', null).items
     expect(gateOfItem('probe-mail-invoke', 'mail：调用', item!)).toEqual({

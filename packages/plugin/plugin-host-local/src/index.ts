@@ -3,6 +3,7 @@ export {
   memberItemId,
   memberSettingItems,
   noMemberOf,
+  placedData,
   PLUGIN_CATEGORY,
   PLUGIN_PACKAGE_LIMITS,
   pluginBodyContract,
@@ -12,6 +13,7 @@ export {
   type MemberSettingItem,
 } from './category.ts'
 export { SKIN_CATEGORY, skinCategoryDisplay, skinSkinsPoint } from './skin-category.ts'
+export type { PlacedData } from './placed.ts'
 export { pluginEffect, type PluginEffectPorts, type ToldByClient } from './category-effect.ts'
 export { createKeptContents, type KeptContents } from './contents.ts'
 export {

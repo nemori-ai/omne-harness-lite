@@ -389,6 +389,28 @@ describe('the members a plugin writes for the server, put by the loader', () => 
     expect(given).toEqual(['hello', 'hello', 'p-alice', BOUND])
   })
 
+  it("hands the guest form what the plugin's manifest puts at a point as data, as written, and nothing of other points or of code", async () => {
+    const seen: unknown[] = []
+    const w = world({
+      guestForm: point =>
+        point === 'notes.greeters'
+          ? (made, context) => {
+              seen.push(context.placed?.('notes.labels'), context.placed?.('notes.greeters'))
+              return { greet: made }
+            }
+          : undefined,
+    })
+    const other: Member = { point: 'notes.labels', key: 'calm', data: { colour: 'blue' } }
+    expect((await w.install(wanted(LABEL, GREETER, other))).kind).toBe('installed')
+    expect(seen).toEqual([
+      [
+        { key: 'urgent', data: { colour: 'red' } },
+        { key: 'calm', data: { colour: 'blue' } },
+      ],
+      [],
+    ])
+  })
+
   it('hands the data of a member on a point with a guest form to that form, after the ports are pinned, and puts what it made', async () => {
     const given: unknown[] = []
     const w = world({

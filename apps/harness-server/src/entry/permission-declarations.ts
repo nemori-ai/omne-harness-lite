@@ -33,8 +33,9 @@ export function toolCapability(name: string): CapabilityIdentity {
 export const PERMISSION_DECLARATIONS_POINT = 'governance.permission-declarations'
 
 const OWN_TOOLS = `a plugin declares for its own tools alone: ${GUEST_TOOL_CATEGORY}/<its name>`
-const FIXED_GATES = GUEST_TOOL_GATES.gates.map(gate => gate.id)
-const GATES_FIXED = `the gates of the category ${GUEST_TOOL_CATEGORY} are fixed: ${FIXED_GATES.join(', ')}`
+const ALWAYS: readonly string[] = GUEST_TOOL_GATES.gates.map(gate => gate.id)
+const GATE_ID = /^[a-z][a-z0-9-]{0,47}$/u
+const RULES = `each gate is { id, title, description? }: an id of lower case letters, digits and -, at most 48, once in the item; ${ALWAYS.join(', ')} is always there and needs no title`
 
 export const permissionDeclarationsContract: Contract = Object.freeze({
   name: PERMISSION_DECLARATIONS_POINT,
@@ -48,20 +49,23 @@ export const permissionDeclarationsContract: Contract = Object.freeze({
   item: Object.freeze({ kind: 'data', fields: Object.freeze({ asset: 'object' }) }),
   resolve: 'conflict',
   binding: 'run',
-  onError: `a holding declared twice differently has no gates of its own until one leaves. A plugin's item is not read when it is not for its own tools (${OWN_TOOLS}) or names other gates (${GATES_FIXED}); the server log says which. A default it writes is never read`,
+  onError: `a holding declared twice differently has no gates of its own until one leaves. A plugin's item is not read when it is not for its own tools (${OWN_TOOLS}); a gate in it that breaks the rules (${RULES}) is not one, and the others stand; the server log says which. A default it writes is never read`,
   version: 1,
-  revision: 2,
+  revision: 3,
   keys: 'private',
   conformance: null,
   summary:
-    "The gates of the capabilities a tenant holds, beside the release's own tools. Read in the scope of the tenant. A plugin declares the gates of its own tools; that is the one declaration of them, and its defaults are the ones the gate template of the category plugin gives (invoke: ask).",
+    "The gates of the capabilities a tenant holds, beside the release's own tools. Read in the scope of the tenant. A plugin declares the gates of its own tools: invoke, and any more it names for the tools that write gate: <id>; each is a permission of the plugin titled as declared, asked by default; a default it writes is not read.",
   example: JSON.stringify({
     point: PERMISSION_DECLARATIONS_POINT,
     key: `${GUEST_TOOL_CATEGORY}/notes`,
     id: 'notes',
     data: {
       asset: { category: GUEST_TOOL_CATEGORY, name: 'notes' },
-      gates: FIXED_GATES.map(id => ({ id })),
+      gates: [
+        ...ALWAYS.map(id => ({ id })),
+        { id: 'share', title: '分享笔记', description: '每次把笔记发给别人之前。' },
+      ],
     },
   }),
 })
@@ -69,16 +73,61 @@ export const permissionDeclarationsContract: Contract = Object.freeze({
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
-/** Why the item a plugin put does not declare the gates of its tools; null when it does. */
-export function pluginItemFault(key: string, item: unknown, plugin: string): string | null {
+export type DeclaredGate = Readonly<{ id: string; title: string; description?: string }>
+
+const oneLine = (value: unknown): value is string =>
+  typeof value === 'string' && value.trim() !== '' && !/[\r\n]/u.test(value) && value.length <= 200
+
+function gatesOfItem(item: unknown) {
+  const written = isRecord(item) && Array.isArray(item['gates']) ? item['gates'] : []
+  const gates: DeclaredGate[] = []
+  const faults: string[] = []
+  for (const [index, gate] of written.entries()) {
+    const id = isRecord(gate) ? gate['id'] : undefined
+    const at = typeof id === 'string' ? id : `gates[${String(index)}]`
+    const { title, description } = isRecord(gate) ? gate : {}
+    if (typeof id === 'string' && ALWAYS.includes(id)) continue
+    const fault =
+      typeof id !== 'string' || !GATE_ID.test(id)
+        ? 'its id is not a gate id'
+        : gates.some(found => found.id === id)
+          ? 'it is there twice'
+          : !oneLine(title)
+            ? 'it has no title of one line'
+            : description !== undefined && !oneLine(description)
+              ? 'its description is not one line'
+              : null
+    if (fault !== null) faults.push(`${at}: ${fault}`)
+    else if (typeof id === 'string' && typeof title === 'string')
+      gates.push({ id, title, ...(typeof description === 'string' && { description }) })
+  }
+  return { gates, faults }
+}
+
+const ownKey = (plugin: string) => `${GUEST_TOOL_CATEGORY}/${plugin}`
+
+const isOwn = (key: string, item: unknown, plugin: string): boolean => {
   const asset = isRecord(item) && isRecord(item['asset']) ? item['asset'] : {}
-  const own = `${GUEST_TOOL_CATEGORY}/${plugin}`
-  if (key !== own || `${String(asset['category'])}/${String(asset['name'])}` !== own)
-    return OWN_TOOLS
-  const gates = isRecord(item) && Array.isArray(item['gates']) ? item['gates'] : []
-  const ids = gates.map(gate => (isRecord(gate) ? gate['id'] : undefined))
-  const same = ids.length === FIXED_GATES.length && FIXED_GATES.every(id => ids.includes(id))
-  return same ? null : GATES_FIXED
+  return (
+    key === ownKey(plugin) &&
+    `${String(asset['category'])}/${String(asset['name'])}` === ownKey(plugin)
+  )
+}
+
+/** The gates a plugin declares for its own tools beside invoke, read from the data its manifest puts at the point. */
+export function declaredToolGates(
+  plugin: string,
+  placed: readonly Readonly<{ key: string; data: unknown }>[],
+): readonly DeclaredGate[] {
+  const own = placed.find(({ key, data }) => isOwn(key, data, plugin))
+  return own === undefined ? [] : gatesOfItem(own.data).gates
+}
+
+/** Why the item a plugin put does not declare the gates of its tools as written; null when every gate in it is one. */
+export function pluginItemFault(key: string, item: unknown, plugin: string): string | null {
+  if (!isOwn(key, item, plugin)) return OWN_TOOLS
+  const { faults } = gatesOfItem(item)
+  return faults.length === 0 ? null : `${faults.join('; ')} (${RULES})`
 }
 
 const told = new WeakSet<object>()

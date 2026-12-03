@@ -27,6 +27,7 @@ import {
   type PlacedMember,
   type PluginManifest,
 } from '@omne-harness/plugin-protocol'
+import { placedAt, type PlacedData } from './placed.ts'
 import { SKIN_CATEGORY, plainFault, skinFault } from './skin-category.ts'
 
 export const PLUGIN_CATEGORY = 'plugin'
@@ -399,6 +400,15 @@ function secretSettings(
   }
   const version = digestBytes(new TextEncoder().encode(JSON.stringify(content)))
   return { ...content, version }
+}
+
+export function placedData(
+  body: unknown,
+  point: string,
+): Readonly<{ name: string; items: readonly PlacedData[] }> | undefined {
+  const manifest = manifestOf(body)
+  if (typeof manifest === 'string') return undefined
+  return { name: manifest.name, items: placedAt(manifest.server?.members ?? [], point) }
 }
 
 /** Plugin as a category. A manifest that says it is a skin is not held here. */
