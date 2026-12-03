@@ -347,6 +347,44 @@ describe('where the starting input of the session is', () => {
     expect(answer).toEqual({ kind: 'read', value: expected })
   })
 
+  describe('given back by a run that failed before it said a word', () => {
+    const returned: InputFate = { kind: 'pending', returnedFrom: RUN }
+    const blocked = 'the model call was blocked and there is nobody to wait for'
+    const failedFor = (diagnostic?: string) =>
+      entry('run.terminal', {
+        terminal: { run: RUN, outcome: 'failed' },
+        ...(diagnostic === undefined ? {} : { end: { failure: { diagnostic } } }),
+      })
+
+    it('answers failed with the reason the end of that run gives', async () => {
+      const { answer } = await fateOf(returned, [
+        page([failedFor(blocked), entry('run.started', {})]),
+      ])
+      expect(answer).toEqual({
+        kind: 'read',
+        value: { kind: 'failed', detail: `the run failed: ${blocked}` },
+      })
+    })
+
+    it('answers failed without a reason when the end gives none', async () => {
+      const { answer } = await fateOf(returned, [page([failedFor(), entry('run.started', {})])])
+      expect(answer).toEqual({ kind: 'read', value: { kind: 'failed', detail: 'the run failed' } })
+    })
+
+    it('is running while another run of the session goes on, and reads no history', async () => {
+      const child = { run: { kind: 'active' } } as Partial<WorkSnapshot>
+      const { answer, made } = await fateOf(returned, [], child)
+      expect(answer).toEqual({ kind: 'read', value: { kind: 'running' } })
+      expect(made('history')).toEqual([])
+    })
+
+    it('still waits when a later run ended otherwise, and is unavailable when the end cannot be read', async () => {
+      const later = await fateOf(returned, [page([ended('run_2'), said('x')])])
+      expect(later.answer).toEqual({ kind: 'read', value: { kind: 'waiting' } })
+      expect((await fateOf(returned, [])).answer).toEqual({ kind: 'unavailable' })
+    })
+  })
+
   it('answers that the session is not there, and is unavailable when its work cannot be read', async () => {
     const completed: InputFate = { kind: 'answered', run: RUN, terminal: 'completed' }
     const { sessions, script } = world()
