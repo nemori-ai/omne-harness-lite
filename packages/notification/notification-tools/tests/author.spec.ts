@@ -214,6 +214,24 @@ describe('a filter written wrong', () => {
       })
   })
 
+  it('leaves another field two deep, a name of an attribute that is not one, and a filter that is not an object, as they were', () => {
+    const reasonOf = (params: object) => {
+      const parsed = parse('subscribe', { ...base, ...params })
+      if (!('failure' in parsed)) throw new Error('expected a failure')
+      return parsed.failure.reason
+    }
+    expect(reasonOf({ scope: { kind: 'somewhere' } })).toBe(
+      "scope.kind: Invalid discriminator value. Expected 'all' | 'subject' | 'subject-prefix'",
+    )
+    expect(reasonOf({ filter: { Thread: { equals: 'a' } } })).toBe(
+      'filter.Thread: Invalid key in record',
+    )
+    const wrong = parse('subscribe', { ...base, filter: 'thread' })
+    if (!('failure' in wrong)) throw new Error('expected a failure')
+    expect(wrong.failure.reason).toMatch(/^filter: /u)
+    expect(wrong.failure.reason).not.toContain('a condition is')
+  })
+
   it('leaves the other refusals as they were', () => {
     const parsed = parse('subscribe', { ...base, level: 'loud' })
     if (!('failure' in parsed)) throw new Error('expected a failure')
