@@ -734,6 +734,10 @@ const TABLE: Readonly<Record<string, Entry>> = {
   'media-intake': { injects: ['media', 'sessionBeforeIntake'] },
   'media-model-source': { provides: ['modelMediaSource'], injects: ['media'] },
   'media-tool-store': { provides: ['toolMediaStore'], injects: ['media'] },
+  'web-search': {
+    provides: ['webSearchConfigurations', 'webSearchEngines'],
+    injects: ['tenantAssets', 'assetCategories', 'dynamis', 'tenantAssetSettings'],
+  },
   'media-converters': {
     provides: ['mediaConverterDefinitions'],
     injects: ['tenantAssets', 'assetCategories'],

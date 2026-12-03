@@ -8,6 +8,7 @@ import type {
 import type { AssetsProtocol } from '@omne-harness/assets-protocol'
 import type { JsonValue } from '@omne-harness/json-text'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
+import type { AssetOperationsInput } from './asset-operations.ts'
 import { createAssetOperations } from './asset-operations.ts'
 import { createAssetsObservation } from './observe-assets.ts'
 import {
@@ -30,6 +31,7 @@ export type AssetsContributionInput = Readonly<{
   management: () => ManagementPort | undefined
   changes: () => ChangesPort | undefined
   principals: TargetTenantPrincipals
+  settingsHolding?: AssetOperationsInput['settingsHolding']
 }>
 
 type Operations = AssetsProtocol['operations']

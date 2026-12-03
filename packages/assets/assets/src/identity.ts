@@ -15,6 +15,7 @@ export type CapabilityId = {
 export type Judgment = { readonly ok: true } | { readonly ok: false; readonly rejected: string }
 
 export type JudgeContext = {
+  readonly assetRef?: string
   readonly capabilityName?: string
   readonly definition?: string
 }

@@ -3,7 +3,11 @@ import type { CallNo } from './loop-record.ts'
 import type { DenialCategory } from './passages.ts'
 
 /** What admission answered for an action: the evidence it judged by, and the notice its tool message ends with. */
-export type LoopAdmissionAnswer = Readonly<{ evidence: DurableEvidence; notice: string | null }>
+export type LoopAdmissionAnswer = Readonly<{
+  evidence: DurableEvidence
+  notice: string | null
+  releaseTarget?: string
+}>
 
 /** `request` is the Tool request kept when a batch action was allowed; a nested action, sent by its program, has none. */
 export type LoopVerdict =

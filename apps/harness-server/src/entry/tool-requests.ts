@@ -539,6 +539,7 @@ export function createReleaseToolRequests(ports: ToolRequestPorts): ReleaseToolR
     )
     if ('failure' in limits) return unavailable(limits.failure)
     const request: ToolInvokeRequest = {
+      ...(input.releaseTarget === undefined ? {} : { releaseTarget: input.releaseTarget }),
       availability: toolAvailabilityReference(availability),
       command,
       arguments: args,

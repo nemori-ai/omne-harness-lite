@@ -70,7 +70,7 @@ export type AgentDependencies<P, B extends ContentBlock> = Readonly<{
   toolRequests?: Readonly<{
     describe(input: ToolRequestInput<P>): Reply<ToolCallDescription>
     prepare(
-      input: ToolRequestInput<P> & Readonly<{ definition: Adoption }>,
+      input: ToolRequestInput<P> & Readonly<{ definition: Adoption; releaseTarget?: string }>,
     ): Reply<T.ToolInvokeRequest>
   }>
   adoptions: AgentAdoptions<P>

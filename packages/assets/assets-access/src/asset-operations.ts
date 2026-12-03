@@ -56,6 +56,12 @@ export type AssetOperationsInput = Readonly<{
   management: () => ManagementPort | undefined
   categories: () => CategoriesPort | undefined
   principals: TargetTenantPrincipals
+  settingsHolding?:
+    | ((
+        tenant: string,
+        row: AssetRow,
+      ) => Promise<Readonly<{ providerId: string; definitionId: string }> | undefined>)
+    | undefined
 }>
 
 const UNAVAILABLE = Object.freeze({ outcome: 'basis-unavailable' as const })
@@ -75,7 +81,9 @@ const publisherView = (publisher: Publisher) =>
     ? ({ kind: 'agent', session: publisher.session } as const)
     : ({ kind: publisher.kind } as const)
 
-function rowView(row: AssetRow) {
+function rowView(
+  row: AssetRow & { settingsHolding?: Readonly<{ providerId: string; definitionId: string }> },
+) {
   const { summary } = row
   return {
     category: row.capability.category,
@@ -85,6 +93,7 @@ function rowView(row: AssetRow) {
     enabled: row.enabled,
     holding: row.holding,
     origin: row.origin,
+    ...(row.settingsHolding === undefined ? {} : { settingsHolding: row.settingsHolding }),
     ...(row.from === undefined ? {} : { from: row.from }),
     ...(row.publisher === undefined ? {} : { publisher: publisherView(row.publisher) }),
     summary:
@@ -417,6 +426,30 @@ async function portraitOf(
   }
 }
 
+function withSettingsHolding(
+  input: AssetOperationsInput,
+  tenant: string,
+  value: ManagedList,
+): Promise<ManagedList>
+function withSettingsHolding(
+  input: AssetOperationsInput,
+  tenant: string,
+  value: ManagedAsset,
+): Promise<ManagedAsset>
+async function withSettingsHolding(
+  input: AssetOperationsInput,
+  tenant: string,
+  value: ManagedList | ManagedAsset,
+): Promise<ManagedList | ManagedAsset> {
+  const project = async (row: AssetRow): Promise<AssetRow> => {
+    const settingsHolding = await input.settingsHolding?.(tenant, row)
+    return settingsHolding === undefined ? row : { ...row, settingsHolding }
+  }
+  if (value.kind === 'page') return { ...value, items: await Promise.all(value.items.map(project)) }
+  if (value.kind === 'asset') return { ...value, row: await project(value.row) }
+  return value
+}
+
 export function createAssetOperations(input: AssetOperationsInput): AssetHandlers {
   async function acting(
     login: LoginIdentity,
@@ -470,7 +503,8 @@ export function createAssetOperations(input: AssetOperationsInput): AssetHandler
       if ('outcome' in a) return a
       const { category, after, limit } = body
       const page = await read(() => a.face.list({ ...a, category, after, limit }))
-      return 'outcome' in page ? page : listed(page)
+      if ('outcome' in page) return page
+      return listed(await withSettingsHolding(input, a.tenant, page))
     },
     async 'describe-asset'(call, body) {
       const a = await acting(call.principal, body.tenant)
@@ -478,7 +512,7 @@ export function createAssetOperations(input: AssetOperationsInput): AssetHandler
       return withCapability(body.category, body.name, NOT_FOUND, async capability => {
         const asset = await read(() => a.face.describe({ ...a, capability }))
         if ('outcome' in asset) return asset
-        const answer = described(asset)
+        const answer = described(await withSettingsHolding(input, a.tenant, asset))
         if (answer.outcome !== 'succeeded') return answer
         const effect = await effectOf(input.categories(), a.tenant, capability)
         return effect === undefined ? answer : { ...answer, body: { ...answer.body, effect } }

@@ -36,6 +36,11 @@ import { defineRow, rowDeclarationOf } from '../../../src/row.ts'
 import { createSettingsGuard } from '../../../src/rows/authorization/settings-access.ts'
 import { secretCustodyRow } from '../../../src/rows/secret-custody/index.ts'
 import { createSecretSettings } from '../../../src/rows/settings/secret-settings.ts'
+import { releaseSearchConfigurations } from '../../../src/rows/web-search/category.ts'
+import {
+  searchCredentialKey,
+  targetBoundSearchCustody,
+} from '../../../src/rows/web-search/credentials.ts'
 import { releaseProvider } from '../../../src/assets/model-providers.ts'
 import { holdingKey, officialHolding, toolAsset } from '../../../src/assets/official-holdings.ts'
 import {
@@ -57,8 +62,16 @@ function toolHolding(definition: ToolDefinition): SettingsHolding | null {
 const SENTINEL = 'exa-sentinel-row-7f31c2'
 const A = fixtureTenant('a')
 const B = fixtureTenant('b')
-const WEB = { category: 'tool', name: 'Web' }
-const ITEM = 'exa.apiKey'
+const WEB = { category: 'web-search', name: 'Exa' }
+const SEARCH = releaseSearchConfigurations()[0]!
+const SEARCH_HOLDING = 'harness.preinstalled.web-search.Exa'
+const searchKey = (scope: Parameters<typeof holdingKey>[0]) =>
+  searchCredentialKey(
+    holdingKey(scope, SEARCH.holding.ref.holding, ITEM),
+    'https://api.exa.ai/search',
+    SEARCH_HOLDING,
+  )
+const ITEM = 'apiKey'
 const OPENROUTER = releaseProvider('openrouter')?.holding?.ref
 const OPENAI = releaseProvider('openai')?.holding?.ref
 if (OPENROUTER === undefined || OPENAI === undefined)
@@ -142,7 +155,34 @@ async function world() {
   const registry = createReleaseSettingsRegistry(fixture.root)
   const items = createSettingsSecretItems({
     declarations: { snapshot: () => registry.snapshot() },
-    custody: vault,
+    custody: targetBoundSearchCustody(
+      vault,
+      [
+        {
+          owner: { kind: 'asset', ...WEB },
+          item: 'target',
+          revision: '0',
+          declaration: {
+            title: 'Target',
+            purpose: 'Search target',
+            appliesAt: 'next-read',
+            clearEffect: 'Default target',
+            group: { id: 'search', title: 'Search', description: 'Search' },
+          },
+          kind: 'ordinary',
+          valueSchema: { type: 'string' },
+          default: { kind: 'set', value: 'https://api.exa.ai/search' },
+          own: { kind: 'unset' },
+          effective: {
+            value: { kind: 'set', value: 'https://api.exa.ai/search' },
+            source: 'default',
+          },
+          lockedBy: null,
+          editable: { kind: 'yes' },
+        },
+      ],
+      [{ ref: SEARCH.holding.ref, holdingRef: SEARCH_HOLDING }],
+    ),
     resolve: asset => registry.holdings(asset),
   })
   const port: SecretSettings = createSecretSettings({
@@ -170,7 +210,7 @@ const webView = (own: string, official: string) => ({
   item: ITEM,
   revision: '0',
   declaration: {
-    title: 'Exa API key',
+    title: 'API 密钥',
     purpose: expect.any(String),
     appliesAt: expect.any(String),
     clearEffect: expect.any(String),
@@ -183,47 +223,29 @@ const webView = (own: string, official: string) => ({
 })
 
 describe('the settings row: registry, secret items and governance', () => {
-  it('registers the Web definition once the release author is known, and lists its secret item', async () => {
+  it('declares search configuration secrets independently of the Web author', async () => {
     const w = await world()
     try {
       const access = on(acting(A), A)
-      expect(w.registry.snapshot().definitions.map(d => d.definitionId)).toEqual([
-        'openai',
-        'openrouter',
+      expect(w.registry.holdings({ category: 'web-search', name: 'Exa' })).toEqual([
+        SEARCH.holding.ref,
       ])
-      expect(await w.port.list({ ...access, asset: { name: 'Web' } })).toEqual({
-        kind: 'listed',
-        items: [],
-      })
-      expect(await w.port.set({ ...at(access, WEB, ITEM), secret: SENTINEL })).toEqual({
-        kind: 'not-visible',
-      })
-      const definition = rememberWeb(w.root)
-      const holding = toolHolding(definition)
-      expect(holding).not.toBeNull()
-      expect(w.registry.snapshot().definitions.map(d => d.definitionId)).toEqual([
-        'openai',
-        'openrouter',
-        'Web',
-      ])
-      expect(w.registry.holdings()).toEqual([OPENROUTER, OPENAI, { asset: WEB, holding }])
-      expect(w.registry.holdings({ name: 'Web' })).toHaveLength(1)
-      expect(w.registry.holdings({ category: 'agent', name: 'Web' })).toEqual([])
-      expect(await w.port.list({ ...access, asset: { name: 'Web' } })).toEqual({
+      expect(await w.port.list({ ...access, asset: WEB })).toEqual({
         kind: 'listed',
         items: [webView('unset', 'unset')],
       })
-      expect(await w.port.list({ ...access, asset: { name: 'Shell' } })).toEqual({
+      expect(
+        await w.port.set({
+          ...at(access, { category: 'tool', name: 'Web' }, 'exa.apiKey'),
+          secret: SENTINEL,
+        }),
+      ).toEqual({ kind: 'not-visible' })
+      rememberWeb(w.root)
+      expect(w.registry.holdings({ category: 'tool', name: 'Web' })).toHaveLength(1)
+      expect(await w.port.list({ ...access, asset: { category: 'tool', name: 'Web' } })).toEqual({
         kind: 'listed',
         items: [],
       })
-      const all = await w.port.list(access)
-      const nameOf = (view: { owner: { kind: string; name?: string } }) => view.owner.name
-      expect(all.kind === 'listed' ? all.items.map(nameOf) : all).toEqual([
-        'openrouter',
-        'openai',
-        'Web',
-      ])
     } finally {
       await w.close()
     }
@@ -245,7 +267,7 @@ describe('the settings row: registry, secret items and governance', () => {
       expect(bound.entries[0]?.presence).not.toMatchObject({ configuredAt: null })
       const shown = await w.port.describe(at(access, WEB, ITEM))
       expect(shown).toEqual({ kind: 'described', item: webView('available', 'unset') })
-      const listed = await w.port.list({ ...access, asset: { name: 'Web' } })
+      const listed = await w.port.list({ ...access, asset: { name: 'Exa' } })
       expect(listed).toEqual({ kind: 'listed', items: [webView('available', 'unset')] })
       expect(inspect({ written, shown, listed }, { depth: null })).not.toContain(SENTINEL)
       expect(await w.port.clear(at(access, WEB, ITEM))).toEqual({ kind: 'written', revision: '0' })
@@ -263,21 +285,19 @@ describe('the settings row: registry, secret items and governance', () => {
   it('reads presence from the custody now: a binding removed behind its back shows unbound at once', async () => {
     const w = await world()
     try {
-      const definition = rememberWeb(w.root)
-      const holding = toolHolding(definition)
+      rememberWeb(w.root)
+      const holding = SEARCH.holding.ref.holding
       if (holding === null) throw new Error('fixture holding')
       const access = on(acting(A), A)
       expect((await w.port.set({ ...at(access, WEB, ITEM), secret: SENTINEL })).kind).toBe(
         'written',
       )
-      expect(w.vault.unbind(holdingKey({ layer: 'tenant', tenant: A }, holding, ITEM))).toBe(
-        'removed',
-      )
+      expect(w.vault.unbind(searchKey({ layer: 'tenant', tenant: A }))).toBe('removed')
       expect(await w.port.describe(at(access, WEB, ITEM))).toEqual({
         kind: 'described',
         item: webView('unset', 'unset'),
       })
-      expect(await w.port.list({ ...access, asset: { name: 'Web' } })).toMatchObject({
+      expect(await w.port.list({ ...access, asset: { name: 'Exa' } })).toMatchObject({
         items: [{ item: ITEM, own: 'unset' }],
       })
     } finally {
@@ -288,10 +308,10 @@ describe('the settings row: registry, secret items and governance', () => {
   it('shows the official layer beside the own one, and a tenant set or clear never touches it', async () => {
     const w = await world()
     try {
-      const definition = rememberWeb(w.root)
-      const holding = toolHolding(definition)
+      rememberWeb(w.root)
+      const holding = SEARCH.holding.ref.holding
       if (holding === null) throw new Error('fixture holding')
-      const officialKey = holdingKey({ layer: 'official' }, holding, ITEM)
+      const officialKey = searchKey({ layer: 'official' })
       const secret = parseSecretText('official-test-secret')
       if (!secret.ok) throw new Error('fixture secret')
       expect(w.vault.bind(officialKey, secret.value, null)).toBe('written')
@@ -301,7 +321,7 @@ describe('the settings row: registry, secret items and governance', () => {
         kind: 'described',
         item: webView('unset', 'available'),
       })
-      expect(await w.port.list({ ...access, asset: { name: 'Web' } })).toMatchObject({
+      expect(await w.port.list({ ...access, asset: { name: 'Exa' } })).toMatchObject({
         items: [{ item: ITEM, own: 'unset', official: 'available' }],
       })
       expect((await w.port.set({ ...at(access, WEB, ITEM), secret: SENTINEL })).kind).toBe(
@@ -398,17 +418,19 @@ describe('the settings row: registry, secret items and governance', () => {
       expect(rememberReleaseDefinition(root, snapshot.generation, definition)).toBe(true)
       const webItems = () => {
         const listed = items.items({ scope })
-        return typeof listed === 'string' ? listed : listed.filter(entry => entry.itemId === ITEM)
+        return typeof listed === 'string'
+          ? listed
+          : listed.filter(entry => entry.itemId === ITEM && entry.asset.category === 'web-search')
       }
-      expect(webItems()).toMatchObject([{ itemId: ITEM, title: 'Exa API key' }])
+      expect(webItems()).toMatchObject([{ itemId: ITEM, title: 'API 密钥' }])
       const before = registry.snapshot().definitions.map(entry => entry.version)
-      expect(before).toHaveLength(3)
+      expect(before).toHaveLength(5)
 
       const next: ToolDefinition = structuredClone(definition)
       ;(next.adoption as { digest: string }).digest = `${definition.adoption.digest}-next`
       const item = next.declarations.settings?.items[0]
       if (item === undefined) throw new Error('fixture: the Web definition declares no item')
-      ;(item.presentation as { title: string }).title = 'Exa API key (next)'
+      ;(item.presentation as { title: string }).title = 'Search configuration (next)'
       const generation = `${snapshot.generation}-next`
       const reloaded: ToolReleaseSnapshot = {
         ...snapshot,
@@ -424,14 +446,18 @@ describe('the settings row: registry, secret items and governance', () => {
       await first.dispose()
       await installAuthority(reloaded)
       expect(rememberReleaseDefinition(root, generation, next)).toBe(true)
-      expect(webItems()).toMatchObject([{ itemId: ITEM, title: 'Exa API key (next)' }])
+      expect(webItems()).toMatchObject([{ itemId: ITEM, title: 'API 密钥' }])
       const after = registry.snapshot().definitions.map(entry => entry.version)
-      expect(after).toHaveLength(3)
+      expect(after).toHaveLength(5)
       expect(after).not.toEqual(before)
       expect(registry.holdings()).toEqual([
         OPENROUTER,
         OPENAI,
-        { asset: WEB, holding: toolHolding(next) },
+        ...releaseSearchConfigurations().map(item => item.holding.ref),
+        {
+          asset: { category: 'tool', name: 'Web' },
+          holding: toolHolding(next),
+        },
       ])
     } finally {
       await root.fiber.dispose()

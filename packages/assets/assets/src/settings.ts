@@ -37,6 +37,7 @@ function declared(
 }
 
 const contextOf = (input: ProjectionInput) => ({
+  assetRef: input.assetRef,
   capabilityName: input.pinned.identity.name,
   definition: input.pinned.version,
 })

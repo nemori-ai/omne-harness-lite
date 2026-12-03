@@ -647,9 +647,6 @@ export function localOperatorLayer(input: LocalOperatorInput): OperatorLayer {
         },
         web: {
           search: {
-            endpoint: 'https://api.exa.ai/search',
-            type: 'lite',
-            highlightChars: 1000,
             timeoutMs: 15_000,
           },
           fetch: { maxRedirects: 5, timeoutMs: 30_000, maxBodyBytes: 5 * 1024 * 1024 },
