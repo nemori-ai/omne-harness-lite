@@ -7,6 +7,7 @@ import {
   ASSETS_PAGE,
   assetsCategoryPage,
   assetsCreateForm,
+  assetsControl,
   assetsHolding,
   assetsPageTarget,
   assetsUiModule,
@@ -93,6 +94,7 @@ import {
   slashCommandComposerKey,
 } from '@omne-harness/slash-command-ui/cordis'
 import { createToolUiModule } from '@omne-harness/tool-ui/cordis'
+import { createWebSettingsUiModule } from './web-search/module.tsx'
 import { storedLayouts } from '@omne-harness/usage-ui'
 import { createUsageUiModule } from '@omne-harness/usage-ui/cordis'
 import '@omne-harness/usage-ui/usage-ui.css'
@@ -244,6 +246,10 @@ export function pageAssembly({ store, looks, viewing }: PageOptions): Assembly {
         page: assetsCategoryPage,
         governance: assetGovernanceKey,
         target: assetsPageTarget,
+      }),
+      createWebSettingsUiModule({
+        control: assetsControl,
+        target: name => assetsPageTarget('web-search', name),
       }),
       createToolUiModule({ callDetail: sessionCallDetail, toolCall: sessionToolCall }),
       createModelUiModule({

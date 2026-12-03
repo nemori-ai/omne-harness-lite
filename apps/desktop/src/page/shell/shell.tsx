@@ -441,7 +441,10 @@ const WorkspacePage = memo(function WorkspacePage(props: {
   const { page, scope, focus, lacks, home, goHome } = props
   const way =
     home === undefined || home.id === page.id ? undefined : { title: home.title, go: goHome }
-  const toPage = focus?.page === page.id ? { scope, subject: focus.subject } : { scope }
+  const toPage = useMemo(
+    () => (focus?.page === page.id ? { scope, subject: focus.subject } : { scope }),
+    [focus, page.id, scope],
+  )
   return (
     <section
       className="shell-page"
