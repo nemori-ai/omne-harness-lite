@@ -2,7 +2,7 @@
 import { expect, it } from 'vitest'
 import { startExaStub } from '../../fixtures/exa-stub.ts'
 import { settledSession } from '../../governance/tenant-settings-support.ts'
-import { createToolsRecovery, lastMessageOf, toolsCall } from '../../support/tools-flow.ts'
+import { createToolsRecovery, lastMessageOf, settled, toolsCall } from '../../support/tools-flow.ts'
 import { savedTenant } from '../../r9/support.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
 import { onReleaseTree, toolCallsByRequest, toolResults } from '../../support/release-tree.ts'
@@ -70,11 +70,13 @@ it.each(['Web', 'Tools', 'Code'] as const)(
         async tree => {
           await settledSession(tree, 'open the workspace')
           const tenant = savedTenant(tree.home)
-          const described = await tree.clients.assets['describe-asset']({
-            tenant: tenantOf(tenant),
-            category: 'web-search',
-            name: 'SearXNG',
-          })
+          const request = { tenant: tenantOf(tenant), category: 'web-search', name: 'SearXNG' }
+          const described = await settled(
+            tree,
+            'read the official SearXNG holding',
+            () => tree.clients.assets['describe-asset'](request),
+            reply => reply.outcome !== 'basis-unavailable',
+          )
           if (described.outcome !== 'succeeded' || !described.body.item.settingsHolding)
             throw new Error('official SearXNG holding unavailable: ' + JSON.stringify(described))
           const set = async (asset: string, item: string, value: unknown) => {
