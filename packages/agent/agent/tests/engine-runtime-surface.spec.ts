@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createLoopRuntime, type AgentMeasureEvent } from '@omne-harness/agent'
+import { createLoopRuntime, OFFICIAL_LOOP, type AgentMeasureEvent } from '@omne-harness/agent'
 import { createTestAgentDependencies } from '@omne-harness/agent/testing'
 import type {
   AgentExecutionHandle,
@@ -437,5 +437,151 @@ describe('a receiver of the factory that throws (Agent SPEC 183, 189)', () => {
     expect(stopped).toEqual([[execution(), null]])
     expect(runtime.state()).toEqual({ kind: 'idle', instance: instance() })
     expect(appended).toEqual([])
+  })
+})
+
+describe('closing an execution out without taking it up (Agent SPEC「终态之后的接手」)', () => {
+  const pinned = {
+    name: 'default',
+    version: OFFICIAL_LOOP.version,
+    attendance: 'attended',
+  } as const
+  const recordOf = (...entries: LoopRecordEntry[]) =>
+    loose({
+      revision: '2',
+      entries: [{ kind: 'adopted', adoption: pinned }, ...entries],
+      controls: [],
+      effects: [],
+      lastAttachment: { ...authorityOf(execution()), instance: 'an-instance-that-is-gone' },
+    })
+  const finished: LoopRecordEntry = {
+    kind: 'finished',
+    outcome: { kind: 'fail', failure: FAILURE },
+  }
+  const ended = recordOf(finished)
+  const owed = recordOf(
+    { kind: 'agent-pass', call: 0, point: 'after_terminal', action: null, chain: [] },
+    finished,
+  )
+  const close = (runtime: Runtime, id = 'exec-1', who: Who = access) =>
+    runtime.close({ ...who, execution: execution(id) })
+
+  it('answers settled for a record that is settled and starts no drive', async () => {
+    const { runtime, runs } = runtimeOf()
+    expect(await close(runtime)).toEqual({ ok: { kind: 'settled' } })
+    expect(runtime.state()).toEqual({ kind: 'idle', instance: instance() })
+    expect(runs).toEqual([])
+  })
+
+  it('refuses an execution with neither a cancel nor an end, and another tenant before it reads the record', async () => {
+    let reads = 0
+    const { runtime, runs } = runtimeOf({
+      loaded: async () => {
+        reads += 1
+        return succeed(recordOf())
+      },
+    })
+    expect(await close(runtime)).toEqual({
+      failure: {
+        kind: 'invalid',
+        field: 'execution',
+        reason: 'the execution is not closing: it has no cancel and no end',
+      },
+    })
+    expect(reads).toBe(1)
+    expect(failure(await close(runtime, 'exec-1', otherTenant)).kind).toBe('denied')
+    expect(reads).toBe(1)
+    expect(runs).toEqual([])
+  })
+
+  it('drives an end whose observation is open with the last attachment, though another instance made it, and makes none of its own', async () => {
+    const stopped: unknown[] = []
+    const made = runtimeOf({
+      loaded: async () => (made.appended.length === 0 ? succeed(owed) : fail({ kind: 'terminal' })),
+      reports: { stopped: (at, failed) => stopped.push([at, failed]) },
+    })
+    const { runtime, runs, inputs, appended } = made
+    expect(await close(runtime)).toEqual({ ok: { kind: 'closing' } })
+    while (stopped.length === 0) await settle()
+    expect(stopped).toEqual([[execution(), null]])
+    expect(runs).toHaveLength(1)
+    expect(appended).toMatchObject([
+      { authority: { instance: 'an-instance-that-is-gone' }, append: [{ kind: 'agent-passed' }] },
+    ])
+    expect(inputs).toEqual([])
+    expect(runtime.state()).toEqual({ kind: 'idle', instance: instance() })
+  })
+
+  it('starts no drive for an end with no observation open: its record only waits to be read to its end', async () => {
+    const ends: unknown[] = []
+    const { runtime, runs } = runtimeOf({
+      loaded: async () => succeed(ended),
+      reports: { endedFailed: (_, failed) => ends.push(failed) },
+    })
+    expect(await close(runtime)).toEqual({ ok: { kind: 'closing' } })
+    await turns(5)
+    expect(runs).toEqual([])
+    expect(ends).toEqual([])
+    expect(runtime.state()).toEqual({ kind: 'idle', instance: instance() })
+  })
+
+  it('answers what reading the record answers when it cannot be taken up: unreadable, broken, or of a loop version not held', async () => {
+    const down = {
+      kind: 'unavailable',
+      owner: 'journal',
+      diagnostic: 'the journal is away',
+    } as const
+    expect(await close(runtimeOf({ loaded: async () => fail(down) }).runtime)).toEqual({
+      failure: down,
+    })
+    const broken = loose({ revision: '2', entries: [finished], controls: [], effects: [] })
+    expect(await close(runtimeOf({ loaded: async () => succeed(broken) }).runtime)).toMatchObject({
+      failure: { kind: 'invalid', field: 'execution', reason: /^the loop record breaks / },
+    })
+    const other = loose({
+      revision: '2',
+      entries: [{ kind: 'adopted', adoption: { ...pinned, version: 'sha256:another' } }, finished],
+      controls: [],
+      effects: [],
+    })
+    expect(await close(runtimeOf({ loaded: async () => succeed(other) }).runtime)).toMatchObject({
+      failure: { kind: 'unavailable', diagnostic: /version sha256:another cannot be fetched/ },
+    })
+  })
+
+  it('refuses while the runtime drains after a quiesce', async () => {
+    const { runtime, runs } = runtimeOf({ loaded: async () => succeed(owed) })
+    expect(ok(await quiesce(runtime))).toMatchObject({ kind: 'drained' })
+    expect(await close(runtime)).toMatchObject({
+      failure: { kind: 'unavailable', owner: 'loop-engine', diagnostic: /draining after quiesce/ },
+    })
+    expect(runs).toEqual([])
+  })
+
+  it('is busy while the slot drives another execution, and takes the drive already on the same one as the closer', async () => {
+    const open = loose({
+      revision: '1',
+      entries: ENDED_FAILED.slice(0, 1),
+      controls: [],
+      effects: [],
+      executionAttachment: authorityOf(execution()),
+    })
+    let reads = 0
+    let closing = false
+    const { runtime, runs } = runtimeOf({
+      delaysMs: [60_000],
+      loaded: async () => {
+        reads += 1
+        if (reads === 1) return fail({ kind: 'stale-advance' })
+        return succeed(closing ? owed : open)
+      },
+    })
+    ok(await invoke(runtime))
+    await turns(5)
+    closing = true
+    expect(runtime.state()).toMatchObject({ kind: 'occupied' })
+    expect(await close(runtime, 'exec-2')).toEqual({ failure: { kind: 'busy' } })
+    expect(await close(runtime)).toEqual({ ok: { kind: 'closing' } })
+    expect(runs).toHaveLength(1)
   })
 })

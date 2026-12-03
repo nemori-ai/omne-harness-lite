@@ -49,6 +49,7 @@ import factBlobMigration from '../../src/worker/fact-blob-migration.ts'
 import itemMigration from '../../src/worker/item-migration.ts'
 import blockMigration from '../../src/worker/block-migration.ts'
 import adoptionMigration from '../../src/worker/adoption-migration.ts'
+import unsettledMigration from '../../src/worker/unsettled-migration.ts'
 import readSessionAdoption from '../../src/worker/read-session-adoption.ts'
 import readRequestChoices from '../../src/worker/read-request-choices.ts'
 import factBodyMigration from '../../src/worker/fact-body-migration.ts'
@@ -168,6 +169,7 @@ const MIGRATIONS: readonly MigrationModule[] = [
   itemMigration,
   blockMigration,
   adoptionMigration,
+  unsettledMigration,
   compactionIndexMigration,
   callLeftMigration,
   callLeftPositionMigration,

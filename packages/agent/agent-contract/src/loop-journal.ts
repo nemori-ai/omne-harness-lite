@@ -61,6 +61,7 @@ export type LoopRecordRead = Readonly<{
   effects: readonly EffectIntent[]
   history: DurableEvidence
   executionAttachment: Authority | null
+  lastAttachment: Authority
   definition: Adoption
   inputBatch: InputBatch | null
   controls: readonly ControlRecord[]

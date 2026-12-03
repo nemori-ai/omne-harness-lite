@@ -43,6 +43,7 @@ export type ExecutionStatusSnapshot = Readonly<{
   state: ExecutionState
   history: DurableEvidence
   executionAttachment: Authority | null
+  definition: Adoption
 }>
 export type AgentState =
   | Readonly<{ kind: 'idle'; instance: AgentInstanceId }>
@@ -218,6 +219,9 @@ export interface AgentRuntime<P> {
     input: ExecutionMutation<P> &
       Readonly<{ recovery: DurableEvidence; grant: DurableEvidence | null }>,
   ): Reply<AgentExecutionHandle<P>>
+  close(
+    input: Access<P> & Readonly<{ execution: AgentExecutionId }>,
+  ): Reply<Readonly<{ kind: 'settled' | 'closing' }>>
 }
 export type AgentObservation =
   | Readonly<{ kind: 'state'; value: AgentState }>

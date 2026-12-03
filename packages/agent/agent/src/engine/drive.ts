@@ -159,6 +159,7 @@ export type DriveFor<P> = Readonly<{
   jointCommits: AgentConfiguration['jointCommits']
   loop: LoopDefinition
   attendance: LoopAttendance
+  closes: boolean
   backoffMs: number
   callLimit: number
   transitionLimit: number
@@ -192,6 +193,7 @@ export class LoopDrive<P, B extends ContentBlock> {
   readonly access: Access<P>
   readonly execution: AgentExecutionId
   readonly authority: Authority
+  private readonly closes: boolean
   readonly scope: DurableEvidence
   readonly definition: Adoption
   readonly loop: LoopDefinition
@@ -227,6 +229,7 @@ export class LoopDrive<P, B extends ContentBlock> {
     this.definition = of.definition
     this.writes = new Writes(this, of.jointCommits)
     this.loop = of.loop
+    this.closes = of.closes
     this.backoffMs = of.backoffMs
     this.callLimit = of.callLimit
     this.decider = graphDecider(of.loop.graph, { transitions: of.transitionLimit }, of.attendance)
@@ -331,10 +334,11 @@ export class LoopDrive<P, B extends ContentBlock> {
     this.lastRead = read.ok
     this.reached = view.calls.length
     this.news.awaitsPerson = view.cards.some(card => card.state === 'presented')
+    const cancelling = read.ok.controls.some(control => control.command.kind === 'cancel')
+    if (this.closes && view.state.kind === 'open' && !cancelling) return 'yielded'
     if (this.revoked) {
       const attached = read.ok.executionAttachment?.executionAttachment
       if (attached !== this.authority.executionAttachment) return 'yielded'
-      const cancelling = read.ok.controls.some(control => control.command.kind === 'cancel')
       if (view.state.kind === 'open' && !cancelling) return 'idle'
       this.revoked = false
     }

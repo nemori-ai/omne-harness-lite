@@ -2257,7 +2257,7 @@ export type ProducerFact = Readonly<{
     dispositions: readonly ScopeReleaseDisposition[];
     source: DurableEvidence;
 }>;
-export type PendingReason = 'initialization' | 'unresolved' | 'controls' | 'tasks' | 'inputs' | 'run' | 'idle-armed' | 'release';
+export type PendingReason = 'initialization' | 'unresolved' | 'controls' | 'tasks' | 'inputs' | 'run' | 'execution' | 'idle-armed' | 'release';
 export type ResidentReference = Readonly<{
     tenant: TenantId;
     session: SessionId;
@@ -3874,6 +3874,10 @@ export interface AgentDrivePort {
             receipt: DurableEvidence;
         }>;
     }>): DriveReply<DriveReceipt>;
+    close(input: Readonly<{
+        tenant: TenantId;
+        session: SessionId;
+    }>): DriveReply<'closing' | 'settled'>;
     query(input: DriveTarget): DriveReply<'committed' | 'excluded' | 'unknown'>;
     inspect(input: Omit<DriveTarget, 'operation'>): DriveReply<ExecutionStatus>;
     prewarm(input: Readonly<{
@@ -4287,8 +4291,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:caff56cf07b9e9f5207ad2634a9888d64e371093018318ddfac0036b38da52df";
-export declare const SESSION_RELEASE_DIGEST = "sha256:caff56cf07b9e9f5207ad2634a9888d64e371093018318ddfac0036b38da52df";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:75d8d40a6ff441c402c15dfdbe744544b30fce8d9d1b7ef52e3eeee77521678d";
+export declare const SESSION_RELEASE_DIGEST = "sha256:75d8d40a6ff441c402c15dfdbe744544b30fce8d9d1b7ef52e3eeee77521678d";
 ```
 
 ## 声明文件 `replay-validation.d.ts`

@@ -263,6 +263,7 @@
 - `SessionEvidenceBridge` · 包 `@omne-harness/session-contract`
 - `SessionExecutionLog` · `execution-log.d.ts`
 - `SessionExecutionLogOpened` · `execution-log.d.ts`
+- `SessionExecutionLogUnsettled` · `execution-log.d.ts`
 - `SessionExecutionPrefix` · 包 `@omne-harness/session-contract`
 - `SessionFaces` · 包 `@omne-harness/session-contract`
 - `SessionFactBoundary` · 包 `@omne-harness/session-contract`
@@ -797,6 +798,7 @@ export declare abstract class AgentDrivePortService extends Service implements A
     abstract readonly detach: AgentDrivePort['detach'];
     abstract readonly handOver: AgentDrivePort['handOver'];
     abstract readonly recordResult: AgentDrivePort['recordResult'];
+    abstract readonly close: AgentDrivePort['close'];
     abstract readonly query: AgentDrivePort['query'];
     abstract readonly inspect: AgentDrivePort['inspect'];
     abstract readonly prewarm: AgentDrivePort['prewarm'];
@@ -885,6 +887,7 @@ export declare abstract class SessionExecutionLogService extends Service impleme
     static readonly provide = "sessionExecutionLog";
     constructor(ctx: Context);
     abstract readonly openTenant: SessionExecutionLog['openTenant'];
+    abstract readonly unsettled: SessionExecutionLog['unsettled'];
 }
 export declare const sessionExecutionLogKey = "sessionExecutionLog";
 export * from './points.ts';
@@ -973,8 +976,16 @@ export type SessionExecutionLogOpened = Readonly<{
     kind: 'unavailable';
     diagnostic: string;
 }>;
+export type SessionExecutionLogUnsettled = Readonly<{
+    kind: 'read';
+    executions: readonly string[];
+}> | Readonly<{
+    kind: 'unavailable';
+    diagnostic: string;
+}>;
 export interface SessionExecutionLog {
     openTenant(tenant: TenantId): Promise<SessionExecutionLogOpened>;
+    unsettled(tenant: TenantId, session: string): Promise<SessionExecutionLogUnsettled>;
 }
 ```
 

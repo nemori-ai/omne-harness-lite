@@ -167,6 +167,7 @@ export async function withLoops(
     control: { quiesce: input => engine.quiesce(input), handOver: input => engine.handOver(input) },
     runtime: {
       instance: binding.instance,
+      close: input => held(() => engine.close(input)),
       async resume(input) {
         const { execution } = input
         const refused = engineHost.halts.refusal(execution)

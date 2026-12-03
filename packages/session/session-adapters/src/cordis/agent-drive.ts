@@ -41,7 +41,11 @@ import {
   type SessionFailure,
   type SessionId,
 } from '@omne-harness/session-contract'
-import { AgentDrivePortService, sessionKey } from '@omne-harness/session-cordis-contract/cordis'
+import {
+  AgentDrivePortService,
+  sessionExecutionLogKey,
+  sessionKey,
+} from '@omne-harness/session-cordis-contract/cordis'
 import { resolveToolInvocationRef, type ToolCallId } from '@omne-harness/tool-contract'
 import { decodeSessionSlotRef } from '../slot-ref.ts'
 import { announcePublished } from './published-queue.ts'
@@ -374,6 +378,60 @@ class SessionAgentDriveProvider<P> extends AgentDrivePortService {
       }
     })
 
+  readonly close: AgentDrivePort['close'] = input =>
+    this.guarded('close', async () => {
+      const tenant = this.tenantText(input.tenant)
+      if (tenant === undefined) return this.defect('close', 'the tenant was not made by the parser')
+      const principal = await this.principalOf(input)
+      if ('failure' in principal) return principal
+      const at = { principal: principal.ok, tenant: input.tenant }
+      const work = await this.scope[sessionKey].work.readWork({ ...at, session: input.session })
+      if ('failure' in work) return this.sessionFailure('readWork', work.failure)
+      const { run } = work.ok
+      const driven = run.kind === 'active' ? run.execution.execution : null
+      // Taken at the call: the other operations of the port do not need the execution log.
+      const log = this.scope.get(sessionExecutionLogKey)
+      if (log === undefined) return unavailable('the execution log of the session is not assembled')
+      const open = await log.unsettled(input.tenant, input.session)
+      if (open.kind === 'unavailable') return unavailable(open.diagnostic)
+      const scope = sessionScopeEvidence(tenant, input.session)
+      let closing = false
+      for (const left of open.executions.filter(execution => execution !== driven)) {
+        const closed = await this.closeOut(at, scope, left)
+        if ('failure' in closed) return closed
+        closing ||= closed.ok === 'closing'
+      }
+      return succeed(closing ? 'closing' : 'settled')
+    })
+
+  // Settled since it was listed: closed. A drive that lives, or cannot be told, closes its own record out. Else an instance of its definition does.
+  private async closeOut(
+    at: Pick<Mutation, 'principal' | 'tenant'>,
+    scope: DurableEvidence,
+    left: string,
+  ): Promise<Drive<'closing' | 'settled'>> {
+    const execution = decodeAgentExecutionId(left)
+    if ('failure' in execution)
+      return this.defect('close', 'the execution is not an Agent identity')
+    const target = { ...at, execution: execution.ok }
+    const status = await this.scope.agentExecutionRecovery.status(target)
+    if ('failure' in status)
+      return status.failure.kind === 'terminal'
+        ? succeed('settled')
+        : this.agentFailure('close', status.failure)
+    const authority = status.ok.executionAttachment
+    if (authority !== null) {
+      const contact = await this.scope.agentExecutionRecovery.contact({ ...target, authority })
+      if (!('ok' in contact) || contact.ok.kind !== 'lost') return succeed('closing')
+    }
+    const placed = await this.place(at, { scope, definition: status.ok.definition })
+    if ('failure' in placed) return placed
+    const closed = await placed.ok.runtime.close(target)
+    return 'failure' in closed
+      ? this.agentFailure('close', closed.failure)
+      : succeed(closed.ok.kind)
+  }
+
   readonly inspect: AgentDrivePort['inspect'] = input =>
     this.guarded('inspect', async () => {
       const tenant = this.tenantText(input.tenant)
@@ -545,7 +603,10 @@ class SessionAgentDriveProvider<P> extends AgentDrivePortService {
     return succeed({ id: id.ok, content: read.ok.message, source, priority })
   }
 
-  private async place(mutation: Mutation, slot: Slot): Promise<Drive<Placed>> {
+  private async place(
+    mutation: Pick<Mutation, 'principal' | 'tenant'>,
+    slot: Slot,
+  ): Promise<Drive<Placed>> {
     const access = { principal: mutation.principal, tenant: mutation.tenant }
     const acquired = await this.scope.agentInstanceProvision.acquire({ ...access, ...slot })
     if ('failure' in acquired) return this.agentFailure('acquire', acquired.failure)

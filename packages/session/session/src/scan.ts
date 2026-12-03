@@ -32,7 +32,14 @@ export type Scan = Readonly<{
   stopAll(): void
 }>
 
-const PERIODIC_REASONS: readonly PendingReason[] = ['inputs', 'unresolved', 'controls', 'run']
+// `execution` comes first: a session seen under it is dispatched knowing a record of it is not settled.
+const PERIODIC_REASONS: readonly PendingReason[] = [
+  'execution',
+  'inputs',
+  'unresolved',
+  'controls',
+  'run',
+]
 
 type Outcome = 'found' | 'empty' | 'incomplete'
 
@@ -70,7 +77,7 @@ export function createScan<P>(
       ...(reason === undefined ? {} : { reason }),
     })
 
-  const dispatch = async (ref: SessionRef): Promise<void> => {
+  const dispatch = async (ref: SessionRef, reason?: PendingReason): Promise<void> => {
     const principal = await scheduling.principal('maintainer', ref)
     if ('failure' in principal) return
     const snapshot = await maintainer.work.readWork({ principal: principal.ok, ...ref })
@@ -78,6 +85,7 @@ export function createScan<P>(
     if (snapshot.ok.controls.some(control => control.state === 'propagating')) controls.trigger(ref)
     if (runStartInputs(snapshot.ok).length > 0) advance.trigger(ref)
     if (snapshot.ok.run.kind === 'active') recovery.trigger(ref)
+    else if (reason === undefined || reason === 'execution') recovery.close(ref)
     if (snapshot.ok.tasks.some(task => task.kind === 'cascade')) cascade.trigger(ref)
     for (const operation of snapshot.ok.unresolved)
       resolution.watch(ref, operation, () => {
@@ -103,7 +111,7 @@ export function createScan<P>(
         const key = sessionKey(ref)
         if (seen.has(key)) continue
         seen.add(key)
-        await dispatch(ref)
+        await dispatch(ref, reason)
       }
       cursor = answer.ok.next
     } while (cursor !== null && !stop.aborted && !lifecycle.closed)

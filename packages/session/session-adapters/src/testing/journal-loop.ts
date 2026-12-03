@@ -674,6 +674,7 @@ export function createLoopJournal<P>(hooks: LoopHooks<P>) {
         inputWatermark: hooks.watermarkOf(execution),
         effects: copy(execution.effects),
         ...hooks.standingOf(execution),
+        lastAttachment: execution.attachments.at(-1)!.authority,
         state: stateOf(execution),
         definition: copy(execution.loop.definition),
         inputBatch: copy(execution.loop.inputBatch),

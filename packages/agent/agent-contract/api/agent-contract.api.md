@@ -1299,6 +1299,7 @@ export type ExecutionStatusSnapshot = Readonly<{
     state: ExecutionState;
     history: DurableEvidence;
     executionAttachment: Authority | null;
+    definition: Adoption;
 }>;
 export type AgentState = Readonly<{
     kind: 'idle';
@@ -1503,6 +1504,11 @@ export interface AgentRuntime<P> {
         recovery: DurableEvidence;
         grant: DurableEvidence | null;
     }>): Reply<AgentExecutionHandle<P>>;
+    close(input: Access<P> & Readonly<{
+        execution: AgentExecutionId;
+    }>): Reply<Readonly<{
+        kind: 'settled' | 'closing';
+    }>>;
 }
 export type AgentObservation = Readonly<{
     kind: 'state';
@@ -2753,6 +2759,7 @@ export type LoopRecordRead = Readonly<{
     effects: readonly EffectIntent[];
     history: DurableEvidence;
     executionAttachment: Authority | null;
+    lastAttachment: Authority;
     definition: Adoption;
     inputBatch: InputBatch | null;
     controls: readonly ControlRecord[];

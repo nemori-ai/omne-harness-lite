@@ -49,8 +49,8 @@ async function restarted(name: string) {
       const { execution } = input
       const loaded = await c.ports().loopJournal.loadLoop({ ...s.access, execution })
       if ('failure' in loaded) return loaded
-      const { revision, state, history, executionAttachment } = loaded.ok
-      return { ok: { execution, revision, state, history, executionAttachment } }
+      const { revision, state, history, executionAttachment, definition } = loaded.ok
+      return { ok: { execution, revision, state, history, executionAttachment, definition } }
     }
     readonly reconcile: AgentExecutionRecoveryService<string>['reconcile'] = unsupported
     readonly detach: AgentExecutionRecoveryService<string>['detach'] = unsupported

@@ -4,12 +4,14 @@ import { mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
+import { succeed } from '@omne-harness/operation-result'
 import type {
   AgentExecutionId,
   AgentLoopJournal,
   ConsumptionId,
   DecisionCardDraft,
   DecisionCards,
+  LoopExtensionDeclaration,
   LoopRecordEntry,
 } from '@omne-harness/agent-contract'
 import { reactLoop } from '@omne-harness/agent-contract/testing'
@@ -17,6 +19,7 @@ import {
   agentDecisionCardsKey,
   agentExecutionRecoveryKey,
   agentJournalEntriesKey,
+  agentJournalKey,
 } from '@omne-harness/agent-cordis-contract/cordis'
 import type { ContentBlock } from '@omne-harness/content-block'
 import type { ModelRuntime } from '@omne-harness/model-contract'
@@ -31,11 +34,13 @@ import {
   replyText,
   toolCallBlock,
   type ModelScript,
+  type W2Options,
   type W2World,
 } from './w2-world.ts'
 import {
   answered,
   askingAdmission,
+  cancelRun,
   loopJournal,
   recordUntilSettled,
   seatPerson,
@@ -388,4 +393,127 @@ describe('C4: a loop execution that compacts loses its live drive after any comm
       })
     }
   }, 900_000)
+})
+
+/** The process that drove the execution is gone; the next one opens on the same root and counts the attachments it makes. */
+async function nextAfter(first: W2World, open: (gone: string) => Promise<W2World>) {
+  const execution = await first.execution()
+  const gone = await instanceOf(first, execution)
+  worlds.splice(worlds.indexOf(first), 1)
+  await first.close()
+  const next = await open(gone)
+  const journal = next.ctx.get(agentJournalKey)
+  if (journal === undefined) throw new Error('no journal is assembled')
+  const attached = { count: 0 }
+  const attach = journal.attach.bind(journal)
+  Object.assign(journal, {
+    attach: (input: Parameters<typeof attach>[0]) => {
+      attached.count += 1
+      return attach(input)
+    },
+  })
+  return { next, execution, attached }
+}
+
+describe('AG-55: a Run already has its terminal, its execution record is still open, and the live drive is lost', () => {
+  it('a cancel taken before the drive was lost is closed out by the next process: no attachment is made and the Run stays cancelled', async () => {
+    const root = await realpath(await mkdtemp(join(tmpdir(), 'loop-terminal-')))
+    roots.push(root)
+    const asked = { count: 0 }
+    const first = await openProcess({ root, asked })
+    const before = landedOn(first, 3)
+    await first.createSession('loop-terminal')
+    await first.accept('in-1', 'what does the readme say')
+    await first.until(() => before.length === 3, 15_000)
+    await cancelRun(first, 'cancel-lost')
+    expect(await first.lastOutcome()).toBe('cancelled')
+    const record = { ...first.agentAccess, execution: await first.execution() }
+    await first.until(async () => {
+      const read = await loopJournal(first).loadLoop(record)
+      return 'ok' in read && read.ok.controls.some(control => control.command.kind === 'cancel')
+    }, 15_000)
+
+    const { next, execution, attached } = await nextAfter(first, gone =>
+      openProcess({ root, asked, lostContact: instance => instance === gone }),
+    )
+    const { settled } = await recordUntilSettled(next, execution, 15_000)
+    expect(settled).toBe(true)
+    expect(attached.count).toBe(0)
+    expect(await next.lastOutcome()).toBe('cancelled')
+  }, 90_000)
+
+  const WITNESS: LoopExtensionDeclaration = {
+    name: 'witness',
+    position: 'after_terminal',
+    power: 'observe',
+    implementation: { kind: 'builtin', builtinName: 'witness' },
+  }
+  const WITNESS_VERSION = { owner: 'test', name: 'witness', revision: '1', digest: 'test:witness' }
+  const atEnd: W2Options['enabledExtensions'] = {
+    async read(input) {
+      const seated = input.position === 'after_terminal'
+      return succeed({
+        members: seated ? [{ declaration: WITNESS, implementation: WITNESS_VERSION }] : [],
+        basis: { owner: 'test', record: 'r', revision: '1', digest: 'test:r' },
+      })
+    },
+  }
+  /** A process whose loop has an observer of the end; it concludes when `observed` settles. */
+  async function witnessed(root: string, observed: Promise<void>, gone?: string) {
+    const loops = loopsOf({ worker })
+    const w = await openW2World({
+      model: readingModel({ count: 1 }, []),
+      tool: () => ({ content: [replyText('readme', README)] }),
+      loops,
+      root,
+      enabledExtensions: atEnd,
+      ...(gone === undefined
+        ? {}
+        : {
+            lostContact: instance => (instance === gone ? evidenceOf('w2/process-gone') : null),
+            deployedTenants: [TENANT],
+            toolProcess: 'next' as const,
+          }),
+    })
+    worlds.push(w)
+    loops.choose('worker')
+    const heard = { count: 0 }
+    w.extensions.always(async () =>
+      succeed({
+        implementation: WITNESS_VERSION,
+        invoke: async () => {
+          heard.count += 1
+          await observed
+          return { kind: 'output' as const, value: { kind: 'observed' } }
+        },
+      }),
+    )
+    return { w, heard }
+  }
+
+  it('an end written before the drive was lost is observed by the next process: no attachment is made and the Run stays completed', async () => {
+    const root = await realpath(await mkdtemp(join(tmpdir(), 'loop-terminal-')))
+    roots.push(root)
+    const first = await witnessed(root, never())
+    await first.w.createSession('loop-terminal')
+    await first.w.accept('in-1', 'what does the readme say')
+    await first.w.until(() => first.w.endedRuns().length === 1 && first.heard.count === 1, 30_000)
+    expect(await first.w.lastOutcome()).toBe('completed')
+    // Ended and not settled: a read of the record answers it, with the end, and not that it is over.
+    const owed = { ...first.w.agentAccess, execution: await first.w.execution() }
+    const kept = await loopJournal(first.w).loadLoop(owed)
+    expect('ok' in kept ? kept.ok.state.kind : kept.failure.kind).toBe('ended')
+
+    const second = { heard: { count: 0 } }
+    const { next, execution, attached } = await nextAfter(first.w, async gone => {
+      const opened = await witnessed(root, Promise.resolve(), gone)
+      second.heard = opened.heard
+      return opened.w
+    })
+    const { settled } = await recordUntilSettled(next, execution, 15_000)
+    expect(settled).toBe(true)
+    expect(second.heard.count).toBe(1)
+    expect(attached.count).toBe(0)
+    expect(await next.lastOutcome()).toBe('completed')
+  }, 90_000)
 })
