@@ -250,3 +250,41 @@ it('a released DRB draws its members without anything to do on them', async () =
   await opened({ ...viewOf([line({})]), standing: 'released' })
   expect(screen.queryByRole('button', { name: '往来 能做的操作' })).toBeNull()
 })
+
+it('while a handoff shown is waiting or being worked on the page reads again by itself, and stops once it ended', async () => {
+  const handoff = (fate: object) => ({
+    seq: 2,
+    at,
+    by: { kind: 'person', principal: 'p1' },
+    what: { kind: 'handoff', to: 'session-8', input: 'req-1' },
+    fate,
+  })
+  let reads = 0
+  const fake = scriptedClient({
+    ...LISTED,
+    show: () => {
+      reads += 1
+      const fate =
+        reads < 3
+          ? { kind: 'working', run: 'run-1' }
+          : { kind: 'ended', outcome: 'completed', run: 'run-1' }
+      return { outcome: 'succeeded', body: { ...VIEW, recent: [...VIEW.recent, handoff(fate)] } }
+    },
+  })
+  const page = render(
+    <DrbPage client={fake.client} tenant={TENANT} newId={() => 'req-1'} followMs={20} />,
+  )
+  await settle()
+  fireEvent.click(page.getByRole('button', { name: /Spring/ }))
+  await settle()
+  expect(page.getByText(/接手 · 正在处理/u)).toBeTruthy()
+  // Each wait is one act: what the timer asked for while it lasted is drawn when it ends.
+  const wait = () => act(() => new Promise(resolve => setTimeout(resolve, 60)))
+  await wait()
+  await wait()
+  expect(page.getByText(/接手 · 处理完了/u)).toBeTruthy()
+  const settled = reads
+  await wait()
+  await wait()
+  expect([settled, reads]).toEqual([3, 3])
+})

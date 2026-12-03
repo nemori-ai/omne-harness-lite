@@ -26,7 +26,7 @@ import {
   StateWord,
 } from '@omne-harness/ui-kit'
 import { encodeInstant } from '@omne-harness/utc-instant'
-import { useState, type JSX } from 'react'
+import { useEffect, useState, type JSX } from 'react'
 import { useReading } from '../model/reading.ts'
 import { useReader } from '../model/reader.ts'
 import { useSessionNaming } from '../model/session-names.ts'
@@ -59,11 +59,18 @@ type Client = ClientOf<DrbProtocol>
 
 const NO_PICKER: Reader<DrbSessionPicker> = { get: () => undefined, subscribe: () => () => {} }
 
+const FOLLOW_MS = 5000
+const inFlight = (view: DrbViewBody): boolean =>
+  [...view.recent, ...(view.handoffs ?? [])].some(
+    ({ fate }) => fate?.kind === 'waiting' || fate?.kind === 'working',
+  )
+
 export type DrbDetailProps = Readonly<{
   client: Client
   tenant: TenantId
   picked: DrbBody
   quiet: number
+  followMs?: number
   newId: () => string
   sessions?: Reader<DrbSessionPicker>
   onOpenSession?: (session: string, run?: string) => void
@@ -77,11 +84,20 @@ export type DrbDetailProps = Readonly<{
 /** The reading pane on one DRB: read again behind what is shown at each change the server tells of. */
 export function DrbDetail(props: DrbDetailProps): JSX.Element {
   const { client, tenant, picked, quiet, onBack } = props
+  const [followed, setFollowed] = useState(0)
   const [view, reread] = useReading<DrbViewBody>(
     picked.id,
     signal => client.show({ tenant, drb: picked.id }, { signal }),
-    quiet,
+    quiet + followed,
   )
+  // Where a handoff went is the session's fact and no frame tells of it: while one is on its way, read again.
+  const onItsWay = view.kind === 'read' && inFlight(view.value)
+  const followMs = props.followMs ?? FOLLOW_MS
+  useEffect(() => {
+    if (!onItsWay) return
+    const timer = setInterval(() => setFollowed(value => value + 1), followMs)
+    return () => clearInterval(timer)
+  }, [onItsWay, followMs])
   const [closing, setClosing] = useState<Closing | null>(null)
   const [handing, setHanding] = useState(false)
   const [noting, setNoting] = useState<Readonly<{ member: string | null }> | undefined>()
@@ -404,7 +420,7 @@ function Members({
   return (
     <Section id="drb-members" title="成员">
       {view.members.map(member => (
-        <div key={member.member.id} {...drbMember.props}>
+        <div key={member.member.id} className="drb-member" {...drbMember.props}>
           <MemberLine
             member={member}
             canWork={view.standing !== 'released'}

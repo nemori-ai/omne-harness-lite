@@ -21,6 +21,7 @@ import {
   createCanvasUiModule,
 } from '@omne-harness/canvas-ui/cordis'
 import { createDrbUiModule, drbChoicesKey, drbTarget } from '@omne-harness/drb-ui/cordis'
+import '@omne-harness/drb-ui/drb-ui.css'
 import { createGoalUiModule } from '@omne-harness/goal-ui/cordis'
 import '@omne-harness/goal-ui/goal-ui.css'
 import '@omne-harness/human-intervention-ui/human-intervention-ui.css'

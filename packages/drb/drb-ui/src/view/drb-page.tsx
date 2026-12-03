@@ -46,6 +46,7 @@ export type DrbPageProps = Readonly<{
   /** Where the condition a member of a kind misses is met, as the assembly gives it. */
   placeOf?: (ref: Readonly<{ kind: string; identity: string }>) => (() => void) | undefined
   newId?: () => string
+  followMs?: number
   /** Told whenever the DRBs of the tenant may have changed, here or on the server. */
   onChange?: () => void
 }>
@@ -72,6 +73,7 @@ function Drbs({
   onOpenSession,
   placeOf,
   newId,
+  followMs,
   onChange,
 }: Omit<DrbPageProps, 'tenant'> & Readonly<{ tenant: TenantId; newId: () => string }>) {
   const [state, setState] = useState<State>('open')
@@ -187,6 +189,7 @@ function Drbs({
               {...(sessions === undefined ? {} : { sessions })}
               {...(onOpenSession === undefined ? {} : { onOpenSession })}
               {...(placeOf === undefined ? {} : { placeOf })}
+              {...(followMs === undefined ? {} : { followMs })}
               onBack={() => setPicked(null)}
               onGone={() => {
                 setPicked(null)

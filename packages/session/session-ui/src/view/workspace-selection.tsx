@@ -325,6 +325,9 @@ export function WorkspaceAction({ store, tenant, session, onOpenDrb }: Props) {
               onPick={picked => select(resourceOf(choices, picked), tell)}
             />
           )}
+          {openedDrb === null || onOpenDrb === undefined ? null : (
+            <DropdownMenuItem onSelect={() => onOpenDrb(openedDrb)}>打开这份 DRB</DropdownMenuItem>
+          )}
           <DropdownMenuLabel className="omne-session-place-line">
             <span className="omne-session-workspace-place" title={place.hint}>
               {sentence}
