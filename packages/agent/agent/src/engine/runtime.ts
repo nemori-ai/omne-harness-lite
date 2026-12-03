@@ -1,4 +1,3 @@
-import { randomInt } from 'node:crypto'
 import type { ContentBlock } from '@omne-harness/content-block'
 import {
   foldLoopRecord,
@@ -150,13 +149,9 @@ async function openingOf<P, B extends ContentBlock>(
   if ('failure' in resolved) return resolved
   const originals = await originalsOf(deps, input, runtime)
   if ('failure' in originals) return originals
-  const now = await deps.clock.now()
-  if ('failure' in now) return now
   const adoption = {
     name: loop,
     version: resolved.ok.version,
-    startedAt: Date.parse(now.ok),
-    seed: randomInt(0, 2 ** 32 - 1),
   }
   const request = {
     principal,
@@ -406,7 +401,8 @@ export function createLoopRuntime<P, B extends ContentBlock>(
       return { kind: 'not-taken', failure: { kind: 'invalid', field: 'execution', reason } }
     }
     const { name, version } = folded.ok.adoption
-    const resolved = await resolveLoop(deps.loops.definitions, { principal, tenant, name })
+    const pinned = { principal, tenant, name, version }
+    const resolved = await resolveLoop(deps.loops.definitions, pinned)
     if ('failure' in resolved) return { kind: 'not-taken', failure: resolved.failure }
     const attached = await deps.journal.attach({
       principal,
@@ -420,11 +416,6 @@ export function createLoopRuntime<P, B extends ContentBlock>(
     })
     if ('failure' in attached) return { kind: 'not-taken', failure: attached.failure }
     const drive = driveOf({ principal, tenant }, execution, attached.ok.authority, resolved.ok)
-    if (resolved.ok.version !== version) {
-      const gone = `the adopted loop ${name} version ${version} is no longer held (now ${resolved.ok.version})`
-      const halted = await drive.halt('rejected', gone)
-      if (typeof halted === 'object') return { kind: 'not-taken', failure: halted.failure }
-    }
     return { kind: 'driven', drive }
   }
 }

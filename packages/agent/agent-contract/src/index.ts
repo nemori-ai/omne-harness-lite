@@ -2,7 +2,8 @@ export { agentBodyContract, agentDefinitionCategoryDisplay } from './body-contra
 export {
   LOOP_FILE,
   LOOP_POINT_ALLOWS,
-  LOOP_SCRIPT,
+  LOOP_GRAPH_FILE,
+  OFFICIAL_LOOP_NAME,
   decodeLoopDefinition,
   isLoopPointPosition,
   loopDefinitionCategoryDisplay,

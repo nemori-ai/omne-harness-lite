@@ -8,10 +8,18 @@ import type {
   LoopExtensionDeclaration,
   LoopRecordEntry,
 } from '@omne-harness/agent-contract'
-import type { LoopScript } from '@omne-harness/agent-contract/testing'
+import { reactLoop } from '@omne-harness/agent-contract/testing'
 import { testEvidence } from '@omne-harness/agent/testing'
 import { succeed } from '@omne-harness/operation-result'
-import { answered, appendedTo, openLoop, PENDING, seatPerson, waitingOn } from './loop-world.ts'
+import {
+  answered,
+  appendedTo,
+  openLoop,
+  PENDING,
+  seatPerson,
+  waitingOn,
+  heardBy,
+} from './loop-world.ts'
 import {
   replyText,
   toolCallBlock,
@@ -27,18 +35,7 @@ afterEach(async () => {
 
 const reads = () => ({ content: [replyText('readme', 'the readme says hello')] })
 
-type Reply = Readonly<{ actions: readonly Readonly<{ id: string }>[] }>
-const heard: LoopData[] = []
-const worker: LoopScript = async call => {
-  heard.splice(0)
-  await call('take')
-  let reply = (await call('model')) as Reply
-  while (reply.actions.length > 0) {
-    heard.push(await call('act', { ids: reply.actions.map(action => action.id) }))
-    reply = (await call('model')) as Reply
-  }
-  return call('finish')
-}
+const worker = reactLoop({ hear: 'act' })
 
 const calling =
   (...ids: string[]): ModelScript =>
@@ -182,7 +179,7 @@ describe('a member replayed with the answer that asks the same card again (Agent
     )
     expect(w.admission.calls).toHaveLength(0)
     expect(w.tools.invoke.calls).toHaveLength(0)
-    expect(heard).toMatchObject([
+    expect(heardBy(w)).toMatchObject([
       { outcomes: [{ id: 'call-read', kind: 'denied', text: 'replayInconsistent' }] },
     ])
   })
@@ -225,6 +222,6 @@ describe("a person who agreed on a member's card is no release (Agent SPEC 238)"
     expect(w.cards.present.calls).toHaveLength(1)
     expect(w.admission.calls).toHaveLength(1)
     expect(w.tools.invoke.calls).toHaveLength(0)
-    expect(heard).toMatchObject([{ outcomes: [{ id: 'call-read', kind: 'denied' }] }])
+    expect(heardBy(w)).toMatchObject([{ outcomes: [{ id: 'call-read', kind: 'denied' }] }])
   })
 })

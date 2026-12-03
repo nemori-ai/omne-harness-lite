@@ -13,7 +13,7 @@ import type {
   LoopExtensionDeclaration,
   LoopRecordEntry,
 } from '@omne-harness/agent-contract'
-import type { LoopScript } from '@omne-harness/agent-contract/testing'
+import { straightLoop } from '@omne-harness/agent-contract/testing'
 import {
   agentExecutionRecoveryKey,
   agentJournalEntriesKey,
@@ -61,14 +61,7 @@ function recoveryOf(w: W2World) {
 }
 
 // The model proposes one call to a program; the program, while it runs, asks to make calls of its own.
-const coder: LoopScript = async call => {
-  await call('take')
-  const reply = (await call('model')) as { actions?: readonly { id: string }[] }
-  const ids = (reply.actions ?? []).map(action => action.id)
-  if (ids.length > 0) await call('act', { ids })
-  await call('model')
-  return call('finish', 'done')
-}
+const coder = straightLoop(['take', 'model', ['if-actions', 'act'], 'model'], { finish: 'done' })
 
 type Members = Readonly<{ power: 'veto' | 'rewrite'; once: boolean }>
 

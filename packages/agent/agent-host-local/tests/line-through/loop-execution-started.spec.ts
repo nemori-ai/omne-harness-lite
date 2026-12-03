@@ -3,10 +3,10 @@ import { afterEach, describe, expect, it } from 'vitest'
 import type {
   AgentLoopJournal,
   ExtensionInput,
+  LoopData,
   LoopExtensionDeclaration,
   LoopRecordEntry,
 } from '@omne-harness/agent-contract'
-import type { LoopScript } from '@omne-harness/agent-contract/testing'
 import { succeed } from '@omne-harness/operation-result'
 import { loopJournal, openLoop, resolvedBy } from './loop-world.ts'
 import { replyText, type W2Options, type W2World } from './w2-world.ts'
@@ -37,11 +37,34 @@ const REMINDER = {
   ],
 }
 
-const talker: LoopScript = async call => {
-  await call('take')
-  const reply = (await call('model')) as { text?: string }
-  return call('finish', reply.text ?? 'said')
-}
+const talker = {
+  start: 'take',
+  vars: { said: 'said' },
+  nodes: {
+    take: { kind: 'take', exits: { taken: { to: 'model' } } },
+    model: {
+      kind: 'model',
+      exits: {
+        ...Object.fromEntries(
+          [
+            'interrupted',
+            'no_reply',
+            'not_taken',
+            'rejected',
+            'needs_compaction',
+            'lost',
+            'blocked',
+          ].map(outcome => [outcome, { to: 'end' }]),
+        ),
+        reply: [
+          { when: 'has(answer.text)', set: { said: 'answer.text' }, to: 'end' },
+          { to: 'end' },
+        ],
+      },
+    },
+    end: { kind: 'finish', reply: 'said', exits: { vetoed: { to: 'end', back: 'budget' } } },
+  },
+} as LoopData
 
 const probing: W2Options['enabledExtensions'] = {
   async read(input) {

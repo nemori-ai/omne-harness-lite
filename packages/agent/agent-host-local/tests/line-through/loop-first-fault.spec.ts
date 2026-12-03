@@ -1,6 +1,6 @@
 // @module-tag slow
 import { afterEach, describe, expect, it } from 'vitest'
-import type { LoopScript } from '@omne-harness/agent-contract/testing'
+import { straightLoop } from '@omne-harness/agent-contract/testing'
 import { succeed } from '@omne-harness/operation-result'
 import { appendedTo, cancelRun, openLoop } from './loop-world.ts'
 import { hostService, nextCheck, replyText, type W2Options, type W2World } from './w2-world.ts'
@@ -10,11 +10,7 @@ afterEach(async () => {
   for (const world of worlds.splice(0)) await world.close()
 })
 
-const talker: LoopScript = async call => {
-  await call('take')
-  await call('model')
-  return call('finish', 'said')
-}
+const talker = straightLoop(['take', 'model'], { finish: 'said' })
 
 const BASIS = { owner: 'test', record: 'enabled', revision: '1', digest: 'test:enabled' }
 const FIRST = 'the conditions record is damaged'

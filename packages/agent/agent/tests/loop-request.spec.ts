@@ -1,0 +1,83 @@
+import { describe, expect, it } from 'vitest'
+import type { LoopCall, LoopData } from '@omne-harness/agent-contract'
+import { differs, isRecord, type LoopRequest } from '../src/engine/loop-request.ts'
+
+const call = (value: object) => value as LoopCall
+const taken = call({ kind: 'taken' })
+const pass = (point: string, object: LoopData) => call({ kind: 'pass', point, object })
+const held = (kind: 'asked' | 'issued' | 'blocked', target: object, request: LoopData = null) =>
+  call({ kind, target, request })
+const model = { kind: 'model', action: 'a' }
+const compact = { kind: 'compact', action: 'a' }
+const tool = (name: string) => ({ kind: 'tool', tool: name, action: 'a' })
+const act = { kind: 'act', actions: ['a', 'b'] }
+const finish = (kind: 'complete' | 'fail') => ({ kind: 'finish', outcome: { kind } })
+
+const TAKE: LoopRequest = { kind: 'take', wait: false }
+const MODEL: LoopRequest = { kind: 'model' }
+const COMPACT: LoopRequest = { kind: 'compact' }
+const ACT: LoopRequest = { kind: 'act', ids: ['a', 'b'] }
+const READ: LoopRequest = { kind: 'tool', tool: 'read', arguments: { path: 'A.md' } }
+const HEAR: LoopRequest = { kind: 'extend', point: 'heard', object: { value: 1 } }
+const FINISH: LoopRequest = { kind: 'finish', reply: 'done' }
+const FAIL: LoopRequest = { kind: 'fail', reason: 'no', cannotFit: false, vetoable: false }
+const read = { name: 'read', arguments: { path: 'A.md' } }
+
+describe('what counts as a record of fields', () => {
+  it('is an object that is neither null nor a list', () => {
+    expect(isRecord({})).toBe(true)
+    expect(isRecord({ ok: true })).toBe(true)
+    for (const other of [null, 'text', 7, true, [], [{ ok: true }]] as const)
+      expect(isRecord(other), JSON.stringify(other)).toBe(false)
+  })
+})
+
+describe('a request read against the call the record holds at its number', () => {
+  it.each([
+    ['a take', TAKE, taken],
+    ['a model call asked', MODEL, held('asked', model)],
+    ['a model call issued', MODEL, held('issued', model)],
+    ['a compaction', COMPACT, held('issued', compact)],
+    ['the same actions', ACT, held('asked', act, { ids: ['a', 'b'] })],
+    ['the same tool call asked', READ, held('asked', tool('read'), read)],
+    ['the same tool call issued', READ, held('issued', tool('read'), read)],
+    ['the same tool call blocked', READ, held('blocked', tool('read'), read)],
+    ['the same pass', HEAR, pass('heard', { value: 1 })],
+    ['a finish', FINISH, held('issued', finish('complete'))],
+    ['a failure', FAIL, held('issued', finish('fail'))],
+  ] as const)('is the recorded call: %s', (_, request, recorded) => {
+    expect(differs(request, recorded)).toBeNull()
+  })
+
+  it.each([
+    [TAKE, held('issued', model), 'the record has issued model, not a take'],
+    [TAKE, pass('heard', null), 'the record has a pass at heard, not a take'],
+    [MODEL, taken, 'the record has a take, not a model call'],
+    [MODEL, pass('heard', null), 'the record has a pass at heard, not a model call'],
+    [MODEL, held('issued', compact), 'the record has issued compact, not a model call'],
+    [COMPACT, taken, 'the record has a take, not a compaction'],
+    [COMPACT, pass('heard', null), 'the record has a pass at heard, not a compaction'],
+    [COMPACT, held('issued', model), 'the record has issued model, not a compaction'],
+    [ACT, held('asked', act, { ids: ['a'] }), 'the record has asked act, not act on a, b'],
+    [ACT, held('asked', act), 'the record has asked act, not act on a, b'],
+    [ACT, held('issued', act, { ids: ['a', 'b'] }), 'the record has issued act, not act on a, b'],
+    [ACT, held('asked', model, { ids: ['a', 'b'] }), 'the record has asked model, not act on a, b'],
+    [READ, taken, 'the record has a take, not tool read'],
+    [READ, held('asked', model, read), 'the record has asked model, not tool read'],
+    [READ, held('asked', tool('write'), read), 'the record has tool write, not tool read'],
+    [
+      READ,
+      held('asked', tool('read'), { name: 'read', arguments: { path: 'B.md' } }),
+      'the record asked tool read with other arguments',
+    ],
+    [HEAR, taken, 'the record has a take, not a pass at heard'],
+    [HEAR, pass('seen', { value: 1 }), 'the record has a pass at seen, not a pass at heard'],
+    [HEAR, pass('heard', { value: 2 }), 'the record passed heard another object'],
+    [FINISH, held('issued', model), 'the record has issued model, not a finish'],
+    [FINISH, held('asked', finish('complete')), 'the record has asked finish, not a finish'],
+    [FINISH, held('issued', finish('fail')), 'the record has issued finish, not a finish'],
+    [FAIL, held('issued', finish('complete')), 'the record has issued finish, not a fail'],
+  ] as const)('says how %j differs from %j', (request, recorded, reason) => {
+    expect(differs(request, recorded)).toBe(reason)
+  })
+})

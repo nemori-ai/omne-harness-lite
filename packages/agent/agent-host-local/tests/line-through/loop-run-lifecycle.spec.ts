@@ -2,7 +2,7 @@
 // The properties of `agent/verification/run-lifecycle` on the engine, each named after its property.
 import { afterEach, describe, expect, it } from 'vitest'
 import type { AgentLoopJournal, LoopRecordEntry } from '@omne-harness/agent-contract'
-import type { LoopScript } from '@omne-harness/agent-contract/testing'
+import { straightLoop } from '@omne-harness/agent-contract/testing'
 import {
   createScriptedMessageHandoff,
   testAdoption,
@@ -72,12 +72,10 @@ describe('RunLifecycle P2 on the engine: the limit counts calls', () => {
     expect(model.asked()).toBe(3)
   })
 
-  it('does not count the fail that ends the execution: a script past its limit fails with its own reason, not over the limit', async () => {
-    const giveUp: LoopScript = async call => {
-      await call('take')
-      await call('tool', { name: 'read_file', arguments: { path: 'README.md' } })
-      return call('fail', 'gave up')
-    }
+  it('does not count the fail that ends the execution: a loop past its limit fails with its own reason, not over the limit', async () => {
+    const giveUp = straightLoop(['take', ['tool', 'read_file', { path: 'README.md' }]], {
+      fail: 'gave up',
+    })
     const w = await openLoop(worlds, giveUp, {
       model: silent,
       tool: () => ({ content: [replyText('read', 'read')] }),
@@ -139,11 +137,9 @@ describe('RunLifecycle P2 on the engine: the limit counts calls', () => {
 describe('RunLifecycle P4 on the engine', () => {
   it('P4_WakeOnReceive: wakes as the result is saved, long before its check is due', async () => {
     const gate = Promise.withResolvers<void>()
-    const reader: LoopScript = async call => {
-      await call('take')
-      await call('tool', { name: 'read_file', arguments: { path: 'README.md' } })
-      return call('finish', 'read')
-    }
+    const reader = straightLoop(['take', ['tool', 'read_file', { path: 'README.md' }]], {
+      finish: 'read',
+    })
     const w = await openLoop(worlds, reader, {
       model: silent,
       tool: () => ({ content: [replyText('read', 'read')], hold: gate.promise }),

@@ -167,8 +167,6 @@ const PROVIDER = { owner: 'test', name: 'message-handoff', revision: '1', digest
 const LOOP = {
   name: 'careful',
   version: 'sha256:careful-v1',
-  startedAt: 1_700_000_000_000,
-  seed: 7,
 }
 
 function openInputOf(

@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { OFFICIAL_GRAPH } from '../../src/official-loop/graph.ts'
 import { graphOf } from './representative.ts'
 import { begin, feed } from './support.ts'
@@ -56,5 +56,68 @@ it('keeps the official loop going through a turn', () => {
   expect(replied.calls.at(-1)).toMatchObject({
     place: { node: 'act' },
     ask: { entry: 'act', request: { actions: ['a1', 'a2'] } },
+  })
+})
+
+describe('a graph that walks on without a call', () => {
+  it('ends on the transitions fault however large the limit is, not on the depth of the walk', () => {
+    const spinning = graphOf({
+      start: 'spin',
+      nodes: {
+        spin: {
+          kind: 'choice',
+          exits: { evaluated: [{ when: 'true', to: 'spin', back: 'budget' }, { to: 'end' }] },
+        },
+        end: { kind: 'fail', reason: '"never"' },
+      },
+    })
+
+    const begun = start(spinning, { transitions: 100_000 })
+
+    expect(begun.calls).toEqual([])
+    expect(begun.state.fault).toMatchObject({
+      kind: 'transitions',
+      reason: 'more than 100000 transitions without a call',
+    })
+  })
+
+  // Shares that end without a call end inside the walk that opened them: the walk must not go deeper for each.
+  const each = (over: string, more: object) => ({
+    kind: 'map',
+    over,
+    join: 'settle',
+    body: { start: 'out', nodes: { out: { kind: 'return' } } },
+    ...more,
+  })
+
+  it('ends on the transitions fault when it goes round through a map whose shares make no call', () => {
+    const round = each('[1]', { exits: { done: { to: 'round', back: 'budget' } } })
+    const begun = start(graphOf({ start: 'round', nodes: { round } }), { transitions: 100_000 })
+
+    expect(begun.calls).toEqual([])
+    expect(begun.state.fault).toMatchObject({ kind: 'transitions' })
+  })
+
+  it.each([
+    ['all at once', {}],
+    ['one at a time', { limit: 1 }],
+  ])('walks a map over a long list whose shares make no call, %s', (_, limit) => {
+    const all = each('rows', { ...limit, exits: { done: { to: 'count', set: { got: 'answer' } } } })
+    const leave = { to: 'done' }
+    const count = {
+      kind: 'tool',
+      name: "'count'",
+      arguments: 'size(got.results)',
+      exits: { result: leave, failed: leave, blocked: leave },
+    }
+    const done = { kind: 'finish', exits: { vetoed: { to: 'done', back: 'budget' } } }
+    const rows = Array.from({ length: 20_000 }, (_, at) => at)
+    const graph = graphOf({ start: 'all', vars: { rows, got: null }, nodes: { all, count, done } })
+    const begun = start(graph, { transitions: 100_000 })
+
+    expect(begun.state.fault).toBeNull()
+    expect(begun.calls).toMatchObject([
+      { call: 1, ask: { entry: 'tool', request: { arguments: 20_000 } } },
+    ])
   })
 })

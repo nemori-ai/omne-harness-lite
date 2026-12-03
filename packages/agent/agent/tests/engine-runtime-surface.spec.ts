@@ -34,7 +34,7 @@ const FAILURE: LoopFailure = {
   cause: evidence('stopped'),
 }
 const ENDED_FAILED: readonly LoopRecordEntry[] = [
-  { kind: 'adopted', adoption: { name: 'default', version: 'v1', startedAt: 0, seed: 1 } },
+  { kind: 'adopted', adoption: { name: 'default', version: 'v1' } },
   { kind: 'finished', outcome: { kind: 'fail', failure: FAILURE } },
 ]
 const PAGE = { kind: 'page', events: [], next: null } as const
@@ -94,7 +94,6 @@ function runtimeOf(of: Of = {}) {
       },
     },
     definitions: {},
-    programs: {},
     runs: {},
   })
   const journal = {

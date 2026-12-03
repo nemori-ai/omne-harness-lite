@@ -1,7 +1,7 @@
 // @module-tag slow
 import { afterEach, describe, expect, it } from 'vitest'
 import type { ExtensionInput, LoopExtensionDeclaration } from '@omne-harness/agent-contract'
-import type { LoopScript } from '@omne-harness/agent-contract/testing'
+import { reactLoop } from '@omne-harness/agent-contract/testing'
 import {
   agentModelSelectionKey,
   agentRequestsKey,
@@ -24,16 +24,7 @@ afterEach(async () => {
 const BASIS = { owner: 'test', record: 'enabled', revision: '1', digest: 'test:enabled' }
 const VERSION = { owner: 'test', name: 'member', revision: '1', digest: 'test:member' }
 
-type Reply = Readonly<{ actions?: readonly Readonly<{ id: string }>[] }>
-const worker: LoopScript = async call => {
-  await call('take')
-  let reply = (await call('model')) as Reply
-  while ((reply.actions ?? []).length > 0) {
-    await call('act', { ids: (reply.actions ?? []).map(action => action.id) })
-    reply = (await call('model')) as Reply
-  }
-  return call('finish')
-}
+const worker = reactLoop()
 
 const said: ModelScript = () => ({ parts: [replyText('said', 'said')], reason: 'stop' })
 const readsOnce: ModelScript = a =>

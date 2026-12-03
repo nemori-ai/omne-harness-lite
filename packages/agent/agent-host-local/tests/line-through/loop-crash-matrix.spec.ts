@@ -1,4 +1,5 @@
 // @module-tag slow
+import { loopsOf } from './test-loops.ts'
 import { mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -11,7 +12,7 @@ import type {
   DecisionCards,
   LoopRecordEntry,
 } from '@omne-harness/agent-contract'
-import { scriptedLoops, type LoopScript } from '@omne-harness/agent-contract/testing'
+import { reactLoop } from '@omne-harness/agent-contract/testing'
 import {
   agentDecisionCardsKey,
   agentExecutionRecoveryKey,
@@ -48,31 +49,14 @@ afterEach(async () => {
   for (const root of roots.splice(0)) await rm(root, { recursive: true, force: true })
 })
 
-type Reply = Readonly<{ actions: readonly Readonly<{ id: string }>[] }>
-const worker: LoopScript = async call => {
-  await call('take')
-  let reply = (await call('model')) as Reply
-  while (reply.actions.length > 0) {
-    await call('act', { ids: reply.actions.map(action => action.id) })
-    reply = (await call('model')) as Reply
-  }
-  await call('tool', { name: 'read_file', arguments: { path: 'README.md' } })
-  return call('finish', 'read')
-}
+const worker = reactLoop({ after: [['tool', 'read_file', { path: 'README.md' }]], finish: 'read' })
 
 // The loop compacts when model() says the request needs it, then asks again.
-const compactingWorker: LoopScript = async call => {
-  await call('take')
-  let reply = (await call('model')) as Partial<Reply> & Readonly<{ blocked?: string }>
-  for (;;) {
-    if (reply.blocked === 'needs-compaction') await call('compact')
-    else if ((reply.actions ?? []).length > 0)
-      await call('act', { ids: (reply.actions ?? []).map(action => action.id) })
-    else break
-    reply = (await call('model')) as typeof reply
-  }
-  return call('finish', 'read')
-}
+const compactingWorker = reactLoop({
+  compaction: true,
+  after: [['tool', 'read_file', { path: 'README.md' }]],
+  finish: 'read',
+})
 
 const README = 'the readme says hello'
 /** The Model answers by how many calls it took in all processes: a call asked twice gets the wrong answer. */
@@ -110,7 +94,7 @@ const RELEASE: DecisionCardDraft = {
 
 async function openProcess(process: Process) {
   const { root, asked, lostContact, person, calls = ['call-read'], compacting } = process
-  const loops = scriptedLoops<unknown>({
+  const loops = loopsOf({
     worker: compacting === undefined ? worker : compactingWorker,
   })
   const w = await openW2World({

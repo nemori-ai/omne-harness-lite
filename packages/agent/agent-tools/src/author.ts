@@ -113,8 +113,8 @@ const RUNS: { readonly [K in Exclude<LoopsArguments['kind'], 'help'>]: Run<K> } 
     return `done Loops current loop=${now.ok ?? BUILT_IN}`
   },
   async use(args, loops) {
-    const named = args.name ?? BUILT_IN
-    const used = await loops.use(args.name)
+    const named = args.name
+    const used = await loops.use(named)
     if ('failure' in used) return failureText(used.failure, named)
     return used.ok === 'unchanged'
       ? `done Loops use loop=${named} changed=false\nThis session already runs on it.`

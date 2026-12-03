@@ -121,7 +121,7 @@ describe('a loop execution on SQL storage', () => {
     expect(
       await s.view.loopJournal.openLoop({
         ...s.openInput,
-        adoption: { ...LOOP_ADOPTION, seed: 0.5 },
+        adoption: { ...LOOP_ADOPTION, version: '' },
       }),
     ).toMatchObject({ failure: { kind: 'invalid', field: 'adoption' } })
     expect(await s.view.loopJournal.loadLoop(at)).toMatchObject({ failure: { kind: 'denied' } })

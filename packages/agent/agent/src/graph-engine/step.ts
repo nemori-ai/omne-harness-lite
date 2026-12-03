@@ -45,8 +45,12 @@ type Run = {
   calls: LoopEngineCall[]
   transitions: number
   readonly budget: LoopBudget
+  readonly pending: Pending[]
 }
 type Share = Readonly<{ of: Spot; node: LoopMapNode; shares: Shares; share: number }>
+type Pending =
+  | Readonly<{ spot: Spot; to: string }>
+  | Readonly<{ spot: Spot; node: LoopMapNode; shares: Shares }>
 /** A region being walked: its state, the part of the graph it runs, what it reads from around it, whose share it is. */
 type Spot = Readonly<{
   run: Run
@@ -118,7 +122,7 @@ function routeOf(spot: Spot, outcome: string, exit: LoopExit, answer: LoopData) 
   return { at, route: loopExitRoutes(exit)[at]! }
 }
 
-function leave(spot: Spot, outcome: string, answer: LoopData): void {
+function left(spot: Spot, outcome: string, answer: LoopData): string {
   const { region, graph } = spot
   const exit = exitOf(graph.nodes[region.node]!, outcome)!
   const { at, route } = routeOf(spot, outcome, exit, answer)
@@ -131,7 +135,11 @@ function leave(spot: Spot, outcome: string, answer: LoopData): void {
   const spent = back?.by === 'count' && times >= back.max ? back.exhausted : null
   if (back !== null && spent === null) region.walked[key] = times + 1
   for (const [name, value] of values) region.vars[name] = value
-  enter(spot, spent ?? to)
+  return spent ?? to
+}
+
+function leave(spot: Spot, outcome: string, answer: LoopData): void {
+  spot.run.pending.push({ spot, to: left(spot, outcome, answer) })
 }
 
 function ended({ of, node, shares, share }: Share, end: LoopShareEnd): void {
@@ -146,7 +154,7 @@ function ended({ of, node, shares, share }: Share, end: LoopShareEnd): void {
         of.run.state.withdrawals.push(ask(caller, { kind: 'withdraw', of: call }))
     }
   }
-  advance(of, node, shares)
+  of.run.pending.push({ spot: of, node, shares })
 }
 
 function joined(spot: Spot, node: LoopMapNode, shares: Shares): void {
@@ -161,22 +169,22 @@ function joined(spot: Spot, node: LoopMapNode, shares: Shares): void {
   leave(spot, node.join === 'settle' ? 'done' : 'none', { results })
 }
 
-/** Opens the shares the limit lets it, then leaves the map once every share has ended. */
+/** Opens one more share when the limit lets it and comes back after its walk; leaves the map once every share has ended. */
 function advance(spot: Spot, node: LoopMapNode, shares: Shares): void {
-  const { region } = spot
-  const open = () => Object.keys(shares.open).length
-  const room = () => shares.next < shares.items.length && open() < (node.limit ?? Infinity)
-  while (room()) {
-    const share = shares.next
-    shares.next += 1
-    const fresh = { node: node.body.start, vars: { ...node.body.vars }, walked: {} }
-    shares.open[share] = { region: { ...fresh, waiting: { for: 'nothing' } }, withdrawn: false }
-    enter(shareSpot(spot, node, shares, share), node.body.start)
+  const open = Object.keys(shares.open).length
+  if (shares.next >= shares.items.length || open >= (node.limit ?? Infinity)) {
+    if (spot.region.waiting === shares && open === 0) joined(spot, node, shares)
+    return
   }
-  if (region.waiting === shares && open() === 0) joined(spot, node, shares)
+  const share = shares.next
+  shares.next += 1
+  const fresh = { node: node.body.start, vars: { ...node.body.vars }, walked: {} }
+  shares.open[share] = { region: { ...fresh, waiting: { for: 'nothing' } }, withdrawn: false }
+  const into = { spot: shareSpot(spot, node, shares, share), to: node.body.start }
+  spot.run.pending.push({ spot, node, shares }, into)
 }
 
-function enter(spot: Spot, name: string): void {
+function arrive(spot: Spot, name: string): void {
   const { run, region, graph, within } = spot
   run.transitions += 1
   region.node = name
@@ -224,14 +232,17 @@ function enter(spot: Spot, name: string): void {
 
 function runOf(graph: LoopGraph, before: LoopEngineState, budget: LoopBudget): Spot {
   const state = structuredClone(before) as State
-  const run: Run = { state, calls: [], transitions: 0, budget }
+  const run: Run = { state, calls: [], transitions: 0, budget, pending: [] }
   return { run, region: state.root, graph, around: {}, within: null }
 }
 
-/** Walks until every region waits; a fault leaves the state as it was before, marked failed, and asks nothing. */
+/** Walks until every region waits: what is pending (arrive at a node, go on with a map) is worked off in a loop, the last put first, so a walk goes no deeper however far it goes. A fault leaves the state as it was before, marked failed, and asks nothing. */
 function walked({ run }: Spot, before: LoopEngineState, walk: () => void): LoopAdvance {
   try {
     walk()
+    for (let next = run.pending.pop(); next !== undefined; next = run.pending.pop())
+      if ('to' in next) arrive(next.spot, next.to)
+      else advance(next.spot, next.node, next.shares)
     return { state: run.state, calls: run.calls, transitions: run.transitions }
   } catch (error) {
     if (!(error instanceof Faulted)) throw error
@@ -249,7 +260,7 @@ export function start(graph: LoopGraph, budget: LoopBudget): LoopAdvance {
   } as const
   const before = { issued: 0, withdrawals: [], root, fault: null }
   const top = runOf(graph, before, budget)
-  return walked(top, before, () => enter(top, graph.start))
+  return walked(top, before, () => void top.run.pending.push({ spot: top, to: graph.start }))
 }
 
 function withdrawnAbove(spot: Spot): Share | null {

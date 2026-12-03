@@ -1,4 +1,5 @@
 import type { Context } from '@deepseek-ai/cordis'
+import { OFFICIAL_LOOP_NAME } from '@omne-harness/agent-contract'
 import type { LoopSelections, LoopTargetCheck, LoopTargets } from '@omne-harness/session-access'
 import { loopSelection } from '@omne-harness/session-contract'
 import { sessionWorkReaderOf } from '../../entry/tool-requests.ts'
@@ -7,11 +8,12 @@ import { askerLayersOf } from '../tenant-assets/asker-layers.ts'
 
 const UNAVAILABLE = Object.freeze({ kind: 'unavailable' as const })
 
-/** A name the tenant can select is a loop definition it holds, enabled, in its own layers; a workspace's are not. */
+/** A name the tenant can select is the official loop, or a loop definition it holds, enabled, in its own layers; a workspace's are not. */
 export async function loopTarget(
   layers: LoopLayers | undefined,
   name: string,
 ): Promise<LoopTargetCheck> {
+  if (name === OFFICIAL_LOOP_NAME) return { kind: 'selectable' }
   if (layers === undefined) return UNAVAILABLE
   const one = await oneLoop(layers, name)
   if (!('ok' in one)) return UNAVAILABLE

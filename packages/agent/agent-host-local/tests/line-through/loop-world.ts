@@ -1,5 +1,4 @@
-import { OFFICIAL_LOOP } from '@omne-harness/agent'
-import { officialScript } from './official-script.ts'
+import { defaultLoops, loopsOf, type TestLoop } from './test-loops.ts'
 import type {
   AgentExecutionId,
   AgentLoopJournal,
@@ -7,9 +6,10 @@ import type {
   CardReply,
   DecisionCardDraft,
   DurableEvidence,
+  LoopData,
   LoopRecordEntry,
 } from '@omne-harness/agent-contract'
-import { scriptedLoops, type LoopScript } from '@omne-harness/agent-contract/testing'
+import { HEARD_POINT } from '@omne-harness/agent-contract/testing'
 import { testEvidence } from '@omne-harness/agent/testing'
 import { succeed } from '@omne-harness/operation-result'
 import { waitingCalls } from '@omne-harness/session-contract'
@@ -41,7 +41,7 @@ export const silent: ModelScript = () => {
 /** A world whose session runs the one loop given, already chosen. */
 export async function openLoop(
   worlds: W2World[],
-  script: LoopScript,
+  loop: TestLoop,
   options: Pick<
     W2Options,
     | 'model'
@@ -64,11 +64,41 @@ export async function openLoop(
     | 'instanceIdleMs'
   >,
 ): Promise<W2World> {
-  const loops = scriptedLoops<unknown>({ script })
+  const loops = loopsOf({ tested: loop })
   const w = await openW2World({ ...options, loops })
   worlds.push(w)
-  loops.choose('script')
+  listen(w)
+  loops.choose('tested')
   return w
+}
+
+const landings = new WeakMap<W2World, LoopRecordEntry[]>()
+
+/** Starts keeping what lands on the loop records of this world, for `heardBy`. */
+export function listen(w: W2World): void {
+  landings.set(w, appendedTo(w))
+}
+
+/** What the record fed these calls inline, in the order given: the answers of take and of a pass are kept that way. */
+export function fedInline(entries: readonly LoopRecordEntry[], ...calls: number[]): LoopData[] {
+  return calls.flatMap(call =>
+    entries.flatMap(entry =>
+      entry.kind === 'fed' && entry.call === call && entry.answer.kind === 'inline'
+        ? [entry.answer.value]
+        : [],
+    ),
+  )
+}
+
+/** What the graphs of this world handed to their point `heard`, in the order they did. */
+export function heardBy(w: W2World): LoopData[] {
+  const landed = landings.get(w)
+  if (landed === undefined) throw new Error('nothing listens to the loop records of this world')
+  return landed.flatMap(entry =>
+    entry.kind === 'pass-opened' && entry.point === HEARD_POINT.name
+      ? [(entry.object as { value: LoopData }).value]
+      : [],
+  )
 }
 
 /** A world whose session chose `default`: the engine answers that name itself, the port knows no loop by it. */
@@ -76,7 +106,7 @@ export async function openOfficial(
   worlds: W2World[],
   options: Omit<W2Options, 'loops' | 'reception'>,
 ): Promise<W2World> {
-  const loops = scriptedLoops<unknown>({ [OFFICIAL_LOOP.definition.source]: officialScript() })
+  const loops = defaultLoops()
   const w = await openW2World({ ...options, loops })
   worlds.push(w)
   loops.choose('default')
@@ -274,23 +304,52 @@ export async function stopToolCall(w: W2World, reference: ToolInvocationRef, nam
   }, 15_000)
 }
 
-/** Two calls a loop makes at once, each held by Tool until its gate opens; `heard` keeps what each was answered. */
+const KEPT = { to: 'out', set: { out: 'answer' } } as const
+const TWO_CALLS: LoopData = {
+  start: 'take',
+  vars: { heard: null },
+  nodes: {
+    take: { kind: 'take', exits: { taken: { to: 'both' } } },
+    both: {
+      kind: 'map',
+      over: '["A.md", "B.md"]',
+      join: 'settle',
+      body: {
+        start: 'read',
+        vars: { out: null },
+        nodes: {
+          read: {
+            kind: 'tool',
+            name: '"read_file"',
+            arguments: '{"path": item}',
+            exits: { result: KEPT, failed: KEPT, blocked: KEPT },
+          },
+          out: { kind: 'return', value: 'out' },
+        },
+      },
+      exits: { done: { to: 'hear', set: { heard: 'answer.results.map(each, each.value)' } } },
+    },
+    hear: {
+      kind: 'extend',
+      point: 'heard',
+      side: 'after',
+      object: '{"value": heard}',
+      exits: { passed: { to: 'end' } },
+    },
+    end: {
+      kind: 'finish',
+      reply: '"both answered"',
+      exits: { vetoed: { to: 'end', back: 'budget' } },
+    },
+  },
+}
+
+/** Two calls a loop makes at once, each held by Tool until its gate opens; `heardBy` then reads the pair each was answered. */
 export function twoCallsOut() {
-  const heard: unknown[] = []
   const gates = [Promise.withResolvers<void>(), Promise.withResolvers<void>()] as const
-  const script: LoopScript = async call => {
-    heard.splice(0)
-    await call('take')
-    const answers = await Promise.all([
-      call('tool', { name: 'read_file', arguments: { path: 'A.md' } }),
-      call('tool', { name: 'read_file', arguments: { path: 'B.md' } }),
-    ])
-    heard.push(...answers)
-    return call('finish', 'both answered')
-  }
   const tool = (index: number) => ({
     content: [replyText(`read-${index}`, `read ${index}`)],
     ...(index < 2 ? { hold: gates[index]!.promise } : {}),
   })
-  return { heard, script, tool, open: () => gates.forEach(gate => gate.resolve()) }
+  return { loop: TWO_CALLS, tool, open: () => gates.forEach(gate => gate.resolve()) }
 }

@@ -1,4 +1,5 @@
 // @module-tag slow
+import { loopsOf, type TestLoop } from './test-loops.ts'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createAgentActionQualification } from '@omne-harness/agent'
 import type {
@@ -13,14 +14,14 @@ import type {
   AgentLoopJournal,
 } from '@omne-harness/agent-contract'
 import { succeed } from '@omne-harness/operation-result'
-import { scriptedLoops, type LoopScript } from '@omne-harness/agent-contract/testing'
+import { reactLoop, straightLoop, hearThen } from '@omne-harness/agent-contract/testing'
 import { testEvidence } from '@omne-harness/agent/testing'
 import {
   agentJournalEntriesKey,
   agentLoopJournalKey,
   agentMaterialsKey,
 } from '@omne-harness/agent-cordis-contract/cordis'
-import { appendedTo } from './loop-world.ts'
+import { appendedTo, fedInline, heardBy, listen } from './loop-world.ts'
 import { ok } from './world.ts'
 import {
   openW2World,
@@ -45,7 +46,7 @@ const silent: ModelScript = () => {
 }
 
 async function openLooped(
-  scripts: Readonly<Record<string, LoopScript>>,
+  scripts: Readonly<Record<string, TestLoop>>,
   chosen: string,
   model: ModelScript = silent,
   wrapModels?: W2Options['wrapModels'],
@@ -53,7 +54,7 @@ async function openLooped(
   systemExtensions?: W2Options['systemExtensions'],
   tool: ToolScript = slowRead,
 ) {
-  const loops = scriptedLoops<unknown>(scripts)
+  const loops = loopsOf(scripts)
   const w = await openW2World({
     model,
     ...(wrapModels === undefined ? {} : { wrapModels }),
@@ -63,6 +64,7 @@ async function openLooped(
     loops,
   })
   worlds.push(w)
+  listen(w)
   loops.choose(chosen)
   return w
 }
@@ -105,30 +107,22 @@ const enabledGuard: W2Options['enabledExtensions'] = {
 describe('a session that chose a loop', () => {
   it('keeps a request of any size and any keys: the record names it, the Journal keeps it once', async () => {
     const content = 'x'.repeat(6000)
-    const heard: LoopData[] = []
-    const writer: LoopScript = async call => {
-      heard.splice(0)
-      await call('take')
-      const args = { path: 'notes.md', content, role: 'draft' }
-      heard.push(await call('tool', { name: 'read_file', arguments: args }))
-      return call('finish', 'kept')
-    }
+    const writer = straightLoop(
+      ['take', ['tool', 'read_file', { path: 'notes.md', content, role: 'draft' }], 'hear'],
+      { finish: 'kept' },
+    )
     const w = await openLooped({ writer }, 'writer')
     await w.createSession('loop-large-request')
     await w.runRound(1, 'write the notes', 30_000)
     expect(await w.lastOutcome()).toBe('completed')
-    expect(heard).toMatchObject([{ ok: true }])
+    expect(heardBy(w)).toMatchObject([{ ok: true }])
     expect(w.tools.invoke.calls).toHaveLength(1)
   })
 
   it('is driven by its decider: one input taken, one tool call, the reply in history', async () => {
-    const answers: LoopData[] = []
-    const reader: LoopScript = async call => {
-      const taken = await call('take')
-      const read = await call('tool', { name: 'read_file', arguments: { path: 'README.md' } })
-      answers.splice(0, answers.length, taken, read)
-      return call('finish', `read: ${(read as { text: string }).text}`)
-    }
+    const reader = straightLoop(['take', ['tool', 'read_file', { path: 'README.md' }], 'hear'], {
+      reply: '"read: " + heard.text',
+    })
     const w = await openLooped({ reader }, 'reader')
     await w.createSession('loop-reader')
     const round = w.runRound(1, 'read the readme', 30_000)
@@ -158,20 +152,16 @@ describe('a session that chose a loop', () => {
     expect(await w.lastOutcome()).toBe('completed')
     expect(w.modelCalls).toEqual([])
     expect(w.tools.invoke.calls).toHaveLength(1)
-    expect(answers).toMatchObject([
-      { inputs: [{ text: 'read the readme' }] },
-      { ok: true, text: README },
-    ])
+    expect(fedInline(pending.entries, 1)).toMatchObject([{ inputs: [{ text: 'read the readme' }] }])
+    expect(heardBy(w)).toMatchObject([{ ok: true, text: README }])
     const replies = (await w.modelView()).filter(message => message.role === 'assistant')
     expect(replies.at(-1)?.blocks).toMatchObject([{ kind: 'text', text: `read: ${README}` }])
   })
 
   it('asks admission only for the request its record holds, and asks again by the record when admission could not answer', async () => {
-    const reader: LoopScript = async call => {
-      await call('take')
-      await call('tool', { name: 'read_file', arguments: { path: 'README.md' } })
-      return call('finish', 'read')
-    }
+    const reader = straightLoop(['take', ['tool', 'read_file', { path: 'README.md' }]], {
+      finish: 'read',
+    })
     const w = await openLooped({ reader }, 'reader')
     const present = <T>(value: T | undefined): T => {
       if (value === undefined) throw new Error('a port the qualification reads is not assembled')
@@ -226,13 +216,7 @@ describe('a session that chose a loop', () => {
   })
 
   it('asks the model on the session history: its reply enters history and the decider hears its text', async () => {
-    const heard: LoopData[] = []
-    const talker: LoopScript = async call => {
-      heard.splice(0)
-      await call('take')
-      heard.push(await call('model'))
-      return call('finish')
-    }
+    const talker = straightLoop(['take', 'model', 'hear'])
     const w = await openLooped({ talker }, 'talker', () => ({
       parts: [replyText('hello', 'hello back')],
       reason: 'stop',
@@ -241,27 +225,14 @@ describe('a session that chose a loop', () => {
     await w.runRound(1, 'hello there', 30_000)
     expect(await w.lastOutcome()).toBe('completed')
     expect(w.modelCalls).toHaveLength(1)
-    expect(heard).toEqual([{ ok: true, text: 'hello back', actions: [] }])
+    expect(heardBy(w)).toEqual([{ ok: true, text: 'hello back', actions: [] }])
     const view = await w.modelView()
     expect(view.map(message => message.role).slice(-2)).toEqual(['user', 'assistant'])
     expect(view.at(-1)?.blocks).toMatchObject([{ kind: 'text', text: 'hello back' }])
   })
 
   it('acts the action the model proposed: the tool message pairs it in history and the model hears it next', async () => {
-    type Reply = Readonly<{ text: string; actions: readonly Readonly<{ id: string }>[] }>
-    const heard: LoopData[] = []
-    const worker: LoopScript = async call => {
-      heard.splice(0)
-      await call('take')
-      let reply = (await call('model')) as Reply
-      heard.push(reply)
-      while (reply.actions.length > 0) {
-        heard.push(await call('act', { ids: reply.actions.map(action => action.id) }))
-        reply = (await call('model')) as Reply
-        heard.push(reply)
-      }
-      return call('finish')
-    }
+    const worker = reactLoop({ hear: 'all' })
     let asked = 0
     const w = await openLooped({ worker }, 'worker', () => {
       asked += 1
@@ -274,7 +245,7 @@ describe('a session that chose a loop', () => {
     expect(await w.lastOutcome()).toBe('completed')
     expect(w.modelCalls).toHaveLength(2)
     expect(w.tools.invoke.calls).toHaveLength(1)
-    expect(heard).toMatchObject([
+    expect(heardBy(w)).toMatchObject([
       { ok: true, actions: [{ id: 'call-read', name: 'read_file' }] },
       { outcomes: [{ id: 'call-read', kind: 'result', ok: true, text: README }] },
       { ok: true, text: 'the readme says hello', actions: [] },
@@ -291,18 +262,7 @@ describe('a session that chose a loop', () => {
   })
 
   it('acts a batch of two: the vetoed one takes its denial, the other runs after the barrier, and the answer lists both in the order named', async () => {
-    type Reply = Readonly<{ actions: readonly Readonly<{ id: string }>[] }>
-    const heard: LoopData[] = []
-    const worker: LoopScript = async call => {
-      heard.splice(0)
-      await call('take')
-      let reply = (await call('model')) as Reply
-      while (reply.actions.length > 0) {
-        heard.push(await call('act', { ids: reply.actions.map(action => action.id) }))
-        reply = (await call('model')) as Reply
-      }
-      return call('finish')
-    }
+    const worker = reactLoop({ hear: 'act' })
     let asked = 0
     const w = await openLooped(
       { worker },
@@ -330,7 +290,7 @@ describe('a session that chose a loop', () => {
     expect(await w.lastOutcome()).toBe('completed')
     expect(w.tools.invoke.calls).toHaveLength(1)
     expect(w.admission.calls).toHaveLength(1)
-    expect(heard).toMatchObject([
+    expect(heardBy(w)).toMatchObject([
       {
         outcomes: [
           { id: 'call-a', kind: 'result', ok: true, text: README },
@@ -357,15 +317,7 @@ describe('a session that chose a loop', () => {
   })
 
   it('a tool call that failed is written failed: its reason, then the ending the model and the client read', async () => {
-    const worker: LoopScript = async call => {
-      await call('take')
-      const reply = (await call('model')) as Readonly<{
-        actions: readonly Readonly<{ id: string }>[]
-      }>
-      await call('act', { ids: reply.actions.map(action => action.id) })
-      await call('model')
-      return call('finish')
-    }
+    const worker = straightLoop(['take', 'model', 'act', 'model'])
     let asked = 0
     const refused: ToolScript = () => ({
       content: [replyText('refused', 'rejected reason=over-budget')],
@@ -397,16 +349,7 @@ describe('a session that chose a loop', () => {
   })
 
   it('sends the second action of a batch only once the first has its slot, neither running beside the other', async () => {
-    type Reply = Readonly<{ actions: readonly Readonly<{ id: string }>[] }>
-    const worker: LoopScript = async call => {
-      await call('take')
-      let reply = (await call('model')) as Reply
-      while (reply.actions.length > 0) {
-        await call('act', { ids: reply.actions.map(action => action.id) })
-        reply = (await call('model')) as Reply
-      }
-      return call('finish')
-    }
+    const worker = reactLoop()
     let asked = 0
     const w = await openLooped({ worker }, 'worker', () => {
       asked += 1
@@ -429,13 +372,7 @@ describe('a session that chose a loop', () => {
   })
 
   it('a model call whose acceptance is not known is recognized by the original call, not asked again', async () => {
-    const heard: LoopData[] = []
-    const talker: LoopScript = async call => {
-      heard.splice(0)
-      await call('take')
-      heard.push(await call('model'))
-      return call('finish')
-    }
+    const talker = straightLoop(['take', 'model', 'hear'])
     const admits: unknown[] = []
     const contacts: unknown[] = []
     const w = await openLooped(
@@ -464,33 +401,23 @@ describe('a session that chose a loop', () => {
     expect(admits).toHaveLength(1)
     expect(contacts[0]).toEqual({ ok: { kind: 'holding' } })
     expect(w.modelCalls).toHaveLength(1)
-    expect(heard).toEqual([{ ok: true, text: 'it did arrive', actions: [] }])
+    expect(heardBy(w)).toEqual([{ ok: true, text: 'it did arrive', actions: [] }])
   })
 
   it('runs before_action ahead of admission: a tenant extension that vetoes blocks the call, admission is not asked and the tool does not run', async () => {
-    const heard: LoopData[] = []
-    const reader: LoopScript = async call => {
-      heard.splice(0)
-      await call('take')
-      heard.push(await call('tool', { name: 'read_file', arguments: { path: 'README.md' } }))
-      return call('finish')
-    }
+    const reader = straightLoop(['take', ['tool', 'read_file', { path: 'README.md' }], 'hear'])
     const w = await openLooped({ reader }, 'reader', silent, undefined, enabledGuard)
     await guarded(w, () => ({ kind: 'veto', reason: 'not this file' }))
     await w.createSession('loop-guarded')
     await w.runRound(1, 'read the readme', 30_000)
     expect(await w.lastOutcome()).toBe('completed')
-    expect(heard).toEqual([{ ok: false, blocked: 'extension', text: 'not this file' }])
+    expect(heardBy(w)).toEqual([{ ok: false, blocked: 'extension', text: 'not this file' }])
     expect(w.admission.calls).toHaveLength(0)
     expect(w.tools.invoke.calls).toHaveLength(0)
   })
 
   it('admission judges the arguments a before_action member rewrote', async () => {
-    const reader: LoopScript = async call => {
-      await call('take')
-      await call('tool', { name: 'read_file', arguments: { path: 'README.md' } })
-      return call('finish')
-    }
+    const reader = straightLoop(['take', ['tool', 'read_file', { path: 'README.md' }]])
     const w = await openLooped({ reader }, 'reader', silent, undefined, enabledGuard)
     await guarded(w, input => ({
       kind: 'rewrite',
@@ -504,11 +431,7 @@ describe('a session that chose a loop', () => {
   })
 
   it('runs the members of a pass in chain order: the tenant member rewrites, the system member after it hears that and admission judges the rewrite', async () => {
-    const reader: LoopScript = async call => {
-      await call('take')
-      await call('tool', { name: 'read_file', arguments: { path: 'README.md' } })
-      return call('finish')
-    }
+    const reader = straightLoop(['take', ['tool', 'read_file', { path: 'README.md' }]])
     const WARDEN: LoopExtensionDeclaration = { ...GUARD, name: 'warden', power: 'observe' }
     const WARDEN_VERSION = { ...GUARD_VERSION, name: 'warden', digest: 'test:warden' }
     const heardEarlier: unknown[] = []
@@ -545,14 +468,25 @@ describe('a session that chose a loop', () => {
     expect(w.admission.calls.map(call => call.effectiveArguments)).toEqual(['{"path":"LICENSE"}'])
   })
 
-  it('a finish vetoed before_terminal is answered to the script, which goes on and finishes again', async () => {
-    const heard: LoopData[] = []
-    const closer: LoopScript = async call => {
-      heard.splice(0)
-      await call('take')
-      heard.push(await call('finish', 'first try'))
-      return call('finish', 'second try')
-    }
+  it('a finish vetoed before_terminal is answered to the loop, which goes on and finishes again', async () => {
+    const closer = {
+      start: 'take',
+      vars: { heard: null },
+      nodes: {
+        take: { kind: 'take', exits: { taken: { to: 'first' } } },
+        first: {
+          kind: 'finish',
+          reply: '"first try"',
+          exits: { vetoed: { to: 'hear', set: { heard: 'answer' } } },
+        },
+        hear: hearThen('second'),
+        second: {
+          kind: 'finish',
+          reply: '"second try"',
+          exits: { vetoed: { to: 'second', back: 'budget' } },
+        },
+      },
+    } as LoopData
     let asked = 0
     const atTerminal: W2Options['enabledExtensions'] = {
       async read(input) {
@@ -579,7 +513,7 @@ describe('a session that chose a loop', () => {
     await w.createSession('loop-closer')
     await w.runRound(1, 'wrap up', 30_000)
     expect(await w.lastOutcome()).toBe('completed')
-    expect(heard).toMatchObject([{ veto: 'not done yet' }])
+    expect(heardBy(w)).toMatchObject([{ veto: 'not done yet' }])
     const replies = (await w.modelView()).filter(message => message.role === 'assistant')
     expect(
       replies.map(message => message.blocks.map(block => (block as { text?: string }).text)),
@@ -587,10 +521,7 @@ describe('a session that chose a loop', () => {
   })
 
   it('runs the observers of the end after it: the Run is over, the record is kept until they concluded', async () => {
-    const closer: LoopScript = async call => {
-      await call('take')
-      return call('finish', 'done')
-    }
+    const closer = straightLoop(['take'], { finish: 'done' })
     const WITNESS = {
       ...GUARD,
       name: 'witness',
@@ -656,10 +587,7 @@ describe('a session that chose a loop', () => {
   })
 
   it('an ordered stop while the observers of the end run waits for them: the drive leaves on its own, and the stop answers settled', async () => {
-    const closer: LoopScript = async call => {
-      await call('take')
-      return call('finish', 'done')
-    }
+    const closer = straightLoop(['take'], { finish: 'done' })
     const WITNESS = {
       ...GUARD,
       name: 'witness',
@@ -700,11 +628,8 @@ describe('a session that chose a loop', () => {
     expect(await stopped).toEqual({ kind: 'settled' })
   })
 
-  it('a return vetoed before_terminal ends the execution failed, saying the loop did not take the veto', async () => {
-    const returner: LoopScript = async call => {
-      await call('take')
-      return 'done'
-    }
+  it('a failure vetoed before_terminal that does not say it takes a veto ends the execution failed, saying the veto it did not take', async () => {
+    const returner = straightLoop(['take'], { fail: 'done' })
     const atTerminal: W2Options['enabledExtensions'] = {
       async read(input) {
         const members =
@@ -729,18 +654,13 @@ describe('a session that chose a loop', () => {
     expect(await w.lastOutcome()).toBe('failed')
     const [ended] = w.endedRuns()
     if (ended === undefined) throw new Error('the Run did not end')
-    expect(JSON.stringify(await w.runEnd(ended.run))).toContain('did not take the veto')
+    expect(JSON.stringify(await w.runEnd(ended.run))).toContain(
+      'a veto before the end was not taken: not done yet',
+    )
   })
 
   it('ends a node failure through the points of the end too: before_terminal under the execution, then its observers', async () => {
-    let runs = 0
-    const drifting: LoopScript = async call => {
-      runs += 1
-      await call('take')
-      const name = runs >= 3 ? 'list_files' : 'read_file'
-      await call('tool', { name, arguments: { path: 'README.md' } })
-      return call('finish', 'never reached on the record')
-    }
+    const drifting = straightLoop(['take', ['extend', 'nope', {}]])
     const atEnds: W2Options['enabledExtensions'] = {
       async read(input) {
         const position = input.position
@@ -804,31 +724,6 @@ describe('a session that chose a loop', () => {
     expect(heard[0]?.subject).toMatchObject({ proposed: { kind: 'fail' } })
     expect(heard[1]?.subject).toMatchObject({ terminal: { kind: 'fail' } })
   })
-
-  it('stops at the call where a replay asks otherwise than the record holds', async () => {
-    let runs = 0
-    const drifting: LoopScript = async call => {
-      runs += 1
-      await call('take')
-      const name = runs >= 3 ? 'list_files' : 'read_file'
-      await call('tool', { name, arguments: { path: 'README.md' } })
-      return call('finish', 'never reached on the record')
-    }
-    const w = await openLooped({ drifting }, 'drifting')
-    await w.createSession('loop-drift')
-    await w.runRound(1, 'read the readme', 30_000)
-    expect(await w.lastOutcome()).toBe('failed')
-    const [ended] = w.endedRuns()
-    if (ended === undefined) throw new Error('the Run did not end')
-    expect(await w.runEnd(ended.run)).toMatchObject({
-      conclusion: 'fail',
-      failure: { kind: 'node-failed', node: 'loop:drifting', category: 'invariant' },
-    })
-    expect(JSON.stringify(await w.runEnd(ended.run))).toContain(
-      'call 2: the record has tool read_file, not tool list_files',
-    )
-    expect(w.tools.invoke.calls).toHaveLength(1)
-  })
 })
 
 const REVIEW: LoopPointDeclaration = {
@@ -875,8 +770,8 @@ function critic(w: W2World, answer: (input: LoopPointInput) => unknown) {
   )
 }
 
-async function openCareful(script: LoopScript, enabled: W2Options['enabledExtensions']) {
-  const loops = scriptedLoops<unknown>({ careful: script }, { careful: [REVIEW] })
+async function openCareful(loop: TestLoop, enabled: W2Options['enabledExtensions']) {
+  const loops = loopsOf({ careful: loop }, { careful: [REVIEW] })
   const w = await openW2World({
     model: silent,
     enabledExtensions: enabled,
@@ -884,6 +779,7 @@ async function openCareful(script: LoopScript, enabled: W2Options['enabledExtens
     loops,
   })
   worlds.push(w)
+  listen(w)
   loops.choose('careful')
   return w
 }
@@ -896,16 +792,16 @@ async function failureOf(w: W2World): Promise<string> {
 }
 
 describe('a point the loop declares', () => {
-  it('answers the veto of a member to the script, which takes the other branch', async () => {
-    const heard: LoopData[] = []
-    const careful: LoopScript = async call => {
-      heard.splice(0)
-      await call('take')
-      heard.push(await call('extend', { point: 'review', object: { text: 'rough draft' } }))
-      heard.push(await call('extend', { point: 'review', object: { text: 'fair copy' } }))
-      await call('tool', { name: 'read_file', arguments: { path: 'README.md' } })
-      return call('finish', 'fair copy')
-    }
+  it('answers the veto of a member to the loop, which takes the other branch', async () => {
+    const careful = straightLoop(
+      [
+        'take',
+        ['extend', 'review', { text: 'rough draft' }],
+        ['extend', 'review', { text: 'fair copy' }],
+        ['tool', 'read_file', { path: 'README.md' }],
+      ],
+      { finish: 'fair copy' },
+    )
     const w = await openCareful(
       careful,
       atReview(() => true),
@@ -921,7 +817,10 @@ describe('a point the loop declares', () => {
     const { entries } = await recordOf(w)
     await round
     expect(await w.lastOutcome()).toBe('completed')
-    expect(heard).toEqual([{ veto: 'too rough' }, { object: { text: 'fair copy' } }])
+    expect(fedInline(entries, 2, 3)).toEqual([
+      { veto: 'too rough' },
+      { object: { text: 'fair copy' } },
+    ])
     expect(entries.filter(entry => entry.kind === 'pass-opened')).toMatchObject([
       { call: 2, point: 'review', object: { text: 'rough draft' } },
       { call: 3, point: 'review', object: { text: 'fair copy' } },
@@ -931,18 +830,36 @@ describe('a point the loop declares', () => {
 
   it('records a pass with no members as passed; a vetoing member enabled midway leaves the recorded answer and the issued call as they are', async () => {
     let enabled = false
-    const answers: LoopData[] = []
-    const careful: LoopScript = async call => {
-      answers.splice(0)
-      await call('take')
-      const first = await call('extend', { point: 'review', object: { text: 'one' } })
-      answers.push(first)
-      if ((first as { veto?: string }).veto !== undefined) return call('fail', 'vetoed on replay')
-      await call('tool', { name: 'read_file', arguments: { path: 'README.md' } })
-      answers.push(await call('extend', { point: 'review', object: { text: 'two' } }))
-      await call('tool', { name: 'read_file', arguments: { path: 'LICENSE' } })
-      return call('finish', 'done')
-    }
+    const reading = (path: string, to: string) => ({
+      kind: 'tool',
+      name: '"read_file"',
+      arguments: JSON.stringify({ path }),
+      exits: { result: { to }, failed: { to }, blocked: { to } },
+    })
+    const careful = {
+      start: 'take',
+      nodes: {
+        take: { kind: 'take', exits: { taken: { to: 'one' } } },
+        one: {
+          kind: 'extend',
+          point: 'review',
+          side: 'before',
+          object: '{"text": "one"}',
+          exits: { passed: { to: 'readme' }, vetoed: { to: 'changed' } },
+        },
+        readme: reading('README.md', 'two'),
+        two: {
+          kind: 'extend',
+          point: 'review',
+          side: 'before',
+          object: '{"text": "two"}',
+          exits: { passed: { to: 'license' }, vetoed: { to: 'license' } },
+        },
+        license: reading('LICENSE', 'end'),
+        changed: { kind: 'fail', reason: '"vetoed on replay"' },
+        end: { kind: 'finish', reply: '"done"', exits: { vetoed: { to: 'end', back: 'budget' } } },
+      },
+    } as LoopData
     const w = await openCareful(
       careful,
       atReview(() => enabled),
@@ -956,7 +873,7 @@ describe('a point the loop declares', () => {
     const { entries } = await recordOf(w)
     await round
     expect(await w.lastOutcome()).toBe('completed')
-    expect(answers).toEqual([{ object: { text: 'one' } }, { veto: 'now on' }])
+    expect(fedInline(entries, 2, 4)).toEqual([{ object: { text: 'one' } }, { veto: 'now on' }])
     const at = entries.findIndex(entry => entry.kind === 'pass-opened' && entry.call === 2)
     expect(entries.slice(at, at + 2)).toEqual([
       { kind: 'pass-opened', call: 2, point: 'review', object: { text: 'one' }, chain: [] },
@@ -967,14 +884,16 @@ describe('a point the loop declares', () => {
   })
 
   it('NoBypass: a tool call made after the point answered go still asks admission; denied, it is answered blocked and Tool is not asked', async () => {
-    const heard: LoopData[] = []
-    const careful: LoopScript = async call => {
-      heard.splice(0)
-      await call('take')
-      heard.push(await call('extend', { point: 'review', object: { text: 'fair copy' } }))
-      heard.push(await call('tool', { name: 'read_file', arguments: { path: 'README.md' } }))
-      return call('finish', 'done')
-    }
+    const careful = straightLoop(
+      [
+        'take',
+        ['extend', 'review', { text: 'fair copy' }],
+        'hear',
+        ['tool', 'read_file', { path: 'README.md' }],
+        'hear',
+      ],
+      { finish: 'done' },
+    )
     const w = await openCareful(
       careful,
       atReview(() => true),
@@ -996,7 +915,7 @@ describe('a point the loop declares', () => {
     await w.createSession('loop-point-go-then-denied')
     await w.runRound(1, 'review and read', 30_000)
     expect(await w.lastOutcome()).toBe('completed')
-    expect(heard).toEqual([
+    expect(heardBy(w)).toEqual([
       { object: { text: 'fair copy' } },
       { ok: false, blocked: 'admission', text: 'not this file' },
     ])
@@ -1008,11 +927,7 @@ describe('a point the loop declares', () => {
   })
 
   it('ends the execution failed at a point the loop does not declare, naming the call and the point', async () => {
-    const careful: LoopScript = async call => {
-      await call('take')
-      await call('extend', { point: 'nope', object: { text: 'x' } })
-      return call('finish', 'never')
-    }
+    const careful = straightLoop(['take', ['extend', 'nope', { text: 'x' }]], { finish: 'never' })
     const w = await openCareful(
       careful,
       atReview(() => true),
@@ -1025,11 +940,7 @@ describe('a point the loop declares', () => {
   })
 
   it('ends the execution failed when the object does not fit the shape of the point', async () => {
-    const careful: LoopScript = async call => {
-      await call('take')
-      await call('extend', { point: 'review', object: { text: 42 } })
-      return call('finish', 'never')
-    }
+    const careful = straightLoop(['take', ['extend', 'review', { text: 42 }]], { finish: 'never' })
     const w = await openCareful(
       careful,
       atReview(() => true),
@@ -1044,13 +955,9 @@ describe('a point the loop declares', () => {
 
 describe('a chain of the new loop', () => {
   it('holds the same extension from two sources with different content as a conflict: neither runs and the call is blocked as the extension declares', async () => {
-    const heard: LoopData[] = []
-    const reader: LoopScript = async call => {
-      heard.splice(0)
-      await call('take')
-      heard.push(await call('tool', { name: 'read_file', arguments: { path: 'README.md' } }))
-      return call('finish', 'read or not')
-    }
+    const reader = straightLoop(['take', ['tool', 'read_file', { path: 'README.md' }], 'hear'], {
+      finish: 'read or not',
+    })
     let systemRuns = 0
     const other = { ...GUARD_VERSION, digest: 'test:guard-other' }
     const system: NonNullable<W2Options['systemExtensions']> = {
@@ -1082,15 +989,15 @@ describe('a chain of the new loop', () => {
     await w.runRound(1, 'read the readme', 30_000)
     expect(await w.lastOutcome()).toBe('completed')
     expect([tenantRuns, systemRuns]).toEqual([0, 0])
-    expect(heard).toMatchObject([{ ok: false, blocked: 'extension' }])
-    expect(JSON.stringify(heard)).toContain('conflict')
+    expect(heardBy(w)).toMatchObject([{ ok: false, blocked: 'extension' }])
+    expect(JSON.stringify(heardBy(w))).toContain('conflict')
     expect(w.admission.calls).toHaveLength(0)
     expect(w.tools.invoke.calls).toHaveLength(0)
   })
 })
 
 describe("Agent's points on the new loop", () => {
-  it('passes after_action for a call the script makes for itself: a member there hears the result', async () => {
+  it('passes after_action for a call the loop makes for itself: a member there hears the result', async () => {
     const WATCH: LoopExtensionDeclaration = {
       name: 'watch',
       position: 'after_action',
@@ -1099,11 +1006,9 @@ describe("Agent's points on the new loop", () => {
       implementation: { kind: 'builtin', builtinName: 'watch' },
     }
     const WATCH_VERSION = { owner: 'test', name: 'watch', revision: '1', digest: 'test:watch' }
-    const reader: LoopScript = async call => {
-      await call('take')
-      await call('tool', { name: 'read_file', arguments: { path: 'README.md' } })
-      return call('finish', 'read')
-    }
+    const reader = straightLoop(['take', ['tool', 'read_file', { path: 'README.md' }]], {
+      finish: 'read',
+    })
     const watching: W2Options['enabledExtensions'] = {
       async read(input) {
         const members =
@@ -1139,11 +1044,7 @@ describe("Agent's points on the new loop", () => {
       implementation: { kind: 'builtin', builtinName: 'stopper' },
     }
     const STOPPER_VERSION = { owner: 'test', name: 'stopper', revision: '1', digest: 'test:stop' }
-    const asker: LoopScript = async call => {
-      await call('take')
-      const reply = await call('model')
-      return call('finish', (reply as { text: string }).text)
-    }
+    const asker = straightLoop(['take', 'model'], { reply: 'heard.text' })
     const failing: ModelScript = () => ({
       parts: [],
       reason: 'stop',
@@ -1205,11 +1106,9 @@ describe("Agent's points on the new loop", () => {
         },
       ],
     }
-    const reader: LoopScript = async call => {
-      await call('take')
-      await call('tool', { name: 'read_file', arguments: { path: 'README.md' } })
-      return call('finish', 'read')
-    }
+    const reader = straightLoop(['take', ['tool', 'read_file', { path: 'README.md' }]], {
+      finish: 'read',
+    })
     const noting: W2Options['enabledExtensions'] = {
       async read(input) {
         const members =
@@ -1247,13 +1146,9 @@ describe('what the new loop keeps across calls and runs', () => {
       )
 
   it('a call admission denies is answered blocked by admission, and Tool is not asked', async () => {
-    const heard: LoopData[] = []
-    const reader: LoopScript = async call => {
-      heard.splice(0)
-      await call('take')
-      heard.push(await call('tool', { name: 'read_file', arguments: { path: 'README.md' } }))
-      return call('finish', 'denied')
-    }
+    const reader = straightLoop(['take', ['tool', 'read_file', { path: 'README.md' }], 'hear'], {
+      finish: 'denied',
+    })
     const w = await openLooped({ reader }, 'reader')
     w.admission.once(async () => ({
       ok: {
@@ -1266,26 +1161,22 @@ describe('what the new loop keeps across calls and runs', () => {
     await w.createSession('loop-denied')
     await w.runRound(1, 'read the readme', 30_000)
     expect(await w.lastOutcome()).toBe('completed')
-    expect(heard).toEqual([{ ok: false, blocked: 'admission', text: 'not this file' }])
+    expect(heardBy(w)).toEqual([{ ok: false, blocked: 'admission', text: 'not this file' }])
     expect(w.tools.invoke.calls).toHaveLength(0)
   })
 
   it('a session that chooses another loop mid-run: the execution under way keeps its loop, the next takes the new one', async () => {
     const release = Promise.withResolvers<void>()
-    const saying =
-      (text: string): LoopScript =>
-      async call => {
-        await call('take')
-        await call('tool', { name: 'read_file', arguments: { path: 'README.md' } })
-        return call('finish', text)
-      }
-    const loops = scriptedLoops<unknown>({ first: saying('first'), second: saying('second') })
+    const saying = (text: string) =>
+      straightLoop(['take', ['tool', 'read_file', { path: 'README.md' }]], { finish: text })
+    const loops = loopsOf({ first: saying('first'), second: saying('second') })
     const w = await openW2World({
       model: silent,
       tool: () => ({ content: [replyText('readme', README)], hold: release.promise }),
       loops,
     })
     worlds.push(w)
+    listen(w)
     loops.choose('first')
     await w.createSession('loop-pinned')
     await w.accept('in-1', 'read it')
@@ -1299,10 +1190,7 @@ describe('what the new loop keeps across calls and runs', () => {
   })
 
   it('words that come after an execution ended are taken by the next one', async () => {
-    const echo: LoopScript = async call => {
-      const taken = (await call('take')) as { inputs: readonly { text: string }[] }
-      return call('finish', taken.inputs.map(input => input.text).join(' '))
-    }
+    const echo = straightLoop(['take'], { reply: 'heard.inputs[0].text' })
     const w = await openLooped({ echo }, 'echo')
     await w.createSession('loop-later')
     await w.runRound(1, 'first words', 30_000)

@@ -8,7 +8,7 @@ import type {
   AgentLoopJournal,
   LoopRecordEntry,
 } from '@omne-harness/agent-contract'
-import type { LoopScript } from '@omne-harness/agent-contract/testing'
+import { straightLoop } from '@omne-harness/agent-contract/testing'
 import { agentExecutionRecoveryKey } from '@omne-harness/agent-cordis-contract/cordis'
 import { decodeToolDeliveryId, decodeToolResultVersion } from '@omne-harness/tool-contract/provider'
 import { TENANT, ok } from './world.ts'
@@ -22,11 +22,9 @@ afterEach(async () => {
   for (const root of roots.splice(0)) await rm(root, { recursive: true, force: true })
 })
 
-const reader: LoopScript = async call => {
-  await call('take')
-  await call('tool', { name: 'read_file', arguments: { path: 'README.md' } })
-  return call('finish', 'read')
-}
+const reader = straightLoop(['take', ['tool', 'read_file', { path: 'README.md' }]], {
+  finish: 'read',
+})
 
 /** Every entry that landed on the record from now on, in order. */
 function landedOn(w: W2World): LoopRecordEntry[] {

@@ -29,8 +29,6 @@ export type LoopData =
 export type LoopAdoptionPin = Readonly<{
   name: string
   version: string
-  startedAt: number
-  seed: number
 }>
 
 export type LoopIssueTarget =
@@ -45,7 +43,6 @@ export type LoopEffectTarget = LoopIssueTarget | LoopActTarget
 export type LoopFinishTarget = Readonly<{
   kind: 'finish'
   outcome: Readonly<{ kind: 'complete' }> | Readonly<{ kind: 'fail'; failure: LoopFailure }>
-  /** A failure asked as one a veto before the end is fed back to; a completion always is. */
   vetoable?: true
 }>
 

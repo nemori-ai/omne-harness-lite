@@ -1,3 +1,4 @@
+import { loopsOf } from './line-through/test-loops.ts'
 import {
   decodeAgentExecutionId,
   decodeAgentOperationId,
@@ -5,7 +6,7 @@ import {
   type AcceptedInput,
   type LoopRecordEntry,
 } from '@omne-harness/agent-contract'
-import { scriptedLoops, unchosenLoops } from '@omne-harness/agent-contract/testing'
+import { unchosenLoops, straightLoop } from '@omne-harness/agent-contract/testing'
 import { judgeMessage, parseMessageId } from '@omne-harness/message'
 import { fail, succeed } from '@omne-harness/operation-result'
 import { afterEach, expect, it } from 'vitest'
@@ -165,7 +166,7 @@ it('the loop engine keeps the slot of an opening whose commit is unknown, and su
 })
 
 async function loopHost(entries: readonly LoopRecordEntry[]) {
-  const loops = scriptedLoops<unknown>({ stalled: () => new Promise<null>(() => undefined) })
+  const loops = loopsOf({ stalled: straightLoop(['take']) })
   loops.choose('stalled')
   const execution = ok(decodeAgentExecutionId('loop-execution'))
   const host = await openWorld({ loops: { ...loops, journal: recordedLoop(execution, entries) } })
@@ -200,7 +201,7 @@ async function loopHost(entries: readonly LoopRecordEntry[]) {
 
 const ADOPTED: LoopRecordEntry = {
   kind: 'adopted',
-  adoption: { name: 'stalled', version: '1', startedAt: 0, seed: 1 },
+  adoption: { name: 'stalled', version: '1' },
 }
 
 it('keeps an instance out of idle reclamation while a loop execution of it is driven', async () => {
@@ -221,7 +222,7 @@ it('gives the instance back to idle reclamation once its loop execution has ende
 
 it('the loop engine answers the resume of an execution whose record does not fold, instead of throwing', async () => {
   const execution = ok(decodeAgentExecutionId('unfolded-execution'))
-  const loops = scriptedLoops<unknown>({ stalled: () => new Promise<null>(() => undefined) })
+  const loops = loopsOf({ stalled: straightLoop(['take']) })
   const issuedFirst: LoopRecordEntry = {
     kind: 'issued',
     call: 1,

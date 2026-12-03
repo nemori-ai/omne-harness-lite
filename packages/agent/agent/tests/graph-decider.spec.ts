@@ -2,19 +2,12 @@ import { describe, expect, it } from 'vitest'
 import {
   foldLoopRecord,
   type ActionId,
-  type AgentExecutionId,
-  type LoopPrograms,
   type InputBatchId,
   type LoopData,
   type LoopRecordEntry,
 } from '@omne-harness/agent-contract'
-import {
-  deciderOf,
-  graphDecider,
-  GraphDecider,
-  outcomeOf,
-  requestFor,
-} from '../src/engine/graph-decider.ts'
+import { straightLoop } from '@omne-harness/agent-contract/testing'
+import { graphDecider, GraphDecider, outcomeOf, requestFor } from '../src/engine/graph-decider.ts'
 import { OFFICIAL_GRAPH } from '../src/official-loop/graph.ts'
 import { graphOf } from './graph-engine/representative.ts'
 
@@ -25,7 +18,7 @@ const official = () => graphDecider(OFFICIAL_GRAPH, BUDGET)
 
 const ADOPTED: LoopRecordEntry = {
   kind: 'adopted',
-  adoption: { name: 'official', version: '1', startedAt: 1_700_000_000_000, seed: 7 },
+  adoption: { name: 'official', version: '1' },
 }
 const TOOK: LoopRecordEntry[] = [
   { kind: 'taken', call: 1, batch: 'batch-1' as InputBatchId },
@@ -116,6 +109,8 @@ describe('the request a call of the engine is to the driver', () => {
       node(6, 'extend', { point: 'ready', side: 'after', object: { a: 1 } }),
       { kind: 'extend', point: 'ready', object: { a: 1 } },
     ],
+    [node(5, 'tool', { name: 'read' }), { kind: 'tool', tool: 'read', arguments: null }],
+    [node(6, 'extend', { point: 'ready' }), { kind: 'extend', point: 'ready', object: null }],
     [node(7, 'finish', {}), { kind: 'finish', reply: null }],
     [node(7, 'finish', { reply: 'bye' }), { kind: 'finish', reply: 'bye' }],
     [
@@ -134,16 +129,43 @@ describe('the request a call of the engine is to the driver', () => {
     expect(requestFor(call)).toEqual(request)
   })
 
-  it('says why the driver has no request for what a node evaluated to, or for a withdrawal', () => {
-    expect(requestFor(node(3, 'act', { actions: [] }))).toEqual(expect.any(String))
-    expect(requestFor(node(8, 'fail', { reason: { veto: 'x' } }))).toEqual(expect.any(String))
-    expect(
-      requestFor({
-        call: 4,
-        place: { shares: [], node: 'work' },
-        ask: { kind: 'withdraw', of: 2 },
-      }),
-    ).toMatch(/withdraw call 2/u)
+  it('asks a failure that names the node for what the driver cannot make a request of, or cannot withdraw', () => {
+    const failure = (reason: string) => ({
+      kind: 'fail',
+      reason,
+      cannotFit: false,
+      vetoable: false,
+    })
+    expect(requestFor(node(3, 'act', { actions: [] }))).toEqual(
+      failure('act: actions is not the ids of the actions one model reply proposed'),
+    )
+    expect(requestFor(node(8, 'fail', { reason: { veto: 'x' } }))).toEqual(
+      failure('fail: reason is not text, or cause is not cannot-fit'),
+    )
+    const refused = [
+      ['act', { actions: 'a' }, 'actions is not the ids of the actions one model reply proposed'],
+      [
+        'act',
+        { actions: ['a', 1] },
+        'actions is not the ids of the actions one model reply proposed',
+      ],
+      ['tool', { name: 7 }, 'name is not the name of a tool'],
+      ['tool', { name: '' }, 'name is not the name of a tool'],
+      ['extend', { point: null }, 'point is not the name of a point'],
+      ['finish', { reply: 7 }, 'reply is not text'],
+      ['fail', { reason: 'no', cause: 'other' }, 'reason is not text, or cause is not cannot-fit'],
+      ['sleep', {}, 'sleep is not a call a loop can make'],
+    ] as const
+    for (const [entry, fields, reason] of refused)
+      expect(requestFor(node(9, entry, fields)), entry).toEqual(failure(`${entry}: ${reason}`))
+    const withdrawal = {
+      call: 4,
+      place: { shares: [], node: 'work' },
+      ask: { kind: 'withdraw', of: 2 },
+    } as const
+    expect(requestFor(withdrawal)).toEqual(
+      failure('work: the driver cannot withdraw call 2 for a loop yet'),
+    )
   })
 })
 
@@ -256,7 +278,7 @@ describe('the graph engine as the decider of a drive', () => {
     const diverged = {
       kind: 'diverged',
       call: 1,
-      reason: 'the record has asked model, not take()',
+      reason: 'the record has asked model, not a take',
     }
     expect(official().wake(...recordOf(modelAt(1)))).toEqual(diverged)
 
@@ -340,13 +362,25 @@ describe('the graph engine as the decider of a drive', () => {
     })
   })
 
-  it('says it cannot follow a graph that withdraws a call, at that call', () => {
+  it('ends on a failure at the call a graph withdraws another call at', () => {
     const racing = new GraphDecider(fanned('first', { to: 'end' }), BUDGET)
 
-    expect(racing.wake({ fed: [1], calls: [] }, new Map<number, LoopData>([[1, WORKED]]))).toEqual({
-      kind: 'diverged',
-      call: 3,
-      reason: 'the driver cannot withdraw call 2 for a loop yet',
+    expect(
+      racing.wake({ fed: [1], calls: [] }, new Map<number, LoopData>([[1, WORKED]])),
+    ).toMatchObject({
+      kind: 'asked',
+      calls: [
+        { call: 1 },
+        { call: 2 },
+        {
+          call: 3,
+          request: {
+            kind: 'fail',
+            reason: 'work: the driver cannot withdraw call 2 for a loop yet',
+            vetoable: false,
+          },
+        },
+      ],
     })
   })
 
@@ -361,25 +395,13 @@ describe('the graph engine as the decider of a drive', () => {
   })
 })
 
-describe('how a drive wakes the decider of its loop', () => {
-  const asking = (view = recordOf()[0]) => ({
-    principal: 'p',
-    tenant: 't' as never,
-    execution: 'exec-1' as AgentExecutionId,
-    view,
-    answers: new Map<number, LoopData>(),
-  })
-  const loop = { name: 'l', summary: 's', description: 'd', source: 'the script', points: [] }
-  const noPrograms = {
-    run: () => {
-      throw new Error('a loop written as a graph ran as a script')
-    },
-  } as unknown as LoopPrograms<string>
+describe('the decider a drive builds on the graph of its loop', () => {
+  const nothing = new Map<number, LoopData>()
 
-  it('wakes the graph engine for a loop written as a graph, within the transitions it is given', async () => {
-    const official = deciderOf({ ...loop, graph: OFFICIAL_GRAPH }, noPrograms, 50)
-    expect(await official(asking())).toEqual({
-      ok: { kind: 'asked', calls: [{ call: 1, request: { kind: 'take', wait: false } }] },
+  it('asks the first call of the graph, and stops within the transitions it is given', () => {
+    expect(graphDecider(OFFICIAL_GRAPH, { transitions: 50 }).wake(recordOf()[0], nothing)).toEqual({
+      kind: 'asked',
+      calls: [{ call: 1, request: { kind: 'take', wait: false } }],
     })
 
     const spin = {
@@ -387,22 +409,150 @@ describe('how a drive wakes the decider of its loop', () => {
       exits: { evaluated: [{ when: 'true', to: 'spin', back: 'budget' }, { to: 'end' }] },
     }
     const spinning = { start: 'spin', nodes: { spin, end: { kind: 'fail', reason: "'over'" } } }
-    expect(await deciderOf({ ...loop, graph: spinning }, noPrograms, 7)(asking())).toEqual({
-      ok: { kind: 'exceeded', diagnostic: 'more than 7 transitions without a call' },
+    expect(graphDecider(spinning, { transitions: 7 }).wake(recordOf()[0], nothing)).toEqual({
+      kind: 'exceeded',
+      diagnostic: 'more than 7 transitions without a call',
+    })
+  })
+})
+
+describe('the decider against a record of the calls it asked', () => {
+  const kept = { to: 'end', set: { read: 'answer' } }
+  const reader = graphOf({
+    start: 'take',
+    vars: { said: null, read: null },
+    nodes: {
+      take: {
+        kind: 'take',
+        exits: { taken: { to: 'read', set: { said: 'answer.inputs[0].text' } } },
+      },
+      read: {
+        kind: 'tool',
+        name: '"Files"',
+        arguments: '{"path": "README.md"}',
+        exits: { result: kept, failed: kept, blocked: kept },
+      },
+      end: {
+        kind: 'finish',
+        reply: 'said + ": " + read.text',
+        exits: { vetoed: { to: 'end', back: 'budget' } },
+      },
+    },
+  })
+  const acting = graphOf(straightLoop(['take', 'model', 'act']))
+  const woke = (graph: typeof reader, ...entries: LoopRecordEntry[]) =>
+    new GraphDecider(graph, BUDGET).wake(...recordOf(...entries))
+  const taken: LoopRecordEntry[] = [
+    { kind: 'taken', call: 1, batch: 'batch-1' as InputBatchId },
+    {
+      kind: 'fed',
+      call: 1,
+      answer: { kind: 'inline', value: { inputs: [{ id: 'in-1', text: 'hi' }] } },
+    },
+  ]
+  const asked = (tool: string, call = 2, path = 'README.md'): LoopRecordEntry => ({
+    kind: 'asked',
+    call,
+    target: { kind: 'tool', tool, action: `loop-call-${call}` as ActionId },
+    request: { name: tool, arguments: { path } },
+  })
+  const issued = (tool: string, call = 2): LoopRecordEntry[] => [
+    asked(tool, call),
+    { kind: 'agent-pass', call, point: 'before_action', action: null, chain: [] },
+    {
+      kind: 'agent-passed',
+      call,
+      point: 'before_action',
+      action: null,
+      outcome: 'go',
+      effect: null,
+    },
+    {
+      kind: 'issued',
+      call,
+      target: { kind: 'tool', tool, action: `loop-call-${call}` as ActionId },
+    },
+  ]
+  const fedTool: LoopRecordEntry = {
+    kind: 'fed',
+    call: 2,
+    answer: { kind: 'inline', value: { ok: true, text: 'read' } },
+  }
+
+  it('answers the same for the same record every time it starts afresh, and waits while its call is out', () => {
+    for (const record of [
+      taken,
+      [...taken, asked('Files')],
+      [...taken, ...issued('Files')],
+      [...taken, ...issued('Files'), fedTool],
+    ])
+      expect(woke(reader, ...record)).toEqual(woke(reader, ...record))
+    for (const waits of [[asked('Files')], issued('Files')])
+      expect(woke(reader, ...taken, ...waits)).toEqual({ kind: 'waiting' })
+    expect(woke(reader, ...taken, ...issued('Files'), fedTool)).toEqual({
+      kind: 'asked',
+      calls: [{ call: 3, request: { kind: 'finish', reply: 'hi: read' } }],
     })
   })
 
-  it('runs the script of a loop that has no graph, with the access and the record it is asked with', async () => {
-    const ran: unknown[] = []
-    const failure = { kind: 'unavailable', owner: 'programs', diagnostic: 'down' } as const
-    const programs = {
-      run: async (input: Readonly<{ source: string; execution: string; principal: string }>) => {
-        ran.push([input.source, input.execution, input.principal])
-        return { failure }
-      },
-    } as unknown as LoopPrograms<string>
+  it('says the call where the record holds another tool, other arguments, or a tool where it takes', () => {
+    expect(woke(reader, ...taken, ...issued('Shell'))).toEqual({
+      kind: 'diverged',
+      call: 2,
+      reason: 'the record has tool Shell, not tool Files',
+    })
+    expect(woke(reader, ...taken, asked('Files', 2, 'LICENSE'))).toEqual({
+      kind: 'diverged',
+      call: 2,
+      reason: 'the record asked tool Files with other arguments',
+    })
+    expect(woke(reader, ...issued('Files', 1))).toEqual({
+      kind: 'diverged',
+      call: 1,
+      reason: 'the record has tool Files, not a take',
+    })
+  })
 
-    expect(await deciderOf(loop, programs, 50)(asking())).toEqual({ failure })
-    expect(ran).toEqual([['the script', 'exec-1', 'p']])
+  it('holds a model call and the actions of a batch against what the record asked', () => {
+    const model = modelAt(2)
+    const fedModel: LoopRecordEntry = {
+      kind: 'fed',
+      call: 2,
+      answer: {
+        kind: 'inline',
+        value: { ok: true, text: '', actions: [{ id: 'call-b' }] },
+      },
+    }
+    const act: LoopRecordEntry = {
+      kind: 'asked',
+      call: 3,
+      target: { kind: 'act', actions: ['step-2/tool/0' as ActionId] },
+      request: { model: 2, ids: ['call-a'] },
+    }
+    expect(woke(reader, ...taken, model)).toEqual({
+      kind: 'diverged',
+      call: 2,
+      reason: 'the record has asked model, not tool Files',
+    })
+    expect(woke(acting, ...taken, model)).toEqual({ kind: 'waiting' })
+    const modelled: LoopRecordEntry[] = [
+      model,
+      { kind: 'agent-pass', call: 2, point: 'before_model_call', action: null, chain: [] },
+      {
+        kind: 'agent-passed',
+        call: 2,
+        point: 'before_model_call',
+        action: null,
+        outcome: 'go',
+        effect: null,
+      },
+      { kind: 'issued', call: 2, target: { kind: 'model', action: 'loop-call-2' as ActionId } },
+      fedModel,
+    ]
+    expect(woke(acting, ...taken, ...modelled, act)).toEqual({
+      kind: 'diverged',
+      call: 3,
+      reason: 'the record has asked act, not act on call-b',
+    })
   })
 })

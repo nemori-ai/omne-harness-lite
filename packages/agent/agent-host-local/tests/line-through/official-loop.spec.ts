@@ -1,11 +1,7 @@
 // @module-tag slow
 import { afterEach, describe, expect, it } from 'vitest'
-import type {
-  LoopData,
-  LoopExtensionDeclaration,
-  LoopRecordEntry,
-} from '@omne-harness/agent-contract'
-import type { LoopScript } from '@omne-harness/agent-contract/testing'
+import type { LoopExtensionDeclaration, LoopRecordEntry } from '@omne-harness/agent-contract'
+import { straightLoop } from '@omne-harness/agent-contract/testing'
 import { succeed } from '@omne-harness/operation-result'
 import {
   createScriptedMessageHandoff,
@@ -14,7 +10,7 @@ import {
   testToolDefinition,
 } from '@omne-harness/agent/testing'
 import { scriptedCompaction } from './compaction-world.ts'
-import { appendedTo, openLoop, openOfficial as officialIn } from './loop-world.ts'
+import { appendedTo, openLoop, openOfficial as officialIn, heardBy } from './loop-world.ts'
 import { intakeAccess, ok } from './world.ts'
 import {
   replyText,
@@ -50,15 +46,9 @@ const assistantTexts = async (w: W2World) =>
 
 describe('take()', () => {
   it('answers the progression read as the step begins, and an empty batch at once', async () => {
-    const heard: LoopData[] = []
-    const stepper: LoopScript = async call => {
-      heard.splice(0)
-      heard.push(await call('take'))
-      const reply = (await call('model')) as Readonly<{ actions?: readonly { id: string }[] }>
-      await call('act', { ids: (reply.actions ?? []).map(action => action.id) })
-      heard.push(await call('take'))
-      return call('finish', 'done')
-    }
+    const stepper = straightLoop(['take', 'hear', 'model', 'act', 'take', 'hear'], {
+      finish: 'done',
+    })
     const w = await openLoop(worlds, stepper, {
       model: () => ({ parts: [toolCallBlock('call-read')], reason: 'tool-suggestions' }),
       tool: () => ({ content: [replyText('readme', 'the readme says hello')] }),
@@ -68,7 +58,7 @@ describe('take()', () => {
     await w.createSession('loop-take')
     await w.runRound(1, 'read it', 30_000)
     expect(await w.lastOutcome()).toBe('completed')
-    expect(heard).toEqual([
+    expect(heardBy(w)).toEqual([
       { inputs: [{ id: expect.any(String), text: 'read it' }], progression: 'continue' },
       { inputs: [], progression: 'continue' },
     ])

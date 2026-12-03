@@ -4,10 +4,13 @@ import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { checkJsonSchema, RUNTIME_DATA_LIMITS } from './check.ts'
 import type { LoopPointPosition } from './extensions.ts'
 import { summaryProblem } from './judge-definition.ts'
+import { LOOP_DEFINITION_CATALOG } from './loop-catalog.ts'
+import { parseLoopGraph } from './loop-check.ts'
+import type { LoopGraph, LoopRegion } from './loop-graph.ts'
 import type { LoopData } from './loop-record.ts'
 
 export const LOOP_FILE = 'LOOP.md'
-export const LOOP_SCRIPT = 'loop.ts'
+export const LOOP_GRAPH_FILE = 'loop.json'
 
 export const LOOP_POINT_ALLOWS = ['rewrite', 'inject', 'veto', 'ask'] as const
 export type LoopPointAllow = (typeof LOOP_POINT_ALLOWS)[number]
@@ -24,9 +27,7 @@ export type LoopDefinition = Readonly<{
   name: string
   summary: string
   description: string
-  source: string
-  /** The loop as a graph; a definition that has one is decided by the graph engine, not by its source. */
-  graph?: LoopData
+  graph: LoopData
   points: readonly LoopPointDeclaration[]
 }>
 
@@ -35,13 +36,13 @@ export type LoopDefinitionRefusal =
   | 'name-mismatch'
   | 'invalid-summary'
   | 'invalid-description'
-  | 'invalid-source'
+  | 'invalid-graph'
   | 'invalid-points'
   | 'unknown-field'
 
 export type LoopDefinitionProblem = Readonly<{ code: LoopDefinitionRefusal; reason: string }>
 
-const BODY_KEYS = ['name', 'summary', 'description', 'source', 'points', 'manifest']
+const BODY_KEYS = ['name', 'summary', 'description', 'graph', 'points', 'manifest']
 const POINT_KEYS = ['name', 'side', 'shape', 'allows', 'rewritable']
 const LOOP_NAME_TEXT = '[A-Za-z][A-Za-z0-9_-]{0,63}'
 const POINT_NAME_TEXT = '[a-z][a-z0-9_]{0,63}'
@@ -50,7 +51,8 @@ const POINT_NAME = new RegExp(`^${POINT_NAME_TEXT}$`, 'u')
 /** <loop>.<point>, by the rules of both names. */
 export const LOOP_POINT_POSITION = new RegExp(`^${LOOP_NAME_TEXT}\\.${POINT_NAME_TEXT}$`, 'u')
 const MAX_POINTS = 32
-const RESERVED_NAME = 'default'
+/** The name of the official loop: a session selects it like any other, and no tenant's loop takes it. */
+export const OFFICIAL_LOOP_NAME = 'default'
 
 type Plain = Readonly<Record<string, unknown>>
 type Decoded<Value> = Outcome<Value, LoopDefinitionProblem>
@@ -180,10 +182,10 @@ function nameOf(value: unknown, context?: JudgeContext): Decoded<string> {
       'invalid-name',
       `name ${JSON.stringify(value)} is not letters, digits, - and _ starting with a letter; the points of the loop are written <name>.<point>`,
     )
-  if (value === RESERVED_NAME)
+  if (value === OFFICIAL_LOOP_NAME)
     return problem(
       'invalid-name',
-      `name ${RESERVED_NAME} is the word /loop uses to go back to the current loop; name the loop otherwise`,
+      `name ${OFFICIAL_LOOP_NAME} is the official loop's; name the loop otherwise`,
     )
   return context?.capabilityName === undefined || value === context.capabilityName
     ? succeed(value)
@@ -204,10 +206,48 @@ function descriptionOf(value: unknown): Decoded<string> {
     : problem('invalid-description', 'the description is not text')
 }
 
-function sourceOf(value: unknown): Decoded<string> {
-  return typeof value === 'string' && value.trim() !== ''
-    ? succeed(value)
-    : problem('invalid-source', `${LOOP_SCRIPT} is empty`)
+const wrong = (...parts: readonly string[]): Decoded<never> =>
+  problem('invalid-graph', [LOOP_GRAPH_FILE, ...parts].join(': '))
+
+function pointProblem(
+  region: LoopRegion,
+  points: readonly LoopPointDeclaration[],
+): Decoded<never> | undefined {
+  for (const [name, node] of Object.entries(region.nodes)) {
+    if (node.kind === 'map') {
+      const inner = pointProblem(node.body, points)
+      if (inner !== undefined) return inner
+    }
+    if (node.kind !== 'call' || node.entry !== 'extend') continue
+    const { point, side } = node.request
+    const asked = point?.form === 'literal' ? point.value : null
+    const declared = points.find(each => each.name === asked)
+    const named = points.map(each => each.name).join(', ')
+    if (declared === undefined)
+      return wrong(
+        name,
+        `the definition declares no point "${String(asked)}"; it declares ${named}`,
+      )
+    const at = side?.form === 'literal' ? side.value : null
+    if (declared.side !== at)
+      return wrong(
+        name,
+        `the definition declares the point "${declared.name}" as ${declared.side}, not ${String(at)}`,
+      )
+  }
+  return undefined
+}
+
+function graphOf(value: unknown, points: readonly LoopPointDeclaration[]): Decoded<LoopData> {
+  const parsed = parseLoopGraph(value, LOOP_DEFINITION_CATALOG)
+  if (!('ok' in parsed)) {
+    const found = parsed.failure.map(({ node, exit, reason }) =>
+      [node, exit, reason].filter(part => part !== null).join(': '),
+    )
+    return wrong(found.join('; '))
+  }
+  const graph: LoopGraph = parsed.ok
+  return pointProblem(graph, points) ?? succeed(value as LoopData)
 }
 
 /** A body as plain data: a JSON tree read here or kept in storage; anything else is none. */
@@ -266,16 +306,16 @@ export function decodeLoopDefinition(
   if (!('ok' in summary)) return summary
   const description = descriptionOf(plain['description'])
   if (!('ok' in description)) return description
-  const source = sourceOf(plain['source'])
-  if (!('ok' in source)) return source
   const points = pointsOf(plain['points'])
   if (!('ok' in points)) return points
+  const graph = graphOf(plain['graph'], points.ok)
+  if (!('ok' in graph)) return graph
   return succeed(
     freezeDeep({
       name: name.ok,
       summary: summary.ok,
       description: description.ok,
-      source: source.ok,
+      graph: graph.ok,
       points: points.ok,
     }),
   )
@@ -283,26 +323,33 @@ export function decodeLoopDefinition(
 
 export const loopDefinitionCategoryDisplay: CategoryDisplay = Object.freeze({
   title: '环定义',
-  summary: '一种推进方式：一段脚本决定一轮里先做什么、后做什么，可以声明别人能挂拓展件的点。',
-  creation: `一个目录，根下 ${LOOP_FILE} 与 ${LOOP_SCRIPT}：${LOOP_FILE} 的头部写名字、说明与点，${LOOP_SCRIPT} 是脚本。`,
+  summary: '一种推进方式：一张图决定一轮里先做什么、后做什么，可以声明别人能挂拓展件的点。',
+  creation: `一个目录，根下 ${LOOP_FILE} 与 ${LOOP_GRAPH_FILE}：${LOOP_FILE} 的头部写名字、说明与点，${LOOP_GRAPH_FILE} 是环图。`,
   authoring: [
-    `A loop definition is a directory with ${LOOP_FILE} and ${LOOP_SCRIPT}. ${LOOP_FILE}, whole and minimal:`,
+    `A loop definition is a directory with ${LOOP_FILE} and ${LOOP_GRAPH_FILE}. ${LOOP_FILE}, whole and minimal:`,
     '---',
     'name: careful',
     'summary: Asks the model, and lets a review point stop a reply before it is given.',
     'points:',
     '  - { name: review, side: before, shape: { type: object, properties: { text: { type: string } } }, allows: [veto] }',
     '---',
-    `and ${LOOP_SCRIPT} beside it:`,
-    'await take()',
-    'for (;;) {',
-    '  const reply = await model()',
-    '  if (reply.actions.length > 0) { await act({ ids: reply.actions.map(action => action.id) }); continue }',
-    "  const review = await extend({ point: 'review', object: { text: reply.text } })",
-    '  if (!review.veto) return finish(reply.text)',
-    '}',
-    `${LOOP_SCRIPT} decides what the run does next: take() takes the waiting input, model() asks the model with the conversation so far, act({ ids }) runs the actions one model reply proposed as one batch and answers { outcomes } in the order of ids, each { id, kind: result|background|denied, text }, tool({ name, arguments }) calls a tool for the script alone, extend({ point, object }) passes a declared point and answers { object } as the members left it or { veto: reason }, finish(reply) and fail(reason) end the run. Each answers once and is kept, so the script runs again from the top with the same answers: it reads no clock, no random number, no file and no network.`,
-    'A point is {name, side: before|after, shape, allows?, rewritable?}. shape is the JSON Schema of the object extend gives; allows lists what an extension there may do beyond looking: rewrite (the fields in rewritable), veto (before only) and ask. Extensions are put on a point as <loop>.<point>.',
-    'Published, a session takes it with /loop <name> or with Loops use; the run after that goes by it.',
+    `and ${LOOP_GRAPH_FILE} beside it, the graph:`,
+    '{ "start": "take", "vars": { "reply": null }, "nodes": {',
+    '  "take": { "kind": "take", "exits": { "taken": { "to": "model" } } },',
+    '  "model": { "kind": "model", "exits": {',
+    '    "reply": [ { "when": "size(answer.actions) > 0", "set": { "reply": "answer" }, "to": "act" },',
+    '               { "set": { "reply": "answer" }, "to": "review" } ],',
+    '    "interrupted": { "to": "end" }, "no_reply": { "to": "end" }, "not_taken": { "to": "end" },',
+    '    "rejected": { "to": "model", "back": "budget" }, "lost": { "to": "model", "back": "budget" },',
+    '    "needs_compaction": { "to": "end" }, "blocked": { "to": "end" } } },',
+    '  "act": { "kind": "act", "actions": "reply.actions.map(action, action.id)",',
+    '    "exits": { "done": { "to": "model", "back": "budget" } } },',
+    '  "review": { "kind": "extend", "point": "review", "side": "before", "object": "{\\"text\\": reply.text}",',
+    '    "exits": { "passed": { "to": "end" }, "vetoed": { "to": "model", "back": "budget" } } },',
+    '  "end": { "kind": "finish", "exits": { "vetoed": { "to": "model", "back": "budget" } } } } }',
+    'A graph is { start, vars?, nodes }. A node is { kind, its fields, exits }: exits gives every outcome of the node where to go. An exit is one route { to, when?, set?, back? } or a list of routes, each but the last with a when and the last without; the first whose when holds is taken. set writes variables of vars from expressions; every expression reads the variables, and in an exit also answer, what the node was answered. A route that goes back to a node already passed must bound the cycle: back is "budget" (the calls an execution may make bound it) or { "max": n, "exhausted": node }.',
+    'The kinds and their outcomes: take (the waiting input) has taken; with "wait": true it waits for a person and also has nobody. model (ask the model with the conversation so far) has reply, interrupted, no_reply, not_taken, rejected, needs_compaction, lost, blocked; the answer of reply has text and actions. act (field actions: the ids of actions one reply proposed) has done; its answer has outcomes. compact has done. tool (fields name, arguments) has result, failed, blocked. extend (fields point, side, object: hands the object to a point this definition declares) has passed, and on the side before also vetoed. finish (field reply, optional) ends the run and has vetoed. fail (fields reason, and cause "cannot-fit" or vetoable true when they apply) ends it failed. choice has evaluated and makes no call. map (fields over, join "settle" or "first", limit?, body: a graph run once for each item, reading item) has done, or won and none; return and raise end one run of a body.',
+    'A point is {name, side: before|after, shape, allows?, rewritable?}. shape is the JSON Schema of the object extend gives; allows lists what an extension there may do (rewrite, inject, veto, ask) and rewritable the paths a rewrite may change.',
+    'Publishing checks the whole graph and refuses it with every node and exit that is wrong. Published, a session takes it with /loop <name> or with Loops use; the run after that goes by it.',
   ].join('\n'),
 })

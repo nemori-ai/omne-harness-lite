@@ -475,7 +475,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
     provides: ['agentAdoptions', 'definitionMappings', 'agentDefinitionCatalog'],
   },
   'agent-loops': {
-    provides: ['agentLoopSelection', 'agentLoopDefinitions', 'agentLoopPrograms'],
+    provides: ['agentLoopSelection', 'agentLoopDefinitions'],
   },
   'adoption-sources': {
     provides: ['sessionAdoptionSource'],
@@ -511,7 +511,6 @@ const TABLE: Readonly<Record<string, Entry>> = {
       'agentLoopJournal',
       'agentLoopSelection',
       'agentLoopDefinitions',
-      'agentLoopPrograms',
       'agentRunCancels',
       'agentHostPrincipal',
       'telemetry',

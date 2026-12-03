@@ -16,7 +16,7 @@ import type {
 
 type AskedEnd = Extract<LoopCall, { kind: 'issued' }> & Readonly<{ target: LoopFinishTarget }>
 
-/** An end the script asked, complete or failed, that is not written yet. */
+/** An end the loop asked, complete or failed, that is not written yet. */
 export const isAskedEnd = (call: LoopCall): call is AskedEnd =>
   call.kind === 'issued' && !call.fed && call.target.kind === 'finish'
 

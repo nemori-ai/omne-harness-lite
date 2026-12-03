@@ -193,10 +193,10 @@
 - `LOOP_CARD_CLOSINGS` · `loop-record.d.ts`
 - `LOOP_DEFINITION_CATALOG` · `loop-catalog.d.ts`
 - `LOOP_FILE` · `loop-definition.d.ts`
+- `LOOP_GRAPH_FILE` · `loop-definition.d.ts`
 - `LOOP_GRAPH_LIMITS` · `loop-check.d.ts`
 - `LOOP_POINT_ALLOWS` · `loop-definition.d.ts`
 - `LOOP_RECORD_SCHEMA` · `loop-journal.d.ts`
-- `LOOP_SCRIPT` · `loop-definition.d.ts`
 - `LoopAct` · `loop-act.d.ts`
 - `LoopActTarget` · `loop-record.d.ts`
 - `LoopAdmissionAnswer` · `loop-act.d.ts`
@@ -250,10 +250,6 @@
 - `LoopPointOutput` · `extensions.d.ts`
 - `LoopPointPassage` · `passages.d.ts`
 - `LoopPointPosition` · `extensions.d.ts`
-- `LoopProgramCall` · `loop-ports.d.ts`
-- `LoopProgramOutcome` · `loop-ports.d.ts`
-- `LoopProgramRun` · `loop-ports.d.ts`
-- `LoopPrograms` · `loop-ports.d.ts`
 - `LoopRaiseNode` · `loop-graph.d.ts`
 - `LoopRecordBreak` · `loop-record-rules.d.ts`
 - `LoopRecordEntry` · `loop-record.d.ts`
@@ -286,6 +282,7 @@
 - `NestedActionAdmission` · `passages.d.ts`
 - `NestedActionTarget` · `passages.d.ts`
 - `NestedActionVerdict` · `passages.d.ts`
+- `OFFICIAL_LOOP_NAME` · `loop-definition.d.ts`
 - `OriginalInputAcceptance` · `journal.d.ts`
 - `OutputRefusalReason` · `judgment.d.ts`
 - `POINT_OUTPUTS` · `judge-output.d.ts`
@@ -445,7 +442,9 @@
 - `AgentJournalCoreOpened` · `testing-journal-helpers.d.ts`
 - `AgentJournalEntriesFixture` · `testing-journal-entries.d.ts`
 - `ConformanceCase` · `testing-case.d.ts`
-- `LoopScript` · `testing-loops.d.ts`
+- `HEARD_POINT` · `testing-graphs.d.ts`
+- `LoopEnd` · `testing-graphs.d.ts`
+- `LoopStep` · `testing-graphs.d.ts`
 - `MemoryAgentJournalEntries` · `testing-journal-entries.d.ts`
 - `ReceivedCommitFixture` · `testing-received-fixture.d.ts`
 - `RecordFault` · `testing-journal-entries.d.ts`
@@ -455,9 +454,12 @@
 - `createMemoryAgentJournalEntries` · `testing-journal-entries.d.ts`
 - `describeMaterial` · `testing-journal-reads.d.ts`
 - `entryPage` · `testing-journal-reads.d.ts`
+- `graphLoops` · `testing-loops.d.ts`
+- `hearThen` · `testing-graphs.d.ts`
 - `materialDigest` · `testing-journal-reads.d.ts`
 - `memoryAgentJournalEntriesFixture` · `testing-journal-entries.d.ts`
 - `memoryReceivedCommitFixture` · `testing-received-memory.d.ts`
+- `reactLoop` · `testing-graphs.d.ts`
 - `receivedEntriesOf` · `testing-journal-reads.d.ts`
 - `sampleCompactionAdoption` · `testing-compaction.d.ts`
 - `sampleCompactionInput` · `testing-compaction.d.ts`
@@ -465,7 +467,7 @@
 - `sampleReceivedModelResult` · `testing-journal-samples.d.ts`
 - `sampleReceivedToolAccount` · `testing-journal-samples.d.ts`
 - `sampleStartFence` · `testing-journal-samples.d.ts`
-- `scriptedLoops` · `testing-loops.d.ts`
+- `straightLoop` · `testing-graphs.d.ts`
 - `unchosenLoops` · `testing-loops.d.ts`
 
 ## 声明文件 `action-qualification.d.ts`
@@ -2042,7 +2044,7 @@ export declare function judgeAuthority(value: unknown): Outcome<Authority, Struc
 
 ```ts
 export { agentBodyContract, agentDefinitionCategoryDisplay } from './body-contract.ts';
-export { LOOP_FILE, LOOP_POINT_ALLOWS, LOOP_SCRIPT, decodeLoopDefinition, isLoopPointPosition, loopDefinitionCategoryDisplay, loopPointPosition, pointObjectProblem, } from './loop-definition.ts';
+export { LOOP_FILE, LOOP_POINT_ALLOWS, LOOP_GRAPH_FILE, OFFICIAL_LOOP_NAME, decodeLoopDefinition, isLoopPointPosition, loopDefinitionCategoryDisplay, loopPointPosition, pointObjectProblem, } from './loop-definition.ts';
 export type { LoopDefinition, LoopDefinitionProblem, LoopDefinitionRefusal, LoopPointAllow, LoopPointDeclaration, } from './loop-definition.ts';
 export { loopBodyContract, loopDefinitionLayout } from './loop-package.ts';
 export { checkLoopExpression, evaluateLoopExpression } from './loop-expression.ts';
@@ -2563,7 +2565,7 @@ import { type Outcome } from '@omne-harness/operation-result';
 import type { LoopPointPosition } from './extensions.ts';
 import type { LoopData } from './loop-record.ts';
 export declare const LOOP_FILE = "LOOP.md";
-export declare const LOOP_SCRIPT = "loop.ts";
+export declare const LOOP_GRAPH_FILE = "loop.json";
 export declare const LOOP_POINT_ALLOWS: readonly [
     'rewrite',
     'inject',
@@ -2582,16 +2584,16 @@ export type LoopDefinition = Readonly<{
     name: string;
     summary: string;
     description: string;
-    source: string;
-    graph?: LoopData;
+    graph: LoopData;
     points: readonly LoopPointDeclaration[];
 }>;
-export type LoopDefinitionRefusal = 'invalid-name' | 'name-mismatch' | 'invalid-summary' | 'invalid-description' | 'invalid-source' | 'invalid-points' | 'unknown-field';
+export type LoopDefinitionRefusal = 'invalid-name' | 'name-mismatch' | 'invalid-summary' | 'invalid-description' | 'invalid-graph' | 'invalid-points' | 'unknown-field';
 export type LoopDefinitionProblem = Readonly<{
     code: LoopDefinitionRefusal;
     reason: string;
 }>;
 export declare const LOOP_POINT_POSITION: RegExp;
+export declare const OFFICIAL_LOOP_NAME = "default";
 type Decoded<Value> = Outcome<Value, LoopDefinitionProblem>;
 export declare const loopPointPosition: (loop: string, point: string) => LoopPointPosition;
 export declare const isLoopPointPosition: (value: unknown) => value is LoopPointPosition;
@@ -2829,7 +2831,6 @@ export declare function loopBodyContract(): SyncBodyContract;
 import type { Reply } from './evaluation.ts';
 import type { Access, AgentExecutionId, AgentOperationId, DurableEvidence } from './identity.ts';
 import type { LoopDefinition } from './loop-definition.ts';
-import type { LoopData } from './loop-record.ts';
 export type LoopChoice = Readonly<{
     kind: 'none';
 }> | Readonly<{
@@ -2857,39 +2858,8 @@ export interface RunCancels<P> {
 export interface LoopDefinitions<P> {
     resolve(input: Access<P> & Readonly<{
         name: string;
+        version?: string;
     }>): Reply<ResolvedLoop>;
-}
-export type LoopProgramCall = Readonly<{
-    ordinal: number;
-    entry: string;
-    argument: LoopData;
-}>;
-export type LoopProgramOutcome = Readonly<{
-    kind: 'returned';
-    value: LoopData | null;
-}> | Readonly<{
-    kind: 'threw';
-    name: string;
-    message: string;
-}> | Readonly<{
-    kind: 'stopped';
-    reason: string;
-}>;
-export type LoopProgramRun = Readonly<{
-    outcome: Promise<LoopProgramOutcome>;
-    answer(ordinal: number, value: LoopData): void;
-    abort(): void;
-}>;
-export interface LoopPrograms<P> {
-    run(input: Access<P> & Readonly<{
-        execution: AgentExecutionId;
-        source: string;
-        entries: readonly string[];
-        startedAt: number;
-        seed: number;
-        onCall(call: LoopProgramCall): void;
-        onIdle(issued: number): void;
-    }>): Reply<LoopProgramRun>;
 }
 ```
 
@@ -2931,8 +2901,6 @@ export type LoopData = null | boolean | number | string | readonly LoopData[] | 
 export type LoopAdoptionPin = Readonly<{
     name: string;
     version: string;
-    startedAt: number;
-    seed: number;
 }>;
 export type LoopIssueTarget = Readonly<{
     kind: 'model';
@@ -4273,6 +4241,43 @@ export declare const sampleCompactionAdoption: {
 export declare function sampleCompactionInput(): CompactionInput;
 ```
 
+## 声明文件 `testing-graphs.d.ts`
+
+```ts
+import type { LoopPointDeclaration } from './loop-definition.ts';
+import type { LoopData } from './loop-record.ts';
+export declare const HEARD_POINT: LoopPointDeclaration;
+export declare const hearThen: (to: string) => LoopData;
+export type LoopStep = 'take' | 'hear' | 'model' | 'act' | 'compact' | readonly [
+    'tool',
+    name: string,
+    argument?: LoopData
+] | readonly [
+    'extend',
+    point: string,
+    object: LoopData,
+    side?: 'before' | 'after'
+] | readonly [
+    'if-actions',
+    ...LoopStep[]
+];
+export type LoopEnd = Readonly<{
+    finish?: string;
+}> | Readonly<{
+    reply: string;
+}> | Readonly<{
+    fail: string;
+}>;
+export declare function straightLoop(steps: readonly LoopStep[], end?: LoopEnd): LoopData;
+type React = LoopEnd & Readonly<{
+    compaction?: boolean;
+    hear?: 'act' | 'all';
+    after?: readonly LoopStep[];
+}>;
+export declare function reactLoop(options?: React): LoopData;
+export {};
+```
+
 ## 声明文件 `testing-journal-core.d.ts`
 
 ```ts
@@ -4569,20 +4574,17 @@ export declare function sampleReceivedToolAccount(tenant: TenantId, name: string
 ```ts
 import type { AgentLoopJournal } from './loop-journal.ts';
 import type { LoopPointDeclaration } from './loop-definition.ts';
-import type { LoopDefinitions, LoopPrograms, RunCancels, LoopSelection } from './loop-ports.ts';
+import type { LoopDefinitions, RunCancels, LoopSelection } from './loop-ports.ts';
 import type { LoopData } from './loop-record.ts';
 export declare function unchosenLoops<P>(): Readonly<{
     journal: AgentLoopJournal<P>;
     selection: LoopSelection<P>;
     definitions: LoopDefinitions<P>;
-    programs: LoopPrograms<P>;
     runs: RunCancels<P>;
 }>;
-export type LoopScript = (call: (entry: string, argument?: LoopData) => Promise<LoopData>) => Promise<LoopData | null>;
-export declare function scriptedLoops<P>(scripts: Readonly<Record<string, LoopScript>>, points?: Readonly<Record<string, readonly LoopPointDeclaration[]>>): Readonly<{
+export declare function graphLoops<P>(graphs: Readonly<Record<string, LoopData>>, points?: Readonly<Record<string, readonly LoopPointDeclaration[]>>): Readonly<{
     selection: LoopSelection<P>;
     definitions: LoopDefinitions<P>;
-    programs: LoopPrograms<P>;
     choose(name: string | null): void;
 }>;
 ```
@@ -4726,5 +4728,6 @@ export { memoryReceivedCommitFixture } from './testing-received-memory.ts';
 export type { ReceivedCommitFixture, RequiredReceivedCommits } from './testing-received-fixture.ts';
 export { describeMaterial, entryPage, materialDigest, receivedEntriesOf, } from './testing-journal-reads.ts';
 export { sampleCompactionInput, sampleCompactionAdoption } from './testing-compaction.ts';
-export { scriptedLoops, unchosenLoops, type LoopScript } from './testing-loops.ts';
+export { graphLoops, unchosenLoops } from './testing-loops.ts';
+export { HEARD_POINT, hearThen, reactLoop, straightLoop, type LoopEnd, type LoopStep, } from './testing-graphs.ts';
 ```

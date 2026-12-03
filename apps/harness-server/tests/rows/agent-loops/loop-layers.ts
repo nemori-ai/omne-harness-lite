@@ -5,6 +5,7 @@ import {
   type AssetLayerSource,
   type Candidate,
 } from '@omne-harness/assets'
+import { straightLoop } from '@omne-harness/agent-contract/testing'
 import type { LoopLayers } from '../../../src/rows/agent-loops/catalog.ts'
 
 export type Held = Readonly<{
@@ -19,7 +20,7 @@ export const definition = (name: string) => ({
   name,
   summary: `The ${name} loop.`,
   description: '',
-  source: 'return finish("")\n',
+  graph: straightLoop(['take', 'model']),
   points: [],
 })
 

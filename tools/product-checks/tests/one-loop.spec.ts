@@ -5,7 +5,7 @@ import { RULES, oneLoop } from '../src/rules/index.ts'
 const file = (path: string, text: string): SourceFile => ({ path, text })
 const check = (...files: SourceFile[]) => oneLoop.check(files).map(v => `${v.path}:${v.line}`)
 
-describe('one-loop (AG-47)', () => {
+describe('one-loop (AG-47, AG-58)', () => {
   it('is in the standing rule set', () => {
     expect(RULES).toContain(oneLoop)
   })
@@ -20,6 +20,24 @@ describe('one-loop (AG-47)', () => {
   ])('refuses %s wherever it is written as code', name => {
     const path = 'apps/harness-server/src/rows/agent-host/entries.ts'
     expect(check(file(path, `const a = 1\nexport const b = ${name}`))).toEqual([`${path}:2`])
+  })
+
+  it.each([
+    'LoopPrograms',
+    'LoopProgramCall',
+    'LoopProgramOutcome',
+    'LoopProgramRun',
+    'LoopProgramsService',
+    'agentLoopPrograms',
+    'agentLoopProgramsKey',
+    'LoopScript',
+    'scriptedLoops',
+    'LOOP_SCRIPT',
+    'OFFICIAL_SCRIPT',
+  ])('refuses %s, a name of running a program as a loop (AG-58)', name => {
+    const path = 'packages/agent/agent-host-local/src/host-plugin.ts'
+    expect(check(file(path, `const a = 1\nexport const b = ${name}`))).toEqual([`${path}:2`])
+    expect(check(file(path, `// ${name} is gone\nconst text = '${name}'`))).toEqual([])
   })
 
   it('refuses a file under the old loop directory, as the scan gives paths', () => {

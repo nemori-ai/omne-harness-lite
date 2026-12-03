@@ -110,18 +110,13 @@ function data(value: unknown, what: string): Read<LoopData> {
 }
 
 function adoption(value: unknown): Read<LoopAdoptionPin> {
-  const read = fields(value, ['name', 'version', 'startedAt', 'seed'], 'the adoption')
+  const read = fields(value, ['name', 'version'], 'the adoption')
   if (!('ok' in read)) return read
-  const { name, version, startedAt, seed } = read.ok
-  const named = text(name, 'the loop name')
+  const named = text(read.ok['name'], 'the loop name')
   if (!('ok' in named)) return named
-  const versioned = text(version, 'the loop version')
+  const versioned = text(read.ok['version'], 'the loop version')
   if (!('ok' in versioned)) return versioned
-  const at = whole(startedAt, 0, 'the start')
-  if (!('ok' in at)) return at
-  const seeded = whole(seed, 0, 'the seed')
-  if (!('ok' in seeded)) return seeded
-  return succeed({ name: named.ok, version: versioned.ok, startedAt: at.ok, seed: seeded.ok })
+  return succeed({ name: named.ok, version: versioned.ok })
 }
 
 function cause(value: Plain, extra: readonly string[]): Read<LoopFailureCause> {
