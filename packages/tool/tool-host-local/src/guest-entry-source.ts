@@ -102,6 +102,12 @@ const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
 
 const TOOL_NAME = /^[a-z][a-z0-9_]*$/u
 
+function resumeOf(name: string, resume: unknown): Pick<GuestTool, 'resume'> {
+  if (resume === undefined) return {}
+  if (typeof resume !== 'function') throw new TypeError(`${name}: resume is a function`)
+  return { resume: resume as NonNullable<GuestTool['resume']> }
+}
+
 function toolOf(name: string, given: unknown): GuestTool {
   if (!TOOL_NAME.test(name))
     throw new TypeError(`${name}: a tool name is lower case letters, digits and _`)
@@ -114,15 +120,7 @@ function toolOf(name: string, given: unknown): GuestTool {
   if (effect !== 'read' && effect !== 'write')
     throw new TypeError(`${name}: effect is read or write`)
   if (typeof run !== 'function') throw new TypeError(`${name}: run is a function`)
-  if (resume !== undefined && typeof resume !== 'function')
-    throw new TypeError(`${name}: resume is a function`)
-  return {
-    summary,
-    params,
-    effect,
-    run: run as GuestTool['run'],
-    ...(resume === undefined ? {} : { resume: resume as NonNullable<GuestTool['resume']> }),
-  }
+  return { summary, params, effect, run: run as GuestTool['run'], ...resumeOf(name, resume) }
 }
 
 const SCHEMA_LIMITS = {

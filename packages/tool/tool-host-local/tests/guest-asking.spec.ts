@@ -583,6 +583,8 @@ describe('a tool of a plugin asks a person (C503b)', () => {
       both: tool('read', () => ({ done: 1, ask: { questions: [DAY] } })),
       wrote: tool('write', () => ({ result: 1 })),
       nothing: tool('read', () => ({ done: undefined })),
+      none: tool('read', () => undefined),
+      empty: tool('read', () => null),
     })
     const shape =
       'a tool with resume returns { done: result } or { ask: { questions, state } }, and nothing else'
@@ -592,6 +594,10 @@ describe('a tool of a plugin asks a person (C503b)', () => {
       `desk__wrote threw: ${shape}. Whether it changed anything is not known; it is not run again.`,
     )
     expect(textOf(await source.execute(call('desk__nothing', {})))).toBe('done desk__nothing\nnull')
+    expect(textOf(await source.execute(call('desk__none', {})))).toBe(`desk__none failed: ${shape}`)
+    expect(textOf(await source.execute(call('desk__empty', {})))).toBe(
+      `desk__empty failed: ${shape}`,
+    )
   })
 
   it('a tool without resume that answers ask breaks its contract; what else it returns is its result, whatever its shape', async () => {
@@ -609,6 +615,7 @@ describe('a tool of a plugin asks a person (C503b)', () => {
           done: tool(() => ({ done: 1 })),
           word: tool(() => ({ ask: 'the price' })),
           more: tool(() => ({ ask: { questions: [] }, also: 1 })),
+          none: tool(() => null),
         },
       },
       w.context,
@@ -624,6 +631,7 @@ describe('a tool of a plugin asks a person (C503b)', () => {
     expect(textOf(await source.execute(call('desk__more', {})))).toBe(
       'done desk__more\n{"ask":{"questions":[]},"also":1}',
     )
+    expect(textOf(await source.execute(call('desk__none', {})))).toBe('done desk__none\nnull')
     expect(w.asked).toEqual([])
   })
 

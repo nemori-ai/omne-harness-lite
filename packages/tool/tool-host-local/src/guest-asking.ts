@@ -106,29 +106,54 @@ const breach = (reason: string): GuestSettled => ({ kind: 'breach', reason })
 const SHAPE =
   'a tool with resume returns { done: result } or { ask: { questions, state } }, and nothing else'
 
+type Raw = Readonly<Record<string, unknown>>
+const listedOf = (given: Raw): unknown => (given['kind'] === 'choice' ? given['choices'] : [])
+const listedAnswers = (given: Raw): readonly unknown[] | undefined => {
+  const listed = listedOf(given)
+  return Array.isArray(listed) && listed.every(each => isText(each) && each !== '')
+    ? listed
+    : undefined
+}
+
+const QUESTION_FAULTS: readonly (readonly [(given: Raw) => boolean, string])[] = [
+  [({ title }) => !isText(title) || title.trim() === '', 'title is the question, in words'],
+  [({ kind }) => !KINDS.has(kind), 'kind is text, choice or yes-no'],
+  [({ description: said }) => said !== undefined && !isText(said), 'description is text'],
+  [
+    ({ required: must }) => must !== undefined && typeof must !== 'boolean',
+    'required is true or false',
+  ],
+  [
+    given => listedAnswers(given) === undefined,
+    'choices is a list of the answers to pick from, each a text',
+  ],
+  [
+    given => {
+      const listed = listedAnswers(given) as readonly unknown[]
+      return (
+        given['kind'] === 'choice' &&
+        (listed.length === 0 || new Set(listed).size !== listed.length)
+      )
+    },
+    'a choice names at least one answer, and no answer twice',
+  ],
+]
+
 function questionOf(given: unknown, seen: Set<string>): Asked | string {
   if (!isRecord(given)) return 'a question is { id, title, kind }'
-  const { id, title, kind, description, choices, required } = given
+  const { id, title, kind, description, required } = given
   if (!isText(id) || !QUESTION_ID.test(id))
     return 'the id of a question is lower case letters, digits, _ and -, at most 32, a letter first'
   if (seen.has(id)) return `two questions have the id ${id}`
   seen.add(id)
-  if (!isText(title) || title.trim() === '') return `${id}: title is the question, in words`
-  if (!KINDS.has(kind)) return `${id}: kind is text, choice or yes-no`
-  if (description !== undefined && !isText(description)) return `${id}: description is text`
-  if (required !== undefined && typeof required !== 'boolean')
-    return `${id}: required is true or false`
-  const listed = kind === 'choice' ? choices : []
-  if (!Array.isArray(listed) || !listed.every(each => isText(each) && each !== ''))
-    return `${id}: choices is a list of the answers to pick from, each a text`
-  if (kind === 'choice' && (listed.length === 0 || new Set(listed).size !== listed.length))
-    return `${id}: a choice names at least one answer, and no answer twice`
+  const fault = QUESTION_FAULTS.find(([wrong]) => wrong(given))
+  if (fault !== undefined) return `${id}: ${fault[1]}`
   return {
     id,
     kind: kind as Asked['kind'],
-    title,
-    description: isText(description) && description !== '' ? description : title,
-    choices: listed as string[],
+    title: title as string,
+    description: isText(description) && description !== '' ? description : (title as string),
+    choices: listedAnswers(given) as string[],
     required: required === true,
   }
 }
@@ -151,17 +176,21 @@ function askOf(given: unknown): GuestSettled {
   }
 }
 
+function soleMember(value: unknown, key: string): Readonly<{ value: unknown }> | undefined {
+  if (!isRecord(value)) return undefined
+  const keys = Object.keys(value)
+  return keys.length === 1 && keys[0] === key ? { value: value[key] } : undefined
+}
+
 export function settledOf(value: unknown, resumable: boolean): GuestSettled {
-  const keys = isRecord(value) ? Object.keys(value) : []
-  const asks = keys.length === 1 && keys[0] === 'ask'
+  const asked = soleMember(value, 'ask')
   if (!resumable)
-    return asks && isRecord(value) && isRecord(value['ask']) && 'questions' in value['ask']
+    return isRecord(asked?.value) && 'questions' in asked.value
       ? breach('it asked a person, and a tool asks a person only when it also gives resume')
       : { kind: 'done', value }
-  if (asks && isRecord(value)) return askOf(value['ask'])
-  return keys.length === 1 && keys[0] === 'done' && isRecord(value)
-    ? { kind: 'done', value: value['done'] }
-    : breach(SHAPE)
+  if (asked !== undefined) return askOf(asked.value)
+  const done = soleMember(value, 'done')
+  return done === undefined ? breach(SHAPE) : { kind: 'done', value: done.value }
 }
 
 function choicesFor(question: AskedQuestion): GuestPersonQuestion['choices'] {
@@ -191,22 +220,35 @@ export function personQuestions(
   }))
 }
 
+const SAID: ReadonlyMap<string, boolean> = new Map([
+  ['是', true],
+  ['yes', true],
+  ['true', true],
+  ['否', false],
+  ['no', false],
+  ['false', false],
+])
+
+function pickedValue(question: AskedQuestion, id: string): string | boolean | undefined {
+  if (question.kind === 'yes-no') return id === YES ? true : id === NO ? false : undefined
+  return question.choices[Number(/^c(\d+)$/u.exec(id)?.[1])]
+}
+
+function typedValue(question: AskedQuestion, text: string): string | boolean | undefined {
+  if (question.kind === 'text') return text
+  const said = text.trim()
+  if (question.kind === 'choice') return question.choices.includes(said) ? said : undefined
+  return SAID.get(said.toLowerCase())
+}
+
 function valueOf(
   question: AskedQuestion,
   answer: GuestPersonAnswer | undefined,
 ): string | boolean | undefined {
   if (answer === undefined || answer.kind === 'none') return undefined
-  if (answer.kind === 'choice') {
-    if (question.kind === 'yes-no')
-      return answer.id === YES ? true : answer.id === NO ? false : undefined
-    return question.choices[Number(/^c(\d+)$/u.exec(answer.id)?.[1])]
-  }
-  if (question.kind === 'text') return answer.text
-  const text = answer.text.trim()
-  if (question.kind === 'choice') return question.choices.includes(text) ? text : undefined
-  const yes = ['是', 'yes', 'true'].includes(text.toLowerCase())
-  const no = ['否', 'no', 'false'].includes(text.toLowerCase())
-  return yes || no ? yes : undefined
+  return answer.kind === 'choice'
+    ? pickedValue(question, answer.id)
+    : typedValue(question, answer.text)
 }
 
 /** The person's reply as the tool reads it: a decline, no answer at all, or a required question left open is `declined`. */
