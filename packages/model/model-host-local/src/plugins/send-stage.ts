@@ -8,6 +8,7 @@ import {
   modelCommandsKey,
   modelCredentialKey,
   modelMediaSourceKey,
+  modelProductStoreKey,
 } from '@omne-harness/model-cordis-contract/cordis'
 import { assembleLocalModel, type LocalModel, type LocalModelConfig } from '../assembly.ts'
 import { fieldOf, isIntegerAtLeast } from '../fields.ts'
@@ -126,6 +127,7 @@ export function sendStagePluginOver<P>(
         maxRetainedAttempts: settings.maxRetainedAttempts,
         // Asked at every read: the source may come and go while the send stage lives.
         media: () => ctx.get(modelMediaSourceKey) ?? null,
+        products: () => ctx.get(modelProductStoreKey) ?? null,
         onConnectRetry: retry =>
           ctx.logger.warn(
             `model send: connect retry (call ${retry.call}, dispatch ${retry.dispatch}, retry ${retry.attempt}, delay ${retry.delayMs} ms, reason ${retry.reason})`,

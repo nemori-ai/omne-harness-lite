@@ -1,3 +1,4 @@
+import { withoutProducts } from '@omne-harness/model'
 import { Context, type Fiber, type Plugin } from '@deepseek-ai/cordis'
 import {
   createAgentModelReceiver,
@@ -536,7 +537,8 @@ async function modelHost(root: Context, t: JournalTree, records: Records, tenant
           openWithCredential() {
             throw new Error('this fixture has no live binding')
           },
-          startWithCredential: (materialized, _value, signal) => materialized.start(signal),
+          startWithCredential: (materialized, _value, signal) =>
+            withoutProducts(materialized.start(signal)),
           release: async () => {},
         },
       }

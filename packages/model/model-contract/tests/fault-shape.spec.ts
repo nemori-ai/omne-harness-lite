@@ -29,6 +29,7 @@ describe('faultProblem', () => {
       'persistence',
       'policy-unavailable',
       'upstream-protocol',
+      'output-unavailable',
       'unclassified',
     ])
       expect(faultProblem({ ...plain, cause })).toBeNull()

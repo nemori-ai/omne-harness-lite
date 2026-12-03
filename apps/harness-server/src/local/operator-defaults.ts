@@ -253,6 +253,7 @@ function modelRecords(combinationVersion: string) {
         connectTimeoutMs: 10_000,
         connectRetry: { backoffMs: [500, 1000] },
         maxDecisionBytes: 524_288,
+        maxProductBytes: 20_971_520,
         maxErrorBodyBytes: 4096,
         maxEventBytes: 1_048_576,
         json: {

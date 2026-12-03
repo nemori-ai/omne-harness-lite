@@ -22,6 +22,8 @@ export type {
   ModelMediaFailure,
   ModelMediaLimits,
   ModelMediaSource,
+  ModelProductStore,
+  ProductStoreFailure,
   ModelProvider,
   ModelRetryPolicy,
   ModelSendBoundary,
@@ -37,6 +39,8 @@ export type {
   SendResult,
   TransportDispatch,
   TransportFact,
+  ProductFact,
+  SentFact,
   TransportTermination,
   WriteContext,
 } from '../provider-protocol.ts'

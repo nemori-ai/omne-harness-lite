@@ -2,13 +2,17 @@ import type { Context } from '@deepseek-ai/cordis'
 import { mediaConvertersPoint } from '@omne-harness/media-cordis-contract/cordis'
 import { mediaKey } from '@omne-harness/media-cordis-contract/cordis'
 import { sessionBeforeIntakeKey } from '@omne-harness/session-cordis-contract/cordis'
-import { ModelMediaSourceService } from '@omne-harness/model-cordis-contract/cordis'
+import {
+  ModelMediaSourceService,
+  ModelProductStoreService,
+} from '@omne-harness/model-cordis-contract/cordis'
 import { ToolMediaStoreService } from '@omne-harness/tool-cordis-contract/cordis'
 import { categoryContributionPlugin } from '@omne-harness/assets-cordis-contract/cordis'
 import {
   converterBodyContract,
   converterCategoryDisplay,
   createModelMediaSource,
+  createModelProductStore,
   createReferencesProcessor,
   createToolMediaStore,
 } from './index.ts'
@@ -30,6 +34,17 @@ export class MediaModelSourcePlugin extends ModelMediaSourceService {
   constructor(ctx: Context) {
     super(ctx)
     this.open = createModelMediaSource(() => ctx.get(mediaKey)).open
+  }
+}
+
+/** Provides `modelProductStore` while media is there; the custody is taken again at every product. */
+export class MediaModelStorePlugin extends ModelProductStoreService {
+  static readonly inject = [mediaKey]
+  readonly store: ModelProductStoreService['store']
+
+  constructor(ctx: Context) {
+    super(ctx)
+    this.store = createModelProductStore(() => ctx.get(mediaKey)?.custody).store
   }
 }
 

@@ -30,6 +30,7 @@
     "media-sweep",
     "media-intake",
     "media-model-source",
+    "media-model-store",
     "media-tool-store",
     "media-converters",
     "media-engine-transcribe",

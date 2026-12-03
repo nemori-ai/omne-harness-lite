@@ -16,6 +16,8 @@ import {
   type MaterializedTransport,
   type ModelMedia,
   type ModelMediaSource,
+  type ModelProductStore,
+  type SentFact,
   type SendDemand,
   type TransportFact,
 } from '@omne-harness/model-contract/provider'
@@ -98,7 +100,7 @@ const NO_FACTS: AsyncIterable<TransportFact> = {
 function observingFactory() {
   const transports: Observed[] = []
   let plan: StartPlan = () => {}
-  let facts: AsyncIterable<TransportFact> = NO_FACTS
+  let facts: AsyncIterable<SentFact> = NO_FACTS
   const faults = new Map<number, Faults>()
   function createTransport(config: PiTransportConfig): PiTransport {
     const observed: Observed = { config, prepares: 0, reads: [], closes: 0, preparedCloses: 0 }
@@ -154,7 +156,7 @@ function observingFactory() {
     onStart(next: StartPlan) {
       plan = next
     },
-    yielding(list: readonly TransportFact[]) {
+    yielding(list: readonly SentFact[]) {
       facts = {
         async *[Symbol.asyncIterator]() {
           yield* list
@@ -228,6 +230,7 @@ function observed(
   onConnectRetry?: PiSendResourcesConfig['onConnectRetry'],
   requestDisclosure?: (request: FixedModelRequest) => TransportFailure | null,
   media?: PiSendResourcesConfig<Principal>['media'],
+  products?: PiSendResourcesConfig<Principal>['products'],
 ) {
   network = createNetworkResources({ maxConnections: 2, idleConnectionTimeoutMs: 1_000 })
   const factory = observingFactory()
@@ -242,6 +245,7 @@ function observed(
       ...(onConnectRetry === undefined ? {} : { onConnectRetry }),
       ...(requestDisclosure === undefined ? {} : { requestDisclosure }),
       ...(media === undefined ? {} : { media }),
+      ...(products === undefined ? {} : { products }),
     },
     createTransport: factory.createTransport,
   })
@@ -661,6 +665,98 @@ describe('the receive record of a resource', () => {
     expect(resources.receive.prove(ask('w1', [failed]))).toMatchObject({ ok: { window: 'w1' } })
     await resource.release()
     expect(resources.receive.prove(ask('w2', []))).toEqual(UNPROVEN)
+    await resources.close()
+  })
+})
+
+describe('the products of a resource', () => {
+  const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47])
+  const product: SentFact = {
+    kind: 'product',
+    index: '0',
+    output: 'image',
+    mediaType: 'image/png',
+    bytes: PNG,
+  }
+  const ended: TransportFact = { kind: 'ended', termination: { kind: 'completed', reason: 'stop' } }
+  const REF = {
+    storage: 'media',
+    key: 'k1',
+    mediaType: 'image/png',
+    bytes: '4',
+    digest: `sha256:${'c'.repeat(64)}`,
+  }
+
+  it('are kept in media for the consumer of the send, and what the record proves is the block, not the bytes', async () => {
+    const kept: unknown[] = []
+    const store: ModelProductStore<Principal> = {
+      async store(input) {
+        kept.push(input)
+        return { ok: { ref: REF, facts: { kind: 'image', widthPixels: 1, heightPixels: 1 } } }
+      },
+    }
+    const { factory, resources } = observed([], undefined, undefined, undefined, () => store)
+    factory.yielding([product, ended])
+    const resource = await acquired(resources)
+    const handed: TransportFact[] = []
+    for await (const fact of resource.startWithCredential(
+      await materializedOf(resource),
+      secretsOf('placeholder-a'),
+      new AbortController().signal,
+    ))
+      handed.push(fact)
+    expect(kept).toEqual([
+      {
+        principal: DEMAND.principal,
+        tenant: DEMAND.tenant,
+        call: DEMAND.call,
+        holder: DEMAND.consumer,
+        mediaType: 'image/png',
+        bytes: PNG,
+      },
+    ])
+    expect(handed.map(fact => fact.kind)).toEqual(['block-seal', 'ended'])
+    expect(JSON.stringify(handed)).not.toContain('bytes":{')
+    const proven = resources.receive.prove({
+      tenant: DEMAND.tenant,
+      call: DEMAND.call,
+      execution: DEMAND.execution,
+      consumer: DEMAND.consumer,
+      request: requestHead(DEMAND.request),
+      requestDigest: 'r'.repeat(64),
+      dispatch: DEMAND.dispatch,
+      window: 'w1',
+      facts: handed,
+      batchDigest: 'b'.repeat(64),
+    })
+    expect(proven).toMatchObject({ ok: { window: 'w1' } })
+    await resources.close()
+  })
+
+  it('end the send when the assembly gives no store', async () => {
+    const { factory, resources } = observed()
+    factory.yielding([product, ended])
+    const resource = await acquired(resources)
+    const handed: TransportFact[] = []
+    for await (const fact of resource.startWithCredential(
+      await materializedOf(resource),
+      secretsOf('placeholder-a'),
+      new AbortController().signal,
+    ))
+      handed.push(fact)
+    expect(handed).toEqual([
+      {
+        kind: 'ended',
+        termination: {
+          kind: 'failed',
+          fault: {
+            cause: 'output-unavailable',
+            diagnostic: 'product-store-absent',
+            upstreamStatus: null,
+          },
+        },
+      },
+    ])
     await resources.close()
   })
 })

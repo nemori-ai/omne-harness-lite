@@ -24,6 +24,7 @@ import type {
   ModelLivePreparation,
   ModelInstanceHost,
   ModelMediaSource,
+  ModelProductStore,
   ModelPreferencesPort,
   ModelProfileMaintenance,
   ModelProfiles,
@@ -99,6 +100,24 @@ export abstract class ModelMediaSourceService<P = unknown>
   abstract readonly open: ModelMediaSource<P>['open']
 }
 export const modelMediaSourceKey = ModelMediaSourceService.provide
+
+/**
+ * The product seam of the send stage: read at each product, absent when no owner of media is installed.
+ * @owner packages/model/model-cordis-contract
+ */
+export abstract class ModelProductStoreService<P = unknown>
+  extends Service
+  implements ModelProductStore<P>
+{
+  static readonly provide = 'modelProductStore'
+
+  constructor(ctx: CordisContext) {
+    super(ctx, ModelProductStoreService.provide)
+  }
+
+  abstract readonly store: ModelProductStore<P>['store']
+}
+export const modelProductStoreKey = ModelProductStoreService.provide
 
 /** @owner packages/model/model-cordis-contract */
 export abstract class ModelStreamReferencesService<P>
@@ -469,6 +488,7 @@ declare module '@deepseek-ai/cordis' {
     modelStreamObservation?: ModelStreamObservationService<unknown>
     modelCredential?: ModelCredentialService
     modelMediaSource?: ModelMediaSourceService
+    modelProductStore?: ModelProductStoreService
   }
   interface Events {
     /**

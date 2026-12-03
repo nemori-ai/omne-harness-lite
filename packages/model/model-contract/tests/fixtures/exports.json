@@ -1610,6 +1610,26 @@
               "name": "ModelProvider",
               "kind": "type",
               "pending": false
+            },
+            {
+              "name": "ModelProductStore",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "ProductStoreFailure",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "ProductFact",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "SentFact",
+              "kind": "type",
+              "pending": false
             }
           ]
         },

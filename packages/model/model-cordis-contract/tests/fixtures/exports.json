@@ -99,7 +99,9 @@
           "title": "读媒体的服务定义",
           "names": [
             { "name": "ModelMediaSourceService", "kind": "class", "pending": false },
-            { "name": "modelMediaSourceKey", "kind": "value", "pending": false }
+            { "name": "modelMediaSourceKey", "kind": "value", "pending": false },
+            { "name": "ModelProductStoreService", "kind": "class", "pending": false },
+            { "name": "modelProductStoreKey", "kind": "value", "pending": false }
           ]
         },
         {
@@ -174,6 +176,7 @@
         "modelInstances",
         "modelCredential",
         "modelMediaSource",
+        "modelProductStore",
         "modelStreamReferences",
         "modelStreamObservation",
         "modelPreparationResources"

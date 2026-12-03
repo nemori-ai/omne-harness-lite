@@ -199,6 +199,9 @@ function mountRecords(ctx: Context, config: ModelRecordsConfig, input: ModelReco
           ...(sendStage.transportLimits.maxDecisionBytes === undefined
             ? {}
             : { maxDecisionBytes: sendStage.transportLimits.maxDecisionBytes }),
+          ...(sendStage.transportLimits.maxProductBytes === undefined
+            ? {}
+            : { maxProductBytes: sendStage.transportLimits.maxProductBytes }),
         },
         preparation: {
           maxCitedCalls: sendStage.preparation.maxCitedCalls,

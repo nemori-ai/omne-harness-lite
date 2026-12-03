@@ -9,7 +9,7 @@ import type {
   MaterializedTransport,
   ProviderDiagnostic,
   TransportDispatch,
-  TransportFact,
+  SentFact,
 } from '@omne-harness/model-contract/provider'
 import type { Outcome } from '@omne-harness/operation-result'
 import type { ConnectionReservation } from './capacity.ts'
@@ -122,7 +122,7 @@ function createMaterialized(
   function send(
     held: Extract<MaterializedPhase, Readonly<{ kind: 'held' }>>,
     signal: AbortSignal,
-  ): AsyncIterable<TransportFact> {
+  ): AsyncIterable<SentFact> {
     const { config, route } = input
     if (signal.aborted || config.network.closed) return refusedBeforeSend(held, { kind: 'stopped' })
     const secrets = config.credential.read()
@@ -174,7 +174,10 @@ function createMaterialized(
       exchange,
       decoder,
       route,
-      limits: config.limits,
+      limits:
+        input.send.frameLimits === undefined
+          ? config.limits
+          : { ...config.limits, ...input.send.frameLimits },
       diagnostics: input.diagnostics,
       replayCarried: input.replayCarried,
       onResponseBody: config.onResponseBody,
@@ -185,7 +188,7 @@ function createMaterialized(
   function refusedBeforeSend(
     held: Extract<MaterializedPhase, Readonly<{ kind: 'held' }>>,
     end: SendEnd,
-  ): AsyncIterable<TransportFact> {
+  ): AsyncIterable<SentFact> {
     held.reservation.release()
     return endedBeforeSend(end)
   }
@@ -198,7 +201,7 @@ function createMaterialized(
 
   return {
     receipt: input.receipt,
-    start(signal: AbortSignal): AsyncIterable<TransportFact> {
+    start(signal: AbortSignal): AsyncIterable<SentFact> {
       const current = phase
       switch (current.kind) {
         case 'held':

@@ -220,6 +220,7 @@ export function modelRowsOperatorConfig(options: {
         maxErrorBodyBytes: 4096,
         maxEventBytes: 1_048_576,
         maxDecisionBytes: 524_288,
+        maxProductBytes: 20_971_520,
         json: {
           maxBytes: 1_048_576,
           maxDepth: 64,

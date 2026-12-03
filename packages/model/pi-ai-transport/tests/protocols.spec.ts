@@ -9,6 +9,7 @@ it('an interface is of one model kind and frames its reply one way', () => {
     decisions: { kind: 'decisions', framing: 'whole' },
     'decisions-v1': { kind: 'decisions', framing: 'whole' },
     'live-sessions': { kind: 'live', framing: 'socket' },
+    images: { kind: 'generation', framing: 'events' },
   })
 })
 

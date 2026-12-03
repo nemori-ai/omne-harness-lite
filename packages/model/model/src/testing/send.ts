@@ -1,3 +1,4 @@
+import { withoutProducts } from '../products.ts'
 import type { ModelOperationId } from '@omne-harness/model-contract'
 import type {
   ExecutionRef,
@@ -88,7 +89,7 @@ export function scriptedSendResources<P, Script>(
               throw new Error('foreign materialization')
             secret = secrets
             try {
-              return materialized.start(signal)
+              return withoutProducts(materialized.start(signal))
             } finally {
               secret = undefined
             }

@@ -3,7 +3,7 @@ import type { Adoption, LlmModelRequest, Supplier } from '@omne-harness/model-co
 import {
   judgeModelRequest,
   judgeReplayDeclaration,
-  type TransportFact,
+  type SentFact,
 } from '@omne-harness/model-contract/provider'
 import {
   recordAdoption,
@@ -212,7 +212,7 @@ type Decoded = Readonly<{
   cost: readonly string[]
 }>
 
-function decodedOf(facts: readonly TransportFact[]): Decoded {
+function decodedOf(facts: readonly SentFact[]): Decoded {
   const blocks = facts.flatMap(fact => (fact.kind === 'block-seal' ? [fact.block] : []))
   const account = facts.flatMap(fact => (fact.kind === 'account' ? [fact.value] : []))
   const state = blocks.flatMap(block => (block.kind === 'reasoning_state' ? [block.payload] : []))

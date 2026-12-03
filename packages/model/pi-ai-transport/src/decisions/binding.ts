@@ -125,7 +125,8 @@ export function decisionsCodec(
   binding: PiDecisionsBinding,
   ask: DecisionAsk,
   limits: Readonly<{ maxRequestBytes: number; json: JsonLimits }>,
-): Pick<PiRequestSend, 'encode' | 'createDecoder'> {
+): Pick<PiRequestSend, 'encode'> &
+  Readonly<{ createDecoder(accounting: RouteAccounting): PiResponseDecoder }> {
   const wire = DECISION_WIRES[binding.endpoint]
   const fixed = wire.prepare(
     { model: binding.supplier.model, ...ask },

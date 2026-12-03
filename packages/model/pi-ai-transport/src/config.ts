@@ -23,7 +23,13 @@ export type DecisionsEndpoint = 'decisions' | 'decisions-v1'
 
 export type LiveEndpoint = 'live-sessions'
 
-export type ProviderEndpoint = EngineEndpoint | DecisionsEndpoint | LiveEndpoint
+export type GenerationEndpoint = 'images'
+
+export type ProviderEndpoint =
+  | EngineEndpoint
+  | DecisionsEndpoint
+  | LiveEndpoint
+  | GenerationEndpoint
 
 export type Framing = 'events' | 'whole' | 'socket'
 
@@ -35,6 +41,7 @@ export const PROTOCOLS = {
   decisions: { kind: 'decisions', framing: 'whole' },
   'decisions-v1': { kind: 'decisions', framing: 'whole' },
   'live-sessions': { kind: 'live', framing: 'socket' },
+  images: { kind: 'generation', framing: 'events' },
 } as const satisfies Readonly<
   Record<ProviderEndpoint, Readonly<{ kind: ModelKind; framing: Framing }>>
 >
@@ -64,6 +71,7 @@ export type PiTransportLimits = Readonly<{
   streamStallTimeoutMs?: number
   connectRetry?: ConnectRetryLimits
   maxDecisionBytes?: number
+  maxProductBytes?: number
   maxErrorBodyBytes: number
   maxEventBytes: number
   json: JsonLimits
@@ -252,6 +260,7 @@ function checkLimits(limits: PiTransportLimits): PiTransportLimits {
     streamStallTimeoutMs,
     connectRetry,
     maxDecisionBytes,
+    maxProductBytes,
     maxErrorBodyBytes,
     maxEventBytes,
     json,
@@ -267,6 +276,8 @@ function checkLimits(limits: PiTransportLimits): PiTransportLimits {
   const checkedRetry = checkConnectRetry(connectRetry)
   if (maxDecisionBytes !== undefined && !isPositiveInteger(maxDecisionBytes))
     throw new RangeError('limits.maxDecisionBytes must be absent or a positive integer')
+  if (maxProductBytes !== undefined && !isPositiveInteger(maxProductBytes))
+    throw new RangeError('limits.maxProductBytes must be absent or a positive integer')
   if (!isPositiveInteger(maxErrorBodyBytes))
     throw new RangeError('limits.maxErrorBodyBytes must be a positive integer')
   if (!isPositiveInteger(maxEventBytes))
@@ -276,6 +287,7 @@ function checkLimits(limits: PiTransportLimits): PiTransportLimits {
     ...(streamStallTimeoutMs === undefined ? {} : { streamStallTimeoutMs }),
     ...(checkedRetry === undefined ? {} : { connectRetry: checkedRetry }),
     ...(maxDecisionBytes === undefined ? {} : { maxDecisionBytes }),
+    ...(maxProductBytes === undefined ? {} : { maxProductBytes }),
     maxErrorBodyBytes,
     maxEventBytes,
     json: checkJsonLimits(json),

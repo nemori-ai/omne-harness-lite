@@ -8,6 +8,7 @@ import type { IntakeProcessor, IntakeVerdict } from '@omne-harness/session-contr
 
 export { createModelMediaSource } from './model-source.ts'
 export { createToolMediaStore } from './tool-store.ts'
+export { createModelProductStore } from './model-store.ts'
 export {
   CONVERTER_CATEGORY,
   converterBodyContract,

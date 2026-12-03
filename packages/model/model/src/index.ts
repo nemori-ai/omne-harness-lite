@@ -2,6 +2,7 @@ export { createModelProfiles } from './profiles/profiles.ts'
 
 export { createModelRuntime } from './runtime.ts'
 export { executeModel } from './execute.ts'
+export { storingProducts, withoutProducts, type CurrentProductStore } from './products.ts'
 export { createModelPreparationResources } from './preparation/resources.ts'
 export type {
   ModelPreparationOptions,

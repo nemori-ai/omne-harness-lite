@@ -15,11 +15,12 @@ const causes: Readonly<Record<ModelFaultCause, boolean>> = {
   persistence: false,
   'policy-unavailable': false,
   'upstream-protocol': false,
+  'output-unavailable': false,
   unclassified: false,
 }
 
 it('names exactly upstream-unavailable, stream-lost and runtime-lost as transient', () => {
-  expect(Object.keys(causes)).toHaveLength(14)
+  expect(Object.keys(causes)).toHaveLength(15)
   for (const [cause, transient] of Object.entries(causes))
     expect(faultIsTransient(cause as ModelFaultCause), cause).toBe(transient)
 })

@@ -738,6 +738,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
   'media-sweep': { injects: ['media', 'tenantDomains', 'tenantDomainScannerPrincipal'] },
   'media-intake': { injects: ['media', 'sessionBeforeIntake'] },
   'media-model-source': { provides: ['modelMediaSource'], injects: ['media'] },
+  'media-model-store': { provides: ['modelProductStore'], injects: ['media'] },
   'media-tool-store': { provides: ['toolMediaStore'], injects: ['media'] },
   'media-converters': {
     provides: ['mediaConverterDefinitions'],

@@ -16,7 +16,9 @@ it('the public entry exports standalone execution and runtime construction', asy
       'createNoResendRetryPolicy',
       'executeModel',
       'routeRetryPolicies',
+      'storingProducts',
       'verifyRetryDecision',
+      'withoutProducts',
     ].sort(),
   )
 })

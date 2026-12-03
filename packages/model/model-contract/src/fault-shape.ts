@@ -15,6 +15,7 @@ const CAUSES: ReadonlySet<string> = new Set<ModelFaultCause>([
   'persistence',
   'policy-unavailable',
   'upstream-protocol',
+  'output-unavailable',
   'unclassified',
 ])
 const METRICS: ReadonlySet<string> = new Set(OVER_LIMIT_METRICS)

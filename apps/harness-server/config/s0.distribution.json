@@ -146,6 +146,11 @@
       "config": {}
     },
     {
+      "id": "media-model-store",
+      "plugin": "stubPlugin",
+      "config": {}
+    },
+    {
       "id": "media-tool-store",
       "plugin": "stubPlugin",
       "config": {}

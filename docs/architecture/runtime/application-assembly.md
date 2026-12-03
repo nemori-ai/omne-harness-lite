@@ -58,6 +58,7 @@
 | `media-sweep` | 媒体的维护行：启动时与之后每个节拍，枚举有事务域的租户，逐个调 `media` 的 `custody.sweep`（到期的先标记删除，再接着删停在删除中的对象），一个节拍没跑完不起下一个 | 无公开服务 | `media`、`tenantDomains`、`tenantDomainScannerPrincipal` | 无 | `intervalMs`、`limit`，都有缺省值；批量 1–1000 |
 | `media-intake` | `@omne-harness/media-adapters` 的 `./cordis` 插件 `mediaIntakePlugin`：媒体对 Session 受理的适配。向 `session.before-intake` 登记处理件 `media.references`：对输入里每个带内容引用的块先持有，再补上媒体事实；引用无效就拦下并点名那一块，媒体答不可用就答不可用。这一行不在时，带内容引用的输入不被受理 | 无公开服务 | `media`、`sessionBeforeIntake` | 无 | 无 |
 | `media-model-source` | `@omne-harness/media-adapters` 的 `./cordis` 插件 `MediaModelSourcePlugin`：媒体对 Model 读媒体端口的适配。发出一次模型请求时，按这次发出的访问身份的租户、请求里的引用与型号的限额向 `media` 要字节：原件在限额内交原件，超过时交限额内的版本；做不出答超限，引用无效或字节读不到答材料不可用，媒体答不可用就答不可用。媒体每次读时现取。这一行不在时，带媒体引用的请求答依据不可用，纯文字的请求照常 | `modelMediaSource` | `media` | 无 | 无 |
+| `media-model-store` | `@omne-harness/media-adapters` 的 `./cordis` 插件 `MediaModelStorePlugin`：媒体对 Model 存产出端口的适配。一次生成调用交来产出时，按这次发出的访问身份的租户把字节存进媒体，持有方是受理时冻结的消费者引用，一步完成；媒体按字节判类型，超过上限、不收这种类型或存储额度满答拒绝，媒体不在答暂时不可用。媒体每次存时现取。这一行不在时，产出了东西的生成调用以 `output-unavailable` 失败收场，别的调用照常 | `modelProductStore` | `media` | 无 | 无 |
 | `media-tool-store` | `@omne-harness/media-adapters` 的 `./cordis` 插件 `MediaToolStorePlugin`：媒体对 Tool「存产出」端口的适配。工具的一次调用交来媒体类型与字节时，用 `media` 的保管一步存入并持有，持有方是这次调用，租户是这次调用的；工具交来一个已有的内容引用时，为这次调用加持它；引用不属于这个租户、不存在或在删除中，答同一个拒绝。媒体拒绝、不可用或结果不知道各照实答。媒体每次存时现取。这一行不在时，结果带非文字模态的命令在原位不可用（原因 `products-unstorable`），别的命令照常 | `toolMediaStore` | `media` | 无 | 无 |
 | `media-converters` | 应用成员的行：向资产登记类别 `converter`（`@omne-harness/media-adapters` 的 `./cordis` 插件 `converterCategoryPlugin`，数据型、可新建），并提供转换件定义的端口：按资产的 `collectCandidates` 与 `evaluate` 对具体媒体类型的名字、再对模态的名字求值，层是发行版自带的官方层（只有 `converter` 这一类，语音与 PDF 两份，不进资产页的列出）与这个租户的本机资产；胜出的那一份读不到正文或判不过，答依据不可用，不退到别的层。租户的资产每次调用现取 | `mediaConverterDefinitions` | `tenantAssets`、`assetCategories` | 无 | 无 |
 | `media-engine-transcribe` | 应用成员的行：向 `mediaEngines` 登记 `@omne-harness/media-engine-transcribe` 的引擎 `voice.transcribe`（语音转文字，经 OpenRouter 的转写接口，数据去向远端）。密钥是这次转换的租户在 OpenRouter 这个发行供应商上配的凭据，没配就用部署的，每次转换现取（`src/assets/provider-keys.ts`）；行卸载时登记撤回 | 无公开服务 | `mediaEngines`、`settingsSecretCustody` | 无 | `endpoint`：转写接口的地址，缺省 OpenRouter |
@@ -297,6 +298,8 @@ flowchart LR
   media -->|media| media-intake
   media -->|media| media-model-source
   media-model-source -. modelMediaSource .-> model-records
+  media -->|media| media-model-store
+  media-model-store -. modelProductStore .-> model-records
   media -->|media| media-tool-store
   media-tool-store -. toolMediaStore .-> tool-environments
   media-tool-store -. toolMediaStore .-> tool-bindings

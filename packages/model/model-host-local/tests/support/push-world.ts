@@ -1,3 +1,4 @@
+import { withoutProducts } from '@omne-harness/model'
 import { requestRepresentation } from '@omne-harness/model-contract/provider'
 import { Context, type Fiber } from '@deepseek-ai/cordis'
 import {
@@ -361,7 +362,8 @@ export function world(
           openWithCredential() {
             throw new Error('this fixture has no live binding')
           },
-          startWithCredential: (materialized, _value, signal) => materialized.start(signal),
+          startWithCredential: (materialized, _value, signal) =>
+            withoutProducts(materialized.start(signal)),
           release: async () => {},
         },
       }
