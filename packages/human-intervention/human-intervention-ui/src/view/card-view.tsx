@@ -23,6 +23,7 @@ import {
 import { useId, useState, type JSX, type ReactNode } from 'react'
 import type { CardsDriver } from '../model/cards-driver.ts'
 import type { Choice, Closed, Draft, Entry, Recorded } from '../model/cards-machine.ts'
+import { givenRows } from '../model/given-rows.ts'
 import { exposedOf, type Exposed } from '../model/verdict.ts'
 import { ReleaseDetailView } from './release-detail.tsx'
 import {
@@ -317,12 +318,13 @@ function Fold({
   )
 }
 
-// The call as a fact table, then what the tool said it would do, or the arguments behind 详情.
+// The call as a fact table, then what the tool said it would do, or what it was given as rows with the text behind 详情.
 function ReleaseCall({ question }: Readonly<{ question: ReleaseQuestion }>): JSX.Element {
   const { target, arguments: given, detail } = question
   const call = [target.tool, target.command, target.preview]
     .filter(part => part !== null && part !== '')
     .join(' ')
+  const rows = detail?.state === 'given' ? null : givenRows(given.text, given.truncated)
   return (
     <>
       <FactList className="hitl-facts">
@@ -333,6 +335,15 @@ function ReleaseCall({ question }: Readonly<{ question: ReleaseQuestion }>): JSX
         {question.origin.program === true ? <FactRow term="来源">由程序发起</FactRow> : null}
       </FactList>
       {detail?.state === 'given' ? <ReleaseDetailView detail={detail} /> : null}
+      {rows === null ? null : (
+        <FactList className="hitl-detail-rows hitl-given-rows" aria-label="这次调用给的参数">
+          {rows.map(row => (
+            <FactRow key={row.name} term={<code className="hitl-call">{row.name}</code>}>
+              {row.value}
+            </FactRow>
+          ))}
+        </FactList>
+      )}
       {detail?.state === 'unavailable' ? (
         <p className="hitl-quiet-line">工具没能给出这次调用的详情</p>
       ) : null}

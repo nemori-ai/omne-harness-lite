@@ -178,7 +178,7 @@ function shellOf(
     },
     encoding: 'wrapped',
     commands,
-    gates: [{ id: MCP_INVOKE_GATE, title: 'Call an action of this endpoint', default: 'ask' }],
+    gates: [{ id: MCP_INVOKE_GATE, title: '调用这个接入点的动作', default: 'ask' }],
   }
 }
 
