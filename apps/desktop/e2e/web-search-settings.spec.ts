@@ -166,6 +166,7 @@ test('Web 选择随另一客户端发布更新，并可去精确的 Exa 资产�
   await openWeb(page, info)
   await choice.click()
   try {
+    await expect(page.getByRole('option', { name: /^SearchA/ })).toBeEnabled()
     await page.getByRole('option', { name: 'SearchA', exact: true }).click()
   } catch (error) {
     await page.screenshot({ path: info.outputPath('selection-menu-failure.png'), fullPage: true })
