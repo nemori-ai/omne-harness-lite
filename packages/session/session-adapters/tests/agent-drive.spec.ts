@@ -1171,6 +1171,23 @@ describe('close: what Runs that ended left open in the session is closed out, th
       failure: { kind: 'unavailable', diagnostic: 'storage is away' },
     })
   })
+
+  it('with no active Run closes every record it lists, and answers closing when any of them still is', async () => {
+    const f = await assembled()
+    f.runs.set(f.runKey(A), { kind: 'none' })
+    f.script.unsettled.push({ kind: 'read', executions: [EXECUTION, LEFT] })
+    f.script.status.push(fail({ kind: 'terminal' }), succeed(snapshot({ kind: 'advancing' }, null)))
+    expect(await f.drive().close(closeInput)).toEqual({ ok: 'closing' })
+    expect(f.methods().filter(method => method === 'status')).toHaveLength(2)
+  })
+
+  it('keeps the kind of a placement that is refused', async () => {
+    const f = await assembled()
+    f.provision.provision.acquire = () => Promise.resolve(fail({ kind: 'unsupported' }))
+    f.script.unsettled.push({ kind: 'read', executions: [LEFT] })
+    f.script.status.push(succeed(snapshot({ kind: 'advancing' }, null)))
+    expect(await f.drive().close(closeInput)).toEqual({ failure: { kind: 'unsupported' } })
+  })
 })
 
 describe('detach hands back the loaded attachment', () => {

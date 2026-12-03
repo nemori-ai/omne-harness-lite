@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import {
   evaluateLoopExpression,
@@ -10,6 +11,7 @@ import {
   type LoopGraph,
   type LoopNode,
 } from '@omne-harness/agent-contract'
+import { canonical } from '../src/canonical.ts'
 import { OFFICIAL_GRAPH } from '../src/official-loop/graph.ts'
 import { OFFICIAL_LOOP } from '../src/official-loop/index.ts'
 
@@ -28,6 +30,12 @@ const again = { to: 'take', set: {}, back: { by: 'budget' } }
 describe('the official loop as a graph', () => {
   it('passes the check of the catalog a loop definition is written against', () => {
     expect(parseLoopGraph(OFFICIAL_GRAPH, LOOP_DEFINITION_CATALOG)).toHaveProperty('ok')
+  })
+
+  it('names its version by the digest of its graph and its points', () => {
+    const { graph, points } = OFFICIAL_LOOP.definition
+    const digest = createHash('sha256').update(canonical({ graph, points })).digest('hex')
+    expect(OFFICIAL_LOOP.version).toBe(`sha256:${digest}`)
   })
 
   it('goes on to act when the reply proposes actions', () => {

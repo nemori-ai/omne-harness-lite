@@ -691,6 +691,63 @@ describe('the Session acknowledges an execution once it has received all of it',
     })
   })
 
+  it('lists the executions of a session that are not settled, drops one once it settles, and answers unavailable after the plugin stops', async () => {
+    const s = await scene('unsettled-listing')
+    const { tenant, session } = s.sessionAccess
+    const first = await interpreting(s, { acknowledge: gate().acknowledge })
+    await endWithFailure(s, first.c.ports(), refusedByModel())
+    await first.interpret()
+    expect(headOf(s)).toMatchObject({ settled: null })
+    const log = first.c.ctx.get(sessionExecutionLogKey) as SessionExecutionLog
+    expect(await log.unsettled(tenant, session)).toEqual({
+      kind: 'read',
+      executions: [s.execution],
+    })
+    expect(await log.unsettled(tenant, `${session}-other`)).toEqual({
+      kind: 'read',
+      executions: [],
+    })
+    s.rewriteReads.current = (request, answer) =>
+      request.handler === 'execution-record.open-executions'
+        ? {
+            kind: 'unavailable',
+            requestKey: request.requestKey,
+            reason: 'queue_full',
+            diagnostic: null,
+          }
+        : answer
+    expect(await log.unsettled(tenant, session)).toMatchObject({ kind: 'unavailable' })
+    s.rewriteReads.current = null
+    await first.c.dispose()
+    expect(await log.unsettled(tenant, session)).toEqual({
+      kind: 'unavailable',
+      diagnostic: 'the agentJournal plugin has stopped',
+    })
+
+    const next = await interpreting(s)
+    const after = next.c.ctx.get(sessionExecutionLogKey) as SessionExecutionLog
+    expect(await after.openTenant(tenant)).toEqual({ kind: 'opened' })
+    await settled(s)
+    expect(await after.unsettled(tenant, session)).toEqual({ kind: 'read', executions: [] })
+  })
+
+  it('answers unavailable to a listing for a tenant without a transaction domain', async () => {
+    const s = await scene('unsettled-unregistered')
+    const f = await interpreting(s)
+    const log = f.c.ctx.get(sessionExecutionLogKey) as SessionExecutionLog
+    const other = tenantCodec.parse(
+      JSON.stringify({
+        organization: 'org_zzzzzzzzzzzzzzzzzzzzzzzzzz',
+        account: 'acc_zzzzzzzzzzzzzzzzzzzzzzzzzz',
+      }),
+    )
+    if (!other.ok) throw new Error('fixture: another tenant')
+    expect(await log.unsettled(other.value, s.sessionAccess.session)).toEqual({
+      kind: 'unavailable',
+      diagnostic: 'the tenant has no transaction domain',
+    })
+  })
+
   it('the next writer generation removes the tombstone and the operation records, and a write then gets the refusal of an execution no Run started', async () => {
     const s = await scene('settle-sweep')
     const f = await interpreting(s)

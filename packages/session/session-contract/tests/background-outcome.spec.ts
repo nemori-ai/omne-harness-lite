@@ -534,6 +534,31 @@ describe('a control of a backgrounded call goes to Tool, and its outcome reconci
     expect(await lastControl(c)).toMatchObject({ state: 'reconciled', pending: [] })
   })
 
+  it('a placeholder and the outcome of that call in one batch: the outcome starts from the reconciled control', async () => {
+    const c = await bound()
+    const intent = { kind: 'background-tool', producer } as const
+    const asked = operationId('to-background')
+    succeeded(
+      await c.s.commit({ kind: 'control', input: { ...c.s.base, operation: asked, intent } }),
+      'control',
+    )
+    succeeded(await stopOf(c, 'stop'), 'stop')
+    const before = entryCount(c)
+    succeeded(
+      await commitEntries(c, observation(c, 'b', 0, [[backgrounded], [execution, outcome()]])),
+      'batch',
+    )
+    const progress = (await newEntries(c, before)).filter(
+      entry => entry.kind === 'control.progress',
+    )
+    expect(progress).toHaveLength(2)
+    const after = await c.s.read()
+    expect(after.controls).toMatchObject([
+      { operation: asked, state: 'reconciled', pending: [] },
+      { operation: operationId('stop'), state: 'reconciled', pending: [] },
+    ])
+  })
+
   it('an archive withdraws only the backgrounded calls its pending names', async () => {
     const c = await placed()
     succeeded(
@@ -871,7 +896,8 @@ describe('routes and settlements over every kind of control', () => {
       { kind: 'control', value: { kind: 'background-tool', producer: OTHER } },
       [OTHER],
     )
-    expect(backgroundedControls([asked, done, stop, other], producer)).toEqual([
+    const archive = control('archive', { kind: 'auto-archive' }, [producer])
+    expect(backgroundedControls([asked, done, stop, other, archive], producer)).toEqual([
       { ...asked, pending: [], pendingUnassociatedWaiting: [], state: 'reconciled' },
     ])
   })

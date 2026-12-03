@@ -383,6 +383,23 @@ describe('where the starting input of the session is', () => {
       expect(later.answer).toEqual({ kind: 'read', value: { kind: 'waiting' } })
       expect((await fateOf(returned, [])).answer).toEqual({ kind: 'unavailable' })
     })
+
+    it('answers that the session is not there, and is unavailable when its work cannot be read', async () => {
+      const { sessions, script, port } = world()
+      const dispatch = dispatchOf()
+      const identities = startOf(dispatch.id)
+      script.fates.set(identities.input, { ok: returned })
+      const start = { id: dispatch.id, session: identities.session as unknown as SessionRef }
+      script.works.set(identities.session, { kind: 'read', value: null })
+      expect(await sessions.startFate(TENANT, start)).toEqual({
+        kind: 'read',
+        value: { kind: 'absent' },
+      })
+      script.works.set(identities.session, { kind: 'unavailable' })
+      expect(await sessions.startFate(TENANT, start)).toEqual({ kind: 'unavailable' })
+      Object.assign(port, { work: () => Promise.reject(new Error('down')) })
+      expect(await sessions.startFate(TENANT, start)).toEqual({ kind: 'unavailable' })
+    })
   })
 
   it('answers that the session is not there, and is unavailable when its work cannot be read', async () => {
