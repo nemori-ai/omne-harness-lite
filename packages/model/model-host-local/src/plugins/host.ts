@@ -478,6 +478,7 @@ export function createModelRuntimeLocalPlugin(
           released: target => {
             host.retireRoute(target)
             provider.released?.(target)
+            channel?.retire(target)
           },
           schedule: target => void host.schedule(target),
           holdsLiveBody: target => provider.holdsLiveBody?.(target) ?? false,

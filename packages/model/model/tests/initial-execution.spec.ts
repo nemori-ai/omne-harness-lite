@@ -115,6 +115,37 @@ it('takes over no more calls than its records hold', async () => {
   })
 })
 
+it('a call the host retired gives back its record and its call slot: the limits hold the calls in flight, not every call ever made', async () => {
+  const { f, initial, commands } = assembly(1)
+  const channel = unbox(initial.openHost({ instance: instance() }))
+  const access = { tenant: f.tenant, principal: f.principal, call: f.admit.call }
+  let admission = f.admit
+  for (let round = 0; round < 3; round += 1) {
+    unbox(await commands.admit(admission))
+    const current = { ...access, call: admission.call }
+    unbox(await channel.prepare(current))
+    const next = {
+      ...f.admit,
+      call: callId(`next-${round}`),
+      operation: op(`admit-next-${round}`),
+    }
+    expect(await commands.admit(next)).toMatchObject({
+      failure: { diagnostic: 'record-capacity' },
+    })
+    channel.retire(current)
+    admission = next
+  }
+  unbox(await commands.admit(admission))
+  expect(await channel.prepare({ ...access, call: admission.call })).toHaveProperty('ok')
+  const other = unbox(initial.openHost({ instance: instance('other') }))
+  other.retire({ ...access, call: admission.call })
+  expect(
+    await commands.admit({ ...f.admit, call: callId('last'), operation: op('last') }),
+  ).toMatchObject({
+    failure: { diagnostic: 'record-capacity' },
+  })
+})
+
 it('refuses the claim of a second taker once the first took the call over', async () => {
   const { f, memory, initial, commands } = assembly()
   unbox(await commands.admit(f.admit))

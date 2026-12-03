@@ -296,6 +296,7 @@ it('captures the private execution channel once and gives its commands to the pr
       coordinator: null,
       prepare: vi.fn(),
       qualifyExecution: vi.fn(),
+      retire: vi.fn(),
       close: vi.fn(),
     },
   }))
@@ -417,6 +418,7 @@ it('awaits the entry send child release after drive drain and before closing the
     coordinator: null,
     prepare: vi.fn(),
     qualifyExecution: vi.fn(),
+    retire: vi.fn(),
     close: vi.fn(() => {
       events.push('channel-close')
     }),
@@ -478,6 +480,7 @@ it('closes the channel and reports a safe diagnostic when the entry release fail
           coordinator: null,
           prepare: vi.fn(),
           qualifyExecution: vi.fn(),
+          retire: vi.fn(),
           close,
         },
       }),

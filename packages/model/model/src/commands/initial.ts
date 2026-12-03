@@ -55,6 +55,8 @@ export interface ModelInitialExecution<P> {
 export interface ModelInitialHostChannel<P> {
   prepare(access: CallAccess<P>): Reply<ModelDriveInput<P>>
   qualifyExecution(input: ExecutionRef): Outcome<ActorRef, ModelFailure>
+  /** The host is done with the call: its result is acknowledged and its execution cleaned up. */
+  retire(target: InitialTarget): void
   readonly commands: ModelCommands<P>
   readonly coordinator: SendCoordinator<P> | null
   close(): void
@@ -483,6 +485,16 @@ class InitialRun<P> implements ModelInitialRun<P> {
             )
           },
           qualifyExecution: gate.execution,
+          retire: target => {
+            const tenant = core.identity(target)
+            if (typeof tenant !== 'string') return
+            const key = keyOf(tenant, target.call)
+            const record = this.#records.get(key)
+            if (record?.kind !== 'bound' || record.binding !== binding) return
+            this.#records.delete(key)
+            this.#unavailable.delete(key)
+            host.calls -= 1
+          },
           commands: commands(gate),
           coordinator: coordinator?.(gate) ?? null,
           close: () => {

@@ -430,6 +430,7 @@ it('captures the private channel and installs its materialization and receive re
       commands,
       coordinator,
       qualifyExecution,
+      retire: vi.fn(),
       prepare: vi.fn(),
       close: vi.fn(),
     },
