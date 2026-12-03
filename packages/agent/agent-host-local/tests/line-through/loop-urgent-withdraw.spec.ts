@@ -1,7 +1,6 @@
 // @module-tag slow
 import { afterEach, describe, expect, it } from 'vitest'
-import type { LoopData } from '@omne-harness/agent-contract'
-import type { LoopScript } from '@omne-harness/agent-contract/testing'
+import { straightLoop } from '@omne-harness/agent-contract/testing'
 import { testEvidence } from '@omne-harness/agent/testing'
 import { operationId, ordinaryInput } from '@omne-harness/session-contract/testing'
 import {
@@ -12,7 +11,7 @@ import {
 } from '@omne-harness/tool-contract'
 import { decodeToolDeliveryId, decodeToolResultVersion } from '@omne-harness/tool-contract/provider'
 import { intakeAccess, ok, TENANT } from './world.ts'
-import { openLoop } from './loop-world.ts'
+import { openLoop, heardBy } from './loop-world.ts'
 import { evidenceOf, replyText, toolCallBlock, type W2World } from './w2-world.ts'
 
 const worlds: W2World[] = []
@@ -20,20 +19,11 @@ afterEach(async () => {
   for (const world of worlds.splice(0)) await world.close()
 })
 
-type Reply = Readonly<{ actions?: readonly { id: string }[] }>
-
 // One step and the start of the next: the batch the reply proposes is acted, then the next input is taken.
-const heard: LoopData[] = []
-const stepping: LoopScript = async call => {
-  heard.splice(0)
-  heard.push(await call('take'))
-  const reply = (await call('model')) as Reply
-  heard.push(reply as LoopData)
-  const ids = (reply.actions ?? []).map(action => action.id)
-  if (ids.length > 0) heard.push(await call('act', { ids }))
-  heard.push(await call('take'))
-  return call('finish', 'done')
-}
+const stepping = straightLoop(
+  ['take', 'hear', 'model', 'hear', ['if-actions', 'act', 'hear'], 'take', 'hear'],
+  { finish: 'done' },
+)
 
 const URGENT = 'stop and read this'
 
@@ -104,7 +94,7 @@ describe('an urgent input while the step waits on a tool call Tool cannot move (
     )
     await w.until(() => w.endedRuns().length === 1, 30_000)
     expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
-    expect(heard).toMatchObject([
+    expect(heardBy(w)).toMatchObject([
       { inputs: [{ text: 'read it' }] },
       { ok: true, actions: [{ id: 'call-read' }] },
       { outcomes: [{ id: 'call-read', kind: 'result' }] },

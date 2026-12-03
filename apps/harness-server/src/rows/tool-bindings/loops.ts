@@ -135,11 +135,9 @@ export function createBoundLoops(parent: Parent, ports: LoopsPorts): BoundLoops 
       const now = await selection()
       if ('failure' in now) return now
       if (now.ok.loop === name) return { ok: 'unchanged' }
-      if (name !== null) {
-        const check = await loopTarget(await ports.layers(), name)
-        if (check.kind === 'unavailable') return unavailable(UNREADABLE)
-        if (check.kind === 'refused') return { failure: { kind: 'refused', reason: check.reason } }
-      }
+      const check = await loopTarget(await ports.layers(), name)
+      if (check.kind === 'unavailable') return unavailable(UNREADABLE)
+      if (check.kind === 'refused') return { failure: { kind: 'refused', reason: check.reason } }
       return committed(now.ok.session, name)
     },
   }

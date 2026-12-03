@@ -32,24 +32,33 @@ const outcomeOf = (entry: HistoryEntry): string | undefined =>
 
 type Read = (cursor: string | null, pageBytes: number) => Promise<Called<HistoryPage>>
 
-export type RunEnd = Readonly<{ outcome: string; reply: string }>
+const reasonOf = (entry: HistoryEntry): string | null =>
+  textOf(member(member(member(entry.payload, 'end'), 'failure'), 'diagnostic')) ?? null
+
+export type RunEnd = Readonly<{ outcome: string; reason: string | null; reply: string }>
+
+export const failedDetail = (reason: string | null): string =>
+  reason === null ? 'the run failed' : `the run failed: ${reason}`
 
 /** How the latest run of a session ended and the text of its last assistant message, read back from the end of the history.
  * Runs of one session do not overlap: after the end of the run is seen, the next assistant message is its last. */
 export async function latestEndOf(read: Read): Promise<PortRead<RunEnd>> {
   let cursor: string | null = null
   let outcome: string | undefined
+  let reason: string | null = null
   for (let page = 0; page < PAGES; page += 1) {
     const answer: Called<HistoryPage> = await read(cursor, PAGE_BYTES).catch(
       () => 'unknown' as const,
     )
     if (answer === 'unknown' || 'failure' in answer) return { kind: 'unavailable' }
     for (const entry of answer.ok.entries) {
-      if (outcome === undefined) outcome = outcomeOf(entry)
-      else if (entry.kind === 'message.assistant')
-        return { kind: 'read', value: { outcome, reply: said(entry) || SILENT_REPLY } }
+      if (outcome === undefined) {
+        outcome = outcomeOf(entry)
+        reason = reasonOf(entry)
+      } else if (entry.kind === 'message.assistant')
+        return { kind: 'read', value: { outcome, reason, reply: said(entry) || SILENT_REPLY } }
       else if (entry.kind === 'run.started')
-        return { kind: 'read', value: { outcome, reply: SILENT_REPLY } }
+        return { kind: 'read', value: { outcome, reason, reply: SILENT_REPLY } }
     }
     cursor = answer.ok.next
     if (cursor === null) break

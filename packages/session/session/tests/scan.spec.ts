@@ -13,7 +13,7 @@ afterEach(async () => {
 })
 
 const PERIOD = 30000
-const PERIODIC = ['inputs', 'unresolved', 'controls', 'run']
+const PERIODIC = ['execution', 'inputs', 'unresolved', 'controls', 'run']
 
 async function service(options: Partial<HarnessOptions> = {}): Promise<Harness> {
   const h = await harness({ backend: memoryBackend, ...options })
@@ -165,7 +165,7 @@ describe('a tenant without work keeps no scanner', () => {
 })
 
 describe('a tenant with work', () => {
-  it('is scanned each period by the four periodic reasons', async () => {
+  it('is scanned each period by the five periodic reasons, the unsettled execution records first', async () => {
     const h = await service()
     const pending = watchPending(h)
     await h.create()
@@ -227,11 +227,11 @@ describe('the handle and the instance', () => {
     const handle = await runningScanner(h, pending)
     const release = pending.hold()
     await elapse(h, PERIOD)
-    expect(pending.reads()).toEqual(['union', 'inputs'])
+    expect(pending.reads()).toEqual(['union', PERIODIC[0]])
     await handle.release()
     release()
     await settle()
-    expect(pending.reads()).toEqual(['union', 'inputs'])
+    expect(pending.reads()).toEqual(['union', PERIODIC[0]])
   })
 
   it('a released scanner reads no more, and a closed instance answers unavailable', async () => {
@@ -245,5 +245,118 @@ describe('the handle and the instance', () => {
     expect(await h.instance.maintain(TENANT_A)).toEqual({
       failure: expect.objectContaining({ kind: 'unavailable', owner: 'session' }),
     })
+  })
+})
+
+describe('a session whose execution record is not settled after its Run ended (SE-44)', () => {
+  // The memory backend lists by the snapshot alone; what the storage answers for `execution` is given here.
+  function unsettled(
+    h: Harness,
+    under: readonly (string | undefined)[] = [undefined, 'execution'],
+  ) {
+    const directory = h.dependencies.directory as {
+      current: () => SessionTransactionPort<string> | null
+    }
+    const current = directory.current.bind(directory)
+    directory.current = () => {
+      const port = current()
+      if (port === null) return null
+      return {
+        ...port,
+        pending: async input =>
+          under.includes(input.reason)
+            ? { ok: { sessions: [h.access().session], next: null } }
+            : { ok: { sessions: [], next: null } },
+      }
+    }
+  }
+
+  it('has the Agent close it out on the startup round and on each periodic one, and takes no attempt up', async () => {
+    const h = await service({ advance: true })
+    await h.create()
+    unsettled(h)
+    const asked: unknown[] = []
+    const taken: string[] = []
+    h.drive.close = async input => {
+      asked.push(input)
+      return { ok: 'closing' }
+    }
+    h.drive.inspect = async () => {
+      taken.push('inspect')
+      return { failure: { kind: 'unavailable', diagnostic: 'not asked' } }
+    }
+    const handle = succeeded(await h.instance.maintain(TENANT_A), 'maintain')
+    const { tenant, session } = h.access()
+    await vi.waitFor(() => expect(asked).toEqual([{ tenant, session }]))
+    await elapse(h, PERIOD)
+    expect(asked).toEqual([
+      { tenant, session },
+      { tenant, session },
+    ])
+    expect(taken).toEqual([])
+    expect(h.diagnostics()).toEqual([])
+    await handle.release()
+  })
+
+  it('asks nothing of a session listed for another reason on a periodic round, of one with an active Run, or while no drive port is there', async () => {
+    const h = await service({ advance: true })
+    await h.create()
+    unsettled(h, ['controls'])
+    const asked: unknown[] = []
+    h.drive.close = async input => {
+      asked.push(input)
+      return { ok: 'closing' }
+    }
+    const handle = await runningScanner(h, watchPending(h))
+    await elapse(h, PERIOD)
+    expect(asked).toEqual([])
+    await handle.release()
+
+    const running = await service({ advance: true })
+    await running.create()
+    await running.accept('input-1')
+    await vi.waitFor(async () => expect((await read(running)).run.kind).toBe('active'))
+    unsettled(running)
+    running.drive.close = async input => {
+      asked.push(input)
+      return { ok: 'closing' }
+    }
+    const second = succeeded(await running.instance.maintain(TENANT_A), 'maintain')
+    await settle()
+    await elapse(running, PERIOD)
+    expect(asked).toEqual([])
+    await second.release()
+
+    const bare = await service({ advance: true })
+    await bare.create()
+    unsettled(bare)
+    bare.drive.close = async input => {
+      asked.push(input)
+      return { ok: 'closing' }
+    }
+    bare.setDrive(false)
+    const third = succeeded(await bare.instance.maintain(TENANT_A), 'maintain')
+    await settle()
+    expect(asked).toEqual([])
+    expect(bare.diagnostics()).toEqual([])
+    await third.release()
+  })
+
+  it('diagnoses a refusal that is not transient as close and stays quiet on a transient one', async () => {
+    const h = await service({ advance: true })
+    await h.create()
+    unsettled(h)
+    h.drive.close = async () => ({
+      failure: { kind: 'unavailable', diagnostic: 'the host is away' },
+    })
+    const handle = succeeded(await h.instance.maintain(TENANT_A), 'maintain')
+    await settle()
+    expect(h.diagnostics()).toEqual([])
+    h.drive.close = async () => ({ failure: { kind: 'denied' } })
+    await elapse(h, PERIOD)
+    expect(h.diagnostics()).toMatchObject([
+      { owner: 'C2', step: 'close', run: null, reason: 'denied' },
+    ])
+    await handle.release()
   })
 })

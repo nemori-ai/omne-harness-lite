@@ -169,6 +169,15 @@ export class RuntimeSlot<D extends SlotDrive, O> {
     return this.admit({ execution, operation, asked: null }, attempt)
   }
 
+  close(execution: AgentExecutionId, drive: D): Outcome<null, Failure> {
+    if (this.drains()) return fail(drainingRefusal('resume'))
+    const { held } = this
+    if (held.kind === 'occupied' && held.execution === execution) return succeed(null)
+    if (held.kind !== 'free') return fail({ kind: 'busy' })
+    this.start(execution, drive)
+    return succeed(null)
+  }
+
   handOver(execution: AgentExecutionId, asked: HandoverAsked): Promise<HandoverAnswer> {
     const drive = this.driveOf(execution)
     return drive === undefined

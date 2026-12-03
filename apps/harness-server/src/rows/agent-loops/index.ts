@@ -1,13 +1,11 @@
 import type { Context } from '@deepseek-ai/cordis'
 import {
   agentLoopDefinitionsKey,
-  agentLoopProgramsKey,
   agentLoopSelectionKey,
 } from '@omne-harness/agent-cordis-contract/cordis'
 import { loopDefinitionCategoryPlugin } from '@omne-harness/agent-host-local/cordis'
 import { defineRow } from '../../row.ts'
 import { LoopDefinitionsImpl } from './definitions.ts'
-import { LoopProgramsImpl } from './programs.ts'
 import { LoopSelectionImpl } from './selection.ts'
 
 export const agentLoopsRow = defineRow({
@@ -15,7 +13,7 @@ export const agentLoopsRow = defineRow({
   implementation: 'real',
   swap: 'rerun',
   manifest: {
-    provides: [agentLoopSelectionKey, agentLoopDefinitionsKey, agentLoopProgramsKey],
+    provides: [agentLoopSelectionKey, agentLoopDefinitionsKey],
     injects: [],
     sameProviderGroup: null,
   },
@@ -26,7 +24,6 @@ export const agentLoopsRow = defineRow({
       ctx.plugin(loopDefinitionCategoryPlugin)
       new LoopSelectionImpl(ctx)
       new LoopDefinitionsImpl(ctx)
-      new LoopProgramsImpl(ctx)
     },
   },
 })

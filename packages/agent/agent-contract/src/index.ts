@@ -2,7 +2,8 @@ export { agentBodyContract, agentDefinitionCategoryDisplay } from './body-contra
 export {
   LOOP_FILE,
   LOOP_POINT_ALLOWS,
-  LOOP_SCRIPT,
+  LOOP_GRAPH_FILE,
+  OFFICIAL_LOOP_NAME,
   decodeLoopDefinition,
   isLoopPointPosition,
   loopDefinitionCategoryDisplay,
@@ -17,6 +18,13 @@ export type {
   LoopPointDeclaration,
 } from './loop-definition.ts'
 export { loopBodyContract, loopDefinitionLayout } from './loop-package.ts'
+export { checkLoopExpression, evaluateLoopExpression } from './loop-expression.ts'
+export type * from './loop-graph.ts'
+export { loopExitRoutes, loopGraphData, loopNodeExits } from './loop-graph.ts'
+export type * from './loop-catalog.ts'
+export { LOOP_DEFINITION_CATALOG } from './loop-catalog.ts'
+export { LOOP_GRAPH_LIMITS, parseLoopGraph } from './loop-check.ts'
+export { unattendedLoopGraph, type LoopAttendance } from './loop-unattended.ts'
 export {
   AGENT_TYPES,
   ATTRIBUTE_ITEMS,

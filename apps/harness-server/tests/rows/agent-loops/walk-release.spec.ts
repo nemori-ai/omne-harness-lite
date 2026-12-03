@@ -1,5 +1,7 @@
 // @module-tag slow
 // Starts the release tree: a session that chose a published loop is driven by the new engine through a batch of two actions, an urgent input, a reload and a program's own action that asks a person.
+import type { LoopData } from '@omne-harness/agent-contract'
+import { reactLoop, straightLoop } from '@omne-harness/agent-contract/testing'
 import { existsSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -29,33 +31,20 @@ import {
 import { ONCE, answerCard } from '../authorization/release-flow-support.ts'
 import { reload } from '../../self-extension/noter.ts'
 
-type Loop = Readonly<{ name: string; summary: string; script: string }>
+type Loop = Readonly<{ name: string; summary: string; graph: LoopData }>
 
 // Takes the input once, then acts what the model proposes until it only talks.
 const TALK: Loop = {
   name: 'talk',
   summary: 'Asks the model and acts what it proposes until it only talks.',
-  script: `await take()
-let reply = await model()
-while (reply.actions.length > 0) {
-  await act({ ids: reply.actions.map(action => action.id) })
-  reply = await model()
-}
-return finish()
-`,
+  graph: reactLoop(),
 }
 
 // Acts the one batch, then takes the input that came meanwhile before it asks the model again.
 const HEEDS: Loop = {
   name: 'heeds',
   summary: 'Acts one batch, then takes what came meanwhile and asks again.',
-  script: `await take()
-const reply = await model()
-await act({ ids: reply.actions.map(action => action.id) })
-await take()
-await model()
-return finish()
-`,
+  graph: straightLoop(['take', 'model', 'act', 'take', 'model']),
 }
 
 const walker = (mark: string) => `---
@@ -102,7 +91,7 @@ async function loopSession(
   const dir = `loops/${loop.name}`
   const steps: (readonly PlannedCall[])[] = [
     [write(`${dir}/LOOP.md`, `---\nname: ${loop.name}\nsummary: ${loop.summary}\n---\n`)],
-    [write(`${dir}/loop.ts`, loop.script)],
+    [write(`${dir}/loop.json`, JSON.stringify(loop.graph))],
     [
       extensions('publish', {
         id: `op-${loop.name}`,

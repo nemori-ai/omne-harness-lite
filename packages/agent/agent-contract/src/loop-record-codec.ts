@@ -46,7 +46,7 @@ const CAUSES = [
 const REFUSALS = ['denied', 'invalid', 'unsupported'] as const
 const FITS = ['fixed', 'protected-floor', 'after-compaction'] as const
 const UNDONE = [...COMPACTION_FAILURES, 'cancelled'] as const
-const LIMITS = ['calls'] as const
+const LIMITS = ['calls', 'transitions'] as const
 const DENIALS = [
   'rule',
   'not-released',
@@ -110,18 +110,15 @@ function data(value: unknown, what: string): Read<LoopData> {
 }
 
 function adoption(value: unknown): Read<LoopAdoptionPin> {
-  const read = fields(value, ['name', 'version', 'startedAt', 'seed'], 'the adoption')
+  const read = fields(value, ['name', 'version', 'attendance'], 'the adoption')
   if (!('ok' in read)) return read
-  const { name, version, startedAt, seed } = read.ok
-  const named = text(name, 'the loop name')
+  const named = text(read.ok['name'], 'the loop name')
   if (!('ok' in named)) return named
-  const versioned = text(version, 'the loop version')
+  const versioned = text(read.ok['version'], 'the loop version')
   if (!('ok' in versioned)) return versioned
-  const at = whole(startedAt, 0, 'the start')
-  if (!('ok' in at)) return at
-  const seeded = whole(seed, 0, 'the seed')
-  if (!('ok' in seeded)) return seeded
-  return succeed({ name: named.ok, version: versioned.ok, startedAt: at.ok, seed: seeded.ok })
+  const attended = oneOf(read.ok['attendance'], ['attended', 'unattended'], 'the attendance')
+  if (!('ok' in attended)) return attended
+  return succeed({ name: named.ok, version: versioned.ok, attendance: attended.ok })
 }
 
 function cause(value: Plain, extra: readonly string[]): Read<LoopFailureCause> {
@@ -251,11 +248,15 @@ function target(value: unknown, of: TargetOf): Read<LoopEffectTarget | LoopFinis
   if (!('ok' in kind)) return kind
   if (kind.ok === 'act') return actTarget(value)
   if (kind.ok !== 'finish') return issueTarget(value)
-  const read = fields(value, ['kind', 'outcome'], 'the target')
+  const read = fields(value, ['kind', 'outcome', 'vetoable'], 'the target')
   if (!('ok' in read)) return read
   const ends = outcome(read.ok['outcome'], ['complete', 'fail'])
   if (!('ok' in ends)) return ends
-  return succeed({ kind: 'finish', outcome: ends.ok as LoopFinishTarget['outcome'] })
+  const asked = { kind: 'finish', outcome: ends.ok as LoopFinishTarget['outcome'] } as const
+  if (!('vetoable' in read.ok)) return succeed(asked)
+  return read.ok['vetoable'] === true
+    ? succeed({ ...asked, vetoable: true })
+    : fail('vetoable is written and is not true')
 }
 
 function answer(value: unknown): Read<LoopAnswer> {

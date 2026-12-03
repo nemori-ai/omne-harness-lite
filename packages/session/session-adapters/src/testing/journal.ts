@@ -1,7 +1,7 @@
 import { pendingCalls } from './pending.ts'
 import { controlStageOf, controlTarget, type ToolControlRecord } from './journal-controls.ts'
 import { canonical, copySharingKept } from './canonical.ts'
-import { stepOf } from './execution-progress.ts'
+import { stepOf, type LoopProgress } from './execution-progress.ts'
 import type { JournalCell, TransactionAnswer } from './root.ts'
 import { landOnce } from './closed-items.ts'
 import { landEntry } from './closed-rows.ts'
@@ -32,10 +32,6 @@ import type {
   AgentLoopJournal,
   LoopJournalCommit,
   LoopJournalOpen,
-  InputBatch,
-  LoopRecordEntry,
-  LoopRecordView,
-  StepId,
   AgentEvent,
   AgentEventBody,
   AgentExecutionId,
@@ -302,13 +298,6 @@ export type ExecutionCommon = {
   serial: number
 }
 
-export type LoopProgress = {
-  entries: LoopRecordEntry[]
-  view: LoopRecordView
-  definition: Adoption
-  step: StepId
-  inputBatch: InputBatch | null
-}
 /** An execution recorded before loop records keeps none (`loop` is null): every loop read answers it invalid. */
 export type ExecutionProgress = { loop: LoopProgress | null }
 export type MemoryExecution = ExecutionCommon & ExecutionProgress

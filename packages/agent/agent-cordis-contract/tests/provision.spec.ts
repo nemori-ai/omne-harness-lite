@@ -53,6 +53,7 @@ function stubRuntime(instance: AgentInstanceId): AgentRuntime<string> {
     instance,
     invoke: async () => fail({ kind: 'unsupported' }),
     resume: async () => fail({ kind: 'unsupported' }),
+    close: async () => fail({ kind: 'unsupported' }),
   }
 }
 

@@ -5,6 +5,7 @@ import { canonicalText } from '../src/codec.ts'
 import { sessionStorageMaterials } from '../src/materials.ts'
 import {
   blobDigest,
+  decodeExecutionRecordOpen,
   decodeExecutionRequestChoices,
   decodeExecutionSessionAdoption,
   decodeExecutionRecordReply,
@@ -413,5 +414,86 @@ describe('the migration execution-record/009-adoption', () => {
     expect(adoptionMigration.verify(port as never)).toEqual({ kind: 'verified' })
     port.execute('DROP TABLE er_request_choice')
     expect(adoptionMigration.verify(port as never).kind).toBe('failed')
+  })
+})
+
+describe('a session is pending for an execution record that is not settled', () => {
+  const pending = async (a: App, reason: string | null) =>
+    (await read(a, 'session.pending', {
+      tenant: textOf(TENANT_A),
+      reason,
+      after: null,
+      limit: 10,
+    })) as {
+      sessions?: unknown
+    }
+  const pendingFor = async (a: App) =>
+    ((await pending(a, 'execution')).sessions as unknown[]).filter(found => found === SESSION)
+      .length
+  const scope = { tenant: textOf(TENANT_A), session: SESSION, after: null }
+  const listed = async (a: App, more: Readonly<Record<string, JsonValue>> = {}) => {
+    const page = decodeExecutionRecordOpen(
+      await read(a, 'execution-record.open-executions', { ...scope, ...more }),
+    )
+    return page?.kind === 'open' ? page.executions.map(head => head.execution) : page
+  }
+  const ended = (at: Parameters<typeof write>[0]) => {
+    const value = write(at)
+    const ending = {
+      sequence: String(at.revision),
+      source: evidence(`agent/${at.execution}/ended`),
+    }
+    return { ...value, boundaries: value.boundaries.map(head => ({ ...head, ended: ending })) }
+  }
+
+  it('the reason is there from the first publication of an execution until the last unsettled one settles, written by those same commits', async () => {
+    const a = await session()
+    expect(await pendingFor(a)).toBe(0)
+    await published(a, write({ n: 1, execution: 'exe_a', revision: 1 }))
+    expect(await pendingFor(a)).toBe(1)
+    await published(a, write({ n: 2, execution: 'exe_b', revision: 1 }))
+    expect(await pendingFor(a)).toBe(1)
+    await published(a, write({ n: 3, execution: 'exe_b', revision: 2, settledBy: 'gen_1' }))
+    expect(await pendingFor(a)).toBe(1)
+    await published(a, ended({ n: 4, execution: 'exe_a', revision: 2 }))
+    expect(await pendingFor(a)).toBe(1)
+    expect((await pending(a, null)).sessions).toContain(SESSION)
+    expect((await pending(a, 'run')).sessions).not.toContain(SESSION)
+    await published(a, write({ n: 5, execution: 'exe_a', revision: 3, settledBy: 'gen_1' }))
+    expect(await pendingFor(a)).toBe(0)
+    expect((await pending(a, null)).sessions).not.toContain(SESSION)
+  })
+
+  it('pages the sessions pending for execution by session, and refuses to read up to anything but an end or a settle', async () => {
+    const a = await session()
+    const other = await a.create(TENANT_A, 'session-2')
+    if (!('ok' in other)) throw new Error('create failed')
+    await published(a, write({ n: 1, execution: 'exe_a', revision: 1 }))
+    await published(
+      a,
+      write(
+        { n: 2, execution: 'exe_b', revision: 1 },
+        { session: sessionId('session-2'), published: '0' },
+      ),
+    )
+    const page = (after: string | null) =>
+      read(a, 'session.pending', { tenant: textOf(TENANT_A), reason: 'execution', after, limit: 1 })
+    expect(await page(null)).toEqual({ sessions: [SESSION], more: true })
+    expect(await page(SESSION)).toEqual({ sessions: ['session-2'], more: false })
+    expect(await page('session-2')).toEqual({ sessions: [], more: false })
+    await expect(
+      read(a, 'execution-record.open-executions', { ...scope, until: 'started' }),
+    ).rejects.toThrow()
+  })
+
+  it('reads the executions that are not settled, an ended one among them; the open ones are those not ended', async () => {
+    const a = await session()
+    await published(a, write({ n: 1, execution: 'exe_a', revision: 1 }))
+    await published(a, write({ n: 2, execution: 'exe_b', revision: 1 }))
+    await published(a, ended({ n: 3, execution: 'exe_b', revision: 2 }))
+    await published(a, write({ n: 4, execution: 'exe_c', revision: 1 }))
+    await published(a, write({ n: 5, execution: 'exe_c', revision: 2, settledBy: 'gen_1' }))
+    expect(await listed(a)).toEqual(['exe_a'])
+    expect(await listed(a, { until: 'settled' })).toEqual(['exe_a', 'exe_b'])
   })
 })

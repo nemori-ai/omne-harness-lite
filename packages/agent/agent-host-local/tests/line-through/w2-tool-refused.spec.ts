@@ -1,7 +1,7 @@
 // @module-tag slow
 import { afterEach, expect, it } from 'vitest'
 import { testAdoption, testEvidence, testToolDefinition } from '@omne-harness/agent/testing'
-import type { LoopScript } from '@omne-harness/agent-contract/testing'
+import { straightLoop } from '@omne-harness/agent-contract/testing'
 import { succeed } from '@omne-harness/operation-result'
 import { appendedTo, entriesOf, openLoop, silent } from './loop-world.ts'
 import { openW2World, preparedRequest, replyText, toolCallBlock, type W2World } from './w2-world.ts'
@@ -11,23 +11,16 @@ afterEach(async () => {
   for (const world of worlds.splice(0)) await world.close()
 })
 
-const reader: LoopScript = async call => {
-  await call('take')
-  await call('tool', { name: 'read_file', arguments: { path: 'README.md' } })
-  return call('finish', 'read')
-}
+const reader = straightLoop(['take', ['tool', 'read_file', { path: 'README.md' }]], {
+  finish: 'read',
+})
 
 // What goes to Tool carries the run's scope budget; only an action of a model's batch carries the batch decision.
 it("hands a batch action over with the batch's decision and the scope budget, the program's own call with the budget alone", async () => {
-  const actor: LoopScript = async call => {
-    await call('take')
-    const reply = (await call('model')) as Readonly<{
-      actions: readonly Readonly<{ id: string }>[]
-    }>
-    await call('act', { ids: reply.actions.map(action => action.id) })
-    await call('tool', { name: 'read_file', arguments: { path: 'README.md' } })
-    return call('finish', 'read')
-  }
+  const actor = straightLoop(
+    ['take', 'model', 'act', ['tool', 'read_file', { path: 'README.md' }]],
+    { finish: 'read' },
+  )
   let asked = 0
   const w = await openLoop(worlds, actor, {
     model: () =>
@@ -49,14 +42,7 @@ it("hands a batch action over with the batch's decision and the scope budget, th
   ])
 })
 
-const actOnce: LoopScript = async call => {
-  await call('take')
-  const reply = (await call('model')) as Readonly<{
-    actions: readonly Readonly<{ id: string }>[]
-  }>
-  await call('act', { ids: reply.actions.map(action => action.id) })
-  return call('finish', 'read')
-}
+const actOnce = straightLoop(['take', 'model', 'act'], { finish: 'read' })
 const suggesting = () =>
   ({ parts: [toolCallBlock('call-read')], reason: 'tool-suggestions' }) as const
 
@@ -75,13 +61,13 @@ it.each([
   ['the program call', 'arguments', reader, elsewhere],
 ])(
   'fails the execution when the trusted source prepares %s with other %s than allowed',
-  async (_, field, script, drift) => {
-    const w = await openLoop(worlds, script, {
+  async (_, field, loop, drift) => {
+    const w = await openLoop(worlds, loop, {
       model: suggesting,
       tool: () => ({ content: [replyText('read', 'read')] }),
       toolRequests: { prepare: async input => ({ ok: preparedRequest(drift(input)) }) },
     })
-    await w.createSession(`drift-${script === reader ? 'program' : 'batch'}-${field}`)
+    await w.createSession(`drift-${loop === reader ? 'program' : 'batch'}-${field}`)
     await w.accept('in-1', 'read it')
     await w.until(async () => (await w.lastOutcome()) === 'failed', 15_000)
     const [ended] = w.endedRuns()
@@ -121,15 +107,7 @@ it('hands Tool the request kept when the action was allowed, though the tool is 
 
 it('puts the answer a trusted source gave for a call into history as its result, not as a permission left undecided', async () => {
   const USAGE = 'usage: read_file --path <file>'
-  const actor: LoopScript = async call => {
-    await call('take')
-    const reply = (await call('model')) as Readonly<{
-      actions: readonly Readonly<{ id: string }>[]
-    }>
-    await call('act', { ids: reply.actions.map(action => action.id) })
-    await call('model')
-    return call('finish', 'read')
-  }
+  const actor = straightLoop(['take', 'model', 'act', 'model'], { finish: 'read' })
   let asked = 0
   const w = await openLoop(worlds, actor, {
     model: () =>

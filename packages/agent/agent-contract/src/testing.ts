@@ -28,4 +28,12 @@ export {
 } from './testing-journal-reads.ts'
 
 export { sampleCompactionInput, sampleCompactionAdoption } from './testing-compaction.ts'
-export { scriptedLoops, unchosenLoops, type LoopScript } from './testing-loops.ts'
+export { graphLoops, unchosenLoops } from './testing-loops.ts'
+export {
+  HEARD_POINT,
+  hearThen,
+  reactLoop,
+  straightLoop,
+  type LoopEnd,
+  type LoopStep,
+} from './testing-graphs.ts'

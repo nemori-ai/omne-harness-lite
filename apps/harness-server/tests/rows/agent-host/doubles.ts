@@ -5,7 +5,7 @@ import {
   type Access,
   type AgentLoopJournal,
 } from '@omne-harness/agent-contract'
-import { scriptedLoops, unchosenLoops } from '@omne-harness/agent-contract/testing'
+import { graphLoops, unchosenLoops } from '@omne-harness/agent-contract/testing'
 import {
   ActionAdmissionService,
   AgentAccessCheckService,
@@ -22,7 +22,6 @@ import {
   ExtensionImplementationsService,
   LoopDefinitionsService,
   LoopJournalService,
-  LoopProgramsService,
   RunCancelsService,
   LoopSelectionService,
   MessageHandoffService,
@@ -96,7 +95,6 @@ export const INJECTS = [
   'agentLoopJournal',
   'agentLoopSelection',
   'agentLoopDefinitions',
-  'agentLoopPrograms',
   'agentRunCancels',
   'agentHostPrincipal',
 ] as const
@@ -123,7 +121,6 @@ const definitions: Readonly<Record<ServiceInject, unknown>> = {
   agentLoopJournal: LoopJournalService,
   agentLoopSelection: LoopSelectionService,
   agentLoopDefinitions: LoopDefinitionsService,
-  agentLoopPrograms: LoopProgramsService,
   agentRunCancels: RunCancelsService,
 }
 
@@ -204,7 +201,7 @@ export function hostDoubles(omit: Inject | null): HostDoubles {
     evidence: { ...scope, record: `access/${input.operation}` },
   }))
   const loads: unknown[] = []
-  const loops = scriptedLoops<string>({})
+  const loops = graphLoops<string>({})
   const opening = openingOnly()
   const ports: Readonly<Record<ServiceInject, object>> = {
     agentJournal: controls.journal.port,
@@ -231,7 +228,6 @@ export function hostDoubles(omit: Inject | null): HostDoubles {
     },
     agentLoopSelection: loops.selection,
     agentLoopDefinitions: loops.definitions,
-    agentLoopPrograms: loops.programs,
     agentRunCancels: unchosenLoops<string>().runs,
   }
   const keys = (Object.keys(definitions) as ServiceInject[]).filter(key => key !== omit)

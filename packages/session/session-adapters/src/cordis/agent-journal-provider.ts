@@ -53,6 +53,7 @@ import {
   decodeExecutionRecordEvents,
   decodeSessionExecution,
 } from '@omne-harness/session-storage-sql/participants'
+import type { DomainRef } from '@omne-harness/sql-contract'
 import { storageKey, tenantDomainLookupKey } from '@omne-harness/sql-contract/cordis'
 import {
   createSessionLogJournal,
@@ -63,7 +64,7 @@ import {
 import { adoptedRequestsOf } from './adopted-requests.ts'
 import { EXEC_FAMILY } from '../journal/items.ts'
 import { readOpenItems } from './item-read.ts'
-import { readerOf } from './journal-read.ts'
+import { readerOf, readOpenExecutions } from './journal-read.ts'
 import { resolveDomain } from './journal-state.ts'
 import { announcePublished } from './published-queue.ts'
 import { createSqlCompactionInputs } from './compaction-inputs-sql.ts'
@@ -576,15 +577,18 @@ class SessionLogToolReceptionTargets extends ToolReceptionTargetsService<unknown
 
 type TenantOpening = (
   at: Readonly<{ tenant: TenantId; tenantText: string }>,
-) => Promise<Outcome<unknown, Failure>>
+) => Promise<Outcome<DomainRef, Failure>>
 
 const unopened = (diagnostic: string): SessionExecutionLogOpened => ({
   kind: 'unavailable',
   diagnostic,
 })
 
+const unread = (diagnostic: string) => ({ kind: 'unavailable', diagnostic }) as const
+
 class SessionLogExecutionLog extends SessionExecutionLogService {
   readonly openTenant: SessionExecutionLog['openTenant']
+  readonly unsettled: SessionExecutionLog['unsettled']
 
   constructor(ctx: Context, open: TenantOpening) {
     super(ctx)
@@ -600,6 +604,19 @@ class SessionLogExecutionLog extends SessionExecutionLogService {
       if ('ok' in opened) return { kind: 'opened' }
       const { failure } = opened
       return unopened(failure.kind === 'unavailable' ? failure.diagnostic : failure.kind)
+    }
+    this.unsettled = async (tenant, session) => {
+      const text = tenantCodec.encode(tenant)
+      if (!active) return unread('the agentJournal plugin has stopped')
+      if (!text.ok) return unread('the tenant does not encode')
+      const domain = await open({ tenant, tenantText: text.value })
+      if ('failure' in domain) {
+        const { failure } = domain
+        return unread(failure.kind === 'unavailable' ? failure.diagnostic : failure.kind)
+      }
+      const scope = { tenant: text.value, session }
+      const read = await readOpenExecutions(readerOf(ctx.storage, domain.ok), scope, 'settled')
+      return read.kind === 'unavailable' ? read : { kind: 'read', executions: read.executions }
     }
   }
 }

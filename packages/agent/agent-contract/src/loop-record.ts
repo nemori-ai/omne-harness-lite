@@ -14,6 +14,7 @@ import type { LoopRecordBreak, LoopRecordRule } from './loop-record-rules.ts'
 import type { Preparation } from './request.ts'
 import type { CompactionTaskIdentity } from './compaction.ts'
 import type { LoopFailure, LoopFailureCause, LoopOutcome } from './loop-outcome.ts'
+import type { LoopAttendance } from './loop-unattended.ts'
 import type { ConsumerRef } from './identity.ts'
 
 export type CallNo = number
@@ -29,8 +30,7 @@ export type LoopData =
 export type LoopAdoptionPin = Readonly<{
   name: string
   version: string
-  startedAt: number
-  seed: number
+  attendance: LoopAttendance
 }>
 
 export type LoopIssueTarget =
@@ -45,6 +45,7 @@ export type LoopEffectTarget = LoopIssueTarget | LoopActTarget
 export type LoopFinishTarget = Readonly<{
   kind: 'finish'
   outcome: Readonly<{ kind: 'complete' }> | Readonly<{ kind: 'fail'; failure: LoopFailure }>
+  vetoable?: true
 }>
 
 export type LoopAnswer =

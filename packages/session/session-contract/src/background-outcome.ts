@@ -14,7 +14,7 @@ import type {
   RoutedInput,
   WorkSnapshot,
 } from './values.ts'
-import { settledControls } from './call-control.ts'
+import { backgroundedControls, settledControls } from './call-control.ts'
 import { equalValue } from './session-validation.ts'
 import { namedText, stopReminderInput, stoppedText } from './stop-reminder.ts'
 import { controlSource, originOf } from './decision-support.ts'
@@ -106,6 +106,7 @@ function decideBackgrounded(
   const { producer, label, how: source } = fact
   const bound = snapshot.consumptions.find(item => item.id === consumption)?.binding.producer
   const record = { consumption, producer: bound ?? producer, ordinal, label, source }
+  const reconciled = backgroundedControls(snapshot.controls, bound ?? producer)
   return {
     kind: 'entries',
     entries: [
@@ -113,10 +114,15 @@ function decideBackgrounded(
         { kind: 'call.backgrounded', consumption, producer, ordinal, label, source },
         origin,
       ),
+      ...reconciled.map(progress =>
+        encodeEntry({ kind: 'control.progress', progress, fact: null }, origin),
+      ),
     ],
     admitted: [],
     placeholders: [...placeholders, consumption],
-    controls: snapshot.controls,
+    controls: snapshot.controls.map(
+      control => reconciled.find(item => item.operation === control.operation) ?? control,
+    ),
     ordinal,
     calls: [...(snapshot.backgroundCalls ?? []), record as BackgroundCallRecord],
   }

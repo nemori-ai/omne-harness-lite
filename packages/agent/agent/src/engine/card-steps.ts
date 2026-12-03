@@ -159,6 +159,8 @@ export class CardSteps<P, B extends ContentBlock> {
     })
     const asked = askOf(result)
     if (asked === null) return { result }
+    if (view.adoption.attendance === 'unattended')
+      return { result: await conclude({ rounds: answered, given: NOBODY_VETO }) }
     if (!this.repeats(read, view, place, asked.card))
       return { step: await this.open(read, view, place, asked.passage, asked.card, asked.ask) }
     return { result: await conclude({ rounds: answered, given: { kind: 'replayInconsistent' } }) }
@@ -314,4 +316,8 @@ export const asking = (
 const CLOSED_VETO: ExtensionInvocationResult = {
   kind: 'output',
   value: { kind: 'veto', reason: 'card-closed' },
+}
+const NOBODY_VETO: ExtensionInvocationResult = {
+  kind: 'output',
+  value: { kind: 'veto', reason: 'nobody-to-ask' },
 }

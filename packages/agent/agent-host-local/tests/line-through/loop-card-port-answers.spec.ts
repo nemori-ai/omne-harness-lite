@@ -7,10 +7,9 @@ import {
   type DecisionCardDraft,
   type DurableEvidence,
   type Failure,
-  type LoopData,
   type LoopRecordEntry,
 } from '@omne-harness/agent-contract'
-import type { LoopScript } from '@omne-harness/agent-contract/testing'
+import { reactLoop } from '@omne-harness/agent-contract/testing'
 import { testEvidence } from '@omne-harness/agent/testing'
 import type { AgentExecutionId } from '@omne-harness/agent-contract'
 import { fail, succeed } from '@omne-harness/operation-result'
@@ -26,6 +25,7 @@ import {
   seatPerson,
   waitingOn,
   type Person,
+  heardBy,
 } from './loop-world.ts'
 import { ok } from './world.ts'
 import { replyText, toolCallBlock, type ModelScript, type W2World } from './w2-world.ts'
@@ -38,18 +38,7 @@ afterEach(async () => {
 const QUESTION = 'what does the readme say'
 const reads = () => ({ content: [replyText('readme', 'the readme says hello')] })
 
-type Reply = Readonly<{ actions: readonly Readonly<{ id: string }>[] }>
-const heard: LoopData[] = []
-const worker: LoopScript = async call => {
-  heard.splice(0)
-  await call('take')
-  let reply = (await call('model')) as Reply
-  while (reply.actions.length > 0) {
-    heard.push(await call('act', { ids: reply.actions.map(action => action.id) }))
-    reply = (await call('model')) as Reply
-  }
-  return call('finish')
-}
+const worker = reactLoop({ hear: 'act' })
 
 const calling =
   (...ids: string[]): ModelScript =>
@@ -301,7 +290,7 @@ describe('cards the port refuses for certain (Agent SPEC 243, 244)', () => {
       expect(kinds(landed, 'judged')).toMatchObject([
         { verdict: { kind: 'denied', category: 'card-closed' } },
       ])
-      expect(heard).toMatchObject([{ outcomes: [{ id: 'call-read', kind: 'denied' }] }])
+      expect(heardBy(w)).toMatchObject([{ outcomes: [{ id: 'call-read', kind: 'denied' }] }])
       expect((await toolTexts(w))['call-read']).toEqual(['tool_result', CLOSED])
       expect(await waitingOn(w)).toEqual([])
     },

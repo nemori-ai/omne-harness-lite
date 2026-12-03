@@ -491,6 +491,7 @@ async function originalInvokeOf(w: W2World): Promise<OriginalInvoke> {
       operation: ok(decodeAgentOperationId(operation)),
       initial,
       grant: source,
+      attendance: 'attended',
     },
   }
 }

@@ -209,3 +209,14 @@ export const ADOPTION_MIGRATION = Object.freeze({
   owner: 'execution-record',
   id: '009-adoption',
 })
+
+// The executions whose record is not settled, by session: what the pending read of a tenant walks.
+export const UNSETTLED_INDEX = 'er_execution_unsettled_idx'
+export const UNSETTLED_SCHEMA: readonly string[] = [
+  `CREATE INDEX ${UNSETTLED_INDEX} ON er_execution (tenant, session) WHERE settled IS NULL`,
+]
+
+export const UNSETTLED_MIGRATION = Object.freeze({
+  owner: 'execution-record',
+  id: '010-unsettled',
+})

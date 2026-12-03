@@ -1,27 +1,29 @@
 // @module-tag slow
+import { loopsOf } from './test-loops.ts'
 import { afterEach, describe, expect, it } from 'vitest'
 import type {
   DecisionCardDraft,
   ExtensionInvocationMode,
-  LoopData,
   LoopExtensionDeclaration,
   LoopPointDeclaration,
   LoopPointPosition,
   LoopRecordEntry,
 } from '@omne-harness/agent-contract'
-import { scriptedLoops, type LoopScript } from '@omne-harness/agent-contract/testing'
+import { reactLoop, straightLoop } from '@omne-harness/agent-contract/testing'
 import { succeed } from '@omne-harness/operation-result'
 import {
+  PENDING,
   answered,
   appendedTo,
   askingAdmission,
   cancelRun,
   entriesOf,
+  heardBy,
+  listen,
   openLoop,
-  PENDING,
   seatPerson,
-  waitingOn,
   type Person,
+  waitingOn,
 } from './loop-world.ts'
 import {
   openW2World,
@@ -40,18 +42,7 @@ afterEach(async () => {
 const README = 'the readme says hello'
 const reads = () => ({ content: [replyText('readme', README)] })
 
-type Reply = Readonly<{ actions: readonly Readonly<{ id: string }>[] }>
-const heard: LoopData[] = []
-const worker: LoopScript = async call => {
-  heard.splice(0)
-  await call('take')
-  let reply = (await call('model')) as Reply
-  while (reply.actions.length > 0) {
-    heard.push(await call('act', { ids: reply.actions.map(action => action.id) }))
-    reply = (await call('model')) as Reply
-  }
-  return call('finish')
-}
+const worker = reactLoop({ hear: 'act' })
 
 function readingModel(): ModelScript {
   let asked = 0
@@ -114,7 +105,9 @@ describe('admission that needs a person, on a batch', () => {
       decision: { answer: { kind: 'chosen', option: 'narrow' } },
     })
     expect(w.tools.invoke.calls).toHaveLength(1)
-    expect(heard).toMatchObject([{ outcomes: [{ id: 'call-read', kind: 'result', ok: true }] }])
+    expect(heardBy(w)).toMatchObject([
+      { outcomes: [{ id: 'call-read', kind: 'result', ok: true }] },
+    ])
     expect(await waitingOn(w)).toEqual([])
     expect(cardKinds(landed)).toEqual(['card-opened', 'card-presented', 'card-answered'])
   })
@@ -132,7 +125,7 @@ describe('admission that needs a person, on a batch', () => {
     expect(await w.lastOutcome()).toBe('completed')
     expect(w.tools.invoke.calls).toHaveLength(0)
     expect(w.admission.calls).toHaveLength(1)
-    expect(heard).toMatchObject([
+    expect(heardBy(w)).toMatchObject([
       {
         outcomes: [
           {
@@ -166,7 +159,7 @@ describe('admission that needs a person, on a batch', () => {
     expect(w.cards.present.calls).toHaveLength(1)
     expect(w.admission.calls).toHaveLength(2)
     expect(w.tools.invoke.calls).toHaveLength(0)
-    expect(heard).toMatchObject([
+    expect(heardBy(w)).toMatchObject([
       {
         outcomes: [
           {
@@ -212,13 +205,9 @@ describe('a cancel while a card waits on a person', () => {
 
 describe("admission that needs a person, on the program's own tool call", () => {
   it('asks once and, answered, lets the call out', async () => {
-    const said: LoopData[] = []
-    const reader: LoopScript = async call => {
-      said.splice(0)
-      await call('take')
-      said.push(await call('tool', { name: 'read_file', arguments: { path: 'README.md' } }))
-      return call('finish', 'read')
-    }
+    const reader = straightLoop(['take', ['tool', 'read_file', { path: 'README.md' }], 'hear'], {
+      finish: 'read',
+    })
     const w = await openLoop(worlds, reader, { model: readingModel(), tool: reads })
     const person = seated()
     seatPerson(w, person)
@@ -237,7 +226,7 @@ describe("admission that needs a person, on the program's own tool call", () => 
     expect(w.cards.present.calls).toHaveLength(1)
     expect(w.admission.calls).toHaveLength(2)
     expect(w.tools.invoke.calls).toHaveLength(1)
-    expect(said).toMatchObject([{ ok: true, text: README }])
+    expect(heardBy(w)).toMatchObject([{ ok: true, text: README }])
   })
 })
 
@@ -308,7 +297,7 @@ describe('a member that asks a person', () => {
         rounds: [{ cards: [{ response: { answer: { option: 'block' } } }] }],
       },
     })
-    expect(heard).toMatchObject([
+    expect(heardBy(w)).toMatchObject([
       { outcomes: [{ id: 'call-read', kind: 'denied', text: 'the person said no' }] },
     ])
   })
@@ -324,12 +313,28 @@ describe('a member that asks a person', () => {
     expect(await w.lastOutcome()).toBe('completed')
     expect(modes.map(mode => mode.kind)).toEqual(['fresh'])
     expect(w.tools.invoke.calls).toHaveLength(0)
-    expect(heard).toMatchObject([
+    expect(heardBy(w)).toMatchObject([
       { outcomes: [{ id: 'call-read', kind: 'denied', text: 'card-closed' }] },
     ])
   })
 
-  it('at a point the loop declares: the answer goes back to the member and the script hears its conclusion', async () => {
+  it("at Agent's point with nobody attending: no card is presented, and the ask is the member's veto saying nobody is there to ask (AG-52)", async () => {
+    const person = seated(answered('go'))
+    const w = await openWorker(person, { enabledExtensions: guardAtBeforeAction })
+    const modes: ExtensionInvocationMode[] = []
+    asksThenHears(w, 'before_action', modes)
+    await w.createSession('loop-card-member-unattended', { attendance: 'unattended' })
+    await w.runRound(1, 'what does the readme say', 30_000)
+    expect(await w.lastOutcome()).toBe('completed')
+    expect(w.cards.present.calls).toHaveLength(0)
+    expect(modes.map(mode => mode.kind)).toEqual(['fresh'])
+    expect(w.tools.invoke.calls).toHaveLength(0)
+    expect(heardBy(w)).toMatchObject([
+      { outcomes: [{ id: 'call-read', kind: 'denied', text: 'nobody-to-ask' }] },
+    ])
+  })
+
+  it('at a point the loop declares: the answer goes back to the member and the loop hears its conclusion', async () => {
     const REVIEW: LoopPointDeclaration = {
       name: 'review',
       side: 'before',
@@ -343,14 +348,10 @@ describe('a member that asks a person', () => {
       power: 'veto',
       implementation: { kind: 'builtin', builtinName: 'critic' },
     }
-    const said: LoopData[] = []
-    const careful: LoopScript = async call => {
-      said.splice(0)
-      await call('take')
-      said.push(await call('extend', { point: 'review', object: { text: 'the draft' } }))
-      return call('finish', 'reviewed')
-    }
-    const loops = scriptedLoops<unknown>({ careful }, { careful: [REVIEW] })
+    const careful = straightLoop(['take', ['extend', 'review', { text: 'the draft' }], 'hear'], {
+      finish: 'reviewed',
+    })
+    const loops = loopsOf({ careful }, { careful: [REVIEW] })
     const w = await openW2World({
       model: readingModel(),
       tool: reads,
@@ -369,6 +370,7 @@ describe('a member that asks a person', () => {
       },
     })
     worlds.push(w)
+    listen(w)
     loops.choose('careful')
     seatPerson(w, seated(answered('go')))
     const modes: ExtensionInvocationMode[] = []
@@ -378,6 +380,6 @@ describe('a member that asks a person', () => {
     expect(await w.lastOutcome()).toBe('completed')
     expect(w.cards.present.calls).toHaveLength(1)
     expect(modes.map(mode => mode.kind)).toEqual(['fresh', 'replay'])
-    expect(said).toEqual([{ object: { text: 'the draft' } }])
+    expect(heardBy(w)).toEqual([{ object: { text: 'the draft' } }])
   })
 })

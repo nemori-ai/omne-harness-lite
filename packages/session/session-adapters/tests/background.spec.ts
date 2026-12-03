@@ -97,6 +97,72 @@ it('reconciles a call the record handed to the background through a later snapsh
     ],
   ).toBeUndefined()
 })
+it('reads a control event with the settlements of its own revision: a hand-over committed after it does not reconcile it, the snapshot does', async () => {
+  const s = await scene('background-after-event')
+  const { backend, view, access, execution } = s,
+    tool = await keptToolCall({ view, access, execution })
+  await issue(s, 'tool-wait', [tool.pending], {
+    events: [{ kind: 'waiting', waits: [{ kind: 'producer', pending: tool.pending }] }],
+  })
+  const interpret = (sequence: string) =>
+    backend.controls.interpret({
+      ...access,
+      execution,
+      sequence,
+      operation: operationId(`interpret-${sequence}`),
+    })
+  ok(await interpret('1'))
+  const control = operationId('background'),
+    producer = { kind: 'tool' as const, call: tool.pending.reference }
+  ok(
+    await backend.transactions.commit({
+      access,
+      command: {
+        kind: 'control',
+        input: {
+          tenant: access.tenant,
+          session: access.session,
+          operation: control,
+          intent: { kind: 'background-tool', producer },
+        },
+      },
+      guards: [],
+    }),
+  )
+  const target = operation(deriveDriveOperation({ kind: 'control', execution, control }))
+  ok(
+    await view.journal.control({
+      ...access,
+      execution,
+      operation: target,
+      command: { kind: 'background-tool', call: tool.call, reason: evidence('request-background') },
+    }),
+  )
+  for (const stage of ['intent-established', 'producer-confirmed'] as const)
+    ok(
+      await view.journal.recordControl({
+        ...access,
+        execution,
+        operation: operation(stage),
+        target,
+        stage,
+        state: 'reached',
+        source: evidence(stage),
+      }),
+    )
+  ok(await handOver(s, 'slot', tool.pending))
+  ok(await interpret('4'))
+  const read = async () => ok(await backend.transactions.readWork(access)).controls[0]
+  expect(await read()).toMatchObject({ state: 'propagating', pending: [producer] })
+  ok(
+    await backend.controls.reconcile({
+      ...access,
+      execution,
+      operation: operationId('snapshot-background'),
+    }),
+  )
+  expect(await read()).toMatchObject({ state: 'reconciled', pending: [] })
+})
 it('a background hand-over may predate K, but cannot replace its original propagated intent', async () => {
   const s = await scene('background-before-K'),
     tool = await keptToolCall(s),

@@ -30,6 +30,8 @@ export type Joining = Readonly<{
 
 export type Recovery = Readonly<{
   trigger(ref: SessionRef): void
+  /** Has the Agent close out the execution records Runs that already ended left open: no attempt is made, no Run is opened (SE-44). */
+  close(ref: SessionRef): void
   /** Keeps the checks away from the session while `work` hands its run over and joins the new attempt. */
   holding<T>(ref: SessionRef, work: () => Promise<T>): Promise<T>
   /** Joins a granted attempt to the handed-over execution; false when it did not join now. */
@@ -64,6 +66,16 @@ export async function outbound<T>(
 const transient = (failure: DriveFailure): boolean =>
   failure.kind === 'unavailable' || failure.kind === 'busy' || failure.kind === 'commit-unknown'
 
+async function closeRefusal<P>(
+  dependencies: SessionDependencies<P>,
+  ref: SessionRef,
+): Promise<DriveFailure | null> {
+  const port = currentDrive(dependencies)
+  if (port === null) return null
+  const closed = await outbound(() => port.close(ref))
+  return 'failure' in closed && !transient(closed.failure) ? closed.failure : null
+}
+
 export function createRecovery<P>(
   input: Readonly<{
     dependencies: SessionDependencies<P>
@@ -80,7 +92,7 @@ export function createRecovery<P>(
   const report = (
     ref: SessionRef,
     step: SessionDiagnostic['step'],
-    run: RunId,
+    run: RunId | null,
     failure: SessionFailure | DriveFailure,
   ): void => {
     if (lifecycle.closed) return
@@ -208,7 +220,11 @@ export function createRecovery<P>(
     await takeUp(ref, port, principal.ok, snapshot.ok, run, handover.ok)
   }
 
-  return { trigger: absorbing(lifecycle, scheduling, check), holding, join }
+  const close = absorbing(lifecycle, scheduling, async ref => {
+    const refused = await closeRefusal(dependencies, ref)
+    if (refused !== null) report(ref, 'close', null, refused)
+  })
+  return { trigger: absorbing(lifecycle, scheduling, check), close, holding, join }
 }
 
 function absorbing<P>(

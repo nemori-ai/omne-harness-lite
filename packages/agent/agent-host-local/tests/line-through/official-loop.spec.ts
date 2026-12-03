@@ -1,11 +1,7 @@
 // @module-tag slow
 import { afterEach, describe, expect, it } from 'vitest'
-import type {
-  LoopData,
-  LoopExtensionDeclaration,
-  LoopRecordEntry,
-} from '@omne-harness/agent-contract'
-import type { LoopScript } from '@omne-harness/agent-contract/testing'
+import type { LoopExtensionDeclaration, LoopRecordEntry } from '@omne-harness/agent-contract'
+import { straightLoop } from '@omne-harness/agent-contract/testing'
 import { succeed } from '@omne-harness/operation-result'
 import {
   createScriptedMessageHandoff,
@@ -14,7 +10,13 @@ import {
   testToolDefinition,
 } from '@omne-harness/agent/testing'
 import { scriptedCompaction } from './compaction-world.ts'
-import { appendedTo, openLoop, openOfficial as officialIn } from './loop-world.ts'
+import {
+  appendedTo,
+  heardBy,
+  loopJournal,
+  openLoop,
+  openOfficial as officialIn,
+} from './loop-world.ts'
 import { intakeAccess, ok } from './world.ts'
 import {
   replyText,
@@ -50,15 +52,9 @@ const assistantTexts = async (w: W2World) =>
 
 describe('take()', () => {
   it('answers the progression read as the step begins, and an empty batch at once', async () => {
-    const heard: LoopData[] = []
-    const stepper: LoopScript = async call => {
-      heard.splice(0)
-      heard.push(await call('take'))
-      const reply = (await call('model')) as Readonly<{ actions?: readonly { id: string }[] }>
-      await call('act', { ids: (reply.actions ?? []).map(action => action.id) })
-      heard.push(await call('take'))
-      return call('finish', 'done')
-    }
+    const stepper = straightLoop(['take', 'hear', 'model', 'act', 'take', 'hear'], {
+      finish: 'done',
+    })
     const w = await openLoop(worlds, stepper, {
       model: () => ({ parts: [toolCallBlock('call-read')], reason: 'tool-suggestions' }),
       tool: () => ({ content: [replyText('readme', 'the readme says hello')] }),
@@ -68,7 +64,7 @@ describe('take()', () => {
     await w.createSession('loop-take')
     await w.runRound(1, 'read it', 30_000)
     expect(await w.lastOutcome()).toBe('completed')
-    expect(heard).toEqual([
+    expect(heardBy(w)).toEqual([
       { inputs: [{ id: expect.any(String), text: 'read it' }], progression: 'continue' },
       { inputs: [], progression: 'continue' },
     ])
@@ -360,7 +356,7 @@ function memberAt(position: string, answer: (asked: number) => unknown) {
   const implementation = { owner: 'test', name: 'member', revision: '1', digest: 'test:member' }
   let asked = 0
   const basis = { owner: 'test', record: 'r', revision: '1', digest: 'test:r' }
-  const enabledExtensions: W2Options['enabledExtensions'] = {
+  const enabledExtensions: NonNullable<W2Options['enabledExtensions']> = {
     read: async input =>
       succeed({
         members: input.position === position ? [{ declaration, implementation }] : [],
@@ -426,6 +422,80 @@ describe('how the official loop ends', () => {
     ])
   })
 
+  it('still fails when the pass before the end vetoes that failure, and says the veto it did not take', async () => {
+    const compacting = memberAt('default.before_compaction', () => ({
+      kind: 'veto',
+      reason: 'no summaries here',
+    }))
+    const ending = memberAt('before_terminal', () => ({ kind: 'veto', reason: 'not yet' }))
+    const enabledExtensions = {
+      ...compacting.enabledExtensions,
+      read: ending.enabledExtensions.read,
+    }
+    let ended = 0
+    let asked = 0
+    const model: ModelScript = () =>
+      ++asked === 1
+        ? {
+            parts: [replyText('long', 'memo '.repeat(1_200)), toolCallBlock('call-read')],
+            reason: 'tool-suggestions',
+          }
+        : { parts: [replyText('done', 'done')], reason: 'stop' }
+    const w = await openOfficial({
+      model,
+      tool: () => ({ content: [replyText('readme', 'the readme says hello')] }),
+      compaction: scriptedCompaction(() => 'summary').service,
+      earlier: 'session',
+      measure: input => Math.ceil(JSON.stringify(input).length / 4),
+      enabledExtensions,
+    })
+    w.extensions.always(async input => {
+      const atEnd = JSON.stringify(input.passage).includes('before_terminal')
+      if (atEnd) ended += 1
+      const reason = atEnd ? 'not yet' : 'no summaries here'
+      return succeed({
+        implementation: { owner: 'test', name: 'member', revision: '1', digest: 'test:member' },
+        invoke: async () => ({ kind: 'output' as const, value: { kind: 'veto', reason } as never }),
+      })
+    })
+    const landed = appendedTo(w)
+    await w.createSession('official-failure-vetoed')
+    await w.runRound(1, 'read it', 60_000)
+    expect(await w.lastOutcome()).toBe('failed')
+    expect(ended).toBe(1)
+    expect(failures(landed)).toMatchObject([
+      {
+        kind: 'cannot-fit',
+        diagnostic: expect.stringMatching(
+          /no summaries here; a veto before the end was not taken: not yet$/u,
+        ),
+      },
+    ])
+    expect((await assistantTexts(w)).filter(text => text.includes('veto'))).toEqual([])
+  })
+
+  it('does not pass batch_ready for a batch every action of which was denied, and takes another step', async () => {
+    const member = memberAt('before_action', () => ({ kind: 'veto', reason: 'not here' }))
+    const model = counted(input =>
+      input.index === 0
+        ? { parts: [toolCallBlock('call-a'), toolCallBlock('call-b')], reason: 'tool-suggestions' }
+        : { parts: [replyText('done', 'neither read')], reason: 'stop' },
+    )
+    const w = await openOfficial({
+      model,
+      tool: () => ({ content: [replyText('readme', 'the readme says hello')] }),
+      enabledExtensions: member.enabledExtensions,
+    })
+    member.install(w)
+    const landed = appendedTo(w)
+    await w.createSession('official-batch-denied')
+    await w.runRound(1, 'read both', 30_000)
+    expect(await w.lastOutcome()).toBe('completed')
+    expect(model.asked()).toBe(2)
+    expect(w.tools.invoke.calls).toHaveLength(0)
+    expect(landed.flatMap(entry => (entry.kind === 'pass-opened' ? [entry.point] : []))).toEqual([])
+  })
+
   it('waits after a member vetoes the model call, and asks again once a new input comes', async () => {
     let released = false
     const member = memberAt('before_model_call', () =>
@@ -450,6 +520,37 @@ describe('how the official loop ends', () => {
     await w.until(() => w.endedRuns().length >= 1, 30_000)
     expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
     expect(model.asked()).toBe(1)
+  })
+
+  it('fails at once when a member vetoes the model call and nobody attends: there is no input to wait for (D1)', async () => {
+    const member = memberAt('before_model_call', () => ({ kind: 'veto', reason: 'not now' }))
+    const model = counted(() => ({ parts: [replyText('said', 'said it')], reason: 'stop' }))
+    const w = await openOfficial({
+      model,
+      tool: () => ({ content: [] }),
+      enabledExtensions: member.enabledExtensions,
+    })
+    member.install(w)
+    const landed = appendedTo(w)
+    const journal = loopJournal(w)
+    const open = journal.openLoop.bind(journal)
+    const pinned: unknown[] = []
+    Object.assign(journal, {
+      openLoop: (input: Parameters<typeof open>[0]) => {
+        pinned.push(input.adoption)
+        return open(input)
+      },
+    })
+    await w.createSession('official-unattended-vetoed', { attendance: 'unattended' })
+    await w.accept('in-1', 'say something')
+    await w.until(() => w.endedRuns().length >= 1, 30_000)
+    expect(w.endedRuns().map(run => run.outcome)).toEqual(['failed'])
+    expect(pinned).toMatchObject([{ name: 'default', attendance: 'unattended' }])
+    expect(JSON.stringify(failures(landed))).toContain(
+      'the model call was blocked and there is nobody to wait for',
+    )
+    expect(member.asked()).toBe(1)
+    expect(model.asked()).toBe(0)
   })
 
   it('fails as over its budget, saying which, when its calls reach the limit', async () => {

@@ -1,7 +1,7 @@
 // @module-tag slow
 import { afterEach, describe, expect, it } from 'vitest'
 import type { AgentDirectory, AgentObservation } from '@omne-harness/agent-contract'
-import type { LoopScript } from '@omne-harness/agent-contract/testing'
+import { straightLoop } from '@omne-harness/agent-contract/testing'
 import { agentInstancesKey } from '@omne-harness/agent-cordis-contract/cordis'
 import { ok } from './world.ts'
 import { replyText, type W2World } from './w2-world.ts'
@@ -12,11 +12,9 @@ afterEach(async () => {
   for (const world of worlds.splice(0)) await world.close()
 })
 
-const reader: LoopScript = async call => {
-  await call('take')
-  await call('tool', { name: 'read_file', arguments: { path: 'README.md' } })
-  return call('finish', 'read')
-}
+const reader = straightLoop(['take', ['tool', 'read_file', { path: 'README.md' }]], {
+  finish: 'read',
+})
 
 describe('the observation of an instance whose execution the loop engine drives', () => {
   it('shows the drive: occupied while it waits on a tool call, idle once the execution ended (Agent SPEC 183)', async () => {

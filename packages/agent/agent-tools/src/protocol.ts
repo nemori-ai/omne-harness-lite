@@ -36,7 +36,7 @@ export function tree(value: unknown): JsonValue {
   return read.value
 }
 
-/** The name `/loop default` and `use` take for the built-in loop; no loop definition is named so. */
+/** The name of the built-in loop: `/loop default` and `use` select it like any other; no loop definition is named so. */
 export const BUILT_IN = 'default'
 
 export const loopsCommandNames = ['help', 'list', 'show', 'current', 'use'] as const
@@ -46,7 +46,7 @@ export type LoopsArguments =
   | Readonly<{ kind: 'list' }>
   | Readonly<{ kind: 'show'; name: string }>
   | Readonly<{ kind: 'current' }>
-  | Readonly<{ kind: 'use'; name: string | null }>
+  | Readonly<{ kind: 'use'; name: string }>
 
 const name = z.string().min(1).max(128)
 const PARSERS = {
@@ -64,7 +64,7 @@ const BUILD: { readonly [N in LoopsCommandName]: (params: Params<N>) => LoopsArg
   list: () => ({ kind: 'list' }),
   show: params => ({ kind: 'show', name: params.name }),
   current: () => ({ kind: 'current' }),
-  use: params => ({ kind: 'use', name: params.name === BUILT_IN ? null : params.name }),
+  use: params => ({ kind: 'use', name: params.name }),
 }
 
 type Command = Readonly<{

@@ -484,7 +484,7 @@ describe("the observers of a loop execution's end", () => {
 })
 
 describe('what the writer refuses of a loop execution', () => {
-  it('opens once: a repeat is the original open whatever time, seed and instance it chose afresh, the instance its inputs were admitted under included; another loop under its operation conflicts', async () => {
+  it('opens once: a repeat is the original open whatever instance it chose afresh, the instance its inputs were admitted under included; another loop under its operation conflicts', async () => {
     const s = await loopScene('loop-open-again')
     const again = s.input
     expect(ok(await s.view.loopJournal.openLoop(again))).toEqual(s.opened)
@@ -499,7 +499,6 @@ describe('what the writer refuses of a loop execution', () => {
           origin: { ...original.outcome.origin, instance: elsewhere },
         },
       })) as unknown as typeof again.originals,
-      adoption: { ...LOOP_ADOPTION, startedAt: LOOP_ADOPTION.startedAt + 1, seed: 8 },
     }
     expect(ok(await s.view.loopJournal.openLoop(afresh))).toEqual(s.opened)
     expect(

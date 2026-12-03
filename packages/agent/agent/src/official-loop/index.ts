@@ -1,14 +1,15 @@
 import { createHash } from 'node:crypto'
-import type {
-  Access,
-  LoopDefinitions,
-  LoopPointDeclaration,
-  Reply,
-  ResolvedLoop,
+import {
+  OFFICIAL_LOOP_NAME,
+  type Access,
+  type LoopDefinitions,
+  type LoopPointDeclaration,
+  type Reply,
+  type ResolvedLoop,
 } from '@omne-harness/agent-contract'
-import { succeed } from '@omne-harness/operation-result'
+import { fail, succeed } from '@omne-harness/operation-result'
 import { canonical } from '../canonical.ts'
-import { OFFICIAL_SCRIPT } from './script.ts'
+import { OFFICIAL_GRAPH } from './graph.ts'
 
 const OBJECT = { type: 'object' } as const
 /** The scope of a batch, in the order of its ids: what each action came to, not what its tool said. */
@@ -55,30 +56,33 @@ const POINTS: readonly LoopPointDeclaration[] = [
 ]
 
 const definition = {
-  name: 'default',
+  name: OFFICIAL_LOOP_NAME,
   summary:
     'Takes the input, asks the model and acts what it proposes, step by step until the round ends.',
   description:
     'The loop a session runs when it chooses none: the order of the current loop, with points before and after a compaction and after a batch is ready.',
-  source: OFFICIAL_SCRIPT,
+  graph: OFFICIAL_GRAPH,
   points: POINTS,
 }
 
-/** The loop Agent ships under the name `default`; its version is the digest of its script and its points. */
+/** The loop Agent ships under the name `default`; its version is the digest of its graph and its points. */
 export const OFFICIAL_LOOP: ResolvedLoop = {
   name: definition.name,
   version: `sha256:${createHash('sha256')
-    .update(canonical({ source: definition.source, points: definition.points }))
+    .update(canonical({ graph: definition.graph, points: definition.points }))
     .digest('hex')}`,
   definition,
 }
 
-/** A loop by name: `default` is the official loop and the port is not asked; any other name is the port's. */
-export function resolveLoop<P>(
+/** A loop by name: `default` is the official loop and the port is not asked; any other name is the port's. With a pinned version, only that version answers. */
+export async function resolveLoop<P>(
   definitions: LoopDefinitions<P>,
-  input: Access<P> & Readonly<{ name: string }>,
+  input: Access<P> & Readonly<{ name: string; version?: string }>,
 ): Reply<ResolvedLoop> {
-  return input.name === OFFICIAL_LOOP.name
-    ? Promise.resolve(succeed(OFFICIAL_LOOP))
-    : definitions.resolve(input)
+  const { name, version } = input
+  const found =
+    name === OFFICIAL_LOOP.name ? succeed(OFFICIAL_LOOP) : await definitions.resolve(input)
+  if ('failure' in found || version === undefined || found.ok.version === version) return found
+  const diagnostic = `the adopted loop ${name} version ${version} cannot be fetched (held now: ${found.ok.version})`
+  return fail({ kind: 'unavailable', owner: 'loop-definitions', diagnostic })
 }

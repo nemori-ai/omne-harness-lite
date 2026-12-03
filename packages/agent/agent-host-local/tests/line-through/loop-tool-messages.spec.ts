@@ -1,8 +1,9 @@
 // @module-tag slow
+import { loopsOf } from './test-loops.ts'
 import { afterEach, describe, expect, it } from 'vitest'
 import { testEvidence } from '@omne-harness/agent/testing'
 import type { AdmissionDecision, LoopRecordEntry } from '@omne-harness/agent-contract'
-import { scriptedLoops, type LoopScript } from '@omne-harness/agent-contract/testing'
+import { reactLoop } from '@omne-harness/agent-contract/testing'
 import type { Message } from '@omne-harness/message'
 import { succeed } from '@omne-harness/operation-result'
 import {
@@ -34,16 +35,7 @@ afterEach(async () => {
   for (const world of worlds.splice(0)) await world.close()
 })
 
-type Reply = Readonly<{ actions: readonly Readonly<{ id: string }>[] }>
-const worker: LoopScript = async call => {
-  await call('take')
-  let reply = (await call('model')) as Reply
-  while (reply.actions.length > 0) {
-    await call('act', { ids: reply.actions.map(action => action.id) })
-    reply = (await call('model')) as Reply
-  }
-  return call('finish')
-}
+const worker = reactLoop()
 
 function calling(...ids: string[]): ModelScript {
   let asked = 0
@@ -164,11 +156,11 @@ describe('the trusted Tool request source cannot decide (Agent SPEC 256)', () =>
   })
 
   it('refuses the whole batch when the host has no trusted Tool request source', async () => {
-    const loops = scriptedLoops<unknown>({ script: worker })
+    const loops = loopsOf({ tested: worker })
     const options: W2Options = { model: calling('call-a', 'call-b'), loops, toolSource: false }
     const w = await openW2World(options)
     worlds.push(w)
-    loops.choose('script')
+    loops.choose('tested')
     w.admission.always(allowing)
     const refused = await refusedBatch(w, 'loop-no-source')
     expect(w.tools.invoke.calls).toHaveLength(0)

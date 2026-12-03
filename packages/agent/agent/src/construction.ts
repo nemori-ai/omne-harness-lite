@@ -54,6 +54,8 @@ export type AgentConfiguration = Readonly<{
   coordination: JournalCapabilities['coordination']
   loopGuardPolicy: Adoption
   maxLoopCalls?: number
+  /** How many transitions the decider may walk in one wake; past it the execution ends on a guard. */
+  maxWakeTransitions?: number
 }>
 
 export type AgentRuntimeOptions = Readonly<{

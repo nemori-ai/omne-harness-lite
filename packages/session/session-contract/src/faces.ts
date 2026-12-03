@@ -366,6 +366,7 @@ export type PendingReason =
   | 'tasks'
   | 'inputs'
   | 'run'
+  | 'execution'
   | 'idle-armed'
   | 'release'
 export type ResidentReference = Readonly<{

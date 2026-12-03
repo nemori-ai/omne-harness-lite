@@ -44,7 +44,6 @@ import {
   MessageHandoffService,
   ModelSelectionService,
   LoopDefinitionsService,
-  LoopProgramsService,
   LoopSelectionService,
   RegisteredReadsService,
   agentInstancesPlugin,
@@ -208,7 +207,7 @@ import {
   type AgentModelReceiver,
 } from '../../src/index.ts'
 import { agentHostPlugin, type AgentHostConfig } from '../../src/cordis.ts'
-import { defaultLoops } from './official-script.ts'
+import { defaultLoops } from './test-loops.ts'
 
 const COMBINATION = 'c1'
 export const SESSION = 'cp3-session'
@@ -755,7 +754,6 @@ export async function openLineWorld(options: LineWorldOptions = {}) {
     [ModelSelectionService, selection.port, 'ModelSelection'],
     [LoopSelectionService, loops.selection, 'LoopSelection'],
     [LoopDefinitionsService, loops.definitions, 'LoopDefinitions'],
-    [LoopProgramsService, loops.programs, 'LoopPrograms'],
     [ExtensionImplementationsService, extensions.port, 'Extensions'],
     [DecisionCardsService, cards.port, 'DecisionCards'],
     [ActionAdmissionService, admission.port, 'ActionAdmission'],

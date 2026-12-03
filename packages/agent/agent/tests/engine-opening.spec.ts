@@ -57,7 +57,7 @@ function opening(rejects: (input: PrepareInput) => boolean = () => false) {
       return fail(BUSY)
     },
   }
-  const loops = { journal, definitions: {}, programs: {}, runs: {} } as never
+  const loops = { journal, definitions: {}, runs: {} } as never
   const created = createLoopRuntime({ ...assembly.dependencies, loops }, options(), reports)
   return { runtime: ok(created), opened, prepared: handoff.prepare.calls }
 }
@@ -69,6 +69,7 @@ const invokeWith = (runtime: LoopRuntime<Principal>, initial: InitialInputs, id 
     operation: operation(`invoke-${id}`),
     initial,
     grant: null,
+    attendance: 'attended',
     loop: OFFICIAL_LOOP.name,
   })
 
@@ -149,7 +150,7 @@ function sharedJournal(owner: AgentInstanceId) {
       return read.promise
     },
   }
-  const loops = { journal, definitions: {}, programs: {}, runs: {} } as never
+  const loops = { journal, definitions: {}, runs: {} } as never
   const runtime = (of: AgentInstanceId) => {
     const deps = { ...createTestAgentDependencies<Principal>().dependencies, loops }
     const creation = options({ reconciliationDelaysMs: [60_000] })

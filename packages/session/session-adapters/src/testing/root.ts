@@ -85,9 +85,6 @@ export type CommonRoot = Readonly<{
     executions: SharedMap<string, MemoryExecution>
     operations: OperationTable
     originals: SharedMap<string, readonly JournalOriginal[]>
-    effectSteps: SharedMap<string, import('@omne-harness/agent-contract').StepId>
-    modelSettlements: SharedMap<string, readonly import('./model-settlement.ts').ModelSettlement[]>
-    callSettlements: SharedMap<string, readonly import('./call-settlements.ts').CallSettlement[]>
     originalByOperation: SharedMap<string, JournalOriginal>
     eventReceipts: SharedMap<string, CommandReceipt>
     ended: SharedMap<
@@ -204,9 +201,6 @@ function emptyCommonRoot(): CommonRoot {
       operations: new OperationTable(),
       originals: new SharedMap(),
       originalByOperation: new SharedMap(),
-      effectSteps: new SharedMap(),
-      modelSettlements: new SharedMap(),
-      callSettlements: new SharedMap(),
       eventReceipts: new SharedMap(),
       admissions: new SharedMap(),
       inputBatches: new SharedMap(),

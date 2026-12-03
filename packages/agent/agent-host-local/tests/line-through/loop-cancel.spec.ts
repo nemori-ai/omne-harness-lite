@@ -1,7 +1,7 @@
 // @module-tag slow
 import { afterEach, describe, expect, it } from 'vitest'
 import type { AgentLoopJournal } from '@omne-harness/agent-contract'
-import type { LoopScript } from '@omne-harness/agent-contract/testing'
+import { straightLoop } from '@omne-harness/agent-contract/testing'
 import { replyText, toolCallBlock, type W2World } from './w2-world.ts'
 import {
   appendedTo,
@@ -15,6 +15,7 @@ import {
   takenAsInput,
   toolReferenceAt,
   toolTakesControls,
+  heardBy,
   twoCallsOut,
 } from './loop-world.ts'
 
@@ -27,12 +28,14 @@ describe('a loop execution that Session cancels', () => {
   it('ends cancelled without waking its decider again; what it dispatched is not cancelled, and its result goes to the custodian', async () => {
     const child = Promise.withResolvers<void>()
     const never = Promise.withResolvers<void>()
-    const dispatcher: LoopScript = async call => {
-      await call('take')
-      await call('tool', { name: 'read_file', arguments: { path: 'CHILD.md' } })
-      await call('tool', { name: 'read_file', arguments: { path: 'README.md' } })
-      return call('finish', 'never reached')
-    }
+    const dispatcher = straightLoop(
+      [
+        'take',
+        ['tool', 'read_file', { path: 'CHILD.md' }],
+        ['tool', 'read_file', { path: 'README.md' }],
+      ],
+      { finish: 'never reached' },
+    )
     const w = await openLoop(worlds, dispatcher, {
       model: silent,
       tool: index =>
@@ -75,11 +78,9 @@ describe('a loop execution that Session cancels', () => {
   })
 
   it('recognises a tool call whose association is not known before it hands the call over: the execution settles', async () => {
-    const reader: LoopScript = async call => {
-      await call('take')
-      await call('tool', { name: 'read_file', arguments: { path: 'README.md' } })
-      return call('finish', 'never reached')
-    }
+    const reader = straightLoop(['take', ['tool', 'read_file', { path: 'README.md' }]], {
+      finish: 'never reached',
+    })
     const w = await openLoop(worlds, reader, {
       model: silent,
       tool: () => ({ content: [replyText('read', 'read')] }),
@@ -110,11 +111,9 @@ describe('a loop execution that Session cancels', () => {
   })
 
   it('answers an intent Tool refuses when it is recognised after the cancel: no custody waits on it', async () => {
-    const reader: LoopScript = async call => {
-      await call('take')
-      await call('tool', { name: 'read_file', arguments: { path: 'README.md' } })
-      return call('finish', 'never reached')
-    }
+    const reader = straightLoop(['take', ['tool', 'read_file', { path: 'README.md' }]], {
+      finish: 'never reached',
+    })
     const w = await openLoop(worlds, reader, { model: silent, tool: () => ({ content: [] }) })
     let execution: Awaited<ReturnType<W2World['execution']>> | null = null
     w.tools.invoke.once(async () => {
@@ -143,14 +142,7 @@ describe('a loop execution that Session cancels', () => {
   })
 
   it('answers an action of a batch Tool refuses after the cancel with its slot alone: no message is written once the cancel stands', async () => {
-    const actor: LoopScript = async call => {
-      await call('take')
-      const reply = (await call('model')) as Readonly<{
-        actions: readonly Readonly<{ id: string }>[]
-      }>
-      await call('act', { ids: reply.actions.map(action => action.id) })
-      return call('finish', 'never reached')
-    }
+    const actor = straightLoop(['take', 'model', 'act'], { finish: 'never reached' })
     const w = await openLoop(worlds, actor, {
       model: () => ({ parts: [toolCallBlock('call-read')], reason: 'tool-suggestions' }),
       tool: () => ({ content: [] }),
@@ -181,11 +173,7 @@ describe('a loop execution that Session cancels', () => {
 
   it('answers a model call the Model never took once the cancel stands, and does not send it again', async () => {
     const never = Promise.withResolvers<void>()
-    const talker: LoopScript = async call => {
-      await call('take')
-      await call('model')
-      return call('finish', 'never reached')
-    }
+    const talker = straightLoop(['take', 'model'], { finish: 'never reached' })
     let cancelled = false
     let admits = 0
     const w = await openLoop(worlds, talker, {
@@ -227,11 +215,7 @@ describe('a loop execution that Session cancels', () => {
   })
 
   it('leaves one end when a cancel stands while the end is being written: the record and the Run both say cancelled', async () => {
-    const talker: LoopScript = async call => {
-      await call('take')
-      await call('model')
-      return call('finish', 'done')
-    }
+    const talker = straightLoop(['take', 'model'], { finish: 'done' })
     const w = await openLoop(worlds, talker, {
       model: () => ({ parts: [replyText('r', 'said')], reason: 'stop' }),
       tool: () => ({ content: [] }),
@@ -265,11 +249,7 @@ describe('a loop execution that Session cancels', () => {
 
   it('does not end while a model call it waits for was taken or not is unknown, though the Run is cancelled', async () => {
     const never = Promise.withResolvers<void>()
-    const talker: LoopScript = async call => {
-      await call('take')
-      await call('model')
-      return call('finish', 'never reached')
-    }
+    const talker = straightLoop(['take', 'model'], { finish: 'never reached' })
     const w = await openLoop(worlds, talker, {
       model: () => ({ parts: [replyText('r', 'too late')], reason: 'stop', hold: never.promise }),
       tool: () => ({ content: [] }),
@@ -304,7 +284,7 @@ describe('a loop execution that Session cancels', () => {
 describe('a loop execution cancelled with two calls out, one of them interrupted', () => {
   it('NoInternalDeadlock: it settles all the same: the record ends cancelled, each call is handed to the custodian and each result is saved', async () => {
     const pair = twoCallsOut()
-    const w = await openLoop(worlds, pair.script, { model: silent, tool: pair.tool })
+    const w = await openLoop(worlds, pair.loop, { model: silent, tool: pair.tool })
     const told: { reference: string; intent: string }[] = []
     toolTakesControls(w, told)
     const landed = appendedTo(w)
@@ -329,6 +309,6 @@ describe('a loop execution cancelled with two calls out, one of them interrupted
     const saved = await Promise.all(w.toolPushes)
     expect(saved).toHaveLength(2)
     expect(saved.every(answer => answer !== null && 'ok' in (answer as object))).toBe(true)
-    expect(pair.heard).toEqual([])
+    expect(heardBy(w).flat()).toEqual([])
   })
 })

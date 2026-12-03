@@ -1,15 +1,15 @@
 // @module-tag slow
 import { afterEach, describe, expect, it } from 'vitest'
-import type { AgentExecutionId, LoopData } from '@omne-harness/agent-contract'
+import type { AgentExecutionId } from '@omne-harness/agent-contract'
 import { agentJournalEntriesKey } from '@omne-harness/agent-cordis-contract/cordis'
-import type { LoopScript } from '@omne-harness/agent-contract/testing'
+import { reactLoop, straightLoop } from '@omne-harness/agent-contract/testing'
 import {
   createScriptedMessageHandoff,
   testAdoption,
   testEvidence,
 } from '@omne-harness/agent/testing'
 import { succeed } from '@omne-harness/operation-result'
-import { appendedTo, openLoop, resolvedBy } from './loop-world.ts'
+import { appendedTo, openLoop, resolvedBy, heardBy } from './loop-world.ts'
 import { ok } from './world.ts'
 import { replyText, toolCallBlock, type ModelScript, type W2World } from './w2-world.ts'
 
@@ -20,17 +20,7 @@ afterEach(async () => {
 
 describe('a message a loop execution writes', () => {
   it('goes through message admission: the reply, the tool message and the last reply, each admitted once', async () => {
-    const heard: LoopData[] = []
-    const worker: LoopScript = async call => {
-      heard.splice(0)
-      await call('take')
-      let reply = (await call('model')) as Readonly<{ actions: readonly { id: string }[] }>
-      while (reply.actions.length > 0) {
-        heard.push(await call('act', { ids: reply.actions.map(action => action.id) }))
-        reply = (await call('model')) as Readonly<{ actions: readonly { id: string }[] }>
-      }
-      return call('finish')
-    }
+    const worker = reactLoop({ hear: 'act' })
     let asked = 0
     const model: ModelScript = () =>
       ++asked === 1
@@ -56,14 +46,7 @@ describe('a message a loop execution writes', () => {
 
 describe('a reply message admission rejects', () => {
   it('is rejected whole: model() answers rejected, the reply stays out of history, and the next call waits the backoff', async () => {
-    const heard: LoopData[] = []
-    const asker: LoopScript = async call => {
-      heard.splice(0)
-      await call('take')
-      heard.push(await call('model'))
-      heard.push(await call('model'))
-      return call('finish')
-    }
+    const asker = straightLoop(['take', 'model', 'hear', 'model', 'hear'])
     // The backoff is a wait of the engine, on the clock the assembly gives it: it is measured on that clock.
     const at: number[] = []
     const model: ModelScript = () => {
@@ -123,11 +106,11 @@ describe('a reply message admission rejects', () => {
     await w.runRound(1, 'say something', 30_000)
     expect(await w.lastOutcome()).toBe('completed')
     // The rejected reply's well-formed tool call does not become an action either.
-    expect(heard).toMatchObject([
+    expect(heardBy(w)).toMatchObject([
       { ok: false, rejected: 'reply', text: expect.any(String) },
       { ok: true, text: 'fine' },
     ])
-    expect(heard[0]).not.toHaveProperty('actions')
+    expect(heardBy(w)[0]).not.toHaveProperty('actions')
     expect(judged).toEqual([
       { source: 'model-reply', decision: 'rejected' },
       { source: 'model-reply', decision: 'prepared' },
@@ -137,7 +120,9 @@ describe('a reply message admission rejects', () => {
     expect(landed.filter(entry => entry.kind === 'fed')).toMatchObject([
       { answer: { kind: 'inline' } },
       { answer: { kind: 'rejected', consumption: expect.any(String) } },
+      { call: 3, answer: { kind: 'inline' } },
       { answer: { kind: 'received' } },
+      { call: 5, answer: { kind: 'inline' } },
     ])
     const assistant = (await w.modelView()).filter(message => message.role === 'assistant')
     expect(assistant.map(message => message.blocks.map(block => block.kind))).toEqual([['text']])

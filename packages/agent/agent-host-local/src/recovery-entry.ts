@@ -63,8 +63,8 @@ export function recoveryEntry(input: RecoveryEntryInput): AgentExecutionRecovery
         const { principal, tenant, execution } = request
         const looped = await input.loops.loadLoop({ principal, tenant, execution })
         if ('failure' in looped) return looped
-        const { revision, state, history, executionAttachment } = looped.ok
-        return succeed({ execution, revision, state, history, executionAttachment })
+        const { revision, state, history, executionAttachment, definition } = looped.ok
+        return succeed({ execution, revision, state, history, executionAttachment, definition })
       }),
     reconcile: request =>
       through(request, 'reconcile', on(request.execution), async () =>

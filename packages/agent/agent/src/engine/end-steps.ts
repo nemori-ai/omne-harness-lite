@@ -21,7 +21,7 @@ import type { Committed } from './writes.ts'
 type Ending = Extract<LoopRecordEntry, { kind: 'finished' }>['outcome']
 
 export type Candidate =
-  | Readonly<{ kind: 'script'; call: number; outcome: Ending }>
+  | Readonly<{ kind: 'asked'; call: number; outcome: Ending; vetoable?: true }>
   | Readonly<{ kind: 'fault'; outcome: Ending }>
   | Readonly<{ kind: 'cancel'; control: AgentOperationId }>
 
@@ -74,6 +74,12 @@ export function causeRecord(execution: string, failure: FixedFailure, call: numb
 
 const owes = (view: LoopRecordView) => loopObligations(view).length > 0
 
+function untaken(outcome: Ending, veto: string): Ending {
+  if (outcome.kind !== 'fail') return outcome
+  const diagnostic = `${outcome.failure.diagnostic}; a veto before the end was not taken: ${veto}`
+  return { ...outcome, failure: { ...outcome.failure, diagnostic } }
+}
+
 const unread = (call: number) =>
   ({ kind: 'agent-pass', call, point: 'after_terminal', action: null, chain: [] }) as const
 
@@ -91,12 +97,15 @@ export class EndSteps<P, B extends ContentBlock> {
     outcome: Ending,
     call: number,
     reply: string | null = null,
+    vetoable = false,
   ): Promise<Step> {
     if (owes(view)) return 'idle'
+    const ending = outcome.kind === 'fail' ? outcome : ({ kind: 'complete' } as const)
+    const target = { kind: 'finish', outcome: ending } as const
     const issued: LoopRecordEntry = {
       kind: 'issued',
       call,
-      target: { kind: 'finish', outcome: outcome.kind === 'fail' ? outcome : { kind: 'complete' } },
+      target: vetoable ? { ...target, vetoable } : target,
     }
     if (reply === null) return this.host.commit(read, call, 'ask-end', { append: [issued] })
     const said = this.reply(call, reply)
@@ -116,41 +125,37 @@ export class EndSteps<P, B extends ContentBlock> {
     if (candidate.kind === 'cancel') return this.cancelled(read, view, candidate.control)
     const { execution } = this.host
     const { outcome } = candidate
-    const script = candidate.kind === 'script'
-    const call = script ? candidate.call : 0
+    const asked = candidate.kind === 'asked'
+    const call = asked ? candidate.call : 0
     const invalidated = await this.invalidated(read, view, call)
     if (invalidated !== null) return invalidated
     if (owes(view)) return 'idle'
-    if (script && outcome.kind === 'complete') {
+    if (asked && outcome.kind === 'complete') {
       const waiting = await this.inputWaits(read)
       if (typeof waiting !== 'boolean') return waiting
       if (waiting) return this.vetoed(read, call, NOT_TAKEN)
     }
     // After a node fault the end passes before_terminal at call 0, where nothing is left to take a veto.
-    const basis = script
+    const basis = asked
       ? agentEvidence(`${execution}/loop/call-${call}/finish`)
       : agentEvidence(`${execution}/loop/stopped`, outcome)
-    const place = script
+    const place = asked
       ? endAt(call, 'before_terminal')
       : { ...endAt(0, 'before_terminal'), id: `${execution}/before_terminal` }
     const proposed = loopConclusion(outcome, basis)
     const passed = await this.host.pass(read, call, null, place, { proposed, basis })
     if (typeof passed !== 'object' || !('effect' in passed)) return passed
-    if (script && passed.effect.route === 'vetoed')
+    const vetoed = asked && passed.effect.route === 'vetoed'
+    if (vetoed && (outcome.kind === 'complete' || candidate.vetoable))
       return this.vetoed(read, call, vetoReason(passed.effect))
+    const ending = vetoed ? untaken(outcome, vetoReason(passed.effect)) : outcome
     // A control still owed holds the end, as Session hears no stage after it.
     if (this.host.controlsOwed) return 'idle'
     const observers = await this.observers(call)
     if ('failure' in observers) return this.host.unless(observers.failure)
-    const step = await this.written(
-      read,
-      call,
-      script ? 'finish' : 'stopped',
-      observers.ok,
-      outcome,
-    )
+    const step = await this.written(read, call, asked ? 'finish' : 'stopped', observers.ok, ending)
     if (step !== 'changed') return step
-    return script ? this.refused(read) : 'progress'
+    return asked ? this.refused(read) : 'progress'
   }
 
   async inputWaits(read: LoopRecordRead): Promise<boolean | Step> {

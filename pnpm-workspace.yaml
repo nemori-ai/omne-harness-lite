@@ -38,6 +38,8 @@ catalog:
   js-tiktoken: 1.0.21
   image-size: 2.0.4
   immutable: 5.1.9
+  # 环图里的判断与变换（CEL）：必然终止，没有时钟、随机数与外界；只由 agent-contract 的表达式模块导入。
+  '@marcbachmann/cel-js': 8.0.0
   sharp: 0.35.3
   unpdf: 2.2.1
   # 只取 pdf.js 的 cmaps 与 standard_fonts 两个数据目录，随桌面的页面发布；版本跟 unpdf 内置的 pdf.js 相同（unpdf 2.2.1 是 6.5.438）。

@@ -953,6 +953,7 @@ export declare function controlAnswer(snapshot: WorkSnapshot, command: Readonly<
     progress: ControlProgress | null;
     collapsed?: ArchiveCollapse | null;
 }>;
+export declare function backgroundedControls(controls: readonly ControlProgress[], producer: ProducerRef): readonly ControlProgress[];
 export declare function settledControls(controls: readonly ControlProgress[], producer: ProducerRef): readonly ControlProgress[];
 export {};
 ```
@@ -2257,7 +2258,7 @@ export type ProducerFact = Readonly<{
     dispositions: readonly ScopeReleaseDisposition[];
     source: DurableEvidence;
 }>;
-export type PendingReason = 'initialization' | 'unresolved' | 'controls' | 'tasks' | 'inputs' | 'run' | 'idle-armed' | 'release';
+export type PendingReason = 'initialization' | 'unresolved' | 'controls' | 'tasks' | 'inputs' | 'run' | 'execution' | 'idle-armed' | 'release';
 export type ResidentReference = Readonly<{
     tenant: TenantId;
     session: SessionId;
@@ -3874,6 +3875,10 @@ export interface AgentDrivePort {
             receipt: DurableEvidence;
         }>;
     }>): DriveReply<DriveReceipt>;
+    close(input: Readonly<{
+        tenant: TenantId;
+        session: SessionId;
+    }>): DriveReply<'closing' | 'settled'>;
     query(input: DriveTarget): DriveReply<'committed' | 'excluded' | 'unknown'>;
     inspect(input: Omit<DriveTarget, 'operation'>): DriveReply<ExecutionStatus>;
     prewarm(input: Readonly<{
@@ -4287,8 +4292,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:a37f3801f328a8429db2733955e6dcffe2fbd8ff17cb31712234fd139e095923";
-export declare const SESSION_RELEASE_DIGEST = "sha256:a37f3801f328a8429db2733955e6dcffe2fbd8ff17cb31712234fd139e095923";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:072a286313528c58b5229575bc3121e50487d608bf9e85a680a1138204ff0373";
+export declare const SESSION_RELEASE_DIGEST = "sha256:072a286313528c58b5229575bc3121e50487d608bf9e85a680a1138204ff0373";
 ```
 
 ## 声明文件 `replay-validation.d.ts`

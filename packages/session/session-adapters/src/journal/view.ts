@@ -307,6 +307,7 @@ type LoopEntryView = Readonly<{
   values: Ref | null
   pub: number
   ord: number
+  revision: number
 }>
 
 export type ExecutionView = Readonly<{

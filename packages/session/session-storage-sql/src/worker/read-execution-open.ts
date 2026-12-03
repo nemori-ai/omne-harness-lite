@@ -8,12 +8,14 @@ export default handler('execution-record.open-executions', (input, port) => {
   const after = (input as Readonly<Record<string, unknown>>)['after'] ?? null
   if (after !== null && (typeof after !== 'string' || after === ''))
     throw new Error('invalid input')
+  const until = (input as Readonly<Record<string, unknown>>)['until'] ?? 'ended'
+  if (until !== 'ended' && until !== 'settled') throw new Error('invalid input')
   const gate = sessionHead(port, scope)
   if (gate.kind !== 'held') return gate
   const rows = rowsOf(
     port,
     `SELECT execution, revision, receipt, emitted_through FROM er_execution
-      WHERE tenant = ? AND session = ? AND execution > ? AND ended IS NULL
+      WHERE tenant = ? AND session = ? AND execution > ? AND ${until} IS NULL
       ORDER BY execution LIMIT ?`,
     [scope.tenant, scope.session, after ?? '', PAGE_ROWS + 1],
   )

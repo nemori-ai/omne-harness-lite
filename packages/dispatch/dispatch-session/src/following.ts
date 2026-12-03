@@ -7,9 +7,13 @@ import type {
 } from '@omne-harness/dispatch'
 import type { TenantId } from '@omne-harness/dispatch-contract'
 import type { TenantId as LegalTenant } from '@omne-harness/legal-identity'
-import type { InputFate as SessionInputFate, WorkSnapshot } from '@omne-harness/session-contract'
+import type {
+  InputFate as SessionInputFate,
+  SessionId,
+  WorkSnapshot,
+} from '@omne-harness/session-contract'
 import type { SessionCalls } from './ports.ts'
-import { REPLY_KINDS, latestEndOf } from './reply.ts'
+import { REPLY_KINDS, failedDetail, latestEndOf, type RunEnd } from './reply.ts'
 import { cancelOperationOf, identitiesOf, legalTenantOf } from './sources.ts'
 import { UNAVAILABLE, called, read, sessionId } from './support.ts'
 
@@ -49,6 +53,29 @@ export function createFollowing(
     return answer.failure.kind === 'denied' ? 'absent' : 'unknown'
   }
 
+  const latestEnd = (legal: LegalTenant, session: SessionId): Promise<PortRead<RunEnd>> =>
+    latestEndOf((cursor, pageBytes) =>
+      calls.history({ tenant: legal, session, kinds: REPLY_KINDS, cursor, pageBytes }),
+    )
+  const endedBy = ({ outcome, reason }: RunEnd): InputFate =>
+    outcome === 'failed'
+      ? { kind: 'failed', detail: failedDetail(reason) }
+      : { kind: 'cancelled', detail: 'the run was cancelled' }
+
+  /** A starting input a failed run gave back: no run takes it again by itself, so the work failed with that run. */
+  const givenBack = async (
+    legal: LegalTenant,
+    session: SessionId,
+  ): Promise<PortRead<InputFate>> => {
+    const work = await calls.work({ tenant: legal, session }).catch(() => UNAVAILABLE)
+    if (work.kind !== 'read') return UNAVAILABLE
+    if (work.value === null) return read({ kind: 'absent' })
+    if (work.value.run.kind === 'active') return read({ kind: 'running' })
+    const end = await latestEnd(legal, session)
+    if (end.kind !== 'read') return UNAVAILABLE
+    return read(end.value.outcome === 'failed' ? endedBy(end.value) : { kind: 'waiting' })
+  }
+
   return {
     async startFate(tenant, dispatch): Promise<PortRead<InputFate>> {
       const start = await startOf(tenant, dispatch)
@@ -57,7 +84,9 @@ export function createFollowing(
       const { legal, fate } = start
       switch (fate.kind) {
         case 'pending':
-          return read({ kind: 'waiting' })
+          return fate.returnedFrom === null
+            ? read({ kind: 'waiting' })
+            : givenBack(legal, sessionId(dispatch.session))
         case 'taken':
           return read({ kind: 'running' })
         case 'settled':
@@ -73,17 +102,10 @@ export function createFollowing(
           if (work.kind !== 'read') return UNAVAILABLE
           if (work.value === null) return read({ kind: 'absent' })
           if (!quiet(work.value)) return read({ kind: 'running' })
-          const end = await latestEndOf((cursor, pageBytes) =>
-            calls.history({ tenant: legal, session, kinds: REPLY_KINDS, cursor, pageBytes }),
-          )
+          const end = await latestEnd(legal, session)
           if (end.kind !== 'read') return UNAVAILABLE
           const { outcome, reply } = end.value
-          if (outcome === 'completed') return read({ kind: 'ended', reply })
-          return read(
-            outcome === 'failed'
-              ? { kind: 'failed', detail: 'the run failed' }
-              : { kind: 'cancelled', detail: 'the run was cancelled' },
-          )
+          return read(outcome === 'completed' ? { kind: 'ended', reply } : endedBy(end.value))
         }
       }
     },

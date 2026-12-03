@@ -133,6 +133,7 @@ function routeOf(instance: AgentInstanceId): AgentLocalRoute<string> {
     instance,
     invoke: async () => ({ failure: unsupported }),
     resume: async () => ({ failure: unsupported }),
+    close: async () => ({ failure: unsupported }),
   }
   const observation: AgentHandle<string> = { instance, observe: async function* () {} }
   return { runtime, observation }
