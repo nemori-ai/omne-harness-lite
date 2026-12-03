@@ -198,10 +198,13 @@ describe('a filter written wrong', () => {
     ['an empty condition', {}],
     ['an unknown condition', { is: 't-42' }],
   ])('as %s, says the right form with its own attribute', (_kind, condition) => {
-    for (const command of ['subscribe', 'unsubscribe'] as const)
-      expect(parse(command, { ...base, filter: { thread: condition } }), command).toEqual({
-        failure: { kind: 'invalid', reason: `filter.thread: ${HINT}` },
-      })
+    const key = { source: base.source, type: base.type }
+    expect(parse('subscribe', { ...base, filter: { thread: condition } })).toEqual({
+      failure: { kind: 'invalid', reason: `filter.thread: ${HINT}` },
+    })
+    expect(parse('unsubscribe', { ...key, filter: { thread: condition } })).toEqual({
+      failure: { kind: 'invalid', reason: `filter.thread: ${HINT}` },
+    })
   })
 
   it('takes either right form as before', () => {

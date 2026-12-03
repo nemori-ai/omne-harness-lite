@@ -163,6 +163,17 @@ export function notificationsContract(name: NotificationsCommandName): Parameter
 
 const strictJson = createDefaultParameterCodec(limits)
 
+type Issue = z.core.$ZodIssue
+
+/** One problem as a model reads it; a condition of a filter in neither form says both forms, with its own attribute. */
+function problemOf({ path, message, code }: Issue): string {
+  if (path.length === 0) return message
+  const [field, attribute] = path
+  if (field === 'filter' && path.length === 2 && code === 'invalid_union')
+    return `filter.${String(attribute)}: a condition is {"equals": "…"} or {"in": ["…"]}; write {"${String(attribute)}": {"equals": "…"}}`
+  return `${path.join('.')}: ${message}`
+}
+
 /** Parses one command's params. A field the command does not have is invalid: it is never dropped silently. */
 export function notificationsParameterCodec(
   name: NotificationsCommandName,
@@ -176,10 +187,7 @@ export function notificationsParameterCodec(
       if ('failure' in read) return read
       const parsed = shapes[name].safeParse(JSON.parse(writeJsonText(read.ok)))
       if (!parsed.success) {
-        const problems = parsed.error.issues.map(({ path, message }) =>
-          path.length === 0 ? message : `${path.join('.')}: ${message}`,
-        )
-        return fail({ kind: 'invalid', reason: problems.join('; ') })
+        return fail({ kind: 'invalid', reason: parsed.error.issues.map(problemOf).join('; ') })
       }
       return succeed({ command: name, params: parsed.data } as NotificationsArguments)
     },
