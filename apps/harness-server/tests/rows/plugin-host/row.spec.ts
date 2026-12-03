@@ -21,7 +21,7 @@ describe('the plugin-host row', () => {
 
 describe('the gates a plugin has beyond invoke', () => {
   const view = { atPoint: () => undefined, lookup: () => undefined } as never
-  const bodyOf = (gates: readonly object[], name = 'office') => {
+  const bodyOf = (gates: readonly object[], name = 'office', more: readonly object[] = []) => {
     const read = readJsonText(
       JSON.stringify({
         schema: 1,
@@ -34,6 +34,7 @@ describe('the gates a plugin has beyond invoke', () => {
               key: 'plugin/office',
               data: { asset: { category: 'plugin', name: 'office' }, gates },
             },
+            ...more,
           ],
         },
       }),
@@ -74,5 +75,35 @@ describe('the gates a plugin has beyond invoke', () => {
   it('are none for a manifest that declares nothing, or declares for another plugin', async () => {
     expect(await memberGates(view, bodyOf([]))).toEqual([])
     expect(await memberGates(view, bodyOf([{ id: 'send', title: '发通知' }], 'other'))).toEqual([])
+  })
+
+  it('carry the gate a member brings first, and a declared gate of the same id is not another one', async () => {
+    const governed = {
+      id: 'invoke',
+      groupId: 'g',
+      category: 'governance',
+      presentation: { title: '调用', description: '这个接入点的动作。' },
+      default: { kind: 'value', value: { pick: 'ask' } },
+    }
+    const carrying = {
+      atPoint: (point: string) => (point === 'mcp.endpoints' ? { category: 'mcp' } : undefined),
+      lookup: () => ({ settings: async () => ({ items: [governed] }) }),
+    } as never
+    const endpoint = { point: 'mcp.endpoints', key: 'docs', data: { name: 'docs' } }
+    const gates = await memberGates(
+      carrying,
+      bodyOf(
+        [
+          { id: 'mcp-docs-invoke', title: '借接入点的关口' },
+          { id: 'send', title: '发通知' },
+        ],
+        'office',
+        [endpoint],
+      ),
+    )
+    expect(gates.map(gate => [gate.id, gate.title])).toEqual([
+      ['mcp-docs-invoke', 'docs：调用'],
+      ['send', '发通知'],
+    ])
   })
 })

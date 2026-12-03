@@ -67,7 +67,6 @@ export const TOOLS_GIVES =
 
 export const TOOLS_EXAMPLE = [
   '{"point":"tool.entry-sources","key":"weather__","module":"tools.js","export":"tools"}',
-  '{"point":"governance.permission-declarations","key":"plugin/weather","data":{"asset":{"category":"plugin","name":"weather"},"gates":[{"id":"alert","title":"设天气提醒"}]}}',
   'tools.js:',
   'export function tools() {',
   '  return {',
@@ -82,7 +81,6 @@ export const TOOLS_EXAMPLE = [
   '        summary: "Sets a weather alert for a city, at the hour the person names.",',
   '        params: { type: "object", properties: { city: { type: "string" } }, required: ["city"] },',
   '        effect: "write",',
-  '        gate: "alert",',
   '        run: async input => ({ ask: { questions: [{ id: "hour", title: "At which hour?", kind: "text", required: true }], state: { city: input.city } } }),',
   '        resume: async (input, { answers, state }) => ({ done: answers.outcome === "answered" ? { city: state.city, hour: answers.values.hour } : "no alert set" }),',
   '      },',
