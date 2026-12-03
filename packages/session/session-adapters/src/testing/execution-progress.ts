@@ -7,6 +7,8 @@ import {
   type InputBatch,
   type StepId,
   type LoopJournalCommit,
+  type LoopRecordEntry,
+  type LoopRecordView,
 } from '@omne-harness/agent-contract'
 import {
   cancellationDriveOf,
@@ -16,7 +18,7 @@ import {
 import type { BlobStore } from '../journal/decide.ts'
 import { loadedLoopEntry } from '../journal/loop-entries.ts'
 import { isLoopRecord, type ExecutionView } from '../journal/view.ts'
-import type { ExecutionProgress, LoopProgress, MemoryExecution } from './journal.ts'
+import type { ExecutionProgress, MemoryExecution } from './journal.ts'
 
 /** The task a compaction result is received for: the one the loop record asked for and has not adopted. */
 export function compactionTaskOf(
@@ -25,6 +27,14 @@ export function compactionTaskOf(
   return execution.loop?.view.compactions.find(item => item.transition === null)?.task ?? null
 }
 
+export type LoopProgress = {
+  entries: LoopRecordEntry[]
+  revisions: number[]
+  view: LoopRecordView
+  definition: Adoption
+  step: StepId
+  inputBatch: InputBatch | null
+}
 type Progress = Readonly<{ loop: LoopProgress }>
 
 export const stepOf = (execution: Progress): StepId => execution.loop.step
@@ -80,15 +90,15 @@ export function endRefusal(
 /** A loop execution as its persisted view holds it; null for an execution that keeps no loop record. */
 export function loopProgressOf(view: ExecutionView, blobs: BlobStore): LoopProgress | null {
   if (view.opened === null || !isLoopRecord(view.opened.schema)) return null
-  const entries = [...view.loop]
-    .sort((a, b) => a.index - b.index)
-    .map(item => loadedLoopEntry(item.entry, item.values, blobs))
+  const ordered = [...view.loop].sort((a, b) => a.index - b.index)
+  const entries = ordered.map(item => loadedLoopEntry(item.entry, item.values, blobs))
   const folded = foldLoopRecord(entries)
   if (!('ok' in folded))
     throw new TypeError(`the loop record breaks ${folded.failure.rule} at ${folded.failure.at}`)
   const last = view.steps.at(-1)
   return {
     entries,
+    revisions: ordered.map(item => item.revision),
     view: folded.ok,
     definition: view.opened.definition,
     step: last?.step ?? loopStep(0),

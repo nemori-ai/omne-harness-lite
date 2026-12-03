@@ -71,6 +71,23 @@ export function controlAnswer(
   return { progress, collapsed: archiveCollapse(snapshot, progress) }
 }
 
+export function backgroundedControls(
+  controls: readonly ControlProgress[],
+  producer: ProducerRef,
+): readonly ControlProgress[] {
+  return controls.flatMap(control => {
+    const { intent } = control
+    const asked =
+      control.state === 'propagating' &&
+      intent.kind === 'control' &&
+      intent.value.kind === 'background-tool' &&
+      equalValue(intent.value.producer, producer)
+    return asked
+      ? [{ ...control, state: 'reconciled', pending: [], pendingUnassociatedWaiting: [] }]
+      : []
+  })
+}
+
 // A settled backgrounded call leaves the pending of every control; a stop of that call alone is
 // reconciled with it (its scope names that one call and no waiting).
 export function settledControls(

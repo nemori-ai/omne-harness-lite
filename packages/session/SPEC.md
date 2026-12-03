@@ -337,7 +337,7 @@ Session 把一轮交给 Agent 之后，会话读到 Agent 的受理，就当这�
 转了后台的调用，结局按下面的路回到会话：
 
 1. Tool 把占位与最终结果推给原消费位置，由 Agent 的结果接收方保管；Tool 不认识 Session。
-2. Session 解释占位的保管记录，记下这次调用已转后台；解释最终结果的保管记录时，在同一次提交里记下它已结算，并按[后台结果投递资格](../../.meta_harness/design/ubiquitous_language/terms/interaction-and-dispatch.md#ul-background-result-eligibility--后台结果投递资格--background-result-eligibility)决定要不要把它受理成一条输入。
+2. Session 解释占位的保管记录，记下这次调用已转后台，点名这次调用的转后台控制在同一次提交里对账；解释最终结果的保管记录时，在同一次提交里记下它已结算，并按[后台结果投递资格](../../.meta_harness/design/ubiquitous_language/terms/interaction-and-dispatch.md#ul-background-result-eligibility--后台结果投递资格--background-result-eligibility)决定要不要把它受理成一条输入。
 3. 资格在：受理一条系统来源的输入，消息是 `SystemReminderMessage`，来源标记是后台工具执行，正文是这次调用的短号与标签、终局、效果与结果的模型可见内容，卸载的正文只给引用与取回办法；短号与标签是 Session 按快照里的后台调用记录补在最前面的一块（`This is background call b<n> (<工具> <命令>: <意图>).`），工具送来的块原样跟在后面。输入身份由（调用，结果版本）派生，同一结果至多成为一条输入。这次调用被单独停止过时，这条输入不叫醒，正文写明谁停的。资格不在：只记结算，结果照存、照样查得到。
 
 资格从快照派生，不另存：会话没有归档，资格就在。单独停止这次调用不撤销它，取消原 Run 也不撤销它。占位留在历史原位，不改写；结局只在承接时追加到历史末尾。转了后台而还没结算的调用计入未结工作，挡自动归档，不挡 Run 完成。

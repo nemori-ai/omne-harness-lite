@@ -1,21 +1,18 @@
 import { decideCreation } from './intake.ts'
 import { toolReleases } from './result-release.ts'
-import { captureModelSettlement } from './model-settlement.ts'
-import { captureCallSettlements } from './call-settlements.ts'
 import { resultPreparation, preparationOperation } from './result-preparation.ts'
 import { publicationHooks } from './publication.ts'
 import { normalizeControls } from './control.ts'
 import { createFrontier, commandScope, defaultBudget, runStartInputs } from './frontier.ts'
 import { emptyHistory } from './empty-history.ts'
 import { sessionView } from './session-view.ts'
-import { askedEnd, endRefusal, stepOf } from './execution-progress.ts'
+import { askedEnd, endRefusal } from './execution-progress.ts'
 import { GRANTING, grantOf, initialInputs } from './journal-open.ts'
 import {
   type AcceptedInput,
   type AgentJournal,
   type AgentLoopJournal,
   type AgentExecutionId,
-  type LoopJournalCommit,
   type LoopJournalOpen,
   type DurableEvidence,
   type ExecutionMutation,
@@ -55,7 +52,6 @@ import {
 } from './root.ts'
 import {
   createJournal,
-  keepsLoop,
   outrunParticipation,
   type JointDecision,
   type JointWrite,
@@ -220,29 +216,6 @@ export function createMemorySessionJournal<P>(options: MemorySessionJournalOptio
               normalizedResult(root, execution, value.consumption, value.result)
           }
           if (execution && run) {
-            if (method === 'appendLoop' && keepsLoop(execution)) {
-              const value = input as LoopJournalCommit<P>
-              for (const effect of value.effects) {
-                const key = `${execution.id}\0${effect.action}`
-                if (!root.agent.effectSteps.has(key))
-                  root.agent.effectSteps.set(key, stepOf(execution))
-              }
-              const fragments =
-                'replyAdmission' in value
-                  ? captureModelSettlement(root, execution, receipt, value.replyAdmission)
-                  : []
-              if (fragments.length)
-                root.agent.modelSettlements.set(execution.id, [
-                  ...(root.agent.modelSettlements.get(execution.id) ?? []),
-                  ...fragments,
-                ])
-              const settled = captureCallSettlements(root, execution, receipt, value.append)
-              if (settled.length)
-                root.agent.callSettlements.set(execution.id, [
-                  ...(root.agent.callSettlements.get(execution.id) ?? []),
-                  ...settled,
-                ])
-            }
             const old = root.agent.indexedEvents.get(input.execution) ?? 0
             const batches = [...(root.agent.batches.get(input.execution) ?? [])]
             for (const event of execution.events.slice(old)) {

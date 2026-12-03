@@ -174,6 +174,11 @@ describe('a loop call that goes to the background', () => {
       { kind: 'custody', why: 'background' },
       { kind: 'fed', answer: background },
     ])
+    // The record shows the call went to the background, so Session's control has nothing left to wait for.
+    await w.until(async () => {
+      const { controls } = ok(await w.probe.readWork(intakeAccess))
+      return controls.length > 0 && controls.every(control => control.state === 'reconciled')
+    }, 15_000)
     gate.resolve()
     await w.until(async () => await takenAsInput(w, await backgroundConsumption(w)), 15_000)
   })

@@ -29,7 +29,7 @@ import {
   judgeBackgroundOutcome,
 } from '../src/background-outcome.ts'
 import { decodeEntry, encodeEntry, type SessionEntry } from '../src/entries.ts'
-import { settledControls } from '../src/call-control.ts'
+import { backgroundedControls, settledControls } from '../src/call-control.ts'
 import { projectSessionEntries } from '../src/entries-interpretation.ts'
 import { reduce } from '../src/reduce.ts'
 import {
@@ -513,6 +513,27 @@ describe('a control of a backgrounded call goes to Tool, and its outcome reconci
     expect(controlRoutes(after, after.controls.at(-1)!)).toEqual({ agent: false, direct: [] })
   })
 
+  it('a control that asks a foreground call to go to the background is reconciled by its placeholder, in that commit', async () => {
+    const c = await bound()
+    const intent = { kind: 'background-tool', producer } as const
+    succeeded(
+      await c.s.commit({
+        kind: 'control',
+        input: { ...c.s.base, operation: operationId('to-background'), intent },
+      }),
+      'control',
+    )
+    expect(await lastControl(c)).toMatchObject({ state: 'propagating', pending: [producer] })
+    const before = entryCount(c)
+    succeeded(await commitEntries(c, observation(c, 'p', 0, [[backgrounded]])), 'placeholder')
+    expect((await newEntries(c, before)).map(entry => entry.kind)).toEqual([
+      'call.backgrounded',
+      'control.progress',
+      'entries.interpreted',
+    ])
+    expect(await lastControl(c)).toMatchObject({ state: 'reconciled', pending: [] })
+  })
+
   it('an archive withdraws only the backgrounded calls its pending names', async () => {
     const c = await placed()
     succeeded(
@@ -835,6 +856,23 @@ describe('routes and settlements over every kind of control', () => {
       { ...archive, pending: [OTHER] },
       { ...interrupt, pending: [] },
       { ...background, pending: [] },
+    ])
+  })
+
+  it('a placeholder reconciles the control that asked this call to go there, and no other', () => {
+    const value = { kind: 'background-tool', producer } as const
+    const asked = control('asked', { kind: 'control', value }, [producer])
+    const done = control('done', { kind: 'control', value }, [], 'reconciled')
+    const stop = control('stop', { kind: 'control', value: { kind: 'stop-call', producer } }, [
+      producer,
+    ])
+    const other = control(
+      'other',
+      { kind: 'control', value: { kind: 'background-tool', producer: OTHER } },
+      [OTHER],
+    )
+    expect(backgroundedControls([asked, done, stop, other], producer)).toEqual([
+      { ...asked, pending: [], pendingUnassociatedWaiting: [], state: 'reconciled' },
     ])
   })
 })

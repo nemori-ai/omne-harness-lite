@@ -953,6 +953,7 @@ export declare function controlAnswer(snapshot: WorkSnapshot, command: Readonly<
     progress: ControlProgress | null;
     collapsed?: ArchiveCollapse | null;
 }>;
+export declare function backgroundedControls(controls: readonly ControlProgress[], producer: ProducerRef): readonly ControlProgress[];
 export declare function settledControls(controls: readonly ControlProgress[], producer: ProducerRef): readonly ControlProgress[];
 export {};
 ```
@@ -4291,8 +4292,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:75d8d40a6ff441c402c15dfdbe744544b30fce8d9d1b7ef52e3eeee77521678d";
-export declare const SESSION_RELEASE_DIGEST = "sha256:75d8d40a6ff441c402c15dfdbe744544b30fce8d9d1b7ef52e3eeee77521678d";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:aae1ca0d08b25efbb8ed25df4e8d7472282289c0f9fa22f9bf7547f0ef0eb7e9";
+export declare const SESSION_RELEASE_DIGEST = "sha256:aae1ca0d08b25efbb8ed25df4e8d7472282289c0f9fa22f9bf7547f0ef0eb7e9";
 ```
 
 ## 声明文件 `replay-validation.d.ts`

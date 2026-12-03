@@ -675,7 +675,7 @@ function apply(draft: Draft, fact: FactBody, stamp: Stamp, ord: number): void {
     case 'loop.entry':
       draft.loop = [
         ...draft.loop,
-        { index: fact.index, entry: fact.entry, values: fact.values, pub, ord },
+        { index: fact.index, entry: fact.entry, values: fact.values, pub, ord, revision },
       ]
       break
     case 'finish.candidate':

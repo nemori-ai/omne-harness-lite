@@ -54,9 +54,9 @@ import type {
   JournalRead,
   JournalWrite,
   LoopExecution,
-  LoopProgress,
   MemoryExecution,
 } from './journal.ts'
+import type { LoopProgress } from './execution-progress.ts'
 
 type Opened = Readonly<{ receipt: CommandReceipt; authority: Authority }>
 
@@ -517,6 +517,7 @@ function batched<P>(
       execution.loop = {
         ...execution.loop,
         entries: [...execution.loop.entries, ...judge.entries],
+        revisions: [...execution.loop.revisions, ...judge.entries.map(() => revision)],
         view: judge.extended,
         ...(last === undefined ? {} : { step: last.step, inputBatch: copy(last.batch) }),
       }
@@ -617,7 +618,7 @@ export function createLoopJournal<P>(hooks: LoopHooks<P>) {
         const folded = foldLoopRecord([adopted])
         if (!('ok' in folded))
           return { kind: 'answer', value: fail(invalid('adoption', folded.failure.rule)) }
-        const loop: LoopProgress = {
+        const loop: Omit<LoopProgress, 'revisions'> = {
           entries: [adopted],
           view: folded.ok,
           definition: copy(runtime.definition),
@@ -643,7 +644,8 @@ export function createLoopJournal<P>(hooks: LoopHooks<P>) {
           kinds: [],
           derive: hooks.derive,
           project: (batch, view) => {
-            hooks.store(input, authority, view.revision, batch.pub, loop)
+            const kept = { ...loop, revisions: [view.revision] }
+            hooks.store(input, authority, view.revision, batch.pub, kept)
           },
         }
       })

@@ -281,23 +281,28 @@ describe('the maintenance driver of the host receiver', () => {
     expect(receiverOf(host).inspect().pending).toBe(1)
   })
 
-  it('stops driving an execution whose maintenance is denied, with a warning', async () => {
+  it('goes on driving an execution whose maintenance is denied: the reception stays owed, and is taken in once it is allowed (AG-59)', async () => {
     const { host, waiting } = await waitingOnModel()
     leaveCommitUnknown(host)
     const start = host.controls.clock.now()
     await settleReply(host, waiting)
     await waitsFor(host, plus(start, RETRY_MS))
+    let denied = true
     host.controls.access.check.always(input =>
-      input.operation === 'receive-result'
+      denied && input.operation === 'receive-result'
         ? { kind: 'denied' }
         : { kind: 'allowed', evidence: evidence(`access/${input.operation}`) },
     )
     ok(host.controls.clock.advanceTo(plus(start, RETRY_MS)))
     await until(() => host.warnings.some(text => text.includes('was denied')))
-    await new Promise(resolve => setTimeout(resolve, 50))
     const next = plus(start, 3 * RETRY_MS)
-    expect(host.controls.clock.pending()).not.toContain(next)
+    await waitsFor(host, next)
     expect(receiverOf(host).inspect().pending).toBe(1)
+    denied = false
+    settleUnknownCommit(host)
+    ok(host.controls.clock.advanceTo(next))
+    await until(() => receiverOf(host).inspect().pending === 0)
+    expect(receiverOf(host).inspect().pending).toBe(0)
   })
 
   it('a body that runs again drives the pending work it found in the state', async () => {
