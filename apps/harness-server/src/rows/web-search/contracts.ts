@@ -20,7 +20,12 @@ export type SearchConfigurationBinding = Readonly<{
   digest: string
   configuration: WebSearchConfiguration
   engine: SearchEngineBinding
-  credential: Readonly<{ key: SecretBindingKey; header: string; target: string }> | null
+  credential: Readonly<{
+    key: SecretBindingKey
+    header: string
+    target: string
+    scheme?: 'bearer'
+  }> | null
 }>
 export type SearchConfigurationResolution =
   | Readonly<{ kind: 'resolved'; binding: SearchConfigurationBinding }>

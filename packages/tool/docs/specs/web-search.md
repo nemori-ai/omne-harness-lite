@@ -39,17 +39,15 @@ Web 设置页只提供引擎选择。候选来自服务端对当前租户逐名�
 
 ## 官方引擎
 
-官方适配器在同一契约上保留各家的原生能力。搜索相关的能力逐项登记使用方式、适用版本与限制。能自动利用的结果信息由适配器消费。需要人决定费用、地域、隐私、时延或搜索深度的选项归引擎资产。对不支持的组合给出原因。发布新版本时按实际服务协议复核。
+官方搜索引擎使用可独立调用的搜索 API。发行提供 Exa、Jina Search、SearXNG、DeepSeek 和 Kimi；Kimi Basic 与 Pro 各有一份资产，分别绑定网页搜索与段落搜索端点。仅通过模型调用工具的服务不列入官方引擎。各适配器在同一契约上保留各家的原生能力。搜索相关的能力逐项登记使用方式、适用版本与限制。能自动利用的结果信息由适配器消费。需要人决定费用、地域、隐私、时延或搜索深度的选项归引擎资产。对不支持的组合给出原因。发布新版本时按实际服务协议复核。
 
 | 引擎 | 资产配置或原生行为 | 命中与验收依据 |
 | --- | --- | --- |
 | Exa | 快速、自动、深度检索按所选版本映射原生搜索类型。使用该模式支持的附加查询、类别、域名、时间筛选与内容选项 | 核对原生请求类型、约束与 highlights 的来源。检查深度模式成果和不支持的参数组合。[Search API](https://exa.ai/docs/reference/search) |
-| Jina Search | 用 Search 入口，可选仅取结果或取回页面内容，利用服务端内容提取与输出预算 | 核对 Search 响应的 URL、描述和提取文本。处理响应大小、预算与限流。抓页有自己的入口。[Jina Reader 与 Search](https://jina.ai/reader/) |
+| Jina Search | 用 Search 入口，可选仅取结果或提取页面，可限制站点。提取模式支持页面 token 上限、超时及缓存设置，每次最多 20 个结果 | 核对 Search 响应的 URL、描述和提取文本。处理响应大小、预算与限流。抓页有自己的入口。[Jina Reader 与 Search](https://jina.ai/reader/) |
 | SearXNG | 自建实例独立配置地址、上游引擎或类别、语言、时间范围与 SafeSearch，能力由实例及其启用的引擎决定 | 核对实例接到的参数和 JSON 结果顺序。实例禁用 JSON 或上游报告部分失败时，保留真实状态。[Search API](https://docs.searxng.org/dev/search_api.html) |
-| DeepSeek | 用独立 Search API，利用查询运算符、结果数与按需提供的内容。原问题与本地化信息只在本次允许时附带 | 核对原生查询长度和结果上界、摘要和网页内容的来源，超界给原因。单独的 Fetch 不进入搜索协议。[Search & Fetch](https://api-docs.deepseek.com/guides/search/) |
-| Kimi | Basic 取网页级命中，可选正文。Pro 使用站点与时间窗口筛选、原生段落排名和来源权威信息 | 核对所选 API 的请求，与 URL 对齐排序后的相关片段。同一页的多个片段仍受网页命中上界约束。[Web Search](https://platform.kimi.ai/docs/guide/best-practices-for-web-search) |
-| OpenAI | 用 Responses 的托管 Web Search。按受支持型号配置推理投入、搜索上下文、域名约束和实时访问，取工具调用来源和回答引用 | 核对实际搜索动作，区分检索来源全集与被引用子集。回答上的引用位置只能定位该回答文本。工具未搜索须明确报告。[Web search](https://developers.openai.com/api/docs/guides/tools-web-search) |
-| Anthropic | 用 Messages 的版本化 Web Search。按模型与工具版本配置域名、区域、搜索次数、动态过滤及回包内容。处理原生暂停 | 核对搜索结果块、引用原文、包内错误和同轮续接。动态过滤下跨请求的次数规则单独验，硬上限无法兑现时拒绝该组合。[Web search tool](https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool) |
+| DeepSeek | 用独立 Search API，原样传查询运算符，可选网页内容和本地化 IP。每次最多 128 个 Unicode 字符、50 个结果。Web 调用仅有一个查询，省略供应商另设的原问题字段 | 核对原生查询长度和结果上界、摘要和网页内容的来源，超界给原因。单独的 Fetch 不进入搜索协议。[Search & Fetch](https://api-docs.deepseek.com/guides/search/) |
+| Kimi | Basic 取网页级命中，可选正文。Pro 支持站点与时间窗口，并按原生段落得分生成网页摘录。每次最多 20 个结果，配置可按供应商返回的来源权威标签保留命中 | 核对所选 API 的请求，与 URL 对齐排序后的相关片段。同一页的多个片段仍受网页命中上界约束。[Web Search](https://platform.kimi.ai/docs/guide/best-practices-for-web-search) |
 
 每家都要能说明所用版本有哪些搜索能力、哪些已接入、哪些在本契约范围外及其理由。接受官方适配器需要三类证据。第一，用录制或受控的请求、回包验证选择的原生机制确实工作。第二，用真实服务在同一批有判据的查询上验证时效性、限定域命中和引用可回查，记录不同支持模式的时延与实际用量。第三，验证凭据缺失、无结果、限流、协议错误、预算耗尽及结果未知的结局。比较模式时固定查询、约束和评判条件；接受逐家判定，有代表结果和成本依据才宣称该能力可用。自建、开放源码与托管服务的免费额度分别呈现。
 

@@ -5,7 +5,14 @@ import { categoryContributionPlugin } from '@omne-harness/assets-cordis-contract
 import { dynamisKey } from '@omne-harness/dynamis-cordis/cordis'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import { canonicalDigest } from '@omne-harness/tool'
-import { exaSearchCodec, searxngSearchCodec } from '@omne-harness/tool-host-local/web'
+import {
+  exaSearchCodec,
+  searxngSearchCodec,
+  jinaSearchCodec,
+  deepseekSearchCodec,
+  kimiBasicSearchCodec,
+  kimiProSearchCodec,
+} from '@omne-harness/tool-host-local/web'
 import { holdingKey } from '../../assets/official-holdings.ts'
 import { defineRow } from '../../row.ts'
 import { tenantAssetSettingsKey } from '../governance/tenant-settings-service.ts'
@@ -212,6 +219,7 @@ export class WebSearchConfigurationsService extends Service implements SearchCon
                     base.holdingRef,
                   ),
                   header: credential.header,
+                  ...(credential.scheme === undefined ? {} : { scheme: credential.scheme }),
                   target: configuration.target,
                 },
         },
@@ -251,6 +259,10 @@ export const webSearchRow = defineRow({
         apply(inner: Context) {
           inner.webSearchEngines.register('exa', exaSearchCodec)
           inner.webSearchEngines.register('searxng', searxngSearchCodec)
+          inner.webSearchEngines.register('jina', jinaSearchCodec)
+          inner.webSearchEngines.register('deepseek', deepseekSearchCodec)
+          inner.webSearchEngines.register('kimi-basic', kimiBasicSearchCodec)
+          inner.webSearchEngines.register('kimi-pro', kimiProSearchCodec)
         },
       })
       new WebSearchConfigurationsService(ctx)

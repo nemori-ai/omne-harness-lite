@@ -9,6 +9,8 @@ import {
   webSearchBodyContract,
   webSearchConfigurationSchema,
   releaseSearchConfigurations,
+  parseWebSearchConfiguration,
+  webSearchSettings,
 } from '../../../src/rows/web-search/category.ts'
 import {
   searchCredentialKey,
@@ -60,7 +62,59 @@ describe('search configuration assets', () => {
     expect(held.map(item => item.holding.ref.holding.providerId)).toEqual([
       'official/web-search/Exa',
       'official/web-search/SearXNG',
+      'official/web-search/Jina',
+      'official/web-search/DeepSeek',
+      'official/web-search/Kimi-Basic',
+      'official/web-search/Kimi-Pro',
     ])
+  })
+  it('publishes native options and keeps Kimi modes in independent target-bound holdings', () => {
+    const released = releaseSearchConfigurations().map(item => {
+      const config = parseWebSearchConfiguration(item.body)
+      if (!config.success) throw new Error('invalid official configuration')
+      const settings = webSearchSettings(
+        config.data,
+        item.name,
+        item.holding.ref.holding.providerId,
+      )
+      const options = settings.items.find(value => value.id === 'options')
+      if (!['Exa', 'SearXNG'].includes(item.name))
+        expect(options?.valueSchema, item.name).toMatchObject({
+          type: 'object',
+          properties: expect.any(Object),
+        })
+      return { name: item.name, ...config.data }
+    })
+    expect(released[0]?.name).toBe('Exa')
+    for (const name of ['Jina', 'DeepSeek', 'Kimi-Basic', 'Kimi-Pro']) {
+      expect(released.find(item => item.name === name)?.credentials).toEqual([
+        { item: 'apiKey', header: 'authorization', scheme: 'bearer' },
+      ])
+    }
+    expect(released.find(item => item.name === 'Kimi-Basic')).toMatchObject({
+      target: 'https://api.moonshot.ai/v1/tools/search',
+      engine: 'kimi-basic',
+      options: {},
+    })
+    expect(released.find(item => item.name === 'Kimi-Pro')).toMatchObject({
+      target: 'https://api.moonshot.ai/v1/tools/search_pro',
+      engine: 'kimi-pro',
+      options: {},
+    })
+    expect(
+      webSearchConfigurationSchema.safeParse({
+        ...config,
+        credentials: [{ item: 'apiKey', header: 'authorization', scheme: 'arbitrary' }],
+      }).success,
+    ).toBe(false)
+  })
+  it('refuses bearer on a non-authorization header', () => {
+    expect(
+      webSearchConfigurationSchema.safeParse({
+        ...config,
+        credentials: [{ item: 'apiKey', header: 'x-api-key', scheme: 'bearer' }],
+      }).success,
+    ).toBe(false)
   })
   it('never reuses a credential at another address', () => {
     const base = realpathSync(mkdtempSync(join(tmpdir(), 'web-search-credentials-')))
