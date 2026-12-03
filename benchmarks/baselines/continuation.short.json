@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "facilityMajor": 1,
+  "suite": "continuation",
+  "tier": "short",
+  "workload": "wl-fab934cd4171",
+  "assembly": "asm-0e96c13ceda4",
+  "commit": "8bde65710a79fc872389166ee3fb80c72ea04f2c",
+  "counts": {
+    "requests of the turns": 200,
+    "tool calls of the turns": 800,
+    "turns ended": 100
+  },
+  "digests": [
+    "turns 100",
+    "requests 200",
+    "tool calls 800"
+  ]
+}

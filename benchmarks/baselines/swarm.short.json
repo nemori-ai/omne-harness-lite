@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "facilityMajor": 1,
+  "suite": "swarm",
+  "tier": "short",
+  "workload": "wl-c3a9297dec44",
+  "assembly": "asm-a29a9e077bd0",
+  "commit": "8bde65710a79fc872389166ee3fb80c72ea04f2c",
+  "counts": {},
+  "digests": []
+}
