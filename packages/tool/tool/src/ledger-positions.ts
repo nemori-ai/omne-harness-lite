@@ -1,5 +1,5 @@
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
-import type { Effect, Reply, ToolFailure, ToolTerminal } from '@omne-harness/tool-contract'
+import type { Reply, ToolFailure } from '@omne-harness/tool-contract'
 import {
   isProgramSettled,
   owesDisposal,
@@ -20,11 +20,10 @@ import { createLedgerTransactions, type Decide } from './ledger-transactions.ts'
 
 type Answer<T> = Decision<T>
 type Registration = Pick<ProgramPosition, 'ordinal' | 'child' | 'admission' | 'target'>
-type Retention = Readonly<{
-  result: Extract<ProgramPosition, { state: 'retained' }>['result']
-  terminal: ToolTerminal
-  effect: Effect
-}>
+type Retention = Pick<
+  Extract<ProgramPosition, { state: 'retained' }>,
+  'result' | 'terminal' | 'effect' | 'media'
+>
 
 const reply = <T>(outcome: Outcome<T, ToolFailure>): Answer<T> => ({ kind: 'reply', outcome })
 const commit = <T>(writes: readonly LedgerWrite[], value: T): Answer<T> => ({
@@ -151,10 +150,11 @@ export function decideRetain(
       const { background: _, stop: _stop, ...base } = position
       return stored({ ...base, state: 'retained', ...given, late: false })
     }
-    case 'retained':
-      return position.result === given.result
-        ? kept(position)
-        : stored({ ...position, ...given, late: true })
+    case 'retained': {
+      if (position.result === given.result) return kept(position)
+      const { media: _earlier, ...base } = position
+      return stored({ ...base, ...given, late: true })
+    }
     case 'registered':
     case 'excluded':
       return reply(fail({ kind: 'conflict', operation: position.admission }))
@@ -315,6 +315,7 @@ export function createToolPositions<P>(input: ToolPositionsInput<P>): ToolChildr
           result: input.result,
           terminal: input.terminal,
           effect: input.effect,
+          ...(input.media === undefined || input.media.length === 0 ? {} : { media: input.media }),
         }),
       ),
     seal: input => write(input, decideSeal),

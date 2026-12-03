@@ -4,7 +4,6 @@
 // as a block the model does not see, and the model reads a receipt in the reminder that brings the
 // outcome back. The usage records count its tokens and cost; another tenant cannot read the image.
 import { describe, expect, it } from 'vitest'
-import type { TenantId } from '@omne-harness/legal-identity'
 import type { GatewayScript } from '../../fixtures/model-gateway.ts'
 import { savedTenant } from '../../r9/support.ts'
 import { askerIn, plannedFollowing, type PlannedCall } from '../../support/planned-calls.ts'
@@ -15,10 +14,9 @@ import {
   pollUntil,
   textsOf,
   toolLedgerText,
-  type ReleaseTree,
 } from '../../support/release-tree.ts'
 import { digestOf, mediaClientOf, noisePng, stranger } from '../media-access/support.ts'
-import { answersOf, usable } from './support.ts'
+import { answersOf, IMAGE_MODEL, turnOn, usable } from './support.ts'
 
 const PROMPT = 'models-generate-prompt: a lighthouse at dusk'
 const PICTURE = noisePng(8, 6)
@@ -44,37 +42,6 @@ const direct = (command: string, params: Record<string, unknown>, intent?: strin
     ...(intent === undefined ? {} : { intent }),
   }) satisfies PlannedCall
 
-const OPENROUTER = { kind: 'asset', category: 'model-provider', name: 'openrouter' } as const
-const IMAGE_MODEL = 'openai/gpt-image-2.6-flare'
-
-/** Turns the image model on for the tenant, as the switch on the models block of the asset page does:
- * the release keeps generation models off until a tenant turns one on. */
-async function turnOn(tree: ReleaseTree, tenant: TenantId) {
-  const assets = tree.clients.assets
-  const described = await assets['describe-setting']({
-    tenant,
-    owner: OPENROUTER,
-    item: 'model-switches',
-  })
-  if (described.outcome !== 'succeeded') throw new Error(`describe: ${described.outcome}`)
-  const on = { kind: 'boolean', value: true } as const
-  const switches = {
-    kind: 'object',
-    entries: [
-      { key: 'generation', value: { kind: 'object', entries: [{ key: IMAGE_MODEL, value: on }] } },
-    ],
-  } as const
-  const written = await assets['set-setting']({
-    tenant,
-    owner: OPENROUTER,
-    item: 'model-switches',
-    operation: 'turn-on-the-image-model',
-    expectedRevision: described.body.item.revision,
-    value: { kind: 'ordinary', value: switches },
-  })
-  expect(written).toMatchObject({ outcome: 'succeeded' })
-}
-
 /** The gateway draws for an image request and plans for the rest; it keeps what each side was sent. */
 function drawing() {
   const images: string[] = []
@@ -91,7 +58,7 @@ function drawing() {
   return { script, images, chats }
 }
 
-describe('Models generate on the release tree (C3, C4, C9)', () => {
+describe('Models generate on the release tree (C3, C4, C5, C9)', () => {
   it(
     'stores the image and holds it, shows it to the person only, and gives the model a receipt with the usage and cost',
     { tags: ['slow'], timeout: 420_000 },
@@ -167,9 +134,26 @@ describe('Models generate on the release tree (C3, C4, C9)', () => {
           expect(kept).not.toContain(BASE64.slice(0, 48))
           expect(kept).not.toContain('openrouter.ai')
         }
+        // C5: the reminder that brings the outcome back carries the image for the person; the
+        // requests the model reads after it carry the receipt and not the image.
+        const brought = reminders.flatMap(entry => {
+          const message = (entry.payload as { message?: { blocks?: unknown[] } }).message
+          return message?.blocks ?? []
+        })
+        expect(brought).toContainEqual({
+          kind: 'image',
+          id: 'Models.generate.0',
+          visibility: { toHuman: true, toModel: false },
+          ref: held,
+          transcript: null,
+          facts: { kind: 'image', widthPixels: 8, heightPixels: 6 },
+        })
         const woken = chats.filter(body => body.includes('done Models generate'))
         expect(woken.length).toBeGreaterThan(0)
-        for (const body of woken) expect(body).not.toContain('image_url')
+        for (const body of woken) {
+          expect(body).not.toContain('Models.generate.0')
+          expect(body).not.toContain('image_url')
+        }
 
         // C3: media keeps the image for this tenant; another tenant reads nothing of it.
         const own = mediaClientOf(tree.port, tree.home)

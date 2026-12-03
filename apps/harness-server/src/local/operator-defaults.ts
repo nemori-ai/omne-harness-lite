@@ -25,6 +25,8 @@ export const LOCAL_HISTORY_KINDS = [
   'session.adoption-noted',
 ] as const
 
+export const LOCAL_CLIENT_HISTORY_KINDS = [...LOCAL_HISTORY_KINDS, 'call.bound'] as const
+
 export const LOCAL_HISTORY_SEARCH = {
   policy: {
     query: {

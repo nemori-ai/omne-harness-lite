@@ -1,5 +1,6 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { createHash } from 'node:crypto'
+import type { ContentBlock } from '@omne-harness/content-block'
 import type { TenantId } from '@omne-harness/legal-identity'
 import type { ModelResultSessions, SendAnswer } from '@omne-harness/model-tools'
 import {
@@ -34,8 +35,14 @@ export const modelResultsSource = (component: string): InputSourceDeclaration =>
   wake: 'as-requested',
 })
 
-/** The input a result is: a system reminder whose identities come from the input identity. */
-function resultInput(input: InputId, text: string, wake: boolean): Ordinary {
+/** The input a result is: a system reminder whose identities come from the input identity; the blocks
+ * only the person sees follow its text. */
+function resultInput(
+  input: InputId,
+  text: string,
+  shown: readonly ContentBlock[],
+  wake: boolean,
+): Ordinary {
   const id = createHash('sha256').update(`model-tools-session/1:message/${input}`).digest('hex')
   const message = {
     id: `msg_${id.slice(0, 40)}`,
@@ -47,6 +54,7 @@ function resultInput(input: InputId, text: string, wake: boolean): Ordinary {
         visibility: { toHuman: true, toModel: true },
         text,
       },
+      ...shown,
     ],
   } as unknown as Ordinary['message']
   return {
@@ -63,7 +71,7 @@ function resultInput(input: InputId, text: string, wake: boolean): Ordinary {
 function sessionsOf(ctx: Context, system: unknown): ModelResultSessions {
   const scope = ctx.intercept(sessionKey, { caller: 'intake' })
   return {
-    async send(tenant: TenantId, { session, request, text, wake }): Promise<SendAnswer> {
+    async send(tenant: TenantId, { session, request, text, shown, wake }): Promise<SendAnswer> {
       const service = scope.get(sessionKey, false) as SessionService | undefined
       if (service === undefined) return 'unknown'
       const to = session as SessionId
@@ -79,7 +87,7 @@ function sessionsOf(ctx: Context, system: unknown): ModelResultSessions {
           tenant,
           session: to,
           operation: ids.accept,
-          value: resultInput(ids.input, text, wake),
+          value: resultInput(ids.input, text, shown, wake),
         })
         if ('ok' in accepted) return 'sent'
         const { kind } = accepted.failure

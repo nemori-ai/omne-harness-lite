@@ -1,3 +1,4 @@
+import type { ContentBlock } from '@omne-harness/content-block'
 import {
   decisionAnswersOf,
   type DispatchRecord,
@@ -12,6 +13,15 @@ function productsOf(parts: readonly ResultPart[]) {
   return parts.flatMap(part =>
     part.kind === 'sealed' && 'ref' in part.block
       ? [{ kind: part.block.kind, ref: part.block.ref, facts: part.block.facts }]
+      : [],
+  )
+}
+
+/** The products of a generation as blocks only the person sees: the model reads them in the text. */
+export function shownProducts(parts: readonly ResultPart[]): ContentBlock[] {
+  return parts.flatMap(part =>
+    part.kind === 'sealed' && 'ref' in part.block
+      ? [{ ...part.block, visibility: { toHuman: true, toModel: false } }]
       : [],
   )
 }

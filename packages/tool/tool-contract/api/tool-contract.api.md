@@ -266,6 +266,7 @@
 - `ParameterCodec` · `authoring.d.ts`
 - `ParsedToolArguments` · `parameter-codec.d.ts`
 - `PositionExclusion` · `program.d.ts`
+- `PositionMedium` · `program.d.ts`
 - `PositionStop` · `program.d.ts`
 - `PositionTarget` · `program.d.ts`
 - `PreparationProgress` · `records.d.ts`
@@ -3421,6 +3422,7 @@ export declare function programCallRefusal(definition: ToolDefinition, command: 
 ## 声明文件 `program.d.ts`
 
 ```ts
+import type { ContentReference, MediaFacts } from '@omne-harness/content-block';
 import type { JsonValue } from '@omne-harness/json-text';
 import type { ToolExecutionContext, ToolExecutionScope } from './author-context.ts';
 import type { FixedToolRequest, ToolDefinition, ToolInvokeRequest } from './definitions.ts';
@@ -3441,6 +3443,11 @@ export type PositionExclusion = Readonly<{
     reason: string;
 }>;
 export type PositionStop = 'accepted' | 'refused' | 'unknown' | 'stopped';
+export type PositionMedium = Readonly<{
+    kind: 'image' | 'voice' | 'file';
+    ref: ContentReference;
+    facts?: MediaFacts;
+}>;
 export type ProgramPosition = Readonly<{
     ordinal: number;
     child: ToolCallId;
@@ -3461,6 +3468,7 @@ export type ProgramPosition = Readonly<{
     terminal: ToolTerminal;
     effect: Effect;
     late: boolean;
+    media?: readonly PositionMedium[];
 }>);
 export type ProgramFence = Readonly<{
     reach: 'foreground' | 'all';
@@ -3494,6 +3502,7 @@ export interface ToolChildren<P> {
         result: ToolResultVersion;
         terminal: ToolTerminal;
         effect: Effect;
+        media?: readonly PositionMedium[];
     }>): Reply<ProgramPosition>;
     seal(input: CallAccess<P>): Reply<ProgramTable>;
     close(input: CallAccess<P> & Pick<ProgramFence, 'reach' | 'cause'>): Reply<ProgramTable>;
@@ -3625,7 +3634,7 @@ export type { Checkpoint, ControlDispatch, DrainState, ExternalOperationResoluti
 export type { ToolStartAcceptance, ToolStartFence } from './records.ts';
 export type { ToolAccounts, ToolUsageFact, ToolUsageOutcome, ToolUsagePage, ToolUsageQuery, ToolContentReader, ToolOffloader, ToolReads, } from './custody.ts';
 export { attachProgramTools, inReachOf, isProgramSettled, owesDisposal } from './program.ts';
-export type { NestedAdmission, NestedAdmissionInput, PositionExclusion, PositionStop, PositionTarget, ProgramActionAdmission, ProgramFence, ProgramParent, ProgramPosition, ProgramTable, ProgramTargetOutcome, ToolChildren, ToolProgramRuntime, ToolProgramSource, } from './program.ts';
+export type { NestedAdmission, NestedAdmissionInput, PositionExclusion, PositionMedium, PositionStop, PositionTarget, ProgramActionAdmission, ProgramFence, ProgramParent, ProgramPosition, ProgramTable, ProgramTargetOutcome, ToolChildren, ToolProgramRuntime, ToolProgramSource, } from './program.ts';
 export { projectToolBackgroundCalls } from './background-calls-projection.ts';
 export type { ToolBackgroundCallSource, ToolBackgroundCallsSource, } from './background-calls-projection.ts';
 export { COMMAND_CALL_ENCODINGS, commandArguments, commandExample, commandGuide, commandSignature, decodeCommandCall, describeCommandArgumentsRejection, encodeCommandCall, INTENT_MAX_BYTES, intentFault, needsIntent, } from './command-call.ts';

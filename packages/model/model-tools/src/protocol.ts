@@ -56,7 +56,11 @@ export type ModelsCommandName = (typeof modelsCommandNames)[number]
 export const SEARCHABLE_KINDS = ['llm', 'decisions', 'live', 'generation'] as const
 export const MODALITY_NAMES = ['text', 'image', 'voice', 'video'] as const
 
-const modalities = z.array(z.enum(MODALITY_NAMES)).min(1).max(4)
+// One modality written alone is a list of one: models write it so, and nothing is lost.
+const modalities = z.preprocess(
+  value => (typeof value === 'string' ? [value] : value),
+  z.array(z.enum(MODALITY_NAMES)).min(1).max(4),
+)
 const model = z.string().min(1).max(200)
 const text = z.string().min(1).max(TEXT_CEILING)
 /** A medium as a content reference: the JSON a Models answer or a canvas identifier writes. */

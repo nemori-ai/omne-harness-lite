@@ -1,5 +1,6 @@
 // What the release-tree tests of Models share: how the planned agent calls Models, how its answers
 // read, and the Model call a Models call made, as Model keeps it.
+import { expect } from 'vitest'
 import type { TenantId } from '@omne-harness/legal-identity'
 import { modelRuntimeKey } from '@omne-harness/model-cordis-contract/cordis'
 import { identitiesOf, type CallPurpose } from '@omne-harness/model-tools'
@@ -66,4 +67,35 @@ export async function modelCallOf(
   const found = await model.calls.inspect({ principal: issued.ok, tenant, reference })
   if ('failure' in found || found.ok.kind !== 'found') throw new Error(JSON.stringify(found))
   return found.ok.state
+}
+
+const OPENROUTER = { kind: 'asset', category: 'model-provider', name: 'openrouter' } as const
+export const IMAGE_MODEL = 'openai/gpt-image-2.6-flare'
+
+/** Turns the image model on for the tenant, as the switch on the models block of the asset page does:
+ * the release keeps generation models off until a tenant turns one on. */
+export async function turnOn(tree: ReleaseTree, tenant: TenantId) {
+  const assets = tree.clients.assets
+  const described = await assets['describe-setting']({
+    tenant,
+    owner: OPENROUTER,
+    item: 'model-switches',
+  })
+  if (described.outcome !== 'succeeded') throw new Error(`describe: ${described.outcome}`)
+  const on = { kind: 'boolean', value: true } as const
+  const switches = {
+    kind: 'object',
+    entries: [
+      { key: 'generation', value: { kind: 'object', entries: [{ key: IMAGE_MODEL, value: on }] } },
+    ],
+  } as const
+  const written = await assets['set-setting']({
+    tenant,
+    owner: OPENROUTER,
+    item: 'model-switches',
+    operation: 'turn-on-the-image-model',
+    expectedRevision: described.body.item.revision,
+    value: { kind: 'ordinary', value: switches },
+  })
+  expect(written).toMatchObject({ outcome: 'succeeded' })
 }

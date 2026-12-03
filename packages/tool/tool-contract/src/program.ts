@@ -1,3 +1,4 @@
+import type { ContentReference, MediaFacts } from '@omne-harness/content-block'
 import type { JsonValue } from '@omne-harness/json-text'
 import type { ToolExecutionContext, ToolExecutionScope } from './author-context.ts'
 import type { FixedToolRequest, ToolDefinition, ToolInvokeRequest } from './definitions.ts'
@@ -29,6 +30,12 @@ export type PositionExclusion = Readonly<{
 
 export type PositionStop = 'accepted' | 'refused' | 'unknown' | 'stopped'
 
+export type PositionMedium = Readonly<{
+  kind: 'image' | 'voice' | 'file'
+  ref: ContentReference
+  facts?: MediaFacts
+}>
+
 export type ProgramPosition = Readonly<{
   ordinal: number
   child: ToolCallId
@@ -45,6 +52,7 @@ export type ProgramPosition = Readonly<{
         terminal: ToolTerminal
         effect: Effect
         late: boolean
+        media?: readonly PositionMedium[]
       }>
   )
 
@@ -83,7 +91,12 @@ export interface ToolChildren<P> {
   retain(
     input: CallAccess<P> &
       At &
-      Readonly<{ result: ToolResultVersion; terminal: ToolTerminal; effect: Effect }>,
+      Readonly<{
+        result: ToolResultVersion
+        terminal: ToolTerminal
+        effect: Effect
+        media?: readonly PositionMedium[]
+      }>,
   ): Reply<ProgramPosition>
   seal(input: CallAccess<P>): Reply<ProgramTable>
   close(input: CallAccess<P> & Pick<ProgramFence, 'reach' | 'cause'>): Reply<ProgramTable>

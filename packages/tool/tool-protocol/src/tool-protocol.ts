@@ -72,6 +72,20 @@ const callOutput = {
   ],
 } as const
 
+const reference = object({
+  storage: { rule: text },
+  key: { rule: text },
+  mediaType: { rule: text },
+  bytes: { rule: text },
+  digest: { rule: text },
+})
+
+const positionMedium = object({
+  kind: { rule: literal('image', 'voice', 'file') },
+  ref: { rule: reference },
+  facts: { rule: json, optional: true },
+})
+
 const child = object({
   ordinal: { rule: count },
   tool: { rule: text },
@@ -92,6 +106,8 @@ const child = object({
   },
   /** The reference of the call at this position; null while no call was handed off. */
   child: { rule: nullable(text) },
+  /** The media a person sees in its result, once the position took the result: kind, reference, facts. */
+  media: { rule: array(positionMedium), optional: true, since: 3 },
 })
 
 const childrenPage = object({ items: { rule: array(child) }, next: { rule: nullable(text) } })

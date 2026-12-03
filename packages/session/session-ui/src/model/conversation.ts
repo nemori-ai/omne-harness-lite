@@ -26,6 +26,7 @@ export type Part =
       state: 'complete' | 'incomplete' | 'unparsed' | 'generating'
       result: ToolResultView | null
       ended: boolean
+      reference?: string
     }>
   | Readonly<{ kind: 'tool-result'; key: string; callId: string; result: ToolResultView }>
   | Readonly<{
@@ -129,6 +130,7 @@ const NOTICE_OUTCOME: ReadonlyMap<string, CallOutcome> = new Map([
   ['denied', 'denied'],
   ['placeholder', 'background'],
   ['run-ended', 'ended'],
+  ['returned', 'returned'],
 ])
 
 function noticeOf(block: Plain): CallOutcome | undefined {
@@ -244,6 +246,8 @@ function terminalMarker(entry: HistoryEntry): Item {
 
 type Walk = {
   readonly results: Map<string, ToolResultView>
+  readonly calls: Map<string, Part>
+  readonly references: Map<string, string>
   readonly toolParts: Map<string, Part[]>
   readonly callIds: Set<string>
   readonly endedCalls: Set<string>
@@ -252,6 +256,8 @@ type Walk = {
   readonly accepted: Map<string, string>
   readonly drawn: Set<string>
   readonly inLine: Set<string>
+  readonly reminders: Map<string, HistoryEntry>
+  readonly takenReminders: Set<string>
   runOpen: boolean
 }
 
@@ -270,6 +276,8 @@ function settleClosed(entries: readonly HistoryEntry[], closed: readonly Closed[
 function walkOf(entries: readonly HistoryEntry[]): Walk {
   const walk: Walk = {
     results: new Map(),
+    calls: new Map(),
+    references: new Map(),
     toolParts: new Map(),
     callIds: new Set(),
     endedCalls: new Set(),
@@ -278,16 +286,25 @@ function walkOf(entries: readonly HistoryEntry[]): Walk {
     accepted: new Map(),
     drawn: new Set(),
     inLine: new Set(),
+    reminders: new Map(),
+    takenReminders: new Set(),
     runOpen: false,
   }
   const closed: Closed[] = []
+  const bound = new Map<string, string>()
+  const acted = new Map<string, string>()
   for (const entry of entries) {
+    if (entry.kind === 'call.bound') noteBinding(bound, entry.payload)
     const message = messageOf(entry)
     const id = idOf(message)
     if (entry.kind === 'message.user' && id !== null) walk.accepted.set(id, entry.entryId)
     if (entry.kind === 'message.delivered' && message?.role === 'user' && id !== null)
       walk.taken.add(id)
+    if (entry.kind === 'message.delivered' && message?.role === 'system_reminder' && id !== null)
+      walk.takenReminders.add(id)
+    if (entry.kind === 'message.system_reminder' && id !== null) walk.reminders.set(id, entry)
     if (entry.kind !== 'message.tool' || message === null) continue
+    noteActions(acted, message)
     const parts = toolMessageParts(entry, message)
     walk.toolParts.set(entry.entryId, parts)
     for (const part of parts) {
@@ -298,6 +315,10 @@ function walkOf(entries: readonly HistoryEntry[]): Walk {
     }
   }
   settleClosed(entries, closed)
+  for (const [call, action] of acted) {
+    const reference = bound.get(action)
+    if (reference !== undefined) walk.references.set(call, reference)
+  }
   return walk
 }
 
@@ -308,7 +329,52 @@ function linkCall(walk: Walk, part: Part): Part {
     walk.openCalls.push(part.callId)
   }
   const result = part.callId === null ? null : (walk.results.get(part.callId) ?? null)
-  return { ...part, result }
+  const reference = part.callId === null ? undefined : walk.references.get(part.callId)
+  const linked = { ...part, result, ...(reference === undefined ? {} : { reference }) }
+  if (part.callId !== null) walk.calls.set(part.callId, linked)
+  return linked
+}
+
+const endOf = (block: Plain): string | undefined => {
+  const id = isRecord(block) ? textOf(block['id']) : undefined
+  return id?.slice(id.lastIndexOf('/') + 1)
+}
+
+function noteBinding(bound: Map<string, string>, payload: Plain): void {
+  const registration = isRecord(payload) ? payload['registration'] : undefined
+  const binding = isRecord(registration) ? registration['binding'] : undefined
+  const producer = isRecord(binding) ? binding['producer'] : undefined
+  if (!isRecord(binding) || !isRecord(producer) || producer['kind'] !== 'tool') return
+  const action = textOf(binding['action'])
+  const reference = textOf(producer['call'])
+  if (action !== undefined && reference !== undefined) bound.set(action, reference)
+}
+
+function noteActions(acted: Map<string, string>, message: MessageRead): void {
+  for (const block of message.blocks) {
+    if (!isRecord(block) || block['kind'] !== 'tool_result') continue
+    const id = textOf(block['id'])
+    const call = textOf(block['callId'])
+    if (id?.endsWith('/result') === true && call !== undefined)
+      acted.set(call, id.slice(0, -'/result'.length))
+  }
+}
+
+function outcomeOf(message: MessageRead, prefix: string): ToolResultView {
+  const result: { parts: Part[]; outcome: CallOutcome } = { parts: [], outcome: 'returned' }
+  let ended = false
+  message.blocks.forEach((block, at) => {
+    if (!isRecord(block) || endOf(block) === 'named') return
+    if (isRecord(block['visibility']) && block['visibility']['toHuman'] === false) return
+    const notice = noticeOf(block)
+    if (notice !== undefined) {
+      if (!ended) result.outcome = notice
+      ended = true
+      return
+    }
+    result.parts.push(contentPart(block, `${prefix}:${at}`, message.id))
+  })
+  return result
 }
 
 const withResults = (walk: Walk, parts: readonly Part[]): Part[] =>
@@ -358,6 +424,10 @@ const userItem: ItemFrom = (walk, entry) => {
 const deliveredItem: ItemFrom = (walk, entry) => {
   const message = messageOf(entry)
   const id = idOf(message)
+  if (message?.role === 'system_reminder' && id !== null) {
+    const reminder = walk.reminders.get(id)
+    return reminder === undefined ? null : outcomeItem(walk, reminder)
+  }
   if (message === null || message.role !== 'user' || id === null || walk.drawn.has(id)) return null
   walk.drawn.add(id)
   return {
@@ -387,7 +457,31 @@ const noteItem: ItemFrom = (walk, entry) => {
   }
 }
 
-const unspoken: ItemFrom = () => null
+const BACKGROUND_OUTCOME = 'background-tool-execution'
+
+const backgroundOutcomeItem: ItemFrom = (walk, entry) => {
+  const id = idOf(messageOf(entry))
+  return id !== null && walk.takenReminders.has(id) ? null : outcomeItem(walk, entry)
+}
+
+const outcomeItem: ItemFrom = (walk, entry) => {
+  const source = isRecord(entry.payload) ? entry.payload['source'] : undefined
+  const call =
+    isRecord(source) && source['owner'] === BACKGROUND_OUTCOME
+      ? textOf(source['record'])
+      : undefined
+  const message = messageOf(entry)
+  if (call === undefined || message === null) return null
+  const found = [...walk.references].find(([, reference]) => reference === call)
+  const original = found === undefined ? undefined : walk.calls.get(found[0])
+  if (original?.kind !== 'tool-call') return null
+  const key = entry.entryId
+  const { outcome, parts } = outcomeOf(message, key)
+  const shown = parts.filter(part => part.kind === 'media')
+  const result = { outcome, parts: parts.filter(part => part.kind !== 'media') }
+  const drawn = { ...original, key: `${key}:outcome`, result, ended: true }
+  return { kind: 'message', key, role: 'tool', parts: [drawn, ...shown], live: false }
+}
 
 const markerItem =
   (label: string): ItemFrom =>
@@ -443,7 +537,8 @@ const ENTRY_ITEM: ReadonlyMap<string, ItemFrom> = new Map([
   ['message.assistant', assistantItem],
   ['message.tool', toolItem],
   ['message.tool_internal', noteItem],
-  ['message.system_reminder', unspoken],
+  ['message.system_reminder', backgroundOutcomeItem],
+  ['call.bound', () => null],
   ['message.compaction', markerItem('前面的对话已压缩')],
   ['run.started', startedItem],
   ['run.terminal', terminalItem],

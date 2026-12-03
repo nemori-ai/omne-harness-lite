@@ -20,6 +20,7 @@ import {
   LOCAL_CONCURRENT_MODEL_CALLS,
   LOCAL_DIAGNOSTICS_KINDS,
   LOCAL_DIAGNOSTICS_LIMITS,
+  LOCAL_CLIENT_HISTORY_KINDS,
   LOCAL_HISTORY_KINDS,
   WINDOWS_POWERSHELL_PRELUDE,
   LocalProfileError,
@@ -396,6 +397,9 @@ describe('localOperatorLayer over the bundled distribution', () => {
         'session.frozen',
       ]),
     )
+    // The client reads the bindings of the calls; an agent reading sessions with the Sessions tool does not.
+    expect(LOCAL_CLIENT_HISTORY_KINDS).toEqual([...LOCAL_HISTORY_KINDS, 'call.bound'])
+    expect(LOCAL_HISTORY_KINDS).not.toContain('call.bound')
   })
 
   const resultBounds = z.record(z.string(), z.object({ resultMaxBytes: z.number() }))

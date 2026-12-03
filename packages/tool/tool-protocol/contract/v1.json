@@ -1,11 +1,12 @@
 {
   "digests": {
     "1": "sha256:72a5654332bcefbddf0c1104c185a338a0875110269c43eb39954fea015957dc",
-    "2": "sha256:6aabdbc68ee89c66fc6aeaf973b8883d3850eb45b0e185e95a5f02ac6f5cf6df"
+    "2": "sha256:6aabdbc68ee89c66fc6aeaf973b8883d3850eb45b0e185e95a5f02ac6f5cf6df",
+    "3": "sha256:bba4cf7342ac0825a460d89126ba9c200f6298c84096fd9502317542af04c540"
   },
   "major": 1,
   "name": "tool",
-  "revision": 2,
+  "revision": 3,
   "rules": {
     "observations": {
       "observe-call": {
@@ -421,6 +422,66 @@
                             }
                           ]
                         }
+                      },
+                      "media": {
+                        "optional": true,
+                        "rule": {
+                          "item": {
+                            "fields": {
+                              "facts": {
+                                "optional": true,
+                                "rule": {
+                                  "kind": "json"
+                                }
+                              },
+                              "kind": {
+                                "rule": {
+                                  "kind": "literal",
+                                  "values": [
+                                    "image",
+                                    "voice",
+                                    "file"
+                                  ]
+                                }
+                              },
+                              "ref": {
+                                "rule": {
+                                  "fields": {
+                                    "bytes": {
+                                      "rule": {
+                                        "kind": "text"
+                                      }
+                                    },
+                                    "digest": {
+                                      "rule": {
+                                        "kind": "text"
+                                      }
+                                    },
+                                    "key": {
+                                      "rule": {
+                                        "kind": "text"
+                                      }
+                                    },
+                                    "mediaType": {
+                                      "rule": {
+                                        "kind": "text"
+                                      }
+                                    },
+                                    "storage": {
+                                      "rule": {
+                                        "kind": "text"
+                                      }
+                                    }
+                                  },
+                                  "kind": "object"
+                                }
+                              }
+                            },
+                            "kind": "object"
+                          },
+                          "kind": "array"
+                        },
+                        "since": 3
                       },
                       "ordinal": {
                         "rule": {

@@ -117,4 +117,19 @@ describe('the Models declaration', () => {
       failure: { kind: 'invalid' },
     })
   })
+
+  it('reads one modality written alone as a list of one, and still refuses one it does not know', () => {
+    const codec = modelsParameterCodec('search')
+    const parse = (params: unknown) => {
+      const text = JSON.stringify(params)
+      return codec.parse({ original: text, effective: text, complete: true })
+    }
+    expect(parse({ kind: 'generation', output: 'image' })).toEqual({
+      ok: { command: 'search', params: { kind: 'generation', output: ['image'] } },
+    })
+    expect(parse({ input: ['text', 'image'] })).toEqual({
+      ok: { command: 'search', params: { input: ['text', 'image'] } },
+    })
+    expect(parse({ output: 'pictures' })).toMatchObject({ failure: { kind: 'invalid' } })
+  })
 })
