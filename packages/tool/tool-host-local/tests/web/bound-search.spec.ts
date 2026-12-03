@@ -64,7 +64,12 @@ it('captures the query, native settings and physical destination before waiting 
     requested,
     signal,
   )
-  await reached.promise
+  await Promise.race([
+    reached.promise,
+    running.then(() => {
+      throw new Error('search returned before reaching the durability barrier')
+    }),
+  ])
   transport.destination.href = second.url('/changed')
   transport.configuration.language = 'de'
   requested.query = 'unapproved query'
