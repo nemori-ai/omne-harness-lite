@@ -20,7 +20,7 @@ import {
   canvasPicker,
   createCanvasUiModule,
 } from '@omne-harness/canvas-ui/cordis'
-import { createDrbUiModule, drbChoicesKey } from '@omne-harness/drb-ui/cordis'
+import { createDrbUiModule, drbChoicesKey, drbTarget } from '@omne-harness/drb-ui/cordis'
 import { createGoalUiModule } from '@omne-harness/goal-ui/cordis'
 import '@omne-harness/goal-ui/goal-ui.css'
 import '@omne-harness/human-intervention-ui/human-intervention-ui.css'
@@ -161,8 +161,9 @@ export type PageOptions = Readonly<{
 }>
 
 /** Whether the page has put its own interface where the line it boots with stood. */
-const STANDING_TARGETS = {
+export const STANDING_TARGETS = {
   calendar: () => ({ page: CALENDAR_PAGE_ID }),
+  drb: drbTarget,
   extension: (ref: string) => ({ page: ASSETS_PAGE, subject: ref }),
   job: scheduleJobTarget,
   schedule: scheduleTarget,
@@ -198,6 +199,7 @@ export function pageAssembly({ store, looks, viewing }: PageOptions): Assembly {
         modelChoices: modelChoicesKey,
         workspaceChoices: workspaceChoicesKey,
         drbChoices: drbChoicesKey,
+        drbPlace: drbTarget,
         blockReads: sessionReadsSourceKey,
         canvasElement,
         canvasPicker,
@@ -228,6 +230,7 @@ export function pageAssembly({ store, looks, viewing }: PageOptions): Assembly {
         sessionStatus,
         sessionTitles: sessionTitlesKey,
         objectPickers: notificationObjectPicker,
+        drbPlace: drbTarget,
       }),
       calendarUiModule,
       assetsUiModule,

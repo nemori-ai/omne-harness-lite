@@ -69,9 +69,9 @@ const row = () => {
   return within(facts).queryByText('归档')?.parentElement ?? null
 }
 
-async function opened(detail: unknown) {
+async function opened(detail: unknown, more: Partial<Parameters<typeof SchedulePage>[0]> = {}) {
   fake = createFakeClient<Client>(OPERATIONS)
-  render(<SchedulePage client={fake.client} tenant={TENANT} previewDelayMs={0} />)
+  render(<SchedulePage client={fake.client} tenant={TENANT} previewDelayMs={0} {...more} />)
   await answer(await fake.next('list-schedules'), {
     outcome: 'succeeded',
     body: { items: [CARD], next: null },
@@ -140,4 +140,18 @@ it('A4 a confirmation not known to have landed is asked after with the same body
   })
   expect(screen.getByText('这份日程刚被改过。')).toBeTruthy()
   expect(named('read-schedule').length).toBe(reads + 1)
+})
+
+it('the archive row opens the DRB it stores into when the assembly says where a DRB opens, and has nothing to open otherwise', async () => {
+  const gone: string[] = []
+  await opened(CONFIRMED, { onOpenDrb: drb => gone.push(drb) })
+  fireEvent.click(within(row()!).getByRole('button', { name: '打开这份 DRB' }))
+  expect(gone).toEqual(['drb_1'])
+  cleanup()
+  await opened(CONFIRMED)
+  expect(within(row()!).queryByRole('button', { name: '打开这份 DRB' })).toBeNull()
+  cleanup()
+  const elsewhere = { ...CONFIRMED, archive: { ...CONFIRMED.archive, target: 'somewhere-else' } }
+  await opened(elsewhere, { onOpenDrb: drb => gone.push(drb) })
+  expect(within(row()!).queryByRole('button', { name: '打开这份 DRB' })).toBeNull()
 })

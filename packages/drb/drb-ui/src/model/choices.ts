@@ -1,8 +1,7 @@
 import type { DrbBody, DrbProtocol } from '@omne-harness/drb-protocol'
 import { readTenantText } from '@omne-harness/public-contract'
 import type { ClientOf } from '@omne-harness/sdk/core'
-import { UNREADABLE_TEXT, readOnce, type Reading } from './reading.ts'
-import { refusedText } from './words.ts'
+import { failedText, readOnce } from './reading.ts'
 
 type Client = Pick<ClientOf<DrbProtocol>, 'list' | 'show'>
 
@@ -35,11 +34,6 @@ const choiceOf = (drb: DrbBody): DrbChoice => ({
   selectable: true,
   note: null,
 })
-
-function failedText<T>(reading: Reading<T>): string {
-  if (reading.kind === 'unreadable') return UNREADABLE_TEXT[reading.reason]
-  return reading.kind === 'refused' ? refusedText(reading.outcome, reading.body) : ''
-}
 
 export function createDrbChoices(client: Client): DrbChoices & { touch(): void } {
   const listeners = new Set<() => void>()

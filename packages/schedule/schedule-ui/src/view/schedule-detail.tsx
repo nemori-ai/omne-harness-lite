@@ -9,6 +9,7 @@ import {
   FactList,
   FactRow,
   IconButton,
+  OpenIcon,
   InlineNotice,
   PauseIcon,
   PlayIcon,
@@ -24,6 +25,7 @@ import { filledOf, type Filled } from '../model/form.ts'
 import { readOnce, useReading, type Answer } from '../model/reading.ts'
 import { useSessionTitle, type SessionTitlesReader } from '../model/session-titles.ts'
 import {
+  archiveDrb,
   archivePlace,
   authorText,
   ENDED,
@@ -55,6 +57,7 @@ export type ScheduleDetailProps = Readonly<{
   picked: Picked
   onBack: () => void
   onOpenSession?: JobDetailProps['onOpenSession']
+  onOpenDrb?: (drb: string) => void
   titles?: SessionTitlesReader
   shown?: number
   featureTitle?: (feature: string) => string | undefined
@@ -134,6 +137,7 @@ function ScheduleReading({
   round,
   onOpen,
   onOpenSession,
+  onOpenDrb,
   titles,
   featureTitle,
   notice,
@@ -201,6 +205,7 @@ function ScheduleReading({
                   client={client}
                   tenant={tenant}
                   detail={value}
+                  onOpenDrb={onOpenDrb}
                   onSaved={saved => onSaved?.(saved)}
                   onChanged={onChanged}
                 />
@@ -283,11 +288,18 @@ function ArchiveRow({
   tenant,
   detail,
   ...written
-}: Readonly<{ client: Client; tenant: TenantId; detail: ScheduleDetail }> &
+}: Readonly<{
+  client: Client
+  tenant: TenantId
+  detail: ScheduleDetail
+  onOpenDrb: ((drb: string) => void) | undefined
+}> &
   Written): JSX.Element | null {
+  const { onOpenDrb } = written
   const [state, run] = useWrite(written)
   const { archive } = detail
   if (archive === undefined) return null
+  const drb = archiveDrb(archive.target)
   const send = (confirm: boolean) => {
     const act = confirm ? 'confirm' : 'withdraw'
     const body = {
@@ -308,6 +320,11 @@ function ArchiveRow({
     <FactRow term="归档">
       <span {...scheduleArchive.props}>
         每期的成果存进{archivePlace(archive.target)}
+        {drb === undefined || onOpenDrb === undefined ? null : (
+          <IconButton label="打开这份 DRB" size="icon-compact" onClick={() => onOpenDrb(drb)}>
+            <OpenIcon aria-hidden="true" />
+          </IconButton>
+        )}
         {archive.state === 'awaiting' ? (
           <>
             {' '}

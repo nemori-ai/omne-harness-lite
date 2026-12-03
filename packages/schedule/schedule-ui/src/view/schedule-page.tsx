@@ -70,12 +70,21 @@ export type SchedulePageProps = Readonly<{
   job?: string
   schedule?: string
   onOpenSession?: JobDetailProps['onOpenSession']
+  onOpenDrb?: (drb: string) => void
   titles?: SessionTitlesReader
   previewDelayMs?: number
 }>
 
+const openersOf = (
+  onOpenSession: SchedulePageProps['onOpenSession'],
+  onOpenDrb: SchedulePageProps['onOpenDrb'],
+) => ({
+  ...(onOpenSession === undefined ? {} : { onOpenSession }),
+  ...(onOpenDrb === undefined ? {} : { onOpenDrb }),
+})
+
 export function SchedulePage(props: SchedulePageProps): JSX.Element {
-  const { client, tenant, job, schedule, onOpenSession, titles } = props
+  const { client, tenant, job, schedule, onOpenSession, onOpenDrb, titles } = props
   const id = readTenantText(tenant)
   if (id === undefined)
     return (
@@ -94,6 +103,7 @@ export function SchedulePage(props: SchedulePageProps): JSX.Element {
     ...(job === undefined ? {} : { job }),
     ...(schedule === undefined ? {} : { schedule }),
     ...(onOpenSession === undefined ? {} : { onOpenSession }),
+    ...(onOpenDrb === undefined ? {} : { onOpenDrb }),
     ...(titles === undefined ? {} : { titles }),
     ...(props.previewDelayMs === undefined ? {} : { previewDelayMs: props.previewDelayMs }),
   }
@@ -109,12 +119,13 @@ function Schedules({
   job,
   schedule,
   onOpenSession,
+  onOpenDrb,
   titles,
   previewDelayMs,
 }: Readonly<{ client: Client; tenant: TenantId }> &
   Pick<
     SchedulePageProps,
-    'job' | 'schedule' | 'onOpenSession' | 'titles' | 'previewDelayMs'
+    'job' | 'schedule' | 'onOpenSession' | 'onOpenDrb' | 'titles' | 'previewDelayMs'
   >): JSX.Element {
   const [span, setSpan] = useState<Span>('current')
   const [round, setRound] = useState(0)
@@ -125,7 +136,7 @@ function Schedules({
     return { kind: 'schedule', picked: { schedule, name: JUMPED } }
   })
   const page = useRef<HTMLDivElement>(null)
-  const opener = onOpenSession === undefined ? {} : { onOpenSession }
+  const opener = openersOf(onOpenSession, onOpenDrb)
   const readPage: ReadPage = (cursor, signal) =>
     client['list-schedules'](
       { tenant, control: null, terminal: span === 'all', cursor, limit: PAGE_LIMIT },
@@ -267,7 +278,7 @@ type PaneProps = Readonly<{
   saved: (detail: ScheduleDetail) => void
   again: () => void
 }> &
-  Pick<SchedulePageProps, 'onOpenSession' | 'titles' | 'previewDelayMs'>
+  Pick<SchedulePageProps, 'onOpenSession' | 'onOpenDrb' | 'titles' | 'previewDelayMs'>
 
 function ReadingPane({
   client,
@@ -283,11 +294,12 @@ function ReadingPane({
   saved,
   again,
   onOpenSession,
+  onOpenDrb,
   titles,
   previewDelayMs,
 }: PaneProps): JSX.Element {
   const later = previewDelayMs === undefined ? {} : { previewDelayMs }
-  const opener = onOpenSession === undefined ? {} : { onOpenSession }
+  const opener = openersOf(onOpenSession, onOpenDrb)
   const named = titles === undefined ? {} : { titles }
   if (opened?.kind === 'new')
     return (

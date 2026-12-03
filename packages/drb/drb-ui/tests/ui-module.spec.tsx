@@ -23,6 +23,7 @@ it('the entries give the module factory, its page, its parts and the key of its 
     'createDrbUiModule',
     'drbChoicesKey',
     'drbParts',
+    'drbTarget',
   ])
   expect(cordis['drbChoicesKey']).toBe('drb.choices')
   const root = (await import('@omne-harness/drb-ui')) as Record<string, unknown>

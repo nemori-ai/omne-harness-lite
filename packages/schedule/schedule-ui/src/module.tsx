@@ -46,6 +46,7 @@ export type ScheduleUiOptions = Readonly<{
   sessionStatus?: PointSink<{ readonly session: string }>
   sessionTitles?: ServiceKey<SessionTitles>
   objectPickers?: RenderPointSink<ObjectPickerSubject>
+  drbPlace?: (drb: string) => Readonly<{ page: string; subject?: string }>
 }>
 
 /** The schedule page, placed whether or not `schedule/v3` is served; and, when the assembly
@@ -65,6 +66,16 @@ export function createScheduleUiModule(options: ScheduleUiOptions = {}) {
         conversation === undefined
           ? {}
           : { onOpenSession: (session: string, run?: string) => go(conversation(session, run)) }
+      const { drbPlace } = options
+      const drbOpener =
+        drbPlace === undefined
+          ? {}
+          : {
+              onOpenDrb: (drb: string): void => {
+                const { page, subject } = drbPlace(drb)
+                shell.navigate(page, subject)
+              },
+            }
       shell.contribute('pages', {
         id: SCHEDULE_PAGE_ID,
         title: '日程',
@@ -77,6 +88,7 @@ export function createScheduleUiModule(options: ScheduleUiOptions = {}) {
               tenant={scope}
               {...namedBy(subject)}
               {...opener}
+              {...drbOpener}
               titles={sessionTitles}
             />
           ),

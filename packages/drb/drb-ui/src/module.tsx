@@ -19,6 +19,11 @@ export const DRB_PAGE_ORDER = 16
 /** The source DRB is to notification, as the server registers it on notification.sources. */
 const DRB_SOURCE = 'drb.drbs'
 
+export const drbTarget = (drb: string): Readonly<{ page: string; subject: string }> => ({
+  page: DRB_PAGE_ID,
+  subject: drb,
+})
+
 /** The DRBs a tenant has in use, on the client tree while `drbs/v2` is mounted. */
 export const drbChoicesKey = serviceKey<DrbChoices>('drb.choices')
 
@@ -66,11 +71,12 @@ export function createDrbUiModule(options: DrbUiOptions = {}) {
         title: 'DRB',
         order: DRB_PAGE_ORDER,
         icon: 'matter',
-        render: ({ scope }) =>
+        render: ({ scope, subject }) =>
           scope === undefined ? null : (
             <DrbPage
               client={client}
               tenant={scope}
+              {...(subject === undefined ? {} : { drb: subject })}
               sessions={sessions}
               onChange={choices.touch}
               placeOf={placeOf}
