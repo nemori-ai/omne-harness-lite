@@ -93,6 +93,7 @@ export async function markedOnce<P>(
   if (records === undefined) return notStarted(call.name, kept.action, why)
   const marked = await records.mark({
     tenant: call.tenant,
+    invocation: call.invocation,
     checkpoint: checkpointDigest(call.checkpoint),
   })
   if ('failure' in marked) return notStarted(call.name, kept.action, why)

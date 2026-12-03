@@ -32,6 +32,7 @@ export const categoryGateTemplateSchema = z.strictObject({
       }),
     )
     .min(1),
+  declared: z.strictObject({ default: z.enum(['deny', 'ask', 'auto']) }).optional(),
 })
 export const categoryGateTemplatesSchema = z
   .array(categoryGateTemplateSchema)
@@ -202,7 +203,7 @@ function carriedGate(
   )
 }
 
-/** Whether a template found with a capability means what the assembly names. */
+/** Whether a template found with a capability means what the assembly names: its own gates, then gates carried or declared. */
 export function templateNamed(
   templates: ReadonlyMap<string, CategoryGateTemplate>,
   found: CategoryGateTemplate,
@@ -210,11 +211,12 @@ export function templateNamed(
   const named = templates.get(found.category)
   if (named === undefined) return false
   const own = { ...found, gates: found.gates.slice(0, named.gates.length) }
+  const declared = (gate: CategoryGate) => named.declared?.default === gate.default
   return (
     canonicalText(categoryGateIdentity(named)) === canonicalText(categoryGateIdentity(own)) &&
     found.gates
       .slice(named.gates.length)
-      .every(gate => carriedGate(templates, found.category, gate))
+      .every(gate => carriedGate(templates, found.category, gate) || declared(gate))
   )
 }
 

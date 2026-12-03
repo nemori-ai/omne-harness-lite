@@ -1103,6 +1103,48 @@ it(
   },
 )
 
+it(
+  'two calls that park on the same bytes are two calls: each answer goes back once, to its own call',
+  { tags: ['slow'], timeout: 600_000 },
+  async () => {
+    const { script } = scripted()
+    const peer = await modernPeer([ECHO])
+    peers.push(peer)
+    const exit = await onReleaseTree(options(script), tree =>
+      journey(tree, LIMIT_MS, async at => {
+        await asking(tree, peer)
+        at('two sessions call book a: each parks on the same question with the same arguments')
+        const first = await tree.startSession('start: call desk book a')
+        const firstCard = await pendingCard(tree, first, `${DAY_CARD} of the first call`)
+        const second = await tree.startSession('start: call desk book a')
+        const secondCard = await pendingCard(tree, second, `${DAY_CARD} of the second call`)
+
+        at('the person answers both: the peer gets two answers, and each call ends with its own')
+        await answerCard(tree, firstCard, ['--text', 'Tuesday'], 'reply-first')
+        await settled(
+          tree,
+          'the first answer to reach the peer',
+          async () => peer.answers.length,
+          n => n === 1,
+        )
+        await answerCard(tree, secondCard, ['--text', 'Wednesday'], 'reply-second')
+        await settled(
+          tree,
+          'the second answer to reach the peer',
+          async () => peer.answers.length,
+          n => n === 2,
+        )
+        await sendInput(tree, first, 'start: read again')
+        expect(await lastResult(tree, first, 2)).toContain('booked room a on Tuesday')
+        await sendInput(tree, second, 'start: read again')
+        expect(await lastResult(tree, second, 2)).toContain('booked room a on Wednesday')
+        expect(peer.asked.get('tools/call')).toBe(4)
+      }),
+    )
+    expect(exit).toBe(0)
+  },
+)
+
 // The call of `report` on desk, as the Tool ledger has it.
 const reportCall = (tree: ReleaseTree) =>
   toolLedger(tree.storageRoot).find(row => row.tool === 'mcp__desk')

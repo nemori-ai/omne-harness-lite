@@ -1,24 +1,43 @@
 import { assetCategoriesKey } from '@omne-harness/assets-cordis-contract'
 import type { CategoryView } from '@omne-harness/assets'
-import { memberItemId, memberSettingItems } from '@omne-harness/plugin-host-local'
+import { memberItemId, memberSettingItems, placedData } from '@omne-harness/plugin-host-local'
 import { pluginCategory } from '@omne-harness/plugin-host-local/cordis'
 import { GUEST_TOOL_GATES } from '@omne-harness/tool-host-local'
 import { gateOfItem, gatedCategoryContract, type CategoryGate } from '../../entry/category-gates.ts'
+import {
+  declaredToolGates,
+  PERMISSION_DECLARATIONS_POINT,
+} from '../../entry/permission-declarations.ts'
 import { defineRow } from '../../row.ts'
 import { pluginEffectPorts } from './effect-ports.ts'
 
-/** The gates a plugin has beyond the one of its tools: one for each governance item the category of a data member declares for it. */
-// The default is the category's; a plugin cannot write it. The gate goes when the member goes.
+const DECLARED_DEFAULT = GUEST_TOOL_GATES.declared.default
+
+/** The gates a plugin has beyond the one of its tools: one for each governance item the category of a data member declares for it, then the ones it declares for its tools. */
+// Defaults are the categories'; a plugin cannot write one. A gate goes when its member or its declaration goes.
 export async function memberGates(
   categories: CategoryView,
   body: Parameters<typeof memberSettingItems>[1],
 ): Promise<readonly CategoryGate[]> {
   const items = await memberSettingItems(categories, body)
-  return items.flatMap(({ category, key, item }) => {
+  const carried = items.flatMap(({ category, key, item }) => {
     const title = `${key}：${item.presentation.title}`
     const gate = gateOfItem(memberItemId(category, key, item.id), title, item)
     return gate === undefined ? [] : [gate]
   })
+  const placed = placedData(body, PERMISSION_DECLARATIONS_POINT)
+  const declared = placed === undefined ? [] : declaredToolGates(placed.name, placed.items)
+  return [
+    ...carried,
+    ...declared
+      .filter(gate => !carried.some(found => found.id === gate.id))
+      .map(({ id, title, description }) => ({
+        id,
+        title,
+        description: description ?? `{name} 里点名「${title}」的工具都按这一项放行。`,
+        default: DECLARED_DEFAULT,
+      })),
+  ]
 }
 
 /** Plugin on the server. It registers Plugin as a category of the assets, with its point and what it tells of its own. */

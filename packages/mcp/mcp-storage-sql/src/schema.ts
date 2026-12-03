@@ -7,6 +7,8 @@ export const GRANT_MIGRATION = { owner: PARTICIPANT, id: 'mcp-2' }
 export const GRANT_TABLES = ['mcp_pending', 'mcp_grants', 'mcp_clients']
 export const SUBSCRIPTION_MIGRATION = { owner: PARTICIPANT, id: 'mcp-3' }
 export const SUBSCRIPTION_TABLES = ['mcp_subscriptions', 'mcp_occurrences']
+/** The continuation records keyed by the call as well: the marks without it are not carried over. */
+export const CONTINUATION_MIGRATION = { owner: PARTICIPANT, id: 'mcp-4' }
 export const OWNED_TABLES = [...TABLES, ...GRANT_TABLES, ...SUBSCRIPTION_TABLES]
 
 /** What a catalog row holds: one kind of the peer's directory. */
