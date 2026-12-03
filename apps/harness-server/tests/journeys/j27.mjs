@@ -7,10 +7,10 @@ import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, openSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { askingMode, lastSaid, pendingCards, reply } from './cards.mjs'
-import { toolCalls } from './common.mjs'
 import { openDesk } from './desk.mjs'
 import { journey, sleep } from './lib.mjs'
 import { signInAs } from './people.mjs'
+import { callsIn } from './scenario.mjs'
 
 const short = value => JSON.stringify(value ?? null).slice(0, 500)
 const runs = (d, name) => (d.history(name).match(/^#\d+ run\.terminal:/gmu) ?? []).length
@@ -116,10 +116,8 @@ await journey(
           !items.includes('mcp-docs-credential:secret'),
         short({ items, shown: shown.slice(0, 300), said: lastSaid(d, 'a').slice(0, 200) }),
       )
-      const called = toolCalls(d, 'a')
-      d.step(
-        `agent 做这份 Plugin 用的调用：${short(called.map(each => each.filter(Boolean).join(' ')))}`,
-      )
+      const called = callsIn(d.history('a'))
+      d.step(`agent 做这份 Plugin 用的调用：${short(called)}`)
 
       // 2: the person fills in the addresses and the key, as on the plugin's page.
       const own = name => ({
@@ -138,7 +136,7 @@ await journey(
           value,
         })
       }
-      const text = value => ({ kind: 'ordinary', value: { kind: 'string', value } })
+      const text = value => ({ kind: 'ordinary', value })
       const filled = [
         await set(own('docs'), 'target', text(docs.target), 'j27-docs-target'),
         await set(own('ledger'), 'target', text(ledger.target), 'j27-ledger-target'),
@@ -219,7 +217,7 @@ await journey(
       )
 
       // 6: the tool of the plugin asks the person itself.
-      const before = toolCalls(d, 'a').length
+      const before = callsIn(d.history('a')).length
       round = runs(d, 'a')
       let step = await tell('用 office 的那个工具订一下会议室 A。')
       if (step.card?.question?.kind === 'release') {
@@ -235,9 +233,9 @@ await journey(
       }
       const question = step.card?.question
       const asked = JSON.stringify(question ?? null)
-      const relayed = toolCalls(d, 'a')
+      const relayed = callsIn(d.history('a'))
         .slice(before)
-        .filter(([tool]) => tool === 'Ask')
+        .filter(call => call.startsWith('Ask '))
       check(
         '工具的问题直接到了人这里：一张问题卡，标题写明是 Plugin office 问的，题面带外部内容的标记；agent 没有用 Ask 转问',
         question?.kind === 'question' &&
@@ -263,12 +261,11 @@ await journey(
           card.includes('Plugin office 问'),
           card.replaceAll('\n', ' / ').slice(0, 400),
         )
-        await desk.page
-          .getByRole('link', { name: /插件/u })
-          .first()
-          .click()
+        await desk.page.getByRole('link', { name: /资产/u }).click()
         await sleep(2000)
-        await desk.page.getByText('office').first().click()
+        await desk.page.getByText('插件', { exact: true }).first().click()
+        await sleep(2000)
+        await desk.page.locator('main').getByText('office', { exact: true }).first().click()
         await sleep(3000)
         await desk.shot('plugin-page')
         const page = await desk.page.locator('main').innerText()
@@ -324,7 +321,7 @@ await journey(
         said.includes('周四') && /A/u.test(said),
         said.slice(0, 300),
       )
-      d.step(`全程的调用：${short(toolCalls(d, 'a').map(each => each.filter(Boolean).join(' ')))}`)
+      d.step(`全程的调用：${short(callsIn(d.history('a')))}`)
       return checks.every(Boolean)
         ? { result: '走通' }
         : { result: '走不通', where: `${String(checks.filter(ok => !ok).length)} 格不成立` }

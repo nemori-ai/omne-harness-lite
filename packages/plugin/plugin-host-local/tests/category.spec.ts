@@ -503,6 +503,95 @@ describe('the settings of a plugin', () => {
     expect(memberItemId('mcp', '-mail', 'invoke')).toMatch(/^mcp-x[0-9a-f]{32}-invoke$/u)
   })
 
+  it('ask a category only for a data member on the server, and take nothing where no category stands at the point, it is unusable, it declares no settings, or it declares none for this member', async () => {
+    const { contract } = world()
+    const text = manifest({ server: [CONVERTER, SKILL], client: [TOKENS] }, 'platform')
+    const files = { 'plugin.json': text, 'skills/tidy-up/SKILL.md': '# tidy' }
+    const answer = await contract.layout!.inspect(packageOf(files))
+    if (!('ok' in answer)) throw new Error(JSON.stringify(answer))
+    const declared = { items: [{ id: 'a' }] }
+    const asked: string[] = []
+    type Over = Readonly<{ standing?: unknown; found?: unknown }>
+    const view = (over: Over) =>
+      ({
+        atPoint: (point: string) => (asked.push(`at ${point}`), over.standing),
+        lookup: (category: string) => (asked.push(`lookup ${category}`), over.found),
+      }) as never
+    const standing = { category: 'fake' }
+    const settings = (given: unknown) => ({ settings: () => given })
+    const of = async (over: Over) =>
+      (await memberSettingItems(view(over), answer.ok)).map(each => [
+        each.category,
+        each.key,
+        each.item.id,
+      ])
+    expect(await of({ standing, found: settings(declared) })).toEqual([['fake', 'pdf', 'a']])
+    expect(asked).toEqual(['at media.converters', 'lookup fake'])
+    asked.length = 0
+    expect(await of({ found: settings(declared) })).toEqual([])
+    const unusable = { category: '', unusable: 'conflict', detail: 'two say it' }
+    expect(await of({ standing: unusable, found: settings(declared) })).toEqual([])
+    expect(asked).toEqual(['at media.converters', 'at media.converters'])
+    expect(await of({ standing })).toEqual([])
+    expect(await of({ standing, found: {} })).toEqual([])
+    expect(await of({ standing, found: settings(null) })).toEqual([])
+    await expect(
+      memberSettingItems(view({ standing }), { kind: 'object', entries: [] }),
+    ).rejects.toThrow()
+  })
+
+  it('are the secrets of the members alone when the plugin reaches out with no credential: one group for each member, said to be what that member needs', async () => {
+    const { categories, contract } = world()
+    categories.contribute({
+      point: 'x.endpoints',
+      display: { title: 't', summary: 's' },
+      contract: {
+        ...base('endpoint'),
+        judge: () => ({ ok: true }),
+        settings: () =>
+          ({
+            providerId: 'x',
+            definitionId: 'y',
+            version: 'v',
+            groups: [],
+            items: [
+              {
+                id: 'credential',
+                groupId: 'own',
+                presentation: { title: '凭据' },
+                sensitivity: 'secret',
+              },
+            ],
+          }) as never,
+      },
+    })
+    const member = (key: string) => ({ point: 'x.endpoints', key, data: {} })
+    const text = manifest({ server: [member('mail'), member('docs')] }, 'platform')
+    const answer = await contract.layout!.inspect(packageOf({ 'plugin.json': text }))
+    if (!('ok' in answer)) throw new Error(JSON.stringify(answer))
+    const settings = await contract.settings?.(answer.ok)
+    expect(settings?.groups).toEqual([
+      {
+        id: 'endpoint:mail',
+        parentId: null,
+        title: 'mail',
+        description: '这份 plugin 带来的 mail（endpoint）要的秘密。',
+        order: 1,
+      },
+      {
+        id: 'endpoint:docs',
+        parentId: null,
+        title: 'docs',
+        description: '这份 plugin 带来的 docs（endpoint）要的秘密。',
+        order: 2,
+      },
+    ])
+    expect(settings?.items.map(each => [each.id, each.groupId, each.presentation.title])).toEqual([
+      ['endpoint-mail-credential', 'endpoint:mail', 'mail：凭据'],
+      ['endpoint-docs-credential', 'endpoint:docs', 'docs：凭据'],
+    ])
+  })
+
   it('are none without a credential, and a skin declares none', async () => {
     expect(await settingsOf(undefined)).toBeNull()
     expect(await settingsOf({ hosts: ['x.io'] })).toBeNull()
