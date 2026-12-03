@@ -14,7 +14,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { join } from 'node:path'
-import { lastSaid, pendingCards, reply } from './cards.mjs'
+import { askingMode, lastSaid, pendingCards, reply } from './cards.mjs'
 import { journey, sleep } from './lib.mjs'
 
 const short = value => JSON.stringify(value ?? null).slice(0, 400)
@@ -73,6 +73,14 @@ await journey(
         await sleep(3000)
       }
       return { ended: runs(d, name) > before, cards }
+    }
+    /** Waits for a round the journey did not start by a sentence, letting through once what it asks. */
+    async function letThrough(name, before, turns) {
+      for (let turn = 0; turn < turns && runs(d, name) === before; turn += 1) {
+        const card = pendingCards(d, name)[0]?.card
+        if (card !== undefined) reply(d, card, String(once(card)), `j28-${String(Date.now())}`)
+        await sleep(3000)
+      }
     }
     const heardBy = name =>
       JSON.stringify(omne(['notification', 'list'])?.body ?? null) + d.history(name)
@@ -152,6 +160,7 @@ await journey(
     if (typeof drb !== 'string') return { result: '走不通', where: `没有建出 DRB：${short(made)}` }
     const a = d.session('a')
     await drbs('use', { drb, session: a, controlId: 'j28-use-a' })
+    const asking = askingMode(d, 'a')
     const memberOf = async name =>
       ((await show(drb))?.members ?? []).find(each => each.member?.role?.name === name)
 
@@ -160,9 +169,12 @@ await journey(
     const resumed = standing('resume')
     const ready = (await memberOf('每日提醒'))?.availability
     check(
-      '第一步 缺条件的那一样写明缺什么；在它自己的地方补上之后可用',
-      missing?.state === 'missing' && resumed?.outcome === 'succeeded' && ready?.state === 'ready',
-      short([missing, resumed?.outcome, ready]),
+      '第一步 会话在问人的模式；缺条件的那一样写明缺什么，在它自己的地方补上之后可用',
+      asking &&
+        missing?.state === 'missing' &&
+        resumed?.outcome === 'succeeded' &&
+        ready?.state === 'ready',
+      short([asking, missing, resumed?.outcome, ready]),
     )
 
     // 2: a version is kept, and the next one will not replace it.
@@ -208,7 +220,7 @@ await journey(
       request: 'j28-hand',
       words: '照我刚在这份资料里留的那句话改一下海报，改完告诉我改了什么。',
     })
-    for (let turn = 0; turn < 120 && runs(d, 'a') === ranA; turn += 1) await sleep(3000)
+    await letThrough('a', ranA, 120)
     const fate = ((await show(drb))?.handoffs ?? []).find(
       each => each.what?.input === 'j28-hand',
     )?.fate
@@ -233,7 +245,7 @@ await journey(
     const ranMail = runs(d, 'a')
     await at('/reply?thread=t-43&text=' + encodeURIComponent(OTHER))
     await at('/reply?thread=t-42&text=' + encodeURIComponent('尺寸改成 A3'))
-    for (let turn = 0; turn < 40 && runs(d, 'a') === ranMail; turn += 1) await sleep(3000)
+    await letThrough('a', ranMail, 40)
     const heard = heardBy('a')
     check(
       '第四步 张三的回信到了；别的线程的没有到',
@@ -281,6 +293,7 @@ await journey(
       short([six?.standing, lastSaid(d, 'a').slice(0, 160)]),
     )
 
+    writeFileSync(d.file('history-a.txt'), d.history('a'))
     process.kill(peer.pid, 'SIGTERM')
     return checks.every(Boolean)
       ? { result: '走通' }

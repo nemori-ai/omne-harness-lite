@@ -24,9 +24,9 @@ export function trajectory(history) {
       call.tool === 'Skills' ||
       (call.tool === 'Tools' && call.command !== 'execute') ||
       call.tool === 'OmneExtensionPoints'
-    // An answer that is a value (a JSON text) or the notice that the call went on in the background is no refusal;
+    // An answer that is a value (a JSON text), the `OK` of a forwarded call, or the notice that the call went on in the background is no refusal;
     // one that is neither of these nor `done` says why it was not done.
-    const error = !/^(done\b|[{["]|The call \S+ started in the background)/u.test(head)
+    const error = !/^(done\b|OK\b|[{["]|The call \S+ started in the background)/u.test(head)
     return {
       ...call,
       head: head.slice(0, 160),
