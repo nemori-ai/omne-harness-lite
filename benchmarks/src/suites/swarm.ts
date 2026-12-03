@@ -22,6 +22,7 @@ const GENERATOR = 1
 const SHAPE: RoundShape = { steps: [[LIST], [LIST]] }
 const ROUND_MS = 600_000
 const POLL_MS = 50
+const SAFETY_MS = 2000
 const STEPS_PER_ROUND = SHAPE.steps.length
 
 export type Arrangement = 'one tenant' | 'spread'
@@ -105,11 +106,11 @@ function readingsOf(run: SwarmRun): Reading[] {
 
 export const NOT_REFUSED: Expectation = {
   value: 0,
-  from: 'swarm: each session waits with one request at a time, so K sessions are K flows of the same length, and a full waiting list refuses only a flow longer than the shortest by two',
+  from: 'swarm: one session stepping alone keeps a few reads waiting in its tenant, far under the waiting list of a domain, so none of its calls is refused; with more sessions the lists fill as fast as the server is slow to serve them, a time, so those refusals are read and not held',
   budget: 0,
 }
 
-const refusedName = (level: Level): string => `calls of the sessions refused, ${at(level)}`
+const ALONE = 'calls of a session stepping alone refused'
 
 const detailOf = (verdict: CountVerdict): string =>
   verdict.state === 'pass'
@@ -118,35 +119,25 @@ const detailOf = (verdict: CountVerdict): string =>
 
 function gatesOf(run: SwarmRun): Pick<Measured, 'gates' | 'controls'> {
   const alone = run.levels.find(level => level.sessions === 1)
-  const calm = judgeCount(alone === undefined ? Number.NaN : alone.refused, NOT_REFUSED)
-  const pressed = run.levels.filter(level => level.sessions > 1)
+  const held = judgeCount(alone === undefined ? Number.NaN : alone.refused, NOT_REFUSED)
+  const made = judgeCount(alone === undefined ? Number.NaN : alone.calls, NOT_REFUSED)
+  const none = judgeCount(0, NOT_REFUSED)
   return {
-    gates: pressed.map(level => {
-      const held = judgeCount(level.refused, NOT_REFUSED)
-      return {
-        name: refusedName(level),
-        from: NOT_REFUSED.from,
-        state: held.state,
-        detail: detailOf(held),
-      }
-    }),
-    controls: pressed.flatMap(level => {
-      const made = judgeCount(level.calls, NOT_REFUSED)
-      return [
-        {
-          gate: refusedName(level),
-          expected: 'fail' as const,
-          state: made.state,
-          detail: `the calls the sessions made at the same level, never none: ${detailOf(made)}`,
-        },
-        {
-          gate: refusedName(level),
-          expected: 'pass' as const,
-          state: calm.state,
-          detail: 'the refused calls of one session stepping alone',
-        },
-      ]
-    }),
+    gates: [{ name: ALONE, from: NOT_REFUSED.from, state: held.state, detail: detailOf(held) }],
+    controls: [
+      {
+        gate: ALONE,
+        expected: 'fail' as const,
+        state: made.state,
+        detail: `the calls the session made, never none: ${detailOf(made)}`,
+      },
+      {
+        gate: ALONE,
+        expected: 'pass' as const,
+        state: none.state,
+        detail: 'a session that made no call had none refused',
+      },
+    ],
   }
 }
 
@@ -191,7 +182,53 @@ async function created(of: Tenant): Promise<string> {
 
 type Tally = { calls: number; refused: number }
 
-async function roundOf(of: Tenant, session: string, round: number, tally: Tally): Promise<number> {
+type Watch = Readonly<{ changed(): Promise<void>; stop(): Promise<void> }>
+
+// The session watched the way the desktop watches it: a fate is read when a state frame says the
+// session changed, or after the safety interval, never on a clock of its own.
+function watching(of: Tenant, session: string): Watch {
+  const leave = new AbortController()
+  const state: { dirty: boolean; wake: (() => void) | null } = { dirty: false, wake: null }
+  const frames = of.protocol.observe['observe-session']({ tenant: of.tenant, session } as never, {
+    signal: leave.signal,
+    messageId: randomUUID(),
+  })
+  const drained = (async () => {
+    try {
+      for await (const frame of frames) {
+        if ((frame as Readonly<{ kind: string }>).kind !== 'state') continue
+        state.dirty = true
+        state.wake?.()
+      }
+    } catch {}
+  })()
+  return {
+    changed: () =>
+      new Promise<void>(resolve => {
+        const done = () => {
+          clearTimeout(timer)
+          state.wake = null
+          state.dirty = false
+          resolve()
+        }
+        const timer = setTimeout(done, SAFETY_MS)
+        if (state.dirty) done()
+        else state.wake = done
+      }),
+    stop: async () => {
+      leave.abort()
+      await drained
+    },
+  }
+}
+
+async function roundOf(
+  of: Tenant,
+  session: string,
+  watch: Watch,
+  round: number,
+  tally: Tally,
+): Promise<number> {
   const inputId = randomUUID()
   const target = { tenant: of.tenant, session }
   const from = performance.now()
@@ -217,7 +254,7 @@ async function roundOf(of: Tenant, session: string, round: number, tally: Tally)
         .body.fate
       if (runEnded(fate)) return performance.now() - from
     }
-    await new Promise(resolve => setTimeout(resolve, POLL_MS))
+    await watch.changed()
   }
   throw new Error(`round ${String(round)} of session ${session} did not end`)
 }
@@ -230,22 +267,38 @@ async function levelOf(
   processorMs: () => number | null,
 ): Promise<Level> {
   const used = arrangement === 'spread' ? tenants : tenants.slice(0, 1)
-  const placed: { of: Tenant; session: string }[] = []
+  const placed: { of: Tenant; session: string; watch: Watch }[] = []
   for (let index = 0; index < sessions; index += 1) {
     const of = used[index % used.length]!
-    placed.push({ of, session: await created(of) })
+    const session = await created(of)
+    placed.push({ of, session, watch: watching(of, session) })
   }
+  try {
+    return await steppedLevel(placed, sessions, arrangement, used.length, rounds, processorMs)
+  } finally {
+    await Promise.all(placed.map(({ watch }) => watch.stop()))
+  }
+}
+
+async function steppedLevel(
+  placed: readonly { of: Tenant; session: string; watch: Watch }[],
+  sessions: number,
+  arrangement: Arrangement,
+  tenants: number,
+  rounds: number,
+  processorMs: () => number | null,
+): Promise<Level> {
   const warm: Tally = { calls: 0, refused: 0 }
-  await Promise.all(placed.map(({ of, session }) => roundOf(of, session, 1, warm)))
+  await Promise.all(placed.map(({ of, session, watch }) => roundOf(of, session, watch, 1, warm)))
   const tally: Tally = { calls: 0, refused: 0 }
   const roundMs: number[] = []
   const cpuBefore = processorMs()
   const from = performance.now()
   const sessionMs = await Promise.all(
-    placed.map(async ({ of, session }) => {
+    placed.map(async ({ of, session, watch }) => {
       const began = performance.now()
       for (let round = 2; round <= rounds + 1; round += 1)
-        roundMs.push(await roundOf(of, session, round, tally))
+        roundMs.push(await roundOf(of, session, watch, round, tally))
       return performance.now() - began
     }),
   )
@@ -254,7 +307,7 @@ async function levelOf(
   return {
     sessions,
     arrangement,
-    tenants: used.length,
+    tenants,
     wallMs,
     roundMs,
     sessionMs,

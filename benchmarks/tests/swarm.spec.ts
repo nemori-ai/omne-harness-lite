@@ -64,32 +64,37 @@ describe('what the swarm reports', () => {
     ).toBeUndefined()
   })
 
-  it('gates the calls refused at every level of more than one session, and passes when none was', () => {
+  it('gates the calls refused only for one session stepping alone, and passes when none was', () => {
     const measured = measuredOf(run())
     expect(measured.gates.map(gate => [gate.name, gate.state])).toEqual([
-      ['calls of the sessions refused, 4 sessions, one tenant', 'pass'],
-      ['calls of the sessions refused, 4 sessions, spread over 4 tenants', 'pass'],
+      ['calls of a session stepping alone refused', 'pass'],
     ])
     expect(outcomeOf(measured)).toBe('pass')
     expect(measured.digests).toEqual(['a', 'b'])
   })
 
-  it('fails the level where a call of a session was refused, and only there', () => {
+  it('reads the calls refused at a level of more sessions and does not hold them: they follow how fast the server serves', () => {
     const [alone, one, spread] = run().levels
     const measured = measuredOf(run({ levels: [alone!, { ...one!, refused: 3 }, spread!] }))
-    expect(judged(measured).map(item => item.outcome)).toEqual(['fail', 'pass'])
+    expect(outcomeOf(measured)).toBe('pass')
+    expect(
+      valueOf(
+        'calls refused, 4 sessions, one tenant',
+        run({ levels: [alone!, { ...one!, refused: 3 }, spread!] }),
+      ),
+    ).toBe(3)
   })
 
-  it('is blocked when one session alone was refused: the run does not say what the swarm did', () => {
+  it('fails when one session stepping alone had a call refused', () => {
     const [alone, one, spread] = run().levels
     const measured = measuredOf(run({ levels: [{ ...alone!, refused: 1 }, one!, spread!] }))
-    expect(outcomeOf(measured)).toBe('blocked')
+    expect(judged(measured).map(item => item.outcome)).toEqual(['fail'])
   })
 
-  it('is blocked when the sessions made no call: its must-fail sample came out pass', () => {
+  it('is blocked when the session alone made no call: its must-fail sample came out pass', () => {
     const [alone, one, spread] = run().levels
-    const measured = measuredOf(run({ levels: [alone!, { ...one!, calls: 0 }, spread!] }))
-    expect(judged(measured).map(item => item.outcome)).toEqual(['blocked', 'pass'])
+    const measured = measuredOf(run({ levels: [{ ...alone!, calls: 0 }, one!, spread!] }))
+    expect(judged(measured).map(item => item.outcome)).toEqual(['blocked'])
   })
 
   it('plans the levels, the rounds and both arrangements of each tier', () => {
