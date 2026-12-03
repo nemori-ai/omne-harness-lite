@@ -388,6 +388,7 @@ export const codeCommands: readonly Command[] = [
   {
     name: 'execute',
     summary: 'Run one TypeScript program and return its result.',
+    program: { kind: 'value', external: true, schema: {} },
     fields: [
       {
         name: 'code',

@@ -276,7 +276,7 @@ async function run(
   args: Record<string, unknown>,
   tools: ProgramTools | null,
   options: Readonly<{ limits?: Partial<typeof LIMITS>; signal?: AbortSignal }> = {},
-): Promise<string> {
+): Promise<string | Answered> {
   const registration = readToolRegistration(authorOf(options.limits))
   if (registration?.kind !== 'commands') throw new Error('commands')
   const operation = registration.operations.find(([name]) => name === command)?.[1]
@@ -309,14 +309,21 @@ async function run(
     attached,
   )
   if ('failure' in answer) throw new Error(String(Reflect.get(answer.failure, 'reason')))
-  return answer.ok as string
+  return answer.ok as string | Answered
 }
+type Answered = Readonly<{ text: string; data?: unknown }>
+/** What a command answers: the text a reader gets and, when the program returned a value, that value. */
+const answered = async (...asked: Parameters<typeof run>): Promise<Answered> => {
+  const given = await run(...asked)
+  return typeof given === 'string' ? { text: given } : given
+}
+const reads = async (...asked: Parameters<typeof run>) => (await answered(...asked)).text
 const execute = (
   code: string,
   tools: ProgramTools | null,
   options: Parameters<typeof run>[3] = {},
   input?: unknown,
-) => run('execute', input === undefined ? { code } : { code, input }, tools, options)
+) => reads('execute', input === undefined ? { code } : { code, input }, tools, options)
 
 const REPORTS: Readonly<Record<string, string>> = {
   a: 'paid',
@@ -374,6 +381,27 @@ return { overdue, first: known.found, wrote: await tools.Files.write({ path: "ou
       'done Code execute\nresult:\n(the program returned nothing)\ncalls: none',
     )
     expect(await execute('return typeof globalThis.kept', world.tools)).toContain('"undefined"')
+  })
+
+  it('gives the value the program returned beside the text to a caller that is no program; none when the program returns nothing', async () => {
+    const world = scripted({})
+    const code = 'return { n: input.n * 2, of: ["a"] }'
+    expect(await answered('execute', { code, input: { n: 21 } }, world.tools)).toEqual({
+      text: 'done Code execute\nresult:\n{"n":42,"of":["a"]}\ncalls: none',
+      data: { n: 42, of: ['a'] },
+    })
+    for (const [returned, data] of [
+      ['"plain text"', 'plain text'],
+      ['0', 0],
+      ['false', false],
+      ['null', null],
+    ] as const)
+      expect(await answered('execute', { code: `return ${returned}` }, world.tools)).toMatchObject({
+        data,
+      })
+    const nothing = await answered('execute', { code: 'globalThis.kept = 1' }, world.tools)
+    expect(nothing.text).toContain('(the program returned nothing)')
+    expect(nothing).not.toHaveProperty('data')
   })
 
   it('says so when input is a string that holds a JSON object or list, and changes nothing: the program reads the string', async () => {
@@ -652,9 +680,9 @@ return all.map(one => one.status === "fulfilled" ? one.value.text : [one.reason.
   it('answers a usage error, and makes no call, unless exactly one of code and path is given', async () => {
     const world = scripted(files())
     const usage = 'rejected reason=invalidInput Code execute: give exactly one of code and path'
-    expect(await run('execute', {}, world.tools)).toBe(usage)
-    expect(await run('execute', { input: 1 }, world.tools)).toBe(usage)
-    expect(await run('execute', { code: 'return 1', path: 'p.ts' }, world.tools)).toBe(usage)
+    expect(await reads('execute', {}, world.tools)).toBe(usage)
+    expect(await reads('execute', { input: 1 }, world.tools)).toBe(usage)
+    expect(await reads('execute', { code: 'return 1', path: 'p.ts' }, world.tools)).toBe(usage)
     expect(world.calls).toEqual([])
     expect(world.settled()).toBe(0)
   })
@@ -675,7 +703,7 @@ describe('Code execute by path', () => {
   it('reads the file once at position 0, runs what it read, and names the path and the digest of the text', async () => {
     const program = 'const page = await Files.read({ path: "notes" })\nreturn page.text.length'
     const world = scripted({ 'Files.read': stored(program) })
-    expect(await run('execute', { path: 'prog.ts' }, world.tools)).toBe(
+    expect(await reads('execute', { path: 'prog.ts' }, world.tools)).toBe(
       [
         'done Code execute',
         `program: prog.ts sha256:${digest(program)}`,
@@ -724,7 +752,7 @@ describe('Code execute by path', () => {
     ).rejects.toThrow(/kind=too-large/u)
     const fits = scripted({ 'Files.read': stored('return "éééé"') })
     expect(
-      await run('execute', { path: 'prog.ts' }, fits.tools, { limits: { sourceBytes: 17 } }),
+      await reads('execute', { path: 'prog.ts' }, fits.tools, { limits: { sourceBytes: 17 } }),
     ).toContain('result:\n"éééé"')
   })
 
@@ -750,7 +778,7 @@ describe('Code execute by path', () => {
     expect(await execute('return 1', world.tools)).toBe(
       'rejected reason=unavailable Code execute: unavailable',
     )
-    expect(await run('help', {}, null)).toBe(
+    expect(await reads('help', {}, null)).toBe(
       'rejected reason=unavailable Code help: program calls are not attached to this call',
     )
   })
@@ -768,7 +796,7 @@ describe('Code help', () => {
   // TL-75: Code keeps no catalogue. What a program can call is found through Tools.
   it('gives the rules, the limits here and where to find functions, and lists none', async () => {
     const world = scripted({})
-    const text = await run('help', {}, world.tools)
+    const text = await reads('help', {}, world.tools)
     expect(text).toMatch(/^done Code help\nProgram\n/u)
     expect(text).toContain(
       'Limits: 2 s of computing (waiting for a call does not count), 64 MiB of memory, 50 tool calls with at most 8 at once, 65536 bytes of result, 4096 bytes of program.',
@@ -786,8 +814,8 @@ describe('Code help', () => {
       declared(`Tool${String(index)}`, 'run', { done: 'boolean' }),
     )
     const crowded = scripted({}, { more: many })
-    const text = await run('help', {}, crowded.tools)
-    expect(text).toBe(await run('help', {}, scripted({}, { none: true }).tools))
+    const text = await reads('help', {}, crowded.tools)
+    expect(text).toBe(await reads('help', {}, scripted({}, { none: true }).tools))
     expect(crowded.asked).toEqual([])
   })
 
@@ -836,7 +864,7 @@ describe('the tools a program names', () => {
       'Files.read': async () => valued({ text: source, eof: true }),
       Lookup: async () => valued({ found: true }),
     })
-    const text = await run('execute', { path: 'prog.ts' }, world.tools)
+    const text = await reads('execute', { path: 'prog.ts' }, world.tools)
     expect(text).toMatch(
       /^done Code execute\nprogram: prog\.ts sha256:[0-9a-f]{64}\nresult:\n\{"found":true\}/u,
     )
@@ -860,7 +888,7 @@ describe('the tools a program names, when they cannot be read', () => {
         functions: true,
       },
     )
-    const text = await settled(run('execute', { path: 'prog.ts' }, world.tools))
+    const text = await settled(reads('execute', { path: 'prog.ts' }, world.tools))
     expect(text).toMatch(/^returned rejected reason=unavailable Code execute: /u)
     expect(world.calls).toEqual([])
   })
@@ -870,7 +898,7 @@ describe('the tools a program names, when they cannot be read', () => {
       { 'Files.read': async () => valued({ text: 'return await Lookup({})', eof: true }) },
       { functionsAfter: 1 },
     )
-    const text = await settled(run('execute', { path: 'prog.ts' }, world.tools))
+    const text = await settled(reads('execute', { path: 'prog.ts' }, world.tools))
     expect(text).toMatch(/^threw (Error: )+rejected reason=unavailable Code execute: /u)
     expect(text).toContain('prog.ts')
     expect(world.asked).toHaveLength(2)
@@ -954,7 +982,8 @@ describe('the definition of Code', () => {
     expect(
       definition.commands.map(command => [command.name, command.release, command.program]),
     ).toEqual([
-      ['execute', { gate: 'run' }, undefined],
+      // execute has a value, so it says in so many words that no program may call it.
+      ['execute', { gate: 'run' }, { kind: 'closed' }],
       ['help', { gate: 'run' }, undefined],
     ])
     expect(definition.gates).toEqual([{ id: 'run', title: '运行程序', default: 'auto' }])

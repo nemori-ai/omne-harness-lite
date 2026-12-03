@@ -2576,6 +2576,26 @@ export declare const LOOP_DEFINITION_CATALOG: {
         readonly variants: readonly [
         ];
     };
+    readonly code: {
+        readonly where: 'anywhere';
+        readonly fields: {
+            readonly program: LoopFieldRule;
+            readonly input: LoopFieldRule;
+        };
+        readonly outcomes: readonly [
+            "result",
+            "failed",
+            "blocked"
+        ];
+        readonly uses: readonly [
+            {
+                readonly of: 'tool';
+                readonly name: 'Code';
+            }
+        ];
+        readonly variants: readonly [
+        ];
+    };
     readonly finish: {
         readonly where: 'top';
         readonly fields: {

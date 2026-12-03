@@ -175,6 +175,28 @@ describe('what the check refuses in the shape of a graph', () => {
     expect(problemsOf(graph)).toEqual([at('invalid-field', 'take'), at('invalid-field', 'act')])
   })
 
+  it('takes the program of a code node as the text written in the graph, and its input as an expression (C206)', () => {
+    const coded = (node: Record<string, unknown>) => {
+      const graph = fanning()
+      const read = graph['nodes']['each']['body']['nodes']['read']
+      graph['nodes']['each']['body']['nodes']['read'] = {
+        kind: 'code',
+        exits: read['exits'],
+        ...node,
+      }
+      return problemsOf(graph)
+    }
+    expect(coded({ program: 'return input.line * 2', input: "{'line': item}" })).toEqual([])
+    // The program is never worked out: text that would read a name as an expression is the program.
+    expect(coded({ program: 'item' })).toEqual([])
+    expect(coded({})).toEqual([at('missing-field', 'read', null, ['each'])])
+    for (const program of [7, '', { text: 'return 1' }, ['return 1']])
+      expect(coded({ program })).toEqual([at('invalid-field', 'read', null, ['each'])])
+    expect(coded({ program: 'return 1', input: { line: 1 } })).toEqual([
+      at('invalid-field', 'read', null, ['each']),
+    ])
+  })
+
   it('refuses a map without what it runs over, with a join it does not know, or a limit that is no positive count', () => {
     const missing = fanning()
     delete missing['nodes']['each']['over']

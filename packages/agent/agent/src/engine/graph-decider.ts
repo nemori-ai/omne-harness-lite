@@ -55,6 +55,7 @@ export function outcomeOf(entry: string, heard: LoopData): string {
     case 'model':
       return modelOutcome(heard)
     case 'tool':
+    case 'code':
       return toolOutcome(heard)
     case 'extend':
       return vetoedOr(heard, 'passed')

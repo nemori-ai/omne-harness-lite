@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import type { LoopData } from '@omne-harness/agent-contract'
 import { straightLoop } from '@omne-harness/agent-contract/testing'
-import { replyText, type W2World } from './w2-world.ts'
+import { replyText, type ToolScript, type W2World } from './w2-world.ts'
 import { appendedTo, openLoop } from './loop-world.ts'
 
 const worlds: W2World[] = []
@@ -74,5 +74,65 @@ describe('a tool a loop names by its data (AG-57)', () => {
     )
     expect(issued).toEqual(['read_file', 'read_file'])
     expect(w.tools.invoke.calls).toHaveLength(2)
+  })
+})
+
+// A code node is one call of the tool Code: the program as the graph writes it, the input as it came out.
+const exits = (out: string) => ({ to: 'end', set: { out } })
+const computing = {
+  start: 'take',
+  vars: { out: null },
+  nodes: {
+    take: { kind: 'take', exits: { taken: { to: 'run' } } },
+    run: {
+      kind: 'code',
+      program: 'return input.n * 2',
+      input: '{"n": 20 + 1}',
+      exits: {
+        result: exits('"result: " + answer.text'),
+        failed: exits('"failed: " + answer.text'),
+        blocked: exits('"blocked: " + answer.text'),
+      },
+    },
+    end: { kind: 'finish', reply: 'out', exits: { vetoed: { to: 'end', back: 'budget' } } },
+  },
+} as LoopData
+
+describe('a code node (C206)', () => {
+  const computed = async (name: string, step: ToolScript) => {
+    const w = await openLoop(worlds, computing, { model: () => saying('unused')(), tool: step })
+    const landed = appendedTo(w)
+    await w.createSession(`loop-code-${name}`)
+    await w.accept('in-1', 'double it')
+    await w.until(() => w.endedRuns().length === 1, 15_000)
+    return { w, landed }
+  }
+
+  it('asks the tool Code to execute its program with the input worked out, through the path of any loop tool call, and leaves by what came back', async () => {
+    const { w, landed } = await computed('result', () => ({ content: [replyText('r', '42')] }))
+    expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
+    expect(landed.filter(entry => entry.kind === 'asked')).toMatchObject([
+      {
+        target: { kind: 'tool', tool: 'Code' },
+        request: {
+          name: 'Code',
+          arguments: { command: 'execute', code: 'return input.n * 2', input: { n: 21 } },
+        },
+      },
+    ])
+    expect(landed.filter(entry => entry.kind === 'issued')).toMatchObject([
+      { target: { kind: 'tool', tool: 'Code' } },
+      { target: { kind: 'finish' } },
+    ])
+    expect(w.tools.invoke.calls).toHaveLength(1)
+    expect(JSON.stringify(await w.modelView())).toContain('result: 42')
+  })
+
+  it('leaves by failed when the program fails', async () => {
+    const { w } = await computed('failed', () => ({
+      content: [replyText('r', 'Code execute failed')],
+      terminal: { kind: 'failed', cause: 'executor', diagnostic: 'threw' },
+    }))
+    expect(JSON.stringify(await w.modelView())).toContain('failed: Code execute failed')
   })
 })

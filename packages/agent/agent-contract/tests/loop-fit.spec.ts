@@ -48,6 +48,26 @@ describe('what a loop asks of the definition it runs for', () => {
     expect(loopNeeds(graphOf(graph), LOOP_DEFINITION_CATALOG)).toEqual(NOTHING)
   })
 
+  it('a code node asks for the tool Code, wherever it stands, though it names no tool (C206)', () => {
+    const graph = fanning()
+    graph['nodes']['each']['body']['nodes']['read'] = {
+      kind: 'code',
+      program: 'return input.line * 2',
+      input: "{'line': item}",
+      exits: graph['nodes']['each']['body']['nodes']['read']['exits'],
+    }
+    expect(loopNeeds(graphOf(graph), LOOP_DEFINITION_CATALOG)).toEqual({
+      ...NOTHING,
+      tools: ['Code'],
+    })
+    expect(loopGraphFit('doubling', graph, LOOP_DEFINITION_CATALOG, standing()).fits).toBe(false)
+    expect(loopGraphFit('doubling', graph, LOOP_DEFINITION_CATALOG, standing())).toMatchObject({
+      lacks: [{ what: 'tool', name: 'Code' }],
+    })
+    const given = standing({ tools: ['Code'] })
+    expect(loopGraphFit('doubling', graph, LOOP_DEFINITION_CATALOG, given)).toEqual({ fits: true })
+  })
+
   it('a constant that is not text names nothing', () => {
     const graph = fanning()
     graph['nodes']['each']['body']['nodes']['read']['name'] = '1 + 1'

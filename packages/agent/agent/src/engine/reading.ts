@@ -1,6 +1,6 @@
 import type { ContentBlock } from '@omne-harness/content-block'
 import type { Message } from '@omne-harness/message'
-import type { ToolDelivery } from '@omne-harness/tool-contract'
+import type { ToolDelivery, ToolResultData } from '@omne-harness/tool-contract'
 import type {
   AgentPoint,
   ActionId,
@@ -33,7 +33,26 @@ export function toolAnswer(
   return {
     ok: delivery.terminal.kind === 'completed',
     text: delivery.terminal.kind === 'failed' ? `${text}\n${delivery.terminal.diagnostic}` : text,
-    data: data.kind === 'json' ? (data.value as LoopData) : null,
+    data: data.kind === 'json' ? plainOf(data.value) : null,
+  }
+}
+
+type Tree = Extract<ToolResultData, { kind: 'json' }>['value']
+
+/** The value a result carries, as the data a node reads: the tree of a JSON value, member by member. */
+function plainOf(tree: Tree): LoopData {
+  switch (tree.kind) {
+    case 'null':
+      return null
+    case 'boolean':
+    case 'string':
+      return tree.value
+    case 'number':
+      return Number(tree.lexeme)
+    case 'array':
+      return tree.items.map(plainOf)
+    case 'object':
+      return Object.fromEntries(tree.entries.map(({ key, value }) => [key, plainOf(value)]))
   }
 }
 

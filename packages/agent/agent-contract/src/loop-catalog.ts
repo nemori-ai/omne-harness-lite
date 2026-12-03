@@ -109,6 +109,13 @@ export const LOOP_DEFINITION_CATALOG = {
     uses: [{ of: 'tool', field: 'name' }],
     variants: [],
   },
+  code: {
+    where: 'anywhere',
+    fields: { program: literal(z.string().min(1), true), input: expression(false) },
+    outcomes: ['result', 'failed', 'blocked'],
+    uses: [{ of: 'tool', name: 'Code' }],
+    variants: [],
+  },
   finish: {
     where: 'top',
     fields: { reply: expression(false) },

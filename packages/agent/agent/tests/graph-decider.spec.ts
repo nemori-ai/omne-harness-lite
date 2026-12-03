@@ -87,6 +87,9 @@ describe('what an answer the record fed amounts to for the node that asked', () 
     ['tool', { ok: true, text: 'x', data: null }, 'result'],
     ['tool', { ok: false, text: 'x', data: null }, 'failed'],
     ['tool', { ok: false, blocked: 'admission', text: 'x' }, 'blocked'],
+    ['code', { ok: true, text: 'x', data: { n: 42 } }, 'result'],
+    ['code', { ok: false, text: 'x', data: null }, 'failed'],
+    ['code', { ok: false, blocked: 'definition', text: 'x' }, 'blocked'],
     ['finish', { veto: 'not yet' }, 'vetoed'],
     ['fail', { veto: 'not yet' }, 'vetoed'],
   ] as const)('reads what %s heard, %j, as %s', (entry, heard, outcome) => {
@@ -110,6 +113,27 @@ describe('the request a call of the engine is to the driver', () => {
       { kind: 'extend', point: 'ready', object: { a: 1 } },
     ],
     [node(5, 'tool', { name: 'read' }), { kind: 'tool', tool: 'read', arguments: null }],
+    // A code node is one call of the tool Code: the program as written, the input as it came out.
+    [
+      node(5, 'code', { program: 'return input.n * 2', input: { n: 21 } }),
+      {
+        kind: 'tool',
+        tool: 'Code',
+        arguments: { command: 'execute', code: 'return input.n * 2', input: { n: 21 } },
+      },
+    ],
+    [
+      node(5, 'code', { program: 'return 1' }),
+      { kind: 'tool', tool: 'Code', arguments: { command: 'execute', code: 'return 1' } },
+    ],
+    [
+      node(5, 'code', { program: 'return input', input: null }),
+      {
+        kind: 'tool',
+        tool: 'Code',
+        arguments: { command: 'execute', code: 'return input', input: null },
+      },
+    ],
     [node(6, 'extend', { point: 'ready' }), { kind: 'extend', point: 'ready', object: null }],
     [node(7, 'finish', {}), { kind: 'finish', reply: null }],
     [node(7, 'finish', { reply: 'bye' }), { kind: 'finish', reply: 'bye' }],
@@ -126,7 +150,7 @@ describe('the request a call of the engine is to the driver', () => {
       { kind: 'fail', reason: 'big', cannotFit: true, vetoable: false },
     ],
   ] as const)('reads %j as %j', (call, request) => {
-    expect(requestFor(call)).toEqual(request)
+    expect(requestFor(call)).toStrictEqual(request)
   })
 
   it('asks a failure that names the node for what the driver cannot make a request of, or cannot withdraw', () => {
@@ -151,6 +175,9 @@ describe('the request a call of the engine is to the driver', () => {
       ],
       ['tool', { name: 7 }, 'name is not the name of a tool'],
       ['tool', { name: '' }, 'name is not the name of a tool'],
+      ['code', { program: 7 }, 'program is not the text of a program'],
+      ['code', { program: '' }, 'program is not the text of a program'],
+      ['code', {}, 'program is not the text of a program'],
       ['extend', { point: null }, 'point is not the name of a point'],
       ['finish', { reply: 7 }, 'reply is not text'],
       ['fail', { reason: 'no', cause: 'other' }, 'reason is not text, or cause is not cannot-fit'],

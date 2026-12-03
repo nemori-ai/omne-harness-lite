@@ -21,6 +21,7 @@ import {
   type ToolMessageContentBlock,
 } from '@omne-harness/tool-contract/provider'
 import { createAuthor, type CommandGates } from './author.ts'
+import type { Answer } from './program-side.ts'
 import { callsSummary, type AnsweredFailure } from './code-summary.ts'
 import { givenProgram, loadProgram, pickedSource } from './code-source.ts'
 import { codeCommands } from './commands.ts'
@@ -254,7 +255,7 @@ async function execute(
   environment: CodeAuthorEnvironment,
   execution: ToolExecutionContext,
   { inFlight, sourceBytes, ...limits }: Limits,
-): Promise<string> {
+): Promise<string | Answer> {
   const picked = pickedSource(args)
   if (typeof picked === 'string') return picked
   const tools = programToolsOf(execution)
@@ -288,8 +289,13 @@ async function execute(
     throw new Error(
       `Code execute: the calls of the program could not be settled (${calls.failure.kind}). ${NOTE}`,
     )
-  return `done Code execute\n${inputNote(input)}${from}${shown(outcome, seen.external)}\n${calls.ok}`
+  const text = `done Code execute\n${inputNote(input)}${from}${shown(outcome, seen.external)}\n${calls.ok}`
+  return valued(text, outcome.value)
 }
+
+// The value goes beside the text: a caller that is no reader takes it without parsing the text.
+const valued = (text: string, value: JsonValue | undefined): string | Answer =>
+  value === undefined ? text : { text, data: JSON.parse(writeJsonText(value)) as unknown }
 
 export function createCodeAuthor(
   construction: JsonValue,

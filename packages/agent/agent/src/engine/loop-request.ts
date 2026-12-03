@@ -29,52 +29,44 @@ export const isRecord = (value: LoopData): value is LoopFields =>
 
 export type LoopFields = Readonly<{ [key: string]: LoopData }>
 
+type Asking = (fields: LoopFields) => LoopRequest | string
+
+const ASKING = new Map<string, Asking>(
+  Object.entries<Asking>({
+    take: fields => ({ kind: 'take', wait: fields['wait'] === true }),
+    model: () => ({ kind: 'model' }),
+    compact: () => ({ kind: 'compact' }),
+    act: ({ actions: ids }) =>
+      Array.isArray(ids) && ids.length > 0 && ids.every(id => typeof id === 'string')
+        ? { kind: 'act', ids: ids as readonly string[] }
+        : 'actions is not the ids of the actions one model reply proposed',
+    tool: ({ name, arguments: given = null }) =>
+      typeof name === 'string' && name !== ''
+        ? { kind: 'tool', tool: name, arguments: given }
+        : 'name is not the name of a tool',
+    code: ({ program, input }) =>
+      typeof program === 'string' && program !== ''
+        ? { kind: 'tool', tool: 'Code', arguments: executing(program, input) }
+        : 'program is not the text of a program',
+    extend: ({ point, object = null }) =>
+      typeof point === 'string'
+        ? { kind: 'extend', point, object }
+        : 'point is not the name of a point',
+    finish: ({ reply = null }) =>
+      reply === null || typeof reply === 'string' ? { kind: 'finish', reply } : 'reply is not text',
+    fail: ({ reason, cause, vetoable }) =>
+      typeof reason === 'string' && (cause === undefined || cause === 'cannot-fit')
+        ? { kind: 'fail', reason, cannotFit: cause !== undefined, vetoable: vetoable === true }
+        : 'reason is not text, or cause is not cannot-fit',
+  }),
+)
+
+const executing = (code: string, input: LoopData | undefined): LoopData =>
+  input === undefined ? { command: 'execute', code } : { command: 'execute', code, input }
+
 /** The request a node of this kind makes with these fields, as their expressions came out; or which field is none it can make. */
 export function requestOf(entry: string, fields: LoopFields): LoopRequest | string {
-  switch (entry) {
-    case 'take':
-      return { kind: 'take', wait: fields['wait'] === true }
-    case 'model':
-    case 'compact':
-      return { kind: entry }
-    case 'act': {
-      const ids = fields['actions']
-      return Array.isArray(ids) && ids.length > 0 && ids.every(id => typeof id === 'string')
-        ? { kind: 'act', ids: ids as readonly string[] }
-        : 'actions is not the ids of the actions one model reply proposed'
-    }
-    case 'tool': {
-      const { name, arguments: given = null } = fields
-      return typeof name === 'string' && name !== ''
-        ? { kind: 'tool', tool: name, arguments: given }
-        : 'name is not the name of a tool'
-    }
-    case 'extend': {
-      const { point, object = null } = fields
-      return typeof point === 'string'
-        ? { kind: 'extend', point, object }
-        : 'point is not the name of a point'
-    }
-    case 'finish': {
-      const { reply = null } = fields
-      return reply === null || typeof reply === 'string'
-        ? { kind: 'finish', reply }
-        : 'reply is not text'
-    }
-    case 'fail': {
-      const { reason, cause } = fields
-      return typeof reason === 'string' && (cause === undefined || cause === 'cannot-fit')
-        ? {
-            kind: 'fail',
-            reason,
-            cannotFit: cause !== undefined,
-            vetoable: fields['vetoable'] === true,
-          }
-        : 'reason is not text, or cause is not cannot-fit'
-    }
-    default:
-      return `${entry} is not a call a loop can make`
-  }
+  return ASKING.get(entry)?.(fields) ?? `${entry} is not a call a loop can make`
 }
 
 /** Whether the request is the call the record holds at its ordinal; a string says how they differ. */
