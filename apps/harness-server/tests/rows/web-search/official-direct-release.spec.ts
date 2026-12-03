@@ -1,6 +1,6 @@
 // @module-tag slow
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
 import { createServer } from 'node:https'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -14,7 +14,7 @@ import { settled } from '../../support/tools-flow.ts'
 import { endedRuns, setGate } from '../authorization/release-flow-support.ts'
 
 async function directEndpoint() {
-  const directory = mkdtempSync(join(tmpdir(), 'omne-official-search-'))
+  const directory = realpathSync(mkdtempSync(join(tmpdir(), 'omne-official-search-')))
   const key = join(directory, 'key.pem')
   const cert = join(directory, 'cert.pem')
   execFileSync(
