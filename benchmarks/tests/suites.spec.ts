@@ -956,15 +956,18 @@ describe('what taking an input comes to', () => {
     })
   })
 
-  it('takes the recognition of the requests out of the reads: one more request for a part of a file is not a read that grew', () => {
-    const NAME = 'reads beyond the recognition of the requests of taking an input'
+  it('takes the recognition of the requests and what is polled on a clock out of the reads: one more request for a part of a file, or a scan that falls in the span, is not a read that grew', () => {
+    const NAME =
+      'reads beyond the recognition of the requests and what is polled on a clock of taking an input'
     const taking = (round: number, requests: number, other = 0) => ({
       ...opening(round, 30),
-      reads: 130 + 2 * requests + other,
+      reads: 130 + 2 * requests + other + (round === 4 ? 9 : 0),
       byHandler: {
         'system.identity/identity.login-by-proof': requests,
         'system.identity/identity.governance': requests,
         'system.identity/identity.standing': 0,
+        'tenant-1/notification.repository': round === 4 ? 7 : 0,
+        'context.compaction/context.compaction.tasks.read': round === 4 ? 2 : 0,
         'tenant-1/session.history': 17 + other,
       },
     })

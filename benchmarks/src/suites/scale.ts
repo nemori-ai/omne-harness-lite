@@ -113,6 +113,18 @@ export const VIEWED_BUDGET = 10
 const VIEWED = ['identity.standing', 'session.work-version']
 const RECOGNITION = ['identity.login-by-proof', 'identity.governance']
 const LEDGER_SWEEP = ['tool.due.read', 'tool.ledger.read']
+// What other domains read on a clock of their own, or when the end of a run wakes them: none of it is
+// work an input asks for, and whether a scan falls in a span follows the clock.
+const CLOCK_POLLS = [
+  'context.compaction.tasks.read',
+  'dispatch.registry',
+  'notification.repository',
+  'assets.list',
+  'drb.repository',
+  'calendar.repository',
+  'calendar.supply-read',
+  'session.search-stamp',
+]
 
 const readsBy = (span: Span, handlers: readonly string[]): number =>
   Object.entries(span.byHandler ?? {}).reduce(
@@ -135,7 +147,10 @@ const readsBeyond = (
   of: span => span.reads - readsBy(span, handlers),
 })
 
-export const OWN_READS = readsBeyond('the recognition of the requests', RECOGNITION)
+export const OWN_READS = readsBeyond(
+  'the recognition of the requests and what is polled on a clock',
+  [...RECOGNITION, ...CLOCK_POLLS],
+)
 export const UNSWEPT_READS = readsBeyond(
   'the sweep of the tool ledger',
   LEDGER_SWEEP,

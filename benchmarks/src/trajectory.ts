@@ -340,19 +340,27 @@ const NO_REQUEST = { requestBytes: 0, homeBytes: 0 }
 const SETTLE_MS = 500
 const SETTLE_LIMIT_MS = 60_000
 
+// The work a round leaves behind (its consumption, what the end of a run wakes) runs on after the
+// round is seen to end; a span begins once the server stopped reading and committing, so it holds
+// the work of its own input and not the tail of the round before.
 async function settled(lab: Lab): Promise<void> {
-  const commits = async (): Promise<number> =>
-    (await lab.readings()).commits.reduce((sum, item) => sum + item.committed, 0)
-  let last = await commits()
+  const moved = async (): Promise<number> => {
+    const readings = await lab.readings()
+    return (
+      readings.commits.reduce((sum, item) => sum + item.committed, 0) +
+      readings.reads.reduce((sum, item) => sum + item.read, 0)
+    )
+  }
+  let last = await moved()
   await until(
     async () => {
       await new Promise(done => setTimeout(done, SETTLE_MS))
-      const now = await commits()
+      const now = await moved()
       if (now === last) return true
       last = now
       return undefined
     },
-    'the server to stop committing after the round',
+    'the server to stop reading and committing after the round',
     SETTLE_LIMIT_MS,
   )
 }
@@ -504,6 +512,7 @@ export async function runRounds(
         current.script(scriptedFor(index).script)
         tables.push({ from: opened, places })
       }
+      if (!cold) await settled(current)
       const before = { readings: await current.readings() }
       const ofRound = (): readonly StepLine[] => current.steps().slice(opened)
       const ended = (): number =>
