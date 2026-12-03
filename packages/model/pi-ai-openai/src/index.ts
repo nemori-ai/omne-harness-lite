@@ -16,6 +16,12 @@ export {
   OPENAI_DIRECT_DECISIONS_RECORDS,
 } from './decisions.ts'
 export {
+  createOpenAiImagesFamily,
+  officialOpenAiImagesProfiles,
+  OPENAI_IMAGES_OWNER,
+  OPENAI_IMAGES_RECORDS,
+} from './image-generation.ts'
+export {
   createOpenAiLiveFamily,
   officialOpenAiLiveProfiles,
   OPENAI_LIVE_OWNER,

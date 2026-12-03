@@ -125,6 +125,22 @@
   .omne-media-object {
     min-width: 0;
   }
+  .omne-media-pile-card .omne-media-picture,
+  .omne-media-pile-card .omne-media-picture img {
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    border-radius: 0;
+    object-fit: cover;
+  }
+  .omne-media-pile-card .omne-media-block {
+    height: 100%;
+  }
+  .omne-media-pile-card .omne-media-read {
+    display: none;
+  }
   .omne-media-object:is([data-frame='sheet'], [data-frame='pile']) {
     height: 100%;
   }

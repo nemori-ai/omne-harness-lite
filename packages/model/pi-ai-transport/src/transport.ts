@@ -66,6 +66,7 @@ export function createPiTransport(config: PiTransportConfig): PiTransport {
     }
     const paired = sendOf(acquired.ok, request, index, {
       maxDecisionBytes: checked.limits.maxDecisionBytes,
+      maxProductBytes: checked.limits.maxProductBytes,
       json: checked.limits.json,
     })
     if (!('ok' in paired)) {

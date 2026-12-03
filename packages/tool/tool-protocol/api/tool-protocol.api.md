@@ -339,6 +339,66 @@ declare const child: {
                 ];
             };
         };
+        readonly media: {
+            readonly rule: {
+                readonly kind: 'array';
+                readonly item: {
+                    readonly kind: 'object';
+                    readonly fields: {
+                        readonly kind: {
+                            rule: {
+                                readonly kind: 'literal';
+                                readonly values: readonly [
+                                    "image",
+                                    "voice",
+                                    "file"
+                                ];
+                            };
+                        };
+                        readonly ref: {
+                            rule: {
+                                readonly kind: 'object';
+                                readonly fields: {
+                                    readonly storage: {
+                                        rule: {
+                                            readonly kind: 'text';
+                                        };
+                                    };
+                                    readonly key: {
+                                        rule: {
+                                            readonly kind: 'text';
+                                        };
+                                    };
+                                    readonly mediaType: {
+                                        rule: {
+                                            readonly kind: 'text';
+                                        };
+                                    };
+                                    readonly bytes: {
+                                        rule: {
+                                            readonly kind: 'text';
+                                        };
+                                    };
+                                    readonly digest: {
+                                        rule: {
+                                            readonly kind: 'text';
+                                        };
+                                    };
+                                };
+                            };
+                        };
+                        readonly facts: {
+                            readonly rule: {
+                                readonly kind: 'json';
+                            };
+                            readonly optional: true;
+                        };
+                    };
+                };
+            };
+            readonly optional: true;
+            readonly since: 3;
+        };
     };
 };
 declare const childrenPage: {
@@ -406,6 +466,66 @@ declare const childrenPage: {
                                     }
                                 ];
                             };
+                        };
+                        readonly media: {
+                            readonly rule: {
+                                readonly kind: 'array';
+                                readonly item: {
+                                    readonly kind: 'object';
+                                    readonly fields: {
+                                        readonly kind: {
+                                            rule: {
+                                                readonly kind: 'literal';
+                                                readonly values: readonly [
+                                                    "image",
+                                                    "voice",
+                                                    "file"
+                                                ];
+                                            };
+                                        };
+                                        readonly ref: {
+                                            rule: {
+                                                readonly kind: 'object';
+                                                readonly fields: {
+                                                    readonly storage: {
+                                                        rule: {
+                                                            readonly kind: 'text';
+                                                        };
+                                                    };
+                                                    readonly key: {
+                                                        rule: {
+                                                            readonly kind: 'text';
+                                                        };
+                                                    };
+                                                    readonly mediaType: {
+                                                        rule: {
+                                                            readonly kind: 'text';
+                                                        };
+                                                    };
+                                                    readonly bytes: {
+                                                        rule: {
+                                                            readonly kind: 'text';
+                                                        };
+                                                    };
+                                                    readonly digest: {
+                                                        rule: {
+                                                            readonly kind: 'text';
+                                                        };
+                                                    };
+                                                };
+                                            };
+                                        };
+                                        readonly facts: {
+                                            readonly rule: {
+                                                readonly kind: 'json';
+                                            };
+                                            readonly optional: true;
+                                        };
+                                    };
+                                };
+                            };
+                            readonly optional: true;
+                            readonly since: 3;
                         };
                     };
                 };
@@ -838,6 +958,17 @@ export declare const toolProtocol: {
                     readonly items: readonly {
                         readonly child: string | null;
                         readonly command: string | null;
+                        readonly media?: readonly {
+                            readonly facts?: import("@omne-harness/json-text").JsonValue;
+                            readonly kind: "file" | "image" | "voice";
+                            readonly ref: {
+                                readonly bytes: string;
+                                readonly digest: string;
+                                readonly key: string;
+                                readonly mediaType: string;
+                                readonly storage: string;
+                            };
+                        }[];
                         readonly ordinal: number;
                         readonly preview: string;
                         readonly state: "background" | "completed" | "denied" | "failed" | "queued" | "running" | "stopped" | "unknown" | "waiting";

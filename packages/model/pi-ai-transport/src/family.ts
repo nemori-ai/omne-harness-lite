@@ -1,6 +1,7 @@
 import {
   PROTOCOLS,
   type DecisionsEndpoint,
+  type GenerationEndpoint,
   type LiveEndpoint,
   type EngineEndpoint,
   type ProviderEndpoint,
@@ -21,11 +22,15 @@ import type {
   MeterRepresentation,
   MediaMeasurementFact,
   ReplayDeclaration,
+  GenerationOutput,
+  GenerationParameterDeclaration,
+  GenerationParameterName,
 } from '@omne-harness/model-contract'
 import type {
   ModelMediaLimits,
   CalibratedInputMeter,
   ModelToolPayloadAdapter,
+  SentFact,
   TransportFact,
   TransportDispatch,
   ProviderDiagnostic,
@@ -34,9 +39,9 @@ import type {
 export type PiProtocolFrame =
   | Readonly<{ kind: 'data'; value: JsonValue }>
   | Readonly<{ kind: 'end-marker' }>
-export interface PiResponseDecoder {
-  accept(frame: PiProtocolFrame): Outcome<readonly TransportFact[], ModelFault>
-  end(): Outcome<readonly TransportFact[], ModelFault>
+export interface PiResponseDecoder<F extends SentFact = TransportFact> {
+  accept(frame: PiProtocolFrame): Outcome<readonly F[], ModelFault>
+  end(): Outcome<readonly F[], ModelFault>
   /** The fault of a refused request when the engine recognizes the refusal; null leaves it to the status. */
   refused?(status: number, body: string): ModelFault | null
 }
@@ -95,7 +100,24 @@ export type PiLiveBinding = Readonly<{
   endpoint: LiveEndpoint
   release(): Promise<void>
 }>
-export type PiFamilyBinding = PiChatBinding | PiDecisionsBinding | PiLiveBinding
+export type GenerationWireField = Readonly<{
+  field: string
+  values?: Readonly<Record<string, string>>
+}>
+export type PiGenerationBinding = Readonly<{
+  supplier: Supplier
+  adoption: Adoption
+  endpoint: GenerationEndpoint
+  output: GenerationOutput
+  parameters: readonly GenerationParameterDeclaration[]
+  wire: Readonly<Partial<Record<GenerationParameterName, GenerationWireField>>>
+  release(): Promise<void>
+}>
+export type PiFamilyBinding =
+  | PiChatBinding
+  | PiDecisionsBinding
+  | PiLiveBinding
+  | PiGenerationBinding
 type EndpointOf<K extends ModelKind> = {
   [E in ProviderEndpoint]: (typeof PROTOCOLS)[E]['kind'] extends K ? E : never
 }[ProviderEndpoint]

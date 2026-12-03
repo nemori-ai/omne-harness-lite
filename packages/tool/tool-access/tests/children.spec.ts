@@ -214,6 +214,49 @@ describe('list-call-children: the items', () => {
     ])
   })
 
+  it('carries the media a retained position keeps for a person, with its facts as JSON', async () => {
+    const ref = {
+      storage: 'local',
+      key: 'k',
+      mediaType: 'image/png',
+      bytes: '9',
+      digest: 'sha256:d',
+    }
+    const facts = { kind: 'image', widthPixels: 4, heightPixels: 3 }
+    const table = tableOf([
+      position(0, {
+        state: 'retained',
+        terminal: { kind: 'completed' },
+        media: [{ kind: 'image', ref, facts }],
+      }),
+      position(1, {
+        state: 'retained',
+        terminal: { kind: 'completed' },
+        media: [{ kind: 'file', ref }],
+      }),
+      position(2, { state: 'retained', terminal: { kind: 'completed' } }),
+    ])
+    const items = await itemsOf({ table: succeed(table) })
+    expect(items.map(item => item.media)).toEqual([
+      [
+        {
+          kind: 'image',
+          ref,
+          facts: {
+            kind: 'object',
+            entries: [
+              { key: 'kind', value: { kind: 'string', value: 'image' } },
+              { key: 'widthPixels', value: { kind: 'number', lexeme: '4' } },
+              { key: 'heightPixels', value: { kind: 'number', lexeme: '3' } },
+            ],
+          },
+        },
+      ],
+      [{ kind: 'file', ref }],
+      undefined,
+    ])
+  })
+
   it('asks what a call is doing only for a position handed off in the foreground', async () => {
     const table = tableOf([
       position(1, { state: 'retained', terminal: { kind: 'completed' } }),

@@ -1,4 +1,10 @@
-import type { ContextLimits, ModelProfileDefinition, TokenLimit } from './profile.ts'
+import {
+  GENERATION_OUTPUTS,
+  type ContextLimits,
+  type GenerationValueRule,
+  type ModelProfileDefinition,
+  type TokenLimit,
+} from './profile.ts'
 
 const POSITIVE = /^[1-9][0-9]*$/
 const PERCENT = /^(100|[1-9][0-9]?)$/
@@ -41,6 +47,40 @@ function liveProblems(definition: ModelProfileDefinition<'live'>): readonly stri
   return maxSessionSeconds === null || POSITIVE.test(maxSessionSeconds) ? [] : ['maxSessionSeconds']
 }
 
+const INTEGER = /^(0|-?[1-9][0-9]*)$/
+
+function ruleProblem(rule: GenerationValueRule): boolean {
+  switch (rule.kind) {
+    case 'text':
+      return !POSITIVE.test(rule.maxLength)
+    case 'integer':
+      return (
+        !INTEGER.test(rule.min) || !INTEGER.test(rule.max) || BigInt(rule.min) > BigInt(rule.max)
+      )
+    case 'choice':
+      return rule.values.length === 0 || new Set(rule.values).size !== rule.values.length
+    case 'switch':
+      return false
+  }
+}
+
+function generationProblems(definition: ModelProfileDefinition<'generation'>): readonly string[] {
+  const problems: string[] = []
+  const input: readonly string[] = definition.input
+  if (!input.includes('text')) problems.push('input')
+  const output: readonly string[] = definition.output
+  if (output.length !== 1 || !GENERATION_OUTPUTS.some(each => each === output[0]))
+    problems.push('output')
+  if (!POSITIVE.test(definition.maxProducts)) problems.push('maxProducts')
+  const seen = new Set<string>()
+  for (const [index, declared] of definition.parameters.entries()) {
+    if (seen.has(declared.name) || ruleProblem(declared.value))
+      problems.push(`parameters.${String(index)}`)
+    seen.add(declared.name)
+  }
+  return problems
+}
+
 /** The fields of a profile that break the profile rules; empty when it may be adopted. */
 export function profileProblems(definition: ModelProfileDefinition): readonly string[] {
   switch (definition.kind) {
@@ -50,6 +90,8 @@ export function profileProblems(definition: ModelProfileDefinition): readonly st
       return decisionsProblems(definition)
     case 'live':
       return liveProblems(definition)
+    case 'generation':
+      return generationProblems(definition)
     default: {
       const _exhaustive: never = definition
       return _exhaustive

@@ -1,5 +1,5 @@
 import type { CallAccount } from '@omne-harness/call-account'
-import type { ContentBlock } from '@omne-harness/content-block'
+import type { ContentBlock, ContentReference } from '@omne-harness/content-block'
 import type { JsonValue } from '@omne-harness/json-text'
 import type { TenantId } from '@omne-harness/legal-identity'
 import type { Outcome } from '@omne-harness/operation-result'
@@ -52,10 +52,14 @@ import type {
 import type { Reply } from './results.ts'
 
 export type DecisionValue = ToolDecision<JsonValue>
-/** Stores a product and holds it for the given holder in one step. */
+/** Stores a product and holds it for the given holder in one step, or holds one media already keeps. */
 export interface ToolMediaStore<P> {
   put(
     input: Access<P> & Readonly<{ holder: ConsumerRef; mediaType: string; bytes: Uint8Array }>,
+  ): Promise<Outcome<ToolMediaProduct, ToolPrimitiveFailure>>
+  /** Another tenant's reference, one being deleted and none are refused alike. */
+  hold(
+    input: Access<P> & Readonly<{ holder: ConsumerRef; ref: ContentReference }>,
   ): Promise<Outcome<ToolMediaProduct, ToolPrimitiveFailure>>
 }
 export interface ToolDecisionBridge<P> {

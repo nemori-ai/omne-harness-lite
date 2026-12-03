@@ -8,6 +8,7 @@ import type {
   Adoption,
   ConsumerRef,
   DecisionsModelRequest,
+  GenerationModelRequest,
   LiveModelRequest,
   FixedModelRequest,
   LlmModelRequest,
@@ -15,7 +16,14 @@ import type {
   Supplier,
   ToolDeclaration,
 } from './root.ts'
-import type { ModelModality, ParameterAdoption, ReplayDeclaration } from './profile.ts'
+import {
+  GENERATION_PARAMETERS,
+  type GenerationParameterName,
+  type ModelModality,
+  type ParameterAdoption,
+  type ReplayDeclaration,
+} from './profile.ts'
+import type { GenerationParameter } from './generation-call.ts'
 import type { ModelInputRejection } from './judge-request.ts'
 import { rejected } from './input-tree.ts'
 import { isJudgedMessage } from './judged-messages.ts'
@@ -515,6 +523,44 @@ function liveRequest(value: unknown, field: string): Checked<LiveModelRequest> {
   })
 }
 
+const isGenerationName = (value: unknown): value is GenerationParameterName =>
+  GENERATION_PARAMETERS.some(name => name === value)
+
+function generationParameter(value: unknown, field: string): Checked<GenerationParameter> {
+  const record = closed(value, ['name', 'value'], field)
+  if ('failure' in record) return record
+  const { name, value: given } = record.ok
+  if (!isGenerationName(name)) return rejected(`${field}/name`, 'value')
+  return typeof given === 'boolean' || typeof given === 'string'
+    ? succeed({ name, value: given })
+    : rejected(`${field}/value`, 'type')
+}
+
+/** A generation request: its parameters sorted by name, each once, and an instant it must end by. */
+function generationRequest(value: unknown, field: string): Checked<GenerationModelRequest> {
+  const record = closed(value, [...COMMON_KEYS, 'parameters', 'deadline'], field)
+  if ('failure' in record) return record
+  const routing = requestRouting(record.ok, field)
+  if ('failure' in routing) return routing
+  const source = adoption(record.ok.source, `${field}/source`)
+  if ('failure' in source) return source
+  const parameters = sequence(record.ok.parameters, `${field}/parameters`, generationParameter)
+  if ('failure' in parameters) return parameters
+  const names = parameters.ok.map(parameter => parameter.name)
+  if (names.some((name, index) => index > 0 && (names[index - 1] ?? '') >= name))
+    return rejected(`${field}/parameters`, 'value')
+  const deadline = text(record.ok.deadline, `${field}/deadline`)
+  if ('failure' in deadline) return deadline
+  if (Number.isNaN(Date.parse(deadline.ok))) return rejected(`${field}/deadline`, 'value')
+  return succeed({
+    kind: 'generation',
+    ...routing.ok,
+    parameters: parameters.ok,
+    deadline: deadline.ok,
+    source: source.ok,
+  })
+}
+
 export function requestShape(value: unknown, field: string): Checked<FixedModelRequest> {
   if (!isRecord(value)) return rejected(field, 'type')
   switch (value.kind) {
@@ -524,6 +570,8 @@ export function requestShape(value: unknown, field: string): Checked<FixedModelR
       return decisionsRequest(value, field)
     case 'live':
       return liveRequest(value, field)
+    case 'generation':
+      return generationRequest(value, field)
     default:
       return rejected(`${field}/kind`, Object.hasOwn(value, 'kind') ? 'value' : 'missing')
   }

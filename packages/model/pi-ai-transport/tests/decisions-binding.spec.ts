@@ -1,3 +1,4 @@
+import type { SentFact } from '@omne-harness/model-contract/provider'
 import { readJsonText, writeJsonText } from '@omne-harness/json-text'
 import {
   DECISION_REPRESENTATION,
@@ -7,7 +8,6 @@ import {
   type FixedModelRequest,
   type Supplier,
 } from '@omne-harness/model-contract'
-import type { TransportFact } from '@omne-harness/model-contract/provider'
 import { describe, expect, it } from 'vitest'
 import { bindDecisions } from '../src/decisions/binding.ts'
 import { prepareDecision } from '../src/decisions/codec.ts'
@@ -74,7 +74,7 @@ const frameOf = (body: unknown) => {
   return { kind: 'data', value: read.value } as const
 }
 const decoder = () => send().createDecoder(ACCOUNTING)
-const factsOf = (step: { ok: readonly TransportFact[] } | { failure: unknown }) => {
+const factsOf = (step: { ok: readonly SentFact[] } | { failure: unknown }) => {
   if (!('ok' in step)) throw new Error(JSON.stringify(step))
   return step.ok
 }

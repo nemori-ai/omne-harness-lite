@@ -94,7 +94,7 @@ import {
   createSlashCommandUiModule,
   slashCommandComposerKey,
 } from '@omne-harness/slash-command-ui/cordis'
-import { createToolUiModule } from '@omne-harness/tool-ui/cordis'
+import { createToolUiModule, toolCallMedia } from '@omne-harness/tool-ui/cordis'
 import { storedLayouts } from '@omne-harness/usage-ui'
 import { createUsageUiModule } from '@omne-harness/usage-ui/cordis'
 import '@omne-harness/usage-ui/usage-ui.css'
@@ -298,6 +298,7 @@ export function pageAssembly({ store, looks, viewing }: PageOptions): Assembly {
         assets: assetGovernanceKey,
         canvasElement,
         canvasIntake,
+        callMedia: toolCallMedia,
       }),
       sessionReadsUiModule,
       createCanvasUiModule({ preferences: storedCanvasPreferences(store) }),

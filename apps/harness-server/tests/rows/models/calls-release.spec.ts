@@ -8,7 +8,7 @@ import { answeringDecisions, type AskedDecision } from '../../support/decisions-
 import { askerIn, plannedFollowing } from '../../support/planned-calls.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
 import { historyOf, onReleaseTree, pollUntil } from '../../support/release-tree.ts'
-import { answersOf, forwardedCalls, modelCallOf, models, usable } from './support.ts'
+import { answersOf, callsByCommand, modelCallOf, models, usable } from './support.ts'
 
 const PROMPT = 'models-call-prompt: name one prime number'
 const ASK = {
@@ -74,13 +74,13 @@ describe('the Models calls on the release tree (C3, C4)', () => {
         // The call took each result before Model pushed it again: the push is saved, Model acknowledges
         // and cleans up, and nothing reaches the session as a late reminder.
         const tenant = tenantOf(savedTenant(tree.home))
-        const calls = forwardedCalls(said, tenant)
-        expect(calls).toHaveLength(2)
-        for (const [index, purpose] of (['chat', 'decide'] as const).entries())
+        const calls = await callsByCommand(tree, tenant, session)
+        expect(Object.keys(calls).sort()).toEqual(['chat', 'decide'])
+        for (const purpose of ['chat', 'decide'] as const)
           await pollUntil(
             `the ${purpose} Model call to be acknowledged and cleaned up`,
             async () =>
-              (await modelCallOf(tree, tenant, session, calls[index] ?? '', purpose)).custody,
+              (await modelCallOf(tree, tenant, session, calls[purpose] ?? '', purpose)).custody,
             custody => custody.kind === 'acknowledged' && custody.cleanup === 'released',
           )
         const late = (await historyOf(tree, session)).filter(entry =>

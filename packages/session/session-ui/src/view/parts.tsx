@@ -8,6 +8,7 @@ import {
   FactList,
   FactRow,
   IconButton,
+  MediaPile,
   MoreIcon,
   ProcessIcon,
   ProcessLine,
@@ -284,7 +285,9 @@ const inBubble = (part: Part): boolean =>
 
 const MEDIA_WORD: Readonly<Record<string, string>> = { image: '图片', voice: '语音', file: '文件' }
 
-function MediaPart({ part }: { readonly part: Extract<Part, { kind: 'media' }> }) {
+type MediaPart = Extract<Part, { kind: 'media' }>
+
+function MediaPart({ part }: { readonly part: MediaPart }) {
   const slot = useContext(BlockSlotContext)
   const placeholder = (
     <p className="omne-placeholder">
@@ -294,6 +297,55 @@ function MediaPart({ part }: { readonly part: Extract<Part, { kind: 'media' }> }
   return slot === null || part.source === null
     ? placeholder
     : slot(part.media, part.source, placeholder)
+}
+
+const MEDIA_NOUN: Readonly<Record<string, string>> = {
+  image: '张图',
+  voice: '段语音',
+  file: '个文件',
+}
+
+function MediaGroup({
+  items,
+  side,
+}: {
+  readonly items: readonly MediaPart[]
+  readonly side: 'start' | 'end'
+}) {
+  const kinds = new Set(items.map(item => item.media))
+  const noun = kinds.size === 1 ? (MEDIA_NOUN[items[0]!.media] ?? '项') : '项'
+  return (
+    <MediaPile
+      side={side}
+      label={`${String(items.length)} ${noun}`}
+      items={items.map(part => ({ key: part.key, content: <MediaPart part={part} /> }))}
+    />
+  )
+}
+
+type GroupedMedia = Readonly<{
+  kind: 'media-group'
+  key: string
+  items: readonly MediaPart[]
+}>
+
+function groupMedia(words: readonly Part[]): readonly (Part | GroupedMedia)[] {
+  const runs: (Part | GroupedMedia)[] = []
+  let media: MediaPart[] = []
+  const close = () => {
+    if (media.length === 1) runs.push(media[0] as MediaPart)
+    else if (media.length > 1) runs.push({ kind: 'media-group', key: media[0]!.key, items: media })
+    media = []
+  }
+  for (const part of words) {
+    if (part.kind === 'media') media.push(part)
+    else {
+      close()
+      runs.push(part)
+    }
+  }
+  close()
+  return runs
 }
 
 function BubblePart({
@@ -399,14 +451,22 @@ function Parts({
       {runsOf(parts).map(run => {
         if ('line' in run)
           return <LinePart key={run.key} part={run.line} live={live && run.key === last} />
-        const words = run.words.map(part => (
-          <BubblePart
-            key={part.key}
-            part={part}
-            live={live}
-            linked={role === 'assistant' || role === 'tool'}
-          />
-        ))
+        const words = groupMedia(run.words).map(part =>
+          part.kind === 'media-group' ? (
+            <MediaGroup
+              key={part.key}
+              items={part.items}
+              side={role === 'user' ? 'start' : 'end'}
+            />
+          ) : (
+            <BubblePart
+              key={part.key}
+              part={part}
+              live={live}
+              linked={role === 'assistant' || role === 'tool'}
+            />
+          ),
+        )
         return role === undefined ? (
           <div key={run.key} className="omne-process-reading">
             {words}

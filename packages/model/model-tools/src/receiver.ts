@@ -9,11 +9,12 @@ import {
   type ModelResultReceiver,
   type ModelSavedReceipt,
 } from '@omne-harness/model-contract'
+import type { ContentBlock } from '@omne-harness/content-block'
 import type { WaitRecord } from '@omne-harness/tool-contract'
 import { isCallWait } from './bridge.ts'
 import { digestOf } from './contract.ts'
 import { callCompletion } from './identities.ts'
-import { contentOf, lateText } from './outcome.ts'
+import { contentOf, lateText, shownProducts } from './outcome.ts'
 import { OWNER } from './protocol.ts'
 
 /** What Tool keeps of the call that made a Model call: whether it ended, and its waits. Null: no such call. */
@@ -26,11 +27,17 @@ export type CallWaits =
 
 export type SendAnswer = 'sent' | Readonly<{ refused: 'archived' | 'no-such-session' }> | 'unknown'
 
-/** Sends the result of a Model call into the session that made it; the same request is recalled, not sent twice. */
+/** Sends a Model call's result, with the blocks only the person sees, into its session; a request is recalled, not sent twice. */
 export interface ModelResultSessions {
   send(
     tenant: TenantId,
-    input: Readonly<{ session: string; request: string; text: string; wake: boolean }>,
+    input: Readonly<{
+      session: string
+      request: string
+      text: string
+      shown: readonly ContentBlock[]
+      wake: boolean
+    }>,
   ): Promise<SendAnswer>
 }
 
@@ -76,8 +83,9 @@ export function createModelsReceiver(input: ModelsReceiverInput): ModelResultRec
       contentOf(consumer.purpose, parts),
     )
     const request = `model-result/${digestOf([call, key.result])}`
+    const shown = consumer.purpose === 'generate' ? shownProducts(parts) : []
     const sent = await sessions
-      .send(tenant, { session: consumer.work, request, text, wake })
+      .send(tenant, { session: consumer.work, request, text, shown, wake })
       .catch(() => 'unknown' as const)
     if (sent === 'sent') return saved(call, delivery)
     if (sent === 'unknown') return fail({ kind: 'outcome-unknown' })

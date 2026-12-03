@@ -1,3 +1,4 @@
+import type { SentFact } from '@omne-harness/model-contract/provider'
 // @module-tag slow — starts an openssl child process and a real local HTTPS server
 import {
   decisionAnswersOf,
@@ -6,7 +7,6 @@ import {
   type FixedModelRequest,
   type Supplier,
 } from '@omne-harness/model-contract'
-import type { TransportFact } from '@omne-harness/model-contract/provider'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { defineDecisionsFamily } from '../src/family-kit/index.ts'
 import { composeFamilies, recordAdoption, recordProvider } from '../src/family-table.ts'
@@ -121,8 +121,8 @@ async function run(
   }
 }
 
-const kinds = (facts: readonly TransportFact[]) => facts.map(fact => fact.kind)
-const ended = (facts: readonly TransportFact[]) => facts.at(-1)
+const kinds = (facts: readonly SentFact[]) => facts.map(fact => fact.kind)
+const ended = (facts: readonly SentFact[]) => facts.at(-1)
 
 describe('a decision dispatch through the transport', () => {
   it('sends the ask once as one JSON body and hands over the answers as one sealed block, then the account', async () => {

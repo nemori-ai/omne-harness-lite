@@ -22,6 +22,8 @@ export type {
   ModelMediaFailure,
   ModelMediaLimits,
   ModelMediaSource,
+  ModelProductStore,
+  ProductStoreFailure,
   ModelProvider,
   ModelRetryPolicy,
   ModelSendBoundary,
@@ -37,6 +39,8 @@ export type {
   SendResult,
   TransportDispatch,
   TransportFact,
+  ProductFact,
+  SentFact,
   TransportTermination,
   WriteContext,
 } from '../provider-protocol.ts'
@@ -59,6 +63,7 @@ export type {
 export type { ModelTextTokenizer, TokenizationFailure, TokenizationSegment } from '../tokenizer.ts'
 export type { ModelDecisionPreparation } from '../decision-preparation.ts'
 export type { ModelLivePreparation } from '../live-preparation.ts'
+export type { ModelGenerationPreparation } from '../generation-preparation.ts'
 export type {
   ModelBindingFailure,
   ModelDriveInput,

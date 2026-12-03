@@ -1,3 +1,4 @@
+import type { SentFact } from '@omne-harness/model-contract/provider'
 import { readJsonText, writeJsonText } from '@omne-harness/json-text'
 import {
   decisionAnswersOf,
@@ -5,7 +6,6 @@ import {
   type DecisionsModelRequest,
   type Supplier,
 } from '@omne-harness/model-contract'
-import type { TransportFact } from '@omne-harness/model-contract/provider'
 import { describe, expect, it } from 'vitest'
 import { bindDecisions } from '../src/decisions/binding.ts'
 import { DECISION_WIRES } from '../src/decisions/wire.ts'
@@ -102,7 +102,7 @@ function decoded(body: unknown, asked?: DecisionAsk) {
   if (!('ok' in end)) return end
   return { ok: [...step.ok, ...end.ok] }
 }
-const sealedOf = (facts: readonly TransportFact[]) =>
+const sealedOf = (facts: readonly SentFact[]) =>
   facts.flatMap(fact => (fact.kind === 'block-seal' ? [{ kind: 'sealed', block: fact.block }] : []))
 
 describe('an ask written in the second wire shape', () => {

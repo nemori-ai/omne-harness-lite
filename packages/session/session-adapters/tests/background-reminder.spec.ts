@@ -73,7 +73,7 @@ describe('the reminder a backgrounded outcome becomes', () => {
     for (const [effect, text] of effects) expect(head(delivery({ effect }))).toContain(text)
   })
 
-  it('carries only the model-visible content, then the summary of an offloaded output', () => {
+  it('carries the content the person sees as well as what the model sees, then the summary of an offloaded output', () => {
     const message = backgroundReminder(
       CALL,
       delivery({
@@ -87,7 +87,11 @@ describe('the reminder a backgrounded outcome becomes', () => {
       }),
     )
     expect(message.role).toBe('system_reminder')
-    expect(message.blocks.slice(1)).toEqual([block('blk_a', 'shown'), block('blk_s', 'summary')])
+    expect(message.blocks.slice(1)).toEqual([
+      block('blk_a', 'shown'),
+      block('blk_h', 'for humans', 'text', false),
+      block('blk_s', 'summary'),
+    ])
     const text = (message.blocks[0] as { text: string }).text
     expect(text).toContain(`The full output of call ${CALL} is kept with its result`)
     expect(text).toContain(`2 attachment(s) of call ${CALL} are kept with its result`)
@@ -102,5 +106,19 @@ describe('the reminder a backgrounded outcome becomes', () => {
     expect(other.id).not.toBe(one.id)
     expect(other.blocks[0]!.id).not.toBe(one.blocks[0]!.id)
     expect(one.id).toMatch(/^msg_[A-Za-z0-9_-]{22,64}$/u)
+  })
+
+  it('ends the id of its head with how the call ended, as the notices of a tool message do', () => {
+    const ends: readonly (readonly [ToolTerminal, string])[] = [
+      [{ kind: 'completed' }, 'returned'],
+      [{ kind: 'failed', cause: 'executor', diagnostic: 'exit 2' }, 'failed'],
+      [{ kind: 'unavailable', reason: 'no shell' }, 'failed'],
+      [{ kind: 'interrupted', cause: { kind: 'foreground-limit' } }, 'stopped'],
+      [{ kind: 'no-response', wait: 'w' as never, reason: 'nobody' }, 'failed'],
+    ]
+    for (const [terminal, end] of ends)
+      expect(backgroundReminder(CALL, delivery({ terminal })).blocks[0]!.id).toMatch(
+        new RegExp(`^blk_[A-Za-z0-9_-]+/${end}$`, 'u'),
+      )
   })
 })

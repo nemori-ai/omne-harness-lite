@@ -1,6 +1,7 @@
 import type {
   MaterializedTransport,
   PreparedTransport,
+  SentFact,
   TransportFact,
 } from '@omne-harness/model-contract/provider'
 import { fail, succeed } from '@omne-harness/operation-result'
@@ -73,7 +74,7 @@ function materializing(change: (materialized: MaterializedTransport) => Material
   })
 }
 
-function streaming(change: (facts: AsyncIterable<TransportFact>) => AsyncIterable<TransportFact>) {
+function streaming(change: (facts: AsyncIterable<SentFact>) => AsyncIterable<SentFact>) {
   return materializing(materialized => ({
     ...materialized,
     start: signal => change(materialized.start(signal)),

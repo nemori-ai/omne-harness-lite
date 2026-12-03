@@ -1,5 +1,5 @@
+import type { SentFact } from '@omne-harness/model-contract/provider'
 // @module-tag slow — starts an openssl child process and a real local HTTPS server
-import type { TransportFact } from '@omne-harness/model-contract/provider'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { network } from './support/exchange.ts'
 import {
@@ -24,7 +24,7 @@ afterAll(() => certificate.dispose())
 async function run(
   handler: RequestHandler | null,
   observer?: () => void,
-): Promise<Readonly<{ order: string[]; facts: TransportFact[] }>> {
+): Promise<Readonly<{ order: string[]; facts: SentFact[] }>> {
   const server = await startHttpsServer(certificate, handler ?? (() => {}))
   const url = new URL(PATH, server.url).href
   if (handler === null) await server.close()
@@ -37,7 +37,7 @@ async function run(
       observer?.()
     },
   })
-  const facts: TransportFact[] = []
+  const facts: SentFact[] = []
   try {
     const stream = (await transport.materialize()).start(new AbortController().signal)
     for await (const fact of stream) {

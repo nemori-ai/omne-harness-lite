@@ -34,7 +34,13 @@ const openWait = (contract = callWait.adoption): WaitRecord =>
   ({ phase: 'open', intent: { kind: 'ask', wait: WAIT, schemas: { contract } } }) as never
 
 function world(
-  start: Readonly<{ termination?: Termination; position?: string; model?: boolean }> = {},
+  start: Readonly<{
+    termination?: Termination
+    position?: string
+    model?: boolean
+    purpose?: string
+    parts?: readonly ResultPart[]
+  }> = {},
 ) {
   const state = {
     termination: start.termination ?? null,
@@ -49,20 +55,25 @@ function world(
     pages: ['seven'],
     next: true,
     tasks: [] as unknown[],
+    dispatches: [] as unknown[] | null,
   }
   const cancelled: string[] = []
   const reads: string[] = []
   const page = (at: number) => ({
     kind: 'reading',
     page: {
-      parts: [textPart(state.pages[at] ?? '')],
+      parts: start.parts ?? [textPart(state.pages[at] ?? '')],
       next: at + 1 < state.pages.length ? String(at + 1) : null,
     },
   })
   const callState = () => {
     const base = {
       call: ids.call,
-      consumer: { ...ids.consumer, position: start.position ?? TOOL_CALL },
+      consumer: {
+        ...ids.consumer,
+        position: start.position ?? TOOL_CALL,
+        purpose: start.purpose ?? ids.consumer.purpose,
+      },
     }
     const { termination } = state
     return termination === null
@@ -80,6 +91,8 @@ function world(
             : { kind: 'not-accepted' },
         )
       },
+      dispatches: async () =>
+        state.dispatches === null ? fail({ kind: 'unavailable' }) : succeed(state.dispatches),
       cancel: async ({ operation }: { operation: string }) => {
         cancelled.push(operation)
         if (state.cancel === 'throws') throw new Error('Model is down')
@@ -427,5 +440,65 @@ describe('the bridge of the wait of a Models call', () => {
       await resolve(world({ termination: { kind: 'completed', reason: 'stop' } })),
     )
     expect(whole).toContain('{"key":"limit","value":{"kind":"boolean","value":false}}')
+  })
+
+  const REF = {
+    storage: 'local',
+    key: 'k'.repeat(64),
+    mediaType: 'image/png',
+    bytes: '2048',
+    digest: `sha256:${'d'.repeat(64)}`,
+  }
+  const FACTS = { kind: 'image', widthPixels: 1024, heightPixels: 1536 }
+  function imagePart(): ResultPart {
+    const block = judgeContentBlock({
+      kind: 'image',
+      id: 'blk_product',
+      visibility: { toHuman: true, toModel: true },
+      ref: REF,
+      transcript: null,
+      facts: FACTS,
+    })
+    if ('rejected' in block) throw new Error('fixture')
+    return { kind: 'sealed', block: block.ok, trims: [] } as ResultPart
+  }
+  const contentOf = (resolved: unknown): unknown => {
+    const value = (resolved as { ok: { value: { entries: { key: string; value: unknown }[] } } }).ok
+      .value
+    const content = value.entries.find(entry => entry.key === 'content')?.value as {
+      value: string
+    }
+    return JSON.parse(content.value)
+  }
+  const account = (lexeme: string) => ({
+    subject: { kind: 'model_call', id: 'd' },
+    usage: [{ name: 'output', state: 'known', lexeme, unit: 'token' }],
+    cost: [{ state: 'known', lexeme: '0.04', unit: 'USD', source: 'billable' }],
+    trimmed: { state: 'unknown', unit: 'token' },
+    place: 'openrouter',
+    duration: { state: 'unknown' },
+    receipt: 'received',
+    revision: '1',
+  })
+
+  it('answers a generation with each product and the account of the dispatch that settled it', async () => {
+    const generation = () =>
+      world({
+        termination: { kind: 'completed', reason: 'stop' },
+        purpose: 'generate',
+        parts: [imagePart()],
+      })
+    const w = generation()
+    w.state.dispatches = [{ account: null }, { account: account('4160') }, { account: null }]
+    expect(contentOf(await resolve(w))).toEqual({
+      products: [{ kind: 'image', ref: REF, facts: FACTS }],
+      usage: [{ name: 'output', state: 'known', lexeme: '4160', unit: 'token' }],
+      cost: [{ state: 'known', lexeme: '0.04', unit: 'USD', source: 'billable' }],
+    })
+    const unread = generation()
+    unread.state.dispatches = null
+    expect(contentOf(await resolve(unread))).toEqual({
+      products: [{ kind: 'image', ref: REF, facts: FACTS }],
+    })
   })
 })

@@ -4,17 +4,20 @@ import type { WaitRecord } from '@omne-harness/tool-contract'
 import {
   callCompletion,
   createModelsReceiver,
+  identitiesOf,
   verifyModelsHandoff,
   type CallWaits,
   type SendAnswer,
 } from '../src/index.ts'
 import { contentOf } from '../src/outcome.ts'
+import { judgeContentBlock } from '@omne-harness/content-block'
 import { SESSION, TOOL_CALL, VERSION, delivery, ids, value, wait } from './deliveries.ts'
 import { TENANT } from './world.ts'
 
 function world(read: CallWaits | 'throws', answer: SendAnswer | null | 'throws' = 'sent') {
   const scheduled: string[] = []
   const sent: { session: string; text: string; wake: boolean; request: string }[] = []
+  const shown: unknown[][] = []
   const receiver = createModelsReceiver({
     callOf: async () => {
       if (read === 'throws') throw new Error('Tool is down')
@@ -32,6 +35,7 @@ function world(read: CallWaits | 'throws', answer: SendAnswer | null | 'throws' 
                 wake: input.wake,
                 request: input.request,
               })
+              shown.push([...input.shown])
               if (answer === 'throws') throw new Error('Session is down')
               return answer
             },
@@ -43,7 +47,7 @@ function world(read: CallWaits | 'throws', answer: SendAnswer | null | 'throws' 
       delivery: given,
       signal: new AbortController().signal,
     })
-  return { push, scheduled, sent }
+  return { push, scheduled, sent, shown }
 }
 
 const call = (settled: boolean, ...waits: WaitRecord[]): CallWaits => ({
@@ -178,5 +182,36 @@ describe('the receiver of the results of Models calls', () => {
     const thinking = { kind: 'partial', content: 'thinking', value: 'hmm', trims: [] } as const
     expect(contentOf('chat', [partial, thinking] as never)).toBe('two')
     expect(contentOf('chat', [])).toBe('')
+  })
+
+  it('sends the images of a late generation as blocks only the person sees, and those of no other command', async () => {
+    const ref = {
+      storage: 'local',
+      key: 'k'.repeat(64),
+      mediaType: 'image/png',
+      bytes: '2048',
+      digest: `sha256:${'d'.repeat(64)}`,
+    }
+    const image = judgeContentBlock({
+      kind: 'image',
+      id: 'blk_product',
+      visibility: { toHuman: true, toModel: true },
+      ref,
+      transcript: null,
+      facts: { kind: 'image', widthPixels: 4, heightPixels: 3 },
+    })
+    if ('rejected' in image) throw new Error('fixture')
+    const generation = {
+      ...delivery(),
+      consumer: identitiesOf(TENANT, SESSION, TOOL_CALL, 'generate').consumer,
+      parts: [{ kind: 'sealed', block: image.ok, trims: [] }],
+    } as Parameters<ReturnType<typeof world>['push']>[0]
+    const late = world(call(true, wait('terminal')))
+    expect(await late.push(generation)).toHaveProperty('ok')
+    expect(late.shown).toEqual([[{ ...image.ok, visibility: { toHuman: true, toModel: false } }]])
+    expect(late.sent[0]?.text).toContain(`"key":"${ref.key}"`)
+    const chat = world(call(true, wait('terminal')))
+    await chat.push()
+    expect(chat.shown).toEqual([[]])
   })
 })

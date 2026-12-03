@@ -343,6 +343,11 @@
       "config": {}
     },
     {
+      "id": "media-model-store",
+      "plugin": "mediaModelStoreRow",
+      "config": {}
+    },
+    {
       "id": "media-tool-store",
       "plugin": "mediaToolStoreRow",
       "config": {}
@@ -527,7 +532,7 @@
               "owner": "harness-server-release",
               "name": "coding",
               "revision": "1",
-              "digest": "sha256:8415267ec8abe4d6e8a6b45bf9a9e4f2b869c5f57a340aa938267b4ac971f7d9"
+              "digest": "sha256:34c10337be2d2131c019c9994ef26eb3f583917ef588493d5a4962911df8de09"
             },
             "execution": {
               "owner": "harness-server-release",
@@ -670,7 +675,7 @@
                     "category": "tool",
                     "name": "Models"
                   },
-                  "resident": false
+                  "resident": true
                 },
                 {
                   "capability": {

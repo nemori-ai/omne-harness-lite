@@ -10,11 +10,11 @@ import {
   type ModelCallId,
   type ResultVersion,
 } from '@omne-harness/model-contract'
-import { OWNER } from './protocol.ts'
+import { OWNER, type CallCommand } from './protocol.ts'
 
 /** The consumer owner of every Model call a Models call makes. */
 export const MODELS_CONSUMER = OWNER
-export type CallPurpose = 'chat' | 'decide'
+export type CallPurpose = CallCommand
 
 const sha256 = (text: string): string => createHash('sha256').update(text).digest('hex')
 

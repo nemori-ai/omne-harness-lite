@@ -49,6 +49,18 @@
 - `DurableEvidence` · 包 `@omne-harness/exchange-refs`
 - `FixedModelRequest` · `root.d.ts`
 - `ForeignThinking` · `profile.d.ts`
+- `GENERATION_OUTPUTS` · `profile.d.ts`
+- `GENERATION_PARAMETERS` · `profile.d.ts`
+- `GENERATION_REPRESENTATION` · `generation-call.d.ts`
+- `GenerationModelRequest` · `root.d.ts`
+- `GenerationOutput` · `profile.d.ts`
+- `GenerationParameter` · `generation-call.d.ts`
+- `GenerationParameterDeclaration` · `profile.d.ts`
+- `GenerationParameterName` · `profile.d.ts`
+- `GenerationProfile` · `profile.d.ts`
+- `GenerationRequest` · `root.d.ts`
+- `GenerationRequestHead` · `root.d.ts`
+- `GenerationValueRule` · `profile.d.ts`
 - `GrowingContentKind` · `call-surface.d.ts`
 - `Handoff` · `result.d.ts`
 - `Identity` · `root.d.ts`
@@ -310,6 +322,7 @@
 - `ModelDriver` · `driver.d.ts`
 - `ModelDriverBinding` · `driver.d.ts`
 - `ModelDriverHost` · `driver.d.ts`
+- `ModelGenerationPreparation` · `generation-preparation.d.ts`
 - `ModelHostAuthority` · `driver.d.ts`
 - `ModelInputRejection` · `judge-request.d.ts`
 - `ModelInstanceDirectory` · `provider-protocol.d.ts`
@@ -322,6 +335,7 @@
 - `ModelOperationParts` · `reference.d.ts`
 - `ModelOperationRef` · `reference.d.ts`
 - `ModelPreferencesPort` · `credential.d.ts`
+- `ModelProductStore` · `provider-protocol.d.ts`
 - `ModelProfileMaintenance` · `profile.d.ts`
 - `ModelProfileSnapshot` · `profile-source.d.ts`
 - `ModelProfileSource` · `profile-source.d.ts`
@@ -336,6 +350,8 @@
 - `ModelTransport` · `provider-protocol.d.ts`
 - `OutputWithheld` · `profile.d.ts`
 - `PreparedTransport` · `provider-protocol.d.ts`
+- `ProductFact` · `provider-protocol.d.ts`
+- `ProductStoreFailure` · `provider-protocol.d.ts`
 - `ProfileChange` · `profile.d.ts`
 - `ProviderDiagnostic` · `provider-protocol.d.ts`
 - `Publication` · `provider-protocol.d.ts`
@@ -348,6 +364,7 @@
 - `ReplayTreatment` · `profile.d.ts`
 - `SendDemand` · `provider-protocol.d.ts`
 - `SendResult` · `provider-protocol.d.ts`
+- `SentFact` · `provider-protocol.d.ts`
 - `TokenizationFailure` · `tokenizer.d.ts`
 - `TokenizationSegment` · `tokenizer.d.ts`
 - `TransportDispatch` · `provider-protocol.d.ts`
@@ -384,6 +401,7 @@
 - `CatalogModel` · `provider-asset.d.ts`
 - `CredentialItemDeclaration` · `provider-asset.d.ts`
 - `DecisionsCatalog` · `provider-asset.d.ts`
+- `GenerationCatalog` · `provider-asset.d.ts`
 - `LiveCatalog` · `provider-asset.d.ts`
 - `LlmCatalog` · `provider-asset.d.ts`
 - `MODEL_PROVIDER_CATEGORY` · `provider-asset.d.ts`
@@ -1474,6 +1492,32 @@ export declare function equalityDigest(text: string): string;
 export declare function faultProblem(value: unknown): string | null;
 ```
 
+## 声明文件 `generation-call.d.ts`
+
+```ts
+import type { GenerationParameterName } from './profile.ts';
+import type { Adoption } from './root.ts';
+export declare const GENERATION_REPRESENTATION: Adoption;
+export type GenerationParameter = Readonly<{
+    name: GenerationParameterName;
+    value: string | boolean;
+}>;
+```
+
+## 声明文件 `generation-preparation.d.ts`
+
+```ts
+import type { Reply } from './result.ts';
+import type { Access, Adoption, GenerationModelRequest } from './root.ts';
+export interface ModelGenerationPreparation<P> {
+    prepare(input: Access<P> & Readonly<{
+        model: string;
+        parameters: Readonly<Record<string, unknown>>;
+        source: Adoption;
+    }>): Reply<GenerationModelRequest>;
+}
+```
+
 ## 声明文件 `guard-control.d.ts`
 
 ```ts
@@ -1515,7 +1559,7 @@ export declare function compareOutputCursors(left: OutputCursor, right: OutputCu
 ## 声明文件 `index.d.ts`
 
 ```ts
-export type { Access, Admit, Adoption, CallAccess, ConsumerRef, ContextWindow, DispatchId, FixedModelRequest, Identity, ModelCallId, ModelIdentityKey, ModelIdentityRejection, ModelInstanceId, ModelOperationId, ModelReferenceAccess, Mutation, OutputCursor, Parameter, CredentialLayer, ProviderName, ReadId, ReasoningEffort, RequestCommon, LlmRequest, DecisionsRequest, LlmModelRequest, DecisionsModelRequest, LiveModelRequest, LiveRequest, ResultVersion, Revision, Supplier, ToolDeclaration, } from './root.ts';
+export type { Access, Admit, Adoption, CallAccess, ConsumerRef, ContextWindow, DispatchId, FixedModelRequest, Identity, ModelCallId, ModelIdentityKey, ModelIdentityRejection, ModelInstanceId, ModelOperationId, ModelReferenceAccess, Mutation, OutputCursor, Parameter, CredentialLayer, ProviderName, ReadId, ReasoningEffort, RequestCommon, LlmRequest, DecisionsRequest, LlmModelRequest, DecisionsModelRequest, LiveModelRequest, LiveRequest, GenerationModelRequest, GenerationRequest, GenerationRequestHead, ResultVersion, Revision, Supplier, ToolDeclaration, } from './root.ts';
 export { REASONING_EFFORTS, isReasoningEffort } from './root.ts';
 export { KIND_TRAITS, MODEL_KINDS, isModelKind } from './model-kind.ts';
 export type { KindTraits, ModelKind } from './model-kind.ts';
@@ -1540,9 +1584,11 @@ export { DECISION_REPRESENTATION, decisionAnswersBlock, decisionAnswersOf, judge
 export type * from './dispatch-facts.ts';
 export type * from './live-call.ts';
 export { LIVE_REPRESENTATION } from './live-call.ts';
+export type * from './generation-call.ts';
+export { GENERATION_REPRESENTATION } from './generation-call.ts';
 export type { MaterializationReceipt, MaterializedMedium, RetryDecision, RetryPosition, RetryResolution, TransportFailure, } from './provider-protocol.ts';
-export type { AnchorMiss, AssembledModelInput, BudgetCheck, CalibrationReport, ContextLimits, ForeignThinking, LimitMetric, Measurement, MediaMeasurementFact, MeterRepresentation, ModalityRequirement, ModelNeed, ProfileListInput, ProfileResolveInput, ModelInputMeter, ModelLimit, ModelModality, ModelProfile, ModelProfileDefinition, LlmProfile, DecisionsProfile, LiveProfile, ProfileKind, ParameterAdoption, ProfileCommon, ProfileIdentity, ProfileReplay, ProfileResolution, ReasoningEffortMapping, ProfileScope, ProfileSupplier, ReplayDeclaration, RequestBudget, TokenLimit, UpstreamLimit, } from './profile.ts';
-export { isNativeFileType, LIMIT_METRICS, mediaLimitMetric, OVER_LIMIT_METRICS, chatNeedOf, isProfileOf, meetsNeed, supportedReasoningEfforts, } from './profile.ts';
+export type { AnchorMiss, AssembledModelInput, BudgetCheck, CalibrationReport, ContextLimits, ForeignThinking, LimitMetric, Measurement, MediaMeasurementFact, MeterRepresentation, ModalityRequirement, ModelNeed, ProfileListInput, ProfileResolveInput, ModelInputMeter, ModelLimit, ModelModality, ModelProfile, ModelProfileDefinition, LlmProfile, DecisionsProfile, LiveProfile, GenerationOutput, GenerationParameterDeclaration, GenerationParameterName, GenerationProfile, GenerationValueRule, ProfileKind, ParameterAdoption, ProfileCommon, ProfileIdentity, ProfileReplay, ProfileResolution, ReasoningEffortMapping, ProfileScope, ProfileSupplier, ReplayDeclaration, RequestBudget, TokenLimit, UpstreamLimit, } from './profile.ts';
+export { GENERATION_OUTPUTS, GENERATION_PARAMETERS, isNativeFileType, LIMIT_METRICS, mediaLimitMetric, OVER_LIMIT_METRICS, chatNeedOf, isProfileOf, meetsNeed, supportedReasoningEfforts, } from './profile.ts';
 export type { ModelCountingBasis, TokenizerDefinition } from './tokenizer.ts';
 export type { ModelPreparationLease, ModelPreparationResources, ModelRequestRules, PreparationLineage, } from './profile-source.ts';
 export type * from './diagnostics.ts';
@@ -1765,13 +1811,14 @@ export declare function mintOperationReference(text: string): ModelOperationRef;
 export declare const MODEL_KINDS: readonly [
     'llm',
     'decisions',
-    'live'
+    'live',
+    'generation'
 ];
 export type ModelKind = (typeof MODEL_KINDS)[number];
 export declare function isModelKind(value: unknown): value is ModelKind;
 export type KindTraits = Readonly<{
     input: boolean;
-    usage: 'token' | 'second';
+    usage: 'token' | 'second' | 'upstream';
 }>;
 export declare const KIND_TRAITS: {
     readonly llm: {
@@ -1785,6 +1832,10 @@ export declare const KIND_TRAITS: {
     readonly live: {
         readonly input: true;
         readonly usage: 'second';
+    };
+    readonly generation: {
+        readonly input: false;
+        readonly usage: 'upstream';
     };
 };
 ```
@@ -1966,7 +2017,7 @@ export declare function judgeToolDeclarations(value: unknown): Outcome<readonly 
 ## 声明文件 `profile-problems.d.ts`
 
 ```ts
-import type { ModelProfileDefinition } from './profile.ts';
+import { type ModelProfileDefinition } from './profile.ts';
 export declare function profileProblems(definition: ModelProfileDefinition): readonly string[];
 ```
 
@@ -2184,11 +2235,58 @@ export type LiveProfile = Readonly<{
     ];
     maxSessionSeconds: string | null;
 }>;
+export declare const GENERATION_PARAMETERS: readonly [
+    'prompt',
+    'text',
+    'negativePrompt',
+    'count',
+    'aspectRatio',
+    'resolution',
+    'durationSeconds',
+    'quality',
+    'audio',
+    'voice',
+    'lyrics',
+    'seed'
+];
+export type GenerationParameterName = (typeof GENERATION_PARAMETERS)[number];
+export type GenerationValueRule = Readonly<{
+    kind: 'text';
+    maxLength: string;
+}> | Readonly<{
+    kind: 'integer';
+    min: string;
+    max: string;
+}> | Readonly<{
+    kind: 'choice';
+    values: readonly [
+        string,
+        ...string[]
+    ];
+}> | Readonly<{
+    kind: 'switch';
+}>;
+export type GenerationParameterDeclaration = Readonly<{
+    name: GenerationParameterName;
+    required: boolean;
+    value: GenerationValueRule;
+}>;
+export type GenerationOutput = 'image' | 'video' | 'voice';
+export declare const GENERATION_OUTPUTS: readonly GenerationOutput[];
+export type GenerationProfile = Readonly<{
+    kind: 'generation';
+    output: readonly [
+        GenerationOutput
+    ];
+    parameters: readonly GenerationParameterDeclaration[];
+    maxProducts: string;
+}>;
 export type ProfileKind = ModelKind;
 export type ModelProfileDefinition<K extends ProfileKind = ProfileKind> = Readonly<{
     llm: ProfileCommon & LlmProfile;
     decisions: ProfileCommon & DecisionsProfile;
     live: ProfileCommon & LiveProfile;
+    generation: Omit<ProfileCommon, 'output'> & GenerationProfile;
 }>[K];
 export type ModelProfile<K extends ProfileKind = ProfileKind> = Readonly<{
     identity: ProfileIdentity;
@@ -2458,6 +2556,7 @@ export type ReplayProjection = Readonly<{
 ```ts
 import { type SyncBodyContract, type CategoryDisplay } from '@omne-harness/assets';
 import { type Outcome } from '@omne-harness/operation-result';
+import { type Modality } from '@omne-harness/modality';
 import type { ModelModality } from './profile.ts';
 import { type ProviderName, type ReasoningEffort } from './root.ts';
 export declare const MODEL_PROVIDER_CATEGORY = "model-provider";
@@ -2478,7 +2577,7 @@ type CatalogCommon = Readonly<{
     model: string;
     title: string;
     input: readonly ModelModality[];
-    output: readonly ModelModality[];
+    output: readonly Modality[];
     enabled: boolean;
 }>;
 export type LlmCatalog = Readonly<{
@@ -2494,12 +2593,18 @@ export type LiveCatalog = Readonly<{
     kind: 'live';
     maxSessionSeconds?: string;
 }>;
-export type CatalogModel = CatalogCommon & (LlmCatalog | DecisionsCatalog | LiveCatalog);
+export type GenerationCatalog = Readonly<{
+    kind: 'generation';
+    maxProducts?: string;
+}>;
+type OwnCatalog = LlmCatalog | DecisionsCatalog | LiveCatalog | GenerationCatalog;
+export type CatalogModel = CatalogCommon & OwnCatalog;
 export type CatalogKind = CatalogModel['kind'];
 export declare const CATALOG_KINDS: readonly [
     "llm",
     "decisions",
-    "live"
+    "live",
+    "generation"
 ];
 export type ProviderAccounting = Readonly<{
     place: string;
@@ -2543,14 +2648,14 @@ export declare function decodeProviderName(value: unknown): Outcome<ProviderName
 ```ts
 import type { Outcome } from '@omne-harness/operation-result';
 import type { TenantId } from '@omne-harness/legal-identity';
-import type { ContentReference } from '@omne-harness/content-block';
+import type { ContentReference, MediaFacts } from '@omne-harness/content-block';
 import type { MessageId } from '@omne-harness/message';
 import type { Access, Adoption, ActorRef, Admit, CallAccess, ConsumerRef, DispatchId, FixedModelRequest, FixedRequestHead, ModelCallId, ModelInstanceId, ModelOperationId, Mutation, ReadId, ResultVersion, Revision, Supplier, ToolDeclaration } from './root.ts';
 import type { LiveCommand, LiveCommandOutcome, LiveEvent, MediaFrame } from './live-call.ts';
 import type { AbandonInput, AbandonReceipt, AckInput, AckReceipt, Admission, CallState, ControlState, CustodyState, DurableEvidence, ModelFailure, ModelBlock, ModelFault, Lookup, Reply, Settlement, Termination } from './result.ts';
 import type { ConnectRetryReason, DispatchRecord, GrowingContentKind, LiveRoute, ModelHandle, ModelRuntime, ReadState, ReadStart, Snapshot } from './call-surface.ts';
 import type { CallAccount } from '@omne-harness/call-account';
-import type { MediaMeasurementFact, ReplayOmission } from './profile.ts';
+import type { GenerationOutput, MediaMeasurementFact, ReplayOmission } from './profile.ts';
 export type TransportFailure = Extract<ModelFailure, {
     kind: 'denied' | 'invalid' | 'unsupported' | 'unavailable';
 }>;
@@ -2583,6 +2688,24 @@ export interface ModelMediaSource<P> {
         reference: ContentReference;
         limits: ModelMediaLimits;
     }>, signal: AbortSignal): Promise<Outcome<ModelMedia, ModelMediaFailure>>;
+}
+export type ProductStoreFailure = Readonly<{
+    kind: 'unavailable';
+    diagnostic: string;
+}> | Readonly<{
+    kind: 'refused';
+    reason: 'too-large' | 'media-type' | 'storage-budget';
+}>;
+export interface ModelProductStore<P> {
+    store(input: Access<P> & Readonly<{
+        call: ModelCallId;
+        holder: ConsumerRef;
+        mediaType: string;
+        bytes: Uint8Array;
+    }>, signal: AbortSignal): Promise<Outcome<Readonly<{
+        ref: ContentReference;
+        facts: MediaFacts;
+    }>, ProductStoreFailure>>;
 }
 export type MediaRefusal = Readonly<{
     kind: 'media';
@@ -2663,6 +2786,14 @@ export type TransportFact = Readonly<{
     kind: 'ended';
     termination: TransportTermination;
 }>;
+export type ProductFact = Readonly<{
+    kind: 'product';
+    index: string;
+    output: GenerationOutput;
+    mediaType: string | null;
+    bytes: Uint8Array;
+}>;
+export type SentFact = TransportFact | ProductFact;
 export type IndependentModelFact = TransportFact | Readonly<{
     kind: 'not-started';
     reason: 'cancelled';
@@ -2687,7 +2818,7 @@ export type MaterializationReceipt = Readonly<{
 }>;
 export interface MaterializedTransport {
     readonly receipt: MaterializationReceipt;
-    start(signal: AbortSignal): AsyncIterable<TransportFact>;
+    start(signal: AbortSignal): AsyncIterable<SentFact>;
     close(): Promise<void>;
 }
 export type LiveFact = Readonly<{
@@ -3014,11 +3145,12 @@ export interface ModelProvider<P> {
 
 ```ts
 export type { ActorRef, FixedRequestHead } from '../root.ts';
-export type { CallAccountReport, CommitQuery, CostLookupAnswer, DispatchPlan, ExecutionRef, IndependentModelFact, LateDispatchFact, LiveFact, LiveInput, LiveSession, MaterializedLiveTransport, MaterializedTransport, ModelClock, ModelCommands, ModelInstanceDirectory, ModelInstanceHost, MaterializeFailure, MediaRefusal, ModelMedia, ModelMediaFailure, ModelMediaLimits, ModelMediaSource, ModelProvider, ModelRetryPolicy, ModelSendBoundary, ModelToolPayloadAdapter, ModelTransport, PreparedTransport, ProviderDiagnostic, Publication, RecoveryRecord, ControlRecord, CallOrigin, SendDemand, SendResult, TransportDispatch, TransportFact, TransportTermination, WriteContext, } from '../provider-protocol.ts';
+export type { CallAccountReport, CommitQuery, CostLookupAnswer, DispatchPlan, ExecutionRef, IndependentModelFact, LateDispatchFact, LiveFact, LiveInput, LiveSession, MaterializedLiveTransport, MaterializedTransport, ModelClock, ModelCommands, ModelInstanceDirectory, ModelInstanceHost, MaterializeFailure, MediaRefusal, ModelMedia, ModelMediaFailure, ModelMediaLimits, ModelMediaSource, ModelProductStore, ProductStoreFailure, ModelProvider, ModelRetryPolicy, ModelSendBoundary, ModelToolPayloadAdapter, ModelTransport, PreparedTransport, ProviderDiagnostic, Publication, RecoveryRecord, ControlRecord, CallOrigin, SendDemand, SendResult, TransportDispatch, TransportFact, ProductFact, SentFact, TransportTermination, WriteContext, } from '../provider-protocol.ts';
 export type { CalibratedInputMeter, MeterCalibration, ModelChoices, ModelProfileMaintenance, ModelProfiles, ModelRequestPreparation, OutputWithheld, ProfileChange, ReplayBinding, ReplayDiagnostic, ReplayOmission, ReplayProjection, ReplayProjectionInput, ReplayTreatment, } from '../profile.ts';
 export type { ModelTextTokenizer, TokenizationFailure, TokenizationSegment } from '../tokenizer.ts';
 export type { ModelDecisionPreparation } from '../decision-preparation.ts';
 export type { ModelLivePreparation } from '../live-preparation.ts';
+export type { ModelGenerationPreparation } from '../generation-preparation.ts';
 export type { ModelBindingFailure, ModelDriveInput, ModelDriver, ModelDriverBinding, ModelDriverHost, ModelHostAuthority, } from '../driver.ts';
 export type { ModelContentAuthority, ModelProfileSnapshot, ModelProfileSource, } from '../profile-source.ts';
 export type { ModelConsumerOwnerDeclaration } from '../consumer-owner.ts';
@@ -3294,7 +3426,7 @@ export type ModelFailure = Readonly<{
 export type Reply<T> = Promise<Outcome<T, ModelFailure>>;
 export type ToolSuggestion = ToolCallPart;
 export type ModelBlock = ContentBlock | ToolSuggestion | ReasoningStatePart;
-export type ModelFaultCause = 'profile-withdrawn' | 'excluded' | 'modality' | 'credential' | 'input-rejected' | 'input-over-limit' | 'replay-rejected' | 'upstream-unavailable' | 'stream-lost' | 'runtime-lost' | 'persistence' | 'policy-unavailable' | 'upstream-protocol' | 'unclassified';
+export type ModelFaultCause = 'profile-withdrawn' | 'excluded' | 'modality' | 'credential' | 'input-rejected' | 'input-over-limit' | 'replay-rejected' | 'upstream-unavailable' | 'stream-lost' | 'runtime-lost' | 'persistence' | 'policy-unavailable' | 'upstream-protocol' | 'output-unavailable' | 'unclassified';
 export declare function faultIsTransient(cause: ModelFaultCause): boolean;
 export type OverLimitMetric = (typeof OVER_LIMIT_METRICS)[number];
 export type ModelFault = Readonly<{
@@ -3468,6 +3600,7 @@ import type { Message } from '@omne-harness/message';
 import type { JsonValue } from '@omne-harness/json-text';
 import type { ModelInvocationRef } from './reference.ts';
 import type { DecisionAsk } from './decision-call.ts';
+import type { GenerationParameter } from './generation-call.ts';
 import type { MessagesWitness } from './messages-witness.ts';
 import type { ModelModality, ParameterAdoption, ReplayDeclaration } from './profile.ts';
 declare const identity: unique symbol;
@@ -3616,10 +3749,16 @@ export type LiveRequest = Readonly<{
         audio: string;
     }>;
 }>;
+export type GenerationRequest = Readonly<{
+    kind: 'generation';
+    parameters: readonly GenerationParameter[];
+    deadline: string;
+}>;
 export type LlmModelRequest = RequestCommon & LlmRequest;
 export type DecisionsModelRequest = RequestCommon & DecisionsRequest;
 export type LiveModelRequest = RequestCommon & LiveRequest;
-export type FixedModelRequest = LlmModelRequest | DecisionsModelRequest | LiveModelRequest;
+export type GenerationModelRequest = RequestCommon & GenerationRequest;
+export type FixedModelRequest = LlmModelRequest | DecisionsModelRequest | LiveModelRequest | GenerationModelRequest;
 export type LlmRequestHead = Readonly<Omit<LlmModelRequest, 'system' | 'messages' | 'tools'> & {
     witness: MessagesWitness;
 }>;
@@ -3627,7 +3766,8 @@ export type DecisionsRequestHead = Readonly<Omit<DecisionsModelRequest, 'ask'>>;
 export type LiveRequestHead = Readonly<Omit<LiveModelRequest, 'instructions' | 'history'> & {
     witness: MessagesWitness;
 }>;
-export type FixedRequestHead = LlmRequestHead | DecisionsRequestHead | LiveRequestHead;
+export type GenerationRequestHead = Readonly<Omit<GenerationModelRequest, 'parameters'>>;
+export type FixedRequestHead = LlmRequestHead | DecisionsRequestHead | LiveRequestHead | GenerationRequestHead;
 export type Admit<P> = Mutation<P> & Readonly<{
     request: FixedModelRequest;
     consumer: ConsumerRef;

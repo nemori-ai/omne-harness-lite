@@ -1,4 +1,9 @@
-import type { SendResource, SendResources } from '@omne-harness/model'
+import {
+  storingProducts,
+  type CurrentProductStore,
+  type SendResource,
+  type SendResources,
+} from '@omne-harness/model'
 import { isDeepStrictEqual } from 'node:util'
 import type {
   DispatchId,
@@ -68,6 +73,7 @@ export type PiSendResourcesConfig<P = unknown> = Readonly<{
   requestDisclosure?: RequestDisclosure
   onConnectRetry?: (retry: ConnectRetryReport) => void
   media?: CurrentMediaSource<P>
+  products?: CurrentProductStore<P>
 }>
 
 export type ConnectRetryReport = Readonly<{
@@ -140,7 +146,7 @@ export function sendResourcesOver<P>(
   }>,
 ): PiSendResources<P> {
   const { config, createTransport } = input
-  const { onConnectRetry, requestDisclosure, media, ...transportBase } = config
+  const { onConnectRetry, requestDisclosure, media, products, ...transportBase } = config
   const proofs = materializationRecords(config.materialization)
   const receipts = receiveRecords({ execution: config.materialization.execution })
   // The probe checks the configuration once, so a bad route or limit fails the assembly, not the
@@ -210,7 +216,7 @@ export function sendResourcesOver<P>(
       transport,
       startWithCredential: (materialized, value, signal) =>
         withSecrets(materialized, value, () => {
-          const facts = materialized.start(signal)
+          const facts = storingProducts(materialized.start(signal), demand, products, signal)
           return received === null ? facts : recordingFacts(facts, received)
         }),
       openWithCredential: (materialized, value, signal) =>

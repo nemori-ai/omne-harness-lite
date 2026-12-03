@@ -2,6 +2,7 @@ import { Context } from '@deepseek-ai/cordis'
 import { describe, expect, it } from 'vitest'
 import {
   MediaModelSourcePlugin,
+  MediaModelStorePlugin,
   MediaToolStorePlugin,
   mediaIntakePlugin,
 } from '@omne-harness/media-adapters/cordis'
@@ -45,6 +46,7 @@ describe('the ./cordis entry', () => {
     const cordis = (await import('@omne-harness/media-adapters/cordis')) as Record<string, unknown>
     expect(Object.keys(cordis).sort()).toEqual([
       'MediaModelSourcePlugin',
+      'MediaModelStorePlugin',
       'MediaToolStorePlugin',
       'converterCategoryPlugin',
       'mediaIntakePlugin',
@@ -100,6 +102,32 @@ describe('the ./cordis entry', () => {
     expect(root.get('toolMediaStore')).toBeUndefined()
     expect(await put()).toMatchObject({ failure: { kind: 'unavailable', operation: 'media.put' } })
     expect(puts).toEqual([holder])
+  })
+
+  it('provides modelProductStore while media is there, and a held store after it left is unavailable', async () => {
+    const root = new Context()
+    root.plugin(MediaModelStorePlugin)
+    expect(root.get('modelProductStore')).toBeUndefined()
+    const media = await root.plugin(Media)
+    const store = root.get('modelProductStore')
+    const holder = { owner: 'model-tools', work: 's', position: 'c', purpose: 'generate' }
+    const keep = () =>
+      store?.store(
+        {
+          principal: null,
+          tenant: 't' as never,
+          call: 'mcall_1' as never,
+          holder,
+          mediaType: 'image/png',
+          bytes: new Uint8Array([1]),
+        },
+        new AbortController().signal,
+      )
+    expect(await keep()).toEqual({ failure: { kind: 'refused', reason: 'media-type' } })
+    expect(puts.at(-1)).toEqual(holder)
+    await media.dispose()
+    expect(root.get('modelProductStore')).toBeUndefined()
+    expect(await keep()).toEqual({ failure: { kind: 'unavailable', diagnostic: 'media-absent' } })
   })
 
   it('registers media.references while media and the registration point are there', async () => {

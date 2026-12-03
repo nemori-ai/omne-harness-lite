@@ -1,7 +1,7 @@
 import type { ConnectRetryReason, ModelFault } from '@omne-harness/model-contract'
 import type {
   ProviderDiagnostic,
-  TransportFact,
+  SentFact,
   TransportTermination,
 } from '@omne-harness/model-contract/provider'
 import type { CheckedRoute, PiTransportLimits } from './config.ts'
@@ -21,7 +21,7 @@ import { terminationOf, type SendEnd } from './termination.ts'
 
 export type SendInput = Readonly<{
   exchange: HttpExchange
-  decoder: PiResponseDecoder
+  decoder: PiResponseDecoder<SentFact>
   route: CheckedRoute & Readonly<{ framing: 'events' | 'whole' }>
   limits: PiTransportLimits
   diagnostics: readonly ProviderDiagnostic[]
@@ -44,13 +44,13 @@ function requestOf(headers: ResponseHeaders, name: string | null): string | null
   return first === undefined || first === '' ? null : first
 }
 
-function* exchangeFacts(input: SendInput, result: ExchangeResult): Generator<TransportFact> {
+function* exchangeFacts(input: SendInput, result: ExchangeResult): Generator<SentFact> {
   for (const reason of input.connectRetries?.() ?? []) yield { kind: 'connect-retry', reason }
   if (result.kind === 'ok' || result.kind === 'http-error')
     yield { kind: 'response', request: requestOf(result.headers, requestHeaderOf(input.route)) }
 }
 
-export function factsOfSend(input: SendInput): AsyncGenerator<TransportFact, void, undefined> {
+export function factsOfSend(input: SendInput): AsyncGenerator<SentFact, void, undefined> {
   const { exchange } = input
   return closeSourceOnEarlyEnd(readSend(input), () => {
     exchange.stop()
@@ -58,17 +58,15 @@ export function factsOfSend(input: SendInput): AsyncGenerator<TransportFact, voi
   })
 }
 
-export async function* endedBeforeSend(
-  end: SendEnd,
-): AsyncGenerator<TransportFact, void, undefined> {
+export async function* endedBeforeSend(end: SendEnd): AsyncGenerator<SentFact, void, undefined> {
   yield { kind: 'ended', termination: terminationOf(end) }
 }
 
-export async function* noFacts(): AsyncGenerator<TransportFact, void, undefined> {}
+export async function* noFacts(): AsyncGenerator<SentFact, void, undefined> {}
 
 export type Progress = { bodyComplete: boolean }
 
-async function* readSend(input: SendInput): AsyncGenerator<TransportFact, void, undefined> {
+async function* readSend(input: SendInput): AsyncGenerator<SentFact, void, undefined> {
   const { exchange } = input
   const progress: Progress = { bodyComplete: false }
   let end: SendEnd
@@ -87,7 +85,7 @@ const UTF8 = new TextDecoder('utf-8', { fatal: false })
 // Only a body read whole is shown to the engine; the status decides the rest. A refusal of
 // reasoning state the request did not carry is an invalid request (T2, fourth row).
 function refusalOf(
-  decoder: PiResponseDecoder,
+  decoder: PiResponseDecoder<SentFact>,
   result: Extract<ExchangeResult, { kind: 'http-error' }>,
   carried: boolean,
 ): ModelFault | null {
@@ -111,7 +109,7 @@ function beforeBody(input: Pick<SendInput, 'onResponseBody'>): void {
 async function* decodeSend(
   input: SendInput,
   progress: Progress,
-): AsyncGenerator<TransportFact, SendEnd, undefined> {
+): AsyncGenerator<SentFact, SendEnd, undefined> {
   const { exchange, decoder, route, limits, replayCarried } = input
   const result = await exchange.result
   yield* exchangeFacts(input, result)
@@ -151,7 +149,7 @@ async function* decodeSend(
 
 export type BodyInput = Readonly<{
   body: AsyncIterable<Uint8Array>
-  decoder: PiResponseDecoder
+  decoder: PiResponseDecoder<SentFact>
   endMarker: string | null
   framing?: 'events' | 'whole'
   limits: Pick<PiTransportLimits, 'maxEventBytes' | 'json'>
@@ -159,9 +157,7 @@ export type BodyInput = Readonly<{
   progress: Progress
 }>
 
-export async function* decodeBody(
-  input: BodyInput,
-): AsyncGenerator<TransportFact, SendEnd, undefined> {
+export async function* decodeBody(input: BodyInput): AsyncGenerator<SentFact, SendEnd, undefined> {
   const { decoder } = input
   const held: Held = { termination: null }
   const failed = yield* readBody(input, held)
@@ -179,7 +175,7 @@ export async function* decodeBody(
 async function* readBody(
   input: BodyInput,
   held: Held,
-): AsyncGenerator<TransportFact, SendEnd | null, undefined> {
+): AsyncGenerator<SentFact, SendEnd | null, undefined> {
   const { body, decoder, endMarker, limits, progress } = input
   const frames =
     input.framing === 'whole'
@@ -213,8 +209,8 @@ async function* readBody(
 }
 
 async function* settleAfterFailure(
-  decoder: PiResponseDecoder,
-): AsyncGenerator<TransportFact, void, undefined> {
+  decoder: PiResponseDecoder<SentFact>,
+): AsyncGenerator<SentFact, void, undefined> {
   const settled = decoder.end()
   if (!('ok' in settled)) return
   for (const fact of settled.ok) if (fact.kind !== 'ended') yield fact
@@ -223,9 +219,9 @@ async function* settleAfterFailure(
 type Held = { termination: TransportTermination | null }
 
 async function* passFacts(
-  facts: readonly TransportFact[],
+  facts: readonly SentFact[],
   held: Held,
-): AsyncGenerator<TransportFact, ModelFault | null, undefined> {
+): AsyncGenerator<SentFact, ModelFault | null, undefined> {
   for (const fact of facts) {
     if (fact.kind !== 'ended') {
       yield fact

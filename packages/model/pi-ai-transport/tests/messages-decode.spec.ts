@@ -1,5 +1,5 @@
+import type { SentFact } from '@omne-harness/model-contract/provider'
 import type { ModelFault } from '@omne-harness/model-contract'
-import type { TransportFact } from '@omne-harness/model-contract/provider'
 import { describe, expect, it } from 'vitest'
 import type { PiProtocolFrame, PiResponseDecoder } from '../src/index.ts'
 import { bindMessages, type MessagesRecord } from '../src/messages/index.ts'
@@ -33,10 +33,10 @@ function decoderOf(record: MessagesRecord = UPSTREAM): PiResponseDecoder {
   return binding.createDecoder({ request, accounting: ACCOUNTING })
 }
 
-type Run = Readonly<{ facts: readonly TransportFact[]; fault: ModelFault | null }>
+type Run = Readonly<{ facts: readonly SentFact[]; fault: ModelFault | null }>
 
 function run(frames: readonly PiProtocolFrame[], decoder = decoderOf()): Run {
-  const facts: TransportFact[] = []
+  const facts: SentFact[] = []
   for (const item of frames) {
     const accepted = decoder.accept(item)
     if (!('ok' in accepted)) return { facts, fault: accepted.failure }
@@ -47,7 +47,7 @@ function run(frames: readonly PiProtocolFrame[], decoder = decoderOf()): Run {
   return { facts: [...facts, ...ended.ok], fault: null }
 }
 
-const sealed = (facts: readonly TransportFact[]) =>
+const sealed = (facts: readonly SentFact[]) =>
   facts.flatMap(fact => (fact.kind === 'block-seal' ? [fact.block] : []))
 
 const START = frame({
@@ -368,7 +368,7 @@ describe('decode: refusals', () => {
         stopped: Promise.resolve(),
         requestMaySent: () => true,
       }
-      const facts: TransportFact[] = []
+      const facts: SentFact[] = []
       for await (const fact of factsOfSend({
         exchange,
         decoder: decoderOf(),
@@ -403,7 +403,7 @@ describe('decode: refusals', () => {
       stopped: Promise.resolve(),
       requestMaySent: () => true,
     }
-    const facts: TransportFact[] = []
+    const facts: SentFact[] = []
     for await (const fact of factsOfSend({
       exchange,
       decoder: decoderOf(),

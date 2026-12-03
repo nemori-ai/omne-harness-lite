@@ -56,6 +56,7 @@ it('root entry exports the local start coordinator, the host clock, the registry
     'retentionHostDomain',
     'startCoordinatorAdoption',
     'tenantHostDomain',
+    'toolProductHolder',
   ])
 })
 
