@@ -103,7 +103,8 @@ it('a route names its endpoints by interface, its accounting and auth, and the c
             | 'responses'
             | 'decisions'
             | 'decisions-v1'
-            | 'live-sessions',
+            | 'live-sessions'
+            | 'images',
             Readonly<{ url: string; endMarker: string | null }>
           >
         >

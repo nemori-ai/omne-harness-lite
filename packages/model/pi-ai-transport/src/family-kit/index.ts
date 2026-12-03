@@ -14,6 +14,11 @@ export {
 } from './decisions.ts'
 export { defineLiveFamily, officialLiveProfilesOf, type LiveRecord } from './live.ts'
 export {
+  defineGenerationFamily,
+  officialGenerationProfilesOf,
+  type GenerationRecord,
+} from './generation.ts'
+export {
   byteLimitOf,
   defineGatewayFamily,
   optionalImageBytes,

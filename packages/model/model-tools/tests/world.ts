@@ -101,6 +101,12 @@ export function createWorld() {
     runtime: () => undefined,
     requests: () => undefined,
     decisions: () => undefined,
+    generations: () => undefined,
+    media: {
+      hold: async () => {
+        throw new Error('not asked')
+      },
+    },
     session: async () => 'ses_fixture',
   })
   return { state, source }

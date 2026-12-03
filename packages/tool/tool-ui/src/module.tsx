@@ -5,6 +5,7 @@ import { toolProtocol, type ToolProtocol } from '@omne-harness/tool-protocol'
 import { CallChildrenStore } from './model/call-children.ts'
 import { CallOutputStore } from './model/call-output.ts'
 import { toolParts } from './parts.ts'
+import { toolCallMedia } from './points.ts'
 import { CallChildren } from './view/call-children.tsx'
 import { AskCall, ASK_TOOL } from './view/ask-record.tsx'
 import { CallOutput } from './view/call-output.tsx'
@@ -30,21 +31,31 @@ export function createToolUiModule(options: ToolUiOptions = {}): UiModule {
     needs: { tool: needProtocol<ClientOf<ToolProtocol>>(toolProtocol) },
     apply(shell, { tool: client }) {
       for (const part of toolParts) part.declare(shell)
+      toolCallMedia.declare(shell)
       const store = new CallOutputStore(client)
       const children = new CallChildrenStore(client)
+      const placeholder = <p className="omne-placeholder">〔附件〕</p>
+      const media = (kind: string, content: unknown) =>
+        toolCallMedia.draw(shell, kind, { content }, () => placeholder)
       options.callDetail?.contribute(shell, {
         id: CALL_CHILDREN_ID,
         order: -1,
         render: ({ scope, subject }) =>
           scope === undefined ? null : (
-            <CallChildren store={children} tenant={scope} reference={subject.call} />
+            <CallChildren store={children} tenant={scope} reference={subject.call} media={media} />
           ),
       })
       options.toolCall?.put(shell, CODE_TOOL, ({ scope, subject, generic }) =>
         scope === undefined ? (
           generic()
         ) : (
-          <CodeCard store={children} tenant={scope} subject={subject} generic={generic} />
+          <CodeCard
+            store={children}
+            tenant={scope}
+            subject={subject}
+            generic={generic}
+            media={media}
+          />
         ),
       )
       options.toolCall?.put(shell, ASK_TOOL, ({ subject, generic }) => (

@@ -1,7 +1,7 @@
 import type {
   MaterializedTransport,
   PreparedTransport,
-  TransportFact,
+  SentFact,
 } from '@omne-harness/model-contract/provider'
 import type {
   PiCredentialSlot,
@@ -95,8 +95,8 @@ export function transportOver(
   }
 }
 
-export async function collect(stream: AsyncIterable<TransportFact>): Promise<TransportFact[]> {
-  const facts: TransportFact[] = []
+export async function collect(stream: AsyncIterable<SentFact>): Promise<SentFact[]> {
+  const facts: SentFact[] = []
   for await (const fact of stream) facts.push(fact)
   return facts
 }

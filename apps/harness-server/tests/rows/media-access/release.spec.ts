@@ -9,34 +9,11 @@ import { mediaImageRow } from '../../../src/rows/media-image/index.ts'
 import { mediaRow } from '../../../src/rows/media/index.ts'
 import { mediaSweepRow } from '../../../src/rows/media-sweep/index.ts'
 import { rowManifests } from '../../../src/s0/stubs.ts'
-import { runOmne } from '../../r9/support.ts'
-import {
-  onReleaseTreeRuns,
-  toolCallsThenText,
-  type ReleaseTree,
-} from '../../support/release-tree.ts'
-import { digestOf, mediaClientOf, noisePng } from './support.ts'
+import { onReleaseTreeRuns, toolCallsThenText } from '../../support/release-tree.ts'
+import { digestOf, mediaClientOf, noisePng, stranger } from './support.ts'
 
 const PICTURE = noisePng(420, 300)
 const UPLOAD = 'release-upload-1'
-
-async function stranger(tree: ReleaseTree) {
-  const base = dirname(tree.home)
-  const home = join(base, 'frank')
-  for (const command of ['register', 'login'])
-    expect(
-      (
-        await runOmne({
-          args: [command, '--login-identifier', 'frank'],
-          home,
-          server: `http://127.0.0.1:${String(tree.port)}`,
-          cwd: base,
-          credential: 'frank-pw-media-release-3c9e',
-        })
-      ).status,
-    ).toBe(0)
-  return mediaClientOf(tree.port, home)
-}
 
 describe('the six media rows', () => {
   it.each([

@@ -8,8 +8,8 @@ import {
   listPage,
   messageEntry,
   page,
+  plainEntry,
   toolCallBlock,
-  toolResultEntry,
 } from './fixtures/frames.ts'
 import { mountModule } from './fixtures/shell.tsx'
 
@@ -25,12 +25,26 @@ async function settle(): Promise<void> {
   })
 }
 
+// Tool's reference of the Web call: the session bound it, and its result marker names the action.
+const WEB = '["tool-invocation",2,"call-web","admit-web"]'
+const visibility = { toHuman: true, toModel: true }
 const ENTRIES = [
   messageEntry('1', '1', 'assistant', [
     toolCallBlock('c_web', 'Web', { query: 'omne' }),
     toolCallBlock('c_files', 'Files', { path: 'notes.md' }),
   ]),
-  toolResultEntry('2', '2', 'c_web', '三条结果'),
+  plainEntry('2', '2', 'call.bound', {
+    kind: 'call.bound',
+    registration: {
+      kind: 'associated',
+      binding: { producer: { kind: 'tool', call: WEB }, action: 'act_web' },
+      purpose: 'action',
+    },
+  }),
+  messageEntry('3', '3', 'tool', [
+    { kind: 'tool_result', id: 'act_web/result', visibility, callId: 'c_web' },
+    { kind: 'text', id: 'rt_web', visibility, text: '三条结果' },
+  ]),
 ]
 
 async function opened(
@@ -43,7 +57,7 @@ async function opened(
   contribute(mounted.shell)
   fireEvent.click(screen.getByRole('button', { name: '甲' }))
   await settle()
-  ;(await fake.next('read-history')).answer({ outcome: 'succeeded', body: page(ENTRIES, '2') })
+  ;(await fake.next('read-history')).answer({ outcome: 'succeeded', body: page(ENTRIES, '3') })
   await settle()
   return mounted
 }
@@ -90,7 +104,7 @@ it('给一个工具放了画法，只有它的调用变：收到会话、调用�
     scope: TENANT,
     subject: {
       session: 'ses_a',
-      call: 'c_web',
+      call: WEB,
       name: 'Web',
       arguments: { query: 'omne' },
       state: 'completed',

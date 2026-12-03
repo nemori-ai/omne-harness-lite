@@ -1,0 +1,186 @@
+import { writeJsonText, readJsonText, type JsonLimits } from '@omne-harness/json-text'
+import type {
+  GenerationParameter,
+  ModelFault,
+  Supplier,
+  TransportFailure,
+} from '@omne-harness/model-contract'
+import type { CallAccountReport, SentFact } from '@omne-harness/model-contract/provider'
+import { plainDecimal } from '../chat-completions/decimal.ts'
+import type { GenerationEndpoint, RouteAccounting } from '../config.ts'
+import { unreportedCost } from '../cost-lookup.ts'
+import type { PiGenerationBinding, PiResponseDecoder } from '../family.ts'
+import { recordAdoption, type PiModelRecordHead } from '../family-table.ts'
+import type { PiRequestSend } from '../send.ts'
+import type { GenerationRecordData } from './record.ts'
+
+const ACCOUNT_EVENT = 'usage'
+const COMPLETED = 'image_generation.completed'
+
+/** Binds a generation record to a supplier on the interface its family speaks: the record is data. */
+export function bindGeneration(
+  owner: string,
+  record: PiModelRecordHead & GenerationRecordData,
+  supplier: Supplier,
+  endpoint: GenerationEndpoint,
+): PiGenerationBinding {
+  const { output, parameters, wire } = record.generation
+  return Object.freeze({
+    supplier,
+    adoption: recordAdoption(owner, record),
+    endpoint,
+    output,
+    parameters,
+    wire,
+    release: async () => {},
+  })
+}
+
+const protocol = (diagnostic: string): ModelFault => ({
+  cause: 'upstream-protocol',
+  diagnostic,
+  upstreamStatus: null,
+})
+const NOT_DECLARED: TransportFailure = Object.freeze({
+  kind: 'invalid',
+  field: 'request/parameters',
+  reason: 'not-on-the-wire',
+})
+
+type Wire = Readonly<Record<string, string | number | boolean>>
+
+/** The body of one generation: the model, each parameter given under its wire field, and a stream asked for. */
+function bodyOf(
+  binding: PiGenerationBinding,
+  parameters: readonly GenerationParameter[],
+): Wire | null {
+  const body: Record<string, string | number | boolean> = { model: binding.supplier.model }
+  for (const { name, value } of parameters) {
+    const field = binding.wire[name]
+    const declared = binding.parameters.find(each => each.name === name)
+    if (field === undefined || declared === undefined) return null
+    const written = typeof value === 'string' ? (field.values?.[value] ?? value) : value
+    body[field.field] =
+      declared.value.kind === 'integer' && typeof written === 'string' ? Number(written) : written
+  }
+  body['stream'] = true
+  return body
+}
+
+type Usage = Readonly<{
+  prompt_tokens?: unknown
+  completion_tokens?: unknown
+  cost?: unknown
+}>
+const count = (value: unknown): string | null =>
+  typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? String(value) : null
+
+function reportOf(usage: Usage | null, accounting: RouteAccounting): CallAccountReport {
+  const input = count(usage?.prompt_tokens)
+  const output = count(usage?.completion_tokens)
+  const lexeme = usage?.cost === undefined ? null : plainDecimal(String(usage.cost))
+  return {
+    usage: [
+      input === null
+        ? { name: 'input', state: 'unknown', unit: 'token' }
+        : { name: 'input', state: 'known', lexeme: input, unit: 'token' },
+      output === null
+        ? { name: 'output', state: 'unknown', unit: 'token' }
+        : { name: 'output', state: 'known', lexeme: output, unit: 'token' },
+    ],
+    cost:
+      usage?.cost === undefined
+        ? unreportedCost(accounting)
+        : lexeme === null
+          ? [{ state: 'unknown', unit: accounting.costUnit, source: 'billable' }]
+          : [{ state: 'known', lexeme, unit: accounting.costUnit, source: 'billable' }],
+    trimmed: { state: 'unknown', unit: 'token' },
+    place: accounting.place,
+    duration: { state: 'unknown' },
+    revision: '1',
+  }
+}
+
+const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+/** Reads the events of one generation: each completed image is a product; the last usage is the account. */
+function decoderOf(
+  binding: PiGenerationBinding,
+  accounting: RouteAccounting,
+): PiResponseDecoder<SentFact> {
+  let products = 0
+  let usage: Usage | null = null
+  return {
+    accept(frame) {
+      if (frame.kind === 'end-marker') return { ok: [] }
+      const event: unknown = JSON.parse(writeJsonText(frame.value))
+      if (!isRecord(event)) return { failure: protocol('generation-event-not-an-object') }
+      if (isRecord(event['error']))
+        return {
+          failure: {
+            cause: 'upstream-unavailable',
+            diagnostic: `generation-error ${String(event['error']['code'] ?? '')}`.trim(),
+            upstreamStatus: null,
+          },
+        }
+      if (event['type'] !== COMPLETED) return { ok: [] }
+      const data = event['b64_json']
+      if (typeof data !== 'string' || data.length === 0)
+        return { failure: protocol('generation-image-without-bytes') }
+      if (isRecord(event['usage'])) usage = event['usage'] as Usage
+      const mediaType = typeof event['media_type'] === 'string' ? event['media_type'] : null
+      const index = String(products)
+      products += 1
+      return {
+        ok: [
+          {
+            kind: 'product',
+            index,
+            output: binding.output,
+            mediaType,
+            bytes: new Uint8Array(Buffer.from(data, 'base64')),
+          },
+        ],
+      }
+    },
+    end() {
+      if (products === 0) return { failure: protocol('generation-no-product') }
+      return {
+        ok: [
+          { kind: 'account', event: ACCOUNT_EVENT, value: reportOf(usage, accounting) },
+          { kind: 'ended', termination: { kind: 'completed', reason: 'stop' } },
+        ],
+      }
+    },
+    refused(status) {
+      return status === 400
+        ? { cause: 'input-rejected', diagnostic: 'generation-refused', upstreamStatus: '400' }
+        : null
+    },
+  }
+}
+
+/** How one generation is written for a binding, and how its events are read back; the frames bound a product. */
+export function generationCodec(
+  binding: PiGenerationBinding,
+  parameters: readonly GenerationParameter[],
+  limits: Readonly<{ maxProductBytes: number; json: JsonLimits }>,
+): Pick<PiRequestSend, 'encode' | 'createDecoder' | 'frameLimits'> {
+  const body = bodyOf(binding, parameters)
+  // Base64 grows a product by a third; the rest of an event is small beside it.
+  const encoded = Math.ceil((limits.maxProductBytes * 4) / 3)
+  return {
+    encode() {
+      if (body === null) return { failure: NOT_DECLARED }
+      const read = readJsonText(JSON.stringify(body), limits.json)
+      if (read.kind !== 'ok') return { failure: NOT_DECLARED }
+      return { ok: { body: read.value, diagnostics: [], replayPrefix: '', replayCarried: false } }
+    },
+    createDecoder: accounting => decoderOf(binding, accounting),
+    frameLimits: {
+      maxEventBytes: encoded + 65_536,
+      json: { ...limits.json, maxBytes: encoded + 65_536, maxStringLength: encoded },
+    },
+  }
+}

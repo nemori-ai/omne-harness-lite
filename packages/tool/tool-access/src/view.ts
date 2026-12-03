@@ -1,7 +1,7 @@
 import type { ContentBlock } from '@omne-harness/content-block'
 import type { JsonValue } from '@omne-harness/json-text'
 import type { ResultPage, ToolState, ToolTerminal } from '@omne-harness/tool-contract'
-import type { ProgramPosition } from '@omne-harness/tool-contract/provider'
+import type { PositionMedium, ProgramPosition } from '@omne-harness/tool-contract/provider'
 import type { ToolCallChild, ToolCallResultPage, ToolCallView } from '@omne-harness/tool-protocol'
 
 function terminalDetail(terminal: ToolTerminal): string | null {
@@ -52,6 +52,14 @@ export function jsonOf(value: unknown): JsonValue {
       .filter(([, member]) => member !== undefined)
       .map(([key, member]) => ({ key, value: jsonOf(member) })),
   }
+}
+
+/** A medium a position keeps for a person, as the protocol carries it. */
+export function mediumView(medium: PositionMedium): NonNullable<ToolCallChild['media']>[number] {
+  const { kind, ref, facts } = medium
+  const { storage, key, mediaType, bytes, digest } = ref
+  const view = { kind, ref: { storage, key, mediaType, bytes, digest } }
+  return facts === undefined ? view : { ...view, facts: jsonOf(facts) }
 }
 
 /** A page of a result: what a person reads of it, so only the blocks meant for people. */

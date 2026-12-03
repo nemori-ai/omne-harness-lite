@@ -39,13 +39,21 @@ function effectText(effect: Effect): string {
   }
 }
 
-const forModel = (blocks: readonly ContentBlock[]): MessageContentBlock[] =>
-  blocks.filter(
-    (block): block is MessageContentBlock => block.kind !== 'thinking' && block.visibility.toModel,
-  )
+// What the person sees stays with what the model sees: the projections for the model drop the rest.
+const shown = (blocks: readonly ContentBlock[]): MessageContentBlock[] =>
+  blocks.filter((block): block is MessageContentBlock => block.kind !== 'thinking')
+
+/** How the call ended, as the last segment of the head's id, the way the notices of a tool message end. */
+const ENDED: Readonly<Record<ToolTerminal['kind'], string>> = {
+  completed: 'returned',
+  failed: 'failed',
+  unavailable: 'failed',
+  interrupted: 'stopped',
+  'no-response': 'failed',
+}
 
 // The reminder a backgrounded call's outcome becomes: a head that names the call, its terminal and
-// effect, then the model-visible content; offloaded output and attachments are only named.
+// effect, then the content of the result; offloaded output and attachments are only named.
 export function backgroundReminder(
   call: ToolCallId,
   delivery: ResultDelivery,
@@ -61,7 +69,7 @@ export function backgroundReminder(
     )
   const head: MessageContentBlock = {
     kind: 'text',
-    id: `blk_${id}` as BlockId,
+    id: `blk_${id}/${ENDED[delivery.terminal.kind]}` as BlockId,
     visibility: VISIBLE,
     text: [
       `The background call ${call} ${terminalText(delivery.terminal)}; ${effectText(delivery.effect)}. This is its outcome.`,
@@ -72,6 +80,6 @@ export function backgroundReminder(
   return {
     id: `msg_${id}` as MessageId,
     role: 'system_reminder',
-    blocks: [head, ...forModel(value.content), ...forModel(summary)],
+    blocks: [head, ...shown(value.content), ...shown(summary)],
   }
 }

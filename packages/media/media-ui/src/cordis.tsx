@@ -76,6 +76,7 @@ export type MediaUiOptions = Readonly<{
   assets?: ServiceKey<AssetPort>
   canvasElement?: RenderPointSink<MediaCanvasElementSubject>
   canvasIntake?: RenderPointSink<MediaCanvasIntakeSubject>
+  callMedia?: RenderPointSink<Readonly<{ content: unknown }>>
 }>
 
 const CONVERTER_CATEGORY = 'converter'
@@ -148,6 +149,12 @@ export function createMediaUiModule(options: MediaUiOptions = {}) {
                 pdfData={options.pdfData}
               />
             )}
+          </Scoped>
+        ))
+      for (const [kind, Block] of Object.entries(MEDIA_BLOCKS))
+        options.callMedia?.put(shell, kind, ({ scope, subject }) => (
+          <Scoped scope={scope}>
+            {tenant => <Block client={client} tenant={tenant} content={subject.content} />}
           </Scoped>
         ))
       options.canvasElement?.put(shell, MEDIA_OBJECT, ({ scope, subject }) => (

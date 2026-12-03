@@ -185,7 +185,7 @@ function toolCallDrawer(shell: ShellService) {
           part.name,
           {
             session,
-            call: part.callId,
+            call: part.reference ?? null,
             name: part.name,
             arguments: part.arguments,
             state: toolCallState(part),

@@ -543,7 +543,12 @@ const TABLE: Readonly<Record<string, Entry>> = {
   'model-profiles': { provides: ['modelProfiles'], injects: ['modelPreferences'] },
   'model-tokenizers': { provides: ['modelTokenizers'], phase: 'composition' },
   'model-request-preparation': {
-    provides: ['modelRequestPreparation', 'modelDecisionPreparation', 'modelLivePreparation'],
+    provides: [
+      'modelRequestPreparation',
+      'modelDecisionPreparation',
+      'modelLivePreparation',
+      'modelGenerationPreparation',
+    ],
     injects: ['modelCommands', 'modelTokenizers'],
   },
   'model-credential': {
@@ -733,6 +738,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
   'media-sweep': { injects: ['media', 'tenantDomains', 'tenantDomainScannerPrincipal'] },
   'media-intake': { injects: ['media', 'sessionBeforeIntake'] },
   'media-model-source': { provides: ['modelMediaSource'], injects: ['media'] },
+  'media-model-store': { provides: ['modelProductStore'], injects: ['media'] },
   'media-tool-store': { provides: ['toolMediaStore'], injects: ['media'] },
   'web-search': {
     provides: ['webSearchConfigurations', 'webSearchEngines'],

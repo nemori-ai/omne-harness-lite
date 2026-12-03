@@ -1,4 +1,5 @@
 import { DECISION_REPRESENTATION } from './decision-call.ts'
+import { GENERATION_REPRESENTATION } from './generation-call.ts'
 import { LIVE_REPRESENTATION } from './live-call.ts'
 import { messagesWitness } from './messages-witness.ts'
 import type { Adoption, FixedModelRequest, FixedRequestHead } from './root.ts'
@@ -17,6 +18,10 @@ export function requestHead(request: FixedModelRequest): FixedRequestHead {
       const { instructions: _instructions, history, ...head } = request
       return { ...head, witness: messagesWitness(history.map(message => message.id)) }
     }
+    case 'generation': {
+      const { parameters: _parameters, ...head } = request
+      return head
+    }
     default: {
       const _exhaustive: never = request
       return _exhaustive
@@ -24,7 +29,7 @@ export function requestHead(request: FixedModelRequest): FixedRequestHead {
   }
 }
 
-/** The representation a request is written in: the one a chat request names, or the one of every decision or live call. */
+/** The representation a request is written in: the one a chat request names, or the one of every call of another kind. */
 export function requestRepresentation(request: FixedModelRequest | FixedRequestHead): Adoption {
   switch (request.kind) {
     case 'llm':
@@ -33,6 +38,8 @@ export function requestRepresentation(request: FixedModelRequest | FixedRequestH
       return DECISION_REPRESENTATION
     case 'live':
       return LIVE_REPRESENTATION
+    case 'generation':
+      return GENERATION_REPRESENTATION
     default: {
       const _exhaustive: never = request
       return _exhaustive

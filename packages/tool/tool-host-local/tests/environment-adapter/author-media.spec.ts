@@ -34,6 +34,10 @@ const product: ToolMediaProduct = {
 const png = { mediaType: 'image/png', bytes: new Uint8Array([1, 2, 3]) }
 
 type Store = ToolMediaStore<typeof principalA>
+const unasked = async (): Promise<never> => {
+  throw new Error('not asked')
+}
+const storeOf = (parts: Partial<Store>): Store => ({ put: unasked, hold: unasked, ...parts })
 
 function environment(media: () => Store | undefined, call = 'call') {
   return createAuthorEnvironment({
@@ -49,7 +53,7 @@ function environment(media: () => Store | undefined, call = 'call') {
 describe('the author hands a product over through the environment (TL-60)', () => {
   it('stores it for the tenant of the call and holds it for this call, whatever the author passes', async () => {
     const put = vi.fn<Store['put']>(async () => succeed(product))
-    const value = environment(() => ({ put }))
+    const value = environment(() => storeOf({ put }))
     const sneaky = { ...png, holder: { owner: 'x', work: 'y', position: 'z', purpose: 'w' } }
     expect(await value.media.put(sneaky)).toEqual({ ok: product })
     expect(put.mock.calls).toEqual([
@@ -68,7 +72,7 @@ describe('the author hands a product over through the environment (TL-60)', () =
         },
       ],
     ])
-    await environment(() => ({ put }), 'other-call').media.put(png)
+    await environment(() => storeOf({ put }), 'other-call').media.put(png)
     expect(put.mock.calls[1]?.[0].holder.work).toBe('other-call')
   })
 
@@ -83,7 +87,7 @@ describe('the author hands a product over through the environment (TL-60)', () =
         reason: 'no provider stores products on this host',
       },
     })
-    current = { put }
+    current = storeOf({ put })
     expect(await value.media.put(png)).toEqual({ ok: product })
     current = undefined
     expect(await value.media.put(png)).toMatchObject({ failure: { kind: 'unavailable' } })
@@ -92,18 +96,61 @@ describe('the author hands a product over through the environment (TL-60)', () =
 
   it('gives the provider’s refusal back as it is', async () => {
     const refusal = { kind: 'too-large', reason: 'over the image budget' } as const
-    const value = environment(() => ({ put: async () => fail(refusal) }))
+    const value = environment(() => storeOf({ put: async () => fail(refusal) }))
     expect(await value.media.put(png)).toEqual({ failure: refusal })
   })
 
   it('answers unknown when the provider throws: the product may or may not be stored', async () => {
-    const value = environment(() => ({
-      put: async () => {
-        throw new Error('connection lost')
-      },
-    }))
+    const value = environment(() =>
+      storeOf({
+        put: async () => {
+          throw new Error('connection lost')
+        },
+      }),
+    )
     expect(await value.media.put(png)).toEqual({
       failure: { kind: 'unknown', operation: 'media.put', reason: 'the store did not answer' },
+    })
+  })
+
+  it('holds a product another owner stored for this call, in the tenant of the call', async () => {
+    const hold = vi.fn<Store['hold']>(async () => succeed(product))
+    const value = environment(() => storeOf({ hold }))
+    expect(await value.media.hold({ ref: product.ref })).toEqual({ ok: product })
+    expect(hold.mock.calls).toEqual([
+      [
+        {
+          principal: principalA,
+          tenant: tenantA,
+          holder: {
+            owner: '@omne-harness/tool-host-local/products',
+            work: 'call',
+            position: 'result',
+            purpose: 'product',
+          },
+          ref: product.ref,
+        },
+      ],
+    ])
+  })
+
+  it('answers a hold with no provider unavailable, a refusal as it is, a throw unknown', async () => {
+    expect(await environment(() => undefined).media.hold({ ref: product.ref })).toEqual({
+      failure: {
+        kind: 'unavailable',
+        operation: 'media.hold',
+        reason: 'no provider stores products on this host',
+      },
+    })
+    const refusal = {
+      kind: 'invalid',
+      reason: 'the reference is not a medium of this tenant',
+    } as const
+    const refusing = environment(() => storeOf({ hold: async () => fail(refusal) }))
+    expect(await refusing.media.hold({ ref: product.ref })).toEqual({ failure: refusal })
+    const throwing = environment(() => storeOf({}))
+    expect(await throwing.media.hold({ ref: product.ref })).toEqual({
+      failure: { kind: 'unknown', operation: 'media.hold', reason: 'the store did not answer' },
     })
   })
 })

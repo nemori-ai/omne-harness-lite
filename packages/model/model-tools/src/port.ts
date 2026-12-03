@@ -2,10 +2,15 @@ import type { TenantId } from '@omne-harness/legal-identity'
 import type { ModalityRequirement, ModelRuntime } from '@omne-harness/model-contract'
 import type {
   ModelDecisionPreparation,
+  ModelGenerationPreparation,
   ModelProfiles,
   ModelRequestPreparation,
 } from '@omne-harness/model-contract/provider'
-import type { ToolExecutionContext, ToolExecutionScope } from '@omne-harness/tool-contract/provider'
+import type {
+  ToolExecutionContext,
+  ToolExecutionScope,
+  ToolMediaSink,
+} from '@omne-harness/tool-contract/provider'
 
 /** What the Models tool reaches for one call. Nothing of it comes from the model. */
 export type ModelsCallSource = Readonly<{
@@ -20,6 +25,9 @@ export type ModelsCallSource = Readonly<{
   runtime(): Pick<ModelRuntime<unknown>, 'calls' | 'consumption'> | undefined
   requests(): ModelRequestPreparation<unknown> | undefined
   decisions(): ModelDecisionPreparation<unknown> | undefined
+  generations(): ModelGenerationPreparation<unknown> | undefined
+  /** Makes this tool call hold a product its Model call stored: the holder is Tool's, for this call. */
+  media: Pick<ToolMediaSink, 'hold'>
   /** The session this call runs for; undefined when it cannot be read now. */
   session(): Promise<string | undefined>
 }>

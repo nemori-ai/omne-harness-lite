@@ -25,6 +25,8 @@ export const LOCAL_HISTORY_KINDS = [
   'session.adoption-noted',
 ] as const
 
+export const LOCAL_CLIENT_HISTORY_KINDS = [...LOCAL_HISTORY_KINDS, 'call.bound'] as const
+
 export const LOCAL_HISTORY_SEARCH = {
   policy: {
     query: {
@@ -130,6 +132,7 @@ const PREPARATION = {
   // A reply that carries reasoning state cites the call that produced it, and a request cites
   // every such reply it carries; the bound guards one preparation against an unbounded read.
   maxCitedCalls: 1_024,
+  generationDeadlineMs: 900_000,
   openai: FAMILY,
   anthropic: FAMILY,
   qwen: FAMILY,
@@ -252,6 +255,7 @@ function modelRecords(combinationVersion: string) {
         connectTimeoutMs: 10_000,
         connectRetry: { backoffMs: [500, 1000] },
         maxDecisionBytes: 524_288,
+        maxProductBytes: 20_971_520,
         maxErrorBodyBytes: 4096,
         maxEventBytes: 1_048_576,
         json: {

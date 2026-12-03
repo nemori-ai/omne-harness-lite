@@ -1,5 +1,6 @@
 import {
   DECISION_REPRESENTATION,
+  GENERATION_REPRESENTATION,
   LIVE_REPRESENTATION,
   type Adoption,
   type FixedModelRequest,
@@ -7,12 +8,22 @@ import {
   type Supplier,
   type TransportFailure,
 } from '@omne-harness/model-contract'
-import type { MaterializeFailure, TransportDispatch } from '@omne-harness/model-contract/provider'
+import type {
+  MaterializeFailure,
+  SentFact,
+  TransportDispatch,
+} from '@omne-harness/model-contract/provider'
 import type { JsonLimits, JsonValue } from '@omne-harness/json-text'
 import type { Outcome } from '@omne-harness/operation-result'
-import type { LiveEndpoint, ProviderEndpoint, RouteAccounting } from './config.ts'
+import type {
+  LiveEndpoint,
+  PiTransportLimits,
+  ProviderEndpoint,
+  RouteAccounting,
+} from './config.ts'
 import { startMessage } from './live/wire.ts'
 import { decisionsCodec } from './decisions/binding.ts'
+import { generationCodec } from './images/binding.ts'
 import {
   isBindingOf,
   type PiChatBinding,
@@ -44,7 +55,9 @@ export type PiRequestSend = Readonly<{
     }>,
     TransportFailure
   >
-  createDecoder(accounting: RouteAccounting): PiResponseDecoder
+  createDecoder(accounting: RouteAccounting): PiResponseDecoder<SentFact>
+  /** Frames of a size the transport's own limits do not take: a generation's products. */
+  frameLimits?: Pick<PiTransportLimits, 'maxEventBytes' | 'json'>
   release(): Promise<void>
 }>
 /** A live session to open: the message that starts it, said once its socket is open. */
@@ -59,7 +72,11 @@ export type PiSend = PiRequestSend | PiLiveSend
 export const isLiveSend = (send: PiSend): send is PiLiveSend => 'start' in send
 type Encoded = Extract<ReturnType<PiChatBinding['encode']>, { ok: unknown }>['ok']
 
-export type SendLimits = Readonly<{ maxDecisionBytes: number | undefined; json: JsonLimits }>
+export type SendLimits = Readonly<{
+  maxDecisionBytes: number | undefined
+  maxProductBytes?: number | undefined
+  json: JsonLimits
+}>
 
 export const NOT_IN_REQUEST: TransportFailure = Object.freeze({
   kind: 'invalid',
@@ -156,6 +173,22 @@ export function sendOf(
           representation: LIVE_REPRESENTATION,
           start: start.ok,
           release,
+        },
+      }
+    }
+    case 'generation': {
+      if (!isBindingOf(binding, 'generation')) return unsupported('request.kind')
+      const { maxProductBytes, json } = limits
+      if (maxProductBytes === undefined) return unsupported('limits.generation')
+      return {
+        ok: {
+          adoption: binding.adoption,
+          endpoint: binding.endpoint,
+          representation: GENERATION_REPRESENTATION,
+          replayFormat: null,
+          media: async () => ({ ok: [] }),
+          ...generationCodec(binding, request.parameters, { maxProductBytes, json }),
+          release: binding.release,
         },
       }
     }

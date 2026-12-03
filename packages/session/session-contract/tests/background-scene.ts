@@ -29,7 +29,7 @@ export const acceptedReminder = (text = 'background done'): Message => {
     blocks: [
       {
         kind: 'text',
-        id: expect.stringMatching(/^blk_[0-9a-f]{32}$/u),
+        id: expect.stringMatching(/^blk_[0-9a-f]{32}\/named$/u),
         visibility: { toHuman: true, toModel: true },
         text: 'This is background call b1 (Shell execute: build).',
       },

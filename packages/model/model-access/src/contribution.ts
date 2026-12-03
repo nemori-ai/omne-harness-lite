@@ -113,6 +113,8 @@ function listedOf(
 ): readonly Listed[] {
   if (resolution.kind === 'absent') return []
   const { identity, definition } = resolution.profile
+  // model/v1 names three kinds and its value sets are closed; a generation model is listed elsewhere.
+  if (definition.kind === 'generation') return []
   return [
     {
       kind: definition.kind,

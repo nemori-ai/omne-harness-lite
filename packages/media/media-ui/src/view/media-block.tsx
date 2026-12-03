@@ -13,6 +13,7 @@ import {
   Sheet,
   SheetContent,
   SheetTitle,
+  useInMediaPile,
 } from '@omne-harness/ui-kit'
 import type { ContentBlockKind } from '@omne-harness/content-block'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
@@ -135,7 +136,8 @@ function Original(props: MediaBlockProps & { readonly read: Read }) {
 }
 
 function Picture(props: MediaBlockProps & { readonly read: Read }) {
-  const over = props.opens === 'over'
+  const inPile = useInMediaPile()
+  const over = props.opens === 'over' || inPile
   const [whole, setWhole] = useState(false)
   const button = useRef<HTMLButtonElement>(null)
   const shown = useAddress(props, props.read.ref, whole && !over)

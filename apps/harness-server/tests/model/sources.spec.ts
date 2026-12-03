@@ -22,6 +22,7 @@ const REQUIRED: ModelNeed<'llm'> = {
 }
 
 const DECISION_ROUTES = ['openai/gpt-6-luna-decisions', 'typesafe/jev-1.13', 'typesafe/jev-1.14']
+const GENERATION_ROUTES = ['openai/gpt-image-2.6-flare']
 
 describe('the official send sources', () => {
   it('name every official profile of the release families with the adoption the real profiles plugin resolves, and are official', async () => {
@@ -81,7 +82,26 @@ describe('the official send sources', () => {
         }),
       ])
     }
-    for (const route of routes.filter(route => !DECISION_ROUTES.includes(route))) {
+    for (const route of GENERATION_ROUTES) {
+      const judged = await profiles.resolve({
+        ...access,
+        route,
+        required: { kind: 'generation', source: REQUIRED.source },
+      })
+      if (!('ok' in judged) || judged.ok.kind !== 'resolved')
+        throw new Error(`${route}: not resolved`)
+      const [supplier] = judged.ok.profile.definition.suppliers
+      expect(sources.filter(source => source.model === route)).toEqual([
+        expect.objectContaining({
+          profile: judged.ok.profile.adoption,
+          supplier: supplier.adoption,
+          provider: supplier.provider,
+          official: true,
+        }),
+      ])
+    }
+    const once = [...DECISION_ROUTES, ...GENERATION_ROUTES]
+    for (const route of routes.filter(route => !once.includes(route))) {
       const matching = sources.filter(source => source.model === route)
       const resolved = await profiles.resolve({
         principal: Object.freeze({ subject: 'test' }),

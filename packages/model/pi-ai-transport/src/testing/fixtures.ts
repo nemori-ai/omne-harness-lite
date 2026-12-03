@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import { readJsonText, writeJsonText, type JsonLimits } from '@omne-harness/json-text'
 import { type Adoption, type LlmModelRequest, type Supplier } from '@omne-harness/model-contract'
-import { judgeFixedModelRequest, type TransportFact } from '@omne-harness/model-contract/provider'
+import { judgeFixedModelRequest, type SentFact } from '@omne-harness/model-contract/provider'
 import { sorted } from '../chat-completions/json.ts'
 import { decodeBody, type Progress } from '../fact-stream.ts'
 import { composeFamilies, familyRecords, recordProvider, type PiFamily } from '../family-table.ts'
@@ -215,8 +215,8 @@ export async function replayStream(
   stream: Uint8Array,
   request: LlmModelRequest,
   accounting: RouteAccounting = OPENROUTER_ACCOUNTING,
-): Promise<readonly TransportFact[]> {
-  const facts: TransportFact[] = []
+): Promise<readonly SentFact[]> {
+  const facts: SentFact[] = []
   const progress: Progress = { bodyComplete: false }
   const decoding = decodeBody({
     body: oneChunk(stream),

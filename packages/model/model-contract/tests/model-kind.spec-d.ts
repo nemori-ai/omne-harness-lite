@@ -14,6 +14,15 @@ import {
   type LiveRequest,
   type DecisionsProfile,
   type DecisionsRequest,
+  type GenerationModelRequest,
+  type GenerationProfile,
+  type GenerationRequest,
+  type GenerationOutput,
+  type GenerationParameter,
+  type GenerationParameterDeclaration,
+  type GenerationParameterName,
+  type GenerationRequestHead,
+  type GenerationValueRule,
   type FixedModelRequest,
   type LlmRequest,
   type ModelNeed,
@@ -22,6 +31,16 @@ import {
   type ProfileResolveInput,
   type RequestCommon,
 } from '../src/index.ts'
+
+describe('a generation call', () => {
+  it('names its parameters from the vocabulary, gives one output, and its head leaves the parameters out', () => {
+    expectTypeOf<GenerationParameter['name']>().toEqualTypeOf<GenerationParameterName>()
+    expectTypeOf<GenerationParameterDeclaration['value']>().toEqualTypeOf<GenerationValueRule>()
+    expectTypeOf<GenerationProfile['output']>().toEqualTypeOf<readonly [GenerationOutput]>()
+    expectTypeOf<GenerationOutput>().toEqualTypeOf<'image' | 'video' | 'voice'>()
+    expectTypeOf<GenerationRequestHead>().not.toHaveProperty('parameters')
+  })
+})
 
 describe('the kinds of model', () => {
   it('has the traits of every kind, and no kind is left out', () => {
@@ -37,9 +56,13 @@ describe('the kinds of model', () => {
       ProfileCommon & DecisionsProfile
     >()
     expectTypeOf<ModelProfileDefinition<'live'>>().toEqualTypeOf<ProfileCommon & LiveProfile>()
-    expectTypeOf<FixedModelRequest>().toEqualTypeOf<
-      LlmModelRequest | DecisionsModelRequest | LiveModelRequest
+    expectTypeOf<ModelProfileDefinition<'generation'>>().toEqualTypeOf<
+      Omit<ProfileCommon, 'output'> & GenerationProfile
     >()
+    expectTypeOf<FixedModelRequest>().toEqualTypeOf<
+      LlmModelRequest | DecisionsModelRequest | LiveModelRequest | GenerationModelRequest
+    >()
+    expectTypeOf<GenerationModelRequest>().toEqualTypeOf<RequestCommon & GenerationRequest>()
     expectTypeOf<LiveModelRequest>().toEqualTypeOf<RequestCommon & LiveRequest>()
     expectTypeOf<FixedModelRequest['kind']>().toExtend<ModelKind>()
     expectTypeOf<LlmModelRequest>().toEqualTypeOf<RequestCommon & LlmRequest>()

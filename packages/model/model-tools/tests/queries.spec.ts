@@ -98,7 +98,7 @@ describe('Models search reads the model list a person reads', () => {
       'a/usable',
       'a/judge',
     ])
-    expect(Object.keys(every.supply as object)).toEqual(['llm', 'decisions', 'live'])
+    expect(Object.keys(every.supply as object)).toEqual(['llm', 'decisions', 'live', 'generation'])
     const seeing = valueOf(
       (await run(world.source(), { command: 'search', params: { input: ['image'] } })).text,
     )
@@ -163,6 +163,49 @@ describe('Models providers and inspect', () => {
       ],
     })
     expect(said.text).not.toMatch(/revision|adoption|factory|scope/u)
+  })
+
+  it('gives the facts of a generation model: what it makes, how many, and the parameters it takes', async () => {
+    const world = createWorld()
+    const parameters = [
+      { name: 'prompt', required: true, value: { kind: 'text', maxLength: '32000' } },
+      { name: 'quality', required: false, value: { kind: 'choice', values: ['low', 'high'] } },
+    ]
+    world.state.profiles = [
+      resolved('generation', 'a/draw', {}, { output: ['image'], maxProducts: '4', parameters }),
+    ]
+    const found = valueOf(
+      (await run(world.source(), { command: 'search', params: { kind: 'generation' } })).text,
+    )
+    expect((found.models as { model: string; kind: string }[]).map(each => each.kind)).toEqual([
+      'generation',
+    ])
+    const said = await run(world.source(), {
+      command: 'inspect',
+      params: { model: 'a/draw', kind: 'generation' },
+    })
+    expect(valueOf(said.text)).toEqual({
+      models: [
+        {
+          model: 'a/draw',
+          provider: 'openrouter',
+          kind: 'generation',
+          input: ['text'],
+          output: ['image'],
+          usable: true,
+          enabled: true,
+          key: 'available',
+          usage: 'upstream',
+          price: 'not known before a call; its cost is recorded after it',
+          products: 'image',
+          maxProducts: '4',
+          parameters: [
+            { name: 'prompt', required: true, kind: 'text', maxLength: '32000' },
+            { name: 'quality', required: false, kind: 'choice', values: ['low', 'high'] },
+          ],
+        },
+      ],
+    })
   })
 
   it('says no model has that name when none resolves', async () => {

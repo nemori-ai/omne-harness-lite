@@ -343,7 +343,7 @@ it.each(['root', 'all', 'none', 'unreadable'] as const)(
         permission: 'bypass-permissions',
         collaboration: 'co-work',
         extraHistoryKinds: ['message.system_reminder'],
-        compactionTriggerPercent: '2',
+        compactionTriggerPercent: '3',
         compactionProvider: {
           binding: {
             authority: 'release/guidance',
@@ -413,7 +413,7 @@ it.each(['root', 'all', 'none', 'unreadable'] as const)(
               choices: [{ delta: { content: 'memo '.repeat(1_000) } }],
             }) +
             '\n\n'
-          return { ...answer, body: frame.repeat(12) + answer.body }
+          return { ...answer, body: frame.repeat(24) + answer.body }
         },
       },
       async tree => {

@@ -61,6 +61,8 @@
             { "name": "modelDecisionPreparationKey", "kind": "value", "pending": false },
             { "name": "ModelLivePreparationService", "kind": "class", "pending": false },
             { "name": "modelLivePreparationKey", "kind": "value", "pending": false },
+            { "name": "ModelGenerationPreparationService", "kind": "class", "pending": false },
+            { "name": "modelGenerationPreparationKey", "kind": "value", "pending": false },
             { "name": "ModelLiveCallsService", "kind": "class", "pending": false },
             { "name": "modelLiveCallsKey", "kind": "value", "pending": false },
             { "name": "ModelPreparationResourcesService", "kind": "class", "pending": false },
@@ -97,7 +99,9 @@
           "title": "读媒体的服务定义",
           "names": [
             { "name": "ModelMediaSourceService", "kind": "class", "pending": false },
-            { "name": "modelMediaSourceKey", "kind": "value", "pending": false }
+            { "name": "modelMediaSourceKey", "kind": "value", "pending": false },
+            { "name": "ModelProductStoreService", "kind": "class", "pending": false },
+            { "name": "modelProductStoreKey", "kind": "value", "pending": false }
           ]
         },
         {
@@ -165,12 +169,14 @@
         "modelRequestPreparation",
         "modelDecisionPreparation",
         "modelLivePreparation",
+        "modelGenerationPreparation",
         "modelLiveCalls",
         "modelHostAuthority",
         "modelPublicationAuthority",
         "modelInstances",
         "modelCredential",
         "modelMediaSource",
+        "modelProductStore",
         "modelStreamReferences",
         "modelStreamObservation",
         "modelPreparationResources"
