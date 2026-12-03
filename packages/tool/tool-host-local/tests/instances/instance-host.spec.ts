@@ -34,12 +34,47 @@ async function host(capacity = 2, overrides: Partial<LocalInstanceInput<string>>
       access: { qualify: async () => ({ kind: 'allowed' }) },
       resolveAccess: async input => succeed({ ...input, principal: 'original-owner' }),
       capacity,
+      retryDelayMs: 1000,
       ...overrides,
     }),
   )
 }
 
 describe('local instance host', () => {
+  it('runs a call again after the retry delay, then after twice that, when its access cannot be read; a denial is not retried', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      const answers: Outcome<never, { kind: 'unavailable' | 'denied' }>[] = [
+        fail({ kind: 'unavailable', dependency: 'storage', diagnostic: 'queue_full' }),
+        fail({ kind: 'unavailable', dependency: 'storage', diagnostic: 'queue_full' }),
+      ]
+      const local = await host(2, {
+        retryDelayMs: 100,
+        resolveAccess: async input => {
+          const next = answers.shift()
+          return (next ?? succeed({ ...input, principal: 'original-owner' })) as never
+        },
+      })
+      const run = vi.fn<ToolDriver<string>['run']>(async () => undefined)
+      const installation = local.install({ run })
+      value(await local.schedule(request()))
+      await vi.advanceTimersByTimeAsync(99)
+      expect(run).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(1)
+      await vi.advanceTimersByTimeAsync(199)
+      expect(run).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(1)
+      expect(run).toHaveBeenCalledTimes(1)
+      answers.push(fail({ kind: 'denied', action: 'recover' }) as never)
+      value(await local.schedule(request()))
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(run).toHaveBeenCalledTimes(1)
+      await installation.release()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('keeps a wake arriving between driver settlement and the next promise continuation', async () => {
     const local = await host()
     const entered = Promise.withResolvers<void>()
@@ -229,6 +264,7 @@ describe('local instance host', () => {
     expect(
       await createLocalToolInstanceHost({
         capacity: 1,
+        retryDelayMs: 1000,
         identities: { newInstance: async () => denied },
         access: { qualify: async () => ({ kind: 'allowed' }) },
         resolveAccess: async input => succeed({ ...input, principal: 'owner' }),
@@ -248,6 +284,7 @@ describe('local instance host', () => {
       expect(
         await createLocalToolInstanceHost({
           capacity,
+          retryDelayMs: 1000,
           identities: createLocalToolInstanceIdentities(),
           access: { qualify: async () => ({ kind: 'allowed' }) },
           resolveAccess: async input => succeed({ ...input, principal: 'owner' }),

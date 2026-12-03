@@ -21,7 +21,7 @@ import { createRecoveryScans } from './recovery-scans.ts'
 import { createLocalToolResultDelivery } from './result-delivery.ts'
 import { createRuntimePublication } from './runtime-publication.ts'
 import { createRunStopLog } from './run-stop-log.ts'
-import { afterRun, NOT_RUN, ticked, type Quiet } from './tick-backoff.ts'
+import { afterRun, NOT_RUN, nothingOwed, stillOwed, ticked, type Quiet } from './tick-backoff.ts'
 import {
   waitRuntime,
   type RuntimeCallPurpose,
@@ -331,20 +331,25 @@ export function createRuntimeExecutor(input: ExecutorInput) {
     entry: Entry,
     after: Recovered,
   ): void => {
+    const owed = () => {
+      if (calls.get(keyOf(step)) === entry) entry.quiet = stillOwed(retryMs, entry.quiet)
+    }
     void delivery
       .drive({ ...step, signal: abort.signal })
       .then(async delivered => {
-        if ('failure' in delivered || delivered.ok.pending !== 0) return
+        if ('failure' in delivered || delivered.ok.pending !== 0) return owed()
+        entry.quiet = nothingOwed(entry.quiet)
         if (after.ok.state.phase !== 'settled') return
         const current = await dependencies.commands.loadRecovery(step)
-        if ('failure' in current || calls.get(keyOf(step)) !== entry) return
+        if ('failure' in current) return owed()
+        if (calls.get(keyOf(step)) !== entry) return
         const { execution } = current.ok.state
         if (!AT_REST.has(execution.kind)) return
-        if (current.ok.tasks.some(task => task.state === 'pending')) return
+        if (current.ok.tasks.some(task => task.state === 'pending')) return owed()
         entry.complete = true
         await retire(step, entry)
       })
-      .catch(() => undefined)
+      .catch(owed)
   }
   const advancing: ToolDriver<unknown> = {
     async run(step) {
@@ -385,7 +390,10 @@ export function createRuntimeExecutor(input: ExecutorInput) {
             : progress.kind
         if (abort.signal.aborted) return
         const after = await dependencies.commands.loadRecovery(step)
-        if ('failure' in after) return
+        if ('failure' in after) {
+          entry.quiet = stillOwed(retryMs, entry.quiet)
+          return
+        }
         if (progress.kind === 'idle' && waitsForPerson(after.ok)) {
           entry.dormant = true
           return

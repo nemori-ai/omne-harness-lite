@@ -396,24 +396,3 @@ describe('23 retrigger: when a failed run is run again', () => {
     },
   )
 })
-
-describe('23 retrigger: an idle stop says whether the run made progress', () => {
-  it('23 retrigger: the run that starts the call stops idle with progress, the next one, with nothing to do, without', async () => {
-    const harness = startHarness()
-    await admitCall(harness, 'c1')
-    const advance = async (): Promise<unknown> => {
-      const driver = harness.host.driver()
-      if (!('advance' in driver) || typeof driver.advance !== 'function')
-        throw new Error('missing driver result')
-      return driver.advance({
-        principal: principalA,
-        tenant: tenantA,
-        call: callId('c1'),
-        instance: await harness.host.instanceOf(callId('c1')),
-        signal: new AbortController().signal,
-      })
-    }
-    expect(await advance()).toEqual({ kind: 'idle', progressed: true })
-    expect(await advance()).toEqual({ kind: 'idle', progressed: false })
-  })
-})

@@ -167,6 +167,7 @@ export function createLocalToolRuntimePlugins(given: LocalToolRuntimeInput) {
           access: input.access.guard,
           resolveAccess: input.resolveAccess,
           capacity: input.capacity,
+          retryDelayMs: input.configuration.driverRetryDelayMs ?? 1000,
         })
         if ('failure' in created) throw new Error(`Tool instance host: ${created.failure.kind}`)
         host = created.ok

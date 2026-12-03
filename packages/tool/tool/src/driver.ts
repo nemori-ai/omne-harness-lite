@@ -44,7 +44,7 @@ import type { TenantId } from './ledger-store.ts'
 export const COORDINATION_GENERATION = '1'
 
 export type DriverStop =
-  | Readonly<{ kind: 'idle'; progressed: boolean }>
+  | Readonly<{ kind: 'idle' }>
   | Readonly<{ kind: 'waiting'; key: string }>
   | Readonly<{ kind: 'failed'; failure: ToolFailure }>
   | Readonly<{ kind: 'blocked'; diagnostic: string }>
@@ -79,7 +79,7 @@ type RunFailures = {
 const UNSTARTED: readonly ToolRecovery['state']['phase'][] = ['accepted', 'preparing', 'queued']
 const CONTINUE: Continue = { kind: 'continue', progressed: true }
 const STALLED: Continue = { kind: 'continue', progressed: false }
-const IDLE: DriverStop = { kind: 'idle', progressed: false }
+const IDLE: DriverStop = { kind: 'idle' }
 
 type Suffix =
   | 'plan'
@@ -900,7 +900,6 @@ export function createToolDriver<P, B extends ContentBlock, E>(
         recovery.ok,
         await stepOf(step, recovery.ok, cancelled, failures),
       )
-      if (result.kind === 'idle') return { kind: 'idle', progressed: failures.progressed }
       if (result.kind !== 'continue') return result
       failures.progressed ||= result.progressed
     }

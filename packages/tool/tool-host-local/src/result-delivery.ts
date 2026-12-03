@@ -234,7 +234,8 @@ export function createLocalToolResultDelivery<P, B extends ContentBlock>(
     throw new TypeError('pacing: expected 1 <= initialMs <= maxMs, safe integers')
   const state = createDeliveryState(input.store)
   const shutdown = new AbortController()
-  const active = new Map<string, Readonly<{ whole: boolean; running: Pending }>>()
+  const active = new Map<string, Readonly<{ whole: boolean; running: Pending; order: number }>>()
+  let started = 0
   const turns = new Map<string, Turn>()
   const pacing = input.pacing ?? { initialMs: 1000, maxMs: 60_000 }
   const now = input.now ?? processMonotonicMs
@@ -650,7 +651,9 @@ export function createLocalToolResultDelivery<P, B extends ContentBlock>(
   }
 
   // A run that only pushes ends before the release; the whole run of the same call starts after it.
+  // A whole run answers only the requests made before it started: it read the store after them.
   async function begin(access: Asked<P>, whole: boolean): Pending {
+    const asked = started
     const tenant = await qualifiedTenant(input, shutdown.signal, call => paced.forget(call), access)
     if ('failure' in tenant) return tenant
     const key = JSON.stringify([tenant.ok, access.call])
@@ -658,7 +661,7 @@ export function createLocalToolResultDelivery<P, B extends ContentBlock>(
       if (!whole) return deliveryUnavailable('delivery-wait')
       const answer = await wait(earlier.running, access.signal)
       if (answer === null) return deliveryUnavailable('delivery-wait')
-      if (earlier.whole) return answer
+      if (earlier.whole && earlier.order > asked) return answer
     }
     const turn = admit(tenant.ok)
     if (turn === null) return deliveryUnavailable('delivery-capacity')
@@ -667,7 +670,8 @@ export function createLocalToolResultDelivery<P, B extends ContentBlock>(
         answer => answer ?? deliveryUnavailable('delivery-wait'),
       ),
     )
-    active.set(key, { whole, running })
+    started += 1
+    active.set(key, { whole, running, order: started })
     return (await wait(running, access.signal)) ?? deliveryUnavailable('delivery-wait')
   }
 

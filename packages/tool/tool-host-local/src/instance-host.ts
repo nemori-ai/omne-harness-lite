@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { tenantEquals, type TenantId } from '@omne-harness/legal-identity'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
-import type { ToolAccessGuard } from '@omne-harness/tool'
+import { laterRunDelayMs, type ToolAccessGuard } from '@omne-harness/tool'
 import type { Reply, ToolCallId, ToolFailure, ToolInstanceId } from '@omne-harness/tool-contract'
 import {
   decodeToolInstanceId,
@@ -21,6 +21,7 @@ export type LocalInstanceInput<P> = Readonly<{
   access: ToolAccessGuard<P>
   resolveAccess(input: Readonly<{ tenant: TenantId; call: ToolCallId }>): Reply<CallAccess<P>>
   capacity: number
+  retryDelayMs: number
 }>
 
 type Wake = Readonly<{ tenant: TenantId; call: ToolCallId }>
@@ -59,6 +60,26 @@ export async function createLocalToolInstanceHost<P>(
   let installed = false
   let closed = false
   let released: Promise<void> | null = null
+  const retries = new Map<string, number>()
+  const timers = new Set<ReturnType<typeof setTimeout>>()
+
+  // A run the host took and could not start is the host's to start again.
+  function later(key: string, wake: Wake): void {
+    const level = retries.get(key) ?? 0
+    retries.set(key, level + 1)
+    const timer = setTimeout(
+      () => {
+        timers.delete(timer)
+        if (closed) return
+        void host.schedule(wake).then(answer => {
+          if ('failure' in answer && !closed) later(key, wake)
+        })
+      },
+      laterRunDelayMs(input.retryDelayMs, level),
+    )
+    timer.unref()
+    timers.add(timer)
+  }
 
   async function currentAccess(wake: Wake): Reply<CallAccess<P>> {
     try {
@@ -85,7 +106,12 @@ export async function createLocalToolInstanceHost<P>(
         entry.dirty = false
         entry.running = false
         const qualified = await currentAccess(wake)
-        if (closed || 'failure' in qualified) return
+        if (closed) return
+        if ('failure' in qualified) {
+          if (qualified.failure.kind === 'unavailable') later(key, wake)
+          return
+        }
+        retries.delete(key)
         entry.running = true
         try {
           await active.run({ ...qualified.ok, instance, signal: abort.signal })
@@ -115,6 +141,9 @@ export async function createLocalToolInstanceHost<P>(
           released = completion.promise
           closed = true
           abort.abort()
+          for (const timer of timers) clearTimeout(timer)
+          timers.clear()
+          retries.clear()
           const withdrawals = [...publications.values()].map(publication =>
             routes.withdraw(publication),
           )

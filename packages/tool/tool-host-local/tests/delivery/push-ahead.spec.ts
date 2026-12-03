@@ -85,6 +85,28 @@ it('two whole runs asked at once are one run: the second takes the answer of the
   expect(reads).toHaveBeenCalledTimes(single.mock.calls.length)
 })
 
+it('a whole run asked after another started waits for it and runs itself: the earlier run read the store before it was asked', async () => {
+  const alone = await fixture()
+  const single = vi.spyOn(alone.store, 'read')
+  expect(await alone.drive()).toEqual(succeed({ pending: 0 }))
+  const f = await fixture()
+  const reads = vi.spyOn(f.store, 'read')
+  const held = gate()
+  vi.mocked(f.receiver.push).mockImplementationOnce(async input => {
+    await held.opened
+    return f.receive(input)
+  })
+  const worker = createLocalToolResultDelivery(f.input)
+  const first = f.drive(worker)
+  await vi.waitFor(() => expect(f.receiver.push).toHaveBeenCalledTimes(1))
+  const second = f.drive(worker)
+  held.open()
+  expect(await first).toEqual(succeed({ pending: 0 }))
+  expect(await second).toEqual(succeed({ pending: 0 }))
+  expect(reads.mock.calls.length).toBeGreaterThan(single.mock.calls.length)
+  expect(f.receiver.push).toHaveBeenCalledTimes(1)
+})
+
 it('an asker that gives up while it waits for the run on its way is told the delivery waits', async () => {
   const f = await fixture()
   const held = gate()

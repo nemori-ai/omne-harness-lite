@@ -277,7 +277,59 @@ it('the interval does not reschedule a call whose last run the driver owns', asy
   }
 })
 
-it('the interval runs again a call whose runs make no progress less often each time, down to once a minute', async () => {
+it('the interval leaves a call that waits for its own wake-up alone for a minute', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+  try {
+    const w = await world({ retryMs: 1000 })
+    expect(w.executor.remember(w.f.access)).toBe(true)
+    await w.controlled.run(w.step)
+    expect(w.executor.diagnostics().progress).toEqual(['idle'])
+    let ticks = 0
+    while (w.controlled.scheduled.length === 0 && ticks < 120) {
+      vi.advanceTimersByTime(1000)
+      ticks += 1
+    }
+    expect(ticks).toBe(60)
+    await w.executor.close()
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('the interval drives again after the retry delay a call whose read after its run cannot answer', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+  try {
+    const busy = fail({
+      kind: 'unavailable' as const,
+      dependency: 'tool-ledger',
+      diagnostic: 'busy',
+    })
+    let failAt = -1
+    let asked = 0
+    const w = await world({
+      retryMs: 1000,
+      recoveryFault: () => (asked++ === failAt ? busy : undefined),
+    })
+    expect(w.executor.remember(w.f.access)).toBe(true)
+    const counting = asked
+    await w.controlled.run(w.step)
+    const perRun = asked - counting
+    failAt = asked + perRun - 1
+    await w.controlled.run(w.step)
+    expect(w.executor.diagnostics().progress).toEqual(['idle'])
+    let ticks = 0
+    while (w.controlled.scheduled.length === 0 && ticks < 120) {
+      vi.advanceTimersByTime(1000)
+      ticks += 1
+    }
+    expect(ticks).toBe(2)
+    await w.executor.close()
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('the interval drives again a call whose result the receiver cannot take, less often each time, down to once a minute', async () => {
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
   try {
     const unavailable = async () =>
@@ -294,6 +346,7 @@ it('the interval runs again a call whose runs make no progress less often each t
     const ticksBetween: number[] = []
     for (let run = 0; run < 8; run += 1) {
       await w.controlled.run(w.step)
+      for (let turn = 0; turn < 20; turn += 1) await new Promise(done => setImmediate(done))
       const before = w.controlled.scheduled.length
       let ticks = 0
       while (w.controlled.scheduled.length === before && ticks < 120) {
