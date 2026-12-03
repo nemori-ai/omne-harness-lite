@@ -109,6 +109,7 @@ export function createSqlContinuationRecords(options: McpSqlOptions): Continuati
         const tenant = tenantText(key)
         const done = await commit(tenant, 'markContinuation', {
           tenant,
+          invocation: key.invocation,
           checkpoint: key.checkpoint,
         })
         if (done === null || done.kind === 'unknown') return fail('unavailable')
