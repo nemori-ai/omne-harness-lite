@@ -105,6 +105,7 @@ function scriptedInitial(script: Scripted): ModelInitialExecution<unknown> {
           return Promise.resolve(script.prepared)
         },
         qualifyExecution: () => ({ failure: { kind: 'denied', action: 'execution-channel' } }),
+        retire: () => {},
         commands: {} as ModelInitialHostChannel<unknown>['commands'],
         coordinator: null,
         close: () => {
