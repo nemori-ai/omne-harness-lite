@@ -8,6 +8,7 @@ import {
   DropdownMenuTrigger,
   FolderIcon,
   IconButton,
+  OpenIcon,
   Select,
   SelectContent,
   SelectGroup,
@@ -216,9 +217,14 @@ function useDrbLabel(store: WorkspaceSelectionStore, tenant: string, drb: string
   return drb === null ? null : (title ?? `DRB ${drb}`)
 }
 
-type Props = Readonly<{ store: WorkspaceSelectionStore; tenant: string; session: string }>
+type Props = Readonly<{
+  store: WorkspaceSelectionStore
+  tenant: string
+  session: string
+  onOpenDrb?: (drb: string) => void
+}>
 
-export function WorkspaceAction({ store, tenant, session }: Props) {
+export function WorkspaceAction({ store, tenant, session, onOpenDrb }: Props) {
   const inBar = useHeadingRead(store, tenant, session)
   const subscribe = useCallback(
     (listener: () => void) => store.subscribe(tenant, session, listener),
@@ -263,6 +269,7 @@ export function WorkspaceAction({ store, tenant, session }: Props) {
     choices?.workspaces.find(choice => sameTarget(choice, workspaceAt(at)))?.label ??
     '不选工作区'
   const place = placeOf(view, drbLabel)
+  const openedDrb = drbOf(view)
   const sentence =
     choices === null && drbLabel !== null && view.state !== 'unusable'
       ? `${drbLabel} · ${place.text}`
@@ -284,6 +291,15 @@ export function WorkspaceAction({ store, tenant, session }: Props) {
               choices={choices}
               onValueChange={target => select(target, say)}
             />
+          )}
+          {openedDrb === null || onOpenDrb === undefined ? null : (
+            <IconButton
+              label="打开这份 DRB"
+              size="icon-compact"
+              onClick={() => onOpenDrb(openedDrb)}
+            >
+              <OpenIcon aria-hidden="true" />
+            </IconButton>
           )}
           <span className="omne-session-workspace-place" title={place.hint}>
             {sentence}
@@ -308,6 +324,9 @@ export function WorkspaceAction({ store, tenant, session }: Props) {
               ]}
               onPick={picked => select(resourceOf(choices, picked), tell)}
             />
+          )}
+          {openedDrb === null || onOpenDrb === undefined ? null : (
+            <DropdownMenuItem onSelect={() => onOpenDrb(openedDrb)}>打开这份 DRB</DropdownMenuItem>
           )}
           <DropdownMenuLabel className="omne-session-place-line">
             <span className="omne-session-workspace-place" title={place.hint}>

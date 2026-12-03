@@ -34,7 +34,7 @@ const settled = (terminal: string, effect: string) => ({
   },
 })
 const running = { ok: { kind: 'found', state: { phase: 'running' } } }
-const page = { ok: { value: { content: [{ kind: 'text', text: 'written p.md' }] } } }
+const page = { ok: { value: { content: [{ kind: 'text', text: 'written p.md' }] }, next: null } }
 
 /** Tool's reads of one call, answering each lookup in turn and the result page. */
 function reads(...given: readonly unknown[]) {

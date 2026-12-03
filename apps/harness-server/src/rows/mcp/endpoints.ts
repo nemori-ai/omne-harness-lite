@@ -22,7 +22,7 @@ import type {
 } from '@omne-harness/mcp-contract/provider'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { canonicalDigest } from '@omne-harness/tool'
-import { classify } from '../authorization/principals.ts'
+import { known } from './principal-key.ts'
 import { credentialBinding, CREDENTIAL_ITEM } from './credential.ts'
 
 export const MCP_CATEGORY = mcpEndpointGates.category
@@ -57,6 +57,10 @@ export type EndpointFacts = Readonly<{
     endpoint: string,
   ): Promise<ReadonlyMap<string, EndpointSettingRead> | 'unknown'>
   credential(tenant: TenantId, endpoint: string): Promise<Outcome<CredentialPresence, 'unknown'>>
+  placedCredential(
+    tenant: TenantId,
+    holding: string,
+  ): Promise<Outcome<CredentialPresence, 'unknown'>>
 }>
 
 const UNSET = { kind: 'absent' } as const
@@ -159,16 +163,11 @@ async function settingsOf(
   if (oauth && (clientId === undefined || clientId.kind === 'secret')) return fail('unknown')
   const kept = secured && !oauth ? await facts.credential(tenant, name) : succeed(undefined)
   if ('failure' in kept) return kept
-  const binding = oauth
-    ? credentialBinding(holdingRef, name, 'oauth')
-    : kept.ok?.bound === true
-      ? credentialBinding(holdingRef, name)
-      : undefined
   return succeed({
     settings: {
       target: valueOf(target, isConnectionTarget),
       connectTimeout: valueOf(timeout, isMillis),
-      credential: binding === undefined ? UNSET : { kind: 'value', value: binding },
+      credential: boundCredential(holdingRef, name, oauth, kept.ok),
       ...(clientId === undefined || clientId.kind === 'secret'
         ? {}
         : { clientId: valueOf(clientId, isClientId) }),
@@ -183,8 +182,19 @@ async function settingsOf(
   })
 }
 
-const STATIC_IN_PLUGIN =
-  "a plugin's endpoint cannot hold a static credential: its settings are the plugin's, which carry no secret"
+function boundCredential(
+  holding: string,
+  name: string,
+  oauth: boolean,
+  kept: CredentialPresence | undefined,
+): EndpointSettings['credential'] {
+  const binding = oauth
+    ? credentialBinding(holding, name, 'oauth')
+    : kept?.bound === true
+      ? credentialBinding(holding, name)
+      : undefined
+  return binding === undefined ? UNSET : { kind: 'value', value: binding }
+}
 
 async function placedSettings(
   facts: EndpointFacts,
@@ -204,21 +214,22 @@ async function placedSettings(
   if (target === undefined || target.kind === 'secret') return fail('unknown')
   if (timeout === undefined || timeout.kind === 'secret') return fail('unknown')
   if (clientId?.kind === 'secret') return fail('unknown')
-  const binding = auth === 'oauth' ? credentialBinding(holding, name, 'oauth') : undefined
-  const credential: EndpointSettings['credential'] =
-    auth === 'static'
-      ? { kind: 'invalid', text: STATIC_IN_PLUGIN }
-      : binding === undefined
-        ? UNSET
-        : { kind: 'value', value: binding }
+  const kept =
+    auth === 'static' ? await facts.placedCredential(tenant, holding) : succeed(undefined)
+  if ('failure' in kept) return fail('unknown')
   return succeed({
     settings: {
       target: valueOf(target, isConnectionTarget),
       connectTimeout: valueOf(timeout, isMillis),
-      credential,
+      credential: boundCredential(holding, name, auth === 'oauth', kept.ok),
       ...(clientId === undefined ? {} : { clientId: valueOf(clientId, isClientId) }),
     },
-    revisions: [target.revision, timeout.revision, clientId?.revision ?? ''],
+    revisions: [
+      target.revision,
+      timeout.revision,
+      clientId?.revision ?? '',
+      kept.ok?.revision ?? '',
+    ],
   })
 }
 
@@ -325,7 +336,7 @@ export function createEndpointEligibility(
 ): UseEligibility<unknown> {
   return {
     async check(asker, endpoint) {
-      const who = classify(asker.principal)
+      const who = known(asker.principal)
       if (who === null) return NOT_ELIGIBLE
       if (
         who.column === 'system'

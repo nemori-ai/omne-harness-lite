@@ -165,3 +165,26 @@ P2 的守卫以失效证据返回的那一步作为围栏点，比模型的提�
 | `RetentionScope-take-without-creator-assert.cfg` | 负控 | 违反 `NoDoubleOwner`                                   |
 | `RetentionScope-reopen-after-close.cfg`          | 负控 | 违反 `NeverReopen`                                     |
 | `RetentionScope-forget-end-fact.cfg`             | 负控 | 违反 `StopAnswer`                                      |
+
+## WebSearch
+
+[WebSearch.tla](models/web-search/WebSearch.tla) 检查一次 Web 搜索从获准、领取外发位置到发送与认回的安全性质。两个租户各有两个可选地址、三个配置修订和两个适配器代际。一份原调用归其中一个租户，预算允许一个或两个外发位置。每个位置代表宿主向供应商提交的一份协议请求。托管服务内部可能执行多次检索。上游检索次数、金额、时限和来源质量由适配器与服务的契约另行验证。
+
+| 性质 | 实现须对应的事实与原子边界 |
+| --- | --- |
+| `ExactTarget` | 放行依据含租户、资产持有与修订、引擎代际、获准目的地、凭据引用与请求摘要。模型把其中的可变部分抽象成目标印记。领取与断言原依据仍有效必须线性化。领取后发送只使用冻结的请求和原代际的有效借用。 |
+| `Once`、`UnknownNeverResends` | 每个位置从原租户与调用派生身份。发送前在 Tool 原调用内原子领取并登记责任。重复交付、并发恢复和宿主重启都认回该位置。领取后丢失发送结局时，仅接收原位置的可靠证据。传输层的自动重试、重定向也须受到外发边界约束。 |
+| `ReceiptBeforeContinuation`、`WithinBudget` | 只有供应商协议定义的暂停回执允许创建后继。回执须来自原响应并可归属到原调用、原位置和原目标。认回检查点时，校验预算、领取唯一后继并记下其原回执是一项原子决定。原回执是受控数据，续接只能走声明的路线。 |
+
+直连模式的实现契约由三处共同验证。发行准入把目的地和印记放进原问题，回答时读回同一个问题。Web 宿主取得原代际租约，按租户、稳定持有和地址取得凭据。SDK 与发行出口共用 SQL 发送位置，以原租户与调用标识唯一领取；两次核对印记后只向冻结的地址发送。实现测试用两个受控接收端观察查询次数，在领取后、接收后各终止一个子进程，再打开原数据库认回同一位置。[发行准入](../../../../apps/harness-server/tests/rows/authorization/admission-asking.spec.ts) · [实际 HTTP 协议](../tests/web/direct-search.spec.ts) · [SQL 竞争与进程重启](../../tool-storage-sql/tests/web-search-position.spec.ts) [人工放行与接收计数](../../../../apps/harness-server/tests/rows/web-search/released-destination.spec.ts) · [SDK 同步屏障与提交回执丢失](../tests/web/bound-search.spec.ts)。
+
+模型把一次物理外发当作原子事件。配置修订、适配器代际和领取身份在生命周期内不复用。已知回执可以与发送丢失交错。模型将领取后已无可靠证据抽象为 `Lose`，`Recover` 只结束本地推进，未知效果仍保留。模型没有保证进展。实际多进程竞争、秘密保管、HTTP 客户端与服务端之间的行为须在真实实现上验证。
+
+| 配置 | 种类 | 预期 |
+| --- | --- | --- |
+| [WebSearch.cfg](models/web-search/WebSearch.cfg) | 正控 | 五条安全性质成立 |
+| [Rebind.cfg](models/web-search/Rebind.cfg) | 负控 | 发送时改读现址，违反 `SameDestination` |
+| [Replay.cfg](models/web-search/Replay.cfg) | 负控 | 恢复后又领取原位置，违反 `Once` |
+| [Unreceipted.cfg](models/web-search/Unreceipted.cfg) | 负控 | 未获上游回执就续接，违反 `ReceiptBeforeContinuation` |
+| [OverBudget.cfg](models/web-search/OverBudget.cfg) | 负控 | 一个位置的预算发出两个位置，违反 `WithinBudget` |
+| [ContinueWitness.cfg](models/web-search/ContinueWitness.cfg) | 见证 | 合法续接违反否定命题 `NoContinuation` |

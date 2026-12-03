@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { SESSION, caller, dir, domain, member } from './world.ts'
+import { directoryKind } from '@omne-harness/drb/testing'
+import type { DrbServices } from '@omne-harness/drb-contract'
+import { SESSION, caller, dir, domain, member, type Domain } from './world.ts'
 
 const FIRST = 'drb_00000001'
 const NOT_FOUND = 'refused not-found: no such DRB. Next: find lists the DRBs of this tenant.'
@@ -167,11 +169,12 @@ describe('find', () => {
             state: 'open',
           },
         ],
+        more: false,
       },
     })
     expect(await a.ok('find', { state: 'released' })).toEqual({
       head: 'done DRB find',
-      value: { drbs: [] },
+      value: { drbs: [], more: false },
     })
   })
 
@@ -333,11 +336,117 @@ describe('adjust', () => {
 })
 
 describe('subscribe and unsubscribe', () => {
+  it('show tells who follows the DRB and which member while someone does, and leaves the word out when nobody does', async () => {
+    const { a, id } = await oneDrb(true)
+    expect('follows' in (await a.ok('show')).value).toBe(false)
+    await a.ok('subscribe')
+    expect((await a.ok('show')).value.follows).toEqual([
+      { recipient: { kind: 'session', consumer: SESSION }, member: null, level: 'weak' },
+    ])
+    expect((await a.ok('show')).value.drb).toBe(id)
+  })
+
+  it('subscribe takes the level: strong reaches the session at once, and asking again changes the one it has', async () => {
+    const { a } = await oneDrb(true)
+    await a.ok('subscribe', { level: 'strong' })
+    expect((await a.ok('show')).value.follows).toEqual([
+      { recipient: { kind: 'session', consumer: SESSION }, member: null, level: 'strong' },
+    ])
+    await a.ok('subscribe', { level: 'weak' })
+    expect((await a.ok('show')).value.follows).toEqual([
+      { recipient: { kind: 'session', consumer: SESSION }, member: null, level: 'weak' },
+    ])
+  })
+
+  it('following one member answers what it brings: the source and the subscriptions, as show lists them', async () => {
+    const changes = {
+      state: 'observable',
+      source: 'mcp.mail',
+      filter: { thread: 't-42' },
+      subscriptions: [
+        { type: 'reply.received', scope: { kind: 'all' }, filter: { thread: { equals: 't-42' } } },
+      ],
+    } as const
+    const d = domain({ mail: { ...directoryKind(), changes: async () => changes } })
+    const a = caller(d)
+    const thread = member('thread', { kind: 'mail', identity: 'mail' })
+    const id = await a.make('poster', [drafts, thread], { use: true })
+    expect((await a.ok('subscribe', { member: 'thread', level: 'strong' })).value).toEqual({
+      subscribed: id,
+      member: 'thread',
+      level: 'strong',
+      brings: changes,
+      following: 1,
+      waiting: [],
+    })
+    expect((await a.ok('subscribe')).value).toEqual({ subscribed: id, following: 2, waiting: [] })
+  })
+
+  it('reads what a member brings only after that member was followed, and the follow is done whatever that read answers', async () => {
+    const changes = {
+      state: 'observable',
+      source: 'mcp.mail',
+      filter: null,
+      subscriptions: [{ type: 'reply.received', scope: { kind: 'all' }, filter: {} }],
+    } as const
+    const d = domain({ mail: { ...directoryKind(), changes: async () => changes } })
+    const thread = member('thread', { kind: 'mail', identity: 'mail' })
+    const id = await caller(d).make('poster', [drafts, thread], { use: true })
+    const real = await d.services.manage.show(
+      { tenant: 'tenant-1' as never, principal: 'principal-1' },
+      id as never,
+    )
+    if (real.kind !== 'done') throw new Error(JSON.stringify(real))
+    /** The services with `show` counted, and answered by `answer` when one is given. */
+    const watching = (of: Domain, answer?: () => unknown) => {
+      const seen = { shows: 0, follows: [] as string[][] }
+      const services = {
+        ...of.services,
+        manage: {
+          ...of.services.manage,
+          show: async (...args: Parameters<DrbServices['manage']['show']>) => {
+            seen.shows += 1
+            return answer === undefined ? of.services.manage.show(...args) : answer()
+          },
+        },
+        use: {
+          ...of.services.use,
+          subscribe: async (...args: Parameters<DrbServices['use']['subscribe']>) => {
+            seen.follows.push(Object.keys(args[1]))
+            return of.services.use.subscribe(...args)
+          },
+        },
+      } as unknown as DrbServices
+      return { seen, a: caller(of, { services: () => services }) }
+    }
+    const plain = watching(d)
+    await plain.a.ok('subscribe')
+    await plain.a.failure('subscribe', { member: 'files' })
+    expect(plain.seen).toEqual({
+      shows: 0,
+      follows: [
+        ['recipient', 'drb', 'member'],
+        ['recipient', 'drb', 'member'],
+      ],
+    })
+    const followed = { subscribed: id, member: 'thread', following: 1, waiting: [] }
+    for (const answer of [
+      () => ({ kind: 'basis-unavailable', reason: 'the store is away' }),
+      () => Promise.reject(new Error('boom')),
+      () => ({ kind: 'done', value: { ...real.value, members: null } }),
+      () => ({ kind: 'done', value: { ...real.value, members: [] } }),
+    ]) {
+      const blind = watching(d, answer)
+      expect((await blind.a.ok('subscribe', { member: 'thread' })).value).toEqual(followed)
+      expect(blind.seen.shows).toBe(1)
+    }
+  })
+
   it('follow the DRB the session uses', async () => {
     const { d, a, id } = await oneDrb(true)
     expect(await a.ok('subscribe')).toEqual({
       head: 'done DRB subscribe',
-      value: { subscribed: id },
+      value: { subscribed: id, following: 1, waiting: [] },
     })
     expect([...(d.ports.subscribed.get(id) ?? [])]).toEqual([SESSION])
     expect(await a.ok('unsubscribe')).toEqual({
@@ -347,20 +456,32 @@ describe('subscribe and unsubscribe', () => {
     expect([...(d.ports.subscribed.get(id) ?? [])]).toEqual([])
   })
 
-  it('tell a refusal of the notifications as it is', async () => {
-    const { d, a } = await oneDrb(true)
-    d.ports.answers.subscribe = { kind: 'refused', reason: 'not reachable by the selection' }
-    expect((await a.failure('subscribe')).reason).toBe(
-      'refused refused-by-consumer: not reachable by the selection. Next: show says how it stands.',
-    )
+  it('say what does not stand yet, with what the notifications answered', async () => {
+    const { d, a, id } = await oneDrb(true)
+    d.ports.answers.subscribe = { kind: 'refused', reason: 'not-subscribable' }
+    expect((await a.ok('subscribe')).value).toEqual({
+      subscribed: id,
+      following: 0,
+      waiting: [`session:${SESSION} ${id}: not-subscribable`],
+    })
   })
 
-  it('answer unavailable while nothing adapts the subscriptions', async () => {
+  it('follow one member alone, and refuse one that can only be read saying how', async () => {
+    const { d, a } = await oneDrb(true)
+    expect((await a.failure('subscribe', { member: 'files' })).reason).toBe(
+      'refused query-only: its changes can only be read: search reads it again. Next: read it again when you need it.',
+    )
+    expect((await a.failure('subscribe', { member: 'nobody' })).reason).toBe(
+      'refused member-not-found: no member "nobody". Next: show lists the members; name one by its id or its role.',
+    )
+    expect(d.ports.writes).toEqual([])
+  })
+
+  it('answer unavailable to following while nothing adapts the subscriptions', async () => {
     const { d, a } = await oneDrb(true)
     d.ports.without('subscriptions')
     const reason = 'cannot be answered now: nothing adapts the port "subscriptions" of DRB now'
     expect(await a.failure('subscribe')).toMatchObject({ kind: 'unavailable', reason })
-    expect(await a.failure('unsubscribe')).toMatchObject({ kind: 'unavailable', reason })
   })
 })
 

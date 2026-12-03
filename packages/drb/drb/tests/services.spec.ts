@@ -2,7 +2,20 @@ import type { Outcome } from '@omne-harness/drb-contract'
 import { describe, expect, it } from 'vitest'
 import type { DrbId, MemberId, ResourceKind } from '@omne-harness/drb-contract'
 import { directoryKind } from '../src/testing/index.ts'
-import { AGENT, ASKER, codeOf, dir, inner, OTHER, PERSON, role, valueOf, world } from './world.ts'
+import {
+  AGENT,
+  ASKER,
+  codeOf,
+  dir,
+  follow,
+  inner,
+  OTHER,
+  PERSON,
+  role,
+  TENANT,
+  valueOf,
+  world,
+} from './world.ts'
 
 const m = (n: number) => `m${String(n)}` as MemberId
 
@@ -346,7 +359,7 @@ describe('doing something through a DRB', () => {
     const w = await setup()
     w.ports.answerCalls(async (_call, id, accepted) => {
       await accepted?.(id)
-      return { kind: 'unknown', call: id }
+      return { kind: 'unknown', call: null }
     })
     expect(await w.run('drafts.send', { path: 'a' }, 'k1')).toEqual({ kind: 'unknown' })
     w.ports.answerCalls(async (_call, id, accepted) => {
@@ -411,7 +424,6 @@ describe('using, handing over and ending a DRB', () => {
       { kind: 'used', consumer: 'session-1' },
       { kind: 'left', consumer: 'session-1' },
     ])
-    expect(w.ports.pruned.at(-1)).toEqual({ consumer: 'session-1', drbs: [id] })
   })
 
   it('hands over to the consumer named and to no other, and subscribes only one whose selection reaches it', async () => {
@@ -425,7 +437,7 @@ describe('using, handing over and ending a DRB', () => {
     expect(w.ports.handed).toEqual([
       { to: 'session-2', input: 'h1', words: `接手 DRB ${id}：please go on` },
     ])
-    expect(await w.services.use.subscribe(ASKER, 'session-1', id, null)).toEqual({
+    expect(await w.services.use.subscribe(ASKER, follow('session-1', id))).toEqual({
       kind: 'refused',
       refusal: {
         code: 'out-of-reach',
@@ -435,10 +447,10 @@ describe('using, handing over and ending a DRB', () => {
     })
     expect(w.ports.subscribed.get(id)).toBeUndefined()
     valueOf(await w.services.use.use(ASKER, AGENT, 'session-1', id, 'u1'))
-    valueOf(await w.services.use.subscribe(ASKER, 'session-1', id, null))
+    valueOf(await w.services.use.subscribe(ASKER, follow('session-1', id)))
     expect([...(w.ports.subscribed.get(id) ?? [])]).toEqual(['session-1'])
     w.ports.without('subscriptions', 'handoffs')
-    expect(await w.services.use.subscribe(ASKER, 'session-1', id, null)).toEqual({
+    expect(await w.services.use.subscribe(ASKER, follow('session-1', id))).toEqual({
       kind: 'basis-unavailable',
       reason: 'nothing adapts the port "subscriptions" of DRB now',
     })
@@ -452,24 +464,31 @@ describe('using, handing over and ending a DRB', () => {
     const other = await w.make('Other', [])
     const by = { kind: 'system', component: 'session' } as const
     valueOf(await w.services.use.use(ASKER, AGENT, 'session-1', outer, 'u1'))
-    valueOf(await w.services.use.subscribe(ASKER, 'session-1', leaf, null))
-    valueOf(await w.services.use.subscribe(ASKER, 'session-1', outer, null))
+    valueOf(await w.services.use.subscribe(ASKER, follow('session-1', leaf)))
+    valueOf(await w.services.use.subscribe(ASKER, follow('session-1', outer)))
+    const following = async () => {
+      await w.drain()
+      const read = await w.store.following(TENANT)
+      if (read.kind !== 'read') throw new Error('not read')
+      return [
+        read.value.intents.map(each => each.drb),
+        w.ports.subscribed.get(leaf),
+        w.ports.subscribed.get(outer),
+      ]
+    }
     valueOf(await w.services.use.moved(ASKER, by, 'session-1', outer))
-    expect(w.ports.pruned.at(-1)).toEqual({ consumer: 'session-1', drbs: [other] })
+    expect(await following()).toEqual([
+      [leaf, outer],
+      new Set(['session-1']),
+      new Set(['session-1']),
+    ])
     const held = await w.store.get(ASKER.tenant, outer)
     const member = held.kind === 'read' ? held.value?.definition.members[0]?.id : undefined
     valueOf(await w.services.manage.adjust(ASKER, PERSON, outer, 1, { remove: [member!] }))
-    expect(w.ports.pruned.at(-1)).toEqual({ consumer: 'session-1', drbs: [leaf, other] })
-    expect([w.ports.subscribed.get(leaf), w.ports.subscribed.get(outer)]).toEqual([
-      new Set(),
-      new Set(['session-1']),
-    ])
+    expect(await following()).toEqual([[outer], new Set(), new Set(['session-1'])])
     valueOf(await w.services.use.moved(ASKER, by, 'session-1', null))
-    expect(w.ports.pruned.at(-1)).toEqual({ consumer: 'session-1', drbs: [leaf, outer, other] })
-    expect([w.ports.subscribed.get(leaf), w.ports.subscribed.get(outer)]).toEqual([
-      new Set(),
-      new Set(),
-    ])
+    expect(await following()).toEqual([[], new Set(), new Set()])
+    expect(other).not.toBe(outer)
     const noted = async (id: DrbId) =>
       valueOf(await w.services.manage.history(ASKER, id, 1, 10)).map(e => [e.by, e.what])
     expect([await noted(outer), await noted(leaf)]).toEqual([
@@ -508,7 +527,7 @@ describe('using, handing over and ending a DRB', () => {
     const [a, b, c] = [await w.make('A', []), await w.make('B', []), await w.make('C', [])]
     valueOf(await w.services.use.use(ASKER, AGENT, 'session-1', a, 'u1'))
     valueOf(await w.services.use.use(ASKER, AGENT, 'session-3', c, 'u3'))
-    valueOf(await w.services.use.subscribe(ASKER, 'session-1', a, null))
+    valueOf(await w.services.use.subscribe(ASKER, follow('session-1', a)))
     w.ports.follow(async () => undefined)
     w.ports.selected.set('session-1', b)
     w.ports.selected.set('session-2', c)
@@ -523,6 +542,7 @@ describe('using, handing over and ending a DRB', () => {
       ])
     const after = [await users(a), await users(b), await users(c)]
     passes.push(await w.services.close.idle(ASKER, sweep))
+    await w.drain()
     expect([passes, after, await users(a), w.ports.subscribed.get(a)]).toEqual([
       [0, 1].map(() => ({ kind: 'done', value: { slept: [], woke: [], unread: [] } })),
       [

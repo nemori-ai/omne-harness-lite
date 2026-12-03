@@ -19,15 +19,23 @@ export const DRB_PAGE_ORDER = 16
 /** The source DRB is to notification, as the server registers it on notification.sources. */
 const DRB_SOURCE = 'drb.drbs'
 
+export const drbTarget = (drb: string): Readonly<{ page: string; subject: string }> => ({
+  page: DRB_PAGE_ID,
+  subject: drb,
+})
+
 /** The DRBs a tenant has in use, on the client tree while `drbs/v2` is mounted. */
 export const drbChoicesKey = serviceKey<DrbChoices>('drb.choices')
 
 /** What the assembly hands in: where a session is picked, as the session interface provides it, without which the page
- * hands to no session; the notification page's point of pickers, without which a DRB is only subscribed to as a whole; and where a session opens, at a run when one is named, without which a handoff links to none. */
+ * hands to no session; the notification page's point of pickers, without which a DRB is only subscribed to as a whole; where a session opens, at a run when one is named, without which a handoff links to none; and the places a missing condition is met at. */
+export type DrbPlace = (identity: string) => Readonly<{ page: string; subject?: string }>
+
 export type DrbUiOptions = Readonly<{
   sessions?: ServiceKey<DrbSessionPicker>
   objectPickers?: RenderPointSink<ObjectPickerSubject>
   conversation?: (session: string, run?: string) => Readonly<{ page: string; subject: string }>
+  places?: Readonly<Record<string, DrbPlace>>
 }>
 
 /** The DRB page, placed whether or not `drbs/v2` is served. */
@@ -51,19 +59,27 @@ export function createDrbUiModule(options: DrbUiOptions = {}) {
                 shell.navigate(target.page, target.subject)
               },
             }
+      const places = options.places ?? {}
+      const placeOf = ({ kind, identity }: Readonly<{ kind: string; identity: string }>) => {
+        if (!Object.hasOwn(places, kind)) return undefined
+        const { page, subject } = places[kind]!(identity)
+        return () => shell.navigate(page, subject)
+      }
       provide(drbChoicesKey, choices)
       shell.contribute('pages', {
         id: DRB_PAGE_ID,
         title: 'DRB',
         order: DRB_PAGE_ORDER,
         icon: 'matter',
-        render: ({ scope }) =>
+        render: ({ scope, subject }) =>
           scope === undefined ? null : (
             <DrbPage
               client={client}
               tenant={scope}
+              {...(subject === undefined ? {} : { drb: subject })}
               sessions={sessions}
               onChange={choices.touch}
+              placeOf={placeOf}
               {...opener}
             />
           ),

@@ -60,14 +60,24 @@ export async function allowedRequest<P, B extends ContentBlock>(
   host: LoopDrive<P, B>,
   requests: ToolRequests,
   { action, original, effectiveArguments, definition }: AdmissionAsk,
+  releaseTarget?: string,
 ): Promise<Readonly<{ request: ToolInvokeRequest }> | Readonly<{ unprepared: Failure }>> {
   const consumer = loopConsumer(host.execution, action)
-  const input = { ...host.at(), action, original, effectiveArguments, consumer, definition }
+  const input = {
+    ...host.at(),
+    action,
+    original,
+    effectiveArguments,
+    consumer,
+    definition,
+    ...(releaseTarget === undefined ? {} : { releaseTarget }),
+  }
   const prepared = await requests.prepare(input)
   if ('failure' in prepared) return { unprepared: prepared.failure }
   const request = prepared.ok
   const same =
     canonical(request.consumer) === canonical(consumer) &&
+    request.releaseTarget === releaseTarget &&
     request.arguments.effective === effectiveArguments &&
     canonical(request.availability.definition) === canonical(definition)
   if (same) return { request }
@@ -78,7 +88,13 @@ export async function allowedRequest<P, B extends ContentBlock>(
 type Decided = Exclude<AdmissionDecision, { kind: 'need-decision' | 'unavailable' | 'undecidable' }>
 
 export const verdictOf = (decision: Decided, concurrent: boolean): LoopVerdict => {
-  const admission = { evidence: decision.evidence, notice: decision.notice ?? null }
+  const admission = {
+    evidence: decision.evidence,
+    notice: decision.notice ?? null,
+    ...(decision.kind === 'allow' && decision.releaseTarget !== undefined
+      ? { releaseTarget: decision.releaseTarget }
+      : {}),
+  }
   if (decision.kind === 'allow') return { kind: 'allowed', concurrent, request: null, admission }
   const { reason, category } = decision
   return { kind: 'denied', by: 'admission', reason, category, admission }
@@ -155,6 +171,9 @@ export async function askAdmission<P, B extends ContentBlock>(
 ): Promise<Outcome<Asked, Failure>> {
   const passage = minted(admissionPassageOf(ask.action), ask.action)
   const effectiveArguments = chosenArguments(read, last) ?? ask.effectiveArguments
+  const reply = last?.state === 'answered' ? handBackOf(repliesOf(read, last.round)) : null
+  const questionDetail =
+    reply !== null && last !== undefined ? cardDraftOfRound(read, last.round)?.detail : undefined
   const admitted = await host.deps.admission.admit({
     ...host.at(),
     ...ask,
@@ -162,7 +181,7 @@ export async function askAdmission<P, B extends ContentBlock>(
     advance: host.authority,
     passage,
     permissions: [],
-    decision: last?.state === 'answered' ? handBackOf(repliesOf(read, last.round)) : null,
+    decision: reply === null || questionDetail === undefined ? reply : { ...reply, questionDetail },
     ...(batch === null ? {} : { batch }),
   })
   return 'failure' in admitted

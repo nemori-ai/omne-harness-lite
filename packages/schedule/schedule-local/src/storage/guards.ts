@@ -1,7 +1,7 @@
 import type { z } from 'zod'
 import { decideScheduleManagement, type ManagementCommit } from '@omne-harness/schedule'
 import type { FactCommandV2, StorageScope } from '@omne-harness/sql-contract'
-import { commandDigest } from './encoding.ts'
+import { commandDigest, json } from './encoding.ts'
 import {
   guardRequirementSchema,
   bindingSchema,
@@ -17,6 +17,16 @@ export type ScheduleManagementSqlGuards = Readonly<{
   participant: string
   command(requirement: ScheduleManagementGuardRequirement): FactCommandV2
 }>
+/** Fields added after receipts began to bind a requirement as it was written. A null one is left out of what a receipt binds, so the receipt of an earlier build stays the receipt of its command. */
+const AFTER_RECEIPTS = new Set(['archiveConfirmation'])
+export function scheduleManagementRequirementFacts(
+  requirement: ScheduleManagementGuardRequirement,
+): FactCommandV2['facts'][string] {
+  const text = JSON.stringify(requirement, (key, value: unknown) =>
+    value === null && AFTER_RECEIPTS.has(key) ? undefined : value,
+  )
+  return json(JSON.parse(text))
+}
 export function scheduleManagementGuardBinding(
   scope: StorageScope,
   command: ManagementCommit,

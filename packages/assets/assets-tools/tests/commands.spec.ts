@@ -521,7 +521,11 @@ describe('impact', () => {
 
   it.each([
     [{ category: 'note' }, 'give dir for a directory not yet published, or name for a held one.'],
-    [{ category: 'note', name: 'a' }, 'give dir: the directory that would be published.'],
+    [
+      { category: 'note', name: 'a' },
+      'category note is made from a body: before a publish there is nothing for impact to read. Publish it with data; the person is asked first when the category asks.',
+    ],
+    [{ category: 'bundle', name: 'a' }, 'give dir: the directory that would be published.'],
     [
       { category: 'bundle', dir: 'plugins/pill-send', change: 'remove' },
       'dir goes with publish; to ask about remove, give the name of a held one.',

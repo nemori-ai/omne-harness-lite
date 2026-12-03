@@ -139,7 +139,7 @@ describe('operations of a pile', () => {
 })
 
 describe('changes, what it brings and settling', () => {
-  it('can be subscribed only when the source of pile changes is given, filtered to this pile', async () => {
+  it('can be subscribed only when the source of pile changes is given, by the event of this pile', async () => {
     expect(await canvasWorld().kind.changes(pile(), ASKER)).toEqual({
       state: 'query-only',
       how: 'look reads it again',
@@ -149,14 +149,26 @@ describe('changes, what it brings and settling', () => {
       state: 'observable',
       source: 'canvas',
       filter: { event: 'pile-changed', pile: 'p1' },
+      subscriptions: [{ type: 'pile-changed', scope: { kind: 'subject', equals: 'p1' } }],
+      standing: { state: 'watching' },
     })
   })
 
-  it('brings nothing to a session and has nothing to settle', async () => {
+  it('brings nothing to a session, has nothing to settle, and on waking says whether it could be read', async () => {
     const world = canvasWorld()
     expect(await world.kind.contributes(pile(), ASKER)).toEqual(NO_CONTRIBUTION)
-    for (const event of ['sleep', 'wake', 'release', 'delete'] as const)
+    for (const event of ['sleep', 'release', 'delete'] as const)
       expect(await world.kind.settle(pile(), event, DRB, ASKER)).toEqual({ state: 'done' })
     expect(world.asked).toEqual([])
+    expect(await world.kind.settle(pile(), 'wake', DRB, ASKER)).toEqual({
+      state: 'done',
+      verified: true,
+    })
+    world.answers({ kind: 'basis-unavailable' })
+    expect(await world.kind.settle(pile(), 'wake', DRB, ASKER)).toEqual({
+      state: 'done',
+      verified: false,
+      note: 'the canvas cannot be read now',
+    })
   })
 })

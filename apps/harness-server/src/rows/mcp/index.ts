@@ -2,7 +2,7 @@ import type { Context, Plugin } from '@deepseek-ai/cordis'
 import { dynamisKey } from '@omne-harness/dynamis-cordis/cordis'
 import { z } from 'zod'
 import { assetCategoriesKey, assetChangesKey } from '@omne-harness/assets-cordis-contract'
-import type { TenantId } from '@omne-harness/legal-identity'
+import type { SecretBindingKey } from '@omne-harness/settings'
 import { createMcpEntrySource } from '@omne-harness/mcp-bridge'
 import {
   mcpCategoryDisplay,
@@ -11,6 +11,7 @@ import {
   mcpEndpointGates,
   type ActionDiscovery,
   type ActionInvoker,
+  type EndpointStatus,
   type Millis,
 } from '@omne-harness/mcp-contract'
 import type {
@@ -57,7 +58,8 @@ import {
 import { settingsSecretCustodyKey } from '../secret-custody/index.ts'
 import { settingsSecretItemsKey } from '../settings/index.ts'
 import { tenantAssetsKey } from '../tenant-assets/service.ts'
-import { createCredentialUse, credentialKey } from './credential.ts'
+import { CREDENTIAL_ITEM, createCredentialUse, credentialKey } from './credential.ts'
+import { placedGovernance, placedSecretKey } from './placed-governed.ts'
 import { isNotificationAdapter, principalKey } from './principal-key.ts'
 import { mcpSkillSourcePlugin } from './skill-source.ts'
 import {
@@ -73,7 +75,16 @@ import { keptAdoption, keptSettings, type AdoptionStamp, type HeldRefs } from '.
 import { placedEndpoints, placedSettingsKey } from './placed.ts'
 import { askerLayersOf } from '../tenant-assets/asker-layers.ts'
 import { createOutputCheck } from './output-check.ts'
-import { McpMemberLookService, mcpMemberLook, mcpMemberLookKey } from './member-look.ts'
+import {
+  McpMemberLookService,
+  mcpEventTroublesKey,
+  mcpMemberLook,
+  mcpMemberLookKey,
+  mcpMemberRefresh,
+  type MemberSources,
+} from './member-look.ts'
+import { domainCallerOf } from '../tool-bindings/domain-caller.ts'
+import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
 import { mcpPersonAsk } from './person.ts'
 import { mountMcpOAuth } from './oauth.ts'
 import { sweepingRemoved } from './removed-holdings.ts'
@@ -144,7 +155,13 @@ function factsOf(ctx: Context, stamp: AdoptionStamp): EndpointFacts {
       }
       return byEndpoint
     }, stamp),
-    credential: (tenant, endpoint) => presenceOf(ctx, tenant, endpoint),
+    credential: (tenant, endpoint) => presenceOf(ctx, credentialKey(tenant, endpoint)),
+    async placedCredential(tenant, holding) {
+      const key = placedSecretKey(tenant, holding, CREDENTIAL_ITEM)
+      return key === undefined
+        ? succeed({ bound: false, revision: 'unbound' })
+        : presenceOf(ctx, key)
+    },
   }
 }
 
@@ -166,10 +183,10 @@ function readOf(view: View): readonly (readonly [string, EndpointSettingRead])[]
   return view.kind === 'secret' ? [[view.item, { kind: 'secret', revision }]] : []
 }
 
-async function presenceOf(ctx: Context, tenant: TenantId, endpoint: string) {
+async function presenceOf(ctx: Context, key: SecretBindingKey) {
   const custody = ctx.get(settingsSecretCustodyKey, false)
   if (custody === undefined) return fail('unknown' as const)
-  const presence = custody.describe(credentialKey(tenant, endpoint))
+  const presence = custody.describe(key)
   if (presence === 'denied' || presence === 'unavailable') return fail('unknown' as const)
   if (presence.kind === 'unbound') return succeed({ bound: false, revision: 'unbound' })
   return succeed({
@@ -304,6 +321,7 @@ const mcpPlugin: Plugin.Object = {
       createCredentialUse(
         () => ctx.get(settingsSecretCustodyKey, false),
         (key, target) => grants.acquire(key, target, AbortSignal.timeout(config.oauth.requestMs)),
+        (tenant, holding) => placedSecretKey(tenant, holding, CREDENTIAL_ITEM),
       ),
     )
     const { pendingMs, requestMs, metadataDocument } = config.oauth
@@ -320,6 +338,7 @@ const mcpPlugin: Plugin.Object = {
       discovery: discoveryOf(ctx),
       invoker: invokerOf(ctx),
       programmable: (asker, ref) => programCallsOpen(facts, asker.tenant, ref.name),
+      governedBy: placedGovernance,
       principalKey,
       shape: {
         resultContract: createToolMessageResultCodec(config.bridge.resultMaxBytes).adoption,
@@ -335,15 +354,26 @@ const mcpPlugin: Plugin.Object = {
       },
     })
     sources.contribute(source)
-    new McpMemberLookService(
-      ctx,
-      mcpMemberLook({
-        held,
-        programmable: (tenant, endpoint) => programCallsOpen(facts, tenant, endpoint),
-        discovery: () =>
-          ctx.get(mcpActionDiscoveryKey, false) as ActionDiscovery<unknown> | undefined,
-      }),
-    )
+    const memberSources: MemberSources = {
+      held,
+      programmable: (tenant, endpoint) => programCallsOpen(facts, tenant, endpoint),
+      discovery: () =>
+        ctx.get(mcpActionDiscoveryKey, false) as ActionDiscovery<unknown> | undefined,
+      // An asker that is no agent of a session is the person acting for the tenant.
+      person: async (asker, tenant) =>
+        (await domainCallerOf(toolRuntimeHolder(ctx).verifier(), asker.principal, tenant)) ===
+        undefined,
+      troubles: tenant => ctx.get(mcpEventTroublesKey, false)?.of(tenant) ?? null,
+      connectBound: config.bridge.connectBoundMs as Millis,
+      async connection(access, ref) {
+        const status = ctx.get(mcpEndpointStatusKey, false) as
+          | EndpointStatus<unknown, unknown>
+          | undefined
+        const seen = await status?.inspect(access, ref)
+        return seen !== undefined && 'ok' in seen ? seen.ok.connection : undefined
+      },
+    }
+    new McpMemberLookService(ctx, mcpMemberLook(memberSources), mcpMemberRefresh(memberSources))
     ctx.plugin(
       mcpSkillSourcePlugin({
         endpoints: asker => held(asker.tenant),

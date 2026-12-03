@@ -14,6 +14,7 @@ import type { Principal } from '@omne-harness/access-cordis-contract'
 import type { DrbTargets } from '@omne-harness/session-access'
 import {
   deriveSessionOperation,
+  judgeRunStart,
   selectedResource,
   type DeclarationChange,
   type DurableEvidence,
@@ -25,18 +26,20 @@ import {
   type WorkSnapshot,
 } from '@omne-harness/session-contract'
 
-/** What the port needs of a session's work: what it selected, whether it is archived, and whether a Run is active or an input waits. */
+/** What the port needs of a session's work: what it selected, whether it is archived, and whether it works now. A session works while a Run is active or one can start by itself: Session's own judgment. One that waits for a person, or holds only inputs that start nothing, is idle. */
 export type WorkFacts = Readonly<{
   selection: ReturnType<typeof selectedResource>
   archived: boolean
   busy: boolean
 }>
 
+const WORKING: ReadonlySet<string> = new Set(['run-active', 'eligible', 'not-ready'])
+
 export function workFactsOf(work: WorkSnapshot): WorkFacts {
   return {
     selection: selectedResource(work),
     archived: work.lifecycle === 'archived',
-    busy: work.run.kind === 'active' || work.pending.length > 0,
+    busy: WORKING.has(judgeRunStart(work, 'interactive').kind),
   }
 }
 
@@ -79,7 +82,7 @@ export async function unarchived(
   return items
 }
 
-/** A session is idle from its last activity while no Run is active and no input waits. */
+/** A session is idle from its last activity while it does not work. */
 function idleSince(work: WorkFacts, item: SessionListItem): Instant | null | Unread {
   if (work.busy) return null
   const millis = item.lastActivityAt === null ? Number.NaN : Date.parse(item.lastActivityAt)

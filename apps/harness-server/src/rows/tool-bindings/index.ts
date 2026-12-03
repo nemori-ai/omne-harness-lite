@@ -29,7 +29,6 @@ import {
 } from '../../outbound-gate.ts'
 import { defineRow } from '../../row.ts'
 import { webPortEntry } from './web-port.ts'
-import { settingsSecretCustodyKey } from '../secret-custody/index.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
 import { createReleaseAvailability } from './availability.ts'
 import { releaseCatalogViewOf } from './catalog-view.ts'
@@ -110,7 +109,6 @@ export function releaseCapability(
   ctx: Context,
   attachments: Attachments,
 ): NonNullable<Input['capability']> {
-  const custody = () => ctx.get(settingsSecretCustodyKey)
   return (input, scope) => {
     const release = releaseOf(ctx)
     const { start } = input
@@ -146,7 +144,7 @@ export function releaseCapability(
       : withCalls
     const withWeb =
       attachments.web !== null && isReleaseToolRequest(release, input.request, 'Web')
-        ? bindReleaseWeb(input, withSkills, attachments.web, custody)
+        ? bindReleaseWeb(ctx, input, withSkills, attachments.web)
         : withSkills
     const domain = DOMAIN_TOOLS.find(([name]) => isReleaseToolRequest(release, input.request, name))
     if (domain !== undefined) return domain[1](ctx, input, withWeb)

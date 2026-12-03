@@ -1,10 +1,12 @@
 import { Temporal } from '@js-temporal/polyfill'
-import type {
-  ScheduleCommand,
-  ScheduleControl,
-  ScheduleDomainError,
-  ScheduleStanding,
-  ScheduleView,
+import {
+  ScheduleControlSchema,
+  archiveStandingOf,
+  type ScheduleCommand,
+  type ScheduleControl,
+  type ScheduleDomainError,
+  type ScheduleStanding,
+  type ScheduleView,
 } from '@omne-harness/schedule-contract'
 import type {
   ManagementDecisionInput,
@@ -99,6 +101,7 @@ function newView(
     discardedAt: null,
     sourceScheduleKey: null,
     subscription,
+    archiveConfirmation: null,
     eligibleConsumed: 0,
     acceptedJobCount: 0,
     observedAt: input.now,
@@ -129,23 +132,26 @@ function redefines(command: ScheduleCommand): boolean {
   return command.action === 'replace' || command.action === 'reviseDraft'
 }
 
-function permittedControl(action: string, control: ScheduleControl): boolean {
-  switch (action) {
-    case 'reviseDraft':
-    case 'discard':
-    case 'promote':
-      return control === 'draft'
-    case 'pause':
-    case 'resume':
-    case 'update':
-    case 'replace':
-      return control === 'active' || control === 'paused'
-    case 'stop':
-      return control === 'active' || control === 'paused' || control === 'stopped'
-    default:
-      return false
-  }
+const DRAFT: readonly ScheduleControl[] = ['draft']
+const LIVE: readonly ScheduleControl[] = ['active', 'paused']
+const KEPT: readonly ScheduleControl[] = ScheduleControlSchema.options.filter(
+  control => control !== 'discarded',
+)
+/** The controls each action may be taken in. An archive is confirmed while the schedule is kept at all: one used up or stopped may still owe periods. */
+const PERMITTED: Readonly<Record<ScheduleCommand['action'], readonly ScheduleControl[]>> = {
+  reviseDraft: DRAFT,
+  discard: DRAFT,
+  promote: DRAFT,
+  pause: LIVE,
+  resume: LIVE,
+  update: LIVE,
+  replace: LIVE,
+  stop: [...LIVE, 'stopped'],
+  confirmArchive: KEPT,
+  withdrawArchiveConfirmation: KEPT,
 }
+const permittedControl = (action: ScheduleCommand['action'], control: ScheduleControl): boolean =>
+  PERMITTED[action].includes(control)
 
 function standingMeaning(standing: ScheduleStanding) {
   return {
@@ -176,6 +182,7 @@ function finalizeUpdate(
   const definitionChanged = !managementValueEqual(before.definition, after.definition)
   const stateChanged =
     before.control !== after.control ||
+    !managementValueEqual(before.archiveConfirmation, after.archiveConfirmation) ||
     !managementValueEqual(standingMeaning(before.standing), standingMeaning(after.standing))
   if (!definitionChanged && !stateChanged)
     return savedDecision(
@@ -321,7 +328,29 @@ function decideExisting(
     }
     case 'replace':
       return decideReplace(input, current)
+    case 'confirmArchive':
+    case 'withdrawArchiveConfirmation':
+      return decideArchiveConfirmation(input, current, next, command.action === 'confirmArchive')
   }
+}
+
+/** The owner's word on the archive of a schedule an agent made. No one else gives it, and it is of the target the schedule archives into now; a schedule that already ended keeps it, for the periods it still owes. */
+function decideArchiveConfirmation(
+  input: ManagementDecisionInput,
+  current: ScheduleRecord,
+  next: ScheduleRecord,
+  confirm: boolean,
+): ManagementDecision {
+  if (input.access.authority.role !== 'owner')
+    return rejected(input, 'forbidden', 'Only the owner confirms the archive of a schedule')
+  const standing = archiveStandingOf(next.view)
+  if (standing.kind === 'not-needed')
+    return rejected(input, 'invalid_transition', 'No archive of this schedule waits for its owner')
+  const { targetRef } = standing
+  const given = { by: input.operation.scope.actor.actorRef, at: input.now, targetRef }
+  const kept = standing.kind === 'confirmed' ? next.view.archiveConfirmation : given
+  const archiveConfirmation = confirm ? kept : null
+  return finalizeUpdate(input, current, { ...next, view: { ...next.view, archiveConfirmation } })
 }
 
 export function decideScheduleManagement(input: ManagementDecisionInput): ManagementDecision {

@@ -2,7 +2,7 @@ import {
   admit,
   decideAdjust,
   decideRequest,
-  MEMBER_LIMIT,
+  definitionProblem,
   refusal,
   standingOf,
   DRB_KIND,
@@ -12,6 +12,7 @@ import {
   type Drb,
   type DrbId,
   type Instant,
+  type LimitRefusal,
   type MemberId,
   type Refusal,
   type ResourceRef,
@@ -20,6 +21,7 @@ import {
   type TenantId,
 } from '@omne-harness/drb-contract'
 import type { DrbTxn } from '../txn.ts'
+import { oweSubscriptions } from './subscribe.ts'
 
 export type CreateCommand = Readonly<{
   id: DrbId
@@ -35,7 +37,7 @@ export type CreateCommand = Readonly<{
   request: string
   intent: string
 }>
-export type CreateRefusal = Refusal<'request-conflict' | 'too-many-members' | 'not-found'>
+export type CreateRefusal = Refusal<'request-conflict' | 'not-found'> | LimitRefusal
 export type CreateResult =
   | Readonly<{ kind: 'created' | 'recalled'; drb: Drb }>
   | Readonly<{ kind: 'refused'; refusal: CreateRefusal }>
@@ -66,14 +68,8 @@ export function createDrb(txn: DrbTxn, command: CreateCommand): CreateResult {
       ? refuse(refusal('not-found', 'the DRB this request made is gone', 'use a new request key'))
       : { kind: 'recalled', drb: made }
   }
-  if (command.members.length > MEMBER_LIMIT)
-    return refuse(
-      refusal(
-        'too-many-members',
-        `a DRB holds at most ${String(MEMBER_LIMIT)} members`,
-        'put some into a DRB of their own',
-      ),
-    )
+  const unfit = definitionProblem(command)
+  if (unfit !== null) return refuse(unfit)
   if (derivedFrom !== null) {
     const admission = admit('derive', standingOf(txn.drb(derivedFrom.drb) ?? undefined))
     if (admission.kind === 'refused') return refuse(admission.refusal as CreateRefusal)
@@ -117,6 +113,7 @@ export function adjustDrb(txn: DrbTxn, command: AdjustCommand): AdjustResult {
   if (result.kind !== 'adjusted') return result
   txn.putDrb(result.drb)
   if (result.touchesGraph) txn.bumpGraph()
+  oweSubscriptions(txn, command.at)
   txn.appendRecord(id, at, by, { kind: 'adjusted', revision: result.drb.definition.revision })
   return result
 }
@@ -140,5 +137,6 @@ export function sleepDrb(txn: DrbTxn, { id, to, by, at }: SleepCommand): SleepRe
   txn.putDrb(next)
   const kind = to === 'sleeping' ? 'slept' : 'woke'
   txn.appendRecord(id, at, by, { kind, revision: next.definition.revision })
+  oweSubscriptions(txn, at)
   return { kind: 'changed', drb: next }
 }

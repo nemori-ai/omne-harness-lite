@@ -38,6 +38,8 @@ function seen(sight: ExtensionSight): Seen {
 
 const wants = (asked: Side | undefined, side: Side): boolean =>
   asked === undefined || asked === side
+const NO_CLIENT =
+  'No client is connected now, so the points of the client are not listed: it may be one of them. Publishing a member for a client point needs no connected client.'
 const NEITHER = 'neither extension tree can be read now; nothing was read'
 
 /** Why a name is not found, with the names closest to it now and the trees that could not be read. */
@@ -51,6 +53,7 @@ function notFound(what: string, asked: string, names: Iterable<string>, read: Se
       `there is no ${what} "${asked}" now.`,
       close.length === 0 ? 'Nothing is named now.' : `Nearest: ${close.join(', ')}.`,
       ...blind.map(side => `The ${side} tree cannot be read now, so it may be there.`),
+      ...(Array.isArray(read.clients) && read.clients.length === 0 ? [NO_CLIENT] : []),
       'tree lists every name.',
     ].join(' '),
   )

@@ -43,6 +43,9 @@ describe('the words a person reads for a schedule', () => {
 
   it('a session is named by its title, or as a session; never by its reference', () => {
     expect(sessionText('帮我建一个月报日程')).toBe('会话「帮我建一个月报日程」')
+    expect(sessionText('草稿箱里的海报我又改了一处。把现在这一稿也存一版')).toBe(
+      '会话「草稿箱里的海报我又改了一处。把…」',
+    )
     expect(sessionText(null)).toBe('一个会话')
     expect(sessionText(undefined)).toBe('一个会话')
     expect(sessionText('')).toBe('一个会话')

@@ -1,12 +1,12 @@
 # DRB：性质、模型与设计的对应
 
-本页说明 [DrbRelease.tla](models/DrbRelease.tla) 与 [DrbGraph.tla](models/DrbGraph.tla) 守住哪些性质，模型的变量和动作对应[包组规格](../../SPEC.md)里的哪些规则，每份配置预期得到什么。运行与判读由 [check.py](check.py) 按 [models.json](models.json) 做：`TLA2TOOLS_JAR=<jar> python3 check.py`，退出 0 才算每一份都照预期。
+本页说明 [DrbRelease.tla](models/DrbRelease.tla)、[DrbGraph.tla](models/DrbGraph.tla) 与 [DrbMemberSubscriptions.tla](models/DrbMemberSubscriptions.tla) 守住哪些性质，模型的变量和动作对应[包组规格](../../SPEC.md)里的哪些规则，每份配置预期得到什么。运行与判读由 [check.py](check.py) 按 [models.json](models.json) 做：`TLA2TOOLS_JAR=<jar> python3 check.py`，退出 0 才算每一份都照预期。
 
 模型检查只说明有限范围内的设计性质。它不证明源码精化。
 
-## 为什么是这两处
+## 为什么是这三处
 
-一份 DRB 的生命周期乘管理操作，由全化表与契约测试守得住。下面两处守不住：释放与订阅、送达、调用、确认的交错；几份 DRB 同时互相加成员、会话换选择与订阅的交错。用例只能挑几条交错。
+一份 DRB 的生命周期乘管理操作，由全化表与契约测试守得住。下面三处守不住：释放与订阅、送达、调用、确认的交错；几份 DRB 同时互相加成员、会话换选择与订阅的交错；成员的订阅写在通知里、意图与生命周期写在 DRB 里，两边各有事务，对账的读与写之间可以插进睡、醒与释放。用例只能挑几条交错。
 
 释放跨 DRB 与通知两个存储的那一步，在这里当作一次提交；拆开之后性质是否还成立，由架构区的模型[释放的接缝](../../../../docs/architecture/verification/drb-release/formal-mapping.md)守。
 
@@ -56,6 +56,27 @@
 
 常量 `AtomicAdd`、`Cascade`、`Prune` 是开关；通过的配置里取 `TRUE`、`FALSE`、`TRUE`。
 
+## `DrbMemberSubscriptions`：成员的订阅跟着意图与生命周期
+
+一份 DRB 的一样成员、两个会话。`life`、`intent`、`work` 是 DRB 的存储记下的；`subs` 是通知里成员来源上的订阅；`events` 是成员自己的来源交出、还没到的事件。环境前提：成员的生灭与 DRB 无关，DRB 睡着、释放之后它照样报变化；对账读 DRB 的状态与写通知不是一个原子步，中间可以插进别的提交。
+
+| 性质 | 说的是什么 | 违背的后果 | 对应的不变式 |
+| --- | --- | --- | --- |
+| `MaterialIsIntent` | 没有在途的待办时，通知里经 DRB 写下的订阅恰等于醒着的 DRB 上的意图 | 订了没写上，或撤了还留着 | DRB-19 |
+| `NoneWhileAway` | 睡着或已释放、待办交完之后，没有成员的订阅 | 睡着时还被叫醒 | DRB-19 |
+| `NothingAfterNotice` | 会话收到释放通知之后，没有成员的事件经这份 DRB 的订阅到它 | 释放之后还收到成员的变化 | DRB-3 |
+
+| 模型 | 规格里的规则 |
+| --- | --- |
+| `Subscribe`、`Unsubscribe` | 写与撤意图，同一个事务里往发件箱写一条对账的待办（「使用、订阅与接手」） |
+| `Sleep`、`Wake` | 睡与醒各带一条对账的待办；睡着时成员的订阅都撤掉 |
+| `Release` | 释放的提交清空意图，往发件箱先写「撤成员订阅」，再写「来源已关」 |
+| `Read`、`Apply` | 对账：先读意图与生命周期算出该有的，再把差集写进通知；一个租户一个工人按提交的次序交待办，一条没交完时同一份 DRB 后面的不交 |
+| `Unsub`、`Closed` | 工人交「撤成员订阅」与「来源已关」；后一条在通知里排释放通知 |
+| `Emit`、`Arrive` | 成员自己的来源交出事件，到通知时送给此刻的订阅者 |
+
+常量 `UnsubOnRelease`、`SleepDrops`、`Serial` 是打开缺陷的开关，通过的配置里都取 `TRUE`。模型逼出的一条：对账的写不能被同一份 DRB 后面的待办超车，所以对账不在提交方的调用里直接做，而是作为发件箱的一条待办由同一个工人按次序做。
+
 ## 配置预期
 
 | 配置 | 范围 | 预期 | 打开的缺陷 | 违反的性质 |
@@ -74,7 +95,11 @@
 | `graph-bad-racy-add` | 同 `graph-holds` | 违反 | 无环判断与写入分两步 | `Acyclic` |
 | `graph-bad-cascade` | 同上 | 违反 | 释放外层也释放里层 | `NoCascade` |
 | `graph-bad-no-prune` | 同上 | 违反 | 够不着了不结束订阅 | `SubscriptionsFollowSelection` |
+| `member-holds` | 2 个会话、至多 2 件事件、4 次操作 | 通过 | 无 | 无 |
+| `member-bad-no-unsub` | 同上 | 违反 | 释放只交「来源已关」，成员的订阅留给之后的对账 | `NothingAfterNotice` |
+| `member-bad-sleep-keeps` | 同上 | 违反 | 对账不看睡没睡 | `NoneWhileAway` |
+| `member-bad-unserialized` | 同上 | 违反 | 对账的写可以被后面的待办超车 | `MaterialIsIntent` |
 
 ## 没有说明的
 
-睡眠、参考新建、经手记录、请求键、资源种类的答复与所选资源层的次序不在模型里，由全化表转成的契约测试与 `drb-contract` 的性质测试守。通知送不到时的重试归通知，模型只看「排进了队」。只检查安全性质，不说明每一次释放都终将送达。
+成员订阅的模型里没有套娃与多样成员：每样成员、每个收件人各自独立，由 `deriveSubscriptions` 的性质测试守。参考新建、经手记录、请求键、资源种类的答复与所选资源层的次序不在模型里，由全化表转成的契约测试与 `drb-contract` 的性质测试守。通知送不到时的重试归通知，模型只看「排进了队」。只检查安全性质，不说明每一次释放都终将送达。

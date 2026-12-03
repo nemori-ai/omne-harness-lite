@@ -16,6 +16,7 @@ import {
   admit,
   aggregate,
   canonicalIntent,
+  intentKey,
   refusal,
   standingOf,
   DRB_KIND,
@@ -24,6 +25,8 @@ import {
   type Change,
   type Drb,
   type DrbId,
+  type Follow,
+  type Intent,
   type Member,
   type MemberId,
   type HandoffFate,
@@ -36,10 +39,11 @@ import type { Asking } from '../asking.ts'
 import { done, refused, unavailable, uncommitted, unread } from '../outcome.ts'
 import { liveOf, NO_PORT, type DrbDependencies } from './context.ts'
 import { pruneAround } from './reach.ts'
+import { recordsOf } from './records.ts'
+import { settlingOf } from './subscriptions.ts'
 
 const RECENT = 20
 const HANDOFFS = 5
-const ALL = 10_000
 
 /** Each entry as it is read: a handoff with where its input is now, asked of the session side this time. */
 async function readOf(
@@ -122,15 +126,23 @@ async function unseen(asking: Asking, members: readonly NewMember[]): Promise<Ou
   return done(null)
 }
 
+const followsOf = (intents: readonly Intent[], drb: DrbId): readonly Follow[] =>
+  intents
+    .filter(intent => intent.drb === drb)
+    .sort((a, b) => (intentKey(a) < intentKey(b) ? -1 : 1))
+    .map(({ recipient, member, level }) => ({ recipient, member, level }))
+
 async function viewOf(deps: DrbDependencies, asker: Asker, drb: Drb): Promise<Outcome<DrbView>> {
   const live = await liveOf(deps, asker)
   if (live.kind !== 'done') return live
-  const [records, pending] = await Promise.all([
-    deps.store.records(asker.tenant, drb.id, 0, ALL),
+  const [records, pending, following] = await Promise.all([
+    recordsOf(deps.store, asker.tenant, drb.id),
     deps.store.pendingOf(asker.tenant, drb.id),
+    deps.store.following(asker.tenant),
   ])
   if (records.kind === 'unavailable') return unread(records)
   if (pending.kind === 'unavailable') return unread(pending)
+  if (following.kind === 'unavailable') return unread(following)
   const ports = deps.ports()
   const open = drb.life.state === 'open'
   const members = open
@@ -161,6 +173,8 @@ async function viewOf(deps: DrbDependencies, asker: Asker, drb: Drb): Promise<Ou
           ),
     users,
     subscribers,
+    follows: followsOf(following.value.intents, drb.id),
+    recorded: records.value.length,
     recent: readIn(recent),
     handoffs: readIn(handed),
     pending: pending.value,
@@ -308,6 +322,7 @@ export function createManage(deps: DrbDependencies) {
         return refused({ ...why, detail })
       }
       await pruneAround(deps, asker, id)
+      await settlingOf(deps).refresh(asker, id)
       return done({ drb: answer.value.drb, added: answer.value.added })
     },
 
@@ -322,13 +337,14 @@ export function createManage(deps: DrbDependencies) {
       if (read.kind === 'unavailable') return unread(read)
       if (admit('view', standingOf(read.value ?? undefined)).kind === 'refused')
         return refused(NOT_FOUND)
-      const all = kinds !== undefined
-      const records = await store.records(asker.tenant, id, after, all ? ALL : limit)
+      const asked = (read: readonly RecordEntry[]) =>
+        kinds === undefined ? read : read.filter(({ what }) => kinds.includes(what.kind))
+      const records =
+        kinds === undefined
+          ? await store.records(asker.tenant, id, after, limit)
+          : await recordsOf(store, asker.tenant, id, after, read => asked(read).length >= limit)
       if (records.kind === 'unavailable') return unread(records)
-      const asked = all
-        ? records.value.filter(({ what }) => kinds.includes(what.kind)).slice(0, limit)
-        : records.value
-      return done(await readOf(deps, asker, asked))
+      return done(await readOf(deps, asker, asked(records.value).slice(0, limit)))
     },
   }
 }

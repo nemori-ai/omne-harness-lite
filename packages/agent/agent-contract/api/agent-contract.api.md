@@ -2362,6 +2362,7 @@ import type { DenialCategory } from './passages.ts';
 export type LoopAdmissionAnswer = Readonly<{
     evidence: DurableEvidence;
     notice: string | null;
+    releaseTarget?: string;
 }>;
 export type LoopVerdict = Readonly<{
     kind: 'allowed';
@@ -3572,6 +3573,7 @@ export type AdmissionDecision = Readonly<{
     kind: 'allow';
     evidence: DurableEvidence;
     notice?: string;
+    releaseTarget?: string;
 }> | Readonly<{
     kind: 'deny';
     category: DenialCategory;
@@ -3602,6 +3604,7 @@ export interface ActionAdmission<P> {
         decision: Readonly<{
             card: DurableEvidence;
             answer: CardAnswer | CardRemark;
+            questionDetail?: JsonValue;
         }> | null;
         batch?: Readonly<{
             id: ActionBatchId;
@@ -3621,6 +3624,7 @@ export type NestedActionTarget = Readonly<{
 }>;
 export type NestedActionVerdict = Readonly<{
     kind: 'allowed';
+    releaseTarget?: string;
 }> | Readonly<{
     kind: 'denied';
     reason: string;

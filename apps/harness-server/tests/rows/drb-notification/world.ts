@@ -13,6 +13,7 @@ import {
   tenantIdSchema,
   type CallContext,
   type RecipientRef,
+  type Scope,
 } from '@omne-harness/notification-contract'
 import {
   createInbox,
@@ -30,6 +31,7 @@ import { subscriptionCreators } from '../../../src/rows/notification/creators.ts
 import { drainOutbox, type OutboxReads } from '../../../src/rows/drb-notification/outbox.ts'
 import { drbAdmission, drbSource } from '../../../src/rows/drb-notification/source.ts'
 import { drbSubscriptions } from '../../../src/rows/drb-notification/subscriptions.ts'
+import type { CallOrigin } from '../../../src/rows/tool-bindings/live-calls.ts'
 
 export const TENANT = 'org:acme/acct:ana' as DrbTenantId
 export const NOTIFIED = tenantIdSchema.parse(TENANT)
@@ -62,18 +64,19 @@ export function world() {
   })
   const CALL = 'call-of-'
   const calls = new Map<unknown, string>()
+  /** `calls` false: every tool call has ended, so a creator is known only while the port lends one. */
+  const live = { sending: true, calls: true }
+  const lent = new Map<string, CallOrigin>()
+  const originOfCall = (call: string | undefined): CallOrigin | undefined =>
+    call?.startsWith(CALL)
+      ? { actorRef: `agent-of-${call.slice(CALL.length)}`, session: call.slice(CALL.length), call }
+      : undefined
   const subscriptions = createSubscriptions({
     authority,
     store,
     sources,
-    creators: subscriptionCreators((_tenant, call) =>
-      call.startsWith(CALL)
-        ? {
-            actorRef: `agent-of-${call.slice(CALL.length)}`,
-            session: call.slice(CALL.length),
-            call,
-          }
-        : undefined,
+    creators: subscriptionCreators(
+      (_tenant, call) => (live.calls ? originOfCall(call) : undefined) ?? lent.get(call),
     ),
     clock,
     defaults,
@@ -87,16 +90,22 @@ export function world() {
     clock,
     pageLimit: 50,
   })
-  const live = { sending: true }
   const sendingNow = () => (live.sending ? sending : undefined)
   const drbPorts = fakePorts()
   let minted = 0
   let services: DrbServices
   const port = drbSubscriptions({
     subscriptions: () => subscriptions,
-    sending: sendingNow,
     consumers: () => drbPorts.ports().consumers,
-    callOf: asker => calls.get(asker.principal),
+    originOf: asker => originOfCall(calls.get(asker.principal)),
+    async lend(_tenant, origin, run) {
+      lent.set(origin.call, origin)
+      try {
+        return await run()
+      } finally {
+        lent.delete(origin.call)
+      }
+    },
   })
   services = createDrbServices({
     store: createMemoryStore(),
@@ -147,6 +156,34 @@ export function world() {
     if (listed.kind !== 'done') throw new Error(`list answered ${listed.kind}`)
     return listed.value.map(each => [each.type, each.scope, each.level, each.creator])
   }
+  /** The entries of an inbox from DRB, oldest first, as Notification keeps them. */
+  const inboxOf = async (recipient: RecipientRef) => {
+    const ctx =
+      recipient.kind === 'person'
+        ? { ...asAgent(''), actor: { kind: 'owner' } as const }
+        : asAgent(recipient.ref)
+    const page = await inbox.list(ctx, { recipient, filter: 'all', after: null, limit: 50 })
+    if (page.kind !== 'done') throw new Error(`inbox answered ${page.kind}`)
+    return page.value.entries
+  }
+  /** A session subscribes itself with Notification, not through DRB: what stood before DRB recorded intents. */
+  const subscribeDirectly = async (session: string, types: readonly string[], scope: Scope) => {
+    const answers: string[] = []
+    for (const type of types) {
+      const change = {
+        recipient: agent(session),
+        source: 'drb.drbs',
+        type,
+        scope,
+        level: 'weak',
+        note: null,
+        term: { kind: 'standing' },
+      } as const
+      const ctx = { ...asAgent(session), call: `${CALL}${session}` }
+      answers.push((await subscriptions.set(ctx, change as never)).kind)
+    }
+    return answers
+  }
   const pending = async () => {
     const read = await services.outbox.pending(TENANT)
     return read.kind === 'read' ? read.value.map(item => item.id) : read
@@ -167,8 +204,13 @@ export function world() {
     askerOf,
     by,
     boxOf,
+    inboxOf,
+    subscribeDirectly,
     subscribed,
     pending,
     drain: () => drainOutbox(reads, TENANT),
   }
 }
+
+export const follow = (consumer: string, drb: DrbId, member: string | null = null) =>
+  ({ recipient: { kind: 'session', consumer }, drb, member }) as const

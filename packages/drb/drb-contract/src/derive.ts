@@ -70,16 +70,6 @@ export function deriveSelection(
   return { roots: [...roots.values()], layer: [...layer.values()] }
 }
 
-/** The subscriptions of a consumer that its selection still reaches: the rest end. */
-export function pruneSubscriptions(
-  tenant: Tenant,
-  selection: ResourceRef | null,
-  subscribed: ReadonlySet<DrbId>,
-): ReadonlySet<DrbId> {
-  const reached = new Set(reach(tenant, selection))
-  return new Set([...subscribed].filter(id => reached.has(id)))
-}
-
 /** The member a path names inside a DRB in use, from the outside in; null when a step is no member or leads through a DRB not in use. */
 export function memberAt(
   tenant: Tenant,

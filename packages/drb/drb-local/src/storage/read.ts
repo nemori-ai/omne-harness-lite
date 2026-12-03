@@ -31,6 +31,10 @@ const READS = {
   adoption: (port: SqlPort, key: string) => sqlTxn(port).adoption(key),
   usedBy: usedByOf,
   usersOf: usersOfDrb,
+  following(port: SqlPort) {
+    const txn = sqlTxn(port)
+    return { intents: txn.intents(), feeds: txn.feeds(), written: txn.written() }
+  },
 } as const
 
 const requestSchema = z.strictObject({

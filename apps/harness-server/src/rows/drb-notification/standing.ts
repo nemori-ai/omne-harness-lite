@@ -9,6 +9,11 @@ import { standingBlock, standingItemsBinding } from '../notification/standing.ts
 import { DRB_SOURCE, DRB_UNSETTLED, DRB_UNSETTLED_KEY } from './source.ts'
 
 const TITLE_MAX = 200
+/** A title too long for an item ends in an ellipsis, so it does not read as whole. */
+const clipped = (text: string) => {
+  const letters = [...text]
+  return letters.length <= TITLE_MAX ? text : `${letters.slice(0, TITLE_MAX - 1).join('')}…`
+}
 
 /** One standing item per DRB whose settle is not finished, since its earliest settle kept. */
 export function unsettledItems(drbs: readonly Unsettled[]): readonly StandingItem[] {
@@ -18,7 +23,7 @@ export function unsettledItems(drbs: readonly Unsettled[]): readonly StandingIte
       source: DRB_SOURCE,
       type: DRB_UNSETTLED,
       subject: drb,
-      title: [...`「${title}」收尾没收完：还差 ${roles.join('，')}`].slice(0, TITLE_MAX).join(''),
+      title: clipped(`「${title}」收尾没收完：还差 ${roles.join('，')}`),
       locator: { kind: 'drb', ref: drb },
       since,
     })),

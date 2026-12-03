@@ -35,6 +35,13 @@ it('says a refusal written for an agent by its code, one written for a person as
   expect(refusalText(refusal('request-conflict', 'this key was used', 'use a new key'))).toBe(
     '这次没有做成。',
   )
+  expect(
+    ['too-long', 'empty', 'out-of-range'].map(code => refusalText(refusal(code, 'x', 'y'))),
+  ).toEqual([
+    '有一栏写得太长了：写短一些再试。',
+    '标题或角色的名字还空着。',
+    '闲置多久之后睡，要在 1 分钟到一年之间。',
+  ])
   expect(unreadText('the DRB storage cannot be read now')).toBe('此刻读不到，稍后再试。')
   expect(unreadText('通知暂时不在')).toBe('此刻读不到：通知暂时不在')
 })
@@ -80,5 +87,24 @@ it('says a session began or stopped using it as what DRB saw when the system mar
     '会话「写海报」不再用它',
     '你让会话「写海报」 用它',
     '你让会话「写海报」 不再用它',
+  ])
+})
+
+it('says keeping a version and listing the versions by what they are, as the other operations of a member', () => {
+  const said = (operation: string) =>
+    entryText(
+      {
+        seq: 1,
+        at: '2026-12-02T00:00:00.000Z',
+        by: { kind: 'person', principal: 'p' },
+        what: { kind: 'operation', member: ['m2'], operation, request: null, intent: 'x' },
+      } as never,
+      sessionById,
+      () => '「成品库」',
+    )
+  expect([said('keep'), said('versions'), said('read')]).toEqual([
+    '你经成员「成品库」发起了存一版',
+    '你经成员「成品库」发起了列出各版',
+    '你经成员「成品库」发起了读文件',
   ])
 })

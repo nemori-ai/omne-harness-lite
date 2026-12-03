@@ -26,7 +26,7 @@ function openVault() {
 }
 
 describe('officialHolding', () => {
-  it('derives the Web setting exa.apiKey through the tool category hook, under the asset reference', async () => {
+  it('derives the Web searchConfiguration setting through the tool category hook, under the asset reference', async () => {
     const held = officialHolding(toolAsset(await releaseWebDefinition()))
     if (held.kind !== 'declared') throw new Error(`holding ${held.kind}`)
     expect(held.ref).toEqual({
@@ -35,7 +35,7 @@ describe('officialHolding', () => {
     })
     expect(held.definition.providerId).toBe('official/tool/Web')
     expect(held.definition.items).toEqual([
-      expect.objectContaining({ id: 'exa.apiKey', sensitivity: 'secret' }),
+      expect.objectContaining({ id: 'searchConfiguration', sensitivity: 'ordinary' }),
     ])
   })
 

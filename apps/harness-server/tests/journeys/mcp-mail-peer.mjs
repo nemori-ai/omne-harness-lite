@@ -1,6 +1,6 @@
-// A test MCP server with a mail thread, as its own process: `send_reply { thread, text }` and the event `reply.received`.
+// A test MCP server with a mail thread, as its own process: `send_reply { thread, text }`, `send_mail { to, subject, text }` and the event `reply.received`.
 // usage: L_TREE=<tree> node --experimental-strip-types mcp-mail-peer.mjs <file to write {target, control, pid} to>
-// control: GET /reply?thread=<t>&text=<words>   /lose?on=1|0   /state   (state: what was sent)
+// control: GET /reply?thread=<t>&text=<words>   /lose?on=1|0   /end (the peer ends every open subscription)   /state   (state: what was sent)
 import { writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { join } from 'node:path'
@@ -12,6 +12,7 @@ const { modernPeer } = await import(
 )
 const peer = await modernPeer([], {
   mail: true,
+  letters: true,
   events: [
     {
       name: 'reply.received',
@@ -35,6 +36,10 @@ const control = createServer((request, response) => {
         text: url.searchParams.get('text') ?? '',
       }),
     })
+  if (url.pathname === '/end') {
+    peer.log.terminate(-32024)
+    return say({ ended: true })
+  }
   if (url.pathname === '/lose') {
     peer.mail.lose(url.searchParams.get('on') === '1')
     return say({ losing: url.searchParams.get('on') === '1' })

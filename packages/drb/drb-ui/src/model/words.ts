@@ -4,6 +4,8 @@ import type {
   DrbBody,
   DrbEntryBody,
   DrbFateBody,
+  DrbMemberViewBody,
+  DrbOperationBody,
   DrbRefusalBody,
   DrbRemarkBody,
   DrbViewBody,
@@ -57,21 +59,35 @@ export function actorText(actor: DrbActorBody, say: SessionNaming = sessionById)
 
 const HAN = /[一-鿿]/u
 
-/** What a person reads of an availability besides its state word; a reason written for the model is not shown. */
+/** What a person reads of an availability besides its state word; a condition, a next step or a reason written for the model is not shown. */
 export function availabilityText(availability: DrbAvailabilityBody): string | null {
   switch (availability.state) {
     case 'ready':
       return null
     case 'missing':
-      return `缺 ${availability.condition}：${availability.next}`
+      if (!HAN.test(availability.condition)) return '缺条件'
+      return HAN.test(availability.next)
+        ? `缺 ${availability.condition}：${availability.next}`
+        : `缺 ${availability.condition}`
     case 'unavailable':
       return HAN.test(availability.reason) ? `：${availability.reason}` : null
     case 'basis-unavailable':
-      return HAN.test(availability.reason)
-        ? `此刻问不到：${availability.reason}`
-        : '此刻问不到，稍后再试。'
+      if (HAN.test(availability.reason)) return `此刻问不到：${availability.reason}`
+      return availability.lastKnown === undefined ? '此刻问不到，稍后再试。' : '此刻问不到'
   }
 }
+
+export function changesWord(member: DrbMemberViewBody, followed: boolean): string {
+  if (member.changes.state === 'observable') return followed ? '你订着' : '能订'
+  return member.changes.state === 'query-only' ? '只能查' : '订不了'
+}
+
+type Follows = NonNullable<DrbViewBody['follows']>
+export const followedByPerson = (follows: Follows | undefined, member: string): boolean =>
+  (follows ?? []).some(
+    each =>
+      each.recipient.kind === 'person' && each.member?.length === 1 && each.member[0] === member,
+  )
 
 const REFUSAL_WORDS: Readonly<Record<string, string>> = {
   'not-found': '找不到这份 DRB：它不在，或已删除。',
@@ -83,6 +99,9 @@ const REFUSAL_WORDS: Readonly<Record<string, string>> = {
   'unknown-member': '这一样成员不在了。',
   'member-not-found': '这一样成员指向的东西不在了，或你看不到它。',
   'too-many-members': '成员太多了：分一部分到另一份 DRB。',
+  'too-long': '有一栏写得太长了：写短一些再试。',
+  empty: '标题或角色的名字还空着。',
+  'out-of-range': '闲置多久之后睡，要在 1 分钟到一年之间。',
   cycle: '这样放会绕成一个圈：去掉其中一份。',
   'unknown-kind': '这一类资源这里认不出。',
   'unknown-operation': '这一样成员做不了这件事。',
@@ -135,12 +154,30 @@ const OPERATION_WORDS: Readonly<Record<string, string>> = {
   read: '读文件',
   create: '新建文件',
   replace: '改写文件',
+  keep: '存一版',
+  versions: '列出各版',
   show: '查看情况',
   impact: '查看改动的影响',
   publish: '发布新版本',
   enable: '启用',
   disable: '停用',
 }
+
+export function operationLabel(operation: DrbOperationBody): string {
+  if (Object.hasOwn(OPERATION_WORDS, operation.name)) return OPERATION_WORDS[operation.name]!
+  return HAN.test(operation.summary) ? operation.summary : operation.name
+}
+
+const PARAMETER_WORDS: Readonly<Record<string, string>> = {
+  name: '名字',
+  text: '内容',
+  path: '路径',
+  at: '时刻',
+  query: '找什么',
+}
+export const parameterLabel = (name: string): string =>
+  Object.hasOwn(PARAMETER_WORDS, name) ? PARAMETER_WORDS[name]! : name
+export const parameterHint = (hint: string): string => (HAN.test(hint) ? hint : '')
 
 const operationText = (operation: string): string =>
   Object.hasOwn(OPERATION_WORDS, operation) ? OPERATION_WORDS[operation]! : '一次操作'

@@ -46,7 +46,10 @@ const result = (name: string, label: string, description: string, person: Level)
     agent: 'off',
   })
 
-/** What happens to a Job of the schedule, told once each time it really happens. */
+export const ARCHIVE_AWAITING = eventTypeNameSchema.parse('archive.awaiting')
+export const ARCHIVE_AWAITING_KEY = 'schedule.archive-awaiting'
+
+/** What happens to a Job of the schedule, told once each time it really happens; and the archive of a schedule an agent made, open while it waits for its owner. */
 export const SCHEDULE_JOBS: SourceDeclaration = {
   name: sourceNameSchema.parse('schedule.jobs'),
   label: '作业',
@@ -88,6 +91,18 @@ export const SCHEDULE_JOBS: SourceDeclaration = {
       '一份作业的成果发布了，成果政策要求放进收件箱；点名给成果的受众。对象是它所属的安排或作业自己。',
       'weak',
     ),
+    {
+      name: ARCHIVE_AWAITING,
+      label: '归档等确认',
+      description:
+        'agent 建的一份安排要把每期的成果归档，等所有者在这份安排上确认一次；确认之前各期的归档等着，确认之后补上。对象是这份安排。',
+      kind: { kind: 'standing', binding: ARCHIVE_AWAITING_KEY },
+      subject: { presence: 'required', hint: SCHEDULE },
+      subscribable: ['person'],
+      nameable: [],
+      defaults: { person: 'strong', agent: 'off' },
+      external: false,
+    },
   ],
 }
 

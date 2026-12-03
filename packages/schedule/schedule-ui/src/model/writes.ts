@@ -1,25 +1,31 @@
 import { UNREADABLE_TEXT, type Reading } from './reading.ts'
 import type { ScheduleDetail } from './words.ts'
 
-export type Act = 'create' | 'revise' | 'pause' | 'resume'
+export type Act = 'create' | 'revise' | 'pause' | 'resume' | 'confirm' | 'withdraw'
 
 const VERBS: Readonly<Record<Act, string>> = {
   create: '新建',
   revise: '修改',
   pause: '暂停',
   resume: '恢复',
+  confirm: '确认',
+  withdraw: '撤销',
 }
 const FAILED: Readonly<Record<Act, string>> = {
   create: '没有建成。',
   revise: '没有改成。',
   pause: '没有暂停成。',
   resume: '没有恢复成。',
+  confirm: '没有确认成。',
+  withdraw: '没有撤销成。',
 }
 export const UNKNOWN_TEXT: Readonly<Record<Act, string>> = {
   create: '不知道建没建成。',
   revise: '不知道改没改成。',
   pause: '不知道暂停成没成。',
   resume: '不知道恢复成没成。',
+  confirm: '不知道确认成没成。',
+  withdraw: '不知道撤销成没成。',
 }
 export const CHANGED_TEXT = '这份日程刚被改过。'
 

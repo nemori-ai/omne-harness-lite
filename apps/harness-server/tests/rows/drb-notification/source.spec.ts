@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import type { DrbId, DrbServices } from '@omne-harness/drb-contract'
+import type { DrbId, DrbServices, Instant, MemberCheck, MemberId } from '@omne-harness/drb-contract'
 import { sourceProblem } from '@omne-harness/notification-contract'
 import {
   memberEvent,
   operationEvent,
   serialDrains,
+  wokeEvent,
 } from '../../../src/rows/drb-notification/outbox.ts'
 import { drbAdmission, drbSource } from '../../../src/rows/drb-notification/source.ts'
-import { NOTIFIED, PERSON, TENANT, agent, world } from './world.ts'
+import { NOTIFIED, PERSON, TENANT, agent, follow, world } from './world.ts'
 
 const SYSTEM = { tenant: TENANT, principal: 'ana' }
 
@@ -22,8 +23,10 @@ async function released(
   if (done.kind !== 'done') throw new Error(JSON.stringify(done))
 }
 
+const ORDINARY = ['drb.operation', 'drb.member', 'drb.note', 'drb.woke']
+
 describe('DRB as a source of notification', () => {
-  it('is a source Notification takes: four types on one DRB, the closing one strong, its scopes closed by it, and a standing 收尾没收完 strong for a person', () => {
+  it('is a source Notification takes: five types on one DRB, the closing one strong, its scopes closed by it, and a standing 收尾没收完 strong for a person', () => {
     const declared = drbSource(async () => 'open')
     expect(sourceProblem(declared)).toBe(null)
     expect(
@@ -38,6 +41,7 @@ describe('DRB as a source of notification', () => {
       ['drb.operation', { kind: 'event' }, { person: 'off', agent: 'off' }, 'required', []],
       ['drb.member', { kind: 'event' }, { person: 'off', agent: 'off' }, 'required', []],
       ['drb.note', { kind: 'event' }, { person: 'off', agent: 'off' }, 'required', []],
+      ['drb.woke', { kind: 'event' }, { person: 'off', agent: 'off' }, 'required', []],
       ['drb.released', { kind: 'event' }, { person: 'strong', agent: 'strong' }, 'required', []],
       [
         'drb.unsettled',
@@ -81,20 +85,15 @@ describe('DRB as a source of notification', () => {
 })
 
 describe('the subscriptions port over Notification', () => {
-  it('subscribes the session’s own agent to one DRB on its three ordinary types, recalls it, lists it, and ends it on unsubscribe', async () => {
+  it('subscribes the session’s own agent to one DRB on its four ordinary types, recalls it, lists it, and ends it on unsubscribe', async () => {
     const w = world()
     const id = await w.make('Spring', [['drafts', '/drafts']])
     w.drbPorts.selected.set('session-1', id)
     w.drbPorts.selected.set('session-2', id)
     const asker = w.askerOf('session-1')
-    expect(await w.services().use.subscribe(asker, 'session-1', id, null)).toEqual({
-      kind: 'done',
-      value: null,
-    })
-    expect(await w.services().use.subscribe(asker, 'session-1', id, null)).toEqual({
-      kind: 'done',
-      value: null,
-    })
+    const followed = { kind: 'done', value: { following: 1, waiting: [] } }
+    expect(await w.services().use.subscribe(asker, follow('session-1', id))).toEqual(followed)
+    expect(await w.services().use.subscribe(asker, follow('session-1', id))).toEqual(followed)
     const creator = {
       kind: 'agent',
       actorRef: 'agent-of-session-1',
@@ -106,11 +105,12 @@ describe('the subscriptions port over Notification', () => {
       ['drb.operation', scope, 'weak', creator],
       ['drb.member', scope, 'weak', creator],
       ['drb.note', scope, 'weak', creator],
+      ['drb.woke', scope, 'weak', creator],
     ])
     expect(await w.port.of(TENANT, id)).toEqual({ kind: 'read', value: ['session-1'] })
-    expect(await w.services().use.unsubscribe(asker, 'session-1', id)).toEqual({
+    expect(await w.services().use.unsubscribe(asker, follow('session-1', id))).toEqual({
       kind: 'done',
-      value: null,
+      value: { following: 0, waiting: [] },
     })
     expect([await w.subscribed('session-1'), await w.port.of(TENANT, id)]).toEqual([
       [],
@@ -118,45 +118,93 @@ describe('the subscriptions port over Notification', () => {
     ])
   })
 
-  it('takes no filter, and writes nothing for an asker whose call is not open', async () => {
-    const w = world()
-    const id = await w.make('Spring', [['drafts', '/drafts']])
-    const filtered = await w.port.subscribe(w.askerOf('session-1'), 'session-1', id, { a: 1 })
-    const callless = await w.port.subscribe(SYSTEM, 'session-1', id, null)
-    expect([filtered, callless]).toEqual([
-      { kind: 'refused', reason: 'a DRB is subscribed to as a whole: it takes no filter' },
-      { kind: 'unavailable', reason: 'Notification cannot decide this now' },
-    ])
-    expect(await w.subscribed('session-1')).toEqual([])
-  })
-
-  it('prunes a session’s subscriptions through Notification with no notice, and says unavailable while Notification is not there', async () => {
+  it('names who follows by the open call of the session itself; an asker with no call, or the call of another session, is not named', async () => {
     const w = world()
     const id = await w.make('Spring', [['drafts', '/drafts']])
     w.drbPorts.selected.set('session-1', id)
-    await w.services().use.subscribe(w.askerOf('session-1'), 'session-1', id, null)
-    const answers = [
-      await w.port.prune(TENANT, 'session-1', []),
-      await w.port.prune(TENANT, 'session-1', [id]),
-    ]
-    w.live.sending = false
-    answers.push(await w.port.prune(TENANT, 'session-1', [id]))
-    expect(answers).toEqual([
-      { kind: 'done' },
-      { kind: 'done' },
-      { kind: 'unavailable', reason: 'Notification is not there' },
+    const one = { kind: 'session', consumer: 'session-1' } as const
+    const unnamed = {
+      kind: 'unavailable',
+      reason: 'a session follows from a tool call of its own; ask in that session',
+    }
+    expect([
+      await w.port.origin(w.askerOf('session-1'), one),
+      await w.port.origin(SYSTEM, one),
+      await w.port.origin(w.askerOf('session-2'), one),
+      await w.port.origin(SYSTEM, { kind: 'person' }),
+    ]).toEqual([
+      {
+        kind: 'read',
+        value: {
+          kind: 'agent',
+          actorRef: 'agent-of-session-1',
+          session: 'session-1',
+          call: 'call-of-session-1',
+        },
+      },
+      unnamed,
+      unnamed,
+      { kind: 'read', value: { kind: 'owner' } },
     ])
-    expect([await w.subscribed('session-1'), await w.boxOf(agent('session-1'))]).toEqual([[], []])
+    expect((await w.services().use.subscribe(SYSTEM, follow('session-1', id))).kind).toBe(
+      'basis-unavailable',
+    )
+    expect(await w.subscribed('session-1')).toEqual([])
   })
-})
 
-describe('the outbox handed to Notification', () => {
+  it('writes again after the call that asked has ended, in the name of that call; and removes as the recipient itself', async () => {
+    const w = world()
+    const id = await w.make('Spring', [['drafts', '/drafts']])
+    w.drbPorts.selected.set('session-1', id)
+    const one = { kind: 'session', consumer: 'session-1' } as const
+    const target = { kind: 'drb', drb: id } as const
+    const origin = await w.port.origin(w.askerOf('session-1'), one)
+    if (origin.kind !== 'read') throw new Error('no origin')
+    w.live.calls = false
+    const wanted = { recipient: one, target, level: 'strong', origin: origin.value } as const
+    expect([await w.port.has(TENANT, one, target), await w.port.write(TENANT, wanted)]).toEqual([
+      { kind: 'read', value: false },
+      { kind: 'done' },
+    ])
+    const creator = {
+      kind: 'agent',
+      actorRef: 'agent-of-session-1',
+      originatingSessionRef: 'session-1',
+      originatingCallRef: 'call-of-session-1',
+    }
+    const scope = { kind: 'subject', equals: id }
+    expect(await w.subscribed('session-1')).toEqual(
+      ORDINARY.map(type => [type, scope, 'strong', creator]),
+    )
+    expect(await w.port.standing(TENANT, id)).toEqual({
+      kind: 'read',
+      value: [{ consumer: 'session-1', origin: origin.value }],
+    })
+    expect(await w.port.write(TENANT, { ...wanted, origin: { call: 'x' } })).toEqual({
+      kind: 'refused',
+      reason: 'nobody is named as who follows',
+    })
+    expect([
+      await w.port.has(TENANT, one, target),
+      await w.port.remove(TENANT, one, target),
+      await w.port.remove(TENANT, one, target),
+      await w.port.has(TENANT, one, target),
+      await w.subscribed('session-1'),
+    ]).toEqual([
+      { kind: 'read', value: true },
+      { kind: 'done' },
+      { kind: 'done' },
+      { kind: 'read', value: false },
+      [],
+    ])
+  })
+
   it('sends an operation under the identity of its record to the sessions subscribed, and marks it handed only once taken', async () => {
     const w = world()
     const id = await w.make('Spring', [['drafts', '/drafts']])
     w.drbPorts.selected.set('session-1', id)
     w.drbPorts.selected.set('session-2', id)
-    await w.services().use.subscribe(w.askerOf('session-1'), 'session-1', id, null)
+    await w.services().use.subscribe(w.askerOf('session-1'), follow('session-1', id))
     const input = { drb: id, operation: 'drafts.write', input: { path: 'a' }, request: null }
     w.live.sending = false
     await w.services().operate.do(SYSTEM, w.by('session-2'), input)
@@ -186,7 +234,7 @@ describe('the outbox handed to Notification', () => {
     const id = await w.make('Spring', [['drafts', '/drafts']])
     w.drbPorts.selected.set('session-1', id)
     w.drbPorts.selected.set('session-2', id)
-    await w.services().use.subscribe(w.askerOf('session-1'), 'session-1', id, null)
+    await w.services().use.subscribe(w.askerOf('session-1'), follow('session-1', id))
     const said = { drb: id, member: 'drafts', words: 'the 12th, not the 11th', request: 'n1' }
     const noted = await w.services().use.note(SYSTEM, w.by('session-2'), said)
     await w.services().use.note(SYSTEM, w.by('session-2'), said)
@@ -223,7 +271,7 @@ describe('the outbox handed to Notification', () => {
     for (const session of ['session-1', 'session-2', 'session-3'])
       w.drbPorts.selected.set(session, id)
     for (const session of ['session-1', 'session-2'])
-      await w.services().use.subscribe(w.askerOf(session), session, id, null)
+      await w.services().use.subscribe(w.askerOf(session), follow(session, id))
     await released(w, id)
     w.live.sending = false
     await w.drain()
@@ -233,7 +281,12 @@ describe('the outbox handed to Notification', () => {
     await w.drain()
     await w.drain()
     const closing = [`closed:${id}`, 'drb.released', 'DRB 已释放：Spring']
-    const again = await w.port.subscribe(w.askerOf('session-3'), 'session-3', id, null)
+    const again = await w.port.write(TENANT, {
+      recipient: { kind: 'session', consumer: 'session-3' },
+      target: { kind: 'drb', drb: id },
+      level: 'weak',
+      origin: { kind: 'agent', actorRef: 'a3', session: 'session-3', call: 'call-of-session-3' },
+    })
     expect([
       await w.pending(),
       await w.boxOf(agent('session-1')),
@@ -253,6 +306,74 @@ describe('the outbox handed to Notification', () => {
     ])
   })
 
+  it('takes over a subscription that stood before intents were recorded, and writes the ordinary types it did not have', async () => {
+    const w = world()
+    const id = await w.make('Spring', [['drafts', '/drafts']])
+    w.drbPorts.selected.set('session-1', id)
+    const scope = { kind: 'subject', equals: id } as const
+    const earlier = await w.subscribeDirectly('session-1', ['drb.operation', 'drb.member'], scope)
+    expect(earlier).toEqual(['done', 'done'])
+    w.live.calls = false
+    expect(await w.services().outbox.settle(TENANT, 'subscriptions')).toEqual({ kind: 'done' })
+    const creator = {
+      kind: 'agent',
+      actorRef: 'agent-of-session-1',
+      originatingSessionRef: 'session-1',
+      originatingCallRef: 'call-of-session-1',
+    }
+    expect(await w.subscribed('session-1')).toEqual(
+      ORDINARY.map(type => [type, scope, 'weak', creator]),
+    )
+    const basis = await w
+      .services()
+      .close.impact({ tenant: TENANT, principal: 'ana' }, id, 'release')
+    expect(basis.kind === 'done' && basis.value.impact.subscribers).toEqual(['session-1'])
+  })
+
+  it('tells who follows a DRB that it woke: what was checked, what could not be, and that its sleep was not watched', async () => {
+    const w = world()
+    const id = await w.make('Spring', [['drafts', '/drafts']])
+    w.drbPorts.selected.set('session-1', id)
+    await w.services().use.subscribe(w.askerOf('session-1'), follow('session-1', id))
+    const ana = { tenant: TENANT, principal: 'ana' }
+    await w.services().close.sleep(ana, PERSON, id)
+    await w.drain()
+    expect(await w.boxOf(agent('session-1'))).toEqual([])
+    await w.services().close.wake(ana, PERSON, id)
+    await w.drain()
+    const [entry] = await w.inboxOf(agent('session-1'))
+    expect([await w.pending(), entry?.type, entry?.title]).toEqual([
+      [],
+      'drb.woke',
+      'Spring：醒了，有 1 样核不了',
+    ])
+    const item = (checks: readonly MemberCheck[]) =>
+      ({
+        id: 'woke:x:9',
+        kind: 'woke',
+        drb: id,
+        seq: 9,
+        by: PERSON,
+        checks,
+        at: '2026-12-01T09:00:00.000Z' as Instant,
+      }) as const
+    const unwatched = '它睡着期间的变化没有被感知：要知道现在的样子，重新查看。'
+    const drafts = { member: 'm1' as MemberId, role: 'drafts', verified: true }
+    const mail = { member: 'm2' as MemberId, role: 'mail', verified: true }
+    expect(wokeEvent(TENANT, item([drafts, mail]), 'Spring')).toMatchObject({
+      type: 'drb.woke',
+      subject: id,
+      title: 'Spring：醒了',
+      body: `${unwatched}\n醒来时核对到了：「drafts」、「mail」。`,
+    })
+    const cut = { ...mail, verified: false, note: 'the connection is down' }
+    const unsaid = { member: 'm3' as MemberId, role: 'brief', verified: false }
+    expect(wokeEvent(TENANT, item([drafts, cut, unsaid]), 'Spring')).toMatchObject({
+      title: 'Spring：醒了，有 2 样核不了',
+      body: `${unwatched}\n醒来时核对到了：「drafts」。\n核不了：「mail」（the connection is down）、「brief」（没有说明）。`,
+    })
+  })
+
   it('tells the sessions subscribed to an outer DRB that a member DRB was released', async () => {
     const w = world()
     const inner = await w.make('Inner', [['drafts', '/drafts']])
@@ -262,7 +383,7 @@ describe('the outbox handed to Notification', () => {
     })
     expect(added.kind).toBe('done')
     w.drbPorts.selected.set('session-1', outer)
-    await w.services().use.subscribe(w.askerOf('session-1'), 'session-1', outer, null)
+    await w.services().use.subscribe(w.askerOf('session-1'), follow('session-1', outer))
     await released(w, inner)
     await w.drain()
     expect([await w.pending(), await w.boxOf(agent('session-1'))]).toEqual([
@@ -290,9 +411,9 @@ describe('the outbox handed to Notification', () => {
       ['session-3', outer],
     ] as const) {
       w.drbPorts.selected.set(session, drb)
-      await w.services().use.subscribe(w.askerOf(session), session, drb, null)
+      await w.services().use.subscribe(w.askerOf(session), follow(session, drb))
     }
-    await w.services().use.subscribe(w.askerOf('session-3'), 'session-3', left, null)
+    await w.services().use.subscribe(w.askerOf('session-3'), follow('session-3', left))
     const input = { drb: left, operation: 'drafts.write', input: { path: 'a' }, request: null }
     await w.services().operate.do(SYSTEM, w.by('session-2'), input)
     await w.drain()

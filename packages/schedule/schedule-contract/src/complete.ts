@@ -73,9 +73,17 @@ export function completeAgentWork(work: unknown, defaults: ScheduleSessionDefaul
   if (isStop(targetRef)) return targetRef
   const returnTo = back === null ? written['returnTo'] : { ...back, targetRef }
   const rest = { materials: [], returnTo: null, resultPolicy: DEFAULT_AGENT_RESULT_POLICY }
+  const policy = record(written['resultPolicy'])
+  const resultPolicy = policy === null ? {} : { resultPolicy: { ...rest.resultPolicy, ...policy } }
   return {
     kind: 'completed',
-    work: { ...rest, ...written, ...('returnTo' in written ? { returnTo } : {}), session: placed },
+    work: {
+      ...rest,
+      ...written,
+      ...resultPolicy,
+      ...('returnTo' in written ? { returnTo } : {}),
+      session: placed,
+    },
   }
 }
 

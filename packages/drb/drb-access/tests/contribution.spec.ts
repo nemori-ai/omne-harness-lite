@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { SESSION_SIDE } from '@omne-harness/drb/testing'
 import { drbProtocol } from '@omne-harness/drb-protocol'
-import { OTHER, PERSON, TENANT, dir, role, world, type Name } from './fixtures/world.ts'
+import { CUT, OTHER, PERSON, TENANT, dir, role, world, type Name } from './fixtures/world.ts'
 
 const at = (minute: number) => `2026-11-30T10:${String(minute).padStart(2, '0')}:00.000Z`
 const person = { kind: 'person', principal: PERSON }
@@ -26,6 +26,8 @@ const SAMPLES: Readonly<Record<Name, (drb: string) => unknown>> = {
   leave: () => ({ tenant: TENANT, session: 'session-2', controlId: 'c1' }),
   subscribe: drb => ({ tenant: TENANT, drb, consumer: 'session-2', filter: null }),
   unsubscribe: drb => ({ tenant: TENANT, drb, consumer: 'session-2' }),
+  follow: drb => ({ tenant: TENANT, drb }),
+  unfollow: drb => ({ tenant: TENANT, drb }),
   handoff: drb => ({ tenant: TENANT, drb, to: 'session-2', request: 'h1', words: 'go on' }),
   note: drb => ({ tenant: TENANT, drb, member: null, words: 'the 12th', request: null }),
   do: drb => ({
@@ -114,7 +116,12 @@ describe('managing, through the real services', () => {
       text: 'spring',
       limit: 10,
     })
-    expect(listed).toEqual({ outcome: 'succeeded', body: { drbs: [made.body.drb] } })
+    expect(listed).toEqual({
+      outcome: 'succeeded',
+      body: { drbs: [made.body.drb], more: false },
+    })
+    const first = await w.call('list', { tenant: TENANT, state: 'open', text: '', limit: 1 })
+    expect([first.body.drbs.length, first.body.more]).toEqual([1, false])
     const shown = await w.call('show', { tenant: TENANT, drb: made.body.drb.id })
     expect([shown.outcome, shown.body.standing, shown.body.aggregate]).toEqual([
       'succeeded',
@@ -123,6 +130,49 @@ describe('managing, through the real services', () => {
     ])
     expect(shown.body.recent).toEqual([
       { seq: 1, at: at(1), by: person, what: { kind: 'created', revision: 1 } },
+    ])
+  })
+
+  it('carries what a member last was, how its changes are subscribed to and whether it is watched; a kind of revision 2 carries none', async () => {
+    const w = world()
+    const feed = (identity: string) => ({ ref: { kind: 'feed', identity }, role: role(identity) })
+    const body = {
+      tenant: TENANT,
+      title: 'Feeds',
+      purpose: '',
+      scope: '',
+      members: [feed('live'), feed('cut'), feed('plain')],
+      request: 'feeds',
+    }
+    const made = await w.call('create', body)
+    const told = made.body.members.map((each: any) => [each.availability, each.changes])
+    const legacy = (identity: string) => ({
+      state: 'observable',
+      source: 'feed.items',
+      filter: { feed: identity },
+    })
+    const subscriptions = (identity: string) => [
+      { type: 'item.added', scope: { kind: 'subject', equals: identity } },
+      { type: 'item.removed', filter: { tag: { in: ['a', 'b'] } } },
+    ]
+    expect(told).toEqual([
+      [
+        { state: 'ready' },
+        {
+          ...legacy('live'),
+          subscriptions: subscriptions('live'),
+          standing: { state: 'watching' },
+        },
+      ],
+      [
+        { state: 'basis-unavailable', reason: 'cut off', lastKnown: { state: 'ready', at: CUT } },
+        {
+          ...legacy('cut'),
+          subscriptions: subscriptions('cut'),
+          standing: { state: 'interrupted', since: CUT, reason: 'cut off' },
+        },
+      ],
+      [{ state: 'ready' }, legacy('plain')],
     ])
   })
 
@@ -155,6 +205,12 @@ describe('managing, through the real services', () => {
     ])
     const stale = await w.call('adjust', { tenant: TENANT, drb, expected: 1, change: {} })
     expect([stale.outcome, stale.body.code]).toEqual(['invalid', 'stale-revision'])
+    const one = await w.call('history', { tenant: TENANT, drb, after: 0, limit: 1 })
+    expect([one.body.entries.map((each: any) => each.seq), one.body.more]).toEqual([[1], true])
+    const rest = await w.call('history', { tenant: TENANT, drb, after: 1, limit: 1 })
+    expect([rest.body.entries.map((each: any) => each.seq), rest.body.more]).toEqual([[2], false])
+    const shown = await w.call('show', { tenant: TENANT, drb })
+    expect(shown.body.recorded).toBe(2)
   })
 
   it('derives a new one from it and reads the record after a sequence number', async () => {
@@ -178,7 +234,7 @@ describe('managing, through the real services', () => {
     ]).toEqual(['succeeded', { drb, revision: 1 }, [dir('/drafts')]])
     expect(await w.call('history', { tenant: TENANT, drb, after: 1, limit: 10 })).toEqual({
       outcome: 'succeeded',
-      body: { entries: [] },
+      body: { entries: [], more: false },
     })
   })
 })
@@ -197,6 +253,55 @@ describe('a DRB the idle check put to sleep, read by a person', () => {
       shown.body.standing,
       record.body.entries.map((each: any) => [each.by, each.what.kind]),
     ]).toEqual(['succeeded', 'sleeping', [[system, 'slept']]])
+  })
+
+  it('carries what a waking found of each member apart from the entries, in show and in the history read by kind', async () => {
+    const w = world()
+    const drb = await w.make()
+    const asker = { tenant: TENANT as never, principal: PERSON }
+    expect((await w.services.close.sleep(asker, person as never, drb as never)).kind).toEqual(
+      'done',
+    )
+    expect((await w.services.close.wake(asker, person as never, drb as never)).kind).toEqual('done')
+    const members = [
+      {
+        member: 'm1',
+        role: 'drafts',
+        verified: false,
+        note: 'its kind does not say whether it checked',
+      },
+    ]
+    const shown = await w.call('show', { tenant: TENANT, drb })
+    const woke = await w.call('history', {
+      tenant: TENANT,
+      drb,
+      after: 0,
+      limit: 10,
+      kinds: ['woke'],
+    })
+    const slept = await w.call('history', {
+      tenant: TENANT,
+      drb,
+      after: 0,
+      limit: 10,
+      kinds: ['slept'],
+    })
+    const wakes = [{ seq: 4, at: at(6), by: person, members }]
+    expect([
+      shown.body.recent.map((each: any) => each.what.kind),
+      shown.body.wakes,
+      woke.body,
+      slept.body.wakes,
+    ]).toEqual([
+      ['created', 'slept', 'woke'],
+      wakes,
+      {
+        entries: [{ seq: 3, at: at(4), by: person, what: { kind: 'woke', revision: 1 } }],
+        wakes,
+        more: false,
+      },
+      undefined,
+    ])
   })
 })
 
@@ -248,16 +353,56 @@ describe('using, through the real services', () => {
     })
   })
 
+  it('the person who asks follows the DRB and ends it; the view lists who follows what', async () => {
+    const w = world()
+    const drb = await w.make()
+    const body = { tenant: TENANT, drb }
+    const follows = async () => (await w.call('show', body)).body.follows
+    expect(await follows()).toEqual([])
+    expect(await w.call('follow', body)).toEqual({
+      outcome: 'succeeded',
+      body: { following: 1, waiting: [] },
+    })
+    expect(await follows()).toEqual([
+      { recipient: { kind: 'person' }, member: null, level: 'weak' },
+    ])
+    const one = await w.call('follow', { ...body, member: 'drafts' })
+    expect([one.outcome, one.body.code]).toEqual(['invalid', 'query-only'])
+    expect(await w.call('unfollow', body)).toEqual({
+      outcome: 'succeeded',
+      body: { following: 0, waiting: [] },
+    })
+    expect(await follows()).toEqual([])
+  })
+
   it('subscribes and unsubscribes a consumer, and hands over to a named session', async () => {
     const w = world()
     const drb = await w.make()
-    const sample = { tenant: TENANT, drb, consumer: 'session-2', filter: { member: 'm1' } }
+    const sample = { tenant: TENANT, drb, consumer: 'session-2', filter: null }
     w.ports.selected.set('session-2', drb as never)
-    expect((await w.call('subscribe', sample)).outcome).toBe('succeeded')
+    expect(await w.call('subscribe', { ...sample, filter: { member: 'm1' } })).toEqual({
+      outcome: 'invalid',
+      body: {
+        code: 'invalid-request',
+        reason: 'a DRB is followed as a whole or by one member: it takes no filter',
+        next: 'name the member to follow one member',
+      },
+    })
+    expect(await w.call('subscribe', sample)).toEqual({
+      outcome: 'succeeded',
+      body: { following: 1, waiting: [] },
+    })
     expect([...(w.ports.subscribed.get(drb as never) ?? [])]).toEqual(['session-2'])
-    expect(
-      (await w.call('unsubscribe', { tenant: TENANT, drb, consumer: 'session-2' })).outcome,
-    ).toBe('succeeded')
+    const one = await w.call('subscribe', { ...sample, member: 'drafts' })
+    expect([one.outcome, one.body.code, one.body.reason]).toEqual([
+      'invalid',
+      'query-only',
+      'its changes can only be read: search reads it again',
+    ])
+    expect(await w.call('unsubscribe', { tenant: TENANT, drb, consumer: 'session-2' })).toEqual({
+      outcome: 'succeeded',
+      body: { following: 0, waiting: [] },
+    })
     expect([...(w.ports.subscribed.get(drb as never) ?? [])]).toEqual([])
     const handed = await w.call('handoff', {
       tenant: TENANT,

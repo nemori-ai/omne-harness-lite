@@ -571,13 +571,20 @@ function verdict(value: unknown): Read<LoopVerdict> {
 }
 
 function admissionAnswer(value: unknown): Read<LoopAdmissionAnswer> {
-  const read = fields(value, ['evidence', 'notice'], 'the admission answer')
+  const read = fields(value, ['evidence', 'notice', 'releaseTarget'], 'the admission answer')
   if (!('ok' in read)) return read
   const evidence = judgeEvidence(read.ok['evidence'])
   if (!('ok' in evidence)) return fail('the admission evidence is not evidence')
   const notice = read.ok['notice']
   if (notice !== null && typeof notice !== 'string') return fail('the notice is not text')
-  return succeed({ evidence: evidence.ok, notice })
+  const releaseTarget = read.ok['releaseTarget']
+  if (releaseTarget !== undefined && (typeof releaseTarget !== 'string' || !releaseTarget))
+    return fail('the released target is not a fingerprint')
+  return succeed({
+    evidence: evidence.ok,
+    notice,
+    ...(releaseTarget === undefined ? {} : { releaseTarget }),
+  })
 }
 
 function slot(value: unknown): Read<LoopSlot> {

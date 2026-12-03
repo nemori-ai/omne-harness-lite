@@ -81,9 +81,9 @@ const resourcesContract: Contract = Object.freeze({
   onError:
     'a kind that throws, runs out of time or gives no answer leaves only its member with a basis that is unavailable; a name with two kinds is absent, and so is a kind that does not hold',
   version: 1,
-  revision: 2,
+  revision: 3,
   keys: 'public',
-  conformance: null,
+  conformance: 'resourceKindCases in @omne-harness/drb-contract/testing',
   summary:
     'The kinds of resource a DRB can hold: each item answers for the members of its kind what they are, whether they can be used, what can be done with them, whether their changes can be subscribed to, what a session that selects the DRB gets, and what ends with it. Read in the scope of the tenant who asks; the kind of the deployment is locked.',
   example: RESOURCE_KIND_EXAMPLE,

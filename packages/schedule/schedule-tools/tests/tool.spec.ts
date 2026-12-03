@@ -73,6 +73,23 @@ describe('one call is one write the domain answers', () => {
     return (input.definition ?? input.successor).purpose.work
   }
 
+  it('takes a result policy written in part: an archive alone is saved with the rest of the default policy; a field that is none is refused before any write', async () => {
+    const archive = { kind: 'provider', providerRef: 'drb', targetRef: 'drb_1:m2.keep:daily.md' }
+    const archiving = (resultPolicy: unknown) => {
+      const definition = agentWork({ mode: 'existing', sessionRef: 'current' })
+      const work = { ...definition.purpose.work, resultPolicy }
+      return { ...definition, purpose: { ...definition.purpose, work } }
+    }
+    const made = await once(parse('create', { definition: archiving({ archive }) }), [
+      committed(view('active')),
+    ])
+    expect(savedWork(made.service).resultPolicy).toEqual({
+      ...DEFAULT_AGENT_RESULT_POLICY,
+      archive,
+    })
+    expect(() => parse('create', { definition: archiving({ archive, loud: true }) })).toThrow()
+  })
+
   it('saves the session of the call where the definition says current, and what a new session leaves out as that session has it', async () => {
     const here = await once(
       parse('create', { definition: agentWork({ mode: 'existing', sessionRef: 'current' }) }),

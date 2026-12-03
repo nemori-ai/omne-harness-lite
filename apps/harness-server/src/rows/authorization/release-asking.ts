@@ -18,6 +18,7 @@ import type { JsonValue } from '@omne-harness/json-text'
 import type { ReleaseDetailAnswer } from '@omne-harness/tool-contract'
 import type { ToolCallLabeling } from '../../entry/tool-action-resolution.ts'
 import type { AskedGate, ToolPermissionAction } from './current-tool-permission.ts'
+import type { SearchDestination } from '../web-search/target.ts'
 import type { LastingEffect } from './tenant-picks.ts'
 
 type Request = Parameters<ActionAdmission<unknown>['admit']>[0]
@@ -109,6 +110,7 @@ export async function askedDecision(
     session: string
     definition: ToolPermissionAction['definition']
     effectiveArguments: string
+    destination?: SearchDestination
     gateTitle: string
     evidence: DecisionEvidence
     gate?: AskedGate | undefined
@@ -128,7 +130,17 @@ export async function askedDecision(
   if (label === undefined)
     return { kind: 'unavailable', diagnostic: 'the label of the call could not be read now' }
   const { detail, ...named } = label
-  const shown = cardDetailOf(detail)
+  const shown =
+    asking.destination === undefined
+      ? cardDetailOf(detail)
+      : cardDetailOf({
+          kind: 'detail',
+          rows: asking.destination.rows,
+          typed: {
+            kind: 'web-search-target',
+            value: JSON.stringify(asking.destination.fingerprint),
+          },
+        })
   const card = releaseCard(
     {
       ...named,

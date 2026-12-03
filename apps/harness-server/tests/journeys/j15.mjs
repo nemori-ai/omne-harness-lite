@@ -133,7 +133,7 @@ await journey('j15', 'DRB 的故事：建、做、人改、对外往来、调整
       operation: `${drafts}.read`,
       input: { path: '海报.md' },
     })
-    const version = JSON.stringify(opened ?? '').match(/"version\\?":\\?"([^"\\]+)/u)?.[1]
+    const version = JSON.stringify(opened ?? '').match(/version(?:\\?":\\?"|=\\+")([^"\\]+)/u)?.[1]
     d.step(`人打开草稿：版本 ${String(version)}`)
     const did = await drbs('do', {
       drb,

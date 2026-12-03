@@ -27,12 +27,15 @@
 - `Contribution` · `resource.d.ts`
 - `CreateInput` · `services.d.ts`
 - `Created` · `services.d.ts`
+- `DEFINITION_LIMITS` · `values.d.ts`
 - `DRB_KIND` · `values.d.ts`
 - `DRB_KIND_VIEW` · `resource.d.ts`
 - `DRB_RESOURCES_POINT` · `resource.d.ts`
 - `Definition` · `values.d.ts`
 - `DeriveInput` · `services.d.ts`
 - `Derived` · `derive.d.ts`
+- `Deriving` · `subscriptions.d.ts`
+- `Described` · `limits.d.ts`
 - `DirectoryRoot` · `resource.d.ts`
 - `DoInput` · `services.d.ts`
 - `Done` · `services.d.ts`
@@ -47,6 +50,10 @@
 - `DrbServices` · `services.d.ts`
 - `DrbUse` · `services.d.ts`
 - `DrbView` · `services.d.ts`
+- `Feed` · `subscriptions.d.ts`
+- `Follow` · `subscriptions.d.ts`
+- `FollowInput` · `services.d.ts`
+- `Followed` · `subscriptions.d.ts`
 - `HandoffFate` · `values.d.ts`
 - `HandoffStanding` · `values.d.ts`
 - `Handoffs` · `ports.d.ts`
@@ -56,16 +63,21 @@
 - `Impact` · `release.d.ts`
 - `ImpactView` · `services.d.ts`
 - `Instant` · `values.d.ts`
+- `Intent` · `subscriptions.d.ts`
 - `Json` · `values.d.ts`
 - `KindLookup` · `ports.d.ts`
 - `KindView` · `resource.d.ts`
+- `LastKnown` · `resource-answers.d.ts`
 - `LayerSource` · `resource.d.ts`
 - `Leaf` · `derive.d.ts`
+- `Level` · `subscriptions.d.ts`
 - `Life` · `values.d.ts`
+- `LimitRefusal` · `limits.d.ts`
 - `ListQuery` · `services.d.ts`
-- `MEMBER_LIMIT` · `adjust.d.ts`
+- `MEMBER_LIMIT` · `values.d.ts`
 - `Member` · `values.d.ts`
 - `MemberAvailability` · `aggregate.d.ts`
+- `MemberCheck` · `values.d.ts`
 - `MemberId` · `values.d.ts`
 - `MemberPath` · `values.d.ts`
 - `MemberView` · `services.d.ts`
@@ -74,6 +86,7 @@
 - `NoteInput` · `services.d.ts`
 - `Noted` · `services.d.ts`
 - `Operation` · `lifecycle.d.ts`
+- `OperationSource` · `resource.d.ts`
 - `OperationSpec` · `resource.d.ts`
 - `OperationView` · `services.d.ts`
 - `OutboxItem` · `services.d.ts`
@@ -82,6 +95,7 @@
 - `PortAnswer` · `ports.d.ts`
 - `PortRead` · `ports.d.ts`
 - `ProgramCalls` · `ports.d.ts`
+- `Recipient` · `subscriptions.d.ts`
 - `RecordEntry` · `values.d.ts`
 - `RecordKind` · `values.d.ts`
 - `RecordRead` · `values.d.ts`
@@ -102,11 +116,16 @@
 - `Settled` · `resource.d.ts`
 - `SleepPolicy` · `values.d.ts`
 - `Standing` · `lifecycle.d.ts`
+- `SubscriptionEntry` · `resource-answers.d.ts`
 - `Subscriptions` · `ports.d.ts`
 - `Supported` · `resource.d.ts`
+- `Target` · `subscriptions.d.ts`
 - `Tenant` · `adjust.d.ts`
 - `TenantId` · `values.d.ts`
 - `Unsettled` · `services.d.ts`
+- `Wanted` · `subscriptions.d.ts`
+- `Watching` · `resource-answers.d.ts`
+- `Written` · `subscriptions.d.ts`
 - `actorSchema` · `values.d.ts`
 - `admit` · `lifecycle.d.ts`
 - `aggregate` · `aggregate.d.ts`
@@ -117,35 +136,56 @@
 - `decideClose` · `release.d.ts`
 - `decideIdle` · `idle.d.ts`
 - `decideRequest` · `record.d.ts`
+- `definitionProblem` · `limits.d.ts`
 - `definitionSchema` · `values.d.ts`
 - `deriveSelection` · `derive.d.ts`
+- `deriveSubscriptions` · `subscriptions.d.ts`
 - `drbIdSchema` · `values.d.ts`
 - `drbSchema` · `values.d.ts`
+- `feedKey` · `subscriptions.d.ts`
 - `holdersOf` · `adjust.d.ts`
 - `innerAvailability` · `aggregate.d.ts`
 - `instantSchema` · `values.d.ts`
+- `intentKey` · `subscriptions.d.ts`
 - `kindNameSchema` · `values.d.ts`
+- `lastKnownOf` · `resource-answers.d.ts`
 - `leavesOf` · `derive.d.ts`
 - `lifeSchema` · `values.d.ts`
 - `memberAt` · `derive.d.ts`
 - `memberIdSchema` · `values.d.ts`
 - `memberSchema` · `values.d.ts`
 - `outersOf` · `adjust.d.ts`
+- `pageOf` · `limits.d.ts`
 - `pathBetween` · `adjust.d.ts`
-- `pruneSubscriptions` · `derive.d.ts`
+- `pathKey` · `subscriptions.d.ts`
 - `reach` · `derive.d.ts`
 - `reachedFrom` · `derive.d.ts`
+- `recipientKey` · `subscriptions.d.ts`
 - `refusal` · `values.d.ts`
 - `resourceRefSchema` · `values.d.ts`
 - `roleSchema` · `values.d.ts`
+- `settledOnWake` · `resource-answers.d.ts`
 - `sleepPolicySchema` · `values.d.ts`
 - `standingOf` · `lifecycle.d.ts`
+- `subscriptionEntrySchema` · `resource-answers.d.ts`
+- `subscriptionsOf` · `resource-answers.d.ts`
+- `targetKey` · `subscriptions.d.ts`
 - `tenantIdSchema` · `values.d.ts`
 - `touchedAt` · `idle.d.ts`
+- `wantedKey` · `subscriptions.d.ts`
+- `watchedBySubject` · `resource-answers.d.ts`
+- `watchingOf` · `resource-answers.d.ts`
+
+## 入口 `./testing` · `testing/index.d.ts`
+
+- `KindCase` · `testing/resource-kind-conformance.d.ts`
+- `KindSubject` · `testing/resource-kind-conformance.d.ts`
+- `resourceKindCases` · `testing/resource-kind-conformance.d.ts`
 
 ## 声明文件 `adjust.d.ts`
 
 ```ts
+import { type LimitRefusal } from './limits.ts';
 import { type Drb, type DrbId, type MemberId, type Refusal, type ResourceRef, type Role, type SleepPolicy } from './values.ts';
 export type Tenant = ReadonlyMap<DrbId, Drb>;
 export type Change = Readonly<{
@@ -168,7 +208,7 @@ export type Change = Readonly<{
         role: Role;
     }>[];
 }>;
-export type AdjustRefusal = Refusal<'not-found' | 'released' | 'stale-revision' | 'unknown-member' | 'cycle' | 'too-many-members'>;
+export type AdjustRefusal = Refusal<'not-found' | 'released' | 'stale-revision' | 'unknown-member' | 'cycle'> | LimitRefusal;
 export type AdjustResult = Readonly<{
     kind: 'adjusted';
     drb: Drb;
@@ -180,7 +220,6 @@ export type AdjustResult = Readonly<{
     current?: number;
     through?: readonly DrbId[];
 }>;
-export declare const MEMBER_LIMIT = 64;
 export declare function pathBetween(tenant: Tenant, from: DrbId, to: DrbId): readonly DrbId[] | null;
 export declare function decideAdjust(tenant: Tenant, id: DrbId, expected: number, change: Change, now: Drb['updatedAt']): AdjustResult;
 export declare function holdersOf(tenant: Tenant, inner: DrbId): readonly DrbId[];
@@ -242,7 +281,6 @@ export type Derived = Readonly<{
     }>)[];
 }>;
 export declare function deriveSelection(leaves: readonly Leaf[], contributionOf: (leaf: Leaf) => Contribution): Derived;
-export declare function pruneSubscriptions(tenant: Tenant, selection: ResourceRef | null, subscribed: ReadonlySet<DrbId>): ReadonlySet<DrbId>;
 export declare function memberAt(tenant: Tenant, from: DrbId, path: MemberPath): Readonly<{
     member: Member;
     within: DrbId;
@@ -274,11 +312,14 @@ export * from './bind.ts';
 export * from './derive.ts';
 export * from './idle.ts';
 export * from './lifecycle.ts';
+export * from './limits.ts';
 export type * from './ports.ts';
 export * from './record.ts';
 export * from './release.ts';
+export * from './resource-answers.ts';
 export * from './resource.ts';
 export type * from './services.ts';
+export * from './subscriptions.ts';
 export * from './values.ts';
 ```
 
@@ -300,10 +341,33 @@ export declare function standingOf(drb: Drb | undefined): Standing;
 export declare function admit(operation: Operation, standing: Standing): Admission;
 ```
 
+## 声明文件 `limits.d.ts`
+
+```ts
+import { type Refusal, type ResourceRef, type Role, type SleepPolicy } from './values.ts';
+export type Described = Readonly<{
+    title: string;
+    purpose: string;
+    scope: string;
+    members: readonly Readonly<{
+        ref: ResourceRef;
+        role: Role;
+    }>[];
+    sleep: SleepPolicy;
+}>;
+export type LimitRefusal = Refusal<'too-many-members' | 'too-long' | 'empty' | 'out-of-range'>;
+export declare function definitionProblem(described: Described): LimitRefusal | null;
+export declare function pageOf<T>(read: readonly T[], limit: number): Readonly<{
+    items: readonly T[];
+    more: boolean;
+}>;
+```
+
 ## 声明文件 `ports.d.ts`
 
 ```ts
 import type { Asker, ResourceKind } from './resource.ts';
+import type { Recipient, Target, Wanted } from './subscriptions.ts';
 import type { DrbId, HandoffStanding, Instant, Json, TenantId } from './values.ts';
 export type PortRead<T> = Readonly<{
     kind: 'read';
@@ -334,9 +398,14 @@ export type PortAnswer = Readonly<{
 }>;
 export interface Subscriptions {
     of(tenant: TenantId, drb: DrbId): Promise<PortRead<readonly string[]>>;
-    subscribe(asker: Asker, consumer: string, drb: DrbId, filter: Json | null): Promise<PortAnswer>;
-    unsubscribe(asker: Asker, consumer: string, drb: DrbId): Promise<PortAnswer>;
-    prune(tenant: TenantId, consumer: string, drbs: readonly DrbId[]): Promise<PortAnswer>;
+    standing(tenant: TenantId, drb: DrbId): Promise<PortRead<readonly Readonly<{
+        consumer: string;
+        origin: Json;
+    }>[]>>;
+    origin(asker: Asker, recipient: Recipient): Promise<PortRead<Json>>;
+    has(tenant: TenantId, recipient: Recipient, target: Target): Promise<PortRead<boolean>>;
+    write(tenant: TenantId, wanted: Wanted): Promise<PortAnswer>;
+    remove(tenant: TenantId, recipient: Recipient, target: Target): Promise<PortAnswer>;
 }
 export interface Handoffs {
     able(asker: Asker, to: string): Promise<PortAnswer>;
@@ -350,9 +419,11 @@ export type CallOutcome = Readonly<{
     kind: 'called';
     call: string;
     result: Json;
+    value?: Json;
 }> | Readonly<{
     kind: 'refused';
     reason: string;
+    next?: string;
 }> | Readonly<{
     kind: 'unavailable';
     reason: string;
@@ -443,9 +514,59 @@ export type CloseResult = Readonly<{
 export declare function decideClose(action: 'release' | 'delete', drb: Drb | undefined, confirmed: string, current: string): CloseResult;
 ```
 
+## 声明文件 `resource-answers.d.ts`
+
+```ts
+import { z } from 'zod';
+import type { Availability, ChangesAnswer, Settled } from './resource.ts';
+import { type Instant } from './values.ts';
+export type LastKnown = Readonly<{
+    state: 'ready' | 'missing' | 'unavailable';
+    at: Instant;
+}>;
+export declare const subscriptionEntrySchema: z.ZodObject<{
+    type: z.ZodString;
+    scope: z.ZodOptional<z.ZodDiscriminatedUnion<[
+        z.ZodObject<{
+            kind: z.ZodLiteral<"all">;
+        }, z.core.$strict>,
+        z.ZodObject<{
+            kind: z.ZodLiteral<"subject">;
+            equals: z.ZodString;
+        }, z.core.$strict>,
+        z.ZodObject<{
+            kind: z.ZodLiteral<"subject-prefix">;
+            prefix: z.ZodString;
+        }, z.core.$strict>
+    ], "kind">>;
+    filter: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnion<readonly [
+        z.ZodObject<{
+            equals: z.ZodString;
+        }, z.core.$strict>,
+        z.ZodObject<{
+            in: z.ZodArray<z.ZodString>;
+        }, z.core.$strict>
+    ]>>>;
+}, z.core.$strict>;
+export type SubscriptionEntry = Readonly<z.infer<typeof subscriptionEntrySchema>>;
+export type Watching = Readonly<{
+    state: 'watching';
+}> | Readonly<{
+    state: 'interrupted';
+    since: Instant;
+    reason: string;
+}>;
+export declare function subscriptionsOf(answer: ChangesAnswer): readonly SubscriptionEntry[] | null;
+export declare function watchingOf(answer: ChangesAnswer): Watching | null;
+export declare function lastKnownOf(answer: Availability): LastKnown | null;
+export declare function watchedBySubject(source: string, types: readonly string[] | undefined, subject: string): ChangesAnswer;
+export declare function settledOnWake(now: Availability): Settled;
+```
+
 ## 声明文件 `resource.d.ts`
 
 ```ts
+import type { LastKnown, SubscriptionEntry, Watching } from './resource-answers.ts';
 import type { DrbId, Json, ResourceRef, Role, TenantId } from './values.ts';
 export type Asker = Readonly<{
     tenant: TenantId;
@@ -473,6 +594,7 @@ export type Availability = Readonly<{
 }> | Readonly<{
     state: 'basis-unavailable';
     reason: string;
+    lastKnown?: LastKnown;
 }>;
 export type Supported<T> = Readonly<{
     state: 'supported';
@@ -484,9 +606,15 @@ export type Supported<T> = Readonly<{
 export type Bound = Readonly<{
     ok: true;
     arguments: Json;
+    request?: string;
 }> | Readonly<{
     ok: false;
     reason: string;
+}>;
+export type OperationSource = Readonly<{
+    member: string;
+    operation: string;
+    input: Json;
 }>;
 export type OperationSpec = Readonly<{
     name: string;
@@ -496,7 +624,8 @@ export type OperationSpec = Readonly<{
         tool: string;
         command: string;
     }>;
-    bind(input: Json, scope: Json | undefined): Bound;
+    bind(input: Json, scope: Json | undefined, given?: Json): Bound;
+    source?(input: Json): OperationSource | null;
     conditions?: readonly string[];
     effect: 'internal' | 'external';
 }>;
@@ -504,6 +633,8 @@ export type ChangesAnswer = Readonly<{
     state: 'observable';
     source: string;
     filter: Json;
+    subscriptions?: readonly SubscriptionEntry[];
+    standing?: Watching;
 }> | Readonly<{
     state: 'query-only';
     how: string;
@@ -527,6 +658,8 @@ export declare const NO_CONTRIBUTION: Contribution;
 export type SettleEvent = 'sleep' | 'wake' | 'release' | 'delete';
 export type Settled = Readonly<{
     state: 'done';
+    verified?: boolean;
+    note?: string;
 }> | Readonly<{
     state: 'basis-unavailable';
     reason: string;
@@ -559,8 +692,9 @@ import type { Derived } from './derive.ts';
 import type { Standing } from './lifecycle.ts';
 import type { Calling, Consumer, PortAnswer, PortRead } from './ports.ts';
 import type { Impact } from './release.ts';
+import type { Follow, Followed, Level, Recipient } from './subscriptions.ts';
 import type { Asker, Availability, ChangesAnswer, KindView, Resolved, SettleEvent } from './resource.ts';
-import type { Actor, Drb, DrbId, Instant, Json, Member, MemberId, MemberPath, RecordKind, RecordRead, Refusal, ResourceRef, Role, SleepPolicy, TenantId } from './values.ts';
+import type { Actor, Drb, DrbId, Instant, Json, Member, MemberCheck, MemberId, MemberPath, RecordKind, RecordRead, Refusal, ResourceRef, Role, SleepPolicy, TenantId } from './values.ts';
 export type Outcome<T> = Readonly<{
     kind: 'done';
     value: T;
@@ -598,6 +732,24 @@ export type OutboxItem = Readonly<{
     call: string | null;
     at: Instant;
     outers?: readonly DrbId[];
+}> | Readonly<{
+    id: string;
+    kind: 'woke';
+    drb: DrbId;
+    seq: number;
+    by: Actor;
+    checks: readonly MemberCheck[];
+    at: Instant;
+    outers?: readonly DrbId[];
+}> | Readonly<{
+    id: string;
+    kind: 'subscriptions';
+    at: Instant;
+}> | Readonly<{
+    id: string;
+    kind: 'unsubscribe-members';
+    drb: DrbId;
+    at: Instant;
 }> | Readonly<{
     id: string;
     kind: 'note';
@@ -641,6 +793,8 @@ export type DrbView = Readonly<{
     aggregate: Aggregate | null;
     users: PortRead<readonly Consumer[]>;
     subscribers: PortRead<readonly string[]>;
+    follows: readonly Follow[];
+    recorded: number;
     recent: readonly RecordRead[];
     handoffs: readonly RecordRead[];
     pending: readonly PendingSettle[];
@@ -721,12 +875,18 @@ export interface DrbManage {
     }>>>;
     history(asker: Asker, id: DrbId, after: number, limit: number, kinds?: readonly RecordKind[]): Promise<Outcome<readonly RecordRead[]>>;
 }
+export type FollowInput = Readonly<{
+    recipient: Recipient;
+    drb: DrbId;
+    member: string | null;
+    level?: Level;
+}>;
 export interface DrbUse {
     use(asker: Asker, by: Actor, consumer: string, drb: DrbId, request: string): Promise<Outcome<null>>;
     leave(asker: Asker, by: Actor, consumer: string, request: string): Promise<Outcome<DrbId | null>>;
     moved(asker: Asker, by: Actor, consumer: string, to: DrbId | null): Promise<Outcome<null>>;
-    subscribe(asker: Asker, consumer: string, drb: DrbId, filter: Json | null): Promise<Outcome<null>>;
-    unsubscribe(asker: Asker, consumer: string, drb: DrbId): Promise<Outcome<null>>;
+    subscribe(asker: Asker, input: FollowInput): Promise<Outcome<Followed>>;
+    unsubscribe(asker: Asker, input: FollowInput): Promise<Outcome<Followed>>;
     standing(asker: Asker, drb: DrbId): Promise<Outcome<Standing>>;
     handoff(asker: Asker, by: Actor, input: Readonly<{
         drb: DrbId;
@@ -792,6 +952,7 @@ export interface DrbSelections {
 export interface DrbOutbox {
     pending(tenant: TenantId): Promise<PortRead<readonly OutboxItem[]>>;
     handed(tenant: TenantId, id: string): Promise<PortAnswer>;
+    settle(tenant: TenantId, kind: OutboxItem['kind']): Promise<PortAnswer>;
 }
 export type DrbServices = Readonly<{
     manage: DrbManage;
@@ -801,6 +962,102 @@ export type DrbServices = Readonly<{
     selection: DrbSelections;
     outbox: DrbOutbox;
 }>;
+```
+
+## 声明文件 `subscriptions.d.ts`
+
+```ts
+import type { Tenant } from './adjust.ts';
+import type { SubscriptionEntry } from './resource-answers.ts';
+import type { DrbId, Instant, Json, MemberId, MemberPath } from './values.ts';
+export type Recipient = Readonly<{
+    kind: 'session';
+    consumer: string;
+}> | Readonly<{
+    kind: 'person';
+}>;
+export type Level = 'weak' | 'strong';
+export type Intent = Readonly<{
+    drb: DrbId;
+    recipient: Recipient;
+    member: MemberPath | null;
+    level: Level;
+    origin: Json;
+    at: Instant;
+}>;
+export type Feed = Readonly<{
+    within: DrbId;
+    member: MemberId;
+    feed: Readonly<{
+        source: string;
+        entries: readonly SubscriptionEntry[];
+    }> | null;
+}>;
+export type Follow = Pick<Intent, 'recipient' | 'member' | 'level'>;
+export type Target = Readonly<{
+    kind: 'drb';
+    drb: DrbId;
+}> | Readonly<{
+    kind: 'member';
+    source: string;
+    entry: SubscriptionEntry;
+}>;
+export type Wanted = Readonly<{
+    recipient: Recipient;
+    target: Target;
+    level: Level;
+    origin: Json;
+}>;
+export type Written = Wanted & Readonly<{
+    state: 'writing' | 'written' | 'theirs' | 'refused';
+    reason?: string;
+}>;
+export type Followed = Readonly<{
+    following: number;
+    waiting: readonly string[];
+}>;
+export declare const pathKey: (member: MemberPath | null) => string;
+export declare const intentKey: (intent: Pick<Intent, 'drb' | 'recipient' | 'member'>) => string;
+export declare const recipientKey: (recipient: Recipient) => string;
+export declare const targetKey: (target: Target) => string;
+export declare const wantedKey: (wanted: Pick<Wanted, 'recipient' | 'target'>) => string;
+export declare const feedKey: (within: DrbId, member: MemberId) => string;
+export type Deriving = Readonly<{
+    intents: readonly Intent[];
+    tenant: Tenant;
+    reaches(recipient: Recipient, drb: DrbId): boolean;
+    feedOf(within: DrbId, member: MemberId): Feed['feed'] | undefined;
+}>;
+export declare function deriveSubscriptions(input: Deriving): readonly Wanted[];
+```
+
+## 声明文件 `testing/index.d.ts`
+
+```ts
+export { resourceKindCases, type KindCase, type KindSubject } from './resource-kind-conformance.ts';
+```
+
+## 声明文件 `testing/resource-kind-conformance.d.ts`
+
+```ts
+import { type Asker, type ResourceKind, type ResourceRef, type Role } from '../index.ts';
+export type KindSubject = Readonly<{
+    kind: ResourceKind;
+    blind: ResourceKind;
+    asker: Asker;
+    role: Role;
+    found: ResourceRef;
+    absent: ResourceRef;
+    stranger?: Asker;
+    observable?: ResourceRef;
+    queryOnly?: ResourceRef;
+    partial: Readonly<Record<string, readonly string[]>>;
+}>;
+export type KindCase = Readonly<{
+    name: string;
+    run(make: () => Promise<KindSubject>): Promise<void>;
+}>;
+export declare const resourceKindCases: readonly KindCase[];
 ```
 
 ## 声明文件 `values.d.ts`
@@ -823,6 +1080,17 @@ export declare const DRB_KIND = "drb";
 export type Json = string | number | boolean | null | readonly Json[] | {
     readonly [key: string]: Json;
 };
+export declare const MEMBER_LIMIT = 64;
+export declare const DEFINITION_LIMITS: Readonly<{
+    title: 120;
+    purpose: 600;
+    scope: 600;
+    roleName: 80;
+    rolePurpose: 400;
+    identity: 500;
+    neverReason: 200;
+    idleMinutes: 525600;
+}>;
 export declare const resourceRefSchema: z.ZodReadonly<z.ZodObject<{
     kind: z.ZodString;
     identity: z.ZodString;
@@ -1091,8 +1359,17 @@ export type RecordWhat = Readonly<{
     kind: 'used' | 'left';
     consumer: string;
 }> | Readonly<{
+    kind: 'checked';
+    members: readonly MemberCheck[];
+}> | Readonly<{
     kind: 'unsettled-at-release';
     call: string;
+}>;
+export type MemberCheck = Readonly<{
+    member: MemberId;
+    role: string;
+    verified: boolean;
+    note?: string;
 }>;
 export type RecordEntry = Readonly<{
     drb: DrbId;

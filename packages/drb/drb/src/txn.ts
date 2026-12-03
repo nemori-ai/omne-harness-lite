@@ -1,4 +1,4 @@
-import type { OutboxItem, PendingSettle } from '@omne-harness/drb-contract'
+import type { Feed, Intent, OutboxItem, PendingSettle, Written } from '@omne-harness/drb-contract'
 import type {
   Actor,
   Derived,
@@ -41,6 +41,16 @@ export interface DrbTxn {
   putOutbox(item: OutboxItem): void
   outbox(): readonly OutboxItem[]
   dropOutbox(id: string): void
+
+  intents(): readonly Intent[]
+  putIntent(intent: Intent): void
+  dropIntent(key: string): boolean
+  feeds(): readonly Feed[]
+  putFeed(feed: Feed): void
+  written(): readonly Written[]
+  putWritten(row: Written): void
+  dropWritten(key: string): void
+  tick(name: string): number
 
   pending(drb: DrbId): readonly PendingSettle[]
   putPending(pending: PendingSettle): void

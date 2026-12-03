@@ -697,7 +697,7 @@ export class LoopDrive<P, B extends ContentBlock> {
     if (decision.kind === 'undecidable') return blocked('admission', decision.diagnostic)
     if (decision.kind === 'unavailable') return this.unless(admissionDown(decision.diagnostic))
     const allowed = { action, original: tool.original, effectiveArguments, definition }
-    const prepared = await allowedRequest(this, requests, allowed)
+    const prepared = await allowedRequest(this, requests, allowed, decision.releaseTarget)
     if ('unprepared' in prepared) return unjudged(prepared.unprepared)
     const issued: LoopRecordEntry = { kind: 'issued', call, target }
     return this.life.intend(read, call, 'issue', action, prepared.request, issued)

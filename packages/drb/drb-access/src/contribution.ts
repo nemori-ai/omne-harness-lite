@@ -1,5 +1,14 @@
 import type { AccessContribution } from '@omne-harness/access-cordis-contract'
-import type { Actor, Asker, DrbId, MemberId, Outcome, Refusal } from '@omne-harness/drb-contract'
+import type {
+  Actor,
+  Asker,
+  DrbId,
+  FollowInput,
+  MemberId,
+  Outcome,
+  Refusal,
+} from '@omne-harness/drb-contract'
+import { pageOf } from '@omne-harness/drb-contract'
 import type { DrbProtocol, DrbRefusalBody } from '@omne-harness/drb-protocol'
 import type { TenantId as LegalTenantId } from '@omne-harness/legal-identity'
 import { createChangeObservation } from './observe-changes.ts'
@@ -45,6 +54,16 @@ const refused = (refusal: Refusal): Refused =>
   refusal.code === 'not-found'
     ? { outcome: 'not-found', body: refusalOf(refusal) }
     : { outcome: 'invalid', body: refusalOf(refusal) }
+
+/** A follow as the domain takes it: of the session named, or of the person who asks when none is. */
+const followOf = (
+  body: Readonly<{ drb: string; consumer?: string; member?: string }>,
+): FollowInput => ({
+  recipient:
+    body.consumer === undefined ? { kind: 'person' } : { kind: 'session', consumer: body.consumer },
+  drb: body.drb as DrbId,
+  member: body.member ?? null,
+})
 
 async function settled<T>(call: () => Promise<Outcome<T>>): Promise<Outcome<T> | null> {
   try {
@@ -106,8 +125,11 @@ function manageHandlers(input: DrbContributionInput) {
     if (ready.outcome !== null) return ready
     const { state, text, limit } = body
     const listed = await reading(
-      () => ready.faces.manage.list(ready.asker, { state, text, limit }),
-      drbs => succeeded({ drbs: drbs.map(drbOf) }),
+      () => ready.faces.manage.list(ready.asker, { state, text, limit: limit + 1 }),
+      found => {
+        const { items, more } = pageOf(found, limit)
+        return succeeded({ drbs: items.map(drbOf), more })
+      },
     )
     return listed.outcome === 'not-found' ? { outcome: 'invalid', body: listed.body } : listed
   }
@@ -124,8 +146,17 @@ function manageHandlers(input: DrbContributionInput) {
     if (ready.outcome !== null) return ready
     return reading(
       () =>
-        ready.faces.manage.history(ready.asker, id(body.drb), body.after, body.limit, body.kinds),
-      read => succeeded(recordOf(read)),
+        ready.faces.manage.history(
+          ready.asker,
+          id(body.drb),
+          body.after,
+          body.limit + 1,
+          body.kinds?.includes('woke') ? [...body.kinds, 'checked'] : body.kinds,
+        ),
+      read => {
+        const { items, more } = pageOf(read, body.limit)
+        return succeeded({ ...recordOf(items), more })
+      },
     )
   }
   const create: Handlers['create'] = async (call, body) => {
@@ -213,18 +244,39 @@ function useHandlers(input: DrbContributionInput) {
   const subscribe: Handlers['subscribe'] = async (call, body) => {
     const ready = await prepare(input, call.principal, body.tenant)
     if (ready.outcome !== null) return ready
-    const filter = body.filter === null ? null : plainOf(body.filter)
+    if (body.filter !== null && plainOf(body.filter) !== null)
+      return refused({
+        code: 'invalid-request',
+        reason: 'a DRB is followed as a whole or by one member: it takes no filter',
+        next: 'name the member to follow one member',
+      })
     return committing(
-      () => ready.faces.use.subscribe(ready.asker, body.consumer, id(body.drb), filter),
-      () => succeeded({}),
+      () => ready.faces.use.subscribe(ready.asker, followOf(body)),
+      value => succeeded(value),
     )
   }
   const unsubscribe: Handlers['unsubscribe'] = async (call, body) => {
     const ready = await prepare(input, call.principal, body.tenant)
     if (ready.outcome !== null) return ready
     return committing(
-      () => ready.faces.use.unsubscribe(ready.asker, body.consumer, id(body.drb)),
-      () => succeeded({}),
+      () => ready.faces.use.unsubscribe(ready.asker, followOf(body)),
+      value => succeeded(value),
+    )
+  }
+  const follow: Handlers['follow'] = async (call, body) => {
+    const ready = await prepare(input, call.principal, body.tenant)
+    if (ready.outcome !== null) return ready
+    return committing(
+      () => ready.faces.use.subscribe(ready.asker, followOf(body)),
+      value => succeeded(value),
+    )
+  }
+  const unfollow: Handlers['unfollow'] = async (call, body) => {
+    const ready = await prepare(input, call.principal, body.tenant)
+    if (ready.outcome !== null) return ready
+    return committing(
+      () => ready.faces.use.unsubscribe(ready.asker, followOf(body)),
+      value => succeeded(value),
     )
   }
   const handoff: Handlers['handoff'] = async (call, body) => {
@@ -247,7 +299,7 @@ function useHandlers(input: DrbContributionInput) {
       done => recalled(done.recalled, { seq: done.seq }),
     )
   }
-  return { use, leave, subscribe, unsubscribe, handoff, note }
+  return { use, leave, subscribe, unsubscribe, follow, unfollow, handoff, note }
 }
 
 function workHandlers(input: DrbContributionInput) {

@@ -32,7 +32,7 @@ const attachable = (directory: string): Verification => {
 }
 
 /** The workspace ports as doubles: each answer is set by the test, and every question is kept. */
-export function workspaceWorld() {
+export function workspaceWorld(options: Readonly<{ now?: () => string }> = {}) {
   const asked: Readonly<{ workspace: string; instance: InstanceId }>[] = []
   const reached: string[] = []
   const instances: string[] = []
@@ -50,6 +50,7 @@ export function workspaceWorld() {
       if (reach instanceof Error) throw reach
       return reach
     },
+    now: options.now ?? (() => '2026-11-30T10:00:00.000Z'),
   })
   return {
     kind,

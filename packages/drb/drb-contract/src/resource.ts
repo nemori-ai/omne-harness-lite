@@ -1,9 +1,8 @@
+import type { LastKnown, SubscriptionEntry, Watching } from './resource-answers.ts'
 import type { DrbId, Json, ResourceRef, Role, TenantId } from './values.ts'
 
-/** Who asks. Every answer is given by what this asker may see and do. */
 export type Asker = Readonly<{ tenant: TenantId; principal: unknown }>
 
-/** Unseen and absent are the same answer. */
 export type Resolved =
   | Readonly<{ state: 'found'; title: string; describe: string }>
   | Readonly<{ state: 'not-found' }>
@@ -13,15 +12,17 @@ export type Availability =
   | Readonly<{ state: 'ready' }>
   | Readonly<{ state: 'missing'; condition: string; next: string }>
   | Readonly<{ state: 'unavailable'; reason: string }>
-  | Readonly<{ state: 'basis-unavailable'; reason: string }>
-
+  | Readonly<{ state: 'basis-unavailable'; reason: string; lastKnown?: LastKnown }>
 export type Supported<T> =
   | Readonly<{ state: 'supported'; value: T }>
   | Readonly<{ state: 'unsupported'; reason: string }>
 
+/** `request`: the key this piece of work is recalled by when the caller names none. */
 export type Bound =
-  | Readonly<{ ok: true; arguments: Json }>
+  | Readonly<{ ok: true; arguments: Json; request?: string }>
   | Readonly<{ ok: false; reason: string }>
+/** Another operation of the same DRB an operation takes its input from: DRB does it first and gives `bind` what it gave a program. `source` answers null when the input needs none, or is not one `bind` takes. */
+export type OperationSource = Readonly<{ member: string; operation: string; input: Json }>
 
 export type OperationSpec = Readonly<{
   name: string
@@ -29,13 +30,20 @@ export type OperationSpec = Readonly<{
   parameters: Json
   target: Readonly<{ tool: string; command: string }>
   /** Reads the caller's input with the member's scope as the arguments of the target; leaving the scope is refused. */
-  bind(input: Json, scope: Json | undefined): Bound
+  bind(input: Json, scope: Json | undefined, given?: Json): Bound
+  source?(input: Json): OperationSource | null
   conditions?: readonly string[]
   effect: 'internal' | 'external'
 }>
 
 export type ChangesAnswer =
-  | Readonly<{ state: 'observable'; source: string; filter: Json }>
+  | Readonly<{
+      state: 'observable'
+      source: string
+      filter: Json
+      subscriptions?: readonly SubscriptionEntry[]
+      standing?: Watching
+    }>
   | Readonly<{ state: 'query-only'; how: string }>
   | Readonly<{ state: 'unsupported'; reason: string }>
 
@@ -51,7 +59,7 @@ export const NO_CONTRIBUTION: Contribution = Object.freeze({ roots: [], layer: [
 
 export type SettleEvent = 'sleep' | 'wake' | 'release' | 'delete'
 export type Settled =
-  | Readonly<{ state: 'done' }>
+  | Readonly<{ state: 'done'; verified?: boolean; note?: string }>
   | Readonly<{ state: 'basis-unavailable'; reason: string }>
 
 /** One kind of resource on the point `drb.resources`: it answers the six questions of one member. */

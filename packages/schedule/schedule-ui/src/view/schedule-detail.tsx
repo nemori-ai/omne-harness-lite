@@ -9,6 +9,7 @@ import {
   FactList,
   FactRow,
   IconButton,
+  OpenIcon,
   InlineNotice,
   PauseIcon,
   PlayIcon,
@@ -16,6 +17,7 @@ import {
   ReadingToolbar,
   StatusPill,
   ReadBlock,
+  UndoIcon,
 } from '@omne-harness/ui-kit'
 import { encodeInstant } from '@omne-harness/utc-instant'
 import { useState, type JSX } from 'react'
@@ -23,6 +25,8 @@ import { filledOf, type Filled } from '../model/form.ts'
 import { readOnce, useReading, type Answer } from '../model/reading.ts'
 import { useSessionTitle, type SessionTitlesReader } from '../model/session-titles.ts'
 import {
+  archiveDrb,
+  archivePlace,
   authorText,
   ENDED,
   nextText,
@@ -37,7 +41,7 @@ import { JobDetailView, type JobDetailProps, type OpenedJob } from './job-detail
 import { ScheduleRuns } from './schedule-runs.tsx'
 import { ScheduleForm } from './schedule-form.tsx'
 import { CHANGED_TEXT, settledOf, UNKNOWN_TEXT } from '../model/writes.ts'
-import { scheduleEdit, schedulePause, scheduleTitle } from '../parts.ts'
+import { scheduleArchive, scheduleEdit, schedulePause, scheduleTitle } from '../parts.ts'
 
 type Client = ClientOf<ScheduleProtocol>
 type Preview = Succeeded<'preview'>
@@ -53,6 +57,7 @@ export type ScheduleDetailProps = Readonly<{
   picked: Picked
   onBack: () => void
   onOpenSession?: JobDetailProps['onOpenSession']
+  onOpenDrb?: (drb: string) => void
   titles?: SessionTitlesReader
   shown?: number
   featureTitle?: (feature: string) => string | undefined
@@ -132,6 +137,7 @@ function ScheduleReading({
   round,
   onOpen,
   onOpenSession,
+  onOpenDrb,
   titles,
   featureTitle,
   notice,
@@ -166,7 +172,7 @@ function ScheduleReading({
   return (
     <>
       <ReadingToolbar
-        name={picked.name}
+        name={detail.kind === 'read' ? scheduleName(detail.value) : picked.name}
         back={
           <IconButton label="回到列表" onClick={onBack}>
             <BackIcon aria-hidden="true" />
@@ -194,6 +200,16 @@ function ScheduleReading({
               titles={titles}
               onOpenSession={onOpenSession}
               featureTitle={featureTitle}
+              archive={
+                <ArchiveRow
+                  client={client}
+                  tenant={tenant}
+                  detail={value}
+                  onOpenDrb={onOpenDrb}
+                  onSaved={saved => onSaved?.(saved)}
+                  onChanged={onChanged}
+                />
+              }
             />
           )}
         </ReadBlock>
@@ -219,12 +235,118 @@ function ScheduleReading({
   )
 }
 
-type Hold = 'pause' | 'resume'
+type Hold = 'pause' | 'resume' | 'confirm' | 'withdraw'
 type Holding =
   | Readonly<{ kind: 'idle' }>
   | Readonly<{ kind: 'pending' }>
   | Readonly<{ kind: 'told'; text: string }>
   | Readonly<{ kind: 'unknown'; act: Hold; again: () => Promise<Answer> }>
+type Written = Readonly<{
+  onSaved: (detail: ScheduleDetail) => void
+  onChanged: () => void
+}>
+
+function useWrite({ onSaved, onChanged }: Written) {
+  const [state, setState] = useState<Holding>({ kind: 'idle' })
+  const run = async (act: Hold, send: () => Promise<Answer>, recall: () => Promise<Answer>) => {
+    setState({ kind: 'pending' })
+    const settled = settledOf(act, await readOnce<ScheduleDetail>(send))
+    if (settled.kind === 'done') {
+      setState({ kind: 'idle' })
+      return onSaved(settled.detail)
+    }
+    if (settled.kind === 'changed') {
+      setState({ kind: 'idle' })
+      return onChanged()
+    }
+    if (settled.kind === 'told') return setState({ kind: 'told', text: settled.said.text })
+    if (settled.kind === 'not-done') return setState({ kind: 'idle' })
+    return setState({ kind: 'unknown', act, again: recall })
+  }
+  return [state, run] as const
+}
+
+function WriteNotice({
+  state,
+  run,
+}: Readonly<{ state: Holding; run: ReturnType<typeof useWrite>[1] }>): JSX.Element | null {
+  if (state.kind === 'told') return <InlineNotice tone="neutral">{state.text}</InlineNotice>
+  if (state.kind !== 'unknown') return null
+  const again = {
+    label: '再确认一次',
+    onClick: () => void run(state.act, state.again, state.again),
+  }
+  return (
+    <InlineNotice tone="neutral" action={again}>
+      {UNKNOWN_TEXT[state.act]}
+    </InlineNotice>
+  )
+}
+
+function ArchiveRow({
+  client,
+  tenant,
+  detail,
+  ...written
+}: Readonly<{
+  client: Client
+  tenant: TenantId
+  detail: ScheduleDetail
+  onOpenDrb: ((drb: string) => void) | undefined
+}> &
+  Written): JSX.Element | null {
+  const { onOpenDrb } = written
+  const [state, run] = useWrite(written)
+  const { archive } = detail
+  if (archive === undefined) return null
+  const drb = archiveDrb(archive.target)
+  const send = (confirm: boolean) => {
+    const act = confirm ? 'confirm' : 'withdraw'
+    const body = {
+      tenant,
+      actionId: `${act}:${detail.schedule}:${stamp()}`,
+      schedule: detail.schedule,
+      revision: detail.revision,
+      confirm,
+    }
+    void run(
+      act,
+      () => client['confirm-archive'](body),
+      () => client['query-confirm-archive'](body),
+    )
+  }
+  const pending = state.kind === 'pending'
+  return (
+    <FactRow term="归档">
+      <span {...scheduleArchive.props}>
+        每期的成果存进{archivePlace(archive.target)}
+        {drb === undefined || onOpenDrb === undefined ? null : (
+          <IconButton label="打开这份 DRB" size="icon-compact" onClick={() => onOpenDrb(drb)}>
+            <OpenIcon aria-hidden="true" />
+          </IconButton>
+        )}
+        {archive.state === 'awaiting' ? (
+          <>
+            {' '}
+            <StatusPill tone="caution">等你确认</StatusPill>{' '}
+            <Button size="compact" disabled={pending} onClick={() => send(true)}>
+              确认归档
+            </Button>
+          </>
+        ) : (
+          <>
+            ，<Ago at={encodeInstant(archive.at)} />
+            确认的{' '}
+            <IconButton label="撤销确认" disabled={pending} onClick={() => send(false)}>
+              <UndoIcon aria-hidden="true" />
+            </IconButton>
+          </>
+        )}
+      </span>
+      <WriteNotice state={state} run={run} />
+    </FactRow>
+  )
+}
 
 const stamp = (): string => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`
 
@@ -243,27 +365,12 @@ function Actions({
   onSaved: (detail: ScheduleDetail) => void
   onChanged: () => void
 }>): JSX.Element | null {
-  const [state, setState] = useState<Holding>({ kind: 'idle' })
+  const [state, run] = useWrite({ onSaved, onChanged })
   if (detail.subscription !== undefined || ENDED.has(detail.control)) return null
   const editable = filledOf(detail.definition) !== undefined
-  const hold: Hold | undefined =
+  const hold: 'pause' | 'resume' | undefined =
     detail.control === 'active' ? 'pause' : detail.control === 'paused' ? 'resume' : undefined
-  const run = async (act: Hold, send: () => Promise<Answer>, recall: () => Promise<Answer>) => {
-    setState({ kind: 'pending' })
-    const settled = settledOf(act, await readOnce<ScheduleDetail>(send))
-    if (settled.kind === 'done') {
-      setState({ kind: 'idle' })
-      return onSaved(settled.detail)
-    }
-    if (settled.kind === 'changed') {
-      setState({ kind: 'idle' })
-      return onChanged()
-    }
-    if (settled.kind === 'told') return setState({ kind: 'told', text: settled.said.text })
-    if (settled.kind === 'not-done') return setState({ kind: 'idle' })
-    return setState({ kind: 'unknown', act, again: recall })
-  }
-  const toggle = (act: Hold) => {
+  const toggle = (act: 'pause' | 'resume') => {
     const body = {
       tenant,
       actionId: `${act}:${detail.schedule}:${stamp()}`,
@@ -280,18 +387,7 @@ function Actions({
   const pending = state.kind === 'pending'
   return (
     <>
-      {state.kind === 'told' && <InlineNotice tone="neutral">{state.text}</InlineNotice>}
-      {state.kind === 'unknown' && (
-        <InlineNotice
-          tone="neutral"
-          action={{
-            label: '再确认一次',
-            onClick: () => void run(state.act, state.again, state.again),
-          }}
-        >
-          {UNKNOWN_TEXT[state.act]}
-        </InlineNotice>
-      )}
+      <WriteNotice state={state} run={run} />
       {editable && (
         <IconButton label="修改" {...scheduleEdit.props} onClick={() => onEdit(detail)}>
           <EditIcon aria-hidden="true" />
@@ -316,10 +412,12 @@ function Actions({
 function Record({
   detail,
   featureTitle,
+  archive,
   ...author
 }: Readonly<{
   detail: ScheduleDetail
   featureTitle: ScheduleDetailProps['featureTitle']
+  archive: JSX.Element
 }> &
   AuthorProps): JSX.Element {
   const note = stateNote(detail)
@@ -343,6 +441,7 @@ function Record({
           </FactRow>
         )}
         {next === undefined ? null : <FactRow term="下一次">{next}</FactRow>}
+        {archive}
       </FactList>
     </>
   )

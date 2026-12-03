@@ -256,6 +256,57 @@ describe('completing the work of a definition', () => {
   })
 })
 
+describe('a result policy written in part', () => {
+  const ARCHIVE = {
+    kind: 'provider',
+    providerRef: 'drb',
+    targetRef: 'drb_1:products.keep:daily.md',
+  }
+  const policyOf = (work: unknown) => (work as { resultPolicy: unknown }).resultPolicy
+
+  it('takes the defaults for what it leaves out: only the archive is written, the rest is published in the session of the Job, silent', () => {
+    const written = agent({ mode: 'new' }, { resultPolicy: { archive: ARCHIVE } })
+    expect(ScheduleWorkAsWrittenSchema.safeParse(written).success).toBe(true)
+    const work = completed(written, HERE)
+    expect(policyOf(work)).toEqual({ ...DEFAULT_AGENT_RESULT_POLICY, archive: ARCHIVE })
+    expect(ScheduleWorkSchema.parse(work)).toEqual(work)
+    expect(policyOf(completed(agent({ mode: 'new' }, { resultPolicy: {} }), HERE))).toEqual(
+      DEFAULT_AGENT_RESULT_POLICY,
+    )
+  })
+
+  it('keeps every field that is written, and a whole policy as it is', () => {
+    const loud = { attention: 'notify', archive: ARCHIVE }
+    const whole = { ...DEFAULT_AGENT_RESULT_POLICY, attention: 'inbox' }
+    expect([
+      policyOf(completed(agent({ mode: 'new' }, { resultPolicy: loud }), HERE)),
+      policyOf(completed(agent({ mode: 'new' }, { resultPolicy: whole }), HERE)),
+    ]).toEqual([{ ...DEFAULT_AGENT_RESULT_POLICY, ...loud }, whole])
+  })
+
+  it('is still refused when what it writes is not a policy: a field it does not know, a value that is none, or a combination the whole policy forbids', () => {
+    const read = (resultPolicy: unknown) => {
+      const written = agent({ mode: 'new' }, { resultPolicy })
+      const work = completed(written, HERE)
+      return [
+        ScheduleWorkAsWrittenSchema.safeParse(written).success,
+        ScheduleWorkSchema.safeParse(work).success,
+      ]
+    }
+    expect([
+      read({ archive: ARCHIVE, extra: 1 }),
+      read({ attention: 'shout' }),
+      read({ audience: { kind: 'masterInternal' } }),
+      read('silent'),
+    ]).toEqual([
+      [false, false],
+      [false, false],
+      [true, false],
+      [false, false],
+    ])
+  })
+})
+
 describe('work as its caller writes it', () => {
   const read = (work: unknown) => ScheduleWorkAsWrittenSchema.safeParse(work).success
   it('takes agent work that leaves out what its place fills in, and the whole work too', () => {

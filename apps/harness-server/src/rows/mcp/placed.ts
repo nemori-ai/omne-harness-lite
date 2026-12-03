@@ -14,6 +14,7 @@ import { MCP_CATEGORY, type PlacedEndpoint } from './endpoints.ts'
 const PLUGIN = 'plugin:'
 
 /** The endpoints the plugins of a tenant put on the point and in effect for it, each read as the layers read a value of its package. */
+// The revision is of the member alone: another version of the plugin that says the same of it leaves its connection be.
 export async function placedEndpoints(
   ctx: Context,
   layersOf: (asker: LayerAsker) => Promise<AssetLayers | undefined>,
@@ -40,7 +41,7 @@ export async function placedEndpoints(
       name: key,
       holding: `${item.from}/${key}`,
       enabled: item.disabled !== true,
-      revision: canonicalDigest([item.asset, item.version, item.valueAt ?? '']),
+      revision: canonicalDigest([item.asset, item.valueAt ?? '', body]),
       body,
     })
   }

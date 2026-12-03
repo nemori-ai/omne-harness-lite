@@ -215,7 +215,14 @@ const waits = (view: LoopRecordView, parent: LoopNested['parent']): boolean =>
   view.acts.some(act => act.action === parent && act.sent && act.slot === null && !act.held)
 
 const answerOf = (verdict: LoopVerdict): NestedActionVerdict =>
-  verdict.kind === 'allowed' ? { kind: 'allowed' } : { kind: 'denied', reason: verdict.reason }
+  verdict.kind === 'allowed'
+    ? {
+        kind: 'allowed',
+        ...(verdict.admission.releaseTarget === undefined
+          ? {}
+          : { releaseTarget: verdict.admission.releaseTarget }),
+      }
+    : { kind: 'denied', reason: verdict.reason }
 
 export function originalOf(
   id: LoopNested['action'],

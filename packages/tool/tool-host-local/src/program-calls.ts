@@ -118,6 +118,8 @@ export function programAnswerOf(
   )
   if (declared === undefined || declared.returns.program.kind !== 'json')
     return { kind: 'value', value: null, external: false }
+  if (arrival.data.kind === 'none' && arrival.data.failure !== undefined)
+    return { kind: 'failure', failure: arrival.data.failure }
   if (arrival.data.kind !== 'json')
     return failed('failed', 'unknown', 'The call completed and gave a program no value.')
   return { kind: 'value', value: arrival.data.value, external: declared.external }
@@ -247,12 +249,14 @@ async function released<P>(
   const verdict = await admitted(run, ports.admission, at.ordinal, prepared.request)
   if (verdict === null)
     return failed('interrupted', 'none', 'The program ended before this call was released.')
-  if (verdict.kind === 'denied') {
-    const exclusion = { kind: 'denied', reason: verdict.reason } as const
+  if (verdict.kind === 'denied' || verdict.releaseTarget !== prepared.request.releaseTarget) {
+    const reason =
+      verdict.kind === 'denied'
+        ? verdict.reason
+        : 'The released target differs from the prepared program position.'
+    const exclusion = { kind: 'denied', reason } as const
     const excluded = await children.exclude({ ...at, exclusion })
-    return 'failure' in excluded
-      ? refusal(excluded.failure)
-      : failed('denied', 'none', verdict.reason)
+    return 'failure' in excluded ? refusal(excluded.failure) : failed('denied', 'none', reason)
   }
   const handed = await children.handOff(at)
   return 'failure' in handed ? refusal(handed.failure) : handed.ok

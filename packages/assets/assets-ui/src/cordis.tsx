@@ -86,13 +86,15 @@ export const assetsUiModule = defineUiModule({
         title: '资产',
         order: ASSETS_PAGE_ORDER,
         icon: 'resource',
-        render: ({ scope, subject }) =>
-          scope === undefined ? null : (
+        render: request => {
+          const { scope, subject } = request
+          return scope === undefined ? null : (
             <ControlDrawContext.Provider value={shell}>
               <PageLeavesContext.Provider value={leaves}>
                 <AssetsPage
                   governance={governance}
                   tenant={scope}
+                  pointRequest={request}
                   {...(subject === undefined ? {} : { pointAt: subject })}
                   categoryNames={categoryNames}
                   categorySlot={category =>
@@ -117,7 +119,8 @@ export const assetsUiModule = defineUiModule({
                 />
               </PageLeavesContext.Provider>
             </ControlDrawContext.Provider>
-          ),
+          )
+        },
       },
       { lock: true },
     )
@@ -173,3 +176,7 @@ export {
   type CategorySubject,
   type HoldingSubject,
 } from './model/points.ts'
+export {
+  createAssetReferenceUiModule,
+  type AssetReferenceControlOptions,
+} from './reference-module.tsx'

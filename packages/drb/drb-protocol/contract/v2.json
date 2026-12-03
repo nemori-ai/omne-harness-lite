@@ -1,11 +1,13 @@
 {
   "digests": {
     "1": "sha256:01d4d8b8fa5c1392d61a314ed025bc6de04c1b45ca4fadff01a5f94e92bbaf60",
-    "2": "sha256:8b2c95878c6d82cf8a9017d67db0bbf7039735b374168dfff0a305014fe9c550"
+    "2": "sha256:8b2c95878c6d82cf8a9017d67db0bbf7039735b374168dfff0a305014fe9c550",
+    "3": "sha256:a7f586c836e3686d79f0cb807a8d892c6530d4fef1ea6505f5ccb01704ef0e36",
+    "4": "sha256:295f98337825a918008779e26a746443964682b23c4e4a01c6f52954cc13a856"
   },
   "major": 2,
   "name": "drbs",
-  "revision": 2,
+  "revision": 4,
   "rules": {
     "observations": {
       "changed": {
@@ -1250,6 +1252,30 @@
                             },
                             {
                               "fields": {
+                                "lastKnown": {
+                                  "optional": true,
+                                  "rule": {
+                                    "fields": {
+                                      "at": {
+                                        "rule": {
+                                          "kind": "instant"
+                                        }
+                                      },
+                                      "state": {
+                                        "rule": {
+                                          "kind": "literal",
+                                          "values": [
+                                            "ready",
+                                            "missing",
+                                            "unavailable"
+                                          ]
+                                        }
+                                      }
+                                    },
+                                    "kind": "object"
+                                  },
+                                  "since": 3
+                                },
                                 "reason": {
                                   "rule": {
                                     "kind": "string"
@@ -1286,6 +1312,51 @@
                                     "kind": "text"
                                   }
                                 },
+                                "standing": {
+                                  "optional": true,
+                                  "rule": {
+                                    "kind": "one-of",
+                                    "rules": [
+                                      {
+                                        "fields": {
+                                          "state": {
+                                            "rule": {
+                                              "kind": "literal",
+                                              "values": [
+                                                "watching"
+                                              ]
+                                            }
+                                          }
+                                        },
+                                        "kind": "object"
+                                      },
+                                      {
+                                        "fields": {
+                                          "reason": {
+                                            "rule": {
+                                              "kind": "string"
+                                            }
+                                          },
+                                          "since": {
+                                            "rule": {
+                                              "kind": "instant"
+                                            }
+                                          },
+                                          "state": {
+                                            "rule": {
+                                              "kind": "literal",
+                                              "values": [
+                                                "interrupted"
+                                              ]
+                                            }
+                                          }
+                                        },
+                                        "kind": "object"
+                                      }
+                                    ]
+                                  },
+                                  "since": 3
+                                },
                                 "state": {
                                   "rule": {
                                     "kind": "literal",
@@ -1293,6 +1364,86 @@
                                       "observable"
                                     ]
                                   }
+                                },
+                                "subscriptions": {
+                                  "optional": true,
+                                  "rule": {
+                                    "item": {
+                                      "fields": {
+                                        "filter": {
+                                          "optional": true,
+                                          "rule": {
+                                            "kind": "json"
+                                          }
+                                        },
+                                        "scope": {
+                                          "optional": true,
+                                          "rule": {
+                                            "kind": "one-of",
+                                            "rules": [
+                                              {
+                                                "fields": {
+                                                  "kind": {
+                                                    "rule": {
+                                                      "kind": "literal",
+                                                      "values": [
+                                                        "all"
+                                                      ]
+                                                    }
+                                                  }
+                                                },
+                                                "kind": "object"
+                                              },
+                                              {
+                                                "fields": {
+                                                  "equals": {
+                                                    "rule": {
+                                                      "kind": "text"
+                                                    }
+                                                  },
+                                                  "kind": {
+                                                    "rule": {
+                                                      "kind": "literal",
+                                                      "values": [
+                                                        "subject"
+                                                      ]
+                                                    }
+                                                  }
+                                                },
+                                                "kind": "object"
+                                              },
+                                              {
+                                                "fields": {
+                                                  "kind": {
+                                                    "rule": {
+                                                      "kind": "literal",
+                                                      "values": [
+                                                        "subject-prefix"
+                                                      ]
+                                                    }
+                                                  },
+                                                  "prefix": {
+                                                    "rule": {
+                                                      "kind": "text"
+                                                    }
+                                                  }
+                                                },
+                                                "kind": "object"
+                                              }
+                                            ]
+                                          }
+                                        },
+                                        "type": {
+                                          "rule": {
+                                            "kind": "text"
+                                          }
+                                        }
+                                      },
+                                      "kind": "object"
+                                    },
+                                    "kind": "array"
+                                  },
+                                  "since": 3
                                 }
                               },
                               "kind": "object"
@@ -1971,6 +2122,30 @@
                             },
                             {
                               "fields": {
+                                "lastKnown": {
+                                  "optional": true,
+                                  "rule": {
+                                    "fields": {
+                                      "at": {
+                                        "rule": {
+                                          "kind": "instant"
+                                        }
+                                      },
+                                      "state": {
+                                        "rule": {
+                                          "kind": "literal",
+                                          "values": [
+                                            "ready",
+                                            "missing",
+                                            "unavailable"
+                                          ]
+                                        }
+                                      }
+                                    },
+                                    "kind": "object"
+                                  },
+                                  "since": 3
+                                },
                                 "reason": {
                                   "rule": {
                                     "kind": "string"
@@ -2007,6 +2182,51 @@
                                     "kind": "text"
                                   }
                                 },
+                                "standing": {
+                                  "optional": true,
+                                  "rule": {
+                                    "kind": "one-of",
+                                    "rules": [
+                                      {
+                                        "fields": {
+                                          "state": {
+                                            "rule": {
+                                              "kind": "literal",
+                                              "values": [
+                                                "watching"
+                                              ]
+                                            }
+                                          }
+                                        },
+                                        "kind": "object"
+                                      },
+                                      {
+                                        "fields": {
+                                          "reason": {
+                                            "rule": {
+                                              "kind": "string"
+                                            }
+                                          },
+                                          "since": {
+                                            "rule": {
+                                              "kind": "instant"
+                                            }
+                                          },
+                                          "state": {
+                                            "rule": {
+                                              "kind": "literal",
+                                              "values": [
+                                                "interrupted"
+                                              ]
+                                            }
+                                          }
+                                        },
+                                        "kind": "object"
+                                      }
+                                    ]
+                                  },
+                                  "since": 3
+                                },
                                 "state": {
                                   "rule": {
                                     "kind": "literal",
@@ -2014,6 +2234,86 @@
                                       "observable"
                                     ]
                                   }
+                                },
+                                "subscriptions": {
+                                  "optional": true,
+                                  "rule": {
+                                    "item": {
+                                      "fields": {
+                                        "filter": {
+                                          "optional": true,
+                                          "rule": {
+                                            "kind": "json"
+                                          }
+                                        },
+                                        "scope": {
+                                          "optional": true,
+                                          "rule": {
+                                            "kind": "one-of",
+                                            "rules": [
+                                              {
+                                                "fields": {
+                                                  "kind": {
+                                                    "rule": {
+                                                      "kind": "literal",
+                                                      "values": [
+                                                        "all"
+                                                      ]
+                                                    }
+                                                  }
+                                                },
+                                                "kind": "object"
+                                              },
+                                              {
+                                                "fields": {
+                                                  "equals": {
+                                                    "rule": {
+                                                      "kind": "text"
+                                                    }
+                                                  },
+                                                  "kind": {
+                                                    "rule": {
+                                                      "kind": "literal",
+                                                      "values": [
+                                                        "subject"
+                                                      ]
+                                                    }
+                                                  }
+                                                },
+                                                "kind": "object"
+                                              },
+                                              {
+                                                "fields": {
+                                                  "kind": {
+                                                    "rule": {
+                                                      "kind": "literal",
+                                                      "values": [
+                                                        "subject-prefix"
+                                                      ]
+                                                    }
+                                                  },
+                                                  "prefix": {
+                                                    "rule": {
+                                                      "kind": "text"
+                                                    }
+                                                  }
+                                                },
+                                                "kind": "object"
+                                              }
+                                            ]
+                                          }
+                                        },
+                                        "type": {
+                                          "rule": {
+                                            "kind": "text"
+                                          }
+                                        }
+                                      },
+                                      "kind": "object"
+                                    },
+                                    "kind": "array"
+                                  },
+                                  "since": 3
                                 }
                               },
                               "kind": "object"
@@ -3350,6 +3650,30 @@
                             },
                             {
                               "fields": {
+                                "lastKnown": {
+                                  "optional": true,
+                                  "rule": {
+                                    "fields": {
+                                      "at": {
+                                        "rule": {
+                                          "kind": "instant"
+                                        }
+                                      },
+                                      "state": {
+                                        "rule": {
+                                          "kind": "literal",
+                                          "values": [
+                                            "ready",
+                                            "missing",
+                                            "unavailable"
+                                          ]
+                                        }
+                                      }
+                                    },
+                                    "kind": "object"
+                                  },
+                                  "since": 3
+                                },
                                 "reason": {
                                   "rule": {
                                     "kind": "string"
@@ -3386,6 +3710,51 @@
                                     "kind": "text"
                                   }
                                 },
+                                "standing": {
+                                  "optional": true,
+                                  "rule": {
+                                    "kind": "one-of",
+                                    "rules": [
+                                      {
+                                        "fields": {
+                                          "state": {
+                                            "rule": {
+                                              "kind": "literal",
+                                              "values": [
+                                                "watching"
+                                              ]
+                                            }
+                                          }
+                                        },
+                                        "kind": "object"
+                                      },
+                                      {
+                                        "fields": {
+                                          "reason": {
+                                            "rule": {
+                                              "kind": "string"
+                                            }
+                                          },
+                                          "since": {
+                                            "rule": {
+                                              "kind": "instant"
+                                            }
+                                          },
+                                          "state": {
+                                            "rule": {
+                                              "kind": "literal",
+                                              "values": [
+                                                "interrupted"
+                                              ]
+                                            }
+                                          }
+                                        },
+                                        "kind": "object"
+                                      }
+                                    ]
+                                  },
+                                  "since": 3
+                                },
                                 "state": {
                                   "rule": {
                                     "kind": "literal",
@@ -3393,6 +3762,86 @@
                                       "observable"
                                     ]
                                   }
+                                },
+                                "subscriptions": {
+                                  "optional": true,
+                                  "rule": {
+                                    "item": {
+                                      "fields": {
+                                        "filter": {
+                                          "optional": true,
+                                          "rule": {
+                                            "kind": "json"
+                                          }
+                                        },
+                                        "scope": {
+                                          "optional": true,
+                                          "rule": {
+                                            "kind": "one-of",
+                                            "rules": [
+                                              {
+                                                "fields": {
+                                                  "kind": {
+                                                    "rule": {
+                                                      "kind": "literal",
+                                                      "values": [
+                                                        "all"
+                                                      ]
+                                                    }
+                                                  }
+                                                },
+                                                "kind": "object"
+                                              },
+                                              {
+                                                "fields": {
+                                                  "equals": {
+                                                    "rule": {
+                                                      "kind": "text"
+                                                    }
+                                                  },
+                                                  "kind": {
+                                                    "rule": {
+                                                      "kind": "literal",
+                                                      "values": [
+                                                        "subject"
+                                                      ]
+                                                    }
+                                                  }
+                                                },
+                                                "kind": "object"
+                                              },
+                                              {
+                                                "fields": {
+                                                  "kind": {
+                                                    "rule": {
+                                                      "kind": "literal",
+                                                      "values": [
+                                                        "subject-prefix"
+                                                      ]
+                                                    }
+                                                  },
+                                                  "prefix": {
+                                                    "rule": {
+                                                      "kind": "text"
+                                                    }
+                                                  }
+                                                },
+                                                "kind": "object"
+                                              }
+                                            ]
+                                          }
+                                        },
+                                        "type": {
+                                          "rule": {
+                                            "kind": "text"
+                                          }
+                                        }
+                                      },
+                                      "kind": "object"
+                                    },
+                                    "kind": "array"
+                                  },
+                                  "since": 3
                                 }
                               },
                               "kind": "object"
@@ -4071,6 +4520,30 @@
                             },
                             {
                               "fields": {
+                                "lastKnown": {
+                                  "optional": true,
+                                  "rule": {
+                                    "fields": {
+                                      "at": {
+                                        "rule": {
+                                          "kind": "instant"
+                                        }
+                                      },
+                                      "state": {
+                                        "rule": {
+                                          "kind": "literal",
+                                          "values": [
+                                            "ready",
+                                            "missing",
+                                            "unavailable"
+                                          ]
+                                        }
+                                      }
+                                    },
+                                    "kind": "object"
+                                  },
+                                  "since": 3
+                                },
                                 "reason": {
                                   "rule": {
                                     "kind": "string"
@@ -4107,6 +4580,51 @@
                                     "kind": "text"
                                   }
                                 },
+                                "standing": {
+                                  "optional": true,
+                                  "rule": {
+                                    "kind": "one-of",
+                                    "rules": [
+                                      {
+                                        "fields": {
+                                          "state": {
+                                            "rule": {
+                                              "kind": "literal",
+                                              "values": [
+                                                "watching"
+                                              ]
+                                            }
+                                          }
+                                        },
+                                        "kind": "object"
+                                      },
+                                      {
+                                        "fields": {
+                                          "reason": {
+                                            "rule": {
+                                              "kind": "string"
+                                            }
+                                          },
+                                          "since": {
+                                            "rule": {
+                                              "kind": "instant"
+                                            }
+                                          },
+                                          "state": {
+                                            "rule": {
+                                              "kind": "literal",
+                                              "values": [
+                                                "interrupted"
+                                              ]
+                                            }
+                                          }
+                                        },
+                                        "kind": "object"
+                                      }
+                                    ]
+                                  },
+                                  "since": 3
+                                },
                                 "state": {
                                   "rule": {
                                     "kind": "literal",
@@ -4114,6 +4632,86 @@
                                       "observable"
                                     ]
                                   }
+                                },
+                                "subscriptions": {
+                                  "optional": true,
+                                  "rule": {
+                                    "item": {
+                                      "fields": {
+                                        "filter": {
+                                          "optional": true,
+                                          "rule": {
+                                            "kind": "json"
+                                          }
+                                        },
+                                        "scope": {
+                                          "optional": true,
+                                          "rule": {
+                                            "kind": "one-of",
+                                            "rules": [
+                                              {
+                                                "fields": {
+                                                  "kind": {
+                                                    "rule": {
+                                                      "kind": "literal",
+                                                      "values": [
+                                                        "all"
+                                                      ]
+                                                    }
+                                                  }
+                                                },
+                                                "kind": "object"
+                                              },
+                                              {
+                                                "fields": {
+                                                  "equals": {
+                                                    "rule": {
+                                                      "kind": "text"
+                                                    }
+                                                  },
+                                                  "kind": {
+                                                    "rule": {
+                                                      "kind": "literal",
+                                                      "values": [
+                                                        "subject"
+                                                      ]
+                                                    }
+                                                  }
+                                                },
+                                                "kind": "object"
+                                              },
+                                              {
+                                                "fields": {
+                                                  "kind": {
+                                                    "rule": {
+                                                      "kind": "literal",
+                                                      "values": [
+                                                        "subject-prefix"
+                                                      ]
+                                                    }
+                                                  },
+                                                  "prefix": {
+                                                    "rule": {
+                                                      "kind": "text"
+                                                    }
+                                                  }
+                                                },
+                                                "kind": "object"
+                                              }
+                                            ]
+                                          }
+                                        },
+                                        "type": {
+                                          "rule": {
+                                            "kind": "text"
+                                          }
+                                        }
+                                      },
+                                      "kind": "object"
+                                    },
+                                    "kind": "array"
+                                  },
+                                  "since": 3
                                 }
                               },
                               "kind": "object"
@@ -4509,6 +5107,114 @@
           },
           "unknown": true
         }
+      },
+      "follow": {
+        "body": {
+          "fields": {
+            "drb": {
+              "rule": {
+                "kind": "text"
+              }
+            },
+            "member": {
+              "optional": true,
+              "rule": {
+                "kind": "text"
+              }
+            },
+            "tenant": {
+              "rule": {
+                "kind": "tenant"
+              }
+            }
+          },
+          "kind": "object"
+        },
+        "countsAsAccess": true,
+        "effect": "commit",
+        "identity": "login",
+        "limit": "small",
+        "outcomes": {
+          "basis-unavailable": true,
+          "denied": true,
+          "invalid": {
+            "fields": {
+              "code": {
+                "rule": {
+                  "kind": "text"
+                }
+              },
+              "detail": {
+                "optional": true,
+                "rule": {
+                  "kind": "parameters"
+                }
+              },
+              "next": {
+                "rule": {
+                  "kind": "string"
+                }
+              },
+              "reason": {
+                "rule": {
+                  "kind": "string"
+                }
+              }
+            },
+            "kind": "object"
+          },
+          "not-found": {
+            "fields": {
+              "code": {
+                "rule": {
+                  "kind": "text"
+                }
+              },
+              "detail": {
+                "optional": true,
+                "rule": {
+                  "kind": "parameters"
+                }
+              },
+              "next": {
+                "rule": {
+                  "kind": "string"
+                }
+              },
+              "reason": {
+                "rule": {
+                  "kind": "string"
+                }
+              }
+            },
+            "kind": "object"
+          },
+          "protocol-rejected": true,
+          "succeeded": {
+            "fields": {
+              "following": {
+                "optional": true,
+                "rule": {
+                  "kind": "count"
+                },
+                "since": 3
+              },
+              "waiting": {
+                "optional": true,
+                "rule": {
+                  "item": {
+                    "kind": "string"
+                  },
+                  "kind": "array"
+                },
+                "since": 3
+              }
+            },
+            "kind": "object"
+          },
+          "unknown": true
+        },
+        "since": 4
       },
       "handoff": {
         "body": {
@@ -5144,6 +5850,13 @@
                   "kind": "array"
                 }
               },
+              "more": {
+                "optional": true,
+                "rule": {
+                  "kind": "boolean"
+                },
+                "since": 3
+              },
               "notes": {
                 "optional": true,
                 "rule": {
@@ -5265,6 +5978,125 @@
                   "kind": "array"
                 },
                 "since": 2
+              },
+              "wakes": {
+                "optional": true,
+                "rule": {
+                  "item": {
+                    "fields": {
+                      "at": {
+                        "rule": {
+                          "kind": "instant"
+                        }
+                      },
+                      "by": {
+                        "rule": {
+                          "kind": "one-of",
+                          "rules": [
+                            {
+                              "fields": {
+                                "kind": {
+                                  "rule": {
+                                    "kind": "literal",
+                                    "values": [
+                                      "person"
+                                    ]
+                                  }
+                                },
+                                "principal": {
+                                  "rule": {
+                                    "kind": "text"
+                                  }
+                                }
+                              },
+                              "kind": "object"
+                            },
+                            {
+                              "fields": {
+                                "consumer": {
+                                  "rule": {
+                                    "kind": "text"
+                                  }
+                                },
+                                "kind": {
+                                  "rule": {
+                                    "kind": "literal",
+                                    "values": [
+                                      "agent"
+                                    ]
+                                  }
+                                },
+                                "principal": {
+                                  "rule": {
+                                    "kind": "text"
+                                  }
+                                }
+                              },
+                              "kind": "object"
+                            },
+                            {
+                              "fields": {
+                                "component": {
+                                  "rule": {
+                                    "kind": "text"
+                                  }
+                                },
+                                "kind": {
+                                  "rule": {
+                                    "kind": "literal",
+                                    "values": [
+                                      "system"
+                                    ]
+                                  }
+                                }
+                              },
+                              "kind": "object"
+                            }
+                          ]
+                        }
+                      },
+                      "members": {
+                        "rule": {
+                          "item": {
+                            "fields": {
+                              "member": {
+                                "rule": {
+                                  "kind": "text"
+                                }
+                              },
+                              "note": {
+                                "optional": true,
+                                "rule": {
+                                  "kind": "string"
+                                }
+                              },
+                              "role": {
+                                "rule": {
+                                  "kind": "string"
+                                }
+                              },
+                              "verified": {
+                                "rule": {
+                                  "kind": "boolean"
+                                }
+                              }
+                            },
+                            "kind": "object"
+                          },
+                          "kind": "array"
+                        }
+                      },
+                      "seq": {
+                        "rule": {
+                          "kind": "count"
+                        }
+                      }
+                    },
+                    "kind": "object"
+                  },
+                  "kind": "array"
+                },
+                "since": 3
               }
             },
             "kind": "object"
@@ -5965,6 +6797,13 @@
                   },
                   "kind": "array"
                 }
+              },
+              "more": {
+                "optional": true,
+                "rule": {
+                  "kind": "boolean"
+                },
+                "since": 3
               }
             },
             "kind": "object"
@@ -7023,6 +7862,81 @@
                   "kind": "object"
                 }
               },
+              "follows": {
+                "optional": true,
+                "rule": {
+                  "item": {
+                    "fields": {
+                      "level": {
+                        "rule": {
+                          "kind": "literal",
+                          "values": [
+                            "weak",
+                            "strong"
+                          ]
+                        }
+                      },
+                      "member": {
+                        "rule": {
+                          "kind": "one-of",
+                          "rules": [
+                            {
+                              "item": {
+                                "kind": "text"
+                              },
+                              "kind": "array"
+                            },
+                            {
+                              "kind": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "recipient": {
+                        "rule": {
+                          "kind": "one-of",
+                          "rules": [
+                            {
+                              "fields": {
+                                "kind": {
+                                  "rule": {
+                                    "kind": "literal",
+                                    "values": [
+                                      "person"
+                                    ]
+                                  }
+                                }
+                              },
+                              "kind": "object"
+                            },
+                            {
+                              "fields": {
+                                "consumer": {
+                                  "rule": {
+                                    "kind": "text"
+                                  }
+                                },
+                                "kind": {
+                                  "rule": {
+                                    "kind": "literal",
+                                    "values": [
+                                      "session"
+                                    ]
+                                  }
+                                }
+                              },
+                              "kind": "object"
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    "kind": "object"
+                  },
+                  "kind": "array"
+                },
+                "since": 4
+              },
               "handoffs": {
                 "optional": true,
                 "rule": {
@@ -7494,6 +8408,30 @@
                                 },
                                 {
                                   "fields": {
+                                    "lastKnown": {
+                                      "optional": true,
+                                      "rule": {
+                                        "fields": {
+                                          "at": {
+                                            "rule": {
+                                              "kind": "instant"
+                                            }
+                                          },
+                                          "state": {
+                                            "rule": {
+                                              "kind": "literal",
+                                              "values": [
+                                                "ready",
+                                                "missing",
+                                                "unavailable"
+                                              ]
+                                            }
+                                          }
+                                        },
+                                        "kind": "object"
+                                      },
+                                      "since": 3
+                                    },
                                     "reason": {
                                       "rule": {
                                         "kind": "string"
@@ -7530,6 +8468,51 @@
                                         "kind": "text"
                                       }
                                     },
+                                    "standing": {
+                                      "optional": true,
+                                      "rule": {
+                                        "kind": "one-of",
+                                        "rules": [
+                                          {
+                                            "fields": {
+                                              "state": {
+                                                "rule": {
+                                                  "kind": "literal",
+                                                  "values": [
+                                                    "watching"
+                                                  ]
+                                                }
+                                              }
+                                            },
+                                            "kind": "object"
+                                          },
+                                          {
+                                            "fields": {
+                                              "reason": {
+                                                "rule": {
+                                                  "kind": "string"
+                                                }
+                                              },
+                                              "since": {
+                                                "rule": {
+                                                  "kind": "instant"
+                                                }
+                                              },
+                                              "state": {
+                                                "rule": {
+                                                  "kind": "literal",
+                                                  "values": [
+                                                    "interrupted"
+                                                  ]
+                                                }
+                                              }
+                                            },
+                                            "kind": "object"
+                                          }
+                                        ]
+                                      },
+                                      "since": 3
+                                    },
                                     "state": {
                                       "rule": {
                                         "kind": "literal",
@@ -7537,6 +8520,86 @@
                                           "observable"
                                         ]
                                       }
+                                    },
+                                    "subscriptions": {
+                                      "optional": true,
+                                      "rule": {
+                                        "item": {
+                                          "fields": {
+                                            "filter": {
+                                              "optional": true,
+                                              "rule": {
+                                                "kind": "json"
+                                              }
+                                            },
+                                            "scope": {
+                                              "optional": true,
+                                              "rule": {
+                                                "kind": "one-of",
+                                                "rules": [
+                                                  {
+                                                    "fields": {
+                                                      "kind": {
+                                                        "rule": {
+                                                          "kind": "literal",
+                                                          "values": [
+                                                            "all"
+                                                          ]
+                                                        }
+                                                      }
+                                                    },
+                                                    "kind": "object"
+                                                  },
+                                                  {
+                                                    "fields": {
+                                                      "equals": {
+                                                        "rule": {
+                                                          "kind": "text"
+                                                        }
+                                                      },
+                                                      "kind": {
+                                                        "rule": {
+                                                          "kind": "literal",
+                                                          "values": [
+                                                            "subject"
+                                                          ]
+                                                        }
+                                                      }
+                                                    },
+                                                    "kind": "object"
+                                                  },
+                                                  {
+                                                    "fields": {
+                                                      "kind": {
+                                                        "rule": {
+                                                          "kind": "literal",
+                                                          "values": [
+                                                            "subject-prefix"
+                                                          ]
+                                                        }
+                                                      },
+                                                      "prefix": {
+                                                        "rule": {
+                                                          "kind": "text"
+                                                        }
+                                                      }
+                                                    },
+                                                    "kind": "object"
+                                                  }
+                                                ]
+                                              }
+                                            },
+                                            "type": {
+                                              "rule": {
+                                                "kind": "text"
+                                              }
+                                            }
+                                          },
+                                          "kind": "object"
+                                        },
+                                        "kind": "array"
+                                      },
+                                      "since": 3
                                     }
                                   },
                                   "kind": "object"
@@ -8362,6 +9425,13 @@
                   "kind": "array"
                 }
               },
+              "recorded": {
+                "optional": true,
+                "rule": {
+                  "kind": "count"
+                },
+                "since": 3
+              },
               "standing": {
                 "rule": {
                   "kind": "literal",
@@ -8483,6 +9553,125 @@
                     }
                   ]
                 }
+              },
+              "wakes": {
+                "optional": true,
+                "rule": {
+                  "item": {
+                    "fields": {
+                      "at": {
+                        "rule": {
+                          "kind": "instant"
+                        }
+                      },
+                      "by": {
+                        "rule": {
+                          "kind": "one-of",
+                          "rules": [
+                            {
+                              "fields": {
+                                "kind": {
+                                  "rule": {
+                                    "kind": "literal",
+                                    "values": [
+                                      "person"
+                                    ]
+                                  }
+                                },
+                                "principal": {
+                                  "rule": {
+                                    "kind": "text"
+                                  }
+                                }
+                              },
+                              "kind": "object"
+                            },
+                            {
+                              "fields": {
+                                "consumer": {
+                                  "rule": {
+                                    "kind": "text"
+                                  }
+                                },
+                                "kind": {
+                                  "rule": {
+                                    "kind": "literal",
+                                    "values": [
+                                      "agent"
+                                    ]
+                                  }
+                                },
+                                "principal": {
+                                  "rule": {
+                                    "kind": "text"
+                                  }
+                                }
+                              },
+                              "kind": "object"
+                            },
+                            {
+                              "fields": {
+                                "component": {
+                                  "rule": {
+                                    "kind": "text"
+                                  }
+                                },
+                                "kind": {
+                                  "rule": {
+                                    "kind": "literal",
+                                    "values": [
+                                      "system"
+                                    ]
+                                  }
+                                }
+                              },
+                              "kind": "object"
+                            }
+                          ]
+                        }
+                      },
+                      "members": {
+                        "rule": {
+                          "item": {
+                            "fields": {
+                              "member": {
+                                "rule": {
+                                  "kind": "text"
+                                }
+                              },
+                              "note": {
+                                "optional": true,
+                                "rule": {
+                                  "kind": "string"
+                                }
+                              },
+                              "role": {
+                                "rule": {
+                                  "kind": "string"
+                                }
+                              },
+                              "verified": {
+                                "rule": {
+                                  "kind": "boolean"
+                                }
+                              }
+                            },
+                            "kind": "object"
+                          },
+                          "kind": "array"
+                        }
+                      },
+                      "seq": {
+                        "rule": {
+                          "kind": "count"
+                        }
+                      }
+                    },
+                    "kind": "object"
+                  },
+                  "kind": "array"
+                },
+                "since": 3
               }
             },
             "kind": "object"
@@ -8515,6 +9704,13 @@
                 ]
               }
             },
+            "member": {
+              "optional": true,
+              "rule": {
+                "kind": "text"
+              },
+              "since": 3
+            },
             "tenant": {
               "rule": {
                 "kind": "tenant"
@@ -8584,11 +9780,137 @@
           },
           "protocol-rejected": true,
           "succeeded": {
-            "fields": {},
+            "fields": {
+              "following": {
+                "optional": true,
+                "rule": {
+                  "kind": "count"
+                },
+                "since": 3
+              },
+              "waiting": {
+                "optional": true,
+                "rule": {
+                  "item": {
+                    "kind": "string"
+                  },
+                  "kind": "array"
+                },
+                "since": 3
+              }
+            },
             "kind": "object"
           },
           "unknown": true
         }
+      },
+      "unfollow": {
+        "body": {
+          "fields": {
+            "drb": {
+              "rule": {
+                "kind": "text"
+              }
+            },
+            "member": {
+              "optional": true,
+              "rule": {
+                "kind": "text"
+              }
+            },
+            "tenant": {
+              "rule": {
+                "kind": "tenant"
+              }
+            }
+          },
+          "kind": "object"
+        },
+        "countsAsAccess": true,
+        "effect": "commit",
+        "identity": "login",
+        "limit": "small",
+        "outcomes": {
+          "basis-unavailable": true,
+          "denied": true,
+          "invalid": {
+            "fields": {
+              "code": {
+                "rule": {
+                  "kind": "text"
+                }
+              },
+              "detail": {
+                "optional": true,
+                "rule": {
+                  "kind": "parameters"
+                }
+              },
+              "next": {
+                "rule": {
+                  "kind": "string"
+                }
+              },
+              "reason": {
+                "rule": {
+                  "kind": "string"
+                }
+              }
+            },
+            "kind": "object"
+          },
+          "not-found": {
+            "fields": {
+              "code": {
+                "rule": {
+                  "kind": "text"
+                }
+              },
+              "detail": {
+                "optional": true,
+                "rule": {
+                  "kind": "parameters"
+                }
+              },
+              "next": {
+                "rule": {
+                  "kind": "string"
+                }
+              },
+              "reason": {
+                "rule": {
+                  "kind": "string"
+                }
+              }
+            },
+            "kind": "object"
+          },
+          "protocol-rejected": true,
+          "succeeded": {
+            "fields": {
+              "following": {
+                "optional": true,
+                "rule": {
+                  "kind": "count"
+                },
+                "since": 3
+              },
+              "waiting": {
+                "optional": true,
+                "rule": {
+                  "item": {
+                    "kind": "string"
+                  },
+                  "kind": "array"
+                },
+                "since": 3
+              }
+            },
+            "kind": "object"
+          },
+          "unknown": true
+        },
+        "since": 4
       },
       "unsubscribe": {
         "body": {
@@ -8603,6 +9925,13 @@
                 "kind": "text"
               }
             },
+            "member": {
+              "optional": true,
+              "rule": {
+                "kind": "text"
+              },
+              "since": 3
+            },
             "tenant": {
               "rule": {
                 "kind": "tenant"
@@ -8672,7 +10001,25 @@
           },
           "protocol-rejected": true,
           "succeeded": {
-            "fields": {},
+            "fields": {
+              "following": {
+                "optional": true,
+                "rule": {
+                  "kind": "count"
+                },
+                "since": 3
+              },
+              "waiting": {
+                "optional": true,
+                "rule": {
+                  "item": {
+                    "kind": "string"
+                  },
+                  "kind": "array"
+                },
+                "since": 3
+              }
+            },
             "kind": "object"
           },
           "unknown": true

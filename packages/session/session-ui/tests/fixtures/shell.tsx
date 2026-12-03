@@ -228,6 +228,7 @@ export async function mountModule(
     readonly strict?: boolean
     readonly webPreview?: SessionUiOptions['webPreview']
     readonly sidebarDrawn?: boolean
+    readonly drbPlace?: SessionUiOptions['drbPlace']
   } = {},
 ) {
   const { root, shell } = await startShell()
@@ -236,6 +237,7 @@ export async function mountModule(
     createSessionUiModule({
       ...TAKEN,
       ...(options.webPreview === undefined ? {} : { webPreview: options.webPreview }),
+      ...(options.drbPlace === undefined ? {} : { drbPlace: options.drbPlace }),
     }),
   )
   shell.tenant = scope

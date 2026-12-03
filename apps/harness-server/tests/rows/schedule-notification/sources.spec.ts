@@ -63,6 +63,16 @@ describe('the sources of the schedule', () => {
             { person: 'weak', agent: 'off' },
             false,
           ],
+          [
+            'archive.awaiting',
+            '归档等确认',
+            'standing',
+            'required',
+            ['person'],
+            [],
+            { person: 'strong', agent: 'off' },
+            false,
+          ],
         ],
       },
       {

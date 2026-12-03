@@ -35,7 +35,7 @@ export const webCommands: readonly WebCommand[] = [
   {
     name: 'search',
     summary:
-      'Search the web for one natural-language query. Returns titles, urls and short excerpts, not whole pages. Needs the Web setting exa.apiKey.',
+      'Search the web for one natural-language query. Returns titles, urls and short excerpts, not whole pages. Uses the selected search configuration.',
     program: {
       kind: 'data',
       external: true,

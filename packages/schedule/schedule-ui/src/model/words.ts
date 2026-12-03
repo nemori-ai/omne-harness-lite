@@ -48,9 +48,12 @@ const AUTHORED: Readonly<Record<ScheduleCard['author']['kind'], string>> = {
 export const scheduleName = (schedule: Pick<ScheduleCard, 'label' | 'author'>): string =>
   schedule.label ?? AUTHORED[schedule.author.kind]
 
-/** A session as a person knows it: 会话「its title」, or 一个会话 while its title cannot be read; never its reference. */
+const NAME_LENGTH = 15
+/** A session as a person knows it: 会话「its title」, cut when long, or 一个会话 while its title cannot be read; never its reference. */
 export function sessionText(title: string | null | undefined): string {
-  return title !== null && title !== undefined && title !== '' ? `会话「${title}」` : '一个会话'
+  if (title === null || title === undefined || title === '') return '一个会话'
+  const points = [...title]
+  return `会话「${points.length <= NAME_LENGTH ? title : `${points.slice(0, NAME_LENGTH).join('')}…`}」`
 }
 
 /** A local date-time of the tenant's zone, as a person reads it: `2026-11-30 17:00`. */
@@ -72,6 +75,13 @@ export function unplannedText(control: ScheduleCard['control']): string | undefi
   if (control === 'paused') return '暂停中，恢复之前不会到点。'
   return `${CONTROL_WORDS[control]}，不会再到点。`
 }
+
+const ARCHIVE_TARGET = /^([^:]+):(.+)\.[^.:]+:([^:]+)$/u
+export function archivePlace(target: string): string {
+  const [, , member, name] = ARCHIVE_TARGET.exec(target) ?? []
+  return member === undefined || name === undefined ? target : `「${member}」的 ${name}`
+}
+export const archiveDrb = (target: string): string | undefined => ARCHIVE_TARGET.exec(target)?.[1]
 
 /** What a schedule says of itself when it is not the normal one, in effect and able to run on time: the word its
  * row and its record both write, and the tone the record gives it. */

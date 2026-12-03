@@ -27,18 +27,39 @@ import { tenantDomainsKey } from '@omne-harness/sql-contract/cordis'
 import { TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY } from '../../entry/tenant-domain-scanner.ts'
 import { defineRow } from '../../row.ts'
 import { openRegisteredTenants } from '../registered-tenants.ts'
-import { liveCalls } from '../tool-bindings/live-calls.ts'
-import { drainOutbox, serialDrains, type OutboxReads } from './outbox.ts'
+import {
+  liveCallKey,
+  liveCallOrigin,
+  liveCalls,
+  lentOrigins,
+  type CallOrigin,
+} from '../tool-bindings/live-calls.ts'
+import { drainOutbox, serialDrains, withFirstPass, type OutboxReads } from './outbox.ts'
 import { drbAdmission, drbSource } from './source.ts'
 import { unsettledContribution } from './standing.ts'
 import { drbSubscriptions } from './subscriptions.ts'
 
-/** The tool call whose access is the asker's principal, while that call is open. */
-function callOf(ctx: Context) {
-  return (asker: Asker): string | undefined => {
-    for (const live of liveCalls(ctx).values())
-      if (live.principal === asker.principal) return live.call
+/** The session and the tool call whose access is the asker's principal, while that call is open. */
+function originOf(ctx: Context) {
+  const origin = liveCallOrigin(ctx)
+  return (asker: Asker): CallOrigin | undefined => {
+    for (const [key, live] of liveCalls(ctx))
+      if (live.principal === asker.principal)
+        return origin((JSON.parse(key) as [string, string])[0], live.call)
     return undefined
+  }
+}
+
+/** Names who a write is for while it runs, for Notification's record of who made the subscription. */
+function lending(ctx: Context) {
+  return async <T>(tenant: string, origin: CallOrigin, run: () => Promise<T>): Promise<T> => {
+    const key = liveCallKey(tenant, origin.call)
+    lentOrigins(ctx).set(key, origin)
+    try {
+      return await run()
+    } finally {
+      lentOrigins(ctx).delete(key)
+    }
   }
 }
 
@@ -81,13 +102,13 @@ export const drbNotificationRow = defineRow({
         'subscriptions',
         drbSubscriptions({
           subscriptions,
-          sending,
           consumers: () => ports.current().consumers,
-          callOf: callOf(child),
+          originOf: originOf(child),
+          lend: lending(child),
         }),
       )
       const reads: OutboxReads = { services, sending }
-      const drain = serialDrains(tenant => drainOutbox(reads, tenant))
+      const drain = serialDrains(withFirstPass(reads, tenant => drainOutbox(reads, tenant)))
       const changes = child.get(drbChangesKey) as DrbChangesService
       child.effect(() => changes.subscribe(tenant => void drain(tenant)), 'drb-notification.drain')
       const directory = child.get(tenantDomainsKey) as TenantDomains<unknown> | undefined

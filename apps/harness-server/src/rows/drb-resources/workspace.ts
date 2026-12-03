@@ -7,6 +7,7 @@ import type { WorkspaceOutsideFilesService } from '../workspace-outside-files/se
 import { filesScopeOf } from '../workspace-outside-files/reach.ts'
 
 export type WorkspaceSources = Readonly<{
+  now(): string
   instances(): Pick<WorkspaceInstances<unknown>, 'verify'> | undefined
   outsideFiles(): Pick<WorkspaceOutsideFilesService, 'read'> | undefined
 }>
@@ -19,6 +20,7 @@ const legalTenant = (asker: Asker) => {
 /** The workspace domain as the DRB kind `workspace` asks it, in the asker's name, at each question. */
 export function workspaceMemberPorts(sources: WorkspaceSources): WorkspaceMemberPorts {
   return {
+    now: () => sources.now(),
     async verify(asker, at) {
       const instances = sources.instances()
       if (instances === undefined)

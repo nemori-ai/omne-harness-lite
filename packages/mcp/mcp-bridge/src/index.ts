@@ -2,6 +2,7 @@ export {
   commandOf,
   commandText,
   endpointTool,
+  MCP_ENDPOINT_GATE,
   MCP_INVOKE_GATE,
   MCP_SOURCE_PREFIX,
   mcpActionExecutor,
@@ -9,6 +10,7 @@ export {
   PEER_TEXT_BEGIN,
   PEER_TEXT_END,
   type BridgeShape,
+  type EndpointGate,
   type EndpointTool,
   type UnadmittedAction,
   type UnadmittedReason,
@@ -22,6 +24,7 @@ export {
 } from './outcome.ts'
 export {
   createMcpEntrySource,
+  type EndpointGovernance,
   type McpBridgeDependencies,
   type McpEntrySource,
   type NamedEntry,

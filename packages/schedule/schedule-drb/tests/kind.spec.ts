@@ -1,90 +1,17 @@
 import type { Asker, Json, ResourceRef, Role, TenantId } from '@omne-harness/drb-contract'
-import {
-  ScheduleDefinitionSchema,
-  ScheduleViewSchema,
-  type ScheduleControl,
-  type ScheduleView,
-} from '@omne-harness/schedule-contract'
+import type { ScheduleView } from '@omne-harness/schedule-contract'
 import { createScheduleKind, type ScheduleLook } from '@omne-harness/schedule-drb'
 import { describe, expect, it } from 'vitest'
+import { ID, reminder, viewOf, WORK } from './views.ts'
 
 const ASKER: Asker = { tenant: 'tenant-1' as TenantId, principal: 'p1' }
 const ROLE: Role = { name: 'digest', purpose: 'the morning digest' }
-const ID = '00000000-0000-4000-8000-000000000001'
-const NOW = '2026-11-04T00:00:00.000Z'
 const NOT_FOUND = 'no schedule of this id, or you may not see it'
 const member = (scope?: Json): ResourceRef => ({
   kind: 'schedule',
   identity: ID,
   ...(scope === undefined ? {} : { scope }),
 })
-
-const WORK = {
-  kind: 'program',
-  programRef: 'drb.idle-check',
-  input: null,
-} as const
-const reminder = {
-  kind: 'reminder',
-  content: { title: null, body: 'Make tea' },
-  admissionPolicy: 'reminder-window-v1',
-  overlap: 'parallel',
-} as const
-const execution = {
-  kind: 'execution',
-  scope: { kind: 'fleet' },
-  catchUp: { kind: 'none' },
-  overlap: 'skip',
-  misfire: { kind: 'lapse' },
-  work: WORK,
-} as const
-
-type Standing = 'ready' | 'blocked' | 'terminallyInvalidated'
-function viewOf(
-  control: ScheduleControl,
-  standing: Standing = 'ready',
-  purpose: unknown = execution,
-): ScheduleView {
-  return ScheduleViewSchema.parse({
-    scheduleId: ID,
-    owner: { kind: 'tenant', tenantId: 't1', ownerId: 'alice' },
-    author: { kind: 'human', actorRef: 'alice' },
-    createdBy: 'alice',
-    createdAt: NOW,
-    definition: ScheduleDefinitionSchema.parse({
-      label: 'Morning digest',
-      recurrence: { kind: 'once', localAt: '2026-11-05T09:00:00' },
-      limits: { eligibleLimit: null, jobLimit: null, excludeDates: [] },
-      binding: { kind: 'explicit', timezone: 'UTC', calendar: null },
-      calendarOverlay: null,
-      purpose,
-    }),
-    revision: 4,
-    definitionRevision: 2,
-    stateRevision: 2,
-    timeRuleRevision: 1,
-    control,
-    standing: {
-      kind: standing,
-      generation: 1,
-      reasons: standing === 'ready' ? [] : ['calendar-missing'],
-      authorityEvidence: [],
-      since: NOW,
-      observedAt: NOW,
-    },
-    nextOccurrence: null,
-    predecessorId: null,
-    successorId: null,
-    promotedBy: null,
-    promotedAt: null,
-    discardedBy: null,
-    discardedAt: null,
-    sourceScheduleKey: null,
-    eligibleConsumed: 0,
-    acceptedJobCount: 0,
-    observedAt: NOW,
-  })
-}
 
 /** The schedule port as a double: it answers what the test sets, and keeps every id asked. */
 function world(answer: ScheduleLook | Error = { kind: 'read', view: viewOf('active') }) {
@@ -280,6 +207,24 @@ describe('the changes of a member', () => {
     ['unsupported when not seen', UNSEEN, { state: 'unsupported', reason: NOT_FOUND }],
   ])('%s', async (_, answer, changes) => {
     expect(await world(answer).kind.changes(member(), ASKER)).toEqual(changes)
+  })
+
+  it('writes one subscription for each event type of its Jobs, about this schedule', async () => {
+    const kind = createScheduleKind({
+      events: ['started', 'failed'],
+      view: async () => read(viewOf('active')),
+    })
+    const scope = { kind: 'subject', equals: ID }
+    expect(await kind.changes(member(), ASKER)).toEqual({
+      state: 'observable',
+      source: 'schedule.jobs',
+      filter: { scope },
+      subscriptions: [
+        { type: 'started', scope },
+        { type: 'failed', scope },
+      ],
+      standing: { state: 'watching' },
+    })
   })
 
   it('throws when the schedule cannot be read; gives a session nothing; settles nothing', async () => {

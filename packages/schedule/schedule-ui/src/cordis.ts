@@ -1,6 +1,7 @@
 export {
   createScheduleUiModule,
   scheduleJobTarget,
+  scheduleTarget,
   SCHEDULE_PAGE_ID,
   SCHEDULE_PAGE_ORDER,
   type ScheduleUiOptions,

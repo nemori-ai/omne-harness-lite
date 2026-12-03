@@ -14,6 +14,7 @@ import type {
   PortRead,
   RecordRead,
 } from '@omne-harness/drb-contract'
+import { pageOf } from '@omne-harness/drb-contract'
 import type { DrbCallSource } from './port.ts'
 import type { ArgumentsOf, DrbCommandName } from './protocol.ts'
 import { completed, reading, refusedText, unavailable, writing, type Answer } from './results.ts'
@@ -106,6 +107,8 @@ function viewOf(view: DrbView) {
     aggregate: view.aggregate,
     users: shownRead(view.users),
     subscribers: shownRead(view.subscribers),
+    ...(view.follows.length === 0 ? {} : { follows: view.follows }),
+    recorded: view.recorded,
     recent: view.recent.map(shownEntry),
     handoffs: view.handoffs.map(shownEntry),
     pending: view.pending,
@@ -136,15 +139,15 @@ const doOperation: Handler<'do'> = async (ready, params) => {
 }
 
 const find: Handler<'find'> = (ready, params) => {
-  const query = {
-    state: params.state ?? 'open',
-    text: params.text ?? '',
-    limit: params.limit ?? 20,
-  }
+  const limit = params.limit ?? 20
+  const query = { state: params.state ?? 'open', text: params.text ?? '', limit: limit + 1 }
   return reading(
     'find',
     () => ready.services.manage.list(ready.asker, query),
-    drbs => ({ drbs: drbs.map(drb => ({ ...headOf(drb), state: drb.life.state })) }),
+    found => {
+      const { items, more } = pageOf(found, limit)
+      return { drbs: items.map(drb => ({ ...headOf(drb), state: drb.life.state })), more }
+    },
   )
 }
 
@@ -228,13 +231,36 @@ const adjust: Handler<'adjust'> = (ready, params) =>
     ({ drb, added }) => ({ ...headOf(drb), added }),
   )
 
+const namedOf = (member: string | undefined) => (member === undefined ? {} : { member })
+const followOf = (consumer: string, drb: DrbId, member: string | undefined) =>
+  ({ recipient: { kind: 'session', consumer }, drb, member: member ?? null }) as const
+
+async function changesBroughtBy(ready: Ready, drb: DrbId, member: string | undefined) {
+  if (member === undefined) return {}
+  const view = await ready.services.manage.show(ready.asker, drb).catch(() => undefined)
+  const found =
+    view?.kind === 'done'
+      ? view.value.members?.find(each => [each.member.id, each.member.role.name].includes(member))
+      : undefined
+  return found === undefined ? {} : { brings: found.changes }
+}
+
 const subscribe: Handler<'subscribe'> = async (ready, params) => {
   const drb = await acting(ready, 'subscribe', params.drb)
   if (isAnswer(drb)) return drb
+  const level = params.level === undefined ? {} : { level: params.level }
+  let brought = {}
   return writing(
     'subscribe',
-    () => ready.services.use.subscribe(ready.asker, ready.session, drb, null),
-    () => ({ subscribed: drb }),
+    async () => {
+      const done = await ready.services.use.subscribe(ready.asker, {
+        ...followOf(ready.session, drb, params.member),
+        ...level,
+      })
+      if (done.kind === 'done') brought = await changesBroughtBy(ready, drb, params.member)
+      return done
+    },
+    value => ({ subscribed: drb, ...namedOf(params.member), ...level, ...brought, ...value }),
   )
 }
 
@@ -243,8 +269,8 @@ const unsubscribe: Handler<'unsubscribe'> = async (ready, params) => {
   if (isAnswer(drb)) return drb
   return writing(
     'unsubscribe',
-    () => ready.services.use.unsubscribe(ready.asker, ready.session, drb),
-    () => ({ unsubscribed: drb }),
+    () => ready.services.use.unsubscribe(ready.asker, followOf(ready.session, drb, params.member)),
+    () => ({ unsubscribed: drb, ...namedOf(params.member) }),
   )
 }
 
@@ -279,14 +305,14 @@ const history: Handler<'history'> = async (ready, params) => {
   const drb = await acting(ready, 'history', params.drb)
   if (isAnswer(drb)) return drb
   const after = params.after ?? 0
+  const limit = params.limit ?? 50
   return reading(
     'history',
-    () => ready.services.manage.history(ready.asker, drb, after, params.limit ?? 50, params.kinds),
-    records => ({
-      drb,
-      records: records.map(shownEntry),
-      after: records.at(-1)?.seq ?? after,
-    }),
+    () => ready.services.manage.history(ready.asker, drb, after, limit + 1, params.kinds),
+    read => {
+      const { items, more } = pageOf(read, limit)
+      return { drb, records: items.map(shownEntry), after: items.at(-1)?.seq ?? after, more }
+    },
   )
 }
 

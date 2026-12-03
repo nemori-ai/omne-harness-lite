@@ -30,7 +30,11 @@ export type ProgramSide =
   | Readonly<{ kind: 'closed' }>
 
 /** What a command answers: the text a reader gets and, when the answer has one, the value a program gets. */
-export type Answer = Readonly<{ text: string; data?: unknown }>
+export type Answer = Readonly<{
+  text: string
+  data?: unknown
+  failure?: import('@omne-harness/tool-contract').ProgramCallFailure
+}>
 
 /** The most one value handed to a program may take as JSON text. */
 export const PROGRAM_DATA_MAX_BYTES = 8 * 1024 * 1024
@@ -131,6 +135,7 @@ function answerParts(name: string, side: Data, maximum: number) {
           }),
       }),
     },
+    failure: value => value.failure,
     encode: value => succeed(value.data === undefined ? null : toJson(value.data)),
   }
   return {
@@ -216,9 +221,12 @@ export function commandOperation<A, E>(
   const parameters = { kind: 'declared', value: spec.parameters } as const
   const common = { kind: 'ordinary', parameters: spec.arguments, waits: [] } as const
   const bound = async (args: A, environment: E, execution: ToolExecutionContext) => {
-    const { text, data } = await run(args, environment, execution)
+    const { text, data, failure } = await run(args, environment, execution)
     const shown = bounded(text, maximum)
-    return isProgramCall(execution) && data !== undefined ? { text: shown, data } : { text: shown }
+    if (!isProgramCall(execution)) return { text: shown }
+    if (failure !== undefined)
+      return { text: shown, failure: { ...failure, message: bounded(failure.message, maximum) } }
+    return data === undefined ? { text: shown } : { text: shown, data }
   }
   if (side?.kind === 'data')
     return defineToolOperation<A, Answer, E, ToolMessageContentBlock, Declared>({

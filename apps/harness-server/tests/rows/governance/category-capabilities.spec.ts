@@ -105,6 +105,8 @@ function world(tools: readonly GovernanceCollectionMember[] = []) {
   let overlapped = false
   const declared = new Set<PermissionDeclaration>()
   const sources = new Map<string, unknown>()
+  const settled: string[] = []
+  let settling: 'done' | 'throws' = 'done'
 
   const service = {
     async contribute(
@@ -219,6 +221,13 @@ function world(tools: readonly GovernanceCollectionMember[] = []) {
       declared.add(declaration)
       return () => declared.delete(declaration)
     },
+    async settle(settings) {
+      const named = [...declared].some(
+        entry => `${entry.asset.category}:${entry.asset.name}` === settings.name,
+      )
+      settled.push(`${settings.name}@${settings.assetRef}${named ? '' : ' before its declaration'}`)
+      if (settling === 'throws') throw new Error('fixture: settle')
+    },
     warn: message => calls.push(`warn:${message}`),
   }
   const capabilities = createCategoryCapabilities(options)
@@ -241,6 +250,10 @@ function world(tools: readonly GovernanceCollectionMember[] = []) {
     activeLeases: () => leases.filter(lease => lease.state === 'active').length,
     selectedCount: () => selected.length,
     overlapped: () => overlapped,
+    settled: () => settled.splice(0),
+    settlingThrows() {
+      settling = 'throws'
+    },
     take() {
       return calls.splice(0).map(call => call.replace(/:sha256:.*/, ''))
     },
@@ -400,6 +413,77 @@ describe('from an adopted declaration', () => {
     w.hold([held('alpha', { version: '2' }), held('beta')])
     await w.changed()
     expect(w.take()).toEqual(['withdraw:registration-1', 'contribute', 'adopt:2'])
+    expect(w.declaredNames()).toEqual(['probe.alpha', 'probe.beta'])
+  })
+})
+
+describe('the stored values of a held capability are brought onto its current definition', () => {
+  it('once it is adopted and declared, each newly registered capability is settled once', async () => {
+    const w = world()
+    w.hold([held('alpha'), held('beta')])
+    await w.opened()
+    expect(w.settled()).toEqual(['probe:alpha@asset-alpha', 'probe:beta@asset-beta'])
+    await w.changed()
+    expect(w.settled()).toEqual([])
+  })
+
+  it('another version of a holding is settled again, the one that stayed is not', async () => {
+    const w = world()
+    w.hold([held('alpha'), held('beta')])
+    await w.opened()
+    w.settled()
+    w.hold([held('alpha', { version: '2' }), held('beta')])
+    await w.changed()
+    expect(w.settled()).toEqual(['probe:alpha@asset-alpha'])
+  })
+
+  it('one whose adoption did not happen waits for the adoption', async () => {
+    const w = world()
+    await w.opened()
+    w.hold([held('alpha')])
+    w.answers.adopt.push('unavailable')
+    await w.changed()
+    expect(w.settled()).toEqual([])
+    await w.changed()
+    expect(w.settled()).toEqual(['probe:alpha@asset-alpha'])
+  })
+
+  it('one that goes before its adoption is never settled', async () => {
+    const w = world()
+    await w.opened()
+    w.hold([held('alpha')])
+    w.answers.adopt.push('unavailable')
+    await w.changed()
+    w.hold([])
+    await w.changed()
+    w.hold([held('beta')])
+    await w.changed()
+    expect(w.settled()).toEqual(['probe:beta@asset-beta'])
+  })
+
+  it('one whose holding went while its withdrawal is not known is not settled, though its lease still stands', async () => {
+    const w = world()
+    await w.opened()
+    w.hold([held('alpha')])
+    w.answers.adopt.push('unavailable')
+    await w.changed()
+    w.hold([held('beta')])
+    w.answers.withdraw.push('unknown')
+    await w.changed()
+    expect(w.activeLeases()).toBe(2)
+    expect(w.settled()).toEqual(['probe:beta@asset-beta'])
+  })
+
+  it('a settling that throws is a warning: the adoption stands and the others are settled', async () => {
+    const w = world()
+    w.settlingThrows()
+    w.hold([held('alpha'), held('beta')])
+    expect(await w.opened()).toEqual({ kind: 'installed' })
+    expect(w.settled()).toEqual(['probe:alpha@asset-alpha', 'probe:beta@asset-beta'])
+    expect(w.take().filter(call => call.startsWith('warn'))).toEqual([
+      'warn:the stored settings of probe:alpha could not be brought onto its current definition',
+      'warn:the stored settings of probe:beta could not be brought onto its current definition',
+    ])
     expect(w.declaredNames()).toEqual(['probe.alpha', 'probe.beta'])
   })
 })

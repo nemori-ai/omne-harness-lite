@@ -10,6 +10,9 @@ import {
 import type { AssetChanges } from '@omne-harness/assets-cordis-contract/cordis'
 import { principalIssuerKey } from '@omne-harness/identity/cordis'
 import { defineRow } from '../../row.ts'
+import { tenantCodec } from '@omne-harness/legal-identity'
+import { releaseSearchConfigurations, WEB_SEARCH_CATEGORY } from '../web-search/category.ts'
+import { tenantAssetSettingsKey } from '../governance/tenant-settings-service.ts'
 import { tenantSettingsKey } from '../governance/tenant-settings-service.ts'
 import { memberActingOfCall } from '../server-entry/identity.ts'
 import { settingsSecretItemsKey } from '../settings/index.ts'
@@ -35,6 +38,23 @@ function settingsOf(ctx: Context): TenantSettingsPort {
 
 const plugin = createAssetsAccessPlugin({
   principals: targetTenantPrincipals,
+  settingsHolding: ctx => async (tenantText, row) => {
+    if (row.capability.category !== WEB_SEARCH_CATEGORY) return undefined
+    const tenant = tenantCodec.parse(tenantText)
+    if (!tenant.ok) return undefined
+    if (row.origin === 'official') {
+      return releaseSearchConfigurations().find(item => item.name === row.capability.name)?.holding
+        .ref.holding
+    }
+    const declared = await ctx.get(tenantAssetSettingsKey)?.declared(tenant.value)
+    return declared === undefined || declared === 'unknown'
+      ? undefined
+      : declared.find(
+          item =>
+            item.ref.asset.category === row.capability.category &&
+            item.ref.asset.name === row.capability.name,
+        )?.ref.holding
+  },
   settings: settingsOf,
   categories: ctx => ctx.get(assetCategoriesKey)?.view,
   management: ctx => ctx.get(assetManagementKey)?.management,
