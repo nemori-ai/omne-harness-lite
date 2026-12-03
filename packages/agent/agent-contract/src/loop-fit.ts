@@ -2,7 +2,7 @@ import type { ModelKind } from '@omne-harness/model-contract'
 import type { AgentDefinition } from './definition.ts'
 import type { LoopNodeCatalog, LoopNodeUse } from './loop-catalog.ts'
 import { checkLoopExpression, evaluateLoopExpression } from './loop-expression.ts'
-import type { LoopCallNode, LoopGraph, LoopRegion } from './loop-graph.ts'
+import { loopCalls, type LoopCallNode, type LoopGraph } from './loop-graph.ts'
 
 /** What a loop asks of the Agent definition it runs for, read from its graph. */
 export type LoopNeeds = Readonly<{
@@ -41,12 +41,6 @@ export type LoopFit =
 
 type Named = Exclude<LoopNodeUse['of'], 'model'>
 
-function callsOf(region: LoopRegion): LoopCallNode[] {
-  return Object.values(region.nodes).flatMap(node =>
-    node.kind === 'call' ? [node] : node.kind === 'map' ? callsOf(node.body) : [],
-  )
-}
-
 // A field names something only when its expression reads no data: a name from the data is judged at the call.
 function named(node: LoopCallNode, field: string): string[] {
   const written = node.request[field]
@@ -61,8 +55,9 @@ const sorted = <T extends string>(found: Iterable<T>): T[] => [...new Set(found)
 
 /** Everything the loop names for its calls, by the uses its catalog declares for each kind of node. */
 export function loopNeeds(graph: LoopGraph, catalog: LoopNodeCatalog): LoopNeeds {
-  const uses = callsOf(graph).flatMap(node =>
-    (catalog[node.entry]?.uses ?? []).map(use => ({ node, use })),
+  const calls = loopCalls(graph)
+  const uses = Object.entries(catalog).flatMap(([entry, { uses }]) =>
+    calls.flatMap(([, node]) => (node.entry === entry ? uses.map(use => ({ node, use })) : [])),
   )
   const names = (of: Named) =>
     sorted(
@@ -86,19 +81,18 @@ export function loopFit(loop: string, needs: LoopNeeds, standing: LoopStanding):
   const missing = (
     what: 'tool' | 'definition' | 'workflow',
     asked: readonly string[],
-    given: LoopNames,
-  ) => asked.filter(name => !within(given, name)).map((name): LoopLack => ({ what, name }))
-  const listed = (names: readonly string[]): LoopNames => ({ kind: 'listed', names })
+    given: (name: string) => boolean,
+  ) => asked.filter(name => !given(name)).map((name): LoopLack => ({ what, name }))
   const [first, ...rest]: LoopLack[] = [
     ...(within(standing.scope, loop) ? [] : [{ what: 'scope' as const, loop }]),
-    ...missing('tool', needs.tools, listed(standing.tools)),
-    ...missing('definition', needs.definitions, standing.definitions),
+    ...missing('tool', needs.tools, name => standing.tools.includes(name)),
+    ...missing('definition', needs.definitions, name => within(standing.definitions, name)),
     ...needs.modelKinds
       .filter(
         kind => standing.modelKinds.kind === 'listed' && !standing.modelKinds.kinds.includes(kind),
       )
       .map((kind): LoopLack => ({ what: 'model-kind', kind })),
-    ...missing('workflow', needs.workflows, standing.workflows),
+    ...missing('workflow', needs.workflows, name => within(standing.workflows, name)),
   ]
   return first === undefined ? { fits: true } : { fits: false, lacks: [first, ...rest] }
 }

@@ -164,6 +164,16 @@ describe('an Agent definition written as a directory with AGENT.md', () => {
     expect(await refusal(fields(NAMED), 'auditor')).toBe('name-mismatch')
   })
 
+  it.each([
+    ['defaultLoop: 7', 'defaultLoop is not a loop name'],
+    ['defaultLoop: true', 'defaultLoop is not a loop name'],
+    ['allowedLoops: careful', 'allowedLoops is not a list of loop names'],
+    ['allowedLoops: [default, true]', 'allowedLoops is not a list of loop names'],
+    ['allowedLoops: [default, default]', 'allowedLoops names a loop twice'],
+  ])('refuses %s and says why', async (written, why) => {
+    expect(await refusal(fields(NAMED.concat(written)))).toBe(`AGENT.md: ${why}`)
+  })
+
   it('refuses a scope of loops that leaves out the loop a session runs, and says which', async () => {
     expect(await refusal(fields(NAMED.concat('allowedLoops: [careful]')))).toBe(
       'AGENT.md: allowedLoops does not list default, the loop a session runs when it selects none',

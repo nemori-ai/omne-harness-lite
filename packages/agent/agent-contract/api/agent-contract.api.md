@@ -423,6 +423,7 @@
 - `judgeInputOrigin` · `judge-handoff.d.ts`
 - `judgeLoopExtensions` · `judge-extensions.d.ts`
 - `loopBodyContract` · `loop-package.d.ts`
+- `loopCalls` 仅类型 · `loop-graph.d.ts`
 - `loopConclusion` · `loop-outcome.d.ts`
 - `loopDefinitionCategoryDisplay` · `loop-definition.d.ts`
 - `loopDefinitionLayout` · `loop-package.d.ts`
@@ -2679,7 +2680,7 @@ export declare function evaluateLoopExpression(source: string, data: Readonly<Re
 import type { ModelKind } from '@omne-harness/model-contract';
 import type { AgentDefinition } from './definition.ts';
 import type { LoopNodeCatalog } from './loop-catalog.ts';
-import type { LoopGraph } from './loop-graph.ts';
+import { type LoopGraph } from './loop-graph.ts';
 export type LoopNeeds = Readonly<{
     tools: readonly string[];
     definitions: readonly string[];
@@ -2821,6 +2822,10 @@ export type LoopWay = Readonly<{
     bound: boolean;
 }>;
 export declare function loopNodeWays(node: LoopNode): readonly LoopWay[];
+export declare function loopCalls(region: LoopRegion): [
+    name: string,
+    node: LoopCallNode
+][];
 export declare function loopRegionReach({ start, nodes }: LoopRegion): ReadonlySet<string>;
 export declare function loopGraphData({ start, vars, nodes }: LoopRegion): LoopData;
 export {};

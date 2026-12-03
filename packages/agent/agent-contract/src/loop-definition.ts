@@ -6,7 +6,7 @@ import type { LoopPointPosition } from './extensions.ts'
 import { summaryProblem } from './judge-definition.ts'
 import { LOOP_DEFINITION_CATALOG } from './loop-catalog.ts'
 import { parseLoopGraph } from './loop-check.ts'
-import type { LoopGraph, LoopRegion } from './loop-graph.ts'
+import { loopCalls, type LoopGraph, type LoopRegion } from './loop-graph.ts'
 import { LOOP_NAME, LOOP_NAME_TEXT, OFFICIAL_LOOP_NAME } from './loop-name.ts'
 import type { LoopData } from './loop-record.ts'
 
@@ -211,12 +211,8 @@ function pointProblem(
   region: LoopRegion,
   points: readonly LoopPointDeclaration[],
 ): Decoded<never> | undefined {
-  for (const [name, node] of Object.entries(region.nodes)) {
-    if (node.kind === 'map') {
-      const inner = pointProblem(node.body, points)
-      if (inner !== undefined) return inner
-    }
-    if (node.kind !== 'call' || node.entry !== 'extend') continue
+  for (const [name, node] of loopCalls(region)) {
+    if (node.entry !== 'extend') continue
     const { point, side } = node.request
     const asked = point?.form === 'literal' ? point.value : null
     const declared = points.find(each => each.name === asked)

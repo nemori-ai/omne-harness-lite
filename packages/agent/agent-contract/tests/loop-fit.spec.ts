@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { z } from 'zod'
 import {
   LOOP_DEFINITION_CATALOG,
   definitionLoopStanding,
@@ -12,6 +13,7 @@ import {
 import { conversing, fanning, graphOf } from './loop-graph-samples.ts'
 
 const NOTHING: LoopNeeds = { tools: [], definitions: [], modelKinds: [], workflows: [] }
+const literal = (accepts: z.ZodType) => ({ form: 'literal' as const, required: false, accepts })
 
 const standing = (over: Partial<LoopStanding> = {}): LoopStanding => ({
   default: null,
@@ -42,6 +44,60 @@ describe('what a loop asks of the definition it runs for', () => {
     const graph = fanning()
     graph['nodes']['each']['body']['nodes']['read']['name'] = "item == 1 ? 'a' : 'b'"
     expect(loopNeeds(graphOf(graph), LOOP_DEFINITION_CATALOG)).toEqual(NOTHING)
+  })
+
+  it('a constant that is not text names nothing', () => {
+    const graph = fanning()
+    graph['nodes']['each']['body']['nodes']['read']['name'] = '1 + 1'
+    expect(loopNeeds(graphOf(graph), LOOP_DEFINITION_CATALOG)).toEqual(NOTHING)
+  })
+
+  it('a field written as a literal names what it says, and a field the node does not write names nothing', () => {
+    const graph = fanning()
+    const body = graph['nodes']['each']['body']['nodes']
+    body['read']['exits']['result'] = { set: { got: 'answer' }, to: 'review' }
+    body['review'] = {
+      kind: 'extend',
+      point: 'review',
+      side: 'before',
+      object: '{"text": "a draft"}',
+      exits: { passed: { to: 'ok' }, vetoed: { to: 'bad' } },
+    }
+    const catalog: LoopNodeCatalog = {
+      ...LOOP_DEFINITION_CATALOG,
+      extend: {
+        ...LOOP_DEFINITION_CATALOG.extend,
+        uses: [
+          { of: 'workflow', field: 'point' },
+          { of: 'definition', field: 'absent' },
+        ],
+      },
+    }
+    expect(loopNeeds(graphOf(graph, catalog), catalog)).toEqual({
+      ...NOTHING,
+      tools: ['read_file'],
+      workflows: ['review'],
+    })
+  })
+
+  it('a name that could come from the data is not asked for, even when its expression can be worked out without it', () => {
+    const graph = fanning()
+    graph['nodes']['each']['body']['nodes']['read']['name'] = "true || item == 1 ? 'a' : 'b'"
+    expect(loopNeeds(graphOf(graph), LOOP_DEFINITION_CATALOG)).toEqual(NOTHING)
+  })
+
+  it('a literal that is not text names nothing', () => {
+    const catalog: LoopNodeCatalog = {
+      ...LOOP_DEFINITION_CATALOG,
+      tool: {
+        ...LOOP_DEFINITION_CATALOG.tool,
+        fields: { ...LOOP_DEFINITION_CATALOG.tool.fields, times: literal(z.number()) },
+        uses: [{ of: 'tool', field: 'times' }],
+      },
+    }
+    const graph = fanning()
+    graph['nodes']['each']['body']['nodes']['read']['times'] = 2
+    expect(loopNeeds(graphOf(graph, catalog), catalog)).toEqual(NOTHING)
   })
 
   it('each name is asked for once, in order of name', () => {
