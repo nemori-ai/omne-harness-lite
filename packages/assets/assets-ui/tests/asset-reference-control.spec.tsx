@@ -3,7 +3,7 @@ import { readTenantText } from '@omne-harness/public-contract'
 import type { AssetsProtocol, AssetRowView } from '@omne-harness/assets-protocol'
 import type { ClientOf } from '@omne-harness/sdk/core'
 import { StrictMode } from 'react'
-import { act, cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AssetReferenceControl, assetReferenceValue } from '../src/view/asset-reference-control.tsx'
 
@@ -144,4 +144,33 @@ it('keeps the subscription when the same tenant is decoded again', async () => {
     await Promise.resolve()
   })
   expect(vi.mocked(api['list-assets']).mock.calls.length).toBe(before)
+})
+
+it('rereads a missing settings identity when the picker opens again', async () => {
+  const { settingsHolding: _, ...withoutHolding } = exa
+  const api = client([withoutHolding])
+  render(
+    <AssetReferenceControl
+      {...config}
+      client={api}
+      tenant={tenant}
+      subject={{ ...base, value: undefined }}
+      open={vi.fn()}
+    />,
+  )
+  await vi.waitFor(() => expect(screen.getByRole('combobox').hasAttribute('disabled')).toBe(false))
+  const before = vi.mocked(api['list-assets']).mock.calls.length
+  vi.mocked(api['list-assets']).mockResolvedValue({
+    outcome: 'succeeded',
+    body: { items: [exa], next: null, completeness: 'complete' },
+  })
+  await act(async () => fireEvent.keyDown(screen.getByRole('combobox'), { key: 'ArrowDown' }))
+  await vi.waitFor(() =>
+    expect(vi.mocked(api['list-assets']).mock.calls.length).toBeGreaterThan(before),
+  )
+  await vi.waitFor(() =>
+    expect(
+      screen.getByRole('option', { name: 'Exa', exact: true }).hasAttribute('aria-disabled'),
+    ).toBe(false),
+  )
 })

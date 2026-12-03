@@ -151,6 +151,9 @@ function ConfigurationChoices({
       <Select
         value={selected ?? 'default'}
         disabled={subject.disabled || snapshot.state !== 'ready'}
+        onOpenChange={opened => {
+          if (opened) void store.read()
+        }}
         onValueChange={key => {
           const choice = choices.find(item => item.key === key)
           if (choice?.value !== undefined && choice.row.enabled) subject.change(choice.value)

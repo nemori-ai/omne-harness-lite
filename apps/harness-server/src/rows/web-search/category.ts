@@ -9,6 +9,12 @@ import {
 import { writeJsonText } from '@omne-harness/json-text'
 import type { SettingDefinitions } from '@omne-harness/settings'
 import { z } from 'zod'
+import {
+  jinaSearchConfigurationSchema,
+  deepseekSearchConfigurationSchema,
+  kimiBasicSearchConfigurationSchema,
+  kimiProSearchConfigurationSchema,
+} from '@omne-harness/tool-host-local/web'
 import { officialHolding, officialItem, releaseDocument } from '../../assets/official-holdings.ts'
 
 export const WEB_SEARCH_CATEGORY = 'web-search'
@@ -24,10 +30,15 @@ export const webSearchConfigurationsPoint = heldPoint({
   key: 'the search configuration name',
   summary: 'Search configurations held by each tenant, independent of the engine implementation.',
 })
-const credential = z.strictObject({
-  item: z.string().regex(/^[a-zA-Z][a-zA-Z0-9]{0,63}$/u),
-  header: z.string().regex(/^[a-z][a-z0-9-]{0,63}$/u),
-})
+const credential = z
+  .strictObject({
+    item: z.string().regex(/^[a-zA-Z][a-zA-Z0-9]{0,63}$/u),
+    header: z.string().regex(/^[a-z][a-z0-9-]{0,63}$/u),
+    scheme: z.literal('bearer').optional(),
+  })
+  .refine(value => value.scheme === undefined || value.header === 'authorization', {
+    message: 'bearer scheme requires the authorization header',
+  })
 export const webSearchConfigurationSchema = z.strictObject({
   engine: z.string().regex(/^[a-z][a-z0-9.-]{0,63}$/u),
   protocolVersion: z.literal(1),
@@ -65,6 +76,41 @@ const presentation = (title: string, description: string) => ({
   clear: '恢复资产声明的默认值。',
   adoption: 'next-read' as const,
 })
+const optionSchemas = {
+  jina: jinaSearchConfigurationSchema,
+  deepseek: deepseekSearchConfigurationSchema,
+  'kimi-basic': kimiBasicSearchConfigurationSchema,
+  'kimi-pro': kimiProSearchConfigurationSchema,
+}
+// The engine checks its full schema; settings supports a bounded schema subset.
+function settingsSchema(
+  value: z.infer<ReturnType<typeof z.json>>,
+): z.infer<ReturnType<typeof z.json>> {
+  if (Array.isArray(value)) return value.map(settingsSchema)
+  if (value === null || typeof value !== 'object') return value
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([key]) => !['$schema', 'pattern', 'format'].includes(key))
+      .map(([key, child]) => [key, settingsSchema(child)]),
+  )
+}
+const projectedOptions = new Map<string, Record<string, z.infer<ReturnType<typeof z.json>>>>()
+function searchOptionsSchema(engine: string) {
+  const cached = projectedOptions.get(engine)
+  if (cached) return structuredClone(cached)
+  const schema = Object.entries(optionSchemas).find(([key]) => key === engine)?.[1]
+  if (!schema) return { type: 'object' }
+  const document = z.toJSONSchema(schema, {
+    io: 'input',
+    target: 'draft-7',
+    unrepresentable: 'any',
+  })
+  const result = settingsSchema(z.json().parse(document))
+  if (result === null || Array.isArray(result) || typeof result !== 'object')
+    throw new TypeError('search option schema must be an object')
+  projectedOptions.set(engine, result)
+  return structuredClone(result)
+}
 export function webSearchSettings(
   configuration: WebSearchConfiguration,
   name: string,
@@ -95,7 +141,7 @@ export function webSearchSettings(
       groupId: 'search',
       category: 'preference' as const,
       presentation: presentation('原生搜索选项', '由所选引擎校验的原生参数。'),
-      valueSchema: { type: 'object' },
+      valueSchema: searchOptionsSchema(configuration.engine),
       default: { kind: 'value' as const, value: configuration.options },
       merge: 'override' as const,
       sensitivity: 'ordinary' as const,
@@ -131,7 +177,9 @@ export function webSearchBodyContract(): SyncBodyContract {
       protocolVersion: 1,
       target: 'url',
       options: 'object',
-      credentials: [{ item: 'string', header: 'string' }],
+      credentials: [
+        { item: 'string', header: 'string', scheme: 'optional bearer; authorization only' },
+      ],
     }),
     judge(value) {
       const parsed = parseWebSearchConfiguration(readSnapshot(value))
@@ -183,6 +231,36 @@ const official = [
       credentials: [],
     },
   },
+  {
+    name: 'Jina',
+    configuration: {
+      engine: 'jina',
+      protocolVersion: 1,
+      target: 'https://s.jina.ai/',
+      options: { respondWith: 'no-content', excerptChars: 2000 },
+      credentials: [{ item: 'apiKey', header: 'authorization', scheme: 'bearer' }],
+    },
+  },
+  {
+    name: 'DeepSeek',
+    configuration: {
+      engine: 'deepseek',
+      protocolVersion: 1,
+      target: 'https://api.deepseek.com/v1/tools/search',
+      options: { need_content: false, excerptChars: 2000 },
+      credentials: [{ item: 'apiKey', header: 'authorization', scheme: 'bearer' }],
+    },
+  },
+  ...(['basic', 'pro'] as const).map(mode => ({
+    name: mode === 'basic' ? 'Kimi-Basic' : 'Kimi-Pro',
+    configuration: {
+      engine: `kimi-${mode}`,
+      protocolVersion: 1,
+      target: `https://api.moonshot.ai/v1/tools/${mode === 'basic' ? 'search' : 'search_pro'}`,
+      options: {},
+      credentials: [{ item: 'apiKey', header: 'authorization', scheme: 'bearer' }],
+    },
+  })),
 ] as const
 export function releaseSearchConfigurations() {
   return official.map(({ name, configuration }) => {
@@ -190,7 +268,7 @@ export function releaseSearchConfigurations() {
     const version = createHash('sha256').update(writeJsonText(body)).digest('hex')
     const holding = officialHolding({ contract: webSearchBodyContract(), name, version, body })
     if (holding.kind !== 'declared')
-      throw new Error(`invalid official search settings: ${JSON.stringify(holding)}`)
+      throw new Error(`invalid official search settings for ${name}: ${JSON.stringify(holding)}`)
     return { name, body, version, holding }
   })
 }
