@@ -1,13 +1,12 @@
 // @module-tag slow
 import { afterEach, describe, expect, it } from 'vitest'
 import type {
-  LoopData,
   LoopExtensionDeclaration,
   LoopPointInput,
   LoopPointPosition,
   LoopRecordEntry,
 } from '@omne-harness/agent-contract'
-import type { LoopScript } from '@omne-harness/agent-contract/testing'
+import { reactLoop } from '@omne-harness/agent-contract/testing'
 import {
   createScriptedMessageHandoff,
   testAdoption,
@@ -15,7 +14,7 @@ import {
 } from '@omne-harness/agent/testing'
 import { succeed } from '@omne-harness/operation-result'
 import { scriptedCompaction, type CompactionStep } from './compaction-world.ts'
-import { appendedTo, cancelRun, openLoop, resolvedBy } from './loop-world.ts'
+import { appendedTo, cancelRun, openLoop, resolvedBy, heardBy } from './loop-world.ts'
 import {
   openW2World,
   replyText,
@@ -30,24 +29,8 @@ afterEach(async () => {
   for (const world of worlds.splice(0)) await world.close()
 })
 
-type Reply = Readonly<{ blocked?: string; actions?: readonly { id: string }[] }>
-
 // The loop compacts when model() says the request needs it, then asks again; actions are acted as they come.
-const heard: LoopData[] = []
-const compacting: LoopScript = async call => {
-  heard.splice(0)
-  await call('take')
-  let reply = (await call('model')) as Reply
-  for (;;) {
-    heard.push(reply as LoopData)
-    if (reply.blocked === 'needs-compaction') heard.push(await call('compact'))
-    else if ((reply.actions ?? []).length > 0)
-      heard.push(await call('act', { ids: (reply.actions ?? []).map(action => action.id) }))
-    else break
-    reply = (await call('model')) as Reply
-  }
-  return call('finish')
-}
+const compacting = reactLoop({ compaction: true, hear: 'all' })
 
 // The first reply is long enough that the next request needs compaction; the reply after it ends the round.
 const LONG = 'memo '.repeat(1_200)
@@ -109,7 +92,7 @@ describe('a loop execution whose request needs compaction', () => {
     await w.createSession('loop-compaction')
     await w.runRound(1, 'read it', 60_000)
     expect(await w.lastOutcome()).toBe('completed')
-    expect(heard).toMatchObject([
+    expect(heardBy(w)).toMatchObject([
       { ok: true, actions: [{ id: 'call-read' }] },
       { outcomes: [{ id: 'call-read', kind: 'result' }] },
       { ok: false, blocked: 'needs-compaction' },
@@ -285,7 +268,7 @@ describe('a model call that fails', () => {
       },
     ])
     expect(await terminalCause(w)).toEqual(endOf(landed).map(end => end.record))
-    expect(heard).toEqual([])
+    expect(heardBy(w)).toEqual([])
   })
 
   it('fails as cut off, with no fault, when the call completed with only part of a reply', async () => {

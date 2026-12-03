@@ -1,11 +1,17 @@
 import { createHash } from 'node:crypto'
 import { readJsonText } from '@omne-harness/json-text'
-import { fail, succeed } from '@omne-harness/operation-result'
+import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { defineSchema, jsonSchemaDefinition } from '@omne-harness/schema-provider'
-import type { ToolProgramAccess, ToolReturnDeclaration } from '@omne-harness/tool-contract'
+import type {
+  Adoption,
+  ToolProgramAccess,
+  ToolResultData,
+  ToolReturnDeclaration,
+} from '@omne-harness/tool-contract'
 import {
   describedAdoption,
   type OutputCodec,
+  type ToolProgramContract,
   type TextRenderer,
   type ToolProgramOutput,
   type ToolReturnValidator,
@@ -39,8 +45,7 @@ const ANSWER_DOCUMENT = {
 } as const
 
 /** A program finds and reads models and calls them; the provider overview is for a reader. */
-const isOpen = (name: ModelsCommandName) =>
-  name === 'search' || name === 'inspect' || name === 'chat' || name === 'decide'
+const isOpen = (name: ModelsCommandName) => name !== 'help' && name !== 'providers'
 export const programAccessOf = (name: ModelsCommandName): ToolProgramAccess =>
   isOpen(name) ? { kind: 'open', unless: [] } : { kind: 'closed' }
 
@@ -63,6 +68,30 @@ const answerCodec = describedAdoption({
   changes: 'An answer as UTF-8 JSON: the text for a reader and the value for a program.',
 })
 
+function programDeclaration(name: ModelsCommandName): ToolReturnDeclaration['program'] {
+  const id = `${OWNER}/program/${name}`
+  return !isOpen(name)
+    ? { kind: 'none' }
+    : {
+        kind: 'json',
+        contract: dataContract,
+        schema: identityOf(id, DOCUMENT),
+        definition: { schema: tree(DOCUMENT), vocabulary: modelsAdoption, descriptions: [] },
+        maxBytes: DATA_MAX_BYTES,
+        external: false,
+      }
+}
+
+export function programValue(
+  name: ModelsCommandName,
+  data: unknown,
+): Outcome<ToolResultData, Readonly<{ reason: string }>> {
+  const read = readJsonText(JSON.stringify(data), LIMITS)
+  if (read.kind !== 'ok') return fail({ reason: 'data-not-bounded-json' })
+  const schema = identityOf(`${OWNER}/program/${name}`, DOCUMENT)
+  return succeed({ kind: 'json', contract: dataContract, schema, value: read.value })
+}
+
 export function answerReturns(
   name: ModelsCommandName,
   body: Extract<ToolReturnDeclaration, { kind: 'ordinary' }>['body'],
@@ -78,19 +107,48 @@ export function answerReturns(
         definition: { schema: tree(ANSWER_DOCUMENT), vocabulary: modelsAdoption, descriptions: [] },
       },
     },
-    program: !isOpen(name)
-      ? { kind: 'none' }
-      : {
-          kind: 'json',
-          contract: dataContract,
-          schema: identityOf(id, DOCUMENT),
-          definition: { schema: tree(DOCUMENT), vocabulary: modelsAdoption, descriptions: [] },
-          maxBytes: DATA_MAX_BYTES,
-          external: false,
-        },
+    program: programDeclaration(name),
     body,
     offloading: { inline: { kind: 'system' }, retention: { kind: 'system' } },
   }
+}
+
+/** The return of a command whose result its author renders: blocks, and the value for a program. */
+export function renderedReturns(
+  name: ModelsCommandName,
+  body: Extract<ToolReturnDeclaration, { kind: 'structured' }>['body'],
+  contract: Adoption,
+): Extract<ToolReturnDeclaration, { kind: 'structured' }> {
+  return {
+    kind: 'structured',
+    value: { kind: 'tool-result', contract },
+    program: programDeclaration(name),
+    body,
+    offloading: { inline: { kind: 'system' }, retention: { kind: 'system' } },
+  }
+}
+
+export function programContract(name: ModelsCommandName): ToolProgramContract {
+  const program = programSchema(name)
+  return program === null ? { kind: 'none' } : { kind: 'json', ...program }
+}
+
+function programSchema(name: ModelsCommandName) {
+  const id = `${OWNER}/program/${name}`
+  return !isOpen(name)
+    ? null
+    : {
+        adoption: dataContract,
+        schema: {
+          identity: identityOf(id, DOCUMENT),
+          maxBytes: DATA_MAX_BYTES,
+          ref: defineSchema<unknown>({
+            id,
+            load: async () =>
+              jsonSchemaDefinition<unknown>({ document: DOCUMENT, numbers: 'exact-or-reject' }),
+          }),
+        },
+      }
 }
 
 const isSaid = (value: unknown): value is Said =>
@@ -106,7 +164,7 @@ export type AnswerParts = Readonly<{
 
 /** The codec, the check, the text and the program value of a command. */
 export function answerParts(name: ModelsCommandName, maximum: number): AnswerParts {
-  const id = `${OWNER}/program/${name}`
+  const program = programSchema(name)
   return {
     codec: {
       adoption: answerCodec,
@@ -131,28 +189,20 @@ export function answerParts(name: ModelsCommandName, maximum: number): AnswerPar
           : fail({ reason: 'the Models result exceeds resultMaxBytes' }),
     },
     renderer: { render: (value: Said) => succeed(value.text) },
-    program: !isOpen(name)
-      ? { kind: 'none' }
-      : {
-          kind: 'json',
-          adoption: dataContract,
-          schema: {
-            identity: identityOf(id, DOCUMENT),
-            maxBytes: DATA_MAX_BYTES,
-            ref: defineSchema<unknown>({
-              id,
-              load: async () =>
-                jsonSchemaDefinition<unknown>({ document: DOCUMENT, numbers: 'exact-or-reject' }),
-            }),
+    program:
+      program === null
+        ? { kind: 'none' }
+        : {
+            kind: 'json',
+            ...program,
+            encode(value) {
+              if (value.data === undefined) return succeed(null)
+              const read = readJsonText(JSON.stringify(value.data), LIMITS)
+              return read.kind === 'ok'
+                ? succeed(read.value)
+                : fail({ reason: 'data-not-bounded-json' })
+            },
           },
-          encode(value) {
-            if (value.data === undefined) return succeed(null)
-            const read = readJsonText(JSON.stringify(value.data), LIMITS)
-            return read.kind === 'ok'
-              ? succeed(read.value)
-              : fail({ reason: 'data-not-bounded-json' })
-          },
-        },
   }
 }
 

@@ -46,6 +46,7 @@ const operations: readonly Operation[] = [
         ...mutation,
         initial: [acceptedInput('input-1')],
         grant: null,
+        attendance: 'attended',
         loop: 'script',
       }),
   },
@@ -86,7 +87,6 @@ async function setup() {
   const loops = {
     journal: { loadLoop: async () => fail(away) },
     definitions: { resolve: async () => fail(away) },
-    programs: {},
     runs: {},
   }
   const { dependencies, calls } = watched({ ...assembly.dependencies, loops } as never)

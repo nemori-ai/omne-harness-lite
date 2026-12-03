@@ -1,4 +1,5 @@
 // @module-tag slow
+import { loopsOf, type TestLoop } from './test-loops.ts'
 import { mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -6,9 +7,10 @@ import { afterEach, describe, expect, it } from 'vitest'
 import type {
   AgentExecutionId,
   AgentOperationId,
+  LoopData,
   LoopExtensionDeclaration,
 } from '@omne-harness/agent-contract'
-import { scriptedLoops, type LoopScript } from '@omne-harness/agent-contract/testing'
+import { straightLoop } from '@omne-harness/agent-contract/testing'
 import {
   agentExecutionRecoveryKey,
   agentJournalKey,
@@ -28,11 +30,9 @@ afterEach(async () => {
   for (const root of roots.splice(0)) await rm(root, { recursive: true, force: true })
 })
 
-const reader: LoopScript = async call => {
-  await call('take')
-  await call('tool', { name: 'read_file', arguments: { path: 'README.md' } })
-  return call('finish', 'read')
-}
+const reader = straightLoop(['take', ['tool', 'read_file', { path: 'README.md' }]], {
+  finish: 'read',
+})
 
 const never = () => Promise.withResolvers<void>().promise
 
@@ -56,34 +56,36 @@ const reload = (w: W2World, execution: AgentExecutionId, authority: unknown) =>
     reason: evidenceOf('w2/reload'),
   })
 
-// A world whose loop definitions hold the script at another version than the one the record adopted.
+// A world whose loop definitions hold the loop at the version `held` answers; `asked` keeps the versions asked for.
 async function atVersion(
-  script: LoopScript,
+  loop: TestLoop,
   options: Parameters<typeof openLoop>[2],
-  version: string,
+  held: () => string,
 ) {
-  const loops = scriptedLoops<unknown>({ script })
+  const loops = loopsOf({ tested: loop })
+  const asked: (string | undefined)[] = []
   const w = await openW2World({
     ...options,
     loops: {
       ...loops,
       definitions: {
         resolve: async input => {
-          const held = await loops.definitions.resolve(input)
-          return 'ok' in held ? succeed({ ...held.ok, version }) : held
+          asked.push(input.version)
+          const found = await loops.definitions.resolve(input)
+          return 'ok' in found ? succeed({ ...found.ok, version: held() }) : found
         },
       },
     },
   })
   worlds.push(w)
-  loops.choose('script')
-  return w
+  loops.choose('tested')
+  return { w, asked }
 }
 
 // The next process: Session finds the execution handed back and takes it up; Tool, asked about the call the last
 // process started, settles it.
-async function nextProcess(root: string) {
-  const w = await openLoop(worlds, reader, {
+async function nextProcess(root: string, loop: TestLoop = reader) {
+  const w = await openLoop(worlds, loop, {
     model: silent,
     tool: () => ({ content: [replyText('again', 'asked again')] }),
     root,
@@ -168,19 +170,68 @@ describe('a loop execution handed over while its tool call is out', () => {
     }, 150_000)
 })
 
+describe('a loop execution nobody attends, handed over while its tool call is out', () => {
+  it('goes on in the next process by the graph derived for nobody: its record pinned the attendance (C6)', async () => {
+    const on = { to: 'wait' }
+    const again = (to: string) => ({ vetoed: { to, back: 'budget' } })
+    // After the read it waits for a person; where nobody attends, that wait is passed by its exit for nobody.
+    const lonely = {
+      start: 'take',
+      nodes: {
+        take: { kind: 'take', exits: { taken: { to: 'read' } } },
+        read: {
+          kind: 'tool',
+          name: '"read_file"',
+          arguments: '{"path": "README.md"}',
+          exits: { result: on, failed: on, blocked: on },
+        },
+        wait: {
+          kind: 'take',
+          wait: true,
+          exits: { taken: { to: 'met' }, nobody: { to: 'alone' } },
+        },
+        met: { kind: 'finish', reply: '"met"', exits: again('met') },
+        alone: { kind: 'finish', reply: '"alone"', exits: again('alone') },
+      },
+    } as LoopData
+    const root = await realpath(await mkdtemp(join(tmpdir(), 'loop-unattended-')))
+    roots.push(root)
+    const first = await openLoop([], lonely, {
+      model: silent,
+      tool: () => ({ content: [replyText('read', 'read')], hold: never() }),
+      root,
+    })
+    await first.createSession('loop-unattended-handover', { attendance: 'unattended' })
+    await first.accept('in-1', 'read it')
+    await first.until(() => first.tools.invoke.calls.length === 1, 15_000)
+    expect(await first.stopHost()).toEqual({ kind: 'settled' })
+    await first.close()
+
+    const { w, landed } = await nextProcess(root, lonely)
+    expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
+    expect(landed.filter(entry => entry.kind === 'taken')).toEqual([])
+    expect(landed.filter(entry => entry.kind === 'issued')).toEqual([
+      { kind: 'issued', call: 3, target: { kind: 'finish', outcome: { kind: 'complete' } } },
+    ])
+  }, 150_000)
+})
+
 describe('a loop execution taken up when the loop it adopted is held at another version', () => {
-  it('stops failed at its take-up, saying which version it adopted (Agent SPEC 167)', async () => {
-    const waiter: LoopScript = async call => {
-      await call('take')
-      await call('take', { wait: true })
-      return call('finish', 'done')
-    }
+  it('is not taken up while the version it pinned cannot be fetched, and goes on from its record in a process that can (D4)', async () => {
+    const waiter = {
+      start: 'take',
+      nodes: {
+        take: { kind: 'take', exits: { taken: { to: 'wait' } } },
+        wait: { kind: 'take', wait: true, exits: { taken: { to: 'end' }, nobody: { to: 'end' } } },
+        end: { kind: 'finish', reply: '"done"', exits: { vetoed: { to: 'end', back: 'budget' } } },
+      },
+    } as LoopData
     const root = await realpath(await mkdtemp(join(tmpdir(), 'loop-version-')))
     roots.push(root)
     const first = await openLoop([], waiter, { model: silent, tool: () => ({ content: [] }), root })
     await first.createSession('loop-version')
     await first.accept('in-1', 'wait for more')
-    // The first input is taken; the script asks for more and sleeps on that wait, where the stop hands it over.
+    // The first input is taken; the loop asks for more and sleeps on that wait, where the stop hands it over.
     await first.until(async () => {
       const execution = await first.execution().catch(() => null)
       if (execution === null) return false
@@ -190,26 +241,87 @@ describe('a loop execution taken up when the loop it adopted is held at another 
     expect(await first.stopHost()).toEqual({ kind: 'settled' })
     await first.close()
 
-    const w = await atVersion(
-      waiter,
-      { model: silent, tool: () => ({ content: [] }), root, deployedTenants: [TENANT] },
-      '2',
-    )
+    const options = {
+      model: silent,
+      tool: () => ({ content: [] }),
+      root,
+      deployedTenants: [TENANT],
+    }
+    // The take-up asks for the pinned version and is answered another: nothing is attached, the run is not ended.
+    const away = await atVersion(waiter, options, () => '2')
+    await away.w.until(() => away.asked.length === 1, 60_000)
+    expect(await away.w.stopHost()).toEqual({ kind: 'settled' })
+    expect(away.asked).toEqual(['1'])
+    expect(away.w.endedRuns()).toEqual([])
+    worlds.splice(worlds.indexOf(away.w), 1)
+    await away.w.close()
+
+    const { w, asked } = await atVersion(waiter, options, () => '1')
+    await w.until(() => asked.length === 1, 60_000)
+    await w.accept('in-2', 'go on')
     await w.until(() => w.endedRuns().length === 1, 60_000)
-    expect(w.endedRuns().map(run => run.outcome)).toEqual(['failed'])
-    expect(w.warnings.join('\n')).toContain(
-      'the adopted loop script version 1 is no longer held (now 2)',
+    expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
+  }, 150_000)
+})
+
+describe('a loop execution taken up when the same name and version answer another graph', () => {
+  it('stops at the call where the new drive asks otherwise than the record holds', async () => {
+    const reading = (name: string) => ({
+      start: 'take',
+      nodes: {
+        take: { kind: 'take', exits: { taken: { to: 'read' } } },
+        read: {
+          kind: 'tool',
+          name: JSON.stringify(name),
+          arguments: '{"path": "README.md"}',
+          exits: { result: { to: 'wait' }, failed: { to: 'wait' }, blocked: { to: 'wait' } },
+        },
+        wait: { kind: 'take', wait: true, exits: { taken: { to: 'end' }, nobody: { to: 'end' } } },
+        end: { kind: 'finish', exits: { vetoed: { to: 'end', back: 'budget' } } },
+      },
+    })
+    const root = await realpath(await mkdtemp(join(tmpdir(), 'loop-drift-')))
+    roots.push(root)
+    const tool = () => ({ content: [] })
+    const first = await openLoop([], reading('read_file') as LoopData, {
+      model: silent,
+      tool,
+      root,
+    })
+    await first.createSession('loop-drift')
+    await first.accept('in-1', 'read the readme')
+    await first.until(async () => {
+      const execution = await first.execution().catch(() => null)
+      if (execution === null) return false
+      const read = await loopJournal(first).loadLoop({ ...first.agentAccess, execution })
+      return 'ok' in read && read.ok.entries.some(entry => entry.kind === 'fed' && entry.call === 2)
+    }, 15_000)
+    expect(await first.stopHost()).toEqual({ kind: 'settled' })
+    await first.close()
+
+    const w = await openLoop(worlds, reading('list_files') as LoopData, {
+      model: silent,
+      tool,
+      root,
+      deployedTenants: [TENANT],
+    })
+    await w.until(() => w.endedRuns().length === 1, 60_000)
+    const [ended] = w.endedRuns()
+    if (ended === undefined) throw new Error('the Run did not end')
+    expect(await w.runEnd(ended.run)).toMatchObject({
+      conclusion: 'fail',
+      failure: { kind: 'node-failed', node: 'loop:tested', category: 'invariant' },
+    })
+    expect(JSON.stringify(await w.runEnd(ended.run))).toContain(
+      'call 2: the record has tool read_file, not tool list_files',
     )
+    expect(w.tools.invoke.calls).toHaveLength(0)
   }, 150_000)
 })
 
 describe('a loop execution that is ending', () => {
   it('refuses the handover, and the ordered stop names it as not handed over', async () => {
-    const talker: LoopScript = async call => {
-      await call('take')
-      await call('model')
-      return call('finish', 'never reached')
-    }
+    const talker = straightLoop(['take', 'model'], { finish: 'never reached' })
     const w = await openLoop(worlds, talker, {
       model: () => ({ parts: [replyText('r', 'too late')], reason: 'stop', hold: never() }),
       tool: () => ({ content: [] }),
@@ -247,11 +359,7 @@ describe('a loop execution that is ending', () => {
   })
 
   it('refuses the reload while its finish is asked, and the ordered stop hands it over (Agent SPEC 170, 171)', async () => {
-    const talker: LoopScript = async call => {
-      await call('take')
-      await call('model')
-      return call('finish', 'done')
-    }
+    const talker = straightLoop(['take', 'model'], { finish: 'done' })
     const declaration: LoopExtensionDeclaration = {
       name: 'hold',
       position: 'before_terminal',
@@ -353,11 +461,7 @@ describe('a loop execution asked to hand over by a reload and by the ordered sto
 
 describe('a loop execution driven by a runtime', () => {
   it('prepares its requests with the definition the runtime is bound to: the record keeps none (Agent SPEC 171)', async () => {
-    const talker: LoopScript = async call => {
-      await call('take')
-      await call('model')
-      return call('finish', 'done')
-    }
+    const talker = straightLoop(['take', 'model'], { finish: 'done' })
     const w = await openLoop(worlds, talker, {
       model: () => ({ parts: [replyText('said', 'said')], reason: 'stop' }),
       tool: () => ({ content: [] }),

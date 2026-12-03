@@ -14,6 +14,7 @@ it('the cordis entry exports the plugins and the credential service function, no
     'modelProviderCategoryPlugin',
     'serveModelCredential',
     'serveModelDecisionPreparation',
+    'serveModelGenerationPreparation',
     'serveModelLiveCalls',
     'serveModelLivePreparation',
     'serveModelPreferences',

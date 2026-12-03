@@ -197,7 +197,7 @@ describe('the Loops commands', () => {
     expect(await test.run('current', {}, loops)).toBe('done Loops current loop=planner')
   })
 
-  it('selects a loop for the next runs, and default goes back to the built-in loop', async () => {
+  it('selects a loop for the next runs; default selects the built-in loop by its name (D6)', async () => {
     const test = fixture()
     const { mocks, loops } = port()
     expect(await test.run('use', { name: 'planner' }, loops)).toBe(
@@ -206,7 +206,7 @@ describe('the Loops commands', () => {
     expect(await test.run('use', { name: 'default' }, loops)).toContain(
       'done Loops use loop=default changed=true',
     )
-    expect(mocks.use.mock.calls).toEqual([['planner'], [null]])
+    expect(mocks.use.mock.calls).toEqual([['planner'], ['default']])
     mocks.use.mockResolvedValueOnce({ ok: 'unchanged' })
     expect(await test.run('use', { name: 'planner' }, loops)).toBe(
       'done Loops use loop=planner changed=false\nThis session already runs on it.',

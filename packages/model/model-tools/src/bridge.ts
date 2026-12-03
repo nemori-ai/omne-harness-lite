@@ -22,7 +22,7 @@ import type {
 } from '@omne-harness/tool-contract/provider'
 import { callWait, callWaitAnswer, digestOf, readCallWaitRequest } from './contract.ts'
 import { modelCallOf } from './identities.ts'
-import { contentOf } from './outcome.ts'
+import { contentOf, generationContent } from './outcome.ts'
 import { OWNER } from './protocol.ts'
 
 type Access = CallAccess<unknown>
@@ -115,6 +115,14 @@ const closing = (access: Access, wait: ToolWaitId, terminal: DurableEvidence, ca
     cause,
   ])
 
+async function accountOf(access: Access, found: Waited) {
+  const read = await found.model.calls
+    .dispatches({ principal: access.principal, tenant: access.tenant, call: found.state.call })
+    .catch(() => undefined)
+  if (read === undefined || 'failure' in read) return null
+  return read.ok.findLast(record => record.account !== null)?.account ?? null
+}
+
 async function readContent(access: Access, found: Waited, settlement: Settlement) {
   const { model, reference, state } = found
   const opened = await model.consumption
@@ -147,7 +155,9 @@ async function readContent(access: Access, found: Waited, settlement: Settlement
   } finally {
     await model.consumption.closeRead({ ...scope, read: lease }).catch(() => undefined)
   }
-  return contentOf(state.consumer.purpose, parts)
+  return state.consumer.purpose === 'generate'
+    ? generationContent(parts, await accountOf(access, found))
+    : contentOf(state.consumer.purpose, parts)
 }
 
 async function answerOf(access: Access, found: Waited, settlement: Settlement) {

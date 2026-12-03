@@ -18,6 +18,7 @@ import {
   type EffectIntent,
   type Failure,
   type LoopData,
+  type LoopAttendance,
   type LoopDefinition,
   type LoopDefinitions,
   type LoopCall,
@@ -26,7 +27,6 @@ import {
   type LoopIssueTarget,
   type LoopJournalCommit,
   type LoopOutcome,
-  type LoopPrograms,
   type LoopRecordEntry,
   type LoopRecordRead,
   type LoopRecordView,
@@ -60,7 +60,8 @@ import { CallLife, openActions, type Stance } from './call-life.ts'
 import { PassRun } from './pass-run.ts'
 import { CompactSteps } from './compact-steps.ts'
 import { isSaid, MessageSteps } from './message-steps.ts'
-import { wake, type AskedCall } from './replay.ts'
+import { graphDecider, type GraphDecider } from './graph-decider.ts'
+import type { AskedCall } from './loop-request.ts'
 import {
   chainOf,
   concludeMember,
@@ -101,7 +102,6 @@ import type { PassEffect } from '../extension-chain.ts'
 export type LoopEnginePorts<P> = Readonly<{
   journal: AgentLoopJournal<P>
   definitions: LoopDefinitions<P>
-  programs: LoopPrograms<P>
   runs: RunCancels<P>
 }>
 
@@ -158,8 +158,11 @@ export type DriveFor<P> = Readonly<{
   definition: Adoption
   jointCommits: AgentConfiguration['jointCommits']
   loop: LoopDefinition
+  attendance: LoopAttendance
+  closes: boolean
   backoffMs: number
   callLimit: number
+  transitionLimit: number
   compactionProvider: CompactionProviderBinding
   delaysMs: readonly number[]
   toolConcurrency: number
@@ -190,11 +193,13 @@ export class LoopDrive<P, B extends ContentBlock> {
   readonly access: Access<P>
   readonly execution: AgentExecutionId
   readonly authority: Authority
+  private readonly closes: boolean
   readonly scope: DurableEvidence
   readonly definition: Adoption
   readonly loop: LoopDefinition
   readonly backoffMs: number
   private readonly callLimit: number
+  private readonly decider: GraphDecider
   readonly compactionProvider: CompactionProviderBinding
   readonly toolConcurrency: number
   private readonly endedFailed: (failure: LoopFailure) => void
@@ -224,8 +229,10 @@ export class LoopDrive<P, B extends ContentBlock> {
     this.definition = of.definition
     this.writes = new Writes(this, of.jointCommits)
     this.loop = of.loop
+    this.closes = of.closes
     this.backoffMs = of.backoffMs
     this.callLimit = of.callLimit
+    this.decider = graphDecider(of.loop.graph, { transitions: of.transitionLimit }, of.attendance)
     this.compactionProvider = of.compactionProvider
     this.toolConcurrency = of.toolConcurrency
     this.endedFailed = of.endedFailed
@@ -327,10 +334,11 @@ export class LoopDrive<P, B extends ContentBlock> {
     this.lastRead = read.ok
     this.reached = view.calls.length
     this.news.awaitsPerson = view.cards.some(card => card.state === 'presented')
+    const cancelling = read.ok.controls.some(control => control.command.kind === 'cancel')
+    if (this.closes && view.state.kind === 'open' && !cancelling) return 'yielded'
     if (this.revoked) {
       const attached = read.ok.executionAttachment?.executionAttachment
       if (attached !== this.authority.executionAttachment) return 'yielded'
-      const cancelling = read.ok.controls.some(control => control.command.kind === 'cancel')
       if (view.state.kind === 'open' && !cancelling) return 'idle'
       this.revoked = false
     }
@@ -417,30 +425,20 @@ export class LoopDrive<P, B extends ContentBlock> {
     }
     if (pending.length > 0) return 'idle'
     const asked = view.calls.find(isAskedEnd)
-    if (asked !== undefined) {
-      const { call, target } = asked
-      return this.ends.close(read.ok, view, { kind: 'script', call, outcome: target.outcome })
-    }
+    if (asked !== undefined)
+      return this.ends.close(read.ok, view, { ...asked.target, kind: 'asked', call: asked.call })
     const answers = await this.answers.of(read.ok, view)
     if ('failure' in answers) return this.unless(answers.failure)
-    const woke = await wake(this.deps.loops.programs, {
-      ...this.at(),
-      source: this.loop.source,
-      view,
-      answers: answers.ok,
-    })
-    if ('failure' in woke) return this.unless(woke.failure)
-    switch (woke.ok.kind) {
+    const woke = this.decider.wake(view, answers.ok)
+    switch (woke.kind) {
       case 'waiting':
         return 'idle'
-      case 'diverged': {
-        const veto = this.unTakenVeto(view, woke.ok.call)
-        return veto === null
-          ? this.halt('invariant', `call ${woke.ok.call}: ${woke.ok.reason}`)
-          : this.halt('rejected', `call ${woke.ok.call}: the loop did not take the veto: ${veto}`)
-      }
+      case 'exceeded':
+        return this.stop({ kind: 'guard', limit: 'transitions', diagnostic: woke.diagnostic })
+      case 'diverged':
+        return this.halt('invariant', `call ${woke.call}: ${woke.reason}`)
       case 'asked':
-        return this.perform(read.ok, view, woke.ok.calls[0]!)
+        return this.perform(read.ok, view, woke.calls[0]!)
     }
   }
 
@@ -491,7 +489,8 @@ export class LoopDrive<P, B extends ContentBlock> {
             : nodeFailure('exception', request.reason),
         )
         if ('failure' in failure) return { kind: 'lost', failure: failure.failure }
-        return this.ends.ask(read, view, { kind: 'fail', failure: failure.ok }, call)
+        const ending = { kind: 'fail', failure: failure.ok } as const
+        return this.ends.ask(read, view, ending, call, null, request.vetoable)
       }
     }
   }
@@ -846,8 +845,7 @@ export class LoopDrive<P, B extends ContentBlock> {
     })
   }
 
-  // What already happened (Tool took a call, a member concluded) is written again as it was when another commit came
-  // in between: asking again would mint another fact under the same operation.
+  // What already happened is written again as it was when another commit came in between: asking again would mint another fact.
   async keep(
     read: LoopRecordRead,
     call: number,
@@ -891,14 +889,6 @@ export class LoopDrive<P, B extends ContentBlock> {
 
   openOf(view: LoopRecordView): ReadonlySet<ActionId> {
     return new Set(loopObligations(view).flatMap(owed => ('action' in owed ? [owed.action] : [])))
-  }
-
-  private unTakenVeto(view: LoopRecordView, call: number): string | null {
-    const recorded = view.calls[call - 1]
-    if (recorded?.kind !== 'issued' || recorded.target.kind !== 'finish' || !recorded.fed)
-      return null
-    const answer = this.answers.get(call) as Readonly<{ veto?: unknown }> | null | undefined
-    return typeof answer?.veto === 'string' ? answer.veto : null
   }
 
   async commit(read: LoopRecordRead, call: number, phase: string, change: Commit): Promise<Step> {

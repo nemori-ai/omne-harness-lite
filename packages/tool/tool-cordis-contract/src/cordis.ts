@@ -350,6 +350,7 @@ export abstract class ToolMediaStoreService<P> extends Service implements ToolMe
     super(ctx, ToolMediaStoreService.provide)
   }
   abstract readonly put: ToolMediaStore<P>['put']
+  abstract readonly hold: ToolMediaStore<P>['hold']
 }
 export const toolMediaStoreKey = ToolMediaStoreService.provide
 

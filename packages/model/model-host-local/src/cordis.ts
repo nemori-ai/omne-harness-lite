@@ -2,11 +2,13 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { CredentialPort, ModelPreferencesPort } from '@omne-harness/model-contract/provider'
 import type {
   ModelDecisionPreparation,
+  ModelGenerationPreparation,
   ModelLivePreparation,
 } from '@omne-harness/model-contract/provider'
 import {
   ModelCredentialService,
   ModelDecisionPreparationService,
+  ModelGenerationPreparationService,
   ModelLivePreparationService,
   ModelPreferencesService,
 } from '@omne-harness/model-cordis-contract/cordis'
@@ -73,6 +75,22 @@ export function serveModelLivePreparation<P>(
     }
   }
   return new PortLivePreparation()
+}
+
+/** Serves the generation preparation on this context: it leaves with the scope that asked for it. */
+export function serveModelGenerationPreparation<P>(
+  ctx: Context,
+  port: ModelGenerationPreparation<P>,
+): ModelGenerationPreparationService<P> {
+  class PortGenerationPreparation extends ModelGenerationPreparationService<P> {
+    readonly prepare: ModelGenerationPreparation<P>['prepare']
+
+    constructor() {
+      super(ctx)
+      this.prepare = input => port.prepare(input)
+    }
+  }
+  return new PortGenerationPreparation()
 }
 
 export { serveModelLiveCalls } from './plugins/live-calls.ts'

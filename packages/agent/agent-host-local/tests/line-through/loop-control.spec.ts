@@ -3,18 +3,20 @@ import { afterEach, describe, expect, it } from 'vitest'
 import {
   decodeAgentOperationId,
   type ExecutionControl,
-  type LoopProgramOutcome,
   type LoopRecordEntry,
+  type LoopData,
 } from '@omne-harness/agent-contract'
-import { scriptedLoops, type LoopScript } from '@omne-harness/agent-contract/testing'
+import { reactLoop, straightLoop } from '@omne-harness/agent-contract/testing'
 import { agentExecutionControlKey } from '@omne-harness/agent-cordis-contract/cordis'
 import { decodeToolCallId } from '@omne-harness/tool-contract'
 import { operationId } from '@omne-harness/session-contract/testing'
 import { intakeAccess, ok } from './world.ts'
-import { evidenceOf, openW2World, replyText, toolCallBlock, type W2World } from './w2-world.ts'
+import { evidenceOf, replyText, toolCallBlock, type W2World } from './w2-world.ts'
 import {
+  appendedTo,
   backgroundConsumption,
   entriesOf,
+  heardBy,
   loopJournal,
   openLoop,
   silent,
@@ -31,11 +33,9 @@ afterEach(async () => {
   for (const world of worlds.splice(0)) await world.close()
 })
 
-const builder: LoopScript = async call => {
-  await call('take')
-  await call('tool', { name: 'read_file', arguments: { path: 'README.md' } })
-  return call('finish', 'started it')
-}
+const builder = straightLoop(['take', ['tool', 'read_file', { path: 'README.md' }]], {
+  finish: 'started it',
+})
 
 const background = { kind: 'inline', value: { ok: true, background: true } }
 
@@ -174,21 +174,17 @@ describe('a loop call that goes to the background', () => {
       { kind: 'custody', why: 'background' },
       { kind: 'fed', answer: background },
     ])
+    // The record shows the call went to the background, so Session's control has nothing left to wait for.
+    await w.until(async () => {
+      const { controls } = ok(await w.probe.readWork(intakeAccess))
+      return controls.length > 0 && controls.every(control => control.state === 'reconciled')
+    }, 15_000)
     gate.resolve()
     await w.until(async () => await takenAsInput(w, await backgroundConsumption(w)), 15_000)
   })
   it('puts the placeholder into history when an action the model proposed goes there, and the model hears it next', async () => {
-    type Reply = Readonly<{ actions: readonly Readonly<{ id: string }>[] }>
     const gate = Promise.withResolvers<void>()
-    const worker: LoopScript = async call => {
-      await call('take')
-      let reply = (await call('model')) as Reply
-      while (reply.actions.length > 0) {
-        await call('act', { ids: reply.actions.map(action => action.id) })
-        reply = (await call('model')) as Reply
-      }
-      return call('finish')
-    }
+    const worker = reactLoop()
     let asked = 0
     const w = await openLoop(worlds, worker, {
       model: () => {
@@ -257,54 +253,33 @@ describe('a control a loop execution does not take', () => {
 })
 
 describe('a loop execution over its budget', () => {
-  it('fails naming the limit the program facility stopped it at, and sends nothing beyond it', async () => {
-    const LIMIT = 3
-    const reader: LoopScript = async call => {
-      await call('take')
-      for (;;) await call('tool', { name: 'read_file', arguments: { path: 'README.md' } })
-    }
-    const loops = scriptedLoops<unknown>({ script: reader })
-    const limited: typeof loops = {
-      ...loops,
-      programs: {
-        async run(input) {
-          const over = Promise.withResolvers<LoopProgramOutcome>()
-          const started = await loops.programs.run({
-            ...input,
-            onCall: call =>
-              call.ordinal <= LIMIT
-                ? input.onCall(call)
-                : over.resolve({ kind: 'stopped', reason: 'the calls limit was exceeded' }),
-          })
-          if ('failure' in started) return started
-          return {
-            ok: { ...started.ok, outcome: Promise.race([started.ok.outcome, over.promise]) },
-          }
+  it('ends on a guard naming the transitions limit when its graph walks on without a call, and sends nothing', async () => {
+    const spinning = {
+      start: 'take',
+      nodes: {
+        take: { kind: 'take', exits: { taken: { to: 'spin' } } },
+        spin: {
+          kind: 'choice',
+          exits: { evaluated: [{ when: 'true', to: 'spin', back: 'budget' }, { to: 'end' }] },
         },
+        end: { kind: 'fail', reason: '"never"' },
       },
-    }
-    const w = await openW2World({ model: silent, loops: limited })
-    worlds.push(w)
-    limited.choose('script')
-    const appended: LoopRecordEntry[] = []
-    const journal = loopJournal(w) as { appendLoop: ReturnType<typeof loopJournal>['appendLoop'] }
-    const append = journal.appendLoop.bind(journal)
-    journal.appendLoop = async input => {
-      const answer = await append(input)
-      if ('ok' in answer) appended.push(...input.append)
-      return answer
-    }
+    } as LoopData
+    const w = await openLoop(worlds, spinning, { model: silent })
+    const appended = appendedTo(w)
     await w.createSession('loop-budget')
-    await w.accept('in-1', 'read it again and again')
+    await w.accept('in-1', 'go round')
     await w.until(() => w.endedRuns().length === 1, 15_000)
     expect(w.endedRuns().map(run => run.outcome)).toEqual(['failed'])
-    expect(w.tools.invoke.calls).toHaveLength(LIMIT - 1)
-    expect(
-      appended.find(entry => entry.kind === 'issued' && entry.call === LIMIT + 1),
-    ).toMatchObject({
-      target: {
-        kind: 'finish',
-        outcome: { kind: 'fail', failure: { diagnostic: 'the calls limit was exceeded' } },
+    expect(w.tools.invoke.calls).toHaveLength(0)
+    expect(appended.find(entry => entry.kind === 'finished')).toMatchObject({
+      outcome: {
+        kind: 'fail',
+        failure: {
+          kind: 'guard',
+          limit: 'transitions',
+          diagnostic: 'more than 10000 transitions without a call',
+        },
       },
     })
   })
@@ -313,7 +288,7 @@ describe('a loop execution over its budget', () => {
 describe('an interrupt on one of two loop calls out at once', () => {
   it('SingleCallIsolation, OtherCallsProgress: Tool is told about the named call alone, the other is answered as it ends, and the execution completes', async () => {
     const pair = twoCallsOut()
-    const w = await openLoop(worlds, pair.script, { model: silent, tool: pair.tool })
+    const w = await openLoop(worlds, pair.loop, { model: silent, tool: pair.tool })
     const told: { reference: string; intent: string }[] = []
     toolTakesControls(w, told)
     await w.createSession('loop-interrupt-one-of-two')
@@ -325,7 +300,7 @@ describe('an interrupt on one of two loop calls out at once', () => {
     await w.until(() => w.endedRuns().length === 1, 30_000)
     expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
     expect(told).toEqual([{ reference: toolReferenceAt(0), intent: 'stop' }])
-    expect(pair.heard).toMatchObject([
+    expect(heardBy(w).flat()).toMatchObject([
       { ok: true, text: 'read 0' },
       { ok: true, text: 'read 1' },
     ])

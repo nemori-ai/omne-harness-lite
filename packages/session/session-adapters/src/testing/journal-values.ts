@@ -54,14 +54,11 @@ export function semanticKey(method: string, input: object): string {
 const withoutInstance = (value: object): object =>
   Object.fromEntries(Object.entries(value).filter(([key]) => key !== 'instance'))
 
-// A repeated loop open chose its instance, start time and seed afresh: it is the original open all the same, whichever
+// A repeated loop open chose its instance afresh: it is the original open all the same, whichever
 // instance asks again, the one its inputs were admitted under included (Agent SPEC 109).
 export function openLoopKey(
   input: Readonly<{ runtime: object; adoption: object; originals: readonly object[] }>,
 ): string {
-  const adoption = Object.fromEntries(
-    Object.entries(input.adoption).filter(([key]) => key !== 'startedAt' && key !== 'seed'),
-  )
   const originals = input.originals.map(original => {
     const { outcome } = original as { outcome?: { origin?: object | null } }
     const origin = outcome?.origin
@@ -72,7 +69,6 @@ export function openLoopKey(
   return semanticKey('openLoop', {
     ...input,
     runtime: withoutInstance(input.runtime),
-    adoption,
     originals,
   })
 }

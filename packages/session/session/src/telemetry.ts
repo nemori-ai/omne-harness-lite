@@ -77,6 +77,7 @@ export const sessionDiagnosticEvent = defineEvent({
         'detach',
         'claim',
         'resume',
+        'close',
       ],
     },
     reason: { kind: 'enum', values: DIAGNOSTIC_REASONS },

@@ -1,3 +1,4 @@
+import { withoutProducts } from '../src/products.ts'
 import { expect } from 'vitest'
 import { createModelRuntime, type SendResources } from '@omne-harness/model'
 import { createTestModelDependencies, type MemorySendSource } from '@omne-harness/model/testing'
@@ -148,7 +149,7 @@ export async function sendFixture(
             starts += 1
             receivedSignal = abort
             if (startThrows) throw new Error(synthetic)
-            const stream = actual.start(abort)
+            const stream = withoutProducts(actual.start(abort))
             const source = stream[Symbol.asyncIterator]()
             return {
               [Symbol.asyncIterator]() {

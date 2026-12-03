@@ -12,6 +12,7 @@ import {
   type MaterializedTransport,
   type ModelTransport,
   type PreparedTransport,
+  type SentFact,
   type TransportFact,
 } from '@omne-harness/model-contract/provider'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
@@ -114,8 +115,21 @@ async function closeResources(actions: readonly (() => unknown)[]): Promise<void
   if (failure !== null) throw failure
 }
 
+// An independent execution keeps no product: a product ends it, as a send with no store does.
+const NO_PRODUCT_STORE: Extract<Terminal, { kind: 'ended' }> = {
+  kind: 'ended',
+  termination: {
+    kind: 'failed',
+    fault: {
+      cause: 'output-unavailable',
+      upstreamStatus: null,
+      diagnostic: 'product-store-absent',
+    },
+  },
+}
+
 async function readFact(
-  source: AsyncIterator<TransportFact>,
+  source: AsyncIterator<SentFact>,
 ): Promise<
   | { kind: 'ended'; value: Extract<TransportFact, { kind: 'ended' }> }
   | { kind: 'fact'; value: Exclude<TransportFact, { kind: 'ended' }> }
@@ -124,6 +138,7 @@ async function readFact(
     const step = await source.next()
     if (step.done) return { kind: 'ended', value: streamLost('eof') }
     const value = step.value
+    if (value.kind === 'product') return { kind: 'ended', value: NO_PRODUCT_STORE }
     return value.kind === 'ended' ? { kind: 'ended', value } : { kind: 'fact', value }
   } catch {
     return { kind: 'ended', value: streamLost('read') }
@@ -142,7 +157,7 @@ async function* execute(
   }
   let prepared: PreparedTransport | undefined
   let materialized: MaterializedTransport | undefined
-  let source: AsyncIterator<TransportFact> | undefined
+  let source: AsyncIterator<SentFact> | undefined
   let cleanup: Promise<void> | undefined
   const close = () =>
     (cleanup ??= closeResources([

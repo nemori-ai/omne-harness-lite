@@ -1,3 +1,4 @@
+import { withoutProducts } from '@omne-harness/model'
 import { Context, type Fiber, type Plugin } from '@deepseek-ai/cordis'
 import {
   createAgentModelReceiver,
@@ -167,9 +168,8 @@ const PROVIDER = { owner: 'test', name: 'message-handoff', revision: '1', digest
 const LOOP = {
   name: 'careful',
   version: 'sha256:careful-v1',
-  startedAt: 1_700_000_000_000,
-  seed: 7,
-}
+  attendance: 'attended',
+} as const
 
 function openInputOf(
   access: SessionAccess<string>,
@@ -536,7 +536,8 @@ async function modelHost(root: Context, t: JournalTree, records: Records, tenant
           openWithCredential() {
             throw new Error('this fixture has no live binding')
           },
-          startWithCredential: (materialized, _value, signal) => materialized.start(signal),
+          startWithCredential: (materialized, _value, signal) =>
+            withoutProducts(materialized.start(signal)),
           release: async () => {},
         },
       }

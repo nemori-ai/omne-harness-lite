@@ -47,7 +47,12 @@ function onAtOpenAi(kinds: readonly ProfileKind[]): ModelPreferencesPort {
         new Set(provider === 'openai' && kinds.includes(kind) ? [MODEL] : [])
       return {
         ok: {
-          enabled: { llm: on('llm'), decisions: on('decisions'), live: on('live') },
+          enabled: {
+            llm: on('llm'),
+            decisions: on('decisions'),
+            live: on('live'),
+            generation: on('generation'),
+          },
           efforts: new Map(),
         },
       }

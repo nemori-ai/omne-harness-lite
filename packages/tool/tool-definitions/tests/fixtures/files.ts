@@ -61,6 +61,9 @@ export function filesFixture(initial: Record<string, string | Uint8Array> = {}) 
         puts.push(put)
         return stored.answer(put)
       },
+      hold: async () => {
+        throw new Error('not asked')
+      },
     },
     files: {
       read: async ({ path, offsetBytes = 0, limitBytes }) => {

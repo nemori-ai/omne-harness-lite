@@ -1,20 +1,14 @@
-import type {
-  ActionId,
-  CommandReceipt,
-  LoopRecordEntry,
-  LoopSlot,
-  PendingCall,
-} from '@omne-harness/agent-contract'
+import type { ActionId, LoopRecordEntry, LoopSlot, PendingCall } from '@omne-harness/agent-contract'
 import type { CallBinding } from '@omne-harness/session-contract'
 import type { CommonRoot } from './root.ts'
 import type { LoopExecution } from './journal.ts'
-import { registration } from './history.ts'
+import { registration } from './call-registration.ts'
 import { canonical } from './canonical.ts'
 
 /** A Tool call the record settled for Session's control: handed to the background, or its result received. */
 export type CallSettlement = Readonly<{
   kind: 'background' | 'result'
-  receipt: CommandReceipt
+  revision: number
   binding: CallBinding
 }>
 
@@ -32,51 +26,40 @@ const SLOT_SETTLES: Partial<Record<LoopSlot['kind'], CallSettlement['kind']>> = 
   received: 'result',
 }
 
-// A call of the record this entry settles: handed to the background, or its result received.
-function callSettled(
-  entry: LoopRecordEntry,
-): Readonly<{ kind: CallSettlement['kind']; call: number; action: ActionId | null }> | null {
-  if (entry.kind === 'custody' && entry.why === 'background')
-    return { kind: 'background', call: entry.call, action: entry.action }
-  if (entry.kind === 'fed' && entry.answer.kind === 'received')
-    return { kind: 'result', call: entry.call, action: null }
-  return null
+// The action this entry settles: handed to the background, or its result received.
+function settledBy(entries: readonly LoopRecordEntry[], entry: LoopRecordEntry): Settled | null {
+  if (entry.kind === 'slot') {
+    const kind = SLOT_SETTLES[entry.slot.kind]
+    return kind === undefined ? null : [kind, entry.action]
+  }
+  const background = entry.kind === 'custody' && entry.why === 'background'
+  if (!background && !(entry.kind === 'fed' && entry.answer.kind === 'received')) return null
+  const action = (background ? entry.action : null) ?? toolActionOf(entries, entry.call)
+  return action === null ? null : [background ? 'background' : 'result', action]
 }
 
-function settledActions(
-  entries: readonly LoopRecordEntry[],
-  append: readonly LoopRecordEntry[],
-): readonly Settled[] {
-  return append.flatMap((entry): Settled[] => {
-    if (entry.kind === 'slot') {
-      const kind = SLOT_SETTLES[entry.slot.kind]
-      return kind === undefined ? [] : [[kind, entry.action]]
-    }
-    const settled = callSettled(entry)
-    const action = settled && (settled.action ?? toolActionOf(entries, settled.call))
-    return settled === null || action === null ? [] : [[settled.kind, action]]
-  })
-}
-
-/** The settlements one loop commit brings: each once per kind and binding, at the revision of that commit. */
-export function captureCallSettlements(
+/** The settlements the loop record holds through a revision: each once per kind and binding, at the revision of the commit that brought it. */
+export function callSettlements(
   root: CommonRoot,
   execution: LoopExecution,
-  receipt: CommandReceipt,
-  append: readonly LoopRecordEntry[],
+  through: number,
 ): readonly CallSettlement[] {
-  const prior = root.agent.callSettlements.get(execution.id) ?? []
-  const seen = new Set(prior.map(item => canonical([item.kind, item.binding])))
-  const captured: CallSettlement[] = []
-  for (const [kind, action] of settledActions(execution.loop.entries, append)) {
+  const { entries, revisions } = execution.loop
+  const seen = new Set<string>()
+  const settlements: CallSettlement[] = []
+  entries.forEach((entry, index) => {
+    const revision = revisions[index]!
+    const settled = revision <= through ? settledBy(entries, entry) : null
+    if (settled === null) return
+    const [kind, action] = settled
     const pending = execution.effects.find(effect => effect.action === action)?.pending
-    if (pending?.kind !== 'tool') continue
+    if (pending?.kind !== 'tool') return
     const value = registration(root, execution, pending as PendingCall)
-    if (value.kind !== 'associated') continue
+    if (value.kind !== 'associated') return
     const key = canonical([kind, value.binding])
-    if (seen.has(key)) continue
+    if (seen.has(key)) return
     seen.add(key)
-    captured.push(structuredClone({ kind, receipt, binding: value.binding }))
-  }
-  return captured
+    settlements.push({ kind, revision, binding: value.binding })
+  })
+  return settlements
 }

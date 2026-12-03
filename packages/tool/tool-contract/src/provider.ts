@@ -253,6 +253,7 @@ export type {
   NestedAdmission,
   NestedAdmissionInput,
   PositionExclusion,
+  PositionMedium,
   PositionStop,
   PositionTarget,
   ProgramActionAdmission,

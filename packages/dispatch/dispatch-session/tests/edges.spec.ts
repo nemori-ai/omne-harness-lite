@@ -54,14 +54,17 @@ describe('the end of the latest run, read back from the end of the history', () 
     const { reply } = reading([page([ended(), said(text('one'), tool, text('two'))])])
     expect(await reply()).toEqual({
       kind: 'read',
-      value: { outcome: 'completed', reply: 'one\ntwo' },
+      value: { outcome: 'completed', reason: null, reply: 'one\ntwo' },
     })
   })
 
   it('passes over what is neither a reply nor a start of the run', async () => {
     const note = entry('message.user', obj({}))
     const { reply } = reading([page([ended(), note, ended('run_0'), said(text('mine'))])])
-    expect(await reply()).toEqual({ kind: 'read', value: { outcome: 'completed', reply: 'mine' } })
+    expect(await reply()).toEqual({
+      kind: 'read',
+      value: { outcome: 'completed', reason: null, reply: 'mine' },
+    })
   })
 
   it('takes the first end of a run it meets for the latest, and no entry of another kind that looks like one', async () => {
@@ -72,7 +75,7 @@ describe('the end of the latest run, read back from the end of the history', () 
     const { reply } = reading([page([lookalike, ended('run_2'), said(text('latest'))])])
     expect(await reply()).toEqual({
       kind: 'read',
-      value: { outcome: 'completed', reply: 'latest' },
+      value: { outcome: 'completed', reason: null, reply: 'latest' },
     })
   })
 
@@ -80,7 +83,7 @@ describe('the end of the latest run, read back from the end of the history', () 
     const found = reading([page([ended()], 'c1'), page([], 'c2'), page([said(text('late'))])])
     expect(await found.reply()).toEqual({
       kind: 'read',
-      value: { outcome: 'completed', reply: 'late' },
+      value: { outcome: 'completed', reason: null, reply: 'late' },
     })
     expect(found.asked).toEqual([null, 'c1', 'c2'])
     const short = reading([page([ended()]), page([said(text('never read'))])])

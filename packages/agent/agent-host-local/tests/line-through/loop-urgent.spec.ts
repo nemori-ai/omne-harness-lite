@@ -7,10 +7,9 @@ import type {
   AgentOperationId,
   CardAnswer,
   DecisionCardDraft,
-  LoopData,
   LoopRecordEntry,
 } from '@omne-harness/agent-contract'
-import type { LoopScript } from '@omne-harness/agent-contract/testing'
+import { straightLoop } from '@omne-harness/agent-contract/testing'
 import { testEvidence } from '@omne-harness/agent/testing'
 import type { ModelOperationId } from '@omne-harness/model-contract'
 import { succeed } from '@omne-harness/operation-result'
@@ -27,6 +26,7 @@ import {
   PENDING,
   seatPerson,
   type Person,
+  heardBy,
 } from './loop-world.ts'
 import { evidenceOf, replyText, toolCallBlock, type ModelScript, type W2World } from './w2-world.ts'
 
@@ -37,20 +37,11 @@ afterEach(async () => {
   for (const root of roots.splice(0)) await rm(root, { recursive: true, force: true })
 })
 
-type Reply = Readonly<{ actions?: readonly { id: string }[] }>
-
 // One step and the start of the next: the batch the reply proposes is acted, then the next input is taken.
-const heard: LoopData[] = []
-const stepping: LoopScript = async call => {
-  heard.splice(0)
-  heard.push(await call('take'))
-  const reply = (await call('model')) as Reply
-  heard.push(reply as LoopData)
-  const ids = (reply.actions ?? []).map(action => action.id)
-  if (ids.length > 0) heard.push(await call('act', { ids }))
-  heard.push(await call('take'))
-  return call('finish', 'done')
-}
+const stepping = straightLoop(
+  ['take', 'hear', 'model', 'hear', ['if-actions', 'act', 'hear'], 'take', 'hear'],
+  { finish: 'done' },
+)
 
 const URGENT = 'stop and read this'
 const never = () => Promise.withResolvers<void>().promise
@@ -133,7 +124,7 @@ describe('an urgent input while a loop execution waits', () => {
     const first = await interrupt(w, 'urgent-1')
     await w.until(() => w.endedRuns().length === 1, 30_000)
     expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
-    expect(heard).toMatchObject([
+    expect(heardBy(w)).toMatchObject([
       { inputs: [{ text: 'read it' }] },
       { ok: true, actions: [{ id: 'call-read' }] },
       { outcomes: [{ id: 'call-read', kind: 'background' }] },
@@ -150,13 +141,9 @@ describe('an urgent input while a loop execution waits', () => {
   it('interrupts the model call it waits for; none of the reply is acted, and the next take() takes the urgent input', async () => {
     const cancelled: Readonly<{ operation: ModelOperationId }>[] = []
     const stopped = Promise.withResolvers<void>()
-    const talker: LoopScript = async call => {
-      heard.splice(0)
-      heard.push(await call('take'))
-      heard.push(await call('model'))
-      heard.push(await call('take'))
-      return call('finish', 'done')
-    }
+    const talker = straightLoop(['take', 'hear', 'model', 'hear', 'take', 'hear'], {
+      finish: 'done',
+    })
     const w = await openLoop(worlds, talker, {
       model: () => ({
         parts: [toolCallBlock('call-late')],
@@ -177,7 +164,7 @@ describe('an urgent input while a loop execution waits', () => {
     stopped.resolve()
     await w.until(() => w.endedRuns().length === 1, 30_000)
     expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
-    expect(heard).toMatchObject([
+    expect(heardBy(w)).toMatchObject([
       { inputs: [{ text: 'say something' }] },
       { ok: false, interrupted: true, actions: [] },
       { inputs: [{ text: URGENT }] },
@@ -193,7 +180,7 @@ describe('an urgent input while a loop execution waits', () => {
   it('closes the card a person has not answered, naming the urgent input, and the action is refused', async () => {
     const { w, landed } = await carded('loop-urgent-card', null)
     expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
-    expect(heard).toMatchObject([
+    expect(heardBy(w)).toMatchObject([
       { inputs: [{ text: 'read it' }] },
       { ok: true, actions: [{ id: 'call-read' }] },
       { outcomes: [{ id: 'call-read', kind: 'denied' }] },
@@ -220,7 +207,7 @@ describe('an urgent input while a loop execution waits', () => {
   it('keeps the answer a person gave before the card could be withdrawn: the action goes out', async () => {
     const { w, landed } = await carded('loop-urgent-answered', answered('allow-once'))
     expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
-    expect(heard).toMatchObject([
+    expect(heardBy(w)).toMatchObject([
       { inputs: [{ text: 'read it' }] },
       { ok: true, actions: [{ id: 'call-read' }] },
       { outcomes: [{ id: 'call-read', kind: 'result' }] },
@@ -298,7 +285,7 @@ describe('an urgent input whose live drive is lost after it freed the wait', () 
     })
     await w.until(() => w.endedRuns().length === 1, 60_000)
     expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
-    expect(heard).toMatchObject([
+    expect([...heardBy(first), ...heardBy(w)]).toMatchObject([
       { inputs: [{ text: 'read it' }] },
       { ok: true, actions: [{ id: 'call-read' }] },
       { outcomes: [{ id: 'call-read', kind: 'background' }] },

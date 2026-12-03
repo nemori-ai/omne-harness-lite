@@ -90,6 +90,15 @@ const TALK = {
   maxSessionSeconds: '1800',
   enabled: false,
 }
+const DRAW = {
+  kind: 'generation',
+  model: 'openai/gpt-image-2.6-flare',
+  title: 'GPT Image 2.6 Flare',
+  input: ['text'],
+  output: ['image'],
+  maxProducts: '4',
+  enabled: true,
+}
 const BODY = { name: 'openrouter', models: [GLM53, GLM52, VISION] }
 const BOTH = { name: 'openrouter', models: [GLM53, GLM52, VISION, JUDGE] }
 
@@ -315,6 +324,22 @@ it('a live model shows its session limit under its own group, takes no effort, a
   expect(talk.queryByRole('combobox')).toBeNull()
   fireEvent.click(talk.getByRole('switch', { name: '启用 GPT Live' }))
   expect(fake.writes).toEqual([{ key: 'k-switches', value: { live: { 'openai/gpt-live': true } } }])
+})
+
+it('a generation model shows what it makes and how many under its own group, takes no effort, and its switch writes under its own kind', async () => {
+  const fake = await shown(
+    { name: 'openrouter', models: [GLM53, DRAW] },
+    { switches: UNSET, efforts: UNSET },
+  )
+  expect(groupsShown().map(group => group.title)).toEqual(['聊天', '生成'])
+  const draw = rowOf('GPT Image 2.6 Flare')
+  expect(draw.getByText('收：文字 · 产出：图片')).toBeTruthy()
+  expect(draw.getByText('一次至多 4 份')).toBeTruthy()
+  expect(draw.queryByRole('combobox')).toBeNull()
+  fireEvent.click(draw.getByRole('switch', { name: '启用 GPT Image 2.6 Flare' }))
+  expect(fake.writes).toEqual([
+    { key: 'k-switches', value: { generation: { 'openai/gpt-image-2.6-flare': false } } },
+  ])
 })
 
 it('choosing a default effort writes it, and going back to the provider default takes it out', async () => {

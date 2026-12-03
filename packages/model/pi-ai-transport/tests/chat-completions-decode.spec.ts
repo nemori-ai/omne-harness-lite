@@ -1,3 +1,4 @@
+import type { SentFact } from '@omne-harness/model-contract/provider'
 import { readJsonText, type JsonValue } from '@omne-harness/json-text'
 import type { ModelBlock, ModelFault } from '@omne-harness/model-contract'
 import type { TransportFact } from '@omne-harness/model-contract/provider'
@@ -88,20 +89,20 @@ function sse(...events: readonly (Record<string, unknown> | string)[]): Uint8Arr
 async function replay(
   binding: PiChatBinding,
   ...events: readonly (Record<string, unknown> | string)[]
-): Promise<readonly TransportFact[]> {
+): Promise<readonly SentFact[]> {
   const facts = await replayStream(binding, sse(...events), REQUEST)
   expect(facts.filter(fact => fact.kind === 'ended')).toHaveLength(1)
   expect(facts.at(-1)?.kind).toBe('ended')
   return facts
 }
 
-function endedOf(facts: readonly TransportFact[]): TransportFact {
+function endedOf(facts: readonly SentFact[]): SentFact {
   const last = facts.at(-1)
   if (last === undefined) throw new Error('no fact')
   return last
 }
 
-function faultOf(facts: readonly TransportFact[]): ModelFault {
+function faultOf(facts: readonly SentFact[]): ModelFault {
   const last = endedOf(facts)
   if (last.kind !== 'ended' || last.termination.kind !== 'failed')
     throw new Error(`not a failure: ${JSON.stringify(last)}`)
@@ -133,7 +134,7 @@ const ACCOUNT: TransportFact = {
   },
 }
 
-function sealedOf(facts: readonly TransportFact[]): readonly ModelBlock[] {
+function sealedOf(facts: readonly SentFact[]): readonly ModelBlock[] {
   return facts.flatMap(fact => (fact.kind === 'block-seal' ? [fact.block] : []))
 }
 
@@ -1071,7 +1072,7 @@ describe('account of a response that fails after its finish', () => {
   async function failing(
     events: readonly (Record<string, unknown> | string)[],
     error: Error,
-  ): Promise<readonly TransportFact[]> {
+  ): Promise<readonly SentFact[]> {
     const bytes = sse(...events)
     const decoding = decodeBody({
       body: (async function* () {
@@ -1087,7 +1088,7 @@ describe('account of a response that fails after its finish', () => {
       received: () => false,
       progress: { bodyComplete: false },
     })
-    const facts: TransportFact[] = []
+    const facts: SentFact[] = []
     let step = await decoding.next()
     while (step.done !== true) {
       facts.push(step.value)

@@ -34,7 +34,6 @@ import {
   type ToolReceptionTargets,
   type AgentLoopJournal,
   type LoopDefinitions,
-  type LoopPrograms,
   type LoopSelection,
   type ModelSelection,
   type NestedActionAdmission,
@@ -135,16 +134,6 @@ export abstract class LoopDefinitionsService<P> extends Service implements LoopD
   abstract readonly resolve: LoopDefinitions<P>['resolve']
 }
 export const agentLoopDefinitionsKey = LoopDefinitionsService.provide
-
-/** @owner packages/agent/agent-cordis-contract */
-export abstract class LoopProgramsService<P> extends Service implements LoopPrograms<P> {
-  static readonly provide = 'agentLoopPrograms'
-  constructor(ctx: Context) {
-    super(ctx, LoopProgramsService.provide)
-  }
-  abstract readonly run: LoopPrograms<P>['run']
-}
-export const agentLoopProgramsKey = LoopProgramsService.provide
 
 /** @owner packages/agent/agent-cordis-contract */
 export abstract class ActionAdmissionService<P> extends Service implements ActionAdmission<P> {
@@ -900,7 +889,6 @@ declare module '@deepseek-ai/cordis' {
     agentModelSelection: ModelSelectionService<unknown>
     agentLoopSelection: LoopSelectionService<unknown>
     agentLoopDefinitions: LoopDefinitionsService<unknown>
-    agentLoopPrograms: LoopProgramsService<unknown>
     agentActionAdmission: ActionAdmissionService<unknown>
     agentDecisionCards: DecisionCardsService<unknown>
     agentMessageHandoff: MessageHandoffService<unknown>

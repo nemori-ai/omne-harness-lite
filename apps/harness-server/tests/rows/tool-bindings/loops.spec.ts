@@ -178,16 +178,16 @@ describe('selecting a loop for the next runs', () => {
     expect(other.changes[0]?.declaration).not.toEqual(change?.declaration)
   })
 
-  it('goes back to the built-in loop without asking the layers', async () => {
+  it('selects the built-in loop by its name without asking the layers (D6)', async () => {
     const h = harness({ selected: 'careful', noLayers: true })
-    expect(await h.bound.use(null)).toEqual({ ok: 'selected' })
-    expect(h.changes[0]?.declaration).toMatchObject({ kind: 'loop', name: null })
+    expect(await h.bound.use('default')).toEqual({ ok: 'selected' })
+    expect(h.changes[0]?.declaration).toMatchObject({ kind: 'loop', name: 'default' })
   })
 
   it('sends nothing when the session already runs on that loop', async () => {
     const h = harness({ selected: 'careful', held: [{ name: 'careful' }] })
     expect(await h.bound.use('careful')).toEqual({ ok: 'unchanged' })
-    expect(await harness().bound.use(null)).toEqual({ ok: 'unchanged' })
+    expect(await harness({ selected: 'default' }).bound.use('default')).toEqual({ ok: 'unchanged' })
     expect(h.changes).toEqual([])
   })
 

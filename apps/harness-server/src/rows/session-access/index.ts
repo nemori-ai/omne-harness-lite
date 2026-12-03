@@ -38,7 +38,7 @@ import {
   contextInitialization,
   type ContextCreation,
 } from '../../assembly/session-context-initialization.ts'
-import { LOCAL_HISTORY_KINDS } from '../../local/operator-defaults.ts'
+import { LOCAL_CLIENT_HISTORY_KINDS } from '../../local/operator-defaults.ts'
 import {
   OUTBOUND_GATE_KEY,
   mayLeave,
@@ -62,7 +62,7 @@ export const sessionAccessConfig = z
   .strictObject({
     defaultDefinition: z.string().min(1).optional(),
     maxPageBytes: positive.default(1048576),
-    historyKinds: z.array(z.string().min(1)).default(() => [...LOCAL_HISTORY_KINDS]),
+    historyKinds: z.array(z.string().min(1)).default(() => [...LOCAL_CLIENT_HISTORY_KINDS]),
     defaultListLimit: positive.default(50),
     maxListLimit: positive.default(50),
     requestJournalFile: z

@@ -1,6 +1,6 @@
 import type { Outcome } from '@omne-harness/operation-result'
 import type { TenantId } from '@omne-harness/legal-identity'
-import type { ContentReference } from '@omne-harness/content-block'
+import type { ContentReference, MediaFacts } from '@omne-harness/content-block'
 import type { MessageId } from '@omne-harness/message'
 import type {
   Access,
@@ -53,7 +53,7 @@ import type {
   Snapshot,
 } from './call-surface.ts'
 import type { CallAccount } from '@omne-harness/call-account'
-import type { MediaMeasurementFact, ReplayOmission } from './profile.ts'
+import type { GenerationOutput, MediaMeasurementFact, ReplayOmission } from './profile.ts'
 
 export type TransportFailure = Extract<
   ModelFailure,
@@ -81,6 +81,16 @@ export interface ModelMediaSource<P> {
     input: Access<P> & Readonly<{ reference: ContentReference; limits: ModelMediaLimits }>,
     signal: AbortSignal,
   ): Promise<Outcome<ModelMedia, ModelMediaFailure>>
+}
+export type ProductStoreFailure =
+  | Readonly<{ kind: 'unavailable'; diagnostic: string }>
+  | Readonly<{ kind: 'refused'; reason: 'too-large' | 'media-type' | 'storage-budget' }>
+export interface ModelProductStore<P> {
+  store(
+    input: Access<P> &
+      Readonly<{ call: ModelCallId; holder: ConsumerRef; mediaType: string; bytes: Uint8Array }>,
+    signal: AbortSignal,
+  ): Promise<Outcome<Readonly<{ ref: ContentReference; facts: MediaFacts }>, ProductStoreFailure>>
 }
 export type MediaRefusal = Readonly<{ kind: 'media'; reference: ContentReference }> &
   (Readonly<{ reason: 'material-unavailable' }> | Readonly<{ reason: 'over-limit'; limit: string }>)
@@ -119,6 +129,14 @@ export type TransportFact =
   | Readonly<{ kind: 'response'; request: string | null }>
   | Readonly<{ kind: 'connect-retry'; reason: ConnectRetryReason }>
   | Readonly<{ kind: 'ended'; termination: TransportTermination }>
+export type ProductFact = Readonly<{
+  kind: 'product'
+  index: string
+  output: GenerationOutput
+  mediaType: string | null
+  bytes: Uint8Array
+}>
+export type SentFact = TransportFact | ProductFact
 export type IndependentModelFact =
   | TransportFact
   | Readonly<{ kind: 'not-started'; reason: 'cancelled' }>
@@ -141,7 +159,7 @@ export type MaterializationReceipt = Readonly<{
 }>
 export interface MaterializedTransport {
   readonly receipt: MaterializationReceipt
-  start(signal: AbortSignal): AsyncIterable<TransportFact>
+  start(signal: AbortSignal): AsyncIterable<SentFact>
   close(): Promise<void>
 }
 export type LiveFact =

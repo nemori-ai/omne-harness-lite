@@ -1,6 +1,6 @@
 // @module-tag slow
 import { afterEach, describe, expect, it } from 'vitest'
-import type { LoopScript } from '@omne-harness/agent-contract/testing'
+import { reactLoop } from '@omne-harness/agent-contract/testing'
 import { scriptedCompaction } from './compaction-world.ts'
 import { openLoop, resolvedBy } from './loop-world.ts'
 import { replyText, toolCallBlock, type W2World } from './w2-world.ts'
@@ -10,21 +10,8 @@ afterEach(async () => {
   for (const world of worlds.splice(0)) await world.close()
 })
 
-type Reply = Readonly<{ blocked?: string; actions?: readonly { id: string }[] }>
-
 // The loop compacts when model() says the request needs it, then asks again; actions are acted as they come.
-const compacting: LoopScript = async call => {
-  await call('take')
-  let reply = (await call('model')) as Reply
-  for (;;) {
-    if (reply.blocked === 'needs-compaction') await call('compact')
-    else if ((reply.actions ?? []).length > 0)
-      await call('act', { ids: (reply.actions ?? []).map(action => action.id) })
-    else break
-    reply = (await call('model')) as Reply
-  }
-  return call('finish')
-}
+const compacting = reactLoop({ compaction: true })
 
 // The first reply is long enough that the next request needs compaction; the reply after it ends the round.
 const LONG = 'memo '.repeat(1_200)

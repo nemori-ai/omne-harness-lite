@@ -44,18 +44,23 @@ export const modelsCommandNames = [
   'providers',
   'search',
   'inspect',
+  'generate',
   'chat',
   'decide',
 ] as const
 /** The commands that make a Model call: each waits for it. */
-export const CALL_COMMANDS = ['chat', 'decide'] as const
+export const CALL_COMMANDS = ['generate', 'chat', 'decide'] as const
 export type CallCommand = (typeof CALL_COMMANDS)[number]
 export type ModelsCommandName = (typeof modelsCommandNames)[number]
 
-export const SEARCHABLE_KINDS = ['llm', 'decisions', 'live'] as const
+export const SEARCHABLE_KINDS = ['llm', 'decisions', 'live', 'generation'] as const
 export const MODALITY_NAMES = ['text', 'image', 'voice', 'video'] as const
 
-const modalities = z.array(z.enum(MODALITY_NAMES)).min(1).max(4)
+// One modality written alone is a list of one: models write it so, and nothing is lost.
+const modalities = z.preprocess(
+  value => (typeof value === 'string' ? [value] : value),
+  z.array(z.enum(MODALITY_NAMES)).min(1).max(4),
+)
 const model = z.string().min(1).max(200)
 const text = z.string().min(1).max(TEXT_CEILING)
 /** A medium as a content reference: the JSON a Models answer or a canvas identifier writes. */
@@ -111,6 +116,14 @@ const shapes = {
     output: modalities.optional(),
   }),
   inspect: z.strictObject({ model, kind: z.enum(SEARCHABLE_KINDS).optional() }),
+  generate: z.strictObject({
+    model,
+    parameters: z
+      .record(z.string().min(1).max(64), z.union([text, z.number(), z.boolean()]))
+      .describe(
+        'Each parameter by its name, as inspect of the model declares them; prompt is one.',
+      ),
+  }),
   chat: z.strictObject({
     model,
     prompt: text,
@@ -134,6 +147,8 @@ export const modelsSummaries: Readonly<Record<ModelsCommandName, string>> = {
     'The models of a kind you can use now, what each takes and gives, and why one cannot be used.',
   inspect:
     'The facts of one model: what it takes and gives, its limits and parameters, its usage unit.',
+  generate:
+    'Make an image with a generation model; it runs in the background, and the person sees the images.',
   chat: 'Ask another model one question, without tools; it sees the media you name.',
   decide: 'Put typed questions about one material to a decision model and take its answers.',
 }

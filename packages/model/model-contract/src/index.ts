@@ -28,6 +28,9 @@ export type {
   DecisionsModelRequest,
   LiveModelRequest,
   LiveRequest,
+  GenerationModelRequest,
+  GenerationRequest,
+  GenerationRequestHead,
   ResultVersion,
   Revision,
   Supplier,
@@ -71,6 +74,8 @@ export {
 export type * from './dispatch-facts.ts'
 export type * from './live-call.ts'
 export { LIVE_REPRESENTATION } from './live-call.ts'
+export type * from './generation-call.ts'
+export { GENERATION_REPRESENTATION } from './generation-call.ts'
 export type {
   MaterializationReceipt,
   MaterializedMedium,
@@ -102,6 +107,11 @@ export type {
   LlmProfile,
   DecisionsProfile,
   LiveProfile,
+  GenerationOutput,
+  GenerationParameterDeclaration,
+  GenerationParameterName,
+  GenerationProfile,
+  GenerationValueRule,
   ProfileKind,
   ParameterAdoption,
   ProfileCommon,
@@ -117,6 +127,8 @@ export type {
   UpstreamLimit,
 } from './profile.ts'
 export {
+  GENERATION_OUTPUTS,
+  GENERATION_PARAMETERS,
   isNativeFileType,
   LIMIT_METRICS,
   mediaLimitMetric,

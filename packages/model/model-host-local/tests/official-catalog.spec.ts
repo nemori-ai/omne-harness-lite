@@ -11,9 +11,20 @@ const openrouter = (() => {
 it('lists one catalog model per official profile of the provider, by the name the provider gives it', () => {
   const catalog = officialCatalog(openrouter, () => false)
   const models = catalog.map(entry => entry.model)
-  expect(models).toHaveLength(46)
-  expect(new Set(models).size).toBe(46)
+  expect(models).toHaveLength(47)
+  expect(new Set(models).size).toBe(47)
   expect(catalog.filter(entry => entry.kind === 'llm')).toHaveLength(43)
+  expect(catalog.filter(entry => entry.kind === 'generation')).toEqual([
+    {
+      kind: 'generation',
+      model: 'openai/gpt-image-2.6-flare',
+      title: 'openai/gpt-image-2.6-flare',
+      input: ['text'],
+      output: ['image'],
+      maxProducts: '1',
+      enabled: false,
+    },
+  ])
   expect(catalog.filter(entry => entry.kind === 'decisions')).toEqual([
     {
       kind: 'decisions',

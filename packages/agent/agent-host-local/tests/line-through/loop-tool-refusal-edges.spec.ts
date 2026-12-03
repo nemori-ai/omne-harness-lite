@@ -7,7 +7,7 @@ import type {
   LoopRecordEntry,
 } from '@omne-harness/agent-contract'
 import { agentMaterialsKey } from '@omne-harness/agent-cordis-contract/cordis'
-import type { LoopScript } from '@omne-harness/agent-contract/testing'
+import { reactLoop } from '@omne-harness/agent-contract/testing'
 import type { ContentBlock } from '@omne-harness/content-block'
 import { fail } from '@omne-harness/operation-result'
 import type { ToolInvokeOutcome } from '@omne-harness/tool-contract'
@@ -19,16 +19,7 @@ afterEach(async () => {
   for (const world of worlds.splice(0)) await world.close()
 })
 
-type Reply = Readonly<{ actions: readonly Readonly<{ id: string }>[] }>
-const worker: LoopScript = async call => {
-  await call('take')
-  let reply = (await call('model')) as Reply
-  while (reply.actions.length > 0) {
-    await call('act', { ids: reply.actions.map(action => action.id) })
-    reply = (await call('model')) as Reply
-  }
-  return call('finish')
-}
+const worker = reactLoop()
 
 const REFUSED: ToolInvokeOutcome = {
   kind: 'rejected',

@@ -1,5 +1,6 @@
 // @module-tag slow
 // Starts the release tree: an agent writes a loop, publishes it and selects it with the Loops tool; the next run is the loop's.
+import { straightLoop } from '@omne-harness/agent-contract/testing'
 import { describe, expect, it } from 'vitest'
 import { savedTenant } from '../../r9/support.ts'
 import {
@@ -18,7 +19,7 @@ name: terse
 summary: Answers every run with one fixed line and asks no model.
 ---
 `
-const SCRIPT = "await take()\nreturn finish('the terse loop took it')\n"
+const GRAPH = JSON.stringify(straightLoop(['take'], { finish: 'the terse loop took it' }))
 
 // Loops is not resident in the coding definition: the agent reaches it through Tools.
 const loops = (command: string, params: Record<string, unknown> = {}): PlannedCall => ({
@@ -44,7 +45,7 @@ describe('the Loops tool on the release tree', () => {
         const said = await askerIn(tree)(
           session,
           [write('loops/terse/LOOP.md', LOOP)],
-          [write('loops/terse/loop.ts', SCRIPT)],
+          [write('loops/terse/loop.json', GRAPH)],
           [
             extensions('publish', {
               id: 'op-loop-terse',

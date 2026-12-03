@@ -43,7 +43,6 @@ import {
   CompactionInputStoreService,
   LoopDefinitionsService,
   LoopJournalService,
-  LoopProgramsService,
   RunCancelsService,
   LoopSelectionService,
   agentInstancesPlugin,
@@ -170,7 +169,6 @@ export const INJECTED = [
   'agentLoopJournal',
   'agentLoopSelection',
   'agentLoopDefinitions',
-  'agentLoopPrograms',
   'agentRunCancels',
   'agentHostPrincipal',
 ] as const
@@ -206,7 +204,6 @@ const services: Readonly<Record<Exclude<Injected, 'agentHostPrincipal'>, unknown
   agentLoopJournal: LoopJournalService,
   agentLoopSelection: LoopSelectionService,
   agentLoopDefinitions: LoopDefinitionsService,
-  agentLoopPrograms: LoopProgramsService,
   agentRunCancels: RunCancelsService,
 }
 
@@ -481,7 +478,6 @@ export async function openWorld(options: WorldOptions = {}): Promise<World> {
     agentLoopJournal: loops.journal,
     agentLoopSelection: loops.selection,
     agentLoopDefinitions: loops.definitions,
-    agentLoopPrograms: loops.programs,
     agentRunCancels: loops.runs,
   }
   const fibers: Record<string, Fiber> = {}

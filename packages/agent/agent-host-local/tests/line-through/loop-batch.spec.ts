@@ -3,11 +3,10 @@ import { afterEach, describe, expect, it } from 'vitest'
 import type {
   AdmissionDecision,
   DecisionCardDraft,
-  LoopData,
   LoopExtensionDeclaration,
   LoopRecordEntry,
 } from '@omne-harness/agent-contract'
-import type { LoopScript } from '@omne-harness/agent-contract/testing'
+import { reactLoop } from '@omne-harness/agent-contract/testing'
 import {
   createScriptedMessageHandoff,
   testAdoption,
@@ -15,14 +14,15 @@ import {
 } from '@omne-harness/agent/testing'
 import { fail, succeed } from '@omne-harness/operation-result'
 import {
+  PENDING,
   answered,
   appendedTo,
   cancelRun,
+  heardBy,
   openLoop,
-  PENDING,
   seatPerson,
-  waitingOn,
   type Person,
+  waitingOn,
 } from './loop-world.ts'
 import {
   replyText,
@@ -39,18 +39,7 @@ afterEach(async () => {
 
 const README = 'the readme says hello'
 
-type Reply = Readonly<{ actions: readonly Readonly<{ id: string }>[] }>
-const heard: LoopData[] = []
-const worker: LoopScript = async call => {
-  heard.splice(0)
-  await call('take')
-  let reply = (await call('model')) as Reply
-  while (reply.actions.length > 0) {
-    heard.push(await call('act', { ids: reply.actions.map(action => action.id) }))
-    reply = (await call('model')) as Reply
-  }
-  return call('finish')
-}
+const worker = reactLoop({ hear: 'act' })
 
 function twoCalls(): ModelScript {
   let asked = 0
@@ -159,7 +148,7 @@ describe('a batch admission cannot decide', () => {
     expect(judged(landed)).toEqual(['0:denied', '1:denied'])
     expect(w.cards.invalidate.calls).toHaveLength(1)
     expect(landed.filter(entry => entry.kind === 'card-closed')).toMatchObject([{ why: 'refused' }])
-    expect(heard).toMatchObject([{ outcomes: [{ kind: 'denied' }, { kind: 'denied' }] }])
+    expect(heardBy(w)).toMatchObject([{ outcomes: [{ kind: 'denied' }, { kind: 'denied' }] }])
   })
 })
 
@@ -245,7 +234,7 @@ describe('a batch where one action is judged while another waits on a person', (
     expect(w.tools.invoke.calls).toHaveLength(1)
     expect(landed.filter(entry => entry.kind === 'card-closed')).toEqual([])
     expect(judged(landed).sort()).toEqual(['0:denied', '1:allowed'])
-    expect(heard).toMatchObject([
+    expect(heardBy(w)).toMatchObject([
       {
         outcomes: [
           { id: 'call-a', kind: 'denied' },

@@ -10,7 +10,7 @@ import {
 } from '@omne-harness/agent-contract'
 import type { Outcome } from '@omne-harness/operation-result'
 import { AGENT_OWNER } from '../identities.ts'
-import { requestOf } from './script.ts'
+import { isRecord, requestOf } from './loop-request.ts'
 
 // A program's call to the outside as Agent asks it, read from the recorded request: the engine asks admission with it, the qualification checks it.
 
@@ -56,8 +56,8 @@ export function loopToolCall(
   target: LoopEffectTarget,
   request: LoopData,
 ): LoopToolCall | null {
-  const asked = requestOf({ ordinal: call, entry: 'tool', argument: request })
-  if (typeof asked === 'string' || asked.kind !== 'tool') return null
+  const asked = isRecord(request) ? requestOf('tool', request) : null
+  if (asked === null || typeof asked === 'string' || asked.kind !== 'tool') return null
   if (target.kind !== 'tool' || target.tool !== asked.tool || target.action !== loopAction(call))
     return null
   return {

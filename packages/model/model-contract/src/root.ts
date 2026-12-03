@@ -5,6 +5,7 @@ import type { Message } from '@omne-harness/message'
 import type { JsonValue } from '@omne-harness/json-text'
 import type { ModelInvocationRef } from './reference.ts'
 import type { DecisionAsk } from './decision-call.ts'
+import type { GenerationParameter } from './generation-call.ts'
 import type { MessagesWitness } from './messages-witness.ts'
 import type { ModelModality, ParameterAdoption, ReplayDeclaration } from './profile.ts'
 
@@ -121,10 +122,21 @@ export type LiveRequest = Readonly<{
   standby?: Readonly<{ idleSeconds: string }>
   media: Readonly<{ via: 'link'; audio: string }>
 }>
+/** One generation: the parameters given, sorted by name, each once; and the time by which it must have ended. */
+export type GenerationRequest = Readonly<{
+  kind: 'generation'
+  parameters: readonly GenerationParameter[]
+  deadline: string
+}>
 export type LlmModelRequest = RequestCommon & LlmRequest
 export type DecisionsModelRequest = RequestCommon & DecisionsRequest
 export type LiveModelRequest = RequestCommon & LiveRequest
-export type FixedModelRequest = LlmModelRequest | DecisionsModelRequest | LiveModelRequest
+export type GenerationModelRequest = RequestCommon & GenerationRequest
+export type FixedModelRequest =
+  | LlmModelRequest
+  | DecisionsModelRequest
+  | LiveModelRequest
+  | GenerationModelRequest
 export type LlmRequestHead = Readonly<
   Omit<LlmModelRequest, 'system' | 'messages' | 'tools'> & { witness: MessagesWitness }
 >
@@ -132,7 +144,12 @@ export type DecisionsRequestHead = Readonly<Omit<DecisionsModelRequest, 'ask'>>
 export type LiveRequestHead = Readonly<
   Omit<LiveModelRequest, 'instructions' | 'history'> & { witness: MessagesWitness }
 >
-export type FixedRequestHead = LlmRequestHead | DecisionsRequestHead | LiveRequestHead
+export type GenerationRequestHead = Readonly<Omit<GenerationModelRequest, 'parameters'>>
+export type FixedRequestHead =
+  | LlmRequestHead
+  | DecisionsRequestHead
+  | LiveRequestHead
+  | GenerationRequestHead
 export type Admit<P> = Mutation<P> &
   Readonly<{
     request: FixedModelRequest

@@ -1,3 +1,4 @@
+import { loopsOf } from './line-through/test-loops.ts'
 import {
   decodeAgentExecutionId,
   decodeAgentOperationId,
@@ -5,7 +6,7 @@ import {
   type AcceptedInput,
   type LoopRecordEntry,
 } from '@omne-harness/agent-contract'
-import { scriptedLoops, unchosenLoops } from '@omne-harness/agent-contract/testing'
+import { unchosenLoops, straightLoop } from '@omne-harness/agent-contract/testing'
 import { judgeMessage, parseMessageId } from '@omne-harness/message'
 import { fail, succeed } from '@omne-harness/operation-result'
 import { afterEach, expect, it } from 'vitest'
@@ -80,6 +81,7 @@ it('the loop engine keeps an opening slot out of idle reclamation, then releases
     operation: ok(decodeAgentOperationId('reserved-invoke')),
     initial: [initial()],
     grant: null,
+    attendance: 'attended',
   })
   try {
     await entered.promise
@@ -140,6 +142,7 @@ it('the loop engine keeps the slot of an opening whose commit is unknown, and su
       operation: ok(decodeAgentOperationId('unknown-invoke')),
       initial: [initial()],
       grant: null,
+      attendance: 'attended',
     })
   expect(await invoke()).toMatchObject({ failure: { kind: 'commit-unknown' } })
   host.advance(IDLE_MS + 1)
@@ -152,6 +155,7 @@ it('the loop engine keeps the slot of an opening whose commit is unknown, and su
       operation: ok(decodeAgentOperationId(operation)),
       initial: [initial(text)],
       grant: null,
+      attendance: 'attended',
     })
   expect(await otherwise('another-invoke', 'hello')).toMatchObject({ failure: { kind: 'busy' } })
   expect(await otherwise('unknown-invoke', 'not the same')).toMatchObject({
@@ -165,7 +169,7 @@ it('the loop engine keeps the slot of an opening whose commit is unknown, and su
 })
 
 async function loopHost(entries: readonly LoopRecordEntry[]) {
-  const loops = scriptedLoops<unknown>({ stalled: () => new Promise<null>(() => undefined) })
+  const loops = loopsOf({ stalled: straightLoop(['take']) })
   loops.choose('stalled')
   const execution = ok(decodeAgentExecutionId('loop-execution'))
   const host = await openWorld({ loops: { ...loops, journal: recordedLoop(execution, entries) } })
@@ -190,6 +194,7 @@ async function loopHost(entries: readonly LoopRecordEntry[]) {
       operation: ok(decodeAgentOperationId('loop-invoke')),
       initial: [initial()],
       grant: null,
+      attendance: 'attended',
     }),
   )
   await turns()
@@ -200,7 +205,7 @@ async function loopHost(entries: readonly LoopRecordEntry[]) {
 
 const ADOPTED: LoopRecordEntry = {
   kind: 'adopted',
-  adoption: { name: 'stalled', version: '1', startedAt: 0, seed: 1 },
+  adoption: { name: 'stalled', version: '1', attendance: 'attended' },
 }
 
 it('keeps an instance out of idle reclamation while a loop execution of it is driven', async () => {
@@ -221,7 +226,7 @@ it('gives the instance back to idle reclamation once its loop execution has ende
 
 it('the loop engine answers the resume of an execution whose record does not fold, instead of throwing', async () => {
   const execution = ok(decodeAgentExecutionId('unfolded-execution'))
-  const loops = scriptedLoops<unknown>({ stalled: () => new Promise<null>(() => undefined) })
+  const loops = loopsOf({ stalled: straightLoop(['take']) })
   const issuedFirst: LoopRecordEntry = {
     kind: 'issued',
     call: 1,

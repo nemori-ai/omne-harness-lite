@@ -58,6 +58,7 @@ async function assembled(s: SqlScene) {
   })
   const runtimeOf = (id: AgentInstanceId): AgentRuntime<unknown> => ({
     instance: id,
+    close: async () => fail({ kind: 'unsupported' }),
     invoke: async input => {
       given.push(...input.initial)
       const opened = await s.view.loopJournal.openLoop(

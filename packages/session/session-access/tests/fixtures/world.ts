@@ -185,7 +185,7 @@ export const TARGET_BASIS = {
 }
 
 export type SelectionScript = ResourceSelectionReading | 'throw'
-export type LoopScript = LoopTargetCheck | 'throw'
+export type LoopCheckAnswer = LoopTargetCheck | 'throw'
 export type LoopCall = Parameters<LoopTargets['check']>[0]
 export type LoopSelectionScript = LoopSelectionReading | 'throw'
 
@@ -235,7 +235,7 @@ export type World = Readonly<{
   /** The loop target port: who asked it, and what it answers from now on. */
   loops: Readonly<{
     calls(): readonly LoopCall[]
-    answer(script: LoopScript): void
+    answer(script: LoopCheckAnswer): void
   }>
   /** The loop selection port: who read it, and what it answers from now on. */
   loopReads: Readonly<{
@@ -412,7 +412,7 @@ export function createWorld(
   }
 
   const loopCalls: LoopCall[] = []
-  let loopChecked: LoopScript = { kind: 'selectable' }
+  let loopChecked: LoopCheckAnswer = { kind: 'selectable' }
   const loopTargets: LoopTargets = {
     async check(call) {
       loopCalls.push(call)

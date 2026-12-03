@@ -274,6 +274,7 @@ export abstract class AgentDrivePortService extends Service implements AgentDriv
   abstract readonly detach: AgentDrivePort['detach']
   abstract readonly handOver: AgentDrivePort['handOver']
   abstract readonly recordResult: AgentDrivePort['recordResult']
+  abstract readonly close: AgentDrivePort['close']
   abstract readonly query: AgentDrivePort['query']
   abstract readonly inspect: AgentDrivePort['inspect']
   abstract readonly prewarm: AgentDrivePort['prewarm']
@@ -440,6 +441,7 @@ export abstract class SessionExecutionLogService extends Service implements Sess
     super(ctx, SessionExecutionLogService.provide)
   }
   abstract readonly openTenant: SessionExecutionLog['openTenant']
+  abstract readonly unsettled: SessionExecutionLog['unsettled']
 }
 export const sessionExecutionLogKey = SessionExecutionLogService.provide
 

@@ -74,7 +74,7 @@ async function invokeThrough(plugin: ReturnType<typeof createAgentHostLocalPlugi
   const execution = ok(decodeAgentExecutionId('measured-execution'))
   const adopted: LoopRecordEntry = {
     kind: 'adopted',
-    adoption: { name: OFFICIAL_LOOP.name, version: OFFICIAL_LOOP.version, startedAt: 0, seed: 1 },
+    adoption: { name: OFFICIAL_LOOP.name, version: OFFICIAL_LOOP.version, attendance: 'attended' },
   }
   const loops = unchosenLoops<unknown>()
   const made = await openWorld({
@@ -100,6 +100,7 @@ async function invokeThrough(plugin: ReturnType<typeof createAgentHostLocalPlugi
     operation: ok(decodeAgentOperationId('measured-invoke')),
     initial: [acceptedInput()],
     grant: null,
+    attendance: 'attended',
   })
   await turns()
   return { made, answer, execution }

@@ -7,7 +7,7 @@ import {
   type ActionAdmission,
   type ActionQualificationRequest,
 } from '@omne-harness/agent-contract'
-import type { LoopScript } from '@omne-harness/agent-contract/testing'
+import { reactLoop } from '@omne-harness/agent-contract/testing'
 import {
   agentJournalEntriesKey,
   agentLoopJournalKey,
@@ -29,15 +29,7 @@ afterEach(async () => {
 type Admit = Parameters<ActionAdmission<unknown>['admit']>[0]
 type Sources = Parameters<typeof createAgentActionQualification<unknown>>[0]
 
-const worker: LoopScript = async call => {
-  await call('take')
-  let reply = (await call('model')) as Readonly<{ actions?: readonly { id: string }[] }>
-  while ((reply.actions ?? []).length > 0) {
-    await call('act', { ids: (reply.actions ?? []).map(action => action.id) })
-    reply = (await call('model')) as Readonly<{ actions?: readonly { id: string }[] }>
-  }
-  return call('finish')
-}
+const worker = reactLoop()
 
 const present = <T>(value: T | undefined): T => {
   if (value === undefined) throw new Error('a port the qualification reads is not assembled')

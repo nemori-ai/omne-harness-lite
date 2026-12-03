@@ -1,3 +1,4 @@
+import type { SentFact } from '@omne-harness/model-contract/provider'
 import type { TransportFact } from '@omne-harness/model-contract/provider'
 import { describe, expect, it } from 'vitest'
 import { OPENROUTER_ACCOUNTING } from '../src/testing/fixtures.ts'
@@ -42,8 +43,8 @@ async function factsOf(
     accounting?: RouteAccounting
     retries?: readonly ('connect-failed' | 'connect-timeout')[]
   }> = {},
-): Promise<TransportFact[]> {
-  const facts: TransportFact[] = []
+): Promise<SentFact[]> {
+  const facts: SentFact[] = []
   for await (const fact of factsOfSend({
     exchange: exchangeOf(result),
     decoder,

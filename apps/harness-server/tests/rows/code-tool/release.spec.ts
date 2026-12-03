@@ -346,27 +346,19 @@ it.each([
   },
 )
 
-// The loop that drives a Run is a program as well (Agent SPEC, the script's domain): with no domain, nothing runs on the
-// host, and the Run waits for its domain as for any dependency that is not there. Its input is never taken, so a
-// cancelled Run is followed by another for it; archiving the session ends that.
-it('HS-53 without the row of the restricted domain no program runs, Code or the loop: the Run waits until the session is archived', async () => {
+// A loop is a graph Agent walks itself and needs no domain; a program does. With no domain the program does not run on
+// the host: Code says the domain is not there, nothing the program would have called is called, and the Run ends.
+it('HS-53 without the row of the restricted domain no program runs on the host: Code says so and the Run goes on to its end', async () => {
   const exit = await onReleaseTree(
     { script: codeScript, permission: 'bypass-permissions', withoutRows: ['execution-program'] },
     async tree => {
-      const session = await tree.startSession('start: code read')
-      await pollUntil(
-        'the Run to start',
-        () => historyOf(tree, session),
-        entries => entries.some(entry => entry.kind === 'run.started'),
+      seed(tree, { 'a.txt': 'hello world', 'b.txt': 'second file' })
+      const { result } = await ran(tree, 'read')
+      expect(result).toContain(
+        'Code is not available now (dependency-unavailable:program.run). Continue without it.',
       )
-      await new Promise(resolve => setTimeout(resolve, 2_000))
-      const waiting = await historyOf(tree, session)
-      expect(waiting.map(entry => entry.kind)).not.toContain('run.terminal')
-      expect(toolCalls(tree.storageRoot)).toEqual([])
-      const archived = await tree.cli(['archive-session', '--session', session])
-      expect(archived.status, archived.stderr).toBe(0)
-      await ended(tree, session, 'the Run of the archived session')
-      expect(toolCalls(tree.storageRoot)).toEqual([])
+      expect(result).not.toContain('done Code execute')
+      expect(callsOf(tree, 'Files')).toEqual([])
     },
   )
   expect(exit).toBe(0)

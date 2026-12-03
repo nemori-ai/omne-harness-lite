@@ -1,5 +1,5 @@
 // @module-tag slow
-// Starts the release tree: an agent reads the models of its tenant with Models, through Tools, and
+// Starts the release tree: an agent reads the models of its tenant with Models, which it calls directly, and
 // finds what a person reads in list-models.
 import { describe, expect, it } from 'vitest'
 import { savedTenant } from '../../r9/support.ts'

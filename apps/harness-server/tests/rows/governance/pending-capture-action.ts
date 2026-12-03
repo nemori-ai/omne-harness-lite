@@ -29,9 +29,8 @@ const HANDOFF = { owner: 'test', name: 'message-handoff', revision: '1', digest:
 const LOOP = {
   name: 'careful',
   version: 'sha256:careful-v1',
-  startedAt: 1_700_000_000_000,
-  seed: 7,
-}
+  attendance: 'attended',
+} as const
 
 /** The open of a loop execution with these initial inputs, as Session hands it to Agent. */
 export function loopOpen<P>(

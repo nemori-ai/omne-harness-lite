@@ -299,6 +299,7 @@ async function invoke(row: Plugin, execution: AgentExecutionId) {
     operation: ok(decodeAgentOperationId(`${execution}-invoke`)),
     initial: [acceptedInput()],
     grant: evidence('grant'),
+    attendance: 'attended',
   })
   return { ...started, answer }
 }

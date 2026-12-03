@@ -7,7 +7,7 @@ import {
   createSessionObservationPlugin,
   sessionObservationKey,
 } from '@omne-harness/session-observation/cordis'
-import { LOCAL_HISTORY_KINDS } from '../../local/operator-defaults.ts'
+import { LOCAL_CLIENT_HISTORY_KINDS } from '../../local/operator-defaults.ts'
 import { defineRow } from '../../row.ts'
 
 export const sessionObservationRow = defineRow({
@@ -20,5 +20,5 @@ export const sessionObservationRow = defineRow({
     sameProviderGroup: null,
   },
   lifecycle: { kind: 'none' },
-  plugin: createSessionObservationPlugin<unknown>({ historyKinds: LOCAL_HISTORY_KINDS }),
+  plugin: createSessionObservationPlugin<unknown>({ historyKinds: LOCAL_CLIENT_HISTORY_KINDS }),
 })

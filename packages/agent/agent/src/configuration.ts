@@ -39,6 +39,15 @@ export function maxLoopCallsOf(configuration: Pick<AgentConfiguration, 'maxLoopC
   return configuration.maxLoopCalls ?? DEFAULT_MAX_LOOP_CALLS
 }
 
+// A wake of the official loop walks a handful of transitions; a map over a long list walks a few per item.
+const DEFAULT_MAX_WAKE_TRANSITIONS = 10_000
+
+export function maxWakeTransitionsOf(
+  configuration: Pick<AgentConfiguration, 'maxWakeTransitions'>,
+): number {
+  return configuration.maxWakeTransitions ?? DEFAULT_MAX_WAKE_TRANSITIONS
+}
+
 function isPositiveSafeInteger(value: unknown): boolean {
   return typeof value === 'number' && Number.isSafeInteger(value) && value > 0
 }
@@ -99,6 +108,11 @@ function judgeConfiguration(configuration: AgentConfiguration): Failure | undefi
     !isPositiveSafeInteger(configuration.maxLoopCalls)
   )
     return invalid('configuration.maxLoopCalls', 'range')
+  if (
+    configuration.maxWakeTransitions !== undefined &&
+    !isPositiveSafeInteger(configuration.maxWakeTransitions)
+  )
+    return invalid('configuration.maxWakeTransitions', 'range')
   if (!COORDINATION_MODES.includes(configuration.coordination))
     return invalid('configuration.coordination', 'unknown-mode')
   return (

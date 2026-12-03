@@ -14,6 +14,7 @@ export type SessionDiagnostic = Readonly<{
     | 'detach'
     | 'claim'
     | 'resume'
+    | 'close'
   tenant: WorkSnapshot['tenant']
   session: SessionId
   run: RunId | null

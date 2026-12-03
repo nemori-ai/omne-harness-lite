@@ -16,6 +16,7 @@ const OPENROUTER_BODY = {
       endMarker: '[DONE]',
     },
     { protocol: 'decisions', url: 'https://openrouter.ai/api/alpha/decisions' },
+    { protocol: 'images', url: 'https://openrouter.ai/api/v1/images', endMarker: '[DONE]' },
   ],
   accounting: {
     place: 'openrouter',

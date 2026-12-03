@@ -24,11 +24,11 @@ function reasonText(reason: string | null): string {
   return reason === null ? 'No reason was given.' : `Reason: ${reason}`
 }
 
-/** The block an outcome reminder of a stopped call ends with. */
+/** The block an outcome reminder of a stopped call ends with; its id ends `/stopped`, as a notice does. */
 export function stoppedText(message: string, stop: BackgroundCallStop): Block {
   return {
     kind: 'text',
-    id: `blk_${digestOf(['stopped', message, stop.operation]).slice(0, 32)}`,
+    id: `blk_${digestOf(['stopped', message, stop.operation]).slice(0, 32)}/stopped`,
     visibility: VISIBLE,
     text: `This call was stopped by ${WHO[stop.initiator]}. ${reasonText(stop.reason)}`,
   } as Block
@@ -45,11 +45,11 @@ function callText(record: BackgroundCallRecord): string {
   return intent === null ? action : `${action}: ${intent}`
 }
 
-/** The block that opens a background outcome: which call it is, by its short id, tool and intent. */
+/** The block that opens a background outcome: which call it is, by short id, tool and intent; id ends `/named`. */
 export function namedText(message: string, record: BackgroundCallRecord): Block {
   return {
     kind: 'text',
-    id: `blk_${digestOf(['named', message, record.consumption]).slice(0, 32)}`,
+    id: `blk_${digestOf(['named', message, record.consumption]).slice(0, 32)}/named`,
     visibility: VISIBLE,
     text: `This is background call ${shortCallId(record.ordinal)} (${callText(record)}).`,
   } as Block

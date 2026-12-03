@@ -151,6 +151,7 @@ describe('the reclaim guard point', () => {
       operation: operation('guard-invoke'),
       initial: {} as never,
       grant: null,
+      attendance: 'attended',
     })
     await turns()
     expect(host.quiesced).toEqual([])
@@ -173,6 +174,7 @@ describe('the reclaim guard point', () => {
       operation: operation('late-invoke'),
       initial: {} as never,
       grant: null,
+      attendance: 'attended',
     })
     expect(late).toMatchObject({ failure: { kind: 'unavailable' } })
     expect(await retiredOf(host, instance)).toBe('withdrawn')

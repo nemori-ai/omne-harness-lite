@@ -123,6 +123,7 @@ describe('the runtime the host makes for an instance: the engine alone', () => {
       operation: 'invoke-1' as AgentOperationId,
       initial: [],
       grant: null,
+      attendance: 'attended',
     } as never)
     expect(invoked).toMatchObject({
       failure: { kind: 'unavailable', diagnostic: expect.stringContaining('draining') },
@@ -142,6 +143,7 @@ describe('the runtime the host makes for an instance: the engine alone', () => {
       operation: 'invoke-2' as AgentOperationId,
       initial: [],
       grant: null,
+      attendance: 'attended',
     } as never)
     expect(invoked).toMatchObject({
       failure: { kind: 'unavailable', diagnostic: expect.stringContaining('draining') },

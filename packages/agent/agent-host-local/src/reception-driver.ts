@@ -158,9 +158,7 @@ export function createReceptionDriver(
         return
       }
     } else if (answer.failure.kind === 'denied') {
-      log('warn', `${label}: the maintenance of ${entry.execution} was denied; it stops`)
-      driven.delete(key)
-      return
+      log('warn', `${label}: the maintenance of ${entry.execution} was denied; it stays owed`)
     }
     backoff(entry)
     schedule(key, entry)

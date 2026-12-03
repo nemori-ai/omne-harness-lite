@@ -40,7 +40,7 @@ function create(
 ) {
   const assembly = createTestAgentDependencies<Principal>({ journal })
   const { dependencies, calls } = watched(configure(assembly.dependencies))
-  const loops = loose({ journal: {}, definitions: {}, programs: {}, runs: {} })
+  const loops = loose({ journal: {}, definitions: {}, runs: {} })
   const created = createLoopRuntime({ ...dependencies, loops }, creation, reports)
   return { created, calls }
 }

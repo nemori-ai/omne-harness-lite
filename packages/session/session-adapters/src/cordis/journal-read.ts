@@ -137,7 +137,12 @@ export async function readTouched(read: Reader, scope: Scope, after: number): Pr
   return unread('the Agent records of the session kept changing while they were read')
 }
 
-export async function readOpenExecutions(read: Reader, scope: Scope): Promise<OpenRead> {
+/** The executions of a session not ended yet; with `until: 'settled'`, those whose record is not settled. */
+export async function readOpenExecutions(
+  read: Reader,
+  scope: Scope,
+  until: 'ended' | 'settled' = 'ended',
+): Promise<OpenRead> {
   const unread = (diagnostic: string): OpenRead => ({ kind: 'unavailable', diagnostic })
   for (let attempt = 0; attempt < READ_ATTEMPTS; attempt += 1) {
     let after: string | null = null
@@ -149,6 +154,7 @@ export async function readOpenExecutions(read: Reader, scope: Scope): Promise<Op
         tenant: scope.tenant,
         session: scope.session,
         after,
+        until,
       })
       if (output.kind === 'unread')
         return unread(`the open executions of the session are not readable: ${output.reason}`)

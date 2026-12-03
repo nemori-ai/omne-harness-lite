@@ -3,6 +3,7 @@ import {
   createOpenAiDecisionsFamily,
   createOpenAiDirectDecisionsFamily,
   createOpenAiFamily,
+  createOpenAiImagesFamily,
   createOpenAiLiveFamily,
   openAiTokenizerResources,
 } from '@omne-harness/pi-ai-openai'
@@ -39,5 +40,6 @@ export function releaseFamilies(
     createOpenAiDirectDecisionsFamily(),
     createJevFamily(),
     createOpenAiLiveFamily(),
+    createOpenAiImagesFamily(),
   ])
 }

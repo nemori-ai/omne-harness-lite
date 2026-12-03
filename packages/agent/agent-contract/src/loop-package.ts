@@ -9,6 +9,7 @@ import {
   type PackageManifestEntry,
   type PackageReader,
 } from '@omne-harness/assets'
+import { writeJsonText } from '@omne-harness/json-text'
 import { fail, succeed } from '@omne-harness/operation-result'
 import {
   entryText,
@@ -20,7 +21,7 @@ import {
 } from './frontmatter.ts'
 import {
   LOOP_FILE,
-  LOOP_SCRIPT,
+  LOOP_GRAPH_FILE,
   decodeLoopDefinition,
   type LoopDefinition,
   type LoopPointDeclaration,
@@ -43,28 +44,28 @@ function filesOf(
   entries: readonly PackageManifestEntry[],
 ): Read<readonly [PackageManifestEntry, PackageManifestEntry]> {
   const declared = entries.find(each => each.path === LOOP_FILE)
-  const script = entries.find(each => each.path === LOOP_SCRIPT)
+  const graph = entries.find(each => each.path === LOOP_GRAPH_FILE)
   if (declared === undefined) return said(`the directory has no ${LOOP_FILE} at its root`)
-  if (script === undefined) return said(`the directory has no ${LOOP_SCRIPT} at its root`)
-  const other = entries.find(each => each !== declared && each !== script)
+  if (graph === undefined) return said(`the directory has no ${LOOP_GRAPH_FILE} at its root`)
+  const other = entries.find(each => each !== declared && each !== graph)
   return other === undefined
-    ? succeed([declared, script])
+    ? succeed([declared, graph])
     : said(
-        `a loop definition is ${LOOP_FILE} and ${LOOP_SCRIPT}; the directory also has ${other.path}`,
+        `a loop definition is ${LOOP_FILE} and ${LOOP_GRAPH_FILE}; the directory also has ${other.path}`,
       )
 }
 
 /** The body kept for a definition: the decoded one, defaults filled, with no description when none was given. */
-function canonicalBody(fields: Fields, description: string, source: string): Read<JsonValue> {
+function canonicalBody(fields: Fields, description: string, graph: JsonValue): Read<JsonValue> {
   const read = readBodyText(
-    JSON.stringify({ ...fields, description, source, points: fields['points'] ?? [] }),
+    JSON.stringify({ ...fields, description, graph, points: fields['points'] ?? [] }),
     BODY_LIMITS,
   )
   if (read.kind !== 'ok') return said(TOO_LARGE)
   const decoded = decodeLoopDefinition(read.value)
   if (!('ok' in decoded)) {
     const { code, reason } = decoded.failure
-    return said(code === 'invalid-source' ? reason : `${LOOP_FILE}: ${reason}`)
+    return said(code === 'invalid-graph' ? reason : `${LOOP_FILE}: ${reason}`)
   }
   const { description: kept, ...rest } = decoded.ok
   const canonical = readBodyText(
@@ -79,18 +80,22 @@ async function inspect(pkg: PackageReader): Promise<Read<JsonValue>> {
   if (!('ok' in manifest)) return fail({ kind: 'source-failed', failure: manifest.failure })
   const files = filesOf(manifest.ok.entries)
   if (!('ok' in files)) return files
-  const [declared, script] = files.ok
+  const [declared, drawn] = files.ok
   const text = await entryText(pkg, declared)
   if (!('ok' in text)) return text
-  const source = await entryText(pkg, script)
-  if (!('ok' in source)) return source
+  const written = await entryText(pkg, drawn)
+  if (!('ok' in written)) return written
+  const graph = readBodyText(written.ok, BODY_LIMITS)
+  if (graph.kind !== 'ok') return said(`${LOOP_GRAPH_FILE} is not JSON`)
   const parts = splitFrontmatter(text.ok)
   if (parts === undefined)
     return said(
       `${LOOP_FILE} has no frontmatter: it starts with a line of three dashes, then the fields, then a line of three dashes`,
     )
   const fields = frontmatterFields(LOOP_FILE, parts.yaml, FIELDS)
-  return 'ok' in fields ? canonicalBody(fields.ok, parts.rest.trim(), source.ok) : fields
+  if (!('ok' in fields)) return fields
+  const drawing = JSON.parse(writeJsonText(graph.value)) as JsonValue
+  return canonicalBody(fields.ok, parts.rest.trim(), drawing)
 }
 
 export const loopDefinitionLayout: PackageLayout = Object.freeze({
@@ -100,7 +105,7 @@ export const loopDefinitionLayout: PackageLayout = Object.freeze({
 })
 
 const schemaRead = readBodyText(
-  '{"kind":"loop-definition-body","properties":{"name":"string","summary":"string","description?":"string","source":"string","points":"[{name,side,shape,allows?,rewritable?}]"}}',
+  '{"kind":"loop-definition-body","properties":{"name":"string","summary":"string","description?":"string","graph":"object","points":"[{name,side,shape,allows?,rewritable?}]"}}',
   {
     maxBytes: 1000,
     maxDepth: 8,

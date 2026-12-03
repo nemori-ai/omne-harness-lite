@@ -1,7 +1,7 @@
 // @module-tag slow
 import { afterEach, describe, expect, it } from 'vitest'
 import type { AgentLoopJournal, LoopJournalCommit } from '@omne-harness/agent-contract'
-import type { LoopScript } from '@omne-harness/agent-contract/testing'
+import { straightLoop } from '@omne-harness/agent-contract/testing'
 import {
   decodeToolCallId,
   decodeToolOperationId,
@@ -16,11 +16,9 @@ afterEach(async () => {
   for (const world of worlds.splice(0)) await world.close()
 })
 
-const reader: LoopScript = async call => {
-  await call('take')
-  await call('tool', { name: 'read_file', arguments: { path: 'README.md' } })
-  return call('finish', 'read')
-}
+const reader = straightLoop(['take', ['tool', 'read_file', { path: 'README.md' }]], {
+  finish: 'read',
+})
 
 const lost = ok(
   encodeToolInvocationRef({
@@ -61,7 +59,7 @@ describe('a tool call Tool never took though the record holds its reference', ()
     expect(again).toEqual(first)
   })
 
-  it('takes a definite refusal of the call it hands over again as the refusal of the call: the script hears it and ends', async () => {
+  it('takes a definite refusal of the call it hands over again as the refusal of the call: the loop hears it and ends', async () => {
     const w = await openLoop(worlds, reader, { model: silent, tool: () => ({ content: [] }) })
     w.tools.invoke.once(async () => ({ kind: 'commit-unknown', reference: lost }))
     w.tools.invoke.once(async () => ({
