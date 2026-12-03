@@ -206,27 +206,35 @@ it('rejects each changed part of the release target before spending a sending po
   expect(await executeBoundWebSearch(position, transport, requested, signal)).toEqual({ ok: [] })
 })
 
-it('checks the current generation after committing the position and before physical send', async () => {
-  const { position, transport, requested, signal } = original('withdrawn-position')
-  let current: string | undefined = position.released
-  const before = first.seen.length
-  expect(
-    await executeBoundWebSearch(
-      {
-        ...position,
-        currentTarget: async () => current,
-        synchronize: async () => {
-          current = undefined
-          return true
+it.each([
+  [undefined, 'The released search destination could not be verified before sending.'],
+  ['replacement', 'The released search destination changed before sending.'],
+] as const)(
+  'rechecks the current generation after committing the position (%s)',
+  async (observed, diagnostic) => {
+    const { position, transport, requested, signal } = original(
+      'withdrawn-position-' + (observed ?? 'missing'),
+    )
+    let current: string | undefined = position.released
+    const before = first.seen.length
+    expect(
+      await executeBoundWebSearch(
+        {
+          ...position,
+          currentTarget: async () => current,
+          synchronize: async () => {
+            current = observed
+            return true
+          },
         },
-      },
-      transport,
-      requested,
-      signal,
-    ),
-  ).toMatchObject({ failure: { kind: 'unavailable' } })
-  expect(first.seen.length).toBe(before)
-  expect(await executeBoundWebSearch(position, transport, requested, signal)).toMatchObject({
-    failure: { kind: 'unknown' },
-  })
-})
+        transport,
+        requested,
+        signal,
+      ),
+    ).toMatchObject({ failure: { kind: 'unavailable', diagnostic } })
+    expect(first.seen.length).toBe(before)
+    expect(await executeBoundWebSearch(position, transport, requested, signal)).toMatchObject({
+      failure: { kind: 'unknown' },
+    })
+  },
+)

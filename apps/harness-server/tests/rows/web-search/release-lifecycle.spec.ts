@@ -6,6 +6,7 @@ import { expect, it } from 'vitest'
 import { startExaStub } from '../../fixtures/exa-stub.ts'
 import { settledSession } from '../../governance/tenant-settings-support.ts'
 import { savedTenant } from '../../r9/support.ts'
+import { settled } from '../../support/tools-flow.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
 import { onReleaseTree, toolCallsThenText, toolResults } from '../../support/release-tree.ts'
 import { answerCard, endedRuns, pendingCard } from '../authorization/release-flow-support.ts'
@@ -66,9 +67,15 @@ it(
             }),
           })
           if (made.outcome !== 'succeeded') throw new Error('configuration creation failed')
-          const row = await assets['describe-asset'](request)
+          const row = await settled(
+            tree,
+            'read configuration holding ' + name,
+            () => assets['describe-asset'](request),
+            response => response.outcome !== 'basis-unavailable',
+          )
           if (row.outcome !== 'succeeded' || !row.body.item.settingsHolding)
-            throw new Error('search settings missing')
+            throw new Error('search settings missing for ' + name + ': ' + JSON.stringify(row))
+          expect(row.body.item.holding).toBe(made.body.holding)
           return {
             tenant: tenantText,
             asset: { category: 'web-search', name },

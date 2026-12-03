@@ -110,14 +110,16 @@ export async function executeBoundWebSearch(
       kind: 'unknown',
       diagnostic: 'Durability of the original search position is unknown.',
     })
-  if (
-    (await Promise.resolve()
-      .then(currentTarget)
-      .catch(() => undefined)) !== released
-  )
+  const current = await Promise.resolve()
+    .then(currentTarget)
+    .catch(() => undefined)
+  if (current !== released)
     return fail({
       kind: 'unavailable',
-      diagnostic: 'The released search destination changed before sending.',
+      diagnostic:
+        current === undefined
+          ? 'The released search destination could not be verified before sending.'
+          : 'The released search destination changed before sending.',
     })
   return executeWebSearch(frozen, actual, signal)
 }
