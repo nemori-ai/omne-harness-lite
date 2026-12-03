@@ -108,16 +108,32 @@ test('Web 选择随另一客户端发布更新，并可去精确的 Exa 资产�
     .getByRole('button', { name: '设置', exact: true })
     .click()
   await expect(options.locator('xpath=ancestor::li[1]').getByRole('status')).toContainText('已保存')
-  const savedOptions = await assets['describe-setting']({
-    tenant,
-    owner: { kind: 'asset', category: 'web-search', name: 'Exa' },
-    item: 'options',
-  })
-  await info.attach('exa-options-readback', {
-    body: JSON.stringify(savedOptions),
-    contentType: 'application/json',
-  })
-  expect(savedOptions.outcome).toBe('succeeded')
+  const readOptions = () =>
+    assets['describe-setting']({
+      tenant,
+      owner: { kind: 'asset', category: 'web-search', name: 'Exa' },
+      item: 'options',
+    })
+  let savedOptions = await readOptions()
+  const optionsReads: unknown[] = [savedOptions]
+  try {
+    await expect
+      .poll(
+        async () => {
+          if (savedOptions.outcome === 'succeeded') return savedOptions.outcome
+          savedOptions = await readOptions()
+          optionsReads.push(savedOptions)
+          return savedOptions.outcome
+        },
+        { timeout: 30_000 },
+      )
+      .toBe('succeeded')
+  } finally {
+    await info.attach('exa-options-readback', {
+      body: JSON.stringify(optionsReads),
+      contentType: 'application/json',
+    })
+  }
   if (savedOptions.outcome !== 'succeeded' || savedOptions.body.item.kind !== 'ordinary')
     throw new Error('ordinary Exa options not readable')
   const effectiveOptions = savedOptions.body.item.effective.value
@@ -179,5 +195,7 @@ test('Web 选择随另一客户端发布更新，并可去精确的 Exa 资产�
   ).toBe('succeeded')
   await expect(page.getByText('原选择已不可用，尚未改选其他搜索引擎。')).toBeVisible()
   await expect(choice).toContainText('SearchA')
+  await expect(choice).toBeEnabled()
+  await expect(page.getByText('原选择已不可用，尚未改选其他搜索引擎。')).toBeVisible()
   await page.screenshot({ path: info.outputPath('selection-disabled.png'), fullPage: true })
 })

@@ -1,3 +1,4 @@
+import type { JsonValue } from '@omne-harness/json-text'
 import { DesktopWebPreview } from './web-preview.tsx'
 import type { Plugin } from '@deepseek-ai/cordis'
 import * as ui from '@omne-harness/ui-kit'
@@ -7,7 +8,7 @@ import {
   ASSETS_PAGE,
   assetsCategoryPage,
   assetsCreateForm,
-  assetsControl,
+  createAssetReferenceUiModule,
   assetsHolding,
   assetsPageTarget,
   assetsUiModule,
@@ -94,7 +95,6 @@ import {
   slashCommandComposerKey,
 } from '@omne-harness/slash-command-ui/cordis'
 import { createToolUiModule } from '@omne-harness/tool-ui/cordis'
-import { createWebSettingsUiModule } from './web-search/module.tsx'
 import { storedLayouts } from '@omne-harness/usage-ui'
 import { createUsageUiModule } from '@omne-harness/usage-ui/cordis'
 import '@omne-harness/usage-ui/usage-ui.css'
@@ -180,6 +180,21 @@ const DRB_PLACES = {
   schedule: scheduleTarget,
 } as const
 
+const WEB_SEARCH_CONTROL = {
+  id: 'web-settings-ui',
+  category: 'web-search',
+  defaultName: 'Exa',
+  matches: isWebSearchConfigurationSchema,
+  labels: {
+    loading: '正在读取搜索引擎……',
+    placeholder: '选择搜索引擎',
+    default: '官方 Exa（默认）',
+    missing: '原选择不在当前列表',
+    stale: '搜索引擎列表暂时读不出，保留上次结果与原选择。',
+    unavailable: '原选择已不可用，尚未改选其他搜索引擎。',
+  },
+}
+
 function pageDrawn(): boolean {
   const root = document.getElementById('root')
   return root !== null && root.childElementCount > 0 && root.querySelector('.booting') === null
@@ -247,10 +262,7 @@ export function pageAssembly({ store, looks, viewing }: PageOptions): Assembly {
         governance: assetGovernanceKey,
         target: assetsPageTarget,
       }),
-      createWebSettingsUiModule({
-        control: assetsControl,
-        target: name => assetsPageTarget('web-search', name),
-      }),
+      createAssetReferenceUiModule(WEB_SEARCH_CONTROL),
       createToolUiModule({ callDetail: sessionCallDetail, toolCall: sessionToolCall }),
       createModelUiModule({
         runFailure: sessionRunFailure,
@@ -336,4 +348,19 @@ export const assembly = pageAssembly({ store: () => window.localStorage, viewing
 export const ownerName = (by: string): string => {
   const plugin = pluginOfFiber(by)
   return plugin === undefined ? `「${by}」` : `插件「${plugin}」`
+}
+
+const schemaField = (value: JsonValue | undefined, key: string): JsonValue | undefined =>
+  value?.kind === 'object' ? value.entries.find(entry => entry.key === key)?.value : undefined
+
+export function isWebSearchConfigurationSchema(schema: JsonValue): boolean {
+  const title = schemaField(schema, 'title')
+  const properties = schemaField(schema, 'properties')
+  return (
+    title?.kind === 'string' &&
+    title.value === 'Web search configuration' &&
+    ['asset', 'holding', 'holdingRef', 'tenant'].every(
+      key => schemaField(properties, key)?.kind === 'object',
+    )
+  )
 }

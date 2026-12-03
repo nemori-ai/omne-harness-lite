@@ -2,7 +2,7 @@ import { readTenantText } from '@omne-harness/public-contract'
 import type { AssetsProtocol } from '@omne-harness/assets-protocol'
 import type { ClientOf } from '@omne-harness/sdk/core'
 import { describe, expect, it, vi } from 'vitest'
-import { SearchConfigurationsStore } from '../src/page/web-search/configurations.ts'
+import { AssetReferencesStore } from '../src/model/asset-reference-store.ts'
 
 const tenant = readTenantText(
   '{"organization":"org_00000000000000000000000000","account":"acc_00000000000000000000000001"}',
@@ -23,9 +23,10 @@ const answer = (names: string[], next: string | null = null) => ({
   body: { items: names.map(row), next, completeness: 'complete' },
 })
 const storeFor = (read: ReturnType<typeof vi.fn>) =>
-  new SearchConfigurationsStore(
+  new AssetReferencesStore(
     { 'list-assets': read } as unknown as ClientOf<AssetsProtocol>,
     tenant,
+    'web-search',
   )
 
 describe('search configuration snapshot', () => {
@@ -96,12 +97,13 @@ describe('search configuration snapshot', () => {
           yield undefined
         })(),
       )
-    const store = new SearchConfigurationsStore(
+    const store = new AssetReferencesStore(
       {
         'list-assets': read,
         observe: { 'observe-assets': observe },
       } as unknown as ClientOf<AssetsProtocol>,
       tenant,
+      'web-search',
     )
     try {
       store.start()

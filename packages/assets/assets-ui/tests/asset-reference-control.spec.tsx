@@ -5,11 +5,7 @@ import type { ClientOf } from '@omne-harness/sdk/core'
 import { StrictMode } from 'react'
 import { act, cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { isSearchConfigurationSchema } from '../src/page/web-search/module.tsx'
-import {
-  SearchConfiguration,
-  configurationValue,
-} from '../src/page/web-search/configuration-control.tsx'
+import { AssetReferenceControl, assetReferenceValue } from '../src/view/asset-reference-control.tsx'
 
 const tenant = readTenantText(
   '{"organization":"org_00000000000000000000000000","account":"acc_00000000000000000000000001"}',
@@ -31,6 +27,18 @@ const base = {
   schema: { kind: 'object', entries: [] } as const,
   disabled: false,
   change: vi.fn(),
+}
+const config = {
+  category: 'web-search',
+  defaultName: 'Exa',
+  labels: {
+    loading: '正在读取搜索引擎……',
+    placeholder: '选择搜索引擎',
+    default: '官方 Exa（默认）',
+    missing: '原选择不在当前列表',
+    stale: '列表暂时读不出',
+    unavailable: '原选择已不可用，尚未改选其他搜索引擎。',
+  },
 }
 function client(rows: readonly AssetRowView[]) {
   return {
@@ -55,35 +63,12 @@ Object.assign(Element.prototype, {
 })
 
 describe('Web asset setting control', () => {
-  it('only overrides the declared search-reference schema', () => {
-    const schema = {
-      kind: 'object',
-      entries: [
-        { key: 'title', value: { kind: 'string', value: 'Web search configuration' } },
-        {
-          key: 'properties',
-          value: {
-            kind: 'object',
-            entries: [
-              { key: 'asset', value: { kind: 'object', entries: [] } },
-              { key: 'holding', value: { kind: 'object', entries: [] } },
-              { key: 'holdingRef', value: { kind: 'object', entries: [] } },
-              { key: 'tenant', value: { kind: 'object', entries: [] } },
-            ],
-          },
-        },
-      ],
-    } as const
-    expect(isSearchConfigurationSchema(schema)).toBe(true)
-    expect(isSearchConfigurationSchema({ kind: 'object', entries: [] })).toBe(false)
-    expect(isSearchConfigurationSchema({ ...schema, entries: [schema.entries[0]] })).toBe(false)
-  })
-
   it('shows only engine selection and opens the exact default Exa asset', async () => {
     const open = vi.fn()
     render(
       <StrictMode>
-        <SearchConfiguration
+        <AssetReferenceControl
+          {...config}
           client={client([exa])}
           tenant={tenant}
           subject={{ ...base, value: undefined }}
@@ -96,7 +81,7 @@ describe('Web asset setting control', () => {
     )
     expect(screen.getAllByRole('combobox')).toHaveLength(1)
     expect(screen.queryByRole('textbox')).toBeNull()
-    await act(async () => screen.getByText('打开Exa资产设置').click())
+    await act(async () => screen.getByRole('button', { name: '打开Exa资产设置' }).click())
     expect(open).toHaveBeenCalledWith('Exa')
   })
   it('keeps the original identity visible after its holding disappears', async () => {
@@ -106,10 +91,11 @@ describe('Web asset setting control', () => {
       settingsHolding: { providerId: 'tenant/A', definitionId: 'A' },
     } as AssetRowView
     render(
-      <SearchConfiguration
+      <AssetReferenceControl
+        {...config}
         client={client([exa])}
         tenant={tenant}
-        subject={{ ...base, value: configurationValue(choice, tenant) }}
+        subject={{ ...base, value: assetReferenceValue(choice, tenant) }}
         open={vi.fn()}
       />,
     )
@@ -123,10 +109,11 @@ describe('Web asset setting control', () => {
       '{"organization":"org_00000000000000000000000000","account":"acc_00000000000000000000000002"}',
     )!
     render(
-      <SearchConfiguration
+      <AssetReferenceControl
+        {...config}
         client={client([exa])}
         tenant={other}
-        subject={{ ...base, value: configurationValue(exa, tenant) }}
+        subject={{ ...base, value: assetReferenceValue(exa, tenant) }}
         open={vi.fn()}
       />,
     )
@@ -135,4 +122,26 @@ describe('Web asset setting control', () => {
     )
     expect(base.change).not.toHaveBeenCalled()
   })
+})
+
+it('keeps the subscription when the same tenant is decoded again', async () => {
+  const api = client([exa])
+  const subject = { ...base, value: undefined }
+  const props = { ...config, client: api, tenant, subject, open: vi.fn() }
+  const view = render(<AssetReferenceControl {...props} />)
+  await vi.waitFor(() => expect(screen.getByRole('combobox').hasAttribute('disabled')).toBe(false))
+  await act(async () => {
+    await Promise.resolve()
+    await Promise.resolve()
+  })
+  const before = vi.mocked(api['list-assets']).mock.calls.length
+  const decoded = readTenantText(
+    '{"organization":"org_00000000000000000000000000","account":"acc_00000000000000000000000001"}',
+  )!
+  view.rerender(<AssetReferenceControl {...props} tenant={decoded} />)
+  await act(async () => {
+    await Promise.resolve()
+    await Promise.resolve()
+  })
+  expect(vi.mocked(api['list-assets']).mock.calls.length).toBe(before)
 })

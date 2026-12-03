@@ -1,10 +1,12 @@
 import type { AssetRowView, AssetsProtocol } from '@omne-harness/assets-protocol'
-import type { AssetsControlSubject } from '@omne-harness/assets-ui/cordis'
+import type { AssetsControlSubject } from '../model/points.ts'
 import { type JsonValue } from '@omne-harness/json-text'
 import { encodeTenantText, type TenantId } from '@omne-harness/public-contract'
 import type { ClientOf } from '@omne-harness/sdk/core'
 import {
-  Button,
+  IconButton,
+  SettingsIcon,
+  StateWord,
   InlineNotice,
   LoadingState,
   Select,
@@ -14,9 +16,9 @@ import {
   SelectValue,
 } from '@omne-harness/ui-kit'
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import { SearchConfigurationsStore } from './configurations.ts'
+import { AssetReferencesStore } from '../model/asset-reference-store.ts'
 
-export type SearchConfigurationControl = AssetsControlSubject
+export type AssetReferenceSubject = AssetsControlSubject
 
 const object = (entries: Record<string, JsonValue>): JsonValue => ({
   kind: 'object',
@@ -47,7 +49,7 @@ function referenceKey(value: JsonValue | undefined): string | undefined {
     : 'invalid'
 }
 
-export function configurationValue(row: AssetRowView, tenant: TenantId): JsonValue | undefined {
+export function assetReferenceValue(row: AssetRowView, tenant: TenantId): JsonValue | undefined {
   const ref = row.settingsHolding
   if (ref === undefined) return undefined
   return object({
@@ -58,29 +60,56 @@ export function configurationValue(row: AssetRowView, tenant: TenantId): JsonVal
   })
 }
 
+export type AssetReferenceLabels = Readonly<{
+  loading: string
+  placeholder: string
+  default: string
+  missing: string
+  stale: string
+  unavailable: string
+}>
+
 type Props = Readonly<{
   client: ClientOf<AssetsProtocol>
   tenant: TenantId
-  subject: SearchConfigurationControl
+  subject: AssetReferenceSubject
+  category: string
+  defaultName: string
+  labels: AssetReferenceLabels
   open(name: string): void
 }>
 
-export function SearchConfiguration(props: Props) {
+export function AssetReferenceControl(props: Props) {
   return <TenantConfiguration key={encodeTenantText(props.tenant)} {...props} />
 }
 
-function TenantConfiguration({ client, tenant, subject, open }: Props) {
-  const [store, setStore] = useState<SearchConfigurationsStore | null>(null)
+function TenantConfiguration({
+  client,
+  tenant,
+  subject,
+  open,
+  category,
+  defaultName,
+  labels,
+}: Props) {
+  const [scope] = useState(tenant)
+  const [store, setStore] = useState<AssetReferencesStore | null>(null)
   useEffect(() => {
-    const opened = new SearchConfigurationsStore(client, tenant)
+    const opened = new AssetReferencesStore(client, scope, category)
     setStore(opened)
     opened.start()
     return () => opened.stop()
-  }, [client, tenant])
+  }, [client, scope, category])
   return store === null ? (
-    <LoadingState label="正在读取搜索引擎……" />
+    <LoadingState label={labels.loading} />
   ) : (
-    <ConfigurationChoices store={store} subject={subject} open={open} />
+    <ConfigurationChoices
+      store={store}
+      subject={subject}
+      open={open}
+      defaultName={defaultName}
+      labels={labels}
+    />
   )
 }
 
@@ -88,15 +117,19 @@ function ConfigurationChoices({
   store,
   subject,
   open,
+  defaultName,
+  labels,
 }: Readonly<{
-  store: SearchConfigurationsStore
-  subject: SearchConfigurationControl
+  store: AssetReferencesStore
+  defaultName: string
+  labels: AssetReferenceLabels
+  subject: AssetReferenceSubject
   open(name: string): void
 }>) {
   const snapshot = useSyncExternalStore(store.subscribe, store.getSnapshot)
   const selected = referenceKey(subject.value)
   const choices = snapshot.items.map(row => {
-    const value = configurationValue(row, store.tenant)
+    const value = assetReferenceValue(row, store.tenant)
     return { row, value, key: referenceKey(value) ?? `unavailable:${row.holding}` }
   })
   const current = choices.find(choice => choice.key === selected)
@@ -107,7 +140,8 @@ function ConfigurationChoices({
   const name =
     asset?.kind === 'object' ? asset.entries.find(entry => entry.key === 'name')?.value : undefined
   const selectedName = name?.kind === 'string' ? name.value : undefined
-  const openName = current?.row.name ?? selectedName ?? (selected === undefined ? 'Exa' : undefined)
+  const openName =
+    current?.row.name ?? selectedName ?? (selected === undefined ? defaultName : undefined)
   const unavailable =
     snapshot.state !== 'reading' &&
     selected !== undefined &&
@@ -123,40 +157,43 @@ function ConfigurationChoices({
         }}
       >
         <SelectTrigger size="sm" aria-label={subject.title}>
-          <SelectValue placeholder="选择搜索引擎">
+          <SelectValue placeholder={labels.placeholder}>
             {selected === undefined
-              ? '官方 Exa（默认）'
-              : (current?.row.summary?.title ?? selectedName ?? '原选择不可用')}
+              ? labels.default
+              : (current?.row.summary?.title ?? selectedName ?? labels.missing)}
           </SelectValue>
         </SelectTrigger>
         <SelectContent>
           {selected === undefined && (
             <SelectItem value="default" disabled>
-              官方 Exa（默认）
+              {labels.default}
             </SelectItem>
           )}
           {choices.map(({ row, key, value }) => (
             <SelectItem key={key} value={key} disabled={!row.enabled || value === undefined}>
               {row.summary?.title ?? row.name}
-              {!row.enabled ? '（已禁用）' : value === undefined ? '（不可用）' : ''}
+              {(!row.enabled || value === undefined) && <StateWord state="unavailable" />}
             </SelectItem>
           ))}
         </SelectContent>
       </Select>
       {snapshot.state === 'stale' && (
         <InlineNotice tone="caution" action={{ label: '重试', onClick: () => void store.read() }}>
-          <p>搜索引擎列表暂时读不出，保留上次结果与原选择。</p>
+          <p>{labels.stale}</p>
         </InlineNotice>
       )}
       {unavailable && (
         <InlineNotice tone="caution">
-          <p>原选择已不可用，尚未改选其他搜索引擎。</p>
+          <p>{labels.unavailable}</p>
         </InlineNotice>
       )}
       {openName !== undefined && (
-        <Button variant="link" onClick={() => open(openName)}>
-          打开{current?.row.summary?.title ?? openName}资产设置
-        </Button>
+        <IconButton
+          label={`打开${current?.row.summary?.title ?? openName}资产设置`}
+          onClick={() => open(openName)}
+        >
+          <SettingsIcon aria-hidden="true" />
+        </IconButton>
       )}
     </>
   )

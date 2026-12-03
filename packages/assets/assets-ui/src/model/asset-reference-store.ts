@@ -2,25 +2,27 @@ import type { AssetRowView, AssetsProtocol } from '@omne-harness/assets-protocol
 import type { TenantId } from '@omne-harness/public-contract'
 import type { ClientOf } from '@omne-harness/sdk/core'
 
-export type SearchConfigurations = Readonly<{
+export type AssetReferences = Readonly<{
   items: readonly AssetRowView[]
   state: 'reading' | 'ready' | 'stale'
 }>
 
 /** A successful snapshot survives an unreadable refresh; each completed observation reconnect rereads. */
-export class SearchConfigurationsStore {
-  #snapshot: SearchConfigurations = { items: [], state: 'reading' }
+export class AssetReferencesStore {
+  #snapshot: AssetReferences = { items: [], state: 'reading' }
   #listeners = new Set<() => void>()
   #controller = new AbortController()
   #reading = false
   #again = false
   readonly client: ClientOf<AssetsProtocol>
   readonly tenant: TenantId
-  constructor(client: ClientOf<AssetsProtocol>, tenant: TenantId) {
+  readonly category: string
+  constructor(client: ClientOf<AssetsProtocol>, tenant: TenantId, category: string) {
     this.client = client
     this.tenant = tenant
+    this.category = category
   }
-  getSnapshot = (): SearchConfigurations => this.#snapshot
+  getSnapshot = (): AssetReferences => this.#snapshot
   subscribe = (listener: () => void): (() => void) => {
     this.#listeners.add(listener)
     return () => this.#listeners.delete(listener)
@@ -32,7 +34,7 @@ export class SearchConfigurationsStore {
   stop(): void {
     this.#controller.abort()
   }
-  #set(snapshot: SearchConfigurations): void {
+  #set(snapshot: AssetReferences): void {
     if (this.#controller.signal.aborted) return
     this.#snapshot = snapshot
     for (const listener of this.#listeners) listener()
@@ -50,7 +52,7 @@ export class SearchConfigurationsStore {
       do {
         const answer = await this.client['list-assets']({
           tenant: this.tenant,
-          category: 'web-search',
+          category: this.category,
           after,
           limit: 100,
         })

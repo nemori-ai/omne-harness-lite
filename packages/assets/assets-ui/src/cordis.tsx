@@ -176,3 +176,7 @@ export {
   type CategorySubject,
   type HoldingSubject,
 } from './model/points.ts'
+export {
+  createAssetReferenceUiModule,
+  type AssetReferenceControlOptions,
+} from './reference-module.tsx'
