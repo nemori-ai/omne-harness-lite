@@ -286,11 +286,6 @@ export const MULTI_ROUND = suiteOf({
         'commits of a step': left(
           'past a hundred rounds a step commits two to four times more. The fourth run did not find what adds them: a candidate on #1667',
         ),
-        'wall time of a round over the rounds': {
-          card: '#1778',
-          reason:
-            'the late rounds take about 1.25 times as long as the early ones, inside the limit of 1.5; it was about twice before run 4B of #1667. The rise is still a straight line, about 5 ms more for every round, and the growth judgment sees it in most runs. A run whose scatter hides the line passes and asks for this acceptance to be removed: that is the scatter, not the product, so measure three times before removing it. What is left is that every stage passes the whole request through itself for every model request: Request Context measures the whole and the fixed part, Model shapes, stores, reads back and encodes it, and the journal of the Agent digests its whole input at every commit. Taking these passes out needs a message to keep one identity from the session log to Model, with what is derived from it kept once: a mechanism across four domains, a candidate on #1667',
-        },
       },
     },
   },
