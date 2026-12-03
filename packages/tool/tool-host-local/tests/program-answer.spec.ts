@@ -66,6 +66,17 @@ describe('what a program gets for a retained result', () => {
   })
 
   it('a completed call that gave no value where one is declared is a failure whose effect is not known', () => {
+    const failure = {
+      kind: 'unknown',
+      effect: 'unknown',
+      message: 'connection lost after sending',
+    } as const
+    expect(
+      programAnswerOf(
+        target(true),
+        arrival({ kind: 'completed' }, { data: { kind: 'none', failure } }),
+      ),
+    ).toEqual({ kind: 'failure', failure })
     expect(programAnswerOf(target(true), arrival({ kind: 'completed' }))).toEqual({
       kind: 'failure',
       failure: {

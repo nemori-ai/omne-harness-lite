@@ -638,3 +638,37 @@ it('A17 引用指到带自己页面的一类：那一页上方有来路的一行
   expect(screen.getByRole('region', { name: 'coding' })).toBeTruthy()
   expect(screen.queryByRole('button', { name: '回到 coding' })).toBeNull()
 })
+
+it('replays each explicit asset navigation once, including the same target after an internal tab change', async () => {
+  const fake = createFakeClient()
+  serveSettings(fake)
+  serveAssetReads(fake, [assetRow('tool', 'shell')])
+  const governance = createGovernance({ client: fake.client })
+  const names = createCategoryNames(fake.client)
+  const first = {}
+  const element = (pointRequest: object) => (
+    <AssetsPage
+      governance={governance}
+      tenant={TENANT}
+      categoryNames={names}
+      pointAt="tool:shell"
+      pointRequest={pointRequest}
+    />
+  )
+  const view = render(element(first))
+  ;(await fake.next('list-categories')).answer({
+    outcome: 'succeeded',
+    body: { items: [categoryItem(['tool', '工具']), categoryItem(['mcp', 'MCP'])], next: null },
+  })
+  await settle()
+  expect(screen.getByRole('region', { name: 'shell' })).toBeTruthy()
+  fireEvent.click(tabs().getByRole('tab', { name: 'MCP' }))
+  await settle()
+  view.rerender(element(first))
+  await settle()
+  expect(selected()).toEqual(['MCP'])
+  view.rerender(element({}))
+  await settle()
+  expect(selected()).toEqual(['工具'])
+  expect(screen.getByRole('region', { name: 'shell' })).toBeTruthy()
+})

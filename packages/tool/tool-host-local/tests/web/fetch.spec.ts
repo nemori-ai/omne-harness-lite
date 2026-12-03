@@ -14,14 +14,8 @@ afterAll(async () => {
 const never = () => new AbortController().signal
 function access(overrides: Partial<WebAccessOptions['fetch']> = {}) {
   return createWebAccess({
-    search: {
-      endpoint: new URL(fixture.url('/exa')),
-      type: 'lite',
-      highlightChars: 100,
-      timeoutMs: 2000,
-    },
+    search: async () => fail({ kind: 'unconfigured' }),
     fetch: { maxRedirects: 5, timeoutMs: 5000, maxBodyBytes: 1_000_000, ...overrides },
-    exaKey: async () => fail({ kind: 'missing' }),
   })
 }
 async function page(path: string, overrides: Partial<WebAccessOptions['fetch']> = {}) {

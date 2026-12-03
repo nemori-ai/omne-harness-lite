@@ -3,7 +3,13 @@ import type { ToolCallId } from '@omne-harness/tool-contract'
 
 type TenantId = LedgerDomain['tenant']
 
-export type HostAggregate = 'start' | 'source' | 'delivery' | 'environment' | 'control'
+export type HostAggregate =
+  | 'start'
+  | 'source'
+  | 'delivery'
+  | 'environment'
+  | 'control'
+  | 'web-search'
 
 export function callHostDomain(
   tenant: TenantId,

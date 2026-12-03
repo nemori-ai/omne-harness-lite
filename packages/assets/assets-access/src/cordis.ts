@@ -2,6 +2,7 @@ import type { Context, Plugin } from '@deepseek-ai/cordis'
 import { accessRegistryKey, defineAccessPlugin } from '@omne-harness/access-cordis-contract/cordis'
 import { assetsProtocol } from '@omne-harness/assets-protocol'
 import { createAssetsContribution } from './contribution.ts'
+import type { AssetOperationsInput } from './asset-operations.ts'
 import type {
   CategoriesPort,
   ChangesPort,
@@ -12,6 +13,7 @@ import type {
 
 export type AssetsAccessPluginInput = Readonly<{
   principals: (ctx: Context) => TargetTenantPrincipals
+  settingsHolding?: (ctx: Context) => AssetOperationsInput['settingsHolding']
   settings: (ctx: Context) => TenantSettingsPort | undefined
   categories: (ctx: Context) => CategoriesPort | undefined
   management: (ctx: Context) => ManagementPort | undefined
@@ -36,6 +38,9 @@ export function createAssetsAccessPlugin(input: AssetsAccessPluginInput): Plugin
               management: () => input.management(ctx),
               changes: () => input.changes(ctx),
               principals: input.principals(ctx),
+              ...(input.settingsHolding === undefined
+                ? {}
+                : { settingsHolding: input.settingsHolding(ctx) }),
             }),
         }),
       )

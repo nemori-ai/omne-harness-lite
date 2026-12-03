@@ -175,6 +175,7 @@ export const quit = ({ close }: Launched): Promise<void> => close()
  */
 async function startStack(
   pluginsFrom?: string,
+  startupTimeoutMs?: number,
 ): Promise<{ origin: string; stop(): Promise<void> }> {
   const scratch = newScratch('desktop-e2e-')
   let gateway: ModelGateway | undefined
@@ -230,12 +231,30 @@ async function startStack(
       })
     }
     writeOperator(operatorPath, layer)
+    const startupAt =
+      /* wall-clock: operation-timing -- measures the test server startup duration */ performance.now()
     server = await startServer({
+      ...(startupTimeoutMs === undefined ? {} : { startupTimeoutMs }),
       stateRoot: scratch.stateRoot,
       operatorPath,
       port,
       extraCaPath: gateway.certPath,
     })
+    const report = server.records().find(record => record['kind'] === 'startup-result')
+    if (startupTimeoutMs !== undefined)
+      process.stderr.write(
+        JSON.stringify({
+          kind: 'desktop-startup-evidence',
+          elapsedMs:
+            /* wall-clock: operation-timing -- reports the test server startup duration */ performance.now() -
+            startupAt,
+          report,
+        }) + '\n',
+      )
+    if (report?.['accepting'] !== true) {
+      await server.stop().catch(() => {})
+      throw new Error(`desktop server did not accept startup: ${JSON.stringify(report)}`)
+    }
   } catch (failure) {
     await gateway?.close()
     scratch.remove()
@@ -254,14 +273,19 @@ async function startStack(
 
 type Fixtures = { userDataDir: string; launchApp: (extra?: LaunchExtra) => Promise<Launched> }
 type Options = { target: Target }
-type Worker = { server: string; pluginsFrom: string | undefined }
+type Worker = {
+  server: string
+  pluginsFrom: string | undefined
+  startupTimeoutMs: number | undefined
+}
 
 export const test = base.extend<Fixtures & Options, Worker>({
   target: ['unpackaged', { option: true }],
   pluginsFrom: [undefined, { option: true, scope: 'worker' }],
+  startupTimeoutMs: [undefined, { option: true, scope: 'worker' }],
   server: [
-    async ({ pluginsFrom }, provide) => {
-      const stack = await startStack(pluginsFrom)
+    async ({ pluginsFrom, startupTimeoutMs }, provide) => {
+      const stack = await startStack(pluginsFrom, startupTimeoutMs)
       await provide(stack.origin)
       await stack.stop()
     },

@@ -93,7 +93,7 @@ it('derives settings from the selected fixed body and preserves concrete asset i
   })
   expect(selected).toEqual({
     body: pinned.body,
-    context: { capabilityName: 'example', definition: 'release-1' },
+    context: { assetRef: 'asset-b', capabilityName: 'example', definition: 'release-1' },
   })
 })
 it('allows categories without settings and does not create a holding', async () => {

@@ -17,7 +17,8 @@ export type FetchedPage = Readonly<{
 }>
 
 export type WebFailure =
-  | Readonly<{ kind: 'unconfigured' }>
+  | Readonly<{ kind: 'unconfigured'; asset?: string; item?: string }>
+  | Readonly<{ kind: 'unknown'; diagnostic: string }>
   | Readonly<{ kind: 'denied' }>
   | Readonly<{ kind: 'quota-exhausted' }>
   | Readonly<{ kind: 'rate-limited' }>

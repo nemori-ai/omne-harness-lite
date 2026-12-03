@@ -176,6 +176,25 @@ declare const assetRow: {
                 ];
             };
         };
+        readonly settingsHolding: {
+            readonly rule: {
+                readonly kind: 'object';
+                readonly fields: {
+                    readonly providerId: {
+                        rule: {
+                            readonly kind: 'text';
+                        };
+                    };
+                    readonly definitionId: {
+                        rule: {
+                            readonly kind: 'text';
+                        };
+                    };
+                };
+            };
+            readonly optional: true;
+            readonly since: 11;
+        };
         readonly summary: {
             rule: {
                 readonly kind: 'one-of';
@@ -3975,6 +3994,10 @@ export declare const assetsProtocol: {
                             readonly kind: "unknown";
                         };
                         readonly selection: "follow" | "pinned";
+                        readonly settingsHolding?: {
+                            readonly definitionId: string;
+                            readonly providerId: string;
+                        };
                         readonly summary: {
                             readonly description: string;
                             readonly facts: readonly {
@@ -4073,6 +4096,10 @@ export declare const assetsProtocol: {
                             readonly kind: "unknown";
                         };
                         readonly selection: "follow" | "pinned";
+                        readonly settingsHolding?: {
+                            readonly definitionId: string;
+                            readonly providerId: string;
+                        };
                         readonly summary: {
                             readonly description: string;
                             readonly facts: readonly {

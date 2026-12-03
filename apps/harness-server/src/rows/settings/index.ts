@@ -1,3 +1,5 @@
+import { capabilityId } from '@omne-harness/assets'
+import { tenantAssetsKey } from '../tenant-assets/service.ts'
 import { Service, type Context, type Plugin } from '@deepseek-ai/cordis'
 import { referenceAdmissionCheck } from '@omne-harness/authorization'
 import type { PrincipalVerifier, TenantStandingSource } from '@omne-harness/identity'
@@ -10,6 +12,8 @@ import {
   type SettingsHoldingRef,
   type SettingsRegistrySnapshot,
 } from '@omne-harness/settings'
+import { targetBoundSearchCustody } from '../web-search/credentials.ts'
+import { releaseSearchConfigurations } from '../web-search/category.ts'
 import { releaseProviders } from '../../assets/model-providers.ts'
 import { officialHolding, toolAsset, type OfficialHolding } from '../../assets/official-holdings.ts'
 import { readInstant, runTimeOf } from '../../entry/time.ts'
@@ -128,6 +132,7 @@ function tableOf(release: ToolRelease): Table {
   const declared = releaseProviders().flatMap(provider =>
     provider.holding === null ? [] : [provider.holding],
   )
+  declared.push(...releaseSearchConfigurations().map(item => item.holding))
   const tools = release.kind === 'trusted' ? release.manifest.entries.length : 0
   const registry = createSettingsRegistry({ capacity: Math.max(1, tools + declared.length) })
   for (const held of declared) {
@@ -224,6 +229,37 @@ const plugin: Plugin.Object = {
     const items = tenantSecretItems({
       release: registry,
       custody: ctx.settingsSecretCustody,
+      custodyOf: async tenant => {
+        const items = await ctx
+          .get(tenantAssetSettingsKey, false)
+          ?.items({ tenant, category: 'web-search' })
+        const declared = await ctx.get(tenantAssetSettingsKey, false)?.declared(tenant)
+        if (
+          items === undefined ||
+          items === 'unknown' ||
+          declared === undefined ||
+          declared === 'unknown'
+        )
+          return undefined
+        const encoded = tenantCodec.encode(tenant)
+        const assets = encoded.ok
+          ? await ctx.get(tenantAssetsKey, false)?.open(encoded.value)
+          : undefined
+        if (assets === undefined) return undefined
+        const refs = [
+          ...declared.map(item => item.ref),
+          ...releaseSearchConfigurations().map(item => item.holding.ref),
+        ].filter(ref => ref.asset.category === 'web-search')
+        const holdings = []
+        for (const ref of refs) {
+          const capability = capabilityId(ref.asset.category, ref.asset.name)
+          if (!capability.ok) continue
+          const held = await assets.readHeldCapability({ capability: capability.id })
+          if (held.kind === 'holding' && held.holding.state === 'held')
+            holdings.push({ ref, holdingRef: held.holding.holdingRef })
+        }
+        return targetBoundSearchCustody(ctx.settingsSecretCustody, items, holdings)
+      },
       declared: async tenant => {
         const declared = await ctx.get(tenantAssetSettingsKey, false)?.declared(tenant)
         return declared ?? 'unknown'

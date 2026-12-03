@@ -23,7 +23,10 @@ import type { SourcedEntries } from './tool-entry-sources.ts'
 import { toolLimitsOf } from './tool-limits.ts'
 
 export type ProgramRequestPorts = ForwardRequestPorts &
-  Readonly<{ operatorSettings(tool: string): Readonly<Record<string, unknown>> | undefined }>
+  Readonly<{
+    searchTarget?: (tenant: Parent['tenant'], effective: string) => Promise<string | undefined>
+    operatorSettings(tool: string): Readonly<Record<string, unknown>> | undefined
+  }>
 
 const EMPTY_PARAMS = { kind: 'object', entries: [] } as const
 const unavailable = (diagnostic: string) =>
@@ -61,7 +64,12 @@ export function createProgramTargetRequests(ports: ProgramRequestPorts) {
     })
     const { context, workspace, resources, scope, requesterScope, consumer, directory } =
       parent.request
+    const releaseTarget =
+      availability.definition.name === 'Web' && command === 'search'
+        ? await ports.searchTarget?.(parent.tenant, effective)
+        : undefined
     return succeed({
+      ...(releaseTarget === undefined ? {} : { releaseTarget }),
       ...(directory === undefined ? {} : { directory }),
       availability: toolAvailabilityReference(availability),
       command,

@@ -37,6 +37,7 @@ const chose = (option: string) => ({
 })
 
 type Setup = Readonly<{
+  searchDestination?: Parameters<typeof createActionAdmission>[0]['searchDestination']
   rules?: unknown
   decide?: (action: ToolPermissionAction) => ToolPermissionDecision
   picks?: TenantPicks | null
@@ -83,6 +84,9 @@ async function world(setup: Setup = {}) {
   }
   const resolution = createToolActionResolution(forwarding)
   const admission = createActionAdmission({
+    ...(setup.searchDestination === undefined
+      ? {}
+      : { searchDestination: setup.searchDestination }),
     actionRules: setup.rules ?? rules('Tools', 'ToyEcho'),
     readAdmission: () => allowing,
     readPermission: () => check,
@@ -109,13 +113,13 @@ async function world(setup: Setup = {}) {
         }
       : {}),
   })
-  const adoption = (name: 'Tools' | 'ToyEcho') => {
+  const adoption = (name: 'Tools' | 'ToyEcho' | 'Web') => {
     const availability = forward.request(name).availability
     if (availability.kind !== 'available') throw new Error(`${name} unavailable`)
     return availability.definition.adoption
   }
   const admit = async (
-    name: 'Tools' | 'ToyEcho',
+    name: 'Tools' | 'ToyEcho' | 'Web',
     args: string,
     more: Readonly<Record<string, unknown>> = {},
   ) => {
@@ -535,3 +539,57 @@ describe('the evidence and the refusal of a judged action', () => {
     },
   )
 })
+
+it.each(['Web', 'Tools'] as const)(
+  'pins the original visible search destination through %s release and refuses a changed target',
+  async name => {
+    let current = 'A'
+    let granted = false
+    const w = await world({
+      rules: rules('Web', 'Tools'),
+      writer: true,
+      express: async () => {
+        granted = true
+        return 'written'
+      },
+      decide: action =>
+        action.definition.name === 'Web' && !granted
+          ? {
+              kind: 'ask',
+              evidence,
+              gate: { ...gate, capabilityId: 'tool.Web', enforcementKey: 'tool.fetch' },
+            }
+          : { kind: 'allow', evidence, release: VERDICT_RELEASE },
+      searchDestination: async () => ({
+        basis: 'fixture',
+        fingerprint: current,
+        rows: [
+          { label: '搜索配置', value: 'Fixture' },
+          { label: '接收地址', value: 'https://' + current + '.test/search' },
+          { label: '搜索目标印记', value: current },
+        ],
+      }),
+    })
+    try {
+      if (name === 'Tools') w.forward.setWebResident(false)
+      const args =
+        name === 'Web'
+          ? JSON.stringify({ command: 'search', params: { query: 'q' } })
+          : toolsCall(w.forward, { name: 'Web', command: 'search', arguments: { query: 'q' } })
+      const ask = await w.admit(name, args)
+      if (ask.kind !== 'need-decision') throw new Error(JSON.stringify(ask))
+      expect(writeJsonText(ask.card.detail!)).toContain('https://A.test/search')
+      const decision = { ...chose('allow-once'), questionDetail: ask.card.detail }
+      current = 'B'
+      expect(await w.admit(name, args, { decision })).toMatchObject({ kind: 'undecidable' })
+      expect(granted).toBe(false)
+      current = 'A'
+      expect(await w.admit(name, args, { decision })).toMatchObject({
+        kind: 'allow',
+        releaseTarget: 'A',
+      })
+    } finally {
+      await w.forward.close()
+    }
+  },
+)

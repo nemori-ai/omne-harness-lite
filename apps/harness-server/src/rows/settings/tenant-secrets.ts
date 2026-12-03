@@ -20,6 +20,7 @@ type Release = Readonly<{
 export type TenantSecretsInput = Readonly<{
   release: Release
   custody: SecretCustodyManagement
+  custodyOf?(tenant: TenantId): Promise<SecretCustodyManagement | undefined>
   /** What the tenant holds; `unknown` when it cannot be read whole. */
   declared(tenant: TenantId): Promise<readonly DeclaredAsset[] | 'unknown'>
 }>
@@ -35,15 +36,17 @@ function matches(asset: SettingsAssetQuery | undefined, ref: SettingsHoldingRef)
 // An asset the release knows is answered from the release alone, so its secrets keep their keys.
 export function tenantSecretItems(input: TenantSecretsInput) {
   const { release, custody } = input
-  const releaseOnly = createSettingsSecretItems({
-    declarations: release,
-    custody,
-    resolve: asset => release.holdings(asset),
-  })
   return async (
     tenant: TenantId,
     asset: SettingsAssetQuery | undefined,
   ): Promise<SettingsSecretItems | 'unavailable'> => {
+    const currentCustody = input.custodyOf === undefined ? custody : await input.custodyOf(tenant)
+    if (currentCustody === undefined) return 'unavailable'
+    const releaseOnly = createSettingsSecretItems({
+      declarations: release,
+      custody: currentCustody,
+      resolve: query => release.holdings(query),
+    })
     if (asset !== undefined && release.holdings(asset).length > 0) return releaseOnly
     const declared = await input.declared(tenant).catch(() => 'unknown' as const)
     if (declared === 'unknown') return 'unavailable'
@@ -62,7 +65,7 @@ export function tenantSecretItems(input: TenantSecretsInput) {
           }
         },
       },
-      custody,
+      custody: currentCustody,
       resolve: query => [
         ...release.holdings(query),
         ...own.filter(held => matches(query, held.ref)).map(held => held.ref),
