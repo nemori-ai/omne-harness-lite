@@ -2,7 +2,7 @@
 import { expect, it } from 'vitest'
 import { startExaStub } from '../../fixtures/exa-stub.ts'
 import { settledSession } from '../../governance/tenant-settings-support.ts'
-import { lastMessageOf, recoveryOf, toolsCall } from '../../support/tools-flow.ts'
+import { createToolsRecovery, lastMessageOf, toolsCall } from '../../support/tools-flow.ts'
 import { savedTenant } from '../../r9/support.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
 import { onReleaseTree, toolCallsByRequest, toolResults } from '../../support/release-tree.ts'
@@ -43,6 +43,7 @@ it.each(['Web', 'Tools', 'Code'] as const)(
     second.trustInProcess()
     try {
       let reads = 0
+      const recoveryOf = createToolsRecovery(40)
       const script = toolCallsByRequest(body => {
         const last = lastMessageOf(body)
         const recovery = recoveryOf(last)

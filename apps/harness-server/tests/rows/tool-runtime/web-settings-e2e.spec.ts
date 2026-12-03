@@ -37,7 +37,7 @@ import {
 import { entriesOf, readHistoryPage, savedClients } from '../../support/protocol-clients.ts'
 import { connectable, until } from '../../support/listening.ts'
 import { releaseDistribution } from '../../support/release-tree.ts'
-import { lastMessageOf, recoveryOf } from '../../support/tools-flow.ts'
+import { createToolsRecovery, lastMessageOf } from '../../support/tools-flow.ts'
 
 const release: unknown = JSON.parse(
   readFileSync(new URL('../../../config/serve.distribution.json', import.meta.url), 'utf8'),
@@ -69,9 +69,10 @@ const fetchCall = (id: string, url: string): Call => ({
 })
 
 function queuedCalls(queue: Call[], seen: string[]): GatewayScript {
+  const recover = createToolsRecovery(40)
   return ({ body }) => {
     seen.push(body)
-    const recovery = recoveryOf(lastMessageOf(body))
+    const recovery = recover(lastMessageOf(body))
     const call: Call | undefined =
       recovery === undefined
         ? queue.shift()
