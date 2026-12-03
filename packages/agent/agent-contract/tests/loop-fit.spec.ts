@@ -4,8 +4,10 @@ import {
   LOOP_DEFINITION_CATALOG,
   definitionLoopStanding,
   loopFit,
+  loopGraphFit,
   loopLackText,
   loopNeeds,
+  type LoopData,
   type LoopNeeds,
   type LoopNodeCatalog,
   type LoopStanding,
@@ -216,6 +218,41 @@ describe('whether a loop fits a definition', () => {
     expect(
       loopFit('careful', { ...needs, definitions: ['anyone'], modelKinds: ['live'] }, open),
     ).toEqual({ fits: true })
+  })
+})
+
+describe('whether the graph of a loop definition fits a definition', () => {
+  const empty = { kind: 'listed', names: [] } as const
+  const givesNothing = standing({
+    tools: [],
+    definitions: empty,
+    modelKinds: { kind: 'listed', kinds: [] },
+    workflows: empty,
+  })
+  const broken = { start: 'nowhere', vars: {}, nodes: {} } as unknown as LoopData
+
+  it('a graph that passes the check is asked what it uses', () => {
+    expect(loopGraphFit('reads', fanning(), LOOP_DEFINITION_CATALOG, givesNothing)).toEqual({
+      fits: false,
+      lacks: [{ what: 'tool', name: 'read_file' }],
+    })
+    expect(loopGraphFit('reads', fanning(), LOOP_DEFINITION_CATALOG, standing())).toEqual({
+      fits: true,
+    })
+  })
+
+  it('a graph that does not pass the check asks for nothing: the decider refuses it, not this judgment', () => {
+    expect(loopGraphFit('broken', broken, LOOP_DEFINITION_CATALOG, givesNothing)).toEqual({
+      fits: true,
+    })
+  })
+
+  it('a graph that does not pass the check is still held to the scope the definition writes', () => {
+    const scoped = standing({ scope: { kind: 'listed', names: ['other'] } })
+    expect(loopGraphFit('broken', broken, LOOP_DEFINITION_CATALOG, scoped)).toEqual({
+      fits: false,
+      lacks: [{ what: 'scope', loop: 'broken' }],
+    })
   })
 })
 

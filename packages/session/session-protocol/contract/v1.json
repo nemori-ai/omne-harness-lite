@@ -5,11 +5,12 @@
     "3": "sha256:98eed5eb7f6b2d57026643083ad51dec7311968faceea71ab03e8b4de143905a",
     "4": "sha256:a1923f6d738f19e27907812fcedd073c25428d0d845080c7cfacbe03b4288ff2",
     "5": "sha256:8f606953f7a02be45c5a9e0bc9ac1363f51b34914fd13b4dcb45c1dba8e68892",
-    "6": "sha256:616e693488003b8309c23634229dab5bb6b94efe8420fa4a54d5e8a24ed6f455"
+    "6": "sha256:616e693488003b8309c23634229dab5bb6b94efe8420fa4a54d5e8a24ed6f455",
+    "7": "sha256:daec5289cd73cf675a654810f9891e8804837c06ee20f79274146c8025479f85"
   },
   "major": 1,
   "name": "session",
-  "revision": 6,
+  "revision": 7,
   "rules": {
     "observations": {
       "observe-session": {
@@ -706,6 +707,13 @@
                 "kind": "text"
               }
             },
+            "loop": {
+              "optional": true,
+              "rule": {
+                "kind": "text"
+              },
+              "since": 7
+            },
             "model": {
               "optional": true,
               "rule": {
@@ -781,7 +789,41 @@
           },
           "denied": true,
           "invalid": {
-            "fields": {},
+            "fields": {
+              "loop": {
+                "optional": true,
+                "rule": {
+                  "fields": {
+                    "detail": {
+                      "rule": {
+                        "kind": "one-of",
+                        "rules": [
+                          {
+                            "kind": "string"
+                          },
+                          {
+                            "kind": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "reason": {
+                      "rule": {
+                        "kind": "literal",
+                        "values": [
+                          "unknown-name",
+                          "disabled",
+                          "not-allowed",
+                          "unfit"
+                        ]
+                      }
+                    }
+                  },
+                  "kind": "object"
+                },
+                "since": 7
+              }
+            },
             "kind": "object"
           },
           "limited": {
@@ -3496,6 +3538,19 @@
                     "disabled"
                   ]
                 }
+              },
+              "refusal": {
+                "optional": true,
+                "rule": {
+                  "kind": "literal",
+                  "values": [
+                    "unknown-name",
+                    "disabled",
+                    "not-allowed",
+                    "unfit"
+                  ]
+                },
+                "since": 7
               }
             },
             "kind": "object"

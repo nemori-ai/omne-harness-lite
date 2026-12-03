@@ -252,6 +252,7 @@ const createSession: CreatingCommand<{
   definition: string
   purpose: string
   model: string | undefined
+  loop: string | undefined
   workspace: WorkspaceTarget | null
   createCallId: string | undefined
 }> = {
@@ -261,6 +262,7 @@ const createSession: CreatingCommand<{
     '--definition',
     '--purpose',
     '--model',
+    '--loop',
     '--workspace',
     '--instance',
     '--create-call-id',
@@ -269,12 +271,14 @@ const createSession: CreatingCommand<{
   required: ['--definition'],
   parse: values => {
     const model = values.get('--model')
+    const loop = values.get('--loop')
     const workspace = workspaceOption(values)
-    if (model === '' || workspace === undefined) return undefined
+    if (model === '' || loop === '' || workspace === undefined) return undefined
     return {
       definition: values.get('--definition') ?? '',
       purpose: values.get('--purpose') ?? '',
       model,
+      loop,
       workspace,
       createCallId: values.get('--create-call-id'),
     }
@@ -292,6 +296,7 @@ const createSession: CreatingCommand<{
             definition: parsed.definition,
             purpose: parsed.purpose,
             ...(parsed.model === undefined ? {} : { model: parsed.model }),
+            ...(parsed.loop === undefined ? {} : { loop: parsed.loop }),
             ...(parsed.workspace === null ? {} : { resource: parsed.workspace }),
           },
           messageId,

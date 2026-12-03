@@ -1,10 +1,11 @@
 import type { ModelKind } from '@omne-harness/model-contract'
 import type { AgentDefinition } from './definition.ts'
 import type { LoopNodeCatalog, LoopNodeUse } from './loop-catalog.ts'
+import { parseLoopGraph } from './loop-check.ts'
 import { checkLoopExpression, evaluateLoopExpression } from './loop-expression.ts'
 import { loopCalls, type LoopCallNode, type LoopGraph } from './loop-graph.ts'
+import type { LoopData } from './loop-record.ts'
 
-/** What a loop asks of the Agent definition it runs for, read from its graph. */
 export type LoopNeeds = Readonly<{
   tools: readonly string[]
   definitions: readonly string[]
@@ -95,6 +96,19 @@ export function loopFit(loop: string, needs: LoopNeeds, standing: LoopStanding):
     ...missing('workflow', needs.workflows, name => within(standing.workflows, name)),
   ]
   return first === undefined ? { fits: true } : { fits: false, lacks: [first, ...rest] }
+}
+
+const NOTHING: LoopNeeds = { tools: [], definitions: [], modelKinds: [], workflows: [] }
+
+/** Whether the graph of a loop definition fits. A graph that does not pass the check asks for nothing and is still held to the scope: refusing it is the decider's. */
+export function loopGraphFit(
+  loop: string,
+  graph: LoopData,
+  catalog: LoopNodeCatalog,
+  standing: LoopStanding,
+): LoopFit {
+  const parsed = parseLoopGraph(graph, catalog)
+  return loopFit(loop, 'ok' in parsed ? loopNeeds(parsed.ok, catalog) : NOTHING, standing)
 }
 
 const OPEN: LoopNames = { kind: 'any' }

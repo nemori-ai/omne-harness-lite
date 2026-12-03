@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { definitionLoopStanding, type LoopStanding } from '@omne-harness/agent-contract'
+import { straightLoop } from '@omne-harness/agent-contract/testing'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import { deriveSessionOperation, type SessionManagement } from '@omne-harness/session-contract'
 import { fakeAccess } from '@omne-harness/workspace/testing'
@@ -7,6 +9,8 @@ import { definition, layersOf, type Fault, type Held } from '../agent-loops/loop
 
 const ALICE = fakeAccess(1)
 const SESSION = 'ses_1'
+const ADOPTED = { owner: 'fixture', name: 'coding@1', revision: '1', digest: 'sha256:coding' }
+const OPEN = definitionLoopStanding({ references: [] })
 const POINT = { name: 'before_tool', side: 'before', shape: { type: 'object' }, allows: ['veto'] }
 
 type Change = Parameters<SessionManagement<unknown>['change']>[0]
@@ -18,6 +22,7 @@ type Options = Readonly<{
   work?: Awaited<ReturnType<LoopsPorts['readWork']>>
   noWork?: boolean
   selected?: string | null
+  standing?: LoopStanding | null
   change?: (input: Change) => Promise<unknown>
   noManagement?: boolean
   call?: string
@@ -27,9 +32,14 @@ type Options = Readonly<{
 function harness(options: Options = {}) {
   const changes: Change[] = []
   const reads: unknown[] = []
+  const judged: unknown[] = []
   const selected = options.selected ?? null
   const work = options.work ?? {
-    ok: { changes: selected === null ? [] : [{ kind: 'loop', name: selected }] },
+    ok: {
+      creation: {},
+      definition: { name: 'coding', adopted: ADOPTED },
+      changes: selected === null ? [] : [{ kind: 'loop', name: selected }],
+    },
   }
   const bound = createBoundLoops(
     {
@@ -43,6 +53,10 @@ function harness(options: Options = {}) {
         options.who ?? { kind: 'session', principal: ALICE.principal as never, session: SESSION },
       layers: async () =>
         options.noLayers === true ? undefined : layersOf(options.held ?? [], options.fault),
+      standing: async asked => {
+        judged.push(asked)
+        return options.standing === null ? undefined : (options.standing ?? OPEN)
+      },
       readWork: access => {
         reads.push(access)
         return options.noWork === true ? undefined : Promise.resolve(work as never)
@@ -58,7 +72,7 @@ function harness(options: Options = {}) {
             },
     },
   )
-  return { bound, changes, reads }
+  return { bound, changes, reads, judged }
 }
 
 const unavailable = (diagnostic: string) => ({ failure: { kind: 'unavailable', diagnostic } })
@@ -224,5 +238,39 @@ describe('selecting a loop for the next runs', () => {
     const h = harness({ held: [{ name: 'careful' }], change })
     expect(await h.bound.use('careful')).toEqual(answer)
     expect(h.changes).toHaveLength(1)
+  })
+})
+
+describe('a loop the Agent definition of the session cannot run (SE-45, the agent’s own entry)', () => {
+  const reads = {
+    ...definition('reads'),
+    graph: straightLoop(['take', ['tool', 'read_file', { path: 'README.md' }]], { finish: 'read' }),
+  }
+  const held = [{ name: 'reads', body: reads }]
+
+  it('is not selected: the reply says what the definition lacks, and nothing is committed', async () => {
+    const h = harness({ held })
+    expect(await h.bound.use('reads')).toEqual({
+      failure: { kind: 'unfit', missing: 'the definition references no tool named read_file' },
+    })
+    expect(h.changes).toEqual([])
+    expect(h.judged).toEqual([
+      { principal: ALICE.principal, tenant: ALICE.tenant, adoption: ADOPTED },
+    ])
+  })
+
+  it('is selected once the definition references what it uses', async () => {
+    const standing = definitionLoopStanding({
+      references: [{ capability: { category: 'tool', name: 'read_file' } }],
+    })
+    const h = harness({ held, standing })
+    expect(await h.bound.use('reads')).toEqual({ ok: 'selected' })
+    expect(h.changes).toHaveLength(1)
+  })
+
+  it('cannot be judged while the definition is not readable: unavailable, nothing is committed', async () => {
+    const h = harness({ held, standing: null })
+    expect(await h.bound.use('reads')).toEqual(UNREADABLE)
+    expect(h.changes).toEqual([])
   })
 })

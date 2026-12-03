@@ -1,4 +1,4 @@
-import type { SavedModelSelection } from './control-values.ts'
+import type { SavedLoopSelection, SavedModelSelection } from './control-values.ts'
 import type { SessionPermissions } from './permission-values.ts'
 import type { AuthorizationContext, AuthorizationExpression } from './authorizations.ts'
 import type { PermissionDefinitionRef, PermissionRule } from '@omne-harness/permissions'
@@ -318,6 +318,7 @@ export type SessionCreation = Readonly<{
   initial: Extract<RoutedInput, { kind: 'ordinary' }> | null
   entryContract: Adoption
   initialModelSelection?: SavedModelSelection
+  initialLoop?: SavedLoopSelection
   residentAdoption?: ResidentAdoption
   initialization?: InitializationSources
   relation?: Relation

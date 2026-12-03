@@ -6,6 +6,7 @@ import {
   type Event,
   type Open,
   type State,
+  type CreateAnswer,
 } from '../src/model/session-machine.ts'
 import { stopFace } from '../src/model/composer.ts'
 import { stepList, UNREAD, type SessionList } from '../src/model/session-list.ts'
@@ -151,12 +152,14 @@ describe('建会话的答复', () => {
       'protocol-rejected',
       'basis-unavailable',
     ] as const) {
-      const answer =
+      const answer: CreateAnswer =
         outcome === 'limited'
           ? { outcome, body: { resource: 'pending-inputs' as const, limit: 1 } }
-          : outcome === 'invalid' || outcome === 'conflict'
+          : outcome === 'invalid'
             ? { outcome, body: {} }
-            : { outcome }
+            : outcome === 'conflict'
+              ? { outcome, body: {} }
+              : { outcome }
       const next = run(
         INITIAL,
         { kind: 'create', createCallId: 'c1' },

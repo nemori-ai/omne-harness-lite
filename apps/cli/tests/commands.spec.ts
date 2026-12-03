@@ -456,6 +456,17 @@ describe('session commands', () => {
     })
   })
 
+  it('create-session names the loop the session starts with; an empty name is a usage error and nothing is sent', async () => {
+    const service = await serve()
+    await loginOwningSession(service)
+    await cli(['create-session', '--definition', 'default', '--loop', 'careful'])
+    expect(service.seen.at(-1)?.body).toMatchObject({ definition: 'default', loop: 'careful' })
+    const sent = service.seen.length
+    const refused = await cli(['create-session', '--definition', 'default', '--loop', ''])
+    expect(refused.code).toBe(2)
+    expect(service.seen).toHaveLength(sent)
+  })
+
   it('create-session keeps a caller-supplied call id so a retry repeats the same intent', async () => {
     const service = await serve()
     await loginOwningSession(service)

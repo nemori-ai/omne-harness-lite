@@ -417,6 +417,8 @@ export type ObserveSessionFrame = RuleValue<typeof observeSessionFrame>
 
 const blockPosition = object({ message: { rule: text }, block: { rule: text } })
 
+const loopRefusal = literal('unknown-name', 'disabled', 'not-allowed', 'unfit')
+
 export const sessionProtocol = defineProtocol({
   name: 'session',
   major: 1,
@@ -432,12 +434,21 @@ export const sessionProtocol = defineProtocol({
           model: { rule: text, optional: true },
           resource: { rule: resource, optional: true },
           purpose: { rule: anyText },
+          loop: { rule: text, optional: true, since: 7 },
         }),
       ),
       outcomes: {
         succeeded: ruleCodec(object({ session: { rule: session }, recovered: { rule: boolean } })),
         limited,
-        invalid: empty,
+        invalid: ruleCodec(
+          object({
+            loop: {
+              rule: object({ reason: { rule: loopRefusal }, detail: { rule: nullable(anyText) } }),
+              optional: true,
+              since: 7,
+            },
+          }),
+        ),
         conflict: empty,
       },
       countsAsAccess: true,
@@ -842,6 +853,7 @@ export const sessionProtocol = defineProtocol({
           object({
             reason: { rule: literal('unknown-name', 'disabled') },
             detail: { rule: nullable(anyText) },
+            refusal: { rule: loopRefusal, optional: true, since: 7 },
           }),
         ),
         archived: empty,

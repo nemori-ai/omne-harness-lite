@@ -1,5 +1,16 @@
 import type { Context } from '@deepseek-ai/cordis'
-import { OFFICIAL_LOOP_NAME } from '@omne-harness/agent-contract'
+import { OFFICIAL_LOOP } from '@omne-harness/agent'
+import {
+  LOOP_DEFINITION_CATALOG,
+  OFFICIAL_LOOP_NAME,
+  definitionLoopStanding,
+  loopGraphFit,
+  loopLackText,
+  type Access,
+  type Adoption,
+  type LoopStanding,
+} from '@omne-harness/agent-contract'
+import { agentAdoptionsKey } from '@omne-harness/agent-cordis-contract/cordis'
 import type { LoopSelections, LoopTargetCheck, LoopTargets } from '@omne-harness/session-access'
 import { loopSelection } from '@omne-harness/session-contract'
 import { sessionWorkReaderOf } from '../../entry/tool-requests.ts'
@@ -8,24 +19,64 @@ import { askerLayersOf } from '../tenant-assets/asker-layers.ts'
 
 const UNAVAILABLE = Object.freeze({ kind: 'unavailable' as const })
 
-/** A name the tenant can select is the official loop, or a loop definition it holds, enabled, in its own layers; a workspace's are not. */
-export async function loopTarget(
-  layers: LoopLayers | undefined,
-  name: string,
-): Promise<LoopTargetCheck> {
-  if (name === OFFICIAL_LOOP_NAME) return { kind: 'selectable' }
+type Held = Pick<typeof OFFICIAL_LOOP, 'version' | 'definition'>
+type Found = Held | Exclude<LoopTargetCheck, { kind: 'selectable' }>
+
+/** The official loop, or the loop definition the tenant holds, enabled, in its own layers; a workspace's are not. */
+async function heldLoop(layers: LoopLayers | undefined, name: string): Promise<Found> {
+  if (name === OFFICIAL_LOOP_NAME) return OFFICIAL_LOOP
   if (layers === undefined) return UNAVAILABLE
   const one = await oneLoop(layers, name)
   if (!('ok' in one)) return UNAVAILABLE
   if (one.ok === null) return { kind: 'refused', reason: 'unknown-name', detail: null }
-  return one.ok.kind === 'disabled'
-    ? { kind: 'refused', reason: 'disabled', detail: null }
-    : { kind: 'selectable' }
+  if (one.ok.kind === 'disabled') return { kind: 'refused', reason: 'disabled', detail: null }
+  return { version: one.ok.version, definition: one.ok.definition }
+}
+
+/** Whether a session may select the name: the tenant can take the loop, and it fits the Agent definition of the session (`standing`; undefined: not readable now). */
+export async function loopTarget(
+  layers: LoopLayers | undefined,
+  name: string,
+  standing: LoopStanding | undefined,
+): Promise<LoopTargetCheck> {
+  if (standing === undefined) return UNAVAILABLE
+  const held = await heldLoop(layers, name)
+  if ('kind' in held) return held
+  const fit = loopGraphFit(name, held.definition.graph, LOOP_DEFINITION_CATALOG, standing)
+  if (fit.fits) {
+    const basis = {
+      owner: 'agent-loops',
+      record: name,
+      revision: held.version,
+      digest: held.version,
+    }
+    return { kind: 'selectable', basis }
+  }
+  const reason = fit.lacks.some(lack => lack.what === 'scope') ? 'not-allowed' : 'unfit'
+  return { kind: 'refused', reason, detail: fit.lacks.map(loopLackText).join('; ') }
+}
+
+/** How the Agent definition of this adoption stands to loops, as Agent's adoptions resolve it now. */
+export function loopStandingOf(ctx: Context) {
+  return async (asked: Access<unknown> & Readonly<{ adoption: Adoption }>) => {
+    const resolved = await ctx.get(agentAdoptionsKey)?.resolve(asked)
+    return resolved !== undefined && 'ok' in resolved
+      ? definitionLoopStanding(resolved.ok.definition)
+      : undefined
+  }
 }
 
 export function loopTargets(ctx: Context): LoopTargets {
   const layersOf = askerLayersOf(ctx, LOOP_CATEGORY)
-  return { check: async ({ tenant, name }) => loopTarget(await layersOf({ tenant }), name) }
+  const standingOf = loopStandingOf(ctx)
+  return {
+    check: async ({ principal, tenant, name, definition }) =>
+      loopTarget(
+        await layersOf({ tenant }),
+        name,
+        await standingOf({ principal, tenant, adoption: definition }),
+      ),
+  }
 }
 
 // Session lets the access plugin's intake face read the model but not the work, so the work is
@@ -37,7 +88,13 @@ export function loopSelections(ctx: Context): LoopSelections {
       const work = await readWork(access)
       if (work === undefined) return UNAVAILABLE
       if ('failure' in work) return { kind: 'refused', failure: work.failure }
-      return { kind: 'read', loop: loopSelection(work.ok), revision: String(work.ok.revision) }
+      const { definition, revision } = work.ok
+      return {
+        kind: 'read',
+        loop: loopSelection(work.ok),
+        revision: String(revision),
+        definition: definition.adopted,
+      }
     },
   }
 }

@@ -16,6 +16,7 @@ import {
   DEFAULT_DEFINITION,
   DEFINITION,
   INITIAL_MODEL_SELECTION,
+  LOOP_BASIS,
   createWorld,
   fixtureLogin,
   loginIdentity,
@@ -95,6 +96,69 @@ describe('create-session', () => {
       modes: { kind: 'tenant-default', source: { name: 'defaults' } },
       initialModelSelection: INITIAL_MODEL_SELECTION,
     })
+  })
+
+  it('carries the loop it is asked for, with the judgment by which it fits the definition (SE-45)', async () => {
+    const world = createWorld()
+    const answer = await ops(world)['create-session'](as(world.issue(ALICE)), {
+      createCallId: 'create-1',
+      definition: DEFINITION,
+      loop: 'careful',
+      purpose: 'hello',
+    })
+    expect(answer.outcome).toBe('succeeded')
+    expect(world.loops.calls().map(({ name, definition }) => ({ name, definition }))).toEqual([
+      { name: 'careful', definition: expect.objectContaining({ name: 'assistant@1' }) },
+    ])
+    expect(world.session.controls.calls()[0]?.input).toMatchObject({
+      initialLoop: { name: 'careful', basis: LOOP_BASIS },
+    })
+  })
+
+  it('asks about no loop when the message names none, and the creation carries none', async () => {
+    const world = createWorld()
+    await ops(world)['create-session'](as(world.issue(ALICE)), {
+      createCallId: 'create-1',
+      definition: DEFINITION,
+      purpose: 'hello',
+    })
+    expect(world.loops.calls()).toEqual([])
+    expect(world.session.controls.calls()[0]?.input).not.toHaveProperty('initialLoop')
+  })
+
+  it.each(['unknown-name', 'disabled', 'not-allowed', 'unfit'] as const)(
+    'a loop the session cannot start with (%s) fails the creation with the reason: no other loop is taken instead',
+    async reason => {
+      const world = createWorld()
+      world.loops.answer({ kind: 'refused', reason, detail: 'what is missing' })
+      const answer = await ops(world)['create-session'](as(world.issue(ALICE)), {
+        createCallId: 'create-1',
+        definition: DEFINITION,
+        loop: 'careful',
+        purpose: 'hello',
+      })
+      expect(answer).toEqual({
+        outcome: 'invalid',
+        body: { loop: { reason, detail: 'what is missing' } },
+      })
+      expect(world.session.controls.calls()).toEqual([])
+    },
+  )
+
+  it('cannot judge the loop: answers the basis unavailable and creates nothing', async () => {
+    for (const fault of ['unavailable', 'throw', 'removed'] as const) {
+      const world = createWorld()
+      if (fault === 'removed') world.remove('loopTargets')
+      else world.loops.answer(fault === 'throw' ? 'throw' : { kind: 'unavailable' })
+      const answer = await ops(world)['create-session'](as(world.issue(ALICE)), {
+        createCallId: 'create-1',
+        definition: DEFINITION,
+        loop: 'careful',
+        purpose: 'hello',
+      })
+      expect(answer).toEqual({ outcome: 'basis-unavailable' })
+      expect(world.session.controls.calls()).toEqual([])
+    }
   })
 
   it('uses the default definition when the message names none', async () => {

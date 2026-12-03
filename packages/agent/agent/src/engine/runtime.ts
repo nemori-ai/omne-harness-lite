@@ -3,10 +3,8 @@ import {
   LOOP_DEFINITION_CATALOG,
   definitionLoopStanding,
   foldLoopRecord,
-  loopFit,
+  loopGraphFit,
   loopLackText,
-  loopNeeds,
-  parseLoopGraph,
   type Access,
   type Adoption,
   type AgentExecutionHandle,
@@ -21,7 +19,6 @@ import {
   type LoopAttendance,
   type LoopData,
   type LoopDefinition,
-  type LoopNeeds,
   type LoopStanding,
   type NestedActionAdmission,
   type Failure,
@@ -151,13 +148,9 @@ type Opening<P> = Readonly<{ request: LoopJournalOpen<P>; loop: ResolvedLoop; as
 const askedOf = <P>({ execution, initial, grant, loop }: LoopInvoke<P>): string =>
   canonical({ execution, initial, grant, loop })
 
-const NOTHING: LoopNeeds = { tools: [], definitions: [], modelKinds: [], workflows: [] }
-
-// AG-53: judged once, here, before the adoption is written. A graph that does not pass the check asks for nothing: it is the decider's to refuse.
+// AG-53: judged once, here, before the adoption is written.
 function unfitOf(loop: string, graph: LoopData, standing: LoopStanding): Failure | null {
-  const parsed = parseLoopGraph(graph, LOOP_DEFINITION_CATALOG)
-  const needs = 'ok' in parsed ? loopNeeds(parsed.ok, LOOP_DEFINITION_CATALOG) : NOTHING
-  const fit = loopFit(loop, needs, standing)
+  const fit = loopGraphFit(loop, graph, LOOP_DEFINITION_CATALOG, standing)
   if (fit.fits) return null
   const diagnostic = `the loop ${loop} does not fit this Agent definition: ${fit.lacks.map(loopLackText).join('; ')}`
   return { kind: 'unavailable', owner: 'agent-definition', diagnostic }

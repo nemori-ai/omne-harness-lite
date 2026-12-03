@@ -83,7 +83,7 @@ const publish = (category: string, name: string, dir: string) =>
 
 describe('the loop a Run adopts on the release tree', () => {
   it(
-    'a session that selected none runs the default loop of its Agent definition, goes back to it when the selection is cleared, and is refused a default loop the definition cannot run',
+    'a session that selected none runs the default loop of its Agent definition and goes back to it when the selection is cleared; a session is created with a loop that fits and refused one that does not; a default loop the definition cannot run is not opened',
     { tags: ['slow'], timeout: 420_000 },
     async () => {
       const project = realpathSync(mkdtempSync(join(tmpdir(), 'loop-adopt-')))
@@ -163,6 +163,42 @@ describe('the loop a Run adopts on the release tree', () => {
         await say(plainer, 'again')
         expect(await repliesAfter(plainer, 2)).toEqual(['plain: again'])
         expect(tree.modelAuthorizations()).toHaveLength(asked)
+
+        // SE-45: a session is created with a loop that fits its definition, and runs on it; one that does not fit is not created, and is not selected later.
+        const started = String(
+          (await ok(tree, ['create-session', '--definition', 'coding', '--loop', 'plain', ...at]))
+            .body['session'],
+        )
+        expect(await selected(started)).toBe('plain')
+        await say(started, 'from the start')
+        expect(await repliesAfter(started, 1)).toEqual(['plain: from the start'])
+        expect(tree.modelAuthorizations()).toHaveLength(asked)
+        const lacking =
+          'the definition does not allow the loop needy; the definition references no tool named Shell'
+        const refused = await tree.cli([
+          'create-session',
+          '--definition',
+          'plainer',
+          '--loop',
+          'needy',
+          ...at,
+        ])
+        expect(JSON.parse(refused.stdout)).toMatchObject({
+          outcome: 'invalid',
+          body: { loop: { reason: 'not-allowed', detail: lacking } },
+        })
+        expect(
+          await client['select-loop']({
+            tenant,
+            session: plainer,
+            controlId: 'c-3',
+            loop: 'needy',
+          }),
+        ).toEqual({
+          outcome: 'invalid',
+          body: { reason: 'disabled', detail: lacking, refusal: 'not-allowed' },
+        })
+        expect(await selected(plainer)).toBeNull()
 
         // A default loop that names a tool the definition does not reference: the Run is opened neither on it nor on the official loop.
         // What is missing is said in the answer of the adoption (the cases of `agent-host-local`); the outlet names the step and the reason only.

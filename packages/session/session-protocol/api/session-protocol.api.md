@@ -279,7 +279,12 @@ export declare const sessionProtocol: {
                     readonly limit: number;
                     readonly resource: "input-bytes" | "pending-inputs";
                 }>;
-                readonly invalid: import("@omne-harness/public-contract").Codec<{}>;
+                readonly invalid: import("@omne-harness/public-contract").Codec<{
+                    readonly loop?: {
+                        readonly detail: string | null;
+                        readonly reason: "disabled" | "not-allowed" | "unfit" | "unknown-name";
+                    };
+                }>;
                 readonly conflict: import("@omne-harness/public-contract").Codec<{}>;
                 readonly "basis-unavailable": true;
                 readonly denied: true;
@@ -292,6 +297,7 @@ export declare const sessionProtocol: {
             readonly body: import("@omne-harness/public-contract").Codec<{
                 readonly createCallId: string;
                 readonly definition?: string;
+                readonly loop?: string;
                 readonly model?: string;
                 readonly purpose: string;
                 readonly resource?: {
@@ -1203,6 +1209,7 @@ export declare const sessionProtocol: {
                 readonly invalid: import("@omne-harness/public-contract").Codec<{
                     readonly detail: string | null;
                     readonly reason: "disabled" | "unknown-name";
+                    readonly refusal?: "disabled" | "not-allowed" | "unfit" | "unknown-name";
                 }>;
                 readonly archived: import("@omne-harness/public-contract").Codec<{}>;
                 readonly frozen: import("@omne-harness/public-contract").Codec<{}>;

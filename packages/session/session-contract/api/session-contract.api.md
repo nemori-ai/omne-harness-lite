@@ -1237,6 +1237,10 @@ export type SavedModelSelection = Readonly<{
     reasoningEffort?: (typeof EFFORTS)[number];
     basis: DurableEvidence;
 }>;
+export type SavedLoopSelection = Readonly<{
+    name: string;
+    basis: DurableEvidence;
+}>;
 export type SessionModelSelection = Readonly<{
     selection: SavedModelSelection;
     revision: SessionRevision;
@@ -3450,7 +3454,7 @@ export declare function executionReadThrough(snapshot: WorkSnapshot, run: RunId,
 
 ```ts
 import type { WorkSnapshot } from './values.ts';
-export declare function loopSelection(snapshot: Pick<WorkSnapshot, 'changes'>): string | null;
+export declare function loopSelection(snapshot: Pick<WorkSnapshot, 'changes' | 'creation'>): string | null;
 ```
 
 ## 声明文件 `model-originals.d.ts`
@@ -4292,8 +4296,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:072a286313528c58b5229575bc3121e50487d608bf9e85a680a1138204ff0373";
-export declare const SESSION_RELEASE_DIGEST = "sha256:072a286313528c58b5229575bc3121e50487d608bf9e85a680a1138204ff0373";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:14c9a56ed3f9cbc0c4a5feab2377f6872a4995ea991b3013bfa0b0bd2e5622c4";
+export declare const SESSION_RELEASE_DIGEST = "sha256:14c9a56ed3f9cbc0c4a5feab2377f6872a4995ea991b3013bfa0b0bd2e5622c4";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -5094,6 +5098,7 @@ export declare function scene<P>(fixture: SessionTransactionsFixture<P>): {
         }> | null;
         entryContract: import("@omne-harness/exchange-refs").Adoption;
         initialModelSelection?: import("./control-values.ts").SavedModelSelection;
+        initialLoop?: import("./control-values.ts").SavedLoopSelection;
         residentAdoption?: import("./values.ts").ResidentAdoption;
         initialization?: import("./values.ts").InitializationSources;
         relation?: import("./values.ts").Relation;
@@ -5396,7 +5401,7 @@ export declare function createUtteranceResolverRegistry<P>(): UtteranceResolverR
 ## 声明文件 `values.d.ts`
 
 ```ts
-import type { SavedModelSelection } from './control-values.ts';
+import type { SavedLoopSelection, SavedModelSelection } from './control-values.ts';
 import type { SessionPermissions } from './permission-values.ts';
 import type { AuthorizationContext, AuthorizationExpression } from './authorizations.ts';
 import type { PermissionDefinitionRef, PermissionRule } from '@omne-harness/permissions';
@@ -5758,6 +5763,7 @@ export type SessionCreation = Readonly<{
     }> | null;
     entryContract: Adoption;
     initialModelSelection?: SavedModelSelection;
+    initialLoop?: SavedLoopSelection;
     residentAdoption?: ResidentAdoption;
     initialization?: InitializationSources;
     relation?: Relation;

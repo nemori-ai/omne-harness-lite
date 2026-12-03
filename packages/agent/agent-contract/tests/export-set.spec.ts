@@ -92,6 +92,7 @@ it('exports exactly the judgments, the constants, the identity decoders and the 
     'loopExitRoutes',
     'loopFit',
     'loopGraphData',
+    'loopGraphFit',
     'loopHumanWaits',
     'loopLackText',
     'loopNeeds',
