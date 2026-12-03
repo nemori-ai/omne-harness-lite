@@ -50,6 +50,12 @@
       "model": "models/session-fork/SessionFork.tla",
       "config": "models/session-fork/three-sessions.cfg",
       "expected": "complete"
+    },
+    {
+      "name": "fork-four-sessions",
+      "model": "models/session-fork/SessionFork.tla",
+      "config": "models/session-fork/four-sessions.cfg",
+      "expected": "complete"
     }
   ],
   "mutations": [

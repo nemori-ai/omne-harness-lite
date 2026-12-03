@@ -55,6 +55,36 @@ describe('the dispatch command: the first segment', () => {
     ])
   })
 
+  it('names the loop of the new session in the request when the call names one, and leaves it out otherwise', async () => {
+    const w = world({ dispatch: async () => done(dispatchOf()) })
+    const named = { ...ARGS, params: { ...ARGS.params, loop: 'careful' } }
+    await dispatchExecutor.initial(named, null, segment(w))
+    expect(w.made('dispatch')).toMatchObject([[CONTEXT, { agent: 'helper', loop: 'careful' }]])
+    const plain = world({ dispatch: async () => done(dispatchOf()) })
+    await dispatchExecutor.initial(ARGS, null, segment(plain))
+    expect(plain.made('dispatch')[0]?.[1]).not.toHaveProperty('loop')
+  })
+
+  it('a loop that does not fit the agent definition fails the call with what is missing, and does not suspend (DP-13)', async () => {
+    const detail = 'the definition references no tool named Shell'
+    const w = world({ dispatch: async () => ({ kind: 'refused', reason: 'loop-unfit', detail }) })
+    const first = await dispatchExecutor.initial(ARGS, null, segment(w))
+    expect(first).toEqual({
+      failure: {
+        kind: 'invalid',
+        reason: `loop-unfit: the loop does not fit that agent definition: ${detail}; name another loop, or leave loop out`,
+      },
+    })
+    const silent = world({ dispatch: async () => ({ kind: 'refused', reason: 'loop-unfit' }) })
+    expect(await dispatchExecutor.initial(ARGS, null, segment(silent))).toEqual({
+      failure: {
+        kind: 'invalid',
+        reason:
+          'loop-unfit: the loop does not fit that agent definition: it does not say what is missing; name another loop, or leave loop out',
+      },
+    })
+  })
+
   it('suspends the same way on a dispatch that is recalled', async () => {
     const w = world({ dispatch: async () => done(dispatchOf({ state: 'reported' }), true) })
     const first = await dispatchExecutor.initial(ARGS, null, segment(w))

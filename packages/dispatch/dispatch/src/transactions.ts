@@ -19,14 +19,11 @@ export type AcceptResult =
   | Readonly<{ kind: 'conflict' }>
   | Readonly<{ kind: 'too-many-open' }>
 
-/** What a request fixes. A second request under the same identity must fix the same. */
+const FIXED = ['dispatcher', 'call', 'mode', 'agent', 'instruction', 'expectation'] as const
+
+/** What a request fixes, and of its loop the name. A second request under the same identity must fix the same. */
 const sameRequest = (known: Dispatch, asked: Dispatch): boolean =>
-  known.dispatcher === asked.dispatcher &&
-  known.call === asked.call &&
-  known.mode === asked.mode &&
-  known.agent === asked.agent &&
-  known.instruction === asked.instruction &&
-  known.expectation === asked.expectation
+  FIXED.every(member => known[member] === asked[member]) && known.loop?.name === asked.loop?.name
 
 /** One transaction: the dispatch is registered once, and the count of open dispatches is judged with it. */
 export function acceptDispatch(txn: DispatchTxn, command: AcceptCommand): AcceptResult {

@@ -29,6 +29,8 @@ import { instantTextOf, runTimeOf } from '../../entry/time.ts'
 import { TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY } from '../../entry/tenant-domain-scanner.ts'
 import { defineRow } from '../../row.ts'
 import { agentDefinitionCatalogKey } from '../agent-adoptions/definition-catalog.ts'
+import { LOOP_CATEGORY } from '../agent-loops/catalog.ts'
+import { askerLayersOf } from '../tenant-assets/asker-layers.ts'
 import { DISPATCH_COMPONENT } from '../authorization/grants.ts'
 import { installRowGrant } from '../authorization/row-grants.ts'
 import {
@@ -87,6 +89,7 @@ export const dispatchRow = defineRow({
     const system: unknown = ctx.get(DISPATCH_PRINCIPAL_KEY)
     installRowGrant(ctx, DISPATCH_COMPONENT)
     const holder = dispatchHolder(ctx)
+    const loopLayersOf = askerLayersOf(ctx, LOOP_CATEGORY)
     const bindings = createDomainBindings<TenantId>(
       {
         storage: ctx.get(storageKey) as SqlStorage,
@@ -116,6 +119,7 @@ export const dispatchRow = defineRow({
         definitions: definitionsOf(
           () => ctx.get(agentDefinitionCatalogKey),
           () => holder.turns,
+          tenant => loopLayersOf({ tenant }),
         ),
       },
       clock: { now: nowOf(ctx) },

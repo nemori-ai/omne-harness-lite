@@ -217,6 +217,7 @@ export {
 } from './directory-relation.ts'
 export {
   MAX_SESSION_DEPTH,
+  atDeepestLayer,
   childRecorded,
   judgeStanding,
   relatedOf,

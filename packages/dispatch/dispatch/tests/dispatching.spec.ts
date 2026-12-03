@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { DispatchId } from '@omne-harness/dispatch-contract'
 import { reportInputOf } from '@omne-harness/dispatch'
-import { sessionNamed, tenantOf } from '@omne-harness/dispatch/testing'
+import { FAKE_LOOP_BASIS, sessionNamed, tenantOf } from '@omne-harness/dispatch/testing'
 import { ASKING, PARENT, TENANT, read, started, valueOf, world } from './world.ts'
 
 const ASK = {
@@ -122,6 +122,81 @@ describe('a dispatch is accepted once and creates one session (DP-06, DP-12)', (
   })
 })
 
+describe('a dispatch that names a loop (C204, DP-13)', () => {
+  const NAMED = { ...ASK, loop: 'careful' } as const
+  const MISSING = 'the definition references no tool named Shell'
+
+  it('is judged against the target definition as the dispatcher sees it; the record and the session to create carry the loop with its judgment', async () => {
+    const w = world()
+    const dispatch = valueOf(await w.registry.dispatch(w.ctx(), NAMED))
+    const loop = { name: 'careful', basis: FAKE_LOOP_BASIS }
+    expect(dispatch.loop).toEqual(loop)
+    expect(w.definitions.fitAsked).toEqual([[TENANT, { loop: 'careful', agent: 'helper' }, PARENT]])
+    expect(w.sessions.created[0]?.creation.dispatch.loop).toEqual(loop)
+  })
+
+  it('names none: nothing is asked, and the record carries none', async () => {
+    const w = world()
+    expect(valueOf(await w.registry.dispatch(w.ctx(), ASK)).loop).toBeNull()
+    expect(
+      valueOf(await w.registry.dispatch(w.ctx(), { ...ASK, call: 'call-2', loop: null })).loop,
+    ).toBeNull()
+    expect(w.definitions.fitAsked).toEqual([])
+  })
+
+  it('one that does not fit is refused with what is missing: nothing is registered and no session is created', async () => {
+    const w = world()
+    w.definitions.loop({ kind: 'unfit', detail: MISSING })
+    expect(await w.registry.dispatch(w.ctx(), NAMED)).toEqual({
+      kind: 'refused',
+      reason: 'loop-unfit',
+      detail: MISSING,
+    })
+    expect(w.store.rows(TENANT)).toEqual([])
+    expect(w.sessions.created).toEqual([])
+  })
+
+  it('cannot be judged now: the basis is unavailable, and nothing is registered', async () => {
+    const w = world()
+    w.definitions.loop('unreadable')
+    expect(await w.registry.dispatch(w.ctx(), NAMED)).toEqual({ kind: 'basis-unavailable' })
+    expect(w.store.rows(TENANT)).toEqual([])
+  })
+
+  it('what is missing is said with its own refusal only: another refusal that comes first carries none', async () => {
+    const w = world()
+    const deep = sessionNamed('deep')
+    w.sessions.seat(TENANT, { session: deep, deepest: true })
+    w.definitions.loop({ kind: 'unfit', detail: MISSING })
+    expect(await w.registry.dispatch(w.ctx(deep), NAMED)).toEqual(refused('too-deep'))
+  })
+
+  it('is not asked about under a definition the tenant does not see', async () => {
+    const w = world()
+    expect(await w.registry.dispatch(w.ctx(), { ...NAMED, agent: 'nobody' })).toEqual(
+      refused('unknown-agent'),
+    )
+    expect(w.definitions.fitAsked).toEqual([])
+  })
+
+  it('asked again under the same call it is recalled without another judgment; another loop under that call is a conflict', async () => {
+    const w = world()
+    const first = valueOf(await w.registry.dispatch(w.ctx(), NAMED))
+    w.definitions.loop({ kind: 'unfit', detail: MISSING })
+    expect(await w.registry.dispatch(w.ctx(), NAMED)).toMatchObject({
+      kind: 'done',
+      recalled: true,
+      value: { id: first.id, loop: first.loop },
+    })
+    expect(w.definitions.fitAsked).toHaveLength(1)
+    expect(await w.registry.dispatch(w.ctx(), { ...NAMED, loop: 'other' })).toEqual(
+      refused('conflict'),
+    )
+    expect(await w.registry.dispatch(w.ctx(), ASK)).toEqual(refused('conflict'))
+    expect(w.store.rows(TENANT)).toHaveLength(1)
+  })
+})
+
 describe('what is refused when it is asked for', () => {
   it.each([
     ['denied', refused('not-permitted')],
@@ -156,10 +231,10 @@ describe('what is refused when it is asked for', () => {
     )
   })
 
-  it('a spawn or a delegate from a session on layer 2, while a handoff still goes (DP-09)', async () => {
+  it('a spawn or a delegate from a session on the deepest layer, while a handoff still goes (DP-09)', async () => {
     const w = world()
     const deep = sessionNamed('deep')
-    w.sessions.seat(TENANT, { session: deep, depth: 2 })
+    w.sessions.seat(TENANT, { session: deep, deepest: true })
     expect(await w.registry.dispatch(w.ctx(deep), ASK)).toEqual(refused('too-deep'))
     expect(await w.registry.dispatch(w.ctx(deep), { ...ASK, mode: 'spawn' })).toEqual(
       refused('too-deep'),

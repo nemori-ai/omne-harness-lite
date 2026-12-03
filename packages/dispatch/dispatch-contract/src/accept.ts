@@ -1,4 +1,4 @@
-import { MAX_DISPATCH_DEPTH, type DispatchMode } from './values.ts'
+import type { DispatchMode } from './values.ts'
 
 export type AcceptRefusal =
   | 'not-permitted'
@@ -6,6 +6,7 @@ export type AcceptRefusal =
   | 'unknown-agent'
   | 'agent-not-master'
   | 'too-deep'
+  | 'loop-unfit'
   | 'too-many-open'
   | 'context-unavailable'
   | 'conflict'
@@ -14,7 +15,7 @@ export type AcceptRefusal =
 export type AcceptFacts = Readonly<{
   mode: DispatchMode
   permitted: boolean
-  dispatcher: Readonly<{ depth: number; archived: boolean }>
+  dispatcher: Readonly<{ deepest: boolean; archived: boolean }>
   /** The type of the target definition as the tenant sees it now, or null when it sees none. */
   agentType: 'master' | 'non-master' | null
   /** How many dispatches of the dispatching session are accepted or started. */
@@ -22,6 +23,8 @@ export type AcceptFacts = Readonly<{
   maxOpen: number
   /** Whether the moment of the dispatching call to fork the session at is known. Only `spawn` needs it. */
   contextCopy: 'given' | 'none'
+  /** The loop the request names, as Agent judges it against the target definition now; `none`: it names none. */
+  loop: 'none' | 'fits' | 'unfit'
 }>
 
 export type AcceptDecision =
@@ -35,7 +38,8 @@ const CHECKS: readonly (readonly [(facts: AcceptFacts) => boolean, AcceptRefusal
   [facts => facts.dispatcher.archived, 'dispatcher-archived'],
   [facts => facts.agentType === null, 'unknown-agent'],
   [facts => facts.mode === 'handoff' && facts.agentType !== 'master', 'agent-not-master'],
-  [facts => facts.mode !== 'handoff' && facts.dispatcher.depth >= MAX_DISPATCH_DEPTH, 'too-deep'],
+  [facts => facts.mode !== 'handoff' && facts.dispatcher.deepest, 'too-deep'],
+  [facts => facts.loop === 'unfit', 'loop-unfit'],
   [facts => facts.open >= facts.maxOpen, 'too-many-open'],
   [facts => facts.mode === 'spawn' && facts.contextCopy === 'none', 'context-unavailable'],
 ]

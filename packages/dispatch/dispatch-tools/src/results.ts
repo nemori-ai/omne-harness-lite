@@ -36,6 +36,10 @@ const REFUSALS: Readonly<Record<Refusal, readonly [Kind, string]>> = {
     'unsupported',
     'this session is at the deepest layer that can be dispatched to; do the work here, or use handoff',
   ],
+  'loop-unfit': [
+    'invalid',
+    'the loop does not fit that agent definition: {detail}; name another loop, or leave loop out',
+  ],
   'too-many-open': [
     'capacity',
     'this session has as many open dispatches as it may; wait for a report or withdraw one',
@@ -62,9 +66,9 @@ const REFUSALS: Readonly<Record<Refusal, readonly [Kind, string]>> = {
 export const completed = (command: AgentsCommandName, value: unknown): Answer =>
   succeed(`done Agents ${command}\n${JSON.stringify(value)}`)
 
-export function refused(reason: Refusal): Failed {
+export function refused(reason: Refusal, detail = 'it does not say what is missing'): Failed {
   const [kind, hint] = REFUSALS[reason]
-  return fail({ kind, reason: `${reason}: ${hint}` })
+  return fail({ kind, reason: `${reason}: ${hint.replace('{detail}', detail)}` })
 }
 
 const operationOf = (command: AgentsCommandName) => `Agents.${command}`

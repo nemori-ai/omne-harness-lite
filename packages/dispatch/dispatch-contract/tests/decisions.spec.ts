@@ -15,11 +15,12 @@ import {
 const sound: AcceptFacts = {
   mode: 'delegate',
   permitted: true,
-  dispatcher: { depth: 0, archived: false },
+  dispatcher: { deepest: false, archived: false },
   agentType: 'non-master',
   open: 0,
   maxOpen: 4,
   contextCopy: 'given',
+  loop: 'none',
 }
 const accept = (change: Partial<AcceptFacts>) => decideAccept({ ...sound, ...change })
 const refuse = (reason: string) => ({ kind: 'refuse', reason })
@@ -29,18 +30,29 @@ describe('a request that does not hold when it is asked for is refused with its 
     expect(accept({})).toEqual({ kind: 'accept' })
     expect(accept({ mode: 'spawn' })).toEqual({ kind: 'accept' })
     expect(accept({ mode: 'handoff', agentType: 'master' })).toEqual({ kind: 'accept' })
+    for (const mode of ['delegate', 'spawn'] as const)
+      expect(accept({ mode, loop: 'fits' })).toEqual({ kind: 'accept' })
+  })
+
+  it('a loop is judged against a definition the tenant sees: an unknown definition is said first', () => {
+    expect(accept({ agentType: null, loop: 'unfit' })).toEqual(refuse('unknown-agent'))
   })
 
   it.each([
     ['the principal may not dispatch now', { permitted: false }, 'not-permitted'],
     [
       'the dispatching session is archived',
-      { dispatcher: { depth: 0, archived: true } },
+      { dispatcher: { deepest: false, archived: true } },
       'dispatcher-archived',
     ],
     ['the tenant sees no definition of that name', { agentType: null }, 'unknown-agent'],
     ['a handoff to a definition that is not master', { mode: 'handoff' }, 'agent-not-master'],
     ['as many open dispatches as the limit', { open: 4 }, 'too-many-open'],
+    [
+      'the loop it names does not fit the target definition (DP-13)',
+      { loop: 'unfit' },
+      'loop-unfit',
+    ],
     [
       'a spawn whose session has no moment to fork at',
       { mode: 'spawn', contextCopy: 'none' },
@@ -50,12 +62,12 @@ describe('a request that does not hold when it is asked for is refused with its 
     expect(accept(change)).toEqual(refuse(reason))
   })
 
-  it('a session on layer 2 dispatches no spawn and no delegate, and still hands off', () => {
-    const deep = { dispatcher: { depth: 2, archived: false } }
+  it('a session on the deepest layer dispatches no spawn and no delegate, and still hands off', () => {
+    const deep = { dispatcher: { deepest: true, archived: false } }
     expect(accept({ ...deep, mode: 'spawn' })).toEqual(refuse('too-deep'))
     expect(accept({ ...deep, mode: 'delegate' })).toEqual(refuse('too-deep'))
     expect(accept({ ...deep, mode: 'handoff', agentType: 'master' })).toEqual({ kind: 'accept' })
-    expect(accept({ dispatcher: { depth: 1, archived: false } })).toEqual({ kind: 'accept' })
+    expect(accept({ dispatcher: { deepest: false, archived: false } })).toEqual({ kind: 'accept' })
   })
 
   it('needs no moment for a delegate or a handoff, and one less than the limit is open', () => {

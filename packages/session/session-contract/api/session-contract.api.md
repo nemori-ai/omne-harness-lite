@@ -341,6 +341,7 @@
 - `admitSource` · `input-sources.d.ts`
 - `advanceAnswerOf` · `start-answer.d.ts`
 - `archiveCollapse` · `call-control.d.ts`
+- `atDeepestLayer` · `standing.d.ts`
 - `backgroundCallView` · `background-calls.d.ts`
 - `backgroundCalls` · `call-control.d.ts`
 - `backgroundInputId` · `background-outcome.d.ts`
@@ -2717,7 +2718,7 @@ export { sessionModesBlock } from './block.ts';
 export { cancelEstablished, expectedHolds, expectedRevision, judgeAdvance, judgeCompletion, judgeIdle, judgeRunStart, judgeWaiting, openWork, resolveCascade, resolveControlScope, resolveOperation, routeInput, type AdvanceClaim, type AdvanceJudgment, type CommittedBatch, type CompletionJudgment, type ControlScope, type DecideReads, type Decision, type EncodedEntry, type IdleJudgment, type OpenWork, type OperationJudgment, type OperationRecord, type ReduceResult, type RouteJudgment, type RunStartJudgment, } from './judgments.ts';
 export { decide, commandDigest, runIdOf } from './decide.ts';
 export { RELATIONS_TO_REFERENCE, relationToReference, type DirectoryStanding, type RelationToReference, } from './directory-relation.ts';
-export { MAX_SESSION_DEPTH, childRecorded, judgeStanding, relatedOf, relatedSessionOf, standingOf, type ChildRecord, type RelatedSession, } from './standing.ts';
+export { MAX_SESSION_DEPTH, atDeepestLayer, childRecorded, judgeStanding, relatedOf, relatedSessionOf, standingOf, type ChildRecord, type RelatedSession, } from './standing.ts';
 export { workspaceGeneration, selectedResource, workspaceSelection, type SelectedResource, type WorkspaceSelection, } from './workspace-selection.ts';
 export { loopSelection } from './loop-selection.ts';
 export { cancellationDriveOf, runCancelledBy } from './decision-support.ts';
@@ -4296,8 +4297,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:14c9a56ed3f9cbc0c4a5feab2377f6872a4995ea991b3013bfa0b0bd2e5622c4";
-export declare const SESSION_RELEASE_DIGEST = "sha256:14c9a56ed3f9cbc0c4a5feab2377f6872a4995ea991b3013bfa0b0bd2e5622c4";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:1af5dd554ee4dbc6bd127ed31059665dc84bc041dc118e541c0f018f238b55ba";
+export declare const SESSION_RELEASE_DIGEST = "sha256:1af5dd554ee4dbc6bd127ed31059665dc84bc041dc118e541c0f018f238b55ba";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -4423,7 +4424,8 @@ import { type ForkFacts } from './fork.ts';
 import type { SessionId, SessionOperationId } from './identity.ts';
 import type { Decision, EncodedEntry } from './judgments.ts';
 import type { Attendance, Relation, SessionCreation, SessionTree, WorkSnapshot } from './values.ts';
-export declare const MAX_SESSION_DEPTH = 2;
+export declare const MAX_SESSION_DEPTH = 3;
+export declare const atDeepestLayer: (tree: SessionTree) => boolean;
 export type RelatedSession = Readonly<{
     session: SessionId;
     lifecycle: WorkSnapshot['lifecycle'];

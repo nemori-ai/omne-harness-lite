@@ -33,6 +33,7 @@ const dispatchIn = (state: DispatchState): Dispatch => ({
   stop: null,
   delivery: null,
   notice: null,
+  loop: null,
   acceptedAt: T0,
   changedAt: T0,
 })

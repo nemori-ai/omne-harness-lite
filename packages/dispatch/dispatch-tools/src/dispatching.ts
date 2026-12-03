@@ -100,12 +100,13 @@ export const dispatchExecutor: CheckpointedToolExecutor<Args, string, null> = {
     const ready = await reachFrom('dispatch', agentsOf(context))
     if (!('reached' in ready)) return ready
     const { reached, bound } = ready
-    const { mode, agent, instruction, expectation } = args.params
-    const request = { mode, agent, instruction, expectation: expectation ?? null, call: bound.call }
+    const { mode, agent, instruction, expectation, loop } = args.params
+    const asking = { mode, agent, instruction, expectation: expectation ?? null, call: bound.call }
+    const request = loop === undefined ? asking : { ...asking, loop }
     const asked = await reached.dispatching
       .dispatch(reached.context, request)
       .catch(() => ({ kind: 'unknown' }) as const)
-    if (asked.kind === 'refused') return refused(asked.reason)
+    if (asked.kind === 'refused') return refused(asked.reason, asked.detail)
     if (asked.kind === 'unknown') return unknown('dispatch')
     if (asked.kind !== 'done') return unavailable('dispatch', NOW_UNAVAILABLE)
     const { id } = asked.value

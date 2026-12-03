@@ -8,6 +8,7 @@ import {
   type RunId,
   type SessionFailure,
   type WorkSnapshot,
+  MAX_SESSION_DEPTH,
 } from '@omne-harness/session-contract'
 import { DISPATCH_SOURCES } from '../src/index.ts'
 import {
@@ -68,7 +69,7 @@ describe('the session of a dispatch', () => {
 })
 
 describe('the row of a session', () => {
-  it('reads the layer, the archive, the definition and the permission mode of now from the session itself', async () => {
+  it('reads whether it stands at the deepest layer, the archive, the definition and the permission mode of now from the session itself', async () => {
     const { sessions, script, made } = world()
     script.works.set(PEER, {
       kind: 'read',
@@ -78,18 +79,24 @@ describe('the row of a session', () => {
       kind: 'read',
       value: {
         session: PEER,
-        depth: 2,
+        deepest: false,
         archived: true,
         agent: 'coding',
         permission: 'auto_permission',
       },
     })
     expect(await sessions.row(TENANT, PARENT)).toMatchObject({
-      value: { depth: 0, archived: false },
+      value: { deepest: false, archived: false },
     })
+    script.works.set(PEER, {
+      kind: 'read',
+      value: work(PEER, { tree: { root: PARENT as never, depth: MAX_SESSION_DEPTH } }),
+    })
+    expect(await sessions.row(TENANT, PEER)).toMatchObject({ value: { deepest: true } })
     expect(made('work')).toEqual([
       { tenant: LEGAL_TENANT, session: PEER },
       { tenant: LEGAL_TENANT, session: PARENT },
+      { tenant: LEGAL_TENANT, session: PEER },
     ])
   })
 
@@ -150,6 +157,25 @@ describe('creating the session of a dispatch', () => {
     const text = JSON.stringify(call.creation)
     for (const part of [dispatch.instruction, 'three lines', dispatch.id, PARENT, 'report'])
       expect(text).toContain(part)
+  })
+
+  it.each(['delegate', 'handoff'] as const)(
+    'gives the session of a %s the loop the dispatch names, with the judgment it was accepted by (C204)',
+    async mode => {
+      const basis = { owner: 'agent-loops', record: 'careful', revision: 'v1', digest: 'v1' }
+      const loop = { name: 'careful', basis }
+      const { sessions, made } = world()
+      const dispatch = dispatchOf({ mode, loop })
+      await sessions.create(TENANT, { session: PEER, dispatch, permission: 'never' })
+      expect(made('create')).toMatchObject([{ creation: { standing: { initialLoop: loop } } }])
+    },
+  )
+
+  it('a dispatch that names no loop creates a session that starts with none', async () => {
+    const { sessions, made } = world()
+    await sessions.create(TENANT, { session: PEER, dispatch: dispatchOf(), permission: 'never' })
+    const [call] = made('create') as [{ creation: { standing: object } }]
+    expect(call.creation.standing).not.toHaveProperty('initialLoop')
   })
 
   it('creates an attended main session handed over from the dispatching session, with the defaults of the tenant', async () => {
