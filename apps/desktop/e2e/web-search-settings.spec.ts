@@ -163,7 +163,22 @@ test('Web 选择随另一客户端发布更新，并可去精确的 Exa 资产�
   await page.getByRole('tab', { name: '工具', exact: true }).click()
   await openWeb(page, info)
   await choice.click()
-  await page.getByRole('option', { name: 'SearchA', exact: true }).click()
+  try {
+    await page.getByRole('option', { name: 'SearchA', exact: true }).click()
+  } catch (error) {
+    await page.screenshot({ path: info.outputPath('selection-menu-failure.png'), fullPage: true })
+    await info.attach('selection-menu-dom', {
+      body: await page.content(),
+      contentType: 'text/html',
+    })
+    await info.attach('selection-menu-assets', {
+      body: JSON.stringify(
+        await assets['list-assets']({ tenant, category: 'web-search', after: null, limit: 100 }),
+      ),
+      contentType: 'application/json',
+    })
+    throw error
+  }
   await choice
     .locator('xpath=ancestor::li[1]')
     .getByRole('button', { name: '设置', exact: true })

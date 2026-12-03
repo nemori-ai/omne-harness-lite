@@ -186,7 +186,7 @@ const WEB_SEARCH_CONTROL = {
   defaultName: 'Exa',
   matches: isWebSearchConfigurationSchema,
   labels: {
-    loading: '正在读取搜索引擎……',
+    subject: '搜索引擎',
     placeholder: '选择搜索引擎',
     default: '官方 Exa（默认）',
     missing: '原选择不在当前列表',

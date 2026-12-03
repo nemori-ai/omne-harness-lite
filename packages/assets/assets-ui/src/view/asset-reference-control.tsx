@@ -61,7 +61,7 @@ export function assetReferenceValue(row: AssetRowView, tenant: TenantId): JsonVa
 }
 
 export type AssetReferenceLabels = Readonly<{
-  loading: string
+  subject: string
   placeholder: string
   default: string
   missing: string
@@ -101,7 +101,7 @@ function TenantConfiguration({
     return () => opened.stop()
   }, [client, scope, category])
   return store === null ? (
-    <LoadingState label={labels.loading} />
+    <LoadingState label={`正在读取${labels.subject}……`} />
   ) : (
     <ConfigurationChoices
       store={store}
