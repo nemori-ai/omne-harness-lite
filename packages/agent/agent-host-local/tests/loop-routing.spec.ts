@@ -6,11 +6,14 @@ import {
 } from '@omne-harness/agent'
 import { createScriptedAccessCheck } from '@omne-harness/agent/testing'
 import type {
+  AgentDefinition,
   AgentExecutionId,
   AgentInstanceId,
   AgentOperationId,
   AgentState,
+  LoopData,
 } from '@omne-harness/agent-contract'
+import { straightLoop } from '@omne-harness/agent-contract/testing'
 import type { ContentBlock } from '@omne-harness/content-block'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import { fail, succeed } from '@omne-harness/operation-result'
@@ -25,6 +28,10 @@ const reason = { owner: 'test', record: 'stop', revision: '1', digest: 'sha256:s
 async function routed(
   choice: Readonly<{ kind: 'none' }> | Readonly<{ kind: 'named'; name: string }>,
   kept: 'loop' | 'checkpoint' = 'checkpoint',
+  adopting: Readonly<{
+    definition?: Partial<AgentDefinition>
+    graphs?: Record<string, LoopData>
+  }> = {},
 ) {
   const asked: string[] = []
   const warned: string[] = []
@@ -43,6 +50,16 @@ async function routed(
   const dependencies = {
     ...Object.fromEntries(required.map(name => [name, {}])),
     access: access.port,
+    adoptions: {
+      resolve: async () =>
+        succeed({ definition: { references: [], ...adopting.definition }, extensions: [] }),
+    },
+    handoff: {
+      prepare: async () => {
+        asked.push('handoff')
+        return fail({ kind: 'unavailable', owner: 'test', diagnostic: 'no handoff here' })
+      },
+    },
     registration: {
       instance: INSTANCE,
       withdraw: async () => {
@@ -64,6 +81,19 @@ async function routed(
   } as unknown as AgentRuntimeOptions
   const loops = {
     selection: { read: async () => succeed(choice) },
+    definitions: {
+      resolve: async ({ name }: { name: string }) => {
+        asked.push(`resolve ${name}`)
+        const graph = adopting.graphs?.[name]
+        return graph === undefined
+          ? fail({ kind: 'unavailable', owner: 'test', diagnostic: `no loop is named ${name}` })
+          : succeed({
+              name,
+              version: '1',
+              definition: { name, summary: name, description: name, graph, points: [] },
+            })
+      },
+    },
     journal: {
       loadLoop: async () =>
         kept === 'loop'
@@ -95,6 +125,93 @@ const FAULT = {
   at: 'now',
   cause: { owner: 'agent', record: 'run/loop/stopped', revision: '1', digest: 'sha256:x' },
 } as const
+
+describe('which loop an invoke adopts, and whether it fits the definition (Agent SPEC「选与采用」, AG-53)', () => {
+  const reads = straightLoop(['take', ['tool', 'read_file', { path: 'README.md' }]], {
+    finish: 'read',
+  })
+  const invoke = (provider: Awaited<ReturnType<typeof routed>>['provider']) =>
+    provider.runtime.invoke({
+      ...caller('a'),
+      execution: 'exec-adopting' as AgentExecutionId,
+      operation: 'invoke-adopting' as AgentOperationId,
+      initial: [],
+      grant: null,
+      attendance: 'attended',
+    } as never)
+  const files = { capability: { category: 'tool', name: 'read_file' } }
+
+  it('a session that chose none adopts the default loop of its definition', async () => {
+    const { provider, asked } = await routed({ kind: 'none' }, 'checkpoint', {
+      definition: { defaultLoop: 'reads', references: [files] },
+      graphs: { reads },
+    })
+    await invoke(provider)
+    expect(asked[0]).toBe('resolve reads')
+  })
+
+  it('a session that chose none, under a definition that names no default, adopts the official loop: the port is not asked', async () => {
+    const { provider, asked } = await routed({ kind: 'none' }, 'checkpoint', { graphs: { reads } })
+    await invoke(provider)
+    expect(asked.filter(line => line.startsWith('resolve'))).toEqual([])
+  })
+
+  it('the loop the session chose comes before the default of the definition', async () => {
+    const { provider, asked } = await routed({ kind: 'named', name: 'reads' }, 'checkpoint', {
+      definition: { defaultLoop: 'other', references: [files] },
+      graphs: { reads, other: reads },
+    })
+    await invoke(provider)
+    expect(asked[0]).toBe('resolve reads')
+  })
+
+  it('a loop that fits is past the judgment: the next refusal is of the inputs, not of the loop', async () => {
+    const { provider, asked } = await routed({ kind: 'named', name: 'reads' }, 'checkpoint', {
+      definition: { references: [files], allowedLoops: ['reads', 'default'] },
+      graphs: { reads },
+    })
+    expect(await invoke(provider)).toMatchObject({ failure: { kind: 'invalid', field: 'initial' } })
+    expect(asked).toEqual(['resolve reads'])
+  })
+
+  it('a loop that names a tool the definition does not reference: the basis is unavailable, it says what is missing, nothing is opened', async () => {
+    const { provider, asked } = await routed({ kind: 'named', name: 'reads' }, 'checkpoint', {
+      graphs: { reads },
+    })
+    expect(await invoke(provider)).toEqual({
+      failure: {
+        kind: 'unavailable',
+        owner: 'agent-definition',
+        diagnostic:
+          'the loop reads does not fit this Agent definition: the definition references no tool named read_file',
+      },
+    })
+    expect(asked).toEqual(['resolve reads'])
+  })
+
+  it('a loop outside the scope the definition writes is refused the same way, and the official loop is not adopted instead', async () => {
+    const { provider, asked } = await routed({ kind: 'named', name: 'reads' }, 'checkpoint', {
+      definition: { references: [files], allowedLoops: ['default'] },
+      graphs: { reads },
+    })
+    expect(await invoke(provider)).toMatchObject({
+      failure: {
+        kind: 'unavailable',
+        owner: 'agent-definition',
+        diagnostic: expect.stringContaining('the definition does not allow the loop reads'),
+      },
+    })
+    expect(asked).toEqual(['resolve reads'])
+  })
+
+  it('the default of the definition is judged like a chosen loop', async () => {
+    const { provider } = await routed({ kind: 'none' }, 'checkpoint', {
+      definition: { defaultLoop: 'reads' },
+      graphs: { reads },
+    })
+    expect(await invoke(provider)).toMatchObject({ failure: { owner: 'agent-definition' } })
+  })
+})
 
 describe('the runtime the host makes for an instance: the engine alone', () => {
   it('answers the refusal of the factory as it is', async () => {

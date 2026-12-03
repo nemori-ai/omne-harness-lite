@@ -85,6 +85,7 @@ async function invokeThrough(plugin: ReturnType<typeof createAgentHostLocalPlugi
   made.controls.adoptions.define(definitions.first, {
     definition: {
       category: 'AgentDefinition',
+      references: [],
       type: 'master',
       summary: 'Works on what the person asks for.',
       name: 'test',

@@ -235,6 +235,7 @@
 - `LoopIssueTarget` · `loop-record.d.ts`
 - `LoopJournalCommit` · `loop-journal.d.ts`
 - `LoopJournalOpen` · `loop-journal.d.ts`
+- `LoopKinds` · `loop-fit.d.ts`
 - `LoopLack` · `loop-fit.d.ts`
 - `LoopMapNode` · `loop-graph.d.ts`
 - `LoopNames` · `loop-fit.d.ts`
@@ -399,6 +400,7 @@
 - `decodeStepId` · `identity.d.ts`
 - `definitionImpact` · `effect.d.ts`
 - `definitionListing` · `definition.d.ts`
+- `definitionLoopStanding` · `loop-fit.d.ts`
 - `definitionPlaces` · `effect.d.ts`
 - `encodeCompactionInput` · `compaction-codec.d.ts`
 - `encodeCompactionRequest` · `compaction-codec.d.ts`
@@ -428,6 +430,7 @@
 - `loopFit` · `loop-fit.d.ts`
 - `loopGraphData` · `loop-graph.d.ts`
 - `loopHumanWaits` · `loop-record.d.ts`
+- `loopLackText` · `loop-fit.d.ts`
 - `loopNeeds` · `loop-fit.d.ts`
 - `loopNodeExits` · `loop-graph.d.ts`
 - `loopNodeVariant` 仅类型 · `loop-catalog.d.ts`
@@ -2074,7 +2077,7 @@ export { LOOP_DEFINITION_CATALOG } from './loop-catalog.ts';
 export { LOOP_GRAPH_LIMITS, parseLoopGraph } from './loop-check.ts';
 export { unattendedLoopGraph, type LoopAttendance } from './loop-unattended.ts';
 export type * from './loop-fit.ts';
-export { loopFit, loopNeeds } from './loop-fit.ts';
+export { definitionLoopStanding, loopFit, loopLackText, loopNeeds } from './loop-fit.ts';
 export { AGENT_TYPES, ATTRIBUTE_ITEMS, INSTRUCTION_LIMITS, SUMMARY_LIMITS, definitionListing, } from './definition.ts';
 export { ACTION_ADMISSION_DECLARATION, ACTION_ADMISSION_IMPLEMENTATION, POWERS, } from './extensions.ts';
 export { judgeAgentDefinition } from './judge-definition.ts';
@@ -2674,6 +2677,7 @@ export declare function evaluateLoopExpression(source: string, data: Readonly<Re
 
 ```ts
 import type { ModelKind } from '@omne-harness/model-contract';
+import type { AgentDefinition } from './definition.ts';
 import type { LoopNodeCatalog } from './loop-catalog.ts';
 import type { LoopGraph } from './loop-graph.ts';
 export type LoopNeeds = Readonly<{
@@ -2688,12 +2692,18 @@ export type LoopNames = Readonly<{
     kind: 'listed';
     names: readonly string[];
 }>;
+export type LoopKinds = Readonly<{
+    kind: 'any';
+}> | Readonly<{
+    kind: 'listed';
+    kinds: readonly ModelKind[];
+}>;
 export type LoopStanding = Readonly<{
     default: string | null;
     scope: LoopNames;
     tools: readonly string[];
-    definitions: readonly string[];
-    modelKinds: readonly ModelKind[];
+    definitions: LoopNames;
+    modelKinds: LoopKinds;
     workflows: LoopNames;
 }>;
 export type LoopLack = Readonly<{
@@ -2717,6 +2727,8 @@ export type LoopFit = Readonly<{
 }>;
 export declare function loopNeeds(graph: LoopGraph, catalog: LoopNodeCatalog): LoopNeeds;
 export declare function loopFit(loop: string, needs: LoopNeeds, standing: LoopStanding): LoopFit;
+export declare function definitionLoopStanding(definition: Pick<AgentDefinition, 'references' | 'defaultLoop' | 'allowedLoops'>): LoopStanding;
+export declare function loopLackText(lack: LoopLack): string;
 ```
 
 ## 声明文件 `loop-graph.d.ts`
@@ -4695,6 +4707,7 @@ export declare function sampleReceivedToolAccount(tenant: TenantId, name: string
 ## 声明文件 `testing-loops.d.ts`
 
 ```ts
+import type { AssetReference } from './definition.ts';
 import type { AgentLoopJournal } from './loop-journal.ts';
 import type { LoopPointDeclaration } from './loop-definition.ts';
 import type { LoopDefinitions, RunCancels, LoopSelection } from './loop-ports.ts';
@@ -4709,6 +4722,7 @@ export declare function graphLoops<P>(graphs: Readonly<Record<string, LoopData>>
     selection: LoopSelection<P>;
     definitions: LoopDefinitions<P>;
     choose(name: string | null): void;
+    references(): readonly AssetReference[];
 }>;
 ```
 

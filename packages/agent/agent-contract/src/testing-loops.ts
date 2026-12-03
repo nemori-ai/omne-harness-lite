@@ -1,5 +1,9 @@
 import { fail, succeed } from '@omne-harness/operation-result'
+import type { AssetReference } from './definition.ts'
 import type { Failure } from './evaluation.ts'
+import { LOOP_DEFINITION_CATALOG } from './loop-catalog.ts'
+import { parseLoopGraph } from './loop-check.ts'
+import { loopNeeds } from './loop-fit.ts'
 import type { AgentLoopJournal } from './loop-journal.ts'
 import type { LoopPointDeclaration } from './loop-definition.ts'
 import type { LoopDefinitions, RunCancels, LoopSelection } from './loop-ports.ts'
@@ -41,6 +45,8 @@ export function graphLoops<P>(
   selection: LoopSelection<P>
   definitions: LoopDefinitions<P>
   choose(name: string | null): void
+  /** The references a definition needs for every one of these graphs to fit it. */
+  references(): readonly AssetReference[]
 }> {
   let chosen: string | null = null
   const resolved = (name: string, graph: LoopData) => ({
@@ -71,6 +77,13 @@ export function graphLoops<P>(
     },
     choose(name) {
       chosen = name
+    },
+    references() {
+      const tools = Object.values(graphs).flatMap(graph => {
+        const parsed = parseLoopGraph(graph, LOOP_DEFINITION_CATALOG)
+        return 'ok' in parsed ? loopNeeds(parsed.ok, LOOP_DEFINITION_CATALOG).tools : []
+      })
+      return [...new Set(tools)].map(name => ({ capability: { category: 'tool', name } }))
     },
   }
 }

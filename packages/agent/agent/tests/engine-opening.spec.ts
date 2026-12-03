@@ -19,6 +19,7 @@ import { OFFICIAL_LOOP } from '../src/official-loop/index.ts'
 import { options } from './factory-support.ts'
 import {
   acceptedInput,
+  adoptsBare,
   access as alice,
   attachment,
   evidence,
@@ -39,6 +40,7 @@ const inputOf = ({ request }: PrepareInput) =>
 
 function opening(rejects: (input: PrepareInput) => boolean = () => false) {
   const assembly = createTestAgentDependencies<Principal>()
+  adoptsBare(assembly.controls)
   const admits = createScriptedMessageHandoff<Principal>().port
   const handoff = assembly.controls.handoff
   handoff.prepare.always(async input => {
@@ -152,7 +154,9 @@ function sharedJournal(owner: AgentInstanceId) {
   }
   const loops = { journal, definitions: {}, runs: {} } as never
   const runtime = (of: AgentInstanceId) => {
-    const deps = { ...createTestAgentDependencies<Principal>().dependencies, loops }
+    const assembly = createTestAgentDependencies<Principal>()
+    adoptsBare(assembly.controls)
+    const deps = { ...assembly.dependencies, loops }
     const creation = options({ reconciliationDelaysMs: [60_000] })
     const binding = { ...creation.binding, instance: of }
     return ok(createLoopRuntime(deps, { ...creation, binding }, reports))

@@ -1,4 +1,5 @@
 import type { ModelKind } from '@omne-harness/model-contract'
+import type { AgentDefinition } from './definition.ts'
 import type { LoopNodeCatalog, LoopNodeUse } from './loop-catalog.ts'
 import { checkLoopExpression, evaluateLoopExpression } from './loop-expression.ts'
 import type { LoopCallNode, LoopGraph, LoopRegion } from './loop-graph.ts'
@@ -15,13 +16,17 @@ export type LoopNames =
   | Readonly<{ kind: 'any' }>
   | Readonly<{ kind: 'listed'; names: readonly string[] }>
 
-/** How one Agent definition stands to loops now: its default, the loops it allows, what it gives. */
+export type LoopKinds =
+  | Readonly<{ kind: 'any' }>
+  | Readonly<{ kind: 'listed'; kinds: readonly ModelKind[] }>
+
+/** How one Agent definition stands to loops: its default, the loops it allows, what it gives. */
 export type LoopStanding = Readonly<{
   default: string | null
   scope: LoopNames
   tools: readonly string[]
-  definitions: readonly string[]
-  modelKinds: readonly ModelKind[]
+  definitions: LoopNames
+  modelKinds: LoopKinds
   workflows: LoopNames
 }>
 
@@ -87,11 +92,47 @@ export function loopFit(loop: string, needs: LoopNeeds, standing: LoopStanding):
   const [first, ...rest]: LoopLack[] = [
     ...(within(standing.scope, loop) ? [] : [{ what: 'scope' as const, loop }]),
     ...missing('tool', needs.tools, listed(standing.tools)),
-    ...missing('definition', needs.definitions, listed(standing.definitions)),
+    ...missing('definition', needs.definitions, standing.definitions),
     ...needs.modelKinds
-      .filter(kind => !standing.modelKinds.includes(kind))
+      .filter(
+        kind => standing.modelKinds.kind === 'listed' && !standing.modelKinds.kinds.includes(kind),
+      )
       .map((kind): LoopLack => ({ what: 'model-kind', kind })),
     ...missing('workflow', needs.workflows, standing.workflows),
   ]
   return first === undefined ? { fits: true } : { fits: false, lacks: [first, ...rest] }
+}
+
+const OPEN: LoopNames = { kind: 'any' }
+
+/** How a definition stands to loops by what it writes itself; what only the moment can say is left open. */
+export function definitionLoopStanding(
+  definition: Pick<AgentDefinition, 'references' | 'defaultLoop' | 'allowedLoops'>,
+): LoopStanding {
+  const { defaultLoop, allowedLoops } = definition
+  return {
+    default: defaultLoop ?? null,
+    scope: allowedLoops === undefined ? OPEN : { kind: 'listed', names: allowedLoops },
+    tools: definition.references.flatMap(({ capability }) =>
+      capability.category === 'tool' ? [capability.name] : [],
+    ),
+    definitions: OPEN,
+    modelKinds: { kind: 'any' },
+    workflows: OPEN,
+  }
+}
+
+export function loopLackText(lack: LoopLack): string {
+  switch (lack.what) {
+    case 'scope':
+      return `the definition does not allow the loop ${lack.loop}`
+    case 'tool':
+      return `the definition references no tool named ${lack.name}`
+    case 'definition':
+      return `no Agent definition named ${lack.name} can be dispatched to now`
+    case 'workflow':
+      return `no workflow definition named ${lack.name} is given`
+    case 'model-kind':
+      return `no ${lack.kind} model can be chosen now`
+  }
 }

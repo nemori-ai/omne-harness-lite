@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   LOOP_DEFINITION_CATALOG,
+  definitionLoopStanding,
   loopFit,
+  loopLackText,
   loopNeeds,
   type LoopNeeds,
   type LoopNodeCatalog,
@@ -15,8 +17,8 @@ const standing = (over: Partial<LoopStanding> = {}): LoopStanding => ({
   default: null,
   scope: { kind: 'any' },
   tools: ['read_file', 'Agents'],
-  definitions: ['reviewer'],
-  modelKinds: ['llm', 'decisions'],
+  definitions: { kind: 'listed', names: ['reviewer'] },
+  modelKinds: { kind: 'listed', kinds: ['llm', 'decisions'] },
   workflows: { kind: 'any' },
   ...over,
 })
@@ -104,12 +106,12 @@ describe('whether a loop fits a definition', () => {
     ],
     [
       'an Agent definition it dispatches is not visible',
-      standing({ definitions: [] }),
+      standing({ definitions: { kind: 'listed', names: [] } }),
       { fits: false, lacks: [{ what: 'definition', name: 'reviewer' }] },
     ],
     [
       'a kind of model has no choice now',
-      standing({ modelKinds: ['decisions'] }),
+      standing({ modelKinds: { kind: 'listed', kinds: ['decisions'] } }),
       { fits: false, lacks: [{ what: 'model-kind', kind: 'llm' }] },
     ],
     [
@@ -124,7 +126,11 @@ describe('whether a loop fits a definition', () => {
     ],
     [
       'several things are missing: every one is said, the scope first',
-      standing({ scope: { kind: 'listed', names: [] }, tools: [], modelKinds: [] }),
+      standing({
+        scope: { kind: 'listed', names: [] },
+        tools: [],
+        modelKinds: { kind: 'listed', kinds: [] },
+      }),
       {
         fits: false,
         lacks: [
@@ -139,17 +145,62 @@ describe('whether a loop fits a definition', () => {
   })
 
   it('a loop that asks for nothing fits a definition that gives nothing', () => {
+    const empty = { kind: 'listed', names: [] } as const
+    const nothing = standing({
+      tools: [],
+      definitions: empty,
+      modelKinds: { kind: 'listed', kinds: [] },
+      workflows: empty,
+    })
+    expect(loopFit('bare', NOTHING, nothing)).toEqual({ fits: true })
+  })
+
+  it('what only the moment can say is not missed where the standing leaves it open', () => {
+    const open = standing({ definitions: { kind: 'any' }, modelKinds: { kind: 'any' } })
     expect(
-      loopFit(
-        'bare',
-        NOTHING,
-        standing({
-          tools: [],
-          definitions: [],
-          modelKinds: [],
-          workflows: { kind: 'listed', names: [] },
-        }),
-      ),
+      loopFit('careful', { ...needs, definitions: ['anyone'], modelKinds: ['live'] }, open),
     ).toEqual({ fits: true })
+  })
+})
+
+describe('how a definition stands to loops by what it writes', () => {
+  const references = [
+    { capability: { category: 'tool', name: 'Files' }, resident: true },
+    { capability: { category: 'skill', name: 'review' } },
+    { capability: { category: 'tool', name: 'Agents' } },
+  ]
+
+  it('names no default and allows any loop when it writes neither; its tools are the ones it references', () => {
+    expect(definitionLoopStanding({ references })).toEqual({
+      default: null,
+      scope: { kind: 'any' },
+      tools: ['Files', 'Agents'],
+      definitions: { kind: 'any' },
+      modelKinds: { kind: 'any' },
+      workflows: { kind: 'any' },
+    })
+  })
+
+  it('carries the default and the scope it writes', () => {
+    const written = { references, defaultLoop: 'careful', allowedLoops: ['careful', 'default'] }
+    expect(definitionLoopStanding(written)).toMatchObject({
+      default: 'careful',
+      scope: { kind: 'listed', names: ['careful', 'default'] },
+    })
+  })
+})
+
+describe('saying what is missing', () => {
+  it.each([
+    [{ what: 'scope', loop: 'careful' }, 'the definition does not allow the loop careful'],
+    [{ what: 'tool', name: 'read_file' }, 'the definition references no tool named read_file'],
+    [
+      { what: 'definition', name: 'reviewer' },
+      'no Agent definition named reviewer can be dispatched to now',
+    ],
+    [{ what: 'workflow', name: 'nightly' }, 'no workflow definition named nightly is given'],
+    [{ what: 'model-kind', kind: 'llm' }, 'no llm model can be chosen now'],
+  ] as const)('%o', (lack, text) => {
+    expect(loopLackText(lack)).toBe(text)
   })
 })

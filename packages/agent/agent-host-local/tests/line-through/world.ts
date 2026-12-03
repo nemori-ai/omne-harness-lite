@@ -54,7 +54,6 @@ import {
   agentModelReceptionTargetsKey,
   agentReceivedCommitsKey,
 } from '@omne-harness/agent-cordis-contract/cordis'
-import { unchosenLoops } from '@omne-harness/agent-contract/testing'
 import { tenantCodec, tenantEquals, type TenantId } from '@omne-harness/legal-identity'
 import {
   judgeMessage,
@@ -453,7 +452,7 @@ export type LineWorldOptions = Readonly<{
   wrapModelReceiver?: (receiver: AgentModelReceiver<unknown>) => AgentModelReceiver<unknown>
   journalReport?: (report: JournalPublicationReport) => void
   // The loop ports beside the Session's loop journal; without them no session chooses a loop.
-  loops?: Omit<ReturnType<typeof unchosenLoops<unknown>>, 'journal' | 'runs'>
+  loops?: ReturnType<typeof defaultLoops>
   /** The assembly starts its business rows with these tenants deployed, as a process start does. */
   deployedTenants?: readonly TenantId[]
   /** The compaction service; without it a scripted provider answers unavailable. */
@@ -732,6 +731,7 @@ export async function openLineWorld(options: LineWorldOptions = {}) {
       type: 'master',
       summary: 'Works on what the person asks for.',
       name: 'assistant',
+      references: (options.loops ?? defaultLoops()).references(),
     } as never,
     extensions: [],
   })

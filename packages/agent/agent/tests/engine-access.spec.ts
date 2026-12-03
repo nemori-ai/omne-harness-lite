@@ -12,6 +12,7 @@ import type {
 import { fail } from '@omne-harness/operation-result'
 import { options, take, watched } from './factory-support.ts'
 import {
+  adoptsBare,
   acceptedInput,
   evidence,
   execution,
@@ -84,6 +85,7 @@ const away = { kind: 'unavailable', owner: 'agentLoops', diagnostic: 'not script
 // The loop ports answer unavailable, so whatever passes the access check stops at the first of them.
 async function setup() {
   const assembly = createTestAgentDependencies<Principal>()
+  adoptsBare(assembly.controls)
   const loops = {
     journal: { loadLoop: async () => fail(away) },
     definitions: { resolve: async () => fail(away) },
@@ -198,10 +200,10 @@ describe.each(operations)('C2 $name', ({ name, target, call }) => {
 })
 
 describe('C2 after allowed', () => {
-  it('invoke resolves the loop the session chose first; unresolved, it answers that and opens nothing', async () => {
+  it('invoke reads the definition it runs for, then resolves the loop; unresolved, it answers that and opens nothing', async () => {
     const { runtime, calls } = await setup()
     expect(failure(await operations[0]!.call(runtime, alice))).toEqual(away)
-    expect(calls).toEqual(['access.check', 'loops.definitions.resolve'])
+    expect(calls).toEqual(['access.check', 'adoptions.resolve', 'loops.definitions.resolve'])
   })
 
   it('resume reads the execution record first; unread, it answers that and attaches nothing', async () => {

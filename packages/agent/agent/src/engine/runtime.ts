@@ -1,6 +1,12 @@
 import type { ContentBlock } from '@omne-harness/content-block'
 import {
+  LOOP_DEFINITION_CATALOG,
+  definitionLoopStanding,
   foldLoopRecord,
+  loopFit,
+  loopLackText,
+  loopNeeds,
+  parseLoopGraph,
   type Access,
   type Adoption,
   type AgentExecutionHandle,
@@ -13,7 +19,9 @@ import {
   type AgentState,
   type Authority,
   type LoopAttendance,
+  type LoopData,
   type LoopDefinition,
+  type LoopStanding,
   type NestedActionAdmission,
   type Failure,
   type LoopFailure,
@@ -33,12 +41,13 @@ import { nestedInbox } from '../nested-inbox.ts'
 import { withdrawRegistration } from '../registration.ts'
 import { creationRefusal } from '../creation.ts'
 import { submitAccepting, type Ended } from '../submit.ts'
-import { resolveLoop } from '../official-loop/index.ts'
+import { OFFICIAL_LOOP, resolveLoop } from '../official-loop/index.ts'
 import { releaseWaits } from './control-steps.ts'
 import { LoopDrive, type LoopEngineDependencies } from './drive.ts'
 import { RuntimeSlot, type Attempt } from './slot.ts'
 
-export type LoopInvoke<P> = Parameters<AgentRuntime<P>['invoke']>[0] & Readonly<{ loop: string }>
+export type LoopInvoke<P> = Parameters<AgentRuntime<P>['invoke']>[0] &
+  Readonly<{ loop: string | null }>
 
 /** The runtime of the loop engine: an execution it opens is driven by the loop the session chose. */
 export type LoopRuntime<P> = AgentRuntimeControl<P> &
@@ -141,6 +150,16 @@ type Opening<P> = Readonly<{ request: LoopJournalOpen<P>; loop: ResolvedLoop; as
 const askedOf = <P>({ execution, initial, grant, loop }: LoopInvoke<P>): string =>
   canonical({ execution, initial, grant, loop })
 
+// AG-53: judged once, here, before the adoption is written. A graph that does not pass the check is the decider's to refuse.
+function unfitOf(loop: string, graph: LoopData, standing: LoopStanding): Failure | null {
+  const parsed = parseLoopGraph(graph, LOOP_DEFINITION_CATALOG)
+  if (!('ok' in parsed)) return null
+  const fit = loopFit(loop, loopNeeds(parsed.ok, LOOP_DEFINITION_CATALOG), standing)
+  if (fit.fits) return null
+  const diagnostic = `the loop ${loop} does not fit this Agent definition: ${fit.lacks.map(loopLackText).join('; ')}`
+  return { kind: 'unavailable', owner: 'agent-definition', diagnostic }
+}
+
 const NOT_CLOSING = 'the execution is not closing: it has no cancel and no end'
 
 async function openingOf<P, B extends ContentBlock>(
@@ -148,9 +167,19 @@ async function openingOf<P, B extends ContentBlock>(
   input: LoopInvoke<P>,
   runtime: InvocationRuntime,
 ): Reply<Opening<P>> {
-  const { execution, operation, loop, principal, tenant } = input
+  const { execution, operation, principal, tenant } = input
+  const adopted = await deps.adoptions.resolve({
+    principal,
+    tenant,
+    adoption: runtime.definition,
+  })
+  if ('failure' in adopted) return adopted
+  const standing = definitionLoopStanding(adopted.ok.definition)
+  const loop = input.loop ?? standing.default ?? OFFICIAL_LOOP.name
   const resolved = await resolveLoop(deps.loops.definitions, { principal, tenant, name: loop })
   if ('failure' in resolved) return resolved
+  const unfit = unfitOf(loop, resolved.ok.definition.graph, standing)
+  if (unfit !== null) return fail(unfit)
   const originals = await originalsOf(deps, input, runtime)
   if ('failure' in originals) return originals
   const adoption = {
