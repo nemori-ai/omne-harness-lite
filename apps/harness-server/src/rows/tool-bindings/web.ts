@@ -1,35 +1,25 @@
+import type { Context } from '@deepseek-ai/cordis'
 import { tenantEquals } from '@omne-harness/legal-identity'
-import { fail, succeed } from '@omne-harness/operation-result'
-import type {
-  SecretCustodyManagement,
-  SecretCustodyUse,
-  SecretScope,
-  SettingsHolding,
-} from '@omne-harness/settings'
-import { SETTING_SECRET_PURPOSE, secretItemTarget } from '@omne-harness/settings'
+import { fail } from '@omne-harness/operation-result'
 import type { FixedToolRequest } from '@omne-harness/tool-contract'
 import type { CallAccess, ToolExecutionScope } from '@omne-harness/tool-contract/provider'
-import { attachWebAccess } from '@omne-harness/tool-definitions'
-import {
-  createLocalToolCredentials,
-  type ToolCredentialAccess,
-  type ToolCredentialReferences,
-  type ToolCredentialSecrets,
-} from '@omne-harness/tool-host-local'
-import { createWebAccess, type ExaKeySource } from '@omne-harness/tool-host-local/web'
+import { attachWebAccess, type WebAccess } from '@omne-harness/tool-definitions'
+import { createWebAccess, executeBoundWebSearch } from '@omne-harness/tool-host-local/web'
 import { z } from 'zod'
+import { mayLeave, outboundGateOf, scopeOfTenant } from '../../outbound-gate.ts'
 import { classify } from '../authorization/principals.ts'
-import { holdingKey, officialHolding, toolAsset } from '../../assets/official-holdings.ts'
+import { settingsSecretCustodyKey } from '../secret-custody/index.ts'
+import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
+import { webSearchConfigurationsKey, webSearchEnginesKey } from '../web-search/index.ts'
+import { destinationOf, requestedSearch } from '../web-search/target.ts'
 
 type Parent = CallAccess<unknown> & Readonly<{ request: FixedToolRequest }>
 const positive = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER)
-
 export const webBindingConfig = z.strictObject({
   search: z.strictObject({
-    endpoint: z.url(),
-    type: z.enum(['lite', 'auto']),
-    highlightChars: positive,
     timeoutMs: positive,
+    allowInsecureHttp: z.boolean().optional(),
+    certificateAuthority: z.string().min(1).optional(),
   }),
   fetch: z.strictObject({
     maxRedirects: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
@@ -39,118 +29,104 @@ export const webBindingConfig = z.strictObject({
 })
 export type WebBindingConfig = z.output<typeof webBindingConfig>
 
-export const EXA_KEY_ITEM = 'exa.apiKey'
-
-export type SecretCustodyReader = () => (SecretCustodyManagement & SecretCustodyUse) | undefined
-
-const CUSTODY_DEPENDENCY = 'settingsSecretCustody'
-
-const unavailable = (dependency: string, diagnostic: string) =>
-  fail({ kind: 'unavailable' as const, dependency, diagnostic })
-
-type Reference = 'tenant' | 'official'
-
-function scopeOf(reference: Reference, tenant: Parent['tenant']): SecretScope {
-  return reference === 'official' ? { layer: 'official' } : { layer: 'tenant', tenant }
-}
-
-function custodyPorts(
-  holding: SettingsHolding,
-  custody: SecretCustodyReader,
-): Readonly<{
-  access: ToolCredentialAccess<unknown>
-  references: ToolCredentialReferences<unknown>
-  secrets: ToolCredentialSecrets<unknown, string>
-}> {
-  const keyOf = (scope: SecretScope) => holdingKey(scope, holding, EXA_KEY_ITEM)
-  const access: ToolCredentialAccess<unknown> = {
-    async qualify(input) {
-      const who = classify(input.principal)
-      if (
-        who === null ||
-        who.column === 'system' ||
-        !tenantEquals(who.principal.tenant, input.tenant)
-      )
-        return fail({ kind: 'denied', action: 'credentials' })
-      return succeed(undefined)
-    },
-  }
-  const references: ToolCredentialReferences<unknown> = {
-    async read(input) {
-      if (input.source.kind === 'organization' || input.source.kind === 'workspace')
-        return succeed({ kind: 'unconfigured' })
-      const reference: Reference = input.source.kind
-      const key = keyOf(scopeOf(reference, input.tenant))
-      const faces = custody()
-      if (faces === undefined)
-        return unavailable(CUSTODY_DEPENDENCY, 'the secret custody is not provided by the tree')
-      const presence = faces.describe(key)
-      if (presence === 'denied') return fail({ kind: 'denied', action: 'credentials' })
-      if (presence === 'unavailable')
-        return unavailable(CUSTODY_DEPENDENCY, 'the secret custody cannot be read')
-      return presence.kind === 'bound'
-        ? succeed({ kind: 'configured', reference })
-        : succeed({ kind: 'unconfigured' })
-    },
-  }
-  const secrets: ToolCredentialSecrets<unknown, string> = {
-    async resolve(input) {
-      if (input.reference !== 'tenant' && input.reference !== 'official')
-        return fail({ kind: 'invalid', field: 'reference', reason: 'unknown credential layer' })
-      const key = keyOf(scopeOf(input.reference, input.tenant))
-      const faces = custody()
-      if (faces === undefined)
-        return unavailable(CUSTODY_DEPENDENCY, 'the secret custody is not provided by the tree')
-      const used = faces.use(key)
-      if (used === 'missing') return fail({ kind: 'missing' })
-      if (used === 'denied') return fail({ kind: 'denied', action: 'credentials' })
-      if (used === 'unavailable')
-        return unavailable(CUSTODY_DEPENDENCY, 'the secret custody cannot be read')
-      return succeed({
-        binding: { ...input.usage, tenant: input.tenant },
-        capability: used.value,
-        revoke: () => undefined,
+function searchFor(
+  ctx: Context,
+  parent: Parent,
+  config: WebBindingConfig['search'],
+): WebAccess['search'] {
+  return async (query, signal) => {
+    const { tenant, request } = parent
+    const who = classify(parent.principal)
+    if (!who || who.column === 'system' || !tenantEquals(who.principal.tenant, tenant))
+      return fail({ kind: 'denied' })
+    const configurations = ctx.get(webSearchConfigurationsKey, false)
+    const resolved = await configurations?.resolve({ tenant })
+    if (!resolved || resolved.kind === 'unavailable')
+      return fail({
+        kind: 'unavailable',
+        diagnostic: resolved?.reason ?? 'search configuration provider unavailable',
       })
-    },
+    const binding = resolved.binding
+    const requested = requestedSearch(request.arguments.effective)
+    if (!requested)
+      return fail({ kind: 'unavailable', diagnostic: 'No valid search arguments were released.' })
+    const { fingerprint, basis } = destinationOf(binding, requested)
+    if (request.releaseTarget !== fingerprint)
+      return fail({
+        kind: 'unavailable',
+        diagnostic: 'The released search destination has changed or is missing.',
+      })
+    const lease = ctx
+      .get(webSearchEnginesKey, false)
+      ?.borrow(binding.engine.key, tenant, binding.engine.generation)
+    if (!lease)
+      return fail({
+        kind: 'unavailable',
+        diagnostic: 'The released search engine generation is unavailable.',
+      })
+    try {
+      let credential: { header: string; value: string } | undefined
+      if (binding.credential) {
+        const used = ctx.get(settingsSecretCustodyKey, false)?.use(binding.credential.key)
+        if (used === 'missing')
+          return fail({
+            kind: 'unconfigured',
+            asset: binding.holding.asset.name,
+            item: binding.configuration.credentials[0]?.item ?? 'apiKey',
+          })
+        if (used === 'denied') return fail({ kind: 'denied' })
+        if (!used || used === 'unavailable')
+          return fail({ kind: 'unavailable', diagnostic: 'search credential custody unavailable' })
+        credential = { header: binding.credential.header, value: used.value }
+      }
+      const store = toolRuntimeHolder(ctx).sql?.store
+      if (!store)
+        return fail({ kind: 'unavailable', diagnostic: 'search position ledger unavailable' })
+      return await executeBoundWebSearch(
+        {
+          store,
+          call: parent,
+          released: request.releaseTarget,
+          basis,
+          requested,
+          synchronize: () => mayLeave(outboundGateOf(ctx), scopeOfTenant(tenant)),
+          currentTarget: async () => {
+            const current = await configurations?.resolve({ tenant })
+            return current?.kind === 'resolved'
+              ? destinationOf(current.binding, requested).fingerprint
+              : undefined
+          },
+        },
+        {
+          codec: lease.binding.codec,
+          configuration: binding.configuration.options,
+          destination: new URL(binding.configuration.target),
+          timeoutMs: config.timeoutMs,
+          ...(config.allowInsecureHttp === undefined
+            ? {}
+            : { allowInsecureHttp: config.allowInsecureHttp }),
+          ...(config.certificateAuthority === undefined
+            ? {}
+            : { certificateAuthority: config.certificateAuthority }),
+          ...(credential === undefined ? {} : { credential }),
+        },
+        query,
+        signal,
+      )
+    } finally {
+      lease.release()
+    }
   }
-  return { access, references, secrets }
-}
-
-export function releaseExaKey(parent: Parent, custody: SecretCustodyReader): ExaKeySource {
-  const availability = parent.request.availability
-  if (availability.kind !== 'available')
-    return async () => unavailable('tool-bindings', 'the Web definition is not available')
-  const definition = availability.definition
-  const held = officialHolding(toolAsset(definition))
-  if (held.kind !== 'declared')
-    return async () => unavailable('tool-bindings', 'the Web definition declares no settings')
-  const holding = held.ref.holding
-  const credentials = createLocalToolCredentials<unknown, string>(custodyPorts(holding, custody))
-  const usage = {
-    adoption: definition.adoption,
-    purpose: SETTING_SECRET_PURPOSE,
-    target: secretItemTarget(holding, EXA_KEY_ITEM).key,
-  }
-  return () =>
-    credentials.resolve({
-      principal: parent.principal,
-      tenant: parent.tenant,
-      call: parent.call,
-      request: parent.request,
-      usage,
-    })
 }
 
 export function bindReleaseWeb(
+  ctx: Context,
   parent: Parent,
   scope: ToolExecutionScope,
   config: WebBindingConfig,
-  custody: SecretCustodyReader,
 ): ToolExecutionScope {
-  const access = createWebAccess({
-    search: { ...config.search, endpoint: new URL(config.search.endpoint) },
-    fetch: config.fetch,
-    exaKey: releaseExaKey(parent, custody),
-  })
-  return attachWebAccess(scope, access)
+  return attachWebAccess(
+    scope,
+    createWebAccess({ search: searchFor(ctx, parent, config.search), fetch: config.fetch }),
+  )
 }

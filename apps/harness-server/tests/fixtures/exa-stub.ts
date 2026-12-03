@@ -1,12 +1,26 @@
-import { createServer, type IncomingMessage } from 'node:http'
+import { randomUUID } from 'node:crypto'
+import type { IncomingMessage } from 'node:http'
+import { createServer } from 'node:https'
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, realpathSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { getCACertificates, setDefaultCACertificates } from 'node:tls'
 import type { AddressInfo } from 'node:net'
 
 export type ExaRequest = Readonly<{
   apiKey: string | undefined
   body: unknown
+  method: string
+  path: string
 }>
 
-export type ExaAnswer = Readonly<{ status: number; body: unknown }>
+export type ExaAnswer = Readonly<{
+  status: number
+  body: unknown
+  contentType?: string
+  location?: string
+}>
 
 export type ExaScript = (request: ExaRequest & { index: number }) => ExaAnswer | Promise<ExaAnswer>
 
@@ -21,6 +35,8 @@ export const exaResults = (results: readonly unknown[]): ExaAnswer => ({
 
 export type ExaStub = Readonly<{
   url: string
+  certificateAuthority: string
+  trustInProcess(): void
   requests(): readonly ExaRequest[]
   answer(script: ExaScript): void
   close(): Promise<void>
@@ -36,19 +52,55 @@ function readBody(request: IncomingMessage): Promise<string> {
 }
 
 export async function startExaStub(initial: ExaScript = () => exaResults([])): Promise<ExaStub> {
+  const directory = realpathSync(mkdtempSync(join(tmpdir(), 'omne-search-tls-')))
+  const keyPath = join(directory, 'key.pem')
+  const certPath = join(directory, 'cert.pem')
+  execFileSync(
+    'openssl',
+    [
+      'req',
+      '-x509',
+      '-newkey',
+      'ec',
+      '-pkeyopt',
+      'ec_paramgen_curve:P-256',
+      '-nodes',
+      '-keyout',
+      keyPath,
+      '-out',
+      certPath,
+      '-days',
+      '1',
+      '-subj',
+      '/CN=search-test-' + randomUUID(),
+      '-addext',
+      'subjectAltName=IP:127.0.0.1',
+    ],
+    { stdio: 'ignore' },
+  )
+  const cert = readFileSync(certPath, 'utf8')
+  let trusted = false
   const requests: ExaRequest[] = []
   let script = initial
-  const server = createServer((request, response) => {
+  const server = createServer({ key: readFileSync(keyPath), cert }, (request, response) => {
     void (async () => {
       const text = await readBody(request)
       let body: unknown
       try {
         body = JSON.parse(text)
       } catch {
-        body = text
+        body =
+          request.headers['content-type'] === 'application/x-www-form-urlencoded'
+            ? Object.fromEntries(new URLSearchParams(text))
+            : text
       }
       const header = request.headers['x-api-key']
-      const seen: ExaRequest = { apiKey: typeof header === 'string' ? header : undefined, body }
+      const seen: ExaRequest = {
+        method: request.method ?? '',
+        path: request.url ?? '',
+        apiKey: typeof header === 'string' ? header : undefined,
+        body,
+      }
       const index = requests.length
       requests.push(seen)
       let answer: ExaAnswer
@@ -57,8 +109,11 @@ export async function startExaStub(initial: ExaScript = () => exaResults([])): P
       } catch {
         answer = { status: 500, body: { error: 'stub script threw' } }
       }
-      response.writeHead(answer.status, { 'content-type': 'application/json' })
-      response.end(JSON.stringify(answer.body))
+      response.writeHead(answer.status, {
+        'content-type': answer.contentType ?? 'application/json',
+        ...(answer.location ? { location: answer.location } : {}),
+      })
+      response.end(typeof answer.body === 'string' ? answer.body : JSON.stringify(answer.body))
     })()
   })
   await new Promise<void>((resolve, reject) => {
@@ -67,7 +122,14 @@ export async function startExaStub(initial: ExaScript = () => exaResults([])): P
   })
   const { port } = server.address() as AddressInfo
   return {
-    url: `http://127.0.0.1:${String(port)}/search`,
+    url: `https://127.0.0.1:${String(port)}/search`,
+    certificateAuthority: cert,
+    trustInProcess: () => {
+      if (!trusted) {
+        trusted = true
+        setDefaultCACertificates([...getCACertificates('default'), cert])
+      }
+    },
     requests: () => requests,
     answer: next => {
       script = next
@@ -75,6 +137,9 @@ export async function startExaStub(initial: ExaScript = () => exaResults([])): P
     close: async () => {
       server.closeAllConnections()
       await new Promise<void>(resolve => server.close(() => resolve()))
+      if (trusted)
+        setDefaultCACertificates(getCACertificates('default').filter(each => each !== cert))
+      rmSync(directory, { recursive: true, force: true })
     },
   }
 }

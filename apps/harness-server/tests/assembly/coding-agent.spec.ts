@@ -161,7 +161,7 @@ describe('the coding entry of the release mapping', () => {
       expect(extending, named).not.toContain(named)
     expect(fullText).toContain('Do not poll: you are woken when a background call ends.')
     expect(fullText).toContain('## Web')
-    expect(fullText).toContain('exa.apiKey')
+    expect(fullText).toContain('selected search configuration')
     expect(fullText).toContain('external data')
     expect(fullText.match(/Guardrail:/gu)).toHaveLength(6)
     expect(fullText).not.toContain('{{')

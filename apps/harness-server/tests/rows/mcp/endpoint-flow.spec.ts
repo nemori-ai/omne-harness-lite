@@ -677,12 +677,12 @@ it(
         expect(bodies.filter(body => body.includes(CREDENTIAL))).toEqual([])
 
         at('a secret of the release is written where it was')
-        const web = { kind: 'asset', category: 'tool', name: 'Web' } as const
-        expect(await keyed(w, web, 'exa.apiKey', 'exa-journey-key')).toMatchObject({
+        const web = { kind: 'asset', category: 'web-search', name: 'Exa' } as const
+        expect(await keyed(w, web, 'apiKey', 'exa-journey-key')).toMatchObject({
           outcome: 'succeeded',
         })
         expect(
-          await w.assets['describe-setting']({ tenant: w.tenant, owner: web, item: 'exa.apiKey' }),
+          await w.assets['describe-setting']({ tenant: w.tenant, owner: web, item: 'apiKey' }),
         ).toMatchObject({ outcome: 'succeeded', body: { item: { own: 'available' } } })
       }),
     )

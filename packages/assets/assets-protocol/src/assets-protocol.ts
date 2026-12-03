@@ -100,6 +100,11 @@ const assetRow = object({
   enabled: { rule: boolean },
   holding: { rule: text },
   origin: { rule: literal('customized', 'official') },
+  settingsHolding: {
+    rule: object({ providerId: { rule: text }, definitionId: { rule: text } }),
+    optional: true,
+    since: 11,
+  },
   summary: { rule: nullable(assetSummary) },
   from: { rule: text, optional: true, since: 2 },
   publisher: { rule: publisher, optional: true, since: 5 },

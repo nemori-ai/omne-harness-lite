@@ -78,7 +78,10 @@ function programData<B extends ContentBlock>(
     encoded => (encoded === null ? succeed(null) : jsonValue(encoded, 'data.value')),
   )
   if ('failure' in tree) return tree
-  if (tree.ok === null) return succeed({ kind: 'none' })
+  if (tree.ok === null) {
+    const failure = program.failure?.(value)
+    return succeed(failure === undefined ? { kind: 'none' } : { kind: 'none', failure })
+  }
   if (jsonTextBytes(tree.ok) > program.schema.maxBytes) return failed('program', 'too-large')
   return succeed(
     Object.freeze({

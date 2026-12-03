@@ -9,11 +9,12 @@
     "7": "sha256:63c71114b5ea5f425fdd319a2206fc9f23175738fcda5cb7be9b28cd8864c505",
     "8": "sha256:d30a2a0095699fff0436985464e2986c6a91b82178a01f79ffcbfe9badcd640e",
     "9": "sha256:114b6d63354b2d07630f86489d15a7b0f4e1a4ceb778e5aa71f0794a43303244",
-    "10": "sha256:8d32a439ebef10e2da82ad57b94fcbb0bcc37008a4522e238bbdc2ebc6960ab8"
+    "10": "sha256:8d32a439ebef10e2da82ad57b94fcbb0bcc37008a4522e238bbdc2ebc6960ab8",
+    "11": "sha256:b43d8af0e77a9dbe4db11f4d296ad20c3597931b6a5279eceb653c761e780460"
   },
   "major": 1,
   "name": "assets",
-  "revision": 10,
+  "revision": 11,
   "rules": {
     "observations": {
       "observe-assets": {
@@ -1056,6 +1057,25 @@
                           "pinned"
                         ]
                       }
+                    },
+                    "settingsHolding": {
+                      "optional": true,
+                      "rule": {
+                        "fields": {
+                          "definitionId": {
+                            "rule": {
+                              "kind": "text"
+                            }
+                          },
+                          "providerId": {
+                            "rule": {
+                              "kind": "text"
+                            }
+                          }
+                        },
+                        "kind": "object"
+                      },
+                      "since": 11
                     },
                     "summary": {
                       "rule": {
@@ -4513,6 +4533,25 @@
                             "pinned"
                           ]
                         }
+                      },
+                      "settingsHolding": {
+                        "optional": true,
+                        "rule": {
+                          "fields": {
+                            "definitionId": {
+                              "rule": {
+                                "kind": "text"
+                              }
+                            },
+                            "providerId": {
+                              "rule": {
+                                "kind": "text"
+                              }
+                            }
+                          },
+                          "kind": "object"
+                        },
+                        "since": 11
                       },
                       "summary": {
                         "rule": {

@@ -11,9 +11,9 @@ import { createSecretSettings } from '../../../src/rows/settings/secret-settings
 import { fixtureTenant } from '../../entry/support.ts'
 
 const A = fixtureTenant('a')
-const WEB = { category: 'tool', name: 'Web' }
+const WEB = { category: 'web-search', name: 'Exa' }
 const WEB_OWNER = { kind: 'asset', ...WEB }
-const ITEM = 'exa.apiKey'
+const ITEM = 'apiKey'
 const SENTINEL = 'exa-sentinel-face-41c7d9'
 const principal = {} as never
 const at = { principal, tenant: A, asset: WEB, item: ITEM }
@@ -223,7 +223,7 @@ describe('the secret face: the view', () => {
         secretView(second, { kind: 'bound', life: 'unreadable', configuredAt: null }),
       ],
     })
-    const listed = await w.face.list({ principal, tenant: A, asset: { name: 'Web' } })
+    const listed = await w.face.list({ principal, tenant: A, asset: { name: 'Exa' } })
     const declaration = TEXT
     expect(listed).toEqual({
       kind: 'listed',

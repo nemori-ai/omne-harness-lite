@@ -947,6 +947,7 @@ export type ToolProgramOutput<R> = Readonly<{
     kind: 'json';
     adoption: Adoption;
     schema: ToolValueSchema<unknown>;
+    failure?(value: R): import('./program.ts').ProgramCallFailure | undefined;
     encode(value: R): Outcome<JsonValue | null, Readonly<{
         reason: string;
     }>>;
@@ -2086,6 +2087,7 @@ export type ToolCallFields = Readonly<{
     resources: readonly Adoption[];
     scope: ResourceScope;
     consumer: ConsumerRef;
+    releaseTarget?: string;
     batchDecision: DurableEvidence | null;
     mode: 'foreground' | 'background';
     limits: Readonly<{
@@ -3513,6 +3515,7 @@ export type NestedAdmissionInput<P> = ProgramParent<P> & At & Readonly<{
 }>;
 export type NestedAdmission = Readonly<{
     kind: 'allowed';
+    releaseTarget?: string;
 }> | Readonly<{
     kind: 'denied';
     reason: string;
@@ -4560,6 +4563,7 @@ export type ToolResult<B extends ContentBlock> = Omit<ToolRenderedResult<B>, 'or
 }>;
 export type ToolResultData = Readonly<{
     kind: 'none';
+    failure?: import('./program.ts').ProgramCallFailure;
 }> | Readonly<{
     kind: 'json';
     contract: Adoption;

@@ -22,9 +22,10 @@ import {
   SelectValue,
   StateWord,
   Switch,
+  Textarea,
   NoticeLine,
 } from '@omne-harness/ui-kit'
-import type { JsonValue } from '@omne-harness/json-text'
+import { writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import type { RenderDrawer } from '@omne-harness/shell-contract'
 import {
   createContext,
@@ -40,7 +41,7 @@ import {
 import type { CategoryGovernance } from '../model/governance.ts'
 import type { SettingsDriver } from '../model/settings-driver.ts'
 import type { Row, Sent } from '../model/settings-machine.ts'
-import { NUMBER } from '../model/create-body.ts'
+import { bodyOfText, NUMBER } from '../model/create-body.ts'
 import { assetsControl } from '../model/points.ts'
 import {
   effectiveText,
@@ -504,7 +505,8 @@ function Controls({ row, driver }: Props): ReactNode {
   const drawer = useContext(ControlDrawContext)
   const view = row.view
   const [changed, change] = useDraft<JsonValue>(view.revision)
-  const own = (): ReactNode => <OwnControls row={row} driver={driver} />
+  const ownNode = <OwnControls row={row} driver={driver} />
+  const own = (): ReactNode => ownNode
   if (drawer === null || view.kind !== 'ordinary' || view.editable.kind !== 'yes') return own()
   const kind = valueKindOf(view.valueSchema)
   if (kind === null) return own()
@@ -522,7 +524,7 @@ function Controls({ row, driver }: Props): ReactNode {
       : change,
   }
   return assetsControl.draw(drawer, kind, subject, own, drawn =>
-    flips ? (
+    drawn === ownNode || flips ? (
       drawn
     ) : (
       <>
@@ -561,7 +563,62 @@ function OwnControls({ row, driver }: Props): ReactNode {
   if (control.kind === 'text') return <TextValue row={row} driver={driver} />
   if (control.kind === 'switch') return <SwitchPick row={row} driver={driver} />
   if (control.kind === 'number') return <NumberValue row={row} driver={driver} />
+  const type =
+    view.kind === 'ordinary' && view.valueSchema.kind === 'object'
+      ? view.valueSchema.entries.find(entry => entry.key === 'type')?.value
+      : undefined
+  const kind = type?.kind === 'string' ? type.value : null
+  if (kind === 'object' || kind === 'array')
+    return <JsonValueInput row={row} driver={driver} kind={kind} />
   return <p className="assets-setting-locked-value">{shownValue(view)}</p>
+}
+
+function JsonValueInput({
+  row,
+  driver,
+  kind,
+}: Props & Readonly<{ kind: 'object' | 'array' }>): JSX.Element {
+  const view = row.view
+  const [typed, type] = useDraft<string>(view.revision)
+  const value =
+    view.kind === 'ordinary' && view.effective.value.kind === 'set'
+      ? view.effective.value.value
+      : undefined
+  const shown = value === undefined ? '' : writeJsonText(value)
+  const text = typed ?? shown
+  const read = bodyOfText(text)
+  const valid = read.kind === 'body' && read.body.kind === kind
+  const changed = text !== shown
+  return (
+    <>
+      <form
+        className="assets-setting-value"
+        onSubmit={event => {
+          event.preventDefault()
+          if (!busyOf(row) && changed && valid && read.kind === 'body')
+            driver.setValue(row.key, read.body)
+        }}
+      >
+        <Textarea
+          aria-label={`${view.declaration.title}：JSON`}
+          value={text}
+          readOnly={busyOf(row)}
+          aria-invalid={typed !== undefined && !valid}
+          onChange={event => type(event.target.value)}
+        />
+        <SetButton row={row} disabled={!changed || !valid} />
+      </form>
+      {typed !== undefined && !valid && (
+        <p className="assets-setting-purpose" role="status">
+          {read.kind === 'invalid'
+            ? read.reason
+            : kind === 'object'
+              ? '需要一个 JSON 对象。'
+              : '需要一个 JSON 数组。'}
+        </p>
+      )}
+    </>
+  )
 }
 
 function WriteLine({ row, driver }: Props): JSX.Element | null {

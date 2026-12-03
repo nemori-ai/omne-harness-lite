@@ -40,7 +40,7 @@ it('publishes complete permission and Settings declarations from the actual veri
       const projected = projectPermissionSettings(permission)
       expect(projected.kind).toBe('projected')
       if (projected.kind !== 'projected') throw new Error('release did not project Settings')
-      expect(settings!.groups).toEqual(projected.definition.groups)
+      expect(settings!.groups).toEqual(expect.arrayContaining(projected.definition.groups))
       expect(settings!.items[index]).toEqual(projected.definition.items[0])
       // A gate under a ceiling has only the values no wider than it, and its default no second bound.
       const under = { ask: ['deny', 'ask'], deny: ['deny'] } as const
@@ -128,6 +128,19 @@ it('gives every tool, gated or not, another version when its asset body changes'
       module: entry.module,
       definition: entry.definition,
       gates: entry.gates,
+      ...(entry.asset.name === 'Web' && entry.governance.declaration.settings[0] !== undefined
+        ? {
+            ordinarySettings: {
+              ...entry.governance.declaration.settings[0],
+              groups: entry.governance.declaration.settings[0].groups.filter(
+                group => group.id === 'tool',
+              ),
+              items: entry.governance.declaration.settings[0].items.filter(
+                item => item.id === 'searchConfiguration',
+              ),
+            },
+          }
+        : {}),
     }
     const rebuilt = toolPermissionRelease({
       ...input,

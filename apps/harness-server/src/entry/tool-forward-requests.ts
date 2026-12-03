@@ -313,6 +313,9 @@ export function createForwardTargetRequests(ports: ForwardRequestPorts) {
       arguments: { original: effective, effective, complete: true },
       label,
       settings,
+      ...(parent.request.releaseTarget === undefined
+        ? {}
+        : { releaseTarget: parent.request.releaseTarget }),
       batchDecision: null,
       context,
       workspace,

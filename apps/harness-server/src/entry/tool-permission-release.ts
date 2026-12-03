@@ -1,3 +1,4 @@
+import type { SettingDefinitions } from '@omne-harness/settings'
 import { GovernanceDefinitionBundleSchema } from '@omne-harness/governance-contract'
 import { projectPermissionSettings, type PermissionDefinition } from '@omne-harness/permissions'
 import { canonicalDigest } from '@omne-harness/tool'
@@ -191,6 +192,7 @@ type ControlledTool = {
   module: { package: string; export: string; executor: Adoption; artifacts: string }
   definition: string
   gates: readonly ReleasedGate[]
+  ordinarySettings?: Pick<SettingDefinitions, 'groups' | 'items'>
 }
 
 export function toolPermissionRelease(input: ControlledTool): ToolPermissionRelease {
@@ -239,10 +241,30 @@ function releaseAtVersion(
     return { permission, settings: projection.definition, binding, effects }
   })
   const [first] = gates
+  const base =
+    first?.settings ??
+    (input.ordinarySettings === undefined
+      ? undefined
+      : {
+          ...toolSettingsDefinitionOf(input.name),
+          version: settingsVersion,
+          groups: [],
+          items: [],
+        })
   const settings =
-    first === undefined
+    base === undefined
       ? []
-      : [{ ...first.settings, items: gates.flatMap(gate => gate.settings.items) }]
+      : [
+          {
+            ...base,
+            version: settingsVersion,
+            groups: [...(first?.settings.groups ?? []), ...(input.ordinarySettings?.groups ?? [])],
+            items: [
+              ...gates.flatMap(gate => gate.settings.items),
+              ...(input.ordinarySettings?.items ?? []),
+            ],
+          },
+        ]
   const reference = { ownerId: TOOL_GOVERNANCE_OWNER, definitionId: `tool.${input.name}`, version }
   const body = {
     reference,

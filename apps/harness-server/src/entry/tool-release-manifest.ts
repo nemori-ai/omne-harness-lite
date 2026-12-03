@@ -4,6 +4,8 @@ import { dirname, join, relative, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { readJsonText, type JsonValue } from '@omne-harness/json-text'
 import { canonicalDigest } from '@omne-harness/tool'
+import type { SettingDefinitions } from '@omne-harness/settings'
+import { officialHolding, toolAsset } from '../assets/official-holdings.ts'
 import type { Adoption, DurableEvidence } from '@omne-harness/tool-contract'
 import {
   deriveDefinition,
@@ -509,7 +511,11 @@ export function governanceOf(
   }) satisfies ToolGovernance
 }
 
-export type ReleasedDefinition = Readonly<{ digest: string; gates: readonly ReleasedGate[] }>
+export type ReleasedDefinition = Readonly<{
+  digest: string
+  gates: readonly ReleasedGate[]
+  ordinarySettings?: Pick<SettingDefinitions, 'groups' | 'items'>
+}>
 
 export function releasedDefinition(
   module: ReleaseModule,
@@ -521,10 +527,22 @@ export function releasedDefinition(
     throw new Error(`tool-release: construction refused (${created.failure.field})`)
   const definition = judgeToolDefinition(deriveDefinition(governance, created.ok.facts))
   if ('failure' in definition)
-    throw new Error(`tool-release: definition refused (${definition.failure.field})`)
+    throw new Error(
+      `tool-release: ${governance.asset.name} definition refused (${definition.failure.field})`,
+    )
+  const projected =
+    governance.asset.name === 'Web' ? officialHolding(toolAsset(definition.ok)) : undefined
   return {
     digest: canonicalDigest(definition.ok),
     gates: releasedGatesOf(definition.ok, namedUngated(governance.asset.name)),
+    ...(projected?.kind === 'declared'
+      ? {
+          ordinarySettings: {
+            groups: projected.definition.groups,
+            items: projected.definition.items,
+          },
+        }
+      : {}),
   }
 }
 
@@ -584,7 +602,7 @@ export function composeManifest(input: {
     const released = definitions[tool.name]
     if (released === undefined)
       throw new Error(`tool-release: no definition digest for ${tool.name}`)
-    const { digest: definition, gates } = released
+    const { digest: definition, gates, ordinarySettings } = released
     const core = {
       asset: {
         name: tool.name,
@@ -616,6 +634,7 @@ export function composeManifest(input: {
         module,
         definition,
         gates,
+        ...(ordinarySettings === undefined ? {} : { ordinarySettings }),
       }),
     }
   })
@@ -689,7 +708,7 @@ export async function loadToolRelease(input: {
     const definitions = Object.fromEntries(
       manifest.entries.map(entry => [
         entry.asset.name,
-        { digest: entry.definition, gates: entry.gates },
+        { digest: entry.definition, gates: entry.gates, ...ordinarySettingsOf(entry) },
       ]),
     )
     const expected = composeManifest({
@@ -708,6 +727,24 @@ export async function loadToolRelease(input: {
     })
   } catch {
     return unavailable('release recomputation failed')
+  }
+}
+
+function ordinarySettingsOf(
+  entry: ToolReleaseEntry,
+): Readonly<{ ordinarySettings?: Pick<SettingDefinitions, 'groups' | 'items'> }> {
+  const definition = entry.governance.declaration.settings[0]
+  if (definition === undefined) return {}
+  const permissionItems = new Set(
+    entry.governance.declaration.permissions.flatMap(
+      permission => permission.settings?.itemId ?? [],
+    ),
+  )
+  const items = definition.items.filter(item => !permissionItems.has(item.id))
+  if (items.length === 0) return {}
+  const groups = new Set(items.map(item => item.groupId))
+  return {
+    ordinarySettings: { items, groups: definition.groups.filter(group => groups.has(group.id)) },
   }
 }
 

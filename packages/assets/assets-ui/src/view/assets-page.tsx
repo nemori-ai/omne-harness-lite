@@ -33,8 +33,9 @@ export type AssetsPageProps = Readonly<{
   pages?: (layout: AttachedLayout, asset?: string) => ReactNode
   /** Goes to one asset of a category, where it is changed: the plugin that brought another. */
   open?: (category: string, name: string) => void
-  /** The category the shell points at, with `:<name>` when it points at one of it: the category is chosen when it is there. */
+  /** A category or category:name; pointRequest identifies each explicit navigation, including the same target. */
   pointAt?: string
+  pointRequest?: object
 }>
 
 const nothing = (): null => null
@@ -143,6 +144,7 @@ export function AssetsPage(props: AssetsPageProps): JSX.Element {
         generic={generic}
         head={head}
         pointAt={props.pointAt}
+        pointRequest={props.pointRequest}
       />
     </PageColumn>
   )
@@ -161,16 +163,22 @@ type OverviewProps = Readonly<{
   generic: (category: string, nav: CategoryNav) => ReactNode
   head: (category: string, label: string) => ReactNode
   pointAt: string | undefined
+  pointRequest: object | undefined
 }>
 
-function useTrail(tenant: string, pointed: string | undefined, asset: string | undefined) {
+function useTrail(
+  tenant: string,
+  pointed: string | undefined,
+  asset: string | undefined,
+  pointRequest: object | undefined,
+) {
   const [trail, setTrail] = useState<Trail>(NO_TRAIL)
   const step = useCallback((event: TrailEvent) => setTrail(now => stepTrail(now, event)), [])
   useEffect(() => {
     const to =
       pointed === undefined || asset === undefined ? null : { category: pointed, name: asset }
     step({ kind: 'point', to })
-  }, [pointed, asset, step])
+  }, [pointed, asset, pointRequest, step])
   const lastTenant = useRef(tenant)
   useEffect(() => {
     if (lastTenant.current === tenant) return
@@ -194,15 +202,24 @@ function useTrail(tenant: string, pointed: string | undefined, asset: string | u
   return { trail, step, navOf }
 }
 
-function Overview({ tenant, categories, extras, pages, generic, head, pointAt }: OverviewProps) {
+function Overview({
+  tenant,
+  categories,
+  extras,
+  pages,
+  generic,
+  head,
+  pointAt,
+  pointRequest,
+}: OverviewProps) {
   const colon = pointAt?.indexOf(':') ?? -1
   const pointed = colon < 0 ? pointAt : pointAt?.slice(0, colon)
   const asset = colon < 0 ? undefined : pointAt?.slice(colon + 1)
   const [chosen, setChosen] = useState<string | null>(pointed ?? null)
-  const { trail, step, navOf } = useTrail(tenant, pointed, asset)
+  const { trail, step, navOf } = useTrail(tenant, pointed, asset, pointRequest)
   useEffect(() => {
     if (pointed !== undefined) setChosen(pointed)
-  }, [pointed])
+  }, [pointed, pointRequest])
   const goal = trail.point?.category
   useEffect(() => {
     if (goal !== undefined) setChosen(goal)

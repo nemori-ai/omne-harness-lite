@@ -140,7 +140,10 @@ const author: Check<unknown> = variant('kind', {
     renderer: capability('render'),
     program: variant('kind', {
       none: record({ kind: literal('none') }),
-      json: record({ kind: literal('json'), adoption, schema: valueSchema, encode: fn }),
+      json: record(
+        { kind: literal('json'), adoption, schema: valueSchema, encode: fn },
+        { failure: fn },
+      ),
     }),
   }),
   structured: record({
