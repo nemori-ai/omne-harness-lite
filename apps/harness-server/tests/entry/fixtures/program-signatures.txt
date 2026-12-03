@@ -71,9 +71,9 @@ declare const Agents: {
 
 declare const Models: {
   /** The models of a kind you can use now, what each takes and gives, and why one cannot be used. */
-  search(params: { kind?: "llm" | "decisions" | "live"; input?: ("text" | "image" | "voice" | "video")[]; output?: ("text" | "image" | "voice" | "video")[] }): Promise<Record<string, unknown>>
+  search(params: { kind?: "llm" | "decisions" | "live" | "generation"; input?: ("text" | "image" | "voice" | "video")[]; output?: ("text" | "image" | "voice" | "video")[] }): Promise<Record<string, unknown>>
   /** The facts of one model: what it takes and gives, its limits and parameters, its usage unit. */
-  inspect(params: { model: string; kind?: "llm" | "decisions" | "live" }): Promise<Record<string, unknown>>
+  inspect(params: { model: string; kind?: "llm" | "decisions" | "live" | "generation" }): Promise<Record<string, unknown>>
   /** Ask another model one question, without tools; it sees the media you name. */
   chat(params: { model: string; prompt: string; system?: string; media?: { storage: string; key: string; mediaType: string; bytes: string; digest: string }[]; maxOutputTokens?: number }): Promise<Record<string, unknown>>
   /** Put typed questions about one material to a decision model and take its answers. */

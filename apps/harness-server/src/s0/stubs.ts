@@ -543,7 +543,12 @@ const TABLE: Readonly<Record<string, Entry>> = {
   'model-profiles': { provides: ['modelProfiles'], injects: ['modelPreferences'] },
   'model-tokenizers': { provides: ['modelTokenizers'], phase: 'composition' },
   'model-request-preparation': {
-    provides: ['modelRequestPreparation', 'modelDecisionPreparation', 'modelLivePreparation'],
+    provides: [
+      'modelRequestPreparation',
+      'modelDecisionPreparation',
+      'modelLivePreparation',
+      'modelGenerationPreparation',
+    ],
     injects: ['modelCommands', 'modelTokenizers'],
   },
   'model-credential': {

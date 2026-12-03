@@ -19,6 +19,7 @@ import type {
   ModelClock,
   ModelCommands,
   ModelDecisionPreparation,
+  ModelGenerationPreparation,
   ModelHostAuthority,
   ModelLivePreparation,
   ModelInstanceHost,
@@ -344,6 +345,21 @@ export abstract class ModelLivePreparationService<P>
 }
 export const modelLivePreparationKey = ModelLivePreparationService.provide
 
+/** @owner packages/model/model-cordis-contract */
+export abstract class ModelGenerationPreparationService<P>
+  extends Service
+  implements ModelGenerationPreparation<P>
+{
+  static readonly provide = 'modelGenerationPreparation'
+
+  constructor(ctx: CordisContext) {
+    super(ctx, ModelGenerationPreparationService.provide)
+  }
+
+  abstract readonly prepare: ModelGenerationPreparation<P>['prepare']
+}
+export const modelGenerationPreparationKey = ModelGenerationPreparationService.provide
+
 /**
  * The three entries of a running live call: a command, the planned end, and its media. They reach
  * the body of the call only in the process that holds it.
@@ -444,6 +460,7 @@ declare module '@deepseek-ai/cordis' {
     modelRequestPreparation: ModelRequestPreparationService<unknown>
     modelDecisionPreparation?: ModelDecisionPreparationService<unknown>
     modelLivePreparation?: ModelLivePreparationService<unknown>
+    modelGenerationPreparation?: ModelGenerationPreparationService<unknown>
     modelLiveCalls?: ModelLiveCallsService<unknown>
     modelPreparationResources: ModelPreparationResourcesService<unknown>
     modelHostAuthority: ModelHostAuthorityService<unknown>

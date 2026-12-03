@@ -52,7 +52,7 @@ export const CALL_COMMANDS = ['chat', 'decide'] as const
 export type CallCommand = (typeof CALL_COMMANDS)[number]
 export type ModelsCommandName = (typeof modelsCommandNames)[number]
 
-export const SEARCHABLE_KINDS = ['llm', 'decisions', 'live'] as const
+export const SEARCHABLE_KINDS = ['llm', 'decisions', 'live', 'generation'] as const
 export const MODALITY_NAMES = ['text', 'image', 'voice', 'video'] as const
 
 const modalities = z.array(z.enum(MODALITY_NAMES)).min(1).max(4)

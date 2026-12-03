@@ -24,6 +24,7 @@ it('the cordis entry exports the service definitions with their keys, and no oth
     ModelRequestPreparationService: 'modelRequestPreparation',
     ModelDecisionPreparationService: 'modelDecisionPreparation',
     ModelLivePreparationService: 'modelLivePreparation',
+    ModelGenerationPreparationService: 'modelGenerationPreparation',
     ModelLiveCallsService: 'modelLiveCalls',
     ModelRetryPolicyService: 'modelRetryPolicy',
     ModelRuntimeService: 'modelRuntime',

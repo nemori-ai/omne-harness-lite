@@ -169,6 +169,16 @@ function factsOf(definition: ModelProfileDefinition) {
         maxSessionSeconds: definition.maxSessionSeconds,
         note: NOT_STARTED,
       }
+    case 'generation':
+      return {
+        products: definition.output[0],
+        maxProducts: definition.maxProducts,
+        parameters: definition.parameters.map(({ name, required, value }) => ({
+          name,
+          required,
+          ...value,
+        })),
+      }
     default:
       return {}
   }

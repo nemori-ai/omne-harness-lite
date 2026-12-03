@@ -44,6 +44,7 @@ const KIND_TITLES: Readonly<Record<CatalogKind, string>> = {
   llm: '聊天',
   decisions: '判定',
   live: '实时',
+  generation: '生成',
 }
 const LOCKED: Readonly<Record<string, string>> = {
   locked: '这两项被上层锁定，这里不能改。',
@@ -90,7 +91,7 @@ function ModelLine({
           {row.title !== row.model && <div className="omne-model-row-fact">{row.model}</div>}
         </TableCell>
         <TableCell>
-          <div className="omne-model-row-fact">{`收：${modalities(row.input)} · 发：${modalities(row.output)}`}</div>
+          <div className="omne-model-row-fact">{`收：${modalities(row.input)} · ${row.kind === 'generation' ? '产出' : '发'}：${modalities(row.output)}`}</div>
           <Limit row={row} />
         </TableCell>
         <TableCell>
@@ -154,6 +155,8 @@ function limitOf(row: ModelRow): string | undefined {
       return row.maxSessionSeconds === undefined
         ? undefined
         : `单次至多 ${row.maxSessionSeconds} 秒`
+    case 'generation':
+      return row.maxProducts === undefined ? undefined : `一次至多 ${row.maxProducts} 份`
   }
 }
 

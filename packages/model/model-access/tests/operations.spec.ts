@@ -1,3 +1,4 @@
+import type { ProfileResolution } from '@omne-harness/model-contract'
 import { describe, expect, it } from 'vitest'
 import { createModelAccessContribution, type SessionRequirement } from '@omne-harness/model-access'
 import { chatNeedOf, type ModalityRequirement } from '@omne-harness/model-contract'
@@ -212,6 +213,25 @@ describe('what Model answers becomes an outcome of the protocol', () => {
   it('leaves out a name that resolves to no profile', async () => {
     const { world, list } = assembled()
     world.state.listing = [{ kind: 'absent', reason: 'withdrawn' }, resolved('kept')]
+    const answer = await list()
+    expect(answer.outcome === 'succeeded' && answer.body.models.map(model => model.route)).toEqual([
+      'kept',
+    ])
+  })
+
+  it('leaves out a generation profile: model/v1 names three kinds, and its value sets are closed', async () => {
+    const { world, list } = assembled()
+    const drawing = resolved('lab/draw')
+    if (drawing.kind !== 'resolved') throw new Error('not resolved')
+    const generation = {
+      ...drawing,
+      profile: {
+        ...drawing.profile,
+        identity: { ...drawing.profile.identity, kind: 'generation' },
+        definition: { ...drawing.profile.definition, kind: 'generation', output: ['image'] },
+      },
+    } as unknown as ProfileResolution
+    world.state.listing = [generation, resolved('kept')]
     const answer = await list()
     expect(answer.outcome === 'succeeded' && answer.body.models.map(model => model.route)).toEqual([
       'kept',

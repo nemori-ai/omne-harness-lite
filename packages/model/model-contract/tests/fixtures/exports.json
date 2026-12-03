@@ -300,6 +300,31 @@
               "name": "ModelKind",
               "kind": "type",
               "pending": false
+            },
+            {
+              "name": "GenerationRequest",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "GenerationModelRequest",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "GenerationRequestHead",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "GenerationParameter",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "GENERATION_REPRESENTATION",
+              "kind": "value",
+              "pending": false
             }
           ]
         },
@@ -1009,6 +1034,41 @@
             },
             {
               "name": "ProfileCommon",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "GENERATION_PARAMETERS",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "GENERATION_OUTPUTS",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "GenerationParameterName",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "GenerationValueRule",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "GenerationParameterDeclaration",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "GenerationOutput",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "GenerationProfile",
               "kind": "type",
               "pending": false
             }
@@ -1810,6 +1870,11 @@
               "name": "ModelLivePreparation",
               "kind": "type",
               "pending": false
+            },
+            {
+              "name": "ModelGenerationPreparation",
+              "kind": "type",
+              "pending": false
             }
           ]
         }
@@ -2316,6 +2381,11 @@
             {
               "name": "preferencesOf",
               "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "GenerationCatalog",
+              "kind": "type",
               "pending": false
             }
           ]

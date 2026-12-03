@@ -51,6 +51,7 @@ const family = {
 }
 const config = {
   maxCitedCalls: 8,
+  generationDeadlineMs: 60_000,
   openai: family,
   anthropic: family,
   qwen: family,
@@ -175,7 +176,12 @@ describe('the model-request-preparation row', () => {
       implementation: 'real',
       swap: 'rerun',
       manifest: {
-        provides: ['modelRequestPreparation', 'modelDecisionPreparation', 'modelLivePreparation'],
+        provides: [
+          'modelRequestPreparation',
+          'modelDecisionPreparation',
+          'modelLivePreparation',
+          'modelGenerationPreparation',
+        ],
         injects: ['modelCommands', 'modelTokenizers'],
         phase: null,
         sameProviderGroup: null,

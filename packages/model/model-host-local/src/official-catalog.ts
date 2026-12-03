@@ -48,6 +48,8 @@ function catalogModel(definition: ModelProfileDefinition, enabled: boolean): Cat
           ? {}
           : { maxSessionSeconds: definition.maxSessionSeconds }),
       }
+    case 'generation':
+      return { ...common, kind: 'generation', maxProducts: definition.maxProducts }
     default: {
       const _exhaustive: never = definition
       return _exhaustive

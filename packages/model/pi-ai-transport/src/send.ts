@@ -159,6 +159,8 @@ export function sendOf(
         },
       }
     }
+    case 'generation':
+      return unsupported('request.kind')
     default: {
       const _exhaustive: never = request
       return _exhaustive

@@ -130,6 +130,7 @@ const PREPARATION = {
   // A reply that carries reasoning state cites the call that produced it, and a request cites
   // every such reply it carries; the bound guards one preparation against an unbounded read.
   maxCitedCalls: 1_024,
+  generationDeadlineMs: 900_000,
   openai: FAMILY,
   anthropic: FAMILY,
   qwen: FAMILY,
