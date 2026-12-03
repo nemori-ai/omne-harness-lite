@@ -282,11 +282,6 @@ export const MULTI_ROUND = suiteOf({
     full: {
       rounds: rounds(SERIES_ROUNDS),
       scales: [25, 50, 100, 200],
-      known: {
-        'commits of a step': left(
-          'past a hundred rounds a step commits two to four times more. The fourth run did not find what adds them: a candidate on #1667',
-        ),
-      },
     },
   },
   judge: roundsJudged,
