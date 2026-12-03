@@ -14,6 +14,7 @@ import {
   scheduleManagementSqlMaterials,
   scheduleManagementGuardsFact,
   scheduleManagementResultFact,
+  scheduleManagementRequirementFacts,
   type ScheduleManagementSqlGuards,
 } from '@omne-harness/schedule-local'
 import {
@@ -149,7 +150,7 @@ export async function openWorld(
     participant: GUARD,
     command: requirement => ({
       participant: GUARD,
-      facts: { requirement: JSON.parse(JSON.stringify(requirement)) },
+      facts: { requirement: scheduleManagementRequirementFacts(requirement) },
     }),
   }
   const backend = createScheduleManagementSqlBackend({

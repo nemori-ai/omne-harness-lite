@@ -67,12 +67,23 @@ const card = object({
   subscription: { rule: subscription, optional: true, since: 5 },
 })
 
+const archive = oneOf(
+  object({ state: { rule: literal('awaiting') }, target: { rule: text } }),
+  object({
+    state: { rule: literal('confirmed') },
+    target: { rule: text },
+    by: { rule: text },
+    at: { rule: instant },
+  }),
+)
+
 const detail = object({
   ...card.fields,
   createdAt: { rule: instant },
   definition: { rule: json },
   /** Why it cannot run now, while its standing is not ready. */
   reasons: { rule: array(text), optional: true },
+  archive: { rule: archive, optional: true, since: 7 },
 })
 
 const revision = object({
@@ -122,6 +133,14 @@ const manage = object({
   schedule: { rule: text },
   revision: { rule: count },
   action: { rule: action },
+})
+
+const confirmArchive = object({
+  ...ofTenant,
+  actionId: { rule: text },
+  schedule: { rule: text },
+  revision: { rule: count },
+  confirm: { rule: boolean },
 })
 
 const jobState = literal('accepted', 'waiting', 'startPending', 'running', 'blocked', 'concluded')
@@ -405,6 +424,27 @@ export const scheduleProtocol = defineProtocol({
     'query-manage-schedule': {
       ...read,
       body: ruleCodec(manage),
+      outcomes: {
+        succeeded: ruleCodec(detail),
+        'not-committed': ruleCodec(object({})),
+        'not-visible': refused['not-visible'],
+      },
+    },
+    'confirm-archive': {
+      ...write,
+      since: 7,
+      body: ruleCodec(confirmArchive),
+      outcomes: {
+        succeeded: ruleCodec(detail),
+        invalid: refused.invalid,
+        conflict: refused.conflict,
+        'not-visible': refused['not-visible'],
+      },
+    },
+    'query-confirm-archive': {
+      ...read,
+      since: 7,
+      body: ruleCodec(confirmArchive),
       outcomes: {
         succeeded: ruleCodec(detail),
         'not-committed': ruleCodec(object({})),

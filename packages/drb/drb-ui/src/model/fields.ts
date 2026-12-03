@@ -35,7 +35,7 @@ const KINDS: Readonly<Record<string, FieldKind>> = {
   boolean: 'boolean',
 }
 
-/** The fields of a parameters schema an object of plain values describes; null when it is not one, and JSON is typed. */
+/** The fields of a parameters schema an object of plain values describes; an optional one that is no plain value is left out. Null when it is no such object or requires one that is not plain, and JSON is typed. */
 export function fieldsOf(parameters: JsonValue): readonly FieldSpec[] | null {
   const schema = plainOf(parameters) as Readonly<Record<string, Plain>> | null
   const properties = schema?.['properties']
@@ -46,7 +46,10 @@ export function fieldsOf(parameters: JsonValue): readonly FieldSpec[] | null {
   for (const [name, property] of Object.entries(properties as Record<string, Plain>)) {
     const described = property as Readonly<Record<string, Plain>> | null
     const kind = KINDS[String(described?.['type'])]
-    if (kind === undefined) return null
+    if (kind === undefined) {
+      if (required.includes(name)) return null
+      continue
+    }
     const hint = typeof described?.['description'] === 'string' ? described['description'] : ''
     fields.push({ name, kind, required: required.includes(name), hint })
   }

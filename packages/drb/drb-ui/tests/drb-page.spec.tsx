@@ -288,7 +288,7 @@ async function doWrite(answer: Script['do'], recent: readonly unknown[] = VIEW.r
     show: () => ({ outcome: 'succeeded', body: { ...VIEW, recent } }),
   })
   await menu(shown.page.getByRole('button', { name: 'drafts 能做的操作' }), '在草稿箱里写一份')
-  fireEvent.change(shown.page.getByLabelText('path'), { target: { value: 'a.md' } })
+  fireEvent.change(shown.page.getByLabelText('路径'), { target: { value: 'a.md' } })
   fireEvent.click(shown.page.getByRole('button', { name: '发出' }))
   await settle()
   return shown
@@ -318,7 +318,7 @@ it('takes a text parameter on several lines as it was typed: a draft keeps its l
     show: () => ({ outcome: 'succeeded', body: VIEW }),
   })
   await menu(shown.page.getByRole('button', { name: 'drafts 能做的操作' }), '在草稿箱里写一份')
-  const path = shown.page.getByLabelText('path')
+  const path = shown.page.getByLabelText('路径')
   expect(path.tagName).toBe('TEXTAREA')
   fireEvent.change(path, { target: { value: '# 标题\n\n周六见。\n' } })
   fireEvent.click(shown.page.getByRole('button', { name: '发出' }))
@@ -362,7 +362,7 @@ it('gives an operation with an effect outside one request key, so sending it aga
     do: () => ({ outcome: 'no-change', body: { call: 'call-2', result: null } }),
   })
   await menu(page.getByRole('button', { name: 'drafts 能做的操作' }), '发出去')
-  fireEvent.change(page.getByLabelText('path'), { target: { value: 'b.md' } })
+  fireEvent.change(page.getByLabelText('路径'), { target: { value: 'b.md' } })
   fireEvent.click(page.getByRole('button', { name: '发出' }))
   await settle()
   fireEvent.click(page.getByRole('button', { name: '发出' }))
@@ -383,7 +383,7 @@ it('says an unknown end of an operation with an effect outside may be asked agai
   ]
   const { fake, page } = await opened('Spring', { do: () => answers.shift()! })
   await menu(page.getByRole('button', { name: 'drafts 能做的操作' }), '发出去')
-  fireEvent.change(page.getByLabelText('path'), { target: { value: 'b.md' } })
+  fireEvent.change(page.getByLabelText('路径'), { target: { value: 'b.md' } })
   fireEvent.click(page.getByRole('button', { name: '发出' }))
   await settle()
   expect(page.getByText('结果不知道')).toBeTruthy()

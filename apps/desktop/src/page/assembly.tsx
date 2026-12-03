@@ -20,7 +20,8 @@ import {
   canvasPicker,
   createCanvasUiModule,
 } from '@omne-harness/canvas-ui/cordis'
-import { createDrbUiModule, drbChoicesKey } from '@omne-harness/drb-ui/cordis'
+import { createDrbUiModule, drbChoicesKey, drbTarget } from '@omne-harness/drb-ui/cordis'
+import '@omne-harness/drb-ui/drb-ui.css'
 import { createGoalUiModule } from '@omne-harness/goal-ui/cordis'
 import '@omne-harness/goal-ui/goal-ui.css'
 import '@omne-harness/human-intervention-ui/human-intervention-ui.css'
@@ -31,7 +32,7 @@ import {
 } from '@omne-harness/human-intervention-ui/cordis'
 import { accountPreferencesKey, identityUiModule } from '@omne-harness/identity-ui/cordis'
 import '@omne-harness/identity-ui/identity-ui.css'
-import { createMcpUiModule } from '@omne-harness/mcp-ui/cordis'
+import { createMcpUiModule, MCP_CATEGORY } from '@omne-harness/mcp-ui/cordis'
 import '@omne-harness/mcp-ui/mcp-ui.css'
 import { createMediaUiModule, mediaPictureIntakeKey } from '@omne-harness/media-ui/cordis'
 import '@omne-harness/media-ui/media-ui.css'
@@ -56,7 +57,11 @@ import '@omne-harness/plugin-ui/plugin-ui.css'
 import type { ProtocolContract } from '@omne-harness/public-contract'
 import * as React from 'react'
 import '@omne-harness/schedule-ui/schedule-ui.css'
-import { createScheduleUiModule, scheduleJobTarget } from '@omne-harness/schedule-ui/cordis'
+import {
+  createScheduleUiModule,
+  scheduleJobTarget,
+  scheduleTarget,
+} from '@omne-harness/schedule-ui/cordis'
 import {
   conversationTarget,
   createSessionUiModule,
@@ -91,7 +96,11 @@ import { createToolUiModule } from '@omne-harness/tool-ui/cordis'
 import { storedLayouts } from '@omne-harness/usage-ui'
 import { createUsageUiModule } from '@omne-harness/usage-ui/cordis'
 import '@omne-harness/usage-ui/usage-ui.css'
-import { workspaceChoicesKey, workspaceUiModule } from '@omne-harness/workspace-ui/cordis'
+import {
+  WORKSPACES_PAGE_ID,
+  workspaceChoicesKey,
+  workspaceUiModule,
+} from '@omne-harness/workspace-ui/cordis'
 import '@omne-harness/workspace-ui/workspace-ui.css'
 import { PDF_DATA } from '../shared/pdf-data.ts'
 import { pluginFilePath } from '../shared/plugin-path.ts'
@@ -153,11 +162,20 @@ export type PageOptions = Readonly<{
 }>
 
 /** Whether the page has put its own interface where the line it boots with stood. */
-const STANDING_TARGETS = {
+export const STANDING_TARGETS = {
   calendar: () => ({ page: CALENDAR_PAGE_ID }),
+  drb: drbTarget,
   extension: (ref: string) => ({ page: ASSETS_PAGE, subject: ref }),
   job: scheduleJobTarget,
+  schedule: scheduleTarget,
   session: (ref: string) => conversationTarget(ref),
+} as const
+
+const DRB_PLACES = {
+  workspace: () => ({ page: WORKSPACES_PAGE_ID }),
+  'mcp.endpoint': (name: string) => assetsPageTarget(MCP_CATEGORY, name),
+  asset: (ref: string) => ({ page: ASSETS_PAGE, subject: ref }),
+  schedule: scheduleTarget,
 } as const
 
 function pageDrawn(): boolean {
@@ -182,6 +200,7 @@ export function pageAssembly({ store, looks, viewing }: PageOptions): Assembly {
         modelChoices: modelChoicesKey,
         workspaceChoices: workspaceChoicesKey,
         drbChoices: drbChoicesKey,
+        drbPlace: drbTarget,
         blockReads: sessionReadsSourceKey,
         canvasElement,
         canvasPicker,
@@ -212,6 +231,7 @@ export function pageAssembly({ store, looks, viewing }: PageOptions): Assembly {
         sessionStatus,
         sessionTitles: sessionTitlesKey,
         objectPickers: notificationObjectPicker,
+        drbPlace: drbTarget,
       }),
       calendarUiModule,
       assetsUiModule,
@@ -238,6 +258,7 @@ export function pageAssembly({ store, looks, viewing }: PageOptions): Assembly {
         sessions: sessionPickerKey,
         objectPickers: notificationObjectPicker,
         conversation: conversationTarget,
+        places: DRB_PLACES,
       }),
       createUsageUiModule({
         sessionSide,

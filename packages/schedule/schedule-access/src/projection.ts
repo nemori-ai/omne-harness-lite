@@ -1,6 +1,7 @@
 import { readJsonText, writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import { parseInstant, type Instant } from '@omne-harness/utc-instant'
 import {
+  archiveStandingOf,
   completeAgentWork,
   completeDefinition,
   ScheduleDefinitionSchema,
@@ -128,12 +129,26 @@ export function cardOf(view: ScheduleView) {
   }
 }
 
+type Archive =
+  | Readonly<{ state: 'awaiting'; target: string }>
+  | Readonly<{ state: 'confirmed'; target: string; by: string; at: ReturnType<typeof instantOf> }>
+
+function archiveOf(view: ScheduleView): { archive?: Archive } {
+  const standing = archiveStandingOf(view)
+  if (standing.kind === 'not-needed') return {}
+  const target = standing.targetRef
+  if (standing.kind === 'awaiting') return { archive: { state: 'awaiting', target } }
+  const { by, at } = standing
+  return { archive: { state: 'confirmed', target, by, at: instantOf(at) } }
+}
+
 export function detailOf(view: ScheduleView) {
   return {
     ...cardOf(view),
     createdAt: instantOf(view.createdAt),
     definition: treeOf(view.definition),
     ...(view.standing.kind === 'ready' ? {} : { reasons: [...view.standing.reasons] }),
+    ...archiveOf(view),
   }
 }
 

@@ -1,8 +1,9 @@
-import type {
-  ScheduleCandidate,
-  ScheduleCommandResult,
-  ScheduleDomainError,
-  ScheduleView,
+import {
+  archiveStandingOf,
+  type ScheduleCandidate,
+  type ScheduleCommandResult,
+  type ScheduleDomainError,
+  type ScheduleView,
 } from '@omne-harness/schedule-contract'
 
 export function upcomingOf(candidate: ScheduleCandidate) {
@@ -13,6 +14,19 @@ export function upcomingOf(candidate: ScheduleCandidate) {
     version: candidate.basis.calendarVersionId,
     ...(candidate.dueAt === null ? {} : { dueAt: candidate.dueAt }),
   }
+}
+
+const AWAITING =
+  'the owner confirms this archive once on the schedule; until then each period waits and nothing is stored'
+
+/** The archive of a schedule an agent made, while it concerns the owner: waiting for the confirmation, or who gave it. */
+function archiveOf(view: ScheduleView) {
+  const standing = archiveStandingOf(view)
+  if (standing.kind === 'not-needed') return {}
+  const target = standing.targetRef
+  return standing.kind === 'awaiting'
+    ? { archive: { state: 'awaiting', target, next: AWAITING } }
+    : { archive: { state: 'confirmed', target, by: standing.by, at: standing.at } }
 }
 
 export function summaryOf(view: ScheduleView) {
@@ -28,6 +42,7 @@ export function summaryOf(view: ScheduleView) {
         : author.kind,
     next: view.nextOccurrence === null ? null : upcomingOf(view.nextOccurrence),
     ...(view.subscription === null ? {} : { subscription: view.subscription }),
+    ...archiveOf(view),
   }
 }
 

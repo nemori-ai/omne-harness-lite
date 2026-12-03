@@ -96,6 +96,7 @@ export type SessionUiOptions = Readonly<{
   modelChoices?: ServiceKey<ModelChoiceSource>
   workspaceChoices?: ServiceKey<WorkspaceChoiceSource>
   drbChoices?: ServiceKey<DrbChoiceSource>
+  drbPlace?: (drb: string) => Readonly<{ page: string; subject?: string }>
   blockReads?: ServiceKey<BlockReadsSource>
   canvasElement?: RenderPointSink<PaperElementSubject>
   canvasPicker?: RenderPointSink<PaperPickerSubject>
@@ -397,6 +398,38 @@ function providedWorkspaces(
   return workspaces
 }
 
+function drbOpenerOf(shell: Given[0], place: SessionUiOptions['drbPlace']) {
+  if (place === undefined) return undefined
+  return (drb: string): void => {
+    const { page, subject } = place(drb)
+    shell.navigate(page, subject)
+  }
+}
+
+type HeadingProps = Readonly<{
+  stores: Readonly<{
+    models: ModelSelectionStore
+    places: WorkspaceSelectionStore
+    modes: PermissionModeStore
+  }>
+  at: Readonly<{ tenant: string; session: string }>
+  onOpenDrb: ((drb: string) => void) | undefined
+}>
+
+function SessionHeading({ stores, at, onOpenDrb }: HeadingProps) {
+  return (
+    <>
+      <ModelAction store={stores.models} {...at} />
+      <WorkspaceAction
+        store={stores.places}
+        {...at}
+        {...(onOpenDrb === undefined ? {} : { onOpenDrb })}
+      />
+      <PermissionModeAction store={stores.modes} {...at} />
+    </>
+  )
+}
+
 const apply = (
   options: SessionUiOptions,
   shell: Given[0],
@@ -487,11 +520,11 @@ const apply = (
                 {...workOf(held, scope)}
                 heading={session =>
                   scope === undefined ? null : (
-                    <>
-                      <ModelAction store={models} tenant={scope} session={session} />
-                      <WorkspaceAction store={places} tenant={scope} session={session} />
-                      <PermissionModeAction store={modes} tenant={scope} session={session} />
-                    </>
+                    <SessionHeading
+                      stores={{ models, places, modes }}
+                      at={{ tenant: scope, session }}
+                      onOpenDrb={drbOpenerOf(shell, options.drbPlace)}
+                    />
                   )
                 }
                 more={(session, say) =>

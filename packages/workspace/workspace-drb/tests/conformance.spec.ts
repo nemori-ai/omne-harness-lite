@@ -6,8 +6,10 @@ import { ASKER, INSTANCE, ROLE, ROOT, member, workspaceWorld } from './world.ts'
 async function subject(): Promise<KindSubject> {
   const { attachable } = workspaceWorld()
   const reach = async () => ({ kind: 'read', value: { read: ROOT, write: ROOT } }) as const
+  const now = () => '2026-12-02T09:00:00.000Z'
   return {
     kind: createWorkspaceKind({
+      now,
       reach,
       verify: async (asker, at) =>
         asker.principal === 'p1' && at.workspace === 'ws-1'
@@ -15,6 +17,7 @@ async function subject(): Promise<KindSubject> {
           : { kind: 'not-permitted' },
     }),
     blind: createWorkspaceKind({
+      now,
       reach,
       verify: async () => ({ kind: 'unavailable', diagnostic: 'the workspace row is not there' }),
     }),
@@ -28,6 +31,7 @@ async function subject(): Promise<KindSubject> {
       find: ['next_offset', 'truncated'],
       list: ['next_offset'],
       read: ['next_offset_bytes', 'eof'],
+      versions: ['next_offset', 'truncated'],
     },
   }
 }

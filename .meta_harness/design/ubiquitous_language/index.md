@@ -126,7 +126,7 @@
 
 | ID | 中文 | English | 一句话 |
 |---|---|---|---|
-| [UL-asset](terms/capabilities-and-composition.md#ul-asset--资产--asset) | 资产 | Asset | 约束 agent 由什么组装而成、从哪被触达、在哪插手，**恰有八类** |
+| [UL-asset](terms/capabilities-and-composition.md#ul-asset--资产--asset) | 资产 | Asset | 约束 agent 由什么组装而成、从哪被触达、在哪插手的可治理对象；设置与权限是其属性 |
 | [UL-setting](terms/capabilities-and-composition.md#ul-setting--设置--setting) | 设置 | Setting | 决定功能怎样工作的可配置事项；可独立使用，也可组合进资产定义 |
 | [UL-settings-target](terms/capabilities-and-composition.md#ul-settings-target--设置目标--settings-target) | 设置目标 | Settings Target | 一组设置配在其上的那个东西；跟着资产持有的，或独立的；一项设置归「资产」还是「设置」只看它 |
 | [UL-setting-category](terms/capabilities-and-composition.md#ul-setting-category--设置项类别--setting-category) | 设置项类别 | Setting Category | 每项设置必标的四类之一：偏好 / 绑定 / 落点与身份 / 治理（管别的设置与权限怎么起作用）；决定值能从哪些层来 |
@@ -145,6 +145,8 @@
 | [UL-modality-converter](terms/capabilities-and-composition.md#ul-modality-converter--模态转换件--modality-converter) | 模态转换件 | Modality Converter | 媒体把非文字内容转成别的表示的机制，由**转换件定义**与**转换引擎**组成；人发的接纳前转，工具产出的需要时转；结局四种；**不站在拓展点上，不归 Model** |
 | [UL-converter-definition](terms/capabilities-and-composition.md#ul-converter-definition--转换件定义--converter-definition) | 转换件定义 | Converter Definition | 写明一种媒体用哪个引擎、什么参数、内容去哪的资产，类别 `converter`，名字是媒体种类；按层同名替换（父：资产） |
 | [UL-converter-engine](terms/capabilities-and-composition.md#ul-converter-engine--转换引擎--converter-engine) | 转换引擎 | Converter Engine | 可装卸的做转换的部件；定义生效而它不在时答不可用，不退到别的引擎 |
+| [UL-web-search-configuration](terms/capabilities-and-composition.md#ul-web-search-configuration--web-搜索配置--web-search-configuration) | Web 搜索配置 | Web Search Configuration | 可按名选用的搜索资产，指定适配器并声明设置（父：资产） |
+| [UL-web-search-adapter](terms/capabilities-and-composition.md#ul-web-search-adapter--web-搜索适配器--web-search-adapter) | Web 搜索适配器 | Web Search Adapter | 装卸于宿主的实现，编解码该服务的查询、结果及续接回执 |
 | [UL-slash-command](terms/capabilities-and-composition.md#ul-slash-command--斜杠命令--slash-command) | 斜杠命令 | Slash Command | 人写 `/名字` 点名一个入口项的写法与总称：开头是命令，句中是引用；**只对人** |
 | [UL-command-parameter-declaration](terms/capabilities-and-composition.md#ul-command-parameter-declaration--命令参数声明--command-parameter-declaration) | 命令参数声明 | Command Parameter Declaration | 命令型入口项可选带的参数说明：几个、名字、能不能省、有没有参数候选；**是命令本身、不是设置**；没声明就整段作一个自由参数 |
 | [UL-argument-candidate](terms/capabilities-and-composition.md#ul-argument-candidate--参数候选--argument-candidate) | 参数候选 | Argument Candidate | 一个命令参数此刻能填的值，入口来源现算；**只帮人打对，不是许可**；取不到不是没有 |

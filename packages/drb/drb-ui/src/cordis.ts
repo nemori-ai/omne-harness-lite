@@ -3,6 +3,8 @@ export {
   DRB_PAGE_ID,
   DRB_PAGE_ORDER,
   drbChoicesKey,
+  drbTarget,
+  type DrbPlace,
   type DrbUiOptions,
 } from './module.tsx'
 export type { DrbChoice, DrbChoiceListing, DrbChoices } from './model/choices.ts'

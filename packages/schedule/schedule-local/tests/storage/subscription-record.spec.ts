@@ -77,17 +77,19 @@ describe('a schedule made by a subscription in storage', () => {
     saveRecord(p, written)
     expect(readRecord(p, context.owner, scheduleId)).toEqual(written)
   })
-  it('reads a record stored before subscriptions as one with none and no due time', () => {
+  it('reads a record stored before subscriptions and archive confirmations as one with neither and no due time', () => {
     const p = port()
     const written = record(null)
     saveRecord(p, written)
     p.execute(
-      "UPDATE sc_schedules SET record = json_remove(record, '$.view.subscription', '$.view.nextOccurrence.dueAt')",
+      "UPDATE sc_schedules SET record = json_remove(record, '$.view.subscription', '$.view.archiveConfirmation', '$.view.nextOccurrence.dueAt')",
       [],
     )
     const [stored] = p.execute('SELECT record FROM sc_schedules', []).rows
     const read = readRecord(p, context.owner, scheduleId)
-    expect({ stored: String(stored?.[0]).includes('subscription'), read }).toEqual({
+    const kept = /subscription|archiveConfirmation/u.test(String(stored?.[0]))
+    expect([written.view.archiveConfirmation, read?.view.archiveConfirmation]).toEqual([null, null])
+    expect({ stored: kept, read }).toEqual({
       stored: false,
       read: {
         ...written,

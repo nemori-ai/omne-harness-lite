@@ -253,7 +253,7 @@ export function createDrbAuthor(
     gates: DRB_GATES,
     implementation: {
       description:
-        'Make, use, work in, follow, hand over and end a DRB: the resources a user put together for one piece of work.',
+        'Make, use, work in, follow, hand over and end a DRB: the resources a user put together for one piece of work. In a session that uses one, do what a member offers (show lists it) with do, not with a file tool on its directory: a member that only keeps takes a new version only by its keep.',
       backgroundAllowed: false,
       declarations: {
         adoption: drbAdoption,

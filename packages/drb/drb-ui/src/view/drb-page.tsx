@@ -1,4 +1,4 @@
-import type { DrbBody, DrbProtocol } from '@omne-harness/drb-protocol'
+import type { DrbBody, DrbProtocol, DrbViewBody } from '@omne-harness/drb-protocol'
 import { readTenantText, type TenantId } from '@omne-harness/public-contract'
 import type { ClientOf } from '@omne-harness/sdk/core'
 import type { Reader } from '@omne-harness/shell-contract'
@@ -20,9 +20,9 @@ import {
   StateWord,
 } from '@omne-harness/ui-kit'
 import { encodeInstant } from '@omne-harness/utc-instant'
-import { useCallback, useState, type JSX } from 'react'
+import { useCallback, useEffect, useState, type JSX } from 'react'
 import { useDrbChanges } from '../model/changes.ts'
-import { useReading } from '../model/reading.ts'
+import { failedText, readOnce, useReading } from '../model/reading.ts'
 import type { DrbSessionPicker } from '../model/sessions.ts'
 import { refusedText, STANDING_WORD, standingOf } from '../model/words.ts'
 import { drbList, drbListRow, drbPage, drbReading, drbRefresh } from '../parts.ts'
@@ -39,9 +39,14 @@ const DESCRIPTION = '你为一件事放在一起的几样资源。'
 export type DrbPageProps = Readonly<{
   client: Client
   tenant: string
+  /** The DRB the page was opened on, when a jump named one. */
+  drb?: string
   sessions?: Reader<DrbSessionPicker>
   onOpenSession?: (session: string, run?: string) => void
+  /** Where the condition a member of a kind misses is met, as the assembly gives it. */
+  placeOf?: (ref: Readonly<{ kind: string; identity: string }>) => (() => void) | undefined
   newId?: () => string
+  followMs?: number
   /** Told whenever the DRBs of the tenant may have changed, here or on the server. */
   onChange?: () => void
 }>
@@ -63,9 +68,12 @@ export function DrbPage({ tenant, ...rest }: DrbPageProps): JSX.Element {
 function Drbs({
   client,
   tenant,
+  drb: named,
   sessions,
   onOpenSession,
+  placeOf,
   newId,
+  followMs,
   onChange,
 }: Omit<DrbPageProps, 'tenant'> & Readonly<{ tenant: TenantId; newId: () => string }>) {
   const [state, setState] = useState<State>('open')
@@ -78,6 +86,21 @@ function Drbs({
     onChange?.()
   }, [onChange])
   useDrbChanges(client, tenant, changed)
+  const [missing, setMissing] = useState<string | null>(null)
+  useEffect(() => {
+    if (named === undefined) return
+    let dropped = false
+    void readOnce<DrbViewBody>(() => client.show({ tenant, drb: named })).then(reading => {
+      if (dropped) return
+      setMissing(reading.kind === 'read' ? null : failedText(reading))
+      if (reading.kind !== 'read') return
+      setState(reading.value.standing === 'released' ? 'released' : 'open')
+      setPicked(reading.value.drb)
+    })
+    return () => {
+      dropped = true
+    }
+  }, [client, tenant, named])
   const [listing, reread] = useReading<{ drbs: readonly DrbBody[] }>(
     `${state} ${text} ${String(round)}`,
     signal => client.list({ tenant, state, text, limit: LIST_LIMIT }, { signal }),
@@ -143,6 +166,7 @@ function Drbs({
         <ListReadingMain {...drbReading.props} reading={picked?.id ?? null}>
           {picked === null ? (
             <ReadingState>
+              {missing === null ? null : <InlineNotice tone="caution">{missing}</InlineNotice>}
               <EmptyState
                 icon={MatterIcon}
                 title={
@@ -164,6 +188,8 @@ function Drbs({
               newId={newId}
               {...(sessions === undefined ? {} : { sessions })}
               {...(onOpenSession === undefined ? {} : { onOpenSession })}
+              {...(placeOf === undefined ? {} : { placeOf })}
+              {...(followMs === undefined ? {} : { followMs })}
               onBack={() => setPicked(null)}
               onGone={() => {
                 setPicked(null)

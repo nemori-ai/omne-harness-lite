@@ -26,6 +26,18 @@ type Target = Readonly<{ page: string; subject: string }>
 /** Where a jump to a Job goes: the shell's navigate takes these two, and the schedule page opens on that Job. */
 export const scheduleJobTarget = (job: string): Target => ({ page: SCHEDULE_PAGE_ID, subject: job })
 
+const OF_SCHEDULE = 'schedule:'
+export const scheduleTarget = (schedule: string): Target => ({
+  page: SCHEDULE_PAGE_ID,
+  subject: `${OF_SCHEDULE}${schedule}`,
+})
+const namedBy = (subject: string | undefined) => {
+  if (subject === undefined) return {}
+  return subject.startsWith(OF_SCHEDULE)
+    ? { schedule: subject.slice(OF_SCHEDULE.length) }
+    : { job: subject }
+}
+
 /** What the assembly hands in: a release card's typed detail by kind; where a jump to a session goes; the open session's
  * status line; where sessions' titles are read; and how a source's object is picked for a subscription. */
 export type ScheduleUiOptions = Readonly<{
@@ -34,6 +46,7 @@ export type ScheduleUiOptions = Readonly<{
   sessionStatus?: PointSink<{ readonly session: string }>
   sessionTitles?: ServiceKey<SessionTitles>
   objectPickers?: RenderPointSink<ObjectPickerSubject>
+  drbPlace?: (drb: string) => Readonly<{ page: string; subject?: string }>
 }>
 
 /** The schedule page, placed whether or not `schedule/v3` is served; and, when the assembly
@@ -53,6 +66,16 @@ export function createScheduleUiModule(options: ScheduleUiOptions = {}) {
         conversation === undefined
           ? {}
           : { onOpenSession: (session: string, run?: string) => go(conversation(session, run)) }
+      const { drbPlace } = options
+      const drbOpener =
+        drbPlace === undefined
+          ? {}
+          : {
+              onOpenDrb: (drb: string): void => {
+                const { page, subject } = drbPlace(drb)
+                shell.navigate(page, subject)
+              },
+            }
       shell.contribute('pages', {
         id: SCHEDULE_PAGE_ID,
         title: '日程',
@@ -63,8 +86,9 @@ export function createScheduleUiModule(options: ScheduleUiOptions = {}) {
             <SchedulePage
               client={client}
               tenant={scope}
-              {...(subject === undefined ? {} : { job: subject })}
+              {...namedBy(subject)}
               {...opener}
+              {...drbOpener}
               titles={sessionTitles}
             />
           ),

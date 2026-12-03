@@ -15,35 +15,36 @@ export const SchedulePublicationPlanSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('master') }),
   z.strictObject({ kind: z.literal('provider'), providerRef: ref }),
 ])
-export const ScheduleResultPolicySchema = z
-  .strictObject({
-    audience: z.discriminatedUnion('kind', [
-      z.strictObject({ kind: z.literal('masterInternal') }),
-      z.strictObject({ kind: z.literal('userDeliverable'), target: ScheduleTargetSchema }),
-    ]),
-    publication: SchedulePublicationPlanSchema,
-    resultSeriesId: ScheduleUuidSchema.brand<'ScheduleResultSeriesId'>().nullable(),
-    attention: z.enum(['silent', 'inbox', 'notify']),
-    archive: z.discriminatedUnion('kind', [
-      z.strictObject({ kind: z.literal('none') }),
-      z.strictObject({ kind: z.literal('provider'), providerRef: ref, targetRef: ref }),
-    ]),
-  })
-  .superRefine((value, ctx) => {
-    if (
-      value.audience.kind === 'masterInternal' &&
-      (value.publication.kind !== 'none' || value.attention !== 'silent')
-    )
-      ctx.addIssue({
-        code: 'custom',
-        message: 'Internal results require no publication and silent attention',
-      })
-    if (value.audience.kind === 'userDeliverable' && value.publication.kind === 'none')
-      ctx.addIssue({
-        code: 'custom',
-        message: 'Deliverable results require a publication provider',
-      })
-  })
+const resultPolicy = z.strictObject({
+  audience: z.discriminatedUnion('kind', [
+    z.strictObject({ kind: z.literal('masterInternal') }),
+    z.strictObject({ kind: z.literal('userDeliverable'), target: ScheduleTargetSchema }),
+  ]),
+  publication: SchedulePublicationPlanSchema,
+  resultSeriesId: ScheduleUuidSchema.brand<'ScheduleResultSeriesId'>().nullable(),
+  attention: z.enum(['silent', 'inbox', 'notify']),
+  archive: z.discriminatedUnion('kind', [
+    z.strictObject({ kind: z.literal('none') }),
+    z.strictObject({ kind: z.literal('provider'), providerRef: ref, targetRef: ref }),
+  ]),
+})
+/** A result policy as its caller writes it: only what differs from the default; `completeAgentWork` fills the rest. */
+export const ScheduleResultPolicyAsWrittenSchema = resultPolicy.partial()
+export const ScheduleResultPolicySchema = resultPolicy.superRefine((value, ctx) => {
+  if (
+    value.audience.kind === 'masterInternal' &&
+    (value.publication.kind !== 'none' || value.attention !== 'silent')
+  )
+    ctx.addIssue({
+      code: 'custom',
+      message: 'Internal results require no publication and silent attention',
+    })
+  if (value.audience.kind === 'userDeliverable' && value.publication.kind === 'none')
+    ctx.addIssue({
+      code: 'custom',
+      message: 'Deliverable results require a publication provider',
+    })
+})
 export const ScheduleAgentModesSchema = z.strictObject({
   permission: z.enum(['never', 'auto_permission', 'bypass-permissions']),
   environmentAdoptionRef: ref,
@@ -156,7 +157,7 @@ export const ScheduleWorkAsWrittenSchema = z.discriminatedUnion('kind', [
       .strictObject({ kind: z.literal('external'), targetRef: ref })
       .nullable()
       .optional(),
-    resultPolicy: ScheduleResultPolicySchema.optional(),
+    resultPolicy: ScheduleResultPolicyAsWrittenSchema.optional(),
   }),
 ])
 export const SchedulePurposeAsWrittenSchema = z.discriminatedUnion('kind', [

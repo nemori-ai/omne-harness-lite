@@ -334,6 +334,16 @@ describe('adjust', () => {
 })
 
 describe('subscribe and unsubscribe', () => {
+  it('show tells who follows the DRB and which member while someone does, and leaves the word out when nobody does', async () => {
+    const { a, id } = await oneDrb(true)
+    expect('follows' in (await a.ok('show')).value).toBe(false)
+    await a.ok('subscribe')
+    expect((await a.ok('show')).value.follows).toEqual([
+      { recipient: { kind: 'session', consumer: SESSION }, member: null, level: 'weak' },
+    ])
+    expect((await a.ok('show')).value.drb).toBe(id)
+  })
+
   it('follow the DRB the session uses', async () => {
     const { d, a, id } = await oneDrb(true)
     expect(await a.ok('subscribe')).toEqual({

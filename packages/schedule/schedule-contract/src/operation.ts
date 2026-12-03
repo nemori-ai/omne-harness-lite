@@ -27,6 +27,8 @@ export const ScheduleOperationNameSchema = z.enum([
   'schedule.promote',
   'schedule.discard',
   'schedule.replace',
+  'schedule.confirmArchive',
+  'schedule.withdrawArchiveConfirmation',
   'schedule.subscribe',
   'schedule.changeSubscription',
 ])

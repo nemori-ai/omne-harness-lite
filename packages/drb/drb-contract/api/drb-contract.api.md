@@ -51,6 +51,7 @@
 - `DrbUse` · `services.d.ts`
 - `DrbView` · `services.d.ts`
 - `Feed` · `subscriptions.d.ts`
+- `Follow` · `subscriptions.d.ts`
 - `FollowInput` · `services.d.ts`
 - `Followed` · `subscriptions.d.ts`
 - `HandoffFate` · `values.d.ts`
@@ -85,6 +86,7 @@
 - `NoteInput` · `services.d.ts`
 - `Noted` · `services.d.ts`
 - `Operation` · `lifecycle.d.ts`
+- `OperationSource` · `resource.d.ts`
 - `OperationSpec` · `resource.d.ts`
 - `OperationView` · `services.d.ts`
 - `OutboxItem` · `services.d.ts`
@@ -417,6 +419,7 @@ export type CallOutcome = Readonly<{
     kind: 'called';
     call: string;
     result: Json;
+    value?: Json;
 }> | Readonly<{
     kind: 'refused';
     reason: string;
@@ -603,9 +606,15 @@ export type Supported<T> = Readonly<{
 export type Bound = Readonly<{
     ok: true;
     arguments: Json;
+    request?: string;
 }> | Readonly<{
     ok: false;
     reason: string;
+}>;
+export type OperationSource = Readonly<{
+    member: string;
+    operation: string;
+    input: Json;
 }>;
 export type OperationSpec = Readonly<{
     name: string;
@@ -615,7 +624,8 @@ export type OperationSpec = Readonly<{
         tool: string;
         command: string;
     }>;
-    bind(input: Json, scope: Json | undefined): Bound;
+    bind(input: Json, scope: Json | undefined, given?: Json): Bound;
+    source?(input: Json): OperationSource | null;
     conditions?: readonly string[];
     effect: 'internal' | 'external';
 }>;
@@ -682,7 +692,7 @@ import type { Derived } from './derive.ts';
 import type { Standing } from './lifecycle.ts';
 import type { Calling, Consumer, PortAnswer, PortRead } from './ports.ts';
 import type { Impact } from './release.ts';
-import type { Followed, Level, Recipient } from './subscriptions.ts';
+import type { Follow, Followed, Level, Recipient } from './subscriptions.ts';
 import type { Asker, Availability, ChangesAnswer, KindView, Resolved, SettleEvent } from './resource.ts';
 import type { Actor, Drb, DrbId, Instant, Json, Member, MemberCheck, MemberId, MemberPath, RecordKind, RecordRead, Refusal, ResourceRef, Role, SleepPolicy, TenantId } from './values.ts';
 export type Outcome<T> = Readonly<{
@@ -783,6 +793,7 @@ export type DrbView = Readonly<{
     aggregate: Aggregate | null;
     users: PortRead<readonly Consumer[]>;
     subscribers: PortRead<readonly string[]>;
+    follows: readonly Follow[];
     recorded: number;
     recent: readonly RecordRead[];
     handoffs: readonly RecordRead[];
@@ -982,6 +993,7 @@ export type Feed = Readonly<{
         entries: readonly SubscriptionEntry[];
     }> | null;
 }>;
+export type Follow = Pick<Intent, 'recipient' | 'member' | 'level'>;
 export type Target = Readonly<{
     kind: 'drb';
     drb: DrbId;

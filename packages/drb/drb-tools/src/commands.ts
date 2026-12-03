@@ -107,6 +107,7 @@ function viewOf(view: DrbView) {
     aggregate: view.aggregate,
     users: shownRead(view.users),
     subscribers: shownRead(view.subscribers),
+    ...(view.follows.length === 0 ? {} : { follows: view.follows }),
     recorded: view.recorded,
     recent: view.recent.map(shownEntry),
     handoffs: view.handoffs.map(shownEntry),

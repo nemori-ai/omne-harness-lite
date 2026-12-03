@@ -31,6 +31,7 @@ function world() {
     evidence: {},
   } as unknown as Verification
   const ports = workspaceMemberPorts({
+    now: () => '2026-12-02T09:00:00.000Z',
     instances: () => ({
       verify: async (_access, at) => {
         asked.push(at)
@@ -77,6 +78,7 @@ describe('the workspace kind of DRB over the workspace row', () => {
       },
     )
     const absent = workspaceMemberPorts({
+      now: () => '2026-12-02T09:00:00.000Z',
       instances: () => undefined,
       outsideFiles: () => undefined,
     })

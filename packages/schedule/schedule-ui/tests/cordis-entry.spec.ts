@@ -8,6 +8,7 @@ it('the cordis entry gives the module factory and its placements only', async ()
     'createScheduleUiModule',
     'scheduleJobTarget',
     'scheduleParts',
+    'scheduleTarget',
   ])
   const create = cordis['createScheduleUiModule'] as () => unknown
   expect(create()).toMatchObject({ name: 'schedule-ui' })

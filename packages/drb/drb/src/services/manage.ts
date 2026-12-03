@@ -16,6 +16,7 @@ import {
   admit,
   aggregate,
   canonicalIntent,
+  intentKey,
   refusal,
   standingOf,
   DRB_KIND,
@@ -24,6 +25,8 @@ import {
   type Change,
   type Drb,
   type DrbId,
+  type Follow,
+  type Intent,
   type Member,
   type MemberId,
   type HandoffFate,
@@ -123,15 +126,23 @@ async function unseen(asking: Asking, members: readonly NewMember[]): Promise<Ou
   return done(null)
 }
 
+const followsOf = (intents: readonly Intent[], drb: DrbId): readonly Follow[] =>
+  intents
+    .filter(intent => intent.drb === drb)
+    .sort((a, b) => (intentKey(a) < intentKey(b) ? -1 : 1))
+    .map(({ recipient, member, level }) => ({ recipient, member, level }))
+
 async function viewOf(deps: DrbDependencies, asker: Asker, drb: Drb): Promise<Outcome<DrbView>> {
   const live = await liveOf(deps, asker)
   if (live.kind !== 'done') return live
-  const [records, pending] = await Promise.all([
+  const [records, pending, following] = await Promise.all([
     recordsOf(deps.store, asker.tenant, drb.id),
     deps.store.pendingOf(asker.tenant, drb.id),
+    deps.store.following(asker.tenant),
   ])
   if (records.kind === 'unavailable') return unread(records)
   if (pending.kind === 'unavailable') return unread(pending)
+  if (following.kind === 'unavailable') return unread(following)
   const ports = deps.ports()
   const open = drb.life.state === 'open'
   const members = open
@@ -162,6 +173,7 @@ async function viewOf(deps: DrbDependencies, asker: Asker, drb: Drb): Promise<Ou
           ),
     users,
     subscribers,
+    follows: followsOf(following.value.intents, drb.id),
     recorded: records.value.length,
     recent: readIn(recent),
     handoffs: readIn(handed),

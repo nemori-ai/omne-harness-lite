@@ -109,6 +109,7 @@ notification.row.post | Agent 写的一条出自哪个会话 | 写它的 agent �
 notification.row.snooze | 稍后再提醒的时刻 | 按下时钟钮给的几个时刻 | notification.row.actions | tokens style | 没了结的通知按下稍后再提醒时 | notification-ui
 notification.row.title | 通知的标题 | 点一下展开正文 | notification.row | tokens style | 有通知时 | notification-ui
 schedule.activation | 要启用的日程 | 放行卡里写明将启用什么 | human-intervention.paper.card.detail | tokens style | 放行卡是启用日程的调用时 | schedule-ui
+schedule.archive | 归档的确认 | agent 建的日程把成果存到哪，等你确认还是已经确认 | schedule.reading | tokens style | 打开的日程由 agent 建并且要归档时 | schedule-ui
 schedule.edit | 修改日程 | 打开填好现在样子的表单 | schedule.reading | tokens style | 打开的日程能用表单改时 | schedule-ui
 schedule.feature | 一项系统功能 | 一项功能的说明、参数、错峰与订阅 | schedule.features | tokens style | 打开系统功能且读到时 | schedule-ui
 schedule.feature.cancel | 取消订阅 | 停掉订阅来的那份日程 | schedule.feature | tokens style | 这一项已订时 | schedule-ui

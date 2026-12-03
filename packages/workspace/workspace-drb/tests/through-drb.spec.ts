@@ -39,7 +39,9 @@ it('works as a member of a DRB: shown usable, an operation bound to the file too
       each.availability,
       'unsupported' in each.operations ? [] : each.operations.map(op => op.name),
     ]),
-  ).toEqual([[{ state: 'ready' }, ['find', 'list', 'read', 'create', 'replace']]])
+  ).toEqual([
+    [{ state: 'ready' }, ['find', 'list', 'read', 'create', 'replace', 'keep', 'versions']],
+  ])
 
   const done = valueOf(
     await services.operate.do(ASKER, AGENT, {

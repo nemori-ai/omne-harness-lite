@@ -92,7 +92,7 @@ describe('recognising a workspace member', () => {
 })
 
 describe('operations of a workspace member', () => {
-  it('hands find, list, read, create and replace to the file tool, all with an inside effect', async () => {
+  it('hands find, list, read, create, replace, keep and versions to the file tool, all with an inside effect', async () => {
     const specs = await operationsOf(workspaceWorld())
     expect(
       [...specs.values()].map(spec => [spec.name, spec.target, spec.effect, spec.conditions]),
@@ -102,6 +102,8 @@ describe('operations of a workspace member', () => {
       ['read', { tool: 'Files', command: 'read' }, 'internal', undefined],
       ['create', { tool: 'Files', command: 'write' }, 'internal', undefined],
       ['replace', { tool: 'Files', command: 'write' }, 'internal', ['expected_version']],
+      ['keep', { tool: 'Files', command: 'write' }, 'internal', undefined],
+      ['versions', { tool: 'Files', command: 'find' }, 'internal', undefined],
     ])
   })
 

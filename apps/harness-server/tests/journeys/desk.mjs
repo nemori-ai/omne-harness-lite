@@ -27,7 +27,14 @@ export async function openDesk(d, name = 'desk', extraEnv = {}) {
   })
   const launcher = app.process()
   const main = await app.evaluate(() => ({ pid: process.pid }))
-  const page = await app.firstWindow()
+  // The app opens its page and a small widget window: the page is the one a person works in.
+  await app.firstWindow()
+  let page
+  for (let turn = 0; turn < 120 && page === undefined; turn += 1) {
+    page = app.windows().find(each => /\/app\/(index\.html)?(#.*)?$/u.test(each.url()))
+    if (page === undefined) await new Promise(done => setTimeout(done, 500))
+  }
+  if (page === undefined) throw new Error(`no page window: ${app.windows().map(w => w.url())}`)
   const errors = []
   page.on('pageerror', failure => errors.push(String(failure)))
   let shots = 0
