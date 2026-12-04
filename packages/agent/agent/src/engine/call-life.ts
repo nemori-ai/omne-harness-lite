@@ -1,6 +1,8 @@
 import type { ContentBlock } from '@omne-harness/content-block'
+import { succeed, type Outcome } from '@omne-harness/operation-result'
 import {
   loopObligations,
+  type Failure,
   type ActionId,
   type EffectIntent,
   type LoopObligation,
@@ -161,6 +163,25 @@ export class CallLife<P, B extends ContentBlock> {
     request: ToolInvokeRequest,
     entry: LoopRecordEntry,
   ): Promise<Step> {
+    const intent = await this.intentOf(action, request)
+    if ('failure' in intent) return this.host.unless(intent.failure)
+    return this.host.commit(read, call, phase, { append: [entry], effects: [intent.ok] })
+  }
+
+  async intendAll(
+    read: LoopRecordRead,
+    call: number,
+    phase: string,
+    entries: readonly LoopRecordEntry[],
+    effects: readonly EffectIntent[],
+  ): Promise<Step> {
+    return this.host.commit(read, call, phase, { append: entries, effects })
+  }
+
+  async intentOf(
+    action: ActionId,
+    request: ToolInvokeRequest,
+  ): Promise<Outcome<EffectIntent, Failure>> {
     const { host } = this
     const consumer = loopConsumer(host.execution, action)
     const limits = { ...request.limits, scopeBudget: host.toolConcurrency }
@@ -171,7 +192,7 @@ export class CallLife<P, B extends ContentBlock> {
       value: toolRequestMaterial({ ...request, limits }),
       readers: 'until-release',
     })
-    if ('failure' in fixed) return host.unless(fixed.failure)
+    if ('failure' in fixed) return fixed
     const pending: PendingCall = {
       kind: 'tool',
       purpose: 'action',
@@ -182,10 +203,7 @@ export class CallLife<P, B extends ContentBlock> {
       fixed: fixed.ok,
     }
     this.made.add(action)
-    return host.commit(read, call, phase, {
-      append: [entry],
-      effects: [{ action, pending, authority: host.authority }],
-    })
+    return succeed({ action, pending, authority: host.authority })
   }
 
   async quiet(read: LoopRecordRead | null): Promise<boolean> {

@@ -71,13 +71,8 @@ export class BatchSteps<P, B extends ContentBlock> {
     if (acts.some(act => act.verdict === null)) return this.judging.judge(read, view, batch)
     const denied = acts.findIndex(act => act.verdict?.kind === 'denied' && act.slot === null)
     if (denied >= 0) return this.fill(read, batch.call, acts[denied]!.action, denied, DENIED)
-    const [first] = loopSendable(view, batch.call)
-    if (first !== undefined)
-      return this.send(
-        read,
-        batch,
-        acts.findIndex(act => act.action === first),
-      )
+    const ready = sendableRun(view, batch.call, acts)
+    if (ready.length > 0) return this.send(read, batch, ready)
     if (acts.some(act => act.slot === null)) return 'idle'
     const unsaid = acts.findIndex(act => !act.said)
     if (unsaid >= 0) return this.tell(read, batch, acts[unsaid]!, unsaid)
@@ -138,27 +133,37 @@ export class BatchSteps<P, B extends ContentBlock> {
     return this.fill(read, owed.call, owed.action, slotIndex(view, owed), slot, voided, effects)
   }
 
-  private async send(read: LoopRecordRead, batch: BatchCall, index: number): Promise<Step> {
+  private async send(
+    read: LoopRecordRead,
+    batch: BatchCall,
+    indexes: readonly number[],
+  ): Promise<Step> {
     const { host } = this
     const { call } = batch
     const acts = host.folded(read).acts.filter(act => act.call === call)
-    const act = acts[index]
-    const verdict = act?.verdict
-    if (act === undefined || verdict?.kind !== 'allowed' || verdict.request === null)
-      throw new TypeError(
-        `call ${call} sends action ${index} without the request it was allowed with`,
-      )
-    const kept = await host.deps.materials.read({ ...host.access, source: verdict.request })
-    if ('failure' in kept) return host.unless(kept.failure)
-    const allowed = fixedRequestOf(kept.ok)
-    if (allowed === null) throw new TypeError(`${act.action} keeps no Tool request`)
     const batchDecision = agentEvidence(
       `${host.execution}/loop/call-${call}/batch`,
       acts.map(each => each.verdict),
     )
-    const sent: LoopRecordEntry = { kind: 'sent', call, action: act.action }
-    const request = { ...allowed, batchDecision }
-    return host.life.intend(read, call, `sent-${index}`, act.action, request, sent)
+    const entries: LoopRecordEntry[] = []
+    const effects: EffectIntent[] = []
+    for (const index of indexes) {
+      const act = acts[index]
+      const verdict = act?.verdict
+      if (act === undefined || verdict?.kind !== 'allowed' || verdict.request === null)
+        throw new TypeError(
+          `call ${call} sends action ${index} without the request it was allowed with`,
+        )
+      const kept = await host.deps.materials.read({ ...host.access, source: verdict.request })
+      if ('failure' in kept) return host.unless(kept.failure)
+      const allowed = fixedRequestOf(kept.ok)
+      if (allowed === null) throw new TypeError(`${act.action} keeps no Tool request`)
+      const intent = await host.life.intentOf(act.action, { ...allowed, batchDecision })
+      if ('failure' in intent) return host.unless(intent.failure)
+      entries.push({ kind: 'sent', call, action: act.action })
+      effects.push(intent.ok)
+    }
+    return host.life.intendAll(read, call, `sent-${indexes.join('-')}`, entries, effects)
   }
 
   async settle(
@@ -494,3 +499,31 @@ function batchAt(view: LoopRecordView, call: number): BatchCall {
     throw new TypeError(`call ${call} is no batch`)
   return { ...found, target: found.target }
 }
+
+function sendableRun(
+  view: LoopRecordView,
+  call: number,
+  acts: readonly LoopAct[],
+): readonly number[] {
+  const sent = new Set<ActionId>()
+  for (;;) {
+    const next = loopSendable(simulated(view, acts, sent), call)[0]
+    if (next === undefined) return [...acts.keys()].filter(index => sent.has(acts[index]!.action))
+    const index = acts.findIndex(act => act.call === call && act.action === next)
+    sent.add(next)
+    const act = acts[index] as LoopAct
+    if (act.verdict?.kind !== 'allowed' || !act.verdict.concurrent)
+      return [...acts.keys()].filter(at => sent.has(acts[at]!.action))
+  }
+}
+
+const simulated = (
+  view: LoopRecordView,
+  acts: readonly LoopAct[],
+  sent: ReadonlySet<ActionId>,
+): LoopRecordView => ({
+  ...view,
+  acts: view.acts.map(act =>
+    act.call !== acts[0]?.call || !sent.has(act.action) ? act : { ...act, sent: true },
+  ),
+})
