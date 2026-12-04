@@ -422,7 +422,7 @@
       },
       "packages/model/model/src/driver.ts": {
         "count": 1,
-        "longest": 571
+        "longest": 553
       },
       "packages/model/model/src/observation.ts": {
         "count": 1,
@@ -430,7 +430,7 @@
       },
       "packages/model/model/src/receive.ts": {
         "count": 1,
-        "longest": 328
+        "longest": 306
       },
       "packages/model/model/src/send/attempt.ts": {
         "count": 1,

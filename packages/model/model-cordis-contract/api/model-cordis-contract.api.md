@@ -187,6 +187,8 @@ export declare abstract class ModelSendBoundaryService<P> extends Service implem
     static readonly provide = "modelSendBoundary";
     constructor(ctx: CordisContext);
     abstract readonly send: ModelSendBoundary<P>['send'];
+    readonly follow?: NonNullable<ModelSendBoundary<P>['follow']>;
+    readonly cancelJob?: NonNullable<ModelSendBoundary<P>['cancelJob']>;
 }
 export declare const modelSendBoundaryKey = "modelSendBoundary";
 export declare abstract class ModelInstanceHostService<P> extends Service implements ModelInstanceHost<P> {

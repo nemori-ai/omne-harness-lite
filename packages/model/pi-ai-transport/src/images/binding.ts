@@ -24,7 +24,7 @@ export function bindGeneration(
   supplier: Supplier,
   endpoint: GenerationEndpoint,
 ): PiGenerationBinding {
-  const { output, parameters, wire } = record.generation
+  const { output, parameters, wire, usage } = record.generation
   return Object.freeze({
     supplier,
     adoption: recordAdoption(owner, record),
@@ -32,6 +32,7 @@ export function bindGeneration(
     output,
     parameters,
     wire,
+    ...(usage === undefined ? {} : { usage }),
     release: async () => {},
   })
 }
@@ -54,7 +55,10 @@ function bodyOf(
   binding: PiGenerationBinding,
   parameters: readonly GenerationParameter[],
 ): Wire | null {
-  const body: Record<string, string | number | boolean> = { model: binding.supplier.model }
+  const queued = binding.endpoint === 'queue'
+  const body: Record<string, string | number | boolean> = queued
+    ? {}
+    : { model: binding.supplier.model }
   for (const { name, value } of parameters) {
     const field = binding.wire[name]
     const declared = binding.parameters.find(each => each.name === name)
@@ -63,7 +67,7 @@ function bodyOf(
     body[field.field] =
       declared.value.kind === 'integer' && typeof written === 'string' ? Number(written) : written
   }
-  body['stream'] = true
+  if (!queued) body['stream'] = true
   return body
 }
 
@@ -161,6 +165,41 @@ function decoderOf(
   }
 }
 
+/** Reads the answer to a queue submission: the job the upstream accepted, with the addresses to follow it. */
+function queueDecoderOf(): PiResponseDecoder<SentFact> {
+  let submitted = false
+  const address = (value: unknown): string | null => (typeof value === 'string' ? value : null)
+  return {
+    accept(frame) {
+      if (frame.kind === 'end-marker') return { ok: [] }
+      if (submitted) return { failure: protocol('queue-second-submission') }
+      const event: unknown = JSON.parse(writeJsonText(frame.value))
+      if (!isRecord(event)) return { failure: protocol('queue-submission-not-an-object') }
+      const id = event['request_id']
+      const poll = event['status_url']
+      if (typeof id !== 'string' || id === '' || typeof poll !== 'string')
+        return { failure: protocol('queue-submission-without-job') }
+      submitted = true
+      return {
+        ok: [
+          {
+            kind: 'submitted',
+            job: {
+              id,
+              poll,
+              result: address(event['response_url']),
+              cancel: address(event['cancel_url']),
+            },
+          },
+        ],
+      }
+    },
+    end() {
+      return submitted ? { ok: [] } : { failure: protocol('queue-no-submission') }
+    },
+  }
+}
+
 /** How one generation is written for a binding, and how its events are read back; the frames bound a product. */
 export function generationCodec(
   binding: PiGenerationBinding,
@@ -177,7 +216,8 @@ export function generationCodec(
       if (read.kind !== 'ok') return { failure: NOT_DECLARED }
       return { ok: { body: read.value, diagnostics: [], replayPrefix: '', replayCarried: false } }
     },
-    createDecoder: accounting => decoderOf(binding, accounting),
+    createDecoder: accounting =>
+      binding.endpoint === 'queue' ? queueDecoderOf() : decoderOf(binding, accounting),
     frameLimits: {
       maxEventBytes: encoded + 65_536,
       json: { ...limits.json, maxBytes: encoded + 65_536, maxStringLength: encoded },

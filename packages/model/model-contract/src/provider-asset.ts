@@ -66,12 +66,16 @@ export type ProviderAccounting = Readonly<{
   generation?: Readonly<{ requestHeader: string; path: string }>
 }>
 
+export type ProviderAuth = 'bearer' | 'key'
+
 export type ModelProviderBody = Readonly<{
   name: ProviderName
   endpoints: readonly ModelProviderEndpoint[]
   accounting: ProviderAccounting
   credentials: readonly CredentialItemDeclaration[]
   models: readonly CatalogModel[]
+  auth?: ProviderAuth
+  productHosts?: readonly string[]
 }>
 
 /** What a tenant chose over a catalog: the models of each kind that are on, and the default effort of some chat models. */
@@ -96,14 +100,17 @@ export type ModelProviderBodyRejection =
   | 'invalid-credentials'
   | 'duplicate-credential'
   | 'invalid-models'
+  | 'invalid-auth'
+  | 'invalid-product-hosts'
 
 const CREDENTIAL_ITEM = /^[a-zA-Z][a-zA-Z0-9]{0,63}$/u
 const HEADER_NAME = /^[a-z][a-z0-9-]{0,63}$/u
+const PRODUCT_HOST = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?([.][a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/u
 const CREDENTIALS_GROUP = 'credentials'
 const SETTINGS_PROVIDER_ID = MODEL_PROVIDER_CATEGORY
 
 const schemaRead = readBodyText(
-  '{"kind":"model-provider-body","properties":{"name":"string","endpoints":[{"protocol":"string","url":"string","endMarker":"string"}],"accounting":{"place":"string","costUnit":"string","generation":{"requestHeader":"string","path":"string"}},"credentials":[{"item":"string","title":"string","description":"string","impact":"string","clear":"string"}],"models":[{"kind":"string","model":"string","title":"string","input":["string"],"output":["string"],"window":"string","efforts":["string"],"maxQuestions":"string","enabled":"boolean"}]}}',
+  '{"kind":"model-provider-body","properties":{"name":"string","auth":"string","productHosts":["string"],"endpoints":[{"protocol":"string","url":"string","endMarker":"string"}],"accounting":{"place":"string","costUnit":"string","generation":{"requestHeader":"string","path":"string"}},"credentials":[{"item":"string","title":"string","description":"string","impact":"string","clear":"string"}],"models":[{"kind":"string","model":"string","title":"string","input":["string"],"output":["string"],"window":"string","efforts":["string"],"maxQuestions":"string","enabled":"boolean"}]}}',
   {
     maxBytes: 2000,
     maxDepth: 8,
@@ -135,7 +142,19 @@ export function parseModelProviderBody(
     return fail('duplicate-credential')
   const models = modelsOf(field(body, 'models'))
   if (models === undefined) return fail('invalid-models')
-  return succeed({ name, endpoints, accounting, credentials, models })
+  const auth = authOf(field(body, 'auth'))
+  if (auth === 'invalid') return fail('invalid-auth')
+  const productHosts = productHostsOf(field(body, 'productHosts'))
+  if (productHosts === 'invalid') return fail('invalid-product-hosts')
+  return succeed({
+    name,
+    endpoints,
+    accounting,
+    credentials,
+    models,
+    ...(auth === undefined ? {} : { auth }),
+    ...(productHosts === undefined ? {} : { productHosts }),
+  })
 }
 
 export function readModelProviderBody(body: unknown): ModelProviderBody | undefined {
@@ -202,6 +221,19 @@ function endpointsOf(
     out.push({ protocol, url, endMarker })
   }
   return out
+}
+
+function authOf(value: JsonValue | undefined): ProviderAuth | undefined | 'invalid' {
+  if (value === undefined) return undefined
+  return value.kind === 'string' && (value.value === 'bearer' || value.value === 'key')
+    ? value.value
+    : 'invalid'
+}
+
+function productHostsOf(value: JsonValue | undefined): readonly string[] | undefined | 'invalid' {
+  if (value === undefined) return undefined
+  const hosts = textsOf(value)
+  return hosts !== undefined && hosts.every(host => PRODUCT_HOST.test(host)) ? hosts : 'invalid'
 }
 
 function accountingOf(value: JsonValue | undefined): ModelProviderBody['accounting'] | undefined {

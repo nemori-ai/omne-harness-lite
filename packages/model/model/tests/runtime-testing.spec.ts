@@ -593,9 +593,10 @@ it('rejects each incomplete dependency without invoking any dependency method', 
     }),
   }
   for (const [name, port] of Object.entries(dependencies)) {
-    // `lookupCost` is optional on the send boundary and the runtime never calls it.
+    // The send boundary may leave out `lookupCost`, `follow` and `cancelJob`.
+    const optional = ['lookupCost', 'follow', 'cancelJob']
     for (const method of Object.keys(port).filter(
-      key => typeof Reflect.get(port, key) === 'function' && key !== 'lookupCost',
+      key => typeof Reflect.get(port, key) === 'function' && !optional.includes(key),
     )) {
       for (const replacement of [undefined, null, 1]) {
         const broken = { ...dependencies, [name]: { ...port, [method]: replacement } }

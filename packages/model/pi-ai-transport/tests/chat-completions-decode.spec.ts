@@ -1083,6 +1083,7 @@ describe('account of a response that fails after its finish', () => {
         request: REQUEST,
         accounting: OPENROUTER_ACCOUNTING,
       }),
+      url: new URL('https://api.test.example/v1/'),
       endMarker: GATEWAY_END_MARKER,
       limits: { maxEventBytes: 65_536, json: LIMITS.toolArguments },
       received: () => false,

@@ -94,6 +94,9 @@ export function createSendInterruption<P>(inner: ModelSendBoundary<P>): SendInte
       }
       return { ...result, facts: untilEnded(result.facts, unregister) }
     },
+    ...(inner.lookupCost === undefined ? {} : { lookupCost: inner.lookupCost.bind(inner) }),
+    ...(inner.follow === undefined ? {} : { follow: inner.follow.bind(inner) }),
+    ...(inner.cancelJob === undefined ? {} : { cancelJob: inner.cancelJob.bind(inner) }),
   }
 
   return {

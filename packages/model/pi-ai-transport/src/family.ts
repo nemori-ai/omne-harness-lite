@@ -104,6 +104,7 @@ export type GenerationWireField = Readonly<{
   field: string
   values?: Readonly<Record<string, string>>
 }>
+export type GenerationUsage = Readonly<{ header: string; unit: string }>
 export type PiGenerationBinding = Readonly<{
   supplier: Supplier
   adoption: Adoption
@@ -111,6 +112,7 @@ export type PiGenerationBinding = Readonly<{
   output: GenerationOutput
   parameters: readonly GenerationParameterDeclaration[]
   wire: Readonly<Partial<Record<GenerationParameterName, GenerationWireField>>>
+  usage?: GenerationUsage
   release(): Promise<void>
 }>
 export type PiFamilyBinding =

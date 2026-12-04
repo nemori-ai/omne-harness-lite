@@ -17,6 +17,7 @@ import {
   type ModelClock,
   type ModelSendBoundary,
   type ModelRetryPolicy,
+  type JobHandle,
   type SendDemand,
   type Publication,
   type ExecutionRef,
@@ -25,6 +26,7 @@ import {
 import { createObservation } from './observation.ts'
 import { executionFailure, verdictOf } from './commands/execution-write.ts'
 import { createReceiver, newOperation, type TerminalCompetition } from './receive.ts'
+import { deadlinePassed } from './job-deadline.ts'
 import { createRetryStage } from './retry-stage.ts'
 import { endLive } from './live/ending.ts'
 import type { DriverLive } from './live/hosting.ts'
@@ -59,7 +61,21 @@ type Stage<P> =
   | { kind: 'send'; demand: SendDemand<P> }
   | { kind: 'not-sent'; demand: SendDemand<P>; refusal: ModelFailure }
   | { kind: 'unsent'; demand: SendDemand<P> }
-  | { kind: 'receive'; receiver: Receiver<P>; execution: ExecutionRef; live?: LiveFinish }
+  | {
+      kind: 'receive'
+      receiver: Receiver<P>
+      execution: ExecutionRef
+      demand: SendDemand<P>
+      live?: LiveFinish
+    }
+  | {
+      kind: 'job'
+      demand: SendDemand<P>
+      execution: ExecutionRef
+      job: JobHandle
+      nextAt: string
+      cancelAsked?: boolean
+    }
   | {
       kind: 'live'
       runner: LiveRunner
@@ -231,6 +247,29 @@ async function resumedStage<P>(
   latest: DispatchRecord,
 ): Reply<Stage<P>> {
   const ending = recovery.logicalTerminal
+  if (ending === null && latest.job !== undefined && latest.terminal === null) {
+    const request = await commands.loadRequest(input)
+    if ('failure' in request) return request
+    return {
+      ok: {
+        kind: 'job',
+        execution,
+        job: latest.job,
+        nextAt: '1970-01-01T00:00:00Z',
+        demand: {
+          principal: input.principal,
+          tenant: input.tenant,
+          call: input.call,
+          execution,
+          dispatch: latest.dispatch,
+          request: request.ok,
+          supplier: latest.supplier,
+          consumer: recovery.state.consumer,
+          initiator: recovery.initiator,
+        },
+      },
+    }
+  }
   if (ending !== null || latest.materialization !== null) {
     const live: LiveFinish | undefined =
       recovery.request.kind === 'live' ? { events: 'unknown', runner: null } : undefined
@@ -279,76 +318,12 @@ async function notSentTerminal<P>(
     return blocked('dispatch-record-unconfirmed')
   }
 }
-export function createModelDriver<P>(
-  commands: ModelCommands<P>,
-  instances: ModelInstanceHost<P>,
-  clock: ModelClock,
-  configuration: {
-    observerBufferBytes: number
-    observerCheckIntervalMs: number
-    outputBatchBytes: number
-    outputBatchDelayMs: number
-  },
-  send: ModelSendBoundary<P>,
-  retry: ModelRetryPolicy<P>,
-  live: DriverLive<P>,
-) {
-  const activities = new Map<string, Activity<P>>()
-  const running = new Set<string>()
-  const open = new Set<string>()
-  const refreshes = new Map<string, { requested: boolean; completion: Promise<void> }>()
-  const retryStep = createRetryStage({ commands, retry, clock, instances })
-  function admitted(input: Pick<ModelDriveInput<P>, 'tenant' | 'call'>) {
-    const key = keyOf(input)
-    if (key) open.add(key)
-  }
-  function ended(input: Pick<ModelDriveInput<P>, 'tenant' | 'call'>) {
-    const key = keyOf(input)
-    if (key) open.delete(key)
-  }
-  function counts(): Readonly<{ pending: number; running: number }> {
-    let pending = 0
-    for (const key of open) if (!running.has(key)) pending++
-    return { pending, running: running.size }
-  }
-  async function refresh(input: Pick<ModelDriveInput<P>, 'tenant' | 'call'>) {
-    const key = keyOf(input)
-    const active = key && activities.get(key)
-    if (!active) return
-    const epoch = active.view.epoch()
-    const current = await commands.loadRecovery(active.claim)
-    if ('ok' in current) active.view.refresh(current.ok.state, epoch)
-  }
-  function refreshProjection(input: Pick<ModelDriveInput<P>, 'tenant' | 'call'>) {
-    requestRefresh(input, 'receive')
-  }
-  function requestRefresh(
-    input: Pick<ModelDriveInput<P>, 'tenant' | 'call'>,
-    source: 'control' | 'receive' = 'control',
-  ) {
-    const callKey = keyOf(input)
-    if (!callKey) return
-    const key = JSON.stringify([callKey, source])
-    const pending = refreshes.get(key)
-    if (pending) {
-      pending.requested = true
-      return
-    }
-    const work = { requested: true, completion: Promise.resolve() }
-    refreshes.set(key, work)
-    work.completion = (async () => {
-      try {
-        while (work.requested) {
-          work.requested = false
-          try {
-            await refresh(input)
-          } catch {}
-        }
-      } finally {
-        refreshes.delete(key)
-      }
-    })()
-  }
+function createSettlement<P>(deps: {
+  commands: ModelCommands<P>
+  refreshProjection(input: Pick<ModelDriveInput<P>, 'tenant' | 'call'>): void
+  ended(input: Pick<ModelDriveInput<P>, 'tenant' | 'call'>): void
+}) {
+  const { commands, refreshProjection, ended } = deps
   async function prepareSettlement(
     active: Activity<P>,
     entry: Finishing<P>,
@@ -458,6 +433,80 @@ export function createModelDriver<P>(
     ended(active.claim)
     return { ok: undefined }
   }
+  return { settle }
+}
+export function createModelDriver<P>(
+  commands: ModelCommands<P>,
+  instances: ModelInstanceHost<P>,
+  clock: ModelClock,
+  configuration: {
+    observerBufferBytes: number
+    observerCheckIntervalMs: number
+    outputBatchBytes: number
+    outputBatchDelayMs: number
+    jobFollowIntervalMs: number
+  },
+  send: ModelSendBoundary<P>,
+  retry: ModelRetryPolicy<P>,
+  live: DriverLive<P>,
+) {
+  const activities = new Map<string, Activity<P>>()
+  const running = new Set<string>()
+  const open = new Set<string>()
+  const refreshes = new Map<string, { requested: boolean; completion: Promise<void> }>()
+  const retryStep = createRetryStage({ commands, retry, clock, instances })
+  function admitted(input: Pick<ModelDriveInput<P>, 'tenant' | 'call'>) {
+    const key = keyOf(input)
+    if (key) open.add(key)
+  }
+  function ended(input: Pick<ModelDriveInput<P>, 'tenant' | 'call'>) {
+    const key = keyOf(input)
+    if (key) open.delete(key)
+  }
+  function counts(): Readonly<{ pending: number; running: number }> {
+    let pending = 0
+    for (const key of open) if (!running.has(key)) pending++
+    return { pending, running: running.size }
+  }
+  async function refresh(input: Pick<ModelDriveInput<P>, 'tenant' | 'call'>) {
+    const key = keyOf(input)
+    const active = key && activities.get(key)
+    if (!active) return
+    const epoch = active.view.epoch()
+    const current = await commands.loadRecovery(active.claim)
+    if ('ok' in current) active.view.refresh(current.ok.state, epoch)
+  }
+  function refreshProjection(input: Pick<ModelDriveInput<P>, 'tenant' | 'call'>) {
+    requestRefresh(input, 'receive')
+  }
+  function requestRefresh(
+    input: Pick<ModelDriveInput<P>, 'tenant' | 'call'>,
+    source: 'control' | 'receive' = 'control',
+  ) {
+    const callKey = keyOf(input)
+    if (!callKey) return
+    const key = JSON.stringify([callKey, source])
+    const pending = refreshes.get(key)
+    if (pending) {
+      pending.requested = true
+      return
+    }
+    const work = { requested: true, completion: Promise.resolve() }
+    refreshes.set(key, work)
+    work.completion = (async () => {
+      try {
+        while (work.requested) {
+          work.requested = false
+          try {
+            await refresh(input)
+          } catch {}
+        }
+      } finally {
+        refreshes.delete(key)
+      }
+    })()
+  }
+  const { settle } = createSettlement({ commands, refreshProjection, ended })
   async function finish(
     active: Activity<P>,
     entry: Finishing<P>,
@@ -655,6 +704,7 @@ export function createModelDriver<P>(
     active.stage = {
       kind: 'receive',
       execution: demand.execution,
+      demand,
       receiver: receiverOf(active, demand, sent.window, sent.facts, input),
     }
     refreshProjection(input)
@@ -669,6 +719,69 @@ export function createModelDriver<P>(
     input: ModelDriveInput<P>,
   ) =>
     receiverFor(receiving, active.view, { demand, window, facts }, () => refreshProjection(input))
+  async function followJob(
+    active: Activity<P>,
+    entry: Extract<Stage<P>, { kind: 'job' }>,
+    input: ModelDriveInput<P>,
+    signal: AbortSignal,
+  ): Reply<void> {
+    const waited = await clock.waitUntil(entry.nextAt, signal)
+    if (waited === 'cancelled') return { ok: undefined }
+    const current = await commands.loadRecovery(entry.demand)
+    if ('failure' in current) return current
+    const now = clock.now()
+    const sdue = current.ok.request.kind === 'generation' ? current.ok.request.deadline : null
+    if (sdue !== null && deadlinePassed(now, sdue)) {
+      await send.cancelJob?.(entry.demand, signal).catch(() => 'unavailable' as const)
+      active.stage = finishing(
+        entry.execution,
+        {
+          kind: 'failed',
+          fault: {
+            cause: 'upstream-unavailable',
+            upstreamStatus: null,
+            diagnostic: 'job-deadline',
+          },
+        },
+        null,
+        { resolved: true },
+      )
+      return { ok: undefined }
+    }
+    const control = current.ok.state.control
+    if (control.kind === 'requested' && control.intent === 'cancel' && entry.cancelAsked !== true) {
+      entry.cancelAsked = true
+      await send.cancelJob?.(entry.demand, signal).catch(() => 'unavailable' as const)
+    }
+    const follow = send.follow
+    if (follow === undefined)
+      return { failure: { kind: 'invalid', field: 'follow', reason: 'not-provided' } }
+    const answer = await follow(entry.demand, signal)
+    if (answer.kind === 'finished') {
+      const current = await commands.loadRecovery(entry.demand)
+      if ('failure' in current) return current
+      const window = randomUUID()
+      const opened = await commands.openReceiveWindow({
+        ...entry.execution,
+        operation: newOperation(),
+        expected: current.ok.state.revision,
+        dispatch: entry.demand.dispatch,
+        window,
+      })
+      if ('failure' in opened) return { failure: opened.failure }
+      active.stage = {
+        kind: 'receive',
+        execution: entry.execution,
+        demand: entry.demand,
+        receiver: receiverOf(active, entry.demand, window, answer.facts, input),
+      }
+      return { ok: undefined }
+    }
+    entry.nextAt = new Date(
+      Date.parse(clock.now()) + configuration.jobFollowIntervalMs,
+    ).toISOString()
+    return { ok: undefined }
+  }
   async function receiveDispatch(
     active: Activity<P>,
     entry: Extract<Stage<P>, { kind: 'receive' }>,
@@ -685,7 +798,17 @@ export function createModelDriver<P>(
     }
     if (!received.ok) return { ok: false }
     const { receiver, live } = entry
-    const { termination, failure } = received.ok
+    const { termination, failure, job } = received.ok
+    if (job !== undefined && termination === null) {
+      active.stage = {
+        kind: 'job',
+        demand: entry.demand,
+        execution: entry.execution,
+        job,
+        nextAt: new Date(Date.parse(clock.now()) + configuration.jobFollowIntervalMs).toISOString(),
+      }
+      return { ok: true }
+    }
     active.stage = finishing(
       entry.execution,
       termination,
@@ -704,7 +827,13 @@ export function createModelDriver<P>(
     const ended = await endLive(commands, active.claim, runner, entry.ending, signal)
     const receiver = receiverOf(active, demand, window, ended.facts, input)
     const live = { runner, events: { last: ended.last } }
-    active.stage = { kind: 'receive', execution: entry.execution, receiver, live }
+    active.stage = {
+      kind: 'receive',
+      execution: entry.execution,
+      demand: entry.demand,
+      receiver,
+      live,
+    }
   }
   async function sendOrSettle(
     active: Activity<P>,
@@ -762,10 +891,19 @@ export function createModelDriver<P>(
     }
     const sent = await sendOrSettle(active, input, signal)
     if ('failure' in sent) return sent
-    if (active.stage.kind === 'live') await liveDispatch(active, active.stage, input, signal)
-    if (active.stage.kind === 'receive') {
-      const received = await receiveDispatch(active, active.stage, signal, competition)
-      if ('failure' in received) return received
+    for (;;) {
+      if (active.stage.kind === 'live') await liveDispatch(active, active.stage, input, signal)
+      if (active.stage.kind === 'receive') {
+        const received = await receiveDispatch(active, active.stage, signal, competition)
+        if ('failure' in received) return received
+      }
+      if (active.stage.kind === 'job') {
+        const followed = await followJob(active, active.stage, input, signal)
+        if ('failure' in followed) return followed
+        if (signal.aborted) break
+        continue
+      }
+      break
     }
     if (active.stage.kind === 'failed') return { failure: active.stage.failure }
     return { ok: active.stage.kind === 'finish' ? active.stage : null }
