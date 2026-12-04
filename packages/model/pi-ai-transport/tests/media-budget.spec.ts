@@ -243,9 +243,9 @@ describe('the whole-request limit of an LLM request', () => {
       { key: 'b', step: 2048 },
       { key: 'b', step: 1024 },
     ])
-    expect(sent.receipt.omitted?.map(each => [each.reference.key, each.reason, each.placeholder])).toEqual([
-      ['a', 'request-over-limit', MEDIA_OMITTED_TEXT],
-    ])
+    expect(
+      sent.receipt.omitted?.map(each => [each.reference.key, each.reason, each.placeholder]),
+    ).toEqual([['a', 'request-over-limit', MEDIA_OMITTED_TEXT]])
     expect(sent.receipt.media?.map(medium => medium.bytes)).toEqual(['120', '4000'])
     await sent.close()
   })

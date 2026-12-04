@@ -132,7 +132,11 @@ function chatSend(
         const accepted = binding.mediaLimits(reference)
         if (accepted === null)
           return Promise.resolve({
-            failure: { kind: 'unsupported' as const, field: 'request.media', adapter: binding.adoption },
+            failure: {
+              kind: 'unsupported' as const,
+              field: 'request.media',
+              adapter: binding.adoption,
+            },
           })
         if (read === undefined)
           return Promise.resolve({

@@ -88,9 +88,7 @@ export function byteLimitOf(record: GatewayRecord, metric: string): number | und
 }
 
 /** The whole request byte limit this record declares, when it declares a valid one. */
-export function optionalRequestBytes(
-  record: GatewayRecord,
-): Readonly<{ requestBytes?: number }> {
+export function optionalRequestBytes(record: GatewayRecord): Readonly<{ requestBytes?: number }> {
   const limit = record.profile.limits.find(each => each.metric === 'request-bytes')
   if (limit === undefined) return {}
   const bytes = Number(limit.provided)

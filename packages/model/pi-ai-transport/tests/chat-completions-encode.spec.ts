@@ -1219,7 +1219,10 @@ describe('encode: an image left out for the size of the request', () => {
     expect(messagesOf(outcome)).toEqual([
       {
         role: 'user',
-        content: [{ type: 'text', text: 'a' }, { type: 'text', text: MEDIA_OMITTED_TEXT }],
+        content: [
+          { type: 'text', text: 'a' },
+          { type: 'text', text: MEDIA_OMITTED_TEXT },
+        ],
       },
     ])
   })
@@ -1244,7 +1247,10 @@ describe('encode: an image left out for the size of the request', () => {
         role: 'user',
         content: [
           { type: 'text', text: MEDIA_OMITTED_TEXT },
-          { type: 'image_url', image_url: { url: `data:image/png;base64,${data}`, detail: 'auto' } },
+          {
+            type: 'image_url',
+            image_url: { url: `data:image/png;base64,${data}`, detail: 'auto' },
+          },
         ],
       },
     ])

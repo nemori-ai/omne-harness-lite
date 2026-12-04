@@ -196,7 +196,13 @@ async function fitToLimit(
     }
   const planned = await plannedOf(plan.targets)
   if (planned === null)
-    return { failure: { kind: 'unavailable', dependency: 'model-media', diagnostic: 'media-step-vanished' } }
+    return {
+      failure: {
+        kind: 'unavailable',
+        dependency: 'model-media',
+        diagnostic: 'media-step-vanished',
+      },
+    }
   const omittedReferences = referencesOfKeys(plan.omitted)
   const encoded = send.encode(planned, resent, omittedReferences)
   if ('failure' in encoded) return { failure: encoded.failure }
