@@ -29,7 +29,12 @@ describe('an operation of the session protocol done in process, on the release t
         const tenantText = savedTenant(tree.home)
         const alice = { login: await loginTextOf(savedLoginProof(tree.home)), tenant: tenantText }
         const listed = await tree.cli(['list-models'])
-        const routes = [...listed.stdout.matchAll(/"route":"([^"]+)"/gu)].map(found => found[1]!)
+        const models = (
+          JSON.parse(listed.stdout) as {
+            body: { models: { route: string; selectable: boolean }[] }
+          }
+        ).body.models
+        const routes = models.filter(model => model.selectable).map(model => model.route)
         const read = await tree.cli(['read-model-selection', '--session', session])
         const current = /"model":"([^"]+)"/u.exec(read.stdout)?.[1]
         const route = routes.find(each => each !== current)!

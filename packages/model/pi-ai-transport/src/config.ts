@@ -23,7 +23,7 @@ export type DecisionsEndpoint = 'decisions' | 'decisions-v1'
 
 export type LiveEndpoint = 'live-sessions'
 
-export type GenerationEndpoint = 'images' | 'queue'
+export type GenerationEndpoint = 'images' | 'queue' | 'videos' | 'speech'
 
 export type ProviderEndpoint =
   | EngineEndpoint
@@ -31,7 +31,7 @@ export type ProviderEndpoint =
   | LiveEndpoint
   | GenerationEndpoint
 
-export type Framing = 'events' | 'whole' | 'socket' | 'job'
+export type Framing = 'events' | 'whole' | 'socket' | 'job' | 'media'
 
 /** Every interface a provider can offer, with the kind of model it serves and its framing. */
 export const PROTOCOLS = {
@@ -43,6 +43,8 @@ export const PROTOCOLS = {
   'live-sessions': { kind: 'live', framing: 'socket' },
   images: { kind: 'generation', framing: 'events' },
   queue: { kind: 'generation', framing: 'job' },
+  videos: { kind: 'generation', framing: 'job' },
+  speech: { kind: 'generation', framing: 'media' },
 } as const satisfies Readonly<
   Record<ProviderEndpoint, Readonly<{ kind: ModelKind; framing: Framing }>>
 >
@@ -74,6 +76,8 @@ export type PiTransportLimits = Readonly<{
   connectRetry?: ConnectRetryLimits
   maxDecisionBytes?: number
   maxProductBytes?: number
+  maxDownloadBytes?: number
+  maxRequestBytes?: number
   maxErrorBodyBytes: number
   maxEventBytes: number
   json: JsonLimits
@@ -277,6 +281,8 @@ function checkLimits(limits: PiTransportLimits): PiTransportLimits {
     connectRetry,
     maxDecisionBytes,
     maxProductBytes,
+    maxDownloadBytes,
+    maxRequestBytes,
     maxErrorBodyBytes,
     maxEventBytes,
     json,
@@ -294,6 +300,10 @@ function checkLimits(limits: PiTransportLimits): PiTransportLimits {
     throw new RangeError('limits.maxDecisionBytes must be absent or a positive integer')
   if (maxProductBytes !== undefined && !isPositiveInteger(maxProductBytes))
     throw new RangeError('limits.maxProductBytes must be absent or a positive integer')
+  if (maxDownloadBytes !== undefined && !isPositiveInteger(maxDownloadBytes))
+    throw new RangeError('limits.maxDownloadBytes must be absent or a positive integer')
+  if (maxRequestBytes !== undefined && !isPositiveInteger(maxRequestBytes))
+    throw new RangeError('limits.maxRequestBytes must be absent or a positive integer')
   if (!isPositiveInteger(maxErrorBodyBytes))
     throw new RangeError('limits.maxErrorBodyBytes must be a positive integer')
   if (!isPositiveInteger(maxEventBytes))
@@ -304,6 +314,8 @@ function checkLimits(limits: PiTransportLimits): PiTransportLimits {
     ...(checkedRetry === undefined ? {} : { connectRetry: checkedRetry }),
     ...(maxDecisionBytes === undefined ? {} : { maxDecisionBytes }),
     ...(maxProductBytes === undefined ? {} : { maxProductBytes }),
+    ...(maxDownloadBytes === undefined ? {} : { maxDownloadBytes }),
+    ...(maxRequestBytes === undefined ? {} : { maxRequestBytes }),
     maxErrorBodyBytes,
     maxEventBytes,
     json: checkJsonLimits(json),

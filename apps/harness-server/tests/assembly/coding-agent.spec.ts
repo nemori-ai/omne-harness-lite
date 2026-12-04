@@ -114,8 +114,8 @@ describe('the coding entry of the release mapping', () => {
     expect(contentDigest(JSON.parse(JSON.stringify(entry.definition)))).toBe(entry.candidate.digest)
   })
 
-  it('the initial model route names an official OpenAI profile (openai/gpt-6.1-sol)', () => {
-    expect(entry.initialModelSelection?.name).toBe('openai/gpt-6.1-sol')
+  it('the initial model route names an official OpenAI profile (openai/gpt-6.2-sol)', () => {
+    expect(entry.initialModelSelection?.name).toBe('openai/gpt-6.2-sol')
     const routes = officialOpenAiProfiles({
       retryPolicy: { owner: 'test', name: 'retry', revision: '1', digest: '0'.repeat(64) },
       compactionTriggerPercent: '80',

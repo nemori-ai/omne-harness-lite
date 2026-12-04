@@ -54,18 +54,18 @@ describe('a tenant chooses which models of the provider are on (C4, C5, C10)', (
         expect(off.filter(model => model.route === 'gpt-6-luna')).toHaveLength(1)
         for (const model of off) expect([model.selectable, model.reasons]).toEqual([false, []])
 
-        await setModelSwitches(tree, { 'moonshotai/kimi-k3': true, 'openai/gpt-6.1-sol': false })
+        await setModelSwitches(tree, { 'openai/gpt-6.1-sol': true, 'openai/gpt-6.2-sol': false })
         const after = await listOf(tree.cli)
         const of = (route: string) => after.find(model => model.route === route)
-        expect(of('moonshotai/kimi-k3')).toMatchObject({ selectable: true, enabled: true })
-        expect(of('openai/gpt-6.1-sol')).toMatchObject({ selectable: false, enabled: false })
+        expect(of('openai/gpt-6.1-sol')).toMatchObject({ selectable: true, enabled: true })
+        expect(of('openai/gpt-6.2-sol')).toMatchObject({ selectable: false, enabled: false })
 
         const other = await otherTenant(tree)
         const theirs = await listOf(other.cli)
-        expect(theirs.find(model => model.route === 'moonshotai/kimi-k3')).toMatchObject({
+        expect(theirs.find(model => model.route === 'openai/gpt-6.1-sol')).toMatchObject({
           enabled: false,
         })
-        expect(theirs.find(model => model.route === 'openai/gpt-6.1-sol')).toMatchObject({
+        expect(theirs.find(model => model.route === 'openai/gpt-6.2-sol')).toMatchObject({
           enabled: true,
         })
       })
@@ -79,13 +79,13 @@ describe('a tenant chooses which models of the provider are on (C4, C5, C10)', (
     async () => {
       const exitCode = await onReleaseTree({ script: toolCallsThenText(() => []) }, async tree => {
         const session = await settledSession(tree, 'hello')
-        await setModelSwitches(tree, { 'openai/gpt-6.1-sol': false, 'openai/gpt-6-astra': false })
+        await setModelSwitches(tree, { 'openai/gpt-6.2-sol': false, 'openai/gpt-6.2-astra': false })
         const tenant = tenantOf(savedTenant(tree.home))
         const refused = await tree.clients.session['select-model']({
           tenant,
           session,
           controlId: 'select-off',
-          model: 'openai/gpt-6-astra',
+          model: 'openai/gpt-6.2-astra',
         })
         expect(refused).toMatchObject({ outcome: 'invalid', body: { reason: 'excluded' } })
         const before = tree.modelAuthorizations().length

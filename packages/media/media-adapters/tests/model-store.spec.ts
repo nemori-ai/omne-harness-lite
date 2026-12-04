@@ -7,6 +7,10 @@ import { ok, png, T1, T2, world } from './world.ts'
 const holder = { owner: 'model-tools', work: 'session-1', position: 'call-1', purpose: 'generate' }
 const PICTURE = png(4, 3, 1)
 
+async function* once(bytes: Uint8Array): AsyncGenerator<Uint8Array> {
+  yield bytes
+}
+
 function storeOver(custody: Pick<Custody, 'put'> | undefined) {
   return createModelProductStore<string>(() => custody)
 }
@@ -17,7 +21,14 @@ const store = (
   tenant = T1,
 ) =>
   over.store(
-    { principal: 'someone', tenant, call: 'mcall_1' as never, holder, mediaType, bytes },
+    {
+      principal: 'someone',
+      tenant,
+      call: 'mcall_1' as never,
+      holder,
+      mediaType,
+      bytes: once(bytes),
+    },
     new AbortController().signal,
   )
 

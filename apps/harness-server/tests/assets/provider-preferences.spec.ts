@@ -91,7 +91,7 @@ describe('the preferences a tenant holds on a release provider (C4, C6)', () => 
     if (!('ok' in answer)) throw new Error(JSON.stringify(answer))
     expect(enabledOf(answer.ok)).toEqual(RELEASE_ENABLED_MODELS)
     expect(answer.ok.enabled.decisions.size).toBe(3)
-    expect(answer.ok.enabled.llm.has('openai/gpt-6.1-sol')).toBe(true)
+    expect(answer.ok.enabled.llm.has('openai/gpt-6.2-sol')).toBe(true)
     expect(answer.ok.efforts.size).toBe(0)
   })
 
@@ -99,15 +99,15 @@ describe('the preferences a tenant holds on a release provider (C4, C6)', () => 
     const answer = await read(
       ctxWith(async () => [
         view('model-switches', {
-          llm: { 'openai/gpt-6.1-sol': false, 'moonshotai/kimi-k3': true },
+          llm: { 'openai/gpt-6.2-sol': false, 'openai/gpt-6.1-sol': true },
         }),
         view('model-reasoning-efforts', { 'anthropic/claude-opus-5.5': 'high' }),
         view('model-switches', { llm: { 'anthropic/claude-opus-5.5': false } }, 'elsewhere'),
       ]),
     )
     if (!('ok' in answer)) throw new Error(JSON.stringify(answer))
-    expect(answer.ok.enabled.llm.has('openai/gpt-6.1-sol')).toBe(false)
-    expect(answer.ok.enabled.llm.has('moonshotai/kimi-k3')).toBe(true)
+    expect(answer.ok.enabled.llm.has('openai/gpt-6.2-sol')).toBe(false)
+    expect(answer.ok.enabled.llm.has('openai/gpt-6.1-sol')).toBe(true)
     expect(answer.ok.enabled.llm.has('anthropic/claude-opus-5.5')).toBe(true)
     expect([...answer.ok.efforts]).toEqual([['anthropic/claude-opus-5.5', 'high']])
   })

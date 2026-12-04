@@ -24,6 +24,7 @@ export function delegatedCommands(commands: ModelCommands<unknown>): ModelComman
     decideRetry: input => commands.decideRetry(input),
     settle: input => commands.settle(input),
     control: input => commands.control(input),
+    recordPropagation: input => commands.recordPropagation(input),
     acquireRead: input => commands.acquireRead(input),
     nextRead: input => commands.nextRead(input),
     endRead: input => commands.endRead(input),

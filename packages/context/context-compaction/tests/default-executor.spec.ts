@@ -39,6 +39,8 @@ function fixture(
     loseAdmission?: boolean
     loseAck?: boolean
     invalidPreparation?: boolean
+    meter?: 'deferred-media' | Readonly<{ fail: 'invalid' | 'unsupported' | 'unavailable' }>
+    admit?: 'denied' | 'invalid'
   } = {},
 ) {
   const input = options.request ?? request()
@@ -61,6 +63,7 @@ function fixture(
   const admitted: unknown[] = []
   let loseAdmission = options.loseAdmission ?? false
   let loseAck = options.loseAck ?? false
+  let measurements = 0
   const supplier = input.input.target.profile.profile.definition.suppliers[0]
   const basis = {
     supplier,
@@ -95,6 +98,14 @@ function fixture(
             meter: {
               basis,
               async measure(given) {
+                measurements++
+                const meter = options.meter
+                if (typeof meter === 'object')
+                  return meter.fail === 'unavailable'
+                    ? fail({ kind: 'unavailable', dependency: 'meter', diagnostic: 'meter away' })
+                    : meter.fail === 'invalid'
+                      ? fail({ kind: 'invalid', field: 'tokenInput', reason: 'schema' })
+                      : fail({ kind: 'unsupported', field: 'representation', adapter: adoption })
                 const compacted = given.assembled.messages.some(
                   message => message.role === 'compaction',
                 )
@@ -102,7 +113,20 @@ function fixture(
                   message.blocks.some(block => block.id === 'compaction-summary-instruction'),
                 )
                 return succeed({
-                  kind: 'complete',
+                  ...(meter === 'deferred-media'
+                    ? {
+                        kind: 'deferred-media' as const,
+                        references: [
+                          {
+                            storage: 'media',
+                            key: 'screenshot',
+                            mediaType: 'image/png',
+                            bytes: '2048',
+                            digest: 'f'.repeat(64),
+                          },
+                        ] as const,
+                      }
+                    : { kind: 'complete' as const }),
                   inputDigest: 'fixture',
                   counting: [basis],
                   checks: [
@@ -169,6 +193,9 @@ function fixture(
     calls: {
       async admit(given) {
         admissions++
+        if (options.admit === 'denied') return fail({ kind: 'denied', action: 'admit' })
+        if (options.admit === 'invalid')
+          return fail({ kind: 'invalid', field: '/request/toolChoice', reason: 'unsupported' })
         admitted.push(given.request)
         expect(given.request).toMatchObject({ kind: 'llm', tools: [], toolChoice: 'none' })
         calls.set(given.call, {
@@ -288,6 +315,7 @@ function fixture(
     counts: () => ({ admissions, acks, cancellations }),
     admitted: () => admitted,
     preparations: () => preparations,
+    measurements: () => measurements,
     restart(configuration?: DefaultCompactionConfiguration) {
       executor = create(configuration)
     },
@@ -367,6 +395,57 @@ it('terminates an invalid frozen summary request without repeatedly preparing or
   expect((await f.drive()).outcome).toMatchObject({ kind: 'failed', reason: 'execution-failed' })
   expect(f.preparations()).toBe(1)
   expect(f.counts().admissions).toBe(0)
+})
+
+// Model SPEC, measurement: while referenced bytes are unread the estimate counts the images from
+// their media facts and answers that media are pending; the byte limits are checked at materialization.
+it('summarizes a history whose media are still unread, as every other measurement consumer does', async () => {
+  const f = fixture({ meter: 'deferred-media' })
+  ok(await f.provider.service.admit({ ...access, request: f.input }))
+  expect((await f.drive()).outcome).toMatchObject({ kind: 'completed' })
+  expect(f.counts().admissions).toBe(1)
+})
+
+it.each(['invalid', 'unsupported'] as const)(
+  'ends the task when the meter answers %s, since the same frozen input answers it again',
+  async refusal => {
+    const f = fixture({ meter: { fail: refusal } })
+    ok(await f.provider.service.admit({ ...access, request: f.input }))
+    const result = await f.drive(1)
+    expect(result.outcome).toMatchObject({ kind: 'failed', reason: 'execution-failed' })
+    expect(result.outcome).toHaveProperty('diagnostic', expect.stringContaining(refusal))
+    const measured = f.measurements()
+    f.restart()
+    expect(await f.drive(1)).toEqual(result)
+    expect(f.measurements()).toBe(measured)
+    expect(f.counts().admissions).toBe(0)
+  },
+)
+
+// A refused admission leaves no call behind, so the task can end without claiming more than it knows.
+it.each(['denied', 'invalid'] as const)(
+  'ends the task when Model refuses to admit the summary call (%s)',
+  async refusal => {
+    const f = fixture({ admit: refusal })
+    ok(await f.provider.service.admit({ ...access, request: f.input }))
+    const result = await f.drive(3)
+    expect(result.outcome).toMatchObject({ kind: 'failed', reason: 'execution-failed' })
+    expect(result.outcome).toHaveProperty('diagnostic', expect.stringContaining(refusal))
+    expect(result.physical).toBe('settled')
+    f.restart()
+    expect(await f.drive(1)).toEqual(result)
+    expect(f.counts().admissions).toBe(1)
+  },
+)
+
+it('keeps the task pending while the meter is unavailable, and answers why', async () => {
+  const f = fixture({ meter: { fail: 'unavailable' } })
+  ok(await f.provider.service.admit({ ...access, request: f.input }))
+  for (let i = 0; i < 3; i++)
+    expect(await f.provider.reconcile(f.input.ref)).toMatchObject({
+      failure: { kind: 'unavailable', diagnostic: expect.stringContaining('meter away') },
+    })
+  expect(ok(await f.store.read(f.input.ref))?.state).toMatchObject({ phase: 'pending' })
 })
 
 it('reports an internal summary input limit without a model call or recursive task after restart', async () => {

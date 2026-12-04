@@ -73,6 +73,7 @@ const METHODS = {
     'decideRetry',
     'settle',
     'control',
+    'recordPropagation',
     'acquireRead',
     'nextRead',
     'endRead',

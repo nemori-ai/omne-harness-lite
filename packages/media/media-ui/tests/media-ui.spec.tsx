@@ -634,6 +634,32 @@ describe('消息里一块非文字内容', () => {
     return blobs
   }
 
+  it('文件块的类型是视频时放播放器，开头不自动播，读的是原件', async () => {
+    const media = fakeMedia(4)
+    media.stored.set('key-video', {
+      mediaType: 'video/mp4',
+      bytes: new Uint8Array([1, 2, 3]),
+    })
+    const blobs = keptBlobs()
+    const { shell } = await mounted(media)
+    const video = {
+      ...picture,
+      kind: 'file',
+      id: 'blk_video',
+      ref: { ...ref, key: 'key-video', mediaType: 'video/mp4', bytes: '3' },
+      facts: { kind: 'file' },
+    }
+    render(<>{drawn(shell, video)}</>)
+    await settle()
+    const player = document.querySelector('video')
+    expect(player?.getAttribute('src')).toBe('blob:made-1')
+    expect(player?.hasAttribute('controls')).toBe(true)
+    expect(player?.hasAttribute('autoplay')).toBe(false)
+    expect(reads(media).every(body => !('target' in body))).toBe(true)
+    expect([...new Uint8Array(await blobs[0]!.arrayBuffer())]).toEqual([1, 2, 3])
+    expect(screen.getByText('视频 · 3 B')).not.toBeNull()
+  })
+
   it('语音写时长与大小，旁边是转写；按「播放」之前不读字节，按了读原件交给播放器', async () => {
     const media = fakeMedia(4)
     stored(media)

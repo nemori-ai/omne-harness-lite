@@ -666,12 +666,15 @@ describe('the receive record of a resource', () => {
 
 describe('the products of a resource', () => {
   const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47])
+  async function* once(bytes: Uint8Array): AsyncGenerator<Uint8Array> {
+    yield bytes
+  }
   const product: SentFact = {
     kind: 'product',
     index: '0',
     output: 'image',
     mediaType: 'image/png',
-    bytes: PNG,
+    bytes: once(PNG),
   }
   const ended: TransportFact = { kind: 'ended', termination: { kind: 'completed', reason: 'stop' } }
   const REF = {
@@ -686,7 +689,9 @@ describe('the products of a resource', () => {
     const kept: unknown[] = []
     const store: ModelProductStore<Principal> = {
       async store(input) {
-        kept.push(input)
+        const chunks: Uint8Array[] = []
+        for await (const chunk of input.bytes) chunks.push(chunk)
+        kept.push({ ...input, bytes: new Uint8Array(Buffer.concat(chunks)) })
         return { ok: { ref: REF, facts: { kind: 'image', widthPixels: 1, heightPixels: 1 } } }
       },
     }

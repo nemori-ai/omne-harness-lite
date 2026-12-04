@@ -1,7 +1,7 @@
 import { modalityOf } from './sniff.ts'
 
 const NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u
-const MODALITIES: ReadonlySet<string> = new Set(['image', 'voice', 'file'])
+const MODALITIES: ReadonlySet<string> = new Set(['image', 'voice', 'video', 'file'])
 
 /** A converter definition is named by a modality, or by a media type written as an asset name. */
 export function isDefinitionName(name: string): boolean {

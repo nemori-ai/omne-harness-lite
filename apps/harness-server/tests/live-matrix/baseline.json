@@ -8,7 +8,7 @@
       },
       "hitRate": 0.997,
       "dropped": 0,
-      "costUsd": 0.005937
+      "costUsd": 0.005938
     },
     "alternate:deepseek/deepseek-v4-flash-0731~anthropic/claude-haiku-5.5": {
       "measuredOn": "2026-12-04",
@@ -16,9 +16,9 @@
         "deepseek/deepseek-v4-flash-0731": "2",
         "anthropic/claude-haiku-5.5": "4"
       },
-      "hitRate": 0.994,
+      "hitRate": 0.984,
       "dropped": 0,
-      "costUsd": 0.009717
+      "costUsd": 0.006559
     },
     "alternate:deepseek/deepseek-v4-flash-vision-exp~anthropic/claude-haiku-5.5": {
       "measuredOn": "2026-12-04",
@@ -28,7 +28,7 @@
       },
       "hitRate": 0.986,
       "dropped": 0,
-      "costUsd": 0.009187
+      "costUsd": 0.00919
     },
     "alternate:deepseek/deepseek-v4-flash~anthropic/claude-haiku-5.5": {
       "measuredOn": "2026-12-04",
@@ -48,7 +48,7 @@
       },
       "hitRate": 0.992,
       "dropped": 0,
-      "costUsd": 0.030867
+      "costUsd": 0.031918
     },
     "alternate:deepseek/deepseek-v4-pro~anthropic/claude-haiku-5.5": {
       "measuredOn": "2026-12-04",
@@ -56,9 +56,9 @@
         "deepseek/deepseek-v4-pro": "2",
         "anthropic/claude-haiku-5.5": "4"
       },
-      "hitRate": 0.993,
+      "hitRate": 0.992,
       "dropped": 0,
-      "costUsd": 0.030819
+      "costUsd": 0.03087
     },
     "alternate:deepseek/deepseek-v4.1-flash-1017~anthropic/claude-haiku-5.5": {
       "measuredOn": "2026-12-04",
@@ -66,9 +66,9 @@
         "deepseek/deepseek-v4.1-flash-1017": "2",
         "anthropic/claude-haiku-5.5": "4"
       },
-      "hitRate": 0.992,
+      "hitRate": 0.991,
       "dropped": 0,
-      "costUsd": 0.005266
+      "costUsd": 0.005279
     },
     "alternate:deepseek/deepseek-v4.1-flash~anthropic/claude-haiku-5.5": {
       "measuredOn": "2026-12-04",
@@ -78,7 +78,57 @@
       },
       "hitRate": 0.991,
       "dropped": 0,
-      "costUsd": 0.005364
+      "costUsd": 0.005362
+    },
+    "alternate:google/gemini-4-argon~anthropic/claude-haiku-5.5": {
+      "measuredOn": "2026-12-04",
+      "revisions": {
+        "google/gemini-4-argon": "2",
+        "anthropic/claude-haiku-5.5": "4"
+      },
+      "hitRate": 0.882,
+      "dropped": 0,
+      "costUsd": 0.089736
+    },
+    "alternate:google/gemini-4-carbon~anthropic/claude-haiku-5.5": {
+      "measuredOn": "2026-12-04",
+      "revisions": {
+        "google/gemini-4-carbon": "2",
+        "anthropic/claude-haiku-5.5": "4"
+      },
+      "hitRate": 0.883,
+      "dropped": 0,
+      "costUsd": 0.089708
+    },
+    "alternate:google/gemini-4-hydrogen~anthropic/claude-haiku-5.5": {
+      "measuredOn": "2026-12-04",
+      "revisions": {
+        "google/gemini-4-hydrogen": "2",
+        "anthropic/claude-haiku-5.5": "4"
+      },
+      "hitRate": 0.88,
+      "dropped": 0,
+      "costUsd": 0.037316
+    },
+    "alternate:google/gemini-4-neon~anthropic/claude-haiku-5.5": {
+      "measuredOn": "2026-12-04",
+      "revisions": {
+        "google/gemini-4-neon": "2",
+        "anthropic/claude-haiku-5.5": "4"
+      },
+      "hitRate": 0.88,
+      "dropped": 0,
+      "costUsd": 0.06953
+    },
+    "alternate:minimax/minimax-m4~anthropic/claude-haiku-5.5": {
+      "measuredOn": "2026-12-04",
+      "revisions": {
+        "minimax/minimax-m4": "2",
+        "anthropic/claude-haiku-5.5": "4"
+      },
+      "hitRate": 0.996,
+      "dropped": 0,
+      "costUsd": 0.016395
     },
     "alternate:moonshotai/kimi-k2.7-code~anthropic/claude-haiku-5.5": {
       "measuredOn": "2026-12-04",
@@ -88,7 +138,7 @@
       },
       "hitRate": 0.99,
       "dropped": 0,
-      "costUsd": 0.025235
+      "costUsd": 0.025285
     },
     "alternate:moonshotai/kimi-k3.1-pro~anthropic/claude-haiku-5.5": {
       "measuredOn": "2026-12-04",
@@ -98,7 +148,7 @@
       },
       "hitRate": 0.991,
       "dropped": 0,
-      "costUsd": 0.04417
+      "costUsd": 0.044051
     },
     "alternate:moonshotai/kimi-k3~anthropic/claude-haiku-5.5": {
       "measuredOn": "2026-12-04",
@@ -106,9 +156,9 @@
         "moonshotai/kimi-k3": "3",
         "anthropic/claude-haiku-5.5": "4"
       },
-      "hitRate": 0.991,
+      "hitRate": 0.992,
       "dropped": 0,
-      "costUsd": 0.06335
+      "costUsd": 0.063165
     },
     "alternate:openai/gpt-6-luna~anthropic/claude-haiku-5.5": {
       "measuredOn": "2026-12-04",
@@ -118,7 +168,7 @@
       },
       "hitRate": 0.995,
       "dropped": 0,
-      "costUsd": 0.007303
+      "costUsd": 0.007309
     },
     "alternate:qwen/qwen3.8-omni-flash~anthropic/claude-haiku-5.5": {
       "measuredOn": "2026-12-04",
@@ -128,7 +178,27 @@
       },
       "hitRate": 0.979,
       "dropped": 0,
-      "costUsd": 0.006042
+      "costUsd": 0.006058
+    },
+    "alternate:x-ai/grok-4.6~anthropic/claude-haiku-5.5": {
+      "measuredOn": "2026-12-04",
+      "revisions": {
+        "x-ai/grok-4.6": "2",
+        "anthropic/claude-haiku-5.5": "4"
+      },
+      "hitRate": 0.987,
+      "dropped": 0,
+      "costUsd": 0.052185
+    },
+    "alternate:x-ai/grok-4.7~anthropic/claude-haiku-5.5": {
+      "measuredOn": "2026-12-04",
+      "revisions": {
+        "x-ai/grok-4.7": "2",
+        "anthropic/claude-haiku-5.5": "4"
+      },
+      "hitRate": 0.988,
+      "dropped": 0,
+      "costUsd": 0.052268
     },
     "alternate:z-ai/glm-5.2~anthropic/claude-haiku-5.5": {
       "measuredOn": "2026-12-04",
@@ -136,9 +206,9 @@
         "z-ai/glm-5.2": "2",
         "anthropic/claude-haiku-5.5": "4"
       },
-      "hitRate": 0.985,
+      "hitRate": 0.983,
       "dropped": 0,
-      "costUsd": 0.015468
+      "costUsd": 0.015584
     },
     "alternate:z-ai/glm-5.3-flashx-legal~anthropic/claude-haiku-5.5": {
       "measuredOn": "2026-12-04",
@@ -146,9 +216,9 @@
         "z-ai/glm-5.3-flashx-legal": "2",
         "anthropic/claude-haiku-5.5": "4"
       },
-      "hitRate": 0.956,
+      "hitRate": 0.954,
       "dropped": 0,
-      "costUsd": 0.013183
+      "costUsd": 0.013231
     },
     "alternate:z-ai/glm-5.3-flashx~anthropic/claude-haiku-5.5": {
       "measuredOn": "2026-12-04",
@@ -156,9 +226,9 @@
         "z-ai/glm-5.3-flashx": "2",
         "anthropic/claude-haiku-5.5": "4"
       },
-      "hitRate": 0.956,
+      "hitRate": 0.955,
       "dropped": 0,
-      "costUsd": 0.013179
+      "costUsd": 0.013214
     },
     "alternate:z-ai/glm-5.3-flash~anthropic/claude-haiku-5.5": {
       "measuredOn": "2026-12-04",
@@ -166,9 +236,9 @@
         "z-ai/glm-5.3-flash": "2",
         "anthropic/claude-haiku-5.5": "4"
       },
-      "hitRate": 0.955,
+      "hitRate": 0.954,
       "dropped": 0,
-      "costUsd": 0.008364
+      "costUsd": 0.008369
     },
     "alternate:z-ai/glm-5.3-prime~anthropic/claude-haiku-5.5": {
       "measuredOn": "2026-12-04",
@@ -176,9 +246,9 @@
         "z-ai/glm-5.3-prime": "2",
         "anthropic/claude-haiku-5.5": "4"
       },
-      "hitRate": 0.984,
+      "hitRate": 0.985,
       "dropped": 0,
-      "costUsd": 0.018574
+      "costUsd": 0.018376
     },
     "alternate:z-ai/glm-5.3~anthropic/claude-haiku-5.5": {
       "measuredOn": "2026-12-04",
@@ -188,7 +258,7 @@
       },
       "hitRate": 0.996,
       "dropped": 0,
-      "costUsd": 0.034672
+      "costUsd": 0.034703
     },
     "single:anthropic/claude-fable-5.1": {
       "measuredOn": "2026-12-04",
@@ -197,7 +267,7 @@
       },
       "hitRate": 0.998,
       "dropped": 0,
-      "costUsd": 0.521936
+      "costUsd": 0.522325
     },
     "single:anthropic/claude-fable-5.2": {
       "measuredOn": "2026-12-04",
@@ -206,7 +276,7 @@
       },
       "hitRate": 0.998,
       "dropped": 0,
-      "costUsd": 0.418008
+      "costUsd": 0.418024
     },
     "single:anthropic/claude-haiku-5.5": {
       "measuredOn": "2026-12-04",
@@ -215,7 +285,7 @@
       },
       "hitRate": 0.998,
       "dropped": 0,
-      "costUsd": 0.005599
+      "costUsd": 0.005602
     },
     "single:anthropic/claude-opus-5": {
       "measuredOn": "2026-12-04",
@@ -224,7 +294,7 @@
       },
       "hitRate": 0.998,
       "dropped": 0,
-      "costUsd": 0.280075
+      "costUsd": 0.280119
     },
     "single:anthropic/claude-opus-5.5": {
       "measuredOn": "2026-12-04",
@@ -233,7 +303,7 @@
       },
       "hitRate": 0.998,
       "dropped": 0,
-      "costUsd": 0.214064
+      "costUsd": 0.213988
     },
     "single:anthropic/claude-sonnet-5": {
       "measuredOn": "2026-12-04",
@@ -242,7 +312,7 @@
       },
       "hitRate": 0.998,
       "dropped": 0,
-      "costUsd": 0.112281
+      "costUsd": 0.112378
     },
     "single:anthropic/claude-sonnet-5.5": {
       "measuredOn": "2026-12-04",
@@ -251,7 +321,7 @@
       },
       "hitRate": 0.998,
       "dropped": 0,
-      "costUsd": 0.106948
+      "costUsd": 0.106969
     },
     "single:deepseek/deepseek-v4-flash": {
       "measuredOn": "2026-12-04",
@@ -267,18 +337,18 @@
       "revisions": {
         "deepseek/deepseek-v4-flash-0731": "2"
       },
-      "hitRate": 0.996,
+      "hitRate": 0.99,
       "dropped": 0,
-      "costUsd": 0.005173
+      "costUsd": 0.005191
     },
     "single:deepseek/deepseek-v4-flash-vision-exp": {
       "measuredOn": "2026-12-04",
       "revisions": {
         "deepseek/deepseek-v4-flash-vision-exp": "2"
       },
-      "hitRate": 0.987,
+      "hitRate": 0.988,
       "dropped": 0,
-      "costUsd": 0.00434
+      "costUsd": 0.004327
     },
     "single:deepseek/deepseek-v4-pro": {
       "measuredOn": "2026-12-04",
@@ -296,34 +366,79 @@
       },
       "hitRate": 0.993,
       "dropped": 0,
-      "costUsd": 0.027802
+      "costUsd": 0.027783
     },
     "single:deepseek/deepseek-v4.1-flash": {
       "measuredOn": "2026-12-04",
       "revisions": {
         "deepseek/deepseek-v4.1-flash": "2"
       },
-      "hitRate": 0.993,
+      "hitRate": 0.995,
       "dropped": 0,
-      "costUsd": 0.002759
+      "costUsd": 0.00275
     },
     "single:deepseek/deepseek-v4.1-flash-1017": {
       "measuredOn": "2026-12-04",
       "revisions": {
         "deepseek/deepseek-v4.1-flash-1017": "2"
       },
-      "hitRate": 0.996,
+      "hitRate": 0.995,
       "dropped": 0,
-      "costUsd": 0.001921
+      "costUsd": 0.001927
+    },
+    "single:google/gemini-4-argon": {
+      "measuredOn": "2026-12-04",
+      "revisions": {
+        "google/gemini-4-argon": "2"
+      },
+      "hitRate": 0.885,
+      "dropped": 0,
+      "costUsd": 0.096374
+    },
+    "single:google/gemini-4-carbon": {
+      "measuredOn": "2026-12-04",
+      "revisions": {
+        "google/gemini-4-carbon": "2"
+      },
+      "hitRate": 0.885,
+      "dropped": 0,
+      "costUsd": 0.09628
+    },
+    "single:google/gemini-4-hydrogen": {
+      "measuredOn": "2026-12-04",
+      "revisions": {
+        "google/gemini-4-hydrogen": "2"
+      },
+      "hitRate": 0.883,
+      "dropped": 0,
+      "costUsd": 0.036782
+    },
+    "single:google/gemini-4-neon": {
+      "measuredOn": "2026-12-04",
+      "revisions": {
+        "google/gemini-4-neon": "2"
+      },
+      "hitRate": 0.882,
+      "dropped": 0,
+      "costUsd": 0.074413
+    },
+    "single:minimax/minimax-m4": {
+      "measuredOn": "2026-12-04",
+      "revisions": {
+        "minimax/minimax-m4": "2"
+      },
+      "hitRate": 0.998,
+      "dropped": 0,
+      "costUsd": 0.015995
     },
     "single:moonshotai/kimi-k2.7-code": {
       "measuredOn": "2026-12-04",
       "revisions": {
         "moonshotai/kimi-k2.7-code": "2"
       },
-      "hitRate": 0.991,
+      "hitRate": 0.989,
       "dropped": 0,
-      "costUsd": 0.023457
+      "costUsd": 0.023821
     },
     "single:moonshotai/kimi-k3": {
       "measuredOn": "2026-12-04",
@@ -332,16 +447,16 @@
       },
       "hitRate": 0.992,
       "dropped": 0,
-      "costUsd": 0.064366
+      "costUsd": 0.064585
     },
     "single:moonshotai/kimi-k3.1-pro": {
       "measuredOn": "2026-12-04",
       "revisions": {
         "moonshotai/kimi-k3.1-pro": "3"
       },
-      "hitRate": 0.99,
+      "hitRate": 0.992,
       "dropped": 0,
-      "costUsd": 0.043483
+      "costUsd": 0.043077
     },
     "single:openai/gpt-5.6-luna": {
       "measuredOn": "2026-12-04",
@@ -350,7 +465,7 @@
       },
       "hitRate": 0.998,
       "dropped": 0,
-      "costUsd": 0.004801
+      "costUsd": 0.004806
     },
     "single:openai/gpt-5.6-luna-pro": {
       "measuredOn": "2026-12-04",
@@ -359,7 +474,7 @@
       },
       "hitRate": null,
       "dropped": 0,
-      "costUsd": 0.008069
+      "costUsd": 0.008067
     },
     "single:openai/gpt-5.6-sol-pro": {
       "measuredOn": "2026-12-04",
@@ -368,7 +483,7 @@
       },
       "hitRate": null,
       "dropped": 0,
-      "costUsd": 0.220898
+      "costUsd": 0.200798
     },
     "single:openai/gpt-5.6-terra": {
       "measuredOn": "2026-12-04",
@@ -377,7 +492,7 @@
       },
       "hitRate": 0.998,
       "dropped": 0,
-      "costUsd": 0.04802
+      "costUsd": 0.048035
     },
     "single:openai/gpt-5.6-terra-pro": {
       "measuredOn": "2026-12-04",
@@ -386,7 +501,7 @@
       },
       "hitRate": null,
       "dropped": 0,
-      "costUsd": 0.080953
+      "costUsd": 0.081171
     },
     "single:openai/gpt-6-astra": {
       "measuredOn": "2026-12-04",
@@ -395,7 +510,7 @@
       },
       "hitRate": 0.998,
       "dropped": 0,
-      "costUsd": 0.239872
+      "costUsd": 0.239698
     },
     "single:openai/gpt-6-astra-pro": {
       "measuredOn": "2026-12-04",
@@ -404,7 +519,7 @@
       },
       "hitRate": null,
       "dropped": 0,
-      "costUsd": 0.387831
+      "costUsd": 0.388255
     },
     "single:openai/gpt-6-luna": {
       "measuredOn": "2026-12-04",
@@ -413,7 +528,7 @@
       },
       "hitRate": 0.998,
       "dropped": 0,
-      "costUsd": 0.002402
+      "costUsd": 0.002398
     },
     "single:openai/gpt-6-luna-pro": {
       "measuredOn": "2026-12-04",
@@ -422,7 +537,7 @@
       },
       "hitRate": null,
       "dropped": 0,
-      "costUsd": 0.003933
+      "costUsd": 0.003923
     },
     "single:openai/gpt-6-sol-pro": {
       "measuredOn": "2026-12-04",
@@ -431,7 +546,7 @@
       },
       "hitRate": null,
       "dropped": 0,
-      "costUsd": 0.077291
+      "costUsd": 0.069093
     },
     "single:openai/gpt-6.1-sol": {
       "measuredOn": "2026-12-04",
@@ -440,7 +555,7 @@
       },
       "hitRate": 0.998,
       "dropped": 0,
-      "costUsd": 0.044666
+      "costUsd": 0.044701
     },
     "single:openai/gpt-6.1-terra": {
       "measuredOn": "2026-12-04",
@@ -449,7 +564,7 @@
       },
       "hitRate": 0.998,
       "dropped": 0,
-      "costUsd": 0.022332
+      "costUsd": 0.022341
     },
     "single:openai/gpt-6.2-astra": {
       "measuredOn": "2026-12-04",
@@ -458,7 +573,7 @@
       },
       "hitRate": 0.998,
       "dropped": 0,
-      "costUsd": 0.178718
+      "costUsd": 0.178805
     },
     "single:openai/gpt-6.2-sol": {
       "measuredOn": "2026-12-04",
@@ -467,7 +582,7 @@
       },
       "hitRate": 0.998,
       "dropped": 0,
-      "costUsd": 0.044682
+      "costUsd": 0.044696
     },
     "single:qwen/qwen3.8-omni-flash": {
       "measuredOn": "2026-12-04",
@@ -476,7 +591,25 @@
       },
       "hitRate": 0.981,
       "dropped": 0,
-      "costUsd": 0.003461
+      "costUsd": 0.003475
+    },
+    "single:x-ai/grok-4.6": {
+      "measuredOn": "2026-12-04",
+      "revisions": {
+        "x-ai/grok-4.6": "2"
+      },
+      "hitRate": 0.99,
+      "dropped": 0,
+      "costUsd": 0.057432
+    },
+    "single:x-ai/grok-4.7": {
+      "measuredOn": "2026-12-04",
+      "revisions": {
+        "x-ai/grok-4.7": "2"
+      },
+      "hitRate": 0.993,
+      "dropped": 0,
+      "costUsd": 0.05697
     },
     "single:z-ai/glm-5.2": {
       "measuredOn": "2026-12-04",
@@ -485,16 +618,16 @@
       },
       "hitRate": 0.986,
       "dropped": 0,
-      "costUsd": 0.0345
+      "costUsd": 0.034559
     },
     "single:z-ai/glm-5.3": {
       "measuredOn": "2026-12-04",
       "revisions": {
         "z-ai/glm-5.3": "2"
       },
-      "hitRate": 0.986,
+      "hitRate": 0.996,
       "dropped": 0,
-      "costUsd": 0.034559
+      "costUsd": 0.034336
     },
     "single:z-ai/glm-5.3-flash": {
       "measuredOn": "2026-12-04",
@@ -503,34 +636,34 @@
       },
       "hitRate": 0.997,
       "dropped": 0,
-      "costUsd": 0.003757
+      "costUsd": 0.003731
     },
     "single:z-ai/glm-5.3-flashx": {
       "measuredOn": "2026-12-04",
       "revisions": {
         "z-ai/glm-5.3-flashx": "2"
       },
-      "hitRate": 0.996,
+      "hitRate": 0.997,
       "dropped": 0,
-      "costUsd": 0.009257
+      "costUsd": 0.009275
     },
     "single:z-ai/glm-5.3-flashx-legal": {
       "measuredOn": "2026-12-04",
       "revisions": {
         "z-ai/glm-5.3-flashx-legal": "2"
       },
-      "hitRate": 0.997,
+      "hitRate": 0.996,
       "dropped": 0,
-      "costUsd": 0.009294
+      "costUsd": 0.009296
     },
     "single:z-ai/glm-5.3-prime": {
       "measuredOn": "2026-12-04",
       "revisions": {
         "z-ai/glm-5.3-prime": "2"
       },
-      "hitRate": 0.985,
+      "hitRate": 0.991,
       "dropped": 0,
-      "costUsd": 0.042382
+      "costUsd": 0.042355
     }
   }
 }

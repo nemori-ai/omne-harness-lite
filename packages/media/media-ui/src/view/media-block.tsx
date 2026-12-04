@@ -386,12 +386,21 @@ function FileBlock(props: MediaBlockProps) {
   const read = readBlock(props.content)
   const described = useDescription(props, typeof read === 'string' ? null : read.ref, true)
   const note = described === null ? null : unreadableOf(described.preprocess)
+  const video = typeof read === 'string' || !read.ref.mediaType.startsWith('video/') ? null : read
   return (
     <WithRead kind="file" modelRead={props.modelRead} note={note}>
       {typeof read === 'string' ? (
         unread(read)
       ) : (
-        <FileLine {...props} read={read} described={described} />
+        <>
+          <FileLine
+            {...props}
+            preview={video === null ? props.preview : undefined}
+            read={read}
+            described={described}
+          />
+          {video === null ? null : <Video {...props} medium={video.ref} />}
+        </>
       )}
     </WithRead>
   )
@@ -412,6 +421,14 @@ function Player(props: MediaBlockProps & { readonly medium: Reference }) {
   if (shown.kind === 'unreadable')
     return <p className="omne-media-line">语音读不出来：{shown.reason}</p>
   return <audio className="omne-media-player" controls autoPlay src={shown.url} />
+}
+
+function Video(props: MediaBlockProps & { readonly medium: Reference }) {
+  const shown = useAddress(props, props.medium, true)
+  if (shown.kind === 'reading') return <LoadingState label="正在读视频…" />
+  if (shown.kind === 'unreadable')
+    return <p className="omne-media-line">视频读不出来：{shown.reason}</p>
+  return <video className="omne-media-player" controls preload="metadata" src={shown.url} />
 }
 
 function Voice(props: MediaBlockProps & { readonly read: Read }) {

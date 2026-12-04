@@ -1507,6 +1507,11 @@
               "pending": false
             },
             {
+              "name": "OmittedMedium",
+              "kind": "type",
+              "pending": false
+            },
+            {
               "name": "ModelMedia",
               "kind": "type",
               "pending": false

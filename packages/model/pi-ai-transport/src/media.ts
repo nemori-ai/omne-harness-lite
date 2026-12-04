@@ -10,6 +10,7 @@ import type { Outcome } from '@omne-harness/operation-result'
 import type { JsonValue } from '@omne-harness/json-text'
 import { list, object, text } from './chat-completions/json.ts'
 import type { PiChatBinding, PiMaterializedMedia } from './family.ts'
+import { MEDIA_OMITTED_TEXT, referenceKey } from './media-fit.ts'
 
 /** Reads one medium for the send it was made for: the access is already bound into it. */
 export type PiMediaReader = (
@@ -69,18 +70,25 @@ export function wireLimits(
 }
 
 type Seen = Readonly<{ path: string; reference: ContentReference }>
-function referencesOf(request: LlmModelRequest): readonly Seen[] {
+function occurrencesOf(request: LlmModelRequest): readonly Seen[] {
   const seen: Seen[] = []
   const visit = (block: ContentBlock, path: string): void => {
     if (!block.visibility.toModel || !('ref' in block)) return
-    if (!seen.some(each => sameReference(each.reference, block.ref)))
-      seen.push({ path, reference: block.ref })
+    seen.push({ path, reference: block.ref })
   }
   for (const [index, block] of request.system.entries()) visit(block, `/system/${index}`)
   for (const [index, message] of request.messages.entries())
     for (const [part, block] of message.blocks.entries())
       visit(block as ContentBlock, `/messages/${index}/blocks/${part}`)
   return seen
+}
+const keyOf = (reference: ContentReference): string =>
+  JSON.stringify([reference.storage, reference.key, reference.digest])
+function referencesOf(request: LlmModelRequest): readonly Seen[] {
+  const seen = new Map<string, Seen>()
+  for (const each of occurrencesOf(request))
+    if (!seen.has(keyOf(each.reference))) seen.set(keyOf(each.reference), each)
+  return [...seen.values()]
 }
 
 const absent = (diagnostic: string): MaterializeFailure => ({
@@ -89,7 +97,7 @@ const absent = (diagnostic: string): MaterializeFailure => ({
   diagnostic,
 })
 
-async function readOne(
+export async function readOne(
   read: PiMediaReader,
   reference: ContentReference,
   limits: ModelMediaLimits,
@@ -119,6 +127,16 @@ async function readOne(
   return { ok: { reference, mime: mediaType, bytes, measurement } }
 }
 
+export function imageSubjects(request: LlmModelRequest): readonly ContentReference[] {
+  const newest = new Map<string, ContentReference>()
+  for (const { reference } of occurrencesOf(request)) {
+    if (!reference.mediaType.startsWith('image/')) continue
+    newest.delete(keyOf(reference))
+    newest.set(keyOf(reference), reference)
+  }
+  return [...newest.values()]
+}
+
 /** Reads what the request refers to, at this materialization and by reference (MD-45). */
 export async function gatherMedia(
   input: Readonly<{
@@ -131,11 +149,11 @@ export async function gatherMedia(
   const { request, binding, read, signal } = input
   const media: PiMaterializedMedia[] = []
   for (const { path, reference } of referencesOf(request)) {
-    const limits = binding.mediaLimits(reference)
-    if (limits === null)
+    const accepted = binding.mediaLimits(reference)
+    if (accepted === null)
       return { failure: { kind: 'unsupported', field: path, adapter: binding.adoption } }
     if (read === undefined) return { failure: absent('media-source-absent') }
-    const one = await readOne(read, reference, limits, signal)
+    const one = await readOne(read, reference, accepted, signal)
     if (!('ok' in one)) return one
     media.push(one.ok)
   }
@@ -146,17 +164,25 @@ type Referring = Extract<ContentBlock, { ref: ContentReference }>
 export type ReferredMedium = Readonly<{ mime: string | null; data: string }>
 export type MediaView = Readonly<{
   read(block: Referring): ReferredMedium | null
+  omitted(block: Referring): string | null
   facts: MediaMeasurementFact[]
   pending: ContentReference[]
   files: ContentReference[]
 }>
 
-export function mediaRead(media: readonly PiMaterializedMedia[]): MediaView {
+export function mediaRead(
+  media: readonly PiMaterializedMedia[],
+  omitted: readonly ContentReference[] = [],
+): MediaView {
   const facts: MediaMeasurementFact[] = []
+  const left = new Set(omitted.map(referenceKey))
   return {
     facts,
     pending: [],
     files: [],
+    omitted(block) {
+      return left.has(referenceKey(block.ref)) ? MEDIA_OMITTED_TEXT : null
+    },
     read(block) {
       const read = media.find(each => sameReference(each.reference, block.ref))
       if (read === undefined) return null
@@ -194,6 +220,9 @@ export function mediaPending(): MediaView {
     facts,
     pending,
     files: [],
+    omitted() {
+      return null
+    },
     read(block) {
       if (!pending.some(each => sameReference(each, block.ref))) pending.push(block.ref)
       const fact = plannedFact(block)

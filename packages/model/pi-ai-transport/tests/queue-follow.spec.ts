@@ -10,6 +10,7 @@ import {
   type Certificate,
   type HttpsFixture,
 } from './support/https-server.ts'
+import { readAll } from './support/read-all.ts'
 
 const REQUEST = '01a2363b-9a82-7cc3-85ba-f66817b07eb6'
 const BASE = `/fal-ai/flux/requests/${REQUEST}`
@@ -107,10 +108,11 @@ const follow = (over: Partial<JobRoute> = {}, job: JobHandle = handle()) =>
 const stop = (job: JobHandle = handle(), signal: AbortSignal = new AbortController().signal) =>
   cancelJob(resources, route(), job, signal)
 
-async function facts(answer: JobAnswer<SentFact>): Promise<readonly SentFact[]> {
+async function facts(answer: JobAnswer<SentFact>): Promise<readonly unknown[]> {
   if (answer.kind !== 'finished') throw new Error(`not finished: ${JSON.stringify(answer)}`)
-  const out: SentFact[] = []
-  for await (const fact of answer.facts) out.push(fact)
+  const out: unknown[] = []
+  for await (const fact of answer.facts)
+    out.push(fact.kind === 'product' ? { ...fact, bytes: await readAll(fact.bytes) } : fact)
   return out
 }
 

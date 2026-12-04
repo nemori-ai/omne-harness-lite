@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import type { PiChatBinding } from '../src/index.ts'
 import { bindResponses, type ItemEntry, type ResponsesRecord } from '../src/responses/index.ts'
 import { sealItems } from '../src/responses/reasoning.ts'
+import { MEDIA_OMITTED_TEXT } from '../src/media-fit.ts'
 import {
   LIMITS,
   SCOPE,
@@ -12,6 +13,7 @@ import {
   fixedRequest,
   imageBlock,
   message,
+  PICTURE,
   PICTURE_BYTES,
   pictureBlock,
   pictureRead,
@@ -252,6 +254,22 @@ describe('encode: what the projection leaves out or moves', () => {
       })
       const plain = { messages: [asked] }
       expect(encodeWith(plain, [pictureRead()])).toEqual(encodeWith(plain, []))
+    })
+
+    it('is written as the line saying so when it was left out for the size of the request', () => {
+      const request: LlmModelRequest = fixedRequest(record, {
+        messages: [message('u1', 'user', [pictureBlock('p1')])],
+      })
+      const outcome = bind(record).encode({
+        request,
+        media: [],
+        declaration: request.declarations[0],
+        resent: [],
+        omitted: [PICTURE],
+      })
+      expect((body(outcome).input as { content?: unknown }[]).at(-1)?.content).toEqual([
+        { type: 'input_text', text: MEDIA_OMITTED_TEXT },
+      ])
     })
 
     it('a record that takes no image sends none, inline or by reference', () => {

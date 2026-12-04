@@ -4,6 +4,7 @@ import {
   byteLimitOf,
   defineGatewayFamily,
   type EffortMappingOf,
+  optionalRequestBytes,
   type GatewayFamilyConfig,
 } from '@omne-harness/pi-ai-transport/family-kit'
 import { bindResponses } from '@omne-harness/pi-ai-transport/responses'
@@ -38,6 +39,7 @@ export function defineOpenAiFamily(
         meter: createOpenAiMeter(owner, record, tokenizer, config.margin),
         limits: config.limits,
         ...(imageBytes === undefined ? {} : { imageBytes }),
+        ...optionalRequestBytes(record),
         release,
       }
       return 'engine' in record

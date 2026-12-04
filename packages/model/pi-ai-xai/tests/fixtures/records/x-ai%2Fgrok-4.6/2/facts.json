@@ -1,0 +1,176 @@
+[
+  {
+    "kind": "block-open",
+    "index": "0",
+    "mode": "append",
+    "content": "thinking"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "I need to count positive"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " integers below 100 "
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "divisible by 3 or 7 "
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "but not both. Then I"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " will check if that "
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "count is even or odd"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " to choose between Oslo"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " and Lima weather."
+  },
+  {
+    "kind": "block-open",
+    "index": "1",
+    "mode": "append",
+    "content": "tool-arguments"
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": "{\"city\":\"Lima\"}"
+  },
+  {
+    "kind": "block-seal",
+    "index": "0",
+    "block": {
+      "kind": "thinking",
+      "id": "b0",
+      "visibility": {
+        "toHuman": true,
+        "toModel": true
+      },
+      "text": "I need to count positive integers below 100 divisible by 3 or 7 but not both. Then I will check if that count is even or odd to choose between Oslo and Lima weather."
+    }
+  },
+  {
+    "kind": "block-seal",
+    "index": "1",
+    "block": {
+      "kind": "tool_call",
+      "id": "b1",
+      "visibility": {
+        "toHuman": true,
+        "toModel": true
+      },
+      "callId": "call-26d36908-50f0-4373-b20e-b1516db3a89a-0",
+      "name": "get_weather",
+      "arguments": {
+        "kind": "object",
+        "entries": [
+          {
+            "key": "city",
+            "value": {
+              "kind": "string",
+              "value": "Lima"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "kind": "block-seal",
+    "index": "2",
+    "block": {
+      "kind": "reasoning_state",
+      "id": "b2",
+      "visibility": {
+        "toHuman": false,
+        "toModel": true
+      },
+      "payload": "{\"data\":\"Zysi+F3K89fI/dMKgmoz8THyBMLaebUlhF5b1dLeemWs9wzruqV7ZkEX7XeksnRdaCCsRRBjcGFmYnrqwPkKZBEWMWsv+MvE/NUY8MtgdBlG0OB9U7GSaH7fE9Lxos7glkMg62DlwyMreEPSL8XVeLyxAifJRBFjBiBo3x5yQTn+jatwcwcjsASMymYpggwtGE3tUvtJxlMS8qyxkCW549T+qZG9K68yZWfKsh0UV1qP3660FaxU4H1Hrt9nlbYV9jyk73KsWMIqa8RqCE1jno3Izg+ASEf+7y3/KAx8P4OTnGyeD4dSAfRNSSUJyHXuLewHb0xtXZcDfH5uDfkF9Bq75tRdRQ9M+gjDdtqCdezaoXklNIChQq3SFwA50wiLBADzMi04hoLPRxJQfYwMm1MmuI80WmkDkNz5Rc5NcsBOepcumTVrSD2SRKiUTLwf1IAKhMtmRMfXvwoxAkYLSMbCzAJgwErbnM4Bep+SCfHHqG8HkmE+Kz+jdU4f33H6e8DvMCFS5dRWpB1NfFmaC/I9Wf2E/P+JcXOH3eMON6ID34kbsYIPMZeTO43xmX5woUe5eNYfTZLbwGLd6kpP7M7lQFHOZBNyWquwMtdo5UGE5uA3zBDLGupKPBO1+d06vQuDYS3cIPoXcaq6+rdCW/Ed/XJVFHrX/jboH1eYKxR0rTqfvFRAV1vc4I+t8/jhqPtApzVG5ebTVl2H9bwUdEpUYXv0qHHcLPUNuR2q+YpdTiqK8Q9RR3pLT1gwrhPEEfa86aJSKEoGANORFM8jZlIf4LYgFGB0zH1m0BHMYHZ+TDGO227qJ2r7rROulZ0CNNLNadWlXm3CzI+tZlCdl9497vRUCPB+uPKHLbnfEVfbLQnopG+eYPKrpJvczESdxdTcigBl8R7h9417I3qE8EBXj4coo+McNuhPPwKc8mrY4dAC2gh5qW76/JRl2l+/NNUknonzLErBASfoS2LYfyROm96orPfLXfXGyhmJvqCyoWumbwa788f0VgbwflqWmpOwoWcNF8CX6SHqK3KvjnfLmNOQZ5TQ93U7ujwRYto6y3GGQH3LlG5fKWY91WAUCxw5JIxctP7Y.eyJlbmRwb2ludF9zbHVnIjoieC1haS9ncm9rLTQuNi0yMDI2MDgxMHx4YWkvemRyIn0\",\"format\":\"unknown\",\"id\":\"rs_15ba69c4-041e-4ca5-bfc8-03d3c2143d54\",\"index\":1,\"type\":\"reasoning.encrypted\"}",
+      "pairs": [
+        "b0"
+      ]
+    }
+  },
+  {
+    "kind": "account",
+    "event": "usage",
+    "value": {
+      "usage": [
+        {
+          "name": "input",
+          "state": "known",
+          "lexeme": "197",
+          "unit": "token"
+        },
+        {
+          "name": "output",
+          "state": "known",
+          "lexeme": "259",
+          "unit": "token"
+        },
+        {
+          "name": "cache-read",
+          "state": "known",
+          "lexeme": "1152",
+          "unit": "token"
+        },
+        {
+          "name": "cache-write",
+          "state": "known",
+          "lexeme": "0",
+          "unit": "token"
+        },
+        {
+          "name": "reasoning",
+          "state": "known",
+          "lexeme": "247",
+          "unit": "token"
+        }
+      ],
+      "cost": [
+        {
+          "state": "known",
+          "lexeme": "0.002524",
+          "unit": "openrouter-credit",
+          "source": "billable"
+        }
+      ],
+      "trimmed": {
+        "state": "unknown",
+        "unit": "token"
+      },
+      "place": "openrouter/xAI",
+      "duration": {
+        "state": "unknown"
+      },
+      "revision": "1"
+    }
+  },
+  {
+    "kind": "ended",
+    "termination": {
+      "kind": "completed",
+      "reason": "tool-suggestions"
+    }
+  }
+]

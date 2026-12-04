@@ -17,10 +17,7 @@ export function createModelProductStore<P>(
       const media = custody()
       if (media === undefined)
         return { failure: { kind: 'unavailable', diagnostic: 'media-absent' } }
-      async function* whole() {
-        yield bytes
-      }
-      const stored = await media.put({ tenant, mediaType, bytes: whole(), holder })
+      const stored = await media.put({ tenant, mediaType, bytes, holder })
       if ('ok' in stored) return stored
       const { failure } = stored
       if (failure.kind === 'unavailable')

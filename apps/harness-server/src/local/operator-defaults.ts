@@ -90,7 +90,7 @@ const ADOPTION = {
 
 const PROFILES = {
   retryPolicy: { ...ADOPTION, name: 'local-single-user/retry' },
-  compactionTriggerPercent: '80',
+  compactionTriggerPercent: '95',
   updatedAt: '2026-11-02T00:00:00Z',
 } as const
 
@@ -139,6 +139,9 @@ const PREPARATION = {
   kimi: FAMILY,
   deepseek: FAMILY,
   glm: FAMILY,
+  minimax: FAMILY,
+  google: FAMILY,
+  xai: FAMILY,
 } as const
 
 export const LOCAL_CONCURRENT_MODEL_CALLS = 20
@@ -256,6 +259,8 @@ function modelRecords(combinationVersion: string) {
         connectRetry: { backoffMs: [500, 1000] },
         maxDecisionBytes: 524_288,
         maxProductBytes: 20_971_520,
+        maxDownloadBytes: 268_435_456,
+        maxRequestBytes: 10_485_760,
         maxErrorBodyBytes: 4096,
         maxEventBytes: 1_048_576,
         json: {

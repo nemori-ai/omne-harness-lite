@@ -58,6 +58,9 @@ const config = {
   kimi: family,
   deepseek: family,
   glm: family,
+  minimax: family,
+  google: family,
+  xai: family,
 }
 const profilesConfig = {
   retryPolicy: ADOPTION,

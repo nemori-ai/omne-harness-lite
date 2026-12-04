@@ -84,6 +84,40 @@ it('asks the upstream to stop when the call is cancelled, then takes the termina
   }
 })
 
+it('records a stop the upstream cannot take as not delivered, and still takes the job to its end', async () => {
+  const f = runtimeFixture()
+  try {
+    f.setCancelAnswer('unsupported')
+    unbox(await f.provider.runtime.calls.admit(f.admit))
+    await f.start(f.admit.call)
+    f.channel(f.admit.call).push([SUBMITTED])
+    f.channel(f.admit.call).finish()
+    await eventually(() => f.controls.clock.pending() >= 1)
+    unbox(await f.provider.runtime.calls.cancel({ ...f.admit, operation: op('cancel-job') }))
+    f.jobAnswers.push({ kind: 'finished', facts: finished([SEALED, DONE]) })
+    f.controls.clock.advanceTo('2026-10-19T00:00:01.000Z')
+    await eventually(() => f.cancels.includes(JOB.id))
+    await eventually(() => f.results.has(f.admit.call))
+    expect(f.results.get(f.admit.call)).toEqual({ ok: undefined })
+    expect(
+      unbox(await f.provider.runtime.calls.inspect({ ...f.admit, reference: f.reference })),
+    ).toMatchObject({
+      kind: 'found',
+      state: {
+        phase: 'settled',
+        control: {
+          kind: 'requested',
+          intent: 'cancel',
+          propagation: 'unavailable',
+          upstream: 'completed',
+        },
+      },
+    })
+  } finally {
+    await f.dispose()
+  }
+})
+
 it('takes a submitted job over by its handle from a new process', async () => {
   const f = runtimeFixture()
   try {

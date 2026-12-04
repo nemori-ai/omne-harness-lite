@@ -88,13 +88,24 @@ export type ProductStoreFailure =
 export interface ModelProductStore<P> {
   store(
     input: Access<P> &
-      Readonly<{ call: ModelCallId; holder: ConsumerRef; mediaType: string; bytes: Uint8Array }>,
+      Readonly<{
+        call: ModelCallId
+        holder: ConsumerRef
+        mediaType: string
+        bytes: AsyncIterable<Uint8Array>
+      }>,
     signal: AbortSignal,
   ): Promise<Outcome<Readonly<{ ref: ContentReference; facts: MediaFacts }>, ProductStoreFailure>>
 }
 export type MediaRefusal = Readonly<{ kind: 'media'; reference: ContentReference }> &
   (Readonly<{ reason: 'material-unavailable' }> | Readonly<{ reason: 'over-limit'; limit: string }>)
-export type MaterializeFailure = TransportFailure | MediaRefusal
+export type RequestRefusal = Readonly<{
+  kind: 'over-limit'
+  metric: 'request-bytes'
+  limit: string
+  actual: string
+}>
+export type MaterializeFailure = TransportFailure | MediaRefusal | RequestRefusal
 export type CallAccountReport = Omit<CallAccount, 'subject' | 'receipt'>
 export type ProviderDiagnostic =
   | Readonly<{
@@ -141,7 +152,7 @@ export type ProductFact = Readonly<{
   index: string
   output: GenerationOutput
   mediaType: string | null
-  bytes: Uint8Array
+  bytes: AsyncIterable<Uint8Array>
 }>
 export type SentFact = TransportFact | ProductFact
 export type IndependentModelFact =
@@ -153,11 +164,17 @@ export type MaterializedMedium = Readonly<{
   mediaType: string
   bytes: string
 }>
+export type OmittedMedium = Readonly<{
+  reference: ContentReference
+  reason: 'request-over-limit'
+  placeholder: string
+}>
 export type MaterializationReceipt = Readonly<{
   supplier: Adoption
   representation: Adoption
   payloadDigest: string
   media?: readonly MaterializedMedium[]
+  omitted?: readonly OmittedMedium[]
   replayFormat?: string
   /** The prefix the request was encoded on; present with a replay format. */
   replayPrefix?: string
@@ -343,6 +360,9 @@ export interface ModelCommands<P> {
   control(
     input: Mutation<P> &
       Readonly<{ intent: Extract<ControlState, { kind: 'requested' }>['intent'] }>,
+  ): Reply<ControlState>
+  recordPropagation(
+    input: WriteContext & Readonly<{ propagation: 'sent' | 'unavailable' }>,
   ): Reply<ControlState>
   acquireRead(input: Mutation<P> & Readonly<{ result: ResultVersion }>): Reply<ReadStart>
   nextRead(input: CallAccess<P> & Readonly<{ read: ReadId; after: string }>): Reply<ReadState>

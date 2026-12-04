@@ -1,0 +1,33 @@
+import { readFileSync } from 'node:fs'
+import { expect, it } from 'vitest'
+import { XAI_RECORDS } from '../src/records.ts'
+
+// What each route did with a request that carried an output schema, measured 2026-12-04.
+const MEASURED: Readonly<Record<string, 'supported' | 'unsupported'>> = {
+  'x-ai/grok-4.6': 'unsupported',
+  'x-ai/grok-4.7': 'supported',
+}
+const EVIDENCE = 'packages/model/pi-ai-xai/tests/fixtures/observations/output-schema.json'
+
+it('offers an output schema on the routes measured to hold a reply to it, and on no other', () => {
+  const offered = XAI_RECORDS.map(record => [
+    record.name,
+    record.parameters['output-schema'].support,
+  ])
+  expect(Object.fromEntries(offered)).toEqual(MEASURED)
+})
+
+it('keeps the requests and replies of that measurement for every record it was made on', () => {
+  const file = new URL(`../../../../${EVIDENCE}`, import.meta.url)
+  const kept: { records: Record<string, { attempts: readonly unknown[] }> } = JSON.parse(
+    readFileSync(file, 'utf8'),
+  )
+  expect(Object.keys(kept.records).toSorted()).toEqual(Object.keys(MEASURED).toSorted())
+  for (const name of Object.keys(MEASURED))
+    expect(kept.records[name]?.attempts.length, name).toBeGreaterThan(0)
+  for (const record of XAI_RECORDS)
+    expect(record.provenance['output-schema'], record.name).toMatchObject({
+      measuredAt: '2026-12-04',
+      evidence: EVIDENCE,
+    })
+})

@@ -13,7 +13,7 @@ import {
 
 // The same model name at two providers: OpenAI serves it directly, OpenRouter under its own name.
 const DIRECT = 'gpt-6-luna'
-const VIA_OPENROUTER = 'openai/gpt-6.1-sol'
+const VIA_OPENROUTER = 'openai/gpt-6.2-sol'
 
 type Received = Readonly<{ model: string; rawBody: string }>
 function recording() {

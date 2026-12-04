@@ -2,6 +2,7 @@ import type { PiChatBinding, PiFamily } from '@omne-harness/pi-ai-transport'
 import { bindChatCompletions } from '@omne-harness/pi-ai-transport/chat-completions'
 import {
   byteLimitOf,
+  optionalRequestBytes,
   chatTextHooks,
   defineGatewayFamily,
   type GatewayFamilyConfig,
@@ -33,6 +34,7 @@ export function createKimiFamily(config: KimiFamilyConfig): PiFamily<PiChatBindi
         meter: createKimiMeter(record, tokenizer, config.margin),
         limits: config.limits,
         imageBytes,
+        ...optionalRequestBytes(record),
         release,
       })
     },

@@ -16,6 +16,7 @@ import {
   processDefaultSummary,
   type DefaultPreparation,
 } from './default-preparation.ts'
+import { fromModel, refusalOutcome } from './default-failures.ts'
 import {
   readDefaultState,
   saveDefaultState,
@@ -204,7 +205,11 @@ async function summaryCallTurn<P>(
       request: state.fixed,
       consumer: ids.consumer,
     })
-    if ('failure' in admitted) return dependency(admitted.failure)
+    if ('failure' in admitted) {
+      // A refused admission leaves no call behind, so the task ends and nothing runs on.
+      const refusal = refusalOutcome(fromModel(admitted.failure, 'compaction-model'))
+      return refusal === null ? dependency(admitted.failure) : succeed(terminal(refusal))
+    }
     if (cancelling) await cancel()
     return succeed(pending())
   }

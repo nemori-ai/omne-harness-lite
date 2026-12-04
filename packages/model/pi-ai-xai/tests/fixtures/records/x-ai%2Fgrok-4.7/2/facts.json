@@ -1,0 +1,216 @@
+[
+  {
+    "kind": "block-open",
+    "index": "0",
+    "mode": "append",
+    "content": "thinking"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "I need to count positive"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " integers below 100 "
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "divisible by 3 or 7 "
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "but not both. Then I"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " will check if that "
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "count is even or odd"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " to decide between Oslo"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " and Lima weather."
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "\n\nI'm using the symmetric"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " difference formula "
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "to count numbers divisible"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " by exactly one of 3"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " or 7. There are 33 "
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "multiples of 3 and 14"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " multiples of 7 below"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": " 100."
+  },
+  {
+    "kind": "block-open",
+    "index": "1",
+    "mode": "append",
+    "content": "tool-arguments"
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": "{\"city\":\"Lima\"}"
+  },
+  {
+    "kind": "block-seal",
+    "index": "0",
+    "block": {
+      "kind": "thinking",
+      "id": "b0",
+      "visibility": {
+        "toHuman": true,
+        "toModel": true
+      },
+      "text": "I need to count positive integers below 100 divisible by 3 or 7 but not both. Then I will check if that count is even or odd to decide between Oslo and Lima weather.\n\nI'm using the symmetric difference formula to count numbers divisible by exactly one of 3 or 7. There are 33 multiples of 3 and 14 multiples of 7 below 100."
+    }
+  },
+  {
+    "kind": "block-seal",
+    "index": "1",
+    "block": {
+      "kind": "tool_call",
+      "id": "b1",
+      "visibility": {
+        "toHuman": true,
+        "toModel": true
+      },
+      "callId": "call-6b100dcb-5c9c-4564-bf3f-8bc491e071b1-0",
+      "name": "get_weather",
+      "arguments": {
+        "kind": "object",
+        "entries": [
+          {
+            "key": "city",
+            "value": {
+              "kind": "string",
+              "value": "Lima"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "kind": "block-seal",
+    "index": "2",
+    "block": {
+      "kind": "reasoning_state",
+      "id": "b2",
+      "visibility": {
+        "toHuman": false,
+        "toModel": true
+      },
+      "payload": "{\"data\":\"wRXeqJAC/p/BB9WXOUq1W8e18Xw5LIH9cVb7NUlHyF4rOpvZs+lKBNOucT0tuWPe8n34C0oqYFUC0zCtFIvYETlDsrO2E5CIRlVPaO6k1F2TJwdV+TlIJQH7zw3agaFE3Yc79jUt4r/ejEPrphMXPWXUpT5uO1kqCULbhSEj4sa2A9BATzN5XouH8HGad4B+hBXtlJ/fCCQ5V+p+VFVFP7aefgM7/3s1o7VrjOOZMqDSZLIwzqm7uBWMiWmR71Fr4fCsLs6xVMEj3qXTHGRXbyRTHXqbXIEMfwYRHXijnLOlQaCCMLB8Rq9lSg+lAvqRNcez0w6nw084iPlzHtCV3jHPKlBQqPbjei8bqe8l9Qg+2HV6qvzT3watkrP9pJQ1V2zUbt4UaBfGoyGe4Be8PvofR06E6GBpFxXgBJlE+uUEUQT062YSpMnF2/hitsLpvTrkfhdUyhV5/QMuCWp26ihlMszcoO+wyUdBHWwfgdy7Al7KyVa2fMJEY4iqvrjzoiWvWHLsfqIpCOUFEYQBxkHrFWkLCG5VXadTuDZ1WwyVAHzT9vPTqHGRivQLv1/nsjTNgDdcXEEQk3O+/FMwM9m+TyFNSSW6CkN3BbHTk4rCZiNuGO3wgJ9woXAdlMD6DQ9am7+udBhfr3eqUscgEV2f27z4ENKRi4Sy0RKF3V/XKlS3mapHCYKNbXrUCQjwfaGJgIOuKL3LzpY5F60gduRPYtcGg4/NQj+NZUZHM8QKfy00b8mSDpRHxqNZ9EpmCzZs6AuX9oRpZd+fLRcMQUDFnT2+1LOTCMhaWzXVMOx7aymsIwEgR/vU8WB2z/wuJR7sJUTef++WNBfdSBqWa89+Ls4yRJ8.eyJlbmRwb2ludF9zbHVnIjoieC1haS9ncm9rLTQuNy0yMDI2MDkxNnx4YWkvemRyIn0\",\"format\":\"unknown\",\"id\":\"rs_276f9b58-a387-94a1-a6df-731e4f5bfc3e\",\"index\":1,\"type\":\"reasoning.encrypted\"}",
+      "pairs": [
+        "b0"
+      ]
+    }
+  },
+  {
+    "kind": "account",
+    "event": "usage",
+    "value": {
+      "usage": [
+        {
+          "name": "input",
+          "state": "known",
+          "lexeme": "197",
+          "unit": "token"
+        },
+        {
+          "name": "output",
+          "state": "known",
+          "lexeme": "367",
+          "unit": "token"
+        },
+        {
+          "name": "cache-read",
+          "state": "known",
+          "lexeme": "1152",
+          "unit": "token"
+        },
+        {
+          "name": "cache-write",
+          "state": "known",
+          "lexeme": "0",
+          "unit": "token"
+        },
+        {
+          "name": "reasoning",
+          "state": "known",
+          "lexeme": "355",
+          "unit": "token"
+        }
+      ],
+      "cost": [
+        {
+          "state": "known",
+          "lexeme": "0.003172",
+          "unit": "openrouter-credit",
+          "source": "billable"
+        }
+      ],
+      "trimmed": {
+        "state": "unknown",
+        "unit": "token"
+      },
+      "place": "openrouter/xAI",
+      "duration": {
+        "state": "unknown"
+      },
+      "revision": "1"
+    }
+  },
+  {
+    "kind": "ended",
+    "termination": {
+      "kind": "completed",
+      "reason": "tool-suggestions"
+    }
+  }
+]

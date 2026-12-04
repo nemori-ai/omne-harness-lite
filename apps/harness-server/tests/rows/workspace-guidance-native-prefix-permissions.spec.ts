@@ -53,7 +53,7 @@ function scratch(prefix: string) {
 }
 
 it.each([
-  ['openai/gpt-6.1-sol', 'responses'],
+  ['openai/gpt-6.2-sol', 'responses'],
   ['deepseek/deepseek-v4.1-flash', 'chat'],
 ] as const)(
   'C4 native %s preserves encoded system and history items across both A-B-A switch entrances',

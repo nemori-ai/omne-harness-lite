@@ -7,8 +7,14 @@ import type { CatalogModel } from '@omne-harness/model-contract/provider-asset'
 import { ANTHROPIC_RECORDS } from '@omne-harness/pi-ai-anthropic'
 import { DEEPSEEK_RECORDS } from '@omne-harness/pi-ai-deepseek'
 import { GLM_RECORDS } from '@omne-harness/pi-ai-glm'
+import {
+  GOOGLE_RECORDS,
+  GOOGLE_SPEECH_RECORDS,
+  GOOGLE_VIDEO_RECORDS,
+} from '@omne-harness/pi-ai-google'
 import { JEV_RECORDS } from '@omne-harness/pi-ai-jev'
 import { KIMI_RECORDS } from '@omne-harness/pi-ai-kimi'
+import { MINIMAX_RECORDS } from '@omne-harness/pi-ai-minimax'
 import {
   OPENAI_DECISIONS_RECORDS,
   OPENAI_DIRECT_DECISIONS_RECORDS,
@@ -17,6 +23,7 @@ import {
   OPENAI_RECORDS,
 } from '@omne-harness/pi-ai-openai'
 import { QWEN_RECORDS } from '@omne-harness/pi-ai-qwen'
+import { XAI_RECORDS } from '@omne-harness/pi-ai-xai'
 import { expect, it } from 'vitest'
 import { officialCatalog } from '../src/official-catalog.ts'
 import { officialProfiles } from '../src/official-profiles.ts'
@@ -39,6 +46,11 @@ const RECORDS: readonly Readonly<{ status: string; route: { provider: string; mo
     ...KIMI_RECORDS,
     ...DEEPSEEK_RECORDS,
     ...GLM_RECORDS,
+    ...MINIMAX_RECORDS,
+    ...GOOGLE_RECORDS,
+    ...GOOGLE_SPEECH_RECORDS,
+    ...GOOGLE_VIDEO_RECORDS,
+    ...XAI_RECORDS,
     ...OPENAI_DECISIONS_RECORDS,
     ...OPENAI_DIRECT_DECISIONS_RECORDS,
     ...JEV_RECORDS,
