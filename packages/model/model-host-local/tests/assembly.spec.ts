@@ -16,7 +16,7 @@ import { assembleOver, type AssemblyFactories } from '../src/assembly.ts'
 
 type Principal = Readonly<{ subject: string }>
 
-const MODEL = 'openai/gpt-6-sol'
+const MODEL = 'openai/gpt-6.1-sol'
 const ACCESS = (() => {
   const account = accountCodec.parse('acc_abcdefghjkmnpqrstvwxyz2345')
   const organization = organizationCodec.parse('org_abcdefghjkmnpqrstvwxyz2345')

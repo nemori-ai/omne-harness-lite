@@ -41,7 +41,7 @@ describe('a tenant chooses which models of the provider are on (C4, C5, C10)', (
       const exitCode = await onReleaseTree({ script: toolCallsThenText(() => []) }, async tree => {
         await settledSession(tree, 'hello')
         const first = await listOf(tree.cli)
-        expect(first.filter(model => model.selectable)).toHaveLength(25)
+        expect(first.filter(model => model.selectable)).toHaveLength(24)
         // 15 chat models through OpenRouter start off, and the one OpenAI serves itself.
         const off = first.filter(model => model.enabled === false)
         expect(off).toHaveLength(16)
@@ -73,13 +73,13 @@ describe('a tenant chooses which models of the provider are on (C4, C5, C10)', (
     async () => {
       const exitCode = await onReleaseTree({ script: toolCallsThenText(() => []) }, async tree => {
         const session = await settledSession(tree, 'hello')
-        await setModelSwitches(tree, { 'openai/gpt-6.1-sol': false, 'openai/gpt-6-sol': false })
+        await setModelSwitches(tree, { 'openai/gpt-6.1-sol': false, 'openai/gpt-6-astra': false })
         const tenant = tenantOf(savedTenant(tree.home))
         const refused = await tree.clients.session['select-model']({
           tenant,
           session,
           controlId: 'select-off',
-          model: 'openai/gpt-6-sol',
+          model: 'openai/gpt-6-astra',
         })
         expect(refused).toMatchObject({ outcome: 'invalid', body: { reason: 'excluded' } })
         const before = tree.modelAuthorizations().length

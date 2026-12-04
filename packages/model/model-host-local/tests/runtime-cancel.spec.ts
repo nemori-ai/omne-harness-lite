@@ -55,8 +55,8 @@ function decoded<T>(outcome: { ok: T } | { failure: unknown }): T {
   throw new Error(`refused: ${JSON.stringify(outcome.failure)}`)
 }
 
-const record = OPENAI_RECORDS.find(item => item.name === 'openai/gpt-6-sol')
-if (record === undefined) throw new Error('no record openai/gpt-6-sol')
+const record = OPENAI_RECORDS.find(item => item.name === 'openai/gpt-6.1-sol')
+if (record === undefined) throw new Error('no record openai/gpt-6.1-sol')
 const { request } = readRecordFixture('pi-ai-openai', record)
 
 const sse = (value: unknown) => `data: ${JSON.stringify(value)}\n\n`
@@ -64,7 +64,7 @@ const sse = (value: unknown) => `data: ${JSON.stringify(value)}\n\n`
 const ITEM = { id: 'msg_1', type: 'message', role: 'assistant', phase: 'final_answer' }
 const PART = { type: 'output_text', text: '', annotations: [] }
 const HEAD = [
-  { type: 'response.created', response: { id: 'resp_1', model: 'openai/gpt-6-sol', output: [] } },
+  { type: 'response.created', response: { id: 'resp_1', model: 'openai/gpt-6.1-sol', output: [] } },
   { type: 'response.output_item.added', output_index: 0, item: { ...ITEM, content: [] } },
   { type: 'response.content_part.added', output_index: 0, content_index: 0, part: PART },
   {
@@ -95,7 +95,7 @@ const TAIL =
       type: 'response.completed',
       response: {
         id: 'resp_1',
-        model: 'openai/gpt-6-sol',
+        model: 'openai/gpt-6.1-sol',
         status: 'completed',
         output: [{ ...ITEM, status: 'completed', content: [DONE_PART] }],
         usage: {

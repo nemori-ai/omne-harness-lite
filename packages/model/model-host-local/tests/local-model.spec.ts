@@ -22,9 +22,9 @@ type Case = Readonly<{
 const CASES: readonly Case[] = [
   {
     family: 'pi-ai-openai',
-    name: 'openai/gpt-6-sol',
+    name: 'openai/gpt-6.1-sol',
     // The cost the recorded Responses stream of this record reports.
-    payable: '0.000852',
+    payable: '0.000762',
     reasoning: true,
     format: 'openai-responses-items-v1',
   },

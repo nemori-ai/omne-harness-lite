@@ -265,13 +265,6 @@ export const OPENAI_RECORDS = [
     rules: { ...RULES, usage: 'unknown-scope/1' },
     meter: { ...METER, image: 'astra-patch/1' },
   },
-  recordOf({
-    model: 'gpt-6-sol',
-    revision: '4',
-    binding: 'none',
-    profile: ENDPOINT_PROFILE,
-    image: 'sol-luna-auto-proxy/1',
-  }),
   {
     name: 'openai/gpt-6-sol-pro',
     revision: '2',

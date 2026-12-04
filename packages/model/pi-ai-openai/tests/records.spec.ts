@@ -24,7 +24,6 @@ const RESPONSES_RECORDS = RECORDS.filter(
 const SEALED = {
   'openai/gpt-6-astra': ['astra', 'astra-patch', 'inherited'],
   'openai/gpt-6-astra-pro': ['astra', 'astra-patch', 'unknown'],
-  'openai/gpt-6-sol': ['standard', 'sol-luna-auto-proxy', 'inherited'],
   'openai/gpt-6-sol-pro': ['standard', 'sol-luna-auto-proxy', 'unknown'],
   'openai/gpt-6-luna': ['standard', 'sol-luna-auto-proxy', 'inherited'],
   'openai/gpt-6-luna-pro': ['standard', 'sol-luna-auto-proxy', 'unknown'],
@@ -52,7 +51,6 @@ const REVISIONS = {
   'openai/gpt-6-astra': '4',
   'openai/gpt-6.2-sol': '3',
   'openai/gpt-6.1-sol': '4',
-  'openai/gpt-6-sol': '4',
   'openai/gpt-6.1-terra': '4',
   'openai/gpt-5.6-terra': '4',
   'openai/gpt-6-luna': '4',
@@ -180,14 +178,13 @@ describe('the migrated models', () => {
 })
 
 describe('the wire data', () => {
-  it('puts the nine models of this run on the Responses interface and leaves the other seven on chat-completions', () => {
+  it('puts eight models on the Responses interface and leaves the other seven on chat-completions', () => {
     expect(RESPONSES_RECORDS.map(record => record.name).toSorted()).toEqual(
       [
         'openai/gpt-6.2-astra',
         'openai/gpt-6-astra',
         'openai/gpt-6.2-sol',
         'openai/gpt-6.1-sol',
-        'openai/gpt-6-sol',
         'openai/gpt-6.1-terra',
         'openai/gpt-5.6-terra',
         'openai/gpt-6-luna',
@@ -262,7 +259,7 @@ describe('the wire data', () => {
     }
   })
 
-  it('binds the reasoning of the two GPT-6.2 models to the prefix and of the other seven to nothing', () => {
+  it('binds the reasoning of the two GPT-6.2 models to the prefix and of the other six to nothing', () => {
     expect(
       Object.fromEntries(RESPONSES_RECORDS.map(record => [record.name, record.replay.binding])),
     ).toEqual({
@@ -270,7 +267,6 @@ describe('the wire data', () => {
       'openai/gpt-6-astra': 'none',
       'openai/gpt-6.2-sol': 'prefix',
       'openai/gpt-6.1-sol': 'none',
-      'openai/gpt-6-sol': 'none',
       'openai/gpt-6.1-terra': 'none',
       'openai/gpt-5.6-terra': 'none',
       'openai/gpt-6-luna': 'none',
