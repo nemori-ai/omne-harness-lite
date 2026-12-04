@@ -171,6 +171,42 @@ const tally =
     return result
   }
 
+type Answering = Readonly<{
+  identity: SqlIdentity
+  mark: { staged: boolean }
+  reject(reason: CommitRejectReason): CommitResultV2
+  unknown(text: string): CommitResultV2
+}>
+
+// What the writer said of the operation, and what the kept reads of the domain have to forget for it.
+function answered(
+  core: Core,
+  ready: ReadyDomain,
+  reply: CommitReply,
+  by: Answering,
+): CommitResultV2 {
+  switch (reply.kind) {
+    case 'receipt':
+      by.mark.staged = reply.staged === true
+      core.memo.wrote(ready, reply.wrote ?? [])
+      return { ...reply.receipt, recalled: reply.recalled }
+    case 'conflict':
+      return { kind: 'identity_conflict', identity: by.identity, existing: reply.existing }
+    case 'rejected':
+      return by.reject(reply.reason)
+    case 'unknown':
+      core.memo.doubt(ready)
+      return by.unknown(reply.diagnostic)
+    case 'quarantine':
+      core.domains.quarantine(ready, reply.diagnostic)
+      return by.reject('domain_unavailable')
+    case 'withdrawn':
+      return by.unknown('withdrawn_before_start')
+    default:
+      return by.unknown('provider_error')
+  }
+}
+
 export function createCommit(core: Core): SqlStorage['commit'] {
   return (input: CommitRequestV2, options?: CommitOptions): Promise<CommitResultV2> => {
     const signal = options?.signal
@@ -242,30 +278,6 @@ export function createCommit(core: Core): SqlStorage['commit'] {
         expire: () => settle(unknown('close_deadline')),
       })
 
-      // What the writer said of the operation, and what the kept reads of the domain have to forget for it.
-      const answered = (ready: ReadyDomain, reply: CommitReply): CommitResultV2 => {
-        switch (reply.kind) {
-          case 'receipt':
-            mark.staged = reply.staged === true
-            core.memo.wrote(ready, reply.wrote ?? [])
-            return { ...reply.receipt, recalled: reply.recalled }
-          case 'conflict':
-            return { kind: 'identity_conflict', identity, existing: reply.existing }
-          case 'rejected':
-            return reject(reply.reason)
-          case 'unknown':
-            core.memo.doubt(ready)
-            return unknown(reply.diagnostic)
-          case 'quarantine':
-            core.domains.quarantine(ready, reply.diagnostic)
-            return reject('domain_unavailable')
-          case 'withdrawn':
-            return unknown('withdrawn_before_start')
-          default:
-            return unknown('provider_error')
-        }
-      }
-
       const dispatch = async (): Promise<CommitResultV2> => {
         let ready = core.domains.peekReady(identity.transactionDomain)
         if (ready === null) {
@@ -305,7 +317,7 @@ export function createCommit(core: Core): SqlStorage['commit'] {
         } finally {
           admission.release()
         }
-        return answered(ready, reply)
+        return answered(core, ready, reply, { identity, mark, reject, unknown })
       }
 
       const finish = (): void => {
