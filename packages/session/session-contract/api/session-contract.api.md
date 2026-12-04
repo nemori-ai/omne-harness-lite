@@ -317,6 +317,8 @@
 - `SessionWorkPrincipals` · `ports.d.ts`
 - `SettledCallLookup` · `call-settlement.d.ts`
 - `SourceAdmission` · `input-sources.d.ts`
+- `SourceReach` · `source-reach.d.ts`
+- `SourceReachQuestion` · `source-reach.d.ts`
 - `SourceRefusal` · `input-sources.d.ts`
 - `SourceRequest` · `source-requests.d.ts`
 - `SourceRequestIdentities` · `source-requests.d.ts`
@@ -417,6 +419,7 @@
 - `judgeIntakeBlocks` · `before-intake.d.ts`
 - `judgeRunStart` · `judgments.d.ts`
 - `judgeSessionIntake` · `intake.d.ts`
+- `judgeSourceReach` · `source-reach.d.ts`
 - `judgeStanding` · `standing.d.ts`
 - `judgeWaiting` · `judgments.d.ts`
 - `keepsTheWords` · `before-intake.d.ts`
@@ -727,7 +730,7 @@ export {};
 ## 声明文件 `background-calls.d.ts`
 
 ```ts
-import type { ConsumptionId, SessionOperationId } from './identity.ts';
+import type { ConsumptionId, InputId, SessionOperationId } from './identity.ts';
 import type { ProducerRef } from './values.ts';
 type ToolProducer = Extract<ProducerRef, {
     kind: 'tool';
@@ -753,6 +756,7 @@ export type BackgroundCallRecord = Readonly<{
     source: BackgroundCallSource;
     stop?: BackgroundCallStop;
     settled?: 'input' | 'kept';
+    input?: InputId;
 }>;
 export type BackgroundCallResolution = Readonly<{
     producer: ToolProducer;
@@ -2794,6 +2798,7 @@ export { batchEvidence } from './batch-evidence.ts';
 export { EMPTY_AUTHORIZATIONS, incompleteAuthorization, onceAuthorizationOf, reduceAuthorizations, retireOnce, type AuthorizationConsumer, type AuthorizationContext, type AuthorizationExpression, type AuthorizationScope, type OnceAuthorization, type SessionAuthorization, } from './authorizations.ts';
 export { batchCallKeys, reduce } from './reduce.ts';
 export { consumptionIdOf } from './decide-results.ts';
+export { judgeSourceReach, type SourceReach, type SourceReachQuestion } from './source-reach.ts';
 export { decideCompactionCommit, projectCompactionCommit, type CompactionCommitState, } from './compaction-commit.ts';
 export { expandHistoryEntries, SESSION_ENTRY_KINDS } from './entries.ts';
 export { CONTEXT_SCOPE_KINDS, contextScopeOf, contextScopesOf, type SessionContextScope, } from './context-scopes.ts';
@@ -4380,8 +4385,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:6c320f534fd109e6458b11fbda6318008dfba901aa6f6a9feb45fc12b264566f";
-export declare const SESSION_RELEASE_DIGEST = "sha256:6c320f534fd109e6458b11fbda6318008dfba901aa6f6a9feb45fc12b264566f";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:a5f067d9ec1682745d9441c83cfe52a2cea3b688201f14f1f7b003ab181d7a11";
+export declare const SESSION_RELEASE_DIGEST = "sha256:a5f067d9ec1682745d9441c83cfe52a2cea3b688201f14f1f7b003ab181d7a11";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -4477,6 +4482,23 @@ export declare function evidenceFields(value: unknown, field: string): void;
 export declare const equalValue: (left: unknown, right: unknown) => boolean;
 export declare function unique<T>(items: readonly T[], key: (item: T) => string, field: string): void;
 export declare function annotationTargets(value: unknown): void;
+```
+
+## 声明文件 `source-reach.d.ts`
+
+```ts
+import type { SessionHistoryReads } from './history-values.ts';
+import type { InputSourceName } from './input-sources.ts';
+import type { WorkSnapshot } from './values.ts';
+export type SourceReach = 'unreachable' | 'waiting' | 'not-interpreted';
+export type SourceReachQuestion = Readonly<{
+    snapshot: Pick<WorkSnapshot, 'pending' | 'backgroundPlaceholders' | 'backgroundCalls'>;
+    history: Pick<SessionHistoryReads, 'uninterpreted'>;
+    execution: string;
+    named: readonly InputSourceName[];
+    background: InputSourceName;
+}>;
+export declare function judgeSourceReach(question: SourceReachQuestion): SourceReach;
 ```
 
 ## 声明文件 `source-requests.d.ts`

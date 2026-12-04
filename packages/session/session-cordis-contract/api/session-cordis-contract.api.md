@@ -332,6 +332,8 @@
 - `SessionWorkPrincipals` · 包 `@omne-harness/session-contract`
 - `SettledCallLookup` · 包 `@omne-harness/session-contract`
 - `SourceAdmission` · 包 `@omne-harness/session-contract`
+- `SourceReach` · 包 `@omne-harness/session-contract`
+- `SourceReachQuestion` · 包 `@omne-harness/session-contract`
 - `SourceRefusal` · 包 `@omne-harness/session-contract`
 - `SourceRequest` · 包 `@omne-harness/session-contract`
 - `SourceRequestIdentities` · 包 `@omne-harness/session-contract`
@@ -433,6 +435,7 @@
 - `judgeIntakeBlocks` · 包 `@omne-harness/session-contract`
 - `judgeRunStart` · 包 `@omne-harness/session-contract`
 - `judgeSessionIntake` · 包 `@omne-harness/session-contract`
+- `judgeSourceReach` · 包 `@omne-harness/session-contract`
 - `judgeStanding` · 包 `@omne-harness/session-contract`
 - `judgeWaiting` · 包 `@omne-harness/session-contract`
 - `keepsTheWords` · 包 `@omne-harness/session-contract`

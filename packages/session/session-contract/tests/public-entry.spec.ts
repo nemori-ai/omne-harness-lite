@@ -94,6 +94,7 @@ it('exports exactly the declared root runtime surface', () => {
     'judgeIntakeBlocks',
     'judgeRunStart',
     'judgeSessionIntake',
+    'judgeSourceReach',
     'judgeStanding',
     'judgeWaiting',
     'keepsTheWords',

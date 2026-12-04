@@ -1,4 +1,4 @@
-import type { ConsumptionId, SessionOperationId } from './identity.ts'
+import type { ConsumptionId, InputId, SessionOperationId } from './identity.ts'
 import type { ProducerRef } from './values.ts'
 
 type ToolProducer = Extract<ProducerRef, { kind: 'tool' }>
@@ -29,6 +29,7 @@ export type BackgroundCallRecord = Readonly<{
   source: BackgroundCallSource
   stop?: BackgroundCallStop
   settled?: 'input' | 'kept'
+  input?: InputId
 }>
 
 /** What a short number of the session names, settled or not. */

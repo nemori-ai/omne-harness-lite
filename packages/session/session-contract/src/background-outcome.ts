@@ -370,9 +370,11 @@ export function applyBackgroundSettled(
           ? [{ ...item, input: entry.disposition.input }]
           : [],
     )
-  const settled = entry.disposition.kind
+  const { disposition } = entry
+  const settled = disposition.kind
+  const input = disposition.kind === 'input' ? { input: disposition.input } : {}
   draft.backgroundCalls = (draft.backgroundCalls ?? []).map(item =>
-    item.consumption === entry.consumption ? { ...item, settled } : item,
+    item.consumption === entry.consumption ? { ...item, settled, ...input } : item,
   )
   return null
 }

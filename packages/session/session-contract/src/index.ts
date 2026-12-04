@@ -264,6 +264,7 @@ export {
 } from './authorizations.ts'
 export { batchCallKeys, reduce } from './reduce.ts'
 export { consumptionIdOf } from './decide-results.ts'
+export { judgeSourceReach, type SourceReach, type SourceReachQuestion } from './source-reach.ts'
 export {
   decideCompactionCommit,
   projectCompactionCommit,
