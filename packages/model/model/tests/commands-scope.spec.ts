@@ -112,6 +112,8 @@ function everyMethod(f: ReturnType<typeof fixture>) {
     settle: c =>
       c.settle({ ...write('settle'), termination: { kind: 'completed', reason: 'stop' } }),
     control: c => c.control({ ...access, call, operation: op('control'), intent: 'cancel' }),
+    recordPropagation: c =>
+      c.recordPropagation({ ...write('recordPropagation'), propagation: 'sent' }),
     acquireRead: c =>
       c.acquireRead({
         ...access,
@@ -154,14 +156,14 @@ function everyMethod(f: ReturnType<typeof fixture>) {
   return calls
 }
 
-it('every one of the 27 methods runs its attempt under a scope that names the tenant and the call, and a write or a query also names its operation', async () => {
+it('every one of the 28 methods runs its attempt under a scope that names the tenant and the call, and a write or a query also names its operation', async () => {
   const f = fixture()
   const text = tenantCodec.encode(f.tenant)
   if (!text.ok) throw new Error('fixture tenant')
   const writes: readonly string[] = MODEL_WRITE_METHODS
   const calls = everyMethod(f)
   const methods = Object.keys(calls) as (keyof typeof calls)[]
-  expect(methods).toHaveLength(27)
+  expect(methods).toHaveLength(28)
   for (const method of methods) {
     const { commands, scopes } = recording(f)
     await calls[method](commands)

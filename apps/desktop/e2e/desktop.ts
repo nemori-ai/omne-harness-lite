@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { cpSync, realpathSync } from 'node:fs'
+import { cpSync, readFileSync, realpathSync } from 'node:fs'
 import { join } from 'node:path'
 import {
   _electron as electron,
@@ -9,6 +9,8 @@ import {
   test as base,
 } from '@playwright/test'
 import {
+  type GatewayAnswer,
+  type GatewayScript,
   type ModelGateway,
   startModelGateway,
 } from '../../harness-server/tests/fixtures/model-gateway.ts'
@@ -39,6 +41,10 @@ export const ASK_MARKER = 'ask-me-one-question'
 /** A message with this in it gets a reply that begins and never ends: its turn stays under way. */
 export const HOLD_MARKER = 'hold-this-turn-open'
 /** A message with one of these gets that upstream failure for as long as the session keeps the model it began with. */
+/** A message with this in it gets one turn that makes a short video with Models generate. */
+export const VIDEO_MARKER = 'make-a-short-video'
+/** What the turn says once the video is back: the video itself is the answer above this line. */
+export const VIDEO_DONE = '纸船的视频做好了，就在上面。'
 export const UPSTREAM_FAILURES = {
   'upstream-answers-429': 429,
   'upstream-answers-502': 502,
@@ -151,6 +157,58 @@ async function launch(
   }
 }
 
+/** The generation the video turn asks for, and the scripted interface that answers it. */
+const VIDEO_MODEL = 'google/veo-3.1-lite'
+const VIDEO_JOB = 'gen-vid-e2e-1'
+const VIDEO_CALL_ID = 'call_video_e2e'
+const VIDEO_POLL = `/api/v1/videos/${VIDEO_JOB}`
+const VIDEO_CONTENT = `${VIDEO_POLL}/content`
+const VIDEO_SAMPLE = readFileSync(new URL('./fixtures/video/sample.mp4', import.meta.url))
+const VIDEO_ARGUMENTS = JSON.stringify({
+  command: 'generate',
+  intent: 'make a short video',
+  params: {
+    model: VIDEO_MODEL,
+    parameters: {
+      prompt: 'a paper boat drifting on a calm lake at sunset',
+      durationSeconds: '4',
+      resolution: '720p',
+    },
+  },
+})
+
+/** The videos interface a video turn is answered on: one submission, one completed job, its video. */
+function videoInterface(request: Parameters<GatewayScript>[0]): GatewayAnswer | null {
+  if (request.method === 'POST' && request.path === `/api/v1/chat/completions/${VIDEO_MODEL}`)
+    return {
+      status: 202,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        id: VIDEO_JOB,
+        polling_url: `${request.origin}${VIDEO_POLL}`,
+        status: 'pending',
+      }),
+    }
+  if (request.method === 'GET' && request.path === VIDEO_POLL)
+    return {
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        status: 'completed',
+        unsigned_urls: [`${request.origin}${VIDEO_CONTENT}?index=0`],
+        urls: [`${request.origin}/api/v1/videos/media/token`],
+        usage: { cost: 0.12, is_byok: false },
+      }),
+    }
+  if (request.method === 'GET' && request.path === VIDEO_CONTENT)
+    return {
+      status: 200,
+      contentType: 'video/mp4',
+      body: VIDEO_SAMPLE as unknown as string,
+    }
+  return null
+}
+
 let firstModel: string | undefined
 
 function failureOf(body: string, model: string) {
@@ -181,10 +239,32 @@ async function startStack(
   let gateway: ModelGateway | undefined
   let server: ServerHandle | undefined
   try {
-    gateway = await startModelGateway(async ({ body }) => {
+    gateway = await startModelGateway(async request => {
+      const { body } = request
+      const answered = videoInterface(request)
+      if (answered !== null) return answered
       const model = JSON.parse(body).model ?? 'm'
       const failing = failureOf(body, model)
       if (failing !== undefined) return failing
+      if (body.includes(VIDEO_MARKER) && !body.includes(VIDEO_CALL_ID)) {
+        const call = {
+          index: 0,
+          id: VIDEO_CALL_ID,
+          type: 'function',
+          function: { name: 'Models', arguments: VIDEO_ARGUMENTS },
+        }
+        return {
+          status: 200,
+          contentType: 'text/event-stream',
+          body: [
+            { model, provider: 'OpenAI', choices: [{ delta: { tool_calls: [call] } }] },
+            { choices: [{ delta: {}, finish_reason: 'tool_calls' }] },
+          ]
+            .map(event => `data: ${JSON.stringify(event)}\n\n`)
+            .concat('data: [DONE]\n\n')
+            .join(''),
+        }
+      }
       if (body.includes(HOLD_MARKER))
         return {
           status: 200,
@@ -206,7 +286,20 @@ async function startStack(
             { choices: [{ delta: {}, finish_reason: 'tool_calls' }] },
           ]
         : [
-            { model, provider: 'OpenAI', choices: [{ delta: { content: REPLY } }] },
+            {
+              model,
+              provider: 'OpenAI',
+              choices: [
+                {
+                  delta: {
+                    content:
+                      body.includes(VIDEO_MARKER) && body.includes(VIDEO_CALL_ID)
+                        ? VIDEO_DONE
+                        : REPLY,
+                  },
+                },
+              ],
+            },
             { choices: [{ delta: {}, finish_reason: 'stop' }] },
           ]
       return {

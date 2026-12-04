@@ -10,6 +10,7 @@ import { bindGeneration } from '../src/images/binding.ts'
 import { recordAdoption, recordProvider } from '../src/family-table.ts'
 import { isLiveSend, sendOf } from '../src/send.ts'
 import { LIMITS, REQUEST } from './support/test-family.ts'
+import { readAll } from './support/read-all.ts'
 
 const MODEL = 'openai/gpt-image-2.6-flare'
 const OWNER = 'test-generation'
@@ -136,7 +137,7 @@ describe('the body of a generation', () => {
 })
 
 describe('the events of a generation', () => {
-  it('make a product of each completed image, then one account and the end of the call', () => {
+  it('make a product of each completed image, then one account and the end of the call', async () => {
     const reading = send().createDecoder(ACCOUNTING)
     const facts = [
       ...factsOf(reading.accept(frameOf({ type: 'image_generation.partial_image' }))),
@@ -152,7 +153,8 @@ describe('the events of a generation', () => {
       output: 'image',
       mediaType: 'image/png',
     })
-    expect(product?.kind === 'product' && Buffer.from(product.bytes).equals(PNG)).toBe(true)
+    if (product?.kind !== 'product') throw new Error('no product')
+    expect(Buffer.from(await readAll(product.bytes)).equals(PNG)).toBe(true)
     expect(account).toEqual({
       kind: 'account',
       event: 'usage',

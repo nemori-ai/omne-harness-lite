@@ -172,6 +172,7 @@ export declare abstract class ModelCommandsService<P> extends Service implements
     abstract readonly decideRetry: ModelCommands<P>['decideRetry'];
     abstract readonly settle: ModelCommands<P>['settle'];
     abstract readonly control: ModelCommands<P>['control'];
+    abstract readonly recordPropagation: ModelCommands<P>['recordPropagation'];
     abstract readonly acquireRead: ModelCommands<P>['acquireRead'];
     abstract readonly nextRead: ModelCommands<P>['nextRead'];
     abstract readonly endRead: ModelCommands<P>['endRead'];

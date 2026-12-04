@@ -105,6 +105,7 @@ export type PiLiveBinding = Readonly<{
 export type GenerationWireField = Readonly<{
   field: string
   values?: Readonly<Record<string, string>>
+  numeric?: true
 }>
 export type GenerationUsage = Readonly<{ header: string; unit: string }>
 export type PiGenerationBinding = Readonly<{
