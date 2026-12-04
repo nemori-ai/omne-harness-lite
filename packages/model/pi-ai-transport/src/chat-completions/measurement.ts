@@ -154,7 +154,7 @@ function inputCheck<U extends MeteredUnit>(
   const { measure, rules, amount } = input
   const supplier = measure.supplier.adoption
   const { context } = measure
-  // The input of a whole request may take the window; the output limit it carries shrinks to fit.
+  // The input of a whole request may take the window; the output takes what the input leaves.
   const separate = context.input
   const limit = BigInt((separate ?? context.window).provided)
   const upstream = upstreamOf((separate ?? context.window).upstream, supplier)

@@ -542,39 +542,3 @@ it.each(['system', 'tools'] as const)(
     expect(f.counts().admissions).toBe(3)
   },
 )
-
-it('caps the output of a summary request only when its input and largest output exceed the window', async () => {
-  const sentParameters = async (output: string) => {
-    const original = request()
-    const target = original.input.target
-    const profile = target.profile.profile
-    const context = { ...profile.definition.context, output: { provided: output, upstream: [] } }
-    const candidate = {
-      ...original,
-      input: {
-        ...original.input,
-        target: {
-          ...target,
-          profile: {
-            ...target.profile,
-            profile: { ...profile, definition: { ...profile.definition, context } },
-          },
-        },
-      },
-    }
-    const f = fixture({
-      request: {
-        ...candidate,
-        ref: { ...candidate.ref, requestDigest: compactionRequestDigest(candidate) },
-      },
-    })
-    ok(await f.provider.service.admit({ ...access, request: f.input }))
-    await f.drive()
-    const [sent] = f.admitted() as readonly { parameters: readonly unknown[] }[]
-    if (sent === undefined) throw new Error('no summary call')
-    return sent.parameters
-  }
-  // The summary input measures 200 tokens in a 1000-token window.
-  expect(await sentParameters('10')).toEqual([])
-  expect(await sentParameters('900')).toEqual([{ kind: 'max-output-tokens', value: '800' }])
-})

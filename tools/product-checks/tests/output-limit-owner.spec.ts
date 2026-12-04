@@ -18,7 +18,7 @@ test.each([
 )
 
 test.each([
-  'packages/model/model-contract/src/output-limit.ts',
+  'packages/model/model-contract/src/profile.ts',
   'packages/model/pi-ai-transport/src/chat-completions/request.ts',
   'packages/context/context-compaction/tests/default-plan.spec.ts',
   'tools/product-checks/tests/output-limit-owner.spec.ts',

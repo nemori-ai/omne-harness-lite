@@ -10,8 +10,7 @@ import { measureLayers } from './assembly-budget.js'
 import { assemblyCoverage } from './assembly-coverage.js'
 import { assemblyOutcome } from './assembly-outcome.js'
 import { continuationFacts, messageTexts } from './model-input.js'
-import { fittingOutputLimit, withOutputLimit } from '@omne-harness/model-contract'
-import { requestInputTokens, triggerOf } from './budget.js'
+import { triggerOf } from './budget.js'
 export async function assembleInputs<P>(
   input: AssemblyInput<P>,
   key: PreparedInputKey,
@@ -55,12 +54,6 @@ export async function assembleInputs<P>(
   })
   if (measured.kind !== 'measured') return measured
   const coverage = assemblyCoverage(input, stable, represented, measured.whole)
-  // The meter measured the input; only the output limit the request carries follows from it.
-  const limits = input.selection.profile.definition.context
-  const fitted = withOutputLimit(
-    assembled.parameters,
-    fittingOutputLimit(limits, requestInputTokens(measured.whole)),
-  )
   return assemblyOutcome(
     input,
     {
@@ -68,7 +61,7 @@ export async function assembleInputs<P>(
       candidate: input.identity.candidate,
       layers,
       coverage,
-      assembled: fitted === assembled.parameters ? assembled : { ...assembled, parameters: fitted },
+      assembled,
       representations: represented.choices,
       modality: represented.modality,
       continuation: facts,
@@ -78,7 +71,9 @@ export async function assembleInputs<P>(
       {
         metric: 'input-tokens',
         relation: 'at-most',
-        limit: String(triggerOf(limits, context.policies.compaction.config)),
+        limit: String(
+          triggerOf(input.selection.profile.definition.context, context.policies.compaction.config),
+        ),
       },
     ],
   )

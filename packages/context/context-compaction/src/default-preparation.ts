@@ -7,7 +7,6 @@ import type {
 } from '@omne-harness/agent-contract'
 import { judgeCompaction, judgeMessage, type CompactionContext } from '@omne-harness/message'
 import type * as M from '@omne-harness/model-contract'
-import { fittingOutputLimit, withOutputLimit } from '@omne-harness/model-contract'
 import type { ModelRequestPreparation } from '@omne-harness/model-contract/provider'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { planDefaultCompaction } from './default-plan.ts'
@@ -99,10 +98,6 @@ async function prepareSummary<P>(
       diagnostic:
         'the fixed summary material exceeds the summary model input limit; recursive compaction is disabled',
     })
-  const limit = fittingOutputLimit(
-    input.target.profile.profile.definition.context,
-    inputTokens(measured.ok),
-  )
   const fixed = await options.requests.prepare({
     ...access,
     profile: input.target.profile.profile,
@@ -110,7 +105,7 @@ async function prepareSummary<P>(
       modalities: input.target.profile.profile.definition.input,
       source: input.history.source,
     },
-    assembled: { ...assembled, parameters: withOutputLimit(assembled.parameters, limit) },
+    assembled,
   })
   if ('failure' in fixed) return fail(fromModel(fixed.failure, 'compaction-model-preparation'))
   return succeed({

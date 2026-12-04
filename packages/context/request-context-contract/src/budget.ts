@@ -20,13 +20,6 @@ function amount(check: M.BudgetCheck): bigint {
   const d = v.scale * m.scale
   return (n + d - 1n) / d
 }
-/** The input tokens of a whole request: the largest rounded-up estimate among its suppliers. */
-export function requestInputTokens(whole: M.RequestBudget): bigint {
-  return whole.checks
-    .filter(check => check.metric === 'input-tokens' && check.subject === 'request')
-    .map(amount)
-    .reduce((a, b) => (a > b ? a : b), 0n)
-}
 function exceeds(c: M.BudgetCheck): boolean {
   return amount(c) > BigInt(c.limit)
 }

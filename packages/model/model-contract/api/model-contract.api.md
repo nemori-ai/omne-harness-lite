@@ -208,7 +208,6 @@
 - `applyModelStreamDelta` · `model-stream-values.d.ts`
 - `chatNeedOf` · `profile.d.ts`
 - `compareOutputCursors` · `identity-values.d.ts`
-- `contextTokensOf` · `output-limit.d.ts`
 - `costLookupOf` · `cost-lookup.d.ts`
 - `decisionAnswersBlock` · `decision-call.d.ts`
 - `decisionAnswersOf` · `decision-call.d.ts`
@@ -231,7 +230,6 @@
 - `encodeModelOutputV1` · `model-output-v1.d.ts`
 - `faultIsTransient` · `result.d.ts`
 - `faultProblem` · `fault-shape.d.ts`
-- `fittingOutputLimit` · `output-limit.d.ts`
 - `isModelKind` · `model-kind.d.ts`
 - `isNativeFileType` · `profile.d.ts`
 - `isProfileOf` · `profile.d.ts`
@@ -249,7 +247,6 @@
 - `replaySourceCall` · `replay-values.d.ts`
 - `resolveModelInvocationRef` · `reference.d.ts`
 - `supportedReasoningEfforts` · `profile.d.ts`
-- `withOutputLimit` · `output-limit.d.ts`
 
 ## 入口 `./conformance` · `conformance/index.d.ts`
 
@@ -1598,7 +1595,6 @@ export { GENERATION_REPRESENTATION } from './generation-call.ts';
 export type { MaterializationReceipt, MaterializedMedium, RetryDecision, RetryPosition, RetryResolution, TransportFailure, } from './provider-protocol.ts';
 export type { AnchorMiss, AssembledModelInput, BudgetCheck, CalibrationReport, ContextLimits, ForeignThinking, LimitMetric, Measurement, MediaMeasurementFact, MeterRepresentation, ModalityRequirement, ModelNeed, ProfileListInput, ProfileResolveInput, ModelInputMeter, ModelLimit, ModelModality, ModelProfile, ModelProfileDefinition, LlmProfile, DecisionsProfile, LiveProfile, GenerationOutput, GenerationParameterDeclaration, GenerationParameterName, GenerationProfile, GenerationValueRule, ProfileKind, ParameterAdoption, ProfileCommon, ProfileIdentity, ProfileReplay, ProfileResolution, ReasoningEffortMapping, ProfileScope, ProfileSupplier, ReplayDeclaration, RequestBudget, TokenLimit, UpstreamLimit, } from './profile.ts';
 export { GENERATION_OUTPUTS, GENERATION_PARAMETERS, isNativeFileType, LIMIT_METRICS, mediaLimitMetric, OVER_LIMIT_METRICS, chatNeedOf, isProfileOf, meetsNeed, supportedReasoningEfforts, } from './profile.ts';
-export { contextTokensOf, fittingOutputLimit, withOutputLimit } from './output-limit.ts';
 export type { ModelCountingBasis, TokenizerDefinition } from './tokenizer.ts';
 export type { ModelPreparationLease, ModelPreparationResources, ModelRequestRules, PreparationLineage, } from './profile-source.ts';
 export type * from './diagnostics.ts';
@@ -2009,16 +2005,6 @@ export interface ModelStreamReferences<P> {
         reference: ModelInvocationRef;
     }>): Reply<ModelStreamSelection>;
 }
-```
-
-## 声明文件 `output-limit.d.ts`
-
-```ts
-import type { ContextLimits } from './profile.ts';
-import type { Parameter } from './root.ts';
-export declare function fittingOutputLimit(context: ContextLimits, inputTokens: bigint): bigint | null;
-export declare function contextTokensOf(context: ContextLimits, inputTokens: bigint): bigint;
-export declare function withOutputLimit(parameters: readonly Parameter[], limit: bigint | null): readonly Parameter[];
 ```
 
 ## 声明文件 `profile-codec.d.ts`
