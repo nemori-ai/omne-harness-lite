@@ -142,6 +142,20 @@ export const LOOP_DEFINITION_CATALOG = {
     uses: [{ of: 'tool', name: 'Code' }],
     variants: [],
   },
+  runtime_context: {
+    where: 'anywhere',
+    fields: { blocks: expression(true) },
+    outcomes: ['read', 'refused', 'unavailable'],
+    uses: [],
+    variants: [],
+  },
+  media: {
+    where: 'anywhere',
+    fields: { ref: expression(true), as: literal(z.enum(['original', 'text']), true) },
+    outcomes: ['result', 'failed', 'blocked'],
+    uses: [],
+    variants: [],
+  },
   chat: {
     where: 'anywhere',
     fields: {

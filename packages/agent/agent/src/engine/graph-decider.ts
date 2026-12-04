@@ -46,6 +46,7 @@ const DONE = new Map([
   ['code', 'result'],
   ['chat', 'reply'],
   ['generate', 'made'],
+  ['media', 'result'],
 ])
 
 function answered(heard: LoopData, done: string): string {
@@ -65,28 +66,29 @@ const delegated = (heard: LoopData) =>
 const vetoedOr = (heard: LoopData, otherwise: string) =>
   said(heard, 'veto') === undefined ? otherwise : 'vetoed'
 
+const contextRead = (heard: LoopData) =>
+  said(heard, 'refused') !== undefined
+    ? 'refused'
+    : said(heard, 'unavailable') !== undefined
+      ? 'unavailable'
+      : 'read'
+
+const ENDS = new Map<string, (heard: LoopData) => string>([
+  ...[...DONE].map(([entry, done]) => [entry, (heard: LoopData) => answered(heard, done)] as const),
+  ['take', heard => (said(heard, 'unreachable') === true ? 'unreachable' : 'taken')],
+  ['model', modelOutcome],
+  ['decide', decided],
+  ['agent', delegated],
+  ['extend', heard => vetoedOr(heard, 'passed')],
+  ['act', () => 'done'],
+  ['compact', () => 'done'],
+  ['runtime_context', contextRead],
+])
+
 /** The outcome of a node that the answer the record fed its call amounts to. */
 export function outcomeOf(entry: string, heard: LoopData): string {
   if (said(heard, 'backgrounded') !== undefined) return 'backgrounded'
-  const done = DONE.get(entry)
-  if (done !== undefined) return answered(heard, done)
-  switch (entry) {
-    case 'take':
-      return said(heard, 'unreachable') === true ? 'unreachable' : 'taken'
-    case 'model':
-      return modelOutcome(heard)
-    case 'decide':
-      return decided(heard)
-    case 'agent':
-      return delegated(heard)
-    case 'extend':
-      return vetoedOr(heard, 'passed')
-    case 'act':
-    case 'compact':
-      return 'done'
-    default:
-      return 'vetoed'
-  }
+  return ENDS.get(entry)?.(heard) ?? 'vetoed'
 }
 
 const located = (...parts: readonly (string | null)[]) =>

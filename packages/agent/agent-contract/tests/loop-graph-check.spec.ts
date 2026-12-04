@@ -183,6 +183,42 @@ describe('what the check refuses in the shape of a graph', () => {
     expect(problemsOf(graph)).toEqual([at('invalid-field', 'take'), at('invalid-field', 'act')])
   })
 
+  describe('the nodes that read the runtime context or a medium (C215)', () => {
+    const placed = (node: Record<string, unknown>) => {
+      const graph = fanning()
+      graph['nodes']['each']['body']['nodes']['read'] = node
+      return problemsOf(graph)
+    }
+    const ended = ['refused', 'unavailable', 'failed', 'blocked']
+    const exits = (...outcomes: string[]) =>
+      Object.fromEntries(
+        outcomes.map(outcome => [outcome, { to: ended.includes(outcome) ? 'bad' : 'ok' }]),
+      )
+    const wrong = (code: string) => at(code, 'read', null, ['each'])
+    const REF =
+      '{"storage": "s", "key": "k", "mediaType": "text/plain", "bytes": "1", "digest": "d"}'
+
+    it('runtime_context reads the blocks an expression names and leaves by read, refused or unavailable', () => {
+      const node = { kind: 'runtime_context', blocks: '["session.modes"]' }
+      expect(placed({ ...node, exits: exits('read', 'refused', 'unavailable') })).toEqual([])
+      expect(
+        placed({ kind: 'runtime_context', exits: exits('read', 'refused', 'unavailable') }),
+      ).toEqual([wrong('missing-field')])
+    })
+
+    it('media takes a reference from the data and a literal of what to read, and leaves by result, failed or blocked', () => {
+      const node = {
+        kind: 'media',
+        ref: REF,
+        as: 'text',
+        exits: exits('result', 'failed', 'blocked'),
+      }
+      expect(placed(node)).toEqual([])
+      expect(placed({ ...node, as: 'original' })).toEqual([])
+      expect(placed({ ...node, as: 'pdf' })).toEqual([wrong('invalid-field')])
+    })
+  })
+
   describe('the nodes that call a model by its name (C207)', () => {
     const placed = (node: Record<string, unknown>) => {
       const graph = fanning()

@@ -24,6 +24,7 @@ import {
   type LoopEffectTarget,
   type LoopFinishTarget,
   type LoopIssueTarget,
+  type LoopReadTarget,
   type LoopRecordEntry,
 } from './loop-record.ts'
 import type { LoopFailure, LoopFailureCause, LoopOutcome } from './loop-outcome.ts'
@@ -219,15 +220,24 @@ function namedTarget(value: Plain): Read<LoopIssueTarget> {
   return 'ok' in named ? succeed({ kind: 'model', action: action.ok, named: named.ok }) : named
 }
 
-function issueTarget(value: Plain): Read<LoopIssueTarget> {
+function issueTarget(value: Plain): Read<LoopIssueTarget | LoopReadTarget> {
   const kind = value['kind']
   if (kind === 'model' && value['named'] !== undefined) return namedTarget(value)
-  const keys = kind === 'tool' ? ['kind', 'tool', 'action'] : ['kind', 'action']
+  const keys =
+    kind === 'tool'
+      ? ['kind', 'tool', 'action']
+      : kind === 'read'
+        ? ['kind', 'from', 'action']
+        : ['kind', 'action']
   const read = fields(value, keys, 'the target')
   if (!('ok' in read)) return read
   const action = identity(decodeActionId, value['action'], 'the action')
   if (!('ok' in action)) return action
   if (kind === 'model' || kind === 'compact') return succeed({ kind, action: action.ok })
+  if (kind === 'read') {
+    const from = oneOf(value['from'], READ_FROM, 'what the read reads')
+    return 'ok' in from ? succeed({ kind, from: from.ok, action: action.ok }) : from
+  }
   const tool = text(value['tool'], 'the tool')
   return 'ok' in tool ? succeed({ kind: 'tool', tool: tool.ok, action: action.ok }) : tool
 }
@@ -246,12 +256,14 @@ function actTarget(value: Plain): Read<LoopEffectTarget> {
   return succeed({ kind: 'act', actions })
 }
 
+const READ_FROM = ['runtime_context', 'media'] as const
+
 type TargetOf = 'asked' | 'issued' | 'blocked'
 
 const TARGET_KINDS: Readonly<Record<TargetOf, readonly string[]>> = {
-  asked: ['model', 'act', 'tool', 'compact'],
+  asked: ['model', 'act', 'tool', 'compact', 'read'],
   issued: ['model', 'tool', 'compact', 'finish'],
-  blocked: ['model', 'tool', 'compact'],
+  blocked: ['model', 'tool', 'compact', 'read'],
 }
 
 function target(value: unknown, of: TargetOf): Read<LoopEffectTarget | LoopFinishTarget> {
@@ -396,7 +408,7 @@ const CALLS: Readonly<Record<string, readonly [readonly string[], Decode]>> = {
       if (!('ok' in by)) return by
       const reason = entry['reason']
       if (typeof reason !== 'string') return fail('the reason is not text')
-      const effect = aimed.ok as LoopIssueTarget
+      const effect = aimed.ok as LoopIssueTarget | LoopReadTarget
       return succeed({ kind: 'blocked', call, target: effect, by: by.ok, reason })
     },
   ],

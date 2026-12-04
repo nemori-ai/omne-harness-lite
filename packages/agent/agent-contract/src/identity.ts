@@ -119,6 +119,12 @@ export function loopDetachAction(call: number, attempt = 0): ReturnType<typeof d
   return decodeActionId(attempt === 0 ? `loop-detach-${call}` : `loop-detach-${call}-a${attempt}`)
 }
 
+/** The action of a read a loop makes: it has no effect and answers at once. */
+export function loopReadAction(call: number): ReturnType<typeof decodeActionId> {
+  if (!counts(call)) return fail({ field: 'ActionId', reason: 'type' })
+  return decodeActionId(`loop-read-${call}`)
+}
+
 export const isLoopDetachAction = (position: string): boolean => LOOP_DETACH.test(position)
 
 /** Whether a node of a loop waits at this consumer position for the outcome of its own call: moved to the background, the outcome is still that node's. */

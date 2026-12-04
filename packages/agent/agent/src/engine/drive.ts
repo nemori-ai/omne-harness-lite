@@ -86,6 +86,7 @@ import { ModelSteps } from './model-steps.ts'
 import { PointSteps } from './point-steps.ts'
 import { asideOf, isAskedEnd, owedReminder, type Aside, type OwedReminder } from './reading.ts'
 import { loopAction, loopDetached, loopToolCall, minted } from './requests.ts'
+import { ReadSteps } from './read-steps.ts'
 import { TakeSteps } from './take-steps.ts'
 import type { PassEffect } from '../extension-chain.ts'
 
@@ -104,6 +105,8 @@ export type LoopEngineDependencies<P, B extends ContentBlock> = Pick<
   | 'toolRequests'
   | 'namedCalls'
   | 'destinations'
+  | 'contextReads'
+  | 'media'
   | 'admission'
   | 'cards'
   | 'handoff'
@@ -180,6 +183,7 @@ export class LoopDrive<P, B extends ContentBlock> {
   readonly cards: CardSteps<P, B>
   readonly results = new ResultSteps<P, B>(this)
   private readonly takes = new TakeSteps<P, B>(this)
+  private readonly reads = new ReadSteps<P, B>(this)
   readonly messages = new MessageSteps<P, B>(this)
   readonly compacts = new CompactSteps<P, B>(this)
   private readonly nested: NestedSteps<P, B>
@@ -408,7 +412,11 @@ export class LoopDrive<P, B extends ContentBlock> {
     const withdrawal = view.calls.find(call => call.kind === 'withdrawal' && !call.fed)
     if (withdrawal?.kind === 'withdrawal')
       return this.withdraw(read.ok, view, withdrawal.call, withdrawal.of)
-    const pending = view.calls.flatMap(call => (call.kind === 'asked' && !call.fed ? [call] : []))
+    const pending = view.calls.flatMap(call =>
+      call.kind === 'asked' && call.target.kind !== 'read' && !call.fed
+        ? [{ ...call, target: call.target }]
+        : [],
+    )
     for (const asked of pending) {
       const { target } = asked
       const moved =
@@ -487,6 +495,8 @@ export class LoopDrive<P, B extends ContentBlock> {
       }
       case 'compact':
         return this.ask(read, call, { kind: 'compact', action: loopAction(call) }, null)
+      case 'read':
+        return this.reads.read(read, call, request.read)
       case 'withdraw':
         return this.commit(read, call, 'withdraw', {
           append: [{ kind: 'withdrawing', call, of: request.of }],

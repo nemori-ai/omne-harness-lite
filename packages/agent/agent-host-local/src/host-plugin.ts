@@ -367,6 +367,8 @@ export type AgentHostLocalPluginInput = Readonly<{
   toolRequests?: AgentDependencies<unknown, ContentBlock>['toolRequests']
   namedCalls?: AgentDependencies<unknown, ContentBlock>['namedCalls']
   destinations?: AgentDependencies<unknown, ContentBlock>['destinations']
+  contextReads?: AgentDependencies<unknown, ContentBlock>['contextReads']
+  media?: AgentDependencies<unknown, ContentBlock>['media']
   /** The tenant source of enabled loop extensions. Without it an extension chain has no tenant members. */
   enabledExtensions?: AgentDependencies<unknown, ContentBlock>['enabledExtensions']
   /** The trusted system extensions of the assembly. Without it an extension chain has no system members. */
@@ -378,11 +380,13 @@ export type AgentHostLocalPluginInput = Readonly<{
 
 export function createAgentHostLocalPlugin(input: AgentHostLocalPluginInput = {}): AgentHostPlugin {
   const { measure, toolRequests, namedCalls, enabledExtensions, systemExtensions } = input
-  const { destinations, lostContact } = input
+  const { destinations, contextReads, media, lostContact } = input
   const supplied = {
     ...(toolRequests === undefined ? {} : { toolRequests }),
     ...(namedCalls === undefined ? {} : { namedCalls }),
     ...(destinations === undefined ? {} : { destinations }),
+    ...(contextReads === undefined ? {} : { contextReads }),
+    ...(media === undefined ? {} : { media }),
     ...(enabledExtensions === undefined ? {} : { enabledExtensions }),
     ...(systemExtensions === undefined ? {} : { systemExtensions }),
   }

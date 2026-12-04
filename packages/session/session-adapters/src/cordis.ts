@@ -117,6 +117,7 @@ export {
   type ToolLogConsumed,
   type ToolLogTarget,
 } from './cordis/tool-log-consumption.ts'
+export { createLoopContextReads, type LoopContextReadPorts } from './cordis/loop-context-reads.ts'
 export {
   createModelReminders,
   type ModelReminderFailure,

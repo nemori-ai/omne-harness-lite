@@ -35,9 +35,14 @@ export type LoopIssueTarget =
   | Readonly<{ kind: 'tool'; tool: string; action: ActionId }>
   | Readonly<{ kind: 'compact'; action: ActionId }>
 
+export type LoopReadFrom = 'runtime_context' | 'media'
+
 export type LoopActTarget = Readonly<{ kind: 'act'; actions: readonly ActionId[] }>
 
-export type LoopEffectTarget = LoopIssueTarget | LoopActTarget
+/** A read is asked and answered at once: it never goes out, so it is never issued. */
+export type LoopReadTarget = Readonly<{ kind: 'read'; from: LoopReadFrom; action: ActionId }>
+
+export type LoopEffectTarget = LoopIssueTarget | LoopActTarget | LoopReadTarget
 
 export type LoopFinishTarget = Readonly<{
   kind: 'finish'
@@ -99,7 +104,7 @@ export type LoopRecordEntry =
   | Readonly<{
       kind: 'blocked'
       call: CallNo
-      target: LoopIssueTarget
+      target: LoopIssueTarget | LoopReadTarget
       by: string
       reason: string
     }>

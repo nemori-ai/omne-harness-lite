@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { LoopCall, LoopData } from '@omne-harness/agent-contract'
-import { differs, isRecord, type LoopRequest } from '../src/engine/loop-request.ts'
+import { differs, isRecord, requestOf, type LoopRequest } from '../src/engine/loop-request.ts'
 
 const call = (value: object) => value as LoopCall
 const taken = call({ kind: 'taken' })
@@ -100,5 +100,37 @@ describe('a request read against the call the record holds at its number', () =>
     [FAIL, held('issued', finish('complete')), 'the record has issued finish, not a fail'],
   ] as const)('says how %j differs from %j', (request, recorded, reason) => {
     expect(differs(request, recorded)).toBe(reason)
+  })
+})
+
+describe('the reads a loop makes: what they ask and how they read against the record (C215)', () => {
+  const REF = { storage: 's', key: 'k', mediaType: 'application/pdf', bytes: '1', digest: 'd' }
+  const CONTEXT: LoopRequest = {
+    kind: 'read',
+    read: { from: 'runtime_context', blocks: ['session.modes'] },
+  }
+  const MEDIUM: LoopRequest = { kind: 'read', read: { from: 'media', ref: REF, as: 'text' } }
+  const reading = (from: string) => ({ kind: 'read', from, action: 'a' })
+
+  it('asks a read of the named blocks, or of a reference as its original or its text; anything else is no request', () => {
+    expect(requestOf('runtime_context', { blocks: ['session.modes'] })).toEqual(CONTEXT)
+    expect(requestOf('media', { ref: REF, as: 'text' })).toEqual(MEDIUM)
+    for (const blocks of [[], [''], 'session.modes'])
+      expect(typeof requestOf('runtime_context', { blocks })).toBe('string')
+    for (const ref of [{ ...REF, more: 'x' }, { ...REF, key: '' }, null])
+      expect(requestOf('media', { ref, as: 'text' })).toBe('ref is not a content reference')
+    expect(requestOf('media', { ref: REF, as: 'pdf' })).toBe('ref is not a content reference')
+  })
+
+  it('is the recorded read only when it reads the same thing with the same fields', () => {
+    const blocks = { blocks: ['session.modes'] }
+    expect(differs(CONTEXT, held('asked', reading('runtime_context'), blocks))).toBeNull()
+    expect(differs(MEDIUM, held('blocked', reading('media'), { ref: REF, as: 'text' }))).toBeNull()
+    expect(differs(CONTEXT, held('asked', reading('media'), blocks))).toBe(
+      'the record has asked read, not a read of runtime_context',
+    )
+    expect(differs(CONTEXT, held('asked', reading('runtime_context'), { blocks: ['b'] }))).toBe(
+      'the record read runtime_context with other fields',
+    )
   })
 })

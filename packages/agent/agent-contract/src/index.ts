@@ -76,6 +76,7 @@ export {
   isLoopDetachAction,
   loopCallAction,
   loopDetachAction,
+  loopReadAction,
   stepOfToolAction,
   toolActionOf,
   admissionPassageOf,

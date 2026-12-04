@@ -216,6 +216,8 @@
 - `LoopChoiceNode` · `loop-graph.d.ts`
 - `LoopCompaction` · `loop-record-shape.d.ts`
 - `LoopCompactionTask` · `loop-record-shape.d.ts`
+- `LoopContextRead` · `loop-ports.d.ts`
+- `LoopContextReads` · `loop-ports.d.ts`
 - `LoopData` · `loop-record-shape.d.ts`
 - `LoopDefinition` · `loop-definition.d.ts`
 - `LoopDefinitionProblem` · `loop-definition.d.ts`
@@ -242,6 +244,8 @@
 - `LoopKinds` · `loop-fit.d.ts`
 - `LoopLack` · `loop-fit.d.ts`
 - `LoopMapNode` · `loop-graph.d.ts`
+- `LoopMedia` · `loop-ports.d.ts`
+- `LoopMediaAnswer` · `loop-ports.d.ts`
 - `LoopNamedCall` · `loop-named.d.ts`
 - `LoopNamedCalls` · `loop-ports.d.ts`
 - `LoopNamedFormed` · `loop-ports.d.ts`
@@ -265,6 +269,8 @@
 - `LoopPointPassage` · `passages.d.ts`
 - `LoopPointPosition` · `extensions.d.ts`
 - `LoopRaiseNode` · `loop-graph.d.ts`
+- `LoopReadFrom` · `loop-record-shape.d.ts`
+- `LoopReadTarget` · `loop-record-shape.d.ts`
 - `LoopRecordBreak` · `loop-record-rules.d.ts`
 - `LoopRecordEntry` · `loop-record-shape.d.ts`
 - `LoopRecordRead` · `loop-journal.d.ts`
@@ -453,6 +459,7 @@
 - `loopNodeWays` 仅类型 · `loop-graph.d.ts`
 - `loopObligations` · `loop-record.d.ts`
 - `loopPointPosition` · `loop-definition.d.ts`
+- `loopReadAction` · `identity.d.ts`
 - `loopRegionReach` 仅类型 · `loop-graph.d.ts`
 - `loopSendable` · `loop-record.d.ts`
 - `nestedActionOf` · `identity.d.ts`
@@ -2059,6 +2066,7 @@ export declare function toolActionOf(step: StepId, ordinal: number): ReturnType<
 export declare function stepOfToolAction(position: string): StepId | null;
 export declare function loopCallAction(call: number, attempt?: number): ReturnType<typeof decodeActionId>;
 export declare function loopDetachAction(call: number, attempt?: number): ReturnType<typeof decodeActionId>;
+export declare function loopReadAction(call: number): ReturnType<typeof decodeActionId>;
 export declare const isLoopDetachAction: (position: string) => boolean;
 export declare function awaitsOutcome(position: string): boolean;
 export declare function admissionPassageOf(action: ActionId): ReturnType<typeof decodePassageId>;
@@ -2112,7 +2120,7 @@ export { judgeHandoffPrepare, judgeInputOrigin } from './judge-handoff.ts';
 export { DECISION_CARD_DRAFT_SCHEMA, POINT_OUTPUTS, cardDraftOf, cardRequestOf, judgeCardDraft, judgeExtensionOutput, judgeInjectedReminder, } from './judge-output.ts';
 export type { ExtensionOutputJudgeInput, PointOutputKey, PointOutputs } from './judge-output.ts';
 export type { AgentDefinition, AgentDefinitionListing, AgentType, AssetReference, AttributeDeclaration, AttributeItem, CapabilityRef, InstructionSection, } from './definition.ts';
-export { AGENT_IDENTITY_MAX_LENGTH, admissionActionOf, awaitsOutcome, isLoopDetachAction, loopCallAction, loopDetachAction, stepOfToolAction, toolActionOf, admissionPassageOf, nestedActionOf, nestedPositionOf, decodeActionBatchId, decodeActionId, decodeAgentExecutionId, decodeAgentInstanceId, decodeAgentOperationId, decodeAgentRegistrationId, decodeCardRoundId, decodeCompactionOperationId, decodeCompactionTaskId, decodeConsumptionId, decodeExecutionAttachmentId, decodeExecutionRevision, decodeInputBatchId, decodeInputId, decodePassageId, decodeReplyAdmissionPageCursor, decodeReplyAdmissionSequence, decodeStepId, judgeAccess, judgeAdoption, judgeAuthority, judgeEvidence, } from './identity.ts';
+export { AGENT_IDENTITY_MAX_LENGTH, admissionActionOf, awaitsOutcome, isLoopDetachAction, loopCallAction, loopDetachAction, loopReadAction, stepOfToolAction, toolActionOf, admissionPassageOf, nestedActionOf, nestedPositionOf, decodeActionBatchId, decodeActionId, decodeAgentExecutionId, decodeAgentInstanceId, decodeAgentOperationId, decodeAgentRegistrationId, decodeCardRoundId, decodeCompactionOperationId, decodeCompactionTaskId, decodeConsumptionId, decodeExecutionAttachmentId, decodeExecutionRevision, decodeInputBatchId, decodeInputId, decodePassageId, decodeReplyAdmissionPageCursor, decodeReplyAdmissionSequence, decodeStepId, judgeAccess, judgeAdoption, judgeAuthority, judgeEvidence, } from './identity.ts';
 export type * from './evaluation.ts';
 export type * from './compaction.ts';
 export { COMPACTION_FAILURES, compactionGeneration, compactionRequestText, compactionInputText, } from './compaction.ts';
@@ -2654,6 +2662,37 @@ export declare const LOOP_DEFINITION_CATALOG: {
         readonly variants: readonly [
         ];
     };
+    readonly runtime_context: {
+        readonly where: 'anywhere';
+        readonly fields: {
+            readonly blocks: LoopFieldRule;
+        };
+        readonly outcomes: readonly [
+            "read",
+            "refused",
+            "unavailable"
+        ];
+        readonly uses: readonly [
+        ];
+        readonly variants: readonly [
+        ];
+    };
+    readonly media: {
+        readonly where: 'anywhere';
+        readonly fields: {
+            readonly ref: LoopFieldRule;
+            readonly as: LoopFieldRule;
+        };
+        readonly outcomes: readonly [
+            "result",
+            "failed",
+            "blocked"
+        ];
+        readonly uses: readonly [
+        ];
+        readonly variants: readonly [
+        ];
+    };
     readonly chat: {
         readonly where: 'anywhere';
         readonly fields: {
@@ -3173,6 +3212,7 @@ import type { LoopData } from './loop-record.ts';
 import type { ActionId } from './identity.ts';
 import type { FixedModelRequest, ResultPart, Termination } from '@omne-harness/model-contract';
 import type { ToolCallId } from '@omne-harness/tool-contract';
+import type { ContentReference } from '@omne-harness/content-block';
 export type LoopChoice = Readonly<{
     kind: 'none';
 }> | Readonly<{
@@ -3237,6 +3277,39 @@ export interface LoopCallDestinations<P> {
         call: ToolCallId;
     }>): Reply<Readonly<Record<string, LoopData>> | null>;
 }
+export type LoopContextRead = Readonly<{
+    kind: 'read';
+    values: Readonly<Record<string, LoopData>>;
+    missing: readonly Readonly<{
+        block: string;
+        cause: string;
+    }>[];
+}> | Readonly<{
+    kind: 'refused';
+    reason: string;
+}> | Readonly<{
+    kind: 'unavailable';
+    reason: string;
+}>;
+export interface LoopContextReads<P> {
+    read(input: Access<P> & Readonly<{
+        execution: AgentExecutionId;
+        blocks: readonly string[];
+    }>): Reply<LoopContextRead>;
+}
+export type LoopMediaAnswer = Readonly<{
+    kind: 'result';
+    data: Readonly<Record<string, LoopData>>;
+}> | Readonly<{
+    kind: 'failed';
+    reason: string;
+}>;
+export interface LoopMedia<P> {
+    represent(input: Access<P> & Readonly<{
+        ref: ContentReference;
+        as: 'original' | 'text';
+    }>): Reply<LoopMediaAnswer>;
+}
 ```
 
 ## 声明文件 `loop-record-codec.d.ts`
@@ -3290,11 +3363,17 @@ export type LoopIssueTarget = Readonly<{
     kind: 'compact';
     action: ActionId;
 }>;
+export type LoopReadFrom = 'runtime_context' | 'media';
 export type LoopActTarget = Readonly<{
     kind: 'act';
     actions: readonly ActionId[];
 }>;
-export type LoopEffectTarget = LoopIssueTarget | LoopActTarget;
+export type LoopReadTarget = Readonly<{
+    kind: 'read';
+    from: LoopReadFrom;
+    action: ActionId;
+}>;
+export type LoopEffectTarget = LoopIssueTarget | LoopActTarget | LoopReadTarget;
 export type LoopFinishTarget = Readonly<{
     kind: 'finish';
     outcome: Readonly<{
@@ -3370,7 +3449,7 @@ export type LoopRecordEntry = Readonly<{
 }> | Readonly<{
     kind: 'blocked';
     call: CallNo;
-    target: LoopIssueTarget;
+    target: LoopIssueTarget | LoopReadTarget;
     by: string;
     reason: string;
 }> | Readonly<{

@@ -4,6 +4,7 @@ import {
   type LoopData,
   type LoopNamedCall,
 } from '@omne-harness/agent-contract'
+import type { ContentReference } from '@omne-harness/content-block'
 import { canonical } from '../canonical.ts'
 
 // What a decider asks of the driver and how it reads against the record: one call per ordinal.
@@ -18,12 +19,20 @@ export type LoopRequest =
   | Readonly<{ kind: 'tool'; tool: string; arguments: LoopData; detach: boolean }>
   | Readonly<{ kind: 'named'; command: NamedCommand; fields: LoopFields }>
   | Readonly<{ kind: 'compact' }>
+  | Readonly<{ kind: 'read'; read: LoopRead }>
   | Readonly<{ kind: 'withdraw'; of: number }>
   | Readonly<{ kind: 'extend'; point: string; object: LoopData }>
   | Readonly<{ kind: 'finish'; reply: string | null }>
   | Readonly<{ kind: 'fail'; reason: string; cannotFit: boolean; vetoable: boolean }>
 
 type NamedCommand = LoopNamedCall['command']
+
+export type LoopRead =
+  | Readonly<{ from: 'runtime_context'; blocks: readonly string[] }>
+  | Readonly<{ from: 'media'; ref: ContentReference; as: 'original' | 'text' }>
+
+export const readRequest = (read: LoopRead): LoopData =>
+  read.from === 'media' ? { ref: { ...read.ref }, as: read.as } : { blocks: [...read.blocks] }
 
 export type AskedCall = Readonly<{ call: number; request: LoopRequest }>
 
@@ -43,6 +52,12 @@ export type LoopFields = Readonly<{ [key: string]: LoopData }>
 
 type Asking = (fields: LoopFields) => LoopRequest | string
 
+const REFERENCE = ['bytes', 'digest', 'key', 'mediaType', 'storage'].join()
+const isReference = (value: LoopData): value is ContentReference & LoopFields =>
+  isRecord(value) &&
+  Object.keys(value).sort().join() === REFERENCE &&
+  Object.values(value).every(item => typeof item === 'string' && item !== '')
+
 const ASKING = new Map<string, Asking>(
   Object.entries<Asking>({
     take: ({ wait = null, most = null }) => ({
@@ -55,6 +70,16 @@ const ASKING = new Map<string, Asking>(
         ? { kind: 'model', route: model }
         : 'model is not the name of a model',
     compact: () => ({ kind: 'compact' }),
+    runtime_context: ({ blocks }) =>
+      Array.isArray(blocks) &&
+      blocks.length > 0 &&
+      blocks.every(block => typeof block === 'string' && block !== '')
+        ? { kind: 'read', read: { from: 'runtime_context', blocks: blocks as string[] } }
+        : 'blocks is not a list of the names of blocks',
+    media: ({ ref = null, as: shape }) =>
+      isReference(ref) && (shape === 'original' || shape === 'text')
+        ? { kind: 'read', read: { from: 'media', ref, as: shape } }
+        : 'ref is not a content reference',
     act: ({ actions: ids }) =>
       Array.isArray(ids) && ids.length > 0 && ids.every(id => typeof id === 'string')
         ? { kind: 'act', ids: ids as readonly string[] }
@@ -177,6 +202,14 @@ const AGAINST: { readonly [K in LoopRequest['kind']]: Against<K> } = {
     return canonical(call.request) === canonical(request.fields)
       ? null
       : `the record asked a ${request.command} with other fields`
+  },
+  read: (request, recorded) => {
+    const call = held(recorded)
+    if (call?.target.kind !== 'read' || call.target.from !== request.read.from)
+      return `the record has ${describe(recorded)}, not a read of ${request.read.from}`
+    return canonical(call.request ?? null) === canonical(readRequest(request.read))
+      ? null
+      : `the record read ${request.read.from} with other fields`
   },
   compact: (_, recorded) =>
     held(recorded)?.target.kind === 'compact'

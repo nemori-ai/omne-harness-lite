@@ -1,5 +1,6 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { releaseLoopDestinationsOf } from './loop-destinations.ts'
+import { releaseLoopContextReadsOf, releaseLoopMediaOf } from './loop-reads.ts'
 import { releaseToolRequestsOf } from './tool-requests.ts'
 import { createLoopNamedCalls } from '@omne-harness/agent-host-local'
 import type { AgentHostLocalPluginInput } from '@omne-harness/agent-host-local/cordis'
@@ -40,4 +41,6 @@ export const releaseLoopCallSources = {
   toolRequestsOf: releaseToolRequestsOf,
   namedCallsOf: releaseNamedCallsOf,
   destinationsOf: releaseLoopDestinationsOf,
+  contextReadsOf: releaseLoopContextReadsOf,
+  mediaOf: releaseLoopMediaOf,
 } as const

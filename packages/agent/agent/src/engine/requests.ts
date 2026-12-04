@@ -2,6 +2,7 @@ import type { BlockId } from '@omne-harness/content-block'
 import {
   loopCallAction,
   loopDetachAction,
+  loopReadAction,
   loopNamedCallOf,
   type ActionId,
   type ActionToolCall,
@@ -30,6 +31,9 @@ export function minted<T>(outcome: Outcome<T, unknown>, text: string): T {
 /** The action of a loop call; each attempt after the first, sent again once the Model took no call, has its own. */
 export const loopAction = (call: number, attempt = 0): ActionId =>
   minted(loopCallAction(call, attempt), `the action of call ${call}`)
+
+export const loopRead = (call: number): ActionId =>
+  minted(loopReadAction(call), `the action of read ${call}`)
 
 export const loopDetached = (call: number): ActionId =>
   minted(loopDetachAction(call), `the action of call ${call}, not waited for`)

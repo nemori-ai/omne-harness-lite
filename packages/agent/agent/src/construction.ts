@@ -12,6 +12,8 @@ import type {
   AgentAccessCheck,
   AgentAdoptions,
   LoopCallDestinations,
+  LoopContextReads,
+  LoopMedia,
   LoopNamedCalls,
   AgentClock,
   AgentInstanceId,
@@ -81,6 +83,8 @@ export type AgentDependencies<P, B extends ContentBlock> = Readonly<{
   namedCalls?: LoopNamedCalls<P>
   /** Where a call a loop node made without waiting went, told from the call alone without reading a store; without it the node gets the reference alone. */
   destinations?: LoopCallDestinations<P>
+  contextReads?: LoopContextReads<P>
+  media?: LoopMedia<P>
   adoptions: AgentAdoptions<P>
   conditions: CurrentConditions<P>
   requests: RequestPreparation<P>

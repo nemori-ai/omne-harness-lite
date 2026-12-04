@@ -18,6 +18,7 @@ import {
   type InputBatchId,
   type LoopEffectTarget,
   type LoopIssueTarget,
+  type LoopReadTarget,
   type LoopRecordEntry,
   type LoopRecordView,
   type LoopSlot,
@@ -601,6 +602,38 @@ describe('reading a stored entry', () => {
     ] satisfies LoopRecordEntry[]
     for (const entry of entries)
       expect(decodeLoopRecordEntry(JSON.parse(JSON.stringify(entry)))).toEqual({ ok: entry })
+  })
+
+  it('reads a read of the runtime context or of a medium as asked, or blocked, then fed; it never goes out (C215)', () => {
+    const target = (call: number, from: 'runtime_context' | 'media'): LoopReadTarget => ({
+      kind: 'read',
+      from,
+      action: action(`loop-read-${call}`),
+    })
+    const entries = [
+      ADOPTED,
+      { kind: 'asked', call: 1, target: target(1, 'runtime_context'), request: { blocks: ['b'] } },
+      {
+        kind: 'fed',
+        call: 1,
+        answer: { kind: 'inline', value: { values: { b: 1 }, missing: [] } },
+      },
+      { kind: 'asked', call: 2, target: target(2, 'media'), request: { as: 'text' } },
+      { kind: 'blocked', call: 2, target: target(2, 'media'), by: 'assembly', reason: 'none' },
+      { kind: 'fed', call: 2, answer: { kind: 'inline', value: { ok: false, text: 'none' } } },
+    ] satisfies LoopRecordEntry[]
+    for (const entry of entries)
+      expect(decodeLoopRecordEntry(JSON.parse(JSON.stringify(entry)))).toEqual({ ok: entry })
+    expect(view(entries).fed).toEqual([1, 2])
+    expect(loopObligations(view(entries.slice(0, 2)))).toEqual([])
+    const issued = { kind: 'issued', call: 1, target: target(1, 'media') }
+    expect(decodeLoopRecordEntry(issued)).toMatchObject({ failure: expect.any(String) })
+    const elsewhere = { kind: 'read', from: 'disk', action: 'loop-read-1' }
+    expect(
+      decodeLoopRecordEntry({ kind: 'asked', call: 1, target: elsewhere, request: null }),
+    ).toMatchObject({
+      failure: expect.stringContaining('what the read reads'),
+    })
   })
 
   it('reads no command of a named call that is none of the three, and none on a target that is no model call', () => {

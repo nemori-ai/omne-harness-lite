@@ -10,6 +10,7 @@ import type {
   CallNo,
   LoopAdoptionPin,
   LoopIssueTarget,
+  LoopReadTarget,
   LoopActTarget,
   LoopEffectTarget,
   LoopAnswer,
@@ -274,7 +275,7 @@ function settle(
 function answered(
   draft: Draft,
   entry: Extract<LoopRecordEntry, { kind: 'issued' | 'blocked' }>,
-  target: LoopIssueTarget,
+  target: LoopIssueTarget | LoopReadTarget,
 ): Step {
   if (draft.state.kind === 'cancelled') return 'after-cancel'
   const compaction = compactionRule(draft, entry, target)
@@ -294,7 +295,7 @@ function answered(
 function compactionRule(
   draft: Draft,
   entry: Extract<LoopRecordEntry, { kind: 'issued' | 'blocked' }>,
-  target: LoopIssueTarget,
+  target: LoopIssueTarget | LoopReadTarget,
 ): Step {
   const last = draft.calls
     .slice(0, entry.call - 1)
@@ -369,7 +370,7 @@ const isAnswered = (
   Readonly<{ target: LoopIssueTarget }> =>
   (call.kind === 'issued' || call.kind === 'blocked') && call.target.kind !== 'finish'
 
-const sameTarget = (left: LoopEffectTarget, right: LoopIssueTarget): boolean =>
+const sameTarget = (left: LoopEffectTarget, right: LoopIssueTarget | LoopReadTarget): boolean =>
   JSON.stringify(left) === JSON.stringify(right)
 
 const passAt = (draft: Draft, call: number, point: string, action: ActionId | null): number =>
@@ -687,7 +688,7 @@ function fedTo(draft: Draft, call: CallNo, answer: LoopAnswer): Step {
       return 'answer-shape'
     if (batched && actsOf(draft, call).some(act => act.slot === null)) return 'unanswered'
     if (answer.kind === 'slots' && actsOf(draft, call).some(act => !act.said)) return 'unsaid'
-    if (found.kind === 'asked' && !batched) return 'unanswered'
+    if (found.kind === 'asked' && !batched && found.target.kind !== 'read') return 'unanswered'
     draft.fed.push(call)
     return { ...found, fed: true }
   })

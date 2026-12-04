@@ -56,6 +56,8 @@ export async function openLoop(
     | 'toolSource'
     | 'namedCalls'
     | 'destinations'
+    | 'contextReads'
+    | 'media'
     | 'denialBackoffMs'
     | 'handoff'
     | 'compaction'

@@ -69,6 +69,13 @@ describe('what an answer the record fed amounts to for the node that asked', () 
   it.each([
     ['take', { inputs: [], progression: null }, 'taken'],
     ['take', { unreachable: true }, 'unreachable'],
+    ['runtime_context', { values: { b: 1 }, missing: [] }, 'read'],
+    ['runtime_context', { values: {}, missing: [{ block: 'b', cause: 'no-value' }] }, 'read'],
+    ['runtime_context', { refused: 'unauthorized' }, 'refused'],
+    ['runtime_context', { unavailable: 'eligibility-unknown' }, 'unavailable'],
+    ['media', { ok: true, data: { as: 'text', text: 'x' } }, 'result'],
+    ['media', { ok: false, text: 'invalid-reference' }, 'failed'],
+    ['media', { ok: false, blocked: 'assembly', text: 'x' }, 'blocked'],
     ['tool', { backgrounded: { call: 'tcall_1' } }, 'backgrounded'],
     ['agent', { backgrounded: { call: 'tcall_2' } }, 'backgrounded'],
     ['model', { ok: true, text: 'hi', actions: [] }, 'reply'],

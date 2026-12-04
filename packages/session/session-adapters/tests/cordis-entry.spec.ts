@@ -16,6 +16,7 @@ it('cordis entry exports the production plugins that have landed', async () => {
     'contextStepCommit',
     'createBackgroundDerivedInputs',
     'createIntakeBudgetReader',
+    'createLoopContextReads',
     'createModelReminders',
     'createSessionAgentDrivePlugin',
     'createSessionAgentJournalPlugin',
