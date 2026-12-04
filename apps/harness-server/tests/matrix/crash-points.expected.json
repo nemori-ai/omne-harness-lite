@@ -1,11 +1,11 @@
 {
   "recorded": {
-    "history-index~tenant~g1.db": 2,
     "storage~domains~73797374656d2e6964656e74697479.sqlite": 55,
     "storage~domains~session.sqlite": 7,
     "storage~domains~slot.sqlite": 3
   },
   "batched": [
+    "history-index~tenant~g1.db",
     "storage~domains~73797374656d2e73657474696e6773.sqlite",
     "storage~domains~tenant.sqlite"
   ],
