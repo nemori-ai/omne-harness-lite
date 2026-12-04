@@ -6,6 +6,7 @@ import type { LoopNamedCall } from './loop-named.ts'
 import type { LoopData } from './loop-record.ts'
 import type { ActionId } from './identity.ts'
 import type { FixedModelRequest, ResultPart, Termination } from '@omne-harness/model-contract'
+import type { ToolCallId } from '@omne-harness/tool-contract'
 
 /** The loop the coordinator of an execution has selected now; none goes by the current loop. */
 export type LoopChoice = Readonly<{ kind: 'none' }> | Readonly<{ kind: 'named'; name: string }>
@@ -56,4 +57,10 @@ export interface LoopNamedCalls<P> {
       parts: readonly ResultPart[]
     }>,
   ): LoopData
+}
+
+export interface LoopCallDestinations<P> {
+  of(
+    input: Access<P> & Readonly<{ tool: string; arguments: LoopData; call: ToolCallId }>,
+  ): Reply<Readonly<Record<string, LoopData>> | null>
 }

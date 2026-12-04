@@ -207,6 +207,7 @@
 - `LoopAttendance` · `loop-unattended.d.ts`
 - `LoopBound` · `loop-graph.d.ts`
 - `LoopCall` · `loop-record-shape.d.ts`
+- `LoopCallDestinations` · `loop-ports.d.ts`
 - `LoopCallNode` · `loop-graph.d.ts`
 - `LoopCard` · `loop-record-shape.d.ts`
 - `LoopCardClosing` · `loop-record-shape.d.ts`
@@ -3171,6 +3172,7 @@ import type { LoopNamedCall } from './loop-named.ts';
 import type { LoopData } from './loop-record.ts';
 import type { ActionId } from './identity.ts';
 import type { FixedModelRequest, ResultPart, Termination } from '@omne-harness/model-contract';
+import type { ToolCallId } from '@omne-harness/tool-contract';
 export type LoopChoice = Readonly<{
     kind: 'none';
 }> | Readonly<{
@@ -3227,6 +3229,13 @@ export interface LoopNamedCalls<P> {
         termination: Termination;
         parts: readonly ResultPart[];
     }>): LoopData;
+}
+export interface LoopCallDestinations<P> {
+    of(input: Access<P> & Readonly<{
+        tool: string;
+        arguments: LoopData;
+        call: ToolCallId;
+    }>): Reply<Readonly<Record<string, LoopData>> | null>;
 }
 ```
 

@@ -103,6 +103,7 @@ export type LoopEngineDependencies<P, B extends ContentBlock> = Pick<
   | 'tools'
   | 'toolRequests'
   | 'namedCalls'
+  | 'destinations'
   | 'admission'
   | 'cards'
   | 'handoff'
@@ -749,7 +750,8 @@ export class LoopDrive<P, B extends ContentBlock> {
       case 'unanswered':
         return this.life.unanswered(read, view, owed, standing)
       case 'placeholder':
-        if (isLoopDetachAction(action)) return this.results.backgrounded(read, call, standing.entry)
+        if (isLoopDetachAction(action))
+          return this.results.backgrounded(read, call, standing.entry, issued)
         break
       case 'arrived':
         break

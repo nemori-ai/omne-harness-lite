@@ -48,6 +48,7 @@ export type AgentToolRequests = NonNullable<AgentHostLocalPluginInput['toolReque
 export type AgentHostRowInput = Readonly<{
   toolRequestsOf?: (ctx: Context) => AgentToolRequests
   namedCallsOf?: (ctx: Context) => NonNullable<AgentHostLocalPluginInput['namedCalls']>
+  destinationsOf?: (ctx: Context) => NonNullable<AgentHostLocalPluginInput['destinations']>
   enabledExtensionsOf?: (
     ctx: Context,
   ) => NonNullable<AgentHostLocalPluginInput['enabledExtensions']>
@@ -173,6 +174,7 @@ export function createAgentHostRow(input: AgentHostRowInput = {}) {
     createAgentHostLocalPlugin({
       ...(input.toolRequestsOf === undefined ? {} : { toolRequests: input.toolRequestsOf(ctx) }),
       ...(input.namedCallsOf === undefined ? {} : { namedCalls: input.namedCallsOf(ctx) }),
+      ...(input.destinationsOf === undefined ? {} : { destinations: input.destinationsOf(ctx) }),
       ...(input.enabledExtensionsOf === undefined
         ? {}
         : { enabledExtensions: input.enabledExtensionsOf(ctx) }),

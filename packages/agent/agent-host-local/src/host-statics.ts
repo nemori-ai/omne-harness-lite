@@ -8,7 +8,7 @@ import type { HostLoops } from './loop-routing.ts'
 export type HostSupplied = Partial<
   Pick<
     AgentDependencies<unknown, ContentBlock>,
-    'toolRequests' | 'namedCalls' | 'enabledExtensions' | 'systemExtensions'
+    'toolRequests' | 'namedCalls' | 'destinations' | 'enabledExtensions' | 'systemExtensions'
   >
 >
 

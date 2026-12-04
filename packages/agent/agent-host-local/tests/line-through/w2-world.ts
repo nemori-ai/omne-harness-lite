@@ -319,6 +319,7 @@ export type W2Options = Readonly<{
   toolRequests?: Partial<NonNullable<Dependencies['toolRequests']>>
   /** The other end of the loop nodes that call a model by its name; a world without it blocks those calls. */
   namedCalls?: NonNullable<Dependencies['namedCalls']>
+  destinations?: NonNullable<Dependencies['destinations']>
   report?: (report: JournalPublicationReport) => void
   wrapStorage?: NonNullable<LineWorldOptions['wrapStorage']>
   receivedCommit?: (commit: (input: never) => Promise<unknown>, input: never) => Promise<unknown>
@@ -403,6 +404,7 @@ export async function openW2World(options: W2Options) {
     {
       ...(options.toolSource === false ? {} : { toolRequests: toolRequestSource }),
       ...(options.namedCalls === undefined ? {} : { namedCalls: options.namedCalls }),
+      ...(options.destinations === undefined ? {} : { destinations: options.destinations }),
       ...(options.enabledExtensions === undefined
         ? {}
         : { enabledExtensions: options.enabledExtensions }),

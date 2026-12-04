@@ -41,6 +41,39 @@ const PARENT = JSON.stringify({
     end: finish,
   },
 })
+const DETACHING = JSON.stringify({
+  start: 'take',
+  vars: { out: null, child: null, call: null },
+  nodes: {
+    take: { kind: 'take', exits: { taken: { to: 'ask' } } },
+    ask: {
+      kind: 'agent',
+      agent: '"coding"',
+      instruction: '"read the work and say done"',
+      loop: '"reporting"',
+      detach: true,
+      exits: {
+        backgrounded: {
+          to: 'collect',
+          set: { child: 'answer.backgrounded.session', call: 'answer.backgrounded.call' },
+        },
+        failed: leave('"failed: " + answer.text'),
+        blocked: leave('"blocked: " + answer.text'),
+      },
+    },
+    collect: {
+      kind: 'take',
+      wait: ['session.background-outcome'],
+      exits: {
+        taken: leave(
+          'child + (answer.inputs[0].background.call == call ? " came back: " : " another call: ") + answer.inputs[0].text',
+        ),
+        unreachable: leave('"unreachable"'),
+      },
+    },
+    end: finish,
+  },
+})
 
 const loops = (command: string, params: Record<string, unknown> = {}): PlannedCall => ({
   tool: 'Tools',
@@ -116,6 +149,57 @@ describe('an agent node on the release tree (C208)', () => {
         expect(rows).toMatchObject([
           { session: dispatch.session, relation: 'child', attendance: 'unattended' },
         ])
+      })
+      expect(exitCode).toBe(0)
+    },
+  )
+
+  it(
+    'hands the work on without waiting and goes on; takes its outcome later by its source, from the session it was told (C209)',
+    { tags: ['slow'], timeout: 420_000 },
+    async () => {
+      const options = { script: plannedFollowing, permission: 'bypass-permissions' }
+      const exitCode = await onReleaseTree(options, async tree => {
+        const created = await tree.cli(['create-session', '--definition', 'coding'])
+        expect(created.status, created.stderr).toBe(0)
+        const parent = String(
+          (JSON.parse(created.stdout) as { body: { session: string } }).body.session,
+        )
+        const said = await askerIn(tree)(
+          parent,
+          [
+            write(
+              'loops/reporting/LOOP.md',
+              front('reporting', 'Says done to whatever it is given.'),
+            ),
+          ],
+          [write('loops/reporting/loop.json', CHILD)],
+          [
+            write(
+              'loops/detaching/LOOP.md',
+              front('detaching', 'Hands the work on, takes it back later.'),
+            ),
+          ],
+          [write('loops/detaching/loop.json', DETACHING)],
+          [publish('reporting')],
+          [publish('detaching')],
+          [loops('use', { name: 'detaching' })],
+        )
+        expect(said).toContain('done Loops use loop=detaching changed=true')
+
+        const sent = await tree.cli(['send-input', '--session', parent, '--text', 'hand it on'])
+        expect(sent.status, sent.stderr).toBe(0)
+        const runs = (await settled(tree, parent, 2)).entries
+        const ends = runs.filter(entry => entry.kind === 'run.terminal')
+        expect(JSON.stringify(ends.at(-1)?.payload)).toContain('"completed"')
+        const [dispatch] = await (await registryAs(tree, parent)).made()
+        if (dispatch === undefined) throw new Error('no dispatch')
+        const [text = ''] = textsOf(
+          runs.filter(entry => entry.kind === 'message.assistant').at(-1)?.payload,
+        )
+        const told = `${dispatch.session} came back: `
+        expect(text.slice(0, told.length)).toBe(told)
+        expect(text).toContain('the child read the work and says done')
       })
       expect(exitCode).toBe(0)
     },

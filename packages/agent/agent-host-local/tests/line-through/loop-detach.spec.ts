@@ -1,6 +1,9 @@
 // @module-tag slow
 import { afterEach, describe, expect, it } from 'vitest'
-import type { LoopData, LoopRecordEntry } from '@omne-harness/agent-contract'
+import type { LoopCallDestinations, LoopData, LoopRecordEntry } from '@omne-harness/agent-contract'
+import { fail, succeed } from '@omne-harness/operation-result'
+import type { ToolInvocationRef } from '@omne-harness/tool-contract'
+import { readToolInvocationRef } from '@omne-harness/tool-contract/provider'
 import { appendedTo, fedInline, openLoop } from './loop-world.ts'
 import { replyText, type ToolStep, type W2World } from './w2-world.ts'
 
@@ -44,10 +47,16 @@ const detached = (collect: Readonly<Record<string, LoopData>>) =>
     },
   }) as LoopData
 
-async function ran(graph: LoopData, tool: (index: number) => ToolStep, name: string) {
+async function ran(
+  graph: LoopData,
+  tool: (index: number) => ToolStep,
+  name: string,
+  destinations?: LoopCallDestinations<unknown>,
+) {
   const w = await openLoop(worlds, graph, {
     model: () => ({ parts: [replyText('said', 'said')], reason: 'stop' as const }),
     tool,
+    ...(destinations === undefined ? {} : { destinations }),
   })
   const landed = appendedTo(w)
   await w.createSession(`loop-detach-${name}`)
@@ -83,6 +92,39 @@ describe('a node that does not wait for its call (C209, AG-60)', () => {
     expect(landed.filter(entry => entry.kind === 'fed' && entry.call === 2)).toHaveLength(1)
     expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
     expect(await reply(w)).toContain('taken')
+  })
+
+  it('carries where the call went beside its reference, as the assembly tells it from the tool, arguments and call; asks again while it cannot tell', async () => {
+    const done = Promise.withResolvers<void>()
+    const asked: Parameters<LoopCallDestinations<unknown>['of']>[0][] = []
+    const destinations: LoopCallDestinations<unknown> = {
+      of: async input => {
+        asked.push(input)
+        return asked.length === 1
+          ? fail({ kind: 'unavailable', owner: 'destinations', diagnostic: 'not yet' })
+          : succeed({ went: `to ${input.call}` })
+      },
+    }
+    const { w, landed } = await ran(
+      detached({}),
+      () => ({ content: [replyText('built', 'built')], hold: done.promise }),
+      'destination',
+      destinations,
+    )
+    await w.until(() => asked.length >= 1, 20_000)
+    done.resolve()
+    await ended(w)
+
+    const [backgrounded] = fedInline(landed, 2) as [
+      { backgrounded: { call: string; went: string } },
+    ]
+    const { call } = readToolInvocationRef(backgrounded.backgrounded.call as ToolInvocationRef)
+    expect(backgrounded.backgrounded.went).toBe(`to ${call}`)
+    expect(asked.map(({ tool, arguments: given }) => ({ tool, given }))).toEqual([
+      { tool: 'read_file', given: { path: 'README.md' } },
+      { tool: 'read_file', given: { path: 'README.md' } },
+    ])
+    expect(landed.filter(entry => entry.kind === 'fed' && entry.call === 2)).toHaveLength(1)
   })
 
   it('fails, with why, when the callee takes no call in the background', async () => {

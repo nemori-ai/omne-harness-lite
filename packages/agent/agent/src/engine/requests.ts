@@ -72,16 +72,27 @@ export function gatedToolCall(
   return loopToolCall(call, { kind: 'tool', tool: gate.name, action: loopAction(call) }, gate)
 }
 
+/** The tool and arguments a recorded request asks, or null when the record does not hold one for this target. */
+export function askedTool(
+  call: number,
+  target: LoopEffectTarget,
+  request: LoopData,
+): Readonly<{ tool: string; arguments: LoopData }> | null {
+  const asked = isRecord(request) ? requestOf('tool', request) : null
+  if (asked === null || typeof asked === 'string' || asked.kind !== 'tool') return null
+  if (target.kind !== 'tool' || target.tool !== asked.tool) return null
+  if (target.action !== loopAction(call) && target.action !== loopDetached(call)) return null
+  return { tool: asked.tool, arguments: asked.arguments }
+}
+
 /** The tool call a recorded request amounts to, or null when the record does not hold one for this target. */
 export function loopToolCall(
   call: number,
   target: LoopEffectTarget,
   request: LoopData,
 ): LoopToolCall | null {
-  const asked = isRecord(request) ? requestOf('tool', request) : null
-  if (asked === null || typeof asked === 'string' || asked.kind !== 'tool') return null
-  if (target.kind !== 'tool' || target.tool !== asked.tool) return null
-  if (target.action !== loopAction(call) && target.action !== loopDetached(call)) return null
+  const asked = askedTool(call, target, request)
+  if (asked === null) return null
   return {
     original: {
       kind: 'tool_call',

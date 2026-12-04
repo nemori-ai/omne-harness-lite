@@ -8,7 +8,7 @@ import {
 import type { ContentBlock } from '@omne-harness/content-block'
 import { releaseLoopCall } from './admission-steps.ts'
 import type { LoopDrive, Step } from './drive.ts'
-import { gatedToolCall } from './requests.ts'
+import { gatedToolCall, loopAction } from './requests.ts'
 
 type AskedNamed = Extract<LoopRecordEntry, { kind: 'asked' }> &
   Readonly<{ target: Extract<LoopIssueTarget, { kind: 'model' }> }>
@@ -34,7 +34,7 @@ export class NamedSteps<P, B extends ContentBlock> {
     const released = await releaseLoopCall(
       this.host,
       read,
-      { call, action: target.action },
+      { call, action: loopAction(call) },
       tool,
       blocked,
     )

@@ -11,6 +11,7 @@ import type {
   Adoption,
   AgentAccessCheck,
   AgentAdoptions,
+  LoopCallDestinations,
   LoopNamedCalls,
   AgentClock,
   AgentInstanceId,
@@ -78,6 +79,8 @@ export type AgentDependencies<P, B extends ContentBlock> = Readonly<{
   }>
   /** The other end of the nodes that call a model by its name; an assembly without it blocks those calls. */
   namedCalls?: LoopNamedCalls<P>
+  /** Where a call a loop node made without waiting went, told from the call alone without reading a store; without it the node gets the reference alone. */
+  destinations?: LoopCallDestinations<P>
   adoptions: AgentAdoptions<P>
   conditions: CurrentConditions<P>
   requests: RequestPreparation<P>
