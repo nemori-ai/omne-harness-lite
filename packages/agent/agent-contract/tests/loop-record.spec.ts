@@ -386,6 +386,19 @@ describe("Agent's points on a loop execution record", () => {
     })
   })
 
+  it('let a model call a node asked by the name of the model out after the pass of the action it is judged as', () => {
+    // Which kind of call it is stands in the target: a fold of the shapes alone, the request blanked, judges the same.
+    const model = { kind: 'model' as const, action: action('model-1'), named: 'chat' as const }
+    const named: LoopRecordEntry = { kind: 'asked', call: 1, target: model, request: null }
+    const issue: LoopRecordEntry = { kind: 'issued', call: 1, target: model }
+    const judged = [ADOPTED, named, agentPass(1, before), agentPassed(1, before)]
+    expect(breaks([...judged, issue])).toBeNull()
+    const conversing = 'before_model_call' as const
+    const prepared = [ADOPTED, named, agentPass(1, conversing), agentPassed(1, conversing)]
+    expect(breaks([...prepared, issue])).toEqual({ at: 4, rule: 'not-passed' })
+    expect(breaks([ADOPTED, named, issue])).toEqual({ at: 2, rule: 'not-passed' })
+  })
+
   it('open once per call and point, conclude in order, and keep the execution from ending while open', () => {
     expect(breaks([ADOPTED, asked(1), agentPass(1, before), agentPass(1, before)])).toEqual({
       at: 3,
@@ -544,11 +557,48 @@ describe('reading a stored entry', () => {
           admission: { evidence: EVIDENCE, notice: 'counts once' },
         },
       },
+      {
+        kind: 'asked',
+        call: 7,
+        target: { kind: 'model', action: action('named-7'), named: 'decide' },
+        request: { model: 'd-1' },
+      },
+      {
+        kind: 'issued',
+        call: 7,
+        target: { kind: 'model', action: action('named-7'), named: 'chat' },
+      },
       CANCELLED,
       finished('fail'),
     ] satisfies LoopRecordEntry[]
     for (const entry of entries)
       expect(decodeLoopRecordEntry(JSON.parse(JSON.stringify(entry)))).toEqual({ ok: entry })
+  })
+
+  it('reads no command of a named call that is none of the three, and none on a target that is no model call', () => {
+    const target = (over: object) => ({ kind: 'model', action: 'loop-call-1', ...over })
+    const asked = (aimed: object) => ({ kind: 'asked', call: 1, target: aimed, request: null })
+    for (const named of ['chat', 'decide', 'generate'])
+      expect(decodeLoopRecordEntry(asked(target({ named })))).toEqual({
+        ok: {
+          kind: 'asked',
+          call: 1,
+          target: { kind: 'model', action: 'loop-call-1', named },
+          request: null,
+        },
+      })
+    expect(decodeLoopRecordEntry(asked(target({ named: 'sing' })))).toMatchObject({
+      failure: expect.stringContaining('the command of the named call'),
+    })
+    expect(decodeLoopRecordEntry(asked(target({ named: 'chat', more: 1 })))).toMatchObject({
+      failure: expect.stringContaining('the target has the field "more"'),
+    })
+    expect(decodeLoopRecordEntry(asked({ kind: 'model', action: 7, named: 'chat' }))).toMatchObject(
+      { failure: expect.stringContaining('the action') },
+    )
+    expect(
+      decodeLoopRecordEntry(asked({ kind: 'compact', action: 'loop-call-1', named: 'chat' })),
+    ).toMatchObject({ failure: expect.stringContaining('the target') })
   })
 
   it.each([

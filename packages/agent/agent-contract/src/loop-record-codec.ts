@@ -208,8 +208,20 @@ function actionOrNull(value: unknown): Read<ActionId | null> {
   return value === null ? succeed(null) : identity(decodeActionId, value, 'the action')
 }
 
+const NAMED = ['chat', 'decide', 'generate'] as const
+
+function namedTarget(value: Plain): Read<LoopIssueTarget> {
+  const read = fields(value, ['kind', 'action', 'named'], 'the target')
+  if (!('ok' in read)) return read
+  const action = identity(decodeActionId, value['action'], 'the action')
+  if (!('ok' in action)) return action
+  const named = oneOf(value['named'], NAMED, 'the command of the named call')
+  return 'ok' in named ? succeed({ kind: 'model', action: action.ok, named: named.ok }) : named
+}
+
 function issueTarget(value: Plain): Read<LoopIssueTarget> {
   const kind = value['kind']
+  if (kind === 'model' && value['named'] !== undefined) return namedTarget(value)
   const keys = kind === 'tool' ? ['kind', 'tool', 'action'] : ['kind', 'action']
   const read = fields(value, keys, 'the target')
   if (!('ok' in read)) return read

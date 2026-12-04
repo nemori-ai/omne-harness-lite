@@ -1,6 +1,7 @@
 import {
   admissionPassageOf,
   foldLoopRecord,
+  loopNamedCallOf,
   type LoopAct,
   type LoopData,
   type ActionToolCall,
@@ -24,13 +25,21 @@ import { askedIndex, askedReply, proposedAction, type ActCall } from './engine/m
 import type { ModelResult } from './model-result.ts'
 import { originalOf } from './engine/nested-steps.ts'
 import { conclusionsOf, effectOf, rewrittenArguments } from './engine/passes.ts'
-import { loopConsumer, loopToolCall } from './engine/requests.ts'
+import {
+  gatedToolCall,
+  loopAction,
+  loopConsumer,
+  loopToolCall,
+  type LoopToolCall,
+} from './engine/requests.ts'
 
 type Dependencies<P> = AgentDependencies<P, ContentBlock>
 export type AgentActionQualificationSources<P> = Readonly<{
   entries: Pick<Dependencies<P>['entries'], 'receivedOf'>
   materials: Pick<Dependencies<P>['materials'], 'read'>
   toolRequests?: Pick<NonNullable<Dependencies<P>['toolRequests']>, 'describe'> | undefined
+  /** Names the tool action a call of a model by its name is judged as; without it no such call qualifies. */
+  namedCalls?: Pick<NonNullable<Dependencies<P>['namedCalls']>, 'gate'> | undefined
   loops: Pick<AgentLoopJournal<P>, 'loadLoop'>
 }>
 const unavailable = (): Outcome<never, Failure> =>
@@ -135,6 +144,18 @@ function proposedFrom<P>(sources: AgentActionQualificationSources<P>): Proposed<
   }
 }
 
+/** The tool action a call the loop makes for itself is judged as: its own tool call, or the gate of a call of a model by its name. */
+function ownCall<P>(
+  gates: AgentActionQualificationSources<P>['namedCalls'],
+  asked: Extract<LoopRecordView['calls'][number], { kind: 'asked' }>,
+): LoopToolCall | null {
+  const named = loopNamedCallOf(asked.target, asked.request)
+  const gate = named === null ? undefined : gates?.gate(named)
+  return gate === undefined
+    ? loopToolCall(asked.call, asked.target, asked.request)
+    : gatedToolCall(asked.call, gate)
+}
+
 async function qualifyLoop<P>(
   sources: AgentActionQualificationSources<P>,
   input: ActionQualificationRequest<P>,
@@ -160,8 +181,8 @@ async function qualifyLoop<P>(
       ? folded.ok.calls.find(
           call =>
             call.kind === 'asked' &&
-            call.target.kind === 'tool' &&
-            call.target.action === input.action,
+            (call.target.kind === 'tool' || call.target.kind === 'model') &&
+            loopAction(call.call) === input.action,
         )
       : folded.ok.calls[act.call - 1]
   if (!live || asked?.kind !== 'asked' || (act !== undefined && act.verdict !== null))
@@ -171,8 +192,7 @@ async function qualifyLoop<P>(
   const proposed =
     target.kind === 'act' ? await proposedOf(input, asked.request, index) : succeed(null)
   if ('failure' in proposed) return proposed
-  const call =
-    proposed.ok ?? (target.kind === 'tool' ? loopToolCall(asked.call, target, asked.request) : null)
+  const call = proposed.ok ?? ownCall(sources.namedCalls, asked)
   if (call === null || !same(call.original, fixed.original)) return denied()
   const consumer = loopConsumer(input.execution, input.action)
   const described = await qualifyTool(sources.toolRequests, input, consumer, call.original)

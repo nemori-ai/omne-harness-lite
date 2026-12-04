@@ -34,7 +34,7 @@ export type LoopAdoptionPin = Readonly<{
 }>
 
 export type LoopIssueTarget =
-  | Readonly<{ kind: 'model'; action: ActionId }>
+  | Readonly<{ kind: 'model'; action: ActionId; named?: 'chat' | 'decide' | 'generate' }>
   | Readonly<{ kind: 'tool'; tool: string; action: ActionId }>
   | Readonly<{ kind: 'compact'; action: ActionId }>
 
@@ -549,7 +549,7 @@ function answered(
   return settle(draft, entry.call, found => {
     if (found.kind !== 'asked' || found.fed || !sameTarget(found.target, target)) return 'not-asked'
     if (entry.kind === 'issued' && target.kind !== 'compact' && !carriesPass(draft, entry.call)) {
-      const point = target.kind === 'model' ? 'before_model_call' : 'before_action'
+      const point = target.kind === 'model' && !target.named ? 'before_model_call' : 'before_action'
       if (draft.passes[passAt(draft, entry.call, point, null)]?.outcome !== 'go')
         return 'not-passed'
     }

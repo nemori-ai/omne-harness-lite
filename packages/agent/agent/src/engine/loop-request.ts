@@ -1,4 +1,4 @@
-import type { LoopCall, LoopData } from '@omne-harness/agent-contract'
+import type { LoopCall, LoopData, LoopNamedCall } from '@omne-harness/agent-contract'
 import { canonical } from '../canonical.ts'
 
 // What a decider asks of the driver and how it reads against the record: one call per ordinal.
@@ -8,10 +8,13 @@ export type LoopRequest =
   | Readonly<{ kind: 'model' }>
   | Readonly<{ kind: 'act'; ids: readonly string[] }>
   | Readonly<{ kind: 'tool'; tool: string; arguments: LoopData }>
+  | Readonly<{ kind: 'named'; command: NamedCommand; fields: LoopFields }>
   | Readonly<{ kind: 'compact' }>
   | Readonly<{ kind: 'extend'; point: string; object: LoopData }>
   | Readonly<{ kind: 'finish'; reply: string | null }>
   | Readonly<{ kind: 'fail'; reason: string; cannotFit: boolean; vetoable: boolean }>
+
+type NamedCommand = LoopNamedCall['command']
 
 export type AskedCall = Readonly<{ call: number; request: LoopRequest }>
 
@@ -48,6 +51,13 @@ const ASKING = new Map<string, Asking>(
       typeof program === 'string' && program !== ''
         ? { kind: 'tool', tool: 'Code', arguments: executing(program, input) }
         : 'program is not the text of a program',
+    chat: fields =>
+      typeof fields['prompt'] === 'string' ? named('chat', fields) : 'prompt is not text',
+    decide: fields => named('decide', fields),
+    generate: fields =>
+      isRecord(fields['parameters'] ?? null)
+        ? named('generate', fields)
+        : 'parameters is not a mapping of names to values',
     extend: ({ point, object = null }) =>
       typeof point === 'string'
         ? { kind: 'extend', point, object }
@@ -61,6 +71,11 @@ const ASKING = new Map<string, Asking>(
   }),
 )
 
+const named = (command: NamedCommand, fields: LoopFields): LoopRequest | string =>
+  typeof fields['model'] === 'string' && fields['model'] !== ''
+    ? { kind: 'named', command, fields }
+    : 'model is not the name of a model'
+
 const executing = (code: string, input: LoopData | undefined): LoopData =>
   input === undefined ? { command: 'execute', code } : { command: 'execute', code, input }
 
@@ -70,6 +85,19 @@ export function requestOf(entry: string, fields: LoopFields): LoopRequest | stri
 }
 
 /** Whether the request is the call the record holds at its ordinal; a string says how they differ. */
+function namedDiffers(
+  request: Extract<LoopRequest, { kind: 'named' }>,
+  recorded: LoopCall,
+): string | null {
+  const asked =
+    recorded.kind === 'asked' || recorded.kind === 'issued' || recorded.kind === 'blocked'
+  if (!asked || recorded.target.kind !== 'model' || recorded.target.named !== request.command)
+    return `the record has ${describe(recorded)}, not a ${request.command} of a named model`
+  return canonical(recorded.request) === canonical(request.fields)
+    ? null
+    : `the record asked a ${request.command} with other fields`
+}
+
 export function differs(request: LoopRequest, recorded: LoopCall): string | null {
   switch (request.kind) {
     case 'take':
@@ -100,6 +128,8 @@ export function differs(request: LoopRequest, recorded: LoopCall): string | null
         ? null
         : `the record asked tool ${request.tool} with other arguments`
     }
+    case 'named':
+      return namedDiffers(request, recorded)
     case 'compact':
       return recorded.kind !== 'taken' &&
         recorded.kind !== 'pass' &&

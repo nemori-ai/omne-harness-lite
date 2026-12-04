@@ -238,6 +238,9 @@
 - `LoopKinds` · `loop-fit.d.ts`
 - `LoopLack` · `loop-fit.d.ts`
 - `LoopMapNode` · `loop-graph.d.ts`
+- `LoopNamedCall` · `loop-named.d.ts`
+- `LoopNamedCalls` · `loop-ports.d.ts`
+- `LoopNamedFormed` · `loop-ports.d.ts`
 - `LoopNames` · `loop-fit.d.ts`
 - `LoopNeeds` · `loop-fit.d.ts`
 - `LoopNested` · `loop-record.d.ts`
@@ -435,6 +438,7 @@
 - `loopGraphFit` · `loop-fit.d.ts`
 - `loopHumanWaits` · `loop-record.d.ts`
 - `loopLackText` · `loop-fit.d.ts`
+- `loopNamedCallOf` · `loop-named.d.ts`
 - `loopNeeds` · `loop-fit.d.ts`
 - `loopNodeExits` · `loop-graph.d.ts`
 - `loopNodeOutcomes` 仅类型 · `loop-catalog.d.ts`
@@ -2107,6 +2111,8 @@ export type * from './journal.ts';
 export type * from './passages.ts';
 export type * from './receiving.ts';
 export type * from './request.ts';
+export type * from './loop-named.ts';
+export { loopNamedCallOf } from './loop-named.ts';
 export type * from './loop-ports.ts';
 export type * from './loop-act.ts';
 export type * from './loop-record-rules.ts';
@@ -2993,6 +2999,24 @@ export declare const OFFICIAL_LOOP_NAME = "default";
 export declare function definitionLoopsProblem(defaultLoop: unknown, allowedLoops: unknown): string | undefined;
 ```
 
+## 声明文件 `loop-named.d.ts`
+
+```ts
+import type { LoopData, LoopIssueTarget } from './loop-record.ts';
+export type LoopNamedCall = Readonly<{
+    command: NonNullable<Extract<LoopIssueTarget, {
+        kind: 'model';
+    }>['named']>;
+    fields: Readonly<Record<string, LoopData>>;
+}>;
+type Target = Readonly<{
+    kind: string;
+    named?: LoopNamedCall['command'];
+}>;
+export declare function loopNamedCallOf(target: Target, request: LoopData | undefined): LoopNamedCall | null;
+export {};
+```
+
 ## 声明文件 `loop-outcome.d.ts`
 
 ```ts
@@ -3056,6 +3080,10 @@ export declare function loopBodyContract(): SyncBodyContract;
 import type { Reply } from './evaluation.ts';
 import type { Access, AgentExecutionId, AgentOperationId, DurableEvidence } from './identity.ts';
 import type { LoopDefinition } from './loop-definition.ts';
+import type { LoopNamedCall } from './loop-named.ts';
+import type { LoopData } from './loop-record.ts';
+import type { ActionId } from './identity.ts';
+import type { FixedModelRequest, ResultPart, Termination } from '@omne-harness/model-contract';
 export type LoopChoice = Readonly<{
     kind: 'none';
 }> | Readonly<{
@@ -3085,6 +3113,30 @@ export interface LoopDefinitions<P> {
         name: string;
         version?: string;
     }>): Reply<ResolvedLoop>;
+}
+export type LoopNamedFormed = Readonly<{
+    kind: 'formed';
+    request: FixedModelRequest;
+    fixed: DurableEvidence;
+}> | Readonly<{
+    kind: 'refused';
+    text: string;
+}>;
+export interface LoopNamedCalls<P> {
+    gate(call: LoopNamedCall): Readonly<{
+        name: string;
+        arguments: LoopData;
+    }>;
+    form(input: Access<P> & Readonly<{
+        execution: AgentExecutionId;
+        action: ActionId;
+        call: LoopNamedCall;
+    }>): Reply<LoopNamedFormed>;
+    read(input: Readonly<{
+        call: LoopNamedCall;
+        termination: Termination;
+        parts: readonly ResultPart[];
+    }>): LoopData;
 }
 ```
 
@@ -3132,6 +3184,7 @@ export type LoopAdoptionPin = Readonly<{
 export type LoopIssueTarget = Readonly<{
     kind: 'model';
     action: ActionId;
+    named?: 'chat' | 'decide' | 'generate';
 }> | Readonly<{
     kind: 'tool';
     tool: string;

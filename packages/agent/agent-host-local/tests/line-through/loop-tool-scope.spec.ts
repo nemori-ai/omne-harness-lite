@@ -136,3 +136,24 @@ describe('a code node (C206)', () => {
     expect(JSON.stringify(await w.modelView())).toContain('failed: Code execute failed')
   })
 })
+
+describe('a call a loop makes for itself on a host given no trusted Tool request source', () => {
+  it('is blocked by the assembly: nothing judges it and nothing is issued', async () => {
+    const w = await openLoop(worlds, computing, {
+      model: () => saying('unused')(),
+      tool: () => ({ content: [replyText('r', '42')] }),
+      toolSource: false,
+    })
+    const landed = appendedTo(w)
+    await w.createSession('loop-code-unsourced')
+    await w.accept('in-1', 'double it')
+    await w.until(() => w.endedRuns().length === 1, 15_000)
+    const reason = 'no trusted Tool request source is assembled'
+    expect(landed.filter(entry => entry.kind === 'blocked')).toMatchObject([
+      { target: { kind: 'tool', tool: 'Code' }, by: 'assembly', reason },
+    ])
+    expect(w.admission.calls).toHaveLength(0)
+    expect(w.tools.invoke.calls).toHaveLength(0)
+    expect(JSON.stringify(await w.modelView())).toContain(`blocked: ${reason}`)
+  })
+})

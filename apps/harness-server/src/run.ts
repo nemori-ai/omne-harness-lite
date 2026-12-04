@@ -35,17 +35,16 @@ import {
 } from './loader.ts'
 import { loadTree, type ResolvedTree } from './plugin-tree.ts'
 import { PLACEHOLDER_SWAP, STUB_EXPORT, s0Profile, serveProfile, type Profile } from './profile.ts'
-import type { LoadedRow } from './readiness.ts'
 import { checkSuspensionCommandBound } from './rows/tool-runtime/suspension-bound.ts'
 import { LAST_FALL_KEY, takeLastFall } from './process-fall.ts'
 import { PUBLISHER_KEYS_KEY } from './publisher-keys.ts'
-import { inTransit, stopOf } from './readiness.ts'
+import { inTransit, stopOf, type LoadedRow } from './readiness.ts'
 import { refusedByStamp, stampState } from './state-stamp.ts'
 import { disposeWithin, monotonicClock, runShutdown, type RowSupervision } from './shutdown.ts'
 import { hostTime, holdRunTime } from './entry/time.ts'
 import { enabledExtensionsOf } from './rows/agent-host/enabled-extensions.ts'
 import { systemExtensionsOf } from './rows/system-extensions/index.ts'
-import { releaseToolRequestsOf } from './entry/tool-requests.ts'
+import { releaseLoopCallSources } from './entry/named-calls.ts'
 import { createAgentHostRow } from './rows/agent-host/index.ts'
 import { createModelHostRow } from './rows/model-host/index.ts'
 import { createModelRecordsRow } from './rows/model-records/index.ts'
@@ -538,7 +537,7 @@ export async function runServe(options: RunServeOptions): Promise<ServeResult> {
     ...releasePlugins,
     ...options.extraPlugins,
     agentHostRow: createAgentHostRow({
-      toolRequestsOf: releaseToolRequestsOf,
+      ...releaseLoopCallSources,
       enabledExtensionsOf,
       systemExtensionsOf,
       lostContact: lostContactBy(() => lock, 'instance'),

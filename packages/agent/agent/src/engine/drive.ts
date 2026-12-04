@@ -43,13 +43,7 @@ import { agentEvidence, stepOf } from '../identities.ts'
 import { attemptOf } from './model-call.ts'
 import { toolResultCandidate } from '../tool-messages.ts'
 import { readToolDeliveryMaterial } from '../tool-receiving-material.ts'
-import {
-  admissionDown,
-  admissionPlace,
-  admitAsking,
-  allowedRequest,
-  sourceHalt,
-} from './admission-steps.ts'
+import { allowedRequest, releaseLoopCall } from './admission-steps.ts'
 import { BatchSteps } from './batch-steps.ts'
 import { CardSteps, plainData } from './card-steps.ts'
 import type { AgentMeasurer } from '../measure.ts'
@@ -70,12 +64,11 @@ import {
   effectOf,
   ended,
   chainMembers,
-  rewrittenArguments,
-  vetoReason,
   type PassAt,
 } from './passes.ts'
 import { ControlSteps } from './control-steps.ts'
 import { causeRecord, disclosedOf, EndSteps } from './end-steps.ts'
+import { NamedSteps } from './named-steps.ts'
 import { NestedSteps } from './nested-steps.ts'
 import type { NestedRequest } from '../nested.ts'
 import {
@@ -96,7 +89,7 @@ import {
   type Aside,
   type OwedReminder,
 } from './reading.ts'
-import { loopAction, loopConsumer, loopToolCall, minted } from './requests.ts'
+import { loopAction, loopToolCall, minted } from './requests.ts'
 import type { PassEffect } from '../extension-chain.ts'
 
 export type LoopEnginePorts<P> = Readonly<{
@@ -112,6 +105,7 @@ export type LoopEngineDependencies<P, B extends ContentBlock> = Pick<
   | 'materials'
   | 'tools'
   | 'toolRequests'
+  | 'namedCalls'
   | 'admission'
   | 'cards'
   | 'handoff'
@@ -149,8 +143,8 @@ export type Commit = Partial<
 export type AskedEntry = Extract<LoopRecordEntry, { kind: 'asked' }>
 type ToolTarget = Extract<LoopIssueTarget, { kind: 'tool' }>
 type AskedTool = AskedEntry & Readonly<{ target: ToolTarget }>
+type Blockable = Readonly<{ call: number; target: LoopIssueTarget }>
 type IssuedTool = Extract<LoopCall, { kind: 'issued' }> & Readonly<{ target: ToolTarget }>
-
 export type DriveFor<P> = Readonly<{
   access: Access<P>
   execution: AgentExecutionId
@@ -180,6 +174,7 @@ export class LoopDrive<P, B extends ContentBlock> {
   readonly passes = new PassRun<P, B>(this)
   readonly life = new CallLife<P, B>(this)
   readonly models = new ModelSteps<P, B>(this)
+  readonly named = new NamedSteps<P, B>(this)
   private readonly points = new PointSteps<P, B>(this)
   private readonly controls = new ControlSteps<P, B>(this)
   readonly ends = new EndSteps<P, B>(this)
@@ -418,7 +413,9 @@ export class LoopDrive<P, B extends ContentBlock> {
         target.kind === 'act'
           ? await this.batches.next(read.ok, view, { ...asked, target })
           : target.kind === 'model'
-            ? await this.models.issue(read.ok, { ...asked, target }, open)
+            ? target.named === undefined
+              ? await this.models.issue(read.ok, { ...asked, target }, open)
+              : await this.named.issue(read.ok, { ...asked, target }, open)
             : target.kind === 'tool'
               ? await this.scoped(read.ok, { ...asked, target })
               : await this.compacts.issue(read.ok, view, { ...asked, target })
@@ -475,6 +472,10 @@ export class LoopDrive<P, B extends ContentBlock> {
       case 'tool': {
         const target = { kind: 'tool' as const, tool: request.tool, action: loopAction(call) }
         return this.ask(read, call, target, { name: request.tool, arguments: request.arguments })
+      }
+      case 'named': {
+        const target = { kind: 'model', action: loopAction(call), named: request.command } as const
+        return this.ask(read, call, target, request.fields)
       }
       case 'compact':
         return this.ask(read, call, { kind: 'compact', action: loopAction(call) }, null)
@@ -634,7 +635,7 @@ export class LoopDrive<P, B extends ContentBlock> {
     })
   }
 
-  private block(read: LoopRecordRead, asked: AskedTool, by: string, reason: string) {
+  block(read: LoopRecordRead, asked: Blockable, by: string, reason: string) {
     const { call, target } = asked
     const value = { ok: false, blocked: by, text: reason }
     return this.commit(read, call, 'blocked', {
@@ -661,55 +662,14 @@ export class LoopDrive<P, B extends ContentBlock> {
     const tool = loopToolCall(call, target, asked.request)
     if (tool === null) throw new TypeError(`call ${call} records a request the engine cannot ask`)
     const blocked = (by: string, reason: string) => this.block(read, asked, by, reason)
+    const released = await releaseLoopCall(this, read, call, tool, blocked)
+    if ('step' in released) return released.step
     const requests = this.deps.toolRequests
-    if (requests === undefined)
-      return blocked('assembly', 'no trusted Tool request source is assembled')
-    const { action } = target
-    const consumer = loopConsumer(this.execution, action)
-    const input = { ...this.at(), action, ...tool, consumer }
-    const unjudged = (failure: Failure) => {
-      const halt = sourceHalt(failure)
-      return halt?.kind === 'undecidable'
-        ? blocked('tool-requests', halt.reason)
-        : this.unless(failure)
-    }
-    const described = await requests.describe(input)
-    if ('failure' in described) return unjudged(described.failure)
-    if (described.ok.kind === 'answered') return blocked('tool-requests', described.ok.text)
-    const definition = described.ok.definition.adoption
-    const place = { id: `${action}/before_action`, action, position: 'before_action' as const }
-    const before = await this.pass(
-      read,
-      call,
-      null,
-      { ...place, dimension: null, purpose: null },
-      {
-        action,
-        original: tool.original,
-        effectiveArguments: tool.effectiveArguments,
-        definition: described.ok.definition,
-        batch: [action],
-      },
-    )
-    if (typeof before !== 'object' || !('effect' in before)) return before
-    if (before.effect.route === 'vetoed') return blocked('extension', vetoReason(before.effect))
-    const judged = await admitAsking(this, read, this.folded(read), admissionPlace(call, null), {
-      action,
-      original: tool.original,
-      effectiveArguments: rewrittenArguments(before.effect) ?? tool.effectiveArguments,
-      definition,
-    })
-    if (judged.kind === 'step') return judged.step
-    if (judged.kind === 'refused') return blocked('admission', judged.reason)
-    const { decision, effectiveArguments } = judged
-    if (decision.kind === 'deny') return blocked('admission', decision.reason)
-    if (decision.kind === 'undecidable') return blocked('admission', decision.diagnostic)
-    if (decision.kind === 'unavailable') return this.unless(admissionDown(decision.diagnostic))
-    const allowed = { action, original: tool.original, effectiveArguments, definition }
-    const prepared = await allowedRequest(this, requests, allowed, decision.releaseTarget)
-    if ('unprepared' in prepared) return unjudged(prepared.unprepared)
+    if (requests === undefined) throw new TypeError(`call ${call} was released without its source`)
+    const prepared = await allowedRequest(this, requests, released.allowed, released.releaseTarget)
+    if ('unprepared' in prepared) return released.unjudged(prepared.unprepared)
     const issued: LoopRecordEntry = { kind: 'issued', call, target }
-    return this.life.intend(read, call, 'issue', action, prepared.request, issued)
+    return this.life.intend(read, call, 'issue', target.action, prepared.request, issued)
   }
 
   private async started(read: LoopRecordRead, view: LoopRecordView): Promise<Step | null> {

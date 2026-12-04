@@ -41,3 +41,4 @@ export function createLocalToolReceiver<P>(
 ): ReturnType<typeof createAgentToolReceiver<P>> {
   return createAgentToolReceiver(dependencies, state)
 }
+export { createLoopNamedCalls, type LoopNamedCallsInput } from './named-calls.ts'

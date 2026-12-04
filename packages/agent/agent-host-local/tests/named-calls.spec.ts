@@ -1,0 +1,240 @@
+import { createHash } from 'node:crypto'
+import { describe, expect, it } from 'vitest'
+import type { LoopNamedCall } from '@omne-harness/agent-contract'
+import { decisionAnswersBlock, type NamedCallPorts } from '@omne-harness/model-contract'
+import { fail, succeed } from '@omne-harness/operation-result'
+import { createLoopNamedCalls } from '../src/named-calls.ts'
+
+const sha256 = (text: string) => createHash('sha256').update(text).digest('hex')
+const OWNER = '@omne-harness/agent-host-local/named-call'
+const at = { principal: 'p', tenant: 't', execution: 'exe_1', action: 'loop-call-3' } as never
+const profile = { definition: { kind: 'llm', input: ['text'], representation: 'rep' } }
+const resolved = succeed({ kind: 'resolved', profile, selectable: true, reasons: [] })
+
+function world(over: Partial<Record<keyof NamedCallPorts<unknown>, unknown>> = {}) {
+  const prepared: Record<string, unknown>[] = []
+  const preparing = (kind: string) => () => ({
+    prepare: async (input: Record<string, unknown>) => {
+      prepared.push(input)
+      return succeed({ kind })
+    },
+  })
+  const ports = {
+    profiles: () => ({ resolve: async () => resolved }),
+    requests: preparing('llm'),
+    decisions: preparing('decisions'),
+    generations: preparing('generation'),
+    ...over,
+  } as unknown as NamedCallPorts<unknown>
+  const gated: unknown[] = []
+  const calls = createLoopNamedCalls({
+    ports,
+    gate: (command, params) => {
+      gated.push({ command, params })
+      return { name: 'Gate', arguments: { command } }
+    },
+  })
+  return { calls, prepared, gated }
+}
+
+const chat: LoopNamedCall = {
+  command: 'chat',
+  fields: { model: 'm-1', prompt: 'say hi', system: 'be brief', max_output_tokens: 64 },
+}
+const decide: LoopNamedCall = {
+  command: 'decide',
+  fields: { model: 'd-1', state: { line: 1 }, options: { keep: 'worth it', drop: null } },
+}
+const generate: LoopNamedCall = {
+  command: 'generate',
+  fields: { model: 'g-1', parameters: { prompt: 'a cat' } },
+}
+const ASK = {
+  state: { line: 1 },
+  questions: { choice: { type: 'choice', criteria: { keep: 'worth it', drop: null } } },
+}
+
+describe('the gate a named call of a loop is judged by', () => {
+  it('is what the assembly names for the command and the very parameters the call is formed from', () => {
+    const { calls, gated } = world()
+    expect(calls.gate(chat)).toEqual({ name: 'Gate', arguments: { command: 'chat' } })
+    calls.gate(decide)
+    calls.gate(generate)
+    calls.gate({ command: 'chat', fields: { model: 'm-1', prompt: 'hi' } })
+    expect(gated).toStrictEqual([
+      {
+        command: 'chat',
+        params: { model: 'm-1', prompt: 'say hi', system: 'be brief', maxOutputTokens: 64 },
+      },
+      { command: 'decide', params: { model: 'd-1', ask: ASK } },
+      { command: 'generate', params: { model: 'g-1', parameters: { prompt: 'a cat' } } },
+      { command: 'chat', params: { model: 'm-1', prompt: 'hi' } },
+    ])
+  })
+})
+
+describe('forming the request of a named call of a loop', () => {
+  it('goes through the named call of Model, for this execution and this action and nothing else', async () => {
+    const { calls, prepared } = world()
+    const record = 'exe_1/loop-call-3'
+    const fixed = { owner: OWNER, record, revision: '1', digest: sha256(`${OWNER}:${record}`) }
+    expect(await calls.form({ ...(at as object), call: chat } as never)).toEqual(
+      succeed({ kind: 'formed', request: { kind: 'llm' }, fixed }),
+    )
+    expect(prepared).toMatchObject([
+      {
+        principal: 'p',
+        tenant: 't',
+        required: { source: fixed },
+        assembled: {
+          system: [{ text: 'be brief' }],
+          messages: [
+            {
+              id: `msg_loop_${sha256(`${record}/message`).slice(0, 40)}`,
+              blocks: [{ text: 'say hi' }],
+            },
+          ],
+          parameters: [{ kind: 'max-output-tokens', value: '64' }],
+          source: {
+            owner: OWNER,
+            name: 'request',
+            revision: '1',
+            digest: sha256(`${OWNER}:request/1`),
+          },
+        },
+      },
+    ])
+  })
+
+  it('asks a decision one question: which of the options the node writes, each with its criterion', async () => {
+    const { calls, prepared } = world()
+    expect(await calls.form({ ...(at as object), call: decide } as never)).toMatchObject(
+      succeed({ kind: 'formed', request: { kind: 'decisions' } }),
+    )
+    expect(prepared).toMatchObject([{ model: 'd-1', ask: ASK }])
+    const plain = { command: 'chat', fields: { model: 'm-1', prompt: 'hi' } }
+    expect(await calls.form({ ...(at as object), call: plain } as never)).toMatchObject(
+      succeed({ kind: 'formed', request: { kind: 'llm' } }),
+    )
+    prepared.pop()
+    const made = await calls.form({ ...(at as object), call: generate } as never)
+    expect(made).toMatchObject(succeed({ kind: 'formed', request: { kind: 'generation' } }))
+    expect(prepared[1]).toMatchObject({ model: 'g-1', parameters: { prompt: 'a cat' } })
+  })
+
+  it('answers a refusal with the sentence of Model, and waits when Model cannot be reached', async () => {
+    const none = world({ profiles: () => ({ resolve: async () => succeed({ kind: 'unknown' }) }) })
+    expect(await none.calls.form({ ...(at as object), call: chat } as never)).toEqual(
+      succeed({ kind: 'refused', text: 'no chat model is named m-1.' }),
+    )
+    const down = world({ requests: () => undefined })
+    expect(await down.calls.form({ ...(at as object), call: chat } as never)).toEqual(
+      fail({
+        kind: 'unavailable',
+        owner: '@omne-harness/model',
+        diagnostic: 'the models cannot be reached now.',
+      }),
+    )
+  })
+
+  it('refuses fields that are no parameters of the call, and prepares nothing', async () => {
+    const { calls, prepared } = world()
+    const bad = (fields: LoopNamedCall['fields']) =>
+      calls.form({ ...(at as object), call: { command: 'chat', fields } } as never)
+    const base = { model: 'm-1', prompt: 'hi' }
+    expect(await bad({ ...base, max_output_tokens: 1.5 })).toEqual(
+      succeed({ kind: 'refused', text: 'max_output_tokens is not a positive whole number.' }),
+    )
+    expect(await bad({ ...base, max_output_tokens: 0 })).toMatchObject({ ok: { kind: 'refused' } })
+    expect(await bad({ ...base, max_output_tokens: '5' })).toMatchObject({
+      ok: { kind: 'refused' },
+    })
+    expect(await bad({ ...base, media: 'a picture' })).toEqual(
+      succeed({ kind: 'refused', text: 'media is not a list of content references.' }),
+    )
+    expect(await bad({ ...base, system: 7 })).toEqual(
+      succeed({ kind: 'refused', text: 'system is not text.' }),
+    )
+    expect(prepared).toEqual([])
+  })
+})
+
+describe('what a node hears of a named call', () => {
+  const text = (value: string) => ({
+    kind: 'sealed',
+    block: { kind: 'text', text: value },
+    trims: [],
+  })
+  const done = { kind: 'completed', reason: 'stop' }
+  const read = (call: LoopNamedCall, termination: unknown, parts: unknown[]) =>
+    world().calls.read({ call, termination, parts } as never)
+  const failed = (said: string) => ({ ok: false, failed: true, text: said })
+
+  it('is the text of a chat and whether it stopped at its output limit', () => {
+    expect(read(chat, done, [text('hello')])).toEqual({ ok: true, text: 'hello', limit: false })
+    expect(read(chat, { kind: 'completed', reason: 'limit' }, [text('hel')])).toEqual({
+      ok: true,
+      text: 'hel',
+      limit: true,
+    })
+  })
+
+  it('is a failure that says which when the call failed, was stopped, or gave no text', () => {
+    const fault = { cause: 'provider', diagnostic: 'overloaded' }
+    expect(read(chat, { kind: 'failed', fault }, [])).toEqual(
+      failed('the call to m-1 failed: provider: overloaded'),
+    )
+    expect(read(chat, { kind: 'interrupted' }, [])).toEqual(
+      failed('the call to m-1 was stopped before it finished.'),
+    )
+    expect(read(chat, done, [])).toEqual(failed('m-1 finished and gave no text.'))
+  })
+
+  const answered = (answer: unknown) => [
+    { kind: 'sealed', block: decisionAnswersBlock({ choice: answer } as never), trims: [] },
+  ]
+  it('is the option a decision chose, with what the model said of its confidence', () => {
+    expect(read(decide, done, answered({ type: 'choice', choice: 'keep' }))).toStrictEqual({
+      ok: true,
+      choice: 'keep',
+    })
+    const sure = { type: 'choice', choice: 'drop', confidence: 0.9, probabilities: { drop: 0.9 } }
+    expect(read(decide, done, answered(sure))).toEqual({
+      ok: true,
+      choice: 'drop',
+      confidence: 0.9,
+      probabilities: { drop: 0.9 },
+    })
+  })
+
+  it('is a refusal when the model refused to choose, and a failure when it chose no option or its answers cannot be read', () => {
+    expect(read(decide, done, answered({ type: 'refusal' }))).toEqual({
+      ok: false,
+      refused: true,
+      text: 'd-1 refused to choose.',
+    })
+    expect(read(decide, done, answered({ type: 'choice', choice: 'toString' }))).toEqual(
+      failed('d-1 chose toString, which is none of the options.'),
+    )
+    expect(read(decide, done, answered({ type: 'noul', noul: 0.7 }))).toEqual(
+      failed('what d-1 gave is no choice of an option.'),
+    )
+    expect(read(decide, done, [text('not answers')])).toEqual(
+      failed('what d-1 gave cannot be read as the answer of a decision.'),
+    )
+  })
+
+  it('is the products of a generation, and a failure when it made none', () => {
+    const ref = { storage: 's', key: 'k', mediaType: 'image/png', bytes: '1', digest: 'd' }
+    const image = { kind: 'sealed', block: { kind: 'image', ref, facts: { width: 8 } }, trims: [] }
+    const bare = { kind: 'sealed', block: { kind: 'file', ref }, trims: [] }
+    expect(read(generate, done, [image, bare])).toEqual({
+      ok: true,
+      products: [
+        { kind: 'image', ref, facts: { width: 8 } },
+        { kind: 'file', ref },
+      ],
+    })
+    expect(read(generate, done, [])).toEqual(failed('g-1 finished and made nothing.'))
+  })
+})

@@ -1,6 +1,10 @@
 import type { Reply } from './evaluation.ts'
 import type { Access, AgentExecutionId, AgentOperationId, DurableEvidence } from './identity.ts'
 import type { LoopDefinition } from './loop-definition.ts'
+import type { LoopNamedCall } from './loop-named.ts'
+import type { LoopData } from './loop-record.ts'
+import type { ActionId } from './identity.ts'
+import type { FixedModelRequest, ResultPart, Termination } from '@omne-harness/model-contract'
 
 /** The loop the coordinator of an execution has selected now; none goes by the current loop. */
 export type LoopChoice = Readonly<{ kind: 'none' }> | Readonly<{ kind: 'named'; name: string }>
@@ -30,4 +34,24 @@ export interface RunCancels<P> {
 export interface LoopDefinitions<P> {
   /** The loop of this name in force; with `version`, that version of it as it was pinned, or the basis is unavailable. */
   resolve(input: Access<P> & Readonly<{ name: string; version?: string }>): Reply<ResolvedLoop>
+}
+
+export type LoopNamedFormed =
+  | Readonly<{ kind: 'formed'; request: FixedModelRequest; fixed: DurableEvidence }>
+  | Readonly<{ kind: 'refused'; text: string }>
+
+/** The other end of the nodes that call a model by its name. Agent issues the call and waits for it; this names the tool action whose gate the call is judged by, forms its request and reads what came back as the answer of the node. */
+export interface LoopNamedCalls<P> {
+  gate(call: LoopNamedCall): Readonly<{ name: string; arguments: LoopData }>
+  form(
+    input: Access<P> &
+      Readonly<{ execution: AgentExecutionId; action: ActionId; call: LoopNamedCall }>,
+  ): Reply<LoopNamedFormed>
+  read(
+    input: Readonly<{
+      call: LoopNamedCall
+      termination: Termination
+      parts: readonly ResultPart[]
+    }>,
+  ): LoopData
 }

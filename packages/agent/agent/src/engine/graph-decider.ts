@@ -39,9 +39,22 @@ function modelOutcome(heard: LoopData): string {
   return said(heard, 'text') === MODEL_NOT_TAKEN ? 'not_taken' : 'no_reply'
 }
 
-function toolOutcome(heard: LoopData): string {
+const DONE = new Map([
+  ['tool', 'result'],
+  ['code', 'result'],
+  ['chat', 'reply'],
+  ['generate', 'made'],
+])
+
+function answered(heard: LoopData, done: string): string {
   if (said(heard, 'blocked') !== undefined) return 'blocked'
-  return said(heard, 'ok') === true ? 'result' : 'failed'
+  return said(heard, 'ok') === true ? done : 'failed'
+}
+
+function decided(heard: LoopData): string {
+  if (said(heard, 'refused') === true) return 'refused'
+  const choice = said(heard, 'choice')
+  return answered(heard, typeof choice === 'string' ? choice : 'failed')
 }
 
 const vetoedOr = (heard: LoopData, otherwise: string) =>
@@ -49,14 +62,15 @@ const vetoedOr = (heard: LoopData, otherwise: string) =>
 
 /** The outcome of a node that the answer the record fed its call amounts to. */
 export function outcomeOf(entry: string, heard: LoopData): string {
+  const done = DONE.get(entry)
+  if (done !== undefined) return answered(heard, done)
   switch (entry) {
     case 'take':
       return 'taken'
     case 'model':
       return modelOutcome(heard)
-    case 'tool':
-    case 'code':
-      return toolOutcome(heard)
+    case 'decide':
+      return decided(heard)
     case 'extend':
       return vetoedOr(heard, 'passed')
     case 'act':

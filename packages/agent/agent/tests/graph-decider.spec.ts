@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { differs } from '../src/engine/loop-request.ts'
 import {
   foldLoopRecord,
   type ActionId,
@@ -90,6 +91,18 @@ describe('what an answer the record fed amounts to for the node that asked', () 
     ['code', { ok: true, text: 'x', data: { n: 42 } }, 'result'],
     ['code', { ok: false, text: 'x', data: null }, 'failed'],
     ['code', { ok: false, blocked: 'definition', text: 'x' }, 'blocked'],
+    ['chat', { ok: true, text: 'hi', limit: false }, 'reply'],
+    ['chat', { ok: false, failed: true, text: 'x' }, 'failed'],
+    ['chat', { ok: false, blocked: 'admission', text: 'x' }, 'blocked'],
+    ['generate', { ok: true, products: [] }, 'made'],
+    ['generate', { ok: false, failed: true, text: 'x' }, 'failed'],
+    ['generate', { ok: false, blocked: 'admission', text: 'x' }, 'blocked'],
+    ['decide', { ok: true, choice: 'keep' }, 'keep'],
+    ['decide', { ok: true, choice: 'drop', confidence: 0.9 }, 'drop'],
+    ['decide', { ok: false, refused: true, text: 'x' }, 'refused'],
+    ['decide', { ok: false, failed: true, text: 'x' }, 'failed'],
+    ['decide', { ok: true, choice: 7 }, 'failed'],
+    ['decide', { ok: false, blocked: 'admission', text: 'x' }, 'blocked'],
     ['finish', { veto: 'not yet' }, 'vetoed'],
     ['fail', { veto: 'not yet' }, 'vetoed'],
   ] as const)('reads what %s heard, %j, as %s', (entry, heard, outcome) => {
@@ -135,6 +148,35 @@ describe('the request a call of the engine is to the driver', () => {
       },
     ],
     [node(6, 'extend', { point: 'ready' }), { kind: 'extend', point: 'ready', object: null }],
+    // A node that calls a model by its name hands on its fields as they came out, under its command.
+    [
+      node(5, 'chat', { model: 'm-1', prompt: 'say hi', system: 'be brief' }),
+      {
+        kind: 'named',
+        command: 'chat',
+        fields: { model: 'm-1', prompt: 'say hi', system: 'be brief' },
+      },
+    ],
+    [
+      node(5, 'decide', {
+        model: 'd-1',
+        state: { line: 1 },
+        options: { keep: 'worth it', drop: null },
+      }),
+      {
+        kind: 'named',
+        command: 'decide',
+        fields: { model: 'd-1', state: { line: 1 }, options: { keep: 'worth it', drop: null } },
+      },
+    ],
+    [
+      node(5, 'generate', { model: 'g-1', parameters: { prompt: 'a cat' } }),
+      {
+        kind: 'named',
+        command: 'generate',
+        fields: { model: 'g-1', parameters: { prompt: 'a cat' } },
+      },
+    ],
     [node(7, 'finish', {}), { kind: 'finish', reply: null }],
     [node(7, 'finish', { reply: 'bye' }), { kind: 'finish', reply: 'bye' }],
     [
@@ -178,6 +220,16 @@ describe('the request a call of the engine is to the driver', () => {
       ['code', { program: 7 }, 'program is not the text of a program'],
       ['code', { program: '' }, 'program is not the text of a program'],
       ['code', {}, 'program is not the text of a program'],
+      ['chat', { model: '', prompt: 'hi' }, 'model is not the name of a model'],
+      ['chat', { model: 7, prompt: 'hi' }, 'model is not the name of a model'],
+      ['chat', { model: 'm-1', prompt: { text: 'hi' } }, 'prompt is not text'],
+      ['decide', { state: 's', options: { a: null, b: null } }, 'model is not the name of a model'],
+      [
+        'generate',
+        { model: 'g-1', parameters: 'a cat' },
+        'parameters is not a mapping of names to values',
+      ],
+      ['generate', { model: null, parameters: {} }, 'model is not the name of a model'],
       ['extend', { point: null }, 'point is not the name of a point'],
       ['finish', { reply: 7 }, 'reply is not text'],
       ['fail', { reason: 'no', cause: 'other' }, 'reason is not text, or cause is not cannot-fit'],
@@ -611,5 +663,33 @@ describe('the decider against a record of the calls it asked', () => {
       call: 3,
       reason: 'the record has asked act, not act on call-b',
     })
+  })
+})
+
+describe('a call of a model by its name against the record', () => {
+  const fields = { model: 'm-1', prompt: 'hi' }
+  const request = { kind: 'named', command: 'chat', fields } as const
+  const action = 'loop-call-2'
+  const recorded = (target: object, asked: unknown = fields, kind = 'asked') =>
+    ({ kind, call: 2, target, request: asked, fed: false, held: false }) as never
+
+  it('is the recorded call when the record holds a model call of that command with those fields', () => {
+    expect(differs(request, recorded({ kind: 'model', action, named: 'chat' }))).toBeNull()
+    for (const kind of ['issued', 'blocked'])
+      expect(
+        differs(request, recorded({ kind: 'model', action, named: 'chat' }, fields, kind)),
+      ).toBeNull()
+  })
+
+  it('differs from the model call of the conversation, from another command and from other fields', () => {
+    const not = 'the record has asked model, not a chat of a named model'
+    expect(differs(request, recorded({ kind: 'model', action }, null))).toBe(not)
+    expect(differs(request, recorded({ kind: 'model', action, named: 'decide' }))).toBe(not)
+    expect(
+      differs(request, recorded({ kind: 'model', action, named: 'chat' }, { model: 'm-2' })),
+    ).toBe('the record asked a chat with other fields')
+    expect(differs(request, { kind: 'taken', call: 2 } as never)).toBe(
+      'the record has a take, not a chat of a named model',
+    )
   })
 })

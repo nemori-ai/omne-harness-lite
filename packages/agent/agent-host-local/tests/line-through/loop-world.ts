@@ -53,6 +53,8 @@ export async function openLoop(
     | 'deployedTenants'
     | 'enabledExtensions'
     | 'toolRequests'
+    | 'toolSource'
+    | 'namedCalls'
     | 'denialBackoffMs'
     | 'handoff'
     | 'compaction'

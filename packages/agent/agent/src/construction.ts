@@ -11,6 +11,7 @@ import type {
   Adoption,
   AgentAccessCheck,
   AgentAdoptions,
+  LoopNamedCalls,
   AgentClock,
   AgentInstanceId,
   AgentJournal,
@@ -75,6 +76,8 @@ export type AgentDependencies<P, B extends ContentBlock> = Readonly<{
       input: ToolRequestInput<P> & Readonly<{ definition: Adoption; releaseTarget?: string }>,
     ): Reply<T.ToolInvokeRequest>
   }>
+  /** The other end of the nodes that call a model by its name; an assembly without it blocks those calls. */
+  namedCalls?: LoopNamedCalls<P>
   adoptions: AgentAdoptions<P>
   conditions: CurrentConditions<P>
   requests: RequestPreparation<P>

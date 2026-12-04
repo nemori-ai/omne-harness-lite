@@ -1,12 +1,15 @@
 import type { BlockId } from '@omne-harness/content-block'
 import {
   loopCallAction,
+  loopNamedCallOf,
   type ActionId,
   type ActionToolCall,
   type AgentExecutionId,
   type ConsumerRef,
   type LoopData,
   type LoopEffectTarget,
+  type LoopNamedCall,
+  type LoopRecordView,
 } from '@omne-harness/agent-contract'
 import type { Outcome } from '@omne-harness/operation-result'
 import { AGENT_OWNER } from '../identities.ts'
@@ -44,6 +47,25 @@ function treeOf(value: LoopData): JsonTree {
     kind: 'object',
     entries: Object.entries(value).map(([key, item]) => ({ key, value: treeOf(item) })),
   }
+}
+
+/** The call of a model by its name that this call of the record is, or null when it is none. */
+export function namedCallAt(
+  view: Pick<LoopRecordView, 'calls'>,
+  call: number,
+): LoopNamedCall | null {
+  const recorded = view.calls[call - 1]
+  return recorded !== undefined && 'target' in recorded
+    ? loopNamedCallOf(recorded.target, recorded.request)
+    : null
+}
+
+/** The tool action a call of a model by its name is judged as: the one its gate names, under the action of the call. */
+export function gatedToolCall(
+  call: number,
+  gate: Readonly<{ name: string; arguments: LoopData }>,
+): LoopToolCall | null {
+  return loopToolCall(call, { kind: 'tool', tool: gate.name, action: loopAction(call) }, gate)
 }
 
 /** The tool call a recorded request amounts to, or null when the record does not hold one for this target. */
