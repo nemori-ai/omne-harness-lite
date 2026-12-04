@@ -6,9 +6,8 @@ import type {
 import { SESSION_DIRECTORY } from '@omne-harness/session-storage-sql'
 import type { SqlStorage, TenantDomainLookup } from '@omne-harness/sql-contract'
 
-// What the session commits left for the tenant domain's view, written once per commit here and
-// never inside a session commit. Operations that name the same row keep only the last one, so a
-// burst of commits costs one projection commit per session.
+// What the session commits left for the tenant's view, written once per session commit here; a
+// burst of commits that name the same row keeps only the last operation.
 
 const MAX_OPS = 256
 const GRACE_MS = 10

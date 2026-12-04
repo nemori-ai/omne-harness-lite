@@ -4,7 +4,6 @@ import {
   type ModelCallId,
   type ModelFailure,
   type ModelOperationId,
-  type VisibleBlock,
 } from '@omne-harness/model-contract'
 import {
   hasRecoveryWork,
@@ -27,8 +26,6 @@ import {
   type QueryResultV2,
   type ReceiptV2,
   type SqlIdentity,
-  type SqlStorage,
-  type TenantDomainLookup,
 } from '@omne-harness/sql-contract'
 import {
   type ParticipantModule,
@@ -36,7 +33,6 @@ import {
   type ParticipantReply,
 } from '@omne-harness/sql-contract/worker'
 import {
-  comparePartKeys,
   encodeCallRow,
   encodeDispatchRow,
   encodeOperationRow,
@@ -47,7 +43,6 @@ import {
   type CallRead,
   type Row,
   type RowFailure,
-  type StoredPart,
 } from './documents.ts'
 import {
   HELD_CALLS_SQL,
@@ -55,14 +50,13 @@ import {
   readCall,
   readPending,
   readRequestBody,
-  REQUEST_READ_MAX_OUTPUT_BYTES,
   unavailable,
   type CallReadInput,
   type DomainOf,
   type PendingPage,
 } from './reads.ts'
 import { AdmittedBodies, refOf, type AdmittedBody } from './admitted-bodies.ts'
-import { CALL_VIEW_CALL_BYTES, callViewOf, type CallViewBounds } from './call-view.ts'
+import { CALL_VIEW_CALL_BYTES, callViewOf } from './call-view.ts'
 import { chunkDigest, discardBody, putChunk, writeBody } from './body-facts.ts'
 import { RequestBodies, type BodyLimits, type RequestPiece } from './request-body.ts'
 import { DISPATCH_FACT_KEPT_COLUMNS, dispatchFactRows } from './dispatch-facts.ts'
@@ -71,6 +65,13 @@ import { insert, updateCells, upsertRows } from './rows.ts'
 import { MODEL_PARTICIPANT, PROTOCOL, TABLES } from './schema.ts'
 import { callRowsOf } from './reads.ts'
 import { viewedCalls } from './viewed-calls.ts'
+import { planParts } from './parts-plan.ts'
+import {
+  DEFAULT_REQUEST_CHUNK_GRACE_MS,
+  checkOptions,
+  type ModelStorageLimits,
+  type SqlModelStorageOptions,
+} from './options.ts'
 import {
   FactError,
   isFactRecord,
@@ -80,32 +81,16 @@ import {
   type WriteFacts,
 } from './write-facts.ts'
 
-export const BODY_READ_RESERVE_BYTES = 64 * 1024
-export const PART_MERGE_THRESHOLD = 64
-export const DEFAULT_ATTEMPT_LIMIT = 8
-export const DEFAULT_UNRESOLVED_LIMIT = 1024
-const MAX_ATTEMPT_LIMIT = 64
-
-export type ModelStorageLimits = Readonly<{
-  tenantResults: number
-  requestChunkBytes: number
-  requestChunkGraceMs?: number
-}>
-
-export const DEFAULT_REQUEST_CHUNK_GRACE_MS = 10 * 60 * 1000
-
-export type SqlModelStorageOptions = Readonly<{
-  storage: SqlStorage
-  domains: TenantDomainLookup
-  combination: Readonly<{ combinationVersion: string; manifestDigest: string }>
-  limits: ModelStorageLimits
-  /** The execution slot this storage is the writer of; the share is granted to it. */
-  slot?: string
-  attemptLimit?: number
-  unresolvedLimit?: number
-  callView?: CallViewBounds
-  clock?: () => number
-}>
+export {
+  BODY_READ_RESERVE_BYTES,
+  DEFAULT_ATTEMPT_LIMIT,
+  DEFAULT_REQUEST_CHUNK_GRACE_MS,
+  DEFAULT_UNRESOLVED_LIMIT,
+  checkOptions,
+  type ModelStorageLimits,
+  type SqlModelStorageOptions,
+} from './options.ts'
+export { PART_MERGE_THRESHOLD, planParts, type PartPlan } from './parts-plan.ts'
 
 export type SqlModelStorage = ModelCommandStorage &
   Readonly<{
@@ -116,40 +101,6 @@ export type SqlModelStorage = ModelCommandStorage &
       input: Readonly<{ tenant: string; after: ModelCallId | null; limit: number }>,
     ): Promise<Outcome<PendingPage, ModelFailure>>
   }>
-
-const DIGEST = /^[0-9a-f]{64}$/
-
-function positive(value: number, name: string): void {
-  if (!Number.isSafeInteger(value) || value < 1)
-    throw new RangeError(`${name} is not a positive safe integer`)
-}
-
-function checkOptions(options: SqlModelStorageOptions): Readonly<{
-  rounds: number
-  unresolved: number
-  slot: string
-}> {
-  const { limits, combination } = options
-  positive(limits.tenantResults, 'tenantResults')
-  positive(limits.requestChunkBytes, 'requestChunkBytes')
-  if (limits.requestChunkGraceMs !== undefined)
-    positive(limits.requestChunkGraceMs, 'requestChunkGraceMs')
-  if (limits.requestChunkBytes + BODY_READ_RESERVE_BYTES > REQUEST_READ_MAX_OUTPUT_BYTES)
-    throw new RangeError('requestChunkBytes exceeds what one model.request read can carry')
-  if (typeof combination.combinationVersion !== 'string' || combination.combinationVersion === '')
-    throw new TypeError('combinationVersion is empty')
-  if (!DIGEST.test(combination.manifestDigest))
-    throw new TypeError('manifestDigest is not a lowercase SHA-256')
-  const rounds = options.attemptLimit ?? DEFAULT_ATTEMPT_LIMIT
-  positive(rounds, 'attemptLimit')
-  if (rounds > MAX_ATTEMPT_LIMIT) throw new RangeError('attemptLimit is above 64')
-  const unresolved = options.unresolvedLimit ?? DEFAULT_UNRESOLVED_LIMIT
-  positive(unresolved, 'unresolvedLimit')
-  const slot = options.slot ?? 'local'
-  if (typeof slot !== 'string' || slot === '' || slot.length > 64)
-    throw new TypeError('slot is not a bounded name')
-  return { rounds, unresolved, slot }
-}
 
 class ScopeError extends Error {}
 
@@ -166,8 +117,7 @@ const stagedCallId = (staged: Staged): ModelCallId =>
 
 const noDocuments = (): TenantDocuments => ({ calls: new Map(), operations: new Map() })
 
-// An assumed read is judged by the participant only by a staged write of the call; any other
-// answer of that round is given again from a stored read.
+// Only a staged write of the call proves a read assumption; any other answer is given again.
 const wroteCall = (staged: Staged | null): boolean =>
   staged !== null && (staged.kind === 'commit' ? staged.write.call : staged.call) !== undefined
 
@@ -247,128 +197,6 @@ class Attempt {
     if (record === undefined) throw new ScopeError('publish of a call this attempt did not read')
     this.stage({ kind: 'publish', call, expected: record.version }, call.state.call)
   }
-}
-
-export type PartPlan = Readonly<{ remove: readonly StoredPart[]; insert: readonly StoredPart[] }>
-
-function grows(prior: VisibleBlock, next: VisibleBlock | undefined): boolean {
-  if (next === undefined) return false
-  if (sameStored(prior, next)) return true
-  if (prior.kind !== 'growing' || prior.index !== next.index) return false
-  if (next.kind === 'sealed') return true
-  return (
-    prior.mode === next.mode &&
-    prior.content === next.content &&
-    (next.mode === 'replace' || next.value.startsWith(prior.value))
-  )
-}
-
-function fresh(seq: number, position: number, value: VisibleBlock): StoredPart[] {
-  if (value.kind === 'sealed')
-    return [{ seq, position, part: 0, kind: 'seal', index: value.index, block: value.block }]
-  const open: StoredPart = {
-    seq,
-    position,
-    part: 0,
-    kind: 'open',
-    index: value.index,
-    mode: value.mode,
-    content: value.content,
-  }
-  if (value.value === '') return [open]
-  return [
-    open,
-    value.mode === 'append'
-      ? { seq, position, part: 1, kind: 'append', delta: value.value }
-      : { seq, position, part: 1, kind: 'replace', value: value.value },
-  ]
-}
-
-function step(
-  seq: number,
-  position: number,
-  rows: readonly StoredPart[],
-  prior: VisibleBlock | undefined,
-  next: VisibleBlock,
-): PartPlan {
-  if (prior === undefined) return { remove: [], insert: fresh(seq, position, next) }
-  if (sameStored(prior, next)) return { remove: [], insert: [] }
-  const part = rows.reduce((last, row) => Math.max(last, row.part + 1), 0)
-  if (next.kind === 'sealed')
-    return {
-      remove: rows,
-      insert: [{ seq, position, part, kind: 'seal', index: next.index, block: next.block }],
-    }
-  if (next.mode === 'append' && prior.kind === 'growing')
-    return {
-      remove: [],
-      insert: [
-        {
-          seq,
-          position,
-          part,
-          kind: 'append',
-          delta: next.value.slice(prior.value.length),
-        },
-      ],
-    }
-  return {
-    remove: rows.filter(row => row.kind === 'replace'),
-    insert: [{ seq, position, part, kind: 'replace', value: next.value }],
-  }
-}
-
-function bound(stored: readonly StoredPart[], plan: PartPlan): PartPlan {
-  const removed = new Set(plan.remove)
-  let insert = [...plan.insert]
-  const remove = [...plan.remove]
-  const blocks = new Set(insert.map(part => `${part.seq}:${part.position}`))
-  for (const key of blocks) {
-    const growth = [...stored.filter(part => !removed.has(part)), ...insert]
-      .filter((part): part is StoredPart & { kind: 'append' } => part.kind === 'append')
-      .filter(part => `${part.seq}:${part.position}` === key)
-      .sort(comparePartKeys)
-    const first = growth[0]
-    if (first === undefined || growth.length < PART_MERGE_THRESHOLD) continue
-    const folded = new Set<StoredPart>(growth)
-    remove.push(...stored.filter(part => folded.has(part)))
-    insert = [
-      ...insert.filter(part => !folded.has(part)),
-      { ...first, delta: growth.map(part => part.delta).join('') },
-    ]
-  }
-  return { remove, insert }
-}
-
-export function planParts(
-  stored: readonly StoredPart[],
-  before: readonly DispatchDocument[],
-  after: readonly DispatchDocument[],
-): PartPlan {
-  const remove: StoredPart[] = stored.filter(part => part.seq >= after.length)
-  const insert: StoredPart[] = []
-  after.forEach((dispatch, seq) => {
-    const rows = stored.filter(part => part.seq === seq)
-    const prior = before[seq]?.blocks ?? []
-    const next = dispatch.blocks
-    if (prior.some((block, at) => !grows(block, next[at]))) {
-      remove.push(...rows)
-      next.forEach((block, position) => insert.push(...fresh(seq, position, block)))
-      return
-    }
-    next.forEach((block, position) => {
-      const planned = step(
-        seq,
-        position,
-        rows.filter(row => row.position === position),
-        prior[position],
-        block,
-      )
-      remove.push(...planned.remove)
-      insert.push(...planned.insert)
-    })
-  })
-  return bound(stored, { remove, insert })
 }
 
 class EncodeError extends Error {
@@ -896,12 +724,7 @@ export function createSqlModelStorage(options: SqlModelStorageOptions): SqlModel
 
 const stop = (reason: string): ParticipantReply => ({ kind: 'conflict', basis: { reason } })
 
-/**
-
- A slot admits against its own grant: the tenant's share split per slot, minus what it promised
- back and what it holds now. A database that never asked keeps the whole share, so one slot behaves
- as before the split; a grant below the share leaves the rest for other slots to ask for.
- */
+/** A slot admits within its own grant: the share split per slot, minus promises and uses. */
 function overShare(port: ParticipantPort, tenant: string, slot: string, share: number): boolean {
   port.execute(
     'INSERT OR IGNORE INTO md_quota (tenant, slot, allocated, promised) VALUES (?, ?, ?, 0)',

@@ -1,8 +1,7 @@
 import { big, handler, oneRow } from './support.ts'
 
-// Whether the directory of a tenant moved since it was read: how many sessions it lists, the sum
-// of their commit sequences, how many are archived. Sequences only rise, so equal stamps are equal
-// directories.
+// Whether a tenant's directory moved since it was read: session count, the sum of commit sequences
+// and the archived count; sequences only rise.
 export default handler('session.search-stamp', (raw, port) => {
   const { tenant } = raw as unknown as { tenant: unknown }
   if (typeof tenant !== 'string' || tenant === '') throw new Error('invalid input')

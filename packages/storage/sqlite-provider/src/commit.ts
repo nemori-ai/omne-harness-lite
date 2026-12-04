@@ -68,7 +68,6 @@ function commandText(command: CommitRequestV2['commands'][number]): string {
 // The text of a command with no member beside participant and facts is the one its input digest takes.
 const onlyParticipantAndFacts = (command: object): boolean => Object.keys(command).length === 2
 
-// The bytes of the canonical text of the whole request, from those of its commands.
 function wholeBytes(input: CommitRequestV2, commands: readonly number[]): number {
   const around = utf8Length(canonicalJson({ ...input, commands: [] }))
   return commands.reduce((sum, each) => sum + each, around) + Math.max(0, commands.length - 1)

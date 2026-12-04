@@ -260,8 +260,7 @@ function brokenItem(raw: JsonValue | undefined, execution: string): string {
   return `the item ${String(found['family'])}/${String(found['item'])} of ${String(bytes)} bytes`
 }
 
-// A publication, or the first rule it breaks: a refusal that does not name its rule cannot be told
-// from any other.
+// A publication, or the first rule it breaks: a refusal that does not name its rule is untellable.
 function parseWrite(raw: JsonValue | undefined): Write | string {
   if (!isJson(raw)) return 'not an object'
   const head = parseHead(raw)
@@ -524,8 +523,7 @@ function publish(port: ParticipantPort, write: Write): ParticipantReply {
   }
 }
 
-// A publication or a settle is what makes a session pending for execution, or stops it being so:
-// the tenant domain's view follows here, outside the commit that wrote the record.
+// What makes a session pending for execution, or stops it: the tenant's view follows here.
 function executionPendingProjection(
   port: ParticipantPort,
   tenant: string,

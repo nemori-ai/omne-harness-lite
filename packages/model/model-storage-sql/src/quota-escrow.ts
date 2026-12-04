@@ -1,12 +1,8 @@
-// The tenant's share of concurrent calls, split across execution slots. The tenant domain records
-// how many permits each slot was granted; a slot records what it promised back and uses. A slot
-// admits only while its own free count is positive: allocation minus promised minus in use. Ask and
-// give travel as numbered messages; the tenant applies each number once, so a lost or duplicated
-// message cannot raise the total above the share or lower a slot's allocation twice.
+// A tenant's share of concurrent calls split across slots: a slot admits only while its allocation
+// minus promises minus uses is positive, and numbered ask/give messages apply once.
 
 export type QuotaMessage = Readonly<{ kind: 'ask' | 'give'; number: string; slot: string }>
 
-/** One slot's side: its grant, what it promised back, and the calls it holds. */
 export type SlotQuota = Readonly<{
   allocated: number
   promised: number
@@ -37,7 +33,6 @@ function positive(value: number, name: string): void {
     throw new RangeError(`${name} is not a positive safe integer`)
 }
 
-/** A slot admits while it has a free permit; a full slot answers without taking one. */
 export function admit(
   quota: SlotQuota,
 ): Readonly<{ kind: 'admitted'; next: SlotQuota }> | Readonly<{ kind: 'full' }> {
@@ -45,7 +40,6 @@ export function admit(
   return { kind: 'admitted', next: { ...quota, inUse: quota.inUse + 1 } }
 }
 
-/** The call ended and its result was consumed: the permit returns to the slot. */
 export function finish(quota: SlotQuota): SlotQuota {
   if (quota.inUse <= 0) throw new RangeError('no call is using a permit')
   return { ...quota, inUse: quota.inUse - 1 }
@@ -79,7 +73,6 @@ export function applyAsk(tenant: TenantQuota, message: QuotaMessage): TenantQuot
   return { share: tenant.share, allocated, applied: [...tenant.applied, key] }
 }
 
-/** The tenant takes back one permit the slot promised, once per message number. */
 export function applyGive(tenant: TenantQuota, message: QuotaMessage): TenantQuota {
   if (message.kind !== 'give') throw new TypeError('a give message applies gives')
   const key = `give:${message.number}`
@@ -90,7 +83,6 @@ export function applyGive(tenant: TenantQuota, message: QuotaMessage): TenantQuo
   return { share: tenant.share, allocated, applied: [...tenant.applied, key] }
 }
 
-/** The slot told the tenant about a return: its local promise is one lower. */
 export function givenBack(quota: SlotQuota, message: QuotaMessage): SlotQuota {
   if (message.kind !== 'give') throw new TypeError('a give message settles a promise')
   const key = `give:${message.number}`

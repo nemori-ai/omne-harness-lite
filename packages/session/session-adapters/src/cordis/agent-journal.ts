@@ -163,7 +163,6 @@ import { resolveDomain, resolveSessionDomain } from './journal-state.ts'
 export type SessionLogJournalOptions<P> = Readonly<{
   storage: SqlStorage
   tenantDomainLookup: TenantDomainLookup
-  /** Where one session's facts live, when the assembly keeps them apart from the tenant's. */
   sessionDomainLookup?: SessionDomainLookup
   sessionAccessCheck: SessionAccessCheck<P>
   combination: JournalCombination
@@ -235,7 +234,6 @@ type Book<P> = {
   readonly held: Map<string, Held>
   // How many open items name each block of blobs and parsed: a block no open item names leaves both.
   readonly refs: ContentRefs
-  // Closed items this call read back by original key (null: the store holds none), by itemText.
   readonly fetched: Map<string, unknown>
   readonly lentBlocks: Map<string, string>
   readonly kept: ClosedKeep
@@ -863,8 +861,7 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
     }
     if (book.published === null || book.published < published) book.kept.clear()
     const read = readerOf(options.storage, domain)
-    // Cold: the open items of the session. Another writer published: the open items of the
-    // executions its batches touched, read again.
+    // Cold: the session's open items. Another writer published: those of its batches' executions.
     if (book.published === null) {
       const open = await readOpenExecutions(read, scopeOf(book))
       if (open.kind === 'unavailable') return fail(unavailable(open.diagnostic))

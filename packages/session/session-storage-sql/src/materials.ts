@@ -578,6 +578,40 @@ function guardOf(
   }
 }
 
+function executionRecordParticipant(
+  record: Readonly<{ moduleUrl: string; digest: string }>,
+): ParticipantDescriptor {
+  return {
+    participant: EXECUTION_RECORD_PARTICIPANT,
+    protocol: EXECUTION_RECORD_PROTOCOL,
+    moduleUrl: record.moduleUrl,
+    codeDigest: record.digest,
+    ownedTables: [
+      ...EXECUTION_RECORD_TABLES,
+      ...PREADMISSION_TABLES,
+      ...ADMISSION_ATTEMPT_TABLES,
+      ...STATE_PART_TABLES,
+      ...FACT_BODY_TABLES,
+      ...FACT_BLOB_TABLES,
+      ...ITEM_TABLES,
+      ...BLOCK_TABLES,
+      ...ADOPTION_TABLES,
+    ],
+    // The index of the session after a publication travels back with it.
+    readTables: [
+      'sl_journal',
+      'sl_entry',
+      'sl_state',
+      ...STATE_ITEM_TABLES,
+      ...ATTEMPT_GRANT_TABLES,
+    ],
+    requiresFacts: [],
+    providesFacts: [],
+    allowedFunctions: [],
+    grouping: 'singleton',
+  }
+}
+
 export function sessionStorageMaterials(
   options: SessionStorageMaterialsOptions,
 ): SessionStorageMaterials {
@@ -597,35 +631,7 @@ export function sessionStorageMaterials(
       guardOf(SESSION_PERMISSION_GUARD, 'permission-current-guard', PERMISSION_CURRENT_TABLES, [
         SESSION_PERMISSION_CURRENT_FACT,
       ]),
-      {
-        participant: EXECUTION_RECORD_PARTICIPANT,
-        protocol: EXECUTION_RECORD_PROTOCOL,
-        moduleUrl: record.moduleUrl,
-        codeDigest: record.digest,
-        ownedTables: [
-          ...EXECUTION_RECORD_TABLES,
-          ...PREADMISSION_TABLES,
-          ...ADMISSION_ATTEMPT_TABLES,
-          ...STATE_PART_TABLES,
-          ...FACT_BODY_TABLES,
-          ...FACT_BLOB_TABLES,
-          ...ITEM_TABLES,
-          ...BLOCK_TABLES,
-          ...ADOPTION_TABLES,
-        ],
-        // The index of the session after a publication travels back with it.
-        readTables: [
-          'sl_journal',
-          'sl_entry',
-          'sl_state',
-          ...STATE_ITEM_TABLES,
-          ...ATTEMPT_GRANT_TABLES,
-        ],
-        requiresFacts: [],
-        providesFacts: [],
-        allowedFunctions: [],
-        grouping: 'singleton',
-      },
+      executionRecordParticipant(record),
       {
         participant: SESSION_PARTICIPANT,
         protocol: SESSION_COMMIT_PROTOCOL,
@@ -643,7 +649,11 @@ export function sessionStorageMaterials(
           ...OPERATION_EVIDENCE_TABLES,
           ...STATE_ITEM_TABLES,
           ...ATTEMPT_GRANT_TABLES,
-          'sl_commit_time',
+          // Published migrations of this owner created these; in a session's domain they stay empty.
+          ...SESSION_LIST_TABLES,
+          SESSION_LIST_HELD,
+          ...SCOPE_INDEX_TABLES,
+          ...SESSION_ARCHIVE_TABLES,
           ...DIRECTORY_CACHE_TABLES,
         ],
         readTables: [...EXECUTION_RECORD_INDEX_TABLES, 'sl_blob'],
@@ -694,10 +704,17 @@ export function sessionStorageMaterials(
       migrationOf(PERMISSION_CURRENT_MIGRATION, 'permission-current-migration', [
         attemptGrantMigrationRef,
       ]),
+      migrationOf(scopeIndexMigrationRef, 'scope-index-migration', [migrationRef]),
       migrationOf(sessionListMigrationRef, 'session-list-migration', [stateItemMigrationRef]),
       migrationOf(DIRECTORY_CACHE_MIGRATION, 'directory-cache-migration', [migrationRef]),
-      migrationOf(SESSION_DIRECTORY_MIGRATION, 'session-directory-migration', []),
+      migrationOf(SESSION_DIRECTORY_MIGRATION, 'session-directory-migration', [
+        sessionStandingMigrationRef,
+        scopeIndexMigrationRef,
+      ]),
       migrationOf(COMPACTION_INDEX_MIGRATION, 'compaction-index-migration', [migrationRef]),
+      migrationOf(sessionArchiveMigrationRef, 'session-archive-migration', [
+        sessionListMigrationRef,
+      ]),
       migrationOf(AUTHORIZATION_CONTEXT_MIGRATION, 'authorization-context-migration', [
         PERMISSION_CURRENT_MIGRATION,
       ]),
@@ -706,6 +723,9 @@ export function sessionStorageMaterials(
         CALL_LEFT_MIGRATION,
       ]),
       migrationOf(FORK_MIGRATION, 'fork-migration', [COMPACTION_INDEX_MIGRATION]),
+      migrationOf(sessionStandingMigrationRef, 'session-standing-migration', [
+        sessionArchiveMigrationRef,
+      ]),
       migrationOf(preadmissionMigrationRef, 'preadmission-migration', [recordMigrationRef]),
       migrationOf(admissionAttemptMigrationRef, 'admission-attempt-migration', [
         recordMigrationRef,

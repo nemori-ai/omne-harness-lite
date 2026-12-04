@@ -38,6 +38,7 @@ describe('public entries', () => {
       'createSessionStoragePair',
       'registerSessionNotifier',
       'registerSessionProjector',
+      'sessionDirectoryExpectedText',
       'sessionStorageMaterials',
     ])
   })

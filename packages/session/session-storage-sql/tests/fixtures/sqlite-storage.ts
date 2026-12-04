@@ -90,6 +90,9 @@ import readWork from '../../src/worker/read-work.ts'
 import stateItemMigration from '../../src/worker/state-item-migration.ts'
 import attemptGrantMigration from '../../src/worker/attempt-grant-migration.ts'
 import sessionListMigration from '../../src/worker/session-list-migration.ts'
+import scopeIndexMigration from '../../src/worker/scope-index-migration.ts'
+import sessionArchiveMigration from '../../src/worker/session-archive-migration.ts'
+import sessionStandingMigration from '../../src/worker/session-standing-migration.ts'
 import directoryMigration from '../../src/worker/session-directory-migration.ts'
 import sessionDirectory from '../../src/worker/session-directory.ts'
 import directoryCacheMigration from '../../src/worker/directory-cache-migration.ts'
@@ -157,7 +160,10 @@ const MIGRATIONS: readonly MigrationModule[] = [
   attemptGrantMigration,
   permissionMigration,
   authorizationContextMigration,
+  scopeIndexMigration,
   sessionListMigration,
+  sessionArchiveMigration,
+  sessionStandingMigration,
   directoryMigration,
   directoryCacheMigration,
   preadmissionMigration,

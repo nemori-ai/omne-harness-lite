@@ -10,7 +10,7 @@ import {
   modelStorageMaterials,
   type ModelStorageMaterials,
 } from '@omne-harness/model-storage-sql'
-import { sessionStorageMaterials } from '@omne-harness/session-storage-sql'
+import { SESSION_DIRECTORY, sessionStorageMaterials } from '@omne-harness/session-storage-sql'
 import {
   combinationManifest,
   manifestDigest,
@@ -29,7 +29,13 @@ function catalogOf(model: ModelStorageMaterials): SqlMaterialCatalog {
     declaredCombinations: {
       tenant: {
         combinationVersion: 'session-model-1',
-        participants: [...session.participants.map(item => item.participant), MODEL_PARTICIPANT],
+        // The tenant's view of its sessions lives in another domain than the session log.
+        participants: [
+          ...session.participants
+            .map(item => item.participant)
+            .filter(name => name !== SESSION_DIRECTORY),
+          MODEL_PARTICIPANT,
+        ],
       },
       system: null,
     },

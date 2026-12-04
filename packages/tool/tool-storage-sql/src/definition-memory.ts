@@ -4,10 +4,7 @@ const HELD_KEPT = 4_096
 const ADOPTIONS_KEPT = 512
 const NUL = '\u0000'
 
-/**
- * What this process knows the store holds of a tenant's definitions, and what it read by adoption.
- * Both are bounded and hold only what a commit answer or a read answer said.
- */
+/** What this process knows the store holds of a tenant's definitions; bounded, from answers only. */
 export class DefinitionMemory {
   readonly #held = new Map<string, true>()
   readonly #adoptions = new Map<string, readonly StoredDefinition[]>()

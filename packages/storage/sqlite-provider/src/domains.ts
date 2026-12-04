@@ -1,7 +1,8 @@
 import { mkdir, rm, stat } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { dirname } from 'node:path'
 import type { CloseLeasePort, SqlMaterialCatalog, StorageScope } from '@omne-harness/sql-contract'
-import { canonicalFile, claimWriter, releaseWriter } from './claims.ts'
+import { claimWriter, releaseWriter } from './claims.ts'
+import { domainFileOf } from './domain-file.ts'
 import type { ReportLatch } from './close.ts'
 import type { SqliteStorageConfig } from './config.ts'
 import type { Durability } from './durability.ts'
@@ -133,7 +134,7 @@ export class Domains {
   }
 
   fileOf(domain: string): string {
-    return canonicalFile(join(this.config.storageRoot, 'domains', `${hex(domain)}.sqlite`))
+    return domainFileOf(this.config.storageRoot, domain)
   }
 
   admitReader(domain: string, generation: number): { name: string; lease: object } {

@@ -1,8 +1,8 @@
 import { z } from 'zod'
+import { encodeValue } from './codec.ts'
 
-// The tenant domain's view of sessions: the directory a person scrolls, the archive, the sessions
-// with something to move, and which session owns a scope. Written by one projection commit after
-// the session commits it derives from; never inside a session commit.
+// The tenant's view of sessions — directory, archive, pending and scopes — written by a projection
+// commit after the session commits it derives from, never inside them.
 
 export const SESSION_DIRECTORY = 'session.directory'
 export const SESSION_DIRECTORY_PROTOCOL = '1'
@@ -79,8 +79,7 @@ export const SessionDirectoryFactsSchema = z.strictObject({
 /** One commit's worth of directory, archive, pending and scope rows, merged from session commits. */
 export type SessionDirectoryFacts = z.output<typeof SessionDirectoryFactsSchema>
 
-// What one session's own domain says the tenant view should hold: the periodic reconcile compares
-// it with the tenant domain and writes back whatever a lost projection left behind.
+// What one session's domain says the tenant view should hold, compared by the periodic reconcile.
 export const SessionDirectoryExpectedSchema = z.strictObject({
   kind: z.literal('expected'),
   directory: DirectoryRow,
@@ -90,6 +89,25 @@ export const SessionDirectoryExpectedSchema = z.strictObject({
 })
 
 export type SessionDirectoryExpected = z.output<typeof SessionDirectoryExpectedSchema>
+
+/** The text a session's domain keeps of its expected tenant view; whoever writes it writes this. */
+export function sessionDirectoryExpectedText(
+  expected: Pick<SessionDirectoryExpected, 'directory' | 'archive'> &
+    Readonly<{
+      pending: readonly string[]
+      scopes: readonly Readonly<{ scope: string; generation: string }>[]
+    }>,
+): string {
+  return JSON.stringify(
+    encodeValue({
+      kind: 'expected',
+      directory: expected.directory,
+      archive: expected.archive,
+      pending: [...expected.pending],
+      scopes: expected.scopes.map(({ scope, generation }) => ({ scope, generation })),
+    }),
+  )
+}
 
 /** The tenant domain's copy of one session's projection rows, as the reconcile reads it back. */
 export const SessionDirectoryCurrentSchema = z.strictObject({
@@ -102,5 +120,4 @@ export const SessionDirectoryCurrentSchema = z.strictObject({
 
 export type SessionDirectoryCurrent = z.output<typeof SessionDirectoryCurrentSchema>
 
-/** The carried text a session commit leaves for the projector, when it changed the directory. */
 export const SESSION_DIRECTORY_CARRIED = 'session.directory'

@@ -437,6 +437,61 @@ class ScopeOwnersImpl extends SessionScopeOwnersService {
   }
 }
 
+/** Everything one session storage holds while it runs: its storage, checks, domains and combination. */
+function storageOptionsOf(
+  ctx: Context,
+  config: SessionStorageRowConfig,
+  parts: Readonly<{
+    storage: SqlStorage
+    accessCheck: SessionAccessCheck<unknown>
+    directory: ReturnType<typeof openTenantDirectory>
+    owners: ReturnType<typeof createOwnerDomains>
+    combination: Readonly<{ combinationVersion: string; manifestDigest: string }>
+  }>,
+): SessionStorageOptions<unknown> {
+  const { storage, accessCheck, owners, directory, combination } = parts
+  return {
+    intakeLimits: config.intakeLimits,
+    storage,
+    domains: directory.access,
+    ownerDomains: owners,
+    accessCheck,
+    cursorSigning: lateBoundCursorSigning(ctx),
+    // Both are taken at each commit: while one is away, the intake that needs it is unavailable.
+    sources: {
+      lookup: (name, tenant) =>
+        ctx.get(sessionInputSourcesKey)?.lookup(name, tenant) ?? { kind: 'absent' },
+      official: name => ctx.get(sessionInputSourcesKey)?.official(name) ?? { kind: 'absent' },
+    },
+    derived: {
+      admission: kind => ctx.get(sessionDerivedInputsKey)?.admission(kind) ?? null,
+    },
+    ...(config.tenantBudget ? { budget: tenantBudgetOf(ctx, config) } : {}),
+    // Without the service the commit has no time; it is never the wall clock of this process.
+    clock: {
+      sample: () =>
+        ctx.get(sessionClockKey)?.sample() ??
+        Promise.resolve(
+          fail<SessionFailure>({
+            kind: 'unavailable',
+            owner: OWNER,
+            diagnostic: 'no sessionClock is mounted',
+          }),
+        ),
+    },
+    combination,
+    protectedBasis: commit =>
+      ctx.get(sessionPermissionBackendKey)?.basis(commit) ??
+      Promise.resolve(
+        fail<SessionFailure>({
+          kind: 'unavailable',
+          owner: 'harness.session-permission-write',
+          diagnostic: 'no backend forms the basis of a Session permission write',
+        }),
+      ),
+  }
+}
+
 class PrincipalBindingsImpl extends SessionPrincipalBindingsService {
   readonly read: SessionPrincipalBindingSource['read']
   constructor(ctx: Context, source: SessionPrincipalBindingSource) {
@@ -520,46 +575,13 @@ async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
   })
   const unproject = registerSessionProjector(storage, projector.project)
   ctx.effect(() => unproject, 'session-storage.projection')
-  const base: SessionStorageOptions<unknown> = {
-    intakeLimits: config.intakeLimits,
+  const base = storageOptionsOf(ctx, config, {
     storage,
-    domains: directory.access,
-    ownerDomains: owners,
     accessCheck,
-    cursorSigning: lateBoundCursorSigning(ctx),
-    // Both are taken at each commit: while one is away, the intake that needs it is unavailable.
-    sources: {
-      lookup: (name, tenant) =>
-        ctx.get(sessionInputSourcesKey)?.lookup(name, tenant) ?? { kind: 'absent' },
-      official: name => ctx.get(sessionInputSourcesKey)?.official(name) ?? { kind: 'absent' },
-    },
-    derived: {
-      admission: kind => ctx.get(sessionDerivedInputsKey)?.admission(kind) ?? null,
-    },
-    ...(config.tenantBudget ? { budget: tenantBudgetOf(ctx, config) } : {}),
-    // Without the service the commit has no time; it is never the wall clock of this process.
-    clock: {
-      sample: () =>
-        ctx.get(sessionClockKey)?.sample() ??
-        Promise.resolve(
-          fail<SessionFailure>({
-            kind: 'unavailable',
-            owner: OWNER,
-            diagnostic: 'no sessionClock is mounted',
-          }),
-        ),
-    },
+    directory,
+    owners,
     combination,
-    protectedBasis: commit =>
-      ctx.get(sessionPermissionBackendKey)?.basis(commit) ??
-      Promise.resolve(
-        fail<SessionFailure>({
-          kind: 'unavailable',
-          owner: 'harness.session-permission-write',
-          diagnostic: 'no backend forms the basis of a Session permission write',
-        }),
-      ),
-  }
+  })
   const port = emptyListWhenUnregistered(
     registeringOnCreate(
       createSessionStorage(base),
@@ -578,8 +600,6 @@ async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
   new TenantDomainLookupImpl(ctx, directory.lookup)
   new SlotDomainLookupImpl(ctx, directory, owners, config.slot)
   const sessionDomains = new SessionDomainLookupImpl(ctx, directory, owners)
-  // What the projection may have lost is found by reading both sides, never by waiting for the
-  // next commit of the session that lost it.
   const reconciler = createDirectoryReconciler({
     storage,
     domains: directory.lookup,

@@ -176,40 +176,6 @@ function verify(port: MigrationPort): ReturnType<MigrationModule['verify']> {
     : { kind: 'failed', diagnostic: `missing tables: ${missing.join(',')}` }
 }
 
-/** The tenant's share split per execution slot: what each slot holds and what it promised back. */
-const QUOTA: Table = {
-  name: 'md_quota',
-  columns: [
-    column('tenant', 'text'),
-    column('slot', 'text'),
-    column('allocated', 'int'),
-    column('promised', 'int'),
-  ],
-  primaryKey: ['tenant', 'slot'],
-  constraints: ['CHECK (allocated >= 0)', 'CHECK (promised >= 0)'],
-  indexes: [],
-}
-
-/** The numbered ask and give messages each side applied, so a repeated message changes nothing. */
-const QUOTA_MESSAGE: Table = {
-  name: 'md_quota_message',
-  columns: [
-    column('tenant', 'text'),
-    column('slot', 'text'),
-    column('kind', 'text'),
-    column('message', 'text'),
-  ],
-  primaryKey: ['tenant', 'slot', 'kind', 'message'],
-  constraints: ["CHECK (kind IN ('ask', 'give'))"],
-  indexes: [],
-}
-
-export const QUOTA_TABLES: readonly string[] = [QUOTA.name, QUOTA_MESSAGE.name]
-
-export const QUOTA_MIGRATION = Object.freeze({ owner: 'model', id: '002-model-quota' })
-
-export const QUOTA_STATEMENTS: readonly string[] = [createTable(QUOTA), createTable(QUOTA_MESSAGE)]
-
 /** The migration module of the Model tables. The provider runs it in its atomic migration. */
 export const modelMigration: MigrationModule = {
   owner: MIGRATION.owner,

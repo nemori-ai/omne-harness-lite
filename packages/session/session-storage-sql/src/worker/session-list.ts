@@ -6,9 +6,10 @@ import {
   type WorkSnapshot,
 } from '@omne-harness/session-contract'
 import type { SqlValue } from '@omne-harness/sql-contract/worker'
-import { encodeValue, decodeValue, plainOf } from '../codec.ts'
+import { decodeValue, plainOf } from '../codec.ts'
 import {
   SessionDirectoryExpectedSchema,
+  sessionDirectoryExpectedText,
   type SessionDirectoryOperation,
 } from '../session-projection.ts'
 import { oneRow, text, type Executor } from './support.ts'
@@ -78,13 +79,11 @@ function archiveOps(
 }
 
 type Standing = Pick<WorkSnapshot, 'relation' | 'attendance' | 'tree'>
-/** What a creation entry says of the standing of its session, as the migration reads it. */
 export type CreatedStanding = Readonly<{
   creation: Pick<SessionCreation, 'relation' | 'attendance' | 'definition'>
   tree?: SessionTree
 }>
 
-/** The standing columns of one list row, in the order of the schema. */
 export function standingColumns(
   session: string,
   standing: Standing,
@@ -109,7 +108,6 @@ type Carried = Readonly<{
 
 const EMPTY_CARRIED: Carried = { pending: [], scopes: [] }
 
-/** The pending reasons and scopes the previous commit left in the cache, for a commit that keeps them. */
 function carriedExpectation(state: unknown): Carried {
   if (state === null || state === undefined) return EMPTY_CARRIED
   try {
@@ -122,15 +120,9 @@ function carriedExpectation(state: unknown): Carried {
   }
 }
 
-/** The standing is read only from the snapshot of the commit that creates the session. */
 type Listed = Pick<WorkSnapshot, 'lifecycle'> & Partial<Pick<WorkSnapshot, 'definition'>> & Standing
 
-/**
- * The commit time lands here; the tenant domain's directory row is computed from this commit and
- * carried out as a projection, never written inside the session commit. What a later commit needs
- * from earlier ones — the created time, the carried title, the standing definition — waits in the
- * session's own cache.
- */
+/** The commit time lands here; the tenant's directory row follows as a projection, in its own commit. */
 export function planSessionDirectory(
   port: Executor,
   batch: Readonly<{
@@ -191,18 +183,14 @@ export function planSessionDirectory(
   }
   const archive = archiveOps({ tenant, session }, { previous, snapshot, at }, entries)
   const carried = carriedExpectation(row?.['state'])
-  const expected = encodeValue({
-    kind: 'expected',
+  const expected = sessionDirectoryExpectedText({
     directory: directory.row,
     archive: archive.find(op => op.kind === 'archive')?.row ?? null,
-    pending: [...(batch.pending ?? carried.pending)],
-    scopes: (batch.scopes ?? carried.scopes).map(({ scope, generation }) => ({
-      scope,
-      generation,
-    })),
+    pending: batch.pending ?? carried.pending,
+    scopes: batch.scopes ?? carried.scopes,
   })
   port.execute('UPDATE sl_directory_cache SET state = ? WHERE tenant = ? AND session = ?', [
-    JSON.stringify(expected),
+    expected,
     tenant,
     session,
   ])

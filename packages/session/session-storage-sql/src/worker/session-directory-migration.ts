@@ -2,39 +2,15 @@ import type { MigrationModule } from '@omne-harness/sql-contract/worker'
 import { SESSION_DIRECTORY_MIGRATION } from '../session-projection.ts'
 import { rowsOf, text } from './support.ts'
 
-// The final shape of the tenant domain's session view: no earlier migration of this owner ran, so
-// the tables are created as they stand (the standing columns of the list included).
-export const DIRECTORY_STATEMENTS: readonly string[] = [
-  `CREATE TABLE sl_session_list (
-    tenant TEXT NOT NULL, session TEXT NOT NULL, created_at TEXT, last_activity_at TEXT,
-    lifecycle TEXT NOT NULL, title TEXT, version INTEGER NOT NULL, seq INTEGER NOT NULL DEFAULT 0,
-    relation_kind TEXT NOT NULL DEFAULT 'main', parent TEXT, origin TEXT,
-    root TEXT NOT NULL DEFAULT '', depth INTEGER NOT NULL DEFAULT 0,
-    attendance TEXT NOT NULL DEFAULT 'attended', definition TEXT NOT NULL DEFAULT '',
-    PRIMARY KEY (tenant, session)) STRICT`,
-  `CREATE INDEX sl_session_list_activity_idx
-    ON sl_session_list (tenant, last_activity_at DESC, session)`,
-  `CREATE INDEX sl_session_list_parent_idx
-    ON sl_session_list (tenant, parent, last_activity_at DESC, session)`,
-  `CREATE INDEX sl_session_list_root_idx
-    ON sl_session_list (tenant, root, last_activity_at DESC, session)`,
-  `CREATE INDEX sl_session_list_origin_idx ON sl_session_list (tenant, origin)`,
-  `CREATE TABLE sl_session_archive (
-    tenant TEXT NOT NULL, session TEXT NOT NULL, archived_at TEXT, archived_by TEXT,
-    PRIMARY KEY (tenant, session)) STRICT`,
-  `CREATE INDEX sl_session_archive_idx
-    ON sl_session_archive (tenant, archived_at DESC, session)`,
-  `CREATE TABLE sl_pending_idx (
-    tenant TEXT NOT NULL, reason TEXT NOT NULL, session TEXT NOT NULL,
-    PRIMARY KEY (tenant, reason, session)) STRICT`,
+// The session owner's published migrations make the list, the archive, the pending index and the
+// scope index wherever they run; this owner requires them, then adds what its view has beyond them.
+const DIRECTORY_STATEMENTS: readonly string[] = [
+  'ALTER TABLE sl_session_list ADD COLUMN seq INTEGER NOT NULL DEFAULT 0',
   `CREATE TABLE sl_execution_session (
     tenant TEXT NOT NULL, execution TEXT NOT NULL, session TEXT NOT NULL,
     run TEXT NOT NULL, position INTEGER NOT NULL,
     PRIMARY KEY (tenant, execution)) STRICT`,
-  `CREATE INDEX sl_execution_session_idx ON sl_execution_session (tenant, session)`,
-  `CREATE TABLE sl_scope_idx (
-    tenant TEXT NOT NULL, scope TEXT NOT NULL, session TEXT NOT NULL, generation TEXT NOT NULL,
-    PRIMARY KEY (tenant, scope)) STRICT`,
+  'CREATE INDEX sl_execution_session_idx ON sl_execution_session (tenant, session)',
 ]
 
 export const DIRECTORY_TABLES: readonly string[] = [
