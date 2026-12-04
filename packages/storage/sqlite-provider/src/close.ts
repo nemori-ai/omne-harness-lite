@@ -141,6 +141,6 @@ export function createControl(deps: CloseDeps): StorageControl {
       deps.latch.settle()
     },
     readings: () => ({ ...deps.readings.snapshot(), syncs: deps.durability.counts() }),
-    sync: input => deps.durability.sync(input?.tenant),
+    sync: input => deps.durability.sync(input?.tenant, input?.domain),
   }
 }

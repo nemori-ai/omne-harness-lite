@@ -47,14 +47,17 @@ import {
 } from '@omne-harness/session-storage-sql'
 import type {
   CombinationRegistrationV2,
+  OwnerDomainAccess,
   SqlStorage,
   TenantDomainAccess,
   TenantDomainLookup,
   TenantDomains,
 } from '@omne-harness/sql-contract'
 import {
+  SlotDomainLookupService,
   TenantDomainLookupService,
   TenantDomainsService,
+  slotDomainLookupKey,
   storageKey,
   tenantDomainLookupKey,
   tenantDomainsKey,
@@ -70,10 +73,11 @@ import {
   tenantDomainRegistrationKey,
 } from '../governance/tenant-domain-registration-service.ts'
 import { boundAccessCheck } from './bound.ts'
-import { SESSION_COMPOSITE_PARTICIPANTS, compositeManifestDigest } from './composite.ts'
+import { TENANT_DOMAIN_PARTICIPANTS, compositeManifestDigest } from './composite.ts'
 import { sessionStorageRowConfigSchema, type SessionStorageRowConfig } from './config.ts'
 import { openTenantDirectory, type RegisterOutcome, type TenantDirectory } from './directory.ts'
 import { createTenantEnumeration } from './enumeration.ts'
+import { createOwnerDomains } from './owner-domains.ts'
 
 export const OWNER = 'apps/harness-server/session-storage'
 
@@ -114,7 +118,7 @@ function registerWith(
       transactionDomain: entry.domain.transactionDomain,
       combinationVersion: combination.combinationVersion,
       manifestDigest: combination.manifestDigest,
-      participants: [...SESSION_COMPOSITE_PARTICIPANTS],
+      participants: [...TENANT_DOMAIN_PARTICIPANTS],
     }
     let result = await storage.registerCombination(input)
     if (result.kind === 'unknown' && isOpen()) result = await storage.registerCombination(input)
@@ -138,6 +142,8 @@ type CommitInput<P> = Parameters<SessionTransactionPort<P>['commit']>[0]
 function registeringOnCreate<P>(
   port: SessionTransactionPort<P>,
   directory: TenantDirectory,
+  owners: OwnerDomainAccess,
+  slot: string,
   authorize: (input: CommitInput<P>) => Promise<boolean>,
 ): SessionTransactionPort<P> {
   const commit = async (input: CommitInput<P>): Promise<Outcome<unknown, SessionFailure>> => {
@@ -152,6 +158,11 @@ function registeringOnCreate<P>(
         const registered = await directory.ensureRegistered(text.value)
         if (registered.kind === 'unavailable')
           return unavailable(`tenant domain registration: ${registered.diagnostic}`)
+        const placed = await owners.slot({ tenant: text.value, slot })
+        if (placed.kind !== 'ready')
+          return unavailable(
+            `slot domain registration: ${placed.kind === 'unavailable' ? placed.diagnostic : 'not registered'}`,
+          )
       }
     }
     return port.commit(input)
@@ -359,6 +370,17 @@ class TenantDomainLookupImpl extends TenantDomainLookupService {
   }
 }
 
+class SlotDomainLookupImpl extends SlotDomainLookupService {
+  readonly lookup: TenantDomainLookup['lookup']
+  constructor(ctx: Context, directory: TenantDirectory, owners: OwnerDomainAccess, slot: string) {
+    super(ctx)
+    this.lookup = input => {
+      if (!directory.holds(input.tenant)) return Promise.resolve({ kind: 'unregistered' })
+      return owners.slot({ tenant: input.tenant, slot })
+    }
+  }
+}
+
 class TenantDomainRegistrationImpl extends TenantDomainRegistrationService {
   readonly ensure: TenantDomainRegistrationService['ensure']
   constructor(ctx: Context, directory: TenantDirectory) {
@@ -427,6 +449,11 @@ async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
     file: config.directoryFile,
     register: registerWith(storage, combination, isOpen),
   })
+  const owners = createOwnerDomains({
+    storage,
+    combinationVersion: config.combinationVersion,
+    isOpen,
+  })
   ctx.effect(
     () => () => {
       active = false
@@ -440,6 +467,9 @@ async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
     const registered = await directory.ensureRegistered(entry.tenant)
     if (registered.kind !== 'ready')
       throw new Error('session storage: current combination registration failed')
+    const placed = await owners.slot({ tenant: entry.tenant, slot: config.slot })
+    if (placed.kind !== 'ready')
+      throw new Error('session storage: slot domain registration failed')
   }
   if (!isOpen()) throw new Error('session storage: stopped before publishing services')
   const unregister = registerSessionNotifier(storage, createSessionCommitNotifier(ctx))
@@ -448,6 +478,7 @@ async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
     intakeLimits: config.intakeLimits,
     storage,
     domains: directory.access,
+    ownerDomains: owners,
     accessCheck,
     cursorSigning: lateBoundCursorSigning(ctx),
     // Both are taken at each commit: while one is away, the intake that needs it is unavailable.
@@ -487,6 +518,8 @@ async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
     registeringOnCreate(
       createSessionStorage(base),
       directory,
+      owners,
+      config.slot,
       async input =>
         (await accessCheck.check(mutationAccessRequest(input.access, input.command))).kind ===
         'allowed',
@@ -497,6 +530,7 @@ async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
   new DelegatedTransactionsImpl(ctx, checked => delegatedView(base, directory, checked))
   new TenantDomainsImpl(ctx, directory.access)
   new TenantDomainLookupImpl(ctx, directory.lookup)
+  new SlotDomainLookupImpl(ctx, directory, owners, config.slot)
   new TenantDomainRegistrationImpl(ctx, directory)
   const bindings = createSessionPrincipalBindings({ storage, domains: directory.access })
   new PrincipalBindingsImpl(ctx, bindings)
@@ -526,6 +560,7 @@ export const sessionStorageRow = defineRow({
       sessionDelegatedTransactionsKey,
       tenantDomainsKey,
       tenantDomainLookupKey,
+      slotDomainLookupKey,
       tenantDomainRegistrationKey,
       sessionPrincipalBindingsKey,
       sessionScopeOwnersKey,

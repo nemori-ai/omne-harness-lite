@@ -129,7 +129,7 @@ import { releaseIdentityConfig } from '../identity/fixtures.ts'
 import { TENANT_B, providerConfig, textOf } from '../storage/fixtures/tree.ts'
 
 import {
-  SESSION_COMPOSITE_PARTICIPANTS,
+  TENANT_DOMAIN_PARTICIPANTS,
   compositeManifestDigest,
 } from '../../../src/rows/session-storage/composite.ts'
 import { COMBINATION_VERSION } from '../../../src/rows/agent-journal/config.ts'
@@ -218,7 +218,7 @@ async function world(extraParticipants: SqlMaterialCatalog['participants'] = [])
     ...domain,
     combinationVersion: COMBINATION_VERSION,
     manifestDigest: session.digest,
-    participants: SESSION_COMPOSITE_PARTICIPANTS,
+    participants: TENANT_DOMAIN_PARTICIPANTS,
   })
   if (registeredSession.kind !== 'registered') throw new Error(JSON.stringify(registeredSession))
   const directoryRoot = join(dir, 'directory')
@@ -231,7 +231,7 @@ async function world(extraParticipants: SqlMaterialCatalog['participants'] = [])
         ...entry.domain,
         combinationVersion: COMBINATION_VERSION,
         manifestDigest: session.digest,
-        participants: SESSION_COMPOSITE_PARTICIPANTS,
+        participants: TENANT_DOMAIN_PARTICIPANTS,
       })
       return result.kind === 'registered'
         ? { kind: 'registered' }
@@ -313,7 +313,7 @@ async function world(extraParticipants: SqlMaterialCatalog['participants'] = [])
           ...domain,
           combinationVersion: COMBINATION_VERSION,
           manifestDigest: session.digest,
-          participants: SESSION_COMPOSITE_PARTICIPANTS,
+          participants: TENANT_DOMAIN_PARTICIPANTS,
         }),
       ).toMatchObject({ kind: 'registered' })
       return reopened.storage

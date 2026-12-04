@@ -39,6 +39,7 @@ import {
   domainOf,
   failure,
   qualify,
+  sessionDomainOf,
   unavailable,
   type Context,
   type TenantDomainRef,
@@ -355,7 +356,7 @@ export async function commit<P, K extends MutationName>(
     return failure({ kind: 'denied', action: command.kind })
   const allowed = await context.access(mutationAccessRequest(access, command))
   if ('failure' in allowed) return allowed
-  const domain = await domainOf(context, command.input.tenant)
+  const domain = await sessionDomainOf(context, command.input.tenant, command.input.session)
   if ('failure' in domain) return domain
   const basis = { access, allowed: allowed.ok, domain: domain.ok }
   return commitWithinBudget(context.options.budget, command, budget =>
@@ -451,7 +452,7 @@ async function resolve<P>(
 ): Promise<Outcome<Looked, SessionFailure>> {
   const decided = await qualify(context, readAccessRequest(access, name))
   if ('failure' in decided) return decided
-  const domain = await domainOf(context, access.tenant)
+  const domain = await sessionDomainOf(context, access.tenant, access.session)
   if ('failure' in domain) return domain
   const { session } = access
   const found = await lookup(context, domain.ok, session, operation, name)

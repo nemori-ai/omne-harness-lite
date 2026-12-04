@@ -9,7 +9,7 @@ import type { FactCommandV2 } from '@omne-harness/sql-contract'
 import { encodeValue } from './codec.ts'
 import { commitFacts, withCommitTime } from './commit.ts'
 import { SESSION_PARTICIPANT } from './participants.ts'
-import { domainOf, failure, type Context } from './context.ts'
+import { domainOf, failure, sessionDomainOf, type Context } from './context.ts'
 
 const recalled = (value: unknown): unknown =>
   typeof value === 'object' && value !== null ? { ...value, recovered: true } : value
@@ -19,7 +19,7 @@ export async function commitLog<P>(
   input: Readonly<{ observation: SessionLogCommitObservation }>,
 ): Promise<Outcome<SessionLogReceipt, SessionFailure>> {
   const { observation } = input
-  const domain = await domainOf(context, observation.tenant)
+  const domain = await sessionDomainOf(context, observation.tenant, observation.session)
   if ('failure' in domain) return domain
   let facts: FactCommandV2
   try {
