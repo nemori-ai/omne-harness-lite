@@ -87,16 +87,11 @@ const named = (command: NamedCommand, fields: LoopFields): LoopRequest | string 
 export const routeRequest = (route: string | null): LoopData =>
   route === null ? null : { model: route }
 
-const delegating = (agent: string, instruction: string, more: LoopFields): LoopData => {
-  const given = Object.entries(more).filter(([key]) =>
-    ['loop', 'expectation', 'shape'].includes(key),
-  )
-  return {
-    command: 'dispatch',
-    intent: `delegate to ${agent}`,
-    params: { mode: 'delegate', agent, instruction, ...Object.fromEntries(given) },
-  }
-}
+const delegating = (agent: string, instruction: string, more: LoopFields): LoopData => ({
+  command: 'dispatch',
+  intent: `delegate to ${agent}`,
+  params: { mode: 'delegate', agent, instruction, ...more },
+})
 
 const executing = (code: string, input: LoopData | undefined): LoopData =>
   input === undefined ? { command: 'execute', code } : { command: 'execute', code, input }

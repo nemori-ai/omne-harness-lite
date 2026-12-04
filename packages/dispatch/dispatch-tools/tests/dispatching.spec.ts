@@ -6,6 +6,7 @@ import {
 } from '@omne-harness/dispatch-tool'
 import { writeJsonText } from '@omne-harness/json-text'
 import { DISPATCH_CLOSED_RESULT, dispatchExecutor } from '../src/dispatching.ts'
+import { saidSegment } from '../src/program.ts'
 import { attachAgents } from '../src/port.ts'
 import type { ArgumentsOf } from '../src/protocol.ts'
 import { CONTEXT, dispatchOf, done, refused, world } from './world.ts'
@@ -298,5 +299,16 @@ describe('the dispatch command: the segment after the wait', () => {
     expect(result).toEqual({
       failure: { kind: 'invalid', reason: 'the kept state of the dispatch call is not readable' },
     })
+  })
+})
+
+describe('the result of a dispatch as an open command ends it', () => {
+  it('carries the value of its text to every caller; a segment that has not ended passes through', () => {
+    const text = 'done Agents dispatch\n{"dispatch":"d-1","state":"reported"}'
+    expect(saidSegment({ ok: { kind: 'completed', value: text } } as never)).toEqual({
+      ok: { kind: 'completed', value: { text, data: { dispatch: 'd-1', state: 'reported' } } },
+    })
+    const suspended = { ok: { kind: 'suspended', state: 'kept' } } as never
+    expect(saidSegment(suspended)).toBe(suspended)
   })
 })

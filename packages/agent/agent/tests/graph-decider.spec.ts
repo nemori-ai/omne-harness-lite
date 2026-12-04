@@ -278,6 +278,11 @@ describe('the request a call of the engine is to the driver', () => {
       ['model', { model: '' }, 'model is not the name of a model'],
       [
         'agent',
+        { agent: '', instruction: 'x' },
+        'agent is not the name of an agent definition, or instruction is not text',
+      ],
+      [
+        'agent',
         { instruction: 'x' },
         'agent is not the name of an agent definition, or instruction is not text',
       ],

@@ -240,6 +240,34 @@ describe('folding a loop execution record', () => {
     })
   })
 
+  it('opens a withdrawal of a call still waited on at a call of its own, and feeds it only an inline answer (C208)', () => {
+    const withdrawing = (call: number, of: number): LoopRecordEntry => ({
+      kind: 'withdrawing',
+      call,
+      of,
+    })
+    const receipt = (call: number): LoopRecordEntry => ({
+      kind: 'fed',
+      call,
+      answer: { kind: 'inline', value: { withdrawn: 1 } },
+    })
+    const open = [ADOPTED, ...tool(1)]
+    expect(breaks([...open, withdrawing(2, 1), receipt(2)])).toBeNull()
+    expect(view([...open, withdrawing(2, 1), receipt(2)]).calls[1]).toEqual({
+      kind: 'withdrawal',
+      call: 2,
+      of: 1,
+      fed: true,
+      held: false,
+    })
+    expect(breaks([...open, withdrawing(2, 1), fed(2)])).toMatchObject({ rule: 'answer-shape' })
+    expect(breaks([...open, withdrawing(2, 3)])).toMatchObject({ rule: 'withdrawn-unwaited' })
+    expect(breaks([...open, fed(1), withdrawing(2, 1)])).toMatchObject({
+      rule: 'withdrawn-unwaited',
+    })
+    expect(breaks([...open, withdrawing(2, 2)])).toMatchObject({ rule: 'withdrawn-unwaited' })
+  })
+
   it('feeds a call once, also one handed over to the background; after a cancel it still records an answer', () => {
     expect(breaks([ADOPTED, fed(1)])).toEqual({ at: 1, rule: 'unknown-call' })
     expect(breaks([ADOPTED, ...model(1), fed(1), fed(1)])).toEqual({ at: 6, rule: 'settled' })

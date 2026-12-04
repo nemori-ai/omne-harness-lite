@@ -651,16 +651,6 @@ export class LoopDrive<P, B extends ContentBlock> {
 
   private async withdraw(read: LoopRecordRead, view: LoopRecordView, call: number, of: number) {
     const waited = view.calls[of - 1]
-    if (waited?.kind === 'asked' && waited.target.kind !== 'act') {
-      const reason = 'withdrawn before it was sent: another instance came first'
-      const value = { ok: false, blocked: 'loop', withdrawn: true, text: reason }
-      return this.commit(read, of, 'blocked', {
-        append: [
-          { kind: 'blocked', call: of, target: waited.target, by: 'loop', reason },
-          { kind: 'fed', call: of, answer: { kind: 'inline', value } },
-        ],
-      })
-    }
     const action = waited?.kind === 'issued' && !waited.fed ? actionOf(waited.target) : null
     const pending = read.effects.find(item => action !== null && item.action === action)?.pending
     const operation = controlOperation(this.execution, 'loop', `withdraw/${call}`)
