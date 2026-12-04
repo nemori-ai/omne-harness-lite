@@ -100,3 +100,82 @@ describe('a batch whose actions run one after the other', () => {
     expect(sending.map(commit => commit.invoked)).toEqual([0, 1, 2])
   })
 })
+
+// Reproducible draws: the order the calls of a batch end in comes from the seed.
+function random(seed: number): () => number {
+  let state = seed >>> 0
+  return () => {
+    state = (Math.imul(state, 1_664_525) + 1_013_904_223) >>> 0
+    return state >>> 16
+  }
+}
+
+function shuffled(count: number, draw: () => number): number[] {
+  const order = Array.from({ length: count }, (_, index) => index)
+  for (let at = order.length - 1; at > 0; at -= 1) {
+    const other = draw() % (at + 1)
+    ;[order[at], order[other]] = [order[other] as number, order[at] as number]
+  }
+  return order
+}
+
+describe('a batch that fans out, whatever order its calls end in', () => {
+  it('hands each call to Tool once and gives the model each result once, in the order of the calls', async () => {
+    const orders = new Set<string>()
+    for (let seed = 1; seed <= 12; seed += 1) {
+      const draw = random(seed)
+      const count = 2 + (draw() % 3)
+      const calls = Array.from(
+        { length: count },
+        (_, index) => `call-${String(seed)}-${String(index)}`,
+      )
+      const holds = calls.map(() => Promise.withResolvers<void>())
+      let asked = 0
+      const w = await openLoop(worlds, worker, {
+        model: () => {
+          asked += 1
+          return asked === 1
+            ? { parts: calls.map(call => toolCallBlock(call)), reason: 'tool-suggestions' }
+            : { parts: [replyText('said', 'done')], reason: 'stop' }
+        },
+        tool: ((index: number) => ({
+          content: [replyText('read', `read ${String(index)}`)],
+          hold: holds[index]?.promise,
+        })) as never,
+        toolRequests: {
+          describe: async () => ({
+            ok: {
+              kind: 'tool',
+              definition: testToolDefinition(testAdoption('w2-read_file')),
+              concurrent: true,
+            },
+          }),
+        },
+      })
+      w.admission.always(async () =>
+        succeed({ kind: 'allow', evidence: testEvidence('admission/allow') }),
+      )
+      await w.createSession(`loop-fanout-order-${String(seed)}`)
+      const round = w.runRound(1, 'read them', 30_000)
+      await w.until(() => w.tools.invoke.calls.length === count, 15_000)
+      const order = shuffled(count, draw)
+      for (const index of order) {
+        holds[index]?.resolve()
+        await new Promise(resolve => setTimeout(resolve, 5))
+      }
+      await round
+      const label = `seed ${String(seed)}, ended in ${order.join(',')}`
+      expect(await w.lastOutcome(), label).toBe('completed')
+      expect(w.tools.invoke.calls, label).toHaveLength(count)
+      const results = (await w.modelView()).flatMap(message =>
+        message.role === 'tool'
+          ? message.blocks.flatMap(block => (block.kind === 'tool_result' ? [block.callId] : []))
+          : [],
+      )
+      expect(results, label).toEqual(calls)
+      orders.add(`${String(count)}:${order.join('')}`)
+    }
+    console.log(`distinct batch sizes and ending orders: ${String(orders.size)}`)
+    expect(orders.size).toBeGreaterThan(6)
+  }, 240_000)
+})
