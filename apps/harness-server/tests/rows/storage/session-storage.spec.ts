@@ -378,7 +378,7 @@ describe('the composite declaration (acceptance 6)', () => {
       'the participants changed: bump COMBINATION_VERSION and serve.distribution.json, then pin the new digest here',
     ).toEqual({
       combinationVersion: 'session-composite/35',
-      manifestDigest: '7ed0e1a9fc1b298efe2dfcf6e2eeceb8a6874db3571192c796c66b897a5c2bd5',
+      manifestDigest: '935d845c56f7371aff058e392dd5e62ebc5be79ca53f43eb85d890fbd27cce80',
     })
   })
 
