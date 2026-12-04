@@ -6602,5 +6602,112 @@
       }
     ],
     "usageUnit": "megapixel"
+  },
+  {
+    "kind": "generation",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-fal",
+          "name": "fal-ai/ltx-video",
+          "revision": "1",
+          "digest": "f62e1fd9eb15a9877e4890da37eea32b6f3fd76856964b2025fb5b385e1e3383"
+        },
+        "provider": "fal",
+        "model": "fal-ai/ltx-video"
+      }
+    ],
+    "fallback": false,
+    "input": [
+      "text"
+    ],
+    "output": [
+      "video"
+    ],
+    "retryPolicy": {
+      "owner": "@omne-harness/model",
+      "name": "retry-policy/no-resend",
+      "revision": "1",
+      "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
+    },
+    "maxProducts": "1",
+    "parameters": [
+      {
+        "name": "prompt",
+        "required": true,
+        "value": {
+          "kind": "text",
+          "maxLength": "2000"
+        }
+      }
+    ]
+  },
+  {
+    "kind": "generation",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-google",
+          "name": "google/veo-3.1-lite",
+          "revision": "1",
+          "digest": "07f68ec7e6a32f4d363cccae2d4dedb8eccffdf5e49eb2771b5d712165e3882e"
+        },
+        "provider": "openrouter",
+        "model": "google/veo-3.1-lite"
+      }
+    ],
+    "fallback": false,
+    "input": [
+      "text"
+    ],
+    "output": [
+      "video"
+    ],
+    "retryPolicy": {
+      "owner": "@omne-harness/model",
+      "name": "retry-policy/no-resend",
+      "revision": "1",
+      "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
+    },
+    "maxProducts": "1",
+    "parameters": [
+      {
+        "name": "prompt",
+        "required": true,
+        "value": {
+          "kind": "text",
+          "maxLength": "2000"
+        }
+      },
+      {
+        "name": "durationSeconds",
+        "required": true,
+        "value": {
+          "kind": "choice",
+          "values": [
+            "4",
+            "6",
+            "8"
+          ]
+        }
+      },
+      {
+        "name": "resolution",
+        "required": false,
+        "value": {
+          "kind": "choice",
+          "values": [
+            "720p"
+          ]
+        }
+      },
+      {
+        "name": "audio",
+        "required": false,
+        "value": {
+          "kind": "switch"
+        }
+      }
+    ]
   }
 ]

@@ -23,7 +23,7 @@ export type DecisionsEndpoint = 'decisions' | 'decisions-v1'
 
 export type LiveEndpoint = 'live-sessions'
 
-export type GenerationEndpoint = 'images' | 'queue'
+export type GenerationEndpoint = 'images' | 'queue' | 'videos'
 
 export type ProviderEndpoint =
   | EngineEndpoint
@@ -43,6 +43,7 @@ export const PROTOCOLS = {
   'live-sessions': { kind: 'live', framing: 'socket' },
   images: { kind: 'generation', framing: 'events' },
   queue: { kind: 'generation', framing: 'job' },
+  videos: { kind: 'generation', framing: 'job' },
 } as const satisfies Readonly<
   Record<ProviderEndpoint, Readonly<{ kind: ModelKind; framing: Framing }>>
 >

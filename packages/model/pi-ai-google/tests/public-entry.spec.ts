@@ -4,8 +4,11 @@ import * as root from '@omne-harness/pi-ai-google'
 it('the root entry exports the family factory, the profiles and the records', () => {
   expect(Object.keys(root).toSorted()).toEqual([
     'GOOGLE_RECORDS',
+    'GOOGLE_VIDEO_RECORDS',
     'createGoogleFamily',
+    'createGoogleVideoFamily',
     'officialGoogleProfiles',
+    'officialGoogleVideoProfiles',
   ])
 })
 
@@ -23,4 +26,12 @@ it('offers xhigh only on the Gemini 4 models whose native levels reach it', () =
       'google/gemini-4-neon': { ...three, xhigh: 'xhigh' },
     },
   )
+})
+
+it('offers the Google video model as a generation profile', () => {
+  const [profile] = root.officialGoogleVideoProfiles({
+    retryPolicy: { owner: 'test', name: 'retry', revision: '1', digest: 'f'.repeat(64) },
+  })
+  expect(profile?.kind).toBe('generation')
+  expect(profile?.suppliers[0]?.model).toBe('google/veo-3.1-lite')
 })

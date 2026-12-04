@@ -8,6 +8,7 @@ import type {
 import type { CallAccountReport, SentFact } from '@omne-harness/model-contract/provider'
 import { plainDecimal } from '../chat-completions/decimal.ts'
 import type { GenerationEndpoint, RouteAccounting } from '../config.ts'
+import { PROTOCOLS } from '../config.ts'
 import { unreportedCost } from '../cost-lookup.ts'
 import type { PiGenerationBinding, PiResponseDecoder } from '../family.ts'
 import { recordAdoption, type PiModelRecordHead } from '../family-table.ts'
@@ -50,24 +51,25 @@ const NOT_DECLARED: TransportFailure = Object.freeze({
 
 type Wire = Readonly<Record<string, string | number | boolean>>
 
-/** The body of one generation: the model, each parameter given under its wire field, and a stream asked for. */
+/** The body of one generation: the model, each parameter given under its wire field, and a stream asked for unless the interface answers a job. */
 function bodyOf(
   binding: PiGenerationBinding,
   parameters: readonly GenerationParameter[],
 ): Wire | null {
-  const queued = binding.endpoint === 'queue'
-  const body: Record<string, string | number | boolean> = queued
-    ? {}
-    : { model: binding.supplier.model }
+  const jobbed = PROTOCOLS[binding.endpoint].framing === 'job'
+  const body: Record<string, string | number | boolean> =
+    binding.endpoint === 'queue' ? {} : { model: binding.supplier.model }
   for (const { name, value } of parameters) {
     const field = binding.wire[name]
     const declared = binding.parameters.find(each => each.name === name)
     if (field === undefined || declared === undefined) return null
     const written = typeof value === 'string' ? (field.values?.[value] ?? value) : value
     body[field.field] =
-      declared.value.kind === 'integer' && typeof written === 'string' ? Number(written) : written
+      (field.numeric === true || declared.value.kind === 'integer') && typeof written === 'string'
+        ? Number(written)
+        : written
   }
-  if (!queued) body['stream'] = true
+  if (!jobbed) body['stream'] = true
   return body
 }
 
@@ -200,6 +202,30 @@ function queueDecoderOf(): PiResponseDecoder<SentFact> {
   }
 }
 
+/** Reads the answer to a videos submission: the job the upstream accepted, with the one address it is asked at. */
+function videosDecoderOf(): PiResponseDecoder<SentFact> {
+  let submitted = false
+  return {
+    accept(frame) {
+      if (frame.kind === 'end-marker') return { ok: [] }
+      if (submitted) return { failure: protocol('videos-second-submission') }
+      const event: unknown = JSON.parse(writeJsonText(frame.value))
+      if (!isRecord(event)) return { failure: protocol('videos-submission-not-an-object') }
+      const id = event['id']
+      const poll = event['polling_url']
+      if (typeof id !== 'string' || id === '' || typeof poll !== 'string')
+        return { failure: protocol('videos-submission-without-job') }
+      submitted = true
+      return {
+        ok: [{ kind: 'submitted', job: { id, poll, result: null, cancel: null } }],
+      }
+    },
+    end() {
+      return submitted ? { ok: [] } : { failure: protocol('videos-no-submission') }
+    },
+  }
+}
+
 /** How one generation is written for a binding, and how its events are read back; the frames bound a product. */
 export function generationCodec(
   binding: PiGenerationBinding,
@@ -216,8 +242,11 @@ export function generationCodec(
       if (read.kind !== 'ok') return { failure: NOT_DECLARED }
       return { ok: { body: read.value, diagnostics: [], replayPrefix: '', replayCarried: false } }
     },
-    createDecoder: accounting =>
-      binding.endpoint === 'queue' ? queueDecoderOf() : decoderOf(binding, accounting),
+    createDecoder: accounting => {
+      if (PROTOCOLS[binding.endpoint].framing === 'job')
+        return binding.endpoint === 'videos' ? videosDecoderOf() : queueDecoderOf()
+      return decoderOf(binding, accounting)
+    },
     frameLimits: {
       maxEventBytes: encoded + 65_536,
       json: { ...limits.json, maxBytes: encoded + 65_536, maxStringLength: encoded },

@@ -31,6 +31,15 @@ it('lists one catalog model per official profile of the provider, by the name th
       maxProducts: '1',
       enabled: false,
     },
+    {
+      kind: 'generation',
+      model: 'google/veo-3.1-lite',
+      title: 'google/veo-3.1-lite',
+      input: ['text'],
+      output: ['video'],
+      maxProducts: '1',
+      enabled: false,
+    },
   ])
   expect(catalog.filter(entry => entry.kind === 'decisions')).toEqual([
     {

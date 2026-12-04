@@ -21,7 +21,7 @@ export type JobRoute = Readonly<{
   timeoutMs: number
   maxBodyBytes: number
   maxProductBytes: number
-  account(units: string | null): readonly SentFact[]
+  account(units: string | null, cost: number | null): readonly SentFact[]
 }>
 
 type Answer = JobAnswer<SentFact>
@@ -39,6 +39,19 @@ type Listed = Readonly<{ url: string; mediaType: string | null }>
 type Taken = Readonly<{ product: ProductFact }> | Readonly<{ answer: Answer }>
 
 const unavailable = (diagnostic: string): Answer => ({ kind: 'unavailable', diagnostic })
+
+/** The states a job may be in; the two families of interfaces name them in their own case. */
+const RUNNING = new Set([
+  'IN_QUEUE',
+  'IN_PROGRESS',
+  'pending',
+  'queued_at_provider',
+  'in_progress',
+  'generating',
+])
+const COMPLETED = new Set(['COMPLETED', 'completed'])
+const CANCELLED = new Set(['CANCELLED', 'cancelled'])
+const FAILED = new Set(['FAILED', 'failed', 'EXPIRED', 'expired'])
 
 async function* only(facts: readonly SentFact[]): AsyncGenerator<SentFact, void, undefined> {
   yield* facts
@@ -148,7 +161,25 @@ function listProducts(body: Record<string, unknown>): readonly Listed[] {
         found.push({ url, mediaType: typeof type === 'string' ? type : null })
     }
   }
+  // One product may be named twice, plain and signed; the plain name is the one taken.
+  const addresses = body['unsigned_urls'] ?? body['urls']
+  for (const item of Array.isArray(addresses) ? addresses : [addresses]) {
+    if (typeof item === 'string') found.push({ url: item, mediaType: null })
+    else if (typeof item === 'object' && item !== null) {
+      const { url, content_type: type } = item as Record<string, unknown>
+      if (typeof url === 'string')
+        found.push({ url, mediaType: typeof type === 'string' ? type : null })
+    }
+  }
   return found
+}
+
+/** The cost a finished job reports itself, for the interfaces whose answer carries it. */
+function reportedCostOf(body: Record<string, unknown>): number | null {
+  const usage = body['usage']
+  if (typeof usage !== 'object' || usage === null) return null
+  const cost = (usage as Record<string, unknown>)['cost']
+  return typeof cost === 'number' && Number.isFinite(cost) ? cost : null
 }
 
 function hostAllowed(url: URL, hosts: readonly string[], submissionHost: string): boolean {
@@ -214,6 +245,27 @@ async function takeProduct(
   }
 }
 
+async function takeListed(
+  resources: ExchangeResources,
+  route: JobRoute,
+  listed: readonly Listed[],
+  units: string | null,
+  cost: number | null,
+  signal: AbortSignal,
+): Promise<Answer> {
+  const products: ProductFact[] = []
+  for (const [index, item] of listed.entries()) {
+    const taken = await takeProduct(resources, route, item, index, signal)
+    if ('answer' in taken) return taken.answer
+    products.push(taken.product)
+  }
+  return finished([
+    ...products,
+    ...route.account(units, cost),
+    { kind: 'ended', termination: { kind: 'completed', reason: 'stop' } },
+  ])
+}
+
 async function takeResult(
   resources: ExchangeResources,
   route: JobRoute,
@@ -238,18 +290,14 @@ async function takeResult(
   if (body === null) return failed('upstream-protocol', 'job-result-not-an-object', null)
   const listed = listProducts(body)
   if (listed.length === 0) return failed('upstream-protocol', 'job-no-product', null)
-  const products: ProductFact[] = []
-  for (const [index, item] of listed.entries()) {
-    const taken = await takeProduct(resources, route, item, index, signal)
-    if ('answer' in taken) return taken.answer
-    products.push(taken.product)
-  }
-  const units = headerText(got.headers, route.unitsHeader)
-  return finished([
-    ...products,
-    ...route.account(units),
-    { kind: 'ended', termination: { kind: 'completed', reason: 'stop' } },
-  ])
+  return takeListed(
+    resources,
+    route,
+    listed,
+    headerText(got.headers, route.unitsHeader),
+    reportedCostOf(body),
+    signal,
+  )
 }
 
 /** One look at a job: still going, or finished with its products taken, or not answered this time. */
@@ -275,9 +323,27 @@ export async function followJob(
   if (got.kind === 'failed') return unavailable(got.diagnostic)
   const refused = refusalOf(got.status)
   if (refused !== null) return refused
-  const state = recordOf(got.bytes)?.['status']
-  if (state === 'IN_QUEUE' || state === 'IN_PROGRESS') return { kind: 'running' }
-  if (state !== 'COMPLETED') return failed('upstream-protocol', 'job-status-unknown', null)
+  const body = recordOf(got.bytes)
+  const state = body?.['status']
+  if (typeof state !== 'string') return failed('upstream-protocol', 'job-status-unknown', null)
+  if (RUNNING.has(state)) return { kind: 'running' }
+  if (CANCELLED.has(state))
+    return finished([{ kind: 'ended', termination: { kind: 'interrupted', stop: 'confirmed' } }])
+  if (FAILED.has(state)) return failed('output-unavailable', 'job-failed', null)
+  if (!COMPLETED.has(state)) return failed('upstream-protocol', 'job-status-unknown', null)
+  // An interface that answers the job at one address names its products in the answer itself.
+  if (job.result === null) {
+    const listed = listProducts(body ?? {})
+    if (listed.length === 0) return failed('upstream-protocol', 'job-without-result-address', null)
+    return takeListed(
+      resources,
+      route,
+      listed,
+      headerText(got.headers, route.unitsHeader),
+      reportedCostOf(body ?? {}),
+      signal,
+    )
+  }
   const result = addressOf(job.result, route.submission.host)
   if (result === null) return failed('upstream-protocol', 'job-without-result-address', null)
   return takeResult(resources, route, result, signal)

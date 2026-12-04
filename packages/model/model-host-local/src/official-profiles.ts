@@ -10,8 +10,8 @@ import {
 } from '@omne-harness/pi-ai-openai'
 import { officialDeepSeekProfiles } from '@omne-harness/pi-ai-deepseek'
 import { officialFalProfiles } from '@omne-harness/pi-ai-fal'
+import { officialGoogleProfiles, officialGoogleVideoProfiles } from '@omne-harness/pi-ai-google'
 import { officialGlmProfiles } from '@omne-harness/pi-ai-glm'
-import { officialGoogleProfiles } from '@omne-harness/pi-ai-google'
 import { officialJevProfiles } from '@omne-harness/pi-ai-jev'
 import { officialKimiProfiles } from '@omne-harness/pi-ai-kimi'
 import { officialMiniMaxProfiles } from '@omne-harness/pi-ai-minimax'
@@ -36,5 +36,6 @@ export function officialProfiles(input: OfficialProfilesInput): readonly ModelPr
     ...officialOpenAiLiveProfiles(once),
     ...officialOpenAiImagesProfiles(once),
     ...officialFalProfiles(once),
+    ...officialGoogleVideoProfiles(once),
   ]
 }
