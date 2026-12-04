@@ -8,6 +8,7 @@ import type {
 } from '@omne-harness/dispatch'
 import { sessionOfDispatch } from '@omne-harness/dispatch-session'
 import type { PrincipalVerifier } from '@omne-harness/identity'
+import type { LoopAsks, LoopFacts } from '@omne-harness/agent-contract'
 import type { SessionRef } from '@omne-harness/dispatch-contract'
 import { tenantCodec, type TenantId as LegalTenant } from '@omne-harness/legal-identity'
 import type { AgentDefinitionCatalog } from '../agent-adoptions/definition-catalog.ts'
@@ -73,6 +74,12 @@ export function definitionsOf(
   catalog: () => Pick<AgentDefinitionCatalog, 'visibleTo' | 'loopStandingOf'> | undefined,
   turns?: () => DispatcherTurns | null,
   loops: (tenant: LegalTenant) => Promise<LoopLayers | undefined> = async () => undefined,
+  facts: (
+    tenant: LegalTenant,
+    dispatcher: string,
+    turn: Parameters<AgentDefinitionCatalog['loopStandingOf']>[2] | null,
+    asks: LoopAsks,
+  ) => Promise<LoopFacts | undefined> = async () => undefined,
 ): AgentDefinitions {
   const turnOf = async (tenant: LegalTenant, dispatcher: SessionRef) =>
     turns === undefined ? null : await turns()?.(tenant, dispatcher)
@@ -85,7 +92,8 @@ export function definitionsOf(
       if (turn === undefined) return UNAVAILABLE
       const standing = await listing.loopStandingOf(legal.value, agent, turn ?? undefined)
       if (standing === null) return UNAVAILABLE
-      const check = await loopTarget(await loops(legal.value), loop, standing)
+      const given = (asks: LoopAsks) => facts(legal.value, dispatcher, turn, asks)
+      const check = await loopTarget(await loops(legal.value), loop, standing, given)
       if (check.kind === 'unavailable') return UNAVAILABLE
       if (check.kind === 'selectable')
         return { kind: 'read', value: { kind: 'fits', basis: check.basis } }

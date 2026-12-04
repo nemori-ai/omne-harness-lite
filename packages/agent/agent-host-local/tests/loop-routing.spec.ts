@@ -93,6 +93,7 @@ async function routed(
               definition: { name, summary: name, description: name, graph, points: [] },
             })
       },
+      facts: async () => succeed({ definitions: { kind: 'any' }, modelKinds: { kind: 'any' } }),
     },
     journal: {
       loadLoop: async () =>

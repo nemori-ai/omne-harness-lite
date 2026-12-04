@@ -34,6 +34,22 @@ const LOOPS = {
       { finish: 'read' },
     ),
   },
+  paints: {
+    summary: 'Makes one picture and ends.',
+    graph: {
+      start: 'paint',
+      vars: {},
+      nodes: {
+        paint: {
+          kind: 'generate',
+          model: "'g-1'",
+          parameters: "{'prompt': 'a cat'}",
+          exits: { made: { to: 'end' }, failed: { to: 'end' }, blocked: { to: 'end' } },
+        },
+        end: { kind: 'finish', exits: { vetoed: { to: 'end', back: 'budget' } } },
+      },
+    },
+  },
 } as const
 
 const write = (path: string, text: string) =>
@@ -62,7 +78,7 @@ const delegate = (loop: string): PlannedCall => ({
 
 describe('a dispatch that names a loop, on the release tree', () => {
   it(
-    'the new session runs on the named loop and its report comes back; a loop that does not fit the target definition is refused and leaves no dispatch and no session (DP-13)',
+    'the new session runs on the named loop and its report comes back; a loop that does not fit the target definition, or asks for a model kind none of which is on now, is refused and leaves no dispatch and no session (DP-13, AG-53)',
     { tags: ['slow'], timeout: 420_000 },
     async () => {
       const exitCode = await onReleaseTree(OPTIONS, async tree => {
@@ -71,8 +87,13 @@ describe('a dispatch that names a loop, on the release tree', () => {
         const parent = String(
           (JSON.parse(created.stdout) as { body: { session: string } }).body.session,
         )
-        const said = await askerIn(tree)(parent, ...published('terse'), ...published('reads'))
-        expect(said.split('done OmneExtensions publish')).toHaveLength(3)
+        const said = await askerIn(tree)(
+          parent,
+          ...published('terse'),
+          ...published('reads'),
+          ...published('paints'),
+        )
+        expect(said.split('done OmneExtensions publish')).toHaveLength(4)
         const sessions = async () => {
           const listed = await tree.cli(['list-sessions'])
           expect(listed.status, listed.stderr).toBe(0)
@@ -93,6 +114,21 @@ describe('a dispatch that names a loop, on the release tree', () => {
           'loop-unfit: the loop does not fit that agent definition: the definition references no tool named Files; name another loop, or leave loop out',
         )
         const registry = await registryAs(tree, parent)
+        expect(await registry.made()).toEqual([])
+        expect(await sessions()).toHaveLength(before)
+
+        // The release turns no generation model on: a loop that generates does not fit now (AG-53).
+        const ungiven = await tree.cli([
+          'send-input',
+          '--session',
+          parent,
+          '--text',
+          plan([delegate('paints')]),
+        ])
+        expect(ungiven.status, ungiven.stderr).toBe(0)
+        expect(await outcomesOf(tree, parent, 2)).toContain(
+          'loop-unfit: the loop does not fit that agent definition: no generation model can be chosen now; name another loop, or leave loop out',
+        )
         expect(await registry.made()).toEqual([])
         expect(await sessions()).toHaveLength(before)
 

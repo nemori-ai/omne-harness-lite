@@ -94,7 +94,7 @@ it('exports exactly the judgments, the constants, the identity decoders and the 
     'loopExitRoutes',
     'loopFit',
     'loopGraphData',
-    'loopGraphFit',
+    'loopGraphNeeds',
     'loopHumanWaits',
     'loopLackText',
     'loopNamedCallOf',
@@ -110,6 +110,7 @@ it('exports exactly the judgments, the constants, the identity decoders and the 
     'stepOfToolAction',
     'toolActionOf',
     'unattendedLoopGraph',
+    'withLoopFacts',
   ])
 })
 

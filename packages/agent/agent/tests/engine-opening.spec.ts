@@ -59,7 +59,13 @@ function opening(rejects: (input: PrepareInput) => boolean = () => false) {
       return fail(BUSY)
     },
   }
-  const loops = { journal, definitions: {}, runs: {} } as never
+  const loops = {
+    journal,
+    definitions: {
+      facts: async () => ({ ok: { definitions: { kind: 'any' }, modelKinds: { kind: 'any' } } }),
+    },
+    runs: {},
+  } as never
   const created = createLoopRuntime({ ...assembly.dependencies, loops }, options(), reports)
   return { runtime: ok(created), opened, prepared: handoff.prepare.calls }
 }
@@ -152,7 +158,13 @@ function sharedJournal(owner: AgentInstanceId) {
       return read.promise
     },
   }
-  const loops = { journal, definitions: {}, runs: {} } as never
+  const loops = {
+    journal,
+    definitions: {
+      facts: async () => ({ ok: { definitions: { kind: 'any' }, modelKinds: { kind: 'any' } } }),
+    },
+    runs: {},
+  } as never
   const runtime = (of: AgentInstanceId) => {
     const assembly = createTestAgentDependencies<Principal>()
     adoptsBare(assembly.controls)

@@ -29,9 +29,10 @@ export type * from './loop-fit.ts'
 export {
   definitionLoopStanding,
   loopFit,
-  loopGraphFit,
+  loopGraphNeeds,
   loopLackText,
   loopNeeds,
+  withLoopFacts,
 } from './loop-fit.ts'
 export {
   AGENT_TYPES,

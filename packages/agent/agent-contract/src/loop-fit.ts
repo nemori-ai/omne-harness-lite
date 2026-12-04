@@ -100,16 +100,20 @@ export function loopFit(loop: string, needs: LoopNeeds, standing: LoopStanding):
 
 const NOTHING: LoopNeeds = { tools: [], definitions: [], modelKinds: [], workflows: [] }
 
-/** Whether the graph of a loop definition fits. A graph that does not pass the check asks for nothing and is still held to the scope: refusing it is the decider's. */
-export function loopGraphFit(
-  loop: string,
-  graph: LoopData,
-  catalog: LoopNodeCatalog,
-  standing: LoopStanding,
-): LoopFit {
+/** What the graph of a loop definition asks for. A graph that does not pass the check asks for nothing and is still held to the scope: refusing it is the decider's. */
+export function loopGraphNeeds(graph: LoopData, catalog: LoopNodeCatalog): LoopNeeds {
   const parsed = parseLoopGraph(graph, catalog)
-  return loopFit(loop, 'ok' in parsed ? loopNeeds(parsed.ok, catalog) : NOTHING, standing)
+  return 'ok' in parsed ? loopNeeds(parsed.ok, catalog) : NOTHING
 }
+
+export type LoopAsks = Pick<LoopNeeds, 'definitions' | 'modelKinds'>
+
+export type LoopFacts = Pick<LoopStanding, 'definitions' | 'modelKinds'>
+
+export const withLoopFacts = (standing: LoopStanding, facts: LoopFacts): LoopStanding => ({
+  ...standing,
+  ...facts,
+})
 
 const OPEN: LoopNames = { kind: 'any' }
 

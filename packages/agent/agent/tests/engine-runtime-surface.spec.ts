@@ -95,7 +95,9 @@ function runtimeOf(of: Of = {}) {
         return succeed({})
       },
     },
-    definitions: {},
+    definitions: {
+      facts: async () => ({ ok: { definitions: { kind: 'any' }, modelKinds: { kind: 'any' } } }),
+    },
     runs: {},
   })
   const journal = {

@@ -7,6 +7,8 @@ import type {
   AgentDefinition,
   Failure,
   LoopData,
+  LoopDefinitions,
+  LoopFacts,
   LoopJournalOpen,
 } from '@omne-harness/agent-contract'
 import { graphLoops, straightLoop } from '@omne-harness/agent-contract/testing'
@@ -32,11 +34,32 @@ const reads = straightLoop(['take', ['tool', 'read_file', { path: 'README.md' }]
 })
 const broken = { start: 'nowhere', vars: {}, nodes: {} } as unknown as LoopData
 const FILES = { capability: { category: 'tool', name: 'read_file' } }
+const AGENTS = { capability: { category: 'tool', name: 'Agents' } }
+const AGENT_ENDS = ['report', 'failed', 'withdrawn', 'blocked']
+const delegating = {
+  start: 'ask',
+  vars: {},
+  nodes: {
+    ask: {
+      kind: 'agent',
+      agent: '"helper"',
+      instruction: '"go"',
+      exits: Object.fromEntries(AGENT_ENDS.map(end => [end, { to: 'end' }])),
+    },
+    end: { kind: 'finish', exits: { vetoed: { to: 'end', back: 'budget' } } },
+  },
+} as unknown as LoopData
+const ANY: LoopFacts = { definitions: { kind: 'any' }, modelKinds: { kind: 'any' } }
+const NONE: LoopFacts = {
+  definitions: { kind: 'listed', names: [] },
+  modelKinds: { kind: 'listed', kinds: [] },
+}
+type Given = Awaited<ReturnType<LoopDefinitions<Principal>['facts']>>
 const UNFIT = 'the loop reads does not fit this Agent definition: '
 
 type Written = Partial<Pick<AgentDefinition, 'references' | 'defaultLoop' | 'allowedLoops'>>
 
-function adopting(written: Written | Failure) {
+function adopting(written: Written | Failure, given: Given = succeed(ANY)) {
   const assembly = createTestAgentDependencies<Principal>()
   const definition: AgentDefinition = {
     category: 'AgentDefinition',
@@ -59,7 +82,15 @@ function adopting(written: Written | Failure) {
       return fail(BUSY)
     },
   }
-  const { definitions } = graphLoops<Principal>({ reads, other: reads, broken })
+  const held = graphLoops<Principal>({ reads, other: reads, broken, delegating })
+  const facts: unknown[] = []
+  const definitions = {
+    ...held.definitions,
+    facts: async (input: unknown) => {
+      facts.push(input)
+      return given
+    },
+  }
   const loops = { journal, definitions, runs: {} } as never
   const runtime = ok(createLoopRuntime({ ...assembly.dependencies, loops }, options(), reports))
   const invoke = async (loop: string | null) =>
@@ -75,7 +106,8 @@ function adopting(written: Written | Failure) {
       }),
     )
   const asked = assembly.controls.adoptions.resolve.calls
-  return { invoke, asked, adopted: () => opened.map(request => request.adoption.name) }
+  const adopted = () => opened.map(request => request.adoption.name)
+  return { invoke, asked, adopted, facts: () => facts }
 }
 
 describe('the loop an opening adopts', () => {
@@ -152,6 +184,59 @@ describe('a graph the check does not pass', () => {
       diagnostic:
         'the loop broken does not fit this Agent definition: the definition does not allow the loop broken',
     })
+    expect(opening.adopted()).toEqual([])
+  })
+})
+
+describe('what only the moment can say: the definitions a loop dispatches to, the model kinds it calls (AG-53)', () => {
+  const { principal, tenant } = alice
+
+  it('asks the moment, as the caller of the opening, for what the graph names and for nothing else', async () => {
+    const opening = adopting({ references: [AGENTS] })
+    expect(await opening.invoke('delegating')).toEqual(BUSY)
+    expect(opening.facts()).toEqual([
+      { principal, tenant, asks: { definitions: ['helper'], modelKinds: [] } },
+    ])
+    const official = adopting({})
+    await official.invoke(null)
+    expect(official.facts()).toEqual([
+      { principal, tenant, asks: { definitions: [], modelKinds: ['llm'] } },
+    ])
+  })
+
+  it.each([
+    [
+      'a definition it cannot dispatch to now',
+      'delegating',
+      'no Agent definition named helper can be dispatched to now',
+    ],
+    ['a model kind it has no model of now', null, 'no llm model can be chosen now'],
+  ])(
+    'a loop that asks for %s does not fit, says so, and nothing opens',
+    async (_case, named, missing) => {
+      const opening = adopting({ references: [AGENTS] }, succeed(NONE))
+      expect(await opening.invoke(named)).toEqual({
+        kind: 'unavailable',
+        owner: 'agent-definition',
+        diagnostic: `the loop ${named ?? 'default'} does not fit this Agent definition: ${missing}`,
+      })
+      expect(opening.adopted()).toEqual([])
+    },
+  )
+
+  it('fits once the moment gives what it names', async () => {
+    const given = {
+      definitions: { kind: 'listed', names: ['helper'] },
+      modelKinds: { kind: 'listed', kinds: ['llm'] },
+    } as const
+    const opening = adopting({ references: [AGENTS] }, succeed(given))
+    expect(await opening.invoke('delegating')).toEqual(BUSY)
+    expect(opening.adopted()).toEqual(['delegating'])
+  })
+
+  it('cannot be judged while the moment cannot be read: its failure is the answer, nothing opens', async () => {
+    const opening = adopting({}, fail(AWAY))
+    expect(await opening.invoke(null)).toEqual(AWAY)
     expect(opening.adopted()).toEqual([])
   })
 })

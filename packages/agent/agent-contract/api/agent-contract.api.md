@@ -202,6 +202,7 @@
 - `LoopAdmissionAnswer` · `loop-act.d.ts`
 - `LoopAdoptionPin` · `loop-record-shape.d.ts`
 - `LoopAnswer` · `loop-record-shape.d.ts`
+- `LoopAsks` · `loop-fit.d.ts`
 - `LoopAttendance` · `loop-unattended.d.ts`
 - `LoopBound` · `loop-graph.d.ts`
 - `LoopCall` · `loop-record-shape.d.ts`
@@ -222,6 +223,7 @@
 - `LoopExit` · `loop-graph.d.ts`
 - `LoopExtensionDeclaration` · `extensions.d.ts`
 - `LoopExtensionImplementation` · `extensions.d.ts`
+- `LoopFacts` · `loop-fit.d.ts`
 - `LoopFailure` · `loop-outcome.d.ts`
 - `LoopFailureCause` · `loop-outcome.d.ts`
 - `LoopField` · `loop-graph.d.ts`
@@ -435,7 +437,7 @@
 - `loopExitRoutes` · `loop-graph.d.ts`
 - `loopFit` · `loop-fit.d.ts`
 - `loopGraphData` · `loop-graph.d.ts`
-- `loopGraphFit` · `loop-fit.d.ts`
+- `loopGraphNeeds` · `loop-fit.d.ts`
 - `loopHumanWaits` · `loop-record.d.ts`
 - `loopLackText` · `loop-fit.d.ts`
 - `loopNamedCallOf` · `loop-named.d.ts`
@@ -455,6 +457,7 @@
 - `stepOfToolAction` · `identity.d.ts`
 - `toolActionOf` · `identity.d.ts`
 - `unattendedLoopGraph` · `loop-unattended.d.ts`
+- `withLoopFacts` · `loop-fit.d.ts`
 
 ## 入口 `./testing` · `testing.d.ts`
 
@@ -2093,7 +2096,7 @@ export { LOOP_DEFINITION_CATALOG } from './loop-catalog.ts';
 export { LOOP_GRAPH_LIMITS, parseLoopGraph } from './loop-check.ts';
 export { unattendedLoopGraph, type LoopAttendance } from './loop-unattended.ts';
 export type * from './loop-fit.ts';
-export { definitionLoopStanding, loopFit, loopGraphFit, loopLackText, loopNeeds, } from './loop-fit.ts';
+export { definitionLoopStanding, loopFit, loopGraphNeeds, loopLackText, loopNeeds, withLoopFacts, } from './loop-fit.ts';
 export { AGENT_TYPES, ATTRIBUTE_ITEMS, INSTRUCTION_LIMITS, SUMMARY_LIMITS, definitionListing, } from './definition.ts';
 export { ACTION_ADMISSION_DECLARATION, ACTION_ADMISSION_IMPLEMENTATION, POWERS, } from './extensions.ts';
 export { judgeAgentDefinition } from './judge-definition.ts';
@@ -2860,7 +2863,10 @@ export type LoopFit = Readonly<{
 }>;
 export declare function loopNeeds(graph: LoopGraph, catalog: LoopNodeCatalog): LoopNeeds;
 export declare function loopFit(loop: string, needs: LoopNeeds, standing: LoopStanding): LoopFit;
-export declare function loopGraphFit(loop: string, graph: LoopData, catalog: LoopNodeCatalog, standing: LoopStanding): LoopFit;
+export declare function loopGraphNeeds(graph: LoopData, catalog: LoopNodeCatalog): LoopNeeds;
+export type LoopAsks = Pick<LoopNeeds, 'definitions' | 'modelKinds'>;
+export type LoopFacts = Pick<LoopStanding, 'definitions' | 'modelKinds'>;
+export declare const withLoopFacts: (standing: LoopStanding, facts: LoopFacts) => LoopStanding;
 export declare function definitionLoopStanding(definition: Pick<AgentDefinition, 'references' | 'defaultLoop' | 'allowedLoops'>): LoopStanding;
 export declare function loopLackText(lack: LoopLack): string;
 ```
@@ -3116,6 +3122,7 @@ export declare function loopBodyContract(): SyncBodyContract;
 import type { Reply } from './evaluation.ts';
 import type { Access, AgentExecutionId, AgentOperationId, DurableEvidence } from './identity.ts';
 import type { LoopDefinition } from './loop-definition.ts';
+import type { LoopAsks, LoopFacts } from './loop-fit.ts';
 import type { LoopNamedCall } from './loop-named.ts';
 import type { LoopData } from './loop-record.ts';
 import type { ActionId } from './identity.ts';
@@ -3149,6 +3156,9 @@ export interface LoopDefinitions<P> {
         name: string;
         version?: string;
     }>): Reply<ResolvedLoop>;
+    facts(input: Access<P> & Readonly<{
+        asks: LoopAsks;
+    }>): Reply<LoopFacts>;
 }
 export type LoopNamedFormed = Readonly<{
     kind: 'formed';

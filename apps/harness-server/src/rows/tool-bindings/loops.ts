@@ -24,6 +24,7 @@ import {
   type HeldLoop,
   type LoopLayers,
 } from '../agent-loops/catalog.ts'
+import { loopFactsFor } from '../agent-adoptions/loop-facts.ts'
 import { loopStandingOf, loopTarget } from '../session-access/loops.ts'
 import { askerLayersOf } from '../tenant-assets/asker-layers.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
@@ -34,6 +35,7 @@ export type LoopsPorts = Readonly<{
   session(): Promise<VerifiedSessionWork>
   layers(): Promise<LoopLayers | undefined>
   standing: ReturnType<typeof loopStandingOf>
+  facts: ReturnType<typeof loopFactsFor>
   readWork: ReturnType<typeof sessionWorkReaderOf>
   management(): Pick<SessionManagement<unknown>, 'change'> | undefined
 }>
@@ -139,7 +141,8 @@ export function createBoundLoops(parent: Parent, ports: LoopsPorts): BoundLoops 
       if (now.ok.loop === name) return { ok: 'unchanged' }
       const { principal } = parent
       const standing = await ports.standing({ principal, tenant, adoption: now.ok.adoption })
-      const check = await loopTarget(await ports.layers(), name, standing)
+      const facts = ports.facts({ principal, tenant })
+      const check = await loopTarget(await ports.layers(), name, standing, facts)
       if (check.kind === 'unavailable') return unavailable(UNREADABLE)
       if (check.kind === 'refused') {
         const { reason, detail } = check
@@ -165,6 +168,7 @@ export function bindReleaseLoops(
       verifySessionWork(toolRuntimeHolder(ctx).verifier(), parent.principal, parent.tenant),
     layers: () => layersOf({ tenant: parent.tenant }),
     standing: loopStandingOf(ctx),
+    facts: loopFactsFor(ctx),
     readWork: sessionWorkReaderOf(ctx),
     management: () => intake.get(sessionKey, false)?.management,
   })

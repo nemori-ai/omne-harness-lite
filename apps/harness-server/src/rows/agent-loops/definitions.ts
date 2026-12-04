@@ -2,6 +2,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { Failure, LoopDefinitions } from '@omne-harness/agent-contract'
 import { LoopDefinitionsService } from '@omne-harness/agent-cordis-contract/cordis'
 import { fail, succeed } from '@omne-harness/operation-result'
+import { loopFactsFor } from '../agent-adoptions/loop-facts.ts'
 import { askerLayersOf } from '../tenant-assets/asker-layers.ts'
 import { LOOP_CATEGORY, oneLoop } from './catalog.ts'
 
@@ -16,9 +17,16 @@ const unavailable = (diagnostic: string): Failure => ({
 /** Agent's loop definitions: a name resolves in the tenant's own layers, as a session selects it. */
 export class LoopDefinitionsImpl extends LoopDefinitionsService<unknown> {
   readonly resolve: LoopDefinitions<unknown>['resolve']
+  readonly facts: LoopDefinitions<unknown>['facts']
   constructor(ctx: Context) {
     super(ctx)
     const layersOf = askerLayersOf(ctx, LOOP_CATEGORY)
+    const factsFor = loopFactsFor(ctx)
+    this.facts = async ({ principal, tenant, asks }) => {
+      const given = await factsFor({ principal, tenant })(asks)
+      if (given === undefined) return fail(unavailable('what the loop asks for cannot be read now'))
+      return succeed(given)
+    }
     this.resolve = async ({ tenant, name }) => {
       const layers = await layersOf({ tenant })
       if (layers === undefined) return fail(unavailable('the loop definitions cannot be read'))

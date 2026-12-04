@@ -156,6 +156,7 @@ export declare abstract class LoopDefinitionsService<P> extends Service implemen
     static readonly provide = "agentLoopDefinitions";
     constructor(ctx: Context);
     abstract readonly resolve: LoopDefinitions<P>['resolve'];
+    abstract readonly facts: LoopDefinitions<P>['facts'];
 }
 export declare const agentLoopDefinitionsKey = "agentLoopDefinitions";
 export declare abstract class ActionAdmissionService<P> extends Service implements ActionAdmission<P> {

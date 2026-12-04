@@ -74,6 +74,7 @@ async function atVersion(
           const found = await loops.definitions.resolve(input)
           return 'ok' in found ? succeed({ ...found.ok, version: held() }) : found
         },
+        facts: loops.definitions.facts,
       },
     },
   })

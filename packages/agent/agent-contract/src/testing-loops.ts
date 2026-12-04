@@ -6,8 +6,11 @@ import { parseLoopGraph } from './loop-check.ts'
 import { loopNeeds } from './loop-fit.ts'
 import type { AgentLoopJournal } from './loop-journal.ts'
 import type { LoopPointDeclaration } from './loop-definition.ts'
+import type { LoopFacts } from './loop-fit.ts'
 import type { LoopDefinitions, RunCancels, LoopSelection } from './loop-ports.ts'
 import type { LoopData } from './loop-record.ts'
+
+const GIVEN: LoopFacts = { definitions: { kind: 'any' }, modelKinds: { kind: 'any' } }
 
 const unchosen: Failure = {
   kind: 'unavailable',
@@ -26,7 +29,7 @@ export function unchosenLoops<P>(): Readonly<{
   return {
     journal: { openLoop: refused, appendLoop: refused, loadLoop: refused },
     selection: { read: () => Promise.resolve(succeed({ kind: 'none' })) },
-    definitions: { resolve: refused },
+    definitions: { resolve: refused, facts: () => Promise.resolve(succeed(GIVEN)) },
     runs: { request: refused },
   }
 }
@@ -74,6 +77,7 @@ export function graphLoops<P>(
           graph === undefined ? fail(absent(name)) : succeed(resolved(name, graph)),
         )
       },
+      facts: () => Promise.resolve(succeed(GIVEN)),
     },
     choose(name) {
       chosen = name

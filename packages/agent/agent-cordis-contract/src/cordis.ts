@@ -132,6 +132,7 @@ export abstract class LoopDefinitionsService<P> extends Service implements LoopD
     super(ctx, LoopDefinitionsService.provide)
   }
   abstract readonly resolve: LoopDefinitions<P>['resolve']
+  abstract readonly facts: LoopDefinitions<P>['facts']
 }
 export const agentLoopDefinitionsKey = LoopDefinitionsService.provide
 

@@ -3,8 +3,10 @@ import {
   LOOP_DEFINITION_CATALOG,
   definitionLoopStanding,
   foldLoopRecord,
-  loopGraphFit,
+  loopFit,
+  loopGraphNeeds,
   loopLackText,
+  withLoopFacts,
   type Access,
   type Adoption,
   type AgentExecutionHandle,
@@ -17,8 +19,8 @@ import {
   type AgentState,
   type Authority,
   type LoopAttendance,
-  type LoopData,
   type LoopDefinition,
+  type LoopNeeds,
   type LoopStanding,
   type NestedActionAdmission,
   type Failure,
@@ -149,8 +151,8 @@ const askedOf = <P>({ execution, initial, grant, loop }: LoopInvoke<P>): string 
   canonical({ execution, initial, grant, loop })
 
 // AG-53: judged once, here, before the adoption is written.
-function unfitOf(loop: string, graph: LoopData, standing: LoopStanding): Failure | null {
-  const fit = loopGraphFit(loop, graph, LOOP_DEFINITION_CATALOG, standing)
+function unfitOf(loop: string, needs: LoopNeeds, standing: LoopStanding): Failure | null {
+  const fit = loopFit(loop, needs, standing)
   if (fit.fits) return null
   const diagnostic = `the loop ${loop} does not fit this Agent definition: ${fit.lacks.map(loopLackText).join('; ')}`
   return { kind: 'unavailable', owner: 'agent-definition', diagnostic }
@@ -174,7 +176,12 @@ async function openingOf<P, B extends ContentBlock>(
   const loop = input.loop ?? standing.default ?? OFFICIAL_LOOP.name
   const resolved = await resolveLoop(deps.loops.definitions, { principal, tenant, name: loop })
   if ('failure' in resolved) return resolved
-  const unfit = unfitOf(loop, resolved.ok.definition.graph, standing)
+  const needs = loopGraphNeeds(resolved.ok.definition.graph, LOOP_DEFINITION_CATALOG)
+  const { definitions, modelKinds } = needs
+  const asks = { definitions, modelKinds }
+  const given = await deps.loops.definitions.facts({ principal, tenant, asks })
+  if ('failure' in given) return given
+  const unfit = unfitOf(loop, needs, withLoopFacts(standing, given.ok))
   if (unfit !== null) return fail(unfit)
   const originals = await originalsOf(deps, input, runtime)
   if ('failure' in originals) return originals

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { definitionLoopStanding } from '@omne-harness/agent-contract'
+import { definitionLoopStanding, type LoopFacts } from '@omne-harness/agent-contract'
 import { straightLoop } from '@omne-harness/agent-contract/testing'
 import type { DispatchSessions, ReportWaits } from '@omne-harness/dispatch'
 import type { CallContext, DispatchId, SessionRef, TenantId } from '@omne-harness/dispatch-contract'
@@ -104,6 +104,10 @@ describe('who may ask dispatch for what on the release', () => {
 })
 
 const NO_STANDING = async () => null
+const GIVEN = async (): Promise<LoopFacts> => ({
+  definitions: { kind: 'any' },
+  modelKinds: { kind: 'any' },
+})
 
 describe('whether a loop fits an Agent definition, as the dispatching session sees both (DP-13)', () => {
   const reads = {
@@ -125,8 +129,9 @@ describe('whether a loop fits an Agent definition, as the dispatching session se
     standing: unknown,
     loop: string,
     loops: () => Promise<LoopLayers | undefined> = layers,
+    facts: Parameters<typeof definitionsOf>[3] = GIVEN,
   ) =>
-    definitionsOf(() => catalog(standing), undefined, loops).loopFit(
+    definitionsOf(() => catalog(standing), undefined, loops, facts).loopFit(
       textOf(A),
       { loop, agent: 'helper' },
       DISPATCHER,
@@ -166,6 +171,25 @@ describe('whether a loop fits an Agent definition, as the dispatching session se
     expect(await fit(scoped, 'careful')).toEqual({
       kind: 'read',
       value: { kind: 'unfit', detail: 'the definition does not allow the loop careful' },
+    })
+  })
+
+  it('asks the moment, for the dispatching session and its turn, only what the loop names; unfit for what is not given', async () => {
+    const asked: unknown[] = []
+    const none = async (...input: unknown[]): Promise<LoopFacts> => {
+      asked.push(input)
+      return {
+        definitions: { kind: 'listed', names: [] },
+        modelKinds: { kind: 'listed', kinds: [] },
+      }
+    }
+    expect(await fit(open, 'careful', layers, none)).toEqual({
+      kind: 'read',
+      value: { kind: 'unfit', detail: 'no llm model can be chosen now' },
+    })
+    expect(asked).toMatchObject([[A, DISPATCHER, null, { definitions: [], modelKinds: ['llm'] }]])
+    expect(await fit(open, 'careful', layers, async () => undefined)).toEqual({
+      kind: 'unavailable',
     })
   })
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { OFFICIAL_LOOP } from '@omne-harness/agent'
-import { definitionLoopStanding } from '@omne-harness/agent-contract'
+import { definitionLoopStanding, type LoopFacts } from '@omne-harness/agent-contract'
 import { straightLoop } from '@omne-harness/agent-contract/testing'
 import { heldLoops, oneLoop } from '../../../src/rows/agent-loops/catalog.ts'
 import { loopStandingOf, loopTarget } from '../../../src/rows/session-access/loops.ts'
@@ -60,6 +60,11 @@ describe('every loop definition the tenant holds', () => {
   })
 })
 
+const GIVEN = async (): Promise<LoopFacts> => ({
+  definitions: { kind: 'any' },
+  modelKinds: { kind: 'any' },
+})
+
 describe('whether a session of an Agent definition may select a name', () => {
   const open = definitionLoopStanding({ references: [] })
   const basisOf = (name: string, version: string) => ({
@@ -73,31 +78,33 @@ describe('whether a session of an Agent definition may select a name', () => {
 
   it('answers selectable with the judgment it fits by, the reason it may not, or unavailable', async () => {
     const layers = layersOf([{ name: 'careful' }, { name: 'off', disabled: true }])
-    expect(await loopTarget(layers, 'careful', open)).toEqual(basisOf('careful', 'sha256:v1'))
-    expect(await loopTarget(layers, 'off', open)).toEqual({
+    expect(await loopTarget(layers, 'careful', open, GIVEN)).toEqual(
+      basisOf('careful', 'sha256:v1'),
+    )
+    expect(await loopTarget(layers, 'off', open, GIVEN)).toEqual({
       kind: 'refused',
       reason: 'disabled',
       detail: null,
     })
-    expect(await loopTarget(layers, 'nope', open)).toEqual({
+    expect(await loopTarget(layers, 'nope', open, GIVEN)).toEqual({
       kind: 'refused',
       reason: 'unknown-name',
       detail: null,
     })
-    expect(await loopTarget(undefined, 'careful', open)).toEqual({ kind: 'unavailable' })
+    expect(await loopTarget(undefined, 'careful', open, GIVEN)).toEqual({ kind: 'unavailable' })
     const faulty = layersOf([{ name: 'careful' }], 'candidates')
-    expect(await loopTarget(faulty, 'careful', open)).toEqual({ kind: 'unavailable' })
+    expect(await loopTarget(faulty, 'careful', open, GIVEN)).toEqual({ kind: 'unavailable' })
   })
 
   it('cannot judge without the Agent definition: unavailable, not selectable', async () => {
     const layers = layersOf([{ name: 'careful' }])
-    expect(await loopTarget(layers, 'careful', undefined)).toEqual({ kind: 'unavailable' })
-    expect(await loopTarget(layers, 'default', undefined)).toEqual({ kind: 'unavailable' })
+    expect(await loopTarget(layers, 'careful', undefined, GIVEN)).toEqual({ kind: 'unavailable' })
+    expect(await loopTarget(layers, 'default', undefined, GIVEN)).toEqual({ kind: 'unavailable' })
   })
 
   it('a loop that uses a tool the definition does not reference is unfit, and says what is missing', async () => {
     const layers = layersOf([{ name: 'reads', body: reads }])
-    expect(await loopTarget(layers, 'reads', open)).toEqual({
+    expect(await loopTarget(layers, 'reads', open, GIVEN)).toEqual({
       kind: 'refused',
       reason: 'unfit',
       detail: 'the definition references no tool named read_file',
@@ -105,13 +112,15 @@ describe('whether a session of an Agent definition may select a name', () => {
     const referenced = definitionLoopStanding({
       references: [{ capability: { category: 'tool', name: 'read_file' } }],
     })
-    expect(await loopTarget(layers, 'reads', referenced)).toEqual(basisOf('reads', 'sha256:v1'))
+    expect(await loopTarget(layers, 'reads', referenced, GIVEN)).toEqual(
+      basisOf('reads', 'sha256:v1'),
+    )
   })
 
   it('a loop outside the scope the definition writes is not allowed, with everything that is missing', async () => {
     const layers = layersOf([{ name: 'reads', body: reads }])
     const scoped = definitionLoopStanding({ references: [], allowedLoops: ['default'] })
-    expect(await loopTarget(layers, 'reads', scoped)).toEqual({
+    expect(await loopTarget(layers, 'reads', scoped, GIVEN)).toEqual({
       kind: 'refused',
       reason: 'not-allowed',
       detail:
@@ -120,7 +129,7 @@ describe('whether a session of an Agent definition may select a name', () => {
   })
 
   it('the official loop is judged like any other, without the layers', async () => {
-    expect(await loopTarget(undefined, 'default', open)).toEqual(
+    expect(await loopTarget(undefined, 'default', open, GIVEN)).toEqual(
       basisOf('default', OFFICIAL_LOOP.version),
     )
     const scoped = definitionLoopStanding({
@@ -128,7 +137,7 @@ describe('whether a session of an Agent definition may select a name', () => {
       defaultLoop: 'careful',
       allowedLoops: ['careful'],
     })
-    expect(await loopTarget(undefined, 'default', scoped)).toEqual({
+    expect(await loopTarget(undefined, 'default', scoped, GIVEN)).toEqual({
       kind: 'refused',
       reason: 'not-allowed',
       detail: 'the definition does not allow the loop default',
@@ -160,5 +169,30 @@ describe('how the Agent definition of a session stands to loops, as the adoption
     expect(await withAdoptions(undefined)).toBeUndefined()
     const resolve = async () => ({ failure: { kind: 'unavailable' } })
     expect(await withAdoptions({ resolve })).toBeUndefined()
+  })
+})
+
+describe('what only the moment can say of a loop (AG-53, as the session sees it)', () => {
+  const open = definitionLoopStanding({ references: [] })
+
+  it('asks only for what the graph names; a kind with no model now is unfit, and an unreadable moment is unavailable', async () => {
+    const layers = layersOf([{ name: 'careful' }])
+    const asked: unknown[] = []
+    const none = async (asks: unknown): Promise<LoopFacts> => {
+      asked.push(asks)
+      return {
+        definitions: { kind: 'listed', names: [] },
+        modelKinds: { kind: 'listed', kinds: [] },
+      }
+    }
+    expect(await loopTarget(layers, 'careful', open, none)).toEqual({
+      kind: 'refused',
+      reason: 'unfit',
+      detail: 'no llm model can be chosen now',
+    })
+    expect(asked).toMatchObject([{ definitions: [], modelKinds: ['llm'] }])
+    expect(await loopTarget(layers, 'careful', open, async () => undefined)).toEqual({
+      kind: 'unavailable',
+    })
   })
 })

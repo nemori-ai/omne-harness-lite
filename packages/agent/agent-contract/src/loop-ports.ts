@@ -1,6 +1,7 @@
 import type { Reply } from './evaluation.ts'
 import type { Access, AgentExecutionId, AgentOperationId, DurableEvidence } from './identity.ts'
 import type { LoopDefinition } from './loop-definition.ts'
+import type { LoopAsks, LoopFacts } from './loop-fit.ts'
 import type { LoopNamedCall } from './loop-named.ts'
 import type { LoopData } from './loop-record.ts'
 import type { ActionId } from './identity.ts'
@@ -34,6 +35,7 @@ export interface RunCancels<P> {
 export interface LoopDefinitions<P> {
   /** The loop of this name in force; with `version`, that version of it as it was pinned, or the basis is unavailable. */
   resolve(input: Access<P> & Readonly<{ name: string; version?: string }>): Reply<ResolvedLoop>
+  facts(input: Access<P> & Readonly<{ asks: LoopAsks }>): Reply<LoopFacts>
 }
 
 export type LoopNamedFormed =

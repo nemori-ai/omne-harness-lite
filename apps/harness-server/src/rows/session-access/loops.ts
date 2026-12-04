@@ -4,10 +4,14 @@ import {
   LOOP_DEFINITION_CATALOG,
   OFFICIAL_LOOP_NAME,
   definitionLoopStanding,
-  loopGraphFit,
+  loopFit,
+  loopGraphNeeds,
   loopLackText,
+  withLoopFacts,
   type Access,
   type Adoption,
+  type LoopAsks,
+  type LoopFacts,
   type LoopStanding,
 } from '@omne-harness/agent-contract'
 import { agentAdoptionsKey } from '@omne-harness/agent-cordis-contract/cordis'
@@ -16,6 +20,7 @@ import { loopSelection } from '@omne-harness/session-contract'
 import { sessionWorkReaderOf } from '../../entry/tool-requests.ts'
 import { LOOP_CATEGORY, type LoopLayers, oneLoop } from '../agent-loops/catalog.ts'
 import { askerLayersOf } from '../tenant-assets/asker-layers.ts'
+import { loopFactsFor } from '../agent-adoptions/loop-facts.ts'
 
 const UNAVAILABLE = Object.freeze({ kind: 'unavailable' as const })
 
@@ -33,16 +38,20 @@ async function heldLoop(layers: LoopLayers | undefined, name: string): Promise<F
   return { version: one.ok.version, definition: one.ok.definition }
 }
 
-/** Whether a session may select the name: the tenant can take the loop, and it fits the Agent definition of the session (`standing`; undefined: not readable now). */
+/** Whether a session may select the name: the tenant can take the loop, and it fits the Agent definition of the session (`standing`; undefined: not readable now) with what the moment gives of what it asks (`facts`). */
 export async function loopTarget(
   layers: LoopLayers | undefined,
   name: string,
   standing: LoopStanding | undefined,
+  facts: (asks: LoopAsks) => Promise<LoopFacts | undefined>,
 ): Promise<LoopTargetCheck> {
   if (standing === undefined) return UNAVAILABLE
   const held = await heldLoop(layers, name)
   if ('kind' in held) return held
-  const fit = loopGraphFit(name, held.definition.graph, LOOP_DEFINITION_CATALOG, standing)
+  const needs = loopGraphNeeds(held.definition.graph, LOOP_DEFINITION_CATALOG)
+  const given = await facts(needs)
+  if (given === undefined) return UNAVAILABLE
+  const fit = loopFit(name, needs, withLoopFacts(standing, given))
   if (fit.fits) {
     const basis = {
       owner: 'agent-loops',
@@ -69,12 +78,14 @@ export function loopStandingOf(ctx: Context) {
 export function loopTargets(ctx: Context): LoopTargets {
   const layersOf = askerLayersOf(ctx, LOOP_CATEGORY)
   const standingOf = loopStandingOf(ctx)
+  const factsFor = loopFactsFor(ctx)
   return {
     check: async ({ principal, tenant, name, definition }) =>
       loopTarget(
         await layersOf({ tenant }),
         name,
         await standingOf({ principal, tenant, adoption: definition }),
+        factsFor({ principal, tenant }),
       ),
   }
 }
