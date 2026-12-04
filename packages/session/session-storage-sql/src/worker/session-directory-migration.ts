@@ -27,6 +27,11 @@ export const DIRECTORY_STATEMENTS: readonly string[] = [
   `CREATE TABLE sl_pending_idx (
     tenant TEXT NOT NULL, reason TEXT NOT NULL, session TEXT NOT NULL,
     PRIMARY KEY (tenant, reason, session)) STRICT`,
+  `CREATE TABLE sl_execution_session (
+    tenant TEXT NOT NULL, execution TEXT NOT NULL, session TEXT NOT NULL,
+    run TEXT NOT NULL, position INTEGER NOT NULL,
+    PRIMARY KEY (tenant, execution)) STRICT`,
+  `CREATE INDEX sl_execution_session_idx ON sl_execution_session (tenant, session)`,
   `CREATE TABLE sl_scope_idx (
     tenant TEXT NOT NULL, scope TEXT NOT NULL, session TEXT NOT NULL, generation TEXT NOT NULL,
     PRIMARY KEY (tenant, scope)) STRICT`,
@@ -37,6 +42,7 @@ export const DIRECTORY_TABLES: readonly string[] = [
   'sl_session_archive',
   'sl_pending_idx',
   'sl_scope_idx',
+  'sl_execution_session',
 ]
 
 const migration: MigrationModule = {
@@ -47,7 +53,7 @@ const migration: MigrationModule = {
   verify(port) {
     const found = rowsOf(
       port,
-      `SELECT name FROM sqlite_schema WHERE type = 'table' AND name IN ('sl_session_list', 'sl_session_archive', 'sl_pending_idx', 'sl_scope_idx') LIMIT 4`,
+      `SELECT name FROM sqlite_schema WHERE type = 'table' AND name IN ('sl_session_list', 'sl_session_archive', 'sl_pending_idx', 'sl_scope_idx', 'sl_execution_session') LIMIT 5`,
     )
     const names = new Set(found.map(row => text(row['name'])))
     const missing = DIRECTORY_TABLES.filter(name => !names.has(name))

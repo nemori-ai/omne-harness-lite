@@ -15,7 +15,7 @@ import {
   decodeExecutionSweepReply,
   executionRecordSweepFacts,
 } from '@omne-harness/session-storage-sql/participants'
-import type { DomainRef, SqlStorage } from '@omne-harness/sql-contract'
+import type { DomainRef, SessionDomainLookup, SqlStorage } from '@omne-harness/sql-contract'
 import { commitJournal, type GenerationMemory, type JournalCombination } from '../journal-commit.ts'
 import { emptySessionView, type SessionJournalView } from '../journal/index.ts'
 import { EXEC_FAMILY } from '../journal/items.ts'
@@ -30,6 +30,9 @@ export type TenantSweepOptions = Readonly<{
   storage: SqlStorage
   combination: JournalCombination
   generations: GenerationMemory
+  // With a session-domain lookup, one domain holds one session: the sweep follows each session.
+  // Without it, one domain holds the whole tenant: the sweep reads the tenant once.
+  sessionDomainLookup?: SessionDomainLookup | undefined
   published?:
     | ((tenant: TenantId, session: SessionId, execution: AgentExecutionId) => void)
     | undefined
@@ -38,7 +41,7 @@ export type TenantSweepOptions = Readonly<{
 export type TenantSweep = Readonly<{
   // The writer generation: a settling commit records it, and the sweep keeps what it settled.
   generation: string
-  open: (tenant: TenantId, tenantText: string, domain: DomainRef) => Promise<void>
+  open: (tenant: TenantId, tenantText: string, session: string, domain: DomainRef) => Promise<void>
 }>
 
 export function createTenantSweep(options: TenantSweepOptions): TenantSweep {
@@ -73,13 +76,15 @@ export function createTenantSweep(options: TenantSweepOptions): TenantSweep {
 
   return {
     generation,
-    open: async (tenant, tenantText, domain) => {
-      let open = opened.get(tenantText)
+    open: async (tenant, tenantText, session, domain) => {
+      const key =
+        options.sessionDomainLookup === undefined ? tenantText : `${tenantText}\u0000${session}`
+      let open = opened.get(key)
       if (open === undefined) {
         open = sweep(tenant, tenantText, domain).then(done => {
-          if (!done) opened.delete(tenantText)
+          if (!done) opened.delete(key)
         })
-        opened.set(tenantText, open)
+        opened.set(key, open)
       }
       await open
     },

@@ -29,6 +29,8 @@ function opKey(op: SessionDirectoryOperation): string {
     case 'scope':
     case 'scope-remove':
       return `scope:${op.row.scope}`
+    case 'execution':
+      return `execution:${op.row.execution}`
   }
 }
 

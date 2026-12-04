@@ -42,6 +42,14 @@ const ArchiveRow = z.strictObject({
 
 const PendingRow = z.strictObject({ tenant: text, reason: text, session: text })
 
+const ExecutionRow = z.strictObject({
+  tenant: text,
+  execution: text,
+  session: text,
+  run: text,
+  position: z.number().int(),
+})
+
 const ScopeRow = z.strictObject({
   tenant: text,
   scope: text,
@@ -56,6 +64,7 @@ export const SessionDirectoryOperationSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('archive-remove'), tenant: text, session: text }),
   z.strictObject({ kind: z.literal('pending'), row: PendingRow }),
   z.strictObject({ kind: z.literal('pending-remove'), row: PendingRow }),
+  z.strictObject({ kind: z.literal('execution'), row: ExecutionRow }),
   z.strictObject({ kind: z.literal('scope'), row: ScopeRow }),
   z.strictObject({ kind: z.literal('scope-remove'), row: ScopeRow }),
 ])

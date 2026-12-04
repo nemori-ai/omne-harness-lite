@@ -49,6 +49,7 @@ import {
 import type {
   CombinationRegistrationV2,
   OwnerDomainAccess,
+  SessionDomainLookup,
   SqlStorage,
   TenantDomainAccess,
   TenantDomainLookup,
@@ -56,10 +57,12 @@ import type {
 } from '@omne-harness/sql-contract'
 import {
   SlotDomainLookupService,
+  SessionDomainLookupService,
   TenantDomainLookupService,
   TenantDomainsService,
   slotDomainLookupKey,
   storageKey,
+  sessionDomainLookupKey,
   tenantDomainLookupKey,
   tenantDomainsKey,
 } from '@omne-harness/sql-contract/cordis'
@@ -387,6 +390,17 @@ class SlotDomainLookupImpl extends SlotDomainLookupService {
   }
 }
 
+class SessionDomainLookupImpl extends SessionDomainLookupService {
+  readonly lookup: SessionDomainLookup['lookup']
+  constructor(ctx: Context, directory: TenantDirectory, owners: OwnerDomainAccess) {
+    super(ctx)
+    this.lookup = input => {
+      if (!directory.holds(input.tenant)) return Promise.resolve({ kind: 'unregistered' })
+      return owners.session({ tenant: input.tenant, session: input.session })
+    }
+  }
+}
+
 class TenantDomainRegistrationImpl extends TenantDomainRegistrationService {
   readonly ensure: TenantDomainRegistrationService['ensure']
   constructor(ctx: Context, directory: TenantDirectory) {
@@ -562,6 +576,7 @@ async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
   new TenantDomainsImpl(ctx, directory.access)
   new TenantDomainLookupImpl(ctx, directory.lookup)
   new SlotDomainLookupImpl(ctx, directory, owners, config.slot)
+  new SessionDomainLookupImpl(ctx, directory, owners)
   new TenantDomainRegistrationImpl(ctx, directory)
   const bindings = createSessionPrincipalBindings({ storage, domains: directory.access })
   new PrincipalBindingsImpl(ctx, bindings)
@@ -592,6 +607,7 @@ export const sessionStorageRow = defineRow({
       tenantDomainsKey,
       tenantDomainLookupKey,
       slotDomainLookupKey,
+      sessionDomainLookupKey,
       tenantDomainRegistrationKey,
       sessionPrincipalBindingsKey,
       sessionScopeOwnersKey,
