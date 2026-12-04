@@ -484,7 +484,7 @@ export function history<P>(
     },
   }
   return {
-    index: { root: boundary, inputs, executions, attempts, batches, taken },
+    index: { root: boundary, inputs, executions, settled: [], attempts, batches, taken },
     reads: {
       root: boundary,
       scope,

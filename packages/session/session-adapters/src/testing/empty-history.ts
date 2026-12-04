@@ -36,7 +36,7 @@ export function emptyHistory(
     source: evidence(input),
   }))
   return {
-    index: { root, inputs, executions: [], attempts: [], batches: [], taken: [] },
+    index: { root, inputs, executions: [], settled: [], attempts: [], batches: [], taken: [] },
     reads: {
       root,
       scope,

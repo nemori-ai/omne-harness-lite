@@ -63,10 +63,13 @@ export type SessionAttemptRecord = Readonly<{
   grant?: DurableEvidence
 }>
 export type SessionTakenRecord = SessionBatchRecord & Readonly<{ commit: DurableEvidence }>
+/** An execution its provider settled and swept: Session read all of it, only its Run start remains. */
+export type SettledExecution = Readonly<{ run: RunId; execution: string; started: DurableEvidence }>
 export type SessionHistoryIndex = Readonly<{
   root: SessionLogRoot
   inputs: readonly InputAdmissionBoundary[]
   executions: readonly ExecutionHistoryBoundary[]
+  settled: readonly SettledExecution[]
   attempts: readonly SessionAttemptRecord[]
   batches: readonly SessionBatchRecord[]
   taken: readonly SessionTakenRecord[]

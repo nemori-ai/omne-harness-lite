@@ -11,7 +11,7 @@ import type {
 } from '@omne-harness/session-contract'
 import { evidence, operationId, sessionId } from '@omne-harness/session-contract/testing'
 import { encodeValue } from '../src/codec.ts'
-import { executionRecordFacts } from '../src/participants.ts'
+import { executionRecordFacts, executionRecordSweepFacts } from '../src/participants.ts'
 import { observedPrefix, readHistory, type HistoryFocus } from '../src/worker/history-index.ts'
 import { app, textOf, TENANT_A, type App } from './fixtures/app.ts'
 import {
@@ -506,6 +506,52 @@ describe('the observed-only tail of an earlier execution', () => {
     }
     ok(await commitLog(s.a, { observation: event }))
     ok(await startRun(s.a, 'start-run-2-again'))
+  })
+})
+
+describe('a pending input that a settled and swept execution admitted', () => {
+  // The Run that admitted input-2 ends without taking it; its execution settles, and the next
+  // writer generation sweeps the tombstone. The admission index outlives both.
+  async function settledHand(sweep: boolean) {
+    const s = await created()
+    const run = await open(s, 1)
+    await interpreted(s, run, 1)
+    ok(await s.a.accept(TENANT_A, SESSION, 'input-2'))
+    const second = (await workOf(s.a)).pending[0]
+    if (second === undefined) throw new Error('input-2 is not pending')
+    await s.agent.admit({
+      tenant: TENANT_A,
+      session: SESSION,
+      execution: run.execution,
+      input: second,
+      operation: 'aop-submit-2',
+      accepted: evidence('agent/accepted/2'),
+      grant: evidence('agent/grant/2'),
+      attachment: 'attachment-1',
+    })
+    ok(await cancelRun(s.a, run.run, 'cancel-1'))
+    await s.agent.settle(TENANT_A, SESSION, run.execution, 'gen_old')
+    if (sweep) {
+      const swept = await s.a.provider.storage.commit({
+        identity: identityOf(TENANT_A, 'dom_0', 'sweep-gen-new'),
+        combinationVersion: 'c1',
+        manifestDigest: 'a'.repeat(64),
+        commands: [executionRecordSweepFacts(TENANT_A, 'gen_new')],
+      })
+      expect(swept.kind).toBe('committed')
+    }
+    return { s, run, second }
+  }
+
+  it('starts the next Run while the tombstone of the settled execution is still there', async () => {
+    const { s } = await settledHand(false)
+    ok(await startRun(s.a, 'start-run-2'))
+  })
+
+  it('starts the next Run after the next writer generation swept the tombstone', async () => {
+    const { s, run } = await settledHand(true)
+    ok(await startRun(s.a, 'start-run-2'))
+    expect(activeRun(await workOf(s.a)).run).not.toBe(run.run)
   })
 })
 

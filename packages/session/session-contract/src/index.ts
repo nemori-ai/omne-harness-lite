@@ -320,6 +320,7 @@ export type {
   InputAdmissionBoundary,
   InputAdmissionMember,
   ExecutionHistoryBoundary,
+  SettledExecution,
   SessionFactBoundary,
   SessionBatchRecord,
   SessionAttemptRecord,

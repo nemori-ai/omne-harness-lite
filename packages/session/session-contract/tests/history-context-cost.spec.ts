@@ -56,7 +56,7 @@ function scene(
     tenant: TENANT,
     session: SESSION,
     revision: '9',
-    historyIndex: { root, inputs: [], executions: [], attempts, batches: [], taken },
+    historyIndex: { root, inputs: [], executions: [], settled: [], attempts, batches: [], taken },
   } as unknown as WorkSnapshot
   const reads = {
     root: { ...root },
@@ -180,4 +180,22 @@ describe('the records a history read hands back, held against the index of the s
       { numRuns: 300 },
     )
   })
+})
+
+it('refuses an index whose provider names an execution both settled and with a boundary', () => {
+  const { snapshot, reads } = scene([], [], { attempts: [], taken: [] })
+  const index = snapshot.historyIndex!
+  const settled = {
+    run: 'run-1' as RunId,
+    execution: 'execution-1',
+    started: evidence('started-1'),
+  }
+  const boundary = { ...settled, revision: '1', executionEvidence: evidence('head-1') }
+  const both = {
+    ...snapshot,
+    historyIndex: { ...index, executions: [boundary], settled: [settled] },
+  } as unknown as WorkSnapshot
+  expect(() => historyContext(both, reads)).toThrow(/a settled execution still has a boundary/)
+  const one = { ...snapshot, historyIndex: { ...index, settled: [settled] } } as WorkSnapshot
+  expect(() => historyContext(one, reads)).not.toThrow()
 })
