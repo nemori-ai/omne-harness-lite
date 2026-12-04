@@ -579,7 +579,14 @@ export function sessionStorageMaterials(
           ...BLOCK_TABLES,
           ...ADOPTION_TABLES,
         ],
-        readTables: [],
+        // The index of the session after a publication travels back with it.
+        readTables: [
+          'sl_journal',
+          'sl_entry',
+          'sl_state',
+          ...STATE_ITEM_TABLES,
+          ...ATTEMPT_GRANT_TABLES,
+        ],
         requiresFacts: [],
         providesFacts: [],
         allowedFunctions: [],
