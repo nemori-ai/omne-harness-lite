@@ -29,6 +29,7 @@ export const mediaConfig = z.strictObject({
     .strictObject({
       image: positive.default(20 * MIB),
       voice: positive.default(25 * MIB),
+      video: positive.default(256 * MIB),
       file: positive.default(32 * MIB),
     })
     .prefault({}),

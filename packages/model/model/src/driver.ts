@@ -29,6 +29,7 @@ import { createReceiver, newOperation, type TerminalCompetition } from './receiv
 import { deadlinePassed } from './job-deadline.ts'
 import { createRetryStage } from './retry-stage.ts'
 import { endLive } from './live/ending.ts'
+import { createStopAsk } from './stop-request.ts'
 import type { DriverLive } from './live/hosting.ts'
 import type { LiveEnd, LiveRunner } from './live/runner.ts'
 
@@ -75,6 +76,7 @@ type Stage<P> =
       job: JobHandle
       nextAt: string
       cancelAsked?: boolean
+      cancelPropagation?: 'sent' | 'unavailable'
     }
   | {
       kind: 'live'
@@ -506,6 +508,7 @@ export function createModelDriver<P>(
       }
     })()
   }
+  const askStop = createStopAsk({ send, commands, refresh: requestRefresh })
   const { settle } = createSettlement({ commands, refreshProjection, ended })
   async function finish(
     active: Activity<P>,
@@ -731,8 +734,10 @@ export function createModelDriver<P>(
     if ('failure' in current) return current
     const now = clock.now()
     const sdue = current.ok.request.kind === 'generation' ? current.ok.request.deadline : null
-    if (sdue !== null && deadlinePassed(now, sdue)) {
-      await send.cancelJob?.(entry.demand, signal).catch(() => 'unavailable' as const)
+    const overdue = sdue !== null && deadlinePassed(now, sdue)
+    const asked = await askStop(entry, current.ok.state, input, signal, overdue)
+    if ('failure' in asked) return asked
+    if (overdue) {
       active.stage = finishing(
         entry.execution,
         {
@@ -747,11 +752,6 @@ export function createModelDriver<P>(
         { resolved: true },
       )
       return { ok: undefined }
-    }
-    const control = current.ok.state.control
-    if (control.kind === 'requested' && control.intent === 'cancel' && entry.cancelAsked !== true) {
-      entry.cancelAsked = true
-      await send.cancelJob?.(entry.demand, signal).catch(() => 'unavailable' as const)
     }
     const follow = send.follow
     if (follow === undefined)

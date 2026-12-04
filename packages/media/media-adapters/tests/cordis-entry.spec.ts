@@ -119,7 +119,9 @@ describe('the ./cordis entry', () => {
           call: 'mcall_1' as never,
           holder,
           mediaType: 'image/png',
-          bytes: new Uint8Array([1]),
+          bytes: (async function* () {
+            yield new Uint8Array([1])
+          })(),
         },
         new AbortController().signal,
       )

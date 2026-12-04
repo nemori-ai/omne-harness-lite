@@ -39,4 +39,20 @@ export const FAL_RECORDS: readonly GenerationRecord[] = [
         'fal.ai queue interface, measured 2026-12-02 (probes A, C, E): the submission answers 200 with request_id, status and the status, response and cancel addresses; the result carries the images and the response header x-fal-billable-units; invalid parameters surface only when the result is taken (422); a cancelled request ends COMPLETED with error_type client_cancelled and its result answers 499.',
     },
   },
+  {
+    name: 'fal-ai/ltx-video',
+    revision: '1',
+    route: { provider: 'fal', model: 'fal-ai/ltx-video' },
+    status: 'current',
+    generation: {
+      output: 'video',
+      maxProducts: '1',
+      parameters: [{ name: 'prompt', required: true, value: { kind: 'text', maxLength: '2000' } }],
+      wire: { prompt: { field: 'prompt' } },
+    },
+    profile: {
+      evidence:
+        'fal.ai queue interface, measured 2026-12-02 (probes A, C, E): the submission answers 200 with request_id, status and the status, response and cancel addresses; this model is the cheapest text-to-video one by the piece (0.02 a video, price read from the catalog); measured 2026-12-04 (probe ltx-video): the job goes IN_QUEUE, IN_PROGRESS, COMPLETED in about 30 seconds, the result names its video as { url, content_type: video/mp4, file_name, file_size } and reports no billable units header, so its usage and cost stay unknown.',
+    },
+  },
 ]

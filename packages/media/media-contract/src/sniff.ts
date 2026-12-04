@@ -25,6 +25,7 @@ const SIGNATURES: readonly Signature[] = [
     bytes: ascii('RIFF'),
     also: { offset: 8, bytes: ascii('WAVE') },
   },
+  { mediaType: 'video/mp4', offset: 4, bytes: ascii('ftyp') },
   { mediaType: 'application/pdf', offset: 0, bytes: ascii('%PDF-') },
 ]
 
@@ -66,6 +67,7 @@ export function sniffMediaType(head: Uint8Array): string | null {
 
 export function modalityOf(mediaType: string): Modality {
   if (mediaType.startsWith('image/')) return 'image'
+  if (mediaType.startsWith('video/')) return 'video'
   if (mediaType.startsWith('audio/')) return 'voice'
   return 'file'
 }

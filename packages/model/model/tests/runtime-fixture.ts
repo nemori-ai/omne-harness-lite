@@ -15,6 +15,7 @@ import {
 } from '@omne-harness/model-contract'
 import {
   type JobAnswer,
+  type JobCancelAnswer,
   type ModelCommands,
   type ModelRetryPolicy,
   type Publication,
@@ -189,6 +190,7 @@ export function runtimeFixture(
   const jobAnswers: JobAnswer[] = []
   const jobAsks: { readonly call: ModelCallId; readonly dispatch: string }[] = []
   const cancels: string[] = []
+  let cancelAnswer: JobCancelAnswer = 'requested'
   const resources: SendResources<typeof f.principal> = {
     async follow({ job }, _signal) {
       jobAsks.push({ call: f.admit.call, dispatch: job.id })
@@ -196,7 +198,7 @@ export function runtimeFixture(
     },
     async cancelJob({ job }) {
       cancels.push(job.id)
-      return 'requested'
+      return cancelAnswer
     },
     async acquire(demand) {
       const stream = channel(demand.call)
@@ -319,6 +321,10 @@ export function runtimeFixture(
     jobAnswers,
     jobAsks,
     cancels,
+    /** What the send boundary answers when the driver asks an upstream to stop. */
+    setCancelAnswer(answer: JobCancelAnswer) {
+      cancelAnswer = answer
+    },
     preserveInputs,
     openInputs,
     publications,

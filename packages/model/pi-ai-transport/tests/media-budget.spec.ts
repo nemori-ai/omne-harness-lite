@@ -29,10 +29,10 @@ const IMAGE_LIMITS: ModelMediaLimits = {
 const ORIGINAL = 4_000
 const DERIVATIVES: Readonly<Record<number, number>> = { 2048: 500, 1024: 120, 512: 30 }
 
-function referenceBlock(key: string): ContentBlock {
+function referenceBlock(key: string, id = `block-${key}`): ContentBlock {
   const judged = judgeContentBlock({
     kind: 'image',
-    id: `block-${key}`,
+    id,
     visibility: { toHuman: true, toModel: true },
     ref: {
       storage: 'tests',
@@ -287,6 +287,64 @@ describe('the whole-request limit of an LLM request', () => {
       kind: 'over-limit',
       actual: String(size),
     })
+  })
+
+  it('reads a picture that appears again once, and names it once in the receipt', async () => {
+    const repeated: LlmModelRequest = {
+      ...REQUEST,
+      system: [
+        referenceBlock('a', 'block-a-old'),
+        referenceBlock('b'),
+        referenceBlock('a', 'block-a-new'),
+      ],
+    }
+    const { reads, prepare } = setup(undefined)
+    const sent = await materializeOf(await prepare(repeated))
+    if ('failure' in sent) throw new Error(`expected a send: ${JSON.stringify(sent.failure)}`)
+    expect(reads).toEqual([
+      { key: 'a', step: null },
+      { key: 'b', step: null },
+    ])
+    expect(sent.receipt.media?.map(each => each.reference.key)).toEqual(['a', 'b'])
+    await sent.close()
+  })
+
+  it('cuts an older picture before one that appears again later', async () => {
+    const repeated: LlmModelRequest = {
+      ...REQUEST,
+      system: [
+        referenceBlock('a', 'block-a-old'),
+        referenceBlock('b'),
+        referenceBlock('a', 'block-a-new'),
+      ],
+    }
+    const sent = await materializeOf(await setup(10_000).prepare(repeated))
+    if ('failure' in sent) throw new Error(`expected a send: ${JSON.stringify(sent.failure)}`)
+    expect(sent.receipt.media?.map(each => [each.reference.key, each.bytes])).toEqual([
+      ['a', '4000'],
+      ['b', '500'],
+    ])
+    await sent.close()
+  })
+
+  it('keeps every place a repeated picture appears, and omits the older picture instead', async () => {
+    const repeated: LlmModelRequest = {
+      ...REQUEST,
+      system: [
+        referenceBlock('a', 'block-a-old'),
+        referenceBlock('b'),
+        referenceBlock('a', 'block-a-new'),
+      ],
+    }
+    const sent = await materializeOf(await setup(4_200).prepare(repeated))
+    if ('failure' in sent) throw new Error(`expected a send: ${JSON.stringify(sent.failure)}`)
+    expect(sent.receipt.media?.map(each => [each.reference.key, each.bytes])).toEqual([
+      ['a', '500'],
+    ])
+    expect(sent.receipt.omitted?.map(each => [each.reference.key, each.reason])).toEqual([
+      ['b', 'request-over-limit'],
+    ])
+    await sent.close()
   })
 
   it('fits only the images of a request, never a document it refers to', () => {
