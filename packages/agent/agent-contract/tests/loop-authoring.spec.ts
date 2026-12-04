@@ -75,4 +75,10 @@ describe('the authoring of the loop definition category (C211)', () => {
     expect(written).toContain('defaultLoop names the loop')
     expect(written).toContain('allowedLoops lists the loops')
   })
+
+  it('says that a map body keeps variables of its own and what an output schema of chat may say', () => {
+    const written = loopDefinitionCategoryDisplay.authoring ?? ''
+    expect(written).toContain('A body has vars of its own')
+    expect(written).toContain('sets additionalProperties to false')
+  })
 })

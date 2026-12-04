@@ -51,7 +51,7 @@ const given = (fields: Fields, names: Readonly<Record<string, string>>): Params 
 
 /** The parameters of the call as Model's named call takes them: the fields of the node under its names. */
 function paramsOf({ command, fields }: LoopNamedCall): Params {
-  const { model = null, state = null, options = null } = fields
+  const { model = null, state = null, instructions = null, options = null } = fields
   if (command === 'generate') return given(fields, { model: 'model', parameters: 'parameters' })
   if (command === 'live') {
     const names = { model: 'model', instructions: 'instructions', history: 'history' }
@@ -61,7 +61,7 @@ function paramsOf({ command, fields }: LoopNamedCall): Params {
     const names = { model: 'model', prompt: 'prompt', system: 'system', media: 'media' }
     return given(fields, { ...names, max_output_tokens: 'maxOutputTokens', output: 'output' })
   }
-  const asking = { type: 'choice', criteria: options }
+  const asking = { type: 'choice', instructions, criteria: options }
   return { model, ask: { state, questions: { [QUESTION]: asking } } }
 }
 

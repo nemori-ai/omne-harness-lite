@@ -18,9 +18,9 @@ export const LOOP_NODE_SUMMARIES = {
   runtime_context:
     'Reads the named blocks of the runtime context. answer.values maps each block to its value. answer.missing lists the blocks that were not there.',
   media: 'Reads the media in ref as its original or as text. answer.data holds what it read.',
-  chat: 'Asks the model in model one question: prompt, with system and media when given. answer has text, and limit is true when the reply stopped at its output limit. With output, a JSON Schema, answer.value is the reply read by that schema.',
+  chat: 'Asks the model in model one question: prompt, with system and media when given. answer has text, and limit is true when the reply stopped at its output limit. With output, a JSON Schema, answer.value is the reply read by that schema. The schema is of a subset: the top is an object, and every object gives properties, lists each of them once in required and sets additionalProperties to false. An array gives items. Any other value gives one type (string, number, integer, boolean or null) and may give enum. Any schema may give description.',
   decide:
-    'Asks the decisions model in model to choose one of options for state. The node leaves by the name of the chosen option, and answer.choice is that name.',
+    'Asks the decisions model in model one question about state: instructions say what to judge, and the model chooses one of options. The node leaves by the name of the chosen option, and answer.choice is that name.',
   generate:
     'Asks the generation model in model to make media from parameters. answer.products lists each product with kind and ref.',
   live_open:

@@ -54,7 +54,7 @@ export type AdmissionPorts = Readonly<{
 
 type Performed = Readonly<{ outcome: string; detail: string | null }>
 
-const SAID = ['reason', 'mode', 'model', 'kind'] as const
+const SAID = ['refusal', 'reason', 'mode', 'model', 'kind'] as const
 
 function performedOf(answer: InProcessAnswer, operation: string): Performed {
   if (answer.kind === 'not-executed')
@@ -62,8 +62,13 @@ function performedOf(answer: InProcessAnswer, operation: string): Performed {
       ? { outcome: 'unsupported', detail: operation }
       : { outcome: 'basis-unavailable', detail: null }
   const body = (answer.body ?? {}) as Record<string, unknown>
-  const said = SAID.map(key => body[key]).find(value => value !== undefined)
-  return { outcome: answer.outcome, detail: typeof said === 'string' ? said : null }
+  const found = SAID.map(key => body[key]).find(value => value !== undefined)
+  const said = typeof found === 'string' ? found : null
+  const more = typeof body['detail'] === 'string' ? body['detail'] : null
+  return {
+    outcome: answer.outcome,
+    detail: said === null || more === null ? (said ?? more) : `${said}: ${more}`,
+  }
 }
 
 function userMessageOf(text: string): Message | undefined {

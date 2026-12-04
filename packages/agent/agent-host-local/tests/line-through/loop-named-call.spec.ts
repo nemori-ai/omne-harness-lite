@@ -51,6 +51,7 @@ const deciding = graphOf({
   kind: 'decide',
   model: "'d-1'",
   state: "{'n': 1 + 1}",
+  instructions: "'Keep ' + string(2) + '?'",
   options: { keep: 'worth it', drop: null },
   exits: {
     keep: leave('"kept"'),
@@ -324,7 +325,12 @@ describe('a node that calls a model by its name (C207)', () => {
   it('a decision records the options its node writes and leaves by the one the model chose', async () => {
     const { calls, seen } = port({ read: () => ({ ok: true, choice: 'drop' }) })
     const { admitted, ofCall, history } = await ran(deciding, { namedCalls: calls }, 'decide')
-    const fields = { model: 'd-1', state: { n: 2 }, options: { keep: 'worth it', drop: null } }
+    const fields = {
+      model: 'd-1',
+      state: { n: 2 },
+      instructions: 'Keep 2?',
+      options: { keep: 'worth it', drop: null },
+    }
     const target = { kind: 'model', named: 'decide' }
     expect(ofCall[0]).toMatchObject({ kind: 'asked', target, request: fields })
     expect(seen.gate.at(-1)).toEqual({ command: 'decide', fields })

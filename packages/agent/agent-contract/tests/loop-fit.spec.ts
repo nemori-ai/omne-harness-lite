@@ -70,6 +70,7 @@ describe('what a loop asks of the definition it runs for', () => {
         kind: 'decide',
         model: "'d'",
         state: "'s'",
+        instructions: "'i'",
         options: { yes: null, no: null },
         outcomes: ['yes', 'no', 'refused', ...ends],
       }),

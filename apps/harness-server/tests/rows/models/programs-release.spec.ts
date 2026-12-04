@@ -17,7 +17,10 @@ import {
 } from '../../support/release-tree.ts'
 
 const QUESTION = 'c8-question: name one prime number'
-const ASK = { state: 'Seven is prime.', questions: { holds: { type: 'noul' } } }
+const ASK = {
+  state: 'Seven is prime.',
+  questions: { holds: { type: 'noul', instructions: 'Is the statement true?' } },
+}
 
 const sse = (events: readonly unknown[]) =>
   `${events.map(event => `data: ${JSON.stringify(event)}\n\n`).join('')}data: [DONE]\n\n`

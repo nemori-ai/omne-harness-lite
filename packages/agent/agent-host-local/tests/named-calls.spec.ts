@@ -43,7 +43,12 @@ const chat: LoopNamedCall = {
 }
 const decide: LoopNamedCall = {
   command: 'decide',
-  fields: { model: 'd-1', state: { line: 1 }, options: { keep: 'worth it', drop: null } },
+  fields: {
+    model: 'd-1',
+    state: { line: 1 },
+    instructions: 'Keep the line?',
+    options: { keep: 'worth it', drop: null },
+  },
 }
 const generate: LoopNamedCall = {
   command: 'generate',
@@ -51,7 +56,13 @@ const generate: LoopNamedCall = {
 }
 const ASK = {
   state: { line: 1 },
-  questions: { choice: { type: 'choice', criteria: { keep: 'worth it', drop: null } } },
+  questions: {
+    choice: {
+      type: 'choice',
+      instructions: 'Keep the line?',
+      criteria: { keep: 'worth it', drop: null },
+    },
+  },
 }
 
 describe('the gate a named call of a loop is judged by', () => {

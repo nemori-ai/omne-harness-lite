@@ -43,6 +43,7 @@ const graphOf = (llm: string, decisions: string) =>
         kind: 'decide',
         model: JSON.stringify(decisions),
         state: '{"said": said}',
+        instructions: '"Is the build green, going by what was said?"',
         options: { holds: 'the build is green', fails: 'the build is not green' },
         exits: {
           holds: leave('"the model said " + said + " and the build holds"'),
@@ -128,6 +129,7 @@ describe('a loop whose nodes call models by their names, on the release tree (C2
         expect(asked.at(-1)?.questions).toEqual({
           choice: {
             type: 'choice',
+            instructions: 'Is the build green, going by what was said?',
             criteria: { holds: 'the build is green', fails: 'the build is not green' },
           },
         })

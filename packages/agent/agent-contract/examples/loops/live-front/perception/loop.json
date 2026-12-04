@@ -24,6 +24,7 @@
       "kind": "decide",
       "model": "'openai/gpt-6-luna-decisions'",
       "state": "{'heard': heard}",
+      "instructions": "'Should the one answering the call hear this now?'",
       "options": {
         "tell": "the one answering the call should know this now",
         "skip": "nothing worth passing on"

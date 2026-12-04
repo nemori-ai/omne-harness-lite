@@ -65,7 +65,10 @@ const OPTIONS = z
 const SOURCES = z.array(z.string().min(1)).min(1)
 const DETACHED = { field: 'detach', equals: true, outcomes: ['backgrounded', 'failed', 'blocked'] }
 
-const OUTPUT = z.record(z.string(), z.json()).refine(schema => 'ok' in readOutputSchema(schema))
+const OUTPUT = z.record(z.string(), z.json()).superRefine((schema, ctx) => {
+  const read = readOutputSchema(schema)
+  if ('failure' in read) ctx.addIssue({ code: 'custom', message: read.failure })
+})
 
 const expression = (required: boolean): LoopFieldRule => ({ form: 'expression', required })
 const literal = (accepts: z.ZodType, required = false): LoopFieldRule => ({
@@ -175,6 +178,7 @@ export const LOOP_DEFINITION_CATALOG = {
     fields: {
       model: expression(true),
       state: expression(true),
+      instructions: expression(true),
       options: literal(OPTIONS, true),
     },
     outcomes: DECIDE_ENDS,

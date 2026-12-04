@@ -298,6 +298,20 @@ describe('what the check refuses in the shape of a graph', () => {
         expect(placed({ ...chat, output: bad, exits: all })).toContainEqual(wrong('invalid-field'))
     })
 
+    it('says why an output schema is not of the subset, in the words of the shared reading of it', () => {
+      const graph = fanning()
+      graph['nodes']['each']['body']['nodes']['read'] = {
+        kind: 'chat',
+        model: "'m-1'",
+        prompt: "'who'",
+        output: { type: 'object', properties: { city: { type: 'string' } }, required: ['city'] },
+        exits: exits('reply', 'failed', 'blocked'),
+      }
+      const parsed = parseLoopGraph(graph, LOOP_DEFINITION_CATALOG)
+      const reasons = 'failure' in parsed ? parsed.failure.map(problem => problem.reason) : []
+      expect(reasons).toContainEqual(expect.stringContaining('additionalProperties is not false'))
+    })
+
     it('generate takes a model and its parameters, and leaves by made, failed or blocked', () => {
       const generate = { kind: 'generate', model: "'g-1'", parameters: "{'prompt': 'a cat'}" }
       expect(placed({ ...generate, exits: exits('made', 'failed', 'blocked') })).toEqual([])
@@ -310,8 +324,14 @@ describe('what the check refuses in the shape of a graph', () => {
       kind: 'decide',
       model: "'d-1'",
       state: "{'line': item}",
+      instructions: "'Is the line worth keeping?'",
       options: { keep: 'the line is worth keeping', drop: null },
     }
+    it('decide asks with the instructions it writes: a decide without them is refused', () => {
+      const { instructions: _stem, ...stemless } = decide
+      const all = exits('keep', 'drop', 'refused', 'failed', 'blocked')
+      expect(placed({ ...stemless, exits: all })).toEqual([wrong('missing-field')])
+    })
     it('decide has one outcome for each option it writes, beside refused, failed and blocked', () => {
       const all = exits('keep', 'drop', 'refused', 'failed', 'blocked')
       expect(placed({ ...decide, exits: all })).toEqual([])
