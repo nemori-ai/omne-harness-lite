@@ -183,7 +183,7 @@ export type Axis<T extends Span = Step> = Readonly<{
   byTheClock?: boolean
 }>
 
-export type Budget = Readonly<{ reads: number; viewed: number; from: string }>
+export type Budget = Readonly<{ reads?: number; viewed: number; from: string }>
 export type UnitBudget = Readonly<{ commits: number; reads: number; from: string }>
 
 const spanOf = (axis: Readonly<{ span?: string }>): string => axis.span ?? 'a step'
@@ -267,14 +267,21 @@ function boundsOf(axis: Pick<Axis, 'span' | 'budget' | 'unit'>): Bound[] {
     budget === undefined
       ? []
       : [
-          {
-            name: `${nameOf(READS, axis)} within the design budget`,
-            from: budget.from,
-            budget: budget.reads,
-            of: READS.of,
-            over: SAME_BYTES,
-            under: { detail: 'the commits of the same step, under the budget', of: COMMITS.of },
-          },
+          ...(budget.reads === undefined
+            ? []
+            : [
+                {
+                  name: `${nameOf(READS, axis)} within the design budget`,
+                  from: budget.from,
+                  budget: budget.reads,
+                  of: READS.of,
+                  over: SAME_BYTES,
+                  under: {
+                    detail: 'the commits of the same step, under the budget',
+                    of: COMMITS.of,
+                  },
+                },
+              ]),
           {
             name: `${nameOf(READS, axis)} that a view of the writer answers`,
             from: budget.from,
