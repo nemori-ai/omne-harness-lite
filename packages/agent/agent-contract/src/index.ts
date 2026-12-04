@@ -76,6 +76,7 @@ export {
   isLoopDetachAction,
   loopCallAction,
   loopDetachAction,
+  loopLiveAction,
   loopReadAction,
   stepOfToolAction,
   toolActionOf,
@@ -146,6 +147,7 @@ export type * from './loop-journal.ts'
 export { LOOP_RECORD_SCHEMA } from './loop-journal.ts'
 export {
   AGENT_POINTS,
+  answersAtOnce,
   extendLoopRecord,
   foldLoopRecord,
   LOOP_CARD_CLOSINGS,

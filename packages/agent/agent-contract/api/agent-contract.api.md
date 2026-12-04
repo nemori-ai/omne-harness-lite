@@ -204,6 +204,7 @@
 - `LoopAdoptionPin` · `loop-record-shape.d.ts`
 - `LoopAnswer` · `loop-record-shape.d.ts`
 - `LoopAsks` · `loop-fit.d.ts`
+- `LoopAtOnceTarget` · `loop-record-shape.d.ts`
 - `LoopAttendance` · `loop-unattended.d.ts`
 - `LoopBound` · `loop-graph.d.ts`
 - `LoopCall` · `loop-record-shape.d.ts`
@@ -243,6 +244,7 @@
 - `LoopJournalOpen` · `loop-journal.d.ts`
 - `LoopKinds` · `loop-fit.d.ts`
 - `LoopLack` · `loop-fit.d.ts`
+- `LoopLiveTarget` · `loop-record-shape.d.ts`
 - `LoopMapNode` · `loop-graph.d.ts`
 - `LoopMedia` · `loop-ports.d.ts`
 - `LoopMediaAnswer` · `loop-ports.d.ts`
@@ -380,6 +382,7 @@
 - `admissionPassageOf` · `identity.d.ts`
 - `agentBodyContract` · `body-contract.d.ts`
 - `agentDefinitionCategoryDisplay` · `body-contract.d.ts`
+- `answersAtOnce` · `loop-record.d.ts`
 - `awaitsOutcome` · `identity.d.ts`
 - `cardDraftOf` · `judge-output.d.ts`
 - `cardRequestOf` · `judge-output.d.ts`
@@ -451,6 +454,7 @@
 - `loopGraphNeeds` · `loop-fit.d.ts`
 - `loopHumanWaits` · `loop-record.d.ts`
 - `loopLackText` · `loop-fit.d.ts`
+- `loopLiveAction` · `identity.d.ts`
 - `loopNamedCallOf` · `loop-named.d.ts`
 - `loopNeeds` · `loop-fit.d.ts`
 - `loopNodeExits` · `loop-graph.d.ts`
@@ -2066,6 +2070,7 @@ export declare function toolActionOf(step: StepId, ordinal: number): ReturnType<
 export declare function stepOfToolAction(position: string): StepId | null;
 export declare function loopCallAction(call: number, attempt?: number): ReturnType<typeof decodeActionId>;
 export declare function loopDetachAction(call: number, attempt?: number): ReturnType<typeof decodeActionId>;
+export declare function loopLiveAction(call: number): ReturnType<typeof decodeActionId>;
 export declare function loopReadAction(call: number): ReturnType<typeof decodeActionId>;
 export declare const isLoopDetachAction: (position: string) => boolean;
 export declare function awaitsOutcome(position: string): boolean;
@@ -2120,7 +2125,7 @@ export { judgeHandoffPrepare, judgeInputOrigin } from './judge-handoff.ts';
 export { DECISION_CARD_DRAFT_SCHEMA, POINT_OUTPUTS, cardDraftOf, cardRequestOf, judgeCardDraft, judgeExtensionOutput, judgeInjectedReminder, } from './judge-output.ts';
 export type { ExtensionOutputJudgeInput, PointOutputKey, PointOutputs } from './judge-output.ts';
 export type { AgentDefinition, AgentDefinitionListing, AgentType, AssetReference, AttributeDeclaration, AttributeItem, CapabilityRef, InstructionSection, } from './definition.ts';
-export { AGENT_IDENTITY_MAX_LENGTH, admissionActionOf, awaitsOutcome, isLoopDetachAction, loopCallAction, loopDetachAction, loopReadAction, stepOfToolAction, toolActionOf, admissionPassageOf, nestedActionOf, nestedPositionOf, decodeActionBatchId, decodeActionId, decodeAgentExecutionId, decodeAgentInstanceId, decodeAgentOperationId, decodeAgentRegistrationId, decodeCardRoundId, decodeCompactionOperationId, decodeCompactionTaskId, decodeConsumptionId, decodeExecutionAttachmentId, decodeExecutionRevision, decodeInputBatchId, decodeInputId, decodePassageId, decodeReplyAdmissionPageCursor, decodeReplyAdmissionSequence, decodeStepId, judgeAccess, judgeAdoption, judgeAuthority, judgeEvidence, } from './identity.ts';
+export { AGENT_IDENTITY_MAX_LENGTH, admissionActionOf, awaitsOutcome, isLoopDetachAction, loopCallAction, loopDetachAction, loopLiveAction, loopReadAction, stepOfToolAction, toolActionOf, admissionPassageOf, nestedActionOf, nestedPositionOf, decodeActionBatchId, decodeActionId, decodeAgentExecutionId, decodeAgentInstanceId, decodeAgentOperationId, decodeAgentRegistrationId, decodeCardRoundId, decodeCompactionOperationId, decodeCompactionTaskId, decodeConsumptionId, decodeExecutionAttachmentId, decodeExecutionRevision, decodeInputBatchId, decodeInputId, decodePassageId, decodeReplyAdmissionPageCursor, decodeReplyAdmissionSequence, decodeStepId, judgeAccess, judgeAdoption, judgeAuthority, judgeEvidence, } from './identity.ts';
 export type * from './evaluation.ts';
 export type * from './compaction.ts';
 export { COMPACTION_FAILURES, compactionGeneration, compactionRequestText, compactionInputText, } from './compaction.ts';
@@ -2144,7 +2149,7 @@ export type * from './loop-outcome.ts';
 export { loopConclusion } from './loop-outcome.ts';
 export type * from './loop-journal.ts';
 export { LOOP_RECORD_SCHEMA } from './loop-journal.ts';
-export { AGENT_POINTS, extendLoopRecord, foldLoopRecord, LOOP_CARD_CLOSINGS, loopHumanWaits, loopObligations, loopSendable, NEEDS_COMPACTION, } from './loop-record.ts';
+export { AGENT_POINTS, answersAtOnce, extendLoopRecord, foldLoopRecord, LOOP_CARD_CLOSINGS, loopHumanWaits, loopObligations, loopSendable, NEEDS_COMPACTION, } from './loop-record.ts';
 export { decodeLoopRecordEntry } from './loop-record-codec.ts';
 export type { BatchJudgment, Judgment, OutputRefusalReason, RefusalReason } from './judgment.ts';
 export type * from './action-qualification.ts';
@@ -2755,6 +2760,62 @@ export declare const LOOP_DEFINITION_CATALOG: {
         readonly variants: readonly [
         ];
     };
+    readonly live_open: {
+        readonly where: 'anywhere';
+        readonly fields: {
+            readonly model: LoopFieldRule;
+            readonly instructions: LoopFieldRule;
+            readonly history: LoopFieldRule;
+            readonly voice: LoopFieldRule;
+        };
+        readonly outcomes: readonly [
+            "opened",
+            "failed",
+            "blocked"
+        ];
+        readonly uses: readonly [
+            {
+                readonly of: 'model';
+                readonly kind: 'live';
+            }
+        ];
+        readonly variants: readonly [
+        ];
+    };
+    readonly live_say: {
+        readonly where: 'anywhere';
+        readonly fields: {
+            readonly call: LoopFieldRule;
+            readonly use: LoopFieldRule;
+            readonly about: LoopFieldRule;
+            readonly content: LoopFieldRule;
+        };
+        readonly outcomes: readonly [
+            "taken",
+            "seen",
+            "refused",
+            "unavailable"
+        ];
+        readonly uses: readonly [
+        ];
+        readonly variants: readonly [
+        ];
+    };
+    readonly live_end: {
+        readonly where: 'anywhere';
+        readonly fields: {
+            readonly call: LoopFieldRule;
+        };
+        readonly outcomes: readonly [
+            "requested",
+            "settled",
+            "unavailable"
+        ];
+        readonly uses: readonly [
+        ];
+        readonly variants: readonly [
+        ];
+    };
     readonly agent: {
         readonly where: 'anywhere';
         readonly fields: {
@@ -3354,7 +3415,7 @@ export type LoopAdoptionPin = Readonly<{
 export type LoopIssueTarget = Readonly<{
     kind: 'model';
     action: ActionId;
-    named?: 'chat' | 'decide' | 'generate';
+    named?: 'chat' | 'decide' | 'generate' | 'live';
 }> | Readonly<{
     kind: 'tool';
     tool: string;
@@ -3373,7 +3434,13 @@ export type LoopReadTarget = Readonly<{
     from: LoopReadFrom;
     action: ActionId;
 }>;
-export type LoopEffectTarget = LoopIssueTarget | LoopActTarget | LoopReadTarget;
+export type LoopLiveTarget = Readonly<{
+    kind: 'live';
+    act: 'say' | 'end';
+    action: ActionId;
+}>;
+export type LoopAtOnceTarget = LoopReadTarget | LoopLiveTarget;
+export type LoopEffectTarget = LoopIssueTarget | LoopActTarget | LoopAtOnceTarget;
 export type LoopFinishTarget = Readonly<{
     kind: 'finish';
     outcome: Readonly<{
@@ -3698,12 +3765,13 @@ import { type Outcome } from '@omne-harness/operation-result';
 import type { ActionId } from './identity.ts';
 import type { LoopRecordBreak } from './loop-record-rules.ts';
 export * from './loop-record-shape.ts';
-import type { CallNo, LoopRecordEntry, LoopRecordView, LoopObligation, LoopHumanWait } from './loop-record-shape.ts';
+import type { CallNo, LoopAtOnceTarget, LoopEffectTarget, LoopRecordEntry, LoopRecordView, LoopObligation, LoopHumanWait } from './loop-record-shape.ts';
 export declare function foldLoopRecord(entries: readonly LoopRecordEntry[]): Outcome<LoopRecordView, LoopRecordBreak>;
 export declare function extendLoopRecord(view: LoopRecordView, entries: readonly LoopRecordEntry[]): Outcome<LoopRecordView, LoopRecordBreak>;
 export declare function loopObligations(view: LoopRecordView): readonly LoopObligation[];
 export declare function loopHumanWaits(view: LoopRecordView): readonly LoopHumanWait[];
 export declare function loopSendable(view: LoopRecordView, call: CallNo): readonly ActionId[];
+export declare function answersAtOnce(target: LoopEffectTarget): target is LoopAtOnceTarget;
 ```
 
 ## 声明文件 `loop-unattended.d.ts`

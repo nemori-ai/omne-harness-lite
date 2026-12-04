@@ -2,6 +2,7 @@ import type { ContentReference } from '@omne-harness/content-block'
 import type {
   DecisionsModelRequest,
   GenerationModelRequest,
+  LiveModelRequest,
   LlmModelRequest,
   NamedCallEnd,
   NamedCallOrigin,
@@ -10,11 +11,13 @@ import type {
   NamedChat,
   NamedDecision,
   NamedGeneration,
+  NamedLive,
 } from '@omne-harness/model-contract'
 import {
   formNamedChat,
   formNamedDecision,
   formNamedGeneration,
+  formNamedLive,
   namedCallEnd,
 } from '@omne-harness/model-contract'
 import { expectTypeOf, it } from 'vitest'
@@ -30,17 +33,24 @@ it('each kind of named call forms the fixed request of its kind of model, or say
   expectTypeOf<Formed<typeof formNamedGeneration<string>>>().toEqualTypeOf<
     { ok: GenerationModelRequest } | { failure: NamedCallRefusal }
   >()
+  expectTypeOf<Formed<typeof formNamedLive<string>>>().toEqualTypeOf<
+    { ok: LiveModelRequest } | { failure: NamedCallRefusal }
+  >()
   expectTypeOf<NamedCallRefusal['kind']>().toEqualTypeOf<'unavailable' | 'refused'>()
 })
 
 it('a named call is asked with what the caller gave: the ports of Model, whose call it is, and the fields of its kind', () => {
   expectTypeOf<Parameters<typeof formNamedChat<string>>[0]>().toEqualTypeOf<
-    NamedCallPorts<string>
+    Pick<NamedCallPorts<string>, 'profiles' | 'requests'>
+  >()
+  expectTypeOf<Parameters<typeof formNamedLive<string>>[0]>().toEqualTypeOf<
+    Pick<NamedCallPorts<string>, 'lives'>
   >()
   expectTypeOf<Parameters<typeof formNamedChat<string>>[2]>().toEqualTypeOf<NamedCallOrigin>()
   expectTypeOf<NonNullable<NamedChat['media']>[number]>().toEqualTypeOf<ContentReference>()
   expectTypeOf<NamedDecision['ask']>().toBeUnknown()
   expectTypeOf<NamedGeneration['parameters'][string]>().toBeUnknown()
+  expectTypeOf<NonNullable<NamedLive['history']>[number]>().toBeUnknown()
 })
 
 it('the end of a named call is one of three, and only a completed one says whether it hit the output limit', () => {

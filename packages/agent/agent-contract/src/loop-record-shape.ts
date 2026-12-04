@@ -31,7 +31,7 @@ export type LoopAdoptionPin = Readonly<{
 }>
 
 export type LoopIssueTarget =
-  | Readonly<{ kind: 'model'; action: ActionId; named?: 'chat' | 'decide' | 'generate' }>
+  | Readonly<{ kind: 'model'; action: ActionId; named?: 'chat' | 'decide' | 'generate' | 'live' }>
   | Readonly<{ kind: 'tool'; tool: string; action: ActionId }>
   | Readonly<{ kind: 'compact'; action: ActionId }>
 
@@ -39,10 +39,14 @@ export type LoopReadFrom = 'runtime_context' | 'media'
 
 export type LoopActTarget = Readonly<{ kind: 'act'; actions: readonly ActionId[] }>
 
-/** A read is asked and answered at once: it never goes out, so it is never issued. */
 export type LoopReadTarget = Readonly<{ kind: 'read'; from: LoopReadFrom; action: ActionId }>
 
-export type LoopEffectTarget = LoopIssueTarget | LoopActTarget | LoopReadTarget
+export type LoopLiveTarget = Readonly<{ kind: 'live'; act: 'say' | 'end'; action: ActionId }>
+
+/** Asked and answered at once, never issued: a read has no effect; Model knows a say or an end again by its identity. */
+export type LoopAtOnceTarget = LoopReadTarget | LoopLiveTarget
+
+export type LoopEffectTarget = LoopIssueTarget | LoopActTarget | LoopAtOnceTarget
 
 export type LoopFinishTarget = Readonly<{
   kind: 'finish'

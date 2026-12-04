@@ -12,6 +12,7 @@ import type {
   LoopIssueTarget,
   LoopReadTarget,
   LoopActTarget,
+  LoopAtOnceTarget,
   LoopEffectTarget,
   LoopAnswer,
   LoopRecordEntry,
@@ -666,6 +667,13 @@ function concluded(draft: Draft, call: CallNo, index: number): Step {
   })
 }
 
+const AT_ONCE: ReadonlySet<string> = new Set(['read', 'live'])
+
+/** Whether a call of this target is answered at once: asked and fed in one commit, never issued. */
+export function answersAtOnce(target: LoopEffectTarget): target is LoopAtOnceTarget {
+  return AT_ONCE.has(target.kind)
+}
+
 function fedTo(draft: Draft, call: CallNo, answer: LoopAnswer): Step {
   return settle(draft, call, found => {
     if (found.fed) return 'settled'
@@ -688,7 +696,7 @@ function fedTo(draft: Draft, call: CallNo, answer: LoopAnswer): Step {
       return 'answer-shape'
     if (batched && actsOf(draft, call).some(act => act.slot === null)) return 'unanswered'
     if (answer.kind === 'slots' && actsOf(draft, call).some(act => !act.said)) return 'unsaid'
-    if (found.kind === 'asked' && !batched && found.target.kind !== 'read') return 'unanswered'
+    if (found.kind === 'asked' && !batched && !answersAtOnce(found.target)) return 'unanswered'
     draft.fed.push(call)
     return { ...found, fed: true }
   })

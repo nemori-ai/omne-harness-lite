@@ -189,6 +189,37 @@ export const LOOP_DEFINITION_CATALOG = {
     uses: [{ of: 'model', kind: 'generation' }],
     variants: [],
   },
+  live_open: {
+    where: 'anywhere',
+    fields: {
+      model: expression(true),
+      instructions: expression(true),
+      history: expression(false),
+      voice: expression(false),
+    },
+    outcomes: ['opened', 'failed', 'blocked'],
+    uses: [{ of: 'model', kind: 'live' }],
+    variants: [],
+  },
+  live_say: {
+    where: 'anywhere',
+    fields: {
+      call: expression(true),
+      use: literal(z.enum(['directive', 'context', 'speak']), true),
+      about: expression(false),
+      content: expression(true),
+    },
+    outcomes: ['taken', 'seen', 'refused', 'unavailable'],
+    uses: [],
+    variants: [],
+  },
+  live_end: {
+    where: 'anywhere',
+    fields: { call: expression(true) },
+    outcomes: ['requested', 'settled', 'unavailable'],
+    uses: [],
+    variants: [],
+  },
   agent: {
     where: 'anywhere',
     fields: {

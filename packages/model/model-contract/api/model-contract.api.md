@@ -164,6 +164,7 @@
 - `NamedChat` · `named-call.d.ts`
 - `NamedDecision` · `named-call.d.ts`
 - `NamedGeneration` · `named-call.d.ts`
+- `NamedLive` · `named-call.d.ts`
 - `OVER_LIMIT_METRICS` · `profile.d.ts`
 - `Observation` · `call-surface.d.ts`
 - `OutputCursor` · `root.d.ts`
@@ -240,6 +241,7 @@
 - `formNamedChat` · `named-call.d.ts`
 - `formNamedDecision` · `named-call.d.ts`
 - `formNamedGeneration` · `named-call.d.ts`
+- `formNamedLive` · `named-call.d.ts`
 - `isModelKind` · `model-kind.d.ts`
 - `isNativeFileType` · `profile.d.ts`
 - `isProfileOf` · `profile.d.ts`
@@ -1604,7 +1606,7 @@ export type * from './call-surface.ts';
 export type * from './decision-call.ts';
 export { DECISION_REPRESENTATION, decisionAnswersBlock, decisionAnswersOf, judgeDecisionAsk, } from './decision-call.ts';
 export type * from './named-call.ts';
-export { formNamedChat, formNamedDecision, formNamedGeneration, namedCallEnd, namedCallProducts, namedCallReply, } from './named-call.ts';
+export { formNamedChat, formNamedDecision, formNamedGeneration, formNamedLive, namedCallEnd, namedCallProducts, namedCallReply, } from './named-call.ts';
 export { outputMisfit, outputSchemaDefect, outputValueOf, readOutputSchema, } from './output-schema.ts';
 export type * from './dispatch-facts.ts';
 export type * from './live-call.ts';
@@ -2034,14 +2036,16 @@ import { type Outcome } from '@omne-harness/operation-result';
 import type { ResultPart } from './call-surface.ts';
 import type { ModelDecisionPreparation } from './decision-preparation.ts';
 import type { ModelGenerationPreparation } from './generation-preparation.ts';
+import type { ModelLivePreparation } from './live-preparation.ts';
 import { type ModelProfiles, type ModelRequestPreparation } from './profile.ts';
 import type { DurableEvidence, Termination } from './result.ts';
-import type { Access, Adoption, DecisionsModelRequest, GenerationModelRequest, LlmModelRequest } from './root.ts';
+import type { Access, Adoption, DecisionsModelRequest, GenerationModelRequest, LiveModelRequest, LlmModelRequest } from './root.ts';
 export type NamedCallPorts<P> = Readonly<{
     profiles(): ModelProfiles<P> | undefined;
     requests(): ModelRequestPreparation<P> | undefined;
     decisions(): ModelDecisionPreparation<P> | undefined;
     generations(): ModelGenerationPreparation<P> | undefined;
+    lives(): ModelLivePreparation<P> | undefined;
 }>;
 export type NamedCallOrigin = Readonly<{
     evidence: DurableEvidence;
@@ -2050,7 +2054,7 @@ export type NamedCallOrigin = Readonly<{
 }>;
 export type NamedCallRefusal = Readonly<{
     kind: 'unavailable' | 'refused';
-    code: 'unreachable' | 'unreadable' | 'unformed' | 'no-such-model' | 'not-selectable' | 'invalid-content' | 'invalid-system' | 'invalid-output' | 'not-a-decision' | 'cannot-generate' | 'prepare';
+    code: 'unreachable' | 'unreadable' | 'unformed' | 'no-such-model' | 'not-selectable' | 'invalid-content' | 'invalid-system' | 'invalid-output' | 'not-a-decision' | 'cannot-generate' | 'cannot-talk' | 'prepare';
     text: string;
 }>;
 export type NamedChat = Readonly<{
@@ -2065,13 +2069,20 @@ export type NamedDecision = Readonly<{
     model: string;
     ask: unknown;
 }>;
+export type NamedLive = Readonly<{
+    model: string;
+    instructions: string;
+    history?: readonly unknown[] | undefined;
+    voice?: string | undefined;
+}>;
 export type NamedGeneration = Readonly<{
     model: string;
     parameters: Readonly<Record<string, unknown>>;
 }>;
-export declare function formNamedChat<P>(ports: NamedCallPorts<P>, access: Access<P>, origin: NamedCallOrigin, chat: NamedChat): Promise<Outcome<LlmModelRequest, NamedCallRefusal>>;
-export declare function formNamedDecision<P>(ports: NamedCallPorts<P>, access: Access<P>, origin: NamedCallOrigin, { model, ask: given }: NamedDecision): Promise<Outcome<DecisionsModelRequest, NamedCallRefusal>>;
-export declare function formNamedGeneration<P>(ports: NamedCallPorts<P>, access: Access<P>, origin: NamedCallOrigin, { model, parameters }: NamedGeneration): Promise<Outcome<GenerationModelRequest, NamedCallRefusal>>;
+export declare function formNamedChat<P>(ports: Pick<NamedCallPorts<P>, 'profiles' | 'requests'>, access: Access<P>, origin: NamedCallOrigin, chat: NamedChat): Promise<Outcome<LlmModelRequest, NamedCallRefusal>>;
+export declare function formNamedDecision<P>(ports: Pick<NamedCallPorts<P>, 'decisions'>, access: Access<P>, origin: NamedCallOrigin, { model, ask: given }: NamedDecision): Promise<Outcome<DecisionsModelRequest, NamedCallRefusal>>;
+export declare function formNamedLive<P>(ports: Pick<NamedCallPorts<P>, 'lives'>, access: Access<P>, origin: NamedCallOrigin, { model, instructions, history, voice }: NamedLive): Promise<Outcome<LiveModelRequest, NamedCallRefusal>>;
+export declare function formNamedGeneration<P>(ports: Pick<NamedCallPorts<P>, 'generations'>, access: Access<P>, origin: NamedCallOrigin, { model, parameters }: NamedGeneration): Promise<Outcome<GenerationModelRequest, NamedCallRefusal>>;
 export type NamedCallEnd = Readonly<{
     kind: 'failed';
     cause: string;

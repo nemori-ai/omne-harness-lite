@@ -119,6 +119,11 @@ export function loopDetachAction(call: number, attempt = 0): ReturnType<typeof d
   return decodeActionId(attempt === 0 ? `loop-detach-${call}` : `loop-detach-${call}-a${attempt}`)
 }
 
+export function loopLiveAction(call: number): ReturnType<typeof decodeActionId> {
+  if (!counts(call)) return fail({ field: 'ActionId', reason: 'type' })
+  return decodeActionId(`loop-live-${call}`)
+}
+
 /** The action of a read a loop makes: it has no effect and answers at once. */
 export function loopReadAction(call: number): ReturnType<typeof decodeActionId> {
   if (!counts(call)) return fail({ field: 'ActionId', reason: 'type' })

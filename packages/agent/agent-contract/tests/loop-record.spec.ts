@@ -18,6 +18,7 @@ import {
   type InputBatchId,
   type LoopEffectTarget,
   type LoopIssueTarget,
+  type LoopLiveTarget,
   type LoopReadTarget,
   type LoopRecordEntry,
   type LoopRecordView,
@@ -652,6 +653,37 @@ describe('reading a stored entry', () => {
     expect(decodeLoopRecordEntry(strayed)).toMatchObject({
       failure: expect.stringContaining('the field "from"'),
     })
+  })
+
+  it('reads a live call opened by its name, and a say or an end of it as asked then fed, never issued (C216)', () => {
+    const live = (call: number, act: 'say' | 'end'): LoopLiveTarget => ({
+      kind: 'live',
+      act,
+      action: action(`loop-live-${call}`),
+    })
+    const opening = { kind: 'model', action: action('loop-call-1'), named: 'live' } as const
+    const entries = [
+      ADOPTED,
+      { kind: 'asked', call: 1, target: opening, request: { model: 'v-1', instructions: 'hi' } },
+      agentPass(1, 'before_action'),
+      agentPassed(1, 'before_action'),
+      { kind: 'issued', call: 1, target: opening },
+      { kind: 'fed', call: 1, answer: { kind: 'inline', value: { opened: { call: 'ref-1' } } } },
+      { kind: 'asked', call: 2, target: live(2, 'say'), request: { use: 'speak', content: 'hi' } },
+      { kind: 'fed', call: 2, answer: { kind: 'inline', value: { taken: true } } },
+      { kind: 'asked', call: 3, target: live(3, 'end'), request: { call: 'ref-1' } },
+      { kind: 'fed', call: 3, answer: { kind: 'inline', value: { requested: true } } },
+    ] satisfies LoopRecordEntry[]
+    for (const entry of entries)
+      expect(decodeLoopRecordEntry(JSON.parse(JSON.stringify(entry)))).toEqual({ ok: entry })
+    expect(view(entries).fed).toEqual([1, 2, 3])
+    expect(
+      decodeLoopRecordEntry({ kind: 'issued', call: 2, target: live(2, 'say') }),
+    ).toMatchObject({ failure: expect.any(String) })
+    const humming = { kind: 'live', act: 'hum', action: 'loop-live-2' }
+    expect(
+      decodeLoopRecordEntry({ kind: 'asked', call: 2, target: humming, request: null }),
+    ).toMatchObject({ failure: expect.stringContaining('what is done to the live call') })
   })
 
   it('reads no command of a named call that is none of the three, and none on a target that is no model call', () => {

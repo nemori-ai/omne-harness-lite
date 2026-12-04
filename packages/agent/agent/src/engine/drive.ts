@@ -1,5 +1,6 @@
 import type { ContentBlock } from '@omne-harness/content-block'
 import {
+  answersAtOnce,
   decodePassageId,
   isLoopDetachAction,
   definitionLoopStanding,
@@ -413,7 +414,7 @@ export class LoopDrive<P, B extends ContentBlock> {
     if (withdrawal?.kind === 'withdrawal')
       return this.withdraw(read.ok, view, withdrawal.call, withdrawal.of)
     const pending = view.calls.flatMap(call =>
-      call.kind === 'asked' && call.target.kind !== 'read' && !call.fed
+      call.kind === 'asked' && !answersAtOnce(call.target) && !call.fed
         ? [{ ...call, target: call.target }]
         : [],
     )

@@ -219,6 +219,44 @@ describe('what the check refuses in the shape of a graph', () => {
     })
   })
 
+  describe('the nodes of a live call (C216)', () => {
+    const placed = (node: Record<string, unknown>) => {
+      const graph = fanning()
+      graph['nodes']['each']['body']['nodes']['read'] = node
+      return problemsOf(graph)
+    }
+    const ended = ['failed', 'blocked', 'refused', 'unavailable']
+    const exits = (...outcomes: string[]) =>
+      Object.fromEntries(
+        outcomes.map(outcome => [outcome, { to: ended.includes(outcome) ? 'bad' : 'ok' }]),
+      )
+    const wrong = (code: string) => at(code, 'read', null, ['each'])
+
+    it('live_open opens a call of a live model by its name with instructions, and leaves by opened, failed or blocked', () => {
+      const opening = exits('opened', 'failed', 'blocked')
+      const node = { kind: 'live_open', model: "'v-1'", instructions: "'be brief'", exits: opening }
+      expect(placed(node)).toEqual([])
+      expect(placed({ ...node, history: '[]', voice: "'alloy'" })).toEqual([])
+      expect(placed({ kind: 'live_open', model: "'v-1'", exits: opening })).toEqual([
+        wrong('missing-field'),
+      ])
+    })
+
+    it('live_say says words to a call in one of three uses, and leaves by taken, seen, refused or unavailable', () => {
+      const saying = exits('taken', 'seen', 'refused', 'unavailable')
+      const node = { kind: 'live_say', call: "'c-1'", use: 'speak', content: "'hi'", exits: saying }
+      expect(placed(node)).toEqual([])
+      expect(placed({ ...node, use: 'context', about: "'d-1'" })).toEqual([])
+      expect(placed({ ...node, use: 'shout' })).toEqual([wrong('invalid-field')])
+    })
+
+    it('live_end asks a call to end, and leaves by requested, settled or unavailable', () => {
+      const ending = exits('requested', 'settled', 'unavailable')
+      expect(placed({ kind: 'live_end', call: "'c-1'", exits: ending })).toEqual([])
+      expect(placed({ kind: 'live_end', exits: ending })).toEqual([wrong('missing-field')])
+    })
+  })
+
   describe('the nodes that call a model by its name (C207)', () => {
     const placed = (node: Record<string, unknown>) => {
       const graph = fanning()

@@ -23,7 +23,9 @@ import {
   type LoopData,
   type LoopEffectTarget,
   type LoopFinishTarget,
+  type LoopAtOnceTarget,
   type LoopIssueTarget,
+  type LoopLiveTarget,
   type LoopReadTarget,
   type LoopRecordEntry,
 } from './loop-record.ts'
@@ -209,7 +211,7 @@ function actionOrNull(value: unknown): Read<ActionId | null> {
   return value === null ? succeed(null) : identity(decodeActionId, value, 'the action')
 }
 
-const NAMED = ['chat', 'decide', 'generate'] as const
+const NAMED = ['chat', 'decide', 'generate', 'live'] as const
 
 function namedTarget(value: Plain): Read<LoopIssueTarget> {
   const read = fields(value, ['kind', 'action', 'named'], 'the target')
@@ -223,6 +225,7 @@ function namedTarget(value: Plain): Read<LoopIssueTarget> {
 const TARGET_KEYS = new Map<unknown, readonly string[]>([
   ['tool', ['kind', 'tool', 'action']],
   ['read', ['kind', 'from', 'action']],
+  ['live', ['kind', 'act', 'action']],
 ])
 
 function readTarget(value: Plain, action: ActionId): Read<LoopReadTarget> {
@@ -230,7 +233,17 @@ function readTarget(value: Plain, action: ActionId): Read<LoopReadTarget> {
   return 'ok' in from ? succeed({ kind: 'read', from: from.ok, action }) : from
 }
 
-function issueTarget(value: Plain): Read<LoopIssueTarget | LoopReadTarget> {
+function liveTarget(value: Plain, action: ActionId): Read<LoopLiveTarget> {
+  const act = oneOf(value['act'], LIVE_ACTS, 'what is done to the live call')
+  return 'ok' in act ? succeed({ kind: 'live', act: act.ok, action }) : act
+}
+
+const AT_ONCE = new Map<unknown, (value: Plain, action: ActionId) => Read<LoopAtOnceTarget>>([
+  ['read', readTarget],
+  ['live', liveTarget],
+])
+
+function issueTarget(value: Plain): Read<LoopIssueTarget | LoopAtOnceTarget> {
   const kind = value['kind']
   if (kind === 'model' && value['named'] !== undefined) return namedTarget(value)
   const read = fields(value, TARGET_KEYS.get(kind) ?? ['kind', 'action'], 'the target')
@@ -238,7 +251,8 @@ function issueTarget(value: Plain): Read<LoopIssueTarget | LoopReadTarget> {
   const action = identity(decodeActionId, value['action'], 'the action')
   if (!('ok' in action)) return action
   if (kind === 'model' || kind === 'compact') return succeed({ kind, action: action.ok })
-  if (kind === 'read') return readTarget(value, action.ok)
+  const atOnce = AT_ONCE.get(kind)
+  if (atOnce !== undefined) return atOnce(value, action.ok)
   const tool = text(value['tool'], 'the tool')
   return 'ok' in tool ? succeed({ kind: 'tool', tool: tool.ok, action: action.ok }) : tool
 }
@@ -258,11 +272,12 @@ function actTarget(value: Plain): Read<LoopEffectTarget> {
 }
 
 const READ_FROM = ['runtime_context', 'media'] as const
+const LIVE_ACTS = ['say', 'end'] as const
 
 type TargetOf = 'asked' | 'issued' | 'blocked'
 
 const TARGET_KINDS: Readonly<Record<TargetOf, readonly string[]>> = {
-  asked: ['model', 'act', 'tool', 'compact', 'read'],
+  asked: ['model', 'act', 'tool', 'compact', 'read', 'live'],
   issued: ['model', 'tool', 'compact', 'finish'],
   blocked: ['model', 'tool', 'compact', 'read'],
 }

@@ -1313,6 +1313,11 @@
               "pending": false
             },
             {
+              "name": "NamedLive",
+              "kind": "type",
+              "pending": false
+            },
+            {
               "name": "NamedCallEnd",
               "kind": "type",
               "pending": false
@@ -1329,6 +1334,11 @@
             },
             {
               "name": "formNamedGeneration",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "formNamedLive",
               "kind": "value",
               "pending": false
             },

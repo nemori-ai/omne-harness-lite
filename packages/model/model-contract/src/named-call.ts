@@ -3,7 +3,7 @@ import {
   type ContentBlock,
   type ContentReference,
 } from '@omne-harness/content-block'
-import { judgeMessage } from '@omne-harness/message'
+import { judgeMessage, type Message } from '@omne-harness/message'
 import { judgeMediaType } from '@omne-harness/modality'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { ResultPart } from './call-surface.ts'
@@ -11,6 +11,7 @@ import { judgeDecisionAsk } from './decision-call.ts'
 import { readOutputSchema } from './output-schema.ts'
 import type { ModelDecisionPreparation } from './decision-preparation.ts'
 import type { ModelGenerationPreparation } from './generation-preparation.ts'
+import type { ModelLivePreparation } from './live-preparation.ts'
 import {
   chatNeedOf,
   type ModelProfile,
@@ -23,11 +24,12 @@ import type {
   Adoption,
   DecisionsModelRequest,
   GenerationModelRequest,
+  LiveModelRequest,
   LlmModelRequest,
   Parameter,
 } from './root.ts'
 
-// A named call: a chat, a decision or a generation asked of a model by its name, with what the caller gave and
+// A named call: a chat, a decision, a generation or a live call asked of a model by its name, with what the caller gave and
 // nothing else. Forming its request and reading its end are here once; taking it and waiting for it are the caller's.
 
 /** What Model offers a named call; one that cannot be reached now answers undefined. */
@@ -36,6 +38,7 @@ export type NamedCallPorts<P> = Readonly<{
   requests(): ModelRequestPreparation<P> | undefined
   decisions(): ModelDecisionPreparation<P> | undefined
   generations(): ModelGenerationPreparation<P> | undefined
+  lives(): ModelLivePreparation<P> | undefined
 }>
 
 /** Whose call it is: what its request is formed from, the id of the one message of a chat, where requests come from. */
@@ -59,6 +62,7 @@ export type NamedCallRefusal = Readonly<{
     | 'invalid-output'
     | 'not-a-decision'
     | 'cannot-generate'
+    | 'cannot-talk'
     | 'prepare'
   text: string
 }>
@@ -72,6 +76,12 @@ export type NamedChat = Readonly<{
   output?: unknown
 }>
 export type NamedDecision = Readonly<{ model: string; ask: unknown }>
+export type NamedLive = Readonly<{
+  model: string
+  instructions: string
+  history?: readonly unknown[] | undefined
+  voice?: string | undefined
+}>
 export type NamedGeneration = Readonly<{
   model: string
   parameters: Readonly<Record<string, unknown>>
@@ -153,7 +163,7 @@ function chatParameters(chat: NamedChat): Outcome<readonly Parameter[], string> 
 }
 
 export async function formNamedChat<P>(
-  ports: NamedCallPorts<P>,
+  ports: Pick<NamedCallPorts<P>, 'profiles' | 'requests'>,
   access: Access<P>,
   origin: NamedCallOrigin,
   chat: NamedChat,
@@ -197,7 +207,7 @@ export async function formNamedChat<P>(
 }
 
 export async function formNamedDecision<P>(
-  ports: NamedCallPorts<P>,
+  ports: Pick<NamedCallPorts<P>, 'decisions'>,
   access: Access<P>,
   origin: NamedCallOrigin,
   { model, ask: given }: NamedDecision,
@@ -216,8 +226,68 @@ export async function formNamedDecision<P>(
   return 'failure' in prepared ? unprepared(prepared.failure, model) : succeed(prepared.ok)
 }
 
+const SPEAKERS: readonly unknown[] = ['user', 'assistant']
+
+function turnsOf(history: readonly unknown[], message: string): readonly Message[] | number {
+  const turns: Message[] = []
+  for (const [index, turn] of history.entries()) {
+    const fields = new Map(typeof turn === 'object' && turn !== null ? Object.entries(turn) : [])
+    const role: unknown = fields.get('role')
+    const text: unknown = fields.get('text')
+    const said =
+      typeof text === 'string' ? block(`models-turn-${index}`, { kind: 'text', text }) : undefined
+    const suffix = `-h${index}`
+    const judged =
+      SPEAKERS.includes(role) && said !== undefined
+        ? judgeMessage({
+            id: `${message.slice(0, 68 - suffix.length)}${suffix}`,
+            role,
+            blocks: [said],
+          })
+        : null
+    if (judged === null || !('ok' in judged)) return index
+    turns.push(judged.ok)
+  }
+  return turns
+}
+
+export async function formNamedLive<P>(
+  ports: Pick<NamedCallPorts<P>, 'lives'>,
+  access: Access<P>,
+  origin: NamedCallOrigin,
+  { model, instructions, history = [], voice }: NamedLive,
+): Promise<Outcome<LiveModelRequest, NamedCallRefusal>> {
+  const lives = ports.lives()
+  if (lives === undefined)
+    return refuse('unavailable', 'unreachable', 'the live models cannot be reached now.')
+  const turns = turnsOf(history, origin.message)
+  if (typeof turns === 'number')
+    return refuse(
+      'refused',
+      'invalid-content',
+      `turn ${turns} of the history is not the words of the user or the assistant.`,
+    )
+  const prepared = await lives.prepare({
+    ...access,
+    model,
+    instructions,
+    ...(history.length === 0 ? {} : { history: turns }),
+    ...(voice === undefined ? {} : { voice }),
+    source: origin.source,
+  })
+  if ('ok' in prepared) return succeed(prepared.ok)
+  const { failure } = prepared
+  return failure.kind === 'invalid' && failure.field === 'model'
+    ? refuse(
+        'refused',
+        'cannot-talk',
+        `${model} cannot hold a live call for you: ${failure.reason}.`,
+      )
+    : unprepared(failure, model)
+}
+
 export async function formNamedGeneration<P>(
-  ports: NamedCallPorts<P>,
+  ports: Pick<NamedCallPorts<P>, 'generations'>,
   access: Access<P>,
   origin: NamedCallOrigin,
   { model, parameters }: NamedGeneration,

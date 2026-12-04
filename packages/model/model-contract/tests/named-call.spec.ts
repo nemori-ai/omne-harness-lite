@@ -6,6 +6,7 @@ import {
   formNamedChat,
   formNamedDecision,
   formNamedGeneration,
+  formNamedLive,
   namedCallEnd,
   namedCallProducts,
   namedCallReply,
@@ -46,12 +47,13 @@ function ports(over: Partial<Record<keyof Ports, unknown>> = {}) {
     requests: () => ({ prepare: answering('prepare', succeed(REQUEST)) }),
     decisions: () => ({ prepare: answering('prepare', succeed(REQUEST)) }),
     generations: () => ({ prepare: answering('prepare', succeed(REQUEST)) }),
+    lives: () => ({ prepare: answering('prepare', succeed(REQUEST)) }),
     ...over,
   }
   return { seen, ports: made as unknown as Ports }
 }
 const resolving = (answer: unknown) => ({ profiles: () => ({ resolve: async () => answer }) })
-const preparing = (key: 'requests' | 'decisions' | 'generations', answer: unknown) => ({
+const preparing = (key: 'requests' | 'decisions' | 'generations' | 'lives', answer: unknown) => ({
   [key]: () => ({ prepare: async () => answer }),
 })
 
@@ -327,6 +329,70 @@ describe('the request of a generation with a named model', () => {
         kind: 'refused',
         code: 'prepare',
         text: 'the request to g-1 is not valid at parameters/size: value.',
+      }),
+    )
+  })
+})
+
+describe('the request of a live call with a named model (C216)', () => {
+  const asked = { model: 'v-1', instructions: 'be brief' }
+  it('is prepared from the model name and the instructions, with the voice and the turns before it when given', async () => {
+    const { seen, ports: given } = ports()
+    expect(await formNamedLive(given, access, origin, asked)).toEqual(succeed(REQUEST))
+    expect(seen.prepare).toEqual([{ ...access, ...asked, source: origin.source }])
+    const turns = [
+      { role: 'user', text: 'hi' },
+      { role: 'assistant', text: 'hello' },
+    ] as const
+    const again = ports()
+    const told = { ...asked, voice: 'alloy', history: turns }
+    expect(await formNamedLive(again.ports, access, origin, told)).toEqual(succeed(REQUEST))
+    expect(again.seen.prepare[0]).toMatchObject({
+      voice: 'alloy',
+      history: [
+        { id: `${MESSAGE}-h0`, role: 'user', blocks: [{ kind: 'text', text: 'hi' }] },
+        { id: `${MESSAGE}-h1`, role: 'assistant', blocks: [{ kind: 'text', text: 'hello' }] },
+      ],
+    })
+  })
+
+  it('is refused when the live models cannot be reached, a turn is no words of the user or the assistant, or the model cannot hold a live call', async () => {
+    const none = ports({ lives: () => undefined }).ports
+    expect(await formNamedLive(none, access, origin, asked)).toEqual(
+      fail({
+        kind: 'unavailable',
+        code: 'unreachable',
+        text: 'the live models cannot be reached now.',
+      }),
+    )
+    const odd = { ...asked, history: [{ role: 'system', text: 'x' }] }
+    const { seen, ports: given } = ports()
+    expect(await formNamedLive(given, access, origin, odd)).toEqual(
+      fail({
+        kind: 'refused',
+        code: 'invalid-content',
+        text: 'turn 0 of the history is not the words of the user or the assistant.',
+      }),
+    )
+    expect(seen.prepare).toEqual([])
+    const silent = fail({ kind: 'invalid', field: 'model', reason: 'not-a-live-model' })
+    expect(
+      await formNamedLive(ports(preparing('lives', silent)).ports, access, origin, asked),
+    ).toEqual(
+      fail({
+        kind: 'refused',
+        code: 'cannot-talk',
+        text: 'v-1 cannot hold a live call for you: not-a-live-model.',
+      }),
+    )
+    const mute = fail({ kind: 'invalid', field: 'voice', reason: 'not-offered' })
+    expect(
+      await formNamedLive(ports(preparing('lives', mute)).ports, access, origin, asked),
+    ).toEqual(
+      fail({
+        kind: 'refused',
+        code: 'prepare',
+        text: 'the request to v-1 is not valid at voice: not-offered.',
       }),
     )
   })

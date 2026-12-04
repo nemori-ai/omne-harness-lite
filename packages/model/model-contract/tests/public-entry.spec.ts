@@ -40,6 +40,7 @@ it('the root entry exports exactly the runtime values of the consumer face', asy
       'formNamedChat',
       'formNamedDecision',
       'formNamedGeneration',
+      'formNamedLive',
       'namedCallEnd',
       'namedCallProducts',
       'namedCallReply',

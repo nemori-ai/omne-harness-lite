@@ -7,6 +7,7 @@ import type { AgentHostLocalPluginInput } from '@omne-harness/agent-host-local/c
 import {
   modelDecisionPreparationKey,
   modelGenerationPreparationKey,
+  modelLivePreparationKey,
   modelProfilesKey,
   modelRequestPreparationKey,
 } from '@omne-harness/model-cordis-contract/cordis'
@@ -24,6 +25,7 @@ export function releaseNamedCallsOf(ctx: Context): ReleaseNamedCalls {
       requests: () => ctx.get(modelRequestPreparationKey, false),
       decisions: () => ctx.get(modelDecisionPreparationKey, false),
       generations: () => ctx.get(modelGenerationPreparationKey, false),
+      lives: () => ctx.get(modelLivePreparationKey, false),
     },
     gate: (command, params) => ({
       name: GATE,
