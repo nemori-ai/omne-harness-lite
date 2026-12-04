@@ -1227,6 +1227,35 @@ describe('encode: an image left out for the size of the request', () => {
     ])
   })
 
+  it('writes the line at every place the same picture appears, and the bytes at every place it is kept', () => {
+    const record = testRecord()
+    const blocks = [pictureBlock('b1'), textBlock('t1', 'later'), pictureBlock('b2')]
+    const request = fixedRequest(record, { messages: [message('u1', 'user', blocks)] })
+    const declaration = request.declarations[0]
+    const left = (omitted: readonly (typeof PICTURE)[], media: readonly unknown[]) =>
+      messagesOf(
+        bind(record).encode({ request, media: media as never, declaration, resent: [], omitted }),
+      )
+    expect(left([PICTURE], [])).toEqual([
+      {
+        role: 'user',
+        content: [
+          { type: 'text', text: MEDIA_OMITTED_TEXT },
+          { type: 'text', text: 'later' },
+          { type: 'text', text: MEDIA_OMITTED_TEXT },
+        ],
+      },
+    ])
+    const data = Buffer.from(PICTURE_BYTES).toString('base64')
+    const image = {
+      type: 'image_url',
+      image_url: { url: `data:image/png;base64,${data}`, detail: 'auto' },
+    }
+    expect(left([], [pictureRead(PICTURE)])).toEqual([
+      { role: 'user', content: [image, { type: 'text', text: 'later' }, image] },
+    ])
+  })
+
   it('leaves the images not left out as the bytes read for them', () => {
     const record = testRecord()
     const other = { ...PICTURE, key: 'picture-2' }
