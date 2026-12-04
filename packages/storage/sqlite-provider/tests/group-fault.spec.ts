@@ -104,7 +104,8 @@ function runner(
   const config = defaultConfig(workspace.storageRoot)
   const env: WorkerEnv = {
     file: domainFile(workspace),
-    domain: DOMAIN,
+    // A write set stays open only for a domain that belongs to one owner.
+    domain: writeSetLingerMs > 0 ? 'session/tenant-a/one' : DOMAIN,
     catalog: built.catalog,
     lockWaitMs: config.lockWaitMs,
     walAutocheckpointPages: config.walAutocheckpointPages,

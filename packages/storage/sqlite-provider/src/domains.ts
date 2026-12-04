@@ -1,5 +1,6 @@
 import { mkdir, rm, stat } from 'node:fs/promises'
 import { dirname } from 'node:path'
+import { isOwnerDomain } from '@omne-harness/sql-contract'
 import type { CloseLeasePort, SqlMaterialCatalog, StorageScope } from '@omne-harness/sql-contract'
 import { claimWriter, releaseWriter } from './claims.ts'
 import { domainFileOf } from './domain-file.ts'
@@ -251,6 +252,7 @@ export class Domains {
   memoOwner(domain: string, scope: StorageScope): ReadyDomain | null {
     const entry = this.entries.get(domain)
     if (entry?.state !== 'ready' || (this.config.writeSetLingerMs ?? 0) === 0) return null
+    if (!isOwnerDomain(domain)) return null
     return entry.scope.kind === 'tenant' && scopeKey(entry.scope) === scopeKey(scope) ? entry : null
   }
 

@@ -6,13 +6,12 @@ import { readRows } from './group-support.ts'
 import {
   buildReadMaterials,
   closeProviders,
-  commitOf,
   readRequest,
   readyProvider,
   summary,
 } from './read-support.ts'
 import {
-  DOMAIN,
+  DOMAIN as SHARED_DOMAIN,
   TENANT_B,
   command,
   commitRequest,
@@ -25,6 +24,10 @@ import {
 } from './support.ts'
 
 const KEPT = { writeSetLingerMs: 60_000 }
+// A write set stays open only for a domain that belongs to one owner.
+const DOMAIN = 'session/tenant-a/one'
+const commitOf = (built: Built, key: string) =>
+  commitRequest(built, { identity: identity({ operationKey: key, transactionDomain: DOMAIN }) })
 
 let workspace: Workspace
 let built: Built
@@ -41,13 +44,13 @@ afterEach(async () => {
 })
 
 const notes = (): unknown[] =>
-  readRows(workspace, 'select note from t_ledger order by id').map(
+  readRows(workspace, 'select note from t_ledger order by id', DOMAIN).map(
     row => (row as { note: string }).note,
   )
 
 const note = (key: string, facts: Readonly<Record<string, string>> = {}) =>
   commitRequest(built, {
-    identity: identity({ operationKey: key }),
+    identity: identity({ operationKey: key, transactionDomain: DOMAIN }),
     commands: [command('ledger', { note: key, ...facts })],
   })
 
@@ -60,7 +63,7 @@ const commitsOf = (readings: StorageReadings) =>
 
 describe('a write set stays open until the gate', () => {
   it('answers a commit at once and shows it to another connection only after the gate', async () => {
-    const provider = await readyProvider(workspace, built, KEPT)
+    const provider = await readyProvider(workspace, built, KEPT, 0, DOMAIN)
     await provider.control.sync()
     const answered = await provider.storage.commit(note('a'))
     expect(answered.kind).toBe('committed')
@@ -70,7 +73,7 @@ describe('a write set stays open until the gate', () => {
   })
 
   it('commits the operations between two gates once', async () => {
-    const provider = await readyProvider(workspace, built, KEPT)
+    const provider = await readyProvider(workspace, built, KEPT, 0, DOMAIN)
     await provider.control.sync()
     const before = commitsOf(counted(provider))[0] ?? { committed: 0, operations: 0 }
     for (const key of ['a', 'b', 'c']) await provider.storage.commit(note(key))
@@ -86,17 +89,17 @@ describe('a write set stays open until the gate', () => {
   })
 
   it('answers a read of the domain from the write connection: the reader sees what was answered and the set stays open', async () => {
-    const provider = await readyProvider(workspace, built, KEPT)
+    const provider = await readyProvider(workspace, built, KEPT, 0, DOMAIN)
     await provider.control.sync()
     const before = commitsOf(counted(provider))[0]?.committed ?? 0
     await provider.storage.commit(commitOf(built, 'a'))
     await provider.storage.commit(commitOf(built, 'b'))
-    const read = await provider.storage.read(readRequest('rows', { limit: 10 }))
+    const read = await provider.storage.read(readRequest('rows', { limit: 10 }, DOMAIN))
     expect(read).toMatchObject({ kind: 'read', output: { count: 2 } })
     expect(notes()).toEqual([])
     expect(commitsOf(counted(provider))[0]?.committed).toBe(before)
     await provider.storage.commit(commitOf(built, 'c'))
-    expect(await provider.storage.read(readRequest('rows', { limit: 10 }))).toMatchObject({
+    expect(await provider.storage.read(readRequest('rows', { limit: 10 }, DOMAIN))).toMatchObject({
       kind: 'read',
       output: { count: 3 },
     })
@@ -106,11 +109,11 @@ describe('a write set stays open until the gate', () => {
   })
 
   it('reads from a reader connection again once the set is committed', async () => {
-    const provider = await readyProvider(workspace, built, { ...KEPT, statementReadings: true })
+    const provider = await readyProvider(workspace, built, { ...KEPT, statementReadings: true }, 0, DOMAIN)
     await provider.storage.commit(commitOf(built, 'a'))
-    await provider.storage.read(readRequest('rows', { limit: 10 }))
+    await provider.storage.read(readRequest('rows', { limit: 10 }, DOMAIN))
     await provider.control.sync()
-    expect(await provider.storage.read(readRequest('rows', { limit: 9 }))).toMatchObject({
+    expect(await provider.storage.read(readRequest('rows', { limit: 9 }, DOMAIN))).toMatchObject({
       kind: 'read',
       output: { count: 1 },
     })
@@ -119,12 +122,12 @@ describe('a write set stays open until the gate', () => {
   })
 
   it('keeps the write set and its connection when a read through it fails or writes', async () => {
-    const provider = await readyProvider(workspace, built, KEPT)
+    const provider = await readyProvider(workspace, built, KEPT, 0, DOMAIN)
     await provider.control.sync()
     await provider.storage.commit(commitOf(built, 'a'))
     const kinds = []
     for (const handler of ['writer', 'fail', 'foreign', 'bigout'])
-      kinds.push(summary(await provider.storage.read(readRequest(handler, { n: 5000 }))))
+      kinds.push(summary(await provider.storage.read(readRequest(handler, { n: 5000 }, DOMAIN))))
     expect(kinds).toEqual([
       'unavailable/read_failed',
       'unavailable/read_failed',
@@ -137,16 +140,16 @@ describe('a write set stays open until the gate', () => {
   })
 
   it('counts a read through the write connection as a read', async () => {
-    const provider = await readyProvider(workspace, built, KEPT)
+    const provider = await readyProvider(workspace, built, KEPT, 0, DOMAIN)
     await provider.storage.commit(commitOf(built, 'a'))
-    await provider.storage.read(readRequest('rows', { limit: 10 }))
+    await provider.storage.read(readRequest('rows', { limit: 10 }, DOMAIN))
     expect(counted(provider).reads).toEqual([
       { domain: DOMAIN, handler: 'rows', read: 1, unavailable: 0, cancelled: 0 },
     ])
   })
 
   it('commits the set before a query answers', async () => {
-    const provider = await readyProvider(workspace, built, KEPT)
+    const provider = await readyProvider(workspace, built, KEPT, 0, DOMAIN)
     const request = note('a')
     await provider.storage.commit(request)
     expect((await provider.storage.query(request.identity)).kind).toBe('committed')
@@ -154,7 +157,7 @@ describe('a write set stays open until the gate', () => {
   })
 
   it('recalls an operation that is still in the open set', async () => {
-    const provider = await readyProvider(workspace, built, KEPT)
+    const provider = await readyProvider(workspace, built, KEPT, 0, DOMAIN)
     const request = note('a')
     const first = await provider.storage.commit(request)
     const again = await provider.storage.commit(request)
@@ -165,7 +168,7 @@ describe('a write set stays open until the gate', () => {
   })
 
   it('takes a refused operation back and keeps the rest of the set', async () => {
-    const provider = await readyProvider(workspace, built, KEPT)
+    const provider = await readyProvider(workspace, built, KEPT, 0, DOMAIN)
     await provider.control.sync()
     const refused = note('b', { mode: 'conflict' })
     const kinds = [
@@ -181,7 +184,7 @@ describe('a write set stays open until the gate', () => {
   })
 
   it('commits a set that has been open as long as it may, with no gate asked', async () => {
-    const provider = await readyProvider(workspace, built, { writeSetLingerMs: 20 })
+    const provider = await readyProvider(workspace, built, { writeSetLingerMs: 20 }, 0, DOMAIN)
     await provider.control.sync()
     await provider.storage.commit(note('a'))
     await until(() => notes().length === 1)
@@ -189,14 +192,14 @@ describe('a write set stays open until the gate', () => {
   })
 
   it('commits the set when the provider closes', async () => {
-    const provider = await readyProvider(workspace, built, KEPT)
+    const provider = await readyProvider(workspace, built, KEPT, 0, DOMAIN)
     await provider.storage.commit(note('a'))
     await provider.control.close({ initiator: 'disposal' })
     expect(notes()).toEqual(['a'])
   })
 
   it('commits every group at once when no write set is kept', async () => {
-    const provider = await readyProvider(workspace, built, { writeSetLingerMs: 0 })
+    const provider = await readyProvider(workspace, built, { writeSetLingerMs: 0 }, 0, DOMAIN)
     await provider.storage.commit(note('a'))
     await tick()
     expect(notes()).toEqual(['a'])
@@ -204,12 +207,12 @@ describe('a write set stays open until the gate', () => {
 })
 
 describe('reads of a domain that keeps a write set are kept between its writes', () => {
-  const rows = () => readRequest('rows', { limit: 10 })
+  const rows = () => readRequest('rows', { limit: 10 }, DOMAIN)
   const readsOf = (provider: Provider) =>
     counted(provider).reads.find(item => item.handler === 'rows')
 
   it('answers the same read again without a read of the store until a commit writes what it read', async () => {
-    const provider = await readyProvider(workspace, built, KEPT)
+    const provider = await readyProvider(workspace, built, KEPT, 0, DOMAIN)
     await provider.storage.commit(commitOf(built, 'a'))
     const first = await provider.storage.read(rows())
     const again = await provider.storage.read(rows())
@@ -225,7 +228,7 @@ describe('reads of a domain that keeps a write set are kept between its writes',
   })
 
   it('keeps the answer over a gate and over a commit that is recalled', async () => {
-    const provider = await readyProvider(workspace, built, KEPT)
+    const provider = await readyProvider(workspace, built, KEPT, 0, DOMAIN)
     await provider.storage.commit(commitOf(built, 'a'))
     await provider.storage.read(rows())
     await provider.control.sync()
@@ -235,7 +238,7 @@ describe('reads of a domain that keeps a write set are kept between its writes',
   })
 
   it('does not answer another scope from what it keeps', async () => {
-    const provider = await readyProvider(workspace, built, KEPT)
+    const provider = await readyProvider(workspace, built, KEPT, 0, DOMAIN)
     await provider.storage.commit(commitOf(built, 'a'))
     await provider.storage.read(rows())
     const other = { ...rows(), domain: { scope: TENANT_B, transactionDomain: DOMAIN } }
@@ -243,7 +246,7 @@ describe('reads of a domain that keeps a write set are kept between its writes',
   })
 
   it('reads the store every time where no write set is kept', async () => {
-    const provider = await readyProvider(workspace, built, { writeSetLingerMs: 0 })
+    const provider = await readyProvider(workspace, built, { writeSetLingerMs: 0 }, 0, DOMAIN)
     await provider.storage.commit(commitOf(built, 'a'))
     await provider.storage.read(rows())
     await provider.storage.read(rows())
