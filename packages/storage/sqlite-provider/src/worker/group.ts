@@ -250,14 +250,14 @@ export class GroupRunner {
     const settle = (entry: Entry, make: (job: CommitJob) => CommitReply): void => {
       for (const job of [entry.job, ...entry.waiters]) send(job, make(job))
     }
-    const settleReceipt = (entry: Entry, receipt: ReceiptV2, staged: boolean): void =>
+    const settleReceipt = (entry: Entry, receipt: ReceiptV2, wrote?: readonly string[]): void =>
       settle(entry, job =>
         job.request.inputDigest === entry.job.request.inputDigest
           ? {
               kind: 'receipt',
               receipt,
               recalled: job !== entry.job,
-              ...(staged && job === entry.job ? { staged: true as const } : {}),
+              ...(wrote !== undefined && job === entry.job ? { staged: true as const, wrote } : {}),
             }
           : { kind: 'conflict', existing: receipt },
       )
@@ -329,7 +329,7 @@ export class GroupRunner {
           set.operations += 1
           set.writes += 1
           for (const command of request.commands) set.participants.add(command.participant)
-          settleReceipt(entry, receipt, true)
+          settleReceipt(entry, receipt, outcome.wrote)
           continue
         } catch (error) {
           trouble = error
@@ -360,7 +360,7 @@ export class GroupRunner {
           return abandon('write_set_aborted', false)
         }
       }
-      settleReceipt(entry, receipt, false)
+      settleReceipt(entry, receipt)
       break
     }
     if (set.writes === 0) {

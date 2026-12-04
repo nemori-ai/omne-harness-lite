@@ -10,6 +10,7 @@ import {
   type SqlStorage,
 } from '@omne-harness/sql-contract'
 import { type Core, identityKey, sameScope } from './core.ts'
+import type { ReadyDomain } from './domains.ts'
 import { decodeIdentity, decodeReleases, decodeShare, isDigest, isName } from './fields.ts'
 import { canonicalJson, isStrictJson, jsonShape, utf8Length, writeJson } from './json.ts'
 import type { CommitReply } from './worker/protocol.ts'
@@ -241,6 +242,30 @@ export function createCommit(core: Core): SqlStorage['commit'] {
         expire: () => settle(unknown('close_deadline')),
       })
 
+      // What the writer said of the operation, and what the kept reads of the domain have to forget for it.
+      const answered = (ready: ReadyDomain, reply: CommitReply): CommitResultV2 => {
+        switch (reply.kind) {
+          case 'receipt':
+            mark.staged = reply.staged === true
+            core.memo.wrote(ready, reply.wrote ?? [])
+            return { ...reply.receipt, recalled: reply.recalled }
+          case 'conflict':
+            return { kind: 'identity_conflict', identity, existing: reply.existing }
+          case 'rejected':
+            return reject(reply.reason)
+          case 'unknown':
+            core.memo.doubt(ready)
+            return unknown(reply.diagnostic)
+          case 'quarantine':
+            core.domains.quarantine(ready, reply.diagnostic)
+            return reject('domain_unavailable')
+          case 'withdrawn':
+            return unknown('withdrawn_before_start')
+          default:
+            return unknown('provider_error')
+        }
+      }
+
       const dispatch = async (): Promise<CommitResultV2> => {
         let ready = core.domains.peekReady(identity.transactionDomain)
         if (ready === null) {
@@ -275,28 +300,12 @@ export function createCommit(core: Core): SqlStorage['commit'] {
             () => settle(unknown('reply_wait_expired')),
           )
         } catch (error) {
+          core.memo.doubt(ready)
           return unknown(error instanceof WorkerExited ? 'worker_exited' : 'provider_error')
         } finally {
           admission.release()
         }
-        switch (reply.kind) {
-          case 'receipt':
-            mark.staged = reply.staged === true
-            return { ...reply.receipt, recalled: reply.recalled }
-          case 'conflict':
-            return { kind: 'identity_conflict', identity, existing: reply.existing }
-          case 'rejected':
-            return reject(reply.reason)
-          case 'unknown':
-            return unknown(reply.diagnostic)
-          case 'quarantine':
-            core.domains.quarantine(ready, reply.diagnostic)
-            return reject('domain_unavailable')
-          case 'withdrawn':
-            return unknown('withdrawn_before_start')
-          default:
-            return unknown('provider_error')
-        }
+        return answered(ready, reply)
       }
 
       const finish = (): void => {

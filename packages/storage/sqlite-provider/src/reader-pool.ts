@@ -15,7 +15,7 @@ import { WaitingQueue, type Acquired, type Fit, type Flow } from './waiting.ts'
 import { WorkerExited, type WriterClient } from './writer-client.ts'
 
 export type ReadOutcome =
-  | Readonly<{ kind: 'read'; output: JsonValue }>
+  | Readonly<{ kind: 'read'; output: JsonValue; bytes: number }>
   | Readonly<{ kind: 'cancelled' }>
   | Readonly<{
       kind: 'unavailable'
@@ -598,7 +598,7 @@ export class ReaderPool {
   private outcomeOf(reply: ReaderReply): ReadOutcome {
     switch (reply.kind) {
       case 'read':
-        return { kind: 'read', output: reply.output }
+        return { kind: 'read', output: reply.output, bytes: reply.bytes }
       case 'schema_unavailable':
         return unavailable('schema_unavailable')
       case 'read_limit':

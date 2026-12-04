@@ -319,6 +319,7 @@ describe('the write set of a tenant domain', () => {
     expect(log.filter(entry => entry === 'exec:BEGIN IMMEDIATE')).toHaveLength(1)
     expect(log).not.toContain('exec:COMMIT')
     expect(receipts()).toEqual([])
+    expect(first.replies.get(1)).toMatchObject({ staged: true, wrote: ['t_seq'] })
     expect(group.settle()).toEqual({
       kind: 'settled',
       set: { operations: 3, participants: ['seq'] },

@@ -368,6 +368,7 @@ export type StorageReadCount = Readonly<{
   read: number
   unavailable: number
   cancelled: number
+  kept?: number
 }>
 
 export type StorageCommitCount = Readonly<{

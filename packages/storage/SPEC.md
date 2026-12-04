@@ -154,6 +154,7 @@
 - 失败都是带原因的 `unavailable`：关闭、请求不能解码、输入超限、没有该 handler、排满、域不可用、缺 handler 需要的迁移标记或索引正在重建、排队超时、运行超时、输出或行数超限、读 Worker 退出、handler 失败或输出不是 JSON。取消是读结果的一种。存储故障不包装成空页或 not-found，提供者不交付截断的结果，不自行发明分页。
 - `snapshot` 读取用空闲、无事务的读连接，`BEGIN` 后首个读取固定快照，同一事务内完成全部读取；快照包含调用之前已答 `committed` 的提交。`domain-serial` 读先取连接再申请域的读屏障，屏障与写共用一个到达顺序，轮到时确认当前组已结束再建快照。
 - 读有两段时限。排队时限 `readQueueTimeoutMs` 管读开始之前的全部准备：等预留、等读连接、起读 Worker、开连接、把 handler 的代码装进这个读 Worker、等屏障。运行时限 `readObservationMs` 只量读本身，从建快照到事务结束。handler 的代码在每个读 Worker 里只装一次；装在申请屏障之前，所以屏障不会因为装代码被占着。
+- 保留写集的域里，提供者把读的答复留在内存里，同一个 handler、协议与输入再来时直接答，不读存储。依据是这个域只有一个写者：写 Worker 在每个操作的答复里报它可能写过的表，一份留着的答复在它的 `readTables` 有表被写过时作废；提交答 `unknown`、登记、域被隔离或写 Worker 换代时整域作废；读开始之后才答复的写涉及它读的表时，这次读的答复不留。只答作用域相同的请求。留着的答复是冻结的，调用方不能改它。条数与字节有上限（每域 512 条、8 MiB），超出时最久没用的先走。读数里这类答复记在 `kept`，不记在 `read`。
 - 每次成功返回之前，语句已结束、行已物化、事务已结束。读事务不复用，一次 `read` 一个快照。跨多次 `read` 的分页由领域用自己的固定读根与不可变记录保持范围，不能重建时答 gap、changed 或 unavailable，不拼接不同修订。
 - 事务内守卫、`query`、原回执的幂等读，以及可能写入排除记录的读，留在写路径。
 - 读连接为 `query_only`，不开共享缓存，不用 `immutable` 模式，不创建数据库；authorizer 只允许对 `readTables` 的 `SELECT` 与允许清单里的函数。handler 的每条语句写 `LIMIT`，提供者以有界迭代取行，超过 `maxRowsRead` 即结束语句。
@@ -311,3 +312,4 @@
 | ST-27 | 断电之后盘上留下的状态对「可能依据」封闭：系统域的每条提交，它受理时已生效的租户域事实都在盘上 | 系统域留着一条依据已丢事实的记录 | 模型 `SettleGate` 的 `DurablePrefix`；提供者 `sync` 用例 |
 | ST-28 | 进程被杀留下的是已答提交的一个前缀：过了闸的都在；不保留写集的域里已答的提交一条不丢，不论有没有过闸 | 进程崩溃丢掉对外说过的事实，或留下一段有缺口的历史 | 模型 [`WriteSetMerge`](../../docs/architecture/verification/write-set/formal-mapping.md) 的 `EffectRestsOnDisk`、`LogIsPrefix`；提供者 `sync-kill` 的两条用例 |
 | ST-29 | 写集里答过的操作要么随写集的一次提交全部成立，要么全部丢失并且这个域不再答 `synced`；读连接只看得到已提交的写集；调用之前已答的提交，读得到，读不让写集提交 | 调用方据一个后来消失的事实对外说话；自己刚写的事实读不到 | 模型 `WriteSetMerge` 的 `ReadsOwnWrites`、`OneEffectPerPhase`；提供者 `write-set`、`group-fault`、`durability-unit` 的用例 |
+| ST-30 | 提供者留着的读答复与此刻读存储得到的相同；另一作用域拿不到它 | 调用方按一份过期的事实判决；跨租户泄漏 | 提供者 `read-memo`、`write-set` 的用例 |

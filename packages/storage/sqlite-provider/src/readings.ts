@@ -9,7 +9,7 @@ import type {
 } from '@omne-harness/sql-contract'
 import type { StatementDelta } from './worker/statements.ts'
 
-type ReadTally = { read: number; unavailable: number; cancelled: number }
+type ReadTally = { read: number; unavailable: number; cancelled: number; kept: number }
 type CommitTally = { -readonly [K in Exclude<keyof StorageCommitCount, 'domain'>]-?: number }
 type QueryTally = { answered: number; unknown: number }
 type ParticipantTally = { committed: number; operations: number; bytes: number }
@@ -54,11 +54,13 @@ export class Readings {
   readonly #queries = new Map<string, QueryTally>()
   readonly #statements = new Map<string, StatementTally>()
 
-  read(domain: string, handler: string, kind: ReadResult['kind']): void {
+  /** `kept`: answered from what an earlier read of the domain answered, with no read of the store. */
+  read(domain: string, handler: string, kind: ReadResult['kind'] | 'kept'): void {
     const tally = slotOf(this.#reads, `${domain}${SEPARATOR}${handler}`, () => ({
       read: 0,
       unavailable: 0,
       cancelled: 0,
+      kept: 0,
     }))
     tally[kind] += 1
   }
@@ -159,7 +161,8 @@ export class Readings {
     return {
       reads: [...this.#reads].sort(byKey).map(([key, tally]): StorageReadCount => {
         const [domain, handler] = pair(key)
-        return { domain, handler, ...tally }
+        const { kept, ...counted } = tally
+        return { domain, handler, ...counted, ...(kept === 0 ? {} : { kept }) }
       }),
       commits: [...this.#commits].sort(byKey).map(([domain, tally]) => ({ domain, ...tally })),
       participants: [...this.#participants].sort(byKey).map(([key, tally]) => {
