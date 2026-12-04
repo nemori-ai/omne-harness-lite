@@ -134,9 +134,6 @@ export function fits(
   target: boolean,
 ): boolean {
   if (checks.some(check => roundedAmount(check) > BigInt(check.limit))) return false
-  const context = input.target.profile.profile.definition.context
-  if (inputTokens(checks) + BigInt(context.output.provided) > BigInt(context.window.provided))
-    return false
   return (
     !target ||
     input.target.goals.every(goal => {
@@ -150,9 +147,7 @@ export function fits(
           matching.some(check => canonical(check.supplier) === canonical(supplier.adoption)),
         ) &&
         matching.every(check => {
-          const amount =
-            roundedAmount(check) +
-            (goal.metric === 'context-tokens' ? BigInt(context.output.provided) : 0n)
+          const amount = roundedAmount(check)
           return goal.relation === 'less-than'
             ? amount < BigInt(goal.limit)
             : amount <= BigInt(goal.limit)

@@ -1,6 +1,12 @@
 import { expect, it } from 'vitest'
+import fc from 'fast-check'
 import { sampleCompactionInput } from '@omne-harness/agent-contract/testing'
-import { judgeMessage, parseRecordEntryRef } from '@omne-harness/message'
+import {
+  judgeMessage,
+  parseRecordEntryRef,
+  type Message,
+  type RecordEntryRef,
+} from '@omne-harness/message'
 import { succeed } from '@omne-harness/operation-result'
 import { planDefaultCompaction } from '../src/default-plan.ts'
 import { ok } from './request-fixture.ts'
@@ -202,7 +208,7 @@ it('never retains only half of an unprotected call-result unit at the budget bou
   expect(plan.messages.map(message => message.role)).toEqual(['assistant', 'tool'])
 })
 
-it('retains a call whose matching result lies after the coverage barrier', async () => {
+it('pulls coverage back before a call whose matching result lies after the coverage barrier', async () => {
   const value = pairedInput()
   const barrier = parseRecordEntryRef('invisible-work')
   if (barrier === null) throw new Error('barrier')
@@ -216,7 +222,173 @@ it('retains a call whose matching result lies after the coverage barrier', async
         .concat([barrier, ...value.history.entries.slice(2).map(entry => entry.ref)]),
     },
   }
-  expect(
-    ok(await planDefaultCompaction(bounded, async refs => succeed(String(refs.length * 100)))),
-  ).toMatchObject({ kind: 'planned', coverTo: 'entry-1', retained: ['entry-1'] })
+  const measured: string[][] = []
+  const plan = ok(
+    await planDefaultCompaction(bounded, async refs => {
+      measured.push([...refs])
+      return succeed('1000000')
+    }),
+  )
+  expect(plan).toMatchObject({ kind: 'planned', coverTo: 'entry-0', retained: [] })
+  expect(measured.flat()).not.toContain('entry-1')
+})
+
+// A legal history: every result follows its call. Barriers carry no entry and may fall anywhere.
+type Turn = Readonly<{ kind: 'user' }> | Readonly<{ kind: 'calls'; count: number }>
+
+function generated(turns: readonly Turn[], barrierSlots: readonly number[]) {
+  const value = sampleCompactionInput()
+  const visibility = { toModel: true, toHuman: true }
+  const entries: (typeof value.history.entries)[number][] = []
+  const pairings: { call: RecordEntryRef; result: RecordEntryRef }[] = []
+  const add = (raw: unknown) => {
+    const n = entries.length
+    const ref = parseRecordEntryRef(`entry-${n}`)
+    const message = judgeMessage({ ...(raw as object), id: `msg_${String(n).padStart(22, 'a')}` })
+    if (ref === null || 'rejected' in message) throw new Error('fixture')
+    entries.push({ ref, sequence: String(n), message: message.ok, represented: [message.ok] })
+    return ref
+  }
+  for (const turn of turns) {
+    if (turn.kind === 'user') {
+      add({ role: 'user', blocks: [{ kind: 'text', id: 't', text: 'ask', visibility }] })
+      continue
+    }
+    const ids = Array.from({ length: turn.count }, (_, k) => `call-${entries.length}-${k}`)
+    const call = add({
+      role: 'assistant',
+      blocks: ids.map((callId, k) => ({
+        kind: 'tool_call',
+        id: `c${k}`,
+        callId,
+        name: 'read_file',
+        arguments: { kind: 'null' },
+        visibility,
+      })),
+    })
+    for (const callId of ids) {
+      const result = add({
+        role: 'tool',
+        blocks: [
+          { kind: 'tool_result', id: 'r', callId, visibility },
+          { kind: 'text', id: 'b', text: 'out', visibility },
+        ],
+      })
+      pairings.push({ call, result })
+    }
+  }
+  const logOrder: RecordEntryRef[] = entries.map(entry => entry.ref)
+  const barriers: RecordEntryRef[] = []
+  for (const [k, slot] of [...barrierSlots].sort((a, b) => b - a).entries()) {
+    const barrier = parseRecordEntryRef(`barrier-${k}`)
+    if (barrier === null) throw new Error('barrier')
+    logOrder.splice(Math.min(slot, logOrder.length), 0, barrier)
+    barriers.push(barrier)
+  }
+  return {
+    ...value,
+    history: {
+      ...value.history,
+      origin: entries[0]!.ref,
+      upper: entries.at(-1)!.ref,
+      logOrder,
+      entries,
+      barriers,
+      protected: [],
+      base: { kind: 'initial' as const, pairings },
+    },
+  }
+}
+
+function unpaired(messages: readonly Message[]): string[] {
+  const calls = new Set<string>()
+  const results = new Set<string>()
+  for (const message of messages)
+    for (const block of message.blocks) {
+      if (block.kind === 'tool_call') calls.add(block.callId)
+      if (block.kind === 'tool_result') results.add(block.callId)
+    }
+  return [...calls].filter(id => !results.has(id)).concat([...results].filter(id => !calls.has(id)))
+}
+
+const messagesOf = (input: ReturnType<typeof generated>, refs: readonly string[]) =>
+  input.history.entries
+    .filter(entry => refs.includes(entry.ref))
+    .flatMap(entry => entry.represented)
+
+it('never measures or summarizes a call without its results when a barrier splits them (session 42b1379b)', async () => {
+  const value = generated(
+    [{ kind: 'user' }, { kind: 'calls', count: 1 }, { kind: 'user' }, { kind: 'calls', count: 2 }],
+    [6],
+  )
+  const measured: string[][] = []
+  const plan = ok(
+    await planDefaultCompaction(value, async refs => {
+      measured.push([...refs])
+      return succeed(String(refs.length * 60000))
+    }),
+  )
+  for (const refs of measured) expect(unpaired(messagesOf(value, refs))).toEqual([])
+  expect(plan).toMatchObject({ kind: 'planned', coverTo: 'entry-3' })
+  if (plan.kind === 'planned') expect(unpaired(plan.messages)).toEqual([])
+})
+
+it('keeps every measured candidate and the summary material paired for any legal history and barriers', async () => {
+  const turn = fc.oneof(
+    fc.constant<Turn>({ kind: 'user' }),
+    fc.integer({ min: 1, max: 3 }).map((count): Turn => ({ kind: 'calls', count })),
+  )
+  await fc.assert(
+    fc.asyncProperty(
+      fc.array(turn, { minLength: 1, maxLength: 12 }),
+      fc.array(fc.integer({ min: 1, max: 40 }), { maxLength: 2 }),
+      fc.array(fc.integer({ min: 0, max: 80000 }), { minLength: 40, maxLength: 40 }),
+      async (turns, slots, sizes) => {
+        const value = generated(turns, slots)
+        const weight = (ref: string) => sizes[Number(ref.slice('entry-'.length)) % sizes.length]!
+        const plan = await planDefaultCompaction(value, async refs => {
+          expect(unpaired(messagesOf(value, refs))).toEqual([])
+          return succeed(String(refs.reduce((sum, ref) => sum + weight(ref), 0)))
+        })
+        if ('ok' in plan && plan.ok.kind === 'planned')
+          expect(unpaired(plan.ok.messages)).toEqual([])
+      },
+    ),
+    { numRuns: 300 },
+  )
+})
+
+it('pulls coverage back again when the first pull splits a pair it had kept whole', async () => {
+  // call B, call A, result B, barrier, result A, with the pair of B named first: pulling back
+  // before call A splits B from its result, so the end moves again, before call B.
+  const value = generated(
+    [{ kind: 'user' }, { kind: 'calls', count: 1 }, { kind: 'user' }, { kind: 'calls', count: 1 }],
+    [5],
+  )
+  const [, callB, resultB, , callA, resultA] = value.history.entries.map(entry => entry.ref)
+  const order = [
+    value.history.entries[0]!.ref,
+    callB!,
+    callA!,
+    resultB!,
+    value.history.barriers[0]!,
+    resultA!,
+  ]
+  const swapped = {
+    ...value,
+    history: {
+      ...value.history,
+      logOrder: order,
+      entries: value.history.entries.filter(entry => entry.ref !== value.history.entries[3]!.ref),
+      base: {
+        kind: 'initial' as const,
+        pairings: [
+          { call: callB!, result: resultB! },
+          { call: callA!, result: resultA! },
+        ],
+      },
+    },
+  } as typeof value
+  const plan = ok(await planDefaultCompaction(swapped, async () => succeed('1000000')))
+  expect(plan).toMatchObject({ kind: 'planned', coverTo: value.history.entries[0]!.ref })
 })

@@ -3,7 +3,7 @@ import { tenantEquals } from '@omne-harness/legal-identity'
 import { fail } from '@omne-harness/operation-result'
 import type { FixedToolRequest } from '@omne-harness/tool-contract'
 import type { CallAccess, ToolExecutionScope } from '@omne-harness/tool-contract/provider'
-import { attachWebAccess, type WebAccess } from '@omne-harness/tool-definitions'
+import { attachWebAccess, webSearchTarget, type WebAccess } from '@omne-harness/tool-definitions'
 import { createWebAccess, executeBoundWebSearch } from '@omne-harness/tool-host-local/web'
 import { z } from 'zod'
 import { mayLeave, outboundGateOf, scopeOfTenant } from '../../outbound-gate.ts'
@@ -11,7 +11,7 @@ import { classify } from '../authorization/principals.ts'
 import { settingsSecretCustodyKey } from '../secret-custody/index.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
 import { webSearchConfigurationsKey, webSearchEnginesKey } from '../web-search/index.ts'
-import { destinationOf, requestedSearch } from '../web-search/target.ts'
+import { destinationOf } from '../web-search/target.ts'
 
 type Parent = CallAccess<unknown> & Readonly<{ request: FixedToolRequest }>
 const positive = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER)
@@ -47,7 +47,7 @@ function searchFor(
         diagnostic: resolved?.reason ?? 'search configuration provider unavailable',
       })
     const binding = resolved.binding
-    const requested = requestedSearch(request.arguments.effective)
+    const requested = webSearchTarget(request.arguments.effective)
     if (!requested)
       return fail({ kind: 'unavailable', diagnostic: 'No valid search arguments were released.' })
     const { fingerprint, basis } = destinationOf(binding, requested)

@@ -316,6 +316,7 @@
 - `SessionWorkEntryIndex` · `work-entry-values.d.ts`
 - `SessionWorkPrincipals` · `ports.d.ts`
 - `SettledCallLookup` · `call-settlement.d.ts`
+- `SettledExecution` · `history-values.d.ts`
 - `SourceAdmission` · `input-sources.d.ts`
 - `SourceRefusal` · `input-sources.d.ts`
 - `SourceRequest` · `source-requests.d.ts`
@@ -464,6 +465,7 @@
 - `sessionInputBytes` · `intake.d.ts`
 - `sessionIntakeLimits` · `intake.d.ts`
 - `sessionModesBlock` · `block.d.ts`
+- `settledInBackground` · `call-settlement.d.ts`
 - `shortCallId` · `background-calls.d.ts`
 - `sourceRequestIdentities` · `source-requests.d.ts`
 - `standingOf` · `standing.d.ts`
@@ -1022,6 +1024,7 @@ export type SessionCallKeys = Readonly<{
 export type SettledCallLookup = (keys: SessionCallKeys) => readonly SessionCall[];
 export declare function callKeysIn(value: unknown): SessionCallKeys;
 export declare function callOf(snapshot: WorkSnapshot, consumption: ConsumptionId): SessionCall | null;
+export declare const settledInBackground: (snapshot: WorkSnapshot, consumption: ConsumptionId) => boolean;
 export declare function callOpen(snapshot: WorkSnapshot, call: SessionCall): boolean;
 export declare function recordsOf(snapshot: WorkSnapshot, producer: ProducerRef): readonly SessionCallRecord[];
 export declare function producerOut(snapshot: WorkSnapshot, producer: ProducerRef): boolean;
@@ -2662,10 +2665,16 @@ export type SessionAttemptRecord = Readonly<{
 export type SessionTakenRecord = SessionBatchRecord & Readonly<{
     commit: DurableEvidence;
 }>;
+export type SettledExecution = Readonly<{
+    run: RunId;
+    execution: string;
+    started: DurableEvidence;
+}>;
 export type SessionHistoryIndex = Readonly<{
     root: SessionLogRoot;
     inputs: readonly InputAdmissionBoundary[];
     executions: readonly ExecutionHistoryBoundary[];
+    settled: readonly SettledExecution[];
     attempts: readonly SessionAttemptRecord[];
     batches: readonly SessionBatchRecord[];
     taken: readonly SessionTakenRecord[];
@@ -2800,12 +2809,12 @@ export { initializationRegistrationCommit } from './initialization-plan.ts';
 export type { InitializationPlanItem } from './initialization-plan.ts';
 export type { InitializationRegistration } from './initialization-registration.ts';
 export type { InitializationRequirement } from './initialization-requirements.ts';
-export type { SessionLogRoot, SessionHistoryIndex, InputAdmissionBoundary, InputAdmissionMember, ExecutionHistoryBoundary, SessionFactBoundary, SessionBatchRecord, SessionAttemptRecord, SessionTakenRecord, SessionHistoryReads, SessionInputScope, InputAdmissionPage, SessionInputAdmission, SessionExecutionPrefix, SessionPrefixFact, SessionUninterpretedCall, } from './history-values.ts';
+export type { SessionLogRoot, SessionHistoryIndex, InputAdmissionBoundary, InputAdmissionMember, ExecutionHistoryBoundary, SettledExecution, SessionFactBoundary, SessionBatchRecord, SessionAttemptRecord, SessionTakenRecord, SessionHistoryReads, SessionInputScope, InputAdmissionPage, SessionInputAdmission, SessionExecutionPrefix, SessionPrefixFact, SessionUninterpretedCall, } from './history-values.ts';
 export { uninterpretedCalls } from './uninterpreted-calls.ts';
 export { boundConsumptions, committedBindings, withoutCommitted } from './committed-bindings.ts';
 export type { CommittedBinding } from './committed-bindings.ts';
 export type { SessionCallRegistration, SessionCallRecord, SessionCallWait } from './call-values.ts';
-export { bindingOf, boundCall, callKeysIn, callKeysOutside, callWithLate, lendCalls, type SessionCallBinding, type SessionCall, type SessionCallKeys, type SessionLateCallFact, type SettledCallLookup, } from './call-settlement.ts';
+export { bindingOf, boundCall, callKeysIn, callKeysOutside, callWithLate, lendCalls, settledInBackground, type SessionCallBinding, type SessionCall, type SessionCallKeys, type SessionLateCallFact, type SettledCallLookup, } from './call-settlement.ts';
 export { readCallRegistration } from './call-registration.ts';
 export type { CallRegistrationView } from './call-registration.ts';
 export { readRunBoundary } from './run-boundary.ts';
@@ -4370,8 +4379,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:8340eb1738f7c3d16825e2c77a5324edb26ef70d94c31f1c5926bab90402a2e3";
-export declare const SESSION_RELEASE_DIGEST = "sha256:8340eb1738f7c3d16825e2c77a5324edb26ef70d94c31f1c5926bab90402a2e3";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:24822b888756bec033843f8a9cecf08aff0a3b55a9d0847221f7eb3f300638f8";
+export declare const SESSION_RELEASE_DIGEST = "sha256:24822b888756bec033843f8a9cecf08aff0a3b55a9d0847221f7eb3f300638f8";
 ```
 
 ## 声明文件 `replay-validation.d.ts`

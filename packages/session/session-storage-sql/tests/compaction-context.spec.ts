@@ -281,3 +281,61 @@ it('maintains protection without enumerating the historical consumption collecti
     db.close()
   }
 })
+
+it('stops protecting a backgrounded call once Session settled it, whatever results the index still counts', async () => {
+  const a = await app()
+  expect(await a.create(TENANT_A)).toHaveProperty('ok')
+  const work = await a.port.readWork(a.access(TENANT_A))
+  if ('failure' in work) throw new Error('missing work')
+  const { port, db } = migratedPort()
+  try {
+    const head = () =>
+      port.execute('INSERT INTO sl_compaction_head VALUES (?, ?, ?, ?, ?, ?)', [
+        't',
+        's',
+        BigInt(work.ok.revision),
+        '1',
+        '[]',
+        null,
+      ])
+    // The call was bound at entry 4091 and reported a result that nobody processes:
+    // the outcome of a backgrounded call comes in as an input.
+    port.execute('INSERT INTO sl_compaction_call VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', [
+      't',
+      's',
+      'c',
+      '4091',
+      null,
+      1n,
+      1n,
+      1n,
+      1n,
+    ])
+    const record = { consumption: 'c', producer: { kind: 'tool', call: 'bg' }, ordinal: 1 }
+    const protection = (settled: string | undefined) => {
+      port.execute('DELETE FROM sl_compaction_head', [])
+      head()
+      const snapshot = {
+        ...work.ok,
+        pending: [],
+        taken: [],
+        backgroundCalls: [settled === undefined ? record : { ...record, settled }],
+      } as unknown as typeof work.ok
+      writeCompactionIndex(port, {
+        tenant: 't',
+        session: 's',
+        previous: snapshot,
+        snapshot,
+        entries: [],
+      })
+      return JSON.parse(
+        String(port.execute('SELECT protection FROM sl_compaction_head', []).rows[0]?.[0]),
+      ) as string[]
+    }
+    expect(protection(undefined)).toContain('4091')
+    expect(protection('input')).not.toContain('4091')
+    expect(port.execute('SELECT open FROM sl_compaction_call', []).rows).toEqual([[0n]])
+  } finally {
+    db.close()
+  }
+})
