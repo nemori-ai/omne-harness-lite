@@ -500,6 +500,64 @@ it('keeps tenant FIFO through slow qualification and freezes each call settings 
   ])
 })
 
+// 一个会话同时压满准备，不该让同租户另一个会话排到它后面去：同一租户的队列在会话之间轮转。
+it('a tenant turns from one session to another: sixteen queued by one do not push the other to the end', async () => {
+  const f = fixture({ tenant: () => ({ weight: 1, inFlight: 1 }) })
+  const gates: Array<() => void> = []
+  f.before(
+    () =>
+      new Promise<void>(resolve => {
+        gates.push(resolve)
+      }),
+  )
+  const consumerOf = (session: string) => ({
+    consumer: {
+      owner: session,
+      work: 'run-1',
+      position: 'position-1',
+      purpose: 'tool-result' as const,
+    },
+  })
+  const settle = async () => {
+    await new Promise<void>(resolve => setImmediate(resolve))
+    await new Promise<void>(resolve => setImmediate(resolve))
+  }
+  const byId = new Map<string, ReturnType<typeof f.preparation>>()
+  const of = (id: string, session: string) => {
+    const made = { ...f.preparation(id), request: request(consumerOf(session)) }
+    byId.set(id, made)
+    return made
+  }
+  const waiting = Array.from({ length: 16 }, (_, at) =>
+    f.environment.prepare(of(`many-${String(at)}`, 'session-many')),
+  )
+  await settle()
+  expect(f.calls).toEqual(['many-0'])
+  const lone = f.environment.prepare(of('one', 'session-one'))
+  await settle()
+  // The first of the busy session ends and gives its slot back; the next dispatch is the other session's.
+  gates[0]?.()
+  await settle()
+  const firstInput = byId.get('many-0')
+  if (firstInput === undefined) throw new Error('fixture lost many-0')
+  await f.environment.release(await f.release(firstInput))
+  for (let spins = 0; spins < 50 && f.calls.length < 2; spins += 1) await settle()
+  expect(f.calls.slice(0, 2)).toEqual(['many-0', 'one'])
+  // Let the rest through one slot at a time so every preparation reaches its answer.
+  for (let at = 0; at < 17 && f.calls.length < 17; at += 1) {
+    await settle()
+    for (const open of gates.splice(0)) open()
+    await settle()
+    const last = f.calls.at(-1)
+    const input = last === undefined ? undefined : byId.get(last)
+    if (input === undefined) break
+    const release = await f.release(input)
+    await f.environment.release(release)
+  }
+  const answers = await Promise.all([...waiting, lone])
+  expect(answers.every(answer => 'ok' in answer)).toBe(true)
+})
+
 it.each(['release', 'inspectRelease'] as const)(
   '%s confirmation removes queued original work and settles its wait without consuming capacity',
   async verb => {

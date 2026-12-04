@@ -58,6 +58,12 @@ function operationKey(tenant: TenantId, call: string, operation: string): string
   return JSON.stringify([tenantKey(tenant), call, operation])
 }
 
+type SessionRotation = {
+  readonly sessions: Map<string, string[]>
+  readonly order: string[]
+  cursor: number
+}
+
 export function createLocalScheduledEnvironment<P, E>(
   input: LocalScheduledEnvironmentInput<P, E>,
 ): ToolEnvironment<P, E> {
@@ -66,12 +72,56 @@ export function createLocalScheduledEnvironment<P, E>(
   capacity(policy.capacity, 'capacity')
   capacity(policy.inFlight, 'inFlight')
   const queues = new Map<string, DrrQueue>()
+  const rotations = new WeakMap<DrrQueue, SessionRotation>()
   const entries = new Map<string, Entry<E>>()
   const admissions = new Map<string, Promise<void>>()
   const select = createDrrSelector(policy.quantum)
   let queued = 0
   let occupied = 0
   let scheduled = false
+
+  const sessionKeyOf = (consumer: Readonly<{ owner: string; work: string }>): string =>
+    JSON.stringify([consumer.owner, consumer.work])
+  // A tenant's queued work is served a session at a time, in turns: one session's backlog does not
+  // stand in front of another's. The tenant queue keeps its own list for the selector's counts.
+  const popOf = (queue: DrrQueue): string | undefined => {
+    const rotation = rotations.get(queue)
+    if (rotation === undefined) return queue.pending.shift()
+    for (let scanned = 0; scanned < rotation.order.length; scanned += 1) {
+      const at = (rotation.cursor + scanned) % rotation.order.length
+      const session = rotation.order[at]
+      const list = session === undefined ? undefined : rotation.sessions.get(session)
+      if (list === undefined || list.length === 0) continue
+      const key = list.shift()
+      rotation.cursor = at + 1
+      const index = key === undefined ? -1 : queue.pending.indexOf(key)
+      if (index >= 0) queue.pending.splice(index, 1)
+      return key
+    }
+    return queue.pending.shift()
+  }
+
+  const queueSession = (entry: Entry<E>, request: EnvironmentPreparationInput<P>, key: string) => {
+    const rotation = rotations.get(entry.queue)
+    if (rotation === undefined) return
+    const session = sessionKeyOf(request.request.consumer)
+    const list = rotation.sessions.get(session)
+    if (list === undefined) {
+      rotation.sessions.set(session, [key])
+      rotation.order.push(session)
+      return
+    }
+    list.push(key)
+  }
+
+  const skipSession = (entry: Entry<E>, key: string) => {
+    const rotation = rotations.get(entry.queue)
+    if (rotation === undefined) return
+    const list = rotation.sessions.get(sessionKeyOf(entry.request.consumer))
+    if (list === undefined) return
+    const index = list.indexOf(key)
+    if (index >= 0) list.splice(index, 1)
+  }
 
   const matches = (adoption: ToolEnvironment<P, E>['adoption']) =>
     matchingEnvironment(environment, adoption)
@@ -80,7 +130,7 @@ export function createLocalScheduledEnvironment<P, E>(
     scheduled = false
     while (occupied < policy.inFlight) {
       const queue = select([...queues.values()])
-      const key = queue?.pending.shift()
+      const key = queue === undefined ? undefined : popOf(queue)
       if (queue === undefined || key === undefined) return
       const entry = entries.get(key)
       if (entry?.waiting == null) throw new Error('scheduled preparation missing')
@@ -112,6 +162,7 @@ export function createLocalScheduledEnvironment<P, E>(
       const index = entry.queue.pending.indexOf(waiting.key)
       if (index < 0) throw new Error('queued preparation missing')
       entry.queue.pending.splice(index, 1)
+      skipSession(entry, waiting.key)
       queued -= 1
       entry.waiting = null
       entry.running = null
@@ -140,6 +191,7 @@ export function createLocalScheduledEnvironment<P, E>(
       pending: [],
     }
     queues.set(key, queue)
+    rotations.set(queue, { sessions: new Map(), order: [], cursor: 0 })
     return queue
   }
 
@@ -355,6 +407,7 @@ export function createLocalScheduledEnvironment<P, E>(
     entry.running = waiting
     entry.progress = { kind: 'pending', diagnostic: 'preparation queued' }
     entry.queue.pending.push(key)
+    queueSession(entry, request, key)
     queued += 1
     wake()
     return waiting
