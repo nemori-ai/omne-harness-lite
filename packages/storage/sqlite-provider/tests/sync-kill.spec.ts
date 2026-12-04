@@ -68,3 +68,29 @@ it('a process killed after its commits answered loses none of them, with no sync
   for (const commit of commits) found.push((await reopened.storage.query(commit.identity)).kind)
   expect(found).toEqual(commits.map(() => 'committed'))
 })
+
+it('a process killed with an open write set keeps what passed the gate and loses the commits answered after it', async () => {
+  const GATED = 25
+  const commits = Array.from({ length: COMMITS }, (_, index) =>
+    commitRequest(built, {
+      identity: identity({ operationKey: `k-${String(index)}` }),
+      commands: [command('ledger', { note: `n-${String(index)}` })],
+    }),
+  )
+  const planFile = join(workspace.root, 'plan.json')
+  await writeFile(
+    planFile,
+    JSON.stringify({
+      config: { ...defaultConfig(workspace.storageRoot), writeSetLingerMs: 60_000 },
+      catalog: built.catalog,
+      registration: registration(built),
+      commits,
+      gateAfter: GATED,
+    }),
+  )
+  expect(await run(planFile)).toEqual({ signal: 'SIGKILL', out: 'committed\n' })
+  reopened = await createProvider(workspace, built)
+  const found: string[] = []
+  for (const commit of commits) found.push((await reopened.storage.query(commit.identity)).kind)
+  expect(found).toEqual(commits.map((_, index) => (index < GATED ? 'committed' : 'not_committed')))
+})

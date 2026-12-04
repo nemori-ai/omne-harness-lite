@@ -37,6 +37,7 @@ export function createCore(
     syncLog,
     answerWaitMs: 2 * config.lockWaitMs,
     quarantine: (domain, diagnostic) => owned.quarantineDomain(domain, diagnostic),
+    settle: domain => owned.settleWriteSet(domain) ?? Promise.resolve(null),
   })
   const owned: Domains = domains(lifecycle, durability)
   const barrier = new WriteBarrier()

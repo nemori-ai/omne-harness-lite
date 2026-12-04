@@ -28,6 +28,7 @@ export type WorkerState = {
   db: DatabaseSync | null
   readonly modules: ModuleCache
   writeGeneration: number | null
+  scope: StorageScope | null
 }
 
 export function readWriteGeneration(db: DatabaseSync): number {
@@ -263,6 +264,7 @@ export async function openDomain(
       return { kind: 'quarantined', diagnostic: 'binding_scope_invalid' }
     const mode = applySyncMode(db, scope)
     if (mode.kind === 'mismatch') return { kind: 'quarantined', diagnostic: mode.diagnostic }
+    state.scope = scope
     return binding === null && create !== null
       ? await createDomain(env, state, db, create)
       : await reopenDomain(env, state, db, scope)

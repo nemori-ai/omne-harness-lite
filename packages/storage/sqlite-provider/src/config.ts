@@ -46,6 +46,8 @@ export type SqliteStorageConfig = Readonly<{
   walWriteStopBytes: number
   closeDeadlineMs: number
   statementReadings?: boolean
+  /** How long the write set of a tenant domain may stay uncommitted. Absent or 0: every group commits at once. */
+  writeSetLingerMs?: number
 }>
 
 export type ConfigProblem = Readonly<{ field: string; rule: string }>
@@ -54,7 +56,10 @@ export type ConfigJudgement =
   | Readonly<{ kind: 'valid'; config: SqliteStorageConfig }>
   | Readonly<{ kind: 'invalid'; problems: readonly ConfigProblem[] }>
 
-type NumericField = Exclude<keyof SqliteStorageConfig, 'storageRoot' | 'statementReadings'>
+type NumericField = Exclude<
+  keyof SqliteStorageConfig,
+  'storageRoot' | 'statementReadings' | 'writeSetLingerMs'
+>
 
 const NUMERIC_FIELDS: readonly NumericField[] = [
   'admissionQueueLimit',
@@ -187,6 +192,15 @@ export function validateConfig(input: unknown): ConfigJudgement {
   const counting = input['statementReadings']
   if (counting !== undefined && typeof counting !== 'boolean')
     problems.push({ field: 'statementReadings', rule: 'must be a boolean when given' })
+  const linger = input['writeSetLingerMs']
+  if (
+    linger !== undefined &&
+    !(typeof linger === 'number' && Number.isSafeInteger(linger) && linger >= 0)
+  )
+    problems.push({
+      field: 'writeSetLingerMs',
+      rule: 'must be a finite integer, 0 or more, when given',
+    })
   const bad = new Set<string>()
   for (const field of NUMERIC_FIELDS) {
     if (integerOk(input[field], field)) continue

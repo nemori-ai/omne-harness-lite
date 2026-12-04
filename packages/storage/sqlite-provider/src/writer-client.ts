@@ -6,6 +6,7 @@ import type {
   WorkerEnvelope,
   WorkerEvent,
   WorkerRequest,
+  WriteSetNote,
 } from './worker/protocol.ts'
 
 export class WorkerExited extends Error {}
@@ -49,6 +50,7 @@ export class WriterClient {
     onWalState: (state: WalState) => void = () => undefined,
     onWrite: (answered: Promise<unknown>) => void = () => undefined,
     onStatements: (deltas: readonly StatementDelta[]) => void = () => undefined,
+    onWriteSet: (note: WriteSetNote) => void = () => undefined,
   ) {
     this.onWrite = onWrite
     this.generation = env.generation
@@ -60,10 +62,12 @@ export class WriterClient {
     this.worker.on('message', (envelope: WorkerEnvelope | WorkerEvent) => {
       if (envelope.generation !== this.generation) return
       if ('event' in envelope) {
-        onWalState(envelope.state)
+        if (envelope.event === 'wal') onWalState(envelope.state)
+        else onWriteSet(envelope.writeSet)
         return
       }
       if (envelope.statements !== undefined) onStatements(envelope.statements)
+      if (envelope.writeSet !== undefined) onWriteSet(envelope.writeSet)
       const waiter = this.waiting.get(envelope.id)
       this.waiting.delete(envelope.id)
       waiter?.resolve(envelope.reply)
