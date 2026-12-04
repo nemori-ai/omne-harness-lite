@@ -116,7 +116,7 @@ export function createObjects(deps: MediaDependencies) {
   async function measure(mediaType: string, bytes: Uint8Array): Promise<Measured> {
     if (!matchesMediaType(mediaType, bytes)) return fail({ kind: 'type-mismatch' })
     const modality = modalityOf(mediaType)
-    if (modality === 'file') return succeed({ kind: 'file' })
+    if (modality === 'file' || modality === 'video') return succeed({ kind: 'file' })
     if (modality === 'voice') {
       const facts = wavFacts(bytes)
       return facts === null ? fail({ kind: 'type-mismatch' }) : succeed({ kind: 'voice', ...facts })
