@@ -44,6 +44,7 @@ export type ReceivedDelivery =
       key: Extract<M.ModelDeliveryKey, { kind: 'account' }>
       account: CallAccount
     }>
+  | Readonly<{ producer: 'model'; key: Extract<M.ModelDeliveryKey, { kind: 'live' }> }>
   | Readonly<{
       producer: 'tool'
       key: Extract<T.ToolDeliveryKey, { kind: 'result' }>

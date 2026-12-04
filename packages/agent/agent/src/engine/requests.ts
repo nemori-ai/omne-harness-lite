@@ -2,6 +2,7 @@ import type { BlockId } from '@omne-harness/content-block'
 import {
   loopCallAction,
   loopDetachAction,
+  loopLiveAction,
   loopReadAction,
   loopNamedCallOf,
   type ActionId,
@@ -34,6 +35,9 @@ export const loopAction = (call: number, attempt = 0): ActionId =>
 
 export const loopRead = (call: number): ActionId =>
   minted(loopReadAction(call), `the action of read ${call}`)
+
+export const loopLive = (call: number): ActionId =>
+  minted(loopLiveAction(call), `the action of live call control ${call}`)
 
 export const loopDetached = (call: number): ActionId =>
   minted(loopDetachAction(call), `the action of call ${call}, not waited for`)

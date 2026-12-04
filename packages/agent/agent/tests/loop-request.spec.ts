@@ -149,3 +149,50 @@ describe('the reads a loop makes: what they ask and how they read against the re
     expect(differs(CONTEXT, taken)).toBe('the record has a take, not a read of runtime_context')
   })
 })
+
+describe('the live calls a loop makes: what they ask and how they read against the record (C216)', () => {
+  const SAY = { call: 'c-1', use: 'speak', about: null, content: 'hi' } as const
+  const SAYING: LoopRequest = { kind: 'live', live: { act: 'say', ...SAY } }
+  const ENDING: LoopRequest = { kind: 'live', live: { act: 'end', call: 'c-1' } }
+  const live = (act: string) => ({ kind: 'live', act, action: 'a' })
+
+  it('opens a live call by its name, says words into one or ends it; anything else is no request', () => {
+    const opening = { model: 'v-1', instructions: 'be brief' }
+    expect(requestOf('live_open', opening)).toEqual({
+      kind: 'named',
+      command: 'live',
+      fields: opening,
+    })
+    expect(requestOf('live_open', { model: 'v-1' })).toBe('instructions is not text')
+    expect(requestOf('live_say', SAY)).toEqual(SAYING)
+    const { about: _, ...unsaid } = SAY
+    expect(requestOf('live_say', unsaid)).toEqual(SAYING)
+    expect(requestOf('live_say', { ...SAY, about: 'd-1' })).toEqual({
+      kind: 'live',
+      live: { act: 'say', ...SAY, about: 'd-1' },
+    })
+    expect(requestOf('live_say', { ...SAY, content: 3 })).toBe('content is not text')
+    expect(requestOf('live_say', { ...SAY, about: 3 })).toBe('about is not a delegation')
+    expect(requestOf('live_say', { ...SAY, use: 'shout' })).toBe(
+      'use is not directive, context or speak',
+    )
+    for (const call of ['', 7])
+      expect(requestOf('live_say', { ...SAY, call })).toBe(
+        'call is not the reference of a live call',
+      )
+    expect(requestOf('live_end', { call: 'c-1' })).toEqual(ENDING)
+    expect(requestOf('live_end', { call: 7 })).toBe('call is not the reference of a live call')
+  })
+
+  it('is the recorded say or end only when it does the same with the same fields', () => {
+    expect(differs(SAYING, held('asked', live('say'), SAY))).toBeNull()
+    expect(differs(ENDING, held('asked', live('end'), { call: 'c-1' }))).toBeNull()
+    expect(differs(ENDING, held('asked', live('say'), { call: 'c-1' }))).toBe(
+      'the record has asked live, not an end of a live call',
+    )
+    expect(differs(SAYING, held('asked', live('say'), { ...SAY, call: 'c-2' }))).toBe(
+      'the record said into a live call with other fields',
+    )
+    expect(differs(ENDING, taken)).toBe('the record has a take, not an end of a live call')
+  })
+})

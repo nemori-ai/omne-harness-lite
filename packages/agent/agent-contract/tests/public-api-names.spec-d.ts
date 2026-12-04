@@ -437,7 +437,7 @@ describe('the discriminants of the evaluation chapter', () => {
     void model.call
     // @ts-expect-error Admission operation is encoded in the locator.
     void model.admission
-    expectTypeOf(model.purpose).toEqualTypeOf<ModelPurpose>()
+    expectTypeOf(model.purpose).toEqualTypeOf<ModelPurpose | 'live'>()
     expectTypeOf(tool.call).toEqualTypeOf<undefined>()
     expectTypeOf(tool.admission).toEqualTypeOf<undefined>()
     expectTypeOf(tool.purpose).toEqualTypeOf<'action'>()

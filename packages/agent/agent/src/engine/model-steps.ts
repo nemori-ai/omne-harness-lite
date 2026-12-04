@@ -5,6 +5,7 @@ import {
   type DurableEvidence,
   type Failure,
   type LoopCompaction,
+  type LoopData,
   type LoopIssueTarget,
   type LoopRecordRead,
   type LoopRecordView,
@@ -184,6 +185,7 @@ export class ModelSteps<P, B extends ContentBlock> {
       [call, attempt],
       target.action,
       ready.source,
+      target.named === 'live' ? 'live' : 'main',
     )
     const effect = { action: target.action, pending, authority: advance }
     this.modelRequests.set(call, request)
@@ -262,8 +264,10 @@ export class ModelSteps<P, B extends ContentBlock> {
         const effect = read.effects.find(item => item.action === owed.action)
         if (effect?.pending.kind !== 'model')
           throw new TypeError(`call ${owed.call} was issued without its model effect`)
-        if (namedCallAt(view, owed.call) !== null)
-          return this.fedNamed(read, owed.call, standing.entry)
+        const named = namedCallAt(view, owed.call)
+        if (named?.command === 'live')
+          return this.fedLive(read, owed.call, effect.pending.reference, standing.entry)
+        if (named !== null) return this.fedNamed(read, owed.call, standing.entry)
         return this.feed(read, owed.call, effect.pending, standing.entry, stance)
       }
       case 'placeholder':
@@ -272,10 +276,43 @@ export class ModelSteps<P, B extends ContentBlock> {
         return this.host.life.unanswered(read, view, owed, standing)
       case 'moved':
         return standing.step
-      case 'held':
+      case 'held': {
+        const effect = read.effects.find(item => item.action === owed.action)
+        if (namedCallAt(view, owed.call)?.command !== 'live' || effect?.pending.kind !== 'model')
+          return 'idle'
+        return this.opened(read, owed.call, { ok: true, call: effect.pending.reference })
+      }
       case 'unknown':
         return 'idle'
     }
+  }
+
+  private opened(read: LoopRecordRead, call: number, value: LoopData): Promise<Step> {
+    return this.host.commit(read, call, 'live-opened', {
+      append: [{ kind: 'fed', call, answer: { kind: 'inline', value } }],
+    })
+  }
+
+  private async fedLive(
+    read: LoopRecordRead,
+    call: number,
+    reference: string,
+    entry: ReceivedEntry,
+  ): Promise<Step> {
+    const result = await modelResultOf(this.host.deps, this.host.at(), call, entry)
+    if ('failure' in result) return this.host.unless(result.failure)
+    const { termination } = result.ok.settlement
+    return this.opened(
+      read,
+      call,
+      termination.kind === 'failed'
+        ? {
+            ok: false,
+            failed: true,
+            text: `the live call failed: ${JSON.stringify(termination.fault)}`,
+          }
+        : { ok: true, call: reference },
+    )
   }
 
   // The result of a call of a model by its name feeds its node and nothing else: no point, no message.

@@ -20,6 +20,7 @@ export type LoopRequest =
   | Readonly<{ kind: 'named'; command: NamedCommand; fields: LoopFields }>
   | Readonly<{ kind: 'compact' }>
   | Readonly<{ kind: 'read'; read: LoopRead }>
+  | Readonly<{ kind: 'live'; live: LoopLive }>
   | Readonly<{ kind: 'withdraw'; of: number }>
   | Readonly<{ kind: 'extend'; point: string; object: LoopData }>
   | Readonly<{ kind: 'finish'; reply: string | null }>
@@ -30,6 +31,22 @@ type NamedCommand = LoopNamedCall['command']
 export type LoopRead =
   | Readonly<{ from: 'runtime_context'; blocks: readonly string[] }>
   | Readonly<{ from: 'media'; ref: ContentReference; as: 'original' | 'text' }>
+
+type LiveUse = 'directive' | 'context' | 'speak'
+const USES: readonly LoopData[] = ['directive', 'context', 'speak']
+
+export type LoopLive =
+  | Readonly<{ act: 'say'; call: string; use: LiveUse; about: string | null; content: string }>
+  | Readonly<{ act: 'end'; call: string }>
+
+export const liveRequest = (live: LoopLive): LoopData =>
+  live.act === 'end'
+    ? { call: live.call }
+    : { call: live.call, use: live.use, about: live.about, content: live.content }
+
+const NOT_A_CALL = 'call is not the reference of a live call'
+const isCall = (call: LoopData | undefined): call is string =>
+  typeof call === 'string' && call !== ''
 
 export const readRequest = (read: LoopRead): LoopData =>
   read.from === 'media' ? { ref: { ...read.ref }, as: read.as } : { blocks: [...read.blocks] }
@@ -101,6 +118,22 @@ const ASKING = new Map<string, Asking>(
             detach: detach === true,
           }
         : 'agent is not the name of an agent definition, or instruction is not text',
+    live_open: fields =>
+      typeof fields['instructions'] === 'string'
+        ? named('live', fields)
+        : 'instructions is not text',
+    live_say: ({ call, use, about = null, content }) =>
+      !isCall(call)
+        ? NOT_A_CALL
+        : !USES.includes(use ?? null)
+          ? 'use is not directive, context or speak'
+          : typeof content !== 'string' || content === ''
+            ? 'content is not text'
+            : about !== null && typeof about !== 'string'
+              ? 'about is not a delegation'
+              : { kind: 'live', live: { act: 'say', call, use: use as LiveUse, about, content } },
+    live_end: ({ call }) =>
+      isCall(call) ? { kind: 'live', live: { act: 'end', call } } : NOT_A_CALL,
     chat: fields =>
       typeof fields['prompt'] === 'string' ? named('chat', fields) : 'prompt is not text',
     decide: fields => named('decide', fields),
@@ -202,6 +235,15 @@ const AGAINST: { readonly [K in LoopRequest['kind']]: Against<K> } = {
     return canonical(call.request) === canonical(request.fields)
       ? null
       : `the record asked a ${request.command} with other fields`
+  },
+  live: (request, recorded) => {
+    const call = held(recorded)
+    const { act } = request.live
+    if (call?.target.kind !== 'live' || call.target.act !== act)
+      return `the record has ${describe(recorded)}, not ${act === 'say' ? 'a say into' : 'an end of'} a live call`
+    return canonical(call.request ?? null) === canonical(liveRequest(request.live))
+      ? null
+      : `the record ${act === 'say' ? 'said into' : 'ended'} a live call with other fields`
   },
   read: (request, recorded) => {
     const call = held(recorded)

@@ -85,6 +85,7 @@ export type AgentDependencies<P, B extends ContentBlock> = Readonly<{
   destinations?: LoopCallDestinations<P>
   contextReads?: LoopContextReads<P>
   media?: LoopMedia<P>
+  liveCalls?: M.ModelLiveCalls<P>
   adoptions: AgentAdoptions<P>
   conditions: CurrentConditions<P>
   requests: RequestPreparation<P>

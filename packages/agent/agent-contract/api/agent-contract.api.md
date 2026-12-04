@@ -1064,7 +1064,7 @@ type PendingCommon = Readonly<{
 export type PendingCall = PendingCommon & (Readonly<{
     kind: 'model';
     reference: M.ModelInvocationRef;
-    purpose: ModelPurpose;
+    purpose: ModelPurpose | 'live';
 }> | (Readonly<{
     kind: 'tool';
     purpose: 'action';
@@ -4447,6 +4447,11 @@ export type ReceivedDelivery = Readonly<{
         kind: 'account';
     }>;
     account: CallAccount;
+}> | Readonly<{
+    producer: 'model';
+    key: Extract<M.ModelDeliveryKey, {
+        kind: 'live';
+    }>;
 }> | Readonly<{
     producer: 'tool';
     key: Extract<T.ToolDeliveryKey, {

@@ -31,7 +31,9 @@ function deliveryOf(draft: Draft): Record<string, unknown> {
         parts: [],
         accounts: delivery.accounts,
       }
-    : { kind: 'account', key: delivery.key, consumer: draft.consumer, account: delivery.account }
+    : 'account' in delivery
+      ? { kind: 'account', key: delivery.key, consumer: draft.consumer, account: delivery.account }
+      : { kind: 'live', key: delivery.key, consumer: draft.consumer, frames: [] }
 }
 
 export function materialOf(

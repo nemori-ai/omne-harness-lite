@@ -646,7 +646,7 @@ describe('receiver failure boundaries', () => {
       expect(receiver.inspect().diagnostics).toHaveLength(1)
     },
   )
-  it('refuses the events of a live call as a kind it does not receive, before any check, read or write', async () => {
+  it('takes the events of a live call through the checks of a result, and saves them as received', async () => {
     const s = await setup()
     const touched: string[] = []
     const received = s.dependencies.provider.received
@@ -681,8 +681,8 @@ describe('receiver failure boundaries', () => {
     }
     expect(
       await receiver.push({ access: alice, delivery: live, signal: new AbortController().signal }),
-    ).toEqual({ failure: { kind: 'invalid', field: 'kind', reason: 'unsupported' } })
-    expect(touched).toEqual([])
+    ).toMatchObject({ ok: { key: live.key } })
+    expect(touched).toEqual(['targets.resolve', 'received.commit'])
     expect(state.receptions.size).toBe(0)
   })
   it('recognizes saved under an already cancelled signal and verifies the original readable material', async () => {

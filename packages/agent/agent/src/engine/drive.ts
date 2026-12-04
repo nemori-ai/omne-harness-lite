@@ -87,6 +87,7 @@ import { ModelSteps } from './model-steps.ts'
 import { PointSteps } from './point-steps.ts'
 import { asideOf, isAskedEnd, owedReminder, type Aside, type OwedReminder } from './reading.ts'
 import { loopAction, loopDetached, loopToolCall, minted } from './requests.ts'
+import { LiveSteps } from './live-steps.ts'
 import { ReadSteps } from './read-steps.ts'
 import { TakeSteps } from './take-steps.ts'
 import type { PassEffect } from '../extension-chain.ts'
@@ -108,6 +109,7 @@ export type LoopEngineDependencies<P, B extends ContentBlock> = Pick<
   | 'destinations'
   | 'contextReads'
   | 'media'
+  | 'liveCalls'
   | 'admission'
   | 'cards'
   | 'handoff'
@@ -185,6 +187,7 @@ export class LoopDrive<P, B extends ContentBlock> {
   readonly results = new ResultSteps<P, B>(this)
   private readonly takes = new TakeSteps<P, B>(this)
   private readonly reads = new ReadSteps<P, B>(this)
+  private readonly lives = new LiveSteps<P, B>(this)
   readonly messages = new MessageSteps<P, B>(this)
   readonly compacts = new CompactSteps<P, B>(this)
   private readonly nested: NestedSteps<P, B>
@@ -498,6 +501,8 @@ export class LoopDrive<P, B extends ContentBlock> {
         return this.ask(read, call, { kind: 'compact', action: loopAction(call) }, null)
       case 'read':
         return this.reads.read(read, call, request.read)
+      case 'live':
+        return this.lives.perform(read, call, request.live)
       case 'withdraw':
         return this.commit(read, call, 'withdraw', {
           append: [{ kind: 'withdrawing', call, of: request.of }],

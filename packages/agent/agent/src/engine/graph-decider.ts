@@ -47,6 +47,7 @@ const DONE = new Map([
   ['chat', 'reply'],
   ['generate', 'made'],
   ['media', 'result'],
+  ['live_open', 'opened'],
 ])
 
 function answered(heard: LoopData, done: string): string {
@@ -73,6 +74,9 @@ const contextRead = (heard: LoopData) =>
       ? 'unavailable'
       : 'read'
 
+const saidOf = (ends: readonly string[]) => (heard: LoopData) =>
+  ends.find(end => said(heard, end) !== undefined) ?? 'unavailable'
+
 const ENDS = new Map<string, (heard: LoopData) => string>([
   ...[...DONE].map(([entry, done]) => [entry, (heard: LoopData) => answered(heard, done)] as const),
   ['take', heard => (said(heard, 'unreachable') === true ? 'unreachable' : 'taken')],
@@ -83,6 +87,8 @@ const ENDS = new Map<string, (heard: LoopData) => string>([
   ['act', () => 'done'],
   ['compact', () => 'done'],
   ['runtime_context', contextRead],
+  ['live_say', saidOf(['taken', 'seen', 'refused', 'unavailable'])],
+  ['live_end', saidOf(['requested', 'settled', 'unavailable'])],
 ])
 
 /** The outcome of a node that the answer the record fed its call amounts to. */
