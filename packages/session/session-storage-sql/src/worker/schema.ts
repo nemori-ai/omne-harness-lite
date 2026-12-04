@@ -25,9 +25,6 @@ export const SCHEMA_STATEMENTS: readonly string[] = [
   `CREATE TABLE sl_annotation_idx (
     tenant TEXT NOT NULL, session TEXT NOT NULL, target INTEGER NOT NULL, position INTEGER NOT NULL,
     PRIMARY KEY (tenant, session, target, position)) STRICT`,
-  `CREATE TABLE sl_pending_idx (
-    tenant TEXT NOT NULL, reason TEXT NOT NULL, session TEXT NOT NULL,
-    PRIMARY KEY (tenant, reason, session)) STRICT`,
   `CREATE TABLE sl_resident_idx (
     resident_key TEXT NOT NULL, tenant TEXT NOT NULL, session TEXT NOT NULL, capability TEXT NOT NULL,
     shape_digest TEXT NOT NULL, PRIMARY KEY (resident_key, tenant, session, capability)) STRICT`,
@@ -48,7 +45,6 @@ export const SESSION_TABLES: readonly string[] = [
   'sl_input',
   'sl_model_view',
   'sl_annotation_idx',
-  'sl_pending_idx',
   'sl_resident_idx',
   'sl_resident_shape',
   'sl_released_scope_idx',
@@ -119,15 +115,9 @@ export const SESSION_LIST_STATEMENTS: readonly string[] = [
   `CREATE TABLE sl_commit_time (
     tenant TEXT NOT NULL, session TEXT NOT NULL, commit_seq INTEGER NOT NULL, at TEXT,
     PRIMARY KEY (tenant, session, commit_seq)) STRICT`,
-  `CREATE TABLE sl_session_list (
-    tenant TEXT NOT NULL, session TEXT NOT NULL, created_at TEXT, last_activity_at TEXT,
-    lifecycle TEXT NOT NULL, title TEXT, version INTEGER NOT NULL,
-    PRIMARY KEY (tenant, session)) STRICT`,
-  `CREATE INDEX sl_session_list_activity_idx
-    ON sl_session_list (tenant, last_activity_at DESC, session)`,
 ]
 
-export const SESSION_LIST_TABLES: readonly string[] = ['sl_commit_time', 'sl_session_list']
+export const SESSION_LIST_TABLES: readonly string[] = ['sl_commit_time']
 
 export const SESSION_LIST_MIGRATION = Object.freeze({ owner: 'session', id: '008-session-list' })
 
