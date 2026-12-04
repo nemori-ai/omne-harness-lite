@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest'
+import { digestBytes, judgePackageContent, type PackageReader } from '@omne-harness/assets'
+import {
+  LOOP_DEFINITION_CATALOG,
+  loopBodyContract,
+  loopDefinitionCategoryDisplay,
+} from '@omne-harness/agent-contract'
+import { LOOP_NODE_SUMMARIES, loopNodeTable } from '../src/loop-authoring.ts'
+
+const authoring = loopDefinitionCategoryDisplay.authoring ?? ''
+const lines = authoring.split('\n')
+
+function packageOf(files: Readonly<Record<string, string>>): PackageReader {
+  const bytes = new Map(
+    Object.entries(files).map(([path, text]) => [path, new TextEncoder().encode(text)]),
+  )
+  return {
+    manifest: async () => ({
+      ok: {
+        entries: [...bytes].map(([path, content]) => ({
+          path,
+          bytes: content.byteLength,
+          digest: digestBytes(content),
+        })),
+      },
+    }),
+    async open(path) {
+      const found = bytes.get(path)
+      return found === undefined ? { failure: 'entry-not-found' } : { ok: found }
+    },
+  }
+}
+
+describe('the authoring of the loop definition category (C211)', () => {
+  it('says every kind of node of the catalog with each of its outcomes, and every kind the check reads', () => {
+    for (const [kind, entry] of Object.entries(LOOP_DEFINITION_CATALOG)) {
+      const line = lines.find(each => each.startsWith(`- ${kind} (`))
+      expect(line, kind).toBeDefined()
+      const outcomes = [...entry.outcomes, ...entry.variants.flatMap(variant => variant.outcomes)]
+      for (const outcome of outcomes) expect(line, `${kind} ${outcome}`).toContain(outcome)
+    }
+    for (const kind of ['choice', 'map', 'return', 'raise']) expect(authoring).toContain(`${kind} `)
+  })
+
+  it('renders a node the catalog gains, so the table cannot fall behind the catalog', () => {
+    const ping = {
+      where: 'anywhere',
+      fields: { at: { form: 'expression', required: true } },
+      outcomes: ['pong'],
+      uses: [],
+      variants: [],
+    } as const
+    const table = loopNodeTable(
+      { ...LOOP_DEFINITION_CATALOG, ping },
+      { ...LOOP_NODE_SUMMARIES, ping: 'Pings at.' },
+    )
+    expect(table).toContain('- ping (at): Pings at. Outcomes: pong.')
+  })
+
+  it('shows a LOOP.md and a graph that together pass the check a publish makes', async () => {
+    const declared = /---\n[\s\S]*?\n---\n/u.exec(authoring)?.[0] ?? ''
+    const from = authoring.indexOf('{ "start"')
+    const graph = authoring.slice(from, authoring.indexOf('\nA graph is', from))
+    const judged = await judgePackageContent(
+      loopBodyContract(),
+      packageOf({ 'LOOP.md': declared, 'loop.json': graph }),
+      'careful',
+    )
+    expect(judged, JSON.stringify(judged)).toMatchObject({ ok: expect.anything() })
+  })
+})
