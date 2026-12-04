@@ -66,6 +66,7 @@ describe('the official send sources', () => {
       'google/gemini-4-carbon',
       'google/gemini-4-hydrogen',
       'google/gemini-4-neon',
+      'google/veo-3.1-lite',
       'minimax/minimax-m4',
       'moonshotai/kimi-k2.7-code',
       'moonshotai/kimi-k3',

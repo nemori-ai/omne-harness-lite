@@ -6611,7 +6611,7 @@
           "owner": "@omne-harness/pi-ai-fal",
           "name": "fal-ai/ltx-video",
           "revision": "1",
-          "digest": "f62e1fd9eb15a9877e4890da37eea32b6f3fd76856964b2025fb5b385e1e3383"
+          "digest": "53246ccd7b75646416429d10437e4b6bc9041446b8658e372f1bad3f9c4eebe9"
         },
         "provider": "fal",
         "model": "fal-ai/ltx-video"
@@ -6647,7 +6647,7 @@
     "suppliers": [
       {
         "adoption": {
-          "owner": "@omne-harness/pi-ai-google",
+          "owner": "@omne-harness/pi-ai-google-video",
           "name": "google/veo-3.1-lite",
           "revision": "1",
           "digest": "07f68ec7e6a32f4d363cccae2d4dedb8eccffdf5e49eb2771b5d712165e3882e"

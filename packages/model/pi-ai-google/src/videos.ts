@@ -1,5 +1,7 @@
 import type { GenerationRecord } from '@omne-harness/pi-ai-transport/family-kit'
 
+export const GOOGLE_VIDEO_OWNER = '@omne-harness/pi-ai-google-video'
+
 /** The video records of the family: the one model the release serves on the videos interface. */
 export const GOOGLE_VIDEO_RECORDS: readonly GenerationRecord[] = [
   {
