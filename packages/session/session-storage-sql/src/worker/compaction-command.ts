@@ -18,6 +18,7 @@ import {
   storeEvidence,
   writeEntries,
 } from './commit-write.ts'
+import { workOf } from './work-carried.ts'
 import { readCompactionWindow } from './compaction-window.ts'
 import { planSessionDirectory } from './session-list.ts'
 import { readCompactionState, writeCompactionState } from './state-rows.ts'
@@ -115,7 +116,12 @@ export function runCompactionCommand(
   const nextEpoch = maintainModelView(port, tenant, session, epoch, entries)
   if (nextEpoch === null)
     return definite('read-bound', 'the model view epoch exceeds the read bound of a compaction')
-  writeCompactionState(port, { tenant, session, covered: BigInt(revision) }, previous, projected)
+  const bytes = writeCompactionState(
+    port,
+    { tenant, session, covered: BigInt(revision) },
+    previous,
+    projected,
+  )
   const protectedHead = port.execute(
     'UPDATE sl_compaction_head SET covered = ? WHERE tenant = ? AND session = ? AND covered = ?',
     [BigInt(revision), tenant, session, tail],
@@ -150,13 +156,14 @@ export function runCompactionCommand(
     response: {
       result: encodeValue(receipt),
       recovered: false,
+      work: workOf(port, { tenant, session, revision, bytes, entries, decided: 'none' }),
       batch: {
         tenant,
         session,
         revision,
         source: encodeValue(receipt.source),
         kinds: [...new Set(entries.map(entry => entry.kind))],
-        directory: { kind: 'projection', ops },
+        directory: encodeValue({ kind: 'projection', ops }),
       },
     },
   }

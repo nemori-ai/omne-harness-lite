@@ -422,6 +422,12 @@ export const HANDLERS: readonly Handler[] = [
     migrations: [indexMigrationRef],
   },
   {
+    handler: 'session.execution-session',
+    file: 'read-execution-session-view',
+    tables: ['sl_execution_session'],
+    migrations: [directoryMigrationRef],
+  },
+  {
     handler: 'execution-record.facts',
     file: 'read-execution-batches',
     tables: ['sl_journal', 'er_root', 'er_fact', 'er_execution', 'er_operation'],
@@ -626,7 +632,13 @@ export function sessionStorageMaterials(
         protocol: '1',
         moduleUrl: directory.moduleUrl,
         codeDigest: directory.digest,
-        ownedTables: ['sl_session_list', 'sl_session_archive', 'sl_pending_idx', 'sl_scope_idx'],
+        ownedTables: [
+          'sl_session_list',
+          'sl_session_archive',
+          'sl_pending_idx',
+          'sl_scope_idx',
+          'sl_execution_session',
+        ],
         readTables: [],
         requiresFacts: [],
         providesFacts: [],

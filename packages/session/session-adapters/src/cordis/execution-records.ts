@@ -89,7 +89,7 @@ export async function readExecutionRecords(
   target: Readonly<{ tenant: TenantId; session: SessionId; execution: string }>,
   handoff: HandoffReference | null = null,
 ): Promise<ExecutionRecordsRead> {
-  const resolved = await resolvedOf(options, target.tenant)
+  const resolved = await resolvedOf(options, target.tenant, target.session)
   if ('kind' in resolved) return resolved
   const scope: ItemScope = { ...target, tenant: resolved.tenant }
   const book = heldBook(options.storage, resolved.tenant, target.session)

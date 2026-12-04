@@ -56,6 +56,7 @@ export const SESSION_HISTORY_ROOT_HANDLER = 'session.history-root'
 export const SESSION_WORK_HANDLER = 'session.work'
 export const SESSION_INPUT_HANDLER = 'session.input'
 export const SESSION_EXECUTION_HANDLER = 'session.execution'
+export const SESSION_EXECUTION_SESSION_HANDLER = 'session.execution-session'
 export const SESSION_ENTRY_MESSAGE_HANDLER = 'session.entry-message'
 export const SESSION_COMPACTION_INPUT_CHECK_HANDLER = 'session.compaction-input-check'
 export {

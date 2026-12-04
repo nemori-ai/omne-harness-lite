@@ -479,6 +479,15 @@ export interface TenantDomainLookup {
   lookup(input: Readonly<{ tenant: string }>): Promise<TenantDomainLookupResult>
 }
 
+/**
+ * The transaction domain of one session's facts, in this process's published owner domains.
+ * An assembly that keeps each session's facts apart from the tenant's provides it; one that keeps
+ * them together answers with the tenant's domain.
+ */
+export interface SessionDomainLookup {
+  lookup(input: Readonly<{ tenant: string; session: string }>): Promise<TenantDomainLookupResult>
+}
+
 export type OperationIdentityV1 = Readonly<{
   tenant: string
   transactionDomain: string

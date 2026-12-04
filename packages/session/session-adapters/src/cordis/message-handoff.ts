@@ -34,6 +34,7 @@ import {
   EXECUTION_RECORD_HANDLERS,
   EXECUTION_RECORD_PROTOCOL,
   SESSION_EXECUTION_HANDLER,
+  SESSION_EXECUTION_SESSION_HANDLER,
   SESSION_READ_PROTOCOL,
   decodePreadmissionRecord,
   decodePreadmissionReply,
@@ -45,10 +46,15 @@ import type {
   DomainRef,
   FactCommandV2,
   JsonValue,
+  SessionDomainLookup,
   SqlStorage,
   TenantDomainLookup,
 } from '@omne-harness/sql-contract'
-import { storageKey, tenantDomainLookupKey } from '@omne-harness/sql-contract/cordis'
+import {
+  sessionDomainLookupKey,
+  storageKey,
+  tenantDomainLookupKey,
+} from '@omne-harness/sql-contract/cordis'
 import {
   commitJournal,
   refusalFailure,
@@ -77,6 +83,7 @@ export type MessageHandoffConfig = JournalCombination
 type Ports<P> = Readonly<{
   storage: SqlStorage
   tenantDomainLookup: TenantDomainLookup
+  sessionDomainLookup?: SessionDomainLookup
   readWork(
     access: Readonly<{ principal: P; tenant: TenantId; session: SessionId }>,
   ): Promise<Outcome<WorkSnapshot, unknown>>
@@ -251,10 +258,17 @@ function createMessageHandoff<P>(
     execution: string,
     action: string,
   ): Promise<Outcome<SessionId, Failure>> {
-    const found = await read(domain, SESSION_EXECUTION_HANDLER, SESSION_READ_PROTOCOL, {
-      tenant: tenantText,
-      execution,
-    })
+    const found = await read(
+      domain,
+      ports.sessionDomainLookup === undefined
+        ? SESSION_EXECUTION_HANDLER
+        : SESSION_EXECUTION_SESSION_HANDLER,
+      SESSION_READ_PROTOCOL,
+      {
+        tenant: tenantText,
+        execution,
+      },
+    )
     if (found === null) return fail(unavailable('the execution index is not readable'))
     const indexed = decodeSessionExecution(found.output)
     if (indexed === 'malformed') return fail(unavailable('the execution index row is malformed'))

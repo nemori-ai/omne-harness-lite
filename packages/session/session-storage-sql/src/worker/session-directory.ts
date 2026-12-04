@@ -66,6 +66,12 @@ function apply(port: Parameters<ParticipantModule['execute']>[1], op: SessionDir
         op.row.session,
       ])
       return
+    case 'execution':
+      port.execute(
+        'INSERT OR REPLACE INTO sl_execution_session (tenant, execution, session, run, position) VALUES (?, ?, ?, ?, ?)',
+        [op.row.tenant, op.row.execution, op.row.session, op.row.run, BigInt(op.row.position)],
+      )
+      return
     case 'scope':
       port.execute(
         'INSERT OR IGNORE INTO sl_scope_idx (tenant, scope, session, generation) VALUES (?, ?, ?, ?)',
@@ -87,7 +93,8 @@ const participant: ParticipantModule = {
   protocol: SESSION_DIRECTORY_PROTOCOL,
   execute(facts, port) {
     const parsed = SessionDirectoryFactsSchema.safeParse(facts)
-    if (!parsed.success) return { kind: 'unsupported', basis: { reason: 'not a directory projection' } }
+    if (!parsed.success)
+      return { kind: 'unsupported', basis: { reason: 'not a directory projection' } }
     for (const op of parsed.data.ops) apply(port, op)
     return { kind: 'participated', response: { kind: 'projected', count: parsed.data.ops.length } }
   },

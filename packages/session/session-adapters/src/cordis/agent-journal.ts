@@ -49,6 +49,7 @@ import {
 import type {
   DomainRef,
   SqlStorage,
+  SessionDomainLookup,
   TenantDomainLookup,
 } from '@omne-harness/sql-contract'
 import { reportPublication, reportUnstored, unstoredText } from './unstored-blocks.ts'
@@ -157,11 +158,13 @@ import {
   reclaimedCommit,
   rested,
 } from './settled-executions.ts'
-import { resolveDomain } from './journal-state.ts'
+import { resolveDomain, resolveSessionDomain } from './journal-state.ts'
 
 export type SessionLogJournalOptions<P> = Readonly<{
   storage: SqlStorage
   tenantDomainLookup: TenantDomainLookup
+  /** Where one session's facts live, when the assembly keeps them apart from the tenant's. */
+  sessionDomainLookup?: SessionDomainLookup
   sessionAccessCheck: SessionAccessCheck<P>
   combination: JournalCombination
   fault?: Fault
@@ -597,16 +600,28 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
   }
 
   const sweep = createTenantSweep({ ...options, generations })
-  type TenantAt = Pick<Book<P>, 'tenant' | 'tenantText'>
+  type TenantAt = Pick<Book<P>, 'tenant' | 'tenantText' | 'session'>
   const unreadOf = (failure: Failure): Unread => ({
     kind: 'unavailable',
     diagnostic: failure.kind === 'unavailable' ? failure.diagnostic : failure.kind,
   })
 
-  async function domainOf(at: TenantAt): Promise<Outcome<DomainRef, Failure>> {
+  // Opening the execution log is per tenant: the door the row asks for at boot.
+  async function tenantDomainOf(
+    at: Readonly<{ tenant: TenantId; tenantText: string }>,
+  ): Promise<Outcome<DomainRef, Failure>> {
     const resolved = await resolveDomain(options.tenantDomainLookup, at.tenantText)
     if (resolved.kind !== 'ready') return fail(unavailable(resolved.diagnostic))
-    await sweep.open(at.tenant, at.tenantText, resolved.domain)
+    // One domain for the whole tenant: opening it sweeps what the last writer generation left.
+    if (options.sessionDomainLookup === undefined)
+      await sweep.open(at.tenant, at.tenantText, '', resolved.domain)
+    return succeed(resolved.domain)
+  }
+
+  async function domainOf(at: TenantAt): Promise<Outcome<DomainRef, Failure>> {
+    const resolved = await resolveSessionDomain(options, at.tenantText, at.session)
+    if (resolved.kind !== 'ready') return fail(unavailable(resolved.diagnostic))
+    await sweep.open(at.tenant, at.tenantText, at.session, resolved.domain)
     return succeed(resolved.domain)
   }
 
@@ -908,7 +923,11 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
   ): Promise<ChoicesRead> {
     const text = tenantCodec.encode(scope.tenant)
     if (!text.ok) return { kind: 'unavailable', diagnostic: 'the tenant is not minted' }
-    const domain = await domainOf({ tenant: scope.tenant, tenantText: text.value })
+    const domain = await domainOf({
+      tenant: scope.tenant,
+      tenantText: text.value,
+      session: scope.session,
+    })
     if ('failure' in domain) return unreadOf(domain.failure)
     const { session, reference } = scope
     return readChoices(readerOf(options.storage, domain.ok), {
@@ -1469,7 +1488,7 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
     ensureModelHistory,
     readAdopted,
     readRequestChoices,
-    openTenant: domainOf,
+    openTenant: tenantDomainOf,
     durability: 'storage' as const,
   }
 }

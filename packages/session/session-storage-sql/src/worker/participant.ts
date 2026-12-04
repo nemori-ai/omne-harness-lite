@@ -228,7 +228,8 @@ function writeBatch(
   }>,
 ): Written | ParticipantReply {
   const { tenant, session, revision, previous, snapshot, entries, receipt } = batch
-  const unindexed = writeEntries(port, tenant, session, entries)
+  const projected: SessionDirectoryOperation[] = []
+  const unindexed = writeEntries(port, tenant, session, entries, projected)
   if (unindexed !== null) return unindexed
   const epoch = maintainModelView(port, tenant, session, batch.epoch, entries)
   if (epoch === null)
@@ -240,6 +241,7 @@ function writeBatch(
   writeCompactionIndex(port, { tenant, session, previous, snapshot, entries })
   writePermissionCurrent(port, { tenant, session }, previous, snapshot, entries)
   const ops = [
+    ...projected,
     ...planDerived(port, tenant, session, previous, snapshot),
     ...planSessionDirectory(port, {
       tenant,
@@ -261,7 +263,7 @@ function writeBatch(
       revision,
       source: receipt.source,
       kinds: [...new Set(entries.map(entry => entry.kind))],
-      directory: { kind: 'projection', ops },
+      directory: encodeValue({ kind: 'projection', ops }),
     },
   }
 }

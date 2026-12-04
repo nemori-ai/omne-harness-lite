@@ -3,14 +3,21 @@ import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { SessionId } from '@omne-harness/session-contract'
 import {
   SESSION_EXECUTION_HANDLER,
+  SESSION_EXECUTION_SESSION_HANDLER,
   SESSION_READ_PROTOCOL,
   decodeSessionExecution,
 } from '@omne-harness/session-storage-sql/participants'
-import type { SqlStorage, TenantDomainLookup } from '@omne-harness/sql-contract'
+import type {
+  SessionDomainLookup,
+  SqlStorage,
+  TenantDomainLookup,
+} from '@omne-harness/sql-contract'
 
 export type ExecutionIndex = Readonly<{
   storage: SqlStorage
   tenantDomainLookup: TenantDomainLookup
+  /** Given, the map is the tenant's copy: owner domains keep the index with the session. */
+  sessionDomainLookup?: SessionDomainLookup
 }>
 
 export type ExecutionSessionFailure =
@@ -32,7 +39,10 @@ export async function sessionOfExecution(
     })
   const result = await ports.storage.read({
     domain: found.domain,
-    handler: SESSION_EXECUTION_HANDLER,
+    handler:
+      ports.sessionDomainLookup === undefined
+        ? SESSION_EXECUTION_HANDLER
+        : SESSION_EXECUTION_SESSION_HANDLER,
     protocol: SESSION_READ_PROTOCOL,
     requestKey: randomUUID(),
     input: { tenant: tenantText, execution },
