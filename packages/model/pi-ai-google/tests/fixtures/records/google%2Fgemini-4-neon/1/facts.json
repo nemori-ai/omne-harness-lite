@@ -1,0 +1,141 @@
+[
+  {
+    "kind": "block-open",
+    "index": "0",
+    "mode": "append",
+    "content": "thinking"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "**Calculating Divisibility Counts**\n\nI'm focused on determining the count of numbers between 1 and 99 that satisfy specific divisibility conditions. My current progress involves calculating the total number of integers divisible by 3 and by 7 individually within that range.\n\n"
+  },
+  {
+    "kind": "block-open",
+    "index": "1",
+    "mode": "append",
+    "content": "tool-arguments"
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": "{\"city\":\"Lima\"}"
+  },
+  {
+    "kind": "block-seal",
+    "index": "0",
+    "block": {
+      "kind": "thinking",
+      "id": "b0",
+      "visibility": {
+        "toHuman": true,
+        "toModel": true
+      },
+      "text": "**Calculating Divisibility Counts**\n\nI'm focused on determining the count of numbers between 1 and 99 that satisfy specific divisibility conditions. My current progress involves calculating the total number of integers divisible by 3 and by 7 individually within that range.\n\n"
+    }
+  },
+  {
+    "kind": "block-seal",
+    "index": "1",
+    "block": {
+      "kind": "tool_call",
+      "id": "b1",
+      "visibility": {
+        "toHuman": true,
+        "toModel": true
+      },
+      "callId": "call_8504004833516074988",
+      "name": "get_weather",
+      "arguments": {
+        "kind": "object",
+        "entries": [
+          {
+            "key": "city",
+            "value": {
+              "kind": "string",
+              "value": "Lima"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "kind": "block-seal",
+    "index": "2",
+    "block": {
+      "kind": "reasoning_state",
+      "id": "b2",
+      "visibility": {
+        "toHuman": false,
+        "toModel": true
+      },
+      "payload": "{\"data\":\"AY89a18wlAdFGIVArK0yK1U7KCWKBG69zZb2aC7pDFmNlLbRuhYwPLjsIERl/VYbPC+f6XrRRu/sgskl4znasGtCIcgf3Oy8DhruYgxj0orlKK0DzLQ3M8kNe7gs+6EML0fSMMCMpkudsJdIrdT0/jc2/CE0k01eLeCStE4Ymt+aMAPq2fOURbEIIkFb8v17H6HHugMB8oIqv93ywzMTydCA8n1NXzJ9GPWXmTMkSvyhZor/zwU/R3v+bnXH0d6NRplW7b+DWOY2sMMWV5hEQgSkXS0F7eYuRuvSHmWbgo16yc6bCYkzttTl7oVKE4GDM2rc3kbRafo9pwr2FRJlt15aiH8fu/OnXfXHn4cDHZ2ATREKoU3ffFyhISBxuJK13QS5M4dRfLlzED76YrK09i3kcMPqaxBzSy43makXABfoCeaJt/L/pongehQ2jDQYFZwOlf1vTdcdhpNEZHU8qIezugd2Yg9FIegmTMAG8pemE4u1XGdTEaKTgrTXwQcF/aMauZFWTQ4KnH65Zu0+zsMcHTOTUQnrUGyOasBjAuMGgYayr4XIhrFTkGQpaaG+zRZuxFkKkhD80cpIcgwwLNcu96beq1ABtTpsZKguCRM/6e5vFhQTUuyPsFvlQVViewr4aDBOhNwZjkELZFayTCOmxzcAjT3kpK6DKxOo7fWws/xSFLrhMnhFPpWw8fm9/nukrqXFrVNIKOyXvOsHQD+4JX2p0Wbf+ZbMDcUgOzUd5pSY1PoE+J5gkVq7zJlUTikPeg5G7yysSneJPO+e50ooGivFDzt5RwJU0DYIFxOXp9kRsf0apVshkA90hl5ue6pNpB22C+5t/O3jHZYF+vqAIjGszv6f+VecdIg10My/kpJi4D2d/oTTitO8TwVw+T8X7sgiOBNFHsNM3OnOQbXvV8o+juHVfhp7sUAshCAHA6lWzQGn13hGzfHQQHSgYc3/PzwvyCFa4SOJjzQjyiUCeUnUHNJGCJ/fW8CUn15OFAf0jiHQgbG56PcmlVwvWedLhzbEt5APKCNue2MOn9ZIIkTd1olfC9Kz9i3j+6vkpXp916RKVZ2P7ZaqGTp+Ld2pIkolmI1FACDAL5c5Due2IL6/1sL+oUMQ7yG1cdSKtPNvFzuDRHTlgiW9FqMcgBvSOclrpDzF4C0lChgUoCg17tPxx+Dm7IoOQJnSInN4VLhWvVRErLzxwvSN2Wrq3CWPM9TaOmHThGRhRCbEjPU+CcbACN5269qWl10AVw7U08k/ZVhR.eyJlbmRwb2ludF9zbHVnIjoiZ29vZ2xlL2dlbWluaS00LW5lb24tMjAyNjExMTh8Z29vZ2xlLXZlcnRleC9nbG9iYWwifQ\",\"format\":\"google-gemini-v1\",\"id\":\"call_8504004833516074988\",\"index\":0,\"type\":\"reasoning.encrypted\"}",
+      "pairs": [
+        "b0"
+      ]
+    }
+  },
+  {
+    "kind": "account",
+    "event": "usage",
+    "value": {
+      "usage": [
+        {
+          "name": "input",
+          "state": "known",
+          "lexeme": "143",
+          "unit": "token"
+        },
+        {
+          "name": "output",
+          "state": "known",
+          "lexeme": "307",
+          "unit": "token"
+        },
+        {
+          "name": "cache-read",
+          "state": "known",
+          "lexeme": "0",
+          "unit": "token"
+        },
+        {
+          "name": "cache-write",
+          "state": "known",
+          "lexeme": "0",
+          "unit": "token"
+        },
+        {
+          "name": "reasoning",
+          "state": "known",
+          "lexeme": "288",
+          "unit": "token"
+        }
+      ],
+      "cost": [
+        {
+          "state": "known",
+          "lexeme": "0.005034",
+          "unit": "openrouter-credit",
+          "source": "billable"
+        }
+      ],
+      "trimmed": {
+        "state": "unknown",
+        "unit": "token"
+      },
+      "place": "openrouter/Google",
+      "duration": {
+        "state": "unknown"
+      },
+      "revision": "1"
+    }
+  },
+  {
+    "kind": "ended",
+    "termination": {
+      "kind": "completed",
+      "reason": "tool-suggestions"
+    }
+  }
+]

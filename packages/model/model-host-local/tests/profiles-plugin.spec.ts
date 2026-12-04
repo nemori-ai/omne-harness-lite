@@ -8,6 +8,7 @@ import { officialOpenAiProfiles, OPENAI_RECORDS } from '@omne-harness/pi-ai-open
 import { ANTHROPIC_RECORDS, officialAnthropicProfiles } from '@omne-harness/pi-ai-anthropic'
 import { DEEPSEEK_RECORDS, officialDeepSeekProfiles } from '@omne-harness/pi-ai-deepseek'
 import { GLM_RECORDS, officialGlmProfiles } from '@omne-harness/pi-ai-glm'
+import { GOOGLE_RECORDS, officialGoogleProfiles } from '@omne-harness/pi-ai-google'
 import { officialKimiProfiles, KIMI_RECORDS } from '@omne-harness/pi-ai-kimi'
 import { MINIMAX_RECORDS, officialMiniMaxProfiles } from '@omne-harness/pi-ai-minimax'
 import { officialQwenProfiles, QWEN_RECORDS } from '@omne-harness/pi-ai-qwen'
@@ -62,6 +63,7 @@ const ROUTES = [
   ...DEEPSEEK_RECORDS,
   ...GLM_RECORDS,
   ...MINIMAX_RECORDS,
+  ...GOOGLE_RECORDS,
 ]
   .filter(record => record.status === 'current')
   .map(record => record.name)
@@ -97,6 +99,7 @@ it('resolves every official route of the installed families to the profile defin
     ...officialDeepSeekProfiles(input),
     ...officialGlmProfiles(input),
     ...officialMiniMaxProfiles(input),
+    ...officialGoogleProfiles(input),
   ]
   expect(official).toHaveLength(ROUTES.length)
   for (const [index, route] of ROUTES.entries()) {

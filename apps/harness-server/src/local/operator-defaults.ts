@@ -140,6 +140,7 @@ const PREPARATION = {
   deepseek: FAMILY,
   glm: FAMILY,
   minimax: FAMILY,
+  google: FAMILY,
 } as const
 
 export const LOCAL_CONCURRENT_MODEL_CALLS = 20

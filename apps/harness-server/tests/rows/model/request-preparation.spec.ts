@@ -59,6 +59,7 @@ const config = {
   deepseek: family,
   glm: family,
   minimax: family,
+  google: family,
 }
 const profilesConfig = {
   retryPolicy: ADOPTION,

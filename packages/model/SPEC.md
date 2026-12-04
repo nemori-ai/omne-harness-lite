@@ -20,7 +20,7 @@ Model 回答一个问题：一次模型调用怎样被可靠地执行、保管�
 | `pi-ai-glm` | GLM 家族在 OpenRouter Chat Completions 上的型号记录与官方档案。每条记录指定上游、输入模态、工具选择、推理回放和计量规则 |
 | `pi-ai-minimax` | MiniMax 家族在 OpenRouter Chat Completions 上的型号记录、工具选择、推理回放、图文计量与官方档案 |
 | `pi-ai-jev` | Jev 家族经 OpenRouter 决策接口的型号记录与官方档案 |
-| `pi-ai-google` | Google 家族经 OpenRouter 的生成型号记录与官方档案：视频与语音 |
+| `pi-ai-google` | Google 家族经 OpenRouter 的型号记录与官方档案：Gemini 的 `llm` 型号经 Chat Completions，带回思考签名；生成型号：视频与语音 |
 | `pi-ai-fal` | fal.ai 托管的生成型号的记录与官方档案。fal.ai 的端点号是它自己的部署，参数形状也由它定，所以按它归成一个家族 |
 | `tokenizer-tiktoken`    | 固定词表上的文本怎样在有界线程池里计数                                                                                     |
 | `model-protocol` | 客户端能向 Model 问什么：协议 `model/v1` 的操作与形状。纯数据 |
@@ -458,9 +458,11 @@ live 调用是一次模型调用，模型类型是 `live`。它是一条开着�
 | GLM 5.3、5.3 Prime、5.3 Flash、5.3 FlashX | low | high | max | 禁用 | [5.3 的三档](https://openrouter.ai/z-ai/glm-5.3)、[Prime](https://openrouter.ai/z-ai/glm-5.3-prime)、[Flash 家族](https://huggingface.co/zai-org/GLM-5.3-Flash) |
 | Qwen3.8 Omni Flash | low | medium | 禁用 | xhigh | [Alibaba 对此型号列出的三档](https://www.alibabacloud.com/blog/603580) |
 | MiniMax M4 | low | medium | high | xhigh | [MiniMax 列出的五档](https://platform.minimax.io/docs/api-reference/text-openai-api)，不带时取 max |
+| Gemini 4 Neon、Hydrogen | low | medium | high | xhigh | [Vertex 列出的 Gemini 4 思考档位](https://docs.cloud.google.com/vertex-ai/generative-ai/docs/thinking)：LOW 到 XHIGH，缺省 HIGH |
+| Gemini 4 Argon、Carbon | low | medium | high | 禁用 | [同一页](https://docs.cloud.google.com/vertex-ai/generative-ai/docs/thinking)：LOW 到 HIGH，缺省 MEDIUM |
 | Kimi K2.7 Code、DeepSeek V3.2 与 V3.2 Exp、GLM 5.1 与 5.3 FlashX Legal | 禁用 | 禁用 | 禁用 | 禁用 | 现有探针没有给出实际档位，保留型号默认行为 |
 
-Kimi、DeepSeek、GLM、MiniMax 的固定上游请求回执按型号和档位归档在各家族的 `tests/fixtures/observations/`。推理档能力随家族维护；新增档位时须同时给出路由依据和该档的编码、拒绝用例。
+Kimi、DeepSeek、GLM、MiniMax、Gemini 的固定上游请求回执按型号和档位归档在各家族的 `tests/fixtures/observations/`。推理档能力随家族维护；新增档位时须同时给出路由依据和该档的编码、拒绝用例。
 
 ### 对客户端开放
 

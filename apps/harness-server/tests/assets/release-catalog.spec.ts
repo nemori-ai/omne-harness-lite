@@ -51,7 +51,7 @@ describe('the release provider carries its model catalog (C1, C4)', () => {
       .map(definition => definition.suppliers[0].model)
     expect(provider?.body.models.map(entry => entry.model).sort()).toEqual([...routes].sort())
     const models = provider?.body.models ?? []
-    expect(models.filter(entry => entry.kind === 'llm')).toHaveLength(44)
+    expect(models.filter(entry => entry.kind === 'llm')).toHaveLength(48)
     expect(
       models
         .filter(entry => entry.kind === 'decisions')

@@ -9,6 +9,7 @@ import {
 } from '@omne-harness/pi-ai-openai'
 import { createDeepSeekFamily } from '@omne-harness/pi-ai-deepseek'
 import { createGlmFamily } from '@omne-harness/pi-ai-glm'
+import { createGoogleFamily } from '@omne-harness/pi-ai-google'
 import { createJevFamily } from '@omne-harness/pi-ai-jev'
 import { createKimiFamily } from '@omne-harness/pi-ai-kimi'
 import { createMiniMaxFamily } from '@omne-harness/pi-ai-minimax'
@@ -22,7 +23,7 @@ import type { ModelRequestPreparationConfig } from '../rows/model-request-prepar
 export function releaseFamilies(
   config: Pick<
     ModelRequestPreparationConfig,
-    'openai' | 'anthropic' | 'qwen' | 'kimi' | 'deepseek' | 'glm' | 'minimax'
+    'openai' | 'anthropic' | 'qwen' | 'kimi' | 'deepseek' | 'glm' | 'minimax' | 'google'
   >,
   executor: Pick<TiktokenExecutor, 'acquire'>,
 ): ReturnType<typeof composeFamilies> {
@@ -38,6 +39,7 @@ export function releaseFamilies(
     createDeepSeekFamily({ tokenizer: openAiTokenizerResources(), executor, ...config.deepseek }),
     createGlmFamily({ tokenizer: openAiTokenizerResources(), executor, ...config.glm }),
     createMiniMaxFamily({ tokenizer: openAiTokenizerResources(), executor, ...config.minimax }),
+    createGoogleFamily({ tokenizer: openAiTokenizerResources(), executor, ...config.google }),
     createOpenAiDecisionsFamily(),
     createOpenAiDirectDecisionsFamily(),
     createJevFamily(),

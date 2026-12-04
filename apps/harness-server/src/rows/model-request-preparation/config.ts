@@ -33,6 +33,7 @@ export const modelRequestPreparationConfig = z.strictObject({
   deepseek: family,
   glm: family,
   minimax: family,
+  google: family,
 })
 
 export type ModelRequestPreparationConfig = z.output<typeof modelRequestPreparationConfig>
