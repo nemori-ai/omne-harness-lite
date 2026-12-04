@@ -21,6 +21,8 @@ export type SessionLog = Readonly<{
 }>
 
 const TENANT_DOMAIN_PREFIX = '74656e616e742f'
+// Owner domains keep the log with the session: the file name is the hex of "session/<hash>".
+const SESSION_DOMAIN_PREFIX = '73657373696f6e2f'
 
 function decode(entry: Uint8Array): Record<string, unknown> {
   const bytes = Buffer.from(entry)
@@ -69,7 +71,9 @@ function summarize(session: string, entries: LogEntry[]): SessionLog {
 export function readSessionLog(domainsDir: string, session: string): SessionLog | null {
   if (!existsSync(domainsDir)) return null
   for (const name of readdirSync(domainsDir).filter(
-    n => n.endsWith('.sqlite') && n.startsWith(TENANT_DOMAIN_PREFIX),
+    n =>
+      n.endsWith('.sqlite') &&
+      (n.startsWith(TENANT_DOMAIN_PREFIX) || n.startsWith(SESSION_DOMAIN_PREFIX)),
   )) {
     let db: DatabaseSync
     try {
