@@ -152,7 +152,7 @@ describe('a stream captured from the real gateway on the route of the lab chat r
     const usage = accounts[0]?.kind === 'account' ? accounts[0].value.usage : []
     expect(usage).toEqual(
       expect.arrayContaining([
-        { name: 'input', state: 'known', lexeme: '33', unit: 'token' },
+        { name: 'input', state: 'unknown', unit: 'token' },
         { name: 'output', state: 'known', lexeme: '98', unit: 'token' },
         { name: 'reasoning', state: 'known', lexeme: '91', unit: 'token' },
       ]),

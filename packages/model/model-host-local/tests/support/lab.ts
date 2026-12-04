@@ -119,7 +119,7 @@ export const LAB_OPENAI = {
   },
   rules: {
     reasoning: 'openai-encrypted/1',
-    usage: 'openai-usage/1',
+    usage: 'unknown-scope/1',
     toolSchema: 'object-root/1',
     check: 'none/1',
   },

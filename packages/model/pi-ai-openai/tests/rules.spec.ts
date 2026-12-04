@@ -133,7 +133,6 @@ const item = (name: string, lexeme: string | null) =>
     : { name, state: 'known', lexeme, unit: 'token' }
 
 describe('usage', () => {
-  const openAi = USAGE_RULES['openai-usage/1']()
   const unknownScope = USAGE_RULES['unknown-scope/1']()
   const sealed = usage({
     promptTokens: '123',
@@ -145,29 +144,8 @@ describe('usage', () => {
 
   const inconsistentInput = { kind: 'usage-inconsistent', field: 'input' }
 
-  it('openai-usage/1 subtracts cache reads and writes from the prompt', () => {
-    expect(openAi(sealed)).toEqual({
-      ok: {
-        items: [
-          item('input', '100'),
-          item('output', '7'),
-          item('cache-read', '20'),
-          item('cache-write', '3'),
-          item('reasoning', '5'),
-        ],
-        diagnostics: [],
-      },
-    })
-  })
-
-  it('a negative input remainder is unknown, never zero, with a diagnostic', () => {
-    const negative = okOf(openAi(usage({ promptTokens: '1', cachedTokens: '2', cacheWrite: '0' })))
-    expect(negative.items[0]).toEqual(item('input', null))
-    expect(negative.diagnostics).toEqual([inconsistentInput])
-  })
-
   it('missing counts stay unknown without a diagnostic', () => {
-    expect(openAi(usage({ promptTokens: '10', completionTokens: '3' }))).toEqual({
+    expect(unknownScope(usage({ promptTokens: '10', completionTokens: '3' }))).toEqual({
       ok: {
         items: [
           item('input', null),
@@ -181,9 +159,17 @@ describe('usage', () => {
     })
   })
 
-  it('keeps counts beyond the safe integers exact', () => {
-    const big = usage({ promptTokens: '9007199254740993', cachedTokens: '0', cacheWrite: '0' })
-    expect(okOf(openAi(big)).items[0]).toEqual(item('input', '9007199254740993'))
+  it('keeps counts beyond the safe integers exact, and judges them exactly', () => {
+    const big = '9007199254740993'
+    const below = '9007199254740992'
+    const counts = okOf(
+      unknownScope(usage({ promptTokens: below, completionTokens: big, cachedTokens: big })),
+    )
+    expect(counts.items[1]).toEqual(item('output', big))
+    const over = usage({ promptTokens: below, cachedTokens: big, cacheWrite: '0' })
+    const under = usage({ promptTokens: big, cachedTokens: below, cacheWrite: '0' })
+    expect(okOf(unknownScope(over)).diagnostics).toEqual([inconsistentInput])
+    expect(okOf(unknownScope(under)).diagnostics).toEqual([])
   })
 
   it('unknown-scope/1 keeps every count but the input, whose scope is unknown', () => {
@@ -230,13 +216,12 @@ describe('check and hooksOf', () => {
     })
   })
 
-  it('gives each record the usage rule it names', () => {
-    const scoped = { ...LAB, rules: { ...LAB.rules, usage: 'unknown-scope/1' } } as const
-    const unknown = hooksOf(LAB_OWNER, scoped)
-    const plain = hooksOf(LAB_OWNER, LAB)
+  it('gives a record the usage and reasoning rules it names', () => {
+    const hooks = hooksOf(LAB_OWNER, LAB)
     const sealed = usage({ promptTokens: '5', cachedTokens: '0', cacheWrite: '0' })
-    expect(okOf(unknown.usage(sealed)).items[0]).toEqual(item('input', null))
-    expect(okOf(plain.usage(sealed)).items[0]).toEqual(item('input', '5'))
-    expect(plain.reasoning).not.toBeNull()
+    expect(okOf(hooks.usage(sealed)).items[0]).toEqual(item('input', null))
+    expect(hooks.reasoning).not.toBeNull()
+    const plain = { ...LAB, rules: { ...LAB.rules, reasoning: 'none/1' } } as const
+    expect(hooksOf(LAB_OWNER, plain).reasoning).toBeNull()
   })
 })

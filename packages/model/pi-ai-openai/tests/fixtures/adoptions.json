@@ -6,7 +6,6 @@
   {"name":"openai/gpt-6-luna-pro","revision":"2","digest":"4fe018d9d353fe79c4e285e155b0bdfef7001c7fd7abd7e8d680fa056fe8be43"},
   {"name":"openai/gpt-6.1-sol","revision":"4","digest":"894de2ffbcd3f888d5be9b758d4dd24d817d6f7c7afc2b3b0be6e843ac8b436a"},
   {"name":"openai/gpt-6.1-terra","revision":"4","digest":"6d2c2f49a77f5a8d7c95a0fd52da273d8c0d20ca170e91227c74c8650ea11477"},
-  {"name":"openai/gpt-5.6-sol","revision":"2","digest":"dae172e8c3e143189cbc36ba82983a1f60189de9b697f653e0c677026b3988d5"},
   {"name":"openai/gpt-5.6-sol-pro","revision":"2","digest":"a608efd8a0ca63053cb41a8a11fa5504194354a9745cce32be127679a48732d6"},
   {"name":"openai/gpt-5.6-terra","revision":"4","digest":"6d941338988b12016ebc43a7072dda9428f6f78062376b0fc1602e31cbe72b39"},
   {"name":"openai/gpt-5.6-terra-pro","revision":"2","digest":"d2b0012f04d37d35a81e8b01a689329260a1e434098c0596e6fefdf508c81c0c"},

@@ -21,6 +21,8 @@ type Family = Readonly<{
   first: RecordCaseName
   continued: RecordCaseName
   outputGroup: string
+  /** Whether the usage rule of the record reports the input; only then is there an anchor and a real input to compare. */
+  inputKnown: boolean
 }>
 
 const FAMILIES: readonly Family[] = [
@@ -29,12 +31,14 @@ const FAMILIES: readonly Family[] = [
     first: 'openai-reasoning',
     continued: 'openai-reasoning-continued',
     outputGroup: 'openai-complete-output-group-workload-estimated/1',
+    inputKnown: false,
   },
   {
     file: 'pi-ai-anthropic',
     first: 'anthropic-reasoning',
     continued: 'anthropic-reasoning-continued',
     outputGroup: 'anthropic-complete-signed-encrypted-output-zero-framing-estimated/1',
+    inputKnown: true,
   },
 ]
 const ANCHORED = '+continuation-anchored/1'
@@ -70,7 +74,7 @@ describe('C9: the estimate of the continued request against the real input of th
   })
 
   it.each(FAMILIES.map((item): [string, Family] => [item.file, item]))(
-    '%s: the anchor hits, and the cumulative payable is the exact decimal sum of the two rounds',
+    '%s: the anchor hits where the input is known, and the cumulative payable is the exact decimal sum of the two rounds',
     async (_name, family) => {
       const firstCase = RECORD_CASES[family.first]
       const first = firstRoundRequest(firstCase)
@@ -119,9 +123,14 @@ describe('C9: the estimate of the continued request against the real input of th
         try {
           const budget = decoded(await measureOn(lease, profile, next))
           const estimate = inputEstimate(budget)
-          expect(budget.calibration).toEqual({ anchor: { kind: 'hit' } })
+          expect(budget.calibration).toEqual(
+            family.inputKnown
+              ? { anchor: { kind: 'hit' } }
+              : { anchor: { kind: 'miss', reason: 'usage-unknown' } },
+          )
           expect(estimate.method.name).toContain(family.outputGroup)
-          expect(estimate.method.name.endsWith(`+${family.outputGroup}${ANCHORED}`)).toBe(true)
+          const ending = `+${family.outputGroup}${family.inputKnown ? ANCHORED : ''}`
+          expect(estimate.method.name.endsWith(ending)).toBe(true)
           metering = {
             amount: estimate.amount,
             margin: estimate.margin,
@@ -147,11 +156,16 @@ describe('C9: the estimate of the continued request against the real input of th
         if (receipt === undefined) throw new Error('the continued round has no receipt')
         expect(receipt.payloadDigest).toBe(second.note.payloadDigest)
 
-        const realInput =
-          known(record.account, 'input') +
-          known(record.account, 'cache-read') +
-          known(record.account, 'cache-write')
-        const difference = realInput - BigInt(metering.amount)
+        const realInput = family.inputKnown
+          ? known(record.account, 'input') +
+            known(record.account, 'cache-read') +
+            known(record.account, 'cache-write')
+          : null
+        if (realInput === null)
+          expect(record.account?.usage.find(entry => entry.name === 'input')).toMatchObject({
+            state: 'unknown',
+          })
+        const difference = realInput === null ? null : realInput - BigInt(metering.amount)
         const secondPayable = payable(record.account)
 
         expect(secondPayable.unit).toBe(firstRound.payable.unit)
@@ -194,8 +208,8 @@ describe('C9: the estimate of the continued request against the real input of th
               },
             },
             metering,
-            realInputTotal: realInput.toString(),
-            difference: difference.toString(),
+            realInputTotal: realInput === null ? null : realInput.toString(),
+            difference: difference === null ? null : difference.toString(),
             cumulative,
           }
           writeFileSync(join(out, `${family.file}.json`), `${JSON.stringify(evidence, null, 2)}\n`)

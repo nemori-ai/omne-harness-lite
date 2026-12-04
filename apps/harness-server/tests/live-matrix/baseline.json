@@ -361,15 +361,6 @@
       "dropped": 0,
       "costUsd": 0.008069
     },
-    "single:openai/gpt-5.6-sol": {
-      "measuredOn": "2026-12-04",
-      "revisions": {
-        "openai/gpt-5.6-sol": "2"
-      },
-      "hitRate": 0.998,
-      "dropped": 0,
-      "costUsd": 0.120073
-    },
     "single:openai/gpt-5.6-sol-pro": {
       "measuredOn": "2026-12-04",
       "revisions": {

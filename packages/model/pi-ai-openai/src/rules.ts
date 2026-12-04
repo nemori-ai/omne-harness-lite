@@ -138,49 +138,32 @@ function cacheWriteOf(usage: GatewayUsage): string | null {
   return value?.kind === 'number' && DECIMAL.test(value.lexeme) ? value.lexeme : null
 }
 
-type Remainder =
-  | Readonly<{ kind: 'known'; lexeme: string }>
-  | Readonly<{ kind: 'partial' }>
-  | Readonly<{ kind: 'negative' }>
-
-function uncachedInput(usage: GatewayUsage, write: string | null): Remainder {
+/** Whether the cache reads and writes, all three counts known, exceed the prompt they are part of. */
+function contradicts(usage: GatewayUsage, write: string | null): boolean {
   const { promptTokens, cachedTokens } = usage
-  if (promptTokens === null || cachedTokens === null || write === null) return { kind: 'partial' }
-  const remainder = BigInt(promptTokens) - BigInt(cachedTokens) - BigInt(write)
-  return remainder < 0n ? { kind: 'negative' } : { kind: 'known', lexeme: String(remainder) }
+  if (promptTokens === null || cachedTokens === null || write === null) return false
+  return BigInt(promptTokens) - BigInt(cachedTokens) - BigInt(write) < 0n
 }
 
-function openAiUsage(usage: GatewayUsage): Outcome<ChatUsage, ModelFault> {
+function unknownScopeUsage(usage: GatewayUsage): Outcome<ChatUsage, ModelFault> {
   const write = cacheWriteOf(usage)
-  const input = uncachedInput(usage, write)
   return {
     ok: {
       items: [
-        counted('input', input.kind === 'known' ? input.lexeme : null),
+        unknown('input'),
         counted('output', usage.completionTokens),
         counted('cache-read', usage.cachedTokens),
         counted('cache-write', write),
         counted('reasoning', usage.reasoningTokens),
       ],
-      diagnostics:
-        input.kind === 'negative' ? [{ kind: 'usage-inconsistent', field: 'input' }] : [],
-    },
-  }
-}
-
-function unknownScopeUsage(usage: GatewayUsage): Outcome<ChatUsage, ModelFault> {
-  const read = openAiUsage(usage)
-  if (!('ok' in read)) return read
-  return {
-    ok: {
-      items: read.ok.items.map(item => (item.name === 'input' ? unknown('input') : item)),
-      diagnostics: read.ok.diagnostics,
+      diagnostics: contradicts(usage, write)
+        ? [{ kind: 'usage-inconsistent', field: 'input' }]
+        : [],
     },
   }
 }
 
 export const USAGE_RULES = {
-  'openai-usage/1': () => openAiUsage,
   'unknown-scope/1': () => unknownScopeUsage,
 } as const satisfies Readonly<Record<string, RuleOf<VendorHooks['usage']>>>
 

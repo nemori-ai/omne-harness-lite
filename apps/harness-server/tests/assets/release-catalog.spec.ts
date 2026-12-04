@@ -22,7 +22,6 @@ const ENABLED = [
   'openai/gpt-6.1-terra',
   'openai/gpt-6-astra',
   'openai/gpt-6-luna',
-  'openai/gpt-5.6-sol',
   'openai/gpt-5.6-terra',
   'openai/gpt-5.6-luna',
   'moonshotai/kimi-k3.1-pro',
@@ -45,12 +44,15 @@ const INPUT = {
 describe('the release provider carries its model catalog (C1, C4)', () => {
   it('lists every official profile of OpenRouter once, with its facts', () => {
     const provider = releaseProvider('openrouter')
-    const routes = officialProfiles(INPUT)
-      .filter(definition => definition.suppliers[0].provider === 'openrouter')
-      .map(definition => definition.suppliers[0].model)
+    const definitions = officialProfiles(INPUT).filter(
+      definition => definition.suppliers[0].provider === 'openrouter',
+    )
+    const routes = definitions.map(definition => definition.suppliers[0].model)
     expect(provider?.body.models.map(entry => entry.model).sort()).toEqual([...routes].sort())
     const models = provider?.body.models ?? []
-    expect(models.filter(entry => entry.kind === 'llm')).toHaveLength(39)
+    expect(models.filter(entry => entry.kind === 'llm')).toHaveLength(
+      definitions.filter(definition => definition.kind === 'llm').length,
+    )
     expect(
       models
         .filter(entry => entry.kind === 'decisions')
@@ -85,7 +87,7 @@ describe('the release provider carries its model catalog (C1, C4)', () => {
     expect(triples).toContain('openai decisions gpt-6-luna')
   })
 
-  it('enables by default exactly the 24 chat models of the release, and every decisions model', () => {
+  it('enables by default exactly the chat models of the release default, and every decisions model', () => {
     const enabled = releaseProvider('openrouter')
       ?.body.models.filter(entry => entry.enabled)
       .map(entry => entry.model)

@@ -30,8 +30,7 @@
       "usage": [
         {
           "name": "input",
-          "state": "known",
-          "lexeme": "100",
+          "state": "unknown",
           "unit": "token"
         },
         {

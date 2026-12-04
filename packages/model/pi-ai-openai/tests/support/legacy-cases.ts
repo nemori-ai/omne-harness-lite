@@ -176,7 +176,6 @@ function basicBody(record: string): unknown {
 // The cases run on the records that stay on chat-completions; the records on the Responses
 // interface have streams captured from the gateway instead (tests/live/capture-records.ts).
 const ASTRA_PRO = 'openai/gpt-6-astra-pro'
-const SOL = 'openai/gpt-5.6-sol'
 const LAB = LAB_CHAT.name
 
 function basicCase(
@@ -197,10 +196,10 @@ const ENCRYPTED_DETAIL = {
 const ENCRYPTED_PAYLOAD =
   '{"data":"ENCRYPTED_NEVER_TOKENIZE","format":"openai-responses-v1","id":"rs-local","index":0,"type":"reasoning.encrypted"}'
 
-function encryptedReplay(record: string, slot: Slot): FixtureCase {
+function encryptedReplay(record: string): FixtureCase {
   return {
     id: `encrypted-replay-${record.slice(record.indexOf('/') + 1)}`,
-    slot,
+    slot: 'case',
     record,
     source:
       'openai-encrypted-replay.spec.ts:49-171 "public TLS runs three rounds, estimates O once, preserves ciphertext and rejects unverifiable mappings" (stream :55-72; round-two request :88-104, :145-158)',
@@ -346,8 +345,7 @@ const INVALID_REFUSALS: readonly Readonly<{ id: string; value: unknown }>[] = [
 ]
 
 export const LEGACY_CASES: readonly FixtureCase[] = [
-  encryptedReplay(SOL, 'record'),
-  encryptedReplay(LAB, 'case'),
+  encryptedReplay(LAB),
   basicCase({
     id: 'rf-v1-v2-same-frame-order',
     record: ASTRA_PRO,

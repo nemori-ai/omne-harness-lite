@@ -525,8 +525,7 @@
       "usage": [
         {
           "name": "input",
-          "state": "known",
-          "lexeme": "33",
+          "state": "unknown",
           "unit": "token"
         },
         {

@@ -77,7 +77,7 @@ const CHAT = {
 
 const RULES = {
   reasoning: 'openai-encrypted/1',
-  usage: 'openai-usage/1',
+  usage: 'unknown-scope/1',
   toolSchema: 'object-root/1',
   check: 'none/1',
 } as const
@@ -262,7 +262,7 @@ export const OPENAI_RECORDS = [
     status: 'current',
     ...CHAT,
     parameters: PARAMETERS,
-    rules: { ...RULES, usage: 'unknown-scope/1' },
+    rules: RULES,
     meter: { ...METER, image: 'astra-patch/1' },
   },
   {
@@ -272,7 +272,7 @@ export const OPENAI_RECORDS = [
     status: 'current',
     ...CHAT,
     parameters: PARAMETERS,
-    rules: { ...RULES, usage: 'unknown-scope/1' },
+    rules: RULES,
     meter: { ...METER, image: 'sol-luna-auto-proxy/1' },
   },
   recordOf({
@@ -289,7 +289,7 @@ export const OPENAI_RECORDS = [
     status: 'current',
     ...CHAT,
     parameters: PARAMETERS,
-    rules: { ...RULES, usage: 'unknown-scope/1' },
+    rules: RULES,
     meter: { ...METER, image: 'sol-luna-auto-proxy/1' },
   },
   recordOf({
@@ -307,23 +307,13 @@ export const OPENAI_RECORDS = [
     image: 'sol-luna-auto-proxy/1',
   }),
   {
-    name: 'openai/gpt-5.6-sol',
-    revision: '2',
-    route: { provider: OPENROUTER, model: 'openai/gpt-5.6-sol' },
-    status: 'current',
-    ...CHAT,
-    parameters: PARAMETERS,
-    rules: { ...RULES, usage: 'openai-usage/1' },
-    meter: { ...METER, image: 'gpt56-patch/1' },
-  },
-  {
     name: 'openai/gpt-5.6-sol-pro',
     revision: '2',
     route: { provider: OPENROUTER, model: 'openai/gpt-5.6-sol-pro' },
     status: 'current',
     ...CHAT,
     parameters: PARAMETERS,
-    rules: { ...RULES, usage: 'unknown-scope/1' },
+    rules: RULES,
     meter: { ...METER, image: 'gpt56-patch/1' },
   },
   recordOf({
@@ -340,7 +330,7 @@ export const OPENAI_RECORDS = [
     status: 'current',
     ...CHAT,
     parameters: PARAMETERS,
-    rules: { ...RULES, usage: 'unknown-scope/1' },
+    rules: RULES,
     meter: { ...METER, image: 'gpt56-patch/1' },
   },
   recordOf({
@@ -361,7 +351,7 @@ export const OPENAI_RECORDS = [
     status: 'current',
     ...CHAT,
     parameters: PARAMETERS,
-    rules: { ...RULES, usage: 'unknown-scope/1' },
+    rules: RULES,
     meter: { ...METER, image: 'gpt56-patch/1' },
   },
   recordOf({
