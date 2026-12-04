@@ -50,7 +50,12 @@ export type {
   BackgroundStopAnswer,
   BoundBackgroundCalls,
 } from './background-calls-port.ts'
-export { createWebAuthor, webToolModule, DEFAULT_WEB_SEARCH_RESULTS } from './web.ts'
+export {
+  createWebAuthor,
+  webToolModule,
+  DEFAULT_WEB_SEARCH_RESULTS,
+  webSearchTarget,
+} from './web.ts'
 export { attachWebAccess, webAccessOf } from './web-port.ts'
 export type { FetchedPage, SearchHit, WebAccess, WebFailure } from './web-port.ts'
 export type {

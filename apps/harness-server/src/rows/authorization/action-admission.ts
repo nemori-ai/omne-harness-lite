@@ -9,6 +9,8 @@ import {
 import { writeJsonText } from '@omne-harness/json-text'
 import { z } from 'zod'
 import type { SearchDestination } from '../web-search/target.ts'
+import { webSearchTarget } from '@omne-harness/tool-definitions'
+import type { WebSearchInput } from '@omne-harness/tool-host-local/web'
 import { succeed } from '@omne-harness/operation-result'
 import type {
   Adoption,
@@ -44,8 +46,9 @@ export type { AuthorizationWriter } from './answer-effects.ts'
 type Readers = Readonly<{
   searchDestination?: (
     tenant: Request['tenant'],
-    effective: string,
+    requested: WebSearchInput,
   ) => Promise<SearchDestination | undefined>
+  warn?: (line: string) => void
   readAdmission: AdmissionReader
   readAuthorizations?: () => AuthorizationWriter | undefined
   readPermission: ToolPermissionReader
@@ -236,15 +239,6 @@ async function judgeGate(judging: Judging, gate: Judged): Promise<AdmissionDecis
   }
 }
 
-function webCommand(argumentsText: string): string | undefined {
-  try {
-    const parsed = z.object({ command: z.string() }).safeParse(JSON.parse(argumentsText))
-    return parsed.success ? parsed.data.command : undefined
-  } catch {
-    return undefined
-  }
-}
-
 function releasedFingerprint(input: Request): string | undefined {
   const detail = input.decision?.questionDetail
   if (detail === undefined) return undefined
@@ -294,12 +288,11 @@ async function judgeAdmitted(
   const gates = await judgedOf(input, who.principal, readers.readResolution, readers.carried)
   if ('kind' in gates) return gates
   const performed = gates[gates.length - 1]!
-  const search =
-    performed.definition.name === 'Web' && webCommand(performed.effectiveArguments) === 'search'
-  const destination = search
-    ? await readers.searchDestination?.(input.tenant, performed.effectiveArguments)
-    : undefined
-  if (search && destination === undefined)
+  const requested =
+    performed.definition.name === 'Web' ? webSearchTarget(performed.effectiveArguments) : null
+  const destination =
+    requested === null ? undefined : await readers.searchDestination?.(input.tenant, requested)
+  if (requested !== null && destination === undefined)
     return undecidable('The selected search configuration is unavailable.')
   if (
     destination !== undefined &&
@@ -434,15 +427,19 @@ export function createActionAdmission(
     options.actionRules === undefined ? undefined : actionRulesSchema.parse(options.actionRules)
   return Object.freeze({
     admit: async (input: Request) => {
+      let decision: AdmissionDecision
       try {
-        return succeed(await decide(input, rules, options))
+        decision = await decide(input, rules, options)
       } catch {
-        return succeed(
-          undecidable(
-            'the action admission request or dependency failed; exception text is not reported',
-          ),
+        decision = undecidable(
+          'the action admission request or dependency failed; exception text is not reported',
         )
       }
+      if (decision.kind === 'undecidable')
+        options.warn?.(
+          `undecidable action ${input.action} (${input.original.name}): ${decision.diagnostic}`,
+        )
+      return succeed(decision)
     },
   })
 }
