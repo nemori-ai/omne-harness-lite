@@ -500,6 +500,67 @@ it('does not admit unopened voice or discard prior voice fragments in a referenc
     }),
   ).toMatchObject({ failure: { kind: 'invalid' } })
 })
+it('takes a referenced voice whole in a generation call, as a product comes from media', async () => {
+  const f = fixture()
+  const memory = createMemoryModelCommands<Principal>(f.options)
+  const commands = memory.commands
+  const { request } = f.admit
+  const admit = {
+    ...f.admit,
+    request: {
+      kind: 'generation' as const,
+      profile: request.profile,
+      suppliers: request.suppliers,
+      fallback: false,
+      retryPolicy: request.retryPolicy,
+      parameters: [{ name: 'text' as const, value: 'read this' }],
+      deadline: '2026-10-19T01:00:00.000Z',
+      source: request.source,
+    },
+  }
+  unbox(await commands.admit(admit))
+  const execution = unbox(
+    await commands.claim({
+      ...admit,
+      operation: op('claim'),
+      instance: instance(),
+      continuity: proof(admit.call),
+    }),
+  )
+  const dispatch = unbox(decodeDispatchId('mdisp_voice'))
+  let serial = 0
+  const write = async (): Promise<WriteContext> => ({
+    ...execution,
+    operation: op(`gen-write-${++serial}`),
+    expected: unbox(await commands.loadRecovery(admit)).state.revision,
+  })
+  unbox(
+    await commands.prepareDispatch({
+      ...(await write()),
+      dispatch,
+      supplier: request.suppliers[0],
+      policyDecision: null,
+    }),
+  )
+  unbox(await commands.openReceiveWindow({ ...(await write()), dispatch, window: 'voice-whole' }))
+  const voice = judgeContentBlock({
+    kind: 'voice',
+    id: 'voice',
+    visibility: { toHuman: true, toModel: true },
+    ref: { storage: 'test', key: 'voice', mediaType: 'audio/wav', bytes: '123', digest: 'digest' },
+    transcript: null,
+  })
+  if ('rejected' in voice) throw new Error('fixture')
+  const kept = unbox(
+    await commands.preserve({
+      ...(await write()),
+      dispatch,
+      window: 'voice-whole',
+      facts: [{ kind: 'block-seal', index: '0', block: voice.ok }],
+    }),
+  )
+  expect(kept.blocks).toEqual([{ kind: 'sealed', index: '0', block: voice.ok }])
+})
 for (const bad of ['window', 'batchDigest', 'paused', 'noPrefetch'])
   it(`does not close an unproven receive window after mismatched ${bad} evidence`, async () => {
     const f = await running()
