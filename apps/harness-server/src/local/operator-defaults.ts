@@ -149,6 +149,8 @@ const PREPARATION = {
   xai: FAMILY,
 } as const
 
+export const LOCAL_WRITE_SET_LINGER_MS = 1000
+
 export const LOCAL_CONCURRENT_MODEL_CALLS = 20
 
 const STORAGE_LOCK_WAIT_MS = 5000
@@ -319,6 +321,7 @@ function storage(storageRoot: string, shutdownDeadlineMs: number, limits: Storag
     groupMaxInputBytes: 4_194_304,
     groupMaxResponseReservationBytes: 8_388_608,
     groupMaxExecutionSliceMs: 5,
+    writeSetLingerMs: LOCAL_WRITE_SET_LINGER_MS,
     walAutocheckpointPages: 1000,
     journalSizeLimitBytes: 67_108_864,
     checkpointIntervalMs: 1000,

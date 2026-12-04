@@ -148,7 +148,12 @@ function judge(
 
 const tally =
   (core: Core, input: CommitRequestV2, identity: SqlIdentity | null) =>
-  (result: CommitResultV2, bytes: number, commandBytes: readonly number[] = []): CommitResultV2 => {
+  (
+    result: CommitResultV2,
+    bytes: number,
+    commandBytes: readonly number[] = [],
+    staged: boolean = false,
+  ): CommitResultV2 => {
     const commands = (input as Partial<CommitRequestV2> | null)?.commands
     core.readings.commit(
       identity?.transactionDomain ?? '',
@@ -160,6 +165,7 @@ const tally =
         : [],
       bytes,
       result,
+      staged,
     )
     return result
   }
@@ -188,20 +194,21 @@ export function createCommit(core: Core): SqlStorage['commit'] {
     const { identity, requestBytes, commandBytes, inputDigest } = judged
     const key = identityKey(identity)
     core.pending.add(key)
+    const mark = { staged: false }
     const answer = (acquired: Acquired): Promise<CommitResultV2> => {
       if (acquired.kind === 'granted')
-        return admitted(acquired, { input, identity, inputDigest, key, signal, rejection })
+        return admitted(acquired, { input, identity, inputDigest, key, signal, rejection, mark })
       core.pending.remove(key)
       return Promise.resolve(rejection(WAIT_REFUSAL[acquired.kind], identity))
     }
     const flow = { domain: identity.transactionDomain, share: judged.share }
     const acquired = core.admission.reserveWrite(flow, requestBytes, signal)
     const settled = acquired instanceof Promise ? acquired.then(answer) : answer(acquired)
-    return settled.then(result => counted(result, requestBytes, commandBytes))
+    return settled.then(result => counted(result, requestBytes, commandBytes, mark.staged))
   }
 
   function admitted(grant: Granted, sent: Sent): Promise<CommitResultV2> {
-    const { input, identity, inputDigest, key, signal, rejection } = sent
+    const { input, identity, inputDigest, key, signal, rejection, mark } = sent
     const unknown = (text: string): CommitResultV2 => ({
       kind: 'unknown',
       identity,
@@ -274,6 +281,7 @@ export function createCommit(core: Core): SqlStorage['commit'] {
         }
         switch (reply.kind) {
           case 'receipt':
+            mark.staged = reply.staged === true
             return { ...reply.receipt, recalled: reply.recalled }
           case 'conflict':
             return { kind: 'identity_conflict', identity, existing: reply.existing }
@@ -318,6 +326,8 @@ type Sent = Readonly<{
   key: string
   signal: AbortSignal | undefined
   rejection: (reason: CommitRejectReason, identity: SqlIdentity | null) => CommitResultV2
+  /** Set when the writer answered that the operation joined its write set. */
+  mark: { staged: boolean }
 }>
 
 const WAIT_REFUSAL = {

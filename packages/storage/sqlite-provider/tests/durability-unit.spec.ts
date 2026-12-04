@@ -17,11 +17,16 @@ function held(): Held {
 function ledger(answerWaitMs = 1000) {
   const synced: string[] = []
   const quarantined: string[] = []
-  const state = { failing: false, hold: null as Held | null }
+  const state = { failing: false, hold: null as Held | null, lost: null as string | null }
+  const settled: string[] = []
   const durability = new Durability({
     fileOf: domain => `/data/${domain}.sqlite`,
     answerWaitMs,
     quarantine: domain => void quarantined.push(domain),
+    settle: domain => {
+      settled.push(domain)
+      return Promise.resolve(state.lost)
+    },
     syncLog: async file => {
       synced.push(file)
       if (state.hold !== null) await state.hold.promise
@@ -29,7 +34,7 @@ function ledger(answerWaitMs = 1000) {
     },
   })
   const answered = (domain: string): void => durability.sent(domain, Promise.resolve())
-  return { durability, synced, quarantined, state, answered }
+  return { durability, synced, quarantined, state, answered, settled }
 }
 
 afterEach(() => {
@@ -180,5 +185,37 @@ describe('the ledger of what is on disk', () => {
     answer.resolve()
     expect(await asked).toEqual({ kind: 'synced' })
     expect(vi.getTimerCount()).toBe(0)
+  })
+})
+
+describe('the write set at the gate', () => {
+  it('has the write set of the domain committed before the log is synced', async () => {
+    const { durability, synced, settled, answered } = ledger()
+    durability.scoped('t', TENANT_A)
+    answered('t')
+    expect(await durability.sync()).toEqual({ kind: 'synced' })
+    expect(settled).toEqual(['t'])
+    expect(synced).toEqual(['/data/t.sqlite'])
+  })
+
+  it('never answers synced again once a write set of the domain was lost, and does not sync its log', async () => {
+    const { durability, synced, state, answered } = ledger()
+    durability.scoped('t', TENANT_A)
+    answered('t')
+    state.lost = 'write_set_lost'
+    expect(await durability.sync()).toEqual({ kind: 'unknown', diagnostic: 'write_set_lost' })
+    expect(synced).toEqual([])
+    state.lost = null
+    answered('t')
+    expect(await durability.sync()).toEqual({ kind: 'unknown', diagnostic: 'write_set_lost' })
+    expect(durability.brokenOf('t')).toBe('write_set_lost')
+  })
+
+  it('takes the loss of a write set told from outside the gate', async () => {
+    const { durability, answered } = ledger()
+    durability.scoped('t', TENANT_A)
+    durability.broke('t', 'write_set_lost')
+    answered('t')
+    expect(await durability.sync()).toEqual({ kind: 'unknown', diagnostic: 'write_set_lost' })
   })
 })

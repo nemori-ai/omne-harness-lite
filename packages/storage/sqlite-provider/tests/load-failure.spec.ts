@@ -76,6 +76,7 @@ function envOf(catalog: SqlMaterialCatalog): WorkerEnv {
     groupMaxInputBytes: config.groupMaxInputBytes,
     groupMaxResponseReservationBytes: config.groupMaxResponseReservationBytes,
     groupMaxExecutionSliceMs: 1000,
+    writeSetLingerMs: 0,
     generation: 1,
     statementReadings: false,
     checkpointIntervalMs: 1000,
@@ -134,7 +135,12 @@ describe('participant modules of a group (SPEC 7.5)', () => {
     const { generation } = db.prepare('select generation from _sql_generation').get() as {
       generation: number
     }
-    return new GroupRunner(envOf(catalog), { db, modules, writeGeneration: generation })
+    return new GroupRunner(envOf(catalog), {
+      db,
+      modules,
+      writeGeneration: generation,
+      scope: null,
+    })
   }
 
   async function commitOnce(group: GroupRunner): Promise<CommitReply | undefined> {
@@ -186,7 +192,7 @@ describe('migration modules of a reopen (SPEC 5.3 path A)', () => {
   })
 
   async function reopen(modules: ModuleCache): Promise<string> {
-    const state: WorkerState = { db: null, modules, writeGeneration: null }
+    const state: WorkerState = { db: null, modules, writeGeneration: null, scope: null }
     const reply = await openDomain(envOf(catalog), state, null)
     if (state.db !== null) connections.push(state.db)
     return reply.kind

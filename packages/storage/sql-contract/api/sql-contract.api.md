@@ -740,6 +740,7 @@ export type StorageReadCount = Readonly<{
 export type StorageCommitCount = Readonly<{
     domain: string;
     committed: number;
+    operations?: number;
     recalled: number;
     rolledBack: number;
     unknown: number;
@@ -751,6 +752,7 @@ export type StorageParticipantCount = Readonly<{
     domain: string;
     participant: string;
     committed: number;
+    operations?: number;
     bytes?: number;
 }>;
 export type StorageStatementCount = Readonly<{

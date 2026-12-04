@@ -29,6 +29,8 @@ export type WorkerEnv = Readonly<{
   groupMaxInputBytes: number
   groupMaxResponseReservationBytes: number
   groupMaxExecutionSliceMs: number
+  /** How long the write set of a tenant domain may stay uncommitted; 0 commits every group at once. */
+  writeSetLingerMs: number
   generation: number
   statementReadings: boolean
 }>
@@ -49,6 +51,7 @@ export type WorkerRequest =
   | Readonly<{ kind: 'register'; registration: RegistrationSpec; readersPaused: boolean }>
   | Readonly<{ kind: 'commit'; request: CommitRequestV2; inputDigest: string }>
   | Readonly<{ kind: 'query'; identity: SqlIdentity }>
+  | Readonly<{ kind: 'settle' }>
   | Readonly<{ kind: 'close' }>
 
 export type OpenReply =
@@ -81,7 +84,7 @@ export type CommitWorkerRejection =
   | 'participant_dependency_missing'
 
 export type CommitReply =
-  | Readonly<{ kind: 'receipt'; receipt: ReceiptV2; recalled: boolean }>
+  | Readonly<{ kind: 'receipt'; receipt: ReceiptV2; recalled: boolean; staged?: true }>
   | Readonly<{ kind: 'conflict'; existing: ReceiptV2 }>
   | Readonly<{ kind: 'rejected'; reason: CommitWorkerRejection }>
   | Readonly<{ kind: 'unknown'; diagnostic: string }>
@@ -93,6 +96,21 @@ export type QueryReply =
   | Readonly<{ kind: 'none' }>
   | WithdrawnReply
 
+export type SettleReply =
+  | Readonly<{ kind: 'settled' }>
+  | Readonly<{ kind: 'lost'; diagnostic: string }>
+
+/** One commit of a write set: how many operations it carried and which participants ran in them. */
+export type SettledSet = Readonly<{ operations: number; participants: readonly string[] }>
+
+/** What the writer says about its write set with every message: whether one is open, the sets committed since
+ *  the message before, and the loss of a set whose operations were answered. */
+export type WriteSetNote = Readonly<{
+  open: boolean
+  settled: readonly SettledSet[]
+  lost?: string
+}>
+
 export type InternalErrorReply = Readonly<{ kind: 'internal_error'; diagnostic: string }>
 
 export type WorkerEnvelope = Readonly<{
@@ -100,6 +118,9 @@ export type WorkerEnvelope = Readonly<{
   generation: number
   reply: unknown
   statements?: readonly StatementDelta[]
+  writeSet?: WriteSetNote
 }>
 
-export type WorkerEvent = Readonly<{ event: 'wal'; generation: number; state: WalState }>
+export type WorkerEvent =
+  | Readonly<{ event: 'wal'; generation: number; state: WalState }>
+  | Readonly<{ event: 'write-set'; generation: number; writeSet: WriteSetNote }>
