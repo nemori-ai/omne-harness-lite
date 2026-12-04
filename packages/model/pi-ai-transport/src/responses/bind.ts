@@ -36,6 +36,7 @@ export type ResponsesBindingInput = Readonly<{
   limits: ResponsesLimits
   /** The byte limit of one image of this profile; absent, images have none. */
   imageBytes?: number
+  requestBytes?: number
   release(): Promise<void>
 }>
 
@@ -127,6 +128,7 @@ export function bindResponses(input: ResponsesBindingInput): PiChatBinding {
     supplier,
     adoption,
     mediaLimits: wireLimits(record.wire, { image: input.imageBytes }),
+    ...(input.requestBytes === undefined ? {} : { requestBytes: input.requestBytes }),
     counting: meter.instance.basis,
     rules: Object.freeze({
       plan: (planInput: Parameters<typeof planResponses>[1]) => planResponses(context, planInput),
