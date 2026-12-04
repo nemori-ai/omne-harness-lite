@@ -44,6 +44,7 @@ import {
   SessionAdoptedRequestsService,
   SessionExecutionLogService,
   sessionAccessCheckKey,
+  sessionDerivedInputsKey,
   sessionKey,
 } from '@omne-harness/session-cordis-contract/cordis'
 import {
@@ -681,6 +682,7 @@ export class SessionLogAgentJournalProvider extends AgentJournalService<unknown>
       else logger.debug(line)
     }
     const routed = createExecutionRoutedJournal<unknown>({
+      derived: { admission: kind => ctx.get(sessionDerivedInputsKey)?.admission(kind) ?? null },
       published: (tenant, session, execution) =>
         announcePublished(ctx, line => logger.warn(line), { tenant, session, execution }),
       fault: diagnostic => logger.error(diagnostic),

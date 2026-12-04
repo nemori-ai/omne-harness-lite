@@ -68,6 +68,9 @@ const WORKED = { ok: true, text: 'x', data: null }
 describe('what an answer the record fed amounts to for the node that asked', () => {
   it.each([
     ['take', { inputs: [], progression: null }, 'taken'],
+    ['take', { unreachable: true }, 'unreachable'],
+    ['tool', { backgrounded: { call: 'tcall_1' } }, 'backgrounded'],
+    ['agent', { backgrounded: { call: 'tcall_2' } }, 'backgrounded'],
     ['model', { ok: true, text: 'hi', actions: [] }, 'reply'],
     ['model', { ok: false, interrupted: true, text: 'x', actions: [] }, 'interrupted'],
     ['model', { ok: false, blocked: 'needs-compaction', text: 'x' }, 'needs_compaction'],
@@ -118,27 +121,54 @@ describe('what an answer the record fed amounts to for the node that asked', () 
 
 describe('the request a call of the engine is to the driver', () => {
   it.each([
-    [node(1, 'take', {}), { kind: 'take', wait: false }],
-    [node(1, 'take', { wait: true }), { kind: 'take', wait: true }],
+    [node(1, 'take', {}), { kind: 'take', wait: null, most: null }],
+    [node(1, 'take', { wait: true }), { kind: 'take', wait: 'person', most: null }],
+    // Waiting for named sources and taking at most a few are written in the node; neither waits for a person.
+    [
+      node(1, 'take', { wait: ['session.background-outcome'], most: 2 }),
+      { kind: 'take', wait: { sources: ['session.background-outcome'] }, most: 2 },
+    ],
+    // A node that does not wait for its call says so; the field is the node's, not an argument of the call.
+    [
+      node(5, 'tool', { name: 'build', arguments: { n: 1 }, detach: true }),
+      { kind: 'tool', tool: 'build', arguments: { n: 1 }, detach: true },
+    ],
+    [
+      node(7, 'agent', { agent: 'coder', instruction: 'fix it', detach: true }),
+      {
+        kind: 'tool',
+        tool: 'Agents',
+        detach: true,
+        arguments: {
+          command: 'dispatch',
+          intent: 'delegate to coder',
+          params: { mode: 'delegate', agent: 'coder', instruction: 'fix it' },
+        },
+      },
+    ],
     [node(2, 'model', {}), { kind: 'model', route: null }],
     [node(2, 'model', { model: 'm-2' }), { kind: 'model', route: 'm-2' }],
     [node(3, 'act', { actions: ['a', 'b'] }), { kind: 'act', ids: ['a', 'b'] }],
     [node(4, 'compact', {}), { kind: 'compact' }],
     [
       node(5, 'tool', { name: 'read', arguments: { n: 1 } }),
-      { kind: 'tool', tool: 'read', arguments: { n: 1 } },
+      { kind: 'tool', tool: 'read', arguments: { n: 1 }, detach: false },
     ],
     [
       node(6, 'extend', { point: 'ready', side: 'after', object: { a: 1 } }),
       { kind: 'extend', point: 'ready', object: { a: 1 } },
     ],
-    [node(5, 'tool', { name: 'read' }), { kind: 'tool', tool: 'read', arguments: null }],
+    [
+      node(5, 'tool', { name: 'read' }),
+      { kind: 'tool', tool: 'read', arguments: null, detach: false },
+    ],
     // An agent node is one call of the tool Agents: a delegated dispatch, with an intent as background calls need.
     [
       node(7, 'agent', { agent: 'coder', instruction: 'fix it' }),
       {
         kind: 'tool',
         tool: 'Agents',
+        detach: false,
         arguments: {
           command: 'dispatch',
           intent: 'delegate to coder',
@@ -162,6 +192,7 @@ describe('the request a call of the engine is to the driver', () => {
       {
         kind: 'tool',
         tool: 'Agents',
+        detach: false,
         arguments: {
           command: 'dispatch',
           intent: 'delegate to coder',
@@ -187,18 +218,25 @@ describe('the request a call of the engine is to the driver', () => {
       {
         kind: 'tool',
         tool: 'Code',
+        detach: false,
         arguments: { command: 'execute', code: 'return input.n * 2', input: { n: 21 } },
       },
     ],
     [
       node(5, 'code', { program: 'return 1' }),
-      { kind: 'tool', tool: 'Code', arguments: { command: 'execute', code: 'return 1' } },
+      {
+        kind: 'tool',
+        tool: 'Code',
+        detach: false,
+        arguments: { command: 'execute', code: 'return 1' },
+      },
     ],
     [
       node(5, 'code', { program: 'return input', input: null }),
       {
         kind: 'tool',
         tool: 'Code',
+        detach: false,
         arguments: { command: 'execute', code: 'return input', input: null },
       },
     ],
@@ -318,11 +356,59 @@ describe('the request a call of the engine is to the driver', () => {
   })
 })
 
+describe('where a drive stands on the calls its nodes do not wait for (C209)', () => {
+  const graph = {
+    start: 'take',
+    nodes: {
+      take: { kind: 'take', exits: { taken: { to: 'build' } } },
+      build: {
+        kind: 'tool',
+        name: "'build'",
+        detach: true,
+        exits: { backgrounded: { to: 'collect' }, failed: { to: 'end' }, blocked: { to: 'end' } },
+      },
+      collect: {
+        kind: 'take',
+        wait: ['outcomes'],
+        exits: { taken: { to: 'end' }, unreachable: { to: 'end' } },
+      },
+      end: { kind: 'finish', exits: { vetoed: { to: 'end', back: 'budget' } } },
+    },
+  } as LoopData
+  const outcome = (call: string) => ({
+    source: 'outcomes',
+    background: { call, ended: 'completed' },
+  })
+  const answers = new Map<number, LoopData>([
+    [1, { inputs: [], progression: 'continue' }],
+    [2, { backgrounded: { call: 'ref-1' } }],
+    [
+      3,
+      {
+        inputs: [{ id: 'bg', text: 'done', ...outcome('ref-1'), media: [] }],
+        progression: 'continue',
+      },
+    ],
+  ])
+  const fed = (count: number) => ({ fed: [1, 2, 3].slice(0, count), calls: [] })
+
+  it('stands on the node with the reference of its call until a take hands the outcome of that call', () => {
+    const decider = graphDecider(graph, BUDGET, 'attended')
+    decider.wake(fed(1), answers)
+    expect(decider.standing().detached).toEqual([])
+    decider.wake(fed(2), answers)
+    expect(decider.standing().detached).toEqual([{ node: 'build', call: 2, reference: 'ref-1' }])
+    expect(decider.standing().graph).toMatchObject({ node: 'collect' })
+    decider.wake(fed(3), answers)
+    expect(decider.standing().detached).toEqual([])
+  })
+})
+
 describe('the graph engine as the decider of a drive', () => {
   it('asks the first call of the graph when the record holds none', () => {
     expect(official().wake({ fed: [], calls: [] }, new Map())).toEqual({
       kind: 'asked',
-      calls: [{ call: 1, request: { kind: 'take', wait: false } }],
+      calls: [{ call: 1, request: { kind: 'take', wait: null, most: null } }],
     })
   })
 
@@ -441,7 +527,7 @@ describe('the graph engine as the decider of a drive', () => {
     ]
     expect(official().wake(...recordOf(...blocked))).toEqual({
       kind: 'asked',
-      calls: [{ call: 3, request: { kind: 'take', wait: true } }],
+      calls: [{ call: 3, request: { kind: 'take', wait: 'person', most: null } }],
     })
     const alone = graphDecider(OFFICIAL_GRAPH, BUDGET, 'unattended')
     const reason = 'the model call was blocked and there is nobody to wait for'
@@ -575,7 +661,7 @@ describe('the decider a drive builds on the graph of its loop', () => {
     const within = graphDecider(OFFICIAL_GRAPH, { transitions: 50 }, 'attended')
     expect(within.wake(recordOf()[0], nothing)).toEqual({
       kind: 'asked',
-      calls: [{ call: 1, request: { kind: 'take', wait: false } }],
+      calls: [{ call: 1, request: { kind: 'take', wait: null, most: null } }],
     })
 
     const spin = {

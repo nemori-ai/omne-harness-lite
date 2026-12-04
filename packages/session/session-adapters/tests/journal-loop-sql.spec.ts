@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { LOOP_ADOPTION, ok, operation } from './fixtures/common-journal.ts'
 import { handed, sqlScene, type SqlScene } from './fixtures/sql-scene.ts'
+import { evidence } from '@omne-harness/session-contract/testing'
+import { createSessionLogJournal } from '../src/cordis/agent-journal.ts'
 import { toolCall } from './fixtures/tool-call.ts'
 import type { LoopJournalCommit } from '@omne-harness/agent-contract'
 
@@ -215,11 +217,44 @@ describe('what the journal on SQL storage answers from the session log (AG-61, S
     expect(page.provenance).toEqual([{ source: 'test.person' }])
   })
 
+  it('a batch takes at most as many inputs as asked, from the head; a count that is none is refused (AG-62)', async () => {
+    const { s } = await opened('loop-sql-most')
+    const at = { ...s.access, execution: s.execution }
+    const { inputWatermark: watermark } = ok(await s.view.loopJournal.loadLoop(at))
+    const none = ok(await s.view.journal.inputs({ ...at, watermark, most: 0 }))
+    expect([none.batch.ordered, none.provenance]).toEqual([[], []])
+    const one = ok(await s.view.journal.inputs({ ...at, watermark, most: 1 }))
+    expect(one.batch.ordered).toEqual([s.initial.id])
+    expect(await s.view.journal.inputs({ ...at, watermark, most: -1 })).toMatchObject({
+      failure: { kind: 'invalid', field: 'most' },
+    })
+  })
+
   it('only the outcomes of background calls are judged: none is on its way, another source may still come', async () => {
     const { s } = await opened('loop-sql-reach')
     const at = { ...s.access, execution: s.execution }
     const reach = (sources: readonly string[]) => s.view.journal.reach({ ...at, sources })
-    expect(ok(await reach(['session.background-outcome']))).toBe('unreachable')
-    expect(ok(await reach(['session.background-outcome', 'test.person']))).toBe('waiting')
+    expect(ok(await reach(['test.background-outcome']))).toBe('unreachable')
+    expect(ok(await reach(['test.background-outcome', 'test.person']))).toBe('waiting')
+  })
+
+  it('cannot tell without a registered source of background outcomes: it answers unavailable, not unreachable', async () => {
+    const { s } = await opened('loop-sql-reach-unregistered')
+    const unregistered = createSessionLogJournal<string>({
+      storage: s.storage,
+      tenantDomainLookup: {
+        lookup: () => Promise.resolve({ kind: 'ready' as const, domain: s.domain }),
+      },
+      sessionAccessCheck: {
+        check: () => Promise.resolve({ kind: 'allowed' as const, evidence: evidence('access') }),
+      },
+      combination: s.combination,
+    }).forSession(s.access)
+    const sources = ['test.background-outcome']
+    expect(
+      await unregistered.journal.reach({ ...s.access, execution: s.execution, sources }),
+    ).toEqual({
+      failure: { kind: 'unavailable', owner: 'session-log', diagnostic: expect.any(String) },
+    })
   })
 })

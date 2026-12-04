@@ -111,4 +111,6 @@ type ToolRequestInput<P> = Access<P> &
     original: ActionToolCall
     effectiveArguments: string
     consumer: T.ToolInvokeRequest['consumer']
+    /** A call a loop node makes without waiting for it; the source prepares it in the background. */
+    mode?: 'background'
   }>

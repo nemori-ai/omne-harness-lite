@@ -31,7 +31,13 @@ export class NamedSteps<P, B extends ContentBlock> {
     const tool = gatedToolCall(call, ports.gate(named))
     if (tool === null)
       throw new TypeError(`call ${call}: the gate of a named call is no tool action`)
-    const released = await releaseLoopCall(this.host, read, call, tool, blocked)
+    const released = await releaseLoopCall(
+      this.host,
+      read,
+      { call, action: target.action },
+      tool,
+      blocked,
+    )
     if ('step' in released) return released.step
     // What was judged is what is sent: a call the graph fixed is not rewritten on its way out.
     if (released.allowed.effectiveArguments !== tool.effectiveArguments)

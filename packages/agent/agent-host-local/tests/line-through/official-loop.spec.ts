@@ -65,7 +65,10 @@ describe('take()', () => {
     await w.runRound(1, 'read it', 30_000)
     expect(await w.lastOutcome()).toBe('completed')
     expect(heardBy(w)).toEqual([
-      { inputs: [{ id: expect.any(String), text: 'read it' }], progression: 'continue' },
+      {
+        inputs: [{ id: expect.any(String), text: 'read it', source: 'test.person', media: [] }],
+        progression: 'continue',
+      },
       { inputs: [], progression: 'continue' },
     ])
     const fed = landed.flatMap(entry =>

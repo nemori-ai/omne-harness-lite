@@ -60,8 +60,10 @@ export function reachOf(
   background: InputSourceName,
 ): Outcome<SourceReachAnswer, Failure> {
   if (snapshot === null) return fail(unreadable('the session holds no work state'))
+  // A closed entry is a hole in the list: it was consumed before it closed.
   const last = question.entries.findLastIndex(
-    entry => entry.kind === 'received' && entry.delivery.producer === 'tool',
+    (entry: AgentJournalEntry | undefined) =>
+      entry?.kind === 'received' && entry.delivery.producer === 'tool',
   )
   const judged = judgeSourceReach({
     snapshot,

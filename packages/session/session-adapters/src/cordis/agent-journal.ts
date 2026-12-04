@@ -25,6 +25,7 @@ import {
   type SessionAccessCheck,
   type SessionCommand,
   type SessionFailure,
+  type SessionDerivedInputs,
   type SessionId,
   type WorkSnapshot,
 } from '@omne-harness/session-contract'
@@ -103,7 +104,7 @@ import {
   type CommonRoot,
   type JournalCell,
 } from '../testing/root.ts'
-import { factDigestOf } from './journal-batch.ts'
+import { commandBytes, factDigestOf } from './journal-batch.ts'
 import { ContentRefs, keepNamed, settleBlocks } from './content-refs.ts'
 import {
   ANSWER_FAMILY,
@@ -169,6 +170,7 @@ export type SessionLogJournalOptions<P> = Readonly<{
   fault?: Fault
   report?: (report: JournalPublicationReport) => void
   published?: (tenant: TenantId, session: SessionId, execution: AgentExecutionId) => void
+  derived?: SessionDerivedInputs
 }> &
   StepOpening<P>
 
@@ -187,9 +189,6 @@ export type JournalPublicationReport = Readonly<{
   outcome: 'committed' | 'recalled' | 'rolled-back' | 'commit-unknown' | 'unavailable'
   diagnostic: string | null
 }>
-
-const commandBytes = (command: FactCommandV2): number =>
-  Buffer.byteLength(JSON.stringify(command), 'utf8')
 
 export type SessionLogJournalProvider<P> = AgentReceivedProvider<P, ContentBlock> & {
   received: NonNullable<AgentReceivedProvider<P, ContentBlock>['received']>
@@ -727,7 +726,7 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
     )
     putBack(book, cell)
     const core = createJournal<P>(cell, {
-      sessionReads: sqlSessionReads(options.storage, book, { domainOf, snapshotOf }),
+      sessionReads: sqlSessionReads(options, book, { domainOf, snapshotOf }),
       participants: PARTICIPANTS,
       grant: () => true,
       participates: (input, method) =>

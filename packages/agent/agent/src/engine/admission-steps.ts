@@ -1,6 +1,7 @@
 import type { ContentBlock } from '@omne-harness/content-block'
 import {
   admissionPassageOf,
+  isLoopDetachAction,
   cardDraftOf,
   type ActionBatchId,
   type ActionId,
@@ -29,7 +30,7 @@ import {
 } from './card-steps.ts'
 import type { LoopDrive, Step } from './drive.ts'
 import { rewrittenArguments, vetoReason } from './passes.ts'
-import { loopAction, loopConsumer, minted, type LoopToolCall } from './requests.ts'
+import { loopConsumer, minted, type LoopToolCall } from './requests.ts'
 
 // Admission judges an action once its chain went on; a card asks a person, and admission judges again with the answer.
 
@@ -64,6 +65,7 @@ export async function allowedRequest<P, B extends ContentBlock>(
   releaseTarget?: string,
 ): Promise<Readonly<{ request: ToolInvokeRequest }> | Readonly<{ unprepared: Failure }>> {
   const consumer = loopConsumer(host.execution, action)
+  const detached = isLoopDetachAction(action)
   const input = {
     ...host.at(),
     action,
@@ -72,12 +74,14 @@ export async function allowedRequest<P, B extends ContentBlock>(
     consumer,
     definition,
     ...(releaseTarget === undefined ? {} : { releaseTarget }),
+    ...(detached ? { mode: 'background' as const } : {}),
   }
   const prepared = await requests.prepare(input)
   if ('failure' in prepared) return { unprepared: prepared.failure }
   const request = prepared.ok
   const same =
     canonical(request.consumer) === canonical(consumer) &&
+    (!detached || request.mode === 'background') &&
     request.releaseTarget === releaseTarget &&
     request.arguments.effective === effectiveArguments &&
     canonical(request.availability.definition) === canonical(definition)
@@ -238,14 +242,13 @@ export type Released =
 export async function releaseLoopCall<P, B extends ContentBlock>(
   host: LoopDrive<P, B>,
   read: LoopRecordRead,
-  call: number,
+  { call, action }: Readonly<{ call: number; action: ActionId }>,
   tool: LoopToolCall,
   blocked: (by: string, reason: string) => Promise<Step>,
 ): Promise<Released> {
   const requests = host.deps.toolRequests
   if (requests === undefined)
     return { step: await blocked('assembly', 'no trusted Tool request source is assembled') }
-  const action = loopAction(call)
   const consumer = loopConsumer(host.execution, action)
   const input = { ...host.at(), action, ...tool, consumer }
   const unjudged = (failure: Failure) => {

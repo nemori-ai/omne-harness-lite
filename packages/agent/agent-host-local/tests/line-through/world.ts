@@ -159,6 +159,7 @@ import {
   SessionAccessCheckService,
   SessionClockService,
   SessionContextInputService,
+  SessionDerivedInputsService,
   SessionDelegatedTransactionsService,
   SessionEvidenceBridgeService,
   SessionIdentityBridgeService,
@@ -685,6 +686,7 @@ export async function openLineWorld(options: LineWorldOptions = {}) {
     [SessionContextInputService, createMemorySessionContextInput<string>(), 'ContextInput'],
     [SessionIdleInputService, idle, 'IdleInput'],
     [SessionClockService, sessionClock, 'Clock'],
+    [SessionDerivedInputsService, testingDerivedInputs(), 'DerivedInputs'],
     [SessionNotifierService, createMemorySessionNotifier(), 'Notifier'],
     [ScopeReleasePortService, createMemoryScopeRelease(), 'ScopeRelease'],
   ] as const)

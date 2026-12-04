@@ -1,8 +1,11 @@
 import type { AgentEvent } from '@omne-harness/agent-contract'
 import { blobDigest } from '@omne-harness/session-storage-sql/participants'
-import type { JsonValue } from '@omne-harness/sql-contract'
+import type { FactCommandV2, JsonValue } from '@omne-harness/sql-contract'
 import { canonical } from '../testing/canonical.ts'
 import type { FactBody } from '../journal/index.ts'
+
+export const commandBytes = (command: FactCommandV2): number =>
+  Buffer.byteLength(JSON.stringify(command), 'utf8')
 
 export type CoreBlob = Readonly<{ digest: string; media: string; payload: string }>
 

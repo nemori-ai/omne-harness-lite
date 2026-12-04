@@ -1743,18 +1743,9 @@ export function createJournal<P>(
       const found = owned(input, 'inputs')
       if ('failure' in found) return found
       const execution = found.ok
-      const range = ranges.watermarkRange(execution, input.watermark.record)
-      if (
-        range === undefined ||
-        !sameEvidence(
-          input.watermark,
-          journalEvidence(
-            `${cell.namespace}/${execution.id}/inputs/${range.from}-${range.to}`,
-            range.to,
-          ),
-        )
-      )
-        return fail(invalid('watermark', 'not a watermark of this execution'))
+      const range = ranges.takeRange(execution, input.watermark, input.most)
+      if (typeof range === 'string')
+        return fail(invalid(range, `not a ${range === 'most' ? 'count' : 'watermark'} it can take`))
       const taken = execution.inputs.slice(range.from, range.to)
       const provenance = await options.sessionReads.provenance(taken)
       if ('failure' in provenance) return provenance

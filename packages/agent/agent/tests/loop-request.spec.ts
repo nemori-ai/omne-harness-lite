@@ -13,7 +13,7 @@ const tool = (name: string) => ({ kind: 'tool', tool: name, action: 'a' })
 const act = { kind: 'act', actions: ['a', 'b'] }
 const finish = (kind: 'complete' | 'fail') => ({ kind: 'finish', outcome: { kind } })
 
-const TAKE: LoopRequest = { kind: 'take', wait: false }
+const TAKE: LoopRequest = { kind: 'take', wait: null, most: null }
 const MODEL: LoopRequest = { kind: 'model', route: null }
 const NAMED_MODEL: LoopRequest = { kind: 'model', route: 'm-2' }
 const WITHDRAW: LoopRequest = { kind: 'withdraw', of: 2 }
@@ -21,7 +21,7 @@ const withdrawal = (of: number) =>
   call({ kind: 'withdrawal', call: 4, of, fed: false, held: false })
 const COMPACT: LoopRequest = { kind: 'compact' }
 const ACT: LoopRequest = { kind: 'act', ids: ['a', 'b'] }
-const READ: LoopRequest = { kind: 'tool', tool: 'read', arguments: { path: 'A.md' } }
+const READ: LoopRequest = { kind: 'tool', tool: 'read', arguments: { path: 'A.md' }, detach: false }
 const HEAR: LoopRequest = { kind: 'extend', point: 'heard', object: { value: 1 } }
 const FINISH: LoopRequest = { kind: 'finish', reply: 'done' }
 const FAIL: LoopRequest = { kind: 'fail', reason: 'no', cannotFit: false, vetoable: false }

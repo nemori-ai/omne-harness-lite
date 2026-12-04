@@ -1,13 +1,21 @@
-import type { LoopCall, LoopData, LoopNamedCall } from '@omne-harness/agent-contract'
+import {
+  isLoopDetachAction,
+  type LoopCall,
+  type LoopData,
+  type LoopNamedCall,
+} from '@omne-harness/agent-contract'
 import { canonical } from '../canonical.ts'
 
 // What a decider asks of the driver and how it reads against the record: one call per ordinal.
 
+export type TakeWait = null | 'person' | Readonly<{ sources: readonly string[] }>
+export type TakeRequest = Readonly<{ kind: 'take'; wait: TakeWait; most: number | null }>
+
 export type LoopRequest =
-  | Readonly<{ kind: 'take'; wait: boolean }>
+  | TakeRequest
   | Readonly<{ kind: 'model'; route: string | null }>
   | Readonly<{ kind: 'act'; ids: readonly string[] }>
-  | Readonly<{ kind: 'tool'; tool: string; arguments: LoopData }>
+  | Readonly<{ kind: 'tool'; tool: string; arguments: LoopData; detach: boolean }>
   | Readonly<{ kind: 'named'; command: NamedCommand; fields: LoopFields }>
   | Readonly<{ kind: 'compact' }>
   | Readonly<{ kind: 'withdraw'; of: number }>
@@ -37,7 +45,11 @@ type Asking = (fields: LoopFields) => LoopRequest | string
 
 const ASKING = new Map<string, Asking>(
   Object.entries<Asking>({
-    take: fields => ({ kind: 'take', wait: fields['wait'] === true }),
+    take: ({ wait = null, most = null }) => ({
+      kind: 'take',
+      wait: wait === true ? 'person' : Array.isArray(wait) ? { sources: wait as string[] } : null,
+      most: typeof most === 'number' ? most : null,
+    }),
     model: ({ model = null }) =>
       model === null || (typeof model === 'string' && model !== '')
         ? { kind: 'model', route: model }
@@ -47,17 +59,22 @@ const ASKING = new Map<string, Asking>(
       Array.isArray(ids) && ids.length > 0 && ids.every(id => typeof id === 'string')
         ? { kind: 'act', ids: ids as readonly string[] }
         : 'actions is not the ids of the actions one model reply proposed',
-    tool: ({ name, arguments: given = null }) =>
+    tool: ({ name, arguments: given = null, detach }) =>
       typeof name === 'string' && name !== ''
-        ? { kind: 'tool', tool: name, arguments: given }
+        ? { kind: 'tool', tool: name, arguments: given, detach: detach === true }
         : 'name is not the name of a tool',
     code: ({ program, input }) =>
       typeof program === 'string' && program !== ''
-        ? { kind: 'tool', tool: 'Code', arguments: executing(program, input) }
+        ? { kind: 'tool', tool: 'Code', arguments: executing(program, input), detach: false }
         : 'program is not the text of a program',
-    agent: ({ agent, instruction, ...more }) =>
+    agent: ({ agent, instruction, detach, ...more }) =>
       typeof agent === 'string' && agent !== '' && typeof instruction === 'string'
-        ? { kind: 'tool', tool: 'Agents', arguments: delegating(agent, instruction, more) }
+        ? {
+            kind: 'tool',
+            tool: 'Agents',
+            arguments: delegating(agent, instruction, more),
+            detach: detach === true,
+          }
         : 'agent is not the name of an agent definition, or instruction is not text',
     chat: fields =>
       typeof fields['prompt'] === 'string' ? named('chat', fields) : 'prompt is not text',
@@ -146,6 +163,8 @@ const AGAINST: { readonly [K in LoopRequest['kind']]: Against<K> } = {
     const call = held(recorded)
     if (call?.target.kind !== 'tool' || call.target.tool !== request.tool)
       return `the record has ${describe(recorded)}, not tool ${request.tool}`
+    if (isLoopDetachAction(call.target.action) !== request.detach)
+      return `the record ${request.detach ? 'waited for' : 'did not wait for'} tool ${request.tool}`
     const argument = { name: request.tool, arguments: request.arguments }
     return canonical(call.request) === canonical(argument)
       ? null

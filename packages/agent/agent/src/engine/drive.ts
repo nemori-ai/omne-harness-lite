@@ -1,6 +1,7 @@
 import type { ContentBlock } from '@omne-harness/content-block'
 import {
   decodePassageId,
+  isLoopDetachAction,
   definitionLoopStanding,
   loopLackText,
   toolActionOf,
@@ -83,15 +84,9 @@ import {
 import { ResultSteps, toolResultOf } from './result-steps.ts'
 import { ModelSteps } from './model-steps.ts'
 import { PointSteps } from './point-steps.ts'
-import {
-  asideOf,
-  isAskedEnd,
-  owedReminder,
-  textOf,
-  type Aside,
-  type OwedReminder,
-} from './reading.ts'
-import { loopAction, loopToolCall, minted } from './requests.ts'
+import { asideOf, isAskedEnd, owedReminder, type Aside, type OwedReminder } from './reading.ts'
+import { loopAction, loopDetached, loopToolCall, minted } from './requests.ts'
+import { TakeSteps } from './take-steps.ts'
 import type { PassEffect } from '../extension-chain.ts'
 
 export type LoopEnginePorts<P> = Readonly<{
@@ -183,6 +178,7 @@ export class LoopDrive<P, B extends ContentBlock> {
   readonly batches = new BatchSteps<P, B>(this)
   readonly cards: CardSteps<P, B>
   readonly results = new ResultSteps<P, B>(this)
+  private readonly takes = new TakeSteps<P, B>(this)
   readonly messages = new MessageSteps<P, B>(this)
   readonly compacts = new CompactSteps<P, B>(this)
   private readonly nested: NestedSteps<P, B>
@@ -457,7 +453,7 @@ export class LoopDrive<P, B extends ContentBlock> {
     }
     switch (request.kind) {
       case 'take':
-        return this.take(read, call, request.wait)
+        return this.takes.take(read, call, request)
       case 'model':
         return this.ask(
           read,
@@ -480,7 +476,8 @@ export class LoopDrive<P, B extends ContentBlock> {
         return this.ask(read, call, { kind: 'act', actions }, { model, attempt, ids: request.ids })
       }
       case 'tool': {
-        const target = { kind: 'tool' as const, tool: request.tool, action: loopAction(call) }
+        const action = request.detach ? loopDetached(call) : loopAction(call)
+        const target = { kind: 'tool' as const, tool: request.tool, action }
         return this.ask(read, call, target, { name: request.tool, arguments: request.arguments })
       }
       case 'named': {
@@ -626,29 +623,6 @@ export class LoopDrive<P, B extends ContentBlock> {
     return this.commit(read, call, 'ask', { append: [{ kind: 'asked', call, target, request }] })
   }
 
-  private async take(read: LoopRecordRead, call: number, wait: boolean): Promise<Step> {
-    const taken = await this.deps.journal.inputs({ ...this.at(), watermark: read.inputWatermark })
-    if ('failure' in taken) return this.unless(taken.failure)
-    const advance = this.authority
-    const conditions = await this.deps.conditions.read({ ...this.access, advance, previous: null })
-    if ('failure' in conditions) return this.unless(conditions.failure)
-    const { batch, messages } = taken.ok
-    if (wait && batch.ordered.length === 0 && conditions.ok.progression.kind !== 'continue')
-      return 'idle'
-    const inputs = messages.map((message, at) => ({
-      id: String(batch.ordered[at]),
-      text: textOf(message),
-    }))
-    const value = { inputs, progression: conditions.ok.progression.kind }
-    return this.commit(read, call, 'take', {
-      append: [
-        { kind: 'taken', call, batch: batch.id },
-        { kind: 'fed', call, answer: { kind: 'inline', value } },
-      ],
-      events: [{ kind: 'input-taken', batch }],
-    })
-  }
-
   private async withdraw(read: LoopRecordRead, view: LoopRecordView, call: number, of: number) {
     const waited = view.calls[of - 1]
     const action = waited?.kind === 'issued' && !waited.fed ? actionOf(waited.target) : null
@@ -697,7 +671,13 @@ export class LoopDrive<P, B extends ContentBlock> {
     const tool = loopToolCall(call, target, asked.request)
     if (tool === null) throw new TypeError(`call ${call} records a request the engine cannot ask`)
     const blocked = (by: string, reason: string) => this.block(read, asked, by, reason)
-    const released = await releaseLoopCall(this, read, call, tool, blocked)
+    const released = await releaseLoopCall(
+      this,
+      read,
+      { call, action: target.action },
+      tool,
+      blocked,
+    )
     if ('step' in released) return released.step
     const requests = this.deps.toolRequests
     if (requests === undefined) throw new TypeError(`call ${call} was released without its source`)
@@ -769,6 +749,8 @@ export class LoopDrive<P, B extends ContentBlock> {
       case 'unanswered':
         return this.life.unanswered(read, view, owed, standing)
       case 'placeholder':
+        if (isLoopDetachAction(action)) return this.results.backgrounded(read, call, standing.entry)
+        break
       case 'arrived':
         break
     }

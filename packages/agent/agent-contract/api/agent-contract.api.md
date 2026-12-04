@@ -417,6 +417,7 @@
 - `evaluateLoopExpression` · `loop-expression.d.ts`
 - `extendLoopRecord` · `loop-record.d.ts`
 - `foldLoopRecord` · `loop-record.d.ts`
+- `isLoopDetachAction` · `identity.d.ts`
 - `isLoopPointPosition` · `loop-definition.d.ts`
 - `judgeAccess` · `identity.d.ts`
 - `judgeAdoption` · `identity.d.ts`
@@ -436,6 +437,7 @@
 - `loopConclusion` · `loop-outcome.d.ts`
 - `loopDefinitionCategoryDisplay` · `loop-definition.d.ts`
 - `loopDefinitionLayout` · `loop-package.d.ts`
+- `loopDetachAction` · `identity.d.ts`
 - `loopExitRoutes` · `loop-graph.d.ts`
 - `loopFit` · `loop-fit.d.ts`
 - `loopGraphData` · `loop-graph.d.ts`
@@ -2055,6 +2057,8 @@ export declare const decodePassageId: IdentityDecoder<PassageId, "PassageId">;
 export declare function toolActionOf(step: StepId, ordinal: number): ReturnType<typeof decodeActionId>;
 export declare function stepOfToolAction(position: string): StepId | null;
 export declare function loopCallAction(call: number, attempt?: number): ReturnType<typeof decodeActionId>;
+export declare function loopDetachAction(call: number, attempt?: number): ReturnType<typeof decodeActionId>;
+export declare const isLoopDetachAction: (position: string) => boolean;
 export declare function awaitsOutcome(position: string): boolean;
 export declare function admissionPassageOf(action: ActionId): ReturnType<typeof decodePassageId>;
 export declare function admissionActionOf(passage: PassageId): ActionId | null;
@@ -2107,7 +2111,7 @@ export { judgeHandoffPrepare, judgeInputOrigin } from './judge-handoff.ts';
 export { DECISION_CARD_DRAFT_SCHEMA, POINT_OUTPUTS, cardDraftOf, cardRequestOf, judgeCardDraft, judgeExtensionOutput, judgeInjectedReminder, } from './judge-output.ts';
 export type { ExtensionOutputJudgeInput, PointOutputKey, PointOutputs } from './judge-output.ts';
 export type { AgentDefinition, AgentDefinitionListing, AgentType, AssetReference, AttributeDeclaration, AttributeItem, CapabilityRef, InstructionSection, } from './definition.ts';
-export { AGENT_IDENTITY_MAX_LENGTH, admissionActionOf, awaitsOutcome, loopCallAction, stepOfToolAction, toolActionOf, admissionPassageOf, nestedActionOf, nestedPositionOf, decodeActionBatchId, decodeActionId, decodeAgentExecutionId, decodeAgentInstanceId, decodeAgentOperationId, decodeAgentRegistrationId, decodeCardRoundId, decodeCompactionOperationId, decodeCompactionTaskId, decodeConsumptionId, decodeExecutionAttachmentId, decodeExecutionRevision, decodeInputBatchId, decodeInputId, decodePassageId, decodeReplyAdmissionPageCursor, decodeReplyAdmissionSequence, decodeStepId, judgeAccess, judgeAdoption, judgeAuthority, judgeEvidence, } from './identity.ts';
+export { AGENT_IDENTITY_MAX_LENGTH, admissionActionOf, awaitsOutcome, isLoopDetachAction, loopCallAction, loopDetachAction, stepOfToolAction, toolActionOf, admissionPassageOf, nestedActionOf, nestedPositionOf, decodeActionBatchId, decodeActionId, decodeAgentExecutionId, decodeAgentInstanceId, decodeAgentOperationId, decodeAgentRegistrationId, decodeCardRoundId, decodeCompactionOperationId, decodeCompactionTaskId, decodeConsumptionId, decodeExecutionAttachmentId, decodeExecutionRevision, decodeInputBatchId, decodeInputId, decodePassageId, decodeReplyAdmissionPageCursor, decodeReplyAdmissionSequence, decodeStepId, judgeAccess, judgeAdoption, judgeAuthority, judgeEvidence, } from './identity.ts';
 export type * from './evaluation.ts';
 export type * from './compaction.ts';
 export { COMPACTION_FAILURES, compactionGeneration, compactionRequestText, compactionInputText, } from './compaction.ts';
@@ -2270,6 +2274,7 @@ export interface AgentJournalReading<P> {
     inputs(input: Access<P> & Readonly<{
         execution: AgentExecutionId;
         watermark: DurableEvidence;
+        most?: number;
     }>): Reply<Readonly<{
         batch: InputBatch;
         messages: readonly Message[];
@@ -2465,9 +2470,12 @@ export type LoopFieldRule = Readonly<{
 }>;
 export type LoopNodeVariant = Readonly<{
     field: string;
-    equals: LoopData;
     outcomes: readonly string[];
-}>;
+}> & (Readonly<{
+    equals: LoopData;
+}> | Readonly<{
+    listed: true;
+}>);
 export type LoopPersonVariant = LoopNodeVariant & Readonly<{
     unattended: string;
 }>;
@@ -2501,6 +2509,7 @@ export declare const LOOP_DEFINITION_CATALOG: {
         readonly where: 'top';
         readonly fields: {
             readonly wait: LoopFieldRule;
+            readonly most: LoopFieldRule;
         };
         readonly outcomes: readonly [
             "taken"
@@ -2516,6 +2525,14 @@ export declare const LOOP_DEFINITION_CATALOG: {
                     "nobody"
                 ];
                 readonly unattended: 'nobody';
+            },
+            {
+                readonly field: 'wait';
+                readonly listed: true;
+                readonly outcomes: readonly [
+                    "taken",
+                    "unreachable"
+                ];
             }
         ];
     };
@@ -2595,6 +2612,7 @@ export declare const LOOP_DEFINITION_CATALOG: {
         readonly fields: {
             readonly name: LoopFieldRule;
             readonly arguments: LoopFieldRule;
+            readonly detach: LoopFieldRule;
         };
         readonly outcomes: readonly [
             "result",
@@ -2608,6 +2626,11 @@ export declare const LOOP_DEFINITION_CATALOG: {
             }
         ];
         readonly variants: readonly [
+            {
+                field: string;
+                equals: boolean;
+                outcomes: string[];
+            }
         ];
     };
     readonly code: {
@@ -2700,6 +2723,7 @@ export declare const LOOP_DEFINITION_CATALOG: {
             readonly loop: LoopFieldRule;
             readonly expectation: LoopFieldRule;
             readonly shape: LoopFieldRule;
+            readonly detach: LoopFieldRule;
         };
         readonly outcomes: readonly [
             "report",
@@ -2718,6 +2742,11 @@ export declare const LOOP_DEFINITION_CATALOG: {
             }
         ];
         readonly variants: readonly [
+            {
+                field: string;
+                equals: boolean;
+                outcomes: string[];
+            }
         ];
     };
     readonly finish: {

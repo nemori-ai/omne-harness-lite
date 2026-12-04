@@ -1433,10 +1433,10 @@ export function createMemoryAgentJournal<P>(
       const execution = found.ok
       const to = execution.watermarks.get(input.watermark.record)
       if (to === undefined) return fail(invalid('watermark', 'not a watermark of this execution'))
-      const taken = execution.inputs.slice(0, to)
+      const taken = execution.inputs.slice(0, Math.min(to, input.most ?? to))
       return succeed({
         batch: {
-          id: batchIdOf(execution.id, 0, to),
+          id: batchIdOf(execution.id, 0, taken.length),
           watermark: copy(input.watermark),
           ordered: taken.map(accepted => accepted.id),
         },

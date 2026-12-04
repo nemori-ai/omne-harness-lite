@@ -25,13 +25,7 @@ import { askedIndex, askedReply, proposedAction, type ActCall } from './engine/m
 import type { ModelResult } from './model-result.ts'
 import { originalOf } from './engine/nested-steps.ts'
 import { conclusionsOf, effectOf, rewrittenArguments } from './engine/passes.ts'
-import {
-  gatedToolCall,
-  loopAction,
-  loopConsumer,
-  loopToolCall,
-  type LoopToolCall,
-} from './engine/requests.ts'
+import { gatedToolCall, loopConsumer, loopToolCall, type LoopToolCall } from './engine/requests.ts'
 
 type Dependencies<P> = AgentDependencies<P, ContentBlock>
 export type AgentActionQualificationSources<P> = Readonly<{
@@ -182,7 +176,7 @@ async function qualifyLoop<P>(
           call =>
             call.kind === 'asked' &&
             (call.target.kind === 'tool' || call.target.kind === 'model') &&
-            loopAction(call.call) === input.action,
+            call.target.action === input.action,
         )
       : folded.ok.calls[act.call - 1]
   if (!live || asked?.kind !== 'asked' || (act !== undefined && act.verdict !== null))

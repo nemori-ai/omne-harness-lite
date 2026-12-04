@@ -18,6 +18,7 @@ import { readToolDeliveryMaterial } from '../tool-receiving-material.ts'
 import type { Commit, LoopDrive, Step } from './drive.ts'
 import { isSaid, type MessageAt } from './message-steps.ts'
 import { modelResultOf } from './model-call.ts'
+import { toolPlaceholderProduced } from '../tool-calls.ts'
 
 type ToolDelivery = Extract<
   NonNullable<ReturnType<typeof readToolDeliveryMaterial>>,
@@ -100,6 +101,27 @@ export class ResultSteps<P, B extends ContentBlock> {
     const again = await this.host.deps.loops.journal.loadLoop(this.host.at())
     if ('failure' in again) return this.host.unless(again.failure)
     return this.processedBy(again.ok, at, processing)
+  }
+
+  async backgrounded(read: LoopRecordRead, call: number, entry: ReceivedEntry): Promise<Step> {
+    const { host } = this
+    const { material: source, ...expected } = entry
+    const material = await host.deps.materials.read({ ...host.access, source })
+    if ('failure' in material) return host.unless(material.failure)
+    const delivery = readToolDeliveryMaterial(host.access, material.ok, expected)
+    const { delivery: received } = entry
+    if (delivery?.kind !== 'placeholder' || received.key.kind !== 'placeholder')
+      throw new TypeError(`the placeholder of call ${call} is not readable`)
+    const tool = resolveToolInvocationRef(received.key.reference, host.access.tenant)
+    if ('failure' in tool) throw new TypeError(`call ${call} names no tool call`)
+    const at = { call, index: undefined }
+    const value = { backgrounded: { call: String(received.key.reference) } }
+    const fed: LoopRecordEntry = { kind: 'fed', call, answer: { kind: 'inline', value } }
+    const result = toolPlaceholderProduced(tool.ok.call, delivery)
+    return this.processedBy(read, at, {
+      append: [fed],
+      ...this.processing(at, entry.consumption, result),
+    })
   }
 
   /** Answers a call with the failure it ends the execution on; its result is processed in the same commit. */

@@ -136,7 +136,8 @@ export type InputProvenance = Readonly<{
 export type SourceReachAnswer = 'unreachable' | 'waiting'
 export interface AgentJournalReading<P> {
   inputs(
-    input: Access<P> & Readonly<{ execution: AgentExecutionId; watermark: DurableEvidence }>,
+    input: Access<P> &
+      Readonly<{ execution: AgentExecutionId; watermark: DurableEvidence; most?: number }>,
   ): Reply<
     Readonly<{
       batch: InputBatch

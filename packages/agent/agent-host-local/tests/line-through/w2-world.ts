@@ -57,6 +57,7 @@ import {
   encodeToolOperationRef,
   resolveToolInvocationRef,
   type BackgroundSource,
+  type ToolDefiniteFailure,
   type ToolOperationId,
   type ToolDelivery,
   type ToolInvokeOutcome,
@@ -197,6 +198,8 @@ export type ToolStep = Readonly<{
   late?: Promise<unknown>
   /** Tool moves the call to the background when asked to: its placeholder is pushed then. Needs `movableTools`. */
   movable?: true
+  /** Tool takes no call: it answers this definite failure, as it does a request it does not allow. */
+  refused?: ToolDefiniteFailure
 }>
 export type ToolScript = (index: number, request: ToolInvokeRequest) => ToolStep
 
@@ -281,7 +284,7 @@ export function preparedRequest(input: RequestInput): ToolInvokeRequest {
       },
       consumer,
       batchDecision: null,
-      mode: 'foreground',
+      mode: input.mode ?? 'foreground',
       limits: { concurrency: 1, scopeBudget: null, foregroundMs: null, backgroundAfterMs: null },
     }),
   )
@@ -699,6 +702,7 @@ export async function openW2World(options: W2Options) {
     counters.toolInvoke()
     const index = (toolInvokes += 1) - 1
     const step = toolScript(index, request)
+    if (step.refused !== undefined) return { kind: 'rejected', failure: step.refused }
     const call = `tcall_${toolProcess}_${index}`
     const reference = ok(
       encodeToolInvocationRef({
@@ -750,7 +754,7 @@ export async function openW2World(options: W2Options) {
     if (step.movable === true)
       movable.set(reference, operation => place({ kind: 'control', operation }))
     await sleep(definedDelay)
-    if (step.background === true) await place({ kind: 'launched' })
+    if (step.background === true || request.mode === 'background') await place({ kind: 'launched' })
     if (step.hold !== undefined) await step.hold
     const delivery: ToolDelivery<ContentBlock> = {
       kind: 'result',

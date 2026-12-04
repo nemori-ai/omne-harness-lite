@@ -1,6 +1,7 @@
 import type { BlockId } from '@omne-harness/content-block'
 import {
   loopCallAction,
+  loopDetachAction,
   loopNamedCallOf,
   type ActionId,
   type ActionToolCall,
@@ -29,6 +30,9 @@ export function minted<T>(outcome: Outcome<T, unknown>, text: string): T {
 /** The action of a loop call; each attempt after the first, sent again once the Model took no call, has its own. */
 export const loopAction = (call: number, attempt = 0): ActionId =>
   minted(loopCallAction(call, attempt), `the action of call ${call}`)
+
+export const loopDetached = (call: number): ActionId =>
+  minted(loopDetachAction(call), `the action of call ${call}, not waited for`)
 
 export const loopConsumer = (execution: AgentExecutionId, action: ActionId): ConsumerRef => ({
   owner: AGENT_OWNER,
@@ -76,8 +80,8 @@ export function loopToolCall(
 ): LoopToolCall | null {
   const asked = isRecord(request) ? requestOf('tool', request) : null
   if (asked === null || typeof asked === 'string' || asked.kind !== 'tool') return null
-  if (target.kind !== 'tool' || target.tool !== asked.tool || target.action !== loopAction(call))
-    return null
+  if (target.kind !== 'tool' || target.tool !== asked.tool) return null
+  if (target.action !== loopAction(call) && target.action !== loopDetached(call)) return null
   return {
     original: {
       kind: 'tool_call',

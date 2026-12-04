@@ -9,11 +9,13 @@ import {
   type LoopRecordView,
 } from '@omne-harness/agent-contract'
 import {
+  standing,
   start,
   step,
   type LoopBudget,
   type LoopEngineCall,
   type LoopEngineState,
+  type LoopStanding,
 } from '../graph-engine/index.ts'
 import {
   differs,
@@ -65,11 +67,12 @@ const vetoedOr = (heard: LoopData, otherwise: string) =>
 
 /** The outcome of a node that the answer the record fed its call amounts to. */
 export function outcomeOf(entry: string, heard: LoopData): string {
+  if (said(heard, 'backgrounded') !== undefined) return 'backgrounded'
   const done = DONE.get(entry)
   if (done !== undefined) return answered(heard, done)
   switch (entry) {
     case 'take':
-      return 'taken'
+      return said(heard, 'unreachable') === true ? 'unreachable' : 'taken'
     case 'model':
       return modelOutcome(heard)
     case 'decide':
@@ -101,6 +104,8 @@ export function requestFor({ place, ask }: LoopEngineCall): LoopRequest {
 
 type Recorded = Pick<LoopRecordView, 'fed' | 'calls'>
 
+export type DetachedStanding = Readonly<{ node: string; call: number; reference: string }>
+
 /** The graph engine as the decider of one drive: it folds what the record fed on from where the last wake left it. */
 export class GraphDecider {
   private readonly graph: LoopGraph
@@ -109,6 +114,7 @@ export class GraphDecider {
   private readonly calls: LoopEngineCall[]
   private fed = 0
   private matched = 0
+  private readonly detached = new Map<string, DetachedStanding>()
 
   constructor(graph: LoopGraph, budget: LoopBudget) {
     const begun = start(graph, budget)
@@ -131,8 +137,23 @@ export class GraphDecider {
       if ('failure' in next) return { kind: 'diverged', call, reason: next.failure.reason }
       this.state = next.ok.state
       this.calls.push(...next.ok.calls)
+      this.follow(asked, call, heard)
     }
     return this.asked(view)
+  }
+
+  standing(): Readonly<{ graph: LoopStanding; detached: readonly DetachedStanding[] }> {
+    return { graph: standing(this.graph, this.state), detached: [...this.detached.values()] }
+  }
+
+  private follow(asked: LoopEngineCall, call: number, heard: LoopData): void {
+    const reference = said(said(heard, 'backgrounded') ?? null, 'call')
+    if (typeof reference === 'string')
+      this.detached.set(reference, { node: asked.place.node, call, reference })
+    const inputs = said(heard, 'inputs')
+    if (!Array.isArray(inputs)) return
+    for (const input of inputs)
+      this.detached.delete(String(said(said(input, 'background') ?? null, 'call')))
   }
 
   // A call within the record must be the recorded one; a call beyond it is asked now.

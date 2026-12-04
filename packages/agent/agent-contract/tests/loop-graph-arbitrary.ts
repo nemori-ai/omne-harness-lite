@@ -7,6 +7,10 @@ export type Raw = Record<string, any>
 type Shape = Readonly<{ fields: Raw; outcomes: readonly string[] }>
 const ANYWHERE: readonly Shape[] = [
   { fields: { kind: 'tool', name: "'read'" }, outcomes: ['result', 'failed', 'blocked'] },
+  {
+    fields: { kind: 'tool', name: "'build'", detach: true },
+    outcomes: ['backgrounded', 'failed', 'blocked'],
+  },
   { fields: { kind: 'choice' }, outcomes: ['evaluated'] },
   {
     fields: { kind: 'extend', point: 'p', side: 'before', object: '{}' },
@@ -18,6 +22,7 @@ const TOP: readonly Shape[] = [
   ...ANYWHERE,
   { fields: { kind: 'take' }, outcomes: ['taken'] },
   { fields: { kind: 'take', wait: true }, outcomes: ['taken', 'nobody'] },
+  { fields: { kind: 'take', wait: ['s1', 's2'], most: 2 }, outcomes: ['taken', 'unreachable'] },
   { fields: { kind: 'act', actions: '[]' }, outcomes: ['done'] },
   { fields: { kind: 'compact' }, outcomes: ['done'] },
   { fields: { kind: 'finish' }, outcomes: ['vetoed'] },
@@ -44,7 +49,9 @@ const MAPS: readonly Shape[] = [
 /** The outcomes the node table gives a node written this way. */
 export function outcomesOf(raw: Raw): readonly string[] {
   const shape = [...TOP, ...MAPS].find(({ fields }) =>
-    ['kind', 'wait', 'side', 'vetoable', 'join'].every(name => fields[name] === raw[name]),
+    ['kind', 'wait', 'side', 'vetoable', 'join', 'detach'].every(
+      name => JSON.stringify(fields[name]) === JSON.stringify(raw[name]),
+    ),
   )
   if (shape === undefined) throw new Error(`no shape for ${JSON.stringify(raw)}`)
   return shape.outcomes
@@ -133,4 +140,7 @@ export function regionsOf(region: LoopRegion): LoopRegion[] {
 
 /** Whether the node waits for a person, read off the node itself. */
 export const waitsForPerson = (node: LoopNode) =>
-  node.kind === 'call' && node.entry === 'take' && node.request['wait']?.form === 'literal'
+  node.kind === 'call' &&
+  node.entry === 'take' &&
+  node.request['wait']?.form === 'literal' &&
+  node.request['wait'].value === true

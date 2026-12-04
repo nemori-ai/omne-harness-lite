@@ -19,14 +19,13 @@ import type { DomainRef, JsonValue, ReadRequest, SqlStorage } from '@omne-harnes
 import { decodeRows, type FactRow, type PublishedBatch } from '../journal/index.ts'
 import { standingOf, type GenerationStanding } from '../journal-commit.ts'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
-import type { WorkSnapshot } from '@omne-harness/session-contract'
+import type { SessionDerivedInputs, WorkSnapshot } from '@omne-harness/session-contract'
 import {
   provenanceOf,
   reachOf,
   unreadable,
   type JournalSessionReads,
 } from '../journal/session-reads.ts'
-import { BACKGROUND_OUTCOME_SOURCE } from './background-sources.ts'
 
 export const READ_ATTEMPTS = 3
 
@@ -380,7 +379,7 @@ async function admittedBy(
 
 /** What the journal of one session asks of that session's log, read from the store. */
 export function sqlSessionReads<B extends Booked>(
-  storage: SqlStorage,
+  { storage, derived }: Readonly<{ storage: SqlStorage; derived?: SessionDerivedInputs }>,
   book: B,
   ask: Ask<NoInfer<B>>,
 ): JournalSessionReads {
@@ -397,7 +396,11 @@ export function sqlSessionReads<B extends Booked>(
       const domain = await ask.domainOf(book)
       if ('failure' in domain) return domain
       const work = await ask.snapshotOf(book, domain.ok)
-      return 'failure' in work ? work : reachOf(work.ok, question, BACKGROUND_OUTCOME_SOURCE.name)
+      if ('failure' in work) return work
+      const background = derived?.admission('background-outcome')?.declaration.name
+      return background === undefined
+        ? fail(unreadable('no source of background outcomes is registered now'))
+        : reachOf(work.ok, question, background)
     },
   }
 }

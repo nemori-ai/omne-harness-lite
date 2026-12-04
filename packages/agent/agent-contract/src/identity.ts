@@ -103,6 +103,7 @@ export function stepOfToolAction(position: string): StepId | null {
 }
 
 const LOOP_CALL = /^loop-call-(?:0|[1-9]\d*)(?:-a[1-9]\d*)?$/u
+const LOOP_DETACH = /^loop-detach-(?:0|[1-9]\d*)(?:-a[1-9]\d*)?$/u
 
 const counts = (value: number) => Number.isSafeInteger(value) && value >= 0
 
@@ -111,6 +112,14 @@ export function loopCallAction(call: number, attempt = 0): ReturnType<typeof dec
   if (!counts(call) || !counts(attempt)) return fail({ field: 'ActionId', reason: 'type' })
   return decodeActionId(attempt === 0 ? `loop-call-${call}` : `loop-call-${call}-a${attempt}`)
 }
+
+/** The action of a call a loop makes without waiting for it: its final outcome comes back as an input. */
+export function loopDetachAction(call: number, attempt = 0): ReturnType<typeof decodeActionId> {
+  if (!counts(call) || !counts(attempt)) return fail({ field: 'ActionId', reason: 'type' })
+  return decodeActionId(attempt === 0 ? `loop-detach-${call}` : `loop-detach-${call}-a${attempt}`)
+}
+
+export const isLoopDetachAction = (position: string): boolean => LOOP_DETACH.test(position)
 
 /** Whether a node of a loop waits at this consumer position for the outcome of its own call: moved to the background, the outcome is still that node's. */
 export function awaitsOutcome(position: string): boolean {

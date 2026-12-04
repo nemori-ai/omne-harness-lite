@@ -23,6 +23,9 @@ export const isAskedEnd = (call: LoopCall): call is AskedEnd =>
 export const textOf = (message: Message): string =>
   message.blocks.flatMap(block => (block.kind === 'text' ? [block.text] : [])).join('\n')
 
+export const mediaOf = (message: Message): LoopData =>
+  message.blocks.flatMap(block => ('ref' in block ? [{ ...block.ref }] : []))
+
 export function toolAnswer(
   delivery: Extract<ToolDelivery<ContentBlock>, { kind: 'result' }>,
 ): LoopData {

@@ -60,6 +60,11 @@ describe('whether named sources still reach, from the journal entries and the sn
     })
   })
 
+  it('skips the entries the journal closed: they were consumed', () => {
+    const closed = [tool, undefined, model] as unknown as readonly AgentJournalEntry[]
+    expect(ok(ask(closed, snapshot('1')))).toBe('unreachable')
+  })
+
   it('a session with no work state cannot tell', () => {
     expect(ask([], null)).toMatchObject({ failure: { kind: 'unavailable', owner: 'session-log' } })
   })
