@@ -166,6 +166,22 @@ export const LOOP_DEFINITION_CATALOG = {
     uses: [{ of: 'model', kind: 'generation' }],
     variants: [],
   },
+  agent: {
+    where: 'anywhere',
+    fields: {
+      agent: expression(true),
+      instruction: expression(true),
+      loop: expression(false),
+      expectation: expression(false),
+      shape: literal(OUTPUT),
+    },
+    outcomes: ['report', 'failed', 'withdrawn', 'blocked'],
+    uses: [
+      { of: 'tool', name: 'Agents' },
+      { of: 'definition', field: 'agent' },
+    ],
+    variants: [],
+  },
   finish: {
     where: 'top',
     fields: { reply: expression(false) },

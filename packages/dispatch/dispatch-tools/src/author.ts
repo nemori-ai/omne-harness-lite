@@ -154,7 +154,7 @@ export const agentsExecutor = {
       throw new Error('dispatch runs through its checkpoint executor')
     const answer = await answerAgents(args, context)
     if ('failure' in answer) throw new Error(answer.failure.reason)
-    return isOpen(args.command) ? said(answer.ok, context) : answer.ok
+    return isOpen(args.command) ? said(answer.ok) : answer.ok
   },
 }
 
@@ -164,9 +164,9 @@ type DispatchArgs = Extract<AgentsArguments, { command: 'dispatch' }>
 const dispatchSaid: CheckpointedToolExecutor<DispatchArgs, Said, null> = {
   checkpoint: dispatchExecutor.checkpoint,
   initial: async (args, environment, context) =>
-    saidSegment(await dispatchExecutor.initial(args, environment, context), context),
+    saidSegment(await dispatchExecutor.initial(args, environment, context)),
   resume: async (input, environment, context) =>
-    saidSegment(await dispatchExecutor.resume(input, environment, context), context),
+    saidSegment(await dispatchExecutor.resume(input, environment, context)),
 }
 
 const constructionSchema = z.strictObject({ resultMaxBytes: z.int().min(64) })

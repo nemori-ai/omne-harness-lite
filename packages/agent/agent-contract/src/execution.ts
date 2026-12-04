@@ -79,10 +79,11 @@ export type ExecutionControl =
   // Each Tool control asks Tool for one intent. An urgent input sends `release-tool`; a
   // cancellation sends `withdraw-tool`.
   | Readonly<{
-      kind: 'interrupt-tool' | 'background-tool' | 'release-tool' | 'withdraw-tool'
+      kind: 'interrupt-tool' | 'background-tool' | 'release-tool'
       call: T.ToolCallId
       reason: DurableEvidence
     }>
+  | Readonly<{ kind: 'withdraw-tool'; call: T.ToolCallId; reason: DurableEvidence; reach?: 'all' }>
   | Readonly<{ kind: 'cancel'; reason: DurableEvidence }>
   | Readonly<{ kind: 'suspend'; reason: DurableEvidence }>
 export type ControlStage =

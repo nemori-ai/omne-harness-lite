@@ -414,6 +414,13 @@ const CALLS: Readonly<Record<string, readonly [readonly string[], Decode]>> = {
       return succeed({ kind: 'pass-opened', call, ...opened })
     },
   ],
+  withdrawing: [
+    ['of'],
+    (entry, call) => {
+      const of = whole(entry['of'], 1, 'the withdrawn call')
+      return 'ok' in of ? succeed({ kind: 'withdrawing', call, of: of.ok }) : of
+    },
+  ],
   member: [
     ['index', 'conclusion'],
     (entry, call) => {

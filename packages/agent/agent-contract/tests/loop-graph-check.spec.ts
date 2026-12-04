@@ -267,6 +267,40 @@ describe('what the check refuses in the shape of a graph', () => {
     })
   })
 
+  describe('the agent node (C208)', () => {
+    const placed = (node: Record<string, unknown>) => {
+      const graph = fanning()
+      graph['nodes']['each']['body']['nodes']['read'] = node
+      return problemsOf(graph)
+    }
+    const exits = {
+      report: { to: 'ok' },
+      failed: { to: 'bad' },
+      withdrawn: { to: 'bad' },
+      blocked: { to: 'bad' },
+    }
+    const wrong = (code: string, exit: string | null = null) => at(code, 'read', exit, ['each'])
+
+    it('takes the definition and the instruction from the data, may name a loop and write a report shape, and leaves by report, failed, withdrawn or blocked', () => {
+      const agent = { kind: 'agent', agent: "'coder'", instruction: "'fix ' + string(item)" }
+      expect(placed({ ...agent, exits })).toEqual([])
+      const shape = {
+        type: 'object',
+        properties: { n: { type: 'integer' } },
+        required: ['n'],
+        additionalProperties: false,
+      }
+      const more = { loop: "'plan-act'", expectation: "'a diff'", shape }
+      expect(placed({ ...agent, ...more, exits })).toEqual([])
+      expect(placed({ ...agent, shape: { type: 'string' }, exits })).toEqual([
+        wrong('invalid-field'),
+      ])
+      expect(placed({ kind: 'agent', agent: "'coder'", exits })).toEqual([wrong('missing-field')])
+      const { withdrawn: _withdrawn, ...fewer } = exits
+      expect(placed({ ...agent, exits: fewer })).toEqual([wrong('missing-exit', 'withdrawn')])
+    })
+  })
+
   it('takes the program of a code node as the text written in the graph, and its input as an expression (C206)', () => {
     const coded = (node: Record<string, unknown>) => {
       const graph = fanning()

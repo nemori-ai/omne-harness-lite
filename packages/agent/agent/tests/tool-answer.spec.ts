@@ -50,6 +50,26 @@ describe('what a node of a loop hears of a tool result', () => {
     })
   })
 
+  it('says a call was withdrawn when the control that ended it withdrew it, and only then', () => {
+    const by = (withdrawn: boolean) => ({
+      kind: 'interrupted',
+      cause: { kind: 'control', operation: 'op-1', withdrawn },
+    })
+    expect(toolAnswer(delivered({ kind: 'none' }, by(true)))).toEqual({
+      ok: false,
+      text: 'first\nsecond',
+      data: null,
+      withdrawn: true,
+    })
+    expect(toolAnswer(delivered({ kind: 'none' }, by(false)))).toEqual({
+      ok: false,
+      text: 'first\nsecond',
+      data: null,
+    })
+    const stopped = { kind: 'interrupted', cause: { kind: 'cancelled' } }
+    expect(toolAnswer(delivered({ kind: 'none' }, stopped))).not.toHaveProperty('withdrawn')
+  })
+
   it('is not ok for a call that failed, and says why after the text', () => {
     const failed = { kind: 'failed', cause: 'executor', diagnostic: 'threw' }
     expect(toolAnswer(delivered({ kind: 'none' }, failed))).toEqual({

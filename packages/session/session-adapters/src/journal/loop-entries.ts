@@ -84,6 +84,7 @@ function split(entry: LoopRecordEntry): Split {
       return { skeleton: { ...entry, answer: null }, free: { data: entry.answer } }
     case 'adopted':
     case 'taken':
+    case 'withdrawing':
     case 'reminded':
     case 'sent':
     case 'said':

@@ -40,6 +40,8 @@ import {
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { AgentConfiguration, AgentDependencies } from '../construction.ts'
 import { agentEvidence, stepOf } from '../identities.ts'
+import { loserWithdrawal } from '../call-interrupts.ts'
+import { controlOperation } from '../control.ts'
 import { attemptOf } from './model-call.ts'
 import { toolResultCandidate } from '../tool-messages.ts'
 import { readToolDeliveryMaterial } from '../tool-receiving-material.ts'
@@ -406,6 +408,9 @@ export class LoopDrive<P, B extends ContentBlock> {
     if (started !== null) return started
     const passing = view.calls.find(call => call.kind === 'pass' && !call.fed && !call.held)
     if (passing?.kind === 'pass') return this.points.next(read.ok, passing)
+    const withdrawal = view.calls.find(call => call.kind === 'withdrawal' && !call.fed)
+    if (withdrawal?.kind === 'withdrawal')
+      return this.withdraw(read.ok, view, withdrawal.call, withdrawal.of)
     const pending = view.calls.flatMap(call => (call.kind === 'asked' && !call.fed ? [call] : []))
     for (const asked of pending) {
       const { target } = asked
@@ -484,6 +489,10 @@ export class LoopDrive<P, B extends ContentBlock> {
       }
       case 'compact':
         return this.ask(read, call, { kind: 'compact', action: loopAction(call) }, null)
+      case 'withdraw':
+        return this.commit(read, call, 'withdraw', {
+          append: [{ kind: 'withdrawing', call, of: request.of }],
+        })
       case 'extend':
         return this.points.open(read, call, request.point, request.object)
       case 'finish':
@@ -637,6 +646,37 @@ export class LoopDrive<P, B extends ContentBlock> {
         { kind: 'fed', call, answer: { kind: 'inline', value } },
       ],
       events: [{ kind: 'input-taken', batch }],
+    })
+  }
+
+  private async withdraw(read: LoopRecordRead, view: LoopRecordView, call: number, of: number) {
+    const waited = view.calls[of - 1]
+    if (waited?.kind === 'asked' && waited.target.kind !== 'act') {
+      const reason = 'withdrawn before it was sent: another instance came first'
+      const value = { ok: false, blocked: 'loop', withdrawn: true, text: reason }
+      return this.commit(read, of, 'blocked', {
+        append: [
+          { kind: 'blocked', call: of, target: waited.target, by: 'loop', reason },
+          { kind: 'fed', call: of, answer: { kind: 'inline', value } },
+        ],
+      })
+    }
+    const action = waited?.kind === 'issued' && !waited.fed ? actionOf(waited.target) : null
+    const pending = read.effects.find(item => action !== null && item.action === action)?.pending
+    const operation = controlOperation(this.execution, 'loop', `withdraw/${call}`)
+    if (pending !== undefined && !read.controls.some(item => item.operation === operation)) {
+      const reason = agentEvidence('loop-withdrawal', [this.execution, call, of])
+      const stop = loserWithdrawal(this.access, pending, reason)
+      if (stop === null) return 'idle'
+      const accepted = await this.deps.journal.control({
+        ...this.at(),
+        operation,
+        command: stop.command,
+      })
+      return 'failure' in accepted ? this.unless(accepted.failure) : 'progress'
+    }
+    return this.commit(read, call, 'withdrawn', {
+      append: [{ kind: 'fed', call, answer: { kind: 'inline', value: { withdrawn: of } } }],
     })
   }
 
@@ -930,3 +970,6 @@ const nodeFailure = (category: NodeCategory, diagnostic: string): Unstamped => (
   failureKind: 'invalid',
   diagnostic,
 })
+
+const actionOf = (target: Extract<LoopCall, { kind: 'issued' }>['target']): string | null =>
+  'action' in target ? target.action : null

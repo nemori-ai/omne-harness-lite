@@ -57,6 +57,9 @@ function decided(heard: LoopData): string {
   return answered(heard, typeof choice === 'string' ? choice : 'failed')
 }
 
+const delegated = (heard: LoopData) =>
+  said(heard, 'withdrawn') === true ? 'withdrawn' : answered(heard, 'report')
+
 const vetoedOr = (heard: LoopData, otherwise: string) =>
   said(heard, 'veto') === undefined ? otherwise : 'vetoed'
 
@@ -71,6 +74,8 @@ export function outcomeOf(entry: string, heard: LoopData): string {
       return modelOutcome(heard)
     case 'decide':
       return decided(heard)
+    case 'agent':
+      return delegated(heard)
     case 'extend':
       return vetoedOr(heard, 'passed')
     case 'act':
@@ -89,8 +94,7 @@ const failing = (...where: readonly (string | null)[]): LoopRequest => {
 
 /** The request a call of the engine is to the driver; one the driver cannot make is a failure that says why. */
 export function requestFor({ place, ask }: LoopEngineCall): LoopRequest {
-  if (ask.kind === 'withdraw')
-    return failing(place.node, `the driver cannot withdraw call ${String(ask.of)} for a loop yet`)
+  if (ask.kind === 'withdraw') return { kind: 'withdraw', of: ask.of }
   const request = requestOf(ask.entry, ask.request)
   return typeof request === 'string' ? failing(place.node, request) : request
 }

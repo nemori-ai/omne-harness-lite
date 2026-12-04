@@ -30,10 +30,14 @@ export function toolAnswer(
     .flatMap(block => (block.kind === 'text' ? [block.text] : []))
     .join('\n')
   const { data } = delivery.value
+  const { terminal } = delivery
+  const withdrawn =
+    terminal.kind === 'interrupted' && terminal.cause.kind === 'control' && terminal.cause.withdrawn
   return {
-    ok: delivery.terminal.kind === 'completed',
-    text: delivery.terminal.kind === 'failed' ? `${text}\n${delivery.terminal.diagnostic}` : text,
+    ok: terminal.kind === 'completed',
+    text: terminal.kind === 'failed' ? `${text}\n${terminal.diagnostic}` : text,
     data: data.kind === 'json' ? plainOf(data.value) : null,
+    ...(withdrawn ? { withdrawn: true } : {}),
   }
 }
 

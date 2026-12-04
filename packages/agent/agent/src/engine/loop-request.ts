@@ -10,6 +10,7 @@ export type LoopRequest =
   | Readonly<{ kind: 'tool'; tool: string; arguments: LoopData }>
   | Readonly<{ kind: 'named'; command: NamedCommand; fields: LoopFields }>
   | Readonly<{ kind: 'compact' }>
+  | Readonly<{ kind: 'withdraw'; of: number }>
   | Readonly<{ kind: 'extend'; point: string; object: LoopData }>
   | Readonly<{ kind: 'finish'; reply: string | null }>
   | Readonly<{ kind: 'fail'; reason: string; cannotFit: boolean; vetoable: boolean }>
@@ -54,6 +55,10 @@ const ASKING = new Map<string, Asking>(
       typeof program === 'string' && program !== ''
         ? { kind: 'tool', tool: 'Code', arguments: executing(program, input) }
         : 'program is not the text of a program',
+    agent: ({ agent, instruction, ...more }) =>
+      typeof agent === 'string' && agent !== '' && typeof instruction === 'string'
+        ? { kind: 'tool', tool: 'Agents', arguments: delegating(agent, instruction, more) }
+        : 'agent is not the name of an agent definition, or instruction is not text',
     chat: fields =>
       typeof fields['prompt'] === 'string' ? named('chat', fields) : 'prompt is not text',
     decide: fields => named('decide', fields),
@@ -82,6 +87,17 @@ const named = (command: NamedCommand, fields: LoopFields): LoopRequest | string 
 export const routeRequest = (route: string | null): LoopData =>
   route === null ? null : { model: route }
 
+const delegating = (agent: string, instruction: string, more: LoopFields): LoopData => {
+  const given = Object.entries(more).filter(([key]) =>
+    ['loop', 'expectation', 'shape'].includes(key),
+  )
+  return {
+    command: 'dispatch',
+    intent: `delegate to ${agent}`,
+    params: { mode: 'delegate', agent, instruction, ...Object.fromEntries(given) },
+  }
+}
+
 const executing = (code: string, input: LoopData | undefined): LoopData =>
   input === undefined ? { command: 'execute', code } : { command: 'execute', code, input }
 
@@ -90,78 +106,91 @@ export function requestOf(entry: string, fields: LoopFields): LoopRequest | stri
   return ASKING.get(entry)?.(fields) ?? `${entry} is not a call a loop can make`
 }
 
-/** Whether the request is the call the record holds at its ordinal; a string says how they differ. */
-function namedDiffers(
-  request: Extract<LoopRequest, { kind: 'named' }>,
+type Held = Extract<LoopCall, { kind: 'asked' | 'issued' | 'blocked' }>
+const held = (recorded: LoopCall): Held | null =>
+  recorded.kind === 'asked' || recorded.kind === 'issued' || recorded.kind === 'blocked'
+    ? recorded
+    : null
+
+type Against<K extends LoopRequest['kind']> = (
+  request: Extract<LoopRequest, { kind: K }>,
   recorded: LoopCall,
-): string | null {
-  const asked =
-    recorded.kind === 'asked' || recorded.kind === 'issued' || recorded.kind === 'blocked'
-  if (!asked || recorded.target.kind !== 'model' || recorded.target.named !== request.command)
-    return `the record has ${describe(recorded)}, not a ${request.command} of a named model`
-  return canonical(recorded.request) === canonical(request.fields)
+) => string | null
+
+const ended: Against<'finish' | 'fail'> = (request, recorded) => {
+  const outcome = request.kind === 'finish' ? 'complete' : 'fail'
+  return recorded.kind === 'issued' &&
+    recorded.target.kind === 'finish' &&
+    recorded.target.outcome.kind === outcome
     ? null
-    : `the record asked a ${request.command} with other fields`
+    : `the record has ${describe(recorded)}, not a ${request.kind}`
 }
 
+const AGAINST: { readonly [K in LoopRequest['kind']]: Against<K> } = {
+  take: (_, recorded) =>
+    recorded.kind === 'taken' ? null : `the record has ${describe(recorded)}, not a take`,
+  model: (request, recorded) => {
+    const call = held(recorded)
+    if (call?.target.kind !== 'model')
+      return `the record has ${describe(recorded)}, not a model call`
+    return canonical(call.request ?? null) === canonical(routeRequest(request.route))
+      ? null
+      : 'the record asked a model call of another model'
+  },
+  act: (request, recorded) => {
+    const asked = recorded.kind === 'asked' ? recorded : null
+    const proposed = isRecord(asked?.request ?? null)
+      ? (asked?.request as Readonly<{ ids?: LoopData }>)
+      : null
+    return asked?.target.kind === 'act' &&
+      canonical(proposed?.ids ?? null) === canonical(request.ids)
+      ? null
+      : `the record has ${describe(recorded)}, not act on ${request.ids.join(', ')}`
+  },
+  tool: (request, recorded) => {
+    const call = held(recorded)
+    if (call?.target.kind !== 'tool' || call.target.tool !== request.tool)
+      return `the record has ${describe(recorded)}, not tool ${request.tool}`
+    const argument = { name: request.tool, arguments: request.arguments }
+    return canonical(call.request) === canonical(argument)
+      ? null
+      : `the record asked tool ${request.tool} with other arguments`
+  },
+  named: (request, recorded) => {
+    const call = held(recorded)
+    if (call?.target.kind !== 'model' || call.target.named !== request.command)
+      return `the record has ${describe(recorded)}, not a ${request.command} of a named model`
+    return canonical(call.request) === canonical(request.fields)
+      ? null
+      : `the record asked a ${request.command} with other fields`
+  },
+  compact: (_, recorded) =>
+    held(recorded)?.target.kind === 'compact'
+      ? null
+      : `the record has ${describe(recorded)}, not a compaction`,
+  extend: (request, recorded) => {
+    if (recorded.kind !== 'pass' || recorded.point !== request.point)
+      return `the record has ${describe(recorded)}, not a pass at ${request.point}`
+    return canonical(recorded.object) === canonical(request.object)
+      ? null
+      : `the record passed ${request.point} another object`
+  },
+  withdraw: (request, recorded) =>
+    recorded.kind === 'withdrawal' && recorded.of === request.of
+      ? null
+      : `the record has ${describe(recorded)}, not a withdrawal of call ${request.of}`,
+  finish: (request, recorded) => ended(request, recorded),
+  fail: (request, recorded) => ended(request, recorded),
+}
+
+/** Whether the request is the call the record holds at its ordinal; a string says how they differ. */
 export function differs(request: LoopRequest, recorded: LoopCall): string | null {
-  switch (request.kind) {
-    case 'take':
-      return recorded.kind === 'taken' ? null : `the record has ${describe(recorded)}, not a take`
-    case 'model':
-      if (recorded.kind === 'taken' || recorded.kind === 'pass' || recorded.target.kind !== 'model')
-        return `the record has ${describe(recorded)}, not a model call`
-      return canonical(recorded.request ?? null) === canonical(routeRequest(request.route))
-        ? null
-        : 'the record asked a model call of another model'
-    case 'act': {
-      const asked = recorded.kind === 'asked' ? recorded : null
-      const proposed = isRecord(asked?.request ?? null)
-        ? (asked?.request as Readonly<{ ids?: LoopData }>)
-        : null
-      return asked?.target.kind === 'act' &&
-        canonical(proposed?.ids ?? null) === canonical(request.ids)
-        ? null
-        : `the record has ${describe(recorded)}, not act on ${request.ids.join(', ')}`
-    }
-    case 'tool': {
-      const asked =
-        recorded.kind === 'asked' || recorded.kind === 'issued' || recorded.kind === 'blocked'
-      if (!asked || recorded.target.kind !== 'tool' || recorded.target.tool !== request.tool)
-        return `the record has ${describe(recorded)}, not tool ${request.tool}`
-      const argument = { name: request.tool, arguments: request.arguments }
-      return canonical(recorded.request) === canonical(argument)
-        ? null
-        : `the record asked tool ${request.tool} with other arguments`
-    }
-    case 'named':
-      return namedDiffers(request, recorded)
-    case 'compact':
-      return recorded.kind !== 'taken' &&
-        recorded.kind !== 'pass' &&
-        recorded.target.kind === 'compact'
-        ? null
-        : `the record has ${describe(recorded)}, not a compaction`
-    case 'extend':
-      if (recorded.kind !== 'pass' || recorded.point !== request.point)
-        return `the record has ${describe(recorded)}, not a pass at ${request.point}`
-      return canonical(recorded.object) === canonical(request.object)
-        ? null
-        : `the record passed ${request.point} another object`
-    case 'finish':
-    case 'fail': {
-      const outcome = request.kind === 'finish' ? 'complete' : 'fail'
-      return recorded.kind === 'issued' &&
-        recorded.target.kind === 'finish' &&
-        recorded.target.outcome.kind === outcome
-        ? null
-        : `the record has ${describe(recorded)}, not a ${request.kind}`
-    }
-  }
+  return (AGAINST[request.kind] as Against<LoopRequest['kind']>)(request, recorded)
 }
 
 function describe(call: LoopCall): string {
   if (call.kind === 'taken') return 'a take'
+  if (call.kind === 'withdrawal') return `a withdrawal of call ${call.of}`
   if (call.kind === 'pass') return `a pass at ${call.point}`
   const { target } = call
   return target.kind === 'tool' ? `tool ${target.tool}` : `${call.kind} ${target.kind}`

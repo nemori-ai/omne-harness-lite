@@ -88,6 +88,10 @@ describe('what an answer the record fed amounts to for the node that asked', () 
     ['tool', { ok: true, text: 'x', data: null }, 'result'],
     ['tool', { ok: false, text: 'x', data: null }, 'failed'],
     ['tool', { ok: false, blocked: 'admission', text: 'x' }, 'blocked'],
+    ['agent', { ok: true, text: 'x', data: { report: 'done' } }, 'report'],
+    ['agent', { ok: false, text: 'x', data: null }, 'failed'],
+    ['agent', { ok: false, withdrawn: true, text: 'x', data: null }, 'withdrawn'],
+    ['agent', { ok: false, blocked: 'admission', text: 'x' }, 'blocked'],
     ['code', { ok: true, text: 'x', data: { n: 42 } }, 'result'],
     ['code', { ok: false, text: 'x', data: null }, 'failed'],
     ['code', { ok: false, blocked: 'definition', text: 'x' }, 'blocked'],
@@ -129,6 +133,54 @@ describe('the request a call of the engine is to the driver', () => {
       { kind: 'extend', point: 'ready', object: { a: 1 } },
     ],
     [node(5, 'tool', { name: 'read' }), { kind: 'tool', tool: 'read', arguments: null }],
+    // An agent node is one call of the tool Agents: a delegated dispatch, with an intent as background calls need.
+    [
+      node(7, 'agent', { agent: 'coder', instruction: 'fix it' }),
+      {
+        kind: 'tool',
+        tool: 'Agents',
+        arguments: {
+          command: 'dispatch',
+          intent: 'delegate to coder',
+          params: { mode: 'delegate', agent: 'coder', instruction: 'fix it' },
+        },
+      },
+    ],
+    [
+      node(7, 'agent', {
+        agent: 'coder',
+        instruction: 'fix it',
+        loop: 'plan-act',
+        expectation: 'a diff',
+        shape: {
+          type: 'object',
+          properties: { n: { type: 'integer' } },
+          required: ['n'],
+          additionalProperties: false,
+        },
+      }),
+      {
+        kind: 'tool',
+        tool: 'Agents',
+        arguments: {
+          command: 'dispatch',
+          intent: 'delegate to coder',
+          params: {
+            mode: 'delegate',
+            agent: 'coder',
+            instruction: 'fix it',
+            loop: 'plan-act',
+            expectation: 'a diff',
+            shape: {
+              type: 'object',
+              properties: { n: { type: 'integer' } },
+              required: ['n'],
+              additionalProperties: false,
+            },
+          },
+        },
+      },
+    ],
     // A code node is one call of the tool Code: the program as written, the input as it came out.
     [
       node(5, 'code', { program: 'return input.n * 2', input: { n: 21 } }),
@@ -198,7 +250,7 @@ describe('the request a call of the engine is to the driver', () => {
     expect(requestFor(call)).toStrictEqual(request)
   })
 
-  it('asks a failure that names the node for what the driver cannot make a request of, or cannot withdraw', () => {
+  it("asks a failure that names the node for what the driver cannot make a request of; a withdrawal is the driver's to make", () => {
     const failure = (reason: string) => ({
       kind: 'fail',
       reason,
@@ -224,6 +276,16 @@ describe('the request a call of the engine is to the driver', () => {
       ['code', { program: '' }, 'program is not the text of a program'],
       ['code', {}, 'program is not the text of a program'],
       ['model', { model: '' }, 'model is not the name of a model'],
+      [
+        'agent',
+        { instruction: 'x' },
+        'agent is not the name of an agent definition, or instruction is not text',
+      ],
+      [
+        'agent',
+        { agent: 'coder', instruction: 7 },
+        'agent is not the name of an agent definition, or instruction is not text',
+      ],
       ['model', { model: 7 }, 'model is not the name of a model'],
       ['chat', { model: '', prompt: 'hi' }, 'model is not the name of a model'],
       ['chat', { model: 7, prompt: 'hi' }, 'model is not the name of a model'],
@@ -247,9 +309,7 @@ describe('the request a call of the engine is to the driver', () => {
       place: { shares: [], node: 'work' },
       ask: { kind: 'withdraw', of: 2 },
     } as const
-    expect(requestFor(withdrawal)).toEqual(
-      failure('work: the driver cannot withdraw call 2 for a loop yet'),
-    )
+    expect(requestFor(withdrawal)).toEqual({ kind: 'withdraw', of: 2 })
   })
 })
 
@@ -474,7 +534,7 @@ describe('the graph engine as the decider of a drive', () => {
     })
   })
 
-  it('ends on a failure at the call a graph withdraws another call at', () => {
+  it('asks the driver to withdraw the loser at a call of its own', () => {
     const racing = new GraphDecider(fanned('first', { to: 'end' }), BUDGET)
 
     expect(
@@ -486,11 +546,7 @@ describe('the graph engine as the decider of a drive', () => {
         { call: 2 },
         {
           call: 3,
-          request: {
-            kind: 'fail',
-            reason: 'work: the driver cannot withdraw call 2 for a loop yet',
-            vetoable: false,
-          },
+          request: { kind: 'withdraw', of: 2 },
         },
       ],
     })

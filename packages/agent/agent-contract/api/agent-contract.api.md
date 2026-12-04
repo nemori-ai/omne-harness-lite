@@ -9,7 +9,7 @@
 - `ACTION_ADMISSION_DECLARATION` · `extensions.d.ts`
 - `ACTION_ADMISSION_IMPLEMENTATION` · `extensions.d.ts`
 - `AGENT_IDENTITY_MAX_LENGTH` · `identity.d.ts`
-- `AGENT_POINTS` · `loop-record.d.ts`
+- `AGENT_POINTS` · `loop-record-shape.d.ts`
 - `AGENT_TYPES` · `definition.d.ts`
 - `ATTRIBUTE_ITEMS` · `definition.d.ts`
 - `AcceptedInput` · `execution.d.ts`
@@ -64,9 +64,9 @@
 - `AgentMaterials` · `passages.d.ts`
 - `AgentObservation` · `execution.d.ts`
 - `AgentOperationId` · `identity.d.ts`
-- `AgentPass` · `loop-record.d.ts`
-- `AgentPassOutcome` · `loop-record.d.ts`
-- `AgentPoint` · `loop-record.d.ts`
+- `AgentPass` · `loop-record-shape.d.ts`
+- `AgentPassOutcome` · `loop-record-shape.d.ts`
+- `AgentPoint` · `loop-record-shape.d.ts`
 - `AgentReceivedCommits` · `receiving.d.ts`
 - `AgentReceivedProvider` · `receiving.d.ts`
 - `AgentReceivedRecords` · `receiving.d.ts`
@@ -82,7 +82,7 @@
 - `Authority` · `identity.d.ts`
 - `BatchJudgment` · `judgment.d.ts`
 - `COMPACTION_FAILURES` · `compaction.d.ts`
-- `CallNo` · `loop-record.d.ts`
+- `CallNo` · `loop-record-shape.d.ts`
 - `CallerCommit` · `journal.d.ts`
 - `CapabilityRef` · `definition.d.ts`
 - `CapturedRead` · `passages.d.ts`
@@ -190,7 +190,7 @@
 - `JournalEntryRecord` · `receiving.d.ts`
 - `JournalSubmitLineage` · `journal.d.ts`
 - `Judgment` · `judgment.d.ts`
-- `LOOP_CARD_CLOSINGS` · `loop-record.d.ts`
+- `LOOP_CARD_CLOSINGS` · `loop-record-shape.d.ts`
 - `LOOP_DEFINITION_CATALOG` · `loop-catalog.d.ts`
 - `LOOP_FILE` · `loop-definition.d.ts`
 - `LOOP_GRAPH_FILE` · `loop-definition.d.ts`
@@ -198,27 +198,27 @@
 - `LOOP_POINT_ALLOWS` · `loop-definition.d.ts`
 - `LOOP_RECORD_SCHEMA` · `loop-journal.d.ts`
 - `LoopAct` · `loop-act.d.ts`
-- `LoopActTarget` · `loop-record.d.ts`
+- `LoopActTarget` · `loop-record-shape.d.ts`
 - `LoopAdmissionAnswer` · `loop-act.d.ts`
-- `LoopAdoptionPin` · `loop-record.d.ts`
-- `LoopAnswer` · `loop-record.d.ts`
+- `LoopAdoptionPin` · `loop-record-shape.d.ts`
+- `LoopAnswer` · `loop-record-shape.d.ts`
 - `LoopAttendance` · `loop-unattended.d.ts`
 - `LoopBound` · `loop-graph.d.ts`
-- `LoopCall` · `loop-record.d.ts`
+- `LoopCall` · `loop-record-shape.d.ts`
 - `LoopCallNode` · `loop-graph.d.ts`
-- `LoopCard` · `loop-record.d.ts`
-- `LoopCardClosing` · `loop-record.d.ts`
-- `LoopCardState` · `loop-record.d.ts`
+- `LoopCard` · `loop-record-shape.d.ts`
+- `LoopCardClosing` · `loop-record-shape.d.ts`
+- `LoopCardState` · `loop-record-shape.d.ts`
 - `LoopChoice` · `loop-ports.d.ts`
 - `LoopChoiceNode` · `loop-graph.d.ts`
-- `LoopCompaction` · `loop-record.d.ts`
-- `LoopCompactionTask` · `loop-record.d.ts`
-- `LoopData` · `loop-record.d.ts`
+- `LoopCompaction` · `loop-record-shape.d.ts`
+- `LoopCompactionTask` · `loop-record-shape.d.ts`
+- `LoopData` · `loop-record-shape.d.ts`
 - `LoopDefinition` · `loop-definition.d.ts`
 - `LoopDefinitionProblem` · `loop-definition.d.ts`
 - `LoopDefinitionRefusal` · `loop-definition.d.ts`
 - `LoopDefinitions` · `loop-ports.d.ts`
-- `LoopEffectTarget` · `loop-record.d.ts`
+- `LoopEffectTarget` · `loop-record-shape.d.ts`
 - `LoopExit` · `loop-graph.d.ts`
 - `LoopExtensionDeclaration` · `extensions.d.ts`
 - `LoopExtensionImplementation` · `extensions.d.ts`
@@ -226,13 +226,13 @@
 - `LoopFailureCause` · `loop-outcome.d.ts`
 - `LoopField` · `loop-graph.d.ts`
 - `LoopFieldRule` · `loop-catalog.d.ts`
-- `LoopFinishTarget` · `loop-record.d.ts`
+- `LoopFinishTarget` · `loop-record-shape.d.ts`
 - `LoopFit` · `loop-fit.d.ts`
 - `LoopGraph` · `loop-graph.d.ts`
 - `LoopGraphProblem` · `loop-graph.d.ts`
 - `LoopGraphProblemCode` · `loop-graph.d.ts`
-- `LoopHumanWait` · `loop-record.d.ts`
-- `LoopIssueTarget` · `loop-record.d.ts`
+- `LoopHumanWait` · `loop-record-shape.d.ts`
+- `LoopIssueTarget` · `loop-record-shape.d.ts`
 - `LoopJournalCommit` · `loop-journal.d.ts`
 - `LoopJournalOpen` · `loop-journal.d.ts`
 - `LoopKinds` · `loop-fit.d.ts`
@@ -243,13 +243,13 @@
 - `LoopNamedFormed` · `loop-ports.d.ts`
 - `LoopNames` · `loop-fit.d.ts`
 - `LoopNeeds` · `loop-fit.d.ts`
-- `LoopNested` · `loop-record.d.ts`
+- `LoopNested` · `loop-record-shape.d.ts`
 - `LoopNode` · `loop-graph.d.ts`
 - `LoopNodeCatalog` · `loop-catalog.d.ts`
 - `LoopNodeEntry` · `loop-catalog.d.ts`
 - `LoopNodeUse` · `loop-catalog.d.ts`
 - `LoopNodeVariant` · `loop-catalog.d.ts`
-- `LoopObligation` · `loop-record.d.ts`
+- `LoopObligation` · `loop-record-shape.d.ts`
 - `LoopOutcome` · `loop-outcome.d.ts`
 - `LoopPersonVariant` · `loop-catalog.d.ts`
 - `LoopPointAllow` · `loop-definition.d.ts`
@@ -262,11 +262,11 @@
 - `LoopPointPosition` · `extensions.d.ts`
 - `LoopRaiseNode` · `loop-graph.d.ts`
 - `LoopRecordBreak` · `loop-record-rules.d.ts`
-- `LoopRecordEntry` · `loop-record.d.ts`
+- `LoopRecordEntry` · `loop-record-shape.d.ts`
 - `LoopRecordRead` · `loop-journal.d.ts`
 - `LoopRecordRule` · `loop-record-rules.d.ts`
-- `LoopRecordState` · `loop-record.d.ts`
-- `LoopRecordView` · `loop-record.d.ts`
+- `LoopRecordState` · `loop-record-shape.d.ts`
+- `LoopRecordView` · `loop-record-shape.d.ts`
 - `LoopRegion` · `loop-graph.d.ts`
 - `LoopReturnNode` · `loop-graph.d.ts`
 - `LoopRoute` · `loop-graph.d.ts`
@@ -286,10 +286,10 @@
 - `ModelRecipient` · `request.d.ts`
 - `ModelReplyAdmission` · `evaluation.d.ts`
 - `ModelSelection` · `request.d.ts`
-- `NEEDS_COMPACTION` · `loop-record.d.ts`
+- `NEEDS_COMPACTION` · `loop-record-shape.d.ts`
 - `NamedCapturedRead` · `passages.d.ts`
 - `NeedDeclaration` · `extensions.d.ts`
-- `NeededCompaction` · `loop-record.d.ts`
+- `NeededCompaction` · `loop-record-shape.d.ts`
 - `NestedActionAdmission` · `passages.d.ts`
 - `NestedActionTarget` · `passages.d.ts`
 - `NestedActionVerdict` · `passages.d.ts`
@@ -1363,9 +1363,14 @@ export type ExecutionControl = Readonly<{
     call: M.ModelCallId;
     reason: DurableEvidence;
 }> | Readonly<{
-    kind: 'interrupt-tool' | 'background-tool' | 'release-tool' | 'withdraw-tool';
+    kind: 'interrupt-tool' | 'background-tool' | 'release-tool';
     call: T.ToolCallId;
     reason: DurableEvidence;
+}> | Readonly<{
+    kind: 'withdraw-tool';
+    call: T.ToolCallId;
+    reason: DurableEvidence;
+    reach?: 'all';
 }> | Readonly<{
     kind: 'cancel';
     reason: DurableEvidence;
@@ -2669,6 +2674,34 @@ export declare const LOOP_DEFINITION_CATALOG: {
         readonly variants: readonly [
         ];
     };
+    readonly agent: {
+        readonly where: 'anywhere';
+        readonly fields: {
+            readonly agent: LoopFieldRule;
+            readonly instruction: LoopFieldRule;
+            readonly loop: LoopFieldRule;
+            readonly expectation: LoopFieldRule;
+            readonly shape: LoopFieldRule;
+        };
+        readonly outcomes: readonly [
+            "report",
+            "failed",
+            "withdrawn",
+            "blocked"
+        ];
+        readonly uses: readonly [
+            {
+                readonly of: 'tool';
+                readonly name: 'Agents';
+            },
+            {
+                readonly of: 'definition';
+                readonly field: 'agent';
+            }
+        ];
+        readonly variants: readonly [
+        ];
+    };
     readonly finish: {
         readonly where: 'top';
         readonly fields: {
@@ -3156,20 +3189,18 @@ export {};
 ## 声明文件 `loop-record-rules.d.ts`
 
 ```ts
-export type LoopRecordRule = 'not-adopted' | 'adopted-again' | 'call-out-of-order' | 'after-cancel' | 'after-finish' | 'unknown-call' | 'not-asked' | 'unanswered' | 'answer-shape' | 'pass-again' | 'members-open' | 'not-passed' | 'not-a-pass' | 'member-out-of-order' | 'settled' | 'not-external' | 'custody-reason' | 'already-cancelled' | 'finish-outcome' | 'obligations-open' | 'batch-shape' | 'acted-again' | 'not-in-batch' | 'judged-again' | 'card-open' | 'not-allowed' | 'not-denied' | 'sent-again' | 'not-sent' | 'barrier-closed' | 'out-of-order' | 'round-again' | 'unknown-card' | 'not-presented' | 'closing-reason' | 'not-compactable' | 'compacted-already' | 'not-compacting' | 'parent-settled' | 'nested-again' | 'said-again' | 'unslotted' | 'unsaid' | 'not-voidable';
+export type LoopRecordRule = 'not-adopted' | 'adopted-again' | 'call-out-of-order' | 'after-cancel' | 'after-finish' | 'unknown-call' | 'withdrawn-unwaited' | 'not-asked' | 'unanswered' | 'answer-shape' | 'pass-again' | 'members-open' | 'not-passed' | 'not-a-pass' | 'member-out-of-order' | 'settled' | 'not-external' | 'custody-reason' | 'already-cancelled' | 'finish-outcome' | 'obligations-open' | 'batch-shape' | 'acted-again' | 'not-in-batch' | 'judged-again' | 'card-open' | 'not-allowed' | 'not-denied' | 'sent-again' | 'not-sent' | 'barrier-closed' | 'out-of-order' | 'round-again' | 'unknown-card' | 'not-presented' | 'closing-reason' | 'not-compactable' | 'compacted-already' | 'not-compacting' | 'parent-settled' | 'nested-again' | 'said-again' | 'unslotted' | 'unsaid' | 'not-voidable';
 export type LoopRecordBreak = Readonly<{
     at: number;
     rule: LoopRecordRule;
 }>;
 ```
 
-## 声明文件 `loop-record.d.ts`
+## 声明文件 `loop-record-shape.d.ts`
 
 ```ts
-import { type Outcome } from '@omne-harness/operation-result';
 import type { ActionId, AgentOperationId, CardRoundId, ConsumptionId, DurableEvidence, InputBatchId, PassageId } from './identity.ts';
 import type { LoopAct, LoopSlot, LoopVerdict } from './loop-act.ts';
-import type { LoopRecordBreak } from './loop-record-rules.ts';
 import type { Preparation } from './request.ts';
 import type { CompactionTaskIdentity } from './compaction.ts';
 import type { LoopFailure, LoopFailureCause, LoopOutcome } from './loop-outcome.ts';
@@ -3290,6 +3321,10 @@ export type LoopRecordEntry = Readonly<{
     call: CallNo;
     index: number;
     conclusion: LoopData;
+}> | Readonly<{
+    kind: 'withdrawing';
+    call: CallNo;
+    of: CallNo;
 }> | Readonly<{
     kind: 'agent-pass';
     call: number;
@@ -3418,6 +3453,10 @@ type CallSettling = Readonly<{
     held: boolean;
 }>;
 export type LoopCall = (CallOpening & CallSettling) | (Readonly<{
+    kind: 'withdrawal';
+    call: CallNo;
+    of: CallNo;
+}> & CallSettling) | (Readonly<{
     kind: 'pass';
     call: CallNo;
     point: string;
@@ -3507,12 +3546,22 @@ export type LoopHumanWait = Readonly<{
     cards: readonly DurableEvidence[];
 }>;
 export declare const NEEDS_COMPACTION = "needs-compaction";
+export {};
+```
+
+## 声明文件 `loop-record.d.ts`
+
+```ts
+import { type Outcome } from '@omne-harness/operation-result';
+import type { ActionId } from './identity.ts';
+import type { LoopRecordBreak } from './loop-record-rules.ts';
+export * from './loop-record-shape.ts';
+import type { CallNo, LoopRecordEntry, LoopRecordView, LoopObligation, LoopHumanWait } from './loop-record-shape.ts';
 export declare function foldLoopRecord(entries: readonly LoopRecordEntry[]): Outcome<LoopRecordView, LoopRecordBreak>;
 export declare function extendLoopRecord(view: LoopRecordView, entries: readonly LoopRecordEntry[]): Outcome<LoopRecordView, LoopRecordBreak>;
 export declare function loopObligations(view: LoopRecordView): readonly LoopObligation[];
 export declare function loopHumanWaits(view: LoopRecordView): readonly LoopHumanWait[];
 export declare function loopSendable(view: LoopRecordView, call: CallNo): readonly ActionId[];
-export {};
 ```
 
 ## 声明文件 `loop-unattended.d.ts`

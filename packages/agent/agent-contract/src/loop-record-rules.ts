@@ -6,6 +6,7 @@ export type LoopRecordRule =
   | 'after-cancel'
   | 'after-finish'
   | 'unknown-call'
+  | 'withdrawn-unwaited'
   | 'not-asked'
   | 'unanswered'
   | 'answer-shape'
