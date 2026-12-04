@@ -3,6 +3,7 @@ import { digestBytes, judgePackageContent, type PackageReader } from '@omne-harn
 import {
   LOOP_DEFINITION_CATALOG,
   loopBodyContract,
+  agentDefinitionCategoryDisplay,
   loopDefinitionCategoryDisplay,
 } from '@omne-harness/agent-contract'
 import { LOOP_NODE_SUMMARIES, loopNodeTable } from '../src/loop-authoring.ts'
@@ -67,5 +68,11 @@ describe('the authoring of the loop definition category (C211)', () => {
       'careful',
     )
     expect(judged, JSON.stringify(judged)).toMatchObject({ ok: expect.anything() })
+  })
+
+  it('says in the authoring of an Agent definition how it chooses its loops', () => {
+    const written = agentDefinitionCategoryDisplay.authoring ?? ''
+    expect(written).toContain('defaultLoop names the loop')
+    expect(written).toContain('allowedLoops lists the loops')
   })
 })
