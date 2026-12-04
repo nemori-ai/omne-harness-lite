@@ -273,7 +273,13 @@ function decideOutcome(
   )
   const settled = (disposition: BackgroundDisposition) => [
     encodeEntry(
-      { kind: 'call.background-settled', consumption, result: fact.result, disposition },
+      {
+        kind: 'call.background-settled',
+        consumption,
+        result: fact.result,
+        ended: fact.ended,
+        disposition,
+      },
       origin,
     ),
     ...released.map(progress =>
@@ -373,8 +379,9 @@ export function applyBackgroundSettled(
   const { disposition } = entry
   const settled = disposition.kind
   const input = disposition.kind === 'input' ? { input: disposition.input } : {}
+  const ended = entry.ended === undefined ? {} : { ended: entry.ended }
   draft.backgroundCalls = (draft.backgroundCalls ?? []).map(item =>
-    item.consumption === entry.consumption ? { ...item, settled, ...input } : item,
+    item.consumption === entry.consumption ? { ...item, settled, ...input, ...ended } : item,
   )
   return null
 }

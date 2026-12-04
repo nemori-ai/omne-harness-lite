@@ -323,6 +323,7 @@ export type SessionEntry =
       kind: 'call.background-settled'
       consumption: ConsumptionId
       result: string
+      ended?: string
       disposition: BackgroundDisposition
     }>
   | Readonly<{ kind: 'extension.passage'; run: RunId; waiting: readonly Waiting[] }>

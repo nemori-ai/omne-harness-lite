@@ -1223,6 +1223,7 @@ describe('a backgrounded call: the placeholder and the outcome', () => {
     ok(await f.consume())
     expect(f.commits.at(-1)!.observation.items[0]!.interpretation.at(-1)).toMatchObject({
       kind: 'background-outcome',
+      ended: 'completed',
       awaitedBy: String(s.execution),
     })
     const added = s.backend.controls.entriesOf(s.access.tenant, s.access.session).slice(before)

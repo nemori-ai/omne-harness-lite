@@ -195,6 +195,7 @@ describe('a backgrounded call: the outcome becomes one input', () => {
       kind: 'call.background-settled',
       consumption: c.consumption,
       result: 'rv-1',
+      ended: 'completed',
       disposition: { kind: 'input', input },
     })
     expect(added[3]).toMatchObject({
@@ -590,6 +591,7 @@ describe('the outcome of a call a node of the Run still waits for (SE-47)', () =
       kind: 'call.background-settled',
       consumption: c.consumption,
       result: 'rv-1',
+      ended: 'completed',
       disposition: KEPT,
     })
     const after = await c.s.read()

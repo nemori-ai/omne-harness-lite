@@ -30,6 +30,7 @@ export type BackgroundCallRecord = Readonly<{
   stop?: BackgroundCallStop
   settled?: 'input' | 'kept'
   input?: InputId
+  ended?: string
 }>
 
 /** What a short number of the session names, settled or not. */

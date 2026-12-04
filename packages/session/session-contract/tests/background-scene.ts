@@ -55,6 +55,7 @@ export const outcomeOf = (
   kind: 'background-outcome',
   producer: of,
   result,
+  ended: 'completed',
   reminder: reminder(),
   source: evidence(source),
 })

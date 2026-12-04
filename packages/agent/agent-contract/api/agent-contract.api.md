@@ -181,6 +181,7 @@
 - `InputHandoff` · `passages.d.ts`
 - `InputId` · `identity.d.ts`
 - `InputOrigin` · `passages.d.ts`
+- `InputProvenance` · `journal.d.ts`
 - `InstructionSection` · `definition.d.ts`
 - `InvocationUnresolved` · `extensions.d.ts`
 - `InvokeRuntimeContext` · `passages.d.ts`
@@ -351,6 +352,7 @@
 - `SUMMARY_LIMITS` · `definition.d.ts`
 - `SavedPreparation` · `request.d.ts`
 - `SelectedModel` · `request.d.ts`
+- `SourceReachAnswer` · `journal.d.ts`
 - `StartFenceEntry` · `receiving.d.ts`
 - `StepId` · `identity.d.ts`
 - `StructureFailure` · `identity.d.ts`
@@ -2256,6 +2258,14 @@ export interface AgentJournalRecording<P> {
         source: DurableEvidence;
     }>): Reply<CommandReceipt>;
 }
+export type InputProvenance = Readonly<{
+    source: string;
+    background?: Readonly<{
+        call: string;
+        ended: string;
+    }>;
+}>;
+export type SourceReachAnswer = 'unreachable' | 'waiting';
 export interface AgentJournalReading<P> {
     inputs(input: Access<P> & Readonly<{
         execution: AgentExecutionId;
@@ -2263,7 +2273,12 @@ export interface AgentJournalReading<P> {
     }>): Reply<Readonly<{
         batch: InputBatch;
         messages: readonly Message[];
+        provenance: readonly InputProvenance[];
     }>>;
+    reach(input: Access<P> & Readonly<{
+        execution: AgentExecutionId;
+        sources: readonly string[];
+    }>): Reply<SourceReachAnswer>;
     query(input: ExecutionMutation<P>): ReturnType<AgentExecutionRecovery<P>['query']>;
     inputAcceptance(input: Access<P> & Readonly<{
         execution: AgentExecutionId;

@@ -2,6 +2,7 @@ import {
   createInputSourceRegistry,
   decide,
   inputSourceName,
+  pendingAcceptances,
   prepareEntriesTerms,
   prepareIntakeTerms,
   withIntakeTerms,
@@ -13,6 +14,14 @@ import {
   type SessionCommand,
   type SessionDerivedInputs,
 } from '@omne-harness/session-contract'
+import { fail } from '@omne-harness/operation-result'
+import {
+  provenanceOf,
+  reachOf,
+  unreadable,
+  type JournalSessionReads,
+} from '../journal/session-reads.ts'
+import type { SessionState } from './root.ts'
 
 const COMPONENT = 'session-testing'
 const SYSTEM = { subject: 'system', component: COMPONENT, screened: false } as const
@@ -69,4 +78,20 @@ export function decideCreation(
   guards: readonly GuardCommand[],
 ): Decision {
   return decide(null, command, admittedGuards(command, guards), null, { compaction: null })
+}
+
+/** The double reads its own log back: the source each input was admitted by, and whether named sources still reach. */
+export function memorySessionReads(held: () => SessionState | null): JournalSessionReads {
+  const background = inputSourceName(DERIVED['background-outcome'])
+  return {
+    async provenance(inputs) {
+      const state = held()
+      const accepted = state === null ? null : pendingAcceptances(state.entries)
+      if (state === null || accepted === null)
+        return fail(unreadable('the admissions of the log do not read'))
+      const sources = new Map([...accepted].map(([input, { source }]) => [input, source.name]))
+      return provenanceOf(inputs, sources, state.snapshot.backgroundCalls)
+    },
+    reach: async question => reachOf(held()?.snapshot ?? null, question, background),
+  }
 }

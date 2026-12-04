@@ -128,10 +128,26 @@ export interface AgentJournalRecording<P> {
       }>,
   ): Reply<CommandReceipt>
 }
+/** Where one input came from: the source it was admitted by; an outcome of a background call also names the call and how it ended. */
+export type InputProvenance = Readonly<{
+  source: string
+  background?: Readonly<{ call: string; ended: string }>
+}>
+export type SourceReachAnswer = 'unreachable' | 'waiting'
 export interface AgentJournalReading<P> {
   inputs(
     input: Access<P> & Readonly<{ execution: AgentExecutionId; watermark: DurableEvidence }>,
-  ): Reply<Readonly<{ batch: InputBatch; messages: readonly Message[] }>>
+  ): Reply<
+    Readonly<{
+      batch: InputBatch
+      messages: readonly Message[]
+      provenance: readonly InputProvenance[]
+    }>
+  >
+  /** Whether inputs of these sources can still come to the execution (SE-46); unavailable while the coordinator cannot tell yet. */
+  reach(
+    input: Access<P> & Readonly<{ execution: AgentExecutionId; sources: readonly string[] }>,
+  ): Reply<SourceReachAnswer>
   query(input: ExecutionMutation<P>): ReturnType<AgentExecutionRecovery<P>['query']>
   /** The acceptance of one input by its identity, open or closed; null when it was never accepted. */
   inputAcceptance(

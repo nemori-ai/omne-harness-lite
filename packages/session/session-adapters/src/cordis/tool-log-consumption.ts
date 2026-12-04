@@ -270,6 +270,7 @@ function interpretationOf(
                 kind: 'background-outcome' as const,
                 producer,
                 result: delivery.key.result,
+                ended: delivery.terminal.kind,
                 reminder: backgroundReminder(call, delivery),
                 source,
                 ...awaitedOf(consumer),

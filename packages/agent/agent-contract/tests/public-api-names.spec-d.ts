@@ -1131,7 +1131,7 @@ describe('the discriminants of the Journal chapter', () => {
 
   it('the groups keep the capabilities apart: reading holds no write', () => {
     expectTypeOf<keyof AgentJournalReading<string>>().toEqualTypeOf<
-      'inputs' | 'query' | 'inputAcceptance' | 'output'
+      'inputs' | 'reach' | 'query' | 'inputAcceptance' | 'output'
     >()
     expectTypeOf<keyof AgentJournalAttachment<string>>().toEqualTypeOf<'attach' | 'detach'>()
     expectTypeOf<AgentJournalReading<string>['output']>().toEqualTypeOf<

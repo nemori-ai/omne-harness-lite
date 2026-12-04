@@ -28,6 +28,8 @@ export type SessionEntriesInterpretation =
       kind: 'background-outcome'
       producer: ProducerRef
       result: string
+      /** How the call ended, as its producer names it; Session carries it, it does not read it. */
+      ended: string
       reminder: Message
       source: DurableEvidence
       /** The execution a node of whose loop waits for this outcome, as the owner of the consumer says; absent: the call was handed over. */

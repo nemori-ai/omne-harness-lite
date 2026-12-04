@@ -1,8 +1,10 @@
-import { randomUUID } from 'node:crypto'
-import type { AgentExecutionId, AgentOperationId } from '@omne-harness/agent-contract'
+import { createHash, randomUUID } from 'node:crypto'
+import type { AgentExecutionId, AgentOperationId, Failure } from '@omne-harness/agent-contract'
 import {
   EXECUTION_RECORD_HANDLERS,
   EXECUTION_RECORD_PROTOCOL,
+  SESSION_INPUT_SOURCES_HANDLER,
+  SESSION_READ_PROTOCOL,
   decodeExecutionRecordBlob,
   decodeExecutionRecordEvents,
   decodeExecutionRecordFacts,
@@ -16,8 +18,24 @@ import {
 import type { DomainRef, JsonValue, ReadRequest, SqlStorage } from '@omne-harness/sql-contract'
 import { decodeRows, type FactRow, type PublishedBatch } from '../journal/index.ts'
 import { standingOf, type GenerationStanding } from '../journal-commit.ts'
+import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
+import type { WorkSnapshot } from '@omne-harness/session-contract'
+import {
+  provenanceOf,
+  reachOf,
+  unreadable,
+  type JournalSessionReads,
+} from '../journal/session-reads.ts'
+import { BACKGROUND_OUTCOME_SOURCE } from './background-sources.ts'
 
 export const READ_ATTEMPTS = 3
+
+export function storageOperation(execution: string, operation: string): string {
+  return `aop_${createHash('sha256')
+    .update(JSON.stringify([execution, operation]))
+    .digest('hex')
+    .slice(0, 40)}`
+}
 
 export type Scope = Readonly<{ tenant: string; session: string }>
 
@@ -332,4 +350,54 @@ export async function readBlob(
   if (output.kind === 'unread') return null
   const decoded = decodeExecutionRecordBlob(output.output)
   return decoded?.kind === 'blob' ? decoded.payload : null
+}
+
+type Booked = Readonly<{ tenantText: string; session: string }>
+type Ask<B> = Readonly<{
+  domainOf(book: B): Promise<Outcome<DomainRef, Failure>>
+  snapshotOf(book: B, domain: DomainRef): Promise<Outcome<WorkSnapshot | null, Failure>>
+}>
+
+async function admittedBy(
+  storage: SqlStorage,
+  domain: DomainRef,
+  book: Booked,
+  inputs: Parameters<JournalSessionReads['provenance']>[0],
+): Promise<Outcome<ReadonlyMap<string, string>, Failure>> {
+  const read = await readOutput(storage, {
+    domain,
+    handler: SESSION_INPUT_SOURCES_HANDLER,
+    protocol: SESSION_READ_PROTOCOL,
+    input: { tenant: book.tenantText, session: book.session, inputs: inputs.map(({ id }) => id) },
+  })
+  const output =
+    read.kind === 'read' ? (read.output as { kind?: unknown; sources?: unknown }) : null
+  const sources = output?.kind === 'sources' ? output.sources : undefined
+  return typeof sources === 'object' && sources !== null && !Array.isArray(sources)
+    ? succeed(new Map(Object.entries(sources as Record<string, string>)))
+    : fail(unreadable('the admissions of the session are not readable'))
+}
+
+/** What the journal of one session asks of that session's log, read from the store. */
+export function sqlSessionReads<B extends Booked>(
+  storage: SqlStorage,
+  book: B,
+  ask: Ask<NoInfer<B>>,
+): JournalSessionReads {
+  return {
+    async provenance(inputs) {
+      const domain = await ask.domainOf(book)
+      if ('failure' in domain) return domain
+      const sources = await admittedBy(storage, domain.ok, book, inputs)
+      if ('failure' in sources) return sources
+      const work = await ask.snapshotOf(book, domain.ok)
+      return 'failure' in work ? work : provenanceOf(inputs, sources.ok, work.ok?.backgroundCalls)
+    },
+    async reach(question) {
+      const domain = await ask.domainOf(book)
+      if ('failure' in domain) return domain
+      const work = await ask.snapshotOf(book, domain.ok)
+      return 'failure' in work ? work : reachOf(work.ok, question, BACKGROUND_OUTCOME_SOURCE.name)
+    },
+  }
 }

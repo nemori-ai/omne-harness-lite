@@ -44,6 +44,7 @@ export function sessionView<P>(
       recordControl: input =>
         invoke(input, 'journal.recordControl', view => view.journal.recordControl(input)),
       inputs: input => invoke(input, 'journal.inputs', view => view.journal.inputs(input)),
+      reach: input => invoke(input, 'journal.reach', view => view.journal.reach(input)),
       query: input => invoke(input, 'journal.query', view => view.journal.query(input)),
       inputAcceptance: input =>
         invoke(input, 'journal.inputAcceptance', view => view.journal.inputAcceptance(input)),

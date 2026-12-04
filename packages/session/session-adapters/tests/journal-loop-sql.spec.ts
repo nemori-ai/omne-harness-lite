@@ -204,3 +204,22 @@ describe('a loop execution on SQL storage', () => {
     expect(head()?.[0]).not.toBeNull()
   })
 })
+
+describe('what the journal on SQL storage answers from the session log (AG-61, SE-46)', () => {
+  it('a batch names the source each input was admitted by, read from the log', async () => {
+    const { s } = await opened('loop-sql-provenance')
+    const at = { ...s.access, execution: s.execution }
+    const { inputWatermark } = ok(await s.view.loopJournal.loadLoop(at))
+    const page = ok(await s.view.journal.inputs({ ...at, watermark: inputWatermark }))
+    expect(page.batch.ordered).toEqual([s.initial.id])
+    expect(page.provenance).toEqual([{ source: 'test.person' }])
+  })
+
+  it('only the outcomes of background calls are judged: none is on its way, another source may still come', async () => {
+    const { s } = await opened('loop-sql-reach')
+    const at = { ...s.access, execution: s.execution }
+    const reach = (sources: readonly string[]) => s.view.journal.reach({ ...at, sources })
+    expect(ok(await reach(['session.background-outcome']))).toBe('unreachable')
+    expect(ok(await reach(['session.background-outcome', 'test.person']))).toBe('waiting')
+  })
+})

@@ -44,6 +44,16 @@ function minted<T>(decoded: Outcome<T, unknown>, text: string): T {
   return decoded.ok
 }
 
+export function sameEvidence(left: DurableEvidence | null, right: DurableEvidence | null): boolean {
+  if (left === null || right === null) return left === right
+  return (
+    left.owner === right.owner &&
+    left.record === right.record &&
+    left.revision === right.revision &&
+    left.digest === right.digest
+  )
+}
+
 export function revisionOf(value: number): ExecutionRevision {
   const text = String(value)
   return minted(decodeExecutionRevision(text), text)

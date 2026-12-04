@@ -757,6 +757,7 @@ export type BackgroundCallRecord = Readonly<{
     stop?: BackgroundCallStop;
     settled?: 'input' | 'kept';
     input?: InputId;
+    ended?: string;
 }>;
 export type BackgroundCallResolution = Readonly<{
     producer: ToolProducer;
@@ -1855,6 +1856,7 @@ export type SessionEntry = Readonly<{
     kind: 'call.background-settled';
     consumption: ConsumptionId;
     result: string;
+    ended?: string;
     disposition: BackgroundDisposition;
 }> | Readonly<{
     kind: 'extension.passage';
@@ -3229,6 +3231,7 @@ export type SessionEntriesInterpretation = Extract<ProducerFact, {
     kind: 'background-outcome';
     producer: ProducerRef;
     result: string;
+    ended: string;
     reminder: Message;
     source: DurableEvidence;
     awaitedBy?: string;
@@ -4385,8 +4388,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:a5f067d9ec1682745d9441c83cfe52a2cea3b688201f14f1f7b003ab181d7a11";
-export declare const SESSION_RELEASE_DIGEST = "sha256:a5f067d9ec1682745d9441c83cfe52a2cea3b688201f14f1f7b003ab181d7a11";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:be6990757bc7f7f5f429e262956cc9ead874fc4391208d7af60b846b87db8c61";
+export declare const SESSION_RELEASE_DIGEST = "sha256:be6990757bc7f7f5f429e262956cc9ead874fc4391208d7af60b846b87db8c61";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -4487,15 +4490,14 @@ export declare function annotationTargets(value: unknown): void;
 ## 声明文件 `source-reach.d.ts`
 
 ```ts
-import type { SessionHistoryReads } from './history-values.ts';
 import type { InputSourceName } from './input-sources.ts';
 import type { WorkSnapshot } from './values.ts';
 export type SourceReach = 'unreachable' | 'waiting' | 'not-interpreted';
 export type SourceReachQuestion = Readonly<{
-    snapshot: Pick<WorkSnapshot, 'pending' | 'backgroundPlaceholders' | 'backgroundCalls'>;
-    history: Pick<SessionHistoryReads, 'uninterpreted'>;
+    snapshot: Pick<WorkSnapshot, 'entriesProgress' | 'pending' | 'backgroundPlaceholders' | 'backgroundCalls'>;
     execution: string;
-    named: readonly InputSourceName[];
+    toolEntriesThrough: string | null;
+    named: readonly string[];
     background: InputSourceName;
 }>;
 export declare function judgeSourceReach(question: SourceReachQuestion): SourceReach;

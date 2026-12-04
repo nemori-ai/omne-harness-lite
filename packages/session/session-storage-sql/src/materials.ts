@@ -306,6 +306,11 @@ export const HANDLERS: readonly Handler[] = [
   },
   { handler: 'session.input', file: 'read-input', tables: ['sl_journal', 'sl_input'] },
   {
+    handler: 'session.input-sources',
+    file: 'read-input-sources',
+    tables: ['sl_journal', 'sl_entry'],
+  },
+  {
     handler: 'session.model-selection',
     file: 'read-model-selection',
     tables: ['sl_journal', 'sl_state', ...STATE_ITEM_TABLES, 'sl_entry', 'sl_operation'],
