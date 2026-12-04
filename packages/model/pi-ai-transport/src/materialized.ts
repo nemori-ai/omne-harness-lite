@@ -185,15 +185,6 @@ async function fitToLimit(
       return serializeBody(encoded.ok.body).byteLength
     },
   })
-  if (plan.bytes > limit)
-    return {
-      failure: {
-        kind: 'over-limit',
-        metric: 'request-bytes',
-        limit: String(limit),
-        actual: String(plan.bytes),
-      },
-    }
   const planned = await plannedOf(plan.targets)
   if (planned === null)
     return {

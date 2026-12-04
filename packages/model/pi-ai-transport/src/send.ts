@@ -126,7 +126,7 @@ function chatSend(
       representation: request.representation,
       replayFormat: binding.replayFormat,
       ...(binding.requestBytes === undefined ? {} : { requestBytes: binding.requestBytes }),
-      subjects: imageSubjects(request, binding),
+      subjects: imageSubjects(request),
       media: (read, signal) => gatherMedia({ request, binding, read, signal }),
       readTarget: (read, reference, step, signal) => {
         const accepted = binding.mediaLimits(reference)

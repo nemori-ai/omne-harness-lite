@@ -10,7 +10,7 @@ import type { Outcome } from '@omne-harness/operation-result'
 import type { JsonValue } from '@omne-harness/json-text'
 import { list, object, text } from './chat-completions/json.ts'
 import type { PiChatBinding, PiMaterializedMedia } from './family.ts'
-import { MEDIA_OMITTED_TEXT, referenceKey, type FitStep } from './media-fit.ts'
+import { MEDIA_OMITTED_TEXT, referenceKey } from './media-fit.ts'
 
 /** Reads one medium for the send it was made for: the access is already bound into it. */
 export type PiMediaReader = (
@@ -120,16 +120,10 @@ export async function readOne(
   return { ok: { reference, mime: mediaType, bytes, measurement } }
 }
 
-export function imageSubjects(
-  request: LlmModelRequest,
-  binding: Pick<PiChatBinding, 'mediaLimits'>,
-): readonly ContentReference[] {
+export function imageSubjects(request: LlmModelRequest): readonly ContentReference[] {
   return referencesOf(request)
-    .filter(
-      ({ reference }) =>
-        reference.mediaType.startsWith('image/') && binding.mediaLimits(reference) !== null,
-    )
     .map(({ reference }) => reference)
+    .filter(reference => reference.mediaType.startsWith('image/'))
 }
 
 /** Reads what the request refers to, at this materialization and by reference (MD-45). */
@@ -139,19 +133,16 @@ export async function gatherMedia(
     binding: Pick<PiChatBinding, 'mediaLimits' | 'adoption'>
     read: PiMediaReader | undefined
     signal: AbortSignal
-    targets?: ReadonlyMap<string, FitStep>
   }>,
 ): Promise<Outcome<readonly PiMaterializedMedia[], MaterializeFailure>> {
-  const { request, binding, read, signal, targets } = input
+  const { request, binding, read, signal } = input
   const media: PiMaterializedMedia[] = []
   for (const { path, reference } of referencesOf(request)) {
     const accepted = binding.mediaLimits(reference)
     if (accepted === null)
       return { failure: { kind: 'unsupported', field: path, adapter: binding.adoption } }
     if (read === undefined) return { failure: absent('media-source-absent') }
-    const step = targets?.get(referenceKey(reference))
-    const limits = step === undefined ? accepted : { ...accepted, image: step }
-    const one = await readOne(read, reference, limits, signal)
+    const one = await readOne(read, reference, accepted, signal)
     if (!('ok' in one)) return one
     media.push(one.ok)
   }

@@ -132,20 +132,42 @@ describe('fitting a body into the limit', () => {
     const bodyBytes = bodyBytesOf({ a: [5, 2.5, 1, 0.25] }, 0.1)
     const attempt = (ladder: FitLadder) =>
       fitMedia({ subjects: ['a'], limit: 1, baseline: 5, bodyBytes, ladder })
-    await expect(attempt([])).rejects.toThrow(RangeError)
+    const empty = /at least one step/u
+    const shrink = /must shrink at every step/u
+    const pixels = /positive integer pixels/u
+    await expect(attempt([])).rejects.toThrow(empty)
+    for (const second of [
+      { maxWidth: 512, maxHeight: 512 },
+      { maxWidth: 512, maxHeight: 256 },
+      { maxWidth: 256, maxHeight: 512 },
+      { maxWidth: 2048, maxHeight: 2048 },
+    ])
+      await expect(attempt([{ maxWidth: 512, maxHeight: 512 }, second])).rejects.toThrow(shrink)
+    await expect(attempt([{ maxWidth: 0, maxHeight: 512 }])).rejects.toThrow(pixels)
+    await expect(attempt([{ maxWidth: 512, maxHeight: 1.5 }])).rejects.toThrow(pixels)
     await expect(
       attempt([
         { maxWidth: 512, maxHeight: 512 },
-        { maxWidth: 512, maxHeight: 512 },
+        { maxWidth: 256, maxHeight: 256 },
       ]),
-    ).rejects.toThrow(RangeError)
+    ).resolves.toMatchObject({
+      omitted: [],
+      targets: new Map([['a', { maxWidth: 512, maxHeight: 512 }]]),
+    })
+  })
+
+  it('a limit that is not a positive integer is refused', async () => {
+    const bodyBytes = bodyBytesOf({ a: [5, 2.5, 1, 0.25] }, 0.1)
+    for (const limit of [0, -1, 1.5])
+      await expect(fitMedia({ subjects: ['a'], limit, baseline: 5, bodyBytes })).rejects.toThrow(
+        /request limit must be a positive integer/u,
+      )
+  })
+
+  it('a body whose placeholder cannot be measured is a fault of the caller, not a plan', async () => {
     await expect(
-      attempt([
-        { maxWidth: 1024, maxHeight: 1024 },
-        { maxWidth: 2048, maxHeight: 2048 },
-      ]),
-    ).rejects.toThrow(RangeError)
-    await expect(attempt([{ maxWidth: 0, maxHeight: 512 }])).rejects.toThrow(RangeError)
+      fitMedia({ subjects: ['a'], limit: 1, baseline: 5, bodyBytes: async () => null }),
+    ).rejects.toThrow(/placeholder in place of an image must be measurable/u)
   })
 
   it('the placeholder says images are left out for the size of the request', () => {
