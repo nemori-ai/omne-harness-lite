@@ -1,83 +1,108 @@
-import { createContext, isValidElement, useContext, useMemo, type ReactNode } from 'react'
-import {
-  CodeBlock,
-  CodeBlockDownloadButton,
-  type Components,
-  defaultComponents,
-  Streamdown,
-  type StreamdownTranslations,
-  useIsCodeFenceIncomplete,
-} from 'streamdown'
+import AIMarkdown, {
+  createRemendPreprocessor,
+  useAIMarkdownDocument,
+  type AIMDContentPreprocessor,
+  type AIMarkdownCustomComponents,
+  type AIMarkdownTypographyComponent,
+} from '@ai-markdown/react'
+import { removeComments } from '@ai-markdown/react/plugins'
+import { createContext, useContext, useMemo, type ComponentProps, type ReactNode } from 'react'
 
-import { CopyButton } from '../patterns/ai/copy-button.tsx'
-import { MARKDOWN_PLUGINS } from './code-highlight.ts'
-import { useDiagramOptions } from './markdown-diagrams.ts'
-import { PROSE_COPY_FAILED, PROSE_TRANSLATIONS } from './translations.ts'
+import { HEADINGS, jumpTo, sectionId } from './anchors.tsx'
+import { ProseCodeBlock, type HastElement } from './code-block.tsx'
+import { useDarkTheme } from './markdown-diagrams.ts'
+import { ProseTable } from './table.tsx'
+import { PROSE_TRANSLATIONS, type ProseTranslations } from './translations.ts'
+import { WordsContext } from './words.ts'
 
 const EXTERNAL_REL = 'noreferrer noopener'
 
-const LinkContext = createContext<Pick<ProseProps, 'onLink' | 'unlinked'>>({})
-const WordsContext = createContext<StreamdownTranslations>(PROSE_TRANSLATIONS)
-const LANGUAGE = /language-([^\s]+)/u
-const DefaultCode = defaultComponents.code
+type LinkOptions = Readonly<{
+  unlinked?: boolean | undefined
+  onLink?: ((href: string) => boolean) | undefined
+}>
 
-function codeOf(children: ReactNode): string {
-  if (typeof children === 'string') return children
-  if (isValidElement<{ children?: unknown }>(children)) {
-    const inner = children.props.children
-    if (typeof inner === 'string') return inner
+const LinkContext = createContext<LinkOptions>({})
+
+function isFootnoteLink(node: HastElement | undefined): boolean {
+  const properties = node?.properties ?? {}
+  return 'dataFootnoteRef' in properties || 'dataFootnoteBackref' in properties
+}
+
+function ProseLink({
+  children,
+  href,
+  id,
+  node,
+}: {
+  children?: ReactNode
+  href?: string | undefined
+  id?: string | undefined
+  node?: HastElement | undefined
+}) {
+  const { onLink, unlinked } = useContext(LinkContext)
+  const { clobberPrefix } = useAIMarkdownDocument()
+  if (unlinked || href === undefined || href === '') return <span>{children}</span>
+  const local = `#${clobberPrefix}`
+  const footnote = isFootnoteLink(node)
+  const address = footnote || !href.startsWith(local) ? href : `#${href.slice(local.length)}`
+  const inPage = address.startsWith('#')
+  return (
+    <a
+      href={address}
+      id={footnote ? id : undefined}
+      target={inPage ? undefined : '_blank'}
+      rel={inPage ? undefined : EXTERNAL_REL}
+      onClick={event => {
+        if (footnote) {
+          event.preventDefault()
+          jumpTo(address.slice(1))
+        } else if (inPage) {
+          event.preventDefault()
+          if (!jumpTo(sectionId(clobberPrefix, address.slice(1)))) onLink?.(address)
+        } else if (onLink?.(address)) event.preventDefault()
+      }}
+    >
+      {children}
+    </a>
+  )
+}
+
+const WEB = new Set(['https:', 'http:'])
+
+function onTheWeb(address: string): boolean {
+  try {
+    return WEB.has(new URL(address).protocol)
+  } catch {
+    return false
   }
-  return ''
 }
 
-const PROSE_COMPONENTS: Components = {
-  code: function ProseCode(props) {
-    const words = useContext(WordsContext)
-    const incomplete = useIsCodeFenceIncomplete()
-    const { node: _node, className, children, ...rest } = props
-    const language = className?.match(LANGUAGE)?.[1] ?? ''
-    if (!('data-block' in rest) || language === 'mermaid') return <DefaultCode {...props} />
-    const { 'data-block': _block, ...attributes } = rest as typeof rest & { 'data-block'?: unknown }
-    const code = codeOf(children)
-    return (
-      <CodeBlock
-        {...attributes}
-        className={className}
-        code={code}
-        language={language}
-        isIncomplete={incomplete}
-        lineNumbers={false}
-      >
-        <CodeBlockDownloadButton code={code} language={language} />
-        <CopyButton
-          value={code}
-          label={words.copyCode}
-          copiedLabel={words.copied}
-          failedLabel={PROSE_COPY_FAILED}
-        />
-      </CodeBlock>
-    )
-  },
-  a: function ProseLink({ children, href }) {
-    const { onLink, unlinked } = useContext(LinkContext)
-    if (unlinked) return <span>{children as ReactNode}</span>
-    const destination = typeof href === 'string' ? href : undefined
-    return (
-      <a
-        href={destination}
-        target="_blank"
-        rel={EXTERNAL_REL}
-        onClick={event => {
-          if (destination !== undefined && onLink?.(destination)) event.preventDefault()
-        }}
-      >
-        {children as ReactNode}
-      </a>
-    )
-  },
+function ProseImage({ src, alt }: ComponentProps<'img'>) {
+  if (typeof src !== 'string' || !onTheWeb(src))
+    return alt ? <span className="omne-prose-image-words">{alt}</span> : null
+  return <img src={src} alt={alt ?? ''} loading="lazy" referrerPolicy="no-referrer" />
 }
 
-const DIAGRAM_FENCE = /(?:```|~~~)mermaid\b/
+const COMPONENTS = {
+  ...HEADINGS,
+  pre: ProseCodeBlock,
+  table: ProseTable,
+  a: ProseLink,
+  img: ProseImage,
+} as AIMarkdownCustomComponents
+
+const ENGINE_PLUGINS = [removeComments]
+
+const STREAMING_REPAIR: AIMDContentPreprocessor[] = [createRemendPreprocessor()]
+const SETTLED: AIMDContentPreprocessor[] = []
+
+const Typography: AIMarkdownTypographyComponent = ({ children, style }) => (
+  <div className="omne-prose" style={style}>
+    {children}
+  </div>
+)
+
 const BLOCK_SHAPE = /^\s{0,3}(?:#{1,6}\s|[-*+]\s|\d+\.\s|```|~~~|>|\|)/m
 const INLINE_SHAPE = /(?:\$\$|\*\*|__|`[^`]+`|\[[^\]]+\]\([^)]+\))/
 
@@ -90,7 +115,7 @@ export interface ProseProps {
   readonly isAnimating?: boolean
   readonly ownWords?: boolean
   readonly unlinked?: boolean
-  readonly translations?: StreamdownTranslations
+  readonly translations?: ProseTranslations
   readonly onLink?: (href: string) => boolean
 }
 
@@ -102,30 +127,23 @@ export function Prose({
   translations = PROSE_TRANSLATIONS,
   onLink,
 }: ProseProps): React.JSX.Element {
-  const linkOptions = useMemo(() => ({ unlinked, ...(onLink && { onLink }) }), [unlinked, onLink])
-  const hasDiagrams = DIAGRAM_FENCE.test(text)
-  const diagrams = useDiagramOptions(hasDiagrams)
+  const dark = useDarkTheme()
+  const links = useMemo(() => ({ unlinked, onLink }), [unlinked, onLink])
   if (ownWords && !isMarkdownShaped(text)) {
     return <span className="whitespace-pre-wrap">{text}</span>
   }
   return (
-    <LinkContext.Provider value={linkOptions}>
+    <LinkContext.Provider value={links}>
       <WordsContext.Provider value={translations}>
-        <Streamdown
-          key={hasDiagrams ? diagrams.config?.theme : 'prose'}
-          className="omne-prose"
-          plugins={MARKDOWN_PLUGINS}
-          mermaid={diagrams}
-          translations={translations}
-          lineNumbers={false}
-          tableMaxHeight={0}
-          mode={isAnimating ? 'streaming' : 'static'}
-          animated={isAnimating}
-          isAnimating={isAnimating}
-          components={PROSE_COMPONENTS}
-        >
-          {text}
-        </Streamdown>
+        <AIMarkdown
+          content={text}
+          streaming={isAnimating}
+          colorScheme={dark ? 'dark' : 'light'}
+          contentPreprocessors={isAnimating ? STREAMING_REPAIR : SETTLED}
+          enginePlugins={ENGINE_PLUGINS}
+          customComponents={COMPONENTS}
+          Typography={Typography}
+        />
       </WordsContext.Provider>
     </LinkContext.Provider>
   )
