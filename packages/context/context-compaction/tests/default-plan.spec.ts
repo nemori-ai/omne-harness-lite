@@ -357,3 +357,38 @@ it('keeps every measured candidate and the summary material paired for any legal
     { numRuns: 300 },
   )
 })
+
+it('pulls coverage back again when the first pull splits a pair it had kept whole', async () => {
+  // call B, call A, result B, barrier, result A, with the pair of B named first: pulling back
+  // before call A splits B from its result, so the end moves again, before call B.
+  const value = generated(
+    [{ kind: 'user' }, { kind: 'calls', count: 1 }, { kind: 'user' }, { kind: 'calls', count: 1 }],
+    [5],
+  )
+  const [, callB, resultB, , callA, resultA] = value.history.entries.map(entry => entry.ref)
+  const order = [
+    value.history.entries[0]!.ref,
+    callB!,
+    callA!,
+    resultB!,
+    value.history.barriers[0]!,
+    resultA!,
+  ]
+  const swapped = {
+    ...value,
+    history: {
+      ...value.history,
+      logOrder: order,
+      entries: value.history.entries.filter(entry => entry.ref !== value.history.entries[3]!.ref),
+      base: {
+        kind: 'initial' as const,
+        pairings: [
+          { call: callB!, result: resultB! },
+          { call: callA!, result: resultA! },
+        ],
+      },
+    },
+  } as typeof value
+  const plan = ok(await planDefaultCompaction(swapped, async () => succeed('1000000')))
+  expect(plan).toMatchObject({ kind: 'planned', coverTo: value.history.entries[0]!.ref })
+})

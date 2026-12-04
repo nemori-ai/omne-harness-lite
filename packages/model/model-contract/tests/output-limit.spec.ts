@@ -47,6 +47,11 @@ it('shrinks the output limit to the room the input leaves, never below one token
   )
 })
 
+it('carries no output limit when the input and the largest output fill the window exactly', () => {
+  expect(fittingOutputLimit(limits(1000n, 400n), 600n)).toBeNull()
+  expect(fittingOutputLimit(limits(1000n, 400n), 601n)).toBe(399n)
+})
+
 it('carries no output limit when the profile counts the input on its own limit', () => {
   expect(fittingOutputLimit(limits(1000n, 900n, 800n), 700n)).toBeNull()
 })
@@ -75,4 +80,5 @@ it('replaces a larger output limit and keeps a smaller one', () => {
   expect(withOutputLimit([temperature], 400n)).toEqual([temperature, max('400')])
   expect(withOutputLimit([max('1000'), temperature], 400n)).toEqual([temperature, max('400')])
   expect(withOutputLimit([max('300'), temperature], 400n)).toEqual([max('300'), temperature])
+  expect(withOutputLimit([max('400'), temperature], 400n)).toEqual([max('400'), temperature])
 })

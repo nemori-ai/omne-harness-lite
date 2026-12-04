@@ -31,6 +31,7 @@ const CALLS: readonly (readonly [string, unknown])[] = [
   ['a blank query', { command: 'search', params: { query: '   ' } }],
   ['a field beside params', { command: 'search', params: { query: 'omne' }, page: 2 }],
   ['another command', { command: 'fetch', params: { url: 'https://example.com' } }],
+  ['help with the fields of a search', { command: 'help', params: { query: 'omne' } }],
 ]
 
 // The tool at run time: the definition its author derives, the cut to search, its parameter codec.
@@ -75,5 +76,6 @@ it.each([
   ['a field the tool does not know', { command: 'search', params: { query: 'omne', site: 'x' } }],
   ['a blank query', { command: 'search', params: { query: '   ' } }],
   ['another command', { command: 'fetch', params: { url: 'https://example.com' } }],
+  ['help with the fields of a search', { command: 'help', params: { query: 'omne' } }],
   ['text that is not JSON', '{"command":"search","params":'],
 ])('has no search target for %s', (_name, call) => expect(target(call)).toBeNull())
