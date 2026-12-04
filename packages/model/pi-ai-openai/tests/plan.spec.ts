@@ -10,7 +10,6 @@ import {
   imageBlock,
   officialProfile,
   ownerOf,
-  recordNamed,
   supplierOf,
   textBlock,
   message,
@@ -18,13 +17,11 @@ import {
   encodeInput,
   type RequestParts,
 } from './support/openai.ts'
-import { LAB_CHAT as LAB } from './support/lab.ts'
+import { LAB_CHAT as LAB, LAB_RESPONSES } from './support/lab.ts'
 
-const ASTRA = recordNamed('openai/gpt-6-astra')
-const ASTRA_PRO = recordNamed('openai/gpt-6-astra-pro')
 const ENGINES = [
-  ['chat-completions', ASTRA_PRO],
-  ['Responses', ASTRA],
+  ['chat-completions', LAB],
+  ['Responses', LAB_RESPONSES],
 ] as const
 
 async function plan(record: OpenAiRecord, parameters: readonly Parameter[]) {
@@ -78,16 +75,18 @@ describe('parameters', () => {
     },
   )
 
-  it('writes xhigh on a measured Responses route and refuses it on an unverified Chat route', async () => {
+  it('writes xhigh on a record whose effort mapping holds it and refuses it on a record whose mapping does not', async () => {
     const effort = { kind: 'reasoning-effort', value: 'xhigh' } as const
     const declined = { failure: { kind: 'unsupported', field: effort.kind } }
-    expect(await plan(ASTRA_PRO, [effort])).toMatchObject(declined)
-    expect(await plan(ASTRA, [effort])).toMatchObject({ ok: { parameters: [{ applied: effort }] } })
-    for (const record of [ASTRA, ASTRA_PRO]) {
+    expect(await plan(LAB, [effort])).toMatchObject(declined)
+    expect(await plan(LAB_RESPONSES, [effort])).toMatchObject({
+      ok: { parameters: [{ applied: effort }] },
+    })
+    for (const record of [LAB_RESPONSES, LAB]) {
       const binding = await bindingOf(record)
       try {
         const encoded = binding.encode(encodeInput(fixedRequest(record, { parameters: [effort] })))
-        if (record === ASTRA_PRO) expect(encoded).toMatchObject(declined)
+        if (record === LAB) expect(encoded).toMatchObject(declined)
         else {
           if ('failure' in encoded) throw new Error(JSON.stringify(encoded.failure))
           expect(JSON.parse(writeJsonText(encoded.ok.body)).reasoning.effort).toBe('xhigh')
@@ -99,7 +98,7 @@ describe('parameters', () => {
   })
 
   it('passes the effort max and writes it as itself', async () => {
-    for (const record of [LAB, ASTRA]) {
+    for (const record of [LAB, LAB_RESPONSES]) {
       const effort: Parameter = { kind: 'reasoning-effort', value: 'max' }
       const outcome = await plan(record, [effort])
       if (!('ok' in outcome)) throw new Error(JSON.stringify(outcome.failure))
@@ -117,7 +116,7 @@ describe('parameters', () => {
 
   it.each([
     ['the lab chat record', LAB],
-    ['Astra', ASTRA],
+    ['the lab Responses record', LAB_RESPONSES],
   ] as const)(
     'refuses the effort none on %s: no record turns reasoning off',
     async (_name, record) => {
@@ -132,7 +131,7 @@ describe('parameters', () => {
   )
 
   it('refuses an output limit above the record range', async () => {
-    expect(await plan(ASTRA, [{ kind: 'max-output-tokens', value: '128001' }])).toEqual({
+    expect(await plan(LAB_RESPONSES, [{ kind: 'max-output-tokens', value: '128001' }])).toEqual({
       failure: { kind: 'invalid', field: 'max-output-tokens', reason: 'out-of-range' },
     })
   })
@@ -170,7 +169,7 @@ describe('request body', () => {
   }
 
   it('writes tools, a tool result image after the tool turn and the image detail of the record on chat-completions', async () => {
-    expect(await encodedBody(ASTRA_PRO, parts)).toMatchObject({
+    expect(await encodedBody(LAB, parts)).toMatchObject({
       messages: [
         { role: 'user', content: 'look up x' },
         {
@@ -201,7 +200,7 @@ describe('request body', () => {
   })
 
   it('writes tools, the call and its output as items, and the tool result image in a user message after them with no detail on Responses', async () => {
-    const body = await encodedBody(ASTRA, parts)
+    const body = await encodedBody(LAB_RESPONSES, parts)
     expect(body).toMatchObject({
       input: [
         { type: 'message', role: 'user', content: [{ type: 'input_text', text: 'look up x' }] },

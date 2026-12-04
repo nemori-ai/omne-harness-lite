@@ -18,16 +18,20 @@ import {
   FAMILY,
   fixedRequest,
   LAB_FAMILY,
-  recordNamed,
   supplierOf,
   tool,
 } from './support/openai.ts'
-import { LAB_CHAT as LAB, LAB_OWNER, LAB_RECORDS, labEfforts } from './support/lab.ts'
+import {
+  LAB_CHAT as LAB,
+  LAB_OWNER,
+  LAB_RECORDS,
+  LAB_RESPONSES,
+  labEfforts,
+} from './support/lab.ts'
 
 const RECORDS: readonly OpenAiRecord[] = OPENAI_RECORDS
 const labFamily = (config: OpenAiFamilyConfig) =>
   defineOpenAiFamily(LAB_OWNER, LAB_RECORDS, config, labEfforts)
-const ASTRA = recordNamed('openai/gpt-6-astra')
 const live = () => new AbortController().signal
 
 describe('createOpenAiFamily', () => {
@@ -68,7 +72,7 @@ describe('defineOpenAiFamily', () => {
     const request = fixedRequest(LAB, {
       parameters: [{ kind: 'reasoning-effort', value: 'xhigh' }],
     })
-    const withXhigh = () => ({ ...labEfforts(), xhigh: 'xhigh' as const })
+    const withXhigh = (record: OpenAiRecord) => ({ ...labEfforts(record), xhigh: 'xhigh' as const })
     for (const [efforts, effort] of [
       [labEfforts, null],
       [withXhigh, 'xhigh'],
@@ -103,10 +107,9 @@ describe('acquire', () => {
         maxBytes: 4_194_304,
         image: null,
       })
+      const file = 'file' in record.wire ? record.wire.file : undefined
       expect(binding.mediaLimits({ ...picture, mediaType: 'application/pdf' })).toEqual(
-        record.name === 'openai/gpt-5.6-luna'
-          ? { mediaTypes: ['application/pdf'], maxBytes: 33_554_432, image: null }
-          : null,
+        file === undefined ? null : { ...file, image: null },
       )
       expect(binding.mediaLimits({ ...picture, mediaType: 'audio/wav' })).toBeNull()
       expect(binding.counting).toBe(binding.meter.basis)
@@ -121,12 +124,12 @@ describe('acquire', () => {
   )
 
   it.each([
-    ['openai/gpt-6-astra', 'responses', 'openai-responses-items-v1'],
-    [LAB.name, 'chat-completions', 'openai-responses-v1'],
+    [LAB_RESPONSES.name, LAB_RESPONSES, 'responses', 'openai-responses-items-v1'],
+    [LAB.name, LAB, 'chat-completions', 'openai-responses-v1'],
   ] as const)(
     '%s binds the interface its record names: %s, with its reasoning format',
-    async (name, endpoint, format) => {
-      const binding = await bindingOf(recordNamed(name))
+    async (_name, record, endpoint, format) => {
+      const binding = await bindingOf(record)
       expect(binding.endpoint).toBe(endpoint)
       expect(binding.replayFormat).toBe(format)
       await binding.release()
@@ -245,7 +248,7 @@ it('forwards the signal and propagates tokenizer cleanup failure from binding re
 
 it.each([
   ['chat-completions', LAB, labFamily],
-  ['Responses', ASTRA, createOpenAiFamily],
+  ['Responses', LAB_RESPONSES, labFamily],
 ] as const)(
   'releases an acquired tokenizer when the %s binding constructor rejects its decoder limits',
   async (_engine, record, define) => {

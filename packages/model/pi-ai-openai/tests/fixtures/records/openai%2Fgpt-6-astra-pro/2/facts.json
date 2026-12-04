@@ -3,90 +3,24 @@
     "kind": "block-open",
     "index": "0",
     "mode": "append",
-    "content": "thinking"
-  },
-  {
-    "kind": "block-delta",
-    "index": "0",
-    "delta": "think"
-  },
-  {
-    "kind": "block-open",
-    "index": "1",
-    "mode": "append",
     "content": "text"
   },
   {
     "kind": "block-delta",
-    "index": "1",
-    "delta": "refuse"
-  },
-  {
-    "kind": "block-open",
-    "index": "2",
-    "mode": "append",
-    "content": "tool-arguments"
-  },
-  {
-    "kind": "block-delta",
-    "index": "2",
-    "delta": "{\"x\":1}"
-  },
-  {
-    "kind": "block-delta",
-    "index": "1",
-    "delta": "after"
+    "index": "0",
+    "delta": "hello"
   },
   {
     "kind": "block-seal",
     "index": "0",
     "block": {
-      "kind": "thinking",
+      "kind": "text",
       "id": "b0",
       "visibility": {
         "toHuman": true,
         "toModel": true
       },
-      "text": "think"
-    }
-  },
-  {
-    "kind": "block-seal",
-    "index": "1",
-    "block": {
-      "kind": "text",
-      "id": "b1",
-      "visibility": {
-        "toHuman": true,
-        "toModel": true
-      },
-      "text": "refuseafter"
-    }
-  },
-  {
-    "kind": "block-seal",
-    "index": "2",
-    "block": {
-      "kind": "tool_call",
-      "id": "b2",
-      "visibility": {
-        "toHuman": true,
-        "toModel": true
-      },
-      "callId": "call_lookup",
-      "name": "lookup",
-      "arguments": {
-        "kind": "object",
-        "entries": [
-          {
-            "key": "x",
-            "value": {
-              "kind": "number",
-              "lexeme": "1"
-            }
-          }
-        ]
-      }
+      "text": "hello"
     }
   },
   {
@@ -101,17 +35,20 @@
         },
         {
           "name": "output",
-          "state": "unknown",
+          "state": "known",
+          "lexeme": "7",
           "unit": "token"
         },
         {
           "name": "cache-read",
-          "state": "unknown",
+          "state": "known",
+          "lexeme": "20",
           "unit": "token"
         },
         {
           "name": "cache-write",
-          "state": "unknown",
+          "state": "known",
+          "lexeme": "3",
           "unit": "token"
         },
         {
@@ -120,7 +57,14 @@
           "unit": "token"
         }
       ],
-      "cost": [],
+      "cost": [
+        {
+          "state": "known",
+          "lexeme": "0.000123456789123456789",
+          "unit": "openrouter-credit",
+          "source": "billable"
+        }
+      ],
       "trimmed": {
         "state": "unknown",
         "unit": "token"
@@ -136,7 +80,7 @@
     "kind": "ended",
     "termination": {
       "kind": "completed",
-      "reason": "tool-suggestions"
+      "reason": "stop"
     }
   }
 ]

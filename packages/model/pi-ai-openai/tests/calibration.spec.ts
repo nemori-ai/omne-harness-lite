@@ -36,16 +36,14 @@ import {
   message,
   officialProfile,
   ownerOf,
-  recordNamed,
   resultBlock,
   stateBlock,
   supplierOf,
   textBlock,
   type RequestParts,
 } from './support/openai.ts'
-import { LAB_CHAT as LAB, LAB_OWNER, LAB_SCOPE } from './support/lab.ts'
+import { LAB_CHAT as LAB, LAB_OWNER, LAB_RESPONSES, LAB_SCOPE } from './support/lab.ts'
 
-const ASTRA = recordNamed('openai/gpt-6-astra')
 const o200k = getEncoding('o200k_base')
 const count = (json: JsonValue): bigint => BigInt(o200k.encode(sortedJsonText(json), [], []).length)
 const ceil10 = (amount: bigint): bigint => (amount * 10n + 99n) / 100n
@@ -264,7 +262,7 @@ const anchored = (record: OpenAiRecord) => ({
 
 describe('the units side table of the representation', () => {
   it('names the message of every unit, including the dropped tool_internal and the merged tool images', async () => {
-    const binding = await bindingOf(ASTRA)
+    const binding = await bindingOf(LAB_RESPONSES)
     const parts: RequestParts = {
       system: SYSTEM,
       messages: [
@@ -279,11 +277,11 @@ describe('the units side table of the representation', () => {
         u2,
       ],
     }
-    const request = fixedRequest(ASTRA, parts)
+    const request = fixedRequest(LAB_RESPONSES, parts)
     const planned = unbox(
       binding.rules.plan({
-        profile: officialProfile(ASTRA),
-        supplier: supplierOf(ASTRA),
+        profile: officialProfile(LAB_RESPONSES),
+        supplier: supplierOf(LAB_RESPONSES),
         assembled: assembledOf(request),
       }),
     )
@@ -406,7 +404,7 @@ describe('the continuation anchor', () => {
           messages: ids(LAB, previous),
           materialization: {
             receipt: {
-              supplier: supplierOf(ASTRA).adoption,
+              supplier: supplierOf(LAB_RESPONSES).adoption,
               representation: componentAdoption(LAB_OWNER, LAB, 'representation'),
               payloadDigest: 'a'.repeat(64),
             },
@@ -422,7 +420,11 @@ describe('the continuation anchor', () => {
           materialization: {
             receipt: {
               supplier: supplierOf(LAB).adoption,
-              representation: componentAdoption(ownerOf(ASTRA), ASTRA, 'representation'),
+              representation: componentAdoption(
+                ownerOf(LAB_RESPONSES),
+                LAB_RESPONSES,
+                'representation',
+              ),
               payloadDigest: 'a'.repeat(64),
             },
             source: { owner: 'materializer', record: 'x', revision: '1', digest: '1'.repeat(64) },
@@ -681,7 +683,10 @@ describe('carried encrypted reasoning as the output count of its source (M5)', (
     ],
     [
       'supplier-changed',
-      () => leaseOf(LAB, new Map([[Y, { ok: [recordOf(ASTRA)] }]]), { sources: sourcesOf(LAB) }),
+      () =>
+        leaseOf(LAB, new Map([[Y, { ok: [recordOf(LAB_RESPONSES)] }]]), {
+          sources: sourcesOf(LAB),
+        }),
     ],
   ] as const)('%s is a named unavailability, never zero', async (reason, lease) => {
     const acquired = await lease()

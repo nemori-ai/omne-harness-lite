@@ -10,6 +10,7 @@ import {
   checkAdoptionFingerprints,
   checkRecordFixtures,
   fixtureDirectory,
+  productNameUses,
   renderFingerprints,
 } from '../src/testing/index.ts'
 import { replayStream } from '../src/testing/fixtures.ts'
@@ -202,5 +203,69 @@ describe('adoption fingerprints', () => {
       'the fingerprint file is not in its rendered form (see renderFingerprints)',
     ])
     await expect(appendAdoptionFingerprints(family(), file())).rejects.toThrow(RangeError)
+  })
+})
+
+describe('productNameUses', () => {
+  const TABLES = {
+    VENDOR_RECORDS: [{ name: 'vendor/model-a' }, { name: 'vendor/model-b' }],
+    DIRECT_RECORDS: [{ name: 'model-c' }],
+  }
+  const SOURCES: Readonly<Record<string, string>> = {
+    'plan.spec.ts': [
+      "const A = recordNamed('vendor/model-a')",
+      "const ENCODED = 'records/vendor%2Fmodel-a/1'",
+      "const NOT_A_RECORD = 'vendor/model-a-mini'",
+      "const SCOPE = 'gateway/vendor/model-b'",
+      'const FIRST = VENDOR_RECORDS[0]',
+      'const LAST = VENDOR_RECORDS.at(-1)',
+      'const [ONLY] = VENDOR_RECORDS',
+      'const [PICKED] = VENDOR_RECORDS.filter(item => item.name === NAME)',
+      'const ALL = VENDOR_RECORDS.filter(item => item.status === "current")',
+      'const TYPED: readonly Readonly<{ name: string }>[] = VENDOR_RECORDS',
+      "const GATEWAY = 'vendor/model-c'",
+      "const DIRECT = 'model-c'",
+    ].join('\n'),
+    'records.spec.ts': "it('vendor/model-a', () => VENDOR_RECORDS[0])",
+    'support/lab.ts': [
+      "route: { provider: 'gateway', model: 'vendor/model-a' },",
+      "const PRODUCT = 'vendor/model-b'",
+    ].join('\n'),
+    'fixtures/record.ts': "const RECORDED = 'vendor/model-a'",
+    'notes.md': 'vendor/model-a',
+  }
+
+  it('reports a name, plain or encoded, and a position in a record table, outside the evidence', () => {
+    const tests = realpathSync(mkdtempSync(join(tmpdir(), 'product-names-')))
+    try {
+      for (const [file, text] of Object.entries(SOURCES)) {
+        mkdirSync(join(tests, file, '..'), { recursive: true })
+        writeFileSync(join(tests, file), text)
+      }
+      expect(
+        productNameUses({
+          tests,
+          tables: TABLES,
+          evidence: ['records.spec.ts'],
+          lab: { file: 'support/lab.ts', routes: ['vendor/model-a'] },
+        }).map(use => `${use.file}:${use.line}`),
+      ).toEqual([
+        'plan.spec.ts:1',
+        'plan.spec.ts:2',
+        'plan.spec.ts:4',
+        'plan.spec.ts:5',
+        'plan.spec.ts:6',
+        'plan.spec.ts:7',
+        'plan.spec.ts:8',
+        'plan.spec.ts:12',
+        'support/lab.ts:2',
+      ])
+    } finally {
+      rmSync(tests, { recursive: true, force: true })
+    }
+  })
+
+  it('refuses a scan with no record table, which would read every index as a pick', () => {
+    expect(() => productNameUses({ tests: tmpdir(), tables: {}, evidence: [] })).toThrow(RangeError)
   })
 })

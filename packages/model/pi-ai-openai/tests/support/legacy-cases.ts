@@ -1,3 +1,4 @@
+import { OPENAI_RECORDS, type OpenAiRecord } from '@omne-harness/pi-ai-openai'
 import type { RequestParts } from './openai.ts'
 import { chatRecordNamed, message, stateBlock, textBlock } from './openai.ts'
 import { LAB_CHAT } from './lab.ts'
@@ -173,16 +174,16 @@ function basicBody(record: string): unknown {
   }
 }
 
-// The cases run on the records that stay on chat-completions; the records on the Responses
-// interface have streams captured from the gateway instead (tests/live/capture-records.ts).
-const ASTRA_PRO = 'openai/gpt-6-astra-pro'
+// The cases of the decoder run on the lab chat record. Each product record on chat-completions
+// has one record fixture of its own wire; the records on the Responses interface keep the streams
+// captured from the gateway instead (tests/live/capture-records.ts).
 const LAB = LAB_CHAT.name
 
 function basicCase(
   input: Omit<FixtureCase, 'request' | 'body' | 'slot' | 'record'> &
     Partial<Pick<FixtureCase, 'slot' | 'record'>>,
 ): FixtureCase {
-  const record = input.record ?? ASTRA_PRO
+  const record = input.record ?? LAB
   return { slot: 'case', ...input, record, request: BASIC, body: basicBody(record) }
 }
 
@@ -298,11 +299,9 @@ function trailingUsage(
   reason: string,
   ending: Readonly<{ kind: 'completed' | 'failed'; fact: object }>,
   id: string,
-  slot: Slot = 'record',
 ): FixtureCase {
   return basicCase({
     id,
-    slot,
     record,
     source: `${REFUSAL}:232-252 "RF-V4 ${reason} uses actual finish and reads normal trailing usage before DONE"`,
     stream:
@@ -325,7 +324,7 @@ function trailingUsage(
 function brokenTail(
   input: Readonly<{ id: string; label: string; tail: string; facts: readonly object[] }>,
 ): FixtureCase {
-  const record = ASTRA_PRO
+  const record = LAB
   return basicCase({
     id: input.id,
     source: `${REFUSAL}:253-286 "RF-V5 ${input.label} keeps delivered text without a successful reply or invented later usage"`,
@@ -344,14 +343,37 @@ const INVALID_REFUSALS: readonly Readonly<{ id: string; value: unknown }>[] = [
   { id: 'object', value: { text: 'private-invalid' } },
 ]
 
+const CHAT_RECORDS = OPENAI_RECORDS.filter((record: OpenAiRecord) => !('engine' in record))
+
+/** The record fixture of a product record: the basic request and a reply on its route, nothing more. */
+function ownWire(record: string): FixtureCase {
+  return basicCase({
+    id: `wire-${record}`,
+    slot: 'record',
+    record,
+    source:
+      'the wire of the record: the basic request, and a reply with trailing usage on its route',
+    stream:
+      sse({ ...serving(record), ...choice({ content: 'hello' }) }) +
+      raw(`{"choices":[{"delta":{},"finish_reason":"stop"}],"usage":${USAGE_TEXT}}`) +
+      DONE,
+    facts: [
+      open(0, 'text'),
+      delta(0, 'hello'),
+      seal(0, 'text', 'hello'),
+      account(record, USAGE_COUNTS, USAGE_COST),
+      completed('stop'),
+    ],
+  })
+}
+
 export const LEGACY_CASES: readonly FixtureCase[] = [
   encryptedReplay(LAB),
   basicCase({
     id: 'rf-v1-v2-same-frame-order',
-    record: ASTRA_PRO,
     source: `${REFUSAL}:161-193 "RF-V1/V2 actual whitespace/unicode, frame order and deterministic same-frame order share one text block"`,
     stream:
-      refusal(ASTRA_PRO, '拒答🙂') +
+      refusal(LAB, '拒答🙂') +
       sse(choice({ refusal: ' R ', content: 'C' })) +
       sse(choice({ content: 'later', refusal: '\n', reasoning: 'thinking' })) +
       finish(),
@@ -366,16 +388,14 @@ export const LEGACY_CASES: readonly FixtureCase[] = [
       delta(1, 'thinking'),
       seal(0, 'text', '拒答🙂C R later\n'),
       seal(1, 'thinking', 'thinking'),
-      account(ASTRA_PRO, NO_COUNTS),
+      account(LAB, NO_COUNTS),
       completed('stop'),
     ],
   }),
   basicCase({
     id: 'rf-v2-tool-order',
-    slot: 'record',
-    record: ASTRA_PRO,
     source: `${REFUSAL}:194-231 "RF-V2 shared text channel keeps existing thinking and tool opening order" (call id added)`,
-    stream: toolOrderStream(ASTRA_PRO, true),
+    stream: toolOrderStream(LAB, true),
     facts: [
       ...TOOL_ORDER_FACTS,
       seal(0, 'thinking', 'think'),
@@ -384,67 +404,53 @@ export const LEGACY_CASES: readonly FixtureCase[] = [
         kind: 'object',
         entries: [{ key: 'x', value: { kind: 'number', lexeme: '1' } }],
       }),
-      account(ASTRA_PRO, NO_COUNTS),
+      account(LAB, NO_COUNTS),
       completed('tool-suggestions'),
     ],
   }),
   basicCase({
     id: 'rf-v2-tool-without-id',
-    record: ASTRA_PRO,
     source: `${REFUSAL}:194-231 "RF-V2 shared text channel keeps existing thinking and tool opening order" (sealed input, no call id)`,
-    stream: toolOrderStream(ASTRA_PRO, false),
+    stream: toolOrderStream(LAB, false),
     facts: [...TOOL_ORDER_FACTS, failed('upstream-protocol', 'tool-call-without-id')],
   }),
-  trailingUsage(LAB, 'stop', { kind: 'completed', fact: completed('stop') }, 'rf-v4-stop', 'case'),
+  trailingUsage(LAB, 'stop', { kind: 'completed', fact: completed('stop') }, 'rf-v4-stop'),
   trailingUsage(
-    'openai/gpt-6-sol-pro',
+    LAB,
     'tool_calls',
     { kind: 'failed', fact: failed('upstream-protocol', 'finish-without-tool-call') },
     'rf-v4-tool-calls',
   ),
-  trailingUsage(
-    LAB,
-    'length',
-    { kind: 'completed', fact: completed('limit') },
-    'rf-v4-length',
-    'case',
-  ),
+  trailingUsage(LAB, 'length', { kind: 'completed', fact: completed('limit') }, 'rf-v4-length'),
   basicCase({
     id: 'rf-v5-content-filter',
-    slot: 'record',
-    record: 'openai/gpt-6-luna-pro',
     source: `${REFUSAL}:253-286 "RF-V5 content_filter keeps delivered text without a successful reply or invented later usage"`,
-    stream:
-      refusal('openai/gpt-6-luna-pro', 'delivered refusal') + sse(choice({}, 'content_filter')),
+    stream: refusal(LAB, 'delivered refusal') + sse(choice({}, 'content_filter')),
     facts: [
       open(0, 'text'),
       delta(0, 'delivered refusal'),
-      account('openai/gpt-6-luna-pro', NO_COUNTS),
+      account(LAB, NO_COUNTS),
       failed('input-rejected', 'finish-reason-content_filter'),
     ],
   }),
   basicCase({
     id: 'rf-v1-whitespace',
-    slot: 'record',
-    record: 'openai/gpt-5.6-sol-pro',
     source: `${REFUSAL}:62-67 "RF-V1 pure whitespace is actual content"`,
-    stream: refusal('openai/gpt-5.6-sol-pro', ' \t\n') + finish(),
+    stream: refusal(LAB, ' \t\n') + finish(),
     facts: [
       open(0, 'text'),
       delta(0, ' \t\n'),
       seal(0, 'text', ' \t\n'),
-      account('openai/gpt-5.6-sol-pro', NO_COUNTS),
+      account(LAB, NO_COUNTS),
       completed('stop'),
     ],
   }),
   basicCase({
     id: 'rf-v5-late-in-band-error',
-    slot: 'record',
-    record: 'openai/gpt-5.6-terra-pro',
     source: `${REFUSAL}:68-84 "RF-V5 late in-band error preserves refusal and earlier facts without reading future usage"`,
     stream:
       raw(
-        `{"model":"openai/gpt-5.6-terra-pro","provider":"OpenAI","choices":[{"delta":{"refusal":"already delivered"}}],"usage":${USAGE_TEXT}}`,
+        `{"model":"${routeOf(LAB)}","provider":"OpenAI","choices":[{"delta":{"refusal":"already delivered"}}],"usage":${USAGE_TEXT}}`,
       ) +
       sse({ error: { code: 503, message: 'unavailable' } }) +
       sse({ choices: [], usage: { prompt_tokens: 999 } }) +
@@ -457,13 +463,9 @@ export const LEGACY_CASES: readonly FixtureCase[] = [
   }),
   basicCase({
     id: 'rf-v6-accounting-around-refusal',
-    slot: 'record',
-    record: 'openai/gpt-5.6-luna-pro',
     source: `${REFUSAL}:303-320 "RF-V6 accounting before/same/after refusal is one account and conflicts remain unavailable"`,
     stream:
-      raw(
-        `{"model":"openai/gpt-5.6-luna-pro","provider":"OpenAI","choices":[],"usage":${USAGE_TEXT}}`,
-      ) +
+      raw(`{"model":"${routeOf(LAB)}","provider":"OpenAI","choices":[],"usage":${USAGE_TEXT}}`) +
       raw(`{"choices":[{"delta":{"refusal":"text"}}],"usage":${USAGE_TEXT}}`) +
       raw(
         `{"choices":[{"delta":{},"finish_reason":"stop"}],"usage":${USAGE_TEXT.replace('"prompt_tokens":123', '"prompt_tokens":124')}}`,
@@ -473,7 +475,7 @@ export const LEGACY_CASES: readonly FixtureCase[] = [
       open(0, 'text'),
       delta(0, 'text'),
       seal(0, 'text', 'text'),
-      account('openai/gpt-5.6-luna-pro', USAGE_COUNTS, USAGE_COST),
+      account(LAB, USAGE_COUNTS, USAGE_COST),
       completed('stop'),
     ],
   }),
@@ -487,8 +489,8 @@ export const LEGACY_CASES: readonly FixtureCase[] = [
     basicCase({
       id: `rf-v1-${label}-refusal`,
       source: `${REFUSAL}:124-135 "RF-V1 ${label} neither opens a block nor passes the first-content gate"`,
-      stream: sse({ ...serving(ASTRA_PRO), ...choice(value) }) + finish(),
-      facts: [account(ASTRA_PRO, NO_COUNTS), failed('upstream-protocol', 'finish-without-content')],
+      stream: sse({ ...serving(LAB), ...choice(value) }) + finish(),
+      facts: [account(LAB, NO_COUNTS), failed('upstream-protocol', 'finish-without-content')],
     }),
   ),
   ...INVALID_REFUSALS.map(({ id, value }) =>
@@ -497,7 +499,7 @@ export const LEGACY_CASES: readonly FixtureCase[] = [
       source: `${REFUSAL}:136-160 "RF-V1 invalid ${JSON.stringify(value)} rejects before same-frame content and preserves facts"`,
       stream:
         raw(
-          `{"model":"${ASTRA_PRO}","provider":"OpenAI","choices":[{"delta":{"content":"must-not-leak","refusal":${JSON.stringify(value)}}}],"usage":${USAGE_TEXT}}`,
+          `{"model":"${routeOf(LAB)}","provider":"OpenAI","choices":[{"delta":{"content":"must-not-leak","refusal":${JSON.stringify(value)}}}],"usage":${USAGE_TEXT}}`,
         ) +
         sse({ choices: [], usage: { prompt_tokens: 999 } }) +
         finish(),
@@ -508,7 +510,7 @@ export const LEGACY_CASES: readonly FixtureCase[] = [
     id: 'rf-v5-error-finish',
     label: 'error finish',
     tail: sse(choice({}, 'error')),
-    facts: [account(ASTRA_PRO, NO_COUNTS), failed('input-rejected', 'finish-reason-error')],
+    facts: [account(LAB, NO_COUNTS), failed('input-rejected', 'finish-reason-error')],
   }),
   brokenTail({
     id: 'rf-v5-eof',
@@ -534,7 +536,7 @@ export const LEGACY_CASES: readonly FixtureCase[] = [
     tail: sse(choice({}, 'stop')) + sse(choice({}, 'length')),
     facts: [
       seal(0, 'text', 'delivered refusal'),
-      account(ASTRA_PRO, NO_COUNTS),
+      account(LAB, NO_COUNTS),
       failed('upstream-protocol', 'finish-changed'),
     ],
   }),
@@ -544,7 +546,7 @@ export const LEGACY_CASES: readonly FixtureCase[] = [
     tail: sse(choice({}, 'stop')) + sse(choice({ refusal: 'late' })),
     facts: [
       seal(0, 'text', 'delivered refusal'),
-      account(ASTRA_PRO, NO_COUNTS),
+      account(LAB, NO_COUNTS),
       failed('upstream-protocol', 'content-after-finish'),
     ],
   }),
@@ -566,13 +568,14 @@ export const LEGACY_CASES: readonly FixtureCase[] = [
   basicCase({
     id: 'rf-v8-reply-text-503',
     source: `${REFUSAL}:321-325 "RF-V8 legal reply text is unchanged by credential policy and diagnostics do not copy it"`,
-    stream: refusal(ASTRA_PRO, '503') + finish(),
+    stream: refusal(LAB, '503') + finish(),
     facts: [
       open(0, 'text'),
       delta(0, '503'),
       seal(0, 'text', '503'),
-      account(ASTRA_PRO, NO_COUNTS),
+      account(LAB, NO_COUNTS),
       completed('stop'),
     ],
   }),
+  ...CHAT_RECORDS.map(record => ownWire(record.name)),
 ]
