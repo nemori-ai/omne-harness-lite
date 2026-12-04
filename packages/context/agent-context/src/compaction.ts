@@ -6,7 +6,7 @@ import {
   type RequestPreparation,
 } from '@omne-harness/agent-contract'
 import type * as M from '@omne-harness/model-contract'
-import { replaySourceCall } from '@omne-harness/model-contract'
+import { contextTokensOf, replaySourceCall } from '@omne-harness/model-contract'
 import {
   judgeCompaction,
   type CompactionContext,
@@ -259,10 +259,12 @@ export function createCompactionAssessment<P>(
           )
             return false
           const amount =
-            roundedAmount(check) +
-            (goal.metric === 'context-tokens'
-              ? BigInt(frozen.target.profile.profile.definition.context.output.provided)
-              : 0n)
+            goal.metric === 'context-tokens'
+              ? contextTokensOf(
+                  frozen.target.profile.profile.definition.context,
+                  roundedAmount(check),
+                )
+              : roundedAmount(check)
           return goal.relation === 'less-than'
             ? amount >= BigInt(goal.limit)
             : amount > BigInt(goal.limit)

@@ -323,6 +323,7 @@ export type BudgetInput = Readonly<{
     limits: readonly M.ModelLimit[];
     policy: CompactionPolicy;
 }>;
+export declare function requestInputTokens(whole: M.RequestBudget): bigint;
 export declare function triggerOf(context: M.ContextLimits, policy: CompactionPolicy): bigint;
 export declare function overTrigger(whole: M.RequestBudget, context: M.ContextLimits, policy: CompactionPolicy): readonly M.BudgetCheck[];
 export declare function judgeBudget(input: BudgetInput): FitVerdict;

@@ -968,6 +968,21 @@
               "pending": false
             },
             {
+              "name": "contextTokensOf",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "fittingOutputLimit",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "withOutputLimit",
+              "kind": "value",
+              "pending": false
+            },
+            {
               "name": "ModelNeed",
               "kind": "type",
               "pending": false

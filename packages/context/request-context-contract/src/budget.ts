@@ -20,15 +20,21 @@ function amount(check: M.BudgetCheck): bigint {
   const d = v.scale * m.scale
   return (n + d - 1n) / d
 }
+/** The input tokens of a whole request: the largest rounded-up estimate among its suppliers. */
+export function requestInputTokens(whole: M.RequestBudget): bigint {
+  return whole.checks
+    .filter(check => check.metric === 'input-tokens' && check.subject === 'request')
+    .map(amount)
+    .reduce((a, b) => (a > b ? a : b), 0n)
+}
 function exceeds(c: M.BudgetCheck): boolean {
   return amount(c) > BigInt(c.limit)
 }
+/** Only the ratio of the window and an explicit headroom decide when to compact. */
 export function triggerOf(context: M.ContextLimits, policy: CompactionPolicy): bigint {
   const percent = decimal(policy.triggerPercent ?? context.compactionTriggerPercent)
   const threshold = (BigInt(context.window.provided) * percent.n) / (100n * percent.scale)
-  const reserved = BigInt(context.output.provided) + BigInt(policy.headroomTokens ?? '0')
-  const remaining = BigInt(context.window.provided) - reserved
-  return remaining < threshold ? remaining : threshold
+  return threshold - BigInt(policy.headroomTokens ?? '0')
 }
 export function overTrigger(
   whole: M.RequestBudget,

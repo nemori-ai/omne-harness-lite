@@ -1,6 +1,6 @@
 import type { Access, CompactionInput, CompactionReply } from '@omne-harness/agent-contract'
 import type * as M from '@omne-harness/model-contract'
-import { replaySourceCall } from '@omne-harness/model-contract'
+import { contextTokensOf, replaySourceCall } from '@omne-harness/model-contract'
 import type { Message } from '@omne-harness/message'
 import { fail, succeed } from '@omne-harness/operation-result'
 import { fromModel, refused, unavailable } from './default-failures.ts'
@@ -135,8 +135,6 @@ export function fits(
 ): boolean {
   if (checks.some(check => roundedAmount(check) > BigInt(check.limit))) return false
   const context = input.target.profile.profile.definition.context
-  if (inputTokens(checks) + BigInt(context.output.provided) > BigInt(context.window.provided))
-    return false
   return (
     !target ||
     input.target.goals.every(goal => {
@@ -151,8 +149,9 @@ export function fits(
         ) &&
         matching.every(check => {
           const amount =
-            roundedAmount(check) +
-            (goal.metric === 'context-tokens' ? BigInt(context.output.provided) : 0n)
+            goal.metric === 'context-tokens'
+              ? contextTokensOf(context, roundedAmount(check))
+              : roundedAmount(check)
           return goal.relation === 'less-than'
             ? amount < BigInt(goal.limit)
             : amount <= BigInt(goal.limit)

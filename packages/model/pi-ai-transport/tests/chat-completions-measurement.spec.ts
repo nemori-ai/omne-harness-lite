@@ -460,7 +460,7 @@ describe('createCalibratedMeter', () => {
   const evidence = adoption('evidence')
   const withContext = (context: MeasureInput['context']): MeasureInput => ({ ...metered, context })
 
-  it('bounds the request input by the window less the output limit, with the upstream limit of this supplier', async () => {
+  it('bounds the request input by the window, not the window less the output limit, with the upstream limit of this supplier', async () => {
     const measured = await createCalibratedMeter(rules()).measure(
       withContext({
         window: {
@@ -492,7 +492,7 @@ describe('createCalibratedMeter', () => {
           method: METER,
           marginSource: adoption('margin'),
         },
-        limit: '900',
+        limit: '1000',
         constraint: {
           profile: measure.profile,
           upstream: { kind: 'finite', amount: '900', source: evidence },

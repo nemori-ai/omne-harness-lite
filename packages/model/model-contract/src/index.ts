@@ -138,6 +138,7 @@ export {
   meetsNeed,
   supportedReasoningEfforts,
 } from './profile.ts'
+export { contextTokensOf, fittingOutputLimit, withOutputLimit } from './output-limit.ts'
 export type { ModelCountingBasis, TokenizerDefinition } from './tokenizer.ts'
 export type {
   ModelPreparationLease,
