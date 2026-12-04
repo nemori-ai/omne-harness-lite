@@ -265,7 +265,7 @@ describe('intake terms are computed where the command is committed', () => {
     expect(prepareIntakeTerms({ kind: 'recordIdle', input: base } as never, basis)).toBeNull()
     expect(prepareEntriesTerms(derived)).toEqual({
       'background-outcome': outcome,
-      'live-call': derived.admission('live-call'),
+      'live-call': outcome,
     })
     expect(prepareEntriesTerms(null)).toEqual({})
   })

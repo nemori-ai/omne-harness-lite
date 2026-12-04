@@ -145,7 +145,7 @@ function plain(value: Json): unknown {
     case 'boolean':
       return value.value
     case 'number':
-      return value.lexeme
+      return Number(value.lexeme)
     case 'array':
       return value.items.map(plain)
     case 'object': {

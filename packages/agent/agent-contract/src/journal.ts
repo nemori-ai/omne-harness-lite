@@ -2,6 +2,7 @@ import type { PreparedCompactionCommit } from './compaction.ts'
 import type { ToolOperationRef } from '@omne-harness/tool-contract'
 import type { Message } from '@omne-harness/message'
 import type { InputBatch, PendingCall, ProducedResult, Reply } from './evaluation.ts'
+import type { LoopData } from './loop-record-shape.ts'
 import type {
   HandoffOutcome,
   HandoffReference,
@@ -128,10 +129,11 @@ export interface AgentJournalRecording<P> {
       }>,
   ): Reply<CommandReceipt>
 }
-/** Where one input came from: the source it was admitted by; an outcome of a background call also names the call and how it ended. */
+/** Where one input came from: its source; a background outcome also names the call and how it ended, a live one what the call said. */
 export type InputProvenance = Readonly<{
   source: string
   background?: Readonly<{ call: string; ended: string }>
+  live?: LoopData
 }>
 export type SourceReachAnswer = 'unreachable' | 'waiting'
 export interface AgentJournalReading<P> {

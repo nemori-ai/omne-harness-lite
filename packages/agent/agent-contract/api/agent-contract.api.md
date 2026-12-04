@@ -427,6 +427,7 @@
 - `evaluateLoopExpression` · `loop-expression.d.ts`
 - `extendLoopRecord` · `loop-record.d.ts`
 - `foldLoopRecord` · `loop-record.d.ts`
+- `isLoopData` · `loop-record-codec.d.ts`
 - `isLoopDetachAction` · `identity.d.ts`
 - `isLoopPointPosition` · `loop-definition.d.ts`
 - `judgeAccess` · `identity.d.ts`
@@ -2150,7 +2151,7 @@ export { loopConclusion } from './loop-outcome.ts';
 export type * from './loop-journal.ts';
 export { LOOP_RECORD_SCHEMA } from './loop-journal.ts';
 export { AGENT_POINTS, answersAtOnce, extendLoopRecord, foldLoopRecord, LOOP_CARD_CLOSINGS, loopHumanWaits, loopObligations, loopSendable, NEEDS_COMPACTION, } from './loop-record.ts';
-export { decodeLoopRecordEntry } from './loop-record-codec.ts';
+export { decodeLoopRecordEntry, isLoopData } from './loop-record-codec.ts';
 export type { BatchJudgment, Judgment, OutputRefusalReason, RefusalReason } from './judgment.ts';
 export type * from './action-qualification.ts';
 export { definitionImpact, definitionPlaces, type DefinitionFacts, type ResidentTool, } from './effect.ts';
@@ -2163,6 +2164,7 @@ import type { PreparedCompactionCommit } from './compaction.ts';
 import type { ToolOperationRef } from '@omne-harness/tool-contract';
 import type { Message } from '@omne-harness/message';
 import type { InputBatch, PendingCall, ProducedResult, Reply } from './evaluation.ts';
+import type { LoopData } from './loop-record-shape.ts';
 import type { HandoffOutcome, HandoffReference, HandoffRequest, HandoffResolution, InputEntry, InvokeRuntimeContext, PendingHandoff } from './passages.ts';
 import type { AgentExecutionControl, AgentExecutionEvents, AgentExecutionInput, AgentExecutionRecovery, CommandReceipt, ControlStage, ExecutionMutation } from './execution.ts';
 import type { Access, ActionId, InputId, AgentExecutionId, AgentOperationId, Authority, ConsumptionId, DurableEvidence, ExecutionRevision } from './identity.ts';
@@ -2282,6 +2284,7 @@ export type InputProvenance = Readonly<{
         call: string;
         ended: string;
     }>;
+    live?: LoopData;
 }>;
 export type SourceReachAnswer = 'unreachable' | 'waiting';
 export interface AgentJournalReading<P> {
@@ -3377,8 +3380,9 @@ export interface LoopMedia<P> {
 
 ```ts
 import { type Outcome } from '@omne-harness/operation-result';
-import { type LoopRecordEntry } from './loop-record.ts';
+import { type LoopData, type LoopRecordEntry } from './loop-record.ts';
 type Read<T> = Outcome<T, string>;
+export declare function isLoopData(value: unknown): value is LoopData;
 export declare function decodeLoopRecordEntry(value: unknown): Read<LoopRecordEntry>;
 export {};
 ```

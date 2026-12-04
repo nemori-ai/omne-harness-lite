@@ -101,7 +101,7 @@ function identity<T>(read: (value: unknown) => Outcome<T, unknown>, value: unkno
   return 'ok' in decoded ? succeed(decoded.ok) : fail(`${what} is not an identity`)
 }
 
-function isLoopData(value: unknown): value is LoopData {
+export function isLoopData(value: unknown): value is LoopData {
   if (value === null || typeof value === 'boolean' || typeof value === 'string') return true
   if (typeof value === 'number') return Number.isFinite(value)
   if (Array.isArray(value)) return value.every(isLoopData)

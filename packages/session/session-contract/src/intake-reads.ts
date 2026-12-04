@@ -71,18 +71,24 @@ function decoded(rows: Iterable<HistoryEntry>): SessionEntry[] | null {
   return out
 }
 
+type Accepted = Readonly<{ position: EntryId; source: AdmittedSource; said?: unknown }>
+
 /** The acceptance of each pending input, by input. Null: a row of the log does not read. */
 export function pendingAcceptances(
   rows: Iterable<HistoryEntry>,
-): ReadonlyMap<InputId, Readonly<{ position: EntryId; source: AdmittedSource }>> | null {
-  const found = new Map<InputId, Readonly<{ position: EntryId; source: AdmittedSource }>>()
+): ReadonlyMap<InputId, Accepted> | null {
+  const found = new Map<InputId, Accepted>()
   for (const row of rows) {
     if (row.kind !== 'intake.routed') continue
     const entry = decodeEntry(row)
     if (!('ok' in entry)) return null
     const routed = entry.ok
     if (routed.kind === 'intake.routed' && 'input' in routed)
-      found.set(routed.input, { position: row.id, source: routed.source })
+      found.set(routed.input, {
+        position: row.id,
+        source: routed.source,
+        ...(routed.said === undefined ? {} : { said: routed.said }),
+      })
   }
   return found
 }

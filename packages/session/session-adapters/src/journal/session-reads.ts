@@ -1,11 +1,12 @@
-import type {
-  AcceptedInput,
-  AgentExecutionId,
-  AgentJournalEntry,
-  Failure,
-  InputProvenance,
-  Reply,
-  SourceReachAnswer,
+import {
+  isLoopData,
+  type AcceptedInput,
+  type AgentExecutionId,
+  type AgentJournalEntry,
+  type Failure,
+  type InputProvenance,
+  type Reply,
+  type SourceReachAnswer,
 } from '@omne-harness/agent-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import {
@@ -34,22 +35,32 @@ export const unreadable = (diagnostic: string): Failure => ({
   diagnostic,
 })
 
-/** Each input with the source it was admitted by; an outcome of a background call also names the call and how it ended. */
+/** What an input was admitted by: the source, and what its producer said of it when it said anything. */
+export type Admitted = Readonly<{ source: string; said?: unknown }>
+
+/** Each input with its source; a background outcome also names the call and how it ended, a live one what the call said. */
 export function provenanceOf(
   inputs: readonly AcceptedInput[],
-  sources: ReadonlyMap<string, string>,
+  admitted: ReadonlyMap<string, Admitted>,
   calls: WorkSnapshot['backgroundCalls'],
+  live: string | null,
 ): Outcome<readonly InputProvenance[], Failure> {
   const provenance: InputProvenance[] = []
   for (const { id } of inputs) {
-    const source = sources.get(String(id))
-    if (source === undefined) return fail(unreadable(`no admission names the source of ${id}`))
+    const found = admitted.get(String(id))
+    if (found === undefined) return fail(unreadable(`no admission names the source of ${id}`))
+    const { source, said } = found
     const call = calls?.find(item => item.input === String(id))
-    provenance.push(
+    const background =
       call?.ended === undefined
-        ? { source }
-        : { source, background: { call: call.producer.call, ended: call.ended } },
-    )
+        ? {}
+        : { background: { call: call.producer.call, ended: call.ended } }
+    if (source !== live || said === undefined) {
+      provenance.push({ source, ...background })
+      continue
+    }
+    if (!isLoopData(said)) return fail(unreadable(`what the call said of ${id} is not data`))
+    provenance.push({ source, ...background, live: said })
   }
   return succeed(provenance)
 }

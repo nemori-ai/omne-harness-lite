@@ -74,6 +74,7 @@ it('exports exactly the judgments, the constants, the identity decoders and the 
     'evaluateLoopExpression',
     'extendLoopRecord',
     'foldLoopRecord',
+    'isLoopData',
     'isLoopDetachAction',
     'isLoopPointPosition',
     'judgeAccess',

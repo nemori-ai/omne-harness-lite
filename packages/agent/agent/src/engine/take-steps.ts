@@ -16,8 +16,15 @@ type Reading<P> = AgentJournalReading<P>['inputs']
 type Asking<P> = Parameters<Reading<P>>[0]
 type Batch = Extract<Awaited<ReturnType<Reading<unknown>>>, { ok: unknown }>['ok']
 
-const fromOf = ({ source, background }: InputProvenance): Readonly<Record<string, LoopData>> =>
-  background === undefined ? { source } : { source, background: { ...background } }
+const fromOf = ({
+  source,
+  background,
+  live,
+}: InputProvenance): Readonly<Record<string, LoopData>> => ({
+  source,
+  ...(background === undefined ? {} : { background: { ...background } }),
+  ...(live === undefined ? {} : { live }),
+})
 
 /** Each input taken: its text, where it came from, and the media it refers to. */
 const inputsOf = ({ batch, messages, provenance }: Batch): LoopData =>

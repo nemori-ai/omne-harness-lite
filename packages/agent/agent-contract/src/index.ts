@@ -156,7 +156,7 @@ export {
   loopSendable,
   NEEDS_COMPACTION,
 } from './loop-record.ts'
-export { decodeLoopRecordEntry } from './loop-record-codec.ts'
+export { decodeLoopRecordEntry, isLoopData } from './loop-record-codec.ts'
 export type { BatchJudgment, Judgment, OutputRefusalReason, RefusalReason } from './judgment.ts'
 
 export type * from './action-qualification.ts'

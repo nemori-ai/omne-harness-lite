@@ -24,6 +24,7 @@ import {
   provenanceOf,
   reachOf,
   unreadable,
+  type Admitted,
   type JournalSessionReads,
 } from '../journal/session-reads.ts'
 
@@ -362,7 +363,7 @@ async function admittedBy(
   domain: DomainRef,
   book: Booked,
   inputs: Parameters<JournalSessionReads['provenance']>[0],
-): Promise<Outcome<ReadonlyMap<string, string>, Failure>> {
+): Promise<Outcome<ReadonlyMap<string, Admitted>, Failure>> {
   const read = await readOutput(storage, {
     domain,
     handler: SESSION_INPUT_SOURCES_HANDLER,
@@ -370,12 +371,24 @@ async function admittedBy(
     input: { tenant: book.tenantText, session: book.session, inputs: inputs.map(({ id }) => id) },
   })
   const output =
-    read.kind === 'read' ? (read.output as { kind?: unknown; sources?: unknown }) : null
+    read.kind === 'read'
+      ? (read.output as { kind?: unknown; sources?: unknown; said?: unknown })
+      : null
   const sources = output?.kind === 'sources' ? output.sources : undefined
-  return typeof sources === 'object' && sources !== null && !Array.isArray(sources)
-    ? succeed(new Map(Object.entries(sources as Record<string, string>)))
-    : fail(unreadable('the admissions of the session are not readable'))
+  if (!plainRecord(sources))
+    return fail(unreadable('the admissions of the session are not readable'))
+  const said = plainRecord(output?.said) ? output.said : {}
+  const admitted = Object.entries(sources as Record<string, string>).map(
+    ([input, source]): [string, Admitted] => [
+      input,
+      input in said ? { source, said: said[input] } : { source },
+    ],
+  )
+  return succeed(new Map(admitted))
 }
+
+const plainRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 /** What the journal of one session asks of that session's log, read from the store. */
 export function sqlSessionReads<B extends Booked>(
@@ -390,7 +403,10 @@ export function sqlSessionReads<B extends Booked>(
       const sources = await admittedBy(storage, domain.ok, book, inputs)
       if ('failure' in sources) return sources
       const work = await ask.snapshotOf(book, domain.ok)
-      return 'failure' in work ? work : provenanceOf(inputs, sources.ok, work.ok?.backgroundCalls)
+      const live = derived?.admission('live-call')?.declaration.name ?? null
+      return 'failure' in work
+        ? work
+        : provenanceOf(inputs, sources.ok, work.ok?.backgroundCalls, live)
     },
     async reach(question) {
       const domain = await ask.domainOf(book)

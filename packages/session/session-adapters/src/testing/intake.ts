@@ -92,8 +92,13 @@ export function memorySessionReads(held: () => SessionState | null): JournalSess
       const accepted = state === null ? null : pendingAcceptances(state.entries)
       if (state === null || accepted === null)
         return fail(unreadable('the admissions of the log do not read'))
-      const sources = new Map([...accepted].map(([input, { source }]) => [input, source.name]))
-      return provenanceOf(inputs, sources, state.snapshot.backgroundCalls)
+      const admitted = new Map(
+        [...accepted].map(([input, { source, said }]) => [
+          String(input),
+          said === undefined ? { source: source.name } : { source: source.name, said },
+        ]),
+      )
+      return provenanceOf(inputs, admitted, state.snapshot.backgroundCalls, live)
     },
     reach: async question => reachOf(held()?.snapshot ?? null, question, { background, live }),
   }

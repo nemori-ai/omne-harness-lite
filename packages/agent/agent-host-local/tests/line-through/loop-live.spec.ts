@@ -4,7 +4,8 @@ import type { LoopData, LoopNamedCalls } from '@omne-harness/agent-contract'
 import { testEvidence, testModelRequest } from '@omne-harness/agent/testing'
 import type { LiveModelRequest } from '@omne-harness/model-contract'
 import { liveDouble } from './live-double.ts'
-import { cancelRun, openLoop } from './loop-world.ts'
+import { cancelRun, loopJournal, openLoop } from './loop-world.ts'
+import { ok } from './world.ts'
 import type { W2World } from './w2-world.ts'
 
 const worlds: W2World[] = []
@@ -12,6 +13,7 @@ afterEach(async () => {
   for (const world of worlds.splice(0)) await world.close()
 })
 
+const LIVE = 'test.live-call'
 const head = testModelRequest()
 const LIVE_REQUEST: LiveModelRequest = {
   kind: 'live',
@@ -88,7 +90,35 @@ async function ran(
 }
 const reply = async (w: W2World) => JSON.stringify(await w.modelView())
 
-/** Opens a call, waits for an input, then asks the call to end: what comes back first is the call's own end. */
+/** What the call said, input by input, in the order the open execution took them: read from its record. */
+async function heard(w: W2World): Promise<unknown[]> {
+  const read = ok(
+    await loopJournal(w).loadLoop({ ...w.agentAccess, execution: await w.execution() }),
+  )
+  return read.entries.flatMap(entry => {
+    if (entry.kind !== 'fed' || entry.answer.kind !== 'inline') return []
+    const { value } = entry.answer
+    const inputs =
+      typeof value === 'object' && value !== null && 'inputs' in value ? value.inputs : null
+    return Array.isArray(inputs)
+      ? inputs.flatMap(item => (item?.live === undefined ? [] : [item.live]))
+      : []
+  })
+}
+
+const AT = '2026-12-04T00:00:00.000Z'
+const FRAMES = [
+  { seq: 1, at: AT, event: { t: 'started', expiresAt: null } },
+  {
+    seq: 2,
+    at: AT,
+    event: { t: 'transcript', who: 'caller', startMs: 0, endMs: 400, text: 'hello' },
+  },
+  { gap: { from: 3, to: 4 } },
+  { seq: 5, at: AT, event: { t: 'asleep', on: true } },
+] as const
+
+/** Opens a call, waits for an input the call brings, then asks the call to end. */
 const waiting: LoopData = {
   start: 'take',
   vars: { call: '', out: '' },
@@ -102,12 +132,42 @@ const waiting: LoopData = {
         blocked: { to: 'end' },
       },
     },
-    wait: { kind: 'take', exits: { taken: { to: 'bye', set: { out: "out + ' heard'" } } } },
+    wait: {
+      kind: 'take',
+      wait: [LIVE],
+      exits: {
+        taken: { to: 'bye', set: { out: "out + ' heard'" } },
+        unreachable: { to: 'bye', set: { out: "out + ' unreachable'" } },
+      },
+    },
     bye: {
       ...BYE[1],
       exits: Object.fromEntries(BYE[2].map(o => [o, { to: 'end', set: { out: `out + ' ${o}'` } }])),
     },
     end: { kind: 'finish', reply: 'out', exits: { vetoed: { to: 'wait', back: 'budget' } } },
+  },
+}
+
+/** Opens a call and keeps taking what it brings until nothing more of it can come. */
+const listening: LoopData = {
+  start: 'take',
+  vars: { call: '' },
+  nodes: {
+    take: { kind: 'take', exits: { taken: { to: 'open' } } },
+    open: {
+      ...OPEN[1],
+      exits: {
+        opened: { to: 'wait', set: { call: 'answer.call' } },
+        failed: { to: 'end' },
+        blocked: { to: 'end' },
+      },
+    },
+    wait: {
+      kind: 'take',
+      wait: [LIVE],
+      exits: { taken: { to: 'wait', back: 'budget' }, unreachable: { to: 'end' } },
+    },
+    end: { kind: 'finish', reply: "'done'", exits: { vetoed: { to: 'wait', back: 'budget' } } },
   },
 }
 
@@ -151,6 +211,23 @@ describe('the nodes of a live call, on a held call (C216)', () => {
     await w.until(() => double.calls()[0]?.cancelled === true, 30_000)
     await new Promise(resolve => setTimeout(resolve, 300))
     expect(w.endedRuns()).toHaveLength(0)
+    double.close(0)
+    await w.until(() => w.endedRuns().length === 1, 30_000)
+  })
+
+  it('takes the events of the call and a gap among them in order, each input with what the call said', async () => {
+    const double = liveDouble()
+    const w = await ran(listening, double, 'frames')
+    await w.until(() => double.calls().length === 1, 30_000)
+    expect(await double.frames(0, FRAMES)).toMatchObject({ ok: expect.anything() })
+    await w.until(async () => (await heard(w)).length === 4, 30_000)
+    const call = expect.any(String)
+    expect(await heard(w)).toMatchObject([
+      { call, seq: 1, at: AT, event: { t: 'started' } },
+      { call, seq: 2, event: { t: 'transcript', text: 'hello' } },
+      { call, gap: { from: 3, to: 4 } },
+      { call, seq: 5, event: { t: 'asleep', on: true } },
+    ])
     double.close(0)
     await w.until(() => w.endedRuns().length === 1, 30_000)
   })

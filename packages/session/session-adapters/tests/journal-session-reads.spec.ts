@@ -20,23 +20,54 @@ const calls = [
 describe('the sources of a batch, from what Session admitted (AG-61)', () => {
   it('names each source; an outcome of a background call also names the call and how it ended', () => {
     const sources = new Map([
-      ['input-1', 'test.person'],
-      ['input-2', 'session.background-outcome'],
+      ['input-1', { source: 'test.person' }],
+      ['input-2', { source: 'session.background-outcome' }],
     ])
-    expect(ok(provenanceOf([input('input-1'), input('input-2')], sources, calls))).toEqual([
+    expect(ok(provenanceOf([input('input-1'), input('input-2')], sources, calls, null))).toEqual([
       { source: 'test.person' },
       { source: 'session.background-outcome', background: { call: 'call-1', ended: 'failed' } },
     ])
   })
 
   it('an input no admission names is not given a source: the batch is unavailable', () => {
-    const answer = provenanceOf([input('input-1')], new Map(), undefined)
+    const answer = provenanceOf([input('input-1')], new Map(), undefined, null)
     expect(answer).toEqual({
       failure: {
         kind: 'unavailable',
         owner: 'session-log',
         diagnostic: 'no admission names the source of input-1',
       },
+    })
+  })
+})
+
+describe('what a live call said, given with each of its inputs (C216)', () => {
+  const LIVE = 'session.live-call'
+  const said = {
+    call: 'ref-1',
+    seq: 2,
+    at: '2026-12-04T00:00:00.000Z',
+    event: { t: 'asleep', on: true },
+  }
+
+  it('gives an input of the live source what its call said, and reads no said of another source', () => {
+    const admitted = new Map([
+      ['input-1', { source: LIVE, said }],
+      ['input-2', { source: 'test.person', said }],
+      ['input-3', { source: LIVE }],
+    ])
+    const inputs = [input('input-1'), input('input-2'), input('input-3')]
+    expect(ok(provenanceOf(inputs, admitted, undefined, LIVE))).toEqual([
+      { source: LIVE, live: said },
+      { source: 'test.person' },
+      { source: LIVE },
+    ])
+  })
+
+  it('does not hand on what is not data: the batch is unavailable', () => {
+    const admitted = new Map([['input-1', { source: LIVE, said: { seq: Number.NaN } }]])
+    expect(provenanceOf([input('input-1')], admitted, undefined, LIVE)).toMatchObject({
+      failure: { kind: 'unavailable', diagnostic: 'what the call said of input-1 is not data' },
     })
   })
 })

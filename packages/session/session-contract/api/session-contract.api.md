@@ -3165,10 +3165,12 @@ export declare const PENDING_PREVIEW_CHARS = 160;
 export declare const PENDING_PAGE_LIMIT = 100;
 export declare function waitingCalls(snapshot: WorkSnapshot): readonly WaitingCall[];
 export declare function previewOf(message: Message): string;
-export declare function pendingAcceptances(rows: Iterable<HistoryEntry>): ReadonlyMap<InputId, Readonly<{
+type Accepted = Readonly<{
     position: EntryId;
     source: AdmittedSource;
-}>> | null;
+    said?: unknown;
+}>;
+export declare function pendingAcceptances(rows: Iterable<HistoryEntry>): ReadonlyMap<InputId, Accepted> | null;
 export declare function pendingInputOf(stored: Ordinary, accepted: Readonly<{
     position: EntryId;
     source: AdmittedSource;
@@ -4432,8 +4434,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:ecd93e2bb928a2ee22e4e9918ac9f550db025c35057b8025889745763691f13f";
-export declare const SESSION_RELEASE_DIGEST = "sha256:ecd93e2bb928a2ee22e4e9918ac9f550db025c35057b8025889745763691f13f";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:3062a3387a2b0982332dd1fac8dcc8aeb8f0be02cd4705916fe97c7e2cd1ae12";
+export declare const SESSION_RELEASE_DIGEST = "sha256:3062a3387a2b0982332dd1fac8dcc8aeb8f0be02cd4705916fe97c7e2cd1ae12";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
