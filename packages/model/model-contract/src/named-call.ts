@@ -1,0 +1,253 @@
+import {
+  judgeContentBlock,
+  type ContentBlock,
+  type ContentReference,
+} from '@omne-harness/content-block'
+import { judgeMessage } from '@omne-harness/message'
+import { judgeMediaType } from '@omne-harness/modality'
+import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
+import type { ResultPart } from './call-surface.ts'
+import { judgeDecisionAsk } from './decision-call.ts'
+import type { ModelDecisionPreparation } from './decision-preparation.ts'
+import type { ModelGenerationPreparation } from './generation-preparation.ts'
+import {
+  chatNeedOf,
+  type ModelProfile,
+  type ModelProfiles,
+  type ModelRequestPreparation,
+} from './profile.ts'
+import type { DurableEvidence, ModelFailure, Termination } from './result.ts'
+import type {
+  Access,
+  Adoption,
+  DecisionsModelRequest,
+  GenerationModelRequest,
+  LlmModelRequest,
+} from './root.ts'
+
+// A named call: a chat, a decision or a generation asked of a model by its name, with what the caller gave and
+// nothing else. Forming its request and reading its end are here once; taking it and waiting for it are the caller's.
+
+/** What Model offers a named call; one that cannot be reached now answers undefined. */
+export type NamedCallPorts<P> = Readonly<{
+  profiles(): ModelProfiles<P> | undefined
+  requests(): ModelRequestPreparation<P> | undefined
+  decisions(): ModelDecisionPreparation<P> | undefined
+  generations(): ModelGenerationPreparation<P> | undefined
+}>
+
+/** Whose call it is: what its request is formed from, the id of the one message of a chat, where requests come from. */
+export type NamedCallOrigin = Readonly<{
+  evidence: DurableEvidence
+  message: string
+  source: Adoption
+}>
+
+/** Why no request is formed. The code is closed; the text is one sentence every caller may show as it is. */
+export type NamedCallRefusal = Readonly<{
+  kind: 'unavailable' | 'refused'
+  code:
+    | 'unreachable'
+    | 'unreadable'
+    | 'unformed'
+    | 'no-such-model'
+    | 'not-selectable'
+    | 'invalid-content'
+    | 'invalid-system'
+    | 'not-a-decision'
+    | 'cannot-generate'
+    | 'prepare'
+  text: string
+}>
+
+export type NamedChat = Readonly<{
+  model: string
+  prompt: string
+  system?: string | undefined
+  media?: readonly ContentReference[] | undefined
+  maxOutputTokens?: number | undefined
+}>
+export type NamedDecision = Readonly<{ model: string; ask: unknown }>
+export type NamedGeneration = Readonly<{
+  model: string
+  parameters: Readonly<Record<string, unknown>>
+}>
+
+type Formed<R> = Promise<Outcome<R, NamedCallRefusal>>
+const refuse = (kind: NamedCallRefusal['kind'], code: NamedCallRefusal['code'], text: string) =>
+  fail<NamedCallRefusal>({ kind, code, text })
+
+function unprepared(failure: ModelFailure, model: string) {
+  switch (failure.kind) {
+    case 'unavailable':
+      return refuse('unavailable', 'unformed', `the request to ${model} cannot be formed now.`)
+    case 'unsupported':
+      return refuse('refused', 'prepare', `${model} does not take ${failure.field}.`)
+    case 'invalid':
+      return refuse(
+        'refused',
+        'prepare',
+        `the request to ${model} is not valid at ${failure.field}: ${failure.reason}.`,
+      )
+    default:
+      return refuse('refused', 'prepare', `the request to ${model} was refused: ${failure.kind}.`)
+  }
+}
+
+function block(id: string, value: object): ContentBlock | undefined {
+  const judged = judgeContentBlock({ id, visibility: { toHuman: true, toModel: true }, ...value })
+  return 'ok' in judged ? judged.ok : undefined
+}
+
+function chatMessage(id: string, { prompt, media = [] }: NamedChat) {
+  const blocks = [
+    block('models-prompt', { kind: 'text', text: prompt }),
+    ...media.map((ref, index) => {
+      const judged = judgeMediaType(ref.mediaType)
+      const modality = 'ok' in judged ? judged.ok.modality : null
+      const kind = modality === 'image' || modality === 'voice' ? modality : 'file'
+      return block(`models-medium-${String(index)}`, { kind, ref, transcript: null })
+    }),
+  ]
+  const message = judgeMessage({ id, role: 'user', blocks })
+  return 'ok' in message ? message.ok : undefined
+}
+
+const chats = (profile: ModelProfile): profile is ModelProfile<'llm'> =>
+  profile.definition.kind === 'llm'
+
+async function chatProfile<P>(
+  profiles: ModelProfiles<P>,
+  access: Access<P>,
+  model: string,
+  source: DurableEvidence,
+): Formed<ModelProfile<'llm'>> {
+  const required = chatNeedOf({ modalities: ['text'], source })
+  const resolved = await profiles.resolve({ ...access, route: model, required })
+  if ('failure' in resolved)
+    return refuse('unavailable', 'unreadable', `the model ${model} cannot be read now.`)
+  if (resolved.ok.kind !== 'resolved' || !chats(resolved.ok.profile))
+    return refuse('refused', 'no-such-model', `no chat model is named ${model}.`)
+  if (resolved.ok.selectable) return succeed(resolved.ok.profile)
+  const why = resolved.ok.reasons.join(', ')
+  return refuse('refused', 'not-selectable', `${model} cannot be used now: ${why}.`)
+}
+
+export async function formNamedChat<P>(
+  ports: NamedCallPorts<P>,
+  access: Access<P>,
+  origin: NamedCallOrigin,
+  chat: NamedChat,
+): Formed<LlmModelRequest> {
+  const { model } = chat
+  const profiles = ports.profiles()
+  const requests = ports.requests()
+  if (profiles === undefined || requests === undefined)
+    return refuse('unavailable', 'unreachable', 'the models cannot be reached now.')
+  const source = origin.evidence
+  const resolved = await chatProfile(profiles, access, model, source)
+  if ('failure' in resolved) return resolved
+  const profile = resolved.ok
+  const message = chatMessage(origin.message, chat)
+  if (message === undefined)
+    return refuse('refused', 'invalid-content', 'the prompt or a named medium is not valid.')
+  const system: ContentBlock[] = []
+  if (chat.system !== undefined) {
+    const said = block('models-system', { kind: 'text', text: chat.system })
+    if (said === undefined)
+      return refuse('refused', 'invalid-system', 'the system text is not valid.')
+    system.push(said)
+  }
+  const prepared = await requests.prepare({
+    ...access,
+    profile,
+    required: { modalities: profile.definition.input, source },
+    assembled: {
+      system,
+      messages: [message],
+      tools: [],
+      toolChoice: 'none',
+      parameters:
+        chat.maxOutputTokens === undefined
+          ? []
+          : [{ kind: 'max-output-tokens', value: String(chat.maxOutputTokens) }],
+      representation: profile.definition.representation,
+      source: origin.source,
+    },
+  })
+  return 'failure' in prepared ? unprepared(prepared.failure, model) : succeed(prepared.ok)
+}
+
+export async function formNamedDecision<P>(
+  ports: NamedCallPorts<P>,
+  access: Access<P>,
+  origin: NamedCallOrigin,
+  { model, ask: given }: NamedDecision,
+): Formed<DecisionsModelRequest> {
+  const decisions = ports.decisions()
+  if (decisions === undefined)
+    return refuse('unavailable', 'unreachable', 'the decision models cannot be reached now.')
+  const ask = judgeDecisionAsk(given)
+  if (ask === null)
+    return refuse(
+      'refused',
+      'not-a-decision',
+      'ask is not a decision: it takes state and questions.',
+    )
+  const prepared = await decisions.prepare({ ...access, model, ask, source: origin.source })
+  return 'failure' in prepared ? unprepared(prepared.failure, model) : succeed(prepared.ok)
+}
+
+export async function formNamedGeneration<P>(
+  ports: NamedCallPorts<P>,
+  access: Access<P>,
+  origin: NamedCallOrigin,
+  { model, parameters }: NamedGeneration,
+): Formed<GenerationModelRequest> {
+  const generations = ports.generations()
+  if (generations === undefined)
+    return refuse('unavailable', 'unreachable', 'the generation models cannot be reached now.')
+  const prepared = await generations.prepare({
+    ...access,
+    model,
+    parameters,
+    source: origin.source,
+  })
+  if ('ok' in prepared) return succeed(prepared.ok)
+  const { failure } = prepared
+  return failure.kind === 'invalid' && failure.field === 'model'
+    ? refuse('refused', 'cannot-generate', `${model} cannot generate for you: ${failure.reason}.`)
+    : unprepared(failure, model)
+}
+
+export type NamedCallEnd =
+  | Readonly<{ kind: 'failed'; cause: string; diagnostic: string }>
+  | Readonly<{ kind: 'interrupted' }>
+  | Readonly<{ kind: 'completed'; limit: boolean }>
+
+export function namedCallEnd(termination: Termination): NamedCallEnd {
+  if (termination.kind === 'failed') {
+    const { cause, diagnostic } = termination.fault
+    return { kind: 'failed', cause, diagnostic }
+  }
+  if (termination.kind === 'interrupted') return { kind: 'interrupted' }
+  return { kind: 'completed', limit: termination.reason === 'limit' }
+}
+
+/** The reply of a chat as text: each text part a line, sealed or still growing. */
+export function namedCallReply(parts: readonly ResultPart[]): string {
+  return parts
+    .flatMap(part => {
+      if (part.kind === 'sealed') return part.block.kind === 'text' ? [part.block.text] : []
+      return part.content === 'text' ? [part.value] : []
+    })
+    .join('\n')
+}
+
+export function namedCallProducts(parts: readonly ResultPart[]) {
+  return parts.flatMap(part =>
+    part.kind === 'sealed' && 'ref' in part.block
+      ? [{ kind: part.block.kind, ref: part.block.ref, facts: part.block.facts }]
+      : [],
+  )
+}

@@ -157,6 +157,13 @@
 - `ModelStreamSelection` · `model-stream.d.ts`
 - `ModelStreamSnapshot` · `model-stream-values.d.ts`
 - `Mutation` · `root.d.ts`
+- `NamedCallEnd` · `named-call.d.ts`
+- `NamedCallOrigin` · `named-call.d.ts`
+- `NamedCallPorts` · `named-call.d.ts`
+- `NamedCallRefusal` · `named-call.d.ts`
+- `NamedChat` · `named-call.d.ts`
+- `NamedDecision` · `named-call.d.ts`
+- `NamedGeneration` · `named-call.d.ts`
 - `OVER_LIMIT_METRICS` · `profile.d.ts`
 - `Observation` · `call-surface.d.ts`
 - `OutputCursor` · `root.d.ts`
@@ -230,6 +237,9 @@
 - `encodeModelOutputV1` · `model-output-v1.d.ts`
 - `faultIsTransient` · `result.d.ts`
 - `faultProblem` · `fault-shape.d.ts`
+- `formNamedChat` · `named-call.d.ts`
+- `formNamedDecision` · `named-call.d.ts`
+- `formNamedGeneration` · `named-call.d.ts`
 - `isModelKind` · `model-kind.d.ts`
 - `isNativeFileType` · `profile.d.ts`
 - `isProfileOf` · `profile.d.ts`
@@ -240,6 +250,9 @@
 - `judgeToolDeclarations` · `profile-codec.d.ts`
 - `mediaLimitMetric` · `profile.d.ts`
 - `meetsNeed` · `profile.d.ts`
+- `namedCallEnd` · `named-call.d.ts`
+- `namedCallProducts` · `named-call.d.ts`
+- `namedCallReply` · `named-call.d.ts`
 - `profileProblems` · `profile-problems.d.ts`
 - `profileResolutionValue` · `profile-codec.d.ts`
 - `projectModelOutputV1` · `model-output-v1.d.ts`
@@ -1581,6 +1594,8 @@ export type { ModelOutputV1, ModelOutputV1Snapshot, ModelOutputV1Delta, ModelOut
 export type * from './call-surface.ts';
 export type * from './decision-call.ts';
 export { DECISION_REPRESENTATION, decisionAnswersBlock, decisionAnswersOf, judgeDecisionAsk, } from './decision-call.ts';
+export type * from './named-call.ts';
+export { formNamedChat, formNamedDecision, formNamedGeneration, namedCallEnd, namedCallProducts, namedCallReply, } from './named-call.ts';
 export type * from './dispatch-facts.ts';
 export type * from './live-call.ts';
 export { LIVE_REPRESENTATION } from './live-call.ts';
@@ -1999,6 +2014,78 @@ export interface ModelStreamReferences<P> {
         reference: ModelInvocationRef;
     }>): Reply<ModelStreamSelection>;
 }
+```
+
+## 声明文件 `named-call.d.ts`
+
+```ts
+import { type ContentReference } from '@omne-harness/content-block';
+import { type Outcome } from '@omne-harness/operation-result';
+import type { ResultPart } from './call-surface.ts';
+import type { ModelDecisionPreparation } from './decision-preparation.ts';
+import type { ModelGenerationPreparation } from './generation-preparation.ts';
+import { type ModelProfiles, type ModelRequestPreparation } from './profile.ts';
+import type { DurableEvidence, Termination } from './result.ts';
+import type { Access, Adoption, DecisionsModelRequest, GenerationModelRequest, LlmModelRequest } from './root.ts';
+export type NamedCallPorts<P> = Readonly<{
+    profiles(): ModelProfiles<P> | undefined;
+    requests(): ModelRequestPreparation<P> | undefined;
+    decisions(): ModelDecisionPreparation<P> | undefined;
+    generations(): ModelGenerationPreparation<P> | undefined;
+}>;
+export type NamedCallOrigin = Readonly<{
+    evidence: DurableEvidence;
+    message: string;
+    source: Adoption;
+}>;
+export type NamedCallRefusal = Readonly<{
+    kind: 'unavailable' | 'refused';
+    code: 'unreachable' | 'unreadable' | 'unformed' | 'no-such-model' | 'not-selectable' | 'invalid-content' | 'invalid-system' | 'not-a-decision' | 'cannot-generate' | 'prepare';
+    text: string;
+}>;
+export type NamedChat = Readonly<{
+    model: string;
+    prompt: string;
+    system?: string | undefined;
+    media?: readonly ContentReference[] | undefined;
+    maxOutputTokens?: number | undefined;
+}>;
+export type NamedDecision = Readonly<{
+    model: string;
+    ask: unknown;
+}>;
+export type NamedGeneration = Readonly<{
+    model: string;
+    parameters: Readonly<Record<string, unknown>>;
+}>;
+type Formed<R> = Promise<Outcome<R, NamedCallRefusal>>;
+export declare function formNamedChat<P>(ports: NamedCallPorts<P>, access: Access<P>, origin: NamedCallOrigin, chat: NamedChat): Formed<LlmModelRequest>;
+export declare function formNamedDecision<P>(ports: NamedCallPorts<P>, access: Access<P>, origin: NamedCallOrigin, { model, ask: given }: NamedDecision): Formed<DecisionsModelRequest>;
+export declare function formNamedGeneration<P>(ports: NamedCallPorts<P>, access: Access<P>, origin: NamedCallOrigin, { model, parameters }: NamedGeneration): Formed<GenerationModelRequest>;
+export type NamedCallEnd = Readonly<{
+    kind: 'failed';
+    cause: string;
+    diagnostic: string;
+}> | Readonly<{
+    kind: 'interrupted';
+}> | Readonly<{
+    kind: 'completed';
+    limit: boolean;
+}>;
+export declare function namedCallEnd(termination: Termination): NamedCallEnd;
+export declare function namedCallReply(parts: readonly ResultPart[]): string;
+export declare function namedCallProducts(parts: readonly ResultPart[]): {
+    kind: "file" | "image" | "voice";
+    ref: Readonly<{
+        storage: string;
+        key: string;
+        mediaType: string;
+        bytes: string;
+        digest: string;
+    }>;
+    facts: import("@omne-harness/content-block").MediaFacts | undefined;
+}[];
+export {};
 ```
 
 ## 声明文件 `profile-codec.d.ts`

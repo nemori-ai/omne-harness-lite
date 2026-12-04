@@ -1,0 +1,50 @@
+import type { ContentReference } from '@omne-harness/content-block'
+import type {
+  DecisionsModelRequest,
+  GenerationModelRequest,
+  LlmModelRequest,
+  NamedCallEnd,
+  NamedCallOrigin,
+  NamedCallPorts,
+  NamedCallRefusal,
+  NamedChat,
+  NamedDecision,
+  NamedGeneration,
+} from '@omne-harness/model-contract'
+import {
+  formNamedChat,
+  formNamedDecision,
+  formNamedGeneration,
+  namedCallEnd,
+} from '@omne-harness/model-contract'
+import { expectTypeOf, it } from 'vitest'
+
+it('each kind of named call forms the fixed request of its kind of model, or says why none is formed', () => {
+  type Formed<F extends (...given: never[]) => unknown> = Awaited<ReturnType<F>>
+  expectTypeOf<Formed<typeof formNamedChat<string>>>().toEqualTypeOf<
+    { ok: LlmModelRequest } | { failure: NamedCallRefusal }
+  >()
+  expectTypeOf<Formed<typeof formNamedDecision<string>>>().toEqualTypeOf<
+    { ok: DecisionsModelRequest } | { failure: NamedCallRefusal }
+  >()
+  expectTypeOf<Formed<typeof formNamedGeneration<string>>>().toEqualTypeOf<
+    { ok: GenerationModelRequest } | { failure: NamedCallRefusal }
+  >()
+  expectTypeOf<NamedCallRefusal['kind']>().toEqualTypeOf<'unavailable' | 'refused'>()
+})
+
+it('a named call is asked with what the caller gave: the ports of Model, whose call it is, and the fields of its kind', () => {
+  expectTypeOf<Parameters<typeof formNamedChat<string>>[0]>().toEqualTypeOf<
+    NamedCallPorts<string>
+  >()
+  expectTypeOf<Parameters<typeof formNamedChat<string>>[2]>().toEqualTypeOf<NamedCallOrigin>()
+  expectTypeOf<NonNullable<NamedChat['media']>[number]>().toEqualTypeOf<ContentReference>()
+  expectTypeOf<NamedDecision['ask']>().toBeUnknown()
+  expectTypeOf<NamedGeneration['parameters'][string]>().toBeUnknown()
+})
+
+it('the end of a named call is one of three, and only a completed one says whether it hit the output limit', () => {
+  expectTypeOf<ReturnType<typeof namedCallEnd>>().toEqualTypeOf<NamedCallEnd>()
+  expectTypeOf<NamedCallEnd['kind']>().toEqualTypeOf<'failed' | 'interrupted' | 'completed'>()
+  expectTypeOf<Extract<NamedCallEnd, { kind: 'completed' }>['limit']>().toBeBoolean()
+})

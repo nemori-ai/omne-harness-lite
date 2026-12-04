@@ -71,6 +71,15 @@ export {
   decisionAnswersOf,
   judgeDecisionAsk,
 } from './decision-call.ts'
+export type * from './named-call.ts'
+export {
+  formNamedChat,
+  formNamedDecision,
+  formNamedGeneration,
+  namedCallEnd,
+  namedCallProducts,
+  namedCallReply,
+} from './named-call.ts'
 export type * from './dispatch-facts.ts'
 export type * from './live-call.ts'
 export { LIVE_REPRESENTATION } from './live-call.ts'

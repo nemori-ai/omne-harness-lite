@@ -1,14 +1,4 @@
-import { createHash } from 'node:crypto'
-import { judgeContentBlock, type ContentBlock } from '@omne-harness/content-block'
-import { judgeMessage } from '@omne-harness/message'
-import { judgeMediaType } from '@omne-harness/modality'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
-import {
-  chatNeedOf,
-  judgeDecisionAsk,
-  type DurableEvidence,
-  type FixedModelRequest,
-} from '@omne-harness/model-contract'
 import type {
   AuthorSegment,
   CheckpointedToolExecutor,
@@ -18,12 +8,13 @@ import type {
 import { describedAdoption } from '@omne-harness/tool-contract/provider'
 import { z } from 'zod'
 import { callWait, callWaitRequest } from './contract.ts'
-import { generated, generationRequest, type Generated } from './generating.ts'
-import { identitiesOf, MODELS_SOURCE } from './identities.ts'
-import { modelsOf, type ModelsCallSource } from './port.ts'
+import { requestOf } from './forming.ts'
+import { generated, type Generated } from './generating.ts'
+import { identitiesOf } from './identities.ts'
+import { modelsOf } from './port.ts'
 import { said, type Said } from './program.ts'
 import { OWNER, type ArgumentsOf, type CallCommand } from './protocol.ts'
-import { NOW, prepareRefusal, refused, unavailable, type Refusal } from './refusals.ts'
+import { NOW, refused, unavailable, type Refusal } from './refusals.ts'
 
 type Segment<R = Said> = Outcome<AuthorSegment<Uint8Array, R>, ToolPrimitiveFailure>
 type CallArgs = ArgumentsOf<'chat' | 'decide'>
@@ -58,116 +49,7 @@ const answerSchema = z.strictObject({
   fault: z.strictObject({ cause: z.string(), diagnostic: z.string() }).nullable(),
 })
 
-const sha256 = (text: string): string => createHash('sha256').update(text).digest('hex')
 const encoder = new TextEncoder()
-/** The evidence of what a chat request is formed from: this call and nothing else. */
-const formedFrom = (source: ModelsCallSource): DurableEvidence => ({
-  owner: OWNER,
-  record: source.call,
-  revision: '1',
-  digest: sha256(`${OWNER}:${source.call}`),
-})
-
-function block(id: string, value: unknown): ContentBlock | undefined {
-  const judged = judgeContentBlock({
-    id,
-    visibility: { toHuman: true, toModel: true },
-    ...(value as object),
-  })
-  return 'ok' in judged ? judged.ok : undefined
-}
-
-/** The one message of a chat: the prompt, then each named medium as a block of its modality. */
-function chatMessage(source: ModelsCallSource, params: ArgumentsOf<'chat'>['params']) {
-  const blocks: ContentBlock[] = []
-  const prompt = block('models-prompt', { kind: 'text', text: params.prompt })
-  if (prompt === undefined) return undefined
-  blocks.push(prompt)
-  for (const [index, ref] of (params.media ?? []).entries()) {
-    const judged = judgeMediaType(ref.mediaType)
-    const modality = 'ok' in judged ? judged.ok.modality : null
-    const kind = modality === 'image' || modality === 'voice' ? modality : 'file'
-    const medium = block(`models-medium-${String(index)}`, { kind, ref, transcript: null })
-    if (medium === undefined) return undefined
-    blocks.push(medium)
-  }
-  const id = `msg_models_${sha256(`${source.call}/message`).slice(0, 40)}`
-  const message = judgeMessage({ id, role: 'user', blocks })
-  return 'ok' in message ? message.ok : undefined
-}
-
-async function chatRequest(
-  source: ModelsCallSource,
-  params: ArgumentsOf<'chat'>['params'],
-): Promise<Outcome<FixedModelRequest, Refusal>> {
-  const profiles = source.profiles()
-  const requests = source.requests()
-  if (profiles === undefined || requests === undefined)
-    return fail(unavailable(`the models cannot be reached now. ${NOW}`))
-  const access = { principal: source.principal, tenant: source.tenant }
-  const required = { modalities: ['text'] as const, source: formedFrom(source) }
-  const resolved = await profiles.resolve({
-    ...access,
-    route: params.model,
-    required: chatNeedOf(required),
-  })
-  if ('failure' in resolved)
-    return fail(unavailable(`the model ${params.model} cannot be read now. ${NOW}`))
-  if (resolved.ok.kind !== 'resolved' || resolved.ok.profile.definition.kind !== 'llm')
-    return fail(refused(`no chat model is named ${params.model}. Use search to list the models.`))
-  if (!resolved.ok.selectable)
-    return fail(refused(`${params.model} cannot be used now: ${resolved.ok.reasons.join(', ')}.`))
-  const profile = resolved.ok.profile as Parameters<typeof requests.prepare>[0]['profile']
-  const message = chatMessage(source, params)
-  if (message === undefined) return fail(refused('the prompt or a named medium is not valid.'))
-  const system =
-    params.system === undefined
-      ? []
-      : [block('models-system', { kind: 'text', text: params.system })]
-  if (system.some(item => item === undefined)) return fail(refused('the system text is not valid.'))
-  const prepared = await requests.prepare({
-    ...access,
-    profile,
-    required: { modalities: profile.definition.input, source: formedFrom(source) },
-    assembled: {
-      system: system as ContentBlock[],
-      messages: [message],
-      tools: [],
-      toolChoice: 'none',
-      parameters:
-        params.maxOutputTokens === undefined
-          ? []
-          : [{ kind: 'max-output-tokens', value: String(params.maxOutputTokens) }],
-      representation: profile.definition.representation,
-      source: MODELS_SOURCE,
-    },
-  })
-  return 'failure' in prepared
-    ? fail(prepareRefusal(prepared.failure, params.model))
-    : succeed(prepared.ok)
-}
-
-async function decideRequest(
-  source: ModelsCallSource,
-  params: ArgumentsOf<'decide'>['params'],
-): Promise<Outcome<FixedModelRequest, Refusal>> {
-  const decisions = source.decisions()
-  if (decisions === undefined)
-    return fail(unavailable(`the decision models cannot be reached now. ${NOW}`))
-  const ask = judgeDecisionAsk(params.ask)
-  if (ask === null)
-    return fail(refused('ask is not a decision: it takes state and questions; see help decide.'))
-  const prepared = await decisions.prepare({
-    principal: source.principal,
-    tenant: source.tenant,
-    model: params.model,
-    ask,
-    source: MODELS_SOURCE,
-  })
-  return 'failure' in prepared
-    ? fail(prepareRefusal(prepared.failure, params.model))
-    : succeed(prepared.ok)
-}
 
 function stateOf(checkpoint: Uint8Array) {
   try {
@@ -217,17 +99,6 @@ function ended(
     kind: 'completed',
     value: said(`done Models ${purpose} ${model}`, data, byProgram),
   })
-}
-
-function requestOf(source: ModelsCallSource, args: ArgumentsOf<CallCommand>) {
-  switch (args.command) {
-    case 'generate':
-      return generationRequest(source, args.params)
-    case 'chat':
-      return chatRequest(source, args.params)
-    case 'decide':
-      return decideRequest(source, args.params)
-  }
 }
 
 async function begin(

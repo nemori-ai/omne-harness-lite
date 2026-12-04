@@ -1278,6 +1278,76 @@
               "pending": false
             }
           ]
+        },
+        {
+          "title": "点名型号的调用：形成请求与读结局",
+          "names": [
+            {
+              "name": "NamedCallPorts",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "NamedCallOrigin",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "NamedCallRefusal",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "NamedChat",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "NamedDecision",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "NamedGeneration",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "NamedCallEnd",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "formNamedChat",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "formNamedDecision",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "formNamedGeneration",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "namedCallEnd",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "namedCallReply",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "namedCallProducts",
+              "kind": "value",
+              "pending": false
+            }
+          ]
         }
       ]
     },
