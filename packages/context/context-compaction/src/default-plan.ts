@@ -35,6 +35,27 @@ const floor = (diagnostic: string): CannotFit => ({
   diagnostic,
 })
 
+// The covered prefix ends before the first work barrier and never between a call and its result:
+// a pair the barrier splits pulls the end back before the call, again until no pair is split.
+function coverageLimit(history: CompactionInput['history']): number {
+  const at = new Map(history.logOrder.map((ref, index) => [ref, index]))
+  const barrier = new Set(history.barriers)
+  const first = history.logOrder.findIndex(ref => barrier.has(ref))
+  let limit = first < 0 ? history.logOrder.length : first
+  for (let moved = true; moved;) {
+    moved = false
+    for (const { result, call } of history.base.pairings) {
+      const callAt = call === null ? undefined : at.get(call)
+      const resultAt = at.get(result)
+      if (callAt !== undefined && callAt < limit && (resultAt === undefined || resultAt >= limit)) {
+        limit = callAt
+        moved = true
+      }
+    }
+  }
+  return limit
+}
+
 // Migrated from the default Request Context policy: calls and results form one retention unit.
 function unitsOf(context: CompactionContext): Unit[] {
   const index = new Map(context.covered.map((entry, at) => [entry.ref, at]))
@@ -53,7 +74,6 @@ function unitsOf(context: CompactionContext): Unit[] {
     const at = index.get(result)
     const callAt = call === null ? undefined : index.get(call)
     if (at !== undefined && callAt !== undefined) parent[find(at)] = find(callAt)
-    else if (at === undefined && callAt !== undefined) forced.add(callAt)
     else if (at !== undefined && call !== null && !visible.has(call)) blocked.add(at)
   }
   for (const ref of context.open) {
@@ -113,9 +133,7 @@ export async function planDefaultCompaction(
   configuration: DefaultCompactionConfiguration = DEFAULT_COMPACTION_CONFIGURATION,
 ): CompactionReply<DefaultCompactionPlan | CannotFit> {
   const history = input.history
-  const barrier = new Set(history.barriers)
-  const boundary = history.logOrder.findIndex(ref => barrier.has(ref))
-  const limitAt = boundary < 0 ? history.logOrder.length : boundary
+  const limitAt = coverageLimit(history)
   const refs = history.logOrder.slice(0, limitAt)
   const last = refs.at(-1)
   if (
