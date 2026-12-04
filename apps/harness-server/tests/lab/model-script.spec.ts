@@ -500,7 +500,7 @@ describe('the operator layer with the model route of the lab gateway', () => {
     const rowOf = (layer: typeof local) =>
       layer.ops.find(op => op.id === 'model-profiles')?.config as Record<string, unknown>
     const lowered = withCompactionTrigger(local, '3')
-    expect(profilesOf(local)['compactionTriggerPercent']).toBe('80')
+    expect(profilesOf(local)['compactionTriggerPercent']).toBe('95')
     expect(profilesOf(lowered)).toEqual({ ...profilesOf(local), compactionTriggerPercent: '3' })
     expect(rowOf(lowered)).toEqual({ ...rowOf(local), compactionTriggerPercent: '3' })
     expect(sendingOf(lowered).sendStage.network).toEqual(sendingOf(local).sendStage.network)
