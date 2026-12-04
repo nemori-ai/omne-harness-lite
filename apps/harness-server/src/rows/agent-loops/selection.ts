@@ -4,7 +4,11 @@ import { LoopSelectionService } from '@omne-harness/agent-cordis-contract/cordis
 import { succeed } from '@omne-harness/operation-result'
 import { loopSelection } from '@omne-harness/session-contract'
 import { sessionKey } from '@omne-harness/session-cordis-contract/cordis'
-import { storageKey, tenantDomainLookupKey } from '@omne-harness/sql-contract/cordis'
+import {
+  sessionDomainLookupKey,
+  storageKey,
+  tenantDomainLookupKey,
+} from '@omne-harness/sql-contract/cordis'
 import { runOfExecution } from '../session-adapters/run-of-execution.ts'
 
 export const SELECTION_OWNER = 'agent-loops'
@@ -21,6 +25,7 @@ export class LoopSelectionImpl extends LoopSelectionService<unknown> {
         {
           storage: ctx.get(storageKey, false) ?? undefined,
           tenantDomainLookup: ctx.get(tenantDomainLookupKey, false) ?? undefined,
+          sessionDomains: ctx.get(sessionDomainLookupKey, false) ?? undefined,
           readWork: session =>
             work()?.readWork({ principal: input.principal, tenant: input.tenant, session }),
         },

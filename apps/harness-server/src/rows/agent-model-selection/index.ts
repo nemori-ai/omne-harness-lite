@@ -8,6 +8,7 @@ import { modelProfilesKey } from '@omne-harness/model-cordis-contract/cordis'
 import { succeed } from '@omne-harness/operation-result'
 import { sessionKey } from '@omne-harness/session-cordis-contract/cordis'
 import { storageKey, tenantDomainLookupKey } from '@omne-harness/sql-contract/cordis'
+import { sessionDomainLookupKey } from '@omne-harness/sql-contract/cordis'
 import { defineRow } from '../../row.ts'
 import { runOfExecution } from '../session-adapters/run-of-execution.ts'
 import { selectModel, type SelectionBindings, type SelectionPorts } from './select.ts'
@@ -37,6 +38,7 @@ export function sessionOfExecution(ctx: Context): SelectionBindings['sessionOf']
       {
         storage: ctx.get(storageKey, false) ?? undefined,
         tenantDomainLookup: ctx.get(tenantDomainLookupKey, false) ?? undefined,
+        sessionDomains: ctx.get(sessionDomainLookupKey, false) ?? undefined,
         readWork: session =>
           sessionWork()?.readWork({ principal: input.principal, tenant: input.tenant, session }),
       },

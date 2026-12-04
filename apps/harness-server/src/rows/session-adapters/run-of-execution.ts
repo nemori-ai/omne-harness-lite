@@ -5,14 +5,21 @@ import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { RunId, SessionFailure, SessionId, WorkSnapshot } from '@omne-harness/session-contract'
 import {
   SESSION_EXECUTION_HANDLER,
+  SESSION_EXECUTION_SESSION_HANDLER,
   SESSION_READ_PROTOCOL,
   decodeSessionExecution,
 } from '@omne-harness/session-storage-sql/participants'
-import type { SqlStorage, TenantDomainLookup } from '@omne-harness/sql-contract'
+import type {
+  SessionDomainLookup,
+  SqlStorage,
+  TenantDomainLookup,
+} from '@omne-harness/sql-contract'
 
 export type RunOfExecutionPorts = Readonly<{
   storage: SqlStorage | undefined
   tenantDomainLookup: TenantDomainLookup | undefined
+  /** Given, the index is the tenant's projection: owner domains keep the record with the session. */
+  sessionDomains: SessionDomainLookup | undefined
   readWork(session: SessionId): Promise<Outcome<WorkSnapshot, SessionFailure>> | undefined
 }>
 
@@ -50,7 +57,10 @@ export async function runOfExecution(
 
   const read = await storage.read({
     domain: domain.domain,
-    handler: SESSION_EXECUTION_HANDLER,
+    handler:
+      ports.sessionDomains === undefined
+        ? SESSION_EXECUTION_HANDLER
+        : SESSION_EXECUTION_SESSION_HANDLER,
     protocol: SESSION_READ_PROTOCOL,
     requestKey: randomUUID(),
     input: { tenant: tenantText.value, execution: input.execution },
