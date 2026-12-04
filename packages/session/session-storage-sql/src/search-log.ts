@@ -33,11 +33,17 @@ function timed<T extends Judged | Extracted>(told: Told<T>): T {
   return { ...told, at: Number.isNaN(at) ? null : at } as unknown as T
 }
 
+function namesPoint(point: unknown): boolean {
+  if (typeof point !== 'object' || point === null) return false
+  const { session, position } = point as { session?: unknown; position?: unknown }
+  const named = (value: unknown) => typeof value === 'string' && value !== ''
+  return named(session) && named(position)
+}
+
 /** How the history search reads the log. It asks no access question: its holder has decided. */
 export function createSessionSearchLog(options: SessionSearchLogOptions): HistoryLogReader {
   const reach = { options }
-  // A domain has two read threads. The search and the follower of the logs take turns at one, so
-  // the other stays free for whoever accepts an input or moves a Run on.
+  // Of a domain's two read threads the search and the log follower share one; the other stays free.
   const lanes = new Map<string, Promise<unknown>>()
   function inTurn<T>(domain: string, run: () => Promise<T>): Promise<T> {
     const turn = (lanes.get(domain) ?? Promise.resolve()).then(run, run)
@@ -49,8 +55,7 @@ export function createSessionSearchLog(options: SessionSearchLogOptions): Histor
     return turn
   }
 
-  // A session's entries live in the session's own domain when the assembly keeps them apart; the
-  // tenant's list answers for the sessions themselves.
+  // A session's entries live in its own domain when the assembly keeps them apart.
   async function targetOf(
     tenant: TenantId,
     session: string | undefined,
@@ -142,18 +147,7 @@ export function createSessionSearchLog(options: SessionSearchLogOptions): Histor
     extract: input => page<Extracted>(input, { kind: 'rows' }),
 
     async judgeAt(input) {
-      // A point that names no session or position is answered without a read.
-      for (const point of input.points as readonly unknown[])
-        if (
-          typeof point !== 'object' ||
-          point === null ||
-          typeof (point as { session?: unknown }).session !== 'string' ||
-          (point as { session: string }).session === '' ||
-          typeof (point as { position?: unknown }).position !== 'string' ||
-          (point as { position: string }).position === ''
-        )
-          return UNAVAILABLE
-      // Points of different sessions read in the domain of each; the answers keep the order asked.
+      if (!(input.points as readonly unknown[]).every(namesPoint)) return UNAVAILABLE
       const bySession = new Map<string, number[]>()
       input.points.forEach((point, at) => {
         const held = bySession.get(point.session) ?? []

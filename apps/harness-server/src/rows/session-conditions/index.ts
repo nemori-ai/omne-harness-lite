@@ -12,7 +12,11 @@ import {
   type DefinitionReading,
 } from '../agent-adoptions/definition-mappings.ts'
 import { sessionKey } from '@omne-harness/session-cordis-contract/cordis'
-import { storageKey, tenantDomainLookupKey } from '@omne-harness/sql-contract/cordis'
+import {
+  sessionDomainLookupKey,
+  storageKey,
+  tenantDomainLookupKey,
+} from '@omne-harness/sql-contract/cordis'
 import { defineRow } from '../../row.ts'
 
 /** The modes of a definition the table does not hold: the defaults a deployment gives what a tenant defines. */
@@ -57,7 +61,13 @@ export function defaultModesOf(
   }
 }
 
-const INJECTS = [definitionMappingsKey, sessionKey, storageKey, tenantDomainLookupKey]
+const INJECTS = [
+  definitionMappingsKey,
+  sessionKey,
+  storageKey,
+  tenantDomainLookupKey,
+  sessionDomainLookupKey,
+]
 
 const plugin: Plugin.Object = {
   name: 'session-conditions',

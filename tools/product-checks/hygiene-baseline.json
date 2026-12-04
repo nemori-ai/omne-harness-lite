@@ -450,7 +450,7 @@
       },
       "packages/session/session-adapters/src/cordis/agent-journal-provider.ts": {
         "count": 1,
-        "longest": 209
+        "longest": 206
       },
       "packages/session/session-adapters/src/cordis/agent-journal.ts": {
         "count": 1,
@@ -462,7 +462,7 @@
       },
       "packages/session/session-adapters/src/cordis/message-handoff.ts": {
         "count": 1,
-        "longest": 418
+        "longest": 411
       },
       "packages/session/session-adapters/src/cordis/tool-log-consumption.ts": {
         "count": 1,
