@@ -28,6 +28,7 @@ import {
   EXECUTION_RECORD_PROTOCOL,
   SESSION_PARTICIPANT,
 } from './participants.ts'
+import { SESSION_DIRECTORY, SESSION_DIRECTORY_MIGRATION } from './session-projection.ts'
 import {
   ADMISSION_ATTEMPT_MIGRATION,
   ADMISSION_ATTEMPT_TABLES,
@@ -122,6 +123,10 @@ const sessionArchiveMigrationRef = Object.freeze({
 const sessionStandingMigrationRef = Object.freeze({
   owner: SESSION_STANDING_MIGRATION.owner,
   id: SESSION_STANDING_MIGRATION.id,
+})
+const directoryMigrationRef = Object.freeze({
+  owner: SESSION_DIRECTORY_MIGRATION.owner,
+  id: SESSION_DIRECTORY_MIGRATION.id,
 })
 const recordMigrationRef = Object.freeze({
   owner: EXECUTION_RECORD_MIGRATION.owner,
@@ -351,21 +356,21 @@ export const HANDLERS: readonly Handler[] = [
   {
     handler: 'session.pending',
     file: 'read-pending',
-    tables: ['sl_pending_idx', 'er_execution'],
-    migrations: [migrationRef, unsettledMigrationRef],
+    tables: ['sl_pending_idx'],
+    migrations: [directoryMigrationRef],
   },
   {
     handler: 'session.search-sessions',
     file: 'read-search-sessions',
-    tables: ['sl_journal', 'sl_session_list'],
-    migrations: [...factMigrations, sessionListMigrationRef],
+    tables: ['sl_session_list'],
+    migrations: [directoryMigrationRef],
     maxRowsRead: 40_010,
   },
   {
     handler: 'session.search-stamp',
     file: 'read-search-stamp',
-    tables: ['sl_journal', 'sl_session_list'],
-    migrations: [...factMigrations, sessionListMigrationRef],
+    tables: ['sl_session_list'],
+    migrations: [directoryMigrationRef],
     maxRowsRead: 4,
   },
   {
@@ -379,14 +384,14 @@ export const HANDLERS: readonly Handler[] = [
     handler: 'session.list',
     file: 'read-session-list',
     tables: ['sl_session_list'],
-    migrations: [sessionStandingMigrationRef],
+    migrations: [directoryMigrationRef],
     maxRowsRead: SESSION_LIST_SCAN_ROWS + 2,
   },
   {
     handler: 'session.list-archived',
     file: 'read-archived-sessions',
     tables: ['sl_session_list', 'sl_session_archive'],
-    migrations: [sessionArchiveMigrationRef, sessionStandingMigrationRef],
+    migrations: [directoryMigrationRef],
     maxRowsRead: SESSION_LIST_SCAN_ROWS + 2,
   },
 
@@ -404,7 +409,7 @@ export const HANDLERS: readonly Handler[] = [
     handler: 'session.scope-owner',
     file: 'read-scope-owner',
     tables: SCOPE_INDEX_TABLES,
-    migrations: [scopeIndexMigrationRef],
+    migrations: [directoryMigrationRef],
     maxRowsRead: 1,
   },
   {
@@ -552,6 +557,7 @@ export function sessionStorageMaterials(
   const participant = module('participant')
   const ordinaryBasis = module('ordinary-basis')
   const record = module('execution-record')
+  const directory = module('session-directory')
   return {
     participants: [
       guardOf(
@@ -609,13 +615,22 @@ export function sessionStorageMaterials(
           ...OPERATION_EVIDENCE_TABLES,
           ...STATE_ITEM_TABLES,
           ...ATTEMPT_GRANT_TABLES,
-          ...SCOPE_INDEX_TABLES,
-          ...SESSION_LIST_TABLES,
-          SESSION_LIST_HELD,
-          ...SESSION_ARCHIVE_TABLES,
+          'sl_commit_time',
         ],
         readTables: [...EXECUTION_RECORD_INDEX_TABLES, 'sl_blob'],
         requiresFacts: [SESSION_COMMIT_BASIS],
+        providesFacts: [],
+        allowedFunctions: [],
+        grouping: 'singleton',
+      },
+      {
+        participant: SESSION_DIRECTORY,
+        protocol: '1',
+        moduleUrl: directory.moduleUrl,
+        codeDigest: directory.digest,
+        ownedTables: ['sl_session_list', 'sl_session_archive', 'sl_pending_idx', 'sl_scope_idx'],
+        readTables: [],
+        requiresFacts: [],
         providesFacts: [],
         allowedFunctions: [],
         grouping: 'singleton',
@@ -644,12 +659,9 @@ export function sessionStorageMaterials(
       migrationOf(PERMISSION_CURRENT_MIGRATION, 'permission-current-migration', [
         attemptGrantMigrationRef,
       ]),
-      migrationOf(scopeIndexMigrationRef, 'scope-index-migration', [migrationRef]),
       migrationOf(sessionListMigrationRef, 'session-list-migration', [stateItemMigrationRef]),
+      migrationOf(SESSION_DIRECTORY_MIGRATION, 'session-directory-migration', []),
       migrationOf(COMPACTION_INDEX_MIGRATION, 'compaction-index-migration', [migrationRef]),
-      migrationOf(sessionArchiveMigrationRef, 'session-archive-migration', [
-        sessionListMigrationRef,
-      ]),
       migrationOf(AUTHORIZATION_CONTEXT_MIGRATION, 'authorization-context-migration', [
         PERMISSION_CURRENT_MIGRATION,
       ]),
@@ -658,9 +670,6 @@ export function sessionStorageMaterials(
         CALL_LEFT_MIGRATION,
       ]),
       migrationOf(FORK_MIGRATION, 'fork-migration', [COMPACTION_INDEX_MIGRATION]),
-      migrationOf(sessionStandingMigrationRef, 'session-standing-migration', [
-        sessionArchiveMigrationRef,
-      ]),
       migrationOf(preadmissionMigrationRef, 'preadmission-migration', [recordMigrationRef]),
       migrationOf(admissionAttemptMigrationRef, 'admission-attempt-migration', [
         recordMigrationRef,

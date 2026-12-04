@@ -1,13 +1,14 @@
 import { big, handler, oneRow } from './support.ts'
 
-// Whether the logs of a tenant moved since a list of them was read: how many sessions it has, the
-// sum of their heads, how many are archived. Heads only rise, so equal stamps are equal lists.
+// Whether the directory of a tenant moved since it was read: how many sessions it lists, the sum
+// of their commit sequences, how many are archived. Sequences only rise, so equal stamps are equal
+// directories.
 export default handler('session.search-stamp', (raw, port) => {
   const { tenant } = raw as unknown as { tenant: unknown }
   if (typeof tenant !== 'string' || tenant === '') throw new Error('invalid input')
   const heads = oneRow(
     port,
-    'SELECT COUNT(*) AS n, COALESCE(SUM(tail), 0) AS total FROM sl_journal WHERE tenant = ? LIMIT 1',
+    'SELECT COUNT(*) AS n, COALESCE(SUM(seq), 0) AS total FROM sl_session_list WHERE tenant = ? LIMIT 1',
     [tenant],
   )
   const archived = oneRow(
