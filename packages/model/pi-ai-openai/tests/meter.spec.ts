@@ -14,6 +14,7 @@ import {
   MARGIN_SOURCE,
   message,
   officialProfile,
+  ownerOf,
   recordNamed,
   stateBlock,
   supplierOf,
@@ -21,7 +22,12 @@ import {
   thinkingBlock,
   type RequestParts,
 } from './support/openai.ts'
-import { OPENAI_REASONING_FORMAT, type OpenAiRecord } from '@omne-harness/pi-ai-openai'
+import {
+  OPENAI_REASONING_FORMAT,
+  OPENAI_RECORDS,
+  type OpenAiRecord,
+} from '@omne-harness/pi-ai-openai'
+import { LAB_CHAT as LAB, LAB_OWNER, LAB_SCOPE } from './support/lab.ts'
 import { TOKENIZER } from './support/openai.ts'
 
 const tokens = (
@@ -134,7 +140,6 @@ async function planAndMeasure(
   return { measured, tokenInput: representation.tokenInput }
 }
 
-const SOL = recordNamed('openai/gpt-5.6-sol')
 const ASTRA = recordNamed('openai/gpt-6-astra')
 const o200k = getEncoding('o200k_base')
 
@@ -179,7 +184,7 @@ function carriedState(
 
 describe('measure', () => {
   it('estimates the visible projection with the o200k proxy and the configured margin', async () => {
-    const { measured, tokenInput } = await planAndMeasure(SOL, {
+    const { measured, tokenInput } = await planAndMeasure(LAB, {
       system: [textBlock('s1', 'instruction')],
       messages: [message('u1', 'user', [textBlock('b1', 'hello <|endoftext|> world')])],
       parameters: [{ kind: 'max-output-tokens', value: '128' }],
@@ -190,23 +195,23 @@ describe('measure', () => {
     expect(measured.ok.counting).toHaveLength(1)
     expect(measured.ok.checks).toEqual([
       {
-        supplier: supplierOf(SOL).adoption,
+        supplier: supplierOf(LAB).adoption,
         metric: 'input-tokens',
         subject: 'request',
         measurement: {
           kind: 'estimate',
           amount: String(amount),
           margin: String(Math.ceil(amount / 10)),
-          method: componentAdoption(OPENAI_OWNER, SOL, 'meter'),
+          method: componentAdoption(LAB_OWNER, LAB, 'meter'),
           marginSource: MARGIN_SOURCE,
         },
         limit: '922000',
         constraint: {
-          profile: officialProfile(SOL).adoption,
+          profile: officialProfile(LAB).adoption,
           upstream: {
             kind: 'finite',
             amount: '922000',
-            source: componentAdoption(OPENAI_OWNER, SOL, 'evidence'),
+            source: componentAdoption(LAB_OWNER, LAB, 'evidence'),
           },
         },
       },
@@ -214,42 +219,46 @@ describe('measure', () => {
     expect(writeJsonText(tokenInput)).toContain('"role":"system"')
   })
 
-  it.each([
-    'openai/gpt-5.6-sol',
-    'openai/gpt-5.6-sol-pro',
-    'openai/gpt-5.6-terra',
-    'openai/gpt-5.6-terra-pro',
-    'openai/gpt-5.6-luna',
-    'openai/gpt-5.6-luna-pro',
-  ])('%s has no estimate for carried encrypted reasoning and never tokenizes it', async name => {
-    const record = recordNamed(name)
-    for (const mixed of [false, true]) {
-      const { format, payload } = carriedState(record, mixed)
-      const blocks = mixed
-        ? [textBlock('t1', 'Visible answer.'), stateBlock('s1', payload)]
-        : [stateBlock('s1', payload)]
-      const { measured, tokenInput } = await planAndMeasure(record, {
-        messages: [
-          message('u1', 'user', [textBlock('b1', 'hello')]),
-          message('a1', 'assistant', blocks, {
-            replay: { scope: `openrouter/${name}`, format, at: [mixed ? 1 : 0] },
-          }),
-          message('u2', 'user', [textBlock('b2', 'next')]),
-        ],
-      })
-      expect(measured).toEqual({
-        failure: {
-          kind: 'unavailable',
-          dependency: '@omne-harness/pi-ai-openai',
-          diagnostic: 'encrypted-reasoning-not-countable',
-        },
-      })
-      expect(writeJsonText(tokenInput)).not.toContain('fixture-only-ciphertext')
-    }
-  })
+  // A record that binds its reasoning to the prefix carries none of it here: these histories hold
+  // no prefix digest.
+  const UNBOUND = [LAB, ...OPENAI_RECORDS].filter(
+    (record: OpenAiRecord) => !('engine' in record) || record.replay.binding === 'none',
+  )
+  it.each(UNBOUND.map(record => [record.name, record] as const))(
+    '%s has no estimate for carried encrypted reasoning and never tokenizes it',
+    async (_name, record) => {
+      for (const mixed of [false, true]) {
+        const { format, payload } = carriedState(record, mixed)
+        const blocks = mixed
+          ? [textBlock('t1', 'Visible answer.'), stateBlock('s1', payload)]
+          : [stateBlock('s1', payload)]
+        const { measured, tokenInput } = await planAndMeasure(record, {
+          messages: [
+            message('u1', 'user', [textBlock('b1', 'hello')]),
+            message('a1', 'assistant', blocks, {
+              replay: {
+                scope: `${record.route.provider}/${record.route.model}`,
+                format,
+                at: [mixed ? 1 : 0],
+              },
+            }),
+            message('u2', 'user', [textBlock('b2', 'next')]),
+          ],
+        })
+        expect(measured).toEqual({
+          failure: {
+            kind: 'unavailable',
+            dependency: ownerOf(record),
+            diagnostic: 'encrypted-reasoning-not-countable',
+          },
+        })
+        expect(writeJsonText(tokenInput)).not.toContain('fixture-only-ciphertext')
+      }
+    },
+  )
 
   it('estimates history whose reasoning is visible thinking only', async () => {
-    const { measured, tokenInput } = await planAndMeasure(SOL, {
+    const { measured, tokenInput } = await planAndMeasure(LAB, {
       messages: [
         message('u1', 'user', [textBlock('b1', 'hello')]),
         message(
@@ -258,7 +267,7 @@ describe('measure', () => {
           [thinkingBlock('k1', 'Consider the visible facts.'), textBlock('t1', 'Answer.')],
           {
             replay: {
-              scope: 'openrouter/openai/gpt-5.6-sol',
+              scope: LAB_SCOPE,
               format: 'openai-responses-v1',
               at: [],
             },
@@ -343,7 +352,7 @@ describe('measure', () => {
   })
 
   it('writes no instruction unit for a request without an instruction', async () => {
-    const { tokenInput } = await planAndMeasure(SOL, {
+    const { tokenInput } = await planAndMeasure(LAB, {
       messages: [message('u1', 'user', [textBlock('b1', 'hello')])],
     })
     const written = writeJsonText(tokenInput)
@@ -352,7 +361,7 @@ describe('measure', () => {
   })
 
   it.each([
-    ['chat-completions', SOL, 'system'],
+    ['chat-completions', LAB, 'system'],
     ['Responses', ASTRA, 'developer'],
   ] as const)(
     'on %s writes the instruction in the role the interface sends it in and the image with the auto detail',
@@ -385,7 +394,7 @@ describe('measure', () => {
 
   it('refuses a representation of another adoption', async () => {
     const parts = { messages: [message('u1', 'user', [textBlock('b1', 'hi')])] }
-    const other = await planAndMeasure(SOL, parts, value => ({
+    const other = await planAndMeasure(LAB, parts, value => ({
       ...value,
       adoption: componentAdoption(OPENAI_OWNER, ASTRA, 'representation'),
     }))
@@ -393,7 +402,7 @@ describe('measure', () => {
       failure: {
         kind: 'unsupported',
         field: 'representation',
-        adapter: componentAdoption(OPENAI_OWNER, SOL, 'meter'),
+        adapter: componentAdoption(LAB_OWNER, LAB, 'meter'),
       },
     })
   })

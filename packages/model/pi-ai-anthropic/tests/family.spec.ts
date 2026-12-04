@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { writeJsonText } from '@omne-harness/json-text'
 import { composeFamilies, recordAdoption } from '@omne-harness/pi-ai-transport'
+import { componentAdoption } from '@omne-harness/pi-ai-transport/family-kit'
 import {
   createAnthropicFamily,
   ANTHROPIC_OWNER,
@@ -7,7 +9,15 @@ import {
   anthropicTokenizerResources,
   type AnthropicRecord,
 } from '@omne-harness/pi-ai-anthropic'
-import { CONFIG, FAMILY, recordNamed, supplierOf } from './support/anthropic.ts'
+import { defineAnthropicFamily } from '@omne-harness/pi-ai-anthropic/testing'
+import {
+  CONFIG,
+  encodeInput,
+  FAMILY,
+  fixedRequest,
+  recordNamed,
+  supplierOf,
+} from './support/anthropic.ts'
 
 const RECORDS: readonly AnthropicRecord[] = ANTHROPIC_RECORDS
 const SONNET = recordNamed('anthropic/claude-sonnet-5')
@@ -26,6 +36,48 @@ describe('createAnthropicFamily', () => {
   it('cannot be composed with a second family of the same owner', () => {
     expect(() => composeFamilies([FAMILY, createAnthropicFamily(CONFIG)])).toThrow(RangeError)
   })
+})
+
+describe('defineAnthropicFamily', () => {
+  const CURRENT = RECORDS.filter(record => record.status === 'current')
+  const OWNER = 'pi-ai-anthropic-lab'
+
+  it.each(CURRENT.map(record => [record.name, record] as const))(
+    '%s binds under the owner it is given: adoption and meter',
+    async (_name, record) => {
+      const family = defineAnthropicFamily(OWNER, [record], CONFIG, () => ({}))
+      const supplier = { ...supplierOf(record), adoption: recordAdoption(OWNER, record) }
+      const acquired = await composeFamilies([family]).acquire(supplier, live())
+      if (!('ok' in acquired)) throw new Error(JSON.stringify(acquired.failure))
+      expect(acquired.ok.adoption).toEqual(recordAdoption(OWNER, record))
+      expect(acquired.ok.counting.meter).toEqual(componentAdoption(OWNER, record, 'meter'))
+      await acquired.ok.release()
+    },
+  )
+
+  it.each(CURRENT.map(record => [record.name, record] as const))(
+    '%s binds the effort mapping it is given: xhigh goes out only when the mapping holds it',
+    async (_name, record) => {
+      const request = fixedRequest(record, {
+        parameters: [{ kind: 'reasoning-effort', value: 'xhigh' }],
+      })
+      for (const [efforts, effort] of [
+        [() => ({}), null],
+        [() => ({ xhigh: 'xhigh' as const }), 'xhigh'],
+      ] as const) {
+        const family = defineAnthropicFamily(ANTHROPIC_OWNER, [record], CONFIG, efforts)
+        const acquired = await composeFamilies([family]).acquire(supplierOf(record), live())
+        if (!('ok' in acquired)) throw new Error(JSON.stringify(acquired.failure))
+        const encoded = acquired.ok.encode(encodeInput(request))
+        await acquired.ok.release()
+        if (effort === null) expect(encoded).toMatchObject({ failure: { kind: 'unsupported' } })
+        else {
+          if (!('ok' in encoded)) throw new Error(JSON.stringify(encoded.failure))
+          expect(writeJsonText(encoded.ok.body)).toContain(`"${effort}"`)
+        }
+      }
+    },
+  )
 })
 
 describe('acquire', () => {

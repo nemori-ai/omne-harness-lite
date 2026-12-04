@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { createTestModelDependencies } from '@omne-harness/model/testing'
 import type { ModelPreparationLease, ModelProfile } from '@omne-harness/model-contract'
-import { OPENAI_RECORDS } from '@omne-harness/pi-ai-openai'
-import { composeFamilies } from '@omne-harness/pi-ai-transport'
+import { OPENAI_OWNER, OPENAI_RECORDS } from '@omne-harness/pi-ai-openai'
+import { composeFamilies, recordAdoption } from '@omne-harness/pi-ai-transport'
 import {
   assembleLocalModel,
   type LocalModelConfig,
@@ -25,9 +25,10 @@ const ACCESS = (() => {
 })()
 
 function openAiProfile(): ModelProfile<'llm'> {
+  const record = OPENAI_RECORDS.find(item => item.name === MODEL)
+  if (record === undefined) throw new Error(`no record ${MODEL}`)
   return officialProfile({
-    family: 'pi-ai-openai',
-    model: MODEL,
+    supplier: recordAdoption(OPENAI_OWNER, record),
     retryPolicy: { owner: 'tests', name: 'retry', revision: '1', digest: '0'.repeat(64) },
   })
 }

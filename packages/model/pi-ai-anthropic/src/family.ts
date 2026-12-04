@@ -2,6 +2,7 @@ import type { PiChatBinding, PiFamily } from '@omne-harness/pi-ai-transport'
 import {
   byteLimitOf,
   defineGatewayFamily,
+  type EffortMappingOf,
   type GatewayFamilyConfig,
 } from '@omne-harness/pi-ai-transport/family-kit'
 import { bindMessages } from '@omne-harness/pi-ai-transport/messages'
@@ -9,28 +10,39 @@ import type { TiktokenExecutor, TiktokenResources } from '@omne-harness/tokenize
 import { createAnthropicMeter } from './meter.ts'
 import { ANTHROPIC_OWNER } from './owner.ts'
 import { effortMapping } from './profiles.ts'
+import type { AnthropicRecord } from './record.ts'
 import { ANTHROPIC_RECORDS } from './records.ts'
 
 export type AnthropicFamilyConfig = GatewayFamilyConfig &
   Readonly<{ tokenizer: TiktokenResources; executor: Pick<TiktokenExecutor, 'acquire'> }>
 
-export function createAnthropicFamily(config: AnthropicFamilyConfig): PiFamily<PiChatBinding> {
+/** A family of the Messages engine and the Anthropic meter over the given records, published under the given owner. */
+export function defineAnthropicFamily(
+  owner: string,
+  records: readonly AnthropicRecord[],
+  config: AnthropicFamilyConfig,
+  efforts: EffortMappingOf<AnthropicRecord>,
+): PiFamily<PiChatBinding> {
   return defineGatewayFamily({
-    owner: ANTHROPIC_OWNER,
+    owner,
     title: 'Anthropic',
-    records: ANTHROPIC_RECORDS,
+    records,
     config,
     bind(record, { supplier, tokenizer, release }) {
       const imageBytes = byteLimitOf(record, 'image-bytes')
       return bindMessages({
         record,
-        bindingEfforts: effortMapping(record),
+        bindingEfforts: efforts(record),
         supplier,
-        meter: createAnthropicMeter(record, tokenizer, config.margin),
+        meter: createAnthropicMeter(owner, record, tokenizer, config.margin),
         limits: config.limits,
         ...(imageBytes === undefined ? {} : { imageBytes }),
         release,
       })
     },
   })
+}
+
+export function createAnthropicFamily(config: AnthropicFamilyConfig): PiFamily<PiChatBinding> {
+  return defineAnthropicFamily(ANTHROPIC_OWNER, ANTHROPIC_RECORDS, config, effortMapping)
 }

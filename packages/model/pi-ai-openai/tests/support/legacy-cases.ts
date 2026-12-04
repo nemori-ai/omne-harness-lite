@@ -1,5 +1,6 @@
 import type { RequestParts } from './openai.ts'
-import { message, stateBlock, textBlock } from './openai.ts'
+import { chatRecordNamed, message, stateBlock, textBlock } from './openai.ts'
+import { LAB_CHAT } from './lab.ts'
 
 export type Slot = 'record' | 'case'
 
@@ -24,8 +25,13 @@ function raw(data: string): string {
 
 const DONE = raw('[DONE]')
 
+/** The upstream model a record is routed to: what its bodies name and its streams report. */
+function routeOf(record: string): string {
+  return chatRecordNamed(record).route.model
+}
+
 function serving(record: string): Readonly<{ model: string; provider: string }> {
-  return { model: record, provider: 'OpenAI' }
+  return { model: routeOf(record), provider: 'OpenAI' }
 }
 
 function choice(delta: object, finish?: string): object {
@@ -106,7 +112,7 @@ function counted(name: string, lexeme: string | null): object {
 }
 
 function account(record: string, counts: Counts, cost: string | null = null): object {
-  const input = record.endsWith('-pro') ? null : counts.input
+  const input = chatRecordNamed(record).rules.usage === 'unknown-scope/1' ? null : counts.input
   return {
     kind: 'account',
     event: 'usage',
@@ -160,7 +166,7 @@ function basicBody(record: string): unknown {
       { content: 'keep going', role: 'developer' },
       { content: 'hello', role: 'user' },
     ],
-    model: record,
+    model: routeOf(record),
     provider: PROVIDER,
     store: false,
     stream: true,
@@ -171,6 +177,7 @@ function basicBody(record: string): unknown {
 // interface have streams captured from the gateway instead (tests/live/capture-records.ts).
 const ASTRA_PRO = 'openai/gpt-6-astra-pro'
 const SOL = 'openai/gpt-5.6-sol'
+const LAB = LAB_CHAT.name
 
 function basicCase(
   input: Omit<FixtureCase, 'request' | 'body' | 'slot' | 'record'> &
@@ -190,10 +197,10 @@ const ENCRYPTED_DETAIL = {
 const ENCRYPTED_PAYLOAD =
   '{"data":"ENCRYPTED_NEVER_TOKENIZE","format":"openai-responses-v1","id":"rs-local","index":0,"type":"reasoning.encrypted"}'
 
-function encryptedReplay(record: string): FixtureCase {
+function encryptedReplay(record: string, slot: Slot): FixtureCase {
   return {
-    id: `encrypted-replay-${record.slice('openai/'.length)}`,
-    slot: 'record',
+    id: `encrypted-replay-${record.slice(record.indexOf('/') + 1)}`,
+    slot,
     record,
     source:
       'openai-encrypted-replay.spec.ts:49-171 "public TLS runs three rounds, estimates O once, preserves ciphertext and rejects unverifiable mappings" (stream :55-72; round-two request :88-104, :145-158)',
@@ -205,7 +212,11 @@ function encryptedReplay(record: string): FixtureCase {
           'assistant',
           [textBlock('b0', 'visible answer'), stateBlock('b1', ENCRYPTED_PAYLOAD)],
           {
-            replay: { scope: `openrouter/${record}`, format: 'openai-responses-v1', at: [1] },
+            replay: {
+              scope: `openrouter/${routeOf(record)}`,
+              format: 'openai-responses-v1',
+              at: [1],
+            },
           },
         ),
         message('u2', 'user', [textBlock('b2', 'next 1')]),
@@ -222,7 +233,7 @@ function encryptedReplay(record: string): FixtureCase {
         { content: 'visible answer', reasoning_details: [ENCRYPTED_DETAIL], role: 'assistant' },
         { content: 'next 1', role: 'user' },
       ],
-      model: record,
+      model: routeOf(record),
       provider: PROVIDER,
       reasoning: { effort: 'low' },
       store: false,
@@ -335,7 +346,8 @@ const INVALID_REFUSALS: readonly Readonly<{ id: string; value: unknown }>[] = [
 ]
 
 export const LEGACY_CASES: readonly FixtureCase[] = [
-  encryptedReplay(SOL),
+  encryptedReplay(SOL, 'record'),
+  encryptedReplay(LAB, 'case'),
   basicCase({
     id: 'rf-v1-v2-same-frame-order',
     record: ASTRA_PRO,
@@ -385,7 +397,7 @@ export const LEGACY_CASES: readonly FixtureCase[] = [
     stream: toolOrderStream(ASTRA_PRO, false),
     facts: [...TOOL_ORDER_FACTS, failed('upstream-protocol', 'tool-call-without-id')],
   }),
-  trailingUsage(SOL, 'stop', { kind: 'completed', fact: completed('stop') }, 'rf-v4-stop', 'case'),
+  trailingUsage(LAB, 'stop', { kind: 'completed', fact: completed('stop') }, 'rf-v4-stop', 'case'),
   trailingUsage(
     'openai/gpt-6-sol-pro',
     'tool_calls',
@@ -393,7 +405,7 @@ export const LEGACY_CASES: readonly FixtureCase[] = [
     'rf-v4-tool-calls',
   ),
   trailingUsage(
-    SOL,
+    LAB,
     'length',
     { kind: 'completed', fact: completed('limit') },
     'rf-v4-length',

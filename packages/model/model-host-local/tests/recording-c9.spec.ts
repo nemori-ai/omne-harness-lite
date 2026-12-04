@@ -10,6 +10,7 @@ import { officialProfile } from './support/profiles.ts'
 import {
   continuedRequest,
   firstRoundRequest,
+  modelOf,
   RECORD_CASES,
   type RecordCaseName,
 } from './support/recording-cases.ts'
@@ -101,8 +102,7 @@ describe('C9: the estimate of the continued request against the real input of th
         const reply = next.messages[1]
         if (reply === undefined) throw new Error('the next request has no reply')
         const profile = officialProfile({
-          family: firstCase.family,
-          model: firstCase.model,
+          supplier: first.suppliers[0].adoption,
           retryPolicy: first.retryPolicy,
         })
         const lineage: PreparationLineage = {
@@ -181,8 +181,8 @@ describe('C9: the estimate of the continued request against the real input of th
         if (out !== undefined && out !== '') {
           mkdirSync(out, { recursive: true })
           const evidence = {
-            family: firstCase.family,
-            model: firstCase.model,
+            record: firstCase.record.name,
+            model: modelOf(firstCase),
             rounds: {
               first: {
                 payloadDigest: firstRound.payloadDigest,

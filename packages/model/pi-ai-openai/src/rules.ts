@@ -17,7 +17,6 @@ import type {
   ReplayWire,
   VendorHooks,
 } from '@omne-harness/pi-ai-transport/chat-completions'
-import { OPENAI_OWNER } from './owner.ts'
 import type { OpenAiChatRecord } from './record.ts'
 
 /** The format the gateway writes on an encrypted reasoning detail of the chat-completions interface. */
@@ -26,7 +25,7 @@ const DETAIL_FORMAT = 'openai-responses-v1'
 const REDACTED = '[REDACTED]'
 const ENCRYPTED = 'reasoning.encrypted'
 
-type RuleOf<H> = (record: OpenAiChatRecord) => H
+type RuleOf<H> = (owner: string, record: OpenAiChatRecord) => H
 
 function stringMember(raw: Readonly<Record<string, JsonValue>>, key: string): string | null {
   const value = raw[key]
@@ -187,8 +186,8 @@ export const USAGE_RULES = {
 
 export type UsageRuleName = keyof typeof USAGE_RULES
 
-function objectRoot(record: OpenAiChatRecord): VendorHooks['toolSchema'] {
-  const adapter = recordAdoption(OPENAI_OWNER, record)
+function objectRoot(owner: string, record: OpenAiChatRecord): VendorHooks['toolSchema'] {
+  const adapter = recordAdoption(owner, record)
   return schema =>
     schema.kind === 'object'
       ? { ok: schema }
@@ -207,15 +206,15 @@ export const CHECK_RULES = {
 
 export type CheckRuleName = keyof typeof CHECK_RULES
 
-export function hooksOf(record: OpenAiChatRecord): VendorHooks {
+export function hooksOf(owner: string, record: OpenAiChatRecord): VendorHooks {
   const reasoning: RuleOf<ReasoningCodec | null> = REASONING_RULES[record.rules.reasoning]
   const usage: RuleOf<VendorHooks['usage']> = USAGE_RULES[record.rules.usage]
   const toolSchema: RuleOf<VendorHooks['toolSchema']> = TOOL_SCHEMA_RULES[record.rules.toolSchema]
   const check: RuleOf<VendorHooks['check']> = CHECK_RULES[record.rules.check]
   return Object.freeze({
-    reasoning: reasoning(record),
-    usage: usage(record),
-    toolSchema: toolSchema(record),
-    check: check(record),
+    reasoning: reasoning(owner, record),
+    usage: usage(owner, record),
+    toolSchema: toolSchema(owner, record),
+    check: check(owner, record),
   })
 }

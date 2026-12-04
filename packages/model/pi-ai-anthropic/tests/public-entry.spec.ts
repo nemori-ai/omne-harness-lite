@@ -11,3 +11,8 @@ it('the root entry exports the family factory, the profiles, the resources and t
     'officialAnthropicProfiles',
   ])
 })
+
+it('the subpath entry testing exports the family over a given record table', async () => {
+  const testing: object = await import('@omne-harness/pi-ai-anthropic/testing')
+  expect(Object.keys(testing).toSorted()).toEqual(['defineAnthropicFamily'])
+})

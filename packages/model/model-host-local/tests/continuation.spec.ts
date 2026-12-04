@@ -11,54 +11,40 @@ import {
   type ResultPart,
 } from '@omne-harness/model-contract'
 import { judgeModelRequest, messagesWitness } from '@omne-harness/model-contract/provider'
-import { ANTHROPIC_RECORDS } from '@omne-harness/pi-ai-anthropic'
-import { OPENAI_RECORDS } from '@omne-harness/pi-ai-openai'
 import { createCertificate, startHttpsServer, type HttpsFixture } from './support/https-server.ts'
 import { assembleLocalHost, decoded, MARGIN_PERCENT, isGatewayPath } from './support/local-host.ts'
 import { inputEstimate, known, measureOn } from './support/metering.ts'
 import { officialProfile } from './support/profiles.ts'
-import { readRecordFixture, type FamilyName, type RecordFixture } from './support/records.ts'
+import { LAB_ANTHROPIC, LAB_OPENAI, readLabFixture, type LabRecord } from './support/lab.ts'
+import type { RecordFixture } from './support/records.ts'
 
 type Case = Readonly<{
-  family: FamilyName
-  name: string
+  record: LabRecord
   outputGroup: string
   historyCarriesState: boolean
 }>
 
 const CASES: readonly Case[] = [
   {
-    family: 'pi-ai-openai',
-    name: 'openai/gpt-5.6-sol',
+    record: LAB_OPENAI,
     outputGroup: 'openai-complete-output-group-workload-estimated/1',
     historyCarriesState: true,
   },
   {
-    family: 'pi-ai-anthropic',
-    name: 'anthropic/claude-sonnet-5',
+    record: LAB_ANTHROPIC,
     outputGroup: 'anthropic-complete-signed-encrypted-output-zero-framing-estimated/1',
     historyCarriesState: false,
   },
 ]
 const ANCHORED = '+continuation-anchored/1'
 
-function recordOf(item: Case) {
-  const records =
-    item.family === 'pi-ai-openai'
-      ? OPENAI_RECORDS.filter(record => record.name === item.name && record.status === 'current')
-      : ANTHROPIC_RECORDS.filter(record => record.name === item.name && record.status === 'current')
-  const [record] = records
-  if (record === undefined) throw new Error(`no record ${item.name}`)
-  return { route: record.route, fixture: readRecordFixture(item.family, record) }
-}
-
 const certificate = createCertificate()
 let server: HttpsFixture
 let directory: string
 beforeAll(async () => {
   directory = realpathSync(mkdtempSync(join(tmpdir(), 'model-host-local-continuation-')))
-  const streams = new Map(
-    CASES.map(item => [item.name, recordOf(item).fixture.stream] satisfies [string, string]),
+  const streams = new Map<string, string>(
+    CASES.map(item => [item.record.route.model, readLabFixture(item.record).stream]),
   )
   server = await startHttpsServer(certificate, (res, request) => {
     const model: unknown = Reflect.get(Object(JSON.parse(request.body)), 'model')
@@ -183,10 +169,10 @@ async function settleReadAndClean(local: ReturnType<typeof assembleLocalHost>) {
 }
 
 describe('the next request continues a settled and cleaned call X through the assembled host', () => {
-  it.each(CASES.map((item): [string, Case] => [item.name, item]))(
+  it.each(CASES.map((item): [string, Case] => [item.record.name, item]))(
     '%s: the anchor is X’s real input total, the margin covers only the estimate, and the reasoning unit counts as X’s output',
     async (name, item) => {
-      const { route, fixture } = recordOf(item)
+      const fixture = readLabFixture(item.record)
       const local = assembleLocalHost({
         request: fixture.request,
         label: `continued-${name.replace(/[^a-z0-9]/gu, '-')}`,
@@ -217,8 +203,7 @@ describe('the next request continues a settled and cleaned call X through the as
         const withReply = nextRequest(fixture, [reply, NEXT_USER])
         const withoutReply = nextRequest(fixture, [NEXT_USER])
         const profile = officialProfile({
-          family: item.family,
-          model: route.model,
+          supplier: fixture.request.suppliers[0].adoption,
           retryPolicy: fixture.request.retryPolicy,
         })
         const reasoned: PreparationLineage = {
@@ -262,10 +247,10 @@ describe('the next request continues a settled and cleaned call X through the as
     },
   )
 
-  it.each(CASES.map((item): [string, Case] => [item.name, item]))(
+  it.each(CASES.map((item): [string, Case] => [item.record.name, item]))(
     '%s: another tenant that names X gets byte for byte what a call that does not exist gives',
     async (name, item) => {
-      const { route, fixture } = recordOf(item)
+      const fixture = readLabFixture(item.record)
       const local = assembleLocalHost({
         request: fixture.request,
         label: `foreign-${name.replace(/[^a-z0-9]/gu, '-')}`,
@@ -283,8 +268,7 @@ describe('the next request continues a settled and cleaned call X through the as
         const withReply = nextRequest(fixture, [reply, NEXT_USER])
         const withoutReply = nextRequest(fixture, [NEXT_USER])
         const profile = officialProfile({
-          family: item.family,
-          model: route.model,
+          supplier: fixture.request.suppliers[0].adoption,
           retryPolicy: fixture.request.retryPolicy,
         })
         const missing = decoded(decodeModelCallId('mcall_never-admitted'))

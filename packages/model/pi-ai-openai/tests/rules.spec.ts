@@ -2,11 +2,8 @@ import { describe, expect, it } from 'vitest'
 import type { JsonValue } from '@omne-harness/json-text'
 import type { GatewayUsage, ReasoningDetail } from '@omne-harness/pi-ai-transport/chat-completions'
 import { recordAdoption } from '@omne-harness/pi-ai-transport'
-import { OPENAI_OWNER } from '@omne-harness/pi-ai-openai'
 import { hooksOf, REASONING_RULES, TOOL_SCHEMA_RULES, USAGE_RULES } from '../src/rules.ts'
-import { chatRecordNamed } from './support/openai.ts'
-
-const SOL = chatRecordNamed('openai/gpt-5.6-sol')
+import { LAB_CHAT as LAB, LAB_OWNER } from './support/lab.ts'
 
 function str(value: string): JsonValue {
   return { kind: 'string', value }
@@ -211,7 +208,7 @@ describe('usage', () => {
 })
 
 describe('object-root/1', () => {
-  const toolSchema = TOOL_SCHEMA_RULES['object-root/1'](SOL)
+  const toolSchema = TOOL_SCHEMA_RULES['object-root/1'](LAB_OWNER, LAB)
 
   it('passes an object schema unchanged and refuses any other root', () => {
     const schema: JsonValue = { kind: 'object', entries: [{ key: 'type', value: str('object') }] }
@@ -220,7 +217,7 @@ describe('object-root/1', () => {
       failure: {
         kind: 'unsupported',
         field: 'argumentsSchema',
-        adapter: recordAdoption(OPENAI_OWNER, SOL),
+        adapter: recordAdoption(LAB_OWNER, LAB),
       },
     })
   })
@@ -228,16 +225,17 @@ describe('object-root/1', () => {
 
 describe('check and hooksOf', () => {
   it('none/1 accepts every request', () => {
-    expect(hooksOf(SOL).check({ applied: [], messages: [], treatments: [] })).toEqual({
+    expect(hooksOf(LAB_OWNER, LAB).check({ applied: [], messages: [], treatments: [] })).toEqual({
       ok: undefined,
     })
   })
 
-  it('a Pro record gets the unknown scope, the others the OpenAI usage', () => {
-    const pro = hooksOf(chatRecordNamed('openai/gpt-5.6-sol-pro'))
-    const plain = hooksOf(SOL)
+  it('gives each record the usage rule it names', () => {
+    const scoped = { ...LAB, rules: { ...LAB.rules, usage: 'unknown-scope/1' } } as const
+    const unknown = hooksOf(LAB_OWNER, scoped)
+    const plain = hooksOf(LAB_OWNER, LAB)
     const sealed = usage({ promptTokens: '5', cachedTokens: '0', cacheWrite: '0' })
-    expect(okOf(pro.usage(sealed)).items[0]).toEqual(item('input', null))
+    expect(okOf(unknown.usage(sealed)).items[0]).toEqual(item('input', null))
     expect(okOf(plain.usage(sealed)).items[0]).toEqual(item('input', '5'))
     expect(plain.reasoning).not.toBeNull()
   })

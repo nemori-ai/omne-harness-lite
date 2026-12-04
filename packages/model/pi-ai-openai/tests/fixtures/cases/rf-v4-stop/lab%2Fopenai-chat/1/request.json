@@ -10,10 +10,10 @@
     "suppliers": [
       {
         "adoption": {
-          "owner": "@omne-harness/pi-ai-openai",
-          "name": "openai/gpt-5.6-sol",
-          "revision": "2",
-          "digest": "dae172e8c3e143189cbc36ba82983a1f60189de9b697f653e0c677026b3988d5"
+          "owner": "pi-ai-openai-lab",
+          "name": "lab/openai-chat",
+          "revision": "1",
+          "digest": "a62912d26cbfff62d20959e86d16f3094e0cdd0fbc1a2abcb628c8aae4c62f22"
         },
         "provider": "openrouter",
         "model": "openai/gpt-5.6-sol",
@@ -90,18 +90,18 @@
       }
     ],
     "representation": {
-      "owner": "@omne-harness/pi-ai-openai",
-      "name": "openai/gpt-5.6-sol#representation",
-      "revision": "2",
-      "digest": "dae172e8c3e143189cbc36ba82983a1f60189de9b697f653e0c677026b3988d5"
+      "owner": "pi-ai-openai-lab",
+      "name": "lab/openai-chat#representation",
+      "revision": "1",
+      "digest": "a62912d26cbfff62d20959e86d16f3094e0cdd0fbc1a2abcb628c8aae4c62f22"
     },
     "parameterAdoptions": [
       {
         "supplier": {
-          "owner": "@omne-harness/pi-ai-openai",
-          "name": "openai/gpt-5.6-sol",
-          "revision": "2",
-          "digest": "dae172e8c3e143189cbc36ba82983a1f60189de9b697f653e0c677026b3988d5"
+          "owner": "pi-ai-openai-lab",
+          "name": "lab/openai-chat",
+          "revision": "1",
+          "digest": "a62912d26cbfff62d20959e86d16f3094e0cdd0fbc1a2abcb628c8aae4c62f22"
         },
         "applied": {
           "kind": "max-output-tokens",

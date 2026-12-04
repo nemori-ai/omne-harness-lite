@@ -27,7 +27,9 @@ import {
   type OpenAiFamilyConfig,
   type OpenAiRecord,
 } from '@omne-harness/pi-ai-openai'
-import { componentAdoption } from '@omne-harness/pi-ai-transport/family-kit'
+import { defineOpenAiFamily } from '@omne-harness/pi-ai-openai/testing'
+import { componentAdoption, officialProfilesOf } from '@omne-harness/pi-ai-transport/family-kit'
+import { LAB_OWNER, LAB_RECORDS, labEfforts } from './lab.ts'
 
 export function adoption(name: string): Adoption {
   return { owner: 'pi-ai-openai-tests', name, revision: '1', digest: 'a'.repeat(64) }
@@ -68,9 +70,17 @@ export const CONFIG: OpenAiFamilyConfig = {
 }
 
 export const FAMILY = createOpenAiFamily(CONFIG)
+export const LAB_FAMILY = defineOpenAiFamily(LAB_OWNER, LAB_RECORDS, CONFIG, labEfforts)
+
+const LAB_NAMES: ReadonlySet<string> = new Set(LAB_RECORDS.map(record => record.name))
+
+/** The owner a record is published under: the product family, or the records of these tests. */
+export function ownerOf(record: OpenAiRecord): string {
+  return LAB_NAMES.has(record.name) ? LAB_OWNER : OPENAI_OWNER
+}
 
 export function recordNamed(name: string): OpenAiRecord {
-  const records: readonly OpenAiRecord[] = OPENAI_RECORDS
+  const records: readonly OpenAiRecord[] = [...OPENAI_RECORDS, ...LAB_RECORDS]
   const record = records.find(item => item.name === name)
   if (record === undefined) throw new Error(`no record ${name}`)
   return record
@@ -84,7 +94,7 @@ export function chatRecordNamed(name: string): OpenAiChatRecord {
 
 export function supplierOf(record: OpenAiRecord): Supplier {
   return {
-    adoption: recordAdoption(OPENAI_OWNER, record),
+    adoption: recordAdoption(ownerOf(record), record),
     provider: recordProvider(record),
     model: record.route.model,
     credential: { layer: 'official' },
@@ -92,7 +102,7 @@ export function supplierOf(record: OpenAiRecord): Supplier {
 }
 
 export async function bindingOf(record: OpenAiRecord): Promise<PiChatBinding> {
-  const acquired = await composeFamilies([FAMILY]).acquire(
+  const acquired = await composeFamilies([FAMILY, LAB_FAMILY]).acquire(
     supplierOf(record),
     new AbortController().signal,
   )
@@ -196,7 +206,7 @@ export function requestJson(record: OpenAiRecord, parts: RequestParts = {}): unk
     tools: parts.tools ?? [],
     toolChoice: parts.toolChoice ?? 'auto',
     declarations: [parts.declaration ?? declarationOf(record)],
-    representation: componentAdoption(OPENAI_OWNER, record, 'representation'),
+    representation: componentAdoption(ownerOf(record), record, 'representation'),
     parameterAdoptions: parameters.map(requested => ({
       supplier: supplier.adoption,
       applied: requested,
@@ -234,10 +244,16 @@ export function assembledOf(request: LlmModelRequest): AssembledModelInput {
 export function officialProfile(record: OpenAiRecord): ModelProfile<'llm'> {
   const revision = decodeRevision('1')
   if (!('ok' in revision)) throw new Error('revision')
-  const definition = officialOpenAiProfiles({
-    retryPolicy: RETRY,
-    compactionTriggerPercent: '80',
-  }).find(item => item.suppliers[0].model === record.route.model)
+  const input = { retryPolicy: RETRY, compactionTriggerPercent: '80' }
+  const { adoption } = supplierOf(record)
+  const definition = [
+    ...officialOpenAiProfiles(input),
+    ...officialProfilesOf(LAB_OWNER, LAB_RECORDS, input, labEfforts),
+  ].find(
+    item =>
+      item.suppliers[0].adoption.owner === adoption.owner &&
+      item.suppliers[0].adoption.name === adoption.name,
+  )
   if (definition === undefined) throw new Error(`no official profile of ${record.name}`)
   return {
     identity: { kind: 'llm', scope: { kind: 'factory' }, route: record.name },
