@@ -6,6 +6,7 @@ it('cordis entry exports the production plugins that have landed', async () => {
     'BACKGROUND_CALLS_COMPONENT',
     'BACKGROUND_OUTCOME_SOURCE',
     'BACKGROUND_STOP_SOURCE',
+    'LIVE_CALL_SOURCE',
     'SESSION_CONTEXT_INPUT',
     'SESSION_CONTEXT_MATERIAL',
     'SessionEvidenceBridgeProvider',

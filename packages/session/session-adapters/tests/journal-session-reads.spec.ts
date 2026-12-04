@@ -54,7 +54,11 @@ describe('whether named sources still reach, from the journal entries and the sn
   const tool = { kind: 'received', delivery: { producer: 'tool' } } as AgentJournalEntry
   const model = { kind: 'received', delivery: { producer: 'model' } } as AgentJournalEntry
   const ask = (entries: readonly AgentJournalEntry[], held: WorkSnapshot | null) =>
-    reachOf(held, { execution: at, sources: [BACKGROUND], entries }, BACKGROUND)
+    reachOf(
+      held,
+      { execution: at, sources: [BACKGROUND], entries },
+      { background: BACKGROUND, live: null },
+    )
 
   it('cannot tell while an entry Tool delivered lies past what Session consumed; entries of Model do not count', () => {
     expect(ask([tool, model], snapshot(null))).toMatchObject({ failure: { kind: 'unavailable' } })
@@ -62,7 +66,7 @@ describe('whether named sources still reach, from the journal entries and the sn
     expect(ask([tool, model, tool], snapshot('1'))).toMatchObject({
       failure: {
         kind: 'unavailable',
-        diagnostic: 'Session has not consumed every entry Tool delivered to the execution',
+        diagnostic: 'Session has not consumed every entry delivered to the execution',
       },
     })
   })

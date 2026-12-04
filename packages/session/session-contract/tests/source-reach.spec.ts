@@ -24,8 +24,10 @@ async function judged(c: Scene, named: readonly InputSourceName[], toolEntriesTh
     snapshot,
     execution: c.execution,
     toolEntriesThrough,
+    modelEntriesThrough: '0',
     named,
     background: BACKGROUND,
+    live: null,
   }
   return judgeSourceReach(question)
 }
@@ -58,8 +60,10 @@ describe('whether the background outcomes of a session can still bring an input 
       snapshot: taken,
       execution: c.execution,
       toolEntriesThrough: '2',
+      modelEntriesThrough: '0',
       named: [BACKGROUND],
       background: BACKGROUND,
+      live: null,
     }
     expect(judgeSourceReach(question)).toBe('unreachable')
   })
@@ -76,8 +80,10 @@ describe('whether the background outcomes of a session can still bring an input 
       snapshot: { ...snapshot, entriesProgress: decoys },
       execution: c.execution,
       toolEntriesThrough: '3',
+      modelEntriesThrough: '0',
       named: [BACKGROUND],
       background: BACKGROUND,
+      live: null,
     } as SourceReachQuestion
     expect(judgeSourceReach(question)).toBe('not-interpreted')
   })

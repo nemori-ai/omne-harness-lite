@@ -140,7 +140,7 @@ export function createInputSourceRegistry(): InputSourceRegistry {
   })
 }
 
-export type DerivedInputKind = 'background-outcome' | 'background-stop'
+export type DerivedInputKind = 'background-outcome' | 'background-stop' | 'live-call'
 
 export type DerivedAdmission = Readonly<{
   declaration: InputSourceDeclaration
@@ -265,7 +265,11 @@ export function prepareIntakeTerms(
 
 export function prepareEntriesTerms(derived: SessionDerivedInputs | null): IntakeTerms['derived'] {
   const outcome = derived?.admission('background-outcome') ?? null
-  return outcome === null ? {} : { 'background-outcome': outcome }
+  const live = derived?.admission('live-call') ?? null
+  return {
+    ...(outcome === null ? {} : { 'background-outcome': outcome }),
+    ...(live === null ? {} : { 'live-call': live }),
+  }
 }
 
 /** The guards of a commit with the writer's own terms; terms a caller brought are dropped. */

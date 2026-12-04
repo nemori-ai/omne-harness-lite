@@ -5,7 +5,7 @@ export type SessionCallRegistration =
   | Readonly<{
       kind: 'associated'
       binding: CallBinding & Readonly<{ producer: Extract<ProducerRef, { kind: 'model' }> }>
-      purpose: 'main' | 'compaction' | 'extension'
+      purpose: 'main' | 'compaction' | 'extension' | 'live'
     }>
   | Readonly<{
       kind: 'associated'

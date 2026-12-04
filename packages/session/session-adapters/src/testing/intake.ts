@@ -39,6 +39,7 @@ const DOUBLE_SOURCES: readonly InputSourceDeclaration[] = [
   source('test.quiet', 'Test quiet system', SYSTEM, 'never'),
   source('test.background-outcome', 'Background outcome', SYSTEM, 'as-requested'),
   source('test.background-stop', 'Background stop', SYSTEM, 'never'),
+  source('test.live-call', 'Live call', SYSTEM, 'as-requested'),
 ]
 
 const registry = createInputSourceRegistry()
@@ -47,6 +48,7 @@ for (const declaration of DOUBLE_SOURCES) registry.register(declaration)
 const DERIVED: Readonly<Record<DerivedInputKind, string>> = {
   'background-outcome': 'test.background-outcome',
   'background-stop': 'test.background-stop',
+  'live-call': 'test.live-call',
 }
 const derived: SessionDerivedInputs = {
   admission(kind) {
@@ -83,6 +85,7 @@ export function decideCreation(
 /** The double reads its own log back: the source each input was admitted by, and whether named sources still reach. */
 export function memorySessionReads(held: () => SessionState | null): JournalSessionReads {
   const background = inputSourceName(DERIVED['background-outcome'])
+  const live = inputSourceName(DERIVED['live-call'])
   return {
     async provenance(inputs) {
       const state = held()
@@ -92,6 +95,6 @@ export function memorySessionReads(held: () => SessionState | null): JournalSess
       const sources = new Map([...accepted].map(([input, { source }]) => [input, source.name]))
       return provenanceOf(inputs, sources, state.snapshot.backgroundCalls)
     },
-    reach: async question => reachOf(held()?.snapshot ?? null, question, background),
+    reach: async question => reachOf(held()?.snapshot ?? null, question, { background, live }),
   }
 }

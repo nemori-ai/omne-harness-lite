@@ -798,7 +798,7 @@ import type { ConsumptionId, InputId } from './identity.ts';
 import type { SessionEntriesInterpretation } from './interpretation-values.ts';
 import { type Decision, type EncodedEntry } from './judgments.ts';
 import type { BackgroundDisposition, ControlProgress, ProducerRef, RoutedInput, WorkSnapshot } from './values.ts';
-import { type IntakeTerms } from './input-sources.ts';
+import { type AdmittedSource, type IntakeTerms } from './input-sources.ts';
 export declare const BACKGROUND_OUTCOME_EVIDENCE_OWNER = "background-tool-execution";
 type Draft = {
     -readonly [K in keyof WorkSnapshot]: WorkSnapshot[K];
@@ -846,6 +846,10 @@ export type CameOutcome = Readonly<{
     awaitedBy?: string;
 }>;
 export declare function judgeBackgroundOutcome(snapshot: WorkSnapshot, consumption: ConsumptionId, came?: CameOutcome): BackgroundOutcomeJudgment;
+export declare function reminderEntries(snapshot: WorkSnapshot, input: Ordinary, source: AdmittedSource, origin: HistoryEntry['origin'], said?: unknown): readonly EncodedEntry[];
+export declare const noTerms: (what: string) => Extract<SessionFailure, {
+    kind: 'unavailable';
+}>;
 export declare function withStopReminder(decision: EntriesDecided, snapshot: WorkSnapshot, record: BackgroundCallRecord, stop: BackgroundCallStop, terms: IntakeTerms | undefined): Decision;
 export declare function decideBackground(snapshot: WorkSnapshot, fact: Backgrounded | Outcome, origin: HistoryEntry['origin'], derived: IntakeTerms['derived']): BackgroundStep;
 export declare function applyBackgrounded(draft: Draft, entry: Extract<SessionEntry, {
@@ -1089,7 +1093,7 @@ export type SessionCallRegistration = Readonly<{
             kind: 'model';
         }>;
     }>;
-    purpose: 'main' | 'compaction' | 'extension';
+    purpose: 'main' | 'compaction' | 'extension' | 'live';
 }> | Readonly<{
     kind: 'associated';
     binding: CallBinding & Readonly<{
@@ -1693,6 +1697,7 @@ export type SessionEntry = Readonly<{
     run: RunId | null;
     origin: DurableEvidence;
     source: AdmittedSource;
+    said?: unknown;
     after?: true;
 }> | Readonly<{
     kind: 'intake.handed-over';
@@ -3063,7 +3068,7 @@ export type InputSourceRegistry = InputSources & Readonly<{
 }>;
 export declare function checkedDeclaration(declaration: InputSourceDeclaration): InputSourceDeclaration;
 export declare function createInputSourceRegistry(): InputSourceRegistry;
-export type DerivedInputKind = 'background-outcome' | 'background-stop';
+export type DerivedInputKind = 'background-outcome' | 'background-stop' | 'live-call';
 export type DerivedAdmission = Readonly<{
     declaration: InputSourceDeclaration;
     subject: IntakeSubject;
@@ -3235,6 +3240,13 @@ export type SessionEntriesInterpretation = Extract<ProducerFact, {
     reminder: Message;
     source: DurableEvidence;
     awaitedBy?: string;
+}> | Readonly<{
+    kind: 'live-heard';
+    producer: ProducerRef;
+    at: string;
+    said: unknown;
+    reminder: Message;
+    source: DurableEvidence;
 }> | Readonly<{
     kind: 'observed';
 }>;
@@ -3522,6 +3534,38 @@ export declare function resolveOperation(record: OperationRecord | null, operati
 export type { GuardCommand, SessionCommand };
 export declare const cancelEstablished: (snapshot: Pick<WorkSnapshot, 'controls'>, run: string) => boolean;
 export declare function reloadRefusal(snapshot: Pick<WorkSnapshot, 'controls' | 'frozen' | 'run' | 'revision'>, run: string, expected: SessionRevision): SessionFailure | null;
+```
+
+## 声明文件 `live-heard.d.ts`
+
+```ts
+import type { SessionCallRecord } from './call-values.ts';
+import type { HistoryEntry, SessionFailure } from './faces.ts';
+import type { InputId } from './identity.ts';
+import { type IntakeTerms } from './input-sources.ts';
+import type { SessionEntriesInterpretation } from './interpretation-values.ts';
+import type { EncodedEntry } from './judgments.ts';
+import type { ProducerRef, RoutedInput, WorkSnapshot } from './values.ts';
+export declare const LIVE_CALL_EVIDENCE_OWNER = "model-live-call";
+type Heard = Extract<SessionEntriesInterpretation, {
+    kind: 'live-heard';
+}>;
+type Ordinary = Extract<RoutedInput, {
+    kind: 'ordinary';
+}>;
+export type LiveStep = Readonly<{
+    kind: 'entries';
+    entries: readonly EncodedEntry[];
+    admitted: readonly Ordinary[];
+}> | Readonly<{
+    kind: 'rejected';
+    failure: SessionFailure;
+}>;
+export declare function liveInputId(producer: ProducerRef, at: string): InputId;
+export declare const isLiveInput: (input: string) => boolean;
+export declare const isLiveCallOf: (record: SessionCallRecord, execution: string) => boolean;
+export declare function decideLive(snapshot: WorkSnapshot, fact: Heard, origin: HistoryEntry['origin'], derived: IntakeTerms['derived']): LiveStep;
+export {};
 ```
 
 ## 声明文件 `log-interpretation.d.ts`
@@ -4388,8 +4432,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:8bd2e22d22df2959381f2b22375bea57808bd0966c85c99afa54a68bc9205c72";
-export declare const SESSION_RELEASE_DIGEST = "sha256:8bd2e22d22df2959381f2b22375bea57808bd0966c85c99afa54a68bc9205c72";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:ecd93e2bb928a2ee22e4e9918ac9f550db025c35057b8025889745763691f13f";
+export declare const SESSION_RELEASE_DIGEST = "sha256:ecd93e2bb928a2ee22e4e9918ac9f550db025c35057b8025889745763691f13f";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -4494,11 +4538,13 @@ import type { InputSourceName } from './input-sources.ts';
 import type { WorkSnapshot } from './values.ts';
 export type SourceReach = 'unreachable' | 'waiting' | 'not-interpreted';
 export type SourceReachQuestion = Readonly<{
-    snapshot: Pick<WorkSnapshot, 'entriesProgress' | 'pending' | 'backgroundPlaceholders' | 'backgroundCalls'>;
+    snapshot: Pick<WorkSnapshot, 'entriesProgress' | 'pending' | 'backgroundPlaceholders' | 'backgroundCalls' | 'callRegistrations' | 'consumptions'>;
     execution: string;
     toolEntriesThrough: string;
+    modelEntriesThrough: string;
     named: readonly string[];
     background: InputSourceName;
+    live: InputSourceName | null;
 }>;
 export declare function judgeSourceReach(question: SourceReachQuestion): SourceReach;
 ```
@@ -5052,6 +5098,7 @@ export declare const TESTING_SOURCES: Readonly<{
     quiet: InputSourceName;
     outcome: InputSourceName;
     stop: InputSourceName;
+    live: InputSourceName;
 }>;
 export declare const TESTING_DECLARATIONS: readonly InputSourceDeclaration[];
 export declare function testingInputSources(): InputSourceRegistry;

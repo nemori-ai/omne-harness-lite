@@ -54,25 +54,30 @@ export function provenanceOf(
   return succeed(provenance)
 }
 
+// A closed entry is a hole in the list: it was consumed before it closed.
+const through = (entries: ReachQuestion['entries'], producer: 'tool' | 'model'): string =>
+  String(
+    entries.findLastIndex(
+      (entry: AgentJournalEntry | undefined) =>
+        entry?.kind === 'received' && entry.delivery.producer === producer,
+    ) + 1,
+  )
+
 export function reachOf(
   snapshot: WorkSnapshot | null,
   question: ReachQuestion,
-  background: InputSourceName,
+  sources: Readonly<{ background: InputSourceName; live: InputSourceName | null }>,
 ): Outcome<SourceReachAnswer, Failure> {
   if (snapshot === null) return fail(unreadable('the session holds no work state'))
-  // A closed entry is a hole in the list: it was consumed before it closed.
-  const last = question.entries.findLastIndex(
-    (entry: AgentJournalEntry | undefined) =>
-      entry?.kind === 'received' && entry.delivery.producer === 'tool',
-  )
   const judged = judgeSourceReach({
     snapshot,
     execution: String(question.execution),
-    toolEntriesThrough: String(last + 1),
+    toolEntriesThrough: through(question.entries, 'tool'),
+    modelEntriesThrough: through(question.entries, 'model'),
     named: question.sources,
-    background,
+    ...sources,
   })
   return judged === 'not-interpreted'
-    ? fail(unreadable('Session has not consumed every entry Tool delivered to the execution'))
+    ? fail(unreadable('Session has not consumed every entry delivered to the execution'))
     : succeed(judged)
 }

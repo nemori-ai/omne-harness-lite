@@ -185,11 +185,12 @@ function reminderInput(
   }
 }
 
-function reminderEntries(
+export function reminderEntries(
   snapshot: WorkSnapshot,
   input: Ordinary,
   source: AdmittedSource,
   origin: HistoryEntry['origin'],
+  said?: unknown,
 ): readonly EncodedEntry[] {
   const run = snapshot.run.kind === 'active' ? snapshot.run.run : null
   return [
@@ -213,13 +214,14 @@ function reminderEntries(
         run,
         origin: input.origin,
         source,
+        ...(said === undefined ? {} : { said }),
       },
       origin,
     ),
   ]
 }
 
-const noTerms = (what: string): Extract<SessionFailure, { kind: 'unavailable' }> => ({
+export const noTerms = (what: string): Extract<SessionFailure, { kind: 'unavailable' }> => ({
   kind: 'unavailable',
   owner: INTAKE_GUARD_OWNER,
   diagnostic: `the source of ${what} is not registered, or refuses Session`,

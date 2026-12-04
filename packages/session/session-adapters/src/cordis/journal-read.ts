@@ -398,9 +398,10 @@ export function sqlSessionReads<B extends Booked>(
       const work = await ask.snapshotOf(book, domain.ok)
       if ('failure' in work) return work
       const background = derived?.admission('background-outcome')?.declaration.name
+      const live = derived?.admission('live-call')?.declaration.name ?? null
       return background === undefined
         ? fail(unreadable('no source of background outcomes is registered now'))
-        : reachOf(work.ok, question, background)
+        : reachOf(work.ok, question, { background, live })
     },
   }
 }
