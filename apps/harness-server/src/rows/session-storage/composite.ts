@@ -5,6 +5,7 @@ import {
   independentWaitSqlMaterials,
 } from '@omne-harness/human-intervention-local'
 import { MODEL_PARTICIPANT } from '@omne-harness/model-storage-sql'
+import { SESSION_DIRECTORY } from '@omne-harness/session-storage-sql'
 import {
   SESSION_LOG_PARTICIPANTS,
   SESSION_PERMISSION_GUARD,
@@ -35,7 +36,10 @@ export const SLOT_DOMAIN_PARTICIPANTS: readonly string[] = [
   TOOL_WAIT_OPEN_GUARD,
 ].toSorted()
 
-export const TENANT_DOMAIN_PARTICIPANTS: readonly string[] = [...HITL_PARTICIPANTS].toSorted()
+export const TENANT_DOMAIN_PARTICIPANTS: readonly string[] = [
+  ...HITL_PARTICIPANTS,
+  SESSION_DIRECTORY,
+].toSorted()
 
 export type CompositeManifest =
   | Readonly<{ kind: 'manifest'; digest: string }>

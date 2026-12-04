@@ -7,8 +7,8 @@ import {
 } from '@omne-harness/session-contract'
 import type { SqlValue } from '@omne-harness/sql-contract/worker'
 import { plainOf } from '../codec.ts'
-import { STANDING_COLUMNS } from './list-standing.ts'
-import { oneRow, type Executor } from './support.ts'
+import type { SessionDirectoryOperation } from '../session-projection.ts'
+import { oneRow, text, type Executor } from './support.ts'
 
 export const SESSION_LIST_VERSION = 1n
 const VERSION = SESSION_LIST_VERSION
@@ -52,8 +52,7 @@ export function howArchived(entries: readonly HistoryEntry[]): 'person' | 'auto'
 }
 
 // The archive row moves with the lifecycle: written by the commit that archives, gone on unarchive.
-function writeArchive(
-  port: Executor,
+function archiveOps(
   scope: Readonly<{ tenant: string; session: string }>,
   change: Readonly<{
     previous: Pick<WorkSnapshot, 'lifecycle'> | null
@@ -61,20 +60,18 @@ function writeArchive(
     at: string | null
   }>,
   entries: readonly HistoryEntry[],
-): void {
+): readonly SessionDirectoryOperation[] {
   const { tenant, session } = scope
   const was = change.previous?.lifecycle === 'archived'
   const is = change.snapshot.lifecycle === 'archived'
-  if (was && !is)
-    port.execute('DELETE FROM sl_session_archive WHERE tenant = ? AND session = ?', [
-      tenant,
-      session,
-    ])
-  if (was || !is) return
-  port.execute(
-    'INSERT OR REPLACE INTO sl_session_archive (tenant, session, archived_at, archived_by) VALUES (?, ?, ?, ?)',
-    [tenant, session, change.at, howArchived(entries)],
-  )
+  if (was && !is) return [{ kind: 'archive-remove', tenant, session }]
+  if (was || !is) return []
+  return [
+    {
+      kind: 'archive',
+      row: { tenant, session, archived_at: change.at, archived_by: howArchived(entries) },
+    },
+  ]
 }
 
 type Standing = Pick<WorkSnapshot, 'relation' | 'attendance' | 'tree'>
@@ -105,7 +102,13 @@ export function standingColumns(
 /** The standing is read only from the snapshot of the commit that creates the session. */
 type Listed = Pick<WorkSnapshot, 'lifecycle'> & Partial<Pick<WorkSnapshot, 'definition'>> & Standing
 
-export function writeSessionList(
+/**
+ * The commit time lands here; the tenant domain's directory row is computed from this commit and
+ * carried out as a projection, never written inside the session commit. What a later commit needs
+ * from earlier ones — the created time, the carried title, the standing definition — waits in the
+ * session's own cache.
+ */
+export function planSessionDirectory(
   port: Executor,
   batch: Readonly<{
     tenant: string
@@ -116,7 +119,7 @@ export function writeSessionList(
     snapshot: Listed
     entries: readonly HistoryEntry[]
   }>,
-): void {
+): readonly SessionDirectoryOperation[] {
   const { tenant, session, seq, at, previous, snapshot, entries } = batch
   port.execute('INSERT INTO sl_commit_time (tenant, session, commit_seq, at) VALUES (?, ?, ?, ?)', [
     tenant,
@@ -126,24 +129,39 @@ export function writeSessionList(
   ])
   const row = oneRow(
     port,
-    'SELECT created_at, last_activity_at, title FROM sl_session_list WHERE tenant = ? AND session = ? LIMIT 1',
+    'SELECT created_at, last_activity_at, title, definition FROM sl_directory_cache WHERE tenant = ? AND session = ? LIMIT 1',
     [tenant, session],
   )
   const active = previous === null || entries.some(entry => ACTIVITY_KINDS.has(entry.kind))
   const lastActivityAt = active ? at : nullable(row?.['last_activity_at'] ?? null)
   const title = nullable(row?.['title'] ?? null) ?? titleOf(entries)
-  if (row === undefined) {
-    if (snapshot.definition === undefined) throw new Error('a list row needs the definition')
-    const standing = standingColumns(session, snapshot, snapshot.definition.name)
-    const created = previous === null ? at : null
-    port.execute(
-      `INSERT INTO sl_session_list (tenant, session, created_at, last_activity_at, lifecycle, title, version, ${STANDING_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [tenant, session, created, lastActivityAt, snapshot.lifecycle, title, VERSION, ...standing],
-    )
-  } else
-    port.execute(
-      'UPDATE sl_session_list SET last_activity_at = ?, lifecycle = ?, title = ?, version = ? WHERE tenant = ? AND session = ?',
-      [lastActivityAt, snapshot.lifecycle, title, VERSION, tenant, session],
-    )
-  writeArchive(port, { tenant, session }, { previous, snapshot, at }, entries)
+  const created = row === undefined ? (previous === null ? at : null) : nullable(row['created_at'])
+  const definition = snapshot.definition?.name ?? (row === undefined ? '' : text(row['definition']))
+  port.execute(
+    'INSERT OR REPLACE INTO sl_directory_cache (tenant, session, created_at, last_activity_at, title, definition) VALUES (?, ?, ?, ?, ?, ?)',
+    [tenant, session, created, lastActivityAt, title, definition],
+  )
+  const standing = standingColumns(session, snapshot, definition)
+  const [relationKind, parent, origin, root, depth, attendance] = standing
+  const directory: SessionDirectoryOperation = {
+    kind: 'directory',
+    row: {
+      tenant,
+      session,
+      created_at: created,
+      last_activity_at: lastActivityAt,
+      lifecycle: snapshot.lifecycle,
+      title,
+      version: Number(VERSION),
+      seq: Number(seq),
+      relation_kind: String(relationKind),
+      parent: nullable(parent),
+      origin: nullable(origin),
+      root: String(root),
+      depth: Number(depth),
+      attendance: String(attendance),
+      definition,
+    },
+  }
+  return [directory, ...archiveOps({ tenant, session }, { previous, snapshot, at }, entries)]
 }

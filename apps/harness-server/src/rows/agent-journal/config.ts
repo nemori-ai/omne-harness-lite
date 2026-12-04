@@ -1,8 +1,11 @@
 import { z } from 'zod'
-import { SESSION_DOMAIN_PARTICIPANTS, compositeManifestDigest } from '../session-storage/composite.ts'
+import {
+  SESSION_DOMAIN_PARTICIPANTS,
+  compositeManifestDigest,
+} from '../session-storage/composite.ts'
 import { storageCatalog } from '../storage/catalog.ts'
 
-export const COMBINATION_VERSION = 'session-composite/35'
+export const COMBINATION_VERSION = 'session-composite/36'
 
 // What a row that commits under the session domain combination is configured with: the version
 // alone. The manifest digest has one source, the storage catalog of the running code.

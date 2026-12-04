@@ -17,6 +17,8 @@ export type OwnerDomainOptions = Readonly<{
   storage: SqlStorage
   combinationVersion: string
   isOpen: () => boolean
+  /** Whether the tenant has a domain at all: an unknown tenant registers no owner domain. */
+  holds?: (tenantText: string) => boolean
 }>
 
 function digestOf(participants: readonly string[]): string {
@@ -84,6 +86,8 @@ export function createOwnerDomains(options: OwnerDomainOptions): OwnerDomainAcce
 
   return {
     session: input => {
+      if (options.holds !== undefined && !options.holds(input.tenant))
+        return Promise.resolve({ kind: 'unregistered' })
       let text: string
       try {
         text = sessionDomainOf(input.tenant, input.session)

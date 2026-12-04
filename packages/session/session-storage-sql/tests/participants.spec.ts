@@ -167,8 +167,16 @@ describe('the ./participants entry', () => {
   it('re-exports the one landing, which takes values only from the reply reader and the work cache', () => {
     const text = readFileSync(join(root, 'src', 'participants.ts'), 'utf8')
     expect(text).toContain("} from './committed.ts'")
-    expect(valuesOf('committed.ts')).toEqual(['./session-reply.ts', './work-cache.ts'])
-    expect(valuesOf('session-reply.ts')).toEqual(['@omne-harness/legal-identity', './codec.ts'])
+    expect(valuesOf('committed.ts')).toEqual([
+      './session-reply.ts',
+      './session-projection.ts',
+      './work-cache.ts',
+    ])
+    expect(valuesOf('session-reply.ts')).toEqual([
+      '@omne-harness/legal-identity',
+      './codec.ts',
+      './session-projection.ts',
+    ])
   })
 })
 

@@ -52,7 +52,8 @@ import { admittedInputs, writeInputs } from './input-rows.ts'
 import { LogGap, readHistory, type HistoryBasis, type SessionHistory } from './history-index.ts'
 import { commandBasis, commandHistory } from './command-history.ts'
 import { judgeLog, type LogBatch } from './log.ts'
-import { writeSessionList } from './session-list.ts'
+import { planSessionDirectory } from './session-list.ts'
+import type { SessionDirectoryOperation } from '../session-projection.ts'
 import { writeState } from './state-rows.ts'
 import {
   assignPositions,
@@ -176,29 +177,20 @@ function autoArchiveResult(snapshot: WorkSnapshot): string {
   }).kind
 }
 
-export function maintainDerived(
+export function planDerived(
   port: ParticipantPort,
   tenant: string,
   session: string,
   previous: WorkSnapshot | null,
   snapshot: WorkSnapshot,
-): void {
+): readonly SessionDirectoryOperation[] {
   const before = new Set(pendingReasons(previous))
   const after = new Set(pendingReasons(snapshot))
+  const ops: SessionDirectoryOperation[] = []
   for (const reason of before)
-    if (!after.has(reason))
-      port.execute('DELETE FROM sl_pending_idx WHERE tenant = ? AND reason = ? AND session = ?', [
-        tenant,
-        reason,
-        session,
-      ])
+    if (!after.has(reason)) ops.push({ kind: 'pending-remove', row: { tenant, reason, session } })
   for (const reason of after)
-    if (!before.has(reason))
-      port.execute('INSERT INTO sl_pending_idx (tenant, reason, session) VALUES (?, ?, ?)', [
-        tenant,
-        reason,
-        session,
-      ])
+    if (!before.has(reason)) ops.push({ kind: 'pending', row: { tenant, reason, session } })
   maintainResidents(port, tenant, session, previous, snapshot)
   port.execute('DELETE FROM sl_released_scope_idx WHERE tenant = ? AND session = ?', [
     tenant,
@@ -210,10 +202,11 @@ export function maintainDerived(
       [tenant, session, scope.scope, JSON.stringify(encodeValue(scope))],
     )
   for (const binding of snapshot.contextScopes ?? [])
-    port.execute(
-      'INSERT OR IGNORE INTO sl_scope_idx (tenant, scope, session, generation) VALUES (?, ?, ?, ?)',
-      [tenant, binding.scope, session, binding.generation],
-    )
+    ops.push({
+      kind: 'scope',
+      row: { tenant, scope: binding.scope, session, generation: binding.generation },
+    })
+  return ops
 }
 
 type Written = Readonly<{ kind: 'written'; epoch: string; bytes: number; batch: JsonValue }>
@@ -246,16 +239,18 @@ function writeBatch(
   writeCallsLeft(port, { tenant, session }, covered, batch.left)
   writeCompactionIndex(port, { tenant, session, previous, snapshot, entries })
   writePermissionCurrent(port, { tenant, session }, previous, snapshot, entries)
-  maintainDerived(port, tenant, session, previous, snapshot)
-  writeSessionList(port, {
-    tenant,
-    session,
-    seq: batch.seq,
-    at: batch.at,
-    previous,
-    snapshot,
-    entries,
-  })
+  const ops = [
+    ...planDerived(port, tenant, session, previous, snapshot),
+    ...planSessionDirectory(port, {
+      tenant,
+      session,
+      seq: batch.seq,
+      at: batch.at,
+      previous,
+      snapshot,
+      entries,
+    }),
+  ]
   return {
     kind: 'written',
     epoch,
@@ -266,6 +261,7 @@ function writeBatch(
       revision,
       source: receipt.source,
       kinds: [...new Set(entries.map(entry => entry.kind))],
+      directory: { kind: 'projection', ops },
     },
   }
 }

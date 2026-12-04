@@ -28,7 +28,21 @@ export {
   type SessionStorageMaterialsOptions,
 } from './materials.ts'
 export { SESSION_PARTICIPANT } from './participants.ts'
-export { registerSessionNotifier } from './committed.ts'
+export {
+  registerSessionNotifier,
+  registerSessionProjector,
+  type SessionDirectoryProjector,
+} from './committed.ts'
+export {
+  SESSION_DIRECTORY,
+  SESSION_DIRECTORY_FACT,
+  SESSION_DIRECTORY_MIGRATION,
+  SESSION_DIRECTORY_PROTOCOL,
+  SessionDirectoryFactsSchema,
+  SessionDirectoryOperationSchema,
+  type SessionDirectoryFacts,
+  type SessionDirectoryOperation,
+} from './session-projection.ts'
 export {
   createSearchCursorSeal,
   createSessionSearchLog,

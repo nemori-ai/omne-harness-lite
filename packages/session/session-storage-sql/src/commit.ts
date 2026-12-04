@@ -45,7 +45,12 @@ import {
   type TenantDomainRef,
   intakeBasisOf,
 } from './context.ts'
-import type { SessionProtectedBasisSource, SessionProtectedCommit } from './protected-basis.ts'
+import type {
+  SessionProtectedBasis,
+  SessionProtectedBasisSource,
+  SessionProtectedCommit,
+} from './protected-basis.ts'
+import type { DomainRef } from '@omne-harness/sql-contract'
 
 export type Expected = Readonly<{ operation: SessionOperationId; digest: string }>
 type Found = Readonly<{
@@ -89,6 +94,9 @@ const ordinaryOf = <P>(context: Context<P>, command: FactCommandV2): Submission 
 function protectedSubmission<P>(
   source: SessionProtectedBasisSource<P>,
   commit: SessionProtectedCommit<P>,
+  ensure: (
+    combination: SessionProtectedBasis['combination'],
+  ) => Promise<Outcome<null, SessionFailure>>,
 ): Submit {
   return async () => {
     let basis: Awaited<ReturnType<SessionProtectedBasisSource<P>>>
@@ -103,6 +111,8 @@ function protectedSubmission<P>(
     }
     if ('failure' in basis) return basis
     const { combination, commands } = basis.ok
+    const held = await ensure(combination)
+    if ('failure' in held) return held
     const own = [SESSION_PARTICIPANT, SESSION_ORDINARY_BASIS]
     if (commands.some(command => own.includes(command.participant)))
       return failure({
@@ -116,6 +126,48 @@ function protectedSubmission<P>(
       commands: [commit.session, ...commands],
     })
   }
+}
+
+const basisRegistered = new WeakMap<object, Map<string, Promise<Outcome<null, SessionFailure>>>>()
+
+/** The combination a protected basis commits with is registered in the session domain it lands in,
+ *  once per domain, before the commit that needs it. */
+function ensureBasisCombination<P>(
+  context: Context<P>,
+  domain: DomainRef,
+  _session: string,
+  combination: SessionProtectedBasis['combination'],
+): Promise<Outcome<null, SessionFailure>> {
+  const { storage } = context.options
+  let held = basisRegistered.get(storage)
+  if (held === undefined) {
+    held = new Map()
+    basisRegistered.set(storage, held)
+  }
+  const key = `${domain.transactionDomain}\u0000${combination.combinationVersion}\u0000${combination.manifestDigest}`
+  const cached = held.get(key)
+  if (cached !== undefined) return cached
+  const task = storage
+    .registerCombination({
+      scope: domain.scope,
+      transactionDomain: domain.transactionDomain,
+      combinationVersion: combination.combinationVersion,
+      manifestDigest: combination.manifestDigest,
+      participants: [...combination.participants],
+    })
+    .then(result => {
+      if (result.kind === 'registered') return succeed(null)
+      held.delete(key)
+      return failure(
+        unavailable(
+          result.kind === 'rejected_before_accept'
+            ? `basis combination rejected: ${result.reason}`
+            : 'basis combination registration outcome unknown',
+        ),
+      )
+    })
+  held.set(key, task)
+  return task
 }
 
 const sessionFacts = (facts: Readonly<Record<string, JsonValue>>): FactCommandV2 => ({
@@ -410,7 +462,9 @@ async function commitAllowed<P>(
     expected,
     facts,
     markRecovered,
-    protectedSubmission(source, { access, command, qualification, session: facts }),
+    protectedSubmission(source, { access, command, qualification, session: facts }, combination =>
+      ensureBasisCombination(context, domain.domain, command.input.session, combination),
+    ),
   )
 }
 

@@ -510,8 +510,40 @@ function publish(port: ParticipantPort, write: Write): ParticipantReply {
   const carried = carriedOf(port, { tenant, session }, next, touched)
   return {
     kind: 'participated',
-    response: { published: String(next), digest: write.digest },
+    response: {
+      published: String(next),
+      digest: write.digest,
+      batch: {
+        tenant,
+        session,
+        revision: String(next),
+        directory: executionPendingProjection(port, tenant, session),
+      },
+    },
     ...(carried === undefined ? {} : { carried }),
+  }
+}
+
+// A publication or a settle is what makes a session pending for execution, or stops it being so:
+// the tenant domain's view follows here, outside the commit that wrote the record.
+function executionPendingProjection(
+  port: ParticipantPort,
+  tenant: string,
+  session: string,
+): JsonValue {
+  const outstanding = oneRow(
+    port,
+    'SELECT 1 AS one FROM er_execution WHERE tenant = ? AND session = ? AND settled IS NULL LIMIT 1',
+    [tenant, session],
+  )
+  return {
+    kind: 'projection',
+    ops: [
+      {
+        kind: outstanding === undefined ? 'pending-remove' : 'pending',
+        row: { tenant, reason: 'execution', session },
+      },
+    ],
   }
 }
 

@@ -7,6 +7,7 @@ import type {
 import type { JsonValue, RecordedReply } from '@omne-harness/sql-contract'
 import { decodeValue, isCount } from './codec.ts'
 import type { WorkCarried, WorkFold } from './work-cache.ts'
+import { SessionDirectoryFactsSchema, type SessionDirectoryFacts } from './session-projection.ts'
 
 export const SESSION_PARTICIPANT = 'session'
 export const EXECUTION_RECORD_PARTICIPANT = 'execution-record'
@@ -94,13 +95,27 @@ function batchReplyOf(value: JsonValue | undefined): SessionCommittedBatch | und
   }
 }
 
+function directoryOf(value: JsonValue | undefined): SessionDirectoryFacts | undefined {
+  const parsed = SessionDirectoryFactsSchema.safeParse(recordOf(value)?.['directory'])
+  return parsed.success ? parsed.data : undefined
+}
+
 function freshOf(
   response: Readonly<{ readonly [key: string]: JsonValue }>,
   carried: string | undefined,
-): Readonly<{ work?: SessionWorkReply; batch?: SessionCommittedBatch }> {
+): Readonly<{
+  work?: SessionWorkReply
+  batch?: SessionCommittedBatch
+  directory?: SessionDirectoryFacts
+}> {
   const work = workReplyOf(response['work'], carried)
   const batch = batchReplyOf(response['batch'])
-  return { ...(work === undefined ? {} : { work }), ...(batch === undefined ? {} : { batch }) }
+  const directory = directoryOf(response['batch'])
+  return {
+    ...(work === undefined ? {} : { work }),
+    ...(batch === undefined ? {} : { batch }),
+    ...(directory === undefined ? {} : { directory }),
+  }
 }
 
 function participationOf(response: JsonValue, carried: string | undefined): SessionParticipation {
@@ -136,9 +151,11 @@ export function decodeSessionReply(reply: RecordedReply): SessionParticipation {
   }
 }
 
-export function writtenOf(
-  reply: RecordedReply,
-): Readonly<{ work?: SessionWorkReply; batch?: SessionCommittedBatch }> | null {
+export function writtenOf(reply: RecordedReply): Readonly<{
+  work?: SessionWorkReply
+  batch?: SessionCommittedBatch
+  directory?: SessionDirectoryFacts
+}> | null {
   if (reply.kind !== 'participated') return null
   const response = recordOf(reply.response)
   if (response === null || typeof response['digest'] !== 'string') return null

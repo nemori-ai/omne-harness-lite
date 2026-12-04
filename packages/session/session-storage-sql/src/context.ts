@@ -169,8 +169,12 @@ export async function sessionDomainOf(
       field: 'tenant',
       reason: 'not a tenant that legal-identity minted',
     })
+  // The tenant's own domain resolves first: it registers the tenant and answers an unknown
+  // tenant as unavailable before any owner domain is derived.
+  const known = await domainOf(context, tenant)
+  if ('failure' in known) return known
   const owners = context.options.ownerDomains
-  if (owners === undefined) return domainOf(context, tenant)
+  if (owners === undefined) return known
   const resolved = await owners.session({ tenant: text.value, session })
   if (resolved.kind !== 'ready')
     return failure(
