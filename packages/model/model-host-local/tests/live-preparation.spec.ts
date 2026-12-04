@@ -2,17 +2,22 @@ import { accountCodec, organizationCodec, tenant as tenantOf } from '@omne-harne
 import { createModelProfiles, NO_RESEND_RETRY_POLICY, type SupplierPort } from '@omne-harness/model'
 import type { ModelFailure } from '@omne-harness/model-contract'
 import { judgeFixedModelRequest } from '@omne-harness/model-contract/provider'
-import { OPENAI_LIVE_OWNER } from '@omne-harness/pi-ai-openai'
 import { describe, expect, it } from 'vitest'
 import { createLivePreparation } from '../src/live-preparation.ts'
-import { officialProfiles } from '../src/official-profiles.ts'
 import { createOfficialProfileSource, officialProfileAdoption } from '../src/profile-source.ts'
+import {
+  LAB_DECISIONS,
+  LAB_LIVE,
+  LAB_LIVE_OWNER,
+  LAB_OPENAI,
+  labDefinitions,
+} from './support/lab.ts'
 
 const organization = organizationCodec.parse('org_00000000000000000000000001')
 const account = accountCodec.parse('acc_00000000000000000000000001')
 if (!organization.ok || !account.ok) throw new Error('no tenant for the tests')
 const tenant = tenantOf(organization.value, account.value)
-const MODEL = 'gpt-live-1.1'
+const MODEL = LAB_LIVE.name
 const adoption = (name: string, digit: string) => ({
   owner: 'tests',
   name,
@@ -20,7 +25,7 @@ const adoption = (name: string, digit: string) => ({
   digest: digit.repeat(64),
 })
 const SOURCE = adoption('live-probe', '2')
-const DEFINITIONS = officialProfiles({
+const DEFINITIONS = labDefinitions({
   retryPolicy: adoption('retry', '3'),
   compactionTriggerPercent: '80',
 })
@@ -104,7 +109,7 @@ describe('the fixed request of a live call', () => {
     expect(judgeFixedModelRequest(request)).toEqual({ ok: request })
     const [supplier] = request.suppliers
     expect(supplier).toMatchObject({
-      adoption: { owner: OPENAI_LIVE_OWNER, name: MODEL, revision: '1' },
+      adoption: { owner: LAB_LIVE_OWNER, name: MODEL, revision: '1' },
       provider: 'openai',
       model: MODEL,
     })
@@ -151,7 +156,7 @@ describe('the fixed request of a live call', () => {
     },
   )
 
-  it.each(['gpt-6-luna', 'openai/gpt-6-luna-decisions'])(
+  it.each([LAB_OPENAI.name, LAB_DECISIONS.name])(
     'is refused for %s, which is no live model, before any credential is read',
     async model => {
       const { prepare, asked } = scene()

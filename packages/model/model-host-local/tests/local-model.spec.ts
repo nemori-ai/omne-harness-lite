@@ -5,11 +5,10 @@ import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { payableAmount } from '@omne-harness/call-account'
 import type { TransportFact } from '@omne-harness/model-contract/provider'
-import { OPENAI_RECORDS } from '@omne-harness/pi-ai-openai'
 import { createCertificate, startHttpsServer, type HttpsFixture } from './support/https-server.ts'
 import { assembleLocalHost, decoded, PLACEHOLDER, isGatewayPath } from './support/local-host.ts'
-import { LAB_ANTHROPIC, LAB_OPENAI, readLabFixture } from './support/lab.ts'
-import { readRecordFixture, type RecordFixture } from './support/records.ts'
+import { LAB_ANTHROPIC, LAB_OPENAI, LAB_OPENAI_RESPONSES, readLabFixture } from './support/lab.ts'
+import type { RecordFixture } from './support/records.ts'
 
 type Case = Readonly<{
   name: string
@@ -19,16 +18,10 @@ type Case = Readonly<{
   format: string
 }>
 
-function productFixture(name: string): RecordFixture {
-  const [record] = OPENAI_RECORDS.filter(item => item.name === name && item.status === 'current')
-  if (record === undefined) throw new Error(`no record ${name}`)
-  return readRecordFixture('pi-ai-openai', record)
-}
-
 const CASES: readonly Case[] = [
   {
-    name: 'openai/gpt-6.1-sol',
-    fixture: () => productFixture('openai/gpt-6.1-sol'),
+    name: LAB_OPENAI_RESPONSES.name,
+    fixture: () => readLabFixture(LAB_OPENAI_RESPONSES),
     // The cost the recorded Responses stream of this record reports.
     payable: '0.000762',
     reasoning: true,

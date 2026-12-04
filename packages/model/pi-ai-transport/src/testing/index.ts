@@ -21,3 +21,4 @@ export {
   TEST_EXECUTOR_LIMITS,
   writeFingerprints,
 } from './family-config.ts'
+export { productNameUses, type ProductNameScan, type ProductNameUse } from './samples.ts'

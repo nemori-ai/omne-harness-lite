@@ -8,7 +8,20 @@
   {
     "kind": "block-delta",
     "index": "0",
-    "delta": "actual refusal"
+    "delta": "hello"
+  },
+  {
+    "kind": "block-seal",
+    "index": "0",
+    "block": {
+      "kind": "text",
+      "id": "b0",
+      "visibility": {
+        "toHuman": true,
+        "toModel": true
+      },
+      "text": "hello"
+    }
   },
   {
     "kind": "account",
@@ -66,12 +79,8 @@
   {
     "kind": "ended",
     "termination": {
-      "kind": "failed",
-      "fault": {
-        "cause": "upstream-protocol",
-        "diagnostic": "finish-without-tool-call",
-        "upstreamStatus": null
-      }
+      "kind": "completed",
+      "reason": "stop"
     }
   }
 ]

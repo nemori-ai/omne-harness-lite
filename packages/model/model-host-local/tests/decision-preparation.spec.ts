@@ -2,17 +2,22 @@ import { accountCodec, organizationCodec, tenant as tenantOf } from '@omne-harne
 import { createModelProfiles, NO_RESEND_RETRY_POLICY, type SupplierPort } from '@omne-harness/model'
 import type { DecisionAsk, ModelFailure } from '@omne-harness/model-contract'
 import { judgeFixedModelRequest } from '@omne-harness/model-contract/provider'
-import { OPENAI_DECISIONS_OWNER } from '@omne-harness/pi-ai-openai'
 import { describe, expect, it } from 'vitest'
 import { createDecisionPreparation } from '../src/decision-preparation.ts'
-import { officialProfiles } from '../src/official-profiles.ts'
 import { createOfficialProfileSource, officialProfileAdoption } from '../src/profile-source.ts'
+import {
+  LAB_DECISIONS,
+  LAB_DECISIONS_OWNER,
+  LAB_OPENAI,
+  LAB_OTHER_DECISIONS,
+  labDefinitions,
+} from './support/lab.ts'
 
 const organization = organizationCodec.parse('org_00000000000000000000000001')
 const account = accountCodec.parse('acc_00000000000000000000000001')
 if (!organization.ok || !account.ok) throw new Error('no tenant for the tests')
 const tenant = tenantOf(organization.value, account.value)
-const MODEL = 'openai/gpt-6-luna-decisions'
+const MODEL = LAB_DECISIONS.name
 const adoption = (name: string, digit: string) => ({
   owner: 'tests',
   name,
@@ -24,7 +29,7 @@ const ask: DecisionAsk = {
   state: { goal: 'faster home page' },
   questions: { A1: { type: 'choice', criteria: { holds: 'yes', fails: 'no' } } },
 }
-const DEFINITIONS = officialProfiles({
+const DEFINITIONS = labDefinitions({
   retryPolicy: adoption('retry', '3'),
   compactionTriggerPercent: '80',
 })
@@ -82,7 +87,7 @@ describe('the fixed request of a decision call', () => {
     const [supplier, ...more] = request.suppliers
     expect(more).toEqual([])
     expect(supplier).toMatchObject({
-      adoption: { owner: OPENAI_DECISIONS_OWNER, name: MODEL, revision: '1' },
+      adoption: { owner: LAB_DECISIONS_OWNER, name: MODEL, revision: '1' },
       provider: 'openrouter',
       model: MODEL,
       credential: { layer: 'tenant' },
@@ -112,7 +117,7 @@ describe('the fixed request of a decision call', () => {
       failure: { kind: 'invalid', field: 'model', reason: 'excluded' },
     })
     expect(asked).toEqual([])
-    const other = scene({ off: ['typesafe/jev-1.14'] })
+    const other = scene({ off: [LAB_OTHER_DECISIONS.name] })
     expect(await other.prepare()).toHaveProperty('ok')
   })
 
@@ -132,7 +137,7 @@ describe('the fixed request of a decision call', () => {
     })
   })
 
-  it.each(['openai/gpt-6', 'openai/gpt-6-luna'])(
+  it.each(['lab/no-such-model', LAB_OPENAI.name])(
     'is refused for %s, which is no decision model, before any credential is read',
     async model => {
       const { prepare, asked } = scene()

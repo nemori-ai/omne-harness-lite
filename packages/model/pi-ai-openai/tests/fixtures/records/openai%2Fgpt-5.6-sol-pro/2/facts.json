@@ -8,7 +8,7 @@
   {
     "kind": "block-delta",
     "index": "0",
-    "delta": " \t\n"
+    "delta": "hello"
   },
   {
     "kind": "block-seal",
@@ -20,7 +20,7 @@
         "toHuman": true,
         "toModel": true
       },
-      "text": " \t\n"
+      "text": "hello"
     }
   },
   {
@@ -35,17 +35,20 @@
         },
         {
           "name": "output",
-          "state": "unknown",
+          "state": "known",
+          "lexeme": "7",
           "unit": "token"
         },
         {
           "name": "cache-read",
-          "state": "unknown",
+          "state": "known",
+          "lexeme": "20",
           "unit": "token"
         },
         {
           "name": "cache-write",
-          "state": "unknown",
+          "state": "known",
+          "lexeme": "3",
           "unit": "token"
         },
         {
@@ -54,7 +57,14 @@
           "unit": "token"
         }
       ],
-      "cost": [],
+      "cost": [
+        {
+          "state": "known",
+          "lexeme": "0.000123456789123456789",
+          "unit": "openrouter-credit",
+          "source": "billable"
+        }
+      ],
       "trimmed": {
         "state": "unknown",
         "unit": "token"

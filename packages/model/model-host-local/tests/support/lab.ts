@@ -7,6 +7,7 @@ import type {
   ModelProfileDefinition,
   ReasoningEffortMapping,
 } from '@omne-harness/model-contract'
+import { NO_RESEND_RETRY_POLICY } from '@omne-harness/model'
 import { judgeModelRequest, judgeReplayDeclaration } from '@omne-harness/model-contract/provider'
 import {
   anthropicTokenizerResources,
@@ -15,9 +16,12 @@ import {
 } from '@omne-harness/pi-ai-anthropic'
 import { defineAnthropicFamily } from '@omne-harness/pi-ai-anthropic/testing'
 import {
+  OPENAI_REASONING_FORMAT,
   openAiTokenizerResources,
   type OpenAiChatRecord,
   type OpenAiFamilyConfig,
+  type OpenAiRecord,
+  type OpenAiResponsesRecord,
 } from '@omne-harness/pi-ai-openai'
 import { defineOpenAiFamily } from '@omne-harness/pi-ai-openai/testing'
 import {
@@ -30,7 +34,11 @@ import {
 import {
   componentAdoption,
   O200K_PROXY_TOKENIZER,
+  officialDecisionsProfilesOf,
+  officialLiveProfilesOf,
   officialProfilesOf,
+  type DecisionsRecord,
+  type LiveRecord,
   type OfficialProfilesInput,
 } from '@omne-harness/pi-ai-transport/family-kit'
 import type { RecordFixture } from './records.ts'
@@ -138,19 +146,23 @@ const NOT_MEASURED = {
   note: EVIDENCE,
 } as const
 
-const LAB_PROVENANCE: RecordProvenance = {
-  engine: NOT_MEASURED,
-  efforts: NOT_MEASURED,
-  'reasoning-off': NOT_MEASURED,
-  'forced-tool-choice': NOT_MEASURED,
-  'ends-with-assistant': NOT_MEASURED,
-  'replay-shape': NOT_MEASURED,
-  'replay-binding': NOT_MEASURED,
-  cache: NOT_MEASURED,
-  'system-placement': NOT_MEASURED,
-  'usage-fields': NOT_MEASURED,
-  'output-schema': NOT_MEASURED,
+function provenanceOf(fact: RecordProvenance['engine']): RecordProvenance {
+  return {
+    engine: fact,
+    efforts: fact,
+    'reasoning-off': fact,
+    'forced-tool-choice': fact,
+    'ends-with-assistant': fact,
+    'replay-shape': fact,
+    'replay-binding': fact,
+    cache: fact,
+    'system-placement': fact,
+    'usage-fields': fact,
+    'output-schema': fact,
+  }
 }
+
+const LAB_PROVENANCE = provenanceOf(NOT_MEASURED)
 
 export const LAB_ANTHROPIC = {
   name: 'lab/anthropic-messages',
@@ -223,19 +235,51 @@ export const LAB_ANTHROPIC = {
   provenance: LAB_PROVENANCE,
 } as const satisfies AnthropicRecord
 
-export type LabRecord = typeof LAB_OPENAI | typeof LAB_ANTHROPIC
+// The wire of the Responses record the stream in fixtures/lab was captured on; its route is the
+// upstream that answered it.
+export const LAB_OPENAI_RESPONSES = {
+  name: 'lab/openai-responses',
+  revision: '1',
+  route: { provider: 'openrouter', model: 'openai/gpt-6.1-sol' },
+  status: 'current',
+  engine: 'responses',
+  serving: { order: ['openai'], reports: ['OpenAI'] },
+  wire: {
+    system: 'developer',
+    cache: { kind: 'automatic' },
+    image: { mediaTypes: IMAGE_MEDIA_TYPES },
+    reasoning: { summary: 'auto' },
+    toolNames: { rule: 'underscore/1', maxLength: 64 },
+  },
+  parameters: LAB_OPENAI.parameters,
+  extensions: [],
+  accepts: { forcedToolChoice: true, endsWithAssistant: true },
+  replay: {
+    declaration: {},
+    formats: { produces: OPENAI_REASONING_FORMAT, accepts: [OPENAI_REASONING_FORMAT] },
+    binding: 'none',
+  },
+  profile: LAB_OPENAI.profile,
+  meter: { ...LAB_OPENAI.meter, image: 'sol-luna-auto-proxy/1' },
+  provenance: provenanceOf({
+    measuredAt: '2026-11-18',
+    evidence:
+      'packages/model/model-host-local/tests/fixtures/lab/lab%2Fopenai-responses/stream.sse',
+    note: EVIDENCE,
+  }),
+} as const satisfies OpenAiResponsesRecord
+
+export type LabRecord = typeof LAB_OPENAI | typeof LAB_OPENAI_RESPONSES | typeof LAB_ANTHROPIC
 
 function ownerOf(record: LabRecord): string {
-  return record === LAB_OPENAI ? LAB_OPENAI_OWNER : LAB_ANTHROPIC_OWNER
+  return record === LAB_ANTHROPIC ? LAB_ANTHROPIC_OWNER : LAB_OPENAI_OWNER
 }
 
-const OPENAI_EFFORTS: ReasoningEffortMapping = { low: 'low', medium: 'medium', high: 'high' }
-const ANTHROPIC_EFFORTS: ReasoningEffortMapping = {
-  low: 'low',
-  medium: 'medium',
-  high: 'high',
-  xhigh: 'xhigh',
-}
+const THREE_EFFORTS: ReasoningEffortMapping = { low: 'low', medium: 'medium', high: 'high' }
+const FOUR_EFFORTS: ReasoningEffortMapping = { ...THREE_EFFORTS, xhigh: 'xhigh' }
+const LAB_OPENAI_RECORDS: readonly OpenAiRecord[] = [LAB_OPENAI, LAB_OPENAI_RESPONSES]
+const openAiEfforts = (record: OpenAiRecord) =>
+  record === LAB_OPENAI ? THREE_EFFORTS : FOUR_EFFORTS
 
 type LabFamilyConfig = Omit<OpenAiFamilyConfig & AnthropicFamilyConfig, 'tokenizer'>
 
@@ -243,15 +287,15 @@ export function labFamilies(config: LabFamilyConfig): readonly PiFamily<PiChatBi
   return [
     defineOpenAiFamily(
       LAB_OPENAI_OWNER,
-      [LAB_OPENAI],
+      LAB_OPENAI_RECORDS,
       { ...config, tokenizer: openAiTokenizerResources() },
-      () => OPENAI_EFFORTS,
+      openAiEfforts,
     ),
     defineAnthropicFamily(
       LAB_ANTHROPIC_OWNER,
       [LAB_ANTHROPIC],
       { ...config, tokenizer: anthropicTokenizerResources() },
-      () => ANTHROPIC_EFFORTS,
+      () => FOUR_EFFORTS,
     ),
   ]
 }
@@ -260,8 +304,59 @@ export function labProfiles(
   input: OfficialProfilesInput,
 ): readonly ModelProfileDefinition<'llm'>[] {
   return [
-    ...officialProfilesOf(LAB_OPENAI_OWNER, [LAB_OPENAI], input, () => OPENAI_EFFORTS),
-    ...officialProfilesOf(LAB_ANTHROPIC_OWNER, [LAB_ANTHROPIC], input, () => ANTHROPIC_EFFORTS),
+    ...officialProfilesOf(LAB_OPENAI_OWNER, LAB_OPENAI_RECORDS, input, openAiEfforts),
+    ...officialProfilesOf(LAB_ANTHROPIC_OWNER, [LAB_ANTHROPIC], input, () => FOUR_EFFORTS),
+  ]
+}
+
+export const LAB_DECISIONS_OWNER = 'model-host-local-lab-decisions'
+export const LAB_LIVE_OWNER = 'model-host-local-lab-live'
+const LAB_DIRECT_OWNER = 'model-host-local-lab-direct'
+
+function decisionsRecord(name: string, provider: string): DecisionsRecord {
+  return {
+    name,
+    revision: '1',
+    route: { provider, model: name },
+    status: 'current',
+    decisions: { maxQuestions: '200' },
+    profile: { input: ['text'], output: ['text'], evidence: EVIDENCE },
+  }
+}
+
+export const LAB_DECISIONS = decisionsRecord('lab/decisions', 'openrouter')
+export const LAB_OTHER_DECISIONS = decisionsRecord('lab/other-decisions', 'openrouter')
+
+export const LAB_LIVE: LiveRecord = {
+  name: 'lab/live',
+  revision: '1',
+  route: { provider: 'openai', model: 'lab/live' },
+  status: 'current',
+  live: { voices: ['marin'], audioFormats: ['pcm16'], maxSessionSeconds: null },
+  profile: { input: ['voice', 'text'], output: ['voice', 'text'], evidence: EVIDENCE },
+}
+
+/** One model that one provider serves as a chat model and as a decisions model. */
+export const LAB_TWO_KINDS = 'lab/two-kinds'
+const TWO_KINDS_CHAT = {
+  ...LAB_OPENAI_RESPONSES,
+  name: LAB_TWO_KINDS,
+  route: { provider: 'openai', model: LAB_TWO_KINDS },
+  serving: null,
+} as const satisfies OpenAiResponsesRecord
+
+/** The lab profiles of every kind, published as the official profiles publish theirs. */
+export function labDefinitions(input: OfficialProfilesInput): readonly ModelProfileDefinition[] {
+  const once = { retryPolicy: NO_RESEND_RETRY_POLICY }
+  return [
+    ...labProfiles(input),
+    ...officialProfilesOf(LAB_DIRECT_OWNER, [TWO_KINDS_CHAT], input, () => FOUR_EFFORTS),
+    ...officialDecisionsProfilesOf(
+      LAB_DECISIONS_OWNER,
+      [LAB_DECISIONS, LAB_OTHER_DECISIONS, decisionsRecord(LAB_TWO_KINDS, 'openai')],
+      once,
+    ),
+    ...officialLiveProfilesOf(LAB_LIVE_OWNER, [LAB_LIVE], once),
   ]
 }
 

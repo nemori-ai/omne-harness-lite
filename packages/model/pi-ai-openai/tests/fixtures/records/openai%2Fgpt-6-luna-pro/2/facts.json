@@ -8,7 +8,20 @@
   {
     "kind": "block-delta",
     "index": "0",
-    "delta": "delivered refusal"
+    "delta": "hello"
+  },
+  {
+    "kind": "block-seal",
+    "index": "0",
+    "block": {
+      "kind": "text",
+      "id": "b0",
+      "visibility": {
+        "toHuman": true,
+        "toModel": true
+      },
+      "text": "hello"
+    }
   },
   {
     "kind": "account",
@@ -22,17 +35,20 @@
         },
         {
           "name": "output",
-          "state": "unknown",
+          "state": "known",
+          "lexeme": "7",
           "unit": "token"
         },
         {
           "name": "cache-read",
-          "state": "unknown",
+          "state": "known",
+          "lexeme": "20",
           "unit": "token"
         },
         {
           "name": "cache-write",
-          "state": "unknown",
+          "state": "known",
+          "lexeme": "3",
           "unit": "token"
         },
         {
@@ -41,7 +57,14 @@
           "unit": "token"
         }
       ],
-      "cost": [],
+      "cost": [
+        {
+          "state": "known",
+          "lexeme": "0.000123456789123456789",
+          "unit": "openrouter-credit",
+          "source": "billable"
+        }
+      ],
       "trimmed": {
         "state": "unknown",
         "unit": "token"
@@ -56,12 +79,8 @@
   {
     "kind": "ended",
     "termination": {
-      "kind": "failed",
-      "fault": {
-        "cause": "input-rejected",
-        "diagnostic": "finish-reason-content_filter",
-        "upstreamStatus": null
-      }
+      "kind": "completed",
+      "reason": "stop"
     }
   }
 ]

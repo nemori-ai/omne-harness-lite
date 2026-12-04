@@ -4,8 +4,8 @@ import type { Adoption, DecisionAsk, ProfileKind } from '@omne-harness/model-con
 import type { ModelPreferencesPort } from '@omne-harness/model-contract/provider'
 import { describe, expect, it } from 'vitest'
 import { createDecisionPreparation } from '../src/decision-preparation.ts'
-import { officialProfiles } from '../src/official-profiles.ts'
 import { createOfficialProfileSource } from '../src/profile-source.ts'
+import { LAB_TWO_KINDS, labDefinitions } from './support/lab.ts'
 
 const parsed = tenantCodec.parse(
   JSON.stringify({
@@ -29,8 +29,8 @@ const NEED_SOURCE = {
   revision: '1',
   digest: '1'.repeat(64),
 }
-const MODEL = 'gpt-6-luna'
-const DEFINITIONS = officialProfiles({
+const MODEL = LAB_TWO_KINDS
+const DEFINITIONS = labDefinitions({
   retryPolicy: adoption('retry', '2'),
   compactionTriggerPercent: '80',
 })

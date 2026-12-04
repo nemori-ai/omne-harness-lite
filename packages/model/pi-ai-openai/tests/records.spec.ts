@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { defineFamily, RECORD_FACTS, recordAdoption } from '@omne-harness/pi-ai-transport'
+import { O200K_PROXY_TOKENIZER } from '@omne-harness/pi-ai-transport/family-kit'
 import {
   OPENAI_OWNER,
   OPENAI_REASONING_FORMAT,
@@ -126,17 +127,30 @@ describe('the migrated models', () => {
         'The image rule sol-luna-auto-proxy/1 is an inference',
       )
     }
+  })
+
+  it('says nothing inferred in the evidence of GPT-6.1 Sol', () => {
     const sol = RECORDS.find(record => record.name === 'openai/gpt-6.1-sol')
     expect(sol?.profile.evidence).not.toContain('inference')
   })
 
-  it('gives the two GPT-6.2 models the profile and meter of GPT-6.1 Sol, with the endpoint metadata of 2026-11-18', () => {
-    const sol = RECORDS.find(record => record.name === 'openai/gpt-6.1-sol')
-    if (sol === undefined) throw new Error('no GPT-6.1 Sol')
+  it('gives the two GPT-6.2 models the endpoint profile and the Sol and Luna image meter, with the endpoint metadata of 2026-11-18', () => {
+    const finite = (amount: string) => ({ provided: amount, upstream: { kind: 'finite', amount } })
     for (const name of ['openai/gpt-6.2-astra', 'openai/gpt-6.2-sol']) {
       const record = RECORDS.find(item => item.name === name)
-      expect(record?.meter, name).toEqual(sol.meter)
-      expect({ ...record?.profile, evidence: '' }, name).toEqual({ ...sol.profile, evidence: '' })
+      expect(record?.meter, name).toEqual({
+        representation: 'openai-visible-json/1',
+        text: 'o200k-proxy/1',
+        image: 'sol-luna-auto-proxy/1',
+        tokenizer: O200K_PROXY_TOKENIZER,
+      })
+      expect({ ...record?.profile, evidence: '' }, name).toEqual({
+        input: ['text', 'image'],
+        output: ['text'],
+        context: { window: finite('1050000'), input: finite('922000'), output: finite('128000') },
+        limits: [{ metric: 'image-bytes', provided: '4194304', upstream: { kind: 'unknown' } }],
+        evidence: '',
+      })
       expect(record?.profile.evidence, name).toContain(
         `OpenRouter endpoint metadata observed 2026-11-18 for ${name}`,
       )

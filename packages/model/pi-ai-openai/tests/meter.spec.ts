@@ -4,7 +4,6 @@ import { getEncoding } from 'js-tiktoken'
 import { writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import type { MeterRepresentation, ModelInputMeter } from '@omne-harness/model-contract'
 import { componentAdoption } from '@omne-harness/pi-ai-transport/family-kit'
-import { OPENAI_OWNER } from '../src/owner.ts'
 import { IMAGE_RULES, type ImageDetail } from '../src/images.ts'
 import {
   assembledOf,
@@ -15,7 +14,6 @@ import {
   message,
   officialProfile,
   ownerOf,
-  recordNamed,
   stateBlock,
   supplierOf,
   textBlock,
@@ -27,7 +25,7 @@ import {
   OPENAI_RECORDS,
   type OpenAiRecord,
 } from '@omne-harness/pi-ai-openai'
-import { LAB_CHAT as LAB, LAB_OWNER, LAB_SCOPE } from './support/lab.ts'
+import { LAB_CHAT as LAB, LAB_OWNER, LAB_RECORDS, LAB_RESPONSES, LAB_SCOPE } from './support/lab.ts'
 import { TOKENIZER } from './support/openai.ts'
 
 const tokens = (
@@ -140,7 +138,6 @@ async function planAndMeasure(
   return { measured, tokenInput: representation.tokenInput }
 }
 
-const ASTRA = recordNamed('openai/gpt-6-astra')
 const o200k = getEncoding('o200k_base')
 
 function memberJson(value: JsonValue, key: string): string {
@@ -221,7 +218,7 @@ describe('measure', () => {
 
   // A record that binds its reasoning to the prefix carries none of it here: these histories hold
   // no prefix digest.
-  const UNBOUND = [LAB, ...OPENAI_RECORDS].filter(
+  const UNBOUND = [...LAB_RECORDS, ...OPENAI_RECORDS].filter(
     (record: OpenAiRecord) => !('engine' in record) || record.replay.binding === 'none',
   )
   it.each(UNBOUND.map(record => [record.name, record] as const))(
@@ -281,13 +278,13 @@ describe('measure', () => {
   })
 
   it('an inline image without a measurement fact has no estimate', async () => {
-    const { measured } = await planAndMeasure(ASTRA, {
+    const { measured } = await planAndMeasure(LAB_RESPONSES, {
       messages: [message('u1', 'user', [textBlock('b1', 'look'), imageBlock('i1')])],
     })
     expect(measured).toEqual({
       failure: {
         kind: 'unavailable',
-        dependency: '@omne-harness/pi-ai-openai',
+        dependency: LAB_OWNER,
         diagnostic: 'image-measurement-missing',
       },
     })
@@ -311,7 +308,7 @@ describe('measure', () => {
 
   it('adds the record image rule per measured image and checks each image size exactly', async () => {
     const parts = { messages: [message('u1', 'user', [textBlock('b1', 'look'), imageBlock('i1')])] }
-    const { measured, tokenInput } = await planAndMeasure(ASTRA, parts, value => ({
+    const { measured, tokenInput } = await planAndMeasure(LAB_RESPONSES, parts, value => ({
       ...value,
       media: [fact],
     }))
@@ -325,7 +322,7 @@ describe('measure', () => {
       measurement: {
         kind: 'exact',
         amount: '1000',
-        method: componentAdoption(OPENAI_OWNER, ASTRA, 'media'),
+        method: componentAdoption(LAB_OWNER, LAB_RESPONSES, 'media'),
       },
       limit: '4194304',
       constraint: { upstream: { kind: 'unknown' } },
@@ -339,7 +336,7 @@ describe('measure', () => {
       ],
     }
     const second = { ...fact, reference: { ...reference, key: 'image-2' } }
-    const { measured, tokenInput } = await planAndMeasure(ASTRA, parts, value => ({
+    const { measured, tokenInput } = await planAndMeasure(LAB_RESPONSES, parts, value => ({
       ...value,
       media: [fact, second],
     }))
@@ -362,7 +359,7 @@ describe('measure', () => {
 
   it.each([
     ['chat-completions', LAB, 'system'],
-    ['Responses', ASTRA, 'developer'],
+    ['Responses', LAB_RESPONSES, 'developer'],
   ] as const)(
     'on %s writes the instruction in the role the interface sends it in and the image with the auto detail',
     async (_engine, record, role) => {
@@ -377,9 +374,8 @@ describe('measure', () => {
   )
 
   it('an image the rule does not cover is unsupported, never a guess', async () => {
-    const luna = recordNamed('openai/gpt-6-luna')
     const parts = { messages: [message('u1', 'user', [textBlock('b1', 'look'), imageBlock('i1')])] }
-    const { measured } = await planAndMeasure(luna, parts, value => ({
+    const { measured } = await planAndMeasure(LAB_RESPONSES, parts, value => ({
       ...value,
       media: [{ ...fact, widthPixels: '4294967295', heightPixels: '4294967295' }],
     }))
@@ -387,7 +383,7 @@ describe('measure', () => {
       failure: {
         kind: 'unsupported',
         field: 'image 0',
-        adapter: componentAdoption(OPENAI_OWNER, luna, 'media'),
+        adapter: componentAdoption(LAB_OWNER, LAB_RESPONSES, 'media'),
       },
     })
   })
@@ -396,7 +392,7 @@ describe('measure', () => {
     const parts = { messages: [message('u1', 'user', [textBlock('b1', 'hi')])] }
     const other = await planAndMeasure(LAB, parts, value => ({
       ...value,
-      adoption: componentAdoption(OPENAI_OWNER, ASTRA, 'representation'),
+      adoption: componentAdoption(LAB_OWNER, LAB_RESPONSES, 'representation'),
     }))
     expect(other.measured).toEqual({
       failure: {
@@ -417,7 +413,7 @@ describe('measure', () => {
       facts: { kind: 'image', widthPixels: 1024, heightPixels: 1024 },
     }
     const parts = { messages: [message('u1', 'user', [textBlock('b1', 'look'), referred])] }
-    const { measured, tokenInput } = await planAndMeasure(ASTRA, parts)
+    const { measured, tokenInput } = await planAndMeasure(LAB_RESPONSES, parts)
     if (!('ok' in measured)) throw new Error(JSON.stringify(measured.failure))
     expect(measured.ok).toMatchObject({
       kind: 'deferred-media',

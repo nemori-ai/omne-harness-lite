@@ -6,8 +6,8 @@ import { writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import type { MeterRepresentation, ModelInputMeter } from '@omne-harness/model-contract'
 import type { AnthropicRecord } from '@omne-harness/pi-ai-anthropic'
 import { TOKENIZER } from './support/anthropic.ts'
+import { LAB_MESSAGES as LAB, LAB_OWNER, LAB_PREFIX } from './support/lab.ts'
 import { componentAdoption } from '@omne-harness/pi-ai-transport/family-kit'
-import { ANTHROPIC_OWNER } from '../src/owner.ts'
 import { IMAGE_RULES } from '../src/images.ts'
 import { claudeRanksOf, TokenizerResourceError } from '../src/tokenizer.ts'
 import {
@@ -18,7 +18,6 @@ import {
   MARGIN_SOURCE,
   message,
   officialProfile,
-  recordNamed,
   stateBlock,
   supplierOf,
   textBlock,
@@ -135,7 +134,6 @@ async function planAndMeasure(
   return { measured, tokenInput: representation.tokenInput }
 }
 
-const SONNET = recordNamed('anthropic/claude-sonnet-5')
 const claude = TOKENIZER
 
 async function tokensOf(tokenInput: JsonValue): Promise<number> {
@@ -164,7 +162,7 @@ const fact = {
 
 describe('measure', () => {
   it('estimates the NFKC form of the visible projection with the configured margin', async () => {
-    const { measured, tokenInput } = await planAndMeasure(SONNET, {
+    const { measured, tokenInput } = await planAndMeasure(LAB, {
       system: [textBlock('s1', 'instruction')],
       messages: [message('u1', 'user', [textBlock('b1', 'ＡＢＣ hello <EOT> world')])],
       parameters: [{ kind: 'max-output-tokens', value: '128' }],
@@ -178,18 +176,18 @@ describe('measure', () => {
     expect(measured.ok.counting).toHaveLength(1)
     expect(measured.ok.checks).toEqual([
       {
-        supplier: supplierOf(SONNET).adoption,
+        supplier: supplierOf(LAB).adoption,
         metric: 'input-tokens',
         subject: 'request',
         measurement: {
           kind: 'estimate',
           amount: String(amount),
           margin: String(Math.ceil(amount / 10)),
-          method: componentAdoption(ANTHROPIC_OWNER, SONNET, 'meter'),
+          method: componentAdoption(LAB_OWNER, LAB, 'meter'),
           marginSource: MARGIN_SOURCE,
         },
         limit: '872000',
-        constraint: { profile: officialProfile(SONNET).adoption, upstream: { kind: 'unknown' } },
+        constraint: { profile: officialProfile(LAB).adoption, upstream: { kind: 'unknown' } },
       },
     ])
     const raw = await claude.count([{ kind: 'text', text: sortedJsonText(tokenInput) }])
@@ -201,7 +199,7 @@ describe('measure', () => {
     const payload = thinkingPayload([
       { thinking: 'signed thinking', signature: 'fixture-only-signature' },
     ])
-    const { measured, tokenInput } = await planAndMeasure(SONNET, {
+    const { measured, tokenInput } = await planAndMeasure(LAB, {
       messages: [
         message('u1', 'user', [textBlock('b1', 'hello')]),
         message(
@@ -214,7 +212,7 @@ describe('measure', () => {
           ],
           {
             replay: {
-              scope: 'openrouter/anthropic/claude-sonnet-5',
+              scope: `openrouter/${LAB.route.model}`,
               format: 'anthropic-messages-v1',
               at: [2],
             },
@@ -226,7 +224,7 @@ describe('measure', () => {
     expect(measured).toEqual({
       failure: {
         kind: 'unavailable',
-        dependency: '@omne-harness/pi-ai-anthropic',
+        dependency: LAB_OWNER,
         diagnostic: 'signed-reasoning-not-countable',
       },
     })
@@ -234,13 +232,13 @@ describe('measure', () => {
   })
 
   it('an inline image without a measurement fact has no estimate', async () => {
-    const { measured } = await planAndMeasure(SONNET, {
+    const { measured } = await planAndMeasure(LAB, {
       messages: [message('u1', 'user', [textBlock('b1', 'look'), imageBlock('i1')])],
     })
     expect(measured).toEqual({
       failure: {
         kind: 'unavailable',
-        dependency: '@omne-harness/pi-ai-anthropic',
+        dependency: LAB_OWNER,
         diagnostic: 'image-measurement-missing',
       },
     })
@@ -248,7 +246,7 @@ describe('measure', () => {
 
   it('adds the patch rule per measured image and checks each image size exactly', async () => {
     const parts = { messages: [message('u1', 'user', [textBlock('b1', 'look'), imageBlock('i1')])] }
-    const { measured, tokenInput } = await planAndMeasure(SONNET, parts, value => ({
+    const { measured, tokenInput } = await planAndMeasure(LAB, parts, value => ({
       ...value,
       media: [fact],
     }))
@@ -267,7 +265,7 @@ describe('measure', () => {
       measurement: {
         kind: 'exact',
         amount: '1000',
-        method: componentAdoption(ANTHROPIC_OWNER, SONNET, 'media'),
+        method: componentAdoption(LAB_OWNER, LAB, 'media'),
       },
       limit: '4194304',
       constraint: { upstream: { kind: 'unknown' } },
@@ -281,7 +279,7 @@ describe('measure', () => {
       ],
     }
     const second = { ...fact, reference: { ...reference, key: 'image-2' } }
-    const { measured, tokenInput } = await planAndMeasure(SONNET, parts, value => ({
+    const { measured, tokenInput } = await planAndMeasure(LAB, parts, value => ({
       ...value,
       media: [fact, second],
     }))
@@ -293,7 +291,7 @@ describe('measure', () => {
   })
 
   it('writes no instruction unit for a request without an instruction', async () => {
-    const { measured, tokenInput } = await planAndMeasure(SONNET, {
+    const { measured, tokenInput } = await planAndMeasure(LAB, {
       messages: [message('u1', 'user', [textBlock('b1', 'hello')])],
     })
     expect(writeJsonText(tokenInput)).toBe(
@@ -311,7 +309,7 @@ describe('measure', () => {
       { ...fact, mediaType: 'image/bmp' },
       { ...fact, widthPixels: '9007199254740993' },
     ]) {
-      const { measured } = await planAndMeasure(SONNET, parts, value => ({
+      const { measured } = await planAndMeasure(LAB, parts, value => ({
         ...value,
         media: [changed],
       }))
@@ -319,7 +317,7 @@ describe('measure', () => {
         failure: {
           kind: 'unsupported',
           field: 'image 0',
-          adapter: componentAdoption(ANTHROPIC_OWNER, SONNET, 'media'),
+          adapter: componentAdoption(LAB_OWNER, LAB, 'media'),
         },
       })
     }
@@ -327,16 +325,15 @@ describe('measure', () => {
 
   it('refuses a representation of another adoption', async () => {
     const parts = { messages: [message('u1', 'user', [textBlock('b1', 'hi')])] }
-    const opus = recordNamed('anthropic/claude-opus-5')
-    const other = await planAndMeasure(SONNET, parts, value => ({
+    const other = await planAndMeasure(LAB, parts, value => ({
       ...value,
-      adoption: componentAdoption(ANTHROPIC_OWNER, opus, 'representation'),
+      adoption: componentAdoption(LAB_OWNER, LAB_PREFIX, 'representation'),
     }))
     expect(other.measured).toEqual({
       failure: {
         kind: 'unsupported',
         field: 'representation',
-        adapter: componentAdoption(ANTHROPIC_OWNER, SONNET, 'meter'),
+        adapter: componentAdoption(LAB_OWNER, LAB, 'meter'),
       },
     })
   })
@@ -351,7 +348,7 @@ describe('measure', () => {
       facts: { kind: 'image', widthPixels: 1920, heightPixels: 1080 },
     }
     const parts = { messages: [message('u1', 'user', [textBlock('b1', 'look'), referred])] }
-    const { measured, tokenInput } = await planAndMeasure(SONNET, parts)
+    const { measured, tokenInput } = await planAndMeasure(LAB, parts)
     if (!('ok' in measured)) throw new Error(JSON.stringify(measured.failure))
     expect(measured.ok).toMatchObject({
       kind: 'deferred-media',

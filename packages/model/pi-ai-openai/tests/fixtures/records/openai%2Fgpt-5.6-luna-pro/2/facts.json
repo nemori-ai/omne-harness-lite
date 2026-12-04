@@ -8,7 +8,7 @@
   {
     "kind": "block-delta",
     "index": "0",
-    "delta": "text"
+    "delta": "hello"
   },
   {
     "kind": "block-seal",
@@ -20,7 +20,7 @@
         "toHuman": true,
         "toModel": true
       },
-      "text": "text"
+      "text": "hello"
     }
   },
   {
