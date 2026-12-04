@@ -71,6 +71,12 @@ export function testRecord(overrides: Partial<ChatCompletionsRecord> = {}): Chat
       toolNames: { rule: 'underscore/1', maxLength: 64 },
     },
     parameters: {
+      'output-schema': {
+        support: 'supported',
+        default: { kind: 'absent' },
+        accept: {},
+        wire: { field: 'response_format' },
+      },
       temperature: {
         support: 'supported',
         default: { kind: 'absent' },

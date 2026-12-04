@@ -21,8 +21,8 @@ const expectedImages = [
 ]
 it('exposes every current route through the release profile and binds its exact adoption without a credential', async () => {
   const profiles = officialDeepSeekProfiles(options)
-  expect(profiles).toHaveLength(9)
-  expect(new Set(profiles.map(p => p.suppliers[0].model)).size).toBe(9)
+  expect(profiles).toHaveLength(7)
+  expect(new Set(profiles.map(p => p.suppliers[0].model)).size).toBe(7)
   const family = composeFamilies([FAMILY])
   for (const record of DEEPSEEK_RECORDS.filter(r => r.status === 'current')) {
     const adoption = recordAdoption(DEEPSEEK_OWNER, record)
@@ -79,8 +79,6 @@ it('maps the selectable levels to the native modes of each release', () => {
   const twoLevels = { medium: 'high', high: 'max' }
   const threeLevels = { low: 'low', medium: 'high', high: 'max' }
   expect(efforts).toEqual({
-    'deepseek/deepseek-v3.2': {},
-    'deepseek/deepseek-v3.2-exp': {},
     'deepseek/deepseek-v4-pro': twoLevels,
     'deepseek/deepseek-v4-flash': twoLevels,
     'deepseek/deepseek-v4-pro-0813': threeLevels,

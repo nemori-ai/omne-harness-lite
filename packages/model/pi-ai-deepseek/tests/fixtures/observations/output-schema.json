@@ -1,0 +1,662 @@
+{
+  "observedOn": "2026-12-04",
+  "what": "Native structured output on the interface and the pinned upstream of each record. The prompt of the first and second runs does not ask for JSON, so a reply that parses and fits the schema shows the constraint was applied. The nested run uses every keyword of the accepted subset.",
+  "verdicts": {
+    "fits": "the reply parsed as JSON and fit the schema",
+    "refused <status>": "the gateway answered that status",
+    "JSON that does not fit": "the reply parsed and did not fit the schema",
+    "reply is not JSON": "the reply did not parse"
+  },
+  "records": {
+    "deepseek/deepseek-v4-flash": {
+      "recordRevisionProbed": "1",
+      "interface": "chat",
+      "attempts": [
+        {
+          "run": "first",
+          "status": 200,
+          "verdict": "fits",
+          "request": {
+            "model": "deepseek/deepseek-v4-flash",
+            "provider": {
+              "allow_fallbacks": false,
+              "order": [
+                "deepinfra/fp8"
+              ],
+              "require_parameters": true
+            },
+            "stream": true,
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "What is the capital of France, and roughly how many people live in the city proper?"
+              }
+            ],
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "city": {
+                      "type": "string"
+                    },
+                    "country": {
+                      "type": "string"
+                    },
+                    "population_millions": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "city",
+                    "country",
+                    "population_millions"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "stop": "stop",
+          "reply": "{\"city\": \"Paris\", \"country\": \"France\", \"population_millions\": 2.1}"
+        }
+      ]
+    },
+    "deepseek/deepseek-v4-flash-0731": {
+      "recordRevisionProbed": "1",
+      "interface": "chat",
+      "attempts": [
+        {
+          "run": "first",
+          "status": 200,
+          "verdict": "fits",
+          "request": {
+            "model": "deepseek/deepseek-v4-flash-0731",
+            "provider": {
+              "allow_fallbacks": false,
+              "order": [
+                "siliconflow/fp8"
+              ],
+              "require_parameters": true
+            },
+            "stream": true,
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "What is the capital of France, and roughly how many people live in the city proper?"
+              }
+            ],
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "city": {
+                      "type": "string"
+                    },
+                    "country": {
+                      "type": "string"
+                    },
+                    "population_millions": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "city",
+                    "country",
+                    "population_millions"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "stop": "stop",
+          "reply": "{\"city\":\"Paris\",\"country\":\"France\",\"population_millions\":2.1}"
+        }
+      ]
+    },
+    "deepseek/deepseek-v4-flash-vision-exp": {
+      "recordRevisionProbed": "1",
+      "interface": "chat",
+      "attempts": [
+        {
+          "run": "first",
+          "status": 429,
+          "verdict": "refused 429",
+          "request": {
+            "model": "deepseek/deepseek-v4-flash-vision-exp",
+            "provider": {
+              "allow_fallbacks": false,
+              "order": [
+                "deepinfra/fp8"
+              ],
+              "require_parameters": true
+            },
+            "stream": true,
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "What is the capital of France, and roughly how many people live in the city proper?"
+              }
+            ],
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "city": {
+                      "type": "string"
+                    },
+                    "country": {
+                      "type": "string"
+                    },
+                    "population_millions": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "city",
+                    "country",
+                    "population_millions"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "refusal": {
+            "error": {
+              "message": "Provider returned error",
+              "code": 429,
+              "metadata": {
+                "raw": "deepseek/deepseek-v4-flash-vision-exp is temporarily rate-limited upstream. Please retry shortly, or add your own provider key to use your own limits: https://openrouter.ai/workspaces/default/byok",
+                "provider_name": "DeepInfra",
+                "is_byok": false,
+                "provider_error_code": "engine_overloaded",
+                "limit_source": "upstream_provider_shared_pool",
+                "remedy_hint": "Retry shortly, add your own provider key to use your own limits (https://openrouter.ai/workspaces/default/byok), or route to another provider with provider routing: https://openrouter.ai/docs/features/provider-routing."
+              }
+            }
+          }
+        },
+        {
+          "run": "second",
+          "status": 200,
+          "verdict": "fits",
+          "request": {
+            "model": "deepseek/deepseek-v4-flash-vision-exp",
+            "provider": {
+              "allow_fallbacks": false,
+              "order": [
+                "deepinfra/fp8"
+              ],
+              "require_parameters": true
+            },
+            "stream": true,
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "What is the capital of France, and roughly how many people live in the city proper?"
+              }
+            ],
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "city": {
+                      "type": "string"
+                    },
+                    "country": {
+                      "type": "string"
+                    },
+                    "population_millions": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "city",
+                    "country",
+                    "population_millions"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "stop": "stop",
+          "reply": "{\"city\": \"Paris\", \"country\": \"France\", \"population_millions\": 2.1 }"
+        }
+      ]
+    },
+    "deepseek/deepseek-v4-pro": {
+      "recordRevisionProbed": "1",
+      "interface": "chat",
+      "attempts": [
+        {
+          "run": "first",
+          "status": 200,
+          "verdict": "fits",
+          "request": {
+            "model": "deepseek/deepseek-v4-pro",
+            "provider": {
+              "allow_fallbacks": false,
+              "order": [
+                "deepinfra/fp8"
+              ],
+              "require_parameters": true
+            },
+            "stream": true,
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "What is the capital of France, and roughly how many people live in the city proper?"
+              }
+            ],
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "city": {
+                      "type": "string"
+                    },
+                    "country": {
+                      "type": "string"
+                    },
+                    "population_millions": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "city",
+                    "country",
+                    "population_millions"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "stop": "stop",
+          "reply": "{ \"city\": \"Paris\", \"country\": \"France\", \"population_millions\": 2.1 }"
+        }
+      ]
+    },
+    "deepseek/deepseek-v4-pro-0813": {
+      "recordRevisionProbed": "1",
+      "interface": "chat",
+      "attempts": [
+        {
+          "run": "first",
+          "status": 200,
+          "verdict": "fits",
+          "request": {
+            "model": "deepseek/deepseek-v4-pro-0813",
+            "provider": {
+              "allow_fallbacks": false,
+              "order": [
+                "deepinfra/fp8"
+              ],
+              "require_parameters": true
+            },
+            "stream": true,
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "What is the capital of France, and roughly how many people live in the city proper?"
+              }
+            ],
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "city": {
+                      "type": "string"
+                    },
+                    "country": {
+                      "type": "string"
+                    },
+                    "population_millions": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "city",
+                    "country",
+                    "population_millions"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "stop": "stop",
+          "reply": "{\"city\": \"Paris\", \"country\": \"France\", \"population_millions\": 2.16}"
+        }
+      ]
+    },
+    "deepseek/deepseek-v4.1-flash": {
+      "recordRevisionProbed": "1",
+      "interface": "chat",
+      "attempts": [
+        {
+          "run": "first",
+          "status": 200,
+          "verdict": "fits",
+          "request": {
+            "model": "deepseek/deepseek-v4.1-flash",
+            "provider": {
+              "allow_fallbacks": false,
+              "order": [
+                "deepinfra/fp8"
+              ],
+              "require_parameters": true
+            },
+            "stream": true,
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "What is the capital of France, and roughly how many people live in the city proper?"
+              }
+            ],
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "city": {
+                      "type": "string"
+                    },
+                    "country": {
+                      "type": "string"
+                    },
+                    "population_millions": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "city",
+                    "country",
+                    "population_millions"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "stop": "stop",
+          "reply": "{ \"city\": \"Paris\", \"country\": \"France\", \"population_millions\": 2.1 }"
+        },
+        {
+          "run": "nested",
+          "status": 200,
+          "verdict": "fits",
+          "request": {
+            "model": "deepseek/deepseek-v4.1-flash",
+            "provider": {
+              "allow_fallbacks": false,
+              "order": [
+                "deepinfra/fp8"
+              ],
+              "require_parameters": true
+            },
+            "stream": true,
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "Is it true that water boils at 100 degrees Celsius at sea level? Give two checks you would make."
+              }
+            ],
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "verdict": {
+                      "type": "string",
+                      "enum": [
+                        "pass",
+                        "fail"
+                      ],
+                      "description": "whether the claim holds"
+                    },
+                    "checks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "ok": {
+                            "type": "boolean"
+                          },
+                          "weight": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "ok",
+                          "weight"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "source": {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        },
+                        "missing": {
+                          "type": "null"
+                        }
+                      },
+                      "required": [
+                        "title",
+                        "missing"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "verdict",
+                    "checks",
+                    "source"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "stop": "stop",
+          "reply": "{ \"verdict\": \"pass\", \"checks\": [ { \"name\": \"Check actual atmospheric pressure\", \"ok\": true, \"weight\": 3 }, { \"name\": \"Check water purity and thermometer calibration\", \"ok\": true, \"weight\": 2 } ] , \"source\": { \"title\": \"User query\", \"missing\":  null } }"
+        }
+      ]
+    },
+    "deepseek/deepseek-v4.1-flash-1017": {
+      "recordRevisionProbed": "1",
+      "interface": "chat",
+      "attempts": [
+        {
+          "run": "first",
+          "status": 200,
+          "verdict": "fits",
+          "request": {
+            "model": "deepseek/deepseek-v4.1-flash-1017",
+            "provider": {
+              "allow_fallbacks": false,
+              "order": [
+                "deepinfra/fp8"
+              ],
+              "require_parameters": true
+            },
+            "stream": true,
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "What is the capital of France, and roughly how many people live in the city proper?"
+              }
+            ],
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "city": {
+                      "type": "string"
+                    },
+                    "country": {
+                      "type": "string"
+                    },
+                    "population_millions": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "city",
+                    "country",
+                    "population_millions"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "stop": "stop",
+          "reply": "{ \"city\": \"Paris\", \"country\": \"France\", \"population_millions\": 2.1 }"
+        },
+        {
+          "run": "nested",
+          "status": 200,
+          "verdict": "fits",
+          "request": {
+            "model": "deepseek/deepseek-v4.1-flash-1017",
+            "provider": {
+              "allow_fallbacks": false,
+              "order": [
+                "deepinfra/fp8"
+              ],
+              "require_parameters": true
+            },
+            "stream": true,
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "Is it true that water boils at 100 degrees Celsius at sea level? Give two checks you would make."
+              }
+            ],
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "verdict": {
+                      "type": "string",
+                      "enum": [
+                        "pass",
+                        "fail"
+                      ],
+                      "description": "whether the claim holds"
+                    },
+                    "checks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "ok": {
+                            "type": "boolean"
+                          },
+                          "weight": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "ok",
+                          "weight"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "source": {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        },
+                        "missing": {
+                          "type": "null"
+                        }
+                      },
+                      "required": [
+                        "title",
+                        "missing"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "verdict",
+                    "checks",
+                    "source"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "stop": "stop",
+          "reply": "{ \"verdict\": \"pass\", \"checks\": [] , \"source\": \t{ \"title\": \"\", \"missing\": \tnull } }"
+        }
+      ]
+    }
+  }
+}

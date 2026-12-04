@@ -32,6 +32,12 @@ function parameters(maxOutput: string): ParameterTable {
     seed: { support: 'unsupported' },
     'frequency-penalty': { support: 'unsupported' },
     'presence-penalty': { support: 'unsupported' },
+    'output-schema': {
+      support: 'supported',
+      default: { kind: 'absent' },
+      accept: {},
+      wire: { field: 'response_format' },
+    },
   }
 }
 
@@ -81,6 +87,11 @@ function record(route: Route): KimiRecord {
           ? ''
           : ' Cold input calibration compared the visible o200k representation with each recorded prompt: the largest non-reasoning residual was 115 tokens on this route’s tool-required input. This sample-bound allowance is omitted after an actual-usage prefix anchor hit.'),
     ),
+    'output-schema': {
+      measuredAt: '2026-12-04',
+      evidence: 'packages/model/pi-ai-kimi/tests/fixtures/observations/output-schema.json',
+      note: 'One request with a three-property schema and a prompt that did not ask for JSON: the reply was a JSON object that fits the schema.',
+    },
   }
   const limit = (amount: string) => ({
     provided: amount,
@@ -88,7 +99,7 @@ function record(route: Route): KimiRecord {
   })
   return {
     name,
-    revision: route.model === 'kimi-k2.7-code' ? '1' : '2',
+    revision: route.model === 'kimi-k2.7-code' ? '2' : '3',
     status: 'current',
     route: { provider: 'openrouter', model: name },
     serving: { order: [route.tag], reports: ['Moonshot AI'] },

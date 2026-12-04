@@ -9,6 +9,7 @@ import {
   namedCallEnd,
   namedCallProducts,
   namedCallReply,
+  readOutputSchema,
   type Access,
   type NamedCallOrigin,
   type NamedCallPorts,
@@ -118,6 +119,54 @@ describe('the request of a chat with a named model', () => {
       ],
     })
     expect(assembled['parameters']).toEqual([{ kind: 'max-output-tokens', value: '64' }])
+  })
+
+  const SCHEMA = {
+    type: 'object',
+    properties: { city: { type: 'string' } },
+    required: ['city'],
+    additionalProperties: false,
+  }
+  it('carries the output schema the caller wrote as a parameter of the request, beside the output limit', async () => {
+    const { seen, ports: given } = ports()
+    await formNamedChat(given, access, origin, {
+      model: 'm-1',
+      prompt: 'where',
+      maxOutputTokens: 64,
+      output: SCHEMA,
+    })
+    const [{ assembled }] = seen.prepare as unknown as [{ assembled: Record<string, never[]> }]
+    const read = readOutputSchema(SCHEMA)
+    expect(assembled['parameters']).toEqual([
+      { kind: 'max-output-tokens', value: '64' },
+      { kind: 'output-schema', value: 'ok' in read ? read.ok : null },
+    ])
+    expect(assembled['tools']).toEqual([])
+  })
+
+  it('is refused when the output schema is none the models take, saying where, and nothing is prepared', async () => {
+    const { seen, ports: given } = ports()
+    const output = { ...SCHEMA, additionalProperties: true }
+    expect(
+      await formNamedChat(given, access, origin, { model: 'm-1', prompt: 'where', output }),
+    ).toEqual(
+      fail({
+        kind: 'refused',
+        code: 'invalid-output',
+        text: 'the output schema/additionalProperties is not false.',
+      }),
+    )
+    expect(seen.prepare).toEqual([])
+  })
+
+  it('says a model that takes no output schema does not, in words a caller can read', async () => {
+    const failure = { kind: 'unsupported', field: 'output-schema' }
+    const { ports: given } = ports(preparing('requests', fail(failure)))
+    expect(
+      await formNamedChat(given, access, origin, { model: 'm-1', prompt: 'where', output: SCHEMA }),
+    ).toEqual(
+      fail({ kind: 'refused', code: 'prepare', text: 'm-1 does not take an output schema.' }),
+    )
   })
 
   const refusal = (kind: string, code: string, text: string) => fail({ kind, code, text })

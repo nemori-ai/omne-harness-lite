@@ -1,0 +1,1298 @@
+{
+  "observedOn": "2026-12-04",
+  "what": "Native structured output on the interface and the pinned upstream of each record. The prompt of the first and second runs does not ask for JSON, so a reply that parses and fits the schema shows the constraint was applied. The nested run uses every keyword of the accepted subset.",
+  "verdicts": {
+    "fits": "the reply parsed as JSON and fit the schema",
+    "refused <status>": "the gateway answered that status",
+    "JSON that does not fit": "the reply parsed and did not fit the schema",
+    "reply is not JSON": "the reply did not parse"
+  },
+  "records": {
+    "openai/gpt-5.6-luna": {
+      "recordRevisionProbed": "4",
+      "interface": "responses",
+      "attempts": [
+        {
+          "run": "first",
+          "status": 200,
+          "verdict": "fits",
+          "request": {
+            "include": [
+              "reasoning.encrypted_content"
+            ],
+            "model": "openai/gpt-5.6-luna",
+            "provider": {
+              "allow_fallbacks": false,
+              "order": [
+                "openai"
+              ]
+            },
+            "reasoning": {
+              "effort": "high",
+              "summary": "auto"
+            },
+            "store": false,
+            "stream": true,
+            "max_output_tokens": 4096,
+            "input": [
+              {
+                "role": "user",
+                "content": "What is the capital of France, and roughly how many people live in the city proper?"
+              }
+            ],
+            "text": {
+              "format": {
+                "type": "json_schema",
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "city": {
+                      "type": "string"
+                    },
+                    "country": {
+                      "type": "string"
+                    },
+                    "population_millions": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "city",
+                    "country",
+                    "population_millions"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "stop": "completed",
+          "reply": "{\"city\":\"Paris\",\"country\":\"France\",\"population_millions\":2.1}"
+        },
+        {
+          "run": "nested",
+          "status": 200,
+          "verdict": "fits",
+          "request": {
+            "include": [
+              "reasoning.encrypted_content"
+            ],
+            "model": "openai/gpt-5.6-luna",
+            "provider": {
+              "allow_fallbacks": false,
+              "order": [
+                "openai"
+              ]
+            },
+            "reasoning": {
+              "effort": "high",
+              "summary": "auto"
+            },
+            "store": false,
+            "stream": true,
+            "max_output_tokens": 4096,
+            "input": [
+              {
+                "role": "user",
+                "content": "Is it true that water boils at 100 degrees Celsius at sea level? Give two checks you would make."
+              }
+            ],
+            "text": {
+              "format": {
+                "type": "json_schema",
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "verdict": {
+                      "type": "string",
+                      "enum": [
+                        "pass",
+                        "fail"
+                      ],
+                      "description": "whether the claim holds"
+                    },
+                    "checks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "ok": {
+                            "type": "boolean"
+                          },
+                          "weight": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "ok",
+                          "weight"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "source": {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        },
+                        "missing": {
+                          "type": "null"
+                        }
+                      },
+                      "required": [
+                        "title",
+                        "missing"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "verdict",
+                    "checks",
+                    "source"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "stop": "completed",
+          "reply": "{\"verdict\":\"pass\",\"checks\":[{\"name\":\"Confirm the pressure is approximately 1 atmosphere (101.325 kPa), since boiling point depends on pressure.\",\"ok\":true,\"weight\":1},{\"name\":\"Confirm the liquid is pure water and the thermometer is calibrated; impurities can slightly change the boiling point.\",\"ok\":true,\"weight\":1}],\"source\":{\"title\":\"NIST Chemistry WebBook: Water\",\"missing\":null}}"
+        }
+      ]
+    },
+    "openai/gpt-5.6-luna-pro": {
+      "recordRevisionProbed": "1",
+      "interface": "chat",
+      "attempts": [
+        {
+          "run": "first",
+          "status": 200,
+          "verdict": "fits",
+          "request": {
+            "model": "openai/gpt-5.6-luna-pro",
+            "provider": {
+              "allow_fallbacks": false,
+              "order": [
+                "openai"
+              ],
+              "require_parameters": true
+            },
+            "store": false,
+            "stream": true,
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "What is the capital of France, and roughly how many people live in the city proper?"
+              }
+            ],
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "city": {
+                      "type": "string"
+                    },
+                    "country": {
+                      "type": "string"
+                    },
+                    "population_millions": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "city",
+                    "country",
+                    "population_millions"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "stop": "stop",
+          "reply": "{\"city\":\"Paris\",\"country\":\"France\",\"population_millions\":2.1}"
+        },
+        {
+          "run": "nested",
+          "status": 200,
+          "verdict": "fits",
+          "request": {
+            "model": "openai/gpt-5.6-luna-pro",
+            "provider": {
+              "allow_fallbacks": false,
+              "order": [
+                "openai"
+              ],
+              "require_parameters": true
+            },
+            "store": false,
+            "stream": true,
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "Is it true that water boils at 100 degrees Celsius at sea level? Give two checks you would make."
+              }
+            ],
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "verdict": {
+                      "type": "string",
+                      "enum": [
+                        "pass",
+                        "fail"
+                      ],
+                      "description": "whether the claim holds"
+                    },
+                    "checks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "ok": {
+                            "type": "boolean"
+                          },
+                          "weight": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "ok",
+                          "weight"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "source": {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        },
+                        "missing": {
+                          "type": "null"
+                        }
+                      },
+                      "required": [
+                        "title",
+                        "missing"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "verdict",
+                    "checks",
+                    "source"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "stop": "stop",
+          "reply": "{\"verdict\":\"pass\",\"checks\":[{\"name\":\"Confirm atmospheric pressure is approximately 1 atmosphere (101.3 kPa), since boiling temperature depends on pressure.\",\"ok\":true,\"weight\":1},{\"name\":\"Use reasonably pure water and a calibrated thermometer to verify the boiling point is about 100 °C.\",\"ok\":true,\"weight\":1}],\"source\":{\"title\":\"Standard boiling point of water at 1 atm\",\"missing\":null}}"
+        }
+      ]
+    },
+    "openai/gpt-5.6-sol": {
+      "recordRevisionProbed": "1",
+      "interface": "chat",
+      "attempts": [
+        {
+          "run": "first",
+          "status": 200,
+          "verdict": "fits",
+          "request": {
+            "model": "openai/gpt-5.6-sol",
+            "provider": {
+              "allow_fallbacks": false,
+              "order": [
+                "openai"
+              ],
+              "require_parameters": true
+            },
+            "reasoning": {
+              "effort": "low"
+            },
+            "store": false,
+            "stream": true,
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "What is the capital of France, and roughly how many people live in the city proper?"
+              }
+            ],
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "city": {
+                      "type": "string"
+                    },
+                    "country": {
+                      "type": "string"
+                    },
+                    "population_millions": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "city",
+                    "country",
+                    "population_millions"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "stop": "stop",
+          "reply": "{\"city\":\"Paris\",\"country\":\"France\",\"population_millions\":2.1}"
+        }
+      ]
+    },
+    "openai/gpt-5.6-sol-pro": {
+      "recordRevisionProbed": "1",
+      "interface": "chat",
+      "attempts": [
+        {
+          "run": "first",
+          "status": 200,
+          "verdict": "fits",
+          "request": {
+            "model": "openai/gpt-5.6-sol-pro",
+            "provider": {
+              "allow_fallbacks": false,
+              "order": [
+                "openai"
+              ],
+              "require_parameters": true
+            },
+            "store": false,
+            "stream": true,
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "What is the capital of France, and roughly how many people live in the city proper?"
+              }
+            ],
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "city": {
+                      "type": "string"
+                    },
+                    "country": {
+                      "type": "string"
+                    },
+                    "population_millions": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "city",
+                    "country",
+                    "population_millions"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "stop": "stop",
+          "reply": "{\"city\":\"Paris\",\"country\":\"France\",\"population_millions\":2.1}"
+        }
+      ]
+    },
+    "openai/gpt-5.6-terra": {
+      "recordRevisionProbed": "3",
+      "interface": "responses",
+      "attempts": [
+        {
+          "run": "first",
+          "status": 200,
+          "verdict": "fits",
+          "request": {
+            "include": [
+              "reasoning.encrypted_content"
+            ],
+            "model": "openai/gpt-5.6-terra",
+            "provider": {
+              "allow_fallbacks": false,
+              "order": [
+                "openai"
+              ]
+            },
+            "reasoning": {
+              "effort": "high",
+              "summary": "auto"
+            },
+            "store": false,
+            "stream": true,
+            "max_output_tokens": 4096,
+            "input": [
+              {
+                "role": "user",
+                "content": "What is the capital of France, and roughly how many people live in the city proper?"
+              }
+            ],
+            "text": {
+              "format": {
+                "type": "json_schema",
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "city": {
+                      "type": "string"
+                    },
+                    "country": {
+                      "type": "string"
+                    },
+                    "population_millions": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "city",
+                    "country",
+                    "population_millions"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "stop": "completed",
+          "reply": "{\"city\":\"Paris\",\"country\":\"France\",\"population_millions\":2.1}"
+        }
+      ]
+    },
+    "openai/gpt-5.6-terra-pro": {
+      "recordRevisionProbed": "1",
+      "interface": "chat",
+      "attempts": [
+        {
+          "run": "first",
+          "status": 200,
+          "verdict": "fits",
+          "request": {
+            "model": "openai/gpt-5.6-terra-pro",
+            "provider": {
+              "allow_fallbacks": false,
+              "order": [
+                "openai"
+              ],
+              "require_parameters": true
+            },
+            "store": false,
+            "stream": true,
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "What is the capital of France, and roughly how many people live in the city proper?"
+              }
+            ],
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "city": {
+                      "type": "string"
+                    },
+                    "country": {
+                      "type": "string"
+                    },
+                    "population_millions": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "city",
+                    "country",
+                    "population_millions"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "stop": "stop",
+          "reply": "{\"city\":\"Paris\",\"country\":\"France\",\"population_millions\":2.1}"
+        }
+      ]
+    },
+    "openai/gpt-6-astra": {
+      "recordRevisionProbed": "3",
+      "interface": "responses",
+      "attempts": [
+        {
+          "run": "first",
+          "status": 200,
+          "verdict": "fits",
+          "request": {
+            "include": [
+              "reasoning.encrypted_content"
+            ],
+            "model": "openai/gpt-6-astra",
+            "provider": {
+              "allow_fallbacks": false,
+              "order": [
+                "openai"
+              ]
+            },
+            "reasoning": {
+              "effort": "high",
+              "summary": "auto"
+            },
+            "store": false,
+            "stream": true,
+            "max_output_tokens": 4096,
+            "input": [
+              {
+                "role": "user",
+                "content": "What is the capital of France, and roughly how many people live in the city proper?"
+              }
+            ],
+            "text": {
+              "format": {
+                "type": "json_schema",
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "city": {
+                      "type": "string"
+                    },
+                    "country": {
+                      "type": "string"
+                    },
+                    "population_millions": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "city",
+                    "country",
+                    "population_millions"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "stop": "completed",
+          "reply": "{\"city\":\"Paris\",\"country\":\"France\",\"population_millions\":2.1}"
+        }
+      ]
+    },
+    "openai/gpt-6-astra-pro": {
+      "recordRevisionProbed": "1",
+      "interface": "chat",
+      "attempts": [
+        {
+          "run": "first",
+          "status": 200,
+          "verdict": "fits",
+          "request": {
+            "model": "openai/gpt-6-astra-pro",
+            "provider": {
+              "allow_fallbacks": false,
+              "order": [
+                "openai"
+              ],
+              "require_parameters": true
+            },
+            "store": false,
+            "stream": true,
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "What is the capital of France, and roughly how many people live in the city proper?"
+              }
+            ],
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "city": {
+                      "type": "string"
+                    },
+                    "country": {
+                      "type": "string"
+                    },
+                    "population_millions": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "city",
+                    "country",
+                    "population_millions"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "stop": "stop",
+          "reply": "{\"city\":\"Paris\",\"country\":\"France\",\"population_millions\":2.1}"
+        }
+      ]
+    },
+    "openai/gpt-6-luna": {
+      "recordRevisionProbed": "3",
+      "interface": "responses",
+      "attempts": [
+        {
+          "run": "first",
+          "status": 200,
+          "verdict": "fits",
+          "request": {
+            "include": [
+              "reasoning.encrypted_content"
+            ],
+            "model": "openai/gpt-6-luna",
+            "provider": {
+              "allow_fallbacks": false,
+              "order": [
+                "openai"
+              ]
+            },
+            "reasoning": {
+              "effort": "high",
+              "summary": "auto"
+            },
+            "store": false,
+            "stream": true,
+            "max_output_tokens": 4096,
+            "input": [
+              {
+                "role": "user",
+                "content": "What is the capital of France, and roughly how many people live in the city proper?"
+              }
+            ],
+            "text": {
+              "format": {
+                "type": "json_schema",
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "city": {
+                      "type": "string"
+                    },
+                    "country": {
+                      "type": "string"
+                    },
+                    "population_millions": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "city",
+                    "country",
+                    "population_millions"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "stop": "completed",
+          "reply": "{\"city\":\"Paris\",\"country\":\"France\",\"population_millions\":2.1}"
+        }
+      ]
+    },
+    "openai/gpt-6-luna-pro": {
+      "recordRevisionProbed": "1",
+      "interface": "chat",
+      "attempts": [
+        {
+          "run": "first",
+          "status": 200,
+          "verdict": "fits",
+          "request": {
+            "model": "openai/gpt-6-luna-pro",
+            "provider": {
+              "allow_fallbacks": false,
+              "order": [
+                "openai"
+              ],
+              "require_parameters": true
+            },
+            "store": false,
+            "stream": true,
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "What is the capital of France, and roughly how many people live in the city proper?"
+              }
+            ],
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "city": {
+                      "type": "string"
+                    },
+                    "country": {
+                      "type": "string"
+                    },
+                    "population_millions": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "city",
+                    "country",
+                    "population_millions"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "stop": "stop",
+          "reply": "{\"city\":\"Paris\",\"country\":\"France\",\"population_millions\":2.1}"
+        }
+      ]
+    },
+    "openai/gpt-6-sol": {
+      "recordRevisionProbed": "3",
+      "interface": "responses",
+      "attempts": [
+        {
+          "run": "first",
+          "status": 200,
+          "verdict": "fits",
+          "request": {
+            "include": [
+              "reasoning.encrypted_content"
+            ],
+            "model": "openai/gpt-6-sol",
+            "provider": {
+              "allow_fallbacks": false,
+              "order": [
+                "openai"
+              ]
+            },
+            "reasoning": {
+              "effort": "high",
+              "summary": "auto"
+            },
+            "store": false,
+            "stream": true,
+            "max_output_tokens": 4096,
+            "input": [
+              {
+                "role": "user",
+                "content": "What is the capital of France, and roughly how many people live in the city proper?"
+              }
+            ],
+            "text": {
+              "format": {
+                "type": "json_schema",
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "city": {
+                      "type": "string"
+                    },
+                    "country": {
+                      "type": "string"
+                    },
+                    "population_millions": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "city",
+                    "country",
+                    "population_millions"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "stop": "completed",
+          "reply": "{\"city\":\"Paris\",\"country\":\"France\",\"population_millions\":2.1}"
+        }
+      ]
+    },
+    "openai/gpt-6-sol-pro": {
+      "recordRevisionProbed": "1",
+      "interface": "chat",
+      "attempts": [
+        {
+          "run": "first",
+          "status": 200,
+          "verdict": "fits",
+          "request": {
+            "model": "openai/gpt-6-sol-pro",
+            "provider": {
+              "allow_fallbacks": false,
+              "order": [
+                "openai"
+              ],
+              "require_parameters": true
+            },
+            "store": false,
+            "stream": true,
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "What is the capital of France, and roughly how many people live in the city proper?"
+              }
+            ],
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "city": {
+                      "type": "string"
+                    },
+                    "country": {
+                      "type": "string"
+                    },
+                    "population_millions": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "city",
+                    "country",
+                    "population_millions"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "stop": "stop",
+          "reply": "{\"city\":\"Paris\",\"country\":\"France\",\"population_millions\":2.1}"
+        }
+      ]
+    },
+    "openai/gpt-6.1-sol": {
+      "recordRevisionProbed": "3",
+      "interface": "responses",
+      "attempts": [
+        {
+          "run": "first",
+          "status": 200,
+          "verdict": "fits",
+          "request": {
+            "include": [
+              "reasoning.encrypted_content"
+            ],
+            "model": "openai/gpt-6.1-sol",
+            "provider": {
+              "allow_fallbacks": false,
+              "order": [
+                "openai"
+              ]
+            },
+            "reasoning": {
+              "effort": "high",
+              "summary": "auto"
+            },
+            "store": false,
+            "stream": true,
+            "max_output_tokens": 4096,
+            "input": [
+              {
+                "role": "user",
+                "content": "What is the capital of France, and roughly how many people live in the city proper?"
+              }
+            ],
+            "text": {
+              "format": {
+                "type": "json_schema",
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "city": {
+                      "type": "string"
+                    },
+                    "country": {
+                      "type": "string"
+                    },
+                    "population_millions": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "city",
+                    "country",
+                    "population_millions"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "stop": "completed",
+          "reply": "{\"city\":\"Paris\",\"country\":\"France\",\"population_millions\":2.1}"
+        }
+      ]
+    },
+    "openai/gpt-6.1-terra": {
+      "recordRevisionProbed": "3",
+      "interface": "responses",
+      "attempts": [
+        {
+          "run": "first",
+          "status": 200,
+          "verdict": "fits",
+          "request": {
+            "include": [
+              "reasoning.encrypted_content"
+            ],
+            "model": "openai/gpt-6.1-terra",
+            "provider": {
+              "allow_fallbacks": false,
+              "order": [
+                "openai"
+              ]
+            },
+            "reasoning": {
+              "effort": "high",
+              "summary": "auto"
+            },
+            "store": false,
+            "stream": true,
+            "max_output_tokens": 4096,
+            "input": [
+              {
+                "role": "user",
+                "content": "What is the capital of France, and roughly how many people live in the city proper?"
+              }
+            ],
+            "text": {
+              "format": {
+                "type": "json_schema",
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "city": {
+                      "type": "string"
+                    },
+                    "country": {
+                      "type": "string"
+                    },
+                    "population_millions": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "city",
+                    "country",
+                    "population_millions"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "stop": "completed",
+          "reply": "{\"city\":\"Paris\",\"country\":\"France\",\"population_millions\":2.1}"
+        }
+      ]
+    },
+    "openai/gpt-6.2-astra": {
+      "recordRevisionProbed": "2",
+      "interface": "responses",
+      "attempts": [
+        {
+          "run": "first",
+          "status": 200,
+          "verdict": "fits",
+          "request": {
+            "include": [
+              "reasoning.encrypted_content"
+            ],
+            "model": "openai/gpt-6.2-astra",
+            "provider": {
+              "allow_fallbacks": false,
+              "order": [
+                "openai"
+              ]
+            },
+            "reasoning": {
+              "effort": "high",
+              "summary": "auto"
+            },
+            "store": false,
+            "stream": true,
+            "max_output_tokens": 4096,
+            "input": [
+              {
+                "role": "user",
+                "content": "What is the capital of France, and roughly how many people live in the city proper?"
+              }
+            ],
+            "text": {
+              "format": {
+                "type": "json_schema",
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "city": {
+                      "type": "string"
+                    },
+                    "country": {
+                      "type": "string"
+                    },
+                    "population_millions": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "city",
+                    "country",
+                    "population_millions"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "stop": "completed",
+          "reply": "{\"city\":\"Paris\",\"country\":\"France\",\"population_millions\":2.1}"
+        }
+      ]
+    },
+    "openai/gpt-6.2-sol": {
+      "recordRevisionProbed": "2",
+      "interface": "responses",
+      "attempts": [
+        {
+          "run": "first",
+          "status": 200,
+          "verdict": "fits",
+          "request": {
+            "include": [
+              "reasoning.encrypted_content"
+            ],
+            "model": "openai/gpt-6.2-sol",
+            "provider": {
+              "allow_fallbacks": false,
+              "order": [
+                "openai"
+              ]
+            },
+            "reasoning": {
+              "effort": "high",
+              "summary": "auto"
+            },
+            "store": false,
+            "stream": true,
+            "max_output_tokens": 4096,
+            "input": [
+              {
+                "role": "user",
+                "content": "What is the capital of France, and roughly how many people live in the city proper?"
+              }
+            ],
+            "text": {
+              "format": {
+                "type": "json_schema",
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "city": {
+                      "type": "string"
+                    },
+                    "country": {
+                      "type": "string"
+                    },
+                    "population_millions": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "city",
+                    "country",
+                    "population_millions"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "stop": "completed",
+          "reply": "{\n  \"city\": \"Paris\",\n  \"country\": \"France\",\n  \"population_millions\": 2.1\n}"
+        },
+        {
+          "run": "nested",
+          "status": 200,
+          "verdict": "fits",
+          "request": {
+            "include": [
+              "reasoning.encrypted_content"
+            ],
+            "model": "openai/gpt-6.2-sol",
+            "provider": {
+              "allow_fallbacks": false,
+              "order": [
+                "openai"
+              ]
+            },
+            "reasoning": {
+              "effort": "high",
+              "summary": "auto"
+            },
+            "store": false,
+            "stream": true,
+            "max_output_tokens": 4096,
+            "input": [
+              {
+                "role": "user",
+                "content": "Is it true that water boils at 100 degrees Celsius at sea level? Give two checks you would make."
+              }
+            ],
+            "text": {
+              "format": {
+                "type": "json_schema",
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "verdict": {
+                      "type": "string",
+                      "enum": [
+                        "pass",
+                        "fail"
+                      ],
+                      "description": "whether the claim holds"
+                    },
+                    "checks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "ok": {
+                            "type": "boolean"
+                          },
+                          "weight": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "ok",
+                          "weight"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "source": {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        },
+                        "missing": {
+                          "type": "null"
+                        }
+                      },
+                      "required": [
+                        "title",
+                        "missing"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "verdict",
+                    "checks",
+                    "source"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "stop": "completed",
+          "reply": "{\n  \"verdict\": \"pass\",\n  \"checks\": [\n    {\n      \"name\": \"Confirm that the air pressure is 101.325 kPa (1 standard atmosphere); actual pressure at sea level can vary.\",\n      \"ok\": true,\n      \"weight\": 1\n    },\n    {\n      \"name\": \"Use a calibrated thermometer to verify that pure water boils at about 100 °C at that pressure.\",\n      \"ok\": true,\n      \"weight\": 1\n    }\n  ],\n  \"source\": {\n    \"title\": \"NIST Chemistry WebBook: Water\",\n    \"missing\": null\n  }\n}"
+        }
+      ]
+    }
+  }
+}

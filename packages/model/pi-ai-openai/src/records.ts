@@ -33,6 +33,12 @@ const PARAMETERS = {
   seed: { support: 'unsupported' },
   'frequency-penalty': { support: 'unsupported' },
   'presence-penalty': { support: 'unsupported' },
+  'output-schema': {
+    support: 'supported',
+    default: { kind: 'absent' },
+    accept: {},
+    wire: { field: 'response_format' },
+  },
 } as const satisfies ParameterTable
 
 const IMAGE_MEDIA_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'] as const
@@ -120,6 +126,12 @@ const RESPONSES = {
 
 const MEASURED = '2026-11-18'
 
+// Measured apart from the record streams, on the interface of each record: text.format on Responses, response_format on Chat Completions.
+const OUTPUT_SCHEMA_EVIDENCE =
+  'packages/model/pi-ai-openai/tests/fixtures/observations/output-schema.json'
+const OUTPUT_SCHEMA_FITS =
+  'one request with a three-property schema and a prompt that did not ask for JSON: the reply was a JSON object that fits the schema'
+
 const MATRIX: Readonly<Partial<Record<RecordFact, string>>> = {
   efforts: 'one request per effort: minimal to max accepted',
   'reasoning-off':
@@ -140,6 +152,7 @@ function provenanceOf(
   revision: string,
   measured: string = MEASURED,
   notes: Readonly<Partial<Record<RecordFact, string>>> = MATRIX,
+  outputSchema: string = OUTPUT_SCHEMA_FITS,
 ): RecordProvenance {
   const evidence = `packages/model/pi-ai-openai/tests/fixtures/records/${encodeURIComponent(name)}/${revision}/stream.sse`
   const fact = (key: RecordFact) => {
@@ -159,6 +172,11 @@ function provenanceOf(
     cache: fact('cache'),
     'system-placement': fact('system-placement'),
     'usage-fields': fact('usage-fields'),
+    'output-schema': {
+      measuredAt: '2026-12-04',
+      evidence: OUTPUT_SCHEMA_EVIDENCE,
+      note: outputSchema,
+    },
   }
 }
 
@@ -232,14 +250,14 @@ const DIRECT_LUNA_PROFILE = {
 export const OPENAI_RECORDS = [
   recordOf({
     model: 'gpt-6-astra',
-    revision: '3',
+    revision: '4',
     binding: 'none',
     profile: ENDPOINT_PROFILE,
     image: 'astra-patch/1',
   }),
   {
     name: 'openai/gpt-6-astra-pro',
-    revision: '1',
+    revision: '2',
     route: { provider: OPENROUTER, model: 'openai/gpt-6-astra-pro' },
     status: 'current',
     ...CHAT,
@@ -249,14 +267,14 @@ export const OPENAI_RECORDS = [
   },
   recordOf({
     model: 'gpt-6-sol',
-    revision: '3',
+    revision: '4',
     binding: 'none',
     profile: ENDPOINT_PROFILE,
     image: 'sol-luna-auto-proxy/1',
   }),
   {
     name: 'openai/gpt-6-sol-pro',
-    revision: '1',
+    revision: '2',
     route: { provider: OPENROUTER, model: 'openai/gpt-6-sol-pro' },
     status: 'current',
     ...CHAT,
@@ -266,14 +284,14 @@ export const OPENAI_RECORDS = [
   },
   recordOf({
     model: 'gpt-6-luna',
-    revision: '3',
+    revision: '4',
     binding: 'none',
     profile: ENDPOINT_PROFILE,
     image: 'sol-luna-auto-proxy/1',
   }),
   {
     name: 'openai/gpt-6-luna-pro',
-    revision: '1',
+    revision: '2',
     route: { provider: OPENROUTER, model: 'openai/gpt-6-luna-pro' },
     status: 'current',
     ...CHAT,
@@ -283,21 +301,21 @@ export const OPENAI_RECORDS = [
   },
   recordOf({
     model: 'gpt-6.1-sol',
-    revision: '3',
+    revision: '4',
     binding: 'none',
     profile: GPT61_SOL_PROFILE,
     image: 'sol-luna-auto-proxy/1',
   }),
   recordOf({
     model: 'gpt-6.1-terra',
-    revision: '3',
+    revision: '4',
     binding: 'none',
     profile: GPT61_TERRA_PROFILE,
     image: 'sol-luna-auto-proxy/1',
   }),
   {
     name: 'openai/gpt-5.6-sol',
-    revision: '1',
+    revision: '2',
     route: { provider: OPENROUTER, model: 'openai/gpt-5.6-sol' },
     status: 'current',
     ...CHAT,
@@ -307,7 +325,7 @@ export const OPENAI_RECORDS = [
   },
   {
     name: 'openai/gpt-5.6-sol-pro',
-    revision: '1',
+    revision: '2',
     route: { provider: OPENROUTER, model: 'openai/gpt-5.6-sol-pro' },
     status: 'current',
     ...CHAT,
@@ -317,14 +335,14 @@ export const OPENAI_RECORDS = [
   },
   recordOf({
     model: 'gpt-5.6-terra',
-    revision: '3',
+    revision: '4',
     binding: 'none',
     profile: ENDPOINT_PROFILE,
     image: 'gpt56-patch/1',
   }),
   {
     name: 'openai/gpt-5.6-terra-pro',
-    revision: '1',
+    revision: '2',
     route: { provider: OPENROUTER, model: 'openai/gpt-5.6-terra-pro' },
     status: 'current',
     ...CHAT,
@@ -334,7 +352,7 @@ export const OPENAI_RECORDS = [
   },
   recordOf({
     model: 'gpt-5.6-luna',
-    revision: '4',
+    revision: '5',
     binding: 'none',
     profile: ENDPOINT_PROFILE,
     image: 'gpt56-patch/1',
@@ -345,7 +363,7 @@ export const OPENAI_RECORDS = [
   }),
   {
     name: 'openai/gpt-5.6-luna-pro',
-    revision: '1',
+    revision: '2',
     route: { provider: OPENROUTER, model: 'openai/gpt-5.6-luna-pro' },
     status: 'current',
     ...CHAT,
@@ -355,28 +373,35 @@ export const OPENAI_RECORDS = [
   },
   recordOf({
     model: 'gpt-6.2-astra',
-    revision: '2',
+    revision: '3',
     binding: 'prefix',
     profile: gpt62Profile('gpt-6.2-astra'),
     image: 'sol-luna-auto-proxy/1',
   }),
   recordOf({
     model: 'gpt-6.2-sol',
-    revision: '2',
+    revision: '3',
     binding: 'prefix',
     profile: gpt62Profile('gpt-6.2-sol'),
     image: 'sol-luna-auto-proxy/1',
   }),
   {
     name: 'gpt-6-luna',
-    revision: '1',
+    revision: '2',
     route: { provider: 'openai', model: 'gpt-6-luna' },
     status: 'current',
     ...RESPONSES,
+    parameters: { ...PARAMETERS, 'output-schema': { support: 'unsupported' } },
     serving: null,
     replay: replayOf('none'),
     profile: DIRECT_LUNA_PROFILE,
     meter: { ...METER, image: 'sol-luna-auto-proxy/1' },
-    provenance: provenanceOf('gpt-6-luna', '1', DIRECT_MEASURED, DIRECT_NOTES),
+    provenance: provenanceOf(
+      'gpt-6-luna',
+      '2',
+      DIRECT_MEASURED,
+      DIRECT_NOTES,
+      'not measured: no credential for the direct route was at hand on 2026-12-04; the record states unsupported until it is',
+    ),
   },
 ] as const satisfies readonly OpenAiRecord[]

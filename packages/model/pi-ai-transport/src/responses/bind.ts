@@ -48,6 +48,7 @@ const RESPONSES_FIELDS: ReadonlySet<GatewayField> = new Set([
   'frequency_penalty',
   'presence_penalty',
   'reasoning.effort',
+  'response_format',
 ])
 
 function wiredFields(table: ParameterTable): readonly GatewayField[] {

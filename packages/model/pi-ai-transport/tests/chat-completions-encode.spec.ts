@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { writeJsonText, type JsonValue } from '@omne-harness/json-text'
+import { readJsonText, writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import type { LlmModelRequest, ReplayDeclaration } from '@omne-harness/model-contract'
 import type { TransportDispatch } from '@omne-harness/model-contract/provider'
 import { describe, expect, it } from 'vitest'
@@ -92,6 +92,26 @@ function body(outcome: ReturnType<typeof encode>): Record<string, unknown> {
 function messagesOf(outcome: ReturnType<typeof encode>): unknown {
   return body(outcome).messages
 }
+
+// An output schema as the request carries it, and the same as plain JSON.
+const PLAIN_SCHEMA = {
+  type: 'object',
+  properties: { city: { type: 'string' } },
+  required: ['city'],
+  additionalProperties: false,
+}
+const OUTPUT_SCHEMA = (() => {
+  const read = readJsonText(JSON.stringify(PLAIN_SCHEMA), {
+    maxBytes: 4096,
+    maxDepth: 16,
+    maxItems: 64,
+    maxMembers: 64,
+    maxStringLength: 256,
+    maxNumberLength: 32,
+  })
+  if (read.kind !== 'ok') throw new Error('the fixture is not JSON')
+  return read.value
+})()
 
 const adapterOf = (record: ChatCompletionsRecord) => supplierOf(record).adoption
 
@@ -207,6 +227,34 @@ describe('encode: the body', () => {
     expect(outcome.ok.representation.requestBytes).toBe(
       String(Buffer.byteLength(writeJsonText(outcome.ok.body), 'utf8')),
     )
+  })
+})
+
+describe('encode: an output schema', () => {
+  const schema = (record: ChatCompletionsRecord) => ({
+    supplier: adapterOf(record),
+    applied: { kind: 'output-schema', value: OUTPUT_SCHEMA },
+    origin: { kind: 'default', source: adapterOf(record) },
+  })
+
+  it('is written the way this interface constrains a reply to a schema', () => {
+    const record = testRecord()
+    const parsed = body(encode(record, { parameterAdoptions: [schema(record)] }))
+    expect(parsed.response_format).toEqual({
+      type: 'json_schema',
+      json_schema: { name: 'output', strict: true, schema: PLAIN_SCHEMA },
+    })
+    expect(parsed.tools).toBeUndefined()
+  })
+
+  it('is refused before anything is sent where the record does not support it', () => {
+    const base = testRecord()
+    const record = testRecord({
+      parameters: { ...base.parameters, 'output-schema': { support: 'unsupported' } },
+    })
+    expect(encode(record, { parameterAdoptions: [schema(record)] })).toEqual({
+      failure: { kind: 'unsupported', field: 'output-schema', adapter: adapterOf(record) },
+    })
   })
 })
 

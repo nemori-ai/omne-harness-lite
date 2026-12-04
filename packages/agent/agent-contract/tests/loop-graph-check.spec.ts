@@ -202,6 +202,20 @@ describe('what the check refuses in the shape of a graph', () => {
       ])
     })
 
+    it('chat may write the schema its reply is held to: an output schema of the subset the models take, written in the graph', () => {
+      const chat = { kind: 'chat', model: "'m-1'", prompt: "'who'" }
+      const output = {
+        type: 'object',
+        properties: { city: { type: 'string' } },
+        required: ['city'],
+        additionalProperties: false,
+      }
+      const all = exits('reply', 'failed', 'blocked')
+      expect(placed({ ...chat, output, exits: all })).toEqual([])
+      for (const bad of [{ ...output, additionalProperties: true }, { type: 'string' }, 'a schema'])
+        expect(placed({ ...chat, output: bad, exits: all })).toContainEqual(wrong('invalid-field'))
+    })
+
     it('generate takes a model and its parameters, and leaves by made, failed or blocked', () => {
       const generate = { kind: 'generate', model: "'g-1'", parameters: "{'prompt': 'a cat'}" }
       expect(placed({ ...generate, exits: exits('made', 'failed', 'blocked') })).toEqual([])

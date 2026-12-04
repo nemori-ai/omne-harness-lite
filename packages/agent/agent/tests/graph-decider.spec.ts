@@ -93,6 +93,8 @@ describe('what an answer the record fed amounts to for the node that asked', () 
     ['code', { ok: false, blocked: 'definition', text: 'x' }, 'blocked'],
     ['chat', { ok: true, text: 'hi', limit: false }, 'reply'],
     ['chat', { ok: false, failed: true, text: 'x' }, 'failed'],
+    ['chat', { ok: true, text: '{"n":1}', value: { n: 1 }, limit: false }, 'reply'],
+    ['chat', { ok: false, failed: true, unfit: true, text: 'x' }, 'failed'],
     ['chat', { ok: false, blocked: 'admission', text: 'x' }, 'blocked'],
     ['generate', { ok: true, products: [] }, 'made'],
     ['generate', { ok: false, failed: true, text: 'x' }, 'failed'],

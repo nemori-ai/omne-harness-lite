@@ -80,7 +80,7 @@ describe('acquire', () => {
     const supplier = supplierOf(SOL)
     for (const adoption of [
       { ...supplier.adoption, name: 'openai/gpt-5.6-sol-mini' },
-      { ...supplier.adoption, revision: '2' },
+      { ...supplier.adoption, revision: '1' },
       { ...supplier.adoption, digest: '0'.repeat(64) },
     ])
       expect(await contributions.acquire({ ...supplier, adoption }, live())).toEqual({

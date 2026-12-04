@@ -77,7 +77,7 @@ declare const Models: {
   /** Make an image with a generation model; it runs in the background, and the person sees the images. */
   generate(params: { model: string; parameters: Record<string, string | number | boolean> }): Promise<Record<string, unknown>>
   /** Ask another model one question, without tools; it sees the media you name. */
-  chat(params: { model: string; prompt: string; system?: string; media?: { storage: string; key: string; mediaType: string; bytes: string; digest: string }[]; maxOutputTokens?: number }): Promise<Record<string, unknown>>
+  chat(params: { model: string; prompt: string; system?: string; media?: { storage: string; key: string; mediaType: string; bytes: string; digest: string }[]; maxOutputTokens?: number; output?: Record<string, unknown> }): Promise<Record<string, unknown>>
   /** Put typed questions about one material to a decision model and take its answers. */
   decide(params: { model: string; ask: { state: string | unknown[] | Record<string, unknown>; questions: Record<string, { type: "noul"; instructions?: string | unknown[] | Record<string, unknown> | null; criteria?: { true?: string | unknown[] | Record<string, unknown> | null; false?: string | unknown[] | Record<string, unknown> | null } } | { type: "choice"; instructions?: string | unknown[] | Record<string, unknown> | null; criteria: Record<string, string | unknown[] | Record<string, unknown> | null> } | { type: "score"; instructions?: string | unknown[] | Record<string, unknown> | null; criteria: (string | unknown[] | Record<string, unknown>)[] }> } }): Promise<Record<string, unknown>>
 }

@@ -48,23 +48,26 @@ const MODELS = { ...SEALED, ...ADDED }
 // Each model at the revision of its current record; a record changes its revision when its data
 // changes, so the adoption digest of an older revision never names new data.
 const REVISIONS = {
-  'openai/gpt-6.2-astra': '2',
-  'openai/gpt-6-astra': '3',
-  'openai/gpt-6.2-sol': '2',
-  'openai/gpt-6.1-sol': '3',
-  'openai/gpt-6-sol': '3',
-  'openai/gpt-6.1-terra': '3',
-  'openai/gpt-5.6-terra': '3',
-  'openai/gpt-6-luna': '3',
-  'openai/gpt-5.6-luna': '4',
-  'openai/gpt-6-astra-pro': '1',
-  'openai/gpt-6-sol-pro': '1',
-  'openai/gpt-6-luna-pro': '1',
-  'openai/gpt-5.6-sol': '1',
-  'openai/gpt-5.6-sol-pro': '1',
-  'openai/gpt-5.6-terra-pro': '1',
-  'openai/gpt-5.6-luna-pro': '1',
+  'openai/gpt-6.2-astra': '3',
+  'openai/gpt-6-astra': '4',
+  'openai/gpt-6.2-sol': '3',
+  'openai/gpt-6.1-sol': '4',
+  'openai/gpt-6-sol': '4',
+  'openai/gpt-6.1-terra': '4',
+  'openai/gpt-5.6-terra': '4',
+  'openai/gpt-6-luna': '4',
+  'openai/gpt-5.6-luna': '5',
+  'openai/gpt-6-astra-pro': '2',
+  'openai/gpt-6-sol-pro': '2',
+  'openai/gpt-6-luna-pro': '2',
+  'openai/gpt-5.6-sol': '2',
+  'openai/gpt-5.6-sol-pro': '2',
+  'openai/gpt-5.6-terra-pro': '2',
+  'openai/gpt-5.6-luna-pro': '2',
 } as const
+
+// The facts a record cites its own stream for; whether it holds a reply to an output schema was measured apart.
+const STREAM_FACTS = RECORD_FACTS.filter(fact => fact !== 'output-schema')
 
 const EFFORTS = {
   standard: ['none', 'low', 'medium', 'high', 'max'],
@@ -280,11 +283,16 @@ describe('the wire data', () => {
     (_name, record) => {
       const stream = `packages/model/pi-ai-openai/tests/fixtures/records/${encodeURIComponent(record.name)}/${record.revision}/stream.sse`
       expect(Object.keys(record.provenance).toSorted()).toEqual([...RECORD_FACTS].toSorted())
-      for (const fact of RECORD_FACTS)
+      for (const fact of STREAM_FACTS)
         expect(record.provenance[fact], fact).toMatchObject({
           measuredAt: '2026-11-18',
           evidence: stream,
         })
+      expect(record.provenance['output-schema']).toMatchObject({
+        measuredAt: '2026-12-04',
+        evidence: 'packages/model/pi-ai-openai/tests/fixtures/observations/output-schema.json',
+        note: expect.stringMatching(/\S/u),
+      })
       for (const fact of [
         'efforts',
         'reasoning-off',
@@ -363,10 +371,10 @@ describe('purity and adoption', () => {
 })
 
 describe('the model OpenAI serves itself', () => {
-  it('is gpt-6-luna alone, current at revision 1, on the Responses interface with no gateway pin', () => {
+  it('is gpt-6-luna alone, current at revision 2, on the Responses interface with no gateway pin', () => {
     expect(
       DIRECT.map(record => [record.name, record.revision, record.status, record.route]),
-    ).toEqual([['gpt-6-luna', '1', 'current', { provider: 'openai', model: 'gpt-6-luna' }]])
+    ).toEqual([['gpt-6-luna', '2', 'current', { provider: 'openai', model: 'gpt-6-luna' }]])
     const [luna] = DIRECT
     if (luna === undefined || !('engine' in luna)) throw new Error('no direct Responses record')
     expect(luna.serving).toBeNull()
@@ -379,17 +387,23 @@ describe('the model OpenAI serves itself', () => {
     })
     expect(luna.accepts).toEqual({ forcedToolChoice: true, endsWithAssistant: true })
     expect(luna.replay.binding).toBe('none')
-    expect(luna.parameters).toEqual(
-      OPENAI_RECORDS.find(r => r.name === 'openai/gpt-6-luna')?.parameters,
-    )
+    // The direct route was not measured with an output schema, so it does not offer one.
+    expect(luna.parameters).toEqual({
+      ...OPENAI_RECORDS.find(r => r.name === 'openai/gpt-6-luna')?.parameters,
+      'output-schema': { support: 'unsupported' },
+    })
   })
 
   it('cites for every fact its own stream at OpenAI, measured 2026-11-27, and says how the stream ends', () => {
     const [luna] = DIRECT
     if (luna === undefined || !('engine' in luna)) throw new Error('no direct Responses record')
-    const evidence = 'packages/model/pi-ai-openai/tests/fixtures/records/gpt-6-luna/1/stream.sse'
+    const evidence = 'packages/model/pi-ai-openai/tests/fixtures/records/gpt-6-luna/2/stream.sse'
     expect(Object.keys(luna.provenance).toSorted()).toEqual([...RECORD_FACTS].toSorted())
-    for (const fact of RECORD_FACTS)
+    expect(luna.provenance['output-schema']).toMatchObject({
+      measuredAt: '2026-12-04',
+      note: expect.stringContaining('not measured'),
+    })
+    for (const fact of STREAM_FACTS)
       expect(luna.provenance[fact]).toMatchObject({ measuredAt: '2026-11-27', evidence })
     expect(luna.provenance.engine.note).toContain('with no end marker')
     expect(luna.provenance['usage-fields'].note).toContain('no cost')

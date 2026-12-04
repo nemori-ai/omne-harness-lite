@@ -1346,6 +1346,26 @@
               "name": "namedCallProducts",
               "kind": "value",
               "pending": false
+            },
+            {
+              "name": "outputSchemaDefect",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "outputMisfit",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "outputValueOf",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "readOutputSchema",
+              "kind": "value",
+              "pending": false
             }
           ]
         }

@@ -253,9 +253,13 @@
 - `namedCallEnd` · `named-call.d.ts`
 - `namedCallProducts` · `named-call.d.ts`
 - `namedCallReply` · `named-call.d.ts`
+- `outputMisfit` · `output-schema.d.ts`
+- `outputSchemaDefect` · `output-schema.d.ts`
+- `outputValueOf` · `output-schema.d.ts`
 - `profileProblems` · `profile-problems.d.ts`
 - `profileResolutionValue` · `profile-codec.d.ts`
 - `projectModelOutputV1` · `model-output-v1.d.ts`
+- `readOutputSchema` · `output-schema.d.ts`
 - `readProfileResolution` · `profile-codec.d.ts`
 - `replaySourceCall` · `replay-values.d.ts`
 - `resolveModelInvocationRef` · `reference.d.ts`
@@ -1596,6 +1600,7 @@ export type * from './decision-call.ts';
 export { DECISION_REPRESENTATION, decisionAnswersBlock, decisionAnswersOf, judgeDecisionAsk, } from './decision-call.ts';
 export type * from './named-call.ts';
 export { formNamedChat, formNamedDecision, formNamedGeneration, namedCallEnd, namedCallProducts, namedCallReply, } from './named-call.ts';
+export { outputMisfit, outputSchemaDefect, outputValueOf, readOutputSchema, } from './output-schema.ts';
 export type * from './dispatch-facts.ts';
 export type * from './live-call.ts';
 export { LIVE_REPRESENTATION } from './live-call.ts';
@@ -2040,7 +2045,7 @@ export type NamedCallOrigin = Readonly<{
 }>;
 export type NamedCallRefusal = Readonly<{
     kind: 'unavailable' | 'refused';
-    code: 'unreachable' | 'unreadable' | 'unformed' | 'no-such-model' | 'not-selectable' | 'invalid-content' | 'invalid-system' | 'not-a-decision' | 'cannot-generate' | 'prepare';
+    code: 'unreachable' | 'unreadable' | 'unformed' | 'no-such-model' | 'not-selectable' | 'invalid-content' | 'invalid-system' | 'invalid-output' | 'not-a-decision' | 'cannot-generate' | 'prepare';
     text: string;
 }>;
 export type NamedChat = Readonly<{
@@ -2049,6 +2054,7 @@ export type NamedChat = Readonly<{
     system?: string | undefined;
     media?: readonly ContentReference[] | undefined;
     maxOutputTokens?: number | undefined;
+    output?: unknown;
 }>;
 export type NamedDecision = Readonly<{
     model: string;
@@ -2058,10 +2064,9 @@ export type NamedGeneration = Readonly<{
     model: string;
     parameters: Readonly<Record<string, unknown>>;
 }>;
-type Formed<R> = Promise<Outcome<R, NamedCallRefusal>>;
-export declare function formNamedChat<P>(ports: NamedCallPorts<P>, access: Access<P>, origin: NamedCallOrigin, chat: NamedChat): Formed<LlmModelRequest>;
-export declare function formNamedDecision<P>(ports: NamedCallPorts<P>, access: Access<P>, origin: NamedCallOrigin, { model, ask: given }: NamedDecision): Formed<DecisionsModelRequest>;
-export declare function formNamedGeneration<P>(ports: NamedCallPorts<P>, access: Access<P>, origin: NamedCallOrigin, { model, parameters }: NamedGeneration): Formed<GenerationModelRequest>;
+export declare function formNamedChat<P>(ports: NamedCallPorts<P>, access: Access<P>, origin: NamedCallOrigin, chat: NamedChat): Promise<Outcome<LlmModelRequest, NamedCallRefusal>>;
+export declare function formNamedDecision<P>(ports: NamedCallPorts<P>, access: Access<P>, origin: NamedCallOrigin, { model, ask: given }: NamedDecision): Promise<Outcome<DecisionsModelRequest, NamedCallRefusal>>;
+export declare function formNamedGeneration<P>(ports: NamedCallPorts<P>, access: Access<P>, origin: NamedCallOrigin, { model, parameters }: NamedGeneration): Promise<Outcome<GenerationModelRequest, NamedCallRefusal>>;
 export type NamedCallEnd = Readonly<{
     kind: 'failed';
     cause: string;
@@ -2085,7 +2090,17 @@ export declare function namedCallProducts(parts: readonly ResultPart[]): {
     }>;
     facts: import("@omne-harness/content-block").MediaFacts | undefined;
 }[];
-export {};
+```
+
+## 声明文件 `output-schema.d.ts`
+
+```ts
+import { type JsonValue } from '@omne-harness/json-text';
+import { type Outcome } from '@omne-harness/operation-result';
+export declare function outputSchemaDefect(schema: JsonValue): string | null;
+export declare function outputMisfit(schema: JsonValue, value: JsonValue): string | null;
+export declare function readOutputSchema(value: unknown): Outcome<JsonValue, string>;
+export declare function outputValueOf(schema: JsonValue, reply: string): Outcome<unknown, string>;
 ```
 
 ## 声明文件 `profile-codec.d.ts`
@@ -3763,6 +3778,9 @@ export type Parameter = Readonly<{
 }> | Readonly<{
     kind: 'presence-penalty';
     value: number;
+}> | Readonly<{
+    kind: 'output-schema';
+    value: JsonValue;
 }> | Readonly<{
     kind: 'extension';
     definition: Adoption;

@@ -8,6 +8,8 @@ import {
   namedCallEnd,
   namedCallProducts,
   namedCallReply,
+  outputValueOf,
+  readOutputSchema,
   type FixedModelRequest,
   type NamedCallOrigin,
   type NamedCallPorts,
@@ -52,7 +54,7 @@ function paramsOf({ command, fields }: LoopNamedCall): Params {
   if (command === 'generate') return given(fields, { model: 'model', parameters: 'parameters' })
   if (command === 'chat') {
     const names = { model: 'model', prompt: 'prompt', system: 'system', media: 'media' }
-    return given(fields, { ...names, max_output_tokens: 'maxOutputTokens' })
+    return given(fields, { ...names, max_output_tokens: 'maxOutputTokens', output: 'output' })
   }
   const asking = { type: 'choice', criteria: options }
   return { model, ask: { state, questions: { [QUESTION]: asking } } }
@@ -87,6 +89,17 @@ function decided(model: string, fields: Fields, parts: readonly ResultPart[]): L
     ...(confidence === undefined ? {} : { confidence }),
     ...(probabilities === undefined ? {} : { probabilities }),
   }
+}
+
+type Said = Readonly<{ ok: true; text: string; limit: boolean }>
+
+/** The reply of a chat under the schema its node wrote: its value beside its text, or a failure marked unfit. */
+function valued(model: string, output: LoopData, said: Said): LoopData {
+  const schema = readOutputSchema(output)
+  const value = 'ok' in schema ? outputValueOf(schema.ok, said.text) : schema
+  if ('ok' in value) return { ...said, value: JSON.parse(JSON.stringify(value.ok)) as LoopData }
+  const cut = said.limit ? `; ${model} stopped at its output limit` : ''
+  return { ok: false, failed: true, unfit: true, text: `${value.failure}${cut}.` }
 }
 
 function made(model: string, parts: readonly ResultPart[]): LoopData {
@@ -160,9 +173,10 @@ export function createLoopNamedCalls({
       if (call.command === 'decide') return decided(model, call.fields, parts)
       if (call.command === 'generate') return made(model, parts)
       const text = namedCallReply(parts)
-      return text === ''
-        ? failed(`${model} finished and gave no text.`)
-        : { ok: true, text, limit: end.limit }
+      if (text === '') return failed(`${model} finished and gave no text.`)
+      const said = { ok: true, text, limit: end.limit } as const
+      const output = call.fields['output']
+      return output === undefined ? said : valued(model, output, said)
     },
   }
 }

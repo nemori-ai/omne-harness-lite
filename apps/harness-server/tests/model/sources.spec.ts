@@ -38,8 +38,6 @@ describe('the official send sources', () => {
       new Set(['openai', 'anthropic', 'qwen', 'moonshotai', 'deepseek', 'z-ai', 'typesafe']),
     )
     expect(routes.filter(model => /^(deepseek|moonshotai|z-ai)\//.test(model)).toSorted()).toEqual([
-      'deepseek/deepseek-v3.2',
-      'deepseek/deepseek-v3.2-exp',
       'deepseek/deepseek-v4-flash',
       'deepseek/deepseek-v4-flash-0731',
       'deepseek/deepseek-v4-flash-vision-exp',
@@ -50,7 +48,6 @@ describe('the official send sources', () => {
       'moonshotai/kimi-k2.7-code',
       'moonshotai/kimi-k3',
       'moonshotai/kimi-k3.1-pro',
-      'z-ai/glm-5.1',
       'z-ai/glm-5.2',
       'z-ai/glm-5.3',
       'z-ai/glm-5.3-flash',

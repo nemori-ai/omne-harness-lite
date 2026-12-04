@@ -80,6 +80,12 @@ export {
   namedCallProducts,
   namedCallReply,
 } from './named-call.ts'
+export {
+  outputMisfit,
+  outputSchemaDefect,
+  outputValueOf,
+  readOutputSchema,
+} from './output-schema.ts'
 export type * from './dispatch-facts.ts'
 export type * from './live-call.ts'
 export { LIVE_REPRESENTATION } from './live-call.ts'

@@ -50,6 +50,7 @@ const PARAMETERS: ParameterTable = {
   seed: UNSUPPORTED,
   'frequency-penalty': UNSUPPORTED,
   'presence-penalty': UNSUPPORTED,
+  'output-schema': UNSUPPORTED,
 }
 
 const HEAD = {

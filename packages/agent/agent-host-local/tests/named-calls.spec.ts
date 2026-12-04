@@ -61,6 +61,10 @@ describe('the gate a named call of a loop is judged by', () => {
     calls.gate(decide)
     calls.gate(generate)
     calls.gate({ command: 'chat', fields: { model: 'm-1', prompt: 'hi' } })
+    calls.gate({
+      command: 'chat',
+      fields: { model: 'm-1', prompt: 'hi', output: { type: 'object' } },
+    })
     expect(gated).toStrictEqual([
       {
         command: 'chat',
@@ -69,6 +73,7 @@ describe('the gate a named call of a loop is judged by', () => {
       { command: 'decide', params: { model: 'd-1', ask: ASK } },
       { command: 'generate', params: { model: 'g-1', parameters: { prompt: 'a cat' } } },
       { command: 'chat', params: { model: 'm-1', prompt: 'hi' } },
+      { command: 'chat', params: { model: 'm-1', prompt: 'hi', output: { type: 'object' } } },
     ])
   })
 })
@@ -176,6 +181,41 @@ describe('what a node hears of a named call', () => {
       ok: true,
       text: 'hel',
       limit: true,
+    })
+  })
+
+  const SCHEMA = {
+    type: 'object',
+    properties: { city: { type: 'string' } },
+    required: ['city'],
+    additionalProperties: false,
+  }
+  const asking: LoopNamedCall = { command: 'chat', fields: { ...chat.fields, output: SCHEMA } }
+
+  it('is the value of a chat that wrote an output schema, beside its text, when the reply fits', () => {
+    expect(read(asking, done, [text('{"city": "Paris"}')])).toStrictEqual({
+      ok: true,
+      text: '{"city": "Paris"}',
+      value: { city: 'Paris' },
+      limit: false,
+    })
+    expect(read(chat, done, [text('{"city": "Paris"}')])).not.toHaveProperty('value')
+  })
+
+  it('is a failure marked unfit, saying where, when the reply is no value of the schema; cut at the output limit it says that too', () => {
+    expect(read(asking, done, [text('[{"city": "Paris"}]')])).toStrictEqual({
+      ok: false,
+      failed: true,
+      unfit: true,
+      text: 'the reply does not fit its schema: the value is not an object.',
+    })
+    expect(
+      read(asking, { kind: 'completed', reason: 'limit' }, [text('{"city": "Par')]),
+    ).toStrictEqual({
+      ok: false,
+      failed: true,
+      unfit: true,
+      text: 'the reply is not JSON; m-1 stopped at its output limit.',
     })
   })
 

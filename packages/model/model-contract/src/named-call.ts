@@ -8,6 +8,7 @@ import { judgeMediaType } from '@omne-harness/modality'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { ResultPart } from './call-surface.ts'
 import { judgeDecisionAsk } from './decision-call.ts'
+import { readOutputSchema } from './output-schema.ts'
 import type { ModelDecisionPreparation } from './decision-preparation.ts'
 import type { ModelGenerationPreparation } from './generation-preparation.ts'
 import {
@@ -23,6 +24,7 @@ import type {
   DecisionsModelRequest,
   GenerationModelRequest,
   LlmModelRequest,
+  Parameter,
 } from './root.ts'
 
 // A named call: a chat, a decision or a generation asked of a model by its name, with what the caller gave and
@@ -54,6 +56,7 @@ export type NamedCallRefusal = Readonly<{
     | 'not-selectable'
     | 'invalid-content'
     | 'invalid-system'
+    | 'invalid-output'
     | 'not-a-decision'
     | 'cannot-generate'
     | 'prepare'
@@ -66,6 +69,7 @@ export type NamedChat = Readonly<{
   system?: string | undefined
   media?: readonly ContentReference[] | undefined
   maxOutputTokens?: number | undefined
+  output?: unknown
 }>
 export type NamedDecision = Readonly<{ model: string; ask: unknown }>
 export type NamedGeneration = Readonly<{
@@ -73,7 +77,6 @@ export type NamedGeneration = Readonly<{
   parameters: Readonly<Record<string, unknown>>
 }>
 
-type Formed<R> = Promise<Outcome<R, NamedCallRefusal>>
 const refuse = (kind: NamedCallRefusal['kind'], code: NamedCallRefusal['code'], text: string) =>
   fail<NamedCallRefusal>({ kind, code, text })
 
@@ -82,7 +85,11 @@ function unprepared(failure: ModelFailure, model: string) {
     case 'unavailable':
       return refuse('unavailable', 'unformed', `the request to ${model} cannot be formed now.`)
     case 'unsupported':
-      return refuse('refused', 'prepare', `${model} does not take ${failure.field}.`)
+      return refuse(
+        'refused',
+        'prepare',
+        `${model} does not take ${failure.field === 'output-schema' ? 'an output schema' : failure.field}.`,
+      )
     case 'invalid':
       return refuse(
         'refused',
@@ -121,7 +128,7 @@ async function chatProfile<P>(
   access: Access<P>,
   model: string,
   source: DurableEvidence,
-): Formed<ModelProfile<'llm'>> {
+): Promise<Outcome<ModelProfile<'llm'>, NamedCallRefusal>> {
   const required = chatNeedOf({ modalities: ['text'], source })
   const resolved = await profiles.resolve({ ...access, route: model, required })
   if ('failure' in resolved)
@@ -133,12 +140,24 @@ async function chatProfile<P>(
   return refuse('refused', 'not-selectable', `${model} cannot be used now: ${why}.`)
 }
 
+function chatParameters(chat: NamedChat): Outcome<readonly Parameter[], string> {
+  const limit: Parameter[] =
+    chat.maxOutputTokens === undefined
+      ? []
+      : [{ kind: 'max-output-tokens', value: String(chat.maxOutputTokens) }]
+  if (chat.output === undefined) return succeed(limit)
+  const schema = readOutputSchema(chat.output)
+  return 'failure' in schema
+    ? schema
+    : succeed([...limit, { kind: 'output-schema', value: schema.ok }])
+}
+
 export async function formNamedChat<P>(
   ports: NamedCallPorts<P>,
   access: Access<P>,
   origin: NamedCallOrigin,
   chat: NamedChat,
-): Formed<LlmModelRequest> {
+): Promise<Outcome<LlmModelRequest, NamedCallRefusal>> {
   const { model } = chat
   const profiles = ports.profiles()
   const requests = ports.requests()
@@ -158,6 +177,8 @@ export async function formNamedChat<P>(
       return refuse('refused', 'invalid-system', 'the system text is not valid.')
     system.push(said)
   }
+  const parameters = chatParameters(chat)
+  if ('failure' in parameters) return refuse('refused', 'invalid-output', `${parameters.failure}.`)
   const prepared = await requests.prepare({
     ...access,
     profile,
@@ -167,10 +188,7 @@ export async function formNamedChat<P>(
       messages: [message],
       tools: [],
       toolChoice: 'none',
-      parameters:
-        chat.maxOutputTokens === undefined
-          ? []
-          : [{ kind: 'max-output-tokens', value: String(chat.maxOutputTokens) }],
+      parameters: parameters.ok,
       representation: profile.definition.representation,
       source: origin.source,
     },
@@ -183,7 +201,7 @@ export async function formNamedDecision<P>(
   access: Access<P>,
   origin: NamedCallOrigin,
   { model, ask: given }: NamedDecision,
-): Formed<DecisionsModelRequest> {
+): Promise<Outcome<DecisionsModelRequest, NamedCallRefusal>> {
   const decisions = ports.decisions()
   if (decisions === undefined)
     return refuse('unavailable', 'unreachable', 'the decision models cannot be reached now.')
@@ -203,7 +221,7 @@ export async function formNamedGeneration<P>(
   access: Access<P>,
   origin: NamedCallOrigin,
   { model, parameters }: NamedGeneration,
-): Formed<GenerationModelRequest> {
+): Promise<Outcome<GenerationModelRequest, NamedCallRefusal>> {
   const generations = ports.generations()
   if (generations === undefined)
     return refuse('unavailable', 'unreachable', 'the generation models cannot be reached now.')

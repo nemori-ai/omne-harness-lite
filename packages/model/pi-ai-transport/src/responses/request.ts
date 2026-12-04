@@ -15,6 +15,7 @@ import type {
 import type { ProviderDiagnostic, TransportDispatch } from '@omne-harness/model-contract/provider'
 import type { Outcome } from '@omne-harness/operation-result'
 import type { PiMaterializedMedia } from '../family.ts'
+import { OUTPUT_NAME } from '../chat-completions/gateway.ts'
 import { bool, finite, lexeme, list, object, text } from '../chat-completions/json.ts'
 import { planParameters } from '../chat-completions/parameters.ts'
 import {
@@ -60,6 +61,16 @@ function parameterMembers(
         continue
       case 'reasoning.effort':
         reasoning['effort'] = text(param.value)
+        continue
+      case 'response_format':
+        members['text'] = object({
+          format: object({
+            type: text('json_schema'),
+            name: text(OUTPUT_NAME),
+            strict: bool(true),
+            schema: param.value,
+          }),
+        })
         continue
       default:
         return { failure: { kind: 'unsupported', field: param.field, adapter: context.adapter } }

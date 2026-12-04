@@ -2429,7 +2429,7 @@ export type LoopAct = Readonly<{
 ## 声明文件 `loop-catalog.d.ts`
 
 ```ts
-import type { ModelKind } from '@omne-harness/model-contract';
+import { type ModelKind } from '@omne-harness/model-contract';
 import { z } from 'zod';
 import type { LoopData } from './loop-record.ts';
 export type LoopFieldRule = Readonly<{
@@ -2613,6 +2613,7 @@ export declare const LOOP_DEFINITION_CATALOG: {
             readonly system: LoopFieldRule;
             readonly media: LoopFieldRule;
             readonly max_output_tokens: LoopFieldRule;
+            readonly output: LoopFieldRule;
         };
         readonly outcomes: readonly [
             "reply",

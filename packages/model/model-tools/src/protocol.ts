@@ -130,6 +130,12 @@ const shapes = {
     system: text.optional(),
     media: z.array(reference).min(1).max(8).optional(),
     maxOutputTokens: z.int().min(1).max(1_000_000).optional(),
+    output: z
+      .record(z.string(), z.unknown())
+      .optional()
+      .describe(
+        'A JSON Schema the reply is held to by the provider. Every object lists all its properties in required and sets additionalProperties to false.',
+      ),
   }),
   decide: z.strictObject({ model, ask }),
 } as const satisfies Record<ModelsCommandName, z.ZodType>

@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { succeed } from '@omne-harness/operation-result'
+import { formNamedChat, readOutputSchema } from '@omne-harness/model-contract'
 import { requestOf } from '../src/forming.ts'
 import type { ModelsCallSource } from '../src/index.ts'
 import { TENANT } from './world.ts'
@@ -64,6 +65,45 @@ describe('the request of a chat or a decide', () => {
       params: { model: 'd-1', ask: { state: 's', questions: { go: { type: 'noul' } } } },
     }
     expect(await requestOf(sourceOf(), decide as never)).toEqual({ ok: { kind: 'decisions' } })
+  })
+
+  it('carries the output schema a chat gives as the parameter the named call of Model makes of it, the same a loop node gets', async () => {
+    const output = {
+      type: 'object',
+      properties: { city: { type: 'string' } },
+      required: ['city'],
+      additionalProperties: false,
+    }
+    const params = { ...chat.params, maxOutputTokens: 64, output }
+    const seen: Seen = { resolve: [], prepare: [] }
+    await requestOf(sourceOf({}, seen), { command: 'chat', params })
+    const direct: Seen = { resolve: [], prepare: [] }
+    const source = sourceOf({}, direct)
+    const origin = {
+      evidence: { owner: OWNER, record: 'x', revision: '1', digest: sha256('x') },
+      message: `msg_models_${sha256('x').slice(0, 40)}`,
+      source: { owner: OWNER, name: 'call-request', revision: '1', digest: sha256('y') },
+    }
+    await formNamedChat(
+      source,
+      { principal: 'agent', tenant: TENANT } as never,
+      origin as never,
+      params,
+    )
+    const parametersOf = (prepared: unknown[]) =>
+      (prepared[0] as { assembled: { parameters: unknown } }).assembled.parameters
+    const read = readOutputSchema(output)
+    expect(parametersOf(seen.prepare)).toEqual([
+      { kind: 'max-output-tokens', value: '64' },
+      { kind: 'output-schema', value: 'ok' in read ? read.ok : null },
+    ])
+    expect(parametersOf(seen.prepare)).toEqual(parametersOf(direct.prepare))
+    expect(
+      await requestOf(sourceOf(), {
+        command: 'chat',
+        params: { ...params, output: { type: 'string' } },
+      }),
+    ).toEqual(refusal({ kind: 'unsupported', reason: 'the output schema is not of type object.' }))
   })
 
   it('answers unavailable and says to try again later when Model cannot be reached now', async () => {

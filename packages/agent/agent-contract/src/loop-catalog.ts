@@ -1,4 +1,4 @@
-import type { ModelKind } from '@omne-harness/model-contract'
+import { readOutputSchema, type ModelKind } from '@omne-harness/model-contract'
 import { z } from 'zod'
 import type { LoopData } from './loop-record.ts'
 
@@ -63,6 +63,8 @@ const OPTIONS = z
   .record(z.string().regex(/^[a-z][a-z0-9_]{0,63}$/u), z.string().min(1).nullable())
   .refine(options => Object.keys(options).length >= 2)
   .refine(options => !Object.keys(options).some(name => DECIDE_ENDS.includes(name)))
+
+const OUTPUT = z.record(z.string(), z.json()).refine(schema => 'ok' in readOutputSchema(schema))
 
 const expression = (required: boolean): LoopFieldRule => ({ form: 'expression', required })
 const literal = (accepts: z.ZodType, required = false): LoopFieldRule => ({
@@ -139,6 +141,7 @@ export const LOOP_DEFINITION_CATALOG = {
       system: expression(false),
       media: expression(false),
       max_output_tokens: expression(false),
+      output: literal(OUTPUT),
     },
     outcomes: ['reply', 'failed', 'blocked'],
     uses: [{ of: 'model', kind: 'llm' }],
