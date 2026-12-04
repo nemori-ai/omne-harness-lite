@@ -3,7 +3,7 @@ import type { ExecutionItem } from '@omne-harness/session-storage-sql/participan
 import { ClosedKeep, KEPT_CLOSED_BYTES } from '../src/cordis/closed-keep.ts'
 import { blobRowDigest } from '../src/cordis/journal-batch.ts'
 import { forget } from '../src/cordis/settled-executions.ts'
-import { itemText } from '../src/testing/closed-items.ts'
+import { itemText, underText } from '../src/testing/closed-items.ts'
 
 const A = 'exe_a' as never
 const B = 'exe_b' as never
@@ -109,5 +109,32 @@ describe('what a provider keeps of the closed items it read', () => {
     keep.keep(A, item('1', { body: { deep: [1] } }), new Map())
     const body = [...lent(keep).fetched.values()][0] as { deep: number[] }
     expect(() => body.deep.push(2)).toThrow(TypeError)
+  })
+
+  it('lends a read under a prefix from what it read and what it published under it since', () => {
+    const keep = new ClosedKeep()
+    const under = { execution: A, family: 'result', item: '["c",', under: true as const }
+    const into = () => ({
+      fetched: new Map<string, unknown>(),
+      lentBlocks: new Map<string, string>(),
+    })
+    const version = (name: string) => `["c","${name}"]`
+    keep.published(A, 'result', version('v1'), { open: true })
+    expect(keep.lendUnder(under, into())).toBe(true)
+    keep.keep(A, item(version('v1'), { family: 'result' }), new Map())
+    keep.published(A, 'result', version('v2'), { open: false })
+    keep.published(A, 'result', '["d","v1"]', { open: true })
+    keep.published(B, 'result', version('v3'), { open: true })
+    const lentUnder = into()
+    expect(keep.lendUnder(under, lentUnder)).toBe(true)
+    expect(lentUnder.fetched.get(underText(under))).toEqual([version('v1'), version('v2')])
+    expect(lentUnder.fetched.get(itemText({ ...under, item: version('v1') }))).toEqual({
+      text: version('v1'),
+    })
+    expect(lentUnder.fetched.get(itemText({ ...under, item: version('v2') }))).toEqual({
+      open: false,
+    })
+    keep.settled(A)
+    expect(keep.lendUnder(under, into())).toBe(false)
   })
 })

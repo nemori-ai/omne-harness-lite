@@ -24,13 +24,13 @@ import type { ClosedKeep } from './closed-keep.ts'
 import { refsIn } from './content-refs.ts'
 import { fetchBlobClosure } from './block-read.ts'
 import { blobRef, blobRowDigest, factDigestOf } from './journal-batch.ts'
+import { canonical } from '../testing/canonical.ts'
 import { itemText, underText, type ItemRef } from '../testing/closed-items.ts'
 import type { CommonRoot, JournalCell } from '../testing/root.ts'
 import type { ProjectedRecords } from '../testing/journal-records.ts'
 
 export type ItemScope = Readonly<{ tenant: string; session: string; execution: string }>
 
-// An execution the session does not hold reads as one without items.
 export type ItemsRead =
   | Readonly<{ kind: 'read'; published: number; items: readonly ExecutionItem[] }>
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
@@ -192,12 +192,27 @@ export async function fetchClosed(
     lender.fetched.has(ref.under === true ? underText(ref) : itemText(ref))
   const refs = asked.filter(ref => !alreadyRead(ref))
   if (refs.length === 0) return 'a round needs closed items the call has already read'
-  const unkept = refs.filter(ref => ref.under === true || !lender.kept.lend(itemText(ref), lender))
+  const lent = (ref: ItemRef) =>
+    ref.under === true
+      ? lender.kept.lendUnder(ref, lender)
+      : lender.kept.lend(itemText(ref), lender)
+  const unkept = refs.filter(ref => !lent(ref))
   for (const [execution, wanted] of Map.groupBy(unkept, ref => ref.execution)) {
     const items = await readAsked(read, lender, execution, wanted)
     if (typeof items === 'string') return items
-    for (const item of items)
-      lender.fetched.set(itemText({ execution, family: item.family, item: item.item }), item.body)
+    for (const item of items) {
+      const text = itemText({ execution, family: item.family, item: item.item })
+      if (!lender.kept.lend(text, lender)) lender.fetched.set(text, item.body)
+    }
+    const lenderRead = new Map(lender.fetched)
+    for (const ref of wanted.filter(ref => ref.under === true)) {
+      const keys = lender.fetched.get(underText(ref)) as readonly string[]
+      const under = { execution: ref.execution, family: ref.family, item: ref.item }
+      lender.kept.keepUnder(
+        ref,
+        new Map(keys.map(item => [item, lenderRead.get(itemText({ ...under, item }))])),
+      )
+    }
     contentsOf(items, lender.lentBlocks)
     const rows = items
       .filter(item => !released(item))
@@ -208,6 +223,32 @@ export async function fetchClosed(
     for (const item of items) lender.kept.keep(execution, item, lender.lentBlocks)
   }
   return null
+}
+
+// What a committed publication closed, with the blocks it names from `rows` or `values`.
+export function keepPublished(
+  kept: ClosedKeep,
+  execution: string,
+  prepared: Pick<Prepared, 'pub' | 'itemRows' | 'blobs'>,
+  [rows, values]: readonly [ReadonlyMap<string, string>, ReadonlyMap<string, unknown>],
+): void {
+  const written = new Map(prepared.blobs.map(blob => [blob.digest, blob.payload]))
+  const blockOf = (row: string): string | undefined => {
+    const value = values.get(factDigestOf(row))
+    return written.get(row) ?? rows.get(row) ?? (value === undefined ? undefined : canonical(value))
+  }
+  for (const row of prepared.itemRows.items) {
+    const body = JSON.parse(JSON.stringify(row.body ?? null)) as ExecutionItem['body']
+    if (row.change === 'opened') kept.published(execution, row.family, row.item, body)
+    if (row.open) continue
+    const blocks = new Map<string, string>()
+    for (const digest of refsIn(body)) {
+      const payload = blockOf(blobRowDigest(digest))
+      if (payload !== undefined) blocks.set(blobRowDigest(digest), payload)
+    }
+    const item = { family: row.family, item: row.item, open: false, pub: String(prepared.pub) }
+    kept.keep(execution as AgentExecutionId, { ...item, body }, blocks)
+  }
 }
 
 export function unlend<P>(
