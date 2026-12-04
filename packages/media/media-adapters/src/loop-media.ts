@@ -78,10 +78,7 @@ export function createLoopMedia<P>(
         ref,
         signal: new AbortController().signal,
       })
-      if ('failure' in made)
-        return made.failure.kind === 'invalid-reference'
-          ? succeed({ kind: 'failed', reason: 'invalid-reference' })
-          : down(made.failure.kind)
+      if ('failure' in made) return succeed({ kind: 'failed', reason: made.failure.kind })
       return succeed(textOf(made.ok, ref))
     },
   }

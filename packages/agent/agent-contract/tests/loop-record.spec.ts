@@ -636,6 +636,24 @@ describe('reading a stored entry', () => {
     })
   })
 
+  it('reads a blocked model call or compaction, and no target with a field of another kind (C215)', () => {
+    const blockedOf = (target: object) => ({
+      kind: 'blocked',
+      call: 1,
+      target,
+      by: 'admission',
+      reason: 'denied',
+    })
+    for (const kind of ['model', 'compact']) {
+      const entry = blockedOf({ kind, action: 'loop-call-1' })
+      expect(decodeLoopRecordEntry(entry)).toEqual({ ok: entry })
+    }
+    const strayed = blockedOf({ kind: 'compact', from: 'media', action: 'loop-call-1' })
+    expect(decodeLoopRecordEntry(strayed)).toMatchObject({
+      failure: expect.stringContaining('the field "from"'),
+    })
+  })
+
   it('reads no command of a named call that is none of the three, and none on a target that is no model call', () => {
     const target = (over: object) => ({ kind: 'model', action: 'loop-call-1', ...over })
     const asked = (aimed: object) => ({ kind: 'asked', call: 1, target: aimed, request: null })

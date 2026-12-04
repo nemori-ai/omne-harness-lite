@@ -34,6 +34,16 @@ function plain(value: unknown): LoopData | undefined {
   }
 }
 
+type Snapshot = Extract<SnapshotResult, { kind: 'success' }>['value']
+
+function blockOf(snapshot: Snapshot, block: string): { value: LoopData } | { cause: string } {
+  const entry = snapshot.blocks.find(item => item.key === block)
+  const value = entry?.state.kind === 'value' ? plain(entry.state.value) : undefined
+  if (value !== undefined) return { value }
+  const cause = snapshot.missing.find(item => item.key === block)?.cause
+  return { cause: cause ?? (entry === undefined ? 'not-readable' : 'uninterpretable') }
+}
+
 /** Each named block of the snapshot, or none of them and why: all or none. */
 function picked(result: SnapshotResult, blocks: readonly string[]): LoopContextRead {
   if (result.kind === 'refused') return { kind: 'refused', reason: result.reason }
@@ -47,20 +57,11 @@ function picked(result: SnapshotResult, blocks: readonly string[]): LoopContextR
   const values: Record<string, LoopData> = {}
   const missing: { block: string; cause: string }[] = []
   for (const block of blocks) {
-    const entry = result.value.blocks.find(item => item.key === block)
-    const value = entry?.state.kind === 'value' ? plain(entry.state.value) : undefined
-    if (value !== undefined) values[block] = value
-    else {
-      const cause = result.value.missing.find(item => item.key === block)?.cause
-      missing.push({
-        block,
-        cause: cause ?? (entry === undefined ? 'not-readable' : 'uninterpretable'),
-      })
-    }
+    const one = blockOf(result.value, block)
+    if ('value' in one) values[block] = one.value
+    else missing.push({ block, cause: one.cause })
   }
-  return missing.length === 0
-    ? { kind: 'read', values, missing }
-    : { kind: 'read', values: {}, missing }
+  return { kind: 'read', values: missing.length === 0 ? values : {}, missing }
 }
 
 /** A loop reads the runtime context as the model of its session would: in the open scope, as a `model` reader. */

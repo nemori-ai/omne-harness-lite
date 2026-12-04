@@ -26,9 +26,13 @@ const snapshot = (blocks: unknown[], missing: unknown[] = []) => ({
 
 function world(read: () => unknown, over: Partial<LoopContextReadPorts<string>> = {}) {
   const asked: unknown[] = []
+  const worked: unknown[] = []
   let ended = 0
   const ports: LoopContextReadPorts<string> = {
-    work: async () => succeed(WORK),
+    work: async access => {
+      worked.push(access)
+      return succeed(WORK)
+    },
     eligibility: () => ({
       current: async request => {
         asked.push(request)
@@ -50,7 +54,7 @@ function world(read: () => unknown, over: Partial<LoopContextReadPorts<string>> 
   const reads = createLoopContextReads(ports)
   const run = (blocks: readonly string[]) =>
     reads.read({ principal: 'p', tenant: TENANT, execution: 'x' as never, blocks })
-  return { run, asked, ended: () => ended }
+  return { run, asked, worked, ended: () => ended }
 }
 
 describe('a loop reads the runtime context as the model of its session (C215)', () => {
@@ -63,6 +67,7 @@ describe('a loop reads the runtime context as the model of its session (C215)', 
       { principal: 'p', tenant: TENANT, scope: { ref: SCOPE }, consumer: 'model' },
     ])
     expect(w.ended()).toBe(1)
+    expect(w.worked).toEqual([{ principal: 'p', tenant: TENANT }])
   })
 
   it('reads none when one named block is missing, with each cause, never an empty value', async () => {
@@ -114,5 +119,44 @@ describe('a loop reads the runtime context as the model of its session (C215)', 
       work: async () => fail({ kind: 'denied', action: 'loop-context-read' }),
     })
     expect(await nobody.run(['workspace'])).toEqual(succeed({ kind: 'refused', reason: 'denied' }))
+  })
+
+  it('answers each other way a read ends, never as an empty value', async () => {
+    const odd = world(() => snapshot([entry('count', 1n)]))
+    expect(await odd.run(['count'])).toEqual(
+      succeed({
+        kind: 'read',
+        values: {},
+        missing: [{ block: 'count', cause: 'uninterpretable' }],
+      }),
+    )
+    const short = world(() => ({
+      kind: 'missing',
+      items: [{ key: 'time', cause: 'not-registered', revision: null }],
+    }))
+    expect(await short.run(['time'])).toEqual(
+      succeed({ kind: 'read', values: {}, missing: [{ block: 'time', cause: 'not-registered' }] }),
+    )
+    const absent = world(() => snapshot([]), {
+      eligibility: () => ({ current: async () => ({ kind: 'absent' }) }) as never,
+    })
+    expect(await absent.run(['time'])).toEqual(
+      succeed({ kind: 'unavailable', reason: 'the reader eligibility is absent' }),
+    )
+    const unbound = (bound: unknown) =>
+      world(() => snapshot([]), { context: () => ({ bind: async () => bound }) as never })
+    expect(await unbound({ kind: 'refused', reason: 'scope-ended' }).run(['time'])).toEqual(
+      succeed({ kind: 'refused', reason: 'scope-ended' }),
+    )
+    expect(await unbound({ kind: 'unknown', cause: 'eligibility-unknown' }).run(['time'])).toEqual(
+      succeed({ kind: 'unavailable', reason: 'eligibility-unknown' }),
+    )
+    const unheld = world(() => snapshot([]), { eligibility: () => undefined })
+    expect(await unheld.run(['time'])).toEqual(
+      succeed({ kind: 'unavailable', reason: 'no runtime context is assembled' }),
+    )
+    const lost = fail({ kind: 'unavailable', owner: 'session', diagnostic: 'down' })
+    const down = world(() => snapshot([]), { work: async () => lost as never })
+    expect(await down.run(['time'])).toEqual(lost)
   })
 })

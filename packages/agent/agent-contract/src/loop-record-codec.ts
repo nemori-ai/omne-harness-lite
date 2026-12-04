@@ -220,24 +220,25 @@ function namedTarget(value: Plain): Read<LoopIssueTarget> {
   return 'ok' in named ? succeed({ kind: 'model', action: action.ok, named: named.ok }) : named
 }
 
+const TARGET_KEYS = new Map<unknown, readonly string[]>([
+  ['tool', ['kind', 'tool', 'action']],
+  ['read', ['kind', 'from', 'action']],
+])
+
+function readTarget(value: Plain, action: ActionId): Read<LoopReadTarget> {
+  const from = oneOf(value['from'], READ_FROM, 'what the read reads')
+  return 'ok' in from ? succeed({ kind: 'read', from: from.ok, action }) : from
+}
+
 function issueTarget(value: Plain): Read<LoopIssueTarget | LoopReadTarget> {
   const kind = value['kind']
   if (kind === 'model' && value['named'] !== undefined) return namedTarget(value)
-  const keys =
-    kind === 'tool'
-      ? ['kind', 'tool', 'action']
-      : kind === 'read'
-        ? ['kind', 'from', 'action']
-        : ['kind', 'action']
-  const read = fields(value, keys, 'the target')
+  const read = fields(value, TARGET_KEYS.get(kind) ?? ['kind', 'action'], 'the target')
   if (!('ok' in read)) return read
   const action = identity(decodeActionId, value['action'], 'the action')
   if (!('ok' in action)) return action
   if (kind === 'model' || kind === 'compact') return succeed({ kind, action: action.ok })
-  if (kind === 'read') {
-    const from = oneOf(value['from'], READ_FROM, 'what the read reads')
-    return 'ok' in from ? succeed({ kind, from: from.ok, action: action.ok }) : from
-  }
+  if (kind === 'read') return readTarget(value, action.ok)
   const tool = text(value['tool'], 'the tool')
   return 'ok' in tool ? succeed({ kind: 'tool', tool: tool.ok, action: action.ok }) : tool
 }

@@ -65,7 +65,9 @@ describe('a medium as a loop node asks for it (C215)', () => {
       succeed({ kind: 'failed', reason: 'engine-unavailable' }),
     )
     const plain = media({ ensure: async () => succeed({ kind: 'not-needed' }) })
-    expect(await ask(plain, 'text')).toMatchObject(succeed({ kind: 'failed' }))
+    expect(await ask(plain, 'text')).toEqual(
+      succeed({ kind: 'failed', reason: 'no text: application/pdf needs no conversion' }),
+    )
   })
 
   it('fails for a reference it does not hold, as one of another tenant, and is unavailable without media', async () => {
@@ -77,6 +79,38 @@ describe('a medium as a loop node asks for it (C215)', () => {
       succeed({ kind: 'failed', reason: 'invalid-reference' }),
     )
     const none = createLoopMedia<string>(() => undefined)
-    expect(await ask(none, 'text')).toMatchObject({ failure: { kind: 'unavailable' } })
+    expect(await ask(none, 'text')).toEqual(
+      fail({ kind: 'unavailable', owner: 'media', diagnostic: 'media is unavailable' }),
+    )
+  })
+
+  it('asks as the tenant and principal of the node, and says why each other way ends', async () => {
+    const seen: unknown[] = []
+    const watched = media({
+      describe: async (input: never) => {
+        seen.push(input)
+        return succeed({ state: 'held', facts: {} })
+      },
+      ensure: async (input: never) => {
+        seen.push(input)
+        return succeed({ kind: 'running' })
+      },
+    })
+    expect(await ask(watched, 'original')).toMatchObject(succeed({ kind: 'result' }))
+    expect(await ask(watched, 'text')).toEqual(
+      succeed({ kind: 'failed', reason: 'the text is running' }),
+    )
+    expect(seen).toEqual([
+      { tenant: 't', ref: REF },
+      { access: { tenant: 't', principal: 'p' }, ref: REF, signal: expect.any(AbortSignal) },
+    ])
+    const busy = media({ describe: async () => fail({ kind: 'unavailable', dependency: 'store' }) })
+    expect(await ask(busy, 'original')).toEqual(
+      fail({ kind: 'unavailable', owner: 'media', diagnostic: 'unavailable' }),
+    )
+    const mute = media({ ensure: done({ outcome: 'inconvertible', ...ORIGIN }) })
+    expect(await ask(mute, 'text')).toEqual(
+      succeed({ kind: 'failed', reason: 'inconvertible: unknown' }),
+    )
   })
 })

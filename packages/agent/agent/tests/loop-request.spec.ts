@@ -133,4 +133,19 @@ describe('the reads a loop makes: what they ask and how they read against the re
       'the record read runtime_context with other fields',
     )
   })
+
+  it('asks no read of a malformed reference or list of blocks, and is no read against a record of none', () => {
+    expect(requestOf('media', { ref: { ...REF, bytes: 1 }, as: 'text' })).toBe(
+      'ref is not a content reference',
+    )
+    expect(requestOf('media', { ref: REF, as: 'original' })).toEqual({
+      kind: 'read',
+      read: { from: 'media', ref: REF, as: 'original' },
+    })
+    for (const blocks of [['session.modes', 3], [3]])
+      expect(requestOf('runtime_context', { blocks })).toBe(
+        'blocks is not a list of the names of blocks',
+      )
+    expect(differs(CONTEXT, taken)).toBe('the record has a take, not a read of runtime_context')
+  })
 })
