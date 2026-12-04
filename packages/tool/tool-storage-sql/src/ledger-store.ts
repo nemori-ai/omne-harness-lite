@@ -398,7 +398,12 @@ function pendingScanOver(
         entry.domain.scope.tenant !== entry.tenant
       )
         return unavailable('the tenant domain directory holds an entry of no tenant')
-      const page = await readPending(entry.domain, {
+      // The ledger's tables live in the tenant's ledger domain, which the lookup resolves; the
+      // directory entry only names the tenant, its own domain carries other participants' tables.
+      const resolved = await resolveTenant(options, parsed.value)
+      if (resolved.kind !== 'ready')
+        return unavailable(`tenant ${entry.tenant}: ${resolved.diagnostic}`)
+      const page = await readPending(resolved.at.domain, {
         tenant: entry.tenant,
         after: from !== null && from.tenant === entry.tenant ? from.call : null,
         limit: input.limit - calls.length,
