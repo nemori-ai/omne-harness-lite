@@ -2,6 +2,7 @@ import { parentPort, workerData } from 'node:worker_threads'
 import { openDomain, registerInDomain, rollbackQuietly, type WorkerState } from './domain.ts'
 import { ModuleCache } from './modules.ts'
 import { runQuery } from './execute.ts'
+import { runRead } from './read-port.ts'
 import { WalMaintainer } from './wal.ts'
 import { GroupRunner, isCommitJob, type Queued } from './group.ts'
 import type {
@@ -150,8 +151,25 @@ function closeAndExit(): never {
   process.exit(0)
 }
 
+/** A read of the domain on the write connection: it sees the open write set and leaves it open. */
+async function readThrough(request: Extract<WorkerRequest, { kind: 'read' }>): Promise<unknown> {
+  const { fatal, ...reply } = await runRead(
+    { db: state.db, modules: state.modules, tally },
+    request.handler,
+    request.input,
+  )
+  if (fatal !== true) return reply
+  ending = true
+  if (runner.openSince !== null) {
+    runner.abandon()
+    lostSet = 'write_set_aborted'
+  }
+  return reply
+}
+
 async function handle(item: Queued): Promise<unknown> {
   const { request } = item
+  if (request.kind === 'read') return readThrough(request)
   const settled = settleWriteSet()
   if (request.kind === 'settle') return settled
   switch (request.kind) {

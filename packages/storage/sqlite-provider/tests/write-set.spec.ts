@@ -9,12 +9,14 @@ import {
   commitOf,
   readRequest,
   readyProvider,
+  summary,
 } from './read-support.ts'
 import {
   DOMAIN,
   command,
   commitRequest,
   identity,
+  leases,
   makeWorkspace,
   type Built,
   type Provider,
@@ -27,6 +29,7 @@ let workspace: Workspace
 let built: Built
 
 beforeEach(async () => {
+  leases.admitted.length = 0
   workspace = await makeWorkspace()
   built = await buildReadMaterials(workspace, {})
 })
@@ -81,13 +84,64 @@ describe('a write set stays open until the gate', () => {
     expect(notes()).toEqual(['a', 'b', 'c'])
   })
 
-  it('commits the set before a read of the domain, so the reader sees what was answered', async () => {
+  it('answers a read of the domain from the write connection: the reader sees what was answered and the set stays open', async () => {
     const provider = await readyProvider(workspace, built, KEPT)
+    await provider.control.sync()
+    const before = commitsOf(counted(provider))[0]?.committed ?? 0
     await provider.storage.commit(commitOf(built, 'a'))
     await provider.storage.commit(commitOf(built, 'b'))
     const read = await provider.storage.read(readRequest('rows', { limit: 10 }))
     expect(read).toMatchObject({ kind: 'read', output: { count: 2 } })
+    expect(notes()).toEqual([])
+    expect(commitsOf(counted(provider))[0]?.committed).toBe(before)
+    await provider.storage.commit(commitOf(built, 'c'))
+    expect(await provider.storage.read(readRequest('rows', { limit: 10 }))).toMatchObject({
+      kind: 'read',
+      output: { count: 3 },
+    })
+    await provider.control.sync()
+    expect(notes()).toHaveLength(3)
+    expect(commitsOf(counted(provider))[0]?.committed).toBe(before + 1)
+  })
+
+  it('reads from a reader connection again once the set is committed', async () => {
+    const provider = await readyProvider(workspace, built, { ...KEPT, statementReadings: true })
+    await provider.storage.commit(commitOf(built, 'a'))
+    await provider.storage.read(readRequest('rows', { limit: 10 }))
+    await provider.control.sync()
+    expect(await provider.storage.read(readRequest('rows', { limit: 10 }))).toMatchObject({
+      kind: 'read',
+      output: { count: 1 },
+    })
+    await provider.control.close({ initiator: 'disposal' })
+    expect(leases.admitted.filter(name => name.includes('/reader/'))).toHaveLength(1)
+  })
+
+  it('keeps the write set and its connection when a read through it fails or writes', async () => {
+    const provider = await readyProvider(workspace, built, KEPT)
+    await provider.control.sync()
+    await provider.storage.commit(commitOf(built, 'a'))
+    const kinds = []
+    for (const handler of ['writer', 'fail', 'foreign', 'bigout'])
+      kinds.push(summary(await provider.storage.read(readRequest(handler, { n: 5000 }))))
+    expect(kinds).toEqual([
+      'unavailable/read_failed',
+      'unavailable/read_failed',
+      'unavailable/read_failed',
+      'unavailable/read_limit',
+    ])
+    await provider.storage.commit(commitOf(built, 'b'))
+    await provider.control.sync()
     expect(notes()).toHaveLength(2)
+  })
+
+  it('counts a read through the write connection as a read', async () => {
+    const provider = await readyProvider(workspace, built, KEPT)
+    await provider.storage.commit(commitOf(built, 'a'))
+    await provider.storage.read(readRequest('rows', { limit: 10 }))
+    expect(counted(provider).reads).toEqual([
+      { domain: DOMAIN, handler: 'rows', read: 1, unavailable: 0, cancelled: 0 },
+    ])
   })
 
   it('commits the set before a query answers', async () => {

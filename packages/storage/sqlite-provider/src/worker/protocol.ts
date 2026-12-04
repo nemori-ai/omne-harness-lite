@@ -1,10 +1,12 @@
 import type {
   CommitRequestV2,
+  JsonValue,
   ReceiptV2,
   SqlIdentity,
   SqlMaterialCatalog,
   StorageScope,
 } from '@omne-harness/sql-contract'
+import type { HandlerSpec } from './reader-protocol.ts'
 import type { StatementDelta } from './statements.ts'
 
 export type WorkerEnv = Readonly<{
@@ -52,6 +54,7 @@ export type WorkerRequest =
   | Readonly<{ kind: 'commit'; request: CommitRequestV2; inputDigest: string }>
   | Readonly<{ kind: 'query'; identity: SqlIdentity }>
   | Readonly<{ kind: 'settle' }>
+  | Readonly<{ kind: 'read'; handler: HandlerSpec; input: JsonValue }>
   | Readonly<{ kind: 'close' }>
 
 export type OpenReply =

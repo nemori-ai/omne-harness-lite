@@ -61,12 +61,6 @@ function answerRead(core: Core): SqlStorage['read'] {
     )
     if (handler === undefined || handler.maxOutputBytes > config.maxReadResultBytes)
       return unavailable('handler_unavailable')
-    // A reader sees committed facts only: what the write set of the domain holds is committed first.
-    const settling = core.domains.settleWriteSet(raw.domain.transactionDomain)
-    if (settling !== null) {
-      const lost = await settling
-      if (lost !== null) return unavailable('read_failed', lost)
-    }
     const outcome = await core.readers
       .read({
         domain: raw.domain.transactionDomain,

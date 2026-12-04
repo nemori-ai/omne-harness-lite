@@ -12,7 +12,7 @@ import type { WriteBarrier } from './write-barrier.ts'
 import type { HandlerSpec, ReaderReply } from './worker/reader-protocol.ts'
 import { Places } from './places.ts'
 import { WaitingQueue, type Acquired, type Fit, type Flow } from './waiting.ts'
-import { WorkerExited } from './writer-client.ts'
+import { WorkerExited, type WriterClient } from './writer-client.ts'
 
 export type ReadOutcome =
   | Readonly<{ kind: 'read'; output: JsonValue }>
@@ -53,6 +53,16 @@ const READ_REFUSAL = {
   aborted: { kind: 'cancelled' },
   closing: unavailable('closing'),
 } as const satisfies Record<Exclude<Acquired['kind'], 'granted'>, ReadOutcome>
+
+const specOf = (handler: ReadHandlerDescriptor): HandlerSpec => ({
+  handler: handler.handler,
+  moduleUrl: handler.moduleUrl,
+  codeDigest: handler.codeDigest,
+  readTables: handler.readTables,
+  requiresMigrations: handler.requiresMigrations,
+  maxOutputBytes: handler.maxOutputBytes,
+  maxRowsRead: handler.maxRowsRead,
+})
 
 type Phase = 'queued' | 'assigned' | 'dispatched'
 
@@ -293,8 +303,26 @@ export class ReaderPool {
         task,
         unavailable(this.closing || this.lifecycle.closing ? 'closing' : 'domain_unavailable'),
       )
+    const writer = this.domains.writeSetReader(job.domain)
+    if (writer !== null) return this.runThrough(task, writer)
     this.park(this.domainState(job.domain), task, false)
     this.pump(job.domain)
+  }
+
+  /** The write set of the domain is open: only its own connection sees what was answered. */
+  private async runThrough(task: Task, writer: WriterClient): Promise<void> {
+    task.phase = 'dispatched'
+    task.startTimer(this.config.readObservationMs, () => task.settle(unavailable('read_timeout')))
+    let outcome: ReadOutcome
+    try {
+      const handler = specOf(task.job.handler)
+      const reply = writer.request<ReaderReply>({ kind: 'read', handler, input: task.job.input })
+      outcome = this.outcomeOf(await reply)
+    } catch (error) {
+      outcome = unavailable(error instanceof WorkerExited ? 'worker_exited' : 'read_failed')
+    }
+    task.settle(outcome)
+    task.finish()
   }
 
   private park(d: DomainReaders, task: Task, front: boolean): void {
@@ -498,15 +526,7 @@ export class ReaderPool {
     task.phase = 'dispatched'
     task.startTimer(this.config.readObservationMs, () => task.settle(unavailable('read_timeout')))
     const releaseBarrier = this.boundedHold(release)
-    const spec: HandlerSpec = {
-      handler: job.handler.handler,
-      moduleUrl: job.handler.moduleUrl,
-      codeDigest: job.handler.codeDigest,
-      readTables: job.handler.readTables,
-      requiresMigrations: job.handler.requiresMigrations,
-      maxOutputBytes: job.handler.maxOutputBytes,
-      maxRowsRead: job.handler.maxRowsRead,
-    }
+    const spec = specOf(job.handler)
     this.tokenCounter += 1
     const token = `${String(reader.generation)}:${String(this.tokenCounter)}`
     let outcome: ReadOutcome
