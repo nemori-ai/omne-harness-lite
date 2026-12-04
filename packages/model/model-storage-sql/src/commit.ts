@@ -74,6 +74,7 @@ import { viewedCalls } from './viewed-calls.ts'
 import {
   FactError,
   isFactRecord,
+  text,
   writeFacts,
   type BodyManifest,
   type WriteFacts,
@@ -98,6 +99,8 @@ export type SqlModelStorageOptions = Readonly<{
   domains: TenantDomainLookup
   combination: Readonly<{ combinationVersion: string; manifestDigest: string }>
   limits: ModelStorageLimits
+  /** The execution slot this storage is the writer of; the share is granted to it. */
+  slot?: string
   attemptLimit?: number
   unresolvedLimit?: number
   callView?: CallViewBounds
@@ -124,6 +127,7 @@ function positive(value: number, name: string): void {
 function checkOptions(options: SqlModelStorageOptions): Readonly<{
   rounds: number
   unresolved: number
+  slot: string
 }> {
   const { limits, combination } = options
   positive(limits.tenantResults, 'tenantResults')
@@ -141,7 +145,10 @@ function checkOptions(options: SqlModelStorageOptions): Readonly<{
   if (rounds > MAX_ATTEMPT_LIMIT) throw new RangeError('attemptLimit is above 64')
   const unresolved = options.unresolvedLimit ?? DEFAULT_UNRESOLVED_LIMIT
   positive(unresolved, 'unresolvedLimit')
-  return { rounds, unresolved }
+  const slot = options.slot ?? 'local'
+  if (typeof slot !== 'string' || slot === '' || slot.length > 64)
+    throw new TypeError('slot is not a bounded name')
+  return { rounds, unresolved, slot }
 }
 
 class ScopeError extends Error {}
@@ -417,6 +424,7 @@ function factsOf(
   tenant: string,
   staged: Staged,
   read: CallRead,
+  slot: string,
   share: number,
   body: BodyManifest | null,
 ): Readonly<Record<string, JsonValue>> {
@@ -445,6 +453,7 @@ function factsOf(
       staged.kind === 'commit'
         ? must(encodeOperationRow(tenant, staged.write.operation, staged.write.binding))
         : null,
+    slot,
     share: expected === null && call !== undefined ? share : null,
     body,
   }
@@ -454,11 +463,12 @@ function encodedFacts(
   tenant: string,
   staged: Staged,
   read: CallRead,
+  slot: string,
   share: number,
   body: BodyManifest | null,
 ): Outcome<Readonly<Record<string, JsonValue>>, ModelFailure> {
   try {
-    return succeed(factsOf(tenant, staged, read, share, body))
+    return succeed(factsOf(tenant, staged, read, slot, share, body))
   } catch (error) {
     if (!(error instanceof EncodeError)) throw error
     return fail({ kind: 'invalid', field: error.failure.field, reason: error.failure.reason })
@@ -607,7 +617,7 @@ const releasedBy = (tenant: string, staged: Staged) =>
   stagedCall(staged)?.request === null ? { tenant, call: stagedCallId(staged) } : null
 
 export function createSqlModelStorage(options: SqlModelStorageOptions): SqlModelStorage {
-  const { rounds, unresolved: unresolvedLimit } = checkOptions(options)
+  const { rounds, unresolved: unresolvedLimit, slot } = checkOptions(options)
   const { storage, domains, combination, limits } = options
   const viewed = viewedCalls(storage, callViewOf(storage, options.callView))
   const unresolved = new Unresolved(unresolvedLimit)
@@ -742,7 +752,7 @@ export function createSqlModelStorage(options: SqlModelStorageOptions): SqlModel
     read: CallRead,
     body: BodyManifest | null,
   ): Promise<Step> {
-    const facts = encodedFacts(tenant, staged, read, limits.tenantResults, body)
+    const facts = encodedFacts(tenant, staged, read, slot, limits.tenantResults, body)
     if ('failure' in facts) return { kind: 'done', failure: facts.failure }
     const first = identityFor(domain, tenant, staged)
     if ('kind' in first) return first
@@ -886,11 +896,31 @@ export function createSqlModelStorage(options: SqlModelStorageOptions): SqlModel
 
 const stop = (reason: string): ParticipantReply => ({ kind: 'conflict', basis: { reason } })
 
-function overShare(port: ParticipantPort, tenant: string, share: number): boolean {
+/**
+
+ A slot admits against its own grant: the tenant's share split per slot, minus what it promised
+ back and what it holds now. A database that never asked keeps the whole share, so one slot behaves
+ as before the split; a grant below the share leaves the rest for other slots to ask for.
+ */
+function overShare(port: ParticipantPort, tenant: string, slot: string, share: number): boolean {
+  port.execute(
+    'INSERT OR IGNORE INTO md_quota (tenant, slot, allocated, promised) VALUES (?, ?, ?, 0)',
+    [tenant, slot, BigInt(share)],
+  )
+  const row = port.execute(
+    'SELECT allocated, promised FROM md_quota WHERE tenant = ? AND slot = ? LIMIT 1',
+    [tenant, slot],
+  ).rows[0]
+  const allocated = row?.[0]
+  const promised = row?.[1]
+  if (typeof allocated !== 'bigint' && typeof allocated !== 'number')
+    throw new Error('the allocation is not an integer')
+  if (typeof promised !== 'bigint' && typeof promised !== 'number')
+    throw new Error('the promise count is not an integer')
   const held = port.execute(HELD_CALLS_SQL, [tenant]).rows[0]?.[0] ?? 0
   if (typeof held !== 'number' && typeof held !== 'bigint')
     throw new Error('the held count is not an integer')
-  return BigInt(held) > BigInt(share)
+  return BigInt(held) + BigInt(promised) > BigInt(allocated)
 }
 
 function writeCall(port: ParticipantPort, facts: WriteFacts): string | null {
@@ -932,7 +962,8 @@ function write(port: ParticipantPort, facts: WriteFacts): ParticipantReply {
   if (missing !== null) return stop(missing)
   const body = writeBody(port, facts)
   if (body !== null) return stop(body)
-  if (facts.share !== null && overShare(port, facts.tenant, facts.share)) return stop('share-full')
+  if (facts.share !== null && overShare(port, facts.tenant, facts.slot, facts.share))
+    return stop('share-full')
   return { kind: 'participated', response: { version: nextVersion(facts.expected) } }
 }
 
@@ -950,6 +981,121 @@ function withView(
   return { ...reply, carried: text }
 }
 
+const applied = (
+  port: ParticipantPort,
+  tenant: string,
+  slot: string,
+  kind: string,
+  message: string,
+): boolean =>
+  port.execute(
+    'SELECT 1 FROM md_quota_message WHERE tenant = ? AND slot = ? AND kind = ? AND message = ? LIMIT 1',
+    [tenant, slot, kind, message],
+  ).rows.length > 0
+
+function remember(
+  port: ParticipantPort,
+  tenant: string,
+  slot: string,
+  kind: string,
+  message: string,
+): void {
+  port.execute('INSERT INTO md_quota_message (tenant, slot, kind, message) VALUES (?, ?, ?, ?)', [
+    tenant,
+    slot,
+    kind,
+    message,
+  ])
+}
+
+function number(facts: Readonly<Record<string, JsonValue>>, name: string, least: number): number {
+  const value = facts[name]
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < least)
+    throw new FactError(name)
+  return value
+}
+
+/** A slot asks the tenant for one more permit, once per message number. */
+function quotaAsk(
+  port: ParticipantPort,
+  facts: Readonly<Record<string, JsonValue>>,
+): ParticipantReply {
+  const tenant = text(facts['tenant'], 'tenant')
+  const slot = text(facts['slot'], 'slot')
+  const message = text(facts['message'], 'message')
+  const share = number(facts, 'share', 1)
+  if (applied(port, tenant, slot, 'ask', message))
+    return { kind: 'participated', response: { applied: false } }
+  const row =
+    port.execute('SELECT coalesce(sum(allocated), 0) FROM md_quota WHERE tenant = ?', [tenant])
+      .rows[0]?.[0] ?? 0n
+  port.execute(
+    'INSERT OR IGNORE INTO md_quota (tenant, slot, allocated, promised) VALUES (?, ?, 0, 0)',
+    [tenant, slot],
+  )
+  const total = typeof row === 'bigint' || typeof row === 'number' ? BigInt(row) : 0n
+  if (total < BigInt(share))
+    port.execute('UPDATE md_quota SET allocated = allocated + 1 WHERE tenant = ? AND slot = ?', [
+      tenant,
+      slot,
+    ])
+  remember(port, tenant, slot, 'ask', message)
+  return { kind: 'participated', response: { applied: true } }
+}
+
+/** The tenant takes back one permit, once per message number; the slot already promised it. */
+function quotaGive(
+  port: ParticipantPort,
+  facts: Readonly<Record<string, JsonValue>>,
+): ParticipantReply {
+  const tenant = text(facts['tenant'], 'tenant')
+  const slot = text(facts['slot'], 'slot')
+  const message = text(facts['message'], 'message')
+  if (applied(port, tenant, slot, 'give', message))
+    return { kind: 'participated', response: { applied: false } }
+  port.execute(
+    'INSERT OR IGNORE INTO md_quota (tenant, slot, allocated, promised) VALUES (?, ?, 0, 0)',
+    [tenant, slot],
+  )
+  port.execute(
+    'UPDATE md_quota SET allocated = max(allocated - 1, 0) WHERE tenant = ? AND slot = ?',
+    [tenant, slot],
+  )
+  remember(port, tenant, slot, 'give', message)
+  return { kind: 'participated', response: { applied: true } }
+}
+
+/** The slot records a permit it no longer needs, before it tells the tenant. */
+function quotaPromise(
+  port: ParticipantPort,
+  facts: Readonly<Record<string, JsonValue>>,
+): ParticipantReply {
+  const tenant = text(facts['tenant'], 'tenant')
+  const slot = text(facts['slot'], 'slot')
+  const message = text(facts['message'], 'message')
+  if (applied(port, tenant, slot, 'give', message))
+    return { kind: 'participated', response: { applied: false } }
+  const row = port.execute(
+    'SELECT allocated, promised FROM md_quota WHERE tenant = ? AND slot = ? LIMIT 1',
+    [tenant, slot],
+  ).rows[0]
+  if (row === undefined) return stop('quota-missing')
+  const held = port.execute(HELD_CALLS_SQL, [tenant]).rows[0]?.[0] ?? 0
+  if (
+    BigInt(row[0] as bigint | number) -
+      BigInt(row[1] as bigint | number) -
+      BigInt(held as bigint | number) <=
+    0n
+  )
+    return stop('quota-busy')
+  port.execute('UPDATE md_quota SET promised = promised + 1 WHERE tenant = ? AND slot = ?', [
+    tenant,
+    slot,
+  ])
+  remember(port, tenant, slot, 'give', message)
+  return { kind: 'participated', response: { applied: true } }
+}
+
 const participant: ParticipantModule = {
   participant: MODEL_PARTICIPANT,
   protocol: PROTOCOL,
@@ -962,6 +1108,12 @@ const participant: ParticipantModule = {
           return withView(port, facts, putChunk(port, facts))
         case 'body-discard':
           return withView(port, facts, discardBody(port, facts))
+        case 'quota-ask':
+          return quotaAsk(port, facts)
+        case 'quota-give':
+          return quotaGive(port, facts)
+        case 'quota-promise':
+          return quotaPromise(port, facts)
         default:
           return { kind: 'unsupported', basis: { reason: 'the facts name no known intent' } }
       }

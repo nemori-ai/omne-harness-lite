@@ -377,6 +377,24 @@ describe('the composite declaration (acceptance 6)', () => {
       expect([...list]).toEqual([...list].sort())
   })
 
+  test('one participant belongs to one owner: the three owner lists share no participant', () => {
+    const owners: Readonly<Record<string, readonly string[]>> = {
+      session: SESSION_DOMAIN_PARTICIPANTS,
+      slot: SLOT_DOMAIN_PARTICIPANTS,
+      tenant: TENANT_DOMAIN_PARTICIPANTS,
+    }
+    for (const [owner, own] of Object.entries(owners)) {
+      for (const [other, theirs] of Object.entries(owners)) {
+        if (owner === other) continue
+        expect(
+          own.filter(name => theirs.includes(name)),
+          `${owner} vs ${other}`,
+        ).toEqual([])
+      }
+      expect(new Set(own).size, `${owner} lists a participant twice`).toBe(own.length)
+    }
+  })
+
   test('wave 2: the model participant and its migration are in the combination the row registers', () => {
     expect(SLOT_DOMAIN_PARTICIPANTS).toContain(MODEL_PARTICIPANT)
     const catalog = storageCatalog()
