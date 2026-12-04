@@ -40,17 +40,6 @@ async function turnOnVideo(app: ElectronApplication, server: string): Promise<vo
     after: null,
     limit: 100,
   })
-  let described = await clients.assets['describe-setting']({
-    tenant,
-    owner,
-    item: 'model-switches',
-  })
-  const deadline = Date.now() + 60_000
-  while (described.outcome === 'basis-unavailable' && Date.now() < deadline) {
-    await new Promise(done => setTimeout(done, 500))
-    described = await clients.assets['describe-setting']({ tenant, owner, item: 'model-switches' })
-  }
-  if (described.outcome !== 'succeeded') throw new Error(`describe: ${described.outcome}`)
   const on = { kind: 'boolean', value: true } as const
   const switches = {
     kind: 'object',
@@ -58,15 +47,34 @@ async function turnOnVideo(app: ElectronApplication, server: string): Promise<vo
       { key: 'generation', value: { kind: 'object', entries: [{ key: VIDEO_MODEL, value: on }] } },
     ],
   } as const
-  const written = await clients.assets['set-setting']({
-    tenant,
-    owner,
-    item: 'model-switches',
-    operation: 'turn-on-veo',
-    expectedRevision: described.body.item.revision,
-    value: { kind: 'ordinary', value: switches },
-  })
-  expect(written).toMatchObject({ outcome: 'succeeded' })
+  // The basis installs in the background, and a write can come due before the read that saw it settle,
+  // so both the read and the write wait for it and start over while it says its basis is not there.
+  const deadline = Date.now() + 60_000
+  for (;;) {
+    const described = await clients.assets['describe-setting']({
+      tenant,
+      owner,
+      item: 'model-switches',
+    })
+    if (described.outcome === 'succeeded') {
+      const written = await clients.assets['set-setting']({
+        tenant,
+        owner,
+        item: 'model-switches',
+        operation: 'turn-on-veo',
+        expectedRevision: described.body.item.revision,
+        value: { kind: 'ordinary', value: switches },
+      })
+      if (written.outcome !== 'basis-unavailable') {
+        expect(written).toMatchObject({ outcome: 'succeeded' })
+        return
+      }
+    } else if (described.outcome !== 'basis-unavailable') {
+      throw new Error(`describe: ${described.outcome}`)
+    }
+    if (Date.now() > deadline) throw new Error(`the setting never settled: ${described.outcome}`)
+    await new Promise(done => setTimeout(done, 500))
+  }
 }
 
 test('让 agent 生成一段视频：对话流里出现一个播放器，能播、能拖', async ({
