@@ -159,6 +159,11 @@ const stagedCallId = (staged: Staged): ModelCallId =>
 
 const noDocuments = (): TenantDocuments => ({ calls: new Map(), operations: new Map() })
 
+// An assumed read is judged by the participant only by a staged write of the call; any other
+// answer of that round is given again from a stored read.
+const wroteCall = (staged: Staged | null): boolean =>
+  staged !== null && (staged.kind === 'commit' ? staged.write.call : staged.call) !== undefined
+
 function admittedBody(tenant: string, staged: Staged): AdmittedBody | null {
   if (staged.kind !== 'commit' || staged.write.body === undefined) return null
   const call = staged.write.call
@@ -571,6 +576,7 @@ function mergePending(
 type Settled<T> =
   | Readonly<{ kind: 'done'; outcome: Outcome<T, ModelFailure> }>
   | Readonly<{ kind: 'again' }>
+const AGAIN: Settled<never> = { kind: 'again' }
 const done = <T>(outcome: Outcome<T, ModelFailure>): Settled<T> => ({ kind: 'done', outcome })
 
 const withoutReceipt = (domain: DomainRef, operation: string, key: string): SqlIdentity => ({
@@ -799,17 +805,17 @@ export function createSqlModelStorage(options: SqlModelStorageOptions): SqlModel
     work: () => Outcome<T, ModelFailure>,
     scope: CallScope,
     domain: DomainOf,
+    assume: boolean,
   ): Promise<Settled<T>> {
     const ready = domain.kind === 'ready' ? domain.domain : null
     if (ready !== null) await settleUnresolved(ready, scope)
-    const input = { tenant: scope.tenant, call: scope.call, operation: scope.operation ?? null }
-    const read = await viewed.read(domain, input)
+    const { read, assumed } = await viewed.readFor(domain, scope, assume)
     if ('failure' in read) return done(read)
     if (read.ok.binding !== null) unresolved.remove(scope.tenant, read.ok.binding.operation)
     const face = new Attempt(scope, read.ok, unresolved.of(scope.tenant))
     const outcome = runWork(work, face)
     const staged = face.staged
-    if (staged === null) return done(outcome)
+    if (staged === null || (assumed && !wroteCall(staged))) return assumed ? AGAIN : done(outcome)
     if (ready === null) return done(fail(unavailable('the tenant has no registered domain')))
     const settled = await admittedBodies.around(
       admittedBody(scope.tenant, staged),
@@ -831,7 +837,7 @@ export function createSqlModelStorage(options: SqlModelStorageOptions): SqlModel
     const domain = await domainOf(domains, scope.tenant)
     if ('failure' in domain) return domain
     for (let round = 1; round <= rounds; round += 1) {
-      const settled = await attempt(work, { ...scope, call }, domain.ok)
+      const settled = await attempt(work, { ...scope, call }, domain.ok, round === 1)
       if (settled.kind === 'done') return settled.outcome
     }
     return fail(unavailable('every attempt of the run met a newer write'))
