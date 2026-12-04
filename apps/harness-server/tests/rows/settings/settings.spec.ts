@@ -72,10 +72,11 @@ const searchKey = (scope: Parameters<typeof holdingKey>[0]) =>
     SEARCH_HOLDING,
   )
 const ITEM = 'apiKey'
+const FAL = releaseProvider('fal')?.holding?.ref
 const OPENROUTER = releaseProvider('openrouter')?.holding?.ref
 const OPENAI = releaseProvider('openai')?.holding?.ref
-if (OPENROUTER === undefined || OPENAI === undefined)
-  throw new Error('fixture: the release holds no openrouter or openai provider')
+if (FAL === undefined || OPENROUTER === undefined || OPENAI === undefined)
+  throw new Error('fixture: the release holds no fal, openrouter or openai provider')
 
 const authority = inProcessPrincipalAuthority()
 const system = okOf(authority.issuer.issueSystem({ component: 'server-entry' }), 'system')
@@ -429,7 +430,7 @@ describe('the settings row: registry, secret items and governance', () => {
       }
       expect(webItems()).toMatchObject([{ itemId: ITEM, title: 'API 密钥' }])
       const before = registry.snapshot().definitions.map(entry => entry.version)
-      expect(before).toHaveLength(3 + releaseSearchConfigurations().length)
+      expect(before).toHaveLength(4 + releaseSearchConfigurations().length)
 
       const next: ToolDefinition = structuredClone(definition)
       ;(next.adoption as { digest: string }).digest = `${definition.adoption.digest}-next`
@@ -453,11 +454,12 @@ describe('the settings row: registry, secret items and governance', () => {
       expect(rememberReleaseDefinition(root, generation, next)).toBe(true)
       expect(webItems()).toMatchObject([{ itemId: ITEM, title: 'API 密钥' }])
       const after = registry.snapshot().definitions.map(entry => entry.version)
-      expect(after).toHaveLength(3 + releaseSearchConfigurations().length)
+      expect(after).toHaveLength(4 + releaseSearchConfigurations().length)
       expect(after).not.toEqual(before)
       expect(registry.holdings()).toEqual([
         OPENROUTER,
         OPENAI,
+        FAL,
         ...releaseSearchConfigurations().map(item => item.holding.ref),
         {
           asset: { category: 'tool', name: 'Web' },

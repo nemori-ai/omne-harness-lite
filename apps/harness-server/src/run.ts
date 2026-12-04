@@ -4,6 +4,7 @@ import { ConfigError } from './config-schema.ts'
 import { stubPlugin } from './cordis.ts'
 import * as releasePlugins from './cordis.ts'
 import { createHostFilesRuntime, type HostFilesRuntime } from './host-files.ts'
+import { entryHostRows, withEntryRows } from './entry/host-rows.ts'
 import { createExecutionHostBinding, hostFactoryBindings } from './rows/execution-host/index.ts'
 import {
   createTelemetryBinding,
@@ -43,15 +44,8 @@ import { inTransit, stopOf } from './readiness.ts'
 import { refusedByStamp, stampState } from './state-stamp.ts'
 import { disposeWithin, monotonicClock, runShutdown, type RowSupervision } from './shutdown.ts'
 import { hostTime, holdRunTime } from './entry/time.ts'
-import { enabledExtensionsOf } from './rows/agent-host/enabled-extensions.ts'
-import { systemExtensionsOf } from './rows/system-extensions/index.ts'
-import { releaseToolRequestsOf } from './entry/tool-requests.ts'
-import { createAgentHostRow } from './rows/agent-host/index.ts'
-import { createModelHostRow } from './rows/model-host/index.ts'
-import { createModelRecordsRow } from './rows/model-records/index.ts'
-import { createToolRecordsRow } from './rows/tool-runtime/index.ts'
 import { refusedInstance, type Instance } from './state-instance.ts'
-import { acquireStateLock, lostContactBy, type StateLock } from './state-lock.ts'
+import { acquireStateLock, type StateLock } from './state-lock.ts'
 import { prepareStartupDirectory } from './startup-directory.ts'
 import { createTrust, type Trust } from './trust.ts'
 import type {
@@ -534,21 +528,11 @@ export async function runServe(options: RunServeOptions): Promise<ServeResult> {
       return `state-root-unusable: ${error instanceof Error ? error.message : String(error)}`
     }
   }
-  const plugins: Readonly<Record<string, unknown>> = options.plugins ?? {
-    ...releasePlugins,
-    ...options.extraPlugins,
-    agentHostRow: createAgentHostRow({
-      toolRequestsOf: releaseToolRequestsOf,
-      enabledExtensionsOf,
-      systemExtensionsOf,
-      lostContact: lostContactBy(() => lock, 'instance'),
-    }),
-    modelHostRow: createModelHostRow({ lostContact: lostContactBy(() => lock, 'call') }),
-    modelRecordsRow: createModelRecordsRow({
-      adopt: target => lostContactBy(() => lock, 'call')(target.call),
-    }),
-    toolRecordsRow: createToolRecordsRow({ lostContact: lostContactBy(() => lock, 'instance') }),
-  }
+  const plugins = withEntryRows(
+    options.plugins ?? { ...releasePlugins, ...options.extraPlugins },
+    releasePlugins,
+    entryHostRows(() => lock),
+  )
   // A start that came to accept wrote this directory with the formats of this build: the stamp says so.
   const write: RunServeOptions['write'] = record => {
     if (record.kind === 'startup-result' && record['accepting'] === true)

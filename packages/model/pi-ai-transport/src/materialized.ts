@@ -25,7 +25,7 @@ export type MaterializedHandle = MaterializedTransport
 
 export type MaterializeInput = Readonly<{
   config: CheckedConfig
-  route: CheckedRoute & Readonly<{ framing: 'events' | 'whole' }>
+  route: CheckedRoute & Readonly<{ framing: 'events' | 'whole' | 'job' }>
   supplier: Supplier
   resent: TransportDispatch['resent']
   send: PiRequestSend
@@ -90,6 +90,15 @@ export async function materialize(
   }
 }
 
+/** A job-framed interface names the model in the path of its address; every other interface is addressed as routed. */
+function addressOf(route: MaterializeInput['route'], supplier: Supplier): URL {
+  if (route.framing !== 'job') return route.url
+  const url = new URL(route.url)
+  const base = url.pathname.endsWith('/') ? url.pathname : `${url.pathname}/`
+  url.pathname = base + supplier.model.split('/').map(encodeURIComponent).join('/')
+  return url
+}
+
 function tell(
   observer: CheckedConfig['onConnectRetry'],
   event: Parameters<NonNullable<CheckedConfig['onConnectRetry']>>[0],
@@ -131,11 +140,16 @@ function createMaterialized(
       return refusedBeforeSend(held, { kind: 'credential-missing' })
     const decoder = input.send.createDecoder(route.accounting)
     const exchangeInput = {
-      url: route.url,
+      url: addressOf(route, input.supplier),
       headers: {
-        ...(secret !== null && { authorization: `Bearer ${secret}` }),
+        ...(secret !== null && {
+          authorization: `${route.auth?.kind === 'key' ? 'Key' : 'Bearer'} ${secret}`,
+        }),
         'content-type': 'application/json',
-        accept: route.framing === 'whole' ? 'application/json' : 'text/event-stream',
+        accept:
+          route.framing === 'whole' || route.framing === 'job'
+            ? 'application/json'
+            : 'text/event-stream',
       },
       body: held.body,
       connectTimeoutMs: config.limits.connectTimeoutMs,

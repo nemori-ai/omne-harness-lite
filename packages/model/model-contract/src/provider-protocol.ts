@@ -113,6 +113,12 @@ export type ProviderDiagnostic =
 export type TransportTermination =
   | Exclude<Termination, { kind: 'interrupted' }>
   | Readonly<{ kind: 'interrupted'; stop: 'confirmed' }>
+export type JobHandle = Readonly<{
+  id: string
+  poll: string
+  result: string | null
+  cancel: string | null
+}>
 export type TransportFact =
   | Readonly<{
       kind: 'block-open'
@@ -128,6 +134,7 @@ export type TransportFact =
   | Readonly<{ kind: 'diagnostic'; value: ProviderDiagnostic }>
   | Readonly<{ kind: 'response'; request: string | null }>
   | Readonly<{ kind: 'connect-retry'; reason: ConnectRetryReason }>
+  | Readonly<{ kind: 'submitted'; job: JobHandle }>
   | Readonly<{ kind: 'ended'; termination: TransportTermination }>
 export type ProductFact = Readonly<{
   kind: 'product'
@@ -192,12 +199,19 @@ export interface PreparedTransport {
 export type TransportDispatch = Readonly<{
   resent: readonly MessageId[]
 }>
+export type JobAnswer<F = TransportFact> =
+  | Readonly<{ kind: 'running' }>
+  | Readonly<{ kind: 'finished'; facts: AsyncIterable<F> }>
+  | Readonly<{ kind: 'unavailable'; diagnostic: string }>
+export type JobCancelAnswer = 'requested' | 'unsupported' | 'unavailable'
 export interface ModelTransport {
   prepare(
     request: FixedModelRequest,
     supplier: Supplier,
     dispatch: TransportDispatch,
   ): Promise<Outcome<PreparedTransport, TransportFailure>>
+  follow?(supplier: Supplier, job: JobHandle, signal: AbortSignal): Promise<JobAnswer<SentFact>>
+  cancelJob?(supplier: Supplier, job: JobHandle, signal: AbortSignal): Promise<JobCancelAnswer>
 }
 export type ExecutionRef = Readonly<{
   tenant: TenantId
@@ -372,6 +386,11 @@ export interface ModelSendBoundary<P> {
     input: CallAccess<P> & Readonly<{ dispatch: DispatchId }>,
     signal: AbortSignal,
   ): Promise<CostLookupAnswer>
+  follow?(input: SendDemand<P>, signal: AbortSignal): Promise<JobAnswer>
+  cancelJob?(
+    input: CallAccess<P> & Readonly<{ dispatch: DispatchId }>,
+    signal: AbortSignal,
+  ): Promise<JobCancelAnswer>
 }
 export interface ModelRetryPolicy<P> {
   decide(

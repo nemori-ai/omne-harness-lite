@@ -9,6 +9,7 @@ import {
   type OfficialProfilesInput,
 } from '@omne-harness/pi-ai-openai'
 import { officialDeepSeekProfiles } from '@omne-harness/pi-ai-deepseek'
+import { officialFalProfiles } from '@omne-harness/pi-ai-fal'
 import { officialGlmProfiles } from '@omne-harness/pi-ai-glm'
 import { officialJevProfiles } from '@omne-harness/pi-ai-jev'
 import { officialKimiProfiles } from '@omne-harness/pi-ai-kimi'
@@ -28,5 +29,6 @@ export function officialProfiles(input: OfficialProfilesInput): readonly ModelPr
     ...officialJevProfiles(once),
     ...officialOpenAiLiveProfiles(once),
     ...officialOpenAiImagesProfiles(once),
+    ...officialFalProfiles(once),
   ]
 }

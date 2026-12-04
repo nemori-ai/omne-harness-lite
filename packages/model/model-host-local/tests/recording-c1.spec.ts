@@ -71,6 +71,7 @@ function kindsOf(facts: readonly TransportFact[]): readonly KindRun[] {
       case 'diagnostic':
       case 'response':
       case 'connect-retry':
+      case 'submitted':
       case 'ended':
         break
       default: {

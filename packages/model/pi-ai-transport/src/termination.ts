@@ -5,6 +5,8 @@ import type { SseFailureReason } from './sse.ts'
 
 export type SendEnd =
   | Readonly<{ kind: 'decoded'; termination: TransportTermination | null }>
+  /** The submission segment ended with a job handle: nothing follows it, and it is its own ending fact. */
+  | Readonly<{ kind: 'submitted' }>
   | Readonly<{ kind: 'decoder-fault'; fault: ModelFault }>
   | Readonly<{ kind: 'http-error'; status: number; fault: ModelFault | null }>
   | Readonly<{ kind: 'connect-failed'; timeout: boolean }>
@@ -19,6 +21,8 @@ export function terminationOf(end: SendEnd): TransportTermination {
   switch (end.kind) {
     case 'decoded':
       return end.termination ?? failed('upstream-protocol', 'no-termination', null)
+    case 'submitted':
+      return failed('upstream-protocol', 'submitted-without-job', null)
     case 'decoder-fault':
       return { kind: 'failed', fault: end.fault }
     case 'http-error':

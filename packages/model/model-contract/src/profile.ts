@@ -130,6 +130,7 @@ export type GenerationProfile = Readonly<{
   output: readonly [GenerationOutput]
   parameters: readonly GenerationParameterDeclaration[]
   maxProducts: string
+  usageUnit?: string
 }>
 export type ProfileKind = ModelKind
 export type ModelProfileDefinition<K extends ProfileKind = ProfileKind> = Readonly<{

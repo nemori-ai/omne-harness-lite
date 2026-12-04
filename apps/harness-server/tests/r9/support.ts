@@ -213,6 +213,7 @@ export function modelRowsOperatorConfig(options: {
       endpoints: {
         openrouter: options.modelRoute ?? UNUSED_MODEL_ROUTE,
         openai: options.modelRoute ?? UNUSED_MODEL_ROUTE,
+        fal: options.modelRoute ?? UNUSED_MODEL_ROUTE,
       },
       transportLimits: {
         connectTimeoutMs: 5000,
@@ -252,6 +253,7 @@ export const TEST_OPENAI_DEPLOYMENT_KEY = 'r9-test-openai-factory-secret'
 const TEST_DEPLOYMENT_KEYS: Readonly<Record<string, string>> = {
   openrouter: TEST_DEPLOYMENT_KEY,
   openai: TEST_OPENAI_DEPLOYMENT_KEY,
+  fal: 'r9-test-fal-factory-secret',
 }
 
 export function seedTestVault(path: string): string {

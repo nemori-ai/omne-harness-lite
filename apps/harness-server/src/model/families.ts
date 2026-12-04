@@ -8,6 +8,7 @@ import {
   openAiTokenizerResources,
 } from '@omne-harness/pi-ai-openai'
 import { createDeepSeekFamily } from '@omne-harness/pi-ai-deepseek'
+import { createFalFamily } from '@omne-harness/pi-ai-fal'
 import { createGlmFamily } from '@omne-harness/pi-ai-glm'
 import { createJevFamily } from '@omne-harness/pi-ai-jev'
 import { createKimiFamily } from '@omne-harness/pi-ai-kimi'
@@ -41,5 +42,6 @@ export function releaseFamilies(
     createJevFamily(),
     createOpenAiLiveFamily(),
     createOpenAiImagesFamily(),
+    createFalFamily(),
   ])
 }

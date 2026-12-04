@@ -17,6 +17,7 @@ export type GatewayAnswer = Readonly<{
   status: number
   contentType: string
   body: string
+  headers?: Readonly<Record<string, string>>
   rest?: Readonly<{ after: Promise<void>; body: string }>
 }>
 
@@ -25,6 +26,8 @@ export type GatewayAnswer = Readonly<{
 export type GatewayScript = (
   request: Readonly<{
     index: number
+    method: string
+    origin: string
     body: string
     rawBody: string
     path: string
@@ -124,7 +127,15 @@ export async function startModelGateway(
           const rawBody = Buffer.concat(chunks).toString('utf8')
           const spoken = interfacePath(path, rawBody)
           const body = chatRequestOf(spoken, rawBody)
-          const asked = { index, body, rawBody, path, answeredMs }
+          const asked = {
+            index,
+            method: request.method ?? 'GET',
+            origin: `https://${request.headers.host ?? '127.0.0.1'}`,
+            body,
+            rawBody,
+            path,
+            answeredMs,
+          }
           const to = route(asked)
           if (to === null) return renderReply(spoken, await answer(asked))
           await passOn(to, request.headers, rawBody, response)
@@ -132,7 +143,10 @@ export async function startModelGateway(
         })
         .then(reply => {
           if (reply === null) return
-          response.writeHead(reply.status, { 'content-type': reply.contentType })
+          response.writeHead(reply.status, {
+            'content-type': reply.contentType,
+            ...reply.headers,
+          })
           if (reply.rest === undefined) {
             response.end(reply.body)
             answeredMs += now() - began

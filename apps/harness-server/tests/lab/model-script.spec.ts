@@ -18,6 +18,8 @@ const chat = (...texts: string[]) =>
   JSON.stringify({ model: 'openai/m', messages: texts.map(content => ({ role: 'user', content })) })
 const asked = (body: string) => ({
   index: 0,
+  method: 'POST',
+  origin: 'https://openrouter.ai',
   body,
   rawBody: body,
   path: '/api/v1/chat/completions',

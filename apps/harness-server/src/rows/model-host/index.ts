@@ -38,10 +38,16 @@ import { monotonicClock } from '../../shutdown.ts'
 import { modelHostConfig, type ModelHostConfig } from './config.ts'
 
 export function lateBoundSendBoundary(ctx: Context): ModelSendBoundary<unknown> {
+  const served = (): ModelSendBoundary<unknown> | null => {
+    const service: unknown = ctx.get(modelSendBoundaryKey)
+    return service instanceof ModelSendBoundaryService
+      ? (service as ModelSendBoundary<unknown>)
+      : null
+  }
   const boundary: ModelSendBoundary<unknown> = {
     async send(demand, signal) {
-      const service: unknown = ctx.get(modelSendBoundaryKey)
-      if (!(service instanceof ModelSendBoundaryService))
+      const service = served()
+      if (service === null)
         return {
           kind: 'not-started',
           failure: {
@@ -50,7 +56,20 @@ export function lateBoundSendBoundary(ctx: Context): ModelSendBoundary<unknown> 
             diagnostic: 'send boundary is not provided',
           },
         }
-      return (service as ModelSendBoundary<unknown>).send(demand, signal)
+      return service.send(demand, signal)
+    },
+    async follow(demand, signal) {
+      const service = served()
+      const port = service?.follow
+      if (service === null || port === undefined)
+        return { kind: 'unavailable', diagnostic: 'send boundary is not provided' }
+      return port.call(service, demand, signal)
+    },
+    async cancelJob(demand, signal) {
+      const service = served()
+      const port = service?.cancelJob
+      if (service === null || port === undefined) return 'unavailable'
+      return port.call(service, demand, signal)
     },
   }
   return Object.freeze(boundary)
