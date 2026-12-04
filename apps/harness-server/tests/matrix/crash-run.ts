@@ -327,7 +327,13 @@ const missing = [
 ]
 const only = values.only ?? []
 const unknown = only.filter(cut => !all.includes(cut))
-const chosen = only.length > 0 ? all.filter(cut => only.includes(cut)) : all
+// A batched class is judged by presence, so one cut of it stands for all: the rest differ only in
+// timing, and setting a new tenant up makes them number in the hundreds.
+const firsts = [...batched].filter(kind => recorded[kind] !== undefined).map(kind => `${kind}:1`)
+const chosen =
+  only.length > 0
+    ? all.filter(cut => only.includes(cut))
+    : all.filter(cut => !batched.has(splitCut(cut)[0])).concat(firsts)
 const rows = await pool(chosen, print)
 
 const listed = new Map(expected.red.map(entry => [entry.cut, entry]))
