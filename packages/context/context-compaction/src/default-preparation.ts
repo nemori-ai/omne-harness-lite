@@ -1,5 +1,6 @@
 import type {
   Access,
+  CompactionFailure,
   CompactionReply,
   CompactionRequest,
   DurableEvidence,
@@ -7,15 +8,10 @@ import type {
 import { judgeCompaction, judgeMessage, type CompactionContext } from '@omne-harness/message'
 import type * as M from '@omne-harness/model-contract'
 import type { ModelRequestPreparation } from '@omne-harness/model-contract/provider'
-import { succeed } from '@omne-harness/operation-result'
+import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { planDefaultCompaction } from './default-plan.ts'
-import {
-  assembledFor,
-  fits,
-  inputTokens,
-  measureDefaultInput,
-  measurementUnavailable,
-} from './default-measurement.ts'
+import { assembledFor, fits, inputTokens, measureDefaultInput } from './default-measurement.ts'
+import { fromModel, refusalOutcome } from './default-failures.ts'
 import type { DefaultExecutionState, SummaryOutcome } from './default-state.ts'
 import { canonical } from './evidence.ts'
 import type { DefaultCompactionConfiguration } from './default-configuration.ts'
@@ -28,7 +24,25 @@ const instructionText =
   'Summarize the conversation so far for a later request. Keep the user goals, decisions, ' +
   'facts, file names and open questions. Do not invent anything that is not in the material.'
 
+// A refusal ends the task with its cause; only a failure that may pass is answered as a failure.
+function ended<T>(
+  reply: Outcome<T | SummaryOutcome, CompactionFailure>,
+): Outcome<T | SummaryOutcome, CompactionFailure> {
+  if (!('failure' in reply)) return reply
+  const outcome = refusalOutcome(reply.failure)
+  return outcome === null ? reply : succeed(outcome)
+}
+
 export async function prepareDefaultSummary<P>(
+  options: DefaultPreparation<P>,
+  access: Access<P>,
+  request: CompactionRequest,
+  configuration: DefaultCompactionConfiguration,
+): CompactionReply<DefaultExecutionState | SummaryOutcome> {
+  return ended(await prepareSummary(options, access, request, configuration))
+}
+
+async function prepareSummary<P>(
   options: DefaultPreparation<P>,
   access: Access<P>,
   request: CompactionRequest,
@@ -93,14 +107,7 @@ export async function prepareDefaultSummary<P>(
     },
     assembled,
   })
-  if ('failure' in fixed)
-    return fixed.failure.kind === 'invalid'
-      ? succeed({
-          kind: 'failed',
-          reason: 'execution-failed',
-          diagnostic: canonical(fixed.failure),
-        })
-      : measurementUnavailable(canonical(fixed.failure))
+  if ('failure' in fixed) return fail(fromModel(fixed.failure, 'compaction-model-preparation'))
   return succeed({
     version: 1,
     phase: 'running',
@@ -185,7 +192,7 @@ export async function processDefaultSummary<P>(
     input,
     assembledFor(input, messages, true),
   )
-  if ('failure' in measured) return measured
+  if ('failure' in measured) return ended<never>(measured)
   return fits(input, measured.ok, true)
     ? succeed({ kind: 'completed', message: candidate.ok })
     : succeed({

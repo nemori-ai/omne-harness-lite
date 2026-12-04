@@ -1,11 +1,12 @@
+import { format } from 'node:util'
 import { judgeMessage } from '@omne-harness/message'
-import { Context } from '@deepseek-ai/cordis'
+import { Context, type Message } from '@deepseek-ai/cordis'
 import { expect, it } from 'vitest'
 import { agentCompactionKey } from '@omne-harness/agent-cordis-contract/cordis'
 import type { CompactionTaskRef } from '@omne-harness/agent-contract'
 import { createContextCompactionPlugin } from '@omne-harness/context-compaction/cordis'
 import type { CompactionRecord, CompactionStore } from '@omne-harness/context-compaction'
-import { succeed } from '@omne-harness/operation-result'
+import { fail, succeed } from '@omne-harness/operation-result'
 import { access, adoption, ok, request } from './request-fixture.ts'
 
 function memory(): CompactionStore {
@@ -109,6 +110,54 @@ it('injects the independent provider and returns its complete rule result throug
   await backend.dispose()
   expect(ctx.get(agentCompactionKey)).toBeUndefined()
   expect(ok(await store.read(input.ref))?.state.phase).toBe('terminal')
+  await fiber.dispose()
+})
+
+it('logs a failed reconciliation with its task and cause once, and again when the cause changes', async () => {
+  const store = memory()
+  const input = request()
+  const warnings: string[] = []
+  const ctx = new Context()
+  ctx.logger.exporter({
+    export(message: Message) {
+      if (message.name === 'context-compaction' && message.type === 'warn')
+        warnings.push(format(...(message.args as [string, ...unknown[]])))
+    },
+  })
+  let cause = 'meter away'
+  let advances = 0
+  const fiber = await ctx.plugin(
+    createContextCompactionPlugin({
+      inject: [],
+      pollMs: 5,
+      create: async () => ({
+        authority: input.ref.authority,
+        adoption,
+        store,
+        authorize: async () => succeed(undefined),
+        custody: async () => succeed(undefined),
+        executor: {
+          advance: async () => {
+            advances++
+            return fail({ kind: 'unavailable', dependency: 'meter', diagnostic: cause })
+          },
+          cancel: async () => succeed('settled'),
+        },
+      }),
+    }),
+  )
+  const service = ctx.get(agentCompactionKey)
+  if (service === undefined) throw new Error('service absent')
+  ok(await service.admit({ ...access, request: input }))
+  await expect.poll(() => advances).toBeGreaterThan(3)
+  expect(warnings).toHaveLength(1)
+  expect(warnings[0]).toContain(input.ref.task)
+  expect(warnings[0]).toContain('meter away')
+  cause = 'meter gone'
+  const seen = advances
+  await expect.poll(() => advances).toBeGreaterThan(seen + 3)
+  expect(warnings).toHaveLength(2)
+  expect(warnings[1]).toContain('meter gone')
   await fiber.dispose()
 })
 
