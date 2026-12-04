@@ -325,6 +325,8 @@ const TABLE: Readonly<Record<string, Entry>> = {
     provides: [
       'sessionTransactions',
       'sessionDelegatedTransactions',
+      'sessionDomainLookup',
+      'slotDomainLookup',
       'tenantDomains',
       'tenantDomainLookup',
       'tenantDomainRegistration',
@@ -462,6 +464,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
     ],
     injects: [
       'sessionAccessCheck',
+      'sessionDomainLookup',
       'storage',
       'tenantDomainLookup',
       'tenantDomains',
@@ -560,7 +563,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
     provides: ['modelCommands', 'modelSendBoundary', 'modelDiagnostics', 'modelDispatchFacts'],
     injects: [
       'storage',
-      'tenantDomainLookup',
+      'slotDomainLookup',
       'modelClock',
       'principalVerifier',
       'tenantStanding',
@@ -571,6 +574,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
   'tool-records': {
     provides: ['toolAccounts', 'toolCommands', 'toolReads', 'toolStartAuthority', 'toolStartFence'],
     injects: [
+      'slotDomainLookup',
       'storage',
       'tenantDomainLookup',
       'tenantDomains',
@@ -646,7 +650,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
     provides: [],
     injects: [
       'storage',
-      'tenantDomainLookup',
+      'slotDomainLookup',
       'tenantDomains',
       'tenantDomainScannerPrincipal',
       'telemetry',

@@ -60,6 +60,12 @@ function reference(registration: Combinations['metadata']) {
   }
 }
 
+/** The coordinator holds the version and digest only; the participant list stays with the registration. */
+const manifestOf = (registration: Combinations['metadata']) => {
+  const { combinationVersion, manifestDigest } = reference(registration)
+  return { combinationVersion, manifestDigest }
+}
+
 async function readerFault(options: TenantGovernanceOptions): Promise<string | undefined> {
   const tenant = tenantCodec.encode(options.catalogPrincipal.tenant)
   if (
@@ -104,10 +110,10 @@ async function open(options: TenantGovernanceOptions, combinations: Combinations
     let refused: ReadUnavailableReason | null = null
     const runtime = await createGovernanceLocal({
       ...options,
-      metadata: reference(combinations.metadata),
+      metadata: manifestOf(combinations.metadata),
       combinations: {
-        mutation: reference(combinations.mutation),
-        adoption: reference(combinations.adoption),
+        mutation: manifestOf(combinations.mutation),
+        adoption: manifestOf(combinations.adoption),
       },
       projection: {
         read: async commands => {
@@ -212,7 +218,7 @@ export function prepareTenantGovernance(input: TenantGovernanceOptions): TenantG
   const coordination = {
     storage: options.storage,
     domain: options.domain,
-    metadata: reference(combinations.metadata),
+    metadata: manifestOf(combinations.metadata),
     destination: options.destination,
   }
   let opening: ReturnType<typeof open> | undefined
