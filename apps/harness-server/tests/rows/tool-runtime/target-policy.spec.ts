@@ -207,3 +207,30 @@ it('rechecks residency at start without withdrawing custody or restricting direc
     await w.close()
   }
 })
+
+it('lets a call a loop makes for itself reach a tool the view lists, resident or not; the same call from the model still needs a resident one', async () => {
+  const w = await forwardWorld()
+  try {
+    const policy = currentTargetResidency(() => w.view)
+    const direct = {
+      principal: w.principal,
+      tenant: w.tenant,
+      call: w.call,
+      request: w.request('ToyEcho'),
+    }
+    const at = (position: string) => ({
+      ...direct,
+      request: { ...direct.request, consumer: { ...direct.request.consumer, position } },
+    })
+    expect(await policy.qualify(direct)).toEqual({
+      kind: 'denied',
+      reason: 'nonresident-tools-require-forwarding',
+    })
+    expect(await policy.qualify(at('loop-call-3'))).toEqual({ kind: 'allowed' })
+    expect(await policy.qualify(at('loop-detach-4-a1'))).toEqual({ kind: 'allowed' })
+    w.setToyResident(true)
+    expect(await policy.qualify(at('loop-call-3'))).toEqual({ kind: 'allowed' })
+  } finally {
+    await w.close()
+  }
+})
