@@ -509,12 +509,12 @@
               "collaboration": "co-work"
             },
             "initialModelSelection": {
-              "name": "openai/gpt-6.1-sol",
+              "name": "openai/gpt-6.2-sol",
               "basis": {
                 "owner": "harness-server-release",
                 "record": "serve.distribution.json#agent-adoptions/assistant/initialModelSelection",
-                "revision": "1",
-                "digest": "sha256:752f5b2b80e183167c034e8e4919404d7d8b36db26b941f3cadf4836a245df47"
+                "revision": "2",
+                "digest": "sha256:c82da8cd40b72818099712659d6a7c656115c43f0f069d805ca5943dff7ae447"
               }
             },
             "definition": {
@@ -559,12 +559,12 @@
               "collaboration": "co-work"
             },
             "initialModelSelection": {
-              "name": "openai/gpt-6.1-sol",
+              "name": "openai/gpt-6.2-sol",
               "basis": {
                 "owner": "harness-server-release",
                 "record": "serve.distribution.json#agent-adoptions/coding/initialModelSelection",
-                "revision": "1",
-                "digest": "sha256:752f5b2b80e183167c034e8e4919404d7d8b36db26b941f3cadf4836a245df47"
+                "revision": "2",
+                "digest": "sha256:c82da8cd40b72818099712659d6a7c656115c43f0f069d805ca5943dff7ae447"
               }
             },
             "definition": {
@@ -864,12 +864,12 @@
               "collaboration": "co-work"
             },
             "initialModelSelection": {
-              "name": "openai/gpt-6.1-sol",
+              "name": "openai/gpt-6.2-sol",
               "basis": {
                 "owner": "harness-server-release",
                 "record": "serve.distribution.json#agent-adoptions/examiner/initialModelSelection",
-                "revision": "1",
-                "digest": "sha256:752f5b2b80e183167c034e8e4919404d7d8b36db26b941f3cadf4836a245df47"
+                "revision": "2",
+                "digest": "sha256:c82da8cd40b72818099712659d6a7c656115c43f0f069d805ca5943dff7ae447"
               }
             },
             "definition": {
@@ -948,12 +948,12 @@
             "collaboration": "co-work"
           },
           "initialModelSelection": {
-            "name": "openai/gpt-6.1-sol",
+            "name": "openai/gpt-6.2-sol",
             "basis": {
               "owner": "harness-server-release",
               "record": "serve.distribution.json#agent-adoptions/custom/initialModelSelection",
-              "revision": "1",
-              "digest": "sha256:752f5b2b80e183167c034e8e4919404d7d8b36db26b941f3cadf4836a245df47"
+              "revision": "2",
+              "digest": "sha256:c82da8cd40b72818099712659d6a7c656115c43f0f069d805ca5943dff7ae447"
             }
           }
         }

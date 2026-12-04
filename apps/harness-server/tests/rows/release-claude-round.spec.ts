@@ -1,6 +1,7 @@
 // @module-tag slow
 import { expect, it } from 'vitest'
 import { interfacePath } from '../fixtures/gateway-wire.ts'
+import { setModelSwitches } from '../support/model-switches.ts'
 import { historyOf, onReleaseTree, pollUntil } from '../support/release-tree.ts'
 
 const sse = (events: readonly unknown[]) =>
@@ -70,6 +71,8 @@ it('C17: a session on a Claude model of the release goes through the Messages in
       },
     },
     async tree => {
+      // The release starts this model off; the tenant turns it on.
+      await setModelSwitches(tree, { [MODEL]: true })
       const session = await tree.startSession('Use a tool, then finish.')
       const history = await pollUntil(
         'the run ends',

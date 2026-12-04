@@ -1,6 +1,7 @@
 import { decodeProviderName } from '@omne-harness/model-contract'
 import { expect, it } from 'vitest'
 import { officialCatalog } from '../src/official-catalog.ts'
+import { officialProfiles } from '../src/official-profiles.ts'
 
 const openrouter = (() => {
   const decoded = decodeProviderName('openrouter')
@@ -11,9 +12,15 @@ const openrouter = (() => {
 it('lists one catalog model per official profile of the provider, by the name the provider gives it', () => {
   const catalog = officialCatalog(openrouter, () => false)
   const models = catalog.map(entry => entry.model)
-  expect(models).toHaveLength(54)
-  expect(new Set(models).size).toBe(54)
-  expect(catalog.filter(entry => entry.kind === 'llm')).toHaveLength(50)
+  const retryPolicy = { owner: 'tests', name: 'retry', revision: '1', digest: '0'.repeat(64) }
+  const profiles = officialProfiles({ retryPolicy, compactionTriggerPercent: '80' }).filter(
+    profile => profile.suppliers[0].provider === openrouter,
+  )
+  expect(models.toSorted()).toEqual(profiles.map(profile => profile.suppliers[0].model).toSorted())
+  expect(new Set(models).size).toBe(models.length)
+  expect(catalog.filter(entry => entry.kind === 'llm')).toHaveLength(
+    profiles.filter(profile => profile.kind === 'llm').length,
+  )
   expect(catalog.filter(entry => entry.kind === 'generation')).toEqual([
     {
       kind: 'generation',

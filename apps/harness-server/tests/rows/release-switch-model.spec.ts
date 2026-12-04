@@ -1,12 +1,13 @@
 // @module-tag slow
 import { expect, it } from 'vitest'
 import { interfacePath } from '../fixtures/gateway-wire.ts'
+import { setModelSwitches } from '../support/model-switches.ts'
 import { historyOf, onReleaseTree, pollUntil, type Entry } from '../support/release-tree.ts'
 
 const sse = (events: readonly unknown[]) =>
   `${events.map(event => `data: ${JSON.stringify(event)}\n\n`).join('')}data: [DONE]\n\n`
 
-const OPENAI = 'openai/gpt-6.1-sol'
+const OPENAI = 'openai/gpt-6.2-sol'
 const SIGNED = 'SIGNATURE-OF-THE-CLAUDE-THINKING'
 
 type Body = Readonly<{ model: string; messages: readonly Readonly<Record<string, unknown>>[] }>
@@ -59,6 +60,8 @@ it.each(['anthropic/claude-sonnet-5', 'anthropic/claude-opus-5.5'])(
         },
       },
       async tree => {
+        // The release may start the Claude model off; the tenant turns it on.
+        await setModelSwitches(tree, { [CLAUDE]: true })
         const turn = async (count: number) => {
           const entries = await pollUntil(
             `run ${String(count)} ends`,

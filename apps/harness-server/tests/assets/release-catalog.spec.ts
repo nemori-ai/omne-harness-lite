@@ -7,33 +7,40 @@ import {
   releaseProviders,
 } from '../../src/assets/model-providers.ts'
 
-// The release default from the card of this run (#1560): written out here, not derived.
+// The release default, written out here, not derived: of each tier of each publisher, the newest
+// generation of its chat models (2026-12-04).
 const ENABLED = [
   'anthropic/claude-fable-5.2',
-  'anthropic/claude-fable-5.1',
   'anthropic/claude-opus-5.5',
-  'anthropic/claude-opus-5',
   'anthropic/claude-sonnet-5.5',
-  'anthropic/claude-sonnet-5',
   'anthropic/claude-haiku-5.5',
   'openai/gpt-6.2-astra',
+  'openai/gpt-6-astra-pro',
   'openai/gpt-6.2-sol',
-  'openai/gpt-6.1-sol',
+  'openai/gpt-6-sol-pro',
   'openai/gpt-6.1-terra',
-  'openai/gpt-6-astra',
-  'openai/gpt-6-sol',
+  'openai/gpt-5.6-terra-pro',
   'openai/gpt-6-luna',
-  'openai/gpt-5.6-sol',
-  'openai/gpt-5.6-terra',
-  'openai/gpt-5.6-luna',
+  'openai/gpt-6-luna-pro',
+  'qwen/qwen3.8-omni-flash',
   'moonshotai/kimi-k3.1-pro',
+  'moonshotai/kimi-k3',
+  'moonshotai/kimi-k2.7-code',
   'deepseek/deepseek-v4.1-flash',
   'deepseek/deepseek-v4.1-flash-1017',
+  'deepseek/deepseek-v4-pro',
+  'deepseek/deepseek-v4-pro-0813',
   'z-ai/glm-5.3',
   'z-ai/glm-5.3-flash',
   'z-ai/glm-5.3-flashx',
   'z-ai/glm-5.3-flashx-legal',
   'z-ai/glm-5.3-prime',
+  'minimax/minimax-m4',
+  'google/gemini-4-argon',
+  'google/gemini-4-carbon',
+  'google/gemini-4-hydrogen',
+  'google/gemini-4-neon',
+  'x-ai/grok-4.7',
 ]
 
 const DECISIONS = ['openai/gpt-6-luna-decisions', 'typesafe/jev-1.13', 'typesafe/jev-1.14']
@@ -46,12 +53,15 @@ const INPUT = {
 describe('the release provider carries its model catalog (C1, C4)', () => {
   it('lists every official profile of OpenRouter once, with its facts', () => {
     const provider = releaseProvider('openrouter')
-    const routes = officialProfiles(INPUT)
-      .filter(definition => definition.suppliers[0].provider === 'openrouter')
-      .map(definition => definition.suppliers[0].model)
+    const definitions = officialProfiles(INPUT).filter(
+      definition => definition.suppliers[0].provider === 'openrouter',
+    )
+    const routes = definitions.map(definition => definition.suppliers[0].model)
     expect(provider?.body.models.map(entry => entry.model).sort()).toEqual([...routes].sort())
     const models = provider?.body.models ?? []
-    expect(models.filter(entry => entry.kind === 'llm')).toHaveLength(50)
+    expect(models.filter(entry => entry.kind === 'llm')).toHaveLength(
+      definitions.filter(definition => definition.kind === 'llm').length,
+    )
     expect(
       models
         .filter(entry => entry.kind === 'decisions')
@@ -86,7 +96,7 @@ describe('the release provider carries its model catalog (C1, C4)', () => {
     expect(triples).toContain('openai decisions gpt-6-luna')
   })
 
-  it('enables by default exactly the 25 chat models of the release, and every decisions model', () => {
+  it('enables by default exactly the chat models of the release default, and every decisions model', () => {
     const enabled = releaseProvider('openrouter')
       ?.body.models.filter(entry => entry.enabled)
       .map(entry => entry.model)
