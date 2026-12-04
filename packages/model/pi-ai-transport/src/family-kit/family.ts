@@ -87,6 +87,18 @@ export function byteLimitOf(record: GatewayRecord, metric: string): number | und
   return limit === undefined ? undefined : Number(limit.provided)
 }
 
+/** The whole request byte limit this record declares, when it declares a valid one. */
+export function optionalRequestBytes(
+  record: GatewayRecord,
+): Readonly<{ requestBytes?: number }> {
+  const limit = record.profile.limits.find(each => each.metric === 'request-bytes')
+  if (limit === undefined) return {}
+  const bytes = Number(limit.provided)
+  if (!Number.isSafeInteger(bytes) || bytes <= 0)
+    throw new RangeError(`record ${record.name} has an invalid request byte limit`)
+  return { requestBytes: bytes }
+}
+
 /** A record that may take images: its wire, profile, byte limit and meter rule agree on it. */
 export function optionalImageBytes(
   record: GatewayRecord & Readonly<{ meter: Readonly<{ image?: ImageTokenRule }> }>,

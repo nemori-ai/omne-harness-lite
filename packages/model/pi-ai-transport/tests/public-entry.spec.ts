@@ -78,6 +78,7 @@ it('the subpath entry family-kit exports what every gateway family declares with
     'officialLiveProfilesOf',
     'officialProfilesOf',
     'optionalImageBytes',
+    'optionalRequestBytes',
     'str',
     'tileImageTokens',
   ])

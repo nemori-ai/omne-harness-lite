@@ -3,6 +3,7 @@ import { bindChatCompletions } from '@omne-harness/pi-ai-transport/chat-completi
 import {
   defineGatewayFamily,
   optionalImageBytes,
+  optionalRequestBytes,
   type GatewayFamilyConfig,
 } from '@omne-harness/pi-ai-transport/family-kit'
 import type { TiktokenExecutor, TiktokenResources } from '@omne-harness/tokenizer-tiktoken'
@@ -31,6 +32,7 @@ export function createDeepSeekFamily(config: DeepSeekFamilyConfig): PiFamily<PiC
         meter: createDeepSeekMeter(record, tokenizer, config.margin),
         limits: config.limits,
         ...imageBytes,
+        ...optionalRequestBytes(record),
         release,
       })
       return binding

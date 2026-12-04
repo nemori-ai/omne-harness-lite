@@ -10,6 +10,7 @@ import {
   type VendorHooks,
 } from '../src/chat-completions/index.ts'
 import { composeFamilies, defineFamily, type PiChatBinding } from '../src/index.ts'
+import { MEDIA_OMITTED_TEXT } from '../src/media-fit.ts'
 import {
   EXTENSION,
   LIMITS,
@@ -1199,5 +1200,53 @@ describe('encode: a file by reference, and words kept apart (chat-completions)',
     expect(partsOf(body)).toContainEqual({ type: 'text', text: WORDS_TEXT })
     expect(body.plugins).toBeUndefined()
     expect(sent(plain, { messages }, [])).toMatchObject({ failure: { kind: 'unsupported' } })
+  })
+})
+
+describe('encode: an image left out for the size of the request', () => {
+  it('is written as the line saying so, without reading a medium for it', () => {
+    const record = testRecord()
+    const request = fixedRequest(record, {
+      messages: [message('u1', 'user', [textBlock('b1', 'a'), pictureBlock('b2')])],
+    })
+    const outcome = bind(record).encode({
+      request,
+      media: [],
+      declaration: request.declarations[0],
+      resent: [],
+      omitted: [PICTURE],
+    })
+    expect(messagesOf(outcome)).toEqual([
+      {
+        role: 'user',
+        content: [{ type: 'text', text: 'a' }, { type: 'text', text: MEDIA_OMITTED_TEXT }],
+      },
+    ])
+  })
+
+  it('leaves the images not left out as the bytes read for them', () => {
+    const record = testRecord()
+    const other = { ...PICTURE, key: 'picture-2' }
+    const request = fixedRequest(record, {
+      messages: [message('u1', 'user', [pictureBlock('b1'), pictureBlock('b2', other)])],
+    })
+    const read = pictureRead(other)
+    const outcome = bind(record).encode({
+      request,
+      media: [read],
+      declaration: request.declarations[0],
+      resent: [],
+      omitted: [PICTURE],
+    })
+    const data = Buffer.from(PICTURE_BYTES).toString('base64')
+    expect(messagesOf(outcome)).toEqual([
+      {
+        role: 'user',
+        content: [
+          { type: 'text', text: MEDIA_OMITTED_TEXT },
+          { type: 'image_url', image_url: { url: `data:image/png;base64,${data}`, detail: 'auto' } },
+        ],
+      },
+    ])
   })
 })

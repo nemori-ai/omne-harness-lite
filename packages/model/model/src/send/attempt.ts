@@ -9,6 +9,7 @@ import {
   type ModelFailure,
   type ModelFault,
   type ModelOperationId,
+  type TransportFailure,
 } from '@omne-harness/model-contract'
 import {
   MODEL_SEND,
@@ -143,9 +144,25 @@ export function mediaRefusal(refusal: MediaRefusal): MediaEnd {
     },
   }
 }
+export function materializeRefusal(failure: MaterializeFailure): TransportFailure {
+  if (failure.kind === 'media') return mediaRefusal(failure).failure
+  if (failure.kind === 'over-limit')
+    return { kind: 'invalid', field: 'request.bytes', reason: 'over-limit' }
+  return failure
+}
 function transportRefusal(failure: MaterializeFailure): RefusalReason {
   if (failure.kind === 'media') return mediaRefusal(failure)
   if (failure.kind === 'unavailable') return { failure }
+  if (failure.kind === 'over-limit')
+    return {
+      failure: { kind: 'invalid', field: 'request.bytes', reason: 'over-limit' },
+      fault: {
+        cause: 'input-over-limit',
+        diagnostic: 'request-over-limit',
+        upstreamStatus: null,
+        reported: { metric: failure.metric, limit: failure.limit, actual: failure.actual },
+      },
+    }
   const causes = { denied: 'excluded', invalid: 'input-rejected', unsupported: 'modality' } as const
   return {
     failure,

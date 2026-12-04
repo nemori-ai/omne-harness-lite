@@ -27,6 +27,7 @@ import type {
 } from '@omne-harness/model-contract'
 import type {
   CallAccountReport,
+  OmittedMedium,
   CommitQuery,
   DispatchPlan,
   ExecutionRef,
@@ -174,6 +175,7 @@ it('a materialization receipt names the supplier, the representation and the pay
     | 'representation'
     | 'payloadDigest'
     | 'media'
+    | 'omitted'
     | 'replayFormat'
     | 'replayPrefix'
     | 'replayCarried'
@@ -183,6 +185,16 @@ it('a materialization receipt names the supplier, the representation and the pay
   >()
   expectTypeOf<MaterializedMedium>().toEqualTypeOf<
     Readonly<{ reference: ContentReference; mediaType: string; bytes: string }>
+  >()
+  expectTypeOf<MaterializationReceipt['omitted']>().toEqualTypeOf<
+    readonly OmittedMedium[] | undefined
+  >()
+  expectTypeOf<OmittedMedium>().toEqualTypeOf<
+    Readonly<{
+      reference: ContentReference
+      reason: 'request-over-limit'
+      placeholder: string
+    }>
   >()
   void [noDigest, withBudget]
 })
