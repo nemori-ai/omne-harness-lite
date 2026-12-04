@@ -198,7 +198,9 @@ describe('what memory answers of a call is what the store holds of it', () => {
       }),
       { numRuns: 80 },
     )
-    console.log(`memory answers compared with the store: ${String(compared)} reads, 13 distinct`)
+    console.log(
+      `memory answers compared with the store: ${String(compared)} reads, ${String(seen.size)} distinct`,
+    )
     expect(compared).toBeGreaterThan(100)
     expect(seen.size).toBeGreaterThan(8)
   })

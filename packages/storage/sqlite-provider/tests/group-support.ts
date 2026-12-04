@@ -220,11 +220,11 @@ export function op(built: Built, key: string, commands: readonly FactCommandV2[]
   }
 }
 
-export const domainFile = (workspace: Workspace): string =>
-  join(workspace.storageRoot, 'domains', `${Buffer.from(DOMAIN).toString('hex')}.sqlite`)
+export const domainFile = (workspace: Workspace, domain = DOMAIN): string =>
+  join(workspace.storageRoot, 'domains', `${Buffer.from(domain).toString('hex')}.sqlite`)
 
-export function readRows(workspace: Workspace, sql: string): unknown[] {
-  const db = new DatabaseSync(domainFile(workspace), { readOnly: true })
+export function readRows(workspace: Workspace, sql: string, domain?: string): unknown[] {
+  const db = new DatabaseSync(domainFile(workspace, domain), { readOnly: true })
   try {
     return db.prepare(sql).all()
   } finally {

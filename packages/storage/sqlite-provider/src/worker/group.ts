@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite'
+import { isOwnerDomain } from '@omne-harness/sql-contract'
 import type { ParticipantDescriptor, ReceiptV2 } from '@omne-harness/sql-contract'
 import type { ParticipantModule } from '@omne-harness/sql-contract/worker'
 import { canonicalJson, utf8Length } from '../json.ts'
@@ -95,7 +96,7 @@ export class GroupRunner {
   }
 
   lingers(): boolean {
-    return this.env.writeSetLingerMs > 0 && this.state.scope?.kind === 'tenant'
+    return this.env.writeSetLingerMs > 0 && isOwnerDomain(this.env.domain)
   }
 
   get openSince(): number | null {
