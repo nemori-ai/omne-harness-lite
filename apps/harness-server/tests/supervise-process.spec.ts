@@ -151,7 +151,7 @@ describe('harness-server supervise', () => {
     const { stateRoot, serveArgs } = await stateRootWithOperator()
     writeFileSync(
       join(stateRoot, STATE_STAMP_FILE),
-      JSON.stringify({ writtenBy: 'harness-server@9.9.9', formats: { 'state-directory': 2 } }),
+      JSON.stringify({ writtenBy: 'harness-server@9.9.9', formats: { 'state-directory': 3 } }),
     )
     const run = superviseWith(['--backoff-base-ms', '100', ...serveArgs])
     expect(await run.exit).toBe(2)

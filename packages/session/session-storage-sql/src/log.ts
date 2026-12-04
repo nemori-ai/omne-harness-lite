@@ -9,7 +9,7 @@ import type { FactCommandV2 } from '@omne-harness/sql-contract'
 import { encodeValue } from './codec.ts'
 import { commitFacts, withCommitTime } from './commit.ts'
 import { SESSION_PARTICIPANT } from './participants.ts'
-import { domainOf, failure, sessionDomainOf, type Context } from './context.ts'
+import { failure, sessionDomainOf, type Context } from './context.ts'
 
 const recalled = (value: unknown): unknown =>
   typeof value === 'object' && value !== null ? { ...value, recovered: true } : value

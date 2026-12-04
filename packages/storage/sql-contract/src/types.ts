@@ -402,7 +402,6 @@ export type StorageStatementCount = Readonly<{
   changes: number
   fullscanSteps: number
   vmSteps: number
-  /** The bytes bound to the runs that changed rows. */
   writtenBytes?: number
   plan: readonly string[]
 }>
@@ -429,9 +428,7 @@ export interface StorageControl {
   close(input: Readonly<{ initiator: CloseInitiator }>): Promise<StorageCloseResult>
   assemblyReportSettled(): void
   readings(): StorageReadings
-  /** Answers `synced` once every write that had taken effect when it was called survives a power loss.
-   *  With a tenant, only the domains of that tenant and the system domains are covered. With a domain,
-   *  only that domain is covered: frames of one session never settle another session's write set. */
+  /** `synced` once every write in force at the call survives a power loss, for the tenant or domain named. */
   sync(input?: Readonly<{ tenant?: string; domain?: string }>): Promise<StorageSyncResult>
 }
 
@@ -479,11 +476,7 @@ export interface TenantDomainLookup {
   lookup(input: Readonly<{ tenant: string }>): Promise<TenantDomainLookupResult>
 }
 
-/**
- * The transaction domain of one session's facts, in this process's published owner domains.
- * An assembly that keeps each session's facts apart from the tenant's provides it; one that keeps
- * them together answers with the tenant's domain.
- */
+/** The transaction domain of one session's facts, or the tenant's domain when they stay together. */
 export interface SessionDomainLookup {
   lookup(input: Readonly<{ tenant: string; session: string }>): Promise<TenantDomainLookupResult>
 }

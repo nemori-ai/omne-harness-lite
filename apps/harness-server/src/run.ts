@@ -41,11 +41,12 @@ import { checkSuspensionCommandBound } from './rows/tool-runtime/suspension-boun
 import { LAST_FALL_KEY, takeLastFall } from './process-fall.ts'
 import { PUBLISHER_KEYS_KEY } from './publisher-keys.ts'
 import { inTransit, stopOf, type LoadedRow } from './readiness.ts'
-import { refusedByStamp, stampState } from './state-stamp.ts'
+import { openState } from './state-open.ts'
+import { stampState } from './state-stamp.ts'
 import { disposeWithin, monotonicClock, runShutdown, type RowSupervision } from './shutdown.ts'
 import { hostTime, holdRunTime } from './entry/time.ts'
 import { refusedInstance, type Instance } from './state-instance.ts'
-import { acquireStateLock, type StateLock } from './state-lock.ts'
+import type { StateLock } from './state-lock.ts'
 import { prepareStartupDirectory } from './startup-directory.ts'
 import { createTrust, type Trust } from './trust.ts'
 import type {
@@ -494,23 +495,12 @@ export async function runServe(options: RunServeOptions): Promise<ServeResult> {
     diagnose: diagnostic => options.stderr(`${SERVE_PREFIX}: ${diagnostic.kind}`),
   })
   let lock: StateLock | undefined
-  // The stamp is read before the lock, so a refused directory is not written at all, and again under the lock.
-  const lockState = (): string | null => {
-    try {
-      const unknown = refusedByStamp(options.stateRoot)
-      if (unknown !== null) return unknown
-      const taken = acquireStateLock(options.stateRoot)
-      if (taken.kind === 'in-use')
-        return `state-root-in-use: another serve process works on ${options.stateRoot}`
-      lock = taken.lock
-      const changed = refusedByStamp(options.stateRoot)
-      if (changed === null) return null
-      lock.release()
-      lock = undefined
-      return changed
-    } catch (error) {
-      return `state-root-unusable: ${error instanceof Error ? error.message : String(error)}`
-    }
+  const lockState = async (rows: readonly TreeRow[]): Promise<string | null> => {
+    const note = (line: string): void => options.stderr(`${SERVE_PREFIX}: ${line}`)
+    const opened = await openState(options.stateRoot, rows, note)
+    if (opened.kind === 'refused') return opened.reason
+    lock = opened.lock
+    return null
   }
   const plugins = withEntryRows(
     options.plugins ?? { ...releasePlugins, ...options.extraPlugins },
@@ -793,7 +783,7 @@ async function settleStartFailure(
 async function runServeWithHostFiles(
   options: RunServeOptions,
   hostFiles: HostFilesRuntime,
-  lockState: () => string | null,
+  lockState: (rows: readonly TreeRow[]) => Promise<string | null>,
 ): Promise<ServeResult> {
   const { stderr } = options
   // Sealed after `shutdown-result`; every writer below gets this one.
@@ -837,7 +827,7 @@ async function runServeWithHostFiles(
     return result(2)
   }
   const { tree, rows, disclosure } = configured
-  const refused = lockState()
+  const refused = await lockState(tree.rows)
   if (refused !== null) {
     stderr(`${SERVE_PREFIX}: ${refused}`)
     return result(2)

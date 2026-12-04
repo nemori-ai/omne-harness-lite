@@ -15,9 +15,8 @@ import type {
   TenantDomainLookup,
 } from '@omne-harness/sql-contract'
 
-// The tenant view is a projection of each session's own domain and may lag: an update whose
-// projection commit was lost is found here, by comparing the two sides, and written again. The
-// sweep reads storage on both sides, so discovery does not depend on a later update arriving.
+// The tenant view may lag its sessions: the sweep compares both sides and writes again what a lost
+// projection commit left behind.
 
 const PROTOCOL = '1'
 const PAGE = 500

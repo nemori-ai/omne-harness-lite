@@ -8,7 +8,6 @@ import {
   sessionId,
 } from '@omne-harness/session-contract/testing'
 import { sessionStorageMaterials } from '../src/index.ts'
-import migration from '../src/worker/session-list-migration.ts'
 import { app, TENANT_A, TENANT_B, textOf, type App } from './fixtures/app.ts'
 import { clockOf, T } from './fixtures/clock.ts'
 import { FIXTURE_READ_OUTPUT_LIMIT_BYTES } from './fixtures/read-limit.ts'
@@ -24,11 +23,20 @@ describe('the materials', () => {
     expect(session?.ownedTables).toEqual(
       expect.arrayContaining(['sl_commit_time', 'sl_directory_cache']),
     )
-    expect(session?.ownedTables).not.toContain('sl_session_list')
     const directory = materials.participants.find(item => item.participant === 'session.directory')
-    expect(directory?.ownedTables).toEqual(
-      expect.arrayContaining(['sl_session_list', 'sl_session_archive', 'sl_pending_idx']),
-    )
+    expect(directory?.ownedTables).toEqual([
+      'sl_session_list',
+      'sl_session_archive',
+      'sl_pending_idx',
+      'sl_scope_idx',
+      'sl_execution_session',
+    ])
+    // The owner of the view requires the published migrations that make its tables.
+    const made = materials.migrations.find(item => item.owner === 'session.directory')
+    expect(made?.requires).toEqual([
+      { owner: 'session', id: '013-session-standing' },
+      { owner: 'session', id: '007-scope-index' },
+    ])
     const read = materials.readHandlers.find(item => item.handler === 'session.list')
     expect(read?.readTables).toEqual(['sl_session_list'])
     expect(read?.requiresMigrations).toEqual([{ owner: 'session.directory', id: '001-directory' }])

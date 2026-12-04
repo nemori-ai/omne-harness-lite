@@ -93,7 +93,7 @@ export {
   type SqlModelDispatchFactsOptions,
 } from './dispatch-facts.ts'
 export { DISPATCH_FACT, FACT_MIGRATION, dispatchFactsMigration } from './fact-schema.ts'
-export { QUOTA_MIGRATION, QUOTA_TABLES } from './schema.ts'
+export { QUOTA_MIGRATION, QUOTA_TABLES } from './quota-tables.ts'
 export { quotaMigration } from './quota-schema.ts'
 export {
   DISPATCH_FACT_WRITTEN,

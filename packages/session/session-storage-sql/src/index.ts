@@ -41,6 +41,7 @@ export {
   SessionDirectoryFactsSchema,
   SessionDirectoryCurrentSchema,
   SessionDirectoryExpectedSchema,
+  sessionDirectoryExpectedText,
   SessionDirectoryOperationSchema,
   type SessionDirectoryCurrent,
   type SessionDirectoryExpected,

@@ -27,6 +27,8 @@ import {
   environmentDiagnostic,
   type ToolEnvironmentDiagnostics,
 } from './environment-diagnostics.ts'
+import { dropSession, enqueueSession, popFrom, type SessionRotation } from './session-rotation.ts'
+import { queueOf, tenantKey } from './tenant-queue.ts'
 
 export type LocalScheduledEnvironmentInput<P, E> = Readonly<{
   environment: ToolEnvironment<P, E>
@@ -50,18 +52,8 @@ type Entry<E> = {
 
 const pending = (diagnostic: string) => succeed({ kind: 'pending' as const, diagnostic })
 
-function tenantKey(tenant: TenantId): string {
-  return JSON.stringify([tenant.organization.text, tenant.account.text])
-}
-
 function operationKey(tenant: TenantId, call: string, operation: string): string {
   return JSON.stringify([tenantKey(tenant), call, operation])
-}
-
-type SessionRotation = {
-  readonly sessions: Map<string, string[]>
-  readonly order: string[]
-  cursor: number
 }
 
 export function createLocalScheduledEnvironment<P, E>(
@@ -80,48 +72,11 @@ export function createLocalScheduledEnvironment<P, E>(
   let occupied = 0
   let scheduled = false
 
-  const sessionKeyOf = (consumer: Readonly<{ owner: string; work: string }>): string =>
-    JSON.stringify([consumer.owner, consumer.work])
-  // A tenant's queued work is served a session at a time, in turns: one session's backlog does not
-  // stand in front of another's. The tenant queue keeps its own list for the selector's counts.
-  const popOf = (queue: DrrQueue): string | undefined => {
-    const rotation = rotations.get(queue)
-    if (rotation === undefined) return queue.pending.shift()
-    for (let scanned = 0; scanned < rotation.order.length; scanned += 1) {
-      const at = (rotation.cursor + scanned) % rotation.order.length
-      const session = rotation.order[at]
-      const list = session === undefined ? undefined : rotation.sessions.get(session)
-      if (list === undefined || list.length === 0) continue
-      const key = list.shift()
-      rotation.cursor = at + 1
-      const index = key === undefined ? -1 : queue.pending.indexOf(key)
-      if (index >= 0) queue.pending.splice(index, 1)
-      return key
-    }
-    return queue.pending.shift()
-  }
-
-  const queueSession = (entry: Entry<E>, request: EnvironmentPreparationInput<P>, key: string) => {
-    const rotation = rotations.get(entry.queue)
-    if (rotation === undefined) return
-    const session = sessionKeyOf(request.request.consumer)
-    const list = rotation.sessions.get(session)
-    if (list === undefined) {
-      rotation.sessions.set(session, [key])
-      rotation.order.push(session)
-      return
-    }
-    list.push(key)
-  }
-
-  const skipSession = (entry: Entry<E>, key: string) => {
-    const rotation = rotations.get(entry.queue)
-    if (rotation === undefined) return
-    const list = rotation.sessions.get(sessionKeyOf(entry.request.consumer))
-    if (list === undefined) return
-    const index = list.indexOf(key)
-    if (index >= 0) list.splice(index, 1)
-  }
+  const popOf = (queue: DrrQueue): string | undefined => popFrom(queue, rotations.get(queue))
+  const queueSession = (entry: Entry<E>, request: EnvironmentPreparationInput<P>, key: string) =>
+    enqueueSession(rotations.get(entry.queue), request.request.consumer, key)
+  const skipSession = (entry: Entry<E>, key: string) =>
+    dropSession(rotations.get(entry.queue), entry.request.consumer, key)
 
   const matches = (adoption: ToolEnvironment<P, E>['adoption']) =>
     matchingEnvironment(environment, adoption)
@@ -176,24 +131,7 @@ export function createLocalScheduledEnvironment<P, E>(
     if (progress.kind === 'rejected') entry.retired = true
     if (progress.kind === 'excluded') vacate(entry)
   }
-  const queueFor = (tenant: TenantId): DrrQueue => {
-    const key = tenantKey(tenant)
-    const existing = queues.get(key)
-    if (existing !== undefined) return existing
-    const limits = policy.tenant(tenant)
-    positive(limits.weight, 'tenant.weight')
-    capacity(limits.inFlight, 'tenant.inFlight')
-    const queue = {
-      credit: 0,
-      weight: limits.weight,
-      limit: limits.inFlight,
-      occupied: 0,
-      pending: [],
-    }
-    queues.set(key, queue)
-    rotations.set(queue, { sessions: new Map(), order: [], cursor: 0 })
-    return queue
-  }
+  const queueFor = (tenant: TenantId): DrrQueue => queueOf(queues, rotations, policy, tenant)
 
   const check = async (
     raw: EnvironmentPreparationInput<P>,

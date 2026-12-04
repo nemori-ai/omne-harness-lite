@@ -1,5 +1,5 @@
 import type { MigrationModule } from '@omne-harness/sql-contract/worker'
-import { QUOTA_MIGRATION, QUOTA_STATEMENTS, QUOTA_TABLES } from './schema.ts'
+import { QUOTA_MIGRATION, QUOTA_STATEMENTS, QUOTA_TABLES } from './quota-tables.ts'
 
 // The tenant's share split across execution slots and the numbered ask and give messages each side
 // applied; a second migration so databases that already ran `001-model-records` gain the tables.

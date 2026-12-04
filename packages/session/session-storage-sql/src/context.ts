@@ -35,13 +35,11 @@ export type SessionStorageOptions<P> = Readonly<{
   intakeLimits?: SessionIntakeLimits
   /** The registered input sources, read at each commit. Absent: every intake is unavailable. */
   sources?: InputSources
-  /** The admissions of the inputs Session derives from its own log. */
   derived?: SessionDerivedInputs
   /** The budget of a tenant, read when an input already waits. Absent: `intakeLimits` applies. */
   budget?: SessionIntakeBudget
   storage: SqlStorage
   domains: TenantDomainAccess
-  /** Where the facts of one session live, when the assembly keeps them apart from the tenant's. */
   ownerDomains?: OwnerDomainAccess
   accessCheck: SessionAccessCheck<P>
   cursorSigning: SessionCursorSigning
@@ -169,8 +167,7 @@ export async function sessionDomainOf(
       field: 'tenant',
       reason: 'not a tenant that legal-identity minted',
     })
-  // The tenant's own domain resolves first: it registers the tenant and answers an unknown
-  // tenant as unavailable before any owner domain is derived.
+  // The tenant's own domain resolves first and answers an unknown tenant as unavailable.
   const known = await domainOf(context, tenant)
   if ('failure' in known) return known
   const owners = context.options.ownerDomains

@@ -36,7 +36,6 @@ import { OWNER } from './cursor.ts'
 import { SESSION_PARTICIPANT, decodeSessionReply, sessionCommandFacts } from './participants.ts'
 import { heardOf, throughSessionLog } from './committed.ts'
 import {
-  domainOf,
   failure,
   qualify,
   sessionDomainOf,

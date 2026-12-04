@@ -29,15 +29,8 @@ import {
 import { CHUNK_MIGRATION, REQUEST_CHUNK } from './chunk-schema.ts'
 import { FACT_EFFORT_MIGRATION } from './fact-effort-schema.ts'
 import { DISPATCH_FACT, FACT_MIGRATION } from './fact-schema.ts'
-import {
-  MIGRATION,
-  MODEL_PARTICIPANT,
-  MODEL_TABLES,
-  PROTOCOL,
-  QUOTA_MIGRATION,
-  QUOTA_TABLES,
-  TABLES,
-} from './schema.ts'
+import { MIGRATION, MODEL_PARTICIPANT, MODEL_TABLES, PROTOCOL, TABLES } from './schema.ts'
+import { QUOTA_MIGRATION, QUOTA_TABLES } from './quota-tables.ts'
 
 export const PENDING_READ_MAX_OUTPUT_BYTES = 1 << 20
 

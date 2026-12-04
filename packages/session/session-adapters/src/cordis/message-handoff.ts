@@ -50,11 +50,7 @@ import type {
   SqlStorage,
   TenantDomainLookup,
 } from '@omne-harness/sql-contract'
-import {
-  sessionDomainLookupKey,
-  storageKey,
-  tenantDomainLookupKey,
-} from '@omne-harness/sql-contract/cordis'
+import { storageKey, tenantDomainLookupKey } from '@omne-harness/sql-contract/cordis'
 import {
   commitJournal,
   refusalFailure,
@@ -222,6 +218,42 @@ function restoreDecision(
   }
 }
 
+type ReadOnce = (
+  domain: DomainRef,
+  handler: string,
+  protocol: string,
+  input: JsonValue,
+) => Promise<{ output: JsonValue } | null>
+
+const indexReason = (failure: 'unreadable' | 'malformed'): string =>
+  failure === 'malformed'
+    ? 'the execution index row is malformed'
+    : 'the execution index is not readable'
+
+/** The session an execution was indexed under; a failure names the handler's own word for it. */
+async function readExecutionIndex(
+  read: ReadOnce,
+  ports: Ports<unknown>,
+  domain: DomainRef,
+  tenantText: string,
+  execution: string,
+): Promise<Outcome<SessionId | null, 'unreadable' | 'malformed'>> {
+  const found = await read(domain, executionHandlerOf(ports), SESSION_READ_PROTOCOL, {
+    tenant: tenantText,
+    execution,
+  })
+  if (found === null) return fail('unreadable')
+  const indexed = decodeSessionExecution(found.output)
+  if (indexed === 'malformed') return fail('malformed')
+  return succeed(indexed === null ? null : (indexed.session as SessionId))
+}
+
+/** The index that tells which session an execution belongs to: read in the session's own domain when the port can tell it. */
+const executionHandlerOf = (ports: Ports<unknown>): string =>
+  ports.sessionDomainLookup === undefined
+    ? SESSION_EXECUTION_HANDLER
+    : SESSION_EXECUTION_SESSION_HANDLER
+
 function createMessageHandoff<P>(
   given: SessionMessageHandoffInput<P>,
   ports: Ports<P>,
@@ -258,21 +290,9 @@ function createMessageHandoff<P>(
     execution: string,
     action: string,
   ): Promise<Outcome<SessionId, Failure>> {
-    const found = await read(
-      domain,
-      ports.sessionDomainLookup === undefined
-        ? SESSION_EXECUTION_HANDLER
-        : SESSION_EXECUTION_SESSION_HANDLER,
-      SESSION_READ_PROTOCOL,
-      {
-        tenant: tenantText,
-        execution,
-      },
-    )
-    if (found === null) return fail(unavailable('the execution index is not readable'))
-    const indexed = decodeSessionExecution(found.output)
-    if (indexed === 'malformed') return fail(unavailable('the execution index row is malformed'))
-    return indexed === null ? fail(denied(action)) : succeed(indexed.session as SessionId)
+    const indexed = await readExecutionIndex(read, ports, domain, tenantText, execution)
+    if ('failure' in indexed) return fail(unavailable(indexReason(indexed.failure)))
+    return indexed.ok === null ? fail(denied(action)) : succeed(indexed.ok)
   }
 
   async function snapshotOf(
