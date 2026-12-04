@@ -596,7 +596,11 @@ async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
   })
   ctx.effect(() => () => reconciler.close(), 'session-storage.reconcile')
   new TenantDomainRegistrationImpl(ctx, directory)
-  const bindings = createSessionPrincipalBindings({ storage, domains: directory.access })
+  const bindings = createSessionPrincipalBindings({
+    storage,
+    domains: directory.access,
+    ownerDomains: owners,
+  })
   new PrincipalBindingsImpl(ctx, bindings)
   const scopeOwners = createSessionScopeOwners({ storage, domains: directory.access })
   new ScopeOwnersImpl(ctx, input => scopeOwners.lookup(input))

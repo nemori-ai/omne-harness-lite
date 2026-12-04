@@ -17,7 +17,7 @@ import { workKey } from './work-cache.ts'
 
 export type SessionPrincipalBindingsOptions = Pick<
   SessionStorageOptions<unknown>,
-  'storage' | 'domains'
+  'storage' | 'domains' | 'ownerDomains'
 >
 
 export const BINDING_MEMO_SESSIONS = 65_536
