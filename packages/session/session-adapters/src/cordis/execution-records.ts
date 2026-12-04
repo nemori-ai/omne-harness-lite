@@ -1,4 +1,4 @@
-import type { HandoffReference } from '@omne-harness/agent-contract'
+import type { AgentExecutionId, HandoffReference } from '@omne-harness/agent-contract'
 import type { TenantId } from '@omne-harness/legal-identity'
 import type { SessionId } from '@omne-harness/session-contract'
 import { handoffKey, type AttachmentView, type HandoffView } from '../journal/index.ts'
@@ -8,6 +8,8 @@ import { resolvedOf, type JournalStateSource } from './journal-state.ts'
 import { fetchBlobClosure } from './block-read.ts'
 import { readItems, readOpenItems, type ItemScope } from './item-read.ts'
 import { blobRowDigest } from './journal-batch.ts'
+import { heldBook, type HeldBook } from './journal-books.ts'
+import { itemText } from '../testing/closed-items.ts'
 import { READ_ATTEMPTS, type Reader } from './journal-read.ts'
 
 // What Session's readers of an execution need: its attachments, and the request of one handoff when asked.
@@ -26,9 +28,18 @@ type RequestRead =
 const isRef = (ref: unknown): ref is Readonly<{ digest: string }> =>
   typeof (ref as { digest?: unknown } | null)?.digest === 'string'
 
-async function requestOf(read: Reader, scope: ItemScope, item: HandoffView): Promise<RequestRead> {
+async function requestOf(
+  read: Reader,
+  scope: ItemScope,
+  item: HandoffView,
+  held: (row: string) => string | undefined = () => undefined,
+): Promise<RequestRead> {
   const digests = handoffRefs(item).flatMap(ref => (isRef(ref) ? [ref.digest] : []))
   const payloads = new Map<string, string>()
+  for (const row of digests.map(blobRowDigest)) {
+    const payload = held(row)
+    if (payload !== undefined) payloads.set(row, payload)
+  }
   const missing = await fetchBlobClosure(read, scope, digests.map(blobRowDigest), payloads)
   if (missing !== null)
     return { kind: 'unavailable', diagnostic: `the content block ${missing} is not readable` }
@@ -42,6 +53,35 @@ async function requestOf(read: Reader, scope: ItemScope, item: HandoffView): Pro
   }
 }
 
+// The records as the journal provider of this process holds them; null when it does not hold them all.
+async function heldRecords(
+  book: HeldBook,
+  read: Reader,
+  scope: ItemScope,
+  handoff: HandoffReference | null,
+): Promise<ExecutionRecordsRead | null> {
+  const view = book.view.executions.get(scope.execution as AgentExecutionId)
+  if (view === undefined) return null
+  if (view.opened === null) return { kind: 'read', execution: null }
+  const attachments = attachmentsOf({
+    attachments: [...view.attachments].sort((left, right) => left.pub - right.pub),
+  })
+  if (handoff === null) return { kind: 'read', execution: { attachments, request: null } }
+  const key = handoffKey(handoff)
+  const text = itemText({ execution: view.execution, family: 'handoff', item: key })
+  const closed = book.closed(text)
+  const item = (view.handoffs.get(key) ?? closed?.body) as HandoffView | undefined
+  if (item === undefined) return null
+  const request = await requestOf(
+    read,
+    scope,
+    item,
+    row => closed?.blocks.get(row) ?? book.block(row),
+  )
+  if (request.kind === 'unavailable') return request
+  return { kind: 'read', execution: { attachments, request: request.request } }
+}
+
 // Reads the execution's item rows by original key: its own item and attachments in one read, the
 // handoff by its key; both at one head, read again when it moved between them.
 export async function readExecutionRecords(
@@ -52,6 +92,9 @@ export async function readExecutionRecords(
   const resolved = await resolvedOf(options, target.tenant)
   if ('kind' in resolved) return resolved
   const scope: ItemScope = { ...target, tenant: resolved.tenant }
+  const book = heldBook(options.storage, resolved.tenant, target.session)
+  const held = book === null ? null : await heldRecords(book, resolved.read, scope, handoff)
+  if (held !== null) return held
   for (let attempt = 0; attempt < READ_ATTEMPTS; attempt += 1) {
     const own = await readOpenItems(resolved.read, scope, ['exec', 'attachment'])
     if (own.kind === 'unavailable') return own

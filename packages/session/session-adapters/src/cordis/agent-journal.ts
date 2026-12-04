@@ -48,11 +48,10 @@ import {
 } from '@omne-harness/session-storage-sql/participants'
 import type {
   DomainRef,
-  FactCommandV2,
   SqlStorage,
   TenantDomainLookup,
 } from '@omne-harness/sql-contract'
-import { reportUnstored, unstoredText } from './unstored-blocks.ts'
+import { reportPublication, reportUnstored, unstoredText } from './unstored-blocks.ts'
 import {
   commitJournal,
   heardJournal,
@@ -61,7 +60,6 @@ import {
   type JournalCombination,
 } from '../journal-commit.ts'
 import {
-  BATCH_OVERHEAD_BYTES,
   emptySessionView,
   receiptOf as batchReceiptOf,
   type ParticipationKind,
@@ -116,6 +114,7 @@ import {
   restoreRecords,
   heldOrigins,
   fetchClosed,
+  keepPublished,
   closesOpen,
   foldFull,
   lendFetched,
@@ -126,6 +125,7 @@ import {
   type FullViews,
 } from './item-read.ts'
 import { ClosedKeep } from './closed-keep.ts'
+import { bookKey, shelve } from './journal-books.ts'
 import { EVENT_PAGE, eventsAfter, newTurns, turn, type Turns } from './event-stream.ts'
 import { SharedMap } from '../journal/shared-map.ts'
 import { boundariesOf, captureFresh, projectionOf, type Fault } from './event-projection.ts'
@@ -185,9 +185,6 @@ export type JournalPublicationReport = Readonly<{
   outcome: 'committed' | 'recalled' | 'rolled-back' | 'commit-unknown' | 'unavailable'
   diagnostic: string | null
 }>
-
-const commandBytes = (command: FactCommandV2): number =>
-  Buffer.byteLength(JSON.stringify(command), 'utf8')
 
 export type SessionLogJournalProvider<P> = AgentReceivedProvider<P, ContentBlock> & {
   received: NonNullable<AgentReceivedProvider<P, ContentBlock>['received']>
@@ -442,8 +439,7 @@ function nameless<T>(what: string): Settled<T> {
   }
 }
 
-// The store already holds the operation: read back what it answered, so the next round recognizes
-// it; once read, the same digest runs again and another one conflicts.
+// Held already: read back what it answered so the next round recognizes it; then the same digest runs again.
 function recalled<P, T>(job: Settling<P, T>, digest: string): Settled<T> {
   if (job.agentOperation !== null && job.written.execution !== null) {
     const ref = answerRef(job.written.execution as AgentExecutionId, job.agentOperation)
@@ -534,7 +530,7 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
   function bookOf(tenant: TenantId, session: SessionId): Book<P> | null {
     const text = tenantCodec.encode(tenant)
     if (!text.ok) return null
-    const key = JSON.stringify([text.value, session])
+    const key = bookKey(text.value, session)
     let book = books.get(key)
     if (book === undefined) {
       book = {
@@ -562,6 +558,12 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
         turns: newTurns(),
       }
       books.set(key, book)
+      const shelved = book
+      shelve(
+        options.storage,
+        shelved,
+        () => !undecided(shelved) && counts.get(key) === shelved.published,
+      )
     }
     return book
   }
@@ -1123,7 +1125,15 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
           generations,
         }),
       told => {
-        reportPublication(book, written, execution, operation, commands, prepared, told)
+        reportPublication(
+          options.report,
+          book,
+          written,
+          { execution, operation },
+          commands,
+          prepared,
+          told,
+        )
         settled = settle(
           {
             book,
@@ -1145,50 +1155,6 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
     await telling.afterCompaction(book, domain, input, scratch, outcome)
     if (settled === undefined) throw new Error('a publication settled nothing')
     return settled
-  }
-
-  function reportPublication(
-    book: Book<P>,
-    written: Written,
-    execution: string,
-    storageOperation: string,
-    commands: readonly FactCommandV2[],
-    prepared: Prepared,
-    outcome: Awaited<ReturnType<typeof commitJournal>>,
-  ): void {
-    const report = options.report
-    if (report === undefined) return
-    const sizes = commands.map(command => [command.participant, commandBytes(command)] as const)
-    const known =
-      outcome.kind === 'committed'
-        ? { outcome: outcome.recalled ? ('recalled' as const) : ('committed' as const) }
-        : outcome.kind === 'rolled-back'
-          ? { outcome: 'rolled-back' as const }
-          : {
-              outcome:
-                outcome.kind === 'unknown' ? ('commit-unknown' as const) : ('unavailable' as const),
-              diagnostic: outcome.diagnostic,
-            }
-    try {
-      report({
-        tenant: book.tenantText,
-        session: book.session,
-        execution,
-        operation: written.operation,
-        storageOperation,
-        method: written.method,
-        recordBytes: sizes.find(([participant]) => participant === 'execution-record')?.[1] ?? 0,
-        bytes: sizes.reduce((total, [, size]) => total + size, 0),
-        batchBytes: prepared.batchBytes + BATCH_OVERHEAD_BYTES,
-        blobBytes: prepared.blobs.reduce(
-          (sum, blob) => sum + Buffer.byteLength(blob.payload, 'utf8'),
-          0,
-        ),
-        facts: prepared.records.length,
-        diagnostic: null,
-        ...known,
-      })
-    } catch {}
   }
 
   function settleCommitted<T>(
@@ -1213,6 +1179,10 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
     book.view = { ...prepared.view, head: Math.max(prepared.view.head, pub) }
     const execution = job.written.execution as AgentExecutionId
     const { dropped } = foldFull(book.full, execution, prepared, pub)
+    keepPublished(book.kept, job.execution, prepared, [
+      book.blobs,
+      job.copy.cell.state().agent.blobs,
+    ])
     const released = settleBlocks(book.refs, prepared, book, job.execution)
     book.published = pub
     counts.confirm(book.key, pub, entry?.reply.carried)
