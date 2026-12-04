@@ -10,9 +10,12 @@ import {
 import { createDeepSeekFamily } from '@omne-harness/pi-ai-deepseek'
 import { createFalFamily } from '@omne-harness/pi-ai-fal'
 import { createGlmFamily } from '@omne-harness/pi-ai-glm'
+import { createGoogleFamily } from '@omne-harness/pi-ai-google'
 import { createJevFamily } from '@omne-harness/pi-ai-jev'
 import { createKimiFamily } from '@omne-harness/pi-ai-kimi'
+import { createMiniMaxFamily } from '@omne-harness/pi-ai-minimax'
 import { createQwenFamily } from '@omne-harness/pi-ai-qwen'
+import { createXaiFamily } from '@omne-harness/pi-ai-xai'
 import { composeFamilies, type PiFamilyBinding } from '@omne-harness/pi-ai-transport'
 import type { TiktokenExecutor } from '@omne-harness/tokenizer-tiktoken'
 import type { ModelRequestPreparationConfig } from '../rows/model-request-preparation/config.ts'
@@ -22,7 +25,7 @@ import type { ModelRequestPreparationConfig } from '../rows/model-request-prepar
 export function releaseFamilies(
   config: Pick<
     ModelRequestPreparationConfig,
-    'openai' | 'anthropic' | 'qwen' | 'kimi' | 'deepseek' | 'glm'
+    'openai' | 'anthropic' | 'qwen' | 'kimi' | 'deepseek' | 'glm' | 'minimax' | 'google' | 'xai'
   >,
   executor: Pick<TiktokenExecutor, 'acquire'>,
 ): ReturnType<typeof composeFamilies> {
@@ -37,6 +40,9 @@ export function releaseFamilies(
     createKimiFamily({ tokenizer: openAiTokenizerResources(), executor, ...config.kimi }),
     createDeepSeekFamily({ tokenizer: openAiTokenizerResources(), executor, ...config.deepseek }),
     createGlmFamily({ tokenizer: openAiTokenizerResources(), executor, ...config.glm }),
+    createMiniMaxFamily({ tokenizer: openAiTokenizerResources(), executor, ...config.minimax }),
+    createGoogleFamily({ tokenizer: openAiTokenizerResources(), executor, ...config.google }),
+    createXaiFamily({ tokenizer: openAiTokenizerResources(), executor, ...config.xai }),
     createOpenAiDecisionsFamily(),
     createOpenAiDirectDecisionsFamily(),
     createJevFamily(),

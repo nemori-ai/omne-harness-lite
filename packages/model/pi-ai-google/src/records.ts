@@ -1,0 +1,196 @@
+import type { RecordFact, RecordProvenance } from '@omne-harness/pi-ai-transport'
+import type { ParameterTable } from '@omne-harness/pi-ai-transport/chat-completions'
+import { O200K_PROXY_TOKENIZER } from '@omne-harness/pi-ai-transport/family-kit'
+import type { GoogleRecord } from './record.ts'
+
+/** The payload of a reasoning state: one Gemini thought signature as the gateway wrote it. */
+const REASONING_FORMAT = 'gemini-signature-v1'
+const MEASURED = '2026-12-04'
+
+function parameters(maxOutput: string): ParameterTable {
+  return {
+    temperature: { support: 'unsupported' },
+    'top-p': { support: 'unsupported' },
+    'max-output-tokens': {
+      support: 'supported',
+      default: { kind: 'absent' },
+      accept: { max: maxOutput },
+      wire: { field: 'max_tokens' },
+    },
+    stop: { support: 'unsupported' },
+    'reasoning-effort': {
+      support: 'supported',
+      default: { kind: 'absent' },
+      accept: {},
+      wire: {
+        none: 'unsupported',
+        low: { field: 'reasoning.effort', value: 'low' },
+        medium: { field: 'reasoning.effort', value: 'medium' },
+        high: { field: 'reasoning.effort', value: 'high' },
+        max: 'unsupported',
+      },
+    },
+    seed: { support: 'unsupported' },
+    'frequency-penalty': { support: 'unsupported' },
+    'presence-penalty': { support: 'unsupported' },
+  }
+}
+
+// What differs between the four routes; every number is read from the route's own samples.
+type Route = Readonly<{
+  model: string
+  upstream: string
+  reports: string
+  output: string
+  cold: string
+  coldSample: string
+  image: string
+  efforts: string
+  /** Input tokens with and without the signature carried back: after a reply, after a changed prefix, after a tool call. */
+  replay: readonly [number, number, number, number, number, number]
+  /** The input of a 4k prefix, then what the next two appended requests read from the cache. */
+  cache: readonly [number, number, number]
+}>
+
+function notesOf(route: Route): Readonly<Record<RecordFact, string>> {
+  const [details, bare, prefixed, prefixedBare, continued, continuedBare] = route.replay
+  const [prefix, second, third] = route.cache
+  return {
+    engine: `the generic chat-completions interface; OpenRouter serves Gemini on no dedicated one. Pinned to ${route.upstream} with require_parameters, a system instruction and one tool answered with reasoning details and a get_weather call (tool-first, stream-tool), and the tool result was answered in text (tool-continuation); a 64-character tool name was called (tool-name-64)`,
+    efforts: route.efforts,
+    'reasoning-off':
+      'reasoning.enabled=false answered 400 "Reasoning is mandatory for this endpoint and cannot be disabled." (reasoning-off)',
+    'forced-tool-choice':
+      'with require_parameters, tool_choice required made a prompt that asks for no tool call get_weather (tool-required-plain), and a named get_time was called for a weather question (tool-named-other)',
+    'ends-with-assistant':
+      'a request ending with an assistant message answered 400 "This Gemini model does not support assistant prefill" (ends-with-assistant); two user messages in a row answered 200 (consecutive-user); an empty user message answered 400 "Input must have at least 1 token." (empty-user)',
+    'replay-shape':
+      'reasoning_details carry reasoning.text summaries and one reasoning.encrypted signature, both format google-gemini-v1; on a tool call the signature carries the call id (default, replay-1, tool-first). The gateway sends the summaries nowhere upstream: the signature alone cost the same input as all the details (replay-encrypted, tool-continuation-encrypted)',
+    'replay-binding': `the signature is read whatever the prefix: ${details} input tokens with it against ${bare} without (replay-details, replay-bare), ${prefixed} against ${prefixedBare} with a system message put in front (changed-prefix, changed-prefix-bare), and ${continued} against ${continuedBare} after a tool call (tool-continuation, tool-continuation-bare). A changed signature answered 400 "Gemini models require OpenRouter reasoning details to be preserved in each request" (replay-corrupt); a call without it answered 200`,
+    cache: `implicit: a 1440-token prefix read nothing (cache-1 to cache-3); a ${prefix}-token prefix, only appended, read ${second} and ${third} on the next two requests (cachenobp-1 to cachenobp-3); the wire writes no breakpoint`,
+    'system-placement':
+      'a system message before the first turn answered with a tool call (tool-first); a system or a developer message after an assistant turn answered 200 and was followed (reminder-system, reminder-developer); the role of both is system',
+    'usage-fields': `usage.prompt_tokens includes prompt_tokens_details.cached_tokens (cachenobp-2); cache_write_tokens, completion_tokens, completion_tokens_details.reasoning_tokens and cost are reported (default); in a stream the usage is in the last frame, one after the frame that carries finish_reason (stream-tool). Cold input calibration compared the visible o200k representation with each sample prompt: the largest residual was ${route.cold} tokens, on ${route.coldSample}. This allowance is omitted after an actual-usage prefix anchor hit`,
+  }
+}
+
+function record(route: Route): GoogleRecord {
+  const name = `google/${route.model}`
+  const evidence = `packages/model/pi-ai-google/tests/fixtures/observations/${route.model}.json`
+  const notes = notesOf(route)
+  const fact = (key: RecordFact) => ({ measuredAt: MEASURED, evidence, note: notes[key] })
+  const provenance: RecordProvenance = {
+    engine: fact('engine'),
+    efforts: fact('efforts'),
+    'reasoning-off': fact('reasoning-off'),
+    'forced-tool-choice': fact('forced-tool-choice'),
+    'ends-with-assistant': fact('ends-with-assistant'),
+    'replay-shape': fact('replay-shape'),
+    'replay-binding': fact('replay-binding'),
+    cache: fact('cache'),
+    'system-placement': fact('system-placement'),
+    'usage-fields': fact('usage-fields'),
+  }
+  return {
+    name,
+    revision: '1',
+    status: 'current',
+    route: { provider: 'openrouter', model: name },
+    serving: { order: [route.upstream], reports: [route.reports] },
+    wire: {
+      roles: { instruction: 'system', reminder: 'system' },
+      content: 'compact',
+      cache: { kind: 'none' },
+      image: { mediaTypes: ['image/png'], detail: 'auto' },
+      fixed: [],
+      usageTail: { maxFrames: 2 },
+      toolNames: { rule: 'underscore/1', maxLength: 64 },
+    },
+    parameters: parameters(route.output),
+    extensions: [],
+    replay: {
+      declaration: {},
+      formats: { produces: REASONING_FORMAT, accepts: [REASONING_FORMAT] },
+    },
+    accepts: { forcedToolChoice: true, namedToolChoice: true },
+    profile: {
+      input: ['text', 'image'],
+      output: ['text'],
+      context: {
+        window: { provided: '1048576', upstream: { kind: 'finite', amount: '1048576' } },
+        input: null,
+        output: { provided: route.output, upstream: { kind: 'finite', amount: route.output } },
+      },
+      limits: [{ metric: 'image-bytes', provided: '4194304', upstream: { kind: 'unknown' } }],
+      evidence: `Limits from the fixed ${route.upstream} endpoint directory observed 2026-12-04: a 1048576-token context and a ${route.output}-token max completion, not filled to measure. A PNG cost about the same at every size measured from 28×28 to 2048×2048, at most ${route.image} tokens (image-*). The 4 MiB image limit is imposed by the adapter.`,
+    },
+    rules: {
+      reasoning: 'gemini-signature/1',
+      usage: 'google-usage/1',
+      toolSchema: 'object-root/1',
+      check: 'none/1',
+    },
+    meter: {
+      representation: 'google-visible-json/1',
+      text: 'o200k-proxy/1',
+      coldRequestTokens: route.cold,
+      image: { tilePixels: '2048', tokensPerTile: route.image, overheadTokens: '0' },
+      tokenizer: O200K_PROXY_TOKENIZER,
+    },
+    provenance,
+  }
+}
+
+const ACCEPTED =
+  'none answered 400 "Reasoning is mandatory for this endpoint and cannot be disabled." (effort-none); minimal, low, medium, high, xhigh and max answered 200 (effort-*)'
+
+export const GOOGLE_RECORDS: readonly GoogleRecord[] = [
+  record({
+    model: 'gemini-4-argon',
+    upstream: 'google-ai-studio',
+    reports: 'Google AI Studio',
+    output: '943718',
+    cold: '7',
+    coldSample: 'the two-tool input (tools-two)',
+    image: '1091',
+    efforts: `${ACCEPTED}. Vertex lists LOW to HIGH for this model, so xhigh is not offered, and no Gemini 4 level is called max`,
+    replay: [207, 70, 216, 79, 615, 188],
+    cache: [4159, 2105, 2135],
+  }),
+  record({
+    model: 'gemini-4-carbon',
+    upstream: 'google-ai-studio',
+    reports: 'Google AI Studio',
+    output: '32768',
+    cold: '7',
+    coldSample: 'the two-tool input (tools-two)',
+    image: '1091',
+    efforts: `${ACCEPTED}. Vertex lists LOW to HIGH for this model, so xhigh is not offered, and no Gemini 4 level is called max`,
+    replay: [524, 76, 533, 85, 935, 188],
+    cache: [4159, 2110, 2135],
+  }),
+  record({
+    model: 'gemini-4-hydrogen',
+    upstream: 'google-vertex/global',
+    reports: 'Google',
+    output: '943718',
+    cold: '7',
+    coldSample: 'the two-tool input (tools-two)',
+    image: '1091',
+    efforts: `${ACCEPTED}. On a counting prompt the reasoning tokens were 454, 675, 294, 2091 and 1733 from low to max, and 295 without an effort (effort-hard-*). No Gemini 4 level is called max, so max is not sent`,
+    replay: [252, 73, 261, 82, 455, 191],
+    cache: [4159, 2105, 2161],
+  }),
+  record({
+    model: 'gemini-4-neon',
+    upstream: 'google-vertex/global',
+    reports: 'Google',
+    output: '943718',
+    cold: '10',
+    coldSample: 'the two-tool input (tools-two)',
+    image: '1091',
+    efforts: `${ACCEPTED}. No Gemini 4 level is called max, so max is not sent`,
+    replay: [282, 73, 291, 82, 619, 191],
+    cache: [4162, 2105, 2161],
+  }),
+]

@@ -4,6 +4,7 @@ import { createScriptedEngine } from '@omne-harness/media-contract/testing'
 import { mediaEnginesKey } from '@omne-harness/media-cordis-contract/cordis'
 import type { GatewayScript } from '../../fixtures/model-gateway.ts'
 import { bodyOf, savedTenant } from '../../r9/support.ts'
+import { setModelSwitches } from '../../support/model-switches.ts'
 import { sessionRef, tenantOf } from '../../support/protocol-clients.ts'
 import {
   executionFailures,
@@ -17,7 +18,7 @@ import { mediaClientOf, noisePng } from '../media-access/support.ts'
 import { picture, send, treeOf, uploaded, words, type Reference } from '../media-intake/support.ts'
 import { selectModel, withRouteReadingWordsOnly } from '../session-access/words-only-route.ts'
 
-const SEES = 'openai/gpt-6.1-sol'
+const SEES = 'openai/gpt-6.2-sol'
 const READS_PDF_AS_WORDS = 'openai/gpt-5.6-luna'
 const HEARD = '今天下午三点开会'
 const EXTRACTED = 'The extracted report says the passphrase is BLUE GIRAFFE 4172. '.repeat(300)
@@ -146,6 +147,8 @@ describe('which representation the model read, as the diagnostics say and as the
       const speech = wav()
       const options = { script, model: SEES, ...withRouteReadingWordsOnly(READS_PDF_AS_WORDS) }
       const exitCode = await onReleaseTree(options, async tree => {
+        // The release starts the model judged as reading PDF as words off; the tenant turns it on.
+        await setModelSwitches(tree, { [READS_PDF_AS_WORDS]: true })
         const first = await created(tree)
         await converters(tree)
         const { client, tenant } = mediaClientOf(tree.port, tree.home)

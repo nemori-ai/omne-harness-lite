@@ -6,12 +6,18 @@ import { onReleaseTree, pollUntil, type ReleaseTree } from '../../support/releas
 const sse = (events: readonly unknown[]) =>
   `${events.map(event => `data: ${JSON.stringify(event)}\n\n`).join('')}data: [DONE]\n\n`
 
+/** The model whose usage rule counts the uncached input, and the one whose rule leaves it unknown. */
+const INPUT_KNOWN = 'moonshotai/kimi-k3.1-pro'
+const INPUT_UNKNOWN = 'openai/gpt-5.6-sol-pro'
+const UPSTREAMS: Readonly<Record<string, string>> = {
+  [INPUT_KNOWN]: 'Moonshot AI',
+  [INPUT_UNKNOWN]: 'OpenAI',
+}
+
 /** A model that answers with text and says what the request took: 1000 new, 500 read from the cache. */
 const answerWithUsage = ({ body }: { body: string }) => {
-  const serving = {
-    model: (JSON.parse(body) as { model?: string }).model ?? 'm',
-    provider: 'OpenAI',
-  }
+  const model = (JSON.parse(body) as { model?: string }).model ?? 'm'
+  const serving = { model, provider: UPSTREAMS[model] ?? 'OpenAI' }
   return {
     status: 200,
     contentType: 'text/event-stream',
@@ -64,11 +70,10 @@ describe('usage/v1 over the release tree, through the command line and a member 
     async () => {
       const exitCode = await onReleaseTree({ script: answerWithUsage }, async tree => {
         // The release starts the pro model off; the tenant turns it on.
-        await setModelSwitches(tree, { 'openai/gpt-5.6-sol-pro': true })
+        await setModelSwitches(tree, { [INPUT_UNKNOWN]: true })
         const ids = tree.records.filter(r => r['kind'] === 'tree').map(r => r['id'])
         expect(ids).toContain('usage-access')
-        // openai/gpt-5.6-sol counts the uncached input; openai/gpt-5.6-sol-pro leaves it unknown.
-        const { session, records } = await settled(tree, 'openai/gpt-5.6-sol')
+        const { session, records } = await settled(tree, INPUT_KNOWN)
         expect(records).toMatchObject({ status: 0, outcome: 'succeeded' })
         const main = (records.body.entries as any[]).filter(
           entry => entry.source === 'model' && entry.consumer.purpose === 'main',
@@ -91,7 +96,7 @@ describe('usage/v1 over the release tree, through the command line and a member 
         expect(occupancy.body.percent).toBe(
           `${hundredths / 100n}.${String(hundredths % 100n).padStart(2, '0')}`,
         )
-        const other = await settled(tree, 'openai/gpt-5.6-sol-pro')
+        const other = await settled(tree, INPUT_UNKNOWN)
         expect(await run(tree, 'read-context-occupancy', '--session', other.session)).toMatchObject(
           {
             outcome: 'succeeded',

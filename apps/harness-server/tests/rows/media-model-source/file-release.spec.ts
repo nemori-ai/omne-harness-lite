@@ -5,6 +5,7 @@ import { mediaEnginesKey } from '@omne-harness/media-cordis-contract/cordis'
 import { interfacePath } from '../../fixtures/gateway-wire.ts'
 import type { GatewayScript } from '../../fixtures/model-gateway.ts'
 import { bodyOf, savedTenant } from '../../r9/support.ts'
+import { setModelSwitches } from '../../support/model-switches.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
 import {
   executionFailures,
@@ -78,6 +79,8 @@ describe('a PDF an input refers to, sent to a model that reads it natively (C33)
     async (_engine, model, spoken, part) => {
       const { received, script } = recording()
       const exitCode = await onReleaseTree({ script, model }, async tree => {
+        // The release may start this model off; the tenant turns it on.
+        await setModelSwitches(tree, { [model]: true })
         const session = await emptySession(tree)
         const { client, tenant } = mediaClientOf(tree.port, tree.home)
         const ref = await uploaded(client, tenant, 'file-native-1', PDF, 'application/pdf')
@@ -135,6 +138,8 @@ describe('the same model judged as reading words only (C34)', () => {
       const { received, script } = recording()
       const options = { script, model, ...withRouteReadingWordsOnly(model) }
       const exitCode = await onReleaseTree(options, async tree => {
+        // The release starts this model off; the tenant turns it on.
+        await setModelSwitches(tree, { [model]: true })
         const session = await emptySession(tree)
         await longReader(tree)
         const { client, tenant } = mediaClientOf(tree.port, tree.home)

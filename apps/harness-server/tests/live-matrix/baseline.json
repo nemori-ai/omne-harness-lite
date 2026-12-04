@@ -100,6 +100,56 @@
       "dropped": 0,
       "costUsd": 0.00391
     },
+    "alternate:google/gemini-4-argon~anthropic/claude-haiku-5.5": {
+      "measuredOn": "2026-12-04",
+      "revisions": {
+        "google/gemini-4-argon": "1",
+        "anthropic/claude-haiku-5.5": "3"
+      },
+      "hitRate": 0.882,
+      "dropped": 0,
+      "costUsd": 0.089515
+    },
+    "alternate:google/gemini-4-carbon~anthropic/claude-haiku-5.5": {
+      "measuredOn": "2026-12-04",
+      "revisions": {
+        "google/gemini-4-carbon": "1",
+        "anthropic/claude-haiku-5.5": "3"
+      },
+      "hitRate": 0.882,
+      "dropped": 0,
+      "costUsd": 0.089555
+    },
+    "alternate:google/gemini-4-hydrogen~anthropic/claude-haiku-5.5": {
+      "measuredOn": "2026-12-04",
+      "revisions": {
+        "google/gemini-4-hydrogen": "1",
+        "anthropic/claude-haiku-5.5": "3"
+      },
+      "hitRate": 0.88,
+      "dropped": 0,
+      "costUsd": 0.037257
+    },
+    "alternate:google/gemini-4-neon~anthropic/claude-haiku-5.5": {
+      "measuredOn": "2026-12-04",
+      "revisions": {
+        "google/gemini-4-neon": "1",
+        "anthropic/claude-haiku-5.5": "3"
+      },
+      "hitRate": 0.88,
+      "dropped": 0,
+      "costUsd": 0.069404
+    },
+    "alternate:minimax/minimax-m4~anthropic/claude-haiku-5.5": {
+      "measuredOn": "2026-12-04",
+      "revisions": {
+        "minimax/minimax-m4": "1",
+        "anthropic/claude-haiku-5.5": "3"
+      },
+      "hitRate": 0.996,
+      "dropped": 0,
+      "costUsd": 0.016343
+    },
     "alternate:moonshotai/kimi-k2.7-code~anthropic/claude-haiku-5.5": {
       "measuredOn": "2026-11-23",
       "revisions": {
@@ -149,6 +199,26 @@
       "hitRate": 0.94,
       "dropped": 0,
       "costUsd": 0.006017
+    },
+    "alternate:x-ai/grok-4.6~anthropic/claude-haiku-5.5": {
+      "measuredOn": "2026-12-04",
+      "revisions": {
+        "x-ai/grok-4.6": "1",
+        "anthropic/claude-haiku-5.5": "3"
+      },
+      "hitRate": 0.988,
+      "dropped": 0,
+      "costUsd": 0.027572
+    },
+    "alternate:x-ai/grok-4.7~anthropic/claude-haiku-5.5": {
+      "measuredOn": "2026-12-04",
+      "revisions": {
+        "x-ai/grok-4.7": "1",
+        "anthropic/claude-haiku-5.5": "3"
+      },
+      "hitRate": 0.99,
+      "dropped": 0,
+      "costUsd": 0.02737
     },
     "alternate:z-ai/glm-5.1~anthropic/claude-haiku-5.5": {
       "measuredOn": "2026-11-23",
@@ -364,6 +434,51 @@
       "dropped": 0,
       "costUsd": 0.000208
     },
+    "single:google/gemini-4-argon": {
+      "measuredOn": "2026-12-04",
+      "revisions": {
+        "google/gemini-4-argon": "1"
+      },
+      "hitRate": 0.884,
+      "dropped": 0,
+      "costUsd": 0.096211
+    },
+    "single:google/gemini-4-carbon": {
+      "measuredOn": "2026-12-04",
+      "revisions": {
+        "google/gemini-4-carbon": "1"
+      },
+      "hitRate": 0.884,
+      "dropped": 0,
+      "costUsd": 0.096183
+    },
+    "single:google/gemini-4-hydrogen": {
+      "measuredOn": "2026-12-04",
+      "revisions": {
+        "google/gemini-4-hydrogen": "1"
+      },
+      "hitRate": 0.883,
+      "dropped": 0,
+      "costUsd": 0.036713
+    },
+    "single:google/gemini-4-neon": {
+      "measuredOn": "2026-12-04",
+      "revisions": {
+        "google/gemini-4-neon": "1"
+      },
+      "hitRate": 0.883,
+      "dropped": 0,
+      "costUsd": 0.073448
+    },
+    "single:minimax/minimax-m4": {
+      "measuredOn": "2026-12-04",
+      "revisions": {
+        "minimax/minimax-m4": "1"
+      },
+      "hitRate": 0.998,
+      "dropped": 0,
+      "costUsd": 0.012238
+    },
     "single:moonshotai/kimi-k2.7-code": {
       "measuredOn": "2026-11-23",
       "revisions": {
@@ -543,6 +658,24 @@
       "hitRate": 0.945,
       "dropped": 0,
       "costUsd": 0.00266
+    },
+    "single:x-ai/grok-4.6": {
+      "measuredOn": "2026-12-04",
+      "revisions": {
+        "x-ai/grok-4.6": "1"
+      },
+      "hitRate": 0.993,
+      "dropped": 0,
+      "costUsd": 0.057054
+    },
+    "single:x-ai/grok-4.7": {
+      "measuredOn": "2026-12-04",
+      "revisions": {
+        "x-ai/grok-4.7": "1"
+      },
+      "hitRate": 0.993,
+      "dropped": 0,
+      "costUsd": 0.057036
     },
     "single:z-ai/glm-5.1": {
       "measuredOn": "2026-11-23",

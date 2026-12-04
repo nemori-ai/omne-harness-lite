@@ -1,0 +1,6 @@
+[
+  {"name":"google/gemini-4-argon","revision":"1","digest":"18faa830afa32009fcdb60b6da6296f58970c7468c2afb168bbb66ac514846c1"},
+  {"name":"google/gemini-4-carbon","revision":"1","digest":"0aa9606f20b2b71b1ba58e01692625d52f434fb194da869647a44ee1fc6951ba"},
+  {"name":"google/gemini-4-hydrogen","revision":"1","digest":"c057eace07a2b42ee2a1cb16a8ba3356208266b9a1a332db32e6c95dc492aee9"},
+  {"name":"google/gemini-4-neon","revision":"1","digest":"f1a07a71b068a3d8dcb4f03a60b6542634e85044ffa7359dc78816a898fa3925"}
+]
