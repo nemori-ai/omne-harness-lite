@@ -160,6 +160,14 @@ describe('what the check refuses in the shape of a graph', () => {
     expect(problemsOf(graph)).toEqual([at('unknown-field', 'model')])
   })
 
+  it('lets a model node name its model by an expression, and refuses one that is not text (C207)', () => {
+    const graph = conversing()
+    graph['nodes']['model']['model'] = "'m-' + '2'"
+    expect(problemsOf(graph)).toEqual([])
+    graph['nodes']['model']['model'] = 7
+    expect(problemsOf(graph)).toEqual([at('invalid-field', 'model')])
+  })
+
   it('refuses a node without a field its kind requires', () => {
     const graph = conversing()
     delete graph['nodes']['act']['actions']

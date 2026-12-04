@@ -8,11 +8,13 @@ import type {
   LoopExtensionDeclaration,
   LoopNamedCall,
   LoopNamedCalls,
+  ModelSelection,
 } from '@omne-harness/agent-contract'
 import {
   agentJournalEntriesKey,
   agentLoopJournalKey,
   agentMaterialsKey,
+  agentModelSelectionKey,
 } from '@omne-harness/agent-cordis-contract/cordis'
 import { testEvidence, testModelRequest } from '@omne-harness/agent/testing'
 import { succeed } from '@omne-harness/operation-result'
@@ -328,5 +330,54 @@ describe('a node that calls a model by its name (C207)', () => {
     expect(seen.gate.at(-1)).toEqual({ command: 'decide', fields })
     expect(admitted).toEqual([REQUEST])
     expect(history).toContain('dropped')
+  })
+})
+
+const ENDS = ['interrupted', 'no_reply', 'not_taken', 'rejected', 'needs_compaction', 'lost']
+const talking = (model?: string) =>
+  ({
+    start: 'take',
+    vars: { said: 'said' },
+    nodes: {
+      take: { kind: 'take', exits: { taken: { to: 'ask' } } },
+      ask: {
+        kind: 'model',
+        ...(model === undefined ? {} : { model }),
+        exits: {
+          ...Object.fromEntries([...ENDS, 'blocked'].map(outcome => [outcome, { to: 'end' }])),
+          reply: [
+            { when: 'has(answer.text)', set: { said: 'answer.text' }, to: 'end' },
+            { to: 'end' },
+          ],
+        },
+      },
+      end: { kind: 'finish', reply: 'said', exits: { vetoed: { to: 'end', back: 'budget' } } },
+    },
+  }) as LoopData
+
+describe('a model node that names its model (C207)', () => {
+  async function routed(graph: LoopData, name: string) {
+    const routes: (string | undefined)[] = []
+    const { w, ofCall } = await ran(graph, {}, name, w => {
+      const selection = w.ctx.get(agentModelSelectionKey) as ModelSelection<unknown> | undefined
+      if (selection === undefined) throw new Error('no model selection is assembled')
+      const select = selection.select.bind(selection)
+      selection.select = input => {
+        routes.push(input.route)
+        return select(input)
+      }
+    })
+    expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
+    return { routes, ofCall }
+  }
+
+  it('records the model it names and selects that model for the call; without one the session choice stays', async () => {
+    const named = await routed(talking("'m-' + '2'"), 'model-named')
+    expect(named.ofCall[0]).toMatchObject({ kind: 'asked', request: { model: 'm-2' } })
+    expect(named.routes).not.toEqual([])
+    expect(new Set(named.routes)).toEqual(new Set(['m-2']))
+    const chosen = await routed(talking(), 'model-chosen')
+    expect(chosen.ofCall[0]).toMatchObject({ kind: 'asked', request: null })
+    expect(new Set(chosen.routes)).toEqual(new Set([undefined]))
   })
 })

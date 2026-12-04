@@ -130,6 +130,40 @@ describe('the selected model', () => {
     ])
   })
 
+  test('a model a node names is the one resolved, at the tenant default effort and not the session choice (C207)', async () => {
+    const NAMED = 'named-model'
+    const base = profileOf(NAMED)
+    const profile = {
+      ...base,
+      definition: {
+        ...base.definition,
+        parameters: [
+          { kind: 'max-output-tokens', value: '256' },
+          { kind: 'reasoning-effort', value: 'low' },
+        ] as const,
+        reasoningEfforts: { low: 'low', high: 'high' } as const,
+      },
+    }
+    const state = savedSelection(ROUTE)
+    const { value } = await withLiveRow(
+      {
+        session: () =>
+          succeed({ ...state, selection: { ...state.selection, reasoningEffort: 'xhigh' } }),
+        profiles: {
+          [ROUTE]: succeed(resolvedOf(profileOf(ROUTE))),
+          [NAMED]: succeed(resolvedOf(profile, { defaultReasoningEffort: 'high' })),
+        },
+      },
+      async ({ select }) => select({ ...selectInput, route: NAMED }),
+    )
+    if ('failure' in value) throw new Error(`unexpected failure: ${JSON.stringify(value.failure)}`)
+    expect(value.ok.recipient.route).toBe(NAMED)
+    expect(value.ok.parameters).toEqual([
+      { kind: 'max-output-tokens', value: '256' },
+      { kind: 'reasoning-effort', value: 'high', scale: 'unified', basis: 'preference' },
+    ])
+  })
+
   test('the Session is read as a maintainer with exactly the principal, tenant and session', async () => {
     const { value } = await withLiveRow(happy, async ({ select, session }) => {
       await select(selectInput)

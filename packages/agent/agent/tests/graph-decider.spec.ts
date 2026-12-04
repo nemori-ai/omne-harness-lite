@@ -116,7 +116,8 @@ describe('the request a call of the engine is to the driver', () => {
   it.each([
     [node(1, 'take', {}), { kind: 'take', wait: false }],
     [node(1, 'take', { wait: true }), { kind: 'take', wait: true }],
-    [node(2, 'model', {}), { kind: 'model' }],
+    [node(2, 'model', {}), { kind: 'model', route: null }],
+    [node(2, 'model', { model: 'm-2' }), { kind: 'model', route: 'm-2' }],
     [node(3, 'act', { actions: ['a', 'b'] }), { kind: 'act', ids: ['a', 'b'] }],
     [node(4, 'compact', {}), { kind: 'compact' }],
     [
@@ -222,6 +223,8 @@ describe('the request a call of the engine is to the driver', () => {
       ['code', { program: 7 }, 'program is not the text of a program'],
       ['code', { program: '' }, 'program is not the text of a program'],
       ['code', {}, 'program is not the text of a program'],
+      ['model', { model: '' }, 'model is not the name of a model'],
+      ['model', { model: 7 }, 'model is not the name of a model'],
       ['chat', { model: '', prompt: 'hi' }, 'model is not the name of a model'],
       ['chat', { model: 7, prompt: 'hi' }, 'model is not the name of a model'],
       ['chat', { model: 'm-1', prompt: { text: 'hi' } }, 'prompt is not text'],
@@ -339,7 +342,7 @@ describe('the graph engine as the decider of a drive', () => {
   it('asks only the calls beyond the record, and waits when the record holds them all', () => {
     expect(official().wake(...recordOf(...TOOK))).toEqual({
       kind: 'asked',
-      calls: [{ call: 2, request: { kind: 'model' } }],
+      calls: [{ call: 2, request: { kind: 'model', route: null } }],
     })
     expect(official().wake(...recordOf(...TOOK, modelAt(2)))).toEqual({ kind: 'waiting' })
   })
@@ -350,7 +353,7 @@ describe('the graph engine as the decider of a drive', () => {
     expect(living.wake(...recordOf())).toMatchObject({ calls: [{ call: 1 }] })
     expect(living.wake(...recordOf(...TOOK))).toEqual({
       kind: 'asked',
-      calls: [{ call: 2, request: { kind: 'model' } }],
+      calls: [{ call: 2, request: { kind: 'model', route: null } }],
     })
     expect(living.wake(...recordOf(...TOOK, modelAt(2)))).toEqual({ kind: 'waiting' })
   })

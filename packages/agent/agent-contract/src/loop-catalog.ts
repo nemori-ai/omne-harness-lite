@@ -86,7 +86,7 @@ export const LOOP_DEFINITION_CATALOG = {
   },
   model: {
     where: 'top',
-    fields: {},
+    fields: { model: expression(false) },
     uses: [{ of: 'model', kind: 'llm' }],
     outcomes: [
       'reply',

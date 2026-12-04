@@ -2498,7 +2498,9 @@ export declare const LOOP_DEFINITION_CATALOG: {
     };
     readonly model: {
         readonly where: 'top';
-        readonly fields: {};
+        readonly fields: {
+            readonly model: LoopFieldRule;
+        };
         readonly uses: readonly [
             {
                 readonly of: 'model';
@@ -4351,6 +4353,7 @@ export interface ModelSelection<P> {
         history: DurableEvidence;
         conditions: RuntimeConditions;
         alterations: readonly DurableEvidence[];
+        route?: string;
     }>): Reply<SelectedModel>;
 }
 export type Preparation = Readonly<{

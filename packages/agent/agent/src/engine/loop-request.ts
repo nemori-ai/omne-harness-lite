@@ -5,7 +5,7 @@ import { canonical } from '../canonical.ts'
 
 export type LoopRequest =
   | Readonly<{ kind: 'take'; wait: boolean }>
-  | Readonly<{ kind: 'model' }>
+  | Readonly<{ kind: 'model'; route: string | null }>
   | Readonly<{ kind: 'act'; ids: readonly string[] }>
   | Readonly<{ kind: 'tool'; tool: string; arguments: LoopData }>
   | Readonly<{ kind: 'named'; command: NamedCommand; fields: LoopFields }>
@@ -37,7 +37,10 @@ type Asking = (fields: LoopFields) => LoopRequest | string
 const ASKING = new Map<string, Asking>(
   Object.entries<Asking>({
     take: fields => ({ kind: 'take', wait: fields['wait'] === true }),
-    model: () => ({ kind: 'model' }),
+    model: ({ model = null }) =>
+      model === null || (typeof model === 'string' && model !== '')
+        ? { kind: 'model', route: model }
+        : 'model is not the name of a model',
     compact: () => ({ kind: 'compact' }),
     act: ({ actions: ids }) =>
       Array.isArray(ids) && ids.length > 0 && ids.every(id => typeof id === 'string')
@@ -76,6 +79,9 @@ const named = (command: NamedCommand, fields: LoopFields): LoopRequest | string 
     ? { kind: 'named', command, fields }
     : 'model is not the name of a model'
 
+export const routeRequest = (route: string | null): LoopData =>
+  route === null ? null : { model: route }
+
 const executing = (code: string, input: LoopData | undefined): LoopData =>
   input === undefined ? { command: 'execute', code } : { command: 'execute', code, input }
 
@@ -103,11 +109,11 @@ export function differs(request: LoopRequest, recorded: LoopCall): string | null
     case 'take':
       return recorded.kind === 'taken' ? null : `the record has ${describe(recorded)}, not a take`
     case 'model':
-      return recorded.kind !== 'taken' &&
-        recorded.kind !== 'pass' &&
-        recorded.target.kind === 'model'
+      if (recorded.kind === 'taken' || recorded.kind === 'pass' || recorded.target.kind !== 'model')
+        return `the record has ${describe(recorded)}, not a model call`
+      return canonical(recorded.request ?? null) === canonical(routeRequest(request.route))
         ? null
-        : `the record has ${describe(recorded)}, not a model call`
+        : 'the record asked a model call of another model'
     case 'act': {
       const asked = recorded.kind === 'asked' ? recorded : null
       const proposed = isRecord(asked?.request ?? null)

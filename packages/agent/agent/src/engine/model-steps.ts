@@ -20,6 +20,7 @@ import { noReplyReason } from '../model-result.ts'
 import { beforeModelCall, preparedBy } from '../model-call-pass.ts'
 import type { OutsideCall, Stance, Standing } from './call-life.ts'
 import { clockDefect, waitOn } from './change-wait.ts'
+import { isRecord } from './loop-request.ts'
 import { lastAnswered } from './compact-steps.ts'
 import type { AskedEntry, LoopDrive, Step } from './drive.ts'
 import {
@@ -73,8 +74,10 @@ export class ModelSteps<P, B extends ContentBlock> {
       previous: null,
     })
     if ('failure' in conditions) return this.host.unless(conditions.failure)
+    const named = isRecord(asked.request) ? asked.request['model'] : undefined
     const asking = {
       ...this.host.access,
+      ...(typeof named === 'string' ? { route: named } : {}),
       advance,
       purpose: 'main' as const,
       position: modelPosition(this.host.execution, call),

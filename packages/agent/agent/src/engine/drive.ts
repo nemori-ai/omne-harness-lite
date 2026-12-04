@@ -55,7 +55,7 @@ import { PassRun } from './pass-run.ts'
 import { CompactSteps } from './compact-steps.ts'
 import { isSaid, MessageSteps } from './message-steps.ts'
 import { graphDecider, type GraphDecider } from './graph-decider.ts'
-import type { AskedCall } from './loop-request.ts'
+import { routeRequest, type AskedCall } from './loop-request.ts'
 import {
   chainOf,
   concludeMember,
@@ -454,7 +454,12 @@ export class LoopDrive<P, B extends ContentBlock> {
       case 'take':
         return this.take(read, call, request.wait)
       case 'model':
-        return this.ask(read, call, { kind: 'model', action: loopAction(call) }, null)
+        return this.ask(
+          read,
+          call,
+          { kind: 'model', action: loopAction(call) },
+          routeRequest(request.route),
+        )
       case 'act': {
         const named = `act(${request.ids.join(', ')})`
         const proposals = request.ids.map(id => this.proposalOf(view, id))
