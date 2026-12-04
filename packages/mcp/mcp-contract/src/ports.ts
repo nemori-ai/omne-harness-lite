@@ -68,10 +68,10 @@ export interface McpClock {
   now(): Date
 }
 
-/** One checkpoint of a suspended call: the tenant it belongs to and the digest of its state. */
-export type ContinuationKey = Readonly<{ tenant: TenantId; checkpoint: string }>
+/** One checkpoint of one suspended call: the tenant, the call as Tool identifies it, and the digest of its state. */
+export type ContinuationKey = Readonly<{ tenant: TenantId; invocation: string; checkpoint: string }>
 
-/** Marks that the continuation of a checkpoint was sent; a mark stays, so a second run of the same checkpoint sends nothing. */
+/** Marks that the continuation of a checkpoint of a call was sent; a mark stays, so a second run of it sends nothing. */
 export interface ContinuationRecords {
   mark(key: ContinuationKey): Promise<Outcome<'marked' | 'already', 'unavailable'>>
 }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { ingressOperations } from '@omne-harness/session-contract'
 import * as moved from '../src/derivation.ts'
 import { fixtureLogin } from './fixtures/world.ts'
 
@@ -72,7 +73,7 @@ describe('derived identities', () => {
       expect(moved.sessionIdentity(TENANT, id)).toBe(entry.session)
       expect(moved.inputIdentity(TENANT, SESSION, id)).toBe(entry.input)
       expect(moved.createOperation(TENANT, id)).toBe(entry.create)
-      expect(moved.acceptOperation(TENANT, SESSION, id)).toBe(entry.accept)
+      expect(ingressOperations(TENANT, SESSION, id).message).toBe(entry.accept)
       expect(moved.controlOperation('login-1', TENANT, SESSION, id)).toBe(entry.control)
       expect(moved.loginEntryOrigin(ALICE.account.text, id)).toEqual({
         owner: 'login-entry',

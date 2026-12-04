@@ -231,6 +231,8 @@ export abstract class ModelSendBoundaryService<P> extends Service implements Mod
   }
 
   abstract readonly send: ModelSendBoundary<P>['send']
+  declare readonly follow?: NonNullable<ModelSendBoundary<P>['follow']>
+  declare readonly cancelJob?: NonNullable<ModelSendBoundary<P>['cancelJob']>
 }
 export const modelSendBoundaryKey = ModelSendBoundaryService.provide
 

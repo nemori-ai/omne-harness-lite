@@ -70,6 +70,7 @@ import {
   adoptionNoted,
   completeEvidence,
 } from './decision-support.ts'
+import { decideWithdrawal, ingressGate } from './decide-withdrawal.ts'
 import { judgeSelected } from './judge-selected.ts'
 import { judgeFork, judgeStanding } from './standing.ts'
 import { closingEntries } from './run-closure.ts'
@@ -894,6 +895,8 @@ function decideCommand(
   const limits = reads.intakeLimits ?? DEFAULT_SESSION_INTAKE_LIMITS
   if (command.kind === 'create') return decideCreate(previous, command, guards, limits, reads)
   if (previous === null) return rejected({ kind: 'denied', action: command.kind })
+  const gated = ingressGate(command, reads)
+  if (gated !== null) return gated
   switch (command.kind) {
     case 'addTodo':
     case 'removeTodo':
@@ -903,6 +906,8 @@ function decideCommand(
       return decideInitializationComplete(previous, command, guards, reads)
     case 'accept':
       return decideAccept(previous, command, limits, reads)
+    case 'withdrawInput':
+      return decideWithdrawal(command, reads)
     case 'startRun':
       return decideStartRun(previous, command)
     case 'recordMessage':

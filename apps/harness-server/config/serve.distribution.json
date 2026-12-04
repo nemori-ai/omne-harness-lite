@@ -252,10 +252,11 @@
               {
                 "id": "invoke",
                 "title": "调用这份插件的工具",
-                "description": "{name} 带来的每个工具都按这一项放行。",
+                "description": "{name} 带来的工具，没有点名别的关口的，都按这一项放行。",
                 "default": "ask"
               }
-            ]
+            ],
+            "declared": { "default": "ask" }
           }
         ]
       }
@@ -456,7 +457,7 @@
       "id": "session-handoff",
       "plugin": "sessionHandoffRow",
       "config": {
-        "combinationVersion": "session-composite/34"
+        "combinationVersion": "session-composite/35"
       }
     },
     {
@@ -468,7 +469,7 @@
       "id": "agent-journal",
       "plugin": "agentJournalRow",
       "config": {
-        "combinationVersion": "session-composite/34"
+        "combinationVersion": "session-composite/35"
       }
     },
     {

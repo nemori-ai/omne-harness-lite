@@ -14,6 +14,7 @@ import type {
   SessionFailure,
   SessionId,
 } from '@omne-harness/session-contract'
+import { ingressOperations } from '@omne-harness/session-contract'
 import {
   commitCall,
   describedBy,
@@ -26,7 +27,7 @@ import {
   type Refusal,
   type Target,
 } from './answers.ts'
-import { acceptOperation, inputIdentity, loginEntryOrigin } from './derivation.ts'
+import { inputIdentity, loginEntryOrigin } from './derivation.ts'
 import type {
   PrincipalFact,
   PrincipalFacts,
@@ -140,7 +141,7 @@ function commitInput(
 ) {
   const session = request.session as SessionId
   const access = { principal, tenant: caller.tenant, session }
-  const operation = acceptOperation(request.tenant, session, request.acceptId)
+  const operation = ingressOperations(request.tenant, session, request.acceptId).message
   const value = {
     kind: 'ordinary' as const,
     input: inputIdentity(request.tenant, session, request.inputId) as InputId,
@@ -192,9 +193,15 @@ async function commanded(
   perform: NonNullable<AdmissionPorts['perform']>,
 ): Promise<Admission> {
   const { access, faces } = admitted
-  const operation = acceptOperation(request.tenant, access.session, `command:${request.acceptId}`)
+  const operation = ingressOperations(request.tenant, access.session, request.acceptId).command
   const recorded = await commitCall(() =>
-    faces.management.recordCommand({ ...access, operation, name: asked.name, args: asked.args }),
+    faces.management.recordCommand({
+      ...access,
+      operation,
+      name: asked.name,
+      args: asked.args,
+      acceptId: request.acceptId,
+    }),
   )
   if (recorded === 'unknown') return RETRY
   if ('failure' in recorded) {
@@ -268,7 +275,7 @@ export async function querySendInput(
   const result = await readCall(() =>
     faces.work.queryOperation({
       ...access,
-      operation: acceptOperation(tenantText, access.session, body.acceptId),
+      operation: ingressOperations(tenantText, access.session, body.acceptId).message,
     }),
   )
   if (result === 'basis-unavailable') return UNAVAILABLE

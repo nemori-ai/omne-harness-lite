@@ -1,0 +1,309 @@
+// A job is asked how it is doing, or to stop, only at the host its submission named; neither sends it again.
+// A product is taken without the credential, from a named host only, and answers unavailable while it may still come.
+import type { IncomingHttpHeaders } from 'node:http'
+import { request, type RequestOptions } from 'node:https'
+import type { GenerationOutput, ModelFault } from '@omne-harness/model-contract'
+import type {
+  JobAnswer,
+  JobCancelAnswer,
+  JobHandle,
+  ProductFact,
+  SentFact,
+} from '@omne-harness/model-contract/provider'
+import type { ExchangeResources } from './http.ts'
+
+export type JobRoute = Readonly<{
+  submission: URL
+  authorization: string
+  productHosts: readonly string[]
+  output: GenerationOutput
+  unitsHeader: string | null
+  timeoutMs: number
+  maxBodyBytes: number
+  maxProductBytes: number
+  account(units: string | null): readonly SentFact[]
+}>
+
+type Answer = JobAnswer<SentFact>
+type Ask = Readonly<{
+  method: 'GET' | 'PUT'
+  url: URL
+  headers: Readonly<Record<string, string>>
+  timeoutMs: number
+  maxBytes: number
+}>
+type Fetched =
+  | Readonly<{ kind: 'done'; status: number; headers: IncomingHttpHeaders; bytes: Buffer }>
+  | Readonly<{ kind: 'failed'; diagnostic: string }>
+type Listed = Readonly<{ url: string; mediaType: string | null }>
+type Taken = Readonly<{ product: ProductFact }> | Readonly<{ answer: Answer }>
+
+const unavailable = (diagnostic: string): Answer => ({ kind: 'unavailable', diagnostic })
+
+async function* only(facts: readonly SentFact[]): AsyncGenerator<SentFact, void, undefined> {
+  yield* facts
+}
+
+const finished = (facts: readonly SentFact[]): Answer => ({ kind: 'finished', facts: only(facts) })
+
+function failed(cause: ModelFault['cause'], diagnostic: string, status: number | null): Answer {
+  const upstreamStatus = status === null ? null : String(status)
+  const fault = { cause, diagnostic, upstreamStatus } as ModelFault
+  return finished([{ kind: 'ended', termination: { kind: 'failed', fault } }])
+}
+
+function fetchBytes(resources: ExchangeResources, ask: Ask, signal: AbortSignal): Promise<Fetched> {
+  if (resources.closed || signal.aborted)
+    return Promise.resolve<Fetched>({ kind: 'failed', diagnostic: 'stopped' })
+  return new Promise<Fetched>(resolve => {
+    let settled = false
+    const finish = (value: Fetched) => {
+      if (settled) return
+      settled = true
+      signal.removeEventListener('abort', abort)
+      resolve(value)
+    }
+    const options: RequestOptions = {
+      method: ask.method,
+      agent: resources.agent,
+      ...(resources.tls === undefined ? {} : { ca: resources.tls.ca }),
+      headers: ask.headers,
+      timeout: ask.timeoutMs,
+    }
+    const req = request(ask.url, options, res => {
+      const chunks: Buffer[] = []
+      let bytes = 0
+      res.on('data', (chunk: Buffer) => {
+        bytes += chunk.byteLength
+        if (bytes > ask.maxBytes) {
+          req.destroy()
+          return finish({ kind: 'failed', diagnostic: 'body-too-large' })
+        }
+        chunks.push(chunk)
+      })
+      res.on('end', () =>
+        finish({
+          kind: 'done',
+          status: res.statusCode ?? 0,
+          headers: res.headers,
+          bytes: Buffer.concat(chunks),
+        }),
+      )
+      res.on('error', () => finish({ kind: 'failed', diagnostic: 'body-read' }))
+    })
+    const abort = () => {
+      req.destroy()
+      finish({ kind: 'failed', diagnostic: 'stopped' })
+    }
+    signal.addEventListener('abort', abort, { once: true })
+    req.on('timeout', () => {
+      req.destroy()
+      finish({ kind: 'failed', diagnostic: 'timeout' })
+    })
+    req.on('error', () => finish({ kind: 'failed', diagnostic: 'network' }))
+    req.end()
+  })
+}
+
+function addressOf(address: string | null, host: string): URL | null {
+  if (address === null || !URL.canParse(address)) return null
+  const url = new URL(address)
+  return url.protocol === 'https:' && url.host === host && url.username === '' ? url : null
+}
+
+function refusalOf(status: number): Answer | null {
+  if (status === 404) return failed('output-unavailable', 'job-not-found', status)
+  if (status === 401 || status === 403) return failed('credential', `http-${status}`, status)
+  if (status === 429 || status >= 500) return unavailable(`status-${status}`)
+  if (status < 200 || status >= 300) return failed('upstream-protocol', `http-${status}`, status)
+  return null
+}
+
+function resultRefusalOf(status: number): Answer | null {
+  if (status === 422) return failed('input-rejected', 'job-input-rejected', status)
+  if (status === 499)
+    return finished([{ kind: 'ended', termination: { kind: 'interrupted', stop: 'confirmed' } }])
+  return refusalOf(status)
+}
+
+function recordOf(bytes: Buffer): Record<string, unknown> | null {
+  try {
+    const value: unknown = JSON.parse(bytes.toString('utf8'))
+    return typeof value === 'object' && value !== null && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : null
+  } catch {
+    return null
+  }
+}
+
+function listProducts(body: Record<string, unknown>): readonly Listed[] {
+  const found: Listed[] = []
+  for (const key of ['images', 'image', 'video', 'audio']) {
+    const value = body[key]
+    for (const item of Array.isArray(value) ? value : [value]) {
+      if (typeof item !== 'object' || item === null) continue
+      const { url, content_type: type } = item as Record<string, unknown>
+      if (typeof url === 'string')
+        found.push({ url, mediaType: typeof type === 'string' ? type : null })
+    }
+  }
+  return found
+}
+
+function hostAllowed(url: URL, hosts: readonly string[], submissionHost: string): boolean {
+  if (url.protocol !== 'https:' || url.username !== '' || url.password !== '') return false
+  if (url.host === submissionHost) return true
+  return hosts.some(host => url.hostname === host || url.hostname.endsWith(`.${host}`))
+}
+
+function headerText(headers: IncomingHttpHeaders, name: string | null): string | null {
+  const value = name === null ? undefined : headers[name]
+  const text = Array.isArray(value) ? value[0] : value
+  return text === undefined || text === '' ? null : text
+}
+
+const headersOf = (route: JobRoute) => ({
+  authorization: route.authorization,
+  accept: 'application/json',
+})
+
+async function takeProduct(
+  resources: ExchangeResources,
+  route: JobRoute,
+  listed: Listed,
+  index: number,
+  signal: AbortSignal,
+): Promise<Taken> {
+  const url = URL.canParse(listed.url) ? new URL(listed.url) : null
+  if (url === null || !hostAllowed(url, route.productHosts, route.submission.host))
+    return { answer: failed('output-unavailable', 'product-host', null) }
+  // A product on the submission's own host is taken with the credential, as the endpoint's answer would be.
+  const headers = url.host === route.submission.host ? headersOf(route) : { accept: '*/*' }
+  const got = await fetchBytes(
+    resources,
+    {
+      method: 'GET',
+      url,
+      headers,
+      timeoutMs: route.timeoutMs,
+      maxBytes: route.maxProductBytes,
+    },
+    signal,
+  )
+  if (got.kind === 'failed')
+    return {
+      answer:
+        got.diagnostic === 'body-too-large'
+          ? failed('output-unavailable', 'product-too-large', null)
+          : unavailable(got.diagnostic),
+    }
+  if (got.status === 404 || got.status === 410)
+    return { answer: failed('output-unavailable', 'product-gone', got.status) }
+  if (got.status !== 200) return { answer: unavailable(`product-status-${got.status}`) }
+  const claimed = got.headers['content-type']
+  const mediaType = listed.mediaType ?? (typeof claimed === 'string' ? claimed : null)
+  return {
+    product: {
+      kind: 'product',
+      index: String(index),
+      output: route.output,
+      mediaType,
+      bytes: new Uint8Array(got.bytes),
+    },
+  }
+}
+
+async function takeResult(
+  resources: ExchangeResources,
+  route: JobRoute,
+  address: URL,
+  signal: AbortSignal,
+): Promise<Answer> {
+  const got = await fetchBytes(
+    resources,
+    {
+      method: 'GET',
+      url: address,
+      headers: headersOf(route),
+      timeoutMs: route.timeoutMs,
+      maxBytes: route.maxBodyBytes,
+    },
+    signal,
+  )
+  if (got.kind === 'failed') return unavailable(got.diagnostic)
+  const refused = resultRefusalOf(got.status)
+  if (refused !== null) return refused
+  const body = recordOf(got.bytes)
+  if (body === null) return failed('upstream-protocol', 'job-result-not-an-object', null)
+  const listed = listProducts(body)
+  if (listed.length === 0) return failed('upstream-protocol', 'job-no-product', null)
+  const products: ProductFact[] = []
+  for (const [index, item] of listed.entries()) {
+    const taken = await takeProduct(resources, route, item, index, signal)
+    if ('answer' in taken) return taken.answer
+    products.push(taken.product)
+  }
+  const units = headerText(got.headers, route.unitsHeader)
+  return finished([
+    ...products,
+    ...route.account(units),
+    { kind: 'ended', termination: { kind: 'completed', reason: 'stop' } },
+  ])
+}
+
+/** One look at a job: still going, or finished with its products taken, or not answered this time. */
+export async function followJob(
+  resources: ExchangeResources,
+  route: JobRoute,
+  job: JobHandle,
+  signal: AbortSignal,
+): Promise<Answer> {
+  const poll = addressOf(job.poll, route.submission.host)
+  if (poll === null) return failed('upstream-protocol', 'job-address', null)
+  const got = await fetchBytes(
+    resources,
+    {
+      method: 'GET',
+      url: poll,
+      headers: headersOf(route),
+      timeoutMs: route.timeoutMs,
+      maxBytes: route.maxBodyBytes,
+    },
+    signal,
+  )
+  if (got.kind === 'failed') return unavailable(got.diagnostic)
+  const refused = refusalOf(got.status)
+  if (refused !== null) return refused
+  const state = recordOf(got.bytes)?.['status']
+  if (state === 'IN_QUEUE' || state === 'IN_PROGRESS') return { kind: 'running' }
+  if (state !== 'COMPLETED') return failed('upstream-protocol', 'job-status-unknown', null)
+  const result = addressOf(job.result, route.submission.host)
+  if (result === null) return failed('upstream-protocol', 'job-without-result-address', null)
+  return takeResult(resources, route, result, signal)
+}
+
+export async function cancelJob(
+  resources: ExchangeResources,
+  route: JobRoute,
+  job: JobHandle,
+  signal: AbortSignal,
+): Promise<JobCancelAnswer> {
+  if (job.cancel === null) return 'unsupported'
+  const url = addressOf(job.cancel, route.submission.host)
+  if (url === null) return 'unavailable'
+  const asked = await fetchBytes(
+    resources,
+    {
+      method: 'PUT',
+      url,
+      headers: { ...headersOf(route), 'content-length': '0' },
+      timeoutMs: route.timeoutMs,
+      maxBytes: route.maxBodyBytes,
+    },
+    signal,
+  )
+  return asked.kind === 'done' && asked.status >= 200 && asked.status < 300
+    ? 'requested'
+    : 'unavailable'
+}

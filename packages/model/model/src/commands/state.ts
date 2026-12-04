@@ -259,6 +259,7 @@ function reduceFact(
   if (fact.kind === 'diagnostic') return diagnosticFact(dispatch, fact.value)
   if (fact.kind === 'response') return responseFact(dispatch, fact.request)
   if (fact.kind === 'connect-retry') return connectRetryFact(dispatch, fact.reason)
+  if (fact.kind === 'submitted') return submittedFact(dispatch, fact.job)
   if (fact.kind === 'ended') return endDispatch(call, dispatch, fact.termination)
   return reduceBlock(dispatch, fact)
 }
@@ -273,6 +274,15 @@ function responseFact(dispatch: DispatchDocument, request: string | null): Model
     Buffer.byteLength(request) <= MAX_REQUEST_BYTES
   )
     dispatch.record = { ...dispatch.record, request }
+  return null
+}
+/** A job handle is written once, with the save that received it; a later submission is not this dispatch's. */
+function submittedFact(
+  dispatch: DispatchDocument,
+  job: Extract<TransportFact, { kind: 'submitted' }>['job'],
+): ModelFailure | null {
+  if (dispatch.record.job !== undefined) return invalid('job', 'duplicate')
+  dispatch.record = { ...dispatch.record, job: structuredClone(job) }
   return null
 }
 function connectRetryFact(dispatch: DispatchDocument, reason: string): ModelFailure | null {
@@ -300,7 +310,7 @@ function reduceBlock(
   dispatch: DispatchDocument,
   fact: Exclude<
     TransportFact,
-    { kind: 'account' | 'diagnostic' | 'response' | 'connect-retry' | 'ended' }
+    { kind: 'account' | 'diagnostic' | 'response' | 'connect-retry' | 'submitted' | 'ended' }
   >,
 ): ModelFailure | null {
   if (!decimal(fact.index) || !Number.isSafeInteger(Number(fact.index)))

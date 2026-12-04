@@ -1132,6 +1132,9 @@ importers:
       '@omne-harness/pi-ai-deepseek':
         specifier: workspace:*
         version: link:../../packages/model/pi-ai-deepseek
+      '@omne-harness/pi-ai-fal':
+        specifier: workspace:*
+        version: link:../../packages/model/pi-ai-fal
       '@omne-harness/pi-ai-glm':
         specifier: workspace:*
         version: link:../../packages/model/pi-ai-glm
@@ -6476,6 +6479,9 @@ importers:
       '@omne-harness/pi-ai-deepseek':
         specifier: workspace:*
         version: link:../pi-ai-deepseek
+      '@omne-harness/pi-ai-fal':
+        specifier: workspace:*
+        version: link:../pi-ai-fal
       '@omne-harness/pi-ai-glm':
         specifier: workspace:*
         version: link:../pi-ai-glm
@@ -6750,6 +6756,25 @@ importers:
       '@omne-harness/pi-ai-openai':
         specifier: workspace:*
         version: link:../pi-ai-openai
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.13.6
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.13.6)(@vitest/coverage-v8@4.1.11)(happy-dom@21.0.4)(vite@8.3.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
+  packages/model/pi-ai-fal:
+    dependencies:
+      '@omne-harness/model-contract':
+        specifier: workspace:*
+        version: link:../model-contract
+      '@omne-harness/pi-ai-transport':
+        specifier: workspace:*
+        version: link:../pi-ai-transport
+    devDependencies:
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.6

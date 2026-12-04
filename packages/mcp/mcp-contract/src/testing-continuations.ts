@@ -11,7 +11,11 @@ export type ContinuationRecordsFixture = Readonly<{
   unavailable?: () => Promise<void>
 }>
 
-const key = (tenant: TenantId, checkpoint: string): ContinuationKey => ({ tenant, checkpoint })
+const key = (tenant: TenantId, checkpoint: string, invocation = 'call-1'): ContinuationKey => ({
+  tenant,
+  invocation,
+  checkpoint,
+})
 
 export function mcpContinuationRecordsConformance(): readonly ConformanceCase<ContinuationRecordsFixture>[] {
   type F = ContinuationRecordsFixture
@@ -27,11 +31,13 @@ export function mcpContinuationRecordsConformance(): readonly ConformanceCase<Co
     ),
     conformanceCase<F>(
       'continuation-records',
-      'a mark belongs to its tenant and its checkpoint: another of either is marked on its own',
+      'a mark belongs to its tenant, its call and its checkpoint: another of any of them is marked on its own',
       async ({ records, tenant, otherTenant }) => {
         assert.deepEqual(await records.mark(key(tenant, 'sha256:b')), succeed('marked'))
         assert.deepEqual(await records.mark(key(otherTenant, 'sha256:b')), succeed('marked'))
         assert.deepEqual(await records.mark(key(tenant, 'sha256:c')), succeed('marked'))
+        assert.deepEqual(await records.mark(key(tenant, 'sha256:b', 'call-2')), succeed('marked'))
+        assert.deepEqual(await records.mark(key(tenant, 'sha256:b', 'call-2')), succeed('already'))
       },
     ),
     conformanceCase<F>(
@@ -53,9 +59,9 @@ export function createMemoryContinuationRecords(): MemoryContinuationRecords {
   const marked = new Set<string>()
   let reachable = true
   return {
-    async mark({ tenant, checkpoint }) {
+    async mark({ tenant, invocation, checkpoint }) {
       if (!reachable) return fail('unavailable')
-      const text = JSON.stringify([tenantText(tenant), checkpoint])
+      const text = JSON.stringify([tenantText(tenant), invocation, checkpoint])
       if (marked.has(text)) return succeed('already')
       marked.add(text)
       return succeed('marked')

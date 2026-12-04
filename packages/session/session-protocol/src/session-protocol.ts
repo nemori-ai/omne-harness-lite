@@ -434,7 +434,7 @@ export const sessionProtocol = defineProtocol({
           model: { rule: text, optional: true },
           resource: { rule: resource, optional: true },
           purpose: { rule: anyText },
-          loop: { rule: text, optional: true, since: 7 },
+          loop: { rule: text, optional: true, since: 8 },
         }),
       ),
       outcomes: {
@@ -445,7 +445,7 @@ export const sessionProtocol = defineProtocol({
             loop: {
               rule: object({ reason: { rule: loopRefusal }, detail: { rule: nullable(anyText) } }),
               optional: true,
-              since: 7,
+              since: 8,
             },
           }),
         ),
@@ -527,6 +527,22 @@ export const sessionProtocol = defineProtocol({
       body: ruleCodec(object({ ...target, acceptId: { rule: text } })),
       outcomes: { succeeded: empty, 'not-committed': empty, unknown: true },
       countsAsAccess: true,
+    },
+    'withdraw-input': {
+      identity: 'login',
+      effect: 'commit',
+      limit: 'small',
+      body: ruleCodec(object({ ...target, acceptId: { rule: text } })),
+      outcomes: {
+        succeeded: ruleCodec(
+          object({
+            kind: { rule: literal('withdrawn', 'already-accepted') },
+            recovered: { rule: boolean },
+          }),
+        ),
+      },
+      countsAsAccess: true,
+      since: 7,
     },
     'read-history': {
       identity: 'login',
@@ -853,7 +869,7 @@ export const sessionProtocol = defineProtocol({
           object({
             reason: { rule: literal('unknown-name', 'disabled') },
             detail: { rule: nullable(anyText) },
-            refusal: { rule: loopRefusal, optional: true, since: 7 },
+            refusal: { rule: loopRefusal, optional: true, since: 8 },
           }),
         ),
         archived: empty,

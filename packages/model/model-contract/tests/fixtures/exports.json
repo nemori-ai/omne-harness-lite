@@ -1720,6 +1720,18 @@
               "name": "SentFact",
               "kind": "type",
               "pending": false
+            },
+            {
+              "name": "JobAnswer",
+              "kind": "type"
+            },
+            {
+              "name": "JobCancelAnswer",
+              "kind": "type"
+            },
+            {
+              "name": "JobHandle",
+              "kind": "type"
             }
           ]
         },
@@ -2497,6 +2509,10 @@
               "name": "GenerationCatalog",
               "kind": "type",
               "pending": false
+            },
+            {
+              "name": "ProviderAuth",
+              "kind": "type"
             }
           ]
         }

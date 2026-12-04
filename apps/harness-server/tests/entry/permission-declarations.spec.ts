@@ -4,6 +4,7 @@ import { declare } from '@omne-harness/dynamis'
 import { DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import {
   declarationTarget,
+  declaredToolGates,
   permissionDeclarationsContract,
   pluginItemFault,
   registeredPermissionDeclarations,
@@ -71,21 +72,31 @@ it('two declarations of one holding that differ give it none until one leaves', 
 })
 
 const OWN = 'a plugin declares for its own tools alone: plugin/<its name>'
-const FIXED = 'the gates of the category plugin are fixed: invoke'
+const RULES =
+  'each gate is { id, title, description? }: an id of lower case letters, digits and -, at most 48, once in the item; invoke is always there and needs no title'
 const copied = JSON.parse(permissionDeclarationsContract.example ?? '{}') as {
   key: string
   id: string
   data: { asset: { category: string; name: string }; gates: unknown[] }
 }
+const share = { id: 'share', title: '分享笔记' }
 
 it.each<[string, string, unknown, string | null]>([
   ['the member to copy, in a plugin named notes', copied.key, copied.data, null],
   [
     'a default it writes, which is not read',
     copied.key,
-    { ...copied.data, gates: [{ id: 'invoke', default: 'auto' }] },
+    {
+      ...copied.data,
+      gates: [
+        { id: 'invoke', default: 'auto' },
+        { ...share, default: 'auto' },
+      ],
+    },
     null,
   ],
+  ['invoke left out', copied.key, { ...copied.data, gates: [share] }, null],
+  ['no gates', copied.key, { asset: copied.data.asset }, null],
   [
     'another plugin',
     'plugin/other',
@@ -100,16 +111,72 @@ it.each<[string, string, unknown, string | null]>([
   ],
   ['its asset under another key', 'plugin/other', copied.data, OWN],
   ['no asset', copied.key, { gates: copied.data.gates }, OWN],
-  ['a gate of its own', copied.key, { ...copied.data, gates: [{ id: 'write' }] }, FIXED],
   [
-    'a gate more',
+    'a gate with no title',
     copied.key,
-    { ...copied.data, gates: [{ id: 'invoke' }, { id: 'write' }] },
-    FIXED,
+    { ...copied.data, gates: [{ id: 'write' }] },
+    `write: it has no title of one line (${RULES})`,
   ],
-  ['no gates', copied.key, { asset: copied.data.asset }, FIXED],
+  [
+    'a gate twice, and one whose id is not a gate id',
+    copied.key,
+    { ...copied.data, gates: [share, share, { id: 'Share!', title: 'x' }, 'send'] },
+    `share: it is there twice; Share!: its id is not a gate id; gates[3]: its id is not a gate id (${RULES})`,
+  ],
+  [
+    'a description of two lines',
+    copied.key,
+    { ...copied.data, gates: [{ ...share, description: 'one\ntwo' }] },
+    `share: its description is not one line (${RULES})`,
+  ],
+  [
+    'a title of spaces',
+    copied.key,
+    { ...copied.data, gates: [{ id: 'share', title: '   ' }] },
+    `share: it has no title of one line (${RULES})`,
+  ],
+  [
+    'a long title and description, each of one line',
+    copied.key,
+    {
+      ...copied.data,
+      gates: [{ id: 'share', title: '分'.repeat(500), description: 'x'.repeat(500) }],
+    },
+    null,
+  ],
 ])("a plugin notes's item: %s", (_case, key, item, fault) => {
   expect(pluginItemFault(key, item, 'notes')).toBe(fault)
+})
+
+it('the gates a plugin declares for its tools are the right ones of its own item, as written, in order', () => {
+  const placed = [
+    { key: 'plugin/other', data: { asset: { category: 'plugin', name: 'other' }, gates: [share] } },
+    {
+      key: copied.key,
+      data: {
+        ...copied.data,
+        gates: [
+          { id: 'invoke', title: 'not read' },
+          { id: 'send', title: '发通知', description: '每次发之前。', default: 'auto' },
+          share,
+          share,
+          { id: 'bad id', title: 'x' },
+        ],
+      },
+    },
+  ]
+  expect(declaredToolGates('notes', placed)).toEqual([
+    { id: 'send', title: '发通知', description: '每次发之前。' },
+    share,
+  ])
+  expect(declaredToolGates('other', placed)).toEqual([share])
+  expect(declaredToolGates('third', placed)).toEqual([])
+})
+
+it('the member to copy declares the one gate it shows beside invoke', () => {
+  expect(declaredToolGates('notes', [{ key: copied.key, data: copied.data }])).toEqual([
+    { id: 'share', title: '分享笔记', description: '每次把笔记发给别人之前。' },
+  ])
 })
 
 it("adds no declaration for an item a plugin put, right or wrong: its tools keep the one the category's template gives", async () => {
@@ -126,7 +193,7 @@ it("adds no declaration for an item a plugin put, right or wrong: its tools keep
   registerPermissionDeclaration(root, governed)
   const putting: [string, string, unknown][] = [
     [copied.key, copied.id, copied.data],
-    [copied.key, 'more', { ...copied.data, gates: [{ id: 'write' }] }],
+    [copied.key, 'more', { ...copied.data, gates: [{ id: 'write' }, share] }],
     ['plugin/other', copied.id, { ...copied.data, asset: { category: 'plugin', name: 'other' } }],
     ['mcp/shop', 'h1', held('t1', 'h1')],
   ]

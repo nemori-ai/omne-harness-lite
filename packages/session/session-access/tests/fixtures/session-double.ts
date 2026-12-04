@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { tenantEquals, type TenantId } from '@omne-harness/legal-identity'
+import { tenantCodec, tenantEquals, type TenantId } from '@omne-harness/legal-identity'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type {
   SavedModelSelection,
@@ -20,6 +20,7 @@ import type {
   WaitingCall,
   SessionWork,
 } from '@omne-harness/session-contract'
+import { ingressOperations } from '@omne-harness/session-contract'
 import { evidence } from '@omne-harness/session-contract/testing'
 import type { Principal } from '@omne-harness/access-cordis-contract'
 import type { ActingForTenantPrincipal } from '@omne-harness/identity'
@@ -37,6 +38,7 @@ type FaceMethod =
   | 'stopCall'
   | 'retryRun'
   | 'reloadSession'
+  | 'withdrawInput'
   | 'change'
   | 'recordCommand'
   | 'history.begin'
@@ -112,6 +114,12 @@ function tenantText(tenant: TenantId): string {
   return `${tenant.organization.text}/${tenant.account.text}`
 }
 
+function encodedTenant(tenant: TenantId): string {
+  const encoded = tenantCodec.encode(tenant)
+  if (!encoded.ok) throw new Error('the double holds minted tenants only')
+  return encoded.value
+}
+
 function revision(n: number): SessionRevision {
   return String(n) as SessionRevision
 }
@@ -119,6 +127,7 @@ function revision(n: number): SessionRevision {
 export function createSessionDouble(options: SessionDoubleOptions): SessionDouble {
   const calls: SessionDoubleRecord[] = []
   const committed = new Map<SessionOperationId, Committed>()
+  const withdrawn = new Set<SessionOperationId>()
   const sessions = new Map<string, SessionRecord>()
   const throwing = new Map<FaceMethod, unknown>()
   let forcedFailure: SessionFailure | undefined
@@ -236,6 +245,8 @@ export function createSessionDouble(options: SessionDoubleOptions): SessionDoubl
       if (accessDenied(input)) return fail({ kind: 'denied', action: 'interrupt' })
       const found = existing(input)
       if (found === undefined) return fail({ kind: 'denied', action: 'interrupt' })
+      if (withdrawn.has(input.operation))
+        return fail({ kind: 'conflict', operation: input.operation })
       const outcome = commit('interrupt', input.operation, {
         session: input.session,
         urgent: input.urgent,
@@ -261,6 +272,8 @@ export function createSessionDouble(options: SessionDoubleOptions): SessionDoubl
       record('recordCommand', input, { name: input.name, args: input.args })
       if (accessDenied(input)) return fail({ kind: 'denied', action: 'recordCommand' })
       if (existing(input) === undefined) return fail({ kind: 'denied', action: 'recordCommand' })
+      if (withdrawn.has(input.operation))
+        return fail({ kind: 'conflict', operation: input.operation })
       return commit('recordCommand', input.operation, { name: input.name, args: input.args })
     },
   }
@@ -280,6 +293,7 @@ export function createSessionDouble(options: SessionDoubleOptions): SessionDoubl
     | 'stopCall'
     | 'retryRun'
     | 'reloadSession'
+    | 'withdrawInput'
     | 'readWaiting'
     | 'readPending'
     | 'readWaitingCalls'
@@ -372,10 +386,29 @@ export function createSessionDouble(options: SessionDoubleOptions): SessionDoubl
       if (forcedFailure !== undefined) return fail(forcedFailure)
       return succeed({ kind: 'no-change' as const })
     },
+    async withdrawInput(input) {
+      record('withdrawInput', input, { acceptId: input.acceptId })
+      if (accessDenied(input)) return fail({ kind: 'denied', action: 'withdrawInput' })
+      if (existing(input) === undefined) return fail({ kind: 'denied', action: 'withdrawInput' })
+      const { message, command } = ingressOperations(
+        encodedTenant(input.tenant),
+        input.session,
+        input.acceptId,
+      )
+      const admitted = committed.get(message)?.receipt ?? committed.get(command)?.receipt ?? null
+      const outcome = commit('withdrawInput', input.operation, { acceptId: input.acceptId })
+      if ('failure' in outcome) return outcome
+      if (admitted !== null)
+        return succeed({ kind: 'already-accepted', receipt: outcome.ok, admitted })
+      withdrawn.add(message).add(command)
+      return succeed({ kind: 'withdrawn', receipt: outcome.ok })
+    },
     async accept(input) {
       record('accept', input, input.value)
       if (accessDenied(input)) return fail({ kind: 'denied', action: 'accept' })
       if (existing(input) === undefined) return fail({ kind: 'denied', action: 'accept' })
+      if (withdrawn.has(input.operation))
+        return fail({ kind: 'conflict', operation: input.operation })
       return commit('accept', input.operation, { session: input.session, value: input.value })
     },
     async queryOperation(input) {

@@ -8,6 +8,7 @@ import type {
 import {
   GRANT_MIGRATION,
   SUBSCRIPTION_MIGRATION,
+  CONTINUATION_MIGRATION,
   HANDLER,
   MIGRATION,
   OWNED_TABLES,
@@ -34,6 +35,7 @@ export function mcpSqlMaterials(): McpSqlMaterials {
   const migration = file('migration')
   const grants = file('migration-grants')
   const subscriptions = file('migration-subscriptions')
+  const continuations = file('migration-continuations')
   const reader = file('read')
   return {
     participants: [
@@ -64,6 +66,12 @@ export function mcpSqlMaterials(): McpSqlMaterials {
         checksum: subscriptions.digest,
         requires: [GRANT_MIGRATION],
       },
+      {
+        ...CONTINUATION_MIGRATION,
+        moduleUrl: continuations.moduleUrl,
+        checksum: continuations.digest,
+        requires: [SUBSCRIPTION_MIGRATION],
+      },
     ],
     readHandlers: [
       {
@@ -73,7 +81,12 @@ export function mcpSqlMaterials(): McpSqlMaterials {
         codeDigest: reader.digest,
         ordering: 'snapshot',
         readTables: OWNED_TABLES,
-        requiresMigrations: [MIGRATION, GRANT_MIGRATION, SUBSCRIPTION_MIGRATION],
+        requiresMigrations: [
+          MIGRATION,
+          GRANT_MIGRATION,
+          SUBSCRIPTION_MIGRATION,
+          CONTINUATION_MIGRATION,
+        ],
         maxRowsRead: 1000,
         maxOutputBytes: 8 * 1024 * 1024,
       },

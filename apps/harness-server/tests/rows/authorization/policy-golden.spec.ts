@@ -56,6 +56,7 @@ const SESSION_GOLDEN = {
   removeTodo: WORK_ONLY,
   listTodos: WORK_ONLY,
   interrupt: [M, D, D],
+  withdrawInput: [M, D, D],
   cancelRun: BOTH,
   stopCall: BOTH,
   retryRun: BOTH,
@@ -165,7 +166,7 @@ compare('Agent', AGENT_POLICY, AGENT_GOLDEN)
 
 describe('the golden itself', () => {
   it('has the 55 Session rows and 30 Agent rows of the baseline enumerations', () => {
-    expect(Object.keys(SESSION_GOLDEN)).toHaveLength(55)
+    expect(Object.keys(SESSION_GOLDEN)).toHaveLength(56)
     expect(Object.keys(AGENT_GOLDEN)).toHaveLength(30)
   })
 })

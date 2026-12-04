@@ -36,15 +36,21 @@ export function saveCatalog(
   )
 }
 
-/** Marks a checkpoint of a tenant once; the answer says whether this commit made the mark. */
-export function markOnce(port: SqlPort, tenant: string, checkpoint: string): 'marked' | 'already' {
+/** Marks a checkpoint of one call of a tenant once; the answer says whether this commit made the mark. */
+export function markOnce(
+  port: SqlPort,
+  tenant: string,
+  invocation: string,
+  checkpoint: string,
+): 'marked' | 'already' {
   const found = port.execute(
-    'SELECT 1 FROM mcp_continuations WHERE tenant = ? AND checkpoint = ? LIMIT 1',
-    [tenant, checkpoint],
+    'SELECT 1 FROM mcp_continuations WHERE tenant = ? AND invocation = ? AND checkpoint = ? LIMIT 1',
+    [tenant, invocation, checkpoint],
   ).rows[0]
   if (found !== undefined) return 'already'
-  port.execute('INSERT INTO mcp_continuations (tenant, checkpoint) VALUES (?, ?)', [
+  port.execute('INSERT INTO mcp_continuations (tenant, invocation, checkpoint) VALUES (?, ?, ?)', [
     tenant,
+    invocation,
     checkpoint,
   ])
   return 'marked'

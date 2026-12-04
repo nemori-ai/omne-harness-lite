@@ -5163,5 +5163,59 @@
         }
       }
     ]
+  },
+  {
+    "kind": "generation",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-fal",
+          "name": "fal-ai/flux/schnell",
+          "revision": "1",
+          "digest": "f023fbd90b20e10a85195a6823916b97d6a746affcec494fbb7bc31cc9928a7d"
+        },
+        "provider": "fal",
+        "model": "fal-ai/flux/schnell"
+      }
+    ],
+    "fallback": false,
+    "input": [
+      "text"
+    ],
+    "output": [
+      "image"
+    ],
+    "retryPolicy": {
+      "owner": "@omne-harness/model",
+      "name": "retry-policy/no-resend",
+      "revision": "1",
+      "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
+    },
+    "maxProducts": "1",
+    "parameters": [
+      {
+        "name": "prompt",
+        "required": true,
+        "value": {
+          "kind": "text",
+          "maxLength": "2000"
+        }
+      },
+      {
+        "name": "aspectRatio",
+        "required": false,
+        "value": {
+          "kind": "choice",
+          "values": [
+            "1:1",
+            "3:4",
+            "4:3",
+            "9:16",
+            "16:9"
+          ]
+        }
+      }
+    ],
+    "usageUnit": "megapixel"
   }
 ]

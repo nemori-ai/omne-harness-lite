@@ -12,6 +12,7 @@ import {
   PLUGIN_CATEGORY,
   memberItemId,
   memberSettingItems,
+  placedData,
   pluginBodyContract,
   pluginCategoryDisplay,
   pluginPluginsPoint,
@@ -306,6 +307,31 @@ describe('inspecting a package', () => {
       open: async () => fail('unavailable'),
     })
     expect(answer).toEqual(fail({ kind: 'source-failed', failure: 'unavailable' }))
+  })
+})
+
+describe('what a body puts at a point as data', () => {
+  it('reads the data members of the server side at one point, as the manifest wrote them, with the name', async () => {
+    const { answer } = await inspect({
+      'plugin.json': manifest({
+        server: [
+          { point: 'media.converters', key: 'pdf', data: { kind: 'pdf' } },
+          { point: 'mcp.endpoints', key: 'docs', data: { name: 'docs' } },
+          { point: 'notes.makers', key: 'zip', module: 'zip.js', export: 'make' },
+        ],
+      }),
+      'zip.js': 'export const make = () => ({})',
+    })
+    if (!('ok' in answer)) throw new Error(JSON.stringify(answer))
+    expect(placedData(answer.ok, 'media.converters')).toEqual({
+      name: 'tidy',
+      items: [{ key: 'pdf', data: { kind: 'pdf' } }],
+    })
+    expect(placedData(answer.ok, 'nowhere')).toEqual({ name: 'tidy', items: [] })
+    const client = await inspect({ 'plugin.json': manifest({ client: [TOKENS] }) })
+    if (!('ok' in client.answer)) throw new Error(JSON.stringify(client.answer))
+    expect(placedData(client.answer.ok, 'media.converters')).toEqual({ name: 'tidy', items: [] })
+    expect(placedData({ kind: 'string', value: 'x' }, 'media.converters')).toBeUndefined()
   })
 })
 

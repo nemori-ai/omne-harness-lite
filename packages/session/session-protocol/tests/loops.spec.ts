@@ -11,7 +11,7 @@ const REASONS = ['unknown-name', 'disabled', 'not-allowed', 'unfit']
 type Written = ReturnType<typeof create.outcomes.invalid.write>
 const jsonOf = (written: Written) => (written.ok ? JSON.parse(writeJsonText(written.value)) : null)
 
-describe('create-session with a loop (revision 7)', () => {
+describe('create-session with a loop (revision 8)', () => {
   it('takes the name of the loop the session starts with, or none', () => {
     expectRoundTrip(create.body, base)
     expectRoundTrip(create.body, { ...base, definition: 'coding', loop: 'careful' })
@@ -20,8 +20,8 @@ describe('create-session with a loop (revision 7)', () => {
   })
 
   it('a caller of an earlier revision cannot name one: its body is read as that revision had it', () => {
-    expect(create.body.read(tree({ ...base, loop: 'careful' }), limits, 6).ok).toBe(false)
-    expect(create.body.read(tree(base), limits, 6).ok).toBe(true)
+    expect(create.body.read(tree({ ...base, loop: 'careful' }), limits, 7).ok).toBe(false)
+    expect(create.body.read(tree(base), limits, 7).ok).toBe(true)
   })
 
   it('a refused creation says which loop it could not start with and why; an earlier reader gets the empty body it knows', () => {
@@ -33,19 +33,19 @@ describe('create-session with a loop (revision 7)', () => {
     expect(
       readSample(create.outcomes.invalid, { loop: { reason: 'other', detail: null } }).ok,
     ).toBe(false)
-    expect(jsonOf(create.outcomes.invalid.write(refused as never, limits, 6))).toEqual({})
+    expect(jsonOf(create.outcomes.invalid.write(refused as never, limits, 7))).toEqual({})
   })
 })
 
 describe('select-loop: a refusal', () => {
-  it('keeps the two reasons every reader knows and, from revision 7, says which of the four it is', () => {
+  it('keeps the two reasons every reader knows and, from revision 8, says which of the four it is', () => {
     const refused = { reason: 'disabled', detail: 'no tool named Shell', refusal: 'unfit' }
     expectRoundTrip(select.outcomes.invalid, refused)
     expectRoundTrip(select.outcomes.invalid, { reason: 'unknown-name', detail: null })
     for (const refusal of REASONS)
       expectRoundTrip(select.outcomes.invalid, { reason: 'disabled', detail: null, refusal })
     expect(readSample(select.outcomes.invalid, { reason: 'unfit', detail: null }).ok).toBe(false)
-    expect(jsonOf(select.outcomes.invalid.write(refused as never, limits, 6))).toEqual({
+    expect(jsonOf(select.outcomes.invalid.write(refused as never, limits, 7))).toEqual({
       reason: 'disabled',
       detail: 'no tool named Shell',
     })

@@ -221,6 +221,7 @@ export async function replayStream(
   const decoding = decodeBody({
     body: oneChunk(stream),
     decoder: binding.createDecoder({ request, accounting }),
+    url: new URL('https://api.test.example/v1/'),
     endMarker: endMarkerOf(binding.endpoint),
     limits: { maxEventBytes: Math.max(1, stream.length), json: budgetsOf(stream.length) },
     received: () => true,

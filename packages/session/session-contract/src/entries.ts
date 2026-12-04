@@ -255,6 +255,12 @@ export type SessionEntry =
   | Readonly<{ kind: 'session.declaration-adopted'; policy: AutoArchivePolicy }>
   | Readonly<{ kind: 'session.resident'; resident: boolean }>
   | Readonly<{ kind: 'session.command-recorded'; name: string; args: string }>
+  | Readonly<{ kind: 'intake.withdrawn'; original: SessionOperationId }>
+  | Readonly<{
+      kind: 'intake.acceptance-confirmed'
+      original: SessionOperationId
+      admitted: SessionOperationId
+    }>
   | Readonly<{ kind: 'session.adoption-noted'; note: AdoptionNote }>
   | Readonly<{ kind: 'session.child-recorded'; child: SessionId; basis: DurableEvidence }>
   | Readonly<{ kind: 'session.idle-evidence'; observation: IdleObservation | null }>
@@ -606,6 +612,8 @@ export const SESSION_ENTRY_KINDS: readonly SessionEntryKind[] = Object.freeze([
   'session.workspace-changed',
   'session.resident',
   'session.command-recorded',
+  'intake.withdrawn',
+  'intake.acceptance-confirmed',
   'session.adoption-noted',
   'session.child-recorded',
   'session.idle-evidence',

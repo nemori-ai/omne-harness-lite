@@ -392,6 +392,8 @@ export function applyExtended(
       draft.resident = entry.resident
       return null
     case 'session.command-recorded':
+    case 'intake.withdrawn':
+    case 'intake.acceptance-confirmed':
     case 'session.adoption-noted':
       return null
     case 'session.child-recorded':

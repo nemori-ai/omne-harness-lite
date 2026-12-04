@@ -26,6 +26,8 @@ export const OUTBOUND_SITES: Readonly<Record<string, string>> = {
   'model/pi-ai-transport/src/pool-agent.ts': 'no effect: the connection pool of the requests',
   'model/pi-ai-transport/src/cost-lookup.ts':
     'not gated: it carries only the request identifier the provider itself gave',
+  'model/pi-ai-transport/src/job-follow.ts':
+    'not gated: it asks only addresses the provider gave for a job a gated send submitted; a cancel follows an intent or deadline the log already holds',
   'tool/tool-host-local/src/web/':
     'gated: used by a tool call after its start authority answered started (row tool-bindings), or by the web port of plugins, which passes the gate itself',
   'execution/execution-environment-host-local/src/':
