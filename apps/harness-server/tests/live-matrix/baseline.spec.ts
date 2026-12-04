@@ -109,6 +109,7 @@ describe('the cells come from the records', () => {
         '@omne-harness/pi-ai-kimi',
         '@omne-harness/pi-ai-deepseek',
         '@omne-harness/pi-ai-glm',
+        '@omne-harness/pi-ai-minimax',
       ]),
     )
     expect(currentModels().every(model => model.revision !== '')).toBe(true)

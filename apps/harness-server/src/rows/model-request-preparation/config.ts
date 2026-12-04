@@ -32,6 +32,7 @@ export const modelRequestPreparationConfig = z.strictObject({
   kimi: family,
   deepseek: family,
   glm: family,
+  minimax: family,
 })
 
 export type ModelRequestPreparationConfig = z.output<typeof modelRequestPreparationConfig>

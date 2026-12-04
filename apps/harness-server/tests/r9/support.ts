@@ -119,6 +119,7 @@ export function modelRowsOperatorConfig(options: {
     kimi: structuredClone(family),
     deepseek: structuredClone(family),
     glm: structuredClone(family),
+    minimax: structuredClone(family),
   }
   const host = {
     host: { concurrencyLimit: 4, wakeCapacity: 64, scanBatchSize: 10, scanIntervalMs: 1000 },

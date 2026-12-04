@@ -35,9 +35,20 @@ describe('the official send sources', () => {
     const routes = [...new Set(sources.map(source => source.model))]
     const families = new Set(sources.map(source => source.model.split('/')[0]))
     expect(families).toEqual(
-      new Set(['openai', 'anthropic', 'qwen', 'moonshotai', 'deepseek', 'z-ai', 'typesafe']),
+      new Set([
+        'openai',
+        'anthropic',
+        'qwen',
+        'moonshotai',
+        'deepseek',
+        'z-ai',
+        'minimax',
+        'typesafe',
+      ]),
     )
-    expect(routes.filter(model => /^(deepseek|moonshotai|z-ai)\//.test(model)).toSorted()).toEqual([
+    expect(
+      routes.filter(model => /^(deepseek|minimax|moonshotai|z-ai)\//.test(model)).toSorted(),
+    ).toEqual([
       'deepseek/deepseek-v3.2',
       'deepseek/deepseek-v3.2-exp',
       'deepseek/deepseek-v4-flash',
@@ -47,6 +58,7 @@ describe('the official send sources', () => {
       'deepseek/deepseek-v4-pro-0813',
       'deepseek/deepseek-v4.1-flash',
       'deepseek/deepseek-v4.1-flash-1017',
+      'minimax/minimax-m4',
       'moonshotai/kimi-k2.7-code',
       'moonshotai/kimi-k3',
       'moonshotai/kimi-k3.1-pro',

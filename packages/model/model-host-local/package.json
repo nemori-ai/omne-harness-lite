@@ -43,6 +43,7 @@
     "@omne-harness/pi-ai-glm": "workspace:*",
     "@omne-harness/pi-ai-jev": "workspace:*",
     "@omne-harness/pi-ai-kimi": "workspace:*",
+    "@omne-harness/pi-ai-minimax": "workspace:*",
     "@omne-harness/pi-ai-openai": "workspace:*",
     "@omne-harness/pi-ai-qwen": "workspace:*",
     "@omne-harness/pi-ai-transport": "workspace:*",

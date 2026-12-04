@@ -11,9 +11,9 @@ const openrouter = (() => {
 it('lists one catalog model per official profile of the provider, by the name the provider gives it', () => {
   const catalog = officialCatalog(openrouter, () => false)
   const models = catalog.map(entry => entry.model)
-  expect(models).toHaveLength(47)
-  expect(new Set(models).size).toBe(47)
-  expect(catalog.filter(entry => entry.kind === 'llm')).toHaveLength(43)
+  expect(models).toHaveLength(48)
+  expect(new Set(models).size).toBe(48)
+  expect(catalog.filter(entry => entry.kind === 'llm')).toHaveLength(44)
   expect(catalog.filter(entry => entry.kind === 'generation')).toEqual([
     {
       kind: 'generation',

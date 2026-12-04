@@ -12,6 +12,7 @@ import { officialDeepSeekProfiles } from '@omne-harness/pi-ai-deepseek'
 import { officialGlmProfiles } from '@omne-harness/pi-ai-glm'
 import { officialJevProfiles } from '@omne-harness/pi-ai-jev'
 import { officialKimiProfiles } from '@omne-harness/pi-ai-kimi'
+import { officialMiniMaxProfiles } from '@omne-harness/pi-ai-minimax'
 import { officialQwenProfiles } from '@omne-harness/pi-ai-qwen'
 
 /** The profiles of every family this host installs: in release order; a decision, a live session or a generation asked once. */
@@ -24,6 +25,7 @@ export function officialProfiles(input: OfficialProfilesInput): readonly ModelPr
     ...officialKimiProfiles(input),
     ...officialDeepSeekProfiles(input),
     ...officialGlmProfiles(input),
+    ...officialMiniMaxProfiles(input),
     ...officialOpenAiDecisionsProfiles(once),
     ...officialJevProfiles(once),
     ...officialOpenAiLiveProfiles(once),

@@ -5510,6 +5510,124 @@
     }
   },
   {
+    "kind": "llm",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-minimax",
+          "name": "minimax/minimax-m4",
+          "revision": "1",
+          "digest": "a08c503d3c94f47a5e5cf51a3f2f0358569971c27b05bbed78f1d91a989dc73e"
+        },
+        "provider": "openrouter",
+        "model": "minimax/minimax-m4",
+        "replay": {}
+      }
+    ],
+    "fallback": false,
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "text"
+    ],
+    "context": {
+      "window": {
+        "provided": "1000000",
+        "upstream": [
+          {
+            "supplier": {
+              "owner": "@omne-harness/pi-ai-minimax",
+              "name": "minimax/minimax-m4",
+              "revision": "1",
+              "digest": "a08c503d3c94f47a5e5cf51a3f2f0358569971c27b05bbed78f1d91a989dc73e"
+            },
+            "limit": {
+              "kind": "finite",
+              "amount": "1000000",
+              "source": {
+                "owner": "@omne-harness/pi-ai-minimax",
+                "name": "minimax/minimax-m4#evidence",
+                "revision": "1",
+                "digest": "a08c503d3c94f47a5e5cf51a3f2f0358569971c27b05bbed78f1d91a989dc73e"
+              }
+            }
+          }
+        ]
+      },
+      "input": null,
+      "output": {
+        "provided": "524288",
+        "upstream": [
+          {
+            "supplier": {
+              "owner": "@omne-harness/pi-ai-minimax",
+              "name": "minimax/minimax-m4",
+              "revision": "1",
+              "digest": "a08c503d3c94f47a5e5cf51a3f2f0358569971c27b05bbed78f1d91a989dc73e"
+            },
+            "limit": {
+              "kind": "finite",
+              "amount": "524288",
+              "source": {
+                "owner": "@omne-harness/pi-ai-minimax",
+                "name": "minimax/minimax-m4#evidence",
+                "revision": "1",
+                "digest": "a08c503d3c94f47a5e5cf51a3f2f0358569971c27b05bbed78f1d91a989dc73e"
+              }
+            }
+          }
+        ]
+      },
+      "compactionTriggerPercent": "80"
+    },
+    "limits": [
+      {
+        "metric": "image-bytes",
+        "provided": "4194304",
+        "upstream": [
+          {
+            "supplier": {
+              "owner": "@omne-harness/pi-ai-minimax",
+              "name": "minimax/minimax-m4",
+              "revision": "1",
+              "digest": "a08c503d3c94f47a5e5cf51a3f2f0358569971c27b05bbed78f1d91a989dc73e"
+            },
+            "limit": {
+              "kind": "unknown"
+            }
+          }
+        ]
+      }
+    ],
+    "parameters": [],
+    "reasoningEfforts": {
+      "low": "low",
+      "medium": "medium",
+      "high": "high",
+      "xhigh": "xhigh"
+    },
+    "representation": {
+      "owner": "@omne-harness/pi-ai-minimax",
+      "name": "minimax/minimax-m4#representation",
+      "revision": "1",
+      "digest": "a08c503d3c94f47a5e5cf51a3f2f0358569971c27b05bbed78f1d91a989dc73e"
+    },
+    "meter": {
+      "owner": "@omne-harness/pi-ai-minimax",
+      "name": "minimax/minimax-m4#meter",
+      "revision": "1",
+      "digest": "a08c503d3c94f47a5e5cf51a3f2f0358569971c27b05bbed78f1d91a989dc73e"
+    },
+    "retryPolicy": {
+      "owner": "@omne-harness/model-host-local-tests",
+      "name": "retry-policy",
+      "revision": "1",
+      "digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    }
+  },
+  {
     "kind": "decisions",
     "suppliers": [
       {
