@@ -74,6 +74,8 @@ export function causeRecord(execution: string, failure: FixedFailure, call: numb
 }
 
 const owes = (view: LoopRecordView) => loopObligations(view).length > 0
+const owesBesidesLive = (view: LoopRecordView) =>
+  loopObligations(view).some(duty => !view.openLive.includes(duty.call))
 
 function untaken(outcome: Ending, veto: string): Ending {
   if (outcome.kind !== 'fail') return outcome
@@ -100,7 +102,7 @@ export class EndSteps<P, B extends ContentBlock> {
     reply: string | null = null,
     vetoable = false,
   ): Promise<Step> {
-    if (owes(view)) return 'idle'
+    if (owesBesidesLive(view)) return 'idle'
     const ending = outcome.kind === 'fail' ? outcome : ({ kind: 'complete' } as const)
     const target = { kind: 'finish', outcome: ending } as const
     const issued: LoopRecordEntry = {

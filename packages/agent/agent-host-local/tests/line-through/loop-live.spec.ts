@@ -1,6 +1,7 @@
 // @module-tag slow
 import { afterEach, describe, expect, it } from 'vitest'
-import type { LoopData } from '@omne-harness/agent-contract'
+import type { AgentLoopJournal, LoopData } from '@omne-harness/agent-contract'
+import type { ModelFailure, ModelLiveCalls, ModelOperationId } from '@omne-harness/model-contract'
 import { LIVE_NAMED, liveDouble } from './live-double.ts'
 import { cancelRun, loopJournal, openLoop } from './loop-world.ts'
 import { ok } from './world.ts'
@@ -93,7 +94,39 @@ const FRAMES = [
   },
   { gap: { from: 3, to: 4 } },
   { seq: 5, at: AT, event: { t: 'asleep', on: true } },
+  { seq: 6, at: AT, event: { t: 'delegation', id: 'd-1', offsetMs: 900 } },
+  {
+    seq: 7,
+    at: AT,
+    event: { t: 'command', id: 'mop_said-1' as ModelOperationId, outcome: 'accepted' },
+  },
 ] as const
+
+/** Opens a call, then says and ends as many times as asked, writing down each answer whole. */
+function answering(says: number, ends: number): LoopData {
+  const nodes: Record<string, LoopData> = {
+    take: { kind: 'take', exits: { taken: { to: 'open' } } },
+    open: {
+      ...OPEN[1],
+      exits: {
+        opened: { to: says > 0 ? 'say-0' : 'bye-0', set: { call: 'answer.call' } },
+        failed: { to: 'end' },
+        blocked: { to: 'end' },
+      },
+    },
+    end: { kind: 'finish', reply: 'out', exits: { vetoed: { to: 'drain', back: 'budget' } } },
+    drain: { kind: 'take', exits: { taken: { to: 'end' } } },
+  }
+  const order = [
+    ...Array.from({ length: says }, (_, at) => [`say-${at}`, SAY] as const),
+    ...Array.from({ length: ends }, (_, at) => [`bye-${at}`, BYE] as const),
+  ]
+  order.forEach(([name, [, node, outcomes]], at) => {
+    const leave = { to: order[at + 1]?.[0] ?? 'end', set: { out: "out + ' ' + json(answer)" } }
+    nodes[name] = { ...node, exits: Object.fromEntries(outcomes.map(o => [o, leave])) }
+  })
+  return { start: 'take', vars: { call: '', out: '' }, nodes }
+}
 
 /** Opens a call, waits for an input the call brings, then asks the call to end. */
 const waiting: LoopData = {
@@ -159,6 +192,16 @@ describe('the nodes of a live call, on a held call (C216)', () => {
     expect(await reply(w)).toContain('opened taken requested heard')
   })
 
+  it('asks the call still open to end when the loop reaches its end, and ends the execution once the call has', async () => {
+    const double = liveDouble()
+    const w = await ran(chain(OPEN), double, 'finish-open')
+    await w.until(() => double.calls()[0]?.phase === 'closing', 30_000)
+    expect(w.endedRuns()).toHaveLength(0)
+    double.close(0)
+    await w.until(() => w.endedRuns().length === 1, 30_000)
+    expect(await reply(w)).toContain(' opened')
+  })
+
   it('refuses to say into a call not open yet, and cannot end it yet', async () => {
     const double = liveDouble({ opens: false })
     const w = await ran(chain(OPEN, SAY, BYE), double, 'connecting')
@@ -197,13 +240,15 @@ describe('the nodes of a live call, on a held call (C216)', () => {
     const w = await ran(listening, double, 'frames')
     await w.until(() => double.calls().length === 1, 30_000)
     expect(await double.frames(0, FRAMES)).toMatchObject({ ok: expect.anything() })
-    await w.until(async () => (await heard(w)).length === 4, 30_000)
+    await w.until(async () => (await heard(w)).length === 6, 30_000)
     const call = expect.any(String)
     expect(await heard(w)).toMatchObject([
       { call, seq: 1, at: AT, event: { t: 'started' } },
       { call, seq: 2, event: { t: 'transcript', text: 'hello' } },
       { call, gap: { from: 3, to: 4 } },
       { call, seq: 5, event: { t: 'asleep', on: true } },
+      { call, seq: 6, event: { t: 'delegation', id: 'd-1' } },
+      { call, seq: 7, event: { t: 'command', id: 'mop_said-1', outcome: 'accepted' } },
     ])
     double.close(0)
     await w.until(() => w.endedRuns().length === 1, 30_000)
@@ -216,5 +261,148 @@ describe('the nodes of a live call, on a held call (C216)', () => {
     double.close(0)
     await w.until(() => w.endedRuns().length === 1, 30_000)
     expect(await reply(w)).toContain('opened unavailable unavailable')
+  })
+
+  it('leaves by failed when no live request can be formed, and by blocked when the judgment does not let it through; no call is opened', async () => {
+    const formless = liveDouble()
+    const refused = { kind: 'refused' as const, text: 'm-1 is not a live model.' }
+    const named = { ...LIVE_NAMED, form: async () => ({ ok: refused }) }
+    const w = await openLoop(worlds, chain(OPEN), {
+      model: () => ({ parts: [], reason: 'stop' as const }),
+      namedCalls: named,
+      liveCalls: formless.liveCalls,
+    })
+    await w.createSession('loop-live-formless')
+    await w.accept('in-1', 'go')
+    await w.until(() => w.endedRuns().length === 1, 30_000)
+    expect(await reply(w)).toContain(' failed')
+    expect(formless.calls()).toEqual([])
+
+    const judged = liveDouble()
+    const describe = async () => ({ ok: { kind: 'answered' as const, text: 'not for this loop' } })
+    const v = await openLoop(worlds, chain(OPEN), {
+      model: () => ({ parts: [], reason: 'stop' as const }),
+      namedCalls: LIVE_NAMED,
+      liveCalls: judged.liveCalls,
+      toolRequests: { describe },
+    })
+    await v.createSession('loop-live-judged')
+    await v.accept('in-1', 'go')
+    await v.until(() => v.endedRuns().length === 1, 30_000)
+    expect(await reply(v)).toContain(' blocked')
+    expect(judged.calls()).toEqual([])
+  })
+
+  it('asks Model again under the same identity when its record did not take what was said: known again as seen, sent once', async () => {
+    const double = liveDouble()
+    const w = await ran(chain(OPEN, SAY, BYE), double, 'seen')
+    const journal = loopJournal(w) as { appendLoop: AgentLoopJournal<unknown>['appendLoop'] }
+    const append = journal.appendLoop.bind(journal)
+    let turnedAway = false
+    journal.appendLoop = async input => {
+      const says = input.append.some(
+        entry =>
+          entry.kind === 'asked' && entry.target.kind === 'live' && entry.target.act === 'say',
+      )
+      if (!says || turnedAway) return append(input)
+      turnedAway = true
+      return { failure: { kind: 'changed' } } as never
+    }
+    await w.until(() => turnedAway && double.calls()[0]?.said.length === 1, 30_000)
+    await double.frames(0, [{ seq: 1, at: AT, event: { t: 'started', expiresAt: null } }])
+    await w.until(() => double.calls()[0]?.phase === 'closing', 30_000)
+    double.close(0)
+    await w.until(() => w.endedRuns().length === 1, 30_000)
+    expect(await reply(w)).toContain('opened seen requested')
+    expect(double.calls()[0]?.said).toHaveLength(1)
+  })
+
+  it("answers what Model refuses a say or an end with as that node's outcome, the reason with it", async () => {
+    const double = liveDouble()
+    const says: ModelFailure[] = [
+      { kind: 'invalid', field: 'phase', reason: 'closing' },
+      { kind: 'invalid', field: 'content', reason: 'modality' },
+      { kind: 'invalid', field: 'call', reason: 'not-found' },
+      { kind: 'denied', action: 'live' },
+      { kind: 'unavailable', dependency: 'live-call', diagnostic: 'not-in-this-process' },
+      { kind: 'not-settled' },
+    ]
+    const ends: ModelFailure[] = [
+      { kind: 'invalid', field: 'phase', reason: 'not-open' },
+      { kind: 'invalid', field: 'call', reason: 'not-found' },
+      { kind: 'denied', action: 'live' },
+      { kind: 'unavailable', dependency: 'live-call', diagnostic: 'not-in-this-process' },
+    ]
+    const queued = { says: [...says], ends: [...ends] }
+    const liveCalls: ModelLiveCalls<unknown> = {
+      ...double.liveCalls,
+      command: async input => {
+        const next = queued.says.shift()
+        return next === undefined ? double.liveCalls.command(input) : { failure: next }
+      },
+      end: async input => {
+        const next = queued.ends.shift()
+        return next === undefined ? double.liveCalls.end(input) : { failure: next }
+      },
+    }
+    const w = await openLoop(worlds, answering(says.length, ends.length), {
+      model: admission => ({
+        parts: [],
+        reason: 'stop' as const,
+        hold: double.hold(admission.call),
+      }),
+      namedCalls: LIVE_NAMED,
+      wrapModels: double.wrapModels,
+      wrapModelReceiver: double.wrapModelReceiver,
+      liveCalls,
+    })
+    await w.createSession('loop-live-refusals')
+    await w.accept('in-1', 'go')
+    await w.until(() => double.calls()[0]?.phase === 'closing', 30_000)
+    double.close(0)
+    await w.until(() => w.endedRuns().length === 1, 30_000)
+    const written = [
+      { refused: 'closing' },
+      { refused: 'modality' },
+      { refused: 'not-found' },
+      { refused: 'not-found' },
+      { unavailable: 'not-in-this-process' },
+      { unavailable: 'not-settled' },
+      { unavailable: 'not-open' },
+      { unavailable: 'not-found' },
+      { unavailable: 'not-found' },
+      { unavailable: 'not-in-this-process' },
+    ]
+    const text = written.map(answer => JSON.stringify(answer)).join(' ')
+    expect(await reply(w)).toContain(JSON.stringify(text).slice(1, -1))
+  })
+
+  it('takes a call whose live body was lost as ended failed, its last input', async () => {
+    const double = liveDouble()
+    const fault = {
+      cause: 'runtime-lost' as const,
+      diagnostic: 'the live body was lost',
+      upstreamStatus: null,
+    }
+    const w = await openLoop(worlds, waiting, {
+      model: admission => ({
+        parts: [],
+        reason: 'stop' as const,
+        hold: double.hold(admission.call),
+        fault,
+      }),
+      namedCalls: LIVE_NAMED,
+      wrapModels: double.wrapModels,
+      wrapModelReceiver: double.wrapModelReceiver,
+      liveCalls: double.liveCalls,
+    })
+    await w.createSession('loop-live-lost')
+    await w.accept('in-1', 'go')
+    await w.until(() => double.calls().length === 1, 30_000)
+    double.close(0)
+    await w.until(() => w.endedRuns().length === 1, 30_000)
+    expect(await reply(w)).toContain('opened heard settled')
+    expect(await reply(w)).toContain('it failed')
+    expect(await reply(w)).toContain('runtime-lost')
   })
 })
