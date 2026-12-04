@@ -22,6 +22,9 @@ import {
 } from '@omne-harness/session-contract/testing'
 import { initializationGuards } from './initialization-fixture.ts'
 
+// A store that holds no operation: no input a command names was withdrawn or admitted before.
+const HOLDS_NOTHING = { withdrawn: false, admitted: null } as const
+
 const access = memoryAccess('tester')
 const base = { tenant: access.tenant, session: access.session }
 
@@ -61,6 +64,7 @@ function log() {
         : previous
     const decision = decide(read, command, guards, null, {
       compaction: null,
+      ingress: HOLDS_NOTHING,
       ...(material === undefined ? {} : { history: material.reads }),
     })
     if (decision.kind !== 'entries') return null
@@ -295,7 +299,7 @@ describe('the Run-layer expected of the advance commands (I-R2, PM-02)', () => {
     }
   }
   const refusal = (s: WorkSnapshot, command: SessionCommand) => {
-    const decision = decide(s, command, [], null, { compaction: null })
+    const decision = decide(s, command, [], null, { compaction: null, ingress: HOLDS_NOTHING })
     return decision.kind === 'rejected' ? decision.failure : decision
   }
 

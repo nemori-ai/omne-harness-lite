@@ -187,6 +187,7 @@ export type MutationName =
   | 'removeTodo'
   | 'markTodoComplete'
   | 'accept'
+  | 'withdrawInput'
   | 'startRun'
   | 'claim'
   | 'reload'

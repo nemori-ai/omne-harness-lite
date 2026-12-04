@@ -2,6 +2,8 @@ import { readCompactionWindow } from './compaction-window.ts'
 import { modelViewPrefix } from '../model-view-identity.ts'
 import {
   deliveryReads,
+  ingressFacts,
+  ingressLookup,
   relatedOf,
   relatedSessionOf,
   type CommitReceipt,
@@ -27,6 +29,41 @@ const MAX_INITIALIZATION_RECEIPTS = 1000
 
 type Reads = Parameters<typeof decide>[4]
 type Started = Readonly<{ tenant: string; session: string; previous: WorkSnapshot | null }>
+
+// An admitted input or command is held as a batch; an accept, knowing no command operation, gives
+// its message operation twice so that every command reads with one statement.
+function ingressReads(
+  port: ParticipantPort,
+  start: Started,
+  command: SessionCommand,
+): Pick<Reads, 'ingress'> {
+  const lookup = ingressLookup(command)
+  if (lookup === undefined) return {}
+  const rows = rowsOf(
+    port,
+    'SELECT operation, form, receipt FROM sl_operation WHERE tenant = ? AND session = ? AND operation IN (?, ?, ?) LIMIT 3',
+    [
+      start.tenant,
+      start.session,
+      lookup.message,
+      lookup.command ?? lookup.message,
+      lookup.withdrawal,
+    ],
+  )
+  const held = new Map(rows.map(row => [text(row['operation']), row]))
+  return {
+    ingress: ingressFacts(lookup, operation => {
+      const row = held.get(operation)
+      if (row === undefined) return undefined
+      return {
+        admission:
+          text(row['form']) === 'batch'
+            ? (JSON.parse(packed(row['receipt'])) as CommitReceipt)
+            : null,
+      }
+    }),
+  }
+}
 
 function admittedMessage(
   port: ParticipantPort,
@@ -156,6 +193,7 @@ export function commandReads(
       : { frozenReceipt: JSON.parse(packed(frozen['receipt'])) as CommitReceipt }),
     ...(previous === null ? {} : controlLookups(command, previous)),
     ...deliveryReads(command, input => admittedMessage(port, tenant, session, input)),
+    ...ingressReads(port, start, command),
     ...(command.kind === 'completeInitialization'
       ? {
           initializationReceipts: receipts,

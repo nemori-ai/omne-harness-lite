@@ -14,6 +14,7 @@ import type {
   SessionFailure,
   SessionId,
 } from '@omne-harness/session-contract'
+import { ingressOperations } from '@omne-harness/session-contract'
 import {
   commitCall,
   describedBy,
@@ -192,9 +193,15 @@ async function commanded(
   perform: NonNullable<AdmissionPorts['perform']>,
 ): Promise<Admission> {
   const { access, faces } = admitted
-  const operation = acceptOperation(request.tenant, access.session, `command:${request.acceptId}`)
+  const operation = ingressOperations(request.tenant, access.session, request.acceptId).command
   const recorded = await commitCall(() =>
-    faces.management.recordCommand({ ...access, operation, name: asked.name, args: asked.args }),
+    faces.management.recordCommand({
+      ...access,
+      operation,
+      name: asked.name,
+      args: asked.args,
+      acceptId: request.acceptId,
+    }),
   )
   if (recorded === 'unknown') return RETRY
   if ('failure' in recorded) {

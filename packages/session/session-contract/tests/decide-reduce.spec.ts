@@ -48,6 +48,9 @@ import { encodeEntry } from '../src/entries.ts'
 import type { SessionEntry } from '../src/entries.ts'
 import { initializationGuards } from './initialization-fixture.ts'
 
+// A store that holds no operation: no input a command names was withdrawn or admitted before.
+const HOLDS_NOTHING = { withdrawn: false, admitted: null } as const
+
 const access = memoryAccess('tester')
 const history = createMemorySessionHistorySource()
 const historyRows: HistoryEntry[] = []
@@ -73,6 +76,7 @@ function commit(previous: WorkSnapshot | null, command: SessionCommand): WorkSna
     previous = { ...previous, historyIndex: material.index }
   const decision = decide(previous, command, guards, null, {
     compaction: null,
+    ingress: HOLDS_NOTHING,
     ...(material === undefined ? {} : { history: material.reads }),
   })
   if (decision.kind !== 'entries') throw new Error(`decide: ${JSON.stringify(decision)}`)
@@ -194,7 +198,9 @@ describe('create and completeInitialization', () => {
       kind: 'create',
       input: { ...base, operation: operationId('create-2'), creation: creation() },
     }
-    expect(decide(created, second, [], null, { compaction: null })).toMatchObject({
+    expect(
+      decide(created, second, [], null, { compaction: null, ingress: HOLDS_NOTHING }),
+    ).toMatchObject({
       kind: 'rejected',
       failure: { kind: 'invalid', field: 'session' },
     })
@@ -208,7 +214,9 @@ describe('create and completeInitialization', () => {
         value: ordinaryInput('x'),
       },
     }
-    expect(decide(created, foreign, [], null, { compaction: null })).toEqual({
+    expect(
+      decide(created, foreign, [], null, { compaction: null, ingress: HOLDS_NOTHING }),
+    ).toEqual({
       kind: 'rejected',
       failure: { kind: 'denied', action: 'accept' },
     })
@@ -224,7 +232,7 @@ function decisionOf(
   previous: WorkSnapshot | null = null,
   guards = initializationGuards(command, previous),
 ) {
-  return decide(previous, command, guards, null, { compaction: null })
+  return decide(previous, command, guards, null, { compaction: null, ingress: HOLDS_NOTHING })
 }
 
 function member(tree: JsonValue | undefined, key: string): JsonValue | undefined {
@@ -1016,7 +1024,7 @@ describe('the pure judgments at their edges', () => {
       input: { ...base, operation: operationId('accept-terms'), value },
     }
     const decided = (guards: readonly GuardCommand[]) =>
-      decide(previous, command, guards, null, { compaction: null })
+      decide(previous, command, guards, null, { compaction: null, ingress: HOLDS_NOTHING })
     const unavailable = (reason: string) => ({
       kind: 'rejected',
       failure: {
@@ -1043,7 +1051,10 @@ describe('the pure judgments at their edges', () => {
       },
     })
     expect(
-      decide(previous, other, testingIntakeGuards(other, component), null, { compaction: null }),
+      decide(previous, other, testingIntakeGuards(other, component), null, {
+        compaction: null,
+        ingress: HOLDS_NOTHING,
+      }),
     ).toEqual({
       kind: 'rejected',
       failure: {
