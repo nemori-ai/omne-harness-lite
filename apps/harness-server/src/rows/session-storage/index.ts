@@ -78,7 +78,11 @@ import {
 } from '../governance/tenant-domain-registration-service.ts'
 import { boundAccessCheck } from './bound.ts'
 import { createDirectoryProjector } from './directory-projector.ts'
-import { createDirectoryReconciler } from './directory-reconcile.ts'
+import {
+  afterFirstSweep,
+  createDirectoryReconciler,
+  type DirectoryReconciler,
+} from './directory-reconcile.ts'
 import {
   SESSION_DOMAIN_PARTICIPANTS,
   TENANT_DOMAIN_PARTICIPANTS,
@@ -91,8 +95,7 @@ import { createOwnerDomains } from './owner-domains.ts'
 
 export const OWNER = 'apps/harness-server/session-storage'
 
-// The pending limit is the tenant's setting, read through the tenant-level scope when an input
-// already waits; the size limit stays this row's. While the scope is away that input is unavailable.
+// The pending limit is the tenant's setting, read through its scope; the size limit stays this row's.
 function tenantBudgetOf(ctx: Context, config: SessionStorageRowConfig) {
   return createIntakeBudgetReader<unknown>({
     scope: () => ctx.get(runtimeContextTenantScopeKey),
@@ -155,7 +158,18 @@ function registeringOnCreate<P>(
   owners: OwnerDomainAccess,
   slot: string,
   authorize: (input: CommitInput<P>) => Promise<boolean>,
+  listed: (tenant: string, session: string) => Promise<boolean>,
 ): SessionTransactionPort<P> {
+  // The creator is told once the tenant lists the session. A creation whose place in the list was
+  // lost is asked for again under its own identity, and its place is written then.
+  const created = async (input: CommitInput<P>): Promise<Outcome<unknown, SessionFailure>> => {
+    const answer = await port.commit(input)
+    const text = tenantCodec.encode(input.command.input.tenant)
+    if ('failure' in answer || !text.ok) return answer
+    return (await listed(text.value, input.command.input.session))
+      ? answer
+      : unavailable('the session is created; the tenant list does not hold it yet')
+  }
   const commit = async (input: CommitInput<P>): Promise<Outcome<unknown, SessionFailure>> => {
     const { command, access } = input
     if (
@@ -175,7 +189,7 @@ function registeringOnCreate<P>(
           )
       }
     }
-    return port.commit(input)
+    return command.kind === 'create' ? created(input) : port.commit(input)
   }
   return { ...port, commit: commit as SessionTransactionPort<P>['commit'] }
 }
@@ -500,6 +514,32 @@ class PrincipalBindingsImpl extends SessionPrincipalBindingsService {
   }
 }
 
+function directoryReconcilerOf(
+  ctx: Context,
+  input: Readonly<{
+    storage: SqlStorage
+    directory: TenantDirectory
+    sessionDomains: SessionDomainLookupImpl
+    combinationVersion: string
+    manifestDigest: string
+  }>,
+): DirectoryReconciler {
+  return createDirectoryReconciler({
+    storage: input.storage,
+    domains: input.directory.lookup,
+    sessions: { lookup: request => input.sessionDomains.lookup(request) },
+    tenants: async () => {
+      const snapshot = await input.directory.access.snapshot()
+      return snapshot.kind === 'ready' ? snapshot.value.entries.map(entry => entry.tenant) : []
+    },
+    combination: {
+      combinationVersion: input.combinationVersion,
+      manifestDigest: input.manifestDigest,
+    },
+    warn: message => ctx.logger('session-storage').warn(message),
+  })
+}
+
 async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
   const config: SessionStorageRowConfig = sessionStorageRowConfigSchema.parse(raw)
   const storage: SqlStorage = ctx.storage
@@ -582,6 +622,7 @@ async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
     owners,
     combination,
   })
+  const reconciling: { current: DirectoryReconciler | undefined } = { current: undefined }
   const port = emptyListWhenUnregistered(
     registeringOnCreate(
       createSessionStorage(base),
@@ -591,30 +632,33 @@ async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
       async input =>
         (await accessCheck.check(mutationAccessRequest(input.access, input.command))).kind ===
         'allowed',
+      async (tenant, session) => {
+        await projector.settled(tenant, session)
+        return (await reconciling.current?.session(tenant, session)) ?? true
+      },
     ),
     directory,
   )
-  new SessionTransactionsImpl(ctx, port)
+  const swept = Promise.withResolvers<void>()
+  new SessionTransactionsImpl(ctx, {
+    ...port,
+    pending: afterFirstSweep(swept.promise, port.pending),
+  })
   new DelegatedTransactionsImpl(ctx, checked => delegatedView(base, directory, checked))
   new TenantDomainsImpl(ctx, directory.access)
   new TenantDomainLookupImpl(ctx, directory.lookup)
   new SlotDomainLookupImpl(ctx, directory, owners, config.slot)
   const sessionDomains = new SessionDomainLookupImpl(ctx, directory, owners)
-  const reconciler = createDirectoryReconciler({
+  const reconciler = directoryReconcilerOf(ctx, {
     storage,
-    domains: directory.lookup,
-    sessions: { lookup: input => sessionDomains.lookup(input) },
-    tenants: async () => {
-      const snapshot = await directory.access.snapshot()
-      return snapshot.kind === 'ready' ? snapshot.value.entries.map(entry => entry.tenant) : []
-    },
-    combination: {
-      combinationVersion: config.combinationVersion,
-      manifestDigest: tenantManifest.digest,
-    },
-    warn: message => ctx.logger('session-storage').warn(message),
+    directory,
+    sessionDomains,
+    combinationVersion: config.combinationVersion,
+    manifestDigest: tenantManifest.digest,
   })
+  reconciling.current = reconciler
   ctx.effect(() => () => reconciler.close(), 'session-storage.reconcile')
+  void reconciler.sweep().finally(swept.resolve)
   new TenantDomainRegistrationImpl(ctx, directory)
   const bindings = createSessionPrincipalBindings({
     storage,
@@ -624,7 +668,6 @@ async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
   new PrincipalBindingsImpl(ctx, bindings)
   const scopeOwners = createSessionScopeOwners({ storage, domains: directory.access })
   new ScopeOwnersImpl(ctx, input => scopeOwners.lookup(input))
-  // The history search reads the logs through the read handlers, and seals its cursors as the others are.
   new HistoryLogImpl(
     ctx,
     createSessionSearchLog({ storage, domains: directory.access, sessions: sessionDomains }),

@@ -13,6 +13,7 @@ import type {
   SessionDirectoryOperation,
 } from '@omne-harness/session-storage-sql'
 import {
+  afterFirstSweep,
   createDirectoryReconciler,
   reconcileOps,
 } from '../../../src/rows/session-storage/directory-reconcile.ts'
@@ -252,5 +253,26 @@ describe('the periodic sweep', () => {
     await run.reconciler.sweep()
     expect(run.commits).toEqual([])
     run.reconciler.close()
+  })
+})
+
+describe('the first sweep of a process', () => {
+  test('a read of what waits answers after it: an update the last process lost is in the answer', async () => {
+    const run = world(expectedOf({ pending: ['inputs'] }), {
+      directory: null,
+      archive: null,
+      pending: new Set(),
+      scopes: new Map(),
+    })
+    const waiting = async (): Promise<string[]> => [...run.view.pending]
+    expect(await waiting()).toEqual([])
+    const read = afterFirstSweep(run.reconciler.sweep(), waiting)
+    expect(await read(undefined)).toEqual(['inputs'])
+    run.reconciler.close()
+  })
+
+  test('a sweep that fails does not hold the read back', async () => {
+    const read = afterFirstSweep(Promise.reject(new Error('no sweep')), async () => 'read')
+    expect(await read(undefined)).toBe('read')
   })
 })

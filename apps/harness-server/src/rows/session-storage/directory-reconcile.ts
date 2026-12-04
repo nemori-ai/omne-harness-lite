@@ -93,8 +93,25 @@ export type DirectoryReconcilerOptions = Readonly<{
 
 export type DirectoryReconciler = Readonly<{
   sweep(): Promise<void>
+  /** Brings the tenant view of one session to what the session says; false when a repair did not land. */
+  session(tenant: string, session: string): Promise<boolean>
   close(): void
 }>
+
+/** A read of the tenant view that waits for this process's first sweep: what the last process committed and did not project is written again before the view is trusted. */
+export function afterFirstSweep<I, T>(
+  first: Promise<unknown>,
+  read: (input: I) => Promise<T>,
+): (input: I) => Promise<T> {
+  const settled = first.then(
+    () => undefined,
+    () => undefined,
+  )
+  return async input => {
+    await settled
+    return read(input)
+  }
+}
 
 export function createDirectoryReconciler(
   options: DirectoryReconcilerOptions,
@@ -160,6 +177,19 @@ export function createDirectoryReconciler(
     return false
   }
 
+  // A session that says nothing, or a view that cannot be read, is left for the next sweep.
+  async function one(tenant: string, domain: DomainRef, session: string): Promise<boolean> {
+    const expected = await expectedOf(tenant, session)
+    if (expected === null) return true
+    const output = await read(domain, 'session.directory-current', { tenant, session })
+    const parsed = SessionDirectoryCurrentSchema.safeParse(output)
+    if (!parsed.success) return true
+    const ops = reconcileOps(expected, parsed.data)
+    for (let index = 0; index < ops.length; index += MAX_OPS)
+      if (!(await repair(tenant, domain, ops.slice(index, index + MAX_OPS)))) return false
+    return true
+  }
+
   async function sweepTenant(tenant: string): Promise<void> {
     const tenantDomain = await options.domains.lookup({ tenant })
     if (tenantDomain.kind !== 'ready') {
@@ -180,19 +210,7 @@ export function createDirectoryReconciler(
       for (const session of sessions) {
         if (closed) return
         if (typeof session !== 'string') continue
-        const expected = await expectedOf(tenant, session)
-        if (expected === null) continue
-        const output = await read(tenantDomain.domain, 'session.directory-current', {
-          tenant,
-          session,
-        })
-        const parsed = SessionDirectoryCurrentSchema.safeParse(output)
-        if (!parsed.success) continue
-        const ops = reconcileOps(expected, parsed.data)
-        for (let index = 0; index < ops.length; index += MAX_OPS) {
-          if (!(await repair(tenant, tenantDomain.domain, ops.slice(index, index + MAX_OPS))))
-            return
-        }
+        if (!(await one(tenant, tenantDomain.domain, session))) return
       }
       if (sessions.length < PAGE) return
       after = sessions.at(-1) as string
@@ -223,6 +241,10 @@ export function createDirectoryReconciler(
 
   return {
     sweep,
+    async session(tenant, session) {
+      const found = await options.domains.lookup({ tenant })
+      return found.kind === 'ready' ? one(tenant, found.domain, session) : false
+    },
     close() {
       closed = true
       clearInterval(timer)
