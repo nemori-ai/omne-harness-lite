@@ -1,9 +1,7 @@
 // @module-tag slow
 import { afterEach, describe, expect, it } from 'vitest'
-import type { LoopData, LoopNamedCalls } from '@omne-harness/agent-contract'
-import { testEvidence, testModelRequest } from '@omne-harness/agent/testing'
-import type { LiveModelRequest } from '@omne-harness/model-contract'
-import { liveDouble } from './live-double.ts'
+import type { LoopData } from '@omne-harness/agent-contract'
+import { LIVE_NAMED, liveDouble } from './live-double.ts'
 import { cancelRun, loopJournal, openLoop } from './loop-world.ts'
 import { ok } from './world.ts'
 import type { W2World } from './w2-world.ts'
@@ -14,27 +12,6 @@ afterEach(async () => {
 })
 
 const LIVE = 'test.live-call'
-const head = testModelRequest()
-const LIVE_REQUEST: LiveModelRequest = {
-  kind: 'live',
-  profile: head.profile,
-  suppliers: head.suppliers,
-  fallback: head.fallback,
-  retryPolicy: head.retryPolicy,
-  source: head.source,
-  input: ['text', 'voice'],
-  instructions: 'be brief',
-  history: [],
-  voice: null,
-  media: { via: 'link', audio: 'pcm16' },
-}
-const named: LoopNamedCalls<unknown> = {
-  gate: call => ({ name: 'Models', arguments: { command: call.command, params: call.fields } }),
-  form: async () => ({
-    ok: { kind: 'formed', request: LIVE_REQUEST, fixed: testEvidence('live-request') },
-  }),
-  read: () => ({ ok: true, text: '', limit: false }),
-}
 
 type Step = readonly [string, Readonly<Record<string, LoopData>>, readonly string[]]
 const OPEN: Step = [
@@ -79,7 +56,7 @@ async function ran(
 ) {
   const w = await openLoop(worlds, graph, {
     model: admission => ({ parts: [], reason: 'stop' as const, hold: double.hold(admission.call) }),
-    namedCalls: named,
+    namedCalls: LIVE_NAMED,
     wrapModels: double.wrapModels,
     wrapModelReceiver: double.wrapModelReceiver,
     ...(assembled ? { liveCalls: double.liveCalls } : {}),

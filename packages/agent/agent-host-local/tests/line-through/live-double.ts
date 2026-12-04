@@ -10,8 +10,34 @@ import type {
   ModelInvocationRef,
   ModelLiveCalls,
   ModelRuntime,
+  LiveModelRequest,
 } from '@omne-harness/model-contract'
+import type { LoopNamedCalls } from '@omne-harness/agent-contract'
+import { testEvidence, testModelRequest } from '@omne-harness/agent/testing'
 import { COORDINATOR, TENANT } from './world.ts'
+
+const head = testModelRequest()
+const LIVE_REQUEST: LiveModelRequest = {
+  kind: 'live',
+  profile: head.profile,
+  suppliers: head.suppliers,
+  fallback: head.fallback,
+  retryPolicy: head.retryPolicy,
+  source: head.source,
+  input: ['text', 'voice'],
+  instructions: 'be brief',
+  history: [],
+  voice: null,
+  media: { via: 'link', audio: 'pcm16' },
+}
+/** The other end of a loop's named calls that forms every one as this live request. */
+export const LIVE_NAMED: LoopNamedCalls<unknown> = {
+  gate: call => ({ name: 'Models', arguments: { command: call.command, params: call.fields } }),
+  form: async () => ({
+    ok: { kind: 'formed', request: LIVE_REQUEST, fixed: testEvidence('live-request') },
+  }),
+  read: () => ({ ok: true, text: '', limit: false }),
+}
 
 type Phase = 'connecting' | 'open' | 'closing' | 'settled'
 type Held = {
@@ -21,6 +47,7 @@ type Held = {
   phase: Phase
   control: ControlState
   cancelled: boolean
+  readonly said: { use: string; about: string | null; text: string }[]
   readonly commands: Map<string, LiveCommandOutcome | 'pending'>
 }
 
@@ -48,6 +75,9 @@ export function liveDouble(options: Readonly<{ opens: boolean }> = { opens: true
       if (known !== undefined) return succeed({ state: 'seen', outcome: known })
       if (held.phase !== 'open') return phased(held.phase)
       held.commands.set(input.operation, 'pending')
+      const { use, about, content } = input.command
+      const text = content.flatMap(block => (block.kind === 'text' ? [block.text] : [])).join('')
+      held.said.push({ use, about, text })
       return succeed({ state: 'taken' })
     },
     async end(input) {
@@ -92,6 +122,7 @@ export function liveDouble(options: Readonly<{ opens: boolean }> = { opens: true
                 phase: options.opens ? 'open' : 'connecting',
                 control: { kind: 'none' },
                 cancelled: false,
+                said: [],
                 commands: new Map(),
               })
             return admitted

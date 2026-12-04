@@ -65,6 +65,7 @@ import {
   type ToolInvokeRequest,
   type ToolState,
   type ToolTerminal,
+  type ToolResultData,
 } from '@omne-harness/tool-contract'
 import {
   decodeToolDeliveryId,
@@ -200,6 +201,7 @@ export type ToolStep = Readonly<{
   movable?: true
   /** Tool takes no call: it answers this definite failure, as it does a request it does not allow. */
   refused?: ToolDefiniteFailure
+  data?: ToolResultData
 }>
 export type ToolScript = (index: number, request: ToolInvokeRequest) => ToolStep
 
@@ -781,7 +783,7 @@ export async function openW2World(options: W2Options) {
       source: evidenceOf(`w2/tool/result/${index}`),
       value: {
         content: step.content,
-        data: { kind: 'none' },
+        data: step.data ?? { kind: 'none' },
         original: { kind: 'none' },
         attachments: [],
       },

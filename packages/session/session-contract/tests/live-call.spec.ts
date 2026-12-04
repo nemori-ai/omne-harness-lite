@@ -1,3 +1,4 @@
+import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import type {
   ConsumptionId,
@@ -10,7 +11,7 @@ import {
   operationId,
   succeeded,
 } from '@omne-harness/session-contract/testing'
-import { LIVE_CALL_EVIDENCE_OWNER, liveInputId } from '../src/live-heard.ts'
+import { isLiveInput, LIVE_CALL_EVIDENCE_OWNER, liveInputId } from '../src/live-heard.ts'
 import { judgeSourceReach, type SourceReachQuestion } from '../src/source-reach.ts'
 import { commitEntries, entryCount, newEntries, observation, reminder } from './background-scene.ts'
 import { open } from './scene.ts'
@@ -147,5 +148,63 @@ describe('whether a live call can still bring an input (C216)', () => {
     expect(judge(taken, [LIVE, BACKGROUND])).toBe('unreachable')
     expect(judge(taken, [LIVE, OTHER])).toBe('waiting')
     expect(judge(ended, [BACKGROUND])).toBe('unreachable')
+  })
+})
+
+/** The events a call numbered 1..kept.length, a run of dropped numbers made one gap, then the end of the call. */
+function framesOf(kept: readonly boolean[]): SessionEntriesInterpretation[] {
+  const frames: SessionEntriesInterpretation[] = []
+  let gap: number | null = null
+  const close = (to: number) => {
+    if (gap === null) return
+    frames.push(heard(`gap-${gap}-${to}`, { call: 'call-live', gap: { from: gap, to } }))
+    gap = null
+  }
+  kept.forEach((on, at) => {
+    const seq = at + 1
+    if (!on) {
+      gap ??= seq
+      return
+    }
+    close(seq - 1)
+    frames.push(
+      heard(`seq-${seq}`, { call: 'call-live', seq, at: EVENT.at, event: { t: 'asleep', on } }),
+    )
+  })
+  close(kept.length)
+  return frames
+}
+
+describe('the events of a live call, in any order of deliveries and replays (C216, LiveCall)', () => {
+  it('become inputs once each, in the order the call numbered them, gaps where they were, and the end last', async () => {
+    const script = fc.record({
+      kept: fc.array(fc.boolean(), { minLength: 1, maxLength: 6 }),
+      cuts: fc.array(fc.nat({ max: 6 }), { maxLength: 4 }),
+      replays: fc.array(fc.nat({ max: 6 }), { maxLength: 3 }),
+    })
+    await fc.assert(
+      fc.asyncProperty(script, async ({ kept, cuts, replays }) => {
+        const c = await opened()
+        const frames = framesOf(kept)
+        const ends = [...new Set([...cuts.map(cut => cut % (frames.length + 1)), frames.length])]
+          .filter(cut => cut > 0)
+          .sort((x, y) => x - y)
+        const batches = ends.map((end, at) => frames.slice(at === 0 ? 0 : ends[at - 1], end))
+        batches.push([heard('ended', { call: 'call-live', ended: { kind: 'completed' } })])
+        const sent = batches.map((batch, at) =>
+          observation(c, `b${at}`, at, [batch], 'model-received'),
+        )
+        for (const [at, value] of sent.entries()) {
+          succeeded(await commitEntries(c, value), `batch ${at}`)
+          for (const again of replays.filter(index => index % sent.length === at))
+            await commitEntries(c, sent[again % sent.length] as (typeof sent)[number])
+        }
+        const ats = batches.flat().map(fact => (fact.kind === 'live-heard' ? fact.at : ''))
+        const pending = (await c.s.read()).pending.filter(isLiveInput)
+        expect(pending).toEqual(ats.map(at => liveInputId(call, at)))
+        expect(pending.at(-1)).toBe(liveInputId(call, 'ended'))
+      }),
+      { numRuns: 40 },
+    )
   })
 })
