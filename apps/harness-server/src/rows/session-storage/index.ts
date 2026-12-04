@@ -625,7 +625,10 @@ async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
   const scopeOwners = createSessionScopeOwners({ storage, domains: directory.access })
   new ScopeOwnersImpl(ctx, input => scopeOwners.lookup(input))
   // The history search reads the logs through the read handlers, and seals its cursors as the others are.
-  new HistoryLogImpl(ctx, createSessionSearchLog({ storage, domains: directory.access }))
+  new HistoryLogImpl(
+    ctx,
+    createSessionSearchLog({ storage, domains: directory.access, sessions: sessionDomains }),
+  )
   new SearchCursorsImpl(ctx, createSearchCursorSeal({ signing: lateBoundCursorSigning(ctx) }))
   return {
     stop: deadline => {

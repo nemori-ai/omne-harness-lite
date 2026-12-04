@@ -116,6 +116,36 @@ async function seeded() {
   return { a, log }
 }
 
+it("reads a session's entries in the session's own domain when the assembly keeps them apart", async () => {
+  const { a } = await started()
+  const asked: string[] = []
+  const log = createSessionSearchLog({
+    domains: a.storageOptions.domains,
+    storage: {
+      read: async input => {
+        asked.push(input.domain.transactionDomain)
+        return a.storageOptions.storage.read(input)
+      },
+    } as never,
+    sessions: {
+      lookup: async () => ({
+        kind: 'ready' as const,
+        domain: {
+          scope: { kind: 'tenant' as const, tenant: textOf(TENANT_A) },
+          transactionDomain: 'session-domain',
+        },
+      }),
+    },
+  })
+  await log.extract({
+    tenant: TENANT_A,
+    session: 'session-1' as SessionId,
+    after: rev('0'),
+    maxBytes: 1_000_000,
+  })
+  expect(asked).toEqual(['session-domain'])
+})
+
 describe('the sessions of a tenant, as the history search reads them', () => {
   it('lists every session with the revision its log stands at, and whether it is archived', async () => {
     const { a, log } = await started()
