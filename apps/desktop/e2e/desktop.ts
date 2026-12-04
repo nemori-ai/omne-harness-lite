@@ -45,6 +45,14 @@ export const HOLD_MARKER = 'hold-this-turn-open'
 export const VIDEO_MARKER = 'make-a-short-video'
 /** What the turn says once the video is back: the video itself is the answer above this line. */
 export const VIDEO_DONE = '纸船的视频做好了，就在上面。'
+/** A message with this in it gets one turn that reads a sentence out with Models generate. */
+export const AUDIO_MARKER = 'read-this-out-loud'
+/** What the turn says once the speech is back. */
+export const AUDIO_DONE = '读好了，就在上面。'
+/** A message with this in it gets one turn that writes a piece of music with Models generate. */
+export const MUSIC_MARKER = 'write-a-piece-of-music'
+/** What the turn says once the music is back. */
+export const MUSIC_DONE = '音乐写好了，就在上面。'
 export const UPSTREAM_FAILURES = {
   'upstream-answers-429': 429,
   'upstream-answers-502': 502,
@@ -209,6 +217,93 @@ function videoInterface(request: Parameters<GatewayScript>[0]): GatewayAnswer | 
   return null
 }
 
+/** The speech turn and the music turn, and the stand-in interfaces that answer them. */
+const SPEECH_MODEL = 'google/gemini-3.8-flash-tts'
+const SPEECH_REQUEST = 'gen-tts-e2e-1'
+const SPEECH_CALL_ID = 'call_audio_e2e'
+const SPEECH_SAMPLE = readFileSync(new URL('./fixtures/audio/speech.wav', import.meta.url))
+const SPEECH_ARGUMENTS = JSON.stringify({
+  command: 'generate',
+  intent: 'read this sentence out loud',
+  params: {
+    model: SPEECH_MODEL,
+    parameters: { text: 'the kettle is on and the tea is ready', voice: 'Kore' },
+  },
+})
+const MUSIC_MODEL = 'fal-ai/minimax-music/v2.6'
+const MUSIC_JOB = 'gen-mus-e2e-1'
+const MUSIC_CALL_ID = 'call_music_e2e'
+const MUSIC_STATUS = '/fal-music-e2e/status'
+const MUSIC_RESULT = '/fal-music-e2e/result'
+const MUSIC_CONTENT = '/fal-music-e2e/output.mp3'
+const MUSIC_SAMPLE = readFileSync(new URL('./fixtures/audio/music.mp3', import.meta.url))
+const MUSIC_ARGUMENTS = JSON.stringify({
+  command: 'generate',
+  intent: 'write a piece of music',
+  params: { model: MUSIC_MODEL, parameters: { prompt: 'a slow waltz for a winter evening' } },
+})
+
+/** The speech and music interfaces a turn is answered on, as the routes send them. */
+function audioInterface(request: Parameters<GatewayScript>[0]): GatewayAnswer | null {
+  if (request.method === 'POST' && request.path === '/api/v1/chat/completions') {
+    let sent: Record<string, unknown> | null = null
+    try {
+      const parsed: unknown = JSON.parse(request.rawBody)
+      if (typeof parsed === 'object' && parsed !== null) sent = parsed as Record<string, unknown>
+    } catch {}
+    if (sent !== null && typeof sent['input'] === 'string')
+      return {
+        status: 200,
+        contentType: 'audio/wav',
+        body: SPEECH_SAMPLE as unknown as string,
+        headers: { 'x-generation-id': SPEECH_REQUEST },
+      }
+  }
+  if (request.method === 'GET' && request.path === '/api/v1/generation')
+    return {
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ data: { total_cost: 0.0004, provider_name: 'openai' } }),
+    }
+  if (request.method === 'POST' && request.path === `/api/v1/chat/completions/${MUSIC_MODEL}`)
+    return {
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        status: 'IN_QUEUE',
+        request_id: MUSIC_JOB,
+        status_url: `${request.origin}${MUSIC_STATUS}`,
+        response_url: `${request.origin}${MUSIC_RESULT}`,
+        logs: null,
+        metrics: {},
+        queue_position: 1,
+      }),
+    }
+  if (request.method === 'GET' && request.path === MUSIC_STATUS)
+    return {
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ status: 'COMPLETED' }),
+    }
+  if (request.method === 'GET' && request.path === MUSIC_RESULT)
+    return {
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        audio: {
+          url: `${request.origin}${MUSIC_CONTENT}`,
+          content_type: 'audio/mpeg',
+          file_name: 'output.mp3',
+          file_size: MUSIC_SAMPLE.byteLength,
+        },
+      }),
+      headers: { 'x-fal-billable-units': '1' },
+    }
+  if (request.method === 'GET' && request.path === MUSIC_CONTENT)
+    return { status: 200, contentType: 'audio/mpeg', body: MUSIC_SAMPLE as unknown as string }
+  return null
+}
+
 let firstModel: string | undefined
 
 function failureOf(body: string, model: string) {
@@ -241,11 +336,49 @@ async function startStack(
   try {
     gateway = await startModelGateway(async request => {
       const { body } = request
-      const answered = videoInterface(request)
+      const answered = videoInterface(request) ?? audioInterface(request)
       if (answered !== null) return answered
       const model = JSON.parse(body).model ?? 'm'
       const failing = failureOf(body, model)
       if (failing !== undefined) return failing
+      if (body.includes(AUDIO_MARKER) && !body.includes(SPEECH_CALL_ID)) {
+        const call = {
+          index: 0,
+          id: SPEECH_CALL_ID,
+          type: 'function',
+          function: { name: 'Models', arguments: SPEECH_ARGUMENTS },
+        }
+        return {
+          status: 200,
+          contentType: 'text/event-stream',
+          body: [
+            { model, provider: 'OpenAI', choices: [{ delta: { tool_calls: [call] } }] },
+            { choices: [{ delta: {}, finish_reason: 'tool_calls' }] },
+          ]
+            .map(event => `data: ${JSON.stringify(event)}\n\n`)
+            .concat('data: [DONE]\n\n')
+            .join(''),
+        }
+      }
+      if (body.includes(MUSIC_MARKER) && !body.includes(MUSIC_CALL_ID)) {
+        const call = {
+          index: 0,
+          id: MUSIC_CALL_ID,
+          type: 'function',
+          function: { name: 'Models', arguments: MUSIC_ARGUMENTS },
+        }
+        return {
+          status: 200,
+          contentType: 'text/event-stream',
+          body: [
+            { model, provider: 'OpenAI', choices: [{ delta: { tool_calls: [call] } }] },
+            { choices: [{ delta: {}, finish_reason: 'tool_calls' }] },
+          ]
+            .map(event => `data: ${JSON.stringify(event)}\n\n`)
+            .concat('data: [DONE]\n\n')
+            .join(''),
+        }
+      }
       if (body.includes(VIDEO_MARKER) && !body.includes(VIDEO_CALL_ID)) {
         const call = {
           index: 0,
@@ -295,7 +428,11 @@ async function startStack(
                     content:
                       body.includes(VIDEO_MARKER) && body.includes(VIDEO_CALL_ID)
                         ? VIDEO_DONE
-                        : REPLY,
+                        : body.includes(AUDIO_MARKER) && body.includes(SPEECH_CALL_ID)
+                          ? AUDIO_DONE
+                          : body.includes(MUSIC_MARKER) && body.includes(MUSIC_CALL_ID)
+                            ? MUSIC_DONE
+                            : REPLY,
                   },
                 },
               ],
