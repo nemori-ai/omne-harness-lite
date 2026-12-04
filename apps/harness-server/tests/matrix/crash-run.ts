@@ -29,7 +29,13 @@ type Red = 'diverged' | 'no-outcome'
 type Result = Green | Red | 'error'
 type Recorded = Readonly<Record<string, number>>
 type Listed = Readonly<{ cut: string; result: Red; detail: string }>
-type Expected = Readonly<{ recorded: Recorded; red: readonly Listed[] }>
+// `batched` names the classes whose commits are grouped by timing: setting a new tenant up runs
+// beside its first turn, so their count differs by run and only their presence is the basis.
+type Expected = Readonly<{
+  recorded: Recorded
+  batched?: readonly string[]
+  red: readonly Listed[]
+}>
 type Row = Readonly<{ cut: string; result: Result; detail: string; tookMs: number }>
 
 type Rig = Readonly<{
@@ -298,9 +304,14 @@ if (values.record === true) {
 }
 
 const expected = readExpected()
+const batched = new Set(expected.batched ?? [])
+const counted = (cuts: readonly string[]) => cuts.filter(cut => !batched.has(splitCut(cut)[0]))
 const basis = cutsOf(expected.recorded)
-const extra = all.filter(cut => !basis.includes(cut))
-const missing = basis.filter(cut => !all.includes(cut))
+const extra = counted(all).filter(cut => !basis.includes(cut))
+const missing = [
+  ...basis.filter(cut => !all.includes(cut)),
+  ...[...batched].filter(kind => recorded[kind] === undefined).map(kind => `${kind}:1`),
+]
 const only = values.only ?? []
 const unknown = only.filter(cut => !all.includes(cut))
 const chosen = only.length > 0 ? all.filter(cut => only.includes(cut)) : all
