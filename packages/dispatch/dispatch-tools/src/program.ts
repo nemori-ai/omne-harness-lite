@@ -47,6 +47,7 @@ const DOCUMENTS = {
       report: string,
       reportIs: string,
       truncated: string,
+      value: {},
       expectation: stringOrNull,
       note: string,
     },

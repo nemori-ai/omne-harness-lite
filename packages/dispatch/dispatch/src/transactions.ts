@@ -46,7 +46,7 @@ export type EventCommand = Readonly<{
 
 export type EventResult =
   | Readonly<{ kind: 'changed' | 'recalled' | 'unchanged'; dispatch: Dispatch }>
-  | Readonly<{ kind: 'refused'; reason: TransitionRefusal; dispatch: Dispatch }>
+  | Readonly<{ kind: 'refused'; reason: TransitionRefusal; detail?: string; dispatch: Dispatch }>
   | Readonly<{ kind: 'absent' }>
 
 /** One transaction: the row is read, the cell of the table is applied, the row is written. */

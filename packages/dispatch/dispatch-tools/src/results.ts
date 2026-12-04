@@ -36,6 +36,11 @@ const REFUSALS: Readonly<Record<Refusal, readonly [Kind, string]>> = {
     'unsupported',
     'this session is at the deepest layer that can be dispatched to; do the work here, or use handoff',
   ],
+  'shape-outside-subset': ['invalid', 'the shape is not one the report can be held to: {detail}'],
+  unfit: [
+    'invalid',
+    'the report does not fit the shape the dispatcher declared: {detail}; hand back a report that does',
+  ],
   'loop-unfit': [
     'invalid',
     'the loop does not fit that agent definition: {detail}; name another loop, or leave loop out',
@@ -94,7 +99,7 @@ export function answered<T, R extends Refusal>(
     case 'done':
       return completed(command, done(outcome.value, outcome.recalled))
     case 'refused':
-      return refused(outcome.reason)
+      return refused(outcome.reason, outcome.detail)
     case 'basis-unavailable':
       return unavailable(command, NOW_UNAVAILABLE)
     case 'unknown':

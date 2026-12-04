@@ -7,6 +7,7 @@ export type AcceptRefusal =
   | 'agent-not-master'
   | 'too-deep'
   | 'loop-unfit'
+  | 'shape-outside-subset'
   | 'too-many-open'
   | 'context-unavailable'
   | 'conflict'

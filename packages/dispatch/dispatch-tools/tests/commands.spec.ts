@@ -243,6 +243,17 @@ describe('report', () => {
       failure: { kind },
     })
   })
+
+  it('fails a report that does not fit the declared shape, saying where, so the agent hands back another', async () => {
+    const where = 'the report does not fit its schema: the value/n is not a whole number'
+    const w = world({ report: async () => ({ kind: 'refused', reason: 'unfit', detail: where }) })
+    expect(await ask(w, { command: 'report', params: { text: '{"n": 1.5}' } })).toEqual({
+      failure: {
+        kind: 'invalid',
+        reason: `unfit: the report does not fit the shape the dispatcher declared: ${where}; hand back a report that does`,
+      },
+    })
+  })
 })
 
 describe('message', () => {

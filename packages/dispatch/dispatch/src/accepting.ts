@@ -1,6 +1,7 @@
 import {
   decideAccept,
   dispatchRequestSchema,
+  reportShapeDefect,
   type AcceptFacts,
   type AcceptRefusal,
   type CallContext,
@@ -81,9 +82,10 @@ function refusalOf(reason: AcceptRefusal, loop: LoopJudged) {
 
 type Offer = Readonly<{ offer: Dispatch }>
 
-/** A dispatch already registered keeps the loop it was accepted with: nothing is judged again, and naming another loop is another request. */
+/** A dispatch already registered keeps the loop and the shape it was accepted with: nothing is judged again, and naming another is another request. */
 function keptOffer(proposed: Dispatch, known: Dispatch, request: DispatchRequest) {
   if (known.loop?.name !== (request.loop ?? undefined)) return CONFLICT
+  if (JSON.stringify(known.shape) !== JSON.stringify(proposed.shape)) return CONFLICT
   return { offer: Object.freeze({ ...proposed, loop: known.loop }) } satisfies Offer
 }
 
@@ -113,6 +115,7 @@ function candidate(env: Environment, ctx: CallContext, request: DispatchRequest)
     agent: request.agent,
     instruction: request.instruction,
     expectation: request.expectation ?? null,
+    shape: request.shape ?? null,
     context: null,
     session: env.sessions.sessionOf(ctx.tenant, id),
     state: 'accepted',
@@ -136,6 +139,9 @@ export function createAccepting(env: Environment): Pick<Dispatching, 'dispatch'>
       const blocked = await env.permit(ctx, 'dispatch')
       if (blocked !== null) return blocked
       const request = parsed.data
+      const defect = request.shape == null ? null : reportShapeDefect(request.shape)
+      if (defect !== null)
+        return { kind: 'refused', reason: 'shape-outside-subset', detail: defect }
       const proposed = candidate(env, ctx, request)
       const known = await env.store.dispatch(ctx.tenant, proposed.id)
       if (known.kind !== 'read') return UNAVAILABLE

@@ -25,6 +25,7 @@ const dispatchIn = (state: DispatchState): Dispatch => ({
   agent: 'helper',
   instruction: 'look into it',
   expectation: null,
+  shape: null,
   context: null,
   session: 'session-child' as SessionRef,
   state,

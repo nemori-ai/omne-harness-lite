@@ -49,6 +49,7 @@ describe('the dispatch command: the first segment', () => {
           agent: 'helper',
           instruction: 'work 1',
           expectation: 'three lines',
+          shape: null,
           call: 'call-1',
         },
       ],
@@ -162,6 +163,40 @@ describe('the dispatch command: the segment after the wait', () => {
       reportIs: 'what the dispatched agent handed back',
       expectation: 'three lines',
     })
+  })
+
+  it('gives the value of a report held to a shape beside its text; a cut one has no value', async () => {
+    const shape = {
+      type: 'object',
+      properties: { n: { type: 'integer' } },
+      required: ['n'],
+      additionalProperties: false,
+    }
+    const reported = dispatchOf({
+      state: 'reported',
+      report: { text: '{"n": 2}', origin: 'report' },
+      shape,
+    })
+    const result = await resume(answered(reported))
+    if (!('ok' in result) || result.ok.kind !== 'completed') throw new Error(JSON.stringify(result))
+    expect(JSON.parse(result.ok.value.split('\n').slice(1).join('\n'))).toMatchObject({
+      report: '{"n": 2}',
+      value: { n: 2 },
+    })
+    const long = `{"n": 2, "pad": "${'a'.repeat(450_000)}"}`
+    const cut = dispatchOf({ state: 'reported', report: { text: long, origin: 'report' }, shape })
+    const cutResult = await resume(answered(cut))
+    if (!('ok' in cutResult) || cutResult.ok.kind !== 'completed') throw new Error('not completed')
+    expect(JSON.parse(cutResult.ok.value.split('\n').slice(1).join('\n'))).not.toHaveProperty(
+      'value',
+    )
+  })
+
+  it('names the shape of the report in the request when the call declares one', async () => {
+    const shape = { type: 'object', properties: {}, required: [], additionalProperties: false }
+    const w = world({ dispatch: async () => done(dispatchOf()) })
+    await dispatchExecutor.initial({ ...ARGS, params: { ...ARGS.params, shape } }, null, segment(w))
+    expect(w.made('dispatch')).toMatchObject([[CONTEXT, { shape }]])
   })
 
   it('says when the report is the last reply of the run, and when it was cut', async () => {

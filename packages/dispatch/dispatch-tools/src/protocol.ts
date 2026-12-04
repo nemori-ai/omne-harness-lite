@@ -79,6 +79,12 @@ const shapes = {
     agent: z.string().min(1).max(200),
     instruction: text,
     expectation: z.string().min(1).max(4000).optional(),
+    shape: z
+      .record(z.string(), z.json())
+      .optional()
+      .describe(
+        'A JSON Schema the report is held to: the root an object, every object with additionalProperties false and every property required; types, items, enum and description. The report must then be JSON that fits it.',
+      ),
     loop: loopNameSchema.optional(),
   }),
   show: z.strictObject({ dispatch: dispatchIdSchema }),

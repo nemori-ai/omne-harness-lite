@@ -123,7 +123,7 @@ describe('the Agents declaration', () => {
     const menu = commandMenu(definition).split('\n')
     const line = (name: string) => menu.find(item => item.startsWith(`${name} `))
     expect(line('dispatch')).toMatch(
-      /^dispatch \{mode=spawn\|delegate\|handoff, agent, instruction, expectation\?, loop\?\} - /,
+      /^dispatch \{mode=spawn\|delegate\|handoff, agent, instruction, expectation\?, shape\?, loop\?\} - /,
     )
     expect(line('message')).toMatch(/^message \{to, text, id\?\} - /)
     expect(line('report')).toMatch(/^report \{text\} - /)
@@ -138,7 +138,14 @@ describe('the Agents declaration', () => {
   it('has no field through which a model could say which session dispatches, reports or sends', () => {
     const fields = (name: (typeof agentsCommandNames)[number]) =>
       Object.keys(JSON.parse(writeJsonText(agentsContract(name).schema)).properties ?? {})
-    expect(fields('dispatch')).toEqual(['mode', 'agent', 'instruction', 'expectation', 'loop'])
+    expect(fields('dispatch')).toEqual([
+      'mode',
+      'agent',
+      'instruction',
+      'expectation',
+      'shape',
+      'loop',
+    ])
     expect(fields('report')).toEqual(['text'])
     expect(fields('message')).toEqual(['to', 'text', 'id'])
     expect(fields('withdraw')).toEqual(['dispatch'])

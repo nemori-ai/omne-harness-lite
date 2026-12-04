@@ -40,6 +40,7 @@ const responseSchema = z.strictObject({
     .nullable(),
   failure: z.strictObject({ cause: z.string(), detail: z.string() }).nullable(),
   expectation: z.string().nullable(),
+  shaped: z.boolean(),
 }) satisfies z.ZodType<ReportWaitResponse>
 
 const encoder = new TextEncoder()
@@ -74,6 +75,7 @@ function resultOf(outcome: z.output<typeof responseSchema>) {
       report: report.text,
       reportIs: ORIGINS[report.origin],
       ...(report.truncated ? { truncated: CUT } : {}),
+      ...(outcome.shaped && !report.truncated ? { value: JSON.parse(report.text) as unknown } : {}),
       expectation: outcome.expectation,
     })
   const end = failure === null ? state : `${failure.cause}: ${failure.detail}`
@@ -100,8 +102,15 @@ export const dispatchExecutor: CheckpointedToolExecutor<Args, string, null> = {
     const ready = await reachFrom('dispatch', agentsOf(context))
     if (!('reached' in ready)) return ready
     const { reached, bound } = ready
-    const { mode, agent, instruction, expectation, loop } = args.params
-    const asking = { mode, agent, instruction, expectation: expectation ?? null, call: bound.call }
+    const { mode, agent, instruction, expectation, loop, shape } = args.params
+    const asking = {
+      mode,
+      agent,
+      instruction,
+      expectation: expectation ?? null,
+      shape: shape ?? null,
+      call: bound.call,
+    }
     const request = loop === undefined ? asking : { ...asking, loop }
     const asked = await reached.dispatching
       .dispatch(reached.context, request)

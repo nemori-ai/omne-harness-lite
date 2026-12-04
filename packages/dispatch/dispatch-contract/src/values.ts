@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { reportShapeSchema } from './shape.ts'
 
 export const TEXT_CEILING = 200_000
 
@@ -47,7 +48,7 @@ export type Report = z.infer<typeof reportSchema>
 
 export const failureSchema = z
   .strictObject({
-    cause: z.enum(['session-not-created', 'run-failed', 'run-cancelled']),
+    cause: z.enum(['session-not-created', 'run-failed', 'run-cancelled', 'report-unfit']),
     detail: z.string().max(2000),
   })
   .readonly()
@@ -91,6 +92,7 @@ export const dispatchSchema = z
     agent: z.string().min(1).max(200),
     instruction: text,
     expectation: z.string().max(4000).nullable(),
+    shape: reportShapeSchema.nullable().default(null),
     /** The moment of the dispatcher's conversation a spawn copies, as the owner of the copy names it. */
     context: z.string().min(1).max(400).nullable(),
     session: sessionRefSchema,

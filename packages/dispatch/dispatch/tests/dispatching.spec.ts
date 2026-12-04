@@ -798,3 +798,76 @@ describe('reading (DP-08, DP-11)', () => {
     expect(await w.registry.reconcile(TENANT)).toBe('unavailable')
   })
 })
+
+describe('a report held to the shape the dispatcher declared (C208)', () => {
+  const SHAPE = {
+    type: 'object',
+    properties: { n: { type: 'integer' } },
+    required: ['n'],
+    additionalProperties: false,
+  }
+  const shapedStart = async (w: ReturnType<typeof world>) =>
+    valueOf(await w.registry.dispatch(w.ctx(), { ...ASK, shape: SHAPE }))
+
+  it('refuses a shape outside the subset at acceptance, saying where, and registers nothing', async () => {
+    const w = world()
+    expect(await w.registry.dispatch(w.ctx(), { ...ASK, shape: { type: 'string' } })).toEqual({
+      kind: 'refused',
+      reason: 'shape-outside-subset',
+      detail: 'the report shape is not of type object',
+    })
+    expect(w.sessions.created).toEqual([])
+  })
+
+  it('keeps the shape, and asking again with another shape is another request', async () => {
+    const w = world()
+    expect(await shapedStart(w)).toMatchObject({ shape: SHAPE })
+    expect(await w.registry.dispatch(w.ctx(), ASK)).toEqual(refused('conflict'))
+  })
+
+  it('refuses a report that does not fit, saying where; the one that fits is the report', async () => {
+    const w = world()
+    const dispatch = await shapedStart(w)
+    expect(await w.registry.report(w.ctx(dispatch.session), '{"n": 1.5}')).toEqual({
+      kind: 'refused',
+      reason: 'unfit',
+      detail: 'the report does not fit its schema: the value/n is not a whole number',
+    })
+    expect(await read(w, dispatch.id)).toMatchObject({ state: 'started' })
+    expect(valueOf(await w.registry.report(w.ctx(dispatch.session), '{"n": 2}'))).toMatchObject({
+      state: 'reported',
+    })
+  })
+
+  it('fails the dispatch when the run ends without a report and its final reply does not fit', async () => {
+    const w = world()
+    const dispatch = await shapedStart(w)
+    w.sessions.fate(dispatch.session, { kind: 'ended', reply: 'all done' })
+    await w.registry.reconcile(TENANT)
+    expect(await read(w, dispatch.id)).toMatchObject({
+      state: 'failed',
+      failure: { cause: 'report-unfit', detail: 'the report is not JSON' },
+      delivery: { kind: 'delivered', to: 'result' },
+    })
+  })
+})
+
+describe('the dispatching call withdrawn by its caller (C208)', () => {
+  it('withdraws the dispatch and asks its run to stop; told again, it is recalled', async () => {
+    const w = world()
+    const dispatch = await started(w)
+    expect(await w.registry.callWithdrawn(TENANT, dispatch.id)).toBe('done')
+    expect(await read(w, dispatch.id)).toMatchObject({ state: 'withdrawn' })
+    expect(w.sessions.cancelled).toEqual([dispatch.session])
+    expect(await w.registry.callWithdrawn(TENANT, dispatch.id)).toBe('done')
+    expect(w.sessions.cancelled).toEqual([dispatch.session])
+  })
+
+  it('leaves a dispatch whose report came first as it is', async () => {
+    const w = world()
+    const dispatch = await started(w)
+    await w.registry.report(w.ctx(dispatch.session), 'done')
+    expect(await w.registry.callWithdrawn(TENANT, dispatch.id)).toBe('done')
+    expect(await read(w, dispatch.id)).toMatchObject({ state: 'reported' })
+  })
+})

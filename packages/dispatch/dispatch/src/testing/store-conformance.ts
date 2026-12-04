@@ -32,6 +32,7 @@ export function acceptedDispatch(number: number, change: Partial<Dispatch> = {})
     agent: 'helper',
     instruction: `work ${number}`,
     expectation: null,
+    shape: null,
     context: null,
     session: `conformance-child-${number}` as SessionRef,
     state: 'accepted',

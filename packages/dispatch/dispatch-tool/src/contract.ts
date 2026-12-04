@@ -23,6 +23,7 @@ export type ReportWaitResponse = Readonly<{
   report: Readonly<{ text: string; origin: 'report' | 'final-reply'; truncated: boolean }> | null
   failure: Readonly<{ cause: string; detail: string }> | null
   expectation: string | null
+  shaped: boolean
 }>
 
 const string = { type: 'string' } as const
@@ -48,6 +49,7 @@ const responseDocument = closed({
   ),
   failure: orNull(closed({ cause: string, detail: string })),
   expectation: orNull(string),
+  shaped: { type: 'boolean' },
 })
 
 const sha256 = (text: string): string => `sha256:${createHash('sha256').update(text).digest('hex')}`
@@ -75,9 +77,9 @@ const defined = defineToolWaitContract<ReportWaitResponse, 'ask'>({
   adoption: describedAdoption({
     owner: DISPATCH_TOOL_OWNER,
     name: 'report-wait',
-    revision: '1',
+    revision: '2',
     changes:
-      'A tool waits for the outcome of one dispatch: its report, its failure or its withdrawal.',
+      'A tool waits for the outcome of one dispatch: its report, its failure or its withdrawal. The answer says whether the report was held to a declared shape.',
   }),
   expiry: 'forbidden',
   // A dispatching call waits for its report from the background: nobody answers it but the dispatch.
@@ -152,5 +154,6 @@ export function reportWaitAnswer(outcome: WaitOutcome): JsonValue {
         ? NULL
         : object({ cause: text(failure.cause), detail: text(failure.detail) }),
     expectation: outcome.expectation === null ? NULL : text(outcome.expectation),
+    shaped: { kind: 'boolean', value: outcome.shape !== null },
   })
 }

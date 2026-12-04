@@ -46,13 +46,27 @@ export function waitRecord(
   return { phase: 'closed', cause: phase, intent, evidence: evidence('closed') } as never
 }
 
-export type Facts = Pick<ToolRecovery, 'waits' | 'waitRequest' | 'tasks'>
+export type Facts = Pick<ToolRecovery, 'waits' | 'waitRequest' | 'tasks' | 'state'>
+
+// The call as it stands while its wait is open; a closing settles it as interrupted, withdrawn or stopped.
+const SUSPENDED = { phase: 'suspended' } as unknown as ToolRecovery['state']
+
+export function settledBy(withdrawn: boolean): ToolRecovery['state'] {
+  return {
+    phase: 'settled',
+    terminal: {
+      kind: 'interrupted',
+      cause: { kind: 'control', operation: 'op-c1/control/1', withdrawn },
+    },
+  } as unknown as ToolRecovery['state']
+}
 
 export function facts(change: Partial<Facts> = {}): Facts {
   return {
     waits: [waitRecord('open')],
     waitRequest: { wait: WAIT, request: JSON.stringify({ dispatch: accepted.id }) },
     tasks: [],
+    state: SUSPENDED,
     ...change,
   }
 }

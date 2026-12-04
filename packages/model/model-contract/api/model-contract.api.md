@@ -2095,12 +2095,12 @@ export declare function namedCallProducts(parts: readonly ResultPart[]): {
 ## 声明文件 `output-schema.d.ts`
 
 ```ts
-import { type JsonValue } from '@omne-harness/json-text';
-import { type Outcome } from '@omne-harness/operation-result';
-export declare function outputSchemaDefect(schema: JsonValue): string | null;
-export declare function outputMisfit(schema: JsonValue, value: JsonValue): string | null;
-export declare function readOutputSchema(value: unknown): Outcome<JsonValue, string>;
-export declare function outputValueOf(schema: JsonValue, reply: string): Outcome<unknown, string>;
+import type { JsonValue } from '@omne-harness/json-text';
+import type { Outcome } from '@omne-harness/operation-result';
+export declare const outputSchemaDefect: (schema: JsonValue) => string | null;
+export declare const outputMisfit: (schema: JsonValue, value: JsonValue) => string | null;
+export declare const readOutputSchema: (value: unknown) => Outcome<JsonValue, string>;
+export declare const outputValueOf: (schema: JsonValue, reply: string) => Outcome<unknown, string>;
 ```
 
 ## 声明文件 `profile-codec.d.ts`
