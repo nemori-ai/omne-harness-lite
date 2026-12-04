@@ -70,18 +70,25 @@ export function wireLimits(
 }
 
 type Seen = Readonly<{ path: string; reference: ContentReference }>
-function referencesOf(request: LlmModelRequest): readonly Seen[] {
+function occurrencesOf(request: LlmModelRequest): readonly Seen[] {
   const seen: Seen[] = []
   const visit = (block: ContentBlock, path: string): void => {
     if (!block.visibility.toModel || !('ref' in block)) return
-    if (!seen.some(each => sameReference(each.reference, block.ref)))
-      seen.push({ path, reference: block.ref })
+    seen.push({ path, reference: block.ref })
   }
   for (const [index, block] of request.system.entries()) visit(block, `/system/${index}`)
   for (const [index, message] of request.messages.entries())
     for (const [part, block] of message.blocks.entries())
       visit(block as ContentBlock, `/messages/${index}/blocks/${part}`)
   return seen
+}
+const keyOf = (reference: ContentReference): string =>
+  JSON.stringify([reference.storage, reference.key, reference.digest])
+function referencesOf(request: LlmModelRequest): readonly Seen[] {
+  const seen = new Map<string, Seen>()
+  for (const each of occurrencesOf(request))
+    if (!seen.has(keyOf(each.reference))) seen.set(keyOf(each.reference), each)
+  return [...seen.values()]
 }
 
 const absent = (diagnostic: string): MaterializeFailure => ({
@@ -121,9 +128,13 @@ export async function readOne(
 }
 
 export function imageSubjects(request: LlmModelRequest): readonly ContentReference[] {
-  return referencesOf(request)
-    .map(({ reference }) => reference)
-    .filter(reference => reference.mediaType.startsWith('image/'))
+  const newest = new Map<string, ContentReference>()
+  for (const { reference } of occurrencesOf(request)) {
+    if (!reference.mediaType.startsWith('image/')) continue
+    newest.delete(keyOf(reference))
+    newest.set(keyOf(reference), reference)
+  }
+  return [...newest.values()]
 }
 
 /** Reads what the request refers to, at this materialization and by reference (MD-45). */
