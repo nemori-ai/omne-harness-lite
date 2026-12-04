@@ -4388,8 +4388,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:be6990757bc7f7f5f429e262956cc9ead874fc4391208d7af60b846b87db8c61";
-export declare const SESSION_RELEASE_DIGEST = "sha256:be6990757bc7f7f5f429e262956cc9ead874fc4391208d7af60b846b87db8c61";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:8bd2e22d22df2959381f2b22375bea57808bd0966c85c99afa54a68bc9205c72";
+export declare const SESSION_RELEASE_DIGEST = "sha256:8bd2e22d22df2959381f2b22375bea57808bd0966c85c99afa54a68bc9205c72";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -4496,7 +4496,7 @@ export type SourceReach = 'unreachable' | 'waiting' | 'not-interpreted';
 export type SourceReachQuestion = Readonly<{
     snapshot: Pick<WorkSnapshot, 'entriesProgress' | 'pending' | 'backgroundPlaceholders' | 'backgroundCalls'>;
     execution: string;
-    toolEntriesThrough: string | null;
+    toolEntriesThrough: string;
     named: readonly string[];
     background: InputSourceName;
 }>;

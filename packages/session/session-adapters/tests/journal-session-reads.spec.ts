@@ -32,7 +32,11 @@ describe('the sources of a batch, from what Session admitted (AG-61)', () => {
   it('an input no admission names is not given a source: the batch is unavailable', () => {
     const answer = provenanceOf([input('input-1')], new Map(), undefined)
     expect(answer).toEqual({
-      failure: { kind: 'unavailable', owner: 'session-log', diagnostic: expect.any(String) },
+      failure: {
+        kind: 'unavailable',
+        owner: 'session-log',
+        diagnostic: 'no admission names the source of input-1',
+      },
     })
   })
 })
@@ -56,7 +60,10 @@ describe('whether named sources still reach, from the journal entries and the sn
     expect(ask([tool, model], snapshot(null))).toMatchObject({ failure: { kind: 'unavailable' } })
     expect(ok(ask([tool, model], snapshot('1')))).toBe('unreachable')
     expect(ask([tool, model, tool], snapshot('1'))).toMatchObject({
-      failure: { kind: 'unavailable' },
+      failure: {
+        kind: 'unavailable',
+        diagnostic: 'Session has not consumed every entry Tool delivered to the execution',
+      },
     })
   })
 
@@ -66,6 +73,12 @@ describe('whether named sources still reach, from the journal entries and the sn
   })
 
   it('a session with no work state cannot tell', () => {
-    expect(ask([], null)).toMatchObject({ failure: { kind: 'unavailable', owner: 'session-log' } })
+    expect(ask([], null)).toMatchObject({
+      failure: {
+        kind: 'unavailable',
+        owner: 'session-log',
+        diagnostic: 'the session holds no work state',
+      },
+    })
   })
 })

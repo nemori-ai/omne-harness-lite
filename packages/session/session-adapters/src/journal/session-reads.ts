@@ -68,7 +68,7 @@ export function reachOf(
   const judged = judgeSourceReach({
     snapshot,
     execution: String(question.execution),
-    toolEntriesThrough: last < 0 ? null : String(last + 1),
+    toolEntriesThrough: String(last + 1),
     named: question.sources,
     background,
   })

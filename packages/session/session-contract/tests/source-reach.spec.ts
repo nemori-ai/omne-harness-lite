@@ -18,11 +18,7 @@ import {
 const BACKGROUND = TESTING_SOURCES.outcome
 const OTHER = 'test.other' as InputSourceName
 
-async function judged(
-  c: Scene,
-  named: readonly InputSourceName[],
-  toolEntriesThrough: string | null = null,
-) {
+async function judged(c: Scene, named: readonly InputSourceName[], toolEntriesThrough = '0') {
   const snapshot = await c.s.read()
   const question: SourceReachQuestion = {
     snapshot,
@@ -38,7 +34,7 @@ describe('whether the background outcomes of a session can still bring an input 
   it('cannot tell while the execution holds entries from Tool past what Session consumed', async () => {
     const c = await bound()
     expect(await judged(c, [BACKGROUND], '1')).toBe('not-interpreted')
-    expect(await judged(c, [BACKGROUND], null)).toBe('unreachable')
+    expect(await judged(c, [BACKGROUND], '0')).toBe('unreachable')
     succeeded(await commitEntries(c, observation(c, 'p', 0, [[backgrounded]])), 'placeholder')
     expect(await judged(c, [BACKGROUND], '1')).toBe('waiting')
     expect(await judged(c, [BACKGROUND], '2')).toBe('not-interpreted')
@@ -65,6 +61,38 @@ describe('whether the background outcomes of a session can still bring an input 
       named: [BACKGROUND],
       background: BACKGROUND,
     }
+    expect(judgeSourceReach(question)).toBe('unreachable')
+  })
+
+  it('reads what Session consumed of this execution on the channel of Tool entries, not of another execution or channel', async () => {
+    const c = await bound()
+    const snapshot = await c.s.read()
+    const decoys = [
+      { execution: 'another-execution', channel: 'tool-received', position: '9', through: '9' },
+      { execution: c.execution, channel: 'model-received', position: '9', through: '9' },
+      ...(snapshot.entriesProgress ?? []),
+    ]
+    const question = {
+      snapshot: { ...snapshot, entriesProgress: decoys },
+      execution: c.execution,
+      toolEntriesThrough: '3',
+      named: [BACKGROUND],
+      background: BACKGROUND,
+    } as SourceReachQuestion
+    expect(judgeSourceReach(question)).toBe('not-interpreted')
+  })
+
+  it('answers unreachable for a snapshot that holds no background placeholders at all', async () => {
+    const c = await bound()
+    const older: Record<string, unknown> = { ...(await c.s.read()) }
+    delete older['backgroundPlaceholders']
+    const question = {
+      snapshot: older,
+      execution: c.execution,
+      toolEntriesThrough: '0',
+      named: [BACKGROUND],
+      background: BACKGROUND,
+    } as unknown as SourceReachQuestion
     expect(judgeSourceReach(question)).toBe('unreachable')
   })
 

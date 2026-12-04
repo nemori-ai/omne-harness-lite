@@ -42,8 +42,7 @@ export function loopNodeVariant(
 ): LoopNodeVariant | LoopPersonVariant | null {
   return (
     entry.variants.find(variant => {
-      const written = literals[variant.field]
-      if (!Object.hasOwn(literals, variant.field) || written === undefined) return false
+      const written = literals[variant.field] ?? null
       return 'listed' in variant ? Array.isArray(written) : sameData(written, variant.equals)
     }) ?? null
   )
