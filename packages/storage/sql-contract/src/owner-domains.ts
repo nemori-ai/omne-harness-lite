@@ -22,6 +22,11 @@ export function slotDomainOf(tenant: string, slot: string): string {
   return named('slot', tenant, slot)
 }
 
+/** A domain whose commits are synced when asked, not at every commit: one owner's own facts. */
+export function isOwnerDomain(domain: string): boolean {
+  return domain.startsWith('session/') || domain.startsWith('slot/')
+}
+
 /** Where the facts of one owner live, asked by that owner's storage before every commit and read. */
 export interface OwnerDomainAccess {
   session(input: Readonly<{ tenant: string; session: string }>): Promise<TenantDomainLookupResult>

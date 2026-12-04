@@ -21,6 +21,7 @@ import {
 import { workOf } from './work-carried.ts'
 import { readCompactionWindow } from './compaction-window.ts'
 import { planSessionDirectory } from './session-list.ts'
+import { pendingReasons } from './pending-reasons.ts'
 import { readCompactionState, writeCompactionState } from './state-rows.ts'
 import { assignPositions, big, definite, oneRow, packed, text } from './support.ts'
 

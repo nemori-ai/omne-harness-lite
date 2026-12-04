@@ -130,6 +130,10 @@ const directoryMigrationRef = Object.freeze({
   owner: SESSION_DIRECTORY_MIGRATION.owner,
   id: SESSION_DIRECTORY_MIGRATION.id,
 })
+const directoryCacheMigrationRef = Object.freeze({
+  owner: DIRECTORY_CACHE_MIGRATION.owner,
+  id: DIRECTORY_CACHE_MIGRATION.id,
+})
 const recordMigrationRef = Object.freeze({
   owner: EXECUTION_RECORD_MIGRATION.owner,
   id: EXECUTION_RECORD_MIGRATION.id,
@@ -408,6 +412,27 @@ export const HANDLERS: readonly Handler[] = [
     tables: SCOPE_INDEX_TABLES,
     migrations: [directoryMigrationRef],
     maxRowsRead: 1,
+  },
+  {
+    handler: 'session.directory-expected',
+    file: 'read-directory-expected',
+    tables: ['sl_directory_cache'],
+    migrations: [directoryCacheMigrationRef],
+    maxRowsRead: 1,
+  },
+  {
+    handler: 'session.directory-current',
+    file: 'read-directory-current',
+    tables: ['sl_session_list', 'sl_session_archive', 'sl_pending_idx', 'sl_scope_idx'],
+    migrations: [directoryMigrationRef],
+    maxRowsRead: 300,
+  },
+  {
+    handler: 'session.directory-scan',
+    file: 'scan-directory',
+    tables: ['sl_session_list'],
+    migrations: [directoryMigrationRef],
+    maxRowsRead: 1000,
   },
   {
     handler: 'session.history-root',

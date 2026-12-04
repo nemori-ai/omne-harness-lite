@@ -180,6 +180,7 @@ export async function governanceAdoptionWorld(
     return {
       combinationVersion: combination.combinationVersion,
       manifestDigest: combination.manifestDigest,
+      participants: [...participants],
     }
   }
   const metadata = await register('metadata', ['governance.metadata-plan', 'governance.activation'])

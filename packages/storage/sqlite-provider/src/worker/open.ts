@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite'
-import type { StorageScope } from '@omne-harness/sql-contract'
+import { isOwnerDomain, type StorageScope } from '@omne-harness/sql-contract'
 
 export const MIN_SQLITE_VERSION = '3.51.3'
 
@@ -48,9 +48,13 @@ export function applyPragmas(
   return { kind: 'ok' }
 }
 
-/** A tenant domain takes a commit without a sync: the provider syncs its log when asked. A system domain syncs at every commit. */
-export function applySyncMode(db: DatabaseSync, scope: StorageScope): PragmaJudgement {
-  if (scope.kind === 'system') return { kind: 'ok' }
+/** Shared domains keep every commit on disk; a domain that belongs to one owner syncs when asked. */
+export function applySyncMode(
+  db: DatabaseSync,
+  scope: StorageScope,
+  domain: string,
+): PragmaJudgement {
+  if (scope.kind === 'system' || !isOwnerDomain(domain)) return { kind: 'ok' }
   db.exec('pragma synchronous = NORMAL')
   return read(db, 'synchronous') === 1
     ? { kind: 'ok' }
