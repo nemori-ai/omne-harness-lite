@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import type { PiTransportLimits } from '../src/config.ts'
 import type { PiChatBinding, PiFamilyContributions } from '../src/family.ts'
 import { MEDIA_OMITTED_TEXT } from '../src/media-fit.ts'
-import type { PiMediaReader } from '../src/media.ts'
+import { imageSubjects, type PiMediaReader } from '../src/media.ts'
 import { openNetwork, type NetworkInternals } from '../src/network.ts'
 import { createPiTransport, type PiTransport } from '../src/transport.ts'
 import {
@@ -17,6 +17,7 @@ import {
   REQUEST,
   SUPPLIER,
 } from './support/test-family.ts'
+import { documentBlock } from './support/chat-record.ts'
 
 const ROUTE_URL = 'https://127.0.0.1:9/v1/chat/completions'
 const IMAGE_LIMITS: ModelMediaLimits = {
@@ -137,7 +138,7 @@ function setup(
   requestBytes?: number,
 ): {
   reads: Read[]
-  prepare(): Promise<PreparedTransport>
+  prepare(request?: LlmModelRequest): Promise<PreparedTransport>
 } {
   const probe: Probe = {
     encoded: 0,
@@ -192,8 +193,8 @@ function setup(
   transports.push(built)
   return {
     reads,
-    async prepare() {
-      const prepared = await built.transport.prepare(PICTURES, SUPPLIER, { resent: [] })
+    async prepare(request = PICTURES) {
+      const prepared = await built.transport.prepare(request, SUPPLIER, { resent: [] })
       if (!('ok' in prepared)) throw new Error(`prepare failed: ${JSON.stringify(prepared)}`)
       return prepared.ok
     },
@@ -261,6 +262,38 @@ describe('the whole-request limit of an LLM request', () => {
     })
     if (sent.failure.kind !== 'over-limit') throw new Error('expected an over-limit failure')
     expect(Number(sent.failure.actual)).toBeGreaterThan(100)
+  })
+
+  it('refuses a request without images that is over the limit, without reading anything', async () => {
+    const { reads, prepare } = setup(10)
+    const sent = await materializeOf(await prepare(REQUEST))
+    if (!('failure' in sent) || sent.failure.kind !== 'over-limit')
+      throw new Error(`expected an over-limit refusal: ${JSON.stringify(sent)}`)
+    expect([sent.failure.metric, sent.failure.limit, reads]).toEqual(['request-bytes', '10', []])
+    expect(Number(sent.failure.actual)).toBeGreaterThan(10)
+  })
+
+  it('sends a body exactly at the limit, and refuses it one byte under', async () => {
+    const measured = await materializeOf(await setup(10).prepare(REQUEST))
+    if (!('failure' in measured) || measured.failure.kind !== 'over-limit')
+      throw new Error('expected the measuring refusal')
+    const size = Number(measured.failure.actual)
+    const at = await materializeOf(await setup(size).prepare(REQUEST))
+    if ('failure' in at)
+      throw new Error(`expected a send at the limit: ${JSON.stringify(at.failure)}`)
+    await at.close()
+    const under = await materializeOf(await setup(size - 1).prepare(REQUEST))
+    expect('failure' in under && under.failure).toMatchObject({
+      kind: 'over-limit',
+      actual: String(size),
+    })
+  })
+
+  it('fits only the images of a request, never a document it refers to', () => {
+    const document = judgeContentBlock(documentBlock('d'))
+    if (!('ok' in document)) throw new Error('the test built a refused document block')
+    const request = { ...REQUEST, system: [document.ok, referenceBlock('a')] }
+    expect(imageSubjects(request).map(each => each.key)).toEqual(['a'])
   })
 
   it('takes the limit the profile declares over the one the deployment gives', async () => {

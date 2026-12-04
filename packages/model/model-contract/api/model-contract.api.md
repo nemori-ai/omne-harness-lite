@@ -351,6 +351,7 @@
 - `ModelTextTokenizer` · `tokenizer.d.ts`
 - `ModelToolPayloadAdapter` · `provider-protocol.d.ts`
 - `ModelTransport` · `provider-protocol.d.ts`
+- `OmittedMedium` · `provider-protocol.d.ts`
 - `OutputWithheld` · `profile.d.ts`
 - `PreparedTransport` · `provider-protocol.d.ts`
 - `ProductFact` · `provider-protocol.d.ts`
@@ -2725,7 +2726,13 @@ export type MediaRefusal = Readonly<{
     reason: 'over-limit';
     limit: string;
 }>);
-export type MaterializeFailure = TransportFailure | MediaRefusal;
+export type RequestRefusal = Readonly<{
+    kind: 'over-limit';
+    metric: 'request-bytes';
+    limit: string;
+    actual: string;
+}>;
+export type MaterializeFailure = TransportFailure | MediaRefusal | RequestRefusal;
 export type CallAccountReport = Omit<CallAccount, 'subject' | 'receipt'>;
 export type ProviderDiagnostic = Readonly<{
     kind: 'replay-omitted';
@@ -2825,11 +2832,17 @@ export type MaterializedMedium = Readonly<{
     mediaType: string;
     bytes: string;
 }>;
+export type OmittedMedium = Readonly<{
+    reference: ContentReference;
+    reason: 'request-over-limit';
+    placeholder: string;
+}>;
 export type MaterializationReceipt = Readonly<{
     supplier: Adoption;
     representation: Adoption;
     payloadDigest: string;
     media?: readonly MaterializedMedium[];
+    omitted?: readonly OmittedMedium[];
     replayFormat?: string;
     replayPrefix?: string;
     replayCarried?: true;
@@ -3179,7 +3192,7 @@ export interface ModelProvider<P> {
 
 ```ts
 export type { ActorRef, FixedRequestHead } from '../root.ts';
-export type { CallAccountReport, CommitQuery, CostLookupAnswer, DispatchPlan, ExecutionRef, IndependentModelFact, LateDispatchFact, LiveFact, LiveInput, LiveSession, MaterializedLiveTransport, MaterializedTransport, ModelClock, ModelCommands, ModelInstanceDirectory, ModelInstanceHost, MaterializeFailure, JobAnswer, JobCancelAnswer, JobHandle, MediaRefusal, ModelMedia, ModelMediaFailure, ModelMediaLimits, ModelMediaSource, ModelProductStore, ProductStoreFailure, ModelProvider, ModelRetryPolicy, ModelSendBoundary, ModelToolPayloadAdapter, ModelTransport, PreparedTransport, ProviderDiagnostic, Publication, RecoveryRecord, ControlRecord, CallOrigin, SendDemand, SendResult, TransportDispatch, TransportFact, ProductFact, SentFact, TransportTermination, WriteContext, } from '../provider-protocol.ts';
+export type { CallAccountReport, CommitQuery, CostLookupAnswer, DispatchPlan, ExecutionRef, IndependentModelFact, LateDispatchFact, LiveFact, LiveInput, LiveSession, MaterializedLiveTransport, MaterializedTransport, ModelClock, ModelCommands, ModelInstanceDirectory, ModelInstanceHost, MaterializeFailure, JobAnswer, JobCancelAnswer, JobHandle, MediaRefusal, ModelMedia, ModelMediaFailure, ModelMediaLimits, ModelMediaSource, OmittedMedium, ModelProductStore, ProductStoreFailure, ModelProvider, ModelRetryPolicy, ModelSendBoundary, ModelToolPayloadAdapter, ModelTransport, PreparedTransport, ProviderDiagnostic, Publication, RecoveryRecord, ControlRecord, CallOrigin, SendDemand, SendResult, TransportDispatch, TransportFact, ProductFact, SentFact, TransportTermination, WriteContext, } from '../provider-protocol.ts';
 export type { CalibratedInputMeter, MeterCalibration, ModelChoices, ModelProfileMaintenance, ModelProfiles, ModelRequestPreparation, OutputWithheld, ProfileChange, ReplayBinding, ReplayDiagnostic, ReplayOmission, ReplayProjection, ReplayProjectionInput, ReplayTreatment, } from '../profile.ts';
 export type { ModelTextTokenizer, TokenizationFailure, TokenizationSegment } from '../tokenizer.ts';
 export type { ModelDecisionPreparation } from '../decision-preparation.ts';
