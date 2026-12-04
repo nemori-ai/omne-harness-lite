@@ -174,7 +174,6 @@ function listProducts(body: Record<string, unknown>): readonly Listed[] {
   return found
 }
 
-/** The cost a finished job reports itself, for the interfaces whose answer carries it. */
 function reportedCostOf(body: Record<string, unknown>): number | null {
   const usage = body['usage']
   if (typeof usage !== 'object' || usage === null) return null
@@ -331,7 +330,6 @@ export async function followJob(
     return finished([{ kind: 'ended', termination: { kind: 'interrupted', stop: 'confirmed' } }])
   if (FAILED.has(state)) return failed('output-unavailable', 'job-failed', null)
   if (!COMPLETED.has(state)) return failed('upstream-protocol', 'job-status-unknown', null)
-  // An interface that answers the job at one address names its products in the answer itself.
   if (job.result === null) {
     const listed = listProducts(body ?? {})
     if (listed.length === 0) return failed('upstream-protocol', 'job-without-result-address', null)

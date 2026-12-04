@@ -356,6 +356,9 @@ export interface ModelCommands<P> {
     input: Mutation<P> &
       Readonly<{ intent: Extract<ControlState, { kind: 'requested' }>['intent'] }>,
   ): Reply<ControlState>
+  recordPropagation(
+    input: WriteContext & Readonly<{ propagation: 'sent' | 'unavailable' }>,
+  ): Reply<ControlState>
   acquireRead(input: Mutation<P> & Readonly<{ result: ResultVersion }>): Reply<ReadStart>
   nextRead(input: CallAccess<P> & Readonly<{ read: ReadId; after: string }>): Reply<ReadState>
   endRead(input: CallAccess<P> & Readonly<{ read: ReadId }>): Reply<ReadState>

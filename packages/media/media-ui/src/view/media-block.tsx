@@ -423,7 +423,6 @@ function Player(props: MediaBlockProps & { readonly medium: Reference }) {
   return <audio className="omne-media-player" controls autoPlay src={shown.url} />
 }
 
-/** A file block whose type is a video plays in place; it starts only when the reader asks. */
 function Video(props: MediaBlockProps & { readonly medium: Reference }) {
   const shown = useAddress(props, props.medium, true)
   if (shown.kind === 'reading') return <LoadingState label="正在读视频…" />

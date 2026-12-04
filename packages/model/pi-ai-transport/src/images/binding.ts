@@ -51,7 +51,6 @@ const NOT_DECLARED: TransportFailure = Object.freeze({
 
 type Wire = Readonly<Record<string, string | number | boolean>>
 
-/** The body of one generation: the model, each parameter given under its wire field, and a stream asked for unless the interface answers a job. */
 function bodyOf(
   binding: PiGenerationBinding,
   parameters: readonly GenerationParameter[],
