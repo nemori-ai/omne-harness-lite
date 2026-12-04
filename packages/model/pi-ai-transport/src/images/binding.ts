@@ -26,7 +26,7 @@ export function bindGeneration(
   supplier: Supplier,
   endpoint: GenerationEndpoint,
 ): PiGenerationBinding {
-  const { output, parameters, wire, usage } = record.generation
+  const { output, parameters, wire, fixed, usage } = record.generation
   return Object.freeze({
     supplier,
     adoption: recordAdoption(owner, record),
@@ -34,6 +34,7 @@ export function bindGeneration(
     output,
     parameters,
     wire,
+    ...(fixed === undefined ? {} : { fixed }),
     ...(usage === undefined ? {} : { usage }),
     release: async () => {},
   })
@@ -56,9 +57,10 @@ function bodyOf(
   binding: PiGenerationBinding,
   parameters: readonly GenerationParameter[],
 ): Wire | null {
-  const jobbed = PROTOCOLS[binding.endpoint].framing === 'job'
-  const body: Record<string, string | number | boolean> =
-    binding.endpoint === 'queue' ? {} : { model: binding.supplier.model }
+  const body: Record<string, string | number | boolean> = {
+    ...binding.fixed,
+    ...(binding.endpoint === 'queue' ? {} : { model: binding.supplier.model }),
+  }
   for (const { name, value } of parameters) {
     const field = binding.wire[name]
     const declared = binding.parameters.find(each => each.name === name)
@@ -69,7 +71,7 @@ function bodyOf(
         ? Number(written)
         : written
   }
-  if (!jobbed) body['stream'] = true
+  if (binding.endpoint === 'images') body['stream'] = true
   return body
 }
 
@@ -226,6 +228,47 @@ function videosDecoderOf(): PiResponseDecoder<SentFact> {
   }
 }
 
+function mediaDecoderOf(
+  binding: PiGenerationBinding,
+  accounting: RouteAccounting,
+): PiResponseDecoder<SentFact> {
+  let taken = false
+  return {
+    accept() {
+      return { failure: protocol('media-answer-not-bytes') }
+    },
+    acceptProduct({ mediaType, files }) {
+      if (taken) return { failure: protocol('media-second-product') }
+      taken = true
+      return {
+        ok: [
+          {
+            kind: 'product',
+            index: '0',
+            output: binding.output,
+            mediaType,
+            bytes: files.read(0),
+          },
+        ],
+      }
+    },
+    end() {
+      if (!taken) return { failure: protocol('media-no-product') }
+      return {
+        ok: [
+          { kind: 'account', event: ACCOUNT_EVENT, value: reportOf(null, accounting) },
+          { kind: 'ended', termination: { kind: 'completed', reason: 'stop' } },
+        ],
+      }
+    },
+    refused(status) {
+      return status === 400
+        ? { cause: 'input-rejected', diagnostic: 'generation-refused', upstreamStatus: '400' }
+        : null
+    },
+  }
+}
+
 /** How one generation is written for a binding, and how its events are read back; the frames bound a product. */
 export function generationCodec(
   binding: PiGenerationBinding,
@@ -243,7 +286,9 @@ export function generationCodec(
       return { ok: { body: read.value, diagnostics: [], replayPrefix: '', replayCarried: false } }
     },
     createDecoder: accounting => {
-      if (PROTOCOLS[binding.endpoint].framing === 'job')
+      const framing = PROTOCOLS[binding.endpoint].framing
+      if (framing === 'media') return mediaDecoderOf(binding, accounting)
+      if (framing === 'job')
         return binding.endpoint === 'videos' ? videosDecoderOf() : queueDecoderOf()
       return decoderOf(binding, accounting)
     },

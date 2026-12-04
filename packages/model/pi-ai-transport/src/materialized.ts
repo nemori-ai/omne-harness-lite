@@ -29,7 +29,7 @@ export type MaterializedHandle = MaterializedTransport
 
 export type MaterializeInput = Readonly<{
   config: CheckedConfig
-  route: CheckedRoute & Readonly<{ framing: 'events' | 'whole' | 'job' }>
+  route: CheckedRoute & Readonly<{ framing: 'events' | 'whole' | 'job' | 'media' }>
   supplier: Supplier
   resent: TransportDispatch['resent']
   send: PiRequestSend
@@ -272,7 +272,9 @@ function createMaterialized(
         accept:
           route.framing === 'whole' || route.framing === 'job'
             ? 'application/json'
-            : 'text/event-stream',
+            : route.framing === 'media'
+              ? '*/*'
+              : 'text/event-stream',
       },
       body: held.body,
       connectTimeoutMs: config.limits.connectTimeoutMs,
@@ -319,6 +321,7 @@ function createMaterialized(
       replayCarried: input.replayCarried,
       onResponseBody: config.onResponseBody,
       connectRetries: () => connectRetries,
+      resources: config.network,
     })
   }
 

@@ -9,7 +9,11 @@ import {
 } from '@omne-harness/pi-ai-openai'
 import { createDeepSeekFamily } from '@omne-harness/pi-ai-deepseek'
 import { createFalFamily } from '@omne-harness/pi-ai-fal'
-import { createGoogleFamily, createGoogleVideoFamily } from '@omne-harness/pi-ai-google'
+import {
+  createGoogleFamily,
+  createGoogleSpeechFamily,
+  createGoogleVideoFamily,
+} from '@omne-harness/pi-ai-google'
 import { createGlmFamily } from '@omne-harness/pi-ai-glm'
 import { createJevFamily } from '@omne-harness/pi-ai-jev'
 import { createKimiFamily } from '@omne-harness/pi-ai-kimi'
@@ -50,5 +54,6 @@ export function releaseFamilies(
     createOpenAiImagesFamily(),
     createFalFamily(),
     createGoogleVideoFamily(),
+    createGoogleSpeechFamily(),
   ])
 }

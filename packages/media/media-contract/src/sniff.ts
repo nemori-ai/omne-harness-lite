@@ -5,6 +5,9 @@ type Signature = Readonly<{
   mediaType: string
   offset: number
   bytes: readonly number[]
+  /** Bits compared instead of whole bytes, and the shortest head the signature can be read from. */
+  masks?: readonly number[]
+  minLength?: number
   also?: Readonly<{ offset: number; bytes: readonly number[] }>
 }>
 
@@ -26,11 +29,18 @@ const SIGNATURES: readonly Signature[] = [
     also: { offset: 8, bytes: ascii('WAVE') },
   },
   { mediaType: 'video/mp4', offset: 4, bytes: ascii('ftyp') },
+  { mediaType: 'audio/mpeg', offset: 0, bytes: ascii('ID3'), minLength: 10 },
+  { mediaType: 'audio/mpeg', offset: 0, bytes: [0xff, 0xe0], masks: [0xff, 0xe0], minLength: 4 },
   { mediaType: 'application/pdf', offset: 0, bytes: ascii('%PDF-') },
 ]
 
-function at(head: Uint8Array, offset: number, bytes: readonly number[]): boolean {
-  return bytes.every((byte, index) => head[offset + index] === byte)
+function at(
+  head: Uint8Array,
+  offset: number,
+  bytes: readonly number[],
+  masks: readonly number[] = [],
+): boolean {
+  return bytes.every((byte, index) => (head[offset + index]! & (masks[index] ?? 0xff)) === byte)
 }
 
 /** The media types this group takes in. A type outside it is refused before any byte. */
@@ -58,7 +68,8 @@ export function matchesMediaType(mediaType: string, bytes: Uint8Array): boolean 
 /** The media type the first bytes show, or null when they show none of the known types. */
 export function sniffMediaType(head: Uint8Array): string | null {
   for (const signature of SIGNATURES) {
-    if (!at(head, signature.offset, signature.bytes)) continue
+    if (head.length < (signature.minLength ?? signature.offset + signature.bytes.length)) continue
+    if (!at(head, signature.offset, signature.bytes, signature.masks ?? [])) continue
     if (signature.also && !at(head, signature.also.offset, signature.also.bytes)) continue
     return signature.mediaType
   }
@@ -106,4 +117,34 @@ export function wavFacts(
     offset += 8 + size + (size % 2)
   }
   return null
+}
+
+/** The facts of an MPEG-1 Layer III file: an ID3v2 tag is skipped, and the first frame gives the rate. */
+export function mp3Facts(
+  bytes: Uint8Array,
+): { durationMs: number; sampleRate: number; channels: number } | null {
+  let start = 0
+  if (bytes.length >= 10 && bytes[0] === 0x49 && bytes[1] === 0x44 && bytes[2] === 0x33) {
+    const size =
+      ((bytes[6]! & 0x7f) << 21) |
+      ((bytes[7]! & 0x7f) << 14) |
+      ((bytes[8]! & 0x7f) << 7) |
+      (bytes[9]! & 0x7f)
+    start = 10 + size + ((bytes[5]! & 0x10) === 0x10 ? 10 : 0)
+  }
+  if (start + 4 > bytes.length) return null
+  if (bytes[start] !== 0xff || (bytes[start + 1]! & 0xe0) !== 0xe0) return null
+  const bits = bytes.subarray(start, start + 4)
+  if (((bits[1]! >> 3) & 0x03) !== 0x03 || ((bits[1]! >> 1) & 0x03) !== 0x01) return null
+  const bitrates = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320]
+  const rates = [44_100, 48_000, 32_000]
+  const bitrate = bitrates[(bits[2]! >> 4) & 0x0f]
+  const sampleRate = rates[(bits[2]! >> 2) & 0x03]
+  if (bitrate === undefined || bitrate === 0 || sampleRate === undefined) return null
+  const samples = bytes.length - start
+  return {
+    durationMs: Math.round((samples * 8 * 1000) / (bitrate * 1000)),
+    sampleRate,
+    channels: (bits[3]! & 0xc0) === 0xc0 ? 1 : 2,
+  }
 }

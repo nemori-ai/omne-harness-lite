@@ -40,6 +40,15 @@ it('lists one catalog model per official profile of the provider, by the name th
       maxProducts: '1',
       enabled: false,
     },
+    {
+      kind: 'generation',
+      model: 'google/gemini-3.8-flash-tts',
+      title: 'google/gemini-3.8-flash-tts',
+      input: ['text'],
+      output: ['voice'],
+      maxProducts: '1',
+      enabled: false,
+    },
   ])
   expect(catalog.filter(entry => entry.kind === 'decisions')).toEqual([
     {

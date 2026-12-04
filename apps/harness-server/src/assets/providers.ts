@@ -18,6 +18,7 @@ const OPENROUTER_BODY = {
     { protocol: 'decisions', url: 'https://openrouter.ai/api/alpha/decisions' },
     { protocol: 'images', url: 'https://openrouter.ai/api/v1/images', endMarker: '[DONE]' },
     { protocol: 'videos', url: 'https://openrouter.ai/api/v1/videos' },
+    { protocol: 'speech', url: 'https://openrouter.ai/api/v1/audio/speech' },
   ],
   accounting: {
     place: 'openrouter',

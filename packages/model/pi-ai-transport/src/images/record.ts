@@ -12,6 +12,8 @@ export type GenerationRecordData = Readonly<{
     maxProducts: string
     parameters: readonly GenerationParameterDeclaration[]
     wire: Readonly<Partial<Record<GenerationParameterName, GenerationWireField>>>
+    /** Fields the interface requires of every request, written as they are. */
+    fixed?: Readonly<Record<string, string | number | boolean>>
     /** Where a queue reports what it billed; absent, no usage is reported. */
     usage?: GenerationUsage
   }>

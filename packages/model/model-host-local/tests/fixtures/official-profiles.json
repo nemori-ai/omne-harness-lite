@@ -6647,6 +6647,86 @@
     "suppliers": [
       {
         "adoption": {
+          "owner": "@omne-harness/pi-ai-fal",
+          "name": "fal-ai/kokoro/american-english",
+          "revision": "1",
+          "digest": "1a159d3544d34b97d4027d637a3187ec647edf75f09d53a74c90e685d5f5c190"
+        },
+        "provider": "fal",
+        "model": "fal-ai/kokoro/american-english"
+      }
+    ],
+    "fallback": false,
+    "input": [
+      "text"
+    ],
+    "output": [
+      "voice"
+    ],
+    "retryPolicy": {
+      "owner": "@omne-harness/model",
+      "name": "retry-policy/no-resend",
+      "revision": "1",
+      "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
+    },
+    "maxProducts": "1",
+    "parameters": [
+      {
+        "name": "prompt",
+        "required": true,
+        "value": {
+          "kind": "text",
+          "maxLength": "2000"
+        }
+      }
+    ],
+    "usageUnit": "1k-characters"
+  },
+  {
+    "kind": "generation",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-fal",
+          "name": "fal-ai/minimax-music/v2.6",
+          "revision": "1",
+          "digest": "a7d3abfe3430444aba2e309c1111fc24501dc494fc8f46dc7081886fee5a2be3"
+        },
+        "provider": "fal",
+        "model": "fal-ai/minimax-music/v2.6"
+      }
+    ],
+    "fallback": false,
+    "input": [
+      "text"
+    ],
+    "output": [
+      "voice"
+    ],
+    "retryPolicy": {
+      "owner": "@omne-harness/model",
+      "name": "retry-policy/no-resend",
+      "revision": "1",
+      "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
+    },
+    "maxProducts": "1",
+    "parameters": [
+      {
+        "name": "prompt",
+        "required": true,
+        "value": {
+          "kind": "text",
+          "maxLength": "2000"
+        }
+      }
+    ],
+    "usageUnit": "tracks"
+  },
+  {
+    "kind": "generation",
+    "suppliers": [
+      {
+        "adoption": {
           "owner": "@omne-harness/pi-ai-google-video",
           "name": "google/veo-3.1-lite",
           "revision": "1",
@@ -6706,6 +6786,55 @@
         "required": false,
         "value": {
           "kind": "switch"
+        }
+      }
+    ]
+  },
+  {
+    "kind": "generation",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-google-speech",
+          "name": "google/gemini-3.8-flash-tts",
+          "revision": "1",
+          "digest": "28c18a46f7e341daa91823b7d455570258ad7e412a58416a107491c6eb1b3194"
+        },
+        "provider": "openrouter",
+        "model": "google/gemini-3.8-flash-tts"
+      }
+    ],
+    "fallback": false,
+    "input": [
+      "text"
+    ],
+    "output": [
+      "voice"
+    ],
+    "retryPolicy": {
+      "owner": "@omne-harness/model",
+      "name": "retry-policy/no-resend",
+      "revision": "1",
+      "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
+    },
+    "maxProducts": "1",
+    "parameters": [
+      {
+        "name": "text",
+        "required": true,
+        "value": {
+          "kind": "text",
+          "maxLength": "4096"
+        }
+      },
+      {
+        "name": "voice",
+        "required": false,
+        "value": {
+          "kind": "choice",
+          "values": [
+            "Kore"
+          ]
         }
       }
     ]

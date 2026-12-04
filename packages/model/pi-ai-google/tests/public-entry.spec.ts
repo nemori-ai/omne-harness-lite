@@ -4,10 +4,13 @@ import * as root from '@omne-harness/pi-ai-google'
 it('the root entry exports the family factory, the profiles and the records', () => {
   expect(Object.keys(root).toSorted()).toEqual([
     'GOOGLE_RECORDS',
+    'GOOGLE_SPEECH_RECORDS',
     'GOOGLE_VIDEO_RECORDS',
     'createGoogleFamily',
+    'createGoogleSpeechFamily',
     'createGoogleVideoFamily',
     'officialGoogleProfiles',
+    'officialGoogleSpeechProfiles',
     'officialGoogleVideoProfiles',
   ])
 })
@@ -34,4 +37,13 @@ it('offers the Google video model as a generation profile', () => {
   })
   expect(profile?.kind).toBe('generation')
   expect(profile?.suppliers[0]?.model).toBe('google/veo-3.1-lite')
+})
+
+it('offers the Google speech model as a voice profile', () => {
+  const [profile] = root.officialGoogleSpeechProfiles({
+    retryPolicy: { owner: 'test', name: 'retry', revision: '1', digest: 'f'.repeat(64) },
+  })
+  expect(profile?.kind).toBe('generation')
+  expect(profile?.output).toEqual(['voice'])
+  expect(profile?.suppliers[0]?.model).toBe('google/gemini-3.8-flash-tts')
 })

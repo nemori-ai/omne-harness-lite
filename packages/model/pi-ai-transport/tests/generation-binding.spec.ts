@@ -278,3 +278,117 @@ describe('the events of a generation', () => {
     })
   })
 })
+
+describe('a record whose answer is one product', () => {
+  const SPEECH = {
+    name: 'google/gemini-3.8-flash-tts',
+    revision: '1',
+    route: { provider: 'openrouter', model: 'google/gemini-3.8-flash-tts' },
+    status: 'current',
+    generation: {
+      output: 'voice',
+      maxProducts: '1',
+      parameters: [
+        { name: 'text', required: true, value: { kind: 'text', maxLength: '4096' } },
+        { name: 'voice', required: false, value: { kind: 'choice', values: ['Kore'] } },
+      ],
+      wire: { text: { field: 'input' }, voice: { field: 'voice' } },
+    },
+  } as const
+  const MUSIC = {
+    ...SPEECH,
+    name: 'fal-ai/minimax-music/v2.6',
+    route: { provider: 'fal', model: 'fal-ai/minimax-music/v2.6' },
+    generation: {
+      ...SPEECH.generation,
+      parameters: [{ name: 'prompt', required: true, value: { kind: 'text', maxLength: '2000' } }],
+      wire: { prompt: { field: 'prompt' } },
+      fixed: { is_instrumental: true },
+    },
+  } as const
+  const supplierOf = (record: typeof SPEECH | typeof MUSIC): Supplier => ({
+    adoption: recordAdoption(OWNER, record),
+    provider: recordProvider(record),
+    model: record.name,
+    credential: { layer: 'official' },
+  })
+  const speechSend = () =>
+    sendOf(
+      bindGeneration(OWNER, SPEECH, supplierOf(SPEECH), 'speech'),
+      requestOf([
+        { name: 'text', value: 'read this' },
+        { name: 'voice', value: 'Kore' },
+      ]),
+      0,
+      {
+        maxDecisionBytes: undefined,
+        maxProductBytes: 1_048_576,
+        json: LIMITS.json,
+      },
+    )
+  const musicSend = () =>
+    sendOf(
+      bindGeneration(OWNER, MUSIC, supplierOf(MUSIC), 'speech'),
+      requestOf([{ name: 'prompt', value: 'a slow waltz' }]),
+      0,
+      {
+        maxDecisionBytes: undefined,
+        maxProductBytes: 8_388_608,
+        json: LIMITS.json,
+      },
+    )
+
+  it('writes the text under its wire field without asking for a stream', () => {
+    const paired = speechSend()
+    if (!('ok' in paired) || isLiveSend(paired.ok)) throw new Error(JSON.stringify(paired))
+    const encoded = paired.ok.encode([], [])
+    if (!('ok' in encoded)) throw new Error(JSON.stringify(encoded))
+    expect(JSON.parse(writeJsonText(encoded.ok.body))).toEqual({
+      model: 'google/gemini-3.8-flash-tts',
+      input: 'read this',
+      voice: 'Kore',
+    })
+  })
+
+  it('writes the fields the record fixes as they are', () => {
+    const paired = musicSend()
+    if (!('ok' in paired) || isLiveSend(paired.ok)) throw new Error(JSON.stringify(paired))
+    const encoded = paired.ok.encode([], [])
+    if (!('ok' in encoded)) throw new Error(JSON.stringify(encoded))
+    expect(JSON.parse(writeJsonText(encoded.ok.body))).toEqual({
+      model: 'fal-ai/minimax-music/v2.6',
+      is_instrumental: true,
+      prompt: 'a slow waltz',
+    })
+  })
+
+  it('takes the body as the product, then one account and the end, and refuses a second body', async () => {
+    const paired = speechSend()
+    if (!('ok' in paired) || isLiveSend(paired.ok)) throw new Error(JSON.stringify(paired))
+    const reading = paired.ok.createDecoder(ACCOUNTING)
+    expect(reading.accept(frameOf({ type: 'anything' }))).toEqual({
+      failure: {
+        cause: 'upstream-protocol',
+        diagnostic: 'media-answer-not-bytes',
+        upstreamStatus: null,
+      },
+    })
+    const files = {
+      path: () => '/tmp/does-not-matter',
+      read: () => new Uint8Array([1, 2, 3]),
+      discard: async () => {},
+    } as unknown as Parameters<NonNullable<typeof reading.acceptProduct>>[0]['files']
+    const facts = factsOf(
+      reading.acceptProduct?.({ into: '/tmp/x', mediaType: 'audio/wav', files }) ?? {
+        failure: null as never,
+      },
+    )
+    expect(facts[0]).toMatchObject({ kind: 'product', output: 'voice', mediaType: 'audio/wav' })
+    expect(
+      reading.acceptProduct?.({ into: '/tmp/x', mediaType: 'audio/wav', files }),
+    ).toMatchObject({
+      failure: { diagnostic: 'media-second-product' },
+    })
+    expect(factsOf(reading.end()).map(fact => fact.kind)).toEqual(['account', 'ended'])
+  })
+})

@@ -22,7 +22,13 @@ const REQUIRED: ModelNeed<'llm'> = {
 }
 
 const DECISION_ROUTES = ['openai/gpt-6-luna-decisions', 'typesafe/jev-1.13', 'typesafe/jev-1.14']
-const GENERATION_ROUTES = ['openai/gpt-image-2.6-flare', 'google/veo-3.1-lite']
+const GENERATION_ROUTES = [
+  'openai/gpt-image-2.6-flare',
+  'google/veo-3.1-lite',
+  'google/gemini-3.8-flash-tts',
+  'fal-ai/kokoro/american-english',
+  'fal-ai/minimax-music/v2.6',
+]
 
 describe('the official send sources', () => {
   it('name every official profile of the release families with the adoption the real profiles plugin resolves, and are official', async () => {
@@ -62,6 +68,7 @@ describe('the official send sources', () => {
       'deepseek/deepseek-v4-pro-0813',
       'deepseek/deepseek-v4.1-flash',
       'deepseek/deepseek-v4.1-flash-1017',
+      'google/gemini-3.8-flash-tts',
       'google/gemini-4-argon',
       'google/gemini-4-carbon',
       'google/gemini-4-hydrogen',
@@ -114,7 +121,7 @@ describe('the official send sources', () => {
       if (!('ok' in judged) || judged.ok.kind !== 'resolved')
         throw new Error(`${route}: not resolved`)
       const [supplier] = judged.ok.profile.definition.suppliers
-      expect(sources.filter(source => source.model === route)).toEqual([
+      expect(all.filter(source => source.model === route)).toEqual([
         expect.objectContaining({
           profile: judged.ok.profile.adoption,
           supplier: supplier.adoption,

@@ -23,7 +23,7 @@ export type DecisionsEndpoint = 'decisions' | 'decisions-v1'
 
 export type LiveEndpoint = 'live-sessions'
 
-export type GenerationEndpoint = 'images' | 'queue' | 'videos'
+export type GenerationEndpoint = 'images' | 'queue' | 'videos' | 'speech'
 
 export type ProviderEndpoint =
   | EngineEndpoint
@@ -31,7 +31,7 @@ export type ProviderEndpoint =
   | LiveEndpoint
   | GenerationEndpoint
 
-export type Framing = 'events' | 'whole' | 'socket' | 'job'
+export type Framing = 'events' | 'whole' | 'socket' | 'job' | 'media'
 
 /** Every interface a provider can offer, with the kind of model it serves and its framing. */
 export const PROTOCOLS = {
@@ -44,6 +44,7 @@ export const PROTOCOLS = {
   images: { kind: 'generation', framing: 'events' },
   queue: { kind: 'generation', framing: 'job' },
   videos: { kind: 'generation', framing: 'job' },
+  speech: { kind: 'generation', framing: 'media' },
 } as const satisfies Readonly<
   Record<ProviderEndpoint, Readonly<{ kind: ModelKind; framing: Framing }>>
 >

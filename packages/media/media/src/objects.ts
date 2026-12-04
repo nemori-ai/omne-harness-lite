@@ -2,6 +2,7 @@ import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import {
   modalityOf,
   matchesMediaType,
+  mp3Facts,
   wavFacts,
   type ByteStore,
   type Committed,
@@ -118,7 +119,7 @@ export function createObjects(deps: MediaDependencies) {
     const modality = modalityOf(mediaType)
     if (modality === 'file' || modality === 'video') return succeed({ kind: 'file' })
     if (modality === 'voice') {
-      const facts = wavFacts(bytes)
+      const facts = wavFacts(bytes) ?? mp3Facts(bytes)
       return facts === null ? fail({ kind: 'type-mismatch' }) : succeed({ kind: 'voice', ...facts })
     }
     const probed = await image.probe(bytes)

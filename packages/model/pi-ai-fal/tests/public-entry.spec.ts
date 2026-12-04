@@ -18,10 +18,17 @@ it('publishes one current image profile through the fal provider with a fixed su
   expect(profiles.map(profile => profile.suppliers[0].model)).toEqual([
     'fal-ai/flux/schnell',
     'fal-ai/ltx-video',
+    'fal-ai/kokoro/american-english',
+    'fal-ai/minimax-music/v2.6',
   ])
   const [profile] = profiles
   if (profile === undefined) throw new Error('no profile')
-  expect(profiles.map(profile => profile.output)).toEqual([['image'], ['video']])
+  expect(profiles.map(profile => profile.output)).toEqual([
+    ['image'],
+    ['video'],
+    ['voice'],
+    ['voice'],
+  ])
   expect(profile.fallback).toBe(false)
   expect(profile.suppliers[0].provider).toBe('fal')
   expect(profile.suppliers[0].adoption.owner).toBe(FAL_OWNER)
