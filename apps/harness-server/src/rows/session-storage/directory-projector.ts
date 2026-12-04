@@ -36,7 +36,7 @@ function opKey(op: SessionDirectoryOperation): string {
 type Slot = Readonly<{ tenant: string; session: string }> & {
   ops: Map<string, SessionDirectoryOperation>
   timer: ReturnType<typeof setTimeout> | undefined
-  running: boolean
+  flight: Promise<void> | undefined
 }
 
 export type DirectoryProjectorOptions = Readonly<{
@@ -48,6 +48,8 @@ export type DirectoryProjectorOptions = Readonly<{
 
 export type DirectoryProjector = Readonly<{
   project(facts: SessionDirectoryFacts): void
+  /** Answers once everything this session has left so far is written, or dropped with a warning. */
+  settled(tenant: string, session: string): Promise<void>
   close(): Promise<void>
 }>
 
@@ -55,21 +57,24 @@ export function createDirectoryProjector(options: DirectoryProjectorOptions): Di
   const slots = new Map<string, Slot>()
   let closed = false
 
-  async function flush(slot: Slot): Promise<void> {
-    slot.timer = undefined
-    if (closed || slot.running) return
-    const ops = [...slot.ops.values()].slice(0, MAX_OPS)
-    if (ops.length === 0) return
-    slot.running = true
-    for (let index = 0; index < ops.length; index += MAX_OPS) slot.ops.delete(opKey(ops[index]!))
-    const remaining = ops.slice(0, MAX_OPS)
-    try {
-      await commit(slot, remaining)
-    } finally {
-      slot.running = false
-      if (slot.ops.size > 0 && !closed) schedule(slot)
-      else if (slot.ops.size === 0) slots.delete(`${slot.tenant}\u0000${slot.session}`)
+  // Writes what the slot holds until it holds nothing: what arrives during a commit goes with the next.
+  async function drain(slot: Slot): Promise<void> {
+    while (slot.ops.size > 0) {
+      const ops = [...slot.ops.values()].slice(0, MAX_OPS)
+      for (const op of ops) slot.ops.delete(opKey(op))
+      await commit(slot, ops)
     }
+  }
+
+  function flush(slot: Slot): Promise<void> {
+    if (slot.timer !== undefined) clearTimeout(slot.timer)
+    slot.timer = undefined
+    slot.flight ??= drain(slot).finally(() => {
+      slot.flight = undefined
+      if (slot.ops.size === 0) slots.delete(`${slot.tenant}\u0000${slot.session}`)
+      else schedule(slot)
+    })
+    return slot.flight
   }
 
   async function commit(slot: Slot, ops: readonly SessionDirectoryOperation[]): Promise<void> {
@@ -112,7 +117,7 @@ export function createDirectoryProjector(options: DirectoryProjectorOptions): Di
   }
 
   function schedule(slot: Slot): void {
-    if (slot.timer !== undefined || slot.running) return
+    if (slot.timer !== undefined || slot.flight !== undefined) return
     slot.timer = setTimeout(() => {
       void flush(slot)
     }, GRACE_MS)
@@ -127,18 +132,20 @@ export function createDirectoryProjector(options: DirectoryProjectorOptions): Di
         const key = `${tenant}\u0000${session}`
         let slot = slots.get(key)
         if (slot === undefined) {
-          slot = { tenant, session, ops: new Map(), timer: undefined, running: false }
+          slot = { tenant, session, ops: new Map(), timer: undefined, flight: undefined }
           slots.set(key, slot)
         }
         slot.ops.set(opKey(op), op)
       }
       for (const slot of slots.values()) schedule(slot)
     },
+    async settled(tenant, session) {
+      const slot = slots.get(`${tenant}\u0000${session}`)
+      if (slot !== undefined) await flush(slot)
+    },
     async close() {
       closed = true
-      const pending = [...slots.values()]
-      for (const slot of pending) if (slot.timer !== undefined) clearTimeout(slot.timer)
-      await Promise.all(pending.map(slot => flush(slot)))
+      await Promise.all([...slots.values()].map(slot => flush(slot)))
     },
   }
 }
