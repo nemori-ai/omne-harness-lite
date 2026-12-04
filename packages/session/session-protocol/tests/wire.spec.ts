@@ -50,6 +50,7 @@ const validBodies: Samples = {
   'archive-session': [{ ...target, controlId: 'control' }],
   'unarchive-session': [{ ...target, controlId: 'control' }],
   'reload-session': [{ ...target, controlId: 'control' }],
+  'withdraw-input': [{ ...target, acceptId: 'accept-1' }],
   'select-loop': [
     { ...target, controlId: 'control', loop: 'careful' },
     { ...target, controlId: 'control', loop: null },
@@ -89,6 +90,7 @@ const invalidBodies: Samples = {
   'archive-session': [{ ...target }, { ...target, controlId: 'control', run: 'run-1' }],
   'unarchive-session': [{ ...target, controlId: '' }],
   'reload-session': [{ ...target, controlId: '' }],
+  'withdraw-input': [{ ...target }, { ...target, acceptId: '' }],
   'select-loop': [
     { ...target, controlId: 'control' },
     { ...target, controlId: 'control', loop: 7 },
@@ -137,6 +139,10 @@ const successBodies: Samples = {
     { kind: 'not-archived', controlId: 'control' },
   ],
   'reload-session': [{ kind: 'handed-over' }, { kind: 'adopted' }, { kind: 'no-change' }],
+  'withdraw-input': [
+    { kind: 'withdrawn', recovered: false },
+    { kind: 'already-accepted', recovered: true },
+  ],
   'select-loop': [
     { controlId: 'control', loop: 'careful' },
     { controlId: 'control', loop: null },
@@ -482,5 +488,16 @@ describe('list-archived-sessions', () => {
         completeness: 'complete',
       }),
     ).toMatchObject({ ok: false })
+  })
+})
+
+describe('withdraw-input', () => {
+  it('is new in revision 7 and answers one of the two decisions, saying whether it recalled one', () => {
+    const operation = sessionProtocol.operations['withdraw-input']
+    expect(operation.since).toBe(7)
+    expect(readNew(operation.outcomes.succeeded, { kind: 'dropped', recovered: false }).ok).toBe(
+      false,
+    )
+    expect(readNew(operation.outcomes.succeeded, { kind: 'withdrawn' }).ok).toBe(false)
   })
 })

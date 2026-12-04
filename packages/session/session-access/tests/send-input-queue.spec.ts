@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { LoginIdentity } from '@omne-harness/access-cordis-contract'
 import { readJsonText, writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import type { SessionFailure } from '@omne-harness/session-contract'
-import { acceptOperation } from '../src/derivation.ts'
+import { ingressOperations } from '@omne-harness/session-contract'
 import { openRequestJournal } from '../src/request-journal.ts'
 import {
   DEFINITION,
@@ -106,7 +106,7 @@ describe('send-input through the request queue', () => {
     expect(world.resumes()).toEqual([{ tenant: ALICE.tenantText, login: ALICE.loginText }])
     expect(accepts(world)).toHaveLength(1)
     expect(accepts(world)[0]?.operation).toBe(
-      acceptOperation(ALICE.tenantText, session, 'accept-1'),
+      ingressOperations(ALICE.tenantText, session, 'accept-1').message,
     )
     expect(accepts(world)[0]?.principal).toMatchObject({
       kind: 'acting-for-tenant',
@@ -146,8 +146,8 @@ describe('send-input through the request queue', () => {
       expect(await first).toEqual({ outcome: 'basis-unavailable' })
       expect(await second).toEqual(SUCCEEDED)
       expect(accepts(world).map(call => call.operation)).toEqual([
-        acceptOperation(ALICE.tenantText, session, 'accept-1'),
-        acceptOperation(ALICE.tenantText, session, 'accept-2'),
+        ingressOperations(ALICE.tenantText, session, 'accept-1').message,
+        ingressOperations(ALICE.tenantText, session, 'accept-2').message,
       ])
       expect(recordKinds(world)).toEqual(['enqueued', 'enqueued', 'left', 'left'])
       expect(await query(world, session)).toEqual({ outcome: 'not-committed', body: {} })
@@ -160,8 +160,8 @@ describe('send-input through the request queue', () => {
     world.session.controls.loseAnswers(1)
     expect(await send(world, session)).toEqual({ outcome: 'succeeded', body: { recovered: true } })
     expect(accepts(world).map(call => call.operation)).toEqual([
-      acceptOperation(ALICE.tenantText, session, 'accept-1'),
-      acceptOperation(ALICE.tenantText, session, 'accept-1'),
+      ingressOperations(ALICE.tenantText, session, 'accept-1').message,
+      ingressOperations(ALICE.tenantText, session, 'accept-1').message,
     ])
     expect(acceptCommits(world)).toHaveLength(1)
   })
@@ -344,8 +344,8 @@ describe('a request that is in the queue', () => {
     expect(await first).toEqual(SUCCEEDED)
     expect(await second).toEqual(SUCCEEDED)
     expect(accepts(world).map(call => call.operation)).toEqual([
-      acceptOperation(ALICE.tenantText, session, 'accept-1'),
-      acceptOperation(ALICE.tenantText, session, 'accept-2'),
+      ingressOperations(ALICE.tenantText, session, 'accept-1').message,
+      ingressOperations(ALICE.tenantText, session, 'accept-2').message,
     ])
   })
 })

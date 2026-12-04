@@ -517,6 +517,22 @@ export const sessionProtocol = defineProtocol({
       outcomes: { succeeded: empty, 'not-committed': empty, unknown: true },
       countsAsAccess: true,
     },
+    'withdraw-input': {
+      identity: 'login',
+      effect: 'commit',
+      limit: 'small',
+      body: ruleCodec(object({ ...target, acceptId: { rule: text } })),
+      outcomes: {
+        succeeded: ruleCodec(
+          object({
+            kind: { rule: literal('withdrawn', 'already-accepted') },
+            recovered: { rule: boolean },
+          }),
+        ),
+      },
+      countsAsAccess: true,
+      since: 7,
+    },
     'read-history': {
       identity: 'login',
       effect: 'read',
