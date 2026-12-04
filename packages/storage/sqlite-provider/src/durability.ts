@@ -97,6 +97,12 @@ export class Durability {
     return this.#ledgers.get(domain)?.broken ?? null
   }
 
+  /** The first domain whose answered writes are gone: a system commit may rest on none of them. */
+  anyBroken(): string | null {
+    for (const ledger of this.#ledgers.values()) if (ledger.broken !== null) return ledger.broken
+    return null
+  }
+
   /** Writes of the domain that were answered are gone: it never answers synced again. */
   broke(domain: string, diagnostic: string): void {
     const ledger = this.#ledgerOf(domain)

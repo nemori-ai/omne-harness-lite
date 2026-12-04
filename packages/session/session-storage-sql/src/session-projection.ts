@@ -79,5 +79,28 @@ export const SessionDirectoryFactsSchema = z.strictObject({
 /** One commit's worth of directory, archive, pending and scope rows, merged from session commits. */
 export type SessionDirectoryFacts = z.output<typeof SessionDirectoryFactsSchema>
 
+// What one session's own domain says the tenant view should hold: the periodic reconcile compares
+// it with the tenant domain and writes back whatever a lost projection left behind.
+export const SessionDirectoryExpectedSchema = z.strictObject({
+  kind: z.literal('expected'),
+  directory: DirectoryRow,
+  archive: ArchiveRow.nullable(),
+  pending: z.array(text).max(32),
+  scopes: z.array(z.strictObject({ scope: text, generation: text })).max(256),
+})
+
+export type SessionDirectoryExpected = z.output<typeof SessionDirectoryExpectedSchema>
+
+/** The tenant domain's copy of one session's projection rows, as the reconcile reads it back. */
+export const SessionDirectoryCurrentSchema = z.strictObject({
+  kind: z.literal('current'),
+  directory: DirectoryRow.nullable(),
+  archive: ArchiveRow.nullable(),
+  pending: z.array(text),
+  scopes: z.array(z.strictObject({ scope: text, generation: text })),
+})
+
+export type SessionDirectoryCurrent = z.output<typeof SessionDirectoryCurrentSchema>
+
 /** The carried text a session commit leaves for the projector, when it changed the directory. */
 export const SESSION_DIRECTORY_CARRIED = 'session.directory'

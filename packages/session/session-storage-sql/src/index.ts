@@ -39,7 +39,11 @@ export {
   SESSION_DIRECTORY_MIGRATION,
   SESSION_DIRECTORY_PROTOCOL,
   SessionDirectoryFactsSchema,
+  SessionDirectoryCurrentSchema,
+  SessionDirectoryExpectedSchema,
   SessionDirectoryOperationSchema,
+  type SessionDirectoryCurrent,
+  type SessionDirectoryExpected,
   type SessionDirectoryFacts,
   type SessionDirectoryOperation,
 } from './session-projection.ts'

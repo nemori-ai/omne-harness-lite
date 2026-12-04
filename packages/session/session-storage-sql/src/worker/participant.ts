@@ -120,13 +120,20 @@ function autoArchiveResult(snapshot: WorkSnapshot): string {
   }).kind
 }
 
+export type DerivedProjection = Readonly<{
+  ops: readonly SessionDirectoryOperation[]
+  // What the tenant view should hold after this commit; the reconcile compares against it.
+  pending: readonly string[]
+  scopes: readonly Readonly<{ scope: string; generation: string }>[]
+}>
+
 export function planDerived(
   port: ParticipantPort,
   tenant: string,
   session: string,
   previous: WorkSnapshot | null,
   snapshot: WorkSnapshot,
-): readonly SessionDirectoryOperation[] {
+): DerivedProjection {
   const before = new Set(pendingReasons(previous))
   const after = new Set(pendingReasons(snapshot))
   const ops: SessionDirectoryOperation[] = []
@@ -139,17 +146,26 @@ export function planDerived(
     tenant,
     session,
   ])
-  for (const scope of snapshot.releasedScopes ?? [])
+  const bindings = new Map(
+    (snapshot.contextScopes ?? []).map(item => [item.scope, item.generation]),
+  )
+  for (const scope of snapshot.releasedScopes ?? []) {
     port.execute(
       'INSERT OR REPLACE INTO sl_released_scope_idx (tenant, session, scope, data) VALUES (?, ?, ?, ?)',
       [tenant, session, scope.scope, JSON.stringify(encodeValue(scope))],
     )
-  for (const binding of snapshot.contextScopes ?? [])
     ops.push({
-      kind: 'scope',
-      row: { tenant, scope: binding.scope, session, generation: binding.generation },
+      kind: 'scope-remove',
+      row: { tenant, scope: scope.scope, session, generation: bindings.get(scope.scope) ?? '' },
     })
-  return ops
+  }
+  const scopes = (snapshot.contextScopes ?? []).map(binding => ({
+    scope: binding.scope,
+    generation: binding.generation,
+  }))
+  for (const { scope, generation } of scopes)
+    ops.push({ kind: 'scope', row: { tenant, scope, session, generation } })
+  return { ops, pending: [...after], scopes }
 }
 
 type Written = Readonly<{ kind: 'written'; epoch: string; bytes: number; batch: JsonValue }>
@@ -183,9 +199,10 @@ function writeBatch(
   writeCallsLeft(port, { tenant, session }, covered, batch.left)
   writeCompactionIndex(port, { tenant, session, previous, snapshot, entries })
   writePermissionCurrent(port, { tenant, session }, previous, snapshot, entries)
+  const derived = planDerived(port, tenant, session, previous, snapshot)
   const ops = [
     ...projected,
-    ...planDerived(port, tenant, session, previous, snapshot),
+    ...derived.ops,
     ...planSessionDirectory(port, {
       tenant,
       session,
@@ -194,6 +211,8 @@ function writeBatch(
       previous,
       snapshot,
       entries,
+      pending: derived.pending,
+      scopes: derived.scopes,
     }),
   ]
   return {

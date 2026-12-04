@@ -128,6 +128,7 @@ it.each([
       const combination = {
         combinationVersion: name,
         manifestDigest: manifestDigest(result.manifest),
+        participants: [...participants],
       }
       expect(
         await w.activation.storage.registerCombination({

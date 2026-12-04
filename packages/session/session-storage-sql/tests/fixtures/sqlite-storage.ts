@@ -379,7 +379,7 @@ export function createSqliteStorage(): SqliteStorage {
       const directory = batch?.['directory']
       if (directory === undefined) continue
       sessionDirectory.execute(
-        directory as JsonValue,
+        directory as Readonly<Record<string, JsonValue>>,
         {
           execute: (sql: string, params: readonly SqlValue[]) => rowsOf(domain.db, sql, params),
           requireFact: () => {

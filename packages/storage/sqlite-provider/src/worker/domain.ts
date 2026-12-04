@@ -262,7 +262,7 @@ export async function openDomain(
     const scope = binding === null ? create?.scope : parseScope(binding.scope)
     if (scope === undefined || scope === null)
       return { kind: 'quarantined', diagnostic: 'binding_scope_invalid' }
-    const mode = applySyncMode(db, scope)
+    const mode = applySyncMode(db, scope, env.domain)
     if (mode.kind === 'mismatch') return { kind: 'quarantined', diagnostic: mode.diagnostic }
     state.scope = scope
     return binding === null && create !== null

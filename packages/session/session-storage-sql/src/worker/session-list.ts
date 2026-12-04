@@ -6,8 +6,11 @@ import {
   type WorkSnapshot,
 } from '@omne-harness/session-contract'
 import type { SqlValue } from '@omne-harness/sql-contract/worker'
-import { plainOf } from '../codec.ts'
-import type { SessionDirectoryOperation } from '../session-projection.ts'
+import { encodeValue, decodeValue, plainOf } from '../codec.ts'
+import {
+  SessionDirectoryExpectedSchema,
+  type SessionDirectoryOperation,
+} from '../session-projection.ts'
 import { oneRow, text, type Executor } from './support.ts'
 
 export const SESSION_LIST_VERSION = 1n
@@ -99,6 +102,26 @@ export function standingColumns(
   ]
 }
 
+type Carried = Readonly<{
+  pending: readonly string[]
+  scopes: readonly Readonly<{ scope: string; generation: string }>[]
+}>
+
+const EMPTY_CARRIED: Carried = { pending: [], scopes: [] }
+
+/** The pending reasons and scopes the previous commit left in the cache, for a commit that keeps them. */
+function carriedExpectation(state: unknown): Carried {
+  if (state === null || state === undefined) return EMPTY_CARRIED
+  try {
+    const parsed = SessionDirectoryExpectedSchema.safeParse(
+      decodeValue(JSON.parse(String(state)) as never),
+    )
+    return parsed.success ? parsed.data : EMPTY_CARRIED
+  } catch {
+    return EMPTY_CARRIED
+  }
+}
+
 /** The standing is read only from the snapshot of the commit that creates the session. */
 type Listed = Pick<WorkSnapshot, 'lifecycle'> & Partial<Pick<WorkSnapshot, 'definition'>> & Standing
 
@@ -118,6 +141,9 @@ export function planSessionDirectory(
     previous: Pick<WorkSnapshot, 'lifecycle'> | null
     snapshot: Listed
     entries: readonly HistoryEntry[]
+    // Left out by commits that cannot change them (compaction); the carried expectation then stands.
+    pending?: readonly string[]
+    scopes?: readonly Readonly<{ scope: string; generation: string }>[]
   }>,
 ): readonly SessionDirectoryOperation[] {
   const { tenant, session, seq, at, previous, snapshot, entries } = batch
@@ -129,7 +155,7 @@ export function planSessionDirectory(
   ])
   const row = oneRow(
     port,
-    'SELECT created_at, last_activity_at, title, definition FROM sl_directory_cache WHERE tenant = ? AND session = ? LIMIT 1',
+    'SELECT created_at, last_activity_at, title, definition, state FROM sl_directory_cache WHERE tenant = ? AND session = ? LIMIT 1',
     [tenant, session],
   )
   const active = previous === null || entries.some(entry => ACTIVITY_KINDS.has(entry.kind))
@@ -163,5 +189,22 @@ export function planSessionDirectory(
       definition,
     },
   }
-  return [directory, ...archiveOps({ tenant, session }, { previous, snapshot, at }, entries)]
+  const archive = archiveOps({ tenant, session }, { previous, snapshot, at }, entries)
+  const carried = carriedExpectation(row?.['state'])
+  const expected = encodeValue({
+    kind: 'expected',
+    directory: directory.row,
+    archive: archive.find(op => op.kind === 'archive')?.row ?? null,
+    pending: [...(batch.pending ?? carried.pending)],
+    scopes: (batch.scopes ?? carried.scopes).map(({ scope, generation }) => ({
+      scope,
+      generation,
+    })),
+  })
+  port.execute('UPDATE sl_directory_cache SET state = ? WHERE tenant = ? AND session = ?', [
+    JSON.stringify(expected),
+    tenant,
+    session,
+  ])
+  return [directory, ...archive]
 }

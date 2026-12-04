@@ -78,6 +78,7 @@ import {
 } from '../governance/tenant-domain-registration-service.ts'
 import { boundAccessCheck } from './bound.ts'
 import { createDirectoryProjector } from './directory-projector.ts'
+import { createDirectoryReconciler } from './directory-reconcile.ts'
 import {
   SESSION_DOMAIN_PARTICIPANTS,
   TENANT_DOMAIN_PARTICIPANTS,
@@ -576,7 +577,24 @@ async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
   new TenantDomainsImpl(ctx, directory.access)
   new TenantDomainLookupImpl(ctx, directory.lookup)
   new SlotDomainLookupImpl(ctx, directory, owners, config.slot)
-  new SessionDomainLookupImpl(ctx, directory, owners)
+  const sessionDomains = new SessionDomainLookupImpl(ctx, directory, owners)
+  // What the projection may have lost is found by reading both sides, never by waiting for the
+  // next commit of the session that lost it.
+  const reconciler = createDirectoryReconciler({
+    storage,
+    domains: directory.lookup,
+    sessions: { lookup: input => sessionDomains.lookup(input) },
+    tenants: async () => {
+      const snapshot = await directory.access.snapshot()
+      return snapshot.kind === 'ready' ? snapshot.value.entries.map(entry => entry.tenant) : []
+    },
+    combination: {
+      combinationVersion: config.combinationVersion,
+      manifestDigest: tenantManifest.digest,
+    },
+    warn: message => ctx.logger('session-storage').warn(message),
+  })
+  ctx.effect(() => () => reconciler.close(), 'session-storage.reconcile')
   new TenantDomainRegistrationImpl(ctx, directory)
   const bindings = createSessionPrincipalBindings({ storage, domains: directory.access })
   new PrincipalBindingsImpl(ctx, bindings)

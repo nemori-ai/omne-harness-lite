@@ -96,8 +96,6 @@ export function createRegister(core: Core): SqlStorage['registerCombination'] {
     })
     const work = async (): Promise<RegisterResultV2> => {
       try {
-        if (spec.scope.kind === 'system' && (await core.durability.sync()).kind !== 'synced')
-          return rejection('domain_unavailable')
         const outcome = await core.domains.ensure(transactionDomain, spec)
         if (outcome.kind === 'closing') return unknown('withdrawn_before_start')
         if (outcome.kind === 'unknown') return unknown(outcome.diagnostic)

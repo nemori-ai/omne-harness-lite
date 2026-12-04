@@ -286,7 +286,11 @@ export async function openRealApp(options: RealAppOptions = {}) {
   const register = async (combinationVersion: string, members: readonly string[]) => {
     const manifest = combinationManifest({ catalog, participants: members })
     if (manifest.kind !== 'manifest') throw new Error(`combination is ${JSON.stringify(manifest)}`)
-    const reference = { combinationVersion, manifestDigest: manifestDigest(manifest.manifest) }
+    const reference = {
+      combinationVersion,
+      manifestDigest: manifestDigest(manifest.manifest),
+      participants: [...members],
+    }
     for (const entry of entries) {
       const registered = await real.registerCombination({
         ...entry.domain,

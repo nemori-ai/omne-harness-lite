@@ -26,6 +26,8 @@ describe('public entries', () => {
       'SESSION_DIRECTORY_MIGRATION',
       'SESSION_DIRECTORY_PROTOCOL',
       'SESSION_PARTICIPANT',
+      'SessionDirectoryCurrentSchema',
+      'SessionDirectoryExpectedSchema',
       'SessionDirectoryFactsSchema',
       'SessionDirectoryOperationSchema',
       'createSearchCursorSeal',
