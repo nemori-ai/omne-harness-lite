@@ -50,7 +50,11 @@ import type {
   SqlStorage,
   TenantDomainLookup,
 } from '@omne-harness/sql-contract'
-import { storageKey, tenantDomainLookupKey } from '@omne-harness/sql-contract/cordis'
+import {
+  sessionDomainLookupKey,
+  storageKey,
+  tenantDomainLookupKey,
+} from '@omne-harness/sql-contract/cordis'
 import {
   commitJournal,
   refusalFailure,
@@ -61,6 +65,7 @@ import { canonical } from '../testing/canonical.ts'
 import { type SessionCoordinatorPrincipalFailure, sessionScopeEvidence } from './agent-drive.ts'
 import { readExecutionRecords } from './execution-records.ts'
 import { attemptOfAuthority, type GrantedAttachment } from './attempt-grant.ts'
+import { resolveSessionDomain } from './journal-state.ts'
 import { decodeState, encodeState } from './durable-codec.ts'
 
 const OWNER = 'session-adapters/message-handoff'
@@ -254,35 +259,60 @@ const executionHandlerOf = (ports: Ports<unknown>): string =>
     ? SESSION_EXECUTION_HANDLER
     : SESSION_EXECUTION_SESSION_HANDLER
 
+async function tenantDomainOf(
+  ports: Ports<unknown>,
+  tenantText: string,
+): Promise<Outcome<DomainRef, Failure>> {
+  const found = await ports.tenantDomainLookup.lookup({ tenant: tenantText })
+  if (found.kind === 'ready') return succeed(found.domain)
+  return fail(
+    unavailable(
+      found.kind === 'unregistered' ? 'the tenant has no transaction domain' : found.diagnostic,
+    ),
+  )
+}
+
+// Preadmission records are execution records: they live in the session's own domain when the
+// assembly keeps the owner domains apart, and in the tenant's when it does not.
+async function recordsDomain(
+  ports: Ports<unknown>,
+  tenantText: string,
+  session: SessionId,
+): Promise<Outcome<DomainRef, Failure>> {
+  const resolved = await resolveSessionDomain(ports, tenantText, session)
+  return resolved.kind === 'ready'
+    ? succeed(resolved.domain)
+    : fail(unavailable(resolved.diagnostic))
+}
+
+async function readOnce(
+  ports: Ports<unknown>,
+  domain: DomainRef,
+  handler: string,
+  protocol: string,
+  input: JsonValue,
+): ReturnType<ReadOnce> {
+  const result = await ports.storage.read({
+    domain,
+    handler,
+    protocol,
+    requestKey: randomUUID(),
+    input,
+  })
+  return result.kind === 'read' ? { output: result.output } : null
+}
+
 function createMessageHandoff<P>(
   given: SessionMessageHandoffInput<P>,
   ports: Ports<P>,
 ): MessageHandoff<P> {
   const generations: GenerationMemory = new Map()
 
-  async function domainOf(tenantText: string): Promise<Outcome<DomainRef, Failure>> {
-    const found = await ports.tenantDomainLookup.lookup({ tenant: tenantText })
-    return found.kind === 'ready'
-      ? succeed(found.domain)
-      : fail(
-          unavailable(
-            found.kind === 'unregistered'
-              ? 'the tenant has no transaction domain'
-              : found.diagnostic,
-          ),
-        )
-  }
-
-  async function read(domain: DomainRef, handler: string, protocol: string, input: JsonValue) {
-    const result = await ports.storage.read({
-      domain,
-      handler,
-      protocol,
-      requestKey: randomUUID(),
-      input,
-    })
-    return result.kind === 'read' ? { output: result.output } : null
-  }
+  const domainOf = (tenantText: string) => tenantDomainOf(ports, tenantText)
+  const recordsDomainOf = (tenantText: string, session: SessionId) =>
+    recordsDomain(ports, tenantText, session)
+  const read: ReadOnce = (domain, handler, protocol, input) =>
+    readOnce(ports, domain, handler, protocol, input)
 
   async function sessionOfExecution(
     tenantText: string,
@@ -450,7 +480,7 @@ function createMessageHandoff<P>(
   }
 
   async function recordOf(bound: Bound): Promise<Outcome<PreadmissionRecord | null, Failure>> {
-    const domain = await domainOf(bound.tenantText)
+    const domain = await recordsDomainOf(bound.tenantText, bound.session)
     if ('failure' in domain) return domain
     const input =
       bound.entry === null
@@ -474,7 +504,7 @@ function createMessageHandoff<P>(
     facts: Parameters<typeof preadmissionFacts>[0],
   ): Promise<Outcome<PreadmissionRecord, Failure>> {
     if (ports.stopped()) return fail(unavailable('the message handoff provider has stopped'))
-    const domain = await domainOf(bound.tenantText)
+    const domain = await recordsDomainOf(bound.tenantText, bound.session)
     if ('failure' in domain) return domain
     const command = preadmissionFacts(facts)
     const outcome = await commitJournal({
@@ -645,10 +675,21 @@ function createMessageHandoff<P>(
         : { kind: 'input-entry', execution: input.execution, operation: input.operation }
     const allowed = await ports.check(input, 'read-message-handoff', target)
     if ('failure' in allowed) return allowed
+    // The preadmission record sits with the session: the execution index tells which one.
+    const domain = await domainOf(tenantText.value)
+    if ('failure' in domain) return domain
+    const session = await sessionOfExecution(
+      tenantText.value,
+      domain.ok,
+      input.execution,
+      'read-message-handoff',
+    )
+    if ('failure' in session) return session
+    if (session.ok === null) return succeed({ kind: 'unknown', original: null })
     const bound: Bound = {
       tenant: input.tenant,
       tenantText: tenantText.value,
-      session: '' as SessionId,
+      session: session.ok,
       execution: input.execution,
       handoff: input.kind === 'execution' ? canonical(input.handoff) : '',
       entry: input.kind === 'execution' ? null : entryOf({ ...input, entry: input.operation }),
@@ -725,9 +766,12 @@ export function createSessionMessageHandoffPlugin<P>(input: SessionMessageHandof
       const session = ctx[sessionKey]
       const accessCheck = ctx[agentAccessCheckKey]
       const logger = ctx.logger(LOGGER)
+      // Present when the assembly keeps owner domains apart; its row waits for the lookup.
+      const sessionDomainLookup = ctx.get(sessionDomainLookupKey, false)
       const handoff = createMessageHandoff<P>(input, {
         storage: ctx[storageKey],
         tenantDomainLookup: ctx[tenantDomainLookupKey],
+        ...(sessionDomainLookup === undefined ? {} : { sessionDomainLookup }),
         readWork: access => session.work.readWork(access as never),
         async check(access, operation, target) {
           let decision

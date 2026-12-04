@@ -71,7 +71,7 @@ import { adoptedRequestsOf } from './adopted-requests.ts'
 import { EXEC_FAMILY } from '../journal/items.ts'
 import { readOpenItems } from './item-read.ts'
 import { readerOf, readOpenExecutions } from './journal-read.ts'
-import { resolveDomain } from './journal-state.ts'
+import { resolveSessionDomain } from './journal-state.ts'
 import { announcePublished } from './published-queue.ts'
 import { createSqlCompactionInputs } from './compaction-inputs-sql.ts'
 import { readGuidanceHistory } from './guidance-history.ts'
@@ -160,7 +160,8 @@ async function settledAt<P>(
 ): Promise<ReceptionSettled | null> {
   const tenant = tenantCodec.encode(scope.tenant)
   if (!tenant.ok) return null
-  const domain = await resolveDomain(options.tenantDomainLookup, tenant.value)
+  // The execution's items and events are the session's own facts.
+  const domain = await resolveSessionDomain(options, tenant.value, session)
   if (domain.kind !== 'ready') return null
   const read = readerOf(options.storage, domain.domain)
   const at = { tenant: tenant.value, session, execution: scope.execution }
@@ -400,10 +401,7 @@ export function createExecutionRoutedJournal<P>(options: ExecutionRoutedJournalO
   }
 
   const compactionInputs = createSqlCompactionInputs({
-    storage: options.storage,
-    tenantDomainLookup: options.tenantDomainLookup,
-    sessionAccessCheck: options.sessionAccessCheck,
-    combination: options.combination,
+    ...options,
     async sessionOf(input) {
       const route = await routeOf(input, 'compaction-input')
       return 'failure' in route ? route : succeed(route.ok.session)

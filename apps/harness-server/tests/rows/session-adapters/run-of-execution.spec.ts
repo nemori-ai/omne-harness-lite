@@ -13,10 +13,22 @@ import type {
   TenantDomainLookup,
 } from '@omne-harness/sql-contract'
 import { describe, expect, test } from 'vitest'
-import { runOfExecution, type RunOfExecutionPorts } from '../../../src/rows/session-adapters/run-of-execution.ts'
-import { EXECUTION, RUN, sessionAccess, SESSION, TENANT_TEXT } from '../agent-model-selection/support.ts'
+import {
+  runOfExecution,
+  type RunOfExecutionPorts,
+} from '../../../src/rows/session-adapters/run-of-execution.ts'
+import {
+  EXECUTION,
+  RUN,
+  sessionAccess,
+  SESSION,
+  TENANT_TEXT,
+} from '../agent-model-selection/support.ts'
 
-const DOMAIN: DomainRef = { transactionDomain: 'tenant/one' }
+const DOMAIN: DomainRef = {
+  scope: { kind: 'tenant', tenant: TENANT_TEXT },
+  transactionDomain: 'tenant/one',
+}
 
 const activeRun = (): WorkSnapshot['run'] =>
   ({
@@ -25,7 +37,8 @@ const activeRun = (): WorkSnapshot['run'] =>
     execution: { execution: EXECUTION, revision: null, evidence: null, readThrough: '0' },
   }) as unknown as WorkSnapshot['run']
 
-const snapshot = (): WorkSnapshot => ({ session: SESSION, run: activeRun() }) as unknown as WorkSnapshot
+const snapshot = (): WorkSnapshot =>
+  ({ session: SESSION, run: activeRun() }) as unknown as WorkSnapshot
 
 function portOf(options: { indexRow: JsonValue; sessionDomains?: boolean }) {
   const asked: string[] = []

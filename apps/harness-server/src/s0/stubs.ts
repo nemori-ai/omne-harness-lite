@@ -360,6 +360,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
       'sessionTransactions',
       'storage',
       'tenantDomainLookup',
+      'sessionDomainLookup',
       'agentJournal',
       'agentJournalEntries',
       'sessionExecutionStatus',
@@ -442,11 +443,18 @@ const TABLE: Readonly<Record<string, Entry>> = {
       'agentAccessCheck',
       'storage',
       'tenantDomainLookup',
+      'sessionDomainLookup',
     ],
   },
   'session-conditions': {
     provides: ['agentConditions', 'agentRunCancels'],
-    injects: ['definitionMappings', 'session', 'storage', 'tenantDomainLookup'],
+    injects: [
+      'definitionMappings',
+      'session',
+      'storage',
+      'tenantDomainLookup',
+      'sessionDomainLookup',
+    ],
   },
   'agent-journal': {
     provides: [

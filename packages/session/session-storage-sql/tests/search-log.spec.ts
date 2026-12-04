@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { EntryId, SessionId, SessionRevision } from '@omne-harness/session-contract'
+import type { ReadRequest } from '@omne-harness/sql-contract'
 import { compileQuery, type Extracted, type JudgeSpec } from '@omne-harness/session-search'
 import { testEntry } from '@omne-harness/session-search/testing'
 import { ordinaryInput } from '@omne-harness/session-contract/testing'
@@ -122,7 +123,7 @@ it("reads a session's entries in the session's own domain when the assembly keep
   const log = createSessionSearchLog({
     domains: a.storageOptions.domains,
     storage: {
-      read: async input => {
+      read: async (input: ReadRequest) => {
         asked.push(input.domain.transactionDomain)
         return a.storageOptions.storage.read(input)
       },

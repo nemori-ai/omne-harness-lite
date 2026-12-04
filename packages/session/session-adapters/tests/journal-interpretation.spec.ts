@@ -22,7 +22,8 @@ import {
   operationId,
   ordinaryInput,
 } from '@omne-harness/session-contract/testing'
-import type { JsonValue } from '@omne-harness/sql-contract'
+import type { JsonValue, SessionDomainLookup } from '@omne-harness/sql-contract'
+import { SessionDomainLookupService } from '@omne-harness/sql-contract/cordis'
 import { EXECUTION_RECORD_HANDLERS } from '@omne-harness/session-storage-sql/participants'
 import {
   createSessionJournalInterpretationPlugin,
@@ -318,6 +319,25 @@ describe('an Agent publication is interpreted after its event', () => {
     })
     expect(f.sent).toHaveLength(1)
     expect(logOperations(f.s)).toHaveLength(1)
+  })
+})
+
+describe('where the events of an execution are read', () => {
+  it('with owner domains mounted, the read goes to the domain of the session, not the tenant', async () => {
+    const f = await interpreted('ad02-owner-domain', { plugin: 'later' })
+    await started(f.s, f.c.ports())
+    // The events sit in the one domain of this scene; a lookup that knows no domain for the session
+    // must stop the read instead of letting it fall back there.
+    class Sessions extends SessionDomainLookupService {
+      readonly lookup: SessionDomainLookup['lookup'] = () =>
+        Promise.resolve({ kind: 'unregistered' })
+    }
+    await f.c.mount(Sessions)
+    await f.mountPlugin()
+    expect(await f.interpretation.interpret(f.target)).toMatchObject({
+      failure: { kind: 'unavailable', diagnostic: 'the session has no transaction domain' },
+    })
+    expect(f.sent).toEqual([])
   })
 })
 
