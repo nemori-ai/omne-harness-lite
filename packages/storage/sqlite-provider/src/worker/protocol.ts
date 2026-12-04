@@ -87,7 +87,13 @@ export type CommitWorkerRejection =
   | 'participant_dependency_missing'
 
 export type CommitReply =
-  | Readonly<{ kind: 'receipt'; receipt: ReceiptV2; recalled: boolean; staged?: true }>
+  | Readonly<{
+      kind: 'receipt'
+      receipt: ReceiptV2
+      recalled: boolean
+      staged?: true
+      wrote?: readonly string[]
+    }>
   | Readonly<{ kind: 'conflict'; existing: ReceiptV2 }>
   | Readonly<{ kind: 'rejected'; reason: CommitWorkerRejection }>
   | Readonly<{ kind: 'unknown'; diagnostic: string }>

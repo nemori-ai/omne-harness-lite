@@ -5,6 +5,7 @@ import { canonicalFile, claimWriter, releaseWriter } from './claims.ts'
 import type { ReportLatch } from './close.ts'
 import type { SqliteStorageConfig } from './config.ts'
 import type { Durability } from './durability.ts'
+import { scopeKey } from './fields.ts'
 import type {
   OpenReply,
   RegistrationSpec,
@@ -28,7 +29,6 @@ export type CloseHooks = Readonly<{
   }>
   durability: Pick<Durability, 'sent' | 'scoped' | 'brokenOf' | 'broke'>
   statements(domain: string, deltas: readonly StatementDelta[]): void
-  /** A write set of the domain was committed: one commit, whatever it carried. */
   settled(domain: string, set: SettledSet): void
 }>
 
@@ -245,6 +245,12 @@ export class Domains {
         writeSet.flight = null
       })
     return writeSet.flight
+  }
+
+  memoOwner(domain: string, scope: StorageScope): ReadyDomain | null {
+    const entry = this.entries.get(domain)
+    if (entry?.state !== 'ready' || (this.config.writeSetLingerMs ?? 0) === 0) return null
+    return entry.scope.kind === 'tenant' && scopeKey(entry.scope) === scopeKey(scope) ? entry : null
   }
 
   /** The writer of a domain whose write set is open: a read of the domain goes through it. */

@@ -13,6 +13,7 @@ import {
 } from './read-support.ts'
 import {
   DOMAIN,
+  TENANT_B,
   command,
   commitRequest,
   identity,
@@ -109,7 +110,7 @@ describe('a write set stays open until the gate', () => {
     await provider.storage.commit(commitOf(built, 'a'))
     await provider.storage.read(readRequest('rows', { limit: 10 }))
     await provider.control.sync()
-    expect(await provider.storage.read(readRequest('rows', { limit: 10 }))).toMatchObject({
+    expect(await provider.storage.read(readRequest('rows', { limit: 9 }))).toMatchObject({
       kind: 'read',
       output: { count: 1 },
     })
@@ -199,5 +200,59 @@ describe('a write set stays open until the gate', () => {
     await provider.storage.commit(note('a'))
     await tick()
     expect(notes()).toEqual(['a'])
+  })
+})
+
+describe('reads of a domain that keeps a write set are kept between its writes', () => {
+  const rows = () => readRequest('rows', { limit: 10 })
+  const readsOf = (provider: Provider) =>
+    counted(provider).reads.find(item => item.handler === 'rows')
+
+  it('answers the same read again without a read of the store until a commit writes what it read', async () => {
+    const provider = await readyProvider(workspace, built, KEPT)
+    await provider.storage.commit(commitOf(built, 'a'))
+    const first = await provider.storage.read(rows())
+    const again = await provider.storage.read(rows())
+    expect([first, again]).toMatchObject([
+      { kind: 'read', output: { count: 1 } },
+      { kind: 'read', output: { count: 1 } },
+    ])
+    expect(again).not.toHaveProperty('kept')
+    expect(readsOf(provider)).toMatchObject({ read: 1, kept: 1 })
+    await provider.storage.commit(commitOf(built, 'b'))
+    expect(await provider.storage.read(rows())).toMatchObject({ output: { count: 2 } })
+    expect(readsOf(provider)).toMatchObject({ read: 2, kept: 1 })
+  })
+
+  it('keeps the answer over a gate and over a commit that is recalled', async () => {
+    const provider = await readyProvider(workspace, built, KEPT)
+    await provider.storage.commit(commitOf(built, 'a'))
+    await provider.storage.read(rows())
+    await provider.control.sync()
+    await provider.storage.commit(commitOf(built, 'a'))
+    expect(await provider.storage.read(rows())).toMatchObject({ output: { count: 1 } })
+    expect(readsOf(provider)).toMatchObject({ read: 1, kept: 1 })
+  })
+
+  it('does not answer another scope from what it keeps', async () => {
+    const provider = await readyProvider(workspace, built, KEPT)
+    await provider.storage.commit(commitOf(built, 'a'))
+    await provider.storage.read(rows())
+    const other = { ...rows(), domain: { scope: TENANT_B, transactionDomain: DOMAIN } }
+    expect(summary(await provider.storage.read(other))).toBe('unavailable/domain_unavailable')
+  })
+
+  it('reads the store every time where no write set is kept', async () => {
+    const provider = await readyProvider(workspace, built, { writeSetLingerMs: 0 })
+    await provider.storage.commit(commitOf(built, 'a'))
+    await provider.storage.read(rows())
+    await provider.storage.read(rows())
+    expect(readsOf(provider)).toEqual({
+      domain: DOMAIN,
+      handler: 'rows',
+      read: 2,
+      unavailable: 0,
+      cancelled: 0,
+    })
   })
 })

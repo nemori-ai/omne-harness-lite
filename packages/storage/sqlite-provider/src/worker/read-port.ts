@@ -78,8 +78,8 @@ function judgeOutcome(spec: HandlerSpec, outcome: unknown): Settled {
   if (kind !== 'read') return failed('handler_outcome_invalid')
   const output = (outcome as { output?: unknown }).output
   if (!isStrictJson(output)) return failed('output_not_json')
-  if (utf8Length(writeJson(output)) > spec.maxOutputBytes) return { kind: 'read_limit' }
-  return { kind: 'read', output }
+  const bytes = utf8Length(writeJson(output))
+  return bytes > spec.maxOutputBytes ? { kind: 'read_limit' } : { kind: 'read', output, bytes }
 }
 
 type Material = Pick<HandlerSpec, 'moduleUrl' | 'codeDigest'>

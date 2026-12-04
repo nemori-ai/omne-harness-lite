@@ -107,6 +107,7 @@ export function createRegister(core: Core): SqlStorage['registerCombination'] {
         if (!sameScope(entry.scope, spec.scope)) return rejection('domain_occupied')
         if (core.lifecycle.closing) return unknown('withdrawn_before_start')
         if (entry.wal.state === 'write-stopped') return rejection('domain_unavailable')
+        core.memo.doubt(entry)
         const send = (readersPaused: boolean): Promise<RegisterReply> =>
           observeReply(
             () =>
