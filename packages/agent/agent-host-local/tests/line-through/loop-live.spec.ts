@@ -256,11 +256,61 @@ describe('the nodes of a live call, on a held call (C216)', () => {
 
   it('answers unavailable to say and to end when no live calls are assembled', async () => {
     const double = liveDouble()
-    const w = await ran(chain(OPEN, SAY, BYE), double, 'bare', false)
+    const w = await ran(answering(1, 1), double, 'bare', false)
     await w.until(() => double.calls().length === 1, 30_000)
     double.close(0)
     await w.until(() => w.endedRuns().length === 1, 30_000)
-    expect(await reply(w)).toContain('opened unavailable unavailable')
+    const none = JSON.stringify({ unavailable: 'no live calls are assembled' })
+    expect(await reply(w)).toContain(JSON.stringify(`${none} ${none}`).slice(1, -1))
+  })
+
+  it('feeds opened and its end in one go when the call ended before its opening was fed, and goes on', async () => {
+    const lost = {
+      cause: 'runtime-lost' as const,
+      diagnostic: 'the live body was lost',
+      upstreamStatus: null,
+    }
+    for (const [name, fault] of [
+      ['done', undefined],
+      ['lost', lost],
+    ] as const) {
+      const double = liveDouble()
+      let ended = false
+      const w = await openLoop(worlds, chain(OPEN), {
+        model: () => ({
+          parts: [],
+          reason: 'stop' as const,
+          ...(fault === undefined ? {} : { fault }),
+        }),
+        namedCalls: LIVE_NAMED,
+        wrapModels: double.wrapModels,
+        wrapModelReceiver: receiver => {
+          const given = double.wrapModelReceiver(receiver)
+          return {
+            ...given,
+            push: async input => {
+              const answer = await given.push(input)
+              if (input.delivery.kind !== 'live' && 'ok' in answer) ended = true
+              return answer
+            },
+          }
+        },
+        liveCalls: double.liveCalls,
+      })
+      const journal = loopJournal(w) as { appendLoop: AgentLoopJournal<unknown>['appendLoop'] }
+      const append = journal.appendLoop.bind(journal)
+      journal.appendLoop = async input => {
+        const onlyOpened =
+          input.append.some(
+            entry => entry.kind === 'fed' && JSON.stringify(entry.answer).includes('"call"'),
+          ) && !input.append.some(entry => entry.kind === 'live-ended')
+        return onlyOpened && !ended ? ({ failure: { kind: 'changed' } } as never) : append(input)
+      }
+      await w.createSession(`loop-live-early-${name}`)
+      await w.accept('in-1', 'go')
+      await w.until(() => w.endedRuns().length === 1, 30_000)
+      expect(await reply(w)).toContain(fault === undefined ? ' opened' : ' failed')
+    }
   })
 
   it('leaves by failed when no live request can be formed, and by blocked when the judgment does not let it through; no call is opened', async () => {

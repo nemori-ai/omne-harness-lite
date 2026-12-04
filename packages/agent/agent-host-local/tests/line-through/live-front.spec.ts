@@ -141,6 +141,7 @@ describe('the front of a call with two kinds of background work (C216)', () => {
     expect(aboutOf(double)).toEqual([
       ['d1', expect.stringContaining('the table is booked for eight')],
     ])
+    expect(double.calls()[0]?.said.map(each => each.use)).toEqual(['directive'])
     double.close(0)
     await w.until(() => w.endedRuns().length === 1, 30_000)
     expect(back.withdrawn).toEqual([`dsp-${back.errands[0]?.call}`])
