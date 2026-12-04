@@ -97,6 +97,7 @@ export async function runLoad(state: ReaderState, spec: Material): Promise<Reade
   return 'kind' in loaded ? loaded : { kind: 'loaded' }
 }
 
+/** A read on a connection that holds an open transaction runs inside it: the handler cannot write, and no other writer moves what it sees. */
 export async function runRead(
   state: ReaderState,
   spec: HandlerSpec,
@@ -106,10 +107,11 @@ export async function runRead(
   if (db === null) return failed('connection_closed')
   const module = await handlerOf(state, spec)
   if ('kind' in module) return module
+  const nested = db.isTransaction
   let gateway: SqlGateway | null = null
   let result: Settled
   try {
-    db.exec('BEGIN')
+    if (!nested) db.exec('BEGIN')
     if (missingMarkers(db, spec)) result = { kind: 'schema_unavailable' }
     else {
       gateway = new SqlGateway(db, readDecision(spec.readTables), {
@@ -137,6 +139,7 @@ export async function runRead(
   }
   try {
     gateway?.close()
+    if (nested) return db.isTransaction ? result : { ...failed('cleanup_failed'), fatal: true }
     if (db.isTransaction) db.exec('ROLLBACK')
     if (db.isTransaction) return { ...failed('cleanup_failed'), fatal: true }
   } catch {

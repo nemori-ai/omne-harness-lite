@@ -227,28 +227,30 @@ export class Domains {
     }
   }
 
-  /** Has the writer commit what its write set holds; answers the diagnostic when the set was lost. Null at once
-   *  when the domain keeps no open set: a caller with nothing to wait for does not yield. */
-  settleWriteSet(domain: string): Promise<string | null> | null {
+  /** Has the writer commit what its write set holds; answers the diagnostic when the set was lost. */
+  async settleWriteSet(domain: string): Promise<string | null> {
     const entry = this.entries.get(domain)
     if (entry?.state !== 'ready') return null
     const { writeSet, client } = entry
-    if (!writeSet.open && writeSet.flight === null) return null
-    const send = (): Promise<string | null> => {
-      if (!writeSet.open) return Promise.resolve(null)
-      writeSet.flight ??= client
-        .request<SettleReply>({ kind: 'settle' })
-        .then(
-          reply => (reply.kind === 'lost' ? reply.diagnostic : null),
-          () => WRITE_SET_LOST,
-        )
-        .finally(() => {
-          writeSet.flight = null
-        })
-      return writeSet.flight
-    }
     // A settle already on its way may have been sent before the last answered commit.
-    return writeSet.flight === null ? send() : writeSet.flight.then(lost => lost ?? send())
+    if (writeSet.flight !== null && (await writeSet.flight) !== null) return WRITE_SET_LOST
+    if (!writeSet.open) return null
+    writeSet.flight ??= client
+      .request<SettleReply>({ kind: 'settle' })
+      .then(
+        reply => (reply.kind === 'lost' ? reply.diagnostic : null),
+        () => WRITE_SET_LOST,
+      )
+      .finally(() => {
+        writeSet.flight = null
+      })
+    return writeSet.flight
+  }
+
+  /** The writer of a domain whose write set is open: a read of the domain goes through it. */
+  writeSetReader(domain: string): WriterClient | null {
+    const entry = this.entries.get(domain)
+    return entry?.state === 'ready' && entry.writeSet.open ? entry.client : null
   }
 
   private noteWriteSet(domain: string, writeSet: WriteSetState, note: WriteSetNote): void {
