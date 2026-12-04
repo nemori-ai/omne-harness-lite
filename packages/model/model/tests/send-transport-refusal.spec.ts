@@ -15,7 +15,13 @@ type TransportFailure = Extract<
   { failure: unknown }
 >['failure']
 const PICTURE = { storage: 's', key: 'k', mediaType: 'image/png', bytes: '9', digest: 'd' }
-type Kind = 'denied' | 'invalid' | 'unsupported' | 'material-unavailable' | 'over-limit'
+type Kind =
+  | 'denied'
+  | 'invalid'
+  | 'unsupported'
+  | 'material-unavailable'
+  | 'over-limit'
+  | 'request-over-limit'
 async function refusal(phase: Phase, kind: Kind) {
   const f = await sendFixture()
   const media = { kind: 'media', reference: PICTURE } as const
@@ -25,6 +31,12 @@ async function refusal(phase: Phase, kind: Kind) {
     unsupported: { kind: 'unsupported', field: 'synthetic', adapter: f.request.representation },
     'material-unavailable': { ...media, reason: 'material-unavailable' },
     'over-limit': { ...media, reason: 'over-limit', limit: '4194304' },
+    'request-over-limit': {
+      kind: 'over-limit',
+      metric: 'request-bytes',
+      limit: '10485760',
+      actual: '14000000',
+    },
   } as const
   const failure = failures[kind] as TransportFailure
   let prepares = 0,
@@ -129,8 +141,17 @@ it.each([
       reported: { metric: 'image-bytes', limit: '4194304', actual: null },
     },
   ],
+  [
+    'request-over-limit',
+    {
+      cause: 'input-over-limit',
+      diagnostic: 'request-over-limit',
+      upstreamStatus: null,
+      reported: { metric: 'request-bytes', limit: '10485760', actual: '14000000' },
+    },
+  ],
 ] as const)(
-  'a medium that is %s at materialization ends the call with its own cause, never as a modality',
+  'a materialization failure of %s ends the call with its own cause, never as a modality',
   async (kind, fault) => {
     const f = await refusal('materialize', kind)
     const assembly = createTestModelDependencies({

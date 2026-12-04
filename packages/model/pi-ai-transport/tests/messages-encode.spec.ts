@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import type { PiChatBinding } from '../src/index.ts'
 import { bindMessages, type MessagesRecord } from '../src/messages/index.ts'
 import { sealThinking } from '../src/messages/reasoning.ts'
+import { MEDIA_OMITTED_TEXT } from '../src/media-fit.ts'
 import {
   FORMAT,
   LIMITS,
@@ -13,6 +14,7 @@ import {
   fixedRequest,
   imageBlock,
   message,
+  PICTURE,
   PICTURE_BYTES,
   pictureBlock,
   pictureRead,
@@ -382,6 +384,22 @@ describe('encode: an image by reference', () => {
     expect(encodeWith({ messages }, [])).toMatchObject({
       failure: { kind: 'unsupported', field: '/messages/0/blocks/0' },
     })
+  })
+
+  it('is written as the line saying so when it was left out for the size of the request', () => {
+    const request: LlmModelRequest = fixedRequest(record, {
+      messages: [message('u1', 'user', [pictureBlock('p1')])],
+    })
+    const outcome = bind(record).encode({
+      request,
+      media: [],
+      declaration: request.declarations[0],
+      resent: [],
+      omitted: [PICTURE],
+    })
+    expect(messagesOf(outcome)).toEqual([
+      { role: 'user', content: [{ type: 'text', text: MEDIA_OMITTED_TEXT }] },
+    ])
   })
 
   it('a record that takes no image sends none, inline or by reference', () => {

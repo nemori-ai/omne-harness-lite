@@ -22,6 +22,7 @@ export {
   byteLimitOf,
   defineGatewayFamily,
   optionalImageBytes,
+  optionalRequestBytes,
   type GatewayBindingInput,
   type GatewayFamilyConfig,
   type GatewayFamilySpec,

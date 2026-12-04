@@ -4,6 +4,7 @@ import {
   byteLimitOf,
   chatTextHooks,
   defineGatewayFamily,
+  optionalRequestBytes,
   type GatewayFamilyConfig,
 } from '@omne-harness/pi-ai-transport/family-kit'
 import type { TiktokenExecutor, TiktokenResources } from '@omne-harness/tokenizer-tiktoken'
@@ -33,6 +34,7 @@ export function createMiniMaxFamily(config: MiniMaxFamilyConfig): PiFamily<PiCha
         meter: createMiniMaxMeter(record, tokenizer, config.margin),
         limits: config.limits,
         imageBytes,
+        ...optionalRequestBytes(record),
         release,
       })
     },

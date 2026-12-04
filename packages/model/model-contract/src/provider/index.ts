@@ -25,6 +25,7 @@ export type {
   ModelMediaFailure,
   ModelMediaLimits,
   ModelMediaSource,
+  OmittedMedium,
   ModelProductStore,
   ProductStoreFailure,
   ModelProvider,

@@ -3,6 +3,7 @@ import { bindChatCompletions } from '@omne-harness/pi-ai-transport/chat-completi
 import {
   byteLimitOf,
   defineGatewayFamily,
+  optionalRequestBytes,
   type GatewayFamilyConfig,
 } from '@omne-harness/pi-ai-transport/family-kit'
 import { bindResponses } from '@omne-harness/pi-ai-transport/responses'
@@ -30,6 +31,7 @@ export function createOpenAiFamily(config: OpenAiFamilyConfig): PiFamily<PiChatB
         meter: createOpenAiMeter(record, tokenizer, config.margin),
         limits: config.limits,
         ...(imageBytes === undefined ? {} : { imageBytes }),
+        ...optionalRequestBytes(record),
         release,
       }
       return 'engine' in record

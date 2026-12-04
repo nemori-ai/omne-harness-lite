@@ -74,6 +74,7 @@ export type PiTransportLimits = Readonly<{
   connectRetry?: ConnectRetryLimits
   maxDecisionBytes?: number
   maxProductBytes?: number
+  maxRequestBytes?: number
   maxErrorBodyBytes: number
   maxEventBytes: number
   json: JsonLimits
@@ -277,6 +278,7 @@ function checkLimits(limits: PiTransportLimits): PiTransportLimits {
     connectRetry,
     maxDecisionBytes,
     maxProductBytes,
+    maxRequestBytes,
     maxErrorBodyBytes,
     maxEventBytes,
     json,
@@ -294,6 +296,8 @@ function checkLimits(limits: PiTransportLimits): PiTransportLimits {
     throw new RangeError('limits.maxDecisionBytes must be absent or a positive integer')
   if (maxProductBytes !== undefined && !isPositiveInteger(maxProductBytes))
     throw new RangeError('limits.maxProductBytes must be absent or a positive integer')
+  if (maxRequestBytes !== undefined && !isPositiveInteger(maxRequestBytes))
+    throw new RangeError('limits.maxRequestBytes must be absent or a positive integer')
   if (!isPositiveInteger(maxErrorBodyBytes))
     throw new RangeError('limits.maxErrorBodyBytes must be a positive integer')
   if (!isPositiveInteger(maxEventBytes))
@@ -304,6 +308,7 @@ function checkLimits(limits: PiTransportLimits): PiTransportLimits {
     ...(checkedRetry === undefined ? {} : { connectRetry: checkedRetry }),
     ...(maxDecisionBytes === undefined ? {} : { maxDecisionBytes }),
     ...(maxProductBytes === undefined ? {} : { maxProductBytes }),
+    ...(maxRequestBytes === undefined ? {} : { maxRequestBytes }),
     maxErrorBodyBytes,
     maxEventBytes,
     json: checkJsonLimits(json),

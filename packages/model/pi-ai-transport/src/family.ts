@@ -56,6 +56,7 @@ export type PiChatBinding = Readonly<{
   adoption: Adoption
   /** What this model takes of a referenced medium; null: it takes none of this kind. */
   mediaLimits(reference: ContentReference): ModelMediaLimits | null
+  requestBytes?: number
   counting: ModelCountingBasis
   rules: ModelRequestRules
   meter: CalibratedInputMeter
@@ -69,6 +70,7 @@ export type PiChatBinding = Readonly<{
       media: readonly PiMaterializedMedia[]
       declaration: ReplayDeclaration
       resent: TransportDispatch['resent']
+      omitted?: readonly ContentReference[]
     }>,
   ): Outcome<
     Readonly<{

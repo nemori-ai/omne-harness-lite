@@ -1,3 +1,4 @@
+import type { ContentReference } from '@omne-harness/content-block'
 import {
   DECISION_REPRESENTATION,
   GENERATION_REPRESENTATION,
@@ -31,7 +32,8 @@ import {
   type PiMaterializedMedia,
   type PiResponseDecoder,
 } from './family.ts'
-import { gatherMedia, type PiMediaReader } from './media.ts'
+import { gatherMedia, imageSubjects, readOne, type PiMediaReader } from './media.ts'
+import type { FitStep } from './media-fit.ts'
 
 /** A binding paired with the request it sends: where it goes, how it is written, how the answer is read. */
 export type PiRequestSend = Readonly<{
@@ -39,13 +41,22 @@ export type PiRequestSend = Readonly<{
   endpoint: ProviderEndpoint
   representation: Adoption
   replayFormat: string | null
+  requestBytes?: number
+  subjects: readonly ContentReference[]
   media(
     read: PiMediaReader | undefined,
     signal: AbortSignal,
   ): Promise<Outcome<readonly PiMaterializedMedia[], MaterializeFailure>>
+  readTarget(
+    read: PiMediaReader | undefined,
+    reference: ContentReference,
+    step: FitStep,
+    signal: AbortSignal,
+  ): Promise<Outcome<PiMaterializedMedia, MaterializeFailure>>
   encode(
     media: readonly PiMaterializedMedia[],
     resent: TransportDispatch['resent'],
+    omitted?: readonly ContentReference[],
   ): Outcome<
     Readonly<{
       body: JsonValue
@@ -114,8 +125,37 @@ function chatSend(
       endpoint: binding.endpoint,
       representation: request.representation,
       replayFormat: binding.replayFormat,
+      ...(binding.requestBytes === undefined ? {} : { requestBytes: binding.requestBytes }),
+      subjects: imageSubjects(request, binding),
       media: (read, signal) => gatherMedia({ request, binding, read, signal }),
-      encode: (media, resent) => binding.encode({ request, media, declaration, resent }),
+      readTarget: (read, reference, step, signal) => {
+        const accepted = binding.mediaLimits(reference)
+        if (accepted === null)
+          return Promise.resolve({
+            failure: {
+              kind: 'unsupported' as const,
+              field: 'request.media',
+              adapter: binding.adoption,
+            },
+          })
+        if (read === undefined)
+          return Promise.resolve({
+            failure: {
+              kind: 'unavailable' as const,
+              dependency: 'model-media',
+              diagnostic: 'media-source-absent',
+            },
+          })
+        return readOne(read, reference, { ...accepted, image: step }, signal)
+      },
+      encode: (media, resent, omitted) =>
+        binding.encode({
+          request,
+          media,
+          declaration,
+          resent,
+          ...(omitted === undefined ? {} : { omitted }),
+        }),
       createDecoder: accounting => binding.createDecoder({ request, accounting }),
       release: binding.release,
     },
@@ -151,7 +191,9 @@ export function sendOf(
           endpoint: binding.endpoint,
           representation: DECISION_REPRESENTATION,
           replayFormat: null,
+          subjects: [],
           media: async () => ({ ok: [] }),
+          readTarget: async () => ({ failure: NOT_IN_REQUEST }),
           ...codec,
           release: binding.release,
         },
@@ -186,7 +228,9 @@ export function sendOf(
           endpoint: binding.endpoint,
           representation: GENERATION_REPRESENTATION,
           replayFormat: null,
+          subjects: [],
           media: async () => ({ ok: [] }),
+          readTarget: async () => ({ failure: NOT_IN_REQUEST }),
           ...generationCodec(binding, request.parameters, { maxProductBytes, json }),
           release: binding.release,
         },
