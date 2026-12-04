@@ -1,7 +1,19 @@
 import type { SessionNotifier } from '@omne-harness/session-contract'
 import type { CommitResultV2, DomainRef, ReceiptV2, SqlStorage } from '@omne-harness/sql-contract'
-import { SESSION_PARTICIPANT, writtenOf, type SessionCommittedBatch } from './session-reply.ts'
-import { foldCommitted, refreshWorkIndex, sendWork, type WorkCacheBounds } from './work-cache.ts'
+import {
+  EXECUTION_RECORD_PARTICIPANT,
+  SESSION_PARTICIPANT,
+  writtenOf,
+  type SessionCommittedBatch,
+} from './session-reply.ts'
+import {
+  foldCommitted,
+  refreshWorkIndex,
+  sendWork,
+  type CarriedAfter,
+  type PublicationCarried,
+  type WorkCacheBounds,
+} from './work-cache.ts'
 
 const registered = new WeakMap<object, Set<Readonly<{ notifier: SessionNotifier }>>>()
 
@@ -54,6 +66,12 @@ function writtenIn(receipt: ReceiptV2): Written {
   return (entry === undefined ? null : writtenOf(entry.reply)) ?? {}
 }
 
+function publishedAfter(receipt: ReceiptV2): CarriedAfter | undefined {
+  const entry = receipt.responses.find(item => item.participant === EXECUTION_RECORD_PARTICIPANT)
+  if (entry?.reply.kind !== 'participated' || entry.reply.carried === undefined) return undefined
+  return (JSON.parse(entry.reply.carried) as PublicationCarried).after
+}
+
 function fold(
   at: SessionLogAt,
   heard: Extract<SessionCommitHeard, { kind: 'applied' }>,
@@ -65,7 +83,7 @@ function fold(
     return work === undefined ? Promise.resolve() : foldCommitted(at, work, 'same', stamp)
   if (journal.published === null) return Promise.resolve()
   return work === undefined
-    ? refreshWorkIndex(at, journal.published, stamp)
+    ? refreshWorkIndex(at, journal.published, stamp, publishedAfter(heard.receipt))
     : foldCommitted(at, work, 'next', stamp)
 }
 

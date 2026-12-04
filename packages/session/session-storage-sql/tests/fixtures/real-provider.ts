@@ -1,5 +1,5 @@
 import { SESSION_LOG_PARTICIPANTS, throughSessionLog } from '../../src/participants.ts'
-import { heardOf } from '../../src/committed.ts'
+import { heardOf, type SessionCommitHeard } from '../../src/committed.ts'
 import { mkdtemp, realpath, rm } from 'node:fs/promises'
 import { readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -38,6 +38,7 @@ import {
   combinationManifest,
   manifestDigest,
   type CloseLeasePort,
+  type CommitResultV2,
   type JsonValue,
   type QueryResultV2,
   type SqlIdentity,
@@ -442,10 +443,20 @@ export type AgentAdmission = Readonly<{
   attempt?: string
 }>
 
+// `journal`: hear each commit as the product's Agent journal does, with the publication count it moved to.
+const heardWithCount = (result: CommitResultV2): SessionCommitHeard => {
+  const heard = heardOf(result)
+  if (heard.kind !== 'applied') return heard
+  const reply = heard.receipt.responses.find(item => item.participant === 'execution-record')?.reply
+  const response = reply?.kind === 'participated' ? (reply.response as { published?: string }) : {}
+  return { ...heard, journal: { published: response.published ?? null } }
+}
+
 export function agentPublisher(input: {
   storage: SqlStorage
   combination: Readonly<{ combinationVersion: string; manifestDigest: string }>
   domainOf: (tenant: TenantId) => string
+  journal?: boolean
 }) {
   const heads = new Map<string, Readonly<{ revision: string; emitted: bigint; ended: unknown }>>()
   const seen = new Set<string>()
@@ -482,7 +493,7 @@ export function agentPublisher(input: {
           ...input.combination,
           commands: [executionRecordFacts(write)],
         }),
-      heardOf,
+      input.journal === true ? heardWithCount : heardOf,
     )
     if (result.kind !== 'committed')
       throw new Error(`the Agent write did not commit: ${JSON.stringify(result)}`)
