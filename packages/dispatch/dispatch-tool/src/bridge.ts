@@ -114,15 +114,16 @@ export function createReportBridge(input: ReportBridgeInput): Bridge {
 
   // A withdrawal is told before the closing is acknowledged, so Tool asks again until it holds; a stop only closes the wait.
   const tell = async (access: Access, wait: ToolWaitId): Promise<boolean> => {
-    const facts = await input.recoveryOf(access)
-    if ('failure' in facts) return false
+    const facts = await input.recoveryOf(access).catch(() => undefined)
+    if (facts === undefined || 'failure' in facts) return false
     const id = dispatchIdOf(facts.ok, wait)
     if ('failure' in id) return true
     if (!withdrawnBy(facts.ok.state)) {
       input.waitClosed(access.tenant, id.ok)
       return true
     }
-    return (await input.callWithdrawn(access.tenant, id.ok)) === 'done'
+    const withdrawal = await input.callWithdrawn(access.tenant, id.ok).catch(() => undefined)
+    return withdrawal === 'done'
   }
 
   const recall = async (request: Parameters<Bridge['inspectOperation']>[0], facts: Facts) => {
@@ -174,7 +175,7 @@ export function createReportBridge(input: ReportBridgeInput): Bridge {
         : invalid('decision', 'the decision is not the outcome of the dispatch of the wait')
     },
     invalidate: async request => {
-      const told = await tell(request, request.wait).catch(() => false)
+      const told = await tell(request, request.wait)
       return told
         ? succeed(closing(request, request.wait, request.terminal, request.cause))
         : UNAVAILABLE

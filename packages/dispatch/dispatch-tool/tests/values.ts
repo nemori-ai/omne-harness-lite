@@ -61,6 +61,11 @@ export function settledBy(withdrawn: boolean): ToolRecovery['state'] {
   } as unknown as ToolRecovery['state']
 }
 
+export const SETTLED_DONE = {
+  phase: 'settled',
+  terminal: { kind: 'completed' },
+} as unknown as ToolRecovery['state']
+
 export function facts(change: Partial<Facts> = {}): Facts {
   return {
     waits: [waitRecord('open')],

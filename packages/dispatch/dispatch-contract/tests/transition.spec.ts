@@ -266,6 +266,21 @@ describe('a report held to the shape the dispatcher declared', () => {
     })
   })
 
+  it('cuts the cause of an unfit final reply to the detail a failure holds', () => {
+    const reply = `{"${'k'.repeat(2100)}": 1}`
+    const ended = transition(shaped('started'), { kind: 'run-ended', reply }, T1)
+    if (ended.kind !== 'changed') throw new Error(`the dispatch did not change: ${ended.kind}`)
+    expect(ended.next.failure?.cause).toBe('report-unfit')
+    expect(ended.next.failure?.detail).toHaveLength(2000)
+  })
+
+  it('a refusal with nothing to add says only its reason', () => {
+    expect(transition(dispatchIn('accepted'), { kind: 'report', text: 'two' }, T1)).toStrictEqual({
+      kind: 'refused',
+      reason: 'not-started',
+    })
+  })
+
   it('without a shape any text is the report', () => {
     expect(transition(dispatchIn('started'), { kind: 'report', text: 'two' }, T1)).toMatchObject({
       kind: 'changed',

@@ -9,6 +9,7 @@ import {
   ACCESS,
   WAIT,
   accepted,
+  SETTLED_DONE,
   settledBy,
   duty,
   evidence,
@@ -431,6 +432,23 @@ describe('a wait closed because its call was withdrawn (C208)', () => {
     expect(await close(stopping.bridge)).toMatchObject({ ok: { owner: OWNER } })
     expect(stopping.withdrawn).toEqual([])
     expect(stopping.closed).toEqual([accepted.id])
+  })
+
+  it('closes the wait of a call that ended on its own; asks again when the facts of the call answer a failure', async () => {
+    const ended = world({ facts: facts({ waits: [waitRecord('cancelled')], state: SETTLED_DONE }) })
+    expect(await close(ended.bridge)).toMatchObject({ ok: { owner: OWNER } })
+    expect(ended.closed).toEqual([accepted.id])
+    expect(ended.withdrawn).toEqual([])
+    const unread = createReportBridge({
+      recoveryOf: () =>
+        Promise.resolve(fail({ kind: 'unavailable', dependency: 'ledger', diagnostic: 'down' })),
+      dispatchOf: () => Promise.reject(new Error('not asked')),
+      waitClosed: () => {
+        throw new Error('not told')
+      },
+      callWithdrawn: () => Promise.reject(new Error('not asked')),
+    })
+    expect(await close(unread)).toMatchObject({ failure: { kind: 'unavailable' } })
   })
 
   it('does not answer the closing until the withdrawal holds, so Tool asks again', async () => {
