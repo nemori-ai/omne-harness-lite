@@ -106,7 +106,8 @@ it('a route names its endpoints by interface, its accounting, auth and product h
             | 'live-sessions'
             | 'images'
             | 'queue'
-            | 'videos',
+            | 'videos'
+            | 'speech',
             Readonly<{ url: string; endMarker: string | null }>
           >
         >

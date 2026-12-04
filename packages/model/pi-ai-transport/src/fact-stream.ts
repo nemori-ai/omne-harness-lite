@@ -1,3 +1,5 @@
+import { once } from 'node:events'
+import { createWriteStream } from 'node:fs'
 import type { ConnectRetryReason, ModelFault } from '@omne-harness/model-contract'
 import type {
   ProviderDiagnostic,
@@ -6,6 +8,8 @@ import type {
   TransportTermination,
 } from '@omne-harness/model-contract/provider'
 import type { CheckedRoute, PiTransportLimits } from './config.ts'
+import type { ExchangeResources } from './http.ts'
+import { openProductFiles } from './product-files.ts'
 import type { PiResponseDecoder } from './family.ts'
 import { readProtocolFrames, readWholeBody } from './frames.ts'
 import {
@@ -23,7 +27,8 @@ import { terminationOf, type SendEnd } from './termination.ts'
 export type SendInput = Readonly<{
   exchange: HttpExchange
   decoder: PiResponseDecoder<SentFact>
-  route: CheckedRoute & Readonly<{ framing: 'events' | 'whole' | 'job' }>
+  route: CheckedRoute & Readonly<{ framing: 'events' | 'whole' | 'job' | 'media' }>
+  resources?: ExchangeResources
   limits: PiTransportLimits
   diagnostics: readonly ProviderDiagnostic[]
   /** Whether the request carried reasoning state back. */
@@ -138,16 +143,101 @@ async function* decodeSend(
   beforeBody(input)
   const body = result.body.claim()
   if (body === undefined) throw new Error('the response body of a new exchange was claimed')
+  if (route.framing === 'media')
+    return yield* decodeMediaBody({
+      body,
+      decoder,
+      mediaType: mediaTypeOf(result.headers),
+      resources: input.resources ?? null,
+      url: route.url,
+      progress,
+    })
   return yield* decodeBody({
     body,
     decoder,
     url: route.url,
     endMarker: route.endMarker,
     framing: route.framing,
+    ...(input.resources === undefined ? {} : { resources: input.resources }),
     limits,
     received: () => result.body.received(),
     progress,
   })
+}
+
+function mediaTypeOf(headers: ResponseHeaders): string | null {
+  const value = headers['content-type']
+  const first = typeof value === 'string' ? value : value?.[0]
+  if (first === undefined) return null
+  const [type] = first.split(';')
+  const named = type?.trim().toLowerCase() ?? ''
+  return named === '' ? null : named
+}
+
+const NO_PLACE_FOR_PRODUCT: ModelFault = Object.freeze({
+  cause: 'output-unavailable',
+  diagnostic: 'product-store-absent',
+  upstreamStatus: null,
+})
+
+export async function* decodeMediaBody(
+  input: Readonly<{
+    body: AsyncIterable<Uint8Array>
+    decoder: PiResponseDecoder<SentFact>
+    mediaType: string | null
+    resources: ExchangeResources | null
+    url: URL
+    progress: Progress
+  }>,
+): AsyncGenerator<SentFact, SendEnd, undefined> {
+  const { decoder, mediaType, resources, progress } = input
+  if (resources === null) return { kind: 'decoder-fault', fault: NO_PLACE_FOR_PRODUCT }
+  const files = await openProductFiles(resources)
+  if (files === null) return { kind: 'decoder-fault', fault: NO_PLACE_FOR_PRODUCT }
+  const sink = createWriteStream(files.path(0))
+  try {
+    for await (const chunk of input.body) {
+      if (!sink.write(chunk)) await once(sink, 'drain')
+    }
+    await new Promise<void>((done, fail) =>
+      sink.end((error: Error | null | undefined) => (error ? fail(error) : done())),
+    )
+  } catch (error) {
+    sink.destroy()
+    await files.discard()
+    if (error instanceof ResponseBodyStoppedError) return { kind: 'stopped' }
+    if (error instanceof ResponseBodyStalledError) return STALLED_AFTER_RESPONSE
+    if (error instanceof ResponseBodyReadError) return { kind: 'body-lost' }
+    throw error
+  }
+  progress.bodyComplete = true
+  if (decoder.acceptProduct === undefined) {
+    await files.discard()
+    return {
+      kind: 'decoder-fault',
+      fault: Object.freeze({
+        cause: 'upstream-protocol',
+        diagnostic: 'media-not-supported',
+        upstreamStatus: null,
+      }),
+    }
+  }
+  const accepted = decoder.acceptProduct({ into: files.path(0), mediaType, files })
+  if (!('ok' in accepted)) {
+    await files.discard()
+    return { kind: 'decoder-fault', fault: accepted.failure }
+  }
+  const held: Held = { termination: null, submitted: false }
+  for await (const fact of files.facts(accepted.ok)) {
+    const fault = yield* passFacts([fact], held, input.url)
+    if (fault !== null) return { kind: 'decoder-fault', fault }
+  }
+  const ending = decoder.end()
+  if (!('ok' in ending)) return { kind: 'decoder-fault', fault: ending.failure }
+  const fault = yield* passFacts(ending.ok, held, input.url)
+  if (fault !== null) return { kind: 'decoder-fault', fault }
+  if (held.submitted) return { kind: 'submitted' }
+  return { kind: 'decoded', termination: held.termination }
 }
 
 export type BodyInput = Readonly<{
@@ -155,7 +245,9 @@ export type BodyInput = Readonly<{
   decoder: PiResponseDecoder<SentFact>
   url: URL
   endMarker: string | null
-  framing?: 'events' | 'whole' | 'job'
+  framing?: 'events' | 'whole' | 'job' | 'media'
+  resources?: ExchangeResources
+  mediaType?: string | null
   limits: Pick<PiTransportLimits, 'maxEventBytes' | 'json'>
   received(): boolean
   progress: Progress

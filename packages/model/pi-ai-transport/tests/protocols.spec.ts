@@ -12,6 +12,7 @@ it('an interface is of one model kind and frames its reply one way', () => {
     images: { kind: 'generation', framing: 'events' },
     queue: { kind: 'generation', framing: 'job' },
     videos: { kind: 'generation', framing: 'job' },
+    speech: { kind: 'generation', framing: 'media' },
   })
 })
 

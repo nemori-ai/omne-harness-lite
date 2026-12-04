@@ -35,6 +35,7 @@ import type {
   TransportDispatch,
   ProviderDiagnostic,
 } from '@omne-harness/model-contract/provider'
+import type { ProductFiles } from './product-files.ts'
 
 export type PiProtocolFrame =
   | Readonly<{ kind: 'data'; value: JsonValue }>
@@ -44,6 +45,9 @@ export interface PiResponseDecoder<F extends SentFact = TransportFact> {
   end(): Outcome<readonly F[], ModelFault>
   /** The fault of a refused request when the engine recognizes the refusal; null leaves it to the status. */
   refused?(status: number, body: string): ModelFault | null
+  acceptProduct?(
+    input: Readonly<{ into: string; mediaType: string | null; files: ProductFiles }>,
+  ): Outcome<readonly F[], ModelFault>
 }
 export type PiMaterializedMedia = Readonly<{
   reference: ContentReference
@@ -115,6 +119,7 @@ export type PiGenerationBinding = Readonly<{
   output: GenerationOutput
   parameters: readonly GenerationParameterDeclaration[]
   wire: Readonly<Partial<Record<GenerationParameterName, GenerationWireField>>>
+  fixed?: Readonly<Record<string, string | number | boolean>>
   usage?: GenerationUsage
   release(): Promise<void>
 }>
