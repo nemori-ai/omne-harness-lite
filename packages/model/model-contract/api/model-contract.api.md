@@ -3080,6 +3080,9 @@ export interface ModelCommands<P> {
             kind: 'requested';
         }>['intent'];
     }>): Reply<ControlState>;
+    recordPropagation(input: WriteContext & Readonly<{
+        propagation: 'sent' | 'unavailable';
+    }>): Reply<ControlState>;
     acquireRead(input: Mutation<P> & Readonly<{
         result: ResultVersion;
     }>): Reply<ReadStart>;
