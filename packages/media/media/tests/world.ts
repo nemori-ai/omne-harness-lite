@@ -73,6 +73,12 @@ export function wav(samples: number, sound = true): Uint8Array {
   view.setUint32(40, samples, true)
   return bytes
 }
+/** An MPEG-1 Layer III frame at 128 kbit/s and 44.1 kHz: 16 000 bytes of it are a second. */
+export function mp3(samples = 16_000, mono = false): Uint8Array {
+  const bytes = new Uint8Array(4 + samples)
+  bytes.set([0xff, 0xfb, 0x90, mono ? 0xc4 : 0x64])
+  return bytes
+}
 export const digestOf = (bytes: Uint8Array): string =>
   `sha256:${createHash('sha256').update(bytes).digest('hex')}`
 export const holder = (work: string): Holder => ({

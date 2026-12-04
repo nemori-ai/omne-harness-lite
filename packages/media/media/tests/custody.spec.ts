@@ -1,6 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import { ProcessCrashed } from '@omne-harness/media-contract/testing'
-import { T1, MP4, digestOf, failureOf, holder, ok, pdf, png, tenantText, world } from './world.ts'
+import {
+  T1,
+  MP4,
+  digestOf,
+  failureOf,
+  holder,
+  mp3,
+  ok,
+  pdf,
+  png,
+  tenantText,
+  world,
+} from './world.ts'
 
 const IMAGE = png(4, 3, 7)
 async function* chunks(bytes: Uint8Array, size = 5): AsyncIterable<Uint8Array> {
@@ -79,6 +91,24 @@ describe('a product a referrer puts', () => {
       }),
     )
     expect(video.facts).toEqual({ kind: 'file' })
+  })
+
+  it('takes an mp3 and puts it in a voice block with its length', async () => {
+    const w = world({ maxBytes: { image: 64, voice: 65_536, video: 64, file: 64 } })
+    const voice = ok(
+      await w.media.custody.put({
+        tenant: T1,
+        mediaType: 'audio/mpeg',
+        bytes: chunks(mp3()),
+        holder: holder('call-s'),
+      }),
+    )
+    expect(voice.facts).toEqual({
+      kind: 'voice',
+      durationMs: 1000,
+      sampleRate: 44_100,
+      channels: 2,
+    })
   })
 
   it('over the limit, of an unknown type or of another type than declared is refused and leaves nothing', async () => {
