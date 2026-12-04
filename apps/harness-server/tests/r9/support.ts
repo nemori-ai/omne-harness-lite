@@ -121,6 +121,7 @@ export function modelRowsOperatorConfig(options: {
     glm: structuredClone(family),
     minimax: structuredClone(family),
     google: structuredClone(family),
+    xai: structuredClone(family),
   }
   const host = {
     host: { concurrencyLimit: 4, wakeCapacity: 64, scanBatchSize: 10, scanIntervalMs: 1000 },

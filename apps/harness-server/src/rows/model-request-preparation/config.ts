@@ -34,6 +34,7 @@ export const modelRequestPreparationConfig = z.strictObject({
   glm: family,
   minimax: family,
   google: family,
+  xai: family,
 })
 
 export type ModelRequestPreparationConfig = z.output<typeof modelRequestPreparationConfig>

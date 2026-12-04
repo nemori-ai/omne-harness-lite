@@ -200,6 +200,26 @@
       "dropped": 0,
       "costUsd": 0.006017
     },
+    "alternate:x-ai/grok-4.6~anthropic/claude-haiku-5.5": {
+      "measuredOn": "2026-12-04",
+      "revisions": {
+        "x-ai/grok-4.6": "1",
+        "anthropic/claude-haiku-5.5": "3"
+      },
+      "hitRate": 0.988,
+      "dropped": 0,
+      "costUsd": 0.027572
+    },
+    "alternate:x-ai/grok-4.7~anthropic/claude-haiku-5.5": {
+      "measuredOn": "2026-12-04",
+      "revisions": {
+        "x-ai/grok-4.7": "1",
+        "anthropic/claude-haiku-5.5": "3"
+      },
+      "hitRate": 0.99,
+      "dropped": 0,
+      "costUsd": 0.02737
+    },
     "alternate:z-ai/glm-5.1~anthropic/claude-haiku-5.5": {
       "measuredOn": "2026-11-23",
       "revisions": {
@@ -638,6 +658,24 @@
       "hitRate": 0.945,
       "dropped": 0,
       "costUsd": 0.00266
+    },
+    "single:x-ai/grok-4.6": {
+      "measuredOn": "2026-12-04",
+      "revisions": {
+        "x-ai/grok-4.6": "1"
+      },
+      "hitRate": 0.993,
+      "dropped": 0,
+      "costUsd": 0.057054
+    },
+    "single:x-ai/grok-4.7": {
+      "measuredOn": "2026-12-04",
+      "revisions": {
+        "x-ai/grok-4.7": "1"
+      },
+      "hitRate": 0.993,
+      "dropped": 0,
+      "costUsd": 0.057036
     },
     "single:z-ai/glm-5.1": {
       "measuredOn": "2026-11-23",

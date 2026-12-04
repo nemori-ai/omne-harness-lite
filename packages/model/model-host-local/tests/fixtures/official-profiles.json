@@ -6098,6 +6098,242 @@
     }
   },
   {
+    "kind": "llm",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-xai",
+          "name": "x-ai/grok-4.6",
+          "revision": "1",
+          "digest": "695e5e6e7358169141ad2b09bf30159bb3d8ac3829cfb3d2a5d81dccbd379796"
+        },
+        "provider": "openrouter",
+        "model": "x-ai/grok-4.6",
+        "replay": {}
+      }
+    ],
+    "fallback": false,
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "text"
+    ],
+    "context": {
+      "window": {
+        "provided": "500000",
+        "upstream": [
+          {
+            "supplier": {
+              "owner": "@omne-harness/pi-ai-xai",
+              "name": "x-ai/grok-4.6",
+              "revision": "1",
+              "digest": "695e5e6e7358169141ad2b09bf30159bb3d8ac3829cfb3d2a5d81dccbd379796"
+            },
+            "limit": {
+              "kind": "finite",
+              "amount": "500000",
+              "source": {
+                "owner": "@omne-harness/pi-ai-xai",
+                "name": "x-ai/grok-4.6#evidence",
+                "revision": "1",
+                "digest": "695e5e6e7358169141ad2b09bf30159bb3d8ac3829cfb3d2a5d81dccbd379796"
+              }
+            }
+          }
+        ]
+      },
+      "input": null,
+      "output": {
+        "provided": "450000",
+        "upstream": [
+          {
+            "supplier": {
+              "owner": "@omne-harness/pi-ai-xai",
+              "name": "x-ai/grok-4.6",
+              "revision": "1",
+              "digest": "695e5e6e7358169141ad2b09bf30159bb3d8ac3829cfb3d2a5d81dccbd379796"
+            },
+            "limit": {
+              "kind": "finite",
+              "amount": "450000",
+              "source": {
+                "owner": "@omne-harness/pi-ai-xai",
+                "name": "x-ai/grok-4.6#evidence",
+                "revision": "1",
+                "digest": "695e5e6e7358169141ad2b09bf30159bb3d8ac3829cfb3d2a5d81dccbd379796"
+              }
+            }
+          }
+        ]
+      },
+      "compactionTriggerPercent": "80"
+    },
+    "limits": [
+      {
+        "metric": "image-bytes",
+        "provided": "4194304",
+        "upstream": [
+          {
+            "supplier": {
+              "owner": "@omne-harness/pi-ai-xai",
+              "name": "x-ai/grok-4.6",
+              "revision": "1",
+              "digest": "695e5e6e7358169141ad2b09bf30159bb3d8ac3829cfb3d2a5d81dccbd379796"
+            },
+            "limit": {
+              "kind": "unknown"
+            }
+          }
+        ]
+      }
+    ],
+    "parameters": [],
+    "reasoningEfforts": {
+      "low": "low",
+      "medium": "medium",
+      "high": "high",
+      "xhigh": "xhigh"
+    },
+    "representation": {
+      "owner": "@omne-harness/pi-ai-xai",
+      "name": "x-ai/grok-4.6#representation",
+      "revision": "1",
+      "digest": "695e5e6e7358169141ad2b09bf30159bb3d8ac3829cfb3d2a5d81dccbd379796"
+    },
+    "meter": {
+      "owner": "@omne-harness/pi-ai-xai",
+      "name": "x-ai/grok-4.6#meter",
+      "revision": "1",
+      "digest": "695e5e6e7358169141ad2b09bf30159bb3d8ac3829cfb3d2a5d81dccbd379796"
+    },
+    "retryPolicy": {
+      "owner": "@omne-harness/model-host-local-tests",
+      "name": "retry-policy",
+      "revision": "1",
+      "digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    }
+  },
+  {
+    "kind": "llm",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-xai",
+          "name": "x-ai/grok-4.7",
+          "revision": "1",
+          "digest": "7cde2b0a198fbafd32bf173e0cf505a013e15eead069b465c0b43535b22a63ea"
+        },
+        "provider": "openrouter",
+        "model": "x-ai/grok-4.7",
+        "replay": {}
+      }
+    ],
+    "fallback": false,
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "text"
+    ],
+    "context": {
+      "window": {
+        "provided": "500000",
+        "upstream": [
+          {
+            "supplier": {
+              "owner": "@omne-harness/pi-ai-xai",
+              "name": "x-ai/grok-4.7",
+              "revision": "1",
+              "digest": "7cde2b0a198fbafd32bf173e0cf505a013e15eead069b465c0b43535b22a63ea"
+            },
+            "limit": {
+              "kind": "finite",
+              "amount": "500000",
+              "source": {
+                "owner": "@omne-harness/pi-ai-xai",
+                "name": "x-ai/grok-4.7#evidence",
+                "revision": "1",
+                "digest": "7cde2b0a198fbafd32bf173e0cf505a013e15eead069b465c0b43535b22a63ea"
+              }
+            }
+          }
+        ]
+      },
+      "input": null,
+      "output": {
+        "provided": "450000",
+        "upstream": [
+          {
+            "supplier": {
+              "owner": "@omne-harness/pi-ai-xai",
+              "name": "x-ai/grok-4.7",
+              "revision": "1",
+              "digest": "7cde2b0a198fbafd32bf173e0cf505a013e15eead069b465c0b43535b22a63ea"
+            },
+            "limit": {
+              "kind": "finite",
+              "amount": "450000",
+              "source": {
+                "owner": "@omne-harness/pi-ai-xai",
+                "name": "x-ai/grok-4.7#evidence",
+                "revision": "1",
+                "digest": "7cde2b0a198fbafd32bf173e0cf505a013e15eead069b465c0b43535b22a63ea"
+              }
+            }
+          }
+        ]
+      },
+      "compactionTriggerPercent": "80"
+    },
+    "limits": [
+      {
+        "metric": "image-bytes",
+        "provided": "4194304",
+        "upstream": [
+          {
+            "supplier": {
+              "owner": "@omne-harness/pi-ai-xai",
+              "name": "x-ai/grok-4.7",
+              "revision": "1",
+              "digest": "7cde2b0a198fbafd32bf173e0cf505a013e15eead069b465c0b43535b22a63ea"
+            },
+            "limit": {
+              "kind": "unknown"
+            }
+          }
+        ]
+      }
+    ],
+    "parameters": [],
+    "reasoningEfforts": {
+      "low": "low",
+      "medium": "medium",
+      "high": "high",
+      "xhigh": "xhigh"
+    },
+    "representation": {
+      "owner": "@omne-harness/pi-ai-xai",
+      "name": "x-ai/grok-4.7#representation",
+      "revision": "1",
+      "digest": "7cde2b0a198fbafd32bf173e0cf505a013e15eead069b465c0b43535b22a63ea"
+    },
+    "meter": {
+      "owner": "@omne-harness/pi-ai-xai",
+      "name": "x-ai/grok-4.7#meter",
+      "revision": "1",
+      "digest": "7cde2b0a198fbafd32bf173e0cf505a013e15eead069b465c0b43535b22a63ea"
+    },
+    "retryPolicy": {
+      "owner": "@omne-harness/model-host-local-tests",
+      "name": "retry-policy",
+      "revision": "1",
+      "digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    }
+  },
+  {
     "kind": "decisions",
     "suppliers": [
       {

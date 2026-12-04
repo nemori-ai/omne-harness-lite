@@ -60,6 +60,7 @@ const config = {
   glm: family,
   minimax: family,
   google: family,
+  xai: family,
 }
 const profilesConfig = {
   retryPolicy: ADOPTION,

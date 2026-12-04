@@ -44,11 +44,14 @@ describe('the official send sources', () => {
         'z-ai',
         'minimax',
         'google',
+        'x-ai',
         'typesafe',
       ]),
     )
     expect(
-      routes.filter(model => /^(deepseek|google|minimax|moonshotai|z-ai)\//.test(model)).toSorted(),
+      routes
+        .filter(model => /^(deepseek|google|minimax|moonshotai|x-ai|z-ai)\//.test(model))
+        .toSorted(),
     ).toEqual([
       'deepseek/deepseek-v3.2',
       'deepseek/deepseek-v3.2-exp',
@@ -67,6 +70,8 @@ describe('the official send sources', () => {
       'moonshotai/kimi-k2.7-code',
       'moonshotai/kimi-k3',
       'moonshotai/kimi-k3.1-pro',
+      'x-ai/grok-4.6',
+      'x-ai/grok-4.7',
       'z-ai/glm-5.1',
       'z-ai/glm-5.2',
       'z-ai/glm-5.3',

@@ -12,6 +12,7 @@ import { GOOGLE_RECORDS, officialGoogleProfiles } from '@omne-harness/pi-ai-goog
 import { officialKimiProfiles, KIMI_RECORDS } from '@omne-harness/pi-ai-kimi'
 import { MINIMAX_RECORDS, officialMiniMaxProfiles } from '@omne-harness/pi-ai-minimax'
 import { officialQwenProfiles, QWEN_RECORDS } from '@omne-harness/pi-ai-qwen'
+import { officialXaiProfiles, XAI_RECORDS } from '@omne-harness/pi-ai-xai'
 import { expect, it } from 'vitest'
 import { serveModelCredential } from '../src/cordis.ts'
 import { ModelProfilesLocalPlugin } from '../src/cordis.ts'
@@ -64,6 +65,7 @@ const ROUTES = [
   ...GLM_RECORDS,
   ...MINIMAX_RECORDS,
   ...GOOGLE_RECORDS,
+  ...XAI_RECORDS,
 ]
   .filter(record => record.status === 'current')
   .map(record => record.name)
@@ -100,6 +102,7 @@ it('resolves every official route of the installed families to the profile defin
     ...officialGlmProfiles(input),
     ...officialMiniMaxProfiles(input),
     ...officialGoogleProfiles(input),
+    ...officialXaiProfiles(input),
   ]
   expect(official).toHaveLength(ROUTES.length)
   for (const [index, route] of ROUTES.entries()) {
