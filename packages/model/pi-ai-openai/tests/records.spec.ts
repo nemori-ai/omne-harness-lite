@@ -27,7 +27,6 @@ const SEALED = {
   'openai/gpt-6-sol-pro': ['standard', 'sol-luna-auto-proxy', 'unknown'],
   'openai/gpt-6-luna': ['standard', 'sol-luna-auto-proxy', 'inherited'],
   'openai/gpt-6-luna-pro': ['standard', 'sol-luna-auto-proxy', 'unknown'],
-  'openai/gpt-5.6-sol': ['standard', 'gpt56-patch', 'inherited'],
   'openai/gpt-5.6-sol-pro': ['standard', 'gpt56-patch', 'unknown'],
   'openai/gpt-5.6-terra': ['standard', 'gpt56-patch', 'inherited'],
   'openai/gpt-5.6-terra-pro': ['standard', 'gpt56-patch', 'unknown'],
@@ -58,7 +57,6 @@ const REVISIONS = {
   'openai/gpt-6-astra-pro': '2',
   'openai/gpt-6-sol-pro': '2',
   'openai/gpt-6-luna-pro': '2',
-  'openai/gpt-5.6-sol': '2',
   'openai/gpt-5.6-sol-pro': '2',
   'openai/gpt-5.6-terra-pro': '2',
   'openai/gpt-5.6-luna-pro': '2',
@@ -98,8 +96,10 @@ describe('the migrated models', () => {
       const [, image, scope] = sealedOf(record)
       expect(record.meter.image).toBe(`${image}/1`)
       if ('engine' in record) expect(record).not.toHaveProperty('rules')
-      else
-        expect(record.rules.usage).toBe(scope === 'unknown' ? 'unknown-scope/1' : 'openai-usage/1')
+      else {
+        expect(scope).toBe('unknown')
+        expect(record.rules.usage).toBe('unknown-scope/1')
+      }
     },
   )
 
@@ -178,7 +178,7 @@ describe('the migrated models', () => {
 })
 
 describe('the wire data', () => {
-  it('puts eight models on the Responses interface and leaves the other seven on chat-completions', () => {
+  it('puts the models of its rows on the Responses interface and leaves the Pro models on chat-completions', () => {
     expect(RESPONSES_RECORDS.map(record => record.name).toSorted()).toEqual(
       [
         'openai/gpt-6.2-astra',
@@ -196,7 +196,6 @@ describe('the wire data', () => {
         'openai/gpt-6-astra-pro',
         'openai/gpt-6-sol-pro',
         'openai/gpt-6-luna-pro',
-        'openai/gpt-5.6-sol',
         'openai/gpt-5.6-sol-pro',
         'openai/gpt-5.6-terra-pro',
         'openai/gpt-5.6-luna-pro',
@@ -330,7 +329,7 @@ describe('purity and adoption', () => {
       ...record,
       rules: {
         ...record.rules,
-        usage: record.rules.usage === 'unknown-scope/1' ? 'openai-usage/1' : 'unknown-scope/1',
+        reasoning: record.rules.reasoning === 'none/1' ? 'openai-encrypted/1' : 'none/1',
       },
     }
     const evidence: OpenAiChatRecord = {

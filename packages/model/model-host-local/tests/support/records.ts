@@ -15,13 +15,6 @@ export type RecordFixture = Readonly<{
 
 type RecordHead = Parameters<typeof fixtureDirectory>[0]
 
-export function readCapturedStream(family: FamilyName, record: RecordHead): Buffer {
-  const root = fileURLToPath(
-    new URL(`../../node_modules/@omne-harness/${family}/tests/fixtures/captured/`, import.meta.url),
-  )
-  return readFileSync(join(root, fixtureDirectory(record), 'stream.sse'))
-}
-
 export function readRecordFixture(family: FamilyName, record: RecordHead): RecordFixture {
   const root = fileURLToPath(
     new URL(`../../node_modules/@omne-harness/${family}/tests/fixtures/records/`, import.meta.url),

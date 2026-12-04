@@ -1,5 +1,6 @@
 // @module-tag slow
 import { describe, expect, it } from 'vitest'
+import { RELEASE_ENABLED_MODELS } from '../../../src/assets/release-models.ts'
 import { settledSession } from '../../governance/tenant-settings-support.ts'
 import { savedTenant } from '../../r9/support.ts'
 import { otherTenant } from '../../self-extension/support.ts'
@@ -41,10 +42,15 @@ describe('a tenant chooses which models of the provider are on (C4, C5, C10)', (
       const exitCode = await onReleaseTree({ script: toolCallsThenText(() => []) }, async tree => {
         await settledSession(tree, 'hello')
         const first = await listOf(tree.cli)
-        expect(first.filter(model => model.selectable)).toHaveLength(24)
-        // 15 chat models through OpenRouter start off, and the one OpenAI serves itself.
+        const routes = (models: readonly Listed[]) => models.map(model => model.route).toSorted()
+        const releaseDefault = first.filter(model => RELEASE_ENABLED_MODELS.has(model.route))
+        expect(releaseDefault.length).toBeGreaterThan(0)
+        expect(routes(first.filter(model => model.selectable))).toEqual(routes(releaseDefault))
+        // Every chat model outside the release default starts off, the one OpenAI serves itself too.
         const off = first.filter(model => model.enabled === false)
-        expect(off).toHaveLength(16)
+        expect(routes(off)).toEqual(
+          routes(first.filter(model => !RELEASE_ENABLED_MODELS.has(model.route))),
+        )
         expect(off.filter(model => model.route === 'gpt-6-luna')).toHaveLength(1)
         for (const model of off) expect([model.selectable, model.reasons]).toEqual([false, []])
 

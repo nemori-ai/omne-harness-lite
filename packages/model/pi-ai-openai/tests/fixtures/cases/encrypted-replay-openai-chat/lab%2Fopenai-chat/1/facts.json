@@ -44,8 +44,7 @@
       "usage": [
         {
           "name": "input",
-          "state": "known",
-          "lexeme": "400",
+          "state": "unknown",
           "unit": "token"
         },
         {

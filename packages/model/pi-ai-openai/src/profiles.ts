@@ -22,7 +22,6 @@ export function effortMapping(record: OpenAiRecord): ReasoningEffortMapping {
     case 'openai/gpt-6-astra-pro':
     case 'openai/gpt-6-sol-pro':
     case 'openai/gpt-6-luna-pro':
-    case 'openai/gpt-5.6-sol':
     case 'openai/gpt-5.6-sol-pro':
     case 'openai/gpt-5.6-terra-pro':
     case 'openai/gpt-5.6-luna-pro':

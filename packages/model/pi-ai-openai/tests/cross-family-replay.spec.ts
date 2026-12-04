@@ -6,14 +6,13 @@ import {
   declarationOf,
   fixedRequest,
   message,
-  recordNamed,
   stateBlock,
   textBlock,
   thinkingBlock,
   encodeInput,
 } from './support/openai.ts'
+import { LAB_CHAT as LAB, LAB_SCOPE } from './support/lab.ts'
 
-const SOL = recordNamed('openai/gpt-5.6-sol')
 const OPENAI_PAYLOAD =
   '{"data":"openai-cipher","format":"openai-responses-v1","id":"rs_1","type":"reasoning.encrypted"}'
 const ANTHROPIC_SCOPE = 'openrouter/anthropic/claude-sonnet-5'
@@ -21,7 +20,7 @@ const ANTHROPIC_SCOPE = 'openrouter/anthropic/claude-sonnet-5'
 const HISTORY = [
   message('u1', 'user', [textBlock('b1', 'first question')]),
   message('a1', 'assistant', [textBlock('t1', 'openai answer'), stateBlock('s1', OPENAI_PAYLOAD)], {
-    replay: { scope: 'openrouter/openai/gpt-5.6-sol', format: 'openai-responses-v1', at: [1] },
+    replay: { scope: LAB_SCOPE, format: 'openai-responses-v1', at: [1] },
   }),
   message('u2', 'user', [textBlock('b2', 'second question')]),
   message(
@@ -39,8 +38,8 @@ const HISTORY = [
 
 describe('an Anthropic message in an OpenAI request', () => {
   it('leaves the foreign state and thinking out and carries the OpenAI state', async () => {
-    const binding = await bindingOf(SOL)
-    const request = fixedRequest(SOL, { messages: HISTORY })
+    const binding = await bindingOf(LAB)
+    const request = fixedRequest(LAB, { messages: HISTORY })
     const encoded = binding.encode(encodeInput(request))
     if (!('ok' in encoded)) throw new Error(JSON.stringify(encoded.failure))
     const body: unknown = JSON.parse(writeJsonText(encoded.ok.body))
@@ -75,10 +74,10 @@ describe('an Anthropic message in an OpenAI request', () => {
   })
 
   it('foreign thinking under the rule text goes out as text and the token input counts it', async () => {
-    const binding = await bindingOf(SOL)
-    const request = fixedRequest(SOL, {
+    const binding = await bindingOf(LAB)
+    const request = fixedRequest(LAB, {
       messages: HISTORY,
-      declaration: { ...declarationOf(SOL), foreignThinking: 'text' },
+      declaration: { ...declarationOf(LAB), foreignThinking: 'text' },
     })
     const encoded = binding.encode(encodeInput(request))
     if (!('ok' in encoded)) throw new Error(JSON.stringify(encoded.failure))
@@ -103,16 +102,16 @@ describe('an Anthropic message in an OpenAI request', () => {
   })
 
   it('the replay projection of the record names the foreign message in its diagnostics', () => {
-    const request = fixedRequest(SOL, { messages: HISTORY })
+    const request = fixedRequest(LAB, { messages: HISTORY })
     const declared = judgeReplayDeclaration(
-      { provider: SOL.route.provider, model: SOL.route.model, replay: SOL.replay.declaration },
+      { provider: LAB.route.provider, model: LAB.route.model, replay: LAB.replay.declaration },
       0,
     )
     if (!('ok' in declared)) throw new Error('declaration')
     const projection = projectReplay({
       messages: request.messages,
       declaration: declared.ok,
-      formats: new Set(SOL.replay.formats.accepts),
+      formats: new Set(LAB.replay.formats.accepts),
       off: false,
       resent: new Set(),
       system: request.system,

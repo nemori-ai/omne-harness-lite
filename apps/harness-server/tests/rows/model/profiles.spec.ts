@@ -74,16 +74,29 @@ describe('the model-profiles row', () => {
     expect(run.result.exitCode).toBe(0)
   })
 
-  it('resolves a route of the snapshot to its profile', async () => {
+  it('resolves each route of the snapshot to its profile', async () => {
     const { value } = await withLiveRows({ rows, plugins, probe: ['modelProfiles'] }, async ctx => {
       const service = ctx.get('modelProfiles') as ModelProfilesService<unknown>
-      return service.resolve({
-        ...ACCESS,
-        route: 'openai/gpt-5.6-sol',
-        required: REQUIRED,
-      })
+      const listed = await service.list({ ...ACCESS, selected: null, required: REQUIRED })
+      if (!('ok' in listed)) throw new Error(`list failed: ${JSON.stringify(listed)}`)
+      const listedProfiles = listed.ok.choices.flatMap(choice =>
+        choice.kind === 'resolved' ? [choice.profile] : [],
+      )
+      const resolved = []
+      for (const profile of listedProfiles)
+        resolved.push({
+          adoption: profile.adoption,
+          answer: await service.resolve({
+            ...ACCESS,
+            route: profile.identity.route,
+            required: REQUIRED,
+          }),
+        })
+      return resolved
     })
-    expect(value).toMatchObject({ ok: { kind: 'resolved' } })
+    expect(value.length).toBeGreaterThan(0)
+    for (const { adoption, answer } of value)
+      expect(answer).toMatchObject({ ok: { kind: 'resolved', profile: { adoption } } })
   })
 
   it('does not start with a compaction percent outside 1 to 100', async () => {

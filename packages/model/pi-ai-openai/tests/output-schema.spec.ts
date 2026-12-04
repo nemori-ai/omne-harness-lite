@@ -7,7 +7,6 @@ const MEASURED: Readonly<Record<string, 'supported' | 'unsupported'>> = {
   'gpt-6-luna': 'unsupported',
   'openai/gpt-5.6-luna': 'supported',
   'openai/gpt-5.6-luna-pro': 'supported',
-  'openai/gpt-5.6-sol': 'supported',
   'openai/gpt-5.6-sol-pro': 'supported',
   'openai/gpt-5.6-terra': 'supported',
   'openai/gpt-5.6-terra-pro': 'supported',

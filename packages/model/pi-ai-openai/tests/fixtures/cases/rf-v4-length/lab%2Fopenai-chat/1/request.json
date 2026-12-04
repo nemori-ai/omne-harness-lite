@@ -10,10 +10,10 @@
     "suppliers": [
       {
         "adoption": {
-          "owner": "@omne-harness/pi-ai-openai",
-          "name": "openai/gpt-5.6-sol",
-          "revision": "2",
-          "digest": "dae172e8c3e143189cbc36ba82983a1f60189de9b697f653e0c677026b3988d5"
+          "owner": "pi-ai-openai-lab",
+          "name": "lab/openai-chat",
+          "revision": "1",
+          "digest": "9ce1786e488a99226b0764a6387f7566d507a8b180da08e0837928d1f7827e0a"
         },
         "provider": "openrouter",
         "model": "openai/gpt-5.6-sol",
@@ -32,27 +32,48 @@
     "parameters": [
       {
         "kind": "max-output-tokens",
-        "value": "1024"
-      },
-      {
-        "kind": "reasoning-effort",
-        "value": "medium"
+        "value": "128"
       }
     ],
-    "system": [],
+    "system": [
+      {
+        "kind": "text",
+        "id": "s1",
+        "visibility": {
+          "toHuman": true,
+          "toModel": true
+        },
+        "text": "instruction"
+      }
+    ],
     "messages": [
       {
-        "id": "msg_q100000000000000000000",
-        "role": "user",
+        "id": "msg_r100000000000000000000",
+        "role": "system_reminder",
         "blocks": [
           {
             "kind": "text",
-            "id": "q1",
+            "id": "b1",
             "visibility": {
               "toHuman": true,
               "toModel": true
             },
-            "text": "How many positive integers below 200 are divisible by 3 or 7 but not by 21? Reply with only the number."
+            "text": "keep going"
+          }
+        ]
+      },
+      {
+        "id": "msg_u100000000000000000000",
+        "role": "user",
+        "blocks": [
+          {
+            "kind": "text",
+            "id": "b2",
+            "visibility": {
+              "toHuman": true,
+              "toModel": true
+            },
+            "text": "hello"
           }
         ]
       }
@@ -69,53 +90,28 @@
       }
     ],
     "representation": {
-      "owner": "@omne-harness/pi-ai-openai",
-      "name": "openai/gpt-5.6-sol#representation",
-      "revision": "2",
-      "digest": "dae172e8c3e143189cbc36ba82983a1f60189de9b697f653e0c677026b3988d5"
+      "owner": "pi-ai-openai-lab",
+      "name": "lab/openai-chat#representation",
+      "revision": "1",
+      "digest": "9ce1786e488a99226b0764a6387f7566d507a8b180da08e0837928d1f7827e0a"
     },
     "parameterAdoptions": [
       {
         "supplier": {
-          "owner": "@omne-harness/pi-ai-openai",
-          "name": "openai/gpt-5.6-sol",
-          "revision": "2",
-          "digest": "dae172e8c3e143189cbc36ba82983a1f60189de9b697f653e0c677026b3988d5"
+          "owner": "pi-ai-openai-lab",
+          "name": "lab/openai-chat",
+          "revision": "1",
+          "digest": "9ce1786e488a99226b0764a6387f7566d507a8b180da08e0837928d1f7827e0a"
         },
         "applied": {
           "kind": "max-output-tokens",
-          "value": "1024"
+          "value": "128"
         },
         "origin": {
           "kind": "explicit",
           "requested": {
             "kind": "max-output-tokens",
-            "value": "1024"
-          },
-          "source": {
-            "owner": "pi-ai-openai-tests",
-            "name": "source",
-            "revision": "1",
-            "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-          }
-        }
-      },
-      {
-        "supplier": {
-          "owner": "@omne-harness/pi-ai-openai",
-          "name": "openai/gpt-5.6-sol",
-          "revision": "2",
-          "digest": "dae172e8c3e143189cbc36ba82983a1f60189de9b697f653e0c677026b3988d5"
-        },
-        "applied": {
-          "kind": "reasoning-effort",
-          "value": "medium"
-        },
-        "origin": {
-          "kind": "explicit",
-          "requested": {
-            "kind": "reasoning-effort",
-            "value": "medium"
+            "value": "128"
           },
           "source": {
             "owner": "pi-ai-openai-tests",
@@ -134,11 +130,19 @@
     }
   },
   "body": {
-    "max_tokens": 1024,
+    "max_tokens": 128,
     "messages": [
       {
-        "role": "user",
-        "content": "How many positive integers below 200 are divisible by 3 or 7 but not by 21? Reply with only the number."
+        "content": "instruction",
+        "role": "system"
+      },
+      {
+        "content": "keep going",
+        "role": "developer"
+      },
+      {
+        "content": "hello",
+        "role": "user"
       }
     ],
     "model": "openai/gpt-5.6-sol",
@@ -148,9 +152,6 @@
         "openai"
       ],
       "require_parameters": true
-    },
-    "reasoning": {
-      "effort": "medium"
     },
     "store": false,
     "stream": true

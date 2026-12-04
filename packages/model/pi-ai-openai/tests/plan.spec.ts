@@ -2,13 +2,14 @@ import { describe, expect, it } from 'vitest'
 import { recordAdoption } from '@omne-harness/pi-ai-transport'
 import { writeJsonText } from '@omne-harness/json-text'
 import type { Parameter } from '@omne-harness/model-contract'
-import { OPENAI_OWNER, type OpenAiRecord } from '@omne-harness/pi-ai-openai'
+import type { OpenAiRecord } from '@omne-harness/pi-ai-openai'
 import {
   assembledOf,
   bindingOf,
   fixedRequest,
   imageBlock,
   officialProfile,
+  ownerOf,
   recordNamed,
   supplierOf,
   textBlock,
@@ -17,8 +18,8 @@ import {
   encodeInput,
   type RequestParts,
 } from './support/openai.ts'
+import { LAB_CHAT as LAB } from './support/lab.ts'
 
-const SOL = recordNamed('openai/gpt-5.6-sol')
 const ASTRA = recordNamed('openai/gpt-6-astra')
 const ASTRA_PRO = recordNamed('openai/gpt-6-astra-pro')
 const ENGINES = [
@@ -40,7 +41,7 @@ async function plan(record: OpenAiRecord, parameters: readonly Parameter[]) {
 
 describe('parameters', () => {
   it('passes the output limit and the efforts low, medium and high as explicit adoptions', async () => {
-    const outcome = await plan(SOL, [
+    const outcome = await plan(LAB, [
       { kind: 'max-output-tokens', value: '4096' },
       { kind: 'reasoning-effort', value: 'medium' },
     ])
@@ -53,7 +54,7 @@ describe('parameters', () => {
   })
 
   it('adds no default: an omitted parameter is not written', async () => {
-    const outcome = await plan(SOL, [])
+    const outcome = await plan(LAB, [])
     expect(outcome).toMatchObject({ ok: { parameters: [] } })
   })
 
@@ -67,11 +68,11 @@ describe('parameters', () => {
   ] satisfies readonly Parameter[])(
     'refuses $kind $value before sending, never drops it',
     async parameter => {
-      expect(await plan(SOL, [parameter])).toEqual({
+      expect(await plan(LAB, [parameter])).toEqual({
         failure: {
           kind: 'unsupported',
           field: parameter.kind,
-          adapter: recordAdoption(OPENAI_OWNER, SOL),
+          adapter: recordAdoption(ownerOf(LAB), LAB),
         },
       })
     },
@@ -98,7 +99,7 @@ describe('parameters', () => {
   })
 
   it('passes the effort max and writes it as itself', async () => {
-    for (const record of [SOL, ASTRA]) {
+    for (const record of [LAB, ASTRA]) {
       const effort: Parameter = { kind: 'reasoning-effort', value: 'max' }
       const outcome = await plan(record, [effort])
       if (!('ok' in outcome)) throw new Error(JSON.stringify(outcome.failure))
@@ -115,7 +116,7 @@ describe('parameters', () => {
   })
 
   it.each([
-    ['Sol', SOL],
+    ['the lab chat record', LAB],
     ['Astra', ASTRA],
   ] as const)(
     'refuses the effort none on %s: no record turns reasoning off',
@@ -124,7 +125,7 @@ describe('parameters', () => {
         failure: {
           kind: 'unsupported',
           field: 'reasoning-effort',
-          adapter: recordAdoption(OPENAI_OWNER, record),
+          adapter: recordAdoption(ownerOf(record), record),
         },
       })
     },
@@ -257,7 +258,7 @@ describe('request body', () => {
         failure: {
           kind: 'unsupported',
           field: '/tools/0/argumentsSchema',
-          adapter: recordAdoption(OPENAI_OWNER, record),
+          adapter: recordAdoption(ownerOf(record), record),
         },
       })
       await binding.release()
