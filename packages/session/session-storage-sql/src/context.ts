@@ -9,6 +9,7 @@ import type {
 import { sessionIntakeLimits, type SessionIntakeLimits } from '@omne-harness/session-contract'
 import { randomUUID } from 'node:crypto'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
+import type { OwnerDomainAccess } from '@omne-harness/sql-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type {
   DurableEvidence,
@@ -40,6 +41,8 @@ export type SessionStorageOptions<P> = Readonly<{
   budget?: SessionIntakeBudget
   storage: SqlStorage
   domains: TenantDomainAccess
+  /** Where the facts of one session live, when the assembly keeps them apart from the tenant's. */
+  ownerDomains?: OwnerDomainAccess
   accessCheck: SessionAccessCheck<P>
   cursorSigning: SessionCursorSigning
   combination: Readonly<{ combinationVersion: string; manifestDigest: string }>
@@ -65,7 +68,7 @@ export type Context<P> = Readonly<{
 }>
 
 export type StorageReach = Readonly<{
-  options: Pick<SessionStorageOptions<unknown>, 'storage' | 'domains'>
+  options: Pick<SessionStorageOptions<unknown>, 'storage' | 'domains' | 'ownerDomains'>
 }>
 
 export const unavailable = (diagnostic: string): SessionFailure => ({
@@ -128,6 +131,7 @@ async function checkAccess<P>(
 
 export type TenantDomainRef = Readonly<{ text: string; domain: DomainRef }>
 
+/** The tenant's own domain: the directory, the projections a list reads, and nothing of one session. */
 export async function domainOf(
   context: StorageReach,
   tenant: TenantId,
@@ -150,6 +154,33 @@ export async function domainOf(
   )
     return failure(unavailable('the tenant domain directory answered another tenant'))
   return succeed({ text: text.value, domain: entry.domain })
+}
+
+/** The domain of one session's facts: derived from the tenant and the session, the same on every try. */
+export async function sessionDomainOf(
+  context: StorageReach,
+  tenant: TenantId,
+  session: string,
+): Promise<Outcome<TenantDomainRef, SessionFailure>> {
+  const text = tenantCodec.encode(tenant)
+  if (!text.ok)
+    return failure({
+      kind: 'invalid',
+      field: 'tenant',
+      reason: 'not a tenant that legal-identity minted',
+    })
+  const owners = context.options.ownerDomains
+  if (owners === undefined) return domainOf(context, tenant)
+  const resolved = await owners.session({ tenant: text.value, session })
+  if (resolved.kind !== 'ready')
+    return failure(
+      unavailable(
+        `session domain: ${resolved.kind === 'unavailable' ? resolved.diagnostic : 'not registered'}`,
+      ),
+    )
+  if (resolved.domain.scope.kind !== 'tenant' || resolved.domain.scope.tenant !== text.value)
+    return failure(unavailable('the owner domains answered another tenant'))
+  return succeed({ text: text.value, domain: resolved.domain })
 }
 
 export type HandlerOutput = Readonly<Record<string, JsonValue>>

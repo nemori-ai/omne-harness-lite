@@ -430,8 +430,9 @@ export interface StorageControl {
   assemblyReportSettled(): void
   readings(): StorageReadings
   /** Answers `synced` once every write that had taken effect when it was called survives a power loss.
-   *  With a tenant, only the domains of that tenant and the system domains are covered. */
-  sync(input?: Readonly<{ tenant?: string }>): Promise<StorageSyncResult>
+   *  With a tenant, only the domains of that tenant and the system domains are covered. With a domain,
+   *  only that domain is covered: frames of one session never settle another session's write set. */
+  sync(input?: Readonly<{ tenant?: string; domain?: string }>): Promise<StorageSyncResult>
 }
 
 export interface StorageHost {

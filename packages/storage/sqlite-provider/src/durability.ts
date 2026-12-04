@@ -114,9 +114,13 @@ export class Durability {
     ledger.unanswered.set(order, answered.then(forget, forget))
   }
 
-  async sync(tenant?: string): Promise<StorageSyncResult> {
+  async sync(tenant?: string, domain?: string): Promise<StorageSyncResult> {
     const outcomes = await Promise.all(
-      [...this.#ledgers.values()].map(ledger => this.#cover(ledger, tenant)),
+      [...this.#ledgers.values()].map(ledger =>
+        domain === undefined || ledger.domain === domain
+          ? this.#cover(ledger, tenant)
+          : Promise.resolve(null),
+      ),
     )
     const diagnostic = outcomes.find(outcome => outcome !== null)
     return diagnostic === undefined ? { kind: 'synced' } : { kind: 'unknown', diagnostic }

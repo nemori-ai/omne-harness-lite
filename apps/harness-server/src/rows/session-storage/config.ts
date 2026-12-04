@@ -26,6 +26,8 @@ export const sessionStorageRowConfigSchema = z.strictObject({
     .prefault({}),
   /** True: the pending limit is the tenant's setting, read through the tenant-level scope. */
   tenantBudget: z.boolean().default(false),
+  /** Which execution slot this process holds; model and tool facts of a tenant live in its domain. */
+  slot: z.string().min(1).max(120).default('local'),
 })
 
 export type SessionStorageRowConfig = z.infer<typeof sessionStorageRowConfigSchema>
