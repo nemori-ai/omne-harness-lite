@@ -39,7 +39,7 @@ describe('what the check refuses in the shape of a graph', () => {
 
   it('refuses a kind the catalog does not have', () => {
     const graph = conversing()
-    graph['nodes']['fail'] = { kind: 'generate', exits: {} }
+    graph['nodes']['fail'] = { kind: 'sleep', exits: {} }
 
     expect(problemsOf(graph)).toEqual([at('unknown-kind', 'fail')])
   })
@@ -173,6 +173,76 @@ describe('what the check refuses in the shape of a graph', () => {
     graph['nodes']['act']['actions'] = ['a1']
 
     expect(problemsOf(graph)).toEqual([at('invalid-field', 'take'), at('invalid-field', 'act')])
+  })
+
+  describe('the nodes that call a model by its name (C207)', () => {
+    const placed = (node: Record<string, unknown>) => {
+      const graph = fanning()
+      graph['nodes']['each']['body']['nodes']['read'] = node
+      return problemsOf(graph)
+    }
+    const leave = { to: 'ok' }
+    const ended = ['failed', 'blocked']
+    const exits = (...outcomes: string[]) =>
+      Object.fromEntries(
+        outcomes.map(outcome => [outcome, ended.includes(outcome) ? { to: 'bad' } : leave]),
+      )
+    const wrong = (code: string, exit: string | null = null) => at(code, 'read', exit, ['each'])
+
+    it('chat takes a model and a prompt from the data, wherever it stands, and leaves by reply, failed or blocked', () => {
+      const chat = { kind: 'chat', model: "'m-1'", prompt: "'line ' + string(item)" }
+      expect(placed({ ...chat, exits: exits('reply', 'failed', 'blocked') })).toEqual([])
+      const more = { system: "'be brief'", media: '[]', max_output_tokens: '64' }
+      expect(placed({ ...chat, ...more, exits: exits('reply', 'failed', 'blocked') })).toEqual([])
+      expect(
+        placed({ kind: 'chat', model: "'m-1'", exits: exits('reply', 'failed', 'blocked') }),
+      ).toEqual([wrong('missing-field')])
+      expect(placed({ ...chat, exits: exits('reply', 'failed') })).toEqual([
+        wrong('missing-exit', 'blocked'),
+      ])
+    })
+
+    it('generate takes a model and its parameters, and leaves by made, failed or blocked', () => {
+      const generate = { kind: 'generate', model: "'g-1'", parameters: "{'prompt': 'a cat'}" }
+      expect(placed({ ...generate, exits: exits('made', 'failed', 'blocked') })).toEqual([])
+      expect(placed({ ...generate, exits: exits('made', 'failed', 'blocked', 'reply') })).toEqual([
+        wrong('extra-exit', 'reply'),
+      ])
+    })
+
+    const decide = {
+      kind: 'decide',
+      model: "'d-1'",
+      state: "{'line': item}",
+      options: { keep: 'the line is worth keeping', drop: null },
+    }
+    it('decide has one outcome for each option it writes, beside refused, failed and blocked', () => {
+      const all = exits('keep', 'drop', 'refused', 'failed', 'blocked')
+      expect(placed({ ...decide, exits: all })).toEqual([])
+      const { drop: _none, ...withoutDrop } = all
+      expect(placed({ ...decide, exits: withoutDrop })).toEqual([wrong('missing-exit', 'drop')])
+      expect(placed({ ...decide, exits: { ...all, maybe: leave } })).toEqual([
+        wrong('extra-exit', 'maybe'),
+      ])
+      const three = { ...decide.options, hold: null }
+      expect(placed({ ...decide, options: three, exits: { ...all, hold: leave } })).toEqual([])
+    })
+
+    it('refuses options that are not written in the graph as at least two names, each a criterion or none, none of them an outcome every decide has', () => {
+      const all = exits('keep', 'drop', 'refused', 'failed', 'blocked')
+      const { options: _written, ...unwritten } = decide
+      expect(placed({ ...unwritten, exits: all })).toEqual([wrong('missing-field')])
+      for (const options of [
+        { keep: null },
+        { keep: null, 'Not A Name': null },
+        { keep: null, 'drop it': null },
+        { keep: null, failed: null },
+        { keep: 7, drop: null },
+        ['keep', 'drop'],
+        'keep or drop',
+      ])
+        expect(placed({ ...decide, options, exits: all })).toContainEqual(wrong('invalid-field'))
+    })
   })
 
   it('takes the program of a code node as the text written in the graph, and its input as an expression (C206)', () => {

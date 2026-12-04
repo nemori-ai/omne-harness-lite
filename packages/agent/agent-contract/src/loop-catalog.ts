@@ -22,10 +22,11 @@ export type LoopNodeUse =
   | Readonly<{ of: 'tool' | 'definition' | 'workflow'; field: string }>
   | Readonly<{ of: 'model'; kind: ModelKind }>
 
-/** One kind of node that issues a call: what it asks with, what it may be answered, where it may stand, what it uses. */
+/** One kind of node that issues a call: what it asks with, what it may be answered (each key of its literal field `named` is one more outcome), where it may stand, what it uses. */
 export type LoopNodeEntry = Readonly<{
   fields: Readonly<Record<string, LoopFieldRule>>
   outcomes: readonly string[]
+  named?: string
   uses: readonly LoopNodeUse[]
 }> &
   (
@@ -48,6 +49,20 @@ export function loopNodeVariant(
     ) ?? null
   )
 }
+
+export function loopNodeOutcomes(
+  entry: LoopNodeEntry,
+  literals: Readonly<Record<string, LoopData>>,
+): readonly string[] {
+  const own = (loopNodeVariant(entry, literals) ?? entry).outcomes
+  return entry.named === undefined ? own : [...Object.keys(literals[entry.named] ?? {}), ...own]
+}
+
+const DECIDE_ENDS = ['refused', 'failed', 'blocked']
+const OPTIONS = z
+  .record(z.string().regex(/^[a-z][a-z0-9_]{0,63}$/u), z.string().min(1).nullable())
+  .refine(options => Object.keys(options).length >= 2)
+  .refine(options => !Object.keys(options).some(name => DECIDE_ENDS.includes(name)))
 
 const expression = (required: boolean): LoopFieldRule => ({ form: 'expression', required })
 const literal = (accepts: z.ZodType, required = false): LoopFieldRule => ({
@@ -114,6 +129,38 @@ export const LOOP_DEFINITION_CATALOG = {
     fields: { program: literal(z.string().min(1), true), input: expression(false) },
     outcomes: ['result', 'failed', 'blocked'],
     uses: [{ of: 'tool', name: 'Code' }],
+    variants: [],
+  },
+  chat: {
+    where: 'anywhere',
+    fields: {
+      model: expression(true),
+      prompt: expression(true),
+      system: expression(false),
+      media: expression(false),
+      max_output_tokens: expression(false),
+    },
+    outcomes: ['reply', 'failed', 'blocked'],
+    uses: [{ of: 'model', kind: 'llm' }],
+    variants: [],
+  },
+  decide: {
+    where: 'anywhere',
+    fields: {
+      model: expression(true),
+      state: expression(true),
+      options: literal(OPTIONS, true),
+    },
+    outcomes: DECIDE_ENDS,
+    named: 'options',
+    uses: [{ of: 'model', kind: 'decisions' }],
+    variants: [],
+  },
+  generate: {
+    where: 'anywhere',
+    fields: { model: expression(true), parameters: expression(true) },
+    outcomes: ['made', 'failed', 'blocked'],
+    uses: [{ of: 'model', kind: 'generation' }],
     variants: [],
   },
   finish: {

@@ -48,6 +48,36 @@ describe('what a loop asks of the definition it runs for', () => {
     expect(loopNeeds(graphOf(graph), LOOP_DEFINITION_CATALOG)).toEqual(NOTHING)
   })
 
+  it('a node that calls a model by its name asks for a model of its kind: chat, decide and generate each their own (C207)', () => {
+    const calling = (node: Record<string, unknown>) => {
+      const graph = fanning()
+      const read = graph['nodes']['each']['body']['nodes']['read']
+      const outcomes = node['outcomes'] as string[]
+      const exits = Object.fromEntries(
+        outcomes.map(outcome => [outcome, read['exits'][outcome] ?? read['exits']['result']]),
+      )
+      const { outcomes: _listed, ...written } = node
+      graph['nodes']['each']['body']['nodes']['read'] = { ...written, exits }
+      return loopNeeds(graphOf(graph), LOOP_DEFINITION_CATALOG)
+    }
+    const ends = ['failed', 'blocked']
+    expect(
+      calling({ kind: 'chat', model: "'m'", prompt: "'p'", outcomes: ['reply', ...ends] }),
+    ).toEqual({ ...NOTHING, modelKinds: ['llm'] })
+    expect(
+      calling({
+        kind: 'decide',
+        model: "'d'",
+        state: "'s'",
+        options: { yes: null, no: null },
+        outcomes: ['yes', 'no', 'refused', ...ends],
+      }),
+    ).toEqual({ ...NOTHING, modelKinds: ['decisions'] })
+    expect(
+      calling({ kind: 'generate', model: "'g'", parameters: '{}', outcomes: ['made', ...ends] }),
+    ).toEqual({ ...NOTHING, modelKinds: ['generation'] })
+  })
+
   it('a code node asks for the tool Code, wherever it stands, though it names no tool (C206)', () => {
     const graph = fanning()
     graph['nodes']['each']['body']['nodes']['read'] = {

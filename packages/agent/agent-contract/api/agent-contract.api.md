@@ -437,6 +437,7 @@
 - `loopLackText` · `loop-fit.d.ts`
 - `loopNeeds` · `loop-fit.d.ts`
 - `loopNodeExits` · `loop-graph.d.ts`
+- `loopNodeOutcomes` 仅类型 · `loop-catalog.d.ts`
 - `loopNodeVariant` 仅类型 · `loop-catalog.d.ts`
 - `loopNodeWays` 仅类型 · `loop-graph.d.ts`
 - `loopObligations` · `loop-record.d.ts`
@@ -2454,6 +2455,7 @@ export type LoopNodeUse = Readonly<{
 export type LoopNodeEntry = Readonly<{
     fields: Readonly<Record<string, LoopFieldRule>>;
     outcomes: readonly string[];
+    named?: string;
     uses: readonly LoopNodeUse[];
 }> & (Readonly<{
     where: 'top';
@@ -2464,6 +2466,7 @@ export type LoopNodeEntry = Readonly<{
 }>);
 export type LoopNodeCatalog = Readonly<Record<string, LoopNodeEntry>>;
 export declare function loopNodeVariant(entry: LoopNodeEntry, literals: Readonly<Record<string, LoopData>>): LoopNodeVariant | LoopPersonVariant | null;
+export declare function loopNodeOutcomes(entry: LoopNodeEntry, literals: Readonly<Record<string, LoopData>>): readonly string[];
 export declare const LOOP_DEFINITION_CATALOG: {
     readonly take: {
         readonly where: 'top';
@@ -2591,6 +2594,67 @@ export declare const LOOP_DEFINITION_CATALOG: {
             {
                 readonly of: 'tool';
                 readonly name: 'Code';
+            }
+        ];
+        readonly variants: readonly [
+        ];
+    };
+    readonly chat: {
+        readonly where: 'anywhere';
+        readonly fields: {
+            readonly model: LoopFieldRule;
+            readonly prompt: LoopFieldRule;
+            readonly system: LoopFieldRule;
+            readonly media: LoopFieldRule;
+            readonly max_output_tokens: LoopFieldRule;
+        };
+        readonly outcomes: readonly [
+            "reply",
+            "failed",
+            "blocked"
+        ];
+        readonly uses: readonly [
+            {
+                readonly of: 'model';
+                readonly kind: 'llm';
+            }
+        ];
+        readonly variants: readonly [
+        ];
+    };
+    readonly decide: {
+        readonly where: 'anywhere';
+        readonly fields: {
+            readonly model: LoopFieldRule;
+            readonly state: LoopFieldRule;
+            readonly options: LoopFieldRule;
+        };
+        readonly outcomes: string[];
+        readonly named: 'options';
+        readonly uses: readonly [
+            {
+                readonly of: 'model';
+                readonly kind: 'decisions';
+            }
+        ];
+        readonly variants: readonly [
+        ];
+    };
+    readonly generate: {
+        readonly where: 'anywhere';
+        readonly fields: {
+            readonly model: LoopFieldRule;
+            readonly parameters: LoopFieldRule;
+        };
+        readonly outcomes: readonly [
+            "made",
+            "failed",
+            "blocked"
+        ];
+        readonly uses: readonly [
+            {
+                readonly of: 'model';
+                readonly kind: 'generation';
             }
         ];
         readonly variants: readonly [

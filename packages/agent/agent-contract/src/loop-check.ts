@@ -3,6 +3,7 @@ import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { z } from 'zod'
 import { copyPlain } from './check.ts'
 import {
+  loopNodeOutcomes,
   loopNodeVariant,
   type LoopFieldRule,
   type LoopNodeCatalog,
@@ -253,7 +254,7 @@ function callOf(at: At, raw: Written, kind: string): LoopNode | undefined {
     ),
   )
   const variant = loopNodeVariant(entry, literals)
-  const exits = exitsOf(at, read.exits, (variant ?? entry).outcomes)
+  const exits = exitsOf(at, read.exits, loopNodeOutcomes(entry, literals))
   const unattended = variant !== null && 'unattended' in variant ? variant.unattended : null
   return { kind: 'call', entry: kind, request, exits, unattended }
 }
