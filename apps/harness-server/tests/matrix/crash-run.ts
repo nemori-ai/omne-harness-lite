@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -97,8 +97,21 @@ async function prepare(made: Rig): Promise<{ driver: ProtocolDriver; session: st
     () => readSessionLog(made.env.domainsDir, session)?.entries.length ?? 0,
     SESSION_QUIET_MS,
   )
+  await waitQuiet(() => storedBytes(made.env.domainsDir), SESSION_QUIET_MS)
   writeFileSync(made.marker, '')
   return { driver, session }
+}
+
+// The bytes of every file the owner domains keep: a change means some owner is still writing, which
+// includes the setting up of a new tenant that runs beside its first turn.
+function storedBytes(dir: string): number {
+  if (!existsSync(dir)) return 0
+  let total = 0
+  for (const name of readdirSync(dir, { withFileTypes: true })) {
+    const at = join(dir, name.name)
+    total += name.isDirectory() ? storedBytes(at) : existsSync(at) ? statSync(at).size : 0
+  }
+  return total
 }
 
 async function waitQuiet(measure: () => number, quietMs: number): Promise<void> {
