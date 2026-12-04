@@ -2711,7 +2711,7 @@ export interface ModelProductStore<P> {
         call: ModelCallId;
         holder: ConsumerRef;
         mediaType: string;
-        bytes: Uint8Array;
+        bytes: AsyncIterable<Uint8Array>;
     }>, signal: AbortSignal): Promise<Outcome<Readonly<{
         ref: ContentReference;
         facts: MediaFacts;
@@ -2816,7 +2816,7 @@ export type ProductFact = Readonly<{
     index: string;
     output: GenerationOutput;
     mediaType: string | null;
-    bytes: Uint8Array;
+    bytes: AsyncIterable<Uint8Array>;
 }>;
 export type SentFact = TransportFact | ProductFact;
 export type IndependentModelFact = TransportFact | Readonly<{

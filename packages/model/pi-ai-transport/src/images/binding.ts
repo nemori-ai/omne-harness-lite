@@ -12,6 +12,7 @@ import { PROTOCOLS } from '../config.ts'
 import { unreportedCost } from '../cost-lookup.ts'
 import type { PiGenerationBinding, PiResponseDecoder } from '../family.ts'
 import { recordAdoption, type PiModelRecordHead } from '../family-table.ts'
+import { inHand } from '../product-files.ts'
 import type { PiRequestSend } from '../send.ts'
 import type { GenerationRecordData } from './record.ts'
 
@@ -144,7 +145,7 @@ function decoderOf(
             index,
             output: binding.output,
             mediaType,
-            bytes: new Uint8Array(Buffer.from(data, 'base64')),
+            bytes: inHand(new Uint8Array(Buffer.from(data, 'base64'))),
           },
         ],
       }

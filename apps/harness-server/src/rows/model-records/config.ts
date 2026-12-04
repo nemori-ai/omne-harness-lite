@@ -48,6 +48,7 @@ export const modelRecordsAppConfig = z
         /** The most bytes of one decision request. Absent: this release sends no decision. */
         maxDecisionBytes: count.optional(),
         maxProductBytes: count.optional(),
+        maxDownloadBytes: count.optional(),
         maxRequestBytes: count.optional(),
         maxErrorBodyBytes: count,
         maxEventBytes: count,

@@ -58,7 +58,7 @@ export async function jobRouteOf(
   const secret =
     provider.auth === null ? undefined : config.credential.read()?.get(provider.auth.item)
   if (secret === undefined) return { refused: 'credential-missing' }
-  const { maxProductBytes, connectTimeoutMs } = config.limits
+  const { maxProductBytes, maxDownloadBytes, connectTimeoutMs } = config.limits
   if (maxProductBytes === undefined) return { refused: 'limits.generation' }
   const acquired = await config.families.acquire(supplier, signal)
   if (!('ok' in acquired)) return { refused: 'family-unavailable' }
@@ -77,7 +77,7 @@ export async function jobRouteOf(
       unitsHeader: usage?.header ?? null,
       timeoutMs: connectTimeoutMs ?? DEFAULT_TIMEOUT_MS,
       maxBodyBytes: BODY_BYTES,
-      maxProductBytes,
+      maxProductBytes: maxDownloadBytes ?? maxProductBytes,
       account: (units, cost) => accountOf(provider.accounting, usage, units, cost),
     },
   }

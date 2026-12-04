@@ -88,7 +88,12 @@ export type ProductStoreFailure =
 export interface ModelProductStore<P> {
   store(
     input: Access<P> &
-      Readonly<{ call: ModelCallId; holder: ConsumerRef; mediaType: string; bytes: Uint8Array }>,
+      Readonly<{
+        call: ModelCallId
+        holder: ConsumerRef
+        mediaType: string
+        bytes: AsyncIterable<Uint8Array>
+      }>,
     signal: AbortSignal,
   ): Promise<Outcome<Readonly<{ ref: ContentReference; facts: MediaFacts }>, ProductStoreFailure>>
 }
@@ -147,7 +152,7 @@ export type ProductFact = Readonly<{
   index: string
   output: GenerationOutput
   mediaType: string | null
-  bytes: Uint8Array
+  bytes: AsyncIterable<Uint8Array>
 }>
 export type SentFact = TransportFact | ProductFact
 export type IndependentModelFact =

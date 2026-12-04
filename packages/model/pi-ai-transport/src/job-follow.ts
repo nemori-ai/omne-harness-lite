@@ -1,5 +1,6 @@
 // A job is asked how it is doing, or to stop, only at the host its submission named; neither sends it again.
 // A product is taken without the credential, from a named host only, and answers unavailable while it may still come.
+import { createWriteStream, type WriteStream } from 'node:fs'
 import type { IncomingHttpHeaders } from 'node:http'
 import { request, type RequestOptions } from 'node:https'
 import type { GenerationOutput, ModelFault } from '@omne-harness/model-contract'
@@ -11,6 +12,7 @@ import type {
   SentFact,
 } from '@omne-harness/model-contract/provider'
 import type { ExchangeResources } from './http.ts'
+import { openProductFiles, type ProductFiles } from './product-files.ts'
 
 export type JobRoute = Readonly<{
   submission: URL
@@ -65,16 +67,27 @@ function failed(cause: ModelFault['cause'], diagnostic: string, status: number |
   return finished([{ kind: 'ended', termination: { kind: 'failed', fault } }])
 }
 
-function fetchBytes(resources: ExchangeResources, ask: Ask, signal: AbortSignal): Promise<Fetched> {
+function fetchBytes(
+  resources: ExchangeResources,
+  ask: Ask,
+  signal: AbortSignal,
+  into: string | null = null,
+): Promise<Fetched> {
   if (resources.closed || signal.aborted)
     return Promise.resolve<Fetched>({ kind: 'failed', diagnostic: 'stopped' })
   return new Promise<Fetched>(resolve => {
     let settled = false
+    let file: WriteStream | null = null
     const finish = (value: Fetched) => {
       if (settled) return
       settled = true
       signal.removeEventListener('abort', abort)
+      if (value.kind === 'failed') file?.destroy()
       resolve(value)
+    }
+    const fail = (diagnostic: string) => {
+      req.destroy()
+      finish({ kind: 'failed', diagnostic })
     }
     const options: RequestOptions = {
       method: ask.method,
@@ -84,35 +97,37 @@ function fetchBytes(resources: ExchangeResources, ask: Ask, signal: AbortSignal)
       timeout: ask.timeoutMs,
     }
     const req = request(ask.url, options, res => {
+      const status = res.statusCode ?? 0
+      const sink = into !== null && status === 200 ? createWriteStream(into) : null
+      file = sink
+      sink?.on('error', () => fail('product-write'))
       const chunks: Buffer[] = []
       let bytes = 0
       res.on('data', (chunk: Buffer) => {
         bytes += chunk.byteLength
-        if (bytes > ask.maxBytes) {
-          req.destroy()
-          return finish({ kind: 'failed', diagnostic: 'body-too-large' })
+        if (bytes > ask.maxBytes) return fail('body-too-large')
+        if (sink === null) chunks.push(chunk)
+        else if (!sink.write(chunk)) {
+          res.pause()
+          sink.once('drain', () => res.resume())
         }
-        chunks.push(chunk)
       })
-      res.on('end', () =>
-        finish({
+      res.on('end', () => {
+        const done: Fetched = {
           kind: 'done',
-          status: res.statusCode ?? 0,
+          status,
           headers: res.headers,
           bytes: Buffer.concat(chunks),
-        }),
-      )
-      res.on('error', () => finish({ kind: 'failed', diagnostic: 'body-read' }))
+        }
+        if (sink === null) return finish(done)
+        sink.once('finish', () => finish(done))
+        sink.end()
+      })
+      res.on('error', () => fail('body-read'))
     })
-    const abort = () => {
-      req.destroy()
-      finish({ kind: 'failed', diagnostic: 'stopped' })
-    }
+    const abort = () => fail('stopped')
     signal.addEventListener('abort', abort, { once: true })
-    req.on('timeout', () => {
-      req.destroy()
-      finish({ kind: 'failed', diagnostic: 'timeout' })
-    })
+    req.on('timeout', () => fail('timeout'))
     req.on('error', () => finish({ kind: 'failed', diagnostic: 'network' }))
     req.end()
   })
@@ -203,6 +218,7 @@ async function takeProduct(
   route: JobRoute,
   listed: Listed,
   index: number,
+  files: ProductFiles,
   signal: AbortSignal,
 ): Promise<Taken> {
   const url = URL.canParse(listed.url) ? new URL(listed.url) : null
@@ -220,6 +236,7 @@ async function takeProduct(
       maxBytes: route.maxProductBytes,
     },
     signal,
+    files.path(index),
   )
   if (got.kind === 'failed')
     return {
@@ -239,7 +256,7 @@ async function takeProduct(
       index: String(index),
       output: route.output,
       mediaType,
-      bytes: new Uint8Array(got.bytes),
+      bytes: files.read(index),
     },
   }
 }
@@ -252,17 +269,23 @@ async function takeListed(
   cost: number | null,
   signal: AbortSignal,
 ): Promise<Answer> {
+  const files = await openProductFiles(resources)
+  if (files === null) return unavailable('product-files')
   const products: ProductFact[] = []
   for (const [index, item] of listed.entries()) {
-    const taken = await takeProduct(resources, route, item, index, signal)
-    if ('answer' in taken) return taken.answer
+    const taken = await takeProduct(resources, route, item, index, files, signal)
+    if ('answer' in taken) {
+      await files.discard()
+      return taken.answer
+    }
     products.push(taken.product)
   }
-  return finished([
+  const facts: readonly SentFact[] = [
     ...products,
     ...route.account(units, cost),
     { kind: 'ended', termination: { kind: 'completed', reason: 'stop' } },
-  ])
+  ]
+  return { kind: 'finished', facts: files.facts(facts) }
 }
 
 async function takeResult(

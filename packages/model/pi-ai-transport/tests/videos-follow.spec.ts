@@ -10,6 +10,7 @@ import {
   type Certificate,
   type HttpsFixture,
 } from './support/https-server.ts'
+import { readAll } from './support/read-all.ts'
 
 const JOB = 'gen-vid-1796206313-xxeeDLVtOw6vbd3QZMOu'
 const POLL = `/api/v1/videos/${JOB}`
@@ -100,10 +101,11 @@ const handle = (over: Partial<JobHandle> = {}): JobHandle => ({
 const follow = (over: Partial<JobRoute> = {}, job: JobHandle = handle()) =>
   followJob(resources, route(over), job, new AbortController().signal)
 
-async function facts(answer: JobAnswer<SentFact>): Promise<readonly SentFact[]> {
+async function facts(answer: JobAnswer<SentFact>): Promise<readonly unknown[]> {
   if (answer.kind !== 'finished') throw new Error(`not finished: ${JSON.stringify(answer)}`)
-  const out: SentFact[] = []
-  for await (const fact of answer.facts) out.push(fact)
+  const out: unknown[] = []
+  for await (const fact of answer.facts)
+    out.push(fact.kind === 'product' ? { ...fact, bytes: await readAll(fact.bytes) } : fact)
   return out
 }
 
@@ -136,6 +138,33 @@ describe('following a videos job', () => {
       `GET ${POLL}`,
       `GET ${CONTENT}`,
     ])
+  })
+
+  it('keeps nothing once the facts are read, and nothing of a product over the limit', async () => {
+    const finished = {
+      status: 200,
+      body: JSON.stringify({ status: 'completed', unsigned_urls: [local(CONTENT)] }),
+    }
+    on('GET', POLL, finished)
+    on('GET', CONTENT, { status: 200, body: BYTES, headers: { 'content-type': 'video/mp4' } })
+    const answer = await follow()
+    expect(resources.inFlight.size).toBe(1)
+    await facts(answer)
+    expect(resources.inFlight.size).toBe(0)
+    expect(await facts(await follow({ maxProductBytes: 4 }))).toEqual([
+      {
+        kind: 'ended',
+        termination: {
+          kind: 'failed',
+          fault: {
+            cause: 'output-unavailable',
+            diagnostic: 'product-too-large',
+            upstreamStatus: null,
+          },
+        },
+      },
+    ])
+    expect(resources.inFlight.size).toBe(0)
   })
 
   it('answers that it cannot cancel: the handle has no cancel address', async () => {

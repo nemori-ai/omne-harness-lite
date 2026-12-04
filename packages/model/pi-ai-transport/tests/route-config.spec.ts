@@ -95,3 +95,22 @@ describe('the whole request limit a deployment gives', () => {
       )
   })
 })
+
+describe('the download limit of a job product', () => {
+  const config = (maxDownloadBytes: number) =>
+    checkConfig({
+      network: net.handle,
+      families: composeFamilies([]),
+      routes: { openai: ROUTE },
+      credential: { read: () => undefined },
+      limits: { ...LIMITS, maxDownloadBytes },
+    })
+
+  it('is kept when it is a positive integer, and refused when it is no size', () => {
+    expect(config(268_435_456).limits.maxDownloadBytes).toBe(268_435_456)
+    for (const bad of [0, -1, 1.5, Number.NaN])
+      expect(() => config(bad)).toThrow(
+        new RangeError('limits.maxDownloadBytes must be absent or a positive integer'),
+      )
+  })
+})
