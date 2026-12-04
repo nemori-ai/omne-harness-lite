@@ -221,14 +221,16 @@ export class EndSteps<P, B extends ContentBlock> {
 
   private async liveOpen(view: LoopRecordView, how: 'end' | 'cancel'): Promise<Step | null> {
     if (view.openLive.length === 0) return null
-    const { access, execution, deps } = this.host
-    for (const call of how === 'end' ? view.openLive : []) {
-      const { reference } = modelSeat(access.tenant, execution, call, attemptOf(view, call))
-      const parts = invocationParts(reference, access.tenant)
-      const operation = liveOperation(execution, stepOf(call), 'end')
-      await deps.liveCalls?.end({ ...access, call: parts.call, operation })
-    }
+    if (how === 'end') for (const call of view.openLive) await this.endLive(view, call)
     return 'idle'
+  }
+
+  private async endLive(view: LoopRecordView, call: number): Promise<void> {
+    const { access, execution, deps } = this.host
+    const { reference } = modelSeat(access.tenant, execution, call, attemptOf(view, call))
+    const { call: invocation } = invocationParts(reference, access.tenant)
+    const operation = liveOperation(execution, stepOf(call), 'end')
+    await deps.liveCalls?.end({ ...access, call: invocation, operation })
   }
 
   private async invalidated(

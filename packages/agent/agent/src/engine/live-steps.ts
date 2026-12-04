@@ -18,6 +18,10 @@ import { loopLive } from './requests.ts'
 const NO_LIVE = 'no live calls are assembled'
 const NOT_FOUND = 'not-found'
 
+const down = (failure: ModelFailure): LoopData => ({
+  unavailable: failure.kind === 'unavailable' ? failure.diagnostic : failure.kind,
+})
+
 function said(answer: Outcome<LiveCommandReceipt, ModelFailure>): LoopData {
   if ('ok' in answer)
     return answer.ok.state === 'taken'
@@ -34,7 +38,7 @@ function said(answer: Outcome<LiveCommandReceipt, ModelFailure>): LoopData {
             : NOT_FOUND,
     }
   if (failure.kind === 'denied') return { refused: NOT_FOUND }
-  return { unavailable: failure.kind === 'unavailable' ? failure.diagnostic : failure.kind }
+  return down(failure)
 }
 
 function ended(answer: Outcome<ControlState, ModelFailure>): LoopData {
@@ -48,7 +52,7 @@ function ended(answer: Outcome<ControlState, ModelFailure>): LoopData {
   if (failure.kind === 'invalid')
     return { unavailable: failure.field === 'phase' ? failure.reason : NOT_FOUND }
   if (failure.kind === 'denied') return { unavailable: NOT_FOUND }
-  return { unavailable: failure.kind === 'unavailable' ? failure.diagnostic : failure.kind }
+  return down(failure)
 }
 
 export class LiveSteps<P, B extends ContentBlock> {

@@ -24,14 +24,14 @@ export function liveInputId(producer: ProducerRef, at: string): InputId {
 
 export const isLiveInput = (input: string): boolean => input.startsWith(PREFIX)
 
-const isLive = (record: SessionCallRecord): boolean =>
-  record.registration.kind === 'associated' && record.registration.purpose === 'live'
+const liveBinding = ({ registration }: SessionCallRecord) =>
+  registration.kind === 'associated' && registration.purpose === 'live'
+    ? registration.binding
+    : null
 
 export const isLiveCallOf = (record: SessionCallRecord, execution: string): boolean =>
-  isLive(record) &&
   record.voided === undefined &&
-  record.registration.kind === 'associated' &&
-  record.registration.binding.consumer.work.startsWith(`${execution}/`)
+  (liveBinding(record)?.consumer.work.startsWith(`${execution}/`) ?? false)
 
 /** One event, gap or end of a live call: one input of the live source, its words carried with the routing. */
 export function decideLive(
@@ -41,12 +41,10 @@ export function decideLive(
   derived: IntakeTerms['derived'],
 ): LiveStep {
   const named = digestOf(fact.producer)
-  const live = (snapshot.callRegistrations ?? []).some(
-    record =>
-      isLive(record) &&
-      record.registration.kind === 'associated' &&
-      digestOf(record.registration.binding.producer) === named,
-  )
+  const live = (snapshot.callRegistrations ?? []).some(record => {
+    const binding = liveBinding(record)
+    return binding !== null && digestOf(binding.producer) === named
+  })
   if (!live)
     return {
       kind: 'rejected',
