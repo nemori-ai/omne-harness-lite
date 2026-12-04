@@ -30,6 +30,8 @@ export type ModelConfiguration = Readonly<{
   outputBatchDelayMs: number
   observerBufferBytes: number
   observerCheckIntervalMs: number
+  /** How long a submitted job is left alone before the next look at it; absent: one second. */
+  jobFollowIntervalMs?: number
   readIdleMs: number
   resultPageTargetBytes: number
 }>
@@ -164,7 +166,7 @@ export function createModelRuntime<P>(
     commands,
     instances,
     dependencies.clock,
-    configuration,
+    { ...configuration, jobFollowIntervalMs: configuration.jobFollowIntervalMs ?? 1000 },
     interruption.send,
     dependencies.retry,
     live,

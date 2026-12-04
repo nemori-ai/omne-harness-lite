@@ -2,6 +2,7 @@ import type { ConnectRetryReason, ModelFault } from '@omne-harness/model-contrac
 import type {
   ProviderDiagnostic,
   SentFact,
+  TransportFact,
   TransportTermination,
 } from '@omne-harness/model-contract/provider'
 import type { CheckedRoute, PiTransportLimits } from './config.ts'
@@ -22,7 +23,7 @@ import { terminationOf, type SendEnd } from './termination.ts'
 export type SendInput = Readonly<{
   exchange: HttpExchange
   decoder: PiResponseDecoder<SentFact>
-  route: CheckedRoute & Readonly<{ framing: 'events' | 'whole' }>
+  route: CheckedRoute & Readonly<{ framing: 'events' | 'whole' | 'job' }>
   limits: PiTransportLimits
   diagnostics: readonly ProviderDiagnostic[]
   /** Whether the request carried reasoning state back. */
@@ -77,6 +78,7 @@ async function* readSend(input: SendInput): AsyncGenerator<SentFact, void, undef
     if (!progress.bodyComplete) exchange.stop()
     await exchange.stopped
   }
+  if (end.kind === 'submitted') return
   yield { kind: 'ended', termination: terminationOf(end) }
 }
 
@@ -139,6 +141,7 @@ async function* decodeSend(
   return yield* decodeBody({
     body,
     decoder,
+    url: route.url,
     endMarker: route.endMarker,
     framing: route.framing,
     limits,
@@ -150,8 +153,9 @@ async function* decodeSend(
 export type BodyInput = Readonly<{
   body: AsyncIterable<Uint8Array>
   decoder: PiResponseDecoder<SentFact>
+  url: URL
   endMarker: string | null
-  framing?: 'events' | 'whole'
+  framing?: 'events' | 'whole' | 'job'
   limits: Pick<PiTransportLimits, 'maxEventBytes' | 'json'>
   received(): boolean
   progress: Progress
@@ -159,7 +163,7 @@ export type BodyInput = Readonly<{
 
 export async function* decodeBody(input: BodyInput): AsyncGenerator<SentFact, SendEnd, undefined> {
   const { decoder } = input
-  const held: Held = { termination: null }
+  const held: Held = { termination: null, submitted: false }
   const failed = yield* readBody(input, held)
   if (failed !== null) {
     yield* settleAfterFailure(decoder)
@@ -167,8 +171,9 @@ export async function* decodeBody(input: BodyInput): AsyncGenerator<SentFact, Se
   }
   const ending = decoder.end()
   if (!('ok' in ending)) return { kind: 'decoder-fault', fault: ending.failure }
-  const fault = yield* passFacts(ending.ok, held)
+  const fault = yield* passFacts(ending.ok, held, input.url)
   if (fault !== null) return { kind: 'decoder-fault', fault }
+  if (held.submitted) return { kind: 'submitted' }
   return { kind: 'decoded', termination: held.termination }
 }
 
@@ -178,7 +183,7 @@ async function* readBody(
 ): AsyncGenerator<SentFact, SendEnd | null, undefined> {
   const { body, decoder, endMarker, limits, progress } = input
   const frames =
-    input.framing === 'whole'
+    input.framing === 'whole' || input.framing === 'job'
       ? readWholeBody(body, limits.json)
       : readProtocolFrames(readSseEvents(body, limits.maxEventBytes), {
           endMarker,
@@ -190,8 +195,12 @@ async function* readBody(
       if (!('ok' in frame)) return { kind: 'frame-failed', reason: frame.failure }
       const accepted = decoder.accept(frame.ok)
       if (!('ok' in accepted)) return { kind: 'decoder-fault', fault: accepted.failure }
-      const fault = yield* passFacts(accepted.ok, held)
+      const fault = yield* passFacts(accepted.ok, held, input.url)
       if (fault !== null) return { kind: 'decoder-fault', fault }
+      if (held.submitted) {
+        bodyComplete = input.received()
+        break
+      }
       if (frame.ok.kind === 'end-marker') {
         bodyComplete = input.received()
         break
@@ -216,18 +225,52 @@ async function* settleAfterFailure(
   for (const fact of settled.ok) if (fact.kind !== 'ended') yield fact
 }
 
-type Held = { termination: TransportTermination | null }
+type Held = { termination: TransportTermination | null; submitted: boolean }
+
+const JOB_HANDLE_FAULT: ModelFault = Object.freeze({
+  cause: 'upstream-protocol',
+  diagnostic: 'job-handle',
+  upstreamStatus: null,
+})
+
+function jobFault(job: Extract<TransportFact, { kind: 'submitted' }>['job'], url: URL): boolean {
+  if (!isObject(job) || typeof job.id !== 'string' || job.id === '') return true
+  for (const address of [job.poll, job.result, job.cancel]) {
+    if (address === null) continue
+    if (typeof address !== 'string') return true
+    let parsed: URL
+    try {
+      parsed = new URL(address)
+    } catch {
+      return true
+    }
+    if (parsed.protocol !== 'https:' || parsed.host !== url.host) return true
+  }
+  return typeof job.poll !== 'string'
+}
+
+function isObject(value: unknown): boolean {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
 
 async function* passFacts(
   facts: readonly SentFact[],
   held: Held,
+  url: URL,
 ): AsyncGenerator<SentFact, ModelFault | null, undefined> {
   for (const fact of facts) {
+    if (fact.kind === 'submitted') {
+      if (held.submitted || held.termination !== null) return SECOND_TERMINATION
+      if (jobFault(fact.job, url)) return JOB_HANDLE_FAULT
+      held.submitted = true
+      yield fact
+      continue
+    }
     if (fact.kind !== 'ended') {
       yield fact
       continue
     }
-    if (held.termination !== null) return SECOND_TERMINATION
+    if (held.termination !== null || held.submitted) return SECOND_TERMINATION
     held.termination = fact.termination
   }
   return null

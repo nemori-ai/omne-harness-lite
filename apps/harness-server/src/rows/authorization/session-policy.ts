@@ -229,6 +229,13 @@ export const SESSION_POLICY = Object.freeze({
     member('BkgToolCalls 的绑定按短号认一项，#1329 C23'),
     deny(NO_SYSTEM_READ),
   ),
+  withdrawInput: row(
+    member(
+      'packages/session/SPEC.md「受理与输入」撤回一条输入；协议 `withdraw-input` 的身份是登录',
+    ),
+    deny(NO_SOURCE),
+    deny(NO_SOURCE),
+  ),
   readInput: row(
     deny(NO_SOURCE),
     member('SS:553，AD:446 AD-14 读输入，DA4 §4.1'),

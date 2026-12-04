@@ -230,6 +230,7 @@ export function createFaces<P>(
     markTodoComplete: mutation('markTodoComplete'),
     listTodos: value => reads.session(caller, 'listTodos', value, view => listTodos(view, value)),
     accept: mutation('accept'),
+    withdrawInput: mutation('withdrawInput'),
     ...snapshotReads(reads, caller, dependencies.callStates),
     readCall: value =>
       reads.session(caller, 'readWork', value, view =>

@@ -30,14 +30,6 @@ export function createOperation(tenantText: string, createCallId: string): Sessi
   return deriveIngressOperation(INGRESS_FAMILIES.create, [tenantText, createCallId])
 }
 
-export function acceptOperation(
-  tenantText: string,
-  sessionText: string,
-  acceptId: string,
-): SessionOperationId {
-  return deriveIngressOperation(INGRESS_FAMILIES.accept, [tenantText, sessionText, acceptId])
-}
-
 export function controlOperation(
   loginText: string,
   tenantText: string,

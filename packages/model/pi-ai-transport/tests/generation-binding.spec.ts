@@ -229,7 +229,7 @@ describe('the events of a generation', () => {
     factsOf(zero.accept(frameOf({ ...COMPLETED, usage: { ...COMPLETED.usage, prompt_tokens: 0 } })))
     const account = factsOf(zero.end())[0]
     expect(account).toMatchObject({ kind: 'account' })
-    expect(account.kind === 'account' ? account.value.usage[0] : null).toEqual({
+    expect(account?.kind === 'account' ? account.value.usage[0] : null).toEqual({
       name: 'input',
       state: 'known',
       lexeme: '0',

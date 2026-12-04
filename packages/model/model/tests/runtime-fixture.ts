@@ -14,6 +14,7 @@ import {
   type ModelInstanceId,
 } from '@omne-harness/model-contract'
 import {
+  type JobAnswer,
   type ModelCommands,
   type ModelRetryPolicy,
   type Publication,
@@ -184,7 +185,19 @@ export function runtimeFixture(
       return commands.recordMaterialization(input)
     },
   }
+  /** Answers the driver gets for its looks at a job, in order; an exhausted script keeps saying running. */
+  const jobAnswers: JobAnswer[] = []
+  const jobAsks: { readonly call: ModelCallId; readonly dispatch: string }[] = []
+  const cancels: string[] = []
   const resources: SendResources<typeof f.principal> = {
+    async follow({ job }, _signal) {
+      jobAsks.push({ call: f.admit.call, dispatch: job.id })
+      return jobAnswers.shift() ?? { kind: 'running' }
+    },
+    async cancelJob({ job }) {
+      cancels.push(job.id)
+      return 'requested'
+    },
     async acquire(demand) {
       const stream = channel(demand.call)
       await stream.ready.promise
@@ -303,12 +316,15 @@ export function runtimeFixture(
     provider,
     dependencies,
     channel,
+    jobAnswers,
+    jobAsks,
+    cancels,
     preserveInputs,
     openInputs,
     publications,
     results,
     scheduled,
-    drive(call: ModelCallId = f.admit.call) {
+    drive(call: ModelCallId = f.admit.call, signal: AbortSignal = new AbortController().signal) {
       return provider.driver.drive(
         {
           principal: f.principal,
@@ -318,7 +334,7 @@ export function runtimeFixture(
           instance: instance(call),
           continuity: proof(call),
         },
-        new AbortController().signal,
+        signal,
       )
     },
     async start(call: ModelCallId) {

@@ -134,6 +134,9 @@ export function receiptOf(value: unknown): CommitReceipt | null {
   return null
 }
 
+// The probe finds what the snapshot alone refuses; the writer reads a withdrawal at the commit.
+const PROBE_READS = { compaction: null, ingress: { withdrawn: false, admitted: null } } as const
+
 export function createCommandHandler<P>(input: CommandHandlerInput<P>): CommandHandler<P> {
   const { dependencies, policy, lifecycle, measurer } = input
 
@@ -209,7 +212,7 @@ export function createCommandHandler<P>(input: CommandHandlerInput<P>): CommandH
   const refusalOf = (snapshot: WorkSnapshot, command: SessionCommand): SessionFailure | null => {
     let decision
     try {
-      decision = decide(snapshot, command, [], null, { compaction: null })
+      decision = decide(snapshot, command, [], null, PROBE_READS)
     } catch {
       return null
     }

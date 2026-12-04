@@ -57,5 +57,6 @@ export function officialGenerationProfilesOf(
       retryPolicy: input.retryPolicy,
       maxProducts: record.generation.maxProducts,
       parameters: record.generation.parameters,
+      ...(record.generation.usage === undefined ? {} : { usageUnit: record.generation.usage.unit }),
     }))
 }

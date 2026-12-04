@@ -16,13 +16,14 @@ export type ConfiguredModelHostSettings = Readonly<{
 }>
 
 type Parsed<T> = Readonly<{ value: T }> | Readonly<{ issues: { message: string }[] }>
-type Bound = Readonly<{ minimum: number; safe: boolean }>
+type Bound = Readonly<{ minimum: number; safe: boolean; optional?: true }>
 
 const RUNTIME_BOUNDS = {
   outputBatchBytes: { minimum: 1, safe: false },
   outputBatchDelayMs: { minimum: 0, safe: false },
   observerBufferBytes: { minimum: 1, safe: false },
   observerCheckIntervalMs: { minimum: 1, safe: true },
+  jobFollowIntervalMs: { minimum: 1, safe: true, optional: true },
   readIdleMs: { minimum: 1, safe: false },
   resultPageTargetBytes: { minimum: 1, safe: false },
 } satisfies Record<keyof ModelConfiguration, Bound>
@@ -56,6 +57,7 @@ function parseNumbers<K extends string>(
   for (const name in bounds) {
     const input = fieldOf(value, name)
     const bound = bounds[name]
+    if (input === undefined && bound.optional === true) continue
     if (
       typeof input !== 'number' ||
       !Number.isFinite(input) ||

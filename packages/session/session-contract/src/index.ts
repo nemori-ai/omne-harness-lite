@@ -74,6 +74,7 @@ export type {
   AdmittedMessage,
   DeliveredInputs,
   CommitReceipt,
+  InputWithdrawal,
   CompactionContextRead,
   Completion,
   EntryClass,
@@ -113,8 +114,11 @@ export {
   deriveDriveOperation,
   deriveIngressOperation,
   deriveSessionOperation,
+  ingressOperations,
+  withdrawalOf,
   type DriveOperationElements,
   type IngressFamily,
+  type IngressOperations,
   type SessionOperationElements,
 } from './operations.ts'
 export type {
@@ -198,6 +202,7 @@ export {
   type CompletionJudgment,
   type ControlScope,
   type DecideReads,
+  type IngressFacts,
   type Decision,
   type EncodedEntry,
   type IdleJudgment,
@@ -209,6 +214,14 @@ export {
   type RunStartJudgment,
 } from './judgments.ts'
 export { decide, commandDigest, runIdOf } from './decide.ts'
+export {
+  ingressFacts,
+  ingressReads,
+  ingressLookup,
+  withdrawalAnswer,
+  type HeldOperation,
+  type IngressLookup,
+} from './decide-withdrawal.ts'
 export {
   RELATIONS_TO_REFERENCE,
   relationToReference,

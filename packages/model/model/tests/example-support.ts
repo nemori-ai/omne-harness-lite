@@ -278,6 +278,7 @@ export const configuration: ModelConfiguration = {
   outputBatchDelayMs: 0,
   observerBufferBytes: 4096,
   observerCheckIntervalMs: 25,
+  jobFollowIntervalMs: 25,
   resultPageTargetBytes: 1024,
   readIdleMs: 1000,
 }

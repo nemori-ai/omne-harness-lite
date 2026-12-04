@@ -162,6 +162,7 @@ test('the operations are exactly the twenty-nine of session/v1', () => {
     | 'send-input'
     | 'interrupt-input'
     | 'query-send-input'
+    | 'withdraw-input'
     | 'read-history'
     | 'read-waiting'
     | 'read-pending'

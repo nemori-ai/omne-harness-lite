@@ -31,6 +31,9 @@ import { reduce } from '../src/reduce.ts'
 import { decide } from '../src/decide.ts'
 import { open } from './scene.ts'
 
+// A store that holds no operation: no input a command names was withdrawn or admitted before.
+const HOLDS_NOTHING = { withdrawn: false, admitted: null } as const
+
 type Context = Readonly<{ snapshot: WorkSnapshot; r0: RunId; ex0: string; r1: RunId; ex1: string }>
 
 async function sigma0(): Promise<Context> {
@@ -700,7 +703,10 @@ describe('reduce: the progress chain in WorkSnapshot.entriesProgress', () => {
       },
     }
     const accepted = batchOf(
-      decide(one, later, testingIntakeGuards(later), null, { compaction: null }),
+      decide(one, later, testingIntakeGuards(later), null, {
+        compaction: null,
+        ingress: HOLDS_NOTHING,
+      }),
       next(one),
     )
     expect(reduced(reduce(one, accepted)).entriesProgress).toEqual(one.entriesProgress)

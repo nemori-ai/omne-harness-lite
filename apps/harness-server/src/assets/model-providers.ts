@@ -145,7 +145,8 @@ function routeOf(provider: ReleaseProvider, url: string | undefined): PiRoute {
   return {
     endpoints,
     accounting: body.accounting,
-    auth: credential === undefined ? null : { kind: 'bearer', item: credential.item },
+    auth: credential === undefined ? null : { kind: body.auth ?? 'bearer', item: credential.item },
+    ...(body.productHosts === undefined ? {} : { productHosts: body.productHosts }),
   }
 }
 
