@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
+import { tenantCodec } from '@omne-harness/legal-identity'
+import { ingressOperations } from '@omne-harness/session-contract'
 import { operationId, succeeded } from '@omne-harness/session-contract/testing'
 import { memoryBackend } from './fixtures/backends.ts'
 import { harness, type Harness } from './fixtures/harness.ts'
@@ -7,6 +9,17 @@ const open: Harness[] = []
 afterEach(async () => {
   for (const h of open.splice(0)) await h.close()
 })
+// A recorded command names the accept id of the input it was parsed from; its operation derives from it.
+function commandOf(h: Harness, acceptId: string) {
+  const access = h.access()
+  const text = tenantCodec.encode(access.tenant)
+  if (!text.ok) throw new Error('fixture tenant did not encode')
+  return {
+    ...access,
+    operation: ingressOperations(text.value, access.session, acceptId).command,
+    acceptId,
+  }
+}
 async function service(): Promise<Harness> {
   const h = await harness({ backend: memoryBackend })
   open.push(h)
@@ -17,13 +30,8 @@ async function service(): Promise<Harness> {
 describe('a system command a member gave, recorded by Session', () => {
   it('writes its full name and arguments, once per operation, and nothing else', async () => {
     const h = await service()
-    const record = (operation: string, name: string, args: string) =>
-      h.faces('intake').management.recordCommand({
-        ...h.access(),
-        operation: operationId(operation),
-        name,
-        args,
-      })
+    const record = (acceptId: string, name: string, args: string) =>
+      h.faces('intake').management.recordCommand({ ...commandOf(h, acceptId), name, args })
     const first = succeeded(await record('c-1', 'omne-official:model', 'm2'), 'record')
     expect(succeeded(await record('c-1', 'omne-official:model', 'm2'), 'again')).toMatchObject({
       recovered: true,
@@ -51,8 +59,7 @@ describe('a system command a member gave, recorded by Session', () => {
     )
     expect(
       await h.faces('intake').management.recordCommand({
-        ...h.access(),
-        operation: operationId('c-9'),
+        ...commandOf(h, 'c-9'),
         name: 'omne-official:model',
         args: 'm2',
       }),

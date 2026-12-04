@@ -15,6 +15,7 @@ const CALLER: Readonly<Record<SessionCommand['kind'], SessionCallerClass>> = {
   removeTodo: 'coordinator',
   markTodoComplete: 'coordinator',
   accept: 'intake',
+  withdrawInput: 'intake',
   startRun: 'coordinator',
   claim: 'coordinator',
   reload: 'coordinator',

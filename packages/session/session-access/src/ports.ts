@@ -115,6 +115,7 @@ export type SessionAccessFaces = Readonly<{
     | 'stopCall'
     | 'retryRun'
     | 'reloadSession'
+    | 'withdrawInput'
     | 'readWaiting'
     | 'readPending'
     | 'readWaitingCalls'

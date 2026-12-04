@@ -1,3 +1,4 @@
+import { ingressOperations } from '@omne-harness/session-contract'
 import { describe, expect, it } from 'vitest'
 import type { LoginIdentity, Principal } from '@omne-harness/access-cordis-contract'
 import { readJsonText, type JsonValue } from '@omne-harness/json-text'
@@ -5,7 +6,6 @@ import type { SessionFailure, SessionId } from '@omne-harness/session-contract'
 import { sessionProtocol } from '@omne-harness/session-protocol'
 import type { SessionListEntry } from '../src/ports.ts'
 import {
-  acceptOperation,
   controlOperation,
   createOperation,
   inputIdentity,
@@ -290,7 +290,7 @@ describe('send-input', () => {
     expect(answer).toEqual({ outcome: 'succeeded', body: { recovered: false } })
     const call = world.session.controls.calls()[1]
     expect(call?.method).toBe('accept')
-    expect(call?.operation).toBe(acceptOperation(ALICE.tenantText, session, 'accept-1'))
+    expect(call?.operation).toBe(ingressOperations(ALICE.tenantText, session, 'accept-1').message)
     expect(call?.input).toMatchObject({
       kind: 'ordinary',
       input: inputIdentity(ALICE.tenantText, session, 'input-1'),
@@ -382,7 +382,7 @@ describe('query-send-input', () => {
       body: {},
     })
     expect(world.session.controls.calls()[2]?.operation).toBe(
-      acceptOperation(ALICE.tenantText, session, 'accept-1'),
+      ingressOperations(ALICE.tenantText, session, 'accept-1').message,
     )
   })
 
@@ -887,7 +887,7 @@ describe('interrupt-input (C27)', () => {
     expect(answer).toEqual({ outcome: 'succeeded', body: { recovered: false, as: 'interrupt' } })
     const call = world.session.controls.calls()[1]
     expect(call?.method).toBe('interrupt')
-    expect(call?.operation).toBe(acceptOperation(ALICE.tenantText, session, 'urgent-1'))
+    expect(call?.operation).toBe(ingressOperations(ALICE.tenantText, session, 'urgent-1').message)
     expect(call?.input).toMatchObject({
       kind: 'ordinary',
       input: inputIdentity(ALICE.tenantText, session, 'input-urgent'),
