@@ -1,12 +1,15 @@
 import type { Context } from '@deepseek-ai/cordis'
+import type { LoopData } from '@omne-harness/agent-contract'
 import { releaseLoopDestinationsOf } from './loop-destinations.ts'
 import { releaseLoopContextReadsOf, releaseLoopMediaOf } from './loop-reads.ts'
 import { releaseToolRequestsOf } from './tool-requests.ts'
 import { createLoopNamedCalls } from '@omne-harness/agent-host-local'
 import type { AgentHostLocalPluginInput } from '@omne-harness/agent-host-local/cordis'
+import type { ModelLiveCalls } from '@omne-harness/model-contract'
 import {
   modelDecisionPreparationKey,
   modelGenerationPreparationKey,
+  modelLiveCallsKey,
   modelLivePreparationKey,
   modelProfilesKey,
   modelRequestPreparationKey,
@@ -30,12 +33,36 @@ export function releaseNamedCallsOf(ctx: Context): ReleaseNamedCalls {
     gate: (command, params) => ({
       name: GATE,
       arguments: {
-        command,
+        ...judgedAs(command, params),
         intent: `a loop asks ${command} of ${String(params['model'])}`,
-        params,
       },
     }),
   })
+}
+
+// Models has no command that could hold a live call: opening one is judged as the chat of the same model.
+const judgedAs = (command: string, params: Readonly<Record<string, LoopData>>) =>
+  command === 'live'
+    ? {
+        command: 'chat',
+        params: { model: params['model'] ?? null, prompt: params['instructions'] ?? null },
+      }
+    : { command, params }
+
+const NO_LIVE = {
+  kind: 'unavailable',
+  dependency: 'live-calls',
+  diagnostic: 'no live calls now',
+} as const
+
+/** What the live nodes of a loop say to and end Model's live calls with: the live calls of this tree, taken at each call. */
+export function releaseLoopLiveCallsOf(ctx: Context): ModelLiveCalls<unknown> {
+  const now = () => ctx.get(modelLiveCallsKey, false)
+  return {
+    command: async input => (await now()?.command(input)) ?? { failure: NO_LIVE },
+    end: async input => (await now()?.end(input)) ?? { failure: NO_LIVE },
+    media: async input => (await now()?.media(input)) ?? { failure: NO_LIVE },
+  }
 }
 
 /** What the Agent host row of the release is given for the calls a loop makes for itself. */
@@ -45,4 +72,5 @@ export const releaseLoopCallSources = {
   destinationsOf: releaseLoopDestinationsOf,
   contextReadsOf: releaseLoopContextReadsOf,
   mediaOf: releaseLoopMediaOf,
+  liveCallsOf: releaseLoopLiveCallsOf,
 } as const
