@@ -13,6 +13,7 @@ export type HostSupplied = Partial<
     | 'destinations'
     | 'contextReads'
     | 'media'
+    | 'liveCalls'
     | 'enabledExtensions'
     | 'systemExtensions'
   >

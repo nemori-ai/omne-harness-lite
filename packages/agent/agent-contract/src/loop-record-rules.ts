@@ -45,5 +45,6 @@ export type LoopRecordRule =
   | 'unslotted'
   | 'unsaid'
   | 'not-voidable'
+  | 'not-live'
 
 export type LoopRecordBreak = Readonly<{ at: number; rule: LoopRecordRule }>

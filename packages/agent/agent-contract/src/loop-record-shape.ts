@@ -193,6 +193,7 @@ export type LoopRecordEntry =
       control: AgentOperationId
     }>
   | Readonly<{ kind: 'fed'; call: CallNo; answer: LoopAnswer }>
+  | Readonly<{ kind: 'live-ended'; call: CallNo }>
   | Readonly<{ kind: 'compaction-needed'; call: CallNo; preparation: NeededCompaction }>
   | Readonly<{ kind: 'compacting'; call: CallNo; task: LoopCompactionTask }>
   | Readonly<{ kind: 'compacted'; call: CallNo; transition: DurableEvidence }>
@@ -285,6 +286,7 @@ export type LoopRecordView = Readonly<{
   compactions: readonly LoopCompaction[]
   nested: readonly LoopNested[]
   fed: readonly CallNo[]
+  openLive: readonly CallNo[]
   voided: readonly Pick<Extract<LoopRecordEntry, { kind: 'voided' }>, 'call' | 'action' | 'cause'>[]
   state: LoopRecordState
   length: number

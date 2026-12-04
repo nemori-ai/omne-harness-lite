@@ -56,7 +56,7 @@ export const attemptOf = (view: Pick<LoopRecordView, 'voided'>, call: number): n
 type Seat = Pick<ModelPending, 'consumption' | 'position' | 'reference'>
 
 /** Where the result of model call k is received: fixed by the tenant, the execution, k and its attempt alone. */
-const modelSeat = (
+export const modelSeat = (
   tenant: TenantId,
   execution: AgentExecutionId,
   call: number,

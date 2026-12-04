@@ -322,6 +322,7 @@ export type W2Options = Readonly<{
   destinations?: NonNullable<Dependencies['destinations']>
   contextReads?: NonNullable<Dependencies['contextReads']>
   media?: NonNullable<Dependencies['media']>
+  liveCalls?: NonNullable<Dependencies['liveCalls']>
   report?: (report: JournalPublicationReport) => void
   wrapStorage?: NonNullable<LineWorldOptions['wrapStorage']>
   receivedCommit?: (commit: (input: never) => Promise<unknown>, input: never) => Promise<unknown>
@@ -409,6 +410,7 @@ export async function openW2World(options: W2Options) {
       ...(options.destinations === undefined ? {} : { destinations: options.destinations }),
       ...(options.contextReads === undefined ? {} : { contextReads: options.contextReads }),
       ...(options.media === undefined ? {} : { media: options.media }),
+      ...(options.liveCalls === undefined ? {} : { liveCalls: options.liveCalls }),
       ...(options.enabledExtensions === undefined
         ? {}
         : { enabledExtensions: options.enabledExtensions }),

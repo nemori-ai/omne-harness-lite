@@ -29,6 +29,7 @@ import {
   modelPosition,
   modelReceived,
   modelResultOf,
+  modelSeat,
   type ModelPending,
   type ReadyRequest,
   attemptOf,
@@ -287,10 +288,30 @@ export class ModelSteps<P, B extends ContentBlock> {
     }
   }
 
-  private opened(read: LoopRecordRead, call: number, value: LoopData): Promise<Step> {
+  private opened(
+    read: LoopRecordRead,
+    call: number,
+    value: LoopData,
+    ended = false,
+  ): Promise<Step> {
+    const fed = { kind: 'fed', call, answer: { kind: 'inline', value } } as const
     return this.host.commit(read, call, 'live-opened', {
-      append: [{ kind: 'fed', call, answer: { kind: 'inline', value } }],
+      append: ended ? [fed, { kind: 'live-ended', call }] : [fed],
     })
+  }
+
+  async liveEnded(read: LoopRecordRead, view: LoopRecordView): Promise<Step | null> {
+    const { access, execution } = this.host
+    for (const call of view.openLive) {
+      const seat = modelSeat(access.tenant, execution, call, attemptOf(view, call))
+      const received = await modelReceived(this.host.deps, this.host.at(), seat)
+      if ('failure' in received) return this.host.unless(received.failure)
+      if (received.ok !== null)
+        return this.host.commit(read, call, 'live-ended', {
+          append: [{ kind: 'live-ended', call }],
+        })
+    }
+    return null
   }
 
   private async fedLive(
@@ -312,6 +333,7 @@ export class ModelSteps<P, B extends ContentBlock> {
             text: `the live call failed: ${JSON.stringify(termination.fault)}`,
           }
         : { ok: true, call: reference },
+      true,
     )
   }
 

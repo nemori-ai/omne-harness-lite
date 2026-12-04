@@ -36,6 +36,7 @@ type Draft = {
   compactions: LoopCompaction[]
   nested: LoopNested[]
   fed: CallNo[]
+  openLive: CallNo[]
   voided: LoopRecordView['voided'][number][]
   state: LoopRecordState
   length: number
@@ -57,6 +58,7 @@ export function foldLoopRecord(
     compactions: [],
     nested: [],
     fed: [],
+    openLive: [],
     voided: [],
     state: { kind: 'open' },
     length: 1,
@@ -77,6 +79,7 @@ export function extendLoopRecord(
     compactions: [...view.compactions],
     nested: [...view.nested],
     fed: [...view.fed],
+    openLive: [...view.openLive],
     voided: [...view.voided],
   }
   for (const entry of entries) {
@@ -94,6 +97,7 @@ export function extendLoopRecord(
       compactions: [...draft.compactions],
       nested: [...draft.nested],
       fed: [...draft.fed],
+      openLive: [...draft.openLive],
       voided: [...draft.voided],
     }),
   )
@@ -102,7 +106,7 @@ export function extendLoopRecord(
 /** What is still open: outside calls neither fed nor held, sent actions without a slot, cards not answered or closed. */
 export function loopObligations(view: LoopRecordView): readonly LoopObligation[] {
   const calls = view.calls.flatMap((call): LoopObligation[] => {
-    if (call.fed || call.held) return []
+    if ((call.fed && !view.openLive.includes(call.call)) || call.held) return []
     if (call.kind === 'pass') return [{ call: call.call, kind: 'pass' }]
     if (call.kind === 'issued' && call.target.kind !== 'finish')
       return [{ call: call.call, kind: call.target.kind, action: call.target.action }]
@@ -222,6 +226,7 @@ const RULES: { readonly [K in LoopRecordEntry['kind']]: Rule<K> } = {
   },
   finished: (draft, entry) => finished(draft, entry.outcome),
   voided: (draft, entry) => voidedIntent(draft, entry),
+  'live-ended': (draft, entry) => liveEnded(draft, entry.call),
 }
 
 function apply(draft: Draft, entry: LoopRecordEntry): Step {
@@ -658,6 +663,21 @@ function voidedIntent(draft: Draft, entry: Extract<LoopRecordEntry, { kind: 'voi
   return null
 }
 
+const isLive = (call: LoopCall): boolean =>
+  call.kind === 'issued' && call.target.kind === 'model' && call.target.named === 'live'
+
+// A live call stays open from the answer that opened it until its end is recorded; nothing else closes it.
+function liveEnded(draft: Draft, call: CallNo): Step {
+  const found = draft.calls[call - 1]
+  if (found === undefined) return 'unknown-call'
+  if (!isLive(found)) return 'not-live'
+  if (!found.fed) return 'unanswered'
+  const at = draft.openLive.indexOf(call)
+  if (at < 0) return 'settled'
+  draft.openLive.splice(at, 1)
+  return null
+}
+
 function concluded(draft: Draft, call: CallNo, index: number): Step {
   return settle(draft, call, found => {
     if (found.kind !== 'pass') return 'not-a-pass'
@@ -697,6 +717,7 @@ function fedTo(draft: Draft, call: CallNo, answer: LoopAnswer): Step {
     if (batched && actsOf(draft, call).some(act => act.slot === null)) return 'unanswered'
     if (answer.kind === 'slots' && actsOf(draft, call).some(act => !act.said)) return 'unsaid'
     if (found.kind === 'asked' && !batched && !answersAtOnce(found.target)) return 'unanswered'
+    if (isLive(found) && answer.kind === 'inline') draft.openLive.push(call)
     draft.fed.push(call)
     return { ...found, fed: true }
   })

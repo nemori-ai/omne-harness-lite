@@ -507,6 +507,7 @@ const CALLS: Readonly<Record<string, readonly [readonly string[], Decode]>> = {
       return succeed({ kind: 'voided', ...voided })
     },
   ],
+  'live-ended': [[], (_, call) => succeed({ kind: 'live-ended', call })],
   custody: [
     ['action', 'why'],
     (entry, call) => {

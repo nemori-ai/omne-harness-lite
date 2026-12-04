@@ -353,6 +353,8 @@ export class LoopDrive<P, B extends ContentBlock> {
     if (reprocessed !== null) return reprocessed
     const forwarded = await this.controls.forward(read.ok)
     if (forwarded !== null) return forwarded
+    const ended = await this.models.liveEnded(read.ok, view)
+    if (ended !== null) return ended
     const closing = this.closing(read.ok, view)
     const nested = await this.nested.next(read.ok, view, closing)
     if (nested !== null) return nested

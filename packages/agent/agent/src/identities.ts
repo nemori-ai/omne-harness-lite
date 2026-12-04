@@ -138,7 +138,7 @@ function modelOperation(
 
 export type { Message }
 
-type LiveWhat = 'live' | 'end' | 'cancel'
+type LiveWhat = 'live' | 'end'
 
 /** A control of a live call, named by the step that sends it and what it is; sent again, Model knows it again. */
 export const liveOperation = (execution: AgentExecutionId, step: StepId, what: LiveWhat) =>

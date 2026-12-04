@@ -5,6 +5,7 @@ import {
   formNamedChat,
   formNamedDecision,
   formNamedGeneration,
+  formNamedLive,
   namedCallEnd,
   namedCallProducts,
   namedCallReply,
@@ -52,6 +53,10 @@ const given = (fields: Fields, names: Readonly<Record<string, string>>): Params 
 function paramsOf({ command, fields }: LoopNamedCall): Params {
   const { model = null, state = null, options = null } = fields
   if (command === 'generate') return given(fields, { model: 'model', parameters: 'parameters' })
+  if (command === 'live') {
+    const names = { model: 'model', instructions: 'instructions', history: 'history' }
+    return given(fields, { ...names, voice: 'voice' })
+  }
   if (command === 'chat') {
     const names = { model: 'model', prompt: 'prompt', system: 'system', media: 'media' }
     return given(fields, { ...names, max_output_tokens: 'maxOutputTokens', output: 'output' })
@@ -152,10 +157,17 @@ export function createLoopNamedCalls({
           ? await chatting(ports, { access, origin, params })
           : call.command === 'decide'
             ? await formNamedDecision(ports, access, origin, { model, ask: params['ask'] })
-            : await formNamedGeneration(ports, access, origin, {
-                model,
-                parameters: Object(params['parameters']) as Readonly<Record<string, unknown>>,
-              })
+            : call.command === 'live'
+              ? await formNamedLive(ports, access, origin, {
+                  model,
+                  instructions: String(params['instructions']),
+                  ...(Array.isArray(params['history']) ? { history: params['history'] } : {}),
+                  ...(typeof params['voice'] === 'string' ? { voice: params['voice'] } : {}),
+                })
+              : await formNamedGeneration(ports, access, origin, {
+                  model,
+                  parameters: Object(params['parameters']) as Readonly<Record<string, unknown>>,
+                })
       if ('ok' in formed)
         return succeed({ kind: 'formed', request: formed.ok, fixed: origin.evidence })
       const { kind, text } = formed.failure

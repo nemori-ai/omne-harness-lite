@@ -686,6 +686,42 @@ describe('reading a stored entry', () => {
     ).toMatchObject({ failure: expect.stringContaining('what is done to the live call') })
   })
 
+  it('keeps a live call an obligation from its opening until its end is recorded; nothing finishes or hands it over before (C216)', () => {
+    const opening = { kind: 'model', action: action('loop-call-1'), named: 'live' } as const
+    const opened: LoopRecordEntry = {
+      kind: 'fed',
+      call: 1,
+      answer: { kind: 'inline', value: { ok: true } },
+    }
+    const ended: LoopRecordEntry = { kind: 'live-ended', call: 1 }
+    const issuing: LoopRecordEntry[] = [
+      { kind: 'asked', call: 1, target: opening, request: { model: 'v-1', instructions: 'hi' } },
+      agentPass(1, 'before_action'),
+      agentPassed(1, 'before_action'),
+      { kind: 'issued', call: 1, target: opening },
+    ]
+    const open = [ADOPTED, ...issuing, opened]
+    expect(loopObligations(view(open))).toEqual([{ call: 1, kind: 'model', action: 'loop-call-1' }])
+    expect(breaks([...open, finishing(2), finished('complete')])).toEqual({
+      at: 7,
+      rule: 'obligations-open',
+    })
+    expect(breaks([...open, CANCELLED, custody(1, 'cancel')])).toEqual({ at: 7, rule: 'settled' })
+    expect(view(open).openLive).toEqual([1])
+    expect(view([...open, ended]).openLive).toEqual([])
+    expect(loopObligations(view([...open, ended]))).toEqual([])
+    expect(breaks([...open, ended, finishing(2), finished('complete')])).toBeNull()
+    expect(breaks([...open, CANCELLED, ended, finished('cancelled')])).toBeNull()
+    expect(breaks([...open, ended, ended])).toEqual({ at: 7, rule: 'settled' })
+    expect(breaks([ADOPTED, ...issuing, ended])).toEqual({ at: 5, rule: 'unanswered' })
+    expect(breaks([ADOPTED, ...model(1), fed(1), ended])).toEqual({ at: 6, rule: 'not-live' })
+    expect(breaks([ADOPTED, ended])).toEqual({ at: 1, rule: 'unknown-call' })
+    expect(decodeLoopRecordEntry(JSON.parse(JSON.stringify(ended)))).toEqual({ ok: ended })
+    expect(decodeLoopRecordEntry({ ...ended, consumption: 'c-1' })).toMatchObject({
+      failure: expect.any(String),
+    })
+  })
+
   it('reads no command of a named call that is none of the three, and none on a target that is no model call', () => {
     const target = (over: object) => ({ kind: 'model', action: 'loop-call-1', ...over })
     const asked = (aimed: object) => ({ kind: 'asked', call: 1, target: aimed, request: null })
