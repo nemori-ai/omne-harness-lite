@@ -7,6 +7,7 @@ import {
   loopGraphNeeds,
   loopLackText,
   loopNeeds,
+  withLoopFacts,
   type LoopData,
   type LoopNeeds,
   type LoopNodeCatalog,
@@ -341,6 +342,27 @@ describe('how a definition stands to loops by what it writes', () => {
     expect(definitionLoopStanding(written)).toMatchObject({
       default: 'careful',
       scope: { kind: 'listed', names: ['careful', 'default'] },
+    })
+  })
+  it('takes what the moment gives in place of what it left open, and keeps all it writes itself (AG-53)', () => {
+    const written = definitionLoopStanding({ references, defaultLoop: 'careful' })
+    const given = {
+      definitions: { kind: 'listed', names: ['helper'] },
+      modelKinds: { kind: 'listed', kinds: ['llm'] },
+    } as const
+    expect(withLoopFacts(written, given)).toEqual({ ...written, ...given })
+    const asks = {
+      tools: [],
+      definitions: ['helper', 'ghost'],
+      modelKinds: ['llm', 'decisions'],
+      workflows: [],
+    } as const
+    expect(loopFit('careful', asks, withLoopFacts(written, given))).toEqual({
+      fits: false,
+      lacks: [
+        { what: 'definition', name: 'ghost' },
+        { what: 'model-kind', kind: 'decisions' },
+      ],
     })
   })
 })
