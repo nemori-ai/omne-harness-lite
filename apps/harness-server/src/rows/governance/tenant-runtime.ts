@@ -56,6 +56,7 @@ function reference(registration: Combinations['metadata']) {
   return {
     combinationVersion: registration.combinationVersion,
     manifestDigest: registration.manifestDigest,
+    participants: registration.participants,
   }
 }
 

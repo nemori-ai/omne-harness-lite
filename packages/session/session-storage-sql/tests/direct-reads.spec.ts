@@ -54,7 +54,6 @@ describe('only the work cache reads the Session current state from the store', (
       `${PACKAGE}/worker/read-model-selection.ts`,
       `${PACKAGE}/worker/run-live-guard.ts`,
       `${PACKAGE}/worker/schema.ts`,
-      `${PACKAGE}/worker/session-list-migration.ts`,
       `${PACKAGE}/worker/state-rows.ts`,
       'packages/storage/sql-contract/src/testing/manifest-vector.ts',
     ])

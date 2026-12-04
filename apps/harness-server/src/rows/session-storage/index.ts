@@ -43,6 +43,7 @@ import {
   createSessionSearchLog,
   createSessionStorage,
   registerSessionNotifier,
+  registerSessionProjector,
   type SessionStorageOptions,
 } from '@omne-harness/session-storage-sql'
 import type {
@@ -73,7 +74,12 @@ import {
   tenantDomainRegistrationKey,
 } from '../governance/tenant-domain-registration-service.ts'
 import { boundAccessCheck } from './bound.ts'
-import { TENANT_DOMAIN_PARTICIPANTS, compositeManifestDigest } from './composite.ts'
+import { createDirectoryProjector } from './directory-projector.ts'
+import {
+  SESSION_DOMAIN_PARTICIPANTS,
+  TENANT_DOMAIN_PARTICIPANTS,
+  compositeManifestDigest,
+} from './composite.ts'
 import { sessionStorageRowConfigSchema, type SessionStorageRowConfig } from './config.ts'
 import { openTenantDirectory, type RegisterOutcome, type TenantDirectory } from './directory.ts'
 import { createTenantEnumeration } from './enumeration.ts'
@@ -431,7 +437,16 @@ async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
   const manifest = compositeManifestDigest(storageCatalog())
   if (manifest.kind === 'invalid')
     throw new Error(`session storage composite is not registrable: ${manifest.diagnostic}`)
+  const sessionManifest = compositeManifestDigest(storageCatalog(), SESSION_DOMAIN_PARTICIPANTS)
+  if (sessionManifest.kind === 'invalid')
+    throw new Error(
+      `session storage session combination is not registrable: ${sessionManifest.diagnostic}`,
+    )
   const combination = {
+    combinationVersion: config.combinationVersion,
+    manifestDigest: sessionManifest.digest,
+  }
+  const tenantCombination = {
     combinationVersion: config.combinationVersion,
     manifestDigest: manifest.digest,
   }
@@ -447,12 +462,13 @@ async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
     origin(ctx.get(sessionAccessCheckKey)) === accessOrigin
   const directory = openTenantDirectory({
     file: config.directoryFile,
-    register: registerWith(storage, combination, isOpen),
+    register: registerWith(storage, tenantCombination, isOpen),
   })
   const owners = createOwnerDomains({
     storage,
     combinationVersion: config.combinationVersion,
     isOpen,
+    holds: text => directory.holds(text),
   })
   ctx.effect(
     () => () => {
@@ -468,12 +484,27 @@ async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
     if (registered.kind !== 'ready')
       throw new Error('session storage: current combination registration failed')
     const placed = await owners.slot({ tenant: entry.tenant, slot: config.slot })
-    if (placed.kind !== 'ready')
-      throw new Error('session storage: slot domain registration failed')
+    if (placed.kind !== 'ready') throw new Error('session storage: slot domain registration failed')
   }
   if (!isOpen()) throw new Error('session storage: stopped before publishing services')
   const unregister = registerSessionNotifier(storage, createSessionCommitNotifier(ctx))
   ctx.effect(() => unregister, 'session-storage.notices')
+  const tenantManifest = compositeManifestDigest(storageCatalog(), TENANT_DOMAIN_PARTICIPANTS)
+  if (tenantManifest.kind === 'invalid')
+    throw new Error(
+      `session storage tenant combination is not registrable: ${tenantManifest.diagnostic}`,
+    )
+  const projector = createDirectoryProjector({
+    storage,
+    domains: directory.lookup,
+    combination: {
+      combinationVersion: config.combinationVersion,
+      manifestDigest: tenantManifest.digest,
+    },
+    warn: message => ctx.logger('session-storage').warn(message),
+  })
+  const unproject = registerSessionProjector(storage, projector.project)
+  ctx.effect(() => unproject, 'session-storage.projection')
   const base: SessionStorageOptions<unknown> = {
     intakeLimits: config.intakeLimits,
     storage,

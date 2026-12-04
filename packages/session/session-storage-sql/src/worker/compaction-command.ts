@@ -19,7 +19,7 @@ import {
   writeEntries,
 } from './commit-write.ts'
 import { readCompactionWindow } from './compaction-window.ts'
-import { writeSessionList } from './session-list.ts'
+import { planSessionDirectory } from './session-list.ts'
 import { readCompactionState, writeCompactionState } from './state-rows.ts'
 import { assignPositions, big, definite, oneRow, packed, text } from './support.ts'
 
@@ -122,7 +122,7 @@ export function runCompactionCommand(
   )
   if (protectedHead.changes !== 1n)
     return definite('missing-row', 'the compaction protection head changed')
-  writeSessionList(port, {
+  const ops = planSessionDirectory(port, {
     tenant,
     session,
     seq,
@@ -156,6 +156,7 @@ export function runCompactionCommand(
         revision,
         source: encodeValue(receipt.source),
         kinds: [...new Set(entries.map(entry => entry.kind))],
+        directory: { kind: 'projection', ops },
       },
     },
   }

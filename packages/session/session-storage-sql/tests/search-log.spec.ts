@@ -74,6 +74,11 @@ function seed(
     'INSERT INTO sl_journal (tenant, session, tail, commit_seq, epoch) VALUES (?, ?, ?, ?, ?)',
     [tenant, session, BigInt(tail), BigInt(tail), 'epoch:0'],
   )
+  a.provider.seed(
+    DOMAIN,
+    "INSERT INTO sl_session_list (tenant, session, lifecycle, version, seq) VALUES (?, ?, 'open', 1, ?)",
+    [tenant, session, BigInt(tail)],
+  )
   for (const [position, revision, kind, text] of rows) {
     const message = { kind, blocks: [{ text }] }
     const entry = { ...testEntry(message, String(position), String(revision)), kind }
@@ -122,7 +127,7 @@ describe('the sessions of a tenant, as the history search reads them', () => {
     )
     a.provider.seed(
       DOMAIN,
-      "INSERT INTO sl_session_list (tenant, session, lifecycle, version) VALUES (?, 'zz-archived', 'archived', 1)",
+      "INSERT INTO sl_session_list (tenant, session, lifecycle, version, seq) VALUES (?, 'zz-archived', 'archived', 1, 7)",
       [textOf(TENANT_A)],
     )
     const listed = await log.sessions(TENANT_A)
@@ -142,6 +147,13 @@ describe('the sessions of a tenant, as the history search reads them', () => {
       `INSERT INTO sl_journal (tenant, session, tail, commit_seq, epoch)
        WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 20001)
        SELECT ?, printf('bulk-%06d', i), 2, 2, 'epoch:0' FROM n`,
+      [textOf(TENANT_A)],
+    )
+    a.provider.seed(
+      DOMAIN,
+      `INSERT INTO sl_session_list (tenant, session, lifecycle, version, seq)
+       WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 20001)
+       SELECT ?, printf('bulk-%06d', i), 'open', 1, 2 FROM n`,
       [textOf(TENANT_A)],
     )
     const listed = await log.sessions(TENANT_A)
@@ -176,13 +188,7 @@ describe('the sessions of a tenant, as the history search reads them', () => {
     expect(await stampOf()).toEqual({ sessions: 1, total: '4', archived: 0 })
     a.provider.seed(
       DOMAIN,
-      "INSERT INTO sl_journal (tenant, session, tail, commit_seq, epoch) VALUES (?, 'zz-archived', 7, 7, 'epoch:0')",
-      [textOf(TENANT_A)],
-    )
-    expect(await stampOf()).toEqual({ sessions: 2, total: '11', archived: 0 })
-    a.provider.seed(
-      DOMAIN,
-      "INSERT INTO sl_session_list (tenant, session, lifecycle, version) VALUES (?, 'zz-archived', 'archived', 1)",
+      "INSERT INTO sl_session_list (tenant, session, lifecycle, version, seq) VALUES (?, 'zz-archived', 'archived', 1, 7)",
       [textOf(TENANT_A)],
     )
     expect(await stampOf()).toEqual({ sessions: 2, total: '11', archived: 1 })
