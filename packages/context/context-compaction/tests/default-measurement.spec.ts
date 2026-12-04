@@ -94,7 +94,7 @@ function fixture(options: { measure?: ModelInputMeter['measure']; releaseFailure
       })
     },
   }
-  return { value, resources, acquisitions, measurements, releases: () => releases }
+  return { value, resources, basis, acquisitions, measurements, releases: () => releases }
 }
 
 it('uses a fresh measurement and exact access/profile/lineage for every candidate', async () => {
@@ -215,3 +215,58 @@ it('does not publish a successful measurement when releasing the lease fails', a
   )
   expect(result).toHaveProperty('failure.diagnostic', expect.stringContaining('release failed'))
 })
+
+it('takes a measurement whose media are still unread: the byte limits wait for materialization', async () => {
+  const f = fixture({
+    measure: async given =>
+      succeed({
+        kind: 'deferred-media',
+        references: [
+          {
+            storage: 'media',
+            key: 'screenshot',
+            mediaType: 'image/png',
+            bytes: '2048',
+            digest: 'f'.repeat(64),
+          },
+        ],
+        inputDigest: 'fixture',
+        counting: [f.basis],
+        checks: [
+          {
+            supplier: given.supplier.adoption,
+            metric: 'input-tokens',
+            subject: 'request',
+            measurement: { kind: 'exact', amount: '7', method: adoption },
+            limit: '990',
+            constraint: { profile: adoption, upstream: { kind: 'unknown' } },
+          },
+        ],
+      }),
+  })
+  const measured = ok(
+    await measureDefaultInput(f.resources, access, f.value, assembledFor(f.value, [], false)),
+  )
+  expect(measured.map(check => check.measurement.amount)).toEqual(['7'])
+})
+
+it.each([
+  ['invalid', fail({ kind: 'invalid', field: 'tokenInput', reason: 'schema' } as const)],
+  [
+    'unsupported',
+    fail({ kind: 'unsupported', field: 'representation', adapter: adoption } as const),
+  ],
+])(
+  'answers a meter that refuses the input (%s) as invalid, not as a passing outage',
+  async (_, refusal) => {
+    const f = fixture({ measure: async () => refusal })
+    const result = await measureDefaultInput(
+      f.resources,
+      access,
+      f.value,
+      assembledFor(f.value, [], false),
+    )
+    expect(result).toHaveProperty('failure.kind', 'invalid')
+    expect(f.releases()).toBe(1)
+  },
+)

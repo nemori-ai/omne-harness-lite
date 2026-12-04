@@ -1,6 +1,7 @@
 import type { Context, Plugin } from '@deepseek-ai/cordis'
 import type { ContextCompaction } from '@omne-harness/agent-contract'
 import { ContextCompactionService } from '@omne-harness/agent-cordis-contract/cordis'
+import { canonical } from './evidence.ts'
 import { createContextCompaction, type CompactionProviderOptions } from './provider.ts'
 
 export type CompactionPluginInput = Readonly<{
@@ -8,7 +9,6 @@ export type CompactionPluginInput = Readonly<{
   create(ctx: Context): Promise<CompactionProviderOptions<unknown>>
   pollMs?: number
   pageSize?: number
-  report?: (diagnostic: string) => void
 }>
 
 /** The application supplies storage, authorization and an executor independently. */
@@ -33,10 +33,15 @@ export function createContextCompactionPlugin(input: CompactionPluginInput): Plu
       let running = false
       let timer: ReturnType<typeof setTimeout> | null = null
       let after: string | null = null
-      const report = (diagnostic: string) => {
-        try {
-          input.report?.(diagnostic)
-        } catch {}
+      const logger = ctx.logger('context-compaction')
+      // What keeps failing is retried every poll; its cause is logged when it changes.
+      const causes = new Map<string, string>()
+      const report = (what: string, cause: string | null) => {
+        if (cause === null) causes.delete(what)
+        else if (causes.get(what) !== cause) {
+          causes.set(what, cause)
+          logger.warn('%s: %s', what, cause)
+        }
       }
       function schedule(delay: number) {
         if (closed || running) return
@@ -57,17 +62,21 @@ export function createContextCompactionPlugin(input: CompactionPluginInput): Plu
             limit: pageSize,
           })
           if ('failure' in page) {
-            report(`pending: ${page.failure.kind}`)
+            report('pending compaction tasks unreadable', canonical(page.failure))
             return
           }
+          report('pending compaction tasks unreadable', null)
           after = page.ok.next
           for (const ref of page.ok.refs) {
             if (closed) break
             const result = await provider.reconcile(ref)
-            if ('failure' in result) report(`reconcile: ${result.failure.kind}`)
+            report(
+              `compaction task ${ref.task} did not advance`,
+              'failure' in result ? canonical(result.failure) : null,
+            )
           }
         } catch (error) {
-          report(`reconciliation threw: ${String(error)}`)
+          logger.error('compaction reconciliation threw: %s', String(error))
         } finally {
           running = false
           schedule(after === null ? pollMs : 0)
