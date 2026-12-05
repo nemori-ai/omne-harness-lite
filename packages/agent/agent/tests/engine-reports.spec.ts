@@ -22,7 +22,7 @@ const FAILURE: LoopFailure = {
 }
 const ADOPTED: LoopRecordEntry = {
   kind: 'adopted',
-  adoption: { name: 'script', version: 'v1', attendance: 'attended' },
+  adoption: { name: 'script', version: 'v1', attendance: 'attended', closing: 'custody' },
 }
 const FAILED: LoopRecordEntry = { kind: 'finished', outcome: { kind: 'fail', failure: FAILURE } }
 const CANCELLED: readonly LoopRecordEntry[] = [

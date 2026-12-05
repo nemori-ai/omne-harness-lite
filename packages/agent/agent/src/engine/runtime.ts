@@ -189,6 +189,7 @@ async function openingOf<P, B extends ContentBlock>(
     name: loop,
     version: resolved.ok.version,
     attendance: input.attendance,
+    closing: input.closing ?? 'custody',
   }
   const request = {
     principal,

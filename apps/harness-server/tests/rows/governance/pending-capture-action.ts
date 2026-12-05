@@ -30,6 +30,7 @@ const LOOP = {
   name: 'careful',
   version: 'sha256:careful-v1',
   attendance: 'attended',
+  closing: 'custody',
 } as const
 
 /** The open of a loop execution with these initial inputs, as Session hands it to Agent. */

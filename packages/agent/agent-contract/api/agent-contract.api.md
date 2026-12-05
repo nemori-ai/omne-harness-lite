@@ -215,6 +215,7 @@
 - `LoopCardState` · `loop-record-shape.d.ts`
 - `LoopChoice` · `loop-ports.d.ts`
 - `LoopChoiceNode` · `loop-graph.d.ts`
+- `LoopClosing` · `loop-record-shape.d.ts`
 - `LoopCompaction` · `loop-record-shape.d.ts`
 - `LoopCompactionTask` · `loop-record-shape.d.ts`
 - `LoopContextRead` · `loop-ports.d.ts`
@@ -1320,6 +1321,7 @@ import type { AgentDefinition } from './definition.ts';
 import type { AgentConclusion, Failure, InputBatch, ProducedResult, Reply, Waiting } from './evaluation.ts';
 import type { LoopExtensionDeclaration } from './extensions.ts';
 import type { LoopAttendance } from './loop-unattended.ts';
+import type { LoopClosing } from './loop-record-shape.ts';
 import type { Access, Adoption, AgentExecutionId, AgentInstanceId, AgentInstant, AgentOperationId, AgentRegistrationId, Authority, ConsumptionId, DurableEvidence, ExecutionAttachmentId, ExecutionRevision, InputId, PassageId } from './identity.ts';
 import type { AgentJournalEntry } from './receiving.ts';
 export type ExecutionState = Readonly<{
@@ -1546,6 +1548,7 @@ export interface AgentRuntime<P> {
         initial: InitialInputs;
         grant: DurableEvidence | null;
         attendance: LoopAttendance;
+        closing?: LoopClosing;
     }>): Reply<AgentExecutionHandle<P>>;
     resume(input: ExecutionMutation<P> & Readonly<{
         recovery: DurableEvidence;
@@ -3418,7 +3421,7 @@ export {};
 ## 声明文件 `loop-record-rules.d.ts`
 
 ```ts
-export type LoopRecordRule = 'not-adopted' | 'adopted-again' | 'call-out-of-order' | 'after-cancel' | 'after-finish' | 'unknown-call' | 'withdrawn-unwaited' | 'not-asked' | 'unanswered' | 'answer-shape' | 'pass-again' | 'members-open' | 'not-passed' | 'not-a-pass' | 'member-out-of-order' | 'settled' | 'not-external' | 'custody-reason' | 'already-cancelled' | 'finish-outcome' | 'obligations-open' | 'batch-shape' | 'acted-again' | 'not-in-batch' | 'judged-again' | 'card-open' | 'not-allowed' | 'not-denied' | 'sent-again' | 'not-sent' | 'barrier-closed' | 'out-of-order' | 'round-again' | 'unknown-card' | 'not-presented' | 'closing-reason' | 'not-compactable' | 'compacted-already' | 'not-compacting' | 'parent-settled' | 'nested-again' | 'said-again' | 'unslotted' | 'unsaid' | 'not-voidable' | 'not-live';
+export type LoopRecordRule = 'not-adopted' | 'adopted-again' | 'call-out-of-order' | 'after-cancel' | 'after-finish' | 'unknown-call' | 'withdrawn-unwaited' | 'not-asked' | 'unanswered' | 'answer-shape' | 'pass-again' | 'members-open' | 'not-passed' | 'not-a-pass' | 'member-out-of-order' | 'settled' | 'not-external' | 'custody-reason' | 'already-cancelled' | 'finish-outcome' | 'obligations-open' | 'batch-shape' | 'acted-again' | 'not-in-batch' | 'judged-again' | 'card-open' | 'not-allowed' | 'not-denied' | 'sent-again' | 'not-sent' | 'barrier-closed' | 'out-of-order' | 'round-again' | 'unknown-card' | 'not-presented' | 'closing-reason' | 'not-compactable' | 'compacted-already' | 'not-compacting' | 'parent-settled' | 'nested-again' | 'said-again' | 'unslotted' | 'unsaid' | 'not-voidable' | 'not-live' | 'stopping-before-cancel' | 'stopping-again';
 export type LoopRecordBreak = Readonly<{
     at: number;
     rule: LoopRecordRule;
@@ -3439,10 +3442,12 @@ export type CallNo = number;
 export type LoopData = null | boolean | number | string | readonly LoopData[] | Readonly<{
     [key: string]: LoopData;
 }>;
+export type LoopClosing = 'custody' | 'withdraw';
 export type LoopAdoptionPin = Readonly<{
     name: string;
     version: string;
     attendance: LoopAttendance;
+    closing: LoopClosing;
 }>;
 export type LoopIssueTarget = Readonly<{
     kind: 'model';
@@ -3655,6 +3660,10 @@ export type LoopRecordEntry = Readonly<{
     kind: 'live-ended';
     call: CallNo;
 }> | Readonly<{
+    kind: 'stopping';
+    call: CallNo;
+    action: ActionId;
+}> | Readonly<{
     kind: 'compaction-needed';
     call: CallNo;
     preparation: NeededCompaction;
@@ -3767,6 +3776,7 @@ export type LoopRecordView = Readonly<{
     voided: readonly Pick<Extract<LoopRecordEntry, {
         kind: 'voided';
     }>, 'call' | 'action' | 'cause'>[];
+    stopping: readonly ActionId[];
     state: LoopRecordState;
     length: number;
 }>;

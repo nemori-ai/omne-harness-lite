@@ -146,7 +146,7 @@ describe('a session that chose a loop', () => {
     })
     expect(pending.entries[0]).toMatchObject({
       kind: 'adopted',
-      adoption: { name: 'reader', version: '1', attendance: 'attended' },
+      adoption: { name: 'reader', version: '1', attendance: 'attended', closing: 'custody' },
     })
     await round
     expect(await w.lastOutcome()).toBe('completed')

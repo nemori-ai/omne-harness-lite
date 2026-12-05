@@ -46,5 +46,7 @@ export type LoopRecordRule =
   | 'unsaid'
   | 'not-voidable'
   | 'not-live'
+  | 'stopping-before-cancel'
+  | 'stopping-again'
 
 export type LoopRecordBreak = Readonly<{ at: number; rule: LoopRecordRule }>

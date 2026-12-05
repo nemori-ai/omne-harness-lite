@@ -17,6 +17,8 @@ import {
 } from '@omne-harness/tool-contract'
 import type { FactBody } from '../journal/index.ts'
 import { copy, invalid } from './journal-handoff-checks.ts'
+import type { ExecutionCommon, ExecutionProgress } from './journal.ts'
+import { pendingCalls, referenceOf } from './pending.ts'
 
 export type ToolControlRecord = Extract<ControlRecord, { toolInvocation: ToolInvocationRef }>
 type ModelControlRecord = Extract<ControlRecord, { command: { kind: 'interrupt-model' } }>
@@ -58,6 +60,37 @@ export function controlTarget(
   if (ambiguous) return fail(invalid('command.call', 'ambiguous-associated-tool-call'))
   if (matched === undefined) return fail(invalid('command.call', 'no-associated-tool-call'))
   return succeed({ command, toolInvocation: matched.reference, toolOperation: null })
+}
+
+// AG-54: a withdrawal that reaches the background is taken only once the loop record names why it stops that call.
+export function causedTarget(
+  command: ExecutionControl,
+  execution: Pick<ExecutionCommon, 'effects' | 'tenant'> & ExecutionProgress,
+): Outcome<ControlTarget, Failure> {
+  const target = controlTarget(command, pendingCalls(execution), execution.tenant)
+  if ('failure' in target) return target
+  const missing = causeMissing(target.ok, execution)
+  return missing === null ? target : fail(missing)
+}
+
+function causeMissing(
+  target: ControlTarget,
+  execution: Pick<ExecutionCommon, 'effects'> & ExecutionProgress,
+): Failure | null {
+  const { command } = target
+  if (command.kind !== 'withdraw-tool' || command.reach !== 'all' || !('toolInvocation' in target))
+    return null
+  const effect = execution.effects.find(item => referenceOf(item.pending) === target.toolInvocation)
+  const view = execution.loop?.view
+  const action = effect?.action
+  if (view === undefined || action === undefined || view.stopping.includes(action)) return null
+  const losing = view.calls.some(call => {
+    const waited = call.kind === 'withdrawal' ? view.calls[call.of - 1] : undefined
+    return waited?.kind === 'issued' && 'action' in waited.target && waited.target.action === action
+  })
+  return losing
+    ? null
+    : invalid('command', 'a withdrawal whose cause the loop record does not hold')
 }
 
 export function controlStageOf(

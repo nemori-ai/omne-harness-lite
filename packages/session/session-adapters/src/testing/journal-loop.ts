@@ -279,6 +279,7 @@ function closesCancel<P>(execution: LoopExecution, input: LoopJournalCommit<P>):
       case 'voided':
         return entry.again === null
       case 'live-ended':
+      case 'stopping':
         return true
       default:
         return false

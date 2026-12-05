@@ -24,10 +24,13 @@ export type LoopData =
   | readonly LoopData[]
   | Readonly<{ [key: string]: LoopData }>
 
+export type LoopClosing = 'custody' | 'withdraw'
+
 export type LoopAdoptionPin = Readonly<{
   name: string
   version: string
   attendance: LoopAttendance
+  closing: LoopClosing
 }>
 
 export type LoopIssueTarget =
@@ -194,6 +197,7 @@ export type LoopRecordEntry =
     }>
   | Readonly<{ kind: 'fed'; call: CallNo; answer: LoopAnswer }>
   | Readonly<{ kind: 'live-ended'; call: CallNo }>
+  | Readonly<{ kind: 'stopping'; call: CallNo; action: ActionId }>
   | Readonly<{ kind: 'compaction-needed'; call: CallNo; preparation: NeededCompaction }>
   | Readonly<{ kind: 'compacting'; call: CallNo; task: LoopCompactionTask }>
   | Readonly<{ kind: 'compacted'; call: CallNo; transition: DurableEvidence }>
@@ -288,6 +292,7 @@ export type LoopRecordView = Readonly<{
   fed: readonly CallNo[]
   openLive: readonly CallNo[]
   voided: readonly Pick<Extract<LoopRecordEntry, { kind: 'voided' }>, 'call' | 'action' | 'cause'>[]
+  stopping: readonly ActionId[]
   state: LoopRecordState
   length: number
 }>

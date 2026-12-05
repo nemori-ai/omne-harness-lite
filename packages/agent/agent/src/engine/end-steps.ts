@@ -15,6 +15,7 @@ import { succeed, type Outcome } from '@omne-harness/operation-result'
 import { agentEvidence, invocationParts, liveOperation, stepOf } from '../identities.ts'
 import type { LoopDrive, Step } from './drive.ts'
 import { attemptOf, modelSeat } from './model-call.ts'
+import { CLOSING } from './closing.ts'
 import { passKey, openChain, vetoReason } from './passes.ts'
 import { loopAction } from './requests.ts'
 import type { Committed } from './writes.ts'
@@ -26,7 +27,7 @@ export type Candidate =
   | Readonly<{ kind: 'fault'; outcome: Ending }>
   | Readonly<{ kind: 'cancel'; control: AgentOperationId }>
 
-type Fate = 'handed' | 'unknown' | Step
+type Fate = 'handed' | 'waiting' | 'unknown' | Step
 
 const endAt = (call: number, position: 'before_terminal' | 'after_terminal') =>
   ({
@@ -194,7 +195,7 @@ export class EndSteps<P, B extends ContentBlock> {
     if (live !== null) return live
     const entries: LoopRecordEntry[] =
       view.state.kind === 'open' ? [{ kind: 'cancelled', control }] : []
-    let unknown = false
+    let open = false
     for (const owed of loopObligations(view)) {
       if (owed.kind === 'card') {
         const left = await this.host.cards.withdraw(read, view, owed.round, 'cancelled')
@@ -207,7 +208,7 @@ export class EndSteps<P, B extends ContentBlock> {
         if (left !== null) return left
       }
       const fate = await this.fateOf(read, view, owed)
-      if (fate === 'unknown') unknown = true
+      if (fate === 'unknown' || fate === 'waiting') open = true
       else if (fate !== 'handed') return fate
       else {
         const action = owed.kind === 'act' ? owed.action : null
@@ -215,7 +216,7 @@ export class EndSteps<P, B extends ContentBlock> {
       }
     }
     const phase = `cancel-${view.length}`
-    if (unknown)
+    if (open)
       return entries.length > 0 ? this.host.commit(read, 0, phase, { append: entries }) : 'idle'
     const step = await this.written(read, 0, phase, entries, { kind: 'cancelled' })
     return step === 'changed' ? 'idle' : step
@@ -263,7 +264,7 @@ export class EndSteps<P, B extends ContentBlock> {
       case 'arrived':
       case 'placeholder':
       case 'held':
-        return 'handed'
+        return CLOSING[view.adoption.closing].through(standing) ? 'handed' : 'waiting'
       case 'unknown':
         return 'unknown'
       case 'unanswered':

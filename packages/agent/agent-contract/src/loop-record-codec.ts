@@ -113,7 +113,7 @@ function data(value: unknown, what: string): Read<LoopData> {
 }
 
 function adoption(value: unknown): Read<LoopAdoptionPin> {
-  const read = fields(value, ['name', 'version', 'attendance'], 'the adoption')
+  const read = fields(value, ['name', 'version', 'attendance', 'closing'], 'the adoption')
   if (!('ok' in read)) return read
   const named = text(read.ok['name'], 'the loop name')
   if (!('ok' in named)) return named
@@ -121,7 +121,10 @@ function adoption(value: unknown): Read<LoopAdoptionPin> {
   if (!('ok' in versioned)) return versioned
   const attended = oneOf(read.ok['attendance'], ['attended', 'unattended'], 'the attendance')
   if (!('ok' in attended)) return attended
-  return succeed({ name: named.ok, version: versioned.ok, attendance: attended.ok })
+  const closing = oneOf(read.ok['closing'], ['custody', 'withdraw'], 'the closing disposition')
+  if (!('ok' in closing)) return closing
+  const pin = { name: named.ok, version: versioned.ok, attendance: attended.ok }
+  return succeed({ ...pin, closing: closing.ok })
 }
 
 function cause(value: Plain, extra: readonly string[]): Read<LoopFailureCause> {
@@ -508,6 +511,13 @@ const CALLS: Readonly<Record<string, readonly [readonly string[], Decode]>> = {
     },
   ],
   'live-ended': [[], (_, call) => succeed({ kind: 'live-ended', call })],
+  stopping: [
+    ['action'],
+    (entry, call) => {
+      const action = identity(decodeActionId, entry['action'], 'the action')
+      return 'ok' in action ? succeed({ kind: 'stopping', call, action: action.ok }) : action
+    },
+  ],
   custody: [
     ['action', 'why'],
     (entry, call) => {

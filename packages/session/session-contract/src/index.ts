@@ -52,6 +52,7 @@ export type {
   RecoveryTask,
   Relation,
   Attendance,
+  ClosingDisposition,
   SessionTree,
   ResidentTool,
   ResultConsumption,
@@ -236,6 +237,7 @@ export {
   relatedOf,
   relatedSessionOf,
   standingOf,
+  closingOf,
   type ChildRecord,
   type RelatedSession,
 } from './standing.ts'

@@ -63,6 +63,7 @@ const ADOPTION = {
   name: 'careful',
   version: 'sha256:careful-v1',
   attendance: 'attended',
+  closing: 'custody',
 } as const
 
 function openInputOf(

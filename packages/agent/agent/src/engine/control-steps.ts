@@ -24,8 +24,8 @@ import {
   toolControlOf,
 } from '../control.ts'
 import { accessGuard } from '../access.ts'
-import { cancelInterrupt } from '../call-interrupts.ts'
 import { agentEvidence } from '../identities.ts'
+import { CLOSING } from './closing.ts'
 import type { LoopDrive, LoopEngineDependencies, Step } from './drive.ts'
 import { stopsAsked } from './reading.ts'
 import { minted } from './requests.ts'
@@ -131,19 +131,28 @@ export class ControlSteps<P, B extends ContentBlock> {
     return null
   }
 
-  // The control that tells a callee it is no longer held, one per call, accepted before the call is handed over.
+  // The control the disposition sends each call still out, one per call; a withdrawal is preceded by its cause.
   private async ask(
     read: LoopRecordRead,
     view: LoopRecordView,
     cancel: ControlRecord,
   ): Promise<Step | null> {
     const { deps, access, execution } = this.host
+    const way = CLOSING[view.adoption.closing]
+    if (way.recordsCause && view.state.kind === 'open') {
+      const cancelled = { kind: 'cancelled', control: cancel.operation } as const
+      return this.host.commit(read, 0, 'cancelled', { append: [cancelled] })
+    }
     for (const owed of loopObligations(view)) {
       const pending = pendingOf(read, owed)
-      const interrupt = pending === null ? null : cancelInterrupt(access, cancel, pending)
-      if (interrupt === null) continue
+      const interrupt = pending === null ? null : way.interrupt(access, cancel, pending)
+      if (interrupt === null || !('action' in owed)) continue
       const operation = controlOperation(execution, cancel.operation, interrupt.stage)
       if (read.controls.some(control => control.operation === operation)) continue
+      if (way.recordsCause && !view.stopping.includes(owed.action)) {
+        const cause = { kind: 'stopping', call: owed.call, action: owed.action } as const
+        return this.host.commit(read, owed.call, `stopping-${owed.action}`, { append: [cause] })
+      }
       const accepted = await deps.journal.control({
         ...access,
         execution,

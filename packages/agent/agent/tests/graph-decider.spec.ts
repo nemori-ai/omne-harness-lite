@@ -19,7 +19,7 @@ const official = () => graphDecider(OFFICIAL_GRAPH, BUDGET, 'attended')
 
 const ADOPTED: LoopRecordEntry = {
   kind: 'adopted',
-  adoption: { name: 'official', version: '1', attendance: 'attended' },
+  adoption: { name: 'official', version: '1', attendance: 'attended', closing: 'custody' },
 }
 const TOOK: LoopRecordEntry[] = [
   { kind: 'taken', call: 1, batch: 'batch-1' as InputBatchId },

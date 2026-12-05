@@ -205,7 +205,7 @@ async function loopHost(entries: readonly LoopRecordEntry[]) {
 
 const ADOPTED: LoopRecordEntry = {
   kind: 'adopted',
-  adoption: { name: 'stalled', version: '1', attendance: 'attended' },
+  adoption: { name: 'stalled', version: '1', attendance: 'attended', closing: 'custody' },
 }
 
 it('keeps an instance out of idle reclamation while a loop execution of it is driven', async () => {

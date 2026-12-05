@@ -35,7 +35,10 @@ const FAILURE: LoopFailure = {
   cause: evidence('stopped'),
 }
 const ENDED_FAILED: readonly LoopRecordEntry[] = [
-  { kind: 'adopted', adoption: { name: 'default', version: 'v1', attendance: 'attended' } },
+  {
+    kind: 'adopted',
+    adoption: { name: 'default', version: 'v1', attendance: 'attended', closing: 'custody' },
+  },
   { kind: 'finished', outcome: { kind: 'fail', failure: FAILURE } },
 ]
 const PAGE = { kind: 'page', events: [], next: null } as const

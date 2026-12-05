@@ -323,6 +323,7 @@ export type SessionCreation = Readonly<{
   initialization?: InitializationSources
   relation?: Relation
   attendance?: Attendance
+  closing?: ClosingDisposition
   fork?: import('./fork.ts').SessionFork
 }>
 export type InitializationSource = Readonly<{
@@ -418,6 +419,8 @@ export type Relation =
   | Readonly<{ kind: 'child'; parent: SessionId; basis: DurableEvidence }>
   | Readonly<{ kind: 'handoff'; origin: SessionId; basis: DurableEvidence }>
 export type Attendance = 'attended' | 'unattended'
+
+export type ClosingDisposition = 'custody' | 'withdraw'
 export type SessionTree = Readonly<{ root: SessionId; depth: number }>
 export type ClockSample = Readonly<{ at: string; protocol: Adoption; source: DurableEvidence }>
 export type IdleCoverage = Readonly<{

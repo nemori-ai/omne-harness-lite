@@ -280,8 +280,13 @@ export function toolReferenceAt(index: number): ToolInvocationRef {
 }
 
 /** Tool takes every control it is told and confirms it; `told` keeps the call and the intent of each. */
-export function toolTakesControls(w: W2World, told: { reference: string; intent: string }[]): void {
+export function toolTakesControls(
+  w: W2World,
+  told: { reference: string; intent: string }[],
+  seen?: (intent: unknown, reference: string) => void,
+): void {
   w.tools.commands.control.always(async input => {
+    seen?.(input.intent, input.reference)
     told.push({ reference: input.reference, intent: input.intent.kind })
     const parts = ok(resolveToolInvocationRef(input.reference, TENANT))
     const operation = ok(decodeToolOperationId(`top_w2_control_${told.length}`))
