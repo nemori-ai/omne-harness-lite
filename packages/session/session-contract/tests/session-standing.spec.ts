@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   childRecorded,
+  closingOf,
   judgeStanding,
   standingOf,
   type RelatedSession,
@@ -337,6 +338,18 @@ describe('what a snapshot says of its standing, and what the parent log takes', 
       attendance: 'unattended',
       tree: { root: parentId, depth: 1 },
     })
+  })
+
+  it('reads the closing disposition fixed at creation, custody when the creation names none, and the same once the session moves on', async () => {
+    const parent = scene()
+    await parent.create()
+    expect(closingOf(await parent.read())).toBe('custody')
+    const kid = parent.peer('child-1')
+    const created = await kid.create(childCreation('session-1', { closing: 'withdraw' }))
+    expect(closingOf(created.state)).toBe('withdraw')
+    await kid.accept('in-1')
+    await kid.control('archive')
+    expect(closingOf(await kid.read())).toBe('withdraw')
   })
 
   it('derives the operation of the parent record from the child and its create alone', () => {

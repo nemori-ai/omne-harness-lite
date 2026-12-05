@@ -21,7 +21,6 @@ import {
   openLoop,
   recordOf,
   settleLostCall,
-  type AssociatedToolCall,
   recordUntilSettled,
   silent,
   toolTakesControls,
@@ -183,118 +182,59 @@ function frozenAfter(w: W2World, stop: Stop): () => boolean {
   return () => frozen
 }
 
-describe('AG-55: a withdrawing cancel loses its live drive part way', () => {
+// What the Tool of the next process makes of the call the lost one took (Tool SPEC 活体、失联与收场).
+type Taken = 'in' | 'settles' | 'unsure' | 'untaken'
+const TAKEN: Readonly<Record<Taken, string>> = {
+  in: 'its result came in before the process went',
+  settles: 'Tool takes it back when asked and settles it',
+  unsure: 'Tool cannot say at first, then takes it back and settles it',
+  untaken: 'Tool says it never took it',
+}
+const CUSTODY = { kind: 'custody', call: 2, action: null, why: 'cancel' } as const
+const REFUSED = {
+  kind: 'fed',
+  call: 2,
+  answer: { kind: 'inline', value: expect.objectContaining({ ok: false }) },
+} as const
+
+describe('AG-55: a withdrawing cancel loses its live drive part way, its call gone to the background (WorkflowInterrupt)', () => {
   for (const stop of ['cancelled', 'stopping', 'withdrawal'] as const)
-    it(`after the ${stop} the next process goes on from the record: one cause, the call withdrawn, the execution ends cancelled without a new attempt`, async () => {
-      const root = await realpath(await mkdtemp(join(tmpdir(), 'loop-withdraw-')))
-      roots.push(root)
-      const child = Promise.withResolvers<void>()
-      const held = () => ({
-        content: [replyText('child', 'the child is done')],
-        background: true as const,
-        hold: child.promise,
-      })
-      const first = await openLoop(worlds, dispatcher, { model: silent, tool: held, root })
-      toolTakesControls(first, [])
-      let ours: AgentExecutionId | null = null
-      const before = landedFor(first, () => ours)
-      const frozen = frozenAfter(first, stop)
-      await first.createSession('loop-withdraw-lost', { closing: 'withdraw' })
-      await first.accept('in-1', 'dispatch and wait')
-      await first.until(() => first.tools.invoke.calls.length === 1, 15_000)
-      await cancelRun(first, 'cancel-1')
-      await first.until(frozen, 15_000)
-      ours = await first.execution()
-      // Tool outlives the process: the call it holds ends and its result is saved before the process goes.
-      child.resolve()
-      await Promise.all(first.toolPushes)
-
-      let after: LoopRecordEntry[] = []
-      const { next, execution, attached } = await nextAfter(worlds, first, async gone => {
-        const opened = await openLoop(worlds, dispatcher, {
-          model: silent,
-          tool: held,
-          root,
-          lostContact: instance => (instance === gone ? evidenceOf('w2/process-gone') : null),
-          deployedTenants: [TENANT],
-        })
-        after = landedFor(opened, () => ours)
-        return opened
-      })
-      const seen: unknown[] = []
-      toolTakesControls(next, [], intent => seen.push(intent))
-      const { settled } = await recordUntilSettled(next, execution, 15_000)
-      expect(settled).toBe(true)
-      const landed = [...before, ...after]
-      expect(landed.filter(entry => entry.kind === 'stopping')).toEqual([
-        { kind: 'stopping', call: 2, action: expect.any(String) },
-      ])
-      expect(after.at(-1)).toEqual({ kind: 'finished', outcome: { kind: 'cancelled' } })
-      expect(attached.count).toBe(0)
-      if (stop !== 'withdrawal') expect(seen).toContainEqual({ kind: 'withdraw', reach: 'all' })
-    }, 60_000)
-
-  for (const unsure of [0, 1])
-    it(`after the withdrawal, the next process asks Tool about the call that went to the background, again while Tool cannot say (${unsure} times): Tool takes it back and settles it, and its result ends the execution cancelled`, async () => {
-      const pushes: Promise<Awaited<ReturnType<typeof settleLostCall>>>[] = []
-      let asked = 0
-      const { settled, after, seen, attached } = await backgroundedThenLost(
-        'withdrawal',
-        (opened, pending) =>
-          opened.tools.queries.contact.always(async () => {
-            asked += 1
-            if (asked <= unsure) return { ok: { kind: 'unknown' as const } }
-            pushes.push(settleLostCall(opened, pending, 'withdrawn'))
-            return { ok: { kind: 'settled' as const } }
-          }),
-      )
-      expect(settled).toBe(true)
-      expect(asked).toBeGreaterThan(unsure)
-      expect(await Promise.all(pushes)).toContainEqual(
-        expect.objectContaining({ ok: expect.anything() }),
-      )
-      expect(seen).toEqual([])
-      expect(after.filter(entry => entry.kind === 'fed')).toEqual([])
-      expect(after).toContainEqual({
-        kind: 'custody',
-        call: 2,
-        action: null,
-        why: 'cancel',
-      })
-      expect(after.at(-1)).toEqual({ kind: 'finished', outcome: { kind: 'cancelled' } })
-      expect(attached.count).toBe(0)
-    }, 60_000)
-
-  it('when the Tool that takes over says it never took the call, that answer is its outcome: the execution ends cancelled without handing it over again', async () => {
-    const { settled, before, after, next, seen, attached } = await backgroundedThenLost(
-      'stopping',
-      opened => opened.tools.queries.contact.always(async () => ({ ok: { kind: 'not-accepted' } })),
-    )
-    expect(settled).toBe(true)
-    expect([...before, ...after].filter(entry => entry.kind === 'stopping')).toHaveLength(1)
-    expect(seen).toContainEqual({ kind: 'withdraw', reach: 'all' })
-    expect(after).toContainEqual({
-      kind: 'fed',
-      call: 2,
-      answer: { kind: 'inline', value: expect.objectContaining({ ok: false }) },
-    })
-    expect(after.at(-1)).toEqual({ kind: 'finished', outcome: { kind: 'cancelled' } })
-    expect(next.tools.invoke.calls).toHaveLength(0)
-    expect(attached.count).toBe(0)
-  }, 60_000)
+    for (const taken of ['in', 'settles', 'unsure', 'untaken'] as const)
+      it(`lost after the ${stop}, ${TAKEN[taken]}: one cause, a withdrawal only where one is still due, no call after the cancel, and the execution ends cancelled once the call has its outcome`, async () => {
+        const lost = await backgroundedThenLost(stop, taken)
+        expect(lost.settled).toBe(true)
+        const landed = [...lost.before, ...lost.after]
+        const closing = landed.slice(landed.findIndex(entry => entry.kind === 'cancelled'))
+        // CauseBeforeStop, the takeover not recording it again, and NoLaunchAfterInterrupt.
+        expect(closing.filter(entry => entry.kind === 'stopping')).toEqual([
+          { kind: 'stopping', call: 2, action: expect.any(String) },
+        ])
+        expect(closing.some(entry => entry.kind === 'asked' || entry.kind === 'issued')).toBe(false)
+        // Due unless confirmed before the loss, or Tool, asked first, says the call has ended.
+        const due = stop !== 'withdrawal' && taken !== 'settles'
+        expect(lost.seen).toEqual(due ? [{ kind: 'withdraw', reach: 'all' }] : [])
+        // NoOrphanAfterEnd: the call has its outcome, a result in custody or Tool's authoritative no.
+        expect(lost.after).toContainEqual(taken === 'untaken' ? REFUSED : CUSTODY)
+        expect(lost.after.at(-1)).toEqual({ kind: 'finished', outcome: { kind: 'cancelled' } })
+        if (taken === 'settles' || taken === 'unsure')
+          expect(await Promise.all(lost.pushed)).toContainEqual(
+            expect.objectContaining({ ok: expect.anything() }),
+          )
+        expect(lost.handedAgain).toBe(0)
+        expect(lost.attached).toBe(0)
+      }, 60_000)
 })
 
 // The call goes to the background as the cancel lands; the process is lost after `stop`, before it took the placeholder in.
-async function backgroundedThenLost(
-  stop: Stop,
-  tool: (opened: W2World, pending: AssociatedToolCall) => void,
-) {
+async function backgroundedThenLost(stop: Stop, taken: Taken) {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'loop-withdraw-')))
   roots.push(root)
+  const child = Promise.withResolvers<void>()
+  const hold = taken === 'in' ? child.promise : never()
   const held = () => ({
-    content: [replyText('child', 'never')],
+    content: [replyText('child', 'the child is done')],
     background: true as const,
-    hold: never(),
+    hold,
   })
   const first = await openLoop(worlds, dispatcher, { model: silent, tool: held, root })
   toolTakesControls(first, [])
@@ -302,7 +242,7 @@ async function backgroundedThenLost(
   let ours: AgentExecutionId | null = null
   const before = landedFor(first, () => ours)
   const frozen = frozenAfter(first, stop)
-  await first.createSession('loop-withdraw-backgrounded', { closing: 'withdraw' })
+  await first.createSession('loop-withdraw-lost', { closing: 'withdraw' })
   await first.accept('in-1', 'dispatch and wait')
   await first.until(() => first.tools.invoke.calls.length === 1, 15_000)
   await cancelRun(first, 'cancel-1')
@@ -310,6 +250,11 @@ async function backgroundedThenLost(
   const execution = await first.execution()
   ours = execution
   await placed()
+  // Tool outlives the process: a call that ends before the process goes has its result saved.
+  if (taken === 'in') {
+    child.resolve()
+    await Promise.all(first.toolPushes)
+  }
   if (stop === 'withdrawal')
     await first.until(async () => withdrawn(await recordOf(first, execution)), 15_000)
   const pending = (await recordOf(first, execution)).effects[0]?.pending
@@ -318,6 +263,7 @@ async function backgroundedThenLost(
 
   let after: LoopRecordEntry[] = []
   const seen: unknown[] = []
+  const pushed: Promise<Awaited<ReturnType<typeof settleLostCall>>>[] = []
   const { next, attached } = await nextAfter(worlds, first, async gone => {
     const opened = await openLoop(worlds, dispatcher, {
       model: silent,
@@ -327,12 +273,32 @@ async function backgroundedThenLost(
       deployedTenants: [TENANT],
     })
     after = landedFor(opened, () => ours)
-    tool(opened, pending)
+    let unsure = taken === 'unsure' ? 2 : 0
+    opened.tools.queries.contact.always(async () => {
+      if (taken === 'in' || taken === 'untaken') return { ok: { kind: 'not-accepted' as const } }
+      // Unsure while the withdrawal is followed, then for the closing's first two asks: one may lose a commit race.
+      const followed = stop === 'withdrawal' || withdrawn(await recordOf(opened, execution))
+      if (unsure > 0 && !followed) return { ok: { kind: 'unknown' as const } }
+      if (unsure > 0) {
+        unsure -= 1
+        return { ok: { kind: 'unknown' as const } }
+      }
+      pushed.push(settleLostCall(opened, pending, 'withdrawn'))
+      return { ok: { kind: 'settled' as const } }
+    })
     toolTakesControls(opened, [], intent => seen.push(intent))
     return opened
   })
   const { settled } = await recordUntilSettled(next, execution, 15_000)
-  return { settled, before, after, next, seen, attached }
+  return {
+    settled,
+    before,
+    after,
+    seen,
+    pushed,
+    handedAgain: next.tools.invoke.calls.length,
+    attached: attached.count,
+  }
 }
 
 // Placeholders wait until released; the release resolves once the first one is saved.
