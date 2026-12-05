@@ -223,7 +223,10 @@ export async function governanceAdoptionWorld(
   const coordination = {
     storage: observedStorage,
     domain: w.domain,
-    metadata: { combinationVersion: metadata.combinationVersion, manifestDigest: metadata.manifestDigest },
+    metadata: {
+      combinationVersion: metadata.combinationVersion,
+      manifestDigest: metadata.manifestDigest,
+    },
     destination: 'governance-contributions',
   }
   destination = createGovernanceLocalDestination(coordination)
@@ -260,8 +263,14 @@ export async function governanceAdoptionWorld(
     ],
     definitions: createToolGovernanceDefinitionSource(() => w.release),
     combinations: {
-      mutation: { combinationVersion: mutation.combinationVersion, manifestDigest: mutation.manifestDigest },
-      adoption: { combinationVersion: adoption.combinationVersion, manifestDigest: adoption.manifestDigest },
+      mutation: {
+        combinationVersion: mutation.combinationVersion,
+        manifestDigest: mutation.manifestDigest,
+      },
+      adoption: {
+        combinationVersion: adoption.combinationVersion,
+        manifestDigest: adoption.manifestDigest,
+      },
     },
     projection: {
       read: async commands => {

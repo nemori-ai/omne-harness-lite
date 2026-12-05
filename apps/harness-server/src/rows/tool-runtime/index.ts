@@ -65,7 +65,10 @@ function mountSql(ctx: Context, config: ToolRuntimeConfig): void {
   const slotOptions = {
     storage,
     domains: slotDomains,
-    combination: { combinationVersion: config.combinationVersion, manifestDigest: slotManifest.digest },
+    combination: {
+      combinationVersion: config.combinationVersion,
+      manifestDigest: slotManifest.digest,
+    },
   }
   const store = createSqlToolLedgerStore({
     ...slotOptions,
