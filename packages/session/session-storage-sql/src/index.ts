@@ -43,10 +43,12 @@ export {
   SessionDirectoryExpectedSchema,
   sessionDirectoryExpectedText,
   SessionDirectoryOperationSchema,
+  SessionExecutionRowSchema,
   type SessionDirectoryCurrent,
   type SessionDirectoryExpected,
   type SessionDirectoryFacts,
   type SessionDirectoryOperation,
+  type SessionExecutionRow,
 } from './session-projection.ts'
 export {
   createSearchCursorSeal,

@@ -50,6 +50,9 @@ const ExecutionRow = z.strictObject({
   position: z.number().int(),
 })
 
+export const SessionExecutionRowSchema = ExecutionRow
+export type SessionExecutionRow = z.output<typeof ExecutionRow>
+
 const ScopeRow = z.strictObject({
   tenant: text,
   scope: text,
@@ -116,6 +119,7 @@ export const SessionDirectoryCurrentSchema = z.strictObject({
   archive: ArchiveRow.nullable(),
   pending: z.array(text),
   scopes: z.array(z.strictObject({ scope: text, generation: text })),
+  executions: z.array(ExecutionRow).max(256),
 })
 
 export type SessionDirectoryCurrent = z.output<typeof SessionDirectoryCurrentSchema>

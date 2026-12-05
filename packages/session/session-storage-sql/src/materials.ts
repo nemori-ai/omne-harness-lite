@@ -423,9 +423,15 @@ export const HANDLERS: readonly Handler[] = [
   {
     handler: 'session.directory-current',
     file: 'read-directory-current',
-    tables: ['sl_session_list', 'sl_session_archive', 'sl_pending_idx', 'sl_scope_idx'],
+    tables: [
+      'sl_session_list',
+      'sl_session_archive',
+      'sl_pending_idx',
+      'sl_scope_idx',
+      'sl_execution_session',
+    ],
     migrations: [directoryMigrationRef],
-    maxRowsRead: 300,
+    maxRowsRead: 600,
   },
   {
     handler: 'session.directory-scan',
@@ -451,6 +457,13 @@ export const HANDLERS: readonly Handler[] = [
     file: 'read-execution-session-view',
     tables: ['sl_execution_session'],
     migrations: [directoryMigrationRef],
+  },
+  {
+    handler: 'session.execution-index-scan',
+    file: 'scan-execution-index',
+    tables: ['sl_execution_idx'],
+    migrations: [indexMigrationRef],
+    maxRowsRead: 1000,
   },
   {
     handler: 'execution-record.facts',
