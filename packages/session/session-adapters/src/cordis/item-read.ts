@@ -198,6 +198,7 @@ export async function fetchClosed(
       : lender.kept.lend(itemText(ref), lender)
   const unkept = refs.filter(ref => !lent(ref))
   for (const [execution, wanted] of Map.groupBy(unkept, ref => ref.execution)) {
+    const mark = lender.kept.mark()
     const items = await readAsked(read, lender, execution, wanted)
     if (typeof items === 'string') return items
     for (const item of items) {
@@ -211,6 +212,7 @@ export async function fetchClosed(
       lender.kept.keepUnder(
         ref,
         new Map(keys.map(item => [item, lenderRead.get(itemText({ ...under, item }))])),
+        mark,
       )
     }
     contentsOf(items, lender.lentBlocks)
