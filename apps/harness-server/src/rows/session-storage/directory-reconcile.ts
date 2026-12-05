@@ -17,15 +17,14 @@ import type {
   TenantDomainLookup,
 } from '@omne-harness/sql-contract'
 
-// The tenant view may lag its sessions: the sweep compares both sides and writes again what a lost
-// projection commit left behind, the copy of each session's index of executions included.
+// The tenant view may lag its sessions: comparing both sides writes again what a lost projection
+// left behind. Every session is compared when the process starts; after that, one whose write dropped.
 
 const PROTOCOL = '1'
 const PAGE = 500
 const MAX_OPS = 64
 const ATTEMPTS = 2
 const RETRY_MS = 500
-const DEFAULT_INTERVAL_MS = 30_000
 
 type DirectoryRow = NonNullable<SessionDirectoryExpected['directory']>
 
@@ -123,7 +122,6 @@ export type DirectoryReconcilerOptions = Readonly<{
   tenants: () => Promise<readonly string[]>
   combination: Readonly<{ combinationVersion: string; manifestDigest: string }>
   warn: (message: string) => void
-  intervalMs?: number
 }>
 
 export type DirectoryReconciler = Readonly<{
@@ -151,7 +149,6 @@ export function afterFirstSweep<I, T>(
 export function createDirectoryReconciler(
   options: DirectoryReconcilerOptions,
 ): DirectoryReconciler {
-  const intervalMs = options.intervalMs ?? DEFAULT_INTERVAL_MS
   let closed = false
   let running = false
 
@@ -273,11 +270,6 @@ export function createDirectoryReconciler(
     }
   }
 
-  const timer = setInterval(() => {
-    void sweep()
-  }, intervalMs)
-  timer.unref?.()
-
   return {
     sweep,
     async session(tenant, session) {
@@ -286,7 +278,21 @@ export function createDirectoryReconciler(
     },
     close() {
       closed = true
-      clearInterval(timer)
     },
+  }
+}
+
+export type Behind = Map<string, readonly [tenant: string, session: string]>
+
+export async function viewCatchUp(
+  projector: Readonly<{ flushHeld(): Promise<void> }>,
+  reconciler: Pick<DirectoryReconciler, 'session'>,
+  behind: Behind,
+): Promise<void> {
+  await projector.flushHeld()
+  for (const [key, [tenant, session]] of [...behind]) {
+    behind.delete(key)
+    const repaired = await reconciler.session(tenant, session).catch(() => false)
+    if (!repaired && !behind.has(key)) behind.set(key, [tenant, session])
   }
 }

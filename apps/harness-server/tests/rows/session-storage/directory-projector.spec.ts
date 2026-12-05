@@ -60,6 +60,7 @@ function world(answer: () => CommitResultV2['kind'] = () => 'committed') {
   const warned: string[] = []
   const gate = { hold: null as Promise<void> | null }
   const disk = { passes: true, asked: [] as string[], commitsAtAsk: [] as number[] }
+  const dropped: string[] = []
   const storage = {
     commit: async (request: CommitRequestV2) => {
       const facts = request.commands[0]?.facts as unknown as { ops: SessionDirectoryOperation[] }
@@ -80,9 +81,10 @@ function world(answer: () => CommitResultV2['kind'] = () => 'committed') {
       disk.commitsAtAsk.push(commits.length)
       return Promise.resolve(disk.passes)
     },
+    dropped: (tenant, session) => dropped.push(`${tenant} ${session}`),
     retryMs: 5,
   })
-  return { projector, commits, warned, gate, disk }
+  return { projector, commits, warned, gate, disk, dropped }
 }
 
 // Everything left so far is written by one settle: a second one, and the grace of a timer, add nothing.
@@ -190,6 +192,27 @@ describe('what the session commits left for the tenant view', () => {
     w.projector.project({ kind: 'projection', ops: [row({ seq: 3 })] })
     await w.projector.close()
     expect(w.commits).toEqual([[row()], [row({ seq: 2 })], [row({ seq: 3 })]])
+  })
+
+  test('what every session held back is written when asked, and a session that holds nothing is not written', async () => {
+    const w = world()
+    w.projector.project({ kind: 'projection', ops: [row()] })
+    await quiet()
+    w.projector.project({ kind: 'projection', ops: [row({ seq: 2 })] })
+    await w.projector.flushHeld()
+    await w.projector.flushHeld()
+    expect(w.commits).toEqual([[row()], [row({ seq: 2 })]])
+  })
+
+  test('a write that was dropped names its session, and one that landed names none', async () => {
+    const w = world()
+    w.projector.project({ kind: 'projection', ops: [pending('inputs')] })
+    await w.projector.settled(TENANT, SESSION)
+    expect(w.dropped).toEqual([])
+    w.disk.passes = false
+    w.projector.project({ kind: 'projection', ops: [pending('run')] })
+    await w.projector.settled(TENANT, SESSION)
+    expect(w.dropped).toEqual([`${TENANT} ${SESSION}`])
   })
 
   test('the tenant passes its gate before each commit, and a gate that does not pass writes nothing', async () => {
