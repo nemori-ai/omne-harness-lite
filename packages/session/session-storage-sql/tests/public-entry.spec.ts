@@ -30,6 +30,7 @@ describe('public entries', () => {
       'SessionDirectoryExpectedSchema',
       'SessionDirectoryFactsSchema',
       'SessionDirectoryOperationSchema',
+      'SessionExecutionRowSchema',
       'createSearchCursorSeal',
       'createSessionPrincipalBindings',
       'createSessionScopeOwners',

@@ -874,29 +874,45 @@ describe('the budget of a unit of work in the suites of a step', () => {
     },
   ]
 
-  it.each(suites)(
-    '$name: a step of today fails both and stands accepted in the card of the run',
-    ({ judge }) => {
-      const verdicts = judged(judge(today))
-      for (const name of [COMMITS_WITHIN, READS_WITHIN])
-        expect(verdicts.find(item => item.gate.name === name)).toMatchObject({
-          outcome: 'pass',
-          note: expect.stringMatching(/^known failure, accepted in #1811: /u),
-          gate: { from: expect.stringContaining('one unit of work') },
-        })
-      expect(verdicts.find(item => item.gate.name === COMMITS_WITHIN)?.gate.detail).toContain(
-        'measured 81, 73 above the design budget 8',
-      )
-      expect(verdicts.find(item => item.gate.name === READS_WITHIN)?.gate.detail).toContain(
-        'measured 284, 264 above the design budget 20',
-      )
-    },
-  )
+  const [stepSuite, roundSuite] = suites as [(typeof suites)[number], (typeof suites)[number]]
 
-  it.each(suites)('$name: a step that fits asks for the acceptance to be removed', ({ judge }) => {
-    const verdicts = judged(judge(fitting))
+  it('multi-round: a step of today fails both and stands accepted in the card of the run', () => {
+    const verdicts = judged(roundSuite.judge(today))
+    for (const name of [COMMITS_WITHIN, READS_WITHIN])
+      expect(verdicts.find(item => item.gate.name === name)).toMatchObject({
+        outcome: 'pass',
+        note: expect.stringMatching(/^known failure, accepted in #1811: /u),
+        gate: { from: expect.stringContaining('one unit of work') },
+      })
+    expect(verdicts.find(item => item.gate.name === COMMITS_WITHIN)?.gate.detail).toContain(
+      'measured 81, 73 above the design budget 8',
+    )
+    expect(verdicts.find(item => item.gate.name === READS_WITHIN)?.gate.detail).toContain(
+      'measured 284, 264 above the design budget 20',
+    )
+  })
+
+  it('multi-round: a step that fits asks for the acceptance to be removed', () => {
+    const verdicts = judged(roundSuite.judge(fitting))
     for (const name of [COMMITS_WITHIN, READS_WITHIN])
       expect(verdicts.find(item => item.gate.name === name)?.outcome).toBe('fail')
+  })
+
+  it('multi-step: no acceptance stands, so a step of today fails both and a step that fits passes both', () => {
+    const over = judged(stepSuite.judge(today))
+    const within = judged(stepSuite.judge(fitting))
+    for (const name of [COMMITS_WITHIN, READS_WITHIN]) {
+      const failed = over.find(item => item.gate.name === name)
+      expect(failed?.outcome).toBe('fail')
+      expect(failed?.note).not.toMatch(/^known failure/u)
+      expect(within.find(item => item.gate.name === name)?.outcome).toBe('pass')
+    }
+    expect(over.find(item => item.gate.name === COMMITS_WITHIN)?.gate.detail).toContain(
+      'measured 81, 73 above the design budget 8',
+    )
+    expect(over.find(item => item.gate.name === READS_WITHIN)?.gate.detail).toContain(
+      'measured 284, 264 above the design budget 20',
+    )
   })
 })
 
