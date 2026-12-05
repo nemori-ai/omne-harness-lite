@@ -29,6 +29,7 @@ import { sessionStorageRowConfigSchema } from './rows/session-storage/config.ts'
 import { deriveTransactionDomain, readDirectoryFile } from './rows/session-storage/directory.ts'
 import { createOwnerDomains } from './rows/session-storage/owner-domains.ts'
 import { storageCatalog } from './rows/storage/catalog.ts'
+import { copyForkPrefix } from './state-layout-fork.ts'
 import { STATE_LAYOUT } from './state-stamp.ts'
 import { productionStorageCatalog } from './rows/storage/production-catalog.ts'
 import type { TreeRow } from './types.ts'
@@ -395,6 +396,10 @@ function copyTenant(input: LayoutInput, plan: Plan): Readonly<{ rows: number; un
           copied.set(item.table, (copied.get(item.table) ?? 0) + moved)
           own += moved
         }
+        copyForkPrefix(db, { tenant, session }, (table, where, params) => {
+          const item = plan.session.find(moved => moved.table === table)
+          return item === undefined ? 0 : copyInto(db, item, where, params)
+        })
         seedExpectation(db, tenant, session)
         return own + copyNamedContent(db, tenant, plan.session, placed)
       })

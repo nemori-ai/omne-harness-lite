@@ -397,6 +397,66 @@ describe('every table the layout before kept in the tenant database', () => {
     expect(named('s3')).toEqual([])
   })
 
+  test('a fork takes the rows before its point with it: the view of its source, their entries, pairings and bodies, and none after the point', async () => {
+    const ws = workspace()
+    const a = textOf(TENANT_A)
+    const db = new DatabaseSync(tenantFile(ws, a))
+    const view = db.prepare(
+      "INSERT INTO sl_model_view (tenant, session, epoch, seq, entry, bytes, prefix_digest, message) VALUES (?, 's1', 'epoch:0', ?, ?, 1, ?, ?)",
+    )
+    const entry = db.prepare(
+      "INSERT INTO sl_entry (tenant, session, position, revision, kind, entry, bytes) VALUES (?, 's1', ?, 1, 'message.user', ?, 1)",
+    )
+    // Three rows of the view of s1; s3 forked after the second, whose message is a body by digest.
+    for (const [seq, position, message] of [
+      [1, 101, '{"role":"user"}'],
+      [2, 102, digestOf('f')],
+      [3, 103, digestOf('e')],
+    ] as const) {
+      view.run(a, seq, String(position), `digest-${String(seq)}`, message)
+      entry.run(a, position, packText(`entry ${String(position)}`))
+      db.prepare(
+        "INSERT INTO sl_message_pairing (tenant, session, result, call_entry) VALUES (?, 's1', ?, NULL)",
+      ).run(a, String(position))
+    }
+    for (const letter of ['f', 'e'])
+      db.prepare(
+        'INSERT INTO sl_blob (tenant, digest, media, size, payload) VALUES (?, ?, ?, ?, ?)',
+      ).run(a, digestOf(letter), 'text/plain', 4, packText(`body ${letter}`))
+    db.prepare(
+      "INSERT INTO sl_fork (tenant, session, src_session, src_epoch, upper, position, origin) VALUES (?, 's3', 's1', 'epoch:0', 2, 102, '1')",
+    ).run(a)
+    db.prepare(
+      "INSERT INTO sl_view_segment (tenant, session, epoch, upto, src_session, src_epoch) VALUES (?, 's3', 'epoch:0', 2, 's1', 'epoch:0')",
+    ).run(a)
+    db.close()
+
+    const answered = await migrateStateLayout(inputOf(ws))
+    expect(answered, JSON.stringify(answered)).toMatchObject({ kind: 'migrated' })
+
+    const forked = new DatabaseSync(domainFileOf(ws.storageRoot, sessionDomainOf(a, 's3')))
+    const under = (table: string, column: string): unknown[] =>
+      forked
+        .prepare(`SELECT ${column} AS value FROM ${table} WHERE session = 's1' ORDER BY 1`)
+        .all()
+        .map(row => (typeof row['value'] === 'bigint' ? Number(row['value']) : row['value']))
+    expect(under('sl_model_view', 'seq')).toEqual([1, 2])
+    expect(under('sl_entry', 'position')).toEqual([101, 102])
+    expect(under('sl_message_pairing', 'result')).toEqual(['101', '102'])
+    expect(under('sl_journal', 'tail')).toEqual([])
+    const bodies = forked.prepare('SELECT digest FROM sl_blob ORDER BY digest').all()
+    expect(bodies.map(row => row['digest'])).toEqual([digestOf('f')])
+    forked.close()
+    // The source keeps all three rows in its own domain.
+    const source = new DatabaseSync(domainFileOf(ws.storageRoot, sessionDomainOf(a, 's1')))
+    expect(
+      Number(
+        source.prepare("SELECT count(*) AS n FROM sl_model_view WHERE session = 's1'").get()?.['n'],
+      ),
+    ).toBe(3)
+    source.close()
+  })
+
   test('every migration the build before recorded is still in the catalogue under the same checksum', () => {
     const ws = workspace()
     const catalog = storageCatalog()
