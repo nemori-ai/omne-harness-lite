@@ -36,6 +36,12 @@ export default handler('session.directory-current', (raw, port) => {
     'SELECT scope, generation FROM sl_scope_idx WHERE tenant = ? AND session = ? ORDER BY scope LIMIT 257',
     scope,
   )
+  const executions = rowsOf(
+    port,
+    `SELECT execution, session, run, position FROM sl_execution_session
+      WHERE tenant = ? AND session = ? ORDER BY execution LIMIT 257`,
+    scope,
+  )
   return SessionDirectoryCurrentSchema.parse({
     kind: 'current',
     directory:
@@ -71,6 +77,13 @@ export default handler('session.directory-current', (raw, port) => {
     scopes: scopes.map(row => ({
       scope: text(row['scope']),
       generation: text(row['generation']),
+    })),
+    executions: executions.map(row => ({
+      tenant: input.tenant,
+      execution: text(row['execution']),
+      session: text(row['session']),
+      run: text(row['run']),
+      position: Number(row['position']),
     })),
   } satisfies JsonValue)
 })

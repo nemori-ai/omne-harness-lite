@@ -3,9 +3,11 @@ import {
   SESSION_DIRECTORY,
   SessionDirectoryCurrentSchema,
   SessionDirectoryExpectedSchema,
+  SessionExecutionRowSchema,
   type SessionDirectoryCurrent,
   type SessionDirectoryExpected,
   type SessionDirectoryOperation,
+  type SessionExecutionRow,
 } from '@omne-harness/session-storage-sql'
 import type {
   DomainRef,
@@ -51,6 +53,7 @@ function sameDirectory(left: DirectoryRow, right: DirectoryRow): boolean {
 export function reconcileOps(
   expected: SessionDirectoryExpected,
   current: SessionDirectoryCurrent,
+  executions: readonly SessionExecutionRow[],
 ): readonly SessionDirectoryOperation[] {
   const { tenant, session } = expected.directory
   const ops: SessionDirectoryOperation[] = []
@@ -78,6 +81,9 @@ export function reconcileOps(
   for (const { scope, generation } of current.scopes)
     if (!kept.has(scope))
       ops.push({ kind: 'scope-remove', row: { tenant, scope, session, generation } })
+  const indexed = new Set(current.executions.map(row => row.execution))
+  for (const row of executions)
+    if (!indexed.has(row.execution)) ops.push({ kind: 'execution', row })
   return ops
 }
 
@@ -177,6 +183,35 @@ export function createDirectoryReconciler(
     return false
   }
 
+  // The session's own index of executions: the tenant view copies it, and a lost copy is written
+  // again here, so a Run that outlived the projection commit can be found by its execution.
+  async function indexedExecutions(
+    tenant: string,
+    session: string,
+  ): Promise<readonly SessionExecutionRow[] | null> {
+    const found = await options.sessions.lookup({ tenant, session })
+    if (found.kind !== 'ready') return null
+    const rows: SessionExecutionRow[] = []
+    let after: string | null = null
+    for (;;) {
+      const output = await read(found.domain, 'session.execution-index-scan', {
+        tenant,
+        session,
+        after,
+        limit: PAGE,
+      })
+      const listed = (output as { executions?: unknown } | null)?.executions
+      if (!Array.isArray(listed)) return null
+      for (const row of listed) {
+        const parsed = SessionExecutionRowSchema.safeParse(row)
+        if (!parsed.success) return null
+        rows.push(parsed.data)
+      }
+      if (listed.length < PAGE) return rows
+      after = rows.at(-1)?.execution ?? null
+    }
+  }
+
   // A session that says nothing, or a view that cannot be read, is left for the next sweep.
   async function one(tenant: string, domain: DomainRef, session: string): Promise<boolean> {
     const expected = await expectedOf(tenant, session)
@@ -184,7 +219,9 @@ export function createDirectoryReconciler(
     const output = await read(domain, 'session.directory-current', { tenant, session })
     const parsed = SessionDirectoryCurrentSchema.safeParse(output)
     if (!parsed.success) return true
-    const ops = reconcileOps(expected, parsed.data)
+    const executions = await indexedExecutions(tenant, session)
+    if (executions === null) return true
+    const ops = reconcileOps(expected, parsed.data, executions)
     for (let index = 0; index < ops.length; index += MAX_OPS)
       if (!(await repair(tenant, domain, ops.slice(index, index + MAX_OPS)))) return false
     return true

@@ -11,6 +11,7 @@ import type {
   SessionDirectoryCurrent,
   SessionDirectoryExpected,
   SessionDirectoryOperation,
+  SessionExecutionRow,
 } from '@omne-harness/session-storage-sql'
 import {
   afterFirstSweep,
@@ -64,17 +65,18 @@ function currentOf(overrides: Partial<SessionDirectoryCurrent> = {}): SessionDir
     archive: null,
     pending: [],
     scopes: [],
+    executions: [],
     ...overrides,
   }
 }
 
 describe('reconcile operations', () => {
   test('an equal view asks for nothing', () => {
-    expect(reconcileOps(expectedOf(), currentOf())).toEqual([])
+    expect(reconcileOps(expectedOf(), currentOf(), [])).toEqual([])
   })
 
   test('a lost directory row is written again', () => {
-    expect(reconcileOps(expectedOf(), currentOf({ directory: null }))).toEqual([
+    expect(reconcileOps(expectedOf(), currentOf({ directory: null }), [])).toEqual([
       { kind: 'directory', row: expectedOf().directory },
     ])
   })
@@ -90,7 +92,7 @@ describe('reconcile operations', () => {
       pending: ['model', 'tool'],
       scopes: [{ scope: 'scope:1', generation: '1' }],
     })
-    expect(reconcileOps(expected, current)).toEqual([
+    expect(reconcileOps(expected, current, [])).toEqual([
       { kind: 'directory', row: expected.directory },
       { kind: 'archive', row: expected.archive },
       { kind: 'pending-remove', row: { tenant: TENANT, reason: 'model', session: SESSION } },
@@ -108,12 +110,28 @@ describe('reconcile operations', () => {
   test('a changed generation rewrites the scope', () => {
     const expected = expectedOf({ scopes: [{ scope: 'scope:1', generation: '2' }] })
     const current = currentOf({ scopes: [{ scope: 'scope:1', generation: '1' }] })
-    expect(reconcileOps(expected, current)).toEqual([
+    expect(reconcileOps(expected, current, [])).toEqual([
       {
         kind: 'scope',
         row: { tenant: TENANT, session: SESSION, scope: 'scope:1', generation: '2' },
       },
     ])
+  })
+
+  test('an execution the tenant view lost is written again', () => {
+    const execution = {
+      tenant: TENANT,
+      execution: 'run-1/execution',
+      session: SESSION,
+      run: 'run-1',
+      position: 12,
+    }
+    expect(reconcileOps(expectedOf(), currentOf(), [execution])).toEqual([
+      { kind: 'execution', row: execution },
+    ])
+    expect(reconcileOps(expectedOf(), currentOf({ executions: [execution] }), [execution])).toEqual(
+      [],
+    )
   })
 
   test('an archive the session no longer holds is removed', () => {
@@ -125,7 +143,7 @@ describe('reconcile operations', () => {
         archived_by: 'person',
       },
     })
-    expect(reconcileOps(expectedOf(), current)).toEqual([
+    expect(reconcileOps(expectedOf(), current, [])).toEqual([
       { kind: 'archive-remove', tenant: TENANT, session: SESSION },
     ])
   })
@@ -136,6 +154,7 @@ type View = {
   archive: SessionDirectoryCurrent['archive']
   pending: Set<string>
   scopes: Map<string, string>
+  executions: Map<string, SessionExecutionRow>
 }
 
 function apply(view: View, op: SessionDirectoryOperation): void {
@@ -165,11 +184,16 @@ function apply(view: View, op: SessionDirectoryOperation): void {
       view.scopes.delete(op.row.scope)
       return
     case 'execution':
+      view.executions.set(op.row.execution, op.row)
       return
   }
 }
 
-function world(expected: SessionDirectoryExpected, initial: View) {
+function world(
+  expected: SessionDirectoryExpected,
+  initial: View,
+  indexed: readonly SessionExecutionRow[] = [],
+) {
   const view = initial
   const commits: readonly SessionDirectoryOperation[][] = []
   const storage = {
@@ -178,6 +202,8 @@ function world(expected: SessionDirectoryExpected, initial: View) {
         return { kind: 'read', requestKey: request.requestKey, output: { sessions: [SESSION] } }
       if (request.handler === 'session.directory-expected')
         return { kind: 'read', requestKey: request.requestKey, output: expected }
+      if (request.handler === 'session.execution-index-scan')
+        return { kind: 'read', requestKey: request.requestKey, output: { executions: indexed } }
       return {
         kind: 'read',
         requestKey: request.requestKey,
@@ -187,6 +213,7 @@ function world(expected: SessionDirectoryExpected, initial: View) {
           archive: view.archive,
           pending: [...view.pending],
           scopes: [...view.scopes].map(([scope, generation]) => ({ scope, generation })),
+          executions: [...view.executions.values()],
         },
       }
     },
@@ -230,6 +257,7 @@ describe('the periodic sweep', () => {
       archive: null,
       pending: new Set(),
       scopes: new Map(),
+      executions: new Map(),
     })
     await run.reconciler.sweep()
     expect(run.commits).toHaveLength(1)
@@ -249,6 +277,7 @@ describe('the periodic sweep', () => {
       archive: null,
       pending: new Set(),
       scopes: new Map(),
+      executions: new Map(),
     })
     await run.reconciler.sweep()
     expect(run.commits).toEqual([])
@@ -263,6 +292,7 @@ describe('the first sweep of a process', () => {
       archive: null,
       pending: new Set(),
       scopes: new Map(),
+      executions: new Map(),
     })
     const waiting = async (): Promise<string[]> => [...run.view.pending]
     expect(await waiting()).toEqual([])
