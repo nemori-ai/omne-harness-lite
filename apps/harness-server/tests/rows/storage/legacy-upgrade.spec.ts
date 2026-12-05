@@ -42,7 +42,7 @@ import {
 } from './fixtures/tree.ts'
 import { layout1TenantFile, writeLayout1 } from './fixtures/layout-1.ts'
 
-const VERSION = 'session-composite/37'
+const VERSION = 'session-composite/38'
 const live: LoadedTree[] = []
 const workspaces: string[] = []
 

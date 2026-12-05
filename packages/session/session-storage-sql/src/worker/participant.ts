@@ -42,7 +42,8 @@ import {
 import { decodeValue, encodeValue, plainOf } from '../codec.ts'
 import { runChecks } from './check.ts'
 import { maintainResidents } from './resident-index.ts'
-import { commandReads, journalOf } from './command-reads.ts'
+import { commandReads, journalOf, type CarriedRelated } from './command-reads.ts'
+import { carriedRelatedOf, runPrefixImport } from './related-carried.ts'
 import { resultOf } from './results.ts'
 import { judgeEntries, type EntriesBatch } from './entries.ts'
 import { admittedInputs, writeInputs } from './input-rows.ts'
@@ -292,6 +293,7 @@ type Received = Readonly<{
   guards: readonly GuardCommand[]
   evidence: string | null
   at: string | null
+  carried?: CarriedRelated
 }>
 
 function commandStart(
@@ -334,16 +336,15 @@ function commandStart(
 const isStart = (value: CommandStart | ParticipantReply): value is CommandStart =>
   !('kind' in value)
 
-/** The log of the parent takes its entry in the transaction that creates the child. */
-function withChildRecord(
+/** Writes into the log of the parent that it has this child, under the operation derived for it. */
+function recordChild(
   port: ParticipantPort,
-  received: Received,
+  command: SessionCommand,
   tenant: string,
-  settled: ParticipantReply,
-): ParticipantReply {
-  const { command } = received
+  at: string | null,
+): ParticipantReply | null {
   const record = command.kind === 'create' ? childRecorded(command.input) : null
-  if (record === null) return settled
+  if (record === null) return null
   const session = record.parent
   const journal = journalOf(port, { tenant, session }, parsedSnapshots.covering)
   if (journal === null) return definite('missing-row', 'a child was created under no parent')
@@ -371,12 +372,48 @@ function withChildRecord(
     left: reduced,
     answer: null,
   }
-  const reply = publishSameLog(port, batch, received.at, receipt => ({
+  return publishSameLog(port, batch, at, receipt => ({
     form: 'batch',
     receipt,
     result: receipt,
   }))
-  return reply.kind === 'participated' ? settled : reply
+}
+
+/** One domain keeps both sessions: the log of the parent takes its entry in the commit of the create. */
+function withChildRecord(
+  port: ParticipantPort,
+  received: Received,
+  tenant: string,
+  settled: ParticipantReply,
+): ParticipantReply {
+  if (received.carried !== undefined) return settled
+  const reply = recordChild(port, received.command, tenant, received.at)
+  return reply === null || reply.kind === 'participated' ? settled : reply
+}
+
+/** The parent keeps its own domain: its entry is a commit of its own, asked again until it is there. */
+function runChildRecord(
+  facts: Readonly<Record<string, JsonValue>>,
+  port: ParticipantPort,
+  at: string | null,
+): ParticipantReply {
+  const command = decodeValue(facts['command'] as JsonValue) as SessionCommand
+  const record = command.kind === 'create' ? childRecorded(command.input) : null
+  const tenant = record === null ? null : tenantCodec.encode(command.input.tenant)
+  if (record === null || tenant === null || !tenant.ok)
+    return { kind: 'unsupported', basis: { reason: 'not the create of a child' } }
+  const held = oneRow(
+    port,
+    'SELECT input_digest FROM sl_operation WHERE tenant = ? AND session = ? AND operation = ? LIMIT 1',
+    [tenant.value, record.parent, record.operation],
+  )
+  if (held !== undefined) return withDigest(participated(null, true), text(held['input_digest']))
+  const reply = recordChild(port, command, tenant.value, at)
+  if (reply === null || reply.kind !== 'participated')
+    return reply ?? { kind: 'unsupported', basis: { reason: 'not the create of a child' } }
+  // The view of the parent is read again, not folded: this batch carries no basis for a fold.
+  const { work: _work, ...response } = reply.response as Record<string, JsonValue>
+  return withDigest({ kind: 'participated', response }, commandDigest(command))
 }
 
 function saveControlAnswer(
@@ -452,7 +489,14 @@ function publishCommand(
 ): ParticipantReply {
   const { command, evidence } = received
   const { tenant, session, operation, journal, previous } = start
-  const { tail, seq, revision, entries } = positioned(port, start, batch.entries, command)
+  const forkStart = received.carried?.start
+  const { tail, seq, revision, entries } = positioned(
+    port,
+    start,
+    batch.entries,
+    command,
+    forkStart,
+  )
   const left = callsLeft(port, { tenant, session })
   const reduced = reduce(
     batch.prepared,
@@ -575,7 +619,7 @@ function runCommand(
     return runCompactionCommand(port, command, received.evidence, received.at)
   const start = commandStart(command, port)
   if (!isStart(start)) return start
-  const reads = commandReads(port, command, start, parsedSnapshots.covering)
+  const reads = commandReads(port, command, start, parsedSnapshots.covering, received.carried)
   if ('kind' in reads) return reads
   const basis = commandBasis(command, start.previous)
   const history = commandHistory(port, start, basis)
@@ -826,7 +870,9 @@ function runCommandFacts(
     basis.permissionChange.operation === command.input.operation
       ? { ...basis.permissionChange, operation: command.input.operation }
       : undefined
-  const reply = runCommand({ command, guards, evidence, at }, port, intakeLimits, permissionChange)
+  const carried = carriedRelatedOf(facts['carried'])
+  const received = { command, guards, evidence, at, ...(carried === undefined ? {} : { carried }) }
+  const reply = runCommand(received, port, intakeLimits, permissionChange)
   return reply.kind === 'participated'
     ? { ...reply, response: { ...(reply.response as object), digest: commandDigest(command) } }
     : reply
@@ -861,6 +907,10 @@ function executeSession(
       return runChecks(facts, port)
     case 'command':
       return runCommandFacts(facts, port, basis, at)
+    case 'child-record':
+      return runChildRecord(facts, port, at)
+    case 'prefix-import':
+      return runPrefixImport(facts, port)
     default:
       return {
         kind: 'unsupported',

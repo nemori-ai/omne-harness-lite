@@ -341,6 +341,41 @@ export const HANDLERS: readonly Handler[] = [
     maxRowsRead: 128,
   },
   {
+    handler: 'session.related',
+    file: 'read-related',
+    tables: [
+      'sl_journal',
+      'sl_state',
+      ...STATE_ITEM_TABLES,
+      'sl_model_view',
+      MODEL_PROVENANCE_TABLE,
+      'sl_entry',
+      'sl_compaction_head',
+      ...FORK_TABLES,
+    ],
+    migrations: [
+      ...factMigrations,
+      stateItemMigrationRef,
+      COMPACTION_INDEX_MIGRATION,
+      FORK_MIGRATION,
+    ],
+    maxRowsRead: WORK_ROWS_READ,
+  },
+  {
+    handler: 'session.fork-export',
+    file: 'read-fork-export',
+    tables: [
+      'sl_model_view',
+      MODEL_PROVENANCE_TABLE,
+      'sl_entry',
+      'sl_blob',
+      'sl_message_pairing',
+      ...FORK_TABLES,
+    ],
+    migrations: [...factMigrations, COMPACTION_INDEX_MIGRATION, FORK_MIGRATION],
+    maxRowsRead: MAX_ROWS_READ,
+  },
+  {
     handler: 'session.history-inherited',
     file: 'read-inherited-history',
     tables: [

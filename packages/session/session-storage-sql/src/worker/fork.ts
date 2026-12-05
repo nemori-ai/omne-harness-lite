@@ -200,7 +200,7 @@ function floorOf(last: Row | undefined, epoch: string, fork: Fork | undefined): 
   return most([BigInt(text(last?.['entry'] ?? '0')), anchor, fork?.position ?? 0n])
 }
 
-const originOfSource = (port: Executor, source: Scope): string => {
+export const originOfSource = (port: Executor, source: Scope): string => {
   const head = oneRow(
     port,
     'SELECT origin FROM sl_compaction_head WHERE tenant = ? AND session = ? LIMIT 1',
@@ -255,10 +255,10 @@ function factsOf(port: Executor, tenant: string, source: Source, point: ForkPoin
   }
 }
 
-type Flat = Readonly<{ upto: bigint; session: string; epoch: string }>
+export type Flat = Readonly<{ upto: bigint; session: string; epoch: string }>
 const least = (left: bigint, right: bigint): bigint => (left < right ? left : right)
 
-function flattened(port: Executor, source: Scope, epoch: string, upper: bigint): Flat[] {
+export function flattened(port: Executor, source: Scope, epoch: string, upper: bigint): Flat[] {
   const flat = segmentsOf(port, source, epoch).map(({ session, epoch: from, upto }) => ({
     session,
     epoch: from,
@@ -268,19 +268,26 @@ function flattened(port: Executor, source: Scope, epoch: string, upper: bigint):
   return covered < upper ? [...flat, { upto: upper, session: source.session, epoch }] : flat
 }
 
+export type ForkStart = Readonly<{ origin: string; pieces: readonly Flat[] }>
+
 /** Writes what a create with a source starts its session from: nothing for any other command. */
-export function startFork(port: Executor, scope: Scope, command: SessionCommand): void {
+export function startFork(
+  port: Executor,
+  scope: Scope,
+  command: SessionCommand,
+  carried?: ForkStart,
+): void {
   const fork = command.kind === 'create' ? command.input.creation.fork : undefined
   if (fork === undefined) return
   const source = { tenant: scope.tenant, session: fork.source }
   const epoch = fork.point.epoch.slice(modelViewPrefix(scope.tenant, fork.source).length)
   const upper = BigInt(fork.point.upper)
-  const origin = originOfSource(port, source)
+  const origin = carried?.origin ?? originOfSource(port, source)
   port.execute(
     'INSERT INTO sl_fork (tenant, session, src_session, src_epoch, upper, position, origin) VALUES (?, ?, ?, ?, ?, ?, ?)',
     [scope.tenant, scope.session, fork.source, epoch, upper, BigInt(fork.point.position), origin],
   )
-  for (const piece of flattened(port, source, epoch, upper))
+  for (const piece of carried?.pieces ?? flattened(port, source, epoch, upper))
     port.execute(
       'INSERT INTO sl_view_segment (tenant, session, epoch, upto, src_session, src_epoch) VALUES (?, ?, ?, ?, ?, ?)',
       [scope.tenant, scope.session, FIRST_EPOCH, piece.upto, piece.session, piece.epoch],
