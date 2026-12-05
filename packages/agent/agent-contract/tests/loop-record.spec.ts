@@ -900,6 +900,11 @@ describe('reading a stored entry', () => {
       ).toMatchObject({
         failure: expect.any(String),
       })
+    expect(
+      decodeLoopRecordEntry({ kind: 'adopted', adoption: { digest: '', ...standing } }),
+    ).toEqual({
+      failure: 'the graph digest is not text',
+    })
   })
 })
 

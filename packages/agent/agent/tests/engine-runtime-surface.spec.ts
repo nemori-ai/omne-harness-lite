@@ -47,7 +47,7 @@ const loose = (value: unknown) => value as never
 const settle = () => new Promise(resolve => setTimeout(resolve, 0))
 
 type Reports = Parameters<typeof createLoopRuntime>[2]
-type Loaded = () => Promise<Outcome<LoopRecordRead, Failure>>
+type Loaded = (input: unknown) => Promise<Outcome<LoopRecordRead, Failure>>
 type Opened = (execution: AgentExecutionId) => Promise<Outcome<unknown, Failure>>
 
 const authorityOf = (of: AgentExecutionId) => ({
@@ -571,16 +571,21 @@ describe('closing an execution out without taking it up (Agent SPEC「终态之�
     const reader = straightLoop(['take', ['tool', 'read_file', { path: 'README.md' }]], {
       finish: 'read',
     })
-    const asked: string[] = []
+    const asked: unknown[] = []
+    const loads: unknown[] = []
     const held = runtimeOf({
-      loaded: async () => succeed(byDigest),
-      graphs: async ({ digest }) => {
-        asked.push(digest)
+      loaded: async input => {
+        loads.push(input)
+        return succeed(byDigest)
+      },
+      graphs: async input => {
+        asked.push(input)
         return succeed(reader)
       },
     })
     expect(await close(held.runtime)).toEqual({ ok: { kind: 'closing' } })
-    expect(asked).toEqual(['sha256:handed'])
+    expect(loads).toEqual([{ ...access, execution: execution() }])
+    expect(asked).toEqual([{ ...access, digest: 'sha256:handed' }])
     const away = { kind: 'unavailable', owner: 'session', diagnostic: 'the store is away' } as const
     const unread = runtimeOf({
       loaded: async () => succeed(byDigest),

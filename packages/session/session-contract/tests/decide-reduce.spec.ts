@@ -25,6 +25,7 @@ import {
   workspaceSelection,
   handedGraphProblem,
   loopSelection,
+  loopSelectionText,
   resolveCascade,
   resolveControlScope,
   runCancelledBy,
@@ -630,6 +631,12 @@ describe('a graph handed in with the creation (C304)', () => {
     failure: { kind: 'invalid', field, reason },
   })
 
+  it('reads as one text: the digest, as a name reads as the name and none as null', () => {
+    expect(loopSelectionText({ kind: 'graph', digest })).toBe(digest)
+    expect(loopSelectionText({ kind: 'named', name: 'careful' })).toBe('careful')
+    expect(loopSelectionText({ kind: 'none' })).toBeNull()
+  })
+
   it('is selected by its digest', () => {
     expect(loopSelection(commit(null, creating(handed, graph)))).toEqual({ kind: 'graph', digest })
   })
@@ -676,6 +683,7 @@ describe('a graph handed in with the creation (C304)', () => {
       expect(decisionOf(changeLoop(name), created)).toMatchObject(
         refusal('declaration', 'the session runs the graph it was created with'),
       )
+    expect(decisionOf(changeModel('other-model'), created)).toMatchObject({ kind: 'entries' })
     expect(loopSelection(created)).toEqual({ kind: 'graph', digest })
   })
 })

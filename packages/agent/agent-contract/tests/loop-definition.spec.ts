@@ -8,6 +8,7 @@ import {
 import { readBodyText } from '@omne-harness/assets'
 import { writeJsonText } from '@omne-harness/json-text'
 import {
+  checkLoopGraph,
   decodeLoopDefinition,
   loopBodyContract,
   loopDefinitionCategoryDisplay,
@@ -216,6 +217,15 @@ describe('a loop definition package', () => {
     expect(await refusal({ 'LOOP.md': LOOP, 'loop.json': after })).toBe(
       'loop.json: late: the point "polish" is not declared (declared: review, noted)',
     )
+  })
+
+  it('checks a graph handed in with no point beside it: one that extends is refused, one that does not passes as it is', () => {
+    expect(checkLoopGraph(graphWith(REVIEW), [])).toEqual({
+      failure: 'review: the point "review" is not declared (declared: none)',
+    })
+    const plain = graphWith(null)
+    expect(checkLoopGraph(plain, [])).toEqual({ ok: plain })
+    expect(checkLoopGraph({ start: 'nowhere', vars: {}, nodes: {} }, [])).toHaveProperty('failure')
   })
 
   it('reads a frontmatter never closed as none, and an empty one as no fields', async () => {

@@ -67,6 +67,47 @@ it('answers another tenant that it keeps no graph by that digest', async () => {
   })
 })
 
+const reading = (
+  lookup: () => Promise<unknown>,
+  read: () => Promise<unknown> = async () => ({ kind: 'read', output: null }),
+) =>
+  sessionLoopGraphs({
+    storage: { read } as never,
+    tenantDomainLookup: { lookup } as never,
+  })
+const ready = async () => ({ kind: 'ready', domain: { domain: 'd' } })
+const away = (diagnostic: string) => ({
+  failure: { kind: 'unavailable', owner: OWNER, diagnostic },
+})
+
+it('answers each way it cannot read the graph, and a graph whose bytes are not its digest', async () => {
+  const tenant = testingTenant('org_an0th3rt3nant0000000000000', 'acc_an0th3rt3nant0000000000000')
+  const ask = (graphs: ReturnType<typeof reading>, of: unknown = tenant) =>
+    graphs.read({ principal: 'reader', tenant: of as never, digest })
+  expect(await ask(reading(ready), 'no tenant')).toEqual({
+    failure: { kind: 'denied', action: 'read-loop-graph' },
+  })
+  expect(await ask(reading(async () => ({ kind: 'unregistered' })))).toEqual(
+    away('the tenant has no transaction domain'),
+  )
+  expect(
+    await ask(reading(async () => ({ kind: 'unavailable', diagnostic: 'the domains are away' }))),
+  ).toEqual(away('the domains are away'))
+  expect(
+    await ask(
+      reading(async () => {
+        throw new Error('boom')
+      }),
+    ),
+  ).toEqual(away('tenant domain lookup threw: Error: boom'))
+  const unread = reading(ready, async () => ({ kind: 'unavailable', reason: 'the reader is away' }))
+  expect(await ask(unread)).toEqual(away('the reader is away'))
+  const tampered = { kind: 'blob', digest, media: 'application/json', size: '2', payload: '{}' }
+  expect(await ask(reading(ready, async () => ({ kind: 'read', output: tampered })))).toEqual(
+    away(`the graph kept as ${digest} differs from its digest`),
+  )
+})
+
 it('answers a digest nothing was created with as not kept', async () => {
   const { scene, graphs } = await handedIn()
   const none = `sha256:${'0'.repeat(64)}`

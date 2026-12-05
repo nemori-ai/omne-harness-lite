@@ -96,7 +96,14 @@ function adopting(
       return given
     },
   }
-  const loops = { journal, definitions, graphs: held.graphs, runs: {} } as never
+  const graphReads: unknown[] = []
+  const graphs = {
+    read: (input: Parameters<typeof held.graphs.read>[0]) => {
+      graphReads.push(input)
+      return held.graphs.read(input)
+    },
+  }
+  const loops = { journal, definitions, graphs, runs: {} } as never
   const runtime = ok(createLoopRuntime({ ...assembly.dependencies, loops }, options(), reports))
   const invoke = async (loop: string | Readonly<{ digest: string }> | null) =>
     failure(
@@ -114,7 +121,7 @@ function adopting(
   const adopted = () =>
     opened.map(({ adoption }) => ('digest' in adoption ? adoption.digest : adoption.name))
   const pinned = () => opened.map(request => request.adoption)
-  return { invoke, asked, adopted, pinned, facts: () => facts }
+  return { invoke, asked, adopted, pinned, facts: () => facts, graphReads: () => graphReads }
 }
 
 describe('the loop an opening adopts', () => {
@@ -189,6 +196,7 @@ describe('a graph handed in with the session, adopted by its digest (Agent SPECã
     expect(opening.pinned()).toEqual([
       { digest: 'sha256:reads', attendance: 'attended', closing: 'custody' },
     ])
+    expect(opening.graphReads()).toEqual([{ ...alice, digest: 'sha256:reads' }])
   })
 
   it('that asks for what the definition does not give is refused as a named loop is', async () => {
