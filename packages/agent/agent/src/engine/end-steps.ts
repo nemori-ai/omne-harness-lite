@@ -15,7 +15,7 @@ import { succeed, type Outcome } from '@omne-harness/operation-result'
 import { agentEvidence, invocationParts, liveOperation, stepOf } from '../identities.ts'
 import type { LoopDrive, Step } from './drive.ts'
 import { attemptOf, modelSeat } from './model-call.ts'
-import { CLOSING } from './closing.ts'
+import { CLOSING, through } from './closing.ts'
 import { passKey, openChain, vetoReason } from './passes.ts'
 import { loopAction } from './requests.ts'
 import type { Committed } from './writes.ts'
@@ -264,7 +264,7 @@ export class EndSteps<P, B extends ContentBlock> {
       case 'arrived':
       case 'placeholder':
       case 'held':
-        return CLOSING[view.adoption.closing].through(standing) ? 'handed' : 'waiting'
+        return through(CLOSING[view.adoption.closing], standing) ? 'handed' : 'waiting'
       case 'unknown':
         return 'unknown'
       case 'unanswered':

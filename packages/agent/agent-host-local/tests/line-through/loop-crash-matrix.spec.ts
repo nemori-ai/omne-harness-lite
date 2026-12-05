@@ -18,9 +18,7 @@ import type {
 import { reactLoop } from '@omne-harness/agent-contract/testing'
 import {
   agentDecisionCardsKey,
-  agentExecutionRecoveryKey,
   agentJournalEntriesKey,
-  agentJournalKey,
 } from '@omne-harness/agent-cordis-contract/cordis'
 import type { ContentBlock } from '@omne-harness/content-block'
 import type { ModelRuntime } from '@omne-harness/model-contract'
@@ -46,6 +44,8 @@ import {
   recordUntilSettled,
   seatPerson,
   type Person,
+  instanceOf,
+  nextAfter,
 } from './loop-world.ts'
 
 const worlds: W2World[] = []
@@ -192,15 +192,6 @@ async function quiet(w: W2World, execution: AgentExecutionId, commits: readonly 
     }
     return received >= w.modelCalls.length + w.tools.invoke.calls.length
   }, 15_000)
-}
-
-async function instanceOf(w: W2World, execution: AgentExecutionId) {
-  const recovery = w.ctx.get(agentExecutionRecoveryKey)
-  if (recovery === undefined) throw new Error('no execution recovery is assembled')
-  const status = await recovery.status({ ...w.agentAccess, execution })
-  const attachment = 'ok' in status ? status.ok.executionAttachment : null
-  if (attachment === null) throw new Error('the execution has no attachment')
-  return attachment.instance
 }
 
 async function straightRun(
@@ -425,25 +416,6 @@ describe('C4: a loop execution that compacts loses its live drive after any comm
 })
 
 /** The process that drove the execution is gone; the next one opens on the same root and counts the attachments it makes. */
-async function nextAfter(first: W2World, open: (gone: string) => Promise<W2World>) {
-  const execution = await first.execution()
-  const gone = await instanceOf(first, execution)
-  worlds.splice(worlds.indexOf(first), 1)
-  await first.close()
-  const next = await open(gone)
-  const journal = next.ctx.get(agentJournalKey)
-  if (journal === undefined) throw new Error('no journal is assembled')
-  const attached = { count: 0 }
-  const attach = journal.attach.bind(journal)
-  Object.assign(journal, {
-    attach: (input: Parameters<typeof attach>[0]) => {
-      attached.count += 1
-      return attach(input)
-    },
-  })
-  return { next, execution, attached }
-}
-
 describe('AG-55: a Run already has its terminal, its execution record is still open, and the live drive is lost', () => {
   it('a cancel taken before the drive was lost is closed out by the next process: no attachment is made and the Run stays cancelled', async () => {
     const root = await realpath(await mkdtemp(join(tmpdir(), 'loop-terminal-')))
@@ -462,7 +434,7 @@ describe('AG-55: a Run already has its terminal, its execution record is still o
       return 'ok' in read && read.ok.controls.some(control => control.command.kind === 'cancel')
     }, 15_000)
 
-    const { next, execution, attached } = await nextAfter(first, gone =>
+    const { next, execution, attached } = await nextAfter(worlds, first, gone =>
       openProcess({ root, asked, lostContact: instance => instance === gone }),
     )
     const { settled } = await recordUntilSettled(next, execution, 15_000)
@@ -534,7 +506,7 @@ describe('AG-55: a Run already has its terminal, its execution record is still o
     expect('ok' in kept ? kept.ok.state.kind : kept.failure.kind).toBe('ended')
 
     const second = { heard: { count: 0 } }
-    const { next, execution, attached } = await nextAfter(first.w, async gone => {
+    const { next, execution, attached } = await nextAfter(worlds, first.w, async gone => {
       const opened = await witnessed(root, Promise.resolve(), gone)
       second.heard = opened.heard
       return opened.w

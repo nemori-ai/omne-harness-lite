@@ -1,11 +1,23 @@
 // @module-tag slow
+import { mkdtemp, realpath, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import type { LoopRecordEntry } from '@omne-harness/agent-contract'
+import type {
+  AgentExecutionId,
+  AgentJournal,
+  AgentLoopJournal,
+  LoopRecordEntry,
+} from '@omne-harness/agent-contract'
+import { agentJournalKey } from '@omne-harness/agent-cordis-contract/cordis'
 import { straightLoop } from '@omne-harness/agent-contract/testing'
-import { replyText, type W2World } from './w2-world.ts'
+import { evidenceOf, replyText, type W2World } from './w2-world.ts'
+import { TENANT } from './world.ts'
 import {
   appendedTo,
   cancelRun,
+  loopJournal,
+  nextAfter,
   openLoop,
   recordUntilSettled,
   silent,
@@ -14,8 +26,10 @@ import {
 } from './loop-world.ts'
 
 const worlds: W2World[] = []
+const roots: string[] = []
 afterEach(async () => {
   for (const world of worlds.splice(0)) await world.close()
+  for (const root of roots.splice(0)) await rm(root, { recursive: true, force: true })
 })
 
 const dispatcher = straightLoop(['take', ['tool', 'read_file', { path: 'CHILD.md' }]], {
@@ -124,4 +138,96 @@ describe('a loop execution whose closing disposition is withdraw, cancelled with
     ])
     expect(await Promise.all(w.toolPushes)).toHaveLength(2)
   })
+})
+
+type Stop = 'cancelled' | 'stopping' | 'withdrawal'
+
+// The entries one execution lands, in order: a Run the conversation starts after it lands its own elsewhere.
+function landedFor(w: W2World, execution: () => AgentExecutionId | null): LoopRecordEntry[] {
+  const landed: LoopRecordEntry[] = []
+  const loops = loopJournal(w) as { appendLoop: AgentLoopJournal<unknown>['appendLoop'] }
+  const append = loops.appendLoop.bind(loops)
+  loops.appendLoop = async input => {
+    const answer = await append(input)
+    const mine = execution()
+    if ('ok' in answer && (mine === null || input.execution === mine)) landed.push(...input.append)
+    return answer
+  }
+  return landed
+}
+const never = () => new Promise<never>(() => {})
+
+// From the named step on the process writes nothing more: its record and its controls stay as they were.
+function frozenAfter(w: W2World, stop: Stop): () => boolean {
+  let frozen = false
+  const loops = loopJournal(w) as { appendLoop: AgentLoopJournal<unknown>['appendLoop'] }
+  const append = loops.appendLoop.bind(loops)
+  loops.appendLoop = async input => {
+    if (frozen) return never()
+    const answer = await append(input)
+    if ('ok' in answer && input.append.some(entry => entry.kind === stop)) frozen = true
+    return answer
+  }
+  const journal = w.ctx.get(agentJournalKey) as { control: AgentJournal<unknown>['control'] }
+  const control = journal.control.bind(journal)
+  journal.control = async input => {
+    if (frozen) return never()
+    const answer = await control(input)
+    const reaches = input.command.kind === 'withdraw-tool' && input.command.reach === 'all'
+    if ('ok' in answer && stop === 'withdrawal' && reaches) frozen = true
+    return answer
+  }
+  return () => frozen
+}
+
+describe('AG-55: a withdrawing cancel loses its live drive part way', () => {
+  for (const stop of ['cancelled', 'stopping', 'withdrawal'] as const)
+    it(`after the ${stop} the next process goes on from the record: one cause, the call withdrawn, the execution ends cancelled without a new attempt`, async () => {
+      const root = await realpath(await mkdtemp(join(tmpdir(), 'loop-withdraw-')))
+      roots.push(root)
+      const child = Promise.withResolvers<void>()
+      const held = () => ({
+        content: [replyText('child', 'the child is done')],
+        background: true as const,
+        hold: child.promise,
+      })
+      const first = await openLoop(worlds, dispatcher, { model: silent, tool: held, root })
+      toolTakesControls(first, [])
+      let ours: AgentExecutionId | null = null
+      const before = landedFor(first, () => ours)
+      const frozen = frozenAfter(first, stop)
+      await first.createSession('loop-withdraw-lost', { closing: 'withdraw' })
+      await first.accept('in-1', 'dispatch and wait')
+      await first.until(() => first.tools.invoke.calls.length === 1, 15_000)
+      await cancelRun(first, 'cancel-1')
+      await first.until(frozen, 15_000)
+      ours = await first.execution()
+      // Tool outlives the process: the call it holds ends and its result is saved before the process goes.
+      child.resolve()
+      await Promise.all(first.toolPushes)
+
+      let after: LoopRecordEntry[] = []
+      const { next, execution, attached } = await nextAfter(worlds, first, async gone => {
+        const opened = await openLoop(worlds, dispatcher, {
+          model: silent,
+          tool: held,
+          root,
+          lostContact: instance => (instance === gone ? evidenceOf('w2/process-gone') : null),
+          deployedTenants: [TENANT],
+        })
+        after = landedFor(opened, () => ours)
+        return opened
+      })
+      const seen: unknown[] = []
+      toolTakesControls(next, [], intent => seen.push(intent))
+      const { settled } = await recordUntilSettled(next, execution, 15_000)
+      expect(settled).toBe(true)
+      const landed = [...before, ...after]
+      expect(landed.filter(entry => entry.kind === 'stopping')).toEqual([
+        { kind: 'stopping', call: 2, action: expect.any(String) },
+      ])
+      expect(after.at(-1)).toEqual({ kind: 'finished', outcome: { kind: 'cancelled' } })
+      expect(attached.count).toBe(0)
+      if (stop !== 'withdrawal') expect(seen).toContainEqual({ kind: 'withdraw', reach: 'all' })
+    }, 60_000)
 })

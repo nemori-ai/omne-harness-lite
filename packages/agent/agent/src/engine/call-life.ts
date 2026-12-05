@@ -17,6 +17,7 @@ import { fixedRequestOf, toolRequestMaterial } from '../tool-calls.ts'
 import type { LoopDrive, Step } from './drive.ts'
 import { MODEL_NOT_TAKEN } from './graph-decider.ts'
 import { loopConsumer } from './requests.ts'
+import { CLOSING } from './closing.ts'
 
 export type Unanswered = Extract<Standing, { kind: 'unanswered' }>
 export type Standing =
@@ -222,7 +223,8 @@ export class CallLife<P, B extends ContentBlock> {
     pending: Extract<ToolPending, { association: 'associated' }>,
     stance: Stance,
   ): Promise<Standing> {
-    if (stance === 'closing' && pending.acceptance === 'accepted') return { kind: 'held' }
+    const asks = CLOSING[view.adoption.closing].awaitsOutcome
+    if (stance === 'closing' && pending.acceptance === 'accepted' && !asks) return { kind: 'held' }
     if (stance === 'advancing' && this.asked.has(owed.action)) return { kind: 'held' }
     const asked = await askTool(this.host.deps, this.host.access, pending)
     if ('failure' in asked) return { kind: 'moved', step: await this.host.unless(asked.failure) }

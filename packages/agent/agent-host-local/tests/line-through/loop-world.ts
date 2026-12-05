@@ -13,7 +13,11 @@ import { HEARD_POINT } from '@omne-harness/agent-contract/testing'
 import { testEvidence } from '@omne-harness/agent/testing'
 import { succeed } from '@omne-harness/operation-result'
 import { waitingCalls } from '@omne-harness/session-contract'
-import { agentLoopJournalKey } from '@omne-harness/agent-cordis-contract/cordis'
+import {
+  agentExecutionRecoveryKey,
+  agentJournalKey,
+  agentLoopJournalKey,
+} from '@omne-harness/agent-cordis-contract/cordis'
 import { operationId } from '@omne-harness/session-contract/testing'
 import {
   decodeToolCallId,
@@ -364,4 +368,36 @@ export function twoCallsOut() {
     ...(index < 2 ? { hold: gates[index]!.promise } : {}),
   })
   return { loop: TWO_CALLS, tool, open: () => gates.forEach(gate => gate.resolve()) }
+}
+
+export async function instanceOf(w: W2World, execution: AgentExecutionId) {
+  const recovery = w.ctx.get(agentExecutionRecoveryKey)
+  if (recovery === undefined) throw new Error('no execution recovery is assembled')
+  const status = await recovery.status({ ...w.agentAccess, execution })
+  const attachment = 'ok' in status ? status.ok.executionAttachment : null
+  if (attachment === null) throw new Error('the execution has no attachment')
+  return attachment.instance
+}
+
+export async function nextAfter(
+  worlds: W2World[],
+  first: W2World,
+  open: (gone: string) => Promise<W2World>,
+) {
+  const execution = await first.execution()
+  const gone = await instanceOf(first, execution)
+  worlds.splice(worlds.indexOf(first), 1)
+  await first.close()
+  const next = await open(gone)
+  const journal = next.ctx.get(agentJournalKey)
+  if (journal === undefined) throw new Error('no journal is assembled')
+  const attached = { count: 0 }
+  const attach = journal.attach.bind(journal)
+  Object.assign(journal, {
+    attach: (input: Parameters<typeof attach>[0]) => {
+      attached.count += 1
+      return attach(input)
+    },
+  })
+  return { next, execution, attached }
 }
