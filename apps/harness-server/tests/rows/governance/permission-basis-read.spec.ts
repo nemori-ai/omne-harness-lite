@@ -1,3 +1,4 @@
+import type { SessionDomainLookup } from '@omne-harness/sql-contract'
 import { releasedDeclaration } from '../../../src/entry/permission-declarations.ts'
 // @module-tag slow
 import { afterEach, expect, it } from 'vitest'
@@ -43,7 +44,6 @@ it('reads the basis of a real Agent action without a commit, and reads none once
       'governance.target-projection',
       'settings.value-projection',
       'harness.governance-target-snapshot',
-      'session-permission-guard',
       PERMISSION_BASIS.participant,
     ],
   })
@@ -106,6 +106,18 @@ it('reads the basis of a real Agent action without a commit, and reads none once
   let latest = request
   let commits = 0
   let sessionReads = 0
+  const sessionReadDomains: string[] = []
+  const asked: unknown[] = []
+  let sessionDomain: Awaited<ReturnType<SessionDomainLookup['lookup']>> = {
+    kind: 'ready',
+    domain: w.domain,
+  }
+  const sessionDomains: SessionDomainLookup = {
+    lookup: input => {
+      asked.push(input)
+      return Promise.resolve(sessionDomain)
+    },
+  }
   let standingReads = 0
   let standing: TenantStandingReading | undefined
   await withLiveTree(config, async ({ agent }) => {
@@ -120,7 +132,10 @@ it('reads the basis of a real Agent action without a commit, and reads none once
           return w.storage.commit(...args)
         },
         read: input => {
-          if (input.handler === 'session.permission-current') sessionReads += 1
+          if (input.handler === 'session.permission-current') {
+            sessionReads += 1
+            sessionReadDomains.push(input.domain.transactionDomain)
+          }
           return w.storage.read(input)
         },
       },
@@ -150,6 +165,7 @@ it('reads the basis of a real Agent action without a commit, and reads none once
           },
         },
         adoptions: agent,
+        sessionDomains,
       }),
       accepting: () => true,
     })
@@ -183,6 +199,23 @@ it('reads the basis of a real Agent action without a commit, and reads none once
       { id: 'agent-definition', kind: 'available', effect: { kind: 'bound', allowedSet: [] } },
     ])
     expect(Object.keys(first).sort()).toEqual(['authorizations', 'consumer', 'reading', 'request'])
+    // The session's rows are read where the lookup says that session keeps them.
+    expect(asked.at(-1)).toEqual({
+      tenant: first.request?.scope.tenantId,
+      session: first.request?.scope.sessionId,
+    })
+    expect(sessionReadDomains.at(-1)).toBe(w.domain.transactionDomain)
+    const readsBefore = sessionReads
+    sessionDomain = {
+      kind: 'ready',
+      domain: { ...w.domain, transactionDomain: 'session/elsewhere' },
+    }
+    expect(await read.readCurrent(action())).toMatchObject({ reading: { kind: 'unavailable' } })
+    expect(sessionReadDomains.at(-1)).toBe('session/elsewhere')
+    sessionDomain = { kind: 'unavailable', diagnostic: 'fixture' }
+    expect(await read.readCurrent(action())).toMatchObject({ reading: { kind: 'unavailable' } })
+    expect(sessionReads).toBe(readsBefore + 1)
+    sessionDomain = { kind: 'ready', domain: w.domain }
     const inPass = action()
     const passed = await read.readCurrent({
       ...inPass,
