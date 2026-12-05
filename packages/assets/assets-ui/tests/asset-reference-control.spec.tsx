@@ -169,8 +169,6 @@ it('rereads a missing settings identity when the picker opens again', async () =
     expect(vi.mocked(api['list-assets']).mock.calls.length).toBeGreaterThan(before),
   )
   await vi.waitFor(() =>
-    expect(
-      screen.getByRole('option', { name: 'Exa', exact: true }).hasAttribute('aria-disabled'),
-    ).toBe(false),
+    expect(screen.getByRole('option', { name: 'Exa' }).hasAttribute('aria-disabled')).toBe(false),
   )
 })
