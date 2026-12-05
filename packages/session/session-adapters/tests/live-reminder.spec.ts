@@ -20,6 +20,24 @@ const command = operation.ok
 const textOf = (heard: ReturnType<typeof liveEndHeard>) =>
   heard.reminder.blocks.map(block => ('text' in block ? block.text : '')).join('')
 
+describe('the reminder of a live call, as a message', () => {
+  it('is a system reminder both sides see, one text block, named the same each time for the same place in the call', () => {
+    const frame: LiveFrame = { seq: 1, at: 't1', event: { t: 'started', expiresAt: null } }
+    const [first] = liveFramesHeard(producer, [frame], source)
+    const [again] = liveFramesHeard(producer, [frame], source)
+    const [next] = liveFramesHeard(producer, [{ ...frame, seq: 2 }], source)
+    if (first === undefined || again === undefined || next === undefined)
+      throw new Error('no reminder')
+    expect(first.reminder.role).toBe('system_reminder')
+    expect(first.reminder.blocks).toMatchObject([
+      { kind: 'text', visibility: { toHuman: true, toModel: true } },
+    ])
+    expect(first.reminder.id).toMatch(/^msg_[A-Za-z0-9_-]{43}$/u)
+    expect(again.reminder.id).toBe(first.reminder.id)
+    expect(next.reminder.id).not.toBe(first.reminder.id)
+  })
+})
+
 describe('what the model is told of a live call, one reminder for each frame and one for its end (C216)', () => {
   it('says each kind of event in words, numbered by its frame, and says which numbers were dropped', () => {
     const frames: LiveFrame[] = [

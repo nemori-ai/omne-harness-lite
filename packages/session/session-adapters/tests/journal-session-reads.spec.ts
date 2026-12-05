@@ -107,6 +107,19 @@ describe('whether named sources still reach, from the journal entries and the sn
     expect(ok(ask(closed, snapshot('1')))).toBe('unreachable')
   })
 
+  it('waits for the live source while Model entries lie past what Session consumed of them', () => {
+    const live = inputSourceName('session.live-call')
+    const held = {
+      ...snapshot('1'),
+      consumptions: [],
+      callRegistrations: [],
+    } as unknown as WorkSnapshot
+    const judged = (entries: readonly AgentJournalEntry[]) =>
+      reachOf(held, { execution: at, sources: [live], entries }, { background: BACKGROUND, live })
+    expect(ok(judged([]))).toBe('unreachable')
+    expect(judged([model])).toMatchObject({ failure: { kind: 'unavailable' } })
+  })
+
   it('a session with no work state cannot tell', () => {
     expect(ask([], null)).toMatchObject({
       failure: {

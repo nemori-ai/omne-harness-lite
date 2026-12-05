@@ -113,6 +113,8 @@ describe('the events of a live call become inputs of the live source (C216)', ()
     const after = await c.s.read()
     expect(after.pending).toContain(input)
     expect(after.quietInputs ?? []).not.toContain(input)
+    const stored = succeeded(await c.s.port.readInput({ ...c.s.access, input }), 'readInput')
+    expect(stored.message).toMatchObject({ role: 'system_reminder' })
   })
 
   it('names each input after its call and where in the call it is, and refuses one of a call that is not live', async () => {
@@ -121,7 +123,9 @@ describe('the events of a live call become inputs of the live source (C216)', ()
     expect(liveInputId(call, 'seq-1').startsWith('lv_')).toBe(true)
     const c = await opened('main')
     const seen = observation(c, 'e', 0, [[heard('seq-1', EVENT)]], 'model-received')
-    expect(await commitEntries(c, seen)).toMatchObject({ failure: { kind: 'invalid' } })
+    expect(await commitEntries(c, seen)).toMatchObject({
+      failure: { kind: 'invalid', reason: 'not a live call of the session' },
+    })
   })
 })
 
@@ -200,6 +204,9 @@ describe('one event of a live call, as Session decides it (C216)', () => {
       decideLive({ ...snapshot, callRegistrations: held }, fact, ORIGIN, TERMS)
     expect(decided([other, main])).toStrictEqual(NOT_LIVE)
     expect(decided([])).toStrictEqual(NOT_LIVE)
+    const unlisted: Record<string, unknown> = { ...snapshot }
+    delete unlisted['callRegistrations']
+    expect(decideLive(unlisted as typeof snapshot, fact, ORIGIN, TERMS)).toStrictEqual(NOT_LIVE)
     expect(decided([main, own])).toMatchObject({ kind: 'entries' })
   })
 
@@ -228,6 +235,7 @@ describe('whether a live call can still bring an input (C216)', () => {
       })
     const main = with_({}, 'main')
     expect(judge([main, own])).toBe('waiting')
+    expect(judge([main])).toBe('unreachable')
     expect(judge([{ ...own, voided: evidence('void') }])).toBe('unreachable')
     const another = with_({
       consumer: { owner: 'agent', work: 'exe_other/s1', position: 'I3', purpose: 'main' },

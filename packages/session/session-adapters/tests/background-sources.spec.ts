@@ -38,6 +38,22 @@ describe('the two input sources of background calls', () => {
     })
   })
 
+  it('admit the events of a live call as Session, waking only when asked to', () => {
+    expect(admitSource(LIVE_CALL_SOURCE, SESSION, { wake: true })).toMatchObject({
+      kind: 'admitted',
+      source: {
+        name: 'session.live-call',
+        label: 'Live call',
+        role: 'system_reminder',
+        wakes: true,
+        countsTowardCapacity: false,
+      },
+    })
+    expect(admitSource(LIVE_CALL_SOURCE, SESSION, { wake: false })).toMatchObject({
+      source: { wakes: false },
+    })
+  })
+
   it('refuse a member and another component, and the stop takes no wake flag', () => {
     const refused = { kind: 'refused', reason: 'subject-not-accepted' }
     expect(admitSource(BACKGROUND_OUTCOME_SOURCE, { kind: 'member' }, {})).toEqual(refused)
