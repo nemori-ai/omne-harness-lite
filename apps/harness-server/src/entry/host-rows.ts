@@ -4,7 +4,7 @@ import { createAgentHostRow } from '../rows/agent-host/index.ts'
 import { createModelHostRow } from '../rows/model-host/index.ts'
 import { createModelRecordsRow } from '../rows/model-records/index.ts'
 import { createToolRecordsRow } from '../rows/tool-runtime/index.ts'
-import { releaseToolRequestsOf } from './tool-requests.ts'
+import { releaseLoopCallSources } from './named-calls.ts'
 import { lostContactBy, type StateLock } from '../state-lock.ts'
 import { systemExtensionsOf } from '../rows/system-extensions/index.ts'
 
@@ -13,7 +13,7 @@ export function entryHostRows(
 ): Readonly<Record<string, unknown>> {
   return Object.freeze({
     agentHostRow: createAgentHostRow({
-      toolRequestsOf: releaseToolRequestsOf,
+      ...releaseLoopCallSources,
       enabledExtensionsOf,
       systemExtensionsOf,
       lostContact: lostContactBy(lock, 'instance'),

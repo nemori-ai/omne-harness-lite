@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { defineFamily, RECORD_FACTS, recordAdoption } from '@omne-harness/pi-ai-transport'
+import { O200K_PROXY_TOKENIZER } from '@omne-harness/pi-ai-transport/family-kit'
 import {
   OPENAI_OWNER,
   OPENAI_REASONING_FORMAT,
@@ -24,11 +25,9 @@ const RESPONSES_RECORDS = RECORDS.filter(
 const SEALED = {
   'openai/gpt-6-astra': ['astra', 'astra-patch', 'inherited'],
   'openai/gpt-6-astra-pro': ['astra', 'astra-patch', 'unknown'],
-  'openai/gpt-6-sol': ['standard', 'sol-luna-auto-proxy', 'inherited'],
   'openai/gpt-6-sol-pro': ['standard', 'sol-luna-auto-proxy', 'unknown'],
   'openai/gpt-6-luna': ['standard', 'sol-luna-auto-proxy', 'inherited'],
   'openai/gpt-6-luna-pro': ['standard', 'sol-luna-auto-proxy', 'unknown'],
-  'openai/gpt-5.6-sol': ['standard', 'gpt56-patch', 'inherited'],
   'openai/gpt-5.6-sol-pro': ['standard', 'gpt56-patch', 'unknown'],
   'openai/gpt-5.6-terra': ['standard', 'gpt56-patch', 'inherited'],
   'openai/gpt-5.6-terra-pro': ['standard', 'gpt56-patch', 'unknown'],
@@ -48,23 +47,24 @@ const MODELS = { ...SEALED, ...ADDED }
 // Each model at the revision of its current record; a record changes its revision when its data
 // changes, so the adoption digest of an older revision never names new data.
 const REVISIONS = {
-  'openai/gpt-6.2-astra': '2',
-  'openai/gpt-6-astra': '3',
-  'openai/gpt-6.2-sol': '2',
-  'openai/gpt-6.1-sol': '3',
-  'openai/gpt-6-sol': '3',
-  'openai/gpt-6.1-terra': '3',
-  'openai/gpt-5.6-terra': '3',
-  'openai/gpt-6-luna': '3',
-  'openai/gpt-5.6-luna': '4',
-  'openai/gpt-6-astra-pro': '1',
-  'openai/gpt-6-sol-pro': '1',
-  'openai/gpt-6-luna-pro': '1',
-  'openai/gpt-5.6-sol': '1',
-  'openai/gpt-5.6-sol-pro': '1',
-  'openai/gpt-5.6-terra-pro': '1',
-  'openai/gpt-5.6-luna-pro': '1',
+  'openai/gpt-6.2-astra': '3',
+  'openai/gpt-6-astra': '4',
+  'openai/gpt-6.2-sol': '3',
+  'openai/gpt-6.1-sol': '4',
+  'openai/gpt-6.1-terra': '4',
+  'openai/gpt-5.6-terra': '4',
+  'openai/gpt-6-luna': '4',
+  'openai/gpt-5.6-luna': '5',
+  'openai/gpt-6-astra-pro': '2',
+  'openai/gpt-6-sol-pro': '2',
+  'openai/gpt-6-luna-pro': '2',
+  'openai/gpt-5.6-sol-pro': '2',
+  'openai/gpt-5.6-terra-pro': '2',
+  'openai/gpt-5.6-luna-pro': '2',
 } as const
+
+// The facts a record cites its own stream for; whether it holds a reply to an output schema was measured apart.
+const STREAM_FACTS = RECORD_FACTS.filter(fact => fact !== 'output-schema')
 
 const EFFORTS = {
   standard: ['none', 'low', 'medium', 'high', 'max'],
@@ -97,8 +97,10 @@ describe('the migrated models', () => {
       const [, image, scope] = sealedOf(record)
       expect(record.meter.image).toBe(`${image}/1`)
       if ('engine' in record) expect(record).not.toHaveProperty('rules')
-      else
-        expect(record.rules.usage).toBe(scope === 'unknown' ? 'unknown-scope/1' : 'openai-usage/1')
+      else {
+        expect(scope).toBe('unknown')
+        expect(record.rules.usage).toBe('unknown-scope/1')
+      }
     },
   )
 
@@ -125,17 +127,30 @@ describe('the migrated models', () => {
         'The image rule sol-luna-auto-proxy/1 is an inference',
       )
     }
+  })
+
+  it('says nothing inferred in the evidence of GPT-6.1 Sol', () => {
     const sol = RECORDS.find(record => record.name === 'openai/gpt-6.1-sol')
     expect(sol?.profile.evidence).not.toContain('inference')
   })
 
-  it('gives the two GPT-6.2 models the profile and meter of GPT-6.1 Sol, with the endpoint metadata of 2026-11-18', () => {
-    const sol = RECORDS.find(record => record.name === 'openai/gpt-6.1-sol')
-    if (sol === undefined) throw new Error('no GPT-6.1 Sol')
+  it('gives the two GPT-6.2 models the endpoint profile and the Sol and Luna image meter, with the endpoint metadata of 2026-11-18', () => {
+    const finite = (amount: string) => ({ provided: amount, upstream: { kind: 'finite', amount } })
     for (const name of ['openai/gpt-6.2-astra', 'openai/gpt-6.2-sol']) {
       const record = RECORDS.find(item => item.name === name)
-      expect(record?.meter, name).toEqual(sol.meter)
-      expect({ ...record?.profile, evidence: '' }, name).toEqual({ ...sol.profile, evidence: '' })
+      expect(record?.meter, name).toEqual({
+        representation: 'openai-visible-json/1',
+        text: 'o200k-proxy/1',
+        image: 'sol-luna-auto-proxy/1',
+        tokenizer: O200K_PROXY_TOKENIZER,
+      })
+      expect({ ...record?.profile, evidence: '' }, name).toEqual({
+        input: ['text', 'image'],
+        output: ['text'],
+        context: { window: finite('1050000'), input: finite('922000'), output: finite('128000') },
+        limits: [{ metric: 'image-bytes', provided: '4194304', upstream: { kind: 'unknown' } }],
+        evidence: '',
+      })
       expect(record?.profile.evidence, name).toContain(
         `OpenRouter endpoint metadata observed 2026-11-18 for ${name}`,
       )
@@ -177,14 +192,13 @@ describe('the migrated models', () => {
 })
 
 describe('the wire data', () => {
-  it('puts the nine models of this run on the Responses interface and leaves the other seven on chat-completions', () => {
+  it('puts the models of its rows on the Responses interface and leaves the Pro models on chat-completions', () => {
     expect(RESPONSES_RECORDS.map(record => record.name).toSorted()).toEqual(
       [
         'openai/gpt-6.2-astra',
         'openai/gpt-6-astra',
         'openai/gpt-6.2-sol',
         'openai/gpt-6.1-sol',
-        'openai/gpt-6-sol',
         'openai/gpt-6.1-terra',
         'openai/gpt-5.6-terra',
         'openai/gpt-6-luna',
@@ -196,7 +210,6 @@ describe('the wire data', () => {
         'openai/gpt-6-astra-pro',
         'openai/gpt-6-sol-pro',
         'openai/gpt-6-luna-pro',
-        'openai/gpt-5.6-sol',
         'openai/gpt-5.6-sol-pro',
         'openai/gpt-5.6-terra-pro',
         'openai/gpt-5.6-luna-pro',
@@ -259,7 +272,7 @@ describe('the wire data', () => {
     }
   })
 
-  it('binds the reasoning of the two GPT-6.2 models to the prefix and of the other seven to nothing', () => {
+  it('binds the reasoning of the two GPT-6.2 models to the prefix and of the other six to nothing', () => {
     expect(
       Object.fromEntries(RESPONSES_RECORDS.map(record => [record.name, record.replay.binding])),
     ).toEqual({
@@ -267,7 +280,6 @@ describe('the wire data', () => {
       'openai/gpt-6-astra': 'none',
       'openai/gpt-6.2-sol': 'prefix',
       'openai/gpt-6.1-sol': 'none',
-      'openai/gpt-6-sol': 'none',
       'openai/gpt-6.1-terra': 'none',
       'openai/gpt-5.6-terra': 'none',
       'openai/gpt-6-luna': 'none',
@@ -280,11 +292,16 @@ describe('the wire data', () => {
     (_name, record) => {
       const stream = `packages/model/pi-ai-openai/tests/fixtures/records/${encodeURIComponent(record.name)}/${record.revision}/stream.sse`
       expect(Object.keys(record.provenance).toSorted()).toEqual([...RECORD_FACTS].toSorted())
-      for (const fact of RECORD_FACTS)
+      for (const fact of STREAM_FACTS)
         expect(record.provenance[fact], fact).toMatchObject({
           measuredAt: '2026-11-18',
           evidence: stream,
         })
+      expect(record.provenance['output-schema']).toMatchObject({
+        measuredAt: '2026-12-04',
+        evidence: 'packages/model/pi-ai-openai/tests/fixtures/observations/output-schema.json',
+        note: expect.stringMatching(/\S/u),
+      })
       for (const fact of [
         'efforts',
         'reasoning-off',
@@ -326,7 +343,7 @@ describe('purity and adoption', () => {
       ...record,
       rules: {
         ...record.rules,
-        usage: record.rules.usage === 'unknown-scope/1' ? 'openai-usage/1' : 'unknown-scope/1',
+        reasoning: record.rules.reasoning === 'none/1' ? 'openai-encrypted/1' : 'none/1',
       },
     }
     const evidence: OpenAiChatRecord = {
@@ -363,10 +380,10 @@ describe('purity and adoption', () => {
 })
 
 describe('the model OpenAI serves itself', () => {
-  it('is gpt-6-luna alone, current at revision 1, on the Responses interface with no gateway pin', () => {
+  it('is gpt-6-luna alone, current at revision 2, on the Responses interface with no gateway pin', () => {
     expect(
       DIRECT.map(record => [record.name, record.revision, record.status, record.route]),
-    ).toEqual([['gpt-6-luna', '1', 'current', { provider: 'openai', model: 'gpt-6-luna' }]])
+    ).toEqual([['gpt-6-luna', '2', 'current', { provider: 'openai', model: 'gpt-6-luna' }]])
     const [luna] = DIRECT
     if (luna === undefined || !('engine' in luna)) throw new Error('no direct Responses record')
     expect(luna.serving).toBeNull()
@@ -379,17 +396,23 @@ describe('the model OpenAI serves itself', () => {
     })
     expect(luna.accepts).toEqual({ forcedToolChoice: true, endsWithAssistant: true })
     expect(luna.replay.binding).toBe('none')
-    expect(luna.parameters).toEqual(
-      OPENAI_RECORDS.find(r => r.name === 'openai/gpt-6-luna')?.parameters,
-    )
+    // The direct route was not measured with an output schema, so it does not offer one.
+    expect(luna.parameters).toEqual({
+      ...OPENAI_RECORDS.find(r => r.name === 'openai/gpt-6-luna')?.parameters,
+      'output-schema': { support: 'unsupported' },
+    })
   })
 
   it('cites for every fact its own stream at OpenAI, measured 2026-11-27, and says how the stream ends', () => {
     const [luna] = DIRECT
     if (luna === undefined || !('engine' in luna)) throw new Error('no direct Responses record')
-    const evidence = 'packages/model/pi-ai-openai/tests/fixtures/records/gpt-6-luna/1/stream.sse'
+    const evidence = 'packages/model/pi-ai-openai/tests/fixtures/records/gpt-6-luna/2/stream.sse'
     expect(Object.keys(luna.provenance).toSorted()).toEqual([...RECORD_FACTS].toSorted())
-    for (const fact of RECORD_FACTS)
+    expect(luna.provenance['output-schema']).toMatchObject({
+      measuredAt: '2026-12-04',
+      note: expect.stringContaining('not measured'),
+    })
+    for (const fact of STREAM_FACTS)
       expect(luna.provenance[fact]).toMatchObject({ measuredAt: '2026-11-27', evidence })
     expect(luna.provenance.engine.note).toContain('with no end marker')
     expect(luna.provenance['usage-fields'].note).toContain('no cost')

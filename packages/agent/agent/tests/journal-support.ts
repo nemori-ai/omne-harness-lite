@@ -31,8 +31,11 @@ import type {
 } from '@omne-harness/agent/testing'
 import { judgeMessage, type Message } from '@omne-harness/message'
 import { decodeModelCallId } from '@omne-harness/model-contract'
-import type { Outcome } from '@omne-harness/operation-result'
+import { succeed, type Outcome } from '@omne-harness/operation-result'
 import { testingTenant } from '@omne-harness/tool-contract/testing'
+
+import type { AgentDefinition } from '@omne-harness/agent-contract'
+import type { TableAdoptions } from '../src/testing/fixtures.ts'
 
 export type Principal = string
 export type Journal = AgentJournal<Principal>
@@ -266,4 +269,17 @@ export async function viewWithEntries(
   const found = journal.view(input.execution, input.tenant)
   if (found === undefined) throw new Error(`the execution ${input.execution} is not seeded`)
   return { ...found, entries: await entriesOf(journal.provider.entries, input) }
+}
+
+/** Every adoption resolves to a definition that references nothing and writes nothing about loops. */
+export function adoptsBare(controls: Readonly<{ adoptions: TableAdoptions<Principal> }>): void {
+  const definition: AgentDefinition = {
+    category: 'AgentDefinition',
+    name: 'bare',
+    type: 'non-master',
+    summary: 'A definition for the opening of an execution.',
+    references: [],
+    attributes: [],
+  }
+  controls.adoptions.resolve.always(async () => succeed({ definition, extensions: [] }))
 }

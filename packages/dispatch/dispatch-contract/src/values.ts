@@ -1,6 +1,6 @@
 import { z } from 'zod'
+import { reportShapeSchema } from './shape.ts'
 
-export const MAX_DISPATCH_DEPTH = 2
 export const TEXT_CEILING = 200_000
 
 export const tenantIdSchema = z.string().min(1).max(400).brand<'DispatchTenantId'>()
@@ -48,7 +48,7 @@ export type Report = z.infer<typeof reportSchema>
 
 export const failureSchema = z
   .strictObject({
-    cause: z.enum(['session-not-created', 'run-failed', 'run-cancelled']),
+    cause: z.enum(['session-not-created', 'run-failed', 'run-cancelled', 'report-unfit']),
     detail: z.string().max(2000),
   })
   .readonly()
@@ -62,6 +62,18 @@ export const deliverySchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('wait-closed') }).readonly(),
 ])
 export type Delivery = z.infer<typeof deliverySchema>
+
+export const loopNameSchema = z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,63}$/u)
+const evidence = z.string().min(1).max(400)
+export const dispatchLoopSchema = z
+  .strictObject({
+    name: loopNameSchema,
+    basis: z
+      .strictObject({ owner: evidence, record: evidence, revision: evidence, digest: evidence })
+      .readonly(),
+  })
+  .readonly()
+export type DispatchLoop = z.infer<typeof dispatchLoopSchema>
 
 export const noticeSchema = z.enum(['pending', 'taken', 'refused'])
 export type Notice = z.infer<typeof noticeSchema>
@@ -80,6 +92,7 @@ export const dispatchSchema = z
     agent: z.string().min(1).max(200),
     instruction: text,
     expectation: z.string().max(4000).nullable(),
+    shape: reportShapeSchema.nullable().default(null),
     /** The moment of the dispatcher's conversation a spawn copies, as the owner of the copy names it. */
     context: z.string().min(1).max(400).nullable(),
     session: sessionRefSchema,
@@ -89,6 +102,7 @@ export const dispatchSchema = z
     stop: stopSchema.nullable(),
     delivery: deliverySchema.nullable(),
     notice: noticeSchema.nullable().default(null),
+    loop: dispatchLoopSchema.nullable().default(null),
     acceptedAt: instantSchema,
     changedAt: instantSchema,
   })

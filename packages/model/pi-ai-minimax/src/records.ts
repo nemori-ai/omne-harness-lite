@@ -31,13 +31,16 @@ const PARAMETERS = {
   seed: { support: 'unsupported' },
   'frequency-penalty': { support: 'unsupported' },
   'presence-penalty': { support: 'unsupported' },
+  'output-schema': { support: 'unsupported' },
 } as const satisfies ParameterTable
 
 const MEASURED = '2026-12-04'
 const EVIDENCE = 'packages/model/pi-ai-minimax/tests/fixtures/observations/minimax-m4.json'
 
 // Each note names the samples of the observation file that showed the fact.
-const NOTES: Readonly<Record<RecordFact, string>> = {
+type Fact = Exclude<RecordFact, 'output-schema'>
+
+const NOTES: Readonly<Record<Fact, string>> = {
   engine:
     'the generic chat-completions interface; no dedicated interface serves MiniMax. Pinned to Minimax with require_parameters, a system instruction and one tool answered with reasoning details and a get_weather call (tool-first, stream-tool), and the tool result was answered in text (tool-continuation); a 64-character tool name was called (tool-name-64)',
   efforts:
@@ -61,7 +64,7 @@ const NOTES: Readonly<Record<RecordFact, string>> = {
 }
 
 function provenance(): RecordProvenance {
-  const fact = (key: RecordFact) => ({ measuredAt: MEASURED, evidence: EVIDENCE, note: NOTES[key] })
+  const fact = (key: Fact) => ({ measuredAt: MEASURED, evidence: EVIDENCE, note: NOTES[key] })
   return {
     engine: fact('engine'),
     efforts: fact('efforts'),
@@ -73,6 +76,11 @@ function provenance(): RecordProvenance {
     cache: fact('cache'),
     'system-placement': fact('system-placement'),
     'usage-fields': fact('usage-fields'),
+    'output-schema': {
+      measuredAt: MEASURED,
+      evidence: 'packages/model/pi-ai-minimax/tests/fixtures/observations/output-schema.json',
+      note: 'A three-property schema with a plain prompt, and a schema with every keyword of the subset: the gateway answered 404 both times, no endpoint of the pinned upstream takes the parameter.',
+    },
   }
 }
 
@@ -81,7 +89,7 @@ const NAME = 'minimax/minimax-m4'
 export const MINIMAX_RECORDS = [
   {
     name: NAME,
-    revision: '1',
+    revision: '2',
     status: 'current',
     route: { provider: 'openrouter', model: NAME },
     serving: { order: ['minimax'], reports: ['Minimax'] },

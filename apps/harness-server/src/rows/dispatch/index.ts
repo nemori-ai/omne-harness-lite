@@ -29,6 +29,10 @@ import { instantTextOf, runTimeOf } from '../../entry/time.ts'
 import { TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY } from '../../entry/tenant-domain-scanner.ts'
 import { defineRow } from '../../row.ts'
 import { agentDefinitionCatalogKey } from '../agent-adoptions/definition-catalog.ts'
+import { loopFactsOf } from '../agent-adoptions/loop-facts.ts'
+import type { SessionId } from '@omne-harness/session-contract'
+import { LOOP_CATEGORY } from '../agent-loops/catalog.ts'
+import { askerLayersOf } from '../tenant-assets/asker-layers.ts'
 import { DISPATCH_COMPONENT } from '../authorization/grants.ts'
 import { installRowGrant } from '../authorization/row-grants.ts'
 import {
@@ -87,6 +91,7 @@ export const dispatchRow = defineRow({
     const system: unknown = ctx.get(DISPATCH_PRINCIPAL_KEY)
     installRowGrant(ctx, DISPATCH_COMPONENT)
     const holder = dispatchHolder(ctx)
+    const loopLayersOf = askerLayersOf(ctx, LOOP_CATEGORY)
     const bindings = createDomainBindings<TenantId>(
       {
         storage: ctx.get(storageKey) as SqlStorage,
@@ -116,6 +121,15 @@ export const dispatchRow = defineRow({
         definitions: definitionsOf(
           () => ctx.get(agentDefinitionCatalogKey),
           () => holder.turns,
+          tenant => loopLayersOf({ tenant }),
+          async (tenant, dispatcher, turn, asks) => {
+            const coordinator = await toolRuntimeHolder(ctx)
+              .workPrincipals()
+              ?.forSession({ actor: 'coordinator', tenant, session: dispatcher as SessionId })
+            if (coordinator === undefined || 'failure' in coordinator) return undefined
+            const asker = { principal: coordinator.ok, tenant, ...(turn === null ? {} : { turn }) }
+            return loopFactsOf(ctx, asker, asks)
+          },
         ),
       },
       clock: { now: nowOf(ctx) },

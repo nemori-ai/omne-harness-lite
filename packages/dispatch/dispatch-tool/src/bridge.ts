@@ -5,6 +5,7 @@ import type {
   DurableEvidence,
   Reply,
   ToolFailure,
+  ToolState,
   ToolWaitId,
   WaitRecord,
 } from '@omne-harness/tool-contract'
@@ -23,7 +24,7 @@ import {
 
 type Access = CallAccess<unknown>
 type Tenant = Access['tenant']
-type Facts = Pick<ToolRecovery, 'waits' | 'waitRequest' | 'tasks'>
+type Facts = Pick<ToolRecovery, 'waits' | 'waitRequest' | 'tasks' | 'state'>
 type Bridge = ToolDecisionBridge<unknown>
 
 export type ReportBridgeInput = Readonly<{
@@ -31,6 +32,8 @@ export type ReportBridgeInput = Readonly<{
   dispatchOf: (tenant: Tenant, id: DispatchId) => Promise<PortRead<Dispatch | null>>
   /** The wait of this dispatch was closed: an outcome that is there now goes to its second place. */
   waitClosed: (tenant: Tenant, id: DispatchId) => void
+  /** The dispatching call was withdrawn by its caller: the dispatch is withdrawn. Asked again, it is recalled. */
+  callWithdrawn: (tenant: Tenant, id: DispatchId) => Promise<'done' | 'unavailable'>
 }>
 
 const invalid = (field: string, reason: string): Outcome<never, ToolFailure> =>
@@ -62,6 +65,13 @@ function dispatchIdOf(facts: Facts, wait: ToolWaitId): Outcome<DispatchId, ToolF
   const id = readReportWaitRequest(kept.request)
   return id === null ? invalid('request', 'the kept request names no dispatch') : succeed(id)
 }
+
+/** The call ended by a control that withdrew it, not by one that stopped it. */
+const withdrawnBy = (state: ToolState): boolean =>
+  state.phase === 'settled' &&
+  state.terminal.kind === 'interrupted' &&
+  state.terminal.cause.kind === 'control' &&
+  state.terminal.cause.withdrawn
 
 const closing = (access: Access, wait: ToolWaitId, terminal: DurableEvidence, cause: string) =>
   evidence(`report-wait-closed/${digestOf([access.call, wait])}`, [
@@ -102,11 +112,18 @@ export function createReportBridge(input: ReportBridgeInput): Bridge {
     return { value, evidence: evidence(`dispatch-outcome/${dispatch.id}`, [JSON.stringify(value)]) }
   }
 
-  const tell = async (access: Access, wait: ToolWaitId): Promise<void> => {
-    const facts = await input.recoveryOf(access)
-    if ('failure' in facts) return
+  // A withdrawal is told before the closing is acknowledged, so Tool asks again until it holds; a stop only closes the wait.
+  const tell = async (access: Access, wait: ToolWaitId): Promise<boolean> => {
+    const facts = await input.recoveryOf(access).catch(() => undefined)
+    if (facts === undefined || 'failure' in facts) return false
     const id = dispatchIdOf(facts.ok, wait)
-    if ('ok' in id) input.waitClosed(access.tenant, id.ok)
+    if ('failure' in id) return true
+    if (!withdrawnBy(facts.ok.state)) {
+      input.waitClosed(access.tenant, id.ok)
+      return true
+    }
+    const withdrawal = await input.callWithdrawn(access.tenant, id.ok).catch(() => undefined)
+    return withdrawal === 'done'
   }
 
   const recall = async (request: Parameters<Bridge['inspectOperation']>[0], facts: Facts) => {
@@ -158,8 +175,10 @@ export function createReportBridge(input: ReportBridgeInput): Bridge {
         : invalid('decision', 'the decision is not the outcome of the dispatch of the wait')
     },
     invalidate: async request => {
-      await tell(request, request.wait).catch(() => undefined)
-      return succeed(closing(request, request.wait, request.terminal, request.cause))
+      const told = await tell(request, request.wait)
+      return told
+        ? succeed(closing(request, request.wait, request.terminal, request.cause))
+        : UNAVAILABLE
     },
     inspectOperation: async request => {
       const facts = await input.recoveryOf(request)

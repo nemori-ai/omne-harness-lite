@@ -65,8 +65,6 @@ describe('the official send sources', () => {
         .filter(model => /^(deepseek|google|minimax|moonshotai|x-ai|z-ai)\//.test(model))
         .toSorted(),
     ).toEqual([
-      'deepseek/deepseek-v3.2',
-      'deepseek/deepseek-v3.2-exp',
       'deepseek/deepseek-v4-flash',
       'deepseek/deepseek-v4-flash-0731',
       'deepseek/deepseek-v4-flash-vision-exp',
@@ -86,7 +84,6 @@ describe('the official send sources', () => {
       'moonshotai/kimi-k3.1-pro',
       'x-ai/grok-4.6',
       'x-ai/grok-4.7',
-      'z-ai/glm-5.1',
       'z-ai/glm-5.2',
       'z-ai/glm-5.3',
       'z-ai/glm-5.3-flash',

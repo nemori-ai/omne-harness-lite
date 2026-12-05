@@ -1,6 +1,6 @@
 # 形式模型与规格、代码的对照
 
-本页对照 `session-contract/verification/models` 下除 `frontier` 以外的八个有限模型：它们检查哪些性质，各配置预期什么，模型动作对应哪段代码。条款在包组规格 [`packages/session/SPEC.md`](../../../SPEC.md)。模型检查只说明有限范围内的设计性质，不证明实现符合模型。每个目录的 `expect.txt` 是配置预期的机器形式：`pass` 表示无反例，性质名表示必须命中这一条。`background-calls` 与 `search-coverage` 登记方式不同：它们的配置与预期在 [`../models.json`](../models.json)，由 [`../check.py`](../check.py) 判读，成员内 `pnpm run verify:formal` 运行，见本页最后两节。
+本页对照 `session-contract/verification/models` 下除 `frontier` 以外的十二个有限模型：它们检查哪些性质，各配置预期什么，模型动作对应哪段代码。条款在包组规格 [`packages/session/SPEC.md`](../../../SPEC.md)。模型检查只说明有限范围内的设计性质，不证明实现符合模型。每个目录的 `expect.txt` 是配置预期的机器形式：`pass` 表示无反例，性质名表示必须命中这一条。`background-calls`、`search-coverage`、`session-fork` 与 `awaited-outcome` 登记方式不同：它们的配置与预期在 [`../models.json`](../models.json)，由 [`../check.py`](../check.py) 判读，成员内 `pnpm run verify:formal` 运行，见本页各自的一节。
 
 ## run-advance
 
@@ -273,7 +273,7 @@
 
 ## session-fork
 
-`SessionFork.tla` 检查一个会话从另一个会话分叉之后，前缀会不会被复制、被改变或读不到。每个会话有自己的一段位置轴和每个代际的行；分叉出的会话的第一个代际在自己的行前面有至多两段，每段指着另一个会话某个代际的一段行。分叉分两步：先定分叉点，后建会话；来源在两步之间与之后照常追加和压缩。
+`SessionFork.tla` 检查一个会话从另一个会话分叉之后，前缀会不会被复制、被改变或读不到。每个会话有自己的一段位置轴和每个代际的行；分叉出的会话的第一个代际在自己的行前面的段数不超过它的层数（至多三段），每段指着另一个会话某个代际的一段行。分叉分两步：先定分叉点，后建会话；来源在两步之间与之后照常追加和压缩。
 
 | 性质（模型名） | 规格 | 违背后果 |
 | --- | --- | --- |
@@ -288,6 +288,7 @@
 | --- | --- |
 | `two-sessions` | 无反例：两个会话，位置至多 5，每个会话至多压缩两次 |
 | `three-sessions` | 无反例：三个会话（可以接着分叉），位置至多 3，每个会话至多压缩一次 |
+| `four-sessions` | 无反例：四个会话，分叉链走得到第 3 层（层数的上限），位置至多 3，不压缩 |
 
 变异各改模型里的一条设计规则，各自只查点名的那一条：
 
@@ -309,3 +310,37 @@
 | `Mark` | 读分叉点：视图的代际、序号上界、来源日志的最大位置 |
 | `Create` | 带来源的创建：位置轴从分叉点之后起，不写前缀的行 |
 | `segs` | 段表 |
+
+## awaited-outcome
+
+`AwaitedOutcome.tla` 检查环上的节点等一次工具调用的结局、而 Tool 把这次调用转了后台时，这份结果由谁消费：节点，还是会话把它受理成一条输入。模型的每个动作是它的拥有者的一次提交：Tool 推占位与结果，驱动喂节点或在收口时交保管，Session 受理取消、解释结果。
+
+| 性质（模型名） | 规格 | 违背后果 |
+| --- | --- | --- |
+| 一份结果至多一个消费者（`OneConsumer`） | SE-47 | 同一个结局被节点处理一次，又作为输入进一次对话 |
+| 还欠着的调用没喂也没交保管时这一轮不结束（`NothingOwedAtEnd`） | Agent 规格「一次调用的一生」 | 一轮结束了，它的调用没有人负责 |
+| 那一轮放手之后才到的结果成为输入（`LetGoComesBack`） | SE-47、SW-I14 | 被取消的一轮派出去的活做完了，结局没有人收 |
+| 留着的结果在那一轮里有过读者（`KeptHadReader`） | SE-47 | 结果被记成留着，而没有人会处理它 |
+
+| 配置 | 预期 |
+| --- | --- |
+| `one-call` | 无反例：一轮、一次调用、一次取消 |
+
+负控各改一条设计规则，只查它应当命中的那一条性质：
+
+| 改动 | 改掉的规则 | 命中 |
+| --- | --- | --- |
+| `awaited-outcome-always-input` | 不看原执行还在不在等，一律成为输入 | `OneConsumer` |
+| `awaited-ignores-processed` | 不看原执行已经处理过这份结果 | `OneConsumer` |
+| `awaited-cancel-keeps-advance` | 取消受理时不收回推进资格 | `OneConsumer` |
+| `awaited-ignores-cancel` | 受理过取消的一轮仍算在等 | `LetGoComesBack` |
+
+范围：一轮、一次调用、一份结果、一次取消。失败收口、归档、单独停止这次调用、结果的重投、节点写了「不等」的调用不在模型里；「不等」与「等不到」在 `docs/architecture/verification/loop-source-wait/` 的模型里。只查安全性质。
+
+| 模型 | 代码 |
+| --- | --- |
+| `Placeholder`、`Result` | Tool 推给原消费位置的两份交付，由 Agent 的结果接收方保管 |
+| `Feed`、`MayAdvance` | `agent` 的 `engine/drive.ts` 的 `settle`：结果到了才喂；推进资格由会话在提交边界裁定 |
+| `HandOver` | `engine/end-steps.ts` 的 `cancelled`：收口时把还欠着的调用交保管 |
+| `Cancel` | 取消 Run 的受理：同一次提交收回推进资格（`judgments.ts`） |
+| `Interpret`、`Disposition`、`Processed`、`StillAwaited` | `background-outcome.ts` 的 `judgeBackgroundOutcome`；「是不是节点等结局的调用」由 `agent-contract` 的 `awaitsOutcome` 答，适配在 `tool-log-consumption.ts` 填进解释值 |

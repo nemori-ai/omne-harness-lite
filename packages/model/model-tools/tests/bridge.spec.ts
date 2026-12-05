@@ -431,6 +431,15 @@ describe('the bridge of the wait of a Models call', () => {
     expect(down.cancelled).toEqual([])
   })
 
+  it('does not say a call that failed or was stopped hit its output limit', async () => {
+    const NO_LIMIT = '{"key":"limit","value":{"kind":"boolean","value":false}}'
+    const fault = { cause: 'upstream-protocol', diagnostic: 'bad frame', upstreamStatus: null }
+    const failed = world({ termination: { kind: 'failed', fault } as never })
+    expect(JSON.stringify(await resolve(failed))).toContain(NO_LIMIT)
+    const stopped = world({ termination: { kind: 'interrupted', control: 'mop_x' } as never })
+    expect(JSON.stringify(await resolve(stopped))).toContain(NO_LIMIT)
+  })
+
   it('says when the model stopped at its output limit, and keeps the text it gave so far', async () => {
     const cut = world({ termination: { kind: 'completed', reason: 'limit' } })
     cut.state.pages = ['two']

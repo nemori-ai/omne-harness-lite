@@ -8,6 +8,7 @@ const CAUSE: Readonly<Record<DispatchFailure['cause'], string>> = {
   'session-not-created': '被派出的会话没有建起来。',
   'run-failed': '被派出的会话运行失败了。',
   'run-cancelled': '被派出的会话的运行被取消了。',
+  'report-unfit': '被派出的会话没交报告，最后一条回复不合派发时声明的报告形状。',
 }
 
 const bodyOf = (failure: DispatchFailure) =>

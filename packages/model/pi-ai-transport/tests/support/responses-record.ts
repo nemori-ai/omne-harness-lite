@@ -22,6 +22,12 @@ export function responsesRecord(overrides: Partial<ResponsesRecord> = {}): Respo
       toolNames: { rule: 'underscore/1', maxLength: 64 },
     },
     parameters: {
+      'output-schema': {
+        support: 'supported',
+        default: { kind: 'absent' },
+        accept: {},
+        wire: { field: 'response_format' },
+      },
       temperature: { support: 'unsupported' },
       'top-p': { support: 'unsupported' },
       'max-output-tokens': {

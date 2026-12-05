@@ -6,8 +6,6 @@ import type { DeepSeekRecord } from './record.ts'
 
 type Route = Readonly<{
   model: string
-  revision?: string
-  toolSchema?: DeepSeekRecord['rules']['toolSchema']
   upstream: string
   reports: string
   window: string
@@ -53,6 +51,12 @@ function parameters(route: Route): ParameterTable {
         max: effort('max'),
       },
     },
+    'output-schema': {
+      support: 'supported',
+      default: absent,
+      accept: {},
+      wire: { field: 'response_format' },
+    },
   }
 }
 
@@ -62,10 +66,7 @@ function provenanceFor(route: Route): RecordProvenance {
   const fact = (note: string) => ({ measuredAt: '2026-11-23', evidence, note })
   return {
     engine: fact(
-      'The fixed endpoint answered a text prompt and returned a tool call. Its continuation answered with the value supplied only by the tool.' +
-        (route.toolSchema === 'explicit-open-object-properties/1'
-          ? ' In fileToolSchema, a bare object property produced an empty string. With empty properties and additionalProperties true, the same endpoint returned the requested nested object.'
-          : ''),
+      'The fixed endpoint answered a text prompt and returned a tool call. Its continuation answered with the value supplied only by the tool.',
     ),
     efforts: fact(
       'The effort probes record the requested field, outcome and reasoning tokens. The upstream does not report its effective effort. Sampling probes record acceptance only.',
@@ -92,6 +93,14 @@ function provenanceFor(route: Route): RecordProvenance {
     'usage-fields': fact(
       'Usage is read from the stream, including cache, reasoning and billed cost as reported. Cold prompt estimates are calibrated against sampled requests.',
     ),
+    'output-schema': {
+      measuredAt: '2026-12-04',
+      evidence: 'packages/model/pi-ai-deepseek/tests/fixtures/observations/output-schema.json',
+      note:
+        route.model === 'deepseek-v4-flash-vision-exp'
+          ? 'The first request with a three-property schema was rate-limited upstream (429); the second replied with a JSON object that fits the schema.'
+          : 'One request with a three-property schema and a prompt that did not ask for JSON: the reply was a JSON object that fits the schema.',
+    },
   }
 }
 
@@ -104,7 +113,7 @@ function record(route: Route): DeepSeekRecord {
   const format = route.model + '-reasoning-text/1'
   return {
     name,
-    revision: route.revision ?? '1',
+    revision: '2',
     status: 'current',
     route: { provider: 'openrouter', model: name },
     serving: { order: [route.upstream], reports: [route.reports] },
@@ -137,7 +146,7 @@ function record(route: Route): DeepSeekRecord {
     rules: {
       reasoning: 'deepseek-reasoning-text/1',
       usage: 'deepseek-usage/1',
-      toolSchema: route.toolSchema ?? 'object-root/1',
+      toolSchema: 'object-root/1',
       check: 'none/1',
     },
     meter: {
@@ -228,30 +237,6 @@ export const DEEPSEEK_RECORDS = [
     window: '1048576',
     output: '393216',
     cold: '787',
-    required: true,
-    named: true,
-    efforts: ['low', 'medium', 'high', 'max'],
-  }),
-  record({
-    model: 'deepseek-v3.2',
-    upstream: 'deepinfra/fp4',
-    reports: 'DeepInfra',
-    window: '163840',
-    output: '147456',
-    cold: '812',
-    required: true,
-    named: true,
-    efforts: ['low', 'medium', 'high', 'max'],
-  }),
-  record({
-    model: 'deepseek-v3.2-exp',
-    revision: '2',
-    toolSchema: 'explicit-open-object-properties/1',
-    upstream: 'siliconflow/fp8',
-    reports: 'SiliconFlow',
-    window: '163840',
-    output: '147456',
-    cold: '880',
     required: true,
     named: true,
     efforts: ['low', 'medium', 'high', 'max'],

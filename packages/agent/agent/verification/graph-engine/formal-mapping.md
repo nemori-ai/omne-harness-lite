@@ -55,7 +55,7 @@ node scripts/with-test-slot.mjs --want 1 --min 1 python3 packages/model/tokenize
 
 ## 证明到契约测试
 
-实现在 `packages/agent/agent/src/graph-engine/`（`start`、`step`、`standing`），用例在 `packages/agent/agent/tests/graph-engine/`。`reference-model.ts` 把 `StepOp` 逐行抄成测试里的一份参照，带 `BadNoBound`、`BadNoLimit`、`BadKeepLosers` 三个开关；`conformance.spec.ts` 在上面那张有代表性的环图上，对随机的 `N`、`L`、`M`、`Join` 与随机的喂的次序，每喂一次把实现的站位映射成模型的状态，与参照比一次，三个开关各开一次必须变红，四个见证必须出现过。`properties.spec.ts` 在任意过了核对的环图上查下表的前四行。
+实现在 `packages/agent/agent/src/graph-engine/`（`start`、`step`、`standing`），用例在 `packages/agent/agent/tests/graph-engine/`。`reference-model.ts` 把 `StepOp` 逐行抄成测试里的一份参照，带 `Bad` 的三个开关 `noBound`、`noLimit`、`keepLosers`（对应模型的 `BadNoBound`、`BadNoLimit`、`BadKeepLosers`）；`conformance.spec.ts` 在上面那张有代表性的环图上，对随机的 `N`、`L`、`M`、`Join` 与随机的喂的次序，每喂一次把实现的站位映射成模型的状态，与参照比一次，三个开关各开一次必须变红，四个见证必须出现过。`properties.spec.ts` 在任意过了核对的环图上查下表的前四行。
 
 | 性质 | 测试断言 | 去掉什么会变红 |
 | --- | --- | --- |

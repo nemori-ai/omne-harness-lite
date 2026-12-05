@@ -68,17 +68,17 @@
   "sizes": {
     "files": {
       "packages/agent/agent-contract/src/testing-received-conformance.ts": 1055,
-      "packages/agent/agent/src/testing/journal.ts": 1705,
+      "packages/agent/agent/src/testing/journal.ts": 1702,
       "packages/execution/execution-environment-contract/src/testing/environment-conformance.ts": 1055,
       "packages/execution/execution-environment/src/registry.ts": 1034,
       "packages/identity/identity/src/testing/governance-contract.ts": 2224,
       "packages/mcp/mcp-contract/src/testing-transport.ts": 2328,
       "packages/model/model/src/commands/commands.ts": 1025,
-      "packages/session/session-adapters/src/cordis/agent-journal.ts": 1505,
+      "packages/session/session-adapters/src/cordis/agent-journal.ts": 1501,
       "packages/session/session-adapters/src/cordis/context-holder.ts": 1146,
       "packages/session/session-adapters/src/cordis/context-input.ts": 1109,
-      "packages/session/session-adapters/src/testing/factory.ts": 1108,
-      "packages/session/session-adapters/src/testing/journal.ts": 2023,
+      "packages/session/session-adapters/src/testing/factory.ts": 1107,
+      "packages/session/session-adapters/src/testing/journal.ts": 2013,
       "packages/session/session-adapters/src/testing/session.ts": 1128,
       "packages/session/session-contract/src/testing-transactions.ts": 2370,
       "packages/tool/tool-contract/src/testing-executor-binding.ts": 1022,
@@ -142,7 +142,7 @@
       },
       "packages/agent/agent/src/receiving.ts": {
         "count": 1,
-        "longest": 294
+        "longest": 293
       },
       "packages/agent/agent/src/testing/journal-receiving.ts": {
         "count": 1,
@@ -150,7 +150,7 @@
       },
       "packages/agent/agent/src/testing/journal.ts": {
         "count": 1,
-        "longest": 1175
+        "longest": 1160
       },
       "packages/agent/agent/src/tool-receiving.ts": {
         "count": 1,
@@ -450,11 +450,11 @@
       },
       "packages/session/session-adapters/src/cordis/agent-journal-provider.ts": {
         "count": 1,
-        "longest": 209
+        "longest": 207
       },
       "packages/session/session-adapters/src/cordis/agent-journal.ts": {
         "count": 1,
-        "longest": 982
+        "longest": 978
       },
       "packages/session/session-adapters/src/cordis/context-holder.ts": {
         "count": 1,
@@ -470,7 +470,7 @@
       },
       "packages/session/session-adapters/src/testing/factory.ts": {
         "count": 2,
-        "longest": 994
+        "longest": 993
       },
       "packages/session/session-adapters/src/testing/journal-receiving.ts": {
         "count": 1,
@@ -478,7 +478,7 @@
       },
       "packages/session/session-adapters/src/testing/journal.ts": {
         "count": 2,
-        "longest": 1445
+        "longest": 1430
       },
       "packages/session/session-adapters/src/testing/root.ts": {
         "count": 1,

@@ -1,3 +1,4 @@
+import { reportMisfit } from './shape.ts'
 import type { Dispatch, DispatchFailure, DispatchState, Instant, Report, Stop } from './values.ts'
 
 /** What happens to a dispatch: one event is one row of the table in the specification. */
@@ -18,17 +19,19 @@ export type TransitionRefusal =
   | 'withdrawn'
   | 'no-report-in-this-mode'
   | 'cannot-withdraw-a-handoff'
+  | 'unfit'
   | 'unreachable'
 
 export type Transition =
   | Readonly<{ kind: 'changed'; next: Dispatch }>
   | Readonly<{ kind: 'recalled' }>
   | Readonly<{ kind: 'unchanged' }>
-  | Readonly<{ kind: 'refused'; reason: TransitionRefusal }>
+  | Readonly<{ kind: 'refused'; reason: TransitionRefusal; detail?: string }>
 
 const RECALLED: Transition = Object.freeze({ kind: 'recalled' })
 const UNCHANGED: Transition = Object.freeze({ kind: 'unchanged' })
-const refused = (reason: TransitionRefusal): Transition => ({ kind: 'refused', reason })
+const refused = (reason: TransitionRefusal, detail?: string): Transition =>
+  detail === undefined ? { kind: 'refused', reason } : { kind: 'refused', reason, detail }
 const UNREACHABLE = refused('unreachable')
 
 type Cell = (dispatch: Dispatch, event: never, at: Instant) => Transition
@@ -59,6 +62,10 @@ const failed = (dispatch: Dispatch, at: Instant, failure: DispatchFailure): Tran
 const withdrawn = (dispatch: Dispatch, at: Instant, stop: Stop): Transition =>
   to(dispatch, at, { state: 'withdrawn', stop, delivery: PENDING })
 
+/** Where a report does not fit the shape the dispatcher declared; null without a shape. */
+const misfitOf = (dispatch: Dispatch, text: string): string | null =>
+  dispatch.shape === null ? null : reportMisfit(dispatch.shape, text)
+
 const unchanged = (): Transition => UNCHANGED
 const recalled = (): Transition => RECALLED
 const unreachable = (): Transition => UNREACHABLE
@@ -87,7 +94,12 @@ const sessionFailed: Row<'session-failed'> = {
 
 const report: Row<'report'> = {
   accepted: () => refused('not-started'),
-  started: (dispatch, event, at) => reported(dispatch, at, { text: event.text, origin: 'report' }),
+  started: (dispatch, event, at) => {
+    const misfit = misfitOf(dispatch, event.text)
+    return misfit === null
+      ? reported(dispatch, at, { text: event.text, origin: 'report' })
+      : refused('unfit', misfit)
+  },
   reported: (dispatch, event) =>
     dispatch.report?.text === event.text ? RECALLED : refused('already-reported'),
   failed: () => refused('failed'),
@@ -97,8 +109,12 @@ const report: Row<'report'> = {
 
 const runEnded: Row<'run-ended'> = {
   accepted: unreachable,
-  started: (dispatch, event, at) =>
-    reported(dispatch, at, { text: event.reply, origin: 'final-reply' }),
+  started: (dispatch, event, at) => {
+    const misfit = misfitOf(dispatch, event.reply)
+    return misfit === null
+      ? reported(dispatch, at, { text: event.reply, origin: 'final-reply' })
+      : failed(dispatch, at, { cause: 'report-unfit', detail: misfit.slice(0, 2000) })
+  },
   reported: unchanged,
   failed: unchanged,
   withdrawn: unchanged,

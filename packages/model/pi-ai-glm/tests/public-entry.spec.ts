@@ -4,7 +4,6 @@ import { FAMILY } from './support/glm.ts'
 import { GLM_OWNER, GLM_RECORDS, officialGlmProfiles } from '../src/index.ts'
 
 const expected = [
-  'z-ai/glm-5.1',
   'z-ai/glm-5.2',
   'z-ai/glm-5.3',
   'z-ai/glm-5.3-flash',
@@ -41,8 +40,8 @@ const png = {
 const expectedImages = ['z-ai/glm-5.3-flash', 'z-ai/glm-5.3-flashx', 'z-ai/glm-5.3-flashx-legal']
 it('exposes every current route through the release profile and binds its exact adoption without a credential', async () => {
   const profiles = officialGlmProfiles(input)
-  expect(profiles).toHaveLength(7)
-  expect(new Set(profiles.map(p => p.suppliers[0].model)).size).toBe(7)
+  expect(profiles).toHaveLength(6)
+  expect(new Set(profiles.map(p => p.suppliers[0].model)).size).toBe(6)
   const family = composeFamilies([FAMILY])
   for (const record of GLM_RECORDS.filter(r => r.status === 'current')) {
     const adoption = recordAdoption(GLM_OWNER, record)

@@ -12,6 +12,7 @@ import type {
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { options, registrationHandle } from './factory-support.ts'
 import {
+  adoptsBare,
   access,
   acceptedInput,
   attachment,
@@ -67,6 +68,7 @@ type Of = Readonly<{
 function runtimeOf(of: Of = {}) {
   const assembly = createTestAgentDependencies<Principal>()
   const { dependencies, controls } = assembly
+  adoptsBare(controls)
   const journalReads: string[] = []
   const appended: unknown[] = []
   const withdrawn: string[] = []
@@ -93,7 +95,9 @@ function runtimeOf(of: Of = {}) {
         return succeed({})
       },
     },
-    definitions: {},
+    definitions: {
+      facts: async () => ({ ok: { definitions: { kind: 'any' }, modelKinds: { kind: 'any' } } }),
+    },
     runs: {},
   })
   const journal = {

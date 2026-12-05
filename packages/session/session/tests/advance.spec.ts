@@ -890,3 +890,43 @@ describe('the advance trigger from a notice of another process, and the recovery
     await handle.release()
   })
 })
+
+describe('the receipt of a hand-over is offered once (Session SPEC: an interleaving two commits are allowed, not an omission)', () => {
+  it('a receipt the session cannot take for now is not offered again, and the input is not sent to the Agent a second time', async () => {
+    const h = await service()
+    await h.create()
+    const offered: string[] = []
+    const invoked: unknown[] = []
+    const invoke = h.drive.invoke.bind(h.drive)
+    h.drive.invoke = input => {
+      invoked.push(input)
+      return invoke(input)
+    }
+    h.view.onCommit(async (input, next) => {
+      const { command } = input
+      if (command.kind !== 'receive' || command.input.fact.kind !== 'input-handover') return next()
+      offered.push(command.input.operation)
+      return fail({
+        kind: 'unavailable' as const,
+        owner: 'session-history',
+        diagnostic:
+          'history.prefix.run/execution.committedConsequences: required original material is missing',
+      })
+    })
+    await h.accept('input-1')
+    await vi.waitFor(() => {
+      expect(offered).toHaveLength(1)
+    })
+    const now = await read(h)
+    h.instance.committed({
+      tenant: TENANT_A,
+      session: h.access().session,
+      revision: now.revision,
+      source: now.source,
+      kinds: ['intake.routed'],
+    })
+    for (let turns = 0; turns < 10; turns += 1) await turn()
+    expect(offered).toHaveLength(1)
+    expect(invoked).toHaveLength(1)
+  })
+})

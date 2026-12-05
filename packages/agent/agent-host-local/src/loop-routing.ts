@@ -1,5 +1,4 @@
 import {
-  OFFICIAL_LOOP,
   type AgentRuntimeOptions,
   type LoopEnginePorts,
   type AgentMeasure,
@@ -179,7 +178,7 @@ export async function withLoops(
         const { principal, tenant, execution } = input
         const choice = await held(() => loops.selection.read({ principal, tenant, execution }))
         if ('failure' in choice) return choice
-        const loop = choice.ok.kind === 'named' ? choice.ok.name : OFFICIAL_LOOP.name
+        const loop = choice.ok.kind === 'named' ? choice.ok.name : null
         return held(() => engine.invoke({ ...input, loop }))
       },
     },

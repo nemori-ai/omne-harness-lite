@@ -19,6 +19,7 @@ import {
   heardBy,
   loopJournal,
   openLoop,
+  recordUntilSettled,
   silent,
   stopToolCall,
   takenAsInput,
@@ -36,8 +37,6 @@ afterEach(async () => {
 const builder = straightLoop(['take', ['tool', 'read_file', { path: 'README.md' }]], {
   finish: 'started it',
 })
-
-const background = { kind: 'inline', value: { ok: true, background: true } }
 
 // Session hears no stage of a control after the record ends: the end waits until the call is known stopped.
 describe('a control on a loop call that Tool refuses', () => {
@@ -101,7 +100,16 @@ describe('a control on a loop call that Tool refuses', () => {
 })
 
 describe('a loop call that goes to the background', () => {
-  it('is handed to the custodian when Tool started it there: the decider hears it went, and its result becomes an input, never an answer', async () => {
+  // D202: a node that does not say it goes on waits for the outcome; the placeholder feeds nothing.
+  const ofCall = (entries: readonly LoopRecordEntry[]) =>
+    entries.filter(
+      entry =>
+        'call' in entry && entry.call === 2 && ['issued', 'custody', 'fed'].includes(entry.kind),
+    )
+  const settledCalls = async (w: W2World) =>
+    (ok(await w.probe.readWork(intakeAccess)).backgroundCalls ?? []).map(call => call.settled)
+
+  it('goes on waiting when Tool started it there: the placeholder feeds nothing, the real outcome is the answer, and the conversation takes no input of it', async () => {
     const gate = Promise.withResolvers<void>()
     const w = await openLoop(worlds, builder, {
       model: silent,
@@ -110,31 +118,34 @@ describe('a loop call that goes to the background', () => {
           ? { content: [replyText('built', 'built')], background: true, hold: gate.promise }
           : { content: [replyText(`read-${index}`, 'read')] },
     })
+    const landed = appendedTo(w)
     await w.createSession('loop-background')
     await w.accept('in-1', 'build it')
     await w.until(() => w.tools.invoke.calls.length === 1, 15_000)
     const execution = await w.execution()
+    // Session lists the call in the background: Tool holds it there, and a person can stop it.
     const consumption = await backgroundConsumption(w)
+    const waiting = await recordUntilSettled(w, execution, 1500)
+    expect(waiting.settled).toBe(false)
+    expect(ofCall(waiting.entries)).toMatchObject([{ kind: 'issued' }])
+    expect(w.endedRuns()).toEqual([])
+
+    gate.resolve()
     await w.until(() => w.endedRuns().length === 1, 15_000)
     expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
-    const entries = await entriesOf(w, execution)
-    expect(
-      entries.filter(
-        entry =>
-          'call' in entry && entry.call === 2 && ['issued', 'custody', 'fed'].includes(entry.kind),
-      ),
-    ).toMatchObject([
+    expect(ofCall(landed)).toMatchObject([
       { kind: 'issued' },
-      { kind: 'custody', why: 'background' },
-      { kind: 'fed', answer: background },
+      { kind: 'fed', answer: { kind: 'received' } },
     ])
-    gate.resolve()
-    await w.until(async () => await takenAsInput(w, consumption), 15_000)
-    await w.until(() => w.endedRuns().length === 2, 15_000)
-    expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed', 'completed'])
+    // One outcome, one consumer: Session settles the call and keeps the result; no input, no Run of it.
+    await w.until(async () => (await settledCalls(w)).every(settled => settled !== null), 15_000)
+    expect(await settledCalls(w)).toEqual(['kept'])
+    expect(await takenAsInput(w, consumption)).toBe(false)
+    await new Promise(resolve => setTimeout(resolve, 1000))
+    expect(w.endedRuns()).toHaveLength(1)
   })
 
-  it('moves a foreground call there when the session asks: Tool is asked once, the decider hears it went', async () => {
+  it('goes on waiting when the session asks Tool to move it there: Tool is asked once, the control is reconciled, and the real outcome is the answer', async () => {
     const gate = Promise.withResolvers<void>()
     const w = await openLoop(worlds, builder, {
       model: silent,
@@ -144,6 +155,7 @@ describe('a loop call that goes to the background', () => {
           ? { content: [replyText('built', 'built')], hold: gate.promise, movable: true }
           : { content: [replyText(`read-${index}`, 'read')] },
     })
+    const landed = appendedTo(w)
     await w.createSession('loop-background-asked')
     await w.accept('in-1', 'build it')
     await w.until(() => w.tools.invoke.calls.length === 1, 15_000)
@@ -159,28 +171,24 @@ describe('a loop call that goes to the background', () => {
       })
       return 'ok' in asked
     }, 15_000)
-    await w.until(() => w.endedRuns().length === 1, 15_000)
-    expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
-    const entries = await entriesOf(w, execution)
-    const asked = w.tools.commands.control.calls.filter(input => input.intent.kind === 'background')
-    expect(asked).toHaveLength(1)
-    expect(
-      entries.filter(
-        entry =>
-          'call' in entry && entry.call === 2 && ['issued', 'custody', 'fed'].includes(entry.kind),
-      ),
-    ).toMatchObject([
-      { kind: 'issued' },
-      { kind: 'custody', why: 'background' },
-      { kind: 'fed', answer: background },
-    ])
-    // The record shows the call went to the background, so Session's control has nothing left to wait for.
+    // The placeholder reconciles the control; the node still waits for the outcome.
     await w.until(async () => {
       const { controls } = ok(await w.probe.readWork(intakeAccess))
       return controls.length > 0 && controls.every(control => control.state === 'reconciled')
     }, 15_000)
+    const asked = w.tools.commands.control.calls.filter(input => input.intent.kind === 'background')
+    expect(asked).toHaveLength(1)
+    expect(ofCall(landed)).toMatchObject([{ kind: 'issued' }])
+    expect(w.endedRuns()).toEqual([])
     gate.resolve()
-    await w.until(async () => await takenAsInput(w, await backgroundConsumption(w)), 15_000)
+    await w.until(() => w.endedRuns().length === 1, 15_000)
+    expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
+    expect(ofCall(landed)).toMatchObject([
+      { kind: 'issued' },
+      { kind: 'fed', answer: { kind: 'received' } },
+    ])
+    await w.until(async () => (await settledCalls(w)).every(settled => settled !== null), 15_000)
+    expect(await settledCalls(w)).toEqual(['kept'])
   })
   it('puts the placeholder into history when an action the model proposed goes there, and the model hears it next', async () => {
     const gate = Promise.withResolvers<void>()

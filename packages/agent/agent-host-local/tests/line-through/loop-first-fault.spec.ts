@@ -108,7 +108,11 @@ describe('a cancel that takes effect after a node fault (Agent SPEC 169, 178)', 
     expect(landed.filter(entry => entry.kind === 'finished')).toEqual([
       { kind: 'finished', outcome: { kind: 'cancelled' } },
     ])
-    await w.until(async () => (await w.lastOutcome()) === 'cancelled', 15_000)
+    await w.until(async () => {
+      if (w.clock.pending().length > 0)
+        w.clock.advanceTo(new Date(Date.parse(w.clock.now()) + 1_000).toISOString())
+      return (await w.lastOutcome()) === 'cancelled'
+    }, 15_000)
     expect(w.modelCalls).toHaveLength(0)
   })
 })

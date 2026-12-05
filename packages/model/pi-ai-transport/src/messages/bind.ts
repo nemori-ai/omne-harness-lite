@@ -47,6 +47,7 @@ const MESSAGES_FIELDS: ReadonlySet<GatewayField> = new Set([
   'temperature',
   'top_p',
   'reasoning.effort',
+  'response_format',
 ])
 
 function wiredFields(table: ParameterTable): readonly GatewayField[] {

@@ -25,56 +25,43 @@ afterEach(async () => {
 })
 
 describe('a loop execution that Session cancels', () => {
-  it('ends cancelled without waking its decider again; what it dispatched is not cancelled, and its result goes to the custodian', async () => {
+  it('ends cancelled without waking its decider again; the call its node waits for in the background is not stopped, and the result that comes after goes to the conversation', async () => {
     const child = Promise.withResolvers<void>()
-    const never = Promise.withResolvers<void>()
-    const dispatcher = straightLoop(
-      [
-        'take',
-        ['tool', 'read_file', { path: 'CHILD.md' }],
-        ['tool', 'read_file', { path: 'README.md' }],
-      ],
-      { finish: 'never reached' },
-    )
+    const dispatcher = straightLoop(['take', ['tool', 'read_file', { path: 'CHILD.md' }]], {
+      finish: 'never reached',
+    })
     const w = await openLoop(worlds, dispatcher, {
       model: silent,
-      tool: index =>
-        index === 0
-          ? {
-              content: [replyText('child', 'the child is done')],
-              background: true,
-              hold: child.promise,
-            }
-          : index === 1
-            ? { content: [replyText('read', 'read')], hold: never.promise }
-            : { content: [replyText(`read-${index}`, 'read')] },
+      tool: () => ({
+        content: [replyText('child', 'the child is done')],
+        background: true,
+        hold: child.promise,
+      }),
     })
     await w.createSession('loop-cancel')
-    await w.accept('in-1', 'dispatch and read')
-    await w.until(() => w.tools.invoke.calls.length === 2, 15_000)
+    await w.accept('in-1', 'dispatch and wait')
+    await w.until(() => w.tools.invoke.calls.length === 1, 15_000)
     const execution = await w.execution()
     const consumption = await backgroundConsumption(w)
     await cancelRun(w, 'cancel-1')
     await w.until(async () => (await w.lastOutcome()) === 'cancelled', 15_000)
     const before = await recordUntilSettled(w, execution, 1500)
+    const kinds = before.entries.map(entry => entry.kind)
+    const cancelled = kinds.indexOf('cancelled')
+    expect(cancelled).toBeGreaterThan(0)
+    // The node was never fed: the closing hands the call to the custodian, and feeds nothing.
+    expect(before.entries.slice(cancelled)).toMatchObject([
+      { kind: 'cancelled' },
+      { kind: 'custody', call: 2, why: 'cancel' },
+      { kind: 'finished', outcome: { kind: 'cancelled' } },
+    ])
+    expect(before.entries.slice(0, cancelled).some(entry => entry.kind === 'custody')).toBe(false)
+    expect(before.entries.some(entry => entry.kind === 'fed' && entry.call === 2)).toBe(false)
+    // Tool was not asked to stop it: the call ends by itself, and its outcome wakes the conversation.
     child.resolve()
     await w.until(async () => await takenAsInput(w, consumption), 15_000)
     await w.until(() => w.endedRuns().length === 2, 15_000)
     expect(w.endedRuns().map(run => run.outcome)).toEqual(['cancelled', 'completed'])
-    const kinds = before.entries.map(entry => entry.kind)
-    const cancelled = kinds.indexOf('cancelled')
-    expect(cancelled).toBeGreaterThan(0)
-    expect(before.entries.slice(cancelled)).toMatchObject([
-      { kind: 'cancelled' },
-      { kind: 'custody', call: 3, why: 'cancel' },
-      { kind: 'finished', outcome: { kind: 'cancelled' } },
-    ])
-    expect(before.entries.slice(0, cancelled)).toContainEqual({
-      kind: 'custody',
-      call: 2,
-      action: null,
-      why: 'background',
-    })
   })
 
   it('recognises a tool call whose association is not known before it hands the call over: the execution settles', async () => {

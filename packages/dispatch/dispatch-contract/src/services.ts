@@ -11,12 +11,14 @@ import {
   type DispatchState,
   type SessionRef,
   type TenantId,
+  loopNameSchema,
 } from './values.ts'
+import { reportShapeSchema } from './shape.ts'
 
 /** What an operation of this group answers. `unknown`: it is not known whether the facts were written. */
 export type Outcome<T, R> =
   | Readonly<{ kind: 'done'; value: T; recalled: boolean }>
-  | Readonly<{ kind: 'refused'; reason: R }>
+  | Readonly<{ kind: 'refused'; reason: R; detail?: string }>
   | Readonly<{ kind: 'basis-unavailable' }>
   | Readonly<{ kind: 'unknown' }>
 
@@ -40,8 +42,10 @@ export const dispatchRequestSchema = z
     instruction: text,
     /** The shape the dispatcher hopes the report has. Handed over and echoed, never checked. */
     expectation: z.string().max(4000).nullable().optional(),
+    shape: reportShapeSchema.nullable().optional(),
     /** The reference of the dispatching call: the identity of this request, and where its wait is. */
     call: z.string().min(1).max(400),
+    loop: loopNameSchema.nullable().optional(),
   })
   .readonly()
 export type DispatchRequest = z.infer<typeof dispatchRequestSchema>
@@ -91,4 +95,5 @@ export interface DispatchReconciling {
   advance(tenant: TenantId, id: DispatchId): Promise<void>
   reconcile(tenant: TenantId): Promise<'done' | 'unavailable'>
   dispatcherArchived(tenant: TenantId, dispatcher: SessionRef): Promise<'done' | 'unavailable'>
+  callWithdrawn(tenant: TenantId, id: DispatchId): Promise<'done' | 'unavailable'>
 }

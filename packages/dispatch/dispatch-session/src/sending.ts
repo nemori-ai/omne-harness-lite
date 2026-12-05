@@ -8,6 +8,7 @@ import type {
 import type { SessionRef } from '@omne-harness/dispatch-contract'
 import type { TenantId as LegalTenant } from '@omne-harness/legal-identity'
 import {
+  atDeepestLayer,
   relationToReference,
   standingOf,
   type DirectoryStanding,
@@ -57,7 +58,7 @@ export function createSending(calls: SessionCalls): Pick<DispatchSessions, 'row'
       if (modes.kind !== 'read') return UNAVAILABLE
       return read({
         session,
-        depth: standingOf(work.value).tree.depth,
+        deepest: atDeepestLayer(standingOf(work.value).tree),
         archived: work.value.lifecycle === 'archived',
         agent: work.value.definition.name,
         permission: modes.value.permission,

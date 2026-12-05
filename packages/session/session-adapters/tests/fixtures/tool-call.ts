@@ -3,6 +3,7 @@ import {
   decodeActionId,
   decodeActionBatchId,
   type ActionBatch,
+  type ConsumerRef,
   type PendingCall,
   type ProducedResult,
 } from '@omne-harness/agent-contract'
@@ -17,9 +18,11 @@ import { decodeScopeRef } from '@omne-harness/runtime-context-contract'
 import type { TenantId } from '@omne-harness/legal-identity'
 import { ok, evidence } from './common-journal.ts'
 
-export function toolCall(tenant: TenantId, name = 'tool') {
-  const entry = sampleReceivedToolAccount(tenant, name),
+/** `at` replaces members of the consumer the call was made from. */
+export function toolCall(tenant: TenantId, name = 'tool', at: Partial<ConsumerRef> = {}) {
+  const sample = sampleReceivedToolAccount(tenant, name),
     model = sampleReceivedModelResult(tenant, name)
+  const entry = { ...sample, consumer: { ...sample.consumer, ...at } }
   if (entry.delivery.producer !== 'tool' || model.delivery.producer !== 'model')
     throw new Error('wrong fixture producer')
   const reference = entry.delivery.key.reference,

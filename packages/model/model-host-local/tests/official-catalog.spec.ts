@@ -1,125 +1,134 @@
-import { decodeProviderName } from '@omne-harness/model-contract'
+import {
+  decodeProviderName,
+  type ModelProfileDefinition,
+  type ProviderName,
+} from '@omne-harness/model-contract'
+import type { CatalogModel } from '@omne-harness/model-contract/provider-asset'
+import { ANTHROPIC_RECORDS } from '@omne-harness/pi-ai-anthropic'
+import { DEEPSEEK_RECORDS } from '@omne-harness/pi-ai-deepseek'
+import { GLM_RECORDS } from '@omne-harness/pi-ai-glm'
+import {
+  GOOGLE_RECORDS,
+  GOOGLE_SPEECH_RECORDS,
+  GOOGLE_VIDEO_RECORDS,
+} from '@omne-harness/pi-ai-google'
+import { JEV_RECORDS } from '@omne-harness/pi-ai-jev'
+import { KIMI_RECORDS } from '@omne-harness/pi-ai-kimi'
+import { MINIMAX_RECORDS } from '@omne-harness/pi-ai-minimax'
+import {
+  OPENAI_DECISIONS_RECORDS,
+  OPENAI_DIRECT_DECISIONS_RECORDS,
+  OPENAI_IMAGES_RECORDS,
+  OPENAI_LIVE_RECORDS,
+  OPENAI_RECORDS,
+} from '@omne-harness/pi-ai-openai'
+import { QWEN_RECORDS } from '@omne-harness/pi-ai-qwen'
+import { XAI_RECORDS } from '@omne-harness/pi-ai-xai'
 import { expect, it } from 'vitest'
 import { officialCatalog } from '../src/official-catalog.ts'
 import { officialProfiles } from '../src/official-profiles.ts'
 
-const openrouter = (() => {
-  const decoded = decodeProviderName('openrouter')
+function provider(name: string): ProviderName {
+  const decoded = decodeProviderName(name)
   if (!('ok' in decoded)) throw new Error('provider name')
   return decoded.ok
-})()
+}
+
+const openrouter = provider('openrouter')
+const retryPolicy = { owner: 'tests', name: 'retry', revision: '1', digest: '0'.repeat(64) }
+const PROFILES = officialProfiles({ retryPolicy, compactionTriggerPercent: '80' })
+
+const RECORDS: readonly Readonly<{ status: string; route: { provider: string; model: string } }>[] =
+  [
+    ...OPENAI_RECORDS,
+    ...ANTHROPIC_RECORDS,
+    ...QWEN_RECORDS,
+    ...KIMI_RECORDS,
+    ...DEEPSEEK_RECORDS,
+    ...GLM_RECORDS,
+    ...MINIMAX_RECORDS,
+    ...GOOGLE_RECORDS,
+    ...GOOGLE_SPEECH_RECORDS,
+    ...GOOGLE_VIDEO_RECORDS,
+    ...XAI_RECORDS,
+    ...OPENAI_DECISIONS_RECORDS,
+    ...OPENAI_DIRECT_DECISIONS_RECORDS,
+    ...JEV_RECORDS,
+    ...OPENAI_LIVE_RECORDS,
+    ...OPENAI_IMAGES_RECORDS,
+  ]
+
+const UNIFIED_EFFORTS = ['low', 'medium', 'high', 'xhigh'] as const
+
+/** What the catalog says of one profile: its name, what it takes and gives, and the facts of its kind. */
+function entryOf(definition: ModelProfileDefinition, enabled: boolean): CatalogModel {
+  const { model } = definition.suppliers[0]
+  const common = {
+    model,
+    title: model,
+    input: definition.input,
+    output: definition.output,
+    enabled,
+  }
+  switch (definition.kind) {
+    case 'llm':
+      return {
+        ...common,
+        kind: 'llm',
+        window: definition.context.window.provided,
+        efforts: UNIFIED_EFFORTS.filter(
+          level => definition.reasoningEfforts?.[level] !== undefined,
+        ),
+      }
+    case 'decisions':
+      return {
+        ...common,
+        kind: 'decisions',
+        ...(definition.maxQuestions === null ? {} : { maxQuestions: definition.maxQuestions }),
+      }
+    case 'live':
+      return {
+        ...common,
+        kind: 'live',
+        ...(definition.maxSessionSeconds === null
+          ? {}
+          : { maxSessionSeconds: definition.maxSessionSeconds }),
+      }
+    case 'generation':
+      return { ...common, kind: 'generation', maxProducts: definition.maxProducts }
+  }
+}
+
+function profilesOf(name: ProviderName): readonly ModelProfileDefinition[] {
+  return PROFILES.filter(profile => profile.suppliers[0].provider === name)
+}
 
 it('lists one catalog model per official profile of the provider, by the name the provider gives it', () => {
   const catalog = officialCatalog(openrouter, () => false)
   const models = catalog.map(entry => entry.model)
-  const retryPolicy = { owner: 'tests', name: 'retry', revision: '1', digest: '0'.repeat(64) }
-  const profiles = officialProfiles({ retryPolicy, compactionTriggerPercent: '80' }).filter(
-    profile => profile.suppliers[0].provider === openrouter,
-  )
+  const profiles = profilesOf(openrouter)
   expect(models.toSorted()).toEqual(profiles.map(profile => profile.suppliers[0].model).toSorted())
   expect(new Set(models).size).toBe(models.length)
   expect(catalog.filter(entry => entry.kind === 'llm')).toHaveLength(
     profiles.filter(profile => profile.kind === 'llm').length,
   )
-  expect(catalog.filter(entry => entry.kind === 'generation')).toEqual([
-    {
-      kind: 'generation',
-      model: 'openai/gpt-image-2.6-flare',
-      title: 'openai/gpt-image-2.6-flare',
-      input: ['text'],
-      output: ['image'],
-      maxProducts: '1',
-      enabled: false,
-    },
-    {
-      kind: 'generation',
-      model: 'google/veo-3.1-lite',
-      title: 'google/veo-3.1-lite',
-      input: ['text'],
-      output: ['video'],
-      maxProducts: '1',
-      enabled: false,
-    },
-    {
-      kind: 'generation',
-      model: 'google/gemini-3.8-flash-tts',
-      title: 'google/gemini-3.8-flash-tts',
-      input: ['text'],
-      output: ['voice'],
-      maxProducts: '1',
-      enabled: false,
-    },
-    {
-      kind: 'generation',
-      model: 'bytedance-seed/seedream-5-5',
-      title: 'bytedance-seed/seedream-5-5',
-      input: ['text'],
-      output: ['image'],
-      maxProducts: '1',
-      enabled: false,
-    },
-    {
-      kind: 'generation',
-      model: 'bytedance/seedance-2.5',
-      title: 'bytedance/seedance-2.5',
-      input: ['text'],
-      output: ['video'],
-      maxProducts: '1',
-      enabled: false,
-    },
-    {
-      kind: 'generation',
-      model: 'bytedance-seed/seed-tts-3-0',
-      title: 'bytedance-seed/seed-tts-3-0',
-      input: ['text'],
-      output: ['voice'],
-      maxProducts: '1',
-      enabled: false,
-    },
-    {
-      kind: 'generation',
-      model: 'bytedance-seed/seed-audio-1-5',
-      title: 'bytedance-seed/seed-audio-1-5',
-      input: ['text'],
-      output: ['voice'],
-      maxProducts: '1',
-      enabled: false,
-    },
-  ])
-  expect(catalog.filter(entry => entry.kind === 'decisions')).toEqual([
-    {
-      kind: 'decisions',
-      model: 'openai/gpt-6-luna-decisions',
-      title: 'openai/gpt-6-luna-decisions',
-      input: ['text'],
-      output: ['text'],
-      maxQuestions: '200',
-      enabled: false,
-    },
-    {
-      kind: 'decisions',
-      model: 'typesafe/jev-1.13',
-      title: 'typesafe/jev-1.13',
-      input: ['text'],
-      output: ['text'],
-      enabled: false,
-    },
-    expect.objectContaining({ kind: 'decisions', model: 'typesafe/jev-1.14' }),
-  ])
-  expect(models).toContain('anthropic/claude-opus-5.5')
-  expect(models).toContain('z-ai/glm-5.3-prime')
+  for (const kind of ['generation', 'decisions'] as const)
+    expect(catalog.filter(entry => entry.kind === kind)).toEqual(
+      profiles.filter(profile => profile.kind === kind).map(profile => entryOf(profile, false)),
+    )
+  for (const record of RECORDS)
+    if (record.status === 'current' && record.route.provider === 'openrouter')
+      expect(models).toContain(record.route.model)
   expect(catalog.every(entry => entry.title === entry.model)).toBe(true)
 })
 
 it('takes the modalities, the window and the reasoning efforts from the profile', () => {
   const catalog = officialCatalog(openrouter, () => false)
-  const omni = catalog.find(entry => entry.model === 'qwen/qwen3.8-omni-flash')
-  expect(omni?.input).toContain('voice')
-  const sol = catalog.find(entry => entry.model === 'openai/gpt-6.1-sol')
-  if (sol?.kind !== 'llm') throw new Error('the chat model is not in the catalog')
-  expect(sol.efforts.length).toBeGreaterThan(0)
-  expect(sol.window).toMatch(/^[1-9][0-9]*$/u)
-  for (const entry of catalog) expect(entry.input).toContain('text')
+  expect(catalog).toEqual(profilesOf(openrouter).map(profile => entryOf(profile, false)))
+  for (const entry of catalog) {
+    expect(entry.input).toContain('text')
+    if (entry.kind === 'llm') expect(entry.window).toMatch(/^[1-9][0-9]*$/u)
+  }
 })
 
 it('marks enabled exactly the models the release enables', () => {
@@ -138,27 +147,18 @@ it('marks enabled exactly the models the release enables', () => {
 })
 
 it('lists the chat, the decisions and the live model OpenAI serves itself, each with the facts of its kind', () => {
-  const openai = decodeProviderName('openai')
-  if (!('ok' in openai)) throw new Error('provider name')
-  const catalog = officialCatalog(openai.ok, model => model === 'gpt-live-1.1')
-  expect(catalog.map(entry => [entry.kind, entry.model, entry.enabled])).toEqual([
-    ['llm', 'gpt-6-luna', false],
-    ['decisions', 'gpt-6-luna', false],
-    ['live', 'gpt-live-1.1', true],
-  ])
-  expect(catalog[1]).toMatchObject({ kind: 'decisions', maxQuestions: '400' })
-  expect(catalog[2]).toEqual({
-    kind: 'live',
-    model: 'gpt-live-1.1',
-    title: 'gpt-live-1.1',
-    input: ['voice', 'text'],
-    output: ['voice', 'text'],
-    enabled: true,
-  })
+  const openai = provider('openai')
+  const live = new Set(
+    profilesOf(openai).flatMap(profile =>
+      profile.kind === 'live' ? [profile.suppliers[0].model] : [],
+    ),
+  )
+  const catalog = officialCatalog(openai, model => live.has(model))
+  expect(catalog).toEqual(
+    profilesOf(openai).map(profile => entryOf(profile, live.has(profile.suppliers[0].model))),
+  )
 })
 
 it('a provider with no official profile has an empty catalog', () => {
-  const other = decodeProviderName('elsewhere')
-  if (!('ok' in other)) throw new Error('provider name')
-  expect(officialCatalog(other.ok, () => true)).toEqual([])
+  expect(officialCatalog(provider('elsewhere'), () => true)).toEqual([])
 })

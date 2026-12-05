@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { definitionLoopStanding, type LoopFacts } from '@omne-harness/agent-contract'
+import { straightLoop } from '@omne-harness/agent-contract/testing'
 import type { DispatchSessions, ReportWaits } from '@omne-harness/dispatch'
 import type { CallContext, DispatchId, SessionRef, TenantId } from '@omne-harness/dispatch-contract'
 import type { PrincipalVerifier } from '@omne-harness/identity'
@@ -13,6 +15,8 @@ import {
   lateWaits,
 } from '../../../src/rows/dispatch/ports.ts'
 import { SESSION_WORK_COMPONENT } from '../../../src/rows/tool-runtime/session-work.ts'
+import { definition, layersOf } from '../agent-loops/loop-layers.ts'
+import type { LoopLayers } from '../../../src/rows/agent-loops/catalog.ts'
 
 const tenantOf = (account: string): LegalTenant => {
   const parsed = tenantCodec.parse(
@@ -99,12 +103,118 @@ describe('who may ask dispatch for what on the release', () => {
   })
 })
 
+const NO_STANDING = async () => null
+const GIVEN = async (): Promise<LoopFacts> => ({
+  definitions: { kind: 'any' },
+  modelKinds: { kind: 'any' },
+})
+
+describe('whether a loop fits an Agent definition, as the dispatching session sees both (DP-13)', () => {
+  const reads = {
+    ...definition('reads'),
+    graph: straightLoop(['take', ['tool', 'read_file', { path: 'README.md' }]], { finish: 'read' }),
+  }
+  const layers = async () =>
+    layersOf([{ name: 'careful' }, { name: 'reads', body: reads }, { name: 'off', disabled: true }])
+  const open = definitionLoopStanding({ references: [] })
+  const seen: unknown[] = []
+  const catalog = (standing: unknown) => ({
+    visibleTo: async () => [],
+    loopStandingOf: async (...asked: unknown[]) => {
+      seen.push(asked)
+      return standing as never
+    },
+  })
+  const fit = (
+    standing: unknown,
+    loop: string,
+    loops: () => Promise<LoopLayers | undefined> = layers,
+    facts: Parameters<typeof definitionsOf>[3] = GIVEN,
+  ) =>
+    definitionsOf(() => catalog(standing), undefined, loops, facts).loopFit(
+      textOf(A),
+      { loop, agent: 'helper' },
+      DISPATCHER,
+    )
+
+  it('fits with the judgment it fits by, for the definition of that name as the tenant sees it', async () => {
+    seen.length = 0
+    expect(await fit(open, 'careful')).toEqual({
+      kind: 'read',
+      value: {
+        kind: 'fits',
+        basis: {
+          owner: 'agent-loops',
+          record: 'careful',
+          revision: 'sha256:v1',
+          digest: 'sha256:v1',
+        },
+      },
+    })
+    expect(seen).toEqual([[A, 'helper', undefined]])
+  })
+
+  it.each([
+    [
+      'uses a tool the definition does not reference',
+      'reads',
+      'the definition references no tool named read_file',
+    ],
+    ['is not held by the tenant', 'nope', 'no loop definition is named nope for this tenant'],
+    ['is turned off', 'off', 'the loop definition off is disabled'],
+  ])('does not fit when it %s, and says so', async (_case, loop, detail) => {
+    expect(await fit(open, loop)).toEqual({ kind: 'read', value: { kind: 'unfit', detail } })
+  })
+
+  it('does not fit outside the scope the definition writes', async () => {
+    const scoped = definitionLoopStanding({ references: [], allowedLoops: ['default'] })
+    expect(await fit(scoped, 'careful')).toEqual({
+      kind: 'read',
+      value: { kind: 'unfit', detail: 'the definition does not allow the loop careful' },
+    })
+  })
+
+  it('asks the moment, for the dispatching session and its turn, only what the loop names; unfit for what is not given', async () => {
+    const asked: unknown[] = []
+    const none = async (...input: unknown[]): Promise<LoopFacts> => {
+      asked.push(input)
+      return {
+        definitions: { kind: 'listed', names: [] },
+        modelKinds: { kind: 'listed', kinds: [] },
+      }
+    }
+    expect(await fit(open, 'careful', layers, none)).toEqual({
+      kind: 'read',
+      value: { kind: 'unfit', detail: 'no llm model can be chosen now' },
+    })
+    expect(asked).toMatchObject([[A, DISPATCHER, null, { definitions: [], modelKinds: ['llm'] }]])
+    expect(await fit(open, 'careful', layers, async () => undefined)).toEqual({
+      kind: 'unavailable',
+    })
+  })
+
+  it('is unavailable while the definition, the loops or the catalogue cannot be read: nothing is assumed', async () => {
+    const unavailable = { kind: 'unavailable' }
+    expect(await fit(undefined, 'careful')).toEqual(unavailable)
+    expect(await fit(null, 'careful')).toEqual(unavailable)
+    expect(await fit(open, 'careful', async () => undefined)).toEqual(unavailable)
+    expect(
+      await definitionsOf(() => undefined, undefined, layers).loopFit(
+        textOf(A),
+        { loop: 'careful', agent: 'helper' },
+        DISPATCHER,
+      ),
+    ).toEqual(unavailable)
+  })
+})
+
 describe('the type of an Agent definition as a tenant sees it', () => {
   const catalog = {
     visibleTo: async (tenant: LegalTenant) =>
       textOf(tenant) === textOf(A)
         ? [{ name: 'coding', type: 'master' as const, summary: 's' }]
         : [],
+    loopStandingOf: NO_STANDING,
   }
 
   it('reads the type from the catalogue of the tenant, and null for a name the tenant does not see', async () => {
@@ -128,7 +238,7 @@ describe('the type of an Agent definition as a tenant sees it', () => {
   })
 
   it('is unavailable while the catalogue cannot know what the tenant sees', async () => {
-    const unknown = { visibleTo: async () => undefined }
+    const unknown = { visibleTo: async () => undefined, loopStandingOf: NO_STANDING }
     expect(
       await definitionsOf(() => unknown).typeOf(textOf(A) as TenantId, 'coding', DISPATCHER),
     ).toEqual(
@@ -149,6 +259,7 @@ describe('the type of an Agent definition as a tenant sees it', () => {
         asked.push(tenant)
         return [{ name: 'coding', type: 'master' as const, summary: 's' }]
       },
+      loopStandingOf: NO_STANDING,
     }
     expect(
       await definitionsOf(() => everything).typeOf('nobody' as TenantId, 'coding', DISPATCHER),

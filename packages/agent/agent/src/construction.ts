@@ -11,6 +11,10 @@ import type {
   Adoption,
   AgentAccessCheck,
   AgentAdoptions,
+  LoopCallDestinations,
+  LoopContextReads,
+  LoopMedia,
+  LoopNamedCalls,
   AgentClock,
   AgentInstanceId,
   AgentJournal,
@@ -75,6 +79,13 @@ export type AgentDependencies<P, B extends ContentBlock> = Readonly<{
       input: ToolRequestInput<P> & Readonly<{ definition: Adoption; releaseTarget?: string }>,
     ): Reply<T.ToolInvokeRequest>
   }>
+  /** The other end of the nodes that call a model by its name; an assembly without it blocks those calls. */
+  namedCalls?: LoopNamedCalls<P>
+  /** Where a call a loop node made without waiting went, told from the call alone without reading a store; without it the node gets the reference alone. */
+  destinations?: LoopCallDestinations<P>
+  contextReads?: LoopContextReads<P>
+  media?: LoopMedia<P>
+  liveCalls?: M.ModelLiveCalls<P>
   adoptions: AgentAdoptions<P>
   conditions: CurrentConditions<P>
   requests: RequestPreparation<P>
@@ -108,4 +119,6 @@ type ToolRequestInput<P> = Access<P> &
     original: ActionToolCall
     effectiveArguments: string
     consumer: T.ToolInvokeRequest['consumer']
+    /** A call a loop node makes without waiting for it; the source prepares it in the background. */
+    mode?: 'background'
   }>

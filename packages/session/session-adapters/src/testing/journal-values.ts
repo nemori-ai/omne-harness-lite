@@ -166,3 +166,17 @@ export function activeAttachment(execution: MemoryExecution): Attachment | undef
   const latest = execution.attachments.at(-1)
   return latest?.status === 'active' ? latest : undefined
 }
+
+export function exactDataFields(value: unknown, fields: readonly string[]): boolean {
+  if (typeof value !== 'object' || value === null) return false
+  const prototype = Object.getPrototypeOf(value)
+  if (prototype !== Object.prototype && prototype !== null) return false
+  const keys = Reflect.ownKeys(value)
+  return (
+    keys.length === fields.length &&
+    fields.every(field => {
+      const descriptor = Object.getOwnPropertyDescriptor(value, field)
+      return descriptor !== undefined && 'value' in descriptor
+    })
+  )
+}

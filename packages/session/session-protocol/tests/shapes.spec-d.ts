@@ -239,12 +239,13 @@ test('list-sessions has a body and a success body of its own, and `invalid` is e
   expectTypeOf<Outcomes<'list-sessions'>['basis-unavailable']>().toEqualTypeOf<true>()
 })
 
-test('create-session differs only in that definition may be left out, and a model and a resource may be named', () => {
+test('create-session differs only in that definition may be left out, and a model, a resource and a loop may be named', () => {
   expectTypeOf<BodyOf<'create-session'>>().toEqualTypeOf<
     Flat<
       Omit<SessionRequestBodies['create-session'], 'definition'> & {
         readonly definition?: string
         readonly model?: string
+        readonly loop?: string
         readonly resource?:
           | {
               readonly kind: 'workspace'
@@ -284,10 +285,14 @@ test('each succeeded body is the old success body', () => {
   >()
 })
 
-test('limited carries the resource and its limit; the other non-fixed outcomes are empty', () => {
+type LoopRefusal = 'unknown-name' | 'disabled' | 'not-allowed' | 'unfit'
+
+test('limited carries the resource and its limit; a refused creation says which loop it could not start with; the other non-fixed outcomes are empty', () => {
   expectTypeOf<ResultBody<'create-session', 'limited'>>().toEqualTypeOf<Limited>()
   expectTypeOf<ResultBody<'send-input', 'limited'>>().toEqualTypeOf<Limited>()
-  expectTypeOf<ResultBody<'create-session', 'invalid'>>().toExtend<Empty>()
+  expectTypeOf<ResultBody<'create-session', 'invalid'>>().toEqualTypeOf<{
+    readonly loop?: { readonly reason: LoopRefusal; readonly detail: string | null }
+  }>()
   expectTypeOf<ResultBody<'send-input', 'frozen'>>().toExtend<Empty>()
   expectTypeOf<ResultBody<'query-send-input', 'not-committed'>>().toExtend<Empty>()
   expectTypeOf<ResultBody<'stop-call', 'unsupported'>>().toExtend<Empty>()

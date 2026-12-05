@@ -185,6 +185,7 @@ export type SessionEntry =
       origin: DurableEvidence
       /** The values this admission fixed; every later judgment reads them, never the declaration. */
       source: AdmittedSource
+      said?: unknown
       /** Held back until `run` ends. */
       after?: true
     }>
@@ -325,6 +326,7 @@ export type SessionEntry =
       kind: 'call.background-settled'
       consumption: ConsumptionId
       result: string
+      ended?: string
       disposition: BackgroundDisposition
     }>
   | Readonly<{ kind: 'extension.passage'; run: RunId; waiting: readonly Waiting[] }>

@@ -119,6 +119,7 @@ describe('messages between agents on the release tree', () => {
       }
       const script = toolCallsByRequest(body => {
         if (body.includes(DISPATCHED)) {
+          if (body.includes(workOf('chain-3'))) return relay(body, 'three', 'chain-4: dispatch on')
           if (body.includes(workOf('chain-2'))) return relay(body, 'two', 'chain-3: dispatch on')
           if (body.includes(workOf('chain-1'))) return relay(body, 'one', 'chain-2: dispatch on')
           return []
@@ -160,7 +161,9 @@ describe('messages between agents on the release tree', () => {
         if (first === undefined) throw new Error('no dispatch of the top session')
         const second = (await (await registryAs(tree, first.session)).made())[0]
         if (second === undefined) throw new Error('no dispatch of the first child')
-        expect(await (await registryAs(tree, second.session)).made()).toEqual([])
+        const third = (await (await registryAs(tree, second.session)).made())[0]
+        if (third === undefined) throw new Error('no dispatch of the second child')
+        expect(await (await registryAs(tree, third.session)).made()).toEqual([])
 
         const owner = await tree.startSession('agents: handoff')
         const handed = { results: await outcomesOf(tree, owner, 3) }

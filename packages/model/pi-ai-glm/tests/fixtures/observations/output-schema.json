@@ -1,0 +1,1020 @@
+{
+  "observedOn": "2026-12-04",
+  "what": "Native structured output on the interface and the pinned upstream of each record. The prompt of the first and second runs does not ask for JSON, so a reply that parses and fits the schema shows the constraint was applied. The nested run uses every keyword of the accepted subset.",
+  "verdicts": {
+    "fits": "the reply parsed as JSON and fit the schema",
+    "refused <status>": "the gateway answered that status",
+    "JSON that does not fit": "the reply parsed and did not fit the schema",
+    "reply is not JSON": "the reply did not parse"
+  },
+  "records": {
+    "z-ai/glm-5.2": {
+      "recordRevisionProbed": "1",
+      "interface": "chat",
+      "attempts": [
+        {
+          "run": "first",
+          "status": 404,
+          "verdict": "refused 404",
+          "request": {
+            "model": "z-ai/glm-5.2",
+            "provider": {
+              "allow_fallbacks": false,
+              "order": [
+                "z-ai/fp8"
+              ],
+              "require_parameters": true
+            },
+            "stream": true,
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "What is the capital of France, and roughly how many people live in the city proper?"
+              }
+            ],
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "city": {
+                      "type": "string"
+                    },
+                    "country": {
+                      "type": "string"
+                    },
+                    "population_millions": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "city",
+                    "country",
+                    "population_millions"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "refusal": {
+            "error": {
+              "message": "No endpoints found for z-ai/glm-5.2. Every candidate endpoint was removed during routing: Filter by Tier Endpoint Rows removed deepinfra/fp4/flex (Excluded tier endpoint rows the request did not opt into); Filter by Parameters removed relace/fp4, siliconflow/fp8, featherless, z-ai/fp8; Filter by Fallback removed wafer/us, wafer, deepinfra/fp4, streamlake/fp8, coreweave/fp4, digitalocean, deepinfra/fp4/priority, alibaba/fp8, alibaba/fp8/us-east-1, nebius/fp4, baseten/fp8/us, together, baidu/fp8, baseten/fp8, venice/fp8, parasail/fp4, friendli/zdr, baseten/us/fast, baseten/fast, alibaba/fast.",
+              "code": 404,
+              "metadata": {
+                "routing_funnel": [
+                  {
+                    "step": "Initial Endpoints",
+                    "endpoint_count": 25
+                  },
+                  {
+                    "step": "Filter by Tier Endpoint Rows",
+                    "endpoint_count": 24,
+                    "reason": "Excluded tier endpoint rows the request did not opt into"
+                  },
+                  {
+                    "step": "Filter by Parameters",
+                    "endpoint_count": 20
+                  },
+                  {
+                    "step": "Filter by Fallback",
+                    "endpoint_count": 0
+                  }
+                ],
+                "failed_routing_step": "Filter by Fallback"
+              }
+            }
+          }
+        },
+        {
+          "run": "second",
+          "status": 404,
+          "verdict": "refused 404",
+          "request": {
+            "model": "z-ai/glm-5.2",
+            "provider": {
+              "allow_fallbacks": false,
+              "order": [
+                "z-ai/fp8"
+              ],
+              "require_parameters": true
+            },
+            "stream": true,
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "What is the capital of France, and roughly how many people live in the city proper?"
+              }
+            ],
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "city": {
+                      "type": "string"
+                    },
+                    "country": {
+                      "type": "string"
+                    },
+                    "population_millions": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "city",
+                    "country",
+                    "population_millions"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "refusal": {
+            "error": {
+              "message": "No endpoints found for z-ai/glm-5.2. Every candidate endpoint was removed during routing: Filter by Tier Endpoint Rows removed deepinfra/fp4/flex (Excluded tier endpoint rows the request did not opt into); Filter by Parameters removed relace/fp4, siliconflow/fp8, featherless, z-ai/fp8; Filter by Fallback removed wafer/us, wafer, deepinfra/fp4, streamlake/fp8, coreweave/fp4, digitalocean, deepinfra/fp4/priority, alibaba/fp8, alibaba/fp8/us-east-1, nebius/fp4, baseten/fp8/us, together, baidu/fp8, baseten/fp8, venice/fp8, parasail/fp4, friendli/zdr, baseten/us/fast, baseten/fast, alibaba/fast.",
+              "code": 404,
+              "metadata": {
+                "routing_funnel": [
+                  {
+                    "step": "Initial Endpoints",
+                    "endpoint_count": 25
+                  },
+                  {
+                    "step": "Filter by Tier Endpoint Rows",
+                    "endpoint_count": 24,
+                    "reason": "Excluded tier endpoint rows the request did not opt into"
+                  },
+                  {
+                    "step": "Filter by Parameters",
+                    "endpoint_count": 20
+                  },
+                  {
+                    "step": "Filter by Fallback",
+                    "endpoint_count": 0
+                  }
+                ],
+                "failed_routing_step": "Filter by Fallback"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "z-ai/glm-5.3": {
+      "recordRevisionProbed": "1",
+      "interface": "chat",
+      "attempts": [
+        {
+          "run": "first",
+          "status": 200,
+          "verdict": "JSON that does not fit",
+          "request": {
+            "model": "z-ai/glm-5.3",
+            "provider": {
+              "allow_fallbacks": false,
+              "order": [
+                "z-ai/fp8"
+              ],
+              "require_parameters": true
+            },
+            "stream": true,
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "What is the capital of France, and roughly how many people live in the city proper?"
+              }
+            ],
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "city": {
+                      "type": "string"
+                    },
+                    "country": {
+                      "type": "string"
+                    },
+                    "population_millions": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "city",
+                    "country",
+                    "population_millions"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "stop": "stop",
+          "reply": "[3]"
+        },
+        {
+          "run": "second",
+          "status": 200,
+          "verdict": "JSON that does not fit",
+          "request": {
+            "model": "z-ai/glm-5.3",
+            "provider": {
+              "allow_fallbacks": false,
+              "order": [
+                "z-ai/fp8"
+              ],
+              "require_parameters": true
+            },
+            "stream": true,
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "What is the capital of France, and roughly how many people live in the city proper?"
+              }
+            ],
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "city": {
+                      "type": "string"
+                    },
+                    "country": {
+                      "type": "string"
+                    },
+                    "population_millions": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "city",
+                    "country",
+                    "population_millions"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "stop": "stop",
+          "reply": "[2,102,650]"
+        }
+      ]
+    },
+    "z-ai/glm-5.3-flash": {
+      "recordRevisionProbed": "1",
+      "interface": "chat",
+      "attempts": [
+        {
+          "run": "first",
+          "status": 200,
+          "verdict": "fits",
+          "request": {
+            "model": "z-ai/glm-5.3-flash",
+            "provider": {
+              "allow_fallbacks": false,
+              "order": [
+                "z-ai/fp8"
+              ],
+              "require_parameters": true
+            },
+            "stream": true,
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "What is the capital of France, and roughly how many people live in the city proper?"
+              }
+            ],
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "city": {
+                      "type": "string"
+                    },
+                    "country": {
+                      "type": "string"
+                    },
+                    "population_millions": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "city",
+                    "country",
+                    "population_millions"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "stop": "stop",
+          "reply": "{\"city\": \"Paris\", \"country\": \"France\", \"population_millions\": 2.1}"
+        },
+        {
+          "run": "second",
+          "status": 200,
+          "verdict": "fits",
+          "request": {
+            "model": "z-ai/glm-5.3-flash",
+            "provider": {
+              "allow_fallbacks": false,
+              "order": [
+                "z-ai/fp8"
+              ],
+              "require_parameters": true
+            },
+            "stream": true,
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "What is the capital of France, and roughly how many people live in the city proper?"
+              }
+            ],
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "city": {
+                      "type": "string"
+                    },
+                    "country": {
+                      "type": "string"
+                    },
+                    "population_millions": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "city",
+                    "country",
+                    "population_millions"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "stop": "stop",
+          "reply": "{  \"city\": \"Paris\",  \"country\": \"France\",  \"population_millions\": 2.1  }"
+        },
+        {
+          "run": "nested",
+          "status": 200,
+          "verdict": "fits",
+          "request": {
+            "model": "z-ai/glm-5.3-flash",
+            "provider": {
+              "allow_fallbacks": false,
+              "order": [
+                "z-ai/fp8"
+              ],
+              "require_parameters": true
+            },
+            "stream": true,
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "Is it true that water boils at 100 degrees Celsius at sea level? Give two checks you would make."
+              }
+            ],
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "verdict": {
+                      "type": "string",
+                      "enum": [
+                        "pass",
+                        "fail"
+                      ],
+                      "description": "whether the claim holds"
+                    },
+                    "checks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "ok": {
+                            "type": "boolean"
+                          },
+                          "weight": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "ok",
+                          "weight"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "source": {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        },
+                        "missing": {
+                          "type": "null"
+                        }
+                      },
+                      "required": [
+                        "title",
+                        "missing"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "verdict",
+                    "checks",
+                    "source"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "stop": "stop",
+          "reply": "{\"verdict\": \"fail\", \"checks\": [{\"name\": \"pressure-condition-check\", \"ok\": true, \"weight\": 0}, {\"name\": \"empirical-or-authoritative-source-check\", \"ok\": false, \"weight\": 0}], \"source\": {\"title\": \"generated response in conversation\", \"missing\": null}}"
+        }
+      ]
+    },
+    "z-ai/glm-5.3-flashx": {
+      "recordRevisionProbed": "1",
+      "interface": "chat",
+      "attempts": [
+        {
+          "run": "first",
+          "status": 200,
+          "verdict": "fits",
+          "request": {
+            "model": "z-ai/glm-5.3-flashx",
+            "provider": {
+              "allow_fallbacks": false,
+              "order": [
+                "z-ai/fp8"
+              ],
+              "require_parameters": true
+            },
+            "stream": true,
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "What is the capital of France, and roughly how many people live in the city proper?"
+              }
+            ],
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "city": {
+                      "type": "string"
+                    },
+                    "country": {
+                      "type": "string"
+                    },
+                    "population_millions": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "city",
+                    "country",
+                    "population_millions"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "stop": "stop",
+          "reply": "{ \t\"city\": \"Paris\", \t\"country\": \"France\", \t\"population_millions\": 2.1 }"
+        },
+        {
+          "run": "second",
+          "status": 200,
+          "verdict": "fits",
+          "request": {
+            "model": "z-ai/glm-5.3-flashx",
+            "provider": {
+              "allow_fallbacks": false,
+              "order": [
+                "z-ai/fp8"
+              ],
+              "require_parameters": true
+            },
+            "stream": true,
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "What is the capital of France, and roughly how many people live in the city proper?"
+              }
+            ],
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "city": {
+                      "type": "string"
+                    },
+                    "country": {
+                      "type": "string"
+                    },
+                    "population_millions": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "city",
+                    "country",
+                    "population_millions"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "stop": "stop",
+          "reply": "{  \"city\": \"Paris\",  \"country\": \"France\",  \"population_millions\": 2.1 }"
+        },
+        {
+          "run": "nested",
+          "status": 200,
+          "verdict": "fits",
+          "request": {
+            "model": "z-ai/glm-5.3-flashx",
+            "provider": {
+              "allow_fallbacks": false,
+              "order": [
+                "z-ai/fp8"
+              ],
+              "require_parameters": true
+            },
+            "stream": true,
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "Is it true that water boils at 100 degrees Celsius at sea level? Give two checks you would make."
+              }
+            ],
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "verdict": {
+                      "type": "string",
+                      "enum": [
+                        "pass",
+                        "fail"
+                      ],
+                      "description": "whether the claim holds"
+                    },
+                    "checks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "ok": {
+                            "type": "boolean"
+                          },
+                          "weight": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "ok",
+                          "weight"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "source": {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        },
+                        "missing": {
+                          "type": "null"
+                        }
+                      },
+                      "required": [
+                        "title",
+                        "missing"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "verdict",
+                    "checks",
+                    "source"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "stop": "stop",
+          "reply": "{\"verdict\":\"fail\",\"checks\":[]\n\n\t\t,\n  \"source\": \t{\"title\":\t \"NIST Chemistry WebBook\",\n\t \"missing\":\tnull\n\n\t\t}\n\n\t\t}"
+        }
+      ]
+    },
+    "z-ai/glm-5.3-flashx-legal": {
+      "recordRevisionProbed": "1",
+      "interface": "chat",
+      "attempts": [
+        {
+          "run": "first",
+          "status": 200,
+          "verdict": "fits",
+          "request": {
+            "model": "z-ai/glm-5.3-flashx-legal",
+            "provider": {
+              "allow_fallbacks": false,
+              "order": [
+                "z-ai/fp8"
+              ],
+              "require_parameters": true
+            },
+            "stream": true,
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "What is the capital of France, and roughly how many people live in the city proper?"
+              }
+            ],
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "city": {
+                      "type": "string"
+                    },
+                    "country": {
+                      "type": "string"
+                    },
+                    "population_millions": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "city",
+                    "country",
+                    "population_millions"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "stop": "stop",
+          "reply": "{ \"city\": \"Paris\", \"country\": \"France\", \"population_millions\": 2.1 }"
+        },
+        {
+          "run": "second",
+          "status": 200,
+          "verdict": "fits",
+          "request": {
+            "model": "z-ai/glm-5.3-flashx-legal",
+            "provider": {
+              "allow_fallbacks": false,
+              "order": [
+                "z-ai/fp8"
+              ],
+              "require_parameters": true
+            },
+            "stream": true,
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "What is the capital of France, and roughly how many people live in the city proper?"
+              }
+            ],
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "city": {
+                      "type": "string"
+                    },
+                    "country": {
+                      "type": "string"
+                    },
+                    "population_millions": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "city",
+                    "country",
+                    "population_millions"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "stop": "stop",
+          "reply": "{ \"city\": \"Paris\", \"country\": \"France\", \"population_millions\": 2.1 }"
+        },
+        {
+          "run": "nested",
+          "status": 200,
+          "verdict": "reply is not JSON",
+          "request": {
+            "model": "z-ai/glm-5.3-flashx-legal",
+            "provider": {
+              "allow_fallbacks": false,
+              "order": [
+                "z-ai/fp8"
+              ],
+              "require_parameters": true
+            },
+            "stream": true,
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "Is it true that water boils at 100 degrees Celsius at sea level? Give two checks you would make."
+              }
+            ],
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "verdict": {
+                      "type": "string",
+                      "enum": [
+                        "pass",
+                        "fail"
+                      ],
+                      "description": "whether the claim holds"
+                    },
+                    "checks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "ok": {
+                            "type": "boolean"
+                          },
+                          "weight": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "ok",
+                          "weight"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "source": {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        },
+                        "missing": {
+                          "type": "null"
+                        }
+                      },
+                      "required": [
+                        "title",
+                        "missing"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "verdict",
+                    "checks",
+                    "source"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "stop": "length",
+          "reply": "{\"verdict\": \"fail\", \"checks\": [{\"name\": \"pressure\", \"ok\": false, \"weight\": 0}, {\"name\": \"thermometer_cal\", \"ok\": false, \"weight\": 0}], \"source\":  {\"title\": \"Boiling point of water - Wikipedia\", \"missing\":   \t\t    \t \t    \t\t  \t\t      \t\t\t \t\t \t\t    \t      \t \t\t    \t    \t    \t \t    \t      \t \t\t    \t    \t    \t \t    \t      \t \t\t    \t    \t    \t \t    \t      \t \t\t    \t    \t    \t \t    \t      \t \t\t    \t    \t    \t \t    \t      \t \t\t    \t    \t    \t \t    \t      \t \t\t    \t    \t    \t \t    \t      \t \t\t    \t    \t    \t \t    \t      \t \t\t    \t    \t    \t \t    \t      \t \t\t    \t    \t    \t \t    \t      \t \t\t    \t    \t    \t \t    \t      \t \t\t    \t    \t    \t \t    \t      \t \t\t    \t    \t    \t \t    \t      \t \t\t    \t    \t    \t \t    \t      \t \t\t    \t    \t    \t \t    \t      \t \t\t    \t    \t    \t \t    \t      \t \t\t    \t    \t    \t \t    \t      \t \t\t    \t    \t    \t \t    \t      \t \t\t    \t    \t    \t \t    \t      \t \t\t    \t    \t    \t \t    \t      \t \t\t    \t    \t    \t \t    \t      \t \t\t    \t    \t    \t \t    \t      \t \t\t    \t    \t    \t \t    \t      \t \t\t    \t    \t    \t \t    \t      \t \t\t    \t    \t    \t \t    \t      \t \t\t    \t    \t    \t \t    \t      \t \t\t    \t    \t    \t \t    \t      \t \t\t    \t    \t    \t \t    \t      \t \t\t    \t    \t    \t \t    \t      \t \t\t    \t    \t    \t  …(cut; 18309 characters in all)"
+        }
+      ]
+    },
+    "z-ai/glm-5.3-prime": {
+      "recordRevisionProbed": "1",
+      "interface": "chat",
+      "attempts": [
+        {
+          "run": "first",
+          "status": 404,
+          "verdict": "refused 404",
+          "request": {
+            "model": "z-ai/glm-5.3-prime",
+            "provider": {
+              "allow_fallbacks": false,
+              "order": [
+                "alibaba"
+              ],
+              "require_parameters": true
+            },
+            "stream": true,
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "What is the capital of France, and roughly how many people live in the city proper?"
+              }
+            ],
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "city": {
+                      "type": "string"
+                    },
+                    "country": {
+                      "type": "string"
+                    },
+                    "population_millions": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "city",
+                    "country",
+                    "population_millions"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "refusal": {
+            "error": {
+              "message": "No endpoints found that can handle the requested parameters. To learn more about provider routing, visit: https://openrouter.ai/docs/guides/routing/provider-selection",
+              "code": 404,
+              "metadata": {
+                "routing_funnel": [
+                  {
+                    "step": "Initial Endpoints",
+                    "endpoint_count": 1
+                  }
+                ],
+                "failed_routing_step": "Filter by Parameters"
+              }
+            }
+          }
+        },
+        {
+          "run": "second",
+          "status": 404,
+          "verdict": "refused 404",
+          "request": {
+            "model": "z-ai/glm-5.3-prime",
+            "provider": {
+              "allow_fallbacks": false,
+              "order": [
+                "alibaba"
+              ],
+              "require_parameters": true
+            },
+            "stream": true,
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "What is the capital of France, and roughly how many people live in the city proper?"
+              }
+            ],
+            "response_format": {
+              "type": "json_schema",
+              "json_schema": {
+                "name": "answer",
+                "strict": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "city": {
+                      "type": "string"
+                    },
+                    "country": {
+                      "type": "string"
+                    },
+                    "population_millions": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "city",
+                    "country",
+                    "population_millions"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "refusal": {
+            "error": {
+              "message": "No endpoints found that can handle the requested parameters. To learn more about provider routing, visit: https://openrouter.ai/docs/guides/routing/provider-selection",
+              "code": 404,
+              "metadata": {
+                "routing_funnel": [
+                  {
+                    "step": "Initial Endpoints",
+                    "endpoint_count": 1
+                  }
+                ],
+                "failed_routing_step": "Filter by Parameters"
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

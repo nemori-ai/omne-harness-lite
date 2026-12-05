@@ -11,7 +11,11 @@ import {
   tenantEquals,
   type TenantId,
 } from '@omne-harness/legal-identity'
-import { createModelRuntime, type ModelConfiguration } from '@omne-harness/model'
+import {
+  createModelProfiles,
+  createModelRuntime,
+  type ModelConfiguration,
+} from '@omne-harness/model'
 import { testLiveHosting } from '@omne-harness/model/testing'
 import type { ModelCommandsCoreOptions, ModelSendSource } from '@omne-harness/model/commands'
 import {
@@ -32,6 +36,7 @@ import {
 import {
   type ModelCommands,
   type ModelDriveInput,
+  type ModelProfiles,
   type ModelRetryPolicy,
   type TransportFact,
 } from '@omne-harness/model-contract/provider'
@@ -39,6 +44,9 @@ import {
   ModelClockService,
   ModelCommandsService,
   ModelHostAuthorityService,
+  ModelProfilesService,
+  modelCredentialKey,
+  modelPreferencesKey,
   modelRuntimeKey,
 } from '@omne-harness/model-cordis-contract/cordis'
 import {
@@ -53,14 +61,15 @@ import {
   type SqlModelCommandsOptions,
 } from '@omne-harness/model-storage-sql'
 import {
-  ModelProfilesLocalPlugin,
   createMemoryResultPushLedger,
   createModelRequestPreparationPlugin,
   createModelRuntimeLocalPlugin,
   createModelSendStagePlugin,
   type ResultPushLimits,
 } from '../../src/cordis.ts'
+import { createOfficialProfileSource } from '../../src/profile-source.ts'
 import { vaultCredentialPlugin } from './credentials.ts'
+import { LAB_OPENAI, labProfiles } from './lab.ts'
 import { FAMILIES, PLACEHOLDER, TRANSPORT_LIMITS, decoded, gatewayEndpoints } from './local-host.ts'
 import { factorySupplier } from './profiles.ts'
 import type { RequestDisclosure } from '@omne-harness/model-host-local'
@@ -83,7 +92,7 @@ export const ADOPTION: Adoption = {
   revision: '1',
   digest: '0'.repeat(64),
 }
-export const ROUTE = 'openai/gpt-5.6-sol'
+export const ROUTE = LAB_OPENAI.route.model
 export const REQUIRED: ModalityRequirement = {
   modalities: ['text'],
   source: { owner: HOST_OWNER, record: 'required', revision: '1', digest: '1'.repeat(64) },
@@ -113,6 +122,29 @@ const PUSH_LIMITS: ResultPushLimits = {
   delaysMs: [1000, 5000, 30000],
 }
 const DOMAIN = 'line'
+
+// The factory profiles of the lab records, served from the same source the official profiles plugin
+// serves the product ones from: the line resolves a route no product record holds.
+class LabProfilesPlugin extends ModelProfilesService<unknown> {
+  readonly list: ModelProfiles<unknown>['list']
+  readonly resolve: ModelProfiles<unknown>['resolve']
+
+  constructor(ctx: Context) {
+    super(ctx)
+    const profiles = createModelProfiles(
+      createOfficialProfileSource(
+        {
+          definitions: labProfiles({ retryPolicy: ADOPTION, compactionTriggerPercent: '80' }),
+          updatedAt: '2026-11-02T00:00:00Z',
+        },
+        () => ctx.get(modelCredentialKey, false),
+        () => ctx.get(modelPreferencesKey, false),
+      ),
+    )
+    this.list = input => profiles.list(input)
+    this.resolve = input => profiles.resolve(input)
+  }
+}
 
 export const PRINCIPAL: Principal = Object.freeze({ subject: 'line-e2e' })
 export const TENANT: TenantId = (() => {
@@ -597,11 +629,7 @@ export async function assembleLine(input: LineInput) {
     return fiber
   }
   await load(vaultCredentialPlugin(join(input.directory, 'line.vault.json'), PLACEHOLDER))
-  await load(ModelProfilesLocalPlugin, {
-    retryPolicy: ADOPTION,
-    compactionTriggerPercent: '80',
-    updatedAt: '2026-11-02T00:00:00Z',
-  })
+  await load(LabProfilesPlugin)
   const resolution = decoded(
     await ctx.modelProfiles.resolve({ ...ACCESS, route: ROUTE, required: chatNeedOf(REQUIRED) }),
   )

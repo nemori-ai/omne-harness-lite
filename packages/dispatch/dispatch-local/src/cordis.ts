@@ -33,11 +33,13 @@ class LocalReconciling extends DispatchReconcilingService {
   readonly advance: DispatchReconciling['advance']
   readonly reconcile: DispatchReconciling['reconcile']
   readonly dispatcherArchived: DispatchReconciling['dispatcherArchived']
+  readonly callWithdrawn: DispatchReconciling['callWithdrawn']
   constructor(ctx: Context, face: DispatchReconciling) {
     super(ctx)
     this.advance = face.advance
     this.reconcile = face.reconcile
     this.dispatcherArchived = face.dispatcherArchived
+    this.callWithdrawn = face.callWithdrawn
   }
 }
 

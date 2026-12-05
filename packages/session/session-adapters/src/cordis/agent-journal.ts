@@ -25,6 +25,7 @@ import {
   type SessionAccessCheck,
   type SessionCommand,
   type SessionFailure,
+  type SessionDerivedInputs,
   type SessionId,
   type WorkSnapshot,
 } from '@omne-harness/session-contract'
@@ -103,7 +104,7 @@ import {
   type CommonRoot,
   type JournalCell,
 } from '../testing/root.ts'
-import { factDigestOf } from './journal-batch.ts'
+import { commandBytes, factDigestOf } from './journal-batch.ts'
 import { ContentRefs, keepNamed, settleBlocks } from './content-refs.ts'
 import {
   ANSWER_FAMILY,
@@ -146,6 +147,8 @@ import {
   readOutput,
   readerOf,
   recordedStanding,
+  sqlSessionReads,
+  storageOperation,
 } from './journal-read.ts'
 import { attemptOfAuthority, attemptOfGrant } from './attempt-grant.ts'
 import { createModelTelling, type StepOpening } from './model-telling.ts'
@@ -167,6 +170,7 @@ export type SessionLogJournalOptions<P> = Readonly<{
   fault?: Fault
   report?: (report: JournalPublicationReport) => void
   published?: (tenant: TenantId, session: SessionId, execution: AgentExecutionId) => void
+  derived?: SessionDerivedInputs
 }> &
   StepOpening<P>
 
@@ -185,9 +189,6 @@ export type JournalPublicationReport = Readonly<{
   outcome: 'committed' | 'recalled' | 'rolled-back' | 'commit-unknown' | 'unavailable'
   diagnostic: string | null
 }>
-
-const commandBytes = (command: FactCommandV2): number =>
-  Buffer.byteLength(JSON.stringify(command), 'utf8')
 
 export type SessionLogJournalProvider<P> = AgentReceivedProvider<P, ContentBlock> & {
   received: NonNullable<AgentReceivedProvider<P, ContentBlock>['received']>
@@ -248,12 +249,11 @@ const PARTICIPANTS = ['message', 'context-transition', 'custody', 'processed'] a
 const OWNER = JOURNAL_PROVIDER
 const BLOBS_WITH_BATCH_BYTES = 256 * 1024
 
-function storageOperation(execution: string, operation: string): string {
-  return `aop_${createHash('sha256')
-    .update(JSON.stringify([execution, operation]))
-    .digest('hex')
-    .slice(0, 40)}`
-}
+const scopeOf = <P>(book: Book<P>) => ({ tenant: book.tenantText, session: book.session })
+const mintOf = <P>(book: Book<P>) => ({
+  owner: JOURNAL_OWNER,
+  session: JSON.stringify([book.tenantText, book.session]),
+})
 
 type Written = Readonly<{
   method: string
@@ -608,12 +608,6 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
     return succeed(resolved.domain)
   }
 
-  const scopeOf = (book: Book<P>) => ({ tenant: book.tenantText, session: book.session })
-  const mintOf = (book: Book<P>) => ({
-    owner: JOURNAL_OWNER,
-    session: JSON.stringify([book.tenantText, book.session]),
-  })
-
   async function snapshotOf(
     book: Book<P>,
     domain: DomainRef,
@@ -732,6 +726,7 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
     )
     putBack(book, cell)
     const core = createJournal<P>(cell, {
+      sessionReads: sqlSessionReads(options, book, { domainOf, snapshotOf }),
       participants: PARTICIPANTS,
       grant: () => true,
       participates: (input, method) =>
@@ -1412,6 +1407,7 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
       recordResult: input => run(input, 'recordResult', core => core.port.recordResult(input)),
       recordControl: input => run(input, 'recordControl', core => core.port.recordControl(input)),
       inputs: input => run(input, 'inputs', core => core.port.inputs(input)),
+      reach: input => run(input, 'reach', core => core.port.reach(input)),
       inputAcceptance: input =>
         run(input, 'inputAcceptance', core => core.port.inputAcceptance(input)),
       query: async input => {

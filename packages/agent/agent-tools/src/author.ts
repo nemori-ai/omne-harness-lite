@@ -82,6 +82,8 @@ function failureText(failure: LoopsFailure, name?: string): string {
       return failure.reason === 'disabled'
         ? `refused reason=the loop definition ${name ?? ''} is disabled`
         : `refused reason=no loop definition named ${name ?? ''} for this user; list gives the ones there are`
+    case 'unfit':
+      return `refused reason=the loop ${name ?? ''} does not fit the Agent definition of this session: ${failure.missing}`
     case 'not-permitted':
       return 'not-permitted reason=this call cannot read or change the loop of its session'
     case 'unavailable':

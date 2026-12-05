@@ -22,7 +22,10 @@ async function applied<R extends string>(
   if (answer.kind === 'rolled-back') return UNAVAILABLE
   const result = answer.value
   if (result.kind === 'absent') return { kind: 'refused', reason: absent }
-  if (result.kind === 'refused') return { kind: 'refused', reason: result.reason }
+  if (result.kind === 'refused')
+    return result.detail === undefined
+      ? { kind: 'refused', reason: result.reason }
+      : { kind: 'refused', reason: result.reason, detail: result.detail }
   return done(await env.afterSteps(tenant, result.dispatch), result.kind !== 'changed')
 }
 

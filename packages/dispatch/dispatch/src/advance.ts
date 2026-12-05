@@ -32,6 +32,7 @@ const outcomeOf = (dispatch: Dispatch): WaitOutcome => ({
   report: dispatch.report,
   failure: dispatch.failure,
   expectation: dispatch.expectation,
+  shape: dispatch.shape,
 })
 
 const endOf = (fate: InputFate): DispatchEvent | null => {

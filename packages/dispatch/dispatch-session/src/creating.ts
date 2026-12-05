@@ -56,13 +56,14 @@ export function createCreating(
     const initial = reminderInput('instruction', input, instructionText(dispatch))
     const basis = BASIS(dispatch.id)
     const { agent } = dispatch
+    const started = dispatch.loop === null ? {} : { initialLoop: dispatch.loop }
     if (dispatch.mode === 'handoff') {
       const relation = { kind: 'handoff', origin: parent, basis } as const
       return {
         agent,
         workspace,
         modes: null,
-        standing: { relation, attendance: 'attended', initial },
+        standing: { relation, attendance: 'attended', initial, ...started },
       }
     }
     const now = await modesOf(calls, tenant, dispatch.dispatcher)
@@ -72,7 +73,7 @@ export function createCreating(
       agent,
       workspace,
       modes: { ...now.value, permission: permission as typeof now.value.permission },
-      standing: { relation, attendance: 'unattended', initial, ...fork },
+      standing: { relation, attendance: 'unattended', initial, ...fork, ...started },
     }
   }
 

@@ -1,16 +1,29 @@
 import { describe, expect, it } from 'vitest'
+import { writeJsonText } from '@omne-harness/json-text'
 import { composeFamilies, recordAdoption } from '@omne-harness/pi-ai-transport'
+import { componentAdoption } from '@omne-harness/pi-ai-transport/family-kit'
 import {
   createAnthropicFamily,
   ANTHROPIC_OWNER,
   ANTHROPIC_RECORDS,
   anthropicTokenizerResources,
+  type AnthropicFamilyConfig,
   type AnthropicRecord,
 } from '@omne-harness/pi-ai-anthropic'
-import { CONFIG, FAMILY, recordNamed, supplierOf } from './support/anthropic.ts'
+import { defineAnthropicFamily } from '@omne-harness/pi-ai-anthropic/testing'
+import {
+  CONFIG,
+  encodeInput,
+  FAMILY,
+  fixedRequest,
+  LAB_FAMILY,
+  supplierOf,
+} from './support/anthropic.ts'
+import { LAB_MESSAGES as LAB, LAB_OWNER, LAB_RECORDS, labEfforts } from './support/lab.ts'
 
 const RECORDS: readonly AnthropicRecord[] = ANTHROPIC_RECORDS
-const SONNET = recordNamed('anthropic/claude-sonnet-5')
+const labFamily = (config: AnthropicFamilyConfig) =>
+  defineAnthropicFamily(LAB_OWNER, LAB_RECORDS, config, labEfforts)
 const live = () => new AbortController().signal
 
 describe('createAnthropicFamily', () => {
@@ -26,6 +39,48 @@ describe('createAnthropicFamily', () => {
   it('cannot be composed with a second family of the same owner', () => {
     expect(() => composeFamilies([FAMILY, createAnthropicFamily(CONFIG)])).toThrow(RangeError)
   })
+})
+
+describe('defineAnthropicFamily', () => {
+  const CURRENT = RECORDS.filter(record => record.status === 'current')
+  const OWNER = LAB_OWNER
+
+  it.each(CURRENT.map(record => [record.name, record] as const))(
+    '%s binds under the owner it is given: adoption and meter',
+    async (_name, record) => {
+      const family = defineAnthropicFamily(OWNER, [record], CONFIG, () => ({}))
+      const supplier = { ...supplierOf(record), adoption: recordAdoption(OWNER, record) }
+      const acquired = await composeFamilies([family]).acquire(supplier, live())
+      if (!('ok' in acquired)) throw new Error(JSON.stringify(acquired.failure))
+      expect(acquired.ok.adoption).toEqual(recordAdoption(OWNER, record))
+      expect(acquired.ok.counting.meter).toEqual(componentAdoption(OWNER, record, 'meter'))
+      await acquired.ok.release()
+    },
+  )
+
+  it.each(CURRENT.map(record => [record.name, record] as const))(
+    '%s binds the effort mapping it is given: xhigh goes out only when the mapping holds it',
+    async (_name, record) => {
+      const request = fixedRequest(record, {
+        parameters: [{ kind: 'reasoning-effort', value: 'xhigh' }],
+      })
+      for (const [efforts, effort] of [
+        [() => ({}), null],
+        [() => ({ xhigh: 'xhigh' as const }), 'xhigh'],
+      ] as const) {
+        const family = defineAnthropicFamily(ANTHROPIC_OWNER, [record], CONFIG, efforts)
+        const acquired = await composeFamilies([family]).acquire(supplierOf(record), live())
+        if (!('ok' in acquired)) throw new Error(JSON.stringify(acquired.failure))
+        const encoded = acquired.ok.encode(encodeInput(request))
+        await acquired.ok.release()
+        if (effort === null) expect(encoded).toMatchObject({ failure: { kind: 'unsupported' } })
+        else {
+          if (!('ok' in encoded)) throw new Error(JSON.stringify(encoded.failure))
+          expect(writeJsonText(encoded.ok.body)).toContain(`"${effort}"`)
+        }
+      }
+    },
+  )
 })
 
 describe('acquire', () => {
@@ -44,10 +99,9 @@ describe('acquire', () => {
         maxBytes: 4_194_304,
         image: null,
       })
+      const { file } = record.wire
       expect(binding.mediaLimits({ ...picture, mediaType: 'application/pdf' })).toEqual(
-        record.name === 'anthropic/claude-haiku-5.5'
-          ? { mediaTypes: ['application/pdf'], maxBytes: 33_554_432, image: null }
-          : null,
+        file === undefined ? null : { ...file, image: null },
       )
       expect(binding.mediaLimits({ ...picture, mediaType: 'audio/wav' })).toBeNull()
       expect(binding.counting).toBe(binding.meter.basis)
@@ -62,32 +116,32 @@ describe('acquire', () => {
   )
 
   it('an adoption that no record has is not installed; no name or prefix matches it', async () => {
-    const contributions = composeFamilies([FAMILY])
-    const supplier = supplierOf(SONNET)
+    const contributions = composeFamilies([LAB_FAMILY])
+    const supplier = supplierOf(LAB)
     for (const adoption of [
-      { ...supplier.adoption, name: 'anthropic/claude-sonnet-5-mini' },
-      { ...supplier.adoption, revision: String(Number(SONNET.revision) + 1) },
+      { ...supplier.adoption, name: `${LAB.name}-mini` },
+      { ...supplier.adoption, revision: String(Number(LAB.revision) + 1) },
       { ...supplier.adoption, digest: '0'.repeat(64) },
     ])
       expect(await contributions.acquire({ ...supplier, adoption }, live())).toEqual({
         failure: {
           kind: 'unavailable',
-          dependency: ANTHROPIC_OWNER,
+          dependency: LAB_OWNER,
           diagnostic: 'adoption-not-installed',
         },
       })
   })
 
   it('a supplier whose model differs from the record is invalid', async () => {
-    const supplier = { ...supplierOf(SONNET), model: 'anthropic/claude-opus-5' }
-    expect(await composeFamilies([FAMILY]).acquire(supplier, live())).toEqual({
+    const supplier = { ...supplierOf(LAB), model: 'lab/another-model' }
+    expect(await composeFamilies([LAB_FAMILY]).acquire(supplier, live())).toEqual({
       failure: { kind: 'invalid', field: 'supplier.model', reason: 'route-mismatch' },
     })
   })
 
   it('a tokenizer definition other than the records name is unavailable', async () => {
     const resources = anthropicTokenizerResources()
-    const family = createAnthropicFamily({
+    const family = labFamily({
       ...CONFIG,
       tokenizer: {
         ...resources,
@@ -97,26 +151,26 @@ describe('acquire', () => {
         },
       },
     })
-    expect(await composeFamilies([family]).acquire(supplierOf(SONNET), live())).toEqual({
+    expect(await composeFamilies([family]).acquire(supplierOf(LAB), live())).toEqual({
       failure: {
         kind: 'unavailable',
-        dependency: ANTHROPIC_OWNER,
+        dependency: LAB_OWNER,
         diagnostic: 'tokenizer-definition-mismatch',
       },
     })
   })
 
   it('an executor that cannot acquire the tokenizer reports unavailable, never another encoding', async () => {
-    const family = createAnthropicFamily({
+    const family = labFamily({
       ...CONFIG,
       executor: {
         acquire: () => ({ failure: { kind: 'unavailable', diagnostic: 'provider-down' } }),
       },
     })
-    expect(await composeFamilies([family]).acquire(supplierOf(SONNET), live())).toEqual({
+    expect(await composeFamilies([family]).acquire(supplierOf(LAB), live())).toEqual({
       failure: {
         kind: 'unavailable',
-        dependency: ANTHROPIC_OWNER,
+        dependency: LAB_OWNER,
         diagnostic: 'tokenizer-unavailable',
       },
     })
@@ -125,9 +179,11 @@ describe('acquire', () => {
   it('an acquire that is cancelled before it starts calls nothing and is unavailable', async () => {
     const controller = new AbortController()
     controller.abort()
-    expect(await composeFamilies([FAMILY]).acquire(supplierOf(SONNET), controller.signal)).toEqual({
-      failure: { kind: 'unavailable', dependency: ANTHROPIC_OWNER, diagnostic: 'cancelled' },
-    })
+    expect(await composeFamilies([LAB_FAMILY]).acquire(supplierOf(LAB), controller.signal)).toEqual(
+      {
+        failure: { kind: 'unavailable', dependency: LAB_OWNER, diagnostic: 'cancelled' },
+      },
+    )
   })
 
   it('an acquire that is cancelled while the family works gives no binding', async () => {
@@ -135,8 +191,8 @@ describe('acquire', () => {
     const signal: AbortSignal = Object.create(AbortSignal.prototype, {
       aborted: { get: () => reads++ > 0 },
     })
-    expect(await composeFamilies([FAMILY]).acquire(supplierOf(SONNET), signal)).toEqual({
-      failure: { kind: 'unavailable', dependency: ANTHROPIC_OWNER, diagnostic: 'cancelled' },
+    expect(await composeFamilies([LAB_FAMILY]).acquire(supplierOf(LAB), signal)).toEqual({
+      failure: { kind: 'unavailable', dependency: LAB_OWNER, diagnostic: 'cancelled' },
     })
   })
 })
@@ -144,7 +200,7 @@ describe('acquire', () => {
 it('forwards the signal and propagates tokenizer cleanup failure from binding release', async () => {
   const controller = new AbortController()
   const entered: AbortSignal[] = []
-  const family = createAnthropicFamily({
+  const family = labFamily({
     ...CONFIG,
     executor: {
       acquire(definition, signal) {
@@ -163,7 +219,7 @@ it('forwards the signal and propagates tokenizer cleanup failure from binding re
       },
     },
   })
-  const acquired = await composeFamilies([family]).acquire(supplierOf(SONNET), controller.signal)
+  const acquired = await composeFamilies([family]).acquire(supplierOf(LAB), controller.signal)
   if ('failure' in acquired) throw new Error(JSON.stringify(acquired.failure))
   expect(entered).toEqual([controller.signal])
   await expect(acquired.ok.release()).rejects.toThrow('tokenizer-unavailable')
@@ -171,7 +227,7 @@ it('forwards the signal and propagates tokenizer cleanup failure from binding re
 
 it('releases an acquired tokenizer when the binding constructor rejects its decoder limits', async () => {
   let releases = 0
-  const family = createAnthropicFamily({
+  const family = labFamily({
     ...CONFIG,
     limits: { ...CONFIG.limits, maxReasoningText: 0 },
     executor: {
@@ -191,7 +247,7 @@ it('releases an acquired tokenizer when the binding constructor rejects its deco
     },
   })
   await expect(
-    composeFamilies([family]).acquire(supplierOf(SONNET), new AbortController().signal),
+    composeFamilies([family]).acquire(supplierOf(LAB), new AbortController().signal),
   ).rejects.toThrow(RangeError)
   expect(releases).toBe(1)
 })

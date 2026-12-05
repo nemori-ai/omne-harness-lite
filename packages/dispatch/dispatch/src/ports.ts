@@ -1,6 +1,7 @@
 import type {
   CallContext,
   Dispatch,
+  DispatchLoop,
   Instant,
   ReportsAnswer,
   SessionRef,
@@ -44,6 +45,10 @@ export interface ContextCopies {
   ): Promise<PortRead<ContextMoment>>
 }
 
+export type LoopFitAnswer =
+  | Readonly<{ kind: 'fits'; basis: DispatchLoop['basis'] }>
+  | Readonly<{ kind: 'unfit'; detail: string }>
+
 export interface AgentDefinitions {
   /** The type of the definition of this name as the dispatching session sees it now, or null when it sees none. */
   typeOf(
@@ -51,6 +56,11 @@ export interface AgentDefinitions {
     name: string,
     dispatcher: SessionRef,
   ): Promise<PortRead<'master' | 'non-master' | null>>
+  loopFit(
+    tenant: TenantId,
+    asked: Readonly<{ loop: string; agent: string }>,
+    dispatcher: SessionRef,
+  ): Promise<PortRead<LoopFitAnswer>>
 }
 
 export interface DispatchReports {

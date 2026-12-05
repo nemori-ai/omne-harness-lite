@@ -1,12 +1,18 @@
 import type { BlockId } from '@omne-harness/content-block'
 import {
-  decodeActionId,
+  loopCallAction,
+  loopDetachAction,
+  loopLiveAction,
+  loopReadAction,
+  loopNamedCallOf,
   type ActionId,
   type ActionToolCall,
   type AgentExecutionId,
   type ConsumerRef,
   type LoopData,
   type LoopEffectTarget,
+  type LoopNamedCall,
+  type LoopRecordView,
 } from '@omne-harness/agent-contract'
 import type { Outcome } from '@omne-harness/operation-result'
 import { AGENT_OWNER } from '../identities.ts'
@@ -24,12 +30,17 @@ export function minted<T>(outcome: Outcome<T, unknown>, text: string): T {
 }
 
 /** The action of a loop call; each attempt after the first, sent again once the Model took no call, has its own. */
-export function loopAction(call: number, attempt = 0): ActionId {
-  const text = attempt === 0 ? `loop-call-${call}` : `loop-call-${call}-a${attempt}`
-  const action = decodeActionId(text)
-  if (!('ok' in action)) throw new TypeError(`${text} is not an action id`)
-  return action.ok
-}
+export const loopAction = (call: number, attempt = 0): ActionId =>
+  minted(loopCallAction(call, attempt), `the action of call ${call}`)
+
+export const loopRead = (call: number): ActionId =>
+  minted(loopReadAction(call), `the action of read ${call}`)
+
+export const loopLive = (call: number): ActionId =>
+  minted(loopLiveAction(call), `the action of live call control ${call}`)
+
+export const loopDetached = (call: number): ActionId =>
+  minted(loopDetachAction(call), `the action of call ${call}, not waited for`)
 
 export const loopConsumer = (execution: AgentExecutionId, action: ActionId): ConsumerRef => ({
   owner: AGENT_OWNER,
@@ -50,16 +61,46 @@ function treeOf(value: LoopData): JsonTree {
   }
 }
 
+/** The call of a model by its name that this call of the record is, or null when it is none. */
+export function namedCallAt(
+  view: Pick<LoopRecordView, 'calls'>,
+  call: number,
+): LoopNamedCall | null {
+  const recorded = view.calls[call - 1]
+  return recorded !== undefined && 'target' in recorded
+    ? loopNamedCallOf(recorded.target, recorded.request)
+    : null
+}
+
+/** The tool action a call of a model by its name is judged as: the one its gate names, under the action of the call. */
+export function gatedToolCall(
+  call: number,
+  gate: Readonly<{ name: string; arguments: LoopData }>,
+): LoopToolCall | null {
+  return loopToolCall(call, { kind: 'tool', tool: gate.name, action: loopAction(call) }, gate)
+}
+
+/** The tool and arguments a recorded request asks, or null when the record does not hold one for this target. */
+export function askedTool(
+  call: number,
+  target: LoopEffectTarget,
+  request: LoopData,
+): Readonly<{ tool: string; arguments: LoopData }> | null {
+  const asked = isRecord(request) ? requestOf('tool', request) : null
+  if (asked === null || typeof asked === 'string' || asked.kind !== 'tool') return null
+  if (target.kind !== 'tool' || target.tool !== asked.tool) return null
+  if (target.action !== loopAction(call) && target.action !== loopDetached(call)) return null
+  return { tool: asked.tool, arguments: asked.arguments }
+}
+
 /** The tool call a recorded request amounts to, or null when the record does not hold one for this target. */
 export function loopToolCall(
   call: number,
   target: LoopEffectTarget,
   request: LoopData,
 ): LoopToolCall | null {
-  const asked = isRecord(request) ? requestOf('tool', request) : null
-  if (asked === null || typeof asked === 'string' || asked.kind !== 'tool') return null
-  if (target.kind !== 'tool' || target.tool !== asked.tool || target.action !== loopAction(call))
-    return null
+  const asked = askedTool(call, target, request)
+  if (asked === null) return null
   return {
     original: {
       kind: 'tool_call',

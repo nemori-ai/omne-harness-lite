@@ -1,6 +1,5 @@
 import {
   agentToolDeliverySchema,
-  createLoopRuntime,
   type AgentDependencies,
   type AgentMeasureEvent,
 } from '@omne-harness/agent'
@@ -57,6 +56,7 @@ import {
   encodeToolOperationRef,
   resolveToolInvocationRef,
   type BackgroundSource,
+  type ToolDefiniteFailure,
   type ToolOperationId,
   type ToolDelivery,
   type ToolInvokeOutcome,
@@ -64,6 +64,7 @@ import {
   type ToolInvokeRequest,
   type ToolState,
   type ToolTerminal,
+  type ToolResultData,
 } from '@omne-harness/tool-contract'
 import {
   decodeToolDeliveryId,
@@ -78,7 +79,10 @@ import {
 } from '@omne-harness/session-contract/testing'
 import { decodeScopeRef } from '@omne-harness/runtime-context-contract'
 import { createLocalToolReceiver, createToolReceiverState } from '../../src/index.ts'
-import { createAgentHostPlugin } from '../../src/host-plugin.ts'
+import {
+  createAgentHostLocalPlugin,
+  type AgentHostLocalPluginInput,
+} from '../../src/host-plugin.ts'
 import type { LostContact } from '../../src/host.ts'
 import {
   type LineWorldOptions,
@@ -197,6 +201,9 @@ export type ToolStep = Readonly<{
   late?: Promise<unknown>
   /** Tool moves the call to the background when asked to: its placeholder is pushed then. Needs `movableTools`. */
   movable?: true
+  /** Tool takes no call: it answers this definite failure, as it does a request it does not allow. */
+  refused?: ToolDefiniteFailure
+  data?: ToolResultData
 }>
 export type ToolScript = (index: number, request: ToolInvokeRequest) => ToolStep
 
@@ -281,7 +288,7 @@ export function preparedRequest(input: RequestInput): ToolInvokeRequest {
       },
       consumer,
       batchDecision: null,
-      mode: 'foreground',
+      mode: input.mode ?? 'foreground',
       limits: { concurrency: 1, scopeBudget: null, foregroundMs: null, backgroundAfterMs: null },
     }),
   )
@@ -314,6 +321,12 @@ export type W2Options = Readonly<{
   earlier?: 'double' | 'session'
   plugins?: readonly PluginMount[]
   toolRequests?: Partial<NonNullable<Dependencies['toolRequests']>>
+  /** The other end of the loop nodes that call a model by its name; a world without it blocks those calls. */
+  namedCalls?: NonNullable<Dependencies['namedCalls']>
+  destinations?: NonNullable<Dependencies['destinations']>
+  contextReads?: NonNullable<Dependencies['contextReads']>
+  media?: NonNullable<Dependencies['media']>
+  liveCalls?: NonNullable<Dependencies['liveCalls']>
   report?: (report: JournalPublicationReport) => void
   wrapStorage?: NonNullable<LineWorldOptions['wrapStorage']>
   receivedCommit?: (commit: (input: never) => Promise<unknown>, input: never) => Promise<unknown>
@@ -397,6 +410,11 @@ export async function openW2World(options: W2Options) {
     options,
     {
       ...(options.toolSource === false ? {} : { toolRequests: toolRequestSource }),
+      ...(options.namedCalls === undefined ? {} : { namedCalls: options.namedCalls }),
+      ...(options.destinations === undefined ? {} : { destinations: options.destinations }),
+      ...(options.contextReads === undefined ? {} : { contextReads: options.contextReads }),
+      ...(options.media === undefined ? {} : { media: options.media }),
+      ...(options.liveCalls === undefined ? {} : { liveCalls: options.liveCalls }),
       ...(options.enabledExtensions === undefined
         ? {}
         : { enabledExtensions: options.enabledExtensions }),
@@ -696,6 +714,7 @@ export async function openW2World(options: W2Options) {
     counters.toolInvoke()
     const index = (toolInvokes += 1) - 1
     const step = toolScript(index, request)
+    if (step.refused !== undefined) return { kind: 'rejected', failure: step.refused }
     const call = `tcall_${toolProcess}_${index}`
     const reference = ok(
       encodeToolInvocationRef({
@@ -747,7 +766,7 @@ export async function openW2World(options: W2Options) {
     if (step.movable === true)
       movable.set(reference, operation => place({ kind: 'control', operation }))
     await sleep(definedDelay)
-    if (step.background === true) await place({ kind: 'launched' })
+    if (step.background === true || request.mode === 'background') await place({ kind: 'launched' })
     if (step.hold !== undefined) await step.hold
     const delivery: ToolDelivery<ContentBlock> = {
       kind: 'result',
@@ -766,7 +785,7 @@ export async function openW2World(options: W2Options) {
       source: evidenceOf(`w2/tool/result/${index}`),
       value: {
         content: step.content,
-        data: { kind: 'none' },
+        data: step.data ?? { kind: 'none' },
         original: { kind: 'none' },
         attachments: [],
       },
@@ -1083,24 +1102,20 @@ export async function openW2World(options: W2Options) {
   }
 }
 
-// The host the world runs: the production runtime with the doubles' tool requests, and every host receiver kept.
+// The host the world runs: the production local host given the doubles' dependencies, each engine event observed.
 function observedHost(
   options: Pick<W2Options, 'lostContact' | 'agentMeasure'>,
-  supplied: Pick<Dependencies, 'toolRequests' | 'enabledExtensions' | 'systemExtensions'>,
+  supplied: Omit<AgentHostLocalPluginInput, 'measure' | 'lostContact' | 'deferReception'>,
   observe: (event: unknown) => void,
 ) {
-  return createAgentHostPlugin(
-    async (dependencies, runtimeOptions, reports) =>
-      createLoopRuntime(dependencies, runtimeOptions, reports),
-    {
-      supplied,
-      measure: event => {
-        observe(event)
-        options.agentMeasure?.(event)
-      },
-      ...(options.lostContact === undefined ? {} : { lostContact: options.lostContact }),
+  return createAgentHostLocalPlugin({
+    ...supplied,
+    measure: event => {
+      observe(event)
+      options.agentMeasure?.(event)
     },
-  )
+    ...(options.lostContact === undefined ? {} : { lostContact: options.lostContact }),
+  })
 }
 
 function headOf(evidence: DurableEvidence) {

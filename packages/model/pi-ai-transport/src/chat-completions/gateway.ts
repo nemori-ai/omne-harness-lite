@@ -1,8 +1,10 @@
 import type { JsonValue } from '@omne-harness/json-text'
 import { bool, finite, lexeme, list, object, text } from './json.ts'
-import type { GatewayField, GatewayParam } from './vocabulary.ts'
+import type { ExtensionField, GatewayField, GatewayParam } from './vocabulary.ts'
 
 const DECIMAL = /^(0|[1-9][0-9]*)$/
+/** The name the interfaces that want one are given for the output schema of a request. */
+export const OUTPUT_NAME = 'output'
 const EFFORTS = [
   'minimal',
   'low',
@@ -22,6 +24,7 @@ export const GATEWAY_FIELDS = [
   'stop',
   'reasoning.effort',
   'store',
+  'response_format',
 ] as const satisfies readonly GatewayField[]
 
 function valueOf(param: GatewayParam): JsonValue {
@@ -41,6 +44,11 @@ function valueOf(param: GatewayParam): JsonValue {
       return text(param.value)
     case 'store':
       return bool(param.value)
+    case 'response_format':
+      return object({
+        type: text('json_schema'),
+        json_schema: object({ name: text(OUTPUT_NAME), strict: bool(true), schema: param.value }),
+      })
     default: {
       const _exhaustive: never = param
       return _exhaustive
@@ -78,7 +86,7 @@ function splitField(field: GatewayField): readonly [string, string | null] {
   return dot < 0 ? [field, null] : [field.slice(0, dot), field.slice(dot + 1)]
 }
 
-export function readGatewayParam(field: GatewayField, value: JsonValue): GatewayParam | null {
+export function readGatewayParam(field: ExtensionField, value: JsonValue): GatewayParam | null {
   switch (field) {
     case 'temperature':
     case 'top_p':

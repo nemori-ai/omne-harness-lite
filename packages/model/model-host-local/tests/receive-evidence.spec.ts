@@ -10,14 +10,13 @@ import {
   type SendDemand,
   type TransportFact,
 } from '@omne-harness/model-contract/provider'
-import { OPENAI_RECORDS } from '@omne-harness/pi-ai-openai'
 import {
   createReceiveRecord,
   receiveRecords,
   recordingFacts,
   type ReceiveProofInput,
 } from '../src/receive-evidence.ts'
-import { readRecordFixture } from './support/records.ts'
+import { LAB_OPENAI_RESPONSES, readLabFixture } from './support/lab.ts'
 
 const diagnostic: TransportFact = {
   kind: 'diagnostic',
@@ -119,7 +118,7 @@ const other = organizationCodec.parse('org_bcdefghjkmnpqrstvwxyz23456')
 if (!account.ok || !organization.ok || !other.ok) throw new Error('fixture tenant')
 const scope = tenant(organization.value, account.value)
 const call = take(decodeModelCallId('mcall_receive'))
-const request = readRecordFixture('pi-ai-openai', OPENAI_RECORDS[0]).request
+const request = readLabFixture(LAB_OPENAI_RESPONSES).request
 const demand: SendDemand<unknown> = {
   principal: null,
   tenant: scope,

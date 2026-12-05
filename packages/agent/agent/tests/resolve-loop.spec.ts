@@ -19,6 +19,7 @@ function holding(version: string) {
       asked.push({ name: input.name, version: input.version })
       return succeed(held(version))
     },
+    facts: async () => succeed({ definitions: { kind: 'any' }, modelKinds: { kind: 'any' } }),
   }
   return { asked, definitions }
 }
@@ -40,7 +41,10 @@ describe('resolving a loop by name (Agent SPEC「选与采用」)', () => {
 
   it('passes the failure of the port on', async () => {
     const failure = { kind: 'invalid', field: 'loop', reason: 'no loop definition is named mine' }
-    const definitions = { resolve: async () => fail(failure) } as LoopDefinitions<string>
+    const definitions = {
+      resolve: async () => fail(failure),
+      facts: async () => fail(failure),
+    } as LoopDefinitions<string>
     expect(await resolveLoop(definitions, { ...access, name: 'mine', version: '1' })).toEqual({
       failure,
     })

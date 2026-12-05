@@ -29,6 +29,7 @@ export abstract class DispatchReconcilingService extends Service implements Disp
   abstract readonly advance: DispatchReconciling['advance']
   abstract readonly reconcile: DispatchReconciling['reconcile']
   abstract readonly dispatcherArchived: DispatchReconciling['dispatcherArchived']
+  abstract readonly callWithdrawn: DispatchReconciling['callWithdrawn']
 }
 export const dispatchReconcilingKey = DispatchReconcilingService.provide
 

@@ -1,8 +1,9 @@
 import type { ToolExecutionContext, ToolExecutionScope } from '@omne-harness/tool-contract/provider'
 
-/** Why a name is not selected; `unknown`: a change was sent and whether it landed is not known. */
+/** Why a name is not selected; `unfit`: the Agent definition of the session does not allow the loop or cannot give what it uses; `unknown`: a change was sent and whether it landed is not known. */
 export type LoopsFailure =
   | Readonly<{ kind: 'refused'; reason: 'unknown-name' | 'disabled' }>
+  | Readonly<{ kind: 'unfit'; missing: string }>
   | Readonly<{ kind: 'not-permitted' }>
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
   | Readonly<{ kind: 'unknown' }>

@@ -5,8 +5,10 @@ import { checkJsonSchema, RUNTIME_DATA_LIMITS } from './check.ts'
 import type { LoopPointPosition } from './extensions.ts'
 import { summaryProblem } from './judge-definition.ts'
 import { LOOP_DEFINITION_CATALOG } from './loop-catalog.ts'
+import { LOOP_NODE_SUMMARIES, loopNodeTable } from './loop-authoring.ts'
 import { parseLoopGraph } from './loop-check.ts'
-import type { LoopGraph, LoopRegion } from './loop-graph.ts'
+import { loopCalls, type LoopGraph, type LoopRegion } from './loop-graph.ts'
+import { LOOP_NAME, LOOP_NAME_TEXT, OFFICIAL_LOOP_NAME } from './loop-name.ts'
 import type { LoopData } from './loop-record.ts'
 
 export const LOOP_FILE = 'LOOP.md'
@@ -44,15 +46,12 @@ export type LoopDefinitionProblem = Readonly<{ code: LoopDefinitionRefusal; reas
 
 const BODY_KEYS = ['name', 'summary', 'description', 'graph', 'points', 'manifest']
 const POINT_KEYS = ['name', 'side', 'shape', 'allows', 'rewritable']
-const LOOP_NAME_TEXT = '[A-Za-z][A-Za-z0-9_-]{0,63}'
 const POINT_NAME_TEXT = '[a-z][a-z0-9_]{0,63}'
-const LOOP_NAME = new RegExp(`^${LOOP_NAME_TEXT}$`, 'u')
 const POINT_NAME = new RegExp(`^${POINT_NAME_TEXT}$`, 'u')
 /** <loop>.<point>, by the rules of both names. */
 export const LOOP_POINT_POSITION = new RegExp(`^${LOOP_NAME_TEXT}\\.${POINT_NAME_TEXT}$`, 'u')
 const MAX_POINTS = 32
-/** The name of the official loop: a session selects it like any other, and no tenant's loop takes it. */
-export const OFFICIAL_LOOP_NAME = 'default'
+export { OFFICIAL_LOOP_NAME }
 
 type Plain = Readonly<Record<string, unknown>>
 type Decoded<Value> = Outcome<Value, LoopDefinitionProblem>
@@ -213,12 +212,8 @@ function pointProblem(
   region: LoopRegion,
   points: readonly LoopPointDeclaration[],
 ): Decoded<never> | undefined {
-  for (const [name, node] of Object.entries(region.nodes)) {
-    if (node.kind === 'map') {
-      const inner = pointProblem(node.body, points)
-      if (inner !== undefined) return inner
-    }
-    if (node.kind !== 'call' || node.entry !== 'extend') continue
+  for (const [name, node] of loopCalls(region)) {
+    if (node.entry !== 'extend') continue
     const { point, side } = node.request
     const asked = point?.form === 'literal' ? point.value : null
     const declared = points.find(each => each.name === asked)
@@ -347,8 +342,10 @@ export const loopDefinitionCategoryDisplay: CategoryDisplay = Object.freeze({
     '  "review": { "kind": "extend", "point": "review", "side": "before", "object": "{\\"text\\": reply.text}",',
     '    "exits": { "passed": { "to": "end" }, "vetoed": { "to": "model", "back": "budget" } } },',
     '  "end": { "kind": "finish", "exits": { "vetoed": { "to": "model", "back": "budget" } } } } }',
-    'A graph is { start, vars?, nodes }. A node is { kind, its fields, exits }: exits gives every outcome of the node where to go. An exit is one route { to, when?, set?, back? } or a list of routes, each but the last with a when and the last without; the first whose when holds is taken. set writes variables of vars from expressions; every expression reads the variables, and in an exit also answer, what the node was answered. A route that goes back to a node already passed must bound the cycle: back is "budget" (the calls an execution may make bound it) or { "max": n, "exhausted": node }.',
-    'The kinds and their outcomes: take (the waiting input) has taken; with "wait": true it waits for a person and also has nobody. model (ask the model with the conversation so far) has reply, interrupted, no_reply, not_taken, rejected, needs_compaction, lost, blocked; the answer of reply has text and actions. act (field actions: the ids of actions one reply proposed) has done; its answer has outcomes. compact has done. tool (fields name, arguments) has result, failed, blocked. extend (fields point, side, object: hands the object to a point this definition declares) has passed, and on the side before also vetoed. finish (field reply, optional) ends the run and has vetoed. fail (fields reason, and cause "cannot-fit" or vetoable true when they apply) ends it failed. choice has evaluated and makes no call. map (fields over, join "settle" or "first", limit?, body: a graph run once for each item, reading item) has done, or won and none; return and raise end one run of a body.',
+    'A graph is { start, vars?, nodes }. A node is { kind, its fields, exits }: exits gives every outcome of the node where to go. An exit is one route { to, when?, set?, back? } or a list of routes, each but the last with a when and the last without; the first whose when holds is taken. set writes variables of vars from expressions. The fields of a node read only the variables. The when and set of an exit also read answer, what the node was answered. Inside a map body, item and index are also read. A body has vars of its own. It reads the variables around it and sets only its own. Its return node gives one value to the map. Expressions are CEL, and json(value) gives any value as JSON text. A route that goes back to a node already passed must bound the cycle: back is "budget" (the calls an execution may make bound it) or { "max": n, "exhausted": node }.',
+    'The kinds of node, their fields and their outcomes follow. ? marks an optional field. literal marks a field that takes a JSON value as written, not an expression.',
+    ...loopNodeTable(LOOP_DEFINITION_CATALOG, LOOP_NODE_SUMMARIES),
+    'choice makes no call and has evaluated. Its routes are tried in order. map (fields over, join "settle" or "first", limit?, body) runs body, a graph, once for each item of over, at most limit at a time. With join settle it has done, and answer.results has one { ok, value } or { ok, reason } for each item. With join first it has won (answer.value, answer.index) and none. return (field value) and raise (field reason) end one run of a body.',
     'A point is {name, side: before|after, shape, allows?, rewritable?}. shape is the JSON Schema of the object extend gives; allows lists what an extension there may do (rewrite, inject, veto, ask) and rewritable the paths a rewrite may change.',
     'Publishing checks the whole graph and refuses it with every node and exit that is wrong. Published, a session takes it with /loop <name> or with Loops use; the run after that goes by it.',
   ].join('\n'),

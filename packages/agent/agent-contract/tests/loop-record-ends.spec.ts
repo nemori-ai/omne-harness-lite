@@ -41,3 +41,11 @@ describe('the end a loop asks for, as the record holds it', () => {
     expect(decodeLoopRecordEntry(JSON.parse(JSON.stringify(entry)))).toEqual({ ok: entry })
   })
 })
+
+describe('a withdrawal in the record (C208)', () => {
+  it('reads back as written, and is refused when it names no call', () => {
+    const entry = { kind: 'withdrawing', call: 4, of: 2 } as const
+    expect(decodeLoopRecordEntry(JSON.parse(JSON.stringify(entry)))).toEqual({ ok: entry })
+    expect('failure' in decodeLoopRecordEntry({ kind: 'withdrawing', call: 4, of: 0 })).toBe(true)
+  })
+})

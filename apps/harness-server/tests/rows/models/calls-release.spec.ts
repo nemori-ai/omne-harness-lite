@@ -14,8 +14,12 @@ const PROMPT = 'models-call-prompt: name one prime number'
 const ASK = {
   state: 'The build passed on the last commit.',
   questions: {
-    passed: { type: 'choice', criteria: { holds: 'it passed', fails: 'it did not' } },
-    Alive: { type: 'noul' },
+    passed: {
+      type: 'choice',
+      instructions: 'Did the build pass?',
+      criteria: { holds: 'it passed', fails: 'it did not' },
+    },
+    Alive: { type: 'noul', instructions: 'Is the service alive?' },
   },
 }
 

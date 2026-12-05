@@ -37,6 +37,8 @@ describe('hygiene-document-allowlist', () => {
     'packages/model/tokenizer-tiktoken/verification/proofs/executor.md',
     'packages/plugin/plugin-host-local/skills/skin-authoring/SKILL.md',
     'packages/skills/skill-host-local/skills/skill-authoring/references/format.md',
+    'packages/agent/agent-contract/examples/loops/live-front/LOOP.md',
+    'packages/agent/agent-contract/examples/loops/live-front/worker/LOOP.md',
   ])('accepts %s', path => {
     expect(isAllowedDocument(path, open)).toBe(true)
   })
@@ -64,6 +66,9 @@ describe('hygiene-document-allowlist', () => {
     'packages/skills/skill-host-local/skills/skill-authoring/scripts/notes.md',
     'packages/plugin/plugin-host-local/skills/SKILL.md',
     'packages/plugin/skills/skin-authoring/SKILL.md',
+    'packages/agent/agent-contract/examples/loops/live-front/notes.md',
+    'packages/agent/agent-contract/examples/LOOP.md',
+    'packages/agent/agent-contract/examples/loops/a/b/c/LOOP.md',
   ])('rejects %s', path => {
     expect(isAllowedDocument(path, open)).toBe(false)
   })

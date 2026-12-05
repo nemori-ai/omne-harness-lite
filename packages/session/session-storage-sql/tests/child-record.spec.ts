@@ -76,19 +76,21 @@ describe('a child session and its record in the parent are one storage commit (S
     expect(recorded(a, 'session-1')).toBe(1)
   })
 
-  it('keeps the root and counts the layers, and refuses the third layer leaving nothing', async () => {
+  it('keeps the root and counts the layers, and refuses the fourth layer leaving nothing', async () => {
     const a = await app()
     await a.create(TENANT_A)
     await a.create(TENANT_A, 'child-1', childOf('session-1'))
     await a.create(TENANT_A, 'child-2', childOf('child-1'))
     expect((await work(a, 'child-2')).tree).toEqual({ root: sessionId('session-1'), depth: 2 })
     expect((await work(a, 'child-1')).children).toEqual([sessionId('child-2')])
+    await a.create(TENANT_A, 'child-3', childOf('child-2'))
+    expect((await work(a, 'child-3')).tree).toEqual({ root: sessionId('session-1'), depth: 3 })
     const count = journals(a)
-    expect(await a.create(TENANT_A, 'child-3', childOf('child-2'))).toEqual({
-      failure: { kind: 'invalid', field: 'creation.relation', reason: 'the depth would exceed 2' },
+    expect(await a.create(TENANT_A, 'child-4', childOf('child-3'))).toEqual({
+      failure: { kind: 'invalid', field: 'creation.relation', reason: 'the depth would exceed 3' },
     })
     expect(journals(a)).toBe(count)
-    expect(recorded(a, 'child-2')).toBe(0)
+    expect(recorded(a, 'child-3')).toBe(0)
   })
 
   it('refuses a child of an archived parent and of a parent the tenant does not have', async () => {

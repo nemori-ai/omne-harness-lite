@@ -101,12 +101,20 @@ describe('the wait contract of the report of a dispatch', () => {
         dispatch: accepted.id,
         session: accepted.session,
         expectation: 'three lines',
+        shaped: false,
         ...shown,
       })
       expect(await judge('response', answer)).toBe('valid')
       expect(plain(reportWaitAnswer(outcome))).toMatchObject({ expectation: null })
     },
   )
+
+  it('says the report was held to a shape when the dispatcher declared one', async () => {
+    const shape = { type: 'object', properties: {}, required: [], additionalProperties: false }
+    const answer = reportWaitAnswer({ ...reported, shape })
+    expect(plain(answer)).toMatchObject({ shaped: true })
+    expect(await judge('response', answer)).toBe('valid')
+  })
 
   it.each([
     ['plain text', 'a'.repeat(200_000), false],
@@ -170,6 +178,7 @@ describe('the wait contract of the report of a dispatch', () => {
       { expectation: { kind: 'number', lexeme: '3' } as JsonValue },
     ],
     ['a member the response does not have', { more: text('x') }],
+    ['a shaped mark that is not a boolean', { shaped: text('yes') }],
   ])('does not take %s as a response', async (_name, change) => {
     const members = {
       dispatch: text(accepted.id),
@@ -178,6 +187,7 @@ describe('the wait contract of the report of a dispatch', () => {
       report: { kind: 'null' } as JsonValue,
       failure: { kind: 'null' } as JsonValue,
       expectation: { kind: 'null' } as JsonValue,
+      shaped: flag(false),
     }
     expect(await judge('response', object(members))).toBe('valid')
     expect(await judge('response', object({ ...members, ...change }))).not.toBe('valid')

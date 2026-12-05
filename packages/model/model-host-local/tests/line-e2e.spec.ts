@@ -17,6 +17,7 @@ import {
   CONSUMER,
   MAX_COMMAND_BYTES,
   REQUIRED,
+  ROUTE,
   TENANT,
   assembleLine,
   callOf,
@@ -31,7 +32,12 @@ import {
   type LineTree,
 } from './support/line-assembly.ts'
 import { PLACEHOLDER, decoded, isGatewayPath } from './support/local-host.ts'
-import { RECORD_CASES, firstRoundRequest, readRecording } from './support/recording-cases.ts'
+import {
+  RECORD_CASES,
+  firstRoundRequest,
+  modelOf,
+  readRecording,
+} from './support/recording-cases.ts'
 
 const CASE = 'openai-tool-call'
 const RECORDING = readRecording(
@@ -40,7 +46,7 @@ const RECORDING = readRecording(
 
 const sse = (value: unknown) => `data: ${JSON.stringify(value)}\n\n`
 const HEAD = sse({
-  model: 'openai/gpt-5.6-sol',
+  model: ROUTE,
   provider: 'OpenAI',
   choices: [{ delta: { content: 'partial answer' } }],
 })
@@ -196,7 +202,9 @@ describe('the Model line in one process', () => {
       expect(server.requests).toHaveLength(requestsBefore)
       expect(line.log).not.toContain('exchange-stopped')
       expect(request.profile).toEqual(line.profile.adoption)
-      expect(request.suppliers.map(supplier => supplier.model)).toEqual([RECORD_CASES[CASE].model])
+      expect(request.suppliers.map(supplier => supplier.model)).toEqual([
+        modelOf(RECORD_CASES[CASE]),
+      ])
       expect(request.messages).toEqual(recorded.messages)
       expect(request.tools).toEqual(recorded.tools)
       expect(request.parameters).toEqual(recorded.parameters)

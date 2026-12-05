@@ -54,7 +54,6 @@ import {
   agentModelReceptionTargetsKey,
   agentReceivedCommitsKey,
 } from '@omne-harness/agent-cordis-contract/cordis'
-import { unchosenLoops } from '@omne-harness/agent-contract/testing'
 import { tenantCodec, tenantEquals, type TenantId } from '@omne-harness/legal-identity'
 import {
   judgeMessage,
@@ -160,6 +159,7 @@ import {
   SessionAccessCheckService,
   SessionClockService,
   SessionContextInputService,
+  SessionDerivedInputsService,
   SessionDelegatedTransactionsService,
   SessionEvidenceBridgeService,
   SessionIdentityBridgeService,
@@ -316,7 +316,21 @@ export type SeenCommit = Readonly<{
   participants: readonly string[]
   result: CommitResultV2
   log: Readonly<{ execution: string; sequence: string | null }> | null
+  /** The hand-over this commit would record a receipt of, when it is one. */
+  handover: Readonly<{ execution: string; input: string }> | null
 }>
+
+type HandoverFact = Readonly<{ kind?: unknown; execution?: unknown; input?: unknown }>
+
+function handoverOf(command: Readonly<{ facts?: unknown }>): SeenCommit['handover'] {
+  const facts = command.facts as
+    | { intent?: unknown; command?: { kind?: unknown; input?: { fact?: HandoverFact } } }
+    | undefined
+  const fact = facts?.intent === 'command' ? facts.command?.input?.fact : undefined
+  return facts?.command?.kind === 'receive' && fact?.kind === 'input-handover'
+    ? { execution: String(fact.execution), input: String(fact.input) }
+    : null
+}
 
 function logOf(command: Readonly<{ facts?: unknown }>): SeenCommit['log'] {
   const facts = command.facts as Readonly<Record<string, unknown>> | undefined
@@ -453,7 +467,7 @@ export type LineWorldOptions = Readonly<{
   wrapModelReceiver?: (receiver: AgentModelReceiver<unknown>) => AgentModelReceiver<unknown>
   journalReport?: (report: JournalPublicationReport) => void
   // The loop ports beside the Session's loop journal; without them no session chooses a loop.
-  loops?: Omit<ReturnType<typeof unchosenLoops<unknown>>, 'journal' | 'runs'>
+  loops?: ReturnType<typeof defaultLoops>
   /** The assembly starts its business rows with these tenants deployed, as a process start does. */
   deployedTenants?: readonly TenantId[]
   /** The compaction service; without it a scripted provider answers unavailable. */
@@ -565,6 +579,7 @@ export async function openLineWorld(options: LineWorldOptions = {}) {
         participants: request.commands.map(item => item.participant),
         result,
         log: request.commands.map(logOf).find(item => item !== null) ?? null,
+        handover: request.commands.map(handoverOf).find(item => item !== null) ?? null,
       })
       return result
     },
@@ -671,6 +686,7 @@ export async function openLineWorld(options: LineWorldOptions = {}) {
     [SessionContextInputService, createMemorySessionContextInput<string>(), 'ContextInput'],
     [SessionIdleInputService, idle, 'IdleInput'],
     [SessionClockService, sessionClock, 'Clock'],
+    [SessionDerivedInputsService, testingDerivedInputs(), 'DerivedInputs'],
     [SessionNotifierService, createMemorySessionNotifier(), 'Notifier'],
     [ScopeReleasePortService, createMemoryScopeRelease(), 'ScopeRelease'],
   ] as const)
@@ -732,6 +748,7 @@ export async function openLineWorld(options: LineWorldOptions = {}) {
       type: 'master',
       summary: 'Works on what the person asks for.',
       name: 'assistant',
+      references: (options.loops ?? defaultLoops()).references(),
     } as never,
     extensions: [],
   })

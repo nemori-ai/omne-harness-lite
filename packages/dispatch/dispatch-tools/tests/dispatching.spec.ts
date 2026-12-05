@@ -6,6 +6,7 @@ import {
 } from '@omne-harness/dispatch-tool'
 import { writeJsonText } from '@omne-harness/json-text'
 import { DISPATCH_CLOSED_RESULT, dispatchExecutor } from '../src/dispatching.ts'
+import { saidSegment } from '../src/program.ts'
 import { attachAgents } from '../src/port.ts'
 import type { ArgumentsOf } from '../src/protocol.ts'
 import { CONTEXT, dispatchOf, done, refused, world } from './world.ts'
@@ -49,10 +50,54 @@ describe('the dispatch command: the first segment', () => {
           agent: 'helper',
           instruction: 'work 1',
           expectation: 'three lines',
+          shape: null,
           call: 'call-1',
         },
       ],
     ])
+  })
+
+  it('names the loop of the new session in the request when the call names one, and leaves it out otherwise', async () => {
+    const w = world({ dispatch: async () => done(dispatchOf()) })
+    const named = { ...ARGS, params: { ...ARGS.params, loop: 'careful' } }
+    await dispatchExecutor.initial(named, null, segment(w))
+    expect(w.made('dispatch')).toMatchObject([[CONTEXT, { agent: 'helper', loop: 'careful' }]])
+    const plain = world({ dispatch: async () => done(dispatchOf()) })
+    await dispatchExecutor.initial(ARGS, null, segment(plain))
+    expect(plain.made('dispatch')[0]?.[1]).not.toHaveProperty('loop')
+  })
+
+  it('a loop that does not fit the agent definition fails the call with what is missing, and does not suspend (DP-13)', async () => {
+    const detail = 'the definition references no tool named Shell'
+    const w = world({ dispatch: async () => ({ kind: 'refused', reason: 'loop-unfit', detail }) })
+    const first = await dispatchExecutor.initial(ARGS, null, segment(w))
+    expect(first).toEqual({
+      failure: {
+        kind: 'invalid',
+        reason: `loop-unfit: the loop does not fit that agent definition: ${detail}; name another loop, or leave loop out`,
+      },
+    })
+    const silent = world({ dispatch: async () => ({ kind: 'refused', reason: 'loop-unfit' }) })
+    expect(await dispatchExecutor.initial(ARGS, null, segment(silent))).toEqual({
+      failure: {
+        kind: 'invalid',
+        reason:
+          'loop-unfit: the loop does not fit that agent definition: it does not say what is missing; name another loop, or leave loop out',
+      },
+    })
+  })
+
+  it('a shape the report cannot be held to fails the call with where, and does not suspend', async () => {
+    const detail = 'the schema at /properties/n has no type'
+    const w = world({
+      dispatch: async () => ({ kind: 'refused', reason: 'shape-outside-subset', detail }),
+    })
+    expect(await dispatchExecutor.initial(ARGS, null, segment(w))).toEqual({
+      failure: {
+        kind: 'invalid',
+        reason: `shape-outside-subset: the shape is not one the report can be held to: ${detail}`,
+      },
+    })
   })
 
   it('suspends the same way on a dispatch that is recalled', async () => {
@@ -132,6 +177,40 @@ describe('the dispatch command: the segment after the wait', () => {
       reportIs: 'what the dispatched agent handed back',
       expectation: 'three lines',
     })
+  })
+
+  it('gives the value of a report held to a shape beside its text; a cut one has no value', async () => {
+    const shape = {
+      type: 'object',
+      properties: { n: { type: 'integer' } },
+      required: ['n'],
+      additionalProperties: false,
+    }
+    const reported = dispatchOf({
+      state: 'reported',
+      report: { text: '{"n": 2}', origin: 'report' },
+      shape,
+    })
+    const result = await resume(answered(reported))
+    if (!('ok' in result) || result.ok.kind !== 'completed') throw new Error(JSON.stringify(result))
+    expect(JSON.parse(result.ok.value.split('\n').slice(1).join('\n'))).toMatchObject({
+      report: '{"n": 2}',
+      value: { n: 2 },
+    })
+    const long = `{"n": 2, "pad": "${'a'.repeat(450_000)}"}`
+    const cut = dispatchOf({ state: 'reported', report: { text: long, origin: 'report' }, shape })
+    const cutResult = await resume(answered(cut))
+    if (!('ok' in cutResult) || cutResult.ok.kind !== 'completed') throw new Error('not completed')
+    expect(JSON.parse(cutResult.ok.value.split('\n').slice(1).join('\n'))).not.toHaveProperty(
+      'value',
+    )
+  })
+
+  it('names the shape of the report in the request when the call declares one', async () => {
+    const shape = { type: 'object', properties: {}, required: [], additionalProperties: false }
+    const w = world({ dispatch: async () => done(dispatchOf()) })
+    await dispatchExecutor.initial({ ...ARGS, params: { ...ARGS.params, shape } }, null, segment(w))
+    expect(w.made('dispatch')).toMatchObject([[CONTEXT, { shape }]])
   })
 
   it('says when the report is the last reply of the run, and when it was cut', async () => {
@@ -233,5 +312,16 @@ describe('the dispatch command: the segment after the wait', () => {
     expect(result).toEqual({
       failure: { kind: 'invalid', reason: 'the kept state of the dispatch call is not readable' },
     })
+  })
+})
+
+describe('the result of a dispatch as an open command ends it', () => {
+  it('carries the value of its text to every caller; a segment that has not ended passes through', () => {
+    const text = 'done Agents dispatch\n{"dispatch":"d-1","state":"reported"}'
+    expect(saidSegment({ ok: { kind: 'completed', value: text } } as never)).toEqual({
+      ok: { kind: 'completed', value: { text, data: { dispatch: 'd-1', state: 'reported' } } },
+    })
+    const suspended = { ok: { kind: 'suspended', state: 'kept' } } as never
+    expect(saidSegment(suspended)).toBe(suspended)
   })
 })

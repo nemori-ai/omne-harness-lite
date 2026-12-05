@@ -1,9 +1,12 @@
 import {
   decideAccept,
   dispatchRequestSchema,
+  reportShapeDefect,
   type AcceptFacts,
+  type AcceptRefusal,
   type CallContext,
   type Dispatch,
+  type DispatchLoop,
   type DispatchRequest,
   type Dispatching,
 } from '@omne-harness/dispatch-contract'
@@ -12,8 +15,33 @@ import { dispatchIdOf } from './identity.ts'
 import type { ContextMoment, PortRead } from './ports.ts'
 
 const NO_COPY: PortRead<ContextMoment> = { kind: 'read', value: { kind: 'none' } }
+const CONFLICT = { kind: 'refused', reason: 'conflict' } as const
 
-type Judged = Readonly<{ facts: AcceptFacts; context: string | null }>
+/** The loop a request names, as judged: none named, the loop to register, or what is missing. */
+type LoopJudged =
+  | Readonly<{ fact: 'none' }>
+  | Readonly<{ fact: 'fits'; loop: DispatchLoop }>
+  | Readonly<{ fact: 'unfit'; detail: string }>
+const NO_LOOP: LoopJudged = { fact: 'none' }
+
+type Judged = Readonly<{ facts: AcceptFacts; context: string | null; loop: LoopJudged }>
+
+/** A loop is judged against a definition the tenant sees (`seen`); without one the refusal is of the definition. Null: not readable now. */
+async function loopJudged(
+  env: Environment,
+  ctx: CallContext,
+  request: DispatchRequest,
+  seen: boolean,
+): Promise<LoopJudged | null> {
+  const name = request.loop ?? null
+  if (name === null || !seen) return NO_LOOP
+  const asked = { loop: name, agent: request.agent }
+  const fit = await env.definitions.loopFit(ctx.tenant, asked, ctx.session)
+  if (fit.kind !== 'read') return null
+  return fit.value.kind === 'fits'
+    ? { fact: 'fits', loop: { name, basis: fit.value.basis } }
+    : { fact: 'unfit', detail: fit.value.detail }
+}
 
 async function factsOf(
   env: Environment,
@@ -27,19 +55,52 @@ async function factsOf(
     env.store.openOf(tenant, session),
   ])
   if (row.kind !== 'read' || type.kind !== 'read' || open.kind !== 'read') return null
+  const loop = await loopJudged(env, ctx, request, type.value !== null)
+  if (loop === null) return null
   const spawn = request.mode === 'spawn'
   const copy = spawn ? await env.copies.moment(tenant, session, ctx.asking) : NO_COPY
   if (copy.kind !== 'read') return null
   const facts: AcceptFacts = {
     mode: request.mode,
     permitted: true,
-    dispatcher: row.value ?? { depth: 0, archived: true },
+    dispatcher: row.value ?? { deepest: false, archived: true },
     agentType: type.value,
     open: open.value,
     maxOpen: env.limits.maxOpen,
     contextCopy: copy.value.kind === 'moment' ? 'given' : copy.value.kind,
+    loop: loop.fact,
   }
-  return { facts, context: copy.value.kind === 'moment' ? copy.value.moment : null }
+  return { facts, context: copy.value.kind === 'moment' ? copy.value.moment : null, loop }
+}
+
+/** What is missing is said only with the refusal it explains. */
+function refusalOf(reason: AcceptRefusal, loop: LoopJudged) {
+  return reason === 'loop-unfit' && loop.fact === 'unfit'
+    ? ({ kind: 'refused', reason, detail: loop.detail } as const)
+    : ({ kind: 'refused', reason } as const)
+}
+
+type Offer = Readonly<{ offer: Dispatch }>
+
+/** A dispatch already registered keeps the loop and the shape it was accepted with: nothing is judged again, and naming another is another request. */
+function keptOffer(proposed: Dispatch, known: Dispatch, request: DispatchRequest) {
+  if (known.loop?.name !== (request.loop ?? undefined)) return CONFLICT
+  if (JSON.stringify(known.shape) !== JSON.stringify(proposed.shape)) return CONFLICT
+  return { offer: Object.freeze({ ...proposed, loop: known.loop }) } satisfies Offer
+}
+
+async function judgedOffer(
+  env: Environment,
+  ctx: CallContext,
+  request: DispatchRequest,
+  proposed: Dispatch,
+) {
+  const judged = await factsOf(env, ctx, request).catch(() => null)
+  if (judged === null) return UNAVAILABLE
+  const decision = decideAccept(judged.facts)
+  if (decision.kind === 'refuse') return refusalOf(decision.reason, judged.loop)
+  const loop = judged.loop.fact === 'fits' ? judged.loop.loop : null
+  return { offer: Object.freeze({ ...proposed, context: judged.context, loop }) } satisfies Offer
 }
 
 function candidate(env: Environment, ctx: CallContext, request: DispatchRequest): Dispatch {
@@ -54,6 +115,7 @@ function candidate(env: Environment, ctx: CallContext, request: DispatchRequest)
     agent: request.agent,
     instruction: request.instruction,
     expectation: request.expectation ?? null,
+    shape: request.shape ?? null,
     context: null,
     session: env.sessions.sessionOf(ctx.tenant, id),
     state: 'accepted',
@@ -62,6 +124,7 @@ function candidate(env: Environment, ctx: CallContext, request: DispatchRequest)
     stop: null,
     delivery: null,
     notice: null,
+    loop: null,
     acceptedAt: now,
     changedAt: now,
   })
@@ -76,23 +139,23 @@ export function createAccepting(env: Environment): Pick<Dispatching, 'dispatch'>
       const blocked = await env.permit(ctx, 'dispatch')
       if (blocked !== null) return blocked
       const request = parsed.data
+      const defect = request.shape == null ? null : reportShapeDefect(request.shape)
+      if (defect !== null)
+        return { kind: 'refused', reason: 'shape-outside-subset', detail: defect }
       const proposed = candidate(env, ctx, request)
       const known = await env.store.dispatch(ctx.tenant, proposed.id)
       if (known.kind !== 'read') return UNAVAILABLE
-      let asked = proposed
-      if (known.value === null) {
-        const judged = await factsOf(env, ctx, request).catch(() => null)
-        if (judged === null) return UNAVAILABLE
-        const decision = decideAccept(judged.facts)
-        if (decision.kind === 'refuse') return { kind: 'refused', reason: decision.reason }
-        asked = Object.freeze({ ...proposed, context: judged.context })
-      }
+      const offered =
+        known.value === null
+          ? await judgedOffer(env, ctx, request, proposed)
+          : keptOffer(proposed, known.value, request)
+      if (!('offer' in offered)) return offered
       const { maxOpen } = env.limits
-      const answer = await env.store.accept(ctx.tenant, { dispatch: asked, maxOpen })
+      const answer = await env.store.accept(ctx.tenant, { dispatch: offered.offer, maxOpen })
       if (answer.kind === 'unknown') return UNKNOWN
       if (answer.kind === 'rolled-back') return UNAVAILABLE
       const result = answer.value
-      if (result.kind === 'conflict') return { kind: 'refused', reason: 'conflict' }
+      if (result.kind === 'conflict') return CONFLICT
       if (result.kind === 'too-many-open') return { kind: 'refused', reason: 'too-many-open' }
       const dispatch = await env.afterSteps(ctx.tenant, result.dispatch)
       return done(dispatch, result.kind === 'recalled')

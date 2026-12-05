@@ -26,3 +26,8 @@ it('the root entry exports the families, the profiles, the resources, the record
     'openAiTokenizerResources',
   ])
 })
+
+it('the subpath entry testing exports the family over a given record table', async () => {
+  const testing: object = await import('@omne-harness/pi-ai-openai/testing')
+  expect(Object.keys(testing).toSorted()).toEqual(['defineOpenAiFamily'])
+})

@@ -12,8 +12,9 @@ import {
 } from '@omne-harness/agent-contract'
 import { judgeMessage } from '@omne-harness/message'
 import { succeed, type Outcome } from '@omne-harness/operation-result'
-import { agentEvidence, stepOf } from '../identities.ts'
+import { agentEvidence, invocationParts, liveOperation, stepOf } from '../identities.ts'
 import type { LoopDrive, Step } from './drive.ts'
+import { attemptOf, modelSeat } from './model-call.ts'
 import { passKey, openChain, vetoReason } from './passes.ts'
 import { loopAction } from './requests.ts'
 import type { Committed } from './writes.ts'
@@ -73,6 +74,8 @@ export function causeRecord(execution: string, failure: FixedFailure, call: numb
 }
 
 const owes = (view: LoopRecordView) => loopObligations(view).length > 0
+const owesBesidesLive = (view: LoopRecordView) =>
+  loopObligations(view).some(duty => !view.openLive.includes(duty.call))
 
 function untaken(outcome: Ending, veto: string): Ending {
   if (outcome.kind !== 'fail') return outcome
@@ -83,7 +86,7 @@ function untaken(outcome: Ending, veto: string): Ending {
 const unread = (call: number) =>
   ({ kind: 'agent-pass', call, point: 'after_terminal', action: null, chain: [] }) as const
 
-// How a loop execution ends (Agent SPEC「收尾」), whatever the candidate; a cancel closes its duties, not waits.
+// How a loop execution ends (Agent SPEC「收尾」), whatever the candidate; a cancel closes its duties, not waits, save an open live call.
 export class EndSteps<P, B extends ContentBlock> {
   private readonly host: LoopDrive<P, B>
 
@@ -99,7 +102,7 @@ export class EndSteps<P, B extends ContentBlock> {
     reply: string | null = null,
     vetoable = false,
   ): Promise<Step> {
-    if (owes(view)) return 'idle'
+    if (owesBesidesLive(view)) return 'idle'
     const ending = outcome.kind === 'fail' ? outcome : ({ kind: 'complete' } as const)
     const target = { kind: 'finish', outcome: ending } as const
     const issued: LoopRecordEntry = {
@@ -129,6 +132,8 @@ export class EndSteps<P, B extends ContentBlock> {
     const call = asked ? candidate.call : 0
     const invalidated = await this.invalidated(read, view, call)
     if (invalidated !== null) return invalidated
+    const live = await this.liveOpen(view, 'end')
+    if (live !== null) return live
     if (owes(view)) return 'idle'
     if (asked && outcome.kind === 'complete') {
       const waiting = await this.inputWaits(read)
@@ -185,6 +190,8 @@ export class EndSteps<P, B extends ContentBlock> {
     view: LoopRecordView,
     control: AgentOperationId,
   ): Promise<Step> {
+    const live = await this.liveOpen(view, 'cancel')
+    if (live !== null) return live
     const entries: LoopRecordEntry[] =
       view.state.kind === 'open' ? [{ kind: 'cancelled', control }] : []
     let unknown = false
@@ -212,6 +219,20 @@ export class EndSteps<P, B extends ContentBlock> {
       return entries.length > 0 ? this.host.commit(read, 0, phase, { append: entries }) : 'idle'
     const step = await this.written(read, 0, phase, entries, { kind: 'cancelled' })
     return step === 'changed' ? 'idle' : step
+  }
+
+  private async liveOpen(view: LoopRecordView, how: 'end' | 'cancel'): Promise<Step | null> {
+    if (view.openLive.length === 0) return null
+    if (how === 'end') for (const call of view.openLive) await this.endLive(view, call)
+    return 'idle'
+  }
+
+  private async endLive(view: LoopRecordView, call: number): Promise<void> {
+    const { access, execution, deps } = this.host
+    const { reference } = modelSeat(access.tenant, execution, call, attemptOf(view, call))
+    const { call: invocation } = invocationParts(reference, access.tenant)
+    const operation = liveOperation(execution, stepOf(call), 'end')
+    await deps.liveCalls?.end({ ...access, call: invocation, operation })
   }
 
   private async invalidated(

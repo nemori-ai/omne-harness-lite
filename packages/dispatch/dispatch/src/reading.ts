@@ -39,6 +39,7 @@ async function each(
 }
 
 const ARCHIVED: DispatchEvent = { kind: 'dispatcher-archived' }
+const WITHDRAW: DispatchEvent = { kind: 'withdraw' }
 
 export function createReconciling(env: Environment): DispatchReconciling {
   const { store, clock, advance } = env
@@ -54,6 +55,12 @@ export function createReconciling(env: Environment): DispatchReconciling {
       const states = ['accepted', 'started', 'reported'] as const
       const found = await store.list(tenant, { by: { dispatcher }, states })
       return each(found, item => withdrawOpen(tenant, item))
+    },
+    callWithdrawn: async (tenant, id) => {
+      const answer = await store.apply(tenant, { of: { id }, event: WITHDRAW, at: clock.now() })
+      if (answer.kind !== 'committed') return 'unavailable'
+      await advance(tenant, id).catch(() => undefined)
+      return 'done'
     },
   }
 }

@@ -61,6 +61,19 @@ describe('the graph an execution uses when nobody can be waited for', () => {
     })
   })
 
+  it('leaves a take that waits for named sources as it is, with its exits: it waits for no person (AG-61)', () => {
+    const raw = blockedThenWaits()
+    raw['nodes']['wait'] = {
+      kind: 'take',
+      wait: ['session.background-outcome'],
+      most: 1,
+      exits: { taken: { to: 'hear', back: 'budget' }, unreachable: { to: 'fail' } },
+    }
+    const attended = graphOf(raw)
+
+    expect(unattendedLoopGraph(attended).nodes['wait']).toEqual(attended.nodes['wait'])
+  })
+
   it('leaves every route into that node as it was, with what it sets and its bound', () => {
     const attended = graphOf(blockedThenWaits())
 
@@ -130,7 +143,9 @@ describe('the graph an execution uses when nobody can be waited for', () => {
   })
 
   it('is tried on graphs that wait for a person, at the top and beside maps', () => {
-    const graphs = fc.sample(regionArb(), RUNS).map(raw => graphOf(raw))
+    const graphs = fc
+      .sample(regionArb(), { ...RUNS, numRuns: 2 * RUNS.numRuns })
+      .map(raw => graphOf(raw))
     const waiting = graphs.filter(graph => Object.values(graph.nodes).some(waitsForPerson))
     const nested = graphs.filter(graph => regionsOf(graph).length > 1)
 

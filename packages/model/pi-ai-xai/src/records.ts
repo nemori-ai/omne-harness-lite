@@ -7,7 +7,7 @@ import type { XaiRecord } from './record.ts'
 const REASONING_FORMAT = 'grok-encrypted-v1'
 const MEASURED = '2026-12-04'
 
-const PARAMETERS: ParameterTable = {
+const PARAMETERS: Omit<ParameterTable, 'output-schema'> = {
   temperature: { support: 'unsupported' },
   'top-p': { support: 'unsupported' },
   'max-output-tokens': {
@@ -37,6 +37,8 @@ const PARAMETERS: ParameterTable = {
 // What differs between the two routes; every number is read from the route's own samples.
 type Route = Readonly<{
   model: string
+  /** What a request with an output schema came to on this route. */
+  outputSchema: 'fits' | 'rate-limited'
   cold: string
   efforts: string
   /** Input tokens with and without the encrypted item carried back: after a reply, after a changed prefix, after a tool call. */
@@ -45,7 +47,15 @@ type Route = Readonly<{
   cache: readonly [number, number, number, number]
 }>
 
-function notesOf(route: Route): Readonly<Record<RecordFact, string>> {
+type Fact = Exclude<RecordFact, 'output-schema'>
+
+const OUTPUT_SCHEMA_NOTES = {
+  fits: 'A schema with every keyword of the subset, and a three-property schema with a prompt that did not ask for JSON: both replies were JSON objects that fit the schema (the first plain request was rate-limited, 429).',
+  'rate-limited':
+    'Not measured: two plain and two nested requests were each rate-limited upstream (429). It states unsupported until a request shows otherwise.',
+} as const
+
+function notesOf(route: Route): Readonly<Record<Fact, string>> {
   const [details, bare, prefixed, prefixedBare, continued, continuedBare] = route.replay
   const [prefix, first, second, third] = route.cache
   return {
@@ -72,7 +82,7 @@ function record(route: Route): XaiRecord {
   const name = `x-ai/${route.model}`
   const evidence = `packages/model/pi-ai-xai/tests/fixtures/observations/${route.model}.json`
   const notes = notesOf(route)
-  const fact = (key: RecordFact) => ({ measuredAt: MEASURED, evidence, note: notes[key] })
+  const fact = (key: Fact) => ({ measuredAt: MEASURED, evidence, note: notes[key] })
   const provenance: RecordProvenance = {
     engine: fact('engine'),
     efforts: fact('efforts'),
@@ -84,10 +94,15 @@ function record(route: Route): XaiRecord {
     cache: fact('cache'),
     'system-placement': fact('system-placement'),
     'usage-fields': fact('usage-fields'),
+    'output-schema': {
+      measuredAt: '2026-12-04',
+      evidence: 'packages/model/pi-ai-xai/tests/fixtures/observations/output-schema.json',
+      note: OUTPUT_SCHEMA_NOTES[route.outputSchema],
+    },
   }
   return {
     name,
-    revision: '1',
+    revision: '2',
     status: 'current',
     route: { provider: 'openrouter', model: name },
     serving: { order: ['xai'], reports: ['xAI'] },
@@ -100,7 +115,18 @@ function record(route: Route): XaiRecord {
       usageTail: { maxFrames: 2 },
       toolNames: { rule: 'underscore/1', maxLength: 64 },
     },
-    parameters: PARAMETERS,
+    parameters: {
+      ...PARAMETERS,
+      'output-schema':
+        route.outputSchema === 'fits'
+          ? {
+              support: 'supported',
+              default: { kind: 'absent' },
+              accept: {},
+              wire: { field: 'response_format' },
+            }
+          : { support: 'unsupported' },
+    },
     extensions: [],
     replay: {
       declaration: {},
@@ -143,6 +169,7 @@ const NO_MAX = 'No Grok level is called max, so max is not sent'
 export const XAI_RECORDS: readonly XaiRecord[] = [
   record({
     model: 'grok-4.6',
+    outputSchema: 'rate-limited',
     cold: '1226',
     efforts: `${ACCEPTED}. ${NO_MAX}`,
     replay: [1523, 1252, 1530, 1259, 1689, 1381],
@@ -150,6 +177,7 @@ export const XAI_RECORDS: readonly XaiRecord[] = [
   }),
   record({
     model: 'grok-4.7',
+    outputSchema: 'fits',
     cold: '1226',
     efforts: `${ACCEPTED}. On a counting prompt the reasoning tokens were 487, 418, 527, 498 and 551 from low to max, and 518 without an effort (effort-hard-*): this verifies acceptance, not distinct levels. ${NO_MAX}`,
     replay: [1476, 1252, 1483, 1259, 1681, 1381],

@@ -31,11 +31,7 @@ import {
   type PiTransportLimits,
 } from '@omne-harness/pi-ai-transport'
 import { GATEWAY_END_MARKER } from '@omne-harness/pi-ai-transport/testing'
-import {
-  createOpenAiFamily,
-  OPENAI_RECORDS,
-  openAiTokenizerResources,
-} from '@omne-harness/pi-ai-openai'
+import { openAiTokenizerResources } from '@omne-harness/pi-ai-openai'
 import {
   createPiSendResources,
   SendResourceDefect,
@@ -43,7 +39,7 @@ import {
 } from '@omne-harness/model-host-local'
 import { SendResourceDefect as ModuleDefect, sendResourcesOver } from '../src/send-resources.ts'
 import { proofContext } from './support/proof-context.ts'
-import { readRecordFixture } from './support/records.ts'
+import { labFamilies, LAB_OPENAI_RESPONSES, readLabFixture } from './support/lab.ts'
 
 const executor = await testExecutor([openAiTokenizerResources()])
 
@@ -167,7 +163,7 @@ function observingFactory() {
   }
 }
 
-const REQUEST = readRecordFixture('pi-ai-openai', OPENAI_RECORDS[0]).request
+const REQUEST = readLabFixture(LAB_OPENAI_RESPONSES).request
 
 type Principal = Readonly<{ subject: string }>
 
@@ -545,8 +541,7 @@ describe('the ownership of a materialized transport', () => {
 
   it('refuses a pi materialized transport of another resource of the real pi transport', async () => {
     network = createNetworkResources({ maxConnections: 2, idleConnectionTimeoutMs: 1_000 })
-    const family = createOpenAiFamily({
-      tokenizer: openAiTokenizerResources(),
+    const families = labFamilies({
       executor,
       limits: {
         toolArguments: LIMITS.json,
@@ -564,7 +559,7 @@ describe('the ownership of a materialized transport', () => {
     })
     const resources = createPiSendResources<Principal>({
       network,
-      families: composeFamilies([family]),
+      families: composeFamilies(families),
       routes: {
         openrouter: {
           ...ROUTES.openrouter,

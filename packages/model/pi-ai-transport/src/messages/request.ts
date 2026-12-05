@@ -51,6 +51,7 @@ function parameterMembers(
   if (context.record.replay.binding === 'prefix')
     adaptive['block_binding'] = object({ prefix_mismatch_behavior: text('drop_block') })
   members['thinking'] = object(adaptive)
+  const output: Members = {}
   for (const param of params)
     switch (param.field) {
       case 'max_tokens':
@@ -64,11 +65,15 @@ function parameterMembers(
         members[param.field] = finite(param.value)
         continue
       case 'reasoning.effort':
-        members['output_config'] = object({ effort: text(param.value) })
+        output['effort'] = text(param.value)
+        continue
+      case 'response_format':
+        output['format'] = object({ type: text('json_schema'), schema: param.value })
         continue
       default:
         return { failure: { kind: 'unsupported', field: param.field, adapter: context.adapter } }
     }
+  if (Object.keys(output).length > 0) members['output_config'] = object(output)
   return { ok: members }
 }
 

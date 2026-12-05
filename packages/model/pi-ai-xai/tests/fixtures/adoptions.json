@@ -1,4 +1,4 @@
 [
-  {"name":"x-ai/grok-4.6","revision":"1","digest":"695e5e6e7358169141ad2b09bf30159bb3d8ac3829cfb3d2a5d81dccbd379796"},
-  {"name":"x-ai/grok-4.7","revision":"1","digest":"7cde2b0a198fbafd32bf173e0cf505a013e15eead069b465c0b43535b22a63ea"}
+  {"name":"x-ai/grok-4.6","revision":"2","digest":"919a18fd8b488bb3dfde59d8aa19dfa278fa170f4281c6aa38c3676b9c92755d"},
+  {"name":"x-ai/grok-4.7","revision":"2","digest":"909392d3cb3b4374d59979db125316afcea48f76f59b9e6f0072c889b5c22e8d"}
 ]

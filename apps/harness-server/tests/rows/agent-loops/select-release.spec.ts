@@ -77,7 +77,7 @@ describe('selecting a loop on the release tree', () => {
         ).toEqual({ outcome: 'no-change', body: { loop: 'careful' } })
         expect(await client['select-loop']({ ...target, controlId: 'c-3', loop: 'nope' })).toEqual({
           outcome: 'invalid',
-          body: { reason: 'unknown-name', detail: null },
+          body: { reason: 'unknown-name', detail: null, refusal: 'unknown-name' },
         })
         expect(await selected()).toBe('careful')
 

@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { succeed } from '@omne-harness/operation-result'
+import { awaitsOutcome } from '@omne-harness/agent-contract'
 import type {
   AgentExecutionId,
   AgentLoopJournal,
@@ -89,6 +90,8 @@ type Process = Readonly<{
   calls?: readonly string[]
   /** The compaction provider, kept across processes as its store would be; the loop compacts with it. */
   compacting?: Compacting
+  /** Tool answers the call the loop makes for itself with a background placeholder first, its result after. */
+  background?: boolean
 }>
 
 const RELEASE: DecisionCardDraft = {
@@ -99,6 +102,7 @@ const RELEASE: DecisionCardDraft = {
 
 async function openProcess(process: Process) {
   const { root, asked, lostContact, person, calls = ['call-read'], compacting } = process
+  const placed = process.background === true ? { background: true as const } : {}
   const loops = loopsOf({
     worker: compacting === undefined ? worker : compactingWorker,
   })
@@ -111,7 +115,10 @@ async function openProcess(process: Process) {
           earlier: 'session' as const,
           measure: (input: unknown) => Math.ceil(JSON.stringify(input).length / 4),
         }),
-    tool: () => ({ content: [replyText('readme', README)] }),
+    tool: (_index, { consumer }) => ({
+      content: [replyText('readme', README)],
+      ...(awaitsOutcome(consumer.position) ? placed : {}),
+    }),
     loops,
     ...(root === undefined ? {} : { root }),
     ...(lostContact === undefined
@@ -196,11 +203,17 @@ async function instanceOf(w: W2World, execution: AgentExecutionId) {
   return attachment.instance
 }
 
-async function straightRun(person?: Person, calls?: readonly string[], compaction = false) {
+async function straightRun(
+  person?: Person,
+  calls?: readonly string[],
+  compaction = false,
+  background = false,
+) {
   const asked = { count: 0 }
   const compacting = compaction ? scriptedCompaction(() => 'summary') : undefined
   const w = await openProcess({
     asked,
+    background,
     ...(person === undefined ? {} : { person }),
     ...(calls === undefined ? {} : { calls }),
     ...(compacting === undefined ? {} : { compacting }),
@@ -225,12 +238,14 @@ async function lostAfter(
   person?: Person,
   calls?: readonly string[],
   compaction = false,
+  background = false,
 ) {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'loop-crash-')))
   roots.push(root)
   const asked = { count: 0 }
   const compacting = compaction ? scriptedCompaction(() => 'summary') : undefined
   const seated = {
+    background,
     ...(person === undefined ? {} : { person }),
     ...(calls === undefined ? {} : { calls }),
     ...(compacting === undefined ? {} : { compacting }),
@@ -324,6 +339,20 @@ describe('C7: a loop execution loses its live drive after any commit', () => {
         ...same,
         settled: true,
       })
+  }, 900_000)
+})
+
+describe('C206: a loop call its node waits for, answered with a background placeholder first, loses its live drive after any commit', () => {
+  it('goes on from its record each time: the placeholder feeds nothing, the real outcome is fed once, and the record is the one of a call that never left the foreground', async () => {
+    const foreground = await straightRun()
+    const straight = await straightRun(undefined, undefined, false, true)
+    expect(straight).toEqual(foreground)
+    const { processed: _once, ...same } = straight
+    for (let freezeAfter = 1; freezeAfter < straight.commits; freezeAfter += 1)
+      expect({
+        freezeAfter,
+        ...unvoided(await lostAfter(freezeAfter, undefined, undefined, false, true)),
+      }).toEqual({ freezeAfter, ...same, settled: true })
   }, 900_000)
 })
 

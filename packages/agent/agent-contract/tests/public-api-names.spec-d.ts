@@ -437,7 +437,7 @@ describe('the discriminants of the evaluation chapter', () => {
     void model.call
     // @ts-expect-error Admission operation is encoded in the locator.
     void model.admission
-    expectTypeOf(model.purpose).toEqualTypeOf<ModelPurpose>()
+    expectTypeOf(model.purpose).toEqualTypeOf<ModelPurpose | 'live'>()
     expectTypeOf(tool.call).toEqualTypeOf<undefined>()
     expectTypeOf(tool.admission).toEqualTypeOf<undefined>()
     expectTypeOf(tool.purpose).toEqualTypeOf<'action'>()
@@ -1131,7 +1131,7 @@ describe('the discriminants of the Journal chapter', () => {
 
   it('the groups keep the capabilities apart: reading holds no write', () => {
     expectTypeOf<keyof AgentJournalReading<string>>().toEqualTypeOf<
-      'inputs' | 'query' | 'inputAcceptance' | 'output'
+      'inputs' | 'reach' | 'query' | 'inputAcceptance' | 'output'
     >()
     expectTypeOf<keyof AgentJournalAttachment<string>>().toEqualTypeOf<'attach' | 'detach'>()
     expectTypeOf<AgentJournalReading<string>['output']>().toEqualTypeOf<

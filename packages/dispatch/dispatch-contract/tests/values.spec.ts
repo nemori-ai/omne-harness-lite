@@ -31,6 +31,7 @@ const RECORD = {
   agent: 'helper',
   instruction: 'look into it',
   expectation: null,
+  shape: null,
   context: null,
   session: 'session-child',
   state: 'accepted',
@@ -79,7 +80,7 @@ describe('what a dispatch carries', () => {
     expect(takes(reportSchema, { text: 'ab', origin: 'report', more: 1 })).toBe(false)
   })
 
-  it.each(['session-not-created', 'run-failed', 'run-cancelled'])(
+  it.each(['session-not-created', 'run-failed', 'run-cancelled', 'report-unfit'])(
     'takes the failure cause %s with a detail up to its ceiling',
     cause => {
       expect(takes(failureSchema, { cause, detail: '' })).toBe(true)
@@ -165,5 +166,36 @@ describe('what is asked of the registry', () => {
     expect(takes(messageRequestSchema, { ...message, id: 'x'.repeat(201) })).toBe(false)
     for (const member of ['to', 'text', 'id'])
       expect(takes(messageRequestSchema, { ...message, [member]: '' })).toBe(false)
+  })
+})
+
+describe('the loop a dispatch names', () => {
+  const basis = {
+    owner: 'agent-loops',
+    record: 'careful',
+    revision: 'sha256:v1',
+    digest: 'sha256:v1',
+  }
+  const asked = { mode: 'delegate', agent: 'helper', instruction: 'do it', call: 'call-1' }
+
+  it('a request may name one loop by its name, or none', () => {
+    expect(takes(dispatchRequestSchema, asked)).toBe(true)
+    expect(takes(dispatchRequestSchema, { ...asked, loop: 'careful' })).toBe(true)
+    expect(takes(dispatchRequestSchema, { ...asked, loop: null })).toBe(true)
+    for (const loop of ['', 'not a name', 7])
+      expect(takes(dispatchRequestSchema, { ...asked, loop })).toBe(false)
+  })
+
+  it('a record keeps the name with the judgment it was accepted by; a record written before reads as naming none', () => {
+    expect(takes(dispatchSchema, { ...RECORD, loop: { name: 'careful', basis } })).toBe(true)
+    expect(takes(dispatchSchema, { ...RECORD, loop: { name: 'careful' } })).toBe(false)
+    expect(
+      takes(dispatchSchema, {
+        ...RECORD,
+        loop: { name: 'careful', basis: { ...basis, digest: '' } },
+      }),
+    ).toBe(false)
+    const { loop: _loop, ...before } = { ...RECORD, loop: null }
+    expect(dispatchSchema.parse(before).loop).toBeNull()
   })
 })

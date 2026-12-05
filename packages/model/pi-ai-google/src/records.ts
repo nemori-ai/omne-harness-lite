@@ -33,6 +33,12 @@ function parameters(maxOutput: string): ParameterTable {
     seed: { support: 'unsupported' },
     'frequency-penalty': { support: 'unsupported' },
     'presence-penalty': { support: 'unsupported' },
+    'output-schema': {
+      support: 'supported',
+      default: { kind: 'absent' },
+      accept: {},
+      wire: { field: 'response_format' },
+    },
   }
 }
 
@@ -52,7 +58,9 @@ type Route = Readonly<{
   cache: readonly [number, number, number]
 }>
 
-function notesOf(route: Route): Readonly<Record<RecordFact, string>> {
+type Fact = Exclude<RecordFact, 'output-schema'>
+
+function notesOf(route: Route): Readonly<Record<Fact, string>> {
   const [details, bare, prefixed, prefixedBare, continued, continuedBare] = route.replay
   const [prefix, second, third] = route.cache
   return {
@@ -78,7 +86,7 @@ function record(route: Route): GoogleRecord {
   const name = `google/${route.model}`
   const evidence = `packages/model/pi-ai-google/tests/fixtures/observations/${route.model}.json`
   const notes = notesOf(route)
-  const fact = (key: RecordFact) => ({ measuredAt: MEASURED, evidence, note: notes[key] })
+  const fact = (key: Fact) => ({ measuredAt: MEASURED, evidence, note: notes[key] })
   const provenance: RecordProvenance = {
     engine: fact('engine'),
     efforts: fact('efforts'),
@@ -90,10 +98,15 @@ function record(route: Route): GoogleRecord {
     cache: fact('cache'),
     'system-placement': fact('system-placement'),
     'usage-fields': fact('usage-fields'),
+    'output-schema': {
+      measuredAt: '2026-12-04',
+      evidence: 'packages/model/pi-ai-google/tests/fixtures/observations/output-schema.json',
+      note: 'A three-property schema with a prompt that did not ask for JSON, and a schema with every keyword of the subset: both replies were JSON objects that fit the schema.',
+    },
   }
   return {
     name,
-    revision: '1',
+    revision: '2',
     status: 'current',
     route: { provider: 'openrouter', model: name },
     serving: { order: [route.upstream], reports: [route.reports] },

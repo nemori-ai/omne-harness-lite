@@ -10,7 +10,7 @@ it('reports unavailable when text is sent from a file reference whose words are 
   const profile = officialGlmProfiles({
     retryPolicy: source,
     compactionTriggerPercent: '80',
-  }).find(p => p.suppliers[0].model === 'z-ai/glm-5.1')
+  }).find(p => p.suppliers[0].model === 'z-ai/glm-5.2')
   if (!profile) throw Error('text route missing')
   const declared = profile.suppliers[0]
   const supplier = {

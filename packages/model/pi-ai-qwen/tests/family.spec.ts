@@ -56,7 +56,7 @@ describe('acquire', () => {
     const supplier = supplierOf()
     for (const adoption of [
       { ...supplier.adoption, name: 'qwen/qwen3.8-omni' },
-      { ...supplier.adoption, revision: '2' },
+      { ...supplier.adoption, revision: '1' },
       { ...supplier.adoption, digest: '0'.repeat(64) },
     ])
       expect(await contributions.acquire({ ...supplier, adoption }, live())).toEqual({

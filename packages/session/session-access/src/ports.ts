@@ -151,22 +151,22 @@ export type ResourceSelections = Readonly<{
 }>
 
 export type LoopTargetCheck =
-  | Readonly<{ kind: 'selectable' }>
+  | Readonly<{ kind: 'selectable'; basis: DurableEvidence }>
   | Readonly<{
       kind: 'refused'
-      reason: 'unknown-name' | 'disabled'
+      reason: 'unknown-name' | 'disabled' | 'not-allowed' | 'unfit'
       detail: string | null
     }>
   | Readonly<{ kind: 'unavailable' }>
 
 export type LoopTargets = Readonly<{
   check(
-    input: Readonly<{ principal: Principal; tenant: TenantId; name: string }>,
+    input: Readonly<{ principal: Principal; tenant: TenantId; name: string; definition: Adoption }>,
   ): Promise<LoopTargetCheck>
 }>
 
 export type LoopSelectionReading =
-  | Readonly<{ kind: 'read'; loop: string | null; revision: string }>
+  | Readonly<{ kind: 'read'; loop: string | null; revision: string; definition: Adoption }>
   | Readonly<{ kind: 'refused'; failure: SessionFailure }>
   | Readonly<{ kind: 'unavailable' }>
 
