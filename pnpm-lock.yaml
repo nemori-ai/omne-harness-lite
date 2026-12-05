@@ -1129,6 +1129,9 @@ importers:
       '@omne-harness/pi-ai-anthropic':
         specifier: workspace:*
         version: link:../../packages/model/pi-ai-anthropic
+      '@omne-harness/pi-ai-bytedance':
+        specifier: workspace:*
+        version: link:../../packages/model/pi-ai-bytedance
       '@omne-harness/pi-ai-deepseek':
         specifier: workspace:*
         version: link:../../packages/model/pi-ai-deepseek
@@ -6488,6 +6491,9 @@ importers:
       '@omne-harness/pi-ai-anthropic':
         specifier: workspace:*
         version: link:../pi-ai-anthropic
+      '@omne-harness/pi-ai-bytedance':
+        specifier: workspace:*
+        version: link:../pi-ai-bytedance
       '@omne-harness/pi-ai-deepseek':
         specifier: workspace:*
         version: link:../pi-ai-deepseek
@@ -6749,6 +6755,25 @@ importers:
       js-tiktoken:
         specifier: 'catalog:'
         version: 1.0.21
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.13.6)(@vitest/coverage-v8@4.1.11)(happy-dom@21.0.4)(vite@8.3.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
+  packages/model/pi-ai-bytedance:
+    dependencies:
+      '@omne-harness/model-contract':
+        specifier: workspace:*
+        version: link:../model-contract
+      '@omne-harness/pi-ai-transport':
+        specifier: workspace:*
+        version: link:../pi-ai-transport
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.13.6
       typescript:
         specifier: 'catalog:'
         version: 7.0.2

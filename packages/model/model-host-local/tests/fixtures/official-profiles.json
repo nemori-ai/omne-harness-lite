@@ -6277,5 +6277,258 @@
         }
       }
     ]
+  },
+  {
+    "kind": "generation",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-bytedance/images",
+          "name": "bytedance-seed/seedream-5-5",
+          "revision": "1",
+          "digest": "e40ddbc03e8552d2953f0a5b85328521a51d63fcc012505d056f2feb34a8dcd3"
+        },
+        "provider": "openrouter",
+        "model": "bytedance-seed/seedream-5-5"
+      }
+    ],
+    "fallback": false,
+    "input": [
+      "text"
+    ],
+    "output": [
+      "image"
+    ],
+    "retryPolicy": {
+      "owner": "@omne-harness/model",
+      "name": "retry-policy/no-resend",
+      "revision": "1",
+      "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
+    },
+    "maxProducts": "1",
+    "parameters": [
+      {
+        "name": "prompt",
+        "required": true,
+        "value": {
+          "kind": "text",
+          "maxLength": "2000"
+        }
+      },
+      {
+        "name": "aspectRatio",
+        "required": false,
+        "value": {
+          "kind": "choice",
+          "values": [
+            "1:1",
+            "2:3",
+            "3:2",
+            "3:4",
+            "4:3",
+            "9:16",
+            "16:9"
+          ]
+        }
+      },
+      {
+        "name": "resolution",
+        "required": false,
+        "value": {
+          "kind": "choice",
+          "values": [
+            "1K",
+            "2K"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "kind": "generation",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-bytedance/videos",
+          "name": "bytedance/seedance-2.5",
+          "revision": "1",
+          "digest": "d0d34c6c8d1a87789b0b2d01c2cf28ef0ae54843cc9abee6e9a82886a5263264"
+        },
+        "provider": "openrouter",
+        "model": "bytedance/seedance-2.5"
+      }
+    ],
+    "fallback": false,
+    "input": [
+      "text"
+    ],
+    "output": [
+      "video"
+    ],
+    "retryPolicy": {
+      "owner": "@omne-harness/model",
+      "name": "retry-policy/no-resend",
+      "revision": "1",
+      "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
+    },
+    "maxProducts": "1",
+    "parameters": [
+      {
+        "name": "prompt",
+        "required": true,
+        "value": {
+          "kind": "text",
+          "maxLength": "2000"
+        }
+      },
+      {
+        "name": "durationSeconds",
+        "required": true,
+        "value": {
+          "kind": "choice",
+          "values": [
+            "4",
+            "5",
+            "6",
+            "8",
+            "10"
+          ]
+        }
+      },
+      {
+        "name": "resolution",
+        "required": false,
+        "value": {
+          "kind": "choice",
+          "values": [
+            "480p",
+            "720p",
+            "1080p"
+          ]
+        }
+      },
+      {
+        "name": "aspectRatio",
+        "required": false,
+        "value": {
+          "kind": "choice",
+          "values": [
+            "16:9",
+            "4:3",
+            "1:1",
+            "3:4",
+            "9:16",
+            "21:9"
+          ]
+        }
+      },
+      {
+        "name": "audio",
+        "required": false,
+        "value": {
+          "kind": "switch"
+        }
+      }
+    ]
+  },
+  {
+    "kind": "generation",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-bytedance/speech",
+          "name": "bytedance-seed/seed-tts-3-0",
+          "revision": "1",
+          "digest": "51023268c35aa19078cace584782ef6bb7a786f1e9c8e6518b59fa39764cb8d3"
+        },
+        "provider": "openrouter",
+        "model": "bytedance-seed/seed-tts-3-0"
+      }
+    ],
+    "fallback": false,
+    "input": [
+      "text"
+    ],
+    "output": [
+      "voice"
+    ],
+    "retryPolicy": {
+      "owner": "@omne-harness/model",
+      "name": "retry-policy/no-resend",
+      "revision": "1",
+      "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
+    },
+    "maxProducts": "1",
+    "parameters": [
+      {
+        "name": "text",
+        "required": true,
+        "value": {
+          "kind": "text",
+          "maxLength": "4096"
+        }
+      },
+      {
+        "name": "voice",
+        "required": false,
+        "value": {
+          "kind": "choice",
+          "values": [
+            "multi_female_skye_v3_uranus_bigtts",
+            "multi_male_ryan_v3_uranus_bigtts",
+            "multi_female_xinwenjieshuonv_v3_uranus_bigtts"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "kind": "generation",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-bytedance/speech",
+          "name": "bytedance-seed/seed-audio-1-5",
+          "revision": "1",
+          "digest": "d23f4985bd14e76a0e202979843c7b2f74c23a3f8bb3ec3bf2f88fa5e819a92e"
+        },
+        "provider": "openrouter",
+        "model": "bytedance-seed/seed-audio-1-5"
+      }
+    ],
+    "fallback": false,
+    "input": [
+      "text"
+    ],
+    "output": [
+      "voice"
+    ],
+    "retryPolicy": {
+      "owner": "@omne-harness/model",
+      "name": "retry-policy/no-resend",
+      "revision": "1",
+      "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
+    },
+    "maxProducts": "1",
+    "parameters": [
+      {
+        "name": "prompt",
+        "required": true,
+        "value": {
+          "kind": "text",
+          "maxLength": "4096"
+        }
+      },
+      {
+        "name": "voice",
+        "required": false,
+        "value": {
+          "kind": "choice",
+          "values": [
+            "Skye"
+          ]
+        }
+      }
+    ]
   }
 ]

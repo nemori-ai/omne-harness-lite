@@ -61,3 +61,36 @@ it('measures an mp3 by its first frame, after skipping a tag', () => {
   expect(mp3Facts(bytes(0xff, 0xfb))).toBeNull()
   expect(mp3Facts(bytes('RIFF', 0, 0, 0, 0, 'WAVE'))).toBeNull()
 })
+
+it('measures an MPEG-2 Layer III frame by its own rate and bitrate tables', () => {
+  const frame = bytes(0xff, 0xf3, 0x84, 0xc4, ...Array.from<number>({ length: 7_996 }).fill(0))
+  expect(mp3Facts(frame)).toEqual({ durationMs: 1000, sampleRate: 24_000, channels: 1 })
+  const quarter = bytes(0xff, 0xe3, 0x84, 0xc4, ...Array.from<number>({ length: 7_996 }).fill(0))
+  expect(mp3Facts(quarter)).toEqual({ durationMs: 1000, sampleRate: 12_000, channels: 1 })
+  expect(mp3Facts(bytes(0xff, 0xeb, 0x84, 0xc4))).toBeNull()
+})
+
+it('counts the frames an Info or Xing frame names instead of the size of the file', () => {
+  const head = (tag: string, flags: number) =>
+    bytes(
+      0xff,
+      0xfb,
+      0x50,
+      0x00,
+      ...Array.from<number>({ length: 32 }).fill(0),
+      tag,
+      0,
+      0,
+      0,
+      flags,
+    )
+  const counted = (tag: string, flags: number) =>
+    bytes(...head(tag, flags), 0, 0, 0, 193, ...Array.from<number>({ length: 80_000 }).fill(0))
+  expect(mp3Facts(counted('Info', 0x0f))).toEqual({
+    durationMs: 5042,
+    sampleRate: 44_100,
+    channels: 2,
+  })
+  expect(mp3Facts(counted('Xing', 0x01))).toMatchObject({ durationMs: 5042 })
+  expect(mp3Facts(counted('Xing', 0x0e))).toMatchObject({ durationMs: 10_006 })
+})

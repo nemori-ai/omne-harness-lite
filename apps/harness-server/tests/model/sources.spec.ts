@@ -28,6 +28,10 @@ const GENERATION_ROUTES = [
   'google/gemini-3.8-flash-tts',
   'fal-ai/kokoro/american-english',
   'fal-ai/minimax-music/v2.6',
+  'bytedance-seed/seedream-5-5',
+  'bytedance/seedance-2.5',
+  'bytedance-seed/seed-tts-3-0',
+  'bytedance-seed/seed-audio-1-5',
 ]
 
 describe('the official send sources', () => {
@@ -52,6 +56,8 @@ describe('the official send sources', () => {
         'google',
         'x-ai',
         'typesafe',
+        'bytedance-seed',
+        'bytedance',
       ]),
     )
     expect(

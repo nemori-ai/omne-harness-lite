@@ -1,5 +1,6 @@
 import type { ModelProfileDefinition } from '@omne-harness/model-contract'
 import { officialAnthropicProfiles } from '@omne-harness/pi-ai-anthropic'
+import { officialBytedanceProfiles } from '@omne-harness/pi-ai-bytedance'
 import { NO_RESEND_RETRY_POLICY } from '@omne-harness/model'
 import {
   officialOpenAiDecisionsProfiles,
@@ -42,5 +43,6 @@ export function officialProfiles(input: OfficialProfilesInput): readonly ModelPr
     ...officialFalProfiles(once),
     ...officialGoogleVideoProfiles(once),
     ...officialGoogleSpeechProfiles(once),
+    ...officialBytedanceProfiles(once),
   ]
 }

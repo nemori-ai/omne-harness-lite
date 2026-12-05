@@ -45,6 +45,14 @@ const ENABLED = [
 
 const DECISIONS = ['openai/gpt-6-luna-decisions', 'typesafe/jev-1.13', 'typesafe/jev-1.14']
 
+// One generation model of each kind, the ByteDance Seed ones the owner named (2026-12-05).
+const GENERATION = [
+  'bytedance-seed/seedream-5-5',
+  'bytedance/seedance-2.5',
+  'bytedance-seed/seed-tts-3-0',
+  'bytedance-seed/seed-audio-1-5',
+]
+
 const INPUT = {
   retryPolicy: { owner: 'test', name: 'retry', revision: '1', digest: '0'.repeat(64) },
   compactionTriggerPercent: '80',
@@ -96,11 +104,11 @@ describe('the release provider carries its model catalog (C1, C4)', () => {
     expect(triples).toContain('openai decisions gpt-6-luna')
   })
 
-  it('enables by default exactly the chat models of the release default, and every decisions model', () => {
+  it('enables by default exactly the chat models of the release default, every decisions model and one generation model of each kind', () => {
     const enabled = releaseProvider('openrouter')
       ?.body.models.filter(entry => entry.enabled)
       .map(entry => entry.model)
-    expect([...(enabled ?? [])].sort()).toEqual([...ENABLED, ...DECISIONS].sort())
+    expect([...(enabled ?? [])].sort()).toEqual([...ENABLED, ...DECISIONS, ...GENERATION].sort())
   })
 
   it('enables the initial model of every agent definition the release configures (I-7)', () => {

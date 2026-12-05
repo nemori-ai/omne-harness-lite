@@ -80,8 +80,12 @@ const view = (item: string, value?: unknown, name = 'openrouter'): View => ({
 
 const read = (ctx: Context) => createProviderPreferences(ctx).read({ provider: openrouter, access })
 const enabledOf = (answer: {
-  enabled: { llm: ReadonlySet<string>; decisions: ReadonlySet<string> }
-}) => new Set([...answer.enabled.llm, ...answer.enabled.decisions])
+  enabled: {
+    llm: ReadonlySet<string>
+    decisions: ReadonlySet<string>
+    generation: ReadonlySet<string>
+  }
+}) => new Set([...answer.enabled.llm, ...answer.enabled.decisions, ...answer.enabled.generation])
 
 describe('the preferences a tenant holds on a release provider (C4, C6)', () => {
   it('without values each model is as the release enables it', async () => {
@@ -91,6 +95,7 @@ describe('the preferences a tenant holds on a release provider (C4, C6)', () => 
     if (!('ok' in answer)) throw new Error(JSON.stringify(answer))
     expect(enabledOf(answer.ok)).toEqual(RELEASE_ENABLED_MODELS)
     expect(answer.ok.enabled.decisions.size).toBe(3)
+    expect(answer.ok.enabled.generation.size).toBe(4)
     expect(answer.ok.enabled.llm.has('openai/gpt-6.2-sol')).toBe(true)
     expect(answer.ok.efforts.size).toBe(0)
   })

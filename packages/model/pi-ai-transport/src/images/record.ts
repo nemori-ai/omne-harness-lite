@@ -16,5 +16,7 @@ export type GenerationRecordData = Readonly<{
     fixed?: Readonly<Record<string, string | number | boolean>>
     /** Where a queue reports what it billed; absent, no usage is reported. */
     usage?: GenerationUsage
+    /** The model answers the images interface in one whole body; absent, it streams its events. */
+    framing?: 'whole'
   }>
 }>

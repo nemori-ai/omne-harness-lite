@@ -26,7 +26,7 @@ const JOB = 'gen-vid-release-1'
 const POLL = `/api/v1/videos/${JOB}`
 const CONTENT_PATH = `${POLL}/content`
 const CONTENT = `${CONTENT_PATH}?index=0`
-const SUBMISSION = `/api/v1/chat/completions/${MODEL}`
+const SUBMISSION = '/api/v1/chat/completions'
 const COST = 0.12
 const FAL_MODEL = 'fal-ai/ltx-video'
 const FAL_JOB = 'fal-vid-release-1'
@@ -34,6 +34,17 @@ const FAL_SUBMISSION = `/api/v1/chat/completions/${FAL_MODEL}`
 const FAL_STATUS = '/fal-video/status'
 const FAL_RESULT = '/fal-video/result'
 const FAL_CONTENT = '/fal-video/product.mp4'
+
+/** Whether a request is the video submission: the videos interface is addressed as routed, the body names the model. */
+const submitsVideo = (request: { path: string; rawBody: string }): boolean => {
+  if (request.path !== SUBMISSION) return false
+  try {
+    const sent: unknown = JSON.parse(request.rawBody)
+    return typeof sent === 'object' && sent !== null && Reflect.get(sent, 'model') === MODEL
+  } catch {
+    return false
+  }
+}
 
 const json = (body: unknown, status = 200): GatewayAnswer => ({
   status,
@@ -53,7 +64,7 @@ const direct = (command: string, params: Record<string, unknown>, intent?: strin
 function videos() {
   const submissions: string[] = []
   const script: GatewayScript = request => {
-    if (request.path === SUBMISSION) {
+    if (submitsVideo(request)) {
       submissions.push(request.rawBody)
       return json({ id: JOB, polling_url: `${request.origin}${POLL}`, status: 'pending' }, 202)
     }

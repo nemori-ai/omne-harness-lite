@@ -69,6 +69,8 @@ export type PiRequestSend = Readonly<{
   createDecoder(accounting: RouteAccounting): PiResponseDecoder<SentFact>
   /** Frames of a size the transport's own limits do not take: a generation's products. */
   frameLimits?: Pick<PiTransportLimits, 'maxEventBytes' | 'json'>
+  /** How this send's answer is framed when it is not as its interface frames it. */
+  framing?: 'whole'
   release(): Promise<void>
 }>
 /** A live session to open: the message that starts it, said once its socket is open. */

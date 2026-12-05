@@ -1,4 +1,5 @@
 import { anthropicTokenizerResources, createAnthropicFamily } from '@omne-harness/pi-ai-anthropic'
+import { createBytedanceFamilies } from '@omne-harness/pi-ai-bytedance'
 import {
   createOpenAiDecisionsFamily,
   createOpenAiDirectDecisionsFamily,
@@ -55,5 +56,6 @@ export function releaseFamilies(
     createFalFamily(),
     createGoogleVideoFamily(),
     createGoogleSpeechFamily(),
+    ...createBytedanceFamilies(),
   ])
 }
