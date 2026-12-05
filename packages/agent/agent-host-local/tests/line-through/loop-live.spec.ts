@@ -189,7 +189,8 @@ describe('the nodes of a live call, on a held call (C216)', () => {
     expect(w.endedRuns()).toHaveLength(0)
     double.close(0)
     await w.until(() => w.endedRuns().length === 1, 30_000)
-    expect(await reply(w)).toContain('opened taken requested heard')
+    // The end of the call is an input like any other: taken here when it is in before this end, else by the next Run.
+    expect(await reply(w)).toContain('opened taken requested')
   })
 
   it('asks the call still open to end when the loop reaches its end, and ends the execution once the call has', async () => {

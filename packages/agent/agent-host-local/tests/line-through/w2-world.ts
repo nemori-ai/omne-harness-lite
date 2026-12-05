@@ -1,6 +1,5 @@
 import {
   agentToolDeliverySchema,
-  createLoopRuntime,
   type AgentDependencies,
   type AgentMeasureEvent,
 } from '@omne-harness/agent'
@@ -80,7 +79,10 @@ import {
 } from '@omne-harness/session-contract/testing'
 import { decodeScopeRef } from '@omne-harness/runtime-context-contract'
 import { createLocalToolReceiver, createToolReceiverState } from '../../src/index.ts'
-import { createAgentHostPlugin } from '../../src/host-plugin.ts'
+import {
+  createAgentHostLocalPlugin,
+  type AgentHostLocalPluginInput,
+} from '../../src/host-plugin.ts'
 import type { LostContact } from '../../src/host.ts'
 import {
   type LineWorldOptions,
@@ -1100,24 +1102,20 @@ export async function openW2World(options: W2Options) {
   }
 }
 
-// The host the world runs: the production runtime with the doubles' tool requests, and every host receiver kept.
+// The host the world runs: the production local host given the doubles' dependencies, each engine event observed.
 function observedHost(
   options: Pick<W2Options, 'lostContact' | 'agentMeasure'>,
-  supplied: Pick<Dependencies, 'toolRequests' | 'enabledExtensions' | 'systemExtensions'>,
+  supplied: Omit<AgentHostLocalPluginInput, 'measure' | 'lostContact' | 'deferReception'>,
   observe: (event: unknown) => void,
 ) {
-  return createAgentHostPlugin(
-    async (dependencies, runtimeOptions, reports) =>
-      createLoopRuntime(dependencies, runtimeOptions, reports),
-    {
-      supplied,
-      measure: event => {
-        observe(event)
-        options.agentMeasure?.(event)
-      },
-      ...(options.lostContact === undefined ? {} : { lostContact: options.lostContact }),
+  return createAgentHostLocalPlugin({
+    ...supplied,
+    measure: event => {
+      observe(event)
+      options.agentMeasure?.(event)
     },
-  )
+    ...(options.lostContact === undefined ? {} : { lostContact: options.lostContact }),
+  })
 }
 
 function headOf(evidence: DurableEvidence) {

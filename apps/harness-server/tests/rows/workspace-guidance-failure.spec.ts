@@ -39,10 +39,10 @@ it(
   { tags: ['slow'], timeout: 360_000 },
   async () => {
     const root = workspace()
-    // This release model leaves 26215 tokens for input. Its o200k tokenizer measures each
-    // space-separated hieroglyph as five tokens: the body exceeds that many times over while
-    // remaining below the release fixture storage response limit.
-    const body = 'BUDGET_REQUIRED_802\n' + '𓀀 '.repeat(40_000)
+    // This release model takes up to its 262144-token window as input. Its o200k tokenizer
+    // measures each space-separated hieroglyph as five tokens: the body exceeds the window while
+    // it stays below the release fixture storage response limit, twice over in one history read.
+    const body = 'BUDGET_REQUIRED_802\n' + '𓀀 '.repeat(64_000)
     const requests: string[] = []
     const answers = toolCallsByRequest(body => {
       requests.push(body)
