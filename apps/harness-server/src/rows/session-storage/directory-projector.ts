@@ -6,13 +6,21 @@ import type {
 import { SESSION_DIRECTORY } from '@omne-harness/session-storage-sql'
 import type { SqlStorage, TenantDomainLookup } from '@omne-harness/sql-contract'
 
-// What the session commits left for the tenant's view, written once per session commit here; a
-// burst of commits that name the same row keeps only the last operation.
+// The tenant's view follows the rounds of a session, not its commits: what the view already holds
+// is not written, and a row that only moved what every commit moves waits for one that matters.
 
 const MAX_OPS = 256
 const GRACE_MS = 10
 const RETRY_MS = 500
 const ATTEMPTS = 2
+const MAX_SESSIONS = 2048
+
+type DirectoryOp = Extract<SessionDirectoryOperation, { kind: 'directory' }>
+
+function shownOf(op: DirectoryOp): string {
+  const { last_activity_at: _at, version: _version, seq: _seq, ...shown } = op.row
+  return JSON.stringify(shown)
+}
 
 function opKey(op: SessionDirectoryOperation): string {
   switch (op.kind) {
@@ -35,6 +43,8 @@ function opKey(op: SessionDirectoryOperation): string {
 
 type Slot = Readonly<{ tenant: string; session: string }> & {
   ops: Map<string, SessionDirectoryOperation>
+  written: Map<string, SessionDirectoryOperation>
+  due: boolean
   timer: ReturnType<typeof setTimeout> | undefined
   flight: Promise<void> | undefined
 }
@@ -44,6 +54,9 @@ export type DirectoryProjectorOptions = Readonly<{
   domains: TenantDomainLookup
   combination: Readonly<{ combinationVersion: string; manifestDigest: string }>
   warn: (message: string) => void
+  /** Whether what the tenant's sessions committed so far is on disk: the view is written after it. */
+  onDisk: (tenant: string) => Promise<boolean>
+  retryMs?: number
 }>
 
 export type DirectoryProjector = Readonly<{
@@ -57,12 +70,19 @@ export function createDirectoryProjector(options: DirectoryProjectorOptions): Di
   const slots = new Map<string, Slot>()
   let closed = false
 
+  const retryMs = options.retryMs ?? RETRY_MS
+
   // Writes what the slot holds until it holds nothing: what arrives during a commit goes with the next.
   async function drain(slot: Slot): Promise<void> {
     while (slot.ops.size > 0) {
       const ops = [...slot.ops.values()].slice(0, MAX_OPS)
       for (const op of ops) slot.ops.delete(opKey(op))
-      await commit(slot, ops)
+      slot.due = slot.ops.size > 0
+      const landed = await commit(slot, ops)
+      for (const op of ops) {
+        if (!landed) slot.written.delete(opKey(op))
+        else if (op.kind !== 'execution') slot.written.set(opKey(op), op)
+      }
     }
   }
 
@@ -71,49 +91,61 @@ export function createDirectoryProjector(options: DirectoryProjectorOptions): Di
     slot.timer = undefined
     slot.flight ??= drain(slot).finally(() => {
       slot.flight = undefined
-      if (slot.ops.size === 0) slots.delete(`${slot.tenant}\u0000${slot.session}`)
-      else schedule(slot)
+      slot.due &&= slot.ops.size > 0
+      if (slot.due) schedule(slot)
     })
     return slot.flight
   }
 
-  async function commit(slot: Slot, ops: readonly SessionDirectoryOperation[]): Promise<void> {
-    for (let attempt = 1; attempt <= ATTEMPTS; attempt += 1) {
+  async function attempt(
+    slot: Slot,
+    ops: readonly SessionDirectoryOperation[],
+  ): Promise<'landed' | 'dropped' | 'again'> {
+    const found = await options.domains.lookup({ tenant: slot.tenant })
+    if (found.kind === 'unregistered') {
+      options.warn(`session directory: tenant ${slot.tenant} has no registered domain`)
+      return 'dropped'
+    }
+    if (found.kind === 'unavailable') {
+      options.warn(`session directory: ${found.diagnostic}`)
+      return 'dropped'
+    }
+    if (!(await options.onDisk(slot.tenant))) {
+      options.warn('session directory: what the session committed is not on disk')
+      return 'again'
+    }
+    const result = await options.storage.commit({
+      identity: {
+        scope: { kind: 'tenant', tenant: slot.tenant },
+        transactionDomain: found.domain.transactionDomain,
+        operation: 'session.directory',
+        protocolVersion: '2',
+        operationKey: randomUUID(),
+        recall: 'never',
+      },
+      combinationVersion: options.combination.combinationVersion,
+      manifestDigest: options.combination.manifestDigest,
+      commands: [{ participant: SESSION_DIRECTORY, facts: { kind: 'projection', ops } }],
+    })
+    if (result.kind === 'committed') return 'landed'
+    if (result.kind === 'unknown') return 'again'
+    options.warn(`session directory: the projection commit did not land (${result.kind})`)
+    return 'dropped'
+  }
+
+  async function commit(slot: Slot, ops: readonly SessionDirectoryOperation[]): Promise<boolean> {
+    for (let tried = 1; tried <= ATTEMPTS; tried += 1) {
       try {
-        const found = await options.domains.lookup({ tenant: slot.tenant })
-        if (found.kind === 'unregistered') {
-          options.warn(`session directory: tenant ${slot.tenant} has no registered domain`)
-          return
-        }
-        if (found.kind === 'unavailable') {
-          options.warn(`session directory: ${found.diagnostic}`)
-          return
-        }
-        const result = await options.storage.commit({
-          identity: {
-            scope: { kind: 'tenant', tenant: slot.tenant },
-            transactionDomain: found.domain.transactionDomain,
-            operation: 'session.directory',
-            protocolVersion: '2',
-            operationKey: randomUUID(),
-            recall: 'never',
-          },
-          combinationVersion: options.combination.combinationVersion,
-          manifestDigest: options.combination.manifestDigest,
-          commands: [{ participant: SESSION_DIRECTORY, facts: { kind: 'projection', ops } }],
-        })
-        if (result.kind === 'committed') return
-        if (result.kind !== 'unknown') {
-          options.warn(`session directory: the projection commit did not land (${result.kind})`)
-          return
-        }
+        const outcome = await attempt(slot, ops)
+        if (outcome !== 'again') return outcome === 'landed'
       } catch (error) {
         options.warn(`session directory: ${String(error)}`)
       }
-      await new Promise(resolve => setTimeout(resolve, RETRY_MS))
-      if (closed) return
+      await new Promise(resolve => setTimeout(resolve, retryMs))
+      if (closed) return false
     }
     options.warn(`session directory: ${slot.session} projection dropped after ${ATTEMPTS} tries`)
+    return false
   }
 
   function schedule(slot: Slot): void {
@@ -124,20 +156,52 @@ export function createDirectoryProjector(options: DirectoryProjectorOptions): Di
     slot.timer.unref?.()
   }
 
+  function slotOf(tenant: string, session: string): Slot {
+    const key = `${tenant}\u0000${session}`
+    let slot = slots.get(key)
+    if (slot === undefined) {
+      slot = {
+        tenant,
+        session,
+        ops: new Map(),
+        written: new Map(),
+        due: false,
+        timer: undefined,
+        flight: undefined,
+      }
+      for (const [held, idle] of slots) {
+        if (slots.size < MAX_SESSIONS) break
+        if (idle.ops.size === 0 && idle.flight === undefined) slots.delete(held)
+      }
+    } else slots.delete(key)
+    slots.set(key, slot)
+    return slot
+  }
+
+  function hold(slot: Slot, op: SessionDirectoryOperation): void {
+    const key = opKey(op)
+    const written = slot.written.get(key)
+    if (written !== undefined && JSON.stringify(written) === JSON.stringify(op)) {
+      slot.ops.delete(key)
+      return
+    }
+    slot.ops.set(key, op)
+    const waits =
+      op.kind === 'directory' && written?.kind === 'directory' && shownOf(written) === shownOf(op)
+    if (!waits) slot.due = true
+  }
+
   return {
     project(facts) {
       if (closed) return
+      const touched = new Set<Slot>()
       for (const op of facts.ops) {
         const { tenant, session } = 'row' in op ? op.row : op
-        const key = `${tenant}\u0000${session}`
-        let slot = slots.get(key)
-        if (slot === undefined) {
-          slot = { tenant, session, ops: new Map(), timer: undefined, flight: undefined }
-          slots.set(key, slot)
-        }
-        slot.ops.set(opKey(op), op)
+        const slot = slotOf(tenant, session)
+        hold(slot, op)
+        touched.add(slot)
       }
-      for (const slot of slots.values()) schedule(slot)
+      for (const slot of touched) if (slot.due) schedule(slot)
     },
     async settled(tenant, session) {
       const slot = slots.get(`${tenant}\u0000${session}`)
