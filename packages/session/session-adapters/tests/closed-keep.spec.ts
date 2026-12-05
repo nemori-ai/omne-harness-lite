@@ -119,6 +119,10 @@ describe('what a provider keeps of the closed items it read', () => {
       lentBlocks: new Map<string, string>(),
     })
     const version = (name: string) => `["c","${name}"]`
+    // Published under an execution the keep did not see open: what came before is not known.
+    keep.published(A, 'result', version('v0'), { open: true })
+    expect(keep.lendUnder(under, into())).toBe(false)
+    keep.keepUnder(under, new Map())
     keep.published(A, 'result', version('v1'), { open: true })
     expect(keep.lendUnder(under, into())).toBe(true)
     keep.keep(A, item(version('v1'), { family: 'result' }), new Map())
@@ -135,6 +139,28 @@ describe('what a provider keeps of the closed items it read', () => {
       open: false,
     })
     keep.settled(A)
+    expect(keep.lendUnder(under, into())).toBe(false)
+  })
+
+  it('starts a prefix by a publication only under an execution it saw open, and not after it was cleared', () => {
+    const keep = new ClosedKeep()
+    const under = { execution: A, family: 'result', item: '["c",', under: true as const }
+    const into = () => ({
+      fetched: new Map<string, unknown>(),
+      lentBlocks: new Map<string, string>(),
+    })
+    keep.began(A)
+    keep.published(A, 'result', '["c","placeholder"]', { open: true })
+    const born = into()
+    expect(keep.lendUnder(under, born)).toBe(true)
+    expect(born.fetched.get(underText(under))).toEqual(['["c","placeholder"]'])
+    // The book went cold: the late result alone is not all that was published under the prefix.
+    keep.clear()
+    keep.published(A, 'result', '["c","late"]', { open: true })
+    expect(keep.lendUnder(under, into())).toBe(false)
+    keep.began(A)
+    keep.settled(A)
+    keep.published(A, 'result', '["c","later"]', { open: true })
     expect(keep.lendUnder(under, into())).toBe(false)
   })
 })

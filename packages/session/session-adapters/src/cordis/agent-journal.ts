@@ -1193,6 +1193,7 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
     book.view = { ...prepared.view, head: Math.max(prepared.view.head, pub) }
     const execution = job.written.execution as AgentExecutionId
     const { dropped } = foldFull(book.full, execution, prepared, pub)
+    if (prepared.view.executions.get(execution)?.opened?.pub === pub) book.kept.began(job.execution)
     keepPublished(book.kept, job.execution, prepared, [
       book.blobs,
       job.copy.cell.state().agent.blobs,
