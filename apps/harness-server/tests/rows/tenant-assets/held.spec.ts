@@ -157,6 +157,28 @@ describe('what a tenant holds in a category that gives no point yet', () => {
   })
 })
 
+describe('what a tenant holds, put on a live registry', () => {
+  it('the change its own putting makes is not taken for a change of the categories', async () => {
+    const warned: string[] = []
+    const registry = await heldRegistry([categoryPlugin('gadget')], message => warned.push(message))
+    const alpha = item('tenant-a/gadget/alpha')
+    const beta = item('tenant-a/gadget/beta')
+    registry.held.heldOf('tenant-a').sync([
+      { category: 'gadget', name: 'alpha', item: alpha },
+      { category: 'gadget', name: 'beta', item: beta },
+    ])
+    expect(warned).toEqual([])
+    expect(await tenantLayer(registry, 'tenant-a', 'gadget', 'alpha')).toMatchObject({
+      state: 'read',
+      candidates: [alpha],
+    })
+    expect(await tenantLayer(registry, 'tenant-a', 'gadget', 'beta')).toMatchObject({
+      state: 'read',
+      candidates: [beta],
+    })
+  })
+})
+
 type Listed = readonly { category: string; point: string }[]
 
 /** The keeper over categories that only record: what was placed for whom, what was skipped, what was warned. */
@@ -236,15 +258,15 @@ describe('the keeper of what tenants hold', () => {
     w.held.heldOf('tenant-b')
     expect(w.placed).toEqual([['tenant-a', holdings]])
     w.held.registryChanged()
-    expect(w.placed).toHaveLength(2)
-    w.held.registryChanged()
-    expect(w.placed).toHaveLength(2)
+    expect(w.placed).toHaveLength(1)
     w.state.listed = [{ category: 'widget', point: 'gadget.items' }]
     w.held.registryChanged()
-    expect(w.placed).toHaveLength(3)
+    expect(w.placed).toHaveLength(2)
+    w.held.registryChanged()
+    expect(w.placed).toHaveLength(2)
     w.state.listed = [{ category: 'widget', point: 'widget.items' }]
     w.held.registryChanged()
-    expect(w.placed).toEqual(Array.from({ length: 4 }, () => ['tenant-a', holdings]))
+    expect(w.placed).toEqual(Array.from({ length: 3 }, () => ['tenant-a', holdings]))
     expect(w.warned).toEqual([])
   })
 
@@ -253,6 +275,7 @@ describe('the keeper of what tenants hold', () => {
     w.held.heldOf('tenant-a').sync(holdings)
     w.held.heldOf('tenant-b').sync(holdings)
     w.state.fail = new Error('no room')
+    w.state.listed = [{ category: 'widget', point: 'widget.items' }]
     expect(() => w.held.registryChanged()).not.toThrow()
     expect(w.warned).toHaveLength(2)
   })

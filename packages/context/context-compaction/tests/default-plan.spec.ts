@@ -233,6 +233,58 @@ it('pulls coverage back before a call whose matching result lies after the cover
   expect(measured.flat()).not.toContain('entry-1')
 })
 
+// The call of entry-2 lies under the earlier summary entry-0: only its result is in this history.
+function summarizedCallInput(call: RecordEntryRef | null) {
+  const value = pairedInput()
+  const plain = input().history.entries[1]!
+  const entries = value.history.entries.map((entry, index) => (index === 1 ? plain : entry))
+  return {
+    ...value,
+    history: {
+      ...value.history,
+      entries,
+      base: {
+        kind: 'previous' as const,
+        record: entries[0]!.ref,
+        pairings: [{ call, result: entries[2]!.ref }],
+      },
+    },
+  }
+}
+
+const summarizedCall = parseRecordEntryRef('summarized-call')
+
+it('never retains a result alone when an earlier summary holds its call', async () => {
+  const plan = ok(
+    await planDefaultCompaction(summarizedCallInput(summarizedCall), async refs =>
+      succeed(String(refs.length * 60)),
+    ),
+  )
+  expect(plan).toMatchObject({ kind: 'planned', retained: ['entry-1', 'entry-3'] })
+})
+
+it('refuses to protect a result whose call an earlier summary holds', async () => {
+  const value = summarizedCallInput(summarizedCall)
+  const protectedInput = {
+    ...value,
+    history: { ...value.history, protected: [value.history.entries[2]!.ref] },
+  }
+  expect(ok(await planDefaultCompaction(protectedInput, async () => succeed('0')))).toEqual({
+    kind: 'cannot-fit',
+    reason: 'protected-floor',
+    diagnostic: 'a protected retention unit has no model-visible representation',
+  })
+})
+
+it('retains on its own a result that answers no call', async () => {
+  const plan = ok(
+    await planDefaultCompaction(summarizedCallInput(null), async refs =>
+      succeed(String(refs.length * 60)),
+    ),
+  )
+  expect(plan).toMatchObject({ kind: 'planned', retained: ['entry-2', 'entry-3'] })
+})
+
 // A legal history: every result follows its call. Barriers carry no entry and may fall anywhere.
 type Turn = Readonly<{ kind: 'user' }> | Readonly<{ kind: 'calls'; count: number }>
 

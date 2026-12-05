@@ -59,9 +59,6 @@ function coverageLimit(history: CompactionInput['history']): number {
 // Migrated from the default Request Context policy: calls and results form one retention unit.
 function unitsOf(context: CompactionContext): Unit[] {
   const index = new Map(context.covered.map((entry, at) => [entry.ref, at]))
-  const visible = new Set(
-    [...context.covered, ...context.after].filter(e => e.message !== null).map(e => e.ref),
-  )
   const parent = context.covered.map((_, at) => at)
   const find = (at: number): number => {
     let root = at
@@ -72,9 +69,12 @@ function unitsOf(context: CompactionContext): Unit[] {
   const blocked = new Set<number>()
   for (const { result, call } of context.base.pairings) {
     const at = index.get(result)
-    const callAt = call === null ? undefined : index.get(call)
-    if (at !== undefined && callAt !== undefined) parent[find(at)] = find(callAt)
-    else if (at !== undefined && call !== null && !visible.has(call)) blocked.add(at)
+    if (at === undefined || call === null) continue
+    const callAt = index.get(call)
+    // A result follows its call: a covered result whose call is not covered has its call under an
+    // earlier summary, and cannot stand alone.
+    if (callAt === undefined) blocked.add(at)
+    else parent[find(at)] = find(callAt)
   }
   for (const ref of context.open) {
     const at = index.get(ref)
