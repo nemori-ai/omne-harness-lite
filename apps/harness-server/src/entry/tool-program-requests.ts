@@ -1,3 +1,5 @@
+import { webSearchTarget } from '@omne-harness/tool-definitions'
+import type { WebSearchInput } from '@omne-harness/tool-host-local/web'
 import { fail, succeed } from '@omne-harness/operation-result'
 import {
   callLabel,
@@ -24,7 +26,10 @@ import { toolLimitsOf } from './tool-limits.ts'
 
 export type ProgramRequestPorts = ForwardRequestPorts &
   Readonly<{
-    searchTarget?: (tenant: Parent['tenant'], effective: string) => Promise<string | undefined>
+    searchTarget?: (
+      tenant: Parent['tenant'],
+      requested: WebSearchInput,
+    ) => Promise<string | undefined>
     operatorSettings(tool: string): Readonly<Record<string, unknown>> | undefined
   }>
 
@@ -64,10 +69,9 @@ export function createProgramTargetRequests(ports: ProgramRequestPorts) {
     })
     const { context, workspace, resources, scope, requesterScope, consumer, directory } =
       parent.request
+    const requested = availability.definition.name === 'Web' ? webSearchTarget(effective) : null
     const releaseTarget =
-      availability.definition.name === 'Web' && command === 'search'
-        ? await ports.searchTarget?.(parent.tenant, effective)
-        : undefined
+      requested === null ? undefined : await ports.searchTarget?.(parent.tenant, requested)
     return succeed({
       ...(releaseTarget === undefined ? {} : { releaseTarget }),
       ...(directory === undefined ? {} : { directory }),

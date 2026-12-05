@@ -11,7 +11,10 @@ export type HeldRegistry = Readonly<{
 }>
 
 /** For a case that opens tenant assets without the rows: a real registry, the categories given, and the keeper of what tenants hold. */
-export async function heldRegistry(categories: readonly Plugin.Object[]): Promise<HeldRegistry> {
+export async function heldRegistry(
+  categories: readonly Plugin.Object[],
+  warn: (message: string) => void = () => undefined,
+): Promise<HeldRegistry> {
   const root = new Context()
   await root.plugin(DynamisService)
   await root.plugin(assetCategoriesPlugin)
@@ -23,7 +26,7 @@ export async function heldRegistry(categories: readonly Plugin.Object[]): Promis
     apply(ctx: Context) {
       const made = heldOnRegistry(
         () => ctx.assetCategories,
-        () => undefined,
+        warn,
         () => (ctx.get(dynamisKey) as DynamisService | undefined)?.registry(),
       )
       ctx.on('dynamis-cordis/changed', () => made.registryChanged())

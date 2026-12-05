@@ -258,11 +258,7 @@ export function createCompactionAssessment<P>(
             !(goal.metric === 'context-tokens' && check.metric === 'input-tokens')
           )
             return false
-          const amount =
-            roundedAmount(check) +
-            (goal.metric === 'context-tokens'
-              ? BigInt(frozen.target.profile.profile.definition.context.output.provided)
-              : 0n)
+          const amount = roundedAmount(check)
           return goal.relation === 'less-than'
             ? amount >= BigInt(goal.limit)
             : amount > BigInt(goal.limit)

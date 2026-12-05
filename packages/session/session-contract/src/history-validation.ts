@@ -63,6 +63,10 @@ export function historyContext(
     throw new SessionValidationFailure({ kind: 'changed', revision: snapshot.revision })
   unique(index.inputs, item => item.input, 'historyIndex.inputs')
   unique(index.executions, item => item.execution, 'historyIndex.executions')
+  unique(index.settled, item => item.execution, 'historyIndex.settled')
+  for (const settled of index.settled)
+    if (index.executions.some(item => item.execution === settled.execution))
+      inconsistent('history.settled: a settled execution still has a boundary')
   unique(index.attempts, item => item.attempt, 'historyIndex.attempts')
   unique(index.batches, item => `${item.execution}\0${item.sequence}`, 'historyIndex.batches')
   unique(index.taken, takenKey, 'historyIndex.taken')
@@ -75,6 +79,15 @@ export function historyContext(
     for (const prefix of reads.prefixes) validatePrefix({ snapshot, index, reads }, prefix)
   }
   return { snapshot, index, reads }
+}
+
+// The Run start of an admission outlives the execution: a settled one keeps it, the rest prove it.
+function runStarted(context: HistoryContext, execution: string, run: RunId): DurableEvidence {
+  const settled = context.index.settled.find(item => item.execution === execution)
+  if (settled === undefined) return executionBoundary(context, execution, run).started
+  if (settled.run !== run) invalidAt('history.execution.run', 'wrong original Run')
+  evidenceFields(settled.started, 'history.settled.started')
+  return settled.started
 }
 
 export function executionBoundary(
@@ -187,8 +200,7 @@ export function inputAdmissions(
         !equalValue(member.accepted, record.accepted)
       )
         invalidAt('history.admissions.records', 'member differs from original directory')
-      const execution = executionBoundary(context, record.execution, record.run)
-      if (!equalValue(record.runStarted, execution.started))
+      if (!equalValue(record.runStarted, runStarted(context, record.execution, record.run)))
         invalidAt('history.admissions.runStarted', 'wrong SE13')
       originalAttempt(context.snapshot, record.attempt, record.run)
       const attempt = context.index.attempts.find(item => item.attempt === record.attempt)
@@ -281,6 +293,8 @@ export function requirePrepared(context: HistoryContext, scope: SessionInputScop
     }
   }
   for (const execution of relevant) {
+    // Session read all of a settled execution: nothing of it is left to observe.
+    if (context.index.settled.some(item => item.execution === execution)) continue
     const boundary = executionBoundary(context, execution)
     const upper =
       boundary.ended === null

@@ -1,4 +1,4 @@
-import type { JsonValue } from '@omne-harness/json-text'
+import { writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import { fail } from '@omne-harness/operation-result'
 import type {
   CommandTable,
@@ -7,6 +7,7 @@ import type {
   ToolProgramAccess,
   ToolSettingsDeclaration,
 } from '@omne-harness/tool-contract'
+import { decodeCommandCallText } from '@omne-harness/tool-contract'
 import {
   commandGuide,
   defineCommandTool,
@@ -45,6 +46,22 @@ function webRelease(name: string): ToolCommandRelease {
   return { gate }
 }
 export const DEFAULT_WEB_SEARCH_RESULTS = 5
+
+/** What a Web call searches for, read the way the tool reads it; null for every other call. */
+export function webSearchTarget(
+  effective: string,
+): Readonly<{ query: string; limit: number }> | null {
+  const call = decodeCommandCallText(menu, effective)
+  if ('failure' in call || call.ok.command !== 'search') return null
+  const params = writeJsonText(call.ok.params)
+  const parsed = webParameterCodec('search').parse({
+    original: params,
+    effective: params,
+    complete: true,
+  })
+  if ('failure' in parsed || parsed.ok.kind !== 'search') return null
+  return { query: parsed.ok.query, limit: parsed.ok.limit ?? DEFAULT_WEB_SEARCH_RESULTS }
+}
 const selectionSchema = {
   type: 'object',
   title: 'Web search configuration',
