@@ -1,4 +1,3 @@
-import { appendFileSync, existsSync } from 'node:fs'
 import {
   INITIAL_REVISION,
   recordKey,
@@ -144,7 +143,12 @@ export function afterCommit(
       if (base === null || base.revision !== input.expected) return null
       const next = applied(base, input.writes)
       if (next === null || next.bytes > SNAPSHOT_BYTES) return null
-      return { revision: input.revision, records: next.records, whole: base.whole, bytes: next.bytes }
+      return {
+        revision: input.revision,
+        records: next.records,
+        whole: base.whole,
+        bytes: next.bytes,
+      }
     }
     case 'conflict':
       return held === undefined || held.revision === input.expected ? null : held
@@ -269,13 +273,8 @@ const keyOf = (domain: LedgerDomain): string =>
 const dueKeyOf = (tenant: Tenant): string => JSON.stringify(['due', ...tenantKey(tenant)])
 
 export function keeping(keeper: LedgerKeeper, raw: Raw): Raw {
-  const trace = (...a: unknown[]): void => {
-    if (!existsSync('/tmp/trace-bw-w1-g4.on')) return
-    appendFileSync('/tmp/g4-order.log', `${JSON.stringify(a)}\n`)
-  }
   const whole = async (domain: LedgerDomain, key: string): Promise<LedgerRead> => {
     const mark = keeper.crossings.mark()
-    trace('whole', key)
     const answer = await raw.read(domain)
     if (answer.kind !== 'complete') return answer
     const handed = { ...answer, records: answer.records.map(stored) }
@@ -289,7 +288,6 @@ export function keeping(keeper: LedgerKeeper, raw: Raw): Raw {
     record: string,
   ): Promise<LedgerRecordRead> => {
     const mark = keeper.crossings.mark()
-    trace('record', key, record)
     const answer = await raw.readRecord(domain, record)
     if (answer.kind !== 'complete') return answer
     const handed = { ...answer, record: answer.record === null ? null : stored(answer.record) }
@@ -329,7 +327,6 @@ export function keeping(keeper: LedgerKeeper, raw: Raw): Raw {
 
   const commit = async (input: LedgerCommitInput): Promise<LedgerCommit> => {
     const key = keyOf(input.domain)
-    trace('commit', key, input.expected, input.revision)
     const dueKey = touchesDue(input) ? dueKeyOf(input.domain.tenant) : null
     const lost = (): void => {
       keeper.doubt(key)
