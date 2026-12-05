@@ -697,10 +697,13 @@ async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
   new PrincipalBindingsImpl(ctx, bindings)
   const scopeOwners = createSessionScopeOwners({ storage, domains: directory.access })
   new ScopeOwnersImpl(ctx, input => scopeOwners.lookup(input))
-  new HistoryLogImpl(
-    ctx,
-    createSessionSearchLog({ storage, domains: directory.access, sessions: sessionDomains }),
-  )
+  const searchLog = createSessionSearchLog({
+    storage,
+    domains: directory.access,
+    sessions: sessionDomains,
+  })
+  // A search judges its index by the view of the tenant: what the projector still holds is written first.
+  new HistoryLogImpl(ctx, { ...searchLog, settle: () => projector.flushHeld() })
   new SearchCursorsImpl(ctx, createSearchCursorSeal({ signing: lateBoundCursorSigning(ctx) }))
   return {
     stop: deadline => {
