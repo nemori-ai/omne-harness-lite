@@ -19,6 +19,7 @@ import {
   type TenantDomainRef,
 } from './context.ts'
 import { modelViewPrefix } from './model-view-identity.ts'
+import { sessionStands } from './work-cache.ts'
 
 type Row = Readonly<Record<string, JsonValue>>
 
@@ -153,11 +154,13 @@ export async function handOver<P>(
   if (start === null || judgeForkPoint(point, forkFacts) !== 'boundary')
     return succeed({ there: there.ok, carried })
   // A create asked again finds its session there with the prefix it took the first time.
-  const made = await readHandler(context, own.domain, 'session.work-version', {
+  const made = await sessionStands({
+    storage: context.options.storage,
+    domain: own.domain,
     tenant: own.text,
     session: command.input.session,
   })
-  if ('ok' in made && made.ok['kind'] === 'version') return succeed({ there: there.ok, carried })
+  if (made) return succeed({ there: there.ok, carried })
   const epoch = point.epoch.slice(modelViewPrefix(own.text, other).length)
   const pages = await exportOnce(context, there.ok, { session: other, epoch, upper: point.upper })
   if ('failure' in pages) return pages

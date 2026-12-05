@@ -62,16 +62,24 @@ export type JournalStateSource = Readonly<{
 }>
 
 /** The domain of one session's facts: the owner domains when the assembly keeps them apart. */
-export async function resolveSessionDomain(
+export function resolveSessionDomain(
   options: JournalStateSource,
   tenantText: string,
   session: string,
 ): Promise<DomainResolution> {
-  if (options.sessionDomainLookup === undefined)
-    return resolveDomain(options.tenantDomainLookup, tenantText)
+  return options.sessionDomainLookup === undefined
+    ? resolveDomain(options.tenantDomainLookup, tenantText)
+    : resolveOwned(options.sessionDomainLookup, tenantText, session)
+}
+
+async function resolveOwned(
+  lookup: SessionDomainLookup,
+  tenantText: string,
+  session: string,
+): Promise<DomainResolution> {
   let found
   try {
-    found = await options.sessionDomainLookup.lookup({ tenant: tenantText, session })
+    found = await lookup.lookup({ tenant: tenantText, session })
   } catch (error) {
     return {
       kind: 'unavailable',

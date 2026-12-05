@@ -149,6 +149,13 @@ export class ClosedKeep {
     const under = this.#under.get(underText(ref))
     if (under === undefined) return false
     const items = [...under.bodies.keys()]
+    const gone = (item: string): boolean =>
+      !this.#items.has(itemText({ ...ref, item })) && refsIn(under.bodies.get(item)).size > 0
+    if (items.some(gone)) {
+      this.#under.delete(underText(ref))
+      this.#began.delete(under.execution)
+      return false
+    }
     for (const item of items) {
       const text = itemText({ ...ref, item })
       if (!this.lend(text, into)) into.fetched.set(text, under.bodies.get(item))

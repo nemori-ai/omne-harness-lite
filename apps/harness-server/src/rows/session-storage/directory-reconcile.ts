@@ -290,7 +290,7 @@ export async function viewCatchUp(
   behind: Behind,
 ): Promise<void> {
   await projector.flushHeld()
-  for (const [key, [tenant, session]] of [...behind]) {
+  for (const [key, [tenant, session]] of Array.from(behind)) {
     behind.delete(key)
     const repaired = await reconciler.session(tenant, session).catch(() => false)
     if (!repaired && !behind.has(key)) behind.set(key, [tenant, session])

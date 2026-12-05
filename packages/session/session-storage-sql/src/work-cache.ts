@@ -284,6 +284,11 @@ async function readOne(
   }
 }
 
+export async function sessionStands(reach: WorkReach): Promise<boolean> {
+  const read = await readOne(reach, WORK_VERSION_HANDLER)
+  return 'output' in read && read.output['kind'] === 'version'
+}
+
 const textOf = (value: JsonValue | undefined): string | null =>
   typeof value === 'string' ? value : null
 

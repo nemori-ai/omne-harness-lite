@@ -64,11 +64,6 @@ const heldRead = [
   'settings.target-projection',
   'settings.value-projection',
 ]
-const definitionProjection = [
-  'governance.definition-projection',
-  'governance.activation',
-  'governance.metadata-plan',
-]
 
 export const VERSION_DIGEST_LENGTH = 16
 
