@@ -164,6 +164,37 @@ describe('what a provider keeps of the closed items it read', () => {
     expect(keep.lendUnder(under, into())).toBe(false)
   })
 
+  it('does not lend a prefix one of whose results it let go for its bound: the blocks of that body are gone', () => {
+    const row = (name: string) => blobRowDigest(name.repeat(64))
+    const body = (name: string) => ({ block: { digest: name.repeat(64), size: 1 } })
+    const result = (name: string) => `["c","${name}"]`
+    const sized = JSON.stringify(body('a')).length + row('a').length + 'x'.repeat(100).length
+    const keep = new ClosedKeep(sized + 10)
+    const under = { execution: A, family: 'result', item: '["c",', under: true as const }
+    const into = () => ({
+      fetched: new Map<string, unknown>(),
+      lentBlocks: new Map<string, string>(),
+    })
+    keep.keepUnder(under, new Map())
+    const kept = (name: string) =>
+      keep.keep(
+        A,
+        item(result(name), { family: 'result', body: body(name) }),
+        new Map([[row(name), 'x'.repeat(100)]]),
+      )
+    kept('a')
+    const whole = into()
+    expect(keep.lendUnder(under, whole)).toBe(true)
+    expect([...whole.lentBlocks.keys()]).toEqual([row('a')])
+    kept('b')
+    const after = into()
+    expect(keep.lendUnder(under, after)).toBe(false)
+    expect(after.fetched.size).toBe(0)
+    // Read whole again, it answers again.
+    keep.keepUnder(under, new Map())
+    expect(keep.lendUnder(under, into())).toBe(true)
+  })
+
   it('does not take a read for whole when something was published or closed while it was read', () => {
     const keep = new ClosedKeep()
     const under = { execution: A, family: 'result', item: '["c",', under: true as const }
