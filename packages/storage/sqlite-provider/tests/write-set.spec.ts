@@ -11,7 +11,6 @@ import {
   summary,
 } from './read-support.ts'
 import {
-  DOMAIN as SHARED_DOMAIN,
   TENANT_B,
   command,
   commitRequest,
