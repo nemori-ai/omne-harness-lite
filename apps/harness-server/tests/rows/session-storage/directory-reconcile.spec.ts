@@ -17,6 +17,8 @@ import {
   afterFirstSweep,
   createDirectoryReconciler,
   reconcileOps,
+  viewCatchUp,
+  type Behind,
 } from '../../../src/rows/session-storage/directory-reconcile.ts'
 
 const TENANT = 'tenant-a'
@@ -241,7 +243,6 @@ function world(
     warn: message => {
       throw new Error(message)
     },
-    intervalMs: 60_000,
   })
   return { view, commits, reconciler }
 }
@@ -305,4 +306,47 @@ describe('the first sweep of a process', () => {
     const read = afterFirstSweep(Promise.reject(new Error('no sweep')), async () => 'read')
     expect(await read(undefined)).toBe('read')
   })
+})
+
+describe('one round of catching the view up', () => {
+  const round = (answers: (boolean | 'throws')[], behind: Behind) => {
+    const order: string[] = []
+    const projector = {
+      flushHeld: async () => {
+        order.push('held')
+      },
+    }
+    const reconciler = {
+      session: async (tenant: string, session: string) => {
+        order.push(`compare ${tenant} ${session}`)
+        const answer = answers.shift() ?? true
+        if (answer === 'throws') throw new Error('away')
+        return answer
+      },
+    }
+    return { order, done: viewCatchUp(projector, reconciler, behind) }
+  }
+
+  test('with no session behind it writes what was held and compares nothing', async () => {
+    const run = round([], new Map())
+    await run.done
+    expect(run.order).toEqual(['held'])
+  })
+
+  test('a session whose write was dropped is compared after the held rows, and leaves the list once it lands', async () => {
+    const behind: Behind = new Map([['a', [TENANT, SESSION]]])
+    const run = round([true], behind)
+    await run.done
+    expect(run.order).toEqual(['held', `compare ${TENANT} ${SESSION}`])
+    expect([...behind]).toEqual([])
+  })
+
+  test.each([false, 'throws'] as const)(
+    'a comparison that did not land keeps the session for the next round: %s',
+    async answer => {
+      const behind: Behind = new Map([['a', [TENANT, SESSION]]])
+      await round([answer], behind).done
+      expect([...behind]).toEqual([['a', [TENANT, SESSION]]])
+    },
+  )
 })

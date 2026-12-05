@@ -49,6 +49,19 @@ type Slot = Readonly<{ tenant: string; session: string }> & {
   flight: Promise<void> | undefined
 }
 
+function hold(slot: Slot, op: SessionDirectoryOperation): void {
+  const key = opKey(op)
+  const written = slot.written.get(key)
+  if (written !== undefined && JSON.stringify(written) === JSON.stringify(op)) {
+    slot.ops.delete(key)
+    return
+  }
+  slot.ops.set(key, op)
+  const waits =
+    op.kind === 'directory' && written?.kind === 'directory' && shownOf(written) === shownOf(op)
+  if (!waits) slot.due = true
+}
+
 export type DirectoryProjectorOptions = Readonly<{
   storage: SqlStorage
   domains: TenantDomainLookup
@@ -56,6 +69,8 @@ export type DirectoryProjectorOptions = Readonly<{
   warn: (message: string) => void
   /** Whether what the tenant's sessions committed so far is on disk: the view is written after it. */
   onDisk: (tenant: string) => Promise<boolean>
+  /** A write of this session did not land: the view is behind until someone compares it again. */
+  dropped?: (tenant: string, session: string) => void
   retryMs?: number
 }>
 
@@ -63,6 +78,7 @@ export type DirectoryProjector = Readonly<{
   project(facts: SessionDirectoryFacts): void
   /** Answers once everything this session has left so far is written, or dropped with a warning. */
   settled(tenant: string, session: string): Promise<void>
+  flushHeld(): Promise<void>
   close(): Promise<void>
 }>
 
@@ -83,6 +99,7 @@ export function createDirectoryProjector(options: DirectoryProjectorOptions): Di
         if (!landed) slot.written.delete(opKey(op))
         else if (op.kind !== 'execution') slot.written.set(opKey(op), op)
       }
+      if (!landed) options.dropped?.(slot.tenant, slot.session)
     }
   }
 
@@ -178,19 +195,6 @@ export function createDirectoryProjector(options: DirectoryProjectorOptions): Di
     return slot
   }
 
-  function hold(slot: Slot, op: SessionDirectoryOperation): void {
-    const key = opKey(op)
-    const written = slot.written.get(key)
-    if (written !== undefined && JSON.stringify(written) === JSON.stringify(op)) {
-      slot.ops.delete(key)
-      return
-    }
-    slot.ops.set(key, op)
-    const waits =
-      op.kind === 'directory' && written?.kind === 'directory' && shownOf(written) === shownOf(op)
-    if (!waits) slot.due = true
-  }
-
   return {
     project(facts) {
       if (closed) return
@@ -206,6 +210,9 @@ export function createDirectoryProjector(options: DirectoryProjectorOptions): Di
     async settled(tenant, session) {
       const slot = slots.get(`${tenant}\u0000${session}`)
       if (slot !== undefined) await flush(slot)
+    },
+    async flushHeld() {
+      await Promise.all([...slots.values()].filter(slot => slot.ops.size > 0).map(flush))
     },
     async close() {
       closed = true

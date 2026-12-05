@@ -83,6 +83,7 @@ import { createDirectoryProjector } from './directory-projector.ts'
 import {
   afterFirstSweep,
   createDirectoryReconciler,
+  viewCatchUp,
   type DirectoryReconciler,
 } from './directory-reconcile.ts'
 import {
@@ -396,6 +397,14 @@ class TenantDomainLookupImpl extends TenantDomainLookupService {
   }
 }
 
+const VIEW_CATCH_UP_MS = 30_000
+
+function everyViewCatchUp(ctx: Context, ...round: Parameters<typeof viewCatchUp>): void {
+  const timer = setInterval(() => void viewCatchUp(...round), VIEW_CATCH_UP_MS)
+  timer.unref?.()
+  ctx.effect(() => () => clearInterval(timer), 'session-storage.view-catch-up')
+}
+
 const ungated = new WeakSet<object>()
 async function viewGate(ctx: Context, tenant: string): Promise<boolean> {
   const gate = ctx.get(OUTBOUND_GATE_KEY, false) as StorageSyncService | undefined | null
@@ -619,6 +628,7 @@ async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
     throw new Error(
       `session storage tenant combination is not registrable: ${tenantManifest.diagnostic}`,
     )
+  const behind = new Map<string, readonly [tenant: string, session: string]>()
   const projector = createDirectoryProjector({
     storage,
     domains: directory.lookup,
@@ -628,6 +638,7 @@ async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
     },
     warn: message => ctx.logger('session-storage').warn(message),
     onDisk: tenant => viewGate(ctx, tenant),
+    dropped: (tenant, session) => behind.set(`${tenant}\u0000${session}`, [tenant, session]),
   })
   const unproject = registerSessionProjector(storage, projector.project)
   ctx.effect(() => unproject, 'session-storage.projection')
@@ -674,6 +685,7 @@ async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
   })
   reconciling.current = reconciler
   ctx.effect(() => () => reconciler.close(), 'session-storage.reconcile')
+  everyViewCatchUp(ctx, projector, reconciler, behind)
   void reconciler.sweep().finally(swept.resolve)
   new TenantDomainRegistrationImpl(ctx, directory)
   const bindings = createSessionPrincipalBindings({
