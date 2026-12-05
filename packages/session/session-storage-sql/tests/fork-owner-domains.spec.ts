@@ -190,9 +190,17 @@ it(
       count(a, 'session-1', 'SELECT COUNT(*) AS n FROM sl_fork WHERE session = ?', 'child-1'),
     ).toBe(0)
 
+    // Asked again, the create is recalled and writes the prefix no second time.
+    const prefixWrites = () => a.prefixCommits()
+    const written = prefixWrites()
+    expect(written).toBeGreaterThan(0)
+    expect(await child(a, 'child-1', 'session-1', point)).toHaveProperty('ok')
+    expect(prefixWrites()).toBe(written)
+
     for (const name of ['child-2', 'child-3', 'child-4'])
       expect(await child(a, name, 'session-1', point)).toHaveProperty('ok')
     expect(exportsOf()).toBe(pages)
+    expect(prefixWrites()).toBe(written * 4)
     expect((await viewOf(a, 'child-4')).texts).toEqual(source.texts)
     expect(await childrenOf(a, 'session-1')).toEqual(['child-1', 'child-2', 'child-3', 'child-4'])
   },
