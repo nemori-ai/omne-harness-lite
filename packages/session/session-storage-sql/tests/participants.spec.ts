@@ -129,6 +129,7 @@ describe('the ./participants entry', () => {
       'preadmissionFacts',
       'publishedCountsOf',
       'readCachedSessionWork',
+      'readSessionExecution',
       'registerSessionNotifier',
       'runLiveGuardFacts',
       'sessionCheckDigest',

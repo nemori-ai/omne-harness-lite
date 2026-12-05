@@ -38,7 +38,7 @@ import {
   SESSION_READ_PROTOCOL,
   decodePreadmissionRecord,
   decodePreadmissionReply,
-  decodeSessionExecution,
+  readSessionExecution,
   preadmissionFacts,
   type PreadmissionRecord,
 } from '@omne-harness/session-storage-sql/participants'
@@ -237,20 +237,20 @@ const indexReason = (failure: 'unreadable' | 'malformed'): string =>
 
 /** The session an execution was indexed under; a failure names the handler's own word for it. */
 async function readExecutionIndex(
-  read: ReadOnce,
   ports: Ports<unknown>,
   domain: DomainRef,
   tenantText: string,
   execution: string,
 ): Promise<Outcome<SessionId | null, 'unreadable' | 'malformed'>> {
-  const found = await read(domain, executionHandlerOf(ports), SESSION_READ_PROTOCOL, {
+  const indexed = await readSessionExecution(ports.storage, {
+    domain,
+    handler: executionHandlerOf(ports),
+    protocol: SESSION_READ_PROTOCOL,
     tenant: tenantText,
     execution,
   })
-  if (found === null) return fail('unreadable')
-  const indexed = decodeSessionExecution(found.output)
-  if (indexed === 'malformed') return fail('malformed')
-  return succeed(indexed === null ? null : (indexed.session as SessionId))
+  if (indexed.kind !== 'row') return fail(indexed.kind)
+  return succeed(indexed.row === null ? null : (indexed.row.session as SessionId))
 }
 
 /** The index that tells which session an execution belongs to: read in the session's own domain when the port can tell it. */
@@ -320,7 +320,7 @@ function createMessageHandoff<P>(
     execution: string,
     action: string,
   ): Promise<Outcome<SessionId, Failure>> {
-    const indexed = await readExecutionIndex(read, ports, domain, tenantText, execution)
+    const indexed = await readExecutionIndex(ports, domain, tenantText, execution)
     if ('failure' in indexed) return fail(unavailable(indexReason(indexed.failure)))
     return indexed.ok === null ? fail(denied(action)) : succeed(indexed.ok)
   }

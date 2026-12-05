@@ -43,6 +43,7 @@ const snapshot = (): WorkSnapshot =>
 function portOf(options: { indexRow: JsonValue; sessionDomains?: boolean }) {
   const asked: string[] = []
   const storage = {
+    database: {},
     read: async (request: { handler: string }): Promise<ReadResult> => {
       asked.push(request.handler)
       return { kind: 'read', requestKey: 'k', output: options.indexRow } as ReadResult
