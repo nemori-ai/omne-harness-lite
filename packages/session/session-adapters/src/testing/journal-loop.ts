@@ -248,6 +248,56 @@ function recognised(execution: LoopExecution, effect: EffectIntent): boolean {
   )
 }
 
+type Settling = Readonly<{
+  cancels: ReadonlySet<string>
+  calls: LoopExecution['loop']['view']['calls']
+}>
+type Settles = {
+  readonly [K in LoopRecordEntry['kind']]:
+    | false
+    | ((entry: Extract<LoopRecordEntry, { kind: K }>, at: Settling) => boolean)
+}
+
+// Once a cancel stands, a drive without the attachment lands only the facts that settle it; every kind answers here.
+const SETTLES_CANCEL: Settles = {
+  cancelled: (entry, { cancels }) => cancels.has(entry.control),
+  custody: entry => entry.why === 'cancel',
+  'card-closed': entry => entry.why === 'cancelled',
+  finished: entry => entry.outcome.kind === 'cancelled',
+  slot: entry => entry.slot.kind === 'refused',
+  fed: (entry, { calls }) => {
+    const call = calls[entry.call - 1]
+    const outside = call?.kind === 'issued' && call.target.kind !== 'finish'
+    return entry.answer.kind === 'inline' && outside
+  },
+  voided: entry => entry.again === null,
+  'live-ended': () => true,
+  stopping: () => true,
+  adopted: false,
+  taken: false,
+  asked: false,
+  issued: false,
+  blocked: false,
+  'pass-opened': false,
+  member: false,
+  withdrawing: false,
+  'agent-pass': false,
+  'agent-member': false,
+  'agent-passed': false,
+  reminded: false,
+  judged: false,
+  'nested-asked': false,
+  'nested-judged': false,
+  sent: false,
+  said: false,
+  'card-opened': false,
+  'card-presented': false,
+  'card-answered': false,
+  'compaction-needed': false,
+  compacting: false,
+  compacted: false,
+}
+
 function closesCancel<P>(execution: LoopExecution, input: LoopJournalCommit<P>): boolean {
   const cancels = new Set(
     execution.controls.flatMap(control =>
@@ -258,32 +308,12 @@ function closesCancel<P>(execution: LoopExecution, input: LoopJournalCommit<P>):
   if (input.events.some(body => body.kind !== 'waiting')) return false
   if (!input.effects.every(effect => recognised(execution, effect))) return false
   if (input.append.length === 0) return input.effects.length > 0
-  const { calls } = execution.loop.view
+  const at: Settling = { cancels, calls: execution.loop.view.calls }
   return input.append.every(entry => {
-    switch (entry.kind) {
-      case 'cancelled':
-        return cancels.has(entry.control)
-      case 'custody':
-        return entry.why === 'cancel'
-      case 'card-closed':
-        return entry.why === 'cancelled'
-      case 'finished':
-        return entry.outcome.kind === 'cancelled'
-      case 'slot':
-        return entry.slot.kind === 'refused'
-      case 'fed': {
-        const call = calls[entry.call - 1]
-        const outside = call?.kind === 'issued' && call.target.kind !== 'finish'
-        return entry.answer.kind === 'inline' && outside
-      }
-      case 'voided':
-        return entry.again === null
-      case 'live-ended':
-      case 'stopping':
-        return true
-      default:
-        return false
-    }
+    const settles = SETTLES_CANCEL[entry.kind] as
+      | false
+      | ((entry: LoopRecordEntry, at: Settling) => boolean)
+    return settles !== false && settles(entry, at)
   })
 }
 
