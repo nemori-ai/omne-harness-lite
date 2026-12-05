@@ -200,7 +200,8 @@ describe('serve process', () => {
         )
       db.close()
     }
-    expect(changed).toBe(1)
+    // The tenant's own domain and the domain of its slot each register their part of it.
+    expect(changed).toBe(2)
 
     const began = performance.now()
     const out = await runBin(args)
