@@ -36,6 +36,7 @@ function frozen<T>(value: T): T {
 export class ClosedKeep {
   readonly #items = new Map<string, Kept>()
   readonly #under = new Map<string, Under>()
+  readonly #began = new Set<string>()
   readonly #bound: number
   #bytes = 0
 
@@ -73,6 +74,17 @@ export class ClosedKeep {
     this.#putUnder(ref, bodies)
   }
 
+  /** The keep saw this execution open: every prefix under it is born after, so it is whole from birth. */
+  began(execution: string): void {
+    this.#began.add(execution)
+    for (const oldest of this.#began) {
+      if (this.#began.size <= KEPT_UNDER) break
+      this.#began.delete(oldest)
+    }
+  }
+
+  /** Adds to a prefix known whole. One of an execution the keep did not see open is not started
+   *  here: what was published under it before is not known, and a late result needs those. */
   published(execution: string, family: string, item: string, body: unknown): void {
     const prefix = family === 'result' ? underOf(item) : null
     if (prefix === null) return
@@ -82,23 +94,22 @@ export class ClosedKeep {
       item: prefix,
       under: true as const,
     }
-    let under = this.#under.get(underText(ref))
-    if (under === undefined) {
+    if (!this.#under.has(underText(ref)) && this.#began.has(execution))
       this.#putUnder(ref, new Map())
-      under = this.#under.get(underText(ref))!
-    }
-    under.bodies.set(item, body)
+    this.#under.get(underText(ref))?.bodies.set(item, body)
   }
 
   settled(execution: string): void {
     for (const [text, kept] of this.#items) if (kept.execution === execution) this.#remove(text)
     for (const [text, under] of this.#under)
       if (under.execution === execution) this.#under.delete(text)
+    this.#began.delete(execution)
   }
 
   clear(): void {
     this.#items.clear()
     this.#under.clear()
+    this.#began.clear()
     this.#bytes = 0
   }
 
@@ -130,9 +141,10 @@ export class ClosedKeep {
       prefix: ref.item,
       bodies: new Map(bodies),
     })
-    for (const oldest of this.#under.keys()) {
+    for (const [oldest, dropped] of this.#under) {
       if (this.#under.size <= KEPT_UNDER) break
       this.#under.delete(oldest)
+      this.#began.delete(dropped.execution)
     }
   }
 
