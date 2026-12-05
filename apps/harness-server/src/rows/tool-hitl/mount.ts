@@ -1,5 +1,6 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { SqlStorage, TenantDomainLookup } from '@omne-harness/sql-contract'
+import { sessionDomainLookupKey, slotDomainLookupKey } from '@omne-harness/sql-contract/cordis'
 import { hitlDecisionWait } from '@omne-harness/human-intervention-tool'
 import { fail } from '@omne-harness/operation-result'
 import { toolCommandsKey } from '@omne-harness/tool-cordis-contract/cordis'
@@ -24,6 +25,10 @@ export function mountToolHitl(
   const hitl = toolHitlHolder(ctx)
   const host = createToolHitlHost({
     ...options,
+    owners: {
+      sessions: () => ctx.get(sessionDomainLookupKey, false) ?? undefined,
+      slots: () => ctx.get(slotDomainLookupKey, false) ?? undefined,
+    },
     verifier: () => tool.verifier(),
     standing: () => tool.standing(),
     reservations: () => hitl.reservations(),
