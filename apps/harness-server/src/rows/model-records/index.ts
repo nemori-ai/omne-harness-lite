@@ -39,7 +39,7 @@ import { observationTiming } from '../../model/observation.ts'
 import { createModelQualification } from '../../model/qualification.ts'
 import { officialSendSources } from '../../model/sources.ts'
 import { releaseFamilies } from '../../model/families.ts'
-import { OUTBOUND_GATE_KEY, outboundGateOf, scopeOfTenant } from '../../outbound-gate.ts'
+import { OUTBOUND_GATE_KEY, mayLeave, outboundGateOf, scopeOfTenant } from '../../outbound-gate.ts'
 import { defineRow } from '../../row.ts'
 import { providerRoutes } from '../../assets/model-providers.ts'
 import { credentialLayerSupplier } from '../../model/credential-layer.ts'
@@ -140,6 +140,7 @@ function mountRecords(ctx: Context, config: ModelRecordsConfig, input: ModelReco
         receive: receive.read,
         custody: () => agentCustodyOf(ctx),
         compaction: () => compactionEvidenceOf(ctx),
+        onDisk: tenant => mayLeave(pass, scopeOfTenant(tenant)),
       }),
       clock: given.modelClock,
       manifestDigest,

@@ -419,6 +419,7 @@ function modelRecords(custody: { open: boolean; view?: Context }) {
     reader: () => undefined,
     receive: () => undefined,
     custody: () => (custody.open && custody.view ? agentCustodyOf(custody.view) : undefined),
+    onDisk: () => Promise.resolve(true),
   })
   const memory = createTestModelDependencies<unknown>({
     start: '2026-11-04T00:00:00.000Z',
