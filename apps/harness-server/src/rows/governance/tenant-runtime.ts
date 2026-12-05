@@ -155,6 +155,7 @@ async function open(options: TenantGovernanceOptions, combinations: Combinations
         domain: options.domain,
         epoch: runtime.epoch,
         storage: options.storage,
+        ...(handler === undefined ? {} : { read: handler }),
         ...(options.login === undefined ? {} : { login: options.login }),
         ...(options.settings === undefined ? {} : { settings: options.settings }),
         readCatalog: request =>
