@@ -40,7 +40,6 @@ export const PROJECTION_READ_MEMBERS = [
   ...snapshot,
   'governance.selected-definition-projection',
   UNMAPPED_PERMISSION_SNAPSHOT.participant,
-  'session-permission-guard',
   PERMISSION_BASIS.participant,
   CATALOG_CURRENT_PARTICIPANT.participant,
   'governance.catalog-snapshot',

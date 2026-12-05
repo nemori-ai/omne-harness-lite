@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { canonicalText } from '@omne-harness/authorization'
 import { canonicalDigest } from '@omne-harness/tool'
-import type { DomainRef, SqlStorage } from '@omne-harness/sql-contract'
+import type { DomainRef, SessionDomainLookup, SqlStorage } from '@omne-harness/sql-contract'
 import type { AuthorizationConsumer } from '@omne-harness/session-contract'
 import {
   decodeSessionPermissionCurrent,
@@ -47,21 +47,26 @@ export type BoundSessionPermission = Readonly<{
   consumer: AuthorizationConsumer | null
 }>
 
+/** The rows are the session's own: they are read in the domain of that session, which the tenant's domain only names. */
 export async function readSessionPermissionForCapture(
   storage: SqlStorage,
-  domain: DomainRef,
+  own: DomainRef,
+  sessions: SessionDomainLookup | undefined,
   request: PermissionBasisRequest,
   consumer: AuthorizationConsumer | null,
 ): ReturnType<SessionPermissionCaptureReader> {
   const { scope, capabilityId, enforcementKey } = request
   if (
+    sessions === undefined ||
     scope.sessionId === null ||
-    domain.scope.kind !== 'tenant' ||
-    domain.scope.tenant !== scope.tenantId
+    own.scope.kind !== 'tenant' ||
+    own.scope.tenant !== scope.tenantId
   )
     return undefined
+  const found = await sessions.lookup({ tenant: scope.tenantId, session: scope.sessionId })
+  if (found.kind !== 'ready') return undefined
   const read = await storage.read({
-    domain,
+    domain: found.domain,
     handler: SESSION_PERMISSION_CURRENT_HANDLER,
     protocol: '1',
     requestKey: randomUUID(),
