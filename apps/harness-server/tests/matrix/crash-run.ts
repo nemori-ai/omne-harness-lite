@@ -270,6 +270,9 @@ async function crash(cut: string): Promise<Row> {
   } catch (error: unknown) {
     return row('error', String(error instanceof Error ? error.message : error).slice(0, 300))
   } finally {
+    const dump = process.env.CRASH_DUMP_DIR
+    if (dump !== undefined)
+      writeFileSync(join(dump, `${cut.replaceAll('/', '_')}.server.log`), made.env.output())
     await release(made, drivers)
   }
 }
