@@ -602,6 +602,9 @@ const failureOf = (loop: LoopExecution['loop']) => {
     : null
 }
 
+const adoptedLoop = (pin: LoopExecution['loop']['view']['adoption']) =>
+  'digest' in pin ? pin.digest : pin.name
+
 export function loopRunFailureOf(loop: LoopExecution['loop']): RunFailure | null {
   const failure = failureOf(loop)
   if (failure === null) return null
@@ -609,7 +612,7 @@ export function loopRunFailureOf(loop: LoopExecution['loop']): RunFailure | null
     case 'node-failed':
       return {
         kind: failure.kind,
-        node: `loop:${loop.view.adoption.name}`,
+        node: `loop:${adoptedLoop(loop.view.adoption)}`,
         category: failure.category,
         failureKind: failure.failureKind,
         ...(failure.diagnostic === '' ? {} : { diagnostic: failure.diagnostic }),

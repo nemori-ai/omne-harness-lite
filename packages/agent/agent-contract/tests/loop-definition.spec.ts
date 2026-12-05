@@ -185,7 +185,7 @@ describe('a loop definition package', () => {
       true,
     )
     expect(await refusal({ 'LOOP.md': LOOP, 'loop.json': at('polish', 'before') })).toBe(
-      'loop.json: review: the definition declares no point "polish"; it declares review, noted',
+      'loop.json: review: the point "polish" is not declared (declared: review, noted)',
     )
     const exits = { passed: ended }
     const noted = JSON.stringify(graphWith({ ...REVIEW, point: 'noted', side: 'after', exits }))
@@ -206,7 +206,7 @@ describe('a loop definition package', () => {
     }
     expect('ok' in (await judge({ 'LOOP.md': LOOP, 'loop.json': each('noted') }))).toBe(true)
     expect(await refusal({ 'LOOP.md': LOOP, 'loop.json': each('polish') })).toBe(
-      'loop.json: note: the definition declares no point "polish"; it declares review, noted',
+      'loop.json: note: the point "polish" is not declared (declared: review, noted)',
     )
     // A map that is in order does not end the look at the nodes after it.
     const fine = JSON.parse(each('noted')) as { nodes: Record<string, { exits: object }> }
@@ -214,7 +214,7 @@ describe('a loop definition package', () => {
     const late = { ...REVIEW, point: 'polish' }
     const after = JSON.stringify({ ...fine, nodes: { ...fine.nodes, late } })
     expect(await refusal({ 'LOOP.md': LOOP, 'loop.json': after })).toBe(
-      'loop.json: late: the definition declares no point "polish"; it declares review, noted',
+      'loop.json: late: the point "polish" is not declared (declared: review, noted)',
     )
   })
 

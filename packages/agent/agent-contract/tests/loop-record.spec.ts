@@ -878,6 +878,29 @@ describe('reading a stored entry', () => {
         failure: expect.stringContaining('the closing disposition is unknown'),
       })
   })
+
+  it('pins a graph handed in with the session by its digest, which is its version; a pin names a loop or a digest, never both or neither', () => {
+    const standing = { attendance: 'unattended', closing: 'withdraw' } as const
+    const delivered: LoopRecordEntry = {
+      kind: 'adopted',
+      adoption: { digest: 'sha256:graph', ...standing },
+    }
+    expect(decodeLoopRecordEntry(JSON.parse(JSON.stringify(delivered)))).toEqual({ ok: delivered })
+    expect(view([delivered]).adoption).toEqual({ digest: 'sha256:graph', ...standing })
+    const named = { name: 'careful', version: 'sha256:v1' }
+    for (const adoption of [
+      { ...named, digest: 'sha256:graph', ...standing },
+      { ...standing },
+      { name: 'careful', ...standing },
+      { digest: '', ...standing },
+    ])
+      expect(
+        decodeLoopRecordEntry({ kind: 'adopted', adoption }),
+        JSON.stringify(adoption),
+      ).toMatchObject({
+        failure: expect.any(String),
+      })
+  })
 })
 
 // A batch of actions: the actions of one reply, each judged, sent and slotted on its own.

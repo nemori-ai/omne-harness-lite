@@ -299,6 +299,7 @@
 - `SessionLogObservation` · 包 `@omne-harness/session-contract`
 - `SessionLogReceipt` · 包 `@omne-harness/session-contract`
 - `SessionLogRoot` · 包 `@omne-harness/session-contract`
+- `SessionLoopSelection` · 包 `@omne-harness/session-contract`
 - `SessionManagement` · 包 `@omne-harness/session-contract`
 - `SessionModelSelection` · 包 `@omne-harness/session-contract`
 - `SessionNotifier` · 包 `@omne-harness/session-contract`
@@ -417,6 +418,7 @@
 - `foldInputFate` · 包 `@omne-harness/session-contract`
 - `forkPointBefore` · 包 `@omne-harness/session-contract`
 - `forkPointText` · 包 `@omne-harness/session-contract`
+- `handedGraphProblem` · 包 `@omne-harness/session-contract`
 - `heldBack` · 包 `@omne-harness/session-contract`
 - `incompleteAuthorization` · 包 `@omne-harness/session-contract`
 - `ingressFacts` · 包 `@omne-harness/session-contract`
@@ -443,7 +445,9 @@
 - `judgeWaiting` · 包 `@omne-harness/session-contract`
 - `keepsTheWords` · 包 `@omne-harness/session-contract`
 - `lendCalls` · 包 `@omne-harness/session-contract`
+- `loopGraphDigest` · 包 `@omne-harness/session-contract`
 - `loopSelection` · 包 `@omne-harness/session-contract`
+- `loopSelectionText` · 包 `@omne-harness/session-contract`
 - `mutationAccessRequest` · 包 `@omne-harness/session-contract`
 - `onceAuthorizationOf` · 包 `@omne-harness/session-contract`
 - `openWork` · 包 `@omne-harness/session-contract`
@@ -468,6 +472,7 @@
 - `readCallRegistration` · 包 `@omne-harness/session-contract`
 - `readRunBoundary` · 包 `@omne-harness/session-contract`
 - `rebuildSessionPermissions` · 包 `@omne-harness/session-contract`
+- `recordedInput` · 包 `@omne-harness/session-contract`
 - `reduce` · 包 `@omne-harness/session-contract`
 - `reduceAuthorizations` · 包 `@omne-harness/session-contract`
 - `relatedOf` · 包 `@omne-harness/session-contract`

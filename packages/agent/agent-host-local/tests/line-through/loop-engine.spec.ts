@@ -16,6 +16,7 @@ import type {
 import { succeed } from '@omne-harness/operation-result'
 import { reactLoop, straightLoop, hearThen } from '@omne-harness/agent-contract/testing'
 import { testEvidence } from '@omne-harness/agent/testing'
+import { loopGraphDigest } from '@omne-harness/session-contract'
 import {
   agentJournalEntriesKey,
   agentLoopJournalKey,
@@ -117,6 +118,31 @@ describe('a session that chose a loop', () => {
     expect(await w.lastOutcome()).toBe('completed')
     expect(heardBy(w)).toMatchObject([{ ok: true }])
     expect(w.tools.invoke.calls).toHaveLength(1)
+  })
+
+  it('runs the graph handed in with the session, read back by its digest, and pins the digest (C304)', async () => {
+    const handed = straightLoop(['take', ['tool', 'read_file', { path: 'README.md' }]], {
+      finish: 'read',
+    })
+    const digest = loopGraphDigest(handed as never)
+    const loops = loopsOf({}, {}, { handed })
+    const w = await openW2World({ model: silent, tool: slowRead, loops })
+    worlds.push(w)
+    loops.choose({ digest })
+    await w.createSession(
+      'loop-handed',
+      { initialLoop: { digest, basis: testEvidence('loop') } },
+      handed as never,
+    )
+    await w.runRound(1, 'read the readme', 30_000)
+    expect(await w.lastOutcome()).toBe('completed')
+    expect(w.tools.invoke.calls).toHaveLength(1)
+    expect(w.modelCalls).toEqual([])
+    const record = await recordOf(w)
+    expect(record.entries[0]).toEqual({
+      kind: 'adopted',
+      adoption: { digest, attendance: 'attended', closing: 'custody' },
+    })
   })
 
   it('is driven by its decider: one input taken, one tool call, the reply in history', async () => {

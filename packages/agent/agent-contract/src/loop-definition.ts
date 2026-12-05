@@ -205,44 +205,43 @@ function descriptionOf(value: unknown): Decoded<string> {
     : problem('invalid-description', 'the description is not text')
 }
 
-const wrong = (...parts: readonly string[]): Decoded<never> =>
-  problem('invalid-graph', [LOOP_GRAPH_FILE, ...parts].join(': '))
-
-function pointProblem(
-  region: LoopRegion,
-  points: readonly LoopPointDeclaration[],
-): Decoded<never> | undefined {
+function pointProblem(region: LoopRegion, points: readonly LoopPointDeclaration[]): string | null {
   for (const [name, node] of loopCalls(region)) {
     if (node.entry !== 'extend') continue
     const { point, side } = node.request
     const asked = point?.form === 'literal' ? point.value : null
     const declared = points.find(each => each.name === asked)
-    const named = points.map(each => each.name).join(', ')
+    const named = points.length === 0 ? 'none' : points.map(each => each.name).join(', ')
     if (declared === undefined)
-      return wrong(
-        name,
-        `the definition declares no point "${String(asked)}"; it declares ${named}`,
-      )
+      return `${name}: the point "${String(asked)}" is not declared (declared: ${named})`
     const at = side?.form === 'literal' ? side.value : null
     if (declared.side !== at)
-      return wrong(
-        name,
-        `the definition declares the point "${declared.name}" as ${declared.side}, not ${String(at)}`,
-      )
+      return `${name}: the definition declares the point "${declared.name}" as ${declared.side}, not ${String(at)}`
   }
-  return undefined
+  return null
 }
 
-function graphOf(value: unknown, points: readonly LoopPointDeclaration[]): Decoded<LoopData> {
+/** Why a loop graph does not pass its check with these points declared beside it; the graph when it passes. */
+export function checkLoopGraph(
+  value: unknown,
+  points: readonly LoopPointDeclaration[],
+): Outcome<LoopData, string> {
   const parsed = parseLoopGraph(value, LOOP_DEFINITION_CATALOG)
   if (!('ok' in parsed)) {
     const found = parsed.failure.map(({ node, exit, reason }) =>
       [node, exit, reason].filter(part => part !== null).join(': '),
     )
-    return wrong(found.join('; '))
+    return fail(found.join('; '))
   }
   const graph: LoopGraph = parsed.ok
-  return pointProblem(graph, points) ?? succeed(value as LoopData)
+  const unheld = pointProblem(graph, points)
+  return unheld === null ? succeed(value as LoopData) : fail(unheld)
+}
+
+function graphOf(value: unknown, points: readonly LoopPointDeclaration[]): Decoded<LoopData> {
+  const checked = checkLoopGraph(value, points)
+  if ('ok' in checked) return checked
+  return problem('invalid-graph', `${LOOP_GRAPH_FILE}: ${checked.failure}`)
 }
 
 /** A body as plain data: a JSON tree read here or kept in storage; anything else is none. */

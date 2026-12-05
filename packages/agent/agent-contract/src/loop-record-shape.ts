@@ -26,12 +26,11 @@ export type LoopData =
 
 export type LoopClosing = 'custody' | 'withdraw'
 
-export type LoopAdoptionPin = Readonly<{
-  name: string
-  version: string
-  attendance: LoopAttendance
-  closing: LoopClosing
-}>
+type PinnedTerms = Readonly<{ attendance: LoopAttendance; closing: LoopClosing }>
+
+export type LoopAdoptionPin =
+  | (Readonly<{ name: string; version: string }> & PinnedTerms)
+  | (Readonly<{ digest: string }> & PinnedTerms)
 
 export type LoopIssueTarget =
   | Readonly<{ kind: 'model'; action: ActionId; named?: 'chat' | 'decide' | 'generate' | 'live' }>

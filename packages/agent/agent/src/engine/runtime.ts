@@ -1,6 +1,7 @@
 import type { ContentBlock } from '@omne-harness/content-block'
 import {
   LOOP_DEFINITION_CATALOG,
+  checkLoopGraph,
   definitionLoopStanding,
   foldLoopRecord,
   loopFit,
@@ -19,7 +20,6 @@ import {
   type AgentState,
   type Authority,
   type LoopAttendance,
-  type LoopDefinition,
   type LoopNeeds,
   type LoopStanding,
   type NestedActionAdmission,
@@ -28,7 +28,6 @@ import {
   type LoopJournalOpen,
   type OriginalInputAcceptance,
   type Reply,
-  type ResolvedLoop,
 } from '@omne-harness/agent-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { accessGuard, type AccessGuard } from '../access.ts'
@@ -43,11 +42,17 @@ import { creationRefusal } from '../creation.ts'
 import { submitAccepting, type Ended } from '../submit.ts'
 import { OFFICIAL_LOOP, resolveLoop } from '../official-loop/index.ts'
 import { releaseWaits } from './control-steps.ts'
-import { LoopDrive, type LoopEngineDependencies } from './drive.ts'
+import {
+  LoopDrive,
+  drivenLoop,
+  type DrivenLoop,
+  type LoopEngineDependencies,
+  type LoopEnginePorts,
+} from './drive.ts'
 import { RuntimeSlot, type Attempt } from './slot.ts'
 
 export type LoopInvoke<P> = Parameters<AgentRuntime<P>['invoke']>[0] &
-  Readonly<{ loop: string | null }>
+  Readonly<{ loop: string | Readonly<{ digest: string }> | null }>
 
 /** The runtime of the loop engine: an execution it opens is driven by the loop the session chose. */
 export type LoopRuntime<P> = AgentRuntimeControl<P> &
@@ -145,16 +150,44 @@ const endedReason = ({ kind }: Failure) =>
   kind === 'denied' || kind === 'invalid' ? ('denied' as const) : ('unavailable' as const)
 
 // Every initial input passes message admission before the execution opens with them.
-type Opening<P> = Readonly<{ request: LoopJournalOpen<P>; loop: ResolvedLoop; asked: string }>
+type Opening<P> = Readonly<{ request: LoopJournalOpen<P>; loop: DrivenLoop; asked: string }>
 
 const askedOf = <P>({ execution, initial, grant, loop }: LoopInvoke<P>): string =>
   canonical({ execution, initial, grant, loop })
 
-// AG-53: judged once, here, before the adoption is written.
-function unfitOf(loop: string, needs: LoopNeeds, standing: LoopStanding): Failure | null {
-  const fit = loopFit(loop, needs, standing)
+type LoopPin = Readonly<{ name: string; version: string }> | Readonly<{ digest: string }>
+type Found = Readonly<{ pin: LoopPin; loop: DrivenLoop }>
+
+async function loopOf<P>(
+  { definitions, graphs }: LoopEnginePorts<P>,
+  at: Access<P>,
+  asked: Readonly<{ name: string; version?: string }> | Readonly<{ digest: string }>,
+): Reply<Found> {
+  if ('digest' in asked) {
+    const { digest } = asked
+    const read = await graphs.read({ ...at, digest })
+    if ('failure' in read) return read
+    const checked = checkLoopGraph(read.ok, [])
+    if ('ok' in checked)
+      return succeed({ pin: { digest }, loop: { graph: checked.ok, points: [] } })
+    const diagnostic = `the graph ${digest} does not pass its check: ${checked.failure}`
+    return fail({ kind: 'unavailable', owner: 'loop-graphs', diagnostic })
+  }
+  const resolved = await resolveLoop(definitions, { ...at, ...asked })
+  if ('failure' in resolved) return resolved
+  const { name, version, definition } = resolved.ok
+  return succeed({ pin: { name, version }, loop: drivenLoop(definition) })
+}
+
+// AG-53: judged once, here, before the adoption is written. The scope lists names: a graph handed in is not one.
+function unfitOf(pin: LoopPin, needs: LoopNeeds, standing: LoopStanding): Failure | null {
+  const handed = 'digest' in pin
+  const fit = handed
+    ? loopFit(pin.digest, needs, { ...standing, scope: { kind: 'any' } })
+    : loopFit(pin.name, needs, standing)
   if (fit.fits) return null
-  const diagnostic = `the loop ${loop} does not fit this Agent definition: ${fit.lacks.map(loopLackText).join('; ')}`
+  const loop = handed ? `the loop graph ${pin.digest}` : `the loop ${pin.name}`
+  const diagnostic = `${loop} does not fit this Agent definition: ${fit.lacks.map(loopLackText).join('; ')}`
   return { kind: 'unavailable', owner: 'agent-definition', diagnostic }
 }
 
@@ -173,24 +206,21 @@ async function openingOf<P, B extends ContentBlock>(
   })
   if ('failure' in adopted) return adopted
   const standing = definitionLoopStanding(adopted.ok.definition)
-  const loop = input.loop ?? standing.default ?? OFFICIAL_LOOP.name
-  const resolved = await resolveLoop(deps.loops.definitions, { principal, tenant, name: loop })
-  if ('failure' in resolved) return resolved
-  const needs = loopGraphNeeds(resolved.ok.definition.graph, LOOP_DEFINITION_CATALOG)
+  const chosen = input.loop ?? standing.default ?? OFFICIAL_LOOP.name
+  const asked = typeof chosen === 'string' ? { name: chosen } : chosen
+  const found = await loopOf(deps.loops, { principal, tenant }, asked)
+  if ('failure' in found) return found
+  const { pin, loop } = found.ok
+  const needs = loopGraphNeeds(loop.graph, LOOP_DEFINITION_CATALOG)
   const { definitions, modelKinds } = needs
   const asks = { definitions, modelKinds }
   const given = await deps.loops.definitions.facts({ principal, tenant, asks })
   if ('failure' in given) return given
-  const unfit = unfitOf(loop, needs, withLoopFacts(standing, given.ok))
+  const unfit = unfitOf(pin, needs, withLoopFacts(standing, given.ok))
   if (unfit !== null) return fail(unfit)
   const originals = await originalsOf(deps, input, runtime)
   if ('failure' in originals) return originals
-  const adoption = {
-    name: loop,
-    version: resolved.ok.version,
-    attendance: input.attendance,
-    closing: input.closing ?? 'custody',
-  }
+  const adoption = { ...pin, attendance: input.attendance, closing: input.closing ?? 'custody' }
   const request = {
     principal,
     tenant,
@@ -200,7 +230,7 @@ async function openingOf<P, B extends ContentBlock>(
     runtime,
     adoption,
   }
-  return succeed({ request, loop: resolved.ok, asked: askedOf(input) })
+  return succeed({ request, loop, asked: askedOf(input) })
 }
 
 async function originalsOf<P, B extends ContentBlock>(
@@ -244,7 +274,7 @@ function drivesOf<P, B extends ContentBlock>(
     access: Access<P>,
     execution: AgentExecutionId,
     authority: Authority,
-    { definition }: Readonly<{ definition: LoopDefinition }>,
+    loop: DrivenLoop,
     attendance: LoopAttendance,
     closes: boolean,
   ) =>
@@ -255,7 +285,7 @@ function drivesOf<P, B extends ContentBlock>(
       scope: binding.scope,
       definition: binding.definition,
       jointCommits: configuration.jointCommits,
-      loop: definition,
+      loop,
       attendance,
       closes,
       backoffMs: configuration.denialBackoffMs,
@@ -463,21 +493,22 @@ export function createLoopRuntime<P, B extends ContentBlock>(
 }
 
 async function recorded<P, B extends ContentBlock>(
-  { journal, definitions }: LoopRuntimeDependencies<P, B>['loops'],
+  loops: LoopRuntimeDependencies<P, B>['loops'],
   at: Access<P>,
   execution: AgentExecutionId,
 ) {
-  const read = await journal.loadLoop({ ...at, execution })
+  const read = await loops.journal.loadLoop({ ...at, execution })
   if ('failure' in read) return read
   const folded = foldLoopRecord(read.ok.entries)
   if (!('ok' in folded)) {
     const reason = `the loop record breaks ${folded.failure.rule} at ${folded.failure.at}`
     return fail<Failure>({ kind: 'invalid', field: 'execution', reason })
   }
-  const { name, version } = folded.ok.adoption
-  const loop = await resolveLoop(definitions, { ...at, name, version })
-  if ('failure' in loop) return loop
-  return succeed({ read: read.ok, view: folded.ok, loop: loop.ok })
+  const { adoption } = folded.ok
+  const { attendance: _attendance, closing: _closing, ...pin } = adoption
+  const found = await loopOf(loops, at, pin)
+  if ('failure' in found) return found
+  return succeed({ read: read.ok, view: folded.ok, loop: found.ok.loop })
 }
 
 async function closeOut<P, B extends ContentBlock>(

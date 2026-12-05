@@ -10,6 +10,7 @@ import { tenantCodec } from '@omne-harness/legal-identity'
 import {
   deriveSessionOperation,
   loopSelection,
+  loopSelectionText,
   type SessionId,
   type SessionManagement,
 } from '@omne-harness/session-contract'
@@ -69,7 +70,7 @@ export function createBoundLoops(parent: Parent, ports: LoopsPorts): BoundLoops 
         ? NOT_PERMITTED
         : unavailable(`the session answered ${work.failure.kind}`)
     const { adopted: adoption } = work.ok.definition
-    return { ok: { session, loop: loopSelection(work.ok), adoption } }
+    return { ok: { session, loop: loopSelectionText(loopSelection(work.ok)), adoption } }
   }
 
   async function committed(session: SessionId, name: string | null) {

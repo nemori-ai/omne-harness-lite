@@ -36,6 +36,7 @@ import type {
   RunEnd,
   SessionCreation,
   SessionHistory,
+  loopGraphDigest,
 } from '@omne-harness/session-contract'
 import {
   createSessionAgentJournalPlugin,
@@ -864,7 +865,11 @@ export async function openW2World(options: W2Options) {
     })
   }
 
-  async function createSession(name: string, more: Partial<SessionCreation> = {}): Promise<void> {
+  async function createSession(
+    name: string,
+    more: Partial<SessionCreation> = {},
+    loopGraph?: Parameters<typeof loopGraphDigest>[0],
+  ): Promise<void> {
     await w.probeLog.output.read({
       ...agentAccess,
       execution: executionOf('exec-w2-probe-opening'),
@@ -877,6 +882,7 @@ export async function openW2World(options: W2Options) {
         ...intakeAccess,
         operation: operationId(`${name}-create`),
         creation: { ...creation(), ...more },
+        ...(loopGraph === undefined ? {} : { loopGraph }),
       }),
     )
     if (earlier !== 'session') return

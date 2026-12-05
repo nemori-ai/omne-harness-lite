@@ -248,7 +248,13 @@ export {
   type SelectedResource,
   type WorkspaceSelection,
 } from './workspace-selection.ts'
-export { loopSelection } from './loop-selection.ts'
+export {
+  handedGraphProblem,
+  loopGraphDigest,
+  loopSelection,
+  loopSelectionText,
+  type SessionLoopSelection,
+} from './loop-selection.ts'
 export { cancellationDriveOf, runCancelledBy } from './decision-support.ts'
 export { batchEvidence } from './batch-evidence.ts'
 export {
@@ -304,7 +310,7 @@ export type {
   RunExecution,
   ContextScopeBinding,
 } from './values.ts'
-export { INITIALIZATION_PROTOCOL } from './initialization-schema.ts'
+export { INITIALIZATION_PROTOCOL, recordedInput } from './initialization-schema.ts'
 export type {
   InitialAdoption,
   InitializationAdoption,

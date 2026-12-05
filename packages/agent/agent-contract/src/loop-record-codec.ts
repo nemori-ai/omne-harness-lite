@@ -113,18 +113,24 @@ function data(value: unknown, what: string): Read<LoopData> {
 }
 
 function adoption(value: unknown): Read<LoopAdoptionPin> {
-  const read = fields(value, ['name', 'version', 'attendance', 'closing'], 'the adoption')
+  const delivered = isPlain(value) && 'digest' in value
+  const loop = delivered ? ['digest'] : ['name', 'version']
+  const read = fields(value, [...loop, 'attendance', 'closing'], 'the adoption')
   if (!('ok' in read)) return read
-  const named = text(read.ok['name'], 'the loop name')
-  if (!('ok' in named)) return named
-  const versioned = text(read.ok['version'], 'the loop version')
-  if (!('ok' in versioned)) return versioned
   const attended = oneOf(read.ok['attendance'], ['attended', 'unattended'], 'the attendance')
   if (!('ok' in attended)) return attended
   const closing = oneOf(read.ok['closing'], ['custody', 'withdraw'], 'the closing disposition')
   if (!('ok' in closing)) return closing
-  const pin = { name: named.ok, version: versioned.ok, attendance: attended.ok }
-  return succeed({ ...pin, closing: closing.ok })
+  const standing = { attendance: attended.ok, closing: closing.ok }
+  if (delivered) {
+    const digest = text(read.ok['digest'], 'the graph digest')
+    return 'ok' in digest ? succeed({ digest: digest.ok, ...standing }) : digest
+  }
+  const named = text(read.ok['name'], 'the loop name')
+  if (!('ok' in named)) return named
+  const versioned = text(read.ok['version'], 'the loop version')
+  if (!('ok' in versioned)) return versioned
+  return succeed({ name: named.ok, version: versioned.ok, ...standing })
 }
 
 function cause(value: Plain, extra: readonly string[]): Read<LoopFailureCause> {

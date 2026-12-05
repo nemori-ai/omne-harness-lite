@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createLoopRuntime, OFFICIAL_LOOP, type AgentMeasureEvent } from '@omne-harness/agent'
 import { createTestAgentDependencies } from '@omne-harness/agent/testing'
+import { straightLoop } from '@omne-harness/agent-contract/testing'
 import type {
   AgentExecutionHandle,
   AgentExecutionId,
@@ -65,6 +66,7 @@ type Of = Readonly<{
   opened?: Opened
   submitted?: () => Promise<Outcome<unknown, Failure>>
   delaysMs?: readonly number[]
+  graphs?: (input: Readonly<{ digest: string }>) => Promise<Outcome<unknown, Failure>>
 }>
 
 // An engine runtime over the test dependencies and a loop journal it opens on and reads as `loaded` says.
@@ -101,6 +103,7 @@ function runtimeOf(of: Of = {}) {
     definitions: {
       facts: async () => ({ ok: { definitions: { kind: 'any' }, modelKinds: { kind: 'any' } } }),
     },
+    graphs: { read: of.graphs ?? (async () => fail({ kind: 'unsupported' })) },
     runs: {},
   })
   const journal = {
@@ -553,6 +556,48 @@ describe('closing an execution out without taking it up (Agent SPEC「终态之�
     })
     expect(await close(runtimeOf({ loaded: async () => succeed(other) }).runtime)).toMatchObject({
       failure: { kind: 'unavailable', diagnostic: /version sha256:another cannot be fetched/ },
+    })
+  })
+
+  it('takes up a graph handed in with the session by the digest it pinned, checked again, or answers why it cannot', async () => {
+    const handed = { digest: 'sha256:handed', attendance: 'attended', closing: 'custody' } as const
+    const byDigest = loose({
+      revision: '2',
+      entries: [{ kind: 'adopted', adoption: handed }, finished],
+      controls: [],
+      effects: [],
+      lastAttachment: { ...authorityOf(execution()), instance: 'an-instance-that-is-gone' },
+    })
+    const reader = straightLoop(['take', ['tool', 'read_file', { path: 'README.md' }]], {
+      finish: 'read',
+    })
+    const asked: string[] = []
+    const held = runtimeOf({
+      loaded: async () => succeed(byDigest),
+      graphs: async ({ digest }) => {
+        asked.push(digest)
+        return succeed(reader)
+      },
+    })
+    expect(await close(held.runtime)).toEqual({ ok: { kind: 'closing' } })
+    expect(asked).toEqual(['sha256:handed'])
+    const away = { kind: 'unavailable', owner: 'session', diagnostic: 'the store is away' } as const
+    const unread = runtimeOf({
+      loaded: async () => succeed(byDigest),
+      graphs: async () => fail(away),
+    })
+    expect(await close(unread.runtime)).toEqual({ failure: away })
+    const broken = { start: 'nowhere', vars: {}, nodes: {} }
+    const unchecked = runtimeOf({
+      loaded: async () => succeed(byDigest),
+      graphs: async () => succeed(broken),
+    })
+    expect(await close(unchecked.runtime)).toMatchObject({
+      failure: {
+        kind: 'unavailable',
+        owner: 'loop-graphs',
+        diagnostic: /^the graph sha256:handed does not pass its check: /,
+      },
     })
   })
 

@@ -34,6 +34,7 @@ it('exports exactly the judgments, the constants, the identity decoders and the 
     'cardDraftOf',
     'cardRequestOf',
     'checkLoopExpression',
+    'checkLoopGraph',
     'compactionGeneration',
     'compactionInputText',
     'compactionRequestText',

@@ -24,6 +24,9 @@ import {
   type LoopAttendance,
   type LoopDefinition,
   type LoopDefinitions,
+  type LoopGraphs,
+  type LoopPointDeclaration,
+  type LoopPointPosition,
   type LoopCall,
   type LoopFailure,
   type LoopHumanWait,
@@ -38,6 +41,7 @@ import {
   type Subject,
   type Waiting,
   type CompactionProviderBinding,
+  loopPointPosition,
 } from '@omne-harness/agent-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { AgentConfiguration, AgentDependencies } from '../construction.ts'
@@ -95,8 +99,18 @@ import type { PassEffect } from '../extension-chain.ts'
 export type LoopEnginePorts<P> = Readonly<{
   journal: AgentLoopJournal<P>
   definitions: LoopDefinitions<P>
+  graphs: LoopGraphs<P>
   runs: RunCancels<P>
 }>
+
+type HeldPoint = LoopPointDeclaration & Readonly<{ position: LoopPointPosition }>
+
+export type DrivenLoop = Readonly<{ graph: LoopData; points: readonly HeldPoint[] }>
+
+export const drivenLoop = ({ name, graph, points }: LoopDefinition): DrivenLoop => ({
+  graph,
+  points: points.map(point => ({ ...point, position: loopPointPosition(name, point.name) })),
+})
 
 export type LoopEngineDependencies<P, B extends ContentBlock> = Pick<
   AgentDependencies<P, B>,
@@ -156,7 +170,7 @@ export type DriveFor<P> = Readonly<{
   scope: DurableEvidence
   definition: Adoption
   jointCommits: AgentConfiguration['jointCommits']
-  loop: LoopDefinition
+  loop: DrivenLoop
   attendance: LoopAttendance
   closes: boolean
   backoffMs: number
@@ -199,7 +213,7 @@ export class LoopDrive<P, B extends ContentBlock> {
   private readonly closes: boolean
   readonly scope: DurableEvidence
   readonly definition: Adoption
-  readonly loop: LoopDefinition
+  readonly loop: DrivenLoop
   readonly backoffMs: number
   private readonly callLimit: number
   private readonly decider: GraphDecider

@@ -15,12 +15,25 @@ import type {
   AgentState,
   ExecutionControl,
   Failure,
+  LoopChoice,
   LoopSelection,
 } from '@omne-harness/agent-contract'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { failureText } from './failure-text.ts'
 import type { HaltLedger } from './halt-ledger.ts'
+
+// What the engine opens with: a loop by name, a graph handed in with the session by its digest, or the default.
+function chosenLoop(choice: LoopChoice): string | Readonly<{ digest: string }> | null {
+  switch (choice.kind) {
+    case 'none':
+      return null
+    case 'named':
+      return choice.name
+    case 'graph':
+      return { digest: choice.digest }
+  }
+}
 
 export type HostLoops = LoopEnginePorts<unknown> & Readonly<{ selection: LoopSelection<unknown> }>
 
@@ -178,8 +191,7 @@ export async function withLoops(
         const { principal, tenant, execution } = input
         const choice = await held(() => loops.selection.read({ principal, tenant, execution }))
         if ('failure' in choice) return choice
-        const loop = choice.ok.kind === 'named' ? choice.ok.name : null
-        return held(() => engine.invoke({ ...input, loop }))
+        return held(() => engine.invoke({ ...input, loop: chosenLoop(choice.ok) }))
       },
     },
   })

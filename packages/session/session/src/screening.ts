@@ -2,6 +2,7 @@ import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import {
   bringsOrigin,
   commandInput,
+  handedGraphProblem,
   keepsTheWords,
   judgeIntakeBlocks,
   originalContent,
@@ -191,6 +192,11 @@ export async function screenCommand<P>(
   access: SessionAccess<P>,
   command: SessionCommand,
 ): Promise<Screened> {
+  if (command.kind === 'create') {
+    const { creation, loopGraph } = command.input
+    const wrong = handedGraphProblem(creation.initialLoop, loopGraph)
+    if (wrong !== null) return fail({ kind: 'invalid', ...wrong })
+  }
   const input = commandInput(command)
   if (input === null) return succeed(command)
   const field = `${FIELD[command.kind as keyof typeof FIELD]}.message`

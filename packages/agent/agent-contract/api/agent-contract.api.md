@@ -239,6 +239,7 @@
 - `LoopGraph` · `loop-graph.d.ts`
 - `LoopGraphProblem` · `loop-graph.d.ts`
 - `LoopGraphProblemCode` · `loop-graph.d.ts`
+- `LoopGraphs` · `loop-ports.d.ts`
 - `LoopHumanWait` · `loop-record-shape.d.ts`
 - `LoopIssueTarget` · `loop-record-shape.d.ts`
 - `LoopJournalCommit` · `loop-journal.d.ts`
@@ -388,6 +389,7 @@
 - `cardDraftOf` · `judge-output.d.ts`
 - `cardRequestOf` · `judge-output.d.ts`
 - `checkLoopExpression` · `loop-expression.d.ts`
+- `checkLoopGraph` · `loop-definition.d.ts`
 - `compactionGeneration` · `compaction.d.ts`
 - `compactionInputText` · `compaction.d.ts`
 - `compactionRequestText` · `compaction.d.ts`
@@ -2109,7 +2111,7 @@ export declare function judgeAuthority(value: unknown): Outcome<Authority, Struc
 
 ```ts
 export { agentBodyContract, agentDefinitionCategoryDisplay } from './body-contract.ts';
-export { LOOP_FILE, LOOP_POINT_ALLOWS, LOOP_GRAPH_FILE, OFFICIAL_LOOP_NAME, decodeLoopDefinition, isLoopPointPosition, loopDefinitionCategoryDisplay, loopPointPosition, pointObjectProblem, } from './loop-definition.ts';
+export { LOOP_FILE, LOOP_POINT_ALLOWS, LOOP_GRAPH_FILE, OFFICIAL_LOOP_NAME, checkLoopGraph, decodeLoopDefinition, isLoopPointPosition, loopDefinitionCategoryDisplay, loopPointPosition, pointObjectProblem, } from './loop-definition.ts';
 export type { LoopDefinition, LoopDefinitionProblem, LoopDefinitionRefusal, LoopPointAllow, LoopPointDeclaration, } from './loop-definition.ts';
 export { loopBodyContract, loopDefinitionLayout } from './loop-package.ts';
 export { checkLoopExpression, evaluateLoopExpression } from './loop-expression.ts';
@@ -2971,6 +2973,7 @@ export type LoopDefinitionProblem = Readonly<{
 export declare const LOOP_POINT_POSITION: RegExp;
 export { OFFICIAL_LOOP_NAME };
 type Decoded<Value> = Outcome<Value, LoopDefinitionProblem>;
+export declare function checkLoopGraph(value: unknown, points: readonly LoopPointDeclaration[]): Outcome<LoopData, string>;
 export declare const loopPointPosition: (loop: string, point: string) => LoopPointPosition;
 export declare const isLoopPointPosition: (value: unknown) => value is LoopPointPosition;
 export declare function pointObjectProblem(point: LoopPointDeclaration, object: unknown): Promise<string | null>;
@@ -3313,6 +3316,9 @@ export type LoopChoice = Readonly<{
 }> | Readonly<{
     kind: 'named';
     name: string;
+}> | Readonly<{
+    kind: 'graph';
+    digest: string;
 }>;
 export interface LoopSelection<P> {
     read(input: Access<P> & Readonly<{
@@ -3331,6 +3337,11 @@ export interface RunCancels<P> {
         operation: AgentOperationId;
         reason: DurableEvidence;
     }>): Reply<RunCancelAnswer>;
+}
+export interface LoopGraphs<P> {
+    read(input: Access<P> & Readonly<{
+        digest: string;
+    }>): Reply<LoopData>;
 }
 export interface LoopDefinitions<P> {
     resolve(input: Access<P> & Readonly<{
@@ -3443,12 +3454,16 @@ export type LoopData = null | boolean | number | string | readonly LoopData[] | 
     [key: string]: LoopData;
 }>;
 export type LoopClosing = 'custody' | 'withdraw';
-export type LoopAdoptionPin = Readonly<{
-    name: string;
-    version: string;
+type PinnedTerms = Readonly<{
     attendance: LoopAttendance;
     closing: LoopClosing;
 }>;
+export type LoopAdoptionPin = (Readonly<{
+    name: string;
+    version: string;
+}> & PinnedTerms) | (Readonly<{
+    digest: string;
+}> & PinnedTerms);
 export type LoopIssueTarget = Readonly<{
     kind: 'model';
     action: ActionId;
@@ -5173,18 +5188,22 @@ export declare function sampleReceivedToolAccount(tenant: TenantId, name: string
 import type { AssetReference } from './definition.ts';
 import type { AgentLoopJournal } from './loop-journal.ts';
 import type { LoopPointDeclaration } from './loop-definition.ts';
-import type { LoopDefinitions, RunCancels, LoopSelection } from './loop-ports.ts';
+import type { LoopDefinitions, LoopGraphs, RunCancels, LoopSelection } from './loop-ports.ts';
 import type { LoopData } from './loop-record.ts';
 export declare function unchosenLoops<P>(): Readonly<{
     journal: AgentLoopJournal<P>;
     selection: LoopSelection<P>;
     definitions: LoopDefinitions<P>;
+    graphs: LoopGraphs<P>;
     runs: RunCancels<P>;
 }>;
-export declare function graphLoops<P>(graphs: Readonly<Record<string, LoopData>>, points?: Readonly<Record<string, readonly LoopPointDeclaration[]>>): Readonly<{
+export declare function graphLoops<P>(graphs: Readonly<Record<string, LoopData>>, points?: Readonly<Record<string, readonly LoopPointDeclaration[]>>, handed?: Readonly<Record<string, LoopData>>): Readonly<{
     selection: LoopSelection<P>;
     definitions: LoopDefinitions<P>;
-    choose(name: string | null): void;
+    graphs: LoopGraphs<P>;
+    choose(choice: string | Readonly<{
+        digest: string;
+    }> | null): void;
     references(): readonly AssetReference[];
 }>;
 ```

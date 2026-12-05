@@ -289,6 +289,7 @@
 - `SessionLogObservation` · `projection.d.ts`
 - `SessionLogReceipt` · `interpretation-values.d.ts`
 - `SessionLogRoot` · `history-values.d.ts`
+- `SessionLoopSelection` · `loop-selection.d.ts`
 - `SessionManagement` · `faces.d.ts`
 - `SessionModelSelection` · `control-values.d.ts`
 - `SessionNotifier` · `ports.d.ts`
@@ -401,6 +402,7 @@
 - `foldInputFate` · `input-fate.d.ts`
 - `forkPointBefore` · `fork.d.ts`
 - `forkPointText` · `fork.d.ts`
+- `handedGraphProblem` · `loop-selection.d.ts`
 - `heldBack` · `intake.d.ts`
 - `incompleteAuthorization` · `authorizations.d.ts`
 - `ingressFacts` · `decide-withdrawal.d.ts`
@@ -427,7 +429,9 @@
 - `judgeWaiting` · `judgments.d.ts`
 - `keepsTheWords` · `before-intake.d.ts`
 - `lendCalls` · `call-settlement.d.ts`
+- `loopGraphDigest` · `loop-selection.d.ts`
 - `loopSelection` · `loop-selection.d.ts`
+- `loopSelectionText` · `loop-selection.d.ts`
 - `mutationAccessRequest` · `access.d.ts`
 - `onceAuthorizationOf` · `authorizations.d.ts`
 - `openWork` · `judgments.d.ts`
@@ -452,6 +456,7 @@
 - `readCallRegistration` · `call-registration.d.ts`
 - `readRunBoundary` · `run-boundary.d.ts`
 - `rebuildSessionPermissions` · `permission-history.d.ts`
+- `recordedInput` · `initialization-schema.d.ts`
 - `reduce` · `reduce.d.ts`
 - `reduceAuthorizations` · `authorizations.d.ts`
 - `relatedOf` · `standing.d.ts`
@@ -1269,6 +1274,9 @@ export type SavedModelSelection = Readonly<{
 }>;
 export type SavedLoopSelection = Readonly<{
     name: string;
+    basis: DurableEvidence;
+}> | Readonly<{
+    digest: string;
     basis: DurableEvidence;
 }>;
 export type SessionModelSelection = Readonly<{
@@ -2255,6 +2263,7 @@ export interface SessionManagement<P> {
     }>): Reply<CommitReceipt>;
     create(input: Mutation<P> & Readonly<{
         creation: SessionCreation;
+        loopGraph?: JsonValue;
     }>): Reply<Readonly<{
         receipt: CommitReceipt;
         state: WorkSnapshot;
@@ -2810,7 +2819,7 @@ export { ingressFacts, ingressReads, ingressLookup, withdrawalAnswer, type HeldO
 export { RELATIONS_TO_REFERENCE, relationToReference, type DirectoryStanding, type RelationToReference, } from './directory-relation.ts';
 export { MAX_SESSION_DEPTH, atDeepestLayer, childRecorded, judgeStanding, relatedOf, relatedSessionOf, standingOf, closingOf, type ChildRecord, type RelatedSession, } from './standing.ts';
 export { workspaceGeneration, selectedResource, workspaceSelection, type SelectedResource, type WorkspaceSelection, } from './workspace-selection.ts';
-export { loopSelection } from './loop-selection.ts';
+export { handedGraphProblem, loopGraphDigest, loopSelection, loopSelectionText, type SessionLoopSelection, } from './loop-selection.ts';
 export { cancellationDriveOf, runCancelledBy } from './decision-support.ts';
 export { batchEvidence } from './batch-evidence.ts';
 export { EMPTY_AUTHORIZATIONS, incompleteAuthorization, onceAuthorizationOf, reduceAuthorizations, retireOnce, type AuthorizationConsumer, type AuthorizationContext, type AuthorizationExpression, type AuthorizationScope, type OnceAuthorization, type SessionAuthorization, } from './authorizations.ts';
@@ -2826,7 +2835,7 @@ export { digestSessionLog, executionReadThrough } from './log-interpretation.ts'
 export { decideControlConsequences, type SessionControlDecisionInput, type SessionControlEvidence, type SessionControlOrigin, type SessionControlRecordEvidence, type SessionControlSettlement, type SessionControlStage, } from './control-normalization.ts';
 export { isDeferredFact, type SessionFactKind } from './history-values.ts';
 export type { ResidentAdoption, ResidentSegment, ResidentSegmentSource, RunExecution, ContextScopeBinding, } from './values.ts';
-export { INITIALIZATION_PROTOCOL } from './initialization-schema.ts';
+export { INITIALIZATION_PROTOCOL, recordedInput } from './initialization-schema.ts';
 export type { InitialAdoption, InitializationAdoption, InitializationGuardFacts, InitializationGuardResult, InitializationConsequence, InitializationState, InitializationFactReference, } from './initialization-schema.ts';
 export { initializationRegistrationCommit } from './initialization-plan.ts';
 export type { InitializationPlanItem } from './initialization-plan.ts';
@@ -2955,6 +2964,7 @@ export declare function adoptionMaterial(value: unknown, initial: false): Initia
 export declare function consequence(value: unknown): InitializationConsequence | null;
 export declare function guardResult(value: unknown): InitializationGuardResult;
 export declare function parseInitializationFacts(guard: GuardCommand): InitializationGuardFacts;
+export declare function recordedInput<I extends object>(input: I): Omit<I, 'loopGraph'>;
 export declare function initializationCommandInput(command: Extract<SessionCommand, {
     kind: 'create' | 'completeInitialization';
 }>): JsonValue;
@@ -3594,8 +3604,28 @@ export declare function executionReadThrough(snapshot: WorkSnapshot, run: RunId,
 ## 声明文件 `loop-selection.d.ts`
 
 ```ts
+import type { JsonValue } from '@omne-harness/json-text';
+import type { SessionCreation } from './values.ts';
 import type { WorkSnapshot } from './values.ts';
-export declare function loopSelection(snapshot: Pick<WorkSnapshot, 'changes' | 'creation'>): string | null;
+export type SessionLoopSelection = Readonly<{
+    kind: 'none';
+}> | Readonly<{
+    kind: 'named';
+    name: string;
+}> | Readonly<{
+    kind: 'graph';
+    digest: string;
+}>;
+export declare function loopSelection(snapshot: Pick<WorkSnapshot, 'changes' | 'creation'>): SessionLoopSelection;
+export declare function loopSelectionText(selection: SessionLoopSelection): string | null;
+export declare const loopGraphDigest: (graph: JsonValue) => string;
+type Problem = Readonly<{
+    field: string;
+    reason: string;
+}> | null;
+export declare function initialLoopProblem(loop: SessionCreation['initialLoop']): Problem;
+export declare function handedGraphProblem(loop: SessionCreation['initialLoop'], graph: JsonValue | undefined): Problem;
+export {};
 ```
 
 ## 声明文件 `model-originals.d.ts`
@@ -4445,8 +4475,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:12e84d3ff0bba5caa1b6bbde7df39840ed0f82e148b45a4ff1ec4538b5372a22";
-export declare const SESSION_RELEASE_DIGEST = "sha256:12e84d3ff0bba5caa1b6bbde7df39840ed0f82e148b45a4ff1ec4538b5372a22";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:005872143d99bd6660552c5b382805103804b5dda5ed33baa28314d2434254d7";
+export declare const SESSION_RELEASE_DIGEST = "sha256:005872143d99bd6660552c5b382805103804b5dda5ed33baa28314d2434254d7";
 ```
 
 ## 声明文件 `replay-validation.d.ts`

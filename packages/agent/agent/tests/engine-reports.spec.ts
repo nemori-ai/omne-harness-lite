@@ -6,7 +6,12 @@ import type {
   LoopRecordRead,
 } from '@omne-harness/agent-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
-import { LoopDrive, type DriveFor, type LoopEngineDependencies } from '../src/engine/drive.ts'
+import {
+  LoopDrive,
+  drivenLoop,
+  type DriveFor,
+  type LoopEngineDependencies,
+} from '../src/engine/drive.ts'
 import { createAgentMeasurer } from '../src/measure.ts'
 import { OFFICIAL_LOOP } from '../src/official-loop/index.ts'
 import { evidence, execution, operation } from './journal-support.ts'
@@ -46,7 +51,7 @@ function driveOn(entries: readonly LoopRecordEntry[], commits: Outcome<unknown, 
     access: alice,
     execution: execution(),
     delaysMs: [1_000],
-    loop: OFFICIAL_LOOP.definition,
+    loop: drivenLoop(OFFICIAL_LOOP.definition),
     transitionLimit: 100,
     nested: () => [],
     measurer: createAgentMeasurer(undefined),

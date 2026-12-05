@@ -4,6 +4,7 @@ export {
   LOOP_POINT_ALLOWS,
   LOOP_GRAPH_FILE,
   OFFICIAL_LOOP_NAME,
+  checkLoopGraph,
   decodeLoopDefinition,
   isLoopPointPosition,
   loopDefinitionCategoryDisplay,
