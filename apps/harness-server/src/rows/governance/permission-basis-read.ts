@@ -40,7 +40,7 @@ import {
 } from './permission-read-mapping.ts'
 import type { AuthorizationConsumer } from '@omne-harness/session-contract'
 import type { SessionAuthorizations } from '@omne-harness/session-storage-sql/participants'
-import { readSessionPermissionForCapture } from './permission-session-current.ts'
+import { readSessionPermissionForCapture, sameObservation } from './permission-session-current.ts'
 import { readProjection, type ProjectionRead } from './projection-read.ts'
 
 type Principal = ActingForTenantPrincipal
@@ -132,6 +132,23 @@ async function qualified(
   })
 }
 
+// The session's row and the tenant's domain share no transaction: a basis stands only if the row is
+// still the one it was computed from, so the two were in force at one moment.
+async function unmoved(
+  options: PermissionBasisReadOptions,
+  request: PermissionBasisRequest,
+  observed: QualifiedOrigin['session'],
+): Promise<boolean> {
+  const after = await readSessionPermissionForCapture(
+    options.storage,
+    options.domain,
+    options.origins()?.sessionDomains,
+    request,
+    null,
+  )
+  return after !== undefined && after.kind === 'current' && sameObservation(after, observed)
+}
+
 export function createPermissionBasisRead(options: PermissionBasisReadOptions) {
   const map = createPermissionReadMapping(options)
   const standingOnce = passMemory<Awaited<ReturnType<typeof member>>>()
@@ -209,7 +226,7 @@ export function createPermissionBasisRead(options: PermissionBasisReadOptions) {
       origin.configuration,
     )
     const projected = await readProjection(options.storage, options.domain, options.read, commands)
-    return projected.kind === 'completed'
+    return projected.kind === 'completed' && (await unmoved(options, request, origin.session))
       ? permissionBasisSchema.parse(projected.response)
       : undefined
   }

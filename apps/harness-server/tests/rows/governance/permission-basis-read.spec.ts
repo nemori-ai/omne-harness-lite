@@ -106,6 +106,7 @@ it('reads the basis of a real Agent action without a commit, and reads none once
   let latest = request
   let commits = 0
   let sessionReads = 0
+  let movedAfterRead: number | undefined
   const sessionReadDomains: string[] = []
   const asked: unknown[] = []
   let sessionDomain: Awaited<ReturnType<SessionDomainLookup['lookup']>> = {
@@ -131,10 +132,15 @@ it('reads the basis of a real Agent action without a commit, and reads none once
           commits += 1
           return w.storage.commit(...args)
         },
-        read: input => {
+        read: async input => {
           if (input.handler === 'session.permission-current') {
             sessionReads += 1
             sessionReadDomains.push(input.domain.transactionDomain)
+            if (movedAfterRead !== undefined && sessionReads > movedAfterRead) {
+              const answer = await w.storage.read(input)
+              if (answer.kind !== 'read') return answer
+              return { ...answer, output: { ...(answer.output as object), revision: '999' } }
+            }
           }
           return w.storage.read(input)
         },
@@ -205,6 +211,13 @@ it('reads the basis of a real Agent action without a commit, and reads none once
       session: first.request?.scope.sessionId,
     })
     expect(sessionReadDomains.at(-1)).toBe(w.domain.transactionDomain)
+    // One read observes the row, the tenant's domain computes from it, and a second read checks
+    // the row did not move meanwhile: a row that moved gives no basis.
+    expect(sessionReads).toBe(2)
+    movedAfterRead = sessionReads + 1
+    expect(await read.readCurrent(action())).toMatchObject({ reading: { kind: 'unavailable' } })
+    expect(sessionReads).toBe(4)
+    movedAfterRead = undefined
     const readsBefore = sessionReads
     sessionDomain = {
       kind: 'ready',
@@ -232,7 +245,7 @@ it('reads the basis of a real Agent action without a commit, and reads none once
     expect(sessionReads).toBe(readsOfPass)
     // An action outside a pass reads for itself: its own once authorization may be there.
     await read.readCurrent(action())
-    expect(sessionReads).toBe(readsOfPass + 1)
+    expect(sessionReads).toBe(readsOfPass + 2)
 
     const published = inquiry
     inquiry = { ...inquiry, basis: { ...inquiry.basis, permissionRevision: '999' } }
