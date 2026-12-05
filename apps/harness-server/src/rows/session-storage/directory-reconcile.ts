@@ -18,7 +18,7 @@ import type {
 } from '@omne-harness/sql-contract'
 
 // The tenant view may lag its sessions: the sweep compares both sides and writes again what a lost
-// projection commit left behind.
+// projection commit left behind, the copy of each session's index of executions included.
 
 const PROTOCOL = '1'
 const PAGE = 500
@@ -85,6 +85,35 @@ export function reconcileOps(
   for (const row of executions)
     if (!indexed.has(row.execution)) ops.push({ kind: 'execution', row })
   return ops
+}
+
+type Read = (domain: DomainRef, handler: string, input: JsonValue) => Promise<JsonValue>
+
+async function indexedExecutions(
+  read: Read,
+  domain: DomainRef,
+  tenant: string,
+  session: string,
+): Promise<readonly SessionExecutionRow[] | null> {
+  const rows: SessionExecutionRow[] = []
+  let after: string | null = null
+  for (;;) {
+    const output = await read(domain, 'session.execution-index-scan', {
+      tenant,
+      session,
+      after,
+      limit: PAGE,
+    })
+    const listed = (output as { executions?: unknown } | null)?.executions
+    if (!Array.isArray(listed)) return null
+    for (const row of listed) {
+      const parsed = SessionExecutionRowSchema.safeParse(row)
+      if (!parsed.success) return null
+      rows.push(parsed.data)
+    }
+    if (listed.length < PAGE) return rows
+    after = rows.at(-1)?.execution ?? null
+  }
 }
 
 export type DirectoryReconcilerOptions = Readonly<{
@@ -183,35 +212,6 @@ export function createDirectoryReconciler(
     return false
   }
 
-  // The session's own index of executions: the tenant view copies it, and a lost copy is written
-  // again here, so a Run that outlived the projection commit can be found by its execution.
-  async function indexedExecutions(
-    tenant: string,
-    session: string,
-  ): Promise<readonly SessionExecutionRow[] | null> {
-    const found = await options.sessions.lookup({ tenant, session })
-    if (found.kind !== 'ready') return null
-    const rows: SessionExecutionRow[] = []
-    let after: string | null = null
-    for (;;) {
-      const output = await read(found.domain, 'session.execution-index-scan', {
-        tenant,
-        session,
-        after,
-        limit: PAGE,
-      })
-      const listed = (output as { executions?: unknown } | null)?.executions
-      if (!Array.isArray(listed)) return null
-      for (const row of listed) {
-        const parsed = SessionExecutionRowSchema.safeParse(row)
-        if (!parsed.success) return null
-        rows.push(parsed.data)
-      }
-      if (listed.length < PAGE) return rows
-      after = rows.at(-1)?.execution ?? null
-    }
-  }
-
   // A session that says nothing, or a view that cannot be read, is left for the next sweep.
   async function one(tenant: string, domain: DomainRef, session: string): Promise<boolean> {
     const expected = await expectedOf(tenant, session)
@@ -219,7 +219,9 @@ export function createDirectoryReconciler(
     const output = await read(domain, 'session.directory-current', { tenant, session })
     const parsed = SessionDirectoryCurrentSchema.safeParse(output)
     if (!parsed.success) return true
-    const executions = await indexedExecutions(tenant, session)
+    const found = await options.sessions.lookup({ tenant, session })
+    const executions =
+      found.kind === 'ready' ? await indexedExecutions(read, found.domain, tenant, session) : null
     if (executions === null) return true
     const ops = reconcileOps(expected, parsed.data, executions)
     for (let index = 0; index < ops.length; index += MAX_OPS)
