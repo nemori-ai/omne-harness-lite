@@ -1,5 +1,5 @@
-// Enabled by default, all through OpenRouter: the newest generation of each chat tier and every
-// decision model. Every other model starts off. Every agent definition starts on one of these.
+// Enabled by default, all through OpenRouter: the newest chat generation of each tier, every decision model
+// and one generation model of each kind; every other model starts off, and every agent starts on one of these.
 export const RELEASE_ENABLED_MODELS: ReadonlySet<string> = new Set([
   'anthropic/claude-fable-5.2',
   'anthropic/claude-opus-5.5',
@@ -35,4 +35,8 @@ export const RELEASE_ENABLED_MODELS: ReadonlySet<string> = new Set([
   'openai/gpt-6-luna-decisions',
   'typesafe/jev-1.13',
   'typesafe/jev-1.14',
+  'bytedance-seed/seedream-5-5',
+  'bytedance/seedance-2.5',
+  'bytedance-seed/seed-tts-3-0',
+  'bytedance-seed/seed-audio-1-5',
 ])
