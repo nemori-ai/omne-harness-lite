@@ -213,9 +213,9 @@ async function fitToLimit(
   }
 }
 
-/** A job-framed interface names the model in the path of its address; every other interface is addressed as routed. */
-function addressOf(route: MaterializeInput['route'], supplier: Supplier): URL {
-  if (route.framing !== 'job') return route.url
+/** The queue names the model in the path of its address; every other interface is addressed as routed. */
+function addressOf(route: MaterializeInput['route'], send: PiRequestSend, supplier: Supplier): URL {
+  if (send.endpoint !== 'queue') return route.url
   const url = new URL(route.url)
   const base = url.pathname.endsWith('/') ? url.pathname : `${url.pathname}/`
   url.pathname = base + supplier.model.split('/').map(encodeURIComponent).join('/')
@@ -263,7 +263,7 @@ function createMaterialized(
       return refusedBeforeSend(held, { kind: 'credential-missing' })
     const decoder = input.send.createDecoder(route.accounting)
     const exchangeInput = {
-      url: addressOf(route, input.supplier),
+      url: addressOf(route, input.send, input.supplier),
       headers: {
         ...(secret !== null && {
           authorization: `${route.auth?.kind === 'key' ? 'Key' : 'Bearer'} ${secret}`,

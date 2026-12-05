@@ -80,7 +80,9 @@ export function createPiTransport(config: PiTransportConfig): PiTransport {
       return paired
     }
     const send = paired.ok
-    const route = routeFor(provider, send.endpoint)
+    const routed = routeFor(provider, send.endpoint)
+    const framing = isLiveSend(send) ? undefined : send.framing
+    const route = routed === undefined || framing === undefined ? routed : { ...routed, framing }
     if (route === undefined) {
       await send.release()
       return { failure: { kind: 'unsupported', field: 'route.endpoint', adapter: send.adoption } }

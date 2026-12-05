@@ -279,6 +279,54 @@ describe('the events of a generation', () => {
   })
 })
 
+describe('a record whose model answers whole', () => {
+  const WHOLE_RECORD = {
+    ...RECORD,
+    generation: { ...RECORD.generation, framing: 'whole' },
+  } as const
+  const wholeSend = () => {
+    const paired = sendOf(bindGeneration(OWNER, WHOLE_RECORD, SUPPLIER, 'images'), requestOf(), 0, {
+      maxDecisionBytes: undefined,
+      maxProductBytes: 4_194_304,
+      json: LIMITS.json,
+    })
+    if (!('ok' in paired) || isLiveSend(paired.ok)) throw new Error(JSON.stringify(paired))
+    return paired.ok
+  }
+  const fault = (diagnostic: string) => ({
+    failure: { cause: 'upstream-protocol', diagnostic, upstreamStatus: null },
+  })
+
+  it('is sent without a stream and framed whole, while a streaming record keeps its events', () => {
+    const encoded = wholeSend().encode([], [])
+    if (!('ok' in encoded)) throw new Error(JSON.stringify(encoded))
+    expect(JSON.parse(writeJsonText(encoded.ok.body))).not.toHaveProperty('stream')
+    expect(wholeSend().framing).toBe('whole')
+    expect(send().framing).toBeUndefined()
+  })
+
+  it('makes a product of each image of the answer, and refuses an image without bytes', () => {
+    const image = { b64_json: PNG.toString('base64'), media_type: 'image/png' }
+    const reading = wholeSend().createDecoder(ACCOUNTING)
+    const facts = factsOf(reading.accept(frameOf({ data: [image], usage: COMPLETED.usage })))
+    expect(facts).toMatchObject([{ kind: 'product', index: '0', mediaType: 'image/png' }])
+    expect(factsOf(reading.end()).map(fact => fact.kind)).toEqual(['account', 'ended'])
+    const bare = wholeSend().createDecoder(ACCOUNTING)
+    expect(bare.accept(frameOf({ data: [{ media_type: 'image/png' }] }))).toEqual(
+      fault('generation-image-without-bytes'),
+    )
+  })
+
+  it('ends upstream-protocol when the answer holds no image, or is a streamed event', () => {
+    const empty = wholeSend().createDecoder(ACCOUNTING)
+    expect(factsOf(empty.accept(frameOf({ data: [] })))).toEqual([])
+    expect(empty.end()).toEqual(fault('generation-no-product'))
+    const streamed = wholeSend().createDecoder(ACCOUNTING)
+    expect(factsOf(streamed.accept(frameOf(COMPLETED)))).toEqual([])
+    expect(streamed.end()).toEqual(fault('generation-no-product'))
+  })
+})
+
 describe('a record whose answer is one product', () => {
   const SPEECH = {
     name: 'google/gemini-3.8-flash-tts',
