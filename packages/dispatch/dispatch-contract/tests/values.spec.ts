@@ -80,7 +80,7 @@ describe('what a dispatch carries', () => {
     expect(takes(reportSchema, { text: 'ab', origin: 'report', more: 1 })).toBe(false)
   })
 
-  it.each(['session-not-created', 'run-failed', 'run-cancelled'])(
+  it.each(['session-not-created', 'run-failed', 'run-cancelled', 'report-unfit'])(
     'takes the failure cause %s with a detail up to its ceiling',
     cause => {
       expect(takes(failureSchema, { cause, detail: '' })).toBe(true)

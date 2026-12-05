@@ -863,6 +863,15 @@ describe('the dispatching call withdrawn by its caller (C208)', () => {
     expect(w.sessions.cancelled).toEqual([dispatch.session])
   })
 
+  it('answers unavailable when the withdrawal is not committed, and asks no run to stop', async () => {
+    const w = world()
+    const dispatch = await started(w)
+    w.store.failNext('rolled-back')
+    expect(await w.registry.callWithdrawn(TENANT, dispatch.id)).toBe('unavailable')
+    expect(await read(w, dispatch.id)).toMatchObject({ state: 'started' })
+    expect(w.sessions.cancelled).toEqual([])
+  })
+
   it('leaves a dispatch whose report came first as it is', async () => {
     const w = world()
     const dispatch = await started(w)

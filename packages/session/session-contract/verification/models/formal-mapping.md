@@ -330,12 +330,12 @@
 
 | 改动 | 改掉的规则 | 命中 |
 | --- | --- | --- |
-| `awaited-outcome-always-input` | 不看原执行还在不在等，一律成为输入（这是加这条规则之前的做法） | `OneConsumer` |
+| `awaited-outcome-always-input` | 不看原执行还在不在等，一律成为输入 | `OneConsumer` |
 | `awaited-ignores-processed` | 不看原执行已经处理过这份结果 | `OneConsumer` |
 | `awaited-cancel-keeps-advance` | 取消受理时不收回推进资格 | `OneConsumer` |
 | `awaited-ignores-cancel` | 受理过取消的一轮仍算在等 | `LetGoComesBack` |
 
-范围：一轮、一次调用、一份结果、一次取消。失败收口、归档、单独停止这次调用、结果的重投、节点写了「不等」的调用不在模型里；第 207 片的「不等」「等不到」接着往这个模型里加。只查安全性质。
+范围：一轮、一次调用、一份结果、一次取消。失败收口、归档、单独停止这次调用、结果的重投、节点写了「不等」的调用不在模型里；「不等」与「等不到」在 `docs/architecture/verification/loop-source-wait/` 的模型里。只查安全性质。
 
 | 模型 | 代码 |
 | --- | --- |

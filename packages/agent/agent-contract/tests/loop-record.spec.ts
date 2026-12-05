@@ -255,6 +255,11 @@ describe('folding a loop execution record', () => {
     })
     const open = [ADOPTED, ...tool(1)]
     expect(breaks([...open, withdrawing(2, 1), receipt(2)])).toBeNull()
+    expect(view([...open, withdrawing(2, 1), receipt(2)]).fed).toEqual([2])
+    expect(decodeLoopRecordEntry(withdrawing(2, 1))).toEqual({ ok: withdrawing(2, 1) })
+    expect(decodeLoopRecordEntry({ kind: 'withdrawing', call: 2, of: 0 })).toMatchObject({
+      failure: expect.stringContaining('the withdrawn call'),
+    })
     expect(view([...open, withdrawing(2, 1), receipt(2)]).calls[1]).toEqual({
       kind: 'withdrawal',
       call: 2,
@@ -708,6 +713,20 @@ describe('reading a stored entry', () => {
     })
     expect(breaks([...open, CANCELLED, custody(1, 'cancel')])).toEqual({ at: 7, rule: 'settled' })
     expect(view(open).openLive).toEqual([1])
+    const extended = extendLoopRecord(view(open), [])
+    expect('ok' in extended && extended.ok.openLive).toEqual([1])
+    const unopened: LoopRecordEntry = {
+      kind: 'fed',
+      call: 1,
+      answer: {
+        kind: 'failed',
+        consumption: null,
+        cause: { kind: 'message-rejected' },
+        diagnostic: 'x',
+      },
+    }
+    expect(view([ADOPTED, ...issuing, unopened]).openLive).toEqual([])
+    expect(view([ADOPTED, ...tool(1), fed(1)]).openLive).toEqual([])
     expect(view([...open, ended]).openLive).toEqual([])
     expect(loopObligations(view([...open, ended]))).toEqual([])
     expect(breaks([...open, ended, finishing(2), finished('complete')])).toBeNull()

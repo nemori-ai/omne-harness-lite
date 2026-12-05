@@ -142,6 +142,19 @@ describe('a system command does its own operation after it is written into the s
     expect(methods).not.toContain('change')
   })
 
+  it('says the refusal alone when no more came with it, and the reason when the answer names no refusal', async () => {
+    const loop = { operation: 'select-loop', fields: { loop: 'pass-mid' } }
+    const plain = await command('loop', 'pass-mid', loop, world =>
+      world.loops.answer({ kind: 'refused', reason: 'unknown-name', detail: null }),
+    )
+    expect(plain.answer).toEqual(refused('loop: invalid: unknown-name'))
+    const model = { operation: 'select-model', fields: { model: MODEL } }
+    const unknown = await command('model', MODEL, model, world =>
+      world.targets.answer({ kind: 'refused', reason: 'unknown-name' }),
+    )
+    expect(unknown.answer).toEqual(refused('model: invalid: unknown-name'))
+  })
+
   it('/archive takes no arguments', async () => {
     const wrong = await command('archive', 'now', { invalid: 'it takes no arguments' })
     expect(wrong.answer).toEqual(refused('archive: invalid: it takes no arguments'))

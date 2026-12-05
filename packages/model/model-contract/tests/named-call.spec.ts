@@ -339,7 +339,7 @@ describe('the request of a live call with a named model (C216)', () => {
   it('is prepared from the model name and the instructions, with the voice and the turns before it when given', async () => {
     const { seen, ports: given } = ports()
     expect(await formNamedLive(given, access, origin, asked)).toEqual(succeed(REQUEST))
-    expect(seen.prepare).toEqual([{ ...access, ...asked, source: origin.source }])
+    expect(seen.prepare).toStrictEqual([{ ...access, ...asked, source: origin.source }])
     const turns = [
       { role: 'user', text: 'hi' },
       { role: 'assistant', text: 'hello' },
@@ -354,6 +354,26 @@ describe('the request of a live call with a named model (C216)', () => {
         { id: `${MESSAGE}-h1`, role: 'assistant', blocks: [{ kind: 'text', text: 'hello' }] },
       ],
     })
+  })
+
+  it('takes as a turn only words of the user or the assistant, and names each turn a message id however long the message id it comes from', async () => {
+    const refused = fail({
+      kind: 'refused',
+      code: 'invalid-content',
+      text: 'turn 0 of the history is not the words of the user or the assistant.',
+    })
+    for (const odd of [null, 'hi', { role: 'system_reminder', text: 'x' }, { role: 'user' }]) {
+      const { seen, ports: given } = ports()
+      expect(await formNamedLive(given, access, origin, { ...asked, history: [odd] })).toEqual(
+        refused,
+      )
+      expect(seen.prepare).toEqual([])
+    }
+    const longest = { ...origin, message: `msg_${'b'.repeat(64)}` } as unknown as NamedCallOrigin
+    const { seen, ports: given } = ports()
+    const told = { ...asked, history: [{ role: 'user', text: 'hi' }] }
+    expect(await formNamedLive(given, access, longest, told)).toEqual(succeed(REQUEST))
+    expect(seen.prepare[0]).toMatchObject({ history: [{ id: `msg_${'b'.repeat(61)}-h0` }] })
   })
 
   it('is refused when the live models cannot be reached, a turn is no words of the user or the assistant, or the model cannot hold a live call', async () => {

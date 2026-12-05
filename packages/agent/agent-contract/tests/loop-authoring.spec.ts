@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { z } from 'zod'
 import { digestBytes, judgePackageContent, type PackageReader } from '@omne-harness/assets'
 import {
   LOOP_DEFINITION_CATALOG,
@@ -56,6 +57,25 @@ describe('the authoring of the loop definition category (C211)', () => {
       { ...LOOP_NODE_SUMMARIES, ping: 'Pings at.' },
     )
     expect(table).toContain('- ping (at): Pings at. Outcomes: pong.')
+    const echo = {
+      where: 'top',
+      fields: {
+        program: { form: 'literal', required: true, accepts: z.string() },
+        note: { form: 'expression', required: false },
+      },
+      named: 'options',
+      outcomes: ['failed'],
+      uses: [],
+      variants: [
+        { field: 'detach', equals: true, outcomes: ['started'] },
+        { field: 'items', listed: true, outcomes: ['each', 'done'] },
+      ],
+    } as const
+    const quiet = { where: 'anywhere', fields: {}, outcomes: [], uses: [], variants: [] } as const
+    expect(loopNodeTable({ echo, quiet }, { echo: 'Echoes.', quiet: 'Is quiet.' })).toEqual([
+      '- echo (program literal, note?), top level only: Echoes. Outcomes: each key of options, failed. With detach true: started. With items a list: each, done.',
+      '- quiet (no fields): Is quiet. Outcomes: none.',
+    ])
   })
 
   it('shows a LOOP.md and a graph that together pass the check a publish makes', async () => {

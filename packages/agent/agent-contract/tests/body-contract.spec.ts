@@ -411,6 +411,24 @@ describe('judge agrees with judgeAgentDefinition', () => {
     }
   })
 
+  it('keeps the default loop and the loops it allows in the accepted definition, the list frozen', async () => {
+    const judged = await judgeAgentDefinition({
+      category: 'AgentDefinition',
+      ...STANDING,
+      ...legal,
+      defaultLoop: 'careful',
+      allowedLoops: ['careful', 'default'],
+    })
+    if (judged.kind !== 'accepted') throw new Error(`refused: ${judged.kind}`)
+    expect(judged.value.defaultLoop).toBe('careful')
+    expect(judged.value.allowedLoops).toEqual(['careful', 'default'])
+    expect(Object.isFrozen(judged.value.allowedLoops)).toBe(true)
+    const plain = await judgeAgentDefinition({ category: 'AgentDefinition', ...STANDING, ...legal })
+    if (plain.kind !== 'accepted') throw new Error(`refused: ${plain.kind}`)
+    expect(plain.value).not.toHaveProperty('defaultLoop')
+    expect(plain.value).not.toHaveProperty('allowedLoops')
+  })
+
   it('covers every refusal word of the table, and extraction throws exactly on refused rows', () => {
     const contract = agentBodyContract()
     const words = new Set(rows.flatMap(row => (row.rejected === undefined ? [] : [row.rejected])))

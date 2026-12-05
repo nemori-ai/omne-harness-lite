@@ -54,6 +54,24 @@ describe('the pending inputs of a session, as the log accepted them', () => {
     ])
   })
 
+  it('carries the words a producer said with the input they came in, and nothing when none came', () => {
+    const said = { call: 'call-live', seq: 1 }
+    const spoken = row('3', {
+      kind: 'intake.routed',
+      input: 'c' as InputId,
+      destination: 'next-run',
+      run: null,
+      origin: evidence('live'),
+      source: SOURCE,
+      said,
+    })
+    const found = pendingAcceptances([routedRow('1', 'a'), spoken])
+    expect([...found!.entries()]).toStrictEqual([
+      ['a', { position: '1', source: SOURCE }],
+      ['c', { position: '3', source: SOURCE, said }],
+    ])
+  })
+
   it('answers null for a row that does not read', () => {
     const broken = {
       ...routedRow('1', 'a'),

@@ -10,8 +10,14 @@ import {
   evidence,
   operationId,
   succeeded,
+  testingDerivedInputs,
 } from '@omne-harness/session-contract/testing'
-import { isLiveInput, LIVE_CALL_EVIDENCE_OWNER, liveInputId } from '../src/live-heard.ts'
+import { noTerms } from '../src/background-outcome.ts'
+import { decodeEntry } from '../src/entries.ts'
+import type { HistoryEntry } from '../src/faces.ts'
+import { prepareEntriesTerms } from '../src/input-sources.ts'
+import { decideLive, isLiveInput, liveInputId } from '../src/live-heard.ts'
+import { digestOf } from '../src/operations.ts'
 import { judgeSourceReach, type SourceReachQuestion } from '../src/source-reach.ts'
 import { commitEntries, entryCount, newEntries, observation, reminder } from './background-scene.ts'
 import { open } from './scene.ts'
@@ -100,7 +106,7 @@ describe('the events of a live call become inputs of the live source (C216)', ()
       input,
       destination: 'current-run',
       run: c.run,
-      origin: { owner: LIVE_CALL_EVIDENCE_OWNER, record: 'call-live', revision: 'seq-1' },
+      origin: { owner: 'model-live-call', record: 'call-live', revision: 'seq-1' },
       source: { name: LIVE, wakes: true },
       said: EVENT,
     })
@@ -119,7 +125,116 @@ describe('the events of a live call become inputs of the live source (C216)', ()
   })
 })
 
+type Heard = Extract<SessionEntriesInterpretation, { kind: 'live-heard' }>
+type Registration = NonNullable<
+  Awaited<ReturnType<Opened['s']['read']>>['callRegistrations']
+>[number]
+const ORIGIN = {
+  owner: 'model',
+  via: 'entries',
+  source: evidence('seen'),
+} as HistoryEntry['origin']
+const TERMS = prepareEntriesTerms(testingDerivedInputs())
+const NOT_LIVE = {
+  kind: 'rejected',
+  failure: { kind: 'invalid', field: 'fact.producer', reason: 'not a live call of the session' },
+}
+
+/** The registration of the live call the scene opened, and the same call as another call or another purpose. */
+async function registrations(c: Opened) {
+  const snapshot = await c.s.read()
+  const own = (snapshot.callRegistrations ?? [])[0] as Registration
+  if (own.registration.kind !== 'associated')
+    throw new Error('the scene registers an associated call')
+  const { registration } = own
+  const with_ = (binding: Partial<typeof registration.binding>, purpose = registration.purpose) =>
+    ({
+      ...own,
+      registration: { ...registration, binding: { ...registration.binding, ...binding }, purpose },
+    }) as Registration
+  return { snapshot, own, with_ }
+}
+
+describe('one event of a live call, as Session decides it (C216)', () => {
+  const fact = heard('seq-1', EVENT) as Heard
+
+  it('is one input of the live source, its evidence owned by the live call and digested from where its words came', async () => {
+    const { snapshot } = await registrations(await opened())
+    const step = decideLive(snapshot, fact, ORIGIN, TERMS)
+    if (step.kind !== 'entries') throw new Error(`refused: ${JSON.stringify(step)}`)
+    expect(step.admitted).toStrictEqual([
+      {
+        kind: 'ordinary',
+        input: liveInputId(call, 'seq-1'),
+        message: fact.reminder,
+        source: LIVE,
+        origin: {
+          owner: 'model-live-call',
+          record: 'call-live',
+          revision: 'seq-1',
+          digest: `sha256:${digestOf({ producer: call, at: 'seq-1', source: fact.source })}`,
+        },
+      },
+    ])
+  })
+
+  it('wakes the run only while one is active', async () => {
+    const { snapshot } = await registrations(await opened())
+    const wakes = (run: typeof snapshot.run) => {
+      const step = decideLive({ ...snapshot, run }, fact, ORIGIN, TERMS)
+      if (step.kind !== 'entries') throw new Error('refused')
+      const routed = decodeEntry({ ...step.entries[1], id: '9', revision: '1' } as HistoryEntry)
+      if (!('ok' in routed) || routed.ok.kind !== 'intake.routed' || !('source' in routed.ok))
+        throw new Error('no routed entry')
+      return routed.ok.source.wakes
+    }
+    expect(wakes(snapshot.run)).toBe(true)
+    expect(wakes({ kind: 'none' })).toBe(false)
+  })
+
+  it('is refused when the producer is no live call of the session, whatever other calls the session holds', async () => {
+    const { snapshot, own, with_ } = await registrations(await opened())
+    const other = with_({ producer: { kind: 'model', call: 'call-other' } })
+    const main = with_({}, 'main')
+    const decided = (held: readonly Registration[]) =>
+      decideLive({ ...snapshot, callRegistrations: held }, fact, ORIGIN, TERMS)
+    expect(decided([other, main])).toStrictEqual(NOT_LIVE)
+    expect(decided([])).toStrictEqual(NOT_LIVE)
+    expect(decided([main, own])).toMatchObject({ kind: 'entries' })
+  })
+
+  it('is refused when no live source is admitted to the session', async () => {
+    const { snapshot } = await registrations(await opened())
+    expect(decideLive(snapshot, fact, ORIGIN, prepareEntriesTerms(null))).toStrictEqual({
+      kind: 'rejected',
+      failure: noTerms('a live call'),
+    })
+  })
+})
+
 describe('whether a live call can still bring an input (C216)', () => {
+  it('counts a live call of this execution that is not void, whatever other calls stand beside it', async () => {
+    const c = await opened()
+    const { snapshot, own, with_ } = await registrations(c)
+    const judge = (held: readonly Registration[]) =>
+      judgeSourceReach({
+        snapshot: { ...snapshot, callRegistrations: held, pending: [] },
+        execution: c.execution,
+        toolEntriesThrough: '0',
+        modelEntriesThrough: '0',
+        named: [LIVE],
+        background: BACKGROUND,
+        live: LIVE,
+      })
+    const main = with_({}, 'main')
+    expect(judge([main, own])).toBe('waiting')
+    expect(judge([{ ...own, voided: evidence('void') }])).toBe('unreachable')
+    const another = with_({
+      consumer: { owner: 'agent', work: 'exe_other/s1', position: 'I3', purpose: 'main' },
+    })
+    expect(judge([another])).toBe('unreachable')
+  })
+
   it('waits while a live call of the execution is open, and cannot tell while Model entries are not interpreted', async () => {
     const c = await opened()
     expect(await reach(c, [LIVE])).toBe('waiting')

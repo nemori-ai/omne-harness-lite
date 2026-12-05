@@ -24,6 +24,7 @@ function world(over: Partial<Record<keyof NamedCallPorts<unknown>, unknown>> = {
     requests: preparing('llm'),
     decisions: preparing('decisions'),
     generations: preparing('generation'),
+    lives: preparing('live'),
     ...over,
   } as unknown as NamedCallPorts<unknown>
   const gated: unknown[] = []
@@ -53,6 +54,15 @@ const decide: LoopNamedCall = {
 const generate: LoopNamedCall = {
   command: 'generate',
   fields: { model: 'g-1', parameters: { prompt: 'a cat' } },
+}
+const live: LoopNamedCall = {
+  command: 'live',
+  fields: {
+    model: 'v-1',
+    instructions: 'be brief',
+    history: [{ role: 'user', text: 'hi' }],
+    voice: 'alloy',
+  },
 }
 const ASK = {
   state: { line: 1 },
@@ -136,6 +146,39 @@ describe('forming the request of a named call of a loop', () => {
     const made = await calls.form({ ...(at as object), call: generate } as never)
     expect(made).toMatchObject(succeed({ kind: 'formed', request: { kind: 'generation' } }))
     expect(prepared[1]).toMatchObject({ model: 'g-1', parameters: { prompt: 'a cat' } })
+  })
+
+  it('opens a live call with the instructions, and the voice and the turns before it when the node writes them (C216)', async () => {
+    const { calls, prepared, gated } = world()
+    calls.gate(live)
+    calls.gate({ command: 'live', fields: { model: 'v-1', instructions: 'be brief' } })
+    expect(gated).toStrictEqual([
+      {
+        command: 'live',
+        params: {
+          model: 'v-1',
+          instructions: 'be brief',
+          history: [{ role: 'user', text: 'hi' }],
+          voice: 'alloy',
+        },
+      },
+      { command: 'live', params: { model: 'v-1', instructions: 'be brief' } },
+    ])
+    expect(await calls.form({ ...(at as object), call: live } as never)).toMatchObject(
+      succeed({ kind: 'formed', request: { kind: 'live' } }),
+    )
+    expect(prepared).toMatchObject([
+      {
+        model: 'v-1',
+        instructions: 'be brief',
+        voice: 'alloy',
+        history: [{ role: 'user', blocks: [{ text: 'hi' }] }],
+      },
+    ])
+    const mute = { command: 'live', fields: { model: 'v-1', instructions: 'be brief', voice: 7 } }
+    await calls.form({ ...(at as object), call: mute } as never)
+    expect(prepared[1]).not.toHaveProperty('voice')
+    expect(prepared[1]).not.toHaveProperty('history')
   })
 
   it('answers a refusal with the sentence of Model, and waits when Model cannot be reached', async () => {

@@ -464,6 +464,7 @@ describe('session commands', () => {
     const sent = service.seen.length
     const refused = await cli(['create-session', '--definition', 'default', '--loop', ''])
     expect(refused.code).toBe(2)
+    expect(refused.stderr).toBe(commandUnrecognized('create-session'))
     expect(service.seen).toHaveLength(sent)
   })
 
@@ -760,6 +761,7 @@ describe('session commands', () => {
     const before = service.seen.length
     expect(await cli(['create-session', '--definition', 'coding', '--model', ''])).toMatchObject({
       code: 2,
+      stderr: commandUnrecognized('create-session'),
     })
     expect(service.seen).toHaveLength(before)
   })

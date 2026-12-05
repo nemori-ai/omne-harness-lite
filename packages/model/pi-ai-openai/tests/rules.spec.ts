@@ -190,6 +190,18 @@ describe('usage', () => {
   it('unknown-scope/1 keeps the diagnostic of counts that contradict each other', () => {
     const negative = usage({ promptTokens: '1', cachedTokens: '2', cacheWrite: '0' })
     expect(okOf(unknownScope(negative)).diagnostics).toEqual([inconsistentInput])
+    const written = usage({ promptTokens: '5', cachedTokens: '3', cacheWrite: '3' })
+    expect(okOf(unknownScope(written)).diagnostics).toEqual([inconsistentInput])
+    const exact = usage({ promptTokens: '5', cachedTokens: '2', cacheWrite: '3' })
+    expect(okOf(unknownScope(exact)).diagnostics).toEqual([])
+  })
+
+  it('unknown-scope/1 judges nothing while the prompt or the cache read is unknown, though the cache write is known', () => {
+    for (const partial of [
+      usage({ promptTokens: '10', cacheWrite: '3' }),
+      usage({ cachedTokens: '2', cacheWrite: '3' }),
+    ])
+      expect(okOf(unknownScope(partial)).diagnostics).toEqual([])
   })
 })
 

@@ -87,6 +87,19 @@ describe('the dispatch command: the first segment', () => {
     })
   })
 
+  it('a shape the report cannot be held to fails the call with where, and does not suspend', async () => {
+    const detail = 'the schema at /properties/n has no type'
+    const w = world({
+      dispatch: async () => ({ kind: 'refused', reason: 'shape-outside-subset', detail }),
+    })
+    expect(await dispatchExecutor.initial(ARGS, null, segment(w))).toEqual({
+      failure: {
+        kind: 'invalid',
+        reason: `shape-outside-subset: the shape is not one the report can be held to: ${detail}`,
+      },
+    })
+  })
+
   it('suspends the same way on a dispatch that is recalled', async () => {
     const w = world({ dispatch: async () => done(dispatchOf({ state: 'reported' }), true) })
     const first = await dispatchExecutor.initial(ARGS, null, segment(w))
