@@ -26,7 +26,7 @@ export function bindGeneration(
   supplier: Supplier,
   endpoint: GenerationEndpoint,
 ): PiGenerationBinding {
-  const { output, parameters, wire, fixed, usage } = record.generation
+  const { output, parameters, wire, fixed, usage, framing } = record.generation
   return Object.freeze({
     supplier,
     adoption: recordAdoption(owner, record),
@@ -36,6 +36,7 @@ export function bindGeneration(
     wire,
     ...(fixed === undefined ? {} : { fixed }),
     ...(usage === undefined ? {} : { usage }),
+    ...(framing === undefined ? {} : { framing }),
     release: async () => {},
   })
 }
@@ -71,7 +72,7 @@ function bodyOf(
         ? Number(written)
         : written
   }
-  if (binding.endpoint === 'images') body['stream'] = true
+  if (binding.endpoint === 'images' && binding.framing !== 'whole') body['stream'] = true
   return body
 }
 
@@ -112,13 +113,22 @@ function reportOf(usage: Usage | null, accounting: RouteAccounting): CallAccount
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
-/** Reads the events of one generation: each completed image is a product; the last usage is the account. */
+/** Reads one generation: each completed event, or each image of a whole answer, is a product; the last usage is the account. */
 function decoderOf(
   binding: PiGenerationBinding,
   accounting: RouteAccounting,
 ): PiResponseDecoder<SentFact> {
   let products = 0
   let usage: Usage | null = null
+  const productOf = (image: Readonly<Record<string, unknown>>): SentFact | null => {
+    const data = image['b64_json']
+    if (typeof data !== 'string' || data.length === 0) return null
+    const mediaType = typeof image['media_type'] === 'string' ? image['media_type'] : null
+    const index = String(products)
+    products += 1
+    const bytes = inHand(new Uint8Array(Buffer.from(data, 'base64')))
+    return { kind: 'product', index, output: binding.output, mediaType, bytes }
+  }
   return {
     accept(frame) {
       if (frame.kind === 'end-marker') return { ok: [] }
@@ -132,25 +142,18 @@ function decoderOf(
             upstreamStatus: null,
           },
         }
-      if (event['type'] !== COMPLETED) return { ok: [] }
-      const data = event['b64_json']
-      if (typeof data !== 'string' || data.length === 0)
-        return { failure: protocol('generation-image-without-bytes') }
+      const whole = binding.framing === 'whole'
+      if (!whole && event['type'] !== COMPLETED) return { ok: [] }
+      const data = event['data']
+      const images: readonly unknown[] = whole ? (Array.isArray(data) ? data : []) : [event]
       if (isRecord(event['usage'])) usage = event['usage'] as Usage
-      const mediaType = typeof event['media_type'] === 'string' ? event['media_type'] : null
-      const index = String(products)
-      products += 1
-      return {
-        ok: [
-          {
-            kind: 'product',
-            index,
-            output: binding.output,
-            mediaType,
-            bytes: inHand(new Uint8Array(Buffer.from(data, 'base64'))),
-          },
-        ],
+      const facts: SentFact[] = []
+      for (const image of images) {
+        const fact = isRecord(image) ? productOf(image) : null
+        if (fact === null) return { failure: protocol('generation-image-without-bytes') }
+        facts.push(fact)
       }
+      return { ok: facts }
     },
     end() {
       if (products === 0) return { failure: protocol('generation-no-product') }
@@ -274,7 +277,7 @@ export function generationCodec(
   binding: PiGenerationBinding,
   parameters: readonly GenerationParameter[],
   limits: Readonly<{ maxProductBytes: number; json: JsonLimits }>,
-): Pick<PiRequestSend, 'encode' | 'createDecoder' | 'frameLimits'> {
+): Pick<PiRequestSend, 'encode' | 'createDecoder' | 'frameLimits' | 'framing'> {
   const body = bodyOf(binding, parameters)
   // Base64 grows a product by a third; the rest of an event is small beside it.
   const encoded = Math.ceil((limits.maxProductBytes * 4) / 3)
@@ -285,6 +288,7 @@ export function generationCodec(
       if (read.kind !== 'ok') return { failure: NOT_DECLARED }
       return { ok: { body: read.value, diagnostics: [], replayPrefix: '', replayCarried: false } }
     },
+    ...(binding.framing === undefined ? {} : { framing: binding.framing }),
     createDecoder: accounting => {
       const framing = PROTOCOLS[binding.endpoint].framing
       if (framing === 'media') return mediaDecoderOf(binding, accounting)

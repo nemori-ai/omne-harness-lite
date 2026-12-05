@@ -121,6 +121,7 @@ export type PiGenerationBinding = Readonly<{
   wire: Readonly<Partial<Record<GenerationParameterName, GenerationWireField>>>
   fixed?: Readonly<Record<string, string | number | boolean>>
   usage?: GenerationUsage
+  framing?: 'whole'
   release(): Promise<void>
 }>
 export type PiFamilyBinding =
