@@ -635,6 +635,45 @@ describe('the steps of a trajectory', () => {
     expect(JSON.stringify(stepsOf(lines, places))).not.toContain('org_a')
   })
 
+  it('name the domain of a session and of a slot by the order it appears in, never by its identifiers', () => {
+    const slot = 'slot/{"organization":"org_a","account":"acc_b"}/local'
+    const owned = lines.map(one => {
+      const committed = one.storage.commits[0]!.committed
+      const read = one.storage.reads[0]!.read
+      return {
+        ...one,
+        storage: {
+          ...one.storage,
+          reads: [
+            ...one.storage.reads,
+            { domain: slot, handler: 'model.call', read, unavailable: 0, cancelled: 0 },
+          ],
+          participants: [
+            ...one.storage.participants,
+            { domain: 'session/sha256-abc', participant: 'session', committed, bytes: 1 },
+            { domain: 'session/sha256-def', participant: 'session', committed, bytes: 1 },
+            { domain: slot, participant: 'model', committed, bytes: 1 },
+          ],
+        },
+      }
+    })
+    const [first] = stepsOf(owned, places)
+    expect(first?.byHandler).toEqual({
+      'slot-1/model.call': 15,
+      'system.identity/identity.standing': 30,
+      'tenant-1/session.history': 15,
+    })
+    expect(first?.byParticipant).toEqual({
+      'session-1/session': 2,
+      'session-2/session': 2,
+      'slot-1/model': 2,
+      'tenant-1/session': 2,
+    })
+    const told = JSON.stringify(stepsOf(owned, places))
+    for (const identifier of ['org_a', 'sha256-abc', 'sha256-def'])
+      expect(told).not.toContain(identifier)
+  })
+
   it('leave out a step whose next request never came', () => {
     expect(stepsOf(lines.slice(0, 4), places)).toHaveLength(2)
   })
