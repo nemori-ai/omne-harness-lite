@@ -178,17 +178,17 @@ describe('localOperatorLayer over the bundled distribution', () => {
       })
     }
 
-    it('are 16, 4 and 2 when the settings give no storage object', () => {
+    it('are 32, 4 and 2 when the settings give no storage object', () => {
       expect(threadLimits(configOf(withStorage(), 'storage'))).toEqual({
-        maxWorkers: 16,
+        maxWorkers: 32,
         reservedWriterSlots: 4,
         maxReadWorkersPerDomain: 2,
       })
     })
 
     it('take the value of each key that the settings give, and keep the default of the others', () => {
-      expect(threadLimits(configOf(withStorage({ maxWorkers: 32 }), 'storage'))).toEqual({
-        maxWorkers: 32,
+      expect(threadLimits(configOf(withStorage({ maxWorkers: 48 }), 'storage'))).toEqual({
+        maxWorkers: 48,
         reservedWriterSlots: 4,
         maxReadWorkersPerDomain: 2,
       })

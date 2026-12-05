@@ -289,7 +289,7 @@ function storage(storageRoot: string, shutdownDeadlineMs: number, limits: Storag
     maxOperationResponseBytes: 1_048_576,
     globalWriteResponseBytes: 33_554_432,
     maxDiagnosticBytes: 4096,
-    maxWorkers: limits.maxWorkers ?? 16,
+    maxWorkers: limits.maxWorkers ?? 32,
     reservedWriterSlots: limits.reservedWriterSlots ?? 4,
     maxReadWorkersPerDomain: limits.maxReadWorkersPerDomain ?? 2,
     readQueuePerDomain: 32,
