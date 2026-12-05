@@ -185,9 +185,23 @@ const VIDEO_ARGUMENTS = JSON.stringify({
   },
 })
 
+/** Whether a request names the video model: the videos interface is addressed as routed, the body names the model. */
+function namesVideo(request: Parameters<GatewayScript>[0]): boolean {
+  try {
+    const sent: unknown = JSON.parse(request.rawBody)
+    return typeof sent === 'object' && sent !== null && Reflect.get(sent, 'model') === VIDEO_MODEL
+  } catch {
+    return false
+  }
+}
+
 /** The videos interface a video turn is answered on: one submission, one completed job, its video. */
 function videoInterface(request: Parameters<GatewayScript>[0]): GatewayAnswer | null {
-  if (request.method === 'POST' && request.path === `/api/v1/chat/completions/${VIDEO_MODEL}`)
+  if (
+    request.method === 'POST' &&
+    request.path === '/api/v1/chat/completions' &&
+    namesVideo(request)
+  )
     return {
       status: 202,
       contentType: 'application/json',

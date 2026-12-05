@@ -138,9 +138,9 @@ describe('a generation whose model answers whole', () => {
     })
   })
 
-  it('reads a video submission led by blank keep-alive lines', async () => {
+  it('submits a video to the interface as routed, and reads an answer led by blank keep-alive lines', async () => {
     let poll = ''
-    const { facts } = await run(VIDEO, 'test-videos', (res, req) => {
+    const { facts, requests } = await run(VIDEO, 'test-videos', (res, req) => {
       poll = `https://${req.headers.host}/videos/gen-vid-1`
       res.writeHead(202, { 'content-type': 'application/json' })
       res.end(`\n\n         \n\n${JSON.stringify({ id: 'gen-vid-1', polling_url: poll })}`)
@@ -149,5 +149,6 @@ describe('a generation whose model answers whole', () => {
       kind: 'submitted',
       job: { id: 'gen-vid-1', poll, result: null, cancel: null },
     })
+    expect(requests.map(request => request.path)).toEqual(['/videos'])
   })
 })
