@@ -1,6 +1,7 @@
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import {
+  extendLoopRecord,
   foldLoopRecord,
   loopObligations,
   type ActionId,
@@ -23,10 +24,12 @@ type Model = {
 type Move =
   | Readonly<{ kind: 'launch' | 'interrupt' | 'close' }>
   | Readonly<{ kind: 'report' | 'cause' | 'refuse'; at: number }>
+  | Readonly<{ kind: 'miscause'; at: number; other: number }>
 
 const moveArb: fc.Arbitrary<Move> = fc.oneof(
   fc.constantFrom<Move>({ kind: 'launch' }, { kind: 'interrupt' }, { kind: 'close' }),
   fc.record({ kind: fc.constantFrom('report', 'cause', 'refuse'), at: fc.nat(CALLS - 1) }),
+  fc.record({ kind: fc.constant('miscause'), at: fc.nat(CALLS - 1), other: fc.nat(CALLS - 1) }),
 )
 
 const action = (call: number) => `tool-${call}` as ActionId
@@ -96,6 +99,18 @@ function written(
       const value = { ok: false, text: 'Tool took no call' }
       return { entries: [{ kind: 'fed', call, answer: { kind: 'inline', value } }], refused: null }
     }
+    case 'miscause': {
+      // A cause whose call and action are not the same call out: no call it names is owed.
+      if (move.other === move.at || calls[move.other] === undefined) return null
+      const named = action(move.other + 1)
+      const refused: LoopRecordRule =
+        exec === 'running'
+          ? 'stopping-before-cancel'
+          : caused.has(move.other + 1)
+            ? 'stopping-again'
+            : 'settled'
+      return { entries: [{ kind: 'stopping', call, action: named }], refused }
+    }
     case 'cause': {
       const refused: LoopRecordRule | null =
         exec === 'running'
@@ -126,6 +141,8 @@ function moved(model: Model, move: Move): Model {
       }
     case 'cause':
       return { ...model, caused: new Set([...model.caused, move.at + 1]) }
+    case 'miscause':
+      return model
   }
 }
 
@@ -140,20 +157,26 @@ describe('the record of a withdrawing carrier against the interrupt model (AG-54
       fc.property(fc.array(moveArb, { maxLength: 24 }), moves => {
         let model: Model = { exec: 'running', calls: [], caused: new Set() }
         let record: LoopRecordEntry[] = [ADOPTED]
+        let extended = foldLoopRecord(record)
         for (const move of moves) {
           const write = written(model, move)
           if (write === null) continue
           const folded = foldLoopRecord([...record, ...write.entries])
+          // The writer folds on from the view it has: it must land where the whole fold lands.
+          const onward = 'ok' in extended ? extendLoopRecord(extended.ok, write.entries) : extended
           if (write.refused !== null) {
             // NoLaunchAfterInterrupt, NoOrphanAfterEnd and CauseBeforeStop, as the record keeps them: at the move's first entry.
             expect('failure' in folded && folded.failure).toEqual({
               at: record.length,
               rule: write.refused,
             })
+            expect('failure' in onward && onward.failure.rule).toBe(write.refused)
             continue
           }
           if (!('ok' in folded))
             throw new Error(`${move.kind} broke ${JSON.stringify(folded.failure)}`)
+          expect(onward).toEqual(folded)
+          extended = onward
           record = [...record, ...write.entries]
           model = moved(model, move)
           const view = folded.ok
