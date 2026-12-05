@@ -11,6 +11,7 @@ import { succeed } from '@omne-harness/operation-result'
 import type { SessionId } from '@omne-harness/session-contract'
 import {
   EXECUTION_RECORD_HANDLERS,
+  SESSION_READ_PROTOCOL,
   decodeExecutionRecordRetired,
   decodeExecutionSweepReply,
   executionRecordSweepFacts,
@@ -42,7 +43,13 @@ export type TenantSweep = Readonly<{
   // The writer generation: a settling commit records it, and the sweep keeps what it settled.
   generation: string
   open: (tenant: TenantId, tenantText: string, session: string, domain: DomainRef) => Promise<void>
+  // The door of a tenant at boot. One domain a tenant: swept before the door answers. One domain a
+  // session: every session the tenant lists is swept behind the door, so none waits for a request.
+  openTenant: (tenant: TenantId, tenantText: string, domain: DomainRef) => Promise<void>
 }>
+
+const SWEEP_PAGE = 500
+const keyOf = (tenantText: string, session: string): string => JSON.stringify([tenantText, session])
 
 export function createTenantSweep(options: TenantSweepOptions): TenantSweep {
   const generation = randomUUID()
@@ -74,19 +81,56 @@ export function createTenantSweep(options: TenantSweepOptions): TenantSweep {
     return entry !== undefined && decodeExecutionSweepReply(entry.reply).kind === 'swept'
   }
 
+  const open: TenantSweep['open'] = async (tenant, tenantText, session, domain) => {
+    const key = options.sessionDomainLookup === undefined ? tenantText : keyOf(tenantText, session)
+    let held = opened.get(key)
+    if (held === undefined) {
+      held = sweep(tenant, tenantText, domain).then(done => {
+        if (!done) opened.delete(key)
+      })
+      opened.set(key, held)
+    }
+    await held
+  }
+
+  const listed = new Set<string>()
+  async function everySession(
+    tenant: TenantId,
+    tenantText: string,
+    domain: DomainRef,
+    lookup: SessionDomainLookup,
+  ): Promise<void> {
+    for (let after: string | null = null; ;) {
+      const page = await options.storage.read({
+        domain,
+        handler: 'session.directory-scan',
+        protocol: SESSION_READ_PROTOCOL,
+        requestKey: randomUUID(),
+        input: { tenant: tenantText, after, limit: SWEEP_PAGE },
+      })
+      const sessions =
+        page.kind === 'read' ? (page.output as { sessions?: unknown }).sessions : null
+      if (!Array.isArray(sessions) || sessions.length === 0) return
+      for (const session of sessions as string[]) {
+        const found = await lookup.lookup({ tenant: tenantText, session })
+        if (found.kind === 'ready') await open(tenant, tenantText, session, found.domain)
+      }
+      if (sessions.length < SWEEP_PAGE) return
+      after = sessions.at(-1) as string
+    }
+  }
+
   return {
     generation,
-    open: async (tenant, tenantText, session, domain) => {
-      const key =
-        options.sessionDomainLookup === undefined ? tenantText : `${tenantText}\u0000${session}`
-      let open = opened.get(key)
-      if (open === undefined) {
-        open = sweep(tenant, tenantText, domain).then(done => {
-          if (!done) opened.delete(key)
-        })
-        opened.set(key, open)
-      }
-      await open
+    open,
+    openTenant: async (tenant, tenantText, domain) => {
+      const lookup = options.sessionDomainLookup
+      if (lookup === undefined) return open(tenant, tenantText, '', domain)
+      if (listed.has(tenantText)) return
+      listed.add(tenantText)
+      void everySession(tenant, tenantText, domain, lookup).catch(() => {
+        listed.delete(tenantText)
+      })
     },
   }
 }
