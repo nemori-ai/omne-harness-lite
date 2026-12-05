@@ -2,7 +2,9 @@
 // Starts the release tree: an agent dispatches work and names the loop the new session runs on.
 import { straightLoop } from '@omne-harness/agent-contract/testing'
 import { describe, expect, it } from 'vitest'
+import { releaseProviders } from '../../../src/assets/model-providers.ts'
 import { savedTenant } from '../../r9/support.ts'
+import { setModelSwitches } from '../../support/model-switches.ts'
 import {
   askerIn,
   extensions,
@@ -117,7 +119,17 @@ describe('a dispatch that names a loop, on the release tree', () => {
         expect(await registry.made()).toEqual([])
         expect(await sessions()).toHaveLength(before)
 
-        // The release turns no generation model on: a loop that generates does not fit now (AG-53).
+        // The tenant turns off each generation model the release starts on: a loop that generates does not fit now (AG-53).
+        for (const { body } of releaseProviders()) {
+          const on = body.models.filter(model => model.kind === 'generation' && model.enabled)
+          if (on.length > 0)
+            await setModelSwitches(
+              tree,
+              Object.fromEntries(on.map(({ model }) => [model, false])),
+              'generation',
+              body.name,
+            )
+        }
         const ungiven = await tree.cli([
           'send-input',
           '--session',
