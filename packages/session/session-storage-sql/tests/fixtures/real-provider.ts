@@ -240,11 +240,13 @@ export async function openRealApp(options: RealAppOptions = {}) {
 
   let ops = 0
   const reads: string[] = []
+  let prefixes = 0
   const storage: SqlStorage = {
     database: real.database,
     registerCombination: input => real.registerCombination(input),
     commit: request => {
       if (request.identity.operation !== 'session.lookup') ops += 1
+      if (request.identity.operation === 'session.prefix') prefixes += 1
       return real.commit(request)
     },
     query: identity => real.query(identity),
@@ -411,6 +413,7 @@ export async function openRealApp(options: RealAppOptions = {}) {
       join(storageRoot, 'domains', `${Buffer.from(domain).toString('hex')}.sqlite`),
     opCount: () => ops,
     reads,
+    prefixCommits: () => prefixes,
     domainOf: (tenant: TenantId): string => {
       const entry = entries.find(item => item.tenant === textOf(tenant))
       if (entry === undefined) throw new Error('unknown tenant')

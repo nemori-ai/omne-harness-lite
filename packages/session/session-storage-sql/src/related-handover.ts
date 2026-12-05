@@ -152,6 +152,12 @@ export async function handOver<P>(
   const carried = { related, fork: forkFacts, ...(start === null ? {} : { start }) }
   if (start === null || judgeForkPoint(point, forkFacts) !== 'boundary')
     return succeed({ there: there.ok, carried })
+  // A create asked again finds its session there with the prefix it took the first time.
+  const made = await readHandler(context, own.domain, 'session.work-version', {
+    tenant: own.text,
+    session: command.input.session,
+  })
+  if ('ok' in made && made.ok['kind'] === 'version') return succeed({ there: there.ok, carried })
   const epoch = point.epoch.slice(modelViewPrefix(own.text, other).length)
   const pages = await exportOnce(context, there.ok, { session: other, epoch, upper: point.upper })
   if ('failure' in pages) return pages

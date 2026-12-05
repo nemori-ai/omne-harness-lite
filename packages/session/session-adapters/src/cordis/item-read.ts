@@ -229,9 +229,11 @@ export async function fetchClosed(
 export function keepPublished(
   kept: ClosedKeep,
   execution: string,
-  prepared: Pick<Prepared, 'pub' | 'itemRows' | 'blobs'>,
+  prepared: Pick<Prepared, 'pub' | 'itemRows' | 'blobs' | 'view'>,
   [rows, values]: readonly [ReadonlyMap<string, string>, ReadonlyMap<string, unknown>],
 ): void {
+  const opened = prepared.view.executions.get(execution as AgentExecutionId)?.opened
+  if (opened?.pub === prepared.pub) kept.began(execution)
   const written = new Map(prepared.blobs.map(blob => [blob.digest, blob.payload]))
   const blockOf = (row: string): string | undefined => {
     const value = values.get(factDigestOf(row))
