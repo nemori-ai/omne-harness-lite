@@ -83,6 +83,17 @@ export async function readSessionPermissionForCapture(
   return parsed === 'malformed' ? undefined : parsed
 }
 
+/** Whether the row read now is the one observed before: its revision and its source say so. */
+export function sameObservation(
+  now: Pick<SessionPermissionCurrent, 'revision' | 'source'>,
+  observed: Pick<SessionPermissionCurrent, 'revision' | 'source'>,
+): boolean {
+  return (
+    now.revision === observed.revision &&
+    canonicalText(now.source) === canonicalText(observed.source)
+  )
+}
+
 export function matchesSessionPermission(
   current: SessionPermissionCurrent,
   request: PermissionBasisRequest,
