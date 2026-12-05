@@ -8,6 +8,7 @@ import type {
   DurableEvidence,
   LoopData,
   LoopRecordEntry,
+  PendingCall,
 } from '@omne-harness/agent-contract'
 import { HEARD_POINT } from '@omne-harness/agent-contract/testing'
 import { testEvidence } from '@omne-harness/agent/testing'
@@ -28,6 +29,7 @@ import {
   type ToolInvocationRef,
   type ToolState,
 } from '@omne-harness/tool-contract'
+import { decodeToolDeliveryId, decodeToolResultVersion } from '@omne-harness/tool-contract/provider'
 import { intakeAccess, ok, TENANT } from './world.ts'
 import {
   evidenceOf,
@@ -400,4 +402,44 @@ export async function nextAfter(
     },
   })
   return { next, execution, attached }
+}
+
+/** The loop record of `execution` as `w` reads it now. */
+export async function recordOf(w: W2World, execution: AgentExecutionId) {
+  const read = await loopJournal(w).loadLoop({ ...w.agentAccess, execution })
+  if ('failure' in read) throw new Error(`the record is not readable: ${read.failure.kind}`)
+  return read.ok
+}
+
+export type AssociatedToolCall = Extract<PendingCall, { kind: 'tool'; association: 'associated' }>
+
+/** Tool takes back a call another process started and settles it: its result goes the usual way (Tool SPEC 活体、失联与收场). */
+export function settleLostCall(w: W2World, pending: AssociatedToolCall, name: string) {
+  return w.toolReceiver.push({
+    access: w.agentAccess,
+    delivery: {
+      kind: 'result',
+      key: {
+        kind: 'result',
+        producer: 'tool',
+        reference: pending.reference,
+        result: ok(decodeToolResultVersion(`result-before-${name}`)),
+      },
+      consumer: pending.position,
+      delivery: ok(decodeToolDeliveryId(`delivery-before-${name}`)),
+      relation: 'original',
+      terminal: { kind: 'completed' },
+      actualTerminal: null,
+      effect: { kind: 'not-occurred', evidence: evidenceOf(`w2/tool/effect/${name}`) },
+      source: evidenceOf(`w2/tool/result/${name}`),
+      value: {
+        content: [replyText('read', 'read')],
+        data: { kind: 'none' },
+        original: { kind: 'none' },
+        attachments: [],
+      },
+      account: null,
+    },
+    signal: new AbortController().signal,
+  })
 }

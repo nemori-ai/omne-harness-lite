@@ -517,7 +517,7 @@ export class ModelSteps<P, B extends ContentBlock> {
       }
       const passed = await this.host.pass(read, call, null, place, subject)
       if (typeof passed !== 'object' || !('effect' in passed)) return passed
-      stopped = stance === 'closing' && passed.effect.stops.length > 0
+      stopped = stance !== 'advancing' && passed.effect.stops.length > 0
     }
     const { termination } = result.ok.settlement
     const callFailed = termination.kind === 'failed'

@@ -19,6 +19,9 @@ import {
   loopJournal,
   nextAfter,
   openLoop,
+  recordOf,
+  settleLostCall,
+  type AssociatedToolCall,
   recordUntilSettled,
   silent,
   toolTakesControls,
@@ -230,4 +233,130 @@ describe('AG-55: a withdrawing cancel loses its live drive part way', () => {
       expect(attached.count).toBe(0)
       if (stop !== 'withdrawal') expect(seen).toContainEqual({ kind: 'withdraw', reach: 'all' })
     }, 60_000)
+
+  for (const unsure of [0, 1])
+    it(`after the withdrawal, the next process asks Tool about the call that went to the background, again while Tool cannot say (${unsure} times): Tool takes it back and settles it, and its result ends the execution cancelled`, async () => {
+      const pushes: Promise<Awaited<ReturnType<typeof settleLostCall>>>[] = []
+      let asked = 0
+      const { settled, after, seen, attached } = await backgroundedThenLost(
+        'withdrawal',
+        (opened, pending) =>
+          opened.tools.queries.contact.always(async () => {
+            asked += 1
+            if (asked <= unsure) return { ok: { kind: 'unknown' as const } }
+            pushes.push(settleLostCall(opened, pending, 'withdrawn'))
+            return { ok: { kind: 'settled' as const } }
+          }),
+      )
+      expect(settled).toBe(true)
+      expect(asked).toBeGreaterThan(unsure)
+      expect(await Promise.all(pushes)).toContainEqual(
+        expect.objectContaining({ ok: expect.anything() }),
+      )
+      expect(seen).toEqual([])
+      expect(after.filter(entry => entry.kind === 'fed')).toEqual([])
+      expect(after).toContainEqual({
+        kind: 'custody',
+        call: 2,
+        action: null,
+        why: 'cancel',
+      })
+      expect(after.at(-1)).toEqual({ kind: 'finished', outcome: { kind: 'cancelled' } })
+      expect(attached.count).toBe(0)
+    }, 60_000)
+
+  it('when the Tool that takes over says it never took the call, that answer is its outcome: the execution ends cancelled without handing it over again', async () => {
+    const { settled, before, after, next, seen, attached } = await backgroundedThenLost(
+      'stopping',
+      opened => opened.tools.queries.contact.always(async () => ({ ok: { kind: 'not-accepted' } })),
+    )
+    expect(settled).toBe(true)
+    expect([...before, ...after].filter(entry => entry.kind === 'stopping')).toHaveLength(1)
+    expect(seen).toContainEqual({ kind: 'withdraw', reach: 'all' })
+    expect(after).toContainEqual({
+      kind: 'fed',
+      call: 2,
+      answer: { kind: 'inline', value: expect.objectContaining({ ok: false }) },
+    })
+    expect(after.at(-1)).toEqual({ kind: 'finished', outcome: { kind: 'cancelled' } })
+    expect(next.tools.invoke.calls).toHaveLength(0)
+    expect(attached.count).toBe(0)
+  }, 60_000)
 })
+
+// The call goes to the background as the cancel lands; the process is lost after `stop`, before it took the placeholder in.
+async function backgroundedThenLost(
+  stop: Stop,
+  tool: (opened: W2World, pending: AssociatedToolCall) => void,
+) {
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'loop-withdraw-')))
+  roots.push(root)
+  const held = () => ({
+    content: [replyText('child', 'never')],
+    background: true as const,
+    hold: never(),
+  })
+  const first = await openLoop(worlds, dispatcher, { model: silent, tool: held, root })
+  toolTakesControls(first, [])
+  const placed = heldPlaceholders(first)
+  let ours: AgentExecutionId | null = null
+  const before = landedFor(first, () => ours)
+  const frozen = frozenAfter(first, stop)
+  await first.createSession('loop-withdraw-backgrounded', { closing: 'withdraw' })
+  await first.accept('in-1', 'dispatch and wait')
+  await first.until(() => first.tools.invoke.calls.length === 1, 15_000)
+  await cancelRun(first, 'cancel-1')
+  await first.until(frozen, 15_000)
+  const execution = await first.execution()
+  ours = execution
+  await placed()
+  if (stop === 'withdrawal')
+    await first.until(async () => withdrawn(await recordOf(first, execution)), 15_000)
+  const pending = (await recordOf(first, execution)).effects[0]?.pending
+  if (pending?.kind !== 'tool' || pending.association !== 'associated')
+    throw new Error('Tool did not take the call before the process went')
+
+  let after: LoopRecordEntry[] = []
+  const seen: unknown[] = []
+  const { next, attached } = await nextAfter(worlds, first, async gone => {
+    const opened = await openLoop(worlds, dispatcher, {
+      model: silent,
+      tool: held,
+      root,
+      lostContact: instance => (instance === gone ? evidenceOf('w2/process-gone') : null),
+      deployedTenants: [TENANT],
+    })
+    after = landedFor(opened, () => ours)
+    tool(opened, pending)
+    toolTakesControls(opened, [], intent => seen.push(intent))
+    return opened
+  })
+  const { settled } = await recordUntilSettled(next, execution, 15_000)
+  return { settled, before, after, next, seen, attached }
+}
+
+// Placeholders wait until released; the release resolves once the first one is saved.
+function heldPlaceholders(w: W2World): () => Promise<void> {
+  const gate = Promise.withResolvers<void>()
+  const saved = Promise.withResolvers<void>()
+  const receiver = w.toolReceiver as { push: W2World['toolReceiver']['push'] }
+  const push = receiver.push.bind(receiver)
+  receiver.push = async input => {
+    if (input.delivery.kind !== 'placeholder') return push(input)
+    await gate.promise
+    const answer = await push(input)
+    if ('ok' in answer) saved.resolve()
+    return answer
+  }
+  return () => {
+    gate.resolve()
+    return saved.promise
+  }
+}
+
+const withdrawn = ({ controls }: Awaited<ReturnType<typeof recordOf>>) =>
+  controls.some(
+    control =>
+      control.command.kind === 'withdraw-tool' &&
+      control.stages['producer-confirmed']?.state === 'reached',
+  )

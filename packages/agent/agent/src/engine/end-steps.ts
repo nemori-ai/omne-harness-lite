@@ -259,12 +259,13 @@ export class EndSteps<P, B extends ContentBlock> {
   ): Promise<Fate> {
     if (!('action' in owed) || !read.effects.some(item => item.action === owed.action))
       return 'handed'
-    const standing = await this.host.life.stand(read, view, owed, 'closing')
+    const way = CLOSING[view.adoption.closing]
+    const standing = await this.host.life.stand(read, view, owed, way.stance)
     switch (standing.kind) {
       case 'arrived':
       case 'placeholder':
       case 'held':
-        return through(CLOSING[view.adoption.closing], standing) ? 'handed' : 'waiting'
+        return through(way, standing) ? 'handed' : 'waiting'
       case 'unknown':
         return 'unknown'
       case 'unanswered':
