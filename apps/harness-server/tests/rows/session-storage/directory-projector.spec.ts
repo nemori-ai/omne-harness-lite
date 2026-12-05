@@ -25,10 +25,41 @@ const unpending = (reason: string): SessionDirectoryOperation => ({
   row: { tenant: TENANT, reason, session: SESSION },
 })
 
+const row = (
+  changed: Partial<Extract<SessionDirectoryOperation, { kind: 'directory' }>['row']> = {},
+) =>
+  ({
+    kind: 'directory',
+    row: {
+      tenant: TENANT,
+      session: SESSION,
+      created_at: '2026-12-05T00:00:00.000Z',
+      last_activity_at: '2026-12-05T00:00:00.000Z',
+      lifecycle: 'open',
+      title: 'first',
+      version: 3,
+      seq: 1,
+      relation_kind: 'root',
+      parent: null,
+      origin: null,
+      root: SESSION,
+      depth: 0,
+      attendance: 'attended',
+      definition: 'master',
+      ...changed,
+    },
+  }) satisfies SessionDirectoryOperation
+const scope = (generation: string): SessionDirectoryOperation => ({
+  kind: 'scope',
+  row: { tenant: TENANT, scope: 'scope-1', session: SESSION, generation },
+})
+const quiet = () => new Promise(resolve => setTimeout(resolve, 40))
+
 function world(answer: () => CommitResultV2['kind'] = () => 'committed') {
   const commits: SessionDirectoryOperation[][] = []
   const warned: string[] = []
   const gate = { hold: null as Promise<void> | null }
+  const disk = { passes: true, asked: [] as string[], commitsAtAsk: [] as number[] }
   const storage = {
     commit: async (request: CommitRequestV2) => {
       const facts = request.commands[0]?.facts as unknown as { ops: SessionDirectoryOperation[] }
@@ -44,8 +75,14 @@ function world(answer: () => CommitResultV2['kind'] = () => 'committed') {
     domains,
     combination: { combinationVersion: 'test/1', manifestDigest: 'digest' },
     warn: message => warned.push(message),
+    onDisk: tenant => {
+      disk.asked.push(tenant)
+      disk.commitsAtAsk.push(commits.length)
+      return Promise.resolve(disk.passes)
+    },
+    retryMs: 5,
   })
-  return { projector, commits, warned, gate }
+  return { projector, commits, warned, gate, disk }
 }
 
 // Everything left so far is written by one settle: a second one, and the grace of a timer, add nothing.
@@ -105,6 +142,81 @@ describe('what the session commits left for the tenant view', () => {
     w.projector.project({ kind: 'projection', ops: [pending('run')] })
     await w.projector.settled(TENANT, SESSION)
     expect(w.commits).toHaveLength(1)
+  })
+
+  test('an operation that says what was last written is not written again', async () => {
+    const w = world()
+    w.projector.project({ kind: 'projection', ops: [scope('g1'), pending('inputs')] })
+    await settledTwice(w)
+    w.projector.project({ kind: 'projection', ops: [scope('g1'), pending('inputs')] })
+    await settledTwice(w)
+    expect(w.commits).toEqual([[scope('g1'), pending('inputs')]])
+    w.projector.project({ kind: 'projection', ops: [scope('g2')] })
+    await settledTwice(w)
+    expect(w.commits).toEqual([[scope('g1'), pending('inputs')], [scope('g2')]])
+  })
+
+  test('a directory row that only moved what every commit moves waits for an operation that matters', async () => {
+    const w = world()
+    w.projector.project({ kind: 'projection', ops: [row()] })
+    await quiet()
+    expect(w.commits).toEqual([[row()]])
+    const moved = row({ seq: 2, version: 4, last_activity_at: '2026-12-05T00:00:01.000Z' })
+    const again = row({ seq: 3, version: 5, last_activity_at: '2026-12-05T00:00:02.000Z' })
+    w.projector.project({ kind: 'projection', ops: [moved] })
+    w.projector.project({ kind: 'projection', ops: [again] })
+    await quiet()
+    expect(w.commits).toEqual([[row()]])
+    w.projector.project({ kind: 'projection', ops: [pending('run')] })
+    await quiet()
+    expect(w.commits).toEqual([[row()], [again, pending('run')]])
+  })
+
+  test('a directory row that changed what the list shows is written without waiting', async () => {
+    const w = world()
+    w.projector.project({ kind: 'projection', ops: [row()] })
+    await quiet()
+    w.projector.project({ kind: 'projection', ops: [row({ seq: 2, title: 'second' })] })
+    await quiet()
+    expect(w.commits).toEqual([[row()], [row({ seq: 2, title: 'second' })]])
+  })
+
+  test('settled writes a held directory row, and closing does', async () => {
+    const w = world()
+    w.projector.project({ kind: 'projection', ops: [row()] })
+    await quiet()
+    w.projector.project({ kind: 'projection', ops: [row({ seq: 2 })] })
+    await w.projector.settled(TENANT, SESSION)
+    w.projector.project({ kind: 'projection', ops: [row({ seq: 3 })] })
+    await w.projector.close()
+    expect(w.commits).toEqual([[row()], [row({ seq: 2 })], [row({ seq: 3 })]])
+  })
+
+  test('the tenant passes its gate before each commit, and a gate that does not pass writes nothing', async () => {
+    const w = world()
+    w.projector.project({ kind: 'projection', ops: [pending('inputs')] })
+    await w.projector.settled(TENANT, SESSION)
+    expect(w.disk.asked).toEqual([TENANT])
+    expect(w.disk.commitsAtAsk).toEqual([0])
+    w.disk.passes = false
+    w.projector.project({ kind: 'projection', ops: [pending('run')] })
+    await w.projector.settled(TENANT, SESSION)
+    expect(w.commits).toEqual([[pending('inputs')]])
+    expect(w.warned).toEqual([
+      'session directory: what the session committed is not on disk',
+      'session directory: what the session committed is not on disk',
+      `session directory: ${SESSION} projection dropped after 2 tries`,
+    ])
+  })
+
+  test('what did not land is not taken as written: the same operation is written the next time', async () => {
+    const answers: CommitResultV2['kind'][] = ['rolled_back', 'committed']
+    const w = world(() => answers.shift() ?? 'committed')
+    w.projector.project({ kind: 'projection', ops: [pending('inputs')] })
+    await w.projector.settled(TENANT, SESSION)
+    w.projector.project({ kind: 'projection', ops: [pending('inputs')] })
+    await w.projector.settled(TENANT, SESSION)
+    expect(w.commits).toEqual([[pending('inputs')]])
   })
 
   test('a commit that does not land is said and not written twice', async () => {

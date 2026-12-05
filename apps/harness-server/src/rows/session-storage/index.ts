@@ -58,6 +58,7 @@ import type {
 import {
   SlotDomainLookupService,
   SessionDomainLookupService,
+  type StorageSyncService,
   TenantDomainLookupService,
   TenantDomainsService,
   slotDomainLookupKey,
@@ -67,6 +68,7 @@ import {
   tenantDomainsKey,
 } from '@omne-harness/sql-contract/cordis'
 import { tenantScopePrincipalsKey } from '../../entry/tenant-scope-principals.ts'
+import { OUTBOUND_GATE_KEY } from '../../outbound-gate.ts'
 import { defineRow, type RowHandle } from '../../row.ts'
 import { monotonicClock } from '../../shutdown.ts'
 import { storageCatalog } from '../storage/catalog.ts'
@@ -394,6 +396,19 @@ class TenantDomainLookupImpl extends TenantDomainLookupService {
   }
 }
 
+const ungated = new WeakSet<object>()
+async function viewGate(ctx: Context, tenant: string): Promise<boolean> {
+  const gate = ctx.get(OUTBOUND_GATE_KEY, false) as StorageSyncService | undefined | null
+  if (gate === undefined || gate === null) {
+    if (!ungated.has(ctx.root)) {
+      ungated.add(ctx.root)
+      ctx.logger('session-storage').warn('session directory: no storage gate is assembled')
+    }
+    return true
+  }
+  return (await gate.sync({ tenant })).kind === 'synced'
+}
+
 class SlotDomainLookupImpl extends SlotDomainLookupService {
   readonly lookup: TenantDomainLookup['lookup']
   constructor(ctx: Context, directory: TenantDirectory, owners: OwnerDomainAccess, slot: string) {
@@ -612,6 +627,7 @@ async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
       manifestDigest: tenantManifest.digest,
     },
     warn: message => ctx.logger('session-storage').warn(message),
+    onDisk: tenant => viewGate(ctx, tenant),
   })
   const unproject = registerSessionProjector(storage, projector.project)
   ctx.effect(() => unproject, 'session-storage.projection')
