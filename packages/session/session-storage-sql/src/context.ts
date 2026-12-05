@@ -41,6 +41,7 @@ export type SessionStorageOptions<P> = Readonly<{
   storage: SqlStorage
   domains: TenantDomainAccess
   ownerDomains?: OwnerDomainAccess
+  onDisk?: (tenant: string) => Promise<boolean>
   accessCheck: SessionAccessCheck<P>
   cursorSigning: SessionCursorSigning
   combination: Readonly<{ combinationVersion: string; manifestDigest: string }>

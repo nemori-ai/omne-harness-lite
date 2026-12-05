@@ -47,6 +47,7 @@ import {
   type StorageCloseResult,
   type StorageControl,
   type TenantDomain,
+  type OwnerDomainAccess,
   type TenantDomainAccess,
 } from '@omne-harness/sql-contract'
 import { createSqliteStorage, type SqliteStorageConfig } from '@omne-harness/sqlite-provider'
@@ -201,7 +202,11 @@ export type RealAppOptions = Readonly<{
   policy?: Parameters<typeof createPolicySessionAccessCheck<string>>[0]
   protectedBasis?: SessionStorageOptions<string>['protectedBasis']
   budget?: SessionStorageOptions<string>['budget']
+  /** Every session keeps a domain of its own, registered when it is first asked for. */
+  owners?: boolean
 }>
+
+export const ownerDomainOf = (session: string): string => `own_${session}`
 
 export async function openRealApp(options: RealAppOptions = {}) {
   const owned = options.root === undefined
@@ -234,6 +239,7 @@ export async function openRealApp(options: RealAppOptions = {}) {
   const control: StorageControl = created.control
 
   let ops = 0
+  const reads: string[] = []
   const storage: SqlStorage = {
     database: real.database,
     registerCombination: input => real.registerCombination(input),
@@ -242,7 +248,10 @@ export async function openRealApp(options: RealAppOptions = {}) {
       return real.commit(request)
     },
     query: identity => real.query(identity),
-    read: (input, readOptions) => real.read(input, readOptions),
+    read: (input, readOptions) => {
+      reads.push(input.handler)
+      return real.read(input, readOptions)
+    },
   }
 
   const known = options.tenants ?? [TENANT_A, TENANT_B]
@@ -301,7 +310,26 @@ export async function openRealApp(options: RealAppOptions = {}) {
     }
     return reference
   }
+  const ownerDomains: OwnerDomainAccess = {
+    session: async input => {
+      const domain = {
+        scope: { kind: 'tenant' as const, tenant: input.tenant },
+        transactionDomain: ownerDomainOf(input.session),
+      }
+      const registered = await real.registerCombination({
+        ...domain,
+        combinationVersion: COMBINATION,
+        manifestDigest: digest,
+        participants,
+      })
+      return registered.kind === 'registered'
+        ? { kind: 'ready', domain }
+        : { kind: 'unavailable', diagnostic: registered.kind }
+    },
+    slot: () => Promise.resolve({ kind: 'unavailable', diagnostic: 'no slot in this fixture' }),
+  }
   const storageOptions = {
+    ...(options.owners === true ? { ownerDomains } : {}),
     ...(options.intakeLimits === undefined ? {} : { intakeLimits: options.intakeLimits }),
     ...(options.protectedBasis === undefined ? {} : { protectedBasis: options.protectedBasis }),
     ...(options.budget === undefined ? {} : { budget: options.budget }),
@@ -382,6 +410,7 @@ export async function openRealApp(options: RealAppOptions = {}) {
     domainFile: (domain: string): string =>
       join(storageRoot, 'domains', `${Buffer.from(domain).toString('hex')}.sqlite`),
     opCount: () => ops,
+    reads,
     domainOf: (tenant: TenantId): string => {
       const entry = entries.find(item => item.tenant === textOf(tenant))
       if (entry === undefined) throw new Error('unknown tenant')

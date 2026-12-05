@@ -493,6 +493,7 @@ function storageOptionsOf(
     storage,
     domains: directory.access,
     ownerDomains: owners,
+    onDisk: tenant => viewGate(ctx, tenant),
     accessCheck,
     cursorSigning: lateBoundCursorSigning(ctx),
     // Both are taken at each commit: while one is away, the intake that needs it is unavailable.
