@@ -37,6 +37,7 @@ export class ClosedKeep {
   readonly #items = new Map<string, Kept>()
   readonly #under = new Map<string, Under>()
   readonly #began = new Set<string>()
+  #results = 0
   readonly #bound: number
   #bytes = 0
 
@@ -49,11 +50,27 @@ export class ClosedKeep {
     item: ExecutionItem,
     blocks: ReadonlyMap<string, string>,
   ): void {
-    if (item.open || item.content !== undefined || item.family === 'material') return
+    if (item.open) return
+    const kept = this.#keepClosed(execution, item, blocks)
+    const prefix = item.family === 'result' ? underOf(item.item) : null
+    if (prefix === null) return
+    this.#results += 1
+    // A prefix lists what closed under it since it was read whole; one it cannot hold is read again.
+    const key = underText({ execution, family: item.family, item: prefix, under: true })
+    if (kept) this.#under.get(key)?.bodies.set(item.item, item.body)
+    else if (this.#under.delete(key)) this.#began.delete(execution)
+  }
+
+  #keepClosed(
+    execution: AgentExecutionId,
+    item: ExecutionItem,
+    blocks: ReadonlyMap<string, string>,
+  ): boolean {
+    if (item.content !== undefined || item.family === 'material') return false
     const named: (readonly [string, string])[] = []
     for (const row of [...refsIn(item.body)].map(blobRowDigest)) {
       const payload = blocks.get(row)
-      if (payload === undefined) return
+      if (payload === undefined) return false
       named.push([row, payload])
     }
     const text = itemText({ execution, family: item.family, item: item.item })
@@ -68,10 +85,16 @@ export class ClosedKeep {
       if (this.#bytes <= this.#bound) break
       this.#remove(oldest)
     }
+    return true
   }
 
-  keepUnder(ref: ItemRef, bodies: ReadonlyMap<string, unknown>): void {
-    this.#putUnder(ref, bodies)
+  /** Counts what was published or closed under any prefix: a read that began before one is not whole. */
+  mark(): number {
+    return this.#results
+  }
+
+  keepUnder(ref: ItemRef, bodies: ReadonlyMap<string, unknown>, mark = this.#results): void {
+    if (mark === this.#results) this.#putUnder(ref, bodies)
   }
 
   /** The keep saw this execution open: every prefix under it is born after, so it is whole from birth. */
@@ -88,6 +111,7 @@ export class ClosedKeep {
   published(execution: string, family: string, item: string, body: unknown): void {
     const prefix = family === 'result' ? underOf(item) : null
     if (prefix === null) return
+    this.#results += 1
     const ref = {
       execution: execution as AgentExecutionId,
       family,

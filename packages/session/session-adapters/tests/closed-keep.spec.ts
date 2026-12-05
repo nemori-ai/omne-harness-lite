@@ -142,6 +142,47 @@ describe('what a provider keeps of the closed items it read', () => {
     expect(keep.lendUnder(under, into())).toBe(false)
   })
 
+  it('lists under a prefix read whole what closes under it afterwards, also what was open when it was read', () => {
+    const keep = new ClosedKeep()
+    const under = { execution: A, family: 'result', item: '["c",', under: true as const }
+    const into = () => ({
+      fetched: new Map<string, unknown>(),
+      lentBlocks: new Map<string, string>(),
+    })
+    const first = '["c","v1"]'
+    // The book went cold with v1 open: the publication of v1 found no prefix, the read found none closed.
+    keep.published(A, 'result', first, { open: true })
+    keep.keepUnder(under, new Map())
+    keep.keep(A, item(first, { family: 'result', body: { closed: first } }), new Map())
+    const got = into()
+    expect(keep.lendUnder(under, got)).toBe(true)
+    expect(got.fetched.get(underText(under))).toEqual([first])
+    expect(got.fetched.get(itemText({ ...under, item: first }))).toEqual({ closed: first })
+    // One it cannot hold (its body names a block it was not given) ends what the prefix can answer.
+    const unheld = { block: { digest: DIGEST, size: 1 } }
+    keep.keep(A, item('["c","v2"]', { family: 'result', body: unheld }), new Map())
+    expect(keep.lendUnder(under, into())).toBe(false)
+  })
+
+  it('does not take a read for whole when something was published or closed while it was read', () => {
+    const keep = new ClosedKeep()
+    const under = { execution: A, family: 'result', item: '["c",', under: true as const }
+    const into = () => ({
+      fetched: new Map<string, unknown>(),
+      lentBlocks: new Map<string, string>(),
+    })
+    const began = keep.mark()
+    keep.published(A, 'result', '["c","v1"]', { open: true })
+    keep.keepUnder(under, new Map(), began)
+    expect(keep.lendUnder(under, into())).toBe(false)
+    const again = keep.mark()
+    keep.keep(A, item('["c","v1"]', { family: 'result' }), new Map())
+    keep.keepUnder(under, new Map(), again)
+    expect(keep.lendUnder(under, into())).toBe(false)
+    keep.keepUnder(under, new Map([['["c","v1"]', { text: 'v1' }]]), keep.mark())
+    expect(keep.lendUnder(under, into())).toBe(true)
+  })
+
   it('starts a prefix by a publication only under an execution it saw open, and not after it was cleared', () => {
     const keep = new ClosedKeep()
     const under = { execution: A, family: 'result', item: '["c",', under: true as const }
