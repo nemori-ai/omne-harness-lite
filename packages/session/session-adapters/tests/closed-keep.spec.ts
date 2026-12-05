@@ -195,6 +195,32 @@ describe('what a provider keeps of the closed items it read', () => {
     expect(keep.lendUnder(under, into())).toBe(true)
   })
 
+  it('does not start the prefix again by a publication once it let one of its results go', () => {
+    const row = (name: string) => blobRowDigest(name.repeat(64))
+    const body = (name: string) => ({ block: { digest: name.repeat(64), size: 1 } })
+    const result = (name: string) => `["c","${name}"]`
+    const sized = JSON.stringify(body('a')).length + row('a').length + 'x'.repeat(100).length
+    const keep = new ClosedKeep(sized + 10)
+    const under = { execution: A, family: 'result', item: '["c",', under: true as const }
+    const into = () => ({
+      fetched: new Map<string, unknown>(),
+      lentBlocks: new Map<string, string>(),
+    })
+    keep.began(A)
+    for (const name of ['a', 'b']) {
+      keep.published(A, 'result', result(name), { open: true })
+      keep.keep(
+        A,
+        item(result(name), { family: 'result', body: body(name) }),
+        new Map([[row(name), 'x'.repeat(100)]]),
+      )
+    }
+    expect(keep.lendUnder(under, into())).toBe(false)
+    // What it saw open no longer tells what closed under the prefix: only a whole read does.
+    keep.published(A, 'result', result('c'), { open: true })
+    expect(keep.lendUnder(under, into())).toBe(false)
+  })
+
   it('does not take a read for whole when something was published or closed while it was read', () => {
     const keep = new ClosedKeep()
     const under = { execution: A, family: 'result', item: '["c",', under: true as const }
