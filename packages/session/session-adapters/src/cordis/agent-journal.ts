@@ -610,9 +610,8 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
   ): Promise<Outcome<DomainRef, Failure>> {
     const resolved = await resolveDomain(options.tenantDomainLookup, at.tenantText)
     if (resolved.kind !== 'ready') return fail(unavailable(resolved.diagnostic))
-    // One domain for the whole tenant: opening it sweeps what the last writer generation left.
-    if (options.sessionDomainLookup === undefined)
-      await sweep.open(at.tenant, at.tenantText, '', resolved.domain)
+    // Opening the door sweeps what the last writer generation left, of the tenant or of its sessions.
+    await sweep.openTenant(at.tenant, at.tenantText, resolved.domain)
     return succeed(resolved.domain)
   }
 
