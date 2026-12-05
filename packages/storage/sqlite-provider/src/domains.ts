@@ -256,10 +256,13 @@ export class Domains {
     return entry.scope.kind === 'tenant' && scopeKey(entry.scope) === scopeKey(scope) ? entry : null
   }
 
-  /** The writer of a domain whose write set is open: a read of the domain goes through it. */
+  /** The writer a read of the domain goes through: while its write set is open, and for the domain
+   *  of one owner always, since its one connection is there and a reader would be started for it. */
   writeSetReader(domain: string): WriterClient | null {
     const entry = this.entries.get(domain)
-    return entry?.state === 'ready' && entry.writeSet.open ? entry.client : null
+    if (entry?.state !== 'ready') return null
+    const owned = (this.config.writeSetLingerMs ?? 0) > 0 && isOwnerDomain(domain)
+    return entry.writeSet.open || owned ? entry.client : null
   }
 
   private noteWriteSet(domain: string, writeSet: WriteSetState, note: WriteSetNote): void {

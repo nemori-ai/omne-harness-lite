@@ -108,8 +108,14 @@ describe('a write set stays open until the gate', () => {
     expect(commitsOf(counted(provider))[0]?.committed).toBe(before + 1)
   })
 
-  it('reads from a reader connection again once the set is committed', async () => {
-    const provider = await readyProvider(workspace, built, { ...KEPT, statementReadings: true }, 0, DOMAIN)
+  it('keeps reading the domain of one owner through its writer once the set is committed: no reader is started for it', async () => {
+    const provider = await readyProvider(
+      workspace,
+      built,
+      { ...KEPT, statementReadings: true },
+      0,
+      DOMAIN,
+    )
     await provider.storage.commit(commitOf(built, 'a'))
     await provider.storage.read(readRequest('rows', { limit: 10 }, DOMAIN))
     await provider.control.sync()
@@ -118,7 +124,7 @@ describe('a write set stays open until the gate', () => {
       output: { count: 1 },
     })
     await provider.control.close({ initiator: 'disposal' })
-    expect(leases.admitted.filter(name => name.includes('/reader/'))).toHaveLength(1)
+    expect(leases.admitted.filter(name => name.includes('/reader/'))).toHaveLength(0)
   })
 
   it('keeps the write set and its connection when a read through it fails or writes', async () => {
