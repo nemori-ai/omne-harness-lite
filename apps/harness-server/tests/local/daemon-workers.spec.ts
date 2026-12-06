@@ -1,10 +1,10 @@
 // @module-tag slow
 import { randomBytes } from 'node:crypto'
 import { spawn } from 'node:child_process'
-import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { freePort, serverBin } from '../r9/support.ts'
+import { cliBin, freePort, serverBin } from '../r9/support.ts'
 
 const memberDir = new URL('../..', import.meta.url).pathname
 const bundled = JSON.parse(
@@ -219,6 +219,39 @@ describe('N workers under one daemon', () => {
       c => `${String(c['role'])}:${String(c['slot'] ?? '')}:${String(c['overall'])}`,
     )
     expect(ended).toEqual(['storage::settled', 'worker:1:settled', 'worker:2:incomplete'])
+  }, 240_000)
+
+  it('starts the storage service again when it went down, and the workers reach the new one', async () => {
+    const { env } = await setUpPort()
+    const served = daemon(env, daemonDistribution('storage', 2))
+    const started = await served.waitFor(r => r['kind'] === 'startup-result', 120_000)
+    expect(started, served.stderr.join('\n')).toBeDefined()
+    const register = (name: string) => {
+      const cliHome = join(root, `cli-${name}`)
+      mkdirSync(cliHome, { recursive: true })
+      return run(
+        cliBin,
+        ['register', '--login-identifier', name],
+        { ...env, OMNE_HOME: cliHome },
+        'a-test-password\n',
+      )
+    }
+    const before = await register('before-the-fall')
+    expect(JSON.parse(before.stdout || '{}'), before.stderr).toMatchObject({ outcome: 'succeeded' })
+    const pid = Number(
+      ((started?.['children'] as Record_[]) ?? []).find(c => c['role'] === 'storage')?.['pid'],
+    )
+    if (!(pid > 0)) throw new Error('no pid of the storage service')
+    process.kill(pid, 'SIGKILL')
+    const again = await served.waitFor(
+      r => r['kind'] === 'child-restarted' && r['role'] === 'storage',
+      60_000,
+    )
+    expect(again).toMatchObject({ role: 'storage', slot: null, accepting: true })
+    const after = await register('after-the-fall')
+    expect(JSON.parse(after.stdout || '{}'), after.stderr).toMatchObject({ outcome: 'succeeded' })
+    served.child.stdin?.end()
+    expect(await served.closed).toBe(0)
   }, 240_000)
 
   it('takes its children with it when the daemon itself goes down', async () => {

@@ -18,8 +18,7 @@ import type {
 } from '@omne-harness/sql-contract'
 import { attachNotices, noticesOf, Notices } from './notices.ts'
 
-/** The storage operations a worker asks of the storage service. The first argument of `read`/`commit`
- *  may carry options that only the worker's side decides; they travel with the call. */
+/** What a worker asks of the storage service; the options of `read` and `commit` travel with the call. */
 export type StorageCall =
   | Readonly<{ op: 'register'; args: readonly [CombinationRegistrationV2] }>
   | Readonly<{ op: 'commit'; args: readonly [CommitRequestV2, CommitOptions?] }>
@@ -30,7 +29,6 @@ export type StorageCall =
 type Sync = StorageControl['sync']
 type SyncScope = Parameters<Sync>[0]
 
-/** A worker lets an effect leave only on `synced`: a service that cannot say so says unknown. */
 const NO_SYNC: Sync = () =>
   Promise.resolve({ kind: 'unknown', diagnostic: 'storage_service_serves_no_sync' })
 
@@ -134,140 +132,170 @@ export function serveStorage(
   })
 }
 
+type Call = (op: StorageCall['op'], args: readonly unknown[]) => Promise<unknown>
+
+/** The four operations over one way to call the service; a service that is gone answers unknown. */
+function operationsOver(call: Call): SqlStorage {
+  const unknownOf = (error: unknown): boolean => error instanceof StorageServiceGone
+  const storage: SqlStorage = {
+    database: Object.freeze({}),
+    registerCombination: input =>
+      (call('register', [input]) as Promise<RegisterResultV2>).catch(error => {
+        if (unknownOf(error))
+          return {
+            kind: 'unknown',
+            key: {
+              scope: input.scope,
+              transactionDomain: input.transactionDomain,
+              combinationVersion: input.combinationVersion,
+            },
+            diagnostic: 'storage_service_gone',
+          } satisfies RegisterResultV2
+        throw error
+      }),
+    commit: (input, options) =>
+      (
+        call('commit', options === undefined ? [input] : [input, options]) as Promise<
+          Awaited<ReturnType<SqlStorage['commit']>>
+        >
+      ).catch(error => {
+        if (unknownOf(error))
+          return {
+            kind: 'unknown',
+            identity: input.identity,
+            diagnostic: 'storage_service_gone',
+          } satisfies Awaited<ReturnType<SqlStorage['commit']>>
+        throw error
+      }),
+    query: identity =>
+      (call('query', [identity]) as Promise<QueryResultV2>).catch(error => {
+        if (unknownOf(error))
+          return { kind: 'unknown', identity, diagnostic: 'storage_service_gone' }
+        throw error
+      }),
+    read: (input, options) =>
+      (
+        call('read', options === undefined ? [input] : [input, options]) as Promise<ReadResult>
+      ).catch(error => {
+        if (unknownOf(error))
+          return {
+            kind: 'unavailable',
+            requestKey: input.requestKey,
+            reason: 'worker_exited',
+            diagnostic: 'storage_service_gone',
+          } satisfies ReadResult
+        throw error
+      }),
+  }
+  return storage
+}
+
 export type ServiceStorage = SqlStorage & Readonly<{ sync: Sync; close(): void }>
 
 export function connectStorage(socket: string): Promise<ServiceStorage> {
-  return new Promise(resolve => {
-    const connection = connect(socket)
-    const waiting = new Map<
-      number,
-      Readonly<{ resolve(reply: unknown): void; reject(error: Error): void }>
-    >()
-    let nextId = 1
-    let gone = false
-    const failAll = (): void => {
-      gone = true
-      for (const waiter of waiting.values())
-        waiter.reject(new StorageServiceGone('storage service gone'))
-      waiting.clear()
+  const waiting = new Map<
+    number,
+    Readonly<{ resolve(reply: unknown): void; reject(error: Error): void }>
+  >()
+  let nextId = 1
+  let live: Socket | undefined
+  let dialing: Promise<Socket> | undefined
+  let closed = false
+  const local = new Notices(0)
+  const gone = (): StorageServiceGone => new StorageServiceGone('storage service gone')
+  const answered = (line: string): void => {
+    let frame: Frame
+    try {
+      frame = JSON.parse(line) as Frame
+    } catch {
+      return
     }
-    let pending = ''
-    const local = new Notices(0)
-    connection.setEncoding('utf8')
-    connection.on('data', (bytes: string) => {
-      pending += bytes
-      const lines = pending.split('\n')
-      pending = lines.pop() ?? ''
-      for (const line of lines) {
-        if (line === '') continue
-        let frame: Frame
-        try {
-          frame = JSON.parse(line) as Frame
-        } catch {
-          continue
-        }
-        if ('notice' in frame) {
-          local.deliver(frame.notice)
-          continue
-        }
-        const waiter = waiting.get(frame.id)
-        waiting.delete(frame.id)
-        if (waiter === undefined) continue
-        if ('failure' in frame) waiter.reject(new Error(frame.failure))
-        else waiter.resolve(frame.reply)
+    if ('notice' in frame) return void local.deliver(frame.notice)
+    const waiter = waiting.get(frame.id)
+    waiting.delete(frame.id)
+    if (waiter === undefined) return
+    if ('failure' in frame) waiter.reject(new Error(frame.failure))
+    else waiter.resolve(frame.reply)
+  }
+  const dial = (): Promise<Socket> =>
+    new Promise((resolve, reject) => {
+      const connection = connect(socket)
+      let pending = ''
+      const lost = (): void => {
+        if (live === connection) live = undefined
+        for (const waiter of waiting.values()) waiter.reject(gone())
+        waiting.clear()
+        reject(gone())
       }
-    })
-    connection.on('error', failAll)
-    connection.on('close', failAll)
-    connection.once('connect', () => {
-      const call = (op: StorageCall['op'], args: readonly unknown[]): Promise<unknown> => {
-        if (gone) return Promise.reject(new StorageServiceGone('storage service gone'))
-        const id = nextId
-        nextId += 1
-        return new Promise((settle, fail) => {
-          waiting.set(id, { resolve: settle, reject: fail })
-          connection.write(lineOf({ id, call: { op, args } }))
-        })
-      }
-      const unknownOf = (error: unknown): boolean => error instanceof StorageServiceGone
-      const storage: SqlStorage = {
-        database: Object.freeze({}),
-        registerCombination: input =>
-          (call('register', [input]) as Promise<RegisterResultV2>).catch(error => {
-            if (unknownOf(error))
-              return {
-                kind: 'unknown',
-                key: {
-                  scope: input.scope,
-                  transactionDomain: input.transactionDomain,
-                  combinationVersion: input.combinationVersion,
-                },
-                diagnostic: 'storage_service_gone',
-              } satisfies RegisterResultV2
-            throw error
-          }),
-        commit: (input, options) =>
-          (
-            call('commit', options === undefined ? [input] : [input, options]) as Promise<
-              Awaited<ReturnType<SqlStorage['commit']>>
-            >
-          ).catch(error => {
-            if (unknownOf(error))
-              return {
-                kind: 'unknown',
-                identity: input.identity,
-                diagnostic: 'storage_service_gone',
-              } satisfies Awaited<ReturnType<SqlStorage['commit']>>
-            throw error
-          }),
-        query: identity =>
-          (call('query', [identity]) as Promise<QueryResultV2>).catch(error => {
-            if (unknownOf(error))
-              return { kind: 'unknown', identity, diagnostic: 'storage_service_gone' }
-            throw error
-          }),
-        read: (input, options) =>
-          (
-            call('read', options === undefined ? [input] : [input, options]) as Promise<ReadResult>
-          ).catch(error => {
-            if (unknownOf(error))
-              return {
-                kind: 'unavailable',
-                requestKey: input.requestKey,
-                reason: 'worker_exited',
-                diagnostic: 'storage_service_gone',
-              } satisfies ReadResult
-            throw error
-          }),
-      }
-      const notices: StorageNotices = {
-        subscribe(onNotice) {
-          const unsubscribe = local.subscribe(onNotice)
-          queueMicrotask(() => {
-            try {
-              onNotice({ kind: 'resubscribed' })
-            } catch {
-              // The subscriber's own failure.
-            }
-          })
-          return unsubscribe
-        },
-      }
-      const sync: Sync = scope =>
-        (call('sync', scope === undefined ? [] : [scope]) as Promise<StorageSyncResult>).catch(
-          error => {
-            if (unknownOf(error))
-              return { kind: 'unknown', diagnostic: 'storage_service_gone' } as const
-            throw error
-          },
-        )
-      const answered: ServiceStorage = Object.freeze({
-        ...storage,
-        sync,
-        close: () => connection.destroy(),
+      connection.setEncoding('utf8')
+      connection.on('data', (bytes: string) => {
+        pending += bytes
+        const lines = pending.split('\n')
+        pending = lines.pop() ?? ''
+        for (const line of lines) if (line !== '') answered(line)
       })
-      attachNotices(answered, notices)
-      resolve(answered)
+      connection.on('error', lost)
+      connection.on('close', lost)
+      connection.once('connect', () => {
+        live = connection
+        resolve(connection)
+      })
     })
+  /** The live connection, or a new one: a service that came back is reached at the next call. */
+  const linked = (): Promise<Socket> => {
+    if (closed) return Promise.reject(gone())
+    if (live !== undefined) return Promise.resolve(live)
+    dialing ??= dial()
+      .then(connection => {
+        local.deliver({ kind: 'resubscribed' })
+        return connection
+      })
+      .finally(() => {
+        dialing = undefined
+      })
+    return dialing
+  }
+  const call = async (op: StorageCall['op'], args: readonly unknown[]): Promise<unknown> => {
+    const connection = await linked()
+    const id = nextId
+    nextId += 1
+    return new Promise((settle, fail) => {
+      waiting.set(id, { resolve: settle, reject: fail })
+      connection.write(lineOf({ id, call: { op, args } }))
+    })
+  }
+  return dial().then(() => {
+    const storage = operationsOver(call)
+    const notices: StorageNotices = {
+      subscribe(onNotice) {
+        const unsubscribe = local.subscribe(onNotice)
+        queueMicrotask(() => {
+          try {
+            onNotice({ kind: 'resubscribed' })
+          } catch {
+            // The subscriber's own failure.
+          }
+        })
+        return unsubscribe
+      },
+    }
+    const sync: Sync = scope =>
+      (call('sync', scope === undefined ? [] : [scope]) as Promise<StorageSyncResult>).catch(
+        error => {
+          if (error instanceof StorageServiceGone)
+            return { kind: 'unknown', diagnostic: 'storage_service_gone' } as const
+          throw error
+        },
+      )
+    const service: ServiceStorage = Object.freeze({
+      ...storage,
+      sync,
+      close: () => {
+        closed = true
+        live?.destroy()
+      },
+    })
+    attachNotices(service, notices)
+    return service
   })
 }

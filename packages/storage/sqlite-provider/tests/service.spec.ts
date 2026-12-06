@@ -24,10 +24,11 @@ let provider: Provider
 let sockets: string[]
 let servers: Awaited<ReturnType<typeof serveStorage>>[]
 
+/** Yields to the sockets until `done`; the timers of this suite are fake, so it does not sleep. */
 async function waitFor(done: () => boolean): Promise<void> {
-  for (let tries = 0; tries < 200; tries += 1) {
+  for (let tries = 0; tries < 2000; tries += 1) {
     if (done()) return
-    await new Promise(resolve => setTimeout(resolve, 10))
+    await new Promise(resolve => setImmediate(resolve))
   }
   throw new Error('the notice never came')
 }
@@ -172,6 +173,37 @@ describe('the storage service', () => {
       kind: 'unknown',
       diagnostic: 'storage_service_gone',
     })
+  })
+
+  it('reaches the service again once it is back on the same socket, and says the domains may have changed', async () => {
+    const storage = await served()
+    await storage.registerCombination(registration(built))
+    const seen: CommitNotice[] = []
+    const stop = noticesOf(storage)?.subscribe(notice => seen.push(notice))
+    await waitFor(() => seen.length === 1)
+    const [server] = servers.splice(0)
+    await server?.close()
+    expect(await storage.commit(commitRequest(built))).toMatchObject({ kind: 'unknown' })
+    servers.push(
+      await serveStorage({
+        socket: sockets[0] ?? '',
+        storage: provider.storage,
+        unlink: path => rmSync(path, { force: true }),
+      }),
+    )
+    const committed = await storage.commit(commitRequest(built))
+    expect(committed.kind).toBe('committed')
+    // What was asked while the service was away is recalled under the identity it was given.
+    expect(await storage.query(identity())).toMatchObject({
+      kind: 'committed',
+      identity: identity(),
+    })
+    await waitFor(() => seen.filter(notice => 'kind' in notice).length === 2)
+    expect(seen.filter(notice => 'kind' in notice)).toEqual([
+      { kind: 'resubscribed' },
+      { kind: 'resubscribed' },
+    ])
+    stop?.()
   })
 
   it('refuses an operation it does not know instead of crashing', async () => {

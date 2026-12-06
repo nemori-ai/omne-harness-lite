@@ -259,6 +259,7 @@
 - 提供者可以在一个单独的进程里作为服务运行。`serveStorage` 在一个本机套接字上答五个操作：`registerCombination`、`commit`、`query`、`read`、`sync`。一行一条 JSON。
 - `connectStorage` 给调用方同一份 `SqlStorage`，另加 `sync`。调用方看不出写者在哪个进程。
 - 服务不答的时候（连接断了，或者服务关了），在途的与之后的调用都没有结果。`commit`、`query`、`registerCombination` 答 `unknown`（`storage_service_gone`），带着调用方给的身份。`read` 答 `unavailable`。`sync` 答 `unknown`。调用方按原来的身份认回，不重发。
+- 服务回来之后（同一个套接字上），客户端在下一次调用时重新连上，不用重建。重新连上时每个订阅方收到一条 `resubscribed`。服务不在的那一段里问的写，用原来的身份向新的服务查。
 - 过闸跨进程。客户端把 `sync` 接到本进程的存储宿主上，所以本进程的 `StorageSyncService` 问的是服务，由服务让写集提交并同步（见[落盘与过闸](#落盘与过闸)）。服务没有接 `sync` 时答 `unknown`（`storage_service_serves_no_sync`）。答不出 `synced`，效果不出门。
 - 提交通告：一次 `commit` 答 `committed` 之后，服务向每条连接推 `{domain, generation, seq}`。`seq` 按域递增。订阅方每次订阅先收到一条 `resubscribed`，这时按「这个域可能全变了」处理。之后订阅方只认 `seq` 比自己见过的大的通告。
 - 创建一个域失败之后的清理只删自己的文件：仍然持有创建时的锁，并且文件的设备号与 inode 和创建时相同，才删。
