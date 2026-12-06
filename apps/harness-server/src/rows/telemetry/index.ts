@@ -17,7 +17,7 @@ import {
 } from '@omne-harness/telemetry-node/cordis'
 import { ConfigError } from '../../config-schema.ts'
 import { defineRow } from '../../row.ts'
-import type { TelemetryShutdownReport, TreeRow } from '../../types.ts'
+import type { TelemetryShutdownReport, PluginRow } from '../../types.ts'
 import {
   telemetryRowConfig,
   type NodeTelemetryRowConfig,
@@ -45,7 +45,7 @@ export type TelemetryBindingOptions = Readonly<{
 export type TelemetryBinding = Readonly<{
   plugin: Plugin.Object
   parseConfig(value: unknown): TelemetryRowConfig
-  describe(row: TreeRow): Readonly<Record<string, unknown>>
+  describe(row: PluginRow): Readonly<Record<string, unknown>>
   /** Register `bridge.exporter` on the root logger before any row loads. */
   bridge: CordisLogBridge
   close(deadlineMs: number): Promise<TelemetryShutdownReport>

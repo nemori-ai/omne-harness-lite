@@ -4,7 +4,7 @@ import { awaitReadiness, stopOf, type LoadedRow, type ReadinessReport } from './
 import type { Swap } from '@omne-harness/assembly'
 import type { RowEntry } from './row.ts'
 import type { Trust } from './trust.ts'
-import type { Implementation, RowId, RowManifest, ServiceName, TreeRow } from './types.ts'
+import type { Implementation, RowId, RowManifest, ServiceName, PluginRow } from './types.ts'
 
 export function validateFactoryRows(options: {
   distribution: unknown
@@ -21,13 +21,13 @@ export function validateFactoryRows(options: {
   if (options.operator === undefined) return
   const operator = parseBoundary(operatorSchema(options.allowlist), options.operator)
   for (const op of operator.ops) {
-    if (op.kind === 'insert' && options.bindings[op.row.plugin] !== undefined)
+    if (op.kind === 'insert' && 'plugin' in op.row && options.bindings[op.row.plugin] !== undefined)
       throw new ConfigError('invalid-config', 'factory row cannot be inserted')
   }
 }
 
 export type RowSpec = Readonly<{
-  row: TreeRow
+  row: PluginRow
   manifest: RowManifest
   plugin: Plugin
   implementation?: Implementation
@@ -39,6 +39,13 @@ export type RowSpec = Readonly<{
   shipped?: Plugin.Object
   entries?: readonly RowEntry[]
   fixed?: readonly Plugin.Object[]
+}>
+
+export type ExternalRowSpec = Readonly<{
+  id: RowId
+  config: unknown
+  manifest: RowManifest
+  plugin: Plugin.Object
 }>
 
 export type EntryObject = Readonly<{
@@ -61,6 +68,30 @@ export type PreflightDiagnostic =
     }>
   | Readonly<{ kind: 'via-unregistered'; row: RowId; via: ServiceName }>
   | Readonly<{ kind: 'duplicate-entry-object'; name: ServiceName }>
+  | Readonly<{ kind: 'external-offer'; row: RowId; name: ServiceName }>
+
+export function describeDiagnostic(d: PreflightDiagnostic): string {
+  switch (d.kind) {
+    case 'duplicate-row':
+      return `duplicate row id "${d.row}"`
+    case 'invisible-inject':
+      return `row "${d.row}" injects trusted name "${d.name}", which it cannot see`
+    case 'split-provider-group':
+      return `provider group "${d.group}" is split over rows ${d.rows.join(', ')}`
+    case 'external-offer':
+      return `row "${d.row}" offers "${d.name}" to external rows, which it does not provide under a contract name`
+    case 'row-binding':
+      return `export "${d.plugin}" declares row "${d.declared}" but is bound to row "${d.row}"`
+    case 'double-dependency':
+      return `row "${d.row}" injects "${d.name}", which only the s0-double ${
+        d.provider === 'entry-object' ? 'entry object' : `row "${d.provider}"`
+      } provides`
+    case 'via-unregistered':
+      return `row "${d.row}" relies on entry object "${d.via}" to register its shutdown handle, but no such module declares registersFor "${d.row}"`
+    case 'duplicate-entry-object':
+      return `entry object "${d.name}" is listed more than once`
+  }
+}
 
 export type PreflightRow = Readonly<{
   id: RowId
@@ -68,6 +99,8 @@ export type PreflightRow = Readonly<{
   manifest: RowManifest
   implementation?: Implementation
   declared?: RowSpec['declared']
+  contracts?: RowSpec['contracts']
+  forExternalRows?: RowSpec['forExternalRows']
 }>
 
 export type PreflightEntryObject = Readonly<{
@@ -145,7 +178,15 @@ export function preflight(
   for (const [group, members] of groups) {
     if (members.length > 1) found.push({ kind: 'split-provider-group', group, rows: members })
   }
-  return found
+  return [...found, ...externalOffers(rows)]
+}
+
+function externalOffers(rows: readonly PreflightRow[]): PreflightDiagnostic[] {
+  return rows.flatMap(({ id, manifest, contracts, forExternalRows }) =>
+    (forExternalRows ?? [])
+      .filter(name => !manifest.provides.includes(name) || contracts?.[name] === undefined)
+      .map(name => ({ kind: 'external-offer', row: id, name }) as const),
+  )
 }
 
 export type StartResult =
@@ -158,12 +199,18 @@ export type StartResult =
       error: unknown
       deadline: boolean
     }>
-  | Readonly<{ kind: 'started'; rows: readonly LoadedRow[]; report: ReadinessReport }>
+  | Readonly<{
+      kind: 'started'
+      rows: readonly LoadedRow[]
+      report: ReadinessReport
+      external: readonly LoadedRow[]
+    }>
 
 type StartOptions = {
   root: Context
   trust: Trust
   rows: readonly RowSpec[]
+  external?: readonly ExternalRowSpec[]
   entryObjects: readonly EntryObject[]
   omitEntryObjects?: readonly ServiceName[] | undefined
   prepare?: () => void | Promise<void>
@@ -207,12 +254,14 @@ const passed = (step: string): Error => new Error(`the start deadline passed whi
 
 function preflightStart(options: StartOptions): PreflightDiagnostic[] {
   return preflight(
-    options.rows.map(({ row, manifest, implementation, declared }) => ({
+    options.rows.map(({ row, manifest, implementation, declared, contracts, forExternalRows }) => ({
       id: row.id,
       plugin: row.plugin,
       manifest,
       ...(implementation === undefined ? {} : { implementation }),
       ...(declared === undefined ? {} : { declared }),
+      ...(contracts === undefined ? {} : { contracts }),
+      ...(forExternalRows === undefined ? {} : { forExternalRows }),
     })),
     options.trust,
     options.entryObjects,
@@ -293,6 +342,17 @@ async function loadRows(
   return { loaded, complete: true }
 }
 
+function loadExternalRows(options: StartOptions): LoadedRow[] {
+  return (options.external ?? []).map(({ id, config, manifest, plugin }) => {
+    const fiber = options.root.plugin(plugin, config)
+    const entry: LoadedRow = { id, ctx: options.root, fiber, manifest, visible: [] }
+    fiber.then(undefined, (error: unknown) => {
+      entry.error = error
+    })
+    return entry
+  })
+}
+
 export async function startTree(options: StartOptions): Promise<StartResult> {
   const diagnostics = preflightStart(options)
   if (diagnostics.length > 0) return { kind: 'rejected', exitCode: 2, diagnostics }
@@ -309,6 +369,7 @@ export async function startTree(options: StartOptions): Promise<StartResult> {
         stop: options.stop,
         complete: false,
       }),
+      external: [],
     })
     if (budget.stopped()) return await stoppedEarly()
     try {
@@ -330,6 +391,7 @@ export async function startTree(options: StartOptions): Promise<StartResult> {
     budget.end()
     budget = startBudget(options)
     const { loaded, complete } = await loadRows(options, budget)
+    const external = complete ? loadExternalRows(options) : []
     const report = await awaitReadiness({
       rows: loaded,
       timeoutMs: budget.leftMs(),
@@ -337,7 +399,7 @@ export async function startTree(options: StartOptions): Promise<StartResult> {
       stop: options.stop,
       complete,
     })
-    return { kind: 'started', rows: loaded, report }
+    return { kind: 'started', rows: loaded, report, external }
   } finally {
     budget.end()
   }

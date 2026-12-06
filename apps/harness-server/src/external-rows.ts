@@ -2,7 +2,15 @@ import type { Plugin } from '@deepseek-ai/cordis'
 import { loadVersion, type Refusal } from '@omne-harness/assembly-cordis'
 import { z } from 'zod'
 import members from './contract-members.json' with { type: 'json' }
-import type { RowId, ServiceName } from './types.ts'
+import type { ExternalRowSpec, RowSpec } from './loader.ts'
+import { describeRow, type LoadedRow } from './readiness.ts'
+import {
+  isDirectoryRow,
+  type DirectoryRow,
+  type RowId,
+  type ServiceName,
+  type TreeRow,
+} from './types.ts'
 
 const contractName = z.string().regex(/^[^\s/]+\/[1-9]\d*$/u)
 
@@ -97,7 +105,12 @@ const entryInvalid = (detail: string): ExternalLoad => ({
 
 /** Loads the directory the operator named and calls its `row(kit)`; nothing about the tree is judged here. */
 export async function loadExternal(directory: string, kit: ExternalKit): Promise<ExternalLoad> {
-  const version = await loadVersion(directory, { publisherKeys: [], named: [directory] })
+  let version: Awaited<ReturnType<typeof loadVersion>>
+  try {
+    version = await loadVersion(directory, { publisherKeys: [], named: [directory] })
+  } catch (error) {
+    return entryInvalid(`the entry file threw when it was imported: ${messageOf(error)}`)
+  }
   if (version.kind === 'refused')
     return { kind: 'refused', reason: LOAD_REASON[version.reason], detail: version.detail }
   const make: unknown = Reflect.get(Object(version.module), 'row')
@@ -154,4 +167,103 @@ export function admitExternal(input: AdmissionInput): Admission {
   const taken = declaration.provides.find(key => input.provided.has(key))
   if (taken !== undefined) return refuse('provides-conflict', `another row provides ${taken}`)
   return { kind: 'admitted', id, declaration, plugin }
+}
+
+export function offeredBy(
+  declarations: Iterable<
+    Readonly<{
+      forExternalRows?: readonly ServiceName[]
+      contracts?: Readonly<Record<ServiceName, string>>
+    }>
+  >,
+): ReadonlyMap<ServiceName, string> {
+  const offered = new Map<ServiceName, string>()
+  for (const { forExternalRows, contracts } of declarations)
+    for (const name of forExternalRows ?? []) {
+      const contract = contracts?.[name]
+      if (contract !== undefined) offered.set(name, contract)
+    }
+  return offered
+}
+
+/** Loads and judges the external rows of one start in the order of the tree; an admitted row takes its names before the next is judged. */
+export async function admitExternalRows(
+  rows: readonly DirectoryRow[],
+  official: readonly RowSpec[],
+  offered: ReadonlyMap<ServiceName, string>,
+  kit: ExternalKit = installationKit,
+): Promise<Admission[]> {
+  const providers = new Map(official.flatMap(spec => Object.entries(spec.contracts ?? {})))
+  const provided = new Set(official.flatMap(spec => spec.manifest.provides))
+  const admissions: Admission[] = []
+  for (const row of rows) {
+    const load = await loadExternal(row.directory, kit)
+    const admission = admitExternal({ id: row.id, load, offered, providers, provided })
+    if (admission.kind === 'admitted')
+      for (const name of admission.declaration.provides) provided.add(name)
+    admissions.push(admission)
+  }
+  return admissions
+}
+
+const admissionOf = (admission: Admission): Readonly<Record<string, unknown>> =>
+  admission.kind === 'refused'
+    ? { id: admission.id, admission: 'refused', reason: admission.reason, detail: admission.detail }
+    : { id: admission.id, admission: 'admitted' }
+
+export type ExternalStart = Readonly<{
+  admissions: readonly Admission[]
+  specs: readonly ExternalRowSpec[]
+  /** Every external row of the tree, admitted or not: the swap entry refuses them all. */
+  ids: readonly RowId[]
+}>
+
+export type ExternalLog = Readonly<{
+  write: (record: Readonly<Record<string, unknown>> & Readonly<{ kind: string }>) => void
+  refused: (line: string) => void
+}>
+
+export async function externalStart(
+  rows: readonly TreeRow[],
+  official: readonly RowSpec[],
+  offered: ReadonlyMap<ServiceName, string>,
+  log: ExternalLog,
+  kit: ExternalKit = installationKit,
+): Promise<ExternalStart> {
+  const directories = rows.filter(isDirectoryRow)
+  const admissions = await admitExternalRows(directories, official, offered, kit)
+  for (const admission of admissions) {
+    log.write({ kind: 'external-row', ...admissionOf(admission) })
+    if (admission.kind === 'refused')
+      log.refused(`external row ${admission.id}: ${admission.reason}: ${admission.detail}`)
+  }
+  const specs = admissions.flatMap((admission, index) =>
+    admission.kind === 'admitted'
+      ? [
+          {
+            id: admission.id,
+            config: directories[index]?.config,
+            manifest: {
+              provides: admission.declaration.provides,
+              injects: Object.keys(admission.declaration.requires),
+              phase: null,
+              sameProviderGroup: null,
+            },
+            plugin: admission.plugin,
+          },
+        ]
+      : [],
+  )
+  return { admissions, specs, ids: directories.map(row => row.id) }
+}
+
+export function externalSection(
+  admissions: readonly Admission[],
+  started: Readonly<{ rows: readonly LoadedRow[]; external: readonly LoadedRow[] }>,
+): readonly Readonly<Record<string, unknown>>[] {
+  const all = [...started.rows, ...started.external]
+  return admissions.map(admission => {
+    const loaded = started.external.find(row => row.id === admission.id)
+    return { ...admissionOf(admission), ...(loaded === undefined ? {} : describeRow(loaded, all)) }
+  })
 }

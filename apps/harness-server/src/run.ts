@@ -30,11 +30,12 @@ import {
   startTree,
   validateFactoryRows,
   type EntryObject,
-  type PreflightDiagnostic,
+  describeDiagnostic,
   type RowSpec,
   type StartResult,
 } from './loader.ts'
 import { loadTree, type ResolvedTree } from './plugin-tree.ts'
+import { externalSection, externalStart, offeredBy, type ExternalStart } from './external-rows.ts'
 import { PLACEHOLDER_SWAP, STUB_EXPORT, s0Profile, serveProfile, type Profile } from './profile.ts'
 import { checkSuspensionCommandBound } from './rows/tool-runtime/suspension-bound.ts'
 import { LAST_FALL_KEY, takeLastFall } from './process-fall.ts'
@@ -59,9 +60,10 @@ import type {
   ServiceName,
   ShutdownReport,
   StopResult,
-  TreeRow,
+  PluginRow,
   Visibility,
 } from './types.ts'
+import { isDirectoryRow, pluginRows } from './types.ts'
 
 type ExecutionHostBinding = ReturnType<typeof createExecutionHostBinding>
 
@@ -200,45 +202,28 @@ const BINDINGS_NAME = 's0.sessionPrincipalBindings'
 const ISSUER_NAME = 's0.principalIssuer'
 const WORK_NAME = 's0.sessionWorkPrincipals'
 
-function describeDiagnostic(d: PreflightDiagnostic): string {
-  switch (d.kind) {
-    case 'duplicate-row':
-      return `duplicate row id "${d.row}"`
-    case 'invisible-inject':
-      return `row "${d.row}" injects trusted name "${d.name}", which it cannot see`
-    case 'split-provider-group':
-      return `provider group "${d.group}" is split over rows ${d.rows.join(', ')}`
-    case 'row-binding':
-      return `export "${d.plugin}" declares row "${d.declared}" but is bound to row "${d.row}"`
-    case 'double-dependency':
-      return `row "${d.row}" injects "${d.name}", which only the s0-double ${
-        d.provider === 'entry-object' ? 'entry object' : `row "${d.provider}"`
-      } provides`
-    case 'via-unregistered':
-      return `row "${d.row}" relies on entry object "${d.via}" to register its shutdown handle, but no such module declares registersFor "${d.row}"`
-    case 'duplicate-entry-object':
-      return `entry object "${d.name}" is listed more than once`
-  }
-}
-
 function treeRecords(
   tree: ResolvedTree,
   visible: (row: RowId) => readonly ServiceName[],
   implementationOf: (row: RowId) => Implementation,
-  describe: (row: TreeRow) => Readonly<Record<string, unknown>> = () => ({}),
+  describe: (row: PluginRow) => Readonly<Record<string, unknown>> = () => ({}),
 ): S0Record[] {
   return [
-    ...tree.rows.map((row): S0Record => ({
-      kind: 'tree',
-      id: row.id,
-      plugin: row.plugin,
-      source: row.source,
-      configSource: row.source,
-      visible: visible(row.id),
-      visibleSource: 'release-code',
-      implementation: implementationOf(row.id),
-      ...describe(row),
-    })),
+    ...tree.rows.map((row): S0Record =>
+      isDirectoryRow(row)
+        ? { kind: 'tree', id: row.id, directory: row.directory, source: row.source, external: true }
+        : {
+            kind: 'tree',
+            id: row.id,
+            plugin: row.plugin,
+            source: row.source,
+            configSource: row.source,
+            visible: visible(row.id),
+            visibleSource: 'release-code',
+            implementation: implementationOf(row.id),
+            ...describe(row),
+          },
+    ),
     ...tree.disabled.map((row): S0Record => ({
       kind: 'tree',
       id: row.id,
@@ -301,7 +286,7 @@ export async function runS0(options: RunS0Options): Promise<S0Result> {
   ))
     write(record)
 
-  const rows: RowSpec[] = tree.rows.map(row => {
+  const rows: RowSpec[] = pluginRows(tree.rows).map(row => {
     const manifest = manifests.get(row.id) ?? NO_MANIFEST
     return { row, manifest, plugin: stubRowPlugin(row.id, manifest, probes) }
   })
@@ -547,7 +532,7 @@ export async function runServe(options: RunServeOptions): Promise<ServeResult> {
 }
 
 function rowSpecOf(
-  row: TreeRow,
+  row: PluginRow,
   profile: Profile,
   manifests: ReadonlyMap<RowId, RowManifest>,
   probes: Probes,
@@ -632,8 +617,31 @@ function implementationCounts(rows: readonly RowSpec[]): Readonly<{
   return { counts, of: new Map(rows.map(spec => [spec.row.id, implementationOfSpec(spec)])) }
 }
 
+function configuredTree(
+  options: RunServeOptions,
+  profile: Profile,
+  stubs: Readonly<{ manifests: ReadonlyMap<RowId, RowManifest>; probes: Probes }>,
+  factories: Readonly<{ executionHost: ExecutionHostBinding; telemetry: TelemetryBinding }>,
+) {
+  validateFactoryRows({
+    distribution: options.distribution,
+    operator: options.operator,
+    allowlist: profile.allowlist,
+    bindings: { ...hostFactoryBindings, ...telemetryFactoryBindings },
+  })
+  const tree = loadTree(options.distribution, options.operator, profile.allowlist)
+  const official = pluginRows(tree.rows)
+  checkModelRowConsistency(official)
+  const disclosure = compileToolResultDisclosure(official)
+  checkToolsReplyBudget(official)
+  checkSuspensionCommandBound(official)
+  parseFactoryConfigs(official, factories)
+  const rows = official.map(row => rowSpecOf(row, profile, stubs.manifests, stubs.probes))
+  return { tree, rows, disclosure }
+}
+
 function parseFactoryConfigs(
-  rows: readonly TreeRow[],
+  rows: readonly PluginRow[],
   factories: Readonly<{ executionHost: ExecutionHostBinding; telemetry: TelemetryBinding }>,
 ): void {
   for (const row of rows) {
@@ -653,6 +661,7 @@ async function startAndReport(
     barrierCalls: number
     enabledRows: number
     implementations: Record<Implementation, number>
+    external: () => readonly Readonly<Record<string, unknown>>[]
     probes: Probes
     write: RunServeOptions['write']
     options: RunServeOptions
@@ -682,6 +691,7 @@ async function startAndReport(
     stuck: started.report.stuck,
     ...(startFailure === undefined ? {} : { startFailure }),
     implementations: input.implementations,
+    external: input.external(),
     barrierCalls,
     startedRows: probes.started,
     appliedRows: probes.applied,
@@ -813,28 +823,20 @@ async function runServeWithHostFiles(
   })
 
   const manifests = options.manifests ?? profile.stubManifests
-  let tree: ResolvedTree
-  let rows: RowSpec[]
-  let disclosure: ReturnType<typeof compileToolResultDisclosure>
+  let configured: ReturnType<typeof configuredTree>
   try {
-    validateFactoryRows({
-      distribution: options.distribution,
-      operator: options.operator,
-      allowlist: profile.allowlist,
-      bindings: { ...hostFactoryBindings, ...telemetryFactoryBindings },
-    })
-    tree = loadTree(options.distribution, options.operator, profile.allowlist)
-    checkModelRowConsistency(tree.rows)
-    disclosure = compileToolResultDisclosure(tree.rows)
-    checkToolsReplyBudget(tree.rows)
-    checkSuspensionCommandBound(tree.rows)
-    parseFactoryConfigs(tree.rows, { executionHost, telemetry })
-    rows = tree.rows.map(row => rowSpecOf(row, profile, manifests, probes))
+    configured = configuredTree(
+      options,
+      profile,
+      { manifests, probes },
+      { executionHost, telemetry },
+    )
   } catch (error) {
     if (!(error instanceof ConfigError)) throw error
     stderr(`${SERVE_PREFIX}: ${error.code}: ${error.message}`)
     return result(2)
   }
+  const { tree, rows, disclosure } = configured
   const refused = lockState()
   if (refused !== null) {
     stderr(`${SERVE_PREFIX}: ${refused}`)
@@ -851,6 +853,9 @@ async function runServeWithHostFiles(
     telemetry.describe,
   ))
     write(record)
+  const offered = offeredBy([...profile.declarations.values()].map(each => each.declaration))
+  const refusedRow = (line: string) => stderr(`${SERVE_PREFIX}: ${line}`)
+  const external = await externalStart(tree.rows, rows, offered, { write, refused: refusedRow })
 
   const modules = options.entryObjects ?? releaseEntryObjects
   const placeholders = placeholderNames(
@@ -866,6 +871,7 @@ async function runServeWithHostFiles(
   root.logger.exporter(telemetry.bridge.exporter)
   installToolResultDisclosure(root, disclosure)
   let loaded: readonly LoadedRow[] = []
+  let mounted: readonly LoadedRow[] = []
   let shutdownReport: ReturnType<typeof runShutdown> | undefined
   const shutdown = () => {
     hostFiles.stopPeriodic()
@@ -885,9 +891,9 @@ async function runServeWithHostFiles(
         disposeRoot: async () => {
           await finishHostFiles?.()
           await hostFiles.close()
-          await disposeTree(root, loaded)
+          await disposeTree(root, [...loaded, ...mounted])
         },
-        ...rootRetirement(rootDeadlineOf(options), () => loaded, stderr),
+        ...rootRetirement(rootDeadlineOf(options), () => [...loaded, ...mounted], stderr),
       },
     ))
   }
@@ -907,6 +913,7 @@ async function runServeWithHostFiles(
     root,
     trust,
     rows,
+    external: external.specs,
     entryObjects: entryObjectsOf(modules, placeholders, env),
     prepare: () => prepareStartupDirectory(rows),
     readinessTimeoutMs: options.readinessTimeoutMs,
@@ -920,7 +927,9 @@ async function runServeWithHostFiles(
     return result(await settleStartFailure(started, { write, stderr, root, shutdown, options }))
 
   loaded = started.rows
-  const serving = { registry, root, rows, loaded, order: orderNow(), named: tree.named ?? [] }
+  mounted = started.external
+  const named = tree.named ?? []
+  const serving = { registry, root, rows, loaded, order: orderNow(), named, external }
   const io = { write, options, probes, shutdown }
   const served = await serveAndClose(serving, io, { started, barrierCalls, implementations })
   accepting = served.accepting
@@ -935,6 +944,7 @@ async function serveAndClose(
     loaded: readonly LoadedRow[]
     order: ReturnType<typeof rowOrder>
     named: readonly string[]
+    external: ExternalStart
   }>,
   io: Readonly<{
     write: RunServeOptions['write']
@@ -955,6 +965,7 @@ async function serveAndClose(
     order: startOrderOf(order, rows),
     ...start,
     enabledRows: rows.length,
+    external: () => externalSection(tree.external.admissions, start.started),
     probes,
     write,
     options,
@@ -964,6 +975,7 @@ async function serveAndClose(
     stateRoot: options.stateRoot,
     rows,
     trust: { publisherKeys: options.publisherKeys ?? [], named: tree.named },
+    external: tree.external.ids,
     applied: probes.applied,
     stopWithin: { ms: options.shutdownDeadlineMs, now: monotonicClock.now },
     wrap: (id: RowId, plugin: Plugin.Object) => declaredRowPlugin(id, plugin, probes),

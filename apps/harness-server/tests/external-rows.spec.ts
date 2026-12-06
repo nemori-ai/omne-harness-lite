@@ -1,17 +1,20 @@
 import { spawnSync } from 'node:child_process'
-import { createHash } from 'node:crypto'
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, describe, expect, test } from 'vitest'
 import {
   admitExternal,
+  admitExternalRows,
   externalKit,
   loadExternal,
+  offeredBy,
   type ExternalLoad,
 } from '../src/external-rows.ts'
+import type { RowSpec } from '../src/loader.ts'
 import members from '../src/contract-members.json' with { type: 'json' }
+import { externalRowDirectory } from './support/external-row.ts'
 import type { RowId } from '../src/types.ts'
 
 const plugin = { name: 'ext', apply() {} }
@@ -117,23 +120,11 @@ describe('admitting an external row', () => {
   })
 })
 
-const roots: string[] = []
-afterAll(() => {
-  for (const root of roots) rmSync(root, { recursive: true, force: true })
-})
+const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'external-rows-')))
+afterAll(() => rmSync(scratch, { recursive: true, force: true }))
 
-function directoryWith(files: Record<string, string>, entry = 'row.mjs'): string {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), 'external-row-')))
-  roots.push(root)
-  const listed: Record<string, string> = {}
-  for (const [path, text] of Object.entries(files)) {
-    mkdirSync(join(root, path, '..'), { recursive: true })
-    writeFileSync(join(root, path), text)
-    listed[path] = createHash('sha256').update(text).digest('hex')
-  }
-  writeFileSync(join(root, 'manifest.json'), JSON.stringify({ format: 1, entry, files: listed }))
-  return root
-}
+const directoryWith = (files: Record<string, string>): string =>
+  externalRowDirectory(scratch, files)
 
 const ROW_OK = `export function row() {
   return {
@@ -154,8 +145,7 @@ describe('loading an external row from its directory', () => {
   })
 
   test('a directory without a manifest is refused as manifest-missing', async () => {
-    const root = realpathSync(mkdtempSync(join(tmpdir(), 'external-row-')))
-    roots.push(root)
+    const root = realpathSync(mkdtempSync(join(scratch, 'external-row-')))
     expect(await loadExternal(root, kit)).toMatchObject({
       kind: 'refused',
       reason: 'manifest-missing',
@@ -180,6 +170,7 @@ describe('loading an external row from its directory', () => {
       `export function row() { return { declaration: { row: 'ext', provides: [], requires: { protocolCalls: 'protocolCalls' } }, plugin: { apply() {} } } }`,
     ],
     ['row throws', 'export function row() { throw new Error("no") }'],
+    ['throws when it is imported', 'throw new Error("at import")'],
     [
       'row asks the kit for a package that is not a contract member',
       `export async function row(kit) { await kit.use('@omne-harness/assets'); return {} }`,
@@ -223,5 +214,63 @@ describe('the contract members the kit gives', () => {
   test('are packages of the installation, never the server itself', () => {
     expect(members.every(name => name.startsWith('@omne-harness/'))).toBe(true)
     expect(members).not.toContain('@omne-harness/harness-server')
+  })
+})
+
+describe('the external rows of one start', () => {
+  const kit = externalKit(new Set(members))
+  const rowOf = (id: string, provides: readonly string[] = []) => `export function row() {
+  return {
+    declaration: { row: '${id}', provides: ${JSON.stringify(provides)}, requires: { protocolCalls: 'protocolCalls/1' } },
+    plugin: { name: '${id}', apply() {} },
+  }
+}`
+  const official = (
+    id: string,
+    provides: readonly string[],
+    contracts: Record<string, string> = {},
+  ): RowSpec =>
+    ({
+      row: { id, plugin: id, config: {}, source: 'distribution' },
+      manifest: { provides, injects: [], phase: null, sameProviderGroup: null },
+      plugin: { apply() {} },
+      contracts,
+    }) as unknown as RowSpec
+  const directory = (id: string, root: string) =>
+    ({ id: id as RowId, directory: root, config: {}, source: 'operator' }) as const
+
+  test('the services offered are those a release row offers under its contract name', () => {
+    expect(
+      offeredBy([
+        { forExternalRows: ['protocolCalls'], contracts: { protocolCalls: 'protocolCalls/1' } },
+        { contracts: { media: 'media/1' } },
+        { forExternalRows: ['deploymentContributions'], contracts: {} },
+      ]),
+    ).toEqual(new Map([['protocolCalls', 'protocolCalls/1']]))
+  })
+
+  test('each row is judged in the order of the tree against the rows of this start; one admitted takes its names first', async () => {
+    const entry = official('server-entry', ['protocolCalls'], { protocolCalls: 'protocolCalls/1' })
+    const admissions = await admitExternalRows(
+      [
+        directory('ext-a', directoryWith({ 'row.mjs': rowOf('ext-a', ['shared']) })),
+        directory('ext-b', directoryWith({ 'row.mjs': rowOf('ext-b', ['shared']) })),
+        directory('ext-c', directoryWith({ 'row.mjs': rowOf('ext-c', ['media']) })),
+      ],
+      [entry, official('media', ['media'])],
+      OFFERED,
+      kit,
+    )
+    expect(admissions.map(reasonOf)).toEqual(['admitted', 'provides-conflict', 'provides-conflict'])
+  })
+
+  test('a row whose offered provider is not in this start is refused as missing its contract', async () => {
+    const admissions = await admitExternalRows(
+      [directory('ext', directoryWith({ 'row.mjs': rowOf('ext') }))],
+      [official('media', ['media'])],
+      OFFERED,
+      kit,
+    )
+    expect(admissions.map(reasonOf)).toEqual(['contract-missing'])
   })
 })

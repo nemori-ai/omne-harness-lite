@@ -21,7 +21,7 @@ export type ServeWatch = Readonly<{
   stderr: (line: string) => void
   /** Where the control port of this run is opened, and what a swap needs of the tree. */
   control?: Readonly<{ stateRoot: string }> &
-    Pick<SwapInput, 'rows' | 'trust' | 'applied' | 'wrap' | 'stopWithin'>
+    Pick<SwapInput, 'rows' | 'external' | 'trust' | 'applied' | 'wrap' | 'stopWithin'>
 }>
 
 export type Leaving = Readonly<{ code: 0 | 3 | 4; reason: string; row: string }>
