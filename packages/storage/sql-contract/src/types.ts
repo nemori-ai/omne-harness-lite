@@ -262,6 +262,25 @@ export interface SqlStorage {
   read(input: ReadRequest, options?: ReadOptions): Promise<ReadResult>
 }
 
+export type CommitNotice =
+  | Readonly<{ domain: DomainRef; generation: number; seq: number }>
+  | Readonly<{ kind: 'resubscribed' }>
+
+export interface StorageNotices {
+  subscribe(onNotice: (notice: CommitNotice) => void): () => void
+}
+
+export function noticeIsNewer(
+  lastSeq: number,
+  notice: CommitNotice,
+): notice is Readonly<{
+  domain: DomainRef
+  generation: number
+  seq: number
+}> {
+  return !('kind' in notice) && notice.seq > lastSeq
+}
+
 export type FactKey = Readonly<{ key: string; protocol: string }>
 
 export type MigrationRef = Readonly<{ owner: string; id: string }>

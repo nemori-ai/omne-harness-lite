@@ -31,6 +31,30 @@ export interface ServerEntry {
   call(input: InProcessCall): Promise<InProcessAnswer>
 }
 
+function listenOn(created: Server, config: ServerEntryConfig): Promise<Listening> {
+  return new Promise<Listening>((resolve, reject) => {
+    const failed = (error: Error): void => reject(error)
+    created.once('error', failed)
+    const socketPath = config.listenPath
+    if (socketPath !== undefined) {
+      created.listen(socketPath, () => {
+        created.off('error', failed)
+        resolve({ address: socketPath, port: 0 })
+      })
+      return
+    }
+    created.listen(config.listenPort, LOOPBACK_ADDRESS, () => {
+      created.off('error', failed)
+      const address = created.address()
+      if (address === null || typeof address === 'string') {
+        reject(new ServerEntryConfigError('server-entry: the listener has no address'))
+        return
+      }
+      resolve({ address: address.address, port: address.port })
+    })
+  })
+}
+
 export function createServerEntry(input: {
   readonly config: ServerEntryConfig
   readonly access?: ServerEntryAccess
@@ -141,24 +165,17 @@ export function createServerEntry(input: {
         onRequest,
       )
       server = created
-      return new Promise<Listening>((resolve, reject) => {
-        const failed = (error: Error): void => {
+      return listenOn(created, config).then(
+        answer => {
+          listening = answer
+          return answer
+        },
+        error => {
           void takeDownAccess?.()
           takeDownAccess = undefined
-          reject(error)
-        }
-        created.once('error', failed)
-        created.listen(config.listenPort, LOOPBACK_ADDRESS, () => {
-          created.off('error', failed)
-          const address = created.address()
-          if (address === null || typeof address === 'string') {
-            failed(new ServerEntryConfigError('server-entry: the listener has no address'))
-            return
-          }
-          listening = { address: address.address, port: address.port }
-          resolve(listening)
-        })
-      })
+          throw error
+        },
+      )
     },
     async stop() {
       const current = server

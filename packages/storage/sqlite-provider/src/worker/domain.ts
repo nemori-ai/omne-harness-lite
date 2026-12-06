@@ -1,3 +1,4 @@
+import { statSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import {
   combinationManifest,
@@ -173,12 +174,28 @@ function isStatic(error: unknown): boolean {
   )
 }
 
-function failure(step: string, error: unknown, creating: boolean): OpenReply {
+function fileIdentityOf(file: string): Readonly<{ dev: number; ino: number }> | undefined {
+  try {
+    const stats = statSync(file)
+    return { dev: Number(stats.dev), ino: Number(stats.ino) }
+  } catch {
+    return undefined
+  }
+}
+
+function failure(env: WorkerEnv, step: string, error: unknown, creating: boolean): OpenReply {
   const diagnostic =
     error instanceof Error && isStatic(error) ? error.message : describeError(step, error)
   if (error instanceof CommitUncertain)
     return creating ? { kind: 'unknown', diagnostic } : { kind: 'transient', diagnostic }
-  if (creating) return { kind: 'create_failed', diagnostic }
+  if (creating) {
+    const identity = fileIdentityOf(env.file)
+    return {
+      kind: 'create_failed',
+      diagnostic,
+      ...(identity === undefined ? {} : { identity }),
+    }
+  }
   if (!isStatic(error) && (isTransientError(error) || loadFailure(error) === 'transient'))
     return { kind: 'transient', diagnostic }
   return { kind: 'quarantined', diagnostic }
@@ -202,11 +219,13 @@ async function createDomain(
     insertRegistration(db, create)
   })
   state.writeGeneration = 1
+  const identity = fileIdentityOf(env.file)
   return {
     kind: 'ready',
     scope: create.scope,
     singletons: findSingletons(db, plan.participants),
     created: true,
+    ...(identity === undefined ? {} : { identity }),
   }
 }
 
@@ -246,7 +265,7 @@ export async function openDomain(
   try {
     db = new DatabaseSync(env.file, { timeout: env.lockWaitMs })
   } catch (error) {
-    return failure('open_failed', error, creating)
+    return failure(env, 'open_failed', error, creating)
   }
   state.db = db
   try {
@@ -269,7 +288,7 @@ export async function openDomain(
       ? await createDomain(env, state, db, create)
       : await reopenDomain(env, state, db, scope)
   } catch (error) {
-    return failure('open_error', error, creating)
+    return failure(env, 'open_error', error, creating)
   }
 }
 

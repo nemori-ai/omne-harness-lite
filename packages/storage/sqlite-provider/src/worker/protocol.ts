@@ -39,6 +39,8 @@ export type WorkerEnv = Readonly<{
 
 export type WithdrawnReply = Readonly<{ kind: 'withdrawn' }>
 
+export type FileIdentity = Readonly<{ dev: number; ino: number }>
+
 export type WalState = 'normal' | 'read-paused' | 'write-stopped'
 
 export type RegistrationSpec = Readonly<{
@@ -63,11 +65,12 @@ export type OpenReply =
       scope: StorageScope
       singletons: readonly string[]
       created: boolean
+      identity?: FileIdentity
     }>
   | Readonly<{ kind: 'absent' }>
   | Readonly<{ kind: 'quarantined'; diagnostic: string }>
   | Readonly<{ kind: 'transient'; diagnostic: string }>
-  | Readonly<{ kind: 'create_failed'; diagnostic: string }>
+  | Readonly<{ kind: 'create_failed'; diagnostic: string; identity?: FileIdentity }>
   | Readonly<{ kind: 'unknown'; diagnostic: string }>
 
 export type RegisterReply =

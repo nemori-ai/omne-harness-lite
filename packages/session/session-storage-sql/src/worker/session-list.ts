@@ -147,17 +147,19 @@ export function planSessionDirectory(
   ])
   const row = oneRow(
     port,
-    'SELECT created_at, last_activity_at, title, definition, state FROM sl_directory_cache WHERE tenant = ? AND session = ? LIMIT 1',
+    'SELECT created_at, last_activity_at, title, definition, state, seq FROM sl_directory_cache WHERE tenant = ? AND session = ? LIMIT 1',
     [tenant, session],
   )
+  // A projection that arrives with an older seq must not undo what a newer one wrote (E1).
+  if (row !== undefined && Number(row['seq']) >= Number(seq)) return []
   const active = previous === null || entries.some(entry => ACTIVITY_KINDS.has(entry.kind))
   const lastActivityAt = active ? at : nullable(row?.['last_activity_at'] ?? null)
   const title = nullable(row?.['title'] ?? null) ?? titleOf(entries)
   const created = row === undefined ? (previous === null ? at : null) : nullable(row['created_at'])
   const definition = snapshot.definition?.name ?? (row === undefined ? '' : text(row['definition']))
   port.execute(
-    'INSERT OR REPLACE INTO sl_directory_cache (tenant, session, created_at, last_activity_at, title, definition) VALUES (?, ?, ?, ?, ?, ?)',
-    [tenant, session, created, lastActivityAt, title, definition],
+    'INSERT OR REPLACE INTO sl_directory_cache (tenant, session, created_at, last_activity_at, title, definition, seq) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    [tenant, session, created, lastActivityAt, title, definition, seq],
   )
   const standing = standingColumns(session, snapshot, definition)
   const [relationKind, parent, origin, root, depth, attendance] = standing

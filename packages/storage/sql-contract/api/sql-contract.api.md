@@ -13,6 +13,7 @@
 - `CombinationManifestResult` · `types.d.ts`
 - `CombinationProblem` · `types.d.ts`
 - `CombinationRegistrationV2` · `types.d.ts`
+- `CommitNotice` · `types.d.ts`
 - `CommitOptions` · `types.d.ts`
 - `CommitReceiptV2` · `types.d.ts`
 - `CommitRejectReason` · `types.d.ts`
@@ -22,6 +23,9 @@
 - `CommittedV2` · `types.d.ts`
 - `DeclaredCombination` · `types.d.ts`
 - `DomainRef` · `types.d.ts`
+- `DraftWriter` · `durable-files.d.ts`
+- `DurableFiles` · `durable-files.d.ts`
+- `DurableProbe` · `durable-files.d.ts`
 - `FactCommandV2` · `types.d.ts`
 - `FactKey` · `types.d.ts`
 - `FailureCategory` · `types.d.ts`
@@ -69,6 +73,7 @@
 - `StorageControl` · `types.d.ts`
 - `StorageDiagnostic` · `types.d.ts`
 - `StorageHost` · `types.d.ts`
+- `StorageNotices` · `types.d.ts`
 - `StorageParticipantCount` · `types.d.ts`
 - `StorageQueryCount` · `types.d.ts`
 - `StorageReadCount` · `types.d.ts`
@@ -94,6 +99,7 @@
 - `inputDigestV2Written` · `digest.d.ts`
 - `isOwnerDomain` · `owner-domains.d.ts`
 - `manifestDigest` · `manifest.d.ts`
+- `noticeIsNewer` · `types.d.ts`
 - `sessionDomainOf` · `owner-domains.d.ts`
 - `slotDomainOf` · `owner-domains.d.ts`
 
@@ -232,6 +238,23 @@ export declare function inputDigestV2(request: CommitRequestV2): string;
 export declare function inputDigestV2Written(request: CommitRequestV2, written: readonly string[]): string;
 ```
 
+## 声明文件 `durable-files.d.ts`
+
+```ts
+import type { FileHandle } from 'node:fs/promises';
+export type DraftWriter = (draft: FileHandle) => Promise<void>;
+export type DurableFiles = Readonly<{
+    write(path: string, write: DraftWriter): Promise<void>;
+    directory(path: string): Promise<void>;
+}>;
+export type DurableProbe = Readonly<{
+    datasyncMs: number;
+    fsyncMs: number;
+    renameOverExisting: boolean;
+    directorySync: 'ok' | string;
+}>;
+```
+
 ## 声明文件 `fields.d.ts`
 
 ```ts
@@ -257,11 +280,13 @@ export declare function clipDiagnostic(text: string, limit: number): string;
 
 ```ts
 export type * from './types.ts';
+export { noticeIsNewer } from './types.ts';
 export { combinationManifest, manifestDigest } from './manifest.ts';
 export { inputDigestV2, inputDigestV2Written } from './digest.ts';
 export { commitRejectionNature, type RejectionNature } from './rejection.ts';
 export { isOwnerDomain, sessionDomainOf, slotDomainOf } from './owner-domains.ts';
 export type { OwnerDomainAccess } from './owner-domains.ts';
+export type { DurableFiles, DurableProbe, DraftWriter } from './durable-files.ts';
 ```
 
 ## 声明文件 `manifest.d.ts`
@@ -659,6 +684,21 @@ export interface SqlStorage {
     query(identity: SqlIdentity): Promise<QueryResultV2>;
     read(input: ReadRequest, options?: ReadOptions): Promise<ReadResult>;
 }
+export type CommitNotice = Readonly<{
+    domain: DomainRef;
+    generation: number;
+    seq: number;
+}> | Readonly<{
+    kind: 'resubscribed';
+}>;
+export interface StorageNotices {
+    subscribe(onNotice: (notice: CommitNotice) => void): () => void;
+}
+export declare function noticeIsNewer(lastSeq: number, notice: CommitNotice): notice is Readonly<{
+    domain: DomainRef;
+    generation: number;
+    seq: number;
+}>;
 export type FactKey = Readonly<{
     key: string;
     protocol: string;

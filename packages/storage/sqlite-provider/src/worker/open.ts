@@ -45,6 +45,12 @@ export function applyPragmas(
     const got = read(db, name)
     if (got !== want) return { kind: 'mismatch', diagnostic: `pragma_${name}_mismatch` }
   }
+  // FULL without fullfsync waits for the drive, not the device cache; only macOS separates the two.
+  if (process.platform === 'darwin') {
+    db.exec('pragma fullfsync = ON')
+    if (read(db, 'fullfsync') !== 1)
+      return { kind: 'mismatch', diagnostic: 'pragma_fullfsync_mismatch' }
+  }
   return { kind: 'ok' }
 }
 
@@ -59,4 +65,12 @@ export function applySyncMode(
   return read(db, 'synchronous') === 1
     ? { kind: 'ok' }
     : { kind: 'mismatch', diagnostic: 'pragma_synchronous_mismatch' }
+}
+
+/** What this build promises each class of domain, for the startup report to name. */
+export function durabilityLevels(platform: NodeJS.Platform = process.platform): Readonly<{
+  shared: 'FULL' | 'FULL+fullfsync'
+  owner: 'NORMAL+datasync'
+}> {
+  return { shared: platform === 'darwin' ? 'FULL+fullfsync' : 'FULL', owner: 'NORMAL+datasync' }
 }

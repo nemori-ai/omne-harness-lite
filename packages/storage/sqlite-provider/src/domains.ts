@@ -394,7 +394,6 @@ export class Domains {
         releaseWriter(claim)
         this.leases.release(lease)
       }
-      if (seenMissing(before)) await this.removeCreated(before)
       return { kind: 'failed', diagnostic: 'worker_unavailable' }
     }
     const broken = this.hooks.durability.brokenOf(domain)
@@ -422,14 +421,16 @@ export class Domains {
       if (!this.verified.has(domain)) this.verified.set(domain, { domain, scope: reply.scope })
       return { kind: 'ready', entry, created: reply.created ? create : null }
     }
-    await client?.close()
     if (reply.kind === 'quarantined') {
+      await client?.close()
       this.verified.delete(domain)
       this.entries.set(domain, { state: 'quarantined', diagnostic: reply.diagnostic })
       return { kind: 'quarantined', diagnostic: reply.diagnostic }
     }
     forget()
-    if (seenMissing(before)) await this.removeCreated(before)
+    if (seenMissing(before) && reply.kind === 'create_failed')
+      await this.discardCreated(before, client, reply.identity)
+    await client?.close()
     if (reply.kind === 'absent') return { kind: 'absent' }
     if (reply.kind === 'unknown') return { kind: 'unknown', diagnostic: reply.diagnostic }
     if (reply.kind === 'ready') return { kind: 'failed', diagnostic: 'worker_unavailable' }
@@ -459,7 +460,18 @@ export class Domains {
     }
   }
 
-  private async removeCreated({ file }: SeenMissing): Promise<void> {
+  private async discardCreated(
+    { file }: SeenMissing,
+    client: WriterClient | null,
+    identity: Readonly<{ dev: number; ino: number }> | undefined,
+  ): Promise<void> {
+    if (client === null || identity === undefined) return
+    try {
+      const now = await stat(file)
+      if (Number(now.dev) !== identity.dev || Number(now.ino) !== identity.ino) return
+    } catch {
+      return
+    }
     for (const suffix of ['', '-wal', '-shm', '-journal'])
       await rm(`${file}${suffix}`, { force: true }).catch(() => undefined)
   }

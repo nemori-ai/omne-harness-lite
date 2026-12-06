@@ -1,14 +1,53 @@
 import { ConfigError, distributionSchema, operatorSchema, parseBoundary } from './config-schema.ts'
-import type { OperatorOp, RowId, TreeRow } from './types.ts'
+import type { LayerSource, OperatorOp, Role, RowId, TreeRow } from './types.ts'
+
+/** A parsed row keeps `roles` off the object when it named none, as the tree type promises. */
+type ParsedRow = Readonly<{
+  id: RowId
+  plugin: string
+  config: unknown
+  roles?: readonly Role[] | undefined
+}>
+
+function rowOf(parsed: ParsedRow, source: LayerSource): TreeRow {
+  return {
+    id: parsed.id,
+    plugin: parsed.plugin,
+    config: parsed.config,
+    source,
+    ...(parsed.roles === undefined ? {} : { roles: parsed.roles }),
+  }
+}
+
+type ParsedOp =
+  | Readonly<{ kind: 'replace'; id: RowId; config: unknown }>
+  | Readonly<{ kind: 'disable'; id: RowId }>
+  | Readonly<{ kind: 'insert'; after: RowId; row: ParsedRow }>
+
+function opOf(op: ParsedOp): OperatorOp {
+  return op.kind === 'insert' ? { ...op, row: rowOf(op.row, 'distribution') } : op
+}
 
 export type DisabledRow = Readonly<{ id: RowId; source: 'operator' }>
+
+/** How the release is assembled: one process, or a daemon over a storage service and workers. */
+export type AssemblyProfile = 'single' | 'daemon'
 
 export type ResolvedTree = Readonly<{
   rows: readonly TreeRow[]
   disabled: readonly DisabledRow[]
+  /** Absent: the single profile, which is what every distribution meant before roles existed. */
+  profile?: AssemblyProfile
   /** The version directories the operator named: taken without a publisher's signature. */
   named?: readonly string[]
 }>
+
+/** The profile a distribution declares, before its rows are validated: absent means single. */
+export function declaredProfile(input: unknown): AssemblyProfile {
+  if (typeof input !== 'object' || input === null) return 'single'
+  const profile = (input as { profile?: unknown }).profile
+  return profile === 'daemon' ? 'daemon' : 'single'
+}
 
 function unknownTarget(op: OperatorOp, target: RowId): ConfigError {
   return new ConfigError(
@@ -65,11 +104,11 @@ export function loadTree(
     operatorInput === undefined
       ? { ops: [] }
       : parseBoundary(operatorSchema(pluginAllowlist), operatorInput)
-  const rows: TreeRow[] = distribution.rows.map(row => ({ ...row, source: 'distribution' }))
-  const tree = applyOperatorOps(rows, operator.ops)
+  const rows: TreeRow[] = distribution.rows.map(row => rowOf(row, 'distribution'))
+  const tree = applyOperatorOps(rows, operator.ops.map(opOf))
   return 'versionDirectories' in operator && operator.versionDirectories !== undefined
-    ? { ...tree, named: operator.versionDirectories }
-    : tree
+    ? { ...tree, profile: distribution.profile ?? 'single', named: operator.versionDirectories }
+    : { ...tree, profile: distribution.profile ?? 'single' }
 }
 
 function canonicalJson(value: unknown): string {
