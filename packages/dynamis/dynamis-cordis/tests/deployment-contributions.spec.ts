@@ -53,6 +53,7 @@ const placed = (registry: Registry) =>
   registry.placed.map(entry => ({
     point: entry.point,
     key: entry.key,
+    id: entry.id,
     scope: entry.scope,
     fiber: entry.instance.fiber,
   }))
@@ -66,7 +67,7 @@ describe('deployment contributions', () => {
       }),
     )
     expect(placed(dynamis.registry())).toEqual([
-      { point: 'host.one', key: 'k', scope: [], fiber: 'ext' },
+      { point: 'host.one', key: 'k', id: '', scope: [], fiber: 'ext' },
     ])
   })
 
@@ -98,6 +99,7 @@ describe('deployment contributions', () => {
       }),
     )
     await expect(loading).rejects.toBeInstanceOf(DynamisRefused)
+    await expect(loading).rejects.toMatchObject({ reason: 'invalid' })
     await expect(loading).rejects.toThrow(/host\.one.*major 1.*major 2/u)
     expect(placed(dynamis.registry()).filter(entry => entry.fiber === 'ext')).toEqual([])
   })
