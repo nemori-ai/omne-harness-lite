@@ -34,6 +34,7 @@ export type RowSpec = Readonly<{
   declared?: Readonly<{ row: RowId; via: ServiceName | null }>
   swap?: Swap
   contracts?: Readonly<Record<ServiceName, string>>
+  forExternalRows?: readonly ServiceName[]
   /** The row plugin the release ships for this row, as a new generation of it would apply it. */
   shipped?: Plugin.Object
   entries?: readonly RowEntry[]

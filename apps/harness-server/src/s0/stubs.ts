@@ -710,7 +710,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
     injects: ['session', 'modelStreamReferences', 'modelStreamObservation'],
   },
   'server-entry': {
-    provides: ['accessCalls', 'accessRegistry'],
+    provides: ['accessCalls', 'accessRegistry', 'protocolCalls'],
     injects: ['principalIssuer', 'telemetry', 'dynamis', 'storageSync'],
     phase: 'entry',
   },
