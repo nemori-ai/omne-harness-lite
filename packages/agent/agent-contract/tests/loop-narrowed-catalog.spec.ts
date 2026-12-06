@@ -58,6 +58,14 @@ describe('a catalog cut down to some kinds of node and without some fields', () 
       },
     ],
     ['no value for a field it makes required', { take, read, end: silent }],
+    [
+      'a field it goes without, with the exits of a node that has none',
+      { take: { ...take, wait: true }, read, end },
+    ],
+    [
+      'the other field it goes without, the same way',
+      { take, read: { ...read, detach: true }, end },
+    ],
   ])('refuses a graph with %s', (_name, nodes) => {
     expect(parseLoopGraph(graph(nodes), narrowed)).toHaveProperty('failure')
   })

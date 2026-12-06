@@ -48,6 +48,21 @@ describe('the end a loop asks for, as the record holds it', () => {
     }
   })
 
+  it.each([
+    [{ category: 'surprise' }, 'the failure category is unknown'],
+    [{ failureKind: 'odd' }, 'the failure kind is unknown'],
+  ])('refuses a node failure that says %o', (said, refusal) => {
+    const bad = failing({}) as unknown as { target: { outcome: { failure: object } } }
+    bad.target.outcome.failure = { ...bad.target.outcome.failure, ...said }
+    expect(decodeLoopRecordEntry(bad)).toEqual({ failure: refusal })
+  })
+
+  it('refuses a node failure with a field it does not know', () => {
+    const bad = failing({}) as unknown as { target: { outcome: { failure: object } } }
+    bad.target.outcome.failure = { ...bad.target.outcome.failure, place: 'read' }
+    expect(decodeLoopRecordEntry(bad)).toHaveProperty('failure')
+  })
+
   it('reads an asked failure that takes a veto, and one that does not say', () => {
     for (const entry of [failing({ vetoable: true }), failing({})])
       expect(decodeLoopRecordEntry(JSON.parse(JSON.stringify(entry)))).toEqual({ ok: entry })
