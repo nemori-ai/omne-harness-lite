@@ -9,9 +9,18 @@ export const LAST_FALL_KEY = 'harness-server.lastFall'
 
 export type { Fall }
 
+export type FallOwner = Readonly<{ role?: string | undefined; slot?: number | undefined }>
+
+/** One file a role and slot: a process reads only the fall of the one that ran in its place. */
+export function fallFileOf(owner: FallOwner = {}): string {
+  if (owner.role === undefined) return PROCESS_FALL_FILE
+  const slot = owner.slot === undefined ? '' : `-${String(owner.slot + 1)}`
+  return `process-fall-${owner.role}${slot}.json`
+}
+
 /** The fall the last process left in this state directory; reading it takes it away. */
-export function takeLastFall(stateRoot: string): Fall | null {
-  const path = join(stateRoot, PROCESS_FALL_FILE)
+export function takeLastFall(stateRoot: string, owner: FallOwner = {}): Fall | null {
+  const path = join(stateRoot, fallFileOf(owner))
   try {
     const kept = JSON.parse(readFileSync(path, 'utf8')) as Partial<Fall> | null
     rmSync(path, { force: true })
@@ -23,13 +32,13 @@ export function takeLastFall(stateRoot: string): Fall | null {
 }
 
 /** For the serve process alone: an exception nobody caught is kept with whom it is traced to, and the process leaves with 1. */
-export function watchProcessFalls(stateRoot: string): () => void {
+export function watchProcessFalls(stateRoot: string, owner: FallOwner = {}): () => void {
   return watchFalls({
     record(fall) {
       const traced = fall.who === null ? 'traced to nobody' : `traced to ${fall.who}`
       writeSync(2, `serve: uncaught: ${fall.error.split('\n')[0] ?? ''}; ${traced}\n`)
       try {
-        writeFileSync(join(stateRoot, PROCESS_FALL_FILE), JSON.stringify(fall), { mode: 0o600 })
+        writeFileSync(join(stateRoot, fallFileOf(owner)), JSON.stringify(fall), { mode: 0o600 })
       } catch {
         writeSync(2, 'serve: the fall was not kept\n')
       }

@@ -1,6 +1,6 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { SwapWay } from '@omne-harness/assembly'
-import { openControl, withStop, type ControlPort } from './control-port.ts'
+import { openControl, openParentControl, withStop, type ControlPort } from './control-port.ts'
 import type { LoadedRow } from './readiness.ts'
 import type { RowSupervision } from './shutdown.ts'
 import { createSwapper, type SwapInput } from './swap.ts'
@@ -20,7 +20,12 @@ export type ServeWatch = Readonly<{
   write: (record: Record) => void
   stderr: (line: string) => void
   /** Where the control port of this run is opened, what a swap needs of the tree, and how a stop is asked. */
-  control?: Readonly<{ stateRoot: string; stop?: (reason: string) => void }> &
+  control?: Readonly<{
+    stateRoot: string
+    stop?: (reason: string) => void
+    /** True in a child of the daemon: the daemon holds the port and passes requests on. */
+    viaParent?: boolean
+  }> &
     Pick<SwapInput, 'rows' | 'external' | 'trust' | 'applied' | 'wrap' | 'stopWithin'>
 }>
 
@@ -47,7 +52,7 @@ async function controlOf(
 ): Promise<ControlPort | undefined> {
   const { control, write, stderr } = input
   if (control === undefined) return undefined
-  const { stateRoot, stop, ...tree } = control
+  const { stateRoot, stop, viaParent, ...tree } = control
   const handles = input.registry
   const swapper = createSwapper({
     ...tree,
@@ -58,10 +63,9 @@ async function controlOf(
     ...hooks,
   })
   try {
-    const port = await openControl(
-      stateRoot,
-      stop === undefined ? swapper : withStop(swapper, stop),
-    )
+    const handler = stop === undefined ? swapper : withStop(swapper, stop)
+    const port =
+      viaParent === true ? openParentControl(swapper) : await openControl(stateRoot, handler)
     // The record does not carry the path: it is the state directory, which stays off the output.
     write({ kind: 'control-port', open: true })
     return port

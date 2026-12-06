@@ -423,7 +423,11 @@ export async function runServe(options: RunServeOptions): Promise<ServeResult> {
   )
   // A start that came to accept wrote this directory with the formats of this build: the stamp says so.
   const write: RunServeOptions['write'] = record => {
-    if (record.kind === 'startup-result' && record['accepting'] === true)
+    if (
+      options.role === undefined &&
+      record.kind === 'startup-result' &&
+      record['accepting'] === true
+    )
       stampState(options.stateRoot)
     options.write(record)
   }
@@ -603,9 +607,11 @@ function rootRetirement(
 }
 
 /** The root of one run; it carries what the process before it left when it went down. */
-function rootOf(stateRoot: string, publisherKeys: readonly string[]): Context {
+function rootOf(options: RunServeOptions): Context {
+  const { stateRoot, role, slot } = options
+  const publisherKeys = options.publisherKeys ?? []
   const root = new Context()
-  root.provide(LAST_FALL_KEY, takeLastFall(stateRoot))
+  root.provide(LAST_FALL_KEY, takeLastFall(stateRoot, { role, slot }))
   root.provide(PUBLISHER_KEYS_KEY, publisherKeys)
   return root
 }
@@ -721,7 +727,7 @@ async function runServeWithHostFiles(
   for (const record of entryObjectRecords(modules, placeholders, trust)) write(record)
 
   const expected = expectedPhases(rows)
-  const root = rootOf(options.stateRoot, options.publisherKeys ?? [])
+  const root = rootOf(options)
   root.logger.exporter(telemetry.bridge.exporter)
   installToolResultDisclosure(root, disclosure)
   let loaded: readonly LoadedRow[] = []
@@ -850,6 +856,7 @@ async function serveAndClose(
   const control = {
     stateRoot: options.stateRoot,
     ...(options.controlStop === undefined ? {} : { stop: options.controlStop }),
+    viaParent: options.role !== undefined,
     rows,
     trust: { publisherKeys: options.publisherKeys ?? [], named: tree.named },
     external: tree.external.ids,
