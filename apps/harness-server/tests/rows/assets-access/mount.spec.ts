@@ -171,6 +171,8 @@ describe('assets-access row', () => {
         const page = categories.json as { body: { items: { category: string; title: string }[] } }
         expect(page.body.items.map(item => [item.category, item.title])).toEqual([
           ['AgentDefinition', '智能体'],
+          ['LoopDefinition', '环定义'],
+          ['WorkflowDefinition', '工作流定义'],
           ['converter', '转换件'],
           ['loop-extension', '拓展件'],
           ['mcp', 'MCP'],
@@ -180,6 +182,7 @@ describe('assets-access row', () => {
           ['skill', '技能'],
           ['skin', '皮肤'],
           ['tool', '工具'],
+          ['web-search', '搜索引擎'],
         ])
 
         const foreign = await assets(

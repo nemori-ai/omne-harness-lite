@@ -19,6 +19,7 @@ export type {
   LoopPointAllow,
   LoopPointDeclaration,
 } from './loop-definition.ts'
+export { GRAPH_BODY_LIMITS } from './graph-package.ts'
 export { loopBodyContract, loopDefinitionLayout } from './loop-package.ts'
 export {
   WORKFLOW_FILE,

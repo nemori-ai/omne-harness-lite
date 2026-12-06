@@ -69,6 +69,38 @@ const HOLDER = {
     end: end("'released'"),
   },
 }
+/** Runs a Shell step for each of three items and keeps what each one set: a body with a set is as deep as a workflow gets. */
+const FANOUT = {
+  start: 'take',
+  vars: { parts: null },
+  nodes: {
+    take: { kind: 'take', exits: { taken: { to: 'fan' } } },
+    fan: {
+      kind: 'map',
+      over: "['a', 'b', 'c']",
+      join: 'settle',
+      body: {
+        start: 'one',
+        vars: { said: '' },
+        nodes: {
+          one: {
+            kind: 'tool',
+            name: JSON.stringify('Shell'),
+            arguments: JSON.stringify({ command: 'info' }),
+            exits: {
+              result: { to: 'back', set: { said: "'ok-' + item" } },
+              failed: { to: 'back', set: { said: "'failed-' + item" } },
+              blocked: { to: 'back', set: { said: "'blocked-' + item" } },
+            },
+          },
+          back: { kind: 'return', value: 'said' },
+        },
+      },
+      exits: { done: { to: 'end', set: { parts: 'answer.results' } } },
+    },
+    end: end('json(parts)'),
+  },
+}
 /** Runs a published workflow definition as its one step. */
 const stepping = (name: string, input: string, reply: string) => ({
   start: 'take',
@@ -138,10 +170,13 @@ describe('workflow definitions on the release tree (C309)', () => {
           [write('workflows/holder/workflow.json', JSON.stringify(HOLDER))],
           [write('workflows/broken/WORKFLOW.md', doc('broken'))],
           [write('workflows/broken/workflow.json', JSON.stringify(BROKEN))],
+          [write('workflows/fanout/WORKFLOW.md', doc('fanout'))],
+          [write('workflows/fanout/workflow.json', JSON.stringify(FANOUT))],
           [extensions('categories', {})],
           [publish('op-wf-1', 'triage')],
           [publish('op-wf-2', 'holder')],
           [publish('op-wf-3', 'broken')],
+          [publish('op-wf-4', 'fanout')],
           [extensions('show', { category: 'WorkflowDefinition', name: 'triage' })],
         )
         expect(published).toMatch(/^WorkflowDefinition\s/mu)
@@ -149,6 +184,7 @@ describe('workflow definitions on the release tree (C309)', () => {
         expect(published).toMatch(/"id":"op-wf-2".*"changed":true/u)
         expect(published).toMatch(/workflow\.json: [^\n]*think/u)
         expect(published).not.toMatch(/"id":"op-wf-3".*"changed":true/u)
+        expect(published).toMatch(/"id":"op-wf-4".*"changed":true/u)
         expect(published).toContain('done OmneExtensions show')
         expect(published).toContain('照声明的形状写的 JSON')
 
@@ -173,6 +209,15 @@ describe('workflow definitions on the release tree (C309)', () => {
           report: { text: 'triaged: {"city":"Paris"}' },
           loop: { definition: { name: 'triage', version: expect.stringMatching(/^sha256:/u) } },
         })
+
+        await send(run({ name: 'fanout', input: 'go' }))
+        const fanned = await settledWhen(
+          tree,
+          parent,
+          'the outcome of the fanned out workflow',
+          seen => seen.outcomes.includes('ok-c'),
+        )
+        expect(fanned.outcomes).toContain('ok-a')
 
         await send(run({ graph: stepping('triage', '{"city":"Rome"}', "'stepped'"), input: 'go' }))
         await settledWhen(tree, parent, 'the outcome of the stepping workflow', seen =>

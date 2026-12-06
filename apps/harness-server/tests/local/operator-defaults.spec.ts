@@ -1,3 +1,4 @@
+import { GRAPH_BODY_LIMITS } from '@omne-harness/agent-contract'
 import { canvasConfig } from '../../src/rows/canvas/index.ts'
 import { notificationConfig } from '../../src/rows/notification/index.ts'
 import { notificationSessionConfig } from '../../src/rows/notification-session/index.ts'
@@ -136,6 +137,11 @@ describe('localOperatorLayer over the bundled distribution', () => {
     expect(configOf(layer, 'secret-custody')).toEqual({ path: '/h/state/model-vault.json' })
     expect(configOf(layer, 'settings')).toBeUndefined()
     expect(JSON.stringify(layer)).not.toMatch(/factorySecret|must-not-leak/)
+  })
+
+  it('gives the storage room for the deepest body a graph category allows: a body kept as a tree takes three levels per level of its JSON', () => {
+    const depth = releaseRow('storage')?.config?.['maxJsonDepth']
+    expect(depth).toBeGreaterThanOrEqual(3 * GRAPH_BODY_LIMITS.maxDepth + 16)
   })
 
   it('keeps the values the release owns: maxJsonDepth, jointCommits, coordination', () => {

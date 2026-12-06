@@ -11,6 +11,7 @@ it('exports exactly the judgments, the constants, the identity decoders and the 
     'ATTRIBUTE_ITEMS',
     'COMPACTION_FAILURES',
     'DECISION_CARD_DRAFT_SCHEMA',
+    'GRAPH_BODY_LIMITS',
     'INSTRUCTION_LIMITS',
     'LOOP_CARD_CLOSINGS',
     'LOOP_DEFINITION_CATALOG',

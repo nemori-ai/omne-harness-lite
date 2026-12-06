@@ -77,6 +77,8 @@ describe('assets/v1 asset operations on the release tree', () => {
         if (categories.outcome !== 'succeeded') throw new Error(categories.outcome)
         expect(categories.body.items.map(item => [item.category, item.creation])).toEqual([
           ['AgentDefinition', 'directory'],
+          ['LoopDefinition', 'directory'],
+          ['WorkflowDefinition', 'directory'],
           ['converter', 'data'],
           ['loop-extension', 'directory'],
           ['mcp', 'data'],
@@ -86,6 +88,7 @@ describe('assets/v1 asset operations on the release tree', () => {
           ['skill', 'directory'],
           ['skin', 'directory'],
           ['tool', 'directory'],
+          ['web-search', 'data'],
         ])
         expect(await assets['describe-category']({ category: 'skill' })).toMatchObject({
           outcome: 'succeeded',

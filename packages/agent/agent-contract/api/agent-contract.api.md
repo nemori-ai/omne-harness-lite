@@ -160,6 +160,7 @@
 - `Failure` · `evaluation.d.ts`
 - `FailureCandidate` · `evaluation.d.ts`
 - `FinalRequest` · `request.d.ts`
+- `GRAPH_BODY_LIMITS` · `graph-package.d.ts`
 - `GuardFact` · `evaluation.d.ts`
 - `GuardLevel` · `evaluation.d.ts`
 - `HandoffChange` · `journal.d.ts`
@@ -2166,6 +2167,7 @@ export declare function judgeAuthority(value: unknown): Outcome<Authority, Struc
 export { agentBodyContract, agentDefinitionCategoryDisplay } from './body-contract.ts';
 export { LOOP_FILE, LOOP_POINT_ALLOWS, LOOP_GRAPH_FILE, OFFICIAL_LOOP_NAME, checkLoopGraph, decodeLoopDefinition, isLoopPointPosition, loopDefinitionCategoryDisplay, loopGraphProblemText, loopPointPosition, pointObjectProblem, } from './loop-definition.ts';
 export type { LoopDefinition, LoopDefinitionProblem, LoopDefinitionRefusal, LoopPointAllow, LoopPointDeclaration, } from './loop-definition.ts';
+export { GRAPH_BODY_LIMITS } from './graph-package.ts';
 export { loopBodyContract, loopDefinitionLayout } from './loop-package.ts';
 export { WORKFLOW_FILE, WORKFLOW_GRAPH_FILE, decodeWorkflowDefinition, workflowDefinitionCategoryDisplay, } from './workflow-definition.ts';
 export type { WorkflowDefinition, WorkflowDefinitionProblem, WorkflowDefinitionRefusal, WorkflowRules, WorkflowShape, } from './workflow-definition.ts';
