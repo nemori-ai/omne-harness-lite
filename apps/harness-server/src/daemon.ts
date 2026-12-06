@@ -1,8 +1,10 @@
 import { pluginRows } from './types.ts'
 import { spawn, type ChildProcess } from 'node:child_process'
-import { rmSync } from 'node:fs'
+import { rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { createServer, request, type Server } from 'node:http'
-import { openControl, withStop, type ControlHandler } from './control-port.ts'
+import { openControl, withStop } from './control-port.ts'
+import { askChild } from './parent-channel.ts'
 import { rolePaths } from './local/platform-paths.ts'
 import { loadTree } from './plugin-tree.ts'
 import { serveProfile } from './profile.ts'
@@ -11,13 +13,33 @@ import { openState } from './state-open.ts'
 import { prepareTreeDirectory } from './startup-directory.ts'
 import { stampState } from './state-stamp.ts'
 
+type Line = Readonly<Record<string, unknown>>
+
+/** Asks the child of one role under a topic; gives every line of its reply. */
+export type AskChild = (
+  role: 'storage' | 'worker',
+  topic: string,
+  asking: unknown,
+) => Promise<Line[]>
+
 export type DaemonOptions = RunServeOptions &
   Readonly<{
     port: number
-    /** The files the children read to assemble the same rows as this daemon. */
-    distributionPath: string
-    operatorPath?: string
+    /** Called once every child accepts, with the way to ask them. */
+    children?: (ask: AskChild) => void
   }>
+
+/** What the children assemble: the distribution and operator layer this daemon was given, as files. */
+function assemblyFiles(
+  options: DaemonOptions,
+): Readonly<{ distribution: string; operator?: string }> {
+  const distribution = join(options.stateRoot, 'daemon-distribution.json')
+  writeFileSync(distribution, JSON.stringify(options.distribution), { mode: 0o600 })
+  if (options.operator === undefined) return { distribution }
+  const operator = join(options.stateRoot, 'daemon-operator.json')
+  writeFileSync(operator, JSON.stringify(options.operator), { mode: 0o600 })
+  return { distribution, operator }
+}
 
 type ChildRole = 'storage' | 'worker'
 
@@ -104,7 +126,12 @@ function startChild(
   return { child, ready }
 }
 
-function childArgs(role: ChildRole, slot: number | undefined, options: DaemonOptions): string[] {
+function childArgs(
+  role: ChildRole,
+  slot: number | undefined,
+  options: DaemonOptions,
+  files: ReturnType<typeof assemblyFiles>,
+): string[] {
   return [
     '--role',
     role,
@@ -112,8 +139,8 @@ function childArgs(role: ChildRole, slot: number | undefined, options: DaemonOpt
     '--state-root',
     options.stateRoot,
     '--distribution',
-    options.distributionPath,
-    ...(options.operatorPath === undefined ? [] : ['--operator', options.operatorPath]),
+    files.distribution,
+    ...(files.operator === undefined ? [] : ['--operator', files.operator]),
     '--readiness-timeout-ms',
     String(options.readinessTimeoutMs),
     '--shutdown-deadline-ms',
@@ -146,41 +173,6 @@ function forward(socketPath: string, daemon: Server, stderr: (line: string) => v
   })
 }
 
-type ChildSaid = Readonly<{
-  control: number
-  line?: Readonly<Record<string, unknown>>
-  done?: true
-}>
-
-let asked = 0
-
-/** Passes one control request to a child and relays every line of its reply. */
-function askChild(child: Child): ControlHandler {
-  return (asking, tell) =>
-    new Promise<void>(resolve => {
-      asked += 1
-      const control = asked
-      const settle = (): void => {
-        child.process.off('message', onMessage)
-        resolve()
-      }
-      const onMessage = (said: unknown): void => {
-        if (typeof said !== 'object' || said === null) return
-        const reply = said as ChildSaid
-        if (reply.control !== control) return
-        if (reply.line !== undefined) tell(reply.line)
-        if (reply.done === true) settle()
-      }
-      child.process.on('message', onMessage)
-      void child.exited.then(() => {
-        tell({ kind: 'result', outcome: 'failed', detail: `the ${child.role} process ended` })
-        settle()
-      })
-      if (!child.process.connected) return
-      child.process.send({ control, request: asking })
-    })
-}
-
 function withDeadline<T>(promise: Promise<T>, ms: number): Promise<T | undefined> {
   return Promise.race([
     promise,
@@ -208,10 +200,13 @@ function untilStop(stop: AbortSignal, children: readonly Child[]): Promise<Stopp
 /** Starts the storage service and one worker, and answers clients through this process. */
 export async function runDaemon(options: DaemonOptions): Promise<ServeResult> {
   const { stderr } = options
-  // The daemon does not assemble rows; it only needs the tree to migrate the directory. The two
-  // factory plugins are named here because the assembly makes them, not the release exports.
-  const profile = serveProfile()
-  const allowlist = [...profile.allowlist, 'executionHost', 'telemetry']
+  // The daemon assembles no row; it reads the tree to migrate the directory, so it names the plugins the assembly makes.
+  const allowlist = [
+    ...serveProfile().allowlist,
+    ...Object.keys(options.extraPlugins ?? {}),
+    'executionHost',
+    'telemetry',
+  ]
   const sockets = {
     storage: rolePaths({ stateRoot: options.stateRoot, role: 'storage' }).socket,
     worker: rolePaths({ stateRoot: options.stateRoot, role: 'worker', slot: 0 }).socket,
@@ -245,9 +240,10 @@ export async function runDaemon(options: DaemonOptions): Promise<ServeResult> {
     return result(2, false)
   }
   const bound = options.readinessTimeoutMs
+  const files = assemblyFiles(options)
   const storage = startChild({
     role: 'storage',
-    args: childArgs('storage', undefined, options),
+    args: childArgs('storage', undefined, options, files),
     forward: forwardRecord,
     stderr,
   })
@@ -260,7 +256,7 @@ export async function runDaemon(options: DaemonOptions): Promise<ServeResult> {
   const worker = startChild({
     role: 'worker',
     slot: 1,
-    args: childArgs('worker', 1, options),
+    args: childArgs('worker', 1, options, files),
     forward: forwardRecord,
     stderr,
   })
@@ -290,6 +286,13 @@ export async function runDaemon(options: DaemonOptions): Promise<ServeResult> {
     return undefined
   })
   if (control !== undefined) options.write({ kind: 'control-port', open: true })
+  options.children?.(async (role, topic, asking) => {
+    const lines: Line[] = []
+    await askChild(role === 'storage' ? storage.child : worker.child, topic)(asking, line =>
+      lines.push(line),
+    )
+    return lines
+  })
   stampState(options.stateRoot)
   options.write({
     kind: 'startup-result',
@@ -316,6 +319,8 @@ export async function runDaemon(options: DaemonOptions): Promise<ServeResult> {
   const storageStopped = await withDeadline(storage.child.exited, options.shutdownDeadlineMs)
   if (storageStopped === undefined) storage.child.process.kill('SIGKILL')
   const storageReport = await withDeadline(storage.child.shutdown, 0)
+  rmSync(files.distribution, { force: true })
+  if (files.operator !== undefined) rmSync(files.operator, { force: true })
   rmSync(sockets.storage, { force: true })
   rmSync(sockets.worker, { force: true })
   opened.lock.release()

@@ -19,8 +19,10 @@ import { entryObjects as releaseEntryObjects } from './entry/index.ts'
 import { wayOf, type SwapWay } from '@omne-harness/assembly'
 import { RowSupervisor } from '@omne-harness/assembly-cordis/cordis'
 import { durabilityLevels, probeDurableFiles, serveStorage } from '@omne-harness/sqlite-provider'
+import { storageHostKey } from '@omne-harness/sql-contract/cordis'
 import type { SqlStorage } from '@omne-harness/sql-contract'
 import { rmSync } from 'node:fs'
+import type { StorageHostAdapter } from './entry/storage-host.ts'
 import { rolePaths } from './local/platform-paths.ts'
 import { S0AssemblyLifecycleService, S0_ASSEMBLY_LIFECYCLE_KEY } from './row.ts'
 import { rowOrder, startOrderOf, stopOrderOf } from './row-order.ts'
@@ -844,9 +846,12 @@ async function serveAndClose(
             const row = loaded.find(candidate => candidate.id === 'storage')
             const storage = row?.ctx.get('storage', false) as SqlStorage | undefined
             if (storage === undefined) throw new Error('storage service is not attached')
+            const host = row?.ctx.get(storageHostKey, false) as StorageHostAdapter | undefined
+            if (host === undefined) throw new Error('storage service has no storage host')
             serving = await serveStorage({
               socket: storageSocket,
               storage,
+              sync: scope => host.sync(scope),
               unlink: path => rmSync(path, { force: true }),
             })
           },

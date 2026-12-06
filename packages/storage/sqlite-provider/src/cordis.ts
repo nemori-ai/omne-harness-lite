@@ -73,9 +73,21 @@ export const SqliteStorageServicePlugin = definePlugin({
       },
     },
   },
+  inject: [storageHostKey],
   async apply(ctx, config) {
     const storage = await connectStorage(config.socket)
     new SqliteStorageService(ctx, storage)
+    // The gate an effect passes before it leaves this process asks the storage host of this process:
+    // the host has to reach the service, which alone can put on disk what took effect.
+    ctx.storageHost.attachControl({
+      close: () => {
+        storage.close()
+        return Promise.resolve({ kind: 'closed' })
+      },
+      assemblyReportSettled: () => undefined,
+      readings: () => ({ reads: [], commits: [], participants: [], queries: [], syncs: [] }),
+      sync: scope => storage.sync(scope),
+    })
     ctx.effect(() => () => storage.close())
   },
 })
