@@ -32,7 +32,7 @@ import type { BatchCall, BatchSteps } from './batch-steps.ts'
 import { asking, plainData } from './card-steps.ts'
 import type { LoopDrive, Step } from './drive.ts'
 import { rewrittenArguments, vetoReason } from './passes.ts'
-import { loopConsumer, minted } from './requests.ts'
+import { keptRequestIdentity, loopConsumer, minted } from './requests.ts'
 
 // A batch is judged in passes, each one commit once every chain ended: allowing is saved only by a pass that leaves no
 // action undecided, so a later refusal of the batch never meets one; a pass admission cannot decide refuses the rest.
@@ -95,7 +95,7 @@ export class BatchJudging<P, B extends ContentBlock> {
     if (refusal !== null) return this.refuse(read, view, batch, refusal, entries)
     const settled = leavesNone(view, batch.call, entries) ? entries : entries.filter(notAllowed)
     if (settled.length === 0) return this.present(read, view, waiting)
-    const fixed = await this.fixed(settled, kept)
+    const fixed = await this.fixed(read, settled, kept)
     if (!Array.isArray(fixed)) return this.halt(read, view, batch, fixed, entries)
     const step = await this.save(read, view, batch.call, fixed)
     if (step === 'progress') for (const round of opened) this.host.cards.opened(round)
@@ -381,6 +381,7 @@ export class BatchJudging<P, B extends ContentBlock> {
   }
 
   private async fixed(
+    read: LoopRecordRead,
     entries: readonly LoopRecordEntry[],
     kept: ReadonlyMap<ActionId, AdmissionAsk>,
   ): Promise<LoopRecordEntry[] | Halt | Moved> {
@@ -392,7 +393,7 @@ export class BatchJudging<P, B extends ContentBlock> {
       }
       const ask = kept.get(entry.action)
       if (ask === undefined) throw new TypeError(`${entry.action} is allowed without its ask`)
-      const request = await this.requested(ask, entry.verdict.admission.releaseTarget)
+      const request = await this.requested(read, ask, entry.verdict.admission.releaseTarget)
       if (!('evidence' in request)) return request
       out.push({ ...entry, verdict: { ...entry.verdict, request: request.evidence } })
     }
@@ -400,6 +401,7 @@ export class BatchJudging<P, B extends ContentBlock> {
   }
 
   private async requested(
+    read: LoopRecordRead,
     ask: AdmissionAsk,
     releaseTarget?: string,
   ): Promise<Readonly<{ evidence: DurableEvidence }> | Halt | Moved> {
@@ -413,11 +415,12 @@ export class BatchJudging<P, B extends ContentBlock> {
       return sourceHalt(failure) ?? { kind: 'step', step: await host.unless(failure) }
     }
     const { request } = prepared
+    const value = toolRequestMaterial(request)
     const kept = await host.deps.materials.preserve({
       ...host.at(),
-      identity: `${host.execution}/${ask.action}/allowed`,
+      identity: keptRequestIdentity(host.execution, ask.action, read.revision, value, 'allowed'),
       consumer: request.consumer,
-      value: toolRequestMaterial(request),
+      value,
       readers: 'until-release',
     })
     if ('failure' in kept) return { kind: 'step', step: await host.unless(kept.failure) }

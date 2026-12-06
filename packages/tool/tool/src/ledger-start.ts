@@ -57,6 +57,7 @@ import {
   CHECKPOINT_STATE_KEY,
   WAIT_REQUEST_KEY,
 } from './ledger-store.ts'
+import { giveBack } from './ledger-release-plan.ts'
 
 export function queueKeyOf(request: FixedToolRequest): string {
   const { scope } = request
@@ -512,12 +513,16 @@ function decideResumePrepared(
   if (body === null) return reply(wrongPhase(record.state.phase))
   if (record.preparations.at(-1)?.operation !== command.preparation.operation)
     return reply(invalid('preparation', 'not-the-current-preparation'))
+  const given = giveBack(snapshot, record, 'leaving', mint)
+  if ('failure' in given) return reply(given)
   const state = nextState(record, body, mint.revision)
   const environment = { preparation: command.preparation.operation, resources: command.resources }
+  const { retired } = given.ok
   return {
     kind: 'commit',
     writes: [
-      put({ kind: 'call', call: { ...record, state, environment } }),
+      put({ kind: 'call', call: { ...record, state, environment, retired } }),
+      ...given.ok.writes,
       put(operationRecord(command, { kind: 'prepared', state }, mint)),
       ...deleteTasks(snapshot, ['prepare']),
     ],

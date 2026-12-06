@@ -1,0 +1,179 @@
+import { afterEach, describe, expect, it } from 'vitest'
+import { succeed } from '@omne-harness/operation-result'
+import type { DecisionValue, ToolWaitId } from '@omne-harness/tool-contract'
+import { askingAuthor, checkpointBinding, scriptedBridge } from './checkpoint-values.ts'
+import { callId, evidence, ok, operationId, principalA, tenantA } from './runtime-values.ts'
+import {
+  admitCall,
+  auditQueues,
+  startHarness,
+  testAuthority,
+  type StartOptions,
+  type TestEnvironments,
+} from './start-values.ts'
+
+// TL-80, TL-81: every environment a call takes is given back once the call is done with it; a full quota is waited out.
+
+afterEach(auditQueues)
+
+const FIRST = 'op-c1/start/wait' as ToolWaitId
+const ACCESS = { principal: principalA, tenant: tenantA, call: callId('c1') }
+const ANSWER: DecisionValue = { kind: 'answer', value: { kind: 'string', value: 'a.txt' } }
+
+type Refuse = (preparation: string, purpose: string) => string | null
+
+// Like the execution environment, a preparation is answered once: asking again under the same operation gets the same answer.
+function counted(refuse: Refuse) {
+  const prepared = new Set<string>()
+  const released = new Set<string>()
+  const decided = new Map<string, string | null>()
+  const port = (base: TestEnvironments) => {
+    const answerOf = (input: Parameters<TestEnvironments['prepare']>[0]) => {
+      const { operation, purpose } = input.preparation
+      const key = String(operation)
+      if (!decided.has(key)) decided.set(key, refuse(key, purpose))
+      const reason = decided.get(key) ?? null
+      if (reason !== null)
+        return Promise.resolve(
+          succeed({
+            kind: 'rejected' as const,
+            reason,
+            evidence: evidence(`refused-${operation}`),
+          }),
+        )
+      prepared.add(String(operation))
+      return succeed({
+        kind: 'prepared' as const,
+        environment: {
+          value: { preparedFor: input.call },
+          evidence: evidence(`environment-${operation}`),
+          preparation: input.preparation,
+        },
+      })
+    }
+    const done = { kind: 'released', evidence: evidence('environment-released') } as const
+    return Object.assign(base, {
+      prepare: (input: Parameters<TestEnvironments['prepare']>[0]) =>
+        Promise.resolve(answerOf(input)),
+      inspectPreparation: (input: Parameters<TestEnvironments['prepare']>[0]) =>
+        Promise.resolve(answerOf(input)),
+      release: (input: Parameters<TestEnvironments['release']>[0]) => {
+        released.add(String(input.release.preparation))
+        return Promise.resolve(succeed(done))
+      },
+      inspectRelease: (input: Parameters<TestEnvironments['release']>[0]) =>
+        Promise.resolve(
+          succeed(
+            released.has(String(input.release.preparation))
+              ? done
+              : ({ kind: 'pending', diagnostic: 'not yet' } as const),
+          ),
+        ),
+    })
+  }
+  return { prepared, released, port }
+}
+
+function setup(refuse: Refuse = () => null, options: StartOptions = {}) {
+  const authority = testAuthority()
+  const author = askingAuthor()
+  const checkpoint = checkpointBinding(authority, author)
+  const bridge = scriptedBridge('registers')
+  const environments = counted(refuse)
+  const harness = startHarness({
+    authority,
+    bindingsPort: () => checkpoint.bindings,
+    decisions: bridge,
+    driverRetryDelayMs: 5,
+    environmentsPort: environments.port,
+    ...options,
+  })
+  return { harness, bridge, environments }
+}
+
+type Built = ReturnType<typeof setup>
+
+async function settle(harness: Built['harness']): Promise<void> {
+  for (let quiet = 0, round = 0; quiet < 3 && round < 300; round += 1) {
+    await new Promise(resolve => setTimeout(resolve, 2))
+    quiet = (await harness.host.runScheduled()) === 0 ? quiet + 1 : 0
+  }
+}
+
+async function suspended(built: Built) {
+  await admitCall(built.harness, 'c1')
+  await built.harness.drive('c1')
+  await settle(built.harness)
+  expect((await built.harness.state('c1')).phase).toBe('suspended')
+}
+
+async function answered(built: Built) {
+  built.bridge.decide(FIRST, ANSWER)
+  await built.harness.drive('c1')
+  await settle(built.harness)
+}
+
+describe('the environments of a call that suspends (TL-80)', () => {
+  it('gives back the environment of a segment when it suspends, before any answer comes', async () => {
+    const built = setup()
+    await suspended(built)
+    expect([...built.environments.prepared]).toHaveLength(1)
+    expect([...built.environments.released]).toEqual([...built.environments.prepared])
+  })
+
+  it('gives back the environment of each segment: once the call ends, none it took is still held', async () => {
+    const built = setup()
+    await suspended(built)
+    await answered(built)
+    expect((await built.harness.state('c1')).phase).toBe('settled')
+    expect(built.environments.prepared.size).toBe(2)
+    expect([...built.environments.released].sort()).toEqual([...built.environments.prepared].sort())
+  })
+
+  it('gives back the environment of a call stopped while it waits', async () => {
+    const built = setup()
+    await suspended(built)
+    ok(
+      await built.harness.commands.control({
+        ...ACCESS,
+        operation: operationId('stop-c1'),
+        intent: { kind: 'stop' },
+      }),
+    )
+    await built.harness.drive('c1')
+    await settle(built.harness)
+    expect([...built.environments.released].sort()).toEqual([...built.environments.prepared].sort())
+  })
+})
+
+describe('a resume segment the quota refuses (TL-81)', () => {
+  it('waits for capacity under a new preparation and resumes once there is room, not held for ever', async () => {
+    let refusals = 0
+    const built = setup((_operation, purpose) =>
+      purpose === 'resume' && (refusals += 1) <= 2 ? 'quotaExceeded' : null,
+    )
+    await suspended(built)
+    await answered(built)
+    for (
+      let round = 0;
+      round < 20 && (await built.harness.state('c1')).phase !== 'settled';
+      round += 1
+    ) {
+      await built.harness.drive('c1')
+      await settle(built.harness)
+    }
+    expect(refusals).toBeGreaterThanOrEqual(2)
+    expect(await built.harness.state('c1')).toMatchObject({
+      phase: 'settled',
+      terminal: { kind: 'completed' },
+    })
+    expect([...built.environments.released].sort()).toEqual([...built.environments.prepared].sort())
+  })
+
+  it('keeps a resume refused for another reason suspended with its reason, as before', async () => {
+    const built = setup((_operation, purpose) => (purpose === 'resume' ? 'notAuthorized' : null))
+    await suspended(built)
+    await answered(built)
+    expect((await built.harness.state('c1')).phase).toBe('suspended')
+  })
+})

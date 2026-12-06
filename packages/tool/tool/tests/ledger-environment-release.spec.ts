@@ -575,14 +575,46 @@ describe('restricted settled facts task', () => {
     expect(
       failure(await f.ledger.commands.recordTask({ ...original, principal: principalB })).kind,
     ).toBe('denied')
-    expect((await f.load()).tasks).toEqual(
-      before.tasks.map(current =>
-        current.kind === 'facts'
-          ? { ...current, state: 'blocked', diagnostic: original.resolution.reason }
-          : current,
+    const after = (await f.load()).tasks
+    expect(after.filter(current => current.kind !== 'release')).toEqual(
+      before.tasks.flatMap(current =>
+        current.kind === 'settle'
+          ? []
+          : [
+              current.kind === 'facts'
+                ? { ...current, state: 'blocked', diagnostic: original.resolution.reason }
+                : current,
+            ],
       ),
     )
+    expect(after.filter(current => current.kind === 'release')).toMatchObject([
+      { state: 'pending', release: { preparation: f.before.preparations[0]?.operation } },
+    ])
     expect((await f.records()).filter(row => row.kind === 'result')).toEqual(results)
+  })
+
+  it.each([
+    ['the source is only unavailable, not ended', 'settled-facts-source-unavailable', []],
+    ['the result keeps no copy of output that lives in it', 'settled-facts-source-ended', ['held']],
+  ] as const)('keeps the environment of an ended call while %s', async (_case, reason, held) => {
+    const f = await settlementFixture({
+      terminal: { kind: 'failed', cause: 'executor', diagnostic: 'failed' },
+      process: held.map(key => refProcess(key)),
+    })
+    ok(await f.preserve())
+    const task = (await f.load()).tasks.find(task => task.kind === 'facts')
+    if (task === undefined) throw new Error('fixture facts task')
+    ok(
+      await f.ledger.commands.recordTask({
+        ...f.access,
+        operation: operationId('barrier-kept'),
+        task,
+        resolution: { kind: 'blocked', reason },
+      }),
+    )
+    const after = (await f.load()).tasks
+    expect(after.filter(current => current.kind === 'release')).toEqual([])
+    expect(after.filter(current => current.kind === 'settle')).toMatchObject([{ state: 'blocked' }])
   })
 
   it.each(['unknown-applied', 'unknown-dropped'] as const)(

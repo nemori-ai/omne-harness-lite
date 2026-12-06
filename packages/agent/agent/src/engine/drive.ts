@@ -227,6 +227,7 @@ export class LoopDrive<P, B extends ContentBlock> {
   private readonly measurer: AgentMeasurer
   private stopped: LoopFailure | null = null
   private lastRead: LoopRecordRead | null = null
+  private working: number | null = null
   private readonly held = () => this.life.quiet(this.lastRead)
   dependency = false
   /** A control waits on its callee: the record does not end, and each check steps to follow it. */
@@ -404,19 +405,23 @@ export class LoopDrive<P, B extends ContentBlock> {
     for (const item of owed) {
       const { call, target } = item
       const outside = { call, kind: target.kind, action: target.action }
-      const settled = await this.life.readable(read.ok, view, outside, stance, () =>
-        target.kind === 'model'
-          ? this.models.settle(read.ok, view, outside, stance)
-          : target.kind === 'compact'
-            ? this.compacts.settle(read.ok, view, call)
-            : this.settle(read.ok, view, { ...item, target }, stance),
+      const settled = await this.on(call, () =>
+        this.life.readable(read.ok, view, outside, stance, () =>
+          target.kind === 'model'
+            ? this.models.settle(read.ok, view, outside, stance)
+            : target.kind === 'compact'
+              ? this.compacts.settle(read.ok, view, call)
+              : this.settle(read.ok, view, { ...item, target }, stance),
+        ),
       )
       if (settled !== 'idle') return settled
     }
     for (const act of out) {
       const outside = { call: act.call, kind: 'act' as const, action: act.action }
-      const settled = await this.life.readable(read.ok, view, outside, stance, () =>
-        this.batches.settle(read.ok, view, act, outside, stance),
+      const settled = await this.on(act.call, () =>
+        this.life.readable(read.ok, view, outside, stance, () =>
+          this.batches.settle(read.ok, view, act, outside, stance),
+        ),
       )
       if (settled !== 'idle') return settled
     }
@@ -440,16 +445,17 @@ export class LoopDrive<P, B extends ContentBlock> {
     )
     for (const asked of pending) {
       const { target } = asked
-      const moved =
+      const moved = await this.on(asked.call, () =>
         target.kind === 'act'
-          ? await this.batches.next(read.ok, view, { ...asked, target })
+          ? this.batches.next(read.ok, view, { ...asked, target })
           : target.kind === 'model'
             ? target.named === undefined
-              ? await this.models.issue(read.ok, { ...asked, target }, open)
-              : await this.named.issue(read.ok, { ...asked, target }, open)
+              ? this.models.issue(read.ok, { ...asked, target }, open)
+              : this.named.issue(read.ok, { ...asked, target }, open)
             : target.kind === 'tool'
-              ? await this.scoped(read.ok, { ...asked, target })
-              : await this.compacts.issue(read.ok, view, { ...asked, target })
+              ? this.scoped(read.ok, { ...asked, target })
+              : this.compacts.issue(read.ok, view, { ...asked, target }),
+      )
       if (moved !== 'idle') return moved
     }
     if (pending.length > 0) return 'idle'
@@ -467,7 +473,7 @@ export class LoopDrive<P, B extends ContentBlock> {
       case 'diverged':
         return this.halt('invariant', `call ${woke.call}: ${woke.reason}`, 'invalid', woke.call)
       case 'asked':
-        return this.perform(read.ok, view, woke.calls[0]!)
+        return this.on(woke.calls[0]!.call, () => this.perform(read.ok, view, woke.calls[0]!))
     }
   }
 
@@ -958,8 +964,14 @@ export class LoopDrive<P, B extends ContentBlock> {
     call: number | null = null,
   ): Promise<Step> {
     if (this.stopped !== null) return Promise.resolve('progress')
-    const node = call === null ? null : this.decider.nodeOf(call)
+    const at = call ?? this.working
+    const node = at === null ? null : this.decider.nodeOf(at)
     return this.stop(nodeFailure(category, diagnostic, node, kind))
+  }
+
+  private on(call: number, work: () => Promise<Step>): Promise<Step> {
+    this.working = call
+    return work().finally(() => (this.working = null))
   }
 
   private async stop(failure: Unstamped): Promise<Step> {

@@ -222,6 +222,13 @@ export function withFacts(
   return { ...snapshot, facts }
 }
 
+export function withProcessOutput(snapshot: CallSnapshot, block: unknown): CallSnapshot {
+  const [saved] = snapshot.facts.values()
+  if (saved === undefined) throw new Error('the snapshot saved no fact')
+  const held = { ...(saved as Record_), fact: { kind: 'process', blocks: [block] } }
+  return { ...snapshot, facts: new Map([...snapshot.facts, ['process-held', held as never]]) }
+}
+
 export function afterCommit(snapshot: CallSnapshot, writes: readonly LedgerWrite[]): CallSnapshot {
   const operations = new Map(snapshot.operations)
   for (const write of writes)

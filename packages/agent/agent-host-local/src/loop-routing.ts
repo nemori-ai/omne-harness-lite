@@ -115,7 +115,7 @@ export function engineReports(
       halts.forget(execution)
       const detail =
         failure.kind === 'node-failed'
-          ? ` category=${failure.category}`
+          ? ` category=${failure.category} kind=${failure.failureKind} node=${failure.node ?? '-'}`
           : failure.kind === 'no-reply'
             ? ` fault=${failure.fault?.cause ?? 'none'}`
             : ''

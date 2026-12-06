@@ -16,7 +16,7 @@ import { agentEvidence, toolConsumption } from '../identities.ts'
 import { fixedRequestOf, toolRequestMaterial } from '../tool-calls.ts'
 import type { LoopDrive, Step } from './drive.ts'
 import { MODEL_NOT_TAKEN } from './graph-decider.ts'
-import { loopConsumer } from './requests.ts'
+import { keptRequestIdentity, loopConsumer } from './requests.ts'
 
 export type Unanswered = Extract<Standing, { kind: 'unanswered' }>
 export type Standing =
@@ -165,11 +165,12 @@ export class CallLife<P, B extends ContentBlock> {
     const { host } = this
     const consumer = loopConsumer(host.execution, action)
     const limits = { ...request.limits, scopeBudget: host.toolConcurrency }
+    const value = toolRequestMaterial({ ...request, limits })
     const fixed = await host.deps.materials.preserve({
       ...host.at(),
-      identity: `${host.execution}/${action}/request`,
+      identity: keptRequestIdentity(host.execution, action, read.revision, value, 'request'),
       consumer,
-      value: toolRequestMaterial({ ...request, limits }),
+      value,
       readers: 'until-release',
     })
     if ('failure' in fixed) return host.unless(fixed.failure)

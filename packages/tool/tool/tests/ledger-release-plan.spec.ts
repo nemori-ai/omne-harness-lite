@@ -1,0 +1,147 @@
+import { describe, expect, it } from 'vitest'
+import { digestOf } from '../src/evidence.ts'
+import { planOwedReleases } from '../src/ledger-release-plan.ts'
+import { decideResumePlan, resumePreparationOperation } from '../src/ledger-resumption.ts'
+import { decidePrepared } from '../src/ledger-start.ts'
+import { evidence, operationId, tenantA } from './runtime-values.ts'
+import {
+  CALL,
+  FIRST,
+  accepted,
+  committed,
+  mintOf,
+  putsOf,
+  revisionOf,
+  suspendedCall,
+  withProcessOutput,
+  type CallSnapshot,
+  type Record_,
+} from './resumption-decider-values.ts'
+import { refProcess } from './settlement-values.ts'
+
+// TL-80, the branch where output lives only in the environment of a segment that suspended.
+
+const unreleased = (snapshot: CallSnapshot): CallSnapshot => ({ ...snapshot, releases: new Map() })
+
+function recordOf(snapshot: CallSnapshot) {
+  if (snapshot.call === null || snapshot.call.environment === null)
+    throw new Error('the call holds no environment')
+  return { call: snapshot.call, environment: snapshot.call.environment }
+}
+
+function preparedOf(snapshot: CallSnapshot) {
+  const preparation = recordOf(snapshot).call.preparations.at(-1)
+  if (preparation?.purpose !== 'resume') throw new Error('no resume preparation was planned')
+  return {
+    tenant: tenantA,
+    call: CALL,
+    operation: operationId(`${preparation.operation}/prepared`),
+    expected: revisionOf(snapshot),
+    inputDigest: 'digest-prepared',
+    preparation,
+    resources: evidence('resume-environment'),
+  }
+}
+
+function replanned(snapshot: CallSnapshot) {
+  const { call } = recordOf(snapshot)
+  const current = call.preparations.at(-1)
+  const operation = resumePreparationOperation(call.preparations, FIRST)
+  if (current === undefined || 'failure' in operation) throw new Error('no resume to plan again')
+  const command = {
+    tenant: tenantA,
+    call: CALL,
+    operation: operation.ok,
+    expected: revisionOf(snapshot),
+    inputDigest: 'digest-replan',
+    request: call.request,
+    environmentAdoption: current.adoption,
+  }
+  return committed(decideResumePlan(snapshot, command, mintOf(snapshot)))
+}
+
+function prepared(snapshot: CallSnapshot) {
+  return committed(decidePrepared(snapshot, preparedOf(snapshot), digestOf, mintOf(snapshot)))
+}
+
+function callPut(writes: Parameters<typeof putsOf>[0]) {
+  const [put] = putsOf(writes, 'call') as unknown as { call: Record_ }[]
+  if (put === undefined) throw new Error('the decision wrote no call')
+  return put.call
+}
+
+describe('the environment a resume segment leaves behind (TL-80)', () => {
+  it('stays owed on the call while output lives only in it, and is not given back yet', async () => {
+    const snapshot = withProcessOutput(
+      unreleased(await accepted(await suspendedCall())),
+      refProcess('held'),
+    )
+    const { environment } = recordOf(snapshot)
+    const decision = prepared(snapshot)
+    expect(callPut(decision.writes)).toMatchObject({
+      environment: { resources: evidence('resume-environment') },
+      retired: [environment],
+    })
+    expect(putsOf(decision.writes, 'environment-release')).toEqual([])
+  })
+
+  it('stays owed as well when the resume segment is planned again', async () => {
+    const snapshot = withProcessOutput(
+      unreleased(await accepted(await suspendedCall())),
+      refProcess('held'),
+    )
+    const { environment } = recordOf(snapshot)
+    const decision = replanned(snapshot)
+    expect(callPut(decision.writes)).toMatchObject({ environment: null, retired: [environment] })
+    expect(putsOf(decision.writes, 'environment-release')).toEqual([])
+  })
+
+  it('is not owed when it was already given back, whatever arrived after', async () => {
+    const snapshot = withProcessOutput(await accepted(await suspendedCall()), refProcess('late'))
+    const decision = prepared(snapshot)
+    expect(callPut(decision.writes)).toMatchObject({ retired: [] })
+    expect(putsOf(decision.writes, 'environment-release')).toEqual([])
+  })
+
+  it('is given back at once when nothing lives only in it, as for a call suspended before this rule', async () => {
+    const snapshot = unreleased(await accepted(await suspendedCall()))
+    const { environment } = recordOf(snapshot)
+    const decision = prepared(snapshot)
+    expect(callPut(decision.writes)).toMatchObject({ retired: [] })
+    expect(putsOf(decision.writes, 'environment-release')).toMatchObject([
+      { environmentRelease: { release: { preparation: environment.preparation } } },
+    ])
+  })
+})
+
+describe('planOwedReleases: what a call gives back once its output is kept (TL-80)', () => {
+  it('plans the environment it holds and each one it owes, every one under its own preparation', async () => {
+    const snapshot = unreleased(await accepted(await suspendedCall()))
+    const { call, environment } = recordOf(snapshot)
+    const [first, resume] = call.preparations
+    if (first === undefined || resume === undefined) throw new Error('two preparations expected')
+    const owing = {
+      ...call,
+      environment: { preparation: resume.operation, resources: evidence('resume-environment') },
+      retired: [environment],
+    }
+    const basis = evidence('kept')
+    const planned = planOwedReleases(snapshot, owing, basis, basis, mintOf(snapshot))
+    if ('failure' in planned) throw new Error(planned.failure.kind)
+    expect(planned.ok.map(plan => plan.release.preparation)).toEqual([
+      resume.operation,
+      first.operation,
+    ])
+    expect(new Set(planned.ok.map(plan => plan.release.operation)).size).toBe(2)
+  })
+
+  it('plans what is owed even when the call holds no environment at the moment', async () => {
+    const snapshot = unreleased(await accepted(await suspendedCall()))
+    const { call, environment } = recordOf(snapshot)
+    const between = { ...call, environment: null, retired: [environment] }
+    const basis = evidence('kept')
+    const planned = planOwedReleases(snapshot, between, basis, basis, mintOf(snapshot))
+    if ('failure' in planned) throw new Error(planned.failure.kind)
+    expect(planned.ok.map(plan => plan.release.preparation)).toEqual([environment.preparation])
+  })
+})

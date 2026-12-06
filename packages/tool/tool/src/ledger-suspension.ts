@@ -18,6 +18,7 @@ import { mayWaitInBackground } from './ledger-background.ts'
 import { invalid, judgeEvidenceField } from './boundary.ts'
 import { digestOf, mintEvidence } from './evidence.ts'
 import type { RecordTaskCommand } from './ledger-environment-release.ts'
+import { giveBack } from './ledger-release-plan.ts'
 import {
   operationRecord,
   put,
@@ -219,9 +220,12 @@ export function decideSuspend(
     fact: saved.evidence,
     suspension: planned.suspension.operation,
   }
+  const given = giveBack(snapshot, record, 'holding', mint)
+  if ('failure' in given) return reply(given)
   const pending = { state: 'pending', diagnostic: null } as const
   const writes: LedgerWrite[] = [
     put({ kind: 'call', call: { ...record, state } }),
+    ...given.ok.writes,
     put({ kind: 'suspension', suspension: { ...planned, checkpoint } }),
     put({
       kind: 'checkpoint-state',
