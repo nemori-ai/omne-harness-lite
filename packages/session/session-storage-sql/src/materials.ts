@@ -67,6 +67,7 @@ import {
   SCOPE_INDEX_TABLES,
   DIRECTORY_CACHE_MIGRATION,
   DIRECTORY_CACHE_TABLES,
+  DIRECTORY_SEQ_MIGRATION,
   SESSION_LIST_HELD,
   SESSION_LIST_MIGRATION,
   SESSION_LIST_SCAN_ROWS,
@@ -133,6 +134,10 @@ const directoryMigrationRef = Object.freeze({
 const directoryCacheMigrationRef = Object.freeze({
   owner: DIRECTORY_CACHE_MIGRATION.owner,
   id: DIRECTORY_CACHE_MIGRATION.id,
+})
+const directorySeqMigrationRef = Object.freeze({
+  owner: DIRECTORY_SEQ_MIGRATION.owner,
+  id: DIRECTORY_SEQ_MIGRATION.id,
 })
 const recordMigrationRef = Object.freeze({
   owner: EXECUTION_RECORD_MIGRATION.owner,
@@ -760,6 +765,9 @@ export function sessionStorageMaterials(
       migrationOf(scopeIndexMigrationRef, 'scope-index-migration', [migrationRef]),
       migrationOf(sessionListMigrationRef, 'session-list-migration', [stateItemMigrationRef]),
       migrationOf(DIRECTORY_CACHE_MIGRATION, 'directory-cache-migration', [migrationRef]),
+      migrationOf(DIRECTORY_SEQ_MIGRATION, 'directory-seq-migration', [
+        directoryCacheMigrationRef,
+      ]),
       migrationOf(SESSION_DIRECTORY_MIGRATION, 'session-directory-migration', [
         sessionStandingMigrationRef,
         scopeIndexMigrationRef,
