@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { createConnection } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -9,7 +9,7 @@ import { withStop } from '../src/control-port.ts'
 describe('control channel', () => {
   let root: string | undefined
   const channel = async () => {
-    root ??= mkdtempSync(join(tmpdir(), 'bw-channel-'))
+    root ??= realpathSync(mkdtempSync(join(tmpdir(), 'bw-channel-')))
     return join(root, 'channel.sock')
   }
 
