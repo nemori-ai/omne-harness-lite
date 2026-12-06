@@ -256,10 +256,11 @@
 
 ### 存储服务
 
-- 提供者可以在一个单独的进程里作为服务运行。`serveStorage` 在一个本机套接字上答五个操作：`registerCombination`、`commit`、`query`、`read`、`sync`。一行一条 JSON。
+- 提供者可以在一个单独的进程里作为服务运行。`serveStorage` 在一个本机套接字上答五个存储操作：`registerCombination`、`commit`、`query`、`read`、`sync`，另答代管的 `ask`。一行一条 JSON。
 - `connectStorage` 给调用方同一份 `SqlStorage`，另加 `sync`。调用方看不出写者在哪个进程。
 - 服务不答的时候（连接断了，或者服务关了），在途的与之后的调用都没有结果。`commit`、`query`、`registerCombination` 答 `unknown`（`storage_service_gone`），带着调用方给的身份。`read` 答 `unavailable`。`sync` 答 `unknown`。调用方按原来的身份认回，不重发。
 - 服务回来之后（同一个套接字上），客户端在下一次调用时重新连上，不用重建。重新连上时每个订阅方收到一条 `resubscribed`。服务不在的那一段里问的写，用原来的身份向新的服务查。
+- 代管。应用可以把同样只许一个写者、却不在 SQL 里的事实托给服务所在的进程：`serveStorage` 收一张按主题的处理表（`asks`），`connectStorage` 给出的对象带 `ask(主题, 问)`。存储不读问与答的内容，也不拥有被代管的事实。答复三种：`answered` 带处理方的答；`failed` 是处理方抛出或服务没有这个主题（`storage_service_serves_no_such_ask`）；`unknown` 是服务不在（`storage_service_gone`）。
 - 过闸跨进程。客户端把 `sync` 接到本进程的存储宿主上，所以本进程的 `StorageSyncService` 问的是服务，由服务让写集提交并同步（见[落盘与过闸](#落盘与过闸)）。服务没有接 `sync` 时答 `unknown`（`storage_service_serves_no_sync`）。答不出 `synced`，效果不出门。
 - 提交通告：一次 `commit` 答 `committed` 之后，服务向每条连接推 `{domain, generation, seq}`。`seq` 按域递增。订阅方每次订阅先收到一条 `resubscribed`，这时按「这个域可能全变了」处理。之后订阅方只认 `seq` 比自己见过的大的通告。
 - 创建一个域失败之后的清理只删自己的文件：仍然持有创建时的锁，并且文件的设备号与 inode 和创建时相同，才删。
@@ -324,6 +325,6 @@
 | ST-28 | 进程被杀留下的是已答提交的一个前缀：过了闸的都在；不保留写集的域里已答的提交一条不丢，不论有没有过闸 | 进程崩溃丢掉对外说过的事实，或留下一段有缺口的历史 | 模型 [`WriteSetMerge`](../../docs/architecture/verification/write-set/formal-mapping.md) 的 `EffectRestsOnDisk`、`LogIsPrefix`；提供者 `sync-kill` 的两条用例 |
 | ST-29 | 写集里答过的操作要么随写集的一次提交全部成立，要么全部丢失并且这个域不再答 `synced`；读连接只看得到已提交的写集；调用之前已答的提交，读得到，读不让写集提交 | 调用方据一个后来消失的事实对外说话；自己刚写的事实读不到 | 模型 `WriteSetMerge` 的 `ReadsOwnWrites`、`OneEffectPerPhase`；提供者 `write-set`、`group-fault`、`durability-unit` 的用例 |
 | ST-30 | 提供者留着的读答复与此刻读存储得到的相同；另一作用域拿不到它 | 调用方按一份过期的事实判决；跨租户泄漏 | 提供者 `read-memo`、`write-set` 的用例 |
-| ST-31 | 存储服务不在时，没有一个操作被答成成功或失败：写与查询答 `unknown` 并带原身份，`sync` 答 `unknown` | 调用方把没有结果的写当成没发生而重发，或者当成已落盘而放行 | 提供者 `tests/service.spec.ts` |
+| ST-31 | 存储服务不在时，没有一个操作被答成成功或失败：写与查询答 `unknown` 并带原身份，`sync` 与 `ask` 答 `unknown` | 调用方把没有结果的写当成没发生而重发，或者当成已落盘而放行 | 提供者 `tests/service.spec.ts` |
 | ST-32 | 经存储服务写的进程，对外效果出门之前的过闸到达服务 | 效果出门时它依据的事实还没有提交；服务或机器崩掉之后记录没有了，恢复之后重发 | 提供者 `tests/service.spec.ts` 里 `sync` 的两条；应用 `tests/lab/lab-daemon.spec.ts` |
 | ST-33 | 提交通告按域编号，订阅方按号只进不退 | 一条迟到的旧通告盖掉新的值 | 提供者 `tests/service.spec.ts`；会话存储 `tests/directory-seq.spec.ts` |

@@ -92,7 +92,14 @@ import {
   compositeManifestDigest,
 } from './composite.ts'
 import { sessionStorageRowConfigSchema, type SessionStorageRowConfig } from './config.ts'
-import { openTenantDirectory, type RegisterOutcome, type TenantDirectory } from './directory.ts'
+import { connectStorage } from '@omne-harness/sqlite-provider'
+import { keepTenantDirectory, keptByService } from './directory.ts'
+import {
+  DIRECTORY_UNREAD,
+  openTenantDirectory,
+  type RegisterOutcome,
+  type TenantDirectory,
+} from './tenant-directory.ts'
 import { createTenantEnumeration } from './enumeration.ts'
 import { createOwnerDomains } from './owner-domains.ts'
 
@@ -121,6 +128,13 @@ function lateBoundCursorSigning(ctx: Context): SessionCursorSigning {
 }
 
 type RegisterEntry = Parameters<Parameters<typeof openTenantDirectory>[0]['register']>[0]
+
+async function directoryStoreOf(ctx: Context, config: SessionStorageRowConfig) {
+  if (config.directoryService === undefined) return keepTenantDirectory(config.directoryFile)
+  const service = await connectStorage(config.directoryService.socket)
+  ctx.effect(() => () => service.close(), 'session-storage.directory-service')
+  return keptByService((topic, asking) => service.ask(topic, asking))
+}
 
 function registerWith(
   storage: SqlStorage,
@@ -181,7 +195,11 @@ function registeringOnCreate<P>(
       access.session === command.input.session
     ) {
       const text = tenantCodec.encode(command.input.tenant)
-      if (text.ok && !directory.holds(text.value) && (await authorize(input))) {
+      if (
+        text.ok &&
+        (await directory.standing(text.value)) !== 'held' &&
+        (await authorize(input))
+      ) {
         const registered = await directory.ensureRegistered(text.value)
         if (registered.kind === 'unavailable')
           return unavailable(`tenant domain registration: ${registered.diagnostic}`)
@@ -243,10 +261,15 @@ function unregisteredTenantIsAbsent<P>(
     Promise.resolve(fail<SessionFailure>({ kind: 'denied', action }))
   const guard =
     <A extends unknown[], R>(action: string, call: (...args: A) => Promise<R>) =>
-    (...args: A): Promise<R> =>
-      directory.holds(tenantText) ? call(...args) : (absent(action) as Promise<R>)
-  const commit = async (input: CommitInput<P>): Promise<Outcome<unknown, SessionFailure>> =>
-    directory.holds(tenantText) ? view.commit(input) : absent('commit')
+    async (...args: A): Promise<R> => {
+      const standing = await directory.standing(tenantText)
+      if (standing === 'held') return call(...args)
+      return (standing === 'absent' ? absent(action) : unavailable(DIRECTORY_UNREAD)) as Promise<R>
+    }
+  const commit = guard(
+    'commit',
+    (input: CommitInput<P>): Promise<Outcome<unknown, SessionFailure>> => view.commit(input),
+  )
   return {
     ...view,
     commit: commit as SessionTransactionPort<P>['commit'],
@@ -285,7 +308,7 @@ function emptyListWhenUnregistered<P>(
       const answer = await read(input)
       if (!('failure' in answer) || answer.failure.kind !== 'unavailable') return answer
       const text = tenantCodec.encode(input.tenant)
-      return text.ok && !directory.holds(text.value)
+      return text.ok && (await directory.standing(text.value)) === 'absent'
         ? succeed({ items: [], next: null, completeness: 'complete' as const })
         : answer
     }
@@ -418,14 +441,25 @@ async function viewGate(ctx: Context, tenant: string): Promise<boolean> {
   return (await gate.sync({ tenant })).kind === 'synced'
 }
 
+async function unheld(
+  directory: TenantDirectory,
+  tenant: string,
+): Promise<
+  Exclude<Awaited<ReturnType<TenantDomainLookup['lookup']>>, { kind: 'ready' }> | undefined
+> {
+  const standing = await directory.standing(tenant)
+  if (standing === 'held') return undefined
+  return standing === 'absent'
+    ? { kind: 'unregistered' }
+    : { kind: 'unavailable', diagnostic: DIRECTORY_UNREAD }
+}
+
 class SlotDomainLookupImpl extends SlotDomainLookupService {
   readonly lookup: TenantDomainLookup['lookup']
   constructor(ctx: Context, directory: TenantDirectory, owners: OwnerDomainAccess, slot: string) {
     super(ctx)
-    this.lookup = input => {
-      if (!directory.holds(input.tenant)) return Promise.resolve({ kind: 'unregistered' })
-      return owners.slot({ tenant: input.tenant, slot })
-    }
+    this.lookup = async input =>
+      (await unheld(directory, input.tenant)) ?? owners.slot({ tenant: input.tenant, slot })
   }
 }
 
@@ -433,10 +467,9 @@ class SessionDomainLookupImpl extends SessionDomainLookupService {
   readonly lookup: SessionDomainLookup['lookup']
   constructor(ctx: Context, directory: TenantDirectory, owners: OwnerDomainAccess) {
     super(ctx)
-    this.lookup = input => {
-      if (!directory.holds(input.tenant)) return Promise.resolve({ kind: 'unregistered' })
-      return owners.session({ tenant: input.tenant, session: input.session })
-    }
+    this.lookup = async input =>
+      (await unheld(directory, input.tenant)) ??
+      owners.session({ tenant: input.tenant, session: input.session })
   }
 }
 
@@ -596,14 +629,14 @@ async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
     origin(ctx.get(storageKey)) === storageOrigin &&
     origin(ctx.get(sessionAccessCheckKey)) === accessOrigin
   const directory = openTenantDirectory({
-    file: config.directoryFile,
+    store: await directoryStoreOf(ctx, config),
     register: registerWith(storage, tenantCombination, isOpen),
   })
   const owners = createOwnerDomains({
     storage,
     combinationVersion: config.combinationVersion,
     isOpen,
-    holds: text => directory.holds(text),
+    standing: text => directory.standing(text),
   })
   ctx.effect(
     () => () => {

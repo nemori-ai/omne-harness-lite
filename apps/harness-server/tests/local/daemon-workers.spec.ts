@@ -1,6 +1,7 @@
 // @module-tag slow
 import { randomBytes } from 'node:crypto'
 import { spawn } from 'node:child_process'
+import { createServer, request } from 'node:http'
 import {
   existsSync,
   mkdirSync,
@@ -14,7 +15,8 @@ import {
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { socketDirectory } from '../../src/control-path.ts'
-import { cliBin, freePort, serverBin } from '../r9/support.ts'
+import { socketOf } from '../../src/daemon-supervision.ts'
+import { bodyOf, cliBin, freePort, runOmne, serverBin } from '../r9/support.ts'
 
 const memberDir = new URL('../..', import.meta.url).pathname
 const bundled = JSON.parse(
@@ -155,6 +157,29 @@ function daemonDistribution(name: string, workers: number): string {
   const path = join(root, `serve.${name}.json`)
   writeFileSync(path, JSON.stringify({ ...bundled, profile: 'daemon', workers }))
   return path
+}
+
+/** A loopback address that reaches one worker's own socket, so a client can ask that worker. */
+async function doorTo(socketPath: string): Promise<{ origin: string; close: () => void }> {
+  const door = createServer((incoming, outgoing) => {
+    const forwarded = request(
+      {
+        socketPath,
+        path: incoming.url ?? '/',
+        method: incoming.method ?? 'GET',
+        headers: incoming.headers,
+      },
+      answer => {
+        outgoing.writeHead(answer.statusCode ?? 502, answer.headers)
+        answer.pipe(outgoing)
+      },
+    )
+    forwarded.once('error', () => outgoing.writeHead(502).end())
+    incoming.pipe(forwarded)
+  })
+  const port = await freePort()
+  await new Promise<void>(resolve => door.listen(port, '127.0.0.1', () => resolve()))
+  return { origin: `http://127.0.0.1:${String(port)}`, close: () => door.close() }
 }
 
 describe('N workers under one daemon', () => {
@@ -299,5 +324,49 @@ describe('N workers under one daemon', () => {
     served.child.kill('SIGKILL')
     const gone = await settle(() => pids.every(pid => !alive(pid)), 30_000)
     expect(gone).toBe(true)
+  }, 240_000)
+
+  it('lets each worker see the tenant the other registered, and keeps both in the directory', async () => {
+    const { env, port } = await setUpPort()
+    const served = daemon(env, daemonDistribution('directory', 2))
+    const started = await served.waitFor(r => r['kind'] === 'startup-result', 120_000)
+    expect(started, served.stderr.join('\n')).toBeDefined()
+    const stateRoot = join(String(env['OMNE_SERVER_HOME']), 'state')
+    const first = `http://127.0.0.1:${String(port)}`
+    const second = await doorTo(socketOf(stateRoot, { role: 'worker', slot: 2 }))
+    const person = (name: string) => {
+      const home = join(root, `cli-${name}`)
+      mkdirSync(home, { recursive: true })
+      return async (server: string, ...args: string[]) => {
+        const ran = await runOmne({ args, home, server, cwd: root, credential: 'a-test-password' })
+        if (ran.status !== 0) throw new Error(`omne ${args.join(' ')}: ${ran.stdout}${ran.stderr}`)
+        return bodyOf(ran)
+      }
+    }
+    const listed = (body: Record_) =>
+      (body['sessions'] as { session: string }[]).map(each => each.session)
+    try {
+      const ada = person('ada')
+      await ada(first, 'register', '--login-identifier', 'ada')
+      await ada(first, 'login', '--login-identifier', 'ada')
+      const hers = String((await ada(first, 'create-session', '--definition', 'coding'))['session'])
+      expect(listed(await ada(second.origin, 'list-sessions'))).toEqual([hers])
+      const bob = person('bob')
+      await bob(second.origin, 'register', '--login-identifier', 'bob')
+      await bob(second.origin, 'login', '--login-identifier', 'bob')
+      const his = String(
+        (await bob(second.origin, 'create-session', '--definition', 'coding'))['session'],
+      )
+      expect(listed(await bob(first, 'list-sessions'))).toEqual([his])
+      expect(listed(await ada(first, 'list-sessions'))).toEqual([hers])
+      const directory = JSON.parse(
+        readFileSync(join(stateRoot, 'storage', 'tenant-domains.json'), 'utf8'),
+      ) as { tenants: string[] }
+      expect(directory.tenants.length).toBe(2)
+    } finally {
+      second.close()
+      served.child.stdin?.end()
+    }
+    expect(await served.closed).toBe(0)
   }, 240_000)
 })

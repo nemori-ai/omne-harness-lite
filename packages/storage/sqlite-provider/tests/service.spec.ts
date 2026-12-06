@@ -206,6 +206,47 @@ describe('the storage service', () => {
     stop?.()
   })
 
+  it('hands what a worker asks on a topic to what the service process keeps for it', async () => {
+    const socket = join(workspace.root, 'asking.sock')
+    sockets.push(socket)
+    const asked: unknown[] = []
+    servers.push(
+      await serveStorage({
+        socket,
+        storage: provider.storage,
+        asks: {
+          ledger: asking => {
+            asked.push(asking)
+            if (asking === 'break') throw new Error('the ledger broke')
+            return Promise.resolve({ kept: asked.length })
+          },
+        },
+        unlink: path => rmSync(path, { force: true }),
+      }),
+    )
+    const storage = await connectStorage(socket)
+    expect(await storage.ask('ledger', { add: 'one' })).toEqual({
+      kind: 'answered',
+      answer: { kept: 1 },
+    })
+    expect(await storage.ask('ledger', 'break')).toEqual({
+      kind: 'failed',
+      diagnostic: 'the ledger broke',
+    })
+    expect(await storage.ask('toString', null)).toEqual({
+      kind: 'failed',
+      diagnostic: 'storage_service_serves_no_such_ask',
+    })
+    expect(asked).toEqual([{ add: 'one' }, 'break'])
+    const [server] = servers.splice(0)
+    await server?.close()
+    expect(await storage.ask('ledger', { add: 'two' })).toEqual({
+      kind: 'unknown',
+      diagnostic: 'storage_service_gone',
+    })
+    storage.close()
+  })
+
   it('refuses an operation it does not know instead of crashing', async () => {
     expect(() => dispatchStorage(provider.storage, { op: 'vacuum' } as never)).toThrow(
       'unknown storage operation',

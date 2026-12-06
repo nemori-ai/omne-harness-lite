@@ -18,7 +18,7 @@ export type OwnerDomainOptions = Readonly<{
   combinationVersion: string
   isOpen: () => boolean
   /** Whether the tenant has a domain at all: an unknown tenant registers no owner domain. */
-  holds?: (tenantText: string) => boolean
+  standing?: (tenantText: string) => Promise<'held' | 'absent' | 'unknown'>
 }>
 
 function digestOf(participants: readonly string[]): string {
@@ -85,17 +85,16 @@ export function createOwnerDomains(options: OwnerDomainOptions): OwnerDomainAcce
   }
 
   return {
-    session: input => {
-      if (options.holds !== undefined && !options.holds(input.tenant))
-        return Promise.resolve({ kind: 'unregistered' })
+    session: async input => {
+      const standing = await options.standing?.(input.tenant)
+      if (standing === 'absent') return { kind: 'unregistered' }
+      if (standing === 'unknown')
+        return { kind: 'unavailable', diagnostic: 'the tenant directory cannot be read' }
       let text: string
       try {
         text = sessionDomainOf(input.tenant, input.session)
       } catch {
-        return Promise.resolve({
-          kind: 'unavailable',
-          diagnostic: 'a session domain needs an owner',
-        })
+        return { kind: 'unavailable', diagnostic: 'a session domain needs an owner' }
       }
       return ensure(input.tenant, text, SESSION_DOMAIN_PARTICIPANTS, digests.session)
     },

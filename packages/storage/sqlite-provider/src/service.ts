@@ -25,6 +25,14 @@ export type StorageCall =
   | Readonly<{ op: 'query'; args: readonly [SqlIdentity] }>
   | Readonly<{ op: 'read'; args: readonly [ReadRequest, ReadOptions?] }>
   | Readonly<{ op: 'sync'; args: readonly [SyncScope?] }>
+  | Readonly<{ op: 'ask'; args: readonly [topic: string, asking: unknown] }>
+
+export type StorageAsks = Readonly<Record<string, (asking: unknown) => Promise<unknown>>>
+
+export type AskAnswer =
+  | Readonly<{ kind: 'answered'; answer: unknown }>
+  | Readonly<{ kind: 'failed'; diagnostic: string }>
+  | Readonly<{ kind: 'unknown'; diagnostic: string }>
 
 type Sync = StorageControl['sync']
 type SyncScope = Parameters<Sync>[0]
@@ -42,8 +50,15 @@ export function dispatchStorage(
   storage: SqlStorage,
   call: StorageCall,
   sync: Sync = NO_SYNC,
+  asks: StorageAsks = {},
 ): Promise<unknown> {
   switch (call.op) {
+    case 'ask': {
+      const [topic, asking] = call.args
+      const answer = Object.hasOwn(asks, topic) ? asks[topic] : undefined
+      if (answer === undefined) throw new Error('storage_service_serves_no_such_ask')
+      return answer(asking)
+    }
     case 'sync':
       return sync(...call.args)
     case 'register':
@@ -71,6 +86,7 @@ export function serveStorage(
     socket: string
     storage: SqlStorage
     sync?: Sync
+    asks?: StorageAsks
     stop?: AbortSignal
     unlink?(path: string): void
   }>,
@@ -103,7 +119,7 @@ export function serveStorage(
     try {
       reply = {
         id: parsed.id,
-        reply: await dispatchStorage(input.storage, parsed.call, input.sync),
+        reply: await dispatchStorage(input.storage, parsed.call, input.sync, input.asks),
       }
     } catch (error) {
       reply = { id: parsed.id, failure: errorText(error) }
@@ -190,7 +206,12 @@ function operationsOver(call: Call): SqlStorage {
   return storage
 }
 
-export type ServiceStorage = SqlStorage & Readonly<{ sync: Sync; close(): void }>
+export type ServiceStorage = SqlStorage &
+  Readonly<{
+    sync: Sync
+    ask(topic: string, asking: unknown): Promise<AskAnswer>
+    close(): void
+  }>
 
 export function connectStorage(socket: string): Promise<ServiceStorage> {
   const waiting = new Map<
@@ -287,9 +308,18 @@ export function connectStorage(socket: string): Promise<ServiceStorage> {
           throw error
         },
       )
+    const ask: ServiceStorage['ask'] = (topic, asking) =>
+      call('ask', [topic, asking]).then(
+        (answer): AskAnswer => ({ kind: 'answered', answer }),
+        (error: unknown): AskAnswer =>
+          error instanceof StorageServiceGone
+            ? { kind: 'unknown', diagnostic: 'storage_service_gone' }
+            : { kind: 'failed', diagnostic: errorText(error) },
+      )
     const service: ServiceStorage = Object.freeze({
       ...storage,
       sync,
+      ask,
       close: () => {
         closed = true
         live?.destroy()

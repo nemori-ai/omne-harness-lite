@@ -18,7 +18,12 @@ import {
 import { entryObjects as releaseEntryObjects } from './entry/index.ts'
 import { wayOf, type SwapWay } from '@omne-harness/assembly'
 import { RowSupervisor } from '@omne-harness/assembly-cordis/cordis'
-import { durabilityLevels, probeDurableFiles, serveStorage } from '@omne-harness/sqlite-provider'
+import {
+  durabilityLevels,
+  probeDurableFiles,
+  serveStorage,
+  type StorageAsks,
+} from '@omne-harness/sqlite-provider'
 import { storageHostKey } from '@omne-harness/sql-contract/cordis'
 import type { SqlStorage } from '@omne-harness/sql-contract'
 import { rmSync } from 'node:fs'
@@ -60,7 +65,12 @@ import { disposeWithin, monotonicClock, runShutdown, type RowSupervision } from 
 import { hostTime, holdRunTime } from './entry/time.ts'
 import { refusedInstance, type Instance } from './state-instance.ts'
 import type { StateLock } from './state-lock.ts'
-import { prepareStartupDirectory } from './startup-directory.ts'
+import { prepareStartupDirectory, treeDirectoryFile } from './startup-directory.ts'
+import {
+  answerDirectoryAsks,
+  keepTenantDirectory,
+  TENANT_DIRECTORY_TOPIC,
+} from './rows/session-storage/directory.ts'
 import { createTrust, type Trust } from './trust.ts'
 import type {
   EntryEnv,
@@ -794,11 +804,26 @@ async function runServeWithHostFiles(
   loaded = started.rows
   mounted = started.external
   const named = tree.named ?? []
-  const serving = { registry, root, rows, loaded, order: orderNow(), named, external }
+  const serving = {
+    registry,
+    root,
+    rows,
+    loaded,
+    order: orderNow(),
+    named,
+    external,
+    directoryFile: options.role === 'storage' ? treeDirectoryFile(pluginRows(tree.rows)) : undefined,
+  }
   const io = { write, options, probes, shutdown }
   const served = await serveAndClose(serving, io, { started, barrierCalls, implementations })
   accepting = served.accepting
   return result(served.exitCode)
+}
+
+/** The storage service's process keeps the tenant directory of its assembly: it is the file's one writer. */
+function directoryAsks(file: string | undefined): StorageAsks {
+  if (file === undefined) return {}
+  return { [TENANT_DIRECTORY_TOPIC]: answerDirectoryAsks(keepTenantDirectory(file)) }
 }
 
 async function serveAndClose(
@@ -810,6 +835,7 @@ async function serveAndClose(
     order: ReturnType<typeof rowOrder>
     named: readonly string[]
     external: ExternalStart
+    directoryFile: string | undefined
   }>,
   io: Readonly<{
     write: RunServeOptions['write']
@@ -852,6 +878,7 @@ async function serveAndClose(
               socket: storageSocket,
               storage,
               sync: scope => host.sync(scope),
+              asks: directoryAsks(tree.directoryFile),
               unlink: path => rmSync(path, { force: true }),
             })
           },

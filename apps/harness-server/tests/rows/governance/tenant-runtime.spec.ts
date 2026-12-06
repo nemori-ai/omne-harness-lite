@@ -105,10 +105,8 @@ import {
 import { governanceStorageCombinations } from '../../../src/rows/governance/storage-combinations.ts'
 import { parseInstant } from '@omne-harness/utc-instant'
 import { productionStorageCatalog } from '../../../dist/rows/storage/production-catalog.js'
-import {
-  deriveTransactionDomain,
-  openTenantDirectory,
-} from '../../../src/rows/session-storage/directory.ts'
+import { deriveTransactionDomain } from '../../../src/rows/session-storage/directory.ts'
+import { openTenantDirectory } from '../../../src/rows/session-storage/tenant-directory.ts'
 import { prepareTenantDirectory } from '../../../src/rows/session-storage/initialize.ts'
 import { TenantGovernanceHost } from '../../../src/rows/governance/tenant-host.ts'
 import { createTenantSettingsFace } from '../../../src/rows/governance/tenant-settings-service.ts'

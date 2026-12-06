@@ -11,8 +11,8 @@ export function rowsFor(role: Role, rows: readonly PluginRow[]): PluginRow[] {
   return rows.filter(row => rowsOf(row).includes(role))
 }
 
-/** The rows one process of this role assembles, with the two seams a role moves: the worker's
- *  storage row asks the storage service, and its front door listens on the worker's socket. */
+/** The rows one process of this role assembles, with the seams a role moves: the worker's storage
+ *  row and its tenant directory ask the storage service, and its front door listens on its socket. */
 export function rowsOfRole(
   role: Role,
   rows: readonly PluginRow[],
@@ -29,6 +29,11 @@ export function rowsOfRole(
       continue
     }
     if (!rowsOf(row).includes(role)) continue
+    if (row.id === 'session-storage' && row.plugin !== 'stubPlugin') {
+      const directoryService = { socket: storageSocket }
+      picked.push({ ...row, config: { ...(row.config as object | null), directoryService } })
+      continue
+    }
     if (row.id === 'session-access' && slot !== undefined && slot > 0) {
       picked.push({ ...row, config: withSlotJournal(row.config, slot) })
       continue
