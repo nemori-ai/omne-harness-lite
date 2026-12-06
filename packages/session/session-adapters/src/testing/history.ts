@@ -33,6 +33,7 @@ import type {
   SessionUninterpretedCall,
 } from '@omne-harness/session-contract'
 import { digestOf, canonical } from './session-values.ts'
+import { refOf } from '../journal/facts.ts'
 import type { CommonRoot, JournalCell } from './root.ts'
 import type { MemoryExecution } from './journal.ts'
 
@@ -159,6 +160,13 @@ export function normalizeAgentEvent(
     case 'message':
     case 'entry':
       return [{ kind: 'observed' }]
+    case 'call-recorded': {
+      const { call, node, request, answer } = body
+      const outcome = { kind: answer.kind, answer: refOf(answer).digest }
+      return [
+        { kind: 'call-recorded', record: { call, node, request: refOf(request).digest, outcome } },
+      ]
+    }
     case 'voided':
       return [
         {

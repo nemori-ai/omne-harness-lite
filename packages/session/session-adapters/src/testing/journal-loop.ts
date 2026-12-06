@@ -299,6 +299,35 @@ const SETTLES_CANCEL: Settles = {
   compacted: false,
 }
 
+const SETTLING_EVENTS: {
+  readonly [K in AgentEventBody['kind']]:
+    | false
+    | ((body: Extract<AgentEventBody, { kind: K }>, fed: ReadonlySet<number>) => boolean)
+} = {
+  waiting: () => true,
+  'call-recorded': (body, fed) => fed.has(body.call),
+  'input-taken': false,
+  message: false,
+  producer: false,
+  entry: false,
+  control: false,
+  ended: false,
+  voided: false,
+  unassociated: false,
+}
+
+export function settlingEvents(
+  input: Pick<LoopJournalCommit<unknown>, 'append' | 'events'>,
+): boolean {
+  const fed = new Set(input.append.flatMap(entry => (entry.kind === 'fed' ? [entry.call] : [])))
+  return input.events.every(body => {
+    const settles = SETTLING_EVENTS[body.kind] as
+      | false
+      | ((body: AgentEventBody, fed: ReadonlySet<number>) => boolean)
+    return settles !== false && settles(body, fed)
+  })
+}
+
 function closesCancel<P>(execution: LoopExecution, input: LoopJournalCommit<P>): boolean {
   const cancels = new Set(
     execution.controls.flatMap(control =>
@@ -306,7 +335,7 @@ function closesCancel<P>(execution: LoopExecution, input: LoopJournalCommit<P>):
     ),
   )
   if (cancels.size === 0 || input.caller.kind !== 'none') return false
-  if (input.events.some(body => body.kind !== 'waiting')) return false
+  if (!settlingEvents(input)) return false
   if (!input.effects.every(effect => recognised(execution, effect))) return false
   if (input.append.length === 0) return input.effects.length > 0
   const at: Settling = { cancels, calls: execution.loop.view.calls }

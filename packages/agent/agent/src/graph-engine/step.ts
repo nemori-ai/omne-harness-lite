@@ -1,3 +1,4 @@
+import { nodePath } from './place.ts'
 import {
   evaluateLoopExpression,
   loopExitRoutes,
@@ -85,8 +86,7 @@ function placeOf({ region, within }: Spot): LoopPlace {
   return { shares, node: region.node }
 }
 
-const pathOf = (spot: Spot): string =>
-  [...placeOf(spot).shares.map(({ map }) => map), spot.region.node].join('/')
+const pathOf = (spot: Spot): string => nodePath(placeOf(spot))
 
 const faulted = (spot: Spot, exit: string | null, source: string | null, reason: string) =>
   new Faulted({ kind: 'evaluation', place: placeOf(spot), exit, source, reason })

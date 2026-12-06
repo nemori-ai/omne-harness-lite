@@ -1,10 +1,14 @@
 import type { ContentBlock } from '@omne-harness/content-block'
 import type {
   AgentOperationId,
+  Failure,
   LoopJournalCommit,
+  LoopRecordEntry,
   LoopRecordRead,
 } from '@omne-harness/agent-contract'
 import { decodeAgentOperationId } from '@omne-harness/agent-contract'
+import { succeed, type Outcome } from '@omne-harness/operation-result'
+import { fedForPeople, type CallRecord } from './call-records.ts'
 import type { AgentConfiguration } from '../construction.ts'
 import type { Commit, LoopDrive, Step } from './drive.ts'
 import { minted } from './requests.ts'
@@ -33,20 +37,51 @@ export class Writes<P, B extends ContentBlock> {
     return this.joint.has(kind)
   }
 
-  write(read: LoopRecordRead, call: number, phase: string, change: Commit): Promise<Committed> {
+  async write(
+    read: LoopRecordRead,
+    call: number,
+    phase: string,
+    change: Commit,
+  ): Promise<Committed> {
     const operation = minted(decodeAgentOperationId(`loop-${call}-${phase}`), phase)
-    const { caller = NONE } = change
+    const { caller = NONE, append = [], events = [] } = change
+    const records = await this.records(read, append)
+    if ('failure' in records) return this.drive.unless(records.failure)
     return this.submit({
       ...this.drive.at(),
       operation,
       authority: this.drive.authority,
       expected: read.revision,
-      append: [],
-      events: [],
       effects: [],
       ...change,
+      append,
+      events: [...events, ...records.ok],
       caller: caller.kind === 'none' || this.joins(caller.kind) ? caller : NONE,
     })
+  }
+
+  // A decider taken over afresh may not know the call yet: only then it is woken to the record to name the node.
+  private async records(
+    read: LoopRecordRead,
+    append: readonly LoopRecordEntry[],
+  ): Promise<Outcome<readonly CallRecord[], Failure>> {
+    if (!append.some(entry => entry.kind === 'fed')) return succeed([])
+    const view = this.drive.folded(read)
+    const fed = fedForPeople(view, append)
+    if (fed.length === 0) return succeed([])
+    const { decider } = this.drive
+    if (fed.some(({ call }) => decider.nodeOf(call) === null)) {
+      const answers = await this.drive.answers.of(read, view)
+      if ('failure' in answers) return answers
+      decider.wake(view, answers.ok)
+    }
+    return succeed(
+      fed.map(({ call, request, answer }) => {
+        const node = decider.nodeOf(call)
+        if (node === null) throw new TypeError(`call ${call} was not asked by the graph`)
+        return { kind: 'call-recorded', call, node, request, answer }
+      }),
+    )
   }
 
   /** Recognises the commit left unknown: committed before or now, it moves on; refused as stale, it is read again. */

@@ -96,6 +96,8 @@ function consequenceKind(entry: SessionEntry): string | null {
       return 'control'
     case 'run.terminal':
       return 'ended'
+    case 'run.call-recorded':
+      return 'call-recorded'
     case 'history.annotated':
       return 'terminal' in entry ? 'ended' : null
     default:

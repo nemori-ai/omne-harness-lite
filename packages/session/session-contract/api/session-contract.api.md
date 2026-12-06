@@ -190,6 +190,7 @@
 - `RunAdoption` · `ports.d.ts`
 - `RunAdoptionInput` · `ports.d.ts`
 - `RunBoundaryView` · `run-boundary.d.ts`
+- `RunCallRecord` · `values.d.ts`
 - `RunEnd` · `values.d.ts`
 - `RunExecution` · `values.d.ts`
 - `RunFailure` · `values.d.ts`
@@ -1616,7 +1617,7 @@ import type { JsonValue } from '@omne-harness/json-text';
 import { type TenantId, type WorkspaceId } from '@omne-harness/legal-identity';
 import type { Message } from '@omne-harness/message';
 import type { Adoption, AgentInstanceRef, AttemptId, ConsumptionId, DurableEvidence, InitialBatch, InputId, RunId, SessionId, SessionOperationId, TodoItemId } from './identity.ts';
-import type { BoundedClose, ModelProvenance, InitializationResult, Participation, RecoveryTask, RunEnd, RunStanding, RunTerminal, SessionCreation, ResidentAdoption, ResidentSegment, ResidentTool, DeclarationChange, SessionTree, AutoArchivePolicy, IdleObservation, ControlProgress, ContextScopeBinding, CallBinding, ProducedResult, ProducerRef, InputBatch, Waiting, ExecutionRef, BackgroundDisposition, AdoptionNote } from './values.ts';
+import type { BoundedClose, ModelProvenance, InitializationResult, Participation, RecoveryTask, RunCallRecord, RunEnd, RunStanding, RunTerminal, SessionCreation, ResidentAdoption, ResidentSegment, ResidentTool, DeclarationChange, SessionTree, AutoArchivePolicy, IdleObservation, ControlProgress, ContextScopeBinding, CallBinding, ProducedResult, ProducerRef, InputBatch, Waiting, ExecutionRef, BackgroundDisposition, AdoptionNote } from './values.ts';
 import type { EntryClass, HistoryEntry } from './faces.ts';
 import type { AdmittedSource } from './input-sources.ts';
 import type { EncodedEntry } from './judgments.ts';
@@ -1753,6 +1754,10 @@ export type SessionEntry = Readonly<{
     disposition: DurableEvidence | null;
     bounded: BoundedClose | null;
     end: RunEnd | null;
+}> | Readonly<{
+    kind: 'run.call-recorded';
+    run: RunId;
+    record: RunCallRecord;
 }> | Readonly<{
     kind: 'session.tool-resident-admitted';
     resident: ResidentTool;
@@ -2808,7 +2813,7 @@ export type AdvanceRef = Readonly<{
 export type { Adoption, AdvanceRef, AgentInstanceRef, AttemptId, BatchId, ConsumerRef, ConsumptionId, DurableEvidence, EntryId, InitialBatch, InputId, Mutation, ResidentKey, RunId, SessionAccess, SessionCallerClass, SessionId, SessionIdentity, SessionOperationId, SessionRevision, TodoItemId, } from './identity.ts';
 export { advanceAnswerOf, startAnswerOf } from './start-answer.ts';
 export { requiredWorkEntries, compactionCallChangeOf } from './work-entry-state.ts';
-export type { AutoArchivePolicy, BoundedClose, CallBinding, ClockSample, Consumption, ContextMaterial, Control, ControlIntent, ControlProgress, ControlTarget, DeclarationChange, AdoptionNote, DerivedMessage, ExecutionRef, FreezeVerdict, IdleCoverage, IdleObservation, InitializationResult, InitializationSource, InitializationSources, InputBatch, Modes, Participation, ProducedResult, ProducerRef, RecoveryTask, Relation, Attendance, ClosingDisposition, SessionTree, ResidentTool, ResultConsumption, RoutedInput, RunEnd, RunFailure, RunStanding, RunState, RunTerminal, ScopeReleaseDisposition, BackgroundDisposition, SessionCreation, SessionFrozen, SessionWaiting, Waiting, WorkSnapshot, SelectedDrb, WorkspaceAttachment, } from './values.ts';
+export type { AutoArchivePolicy, BoundedClose, CallBinding, ClockSample, Consumption, ContextMaterial, Control, ControlIntent, ControlProgress, ControlTarget, DeclarationChange, AdoptionNote, DerivedMessage, ExecutionRef, FreezeVerdict, IdleCoverage, IdleObservation, InitializationResult, InitializationSource, InitializationSources, InputBatch, Modes, Participation, ProducedResult, ProducerRef, RecoveryTask, Relation, Attendance, ClosingDisposition, SessionTree, ResidentTool, ResultConsumption, RoutedInput, RunCallRecord, RunEnd, RunFailure, RunStanding, RunState, RunTerminal, ScopeReleaseDisposition, BackgroundDisposition, SessionCreation, SessionFrozen, SessionWaiting, Waiting, WorkSnapshot, SelectedDrb, WorkspaceAttachment, } from './values.ts';
 export type { AdmittedMessage, DeliveredInputs, CommitReceipt, InputWithdrawal, CompactionContextRead, Completion, EntryClass, ExternalCompletion, HistoryEntry, HistoryPage, ModelViewBasis, ForkPointRead, ModelViewRead, ModelViewRow, OperationResolution, PendingReason, ProducerFact, ReleasedScope, Reply, ResidentReference, SessionDirectory, SessionFaces, SessionFailure, SessionHistory, ArchivedBy, SessionListFilter, SessionListItem, SessionListPage, SessionListRelation, UnarchivedLifecycle, SessionManagement, SessionReconciliation, SessionWork, StartAdoption, NotedStart, ReloadOutcome, StartedRun, } from './faces.ts';
 export { INGRESS_FAMILIES, deriveDriveOperation, deriveIngressOperation, deriveSessionOperation, ingressOperations, withdrawalOf, type DriveOperationElements, type IngressFamily, type IngressOperations, type SessionOperationElements, } from './operations.ts';
 export type { ControlOperationResolution, SavedModelSelection, SessionCallLookup, SessionCallTerminal, SessionControlAnswer, SessionControlReceipt, SessionModelSelection, SessionRunLookup, } from './control-values.ts';
@@ -4336,7 +4341,7 @@ import type { SessionCallRegistration, SessionCallWait } from './call-values.ts'
 import type { SessionHistoryReads } from './history-values.ts';
 import { type SessionControlEvidence } from './control-normalization.ts';
 import type { DurableEvidence, RunId, SessionAccess, ConsumptionId, SessionOperationId } from './identity.ts';
-import type { CallBinding, ControlProgress, InputBatch, RunEnd, RunTerminal, Waiting, WorkSnapshot, ProducedResult } from './values.ts';
+import type { CallBinding, ControlProgress, InputBatch, RunCallRecord, RunEnd, RunTerminal, Waiting, WorkSnapshot, ProducedResult } from './values.ts';
 import type { Decision } from './judgments.ts';
 export type SessionLogConsequence = Readonly<{
     kind: 'call-registration';
@@ -4385,6 +4390,9 @@ export type SessionLogConsequence = Readonly<{
     cause: DurableEvidence | null;
     disposition: DurableEvidence;
     end: RunEnd | null;
+}> | Readonly<{
+    kind: 'call-recorded';
+    record: RunCallRecord;
 }> | Readonly<{
     kind: 'observed';
 }>;
@@ -4477,8 +4485,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:146988a0bed97e4275700efa1fae37618a8835595fd9439b45e9a03f5cd35909";
-export declare const SESSION_RELEASE_DIGEST = "sha256:146988a0bed97e4275700efa1fae37618a8835595fd9439b45e9a03f5cd35909";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:d987dceca6ca2be52352f5a45d19136863517e4d1acc9d2b15600bd6f50a7440";
+export declare const SESSION_RELEASE_DIGEST = "sha256:d987dceca6ca2be52352f5a45d19136863517e4d1acc9d2b15600bd6f50a7440";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -4570,6 +4578,7 @@ export declare function missingAt(field: string): never;
 export declare function inconsistent(field: string): never;
 export declare function nonempty(value: unknown, field: string): asserts value is string;
 export declare function decimal(value: unknown, field: string): bigint;
+export declare function callRecordFields(record: Readonly<Record<string, unknown>>): void;
 export declare function evidenceFields(value: unknown, field: string): void;
 export declare const equalValue: (left: unknown, right: unknown) => boolean;
 export declare function unique<T>(items: readonly T[], key: (item: T) => string, field: string): void;
@@ -5738,6 +5747,15 @@ export type RunFailure = Readonly<{
     kind: 'request-rejected' | 'compaction-invalid' | 'compaction-failed' | 'message-rejected' | 'extension-stop' | 'guard';
 }>;
 export type RunStanding = Readonly<Record<string, unknown>>;
+export type RunCallRecord = Readonly<{
+    call: number;
+    node: string;
+    request: string;
+    outcome: Readonly<{
+        kind: string;
+        answer: string;
+    }>;
+}>;
 export type RunEnd = Readonly<{
     conclusion: 'complete' | 'fail' | 'cancelled';
     failure: RunFailure | null;

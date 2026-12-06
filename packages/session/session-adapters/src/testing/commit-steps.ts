@@ -112,6 +112,12 @@ export function eventFacts(
       })
     }
     if (body.kind === 'producer') facts.push(handledFact(body, at.evidence, step))
+    if (body.kind === 'call-recorded') {
+      blobs.push(blobOf(body.request), blobOf(body.answer))
+      const { call, node } = body
+      const [request, answer] = [refOf(body.request), refOf(body.answer)]
+      facts.push({ kind: 'loop.call-recorded', step, call, node, request, answer })
+    }
     if (body.kind === 'control') {
       const record = execution.controls.find(item => item.operation === body.operation)
       if (record !== undefined)

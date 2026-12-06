@@ -490,7 +490,7 @@
       },
       "packages/session/session-contract/src/projection.ts": {
         "count": 1,
-        "longest": 161
+        "longest": 154
       },
       "packages/session/session-contract/src/testing-delegated.ts": {
         "count": 1,

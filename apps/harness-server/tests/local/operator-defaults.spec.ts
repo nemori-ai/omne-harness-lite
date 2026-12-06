@@ -397,9 +397,15 @@ describe('localOperatorLayer over the bundled distribution', () => {
         'session.frozen',
       ]),
     )
-    // The client reads the bindings of the calls; an agent reading sessions with the Sessions tool does not.
-    expect(LOCAL_CLIENT_HISTORY_KINDS).toEqual([...LOCAL_HISTORY_KINDS, 'call.bound'])
+    // The client reads the bindings of the calls and what a loop's own calls left for a person; an agent
+    // reading sessions with the Sessions tool reads neither.
+    expect(LOCAL_CLIENT_HISTORY_KINDS).toEqual([
+      ...LOCAL_HISTORY_KINDS,
+      'call.bound',
+      'run.call-recorded',
+    ])
     expect(LOCAL_HISTORY_KINDS).not.toContain('call.bound')
+    expect(LOCAL_HISTORY_KINDS).not.toContain('run.call-recorded')
   })
 
   const resultBounds = z.record(z.string(), z.object({ resultMaxBytes: z.number() }))

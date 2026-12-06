@@ -11,6 +11,7 @@ import {
 } from '@omne-harness/agent-contract'
 import {
   finalStanding,
+  nodePath,
   standing,
   start,
   step,
@@ -158,6 +159,11 @@ export class GraphDecider {
   ): LoopFinalStanding {
     this.wake(view, answers)
     return finalStanding(this.graph, this.state)
+  }
+
+  nodeOf(call: number): string | null {
+    const asked = this.calls[call - 1]
+    return asked === undefined ? null : nodePath(asked.place)
   }
 
   standing(): Readonly<{ graph: LoopStanding; detached: readonly DetachedStanding[] }> {

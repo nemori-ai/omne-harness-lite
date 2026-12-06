@@ -13,6 +13,7 @@ import type {
   CallBinding,
   ControlProgress,
   InputBatch,
+  RunCallRecord,
   RunEnd,
   RunTerminal,
   Waiting,
@@ -34,6 +35,7 @@ import {
 } from './call-state.ts'
 import { validateControlProgress } from './control-state.ts'
 import {
+  callRecordFields,
   equalValue,
   evidenceFields,
   inconsistent,
@@ -82,6 +84,7 @@ export type SessionLogConsequence =
       disposition: DurableEvidence
       end: RunEnd | null
     }>
+  | Readonly<{ kind: 'call-recorded'; record: RunCallRecord }>
   | Readonly<{ kind: 'observed' }>
 export type SessionLogObservation = Omit<SessionAccess<never>, 'principal'> &
   Readonly<{
@@ -242,25 +245,18 @@ function projectObservation(
           other: consequence.other,
         })
         break
-      case 'waiting': {
-        const calls = consequence.waiting.flatMap(wait => {
-          if (wait.kind !== 'producer') return []
-          const record = draft.callRegistrations?.find(
-            item =>
-              item.registration.kind === 'associated' &&
-              equalValue(item.registration.binding, wait.binding),
-          )
-          if (record === undefined) missingAt('waiting.registration')
-          return [{ consumption: record.consumption, position: wait.position }]
-        })
+      case 'waiting':
         append({
           kind: 'extension.passage',
           run: observation.run,
-          calls,
+          calls: producerWaits(draft, consequence.waiting),
           other: consequence.waiting.filter(wait => wait.kind !== 'producer'),
         })
         break
-      }
+      case 'call-recorded':
+        callRecordFields(consequence.record)
+        append({ kind: 'run.call-recorded', run: observation.run, record: consequence.record })
+        break
       case 'control':
         validateControlProgress(draft, consequence.progress)
         append({ kind: 'control.progress', progress: consequence.progress, fact: null })
@@ -291,6 +287,19 @@ function projectObservation(
     ),
   )
   return entries(out)
+}
+
+function producerWaits(draft: WorkSnapshot, waiting: readonly Waiting[]) {
+  return waiting.flatMap(wait => {
+    if (wait.kind !== 'producer') return []
+    const record = draft.callRegistrations?.find(
+      item =>
+        item.registration.kind === 'associated' &&
+        equalValue(item.registration.binding, wait.binding),
+    )
+    if (record === undefined) missingAt('waiting.registration')
+    return [{ consumption: record.consumption, position: wait.position }]
+  })
 }
 
 // A Run's end: its terminal entries while it is the current Run, an annotation on its history once it is not.

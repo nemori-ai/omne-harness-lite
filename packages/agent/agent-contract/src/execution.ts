@@ -14,7 +14,7 @@ import type {
 } from './evaluation.ts'
 import type { LoopExtensionDeclaration } from './extensions.ts'
 import type { LoopAttendance } from './loop-unattended.ts'
-import type { LoopClosing } from './loop-record-shape.ts'
+import type { LoopAnswer, LoopClosing, LoopData } from './loop-record-shape.ts'
 import type {
   Access,
   Adoption,
@@ -169,6 +169,13 @@ export type AgentEventBody =
       basis: DurableEvidence
     }>
   | Readonly<{ kind: 'unassociated'; consumption: ConsumptionId; basis: DurableEvidence }>
+  | Readonly<{
+      kind: 'call-recorded'
+      call: number
+      node: string
+      request: LoopData
+      answer: LoopAnswer
+    }>
 export type AgentEvent = Readonly<{
   execution: AgentExecutionId
   sequence: string

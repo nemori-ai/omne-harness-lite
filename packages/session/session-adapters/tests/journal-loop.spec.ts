@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { NO_STANDING } from '@omne-harness/agent-contract/testing'
 import { describe, expect, it } from 'vitest'
 import {
@@ -302,6 +303,37 @@ describe('a loop execution in the Session log', () => {
     })
     ok(await append(s, 'send-a', { append: [sent(first)], effects: [effectOf(a)] }))
     expect((await read(s)).entries.at(-1)).toEqual(sent(first))
+  })
+
+  it('keeps what a call of the loop left for a person: its node and the digests of what it was asked and how it ended (C311)', async () => {
+    const s = await loopScene('loop-recorded')
+    const request = { name: 'read_file', arguments: { path: 'NOTES.md' } }
+    const answer = { kind: 'inline' as const, value: { ok: false, blocked: true, text: 'no' } }
+    const event = { kind: 'call-recorded' as const, call: 1, node: 'fan/read', request, answer }
+    const next = { ...event, call: 2, node: 'fan/write' }
+    const { write } = await taking(s, 1)
+    ok(await append(s, 'take', { ...write, events: [...(write.events ?? []), event, next] }))
+    const events = ok(await s.view.journal.output.read({ ...at(s), after: null, limit: 10 }))
+    if (events.kind !== 'page') throw new Error('the events are unavailable')
+    expect(events.events.map(each => each.body)).toContainEqual(event)
+    for (const each of events.events)
+      ok(
+        await s.backend.controls.interpret({
+          ...at(s),
+          sequence: each.sequence,
+          operation: operationId(`interpret-${each.sequence}`),
+        }),
+      )
+    const digest = (value: unknown) => createHash('sha256').update(canonical(value)).digest('hex')
+    const records = s.backend.controls
+      .entriesOf(s.access.tenant, s.access.session)
+      .filter(row => row.kind === 'run.call-recorded')
+      .map(row => rowData(row)['record'])
+    const kept = { request: digest(request), outcome: { kind: 'inline', answer: digest(answer) } }
+    expect(records).toEqual([
+      { call: 1, node: 'fan/read', ...kept },
+      { call: 2, node: 'fan/write', ...kept },
+    ])
   })
 
   it('ends a failed loop with a reason Session reads as a node failure', async () => {

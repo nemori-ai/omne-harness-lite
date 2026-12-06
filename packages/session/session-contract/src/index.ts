@@ -57,6 +57,7 @@ export type {
   ResidentTool,
   ResultConsumption,
   RoutedInput,
+  RunCallRecord,
   RunEnd,
   RunFailure,
   RunStanding,

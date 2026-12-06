@@ -1327,7 +1327,7 @@ import type { AgentDefinition } from './definition.ts';
 import type { AgentConclusion, Failure, InputBatch, ProducedResult, Reply, Waiting } from './evaluation.ts';
 import type { LoopExtensionDeclaration } from './extensions.ts';
 import type { LoopAttendance } from './loop-unattended.ts';
-import type { LoopClosing } from './loop-record-shape.ts';
+import type { LoopAnswer, LoopClosing, LoopData } from './loop-record-shape.ts';
 import type { Access, Adoption, AgentExecutionId, AgentInstanceId, AgentInstant, AgentOperationId, AgentRegistrationId, Authority, ConsumptionId, DurableEvidence, ExecutionAttachmentId, ExecutionRevision, InputId, PassageId } from './identity.ts';
 import type { AgentJournalEntry } from './receiving.ts';
 export type ExecutionState = Readonly<{
@@ -1497,6 +1497,12 @@ export type AgentEventBody = Readonly<{
     kind: 'unassociated';
     consumption: ConsumptionId;
     basis: DurableEvidence;
+}> | Readonly<{
+    kind: 'call-recorded';
+    call: number;
+    node: string;
+    request: LoopData;
+    answer: LoopAnswer;
 }>;
 export type AgentEvent = Readonly<{
     execution: AgentExecutionId;

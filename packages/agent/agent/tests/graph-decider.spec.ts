@@ -436,6 +436,14 @@ describe('the standing an execution ends with (C311)', () => {
     expect(taken(woken)).toBe(1)
   })
 
+  it('names the node of each call it asked, and no node of a call it has not asked yet', () => {
+    const decider = official()
+    expect(decider.nodeOf(1)).toBe('take')
+    expect(decider.nodeOf(2)).toBeNull()
+    decider.wake({ fed: [1], calls: [] }, take)
+    expect(decider.nodeOf(2)).toBe('model')
+  })
+
   it('is folded from the whole record however far the decider lags behind it; the standing it lagged at is not it', () => {
     const conversing = {
       get: (call: number): LoopData =>

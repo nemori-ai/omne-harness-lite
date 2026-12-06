@@ -190,6 +190,7 @@
 - `RunAdoption` · 包 `@omne-harness/session-contract`
 - `RunAdoptionInput` · 包 `@omne-harness/session-contract`
 - `RunBoundaryView` · 包 `@omne-harness/session-contract`
+- `RunCallRecord` · 包 `@omne-harness/session-contract`
 - `RunEnd` · 包 `@omne-harness/session-contract`
 - `RunExecution` · 包 `@omne-harness/session-contract`
 - `RunFailure` · 包 `@omne-harness/session-contract`

@@ -129,6 +129,12 @@ export type RunFailure =
         | 'guard'
     }>
 export type RunStanding = Readonly<Record<string, unknown>>
+export type RunCallRecord = Readonly<{
+  call: number
+  node: string
+  request: string
+  outcome: Readonly<{ kind: string; answer: string }>
+}>
 export type RunEnd = Readonly<{
   conclusion: 'complete' | 'fail' | 'cancelled'
   failure: RunFailure | null

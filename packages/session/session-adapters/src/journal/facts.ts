@@ -33,7 +33,7 @@ import type {
 } from '@omne-harness/agent-contract'
 import type { Message } from '@omne-harness/message'
 import type { LlmModelRequest, ModelInvocationRef } from '@omne-harness/model-contract'
-import type { ProducedResult } from '@omne-harness/agent-contract'
+import type { LoopAnswer, LoopData, ProducedResult } from '@omne-harness/agent-contract'
 import type {
   ToolInvocationRef,
   ToolInvokeRequest,
@@ -250,6 +250,14 @@ export type FactBody =
       source: DurableEvidence
     }>
   | Readonly<{
+      kind: 'loop.call-recorded'
+      step: StepId
+      call: number
+      node: string
+      request: Ref<LoopData>
+      answer: Ref<LoopAnswer>
+    }>
+  | Readonly<{
       kind: 'handoff.prepared'
       handoff: HandoffReference
       // The step of the position it hands back to: the step still reads it.
@@ -438,6 +446,7 @@ const FACT_KINDS: readonly FactKind[] = Object.freeze([
   'target.bound',
   'target.unbound',
   'loop.entry',
+  'loop.call-recorded',
 ])
 
 const EVENT_OF: Readonly<Partial<Record<FactKind, string>>> = Object.freeze({
@@ -452,6 +461,7 @@ const EVENT_OF: Readonly<Partial<Record<FactKind, string>>> = Object.freeze({
   'intent.voided': 'voided',
   'target.unbound': 'unassociated',
   'finish.ended': 'ended',
+  'loop.call-recorded': 'call-recorded',
 })
 
 export type ExclusionReason = 'fence' | 'dropped' | 'handoff' | 'reception' | 'no-write'
@@ -599,6 +609,8 @@ export function factKey(fact: FactBody): string {
       return `reply/${fact.sequence}`
     case 'message.published':
       return `message/${fact.step}/${fact.message.digest}/${fact.source.record}`
+    case 'loop.call-recorded':
+      return `call-recorded/${fact.call}`
     case 'handoff.prepared':
     case 'handoff.resolved':
     case 'handoff.retired':

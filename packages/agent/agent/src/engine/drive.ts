@@ -217,7 +217,7 @@ export class LoopDrive<P, B extends ContentBlock> {
   readonly loop: DrivenLoop
   readonly backoffMs: number
   private readonly callLimit: number
-  private readonly decider: GraphDecider
+  readonly decider: GraphDecider
   readonly compactionProvider: CompactionProviderBinding
   readonly toolConcurrency: number
   private readonly endedFailed: (failure: LoopFailure) => void
