@@ -1,12 +1,14 @@
 // @module-tag slow
 import { afterEach, describe, expect, it } from 'vitest'
+import { straightLoop } from '@omne-harness/agent-contract/testing'
 import type {
+  AgentJournalReading,
   AgentLoopJournal,
   AgentMaterials,
   LoopData,
   LoopRecordEntry,
 } from '@omne-harness/agent-contract'
-import { agentMaterialsKey } from '@omne-harness/agent-cordis-contract/cordis'
+import { agentJournalKey, agentMaterialsKey } from '@omne-harness/agent-cordis-contract/cordis'
 import type { ContentBlock } from '@omne-harness/content-block'
 import { appendedTo, loopJournal, openLoop } from './loop-world.ts'
 import { preparedRequest, replyText, type W2World } from './w2-world.ts'
@@ -132,6 +134,37 @@ describe('a port that answers a call of the decider with a fault (Agent SPEC 187
       failure: {
         kind: 'node-failed',
         node: 'both/read',
+        category: 'rejected',
+        failureKind: 'invalid',
+      },
+    })
+  })
+
+  it('names the node of no call when the fault is of none, after calls were worked on', async () => {
+    let said = false
+    const w = await openLoop(worlds, straightLoop(['take', 'model'], { finish: 'said' }), {
+      model: () => {
+        said = true
+        return { parts: [replyText('said', 'said')], reason: 'stop' }
+      },
+      tool: () => ({ content: [] }),
+    })
+    type Inputs = Pick<AgentJournalReading<unknown>, 'inputs'>
+    const journal = w.ctx.get(agentJournalKey) as unknown as Inputs
+    const inputs = journal.inputs.bind(journal)
+    journal.inputs = input =>
+      said
+        ? Promise.resolve({ failure: { kind: 'invalid', field: 'watermark', reason: 'refused' } })
+        : inputs(input)
+    await w.createSession('fault-of-no-call')
+    await w.accept('in-1', 'go')
+    await w.until(() => w.endedRuns().length === 1, 20_000)
+    const [ended] = w.endedRuns()
+    expect(await w.runEnd(ended!.run)).toMatchObject({
+      conclusion: 'fail',
+      failure: {
+        kind: 'node-failed',
+        node: 'loop:tested',
         category: 'rejected',
         failureKind: 'invalid',
       },
