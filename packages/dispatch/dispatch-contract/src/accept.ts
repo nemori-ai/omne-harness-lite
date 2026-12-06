@@ -6,6 +6,8 @@ export type AcceptRefusal =
   | 'unknown-agent'
   | 'agent-not-master'
   | 'too-deep'
+  | 'no-such-workflow'
+  | 'input-unfit'
   | 'graph-refused'
   | 'loop-unfit'
   | 'shape-outside-subset'
@@ -28,6 +30,9 @@ export type AcceptFacts = Readonly<{
   /** The loop the request names, as Agent judges it against the target definition now; `none`: it names none. */
   loop: 'none' | 'fits' | 'unfit'
   graph: Readonly<{ kind: 'none' }> | GraphFact
+  definition:
+    | Readonly<{ kind: 'none' | 'absent' }>
+    | Readonly<{ kind: 'found'; misfit: string | null }>
 }>
 
 export type GraphFact =
@@ -36,18 +41,23 @@ export type GraphFact =
 
 export type AcceptDecision =
   | Readonly<{ kind: 'accept' }>
-  | Readonly<{ kind: 'refuse'; reason: Exclude<AcceptRefusal, 'graph-refused'> }>
+  | Readonly<{ kind: 'refuse'; reason: Exclude<AcceptRefusal, 'graph-refused' | 'input-unfit'> }>
+  | Readonly<{ kind: 'refuse'; reason: 'input-unfit'; detail: string }>
   | Readonly<{ kind: 'refuse'; reason: 'graph-refused'; problems: readonly string[] }>
 
 const problemsOf = ({ graph }: AcceptFacts): readonly string[] =>
   graph.kind === 'problems' ? graph.problems : []
 const layersOf = ({ graph }: AcceptFacts): number => (graph.kind === 'fits' ? graph.layers : 1)
+const misfitOf = ({ definition }: AcceptFacts): string | null =>
+  definition.kind === 'found' ? definition.misfit : null
 
 const CHECKS: readonly (readonly [(facts: AcceptFacts) => boolean, AcceptRefusal])[] = [
   [facts => !facts.permitted, 'not-permitted'],
   [facts => facts.dispatcher.archived, 'dispatcher-archived'],
   [facts => facts.agentType === null, 'unknown-agent'],
   [facts => facts.mode === 'handoff' && facts.agentType !== 'master', 'agent-not-master'],
+  [facts => facts.definition.kind === 'absent', 'no-such-workflow'],
+  [facts => misfitOf(facts) !== null, 'input-unfit'],
   [facts => problemsOf(facts).length > 0, 'graph-refused'],
   [facts => facts.mode !== 'handoff' && facts.dispatcher.room < layersOf(facts), 'too-deep'],
   [facts => facts.loop === 'unfit', 'loop-unfit'],
@@ -60,7 +70,7 @@ export function decideAccept(facts: AcceptFacts): AcceptDecision {
   const failed = CHECKS.find(([fails]) => fails(facts))
   if (failed === undefined) return { kind: 'accept' }
   const reason = failed[1]
-  return reason === 'graph-refused'
-    ? { kind: 'refuse', reason, problems: problemsOf(facts) }
-    : { kind: 'refuse', reason }
+  if (reason === 'graph-refused') return { kind: 'refuse', reason, problems: problemsOf(facts) }
+  if (reason === 'input-unfit') return { kind: 'refuse', reason, detail: misfitOf(facts) ?? '' }
+  return { kind: 'refuse', reason }
 }

@@ -383,7 +383,14 @@
 - `UtcInstantText` · `identity.d.ts`
 - `VisibleHistoryEntry` · `compaction.d.ts`
 - `VoidedIntent` · `evaluation.d.ts`
+- `WORKFLOW_FILE` · `workflow-definition.d.ts`
+- `WORKFLOW_GRAPH_FILE` · `workflow-definition.d.ts`
 - `Waiting` · `evaluation.d.ts`
+- `WorkflowDefinition` · `workflow-definition.d.ts`
+- `WorkflowDefinitionProblem` · `workflow-definition.d.ts`
+- `WorkflowDefinitionRefusal` · `workflow-definition.d.ts`
+- `WorkflowRules` · `workflow-definition.d.ts`
+- `WorkflowShape` · `workflow-definition.d.ts`
 - `acceptanceIn` · `snapshot.d.ts`
 - `admissionActionOf` · `identity.d.ts`
 - `admissionPassageOf` · `identity.d.ts`
@@ -424,6 +431,7 @@
 - `decodeReplyAdmissionPageCursor` · `identity.d.ts`
 - `decodeReplyAdmissionSequence` · `identity.d.ts`
 - `decodeStepId` · `identity.d.ts`
+- `decodeWorkflowDefinition` · `workflow-definition.d.ts`
 - `definitionImpact` · `effect.d.ts`
 - `definitionListing` · `definition.d.ts`
 - `definitionLoopStanding` · `loop-fit.d.ts`
@@ -487,6 +495,8 @@
 - `toolActionOf` · `identity.d.ts`
 - `unattendedLoopGraph` · `loop-unattended.d.ts`
 - `withLoopFacts` · `loop-fit.d.ts`
+- `workflowBodyContract` · `workflow-package.d.ts`
+- `workflowDefinitionCategoryDisplay` · `workflow-definition.d.ts`
 
 ## 入口 `./testing` · `testing.d.ts`
 
@@ -2025,6 +2035,33 @@ export declare function splitFrontmatter(text: string): Readonly<{
 export declare function frontmatterFields(file: string, yaml: string, known: readonly string[]): Read<Fields>;
 ```
 
+## 声明文件 `graph-package.d.ts`
+
+```ts
+import { type JsonValue, type PackageReader } from '@omne-harness/assets';
+import { type Fields, type Read } from './frontmatter.ts';
+export declare const GRAPH_BODY_LIMITS: Readonly<{
+    maxBytes: number;
+    maxDepth: 32;
+    maxItems: 4096;
+    maxMembers: 256;
+    maxStringLength: 65536;
+    maxNumberLength: 32;
+}>;
+export type GraphPackageFiles = Readonly<{
+    doc: string;
+    graph: string;
+    what: string;
+    fields: readonly string[];
+}>;
+export type GraphPackage = Readonly<{
+    fields: Fields;
+    description: string;
+    graph: JsonValue;
+}>;
+export declare function readGraphPackage(pkg: PackageReader, files: GraphPackageFiles): Promise<Read<GraphPackage>>;
+```
+
 ## 声明文件 `identity.d.ts`
 
 ```ts
@@ -2130,6 +2167,9 @@ export { agentBodyContract, agentDefinitionCategoryDisplay } from './body-contra
 export { LOOP_FILE, LOOP_POINT_ALLOWS, LOOP_GRAPH_FILE, OFFICIAL_LOOP_NAME, checkLoopGraph, decodeLoopDefinition, isLoopPointPosition, loopDefinitionCategoryDisplay, loopGraphProblemText, loopPointPosition, pointObjectProblem, } from './loop-definition.ts';
 export type { LoopDefinition, LoopDefinitionProblem, LoopDefinitionRefusal, LoopPointAllow, LoopPointDeclaration, } from './loop-definition.ts';
 export { loopBodyContract, loopDefinitionLayout } from './loop-package.ts';
+export { WORKFLOW_FILE, WORKFLOW_GRAPH_FILE, decodeWorkflowDefinition, workflowDefinitionCategoryDisplay, } from './workflow-definition.ts';
+export type { WorkflowDefinition, WorkflowDefinitionProblem, WorkflowDefinitionRefusal, WorkflowRules, WorkflowShape, } from './workflow-definition.ts';
+export { workflowBodyContract } from './workflow-package.ts';
 export { checkLoopExpression, evaluateLoopExpression } from './loop-expression.ts';
 export type * from './loop-graph.ts';
 export { loopExitRoutes, loopGraphData, loopNodeExits } from './loop-graph.ts';
@@ -2514,6 +2554,7 @@ export declare const LOOP_NODE_SUMMARIES: {
     readonly live_say: 'Says content into the open live call in call, as a directive, as context, or to speak. about names the delegation that it answers. answer tells if the call took it, saw it before (with its outcome), refused it (why) or was unavailable (why).';
     readonly live_end: 'Asks the open live call in call to end. Its end comes back as the last input of that call. When a loop reaches its end with a call still open, the run asks the call to end and waits.';
     readonly agent: 'Gives instruction to the agent in agent, with loop, expectation and shape when given. answer has ok, text and data of its report, and withdrawn when the work was withdrawn. With detach true, it runs in the background like a detached tool.';
+    readonly workflow: 'Runs the published workflow definition in name on input. answer has ok, text and data of its outcome, and withdrawn when it was interrupted. With detach true, it runs in the background like a detached tool.';
     readonly finish: 'Ends the run, and says reply when given. The node leaves by vetoed when a veto stops the end.';
     readonly fail: 'Ends the run as failed, because of reason. cause cannot-fit says that the loop does not fit the session.';
 };
@@ -2909,6 +2950,37 @@ export declare const LOOP_DEFINITION_CATALOG: {
             }
         ];
     };
+    readonly workflow: {
+        readonly where: 'anywhere';
+        readonly fields: {
+            readonly name: LoopFieldRule;
+            readonly input: LoopFieldRule;
+            readonly detach: LoopFieldRule;
+        };
+        readonly outcomes: readonly [
+            "result",
+            "failed",
+            "withdrawn",
+            "blocked"
+        ];
+        readonly uses: readonly [
+            {
+                readonly of: 'tool';
+                readonly name: 'DynamicWorkflow';
+            },
+            {
+                readonly of: 'workflow';
+                readonly field: 'name';
+            }
+        ];
+        readonly variants: readonly [
+            {
+                field: string;
+                equals: boolean;
+                outcomes: string[];
+            }
+        ];
+    };
     readonly finish: {
         readonly where: 'top';
         readonly fields: {
@@ -2996,9 +3068,14 @@ export type LoopDefinitionProblem = Readonly<{
 }>;
 export declare const LOOP_POINT_POSITION: RegExp;
 export { OFFICIAL_LOOP_NAME };
+type Plain = Readonly<Record<string, unknown>>;
 type Decoded<Value> = Outcome<Value, LoopDefinitionProblem>;
+export declare const isPlain: (value: unknown) => value is Plain;
+export declare const unread: (value: Plain, known: readonly string[]) => string | undefined;
+export declare function freezeDeep<T>(value: T): T;
 export declare const loopGraphProblemText: ({ node, exit, reason }: LoopGraphProblem) => string;
 export declare function checkLoopGraph(value: unknown, points: readonly LoopPointDeclaration[]): Outcome<LoopData, string>;
+export declare function plainOf(body: unknown): Plain | undefined;
 export declare const loopPointPosition: (loop: string, point: string) => LoopPointPosition;
 export declare const isLoopPointPosition: (value: unknown) => value is LoopPointPosition;
 export declare function pointObjectProblem(point: LoopPointDeclaration, object: unknown): Promise<string | null>;
@@ -3072,8 +3149,8 @@ export declare function loopNeeds(graph: LoopGraph, catalog: LoopNodeCatalog): L
 export declare function loopFit(loop: string, needs: LoopNeeds, standing: LoopStanding): LoopFit;
 export declare function loopGraphDispatches(graph: LoopRegion): boolean;
 export declare function loopGraphNeeds(graph: LoopData, catalog: LoopNodeCatalog): LoopNeeds;
-export type LoopAsks = Pick<LoopNeeds, 'definitions' | 'modelKinds'>;
-export type LoopFacts = Pick<LoopStanding, 'definitions' | 'modelKinds'>;
+export type LoopAsks = Pick<LoopNeeds, 'definitions' | 'modelKinds' | 'workflows'>;
+export type LoopFacts = Pick<LoopStanding, 'definitions' | 'modelKinds' | 'workflows'>;
 export declare const withLoopFacts: (standing: LoopStanding, facts: LoopFacts) => LoopStanding;
 export declare function definitionLoopStanding(definition: Pick<AgentDefinition, 'references' | 'defaultLoop' | 'allowedLoops'>): LoopStanding;
 export declare function loopLackText(lack: LoopLack): string;
@@ -5402,4 +5479,45 @@ export { describeMaterial, entryPage, materialDigest, receivedEntriesOf, } from 
 export { sampleCompactionInput, sampleCompactionAdoption } from './testing-compaction.ts';
 export { graphLoops, unchosenLoops } from './testing-loops.ts';
 export { HEARD_POINT, NO_STANDING, hearThen, reactLoop, straightLoop, type LoopEnd, type LoopStep, } from './testing-graphs.ts';
+```
+
+## 声明文件 `workflow-definition.d.ts`
+
+```ts
+import { type CategoryDisplay, type JudgeContext } from '@omne-harness/assets';
+import { type Outcome } from '@omne-harness/operation-result';
+import type { LoopNodeCatalog } from './loop-catalog.ts';
+import type { LoopData } from './loop-record.ts';
+export declare const WORKFLOW_FILE = "WORKFLOW.md";
+export declare const WORKFLOW_GRAPH_FILE = "workflow.json";
+export type WorkflowShape = Readonly<Record<string, unknown>>;
+export type WorkflowDefinition = Readonly<{
+    name: string;
+    summary: string;
+    description: string;
+    graph: LoopData;
+    input: WorkflowShape | null;
+    outcome: WorkflowShape | null;
+}>;
+export type WorkflowRules = Readonly<{
+    catalog: LoopNodeCatalog;
+    shapeDefect(shape: WorkflowShape, of: 'input' | 'outcome'): string | null;
+}>;
+export type WorkflowDefinitionRefusal = 'invalid-name' | 'name-mismatch' | 'invalid-summary' | 'invalid-description' | 'invalid-graph' | 'invalid-shape' | 'unknown-field';
+export type WorkflowDefinitionProblem = Readonly<{
+    code: WorkflowDefinitionRefusal;
+    reason: string;
+}>;
+type Decoded<Value> = Outcome<Value, WorkflowDefinitionProblem>;
+export declare function decodeWorkflowDefinition(rules: WorkflowRules, body: unknown, context?: JudgeContext): Decoded<WorkflowDefinition>;
+export declare function workflowDefinitionCategoryDisplay(rules: WorkflowRules): CategoryDisplay;
+export {};
+```
+
+## 声明文件 `workflow-package.d.ts`
+
+```ts
+import { type SyncBodyContract } from '@omne-harness/assets';
+import { type WorkflowRules } from './workflow-definition.ts';
+export declare function workflowBodyContract(rules: WorkflowRules): SyncBodyContract;
 ```

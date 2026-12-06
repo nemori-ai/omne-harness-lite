@@ -16,7 +16,11 @@ import type {
 } from './loop-ports.ts'
 import type { LoopData } from './loop-record.ts'
 
-const GIVEN: LoopFacts = { definitions: { kind: 'any' }, modelKinds: { kind: 'any' } }
+const GIVEN: LoopFacts = {
+  definitions: { kind: 'any' },
+  modelKinds: { kind: 'any' },
+  workflows: { kind: 'any' },
+}
 
 const unchosen: Failure = {
   kind: 'unavailable',

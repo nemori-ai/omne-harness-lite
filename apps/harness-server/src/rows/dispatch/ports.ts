@@ -5,6 +5,7 @@ import type {
   DispatchReports,
   DispatchSessions,
   ReportWaits,
+  WorkflowHeld,
 } from '@omne-harness/dispatch'
 import { sessionOfDispatch } from '@omne-harness/dispatch-session'
 import type { PrincipalVerifier } from '@omne-harness/identity'
@@ -27,6 +28,7 @@ import { tenantCodec, type TenantId as LegalTenant } from '@omne-harness/legal-i
 import type { AgentDefinitionCatalog } from '../agent-adoptions/definition-catalog.ts'
 import type { LoopLayers } from '../agent-loops/catalog.ts'
 import { loopTarget } from '../session-access/loops.ts'
+import { oneWorkflow } from './workflows.ts'
 import { verifySessionWork } from '../tool-runtime/session-work.ts'
 import type { DispatcherTurns, DispatchHolder } from './holder.ts'
 
@@ -110,6 +112,7 @@ export function definitionsOf(
     turn: Parameters<AgentDefinitionCatalog['loopStandingOf']>[2] | null,
     asks: LoopAsks,
   ) => Promise<LoopFacts | undefined> = async () => undefined,
+  workflows: (tenant: LegalTenant) => Promise<LoopLayers | undefined> = async () => undefined,
 ): AgentDefinitions {
   const turnOf = async (tenant: LegalTenant, dispatcher: SessionRef) =>
     turns === undefined ? null : await turns()?.(tenant, dispatcher)
@@ -144,6 +147,17 @@ export function definitionsOf(
       if (at === undefined) return UNAVAILABLE
       const fit = await workflowFit(graph, at.standing, at.given)
       return fit === undefined ? UNAVAILABLE : { kind: 'read', value: fit }
+    },
+    async workflowOf(tenant, name) {
+      const legal = tenantCodec.parse(tenant)
+      if (!legal.ok) return { kind: 'read', value: null }
+      const layers = await workflows(legal.value)
+      const one = layers === undefined ? undefined : await oneWorkflow(layers, name)
+      if (one === undefined || !('ok' in one)) return UNAVAILABLE
+      if (one.ok?.kind !== 'held') return { kind: 'read', value: null }
+      const { version, definition } = one.ok
+      const { graph, input, outcome } = definition
+      return { kind: 'read', value: { version, graph, input, outcome } as WorkflowHeld }
     },
     async typeOf(tenant, name, dispatcher) {
       const legal = tenantCodec.parse(tenant)

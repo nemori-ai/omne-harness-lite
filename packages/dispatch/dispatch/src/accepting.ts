@@ -2,6 +2,7 @@ import {
   decideAccept,
   dispatchLoopKey,
   dispatchRequestSchema,
+  inputMisfit,
   reportShapeDefect,
   type AcceptDecision,
   type AcceptFacts,
@@ -13,7 +14,7 @@ import {
 } from '@omne-harness/dispatch-contract'
 import { INVALID, UNAVAILABLE, UNKNOWN, done, type Environment } from './answers.ts'
 import { dispatchIdOf } from './identity.ts'
-import type { ContextMoment, PortRead } from './ports.ts'
+import type { ContextMoment, PortRead, WorkflowHeld } from './ports.ts'
 
 const NO_COPY: PortRead<ContextMoment> = { kind: 'read', value: { kind: 'none' } }
 const CONFLICT = { kind: 'refused', reason: 'conflict' } as const
@@ -27,23 +28,62 @@ type LoopJudged =
 const NO_LOOP: LoopJudged = { fact: 'none' }
 const NO_GRAPH: AcceptFacts['graph'] = { kind: 'none' }
 
+type Defined =
+  | Readonly<{ kind: 'none' | 'absent' }>
+  | Readonly<{ kind: 'found'; name: string; held: WorkflowHeld }>
+const NOT_DEFINED: Defined = { kind: 'none' }
+
 type Judged = Readonly<{
   facts: AcceptFacts
   agent: string
   context: string | null
   loop: LoopJudged
+  defined: Defined
 }>
 
 /** What a request asks for besides its definition: a workflow hands in a graph, and names no loop, expectation or shape. */
-const askedOf = (request: DispatchRequest) =>
-  request.mode === 'workflow'
-    ? { loop: { graph: request.graph }, name: null, expectation: null, shape: null }
-    : {
-        loop: null,
-        name: request.loop ?? null,
-        expectation: request.expectation ?? null,
-        shape: request.shape ?? null,
-      }
+function askedOf(request: DispatchRequest) {
+  if (request.mode !== 'workflow') {
+    const name = request.loop ?? null
+    const key = dispatchLoopKey(name === null ? null : { name })
+    const { expectation = null, shape = null } = request
+    return { loop: null, key, name, expectation, shape }
+  }
+  const rest = { name: null, expectation: null, shape: null }
+  if ('definition' in request) {
+    const key = dispatchLoopKey({ definition: { name: request.definition } })
+    return { loop: null, key, ...rest }
+  }
+  const loop = { graph: request.graph }
+  return { loop, key: dispatchLoopKey(loop), ...rest }
+}
+
+const definitionOf = (request: DispatchRequest): string | null =>
+  request.mode === 'workflow' && 'definition' in request ? request.definition : null
+
+async function definedOf(
+  env: Environment,
+  ctx: CallContext,
+  request: DispatchRequest,
+): Promise<Defined | null> {
+  const name = definitionOf(request)
+  if (name === null) return NOT_DEFINED
+  const read = await env.definitions.workflowOf(ctx.tenant, name)
+  if (read.kind !== 'read') return null
+  return read.value === null ? { kind: 'absent' } : { kind: 'found', name, held: read.value }
+}
+
+function graphOf(request: DispatchRequest, defined: Defined) {
+  if (request.mode !== 'workflow') return undefined
+  if ('graph' in request) return request.graph
+  return defined.kind === 'found' ? defined.held.graph : undefined
+}
+
+function definitionFact(request: DispatchRequest, defined: Defined): AcceptFacts['definition'] {
+  if (defined.kind !== 'found') return defined
+  const { input } = defined.held
+  return { kind: 'found', misfit: input === null ? null : inputMisfit(input, request.instruction) }
+}
 
 /** A loop is judged against a definition the tenant sees (`seen`); without one the refusal is of the definition. Null: not readable now. */
 async function loopJudged(
@@ -66,12 +106,12 @@ async function loopJudged(
 async function graphJudged(
   env: Environment,
   ctx: CallContext,
-  request: DispatchRequest,
+  graph: ReturnType<typeof graphOf>,
   agent: string,
   seen: boolean,
 ): Promise<AcceptFacts['graph'] | null> {
-  if (request.mode !== 'workflow' || !seen) return NO_GRAPH
-  const asked = { graph: request.graph, agent }
+  if (graph === undefined || !seen) return NO_GRAPH
+  const asked = { graph, agent }
   const fit = await env.definitions.graphFit(ctx.tenant, asked, ctx.session)
   return fit.kind === 'read' ? fit.value : null
 }
@@ -101,9 +141,11 @@ async function factsOf(
   const { dispatcher, open, agent, agentType } = found
   const { tenant, session } = ctx
   const seen = agentType !== null
+  const defined = await definedOf(env, ctx, request)
+  if (defined === null) return null
   const [loop, graph] = await Promise.all([
     loopJudged(env, ctx, request, agent, seen),
-    graphJudged(env, ctx, request, agent, seen),
+    graphJudged(env, ctx, graphOf(request, defined), agent, seen),
   ])
   if (loop === null || graph === null) return null
   const spawn = request.mode === 'spawn'
@@ -119,9 +161,10 @@ async function factsOf(
     contextCopy: copy.value.kind === 'moment' ? 'given' : copy.value.kind,
     loop: loop.fact,
     graph,
+    definition: definitionFact(request, defined),
   }
   const context = copy.value.kind === 'moment' ? copy.value.moment : null
-  return { facts, agent, context, loop }
+  return { facts, agent, context, loop, defined }
 }
 
 /** What is wrong is said only with the refusal it explains: each place of a graph on its own line. */
@@ -129,6 +172,7 @@ function refusalOf(decision: Extract<AcceptDecision, { kind: 'refuse' }>, loop: 
   const { reason } = decision
   if ('problems' in decision)
     return { kind: 'refused', reason, detail: decision.problems.join('\n') } as const
+  if ('detail' in decision) return { kind: 'refused', reason, detail: decision.detail } as const
   return reason === 'loop-unfit' && loop.fact === 'unfit'
     ? ({ kind: 'refused', reason, detail: loop.detail } as const)
     : ({ kind: 'refused', reason } as const)
@@ -145,10 +189,10 @@ function keptOffer(env: Environment, ctx: CallContext, request: DispatchRequest,
     request,
     request.mode === 'workflow' ? known.agent : request.agent,
   )
-  const name = asked.name === null ? null : { name: asked.name }
-  if (dispatchLoopKey(known.loop) !== dispatchLoopKey(asked.loop ?? name)) return CONFLICT
-  if (JSON.stringify(known.shape) !== JSON.stringify(proposed.shape)) return CONFLICT
-  return { offer: Object.freeze({ ...proposed, loop: known.loop }) } satisfies Offer
+  if (dispatchLoopKey(known.loop) !== asked.key) return CONFLICT
+  const shape = definitionOf(request) === null ? proposed.shape : known.shape
+  if (JSON.stringify(known.shape) !== JSON.stringify(shape)) return CONFLICT
+  return { offer: Object.freeze({ ...proposed, shape, loop: known.loop }) } satisfies Offer
 }
 
 async function judgedOffer(env: Environment, ctx: CallContext, request: DispatchRequest) {
@@ -158,8 +202,16 @@ async function judgedOffer(env: Environment, ctx: CallContext, request: Dispatch
   const decision = decideAccept(judged.facts)
   if (decision.kind === 'refuse') return refusalOf(decision, judged.loop)
   const proposed = candidate(env, ctx, request, judged.agent)
+  const { context, defined } = judged
+  if (defined.kind === 'found') {
+    const { name, held } = defined
+    const loop = { graph: held.graph, definition: { name, version: held.version } }
+    return {
+      offer: Object.freeze({ ...proposed, context, loop, shape: held.outcome }),
+    } satisfies Offer
+  }
   const loop = judged.loop.fact === 'fits' ? judged.loop.loop : proposed.loop
-  return { offer: Object.freeze({ ...proposed, context: judged.context, loop }) } satisfies Offer
+  return { offer: Object.freeze({ ...proposed, context, loop }) } satisfies Offer
 }
 
 function candidate(

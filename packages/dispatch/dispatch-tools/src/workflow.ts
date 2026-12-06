@@ -2,10 +2,14 @@ import {
   LOOP_DEFINITION_CATALOG,
   loopGraphGuide,
   narrowLoopCatalog,
+  type WorkflowRules,
 } from '@omne-harness/agent-contract'
 import {
   TEXT_CEILING,
   dispatchIdSchema,
+  inputShapeDefect,
+  loopNameSchema,
+  reportShapeDefect,
   type Dispatch,
   type DispatchId,
   type Outcome,
@@ -45,11 +49,17 @@ export const WORKFLOW_NODE_CATALOG = narrowLoopCatalog(LOOP_DEFINITION_CATALOG, 
     'decide',
     'generate',
     'agent',
+    'workflow',
     'finish',
     'fail',
   ],
   without: ['wait', 'detach'],
   required: { finish: ['reply'] },
+})
+
+export const WORKFLOW_DEFINITION_RULES: WorkflowRules = Object.freeze({
+  catalog: WORKFLOW_NODE_CATALOG,
+  shapeDefect: (shape, of) => (of === 'input' ? inputShapeDefect(shape) : reportShapeDefect(shape)),
 })
 
 const workflowAdoption = describedAdoption({
@@ -66,16 +76,24 @@ type WorkflowCommandName = (typeof workflowCommandNames)[number]
 
 const shapes = {
   help: z.strictObject({ name: z.enum(workflowCommandNames).optional() }),
-  run: z.strictObject({
-    graph: z
-      .record(z.string(), z.json())
-      .describe('The graph: { start, vars?, nodes }. help tells how to write one.'),
-    input: z
-      .string()
-      .min(1)
-      .max(TEXT_CEILING)
-      .describe('The one input of the run: what its take node takes.'),
-  }),
+  run: z
+    .strictObject({
+      graph: z
+        .record(z.string(), z.json())
+        .optional()
+        .describe('The graph: { start, vars?, nodes }. help tells how to write one.'),
+      name: loopNameSchema
+        .optional()
+        .describe('The name of a published workflow definition, in place of a graph.'),
+      input: z
+        .string()
+        .min(1)
+        .max(TEXT_CEILING)
+        .describe('The one input of the run: what its take node takes.'),
+    })
+    .refine(asked => (asked.graph === undefined) !== (asked.name === undefined), {
+      message: 'give a graph or the name of a workflow definition, one of the two',
+    }),
   stop: z.strictObject({
     dispatch: dispatchIdSchema.describe('The dispatch of the workflow: Agents list shows it.'),
   }),
@@ -88,7 +106,7 @@ type RunArguments = Extract<WorkflowArguments, { command: 'run' }>
 
 const summaries: Readonly<Record<WorkflowCommandName, string>> = {
   help: 'Read command usage, how to write a graph and the nodes a workflow has.',
-  run: 'Run a graph once in a session of its own, in the background. Nothing runs unless the whole graph checks; its outcome comes back later as a reminder.',
+  run: 'Run a graph, or a published workflow definition by its name, once in a session of its own, in the background. Nothing runs unless the whole graph checks; its outcome comes back later as a reminder.',
   stop: 'Stop a workflow this session ran: its run is cancelled and every node still at work is withdrawn. The outcome comes once every node has its end.',
 }
 
@@ -106,7 +124,8 @@ const guide = [
   '',
   'run checks the whole graph before anything runs: against the nodes above, and whether every tool, agent definition and workflow it names is one this session can use now. If one place is wrong nothing runs, and the failure lists every place.',
   'The graph runs once, in a session of its own that nobody attends, under the agent definition of this session and with the permission mode it has now. The input of run is its one input: the take node takes it. The reply of the finish node is the outcome of the call; a run that fails says the node it stopped at.',
-  'A graph with an agent node needs two layers of sessions below this one, any other graph one.',
+  'run takes a graph, or the name of a published workflow definition: then its graph is the one that runs, and the input is held to the shape the definition declares.',
+  'A graph with an agent node or a workflow node needs two layers of sessions below this one, any other graph one.',
   'run is in the background from the start: give it an intent that says what the workflow does, and do not poll. The outcome wakes you as a reminder.',
   'To stop a workflow, use stop with its dispatch, or BkgToolCalls terminate on its call: either one stops it the same way. After stop, the outcome of the run call says it was interrupted, by whom, which nodes finished and which were stopped; it comes once every node has its end. After terminate the run call has ended and no outcome follows: stop with its dispatch reads the same facts.',
 ].join('\n')
@@ -129,12 +148,10 @@ const RUN_CLOSED_RESULT =
 export const runExecutor = dispatchingExecutor<RunArguments>({
   command: 'DynamicWorkflow.run',
   closed: RUN_CLOSED_RESULT,
-  request: ({ params }, call) => ({
-    mode: 'workflow',
-    graph: params.graph,
-    instruction: params.input,
-    call,
-  }),
+  request: ({ params: { graph, name, input } }, call) => {
+    const asked = { mode: 'workflow' as const, instruction: input, call }
+    return name === undefined ? { ...asked, graph: graph ?? null } : { ...asked, definition: name }
+  },
 })
 
 const STOPPING =

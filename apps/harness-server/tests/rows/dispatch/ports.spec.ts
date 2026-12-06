@@ -107,6 +107,7 @@ const NO_STANDING = async () => null
 const GIVEN = async (): Promise<LoopFacts> => ({
   definitions: { kind: 'any' },
   modelKinds: { kind: 'any' },
+  workflows: { kind: 'any' },
 })
 
 describe('whether a loop fits an Agent definition, as the dispatching session sees both (DP-13)', () => {
@@ -181,6 +182,7 @@ describe('whether a loop fits an Agent definition, as the dispatching session se
       return {
         definitions: { kind: 'listed', names: [] },
         modelKinds: { kind: 'listed', kinds: [] },
+        workflows: { kind: 'listed', names: [] },
       }
     }
     expect(await fit(open, 'careful', layers, none)).toEqual({
@@ -470,5 +472,57 @@ describe('the ports the contributing rows mount', () => {
     expect(asked).toEqual([[T, S, 'call-1']])
     holder.copies = null
     expect(await copies.moment(T, S, 'call-1')).toEqual({ kind: 'unavailable' })
+  })
+})
+
+describe('the workflow definition a name stands for, as the tenant of the dispatching session holds it (C309)', () => {
+  const GRAPH = {
+    start: 'take',
+    vars: {},
+    nodes: {
+      take: { kind: 'take', exits: { taken: { to: 'end' } } },
+      end: { kind: 'finish', reply: "'done'", exits: { vetoed: { to: 'end', back: 'budget' } } },
+    },
+  }
+  const SHAPE = {
+    type: 'object',
+    properties: { city: { type: 'string' } },
+    required: ['city'],
+    additionalProperties: false,
+  }
+  const triage = { name: 'triage', summary: 'Sorts the items it is given.', graph: GRAPH }
+  const asking = { ...triage, name: 'asking', graph: { ...GRAPH, start: 'nowhere' } }
+  const held = (fault?: 'candidates') => async () =>
+    layersOf(
+      [
+        { name: 'triage', version: 'sha256:v7', body: { ...triage, input: SHAPE } },
+        { name: 'off', disabled: true, body: { ...triage, name: 'off' } },
+        { name: 'asking', body: asking },
+      ],
+      fault,
+      'WorkflowDefinition',
+    )
+  const of = (name: string, layers: () => Promise<LoopLayers | undefined> = held()) =>
+    definitionsOf(() => undefined, undefined, undefined, undefined, layers).workflowOf(
+      textOf(A),
+      name,
+    )
+
+  it('gives its exact version, its graph and the shapes it declares', async () => {
+    expect(await of('triage')).toEqual({
+      kind: 'read',
+      value: { version: 'sha256:v7', graph: GRAPH, input: SHAPE, outcome: null },
+    })
+  })
+
+  it('gives none for a name the tenant holds no definition by, or one that is turned off', async () => {
+    expect(await of('nope')).toEqual({ kind: 'read', value: null })
+    expect(await of('off')).toEqual({ kind: 'read', value: null })
+  })
+
+  it('is unavailable while the layers cannot be read, or what is held does not read as a workflow definition: nothing is assumed', async () => {
+    expect(await of('triage', async () => undefined)).toEqual({ kind: 'unavailable' })
+    expect(await of('triage', held('candidates'))).toEqual({ kind: 'unavailable' })
+    expect(await of('asking')).toEqual({ kind: 'unavailable' })
   })
 })

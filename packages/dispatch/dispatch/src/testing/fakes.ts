@@ -17,6 +17,7 @@ import type {
   ContextMoment,
   DispatchAuthority,
   LoopFitAnswer,
+  WorkflowHeld,
 } from '../ports.ts'
 import type {
   CancelAnswer,
@@ -234,13 +235,24 @@ export function fakeDefinitions(
     fitAsked: readonly unknown[]
     graph(next: GraphFact | 'unreadable'): void
     graphAsked: readonly unknown[]
+    workflow(name: string, next: WorkflowHeld | 'unreadable'): void
+    workflowAsked: readonly unknown[]
   }> {
   let canRead = true
   let fit: LoopFitAnswer | 'unreadable' = { kind: 'fits', basis: FAKE_LOOP_BASIS }
   let graphFit: GraphFact | 'unreadable' = { kind: 'fits', layers: 1 }
   const fitAsked: unknown[] = []
   const graphAsked: unknown[] = []
+  const workflows = new Map<string, WorkflowHeld | 'unreadable'>()
+  const workflowAsked: unknown[] = []
   return {
+    workflow: (name, next) => void workflows.set(name, next),
+    workflowAsked,
+    workflowOf: async (tenant, name) => {
+      workflowAsked.push([tenant, name])
+      const held = workflows.get(name) ?? null
+      return held === 'unreadable' ? { kind: 'unavailable' } : { kind: 'read', value: held }
+    },
     readable: on => void (canRead = on),
     loop: next => void (fit = next),
     fitAsked,

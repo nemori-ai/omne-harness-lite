@@ -88,6 +88,15 @@ describe('where one input is now, folded from the log alone (SE-33)', () => {
     })
   })
 
+  it('answered by a Run that took it and completed, whether its reply came after the take, before it, or not at all', () => {
+    const answered = { kind: 'answered', run: R1, terminal: 'completed' }
+    const silent = [routed(), started(R1), taken(R1, I), terminal(R1, 'completed')]
+    expect(fate(...silent)).toEqual(answered)
+    const early = [routed(), started(R1), reply(), taken(R1, I), terminal(R1, 'completed')]
+    expect(fate(...early)).toEqual(answered)
+    expect(fate(...silent, archived())).toEqual(answered)
+  })
+
   it('settled by the archive or the freeze while it was pending or taken', () => {
     expect(fate(routed(), archived())).toEqual({ kind: 'settled', by: 'archived', run: null })
     expect(fate(routed(), started(R1), taken(R1, I), archived())).toEqual({

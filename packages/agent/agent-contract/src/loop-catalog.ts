@@ -268,6 +268,20 @@ export const LOOP_DEFINITION_CATALOG = {
     ],
     variants: [DETACHED],
   },
+  workflow: {
+    where: 'anywhere',
+    fields: {
+      name: expression(true),
+      input: expression(true),
+      detach: literal(z.literal(true)),
+    },
+    outcomes: ['result', 'failed', 'withdrawn', 'blocked'],
+    uses: [
+      { of: 'tool', name: 'DynamicWorkflow' },
+      { of: 'workflow', field: 'name' },
+    ],
+    variants: [DETACHED],
+  },
   finish: {
     where: 'top',
     fields: { reply: expression(false) },

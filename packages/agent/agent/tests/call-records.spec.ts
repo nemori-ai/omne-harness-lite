@@ -30,6 +30,7 @@ describe('the answers a person reads, in a write of the record (C311)', () => {
 
   it.each([
     ['a tool, code or agent node', { kind: 'tool', tool: 'Files', action }, true],
+    ['a workflow node', { kind: 'tool', tool: 'DynamicWorkflow', action }, true],
     ['a chat node', { kind: 'model', action, named: 'chat' }, true],
     ['a decide node', { kind: 'model', action, named: 'decide' }, true],
     ['a generate node', { kind: 'model', action, named: 'generate' }, true],

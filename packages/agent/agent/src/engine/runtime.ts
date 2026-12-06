@@ -212,8 +212,8 @@ async function openingOf<P, B extends ContentBlock>(
   if ('failure' in found) return found
   const { pin, loop } = found.ok
   const needs = loopGraphNeeds(loop.graph, LOOP_DEFINITION_CATALOG)
-  const { definitions, modelKinds } = needs
-  const asks = { definitions, modelKinds }
+  const { definitions, modelKinds, workflows } = needs
+  const asks = { definitions, modelKinds, workflows }
   const given = await deps.loops.definitions.facts({ principal, tenant, asks })
   if ('failure' in given) return given
   const unfit = unfitOf(pin, needs, withLoopFacts(standing, given.ok))

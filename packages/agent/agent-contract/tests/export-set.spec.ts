@@ -24,6 +24,8 @@ it('exports exactly the judgments, the constants, the identity decoders and the 
     'POINT_OUTPUTS',
     'POWERS',
     'SUMMARY_LIMITS',
+    'WORKFLOW_FILE',
+    'WORKFLOW_GRAPH_FILE',
     'acceptanceIn',
     'admissionActionOf',
     'admissionPassageOf',
@@ -64,6 +66,7 @@ it('exports exactly the judgments, the constants, the identity decoders and the 
     'decodeReplyAdmissionPageCursor',
     'decodeReplyAdmissionSequence',
     'decodeStepId',
+    'decodeWorkflowDefinition',
     'definitionImpact',
     'definitionListing',
     'definitionLoopStanding',
@@ -122,6 +125,8 @@ it('exports exactly the judgments, the constants, the identity decoders and the 
     'toolActionOf',
     'unattendedLoopGraph',
     'withLoopFacts',
+    'workflowBodyContract',
+    'workflowDefinitionCategoryDisplay',
   ])
 })
 

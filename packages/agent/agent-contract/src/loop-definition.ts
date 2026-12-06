@@ -56,14 +56,14 @@ export { OFFICIAL_LOOP_NAME }
 type Plain = Readonly<Record<string, unknown>>
 type Decoded<Value> = Outcome<Value, LoopDefinitionProblem>
 
-const isPlain = (value: unknown): value is Plain =>
+export const isPlain = (value: unknown): value is Plain =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 const problem = (code: LoopDefinitionRefusal, reason: string): Decoded<never> =>
   fail({ code, reason })
-const unread = (value: Plain, known: readonly string[]) =>
+export const unread = (value: Plain, known: readonly string[]) =>
   Object.keys(value).find(key => !known.includes(key))
 
-function freezeDeep<T>(value: T): T {
+export function freezeDeep<T>(value: T): T {
   if (typeof value === 'object' && value !== null) {
     for (const child of Object.values(value)) freezeDeep(child)
     Object.freeze(value)
@@ -243,7 +243,7 @@ function graphOf(value: unknown, points: readonly LoopPointDeclaration[]): Decod
 }
 
 /** A body as plain data: a JSON tree read here or kept in storage; anything else is none. */
-function plainOf(body: unknown): Plain | undefined {
+export function plainOf(body: unknown): Plain | undefined {
   try {
     const plain: unknown = JSON.parse(writeJsonText(body as JsonValue))
     return isPlain(plain) ? plain : undefined

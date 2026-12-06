@@ -17,6 +17,8 @@ it('exports the values, the table of transitions, the pure decisions and the req
     'dispatchRequestSchema',
     'dispatchSchema',
     'failureSchema',
+    'inputMisfit',
+    'inputShapeDefect',
     'instantSchema',
     'interruptedSchema',
     'interrupterSchema',

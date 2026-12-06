@@ -35,7 +35,15 @@ const REFUSALS: Readonly<Record<Refusal, readonly [Kind, string]>> = {
   'agent-not-master': ['unsupported', 'a handoff goes to a master definition only; see targets'],
   'too-deep': [
     'unsupported',
-    'there is no room below this session for this work: a session at the deepest layer dispatches nothing, and a workflow with an agent node needs two layers below; do the work here, or use handoff',
+    'there is no room below this session for this work: a session at the deepest layer dispatches nothing, and a workflow with an agent node or a workflow node needs two layers below; do the work here, or use handoff',
+  ],
+  'no-such-workflow': [
+    'invalid',
+    'no workflow definition of that name is one this session can use now; publish it first, or hand in a graph',
+  ],
+  'input-unfit': [
+    'invalid',
+    'the input does not fit the shape the workflow definition declares: {detail}; give an input that does',
   ],
   'graph-refused': [
     'invalid',

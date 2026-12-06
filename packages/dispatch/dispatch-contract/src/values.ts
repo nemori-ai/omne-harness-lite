@@ -74,20 +74,31 @@ export const dispatchLoopSchema = z.union([
         .readonly(),
     })
     .readonly(),
-  z.strictObject({ graph: z.json() }).readonly(),
+  z
+    .strictObject({
+      graph: z.json(),
+      definition: z.strictObject({ name: loopNameSchema, version: evidence }).readonly().optional(),
+    })
+    .readonly(),
 ])
 export type DispatchLoop = z.infer<typeof dispatchLoopSchema>
 export type NamedLoop = Extract<DispatchLoop, { name: string }>
 export type LoopGraph = Extract<DispatchLoop, { graph: unknown }>['graph']
 
-export const dispatchLoopKey = (
-  loop: Readonly<{ name: string }> | Readonly<{ graph: LoopGraph }> | null,
-): string | null =>
-  loop === null
-    ? null
-    : 'name' in loop
-      ? `name:${loop.name}`
-      : `graph:${JSON.stringify(loop.graph)}`
+type Defined = Readonly<{ name: string }>
+
+export function dispatchLoopKey(
+  loop:
+    | Readonly<{ name: string }>
+    | Readonly<{ graph: LoopGraph; definition?: Defined | undefined }>
+    | Readonly<{ definition: Defined }>
+    | null,
+): string | null {
+  if (loop === null) return null
+  if ('name' in loop) return `name:${loop.name}`
+  if (loop.definition !== undefined) return `definition:${loop.definition.name}`
+  return 'graph' in loop ? `graph:${JSON.stringify(loop.graph)}` : null
+}
 
 export const noticeSchema = z.enum(['pending', 'taken', 'refused'])
 export type Notice = z.infer<typeof noticeSchema>

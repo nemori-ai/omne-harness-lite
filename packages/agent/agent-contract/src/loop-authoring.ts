@@ -31,6 +31,8 @@ export const LOOP_NODE_SUMMARIES = {
     'Asks the open live call in call to end. Its end comes back as the last input of that call. When a loop reaches its end with a call still open, the run asks the call to end and waits.',
   agent:
     'Gives instruction to the agent in agent, with loop, expectation and shape when given. answer has ok, text and data of its report, and withdrawn when the work was withdrawn. With detach true, it runs in the background like a detached tool.',
+  workflow:
+    'Runs the published workflow definition in name on input. answer has ok, text and data of its outcome, and withdrawn when it was interrupted. With detach true, it runs in the background like a detached tool.',
   finish:
     'Ends the run, and says reply when given. The node leaves by vetoed when a veto stops the end.',
   fail: 'Ends the run as failed, because of reason. cause cannot-fit says that the loop does not fit the session.',

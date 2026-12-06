@@ -113,6 +113,11 @@ describe('what an answer the record fed amounts to for the node that asked', () 
     ['agent', { ok: false, text: 'x', data: null }, 'failed'],
     ['agent', { ok: false, withdrawn: true, text: 'x', data: null }, 'withdrawn'],
     ['agent', { ok: false, blocked: 'admission', text: 'x' }, 'blocked'],
+    ['workflow', { ok: true, text: 'x', data: { report: 'done' } }, 'result'],
+    ['workflow', { ok: false, text: 'x', data: null }, 'failed'],
+    ['workflow', { ok: false, withdrawn: true, text: 'x', data: null }, 'withdrawn'],
+    ['workflow', { ok: false, blocked: 'admission', text: 'x' }, 'blocked'],
+    ['workflow', { backgrounded: { call: 'tcall_3' } }, 'backgrounded'],
     ['code', { ok: true, text: 'x', data: { n: 42 } }, 'result'],
     ['code', { ok: false, text: 'x', data: null }, 'failed'],
     ['code', { ok: false, blocked: 'definition', text: 'x' }, 'blocked'],
@@ -179,6 +184,33 @@ describe('the request a call of the engine is to the driver', () => {
     [
       node(5, 'tool', { name: 'read' }),
       { kind: 'tool', tool: 'read', arguments: null, detach: false },
+    ],
+    // A workflow node is one call of the tool DynamicWorkflow: a run by name, with an intent as background calls need.
+    [
+      node(8, 'workflow', { name: 'triage', input: 'the eight items' }),
+      {
+        kind: 'tool',
+        tool: 'DynamicWorkflow',
+        detach: false,
+        arguments: {
+          command: 'run',
+          intent: 'run workflow triage',
+          params: { name: 'triage', input: 'the eight items' },
+        },
+      },
+    ],
+    [
+      node(8, 'workflow', { name: 'triage', input: 'the eight items', detach: true }),
+      {
+        kind: 'tool',
+        tool: 'DynamicWorkflow',
+        detach: true,
+        arguments: {
+          command: 'run',
+          intent: 'run workflow triage',
+          params: { name: 'triage', input: 'the eight items' },
+        },
+      },
     ],
     // An agent node is one call of the tool Agents: a delegated dispatch, with an intent as background calls need.
     [
@@ -332,6 +364,16 @@ describe('the request a call of the engine is to the driver', () => {
       ['code', { program: '' }, 'program is not the text of a program'],
       ['code', {}, 'program is not the text of a program'],
       ['model', { model: '' }, 'model is not the name of a model'],
+      [
+        'workflow',
+        { name: '', input: 'x' },
+        'name is not the name of a workflow definition, or input is not text',
+      ],
+      [
+        'workflow',
+        { name: 'triage', input: 7 },
+        'name is not the name of a workflow definition, or input is not text',
+      ],
       [
         'agent',
         { agent: '', instruction: 'x' },

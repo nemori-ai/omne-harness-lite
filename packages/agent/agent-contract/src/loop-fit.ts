@@ -116,9 +116,9 @@ export function loopGraphNeeds(graph: LoopData, catalog: LoopNodeCatalog): LoopN
   return 'ok' in parsed ? loopNeeds(parsed.ok, catalog) : NOTHING
 }
 
-export type LoopAsks = Pick<LoopNeeds, 'definitions' | 'modelKinds'>
+export type LoopAsks = Pick<LoopNeeds, 'definitions' | 'modelKinds' | 'workflows'>
 
-export type LoopFacts = Pick<LoopStanding, 'definitions' | 'modelKinds'>
+export type LoopFacts = Pick<LoopStanding, 'definitions' | 'modelKinds' | 'workflows'>
 
 export const withLoopFacts = (standing: LoopStanding, facts: LoopFacts): LoopStanding => ({
   ...standing,

@@ -22,6 +22,7 @@ const sound: AcceptFacts = {
   contextCopy: 'given',
   loop: 'none',
   graph: { kind: 'none' },
+  definition: { kind: 'none' },
 }
 const accept = (change: Partial<AcceptFacts>) => decideAccept({ ...sound, ...change })
 const refuse = (reason: string) => ({ kind: 'refuse', reason })
@@ -97,6 +98,36 @@ describe('a request that does not hold when it is asked for is refused with its 
     it('is too deep when the layers the graph needs are more than the room below the session (DP-09)', () => {
       expect(workflow({ kind: 'fits', layers: 2 }, 1)).toEqual(refuse('too-deep'))
       expect(workflow({ kind: 'fits', layers: 1 }, 0)).toEqual(refuse('too-deep'))
+    })
+
+    describe('asked for by the name of a workflow definition (C309)', () => {
+      const graph = { kind: 'fits', layers: 1 } as const
+      const named = (definition: AcceptFacts['definition'], over: Partial<AcceptFacts> = {}) =>
+        accept({ mode: 'workflow', graph, definition, ...over })
+
+      it('runs the definition that was found when the input fits the shape it declares, or it declares none', () => {
+        expect(named({ kind: 'found', misfit: null })).toEqual({ kind: 'accept' })
+      })
+
+      it('refuses a name no definition is found by, before anything of a graph is judged', () => {
+        expect(named({ kind: 'absent' })).toEqual(refuse('no-such-workflow'))
+        expect(named({ kind: 'absent' }, { graph: { kind: 'none' }, open: 4 })).toEqual(
+          refuse('no-such-workflow'),
+        )
+      })
+
+      it('refuses an input that does not fit the declared shape, saying where, before the graph is judged', () => {
+        const detail = 'the input does not fit its schema: the value/city is not text'
+        expect(named({ kind: 'found', misfit: detail })).toEqual({
+          kind: 'refuse',
+          reason: 'input-unfit',
+          detail,
+        })
+        const problems = ['node "ask": wrong']
+        expect(
+          named({ kind: 'found', misfit: detail }, { graph: { kind: 'problems', problems } }),
+        ).toMatchObject({ reason: 'input-unfit' })
+      })
     })
 
     it('counts against the open dispatches as any dispatch does', () => {

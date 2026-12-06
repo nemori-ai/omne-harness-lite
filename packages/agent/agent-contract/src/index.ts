@@ -20,6 +20,20 @@ export type {
   LoopPointDeclaration,
 } from './loop-definition.ts'
 export { loopBodyContract, loopDefinitionLayout } from './loop-package.ts'
+export {
+  WORKFLOW_FILE,
+  WORKFLOW_GRAPH_FILE,
+  decodeWorkflowDefinition,
+  workflowDefinitionCategoryDisplay,
+} from './workflow-definition.ts'
+export type {
+  WorkflowDefinition,
+  WorkflowDefinitionProblem,
+  WorkflowDefinitionRefusal,
+  WorkflowRules,
+  WorkflowShape,
+} from './workflow-definition.ts'
+export { workflowBodyContract } from './workflow-package.ts'
 export { checkLoopExpression, evaluateLoopExpression } from './loop-expression.ts'
 export type * from './loop-graph.ts'
 export { loopExitRoutes, loopGraphData, loopNodeExits } from './loop-graph.ts'

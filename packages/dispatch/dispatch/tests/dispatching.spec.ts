@@ -317,6 +317,92 @@ describe('a workflow: a graph run in a session of its own, under the definition 
   })
 })
 
+describe('a workflow asked for by the name of a workflow definition (C309)', () => {
+  const GRAPH = { start: 'take', nodes: { take: { kind: 'take' } } }
+  const SHAPE = {
+    type: 'object',
+    properties: { city: { type: 'string' } },
+    required: ['city'],
+    additionalProperties: false,
+  }
+  const HELD = { version: 'v3', graph: GRAPH, input: null, outcome: null }
+  const NAMED = {
+    mode: 'workflow',
+    definition: 'triage',
+    instruction: 'the eight items',
+    call: 'call-named',
+  } as const
+
+  it('resolves the name to the exact version as the dispatcher sees it, takes its graph, and from there is a graph handed in', async () => {
+    const w = world()
+    w.definitions.workflow('triage', HELD)
+    const dispatch = valueOf(await w.registry.dispatch(w.ctx(), NAMED))
+    expect(dispatch).toMatchObject({
+      mode: 'workflow',
+      agent: 'coding',
+      shape: null,
+      loop: { graph: GRAPH, definition: { name: 'triage', version: 'v3' } },
+    })
+    expect(w.definitions.workflowAsked).toEqual([[TENANT, 'triage']])
+    expect(w.definitions.graphAsked).toEqual([[TENANT, { graph: GRAPH, agent: 'coding' }, PARENT]])
+    expect(w.sessions.created[0]?.creation.dispatch).toMatchObject({ loop: { graph: GRAPH } })
+  })
+
+  it('holds the outcome to the shape the definition declares for it', async () => {
+    const w = world()
+    w.definitions.workflow('triage', { ...HELD, outcome: SHAPE })
+    expect(valueOf(await w.registry.dispatch(w.ctx(), NAMED)).shape).toEqual(SHAPE)
+  })
+
+  it('refuses a name no definition is found by: no graph is judged, nothing is registered, no session is created', async () => {
+    const w = world()
+    expect(await w.registry.dispatch(w.ctx(), NAMED)).toEqual(refused('no-such-workflow'))
+    expect(w.definitions.graphAsked).toEqual([])
+    expect(w.store.rows(TENANT)).toEqual([])
+    expect(w.sessions.created).toEqual([])
+  })
+
+  it('holds the input to the shape the definition declares, and refuses one that does not fit saying where', async () => {
+    const w = world()
+    w.definitions.workflow('triage', { ...HELD, input: SHAPE })
+    expect(await w.registry.dispatch(w.ctx(), NAMED)).toEqual({
+      kind: 'refused',
+      reason: 'input-unfit',
+      detail: 'the input is not JSON',
+    })
+    expect(w.store.rows(TENANT)).toEqual([])
+    const fitting = { ...NAMED, instruction: '{"city": "Paris"}' }
+    expect(valueOf(await w.registry.dispatch(w.ctx(), fitting)).state).toBe('started')
+  })
+
+  it('is unavailable while the definition cannot be read, and registers nothing', async () => {
+    const w = world()
+    w.definitions.workflow('triage', 'unreadable')
+    expect(await w.registry.dispatch(w.ctx(), NAMED)).toEqual({ kind: 'basis-unavailable' })
+    expect(w.store.rows(TENANT)).toEqual([])
+  })
+
+  it('asked again under the same call it is recalled with the version it was accepted with, though the definition changed since; another name or a graph under that call is a conflict', async () => {
+    const w = world()
+    w.definitions.workflow('triage', HELD)
+    const first = valueOf(await w.registry.dispatch(w.ctx(), NAMED))
+    w.definitions.workflow('triage', { ...HELD, version: 'v4', outcome: SHAPE })
+    expect(await w.registry.dispatch(w.ctx(), NAMED)).toMatchObject({
+      kind: 'done',
+      recalled: true,
+      value: { id: first.id, shape: null, loop: { definition: { version: 'v3' } } },
+    })
+    expect(w.definitions.workflowAsked).toHaveLength(1)
+    expect(await w.registry.dispatch(w.ctx(), { ...NAMED, definition: 'other' })).toEqual(
+      refused('conflict'),
+    )
+    const handed = { mode: 'workflow', graph: GRAPH, instruction: NAMED.instruction } as const
+    expect(await w.registry.dispatch(w.ctx(), { ...handed, call: NAMED.call })).toEqual(
+      refused('conflict'),
+    )
+  })
+})
+
 describe('what is refused when it is asked for', () => {
   it.each([
     ['denied', refused('not-permitted')],

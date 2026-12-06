@@ -19,6 +19,7 @@ import {
   judgeToolDefinition,
 } from '@omne-harness/tool-contract/provider'
 import {
+  WORKFLOW_DEFINITION_RULES,
   WORKFLOW_NODE_CATALOG,
   createWorkflowAuthor,
   runExecutor,
@@ -192,10 +193,34 @@ describe('the nodes a workflow has (C305)', () => {
       'decide',
       'generate',
       'agent',
+      'workflow',
       'finish',
       'fail',
     ])
     expect(parseLoopGraph(graph({}), WORKFLOW_NODE_CATALOG)).toHaveProperty('ok')
+  })
+
+  it('have a workflow node that runs a workflow definition as one step, and waits for it (C309)', () => {
+    const leave = { to: 'end' }
+    const step = {
+      kind: 'workflow',
+      name: "'triage'",
+      input: "'the items'",
+      exits: { result: leave, failed: leave, withdrawn: leave, blocked: leave },
+    }
+    const take = { kind: 'take', exits: { taken: { to: 'step' } } }
+    expect(parseLoopGraph(graph({ take, step }), WORKFLOW_NODE_CATALOG)).toHaveProperty('ok')
+    const detached = {
+      ...step,
+      detach: true,
+      exits: { backgrounded: leave, failed: leave, blocked: leave },
+    }
+    expect(parseLoopGraph(graph({ take, step: detached }), WORKFLOW_NODE_CATALOG)).toHaveProperty(
+      'failure',
+    )
+    expect(parseLoopGraph(graph({ take, step: detached }), LOOP_DEFINITION_CATALOG)).toHaveProperty(
+      'ok',
+    )
   })
 
   it.each([
@@ -263,6 +288,36 @@ describe('run: the first segment', () => {
     ])
   })
 
+  it('asks for a workflow definition by its name when run names one, and takes a graph or a name, one of the two (C309)', async () => {
+    const named = { command: 'run', params: { name: 'triage', input: 'the eight items' } } as const
+    const { decode } = author()
+    expect(decode('run', named.params, 'triage the items')).toEqual({ ok: named })
+    expect(decode('run', { input: 'x' }, 'run')).toHaveProperty('failure')
+    expect(decode('run', { ...RUN.params, name: 'triage' }, 'run')).toHaveProperty('failure')
+    const accepted = dispatchOf({ mode: 'workflow', agent: 'coding', loop: { graph: GRAPH } })
+    const w = world({ dispatch: async () => done(accepted) })
+    await runExecutor.initial(named, null, segment(w))
+    expect(w.made('dispatch')).toEqual([
+      [
+        CONTEXT,
+        { mode: 'workflow', definition: 'triage', instruction: 'the eight items', call: 'call-1' },
+      ],
+    ])
+  })
+
+  it.each([
+    ['no-such-workflow', undefined, 'no workflow definition of that name'],
+    ['input-unfit', 'the input is not JSON', 'the input is not JSON'],
+  ])('fails with %s and what to do, and does not suspend', async (reason, detail, said) => {
+    const refusal = { kind: 'refused', reason, ...(detail === undefined ? {} : { detail }) }
+    const w = world({ dispatch: async () => refusal as never })
+    const first = await runExecutor.initial(RUN, null, segment(w))
+    expect(first).toMatchObject({
+      failure: { kind: 'invalid', reason: expect.stringContaining(`${reason}: `) },
+    })
+    expect(JSON.stringify(first)).toContain(said)
+  })
+
   it('fails with every place of a graph that does not check, and does not suspend (DP-13)', async () => {
     const detail = 'node "end": a finish says its reply\nnode "read": no tool named Shell'
     const w = world({
@@ -294,7 +349,7 @@ describe('run: the first segment', () => {
     expect(first).toMatchObject({
       failure: { kind: 'unsupported', reason: expect.stringContaining('too-deep: ') },
     })
-    expect(JSON.stringify(first)).toContain('an agent node needs two')
+    expect(JSON.stringify(first)).toContain('an agent node or a workflow node needs two')
   })
 })
 
@@ -439,5 +494,19 @@ describe('stop (C308)', () => {
 
   it('is unavailable when the dispatch services are not attached to the call', async () => {
     await expect(executorOf().execute(stop, null, {})).rejects.toThrow(/not attached/u)
+  })
+})
+
+describe('the rules Dispatch gives the workflow definition category (C309)', () => {
+  it('are its own catalog of nodes, and the shapes it can hold an input and an outcome to', () => {
+    expect(WORKFLOW_DEFINITION_RULES.catalog).toBe(WORKFLOW_NODE_CATALOG)
+    const shape = { type: 'object', properties: {}, required: [], additionalProperties: false }
+    expect(WORKFLOW_DEFINITION_RULES.shapeDefect(shape, 'input')).toBeNull()
+    expect(WORKFLOW_DEFINITION_RULES.shapeDefect({ type: 'string' }, 'input')).toBe(
+      'the input shape is not of type object',
+    )
+    expect(WORKFLOW_DEFINITION_RULES.shapeDefect({ type: 'string' }, 'outcome')).toBe(
+      'the report shape is not of type object',
+    )
   })
 })

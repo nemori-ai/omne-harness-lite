@@ -64,8 +64,8 @@ function decided(heard: LoopData): string {
   return answered(heard, typeof choice === 'string' ? choice : 'failed')
 }
 
-const delegated = (heard: LoopData) =>
-  said(heard, 'withdrawn') === true ? 'withdrawn' : answered(heard, 'report')
+const delegated = (done: string) => (heard: LoopData) =>
+  said(heard, 'withdrawn') === true ? 'withdrawn' : answered(heard, done)
 
 const vetoedOr = (heard: LoopData, otherwise: string) =>
   said(heard, 'veto') === undefined ? otherwise : 'vetoed'
@@ -85,7 +85,8 @@ const ENDS = new Map<string, (heard: LoopData) => string>([
   ['take', heard => (said(heard, 'unreachable') === true ? 'unreachable' : 'taken')],
   ['model', modelOutcome],
   ['decide', decided],
-  ['agent', delegated],
+  ['agent', delegated('report')],
+  ['workflow', delegated('result')],
   ['extend', heard => vetoedOr(heard, 'passed')],
   ['act', () => 'done'],
   ['compact', () => 'done'],

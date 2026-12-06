@@ -3,6 +3,8 @@ import type { Access, LoopAsks, LoopFacts } from '@omne-harness/agent-contract'
 import type { TenantId } from '@omne-harness/legal-identity'
 import type { ModelKind } from '@omne-harness/model-contract'
 import { modelProfilesKey } from '@omne-harness/model-cordis-contract/cordis'
+import { WORKFLOW_CATEGORY, usableWorkflows } from '../dispatch/workflows.ts'
+import { askerLayersOf } from '../tenant-assets/asker-layers.ts'
 import { turnOfAccess } from '../tenant-assets/turn.ts'
 import { agentDefinitionCatalogKey } from './definition-catalog.ts'
 import type { DefinitionAsker } from './definition-mappings.ts'
@@ -45,6 +47,12 @@ async function choosableOf(ctx: Context, asker: LoopFactsAsker, asked: readonly 
   return kinds
 }
 
+async function runnableOf(ctx: Context, tenant: TenantId, asked: readonly string[]) {
+  if (asked.length === 0) return []
+  const layers = await askerLayersOf(ctx, WORKFLOW_CATEGORY)({ tenant })
+  return layers === undefined ? undefined : usableWorkflows(layers, asked)
+}
+
 /** Of what a loop asks, what the asker is given now; undefined while that cannot be read: a fit that cannot be judged is no fit. */
 export async function loopFactsOf(
   ctx: Context,
@@ -55,7 +63,13 @@ export async function loopFactsOf(
   if (names === undefined) return undefined
   const kinds = await choosableOf(ctx, asker, asks.modelKinds)
   if (kinds === undefined) return undefined
-  return { definitions: { kind: 'listed', names }, modelKinds: { kind: 'listed', kinds } }
+  const runnable = await runnableOf(ctx, asker.tenant, asks.workflows)
+  if (runnable === undefined) return undefined
+  return {
+    definitions: { kind: 'listed', names },
+    modelKinds: { kind: 'listed', kinds },
+    workflows: { kind: 'listed', names: runnable },
+  }
 }
 
 /** The same, for the session behind an access: its turn decides which definitions a workspace carries. */

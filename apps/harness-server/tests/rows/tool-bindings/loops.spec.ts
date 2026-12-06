@@ -15,7 +15,11 @@ const ALICE = fakeAccess(1)
 const SESSION = 'ses_1'
 const ADOPTED = { owner: 'fixture', name: 'coding@1', revision: '1', digest: 'sha256:coding' }
 const OPEN = definitionLoopStanding({ references: [] })
-const ANY: LoopFacts = { definitions: { kind: 'any' }, modelKinds: { kind: 'any' } }
+const ANY: LoopFacts = {
+  definitions: { kind: 'any' },
+  modelKinds: { kind: 'any' },
+  workflows: { kind: 'any' },
+}
 const POINT = { name: 'before_tool', side: 'before', shape: { type: 'object' }, allows: ['veto'] }
 
 type Change = Parameters<SessionManagement<unknown>['change']>[0]
@@ -283,6 +287,7 @@ describe('a loop the Agent definition of the session cannot run (SE-45, the agen
     const none: LoopFacts = {
       definitions: { kind: 'listed', names: [] },
       modelKinds: { kind: 'listed', kinds: [] },
+      workflows: { kind: 'listed', names: [] },
     }
     const h = harness({ held: [{ name: 'careful' }], given: none })
     expect(await h.bound.use('careful')).toEqual({

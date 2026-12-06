@@ -1,4 +1,5 @@
 import { Service, type Context } from '@deepseek-ai/cordis'
+import { heldPoint } from '@omne-harness/assets'
 import type { DispatchReconciling, Dispatching } from '@omne-harness/dispatch-contract'
 
 /** @owner packages/dispatch/dispatch-cordis-contract */
@@ -39,3 +40,9 @@ declare module '@deepseek-ai/cordis' {
     dispatchReconciling: DispatchReconcilingService
   }
 }
+
+export const dispatchWorkflowsPoint = heldPoint({
+  name: 'dispatch.workflows',
+  key: 'the workflow definition name',
+  summary: 'The workflow definitions each layer holds, by name.',
+})

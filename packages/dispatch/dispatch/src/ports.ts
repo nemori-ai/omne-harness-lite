@@ -5,6 +5,7 @@ import type {
   Instant,
   LoopGraph,
   NamedLoop,
+  ReportShape,
   ReportsAnswer,
   SessionRef,
   TenantId,
@@ -51,6 +52,13 @@ export type LoopFitAnswer =
   | Readonly<{ kind: 'fits'; basis: NamedLoop['basis'] }>
   | Readonly<{ kind: 'unfit'; detail: string }>
 
+export type WorkflowHeld = Readonly<{
+  version: string
+  graph: LoopGraph
+  input: ReportShape | null
+  outcome: ReportShape | null
+}>
+
 export interface AgentDefinitions {
   /** The type of the definition of this name as the dispatching session sees it now, or null when it sees none. */
   typeOf(
@@ -68,6 +76,7 @@ export interface AgentDefinitions {
     asked: Readonly<{ graph: LoopGraph; agent: string }>,
     dispatcher: SessionRef,
   ): Promise<PortRead<GraphFact>>
+  workflowOf(tenant: TenantId, name: string): Promise<PortRead<WorkflowHeld | null>>
 }
 
 export interface DispatchReports {
