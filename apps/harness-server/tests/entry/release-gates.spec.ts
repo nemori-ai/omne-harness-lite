@@ -70,7 +70,7 @@ const EXPECTED: Readonly<
   ],
   DynamicWorkflow: [
     ['read', 'auto', ['help']],
-    ['run', 'auto', ['run']],
+    ['run', 'auto', ['run', 'stop']],
   ],
   Models: [
     ['read', 'auto', ['help', 'providers', 'search', 'inspect']],

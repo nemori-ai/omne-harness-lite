@@ -8,7 +8,7 @@ import type {
 } from '@omne-harness/agent-contract'
 import { decodeAgentOperationId } from '@omne-harness/agent-contract'
 import { succeed, type Outcome } from '@omne-harness/operation-result'
-import { fedForPeople, type CallRecord } from './call-records.ts'
+import { recordedForPeople, type CallRecord } from './call-records.ts'
 import type { AgentConfiguration } from '../construction.ts'
 import type { Commit, LoopDrive, Step } from './drive.ts'
 import { minted } from './requests.ts'
@@ -65,9 +65,9 @@ export class Writes<P, B extends ContentBlock> {
     read: LoopRecordRead,
     append: readonly LoopRecordEntry[],
   ): Promise<Outcome<readonly CallRecord[], Failure>> {
-    if (!append.some(entry => entry.kind === 'fed')) return succeed([])
+    if (!append.some(entry => entry.kind === 'fed' || entry.kind === 'stopping')) return succeed([])
     const view = this.drive.folded(read)
-    const fed = fedForPeople(view, append)
+    const fed = recordedForPeople(view, append)
     if (fed.length === 0) return succeed([])
     const { decider } = this.drive
     if (fed.some(({ call }) => decider.nodeOf(call) === null)) {

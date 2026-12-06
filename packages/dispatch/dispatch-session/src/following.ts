@@ -13,7 +13,14 @@ import type {
   WorkSnapshot,
 } from '@omne-harness/session-contract'
 import type { SessionCalls } from './ports.ts'
-import { REPLY_KINDS, failedDetail, latestEndOf, type RunEnd } from './reply.ts'
+import {
+  REPLY_KINDS,
+  STANDING_KINDS,
+  failedDetail,
+  latestEndOf,
+  settledNodesOf,
+  type RunEnd,
+} from './reply.ts'
 import { cancelOperationOf, identitiesOf, legalTenantOf } from './sources.ts'
 import { UNAVAILABLE, called, read, sessionId } from './support.ts'
 
@@ -32,6 +39,10 @@ const quiet = (work: WorkSnapshot): boolean =>
   (work.backgroundPlaceholders ?? []).length === 0
 
 type Start = 'absent' | 'unknown' | Readonly<{ legal: LegalTenant; fate: SessionInputFate }>
+
+const STOPPED: CancelAnswer = Object.freeze({ kind: 'stopped', nodes: { done: [], stopped: [] } })
+const REQUESTED: CancelAnswer = Object.freeze({ kind: 'requested' })
+const UNKNOWN: CancelAnswer = Object.freeze({ kind: 'unknown' })
 
 /** The starting input of a dispatched session: where it is, whether an input is there, and the stop of its run. */
 export function createFollowing(
@@ -109,6 +120,16 @@ export function createFollowing(
     return byLatestEnd(legal, session, false)
   }
 
+  const settled = async (legal: LegalTenant, session: SessionId, run: string) => {
+    const nodes = await settledNodesOf(
+      (cursor, pageBytes) =>
+        calls.history({ tenant: legal, session, kinds: STANDING_KINDS, cursor, pageBytes }),
+      run,
+    )
+    if (nodes.kind !== 'read') return UNKNOWN
+    return nodes.value === null ? REQUESTED : { kind: 'stopped' as const, nodes: nodes.value }
+  }
+
   return {
     async startFate(tenant, dispatch): Promise<PortRead<InputFate>> {
       const start = await startOf(tenant, dispatch)
@@ -151,14 +172,16 @@ export function createFollowing(
 
     async cancelStart(tenant, dispatch): Promise<CancelAnswer> {
       const start = await startOf(tenant, dispatch)
-      if (start === 'absent') return 'stopped'
-      if (start === 'unknown') return 'unknown'
+      if (start === 'absent') return STOPPED
+      if (start === 'unknown') return UNKNOWN
       const { legal, fate } = start
-      if (fate.kind === 'pending') return 'requested'
-      const running =
-        fate.kind === 'taken' || (fate.kind === 'answered' && fate.terminal === 'active')
-      if (!running) return 'stopped'
+      if (fate.kind === 'pending') return REQUESTED
       const to = sessionId(dispatch.session)
+      if (fate.kind === 'settled' || (fate.kind === 'answered' && fate.terminal !== 'active')) {
+        const { run } = fate
+        return dispatch.mode === 'workflow' && run !== null ? settled(legal, to, run) : STOPPED
+      }
+      if (fate.kind !== 'taken' && fate.kind !== 'answered') return STOPPED
       const cancelled = await called(() =>
         calls.cancelRun({
           tenant: legal,
@@ -167,7 +190,7 @@ export function createFollowing(
           run: fate.run,
         }),
       )
-      return cancelled !== 'unknown' && 'ok' in cancelled ? 'requested' : 'unknown'
+      return cancelled !== 'unknown' && 'ok' in cancelled ? REQUESTED : UNKNOWN
     },
   }
 }

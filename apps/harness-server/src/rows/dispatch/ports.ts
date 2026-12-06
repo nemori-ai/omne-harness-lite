@@ -58,7 +58,8 @@ export function lateSessions(holder: DispatchHolder): DispatchSessions {
     startFate: (...input) => holder.sessions?.startFate(...input) ?? Promise.resolve(UNAVAILABLE),
     send: (...input) => holder.sessions?.send(...input) ?? Promise.resolve(UNKNOWN),
     has: (...input) => holder.sessions?.has(...input) ?? Promise.resolve(UNAVAILABLE),
-    cancelStart: (...input) => holder.sessions?.cancelStart(...input) ?? Promise.resolve('unknown'),
+    cancelStart: (...input) =>
+      holder.sessions?.cancelStart(...input) ?? Promise.resolve({ kind: 'unknown' } as const),
   }
 }
 

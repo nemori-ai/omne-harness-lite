@@ -42,7 +42,7 @@ function loopOf(dispatch: SessionToCreate['dispatch']) {
     basis: BASIS(dispatch.id),
   }
   return {
-    standing: { initialLoop, closing: 'withdraw' as const },
+    standing: { initialLoop, closing: 'withdraw' as const, once: true as const },
     handed: { loopGraph: loop.graph as JsonValue },
   }
 }

@@ -33,7 +33,7 @@ import type {
 } from '@omne-harness/agent-contract'
 import type { Message } from '@omne-harness/message'
 import type { LlmModelRequest, ModelInvocationRef } from '@omne-harness/model-contract'
-import type { LoopAnswer, LoopData, ProducedResult } from '@omne-harness/agent-contract'
+import type { LoopCallAnswer, LoopData, ProducedResult } from '@omne-harness/agent-contract'
 import type {
   ToolInvocationRef,
   ToolInvokeRequest,
@@ -255,7 +255,7 @@ export type FactBody =
       call: number
       node: string
       request: Ref<LoopData>
-      answer: Ref<LoopAnswer>
+      answer: Ref<LoopCallAnswer>
     }>
   | Readonly<{
       kind: 'handoff.prepared'

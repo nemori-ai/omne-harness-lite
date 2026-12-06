@@ -27,7 +27,7 @@ type Write = At & Readonly<{ operation: SessionOperationId }>
 export type CreationOfDispatch = Readonly<{
   agent: string
   standing: Required<Pick<SessionCreation, 'relation' | 'attendance' | 'initial'>> &
-    Pick<SessionCreation, 'fork' | 'initialLoop' | 'closing'>
+    Pick<SessionCreation, 'fork' | 'initialLoop' | 'closing' | 'once'>
   loopGraph?: JsonValue
   workspace: WorkspaceSelection | null
   /** The whole modes of a child session. Null: the session takes the defaults of its tenant. */

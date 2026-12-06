@@ -77,7 +77,7 @@ export type FakeSessions = DispatchSessions &
     counts(): Readonly<{ sends: number; looks: number }>
     /** Where the starting input of a created session is. */
     fate(session: SessionRef, fate: InputFate): void
-    cancelAnswers(answer: CancelAnswer): void
+    cancelAnswers(answer: CancelAnswer['kind']): void
     readable(on: boolean, only?: 'rows' | 'looks'): void
   }>
 
@@ -93,7 +93,7 @@ export function fakeSessions(): FakeSessions {
   let nextCreate: 'failed' | 'unknown' | 'unknown-created' | null = null
   let nextSend: 'unknown' | 'unknown-sent' | 'refused' | null = null
   const counted = { sends: 0, looks: 0 }
-  let cancelAnswer: CancelAnswer = 'stopped'
+  let cancelAnswer: CancelAnswer = { kind: 'stopped', nodes: { done: [], stopped: [] } }
   const off = new Set<'rows' | 'looks' | 'fates'>()
   const read = <T>(what: 'rows' | 'looks' | 'fates', value: T) =>
     off.has(what) ? ({ kind: 'unavailable' } as const) : ({ kind: 'read', value } as const)
@@ -134,7 +134,9 @@ export function fakeSessions(): FakeSessions {
     sendNext: answer => void (nextSend = answer),
     counts: () => ({ ...counted }),
     fate: (session, fate) => void fates.set(session, fate),
-    cancelAnswers: answer => void (cancelAnswer = answer),
+    cancelAnswers: kind =>
+      void (cancelAnswer =
+        kind === 'stopped' ? { kind, nodes: { done: [], stopped: [] } } : { kind }),
     readable(on, only) {
       for (const what of only === undefined ? (['rows', 'looks', 'fates'] as const) : [only])
         if (on) off.delete(what)

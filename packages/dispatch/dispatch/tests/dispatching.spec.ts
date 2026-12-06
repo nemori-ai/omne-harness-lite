@@ -972,14 +972,21 @@ describe('a report held to the shape the dispatcher declared (C208)', () => {
   })
 })
 
-describe('the dispatching call withdrawn by its caller (C208)', () => {
-  it('withdraws the dispatch and asks its run to stop; told again, it is recalled', async () => {
+describe('the dispatching call closed by a withdrawal or a stop, found by its call (C208, C308)', () => {
+  const WORKFLOW = {
+    mode: 'workflow',
+    graph: { start: 'take', nodes: { take: { kind: 'take' } } },
+    instruction: 'the eight items',
+    call: 'call-run',
+  } as const
+
+  it('withdraws the dispatch of a withdrawn call and asks its run to stop; told again, it is recalled', async () => {
     const w = world()
     const dispatch = await started(w)
-    expect(await w.registry.callWithdrawn(TENANT, dispatch.id)).toBe('done')
+    expect(await w.registry.callClosed(TENANT, dispatch.call, 'withdrawn')).toBe('done')
     expect(await read(w, dispatch.id)).toMatchObject({ state: 'withdrawn' })
     expect(w.sessions.cancelled).toEqual([dispatch.session])
-    expect(await w.registry.callWithdrawn(TENANT, dispatch.id)).toBe('done')
+    expect(await w.registry.callClosed(TENANT, dispatch.call, 'withdrawn')).toBe('done')
     expect(w.sessions.cancelled).toEqual([dispatch.session])
   })
 
@@ -987,7 +994,7 @@ describe('the dispatching call withdrawn by its caller (C208)', () => {
     const w = world()
     const dispatch = await started(w)
     w.store.failNext('rolled-back')
-    expect(await w.registry.callWithdrawn(TENANT, dispatch.id)).toBe('unavailable')
+    expect(await w.registry.callClosed(TENANT, dispatch.call, 'withdrawn')).toBe('unavailable')
     expect(await read(w, dispatch.id)).toMatchObject({ state: 'started' })
     expect(w.sessions.cancelled).toEqual([])
   })
@@ -996,7 +1003,110 @@ describe('the dispatching call withdrawn by its caller (C208)', () => {
     const w = world()
     const dispatch = await started(w)
     await w.registry.report(w.ctx(dispatch.session), 'done')
-    expect(await w.registry.callWithdrawn(TENANT, dispatch.id)).toBe('done')
+    expect(await w.registry.callClosed(TENANT, dispatch.call, 'withdrawn')).toBe('done')
     expect(await read(w, dispatch.id)).toMatchObject({ state: 'reported' })
+  })
+
+  it('leaves the dispatch of a stopped call going, and stops nothing', async () => {
+    const w = world()
+    const dispatch = await started(w)
+    expect(await w.registry.callClosed(TENANT, dispatch.call, 'stopped')).toBe('done')
+    expect(await read(w, dispatch.id)).toMatchObject({ state: 'started', stop: null })
+    expect(w.sessions.cancelled).toEqual([])
+  })
+
+  it('leaves a workflow going when its call ended and no control stopped it: nothing is withdrawn', async () => {
+    const w = world()
+    const workflow = valueOf(await w.registry.dispatch(w.ctx(), WORKFLOW))
+    expect(await w.registry.callClosed(TENANT, 'call-run', 'ended')).toBe('done')
+    expect(await read(w, workflow.id)).toMatchObject({ state: 'started', stop: null })
+    expect(w.sessions.cancelled).toEqual([])
+  })
+
+  it('withdraws a workflow whose call was stopped, saying a stop of its call stopped it', async () => {
+    const w = world()
+    const workflow = valueOf(await w.registry.dispatch(w.ctx(), WORKFLOW))
+    w.sessions.cancelAnswers('requested')
+    expect(await w.registry.callClosed(TENANT, 'call-run', 'stopped')).toBe('done')
+    expect(await read(w, workflow.id)).toMatchObject({
+      state: 'withdrawn',
+      stop: 'requested',
+      interrupted: { by: 'call-stopped', nodes: null },
+      delivery: null,
+    })
+    expect(w.sessions.cancelled).toEqual([workflow.session])
+  })
+
+  it('says the archive stopped a workflow whose call was withdrawn because its dispatcher was archived, whichever word comes first', async () => {
+    const w = world()
+    const workflow = valueOf(await w.registry.dispatch(w.ctx(), WORKFLOW))
+    w.sessions.cancelAnswers('requested')
+    w.sessions.archive(TENANT, PARENT)
+    expect(await w.registry.callClosed(TENANT, 'call-run', 'withdrawn')).toBe('done')
+    const taken = await w.store.dispatch(TENANT, workflow.id)
+    expect(taken).toMatchObject({
+      value: { state: 'withdrawn', interrupted: { by: 'dispatcher-archived', nodes: null } },
+    })
+    expect(await w.registry.dispatcherArchived(TENANT, PARENT)).toBe('done')
+    expect(await w.store.dispatch(TENANT, workflow.id)).toEqual(taken)
+  })
+
+  it('answers unavailable for a withdrawn call while the session of its dispatcher cannot be read: who stopped it is not guessed', async () => {
+    const w = world()
+    const workflow = valueOf(await w.registry.dispatch(w.ctx(), WORKFLOW))
+    w.sessions.readable(false, 'rows')
+    expect(await w.registry.callClosed(TENANT, 'call-run', 'withdrawn')).toBe('unavailable')
+    expect(await w.store.dispatch(TENANT, workflow.id)).toMatchObject({
+      value: { state: 'started' },
+    })
+  })
+
+  it('confirms the stop of a workflow only once every dispatch its session waits on has stopped (DP-14, NoOrphanAfterEnd)', async () => {
+    const w = world()
+    const workflow = valueOf(await w.registry.dispatch(w.ctx(), WORKFLOW))
+    w.sessions.seat(TENANT, { session: workflow.session })
+    const node = valueOf(
+      await w.registry.dispatch(w.ctx(workflow.session), {
+        mode: 'delegate',
+        agent: 'helper',
+        instruction: 'one part',
+        call: 'call-node',
+      }),
+    )
+    expect(await w.registry.callClosed(TENANT, 'call-run', 'stopped')).toBe('done')
+    expect(await read(w, workflow.id)).toMatchObject({ state: 'withdrawn', stop: 'requested' })
+
+    expect(await w.registry.callClosed(TENANT, 'call-node', 'withdrawn')).toBe('done')
+    const stopped = await w.store.dispatch(TENANT, node.id)
+    expect(stopped).toMatchObject({ value: { state: 'withdrawn', stop: 'confirmed' } })
+    await w.registry.advance(TENANT, workflow.id)
+    expect(await read(w, workflow.id)).toMatchObject({
+      stop: 'confirmed',
+      interrupted: { by: 'call-stopped', nodes: { done: [], stopped: [] } },
+    })
+  })
+
+  it('confirms the stop of an ordinary dispatch though a dispatch its session made goes on: that one is not withdrawn (DP-07)', async () => {
+    const w = world()
+    const dispatch = await started(w)
+    w.sessions.seat(TENANT, { session: dispatch.session })
+    const below = valueOf(
+      await w.registry.dispatch(w.ctx(dispatch.session), {
+        mode: 'delegate',
+        agent: 'helper',
+        instruction: 'one part',
+        call: 'call-below',
+      }),
+    )
+    expect(await w.registry.callClosed(TENANT, dispatch.call, 'withdrawn')).toBe('done')
+    expect(await read(w, dispatch.id)).toMatchObject({ state: 'withdrawn', stop: 'confirmed' })
+    expect(await w.store.dispatch(TENANT, below.id)).toMatchObject({ value: { state: 'started' } })
+  })
+
+  it('answers done for a call no open dispatch is of, and changes nothing', async () => {
+    const w = world()
+    const dispatch = await started(w)
+    expect(await w.registry.callClosed(TENANT, 'call-elsewhere', 'withdrawn')).toBe('done')
+    expect(await read(w, dispatch.id)).toMatchObject({ state: 'started' })
   })
 })

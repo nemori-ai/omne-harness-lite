@@ -417,7 +417,7 @@ describe('the ports the contributing rows mount', () => {
     expect(await sessions.has(T, S, 'report/x')).toEqual({ kind: 'unavailable' })
     expect(await sessions.create(T, {} as never)).toEqual({ kind: 'unknown' })
     expect(await sessions.send(T, {} as never)).toEqual({ kind: 'unknown' })
-    expect(await sessions.cancelStart(T, started)).toBe('unknown')
+    expect(await sessions.cancelStart(T, started)).toEqual({ kind: 'unknown' })
     expect(await lateWaits(holder).hand(T, {} as never, {} as never)).toBe('unreadable')
     expect(sessions.sessionOf(T, D)).toMatch(/^[0-9a-f]{64}$/u)
   })
@@ -433,13 +433,14 @@ describe('the ports the contributing rows mount', () => {
     const sessions = lateSessions(holder)
     const waits = lateWaits(holder)
     const row = { kind: 'read', value: null } as const
+    const STOPPED = { kind: 'stopped', nodes: { done: [], stopped: [] } } as const
     holder.sessions = {
       row: async () => row,
-      cancelStart: async () => 'stopped',
+      cancelStart: async () => STOPPED,
     } as unknown as DispatchSessions
     holder.waits = { hand: async () => 'closed' } as unknown as ReportWaits
     expect(await sessions.row(T, S)).toEqual(row)
-    expect(await sessions.cancelStart(T, started)).toBe('stopped')
+    expect(await sessions.cancelStart(T, started)).toBe(STOPPED)
     expect(await waits.hand(T, {} as never, {} as never)).toBe('closed')
     holder.sessions = null
     holder.waits = null

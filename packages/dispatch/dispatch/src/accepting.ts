@@ -190,6 +190,7 @@ function candidate(
     delivery: null,
     notice: null,
     loop,
+    interrupted: null,
     acceptedAt: now,
     changedAt: now,
   })

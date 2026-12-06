@@ -68,6 +68,7 @@ TLA2TOOLS_JAR=<tla2tools.jar 的路径> docs/architecture/verification/workflow-
 | 性质 | 测试断言 | 去掉什么会变红 |
 | --- | --- | --- |
 | `NoOrphanAfterEnd`、`CauseBeforeStop` | 发行树的端到端：中断一个有孙节点的工作流，核执行记录里每个节点的因果先于对它的撤回，收场时没有在跑的后代 | 承载会话的收口处置换成「交保管」 |
+| `NoOrphanAfterEnd`（`FeedWithdrawn` 的前提） | 登记这一层的例子测试（`dispatch/tests/dispatching.spec.ts`「confirms the stop of a workflow only once every dispatch its session waits on has stopped」）：`W` 的收场对应派发的停止证实，被撤回的节点停下对应它那次派发的停止证实；承载会话派出去的派发还有一个没停，`W` 的停止不证实 | 证实停止之前不读承载会话派出去的派发 |
 | `CauseBeforeStop`、`CascadeKnowsAll`、`NoLaunchAfterInterrupt`、`NoOrphanAfterEnd` | 记录这一层的性质测试（`agent-contract/tests/withdraw-cascade.property.spec.ts`）：模型动作序列随机生成，任何前缀上「还要负责的调用」等于模型的在途集合；中断之后的发出、还有在途时的收尾、中断之前的因果，都在那一步写的第一条上被拒 | 各对着一个 `Bad*` 开关：去掉 `asked` 上的 `after-cancel`、去掉 `obligations-open`、名单漏掉已记因果的调用、去掉 `stopping-before-cancel` |
 | `CauseBeforeStop` | 写入者这一层的性质测试（`session-adapters/tests/withdrawal-cause.property.spec.ts`）：一到三个在途调用，记因果与撤回任意交错，写入者收下撤回当且仅当因果已在记录上 | 写入者不查因果 |
 | `CascadeKnowsAll`、`NoOrphanAfterEnd`、`NoLaunchAfterInterrupt` | 故障注入（`agent-host-local/tests/line-through/loop-withdraw.spec.ts` 的 AG-55 那张表）：丢活体的时刻（取消、因果、撤回确认之后）× 接手时 Tool 的情形（结果已在、被问到就接回收场、先答不了再收场、答没受理过）；每格只有一条因果，还该发的撤回才发，取消之后不发新调用，调用有了结局才以取消收尾 | 把要撤的名单放进活体的内存；接手重记因果；收尾不问 Tool 就等结果 |

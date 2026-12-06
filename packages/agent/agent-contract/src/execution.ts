@@ -14,7 +14,7 @@ import type {
 } from './evaluation.ts'
 import type { LoopExtensionDeclaration } from './extensions.ts'
 import type { LoopAttendance } from './loop-unattended.ts'
-import type { LoopAnswer, LoopClosing, LoopData } from './loop-record-shape.ts'
+import type { LoopCallAnswer, LoopClosing, LoopData } from './loop-record-shape.ts'
 import type {
   Access,
   Adoption,
@@ -174,7 +174,7 @@ export type AgentEventBody =
       call: number
       node: string
       request: LoopData
-      answer: LoopAnswer
+      answer: LoopCallAnswer
     }>
 export type AgentEvent = Readonly<{
   execution: AgentExecutionId

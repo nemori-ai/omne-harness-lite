@@ -30,7 +30,12 @@ import {
   type LoopRecordEntry,
 } from './loop-record.ts'
 import type { LoopFailure, LoopFailureCause, LoopOutcome } from './loop-outcome.ts'
-import type { LoopExitCount, LoopFinalStanding, LoopShareCount } from './loop-record-shape.ts'
+import type {
+  LoopExitCount,
+  LoopFinalStanding,
+  LoopShareCount,
+  LoopStopCount,
+} from './loop-record-shape.ts'
 import type { LoopAdmissionAnswer, LoopSlot, LoopVerdict } from './loop-act.ts'
 import type { DenialCategory } from './passages.ts'
 import { COMPACTION_FAILURES } from './compaction.ts'
@@ -130,13 +135,26 @@ function shareCount(value: unknown): Read<LoopShareCount> {
   return succeed({ node: node.ok, ...(counted as Record<(typeof ends)[number], number>) })
 }
 
+function stopCount(value: unknown): Read<LoopStopCount> {
+  const read = fields(value, ['node', 'times'], 'a stop count')
+  if (!('ok' in read)) return read
+  const node = text(read.ok['node'], 'the node of a stop count')
+  if (!('ok' in node)) return node
+  const times = whole(read.ok['times'], 1, 'the stopped calls of a stop count')
+  return 'ok' in times ? succeed({ node: node.ok, times: times.ok }) : times
+}
+
 function finalStanding(value: unknown): Read<LoopFinalStanding> {
-  const read = fields(value, ['exits', 'shares'], 'the standing')
+  const read = fields(value, ['exits', 'shares', 'stopped'], 'the standing')
   if (!('ok' in read)) return read
   const exits = each(read.ok['exits'], exitCount, 'the exit counts')
   if (!('ok' in exits)) return exits
   const shares = each(read.ok['shares'], shareCount, 'the share counts')
-  return 'ok' in shares ? succeed({ exits: exits.ok, shares: shares.ok }) : shares
+  if (!('ok' in shares)) return shares
+  const stopped = each(read.ok['stopped'], stopCount, 'the stop counts')
+  return 'ok' in stopped
+    ? succeed({ exits: exits.ok, shares: shares.ok, stopped: stopped.ok })
+    : stopped
 }
 
 function oneOf<T extends string>(value: unknown, allowed: readonly T[], what: string): Read<T> {

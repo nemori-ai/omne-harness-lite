@@ -102,10 +102,12 @@ export interface Dispatching {
   ): Promise<Outcome<readonly Dispatch[], 'not-permitted'>>
 }
 
+export type CallClosing = 'withdrawn' | 'stopped' | 'ended'
+
 /** What the provider and the adapters drive: nothing here is asked by an agent. */
 export interface DispatchReconciling {
   advance(tenant: TenantId, id: DispatchId): Promise<void>
   reconcile(tenant: TenantId): Promise<'done' | 'unavailable'>
   dispatcherArchived(tenant: TenantId, dispatcher: SessionRef): Promise<'done' | 'unavailable'>
-  callWithdrawn(tenant: TenantId, id: DispatchId): Promise<'done' | 'unavailable'>
+  callClosed(tenant: TenantId, call: string, how: CallClosing): Promise<'done' | 'unavailable'>
 }

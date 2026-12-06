@@ -20,6 +20,8 @@ import {
   world,
 } from './world.ts'
 
+const STOPPED = { kind: 'stopped', nodes: { done: [], stopped: [] } }
+
 const RUN = 'run_1' as RunId
 const str = (value: string) => ({ kind: 'string', value })
 const obj = (members: Record<string, unknown>) => ({
@@ -124,7 +126,7 @@ describe('a tenant text that is no tenant', () => {
       kind: 'read',
       value: false,
     })
-    expect(await sessions.cancelStart(OTHER_TENANT, started)).toBe('stopped')
+    expect(await sessions.cancelStart(OTHER_TENANT, started)).toEqual(STOPPED)
     expect(
       await sessions.create(OTHER_TENANT, { session: PEER, dispatch, permission: 'never' }),
     ).toEqual({ kind: 'failed', detail: 'not-a-tenant' })
@@ -170,12 +172,12 @@ describe('a call to Session whose result is not known', () => {
       }
       const unread = world()
       unread.script.fates.set(identities.input, answer as never)
-      expect(await unread.sessions.cancelStart(TENANT, started)).toBe('unknown')
+      expect(await unread.sessions.cancelStart(TENANT, started)).toEqual({ kind: 'unknown' })
       expect(unread.made('cancelRun')).toEqual([])
       const unstopped = world()
       unstopped.script.fates.set(identities.input, { ok: { kind: 'taken', run: RUN } })
       unstopped.script.cancel = answer as never
-      expect(await unstopped.sessions.cancelStart(TENANT, started)).toBe('unknown')
+      expect(await unstopped.sessions.cancelStart(TENANT, started)).toEqual({ kind: 'unknown' })
       expect(unstopped.made('cancelRun')).toHaveLength(1)
     },
   )

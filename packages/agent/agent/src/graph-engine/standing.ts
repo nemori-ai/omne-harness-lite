@@ -6,6 +6,7 @@ import {
   type LoopGraph,
   type LoopRegion,
   type LoopShareCount,
+  type LoopStopCount,
 } from '@omne-harness/agent-contract'
 import { mapAt, type LoopEngineState, type LoopRegionState } from './state.ts'
 
@@ -60,8 +61,29 @@ function regionStanding(
   return { node, call, walked: walkedOf(graph, walked), shares }
 }
 
-/** Where the execution ended on the graph: every exit of every node in the graph's order, a map's body after it, and the count of each; then how the shares of each map ended. */
-export function finalStanding(graph: LoopGraph, { tally }: LoopEngineState): LoopFinalStanding {
+// A region at an end waits for the end it asked for, not for work.
+const ENDS: ReadonlySet<string> = new Set(['finish', 'fail'])
+
+function stoppedIn(graph: LoopRegion, { node, waiting }: LoopRegionState, path: string) {
+  const at = `${path}${node}`
+  if (waiting.for === 'call') {
+    const written = graph.nodes[node]
+    return written?.kind === 'call' && ENDS.has(written.entry) ? [] : [{ node: at, times: 1 }]
+  }
+  if (waiting.for !== 'shares') return []
+  const { body } = mapAt(graph, node)
+  const counts = new Map<string, number>()
+  for (const share of Object.values(waiting.open))
+    for (const inner of stoppedIn(body, share.region, `${at}/`))
+      counts.set(inner.node, (counts.get(inner.node) ?? 0) + inner.times)
+  return [...counts].map(([name, times]): LoopStopCount => ({ node: name, times }))
+}
+
+/** Where the execution ended on the graph: every exit of every node in the graph's order, a map's body after it, and the count of each; how the shares of each map ended; the calls it still waited for. */
+export function finalStanding(
+  graph: LoopGraph,
+  { tally, root }: LoopEngineState,
+): LoopFinalStanding {
   const exits: LoopExitCount[] = []
   const shares: LoopShareCount[] = []
   const counted = (region: LoopRegion, path: string): void => {
@@ -76,7 +98,7 @@ export function finalStanding(graph: LoopGraph, { tally }: LoopEngineState): Loo
     }
   }
   counted(graph, '')
-  return { exits, shares }
+  return { exits, shares, stopped: stoppedIn(graph, root, '') }
 }
 
 /** Where the execution stands on the graph, computed from its state alone. */

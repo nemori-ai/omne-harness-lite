@@ -53,7 +53,18 @@ const responseSchema = z.strictObject({
   failure: z.strictObject({ cause: z.string(), detail: z.string() }).nullable(),
   expectation: z.string().nullable(),
   shaped: z.boolean(),
+  interrupted: z
+    .strictObject({ by: z.string(), done: z.array(z.string()), stopped: z.array(z.string()) })
+    .nullable(),
 }) satisfies z.ZodType<ReportWaitResponse>
+
+const STOPPED_BY: Readonly<Record<string, string>> = {
+  dispatcher: 'the session that started it',
+  'call-stopped': 'a stop of the call that started it',
+  'dispatcher-archived': 'the archive of the session that started it',
+  carrier: 'a cancel in its own session',
+}
+const listed = (nodes: readonly string[]) => (nodes.length === 0 ? 'none' : nodes.join(', '))
 
 const encoder = new TextEncoder()
 const ORIGINS = {
@@ -88,6 +99,12 @@ function resultOf(command: CommandRef, outcome: z.output<typeof responseSchema>)
       ...(report.truncated ? { truncated: CUT } : {}),
       ...(outcome.shaped && !report.truncated ? { value: JSON.parse(report.text) as unknown } : {}),
       expectation: outcome.expectation,
+    })
+  const { interrupted } = outcome
+  if (interrupted !== null)
+    return fail({
+      kind: 'unsupported' as const,
+      reason: `the workflow ${dispatch} was interrupted by ${STOPPED_BY[interrupted.by] ?? interrupted.by}. Nodes that finished: ${listed(interrupted.done)}. Nodes stopped: ${listed(interrupted.stopped)}. Its session ${session} still exists.`,
     })
   const end = failure === null ? state : `${failure.cause}: ${failure.detail}`
   return fail({

@@ -208,6 +208,7 @@
 - `LoopAttendance` · `loop-unattended.d.ts`
 - `LoopBound` · `loop-graph.d.ts`
 - `LoopCall` · `loop-record-shape.d.ts`
+- `LoopCallAnswer` · `loop-record-shape.d.ts`
 - `LoopCallDestinations` · `loop-ports.d.ts`
 - `LoopCallNode` · `loop-graph.d.ts`
 - `LoopCard` · `loop-record-shape.d.ts`
@@ -290,6 +291,7 @@
 - `LoopShareCount` · `loop-record-shape.d.ts`
 - `LoopSlot` · `loop-act.d.ts`
 - `LoopStanding` · `loop-fit.d.ts`
+- `LoopStopCount` · `loop-record-shape.d.ts`
 - `LoopVerdict` · `loop-act.d.ts`
 - `LoopWay` · `loop-graph.d.ts`
 - `Material` · `passages.d.ts`
@@ -1331,7 +1333,7 @@ import type { AgentDefinition } from './definition.ts';
 import type { AgentConclusion, Failure, InputBatch, ProducedResult, Reply, Waiting } from './evaluation.ts';
 import type { LoopExtensionDeclaration } from './extensions.ts';
 import type { LoopAttendance } from './loop-unattended.ts';
-import type { LoopAnswer, LoopClosing, LoopData } from './loop-record-shape.ts';
+import type { LoopCallAnswer, LoopClosing, LoopData } from './loop-record-shape.ts';
 import type { Access, Adoption, AgentExecutionId, AgentInstanceId, AgentInstant, AgentOperationId, AgentRegistrationId, Authority, ConsumptionId, DurableEvidence, ExecutionAttachmentId, ExecutionRevision, InputId, PassageId } from './identity.ts';
 import type { AgentJournalEntry } from './receiving.ts';
 export type ExecutionState = Readonly<{
@@ -1506,7 +1508,7 @@ export type AgentEventBody = Readonly<{
     call: number;
     node: string;
     request: LoopData;
-    answer: LoopAnswer;
+    answer: LoopCallAnswer;
 }>;
 export type AgentEvent = Readonly<{
     execution: AgentExecutionId;
@@ -3788,6 +3790,9 @@ export type LoopRecordState = Readonly<{
     outcome: LoopOutcome;
     standing: LoopFinalStanding;
 }>;
+export type LoopCallAnswer = LoopAnswer | Readonly<{
+    kind: 'withdrawn';
+}>;
 export type LoopExitCount = Readonly<{
     node: string;
     exit: string;
@@ -3799,9 +3804,14 @@ export type LoopShareCount = Readonly<{
     raised: number;
     withdrawn: number;
 }>;
+export type LoopStopCount = Readonly<{
+    node: string;
+    times: number;
+}>;
 export type LoopFinalStanding = Readonly<{
     exits: readonly LoopExitCount[];
     shares: readonly LoopShareCount[];
+    stopped: readonly LoopStopCount[];
 }>;
 export type AgentPass = Readonly<{
     call: number;

@@ -24,6 +24,7 @@ function plain(tree: JsonValue): unknown {
   if (tree.kind === 'object')
     return Object.fromEntries(tree.entries.map(entry => [entry.key, plain(entry.value)]))
   if (tree.kind === 'string' || tree.kind === 'boolean') return tree.value
+  if (tree.kind === 'array') return tree.items.map(plain)
   return null
 }
 const bytes = (tree: JsonValue): number => Buffer.byteLength(JSON.stringify(plain(tree)))
@@ -102,12 +103,34 @@ describe('the wait contract of the report of a dispatch', () => {
         session: accepted.session,
         expectation: 'three lines',
         shaped: false,
+        interrupted: null,
         ...shown,
       })
       expect(await judge('response', answer)).toBe('valid')
       expect(plain(reportWaitAnswer(outcome))).toMatchObject({ expectation: null })
     },
   )
+
+  it('says who stopped an interrupted workflow and which nodes finished and which were stopped (C307)', async () => {
+    const nodes = { done: ['take'], stopped: ['hold'] }
+    const stopped = {
+      ...accepted,
+      mode: 'workflow' as const,
+      state: 'withdrawn' as const,
+      interrupted: { by: 'call-stopped' as const, nodes },
+    }
+    const answer = reportWaitAnswer(stopped)
+    expect(plain(answer)).toMatchObject({
+      state: 'withdrawn',
+      interrupted: { by: 'call-stopped', ...nodes },
+    })
+    expect(await judge('response', answer)).toBe('valid')
+    expect(
+      plain(reportWaitAnswer({ ...stopped, interrupted: { by: 'carrier', nodes: null } })),
+    ).toMatchObject({
+      interrupted: null,
+    })
+  })
 
   it('says the report was held to a shape when the dispatcher declared one', async () => {
     const shape = { type: 'object', properties: {}, required: [], additionalProperties: false }
@@ -158,7 +181,12 @@ describe('the wait contract of the report of a dispatch', () => {
     const entries = (tree: JsonValue) => (tree.kind === 'object' ? tree.entries : [])
     const answer = reportWaitAnswer({ ...accepted, state: 'withdrawn' })
     const absent = entries(answer).filter(entry => entry.value.kind === 'null')
-    expect(absent.map(entry => entry.key)).toEqual(['report', 'failure', 'expectation'])
+    expect(absent.map(entry => entry.key)).toEqual([
+      'report',
+      'failure',
+      'expectation',
+      'interrupted',
+    ])
   })
 
   it.each([
@@ -179,6 +207,7 @@ describe('the wait contract of the report of a dispatch', () => {
     ],
     ['a member the response does not have', { more: text('x') }],
     ['a shaped mark that is not a boolean', { shaped: text('yes') }],
+    ['an interruption that names no nodes', { interrupted: object({ by: text('carrier') }) }],
   ])('does not take %s as a response', async (_name, change) => {
     const members = {
       dispatch: text(accepted.id),
@@ -188,6 +217,7 @@ describe('the wait contract of the report of a dispatch', () => {
       failure: { kind: 'null' } as JsonValue,
       expectation: { kind: 'null' } as JsonValue,
       shaped: flag(false),
+      interrupted: { kind: 'null' } as JsonValue,
     }
     expect(await judge('response', object(members))).toBe('valid')
     expect(await judge('response', object({ ...members, ...change }))).not.toBe('valid')

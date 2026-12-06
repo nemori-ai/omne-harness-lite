@@ -83,7 +83,7 @@ describe('the DynamicWorkflow declaration (C310)', () => {
     const { definition, decode } = author()
     expect(judgeToolDefinition(definition)).toHaveProperty('ok')
     expect(definition.encoding).toBe('wrapped')
-    expect(definition.commands.map(item => item.name)).toEqual(['help', 'run'])
+    expect(definition.commands.map(item => item.name)).toEqual(['help', 'run', 'stop'])
     const run = definition.commands.find(item => item.name === 'run')
     expect(run?.background).toEqual({ unless: [], start: 'launch' })
     expect((run as { conditions?: readonly string[] }).conditions).toEqual(['room-below'])
@@ -145,6 +145,7 @@ describe('the DynamicWorkflow declaration (C310)', () => {
     ).toEqual([
       ['help', 'read', true, { kind: 'closed' }],
       ['run', 'run', false, { kind: 'closed' }],
+      ['stop', 'run', false, { kind: 'closed' }],
     ])
   })
 
@@ -255,7 +256,8 @@ describe('run: the first segment', () => {
       contract: dispatchReportWait,
       request: reportWaitRequest(accepted.id),
     })
-    expect(first.ok.closedResult).toContain('The workflow is still running')
+    expect(first.ok.closedResult).toContain('The workflow stops with this call')
+    expect(first.ok.closedResult).toContain('No outcome follows')
     expect(w.made('dispatch')).toEqual([
       [CONTEXT, { mode: 'workflow', graph: GRAPH, instruction: 'the eight items', call: 'call-1' }],
     ])
@@ -321,6 +323,21 @@ describe('run: the segment after the wait (C307)', () => {
     expect(JSON.parse(rest.join('\n'))).toMatchObject({ dispatch: run.id, report: 'eight answers' })
   })
 
+  it('fails saying it was interrupted, by whom, which nodes finished and which were stopped (C307)', async () => {
+    const result = await resume({
+      ...run,
+      state: 'withdrawn',
+      interrupted: { by: 'call-stopped', nodes: { done: ['take'], stopped: ['hold'] } },
+    })
+    expect(result).toMatchObject({
+      failure: {
+        reason: expect.stringContaining(
+          'was interrupted by a stop of the call that started it. Nodes that finished: take. Nodes stopped: hold.',
+        ),
+      },
+    })
+  })
+
   it('fails with the node the run stopped at', async () => {
     const detail = 'the run failed at node fan/read: no such file'
     const result = await resume({
@@ -329,5 +346,68 @@ describe('run: the segment after the wait (C307)', () => {
       failure: { cause: 'run-failed', detail },
     })
     expect(result).toMatchObject({ failure: { reason: expect.stringContaining(detail) } })
+  })
+})
+
+describe('stop (C308)', () => {
+  const workflow = dispatchOf({ mode: 'workflow', agent: 'coding', loop: { graph: GRAPH } })
+  const stop = { command: 'stop', params: { dispatch: workflow.id } } as const
+  const executorOf = () => {
+    const operation = author().registration.operations.find(([name]) => name === 'stop')?.[1]
+    if (operation?.author.kind !== 'ordinary') throw new Error('ordinary')
+    return (
+      operation.author as unknown as {
+        executor: { execute(args: unknown, environment: null, context: unknown): Promise<string> }
+      }
+    ).executor
+  }
+
+  it('withdraws a workflow this session ran, as its dispatcher, and says that the stop is confirmed later', async () => {
+    const w = world({
+      show: async () => done(workflow),
+      withdraw: async () => done({ ...workflow, state: 'withdrawn', stop: 'requested' }),
+    })
+    const said = await executorOf().execute(stop, null, segment(w))
+    const [head, ...rest] = said.split('\n')
+    expect(head).toBe('done DynamicWorkflow stop')
+    expect(JSON.parse(rest.join('\n'))).toMatchObject({
+      dispatch: workflow.id,
+      state: 'withdrawn',
+      stop: 'requested',
+      note: expect.stringContaining('confirmed once every node has its end'),
+    })
+    expect(w.made('withdraw')).toEqual([[CONTEXT, workflow.id]])
+  })
+
+  it('on a workflow that was already stopped, says who stopped it and which nodes finished and which were stopped (C308)', async () => {
+    const interrupted = {
+      by: 'call-stopped',
+      nodes: { done: ['take'], stopped: ['hold'] },
+    } as const
+    const ended = { ...workflow, state: 'withdrawn', stop: 'confirmed', interrupted } as const
+    const w = world({ show: async () => done(workflow), withdraw: async () => done(ended, true) })
+    const said = await executorOf().execute(stop, null, segment(w))
+    expect(JSON.parse(said.split('\n').slice(1).join('\n'))).toMatchObject({
+      state: 'withdrawn',
+      stop: 'confirmed',
+      recalled: true,
+      interrupted,
+    })
+  })
+
+  it('says nothing of an interruption while none stands', async () => {
+    const w = world({ show: async () => done(workflow), withdraw: async () => done(workflow) })
+    const said = await executorOf().execute(stop, null, segment(w))
+    expect(JSON.parse(said.split('\n').slice(1).join('\n'))).not.toHaveProperty('interrupted')
+  })
+
+  it('refuses a dispatch that is not a workflow, and withdraws nothing', async () => {
+    const w = world({ show: async () => done(dispatchOf()) })
+    await expect(executorOf().execute(stop, null, segment(w))).rejects.toThrow(/not-a-workflow/u)
+    expect(w.made('withdraw')).toEqual([])
+  })
+
+  it('is unavailable when the dispatch services are not attached to the call', async () => {
+    await expect(executorOf().execute(stop, null, {})).rejects.toThrow(/not attached/u)
   })
 })

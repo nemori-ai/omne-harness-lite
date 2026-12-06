@@ -53,7 +53,18 @@ it('counts every exit each node took, inside a map under its path, lists the one
       { node: 'tell', exit: 'blocked', times: 0 },
     ],
     shares: [{ node: 'fan', returned: 2, raised: 1, withdrawn: 0 }],
+    stopped: [],
   })
+})
+
+it('counts the calls the execution still waited for when it ended, by node, inside a map under its path (C307)', () => {
+  let trace = begin(fanning)
+  expect(finalStanding(fanning, trace.state).stopped).toEqual([{ node: 'fan/work', times: 3 }])
+  trace = feed(fanning, trace, { call: 1, outcome: 'result', data: null })
+  expect(finalStanding(fanning, trace.state).stopped).toEqual([{ node: 'fan/work', times: 2 }])
+  trace = feed(fanning, trace, { call: 2, outcome: 'failed', data: null })
+  trace = feed(fanning, trace, { call: 3, outcome: 'result', data: null })
+  expect(finalStanding(fanning, trace.state).stopped).toEqual([{ node: 'tell', times: 1 }])
 })
 
 it('counts no share of a map the execution never reached, each kind of end at none', () => {

@@ -1,4 +1,10 @@
-import type { Dispatch, DispatchId, SessionRef, TenantId } from '@omne-harness/dispatch-contract'
+import type {
+  Dispatch,
+  DispatchId,
+  InterruptedNodes,
+  SessionRef,
+  TenantId,
+} from '@omne-harness/dispatch-contract'
 import type { PortRead } from './ports.ts'
 
 /** A session as the directory of its tenant gives it: how many layers of sessions can still be below it, the definition it runs, its permission mode now. */
@@ -51,7 +57,9 @@ export type SendAnswer =
   | Readonly<{ kind: 'refused'; reason: 'archived' | 'no-such-session' }>
   | Readonly<{ kind: 'unknown' }>
 
-export type CancelAnswer = 'stopped' | 'requested' | 'unknown'
+export type CancelAnswer =
+  | Readonly<{ kind: 'stopped'; nodes: InterruptedNodes }>
+  | Readonly<{ kind: 'requested' | 'unknown' }>
 
 export type Started = Pick<Dispatch, 'id' | 'session' | 'mode'>
 

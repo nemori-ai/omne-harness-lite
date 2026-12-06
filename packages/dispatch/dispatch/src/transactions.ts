@@ -1,11 +1,13 @@
 import {
   dispatchLoopKey,
+  stopConfirmed,
   transition,
   type Delivery,
   type Dispatch,
   type DispatchEvent,
   type DispatchId,
   type Instant,
+  type InterruptedNodes,
   type Notice,
   type SessionRef,
   type TransitionRefusal,
@@ -110,13 +112,13 @@ export function recordNotice(txn: DispatchTxn, command: NoticeCommand): NoticeRe
   return { kind: 'recorded', dispatch: next }
 }
 
-export type StopCommand = Readonly<{ id: DispatchId; at: Instant }>
+export type StopCommand = Readonly<{ id: DispatchId; at: Instant; nodes: InterruptedNodes }>
 
 /** One transaction: the stop that was asked for is recorded as confirmed, once. */
 export function confirmStop(txn: DispatchTxn, command: StopCommand): Dispatch | null {
   const found = txn.dispatch(command.id)
-  if (found === null || found.stop !== 'requested') return found
-  const next = Object.freeze({ ...found, stop: 'confirmed' as const, changedAt: command.at })
+  const next = found === null ? null : stopConfirmed(found, command.nodes, command.at)
+  if (next === null) return found
   txn.replace(next)
   return next
 }

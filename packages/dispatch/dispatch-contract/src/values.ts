@@ -95,6 +95,24 @@ export type Notice = z.infer<typeof noticeSchema>
 export const stopSchema = z.enum(['not-needed', 'requested', 'confirmed'])
 export type Stop = z.infer<typeof stopSchema>
 
+export const interrupterSchema = z.enum([
+  'dispatcher',
+  'call-stopped',
+  'dispatcher-archived',
+  'carrier',
+])
+export type Interrupter = z.infer<typeof interrupterSchema>
+
+const nodeNames = z.array(z.string().min(1).max(400)).readonly()
+export const interruptedSchema = z
+  .strictObject({
+    by: interrupterSchema,
+    nodes: z.strictObject({ done: nodeNames, stopped: nodeNames }).readonly().nullable(),
+  })
+  .readonly()
+export type Interrupted = z.infer<typeof interruptedSchema>
+export type InterruptedNodes = NonNullable<Interrupted['nodes']>
+
 export const dispatchSchema = z
   .strictObject({
     id: dispatchIdSchema,
@@ -117,6 +135,7 @@ export const dispatchSchema = z
     delivery: deliverySchema.nullable(),
     notice: noticeSchema.nullable().default(null),
     loop: dispatchLoopSchema.nullable().default(null),
+    interrupted: interruptedSchema.nullable().default(null),
     acceptedAt: instantSchema,
     changedAt: instantSchema,
   })

@@ -17,6 +17,7 @@ export type Answer = Outcome<string, ToolPrimitiveFailure>
 export type Failed = Outcome<never, ToolPrimitiveFailure>
 
 export type Refusal =
+  | 'not-a-workflow'
   | ParseRefusal
   | AcceptRefusal
   | MessageRefusal
@@ -70,6 +71,10 @@ const REFUSALS: Readonly<Record<Refusal, readonly [Kind, string]>> = {
   'cannot-withdraw-a-handoff': ['unsupported', 'work that was handed over cannot be taken back'],
   unreachable: ['conflict', 'the dispatch is in a state this command does not apply to; see show'],
   'not-dispatched': ['unsupported', 'no work was dispatched to this session, so it has no report'],
+  'not-a-workflow': [
+    'invalid',
+    'that dispatch is not a workflow: stop takes a workflow this session ran; withdraw other work with Agents',
+  ],
 }
 
 export type CommandRef = AgentsCommandName | `DynamicWorkflow.${string}`
@@ -96,7 +101,7 @@ export const NOW_UNAVAILABLE = 'the dispatch services cannot answer now; nothing
 
 /** What the domain answered, as the result of the call. */
 export function answered<T, R extends Refusal>(
-  command: AgentsCommandName,
+  command: CommandRef,
   outcome: DomainOutcome<T, R>,
   done: (value: T, recalled: boolean) => unknown,
 ): Answer {
@@ -116,7 +121,7 @@ type Call<T, R> = () => Promise<DomainOutcome<T, R>>
 
 /** A read that throws has no basis. */
 export async function reading<T, R extends Refusal>(
-  command: AgentsCommandName,
+  command: CommandRef,
   call: Call<T, R>,
   done: (value: T) => unknown,
 ): Promise<Answer> {
@@ -126,7 +131,7 @@ export async function reading<T, R extends Refusal>(
 
 /** A write that throws has an unknown result. */
 export async function writing<T, R extends Refusal>(
-  command: AgentsCommandName,
+  command: CommandRef,
   call: Call<T, R>,
   done: (value: T, recalled: boolean) => unknown,
 ): Promise<Answer> {

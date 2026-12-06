@@ -350,6 +350,7 @@ describe('a loop execution in the Session log', () => {
     const standing = {
       exits: [{ node: 'take', exit: 'taken', times: 1 }],
       shares: [{ node: 'fan', returned: 2, raised: 0, withdrawn: 1 }],
+      stopped: [],
     }
     ok(
       await append(s, 'fail', {

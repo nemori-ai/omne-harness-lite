@@ -82,6 +82,7 @@ describe('the end a loop asks for, as the record holds it', () => {
         { node: 'fan/work', exit: 'failed', times: 0 },
       ],
       shares: [{ node: 'fan', returned: 2, raised: 1, withdrawn: 0 }],
+      stopped: [{ node: 'fan/work', times: 2 }],
     }
     const entry = { kind: 'finished', outcome: { kind: 'complete' }, standing }
     expect(decodeLoopRecordEntry(JSON.parse(JSON.stringify(entry)))).toEqual({ ok: entry })
@@ -105,7 +106,18 @@ describe('the end a loop asks for, as the record holds it', () => {
     expect(refused({ ...standing, shares: [{ node: 'fan', returned: 0, raised: 0 }] })).toEqual({
       failure: 'the withdrawn shares of a share count is not a whole number from 0',
     })
-    expect(refused({ exits: {}, shares: [] })).toEqual({ failure: 'the exit counts is not a list' })
+    expect(refused({ exits: {}, shares: [], stopped: [] })).toEqual({
+      failure: 'the exit counts is not a list',
+    })
+    expect(refused({ ...standing, stopped: [{ node: 'fan/work', times: 0 }] })).toEqual({
+      failure: 'the stopped calls of a stop count is not a whole number from 1',
+    })
+    expect(refused({ ...standing, stopped: [{ node: '', times: 1 }] })).toEqual({
+      failure: 'the node of a stop count is not text',
+    })
+    expect(refused({ ...standing, stopped: {} })).toEqual({
+      failure: 'the stop counts is not a list',
+    })
     expect(refused({ ...standing, shares: {} })).toEqual({
       failure: 'the share counts is not a list',
     })

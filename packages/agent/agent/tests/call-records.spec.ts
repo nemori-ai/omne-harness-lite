@@ -5,7 +5,7 @@ import {
   type LoopData,
   type LoopRecordEntry,
 } from '@omne-harness/agent-contract'
-import { fedForPeople } from '../src/engine/call-records.ts'
+import { recordedForPeople } from '../src/engine/call-records.ts'
 
 const ADOPTED: LoopRecordEntry = {
   kind: 'adopted',
@@ -36,16 +36,24 @@ describe('the answers a person reads, in a write of the record (C311)', () => {
     ['the model call of the conversation', { kind: 'model', action }, false],
     ['a live call', { kind: 'model', action, named: 'live' }, false],
   ])('%s: recorded %s', (_name, target, recorded) => {
-    expect(fedForPeople(askedWith(target), [fed])).toEqual(
-      recorded ? [{ ...fed, request: REQUEST }] : [],
+    expect(recordedForPeople(askedWith(target), [fed])).toEqual(
+      recorded ? [{ call: 2, request: REQUEST, answer: fed.answer }] : [],
     )
   })
 
   it('records only what the write feeds: an ask alone, or an answer to another call, is not', () => {
     const view = askedWith({ kind: 'tool', tool: 'Files', action })
-    expect(fedForPeople(view, [])).toEqual([])
-    expect(fedForPeople(view, [{ ...fed, call: 1 }])).toEqual([])
+    expect(recordedForPeople(view, [])).toEqual([])
+    expect(recordedForPeople(view, [{ ...fed, call: 1 }])).toEqual([])
     const issued = { kind: 'issued', call: 2, target: { kind: 'tool', tool: 'Files', action } }
-    expect(fedForPeople(view, [issued as LoopRecordEntry])).toEqual([])
+    expect(recordedForPeople(view, [issued as LoopRecordEntry])).toEqual([])
+  })
+
+  it('records a call a cancel withdraws when the write writes why: withdrawn, with what it was asked (C307)', () => {
+    const view = askedWith({ kind: 'tool', tool: 'Files', action })
+    const cause = { kind: 'stopping', call: 2, action } as LoopRecordEntry
+    expect(recordedForPeople(view, [cause])).toEqual([
+      { call: 2, request: REQUEST, answer: { kind: 'withdrawn' } },
+    ])
   })
 })

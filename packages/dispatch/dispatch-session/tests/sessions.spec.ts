@@ -40,12 +40,17 @@ function entry(kind: string, payload: unknown) {
       ? { kind: 'null' }
       : typeof value === 'string'
         ? { kind: 'string', value }
-        : Array.isArray(value)
-          ? { kind: 'array', items: value.map(tree) }
-          : {
-              kind: 'object',
-              entries: Object.entries(value as object).map(([key, v]) => ({ key, value: tree(v) })),
-            }
+        : typeof value === 'number'
+          ? { kind: 'number', lexeme: String(value) }
+          : Array.isArray(value)
+            ? { kind: 'array', items: value.map(tree) }
+            : {
+                kind: 'object',
+                entries: Object.entries(value as object).map(([key, v]) => ({
+                  key,
+                  value: tree(v),
+                })),
+              }
   return { id: `e-${kind}`, kind, payload: tree(payload) }
 }
 const page = (entries: unknown[], next: string | null = null): { ok: HistoryPage } =>
@@ -172,10 +177,11 @@ describe('creating the session of a dispatch', () => {
       const [call] = made('create') as [{ creation: { standing: object } }]
       expect(call.creation).not.toHaveProperty('loopGraph')
       expect(call.creation.standing).not.toHaveProperty('closing')
+      expect(call.creation.standing).not.toHaveProperty('once')
     },
   )
 
-  it('creates the session of a workflow unattended, under the definition of the dispatcher, starting with the graph by its digest, withdrawing what is left when it closes, with the input as handed in (C306, DP-14)', async () => {
+  it('creates the session of a workflow unattended, under the definition of the dispatcher, starting with the graph by its digest, withdrawing what is left when it closes, running once, with the input as handed in (C306, C308, DP-14)', async () => {
     const { sessions, made } = world()
     const graph = { start: 'take', nodes: { take: { kind: 'take' } } }
     const dispatch = dispatchOf({
@@ -199,6 +205,7 @@ describe('creating the session of a dispatch', () => {
               basis: { owner: '@omne-harness/dispatch-session', record: `dispatch/${dispatch.id}` },
             },
             closing: 'withdraw',
+            once: true,
             initial: {
               source: 'dispatch.instruction',
               message: { role: 'system_reminder', blocks: [{ text: 'the eight items' }] },
@@ -721,9 +728,17 @@ describe('sending an input of a dispatch', () => {
 })
 
 describe('stopping the run the starting input started', () => {
-  const stop = async (fate: InputFate | { failure: SessionFailure }, cancel?: unknown) => {
+  const stop = async (
+    fate: InputFate | { failure: SessionFailure },
+    cancel?: unknown,
+    workflow?: Readonly<{ pages: unknown[] }>,
+  ) => {
     const { sessions, script, made } = world()
-    const dispatch = dispatchOf()
+    const dispatch = {
+      ...dispatchOf(),
+      ...(workflow === undefined ? {} : { mode: 'workflow' as const }),
+    }
+    script.pages.push(...((workflow?.pages ?? []) as never[]))
     const identities = startOf(dispatch.id)
     script.fates.set(identities.input, 'failure' in fate ? fate : { ok: fate })
     if (cancel !== undefined) script.cancel = cancel as never
@@ -738,7 +753,7 @@ describe('stopping the run the starting input started', () => {
 
   it('asks Session to cancel the run that took the input, under one operation identity', async () => {
     const first = await stop({ kind: 'taken', run: RUN })
-    expect(first.answer).toBe('requested')
+    expect(first.answer).toEqual({ kind: 'requested' })
     const [call] = first.made('cancelRun') as [{ operation: string; run: string; session: string }]
     expect(call).toMatchObject({
       tenant: LEGAL_TENANT,
@@ -758,13 +773,13 @@ describe('stopping the run the starting input started', () => {
     ['the session has no such input', failure('denied')],
   ] as const)('answers stopped, and cancels nothing, when %s', async (_name, fate) => {
     const { answer, made } = await stop(fate as InputFate)
-    expect(answer).toBe('stopped')
+    expect(answer).toEqual({ kind: 'stopped', nodes: { done: [], stopped: [] } })
     expect(made('cancelRun')).toEqual([])
   })
 
   it('answers requested while the input waits for a run, and cancels nothing yet', async () => {
     const { answer, made } = await stop({ kind: 'pending', returnedFrom: null })
-    expect(answer).toBe('requested')
+    expect(answer).toEqual({ kind: 'requested' })
     expect(made('cancelRun')).toEqual([])
   })
 
@@ -772,10 +787,70 @@ describe('stopping the run the starting input started', () => {
     ['the cancellation has no known result', failure('commit-unknown')],
     ['the cancellation was refused', failure('denied')],
   ])('answers unknown when %s', async (_name, cancel) => {
-    expect((await stop({ kind: 'taken', run: RUN }, cancel)).answer).toBe('unknown')
+    expect((await stop({ kind: 'taken', run: RUN }, cancel)).answer).toEqual({ kind: 'unknown' })
   })
 
   it('answers unknown when the fate cannot be read', async () => {
-    expect((await stop(failure('unavailable'))).answer).toBe('unknown')
+    expect((await stop(failure('unavailable'))).answer).toEqual({ kind: 'unknown' })
+  })
+
+  describe('of a workflow, whose stop holds once its execution settled (C307)', () => {
+    const CANCELLED: InputFate = { kind: 'answered', run: RUN, terminal: 'cancelled' }
+    const standing = {
+      exits: [
+        { node: 'take', exit: 'taken', times: 1 },
+        { node: 'hold', exit: 'result', times: 0 },
+      ],
+      shares: [],
+      stopped: [{ node: 'hold', times: 1 }],
+    }
+    const noted = (run: string) => entry('history.annotated', { run, terminal: {}, standing })
+
+    it('answers stopped, with the nodes it left by an exit and those it was stopped at, once Session noted the standing it ended on', async () => {
+      const { answer, made } = await stop(CANCELLED, undefined, { pages: [page([noted(RUN)])] })
+      expect(answer).toEqual({ kind: 'stopped', nodes: { done: ['take'], stopped: ['hold'] } })
+      expect(made('cancelRun')).toEqual([])
+    })
+
+    it('answers requested while the run has ended and its execution has not settled', async () => {
+      const cancelledOnly = entry('run.terminal', {
+        terminal: { run: RUN, outcome: 'cancelled' },
+        end: { conclusion: 'cancelled', failure: null },
+      })
+      const { answer } = await stop(CANCELLED, undefined, {
+        pages: [page([cancelledOnly, noted('run_other')])],
+      })
+      expect(answer).toEqual({ kind: 'requested' })
+    })
+
+    it('reads the standing of a run that ended by itself on its terminal entry', async () => {
+      const completed: InputFate = { kind: 'answered', run: RUN, terminal: 'completed' }
+      const ended = entry('run.terminal', {
+        terminal: { run: RUN, outcome: 'completed' },
+        end: { conclusion: 'complete', failure: null, standing },
+      })
+      const { answer } = await stop(completed, undefined, { pages: [page([ended])] })
+      expect(answer).toEqual({ kind: 'stopped', nodes: { done: ['take'], stopped: ['hold'] } })
+    })
+
+    it('reads the standing of the run when the cancel settled the input that run took, and stops at once when no run took it', async () => {
+      const settledBy: InputFate = { kind: 'settled', by: 'cancelled', run: RUN }
+      const before = await stop(settledBy, undefined, { pages: [page([])] })
+      expect(before.answer).toEqual({ kind: 'requested' })
+      const after = await stop(settledBy, undefined, { pages: [page([noted(RUN)])] })
+      expect(after.answer).toEqual({
+        kind: 'stopped',
+        nodes: { done: ['take'], stopped: ['hold'] },
+      })
+      const untaken: InputFate = { kind: 'settled', by: 'cancelled', run: null }
+      expect((await stop(untaken, undefined, { pages: [] })).answer).toEqual({
+        kind: 'stopped',
+        nodes: { done: [], stopped: [] },
+      })
+    })
+
+    it('answers unknown when the history cannot be read', async () => {
+      expect((await stop(CANCELLED, undefined, { pages: [] })).answer).toEqual({ kind: 'unknown' })
+    })
   })
 })

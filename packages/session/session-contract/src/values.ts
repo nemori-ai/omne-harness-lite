@@ -179,7 +179,7 @@ export type Waiting =
   | Readonly<{ kind: 'dependency'; owner: string; position: string }>
 export type BackgroundDisposition =
   | Readonly<{ kind: 'input'; input: InputId }>
-  | Readonly<{ kind: 'kept'; reason: 'archived' | 'frozen' | 'awaited' }>
+  | Readonly<{ kind: 'kept'; reason: 'archived' | 'frozen' | 'awaited' | 'once' }>
 export type ControlTarget =
   | Readonly<{ kind: 'run'; run: RunId }>
   | Readonly<{ kind: 'producer'; producer: ProducerRef }>
@@ -332,6 +332,7 @@ export type SessionCreation = Readonly<{
   relation?: Relation
   attendance?: Attendance
   closing?: ClosingDisposition
+  once?: true
   fork?: import('./fork.ts').SessionFork
 }>
 export type InitializationSource = Readonly<{

@@ -4485,8 +4485,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:818480c3dee6f6ed7e92b19a92f06b91349a2bfbe6eed07c2d3956f07bcb6799";
-export declare const SESSION_RELEASE_DIGEST = "sha256:818480c3dee6f6ed7e92b19a92f06b91349a2bfbe6eed07c2d3956f07bcb6799";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:03b4cc626dee710dde040156e2dde771af938352133544a5e784aae2b62771fa";
+export declare const SESSION_RELEASE_DIGEST = "sha256:03b4cc626dee710dde040156e2dde771af938352133544a5e784aae2b62771fa";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -5328,6 +5328,7 @@ export declare function scene<P>(fixture: SessionTransactionsFixture<P>): {
         relation?: import("./values.ts").Relation;
         attendance?: import("./values.ts").Attendance;
         closing?: import("./values.ts").ClosingDisposition;
+        once?: true;
         fork?: import('./fork.ts').SessionFork;
     }>) => Promise<Outcome<Readonly<{
         receipt: CommitReceipt;
@@ -5812,7 +5813,7 @@ export type BackgroundDisposition = Readonly<{
     input: InputId;
 }> | Readonly<{
     kind: 'kept';
-    reason: 'archived' | 'frozen' | 'awaited';
+    reason: 'archived' | 'frozen' | 'awaited' | 'once';
 }>;
 export type ControlTarget = Readonly<{
     kind: 'run';
@@ -6005,6 +6006,7 @@ export type SessionCreation = Readonly<{
     relation?: Relation;
     attendance?: Attendance;
     closing?: ClosingDisposition;
+    once?: true;
     fork?: import('./fork.ts').SessionFork;
 }>;
 export type InitializationSource = Readonly<{

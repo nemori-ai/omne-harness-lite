@@ -302,10 +302,10 @@ const SETTLES_CANCEL: Settles = {
 const SETTLING_EVENTS: {
   readonly [K in AgentEventBody['kind']]:
     | false
-    | ((body: Extract<AgentEventBody, { kind: K }>, fed: ReadonlySet<number>) => boolean)
+    | ((body: Extract<AgentEventBody, { kind: K }>, told: ReadonlySet<number>) => boolean)
 } = {
   waiting: () => true,
-  'call-recorded': (body, fed) => fed.has(body.call),
+  'call-recorded': (body, told) => told.has(body.call),
   'input-taken': false,
   message: false,
   producer: false,
@@ -319,12 +319,16 @@ const SETTLING_EVENTS: {
 export function settlingEvents(
   input: Pick<LoopJournalCommit<unknown>, 'append' | 'events'>,
 ): boolean {
-  const fed = new Set(input.append.flatMap(entry => (entry.kind === 'fed' ? [entry.call] : [])))
+  const told = new Set(
+    input.append.flatMap(entry =>
+      entry.kind === 'fed' || entry.kind === 'stopping' ? [entry.call] : [],
+    ),
+  )
   return input.events.every(body => {
     const settles = SETTLING_EVENTS[body.kind] as
       | false
-      | ((body: AgentEventBody, fed: ReadonlySet<number>) => boolean)
-    return settles !== false && settles(body, fed)
+      | ((body: AgentEventBody, told: ReadonlySet<number>) => boolean)
+    return settles !== false && settles(body, told)
   })
 }
 
