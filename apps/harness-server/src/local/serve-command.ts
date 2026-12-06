@@ -12,6 +12,7 @@ import {
   DEFAULT_SHUTDOWN_DEADLINE_MS,
 } from './operator-defaults.ts'
 import { processSecretReader } from './secret-input.ts'
+import { PathRefused, rolePaths } from './platform-paths.ts'
 import { localServeInputs } from './serve-local.ts'
 import { runSetup } from './setup.ts'
 import { watchProcessFalls } from '../process-fall.ts'
@@ -149,6 +150,12 @@ export async function serveInputs(values: ServeValues): Promise<ServeInputs> {
   const layer = operator ?? local.operator
   const resolvedRoot = root ?? local.stateRoot
   if (resolvedRoot === undefined) throw new UsageError('missing --state-root')
+  try {
+    rolePaths({ stateRoot: resolvedRoot, role: 'single' })
+  } catch (error) {
+    if (error instanceof PathRefused) throw new UsageError(error.message)
+    throw error
+  }
   return {
     distribution,
     ...(layer === undefined ? {} : { operator: layer }),
