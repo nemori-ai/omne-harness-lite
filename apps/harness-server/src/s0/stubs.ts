@@ -18,6 +18,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
       'tenantStanding',
       'identityGovernance',
       'standingReservations',
+      'principalStanding',
     ],
     injects: ['storage', 'identityClock'],
   },

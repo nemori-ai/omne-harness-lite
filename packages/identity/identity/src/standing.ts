@@ -16,3 +16,10 @@ export type TenantStandingReading =
 export interface TenantStandingSource {
   read(input: Readonly<{ tenant: TenantId }>): Promise<TenantStandingReading>
 }
+
+/** Whether one principal is a member of one tenant now: the kind and nothing else, read on every call. */
+export type PrincipalStanding = Readonly<{ kind: 'member' | 'not-member' | 'unavailable' }>
+
+export interface PrincipalStandingSource {
+  read(input: Readonly<{ principal: unknown; tenant: string }>): Promise<PrincipalStanding>
+}
