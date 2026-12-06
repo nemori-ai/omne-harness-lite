@@ -597,3 +597,4 @@
 | HS-66 | `daemon` 形态下状态目录的控制口只由 daemon 持有；经它来的停机请求让整个装配正常关闭，退出 0 | 监督者经控制口停机，却被当成子进程意外退出 | `tests/local/daemon-profile.spec.ts` |
 | HS-67 | `daemon` 形态下客户端离开，它在工作进程里的观察随之结束 | 离开的客户端一直占着名额，同一个登录再也开不了观察 | `tests/lab/profile-wire.spec.ts` |
 | HS-68 | `daemon` 形态下一步写下的事实先在存储服务里提交，这一步的对外效果才离开工作进程 | 效果已经出门，存储服务或机器崩掉，记录没有了，恢复之后重发 | `tests/lab/lab-daemon.spec.ts`（两次模型请求之间存储服务的提交数递增）；存储 ST-32 |
+| HS-69 | `daemon` 形态下 daemon 不在了，它的子进程随之退出 | daemon 被杀之后，存储服务还开着共用的域，下一次启动撞上一个没人管的写者 | `tests/local/daemon-profile.spec.ts` |

@@ -1,6 +1,6 @@
 // @module-tag slow
 import { randomBytes } from 'node:crypto'
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { connect } from 'node:net'
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -133,6 +133,28 @@ function askControl(stateRoot: string, request: object): Promise<Record<string, 
   })
 }
 
+/** The processes one process started, with the role each was started in. */
+function childrenOf(parent: number | undefined): { pid: number; role: string }[] {
+  const listed = spawnSync('ps', ['-axo', 'pid=,ppid=,command=']).stdout.toString()
+  return listed
+    .split('\n')
+    .map(line => /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(line))
+    .filter(found => found !== null && Number(found[2]) === parent)
+    .map(found => ({
+      pid: Number(found?.[1]),
+      role: / --role (\w+)/.exec(found?.[3] ?? '')?.[1] ?? '',
+    }))
+}
+
+const alive = (pid: number): boolean => {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch {
+    return false
+  }
+}
+
 describe('the daemon profile', () => {
   it('ends as a normal stop when the stop is asked on the control port', async () => {
     const home = join(root, 'omne-control')
@@ -180,6 +202,76 @@ describe('the daemon profile', () => {
     const shutdown = records(stdout).find(r => r['kind'] === 'shutdown-result')
     expect(shutdown).toMatchObject({ overall: 'settled' })
     expect(stderr).not.toContain('process ended')
+  }, 180_000)
+
+  it('reports the whole shutdown incomplete and leaves with 3 when a child went down by itself', async () => {
+    const home = join(root, 'omne-gone')
+    const env = envFor(home)
+    const port = await freePort()
+    const setup = await run(serverBin, ['setup', '--port', String(port)], env, `${sentinel()}\n`)
+    expect(setup.code, setup.stderr).toBe(0)
+    const distribution = join(root, 'serve.gone.json')
+    writeFileSync(distribution, JSON.stringify({ ...bundled, profile: 'daemon' }))
+    const child = spawn(process.execPath, [serverBin, 'serve', '--distribution', distribution], {
+      cwd: root,
+      env,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+    let stdout = ''
+    let killed = false
+    child.stderr.setEncoding('utf8').on('data', () => undefined)
+    child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
+      stdout += chunk
+      const up = records(stdout).some(
+        r => r['kind'] === 'startup-result' && r['profile'] === 'daemon',
+      )
+      if (killed || !up) return
+      killed = true
+      const worker = childrenOf(child.pid).find(each => each.role === 'worker')?.pid ?? 0
+      if (worker <= 0) throw new Error('the daemon has no worker process')
+      process.kill(worker, 'SIGKILL')
+    })
+    const timer = setTimeout(() => child.kill('SIGKILL'), 120_000)
+    const code = await new Promise<number | null>(resolve => child.on('close', resolve))
+    clearTimeout(timer)
+    expect(code).toBe(3)
+    const shutdown = records(stdout).find(r => r['kind'] === 'shutdown-result')
+    expect(shutdown).toMatchObject({ overall: 'incomplete' })
+    const children = ((shutdown?.['children'] as Record<string, unknown>[] | undefined) ?? []).map(
+      each => `${String(each['role'])}:${String(each['overall'])}`,
+    )
+    expect(children).toEqual(['storage:settled', 'worker:incomplete'])
+  }, 180_000)
+
+  it('takes its children with it when the daemon itself is killed', async () => {
+    const home = join(root, 'omne-orphans')
+    const env = envFor(home)
+    const port = await freePort()
+    const setup = await run(serverBin, ['setup', '--port', String(port)], env, `${sentinel()}\n`)
+    expect(setup.code, setup.stderr).toBe(0)
+    const distribution = join(root, 'serve.orphans.json')
+    writeFileSync(distribution, JSON.stringify({ ...bundled, profile: 'daemon' }))
+    const child = spawn(process.execPath, [serverBin, 'serve', '--distribution', distribution], {
+      cwd: root,
+      env,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+    let stdout = ''
+    child.stderr.setEncoding('utf8').on('data', () => undefined)
+    child.stdout.setEncoding('utf8').on('data', (chunk: string) => (stdout += chunk))
+    const up = () =>
+      records(stdout).some(r => r['kind'] === 'startup-result' && r['profile'] === 'daemon')
+    for (let tries = 0; tries < 600 && !up(); tries += 1)
+      await new Promise(done => setTimeout(done, 100))
+    expect(up()).toBe(true)
+    const children = childrenOf(child.pid)
+    expect(children.map(each => each.role).sort()).toEqual(['storage', 'worker'])
+    child.kill('SIGKILL')
+    for (let tries = 0; tries < 300 && children.some(each => alive(each.pid)); tries += 1)
+      await new Promise(done => setTimeout(done, 100))
+    const left = children.filter(each => alive(each.pid))
+    for (const each of left) process.kill(each.pid, 'SIGKILL')
+    expect(left.map(each => each.role)).toEqual([])
   }, 180_000)
 
   it('serves through the daemon, merges the shutdown, and the same state directory runs single after', async () => {
