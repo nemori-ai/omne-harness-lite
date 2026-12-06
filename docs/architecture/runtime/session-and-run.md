@@ -107,6 +107,7 @@ flowchart LR
 - 已经发出的请求保持发出时的模式。
 - 目标环境设置在 Tool 装载时固定在 `FixedToolRequest.settings`。之后的模式变化不改这份快照，只影响之后装载的工具调用。
 - 运行中的消费者经 Runtime Context 的变化协议感知新值。新的 Agent 执行开始或建立新的执行挂接时，消费者取得当前块快照，见[Runtime Context](runtime-context.md)。
+- 设置会话级权限时，治理的资料（定义与采用）取自读的那一刻，不与会话的这次提交同事务；用的时候按当前定义再核。
 
 Session 作为生产者向 Runtime Context 供给一个块 `session.modes`，保存三轴的当前值。这个块由 Session 持久保存，恢复时由 Session 重新发布原值。消费者类是模型与协调者，Tool 与扩展不是它的消费者。
 
