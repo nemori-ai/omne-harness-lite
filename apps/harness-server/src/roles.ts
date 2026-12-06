@@ -22,16 +22,22 @@ export function rowsOfRole(
   if (role === 'storage') return rowsFor('storage', rows)
   const workerSocket = rolePaths({ stateRoot, role: 'worker', slot: slot ?? 1 }).socket
   const storageSocket = rolePaths({ stateRoot, role: 'storage' }).socket
+  const holder = `worker-${String((slot ?? 0) + 1)}`
   const picked: PluginRow[] = []
   for (const row of rows) {
     if (role === 'worker' && row.plugin === 'storageRow') {
-      picked.push({ ...row, plugin: 'serviceStorageRow', config: { socket: storageSocket } })
+      picked.push({
+        ...row,
+        plugin: 'serviceStorageRow',
+        config: { socket: storageSocket, holder },
+      })
       continue
     }
     if (!rowsOf(row).includes(role)) continue
     if (row.id === 'session-storage' && row.plugin !== 'stubPlugin') {
+      const given = row.config as Record<string, unknown> | null
       const directoryService = { socket: storageSocket }
-      picked.push({ ...row, config: { ...(row.config as object | null), directoryService } })
+      picked.push({ ...row, config: { ...given, directoryService, ...ownSlot(given, slot) } })
       continue
     }
     if (row.id === 'session-access' && slot !== undefined && slot > 0) {
@@ -41,11 +47,22 @@ export function rowsOfRole(
     if (row.plugin === 'serverEntryRow')
       picked.push({
         ...row,
-        config: { ...(row.config as Record<string, unknown> | null), listenPath: workerSocket },
+        config: {
+          ...(row.config as Record<string, unknown> | null),
+          listenPath: workerSocket,
+          ...(slot === undefined ? {} : { unitOwner: holder }),
+        },
       })
     else picked.push(row)
   }
   return picked
+}
+
+/** Each worker holds an execution slot of its own, so the model and tool facts of a tenant are one worker's; the first keeps the plain name. */
+function ownSlot(config: Record<string, unknown> | null, slot: number | undefined): object {
+  if (slot === undefined || slot <= 0) return {}
+  const base = typeof config?.['slot'] === 'string' ? config['slot'] : 'local'
+  return { slot: `${base}-${String(slot + 1)}` }
 }
 
 /** Each worker keeps the requests it accepted in a journal of its own; the first keeps the plain name. */

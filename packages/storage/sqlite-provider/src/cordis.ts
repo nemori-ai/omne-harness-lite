@@ -1,8 +1,9 @@
 import { definePlugin, type StandardSchema } from '@omne-harness/kernel-basis/cordis'
 import type { Context } from '@deepseek-ai/cordis'
-import type { SqlStorage } from '@omne-harness/sql-contract'
+import { isOwnerDomain, type HoldDomain, type SqlStorage } from '@omne-harness/sql-contract'
 import { StorageService, storageHostKey } from '@omne-harness/sql-contract/cordis'
 import { validateConfig, type SqliteStorageConfig } from './config.ts'
+import { leaseKeyOf } from './leases.ts'
 import { createSqliteStorage } from './provider.ts'
 import { connectStorage } from './service.ts'
 
@@ -12,9 +13,11 @@ class SqliteStorageService extends StorageService {
   readonly commit: SqlStorage['commit']
   readonly query: SqlStorage['query']
   readonly read: SqlStorage['read']
+  override readonly hold: HoldDomain | undefined = undefined
 
-  constructor(ctx: Context, storage: SqlStorage) {
+  constructor(ctx: Context, storage: SqlStorage, hold?: HoldDomain) {
     super(ctx)
+    if (hold !== undefined) this.hold = hold
     this.database = storage.database
     this.registerCombination = input => storage.registerCombination(input)
     this.commit = (input, options) => storage.commit(input, options)
@@ -56,7 +59,7 @@ export const SqliteStoragePlugin = definePlugin({
   },
 })
 
-export type StorageServiceConfig = Readonly<{ socket: string }>
+export type StorageServiceConfig = Readonly<{ socket: string; holder?: string }>
 
 /** The storage a worker assembles: the same operations, answered by the storage service of its assembly. */
 export const SqliteStorageServicePlugin = definePlugin({
@@ -66,17 +69,31 @@ export const SqliteStorageServicePlugin = definePlugin({
       version: 1,
       vendor: 'omne-harness-sqlite-provider',
       validate(value: unknown) {
-        const socket = (value as { socket?: unknown } | null)?.socket
+        const { socket, holder } = (value ?? {}) as { socket?: unknown; holder?: unknown }
         if (typeof socket !== 'string' || socket === '')
           return { issues: [{ message: 'socket must name the storage service socket' }] }
-        return { value: { socket } }
+        if (holder !== undefined && (typeof holder !== 'string' || holder === ''))
+          return { issues: [{ message: 'holder must name what this process holds domains as' }] }
+        return { value: holder === undefined ? { socket } : { socket, holder } }
       },
     },
   },
   inject: [storageHostKey],
   async apply(ctx, config) {
-    const storage = await connectStorage(config.socket)
-    new SqliteStorageService(ctx, storage)
+    const { holder } = config
+    const storage = await connectStorage(
+      config.socket,
+      holder === undefined
+        ? {}
+        : { holder: { owner: holder, claims: domain => isOwnerDomain(domain.transactionDomain) } },
+    )
+    new SqliteStorageService(
+      ctx,
+      storage,
+      holder === undefined
+        ? undefined
+        : domain => storage.hold(leaseKeyOf(domain.scope, domain.transactionDomain)),
+    )
     // The gate an effect passes before it leaves this process asks the storage host of this process:
     // the host has to reach the service, which alone can put on disk what took effect.
     ctx.storageHost.attachControl({

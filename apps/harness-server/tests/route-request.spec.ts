@@ -1,6 +1,13 @@
 import { sessionProtocol } from '@omne-harness/session-protocol'
+import { readTenantText } from '@omne-harness/public-contract'
 import { describe, expect, it } from 'vitest'
-import { addressOf, routeKeyOf, routesOf, type RouteDeclaration } from '../src/route-request.ts'
+import {
+  addressOf,
+  routeKeyOf,
+  routesOf,
+  unitOf,
+  type RouteDeclaration,
+} from '../src/route-request.ts'
 
 const declaration: RouteDeclaration = {
   address: 'sessions/v1/send-input',
@@ -29,6 +36,49 @@ describe('the address a request names and the unit it belongs to', () => {
     expect(routeKeyOf(declaration, {}, Buffer.from('{}'))).toBeUndefined()
     expect(routeKeyOf(declaration, {}, Buffer.from('{"session":7}'))).toBeUndefined()
     expect(routeKeyOf(declaration, {}, Buffer.from('{"session":""}'))).toBeUndefined()
+  })
+})
+
+describe('the tenant and session a routed call names', () => {
+  const text = JSON.stringify({
+    organization: 'org_1agv4vfym4e07zx6k6nt7md0nr',
+    account: 'acc_znvan1y6t8hz4rr91pmkan1cx4',
+  })
+  const tenant = readTenantText(text)
+  if (tenant === undefined) throw new Error('the fixture tenant must read')
+  const named = (extra: Partial<RouteDeclaration>): RouteDeclaration => ({
+    ...declaration,
+    ...extra,
+  })
+
+  it('reads the tenant of the body as the text storage keeps it under', () => {
+    expect(unitOf(named({ tenantField: 'tenant' }), {}, { session: 's-1', tenant })).toEqual({
+      tenant: text,
+      session: 's-1',
+    })
+    expect(unitOf(named({ tenantField: 'tenant' }), {}, { session: 's-1', tenant: text })).toEqual({
+      tenant: text,
+      session: 's-1',
+    })
+  })
+
+  it('falls back to the acting tenant of the request when the body names none', () => {
+    expect(
+      unitOf(named({ tenantField: 'tenant' }), { 'omne-acting-tenant': text }, { session: 's-1' }),
+    ).toEqual({ tenant: text, session: 's-1' })
+    expect(unitOf(declaration, { 'omne-acting-tenant': text }, { session: 's-1' })).toEqual({
+      tenant: text,
+      session: 's-1',
+    })
+  })
+
+  it('says nothing when the session or the tenant cannot be read', () => {
+    expect(unitOf(named({ tenantField: 'tenant' }), {}, { session: 's-1' })).toBeUndefined()
+    expect(
+      unitOf(named({ tenantField: 'tenant' }), {}, { session: 's-1', tenant: 7 }),
+    ).toBeUndefined()
+    expect(unitOf(named({ tenantField: 'tenant' }), {}, { tenant })).toBeUndefined()
+    expect(unitOf(declaration, {}, { session: 's-1' })).toBeUndefined()
   })
 })
 

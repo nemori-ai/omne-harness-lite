@@ -22,6 +22,7 @@ export class Front {
   readonly #options: FrontOptions
   readonly #table: RouteTable
   readonly #declared = new Map<number, readonly RouteDeclaration[]>()
+  readonly #owners = new Map<string, number>()
   #bytes = DEFAULT_ROUTE_BYTES
   #turn = 0
 
@@ -46,6 +47,8 @@ export class Front {
       )
     }
     this.#declared.set(from.slot, routes)
+    const owner = message['owner']
+    if (typeof owner === 'string' && owner !== '') this.#owners.set(owner, from.slot)
     const bytes = message['maxBytes']
     if (typeof bytes === 'number' && Number.isSafeInteger(bytes) && bytes > 0)
       this.#bytes = Math.max(this.#bytes, bytes)
@@ -54,6 +57,7 @@ export class Front {
   fell(slot: number): void {
     this.#table.fell(slot)
     this.#declared.delete(slot)
+    for (const [owner, each] of this.#owners) if (each === slot) this.#owners.delete(owner)
   }
 
   serve(daemon: Server): void {
@@ -93,15 +97,28 @@ export class Front {
     body: Buffer,
     stop: (status: number) => void,
   ): void {
+    this.#forward(incoming, outgoing, body, stop, 0)
+  }
+
+  /** Forwards once; a worker that is gone, or that says the unit is another worker's, costs one more try. */
+  #forward(
+    incoming: IncomingMessage,
+    outgoing: ServerResponse,
+    body: Buffer,
+    stop: (status: number) => void,
+    tries: number,
+  ): void {
     const slot = this.#choose({ url: incoming.url ?? '/', headers: incoming.headers, body })
-    const socketPath =
-      slot === undefined || !this.#options.live(slot)
-        ? undefined
-        : socketOf(this.#options.stateRoot, { role: 'worker', slot })
-    if (slot === undefined || socketPath === undefined) {
+    if (slot === undefined) {
       this.#options.stderr('daemon: no worker takes this request')
       return stop(503)
     }
+    if (!this.#options.live(slot)) {
+      this.#table.fell(slot)
+      if (tries >= 2) return stop(503)
+      return this.#forward(incoming, outgoing, body, stop, tries + 1)
+    }
+    const socketPath = socketOf(this.#options.stateRoot, { role: 'worker', slot })
     const { 'transfer-encoding': _chunked, ...headers } = incoming.headers
     const forwarded = request(
       {
@@ -111,6 +128,18 @@ export class Front {
         headers: { ...headers, 'content-length': String(body.length) },
       },
       answer => {
+        const owner = answer.headers['x-omne-unit-owner']
+        if (answer.statusCode === 409 && typeof owner === 'string' && tries < 2) {
+          this.#options.stderr(`daemon: the unit is not on slot ${String(slot)} but on ${owner}`)
+          answer.resume()
+          const unit = this.#unitOf(incoming, body)
+          const ownerSlot = this.#owners.get(owner)
+          if (unit !== undefined && ownerSlot !== undefined && this.#options.live(ownerSlot)) {
+            const moved = this.#table.redirect(unit, ownerSlot)
+            if (moved !== undefined) this.#options.write({ kind: 'route', unit, ...moved })
+          } else if (unit !== undefined) this.#table.refused(unit, this.#table.of(unit)?.epoch ?? 0)
+          return this.#forward(incoming, outgoing, body, stop, tries + 1)
+        }
         outgoing.writeHead(answer.statusCode ?? 502, answer.headers)
         answer.pipe(outgoing)
         answer.once('end', () => outgoing.end())
@@ -129,7 +158,12 @@ export class Front {
     forwarded.end(body)
   }
 
-  /** The worker a request goes to: by its unit when it names one, else in turn among the running. */
+  #unitOf(incoming: IncomingMessage, body: Buffer): string | undefined {
+    const address = addressOf(incoming.url ?? '/')
+    const declaration = address === undefined ? undefined : this.#merged().get(address)
+    return declaration === undefined ? undefined : routeKeyOf(declaration, incoming.headers, body)
+  }
+
   #choose(
     given: Readonly<{
       url: string
@@ -143,7 +177,8 @@ export class Front {
       declaration === undefined ? undefined : routeKeyOf(declaration, given.headers, given.body)
     if (unit !== undefined) {
       const before = this.#table.of(unit)
-      const assignment = this.#table.claim(unit)
+      if (before !== undefined && !this.#options.live(before.slot)) this.#table.fell(before.slot)
+      const assignment = this.#table.claim(unit, slot => this.#options.live(slot))
       if (assignment === undefined) return undefined
       if (before === undefined)
         this.#options.write({

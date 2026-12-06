@@ -59,7 +59,37 @@ export type PipelineAccess = Readonly<{
   clock?: Clock
   diagnostics?: (event: PipelineDiagnostic) => void
   beforeOutbound?: OutboundGate
+  unitHold?: (input: UnitHoldInput) => Promise<UnitHoldAnswer>
 }>
+
+export type UnitHoldInput = Readonly<{
+  path: string
+  headers: Readonly<Record<string, string | string[] | undefined>>
+  body: unknown
+}>
+
+async function refuseUnit(
+  access: PipelineAccess,
+  req: IncomingMessage,
+  body: unknown,
+  res: ServerResponse,
+): Promise<boolean> {
+  const hold = await access.unitHold?.({ path: req.url ?? '/', headers: req.headers, body })
+  if (hold?.kind === 'elsewhere') {
+    writeBare(res, 409, { 'x-omne-unit-owner': hold.owner })
+    return true
+  }
+  if (hold?.kind === 'unavailable') {
+    writeBare(res, 503, { 'x-omne-unit': hold.diagnostic })
+    return true
+  }
+  return false
+}
+
+export type UnitHoldAnswer =
+  | Readonly<{ kind: 'held' }>
+  | Readonly<{ kind: 'elsewhere'; owner: string }>
+  | Readonly<{ kind: 'unavailable'; diagnostic: string }>
 
 export type RequestSlots = Readonly<{
   take: (res: ServerResponse) => (() => void) | undefined
@@ -528,7 +558,6 @@ export function createPipeline(access: PipelineAccess, settings: PipelineSetting
           entered.leave()
       }
     }
-
     const watch = watchCall(entered.signal, res)
     let caller: Extract<Established, { kind: 'caller' }>
     let body: unknown
@@ -542,8 +571,9 @@ export function createPipeline(access: PipelineAccess, settings: PipelineSetting
     } finally {
       watch.release()
     }
-
     const { login } = caller
+    if (access.unitHold !== undefined && (await refuseUnit(access, req, body, res)))
+      return entered.leave()
     if (member.kind === 'observation') {
       await hub.open({
         entered,

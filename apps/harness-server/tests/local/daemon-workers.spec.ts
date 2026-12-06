@@ -14,6 +14,8 @@ import {
 } from 'node:fs'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
+import { sessionDomainOf } from '@omne-harness/sql-contract'
+import { connectStorage, leaseKeyOf } from '@omne-harness/sqlite-provider'
 import { socketDirectory } from '../../src/control-path.ts'
 import { socketOf } from '../../src/daemon-supervision.ts'
 import { bodyOf, cliBin, freePort, runOmne, serverBin } from '../r9/support.ts'
@@ -180,6 +182,42 @@ async function doorTo(socketPath: string): Promise<{ origin: string; close: () =
   const port = await freePort()
   await new Promise<void>(resolve => door.listen(port, '127.0.0.1', () => resolve()))
   return { origin: `http://127.0.0.1:${String(port)}`, close: () => door.close() }
+}
+
+/** Asks the storage service of a daemon, as a process that holds nothing, about the domain of a session. */
+async function storageProbe(stateRoot: string) {
+  const storage = await connectStorage(socketOf(stateRoot, { role: 'storage' }))
+  const tenants = (
+    JSON.parse(readFileSync(join(stateRoot, 'storage', 'tenant-domains.json'), 'utf8')) as {
+      tenants: string[]
+    }
+  ).tenants
+  const domainOf = (session: string) => {
+    const tenant = tenants[0] ?? ''
+    const transactionDomain = sessionDomainOf(tenant, session)
+    const scope = { kind: 'tenant', tenant } as const
+    return { scope, transactionDomain, key: leaseKeyOf(scope, transactionDomain) }
+  }
+  return {
+    tenants,
+    holderOf: (session: string) => storage.open(domainOf(session).key, 'a-test-probe'),
+    writeTo: (session: string) => {
+      const { scope, transactionDomain } = domainOf(session)
+      return storage.commit({
+        identity: {
+          scope,
+          transactionDomain,
+          operation: 'probe',
+          protocolVersion: '2',
+          operationKey: 'a-probe-write',
+        },
+        combinationVersion: 'none',
+        manifestDigest: 'none',
+        commands: [],
+      } as never)
+    },
+    close: () => storage.close(),
+  }
 }
 
 async function omneWith(
@@ -377,13 +415,78 @@ describe('N workers under one daemon', () => {
     expect(await served.closed).toBe(0)
   }, 240_000)
 
-  it('sends each session to one worker and keeps it there, spreading the sessions over the slots', async () => {
+  it('keeps each session with the worker that created it: the other worker says so, and the front door sends the request on', async () => {
     const { env, port } = await setUpPort()
     const served = daemon(env, daemonDistribution('routes', 2))
     const started = await served.waitFor(r => r['kind'] === 'startup-result', 120_000)
     expect(started, served.stderr.join('\n')).toBeDefined()
+    const stateRoot = join(String(env['OMNE_SERVER_HOME']), 'state')
     const front = `http://127.0.0.1:${String(port)}`
+    const doors = [
+      await doorTo(socketOf(stateRoot, { role: 'worker', slot: 1 })),
+      await doorTo(socketOf(stateRoot, { role: 'worker', slot: 2 })),
+    ]
     const home = join(root, 'cli-routes')
+    mkdirSync(home, { recursive: true })
+    const omne = async (server: string, ...args: string[]) => {
+      const ran = await runOmne({ args, home, server, cwd: root, credential: 'a-test-password' })
+      if (ran.status !== 0) throw new Error(`omne ${args.join(' ')}: ${ran.stdout}${ran.stderr}`)
+      return bodyOf(ran)
+    }
+    const routes = () => served.all().filter(r => r['kind'] === 'route')
+    const lastOf = (session: string) =>
+      routes()
+        .filter(r => String(r['unit']).endsWith(`/${session}`))
+        .at(-1)
+    try {
+      await omne(front, 'register', '--login-identifier', 'routes')
+      await omne(front, 'login', '--login-identifier', 'routes')
+      const made = async (slot: number) =>
+        String(
+          (await omne(doors[slot - 1]?.origin ?? '', 'create-session', '--definition', 'coding'))[
+            'session'
+          ],
+        )
+      const onSecond = [await made(2), await made(2)]
+      const onFirst = [await made(1), await made(1)]
+      const probe = await storageProbe(stateRoot)
+      expect(probe.tenants).toHaveLength(1)
+      for (const session of onSecond)
+        expect(await probe.holderOf(session)).toEqual({ kind: 'held', epoch: 1, owner: 'worker-2' })
+      for (const session of onFirst)
+        expect(await probe.holderOf(session)).toEqual({ kind: 'held', epoch: 1, owner: 'worker-1' })
+      for (const [n, session] of [...onSecond, ...onFirst].entries())
+        await omne(front, 'send-input', '--session', session, '--text', `routed ${String(n)}`)
+      const told = JSON.stringify(routes())
+      for (const session of onSecond) expect(lastOf(session)?.['slot'], told).toBe(2)
+      for (const session of onFirst) expect(lastOf(session)?.['slot'], told).toBe(1)
+      const moved = routes().filter(r => String(r['unit']).endsWith(`/${onSecond[0] ?? ''}`))
+      expect(moved.map(r => r['slot'])).toEqual([1, 2])
+      expect(served.stderr.join('\n')).toContain('is not on slot 1 but on worker-2')
+      const before = routes().length
+      for (const session of [...onSecond, ...onFirst])
+        await omne(front, 'send-input', '--session', session, '--text', 'again')
+      expect(routes().length).toBe(before)
+      const refused = await probe.writeTo(onFirst[0] ?? '')
+      expect(refused).toMatchObject({ kind: 'unknown', diagnostic: 'epoch_not_current' })
+      const free = await probe.writeTo('a-session-nobody-holds')
+      expect(free).not.toMatchObject({ diagnostic: 'epoch_not_current' })
+      probe.close()
+    } finally {
+      for (const door of doors) door.close()
+      served.child.stdin?.end()
+    }
+    expect(await served.closed).toBe(0)
+  }, 240_000)
+
+  it('lets a worker claim the session again, at the next epoch, after the worker that held it fell', async () => {
+    const { env, port } = await setUpPort()
+    const served = daemon(env, daemonDistribution('adopt', 2))
+    const started = await served.waitFor(r => r['kind'] === 'startup-result', 120_000)
+    expect(started, served.stderr.join('\n')).toBeDefined()
+    const stateRoot = join(String(env['OMNE_SERVER_HOME']), 'state')
+    const front = `http://127.0.0.1:${String(port)}`
+    const home = join(root, 'cli-adopt')
     mkdirSync(home, { recursive: true })
     const omne = async (...args: string[]) => {
       const ran = await runOmne({
@@ -396,24 +499,41 @@ describe('N workers under one daemon', () => {
       if (ran.status !== 0) throw new Error(`omne ${args.join(' ')}: ${ran.stdout}${ran.stderr}`)
       return bodyOf(ran)
     }
-    await omneWith(omne, 'register', '--login-identifier', 'routes')
-    await omneWith(omne, 'login', '--login-identifier', 'routes')
-    const sessions: string[] = []
-    for (let n = 0; n < 4; n += 1) {
-      const created = await omne('create-session', '--definition', 'coding')
-      sessions.push(String(created['session']))
-    }
-    for (const [n, session] of sessions.entries())
-      await omne('send-input', '--session', session, '--text', `routed ${String(n)}`)
+    await omneWith(omne, 'register', '--login-identifier', 'adopt')
+    await omneWith(omne, 'login', '--login-identifier', 'adopt')
+    const created = await omne('create-session', '--definition', 'coding')
+    const session = String(created['session'])
+    await omne('send-input', '--session', session, '--text', 'first')
     const routes = () => served.all().filter(r => r['kind'] === 'route')
-    expect(await settle(() => routes().length >= sessions.length, 30_000)).toBe(true)
-    const claimed = routes()
-    expect(new Set(claimed.map(r => r['slot']))).toEqual(new Set([1, 2]))
-    expect(new Set(claimed.map(r => r['unit'])).size).toBe(sessions.length)
-    const before = claimed.length
-    for (const session of sessions)
-      await omne('send-input', '--session', session, '--text', 'again')
-    expect(routes().length).toBe(before)
+    expect(await settle(() => routes().length >= 1, 30_000), served.stderr.join(' | ')).toBe(true)
+    const held = routes().at(-1) ?? {}
+    const slot = held['slot']
+    const probe = await storageProbe(stateRoot)
+    expect(await probe.holderOf(session)).toEqual({
+      kind: 'held',
+      epoch: 1,
+      owner: `worker-${String(slot)}`,
+    })
+    const pid = ((started?.['children'] as Record_[]) ?? []).find(c => c['slot'] === slot)?.['pid']
+    expect(pid).toBeTypeOf('number')
+    process.kill(pid as number, 'SIGKILL')
+    expect(
+      await served.waitFor(r => r['kind'] === 'child-restarted' && r['slot'] === slot, 60_000),
+      served.stderr.join(' | '),
+    ).toBeDefined()
+    const before = routes().length
+    await omne('send-input', '--session', session, '--text', 'after the fall')
+    expect(await settle(() => routes().length > before, 60_000), JSON.stringify(routes())).toBe(
+      true,
+    )
+    const again = routes().at(-1) ?? {}
+    expect(Number(again['epoch'])).toBeGreaterThan(Number(held['epoch']))
+    expect(await probe.holderOf(session)).toEqual({
+      kind: 'held',
+      epoch: 2,
+      owner: `worker-${String(again['slot'])}`,
+    })
+    probe.close()
     served.child.stdin?.end()
     expect(await served.closed).toBe(0)
   }, 240_000)

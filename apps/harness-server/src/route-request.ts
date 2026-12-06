@@ -1,4 +1,9 @@
-import type { ProtocolContract } from '@omne-harness/public-contract'
+import {
+  encodeTenantText,
+  readTenantText,
+  type ProtocolContract,
+  type TenantId,
+} from '@omne-harness/public-contract'
 
 /** What a mounted operation says about the unit its calls belong to: a top-level body field. */
 export type RouteDeclaration = Readonly<{ address: string; field: string; tenantField?: string }>
@@ -36,6 +41,33 @@ export function routeKeyOf(
   const given = headers['omne-acting-tenant']
   const tenant = typeof given === 'string' ? given.trim().toLowerCase() : ''
   return `${tenant}/${value}`
+}
+
+export function unitOf(
+  declaration: RouteDeclaration,
+  headers: Readonly<Record<string, string | string[] | undefined>>,
+  body: unknown,
+): Readonly<{ tenant: string; session: string }> | undefined {
+  if (typeof body !== 'object' || body === null) return undefined
+  const session: unknown = Reflect.get(body, declaration.field)
+  if (typeof session !== 'string' || session === '') return undefined
+  const field = declaration.tenantField
+  const named: unknown = field === undefined ? undefined : Reflect.get(body, field)
+  const tenant = tenantText(named) ?? tenantText(headers['omne-acting-tenant'])
+  return tenant === undefined ? undefined : { tenant, session }
+}
+
+function tenantText(value: unknown): string | undefined {
+  if (typeof value === 'string') {
+    const read = readTenantText(value)
+    return read === undefined ? undefined : encodeTenantText(read)
+  }
+  if (typeof value !== 'object' || value === null) return undefined
+  try {
+    return encodeTenantText(value as TenantId)
+  } catch {
+    return undefined
+  }
 }
 
 const STRING_LEAF = new Set(['string', 'text', 'tenant', 'session', 'any-text'])

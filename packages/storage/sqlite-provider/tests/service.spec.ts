@@ -252,4 +252,152 @@ describe('the storage service', () => {
       'unknown storage operation',
     )
   })
+
+  it('lets one connection hold a domain and answers held to another, with the epoch and its holder', async () => {
+    const first = await served()
+    const second = await connectStorage(sockets[0] ?? '')
+    expect(await first.open('tenant-a/domain-a', 'worker-2')).toEqual({ kind: 'opened', epoch: 1 })
+    expect(await second.open('tenant-a/domain-a', 'worker-3')).toEqual({
+      kind: 'held',
+      epoch: 1,
+      owner: 'worker-2',
+    })
+    expect(await first.open('tenant-a/domain-a', 'worker-2')).toEqual({
+      kind: 'held',
+      epoch: 1,
+      owner: 'worker-2',
+    })
+  })
+
+  it('gives the next epoch once the holder released the domain', async () => {
+    const first = await served()
+    const second = await connectStorage(sockets[0] ?? '')
+    await first.open('tenant-a/domain-a', 'worker-2')
+    expect(await first.release('tenant-a/domain-a')).toBe(true)
+    expect(await second.open('tenant-a/domain-a', 'worker-3')).toEqual({ kind: 'opened', epoch: 2 })
+  })
+
+  it('gives the next epoch once the holder went away', async () => {
+    const first = await served()
+    const second = await connectStorage(sockets[0] ?? '')
+    await first.open('tenant-a/domain-a', 'worker-2')
+    first.close()
+    for (let tries = 0; tries < 2000; tries += 1) {
+      const answer = await second.open('tenant-a/domain-a', 'worker-3')
+      if (answer.kind === 'opened') {
+        expect(answer.epoch).toBe(2)
+        return
+      }
+      await new Promise(resolve => setImmediate(resolve))
+    }
+    throw new Error('the lease was never released')
+  })
+
+  it('answers unknown to a commit that says an epoch no longer current', async () => {
+    const first = await served()
+    const second = await connectStorage(sockets[0] ?? '')
+    await first.open('tenant-a/domain-a', 'worker-2')
+    await first.release('tenant-a/domain-a')
+    await second.open('tenant-a/domain-a', 'worker-3')
+    const stale = await first.commit(commitRequest(built), { epoch: 1 })
+    expect(stale).toEqual({
+      kind: 'unknown',
+      identity: identity(),
+      diagnostic: 'epoch_not_current',
+    })
+    expect((await second.registerCombination(registration(built))).kind).toBe('registered')
+    const current = await second.commit(commitRequest(built), { epoch: 2 })
+    expect(current.kind).toBe('committed')
+  })
+
+  it('answers unknown to a commit from a connection that does not hold the leased domain, epoch or not', async () => {
+    const holder = await served()
+    const other = await connectStorage(sockets[0] ?? '')
+    expect((await holder.registerCombination(registration(built))).kind).toBe('registered')
+    await holder.open('tenant-a/domain-a', 'worker-2')
+    const refused = { kind: 'unknown', identity: identity(), diagnostic: 'epoch_not_current' }
+    expect(await other.commit(commitRequest(built))).toEqual(refused)
+    expect(await other.commit(commitRequest(built), { epoch: 1 })).toEqual(refused)
+    expect((await holder.query(identity())).kind).toBe('not_committed')
+    expect((await holder.commit(commitRequest(built))).kind).toBe('committed')
+  })
+
+  it('claims the domain at the first commit of a holder, and sends its epoch by itself', async () => {
+    await served()
+    const claims = { owner: 'worker-2', claims: () => true }
+    const holder = await connectStorage(sockets[0] ?? '', { holder: claims })
+    const other = await connectStorage(sockets[0] ?? '')
+    expect((await holder.registerCombination(registration(built))).kind).toBe('registered')
+    expect((await holder.commit(commitRequest(built))).kind).toBe('committed')
+    expect(await other.open('tenant-a/domain-a', 'worker-3')).toEqual({
+      kind: 'held',
+      epoch: 1,
+      owner: 'worker-2',
+    })
+    expect(await holder.hold('tenant-a/domain-a')).toEqual({ kind: 'opened', epoch: 1 })
+  })
+
+  it('does not write, and answers unknown, when the domain it would claim is held by another holder', async () => {
+    await served()
+    const holder = await connectStorage(sockets[0] ?? '', {
+      holder: { owner: 'worker-2', claims: () => true },
+    })
+    const late = await connectStorage(sockets[0] ?? '', {
+      holder: { owner: 'worker-3', claims: () => true },
+    })
+    expect((await holder.registerCombination(registration(built))).kind).toBe('registered')
+    expect(await holder.hold('tenant-a/domain-a')).toEqual({ kind: 'opened', epoch: 1 })
+    expect(await late.hold('tenant-a/domain-a')).toEqual({
+      kind: 'held',
+      epoch: 1,
+      owner: 'worker-2',
+    })
+    expect(await late.commit(commitRequest(built))).toEqual({
+      kind: 'unknown',
+      identity: identity(),
+      diagnostic: 'epoch_not_current',
+    })
+    expect((await holder.query(identity())).kind).toBe('not_committed')
+  })
+
+  it('claims only the domains its holder names', async () => {
+    await served()
+    const holder = await connectStorage(sockets[0] ?? '', {
+      holder: { owner: 'worker-2', claims: () => false },
+    })
+    const other = await connectStorage(sockets[0] ?? '')
+    expect((await holder.registerCombination(registration(built))).kind).toBe('registered')
+    expect((await holder.commit(commitRequest(built))).kind).toBe('committed')
+    expect(await other.open('tenant-a/domain-a', 'worker-3')).toEqual({ kind: 'opened', epoch: 1 })
+  })
+
+  it('holds nothing after its connection was lost: the next commit claims again', async () => {
+    await served()
+    const holder = await connectStorage(sockets[0] ?? '', {
+      holder: { owner: 'worker-2', claims: () => true },
+    })
+    expect((await holder.registerCombination(registration(built))).kind).toBe('registered')
+    expect(await holder.hold('tenant-a/domain-a')).toEqual({ kind: 'opened', epoch: 1 })
+    const [server] = servers.splice(0)
+    await server?.close()
+    expect(await holder.commit(commitRequest(built))).toMatchObject({ kind: 'unknown' })
+    expect(await holder.hold('tenant-a/domain-a')).toEqual({
+      kind: 'unavailable',
+      diagnostic: 'storage_service_gone',
+    })
+    servers.push(
+      await serveStorage({
+        socket: sockets[0] ?? '',
+        storage: provider.storage,
+        unlink: path => rmSync(path, { force: true }),
+      }),
+    )
+    const other = await connectStorage(sockets[0] ?? '')
+    expect((await holder.commit(commitRequest(built))).kind).toBe('committed')
+    expect(await other.open('tenant-a/domain-a', 'worker-3')).toEqual({
+      kind: 'held',
+      epoch: 1,
+      owner: 'worker-2',
+    })
+  })
 })

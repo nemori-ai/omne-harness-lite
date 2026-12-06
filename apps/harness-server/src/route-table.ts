@@ -25,11 +25,12 @@ export class RouteTable {
     return count
   }
 
-  claim(unit: string): Assignment | undefined {
+  claim(unit: string, among: (slot: number) => boolean = () => true): Assignment | undefined {
     const known = this.#units.get(unit)
     if (known !== undefined) return known
-    if (this.#slots.length === 0) return undefined
-    const [least] = [...this.#slots].sort(
+    const live = this.#slots.filter(among)
+    if (live.length === 0) return undefined
+    const [least] = [...live].sort(
       (left, right) => this.unitsOf(left) - this.unitsOf(right) || left - right,
     )
     if (least === undefined) return undefined
@@ -39,8 +40,7 @@ export class RouteTable {
     return assignment
   }
 
-  /** A worker says it holds the unit at an epoch: an older report, or an equal one from another
-   *  slot, is not taken; a newer one is a takeover. */
+  /** A worker says it holds the unit at an epoch: an older report, or an equal one from another slot, is not taken; a newer one is a takeover. */
   confirmed(slot: number, unit: string, epoch: number): boolean {
     const known = this.#units.get(unit)
     if (known !== undefined) {
@@ -57,6 +57,15 @@ export class RouteTable {
   refused(unit: string, epoch: number): void {
     if (this.#units.get(unit)?.epoch !== epoch) return
     this.#units.delete(unit)
+  }
+
+  /** A worker told the daemon who holds the unit: the table takes the new holder, under a new epoch. */
+  redirect(unit: string, slot: number): Assignment | undefined {
+    if (!this.#slots.includes(slot)) return undefined
+    this.#epoch += 1
+    const assignment = { slot, epoch: this.#epoch }
+    this.#units.set(unit, assignment)
+    return assignment
   }
 
   /** The slot's worker ended: whatever it held is claimed again. */

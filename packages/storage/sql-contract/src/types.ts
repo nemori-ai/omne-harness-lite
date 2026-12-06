@@ -10,6 +10,13 @@ export type StorageScope =
   | Readonly<{ kind: 'tenant'; tenant: string }>
   | Readonly<{ kind: 'system' }>
 
+export type HoldAnswer =
+  | Readonly<{ kind: 'opened'; epoch: number }>
+  | Readonly<{ kind: 'held'; epoch: number; owner: string }>
+  | Readonly<{ kind: 'unavailable'; diagnostic: string }>
+
+export type HoldDomain = (domain: DomainRef) => Promise<HoldAnswer>
+
 export type DomainRef = Readonly<{
   scope: StorageScope
   transactionDomain: string
@@ -39,7 +46,12 @@ export type CommitRequestV2 = Readonly<{
   releases?: readonly SqlIdentity[]
 }>
 
-export type CommitOptions = Readonly<{ signal?: AbortSignal; share?: string }>
+export type CommitOptions = Readonly<{
+  signal?: AbortSignal
+  share?: string
+  /** The hold this write acts under: a commit whose epoch is no longer the lease answers unknown. */
+  epoch?: number
+}>
 
 export type FailureCategory =
   | 'participant_reported'

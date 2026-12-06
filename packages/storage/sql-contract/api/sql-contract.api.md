@@ -30,6 +30,8 @@
 - `FactKey` · `types.d.ts`
 - `FailureCategory` · `types.d.ts`
 - `GroupingDeclaration` · `types.d.ts`
+- `HoldAnswer` · `types.d.ts`
+- `HoldDomain` · `types.d.ts`
 - `IdentityConflictV2` · `types.d.ts`
 - `JsonValue` · `types.d.ts`
 - `ManifestMigration` · `types.d.ts`
@@ -168,7 +170,7 @@ export declare function jsonShape(value: JsonValue): Readonly<{
 
 ```ts
 import { Service, type Context } from '@deepseek-ai/cordis';
-import type { SqlStorage, StorageControl, StorageHost, SessionDomainLookup, TenantDomainLookup, TenantDomains } from './types.ts';
+import type { HoldDomain, SqlStorage, StorageControl, StorageHost, SessionDomainLookup, TenantDomainLookup, TenantDomains } from './types.ts';
 export declare abstract class StorageService extends Service implements SqlStorage {
     static readonly provide = "storage";
     constructor(ctx: Context);
@@ -177,6 +179,7 @@ export declare abstract class StorageService extends Service implements SqlStora
     abstract readonly commit: SqlStorage['commit'];
     abstract readonly query: SqlStorage['query'];
     abstract readonly read: SqlStorage['read'];
+    readonly hold: HoldDomain | undefined;
 }
 export declare const storageKey = "storage";
 export declare abstract class StorageHostService extends Service implements StorageHost {
@@ -495,6 +498,18 @@ export type StorageScope = Readonly<{
 }> | Readonly<{
     kind: 'system';
 }>;
+export type HoldAnswer = Readonly<{
+    kind: 'opened';
+    epoch: number;
+}> | Readonly<{
+    kind: 'held';
+    epoch: number;
+    owner: string;
+}> | Readonly<{
+    kind: 'unavailable';
+    diagnostic: string;
+}>;
+export type HoldDomain = (domain: DomainRef) => Promise<HoldAnswer>;
 export type DomainRef = Readonly<{
     scope: StorageScope;
     transactionDomain: string;
@@ -522,6 +537,7 @@ export type CommitRequestV2 = Readonly<{
 export type CommitOptions = Readonly<{
     signal?: AbortSignal;
     share?: string;
+    epoch?: number;
 }>;
 export type FailureCategory = 'participant_reported' | 'sql_error' | 'port_violation' | 'fact_violation' | 'participant_threw' | 'invalid_reply' | 'response_limit';
 export type ParticipatedReply = Readonly<{

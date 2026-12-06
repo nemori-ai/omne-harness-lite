@@ -28,4 +28,6 @@ export const serverEntryConfig = z.strictObject({
   heartbeatIntervalMs: positive.default(15000),
   jsonBudgets: jsonBudgets.prefault({}),
   observation: observation.prefault({}),
+  /** A worker of a daemon: the name this process holds its units under, told to the front door. */
+  unitOwner: z.string().min(1).max(120).optional(),
 })

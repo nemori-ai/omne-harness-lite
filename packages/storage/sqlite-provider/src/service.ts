@@ -17,6 +17,8 @@ import type {
   StorageSyncResult,
 } from '@omne-harness/sql-contract'
 import { attachNotices, noticesOf, Notices } from './notices.ts'
+import { Holds, type HoldAnswer, type StorageHolder } from './holds.ts'
+import { Leases, leaseKeyOf, type OpenAnswer } from './leases.ts'
 
 /** What a worker asks of the storage service; the options of `read` and `commit` travel with the call. */
 export type StorageCall =
@@ -26,6 +28,8 @@ export type StorageCall =
   | Readonly<{ op: 'read'; args: readonly [ReadRequest, ReadOptions?] }>
   | Readonly<{ op: 'sync'; args: readonly [SyncScope?] }>
   | Readonly<{ op: 'ask'; args: readonly [topic: string, asking: unknown] }>
+  | Readonly<{ op: 'open'; args: readonly [domain: string, owner: string] }>
+  | Readonly<{ op: 'close'; args: readonly [domain: string] }>
 
 export type StorageAsks = Readonly<Record<string, (asking: unknown) => Promise<unknown>>>
 
@@ -69,12 +73,18 @@ export function dispatchStorage(
       return storage.query(...call.args)
     case 'read':
       return storage.read(...call.args)
+    case 'open':
+    case 'close':
+      throw new Error('a lease needs the connection that asks for it')
     default:
       throw new Error('unknown storage operation')
   }
 }
 
 const lineOf = (value: unknown): string => `${JSON.stringify(value)}\n`
+
+const commitDomain = (request: CommitRequestV2): string =>
+  leaseKeyOf(request.identity.scope, request.identity.transactionDomain)
 
 function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
@@ -92,6 +102,15 @@ export function serveStorage(
   }>,
 ): Promise<Readonly<{ close(): Promise<void> }>> {
   const sockets = new Set<Socket>()
+  const leases = new Leases()
+  const holders = new WeakMap<Socket, object>()
+  const holderOf = (socket: Socket): object => {
+    const known = holders.get(socket)
+    if (known !== undefined) return known
+    const made = {}
+    holders.set(socket, made)
+    return made
+  }
   const server = createServer({ allowHalfOpen: false }, socket => {
     sockets.add(socket)
     socket.setEncoding('utf8')
@@ -105,9 +124,32 @@ export function serveStorage(
         void answer(socket, line)
       }
     })
-    socket.on('close', () => sockets.delete(socket))
-    socket.on('error', () => sockets.delete(socket))
+    const gone = (): void => {
+      leases.drop(holderOf(socket))
+      sockets.delete(socket)
+    }
+    socket.on('close', gone)
+    socket.on('error', gone)
   })
+  const domainKey = (call: StorageCall): string => call.args[0] as string
+  const serveCall = async (call: StorageCall, socket: Socket): Promise<unknown> => {
+    switch (call.op) {
+      case 'open': {
+        const [domain, owner] = call.args
+        return leases.open(domain, owner, holderOf(socket)) satisfies OpenAnswer
+      }
+      case 'close':
+        return leases.close(domainKey(call), holderOf(socket))
+      case 'commit': {
+        const [request, options] = call.args
+        if (!leases.admits(commitDomain(request), holderOf(socket), options?.epoch))
+          return { kind: 'unknown', identity: request.identity, diagnostic: 'epoch_not_current' }
+        return dispatchStorage(input.storage, call, input.sync, input.asks)
+      }
+      default:
+        return dispatchStorage(input.storage, call, input.sync, input.asks)
+    }
+  }
   const answer = async (socket: Socket, line: string): Promise<void> => {
     let parsed: Readonly<{ id: number; call: StorageCall }>
     try {
@@ -117,10 +159,7 @@ export function serveStorage(
     }
     let reply: Answer
     try {
-      reply = {
-        id: parsed.id,
-        reply: await dispatchStorage(input.storage, parsed.call, input.sync, input.asks),
-      }
+      reply = { id: parsed.id, reply: await serveCall(parsed.call, socket) }
     } catch (error) {
       reply = { id: parsed.id, failure: errorText(error) }
     }
@@ -210,10 +249,16 @@ export type ServiceStorage = SqlStorage &
   Readonly<{
     sync: Sync
     ask(topic: string, asking: unknown): Promise<AskAnswer>
+    open(domain: string, owner: string): Promise<OpenAnswer>
+    release(domain: string): Promise<boolean>
+    hold(domain: string): Promise<HoldAnswer>
     close(): void
   }>
 
-export function connectStorage(socket: string): Promise<ServiceStorage> {
+export function connectStorage(
+  socket: string,
+  options: Readonly<{ holder?: StorageHolder }> = {},
+): Promise<ServiceStorage> {
   const waiting = new Map<
     number,
     Readonly<{ resolve(reply: unknown): void; reject(error: Error): void }>
@@ -224,6 +269,13 @@ export function connectStorage(socket: string): Promise<ServiceStorage> {
   let closed = false
   const local = new Notices(0)
   const gone = (): StorageServiceGone => new StorageServiceGone('storage service gone')
+  const holds = new Holds(options.holder, (domain, owner) =>
+    (call('open', [domain, owner]) as Promise<OpenAnswer>).catch(error => {
+      if (error instanceof StorageServiceGone)
+        return { kind: 'unavailable', diagnostic: 'storage_service_gone' } as const
+      throw error
+    }),
+  )
   const answered = (line: string): void => {
     let frame: Frame
     try {
@@ -244,6 +296,7 @@ export function connectStorage(socket: string): Promise<ServiceStorage> {
       let pending = ''
       const lost = (): void => {
         if (live === connection) live = undefined
+        holds.lost()
         for (const waiter of waiting.values()) waiter.reject(gone())
         waiting.clear()
         reject(gone())
@@ -316,10 +369,27 @@ export function connectStorage(socket: string): Promise<ServiceStorage> {
             ? { kind: 'unknown', diagnostic: 'storage_service_gone' }
             : { kind: 'failed', diagnostic: errorText(error) },
       )
+    const release: ServiceStorage['release'] = domain => {
+      holds.released(domain)
+      return (call('close', [domain]) as Promise<boolean>).catch(error => {
+        if (error instanceof StorageServiceGone) return false
+        throw error
+      })
+    }
+    const commit: SqlStorage['commit'] = async (input, given) => {
+      const under = await holds.under(input, given)
+      if ('refused' in under)
+        return { kind: 'unknown', identity: input.identity, diagnostic: under.refused }
+      return storage.commit(input, under.options)
+    }
     const service: ServiceStorage = Object.freeze({
       ...storage,
+      commit,
       sync,
       ask,
+      open: (domain: string, owner: string) => holds.open(domain, owner),
+      release,
+      hold: (domain: string) => holds.hold(domain),
       close: () => {
         closed = true
         live?.destroy()

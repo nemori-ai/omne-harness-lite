@@ -1,3 +1,4 @@
+import { UNIT_GATE_KEY, gateOf } from '../../unit-gate.ts'
 import { symbols, type Context } from '@deepseek-ai/cordis'
 import type { SystemActionAuthorization } from '@omne-harness/authorization'
 import { tenantCodec, tenantEquals, type TenantId } from '@omne-harness/legal-identity'
@@ -598,6 +599,11 @@ function directoryReconcilerOf(
   })
 }
 
+function keepUnitGate(ctx: Context): void {
+  const gate = gateOf(ctx.storage)
+  if (gate !== undefined) ctx.provide(UNIT_GATE_KEY, gate)
+}
+
 async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
   const config: SessionStorageRowConfig = sessionStorageRowConfigSchema.parse(raw)
   const storage: SqlStorage = ctx.storage
@@ -772,5 +778,8 @@ export const sessionStorageRow = defineRow({
   },
   lifecycle: { kind: 'body', phase: 'composition' },
   Config: sessionStorageRowConfigSchema,
-  body,
+  body: (ctx, raw) => {
+    keepUnitGate(ctx)
+    return body(ctx, raw)
+  },
 })
