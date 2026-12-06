@@ -143,6 +143,7 @@ describe('the daemon profile', () => {
     const distribution = join(root, 'serve.control.json')
     writeFileSync(distribution, JSON.stringify({ ...bundled, profile: 'daemon' }))
     let reply: Record<string, unknown>[] = []
+    let passedOn: Record<string, unknown>[] = []
     const child = spawn(process.execPath, [serverBin, 'serve', '--distribution', distribution], {
       cwd: root,
       env,
@@ -159,11 +160,21 @@ describe('the daemon profile', () => {
       )
       if (asked || !up) return
       asked = true
-      void askControl(join(home, 'state'), { op: 'stop' }).then(lines => (reply = lines))
+      // A request that is not a stop is the worker's to answer: its refusal comes back through the daemon.
+      void askControl(join(home, 'state'), {
+        op: 'swap',
+        row: 'usage-access',
+        directory: join(root, 'no-such-version'),
+      })
+        .then(lines => (passedOn = lines))
+        .then(() => askControl(join(home, 'state'), { op: 'stop' }))
+        .then(lines => (reply = lines))
     })
     const timer = setTimeout(() => child.kill('SIGKILL'), 120_000)
     const code = await new Promise<number | null>(resolve => child.on('close', resolve))
     clearTimeout(timer)
+    expect(passedOn.at(-1)).toMatchObject({ kind: 'result', outcome: 'refused' })
+    expect(passedOn.at(-1)?.['reason']).not.toBeUndefined()
     expect(reply).toEqual([{ kind: 'result', outcome: 'stopping' }])
     expect(code, stderr).toBe(0)
     const shutdown = records(stdout).find(r => r['kind'] === 'shutdown-result')
