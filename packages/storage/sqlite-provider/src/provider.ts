@@ -11,6 +11,7 @@ import { createCore, type Core } from './core.ts'
 import { Domains } from './domains.ts'
 import { syncLog, type SyncLog } from './durability.ts'
 import { checkMaterials } from './materials.ts'
+import { attachNotices, Notices, storageGeneration } from './notices.ts'
 import { createQuery } from './query.ts'
 import { createRead } from './read.ts'
 import { createRegister } from './register.ts'
@@ -83,13 +84,15 @@ export async function createSqliteStorage(
       }),
     input.syncLog ?? syncLog,
   )
+  const notices = new Notices(storageGeneration())
   const storage: SqlStorage = {
     database: Object.freeze({}),
     registerCombination: createRegister(core),
-    commit: createCommit(core),
+    commit: createCommit(core, notices),
     query: createQuery(core),
     read: createRead(core),
   }
+  attachNotices(storage, notices)
   return {
     kind: 'created',
     storage,
