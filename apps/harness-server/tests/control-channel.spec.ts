@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { askChannel, listenChannel } from '../src/control-channel.ts'
+import { withStop } from '../src/control-port.ts'
 
 describe('control channel', () => {
   let root: string | undefined
@@ -70,5 +71,24 @@ describe('control channel', () => {
     expect(existsSync(path)).toBe(true)
     await server.close()
     expect(existsSync(path)).toBe(false)
+  })
+})
+
+describe('withStop', () => {
+  it('answers {op: stop} itself and gives the rest to the owner', async () => {
+    const stopped: string[] = []
+    const handler = withStop(
+      async (_request, tell) => {
+        tell({ kind: 'result', outcome: 'other' })
+      },
+      reason => stopped.push(reason),
+    )
+    const stopping: unknown[] = []
+    await handler({ op: 'stop' }, line => stopping.push(line))
+    expect(stopping).toEqual([{ kind: 'result', outcome: 'stopping' }])
+    expect(stopped).toEqual(['control stop'])
+    const other: unknown[] = []
+    await handler({ op: 'swap' }, line => other.push(line))
+    expect(other).toEqual([{ kind: 'result', outcome: 'other' }])
   })
 })

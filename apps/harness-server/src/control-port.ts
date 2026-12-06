@@ -34,3 +34,18 @@ export async function openControl(stateRoot: string, handle: ControlHandler): Pr
 export function askControl(stateRoot: string, request: Line): Promise<Line[]> {
   return askChannel(controlPath(stateRoot), request)
 }
+
+/** Answers `{op:'stop'}` itself and gives every other request to the owner handler. */
+export function withStop(handle: ControlHandler, stop: (reason: string) => void): ControlHandler {
+  return (request, tell) => {
+    if (
+      typeof request !== 'object' ||
+      request === null ||
+      (request as { op?: unknown }).op !== 'stop'
+    )
+      return handle(request, tell)
+    tell({ kind: 'result', outcome: 'stopping' })
+    stop('control stop')
+    return Promise.resolve()
+  }
+}

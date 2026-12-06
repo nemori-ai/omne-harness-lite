@@ -86,3 +86,38 @@ describe('监督者与指针', () => {
     ])
   })
 })
+
+describe('监督者的超时强停', () => {
+  it('停不下来时，到关闭期限加余量就杀掉', async () => {
+    const killed: string[] = []
+    const said: string[] = []
+    let child: EventEmitter | undefined
+    const result = runSupervisor(
+      supervisePlan(['--fall-limit', '1', '--shutdown-deadline-ms', '5']),
+      {
+        start() {
+          const stdout = Object.assign(new EventEmitter(), { setEncoding: () => stdout })
+          child = Object.assign(new EventEmitter(), {
+            pid: 1,
+            stdout,
+            stdin: { end: () => {} },
+            kill: (signal: string) => {
+              killed.push(signal)
+              child?.emit('exit', 0, null)
+            },
+          })
+          return child as unknown as ChildProcess
+        },
+        stdout: () => {},
+        stderr: line => said.push(line),
+        onStop(stop) {
+          queueMicrotask(() => stop('SIGTERM'))
+          return () => {}
+        },
+      },
+    )
+    expect(await result).toBe(0)
+    expect(killed).toEqual(['SIGKILL'])
+    expect(said.some(line => line.includes('it is killed'))).toBe(true)
+  })
+})
