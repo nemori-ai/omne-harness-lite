@@ -1,3 +1,4 @@
+import { pluginRows } from './types.ts'
 import { spawn, type ChildProcess } from 'node:child_process'
 import { rmSync } from 'node:fs'
 import { createServer, request, type Server } from 'node:http'
@@ -202,7 +203,7 @@ export async function runDaemon(options: DaemonOptions): Promise<ServeResult> {
   }
   const forwardRecord = (record: S0Record) => options.write(record)
   try {
-    prepareTreeDirectory(tree.rows)
+    prepareTreeDirectory(pluginRows(tree.rows))
   } catch (error) {
     stderr(`daemon: ${error instanceof Error ? error.message : String(error)}`)
     opened.lock.release()

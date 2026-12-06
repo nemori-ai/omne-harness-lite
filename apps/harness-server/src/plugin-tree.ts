@@ -19,14 +19,6 @@ function rowOf(parsed: ParsedRow, source: LayerSource): PluginRow {
   }
 }
 
-type ParsedOp =
-  | Readonly<{ kind: 'replace'; id: RowId; config: unknown }>
-  | Readonly<{ kind: 'disable'; id: RowId }>
-  | Readonly<{ kind: 'insert'; after: RowId; row: ParsedRow }>
-
-function opOf(op: ParsedOp): OperatorOp {
-  return op.kind === 'insert' ? { ...op, row: rowOf(op.row, 'distribution') } : op
-}
 
 export type DisabledRow = Readonly<{ id: RowId; source: 'operator' }>
 
@@ -105,7 +97,7 @@ export function loadTree(
       ? { ops: [] }
       : parseBoundary(operatorSchema(pluginAllowlist), operatorInput)
   const rows: TreeRow[] = distribution.rows.map(row => rowOf(row, 'distribution'))
-  const tree = applyOperatorOps(rows, operator.ops.map(opOf))
+  const tree = applyOperatorOps(rows, operator.ops as readonly OperatorOp[])
   const external = tree.rows.filter(isDirectoryRow).map(row => row.directory)
   const listed = 'versionDirectories' in operator ? operator.versionDirectories : undefined
   const profile = distribution.profile ?? 'single'

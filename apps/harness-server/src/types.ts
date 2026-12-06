@@ -28,6 +28,8 @@ export type DirectoryRow = Readonly<{
   directory: string
   config: unknown
   source: 'operator'
+  /** Absent: the worker, which is where a row runs unless it says otherwise. */
+  roles?: readonly Role[]
 }>
 
 export type TreeRow = PluginRow | DirectoryRow

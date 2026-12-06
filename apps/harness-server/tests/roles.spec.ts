@@ -2,9 +2,10 @@ import { describe, expect, test } from 'vitest'
 import { ConfigError } from '../src/config-schema.ts'
 import { loadTree } from '../src/plugin-tree.ts'
 import { rowsFor, rowsOf } from '../src/roles.ts'
+import { pluginRows, type Role } from '../src/types.ts'
 
 const allowlist = ['stubPlugin'] as const
-const row = (id: string, roles?: readonly string[]) => ({
+const row = (id: string, roles?: readonly Role[]) => ({
   id,
   plugin: 'stubPlugin',
   config: {},
@@ -49,7 +50,7 @@ describe('the roles of a row', () => {
   })
 
   test('rejects a role it does not know', () => {
-    const error = configError(() => load({ rows: [row('a', ['foreman'])] }))
+    const error = configError(() => load({ rows: [row('a', ['foreman'] as unknown as readonly Role[])] }))
     expect(error.code).toBe('invalid-config')
   })
 
@@ -73,15 +74,17 @@ describe('the roles of a row', () => {
 
 describe('rowsFor', () => {
   const rows = () =>
-    load({
-      profile: 'daemon',
-      rows: [
-        row('front', ['daemon']),
-        row('store', ['storage']),
-        row('work', ['worker']),
-        row('both', ['daemon', 'worker']),
-      ],
-    }).rows
+    pluginRows(
+      load({
+        profile: 'daemon',
+        rows: [
+          row('front', ['daemon']),
+          row('store', ['storage']),
+          row('work', ['worker']),
+          row('both', ['daemon', 'worker']),
+        ],
+      }).rows,
+    )
 
   test('takes exactly the rows that name the role', () => {
     expect(rowsFor('daemon', rows()).map(r => r.id)).toEqual(['front', 'both'])
@@ -91,7 +94,7 @@ describe('rowsFor', () => {
 
   test('takes a row that names no role as a worker row', () => {
     const tree = load({ rows: [row('a')] })
-    expect(rowsFor('worker', tree.rows).map(r => r.id)).toEqual(['a'])
-    expect(rowsFor('daemon', tree.rows)).toEqual([])
+    expect(rowsFor('worker', pluginRows(tree.rows)).map(r => r.id)).toEqual(['a'])
+    expect(rowsFor('daemon', pluginRows(tree.rows))).toEqual([])
   })
 })

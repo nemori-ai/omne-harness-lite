@@ -1,7 +1,7 @@
 import { migrateServeState } from './state-layout.ts'
 import { acquireStateLock, type StateLock } from './state-lock.ts'
 import { refusedByStamp } from './state-stamp.ts'
-import type { TreeRow } from './types.ts'
+import { pluginRows, type TreeRow } from './types.ts'
 
 export type OpenedState =
   | Readonly<{ kind: 'open'; lock: StateLock }>
@@ -28,7 +28,7 @@ export async function openState(
     lock = taken.lock
     const changed = refusedByStamp(stateRoot)
     if (changed !== null) return refused(changed)
-    const layout = await migrateServeState(stateRoot, rows)
+    const layout = await migrateServeState(stateRoot, pluginRows(rows))
     if (layout.kind === 'failed') return refused(`state-layout-not-migrated: ${layout.diagnostic}`)
     if (layout.kind === 'migrated')
       note(

@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { request, type ClientRequest } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -141,7 +141,7 @@ describe('the pipeline diagnostics of a call', () => {
 
 describe('a local socket', () => {
   it('listens where the assembly names and answers there', async () => {
-    const root = mkdtempSync(join(tmpdir(), 'server-entry-socket-'))
+    const root = realpathSync(mkdtempSync(join(tmpdir(), 'server-entry-socket-')))
     const socket = join(root, 'entry.sock')
     const entry = createServerEntry({ config: baseConfig({ listenPath: socket }) })
     try {

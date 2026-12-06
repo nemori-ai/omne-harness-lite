@@ -116,7 +116,7 @@ export function serveStorage(
 
 /** The storage a worker process sees: the same four operations, answered by the storage service. */
 export function connectStorage(socket: string): Promise<SqlStorage & Readonly<{ close(): void }>> {
-  return new Promise((resolve, reject) => {
+  return new Promise(resolve => {
     const connection = connect(socket)
     const waiting = new Map<
       number,
@@ -186,9 +186,11 @@ export function connectStorage(socket: string): Promise<SqlStorage & Readonly<{ 
             throw error
           }),
         commit: (input, options) =>
-          (call('commit', options === undefined ? [input] : [input, options]) as Promise<
-            Awaited<ReturnType<SqlStorage['commit']>>
-          >).catch(error => {
+          (
+            call('commit', options === undefined ? [input] : [input, options]) as Promise<
+              Awaited<ReturnType<SqlStorage['commit']>>
+            >
+          ).catch(error => {
             if (unknownOf(error))
               return {
                 kind: 'unknown',
@@ -204,20 +206,19 @@ export function connectStorage(socket: string): Promise<SqlStorage & Readonly<{ 
             throw error
           }),
         read: (input, options) =>
-          (call('read', options === undefined ? [input] : [input, options]) as Promise<ReadResult>).catch(
-            error => {
-              if (unknownOf(error))
-                return {
-                  kind: 'unavailable',
-                  requestKey: input.requestKey,
-                  reason: 'worker_exited',
-                  diagnostic: 'storage_service_gone',
-                } satisfies ReadResult
-              throw error
-            },
-          ),
+          (
+            call('read', options === undefined ? [input] : [input, options]) as Promise<ReadResult>
+          ).catch(error => {
+            if (unknownOf(error))
+              return {
+                kind: 'unavailable',
+                requestKey: input.requestKey,
+                reason: 'worker_exited',
+                diagnostic: 'storage_service_gone',
+              } satisfies ReadResult
+            throw error
+          }),
       }
-      // Every new connection says the kept state may be wholly stale, so a subscriber re-reads.
       const notices: StorageNotices = {
         subscribe(onNotice) {
           const unsubscribe = local.subscribe(onNotice)

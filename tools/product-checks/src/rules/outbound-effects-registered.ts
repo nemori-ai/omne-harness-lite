@@ -19,6 +19,8 @@ export const OUTBOUND_SITES: Readonly<Record<string, string>> = {
     'gated: answers leave through writeAnswer and frames through SseStream; both pass beforeOutbound first',
   'access/sdk/src/core/http.ts': 'not the server: the client side of the protocols',
   'goal/goal-bench/src/': 'not the server: the bench drives a server from outside',
+  'harness-server/src/daemon.ts':
+    'gated: the front door hands a request to the worker socket of this assembly, and every child starts from the same tree, so no state leaves the assembly',
   'harness-server/src/local/supervise-command.ts':
     'not the server: the supervisor process that starts it',
   'model/pi-ai-transport/src/http.ts':

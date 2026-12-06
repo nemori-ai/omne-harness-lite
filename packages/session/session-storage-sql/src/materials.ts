@@ -135,10 +135,6 @@ const directoryCacheMigrationRef = Object.freeze({
   owner: DIRECTORY_CACHE_MIGRATION.owner,
   id: DIRECTORY_CACHE_MIGRATION.id,
 })
-const directorySeqMigrationRef = Object.freeze({
-  owner: DIRECTORY_SEQ_MIGRATION.owner,
-  id: DIRECTORY_SEQ_MIGRATION.id,
-})
 const recordMigrationRef = Object.freeze({
   owner: EXECUTION_RECORD_MIGRATION.owner,
   id: EXECUTION_RECORD_MIGRATION.id,
@@ -765,9 +761,7 @@ export function sessionStorageMaterials(
       migrationOf(scopeIndexMigrationRef, 'scope-index-migration', [migrationRef]),
       migrationOf(sessionListMigrationRef, 'session-list-migration', [stateItemMigrationRef]),
       migrationOf(DIRECTORY_CACHE_MIGRATION, 'directory-cache-migration', [migrationRef]),
-      migrationOf(DIRECTORY_SEQ_MIGRATION, 'directory-seq-migration', [
-        directoryCacheMigrationRef,
-      ]),
+      migrationOf(DIRECTORY_SEQ_MIGRATION, 'directory-seq-migration', [directoryCacheMigrationRef]),
       migrationOf(SESSION_DIRECTORY_MIGRATION, 'session-directory-migration', [
         sessionStandingMigrationRef,
         scopeIndexMigrationRef,
