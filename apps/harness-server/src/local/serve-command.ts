@@ -255,7 +255,7 @@ export async function serveUntilStopped(
     if (port !== undefined && record.kind === 'startup-result' && record['accepting'] === true)
       stderrWriter(`serve: accepting on http://127.0.0.1:${port}`)
   }
-  const unwatch = watchProcessFalls(inputs.stateRoot)
+  const unwatch = watchProcessFalls(inputs.stateRoot, { role: inputs.role, slot: inputs.slot })
   try {
     const common = {
       ...rest,

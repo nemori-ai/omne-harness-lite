@@ -49,3 +49,25 @@ export function withStop(handle: ControlHandler, stop: (reason: string) => void)
     return Promise.resolve()
   }
 }
+
+type ParentAsk = Readonly<{ control: number; request: unknown }>
+
+/** The control port of a child of the daemon: requests come over the channel to its parent. */
+export function openParentControl(handle: ControlHandler): ControlPort {
+  const onMessage = (message: unknown): void => {
+    if (typeof message !== 'object' || message === null || !('control' in message)) return
+    const { control, request } = message as ParentAsk
+    const tell = (line: Line): void => void process.send?.({ control, line })
+    void handle(request, tell)
+      .catch((error: unknown) => tell({ kind: 'result', outcome: 'failed', detail: String(error) }))
+      .finally(() => process.send?.({ control, done: true }))
+  }
+  process.on('message', onMessage)
+  return {
+    path: 'parent',
+    close: () => {
+      process.off('message', onMessage)
+      return Promise.resolve()
+    },
+  }
+}

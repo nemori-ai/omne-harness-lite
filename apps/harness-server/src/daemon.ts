@@ -1,6 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import { rmSync } from 'node:fs'
 import { createServer, request, type Server } from 'node:http'
+import { openControl, withStop, type ControlHandler } from './control-port.ts'
 import { rolePaths } from './local/platform-paths.ts'
 import { loadTree } from './plugin-tree.ts'
 import { serveProfile } from './profile.ts'
@@ -27,7 +28,6 @@ type Child = Readonly<{
   exited: Promise<void>
 }>
 
-/** Starts one child process of the assembly and keeps what it writes on its standard output. */
 function startChild(
   input: Readonly<{
     role: ChildRole
@@ -40,7 +40,7 @@ function startChild(
   const entry = process.argv[1]
   if (entry === undefined) throw new Error('daemon: no entry script to start children with')
   const spawned = spawn(process.execPath, [entry, 'serve', ...input.args], {
-    stdio: ['ignore', 'pipe', 'pipe'],
+    stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
   })
   let pending = ''
   let readySeen: (ready: boolean) => void = () => undefined
@@ -145,6 +145,41 @@ function forward(socketPath: string, daemon: Server, stderr: (line: string) => v
   })
 }
 
+type ChildSaid = Readonly<{
+  control: number
+  line?: Readonly<Record<string, unknown>>
+  done?: true
+}>
+
+let asked = 0
+
+/** Passes one control request to a child and relays every line of its reply. */
+function askChild(child: Child): ControlHandler {
+  return (asking, tell) =>
+    new Promise<void>(resolve => {
+      asked += 1
+      const control = asked
+      const settle = (): void => {
+        child.process.off('message', onMessage)
+        resolve()
+      }
+      const onMessage = (said: unknown): void => {
+        if (typeof said !== 'object' || said === null) return
+        const reply = said as ChildSaid
+        if (reply.control !== control) return
+        if (reply.line !== undefined) tell(reply.line)
+        if (reply.done === true) settle()
+      }
+      child.process.on('message', onMessage)
+      void child.exited.then(() => {
+        tell({ kind: 'result', outcome: 'failed', detail: `the ${child.role} process ended` })
+        settle()
+      })
+      if (!child.process.connected) return
+      child.process.send({ control, request: asking })
+    })
+}
+
 function withDeadline<T>(promise: Promise<T>, ms: number): Promise<T | undefined> {
   return Promise.race([
     promise,
@@ -244,6 +279,16 @@ export async function runDaemon(options: DaemonOptions): Promise<ServeResult> {
       resolve()
     })
   })
+  const control = await openControl(
+    options.stateRoot,
+    withStop(askChild(worker.child), reason => options.controlStop?.(reason)),
+  ).catch((error: unknown) => {
+    stderr(
+      `daemon: the control port is not open: ${error instanceof Error ? error.message : String(error)}`,
+    )
+    return undefined
+  })
+  if (control !== undefined) options.write({ kind: 'control-port', open: true })
   stampState(options.stateRoot)
   options.write({
     kind: 'startup-result',
@@ -257,6 +302,7 @@ export async function runDaemon(options: DaemonOptions): Promise<ServeResult> {
     ],
   })
   const stopped = await untilStop(options.stop, [storage.child, worker.child])
+  await control?.close()
   await new Promise<void>(resolve => {
     daemon.close(() => resolve())
   })
