@@ -1,6 +1,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { SwapWay } from '@omne-harness/assembly'
-import { openControl, openParentControl, withStop, type ControlPort } from './control-port.ts'
+import { openControl, withStop, type ControlPort } from './control-port.ts'
+import { answerParent, CONTROL_TOPIC } from './parent-channel.ts'
 import type { LoadedRow } from './readiness.ts'
 import type { RowSupervision } from './shutdown.ts'
 import { createSwapper, type SwapInput } from './swap.ts'
@@ -65,7 +66,9 @@ async function controlOf(
   try {
     const handler = stop === undefined ? swapper : withStop(swapper, stop)
     const port =
-      viaParent === true ? openParentControl(swapper) : await openControl(stateRoot, handler)
+      viaParent === true
+        ? answerParent(CONTROL_TOPIC, swapper)
+        : await openControl(stateRoot, handler)
     // The record does not carry the path: it is the state directory, which stays off the output.
     write({ kind: 'control-port', open: true })
     return port

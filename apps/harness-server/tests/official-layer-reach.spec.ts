@@ -3,7 +3,7 @@ import { statSync } from 'node:fs'
 import { request } from 'node:http'
 import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import { describe, expect, it } from 'vitest'
-import { controlPath } from '../src/control-port.ts'
+import { controlPath } from '../src/control-path.ts'
 import { officialLayer } from './support/official-layer.ts'
 import { savedLoginProof, savedTenant } from './r9/support.ts'
 import {

@@ -12,11 +12,6 @@ const KNOWN_GAPS: Readonly<
   Record<string, Readonly<{ patch: string; manifest: Partial<RowManifest> }>>
 > = {}
 
-// A variant export stands in for one row id on another transport; it names what it really injects.
-const VARIANT_EXPORTS: Readonly<Record<string, Partial<RowManifest>>> = {
-  serviceStorageRow: { injects: [], phase: null },
-}
-
 const profile = serveProfile()
 
 function sorted(names: readonly string[]): string[] {
@@ -39,12 +34,7 @@ function expectedFor(row: RowId, withGap: boolean): ReturnType<typeof comparable
   return comparable(gap === undefined ? table : { ...table, ...gap.manifest })
 }
 
-function checkDeclared(
-  exportName: string,
-  plugin: unknown,
-  withGap: boolean,
-  variant?: Partial<RowManifest>,
-): RowDeclaration {
+function checkDeclared(exportName: string, plugin: unknown, withGap: boolean): RowDeclaration {
   const declaration = rowDeclarationOf(plugin)
   expect(declaration, `export "${exportName}" carries no declaration`).toBeDefined()
   if (declaration === undefined) throw new Error('unreachable')
@@ -52,7 +42,7 @@ function checkDeclared(
   expect(
     comparable(declaration.manifest),
     `row "${declaration.row}" (export ${exportName})`,
-  ).toEqual(variant === undefined ? expected : { ...expected, ...variant })
+  ).toEqual(expected)
   return declaration
 }
 
@@ -60,7 +50,7 @@ describe('real-manifests-sync', () => {
   test('every export of ./cordis except the stub is a declared row equal to its table row', () => {
     for (const [name, plugin] of Object.entries(cordisExports)) {
       if (name === STUB_EXPORT) continue
-      checkDeclared(name, plugin, true, VARIANT_EXPORTS[name])
+      checkDeclared(name, plugin, true)
     }
   })
 

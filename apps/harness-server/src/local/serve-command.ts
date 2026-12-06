@@ -16,7 +16,7 @@ import { PathRefused, rolePaths } from './platform-paths.ts'
 import { localServeInputs } from './serve-local.ts'
 import { runSetup } from './setup.ts'
 import { watchProcessFalls } from '../process-fall.ts'
-import { runDaemon } from '../daemon.ts'
+import { runDaemon, type DaemonOptions } from '../daemon.ts'
 import { declaredProfile } from '../plugin-tree.ts'
 import {
   lineWriter,
@@ -150,9 +150,6 @@ export type ServeInputs = Readonly<{
   /** Absent: this process assembles whatever the distribution's profile says. */
   role?: ServeRole
   slot?: number
-  /** What the children of a daemon read to assemble the same rows. */
-  distributionPath: string
-  operatorPath?: string
 }>
 
 export async function serveInputs(values: ServeValues): Promise<ServeInputs> {
@@ -201,8 +198,6 @@ export async function serveInputs(values: ServeValues): Promise<ServeInputs> {
   }
   return {
     distribution,
-    distributionPath: values.distribution ?? BUNDLED_DISTRIBUTION,
-    ...(values.operator === undefined ? {} : { operatorPath: values.operator }),
     ...served,
     ...(layer === undefined ? {} : { operator: layer }),
     readinessTimeoutMs,
@@ -234,7 +229,8 @@ export const stderrWriter = lineWriter(process.stderr)
 export async function serveUntilStopped(
   inputs: ServeInputs,
   stopOnStdinClose: boolean,
-  extra: Pick<RunServeOptions, 'time' | 'instance' | 'extraPlugins' | 'visibility'> = {},
+  extra: Pick<RunServeOptions, 'time' | 'instance' | 'extraPlugins' | 'visibility'> &
+    Pick<DaemonOptions, 'children'> = {},
 ): Promise<number> {
   const { port } = inputs
   const rest = inputs

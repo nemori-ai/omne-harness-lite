@@ -2,13 +2,13 @@
 import { randomBytes } from 'node:crypto'
 import { spawn, type ChildProcess } from 'node:child_process'
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { freePort, killTree, runOmne, serverBin } from '../r9/support.ts'
 
 const labBin = join(dirname(serverBin), 'lab', 'bin.js')
-const root = realpathSync(mkdtempSync(join(tmpdir(), 'lab-model-script-')))
+// Under /tmp: the state directory holds a socket, and its path has a platform limit.
+const root = realpathSync(mkdtempSync(join('/tmp', 'lab-script-')))
 const started: ChildProcess[] = []
 afterAll(() => {
   for (const child of started) killTree(child)

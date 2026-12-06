@@ -1,0 +1,71 @@
+import type { ChildProcess } from 'node:child_process'
+import type { Channel, ChannelHandler } from './control-channel.ts'
+
+type Line = Readonly<Record<string, unknown>>
+type Asked = Readonly<{ control: number; topic?: string; request: unknown }>
+type Said = Readonly<{ control: number; line?: Line; done?: true }>
+
+/** The topic of what came in on the control port of the state directory and the daemon passed on. */
+export const CONTROL_TOPIC = 'control'
+
+const topics = new Map<string, ChannelHandler>()
+
+function onParentMessage(message: unknown): void {
+  if (typeof message !== 'object' || message === null || !('control' in message)) return
+  const { control, topic, request } = message as Asked
+  const tell = (line: Line): void => void process.send?.({ control, line })
+  const handle = topics.get(topic ?? CONTROL_TOPIC)
+  const answered =
+    handle === undefined
+      ? Promise.resolve(tell({ kind: 'result', outcome: 'failed', detail: 'nobody answers this' }))
+      : handle(request, tell)
+  void answered
+    .catch((error: unknown) => tell({ kind: 'result', outcome: 'failed', detail: String(error) }))
+    .finally(() => process.send?.({ control, done: true }))
+}
+
+/** In a child of the daemon: answers what the daemon passes on under one topic. */
+export function answerParent(topic: string, handle: ChannelHandler): Channel {
+  if (topics.size === 0) process.on('message', onParentMessage)
+  topics.set(topic, handle)
+  return {
+    path: `parent:${topic}`,
+    close: () => {
+      topics.delete(topic)
+      if (topics.size === 0) process.off('message', onParentMessage)
+      return Promise.resolve()
+    },
+  }
+}
+
+let asked = 0
+
+/** In the daemon: passes one request to a child under a topic and relays every line of its reply. */
+export function askChild(
+  child: Readonly<{ process: ChildProcess; exited: Promise<void>; role: string }>,
+  topic: string = CONTROL_TOPIC,
+): ChannelHandler {
+  return (asking, tell) =>
+    new Promise<void>(resolve => {
+      asked += 1
+      const control = asked
+      const settle = (): void => {
+        child.process.off('message', onMessage)
+        resolve()
+      }
+      const onMessage = (said: unknown): void => {
+        if (typeof said !== 'object' || said === null) return
+        const reply = said as Said
+        if (reply.control !== control) return
+        if (reply.line !== undefined) tell(reply.line)
+        if (reply.done === true) settle()
+      }
+      child.process.on('message', onMessage)
+      void child.exited.then(() => {
+        tell({ kind: 'result', outcome: 'failed', detail: `the ${child.role} process ended` })
+        settle()
+      })
+      if (!child.process.connected) return
+      child.process.send({ control, topic, request: asking })
+    })
+}

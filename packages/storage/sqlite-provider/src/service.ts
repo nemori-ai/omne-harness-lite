@@ -12,7 +12,9 @@ import type {
   RegisterResultV2,
   SqlIdentity,
   SqlStorage,
+  StorageControl,
   StorageNotices,
+  StorageSyncResult,
 } from '@omne-harness/sql-contract'
 import { attachNotices, noticesOf, Notices } from './notices.ts'
 
@@ -23,6 +25,14 @@ export type StorageCall =
   | Readonly<{ op: 'commit'; args: readonly [CommitRequestV2, CommitOptions?] }>
   | Readonly<{ op: 'query'; args: readonly [SqlIdentity] }>
   | Readonly<{ op: 'read'; args: readonly [ReadRequest, ReadOptions?] }>
+  | Readonly<{ op: 'sync'; args: readonly [SyncScope?] }>
+
+type Sync = StorageControl['sync']
+type SyncScope = Parameters<Sync>[0]
+
+/** A worker lets an effect leave only on `synced`: a service that cannot say so says unknown. */
+const NO_SYNC: Sync = () =>
+  Promise.resolve({ kind: 'unknown', diagnostic: 'storage_service_serves_no_sync' })
 
 type Answer = Readonly<{ id: number; reply: unknown }> | Readonly<{ id: number; failure: string }>
 type Frame = Answer | Readonly<{ notice: CommitNotice }>
@@ -30,8 +40,14 @@ type Frame = Answer | Readonly<{ notice: CommitNotice }>
 /** The storage service stopped answering: what was in flight has no result, and the caller says unknown. */
 export class StorageServiceGone extends Error {}
 
-export function dispatchStorage(storage: SqlStorage, call: StorageCall): Promise<unknown> {
+export function dispatchStorage(
+  storage: SqlStorage,
+  call: StorageCall,
+  sync: Sync = NO_SYNC,
+): Promise<unknown> {
   switch (call.op) {
+    case 'sync':
+      return sync(...call.args)
     case 'register':
       return storage.registerCombination(...call.args) as Promise<RegisterResultV2>
     case 'commit':
@@ -56,6 +72,7 @@ export function serveStorage(
   input: Readonly<{
     socket: string
     storage: SqlStorage
+    sync?: Sync
     stop?: AbortSignal
     unlink?(path: string): void
   }>,
@@ -86,7 +103,10 @@ export function serveStorage(
     }
     let reply: Answer
     try {
-      reply = { id: parsed.id, reply: await dispatchStorage(input.storage, parsed.call) }
+      reply = {
+        id: parsed.id,
+        reply: await dispatchStorage(input.storage, parsed.call, input.sync),
+      }
     } catch (error) {
       reply = { id: parsed.id, failure: errorText(error) }
     }
@@ -114,8 +134,9 @@ export function serveStorage(
   })
 }
 
-/** The storage a worker process sees: the same four operations, answered by the storage service. */
-export function connectStorage(socket: string): Promise<SqlStorage & Readonly<{ close(): void }>> {
+export type ServiceStorage = SqlStorage & Readonly<{ sync: Sync; close(): void }>
+
+export function connectStorage(socket: string): Promise<ServiceStorage> {
   return new Promise(resolve => {
     const connection = connect(socket)
     const waiting = new Map<
@@ -232,8 +253,17 @@ export function connectStorage(socket: string): Promise<SqlStorage & Readonly<{ 
           return unsubscribe
         },
       }
-      const answered: SqlStorage & Readonly<{ close(): void }> = Object.freeze({
+      const sync: Sync = scope =>
+        (call('sync', scope === undefined ? [] : [scope]) as Promise<StorageSyncResult>).catch(
+          error => {
+            if (unknownOf(error))
+              return { kind: 'unknown', diagnostic: 'storage_service_gone' } as const
+            throw error
+          },
+        )
+      const answered: ServiceStorage = Object.freeze({
         ...storage,
+        sync,
         close: () => connection.destroy(),
       })
       attachNotices(answered, notices)
