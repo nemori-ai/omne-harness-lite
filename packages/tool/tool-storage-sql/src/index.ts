@@ -14,6 +14,7 @@ export { DEFINITION_BLOCK_BYTES } from './worker/schema.ts'
 export {
   TOOL_WAIT_OPEN_FACT,
   TOOL_WAIT_OPEN_GUARD,
+  readToolWaitOpen,
   toolWaitOpenGuardFacts,
   type WaitOpen,
 } from './wait-open.ts'

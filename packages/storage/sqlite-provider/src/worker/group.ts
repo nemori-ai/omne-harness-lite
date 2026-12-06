@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite'
+import { isOwnerDomain } from '@omne-harness/sql-contract'
 import type { ParticipantDescriptor, ReceiptV2 } from '@omne-harness/sql-contract'
 import type { ParticipantModule } from '@omne-harness/sql-contract/worker'
 import { canonicalJson, utf8Length } from '../json.ts'
@@ -15,7 +16,7 @@ import {
   type Outcome,
 } from './execute.ts'
 import { MaterialMismatch } from './modules.ts'
-import type { CommitReply, WorkerEnv, WorkerRequest } from './protocol.ts'
+import type { CommitReply, SettledSet, WorkerEnv, WorkerRequest } from './protocol.ts'
 import { findSingletons } from './schema.ts'
 
 export type Queued = { id: number; request: WorkerRequest; arrivedAt: number }
@@ -28,7 +29,23 @@ export type GroupResult = Readonly<{
   unstarted: CommitJob[]
   /** The connection state is unclear: the Worker must end after the replies. */
   fatal: boolean
+  lost?: string
 }>
+
+export type SettleOutcome =
+  | Readonly<{ kind: 'empty' }>
+  | Readonly<{ kind: 'settled'; set: SettledSet }>
+  | Readonly<{ kind: 'lost'; diagnostic: string }>
+
+/** The outer transaction that stays open between groups: what ran in it was answered and is not committed. */
+type WriteSet = {
+  operations: number
+  writes: number
+  readonly participants: Set<string>
+  since: number
+}
+
+const WRITE_SET_SAVEPOINT = 'ws_op'
 
 type Entry = {
   readonly job: CommitJob
@@ -65,6 +82,7 @@ export class GroupRunner {
   private readonly descriptors: ReadonlyMap<string, ParticipantDescriptor>
   private singletons: ReadonlySet<string> | null = null
   private readonly closing: () => boolean
+  private set: WriteSet | null = null
 
   constructor(env: WorkerEnv, state: WorkerState, closing: () => boolean = () => false) {
     this.closing = closing
@@ -75,6 +93,42 @@ export class GroupRunner {
 
   invalidate(): void {
     this.singletons = null
+  }
+
+  lingers(): boolean {
+    return this.env.writeSetLingerMs > 0 && isOwnerDomain(this.env.domain)
+  }
+
+  get openSince(): number | null {
+    return this.set?.since ?? null
+  }
+
+  get openOperations(): number {
+    return this.set?.operations ?? 0
+  }
+
+  abandon(): void {
+    this.set = null
+    if (this.state.db !== null) rollbackQuietly(this.state.db)
+  }
+
+  /** Commits the open write set. A commit that fails loses the set: its operations were answered. */
+  settle(): SettleOutcome {
+    const db = this.state.db
+    const set = this.set
+    if (set === null || db === null) return { kind: 'empty' }
+    this.set = null
+    if (!db.isTransaction) return { kind: 'lost', diagnostic: 'transaction_ended' }
+    try {
+      db.exec('COMMIT')
+    } catch (error) {
+      rollbackQuietly(db)
+      return { kind: 'lost', diagnostic: describeError('commit', error) }
+    }
+    return {
+      kind: 'settled',
+      set: { operations: set.operations, participants: [...set.participants].sort() },
+    }
   }
 
   private groupable(job: CommitJob): boolean {
@@ -99,12 +153,14 @@ export class GroupRunner {
   ): Promise<CommitJob[]> {
     const group = [first]
     if (!this.groupable(first)) return group
+    const lingering = this.lingers()
     const { groupMaxOperations, groupMaxInputBytes, groupMaxResponseReservationBytes } = this.env
     let bytes = jobBytes(first)
     const deadline = first.arrivedAt + this.env.groupCollectMs
     while (group.length < groupMaxOperations) {
       const next = inbox[0]
       if (next === undefined) {
+        if (lingering) break
         const left =
           deadline -
           /* wall-clock: operation-timing -- Group collection window and execution slice (SPEC 7.3). */ performance.now()
@@ -126,7 +182,197 @@ export class GroupRunner {
     return group
   }
 
-  async run(jobs: readonly CommitJob[], post: Post): Promise<GroupResult> {
+  run(jobs: readonly CommitJob[], post: Post): Promise<GroupResult> {
+    return this.lingers() ? this.runStaged(jobs, post) : this.runCommitted(jobs, post)
+  }
+
+  private async loadModules(entries: readonly Entry[]): Promise<CommitReply | null> {
+    try {
+      for (const entry of entries)
+        for (const name of entry.order) {
+          const descriptor = this.descriptors.get(name) as ParticipantDescriptor
+          entry.modules.set(
+            name,
+            await this.state.modules.load<ParticipantModule>(
+              descriptor.moduleUrl,
+              descriptor.codeDigest,
+            ),
+          )
+        }
+      return null
+    } catch (error) {
+      return loadFailure(error) === 'transient'
+        ? { kind: 'rejected', reason: 'domain_unavailable' }
+        : {
+            kind: 'quarantine',
+            diagnostic:
+              error instanceof MaterialMismatch ? 'material_digest_mismatch' : 'module_load_failed',
+          }
+    }
+  }
+
+  private openSet(db: DatabaseSync): WriteSet | Readonly<{ diagnostic: string; fatal: boolean }> {
+    if (this.set !== null) return this.set
+    try {
+      db.exec('BEGIN IMMEDIATE')
+    } catch (error) {
+      return { diagnostic: describeError('begin', error), fatal: false }
+    }
+    let generation: number | null = null
+    try {
+      generation = readWriteGeneration(db)
+    } catch {}
+    if (generation === null || generation !== this.state.writeGeneration) {
+      rollbackQuietly(db)
+      return {
+        diagnostic:
+          generation === null ? 'write_generation_unreadable' : 'write_generation_changed',
+        fatal: true,
+      }
+    }
+    this.set = {
+      operations: 0,
+      writes: 0,
+      participants: new Set(),
+      since:
+        /* wall-clock: operation-timing -- Group collection window and execution slice (SPEC 7.3). */ performance.now(),
+    }
+    return this.set
+  }
+
+  /** Runs the jobs in the write set and answers each as it ends: nothing is committed until `settle`. */
+  private async runStaged(jobs: readonly CommitJob[], post: Post): Promise<GroupResult> {
+    const db = this.state.db as DatabaseSync
+    const sent = new Set<CommitJob>()
+    const send = (job: CommitJob, reply: CommitReply): void => {
+      sent.add(job)
+      post(job.id, reply)
+    }
+    const settle = (entry: Entry, make: (job: CommitJob) => CommitReply): void => {
+      for (const job of [entry.job, ...entry.waiters]) send(job, make(job))
+    }
+    const settleReceipt = (entry: Entry, receipt: ReceiptV2, wrote?: readonly string[]): void =>
+      settle(entry, job =>
+        job.request.inputDigest === entry.job.request.inputDigest
+          ? {
+              kind: 'receipt',
+              receipt,
+              recalled: job !== entry.job,
+              ...(wrote !== undefined && job === entry.job ? { staged: true as const, wrote } : {}),
+            }
+          : { kind: 'conflict', existing: receipt },
+      )
+    const settleUnknown = (entry: Entry, diagnostic: string): void =>
+      settle(entry, () => ({ kind: 'unknown', diagnostic }))
+    const rest = (): CommitJob[] => jobs.filter(job => !sent.has(job))
+
+    const entries = this.admit(db, jobs, send)
+    if (entries.length === 0) return { unstarted: rest(), fatal: false }
+    const unloaded = await this.loadModules(entries)
+    if (unloaded !== null) {
+      for (const entry of entries) settle(entry, () => unloaded)
+      return { unstarted: rest(), fatal: false }
+    }
+    const opened = this.openSet(db)
+    if ('diagnostic' in opened) {
+      for (const entry of entries) settleUnknown(entry, opened.diagnostic)
+      return { unstarted: rest(), fatal: opened.fatal }
+    }
+    const set = opened
+    const abandon = (diagnostic: string, fatal: boolean): GroupResult => {
+      const answered = set.operations > 0
+      this.set = null
+      rollbackQuietly(db)
+      return {
+        unstarted: rest(),
+        fatal: fatal || db.isTransaction,
+        ...(answered ? { lost: diagnostic } : {}),
+      }
+    }
+    const started =
+      /* wall-clock: operation-timing -- Group collection window and execution slice (SPEC 7.3). */ performance.now()
+    for (const [index, entry] of entries.entries()) {
+      if (
+        index > 0 &&
+        (this.closing() ||
+          /* wall-clock: operation-timing -- Group collection window and execution slice (SPEC 7.3). */ performance.now() -
+            started >
+            this.env.groupMaxExecutionSliceMs)
+      )
+        break
+      const request = entry.job.request.request
+      let outcome: Outcome
+      try {
+        db.exec(`SAVEPOINT ${WRITE_SET_SAVEPOINT}`)
+        outcome = runParticipants(
+          db,
+          this.env,
+          entry.order,
+          this.descriptors,
+          entry.modules,
+          request,
+        )
+      } catch (error) {
+        settleUnknown(entry, describeError('execute', error))
+        return abandon('write_set_aborted', false)
+      }
+      let trouble: unknown = outcome.kind === 'environment' ? outcome.error : null
+      if (outcome.kind === 'participated') {
+        const receipt = receiptOf(
+          'committed',
+          request,
+          entry.job.request.inputDigest,
+          outcome.entries,
+        )
+        try {
+          recordCommitted(db, request, receipt, keepsReceipt(entry.job))
+          db.exec(`RELEASE ${WRITE_SET_SAVEPOINT}`)
+          set.operations += 1
+          set.writes += 1
+          for (const command of request.commands) set.participants.add(command.participant)
+          settleReceipt(entry, receipt, outcome.wrote)
+          continue
+        } catch (error) {
+          trouble = error
+        }
+      }
+      const cleared = clearSavepoint(db, WRITE_SET_SAVEPOINT)
+      if (cleared !== 'cleared') {
+        const diagnostic = cleared === 'ended' ? 'transaction_ended' : 'rollback_state_unclear'
+        settleUnknown(entry, diagnostic)
+        return abandon(diagnostic, cleared === 'unclear')
+      }
+      if (outcome.kind !== 'stopped') {
+        settleUnknown(entry, describeError('environment', trouble))
+        break
+      }
+      const receipt = receiptOf(
+        'rolled_back',
+        request,
+        entry.job.request.inputDigest,
+        outcome.entries,
+      )
+      if (keepsReceipt(entry.job)) {
+        try {
+          insertReceipt(db, receipt)
+          set.writes += 1
+        } catch (error) {
+          settleUnknown(entry, describeError('rollback_receipt', error))
+          return abandon('write_set_aborted', false)
+        }
+      }
+      settleReceipt(entry, receipt)
+      break
+    }
+    if (set.writes === 0) {
+      this.set = null
+      rollbackQuietly(db)
+      return { unstarted: rest(), fatal: db.isTransaction }
+    }
+    return { unstarted: rest(), fatal: false }
+  }
+
+  private async runCommitted(jobs: readonly CommitJob[], post: Post): Promise<GroupResult> {
     const db = this.state.db as DatabaseSync
     const sent = new Set<CommitJob>()
     const send = (job: CommitJob, reply: CommitReply): void => {

@@ -34,13 +34,42 @@ type Application = HumanInterventionCommands<Access> &
   HumanInterventionQueries<Access> &
   RecoveryQueries<Access>
 
+const GUARD_REJECTED = { kind: 'conflict', reason: 'guard-rejected' } as const
+
 export type HitlGuards = (origin: Origin) => readonly FactCommandV2[]
+/** Whether the work a card came from still goes on, asked of its owner where that owner keeps its record apart from the cards. */
+export type HitlOriginStanding = (origin: Origin) => Promise<'in-progress' | 'ended' | 'unknown'>
 export type HitlApplicationOptions = IndependentHitlQueryOptions &
   Readonly<{
     guards: HitlGuards
+    /** Given, a registration or a reply of a session's origin asks it first and commits with no guard of that session. */
+    standing?: HitlOriginStanding
     /** Read once per registered batch; its answer is the moment the batch's cards show. */
     clock: Readonly<{ now(): string }>
   }>
+
+type OriginGate =
+  | Readonly<{ kind: 'commit'; guards: readonly FactCommandV2[] }>
+  | Readonly<{ kind: 'ended' }>
+  | Readonly<{ kind: 'unavailable'; reason: 'origin-standing-unknown' | 'session-guard-missing' }>
+
+// A session's origin is asked of its owner where the assembly gives that question; otherwise its
+// guard joins the commit, and an empty guard list does not mean the origin needs none.
+async function gateOf(
+  options: Pick<HitlApplicationOptions, 'guards' | 'standing'>,
+  origin: Origin | undefined,
+): Promise<OriginGate> {
+  if (origin === undefined) return { kind: 'commit', guards: [] }
+  if (options.standing !== undefined && origin.sessionRef !== undefined) {
+    const standing = await options.standing(origin).catch(() => 'unknown' as const)
+    if (standing === 'unknown') return { kind: 'unavailable', reason: 'origin-standing-unknown' }
+    return standing === 'ended' ? { kind: 'ended' } : { kind: 'commit', guards: [] }
+  }
+  const guards = options.guards(origin)
+  return origin.sessionRef !== undefined && guards.length === 0
+    ? { kind: 'unavailable', reason: 'session-guard-missing' }
+    : { kind: 'commit', guards }
+}
 
 // The moment only helps a person read the card, so a clock that cannot answer leaves it out.
 function requestOf(
@@ -93,11 +122,6 @@ export function createIndependentHitlApplication(
         return queries.route(access, input.command.cardRef.request)
     }
   }
-  function guardsOf(origin: Origin | undefined): readonly FactCommandV2[] | undefined {
-    if (origin === undefined) return []
-    const guards = options.guards(origin)
-    return origin.sessionRef !== undefined && guards.length === 0 ? undefined : guards
-  }
   async function execute<T>(
     access: Access,
     command: IdentityHitlCommand,
@@ -148,15 +172,18 @@ export function createIndependentHitlApplication(
         const command = SqlCommandSchema.parse({ method, command: parsed.data })
         const routed = await route(access, command)
         if (routed.kind !== 'routed') return { ...routed, operationRef }
-        const guards = guardsOf('origin' in routed ? routed.origin : undefined)
-        if (!guards) return { kind: 'unavailable', reason: 'session-guard-missing', operationRef }
-        const answer = await execute(
-          access,
-          requestOf(command, routed.wait, options.clock),
-          CommandResultSchemas[method],
-          operationRef,
-          guards,
-        )
+        const gate = await gateOf(options, 'origin' in routed ? routed.origin : undefined)
+        if (gate.kind === 'unavailable') return { ...gate, operationRef }
+        const answer =
+          gate.kind === 'ended'
+            ? CommandResultSchemas[method].parse({ ...GUARD_REJECTED, operationRef })
+            : await execute(
+                access,
+                requestOf(command, routed.wait, options.clock),
+                CommandResultSchemas[method],
+                operationRef,
+                gate.guards,
+              )
         return command.method === 'submitReply' && guardRejected(answer)
           ? ((await closedCardAnswer(access, command.command, operationRef)) ?? answer)
           : answer

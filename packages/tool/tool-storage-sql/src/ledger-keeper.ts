@@ -21,6 +21,8 @@ import {
   touchesDue,
   type DueIndex,
 } from './due-index.ts'
+import { READ_OUTPUT_BYTES } from './worker/schema.ts'
+import { DefinitionMemory } from './definition-memory.ts'
 
 const KEPT_DOMAINS = 512
 
@@ -31,6 +33,7 @@ export type Snapshot = Readonly<{
   revision: Revision
   records: ReadonlyMap<string, LedgerRecord>
   whole: boolean
+  bytes: number
 }>
 
 function frozen<T>(value: T): T {
@@ -45,17 +48,29 @@ const stored = (record: LedgerRecord): LedgerRecord =>
 const inKeyOrder = (records: Iterable<readonly [string, LedgerRecord]>) =>
   new Map([...records].sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0)))
 
+/** One read's worth: a snapshot larger than this is not held, and the next read asks the store. */
+const SNAPSHOT_BYTES = READ_OUTPUT_BYTES
+
+const bytesOf = (records: Iterable<LedgerRecord>): number => {
+  let total = 0
+  for (const record of records) total += Buffer.byteLength(JSON.stringify(record), 'utf8')
+  return total
+}
+
 /** The snapshot of a whole read whose records are already the stored ones. */
 export function snapshotOf(read: Complete): Snapshot {
   return {
     revision: read.revision,
     records: inKeyOrder(read.records.map(record => [recordKey(record), record])),
     whole: true,
+    bytes: bytesOf(read.records),
   }
 }
 
+const fits = (held: Snapshot): boolean => held.bytes <= SNAPSHOT_BYTES
+
 export function planRead(held: Snapshot | undefined, settled: boolean): Complete | null {
-  if (held === undefined || !held.whole || !settled) return null
+  if (held === undefined || !held.whole || !settled || !fits(held)) return null
   return { kind: 'complete', revision: held.revision, records: [...held.records.values()] }
 }
 
@@ -64,7 +79,7 @@ export function planRecord(
   key: string,
   settled: boolean,
 ): Extract<LedgerRecordRead, { kind: 'complete' }> | null {
-  if (held === undefined) return null
+  if (held === undefined || !fits(held)) return null
   const record = held.records.get(key) ?? null
   if (record === null && !(held.whole && settled)) return null
   return { kind: 'complete', revision: held.revision, record }
@@ -82,24 +97,35 @@ export function judged(
     revision: answer.revision,
     records: inKeyOrder(records),
     whole: (same && held.whole) || answer.revision === INITIAL_REVISION,
+    bytes: bytesOf(records.values()),
   }
 }
 
 function applied(
-  records: ReadonlyMap<string, LedgerRecord>,
+  snapshot: Snapshot,
   writes: readonly LedgerWrite[],
-): ReadonlyMap<string, LedgerRecord> | null {
-  const next = new Map(records)
+): Readonly<{ records: ReadonlyMap<string, LedgerRecord>; bytes: number }> | null {
+  const next = new Map(snapshot.records)
+  let bytes = snapshot.bytes
   let added = false
   for (const write of writes) {
     if (write.kind === 'drop') return null
     if (write.kind === 'put') {
       const key = recordKey(write.record)
-      added ||= !next.has(key)
-      next.set(key, stored(write.record))
-    } else if (write.kind === 'delete') next.delete(write.key)
+      const before = next.get(key)
+      if (before !== undefined) bytes -= Buffer.byteLength(JSON.stringify(before), 'utf8')
+      const kept = stored(write.record)
+      added ||= before === undefined
+      next.set(key, kept)
+      bytes += Buffer.byteLength(JSON.stringify(kept), 'utf8')
+    } else if (write.kind === 'delete') {
+      const before = next.get(write.key)
+      if (before === undefined) continue
+      bytes -= Buffer.byteLength(JSON.stringify(before), 'utf8')
+      next.delete(write.key)
+    }
   }
-  return added ? inKeyOrder(next) : next
+  return { records: added ? inKeyOrder(next) : next, bytes }
 }
 
 export function afterCommit(
@@ -109,9 +135,20 @@ export function afterCommit(
 ): Snapshot | null {
   switch (answer.kind) {
     case 'committed': {
-      if (held?.revision !== input.expected) return null
-      const records = applied(held.records, input.writes)
-      return records === null ? null : { revision: input.revision, records, whole: held.whole }
+      const base: Snapshot | null =
+        held ??
+        (input.expected === INITIAL_REVISION
+          ? { revision: input.expected, records: new Map(), whole: true, bytes: 0 }
+          : null)
+      if (base === null || base.revision !== input.expected) return null
+      const next = applied(base, input.writes)
+      if (next === null || next.bytes > SNAPSHOT_BYTES) return null
+      return {
+        revision: input.revision,
+        records: next.records,
+        whole: base.whole,
+        bytes: next.bytes,
+      }
     }
     case 'conflict':
       return held === undefined || held.revision === input.expected ? null : held
@@ -177,6 +214,7 @@ class Crossings {
 
 export class LedgerKeeper {
   readonly crossings = new Crossings()
+  readonly definitions = new DefinitionMemory()
   readonly #kept = new Map<string, Snapshot>()
   readonly #due = new Map<string, DueIndex>()
   /** Domains with a commit answered unknown: that write may still land at any later time. */

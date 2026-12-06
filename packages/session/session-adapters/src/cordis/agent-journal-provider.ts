@@ -49,12 +49,17 @@ import {
 import {
   EXECUTION_RECORD_HANDLERS,
   SESSION_EXECUTION_HANDLER,
+  SESSION_EXECUTION_SESSION_HANDLER,
   SESSION_READ_PROTOCOL,
   decodeExecutionRecordEvents,
   decodeSessionExecution,
 } from '@omne-harness/session-storage-sql/participants'
-import type { DomainRef } from '@omne-harness/sql-contract'
-import { storageKey, tenantDomainLookupKey } from '@omne-harness/sql-contract/cordis'
+import type { DomainRef, SessionDomainLookup } from '@omne-harness/sql-contract'
+import {
+  sessionDomainLookupKey,
+  storageKey,
+  tenantDomainLookupKey,
+} from '@omne-harness/sql-contract/cordis'
 import {
   createSessionLogJournal,
   materialSessionOf,
@@ -65,7 +70,7 @@ import { adoptedRequestsOf } from './adopted-requests.ts'
 import { EXEC_FAMILY } from '../journal/items.ts'
 import { readOpenItems } from './item-read.ts'
 import { readerOf, readOpenExecutions } from './journal-read.ts'
-import { resolveDomain } from './journal-state.ts'
+import { resolveSessionDomain } from './journal-state.ts'
 import { announcePublished } from './published-queue.ts'
 import { createSqlCompactionInputs } from './compaction-inputs-sql.ts'
 import { readGuidanceHistory } from './guidance-history.ts'
@@ -118,11 +123,17 @@ async function indexedSession<P>(
         found.kind === 'unregistered' ? 'the tenant has no transaction domain' : found.diagnostic,
       ),
     )
+  // Apart owner domains keep the session-side index out of the tenant domain: the map read here
+  // is the tenant's copy. One domain for everything keeps the index where the commits write it.
+  const handler =
+    options.sessionDomainLookup === undefined
+      ? SESSION_EXECUTION_HANDLER
+      : SESSION_EXECUTION_SESSION_HANDLER
   let result
   try {
     result = await options.storage.read({
       domain: found.domain,
-      handler: SESSION_EXECUTION_HANDLER,
+      handler,
       protocol: SESSION_READ_PROTOCOL,
       requestKey: randomUUID(),
       input: { tenant, execution },
@@ -144,7 +155,8 @@ async function settledAt<P>(
 ): Promise<ReceptionSettled | null> {
   const tenant = tenantCodec.encode(scope.tenant)
   if (!tenant.ok) return null
-  const domain = await resolveDomain(options.tenantDomainLookup, tenant.value)
+  // The execution's items and events are the session's own facts.
+  const domain = await resolveSessionDomain(options, tenant.value, session)
   if (domain.kind !== 'ready') return null
   const read = readerOf(options.storage, domain.domain)
   const at = { tenant: tenant.value, session, execution: scope.execution }
@@ -386,10 +398,7 @@ export function createExecutionRoutedJournal<P>(options: ExecutionRoutedJournalO
   }
 
   const compactionInputs = createSqlCompactionInputs({
-    storage: options.storage,
-    tenantDomainLookup: options.tenantDomainLookup,
-    sessionAccessCheck: options.sessionAccessCheck,
-    combination: options.combination,
+    ...options,
     async sessionOf(input) {
       const route = await routeOf(input, 'compaction-input')
       return 'failure' in route ? route : succeed(route.ok.session)
@@ -677,6 +686,10 @@ export class SessionLogAgentJournalProvider extends AgentJournalService<unknown>
         logger.warn(`${line}: ${String(item.diagnostic)}`)
       else logger.debug(line)
     }
+    const sessionDomainLookup: SessionDomainLookup | undefined = ctx.get(
+      sessionDomainLookupKey,
+      false,
+    )
     const routed = createExecutionRoutedJournal<unknown>({
       published: (tenant, session, execution) =>
         announcePublished(ctx, line => logger.warn(line), { tenant, session, execution }),
@@ -730,6 +743,7 @@ export class SessionLogAgentJournalProvider extends AgentJournalService<unknown>
       ...(directory === undefined ? {} : { directory }),
       storage: ctx.storage,
       tenantDomainLookup: ctx.tenantDomainLookup,
+      ...(sessionDomainLookup === undefined ? {} : { sessionDomainLookup }),
       sessionAccessCheck: ctx.sessionAccessCheck,
       combination: {
         combinationVersion: config.combinationVersion,

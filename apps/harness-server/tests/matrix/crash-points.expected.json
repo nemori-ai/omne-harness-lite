@@ -1,4 +1,19 @@
 {
-  "recorded": { "storage~domains~tenant.sqlite": 46 },
-  "red": []
+  "recorded": {
+    "storage~domains~73797374656d2e6964656e74697479.sqlite": 55,
+    "storage~domains~session.sqlite": 8,
+    "storage~domains~slot.sqlite": 4
+  },
+  "batched": [
+    "history-index~tenant~g1.db",
+    "storage~domains~73797374656d2e73657474696e6773.sqlite",
+    "storage~domains~tenant.sqlite"
+  ],
+  "red": [
+    {
+      "cut": "storage~domains~slot.sqlite:2",
+      "result": "diverged",
+      "detail": "terminal failed; assistant messages []; send answered succeeded — the model request was in flight when the process died and only lived in memory; the start build splits the same way at its tenant:429 (base-model-phase.json)"
+    }
+  ]
 }

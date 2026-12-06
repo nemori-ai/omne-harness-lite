@@ -219,6 +219,71 @@ function gated(s: ReturnType<typeof scene>) {
   return { raw, applied: done, release: () => release() }
 }
 
+describe('a domain this process created', () => {
+  it('is known whole from the commit that created it, without a read, and answers as the store does', async () => {
+    const s = scene()
+    expect(await s.put(s.store, DOMAIN, host('a', { deep: [1, { x: 2 }] }))).toEqual({
+      kind: 'committed',
+    })
+    expect(s.trips).toEqual({ read: 0, readRecord: 0, commit: 1, due: 0 })
+    expect(await s.names()).toEqual([keyOf('a')])
+    expect(await s.store.readRecord(DOMAIN, keyOf('a'))).toEqual(
+      await s.memory.readRecord(DOMAIN, keyOf('a')),
+    )
+    expect(await s.store.readRecord(DOMAIN, keyOf('none'))).toEqual(
+      await s.memory.readRecord(DOMAIN, keyOf('none')),
+    )
+    expect(await s.store.read(DOMAIN)).toEqual(await s.memory.read(DOMAIN))
+    expect(s.trips).toEqual({ read: 0, readRecord: 0, commit: 1, due: 0 })
+  })
+
+  it('stays whole through the commits that follow, field for field like a read of the store', async () => {
+    const s = scene()
+    await s.put(s.store, DOMAIN, host('a', { deep: [1, { x: 2 }] }))
+    for (let round = 0; round < 10; round += 1) {
+      const key = `k${String(round % 4)}`
+      if (round % 3 === 1) {
+        const current = await s.memory.read(DOMAIN)
+        if (current.kind !== 'complete') throw new Error('fixture read failed')
+        await s.store.commit({
+          domain: DOMAIN,
+          expected: current.revision,
+          revision: revision(`${1_000 + round}`),
+          writes: [{ kind: 'delete', key: keyOf(key) }],
+        })
+        continue
+      }
+      await s.put(s.store, DOMAIN, host(key, { round }))
+    }
+    const before = { ...s.trips }
+    const kept = await s.store.read(DOMAIN)
+    const cold = await s.memory.read(DOMAIN)
+    if (kept.kind !== 'complete' || cold.kind !== 'complete') throw new Error('read failed')
+    const byKey = (left: LedgerRecord, right: LedgerRecord) =>
+      recordKey(left) < recordKey(right) ? -1 : recordKey(left) > recordKey(right) ? 1 : 0
+    expect([...kept.records].sort(byKey)).toEqual([...cold.records].sort(byKey))
+    expect(kept.revision).toBe(cold.revision)
+    for (const key of ['k0', 'k1', 'k2', 'k3', 'a', 'none'])
+      expect(await s.store.readRecord(DOMAIN, keyOf(key))).toEqual(
+        await s.memory.readRecord(DOMAIN, keyOf(key)),
+      )
+    expect(s.trips).toEqual(before)
+  })
+
+  it('is not answered from memory after a commit of it answered unknown', async () => {
+    const s = scene()
+    await s.put(s.store, DOMAIN, host('a'))
+    expect(await s.names()).toEqual([keyOf('a')])
+    s.memory.injectCommit('unknown-dropped')
+    expect((await s.put(s.store, DOMAIN, host('b'))).kind).toBe('unknown')
+    const before = { ...s.trips }
+    expect(await s.names()).toEqual([keyOf('a')])
+    expect(await s.store.readRecord(DOMAIN, keyOf('b'))).toMatchObject({ record: null })
+    expect(s.trips.read).toBe(before.read + 1)
+    expect(s.trips.readRecord).toBe(before.readRecord + 1)
+  })
+})
+
 describe('the answer "absent"', () => {
   it('for a key a whole snapshot lacks comes from the snapshot, at its revision, as a cold read answers', async () => {
     const s = scene()

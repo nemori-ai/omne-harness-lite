@@ -34,6 +34,7 @@
 - `MigrationRef` · `types.d.ts`
 - `NotCommittedV2` · `types.d.ts`
 - `OperationIdentityV1` · `types.d.ts`
+- `OwnerDomainAccess` · `owner-domains.d.ts`
 - `ParticipantDescriptor` · `types.d.ts`
 - `ParticipatedEntry` · `types.d.ts`
 - `ParticipatedReply` · `types.d.ts`
@@ -54,6 +55,7 @@
 - `RegistrationKey` · `types.d.ts`
 - `RejectionNature` · `rejection.d.ts`
 - `RolledBackV2` · `types.d.ts`
+- `SessionDomainLookup` · `types.d.ts`
 - `SettledV2` · `types.d.ts`
 - `SettlementProofsV2` · `types.d.ts`
 - `SqlIdentity` · `types.d.ts`
@@ -90,15 +92,22 @@
 - `commitRejectionNature` · `rejection.d.ts`
 - `inputDigestV2` · `digest.d.ts`
 - `inputDigestV2Written` · `digest.d.ts`
+- `isOwnerDomain` · `owner-domains.d.ts`
 - `manifestDigest` · `manifest.d.ts`
+- `sessionDomainOf` · `owner-domains.d.ts`
+- `slotDomainOf` · `owner-domains.d.ts`
 
 ## 入口 `./cordis` · `cordis.d.ts`
 
+- `SessionDomainLookupService` · `cordis.d.ts`
+- `SlotDomainLookupService` · `cordis.d.ts`
 - `StorageHostService` · `cordis.d.ts`
 - `StorageService` · `cordis.d.ts`
 - `StorageSyncService` · `cordis.d.ts`
 - `TenantDomainLookupService` · `cordis.d.ts`
 - `TenantDomainsService` · `cordis.d.ts`
+- `sessionDomainLookupKey` · `cordis.d.ts`
+- `slotDomainLookupKey` · `cordis.d.ts`
 - `storageHostKey` · `cordis.d.ts`
 - `storageKey` · `cordis.d.ts`
 - `storageSyncKey` · `cordis.d.ts`
@@ -153,7 +162,7 @@ export declare function jsonShape(value: JsonValue): Readonly<{
 
 ```ts
 import { Service, type Context } from '@deepseek-ai/cordis';
-import type { SqlStorage, StorageControl, StorageHost, TenantDomainLookup, TenantDomains } from './types.ts';
+import type { SqlStorage, StorageControl, StorageHost, SessionDomainLookup, TenantDomainLookup, TenantDomains } from './types.ts';
 export declare abstract class StorageService extends Service implements SqlStorage {
     static readonly provide = "storage";
     constructor(ctx: Context);
@@ -190,6 +199,18 @@ export declare abstract class TenantDomainLookupService extends Service implemen
     abstract readonly lookup: TenantDomainLookup['lookup'];
 }
 export declare const tenantDomainLookupKey = "tenantDomainLookup";
+export declare abstract class SessionDomainLookupService extends Service implements SessionDomainLookup {
+    static readonly provide = "sessionDomainLookup";
+    constructor(ctx: Context);
+    abstract readonly lookup: SessionDomainLookup['lookup'];
+}
+export declare const sessionDomainLookupKey = "sessionDomainLookup";
+export declare abstract class SlotDomainLookupService extends Service implements TenantDomainLookup {
+    static readonly provide = "slotDomainLookup";
+    constructor(ctx: Context);
+    abstract readonly lookup: TenantDomainLookup['lookup'];
+}
+export declare const slotDomainLookupKey = "slotDomainLookup";
 declare module '@deepseek-ai/cordis' {
     interface Context {
         storage: StorageService;
@@ -197,6 +218,8 @@ declare module '@deepseek-ai/cordis' {
         storageSync: StorageSyncService;
         tenantDomains: TenantDomainsService<unknown>;
         tenantDomainLookup: TenantDomainLookupService;
+        sessionDomainLookup: SessionDomainLookupService;
+        slotDomainLookup: SlotDomainLookupService;
     }
 }
 ```
@@ -237,6 +260,8 @@ export type * from './types.ts';
 export { combinationManifest, manifestDigest } from './manifest.ts';
 export { inputDigestV2, inputDigestV2Written } from './digest.ts';
 export { commitRejectionNature, type RejectionNature } from './rejection.ts';
+export { isOwnerDomain, sessionDomainOf, slotDomainOf } from './owner-domains.ts';
+export type { OwnerDomainAccess } from './owner-domains.ts';
 ```
 
 ## 声明文件 `manifest.d.ts`
@@ -248,6 +273,25 @@ export declare function combinationManifest(input: Readonly<{
     participants: readonly string[];
 }>): CombinationManifestResult;
 export declare function manifestDigest(manifest: CombinationManifest): string;
+```
+
+## 声明文件 `owner-domains.d.ts`
+
+```ts
+import type { TenantDomainLookupResult } from './types.ts';
+export declare function sessionDomainOf(tenant: string, session: string): string;
+export declare function slotDomainOf(tenant: string, slot: string): string;
+export declare function isOwnerDomain(domain: string): boolean;
+export interface OwnerDomainAccess {
+    session(input: Readonly<{
+        tenant: string;
+        session: string;
+    }>): Promise<TenantDomainLookupResult>;
+    slot(input: Readonly<{
+        tenant: string;
+        slot: string;
+    }>): Promise<TenantDomainLookupResult>;
+}
 ```
 
 ## 声明文件 `rejection.d.ts`
@@ -736,10 +780,12 @@ export type StorageReadCount = Readonly<{
     read: number;
     unavailable: number;
     cancelled: number;
+    kept?: number;
 }>;
 export type StorageCommitCount = Readonly<{
     domain: string;
     committed: number;
+    operations?: number;
     recalled: number;
     rolledBack: number;
     unknown: number;
@@ -751,6 +797,7 @@ export type StorageParticipantCount = Readonly<{
     domain: string;
     participant: string;
     committed: number;
+    operations?: number;
     bytes?: number;
 }>;
 export type StorageStatementCount = Readonly<{
@@ -798,6 +845,7 @@ export interface StorageControl {
     readings(): StorageReadings;
     sync(input?: Readonly<{
         tenant?: string;
+        domain?: string;
     }>): Promise<StorageSyncResult>;
 }
 export interface StorageHost {
@@ -860,6 +908,12 @@ export type TenantDomainLookupResult = Readonly<{
 export interface TenantDomainLookup {
     lookup(input: Readonly<{
         tenant: string;
+    }>): Promise<TenantDomainLookupResult>;
+}
+export interface SessionDomainLookup {
+    lookup(input: Readonly<{
+        tenant: string;
+        session: string;
     }>): Promise<TenantDomainLookupResult>;
 }
 export type OperationIdentityV1 = Readonly<{

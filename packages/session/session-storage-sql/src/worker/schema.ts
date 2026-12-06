@@ -184,6 +184,21 @@ export const SESSION_ARCHIVE_MIGRATION = Object.freeze({
   id: '010-session-archive',
 })
 
+// What a later commit needs to rebuild the tenant's list row: the created time and carried title.
+export const DIRECTORY_CACHE_STATEMENTS: readonly string[] = [
+  `CREATE TABLE sl_directory_cache (
+    tenant TEXT NOT NULL, session TEXT NOT NULL, created_at TEXT, last_activity_at TEXT,
+    title TEXT, definition TEXT NOT NULL DEFAULT '', state TEXT NOT NULL DEFAULT '{}',
+    PRIMARY KEY (tenant, session)) STRICT`,
+]
+
+export const DIRECTORY_CACHE_TABLES: readonly string[] = ['sl_directory_cache']
+
+export const DIRECTORY_CACHE_MIGRATION = Object.freeze({
+  owner: 'session',
+  id: '017-directory-cache',
+})
+
 export const ATTEMPT_GRANT_MIGRATION = Object.freeze({
   owner: 'session',
   id: '005-attempt-grant',

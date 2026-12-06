@@ -27,7 +27,7 @@ export const COVERED: Readonly<Record<string, Covered>> = {
   'run.attempt-exited': declared(ALL),
   'run.batch-taken': declared(ALL),
   'run.terminal': seen(ALL),
-  'call.bound': declared(ALL),
+  'call.bound': seen(ALL),
   'call.execution-fact': declared(ALL),
   'call.result-processed': declared(ALL),
   'account.linked': declared(ALL),

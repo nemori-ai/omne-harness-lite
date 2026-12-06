@@ -97,6 +97,8 @@ describe('the migration of the evidence table', () => {
       'session/006-permission-current',
       'session/007-scope-index',
       'session/008-session-list',
+      'session/017-directory-cache',
+      'session.directory/001-directory',
       'session/009-compaction-index',
       'session/010-session-archive',
       'session/011-authorization-context',

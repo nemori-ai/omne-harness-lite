@@ -8,6 +8,7 @@ import {
 import {
   createIndependentHitlApplication,
   type HitlGuards,
+  type HitlOriginStanding,
 } from '@omne-harness/human-intervention-local'
 import { openIdentityWorld } from './identity-world.ts'
 
@@ -30,9 +31,23 @@ export function switchableGuards() {
   return { state, guards }
 }
 
+export function switchableStanding() {
+  const state = {
+    answer: 'in-progress' as Awaited<ReturnType<HitlOriginStanding>> | 'throws',
+    asked: [] as Origin[],
+  }
+  const standing: HitlOriginStanding = async origin => {
+    state.asked.push(origin)
+    if (state.answer === 'throws') throw new Error('the owner of the origin is away')
+    return state.answer
+  }
+  return { state, standing }
+}
+
 export async function openOriginWorld(
   guards: HitlGuards,
   transform?: (request: RegisterRequest) => RegisterRequest,
+  standing?: HitlOriginStanding,
 ) {
   const w = await openIdentityWorld(transform ? { transformRegistration: transform } : {})
   worlds.push(w)
@@ -48,6 +63,7 @@ export async function openOriginWorld(
       reservations: w.identity.reservations,
     },
     guards,
+    ...(standing === undefined ? {} : { standing }),
     clock: { now: () => '2026-11-21T08:30:00.000Z' },
   })
   applications.push(app)

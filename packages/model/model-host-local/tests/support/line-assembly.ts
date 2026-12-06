@@ -47,6 +47,7 @@ import {
   dispatchFactEffortMigration,
   dispatchFactsMigration,
   modelMigration,
+  quotaMigration,
   pendingHandler,
   requestChunkMigration,
   requestHandler,
@@ -199,6 +200,7 @@ function openDatabase(file: string): DatabaseSync {
   if (dispatchFactEffortMigration.verify(port).kind !== 'verified')
     dispatchFactEffortMigration.up(port)
   if (requestChunkMigration.verify(port).kind !== 'verified') requestChunkMigration.up(port)
+  if (quotaMigration.verify(port).kind !== 'verified') quotaMigration.up(port)
   db.exec('CREATE TABLE IF NOT EXISTS e2e_receipt (key TEXT PRIMARY KEY, receipt TEXT NOT NULL)')
   return db
 }

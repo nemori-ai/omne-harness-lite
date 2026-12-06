@@ -29,10 +29,13 @@
 | `NoLateExec` | 执行槽收到取消之后，这个调用不再开始执行 | 取消之后工具照样开始 |
 | `IntendedResolves`（进展） | 每个有意图的调用最终被消费或被取消 | 调用永远挂着 |
 | `CancelCloses`（进展） | 每个被取消的调用最终在执行槽事务域里收场 | 卡片或工具在 Run 结束之后仍然开着 |
+| `OneIntentCommit` | 一批可同时进行的调用，意图是一次提交 | 批记到一半崩溃，恢复后只认得其中几个 |
+| `FedByPosition` | 下一次请求按调用在批里的位置取结局，每个取一次，不按到达次序 | 同一批的结果换个到达次序，模型看到的顺序就不同 |
+| `BatchResolves`（进展） | 一批的每个调用都有了记录之后，这一批最终被喂给下一步，或它的 Run 被取消 | 一批里有一个结局迟迟不到，整步永远不往下走 |
 
 ## 配置
 
-上界：`safety` 是 1 步、每步至多 2 个身份、会话与执行槽各崩溃 2 次、丢消息 2 次；`safety-wide` 加到 2 步；进展配置 `live` 各崩溃与丢失 1 次，`live-wide` 各 2 次，进展的前提是崩溃与丢失有限多次；负对照各 1 次。
+上界：`safety` 是 1 步、每步至多 2 个身份、会话与执行槽各崩溃 2 次、丢消息 2 次；`safety-wide` 加到 2 步；进展配置 `live` 各崩溃与丢失 1 次，`live-wide` 各 2 次，进展的前提是崩溃与丢失有限多次；负对照各 1 次。扇出的配置（名字带 `fanout`、`fed`、`split`、`replan`）一步里一批 2 或 3 个身份，各崩溃与丢失至多 1 次，上界写在表里。
 
 | 配置 | 预期 |
 | --- | --- |
@@ -44,6 +47,13 @@
 | `bad-reexecute` | 违反 `ExecuteOnce` |
 | `bad-no-tombstone` | 违反 `NoLateExec` |
 | `reach-unknown`、`reach-consumed-unknown`、`reach-tombstone`、`reach-stop-after-run`、`reach-consume-after-crashes` | 必须违反：说明结局未知、会话消费未知的结局、墓碑、执行之后被取消、两边都崩溃过之后仍然消费都走得到 |
+| `safety-fanout` | 一步里一批 3 个调用身份（部分完成、结局乱序到达、各崩溃与丢失 1 次）：全部安全性质成立，另加 `FedByPosition`、`OneIntentCommit` |
+| `live-fanout-reduced` | 一批 2 个身份、各崩溃与丢失 1 次：`IntendedResolves`、`CancelCloses`、`BatchResolves` 成立 |
+| `live-fanout` | 一批 3 个身份的同三条进展性质。状态空间大：2026-12-05 两次运行各在一小时左右停下，没有穷尽（第一次到 7,703,788 个不同状态、队列里还有 2,179,156 个，停下之前没有报出违反）。它不在 `run-tlc.sh` 缺省跑完的预期里，结论只到「未穷尽」；3 个身份的进展目前由 2 个身份的那份与 3 个身份的安全性质合起来支撑，不是证明 |
+| `bad-feed-by-arrival` | 违反 `FedByPosition`：一批的结局按到达次序喂给下一步 |
+| `bad-split-intents` | 违反 `OneIntentCommit`：一批的意图拆成几次提交 |
+| `bad-replan-done` | 违反 `StepOnce`：会话恢复之后把已经做完的一批再计划一遍 |
+| `reach-fed-after-partial-crash`、`reach-fed-out-of-arrival`、`reach-fed-with-cancelled` | 必须违反：说明一批在部分完成时崩溃过之后仍然喂给下一步、结局不按位置到达、一批里带着被取消的调用都走得到 |
 
 运行：`./run-tlc.sh [日志目录]`。
 
@@ -61,7 +71,7 @@
 | `SendOffer` | 受理请求经调用协议发给执行槽；会话接手之后按原身份重发，兼作查询 |
 | `Accept` | 执行槽按调用身份受理：已受理的不再开始，已有结局的直接答结局 |
 | `Execute`、`Complete` | 执行与收场；收场落盘之后交付 |
-| `Redeliver` | 结局保管到会话确认消费，期间可以重复交付 |
+| `Redeliver` | 结局保管到会话确认消费，期间可以重复交付。模型里执行槽不放弃结局，会话记下的消费崩溃后还在。实现里执行槽会放弃结局（记「已交接」并清理），所以放弃之前先让会话的消费记录落盘：交接证明成立之后过闸，过不了就不交接 |
 | `Consume` | 会话只对还开着的调用记消费 |
 | `EndRun`、`SendCancel`、`HandleCancel` | Run 收场或取消：会话事务域先记，再按身份通知；执行槽停下并记收场，不认识的身份记墓碑 |
 | `SessCrash`、`SessRestart` | 会话单元所在进程退出，单元被别的进程认领（[工作单元的持有](../unit-ownership/formal-mapping.md)） |

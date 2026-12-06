@@ -38,7 +38,7 @@ export function publishedEvents(
   scope: Readonly<{ tenant: string; session: string }>,
   pub: bigint,
   executions: readonly string[],
-): string | undefined {
+): JsonValue | undefined {
   const named = new Set(executions)
   const added = rowsOf(
     port,
@@ -68,5 +68,5 @@ export function publishedEvents(
       page: { kind: 'events', ...headOf(head), events: rows.map(eventOutput), next: null },
     }
   })
-  return JSON.stringify(touched)
+  return touched
 }

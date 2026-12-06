@@ -8,8 +8,6 @@ import {
   sessionId,
 } from '@omne-harness/session-contract/testing'
 import { sessionStorageMaterials } from '../src/index.ts'
-import migration from '../src/worker/session-list-migration.ts'
-import standingMigration from '../src/worker/session-standing-migration.ts'
 import { app, TENANT_A, TENANT_B, textOf, type App } from './fixtures/app.ts'
 import { clockOf, T } from './fixtures/clock.ts'
 import { FIXTURE_READ_OUTPUT_LIMIT_BYTES } from './fixtures/read-limit.ts'
@@ -23,11 +21,25 @@ describe('the materials', () => {
     expect(found?.requires).toEqual([{ owner: 'session', id: '004-state-items' }])
     const session = materials.participants.find(item => item.participant === 'session')
     expect(session?.ownedTables).toEqual(
-      expect.arrayContaining(['sl_commit_time', 'sl_session_list']),
+      expect.arrayContaining(['sl_commit_time', 'sl_directory_cache']),
     )
+    const directory = materials.participants.find(item => item.participant === 'session.directory')
+    expect(directory?.ownedTables).toEqual([
+      'sl_session_list',
+      'sl_session_archive',
+      'sl_pending_idx',
+      'sl_scope_idx',
+      'sl_execution_session',
+    ])
+    // The owner of the view requires the published migrations that make its tables.
+    const made = materials.migrations.find(item => item.owner === 'session.directory')
+    expect(made?.requires).toEqual([
+      { owner: 'session', id: '013-session-standing' },
+      { owner: 'session', id: '007-scope-index' },
+    ])
     const read = materials.readHandlers.find(item => item.handler === 'session.list')
     expect(read?.readTables).toEqual(['sl_session_list'])
-    expect(read?.requiresMigrations).toEqual([{ owner: 'session', id: '013-session-standing' }])
+    expect(read?.requiresMigrations).toEqual([{ owner: 'session.directory', id: '001-directory' }])
     expect(read?.maxRowsRead).toBe(1002)
   })
 })
@@ -367,74 +379,5 @@ describe('one transaction with the batch', () => {
     expect(failed).not.toHaveProperty('ok')
     expect(rowOf(a)).toEqual(before)
     expect(timesOf(a)).toEqual([[1, T(1)]])
-  })
-})
-
-describe('the migration backfill', () => {
-  it('lists the sessions committed before it, with empty times, their lifecycle and title', async () => {
-    const a = await app({ clock: clockOf([T(1), T(2), T(3)]) })
-    expect(await a.create(TENANT_A)).toHaveProperty('ok')
-    expect(await a.accept(TENANT_A, 'session-1', 'input-1')).toHaveProperty('ok')
-    const child = {
-      relation: { kind: 'child', parent: sessionId('session-1'), basis: evidence('dispatch') },
-      attendance: 'unattended',
-    } as const
-    expect(await a.create(TENANT_A, 'session-2', child)).toHaveProperty('ok')
-    const port = {
-      execute: (sql: string, params: readonly unknown[]) =>
-        a.provider.select('dom_0', sql, params as never),
-    }
-    port.execute('DROP TABLE sl_session_list', [])
-    port.execute('DROP TABLE sl_commit_time', [])
-    migration.up(port)
-    expect(migration.verify(port)).toEqual({ kind: 'verified' })
-    expect(() => standingMigration.verify(port)).toThrow(/relation_kind/u)
-    standingMigration.up(port)
-    expect(standingMigration.verify(port)).toEqual({ kind: 'verified' })
-    const page = await directoryOf(a).list({
-      principal: 'tester',
-      tenant: TENANT_A,
-      after: null,
-      limit: 10,
-    })
-    expect(page).toEqual({
-      ok: {
-        items: [
-          {
-            session: 'session-1',
-            createdAt: null,
-            lastActivityAt: null,
-            lifecycle: 'dormant',
-            title: 'input input-1',
-            archivedAt: null,
-            archivedBy: null,
-            relation: { kind: 'main' },
-            root: 'session-1',
-            depth: 0,
-            attendance: 'attended',
-            definition: 'assistant',
-            toReference: null,
-          },
-          {
-            session: 'session-2',
-            createdAt: null,
-            lastActivityAt: null,
-            lifecycle: 'dormant',
-            title: null,
-            archivedAt: null,
-            archivedBy: null,
-            relation: { kind: 'child', parent: 'session-1' },
-            root: 'session-1',
-            depth: 1,
-            attendance: 'unattended',
-            definition: 'assistant',
-            toReference: null,
-          },
-        ],
-        next: null,
-        completeness: 'complete',
-      },
-    })
-    expect(timesOf(a)).toEqual([])
   })
 })

@@ -3,6 +3,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { tenantEquals } from '@omne-harness/legal-identity'
 import { succeed, type Outcome } from '@omne-harness/operation-result'
 import {
+  childRecorded,
   commandDigest,
   mutationAccessRequest,
   readAccessRequest,
@@ -33,18 +34,30 @@ import {
 } from '@omne-harness/sql-contract'
 import { canonicalText, decodeValue, encodeValue } from './codec.ts'
 import { OWNER } from './cursor.ts'
-import { SESSION_PARTICIPANT, decodeSessionReply, sessionCommandFacts } from './participants.ts'
+import {
+  SESSION_PARTICIPANT,
+  decodeSessionReply,
+  executionRecordBlobFacts,
+  sessionCommandFacts,
+} from './participants.ts'
+import type { PrefixRow } from './worker/prefix-rows.ts'
 import { heardOf, throughSessionLog } from './committed.ts'
 import {
-  domainOf,
   failure,
   qualify,
+  sessionDomainOf,
   unavailable,
   type Context,
   type TenantDomainRef,
   intakeBasisOf,
 } from './context.ts'
-import type { SessionProtectedBasisSource, SessionProtectedCommit } from './protected-basis.ts'
+import type {
+  SessionProtectedBasis,
+  SessionProtectedBasisSource,
+  SessionProtectedCommit,
+} from './protected-basis.ts'
+import type { DomainRef } from '@omne-harness/sql-contract'
+import { handOver, type Handed } from './related-handover.ts'
 
 export type Expected = Readonly<{ operation: SessionOperationId; digest: string }>
 type Found = Readonly<{
@@ -88,6 +101,9 @@ const ordinaryOf = <P>(context: Context<P>, command: FactCommandV2): Submission 
 function protectedSubmission<P>(
   source: SessionProtectedBasisSource<P>,
   commit: SessionProtectedCommit<P>,
+  ensure: (
+    combination: SessionProtectedBasis['combination'],
+  ) => Promise<Outcome<null, SessionFailure>>,
 ): Submit {
   return async () => {
     let basis: Awaited<ReturnType<SessionProtectedBasisSource<P>>>
@@ -102,6 +118,8 @@ function protectedSubmission<P>(
     }
     if ('failure' in basis) return basis
     const { combination, commands } = basis.ok
+    const held = await ensure(combination)
+    if ('failure' in held) return held
     const own = [SESSION_PARTICIPANT, SESSION_ORDINARY_BASIS]
     if (commands.some(command => own.includes(command.participant)))
       return failure({
@@ -115,6 +133,48 @@ function protectedSubmission<P>(
       commands: [commit.session, ...commands],
     })
   }
+}
+
+const basisRegistered = new WeakMap<object, Map<string, Promise<Outcome<null, SessionFailure>>>>()
+
+/** The combination a protected basis commits with is registered in the session domain it lands in,
+ *  once per domain, before the commit that needs it. */
+function ensureBasisCombination<P>(
+  context: Context<P>,
+  domain: DomainRef,
+  _session: string,
+  combination: SessionProtectedBasis['combination'],
+): Promise<Outcome<null, SessionFailure>> {
+  const { storage } = context.options
+  let held = basisRegistered.get(storage)
+  if (held === undefined) {
+    held = new Map()
+    basisRegistered.set(storage, held)
+  }
+  const key = `${domain.transactionDomain}\u0000${combination.combinationVersion}\u0000${combination.manifestDigest}`
+  const cached = held.get(key)
+  if (cached !== undefined) return cached
+  const task = storage
+    .registerCombination({
+      scope: domain.scope,
+      transactionDomain: domain.transactionDomain,
+      combinationVersion: combination.combinationVersion,
+      manifestDigest: combination.manifestDigest,
+      participants: [...combination.participants],
+    })
+    .then(result => {
+      if (result.kind === 'registered') return succeed(null)
+      held.delete(key)
+      return failure(
+        unavailable(
+          result.kind === 'rejected_before_accept'
+            ? `basis combination rejected: ${result.reason}`
+            : 'basis combination registration outcome unknown',
+        ),
+      )
+    })
+  held.set(key, task)
+  return task
 }
 
 const sessionFacts = (facts: Readonly<Record<string, JsonValue>>): FactCommandV2 => ({
@@ -355,12 +415,76 @@ export async function commit<P, K extends MutationName>(
     return failure({ kind: 'denied', action: command.kind })
   const allowed = await context.access(mutationAccessRequest(access, command))
   if ('failure' in allowed) return allowed
-  const domain = await domainOf(context, command.input.tenant)
+  const domain = await sessionDomainOf(context, command.input.tenant, command.input.session)
   if ('failure' in domain) return domain
-  const basis = { access, allowed: allowed.ok, domain: domain.ok }
-  return commitWithinBudget(context.options.budget, command, budget =>
-    commitAllowed(context, { command, guards: input.guards }, { ...basis, budget }),
+  const handed = await handOver(context, command, domain.ok, (to, rows) =>
+    submitPrefix(context, to, command.input.tenant, rows),
   )
+  if ('failure' in handed) return handed
+  const basis = { access, allowed: allowed.ok, domain: domain.ok }
+  const carried = handed.ok === null ? {} : { carried: handed.ok.carried }
+  const settled = await commitWithinBudget(context.options.budget, command, budget =>
+    commitAllowed(context, { command, guards: input.guards, ...carried }, { ...basis, budget }),
+  )
+  return handed.ok === null || 'failure' in settled
+    ? settled
+    : recordedByParent(context, command, handed.ok.there, settled)
+}
+
+/** Writes rows of a prefix into the domain of the session that forks: each owner takes its tables. */
+async function submitPrefix<P>(
+  context: Context<P>,
+  domain: TenantDomainRef,
+  tenant: SessionCommand['input']['tenant'],
+  rows: readonly PrefixRow[],
+): Promise<boolean> {
+  const identity: SqlIdentity = {
+    ...identityOf(domain, 'session.prefix', `prefix#${randomUUID()}`),
+    recall: 'never',
+  }
+  const kept = rows.filter(row => row.t !== 'blob')
+  const blobs = rows.flatMap(row =>
+    row.t === 'blob'
+      ? [{ digest: row.digest, media: row.media, payload: row.payload, shared: true }]
+      : [],
+  )
+  const commands = [
+    sessionFacts({ intent: 'prefix-import', tenant: domain.text, rows: kept as never }),
+    ...(blobs.length === 0 ? [] : [executionRecordBlobFacts({ tenant, blobs })]),
+  ]
+  const result = await context.options.storage.commit({
+    identity,
+    ...context.options.combination,
+    commands: sessionCommitCommands(commands),
+  })
+  return result.kind === 'committed'
+}
+
+/** The parent keeps a domain of its own: it records the child in a commit of its own, under the
+ *  operation derived for it, and the create is not answered as done before that commit is. */
+async function recordedByParent<P>(
+  context: Context<P>,
+  command: SessionCommand,
+  there: TenantDomainRef,
+  settled: Outcome<unknown, SessionFailure>,
+): Promise<Outcome<unknown, SessionFailure>> {
+  const record = command.kind === 'create' ? childRecorded(command.input) : null
+  if (record === null) return settled
+  const facts = sessionFacts({ intent: 'child-record', command: encodeValue(command) })
+  const done = await commitFacts(
+    context,
+    there,
+    record.parent,
+    { operation: record.operation, digest: commandDigest(command) },
+    await withCommitTime(context, facts),
+  )
+  return 'failure' in done
+    ? failure(
+        unavailable(
+          `the session is created; its parent has not recorded it yet: ${JSON.stringify(done.failure)}`,
+        ),
+      )
+    : settled
 }
 
 type Allowed<P> = Extract<Awaited<ReturnType<Context<P>['access']>>, { ok: unknown }>['ok']
@@ -368,7 +492,11 @@ type Allowed<P> = Extract<Awaited<ReturnType<Context<P>['access']>>, { ok: unkno
 // The part of a commit that runs again with the budget once the decider says it depends on it.
 async function commitAllowed<P>(
   context: Context<P>,
-  input: Readonly<{ command: SessionCommand; guards: readonly GuardCommand[] }>,
+  input: Readonly<{
+    command: SessionCommand
+    guards: readonly GuardCommand[]
+    carried?: Handed['carried']
+  }>,
   basis: Readonly<{
     access: SessionAccess<P>
     allowed: Allowed<P>
@@ -383,7 +511,11 @@ async function commitAllowed<P>(
     const terms = prepareIntakeTerms(command, intakeBasisOf(context, allowed.subject, budget))
     const guards = withIntakeTerms(input.guards, terms)
     const base = sessionCommandFacts(command, guards, context.intakeLimits)
-    facts = { ...base, facts: { ...base.facts, evidence: encodeValue(allowed.evidence) } }
+    const carried = input.carried === undefined ? {} : { carried: encodeValue(input.carried) }
+    facts = {
+      ...base,
+      facts: { ...base.facts, evidence: encodeValue(allowed.evidence), ...carried },
+    }
   } catch (error) {
     return failure({
       kind: 'invalid',
@@ -409,7 +541,9 @@ async function commitAllowed<P>(
     expected,
     facts,
     markRecovered,
-    protectedSubmission(source, { access, command, qualification, session: facts }),
+    protectedSubmission(source, { access, command, qualification, session: facts }, combination =>
+      ensureBasisCombination(context, domain.domain, command.input.session, combination),
+    ),
   )
 }
 
@@ -451,7 +585,7 @@ async function resolve<P>(
 ): Promise<Outcome<Looked, SessionFailure>> {
   const decided = await qualify(context, readAccessRequest(access, name))
   if ('failure' in decided) return decided
-  const domain = await domainOf(context, access.tenant)
+  const domain = await sessionDomainOf(context, access.tenant, access.session)
   if ('failure' in domain) return domain
   const { session } = access
   const found = await lookup(context, domain.ok, session, operation, name)

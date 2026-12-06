@@ -166,7 +166,10 @@ function servicesOf(s: SqlScene, otherDomain: DomainRef) {
         : storage.query(identity),
     read: (request, options) => {
       wiring.reads += 1
-      if (request.handler === 'session.execution') {
+      if (
+        request.handler === 'session.execution' ||
+        request.handler === 'session.execution-session'
+      ) {
         wiring.indexReads.push(String((request.input as { tenant?: unknown }).tenant))
         if (wiring.failIndex)
           return Promise.resolve({

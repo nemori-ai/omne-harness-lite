@@ -56,6 +56,7 @@ export const SESSION_HISTORY_ROOT_HANDLER = 'session.history-root'
 export const SESSION_WORK_HANDLER = 'session.work'
 export const SESSION_INPUT_HANDLER = 'session.input'
 export const SESSION_EXECUTION_HANDLER = 'session.execution'
+export const SESSION_EXECUTION_SESSION_HANDLER = 'session.execution-session'
 export const SESSION_ENTRY_MESSAGE_HANDLER = 'session.entry-message'
 export const SESSION_COMPACTION_INPUT_CHECK_HANDLER = 'session.compaction-input-check'
 export {
@@ -760,19 +761,13 @@ export {
   type PreadmissionRecord,
 } from './preadmission.ts'
 
-export type SessionExecutionRead = Readonly<{ tenant: string; execution: string }>
-export type SessionExecution = Readonly<{ session: string; run: string; position: string }>
-
-export function decodeSessionExecution(output: JsonValue): SessionExecution | null | 'malformed' {
-  if (output === null) return null
-  const value = recordOf(output)
-  const session = value?.['session']
-  const run = value?.['run']
-  const position = value?.['position']
-  return typeof session === 'string' && typeof run === 'string' && typeof position === 'string'
-    ? { session, run, position }
-    : 'malformed'
-}
+export {
+  decodeSessionExecution,
+  readSessionExecution,
+  type SessionExecution,
+  type SessionExecutionAnswer,
+  type SessionExecutionRead,
+} from './execution-read.ts'
 
 export type SessionHistoryRoot = Readonly<{
   position: string

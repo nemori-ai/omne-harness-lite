@@ -1,11 +1,21 @@
 import { mkdir, rm, stat } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { dirname } from 'node:path'
+import { isOwnerDomain } from '@omne-harness/sql-contract'
 import type { CloseLeasePort, SqlMaterialCatalog, StorageScope } from '@omne-harness/sql-contract'
-import { canonicalFile, claimWriter, releaseWriter } from './claims.ts'
+import { claimWriter, releaseWriter } from './claims.ts'
+import { domainFileOf } from './domain-file.ts'
 import type { ReportLatch } from './close.ts'
 import type { SqliteStorageConfig } from './config.ts'
 import type { Durability } from './durability.ts'
-import type { OpenReply, RegistrationSpec, WalState } from './worker/protocol.ts'
+import { scopeKey } from './fields.ts'
+import type {
+  OpenReply,
+  RegistrationSpec,
+  SettleReply,
+  SettledSet,
+  WalState,
+  WriteSetNote,
+} from './worker/protocol.ts'
 import type { StatementDelta } from './worker/statements.ts'
 import { WriterClient } from './writer-client.ts'
 
@@ -19,9 +29,15 @@ export type CloseHooks = Readonly<{
     retireIdle(): Promise<void> | null
     slotFreed(): void
   }>
-  durability: Pick<Durability, 'sent' | 'scoped' | 'brokenOf'>
+  durability: Pick<Durability, 'sent' | 'scoped' | 'brokenOf' | 'broke'>
   statements(domain: string, deltas: readonly StatementDelta[]): void
+  settled(domain: string, set: SettledSet): void
 }>
+
+export const WRITE_SET_LOST = 'write_set_lost'
+
+/** What the control side knows of the write set of a domain, from what its writer said last. */
+type WriteSetState = { open: boolean; flight: Promise<string | null> | null }
 
 type LiveWorker = {
   readonly domain: string
@@ -38,6 +54,7 @@ export type ReadyDomain = {
   readonly singletons: readonly string[]
   readonly leaseName: string
   readonly wal: { state: WalState }
+  readonly writeSet: WriteSetState
 }
 
 export type VerifiedDomain = Readonly<{ domain: string; scope: StorageScope }>
@@ -118,7 +135,7 @@ export class Domains {
   }
 
   fileOf(domain: string): string {
-    return canonicalFile(join(this.config.storageRoot, 'domains', `${hex(domain)}.sqlite`))
+    return domainFileOf(this.config.storageRoot, domain)
   }
 
   admitReader(domain: string, generation: number): { name: string; lease: object } {
@@ -212,6 +229,53 @@ export class Domains {
     }
   }
 
+  /** Has the writer commit what its write set holds; answers the diagnostic when the set was lost. */
+  async settleWriteSet(domain: string): Promise<string | null> {
+    const entry = this.entries.get(domain)
+    if (entry?.state !== 'ready') return null
+    const { writeSet, client } = entry
+    // A settle already on its way may have been sent before the last answered commit.
+    if (writeSet.flight !== null && (await writeSet.flight) !== null) return WRITE_SET_LOST
+    if (!writeSet.open) return null
+    writeSet.flight ??= client
+      .request<SettleReply>({ kind: 'settle' })
+      .then(
+        reply => (reply.kind === 'lost' ? reply.diagnostic : null),
+        () => WRITE_SET_LOST,
+      )
+      .finally(() => {
+        writeSet.flight = null
+      })
+    return writeSet.flight
+  }
+
+  memoOwner(domain: string, scope: StorageScope): ReadyDomain | null {
+    const entry = this.entries.get(domain)
+    if (entry?.state !== 'ready' || (this.config.writeSetLingerMs ?? 0) === 0) return null
+    if (!isOwnerDomain(domain)) return null
+    return entry.scope.kind === 'tenant' && scopeKey(entry.scope) === scopeKey(scope) ? entry : null
+  }
+
+  /** The writer a read of the domain goes through: while its write set is open, and for the domain
+   *  of one owner always, since its one connection is there and a reader would be started for it. */
+  writeSetReader(domain: string): WriterClient | null {
+    const entry = this.entries.get(domain)
+    if (entry?.state !== 'ready') return null
+    const owned = (this.config.writeSetLingerMs ?? 0) > 0 && isOwnerDomain(domain)
+    return entry.writeSet.open || owned ? entry.client : null
+  }
+
+  private noteWriteSet(domain: string, writeSet: WriteSetState, note: WriteSetNote): void {
+    writeSet.open = note.open
+    for (const set of note.settled) this.hooks.settled(domain, set)
+    if (note.lost !== undefined) this.lostWriteSet(domain)
+  }
+
+  private lostWriteSet(domain: string): void {
+    this.hooks.durability.broke(domain, WRITE_SET_LOST)
+    this.quarantineDomain(domain, WRITE_SET_LOST)
+  }
+
   quarantine(entry: ReadyDomain, diagnostic: string): void {
     if (this.entries.get(entry.domain) === entry)
       this.entries.set(entry.domain, { state: 'quarantined', diagnostic })
@@ -283,6 +347,7 @@ export class Domains {
     }
     let client: WriterClient | null = null
     const wal = { state: 'normal' as WalState }
+    const writeSet: WriteSetState = { open: false, flight: null }
     let reply: OpenReply
     try {
       if (create !== null) await mkdir(dirname(file), { recursive: true })
@@ -291,27 +356,13 @@ export class Domains {
           file,
           domain,
           catalog: this.catalog,
-          lockWaitMs: this.config.lockWaitMs,
-          walAutocheckpointPages: this.config.walAutocheckpointPages,
-          journalSizeLimitBytes: this.config.journalSizeLimitBytes,
-          maxResponseBytes: this.config.maxResponseBytes,
-          maxOperationResponseBytes: this.config.maxOperationResponseBytes,
-          maxDiagnosticBytes: this.config.maxDiagnosticBytes,
-          checkpointIntervalMs: this.config.checkpointIntervalMs,
-          checkpointWalBytes: this.config.checkpointWalBytes,
-          walReadPauseBytes: this.config.walReadPauseBytes,
-          walWriteStopBytes: this.config.walWriteStopBytes,
-          groupMaxOperations: this.config.groupMaxOperations,
-          groupCollectMs: this.config.groupCollectMs,
-          groupMaxInputBytes: this.config.groupMaxInputBytes,
-          groupMaxResponseReservationBytes: this.config.groupMaxResponseReservationBytes,
-          groupMaxExecutionSliceMs: this.config.groupMaxExecutionSliceMs,
+          ...this.writerLimits(),
           generation: this.workerGeneration,
-          statementReadings: this.config.statementReadings === true,
         },
         () => {
           const current = this.entries.get(domain)
           if (current?.state === 'ready' && current.client === started) this.entries.delete(domain)
+          if (writeSet.open) this.lostWriteSet(domain)
         },
         state => {
           const was = wal.state
@@ -321,6 +372,7 @@ export class Domains {
         },
         answered => this.hooks.durability.sent(domain, answered),
         deltas => this.hooks.statements(domain, deltas),
+        note => this.noteWriteSet(domain, writeSet, note),
       )
       client = started
       claim.client = started
@@ -362,6 +414,7 @@ export class Domains {
         singletons: reply.singletons,
         leaseName,
         wal,
+        writeSet,
       }
       const live = this.workers.get(leaseName)
       if (live !== undefined) live.scope = reply.scope
@@ -381,6 +434,29 @@ export class Domains {
     if (reply.kind === 'unknown') return { kind: 'unknown', diagnostic: reply.diagnostic }
     if (reply.kind === 'ready') return { kind: 'failed', diagnostic: 'worker_unavailable' }
     return { kind: 'failed', diagnostic: reply.diagnostic }
+  }
+
+  private writerLimits() {
+    const { config } = this
+    return {
+      lockWaitMs: config.lockWaitMs,
+      walAutocheckpointPages: config.walAutocheckpointPages,
+      journalSizeLimitBytes: config.journalSizeLimitBytes,
+      maxResponseBytes: config.maxResponseBytes,
+      maxOperationResponseBytes: config.maxOperationResponseBytes,
+      maxDiagnosticBytes: config.maxDiagnosticBytes,
+      checkpointIntervalMs: config.checkpointIntervalMs,
+      checkpointWalBytes: config.checkpointWalBytes,
+      walReadPauseBytes: config.walReadPauseBytes,
+      walWriteStopBytes: config.walWriteStopBytes,
+      groupMaxOperations: config.groupMaxOperations,
+      groupCollectMs: config.groupCollectMs,
+      groupMaxInputBytes: config.groupMaxInputBytes,
+      groupMaxResponseReservationBytes: config.groupMaxResponseReservationBytes,
+      groupMaxExecutionSliceMs: config.groupMaxExecutionSliceMs,
+      writeSetLingerMs: config.writeSetLingerMs ?? 0,
+      statementReadings: config.statementReadings === true,
+    }
   }
 
   private async removeCreated({ file }: SeenMissing): Promise<void> {

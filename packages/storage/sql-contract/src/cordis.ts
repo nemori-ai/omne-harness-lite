@@ -3,6 +3,7 @@ import type {
   SqlStorage,
   StorageControl,
   StorageHost,
+  SessionDomainLookup,
   TenantDomainLookup,
   TenantDomains,
 } from './types.ts'
@@ -96,6 +97,39 @@ export abstract class TenantDomainLookupService extends Service implements Tenan
 }
 export const tenantDomainLookupKey = TenantDomainLookupService.provide
 
+/**
+ * Read-only lookup of a session's transaction domain in the published owner domains. The stored
+ * side of one session (`agent-journal`) resolves where its session lives through it.
+ * @owner packages/storage/sql-contract
+ */
+export abstract class SessionDomainLookupService extends Service implements SessionDomainLookup {
+  static readonly provide = 'sessionDomainLookup'
+
+  constructor(ctx: Context) {
+    super(ctx, SessionDomainLookupService.provide)
+  }
+
+  abstract readonly lookup: SessionDomainLookup['lookup']
+}
+export const sessionDomainLookupKey = SessionDomainLookupService.provide
+
+/**
+ * The transaction domain of one tenant's execution slot, in this process's published directory
+ * snapshot. The session storage composite provides it; model and tool storage inject it, so their
+ * commits land in the slot domain while tenant-level facts stay in the tenant domain.
+ * @owner packages/storage/sql-contract
+ */
+export abstract class SlotDomainLookupService extends Service implements TenantDomainLookup {
+  static readonly provide = 'slotDomainLookup'
+
+  constructor(ctx: Context) {
+    super(ctx, SlotDomainLookupService.provide)
+  }
+
+  abstract readonly lookup: TenantDomainLookup['lookup']
+}
+export const slotDomainLookupKey = SlotDomainLookupService.provide
+
 declare module '@deepseek-ai/cordis' {
   interface Context {
     storage: StorageService
@@ -103,5 +137,7 @@ declare module '@deepseek-ai/cordis' {
     storageSync: StorageSyncService
     tenantDomains: TenantDomainsService<unknown>
     tenantDomainLookup: TenantDomainLookupService
+    sessionDomainLookup: SessionDomainLookupService
+    slotDomainLookup: SlotDomainLookupService
   }
 }

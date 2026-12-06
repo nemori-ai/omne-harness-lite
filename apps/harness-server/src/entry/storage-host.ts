@@ -172,7 +172,7 @@ export class StorageHostAdapter extends StorageHostService {
     }
   }
 
-  async sync(input?: Readonly<{ tenant?: string }>): Promise<StorageSyncResult> {
+  async sync(input?: Readonly<{ tenant?: string; domain?: string }>): Promise<StorageSyncResult> {
     const answers = await Promise.all(this.state.controls.map(control => control.sync(input)))
     return answers.find(answer => answer.kind === 'unknown') ?? { kind: 'synced' }
   }

@@ -157,6 +157,8 @@ function cell(value: unknown): SqlCell {
 
 export class RowLimitError extends Error {}
 
+const WRITES: ReadonlySet<number> = new Set([C.SQLITE_INSERT, C.SQLITE_UPDATE, C.SQLITE_DELETE])
+
 /** `policy` names what the decision allows, by content: statements it compiled are kept for it (SPEC 参加者端口). */
 export type GatewayOptions = Readonly<{
   maxRows?: number
@@ -179,7 +181,7 @@ export const participantPolicy = (
     allowedFunctions.map(name => name.toLowerCase()).sort(),
   ])
 
-type Compiled = Readonly<{ statement: StatementSync; inserts: boolean }>
+type Compiled = Readonly<{ statement: StatementSync; inserts: boolean; writes: readonly string[] }>
 
 const KEPT_STATEMENTS = 512
 
@@ -196,7 +198,7 @@ export function compiledOnce(db: DatabaseSync, sql: string): StatementSync {
   const own = statementsOf(db, '')
   let compiled = own.get(sql)
   if (compiled === undefined) {
-    compiled = { statement: db.prepare(sql), inserts: false }
+    compiled = { statement: db.prepare(sql), inserts: false, writes: [] }
     own.set(sql, compiled)
   }
   return compiled.statement
@@ -230,8 +232,12 @@ export class SqlGateway {
   dataFailure = false
   environmentFailure: unknown = null
 
+  /** The tables the statements this gateway ran may have written. */
+  readonly written = new Set<string>()
+
   private open = true
   private sawInsert = false
+  private sawWrites: string[] = []
   private rowsRead = 0
   private readonly db: DatabaseSync
   private readonly maxRows: number
@@ -255,6 +261,7 @@ export class SqlGateway {
   judge(action: number, arg1: string | null, arg2: string | null): number {
     if (action === C.SQLITE_INSERT && arg1 !== null && !arg1.startsWith('sqlite_'))
       this.sawInsert = true
+    if (WRITES.has(action) && arg1 !== null) this.sawWrites.push(arg1)
     if (this.decide(action, arg1, arg2)) return C.SQLITE_OK
     this.violated = true
     return C.SQLITE_DENY
@@ -275,6 +282,7 @@ export class SqlGateway {
     try {
       const bound = params.map(bind)
       const statement = this.compiled(sql)
+      for (const table of this.sawWrites) this.written.add(table)
       const { counted } = this
       if (counted === null) return this.answer(statement, bound)
       return counted.tally.measure(
@@ -317,16 +325,18 @@ export class SqlGateway {
     const kept = this.statements?.get(sql)
     if (kept !== undefined) {
       this.sawInsert = kept.inserts
+      this.sawWrites = [...kept.writes]
       return kept.statement
     }
     this.sawInsert = false
+    this.sawWrites = []
     const statement = this.db.prepare(sql)
     statement.setReadBigInts(true)
     statement.setReturnArrays(true)
     if (this.statements !== null) {
       if (this.statements.size >= KEPT_STATEMENTS)
         this.statements.delete(this.statements.keys().next().value as string)
-      this.statements.set(sql, { statement, inserts: this.sawInsert })
+      this.statements.set(sql, { statement, inserts: this.sawInsert, writes: this.sawWrites })
     }
     return statement
   }

@@ -60,6 +60,12 @@ export function text(raw: JsonValue | undefined, name: string): string {
   return raw
 }
 
+function slotOf(raw: JsonValue | undefined): string {
+  if (raw === undefined || raw === null) return 'local'
+  if (typeof raw !== 'string' || raw === '' || raw.length > 64) throw new FactError('slot')
+  return raw
+}
+
 function shareOf(raw: JsonValue | undefined): number | null {
   if (raw === null) return null
   if (typeof raw !== 'number' || !Number.isSafeInteger(raw) || raw < 1) throw new FactError('share')
@@ -162,6 +168,7 @@ export function writeFacts(facts: Readonly<Record<string, JsonValue>>) {
     dispatchFacts: rowList(facts['dispatchFacts'], DISPATCH_FACT_WRITTEN, tenant, call),
     removeParts: partKeys(facts['removeParts']),
     parts: rowList(facts['parts'], TABLES.part, tenant, call),
+    slot: slotOf(facts['slot']),
     share: shareOf(facts['share']),
     body: manifestOf(facts['body']),
   }

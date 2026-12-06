@@ -28,7 +28,7 @@ import {
 import type { TiktokenExecutor } from '@omne-harness/tokenizer-tiktoken'
 import { modelTokenizersKey, type ModelTokenizers } from '@omne-harness/tokenizer-tiktoken/cordis'
 import type { SqlStorage, TenantDomainLookup } from '@omne-harness/sql-contract'
-import { storageKey, tenantDomainLookupKey } from '@omne-harness/sql-contract/cordis'
+import { storageKey, slotDomainLookupKey } from '@omne-harness/sql-contract/cordis'
 import { currentForReader } from '../../entry/runtime-context-trust.ts'
 import { mountReads } from './diagnostics.ts'
 import { toolResultDisclosureOf } from '../../model/tool-result-disclosure.ts'
@@ -39,18 +39,18 @@ import { observationTiming } from '../../model/observation.ts'
 import { createModelQualification } from '../../model/qualification.ts'
 import { officialSendSources } from '../../model/sources.ts'
 import { releaseFamilies } from '../../model/families.ts'
-import { OUTBOUND_GATE_KEY, outboundGateOf, scopeOfTenant } from '../../outbound-gate.ts'
+import { OUTBOUND_GATE_KEY, mayLeave, outboundGateOf, scopeOfTenant } from '../../outbound-gate.ts'
 import { defineRow } from '../../row.ts'
 import { providerRoutes } from '../../assets/model-providers.ts'
 import { credentialLayerSupplier } from '../../model/credential-layer.ts'
-import { compositeManifestDigest } from '../session-storage/composite.ts'
+import { SLOT_DOMAIN_PARTICIPANTS, compositeManifestDigest } from '../session-storage/composite.ts'
 import { storageCatalog } from '../storage/catalog.ts'
 import { modelRecordsConfig, type ModelRecordsConfig } from './config.ts'
 import { slot } from './slot.ts'
 
 const INJECT = [
   storageKey,
-  tenantDomainLookupKey,
+  slotDomainLookupKey,
   modelClockKey,
   principalVerifierKey,
   tenantStandingKey,
@@ -59,7 +59,7 @@ const INJECT = [
 
 type Injected = Readonly<{
   storage: SqlStorage
-  tenantDomainLookup: TenantDomainLookup
+  slotDomainLookup: TenantDomainLookup
   modelClock: ModelClock
   principalVerifier: PrincipalVerifier
   tenantStanding: TenantStandingSource
@@ -68,7 +68,7 @@ type Injected = Readonly<{
 function injected(ctx: Context): Injected {
   return {
     storage: ctx.get(storageKey) as SqlStorage,
-    tenantDomainLookup: ctx.get(tenantDomainLookupKey) as TenantDomainLookup,
+    slotDomainLookup: ctx.get(slotDomainLookupKey) as TenantDomainLookup,
     modelClock: ctx.get(modelClockKey) as ModelClock,
     principalVerifier: ctx.get(principalVerifierKey) as PrincipalVerifier,
     tenantStanding: ctx.get(tenantStandingKey) as TenantStandingSource,
@@ -91,7 +91,7 @@ function evidenceOf(
 }
 
 function recordsManifestDigest(): string {
-  const manifest = compositeManifestDigest(storageCatalog())
+  const manifest = compositeManifestDigest(storageCatalog(), SLOT_DOMAIN_PARTICIPANTS)
   if (manifest.kind === 'invalid')
     throw new Error(`model records combination is not registrable: ${manifest.diagnostic}`)
   return manifest.digest
@@ -132,7 +132,7 @@ function mountRecords(ctx: Context, config: ModelRecordsConfig, input: ModelReco
     inject: [...INJECT],
     resolve: () => ({
       storage: given.storage,
-      domains: given.tenantDomainLookup,
+      domains: given.slotDomainLookup,
       authority: qualification.authority,
       evidence: evidenceOf(config.member, {
         initial: () => live.initial,
@@ -140,6 +140,7 @@ function mountRecords(ctx: Context, config: ModelRecordsConfig, input: ModelReco
         receive: receive.read,
         custody: () => agentCustodyOf(ctx),
         compaction: () => compactionEvidenceOf(ctx),
+        onDisk: tenant => mayLeave(pass, scopeOfTenant(tenant)),
       }),
       clock: given.modelClock,
       manifestDigest,
@@ -237,7 +238,7 @@ function mountRecords(ctx: Context, config: ModelRecordsConfig, input: ModelReco
   const current = currentForReader(new WeakMap(), ctx)
   mountReads(ctx, {
     storage: given.storage,
-    domains: given.tenantDomainLookup,
+    domains: given.slotDomainLookup,
     authority: qualification.authority,
     qualify: access => qualification.qualifyRead(access, current),
     diagnostics: config.diagnostics,

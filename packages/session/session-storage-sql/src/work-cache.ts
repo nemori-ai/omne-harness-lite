@@ -14,7 +14,7 @@ import { decodeValue, encodeValue } from './codec.ts'
 import { readEntryTexts, StoredEntryMalformed } from './entry-codec.ts'
 import type { HistoryBasis } from './worker/history-index.ts'
 import { EXECUTIONS_NEEDED } from './worker/settled-executions.ts'
-import { indexInput, settledOf, unindexed } from './work-input.ts'
+import { indexDigest, indexInput, settledOf, unindexed } from './work-input.ts'
 import { PROTOCOL } from './worker/schema.ts'
 
 export const WORK_CACHE_SESSIONS = 256
@@ -284,6 +284,11 @@ async function readOne(
   }
 }
 
+export async function sessionStands(reach: WorkReach): Promise<boolean> {
+  const read = await readOne(reach, WORK_VERSION_HANDLER)
+  return 'output' in read && read.output['kind'] === 'version'
+}
+
 const textOf = (value: JsonValue | undefined): string | null =>
   typeof value === 'string' ? value : null
 
@@ -444,11 +449,23 @@ export function readCachedSessionWork(
 
 export type CarriedIndex = Readonly<{ value: JsonValue; attempts: string }>
 
+// The index as the transaction that carried it left it: `input` names the snapshot it answers for.
+export type CarriedAfter = Readonly<{
+  tail: string
+  published: string
+  input: string
+  index: JsonValue
+  attempts: string
+}>
+
 export type WorkCarried = Readonly<{
   entries: readonly string[]
   calls: JsonValue
   basis?: CarriedIndex
+  after?: CarriedAfter
 }>
+
+export type PublicationCarried = Readonly<{ events?: JsonValue; after?: CarriedAfter }>
 
 export type WorkFold = Readonly<{
   tail: string
@@ -511,6 +528,22 @@ function attemptsOf(out: Record, read: Attempts, held: Attempts | undefined): At
     return held !== undefined && attemptDigests.get(held) === digest ? held : null
   if (digest !== '') attemptDigests.set(read, digest)
   return read
+}
+
+function carriedIndexed(
+  after: CarriedAfter | undefined,
+  version: WorkVersion,
+  snapshot: WorkSnapshot,
+  held: Attempts | undefined,
+  named: WorkSnapshot = snapshot,
+): Indexed | undefined {
+  if (after === undefined || !sameVersion(after, version) || after.input !== indexDigest(named))
+    return undefined
+  const index = decodeValue(after.index) as SessionHistoryIndex
+  const kept = after.attempts !== '' && digestHeld(held) === after.attempts
+  const attempts = kept && held !== undefined ? held : index.attempts
+  if (after.attempts !== '') attemptDigests.set(attempts, after.attempts)
+  return { version, snapshot: { ...snapshot, historyIndex: { ...index, attempts } } }
 }
 
 async function withIndex(
@@ -691,7 +724,9 @@ async function folded(
   }
   const version = { tail: fold.tail, published: fold.published }
   const after = unindexed(reduced.snapshot)
-  const indexed = await withIndex(reach, version, after, attempts)
+  const indexed =
+    carriedIndexed(carried?.after, version, after, attempts) ??
+    (await withIndex(reach, version, after, attempts))
   if (indexed === null) counts.stale += 1
   return indexed
 }
@@ -774,6 +809,7 @@ export async function refreshWorkIndex(
   reach: WorkReach,
   published: string,
   stamp: number = UNTRUSTED,
+  carried?: CarriedAfter,
 ): Promise<void> {
   let cache: WorkCache | undefined
   try {
@@ -798,7 +834,10 @@ export async function refreshWorkIndex(
     }
     await runFlight(cache, key, flight, 'indexed', async () => {
       const mine = held.snapshot.historyIndex?.attempts
-      const indexed = await withIndex(reach, version, unindexed(held.snapshot), mine)
+      const bare = unindexed(held.snapshot)
+      const indexed =
+        carriedIndexed(carried, version, bare, mine, held.snapshot) ??
+        (await withIndex(reach, version, bare, mine))
       if (indexed !== null) return { indexed, bytes: held.bytes, asked: published, stamp }
       counts.stale += 1
       return null

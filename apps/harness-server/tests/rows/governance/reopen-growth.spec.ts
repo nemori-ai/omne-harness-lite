@@ -36,7 +36,7 @@ import { createToolGovernanceDefinitionSource } from '../../../src/rows/governan
 import type { TenantGovernanceOptions } from '../../../src/rows/governance/tenant-runtime.ts'
 import { deriveTransactionDomain } from '../../../src/rows/session-storage/directory.ts'
 import {
-  SESSION_COMPOSITE_PARTICIPANTS,
+  TENANT_DOMAIN_PARTICIPANTS,
   compositeManifestDigest,
 } from '../../../src/rows/session-storage/composite.ts'
 import { COMBINATION_VERSION } from '../../../src/rows/agent-journal/config.ts'
@@ -117,7 +117,7 @@ async function governedTenant() {
     ...domain,
     combinationVersion: COMBINATION_VERSION,
     manifestDigest: session.digest,
-    participants: SESSION_COMPOSITE_PARTICIPANTS,
+    participants: TENANT_DOMAIN_PARTICIPANTS,
   })
   if (registeredSession.kind !== 'registered') throw new Error(JSON.stringify(registeredSession))
   const categories = createCategoryPoint()

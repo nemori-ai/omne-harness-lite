@@ -97,13 +97,15 @@ function runner(
   log: Log,
   fail: (sql: string, count: number) => boolean,
   failStatement?: (params: readonly unknown[]) => boolean,
+  writeSetLingerMs = 0,
 ): GroupRunner {
   real = new DatabaseSync(domainFile(workspace))
   real.exec('PRAGMA foreign_keys = ON')
   const config = defaultConfig(workspace.storageRoot)
   const env: WorkerEnv = {
     file: domainFile(workspace),
-    domain: DOMAIN,
+    // A write set stays open only for a domain that belongs to one owner.
+    domain: writeSetLingerMs > 0 ? 'session/tenant-a/one' : DOMAIN,
     catalog: built.catalog,
     lockWaitMs: config.lockWaitMs,
     walAutocheckpointPages: config.walAutocheckpointPages,
@@ -116,6 +118,7 @@ function runner(
     groupMaxInputBytes: config.groupMaxInputBytes,
     groupMaxResponseReservationBytes: config.groupMaxResponseReservationBytes,
     groupMaxExecutionSliceMs: 1000,
+    writeSetLingerMs,
     generation: 1,
     statementReadings: false,
     checkpointIntervalMs: 1000,
@@ -131,6 +134,7 @@ function runner(
     db: wrap(real, log, fail, failStatement),
     modules: new ModuleCache(),
     writeGeneration: generation,
+    scope: writeSetLingerMs > 0 ? { kind: 'tenant', tenant: 'tenant-a' } : null,
   })
 }
 
@@ -300,5 +304,80 @@ describe('C04: an environment error inside a participant statement (SPEC 7.6)', 
     expect(kinds(outcome).slice(0, 2)).toEqual(['receipt', 'unknown'])
     expect(outcome.replies.get(1)).toMatchObject({ receipt: { kind: 'committed' } })
     expect(receipts()).toEqual([{ operation_key: 'a', kind: 'committed' }])
+  })
+})
+
+describe('the write set of a tenant domain', () => {
+  const kept = (log: Log, fail: (sql: string, count: number) => boolean = () => false) =>
+    runner(log, fail, undefined, 60_000)
+
+  it('answers each operation as it ends and commits nothing until the set is settled', async () => {
+    const log: Log = []
+    const group = kept(log)
+    const first = await run(group, log, [insert('a'), insert('b')])
+    const second = await run(group, log, [insert('c')])
+    expect([...kinds(first), ...kinds(second)]).toEqual(['receipt', 'receipt', 'receipt'])
+    expect(log.filter(entry => entry === 'exec:BEGIN IMMEDIATE')).toHaveLength(1)
+    expect(log).not.toContain('exec:COMMIT')
+    expect(receipts()).toEqual([])
+    expect(first.replies.get(1)).toMatchObject({ staged: true, wrote: ['t_seq'] })
+    expect(group.settle()).toEqual({
+      kind: 'settled',
+      set: { operations: 3, participants: ['seq'] },
+    })
+    expect(log.filter(entry => entry === 'exec:COMMIT')).toHaveLength(1)
+    expect(receipts()).toHaveLength(3)
+    expect(group.settle()).toEqual({ kind: 'empty' })
+  })
+
+  it('takes a failed operation back to its savepoint and keeps what the set held', async () => {
+    const log: Log = []
+    const group = kept(log)
+    const outcome = await run(group, log, [insert('a'), failing('b'), insert('c')])
+    expect(kinds(outcome)).toEqual(['receipt', 'receipt'])
+    expect(outcome.unstarted).toEqual([3])
+    expect(log).toContain('exec:ROLLBACK TO ws_op')
+    expect(log).not.toContain('exec:COMMIT')
+    expect(group.settle()).toMatchObject({ kind: 'settled', set: { operations: 1 } })
+    expect(receipts()).toEqual([
+      { operation_key: 'a', kind: 'committed' },
+      { operation_key: 'b', kind: 'rolled_back' },
+    ])
+  })
+
+  it('leaves no transaction open when the only operation of the set was refused without a receipt', async () => {
+    const log: Log = []
+    const group = kept(log)
+    const refused: CommitRequestV2 = {
+      ...failing('b'),
+      identity: { ...failing('b').identity, recall: 'never' },
+    }
+    const outcome = await run(group, log, [refused])
+    expect(kinds(outcome)).toEqual(['receipt'])
+    expect(group.openSince).toBeNull()
+    expect(real?.isTransaction).toBe(false)
+  })
+
+  it('loses the whole set when its commit fails: what it answered is gone', async () => {
+    const log: Log = []
+    const group = kept(log, sql => sql === 'COMMIT')
+    const outcome = await run(group, log, [insert('a'), insert('b')])
+    expect(kinds(outcome)).toEqual(['receipt', 'receipt'])
+    expect(group.settle()).toMatchObject({ kind: 'lost' })
+    expect(real?.isTransaction).toBe(false)
+    expect(receipts()).toEqual([])
+    expect(readRows(workspace, 'select count(*) as n from t_seq')).toEqual([{ n: 0 }])
+  })
+
+  it('reports the set as lost when a later operation breaks the transaction', async () => {
+    const log: Log = []
+    const group = kept(log, (sql, count) => sql === 'SAVEPOINT ws_op' && count === 2)
+    await run(group, log, [insert('a')])
+    const replies = new Map<number, CommitReply>()
+    const result = await group.run([job(2, insert('b'))], (id, reply) => replies.set(id, reply))
+    expect(replies.get(2)?.kind).toBe('unknown')
+    expect(result.lost).toBe('write_set_aborted')
+    expect(group.openSince).toBeNull()
+    expect(receipts()).toEqual([])
   })
 })

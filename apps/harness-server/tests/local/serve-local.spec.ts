@@ -227,7 +227,7 @@ describe('localServeInputs', () => {
     it('keeps the default numbers when a host has no storage object', async () => {
       const h = serverHome()
       await h.setup()
-      expect(limitsOf(localServeInputs(h.input()))).toEqual([16, 4, 2])
+      expect(limitsOf(localServeInputs(h.input()))).toEqual([32, 4, 2])
     })
 
     it.each([

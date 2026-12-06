@@ -1,18 +1,24 @@
-import { randomUUID } from 'node:crypto'
 import type { Failure } from '@omne-harness/agent-contract'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { RunId, SessionFailure, SessionId, WorkSnapshot } from '@omne-harness/session-contract'
 import {
   SESSION_EXECUTION_HANDLER,
+  SESSION_EXECUTION_SESSION_HANDLER,
   SESSION_READ_PROTOCOL,
-  decodeSessionExecution,
+  readSessionExecution,
 } from '@omne-harness/session-storage-sql/participants'
-import type { SqlStorage, TenantDomainLookup } from '@omne-harness/sql-contract'
+import type {
+  SessionDomainLookup,
+  SqlStorage,
+  TenantDomainLookup,
+} from '@omne-harness/sql-contract'
 
 export type RunOfExecutionPorts = Readonly<{
   storage: SqlStorage | undefined
   tenantDomainLookup: TenantDomainLookup | undefined
+  /** Given, the index is the tenant's projection: owner domains keep the record with the session. */
+  sessionDomains: SessionDomainLookup | undefined
   readWork(session: SessionId): Promise<Outcome<WorkSnapshot, SessionFailure>> | undefined
 }>
 
@@ -48,19 +54,20 @@ export async function runOfExecution(
   if (domain.kind !== 'ready')
     return unavailable(`the tenant domain cannot be read (${domain.diagnostic})`)
 
-  const read = await storage.read({
+  const read = await readSessionExecution(storage, {
     domain: domain.domain,
-    handler: SESSION_EXECUTION_HANDLER,
+    handler:
+      ports.sessionDomains === undefined
+        ? SESSION_EXECUTION_HANDLER
+        : SESSION_EXECUTION_SESSION_HANDLER,
     protocol: SESSION_READ_PROTOCOL,
-    requestKey: randomUUID(),
-    input: { tenant: tenantText.value, execution: input.execution },
+    tenant: tenantText.value,
+    execution: input.execution,
   })
-  if (read.kind !== 'read')
-    return unavailable(
-      `the execution index is not readable (${read.kind === 'unavailable' ? read.reason : read.kind})`,
-    )
-  const indexed = decodeSessionExecution(read.output)
-  if (indexed === 'malformed') return unavailable('the execution index row is malformed')
+  if (read.kind === 'unreadable')
+    return unavailable(`the execution index is not readable (${read.reason})`)
+  if (read.kind === 'malformed') return unavailable('the execution index row is malformed')
+  const indexed = read.row
   if (indexed === null)
     return unavailable('the execution is not in the execution index of the tenant')
   const session = indexed.session as SessionId

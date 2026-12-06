@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -29,7 +29,13 @@ type Red = 'diverged' | 'no-outcome'
 type Result = Green | Red | 'error'
 type Recorded = Readonly<Record<string, number>>
 type Listed = Readonly<{ cut: string; result: Red; detail: string }>
-type Expected = Readonly<{ recorded: Recorded; red: readonly Listed[] }>
+// `batched` names the classes whose commits are grouped by timing: setting a new tenant up runs
+// beside its first turn, so their count differs by run and only their presence is the basis.
+type Expected = Readonly<{
+  recorded: Recorded
+  batched?: readonly string[]
+  red: readonly Listed[]
+}>
 type Row = Readonly<{ cut: string; result: Result; detail: string; tookMs: number }>
 
 type Rig = Readonly<{
@@ -91,8 +97,21 @@ async function prepare(made: Rig): Promise<{ driver: ProtocolDriver; session: st
     () => readSessionLog(made.env.domainsDir, session)?.entries.length ?? 0,
     SESSION_QUIET_MS,
   )
+  await waitQuiet(() => storedBytes(made.env.domainsDir), SESSION_QUIET_MS)
   writeFileSync(made.marker, '')
   return { driver, session }
+}
+
+// The bytes of every file the owner domains keep: a change means some owner is still writing, which
+// includes the setting up of a new tenant that runs beside its first turn.
+function storedBytes(dir: string): number {
+  if (!existsSync(dir)) return 0
+  let total = 0
+  for (const name of readdirSync(dir, { withFileTypes: true })) {
+    const at = join(dir, name.name)
+    total += name.isDirectory() ? storedBytes(at) : existsSync(at) ? statSync(at).size : 0
+  }
+  return total
 }
 
 async function waitQuiet(measure: () => number, quietMs: number): Promise<void> {
@@ -251,6 +270,9 @@ async function crash(cut: string): Promise<Row> {
   } catch (error: unknown) {
     return row('error', String(error instanceof Error ? error.message : error).slice(0, 300))
   } finally {
+    const dump = process.env.CRASH_DUMP_DIR
+    if (dump !== undefined)
+      writeFileSync(join(dump, `${cut.replaceAll('/', '_')}.server.log`), made.env.output())
     await release(made, drivers)
   }
 }
@@ -298,12 +320,23 @@ if (values.record === true) {
 }
 
 const expected = readExpected()
+const batched = new Set(expected.batched ?? [])
+const counted = (cuts: readonly string[]) => cuts.filter(cut => !batched.has(splitCut(cut)[0]))
 const basis = cutsOf(expected.recorded)
-const extra = all.filter(cut => !basis.includes(cut))
-const missing = basis.filter(cut => !all.includes(cut))
+const extra = counted(all).filter(cut => !basis.includes(cut))
+const missing = [
+  ...basis.filter(cut => !all.includes(cut)),
+  ...[...batched].filter(kind => recorded[kind] === undefined).map(kind => `${kind}:1`),
+]
 const only = values.only ?? []
 const unknown = only.filter(cut => !all.includes(cut))
-const chosen = only.length > 0 ? all.filter(cut => only.includes(cut)) : all
+// A batched class is judged by presence, so one cut of it stands for all: the rest differ only in
+// timing, and setting a new tenant up makes them number in the hundreds.
+const firsts = [...batched].filter(kind => recorded[kind] !== undefined).map(kind => `${kind}:1`)
+const chosen =
+  only.length > 0
+    ? all.filter(cut => only.includes(cut))
+    : all.filter(cut => !batched.has(splitCut(cut)[0])).concat(firsts)
 const rows = await pool(chosen, print)
 
 const listed = new Map(expected.red.map(entry => [entry.cut, entry]))

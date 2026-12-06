@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import { mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -178,6 +179,8 @@ import {
 import {
   createSessionStoragePair,
   registerSessionNotifier,
+  registerSessionProjector,
+  SESSION_DIRECTORY,
   sessionStorageMaterials,
 } from '@omne-harness/session-storage-sql'
 import {
@@ -555,6 +558,41 @@ export async function openLineWorld(options: LineWorldOptions = {}) {
     })
     if (registered.kind !== 'registered') throw new Error(`registration ${registered.kind}`)
   }
+  // The tenant's view is written as the assembly's projector does; a read waits for what is in flight.
+  const view = combinationManifest({ catalog, participants: [SESSION_DIRECTORY] })
+  if (view.kind !== 'manifest') throw new Error(`the directory combination is ${view.kind}`)
+  const directory = {
+    combinationVersion: 'directory/1',
+    manifestDigest: manifestDigest(view.manifest),
+  }
+  for (const domain of Object.values(domains)) {
+    const viewed = await real.registerCombination({
+      ...domain,
+      ...directory,
+      participants: [SESSION_DIRECTORY],
+    })
+    if (viewed.kind !== 'registered') throw new Error(`the directory is ${viewed.kind}`)
+  }
+  const landing = new Set<Promise<CommitResultV2>>()
+  registerSessionProjector(real, facts => {
+    const [op] = facts.ops
+    if (op === undefined) return
+    const domain = domains['row' in op ? op.row.tenant : op.tenant]
+    if (domain === undefined) throw new Error('a projection of a tenant this world does not hold')
+    const landed = real.commit({
+      identity: {
+        ...domain,
+        operation: 'session.directory',
+        protocolVersion: '2',
+        operationKey: randomUUID(),
+        recall: 'never',
+      },
+      ...directory,
+      commands: [{ participant: SESSION_DIRECTORY, facts }],
+    })
+    landing.add(landed)
+    void landed.finally(() => landing.delete(landed))
+  })
   const commits: SeenCommit[] = []
   const seeing: SqlStorage = {
     database: real.database,
@@ -569,7 +607,10 @@ export async function openLineWorld(options: LineWorldOptions = {}) {
       return result
     },
     query: identity => real.query(identity),
-    read: (request, readOptions) => real.read(request, readOptions),
+    read: async (request, readOptions) => {
+      await Promise.all(landing)
+      return real.read(request, readOptions)
+    },
   }
   const wrapped = options.wrapStorage?.(seeing)
   const storage: SqlStorage = wrapped ?? seeing

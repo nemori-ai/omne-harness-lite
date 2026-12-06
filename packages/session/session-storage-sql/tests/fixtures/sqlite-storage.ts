@@ -89,10 +89,13 @@ import readWorkVersion from '../../src/worker/read-work-version.ts'
 import readWork from '../../src/worker/read-work.ts'
 import stateItemMigration from '../../src/worker/state-item-migration.ts'
 import attemptGrantMigration from '../../src/worker/attempt-grant-migration.ts'
-import scopeIndexMigration from '../../src/worker/scope-index-migration.ts'
 import sessionListMigration from '../../src/worker/session-list-migration.ts'
+import scopeIndexMigration from '../../src/worker/scope-index-migration.ts'
 import sessionArchiveMigration from '../../src/worker/session-archive-migration.ts'
 import sessionStandingMigration from '../../src/worker/session-standing-migration.ts'
+import directoryMigration from '../../src/worker/session-directory-migration.ts'
+import sessionDirectory from '../../src/worker/session-directory.ts'
+import directoryCacheMigration from '../../src/worker/directory-cache-migration.ts'
 import readArchivedSessions from '../../src/worker/read-archived-sessions.ts'
 import readSessionList from '../../src/worker/read-session-list.ts'
 import readScopeOwner from '../../src/worker/read-scope-owner.ts'
@@ -161,6 +164,8 @@ const MIGRATIONS: readonly MigrationModule[] = [
   sessionListMigration,
   sessionArchiveMigration,
   sessionStandingMigration,
+  directoryMigration,
+  directoryCacheMigration,
   preadmissionMigration,
   admissionAttemptMigration,
   statePartMigration,
@@ -369,6 +374,29 @@ export function createSqliteStorage(): SqliteStorage {
       }
     }
     domain.db.exec('COMMIT')
+    // The tenant domain's view follows from the commit, outside it: the fixture applies the carried
+    // projection the way the service does, in a commit of its own.
+    for (const entry of entries) {
+      const reply = entry.reply
+      if (reply.kind !== 'participated') continue
+      const response = reply.response as unknown as Record<string, JsonValue> | null
+      if (response === null) continue
+      const batch = response['batch'] as Record<string, JsonValue> | undefined
+      const directory = batch?.['directory']
+      if (directory === undefined) continue
+      sessionDirectory.execute(
+        directory as Readonly<Record<string, JsonValue>>,
+        {
+          execute: (sql: string, params: readonly SqlValue[]) => rowsOf(domain.db, sql, params),
+          requireFact: () => {
+            throw new Error('a projection reads no transaction facts')
+          },
+          provideFact: () => {
+            throw new Error('a projection provides no transaction facts')
+          },
+        } as never,
+      )
+    }
     return kept(domain, identity, finish('committed'))
   }
 
