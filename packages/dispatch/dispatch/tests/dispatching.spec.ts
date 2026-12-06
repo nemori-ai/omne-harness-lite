@@ -60,6 +60,10 @@ describe('a dispatch is accepted once and creates one session (DP-06, DP-12)', (
     expect(await w.registry.dispatch(w.ctx(), { ...ASK, instruction: 'something else' })).toEqual(
       refused('conflict'),
     )
+    expect(await w.registry.dispatch(w.ctx(), { ...ASK, agent: 'coding' })).toEqual(
+      refused('conflict'),
+    )
+    expect(w.definitions.graphAsked).toEqual([])
   })
 
   it('creates the same session again when the creation had no known result', async () => {

@@ -87,8 +87,19 @@ describe('the DynamicWorkflow declaration (C310)', () => {
     const run = definition.commands.find(item => item.name === 'run')
     expect(run?.background).toEqual({ unless: [], start: 'launch' })
     expect((run as { conditions?: readonly string[] }).conditions).toEqual(['room-below'])
+    const help = definition.commands.find(item => item.name === 'help')
+    expect(help?.background).toBeUndefined()
+    expect((help as { conditions?: readonly string[] }).conditions).toBeUndefined()
     expect(decode('run', RUN.params)).toHaveProperty('failure')
     expect(decode('run', RUN.params, 'sum up the eight items')).toEqual({ ok: RUN })
+  })
+
+  it('runs run on a checkpoint that waits for the report, and help as one call', () => {
+    for (const [name, operation] of author().registration.operations) {
+      if (operation.author.kind !== 'ordinary') throw new Error('ordinary')
+      expect(operation.author.waits, name).toEqual(name === 'run' ? [dispatchReportWait] : [])
+      expect(operation.segments === null, name).toBe(name !== 'run')
+    }
   })
 
   it('is the same whatever the operator gives it to build with', () => {
@@ -187,11 +198,37 @@ describe('the nodes a workflow has (C305)', () => {
   })
 
   it.each([
-    ['a take that waits for a person', { take: { ...GRAPH.nodes.take, wait: true } }],
+    [
+      'a take that waits for a person',
+      {
+        take: { kind: 'take', wait: true, exits: { taken: { to: 'end' }, nobody: { to: 'end' } } },
+      },
+    ],
+    [
+      'a call it does not wait for',
+      {
+        take: { kind: 'take', exits: { taken: { to: 'read' } } },
+        read: {
+          kind: 'tool',
+          name: "'Files'",
+          detach: true,
+          exits: { backgrounded: { to: 'end' }, failed: { to: 'end' }, blocked: { to: 'end' } },
+        },
+      },
+    ],
     ['a finish without its reply', { end: { kind: 'finish', exits: GRAPH.nodes.end.exits } }],
     ['a model node', { end: { kind: 'model', exits: {} } }],
   ])('refuse %s, which a loop may have', (_name, nodes) => {
     expect(parseLoopGraph(graph(nodes), WORKFLOW_NODE_CATALOG)).toHaveProperty('failure')
+  })
+
+  it('refuse those only because a workflow has no such field: the whole catalog takes them', () => {
+    const waits = {
+      kind: 'take',
+      wait: true,
+      exits: { taken: { to: 'end' }, nobody: { to: 'end' } },
+    }
+    expect(parseLoopGraph(graph({ take: waits }), LOOP_DEFINITION_CATALOG)).toHaveProperty('ok')
   })
 
   it('leave the nodes a loop has as they were', () => {

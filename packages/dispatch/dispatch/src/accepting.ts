@@ -25,6 +25,7 @@ type LoopJudged =
   | Readonly<{ fact: 'fits'; loop: NamedLoop }>
   | Readonly<{ fact: 'unfit'; detail: string }>
 const NO_LOOP: LoopJudged = { fact: 'none' }
+const NO_GRAPH: AcceptFacts['graph'] = { kind: 'none' }
 
 type Judged = Readonly<{
   facts: AcceptFacts
@@ -69,17 +70,13 @@ async function graphJudged(
   agent: string,
   seen: boolean,
 ): Promise<AcceptFacts['graph'] | null> {
-  if (request.mode !== 'workflow' || !seen) return 'none'
+  if (request.mode !== 'workflow' || !seen) return NO_GRAPH
   const asked = { graph: request.graph, agent }
   const fit = await env.definitions.graphFit(ctx.tenant, asked, ctx.session)
   return fit.kind === 'read' ? fit.value : null
 }
 
-async function factsOf(
-  env: Environment,
-  ctx: CallContext,
-  request: DispatchRequest,
-): Promise<Judged | typeof GONE | null> {
+async function dispatcherOf(env: Environment, ctx: CallContext, request: DispatchRequest) {
   const { tenant, session } = ctx
   const [row, open] = await Promise.all([
     env.sessions.row(tenant, session),
@@ -91,7 +88,19 @@ async function factsOf(
   const agent = request.mode === 'workflow' ? dispatcher.agent : request.agent
   const type = await env.definitions.typeOf(tenant, agent, session)
   if (type.kind !== 'read') return null
-  const seen = type.value !== null
+  return { dispatcher, open: open.value, agent, agentType: type.value }
+}
+
+async function factsOf(
+  env: Environment,
+  ctx: CallContext,
+  request: DispatchRequest,
+): Promise<Judged | typeof GONE | null> {
+  const found = await dispatcherOf(env, ctx, request)
+  if (found === null || !('agent' in found)) return found
+  const { dispatcher, open, agent, agentType } = found
+  const { tenant, session } = ctx
+  const seen = agentType !== null
   const [loop, graph] = await Promise.all([
     loopJudged(env, ctx, request, agent, seen),
     graphJudged(env, ctx, request, agent, seen),
@@ -104,8 +113,8 @@ async function factsOf(
     mode: request.mode,
     permitted: true,
     dispatcher,
-    agentType: type.value,
-    open: open.value,
+    agentType,
+    open,
     maxOpen: env.limits.maxOpen,
     contextCopy: copy.value.kind === 'moment' ? 'given' : copy.value.kind,
     loop: loop.fact,

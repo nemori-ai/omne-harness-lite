@@ -37,11 +37,49 @@ describe('a catalog cut down to some kinds of node and without some fields', () 
 
   it.each([
     ['a kind it does not keep', { take, read: { kind: 'model', exits: {} }, end }],
-    ['a field it goes without', { take: { ...take, wait: true }, read, end }],
-    ['the other field it goes without', { take, read: { ...read, detach: true }, end }],
+    [
+      'a field it goes without',
+      {
+        take: { ...take, wait: true, exits: { taken: { to: 'read' }, nobody: { to: 'end' } } },
+        read,
+        end,
+      },
+    ],
+    [
+      'the other field it goes without',
+      {
+        take,
+        read: {
+          ...read,
+          detach: true,
+          exits: { backgrounded: { to: 'end' }, failed: { to: 'end' }, blocked: { to: 'end' } },
+        },
+        end,
+      },
+    ],
     ['no value for a field it makes required', { take, read, end: silent }],
   ])('refuses a graph with %s', (_name, nodes) => {
     expect(parseLoopGraph(graph(nodes), narrowed)).toHaveProperty('failure')
+  })
+
+  it('takes the same graphs with those fields under the whole catalog', () => {
+    for (const nodes of [
+      {
+        take: { ...take, wait: true, exits: { taken: { to: 'read' }, nobody: { to: 'end' } } },
+        read,
+        end,
+      },
+      {
+        take,
+        read: {
+          ...read,
+          detach: true,
+          exits: { backgrounded: { to: 'end' }, failed: { to: 'end' }, blocked: { to: 'end' } },
+        },
+        end,
+      },
+    ])
+      expect(parseLoopGraph(graph(nodes), LOOP_DEFINITION_CATALOG)).toHaveProperty('ok')
   })
 
   it('drops the variants the fields it goes without would choose', () => {

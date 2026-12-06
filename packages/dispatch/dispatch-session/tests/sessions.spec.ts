@@ -506,6 +506,19 @@ describe('where the starting input of the session is', () => {
     expect(answer).toEqual({ kind: 'read', value: expected })
   })
 
+  it('says no node of the latest run that failed at one, for an ordinary dispatch', async () => {
+    const completed: InputFate = { kind: 'answered', run: RUN, terminal: 'completed' }
+    const failedAt = entry('run.terminal', {
+      terminal: { run: 'run_2', outcome: 'failed' },
+      end: { failure: { kind: 'node-failed', node: 'fan/read', diagnostic: 'no such file' } },
+    })
+    const { answer } = await fateOf(completed, [page([failedAt, said('x')])])
+    expect(answer).toEqual({
+      kind: 'read',
+      value: { kind: 'failed', detail: 'the run failed: no such file' },
+    })
+  })
+
   describe('given back by a run that failed before it said a word', () => {
     const returned: InputFate = { kind: 'pending', returnedFrom: RUN }
     const blocked = 'the model call was blocked and there is nobody to wait for'

@@ -88,6 +88,27 @@ export function createFollowing(
     return read(end.value.outcome === 'failed' ? endedBy(end.value, located) : { kind: 'waiting' })
   }
 
+  const answeredFate = async (
+    legal: LegalTenant,
+    session: SessionId,
+    fate: Extract<SessionInputFate, { kind: 'answered' }>,
+    workflow: boolean,
+  ): Promise<PortRead<InputFate>> => {
+    // A workflow is its one run: it is over when that run is, and its failure is read back with its node.
+    if (workflow)
+      return fate.terminal === 'active'
+        ? read({ kind: 'running' })
+        : byLatestEnd(legal, session, true)
+    const early = ended(fate)
+    if (early !== null) return read(early)
+    // The work can go on past its first run: it is over when the session is quiet.
+    const work = await calls.work({ tenant: legal, session }).catch(() => UNAVAILABLE)
+    if (work.kind !== 'read') return UNAVAILABLE
+    if (work.value === null) return read({ kind: 'absent' })
+    if (!quiet(work.value)) return read({ kind: 'running' })
+    return byLatestEnd(legal, session, false)
+  }
+
   return {
     async startFate(tenant, dispatch): Promise<PortRead<InputFate>> {
       const start = await startOf(tenant, dispatch)
@@ -107,21 +128,8 @@ export function createFollowing(
           return read({ kind: 'cancelled', detail: `settled by ${fate.by}` })
         case 'refused':
           return read({ kind: 'failed', detail: `refused: ${fate.reason}` })
-        case 'answered': {
-          // A workflow is its one run: it is over when that run is, and its failure is read back with its node.
-          if (workflow)
-            return fate.terminal === 'active'
-              ? read({ kind: 'running' })
-              : byLatestEnd(legal, session, true)
-          const early = ended(fate)
-          if (early !== null) return read(early)
-          // The work can go on past its first run: it is over when the session is quiet.
-          const work = await calls.work({ tenant: legal, session }).catch(() => UNAVAILABLE)
-          if (work.kind !== 'read') return UNAVAILABLE
-          if (work.value === null) return read({ kind: 'absent' })
-          if (!quiet(work.value)) return read({ kind: 'running' })
-          return byLatestEnd(legal, session, false)
-        }
+        case 'answered':
+          return answeredFate(legal, session, fate, workflow)
       }
     },
 

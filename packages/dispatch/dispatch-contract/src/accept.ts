@@ -27,7 +27,7 @@ export type AcceptFacts = Readonly<{
   contextCopy: 'given' | 'none'
   /** The loop the request names, as Agent judges it against the target definition now; `none`: it names none. */
   loop: 'none' | 'fits' | 'unfit'
-  graph: 'none' | GraphFact
+  graph: Readonly<{ kind: 'none' }> | GraphFact
 }>
 
 export type GraphFact =
@@ -40,9 +40,8 @@ export type AcceptDecision =
   | Readonly<{ kind: 'refuse'; reason: 'graph-refused'; problems: readonly string[] }>
 
 const problemsOf = ({ graph }: AcceptFacts): readonly string[] =>
-  graph !== 'none' && graph.kind === 'problems' ? graph.problems : []
-const layersOf = ({ graph }: AcceptFacts): number =>
-  graph !== 'none' && graph.kind === 'fits' ? graph.layers : 1
+  graph.kind === 'problems' ? graph.problems : []
+const layersOf = ({ graph }: AcceptFacts): number => (graph.kind === 'fits' ? graph.layers : 1)
 
 const CHECKS: readonly (readonly [(facts: AcceptFacts) => boolean, AcceptRefusal])[] = [
   [facts => !facts.permitted, 'not-permitted'],

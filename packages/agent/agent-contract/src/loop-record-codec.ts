@@ -239,6 +239,13 @@ function failure(value: unknown): Read<LoopFailure> {
     const caused = cause(value, ['diagnostic', 'at', 'cause'])
     return 'ok' in caused ? succeed({ ...caused.ok, ...common }) : caused
   }
+  return nodeFailed(value, common)
+}
+
+function nodeFailed(
+  value: Plain,
+  common: Pick<LoopFailure, 'diagnostic' | 'at' | 'cause'>,
+): Read<LoopFailure> {
   const keys = ['kind', 'category', 'failureKind', 'node', 'diagnostic', 'at', 'cause']
   const read = fields(value, keys, 'the failure')
   if (!('ok' in read)) return read

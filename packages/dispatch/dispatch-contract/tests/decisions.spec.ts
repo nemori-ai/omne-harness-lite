@@ -21,7 +21,7 @@ const sound: AcceptFacts = {
   maxOpen: 4,
   contextCopy: 'given',
   loop: 'none',
-  graph: 'none',
+  graph: { kind: 'none' },
 }
 const accept = (change: Partial<AcceptFacts>) => decideAccept({ ...sound, ...change })
 const refuse = (reason: string) => ({ kind: 'refuse', reason })
