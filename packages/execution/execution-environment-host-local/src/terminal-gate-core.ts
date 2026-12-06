@@ -455,22 +455,6 @@ export function ptyFork(module: unknown): ((...args: unknown[]) => unknown) | un
   return (...args) => Reflect.apply(fork, native, args)
 }
 
-export function forkArguments(config: Initial, paths: DriverPaths, onExit: () => void): unknown[] {
-  return [
-    '/bin/bash',
-    ['--noprofile', '--norc', '-c', shellDriver(config, paths)],
-    Object.entries(config.env).map(([key, value]) => `${key}=${value}`),
-    config.cwd,
-    config.columns,
-    config.rows,
-    -1,
-    -1,
-    false,
-    '',
-    onExit,
-  ]
-}
-
 export function ptyHandle(result: unknown): Pty | undefined {
   if (
     !record(result) ||

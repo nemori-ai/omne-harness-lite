@@ -2,10 +2,10 @@ import { execFile, spawn, type ChildProcess } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { constants } from 'node:fs'
 import { access, rm } from 'node:fs/promises'
-import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { spawnHelperPath } from '../pty.ts'
 import type { ManagedResource } from '@omne-harness/execution-environment-contract'
 import type { ScopeRef } from '@omne-harness/runtime-context-contract'
 import type { TerminalPlatform } from '../host-terminal.ts'
@@ -28,25 +28,6 @@ const gateScript = fileURLToPath(
     import.meta.url,
   ),
 )
-
-export function spawnHelperPath(): string | undefined {
-  try {
-    const require = createRequire(import.meta.url)
-    const lib = dirname(require.resolve('node-pty'))
-    const utils: unknown = require(join(lib, 'utils.js'))
-    const load: unknown =
-      typeof utils === 'object' && utils !== null
-        ? Reflect.get(utils, 'loadNativeModule')
-        : undefined
-    if (typeof load !== 'function') return undefined
-    const native: unknown = Reflect.apply(load, utils, ['pty'])
-    const dir: unknown =
-      typeof native === 'object' && native !== null ? Reflect.get(native, 'dir') : undefined
-    return typeof dir === 'string' ? resolve(lib, `${dir}/spawn-helper`) : undefined
-  } catch {
-    return undefined
-  }
-}
 
 const executable = (path: string) =>
   access(path, constants.X_OK).then(

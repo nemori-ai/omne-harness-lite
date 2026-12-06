@@ -26,9 +26,11 @@
   },
   "dependencies": {
     "@omne-harness/media-contract": "workspace:*",
-    "@omne-harness/operation-result": "workspace:*"
+    "@omne-harness/operation-result": "workspace:*",
+    "@omne-harness/sql-contract": "workspace:*"
   },
   "devDependencies": {
+    "@omne-harness/sqlite-provider": "workspace:*",
     "@types/node": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"

@@ -3,6 +3,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { mkdtempSync, mkdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
+import { localDurableFiles } from '@omne-harness/sqlite-provider'
 import canonicalize from 'canonicalize'
 import {
   capabilityId,
@@ -202,9 +203,7 @@ export async function openWorld(
     ...(options.afterPackageStep === undefined
       ? {}
       : { afterPackageStep: options.afterPackageStep }),
-    ...(options.packageDurability === undefined
-      ? {}
-      : { packageDurability: options.packageDurability }),
+    packageDurability: options.packageDurability ?? localDurableFiles,
     ...(options.uploads === undefined ? {} : { uploads: options.uploads }),
     ...(options.clock === undefined ? {} : { clock: options.clock }),
     ...(options.onCommitted === undefined ? {} : { onCommitted: options.onCommitted }),

@@ -1,3 +1,4 @@
+import { localDurableFiles } from '@omne-harness/sqlite-provider'
 import {
   chmodSync,
   existsSync,
@@ -128,6 +129,7 @@ function setup(
 ) {
   const root = 'root' in options ? options.root : scratch()
   const packages = createPublishedPackages({
+    packageDurability: localDurableFiles,
     root,
     holdingScope: 'tenant-a',
     categories: categories(options.declaration, options.judged),
