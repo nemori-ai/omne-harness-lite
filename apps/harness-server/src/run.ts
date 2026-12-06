@@ -38,6 +38,7 @@ import {
 import { loadTree, type ResolvedTree } from './plugin-tree.ts'
 import { externalSection, externalStart, offeredBy, type ExternalStart } from './external-rows.ts'
 import { PLACEHOLDER_SWAP, STUB_EXPORT, s0Profile, serveProfile, type Profile } from './profile.ts'
+import { rowsFor } from './roles.ts'
 import { checkSuspensionCommandBound } from './rows/tool-runtime/suspension-bound.ts'
 import { LAST_FALL_KEY, takeLastFall } from './process-fall.ts'
 import { PUBLISHER_KEYS_KEY } from './publisher-keys.ts'
@@ -59,6 +60,7 @@ import type {
   LifecyclePhase,
   RowId,
   RowManifest,
+  Role,
   ServiceName,
   ShutdownReport,
   StopResult,
@@ -403,6 +405,9 @@ export type RunServeOptions = Readonly<{
   instance?: Instance
   /** Row plugins an entry adds to the release ones; the lab adds its programs, the release none. */
   extraPlugins?: Readonly<Record<string, unknown>>
+  /** Which part of the assembly this process runs; absent: the distribution's profile decides. */
+  role?: Role
+  slot?: number
 }>
 
 export type ServeResult = Readonly<{
@@ -628,7 +633,8 @@ function configuredTree(
   checkToolsReplyBudget(official)
   checkSuspensionCommandBound(official)
   parseFactoryConfigs(official, factories)
-  const rows = official.map(row => rowSpecOf(row, profile, stubs.manifests, stubs.probes))
+  const assembled = options.role === undefined ? official : rowsFor(options.role, official)
+  const rows = assembled.map(row => rowSpecOf(row, profile, stubs.manifests, stubs.probes))
   return { tree, rows, disclosure }
 }
 

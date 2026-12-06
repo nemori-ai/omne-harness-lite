@@ -1,11 +1,43 @@
 import { ConfigError, distributionSchema, operatorSchema, parseBoundary } from './config-schema.ts'
-import { isDirectoryRow, type OperatorOp, type RowId, type TreeRow } from './types.ts'
+import { isDirectoryRow, type LayerSource, type OperatorOp, type PluginRow, type Role, type RowId, type TreeRow } from './types.ts'
+
+/** A parsed row keeps `roles` off the object when it named none, as the tree type promises. */
+type ParsedRow = Readonly<{
+  id: RowId
+  plugin: string
+  config: unknown
+  roles?: readonly Role[] | undefined
+}>
+
+function rowOf(parsed: ParsedRow, source: LayerSource): PluginRow {
+  return {
+    id: parsed.id,
+    plugin: parsed.plugin,
+    config: parsed.config,
+    source,
+    ...(parsed.roles === undefined ? {} : { roles: parsed.roles }),
+  }
+}
+
+type ParsedOp =
+  | Readonly<{ kind: 'replace'; id: RowId; config: unknown }>
+  | Readonly<{ kind: 'disable'; id: RowId }>
+  | Readonly<{ kind: 'insert'; after: RowId; row: ParsedRow }>
+
+function opOf(op: ParsedOp): OperatorOp {
+  return op.kind === 'insert' ? { ...op, row: rowOf(op.row, 'distribution') } : op
+}
 
 export type DisabledRow = Readonly<{ id: RowId; source: 'operator' }>
+
+/** How the release is assembled: one process, or a daemon over a storage service and workers. */
+export type AssemblyProfile = 'single' | 'daemon'
 
 export type ResolvedTree = Readonly<{
   rows: readonly TreeRow[]
   disabled: readonly DisabledRow[]
+  /** Absent: the single profile, which is what every distribution meant before roles existed. */
+  profile?: AssemblyProfile
   /** The version directories the operator named: taken without a publisher's signature. */
   named?: readonly string[]
 }>
@@ -65,13 +97,14 @@ export function loadTree(
     operatorInput === undefined
       ? { ops: [] }
       : parseBoundary(operatorSchema(pluginAllowlist), operatorInput)
-  const rows: TreeRow[] = distribution.rows.map(row => ({ ...row, source: 'distribution' }))
-  const tree = applyOperatorOps(rows, operator.ops)
+  const rows: TreeRow[] = distribution.rows.map(row => rowOf(row, 'distribution'))
+  const tree = applyOperatorOps(rows, operator.ops.map(opOf))
   const external = tree.rows.filter(isDirectoryRow).map(row => row.directory)
   const listed = 'versionDirectories' in operator ? operator.versionDirectories : undefined
+  const profile = distribution.profile ?? 'single'
   return listed === undefined && external.length === 0
-    ? tree
-    : { ...tree, named: [...(listed ?? []), ...external] }
+    ? { ...tree, profile }
+    : { ...tree, profile, named: [...(listed ?? []), ...external] }
 }
 
 function canonicalJson(value: unknown): string {

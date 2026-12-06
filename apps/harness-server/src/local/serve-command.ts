@@ -57,8 +57,36 @@ export const SERVE_OPTIONS = {
   'dependency-deadline-ms': { type: 'string' },
   'state-root': { type: 'string' },
   'install-root': { type: 'string' },
+  role: { type: 'string' },
+  slot: { type: 'string' },
   'stop-on-stdin-close': { type: 'boolean' },
 } as const
+
+export type ServeRole = 'daemon' | 'storage' | 'worker'
+
+const SERVE_ROLES: readonly ServeRole[] = ['daemon', 'storage', 'worker']
+
+export function serveRoleOf(
+  text: string | undefined,
+  slotText: string | undefined,
+): {
+  role?: ServeRole
+  slot?: number
+} {
+  if (text === undefined) {
+    if (slotText !== undefined) throw new UsageError('--slot needs --role worker')
+    return {}
+  }
+  if (!SERVE_ROLES.includes(text as ServeRole))
+    throw new UsageError(`--role must be one of ${SERVE_ROLES.join(', ')}`)
+  const role = text as ServeRole
+  if (slotText === undefined) {
+    if (role === 'worker') throw new UsageError('--role worker needs --slot')
+    return { role }
+  }
+  if (role !== 'worker') throw new UsageError(`--role ${role} takes no --slot`)
+  return { role, slot: positiveInt('slot', slotText) - 1 }
+}
 
 export type ServeValues = Readonly<{
   [
@@ -69,6 +97,8 @@ export type ServeValues = Readonly<{
       | 'drain-deadline-ms'
       | 'root-disposal-deadline-ms'
       | 'dependency-deadline-ms'
+      | 'role'
+      | 'slot'
   ]?: string
 }> &
   Readonly<{ 'stop-on-stdin-close'?: boolean }>
@@ -115,6 +145,9 @@ export type ServeInputs = Readonly<{
   publisherKeys: readonly string[]
   stateRoot: string
   port?: number
+  /** Absent: this process assembles whatever the distribution's profile says. */
+  role?: ServeRole
+  slot?: number
 }>
 
 export async function serveInputs(values: ServeValues): Promise<ServeInputs> {
@@ -150,14 +183,20 @@ export async function serveInputs(values: ServeValues): Promise<ServeInputs> {
   const layer = operator ?? local.operator
   const resolvedRoot = root ?? local.stateRoot
   if (resolvedRoot === undefined) throw new UsageError('missing --state-root')
+  const served = serveRoleOf(values.role, values.slot)
   try {
-    rolePaths({ stateRoot: resolvedRoot, role: 'single' })
+    rolePaths({
+      stateRoot: resolvedRoot,
+      role: served.role ?? 'single',
+      ...(served.slot === undefined ? {} : { slot: served.slot }),
+    })
   } catch (error) {
     if (error instanceof PathRefused) throw new UsageError(error.message)
     throw error
   }
   return {
     distribution,
+    ...served,
     ...(layer === undefined ? {} : { operator: layer }),
     readinessTimeoutMs,
     shutdownDeadlineMs,
