@@ -59,7 +59,7 @@ function askedOf(request: DispatchRequest) {
 }
 
 const definitionOf = (request: DispatchRequest): string | null =>
-  request.mode === 'workflow' && 'definition' in request ? request.definition : null
+  'definition' in request ? request.definition : null
 
 async function definedOf(
   env: Environment,
@@ -74,7 +74,6 @@ async function definedOf(
 }
 
 function graphOf(request: DispatchRequest, defined: Defined) {
-  if (request.mode !== 'workflow') return undefined
   if ('graph' in request) return request.graph
   return defined.kind === 'found' ? defined.held.graph : undefined
 }

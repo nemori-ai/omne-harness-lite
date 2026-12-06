@@ -35,13 +35,9 @@ function canonicalBody(rules: WorkflowRules, written: object): Read<JsonValue> {
     const { code, reason } = decoded.failure
     return said(code === 'invalid-graph' ? reason : `${WORKFLOW_FILE}: ${reason}`)
   }
-  const { description, input, outcome, ...rest } = decoded.ok
-  const kept = {
-    ...rest,
-    ...(description === '' ? {} : { description }),
-    ...(input === null ? {} : { input }),
-    ...(outcome === null ? {} : { outcome }),
-  }
+  const kept = Object.fromEntries(
+    Object.entries(decoded.ok).filter(([, value]) => value !== null && value !== ''),
+  )
   const canonical = readBodyText(JSON.stringify(kept), GRAPH_BODY_LIMITS)
   return canonical.kind === 'ok' ? succeed(canonical.value) : said(TOO_LARGE)
 }

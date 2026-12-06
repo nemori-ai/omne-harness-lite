@@ -371,6 +371,11 @@ describe('the request a call of the engine is to the driver', () => {
       ],
       [
         'workflow',
+        { name: 7, input: 'x' },
+        'name is not the name of a workflow definition, or input is not text',
+      ],
+      [
+        'workflow',
         { name: 'triage', input: 7 },
         'name is not the name of a workflow definition, or input is not text',
       ],

@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { digestBytes, judgePackageContent, type PackageReader } from '@omne-harness/assets'
+import {
+  digestBytes,
+  judgePackageContent,
+  readBodyText,
+  type PackageReader,
+} from '@omne-harness/assets'
 import { writeJsonText } from '@omne-harness/json-text'
 import {
   LOOP_DEFINITION_CATALOG,
@@ -67,6 +72,21 @@ outcome: { type: object, properties: { city: { type: string } }, required: [city
 Give it the items as JSON.
 `
 const GRAPH_TEXT = JSON.stringify(GRAPH)
+
+const LIMITS = {
+  maxBytes: 100_000,
+  maxDepth: 20,
+  maxItems: 1000,
+  maxMembers: 80,
+  maxStringLength: 20_000,
+  maxNumberLength: 100,
+}
+
+function stored(value: object) {
+  const read = readBodyText(JSON.stringify(value), LIMITS)
+  if (read.kind !== 'ok') throw new Error(read.kind)
+  return read.value
+}
 
 const judge = (files: Readonly<Record<string, string>>, name = 'triage') =>
   judgePackageContent(workflowBodyContract(RULES), packageOf(files), name)
@@ -159,6 +179,12 @@ describe('the workflow definition category', () => {
     if (!('ok' in judged)) throw new Error(JSON.stringify(judged.failure))
     expect(contract.judge(judged.ok.body)).toEqual({ ok: true })
     expect(contract.judge({ name: 'triage' })).toMatchObject({ ok: false })
+    const whole = { name: 'triage', summary: 'Sorts the items it is given.', graph: GRAPH }
+    expect(contract.judge(stored(whole))).toEqual({ ok: true })
+    expect(contract.judge(stored({ ...whole, points: [] }))).toEqual({
+      ok: false,
+      rejected: 'unknown-field',
+    })
     expect(contract.summarize?.(judged.ok.body)).toMatchObject({
       title: 'triage',
       description: 'Sorts the items it is given.',

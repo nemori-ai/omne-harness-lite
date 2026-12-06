@@ -174,6 +174,8 @@ describe('the DynamicWorkflow declaration (C310)', () => {
     expect(guide).toContain(loopGraphGuide(WORKFLOW_NODE_CATALOG).join('\n'))
     expect(guide).not.toContain('- model (')
     expect(guide).toContain('lists every place')
+    expect(guide).toContain('or the name of a published workflow definition')
+    expect(guide).toContain('an agent node or a workflow node needs two layers')
     expect(commandGuide(definition, 'run')).toContain('"input"')
   })
 })

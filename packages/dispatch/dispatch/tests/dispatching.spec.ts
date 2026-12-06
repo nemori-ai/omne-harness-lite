@@ -382,6 +382,17 @@ describe('a workflow asked for by the name of a workflow definition (C309)', () 
     expect(w.store.rows(TENANT)).toEqual([])
   })
 
+  it('asked again under the same call it is recalled with the shape of the outcome its definition declared when it was accepted', async () => {
+    const w = world()
+    w.definitions.workflow('triage', { ...HELD, outcome: SHAPE })
+    const first = valueOf(await w.registry.dispatch(w.ctx(), NAMED))
+    expect(await w.registry.dispatch(w.ctx(), NAMED)).toMatchObject({
+      kind: 'done',
+      recalled: true,
+      value: { id: first.id, shape: SHAPE },
+    })
+  })
+
   it('asked again under the same call it is recalled with the version it was accepted with, though the definition changed since; another name or a graph under that call is a conflict', async () => {
     const w = world()
     w.definitions.workflow('triage', HELD)
