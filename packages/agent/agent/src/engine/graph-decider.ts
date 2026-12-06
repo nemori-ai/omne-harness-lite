@@ -5,10 +5,12 @@ import {
   unattendedLoopGraph,
   type LoopAttendance,
   type LoopData,
+  type LoopFinalStanding,
   type LoopGraph,
   type LoopRecordView,
 } from '@omne-harness/agent-contract'
 import {
+  finalStanding,
   standing,
   start,
   step,
@@ -148,6 +150,14 @@ export class GraphDecider {
       this.follow(asked, call, heard)
     }
     return this.asked(view)
+  }
+
+  standingAfter(
+    view: Recorded,
+    answers: Pick<ReadonlyMap<number, LoopData>, 'get'>,
+  ): LoopFinalStanding {
+    this.wake(view, answers)
+    return finalStanding(this.graph, this.state)
   }
 
   standing(): Readonly<{ graph: LoopStanding; detached: readonly DetachedStanding[] }> {

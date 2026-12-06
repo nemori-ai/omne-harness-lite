@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createLoopRuntime, OFFICIAL_LOOP, type AgentMeasureEvent } from '@omne-harness/agent'
 import { createTestAgentDependencies } from '@omne-harness/agent/testing'
-import { straightLoop } from '@omne-harness/agent-contract/testing'
+import { straightLoop, NO_STANDING } from '@omne-harness/agent-contract/testing'
 import type {
   AgentExecutionHandle,
   AgentExecutionId,
@@ -40,7 +40,7 @@ const ENDED_FAILED: readonly LoopRecordEntry[] = [
     kind: 'adopted',
     adoption: { name: 'default', version: 'v1', attendance: 'attended', closing: 'custody' },
   },
-  { kind: 'finished', outcome: { kind: 'fail', failure: FAILURE } },
+  { kind: 'finished', standing: NO_STANDING, outcome: { kind: 'fail', failure: FAILURE } },
 ]
 const PAGE = { kind: 'page', events: [], next: null } as const
 const loose = (value: unknown) => value as never
@@ -466,6 +466,7 @@ describe('closing an execution out without taking it up (Agent SPEC「终态之�
     })
   const finished: LoopRecordEntry = {
     kind: 'finished',
+    standing: NO_STANDING,
     outcome: { kind: 'fail', failure: FAILURE },
   }
   const ended = recordOf(finished)

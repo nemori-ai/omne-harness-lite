@@ -1,8 +1,11 @@
 import {
   loopExitRoutes,
   loopNodeExits,
+  type LoopExitCount,
+  type LoopFinalStanding,
   type LoopGraph,
   type LoopRegion,
+  type LoopShareCount,
 } from '@omne-harness/agent-contract'
 import { mapAt, type LoopEngineState, type LoopRegionState } from './state.ts'
 
@@ -55,6 +58,25 @@ function regionStanding(
     return waiting.ends[share]?.how ?? 'unopened'
   })
   return { node, call, walked: walkedOf(graph, walked), shares }
+}
+
+/** Where the execution ended on the graph: every exit of every node in the graph's order, a map's body after it, and the count of each; then how the shares of each map ended. */
+export function finalStanding(graph: LoopGraph, { tally }: LoopEngineState): LoopFinalStanding {
+  const exits: LoopExitCount[] = []
+  const shares: LoopShareCount[] = []
+  const counted = (region: LoopRegion, path: string): void => {
+    for (const [name, node] of Object.entries(region.nodes)) {
+      const at = `${path}${name}`
+      for (const [exit] of loopNodeExits(node))
+        exits.push({ node: at, exit, times: tally.exits[at]?.[exit] ?? 0 })
+      if (node.kind !== 'map') continue
+      const ends = tally.shares[at] ?? { returned: 0, raised: 0, withdrawn: 0 }
+      shares.push({ node: at, ...ends })
+      counted(node.body, `${at}/`)
+    }
+  }
+  counted(graph, '')
+  return { exits, shares }
 }
 
 /** Where the execution stands on the graph, computed from its state alone. */

@@ -39,7 +39,17 @@ type Shares = {
   ends: (LoopShareEnd | null)[]
   won: number | null
 }
-type State = { issued: number; withdrawals: number[]; root: Region; fault: LoopFault | null }
+type Tally = {
+  exits: Record<string, Record<string, number>>
+  shares: Record<string, Record<LoopShareEnd['how'], number>>
+}
+type State = {
+  issued: number
+  withdrawals: number[]
+  root: Region
+  fault: LoopFault | null
+  tally: Tally
+}
 type Run = {
   state: State
   calls: LoopEngineCall[]
@@ -74,6 +84,9 @@ function placeOf({ region, within }: Spot): LoopPlace {
     shares.unshift({ map: up.of.region.node, share: up.share })
   return { shares, node: region.node }
 }
+
+const pathOf = (spot: Spot): string =>
+  [...placeOf(spot).shares.map(({ map }) => map), spot.region.node].join('/')
 
 const faulted = (spot: Spot, exit: string | null, source: string | null, reason: string) =>
   new Faulted({ kind: 'evaluation', place: placeOf(spot), exit, source, reason })
@@ -130,6 +143,8 @@ function left(spot: Spot, outcome: string, answer: LoopData): string {
   const values = Object.entries(set).map(
     ([name, source]) => [name, valueOf(spot, outcome, source, answer)] as const,
   )
+  const taken = (spot.run.state.tally.exits[pathOf(spot)] ??= {})
+  taken[outcome] = (taken[outcome] ?? 0) + 1
   const key = walkedKey(region.node, outcome, at)
   const times = region.walked[key] ?? 0
   const spent = back?.by === 'count' && times >= back.max ? back.exhausted : null
@@ -143,6 +158,8 @@ function leave(spot: Spot, outcome: string, answer: LoopData): void {
 }
 
 function ended({ of, node, shares, share }: Share, end: LoopShareEnd): void {
+  const how = (of.run.state.tally.shares[pathOf(of)] ??= { returned: 0, raised: 0, withdrawn: 0 })
+  how[end.how] += 1
   shares.ends[share] = end
   delete shares.open[share]
   if (node.join === 'first' && end.how === 'returned') {
@@ -258,7 +275,7 @@ export function start(graph: LoopGraph, budget: LoopBudget): LoopAdvance {
     walked: {},
     waiting: { for: 'nothing' },
   } as const
-  const before = { issued: 0, withdrawals: [], root, fault: null }
+  const before = { issued: 0, withdrawals: [], root, fault: null, tally: { exits: {}, shares: {} } }
   const top = runOf(graph, before, budget)
   return walked(top, before, () => void top.run.pending.push({ spot: top, to: graph.start }))
 }

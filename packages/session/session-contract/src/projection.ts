@@ -307,8 +307,11 @@ function endedEntries(
     outcome: consequence.outcome,
     evidence: consequence.disposition,
   }
-  if (draft.run.kind !== 'active' || draft.run.run !== observation.run)
-    return [encodeEntry({ kind: 'history.annotated', run: observation.run, terminal }, origin)]
+  if (draft.run.kind !== 'active' || draft.run.run !== observation.run) {
+    const standing = consequence.end?.standing
+    const annotation = { kind: 'history.annotated', run: observation.run, terminal } as const
+    return [encodeEntry(standing === undefined ? annotation : { ...annotation, standing }, origin)]
+  }
   const sequence = observation.sequence
   const entries = terminalEntries(draft, terminal, observation.source, { ...consequence, sequence })
   return entries.map(entry => ({ ...entry, origin }))

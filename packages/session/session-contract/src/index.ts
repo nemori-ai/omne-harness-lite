@@ -59,6 +59,7 @@ export type {
   RoutedInput,
   RunEnd,
   RunFailure,
+  RunStanding,
   RunState,
   RunTerminal,
   ScopeReleaseDisposition,

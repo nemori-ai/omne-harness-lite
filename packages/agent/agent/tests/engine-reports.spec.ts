@@ -1,3 +1,4 @@
+import { NO_STANDING } from '@omne-harness/agent-contract/testing'
 import { describe, expect, it } from 'vitest'
 import type {
   Failure,
@@ -29,10 +30,14 @@ const ADOPTED: LoopRecordEntry = {
   kind: 'adopted',
   adoption: { name: 'script', version: 'v1', attendance: 'attended', closing: 'custody' },
 }
-const FAILED: LoopRecordEntry = { kind: 'finished', outcome: { kind: 'fail', failure: FAILURE } }
+const FAILED: LoopRecordEntry = {
+  kind: 'finished',
+  standing: NO_STANDING,
+  outcome: { kind: 'fail', failure: FAILURE },
+}
 const CANCELLED: readonly LoopRecordEntry[] = [
   { kind: 'cancelled', control: operation('cancel-1') },
-  { kind: 'finished', outcome: { kind: 'cancelled' } },
+  { kind: 'finished', standing: NO_STANDING, outcome: { kind: 'cancelled' } },
 ]
 const DOWN = { kind: 'unavailable', owner: 'agentConditions', diagnostic: 'down' } as const
 

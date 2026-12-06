@@ -12,7 +12,7 @@ import type {
   PendingCall,
   ProducedResult as AgentResult,
 } from '@omne-harness/agent-contract'
-import { loopRunFailureOf } from './journal-loop.ts'
+import { loopRunFailureOf, loopStandingOf } from './journal-loop.ts'
 import { resolveModelInvocationRef } from '@omne-harness/model-contract'
 import { resolveToolInvocationRef } from '@omne-harness/tool-contract'
 import { uninterpretedCalls } from '@omne-harness/session-contract'
@@ -134,9 +134,12 @@ function takenConsequences(
 
 function runEndOf(execution: MemoryExecution): RunEnd | null {
   if (execution.state.kind !== 'ended') return null
+  const { loop } = execution
+  const standing = loop === null ? null : loopStandingOf(loop)
   return {
     conclusion: execution.state.conclusion.kind,
-    failure: execution.loop === null ? null : loopRunFailureOf(execution.loop),
+    failure: loop === null ? null : loopRunFailureOf(loop),
+    ...(standing === null ? {} : { standing }),
   }
 }
 

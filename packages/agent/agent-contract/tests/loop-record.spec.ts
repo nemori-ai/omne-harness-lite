@@ -1,3 +1,4 @@
+import { NO_STANDING } from '@omne-harness/agent-contract/testing'
 import { describe, expect, it } from 'vitest'
 import type { ModelCallId, ModelFault } from '@omne-harness/model-contract'
 import {
@@ -148,6 +149,7 @@ const FAULT: ModelFault = {
 }
 const finished = (outcome: 'complete' | 'cancelled' | 'fail'): LoopRecordEntry => ({
   kind: 'finished',
+  standing: NO_STANDING,
   outcome: outcome === 'fail' ? { kind: 'fail', failure: FAILURE } : { kind: outcome },
 })
 
@@ -343,6 +345,7 @@ describe('folding a loop execution record', () => {
   it('finishes only with every responsibility handed over, and only as its state allows', () => {
     expect(view([ADOPTED, finishing(1), finished('complete')]).state).toEqual({
       kind: 'finished',
+      standing: NO_STANDING,
       outcome: { kind: 'complete' },
     })
     expect(breaks([ADOPTED, finished('complete')])).toEqual({ at: 1, rule: 'finish-outcome' })
@@ -528,7 +531,11 @@ describe("Agent's points on a loop execution record", () => {
   it('let the observers of the end conclude after it, and nothing else', () => {
     const after = 'after_terminal' as const
     const ended = [ADOPTED, finishing(1), agentPass(1, after, ['m', 'n']), finished('complete')]
-    expect(view(ended).state).toEqual({ kind: 'finished', outcome: { kind: 'complete' } })
+    expect(view(ended).state).toEqual({
+      kind: 'finished',
+      standing: NO_STANDING,
+      outcome: { kind: 'complete' },
+    })
     const observed = [...ended, agentMember(1, after, 0), agentMember(1, after, 1)]
     expect(breaks([...observed, agentPassed(1, after)])).toBeNull()
     expect(view([...observed, agentPassed(1, after)]).passes.at(-1)?.outcome).toBe('go')
@@ -1561,6 +1568,7 @@ describe('compaction on a loop execution record', () => {
       },
       {
         kind: 'finished',
+        standing: NO_STANDING,
         outcome: {
           kind: 'fail',
           failure: {

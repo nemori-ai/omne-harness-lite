@@ -1,3 +1,4 @@
+import { NO_STANDING } from '@omne-harness/agent-contract/testing'
 import {
   decodeAgentExecutionId,
   decodeAgentInstanceId,
@@ -293,7 +294,7 @@ export async function endCancelled(
     expected: current.revision,
     append: [
       { kind: 'cancelled', control },
-      { kind: 'finished', outcome: { kind: 'cancelled' } },
+      { kind: 'finished', standing: NO_STANDING, outcome: { kind: 'cancelled' } },
     ],
     events: [],
     effects: [],

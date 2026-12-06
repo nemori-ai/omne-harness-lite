@@ -23,6 +23,7 @@ import {
   type LoopRecordView,
   type PendingCall,
   type StepId,
+  type LoopFinalStanding,
 } from '@omne-harness/agent-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { RunFailure } from '@omne-harness/session-contract'
@@ -604,6 +605,11 @@ const failureOf = (loop: LoopExecution['loop']) => {
 
 const adoptedLoop = (pin: LoopExecution['loop']['view']['adoption']) =>
   'digest' in pin ? pin.digest : pin.name
+
+export function loopStandingOf(loop: LoopExecution['loop']): LoopFinalStanding | null {
+  const { state } = loop.view
+  return state.kind === 'finished' ? state.standing : null
+}
 
 export function loopRunFailureOf(loop: LoopExecution['loop']): RunFailure | null {
   const failure = failureOf(loop)

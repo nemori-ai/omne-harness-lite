@@ -4,6 +4,7 @@ import type { ActionId } from './identity.ts'
 import type { LoopAct, LoopSlot } from './loop-act.ts'
 import type { LoopRecordBreak, LoopRecordRule } from './loop-record-rules.ts'
 import type { LoopOutcome } from './loop-outcome.ts'
+import type { LoopFinalStanding } from './loop-record-shape.ts'
 export * from './loop-record-shape.ts'
 import { NEEDS_COMPACTION } from './loop-record-shape.ts'
 import type {
@@ -228,7 +229,7 @@ const RULES: { readonly [K in LoopRecordEntry['kind']]: Rule<K> } = {
     draft.state = { kind: 'cancelled', control: entry.control }
     return null
   },
-  finished: (draft, entry) => finished(draft, entry.outcome),
+  finished: (draft, entry) => finished(draft, entry.outcome, entry.standing),
   voided: (draft, entry) => voidedIntent(draft, entry),
   'live-ended': (draft, entry) => liveEnded(draft, entry.call),
   stopping: (draft, entry) => stopping(draft, entry.call, entry.action),
@@ -763,13 +764,13 @@ function actHeld(draft: Draft, call: CallNo, action: ActionId, why: 'background'
   return null
 }
 
-function finished(draft: Draft, outcome: LoopOutcome): Step {
+function finished(draft: Draft, outcome: LoopOutcome, standing: LoopFinalStanding): Step {
   const cancelled = draft.state.kind === 'cancelled'
   if (cancelled !== (outcome.kind === 'cancelled')) return 'finish-outcome'
   if (outcome.kind === 'complete' && !draft.calls.some(finishCalled)) return 'finish-outcome'
   if (loopObligations(draft).length > 0 || (!cancelled && draft.passes.some(passOpenAtEnd)))
     return 'obligations-open'
-  draft.state = { kind: 'finished', outcome }
+  draft.state = { kind: 'finished', outcome, standing }
   return null
 }
 

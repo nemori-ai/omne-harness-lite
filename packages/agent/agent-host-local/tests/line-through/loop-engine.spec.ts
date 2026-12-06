@@ -22,7 +22,7 @@ import {
   agentLoopJournalKey,
   agentMaterialsKey,
 } from '@omne-harness/agent-cordis-contract/cordis'
-import { appendedTo, fedInline, heardBy, listen } from './loop-world.ts'
+import { appendedTo, fedInline, heardBy, listen, loopJournal } from './loop-world.ts'
 import { ok } from './world.ts'
 import {
   openW2World,
@@ -68,6 +68,19 @@ async function openLooped(
   listen(w)
   loops.choose(chosen)
   return w
+}
+
+// What each opening pins, as it is opened: once the round ends the record may be settled and gone.
+function pinsOf(w: W2World): unknown[] {
+  const journal = loopJournal(w) as { openLoop: AgentLoopJournal<unknown>['openLoop'] }
+  const pinned: unknown[] = []
+  const open = journal.openLoop.bind(journal)
+  journal.openLoop = async input => {
+    const answer = await open(input)
+    if ('ok' in answer) pinned.push(input.adoption)
+    return answer
+  }
+  return pinned
 }
 
 async function recordOf(w: W2World) {
@@ -128,6 +141,7 @@ describe('a session that chose a loop', () => {
     const loops = loopsOf({}, {}, { handed })
     const w = await openW2World({ model: silent, tool: slowRead, loops })
     worlds.push(w)
+    const pinned = pinsOf(w)
     loops.choose({ digest })
     await w.createSession(
       'loop-handed',
@@ -138,11 +152,7 @@ describe('a session that chose a loop', () => {
     expect(await w.lastOutcome()).toBe('completed')
     expect(w.tools.invoke.calls).toHaveLength(1)
     expect(w.modelCalls).toEqual([])
-    const record = await recordOf(w)
-    expect(record.entries[0]).toEqual({
-      kind: 'adopted',
-      adoption: { digest, attendance: 'attended', closing: 'custody' },
-    })
+    expect(pinned).toEqual([{ digest, attendance: 'attended', closing: 'custody' }])
   })
 
   it('is driven by its decider: one input taken, one tool call, the reply in history', async () => {
@@ -1104,6 +1114,7 @@ describe("Agent's points on the new loop", () => {
     expect(JSON.parse(await failureOf(w))).toEqual({
       conclusion: 'fail',
       failure: { kind: 'extension-stop' },
+      standing: expect.any(Object),
     })
     const warned = w.warnings.filter(line => line.startsWith('agent run ended with a failure'))
     expect(warned).toHaveLength(1)

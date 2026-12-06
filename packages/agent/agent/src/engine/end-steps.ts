@@ -159,7 +159,8 @@ export class EndSteps<P, B extends ContentBlock> {
     if (this.host.controlsOwed) return 'idle'
     const observers = await this.observers(call)
     if ('failure' in observers) return this.host.unless(observers.failure)
-    const step = await this.written(read, call, asked ? 'finish' : 'stopped', observers.ok, ending)
+    const at = { call, phase: asked ? 'finish' : 'stopped' }
+    const step = await this.written(read, view, at, observers.ok, ending)
     if (step !== 'changed') return step
     return asked ? this.refused(read) : 'progress'
   }
@@ -218,7 +219,7 @@ export class EndSteps<P, B extends ContentBlock> {
     const phase = `cancel-${view.length}`
     if (open)
       return entries.length > 0 ? this.host.commit(read, 0, phase, { append: entries }) : 'idle'
-    const step = await this.written(read, 0, phase, entries, { kind: 'cancelled' })
+    const step = await this.written(read, view, { call: 0, phase }, entries, { kind: 'cancelled' })
     return step === 'changed' ? 'idle' : step
   }
 
@@ -275,15 +276,17 @@ export class EndSteps<P, B extends ContentBlock> {
     }
   }
 
-  private written(
+  private async written(
     read: LoopRecordRead,
-    call: number,
-    phase: string,
+    view: LoopRecordView,
+    at: Readonly<{ call: number; phase: string }>,
     before: readonly LoopRecordEntry[],
     outcome: Ending,
   ): Promise<Committed> {
-    const finished: LoopRecordEntry = { kind: 'finished', outcome }
-    return this.host.write(read, call, phase, { append: [...before, finished] })
+    const standing = await this.host.standingAtEnd(read, view)
+    if ('failure' in standing) return this.host.unless(standing.failure)
+    const finished: LoopRecordEntry = { kind: 'finished', outcome, standing: standing.ok }
+    return this.host.write(read, at.call, at.phase, { append: [...before, finished] })
   }
 
   private async observers(call: number): Promise<Outcome<LoopRecordEntry[], Failure>> {

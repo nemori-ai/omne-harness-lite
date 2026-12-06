@@ -106,7 +106,7 @@ describe('a cancel that takes effect after a node fault (Agent SPEC 169, 178)', 
       return landed.some(entry => entry.kind === 'finished')
     }, 30_000)
     expect(landed.filter(entry => entry.kind === 'finished')).toEqual([
-      { kind: 'finished', outcome: { kind: 'cancelled' } },
+      { kind: 'finished', outcome: { kind: 'cancelled' }, standing: expect.any(Object) },
     ])
     await w.until(async () => {
       if (w.clock.pending().length > 0)

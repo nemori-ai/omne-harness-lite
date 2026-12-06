@@ -227,6 +227,7 @@
 - `LoopDefinitions` · `loop-ports.d.ts`
 - `LoopEffectTarget` · `loop-record-shape.d.ts`
 - `LoopExit` · `loop-graph.d.ts`
+- `LoopExitCount` · `loop-record-shape.d.ts`
 - `LoopExtensionDeclaration` · `extensions.d.ts`
 - `LoopExtensionImplementation` · `extensions.d.ts`
 - `LoopFacts` · `loop-fit.d.ts`
@@ -234,6 +235,7 @@
 - `LoopFailureCause` · `loop-outcome.d.ts`
 - `LoopField` · `loop-graph.d.ts`
 - `LoopFieldRule` · `loop-catalog.d.ts`
+- `LoopFinalStanding` · `loop-record-shape.d.ts`
 - `LoopFinishTarget` · `loop-record-shape.d.ts`
 - `LoopFit` · `loop-fit.d.ts`
 - `LoopGraph` · `loop-graph.d.ts`
@@ -285,6 +287,7 @@
 - `LoopReturnNode` · `loop-graph.d.ts`
 - `LoopRoute` · `loop-graph.d.ts`
 - `LoopSelection` · `loop-ports.d.ts`
+- `LoopShareCount` · `loop-record-shape.d.ts`
 - `LoopSlot` · `loop-act.d.ts`
 - `LoopStanding` · `loop-fit.d.ts`
 - `LoopVerdict` · `loop-act.d.ts`
@@ -490,6 +493,7 @@
 - `LoopEnd` · `testing-graphs.d.ts`
 - `LoopStep` · `testing-graphs.d.ts`
 - `MemoryAgentJournalEntries` · `testing-journal-entries.d.ts`
+- `NO_STANDING` · `testing-graphs.d.ts`
 - `ReceivedCommitFixture` · `testing-received-fixture.d.ts`
 - `RecordFault` · `testing-journal-entries.d.ts`
 - `RequiredReceivedCommits` · `testing-received-fixture.d.ts`
@@ -3701,6 +3705,7 @@ export type LoopRecordEntry = Readonly<{
 }> | Readonly<{
     kind: 'finished';
     outcome: LoopOutcome;
+    standing: LoopFinalStanding;
 }> | Readonly<{
     kind: 'voided';
     call: CallNo;
@@ -3760,6 +3765,22 @@ export type LoopRecordState = Readonly<{
 }> | Readonly<{
     kind: 'finished';
     outcome: LoopOutcome;
+    standing: LoopFinalStanding;
+}>;
+export type LoopExitCount = Readonly<{
+    node: string;
+    exit: string;
+    times: number;
+}>;
+export type LoopShareCount = Readonly<{
+    node: string;
+    returned: number;
+    raised: number;
+    withdrawn: number;
+}>;
+export type LoopFinalStanding = Readonly<{
+    exits: readonly LoopExitCount[];
+    shares: readonly LoopShareCount[];
 }>;
 export type AgentPass = Readonly<{
     call: number;
@@ -4858,7 +4879,8 @@ export declare function sampleCompactionInput(): CompactionInput;
 
 ```ts
 import type { LoopPointDeclaration } from './loop-definition.ts';
-import type { LoopData } from './loop-record.ts';
+import type { LoopData, LoopFinalStanding } from './loop-record.ts';
+export declare const NO_STANDING: LoopFinalStanding;
 export declare const HEARD_POINT: LoopPointDeclaration;
 export declare const hearThen: (to: string) => LoopData;
 export type LoopStep = 'take' | 'hear' | 'model' | 'act' | 'compact' | readonly [
@@ -5348,5 +5370,5 @@ export type { ReceivedCommitFixture, RequiredReceivedCommits } from './testing-r
 export { describeMaterial, entryPage, materialDigest, receivedEntriesOf, } from './testing-journal-reads.ts';
 export { sampleCompactionInput, sampleCompactionAdoption } from './testing-compaction.ts';
 export { graphLoops, unchosenLoops } from './testing-loops.ts';
-export { HEARD_POINT, hearThen, reactLoop, straightLoop, type LoopEnd, type LoopStep, } from './testing-graphs.ts';
+export { HEARD_POINT, NO_STANDING, hearThen, reactLoop, straightLoop, type LoopEnd, type LoopStep, } from './testing-graphs.ts';
 ```

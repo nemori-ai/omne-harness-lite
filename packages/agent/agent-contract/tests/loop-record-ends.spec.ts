@@ -1,3 +1,4 @@
+import { NO_STANDING } from '@omne-harness/agent-contract/testing'
 import { describe, expect, it } from 'vitest'
 import { decodeLoopRecordEntry } from '@omne-harness/agent-contract'
 
@@ -32,9 +33,46 @@ describe('the end a loop asks for, as the record holds it', () => {
       })
   })
 
+  it('reads back the standing an execution ended with, and refuses one that is not counts by node', () => {
+    const standing = {
+      exits: [
+        { node: 'take', exit: 'taken', times: 3 },
+        { node: 'fan/work', exit: 'failed', times: 0 },
+      ],
+      shares: [{ node: 'fan', returned: 2, raised: 1, withdrawn: 0 }],
+    }
+    const entry = { kind: 'finished', outcome: { kind: 'complete' }, standing }
+    expect(decodeLoopRecordEntry(JSON.parse(JSON.stringify(entry)))).toEqual({ ok: entry })
+    const refused = (wrong: unknown) => decodeLoopRecordEntry({ ...entry, standing: wrong })
+    expect(refused({ ...standing, more: [] })).toEqual({
+      failure: 'the standing has the field "more"',
+    })
+    expect(refused({ ...standing, exits: [{ node: 'take', exit: 'taken', times: -1 }] })).toEqual({
+      failure: 'the times of an exit count is not a whole number from 0',
+    })
+    expect(
+      refused({ ...standing, exits: [{ node: 'take', exit: 'taken', times: 1, call: 2 }] }),
+    ).toEqual({
+      failure: 'an exit count has the field "call"',
+    })
+    expect(
+      refused({ ...standing, shares: [{ node: '', returned: 0, raised: 0, withdrawn: 0 }] }),
+    ).toEqual({
+      failure: 'the node of a share count is not text',
+    })
+    expect(refused({ ...standing, shares: [{ node: 'fan', returned: 0, raised: 0 }] })).toEqual({
+      failure: 'the withdrawn shares of a share count is not a whole number from 0',
+    })
+    expect(refused({ exits: {}, shares: [] })).toEqual({ failure: 'the exit counts is not a list' })
+    expect(decodeLoopRecordEntry({ kind: 'finished', outcome: { kind: 'complete' } })).toEqual({
+      failure: 'the standing is not an object',
+    })
+  })
+
   it('reads an execution that ended on its limit of transitions in one wake', () => {
     const entry = {
       kind: 'finished',
+      standing: NO_STANDING,
       outcome: { kind: 'fail', failure: { kind: 'guard', limit: 'transitions', ...failure } },
     }
 

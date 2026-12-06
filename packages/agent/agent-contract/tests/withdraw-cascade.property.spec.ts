@@ -1,3 +1,4 @@
+import { NO_STANDING } from '@omne-harness/agent-contract/testing'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import {
@@ -75,7 +76,10 @@ function written(
     case 'close': {
       if (exec !== 'interrupting') return null
       const refused = calls.includes('started') ? 'obligations-open' : null
-      return { entries: [{ kind: 'finished', outcome: { kind: 'cancelled' } }], refused }
+      return {
+        entries: [{ kind: 'finished', standing: NO_STANDING, outcome: { kind: 'cancelled' } }],
+        refused,
+      }
     }
   }
   const call = move.at + 1

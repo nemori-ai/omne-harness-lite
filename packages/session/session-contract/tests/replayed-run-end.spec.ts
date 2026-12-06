@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { RunFailure, SessionLogConsequence } from '@omne-harness/session-contract'
+import type { RunFailure, RunStanding, SessionLogConsequence } from '@omne-harness/session-contract'
 import { evidence, operationId, refused, succeeded } from '@omne-harness/session-contract/testing'
 import { open } from './scene.ts'
 
@@ -13,7 +13,7 @@ const NO_REPLY = {
 
 // A second operation is refused for being another one, after the consequences were read: which field is
 // refused says whether the end was.
-async function endedTwice(failure: unknown) {
+async function endedTwice(failure: unknown, standing?: unknown) {
   const s = await open()
   const { run } = await s.active()
   const observation = {
@@ -29,7 +29,11 @@ async function endedTwice(failure: unknown) {
         outcome: 'failed',
         cause: null,
         disposition: evidence('failed'),
-        end: { conclusion: 'fail', failure: failure as RunFailure },
+        end: {
+          conclusion: 'fail',
+          failure: failure as RunFailure,
+          ...(standing === undefined ? {} : { standing: standing as RunStanding }),
+        },
       },
     ] satisfies readonly SessionLogConsequence[],
   }
@@ -56,5 +60,23 @@ describe('the end of a Run, observed again', () => {
     ],
   ])('%s is refused by its field', async (_name, failure, field) => {
     expect(await endedTwice(failure)).toMatchObject({ kind: 'invalid', field })
+  })
+
+  it('a standing is kept without being read into', async () => {
+    expect(await endedTwice(NODE, { anything: ['Agent', 'counted'] })).toMatchObject({
+      kind: 'invalid',
+      field: 'operation',
+    })
+  })
+
+  it.each([
+    ['a list', []],
+    ['nothing', null],
+    ['text', 'take'],
+  ])('a standing that is %s is refused by its field', async (_name, standing) => {
+    expect(await endedTwice(NODE, standing)).toMatchObject({
+      kind: 'invalid',
+      field: 'ended.end.standing',
+    })
   })
 })

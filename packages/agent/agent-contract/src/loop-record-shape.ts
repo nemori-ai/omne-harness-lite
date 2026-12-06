@@ -207,7 +207,7 @@ export type LoopRecordEntry =
       why: 'background' | 'cancel'
     }>
   | Readonly<{ kind: 'cancelled'; control: AgentOperationId }>
-  | Readonly<{ kind: 'finished'; outcome: LoopOutcome }>
+  | Readonly<{ kind: 'finished'; outcome: LoopOutcome; standing: LoopFinalStanding }>
   | Readonly<{
       kind: 'voided'
       call: CallNo
@@ -259,7 +259,19 @@ export type LoopCard = Readonly<{
 export type LoopRecordState =
   | Readonly<{ kind: 'open' }>
   | Readonly<{ kind: 'cancelled'; control: AgentOperationId }>
-  | Readonly<{ kind: 'finished'; outcome: LoopOutcome }>
+  | Readonly<{ kind: 'finished'; outcome: LoopOutcome; standing: LoopFinalStanding }>
+
+export type LoopExitCount = Readonly<{ node: string; exit: string; times: number }>
+export type LoopShareCount = Readonly<{
+  node: string
+  returned: number
+  raised: number
+  withdrawn: number
+}>
+export type LoopFinalStanding = Readonly<{
+  exits: readonly LoopExitCount[]
+  shares: readonly LoopShareCount[]
+}>
 
 export type AgentPass = Readonly<{
   call: number

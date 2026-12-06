@@ -1,3 +1,4 @@
+import { NO_STANDING } from '@omne-harness/agent-contract/testing'
 import { afterEach, describe, expect, it } from 'vitest'
 import { LOOP_ADOPTION, ok, operation } from './fixtures/common-journal.ts'
 import { handed, sqlScene, type SqlScene } from './fixtures/sql-scene.ts'
@@ -162,7 +163,7 @@ describe('a loop execution on SQL storage', () => {
       append: [
         { kind: 'issued', call: 1, target: { kind: 'finish', outcome } },
         { kind: 'agent-pass', call: 1, point: 'after_terminal', action: null, chain: ['witness'] },
-        { kind: 'finished', outcome },
+        { kind: 'finished', standing: NO_STANDING, outcome },
       ],
     }
     ok(await s.view.loopJournal.appendLoop(end))

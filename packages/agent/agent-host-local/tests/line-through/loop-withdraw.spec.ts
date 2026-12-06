@@ -88,7 +88,7 @@ describe('a loop execution whose closing disposition is withdraw, cancelled with
       { kind: 'cancelled' },
       { kind: 'stopping', call: 2 },
       { kind: 'custody', call: 2, why: 'cancel' },
-      { kind: 'finished', outcome: { kind: 'cancelled' } },
+      { kind: 'finished', outcome: { kind: 'cancelled' }, standing: expect.any(Object) },
     ])
   })
 
@@ -100,7 +100,7 @@ describe('a loop execution whose closing disposition is withdraw, cancelled with
     expect(after(settled.entries, 'cancelled')).toMatchObject([
       { kind: 'cancelled' },
       { kind: 'custody', call: 2, why: 'cancel' },
-      { kind: 'finished', outcome: { kind: 'cancelled' } },
+      { kind: 'finished', outcome: { kind: 'cancelled' }, standing: expect.any(Object) },
     ])
     expect(settled.entries.some(isCause)).toBe(false)
     // Custody tells the call it is no longer held, as before: a withdrawal that does not reach the background.
@@ -215,7 +215,11 @@ describe('AG-55: a withdrawing cancel loses its live drive part way, its call go
         expect(lost.seen).toEqual(due ? [{ kind: 'withdraw', reach: 'all' }] : [])
         // NoOrphanAfterEnd: the call has its outcome, a result in custody or Tool's authoritative no.
         expect(lost.after).toContainEqual(taken === 'untaken' ? REFUSED : CUSTODY)
-        expect(lost.after.at(-1)).toEqual({ kind: 'finished', outcome: { kind: 'cancelled' } })
+        expect(lost.after.at(-1)).toEqual({
+          kind: 'finished',
+          outcome: { kind: 'cancelled' },
+          standing: expect.any(Object),
+        })
         if (taken === 'settles' || taken === 'unsure')
           expect(await Promise.all(lost.pushed)).toContainEqual(
             expect.objectContaining({ ok: expect.anything() }),

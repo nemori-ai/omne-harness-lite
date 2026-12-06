@@ -128,9 +128,11 @@ export type RunFailure =
         | 'extension-stop'
         | 'guard'
     }>
+export type RunStanding = Readonly<Record<string, unknown>>
 export type RunEnd = Readonly<{
   conclusion: 'complete' | 'fail' | 'cancelled'
   failure: RunFailure | null
+  standing?: RunStanding
 }>
 export type RunTerminal = Readonly<{
   run: RunId

@@ -27,6 +27,7 @@ import type {
   Participation,
   RecoveryTask,
   RunEnd,
+  RunStanding,
   RunTerminal,
   SessionCreation,
   ResidentAdoption,
@@ -351,7 +352,12 @@ export type SessionEntry =
   | Readonly<{ kind: 'session.unarchived'; scope: ContextScopeBinding }>
   | Readonly<{ kind: 'history.annotated'; targets: readonly string[]; source: DurableEvidence }>
   | Readonly<{ kind: 'history.annotated'; run: RunId; execution: ExecutionRef }>
-  | Readonly<{ kind: 'history.annotated'; run: RunId; terminal: RunTerminal }>
+  | Readonly<{
+      kind: 'history.annotated'
+      run: RunId
+      terminal: RunTerminal
+      standing?: RunStanding
+    }>
   | Readonly<{
       kind: 'entries.interpreted'
       run: RunId

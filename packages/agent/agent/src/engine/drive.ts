@@ -42,6 +42,7 @@ import {
   type Waiting,
   type CompactionProviderBinding,
   loopPointPosition,
+  type LoopFinalStanding,
 } from '@omne-harness/agent-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { AgentConfiguration, AgentDependencies } from '../construction.ts'
@@ -905,6 +906,15 @@ export class LoopDrive<P, B extends ContentBlock> {
     if (wait === this.reportedWait) return
     this.reportedWait = wait
     this.waiting(failure, this.reached)
+  }
+
+  async standingAtEnd(
+    read: LoopRecordRead,
+    view: LoopRecordView,
+  ): Promise<Outcome<LoopFinalStanding, Failure>> {
+    const answers = await this.answers.of(read, view)
+    if ('failure' in answers) return answers
+    return succeed(this.decider.standingAfter(view, answers.ok))
   }
 
   // Each kind of failure a port answers has one handling, whichever port it came from.

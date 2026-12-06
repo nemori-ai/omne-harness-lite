@@ -1,3 +1,4 @@
+import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { differs } from '../src/engine/loop-request.ts'
 import {
@@ -418,6 +419,46 @@ describe('where a drive stands on the calls its nodes do not wait for (C209)', (
     expect(decider.standing().graph).toMatchObject({ node: 'collect' })
     decider.wake(fed(3), answers)
     expect(decider.standing().detached).toEqual([])
+  })
+})
+
+describe('the standing an execution ends with (C311)', () => {
+  const take = new Map<number, LoopData>([[1, { inputs: [], progression: 'continue' }]])
+  const taken = (decider: GraphDecider) =>
+    decider
+      .standingAfter({ fed: [1], calls: [] }, take)
+      .exits.find(({ node, exit }) => node === 'take' && exit === 'taken')?.times
+
+  it('is that of the whole record: answers the decider was not yet woken to are counted, and none twice', () => {
+    expect(taken(official())).toBe(1)
+    const woken = official()
+    woken.wake({ fed: [1], calls: [] }, take)
+    expect(taken(woken)).toBe(1)
+  })
+
+  it('is folded from the whole record however far the decider lags behind it; the standing it lagged at is not it', () => {
+    const conversing = {
+      get: (call: number): LoopData =>
+        call % 2 === 1 ? { progression: 'continue' } : { ok: true, text: 'x', actions: [] },
+    }
+    const fedTo = (count: number) => ({
+      fed: Array.from({ length: count }, (_, at) => at + 1),
+      calls: [],
+    })
+    fc.assert(
+      fc.property(fc.integer({ min: 1, max: 20 }), fc.nat(), (turns, lag) => {
+        const calls = turns * 2
+        const woken = lag % (calls + 1)
+        const lagging = official()
+        lagging.wake(fedTo(woken), conversing)
+        const stale = official().standingAfter(fedTo(woken), conversing)
+        const ended = lagging.standingAfter(fedTo(calls), conversing)
+        expect(ended.exits).toContainEqual({ node: 'take', exit: 'taken', times: turns })
+        expect(ended).toEqual(official().standingAfter(fedTo(calls), conversing))
+        if (woken < calls) expect(ended).not.toEqual(stale)
+      }),
+      { seed: 20261206, numRuns: 100 },
+    )
   })
 })
 
