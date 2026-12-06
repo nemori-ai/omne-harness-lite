@@ -45,5 +45,7 @@ describe('the answers a person reads, in a write of the record (C311)', () => {
     const view = askedWith({ kind: 'tool', tool: 'Files', action })
     expect(fedForPeople(view, [])).toEqual([])
     expect(fedForPeople(view, [{ ...fed, call: 1 }])).toEqual([])
+    const issued = { kind: 'issued', call: 2, target: { kind: 'tool', tool: 'Files', action } }
+    expect(fedForPeople(view, [issued as LoopRecordEntry])).toEqual([])
   })
 })

@@ -44,6 +44,22 @@ describe('a call of the loop, recorded for a person', () => {
     expect(shown.map(item => item.entry)).not.toContain(String(row.id))
   })
 
+  it('told again under another operation, is refused for the operation; told otherwise, as not what was recorded', async () => {
+    const { s, observation } = await told(RECORD)
+    succeeded(await s.project(observation, operationId('record')), 'record')
+    expect(refused(await s.project(observation, operationId('again')), 'again')).toMatchObject({
+      kind: 'invalid',
+      field: 'operation',
+    })
+    const malformed = {
+      ...observation,
+      consequences: [{ kind: 'call-recorded', record: { ...RECORD, node: '' } }],
+    }
+    expect(
+      refused(await s.project(malformed as SessionLogObservation, operationId('again')), 'again'),
+    ).toMatchObject({ kind: 'invalid', field: 'history.execution.facts' })
+  })
+
   it.each([
     ['a call that is not a number from one', { ...RECORD, call: 0 }, 'recorded.call'],
     ['a node with no name', { ...RECORD, node: ' ' }, 'recorded.node'],

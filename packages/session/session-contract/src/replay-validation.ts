@@ -11,14 +11,7 @@ import {
   validateResult,
 } from './call-state.ts'
 import { validateControlIdentity } from './control-state.ts'
-import {
-  callRecordFields,
-  equalValue,
-  evidenceFields,
-  invalidAt,
-  missingAt,
-  nonempty,
-} from './session-validation.ts'
+import { equalValue, evidenceFields, invalidAt, missingAt, nonempty } from './session-validation.ts'
 
 const CONCLUSIONS: ReadonlySet<string> = new Set(['complete', 'fail', 'cancelled'])
 const KINDS_WITHOUT_DETAIL: ReadonlySet<string> = new Set([
@@ -189,13 +182,11 @@ export function validateReplayedConsequences(
       case 'call-voided':
         evidenceFields(consequence.basis, 'voided.basis')
         break
-      case 'call-recorded':
-        callRecordFields(consequence.record)
-        break
       case 'call-unassociated':
         evidenceFields(consequence.basis, 'unassociated.basis')
         break
       case 'input-taken':
+      case 'call-recorded':
       case 'observed':
         break
       default: {
