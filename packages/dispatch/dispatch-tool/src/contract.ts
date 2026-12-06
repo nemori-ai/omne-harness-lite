@@ -149,7 +149,6 @@ function reportOf(report: WaitOutcome['report']): JsonValue {
   })
 }
 
-/** The answer of the wait: the outcome as the dispatch keeps it, with a long report cut and marked. */
 const names = (items: readonly string[]): JsonValue => ({ kind: 'array', items: items.map(text) })
 
 function interruptedOf({ interrupted }: WaitOutcome): JsonValue {
@@ -158,6 +157,7 @@ function interruptedOf({ interrupted }: WaitOutcome): JsonValue {
   return object({ by: text(by), done: names(nodes.done), stopped: names(nodes.stopped) })
 }
 
+/** The answer of the wait: the outcome as the dispatch keeps it, with a long report cut and marked. */
 export function reportWaitAnswer(outcome: WaitOutcome): JsonValue {
   const { failure } = outcome
   return object({

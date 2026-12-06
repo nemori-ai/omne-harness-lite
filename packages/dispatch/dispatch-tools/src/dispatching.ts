@@ -66,6 +66,19 @@ const STOPPED_BY: Readonly<Record<string, string>> = {
 }
 const listed = (nodes: readonly string[]) => (nodes.length === 0 ? 'none' : nodes.join(', '))
 
+type Ended = z.output<typeof responseSchema>
+
+const interruptedText = (
+  { dispatch, session }: Ended,
+  { by, done, stopped }: NonNullable<Ended['interrupted']>,
+): string =>
+  `the workflow ${dispatch} was interrupted by ${STOPPED_BY[by] ?? by}. Nodes that finished: ${listed(done)}. Nodes stopped: ${listed(stopped)}. Its session ${session} still exists.`
+
+function unreportedText({ dispatch, session, state, failure }: Ended): string {
+  const end = failure === null ? state : `${failure.cause}: ${failure.detail}`
+  return `the dispatch ${dispatch} ended without a report: ${end}. Its session ${session} still exists; read it with the tool Sessions, or dispatch the work again.`
+}
+
 const encoder = new TextEncoder()
 const ORIGINS = {
   report: 'what the dispatched agent handed back',
@@ -86,8 +99,8 @@ function stateOf(checkpoint: Uint8Array): DispatchId | undefined {
 }
 
 /** The outcome of a dispatch as the result of the call that made it. A dispatch without a report fails the call. */
-function resultOf(command: CommandRef, outcome: z.output<typeof responseSchema>) {
-  const { dispatch, session, state, report, failure } = outcome
+function resultOf(command: CommandRef, outcome: Ended) {
+  const { dispatch, session, state, report, interrupted } = outcome
   if (state === 'handed-off') return completed(command, { dispatch, session, state, note: HANDED })
   if (state === 'reported' && report !== null)
     return completed(command, {
@@ -100,16 +113,9 @@ function resultOf(command: CommandRef, outcome: z.output<typeof responseSchema>)
       ...(outcome.shaped && !report.truncated ? { value: JSON.parse(report.text) as unknown } : {}),
       expectation: outcome.expectation,
     })
-  const { interrupted } = outcome
-  if (interrupted !== null)
-    return fail({
-      kind: 'unsupported' as const,
-      reason: `the workflow ${dispatch} was interrupted by ${STOPPED_BY[interrupted.by] ?? interrupted.by}. Nodes that finished: ${listed(interrupted.done)}. Nodes stopped: ${listed(interrupted.stopped)}. Its session ${session} still exists.`,
-    })
-  const end = failure === null ? state : `${failure.cause}: ${failure.detail}`
   return fail({
     kind: 'unsupported' as const,
-    reason: `the dispatch ${dispatch} ended without a report: ${end}. Its session ${session} still exists; read it with the tool Sessions, or dispatch the work again.`,
+    reason: interrupted === null ? unreportedText(outcome) : interruptedText(outcome, interrupted),
   })
 }
 

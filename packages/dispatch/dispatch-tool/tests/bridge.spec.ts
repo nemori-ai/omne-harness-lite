@@ -437,6 +437,35 @@ describe('a wait closed by a control, with the facts Tool keeps after it: no wai
     expect(ended.told).toEqual([[ACCESS.call, 'ended']])
   })
 
+  it('tells the registry the call ended when a limit interrupted it, not a control', async () => {
+    const limited = {
+      phase: 'settled',
+      terminal: { kind: 'interrupted', cause: { kind: 'foreground-limit' } },
+    } as never
+    const ended = world({ facts: after(limited) })
+    expect(await close(ended.bridge)).toMatchObject({ ok: { owner: OWNER } })
+    expect(ended.told).toEqual([[ACCESS.call, 'ended']])
+  })
+
+  it('tells nothing of a wait of someone else closed beside an open report wait of the call', async () => {
+    const beside = world({
+      facts: facts({
+        waits: [waitRecord('open'), waitRecord('cancelled', stranger, OTHER)],
+        state: settledBy(true),
+        waitRequest: null,
+      }),
+    })
+    const closed = await beside.bridge.invalidate({
+      ...ACCESS,
+      operation: operation('close-other'),
+      wait: OTHER,
+      terminal: evidence('terminal'),
+      cause: 'cancelled',
+    })
+    expect(closed).toMatchObject({ ok: { owner: OWNER } })
+    expect(beside.told).toEqual([])
+  })
+
   it('reads no dispatch: the registry finds it by the call', async () => {
     const w = world({ facts: after(settledBy(false)), dispatch: 'unavailable' })
     expect(await close(w.bridge)).toMatchObject({ ok: { owner: OWNER } })

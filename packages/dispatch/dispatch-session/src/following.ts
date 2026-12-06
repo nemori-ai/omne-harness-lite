@@ -9,6 +9,7 @@ import type { TenantId } from '@omne-harness/dispatch-contract'
 import type { TenantId as LegalTenant } from '@omne-harness/legal-identity'
 import type {
   InputFate as SessionInputFate,
+  RunId,
   SessionId,
   WorkSnapshot,
 } from '@omne-harness/session-contract'
@@ -41,6 +42,29 @@ const quiet = (work: WorkSnapshot): boolean =>
 type Start = 'absent' | 'unknown' | Readonly<{ legal: LegalTenant; fate: SessionInputFate }>
 
 const STOPPED: CancelAnswer = Object.freeze({ kind: 'stopped', nodes: { done: [], stopped: [] } })
+
+type Standing =
+  | Readonly<{ at: 'waiting' }>
+  | Readonly<{ at: 'going'; run: RunId }>
+  | Readonly<{ at: 'over'; run: RunId | null }>
+
+const WAITING: Standing = Object.freeze({ at: 'waiting' })
+const OVER: Standing = Object.freeze({ at: 'over', run: null })
+
+function standingOf(fate: SessionInputFate): Standing {
+  switch (fate.kind) {
+    case 'pending':
+      return WAITING
+    case 'refused':
+      return OVER
+    case 'settled':
+      return { at: 'over', run: fate.run }
+    case 'taken':
+      return { at: 'going', run: fate.run }
+    case 'answered':
+      return { at: fate.terminal === 'active' ? 'going' : 'over', run: fate.run }
+  }
+}
 const REQUESTED: CancelAnswer = Object.freeze({ kind: 'requested' })
 const UNKNOWN: CancelAnswer = Object.freeze({ kind: 'unknown' })
 
@@ -174,20 +198,20 @@ export function createFollowing(
       const start = await startOf(tenant, dispatch)
       if (start === 'absent') return STOPPED
       if (start === 'unknown') return UNKNOWN
-      const { legal, fate } = start
-      if (fate.kind === 'pending') return REQUESTED
+      const { legal } = start
+      const stands = standingOf(start.fate)
+      if (stands.at === 'waiting') return REQUESTED
       const to = sessionId(dispatch.session)
-      if (fate.kind === 'settled' || (fate.kind === 'answered' && fate.terminal !== 'active')) {
-        const { run } = fate
+      if (stands.at === 'over') {
+        const { run } = stands
         return dispatch.mode === 'workflow' && run !== null ? settled(legal, to, run) : STOPPED
       }
-      if (fate.kind !== 'taken' && fate.kind !== 'answered') return STOPPED
       const cancelled = await called(() =>
         calls.cancelRun({
           tenant: legal,
           session: to,
           operation: cancelOperationOf(legal, to),
-          run: fate.run,
+          run: stands.run,
         }),
       )
       return cancelled !== 'unknown' && 'ok' in cancelled ? REQUESTED : UNKNOWN

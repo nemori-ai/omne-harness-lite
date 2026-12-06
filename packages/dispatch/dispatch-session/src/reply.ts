@@ -49,8 +49,6 @@ export function failedDetail(reason: string | null, node: string | null = null):
   return reason === null ? failed : `${failed}: ${reason}`
 }
 
-/** How the latest run of a session ended and the text of its last assistant message, read back from the end of the history.
- * Runs of one session do not overlap: after the end of the run is seen, the next assistant message is its last. */
 function namesOf(standing: Json, key: 'exits' | 'stopped'): string[] {
   const counts = member(standing, key)
   const items = counts?.kind === 'array' ? counts.items : []
@@ -96,6 +94,8 @@ export async function settledNodesOf(
   return { kind: 'read', value: null }
 }
 
+/** How the latest run of a session ended and the text of its last assistant message, read back from the end of the history.
+ * Runs of one session do not overlap: after the end of the run is seen, the next assistant message is its last. */
 export async function latestEndOf(read: Read): Promise<PortRead<RunEnd>> {
   let cursor: string | null = null
   let outcome: string | undefined

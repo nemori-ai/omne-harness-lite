@@ -35,6 +35,8 @@ describe('what a commit that settles a cancel may tell (Agent SPEC「取消与�
     expect(settlingEvents({ append: [stopping], events: [withdrawn] })).toBe(true)
     expect(settlingEvents({ append: [stopping], events: [record(2)] })).toBe(false)
     expect(settlingEvents({ append: [], events: [withdrawn] })).toBe(false)
+    const custody = { kind: 'custody', call: 4, action: null, why: 'cancel' } as LoopRecordEntry
+    expect(settlingEvents({ append: [custody], events: [withdrawn] })).toBe(false)
   })
 
   it('not the record of an answer it does not land, nor anything that moves the loop on', () => {

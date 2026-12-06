@@ -97,6 +97,25 @@ it('counts no share of a map the execution never reached, each kind of end at no
   ])
 })
 
+it.each(['finish', 'fail'] as const)(
+  'counts no call stopped at a %s: there the execution waits for its own end, not for work',
+  kind => {
+    const end =
+      kind === 'finish'
+        ? { kind, exits: { vetoed: { to: 'end', back: 'budget' } } }
+        : { kind, reason: "'over'" }
+    const ending = graphOf({
+      start: 'first',
+      vars: {},
+      nodes: { first: tool('first', { to: 'end' }, { to: 'end' }), end },
+    })
+    const before = begin(ending)
+    expect(finalStanding(ending, before.state).stopped).toEqual([{ node: 'first', times: 1 }])
+    const at = feed(ending, before, { call: 1, outcome: 'result', data: null })
+    expect(finalStanding(ending, at.state).stopped).toEqual([])
+  },
+)
+
 const official = graphOf(OFFICIAL_GRAPH)
 
 function conversed(turns: number) {

@@ -852,5 +852,51 @@ describe('stopping the run the starting input started', () => {
     it('answers unknown when the history cannot be read', async () => {
       expect((await stop(CANCELLED, undefined, { pages: [] })).answer).toEqual({ kind: 'unknown' })
     })
+
+    it('answers stopped at once, with no node, when the starting input was refused: no run took it and no history is read', async () => {
+      const refused: InputFate = { kind: 'refused', reason: 'archived' }
+      const { answer, made } = await stop(refused, undefined, { pages: [page([noted(RUN)])] })
+      expect(answer).toEqual({ kind: 'stopped', nodes: { done: [], stopped: [] } })
+      expect(made('history')).toEqual([])
+    })
+
+    it('answers unknown when the read of the history is thrown', async () => {
+      const thrown = await stop(CANCELLED, undefined, { pages: [new Error('down')] })
+      expect(thrown.answer).toEqual({ kind: 'unknown' })
+    })
+
+    it('asks the history of the session of the dispatch for the entries a standing is kept on, page after page until it finds that of the run', async () => {
+      const cancelledOnly = entry('run.terminal', {
+        terminal: { run: RUN, outcome: 'cancelled' },
+        end: { conclusion: 'cancelled', failure: null },
+      })
+      const { answer, made, identities } = await stop(CANCELLED, undefined, {
+        pages: [page([cancelledOnly], 'c1'), page([noted(RUN)])],
+      })
+      expect(answer).toEqual({ kind: 'stopped', nodes: { done: ['take'], stopped: ['hold'] } })
+      expect(made('history')).toMatchObject([
+        {
+          tenant: LEGAL_TENANT,
+          session: identities.session,
+          kinds: ['run.terminal', 'history.annotated'],
+          cursor: null,
+        },
+        { cursor: 'c1' },
+      ])
+    })
+
+    it('reads a standing that counts no stopped call, and a count that is no number, as none', async () => {
+      const bare = {
+        exits: [
+          { node: 'take', exit: 'taken', times: 1 },
+          { node: 'odd', exit: 'result' },
+        ],
+        shares: [],
+      }
+      const { answer } = await stop(CANCELLED, undefined, {
+        pages: [page([entry('history.annotated', { run: RUN, terminal: {}, standing: bare })])],
+      })
+      expect(answer).toEqual({ kind: 'stopped', nodes: { done: ['take'], stopped: [] } })
+    })
   })
 })

@@ -338,6 +338,26 @@ describe('run: the segment after the wait (C307)', () => {
     })
   })
 
+  it.each([
+    ['dispatcher', 'the session that started it'],
+    ['dispatcher-archived', 'the archive of the session that started it'],
+    ['carrier', 'a cancel in its own session'],
+    ['someone-new', 'someone-new'],
+  ])('names who interrupted it (%s), and says none where no node is listed', async (by, said) => {
+    const result = await resume({
+      ...run,
+      state: 'withdrawn',
+      interrupted: { by: by as never, nodes: { done: ['take', 'sort'], stopped: [] } },
+    })
+    expect(result).toMatchObject({
+      failure: {
+        reason: expect.stringContaining(
+          `was interrupted by ${said}. Nodes that finished: take, sort. Nodes stopped: none.`,
+        ),
+      },
+    })
+  })
+
   it('fails with the node the run stopped at', async () => {
     const detail = 'the run failed at node fan/read: no such file'
     const result = await resume({
@@ -399,6 +419,16 @@ describe('stop (C308)', () => {
     const w = world({ show: async () => done(workflow), withdraw: async () => done(workflow) })
     const said = await executorOf().execute(stop, null, segment(w))
     expect(JSON.parse(said.split('\n').slice(1).join('\n'))).not.toHaveProperty('interrupted')
+  })
+
+  it('asks for the withdrawal when the dispatch cannot be read first: the registry answers for it', async () => {
+    const w = world({
+      show: async () => ({ kind: 'unavailable' }) as never,
+      withdraw: async () => done({ ...workflow, state: 'withdrawn', stop: 'requested' }),
+    })
+    const said = await executorOf().execute(stop, null, segment(w))
+    expect(said.split('\n')[0]).toBe('done DynamicWorkflow stop')
+    expect(w.made('withdraw')).toEqual([[CONTEXT, workflow.id]])
   })
 
   it('refuses a dispatch that is not a workflow, and withdraws nothing', async () => {

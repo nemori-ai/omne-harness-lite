@@ -67,16 +67,16 @@ export class Writes<P, B extends ContentBlock> {
   ): Promise<Outcome<readonly CallRecord[], Failure>> {
     if (!append.some(entry => entry.kind === 'fed' || entry.kind === 'stopping')) return succeed([])
     const view = this.drive.folded(read)
-    const fed = recordedForPeople(view, append)
-    if (fed.length === 0) return succeed([])
+    const told = recordedForPeople(view, append)
+    if (told.length === 0) return succeed([])
     const { decider } = this.drive
-    if (fed.some(({ call }) => decider.nodeOf(call) === null)) {
+    if (told.some(({ call }) => decider.nodeOf(call) === null)) {
       const answers = await this.drive.answers.of(read, view)
       if ('failure' in answers) return answers
       decider.wake(view, answers.ok)
     }
     return succeed(
-      fed.map(({ call, request, answer }) => {
+      told.map(({ call, request, answer }) => {
         const node = decider.nodeOf(call)
         if (node === null) throw new TypeError(`call ${call} was not asked by the graph`)
         return { kind: 'call-recorded', call, node, request, answer }

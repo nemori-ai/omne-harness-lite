@@ -125,6 +125,26 @@ describe('the wait contract of the report of a dispatch', () => {
       interrupted: { by: 'call-stopped', ...nodes },
     })
     expect(await judge('response', answer)).toBe('valid')
+    const lists = (done: JsonValue, halted: JsonValue): JsonValue => {
+      if (answer.kind !== 'object') throw new Error('the answer is no object')
+      const interrupted: JsonValue = {
+        kind: 'object',
+        entries: [
+          { key: 'by', value: { kind: 'string', value: 'carrier' } },
+          { key: 'done', value: done },
+          { key: 'stopped', value: halted },
+        ],
+      }
+      const entries = answer.entries.map(item =>
+        item.key === 'interrupted' ? { key: item.key, value: interrupted } : item,
+      )
+      return { kind: 'object', entries }
+    }
+    const none: JsonValue = { kind: 'array', items: [] }
+    const word: JsonValue = { kind: 'string', value: 'take' }
+    expect(await judge('response', lists(none, none))).toBe('valid')
+    expect(await judge('response', lists(word, none))).not.toBe('valid')
+    expect(await judge('response', lists(none, word))).not.toBe('valid')
     expect(
       plain(reportWaitAnswer({ ...stopped, interrupted: { by: 'carrier', nodes: null } })),
     ).toMatchObject({
