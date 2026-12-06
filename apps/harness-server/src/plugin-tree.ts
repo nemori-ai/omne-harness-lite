@@ -1,5 +1,5 @@
 import { ConfigError, distributionSchema, operatorSchema, parseBoundary } from './config-schema.ts'
-import type { OperatorOp, RowId, TreeRow } from './types.ts'
+import { isDirectoryRow, type OperatorOp, type RowId, type TreeRow } from './types.ts'
 
 export type DisabledRow = Readonly<{ id: RowId; source: 'operator' }>
 
@@ -67,9 +67,11 @@ export function loadTree(
       : parseBoundary(operatorSchema(pluginAllowlist), operatorInput)
   const rows: TreeRow[] = distribution.rows.map(row => ({ ...row, source: 'distribution' }))
   const tree = applyOperatorOps(rows, operator.ops)
-  return 'versionDirectories' in operator && operator.versionDirectories !== undefined
-    ? { ...tree, named: operator.versionDirectories }
-    : tree
+  const external = tree.rows.filter(isDirectoryRow).map(row => row.directory)
+  const listed = 'versionDirectories' in operator ? operator.versionDirectories : undefined
+  return listed === undefined && external.length === 0
+    ? tree
+    : { ...tree, named: [...(listed ?? []), ...external] }
 }
 
 function canonicalJson(value: unknown): string {
@@ -86,7 +88,7 @@ function canonicalJson(value: unknown): string {
 export function printTree(tree: ResolvedTree): string {
   const lines = tree.rows.map(
     (row, index) =>
-      `${index} ${row.id} plugin=${row.plugin} source=${row.source} config=${canonicalJson(row.config)}`,
+      `${index} ${row.id} ${isDirectoryRow(row) ? `directory=${row.directory}` : `plugin=${row.plugin}`} source=${row.source} config=${canonicalJson(row.config)}`,
   )
   for (const row of tree.disabled) lines.push(`- ${row.id} disabled source=${row.source}`)
   return `${lines.join('\n')}\n`

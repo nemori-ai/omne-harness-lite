@@ -15,6 +15,7 @@
 - `ChangeAdmission` · `change-observation.d.ts`
 - `ChangeListener` · `change-observation.d.ts`
 - `ChangeObservationInput` · `change-observation.d.ts`
+- `CredentialedCall` · `calls.d.ts`
 - `EndOf` · `contribution.d.ts`
 - `FrameOf` · `contribution.d.ts`
 - `FrameSource` · `contribution.d.ts`
@@ -37,11 +38,13 @@
 - `AccessCallsService` · `cordis.d.ts`
 - `AccessPluginDefinition` · `cordis.d.ts`
 - `AccessRegistryService` · `cordis.d.ts`
+- `ProtocolCallsService` · `cordis.d.ts`
 - `Provide` · `cordis.d.ts`
 - `ServiceKey` · `cordis.d.ts`
 - `accessCallsKey` · `cordis.d.ts`
 - `accessRegistryKey` · `cordis.d.ts`
 - `defineAccessPlugin` · `cordis.d.ts`
+- `protocolCallsKey` · `cordis.d.ts`
 
 ## 声明文件 `calls.d.ts`
 
@@ -52,6 +55,14 @@ export type InProcessCall = Readonly<{
     operation: string;
     body: unknown;
     login: string;
+    tenant: string;
+    id: string;
+}>;
+export type CredentialedCall = Readonly<{
+    protocol: ProtocolKey;
+    operation: string;
+    body: unknown;
+    proof: string;
     tenant: string;
     id: string;
 }>;
@@ -149,7 +160,7 @@ export {};
 ```ts
 import { Service, type Context, type Plugin } from '@deepseek-ai/cordis';
 import type { ProtocolContract } from '@omne-harness/public-contract';
-import type { InProcessAnswer, InProcessCall } from './calls.ts';
+import type { CredentialedCall, InProcessAnswer, InProcessCall } from './calls.ts';
 import type { AccessContribution } from './contribution.ts';
 export declare abstract class AccessRegistryService extends Service {
     static readonly provide = "accessRegistry";
@@ -163,10 +174,17 @@ export declare abstract class AccessCallsService extends Service {
     abstract call(input: InProcessCall): Promise<InProcessAnswer>;
 }
 export declare const accessCallsKey = "accessCalls";
+export declare abstract class ProtocolCallsService extends Service {
+    static readonly provide = "protocolCalls";
+    constructor(ctx: Context);
+    abstract call(input: CredentialedCall): Promise<InProcessAnswer>;
+}
+export declare const protocolCallsKey = "protocolCalls";
 declare module '@deepseek-ai/cordis' {
     interface Context {
         accessRegistry: AccessRegistryService;
         accessCalls: AccessCallsService;
+        protocolCalls: ProtocolCallsService;
     }
 }
 export type ServiceKey = string & keyof Context;
@@ -207,6 +225,6 @@ export type AccessIdentity = {
 ```ts
 export { createChangeObservation, type ChangeAdmission, type ChangeListener, type ChangeObservationInput, } from './change-observation.ts';
 export type { AccessContribution, AnswerOf, BodyOf, CallContext, EndOf, FrameOf, FrameSource, LoginIdentity, ObservationContext, OpenOf, OperationHandler, Principal, PrincipalFor, ProtocolKey, } from './contribution.ts';
-export type { InProcessAnswer, InProcessCall, NotExecuted } from './calls.ts';
+export type { CredentialedCall, InProcessAnswer, InProcessCall, NotExecuted } from './calls.ts';
 export type { AccessIdentity, ActForResult, IdentityFailure, LoginResult } from './identity.ts';
 ```

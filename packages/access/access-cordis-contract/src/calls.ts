@@ -12,6 +12,16 @@ export type InProcessCall = Readonly<{
   id: string
 }>
 
+/** One operation of a protocol, done inside the server on a login proof: who acts is found from the proof, as a call from a client. */
+export type CredentialedCall = Readonly<{
+  protocol: ProtocolKey
+  operation: string
+  body: unknown
+  proof: string
+  tenant: string
+  id: string
+}>
+
 export type NotExecuted = 'not-mounted' | 'not-offered' | 'conflict' | 'unavailable'
 
 export type InProcessAnswer =

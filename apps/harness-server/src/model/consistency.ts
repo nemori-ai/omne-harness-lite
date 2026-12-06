@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util'
 import { ConfigError } from '../config-schema.ts'
-import type { TreeRow } from '../types.ts'
+import type { PluginRow } from '../types.ts'
 
 export const MODEL_ROW_EXPORTS = Object.freeze({
   records: 'modelRecordsRow',
@@ -10,7 +10,7 @@ export const MODEL_ROW_EXPORTS = Object.freeze({
   sessionStorage: 'sessionStorageRow',
 })
 
-function configOf(rows: readonly TreeRow[], id: string, plugin: string): unknown {
+function configOf(rows: readonly PluginRow[], id: string, plugin: string): unknown {
   const row = rows.find(candidate => candidate.id === id)
   return row !== undefined && row.plugin === plugin ? row.config : undefined
 }
@@ -38,7 +38,7 @@ function same(
     )
 }
 
-export function checkModelRowConsistency(rows: readonly TreeRow[]): void {
+export function checkModelRowConsistency(rows: readonly PluginRow[]): void {
   const records = configOf(rows, 'model-records', MODEL_ROW_EXPORTS.records)
   if (records === undefined) return
   const host = configOf(rows, 'model-host', MODEL_ROW_EXPORTS.host)

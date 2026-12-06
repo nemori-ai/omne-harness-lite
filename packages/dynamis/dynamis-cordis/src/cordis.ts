@@ -1,5 +1,12 @@
 import { Service, type Context, type Fiber } from '@deepseek-ai/cordis'
-import type { Entry, Instance, Registry } from '@omne-harness/dynamis'
+import {
+  ask,
+  CATALOG,
+  type Contract,
+  type Entry,
+  type Instance,
+  type Registry,
+} from '@omne-harness/dynamis'
 import {
   drained,
   drop,
@@ -166,9 +173,55 @@ function ancestors(fiber: Fiber): Fiber[] {
 
 export const dynamisKey = DynamisService.provide
 
+/** An entry for the scope of the whole deployment: the major of its point is written on it, the scope is not. */
+export type DeploymentEntry = Readonly<{
+  point: string
+  major: number
+  key: string
+  id?: string
+  rank?: number
+  digest: string
+  item: unknown
+}>
+
+const majorOf = (registry: Registry, point: string): number | undefined => {
+  const answer = ask<Contract>(registry, CATALOG, point, [])
+  return answer.kind === 'one' ? answer.entry.item.version : undefined
+}
+
+/** Puts entries at the scope of the whole deployment for a caller that is not to hold the registry itself. */
+export class DeploymentContributionsService extends Service {
+  static readonly provide = 'deploymentContributions'
+  constructor(ctx: Context) {
+    super(ctx, DeploymentContributionsService.provide)
+  }
+
+  put(
+    entries: readonly DeploymentEntry[],
+    options: Readonly<{ drain?: Drain }> = {},
+  ): () => unknown {
+    const dynamis = this.ctx.get(dynamisKey) as DynamisService
+    const registry = dynamis.registry()
+    for (const { point, major } of entries) {
+      const declared = majorOf(registry, point)
+      if (declared !== undefined && declared !== major)
+        throw new DynamisRefused(
+          'invalid',
+          `${point}: the entry is written for major ${String(major)}, the point is at major ${String(declared)}`,
+        )
+    }
+    return dynamis.put(
+      entries.map(({ major: _major, ...entry }) => ({ id: '', rank: 0, ...entry, scope: [] })),
+      options,
+    )
+  }
+}
+export const deploymentContributionsKey = DeploymentContributionsService.provide
+
 declare module '@deepseek-ai/cordis' {
   interface Context {
     dynamis: DynamisService
+    deploymentContributions: DeploymentContributionsService
   }
   interface Events {
     /**

@@ -10,17 +10,36 @@ export type LayerSource = 'distribution' | 'operator'
 export type Implementation = 'real' | 'contract-double' | 's0-double'
 export type DeclaredImplementation = Exclude<Implementation, 's0-double'>
 
-export type TreeRow = Readonly<{
+export type PluginRow = Readonly<{
   id: RowId
   plugin: string
   config: unknown
   source: LayerSource
 }>
 
+/** A row the operator inserted from a version directory: an external row. */
+export type DirectoryRow = Readonly<{
+  id: RowId
+  directory: string
+  config: unknown
+  source: 'operator'
+}>
+
+export type TreeRow = PluginRow | DirectoryRow
+
+export const isDirectoryRow = (row: TreeRow): row is DirectoryRow => 'directory' in row
+
+export const pluginRows = (rows: readonly TreeRow[]): PluginRow[] =>
+  rows.filter((row): row is PluginRow => !isDirectoryRow(row))
+
 export type OperatorOp =
   | Readonly<{ kind: 'replace'; id: RowId; config: unknown }>
   | Readonly<{ kind: 'disable'; id: RowId }>
-  | Readonly<{ kind: 'insert'; after: RowId; row: Omit<TreeRow, 'source'> }>
+  | Readonly<{
+      kind: 'insert'
+      after: RowId
+      row: Omit<PluginRow, 'source'> | Omit<DirectoryRow, 'source'>
+    }>
 
 export type LifecyclePhase = 'entry' | 'business' | 'composition' | 'storage'
 
