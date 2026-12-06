@@ -118,6 +118,7 @@ async function world() {
     acting,
     categories,
     publishing: {
+      check: request => publishing.check(request),
       async publish(request) {
         beforePublish.run?.()
         return publishing.publish(request)
@@ -525,6 +526,91 @@ describe('creating assets through the management service over the local assets o
       }),
     ).toEqual({ kind: 'denied' })
   }
+
+  it('an upload begun as create only keeps that to its commit: a second one for the same asset is a conflict (AS-37)', async () => {
+    const w = await world()
+    for (const operationId of ['up-1', 'up-2']) {
+      await w.management.beginUpload({ ...begin(operationId), expect: 'absent' })
+      await send(w, 'README.md', LONG, operationId)
+      await send(w, 'lib/a.txt', 'abc', operationId)
+    }
+    const first = await w.management.createFromUpload({ ...ALICE, operationId: 'up-1' })
+    expect(first).toMatchObject({ kind: 'published', changed: true })
+    const before = await w.management.describe({ ...ALICE, capability: DOCS })
+    expect(await w.management.createFromUpload({ ...ALICE, operationId: 'up-2' })).toEqual({
+      kind: 'conflict',
+    })
+    expect(await w.management.describe({ ...ALICE, capability: DOCS })).toEqual(before)
+  })
+
+  it('a create only is recalled with its original request: what it answered, its conflict too (AS-37)', async () => {
+    const w = await world()
+    const create = (operationId: string) =>
+      w.management.createFromData({
+        ...ALICE,
+        operationId,
+        capability: id('note', 'a'),
+        body: read('{"a":1}'),
+        expect: 'absent',
+      })
+    const first = await create('c-1')
+    expect(first).toMatchObject({ kind: 'published' })
+    expect(await create('c-2')).toEqual({ kind: 'conflict' })
+    const request = { kind: 'create', capability: id('note', 'a'), expect: 'absent' } as const
+    expect(await w.management.recall({ ...ALICE, operationId: 'c-1', request })).toEqual(first)
+    expect(await w.management.recall({ ...ALICE, operationId: 'c-2', request })).toEqual({
+      kind: 'conflict',
+    })
+  })
+
+  it('beginning an upload again with another expectation is another input under the same operation', async () => {
+    const w = await world()
+    await w.management.beginUpload(begin())
+    expect(await w.management.beginUpload({ ...begin(), expect: 'absent' })).toEqual({
+      kind: 'operation-conflict',
+    })
+  })
+
+  it('a check of an upload reads it without taking it: the commit after it publishes the version it answered (AS-38)', async () => {
+    const w = await world()
+    await w.management.beginUpload(begin())
+    await send(w, 'README.md', LONG)
+    await send(w, 'lib/a.txt', 'abc')
+    const check = {
+      ...ALICE,
+      capability: DOCS,
+      content: { kind: 'upload', upload: 'up-1' },
+    } as const
+    const checked = await w.management.check(check)
+    if (checked.kind !== 'checked') throw new Error(JSON.stringify(checked))
+    await nothingVisible(w)
+    expect(await w.management.check(check)).toEqual(checked)
+    const outcome = await w.management.createFromUpload({ ...ALICE, operationId: 'up-1' })
+    expect(outcome).toMatchObject({ kind: 'published', version: checked.version })
+  })
+
+  it('a check of an upload not there, not complete, or for another asset answers as its commit would', async () => {
+    const w = await world()
+    const check = (upload: string, capability = DOCS) =>
+      w.management.check({ ...ALICE, capability, content: { kind: 'upload', upload } })
+    expect(await check('up-9')).toEqual({ kind: 'absent' })
+    await w.management.beginUpload(begin())
+    await send(w, 'README.md', LONG)
+    expect(await check('up-1')).toEqual({ kind: 'incomplete', missing: ['lib/a.txt'] })
+    await send(w, 'lib/a.txt', 'abc')
+    expect(await check('up-1', id('bundle', 'other'))).toEqual({
+      kind: 'invalid',
+      reason: 'upload-of-another-asset',
+    })
+    expect(
+      await w.management.check({
+        tenant: 'tenant-a',
+        principal: { tenant: 'tenant-b' },
+        capability: DOCS,
+        content: { kind: 'upload', upload: 'up-1' },
+      }),
+    ).toEqual({ kind: 'denied' })
+  })
 
   it('a directory sent in parts is published on commit, held, listed, and its upload is gone', async () => {
     const w = await world()

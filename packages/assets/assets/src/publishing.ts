@@ -8,12 +8,15 @@ export type PublishContent =
   | Readonly<{ kind: 'data'; body: JsonValue }>
   | Readonly<{ kind: 'directory'; from: PackageReader }>
 
+export type PublishExpectation = 'absent'
+
 export type TenantPublishRequest<P> = Readonly<{
   operationId: string
   tenant: string
   principal: P
   capability: CapabilityId
   content: PublishContent
+  expect?: PublishExpectation | undefined
 }>
 
 /** Who published a version: a person, or an agent in its session; not known when the caller could not be told. Kept once, never changed. */
@@ -32,6 +35,15 @@ export type TenantPublishOutcome =
   | Readonly<{ kind: 'invalid'; reason: string }>
   | Readonly<{ kind: 'unknown'; operationId: string }>
 
+export type TenantPublishRefusal = Exclude<
+  TenantPublishOutcome,
+  Readonly<{ kind: 'published' | 'unknown' }>
+>
+
+export type TenantCheckOutcome =
+  | Readonly<{ kind: 'checked'; version: string; references: readonly CapabilityId[] }>
+  | TenantPublishRefusal
+
 export type TenantActing<P> = Readonly<{
   admit(
     input: Readonly<{ principal: P; tenant: string }>,
@@ -45,13 +57,24 @@ export type TenantPublisher = Readonly<{
       capability: CapabilityId
       content: PublishContent
       publisher?: Publisher
+      expect?: PublishExpectation | undefined
     }>,
   ): Promise<TenantPublishOutcome>
+  check(
+    input: Readonly<{
+      capability: CapabilityId
+      content: PublishContent
+      expect?: PublishExpectation | undefined
+    }>,
+  ): Promise<TenantCheckOutcome>
 }>
 
 export type TenantPublishing<P> = Readonly<{
   publish(request: TenantPublishRequest<P>): Promise<TenantPublishOutcome>
+  check(request: TenantCheckRequest<P>): Promise<TenantCheckOutcome>
 }>
+
+export type TenantCheckRequest<P> = Omit<TenantPublishRequest<P>, 'operationId'>
 
 /** How a new holding would stand against what the wider layers hold under its name. */
 export type PublishStanding =
@@ -84,7 +107,7 @@ export function publishStanding(layers: readonly LayerInput[], layer: string): P
 export function publishRefusal(
   standing: PublishStanding,
   capability: CapabilityId,
-): TenantPublishOutcome | undefined {
+): TenantPublishRefusal | undefined {
   if (standing.kind === 'free') return undefined
   if (standing.kind === 'unavailable') return UNAVAILABLE
   return {
@@ -119,7 +142,7 @@ export function createTenantPublishing<P>(ports: {
   publisherOf(tenant: string): Promise<TenantPublisher | undefined>
   whoPublishes?(principal: P): Publisher
 }): TenantPublishing<P> {
-  async function standingOf(request: TenantPublishRequest<P>): Promise<PublishStanding> {
+  async function standingOf(request: TenantCheckRequest<P>): Promise<PublishStanding> {
     if (ports.standing === undefined) return FREE
     try {
       return await ports.standing(request.tenant, request.capability)
@@ -127,7 +150,7 @@ export function createTenantPublishing<P>(ports: {
       return UNAVAILABLE
     }
   }
-  async function admitted(request: TenantPublishRequest<P>) {
+  async function admitted(request: TenantCheckRequest<P>) {
     try {
       return await ports.acting.admit({ principal: request.principal, tenant: request.tenant })
     } catch {
@@ -141,27 +164,52 @@ export function createTenantPublishing<P>(ports: {
       return undefined
     }
   }
+  type Judged = Readonly<{ content: PublishContent; local: TenantPublisher }>
+  async function judged(request: TenantCheckRequest<P>): Promise<Judged | TenantPublishRefusal> {
+    const content = contentOf(request.content)
+    if (content === undefined) return BODY_NOT_READ
+    const answer = await admitted(request)
+    if (answer !== 'admitted') return { kind: answer }
+    const listing = ports.categories.describe(request.capability.category, request.tenant)
+    if (listing === undefined) return { kind: 'unknown-category' }
+    if ('unusable' in listing) return UNAVAILABLE
+    const refused = creationRefusal(listing.creation, request.content.kind)
+    if (refused !== undefined) return { kind: 'invalid', reason: refused }
+    const shadowed = publishRefusal(await standingOf(request), request.capability)
+    if (shadowed !== undefined) return shadowed
+    const local = await publisher(request.tenant)
+    if (local === undefined) return UNAVAILABLE
+    return { content, local }
+  }
   return Object.freeze({
     async publish(request: TenantPublishRequest<P>): Promise<TenantPublishOutcome> {
-      const content = contentOf(request.content)
-      if (content === undefined) return BODY_NOT_READ
-      const answer = await admitted(request)
-      if (answer !== 'admitted') return { kind: answer }
-      const listing = ports.categories.describe(request.capability.category, request.tenant)
-      if (listing === undefined) return { kind: 'unknown-category' }
-      if ('unusable' in listing) return UNAVAILABLE
-      const refused = creationRefusal(listing.creation, request.content.kind)
-      if (refused !== undefined) return { kind: 'invalid', reason: refused }
-      const shadowed = publishRefusal(await standingOf(request), request.capability)
-      if (shadowed !== undefined) return shadowed
-      const local = await publisher(request.tenant)
-      if (local === undefined) return UNAVAILABLE
+      const ready = await judged(request)
+      if ('kind' in ready) return ready
       const { operationId, capability } = request
       try {
         const publisher = ports.whoPublishes?.(request.principal) ?? UNKNOWN_PUBLISHER
-        return await local.publish({ operationId, capability, content, publisher })
+        return await ready.local.publish({
+          operationId,
+          capability,
+          content: ready.content,
+          publisher,
+          expect: request.expect,
+        })
       } catch {
         return { kind: 'unknown', operationId }
+      }
+    },
+    async check(request: TenantCheckRequest<P>): Promise<TenantCheckOutcome> {
+      const ready = await judged(request)
+      if ('kind' in ready) return ready
+      try {
+        return await ready.local.check({
+          capability: request.capability,
+          content: ready.content,
+          expect: request.expect,
+        })
+      } catch {
+        return UNAVAILABLE
       }
     },
   })

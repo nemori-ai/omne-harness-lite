@@ -149,7 +149,10 @@ function setup(options: Options = {}) {
       admit: async input => (input.principal.tenant === input.tenant ? 'admitted' : 'denied'),
     },
     categories,
-    publishing: { publish: async () => ({ kind: 'unavailable' }) },
+    publishing: {
+      publish: async () => ({ kind: 'unavailable' }),
+      check: async () => ({ kind: 'unavailable' as const }),
+    },
     storeOf: async () => store,
     official() {
       if (options.official === 'throws') throw new Error('the point cannot be read')

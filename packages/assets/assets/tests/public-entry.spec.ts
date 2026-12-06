@@ -42,6 +42,7 @@ it('exports the registry, identity, and pin operations', () => {
     'readBodyText',
     'readPortrait',
     'readSnapshot',
+    'referencesOf',
     'refusal',
     'scopeOfLayer',
     'summarizeVersion',

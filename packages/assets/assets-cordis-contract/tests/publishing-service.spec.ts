@@ -8,6 +8,7 @@ describe('the publish service on a real Cordis root', () => {
   it('a plugin that injects assetPublishing reaches the provider’s publishing, and loses it when the provider unloads', async () => {
     const asked: unknown[] = []
     const publishing: TenantPublishing<unknown> = {
+      check: async () => ({ kind: 'unavailable' as const }),
       async publish(request) {
         asked.push(request.operationId)
         return { kind: 'denied' }

@@ -117,6 +117,7 @@ function setup(
       opened.push(tenant)
       if (options.publisherOf !== undefined) return options.publisherOf(tenant)
       return {
+        check: async () => ({ kind: 'unavailable' as const }),
         async publish(input) {
           published.push(`${tenant}:${input.capability.category}/${input.capability.name}`)
           return answer
@@ -143,6 +144,7 @@ describe('a body from a caller', () => {
     const sent: unknown[] = []
     const s = setup({
       publisherOf: async () => ({
+        check: async () => ({ kind: 'unavailable' as const }),
         async publish(input) {
           sent.push(input.content)
           return { kind: 'published', version: 'sha256:1', holdingRef: 'note/a', changed: true }
@@ -253,6 +255,7 @@ describe('the publish service: the cells of table three', () => {
   it('本机资产抛出：unknown，带操作标识，之后用同一标识认回', async () => {
     const { publishing } = setup({
       publisherOf: async () => ({
+        check: async () => ({ kind: 'unavailable' as const }),
         publish: async () => {
           throw new Error('the commit reply was lost')
         },
@@ -279,6 +282,7 @@ describe('the publish service: the cells of table three', () => {
     let given: unknown
     const { publishing } = setup({
       publisherOf: async () => ({
+        check: async () => ({ kind: 'unavailable' as const }),
         async publish(input) {
           given = input
           return { kind: 'published', version: 'sha256:2', holdingRef: 'bundle/a', changed: true }
@@ -462,6 +466,7 @@ describe('who publishes a version (AS-32)', () => {
   const capture = () => {
     const sent: unknown[] = []
     const publisherOf = async () => ({
+      check: async () => ({ kind: 'unavailable' as const }),
       async publish(input: Parameters<TenantPublisher['publish']>[0]) {
         sent.push(input.publisher)
         return {
@@ -495,5 +500,84 @@ describe('who publishes a version (AS-32)', () => {
     const unsaid = setup({ publisherOf: quiet.publisherOf })
     await unsaid.publishing.publish(request())
     expect(quiet.sent).toEqual([{ kind: 'unknown' }])
+  })
+})
+
+describe('create only and the check (AS-37, AS-38)', () => {
+  it('hands the expectation of a publish to the publisher of the tenant as it came', async () => {
+    const given: unknown[] = []
+    const { publishing } = setup({
+      publisherOf: async () => ({
+        check: async () => ({ kind: 'unavailable' as const }),
+        async publish(input) {
+          given.push(input.expect)
+          return { kind: 'conflict' }
+        },
+      }),
+    })
+    expect(await publishing.publish(request({ expect: 'absent' }))).toEqual({ kind: 'conflict' })
+    await publishing.publish(request({ operationId: 'publish-2' }))
+    expect(given).toEqual(['absent', undefined])
+  })
+
+  const NOTHING_READ = { kind: 'data', body: { kind: 'string' } } as never
+  it.each([
+    ['the login may not act', { admit: async () => 'denied' as const }, {}],
+    ['the category is not there', {}, { capability: id('unknown', 'a') }],
+    ['the category is not for general creation', {}, { capability: id('tool', 'a') }],
+    ['the category has two contributions', { rival: true as const }, {}],
+    [
+      'a wider layer holds the name and cannot be replaced',
+      { standing: async () => IRREPLACEABLE },
+      {},
+    ],
+    ['the body is not read', {}, { content: NOTHING_READ }],
+    [
+      'a directory goes to a data category',
+      {},
+      { content: { kind: 'directory', from: reader } as const },
+    ],
+  ] as const)(
+    'a check answers what a publish answers when %s, and neither opens the publisher',
+    async (_case, options, overrides) => {
+      const checking = setup(options)
+      const checked = await checking.publishing.check(request(overrides))
+      const publishing = setup(options)
+      expect(checked).toEqual(await publishing.publishing.publish(request(overrides)))
+      expect(checked.kind).not.toBe('checked')
+      expect([checking.opened, publishing.opened]).toEqual([[], []])
+    },
+  )
+
+  it('a check asks the publisher to check what it would publish, never to publish, and answers what it says', async () => {
+    const asked: unknown[] = []
+    const answer = { kind: 'checked', version: 'sha256:9', references: [id('note', 'b')] } as const
+    const { publishing } = setup({
+      publisherOf: async () => ({
+        async check(input) {
+          asked.push(input)
+          return answer
+        },
+        publish: async () => {
+          throw new Error('a check publishes nothing')
+        },
+      }),
+    })
+    expect(await publishing.check(request({ expect: 'absent' }))).toEqual(answer)
+    expect(asked).toEqual([
+      { capability: id('note', 'a'), content: request().content, expect: 'absent' },
+    ])
+  })
+
+  it('a publisher that throws while it checks answers unavailable, never unknown', async () => {
+    const { publishing } = setup({
+      publisherOf: async () => ({
+        check: async () => {
+          throw new Error('the store broke')
+        },
+        publish: async () => ({ kind: 'unavailable' as const }),
+      }),
+    })
+    expect(await publishing.check(request())).toEqual({ kind: 'unavailable' })
   })
 })

@@ -159,7 +159,10 @@ function setup(
         }),
     },
     categories,
-    publishing: { publish: async () => ({ kind: 'unavailable' }) },
+    publishing: {
+      publish: async () => ({ kind: 'unavailable' }),
+      check: async () => ({ kind: 'unavailable' as const }),
+    },
     official: () => [],
     async storeOf() {
       if (options.store === 'throws') throw new Error('the tenant set does not open')

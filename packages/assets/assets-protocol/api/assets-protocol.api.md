@@ -447,6 +447,16 @@ declare const assetRequest: {
                         readonly kind: 'text';
                     };
                 };
+                readonly expect: {
+                    readonly rule: {
+                        readonly kind: 'literal';
+                        readonly values: readonly [
+                            "absent"
+                        ];
+                    };
+                    readonly optional: true;
+                    readonly since: 12;
+                };
                 readonly body: {
                     readonly rule: {
                         readonly kind: 'json';
@@ -474,6 +484,16 @@ declare const assetRequest: {
                     readonly rule: {
                         readonly kind: 'text';
                     };
+                };
+                readonly expect: {
+                    readonly rule: {
+                        readonly kind: 'literal';
+                        readonly values: readonly [
+                            "absent"
+                        ];
+                    };
+                    readonly optional: true;
+                    readonly since: 12;
                 };
                 readonly manifest: {
                     readonly rule: {
@@ -4508,6 +4528,7 @@ export declare const assetsProtocol: {
             readonly body: import("@omne-harness/public-contract").Codec<{
                 readonly body: import("@omne-harness/json-text").JsonValue;
                 readonly category: string;
+                readonly expect?: "absent";
                 readonly name: string;
                 readonly operation: string;
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;
@@ -4539,6 +4560,7 @@ export declare const assetsProtocol: {
             readonly limit: "input";
             readonly body: import("@omne-harness/public-contract").Codec<{
                 readonly category: string;
+                readonly expect?: "absent";
                 readonly manifest: readonly {
                     readonly bytes: number;
                     readonly path: string;
@@ -4598,6 +4620,43 @@ export declare const assetsProtocol: {
             readonly body: import("@omne-harness/public-contract").Codec<{
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;
                 readonly upload: string;
+            }>;
+        };
+        readonly 'check-asset': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly references: readonly {
+                        readonly category: string;
+                        readonly name: string;
+                    }[];
+                    readonly version: string;
+                }>;
+                readonly invalid: import("@omne-harness/public-contract").Codec<{
+                    readonly missing?: readonly string[];
+                    readonly reason: string;
+                }>;
+                readonly 'not-found': import("@omne-harness/public-contract").Codec<{}>;
+                readonly conflict: import("@omne-harness/public-contract").Codec<{}>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+            };
+            readonly identity: 'login';
+            readonly effect: 'read';
+            readonly limit: "input";
+            readonly since: 12;
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly category: string;
+                readonly content: {
+                    readonly body: import("@omne-harness/json-text").JsonValue;
+                    readonly kind: "data";
+                } | {
+                    readonly kind: "upload";
+                    readonly upload: string;
+                };
+                readonly expect?: "absent";
+                readonly name: string;
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
             }>;
         };
         readonly 'set-asset-enabled': {
@@ -4688,10 +4747,12 @@ export declare const assetsProtocol: {
                 readonly request: {
                     readonly body: import("@omne-harness/json-text").JsonValue;
                     readonly category: string;
+                    readonly expect?: "absent";
                     readonly kind: "create-asset";
                     readonly name: string;
                 } | {
                     readonly category: string;
+                    readonly expect?: "absent";
                     readonly kind: "begin-asset-upload";
                     readonly manifest: readonly {
                         readonly bytes: number;
