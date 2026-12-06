@@ -239,8 +239,11 @@ export async function serveUntilStopped(
   const requestStop = (reason: string) => controller.abort(reason)
   const onSigint = () => requestStop('SIGINT')
   const onSigterm = () => requestStop('SIGTERM')
+  // A child of the daemon leaves when the daemon does: its channel to the daemon closes with it.
+  const onParentGone = () => requestStop('parent gone')
   process.once('SIGINT', onSigint)
   process.once('SIGTERM', onSigterm)
+  if (process.connected) process.once('disconnect', onParentGone)
   if (stopOnStdinClose) {
     process.stdin.once('end', () => requestStop('stdin closed'))
     process.stdin.once('close', () => requestStop('stdin closed'))
@@ -271,6 +274,7 @@ export async function serveUntilStopped(
     clearInterval(keepAlive)
     process.off('SIGINT', onSigint)
     process.off('SIGTERM', onSigterm)
+    process.off('disconnect', onParentGone)
     if (stopOnStdinClose) process.stdin.destroy()
   }
 }
