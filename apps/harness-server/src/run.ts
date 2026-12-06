@@ -36,6 +36,7 @@ import {
 } from './loader.ts'
 import { loadTree, type ResolvedTree } from './plugin-tree.ts'
 import { PLACEHOLDER_SWAP, STUB_EXPORT, s0Profile, serveProfile, type Profile } from './profile.ts'
+import { rowsFor } from './roles.ts'
 import type { LoadedRow } from './readiness.ts'
 import { checkSuspensionCommandBound } from './rows/tool-runtime/suspension-bound.ts'
 import { LAST_FALL_KEY, takeLastFall } from './process-fall.ts'
@@ -65,6 +66,7 @@ import type {
   LifecyclePhase,
   RowId,
   RowManifest,
+  Role,
   ServiceName,
   ShutdownReport,
   StopResult,
@@ -425,6 +427,9 @@ export type RunServeOptions = Readonly<{
   instance?: Instance
   /** Row plugins an entry adds to the release ones; the lab adds its programs, the release none. */
   extraPlugins?: Readonly<Record<string, unknown>>
+  /** Which part of the assembly this process runs; absent: the distribution's profile decides. */
+  role?: Role
+  slot?: number
 }>
 
 export type ServeResult = Readonly<{
@@ -842,7 +847,8 @@ async function runServeWithHostFiles(
     checkToolsReplyBudget(tree.rows)
     checkSuspensionCommandBound(tree.rows)
     parseFactoryConfigs(tree.rows, { executionHost, telemetry })
-    rows = tree.rows.map(row => rowSpecOf(row, profile, manifests, probes))
+    const assembled = options.role === undefined ? tree.rows : rowsFor(options.role, tree.rows)
+    rows = assembled.map(row => rowSpecOf(row, profile, manifests, probes))
   } catch (error) {
     if (!(error instanceof ConfigError)) throw error
     stderr(`${SERVE_PREFIX}: ${error.code}: ${error.message}`)

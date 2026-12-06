@@ -49,6 +49,8 @@ const rowIdSchema = z
   .regex(/^[a-z0-9][a-z0-9-]*$/, 'row id must be lower-case letters, digits and hyphens')
   .transform(id => id as RowId)
 
+const roleSchema = z.enum(['daemon', 'storage', 'worker'])
+
 const dataSchema = z.json()
 
 function rowSchema(allowlist: readonly string[]) {
@@ -59,24 +61,30 @@ function rowSchema(allowlist: readonly string[]) {
       params: { tag: 'unknown-plugin' satisfies ConfigErrorCode },
     }),
     config: dataSchema,
+    roles: z.array(roleSchema).min(1).optional(),
   })
 }
 
 export function distributionSchema(allowlist: readonly string[]) {
-  return z.strictObject({ rows: z.array(rowSchema(allowlist)) }).superRefine((value, ctx) => {
-    const seen = new Set<string>()
-    for (const [index, row] of value.rows.entries()) {
-      if (seen.has(row.id)) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['rows', index, 'id'],
-          message: `duplicate row id "${row.id}"`,
-          params: { tag: 'duplicate-row-id' satisfies ConfigErrorCode },
-        })
+  return z
+    .strictObject({
+      profile: z.enum(['single', 'daemon']).optional(),
+      rows: z.array(rowSchema(allowlist)),
+    })
+    .superRefine((value, ctx) => {
+      const seen = new Set<string>()
+      for (const [index, row] of value.rows.entries()) {
+        if (seen.has(row.id)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['rows', index, 'id'],
+            message: `duplicate row id "${row.id}"`,
+            params: { tag: 'duplicate-row-id' satisfies ConfigErrorCode },
+          })
+        }
+        seen.add(row.id)
       }
-      seen.add(row.id)
-    }
-  })
+    })
 }
 
 export function operatorSchema(allowlist: readonly string[]) {
