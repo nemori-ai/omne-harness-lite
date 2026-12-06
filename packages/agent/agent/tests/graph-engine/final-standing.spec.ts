@@ -56,6 +56,36 @@ it('counts every exit each node took, inside a map under its path, lists the one
   })
 })
 
+it('counts no share of a map the execution never reached, each kind of end at none', () => {
+  const skipping = graphOf({
+    start: 'first',
+    vars: { got: null },
+    nodes: {
+      first: tool('first', { to: 'end' }, { to: 'fan' }),
+      fan: {
+        kind: 'map',
+        over: '[1]',
+        join: 'settle',
+        limit: null,
+        body: {
+          start: 'work',
+          vars: {},
+          nodes: {
+            work: tool('work', { to: 'good' }, { to: 'good' }),
+            good: { kind: 'return', value: 'item' },
+          },
+        },
+        exits: { done: { to: 'end' } },
+      },
+      end: { kind: 'fail', reason: "'over'" },
+    },
+  })
+  const trace = feed(skipping, begin(skipping), { call: 1, outcome: 'result', data: null })
+  expect(finalStanding(skipping, trace.state).shares).toEqual([
+    { node: 'fan', returned: 0, raised: 0, withdrawn: 0 },
+  ])
+})
+
 const official = graphOf(OFFICIAL_GRAPH)
 
 function conversed(turns: number) {

@@ -86,6 +86,10 @@ describe('the end a loop asks for, as the record holds it', () => {
     expect(decodeLoopRecordEntry({ kind: 'finished', outcome: { kind: 'complete' } })).toEqual({
       failure: 'the standing is not an object',
     })
+    expect(decodeLoopRecordEntry({ ...entry, more: 1 })).toEqual({
+      failure: 'the entry has the field "more"',
+    })
+    expect(decodeLoopRecordEntry({ ...entry, outcome: { kind: 'nope' } })).not.toHaveProperty('ok')
   })
 
   it('reads an execution that ended on its limit of transitions in one wake', () => {

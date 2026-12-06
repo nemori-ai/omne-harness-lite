@@ -39,7 +39,7 @@ const text = (value: unknown): boolean => typeof value === 'string' && value.tri
 
 export function callRecordFields(record: Readonly<Record<string, unknown>>): void {
   const { call, outcome } = record
-  if (typeof call !== 'number' || !Number.isSafeInteger(call) || call < 1)
+  if (!Number.isSafeInteger(call) || (call as number) < 1)
     invalidAt('recorded.call', 'not a call number')
   if (!text(record['node'])) invalidAt('recorded.node', 'not text')
   if (!text(record['request'])) invalidAt('recorded.request', 'not text')

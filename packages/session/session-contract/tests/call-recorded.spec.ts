@@ -44,6 +44,29 @@ describe('a call of the loop, recorded for a person', () => {
     expect(shown.map(item => item.entry)).not.toContain(String(row.id))
   })
 
+  it('takes the first call of an execution, numbered one', async () => {
+    const { s, observation } = await told({ ...RECORD, call: 1 })
+    succeeded(await s.project(observation, operationId('record')), 'record')
+  })
+
+  it('quarantines a wait on a producer the Session never registered', async () => {
+    const { s, observation } = await told(RECORD)
+    const binding = {
+      producer: { kind: 'tool', call: 'never-call' },
+      action: 'action',
+      consumer: { owner: 'session', work: 'work', position: 'never', purpose: 'action' },
+      request: evidence('request'),
+      initiatingAttempt: null,
+    }
+    const waiting = {
+      ...observation,
+      consequences: [{ kind: 'waiting', waiting: [{ kind: 'producer', binding, position: 'p' }] }],
+    }
+    expect(await s.project(waiting as SessionLogObservation, operationId('wait'))).toMatchObject({
+      failure: { kind: 'quarantined', diagnostic: expect.stringContaining('waiting.registration') },
+    })
+  })
+
   it('told again under another operation, is refused for the operation; told otherwise, as not what was recorded', async () => {
     const { s, observation } = await told(RECORD)
     succeeded(await s.project(observation, operationId('record')), 'record')
@@ -61,26 +84,41 @@ describe('a call of the loop, recorded for a person', () => {
   })
 
   it.each([
-    ['a call that is not a number from one', { ...RECORD, call: 0 }, 'recorded.call'],
-    ['a node with no name', { ...RECORD, node: ' ' }, 'recorded.node'],
-    ['a request that names no content', { ...RECORD, request: '' }, 'recorded.request'],
-    ['an end that is not told', { ...RECORD, outcome: null }, 'recorded.outcome'],
+    [
+      'a call that is not a number from one',
+      { ...RECORD, call: 0 },
+      'recorded.call',
+      'not a call number',
+    ],
+    ['a call that is not a number', { ...RECORD, call: '3' }, 'recorded.call', 'not a call number'],
+    ['a node with no name', { ...RECORD, node: ' ' }, 'recorded.node', 'not text'],
+    ['a request that names no content', { ...RECORD, request: '' }, 'recorded.request', 'not text'],
+    ['an end that is not told', { ...RECORD, outcome: null }, 'recorded.outcome', 'not an object'],
+    [
+      'an end that is not an object',
+      { ...RECORD, outcome: 'x' },
+      'recorded.outcome',
+      'not an object',
+    ],
     [
       'an end of no kind',
       { ...RECORD, outcome: { ...RECORD.outcome, kind: '' } },
       'recorded.outcome.kind',
+      'not text',
     ],
     [
       'an end that names no content',
       { ...RECORD, outcome: { kind: 'inline', answer: 7 } },
       'recorded.outcome.answer',
+      'not text',
     ],
-  ])('%s is refused by its field, and nothing is written', async (_name, record, field) => {
+  ])('%s is refused by its field, and nothing is written', async (_name, record, field, reason) => {
     const { s, observation } = await told(record)
     const before = s.port.controls.entriesOf(s.base.tenant, s.base.session)
     expect(refused(await s.project(observation, operationId('record')), 'record')).toMatchObject({
       kind: 'invalid',
       field,
+      reason,
     })
     expect(s.port.controls.entriesOf(s.base.tenant, s.base.session)).toEqual(before)
   })

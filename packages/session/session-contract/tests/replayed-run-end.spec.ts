@@ -77,6 +77,7 @@ describe('the end of a Run, observed again', () => {
     expect(await endedTwice(NODE, standing)).toMatchObject({
       kind: 'invalid',
       field: 'ended.end.standing',
+      reason: 'not an object',
     })
   })
 })
