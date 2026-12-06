@@ -1,7 +1,8 @@
+import fc from 'fast-check'
 import { afterEach, describe, expect, it } from 'vitest'
 import { succeed } from '@omne-harness/operation-result'
 import type { DecisionValue, ToolWaitId } from '@omne-harness/tool-contract'
-import { askingAuthor, checkpointBinding, scriptedBridge } from './checkpoint-values.ts'
+import { asking, askingAuthor, checkpointBinding, scriptedBridge } from './checkpoint-values.ts'
 import { callId, evidence, ok, operationId, principalA, tenantA } from './runtime-values.ts'
 import {
   admitCall,
@@ -27,6 +28,7 @@ function counted(refuse: Refuse) {
   const prepared = new Set<string>()
   const released = new Set<string>()
   const decided = new Map<string, string | null>()
+  const byCall = new Map<string, string>()
   const port = (base: TestEnvironments) => {
     const answerOf = (input: Parameters<TestEnvironments['prepare']>[0]) => {
       const { operation, purpose } = input.preparation
@@ -42,6 +44,7 @@ function counted(refuse: Refuse) {
           }),
         )
       prepared.add(String(operation))
+      byCall.set(String(input.call), String(operation))
       return succeed({
         kind: 'prepared' as const,
         environment: {
@@ -71,7 +74,7 @@ function counted(refuse: Refuse) {
         ),
     })
   }
-  return { prepared, released, port }
+  return { prepared, released, byCall, port }
 }
 
 function setup(refuse: Refuse = () => null, options: StartOptions = {}) {
@@ -146,6 +149,50 @@ describe('the environments of a call that suspends (TL-80)', () => {
   })
 })
 
+describe('the environment of a call that ends before it starts (TL-80)', () => {
+  it('gives back the environment of a call whose start is refused for good', async () => {
+    const authority = testAuthority()
+    authority.refuse('c1')
+    const environments = counted(() => null)
+    const harness = startHarness({
+      authority,
+      driverRetryDelayMs: 5,
+      environmentsPort: environments.port,
+    })
+    await admitCall(harness, 'c1')
+    await harness.drive('c1')
+    await settle(harness)
+    expect(await harness.state('c1')).toMatchObject({
+      phase: 'settled',
+      execution: { kind: 'not-started' },
+    })
+    expect(environments.prepared.size).toBe(1)
+    expect([...environments.released]).toEqual([...environments.prepared])
+  })
+
+  it('gives back the environment of a call stopped while it waits in the queue, and not the one still running', async () => {
+    const environments = counted(() => null)
+    const harness = startHarness({ driverRetryDelayMs: 5, environmentsPort: environments.port })
+    await admitCall(harness, 'c1')
+    await admitCall(harness, 'c2')
+    await harness.drive('c1', 'c2')
+    expect((await harness.state('c2')).phase).toBe('queued')
+    ok(
+      await harness.commands.control({
+        ...ACCESS,
+        call: callId('c2'),
+        operation: operationId('stop-c2'),
+        intent: { kind: 'stop' },
+      }),
+    )
+    await harness.drive('c2')
+    await settle(harness)
+    expect((await harness.state('c1')).phase).toBe('running')
+    expect((await harness.state('c2')).phase).toBe('settled')
+    expect([...environments.released]).toEqual([environments.byCall.get('c2')])
+  })
+})
+
 describe('a resume segment the quota refuses (TL-81)', () => {
   it('waits for capacity under a new preparation and resumes once there is room, not held for ever', async () => {
     let refusals = 0
@@ -175,5 +222,86 @@ describe('a resume segment the quota refuses (TL-81)', () => {
     await suspended(built)
     await answered(built)
     expect((await built.harness.state('c1')).phase).toBe('suspended')
+  })
+})
+
+// TL-80 and TL-81 as one property: whatever a call lives through, once it ended with text output only, nothing it took is still held.
+type Life = Readonly<{
+  asks: number
+  refusals: readonly number[]
+  stopAt: number | null
+  refuseStart: boolean
+}>
+
+const lives = fc.record({
+  asks: fc.integer({ min: 1, max: 3 }),
+  refusals: fc.array(fc.integer({ min: 0, max: 2 }), { minLength: 3, maxLength: 3 }),
+  stopAt: fc.option(fc.integer({ min: 1, max: 3 }), { nil: null }),
+  refuseStart: fc.boolean(),
+})
+
+async function lived(life: Life) {
+  const authority = testAuthority()
+  if (life.refuseStart) authority.refuse('c1')
+  const author = askingAuthor(undefined, (_input, count) =>
+    Promise.resolve(
+      count < life.asks
+        ? asking(`{"asked":"again ${count}"}`)
+        : succeed({ kind: 'completed', value: 'done' }),
+    ),
+  )
+  const checkpoint = checkpointBinding(authority, author)
+  const bridge = scriptedBridge('registers')
+  const left = new Map<string, number>()
+  const environments = counted((operation, purpose) => {
+    if (purpose !== 'resume') return null
+    const [wait = operation] = operation.split('/resume/prepare')
+    const still = left.get(wait) ?? life.refusals[left.size % life.refusals.length] ?? 0
+    left.set(wait, Math.max(0, still - 1))
+    return still > 0 ? 'quotaExceeded' : null
+  })
+  const harness = startHarness({
+    authority,
+    bindingsPort: () => checkpoint.bindings,
+    decisions: bridge,
+    driverRetryDelayMs: 5,
+    environmentsPort: environments.port,
+  })
+  await admitCall(harness, 'c1')
+  await harness.drive('c1')
+  await settle(harness)
+  for (let ask = 1; ask <= 4 && (await harness.state('c1')).phase === 'suspended'; ask += 1) {
+    const asked = bridge.ensured.length
+    const wait = bridge.ensured.at(-1)?.wait
+    if (wait === undefined) throw new Error('a suspended call registered no wait')
+    if (life.stopAt === ask)
+      ok(
+        await harness.commands.control({
+          ...ACCESS,
+          operation: operationId(`stop-at-${ask}`),
+          intent: { kind: 'stop' },
+        }),
+      )
+    else bridge.decide(wait as ToolWaitId, ANSWER)
+    for (let round = 0; round < 30; round += 1) {
+      await harness.drive('c1')
+      await settle(harness)
+      if ((await harness.state('c1')).phase === 'settled' || bridge.ensured.length > asked) break
+    }
+  }
+  return { harness, environments }
+}
+
+describe('any life of a call (TL-80, TL-81)', () => {
+  it('ends with every environment it took given back, whatever it asked, was refused and was stopped at', async () => {
+    await fc.assert(
+      fc.asyncProperty(lives, async life => {
+        const { harness, environments } = await lived(life)
+        expect((await harness.state('c1')).phase).toBe('settled')
+        expect([...environments.released].sort()).toEqual([...environments.prepared].sort())
+        await auditQueues()
+      }),
+      { numRuns: 40 },
+    )
   })
 })

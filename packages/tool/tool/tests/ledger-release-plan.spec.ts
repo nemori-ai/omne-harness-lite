@@ -3,7 +3,7 @@ import { digestOf } from '../src/evidence.ts'
 import { planOwedReleases } from '../src/ledger-release-plan.ts'
 import { decideResumePlan, resumePreparationOperation } from '../src/ledger-resumption.ts'
 import { decidePrepared } from '../src/ledger-start.ts'
-import { evidence, operationId, tenantA } from './runtime-values.ts'
+import { evidence, ok, operationId, principalA, tenantA } from './runtime-values.ts'
 import {
   CALL,
   FIRST,
@@ -11,7 +11,9 @@ import {
   committed,
   mintOf,
   putsOf,
+  resumePrepared,
   revisionOf,
+  snapshotOfCall,
   suspendedCall,
   withProcessOutput,
   type CallSnapshot,
@@ -103,14 +105,28 @@ describe('the environment a resume segment leaves behind (TL-80)', () => {
     expect(putsOf(decision.writes, 'environment-release')).toEqual([])
   })
 
-  it('is given back at once when nothing lives only in it, as for a call suspended before this rule', async () => {
+  it('is neither owed nor given back by leaving when nothing lives only in it: giving back is not the business of leaving', async () => {
     const snapshot = unreleased(await accepted(await suspendedCall()))
-    const { environment } = recordOf(snapshot)
     const decision = prepared(snapshot)
     expect(callPut(decision.writes)).toMatchObject({ retired: [] })
-    expect(putsOf(decision.writes, 'environment-release')).toMatchObject([
-      { environmentRelease: { release: { preparation: environment.preparation } } },
-    ])
+    expect(putsOf(decision.writes, 'environment-release')).toEqual([])
+  })
+
+  it('is given back when the call is stopped after the resume segment was prepared and before it starts', async () => {
+    const built = await suspendedCall()
+    const { environment } = recordOf(await resumePrepared(built))
+    ok(
+      await built.harness.commands.control({
+        tenant: tenantA,
+        principal: principalA,
+        call: CALL,
+        operation: operationId('stop-before-the-resume'),
+        intent: { kind: 'stop' },
+      }),
+    )
+    const after = await snapshotOfCall(built.harness)
+    expect(after.call?.state.phase).toBe('settled')
+    expect(after.releases.has(environment.preparation)).toBe(true)
   })
 })
 

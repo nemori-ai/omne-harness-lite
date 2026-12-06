@@ -40,7 +40,7 @@ import {
 } from './ledger-start.ts'
 import { commonOf, keptRelation, resumePlanningBody, type StateBody } from './ledger-state.ts'
 import type { CallRecord, OperationReceipt, TenantId, WaitLedgerRecord } from './ledger-store.ts'
-import { giveBack } from './ledger-release-plan.ts'
+import { owedAfterLeaving } from './ledger-release-plan.ts'
 
 type Resume = Extract<ToolStartRecord, { kind: 'resume' }>
 
@@ -224,8 +224,6 @@ export function decideResumePlan(
     inputDigest: command.inputDigest,
     purpose: 'resume',
   }
-  const given = giveBack(snapshot, record, 'leaving', mint)
-  if ('failure' in given) return reply(given)
   const state = nextState(record, body, mint.revision)
   return {
     kind: 'commit',
@@ -236,11 +234,10 @@ export function decideResumePlan(
           ...record,
           state,
           environment: null,
-          retired: given.ok.retired,
+          retired: owedAfterLeaving(snapshot, record),
           preparations: [...record.preparations, preparation],
         },
       }),
-      ...given.ok.writes,
       put(operationRecord(command, { kind: 'plan-preparation', preparation }, mint)),
       ...deleteTasks(snapshot, ['prepare']),
       put({ kind: 'task', task: prepareTask(preparation) }),

@@ -131,22 +131,29 @@ export function planOwedReleases(
   return succeed(plans)
 }
 
-type Given = Readonly<{ writes: readonly LedgerWrite[]; retired: readonly ConfirmedEnvironment[] }>
+function unreleased(snapshot: Snapshot, call: CallRecord): ConfirmedEnvironment | null {
+  const held = call.environment
+  return held === null || snapshot.releases.has(held.preparation) ? null : held
+}
 
-// TL-80: given back once no process output lives only in it; a call leaving it keeps it owed until then.
+// TL-80: the environment no execution of the call runs in goes back at once, unless process output lives only in it.
 export function giveBack(
   snapshot: Snapshot,
   call: CallRecord,
-  use: 'holding' | 'leaving',
   mint: Mint,
-): Outcome<Given, ToolFailure> {
-  const retired = call.retired ?? []
-  const done = call.environment
-  if (done === null || snapshot.releases.has(done.preparation))
-    return succeed({ writes: [], retired })
-  if (!processCustodyCovered(snapshot, null))
-    return succeed({ writes: [], retired: use === 'leaving' ? [...retired, done] : retired })
+): Outcome<readonly LedgerWrite[], ToolFailure> {
+  const done = unreleased(snapshot, call)
+  if (done === null || !processCustodyCovered(snapshot, null)) return succeed([])
   const planned = planEnvironmentRelease(snapshot, call, done, done.resources, done.resources, mint)
-  if ('failure' in planned) return planned
-  return succeed({ writes: planned.ok?.writes ?? [], retired })
+  return 'failure' in planned ? planned : succeed(planned.ok?.writes ?? [])
+}
+
+// TL-80: what a call owes once it leaves its environment for another: the one it held, while output lives only in it.
+export function owedAfterLeaving(
+  snapshot: Snapshot,
+  call: CallRecord,
+): readonly ConfirmedEnvironment[] {
+  const left = unreleased(snapshot, call)
+  const owed = call.retired ?? []
+  return left === null || processCustodyCovered(snapshot, null) ? owed : [...owed, left]
 }

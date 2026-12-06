@@ -41,6 +41,7 @@ import {
 } from './ledger-background.ts'
 import { releasedQueue } from './ledger-ending.ts'
 import { deleteTasks, dropSuspensionContent, nextState } from './ledger-start.ts'
+import { giveBack } from './ledger-release-plan.ts'
 import { commonOf, type StateBody } from './ledger-state.ts'
 import {
   taskKey,
@@ -262,6 +263,8 @@ function decideUnstarted(
     call.request.availability.kind === 'available'
       ? [put({ kind: 'task', task: queueTask(command.operation, state.source) })]
       : []
+  const given = giveBack(snapshot, call, mint)
+  if ('failure' in given) return reply(given)
   return {
     kind: 'commit',
     value: made2.receipt,
@@ -270,6 +273,7 @@ function decideUnstarted(
       ...settled.ok.writes,
       ...deleteTasks(snapshot, ['queue', 'prepare', 'start']),
       ...queue,
+      ...given.ok,
     ],
   }
 }
@@ -637,6 +641,8 @@ function decideSuspendedControl(
     state,
     progress: control.progress,
   }
+  const given = giveBack(snapshot, call, mint)
+  if ('failure' in given) return reply(given)
   const replaced = snapshot.tasks.filter(
     task =>
       task.kind === 'queue' ||
@@ -681,6 +687,7 @@ function decideSuspendedControl(
       },
     }),
     put({ kind: 'task', task: queueTask(command.operation, state.source) }),
+    ...given.ok,
   ]
   return { kind: 'commit', value: receipt, writes }
 }

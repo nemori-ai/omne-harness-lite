@@ -220,12 +220,12 @@ export function decideSuspend(
     fact: saved.evidence,
     suspension: planned.suspension.operation,
   }
-  const given = giveBack(snapshot, record, 'holding', mint)
+  const given = giveBack(snapshot, record, mint)
   if ('failure' in given) return reply(given)
   const pending = { state: 'pending', diagnostic: null } as const
   const writes: LedgerWrite[] = [
     put({ kind: 'call', call: { ...record, state } }),
-    ...given.ok.writes,
+    ...given.ok,
     put({ kind: 'suspension', suspension: { ...planned, checkpoint } }),
     put({
       kind: 'checkpoint-state',
