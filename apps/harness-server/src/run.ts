@@ -9,8 +9,10 @@ import { entryObjects as releaseEntryObjects } from './entry/index.ts'
 import { wayOf, type SwapWay } from '@omne-harness/assembly'
 import { RowSupervisor } from '@omne-harness/assembly-cordis/cordis'
 import { durabilityLevels, probeDurableFiles, serveStorage } from '@omne-harness/sqlite-provider'
+import { storageHostKey } from '@omne-harness/sql-contract/cordis'
 import type { SqlStorage } from '@omne-harness/sql-contract'
 import { rmSync } from 'node:fs'
+import type { StorageHostAdapter } from './entry/storage-host.ts'
 import { rolePaths } from './local/platform-paths.ts'
 import { S0AssemblyLifecycleService, S0_ASSEMBLY_LIFECYCLE_KEY } from './row.ts'
 import { rowOrder, startOrderOf, stopOrderOf } from './row-order.ts'
@@ -442,7 +444,11 @@ export async function runServe(options: RunServeOptions): Promise<ServeResult> {
   }
   // A start that came to accept wrote this directory with the formats of this build: the stamp says so.
   const write: RunServeOptions['write'] = record => {
-    if (record.kind === 'startup-result' && record['accepting'] === true)
+    if (
+      options.role === undefined &&
+      record.kind === 'startup-result' &&
+      record['accepting'] === true
+    )
       stampState(options.stateRoot)
     options.write(record)
   }
@@ -620,9 +626,11 @@ function rootRetirement(
 }
 
 /** The root of one run; it carries what the process before it left when it went down. */
-function rootOf(stateRoot: string, publisherKeys: readonly string[]): Context {
+function rootOf(options: RunServeOptions): Context {
+  const { stateRoot, role, slot } = options
+  const publisherKeys = options.publisherKeys ?? []
   const root = new Context()
-  root.provide(LAST_FALL_KEY, takeLastFall(stateRoot))
+  root.provide(LAST_FALL_KEY, takeLastFall(stateRoot, { role, slot }))
   root.provide(PUBLISHER_KEYS_KEY, publisherKeys)
   return root
 }
@@ -735,7 +743,7 @@ async function runServeWithHostFiles(
   for (const record of entryObjectRecords(modules, placeholders, trust)) write(record)
 
   const expected = expectedPhases(rows)
-  const root = rootOf(options.stateRoot, options.publisherKeys ?? [])
+  const root = rootOf(options)
   root.logger.exporter(telemetry.bridge.exporter)
   installToolResultDisclosure(root, disclosure)
   let loaded: readonly LoadedRow[] = []
@@ -846,9 +854,12 @@ async function serveAndClose(
             const row = loaded.find(candidate => candidate.id === 'storage')
             const storage = row?.ctx.get('storage', false) as SqlStorage | undefined
             if (storage === undefined) throw new Error('storage service is not attached')
+            const host = row?.ctx.get(storageHostKey, false) as StorageHostAdapter | undefined
+            if (host === undefined) throw new Error('storage service has no storage host')
             serving = await serveStorage({
               socket: storageSocket,
               storage,
+              sync: scope => host.sync(scope),
               unlink: path => rmSync(path, { force: true }),
             })
           },
@@ -858,6 +869,7 @@ async function serveAndClose(
   const control = {
     stateRoot: options.stateRoot,
     ...(options.controlStop === undefined ? {} : { stop: options.controlStop }),
+    viaParent: options.role !== undefined,
     rows,
     trust: { publisherKeys: options.publisherKeys ?? [], named: tree.named },
     applied: probes.applied,

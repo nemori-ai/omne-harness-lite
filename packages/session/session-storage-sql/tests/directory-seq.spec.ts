@@ -1,4 +1,4 @@
-import { DatabaseSync } from 'node:sqlite'
+import { DatabaseSync, type SQLInputValue } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 import {
   DIRECTORY_CACHE_STATEMENTS,
@@ -6,7 +6,9 @@ import {
   SESSION_LIST_STATEMENTS,
 } from '../src/worker/schema.ts'
 import { planSessionDirectory } from '../src/worker/session-list.ts'
-import type { Executor, SqlCell } from '../src/worker/support.ts'
+import type { Executor, Row } from '../src/worker/support.ts'
+
+type SqlCell = Row[string]
 
 function memory(): Executor {
   const db = new DatabaseSync(':memory:')
@@ -19,7 +21,7 @@ function memory(): Executor {
   return {
     execute(sql, params) {
       const statement = db.prepare(sql)
-      const values = params as unknown[]
+      const values = params as SQLInputValue[]
       if (/^\s*(select|pragma)/i.test(sql)) {
         const objects = statement.all(...values) as Record<string, SqlCell>[]
         const first = objects[0]
@@ -43,7 +45,7 @@ function projected(port: Executor, seq: number, at: string) {
     seq: BigInt(seq),
     at,
     previous: null,
-    snapshot: { lifecycle: 'open' },
+    snapshot: { lifecycle: 'active' },
     entries: [],
   })
 }

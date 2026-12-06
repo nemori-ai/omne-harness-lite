@@ -21,7 +21,7 @@ module.exports = {
       from: {
         path: '^apps/harness-server/src/',
         pathNot:
-          '^apps/harness-server/src/(serve-watch|swap|control-port|bin)\\.ts$|^apps/harness-server/src/local/swap-command\\.ts$',
+          '^apps/harness-server/src/(serve-watch|daemon|swap|control-port|bin)\\.ts$|^apps/harness-server/src/local/swap-command\\.ts$',
       },
       to: { path: '^apps/harness-server/src/(swap|control-port)\\.ts$' },
     },

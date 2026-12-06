@@ -1,24 +1,12 @@
-import { createHash } from 'node:crypto'
 import { chmodSync, rmSync } from 'node:fs'
-import { join } from 'node:path'
 import { askChannel, listenChannel, type Channel, type ChannelHandler } from './control-channel.ts'
-
-export const CONTROL_SOCKET = 'control.sock'
+import { controlPath } from './control-path.ts'
 
 type Line = Readonly<Record<string, unknown>>
 
 export type ControlHandler = ChannelHandler
 
 export type ControlPort = Channel
-
-/** The control port is a file of the state directory: who can write there is the operator. */
-export function controlPath(
-  stateRoot: string,
-  platform: NodeJS.Platform = process.platform,
-): string {
-  if (platform !== 'win32') return join(stateRoot, CONTROL_SOCKET)
-  return `\\\\.\\pipe\\omne-control-${createHash('sha256').update(stateRoot).digest('hex').slice(0, 32)}`
-}
 
 /** Opens the control port of this run. Only this user can connect; the socket of a run that fell is replaced. */
 export async function openControl(stateRoot: string, handle: ControlHandler): Promise<ControlPort> {

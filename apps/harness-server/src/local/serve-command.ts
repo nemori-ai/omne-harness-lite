@@ -16,7 +16,7 @@ import { PathRefused, rolePaths } from './platform-paths.ts'
 import { localServeInputs } from './serve-local.ts'
 import { runSetup } from './setup.ts'
 import { watchProcessFalls } from '../process-fall.ts'
-import { runDaemon } from '../daemon.ts'
+import { runDaemon, type DaemonOptions } from '../daemon.ts'
 import { declaredProfile } from '../plugin-tree.ts'
 import {
   lineWriter,
@@ -150,9 +150,6 @@ export type ServeInputs = Readonly<{
   /** Absent: this process assembles whatever the distribution's profile says. */
   role?: ServeRole
   slot?: number
-  /** What the children of a daemon read to assemble the same rows. */
-  distributionPath: string
-  operatorPath?: string
 }>
 
 export async function serveInputs(values: ServeValues): Promise<ServeInputs> {
@@ -201,8 +198,6 @@ export async function serveInputs(values: ServeValues): Promise<ServeInputs> {
   }
   return {
     distribution,
-    distributionPath: values.distribution ?? BUNDLED_DISTRIBUTION,
-    ...(values.operator === undefined ? {} : { operatorPath: values.operator }),
     ...served,
     ...(layer === undefined ? {} : { operator: layer }),
     readinessTimeoutMs,
@@ -234,7 +229,8 @@ export const stderrWriter = lineWriter(process.stderr)
 export async function serveUntilStopped(
   inputs: ServeInputs,
   stopOnStdinClose: boolean,
-  extra: Pick<RunServeOptions, 'time' | 'instance' | 'extraPlugins' | 'visibility'> = {},
+  extra: Pick<RunServeOptions, 'time' | 'instance' | 'extraPlugins' | 'visibility'> &
+    Pick<DaemonOptions, 'children'> = {},
 ): Promise<number> {
   const { port } = inputs
   const rest = inputs
@@ -243,8 +239,11 @@ export async function serveUntilStopped(
   const requestStop = (reason: string) => controller.abort(reason)
   const onSigint = () => requestStop('SIGINT')
   const onSigterm = () => requestStop('SIGTERM')
+  // A child of the daemon leaves when the daemon does: its channel to the daemon closes with it.
+  const onParentGone = () => requestStop('parent gone')
   process.once('SIGINT', onSigint)
   process.once('SIGTERM', onSigterm)
+  if (process.connected) process.once('disconnect', onParentGone)
   if (stopOnStdinClose) {
     process.stdin.once('end', () => requestStop('stdin closed'))
     process.stdin.once('close', () => requestStop('stdin closed'))
@@ -255,7 +254,7 @@ export async function serveUntilStopped(
     if (port !== undefined && record.kind === 'startup-result' && record['accepting'] === true)
       stderrWriter(`serve: accepting on http://127.0.0.1:${port}`)
   }
-  const unwatch = watchProcessFalls(inputs.stateRoot)
+  const unwatch = watchProcessFalls(inputs.stateRoot, { role: inputs.role, slot: inputs.slot })
   try {
     const common = {
       ...rest,
@@ -275,6 +274,7 @@ export async function serveUntilStopped(
     clearInterval(keepAlive)
     process.off('SIGINT', onSigint)
     process.off('SIGTERM', onSigterm)
+    process.off('disconnect', onParentGone)
     if (stopOnStdinClose) process.stdin.destroy()
   }
 }

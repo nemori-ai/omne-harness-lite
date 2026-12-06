@@ -206,12 +206,12 @@
 ### WAL 与配置
 
 - 写 Worker 只在两个物理事务之间做维护：定时或 WAL 超过阈值时做 PASSIVE checkpoint。WAL 超过读暂停阈值且 checkpoint 没有进展时，域进入 `read-paused`：停止派发新读，等在途读事务结束，再做 RESTART 或 TRUNCATE checkpoint。仍超过写停止阈值且没有进展时进入 `write-stopped`：新写答 `domain_unavailable`，已预留的按真实结果结算。降回阈值以下即解除。
-- 系统域的库用 `synchronous=FULL`，每次提交落盘才答。租户域的库用 `synchronous=NORMAL`，提交生效即答，落盘在过闸时做，见[落盘与过闸](#落盘与过闸)。两种方式下进程被杀都不丢已答的提交。断电耐久只以相应的故障试验为证据。
+- 共用的域（系统域、租户的域）用 `synchronous=FULL`，每次提交落盘才答。macOS 上另开 `fullfsync`：不开时 `FULL` 只等到驱动器，不等设备缓存。只属于一个拥有者的域（会话的域、执行槽的域）用 `synchronous=NORMAL`，提交生效即答，落盘在过闸时做，见[落盘与过闸](#落盘与过闸)。两类域的级别写在启动报告里。两种方式下进程被杀都不丢已答的提交。断电耐久只以相应的故障试验为证据。
 - 配置只含可序列化的数据，字段都必填（`statementReadings` 与 `writeSetLingerMs` 除外，不给就是关），装配填写采用值；默认值只是初值，不是吞吐或延迟承诺。字段之间的关系（单条命令 ≤ 请求 ≤ 组输入、请求 ≤ 全局在途写字节；诊断 ≤ 回复 ≤ 操作回复 ≤ 组响应预留 ≤ 全局写响应；每份额值不大于每域值，每域值不大于全局值；读 handler 的 `maxOutputBytes` ≤ 单个读结果 ≤ 全局读结果预留；WAL 阈值单调）在构造期核对，配错时启动失败，不在运行时才发现。
 
 ### 落盘与过闸
 
-- 租户域的提交、登记与打开时的写，生效时不同步到盘上。登记与打开时的写在 WAL 里，进程被杀不丢；`commit` 在不保留[写集](#写集)的域里同样如此，在保留写集的域里先留在写集，进程被杀会丢。断电可能丢掉最后一段。两种情况丢掉的都是这个域提交顺序的一个后缀，留下的是前缀。
+- 只属于一个拥有者的域里，提交、登记与打开时的写，生效时不同步到盘上。登记与打开时的写在 WAL 里，进程被杀不丢；`commit` 在不保留[写集](#写集)的域里同样如此，在保留写集的域里先留在写集，进程被杀会丢。断电可能丢掉最后一段。两种情况丢掉的都是这个域提交顺序的一个后缀，留下的是前缀。
 - `StorageControl.sync` 把调用那一刻已经生效的写同步到盘上，然后答 `synced`。给了租户就只管这个租户的域，不给就管全部租户域。没有未同步的写时立刻答，不做 I/O。
 - 过闸分三步。第一步，等调用之前发往写 Worker、还没有答复的写请求有答复：读 Worker 可能已经读到一次答复还在路上的提交。第二步，让这个域的写集提交；写集丢了就按同步失败处置，答 `unknown`（`write_set_lost`）。第三步，对这个域的 WAL 文件做一次只同步数据的同步。等答复的上限是 `lockWaitMs` 的两倍，到了答 `unknown`（`sync_wait_expired`），不隔离域。
 - 同时来问的调用共用一次同步。一次同步开始之后才生效的写由下一次盖住，所以一个调用最多等两次同步。
@@ -253,6 +253,15 @@
 - 运行时对象不进插件树：材料目录、关闭租约口与控制口交接只经 `storageHost` 交入，提供者插件只注入它。`StorageControl` 只有两条取得路径（装配关闭适配器、绑定插件），不作服务属性，不进 Context。插件配置经同步 schema 校验，非法配置使 fiber 失败。
 - 一个 isolate 一个 `storage` 提供者。目录查找只读已发布的目录快照：已登记的租户答 `ready` 与事务域，快照里没有的答 `unregistered`，快照不可读答 `unavailable` 而不是 `unregistered`；查找不登记、不迁移、不写目录。写共同提交的行收到 `unregistered` 时不写入。
 - 内存替身与契约同源，把全部状态放在一个实例里，按到达顺序串行，持久性声明为 `none`，只建模 `absent`、`ready`、`closed` 三个域状态。替身通过符合性套件不证明需要真实文件、Worker 或 SQLite 的性质；那些只由提供者的测试证明。
+
+### 存储服务
+
+- 提供者可以在一个单独的进程里作为服务运行。`serveStorage` 在一个本机套接字上答五个操作：`registerCombination`、`commit`、`query`、`read`、`sync`。一行一条 JSON。
+- `connectStorage` 给调用方同一份 `SqlStorage`，另加 `sync`。调用方看不出写者在哪个进程。
+- 服务不答的时候（连接断了，或者服务关了），在途的与之后的调用都没有结果。`commit`、`query`、`registerCombination` 答 `unknown`（`storage_service_gone`），带着调用方给的身份。`read` 答 `unavailable`。`sync` 答 `unknown`。调用方按原来的身份认回，不重发。
+- 过闸跨进程。客户端把 `sync` 接到本进程的存储宿主上，所以本进程的 `StorageSyncService` 问的是服务，由服务让写集提交并同步（见[落盘与过闸](#落盘与过闸)）。服务没有接 `sync` 时答 `unknown`（`storage_service_serves_no_sync`）。答不出 `synced`，效果不出门。
+- 提交通告：一次 `commit` 答 `committed` 之后，服务向每条连接推 `{domain, generation, seq}`。`seq` 按域递增。订阅方每次订阅先收到一条 `resubscribed`，这时按「这个域可能全变了」处理。之后订阅方只认 `seq` 比自己见过的大的通告。
+- 创建一个域失败之后的清理只删自己的文件：仍然持有创建时的锁，并且文件的设备号与 inode 和创建时相同，才删。
 
 ### 保证的范围
 
@@ -314,3 +323,6 @@
 | ST-28 | 进程被杀留下的是已答提交的一个前缀：过了闸的都在；不保留写集的域里已答的提交一条不丢，不论有没有过闸 | 进程崩溃丢掉对外说过的事实，或留下一段有缺口的历史 | 模型 [`WriteSetMerge`](../../docs/architecture/verification/write-set/formal-mapping.md) 的 `EffectRestsOnDisk`、`LogIsPrefix`；提供者 `sync-kill` 的两条用例 |
 | ST-29 | 写集里答过的操作要么随写集的一次提交全部成立，要么全部丢失并且这个域不再答 `synced`；读连接只看得到已提交的写集；调用之前已答的提交，读得到，读不让写集提交 | 调用方据一个后来消失的事实对外说话；自己刚写的事实读不到 | 模型 `WriteSetMerge` 的 `ReadsOwnWrites`、`OneEffectPerPhase`；提供者 `write-set`、`group-fault`、`durability-unit` 的用例 |
 | ST-30 | 提供者留着的读答复与此刻读存储得到的相同；另一作用域拿不到它 | 调用方按一份过期的事实判决；跨租户泄漏 | 提供者 `read-memo`、`write-set` 的用例 |
+| ST-31 | 存储服务不在时，没有一个操作被答成成功或失败：写与查询答 `unknown` 并带原身份，`sync` 答 `unknown` | 调用方把没有结果的写当成没发生而重发，或者当成已落盘而放行 | 提供者 `tests/service.spec.ts` |
+| ST-32 | 经存储服务写的进程，对外效果出门之前的过闸到达服务 | 效果出门时它依据的事实还没有提交；服务或机器崩掉之后记录没有了，恢复之后重发 | 提供者 `tests/service.spec.ts` 里 `sync` 的两条；应用 `tests/lab/lab-daemon.spec.ts` |
+| ST-33 | 提交通告按域编号，订阅方按号只进不退 | 一条迟到的旧通告盖掉新的值 | 提供者 `tests/service.spec.ts`；会话存储 `tests/directory-seq.spec.ts` |

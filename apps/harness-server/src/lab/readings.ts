@@ -9,7 +9,13 @@ import { serveVisibility } from '../profile.ts'
 import { defineRow } from '../row.ts'
 import type { RowId, ServiceName, Visibility } from '../types.ts'
 
-export const LAB_READINGS_ROW = { id: 'lab-readings', plugin: 'labReadings', config: {} } as const
+/** The row lives where the storage host is: the storage service of a daemon, or the one process. */
+export const LAB_READINGS_ROW = {
+  id: 'lab-readings',
+  plugin: 'labReadings',
+  config: {},
+  roles: ['storage'],
+} as const
 
 /** What the rows of the release see, and the storage host for the row that reads its counts. */
 export const labVisibility: Visibility = new Map([

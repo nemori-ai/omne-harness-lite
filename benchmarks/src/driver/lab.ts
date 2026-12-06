@@ -112,6 +112,46 @@ async function portOf(directory: string, setUp: (port: number) => Promise<void>)
 
 const TICK_MS = 10
 
+export type LabAssembly = Readonly<{ profile: 'daemon' }>
+
+/** The assembly a run asks for through its environment; absent, the one process of the release. */
+export function labAssembly(env: NodeJS.ProcessEnv = process.env): LabAssembly | undefined {
+  const profile = env['OMNE_LAB_PROFILE']
+  if (profile === undefined || profile === 'single') return undefined
+  if (profile !== 'daemon') throw new Error('OMNE_LAB_PROFILE is single or daemon')
+  return { profile }
+}
+
+/** A process and everything under it, each once: what a reading of the server adds up. */
+export function processTree(
+  root: number,
+  childrenOf: (pid: number) => readonly number[],
+): number[] {
+  const seen = new Set<number>()
+  const walk = (pid: number): void => {
+    if (seen.has(pid)) return
+    seen.add(pid)
+    for (const child of childrenOf(pid)) walk(child)
+  }
+  walk(root)
+  return [...seen]
+}
+
+function childrenOnLinux(pid: number): number[] {
+  try {
+    const text = readFileSync(`/proc/${String(pid)}/task/${String(pid)}/children`, 'utf8')
+    return text.split(' ').filter(Boolean).map(Number)
+  } catch {
+    return []
+  }
+}
+
+/** The sum over the server and its children; null when the server itself gives no reading. */
+function summed(pid: number | undefined, one: (pid: number) => number | null): number | null {
+  if (pid === undefined || one(pid) === null) return null
+  return processTree(pid, childrenOnLinux).reduce((sum, each) => sum + (one(each) ?? 0), 0)
+}
+
 function residentBytesOf(pid: number | undefined): number | null {
   try {
     const found = /^VmRSS:\s+(\d+) kB$/mu.exec(readFileSync(`/proc/${String(pid)}/status`, 'utf8'))
@@ -165,6 +205,7 @@ export async function startLab(
     files?: Readonly<Record<string, number>>
     compactionTrigger?: string
     profileTo?: string
+    assembly?: LabAssembly
   }>,
 ): Promise<Lab> {
   const home = join(input.directory, 'server')
@@ -197,6 +238,13 @@ export async function startLab(
     )
     if (setup.status !== 0) throw new Error(`the lab did not set up: ${setup.stderr.trim()}`)
   })
+  const assembly = input.assembly ?? labAssembly()
+  const distributionFile = join(input.directory, 'distribution.json')
+  if (assembly !== undefined) {
+    const bundled = join(input.root, 'apps', 'harness-server', 'config', 'serve.distribution.json')
+    const release = JSON.parse(readFileSync(bundled, 'utf8')) as object
+    writeFileSync(distributionFile, JSON.stringify({ ...release, ...assembly }))
+  }
   const profiling = profilingOf(input.profileTo)
   const startedMs = Date.now()
   const child = spawn(
@@ -205,6 +253,7 @@ export async function startLab(
       ...profiling.flags,
       labBin(input.root),
       'serve',
+      ...(assembly === undefined ? [] : ['--distribution', distributionFile]),
       '--stop-on-stdin-close',
       '--model-script',
       scriptFile,
@@ -263,8 +312,8 @@ export async function startLab(
       return line['kinds'] as readonly string[]
     },
     script: script => writeFileSync(scriptFile, JSON.stringify(script)),
-    processorMs: () => processorMsOf(child.pid),
-    residentBytes: () => residentBytesOf(child.pid),
+    processorMs: () => summed(child.pid, processorMsOf),
+    residentBytes: () => summed(child.pid, residentBytesOf),
     stateBytes: () => bytesUnder(home),
     startedMs,
     stop: async () => {

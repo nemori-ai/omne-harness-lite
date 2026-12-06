@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { controlPath } from '../control-port.ts'
+import { controlPath } from '../control-path.ts'
 import { STATE_LOCK_FILE } from '../state-lock.ts'
 import { pathsOf } from './locations.ts'
 

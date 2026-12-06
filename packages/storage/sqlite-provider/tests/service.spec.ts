@@ -140,6 +140,40 @@ describe('the storage service', () => {
     second.close()
   })
 
+  it('passes the sync a worker asks before an effect leaves, with its scope, to the service', async () => {
+    const socket = join(workspace.root, 'syncing.sock')
+    sockets.push(socket)
+    const asked: unknown[] = []
+    servers.push(
+      await serveStorage({
+        socket,
+        storage: provider.storage,
+        sync: input => {
+          asked.push(input ?? null)
+          return provider.control.sync(input)
+        },
+        unlink: path => rmSync(path, { force: true }),
+      }),
+    )
+    const storage = await connectStorage(socket)
+    await storage.registerCombination(registration(built))
+    await storage.commit(commitRequest(built))
+    expect(await storage.sync({ tenant: 'tenant-a' })).toEqual({ kind: 'synced' })
+    expect(await storage.sync()).toEqual({ kind: 'synced' })
+    expect(asked).toEqual([{ tenant: 'tenant-a' }, null])
+  })
+
+  it('says unknown to a sync when the service is gone, or serves no sync: nothing may leave on it', async () => {
+    const without = await served()
+    expect(await without.sync()).toMatchObject({ kind: 'unknown' })
+    const [server] = servers.splice(0)
+    await server?.close()
+    expect(await without.sync({ tenant: 'tenant-a' })).toEqual({
+      kind: 'unknown',
+      diagnostic: 'storage_service_gone',
+    })
+  })
+
   it('refuses an operation it does not know instead of crashing', async () => {
     expect(() => dispatchStorage(provider.storage, { op: 'vacuum' } as never)).toThrow(
       'unknown storage operation',
