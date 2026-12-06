@@ -68,7 +68,8 @@ export function decidePlanRelease<B extends ContentBlock>(
   const call = snapshot.call
   if (call === null) return reply(invalid('call', 'unknown-call'))
   const preparation = call.preparations.find(item => sameFactValue(item, command.preparation))
-  if (preparation === undefined || call.environment?.preparation !== preparation.operation)
+  const { environment } = call
+  if (preparation === undefined || environment?.preparation !== preparation.operation)
     return reply(invalid('preparation', 'not-original-preparation'))
   const basis = releaseBasisOf(snapshot)
   if (basis?.kind !== 'physical-end' || call.state.phase !== 'settled')
@@ -85,11 +86,10 @@ export function decidePlanRelease<B extends ContentBlock>(
     !processCustodyCovered(snapshot, value)
   )
     return reply(unsupported)
-  if (call.environment === null) return reply(invalid('preparation', 'not-original-preparation'))
   const planned = planEnvironmentRelease(
     snapshot,
     call,
-    call.environment,
+    environment,
     basis.proof,
     command.custody,
     mint,
@@ -98,7 +98,7 @@ export function decidePlanRelease<B extends ContentBlock>(
   if (planned.ok === null) return reply(invalid('preparation', 'not-original-preparation'))
   const { release, writes } = planned.ok
   if (
-    !sameFactValue(release.resource, call.environment.resources) ||
+    !sameFactValue(release.resource, environment.resources) ||
     !sameFactValue(release.custody, command.custody)
   )
     return reply(invalid('release', 'not-original-release'))
