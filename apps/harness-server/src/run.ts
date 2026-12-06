@@ -387,6 +387,7 @@ export type RunServeOptions = Readonly<{
   publisherKeys?: readonly string[]
   stateRoot: string
   stop: AbortSignal
+  controlStop?: (reason: string) => void
   write: (record: S0Record) => void
   stderr: (line: string) => void
   plugins?: Readonly<Record<string, unknown>>
@@ -963,6 +964,7 @@ async function serveAndClose(
   const accepting = startCode === 0
   const control = {
     stateRoot: options.stateRoot,
+    ...(options.controlStop === undefined ? {} : { stop: options.controlStop }),
     rows,
     trust: { publisherKeys: options.publisherKeys ?? [], named: tree.named },
     external: tree.external.ids,

@@ -214,6 +214,7 @@ export async function serveUntilStopped(
       ...rest,
       ...extra,
       stop: controller.signal,
+      controlStop: requestStop,
       write: announce,
       stderr: stderrWriter,
     })
