@@ -29,6 +29,10 @@ export function rowsOfRole(
       continue
     }
     if (!rowsOf(row).includes(role)) continue
+    if (row.id === 'session-access' && slot !== undefined && slot > 0) {
+      picked.push({ ...row, config: withSlotJournal(row.config, slot) })
+      continue
+    }
     if (row.plugin === 'serverEntryRow')
       picked.push({
         ...row,
@@ -37,4 +41,14 @@ export function rowsOfRole(
     else picked.push(row)
   }
   return picked
+}
+
+/** Each worker keeps the requests it accepted in a journal of its own; the first keeps the plain name. */
+function withSlotJournal(config: TreeRow['config'], slot: number): TreeRow['config'] {
+  const given = config as Record<string, unknown> | null
+  const file = given?.['requestJournalFile']
+  if (typeof file !== 'string') return config
+  const dot = file.lastIndexOf('.')
+  const named = `${file.slice(0, dot)}-${String(slot + 1)}${file.slice(dot)}`
+  return { ...given, requestJournalFile: named } as TreeRow['config']
 }

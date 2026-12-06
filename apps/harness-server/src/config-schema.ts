@@ -78,6 +78,8 @@ export function distributionSchema(allowlist: readonly string[]) {
   return z
     .strictObject({
       profile: z.enum(['single', 'daemon']).optional(),
+      /** How many worker processes a daemon runs; the slots are numbered from one. */
+      workers: z.number().int().min(1).max(64).optional(),
       rows: z.array(rowSchema(allowlist)),
     })
     .superRefine((value, ctx) => {

@@ -4,34 +4,36 @@ import { rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createServer, request, type Server } from 'node:http'
 import { openControl, withStop } from './control-port.ts'
+import type { ChildFiles } from './daemon-children.ts'
+import { Children, socketOf, stopAll, supervise } from './daemon-supervision.ts'
 import { askChild } from './parent-channel.ts'
-import { rolePaths } from './local/platform-paths.ts'
 import { loadTree } from './plugin-tree.ts'
 import { serveProfile } from './profile.ts'
-import type { RunServeOptions, S0Record, ServeResult } from './run.ts'
+import type { RunServeOptions, ServeResult } from './run.ts'
 import { openState } from './state-open.ts'
 import { prepareTreeDirectory } from './startup-directory.ts'
 import { stampState } from './state-stamp.ts'
+import { workersOf, type ChildName } from './workers.ts'
 
 type Line = Readonly<Record<string, unknown>>
 
+/** Asks the storage service, or one worker by its slot (the first when none is named). */
 export type AskChild = (
   role: 'storage' | 'worker',
   topic: string,
   asking: unknown,
+  slot?: number,
 ) => Promise<Line[]>
 
 export type DaemonOptions = RunServeOptions &
   Readonly<{
     port: number
-    /** Called once every child accepts, with the way to ask them. */
-    children?: (ask: AskChild) => void
+    /** Called once every child accepts, with the way to ask them and how many workers there are. */
+    children?: (ask: AskChild, workers: number) => void
   }>
 
 /** What the children assemble: the distribution and operator layer this daemon was given, as files. */
-function assemblyFiles(
-  options: DaemonOptions,
-): Readonly<{ distribution: string; operator?: string }> {
+function assemblyFiles(options: DaemonOptions): ChildFiles {
   const distribution = join(options.stateRoot, 'daemon-distribution.json')
   writeFileSync(distribution, JSON.stringify(options.distribution), { mode: 0o600 })
   if (options.operator === undefined) return { distribution }
@@ -40,114 +42,7 @@ function assemblyFiles(
   return { distribution, operator }
 }
 
-type ChildRole = 'storage' | 'worker'
-
-type Child = Readonly<{
-  role: ChildRole
-  slot?: number
-  process: ChildProcess
-  shutdown: Promise<S0Record | undefined>
-  exited: Promise<void>
-}>
-
-function startChild(
-  input: Readonly<{
-    role: ChildRole
-    slot?: number
-    args: readonly string[]
-    forward: (record: S0Record) => void
-    stderr: (line: string) => void
-  }>,
-): Readonly<{ child: Child; ready: Promise<boolean> }> {
-  const entry = process.argv[1]
-  if (entry === undefined) throw new Error('daemon: no entry script to start children with')
-  const spawned = spawn(process.execPath, [entry, 'serve', ...input.args], {
-    stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
-  })
-  let pending = ''
-  let readySeen: (ready: boolean) => void = () => undefined
-  const ready = new Promise<boolean>(resolve => {
-    readySeen = resolve
-  })
-  let shutdownSeen: (record: S0Record | undefined) => void = () => undefined
-  const shutdown = new Promise<S0Record | undefined>(resolve => {
-    shutdownSeen = resolve
-  })
-  const exited = new Promise<void>(resolve => {
-    spawned.once('exit', () => {
-      readySeen(false)
-      shutdownSeen(undefined)
-      resolve()
-    })
-  })
-  spawned.stdout?.setEncoding('utf8')
-  spawned.stdout?.on('data', (bytes: string) => {
-    pending += bytes
-    const lines = pending.split('\n')
-    pending = lines.pop() ?? ''
-    for (const line of lines) {
-      if (line === '') continue
-      let record: S0Record
-      try {
-        record = JSON.parse(line) as S0Record
-      } catch {
-        input.stderr(`daemon: ${input.role} wrote a line that is not a record`)
-        continue
-      }
-      if (record.kind === 'startup-result') {
-        if (record['accepting'] === true) readySeen(true)
-        else
-          input.forward({
-            kind: 'child-record',
-            role: input.role,
-            slot: input.slot ?? null,
-            record,
-          })
-        continue
-      }
-      if (record.kind === 'shutdown-result') {
-        shutdownSeen(record)
-        continue
-      }
-      input.forward({ kind: 'child-record', role: input.role, slot: input.slot ?? null, record })
-    }
-  })
-  spawned.stderr?.setEncoding('utf8')
-  spawned.stderr?.on('data', (bytes: string) => input.stderr(`${input.role}: ${bytes.trimEnd()}`))
-  spawned.once('error', () => readySeen(false))
-  const child: Child = {
-    role: input.role,
-    ...(input.slot === undefined ? {} : { slot: input.slot }),
-    process: spawned,
-    shutdown,
-    exited,
-  }
-  return { child, ready }
-}
-
-function childArgs(
-  role: ChildRole,
-  slot: number | undefined,
-  options: DaemonOptions,
-  files: ReturnType<typeof assemblyFiles>,
-): string[] {
-  return [
-    '--role',
-    role,
-    ...(slot === undefined ? [] : ['--slot', String(slot)]),
-    '--state-root',
-    options.stateRoot,
-    '--distribution',
-    files.distribution,
-    ...(files.operator === undefined ? [] : ['--operator', files.operator]),
-    '--readiness-timeout-ms',
-    String(options.readinessTimeoutMs),
-    '--shutdown-deadline-ms',
-    String(options.shutdownDeadlineMs),
-  ]
-}
-
-/** Forwards what a client sends to the one worker, byte for byte, so both profiles answer alike. */
+/** Forwards what a client sends to the first worker, byte for byte, so both profiles answer alike. */
 function forward(socketPath: string, daemon: Server, stderr: (line: string) => void): void {
   daemon.on('request', (incoming, outgoing) => {
     const forwarded = request(
@@ -177,44 +72,15 @@ function forward(socketPath: string, daemon: Server, stderr: (line: string) => v
   })
 }
 
-function withDeadline<T>(promise: Promise<T>, ms: number): Promise<T | undefined> {
-  return Promise.race([
-    promise,
-    new Promise<undefined>(resolve => setTimeout(() => resolve(undefined), ms)),
-  ])
-}
-
-type Stopped = Readonly<{ kind: 'stop' }> | Readonly<{ kind: 'child-gone'; role: string }>
-
-function untilStop(stop: AbortSignal, children: readonly Child[]): Promise<Stopped> {
-  return new Promise(resolve => {
-    let done = false
-    const settle = (value: Stopped) => {
-      if (done) return
-      done = true
-      resolve(value)
-    }
-    if (stop.aborted) settle({ kind: 'stop' })
-    else stop.addEventListener('abort', () => settle({ kind: 'stop' }), { once: true })
-    for (const child of children)
-      void child.exited.then(() => settle({ kind: 'child-gone', role: child.role }))
-  })
-}
-
-/** Starts the storage service and one worker, and answers clients through this process. */
+/** Starts the storage service and the workers, and answers clients through this process. */
 export async function runDaemon(options: DaemonOptions): Promise<ServeResult> {
-  const { stderr } = options
-  // The daemon assembles no row; it reads the tree to migrate the directory, so it names the plugins the assembly makes.
+  const { stderr, stateRoot } = options
   const allowlist = [
     ...serveProfile().allowlist,
     ...Object.keys(options.extraPlugins ?? {}),
     'executionHost',
     'telemetry',
   ]
-  const sockets = {
-    storage: rolePaths({ stateRoot: options.stateRoot, role: 'storage' }).socket,
-    worker: rolePaths({ stateRoot: options.stateRoot, role: 'worker', slot: 0 }).socket,
-  }
   const result = (exitCode: ServeResult['exitCode'], accepting: boolean): ServeResult => ({
     exitCode,
     accepting,
@@ -230,12 +96,11 @@ export async function runDaemon(options: DaemonOptions): Promise<ServeResult> {
     stderr(`daemon: ${error instanceof Error ? error.message : String(error)}`)
     return result(2, false)
   }
-  const opened = await openState(options.stateRoot, tree.rows, line => stderr(`daemon: ${line}`))
+  const opened = await openState(stateRoot, tree.rows, line => stderr(`daemon: ${line}`))
   if (opened.kind === 'refused') {
     stderr(`daemon: ${opened.reason}`)
     return result(2, false)
   }
-  const forwardRecord = (record: S0Record) => options.write(record)
   try {
     prepareTreeDirectory(pluginRows(tree.rows))
   } catch (error) {
@@ -243,46 +108,54 @@ export async function runDaemon(options: DaemonOptions): Promise<ServeResult> {
     opened.lock.release()
     return result(2, false)
   }
-  const bound = options.readinessTimeoutMs
   const files = assemblyFiles(options)
-  const storage = startChild({
-    role: 'storage',
-    args: childArgs('storage', undefined, options, files),
-    forward: forwardRecord,
-    stderr,
-  })
-  if ((await withDeadline(storage.ready, bound)) !== true) {
-    stderr('daemon: the storage service did not come up')
-    storage.child.process.kill('SIGKILL')
-    opened.lock.release()
-    return result(3, false)
-  }
-  const worker = startChild({
+  const workers = workersOf(options.distribution)
+  const storage: ChildName = { role: 'storage' }
+  const slots: ChildName[] = Array.from({ length: workers }, (_, at) => ({
     role: 'worker',
-    slot: 1,
-    args: childArgs('worker', 1, options, files),
-    forward: forwardRecord,
+    slot: at + 1,
+  }))
+  const names = [storage, ...slots]
+  const children = new Children({
+    stateRoot,
+    readinessTimeoutMs: options.readinessTimeoutMs,
+    shutdownDeadlineMs: options.shutdownDeadlineMs,
+    files,
+    forward: record => options.write(record),
     stderr,
   })
-  if ((await withDeadline(worker.ready, bound)) !== true) {
-    stderr('daemon: the worker did not come up')
-    worker.child.process.kill('SIGKILL')
-    storage.child.process.kill('SIGTERM')
+  const giveUp = (what: string): ServeResult => {
+    stderr(`daemon: ${what} did not come up`)
+    children.kill()
     opened.lock.release()
     return result(3, false)
   }
-  const daemon = createServer()
-  forward(sockets.worker, daemon, stderr)
+  if ((await children.start(storage)) === undefined) return giveUp('the storage service')
+  const up = await Promise.all(slots.map(slot => children.start(slot)))
+  if (up.includes(undefined)) return giveUp('a worker')
+  const front = createServer()
+  forward(socketOf(stateRoot, slots[0] as ChildName), front, stderr)
   await new Promise<void>((resolve, reject) => {
-    daemon.once('error', reject)
-    daemon.listen(options.port, '127.0.0.1', () => {
-      daemon.off('error', reject)
+    front.once('error', reject)
+    front.listen(options.port, '127.0.0.1', () => {
+      front.off('error', reject)
       resolve()
     })
   })
+  const ask: AskChild = async (role, topic, asking, slot) => {
+    const child = children.of(role === 'storage' ? storage : { role, slot: slot ?? 1 })
+    const lines: Line[] = []
+    if (child !== undefined) await askChild(child, topic)(asking, line => lines.push(line))
+    return lines
+  }
   const control = await openControl(
-    options.stateRoot,
-    withStop(askChild(worker.child), reason => options.controlStop?.(reason)),
+    stateRoot,
+    withStop(
+      async (asking, tell) => {
+        for (const line of await ask('worker', 'control', asking)) tell(line)
+      },
+      reason => options.controlStop?.(reason),
+    ),
   ).catch((error: unknown) => {
     stderr(
       `daemon: the control port is not open: ${error instanceof Error ? error.message : String(error)}`,
@@ -290,62 +163,33 @@ export async function runDaemon(options: DaemonOptions): Promise<ServeResult> {
     return undefined
   })
   if (control !== undefined) options.write({ kind: 'control-port', open: true })
-  options.children?.(async (role, topic, asking) => {
-    const lines: Line[] = []
-    await askChild(role === 'storage' ? storage.child : worker.child, topic)(asking, line =>
-      lines.push(line),
-    )
-    return lines
-  })
-  stampState(options.stateRoot)
+  options.children?.(ask, workers)
+  stampState(stateRoot)
   options.write({
     kind: 'startup-result',
     profile: 'daemon',
     scope: 'serving',
     accepting: true,
     port: options.port,
-    children: [
-      { role: 'storage', accepting: true },
-      { role: 'worker', slot: 1, accepting: true },
-    ],
+    workers,
+    children: names.map(name => ({ ...name, accepting: true, pid: children.of(name)?.pid ?? 0 })),
   })
-  const stopped = await untilStop(options.stop, [storage.child, worker.child])
+  const loop = await supervise(children, options.stop, options.write)
   await control?.close()
   await new Promise<void>(resolve => {
-    daemon.close(() => resolve())
+    front.close(() => resolve())
   })
-  if (stopped.kind === 'child-gone') stderr(`daemon: the ${stopped.role} process ended`)
-  worker.child.process.kill('SIGTERM')
-  const workerStopped = await withDeadline(worker.child.exited, options.shutdownDeadlineMs)
-  if (workerStopped === undefined) worker.child.process.kill('SIGKILL')
-  const workerReport = await withDeadline(worker.child.shutdown, 0)
-  storage.child.process.kill('SIGTERM')
-  const storageStopped = await withDeadline(storage.child.exited, options.shutdownDeadlineMs)
-  if (storageStopped === undefined) storage.child.process.kill('SIGKILL')
-  const storageReport = await withDeadline(storage.child.shutdown, 0)
+  if (loop !== undefined) options.write(loop)
+  const ended = await stopAll(children, names, options.shutdownDeadlineMs)
   rmSync(files.distribution, { force: true })
   if (files.operator !== undefined) rmSync(files.operator, { force: true })
-  rmSync(sockets.storage, { force: true })
-  rmSync(sockets.worker, { force: true })
+  for (const name of names) rmSync(socketOf(stateRoot, name), { force: true })
   opened.lock.release()
-  const overall =
-    workerReport !== undefined && storageReport !== undefined ? 'settled' : 'incomplete'
+  const settled = ended.every(each => each.overall === 'settled')
   options.write({
     kind: 'shutdown-result',
-    overall,
-    children: [
-      {
-        role: 'storage',
-        overall: storageReport === undefined ? 'incomplete' : 'settled',
-        ...(storageReport === undefined ? {} : { report: storageReport }),
-      },
-      {
-        role: 'worker',
-        slot: 1,
-        overall: workerReport === undefined ? 'incomplete' : 'settled',
-        ...(workerReport === undefined ? {} : { report: workerReport }),
-      },
-    ],
+    overall: settled ? 'settled' : 'incomplete',
+    children: ended,
   })
-  return result(stopped.kind === 'stop' && overall === 'settled' ? 0 : 3, true)
+  return result(loop === undefined && settled ? 0 : 3, true)
 }

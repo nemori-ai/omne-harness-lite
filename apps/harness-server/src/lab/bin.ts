@@ -233,8 +233,9 @@ async function serve(argv: readonly string[]): Promise<number> {
   const control = createInterface({ input: process.stdin, terminal: false })
   const counted: ReadingsSource = { read: null }
   let ask: AskChild | undefined
-  const askLab = (role: 'storage' | 'worker', line: string) =>
-    (ask as AskChild)(role, LAB_TOPIC, { line }).then(lines => lines[0])
+  let workers = 1
+  const askLab = (role: 'storage' | 'worker', line: string, slot?: number) =>
+    (ask as AskChild)(role, LAB_TOPIC, { line }, slot).then(lines => lines[0])
   const readings = async () => {
     if (ask === undefined) return storageLine(counted)
     const told = await askLab('storage', 'readings')
@@ -248,7 +249,9 @@ async function serve(argv: readonly string[]): Promise<number> {
     persist()
     if (ask === undefined) return void recordWriter(reply)
     await askLab('storage', line)
-    recordWriter((await askLab('worker', line)) ?? reply)
+    const told = []
+    for (let slot = 1; slot <= workers; slot += 1) told.push(await askLab('worker', line, slot))
+    recordWriter(told[0] ?? reply)
   }
   let lines = Promise.resolve()
   control.on('line', line => {
@@ -275,7 +278,14 @@ async function serve(argv: readonly string[]): Promise<number> {
       instance: 'lab',
       visibility: labVisibility,
       extraPlugins: pluginsOf(counted, examiner),
-      ...(daemon ? { children: (asker: AskChild) => void (ask = asker) } : {}),
+      ...(daemon
+        ? {
+            children: (asker: AskChild, count: number) => {
+              ask = asker
+              workers = count
+            },
+          }
+        : {}),
     })
   } finally {
     await model.close()

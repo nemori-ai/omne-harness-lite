@@ -2,7 +2,7 @@ import { SqliteStorageServicePlugin } from '@omne-harness/sqlite-provider/cordis
 import { storageHostKey, storageKey } from '@omne-harness/sql-contract/cordis'
 import { defineRow } from '../../row.ts'
 
-/** The storage row of a worker process: the service's four operations, over its local socket. */
+/** The storage row of a worker process: the operations and the sync of the storage service, over its local socket. */
 export const serviceStorageRow = defineRow({
   row: 'storage',
   implementation: 'real',

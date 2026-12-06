@@ -1,0 +1,237 @@
+// @module-tag slow
+import { randomBytes } from 'node:crypto'
+import { spawn } from 'node:child_process'
+import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { afterAll, describe, expect, it } from 'vitest'
+import { freePort, serverBin } from '../r9/support.ts'
+
+const memberDir = new URL('../..', import.meta.url).pathname
+const bundled = JSON.parse(
+  readFileSync(join(memberDir, 'config', 'serve.distribution.json'), 'utf8'),
+) as { profile?: string; workers?: number; rows: unknown[] }
+const root = realpathSync(mkdtempSync(join('/tmp', 'daemon-workers-')))
+const daemons: ReturnType<typeof spawn>[] = []
+afterAll(() => {
+  // A daemon a failed test left running takes its children with it when it is killed.
+  for (const each of daemons) if (each.exitCode === null) each.kill('SIGKILL')
+  rmSync(root, { recursive: true, force: true })
+})
+
+const sentinel = () => ['sk', 'or', 'v1', 'daemon', randomBytes(10).toString('hex')].join('-')
+
+function envFor(serverHome: string): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = {
+    PATH: process.env['PATH'] ?? '',
+    HOME: root,
+    USERPROFILE: root,
+    OMNE_SERVER_HOME: serverHome,
+    NO_COLOR: '1',
+  }
+  for (const name of ['SystemRoot', 'SystemDrive', 'TEMP', 'TMP', 'LOCALAPPDATA'])
+    if (process.env[name] !== undefined) env[name] = process.env[name]
+  return env
+}
+
+function run(bin: string, args: readonly string[], env: NodeJS.ProcessEnv, input = '') {
+  return new Promise<{ code: number | null; stdout: string; stderr: string }>(resolve => {
+    const child = spawn(process.execPath, [bin, ...args], { cwd: root, env })
+    let stdout = ''
+    let stderr = ''
+    child.stdout.setEncoding('utf8').on('data', (chunk: string) => (stdout += chunk))
+    child.stderr.setEncoding('utf8').on('data', (chunk: string) => (stderr += chunk))
+    child.on('close', code => resolve({ code, stdout, stderr }))
+    child.stdin.end(input)
+  })
+}
+
+type Record_ = Record<string, unknown>
+
+function records(lines: readonly string[]): Record_[] {
+  return lines.filter(line => line.startsWith('{')).map(line => JSON.parse(line) as Record_)
+}
+
+type Probe = { status: number; body: string }
+
+function probe(port: number): Promise<Probe> {
+  return new Promise((resolve, reject) => {
+    const request = spawn(
+      process.execPath,
+      [
+        '-e',
+        `fetch('http://127.0.0.1:${String(port)}/api/access/v1/protocols',{method:'POST',body:'{}'}).then(async r=>{process.stdout.write(JSON.stringify({status:r.status,body:await r.text()}))}).catch(()=>process.exit(1))`,
+      ],
+      { cwd: root, env: process.env },
+    )
+    let out = ''
+    request.stdout?.setEncoding('utf8').on('data', (chunk: string) => (out += chunk))
+    request.on('error', reject)
+    request.on('close', () => resolve(JSON.parse(out) as Probe))
+  })
+}
+
+function alive(pid: number): boolean {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch {
+    return false
+  }
+}
+
+async function settle(check: () => boolean, ms: number): Promise<boolean> {
+  const until = Date.now() + ms
+  while (Date.now() < until) {
+    if (check()) return true
+    await new Promise(done => setTimeout(done, 100))
+  }
+  return check()
+}
+
+type Daemon = Readonly<{
+  child: ReturnType<typeof spawn>
+  lines: string[]
+  stderr: string[]
+  all: () => Record_[]
+  waitFor: (test: (r: Record_) => boolean, ms: number) => Promise<Record_ | undefined>
+  closed: Promise<number | null>
+}>
+
+/** Starts `serve` on a daemon distribution and lets the test act on the records as they arrive. */
+function daemon(env: NodeJS.ProcessEnv, distribution: string): Daemon {
+  const child = spawn(
+    process.execPath,
+    [serverBin, 'serve', '--distribution', distribution, '--stop-on-stdin-close'],
+    { cwd: root, env, stdio: ['pipe', 'pipe', 'pipe'] },
+  )
+  daemons.push(child)
+  const lines: string[] = []
+  const stderr: string[] = []
+  let pending = ''
+  child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
+    pending += chunk
+    const whole = pending.split('\n')
+    pending = whole.pop() ?? ''
+    for (const line of whole) if (line !== '') lines.push(line)
+  })
+  child.stderr?.setEncoding('utf8').on('data', (chunk: string) => {
+    for (const line of chunk.split('\n')) if (line !== '') stderr.push(line)
+  })
+  const all = () => records(lines)
+  const waitFor = async (test: (r: Record_) => boolean, ms: number) => {
+    const until = Date.now() + ms
+    while (Date.now() < until) {
+      const hit = all().find(test)
+      if (hit !== undefined) return hit
+      await new Promise(done => setTimeout(done, 50))
+    }
+    return all().find(test)
+  }
+  const closed = new Promise<number | null>(resolve => child.on('close', code => resolve(code)))
+  return { child, lines, stderr, all, waitFor, closed }
+}
+
+let homes = 0
+async function setUpPort(): Promise<{ env: NodeJS.ProcessEnv; port: number }> {
+  homes += 1
+  const env = envFor(join(root, `omne-server-${String(homes)}`))
+  const port = await freePort()
+  const setup = await run(serverBin, ['setup', '--port', String(port)], env, `${sentinel()}\n`)
+  expect(setup.code, setup.stderr).toBe(0)
+  return { env, port }
+}
+
+function daemonDistribution(name: string, workers: number): string {
+  const path = join(root, `serve.${name}.json`)
+  writeFileSync(path, JSON.stringify({ ...bundled, profile: 'daemon', workers }))
+  return path
+}
+
+describe('N workers under one daemon', () => {
+  it('starts every slot, answers through the front door, and reports each slot on shutdown', async () => {
+    const { env, port } = await setUpPort()
+    const served = daemon(env, daemonDistribution('two', 2))
+    const started = await served.waitFor(r => r['kind'] === 'startup-result', 120_000)
+    expect(started, served.stderr.join('\n')).toMatchObject({ profile: 'daemon', accepting: true })
+    const children = (started?.['children'] as Record_[]) ?? []
+    expect(children.map(c => `${String(c['role'])}:${String(c['slot'] ?? '')}`)).toEqual([
+      'storage:',
+      'worker:1',
+      'worker:2',
+    ])
+    const answered = await probe(port)
+    expect(answered.status).toBeLessThan(500)
+    served.child.stdin?.end()
+    expect(await served.closed).toBe(0)
+    const shutdown = served.all().find(r => r['kind'] === 'shutdown-result')
+    expect(shutdown).toMatchObject({ overall: 'settled' })
+    const reported = ((shutdown?.['children'] as Record_[]) ?? []).map(
+      c => `${String(c['role'])}:${String(c['slot'] ?? '')}:${String(c['overall'])}`,
+    )
+    expect(reported).toEqual(['storage::settled', 'worker:1:settled', 'worker:2:settled'])
+  }, 240_000)
+
+  it('restarts a worker that went down, and keeps answering', async () => {
+    const { env, port } = await setUpPort()
+    const served = daemon(env, daemonDistribution('restart', 2))
+    const started = await served.waitFor(r => r['kind'] === 'startup-result', 120_000)
+    expect(started, served.stderr.join('\n')).toBeDefined()
+    const second = ((started?.['children'] as Record_[]) ?? []).find(c => c['slot'] === 2)
+    const firstPid = Number(second?.['pid'])
+    if (!(firstPid > 0)) throw new Error('no pid of the second worker')
+    process.kill(firstPid, 'SIGKILL')
+    const again = await served.waitFor(
+      r => r['kind'] === 'child-restarted' && r['slot'] === 2,
+      60_000,
+    )
+    expect(again).toBeDefined()
+    expect(Number(again?.['pid'])).not.toBe(firstPid)
+    expect((await probe(port)).status).toBeLessThan(500)
+    served.child.stdin?.end()
+    expect(await served.closed).toBe(0)
+  }, 240_000)
+
+  it('stops restarting a worker that keeps falling and says why', async () => {
+    const { env } = await setUpPort()
+    const served = daemon(env, daemonDistribution('loop', 2))
+    const started = await served.waitFor(r => r['kind'] === 'startup-result', 120_000)
+    expect(started, served.stderr.join('\n')).toBeDefined()
+    const pid = Number(
+      ((started?.['children'] as Record_[]) ?? []).find(c => c['slot'] === 2)?.['pid'],
+    )
+    if (!(pid > 0)) throw new Error('no pid of the second worker')
+    // What a worker assembles is no longer readable: every start of it from now on ends at once.
+    writeFileSync(join(String(env['OMNE_SERVER_HOME']), 'state', 'daemon-distribution.json'), '{')
+    process.kill(pid, 'SIGKILL')
+    const loop = await served.waitFor(r => r['kind'] === 'crash-loop', 60_000)
+    expect(loop).toEqual({
+      kind: 'crash-loop',
+      role: 'worker',
+      slot: 2,
+      falls: 6,
+      withinMs: 10_000,
+    })
+    expect(served.all().filter(r => r['kind'] === 'child-exited' && r['slot'] === 2).length).toBe(6)
+    expect(await served.closed).toBe(3)
+    const shutdown = served.all().find(r => r['kind'] === 'shutdown-result')
+    expect(shutdown).toMatchObject({ overall: 'incomplete' })
+    const ended = ((shutdown?.['children'] as Record_[]) ?? []).map(
+      c => `${String(c['role'])}:${String(c['slot'] ?? '')}:${String(c['overall'])}`,
+    )
+    expect(ended).toEqual(['storage::settled', 'worker:1:settled', 'worker:2:incomplete'])
+  }, 240_000)
+
+  it('takes its children with it when the daemon itself goes down', async () => {
+    const { env } = await setUpPort()
+    const served = daemon(env, daemonDistribution('lifeline', 2))
+    const started = await served.waitFor(r => r['kind'] === 'startup-result', 120_000)
+    expect(started, served.stderr.join('\n')).toBeDefined()
+    const pids = ((started?.['children'] as Record_[]) ?? [])
+      .map(c => Number(c['pid']))
+      .filter(pid => pid > 0)
+    expect(pids.length).toBe(3)
+    served.child.kill('SIGKILL')
+    const gone = await settle(() => pids.every(pid => !alive(pid)), 30_000)
+    expect(gone).toBe(true)
+  }, 240_000)
+})

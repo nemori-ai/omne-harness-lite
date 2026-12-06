@@ -204,7 +204,7 @@ describe('the daemon profile', () => {
     expect(stderr).not.toContain('process ended')
   }, 180_000)
 
-  it('reports the whole shutdown incomplete and leaves with 3 when a child went down by itself', async () => {
+  it('starts the worker again when it went down by itself, and still ends as a normal stop', async () => {
     const home = join(root, 'omne-gone')
     const env = envFor(home)
     const port = await freePort()
@@ -218,29 +218,46 @@ describe('the daemon profile', () => {
       stdio: ['ignore', 'pipe', 'pipe'],
     })
     let stdout = ''
-    let killed = false
+    let step: 'starting' | 'killed' | 'stopping' = 'starting'
+    let before: Answer | undefined
+    let after: Answer | undefined
     child.stderr.setEncoding('utf8').on('data', () => undefined)
     child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
       stdout += chunk
-      const up = records(stdout).some(
-        r => r['kind'] === 'startup-result' && r['profile'] === 'daemon',
-      )
-      if (killed || !up) return
-      killed = true
-      const worker = childrenOf(child.pid).find(each => each.role === 'worker')?.pid ?? 0
-      if (worker <= 0) throw new Error('the daemon has no worker process')
-      process.kill(worker, 'SIGKILL')
+      const seen = records(stdout)
+      if (
+        step === 'starting' &&
+        seen.some(r => r['kind'] === 'startup-result' && r['profile'] === 'daemon')
+      ) {
+        step = 'killed'
+        const worker = childrenOf(child.pid).find(each => each.role === 'worker')?.pid ?? 0
+        if (worker <= 0) throw new Error('the daemon has no worker process')
+        void probe(port).then(answer => {
+          before = answer
+          process.kill(worker, 'SIGKILL')
+        })
+      }
+      if (
+        step === 'killed' &&
+        seen.some(r => r['kind'] === 'child-restarted' && r['accepting'] === true)
+      ) {
+        step = 'stopping'
+        void probe(port)
+          .then(answer => (after = answer))
+          .then(() => askControl(join(home, 'state'), { op: 'stop' }))
+      }
     })
     const timer = setTimeout(() => child.kill('SIGKILL'), 120_000)
     const code = await new Promise<number | null>(resolve => child.on('close', resolve))
     clearTimeout(timer)
-    expect(code).toBe(3)
-    const shutdown = records(stdout).find(r => r['kind'] === 'shutdown-result')
-    expect(shutdown).toMatchObject({ overall: 'incomplete' })
-    const children = ((shutdown?.['children'] as Record<string, unknown>[] | undefined) ?? []).map(
-      each => `${String(each['role'])}:${String(each['overall'])}`,
-    )
-    expect(children).toEqual(['storage:settled', 'worker:incomplete'])
+    expect(records(stdout).filter(r => r['kind'] === 'child-exited')).toEqual([
+      { kind: 'child-exited', role: 'worker', slot: 1, code: null, signal: 'SIGKILL' },
+    ])
+    expect(after).toEqual(before)
+    expect(code).toBe(0)
+    expect(records(stdout).find(r => r['kind'] === 'shutdown-result')).toMatchObject({
+      overall: 'settled',
+    })
   }, 180_000)
 
   it('takes its children with it when the daemon itself is killed', async () => {

@@ -1,0 +1,63 @@
+import { describe, expect, it } from 'vitest'
+import { defaultWorkers, RestartLog, workersOf } from '../src/workers.ts'
+
+const GB = 1024 ** 3
+
+describe('how many workers a daemon runs', () => {
+  it('is what the distribution says, and one when it says nothing', () => {
+    expect(workersOf({ profile: 'daemon', workers: 4, rows: [] })).toBe(4)
+    expect(workersOf({ profile: 'daemon', rows: [] })).toBe(1)
+    expect(workersOf(null)).toBe(1)
+  })
+
+  it.each([
+    [14, 48, 6],
+    [8, 16, 1],
+    [16, 64, 8],
+    [2, 4, 1],
+    [1, 1, 1],
+    [64, 512, 41],
+    [128, 2048, 64],
+  ])(
+    'by default on %i cores and %i GB is %i: two thirds of the smaller of the cores less two and what a quarter of the memory holds',
+    (cores, gigabytes, workers) => {
+      expect(defaultWorkers({ cores, memoryBytes: gigabytes * GB })).toBe(workers)
+    },
+  )
+})
+
+describe('how often a child may come back', () => {
+  it('lets a worker fall five times in ten seconds and stops at the sixth', () => {
+    let now = 0
+    const log = new RestartLog(() => now)
+    const worker = { role: 'worker', slot: 2 } as const
+    for (let fall = 1; fall <= 5; fall += 1) {
+      now += 1000
+      expect(log.allows(worker), `fall ${String(fall)}`).toBe(true)
+    }
+    now += 1000
+    expect(log.allows(worker)).toBe(false)
+  })
+
+  it('forgets the falls that left the window, and counts each slot by itself', () => {
+    let now = 0
+    const log = new RestartLog(() => now)
+    for (let fall = 0; fall < 5; fall += 1)
+      expect(log.allows({ role: 'worker', slot: 1 })).toBe(true)
+    expect(log.allows({ role: 'worker', slot: 2 })).toBe(true)
+    expect(log.allows({ role: 'worker', slot: 1 })).toBe(false)
+    now += 10_001
+    expect(log.allows({ role: 'worker', slot: 1 })).toBe(true)
+  })
+
+  it('lets the storage service fall three times in a minute and stops at the fourth', () => {
+    let now = 0
+    const log = new RestartLog(() => now)
+    for (let fall = 0; fall < 3; fall += 1) {
+      now += 15_000
+      expect(log.allows({ role: 'storage' })).toBe(true)
+    }
+    now += 1000
+    expect(log.allows({ role: 'storage' })).toBe(false)
+  })
+})

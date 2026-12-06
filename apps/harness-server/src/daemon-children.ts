@@ -1,0 +1,124 @@
+import { spawn, type ChildProcess } from 'node:child_process'
+import type { S0Record } from './run.ts'
+import { labelOf, type ChildName } from './workers.ts'
+
+export type ChildRole = ChildName['role']
+
+/** One process the daemon started. Slots are numbered from one, as on the command line. */
+export type Child = ChildName &
+  Readonly<{
+    pid: number
+    process: ChildProcess
+    shutdown: Promise<S0Record | undefined>
+    exited: Promise<void>
+  }>
+
+export type ChildFiles = Readonly<{ distribution: string; operator?: string }>
+
+export type ChildSetting = Readonly<{
+  stateRoot: string
+  readinessTimeoutMs: number
+  shutdownDeadlineMs: number
+  files: ChildFiles
+  forward: (record: S0Record) => void
+  stderr: (line: string) => void
+}>
+
+function argsOf(name: ChildName, setting: ChildSetting): string[] {
+  return [
+    '--role',
+    name.role,
+    ...(name.slot === undefined ? [] : ['--slot', String(name.slot)]),
+    '--state-root',
+    setting.stateRoot,
+    '--distribution',
+    setting.files.distribution,
+    ...(setting.files.operator === undefined ? [] : ['--operator', setting.files.operator]),
+    '--readiness-timeout-ms',
+    String(setting.readinessTimeoutMs),
+    '--shutdown-deadline-ms',
+    String(setting.shutdownDeadlineMs),
+  ]
+}
+
+/** Starts one child and sorts what it writes: its start and its shutdown are the daemon's to merge. */
+export function startChild(
+  name: ChildName,
+  setting: ChildSetting,
+): Readonly<{ child: Child; ready: Promise<boolean> }> {
+  const entry = process.argv[1]
+  if (entry === undefined) throw new Error('daemon: no entry script to start children with')
+  const spawned = spawn(process.execPath, [entry, 'serve', ...argsOf(name, setting)], {
+    stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
+  })
+  let pending = ''
+  let readySeen: (ready: boolean) => void = () => undefined
+  const ready = new Promise<boolean>(resolve => {
+    readySeen = resolve
+  })
+  let shutdownSeen: (record: S0Record | undefined) => void = () => undefined
+  const shutdown = new Promise<S0Record | undefined>(resolve => {
+    shutdownSeen = resolve
+  })
+  const exited = new Promise<void>(resolve => {
+    spawned.once('exit', () => {
+      readySeen(false)
+      shutdownSeen(undefined)
+      resolve()
+    })
+  })
+  const wrapped = (record: S0Record): S0Record => ({
+    kind: 'child-record',
+    role: name.role,
+    slot: name.slot ?? null,
+    record,
+  })
+  spawned.stdout?.setEncoding('utf8')
+  spawned.stdout?.on('data', (bytes: string) => {
+    pending += bytes
+    const lines = pending.split('\n')
+    pending = lines.pop() ?? ''
+    for (const line of lines) {
+      if (line === '') continue
+      let record: S0Record
+      try {
+        record = JSON.parse(line) as S0Record
+      } catch {
+        setting.stderr(`daemon: ${labelOf(name)} wrote a line that is not a record`)
+        continue
+      }
+      if (record.kind === 'startup-result' && record['accepting'] === true) readySeen(true)
+      else if (record.kind === 'shutdown-result') shutdownSeen(record)
+      else setting.forward(wrapped(record))
+    }
+  })
+  spawned.stderr?.setEncoding('utf8')
+  spawned.stderr?.on('data', (bytes: string) =>
+    setting.stderr(`${labelOf(name)}: ${bytes.trimEnd()}`),
+  )
+  spawned.once('error', () => readySeen(false))
+  return {
+    child: { ...name, pid: spawned.pid ?? 0, process: spawned, shutdown, exited },
+    ready,
+  }
+}
+
+export function withDeadline<T>(promise: Promise<T>, ms: number): Promise<T | undefined> {
+  return Promise.race([
+    promise,
+    new Promise<undefined>(resolve => setTimeout(() => resolve(undefined), ms)),
+  ])
+}
+
+export type ChildEnd = Readonly<{ overall: 'settled' | 'incomplete'; report?: S0Record }>
+
+/** Asks one child to stop and waits for it; past the deadline it is killed. */
+export async function stopChild(child: Child, deadlineMs: number): Promise<ChildEnd> {
+  child.process.kill('SIGTERM')
+  if ((await withDeadline(child.exited, deadlineMs)) === undefined) {
+    child.process.kill('SIGKILL')
+    await child.exited
+  }
+  const report = await withDeadline(child.shutdown, 0)
+  return report === undefined ? { overall: 'incomplete' } : { overall: 'settled', report }
+}

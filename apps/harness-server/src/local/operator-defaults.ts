@@ -17,6 +17,18 @@ export const DEFAULT_DRAIN_DEADLINE_MS = 120_000
 export const DEFAULT_ROOT_DISPOSAL_DEADLINE_MS = 10_000
 export const DEFAULT_DEPENDENCY_DEADLINE_MS = 30_000
 
+export const WORKER_RESTART_LIMIT = { max: 5, withinMs: 10_000 } as const
+export const STORAGE_RESTART_LIMIT = { max: 3, withinMs: 60_000 } as const
+
+export const WORKER_COUNT_RULE = {
+  spareCores: 2,
+  memoryShare: 1 / 4,
+  reservedBytes: 1024 ** 3,
+  bytesPerWorker: 1.1 * 1024 ** 3,
+  share: 2 / 3,
+  max: 64,
+} as const
+
 export const LOCAL_HISTORY_KINDS = [
   'message.user',
   'message.assistant',

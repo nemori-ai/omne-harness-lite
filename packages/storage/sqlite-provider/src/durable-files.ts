@@ -52,8 +52,8 @@ const timeSyncs = async (path: string): Promise<readonly [number, number]> => {
 
 /** Records what the file system under `home` answers, so a startup can say how durable it really is. */
 export async function probeDurableFiles(home: string): Promise<DurableProbe> {
-  const a = join(home, 'probe-a')
-  const b = join(home, 'probe-b')
+  const a = join(home, `probe-a-${String(process.pid)}`)
+  const b = join(home, `probe-b-${String(process.pid)}`)
   const [datasyncMs, fsyncMs] = await timeSyncs(a)
   await localDurableFiles.write(b, draft => draft.writeFile('second'))
   await rename(b, a)
