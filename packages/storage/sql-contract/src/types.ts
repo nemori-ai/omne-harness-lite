@@ -262,8 +262,6 @@ export interface SqlStorage {
   read(input: ReadRequest, options?: ReadOptions): Promise<ReadResult>
 }
 
-/** A domain's facts changed with a commit. `seq` grows per domain on one service generation, so a
- *  subscriber that keeps the largest seq it saw never lets a late notice undo a newer read. */
 export type CommitNotice =
   | Readonly<{ domain: DomainRef; generation: number; seq: number }>
   | Readonly<{ kind: 'resubscribed' }>
@@ -272,9 +270,10 @@ export interface StorageNotices {
   subscribe(onNotice: (notice: CommitNotice) => void): () => void
 }
 
-/** Whether a notice carries something the subscriber has not seen: `resubscribed` says only that
- *  its kept state may be wholly stale, so the subscriber re-reads instead of merging. */
-export function noticeIsNewer(lastSeq: number, notice: CommitNotice): notice is Readonly<{
+export function noticeIsNewer(
+  lastSeq: number,
+  notice: CommitNotice,
+): notice is Readonly<{
   domain: DomainRef
   generation: number
   seq: number

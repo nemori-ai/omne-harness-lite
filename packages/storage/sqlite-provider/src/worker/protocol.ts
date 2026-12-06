@@ -39,7 +39,6 @@ export type WorkerEnv = Readonly<{
 
 export type WithdrawnReply = Readonly<{ kind: 'withdrawn' }>
 
-/** The place a file holds on disk: the same numbers mean the same file, a replaced file differs. */
 export type FileIdentity = Readonly<{ dev: number; ino: number }>
 
 export type WalState = 'normal' | 'read-paused' | 'write-stopped'
@@ -66,7 +65,6 @@ export type OpenReply =
       scope: StorageScope
       singletons: readonly string[]
       created: boolean
-      /** The file identity when this open created it; a failed creation names what may be discarded. */
       identity?: FileIdentity
     }>
   | Readonly<{ kind: 'absent' }>

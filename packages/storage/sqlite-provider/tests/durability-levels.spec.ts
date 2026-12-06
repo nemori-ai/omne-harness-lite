@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -13,7 +13,7 @@ describe('the durability this build promises', () => {
   })
 
   it.skipIf(process.platform !== 'darwin')('turns fullfsync on for a shared domain', () => {
-    const root = mkdtempSync(join(tmpdir(), 'fullfsync-'))
+    const root = realpathSync(mkdtempSync(join(tmpdir(), 'fullfsync-')))
     const db = new DatabaseSync(join(root, 'domain.sqlite'))
     try {
       const judged = applyPragmas(db, {

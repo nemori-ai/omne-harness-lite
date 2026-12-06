@@ -460,8 +460,6 @@ export class Domains {
     }
   }
 
-  /** Deletes a file this open created, only while this open still holds its writer and the file on
-   *  disk is still the one it made. A file another process may have taken over is never removed. */
   private async discardCreated(
     { file }: SeenMissing,
     client: WriterClient | null,

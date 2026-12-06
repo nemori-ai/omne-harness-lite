@@ -172,7 +172,7 @@ describe('the daemon profile', () => {
     })
     const shutdown = all.find(r => r['kind'] === 'shutdown-result')
     expect(shutdown).toMatchObject({ overall: 'settled' })
-    expect((shutdown?.['children'] as unknown[]).length).toBe(2)
+    expect(((shutdown?.['children'] as unknown[]) ?? []).length).toBe(2)
 
     const single = await serve(env, singleDistribution, port, async () => {
       const throughSingle = await probe(port)
