@@ -282,7 +282,7 @@
       },
       "packages/execution/execution-environment-host-local/src/macos-execution/terminal-gate-run.ts": {
         "count": 1,
-        "longest": 230
+        "longest": 229
       },
       "packages/execution/execution-environment-host-local/src/windows-execution/index.ts": {
         "count": 2,

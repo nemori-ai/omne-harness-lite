@@ -44,6 +44,18 @@ type CommandHandlers = {
   readonly [K in CommandKind]: (command: Extract<ControlCommand, { kind: K }>) => void
 }
 
+const ptySpecOf = (
+  config: Initial,
+  paths: { commands: string; observations: string },
+  helper: string,
+  onExit: () => void,
+): Parameters<typeof openPty>[1] => ({
+  config,
+  script: shellDriver(config, paths),
+  helper,
+  onExit,
+})
+
 export function runTerminalGate(io: TerminalGateIo): void {
   const { control, frames, unit, reader, helper, directory, pid } = io
   const paths = {
@@ -161,12 +173,10 @@ export function runTerminalGate(io: TerminalGateIo): void {
   }
 
   function start(config: Initial): void {
-    const forked = openPty(io.ptyFork(), {
-      config,
-      script: shellDriver(config, paths),
-      helper,
-      onExit: () => fail(),
-    })
+    const forked = openPty(
+      io.ptyFork(),
+      ptySpecOf(config, paths, helper, () => fail()),
+    )
     if (forked === undefined) return fail()
     pty = forked
     timer = setInterval(poll, 5)
