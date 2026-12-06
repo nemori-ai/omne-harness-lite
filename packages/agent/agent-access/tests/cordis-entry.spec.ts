@@ -54,3 +54,19 @@ it('mounts agent/v1 and takes the definitions at each call, so the protocol stay
   })
   expect(asked).toHaveLength(2)
 })
+
+it('is named agent-access and waits for the access registry before it mounts anything', async () => {
+  const w = world()
+  const root = new Context()
+  const plugin = createAgentAccessPlugin({
+    principals: () => w.principals,
+    definitions: () => w.definitions(),
+  })
+  expect(plugin.name).toBe('agent-access')
+  expect(plugin.inject).toEqual(['accessRegistry'])
+  root.plugin(plugin)
+  await root.plugin(RecordingRegistry)
+  const registry = root.get('accessRegistry') as unknown as RecordingRegistry
+  await new Promise(resolve => setImmediate(resolve))
+  expect(registry.mounted).toHaveLength(1)
+})
