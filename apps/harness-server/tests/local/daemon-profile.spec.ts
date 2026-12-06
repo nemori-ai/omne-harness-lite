@@ -99,6 +99,26 @@ function serve(
   })
 }
 
+type Answer = { status: number; body: string }
+
+/** One request of the front door, so the two profiles can be compared byte for byte. */
+function probe(port: number): Promise<Answer> {
+  return new Promise((resolve, reject) => {
+    const request = spawn(
+      process.execPath,
+      [
+        '-e',
+        `fetch('http://127.0.0.1:${String(port)}/api/access/v1/protocols',{method:'POST',body:'{}'}).then(async r=>{process.stdout.write(JSON.stringify({status:r.status,body:await r.text()}))}).catch(()=>process.exit(1))`,
+      ],
+      { cwd: root, env: process.env },
+    )
+    let out = ''
+    request.stdout?.setEncoding('utf8').on('data', (chunk: string) => (out += chunk))
+    request.on('error', reject)
+    request.on('close', () => resolve(JSON.parse(out) as Answer))
+  })
+}
+
 describe('the daemon profile', () => {
   it('serves through the daemon, merges the shutdown, and the same state directory runs single after', async () => {
     const home = join(root, 'omne-daemon')
@@ -111,6 +131,7 @@ describe('the daemon profile', () => {
     writeFileSync(daemonDistribution, JSON.stringify({ ...bundled, profile: 'daemon' }))
     const singleDistribution = join(root, 'serve.single.json')
     writeFileSync(singleDistribution, JSON.stringify({ ...bundled, profile: 'single' }))
+    let throughDaemon: Answer | undefined
 
     const served = await serve(env, daemonDistribution, port, async () => {
       // A real operation of a protocol, through the daemon's front door to the worker.
@@ -139,6 +160,8 @@ describe('the daemon profile', () => {
         request.on('close', () => resolve(Number(out.trim())))
       })
       expect(answer).toBeLessThan(500)
+      throughDaemon = await probe(port)
+      expect(throughDaemon.status).toBeLessThan(500)
     })
     expect(served.duringError).toBeUndefined()
     expect(served.code, served.stderr).toBe(0)
@@ -151,7 +174,11 @@ describe('the daemon profile', () => {
     expect(shutdown).toMatchObject({ overall: 'settled' })
     expect((shutdown?.['children'] as unknown[]).length).toBe(2)
 
-    const single = await serve(env, singleDistribution, port, async () => undefined)
+    const single = await serve(env, singleDistribution, port, async () => {
+      const throughSingle = await probe(port)
+      expect(throughSingle).toEqual(throughDaemon)
+    })
+    expect(single.duringError).toBeUndefined()
     expect(single.code, single.stderr).toBe(0)
     expect(records(single.stdout).find(r => r['kind'] === 'startup-result')).toMatchObject({
       accepting: true,
