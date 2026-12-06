@@ -1,17 +1,17 @@
 // @module-tag slow
 // Slow: a whole release tree with an external row, a tenant's plugin and two logins.
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
-import { request } from 'node:http'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { settledSession } from '../../governance/tenant-settings-support.ts'
-import { runOmne, savedLoginProof, savedTenant } from '../../r9/support.ts'
+import { savedLoginProof, savedTenant } from '../../r9/support.ts'
 import { externalRowDirectory } from '../../support/external-row.ts'
 import { until } from '../../support/listening.ts'
 import { uploadPlugin } from '../../support/plugin-packages.ts'
-import { originOf, tenantOf } from '../../support/protocol-clients.ts'
-import { onReleaseTree, toolCallsThenText, type ReleaseTree } from '../../support/release-tree.ts'
+import { tenantOf } from '../../support/protocol-clients.ts'
+import { onReleaseTree, toolCallsThenText } from '../../support/release-tree.ts'
+import { person, post } from './support.ts'
 
 /** The external row lends the port `lender`; each call reads the operator's login proof and asks identity/v1 through it. */
 const LENDER = `import { readFileSync } from 'node:fs'
@@ -84,49 +84,6 @@ const PROTOCOL = `export function make() {
 }
 `
 
-type Reply = Readonly<{ status: number; text: string }>
-
-function post(
-  tree: ReleaseTree,
-  path: string,
-  as: Readonly<{ proof?: string; tenant?: string }>,
-): Promise<Reply> {
-  const text = '{}'
-  const headers: Record<string, string> = {
-    host: `127.0.0.1:${tree.port}`,
-    'content-type': 'application/json',
-    'content-length': String(Buffer.byteLength(text)),
-    'omne-message-id': `m-${Math.random()}`,
-  }
-  if (as.proof !== undefined) headers['authorization'] = `Bearer ${as.proof}`
-  if (as.tenant !== undefined) headers['omne-acting-tenant'] = as.tenant
-  return new Promise((resolve, reject) => {
-    const req = request(
-      { host: '127.0.0.1', port: tree.port, method: 'POST', path, headers },
-      res => {
-        let reply = ''
-        res.setEncoding('utf8')
-        res.on('data', (chunk: string) => (reply += chunk))
-        res.on('end', () => resolve({ status: res.statusCode ?? 0, text: reply }))
-      },
-    )
-    req.on('error', reject)
-    req.end(text)
-  })
-}
-
-async function another(tree: ReleaseTree, name: string): Promise<string> {
-  const base = dirname(tree.home)
-  const home = join(base, name)
-  for (const command of ['register', 'login']) {
-    const args = [command, '--login-identifier', name]
-    const server = originOf(tree.port)
-    const done = await runOmne({ args, home, server, cwd: base, credential: `${name}-pw-3b7e90d1` })
-    expect(done.status, done.stderr).toBe(0)
-  }
-  return home
-}
-
 describe('an external row lends a port to the plugin of a tenant, on the release tree', () => {
   it(
     "the plugin's protocol reaches the external row through the port, the row reads identity/v1 with the operator's login, the caller is the tenant that holds the plugin; another tenant's login finds the protocol not mounted",
@@ -146,7 +103,7 @@ describe('an external row lends a port to the plugin of a tenant, on the release
             await settledSession(tree, 'hello')
             const alice = { proof: savedLoginProof(tree.home), tenant: savedTenant(tree.home) }
             writeFileSync(proofFile, alice.proof)
-            const frankHome = await another(tree, 'frank')
+            const frankHome = (await person(tree, 'frank')).home
             const frank = { proof: savedLoginProof(frankHome), tenant: savedTenant(frankHome) }
             const made = await uploadPlugin(tree.clients.assets, tenantOf(alice.tenant), 'asker', {
               'plugin.json': MANIFEST,
