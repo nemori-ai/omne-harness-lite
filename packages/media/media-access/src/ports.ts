@@ -12,7 +12,7 @@ export interface TargetTenantPrincipals {
 /** What this plugin calls of the media face: taken at each call, absent while media is not loaded. */
 export type MediaFace = Readonly<{
   uploads: Pick<Media['uploads'], 'begin' | 'append' | 'commit' | 'status'>
-  custody: Pick<Media['custody'], 'describe'>
+  custody: Pick<Media['custody'], 'describe' | 'hold'>
   reads: Media['reads']
   representations: Pick<Media['representations'], 'read' | 'ensure' | 'watch'>
 }>

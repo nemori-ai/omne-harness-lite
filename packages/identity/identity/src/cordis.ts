@@ -4,7 +4,7 @@ import type { IdentityGovernanceRecovery } from './governance.ts'
 import type { IdentityGovernance } from './governance.ts'
 import type { IdentityClock, IdentityOperations } from './operations.ts'
 import type { PrincipalIssuer, PrincipalVerifier } from './principal.ts'
-import type { TenantStandingSource } from './standing.ts'
+import type { PrincipalStandingSource, TenantStandingSource } from './standing.ts'
 
 /** @owner packages/identity/identity */
 export abstract class IdentityOperationsService extends Service implements IdentityOperations {
@@ -27,6 +27,17 @@ export abstract class TenantStandingSourceService extends Service implements Ten
   abstract readonly read: TenantStandingSource['read']
 }
 export const tenantStandingKey = TenantStandingSourceService.provide
+
+/** The standing of a principal (identity 「主体的资格」), offered to external rows.
+ * @owner packages/identity/identity */
+export abstract class PrincipalStandingService extends Service implements PrincipalStandingSource {
+  static readonly provide = 'principalStanding'
+  constructor(ctx: Context) {
+    super(ctx, PrincipalStandingService.provide)
+  }
+  abstract readonly read: PrincipalStandingSource['read']
+}
+export const principalStandingKey = PrincipalStandingService.provide
 
 /** @owner packages/identity/identity */
 export abstract class PrincipalVerifierService extends Service implements PrincipalVerifier {
@@ -146,6 +157,7 @@ declare module '@deepseek-ai/cordis' {
     identityGovernanceRecovery: IdentityGovernanceRecoveryService
     identityOperations: IdentityOperationsService
     tenantStanding: TenantStandingSourceService
+    principalStanding: PrincipalStandingService
     principalVerifier: PrincipalVerifierService
     principalIssuer: PrincipalIssuerService
     identityClock: IdentityClockService

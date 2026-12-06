@@ -188,4 +188,27 @@ describe('external rows on the release tree', () => {
       'not-for-external-rows',
     ])
   })
+
+  it('the identity row offers the standing of a principal; the trusted standing of a tenant stays closed', async () => {
+    const asking = (id: string, requires: Record<string, string>) => ({
+      id,
+      directory: directory({ 'row.mjs': externalRowSource({ row: id, requires }) }),
+    })
+    const run = await serveOnce({
+      distribution: release,
+      operator: await layerWith([
+        asking('ext-standing', { principalStanding: 'principalStanding/1' }),
+        asking('ext-tenant-standing', { tenantStanding: 'tenantStanding/1' }),
+      ]),
+      readinessTimeoutMs: 15_000,
+      shutdownDeadlineMs: 5000,
+    })
+    expect(run.result.exitCode).toBe(0)
+    expect(
+      run.of('external-row').map(record => [record['id'], record['admission'], record['reason']]),
+    ).toEqual([
+      ['ext-standing', 'admitted', undefined],
+      ['ext-tenant-standing', 'refused', 'not-for-external-rows'],
+    ])
+  })
 })

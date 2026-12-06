@@ -758,6 +758,10 @@ describe('a directory that does not pass is rejected and nothing is written', ()
     ['inspect 不过', { BAD: 'x' }, { kind: 'invalid-package', reason: 'bad-file' }],
   ])('%s', async (_case, files, rejection) => {
     const w = await world()
+    expect(await w.owner.packages.check({ capability: report, from: memory(files) })).toEqual({
+      kind: 'rejected',
+      rejection,
+    })
     expect(await publish(w, files, 'publish-1')).toEqual({ kind: 'rejected', rejection })
     expect(readdirSync(w.packageRoot)).toEqual([])
     expect(await w.owner.readAsset({ assetRef: REF })).toEqual({ kind: 'absent' })

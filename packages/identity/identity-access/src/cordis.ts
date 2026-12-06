@@ -1,7 +1,15 @@
 import { defineAccessPlugin } from '@omne-harness/access-cordis-contract/cordis'
-import { identityGovernanceKey, identityOperationsKey } from '@omne-harness/identity/cordis'
+import {
+  identityGovernanceKey,
+  identityOperationsKey,
+  PrincipalStandingService,
+  principalVerifierKey,
+  tenantStandingKey,
+} from '@omne-harness/identity/cordis'
+import type { PrincipalVerifier, TenantStandingSource } from '@omne-harness/identity'
 import { identityProtocol } from '@omne-harness/identity-protocol'
 import { createIdentityOperations } from './operations.ts'
+import { principalStandingOf } from './principal-standing.ts'
 
 export const identityAccessPlugin = defineAccessPlugin({
   name: 'identity-access',
@@ -14,3 +22,11 @@ export const identityAccessPlugin = defineAccessPlugin({
     observations: {},
   }),
 })
+
+/** The provider of `principalStanding`: it takes the verifier and the standing of this tree on every call. */
+export class PrincipalStandingProvider extends PrincipalStandingService {
+  readonly read: PrincipalStandingService['read'] = principalStandingOf({
+    verifier: () => this.ctx.get(principalVerifierKey) as PrincipalVerifier | undefined,
+    standing: () => this.ctx.get(tenantStandingKey) as TenantStandingSource | undefined,
+  }).read
+}

@@ -7,9 +7,12 @@ import {
   type JsonValue,
   type PackageRejection,
   type PublishContent,
+  type PublishExpectation,
   type Publisher,
+  type TenantCheckOutcome,
   type TenantPublisher,
   type TenantPublishOutcome,
+  type TenantPublishRefusal,
 } from '@omne-harness/assets'
 import { writeJsonText } from '@omne-harness/json-text'
 import { digest } from './encoding.ts'
@@ -18,7 +21,7 @@ import { publishedAssetRef, type PackageHolding, type PackagePublishResult } fro
 import type { Failure } from './schema.ts'
 import type { AssetsLocal, AssetsMutationResult } from './types.ts'
 
-type Refused = Exclude<TenantPublishOutcome, Readonly<{ kind: 'published' }>>
+type Refused = TenantPublishRefusal
 
 const UNAVAILABLE = Object.freeze({ kind: 'unavailable' } as const)
 const CONFLICT = Object.freeze({ kind: 'conflict' } as const)
@@ -49,7 +52,7 @@ export function publishRejected(reason: string): Refused {
 }
 const rejected = publishRejected
 
-function packageRejected(rejection: PackageRejection): TenantPublishOutcome {
+function packageRejected(rejection: PackageRejection): Refused {
   switch (rejection.kind) {
     case 'not-configured':
       return UNAVAILABLE
@@ -122,68 +125,99 @@ function tenantHolding(tenantRef: string, holdingRef: string): PackageHolding {
   }
 }
 
-type Placement = Readonly<{ holdingRef: string }> | Readonly<{ refused: TenantPublishOutcome }>
+/** The holding held now, if any; a publication with none held mints one. */
+type Placement = Readonly<{ holdingRef: string | undefined }> | Readonly<{ refused: Refused }>
 
-/** A new version goes to the holding that is held now; with none held, the publication mints one. */
-async function placementOf(
-  local: AssetsLocal,
-  capability: CapabilityId,
-  operationId: string,
-): Promise<Placement> {
+/** A new version goes to the holding that is held now, unless the deployment holds it. */
+async function placementOf(local: AssetsLocal, capability: CapabilityId): Promise<Placement> {
   const held = await local.readHeldCapability({ capability })
   if (held.kind === 'rejected') return { refused: rejected(held.reason) }
-  if (held.kind === 'absent') return { holdingRef: newHoldingRef(operationId) }
+  if (held.kind === 'absent') return { holdingRef: undefined }
   if (originOf(held.holding) === 'official') return { refused: invalid('held-by-deployment') }
   return { holdingRef: held.holding.holdingRef }
 }
 
+const SOURCE = 'tenant-publishing'
+
+const versionOfData = (body: JsonValue) =>
+  digestBytes(new TextEncoder().encode(writeJsonText(body)))
+
+type Published = Readonly<{
+  operationId: string
+  capability: CapabilityId
+  holding: PackageHolding
+  publisher: Publisher
+  expect: PublishExpectation | undefined
+}>
+
 export function createTenantPublisher(local: AssetsLocal, tenantRef: string): TenantPublisher {
-  async function publishData(
-    operationId: string,
-    capability: CapabilityId,
-    body: JsonValue,
-    holding: PackageHolding,
-    publisher: Publisher,
-  ) {
+  async function publishData(body: JsonValue, input: Published) {
+    const { operationId, capability, holding, publisher } = input
     if (!isReadBody(body)) return invalid('body-not-read')
     const ref = publishedAssetRef(capability)
-    const version = digestBytes(new TextEncoder().encode(writeJsonText(body)))
+    const version = versionOfData(body)
     const asset = await local.readAsset({ assetRef: ref })
     if (asset.kind === 'rejected') return rejected(asset.reason)
+    const current = asset.kind === 'asset' ? asset.asset.revision : 0
     const result = await local.publishAndHold({
       operationId,
       assetRef: ref,
-      expectedRevision: asset.kind === 'asset' ? asset.asset.revision : 0,
-      pinned: pinBody({ identity: capability, version, source: 'tenant-publishing', body }),
+      expectedRevision: input.expect === 'absent' ? 0 : current,
+      pinned: pinBody({ identity: capability, version, source: SOURCE, body }),
       holding: { scopeRef: tenantRef, ...holding },
       publisher,
     })
     return mutationOutcome(result, holding.holdingRef, version)
   }
-  async function publishContent(
-    operationId: string,
-    capability: CapabilityId,
-    content: PublishContent,
-    holding: PackageHolding,
-    publisher: Publisher,
-  ) {
-    if (content.kind === 'data')
-      return publishData(operationId, capability, content.body, holding, publisher)
+  async function publishContent(content: PublishContent, input: Published) {
+    if (content.kind === 'data') return publishData(content.body, input)
+    const { operationId, capability, holding, publisher, expect } = input
     const result = await local.packages.publish({
       capability,
       from: content.from,
       operationId,
       holding,
       publisher,
+      expect,
     })
     return packageOutcome(result, holding.holdingRef)
   }
+  /** The judgment of the content alone: the version it would have and what it references. */
+  async function judgeContent(
+    capability: CapabilityId,
+    content: PublishContent,
+  ): Promise<TenantCheckOutcome> {
+    if (content.kind === 'directory') {
+      const checked = await local.packages.check({ capability, from: content.from })
+      return checked.kind === 'checked' ? checked : packageRejected(checked.rejection)
+    }
+    if (!isReadBody(content.body)) return invalid('body-not-read')
+    const version = versionOfData(content.body)
+    const checked = await local.checkPublication({
+      operationId: 'check',
+      assetRef: publishedAssetRef(capability),
+      expectedRevision: 0,
+      pinned: pinBody({ identity: capability, version, source: SOURCE, body: content.body }),
+    })
+    if (checked.kind === 'rejected') return rejected(checked.reason)
+    return { kind: 'checked', version, references: checked.references }
+  }
   return Object.freeze({
-    async publish({ operationId, capability, content, publisher = UNKNOWN_PUBLISHER }) {
-      const placement = await placementOf(local, capability, operationId)
+    async publish({ operationId, capability, content, publisher = UNKNOWN_PUBLISHER, expect }) {
+      const placement = await placementOf(local, capability)
       if ('refused' in placement) return placement.refused
-      const holding = tenantHolding(tenantRef, placement.holdingRef)
-      return publishContent(operationId, capability, content, holding, publisher)
+      const holdingRef = placement.holdingRef ?? newHoldingRef(operationId)
+      const holding = tenantHolding(tenantRef, holdingRef)
+      return publishContent(content, { operationId, capability, holding, publisher, expect })
+    },
+    async check({ capability, content, expect }) {
+      const placement = await placementOf(local, capability)
+      if ('refused' in placement) return placement.refused
+      const judged = await judgeContent(capability, content)
+      if (judged.kind !== 'checked' || expect !== 'absent') return judged
+      const asset = await local.readAsset({ assetRef: publishedAssetRef(capability) })
+      if (asset.kind === 'rejected') return rejected(asset.reason)
+      return asset.kind === 'asset' ? CONFLICT : judged
     },
   })
 }

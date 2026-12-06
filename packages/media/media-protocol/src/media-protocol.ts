@@ -211,6 +211,27 @@ export const mediaProtocol = defineProtocol({
         'not-found': empty,
       },
     },
+    /** Keeps a staged or held medium under a holder the caller names; sending it again is a recall. */
+    'hold-media': {
+      ...write,
+      since: 4,
+      body: ruleCodec(
+        object({
+          ...ofMedium,
+          holder: {
+            rule: object({
+              work: { rule: text },
+              position: { rule: text },
+              purpose: { rule: text },
+            }),
+          },
+        }),
+      ),
+      outcomes: {
+        succeeded: ruleCodec(object({ facts: { rule: facts } })),
+        'not-found': empty,
+      },
+    },
   },
   observations: {
     'observe-media': {

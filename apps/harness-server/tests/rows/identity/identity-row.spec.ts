@@ -32,12 +32,16 @@ describe('the identity row', () => {
           'tenantStanding',
           'identityGovernance',
           'standingReservations',
+          'principalStanding',
         ],
         injects: ['storage', 'identityClock'],
         phase: null,
         sameProviderGroup: null,
       },
       lifecycle: { kind: 'none' },
+      swap: 'rerun',
+      contracts: { principalStanding: 'principalStanding/1' },
+      forExternalRows: ['principalStanding'],
     })
   })
 

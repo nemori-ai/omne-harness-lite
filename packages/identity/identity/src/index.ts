@@ -27,7 +27,13 @@ export type {
   RoleRef,
   RoleResolutionFailure,
 } from './qualification.ts'
-export type { StandingEvidence, TenantStandingReading, TenantStandingSource } from './standing.ts'
+export type {
+  PrincipalStanding,
+  PrincipalStandingSource,
+  StandingEvidence,
+  TenantStandingReading,
+  TenantStandingSource,
+} from './standing.ts'
 export type {
   ClockReading,
   IdentityClock,

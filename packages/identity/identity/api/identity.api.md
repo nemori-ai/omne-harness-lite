@@ -65,6 +65,8 @@
 - `Principal` · `principal.d.ts`
 - `PrincipalAuthority` · `principal.d.ts`
 - `PrincipalIssuer` · `principal.d.ts`
+- `PrincipalStanding` · `standing.d.ts`
+- `PrincipalStandingSource` · `standing.d.ts`
 - `PrincipalVerification` · `principal.d.ts`
 - `PrincipalVerifier` · `principal.d.ts`
 - `QUALIFICATIONS` · `qualification.d.ts`
@@ -123,6 +125,7 @@
 - `IdentityGovernanceService` · `cordis.d.ts`
 - `IdentityOperationsService` · `cordis.d.ts`
 - `PrincipalIssuerService` · `cordis.d.ts`
+- `PrincipalStandingService` · `cordis.d.ts`
 - `PrincipalVerifierService` · `cordis.d.ts`
 - `StandingDestinationResolverService` · `cordis.d.ts`
 - `StandingReservationsService` · `cordis.d.ts`
@@ -132,6 +135,7 @@
 - `identityGovernanceRecoveryKey` · `cordis.d.ts`
 - `identityOperationsKey` · `cordis.d.ts`
 - `principalIssuerKey` · `cordis.d.ts`
+- `principalStandingKey` · `cordis.d.ts`
 - `principalVerifierKey` · `cordis.d.ts`
 - `standingDestinationResolverKey` · `cordis.d.ts`
 - `standingReservationsKey` · `cordis.d.ts`
@@ -179,7 +183,7 @@ import type { IdentityGovernanceRecovery } from './governance.ts';
 import type { IdentityGovernance } from './governance.ts';
 import type { IdentityClock, IdentityOperations } from './operations.ts';
 import type { PrincipalIssuer, PrincipalVerifier } from './principal.ts';
-import type { TenantStandingSource } from './standing.ts';
+import type { PrincipalStandingSource, TenantStandingSource } from './standing.ts';
 export declare abstract class IdentityOperationsService extends Service implements IdentityOperations {
     static readonly provide = "identityOperations";
     constructor(ctx: Context);
@@ -194,6 +198,12 @@ export declare abstract class TenantStandingSourceService extends Service implem
     abstract readonly read: TenantStandingSource['read'];
 }
 export declare const tenantStandingKey = "tenantStanding";
+export declare abstract class PrincipalStandingService extends Service implements PrincipalStandingSource {
+    static readonly provide = "principalStanding";
+    constructor(ctx: Context);
+    abstract readonly read: PrincipalStandingSource['read'];
+}
+export declare const principalStandingKey = "principalStanding";
 export declare abstract class PrincipalVerifierService extends Service implements PrincipalVerifier {
     static readonly provide = "principalVerifier";
     constructor(ctx: Context);
@@ -269,6 +279,7 @@ declare module '@deepseek-ai/cordis' {
         identityGovernanceRecovery: IdentityGovernanceRecoveryService;
         identityOperations: IdentityOperationsService;
         tenantStanding: TenantStandingSourceService;
+        principalStanding: PrincipalStandingService;
         principalVerifier: PrincipalVerifierService;
         principalIssuer: PrincipalIssuerService;
         identityClock: IdentityClockService;
@@ -532,7 +543,7 @@ export { inProcessPrincipalAuthority, scopeOf } from './principal.ts';
 export type { ActingForTenantPrincipal, IssueFailure, Principal, PrincipalAuthority, PrincipalIssuer, PrincipalVerification, PrincipalVerifier, SystemPrincipal, WorkRef, } from './principal.ts';
 export { DEFAULT_TEAM_MODEL, DEFAULT_TEAM_ROLES, DEFAULT_TEAM_ROLE_MAPPING, QUALIFICATIONS, governanceModelEquals, isQualification, qualificationsOf, } from './qualification.ts';
 export type { GovernanceModelRef, Qualification, RoleMapping, RoleQualifications, RoleRef, RoleResolutionFailure, } from './qualification.ts';
-export type { StandingEvidence, TenantStandingReading, TenantStandingSource } from './standing.ts';
+export type { PrincipalStanding, PrincipalStandingSource, StandingEvidence, TenantStandingReading, TenantStandingSource, } from './standing.ts';
 export type { ClockReading, IdentityClock, IdentityOperations, IdentityOperationsOptions, IssuedLogin, IssueLoginInput, IssueLoginOutcome, LoginCredentialInput, LoginRecognition, LoginTerms, LoginTermsReading, LoginTermsSource, RecognizeLoginInput, RegisterAndActivateInput, RegisterAndActivateOutcome, } from './operations.ts';
 export type { BusinessAccessReport, ChangeMemberRoleInput, CreatedOrganization, CreateOrganizationInput, CreateOrganizationOutcome, CurrentTenantOutcome, GovernanceActing, GovernanceBasisUnavailable, GovernanceConflict, GovernanceDenied, GovernanceLogin, GovernanceNoChange, GovernanceNotVisible, IdentityGovernance, InvitationDispositionInput, InvitationDispositionOutcome, InvitationListOutcome, InvitationState, InvitationTerminal, InvitationTerms, InvitationTermsReading, InvitationTermsSource, IssueMemberInvitationInput, IssueMemberInvitationOutcome, LeaveOrganizationInput, LeaveOrganizationOutcome, MemberChangeOutcome, MemberInvitation, OrganizationMember, OrganizationMembersOutcome, OwnMembership, OwnMembershipsOutcome, OwnValidLoginsOutcome, QueryCreateOrganizationInput, QueryCreateOrganizationOutcome, QueryInvitationInput, QueryInvitationOutcome, QueryOrganizationMembersInput, RemoveMemberInput, RevokeLoginInput, RevokeLoginOutcome, SwitchCurrentTenantInput, SwitchCurrentTenantOutcome, AccountPreferenceOutcome, ReadAccountPreferenceInput, WriteAccountPreferenceInput, WriteAccountPreferenceOutcome, ValidLogin, } from './governance.ts';
 export { standingPrincipalRef, standingReservationId, isStandingBinding, isStandingReservation, } from './reservations.ts';
@@ -837,6 +848,15 @@ export interface TenantStandingSource {
     read(input: Readonly<{
         tenant: TenantId;
     }>): Promise<TenantStandingReading>;
+}
+export type PrincipalStanding = Readonly<{
+    kind: 'member' | 'not-member' | 'unavailable';
+}>;
+export interface PrincipalStandingSource {
+    read(input: Readonly<{
+        principal: unknown;
+        tenant: string;
+    }>): Promise<PrincipalStanding>;
 }
 ```
 
