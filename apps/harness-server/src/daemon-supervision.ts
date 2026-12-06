@@ -60,6 +60,7 @@ export async function supervise(
   children: Children,
   stop: AbortSignal,
   write: (record: S0Record) => void,
+  forgot?: (slot: number) => void,
 ): Promise<CrashLoop | undefined> {
   const log = new RestartLog(Date.now)
   const asked = new Promise<'stop'>(resolve => {
@@ -73,6 +74,7 @@ export async function supervise(
       role: woken.role,
       ...(woken.slot === undefined ? {} : { slot: woken.slot }),
     }
+    if (name.slot !== undefined) forgot?.(name.slot)
     const fell = { role: name.role, slot: name.slot ?? null }
     write({
       kind: 'child-exited',

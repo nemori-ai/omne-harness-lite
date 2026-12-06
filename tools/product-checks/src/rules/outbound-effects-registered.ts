@@ -23,6 +23,8 @@ export const OUTBOUND_SITES: Readonly<Record<string, string>> = {
     'gated: starts the processes of this assembly from the same tree, on the files the daemon wrote for them; no state leaves the assembly',
   'harness-server/src/daemon.ts':
     'gated: the front door hands a request to the worker socket of this assembly, so no state leaves the assembly',
+  'harness-server/src/daemon-front.ts':
+    'gated: the front door hands a request to the worker socket of this assembly, so no state leaves the assembly',
   'harness-server/src/local/supervise-command.ts':
     'not the server: the supervisor process that starts it',
   'model/pi-ai-transport/src/http.ts':

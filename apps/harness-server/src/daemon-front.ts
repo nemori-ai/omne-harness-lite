@@ -1,0 +1,169 @@
+import { request, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
+import { socketOf } from './daemon-supervision.ts'
+import { addressOf, routeKeyOf, type RouteDeclaration } from './route-request.ts'
+import { RouteTable } from './route-table.ts'
+import type { S0Record } from './run.ts'
+import type { ChildName } from './workers.ts'
+
+/** The largest body the daemon reads to route a request; the entry of the worker keeps its own limits. */
+export const DEFAULT_ROUTE_BYTES = 1 << 20
+
+export type FrontOptions = Readonly<{
+  stateRoot: string
+  slots: readonly ChildName[]
+  /** Whether a worker of this slot is running now: its socket answers only while it does. */
+  live: (slot: number) => boolean
+  write: (record: S0Record) => void
+  stderr: (line: string) => void
+}>
+
+/** The daemon's front door: routes every request to the worker that serves its unit, and relays bytes. */
+export class Front {
+  readonly #options: FrontOptions
+  readonly #table: RouteTable
+  readonly #declared = new Map<number, readonly RouteDeclaration[]>()
+  #bytes = DEFAULT_ROUTE_BYTES
+  #turn = 0
+
+  constructor(options: FrontOptions) {
+    this.#options = options
+    this.#table = new RouteTable(options.slots.map(slot => slot.slot as number))
+  }
+
+  /** Takes what a worker says it serves: which addresses are routed by a session, and the byte cap. */
+  announced(from: ChildName, message: Readonly<Record<string, unknown>>): void {
+    if (from.role !== 'worker' || from.slot === undefined) return
+    if (message['announce'] !== 'routes' || !Array.isArray(message['routes'])) return
+    const routes: RouteDeclaration[] = []
+    for (const entry of message['routes'] as unknown[]) {
+      if (typeof entry !== 'object' || entry === null) continue
+      const field = Reflect.get(entry, 'field')
+      if (typeof field !== 'string') continue
+      const address = `${String(Reflect.get(entry, 'address'))}`
+      const tenantField = Reflect.get(entry, 'tenantField')
+      routes.push(
+        typeof tenantField === 'string' ? { address, field, tenantField } : { address, field },
+      )
+    }
+    this.#declared.set(from.slot, routes)
+    const bytes = message['maxBytes']
+    if (typeof bytes === 'number' && Number.isSafeInteger(bytes) && bytes > 0)
+      this.#bytes = Math.max(this.#bytes, bytes)
+  }
+
+  fell(slot: number): void {
+    this.#table.fell(slot)
+    this.#declared.delete(slot)
+  }
+
+  serve(daemon: Server): void {
+    daemon.on('request', (incoming, outgoing) => {
+      const chunks: Buffer[] = []
+      let size = 0
+      let closed = false
+      const stop = (status: number): void => {
+        if (closed) return
+        closed = true
+        if (!outgoing.headersSent) outgoing.writeHead(status, { connection: 'close' })
+        outgoing.end()
+      }
+      let tooLarge = false
+      incoming.on('data', (chunk: Buffer) => {
+        if (closed || tooLarge) return
+        size += chunk.length
+        if (size > this.#bytes) {
+          tooLarge = true
+          chunks.length = 0
+        } else chunks.push(chunk)
+      })
+      incoming.on('aborted', () => {
+        closed = true
+      })
+      incoming.once('end', () => {
+        if (closed) return
+        if (tooLarge) return stop(413)
+        this.#relay(incoming, outgoing, Buffer.concat(chunks), stop)
+      })
+    })
+  }
+
+  #relay(
+    incoming: IncomingMessage,
+    outgoing: ServerResponse,
+    body: Buffer,
+    stop: (status: number) => void,
+  ): void {
+    const slot = this.#choose({ url: incoming.url ?? '/', headers: incoming.headers, body })
+    const socketPath =
+      slot === undefined || !this.#options.live(slot)
+        ? undefined
+        : socketOf(this.#options.stateRoot, { role: 'worker', slot })
+    if (slot === undefined || socketPath === undefined) {
+      this.#options.stderr('daemon: no worker takes this request')
+      return stop(503)
+    }
+    const { 'transfer-encoding': _chunked, ...headers } = incoming.headers
+    const forwarded = request(
+      {
+        socketPath,
+        path: incoming.url ?? '/',
+        method: incoming.method ?? 'GET',
+        headers: { ...headers, 'content-length': String(body.length) },
+      },
+      answer => {
+        outgoing.writeHead(answer.statusCode ?? 502, answer.headers)
+        answer.pipe(outgoing)
+        answer.once('end', () => outgoing.end())
+      },
+    )
+    // A client that leaves is gone for the worker too: an observation gives its place back.
+    outgoing.once('close', () => {
+      if (!outgoing.writableFinished) forwarded.destroy()
+    })
+    forwarded.once('error', () => {
+      if (outgoing.destroyed) return
+      this.#options.stderr('daemon: the worker did not answer')
+      if (!outgoing.headersSent) outgoing.writeHead(502)
+      outgoing.end()
+    })
+    forwarded.end(body)
+  }
+
+  /** The worker a request goes to: by its unit when it names one, else in turn among the running. */
+  #choose(
+    given: Readonly<{
+      url: string
+      headers: Record<string, string | string[] | undefined>
+      body: Buffer
+    }>,
+  ): number | undefined {
+    const address = addressOf(given.url)
+    const declaration = address === undefined ? undefined : this.#merged().get(address)
+    const unit =
+      declaration === undefined ? undefined : routeKeyOf(declaration, given.headers, given.body)
+    if (unit !== undefined) {
+      const before = this.#table.of(unit)
+      const assignment = this.#table.claim(unit)
+      if (assignment === undefined) return undefined
+      if (before === undefined)
+        this.#options.write({
+          kind: 'route',
+          unit,
+          slot: assignment.slot,
+          epoch: assignment.epoch,
+        })
+      return assignment.slot
+    }
+    const running = this.#table.slots().filter(slot => this.#options.live(slot))
+    if (running.length === 0) return undefined
+    this.#turn += 1
+    return running[this.#turn % running.length]
+  }
+
+  #merged(): Map<string, RouteDeclaration> {
+    const merged = new Map<string, RouteDeclaration>()
+    for (const routes of this.#declared.values())
+      for (const route of routes) merged.set(route.address, route)
+    return merged
+  }
+}

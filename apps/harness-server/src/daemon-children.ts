@@ -22,6 +22,8 @@ export type ChildSetting = Readonly<{
   files: ChildFiles
   forward: (record: S0Record) => void
   stderr: (line: string) => void
+  /** What a child announces about itself, by the child it came from. */
+  announce?: (from: ChildName, message: Readonly<Record<string, unknown>>) => void
 }>
 
 function argsOf(name: ChildName, setting: ChildSetting): string[] {
@@ -97,6 +99,11 @@ export function startChild(
     setting.stderr(`${labelOf(name)}: ${bytes.trimEnd()}`),
   )
   spawned.once('error', () => readySeen(false))
+  // An answer carries the number of the question; an announcement carries none.
+  spawned.on('message', (said: unknown) => {
+    if (typeof said !== 'object' || said === null || 'control' in said) return
+    setting.announce?.(name, said as Readonly<Record<string, unknown>>)
+  })
   return {
     child: { ...name, pid: spawned.pid ?? 0, process: spawned, shutdown, exited },
     ready,

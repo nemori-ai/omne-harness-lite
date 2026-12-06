@@ -182,6 +182,13 @@ async function doorTo(socketPath: string): Promise<{ origin: string; close: () =
   return { origin: `http://127.0.0.1:${String(port)}`, close: () => door.close() }
 }
 
+async function omneWith(
+  omne: (...args: string[]) => Promise<Record_>,
+  ...args: string[]
+): Promise<Record_> {
+  return omne(...args)
+}
+
 describe('N workers under one daemon', () => {
   it('starts every slot, answers through the front door, and reports each slot on shutdown', async () => {
     const { env, port } = await setUpPort()
@@ -367,6 +374,71 @@ describe('N workers under one daemon', () => {
       second.close()
       served.child.stdin?.end()
     }
+    expect(await served.closed).toBe(0)
+  }, 240_000)
+
+  it('sends each session to one worker and keeps it there, spreading the sessions over the slots', async () => {
+    const { env, port } = await setUpPort()
+    const served = daemon(env, daemonDistribution('routes', 2))
+    const started = await served.waitFor(r => r['kind'] === 'startup-result', 120_000)
+    expect(started, served.stderr.join('\n')).toBeDefined()
+    const front = `http://127.0.0.1:${String(port)}`
+    const home = join(root, 'cli-routes')
+    mkdirSync(home, { recursive: true })
+    const omne = async (...args: string[]) => {
+      const ran = await runOmne({
+        args,
+        home,
+        server: front,
+        cwd: root,
+        credential: 'a-test-password',
+      })
+      if (ran.status !== 0) throw new Error(`omne ${args.join(' ')}: ${ran.stdout}${ran.stderr}`)
+      return bodyOf(ran)
+    }
+    await omneWith(omne, 'register', '--login-identifier', 'routes')
+    await omneWith(omne, 'login', '--login-identifier', 'routes')
+    const sessions: string[] = []
+    for (let n = 0; n < 4; n += 1) {
+      const created = await omne('create-session', '--definition', 'coding')
+      sessions.push(String(created['session']))
+    }
+    for (const [n, session] of sessions.entries())
+      await omne('send-input', '--session', session, '--text', `routed ${String(n)}`)
+    const routes = () => served.all().filter(r => r['kind'] === 'route')
+    expect(await settle(() => routes().length >= sessions.length, 30_000)).toBe(true)
+    const claimed = routes()
+    expect(new Set(claimed.map(r => r['slot']))).toEqual(new Set([1, 2]))
+    expect(new Set(claimed.map(r => r['unit'])).size).toBe(sessions.length)
+    const before = claimed.length
+    for (const session of sessions)
+      await omne('send-input', '--session', session, '--text', 'again')
+    expect(routes().length).toBe(before)
+    served.child.stdin?.end()
+    expect(await served.closed).toBe(0)
+  }, 240_000)
+
+  it('refuses a body larger than the cap both profiles share, before any worker sees it', async () => {
+    const { env, port } = await setUpPort()
+    const served = daemon(env, daemonDistribution('big', 1))
+    const started = await served.waitFor(r => r['kind'] === 'startup-result', 120_000)
+    expect(started, served.stderr.join('\n')).toBeDefined()
+    let out = ''
+    const answer = await new Promise<number>((resolve, reject) => {
+      const asking = spawn(
+        process.execPath,
+        [
+          '-e',
+          `fetch('http://127.0.0.1:${String(port)}/api/session/v1/send-input',{method:'POST',body:JSON.stringify({session:'${'a'.repeat(64)}',text:'x'.repeat(2*1024*1024)})}).then(r=>{process.stdout.write(String(r.status));r.text().catch(()=>null)}).catch(e=>process.stdout.write('failed:'+String((e&&e.cause&&e.cause.code)||e)))`,
+        ],
+        { cwd: root, env: process.env },
+      )
+      asking.stdout?.setEncoding('utf8').on('data', (chunk: string) => (out += chunk))
+      asking.on('error', reject)
+      asking.on('close', () => resolve(Number(out)))
+    })
+    expect(answer, `${out} :: port=${String(port)} :: ${served.stderr.join(' | ')}`).toBe(413)
+    served.child.stdin?.end()
     expect(await served.closed).toBe(0)
   }, 240_000)
 })

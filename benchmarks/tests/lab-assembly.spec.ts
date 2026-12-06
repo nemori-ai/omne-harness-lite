@@ -7,6 +7,13 @@ describe('the assembly a run asks the lab for', () => {
     expect(labAssembly({})).toBeUndefined()
     expect(labAssembly({ OMNE_LAB_PROFILE: 'single' })).toBeUndefined()
     expect(labAssembly({ OMNE_LAB_PROFILE: 'daemon' })).toEqual({ profile: 'daemon' })
+    expect(labAssembly({ OMNE_LAB_PROFILE: 'daemon', OMNE_LAB_WORKERS: '2' })).toEqual({
+      profile: 'daemon',
+      workers: 2,
+    })
+    expect(() => labAssembly({ OMNE_LAB_PROFILE: 'daemon', OMNE_LAB_WORKERS: '0' })).toThrow(
+      'OMNE_LAB_WORKERS',
+    )
   })
 
   it('refuses a profile it does not know instead of measuring another one', () => {

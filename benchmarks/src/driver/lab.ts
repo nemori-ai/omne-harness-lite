@@ -112,14 +112,18 @@ async function portOf(directory: string, setUp: (port: number) => Promise<void>)
 
 const TICK_MS = 10
 
-export type LabAssembly = Readonly<{ profile: 'daemon' }>
+export type LabAssembly = Readonly<{ profile: 'daemon'; workers?: number }>
 
 /** The assembly a run asks for through its environment; absent, the one process of the release. */
 export function labAssembly(env: NodeJS.ProcessEnv = process.env): LabAssembly | undefined {
   const profile = env['OMNE_LAB_PROFILE']
   if (profile === undefined || profile === 'single') return undefined
   if (profile !== 'daemon') throw new Error('OMNE_LAB_PROFILE is single or daemon')
-  return { profile }
+  const given = env['OMNE_LAB_WORKERS']
+  if (given === undefined) return { profile }
+  const workers = Number(given)
+  if (!Number.isSafeInteger(workers) || workers < 1) throw new Error('OMNE_LAB_WORKERS is a count')
+  return { profile, workers }
 }
 
 /** A process and everything under it, each once: what a reading of the server adds up. */

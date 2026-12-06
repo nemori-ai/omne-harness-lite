@@ -2,10 +2,11 @@ import { pluginRows } from './types.ts'
 import { spawn, type ChildProcess } from 'node:child_process'
 import { rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { createServer, request, type Server } from 'node:http'
+import { createServer } from 'node:http'
 import { openControl, withStop } from './control-port.ts'
 import type { ChildFiles } from './daemon-children.ts'
 import { Children, socketOf, stopAll, supervise } from './daemon-supervision.ts'
+import { Front } from './daemon-front.ts'
 import { askChild } from './parent-channel.ts'
 import { loadTree } from './plugin-tree.ts'
 import { serveProfile } from './profile.ts'
@@ -40,36 +41,6 @@ function assemblyFiles(options: DaemonOptions): ChildFiles {
   const operator = join(options.stateRoot, 'daemon-operator.json')
   writeFileSync(operator, JSON.stringify(options.operator), { mode: 0o600 })
   return { distribution, operator }
-}
-
-/** Forwards what a client sends to the first worker, byte for byte, so both profiles answer alike. */
-function forward(socketPath: string, daemon: Server, stderr: (line: string) => void): void {
-  daemon.on('request', (incoming, outgoing) => {
-    const forwarded = request(
-      {
-        socketPath,
-        path: incoming.url ?? '/',
-        method: incoming.method ?? 'GET',
-        headers: incoming.headers,
-      },
-      answer => {
-        outgoing.writeHead(answer.statusCode ?? 502, answer.headers)
-        answer.pipe(outgoing)
-        answer.once('end', () => outgoing.end())
-      },
-    )
-    // A client that leaves is gone for the worker too: an observation gives its place back.
-    outgoing.once('close', () => {
-      if (!outgoing.writableFinished) forwarded.destroy()
-    })
-    forwarded.once('error', () => {
-      if (outgoing.destroyed) return
-      stderr('daemon: the worker did not answer')
-      if (!outgoing.headersSent) outgoing.writeHead(502)
-      outgoing.end()
-    })
-    incoming.pipe(forwarded)
-  })
 }
 
 /** Starts the storage service and the workers, and answers clients through this process. */
@@ -116,6 +87,13 @@ export async function runDaemon(options: DaemonOptions): Promise<ServeResult> {
     slot: at + 1,
   }))
   const names = [storage, ...slots]
+  const front = new Front({
+    stateRoot,
+    slots,
+    live: slot => children.of({ role: 'worker', slot }) !== undefined,
+    write: record => options.write(record),
+    stderr,
+  })
   const children = new Children({
     stateRoot,
     readinessTimeoutMs: options.readinessTimeoutMs,
@@ -123,6 +101,7 @@ export async function runDaemon(options: DaemonOptions): Promise<ServeResult> {
     files,
     forward: record => options.write(record),
     stderr,
+    announce: (from, message) => front.announced(from, message),
   })
   const giveUp = (what: string): ServeResult => {
     stderr(`daemon: ${what} did not come up`)
@@ -133,12 +112,12 @@ export async function runDaemon(options: DaemonOptions): Promise<ServeResult> {
   if ((await children.start(storage)) === undefined) return giveUp('the storage service')
   const up = await Promise.all(slots.map(slot => children.start(slot)))
   if (up.includes(undefined)) return giveUp('a worker')
-  const front = createServer()
-  forward(socketOf(stateRoot, slots[0] as ChildName), front, stderr)
+  const door = createServer()
+  front.serve(door)
   await new Promise<void>((resolve, reject) => {
-    front.once('error', reject)
-    front.listen(options.port, '127.0.0.1', () => {
-      front.off('error', reject)
+    door.once('error', reject)
+    door.listen(options.port, '127.0.0.1', () => {
+      door.off('error', reject)
       resolve()
     })
   })
@@ -174,10 +153,10 @@ export async function runDaemon(options: DaemonOptions): Promise<ServeResult> {
     workers,
     children: names.map(name => ({ ...name, accepting: true, pid: children.of(name)?.pid ?? 0 })),
   })
-  const loop = await supervise(children, options.stop, options.write)
+  const loop = await supervise(children, options.stop, options.write, slot => front.fell(slot))
   await control?.close()
   await new Promise<void>(resolve => {
-    front.close(() => resolve())
+    door.close(() => resolve())
   })
   if (loop !== undefined) options.write(loop)
   const ended = await stopAll(children, names, options.shutdownDeadlineMs)
