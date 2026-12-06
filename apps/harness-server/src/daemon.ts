@@ -14,7 +14,6 @@ import { stampState } from './state-stamp.ts'
 
 type Line = Readonly<Record<string, unknown>>
 
-/** Asks the child of one role under a topic; gives every line of its reply. */
 export type AskChild = (
   role: 'storage' | 'worker',
   topic: string,
@@ -163,7 +162,12 @@ function forward(socketPath: string, daemon: Server, stderr: (line: string) => v
         answer.once('end', () => outgoing.end())
       },
     )
+    // A client that leaves is gone for the worker too: an observation gives its place back.
+    outgoing.once('close', () => {
+      if (!outgoing.writableFinished) forwarded.destroy()
+    })
     forwarded.once('error', () => {
+      if (outgoing.destroyed) return
       stderr('daemon: the worker did not answer')
       if (!outgoing.headersSent) outgoing.writeHead(502)
       outgoing.end()
