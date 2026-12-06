@@ -146,7 +146,7 @@ agent 经只读工具 `OmneExtensionPoints` 看登记表。它在 plugin 包组�
 | 入口 | 内容 | 依赖 |
 | --- | --- | --- |
 | `.` | 座位的状态机：`noSeats`、`put`、`drop`、`ready`、`gone`、`drained`、`rollout`、`instanceFor`、`leaving` | 只有 `dynamis` |
-| `./cordis` | 服务 `DynamisService`（键 `dynamis`）、拒绝的错误 `DynamisRefused`、键常量 `dynamisKey` | Cordis、`dynamis` |
+| `./cordis` | 服务 `DynamisService`（键 `dynamis`）、[部署贡献](#部署贡献)的服务 `DeploymentContributionsService`（键 `deploymentContributions`）、拒绝的错误 `DynamisRefused`、键常量 `dynamisKey`、`deploymentContributionsKey` | Cordis、`dynamis` |
 
 - 一个 fiber 的一次激活是一个实例。依赖没了又回来，同一个 fiber 重跑一遍 `apply`，是新的一代。
 - 一个活的 fiber 在服务里有一个活的座位。活的座位有两种状态：备着（fiber 还没就绪）、在位（fiber 就绪）。登记表上在服务的只有在位的座位放的条目。
@@ -173,6 +173,15 @@ agent 经只读工具 `OmneExtensionPoints` 看登记表。它在 plugin 包组�
 - 服务监听 Cordis 的 `internal/status`：fiber 到 `ACTIVE` 时就绪，到 `UNLOADING` 时离开。效应的撤除是兜底。所以 `apply` 里放的几批在 fiber 就绪时一起出现（等换代的座位在 `rollout` 时一起出现），`apply` 抛错的 fiber 放的从不出现，卸载时一起不再被答案看到。
 - 登记表的值变了，服务发事件 `dynamis-cordis/changed`（`parallel`，载荷是变化之后的登记表）。备着的座位怎样变都不发。用 `parallel` 不用 `emit`：`emit` 遇到一个监听者抛错就不再调后面的，一个坏监听者会让别人收不到这次变化；`parallel` 在调用的那一刻同步、按次序调每一个，各自的错互不相挡。监听者抛错只记一条诊断，登记表已经更新。
 - 它站在 Cordis 文档没写的三条行为上：`apply` 里登记的效应先于就绪的状态事件；开始卸载的状态事件先于效应被撤，`apply` 抛错时也是；依赖丢了再回来是同一个 fiber 对象重跑。三条各有一份探针用例在 `packages/assembly/kernel-basis/tests`，Cordis 升版时由它们守。`parallel` 同步调每个监听者这一条也有一份探针。
+
+### 部署贡献
+
+- 服务 `DeploymentContributionsService` 替调用方把条目放在整个部署这一层（作用域为空），转调 `put`，返回撤这一批的函数。带副作用的批照样写排空。条目的类型里没有作用域，调用方写不出别的作用域。它给的是不该拿到 `DynamisService` 的调用方：`DynamisService` 能把条目放到任何作用域，也能读任何租户的条目，所以不对外部行公开。本发行里用它的是[外部行](../assembly/SPEC.md#外部行)。
+- 归属与 `put` 相同：服务方法里的 `this.ctx` 是调用方（[装配的 KB-5](../assembly/SPEC.md#不变式)），所以这一批是调用方 fiber 上的效应，调用方卸载时一起撤下。
+- 每个点都收部署这一层的条目：关着的点只认这一层（见[目录与规矩](#目录与规矩)的 `scopes`）。所以没有「点不收部署这一层」这种拒绝。
+- 每个条目写明它要的点的主版本。放入时，点的规矩已经登记而主版本不同，整批被拒：抛 `DynamisRefused`，那一句话写明点、要的主版本与有的主版本。点还没有登记的照放，规矩出现之后照常判。
+- 有贡献不等于许用：用不用、许不许，照旧由宿主在用到时判。
+- 契约名 `deploymentContributions/1`，由发行应用的 `dynamis` 行提供，对外部行公开。
 
 ## 原则与约束
 
