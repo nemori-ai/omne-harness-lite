@@ -12,6 +12,7 @@ it('exports the values, the table of transitions, the pure decisions and the req
     'deliveryDue',
     'deliverySchema',
     'dispatchIdSchema',
+    'dispatchLoopKey',
     'dispatchLoopSchema',
     'dispatchRequestSchema',
     'dispatchSchema',

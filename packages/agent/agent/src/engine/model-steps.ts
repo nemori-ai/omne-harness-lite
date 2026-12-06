@@ -65,7 +65,7 @@ export class ModelSteps<P, B extends ContentBlock> {
     const { call, target } = asked
     const inputs = read.inputBatch
     if (inputs === null)
-      return this.host.halt('invariant', `call ${call}: model() before any take()`)
+      return this.host.halt('invariant', `call ${call}: model() before any take()`, 'invalid', call)
     const untimed = await this.backoff(read, call)
     if (untimed !== null) return { kind: 'lost', failure: untimed }
     if (this.host.signal.aborted) return 'idle'
@@ -122,13 +122,20 @@ export class ModelSteps<P, B extends ContentBlock> {
       return this.host.halt(
         'invariant',
         `call ${call}: the request was ready before before_model_call`,
+        'invalid',
+        call,
       )
     const unprepared = await this.unready(read, asked, assembled.ok, resumed !== null)
     if (unprepared !== null) return unprepared
     this.assembled.set(call, assembled)
     if (assembled.ok.kind === 'ready') return this.send(read, asked, open, assembled.ok)
     if (assembled.ok.kind !== 'assembled')
-      return this.host.halt('rejected', `call ${call}: the model request is ${assembled.ok.kind}`)
+      return this.host.halt(
+        'rejected',
+        `call ${call}: the model request is ${assembled.ok.kind}`,
+        'invalid',
+        call,
+      )
     const id = `${target.action}/before_model_call`
     const place = { id, action: null, position: 'before_model_call', dimension: null } as const
     const subject = { purpose: 'main' as const, preparation: assembled.ok }
@@ -163,7 +170,12 @@ export class ModelSteps<P, B extends ContentBlock> {
     const unready = await this.unready(read, asked, ready.ok, resumed !== null)
     if (unready !== null) return unready
     if (ready.ok.kind !== 'ready')
-      return this.host.halt('rejected', `call ${call}: the model request is ${ready.ok.kind}`)
+      return this.host.halt(
+        'rejected',
+        `call ${call}: the model request is ${ready.ok.kind}`,
+        'invalid',
+        call,
+      )
     return this.send(read, asked, open, ready.ok)
   }
 

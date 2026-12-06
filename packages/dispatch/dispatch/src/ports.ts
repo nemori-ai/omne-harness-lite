@@ -1,8 +1,10 @@
 import type {
   CallContext,
   Dispatch,
-  DispatchLoop,
+  GraphFact,
   Instant,
+  LoopGraph,
+  NamedLoop,
   ReportsAnswer,
   SessionRef,
   TenantId,
@@ -46,7 +48,7 @@ export interface ContextCopies {
 }
 
 export type LoopFitAnswer =
-  | Readonly<{ kind: 'fits'; basis: DispatchLoop['basis'] }>
+  | Readonly<{ kind: 'fits'; basis: NamedLoop['basis'] }>
   | Readonly<{ kind: 'unfit'; detail: string }>
 
 export interface AgentDefinitions {
@@ -61,6 +63,11 @@ export interface AgentDefinitions {
     asked: Readonly<{ loop: string; agent: string }>,
     dispatcher: SessionRef,
   ): Promise<PortRead<LoopFitAnswer>>
+  graphFit(
+    tenant: TenantId,
+    asked: Readonly<{ graph: LoopGraph; agent: string }>,
+    dispatcher: SessionRef,
+  ): Promise<PortRead<GraphFact>>
 }
 
 export interface DispatchReports {

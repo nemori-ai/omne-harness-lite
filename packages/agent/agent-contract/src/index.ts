@@ -8,6 +8,7 @@ export {
   decodeLoopDefinition,
   isLoopPointPosition,
   loopDefinitionCategoryDisplay,
+  loopGraphProblemText,
   loopPointPosition,
   pointObjectProblem,
 } from './loop-definition.ts'
@@ -23,13 +24,15 @@ export { checkLoopExpression, evaluateLoopExpression } from './loop-expression.t
 export type * from './loop-graph.ts'
 export { loopExitRoutes, loopGraphData, loopNodeExits } from './loop-graph.ts'
 export type * from './loop-catalog.ts'
-export { LOOP_DEFINITION_CATALOG } from './loop-catalog.ts'
+export { LOOP_DEFINITION_CATALOG, narrowLoopCatalog } from './loop-catalog.ts'
+export { loopGraphGuide } from './loop-authoring.ts'
 export { LOOP_GRAPH_LIMITS, parseLoopGraph } from './loop-check.ts'
 export { unattendedLoopGraph, type LoopAttendance } from './loop-unattended.ts'
 export type * from './loop-fit.ts'
 export {
   definitionLoopStanding,
   loopFit,
+  loopGraphDispatches,
   loopGraphNeeds,
   loopLackText,
   loopNeeds,

@@ -42,6 +42,20 @@ const NOT_TAKEN = 'the session holds input not taken'
 
 type Fixed<F> = F extends unknown ? Omit<F, 'at' | 'cause'> : never
 export type FixedFailure = Fixed<LoopFailure>
+type NodeFailure = Extract<FixedFailure, { kind: 'node-failed' }>
+
+export const nodeFailure = (
+  category: NodeFailure['category'],
+  diagnostic: string,
+  node: string | null = null,
+  failureKind: NodeFailure['failureKind'] = 'invalid',
+): NodeFailure => ({
+  kind: 'node-failed',
+  category,
+  failureKind,
+  ...(node === null ? {} : { node }),
+  diagnostic,
+})
 
 const DISCLOSED = 200
 const REASON = 120

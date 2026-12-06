@@ -647,7 +647,7 @@ export function loopRunFailureOf(loop: LoopExecution['loop']): RunFailure | null
     case 'node-failed':
       return {
         kind: failure.kind,
-        node: `loop:${adoptedLoop(loop.view.adoption)}`,
+        node: failure.node ?? `loop:${adoptedLoop(loop.view.adoption)}`,
         category: failure.category,
         failureKind: failure.failureKind,
         ...(failure.diagnostic === '' ? {} : { diagnostic: failure.diagnostic }),

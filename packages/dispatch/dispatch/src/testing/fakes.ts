@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import type {
   CallContext,
   DispatchId,
+  GraphFact,
   Instant,
   SessionRef,
   TenantId,
@@ -99,7 +100,7 @@ export function fakeSessions(): FakeSessions {
 
   function seat(tenant: TenantId, row: Partial<SessionRow> & Pick<SessionRow, 'session'>): void {
     rows.set(key(tenant, row.session), {
-      deepest: false,
+      room: 3,
       archived: false,
       agent: 'coding',
       permission: 'auto_permission',
@@ -229,14 +230,24 @@ export function fakeDefinitions(
     readable(on: boolean): void
     loop(next: LoopFitAnswer | 'unreadable'): void
     fitAsked: readonly unknown[]
+    graph(next: GraphFact | 'unreadable'): void
+    graphAsked: readonly unknown[]
   }> {
   let canRead = true
   let fit: LoopFitAnswer | 'unreadable' = { kind: 'fits', basis: FAKE_LOOP_BASIS }
+  let graphFit: GraphFact | 'unreadable' = { kind: 'fits', layers: 1 }
   const fitAsked: unknown[] = []
+  const graphAsked: unknown[] = []
   return {
     readable: on => void (canRead = on),
     loop: next => void (fit = next),
     fitAsked,
+    graph: next => void (graphFit = next),
+    graphAsked,
+    graphFit: async (tenant, asked, dispatcher) => {
+      graphAsked.push([tenant, asked, dispatcher])
+      return graphFit === 'unreadable' ? { kind: 'unavailable' } : { kind: 'read', value: graphFit }
+    },
     loopFit: async (tenant, asked, dispatcher) => {
       fitAsked.push([tenant, asked, dispatcher])
       return fit === 'unreadable' ? { kind: 'unavailable' } : { kind: 'read', value: fit }

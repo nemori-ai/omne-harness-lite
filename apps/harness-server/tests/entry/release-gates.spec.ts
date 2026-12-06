@@ -68,6 +68,10 @@ const EXPECTED: Readonly<
     ['message', 'auto', ['message']],
     ['report', 'auto', ['report']],
   ],
+  DynamicWorkflow: [
+    ['read', 'auto', ['help']],
+    ['run', 'auto', ['run']],
+  ],
   Models: [
     ['read', 'auto', ['help', 'providers', 'search', 'inspect']],
     ['call', 'ask', ['generate', 'chat', 'decide']],

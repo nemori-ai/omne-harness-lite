@@ -1,0 +1,296 @@
+import { describe, expect, it } from 'vitest'
+import {
+  LOOP_DEFINITION_CATALOG,
+  loopGraphGuide,
+  parseLoopGraph,
+  type LoopData,
+} from '@omne-harness/agent-contract'
+import {
+  dispatchReportWait,
+  reportWaitAnswer,
+  reportWaitRequest,
+} from '@omne-harness/dispatch-tool'
+import { readJsonText, writeJsonText } from '@omne-harness/json-text'
+import { readToolRegistration } from '@omne-harness/tool-contract/binding'
+import {
+  commandArguments,
+  commandGuide,
+  deriveDefinition,
+  judgeToolDefinition,
+} from '@omne-harness/tool-contract/provider'
+import {
+  WORKFLOW_NODE_CATALOG,
+  createWorkflowAuthor,
+  runExecutor,
+  workflowToolModule,
+} from '../src/index.ts'
+import { attachAgents } from '../src/port.ts'
+import { CONTEXT, dispatchOf, done, world } from './world.ts'
+
+const json = (value: unknown) => {
+  const read = readJsonText(JSON.stringify(value), {
+    maxBytes: 262_144,
+    maxDepth: 16,
+    maxItems: 1024,
+    maxMembers: 64,
+    maxStringLength: 65_536,
+    maxNumberLength: 32,
+  })
+  if (read.kind !== 'ok') throw new Error('json')
+  return read.value
+}
+
+function author(maximum = 65_536) {
+  const created = createWorkflowAuthor(json({ resultMaxBytes: maximum }))
+  if ('failure' in created) throw new Error(JSON.stringify(created.failure))
+  const read = readToolRegistration(created.ok)
+  if (read?.kind !== 'commands') throw new Error('commands')
+  const registration = read
+  const definition = deriveDefinition(
+    {
+      asset: { name: 'DynamicWorkflow', adoption: workflowToolModule.executor },
+      requiredCapabilities: [],
+    },
+    created.ok.facts,
+  )
+  if (definition.kind !== 'commands') throw new Error('commands')
+  function decode(command: string, params: unknown, intent?: string) {
+    const operation = registration.operations.find(([name]) => name === command)?.[1]
+    const text = JSON.stringify({ command, ...(intent === undefined ? {} : { intent }), params })
+    const cut = commandArguments(definition, command, {
+      original: text,
+      effective: text,
+      complete: true,
+    })
+    if ('failure' in cut) return cut
+    if (operation === undefined || operation.author.kind !== 'ordinary') throw new Error('ordinary')
+    return operation.author.parameters.parse(cut.ok)
+  }
+  return { definition, registration, decode }
+}
+
+const GRAPH = {
+  start: 'take',
+  nodes: {
+    take: { kind: 'take', exits: { taken: { to: 'end' } } },
+    end: { kind: 'finish', reply: "'done'", exits: { vetoed: { to: 'end', back: 'budget' } } },
+  },
+}
+const RUN = { command: 'run', params: { graph: GRAPH, input: 'the eight items' } } as const
+
+describe('the DynamicWorkflow declaration (C310)', () => {
+  it('is one wrapped declaration with help and run; run runs in the background under an intent, where there is room below the session', () => {
+    const { definition, decode } = author()
+    expect(judgeToolDefinition(definition)).toHaveProperty('ok')
+    expect(definition.encoding).toBe('wrapped')
+    expect(definition.commands.map(item => item.name)).toEqual(['help', 'run'])
+    const run = definition.commands.find(item => item.name === 'run')
+    expect(run?.background).toEqual({ unless: [], start: 'launch' })
+    expect((run as { conditions?: readonly string[] }).conditions).toEqual(['room-below'])
+    expect(decode('run', RUN.params)).toHaveProperty('failure')
+    expect(decode('run', RUN.params, 'sum up the eight items')).toEqual({ ok: RUN })
+  })
+
+  it('is the same whatever the operator gives it to build with', () => {
+    expect(JSON.stringify(author(64).definition)).toBe(JSON.stringify(author(1_000_000).definition))
+  })
+
+  it.each([
+    ['a field run does not have', { ...RUN.params, agent: 'coding' }],
+    ['no input', { graph: GRAPH }],
+    ['a graph that is not an object', { graph: 'take', input: 'x' }],
+  ])('refuses the params of run with %s, before anything is asked', (_name, params) => {
+    expect(author().decode('run', params, 'sum up')).toHaveProperty('failure')
+  })
+
+  it('answers help through its command: the menu and the guide, or the usage of one command', async () => {
+    const help = author().registration.operations.find(([name]) => name === 'help')?.[1]
+    if (help?.author.kind !== 'ordinary') throw new Error('ordinary')
+    const { executor } = help.author as unknown as {
+      executor: { execute(args: unknown, environment: null, context: unknown): Promise<string> }
+    }
+    const all = await executor.execute({ command: 'help', params: {} }, null, {})
+    expect(all.split('\n')[0]).toBe('done DynamicWorkflow help')
+    expect(all).toContain('lists every place')
+    const one = await executor.execute({ command: 'help', params: { name: 'run' } }, null, {})
+    expect(one.split('\n')[0]).toBe('done DynamicWorkflow help run')
+    expect(one).toContain('"input"')
+    await expect(executor.execute(RUN, null, {})).rejects.toThrow(/checkpoint/u)
+  })
+
+  it('puts help behind the gate to read and run behind its own, both automatic; only help reads; no command is open to programs', () => {
+    const { definition } = author()
+    expect((definition.gates ?? []).map(gate => [gate.id, gate.default])).toEqual([
+      ['read', 'auto'],
+      ['run', 'auto'],
+    ])
+    expect(
+      definition.commands.map(item => [
+        item.name,
+        item.release !== undefined && 'gate' in item.release ? item.release.gate : undefined,
+        item.readOnly,
+        item.program,
+      ]),
+    ).toEqual([
+      ['help', 'read', true, { kind: 'closed' }],
+      ['run', 'run', false, { kind: 'closed' }],
+    ])
+  })
+
+  it('takes only resultMaxBytes, at least 64, and holds every result to it', () => {
+    for (const construction of [{}, { resultMaxBytes: 63 }, { resultMaxBytes: 64, more: 1 }])
+      expect(createWorkflowAuthor(json(construction))).toEqual({
+        failure: {
+          field: 'construction',
+          reason: 'DynamicWorkflow takes only resultMaxBytes, at least 64',
+        },
+      })
+    const operation = author(64).registration.operations[0]![1]
+    if (operation.author.kind !== 'ordinary') throw new Error('ordinary')
+    const check = (value: unknown) =>
+      operation.author.output.check({ arguments: null as never, value } as never)
+    expect(check('x'.repeat(64))).toEqual({ ok: 'x'.repeat(64) })
+    expect(check('x'.repeat(65))).toEqual({
+      failure: { reason: 'the result exceeds resultMaxBytes' },
+    })
+  })
+
+  it('answers help with the guide to writing a graph from the nodes a workflow has, and what run does with it', () => {
+    const { definition } = author()
+    const guide = commandGuide(definition)
+    expect(guide).toContain(loopGraphGuide(WORKFLOW_NODE_CATALOG).join('\n'))
+    expect(guide).not.toContain('- model (')
+    expect(guide).toContain('lists every place')
+    expect(commandGuide(definition, 'run')).toContain('"input"')
+  })
+})
+
+describe('the nodes a workflow has (C305)', () => {
+  const graph = (nodes: Readonly<Record<string, unknown>>) =>
+    ({ start: 'take', nodes: { ...GRAPH.nodes, ...nodes } }) as LoopData
+
+  it('are those of a loop save model, act and compact, the extension points and the live calls', () => {
+    expect(Object.keys(WORKFLOW_NODE_CATALOG)).toEqual([
+      'take',
+      'tool',
+      'code',
+      'runtime_context',
+      'media',
+      'chat',
+      'decide',
+      'generate',
+      'agent',
+      'finish',
+      'fail',
+    ])
+    expect(parseLoopGraph(graph({}), WORKFLOW_NODE_CATALOG)).toHaveProperty('ok')
+  })
+
+  it.each([
+    ['a take that waits for a person', { take: { ...GRAPH.nodes.take, wait: true } }],
+    ['a finish without its reply', { end: { kind: 'finish', exits: GRAPH.nodes.end.exits } }],
+    ['a model node', { end: { kind: 'model', exits: {} } }],
+  ])('refuse %s, which a loop may have', (_name, nodes) => {
+    expect(parseLoopGraph(graph(nodes), WORKFLOW_NODE_CATALOG)).toHaveProperty('failure')
+  })
+
+  it('leave the nodes a loop has as they were', () => {
+    const { reply: _reply, ...silent } = GRAPH.nodes.end
+    expect(parseLoopGraph(graph({ end: silent }), LOOP_DEFINITION_CATALOG)).toHaveProperty('ok')
+  })
+})
+
+type World = ReturnType<typeof world>
+function segment(w: World) {
+  attachAgents({ context: w.context, limits: {}, finish: async () => undefined } as never, w.bound)
+  return w.context as never
+}
+
+describe('run: the first segment', () => {
+  it('asks for a workflow with the graph and the input under the reference of the call, and suspends on the report wait', async () => {
+    const accepted = dispatchOf({ mode: 'workflow', agent: 'coding', loop: { graph: GRAPH } })
+    const w = world({ dispatch: async () => done(accepted) })
+    const first = await runExecutor.initial(RUN, null, segment(w))
+    if (!('ok' in first) || first.ok.kind !== 'suspended') throw new Error(JSON.stringify(first))
+    expect(first.ok.wait).toEqual({
+      kind: 'ask',
+      key: 'report',
+      contract: dispatchReportWait,
+      request: reportWaitRequest(accepted.id),
+    })
+    expect(first.ok.closedResult).toContain('The workflow is still running')
+    expect(w.made('dispatch')).toEqual([
+      [CONTEXT, { mode: 'workflow', graph: GRAPH, instruction: 'the eight items', call: 'call-1' }],
+    ])
+  })
+
+  it('fails with every place of a graph that does not check, and does not suspend (DP-13)', async () => {
+    const detail = 'node "end": a finish says its reply\nnode "read": no tool named Shell'
+    const w = world({
+      dispatch: async () => ({ kind: 'refused', reason: 'graph-refused', detail }) as never,
+    })
+    const first = await runExecutor.initial(RUN, null, segment(w))
+    expect(first).toEqual({
+      failure: {
+        kind: 'invalid',
+        reason: `graph-refused: the graph does not check, or names what this session cannot use now; fix every place and run it again:\n${detail}`,
+      },
+    })
+  })
+
+  it('is unavailable as DynamicWorkflow run when the dispatch services are not attached to the call', async () => {
+    const w = world()
+    expect(await runExecutor.initial(RUN, null, w.context as never)).toEqual({
+      failure: {
+        kind: 'unavailable',
+        operation: 'DynamicWorkflow.run',
+        reason: 'the dispatch services are not attached to this call',
+      },
+    })
+  })
+
+  it('fails when there is no room below the session for the layers the graph needs (DP-09)', async () => {
+    const w = world({ dispatch: async () => ({ kind: 'refused', reason: 'too-deep' }) as never })
+    const first = await runExecutor.initial(RUN, null, segment(w))
+    expect(first).toMatchObject({
+      failure: { kind: 'unsupported', reason: expect.stringContaining('too-deep: ') },
+    })
+    expect(JSON.stringify(first)).toContain('an agent node needs two')
+  })
+})
+
+describe('run: the segment after the wait (C307)', () => {
+  const run = dispatchOf({ mode: 'workflow', agent: 'coding', loop: { graph: GRAPH } })
+  const state = new TextEncoder().encode(JSON.stringify({ dispatch: run.id }))
+  const resume = (outcome: Parameters<typeof reportWaitAnswer>[0]) =>
+    runExecutor.resume(
+      {
+        checkpoint: state,
+        response: { kind: 'answer', value: JSON.parse(writeJsonText(reportWaitAnswer(outcome))) },
+      } as never,
+      null,
+      {} as never,
+    )
+
+  it('completes with the final reply of the run as the result of the call', async () => {
+    const result = await resume({
+      ...run,
+      state: 'reported',
+      report: { text: 'eight answers', origin: 'final-reply' },
+    })
+    if (!('ok' in result) || result.ok.kind !== 'completed') throw new Error(JSON.stringify(result))
+    const [head, ...rest] = result.ok.value.split('\n')
+    expect(head).toBe('done DynamicWorkflow run')
+    expect(JSON.parse(rest.join('\n'))).toMatchObject({ dispatch: run.id, report: 'eight answers' })
+  })
+
+  it('fails with the node the run stopped at', async () => {
+    const detail = 'the run failed at node fan/read: no such file'
+    const result = await resume({
+      ...run,
+      state: 'failed',
+      failure: { cause: 'run-failed', detail },
+    })
+    expect(result).toMatchObject({ failure: { reason: expect.stringContaining(detail) } })
+  })
+})

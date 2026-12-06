@@ -1,4 +1,5 @@
 import type { PortRead } from '@omne-harness/dispatch'
+import type { JsonValue } from '@omne-harness/json-text'
 import type { TenantId } from '@omne-harness/legal-identity'
 import type {
   ForkPoint,
@@ -26,7 +27,8 @@ type Write = At & Readonly<{ operation: SessionOperationId }>
 export type CreationOfDispatch = Readonly<{
   agent: string
   standing: Required<Pick<SessionCreation, 'relation' | 'attendance' | 'initial'>> &
-    Pick<SessionCreation, 'fork' | 'initialLoop'>
+    Pick<SessionCreation, 'fork' | 'initialLoop' | 'closing'>
+  loopGraph?: JsonValue
   workspace: WorkspaceSelection | null
   /** The whole modes of a child session. Null: the session takes the defaults of its tenant. */
   modes: Modes | null

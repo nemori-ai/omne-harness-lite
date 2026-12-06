@@ -1,10 +1,10 @@
 import type { Dispatch, DispatchId, SessionRef, TenantId } from '@omne-harness/dispatch-contract'
 import type { PortRead } from './ports.ts'
 
-/** A session as the directory of its tenant gives it: whether it stands at the deepest layer, the definition it runs, its permission mode now. */
+/** A session as the directory of its tenant gives it: how many layers of sessions can still be below it, the definition it runs, its permission mode now. */
 export type SessionRow = Readonly<{
   session: SessionRef
-  deepest: boolean
+  room: number
   archived: boolean
   agent: string
   permission: string
@@ -53,7 +53,7 @@ export type SendAnswer =
 
 export type CancelAnswer = 'stopped' | 'requested' | 'unknown'
 
-export type Started = Pick<Dispatch, 'id' | 'session'>
+export type Started = Pick<Dispatch, 'id' | 'session' | 'mode'>
 
 /** What this group needs of sessions. Every write goes through a public operation of Session, and doing it again under the same identity recalls it. */
 export interface DispatchSessions {

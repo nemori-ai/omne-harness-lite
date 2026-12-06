@@ -3766,6 +3766,9 @@ importers:
 
   packages/dispatch/dispatch-tools:
     dependencies:
+      '@omne-harness/agent-contract':
+        specifier: workspace:*
+        version: link:../../agent/agent-contract
       '@omne-harness/dispatch-contract':
         specifier: workspace:*
         version: link:../dispatch-contract

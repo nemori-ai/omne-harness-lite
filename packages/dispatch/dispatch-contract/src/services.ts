@@ -35,19 +35,31 @@ export type CallContext = Readonly<{
 
 const text = z.string().min(1).max(TEXT_CEILING)
 
-export const dispatchRequestSchema = z
-  .strictObject({
-    mode: modeSchema,
-    agent: z.string().min(1).max(200),
-    instruction: text,
-    /** The shape the dispatcher hopes the report has. Handed over and echoed, never checked. */
-    expectation: z.string().max(4000).nullable().optional(),
-    shape: reportShapeSchema.nullable().optional(),
-    /** The reference of the dispatching call: the identity of this request, and where its wait is. */
-    call: z.string().min(1).max(400),
-    loop: loopNameSchema.nullable().optional(),
-  })
-  .readonly()
+const callSchema = z.string().min(1).max(400)
+
+export const dispatchRequestSchema = z.discriminatedUnion('mode', [
+  z
+    .strictObject({
+      mode: modeSchema.exclude(['workflow']),
+      agent: z.string().min(1).max(200),
+      instruction: text,
+      /** The shape the dispatcher hopes the report has. Handed over and echoed, never checked. */
+      expectation: z.string().max(4000).nullable().optional(),
+      shape: reportShapeSchema.nullable().optional(),
+      /** The reference of the dispatching call: the identity of this request, and where its wait is. */
+      call: callSchema,
+      loop: loopNameSchema.nullable().optional(),
+    })
+    .readonly(),
+  z
+    .strictObject({
+      mode: z.literal('workflow'),
+      graph: z.json(),
+      instruction: text,
+      call: callSchema,
+    })
+    .readonly(),
+])
 export type DispatchRequest = z.infer<typeof dispatchRequestSchema>
 
 export const messageRequestSchema = z

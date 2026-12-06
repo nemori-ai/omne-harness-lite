@@ -1,4 +1,5 @@
 import { afterEach, expect, it } from 'vitest'
+import { MAX_SESSION_DEPTH } from '@omne-harness/session-contract'
 import { adoption, evidence, operationId } from '@omne-harness/session-contract/testing'
 import { decodeSessionPermissionMode } from '@omne-harness/session-storage-sql/participants'
 import {
@@ -261,6 +262,7 @@ it('uses the latest environment and collaboration changes with the owner permiss
       interaction: {
         attendance: 'attended',
         child: false,
+        deepest: false,
         humanInteraction: false,
         source: evidence('new-collaboration'),
         translation: SESSION_COLLABORATION_MODE_TRANSLATION,
@@ -277,6 +279,7 @@ it('translates the default co-work into an open interaction, selected with its b
   expect(result.value.interaction).toEqual({
     attendance: 'attended',
     child: false,
+    deepest: false,
     humanInteraction: true,
     source: input.defaults.source,
     translation: SESSION_COLLABORATION_MODE_TRANSLATION,
@@ -351,9 +354,26 @@ it('publishes an unattended child as one where no person answers, whatever the c
   expect(result.value.interaction).toMatchObject({
     attendance: 'unattended',
     child: true,
+    deepest: false,
     humanInteraction: false,
   })
   expect(result.value.inquiry.policy).toEqual({ onAsk: 'deny', denial: 'nobody-to-ask' })
+})
+
+it('publishes a session at the deepest layer as one with no room for a session below it', async () => {
+  const { input } = await fixture()
+  const parent = input.work.session
+  const result = createSessionModesPublication({
+    ...input,
+    work: {
+      ...input.work,
+      relation: { kind: 'child', parent, basis: evidence('dispatch') },
+      tree: { root: parent, depth: MAX_SESSION_DEPTH },
+      attendance: 'unattended',
+    },
+  })
+  if (result.kind !== 'ready') throw new Error(JSON.stringify(result))
+  expect(result.value.interaction).toMatchObject({ child: true, deepest: true })
 })
 
 it('publishes an unattended main session as no child', async () => {

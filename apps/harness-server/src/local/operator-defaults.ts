@@ -585,6 +585,7 @@ const LOCAL_TOOL_CONSTRUCTION = Object.freeze({
   AppView: { resultMaxBytes: 65_536, ...LOCAL_IMAGE_BUDGET },
   Sessions: { resultMaxBytes: 131_072 },
   Agents: { resultMaxBytes: 1_048_576 },
+  DynamicWorkflow: { resultMaxBytes: 1_048_576 },
   Models: { resultMaxBytes: 131_072 },
   Goal: { resultMaxBytes: 1_048_576 },
   SwitchWorkspace: { resultMaxBytes: 65_536 },

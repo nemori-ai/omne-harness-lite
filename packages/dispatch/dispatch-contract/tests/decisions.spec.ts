@@ -15,12 +15,13 @@ import {
 const sound: AcceptFacts = {
   mode: 'delegate',
   permitted: true,
-  dispatcher: { deepest: false, archived: false },
+  dispatcher: { room: 2, archived: false },
   agentType: 'non-master',
   open: 0,
   maxOpen: 4,
   contextCopy: 'given',
   loop: 'none',
+  graph: 'none',
 }
 const accept = (change: Partial<AcceptFacts>) => decideAccept({ ...sound, ...change })
 const refuse = (reason: string) => ({ kind: 'refuse', reason })
@@ -42,7 +43,7 @@ describe('a request that does not hold when it is asked for is refused with its 
     ['the principal may not dispatch now', { permitted: false }, 'not-permitted'],
     [
       'the dispatching session is archived',
-      { dispatcher: { deepest: false, archived: true } },
+      { dispatcher: { room: 2, archived: true } },
       'dispatcher-archived',
     ],
     ['the tenant sees no definition of that name', { agentType: null }, 'unknown-agent'],
@@ -63,11 +64,46 @@ describe('a request that does not hold when it is asked for is refused with its 
   })
 
   it('a session on the deepest layer dispatches no spawn and no delegate, and still hands off', () => {
-    const deep = { dispatcher: { deepest: true, archived: false } }
+    const deep = { dispatcher: { room: 0, archived: false } }
     expect(accept({ ...deep, mode: 'spawn' })).toEqual(refuse('too-deep'))
     expect(accept({ ...deep, mode: 'delegate' })).toEqual(refuse('too-deep'))
     expect(accept({ ...deep, mode: 'handoff', agentType: 'master' })).toEqual({ kind: 'accept' })
-    expect(accept({ dispatcher: { deepest: false, archived: false } })).toEqual({ kind: 'accept' })
+    expect(accept({ dispatcher: { room: 1, archived: false } })).toEqual({ kind: 'accept' })
+  })
+
+  describe('a workflow (C305)', () => {
+    const workflow = (graph: AcceptFacts['graph'], room = 2) =>
+      accept({ mode: 'workflow', graph, dispatcher: { room, archived: false } })
+    const problems = ['node "ask": the kind "model" is not in the catalog', 'node "take": wait']
+
+    it('runs a graph that checks and fits, with room for the layers it needs', () => {
+      expect(workflow({ kind: 'fits', layers: 1 }, 1)).toEqual({ kind: 'accept' })
+      expect(workflow({ kind: 'fits', layers: 2 }, 2)).toEqual({ kind: 'accept' })
+    })
+
+    it('refuses a graph that does not check or fit with every place that is wrong, before its depth is judged', () => {
+      expect(workflow({ kind: 'problems', problems })).toEqual({
+        kind: 'refuse',
+        reason: 'graph-refused',
+        problems,
+      })
+      expect(workflow({ kind: 'problems', problems }, 0)).toEqual({
+        kind: 'refuse',
+        reason: 'graph-refused',
+        problems,
+      })
+    })
+
+    it('is too deep when the layers the graph needs are more than the room below the session (DP-09)', () => {
+      expect(workflow({ kind: 'fits', layers: 2 }, 1)).toEqual(refuse('too-deep'))
+      expect(workflow({ kind: 'fits', layers: 1 }, 0)).toEqual(refuse('too-deep'))
+    })
+
+    it('counts against the open dispatches as any dispatch does', () => {
+      expect(accept({ mode: 'workflow', graph: { kind: 'fits', layers: 1 }, open: 4 })).toEqual(
+        refuse('too-many-open'),
+      )
+    })
   })
 
   it('needs no moment for a delegate or a handoff, and one less than the limit is open', () => {

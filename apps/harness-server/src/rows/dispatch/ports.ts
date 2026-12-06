@@ -8,8 +8,21 @@ import type {
 } from '@omne-harness/dispatch'
 import { sessionOfDispatch } from '@omne-harness/dispatch-session'
 import type { PrincipalVerifier } from '@omne-harness/identity'
-import type { LoopAsks, LoopFacts } from '@omne-harness/agent-contract'
-import type { SessionRef } from '@omne-harness/dispatch-contract'
+import {
+  loopFit,
+  loopGraphDispatches,
+  loopGraphNeeds,
+  loopGraphProblemText,
+  loopLackText,
+  parseLoopGraph,
+  withLoopFacts,
+  type LoopAsks,
+  type LoopData,
+  type LoopFacts,
+  type LoopStanding,
+} from '@omne-harness/agent-contract'
+import { WORKFLOW_NODE_CATALOG } from '@omne-harness/dispatch-tools'
+import type { GraphFact, SessionRef, TenantId } from '@omne-harness/dispatch-contract'
 import { tenantCodec, type TenantId as LegalTenant } from '@omne-harness/legal-identity'
 import type { AgentDefinitionCatalog } from '../agent-adoptions/definition-catalog.ts'
 import type { LoopLayers } from '../agent-loops/catalog.ts'
@@ -21,6 +34,22 @@ const UNAVAILABLE = { kind: 'unavailable' } as const
 const UNKNOWN = { kind: 'unknown' } as const
 
 /** The session port as it is mounted now. While the adapter row is not started every read is unavailable and no write is made. */
+async function workflowFit(
+  graph: unknown,
+  standing: LoopStanding,
+  facts: (asks: LoopAsks) => Promise<LoopFacts | undefined>,
+): Promise<GraphFact | undefined> {
+  const parsed = parseLoopGraph(graph, WORKFLOW_NODE_CATALOG)
+  if (!('ok' in parsed))
+    return { kind: 'problems', problems: parsed.failure.map(loopGraphProblemText) }
+  const needs = loopGraphNeeds(graph as LoopData, WORKFLOW_NODE_CATALOG)
+  const given = await facts(needs)
+  if (given === undefined) return undefined
+  const fit = loopFit('the workflow', needs, withLoopFacts(standing, given))
+  if (!fit.fits) return { kind: 'problems', problems: fit.lacks.map(loopLackText) }
+  return { kind: 'fits', layers: loopGraphDispatches(parsed.ok) ? 2 : 1 }
+}
+
 export function lateSessions(holder: DispatchHolder): DispatchSessions {
   return {
     sessionOf: sessionOfDispatch,
@@ -83,17 +112,22 @@ export function definitionsOf(
 ): AgentDefinitions {
   const turnOf = async (tenant: LegalTenant, dispatcher: SessionRef) =>
     turns === undefined ? null : await turns()?.(tenant, dispatcher)
+  const standingAt = async (tenant: TenantId, agent: string, dispatcher: SessionRef) => {
+    const legal = tenantCodec.parse(tenant)
+    const listing = catalog()
+    if (listing === undefined || !legal.ok) return undefined
+    const turn = await turnOf(legal.value, dispatcher)
+    if (turn === undefined) return undefined
+    const standing = await listing.loopStandingOf(legal.value, agent, turn ?? undefined)
+    if (standing === null || standing === undefined) return undefined
+    const given = (asks: LoopAsks) => facts(legal.value, dispatcher, turn, asks)
+    return { tenant: legal.value, standing, given }
+  }
   return {
     async loopFit(tenant, { loop, agent }, dispatcher) {
-      const legal = tenantCodec.parse(tenant)
-      const listing = catalog()
-      if (listing === undefined || !legal.ok) return UNAVAILABLE
-      const turn = await turnOf(legal.value, dispatcher)
-      if (turn === undefined) return UNAVAILABLE
-      const standing = await listing.loopStandingOf(legal.value, agent, turn ?? undefined)
-      if (standing === null) return UNAVAILABLE
-      const given = (asks: LoopAsks) => facts(legal.value, dispatcher, turn, asks)
-      const check = await loopTarget(await loops(legal.value), loop, standing, given)
+      const at = await standingAt(tenant, agent, dispatcher)
+      if (at === undefined) return UNAVAILABLE
+      const check = await loopTarget(await loops(at.tenant), loop, at.standing, at.given)
       if (check.kind === 'unavailable') return UNAVAILABLE
       if (check.kind === 'selectable')
         return { kind: 'read', value: { kind: 'fits', basis: check.basis } }
@@ -103,6 +137,12 @@ export function definitionsOf(
           ? UNFIT[reason](loop)
           : (check.detail ?? reason)
       return { kind: 'read', value: { kind: 'unfit', detail } }
+    },
+    async graphFit(tenant, { graph, agent }, dispatcher) {
+      const at = await standingAt(tenant, agent, dispatcher)
+      if (at === undefined) return UNAVAILABLE
+      const fit = await workflowFit(graph, at.standing, at.given)
+      return fit === undefined ? UNAVAILABLE : { kind: 'read', value: fit }
     },
     async typeOf(tenant, name, dispatcher) {
       const legal = tenantCodec.parse(tenant)

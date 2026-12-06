@@ -76,7 +76,7 @@ import {
   type PassAt,
 } from './passes.ts'
 import { ControlSteps } from './control-steps.ts'
-import { causeRecord, disclosedOf, EndSteps } from './end-steps.ts'
+import { causeRecord, disclosedOf, EndSteps, nodeFailure } from './end-steps.ts'
 import { NamedSteps } from './named-steps.ts'
 import { NestedSteps } from './nested-steps.ts'
 import type { NestedRequest } from '../nested.ts'
@@ -465,7 +465,7 @@ export class LoopDrive<P, B extends ContentBlock> {
       case 'exceeded':
         return this.stop({ kind: 'guard', limit: 'transitions', diagnostic: woke.diagnostic })
       case 'diverged':
-        return this.halt('invariant', `call ${woke.call}: ${woke.reason}`)
+        return this.halt('invariant', `call ${woke.call}: ${woke.reason}`, 'invalid', woke.call)
       case 'asked':
         return this.perform(read.ok, view, woke.calls[0]!)
     }
@@ -495,13 +495,14 @@ export class LoopDrive<P, B extends ContentBlock> {
         const named = `act(${request.ids.join(', ')})`
         const proposals = request.ids.map(id => this.proposalOf(view, id))
         const model = proposals[0]?.model
+        const broken = (why: string) =>
+          this.halt('invariant', `call ${call}: ${named} ${why}`, 'invalid', call)
         if (proposals.some(item => item === null || item.model !== model) || model === undefined)
-          return this.halt('invariant', `call ${call}: ${named} is not the actions of one reply`)
+          return broken('is not the actions of one reply')
         const actions = proposals.flatMap(item => (item === null ? [] : [item.action]))
-        if (new Set(actions).size !== actions.length)
-          return this.halt('invariant', `call ${call}: ${named} names an action twice`)
+        if (new Set(actions).size !== actions.length) return broken('names an action twice')
         if (view.acts.some(act => actions.includes(act.action)))
-          return this.halt('invariant', `call ${call}: ${named} acts an action again`)
+          return broken('acts an action again')
         const attempt = attemptOf(view, model)
         return this.ask(read, call, { kind: 'act', actions }, { model, attempt, ids: request.ids })
       }
@@ -533,7 +534,7 @@ export class LoopDrive<P, B extends ContentBlock> {
         const failure = await this.stamped(
           request.cannotFit
             ? { kind: 'cannot-fit', reason: 'after-compaction', diagnostic, from: call }
-            : nodeFailure('exception', request.reason),
+            : nodeFailure('exception', request.reason, this.decider.nodeOf(call)),
         )
         if ('failure' in failure) return { kind: 'lost', failure: failure.failure }
         const ending = { kind: 'fail', failure: failure.ok } as const
@@ -954,9 +955,11 @@ export class LoopDrive<P, B extends ContentBlock> {
     category: NodeCategory,
     diagnostic: string,
     kind: Failure['kind'] = 'invalid',
+    call: number | null = null,
   ): Promise<Step> {
     if (this.stopped !== null) return Promise.resolve('progress')
-    return this.stop({ kind: 'node-failed', category, failureKind: kind, diagnostic })
+    const node = call === null ? null : this.decider.nodeOf(call)
+    return this.stop(nodeFailure(category, diagnostic, node, kind))
   }
 
   private async stop(failure: Unstamped): Promise<Step> {
@@ -979,13 +982,6 @@ type NodeFailure = Extract<LoopFailure, { kind: 'node-failed' }>
 type NodeCategory = NodeFailure['category']
 type Guard = Extract<LoopFailure, { kind: 'guard' }>
 type Unstamped = Aside | Omit<NodeFailure, 'at' | 'cause'> | Omit<Guard, 'at' | 'cause'>
-
-const nodeFailure = (category: NodeCategory, diagnostic: string): Unstamped => ({
-  kind: 'node-failed',
-  category,
-  failureKind: 'invalid',
-  diagnostic,
-})
 
 const actionOf = (target: Extract<LoopCall, { kind: 'issued' }>['target']): string | null =>
   'action' in target ? target.action : null

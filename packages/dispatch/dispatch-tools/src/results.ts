@@ -34,7 +34,11 @@ const REFUSALS: Readonly<Record<Refusal, readonly [Kind, string]>> = {
   'agent-not-master': ['unsupported', 'a handoff goes to a master definition only; see targets'],
   'too-deep': [
     'unsupported',
-    'this session is at the deepest layer that can be dispatched to; do the work here, or use handoff',
+    'there is no room below this session for this work: a session at the deepest layer dispatches nothing, and a workflow with an agent node needs two layers below; do the work here, or use handoff',
+  ],
+  'graph-refused': [
+    'invalid',
+    'the graph does not check, or names what this session cannot use now; fix every place and run it again:\n{detail}',
   ],
   'shape-outside-subset': ['invalid', 'the shape is not one the report can be held to: {detail}'],
   unfit: [
@@ -68,23 +72,24 @@ const REFUSALS: Readonly<Record<Refusal, readonly [Kind, string]>> = {
   'not-dispatched': ['unsupported', 'no work was dispatched to this session, so it has no report'],
 }
 
-export const completed = (command: AgentsCommandName, value: unknown): Answer =>
-  succeed(`done Agents ${command}\n${JSON.stringify(value)}`)
+export type CommandRef = AgentsCommandName | `DynamicWorkflow.${string}`
+const operationOf = (command: CommandRef) => (command.includes('.') ? command : `Agents.${command}`)
+
+export const completed = (command: CommandRef, value: unknown): Answer =>
+  succeed(`done ${operationOf(command).replace('.', ' ')}\n${JSON.stringify(value)}`)
 
 export function refused(reason: Refusal, detail = 'it does not say what is missing'): Failed {
   const [kind, hint] = REFUSALS[reason]
   return fail({ kind, reason: `${reason}: ${hint.replace('{detail}', detail)}` })
 }
 
-const operationOf = (command: AgentsCommandName) => `Agents.${command}`
-
-export const unavailable = (command: AgentsCommandName, why: string): Failed =>
+export const unavailable = (command: CommandRef, why: string): Failed =>
   fail({ kind: 'unavailable', operation: operationOf(command), reason: why })
 
 const NOT_KNOWN =
   'it is not known whether this took effect; send the same command again: what took effect is recalled, not done twice'
 
-export const unknown = (command: AgentsCommandName): Failed =>
+export const unknown = (command: CommandRef): Failed =>
   fail({ kind: 'unknown', operation: operationOf(command), reason: NOT_KNOWN })
 
 export const NOW_UNAVAILABLE = 'the dispatch services cannot answer now; nothing was changed'
@@ -137,7 +142,7 @@ const UNREACHABLE = {
 
 /** The services of a call, or the failed result that says why they cannot be reached from it. */
 export async function reachFrom(
-  command: AgentsCommandName,
+  command: CommandRef,
   bound: BoundAgents | undefined,
 ): Promise<Readonly<{ reached: Reached; bound: BoundAgents }> | Failed> {
   if (bound === undefined) return unavailable(command, UNREACHABLE.unattached)

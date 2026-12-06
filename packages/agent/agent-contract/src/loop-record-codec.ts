@@ -239,14 +239,24 @@ function failure(value: unknown): Read<LoopFailure> {
     const caused = cause(value, ['diagnostic', 'at', 'cause'])
     return 'ok' in caused ? succeed({ ...caused.ok, ...common }) : caused
   }
-  const keys = ['kind', 'category', 'failureKind', 'diagnostic', 'at', 'cause']
+  const keys = ['kind', 'category', 'failureKind', 'node', 'diagnostic', 'at', 'cause']
   const read = fields(value, keys, 'the failure')
   if (!('ok' in read)) return read
   const category = oneOf(read.ok['category'], CATEGORIES, 'the failure category')
   if (!('ok' in category)) return category
   const kind = oneOf(read.ok['failureKind'], FAILURE_KINDS, 'the failure kind')
   if (!('ok' in kind)) return kind
-  return succeed({ kind: 'node-failed', category: category.ok, failureKind: kind.ok, ...common })
+  const node = read.ok['node']
+  if (node !== undefined && (typeof node !== 'string' || node === ''))
+    return fail('the failed node is not text')
+  const stoppedAt = node === undefined ? {} : { node }
+  return succeed({
+    kind: 'node-failed',
+    category: category.ok,
+    failureKind: kind.ok,
+    ...stoppedAt,
+    ...common,
+  })
 }
 
 function outcome(value: unknown, kinds: readonly LoopOutcome['kind'][]): Read<LoopOutcome> {

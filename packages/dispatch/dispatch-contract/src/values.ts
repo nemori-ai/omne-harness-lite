@@ -23,7 +23,7 @@ export const instantSchema = z
   .brand<'DispatchInstant'>()
 export type Instant = z.infer<typeof instantSchema>
 
-export const DISPATCH_MODES = ['spawn', 'delegate', 'handoff'] as const
+export const DISPATCH_MODES = ['spawn', 'delegate', 'handoff', 'workflow'] as const
 export const modeSchema = z.enum(DISPATCH_MODES)
 export type DispatchMode = z.infer<typeof modeSchema>
 
@@ -65,15 +65,29 @@ export type Delivery = z.infer<typeof deliverySchema>
 
 export const loopNameSchema = z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,63}$/u)
 const evidence = z.string().min(1).max(400)
-export const dispatchLoopSchema = z
-  .strictObject({
-    name: loopNameSchema,
-    basis: z
-      .strictObject({ owner: evidence, record: evidence, revision: evidence, digest: evidence })
-      .readonly(),
-  })
-  .readonly()
+export const dispatchLoopSchema = z.union([
+  z
+    .strictObject({
+      name: loopNameSchema,
+      basis: z
+        .strictObject({ owner: evidence, record: evidence, revision: evidence, digest: evidence })
+        .readonly(),
+    })
+    .readonly(),
+  z.strictObject({ graph: z.json() }).readonly(),
+])
 export type DispatchLoop = z.infer<typeof dispatchLoopSchema>
+export type NamedLoop = Extract<DispatchLoop, { name: string }>
+export type LoopGraph = Extract<DispatchLoop, { graph: unknown }>['graph']
+
+export const dispatchLoopKey = (
+  loop: Readonly<{ name: string }> | Readonly<{ graph: LoopGraph }> | null,
+): string | null =>
+  loop === null
+    ? null
+    : 'name' in loop
+      ? `name:${loop.name}`
+      : `graph:${JSON.stringify(loop.graph)}`
 
 export const noticeSchema = z.enum(['pending', 'taken', 'refused'])
 export type Notice = z.infer<typeof noticeSchema>

@@ -118,6 +118,24 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
         'the same loop judged again',
       )
       same(await accept(store, { ...named, loop: null }), { kind: 'conflict' }, 'without its loop')
+      // The loop of a workflow is its graph: the same graph is the same request, and is read back whole.
+      const graph = {
+        start: 'take',
+        nodes: { take: { kind: 'take', exits: { taken: { to: 'end' } } } },
+      }
+      const run = acceptedDispatch(3, { mode: 'workflow', agent: 'coding', loop: { graph } })
+      same(await accept(store, run), { kind: 'accepted', dispatch: run }, 'with a graph')
+      same(
+        await accept(store, { ...run, loop: { graph: structuredClone(graph) } }),
+        { kind: 'recalled', dispatch: run },
+        'the same graph again',
+      )
+      same(
+        await accept(store, { ...run, loop: { graph: { ...graph, start: 'end' } } }),
+        { kind: 'conflict' },
+        'another graph',
+      )
+      same(read(await store.dispatch(T1, run.id), 'read'), run, 'the stored workflow')
     },
   },
   {

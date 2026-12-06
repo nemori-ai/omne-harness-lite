@@ -186,6 +186,7 @@ describe('adoptedContextDefinitions: the definitions the release adopted', () =>
         { capability: { category: 'tool', name: 'Canvas' }, resident: true },
         { capability: { category: 'tool', name: 'Sessions' }, resident: true },
         { capability: { category: 'tool', name: 'Agents' }, resident: true },
+        { capability: { category: 'tool', name: 'DynamicWorkflow' }, resident: true },
         { capability: { category: 'tool', name: 'Models' }, resident: true },
         { capability: { category: 'tool', name: 'Goal' }, resident: true },
         { capability: { category: 'tool', name: 'SwitchWorkspace' }, resident: true },

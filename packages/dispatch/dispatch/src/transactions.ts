@@ -1,4 +1,5 @@
 import {
+  dispatchLoopKey,
   transition,
   type Delivery,
   type Dispatch,
@@ -21,9 +22,10 @@ export type AcceptResult =
 
 const FIXED = ['dispatcher', 'call', 'mode', 'agent', 'instruction', 'expectation'] as const
 
-/** What a request fixes, and of its loop the name. A second request under the same identity must fix the same. */
+/** What a request fixes, and of its loop the name or the graph. A second request under the same identity must fix the same. */
 const sameRequest = (known: Dispatch, asked: Dispatch): boolean =>
-  FIXED.every(member => known[member] === asked[member]) && known.loop?.name === asked.loop?.name
+  FIXED.every(member => known[member] === asked[member]) &&
+  dispatchLoopKey(known.loop) === dispatchLoopKey(asked.loop)
 
 /** One transaction: the dispatch is registered once, and the count of open dispatches is judged with it. */
 export function acceptDispatch(txn: DispatchTxn, command: AcceptCommand): AcceptResult {

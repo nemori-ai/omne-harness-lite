@@ -408,6 +408,21 @@ describe('a loop execution that a call ended as failed', () => {
       .map(row => rowData(row)['end'])
   }
 
+  it('ends the Run with the node of the graph the loop stopped at, when the failure names one (C307)', async () => {
+    const failure = {
+      kind: 'node-failed',
+      category: 'exception',
+      failureKind: 'invalid',
+      node: 'fan/give-up',
+    }
+    expect(await endedOn('loop-failed-at', failure)).toMatchObject([
+      {
+        conclusion: 'fail',
+        failure: { kind: 'node-failed', node: 'fan/give-up', category: 'exception' },
+      },
+    ])
+  })
+
   it('ends the Run as no-reply with the fault Model gave, and with no fault when the reply was cut off', async () => {
     const fault = {
       cause: 'upstream-unavailable',

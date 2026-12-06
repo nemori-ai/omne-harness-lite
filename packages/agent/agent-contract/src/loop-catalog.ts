@@ -33,6 +33,33 @@ export type LoopNodeEntry = Readonly<{
 
 export type LoopNodeCatalog = Readonly<Record<string, LoopNodeEntry>>
 
+export function narrowLoopCatalog(
+  catalog: LoopNodeCatalog,
+  narrowing: Readonly<{
+    kinds: readonly string[]
+    without: readonly string[]
+    required: Readonly<Record<string, readonly string[]>>
+  }>,
+): LoopNodeCatalog {
+  const without = new Set(narrowing.without)
+  const entries = narrowing.kinds.map(kind => {
+    const entry = catalog[kind]
+    if (entry === undefined) throw new TypeError(`the catalog has no node of kind ${kind}`)
+    const required = narrowing.required[kind] ?? []
+    const missing = required.find(name => entry.fields[name] === undefined)
+    if (missing !== undefined) throw new TypeError(`a node of kind ${kind} has no field ${missing}`)
+    const fields = Object.entries(entry.fields)
+      .filter(([name]) => !without.has(name))
+      .map(([name, rule]) => [name, required.includes(name) ? { ...rule, required: true } : rule])
+    const variants = entry.variants.filter(variant => !without.has(variant.field))
+    return [
+      kind,
+      { ...entry, fields: Object.fromEntries(fields), variants } as LoopNodeEntry,
+    ] as const
+  })
+  return Object.freeze(Object.fromEntries(entries))
+}
+
 const sameData = (left: LoopData, right: LoopData) => JSON.stringify(left) === JSON.stringify(right)
 
 /** The variant a node is by the literals it writes, if it is one. */

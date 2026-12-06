@@ -57,15 +57,27 @@ export function createFollowing(
     latestEndOf((cursor, pageBytes) =>
       calls.history({ tenant: legal, session, kinds: REPLY_KINDS, cursor, pageBytes }),
     )
-  const endedBy = ({ outcome, reason }: RunEnd): InputFate =>
+  const endedBy = ({ outcome, reason, node }: RunEnd, located: boolean): InputFate =>
     outcome === 'failed'
-      ? { kind: 'failed', detail: failedDetail(reason) }
+      ? { kind: 'failed', detail: failedDetail(reason, located ? node : null) }
       : { kind: 'cancelled', detail: 'the run was cancelled' }
+
+  const byLatestEnd = async (
+    legal: LegalTenant,
+    session: SessionId,
+    located: boolean,
+  ): Promise<PortRead<InputFate>> => {
+    const end = await latestEnd(legal, session)
+    if (end.kind !== 'read') return UNAVAILABLE
+    const { outcome, reply } = end.value
+    return read(outcome === 'completed' ? { kind: 'ended', reply } : endedBy(end.value, located))
+  }
 
   /** A starting input a failed run gave back: no run takes it again by itself, so the work failed with that run. */
   const givenBack = async (
     legal: LegalTenant,
     session: SessionId,
+    located: boolean,
   ): Promise<PortRead<InputFate>> => {
     const work = await calls.work({ tenant: legal, session }).catch(() => UNAVAILABLE)
     if (work.kind !== 'read') return UNAVAILABLE
@@ -73,7 +85,7 @@ export function createFollowing(
     if (work.value.run.kind === 'active') return read({ kind: 'running' })
     const end = await latestEnd(legal, session)
     if (end.kind !== 'read') return UNAVAILABLE
-    return read(end.value.outcome === 'failed' ? endedBy(end.value) : { kind: 'waiting' })
+    return read(end.value.outcome === 'failed' ? endedBy(end.value, located) : { kind: 'waiting' })
   }
 
   return {
@@ -82,11 +94,13 @@ export function createFollowing(
       if (start === 'absent') return read({ kind: 'absent' })
       if (start === 'unknown') return UNAVAILABLE
       const { legal, fate } = start
+      const session = sessionId(dispatch.session)
+      const workflow = dispatch.mode === 'workflow'
       switch (fate.kind) {
         case 'pending':
           return fate.returnedFrom === null
             ? read({ kind: 'waiting' })
-            : givenBack(legal, sessionId(dispatch.session))
+            : givenBack(legal, session, workflow)
         case 'taken':
           return read({ kind: 'running' })
         case 'settled':
@@ -94,18 +108,19 @@ export function createFollowing(
         case 'refused':
           return read({ kind: 'failed', detail: `refused: ${fate.reason}` })
         case 'answered': {
+          // A workflow is its one run: it is over when that run is, and its failure is read back with its node.
+          if (workflow)
+            return fate.terminal === 'active'
+              ? read({ kind: 'running' })
+              : byLatestEnd(legal, session, true)
           const early = ended(fate)
           if (early !== null) return read(early)
-          const session = sessionId(dispatch.session)
           // The work can go on past its first run: it is over when the session is quiet.
           const work = await calls.work({ tenant: legal, session }).catch(() => UNAVAILABLE)
           if (work.kind !== 'read') return UNAVAILABLE
           if (work.value === null) return read({ kind: 'absent' })
           if (!quiet(work.value)) return read({ kind: 'running' })
-          const end = await latestEnd(legal, session)
-          if (end.kind !== 'read') return UNAVAILABLE
-          const { outcome, reply } = end.value
-          return read(outcome === 'completed' ? { kind: 'ended', reply } : endedBy(end.value))
+          return byLatestEnd(legal, session, false)
         }
       }
     },

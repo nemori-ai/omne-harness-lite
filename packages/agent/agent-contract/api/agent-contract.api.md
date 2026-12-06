@@ -458,7 +458,10 @@
 - `loopExitRoutes` · `loop-graph.d.ts`
 - `loopFit` · `loop-fit.d.ts`
 - `loopGraphData` · `loop-graph.d.ts`
+- `loopGraphDispatches` · `loop-fit.d.ts`
+- `loopGraphGuide` · `loop-authoring.d.ts`
 - `loopGraphNeeds` · `loop-fit.d.ts`
+- `loopGraphProblemText` · `loop-definition.d.ts`
 - `loopHumanWaits` · `loop-record.d.ts`
 - `loopLackText` · `loop-fit.d.ts`
 - `loopLiveAction` · `identity.d.ts`
@@ -473,6 +476,7 @@
 - `loopReadAction` · `identity.d.ts`
 - `loopRegionReach` 仅类型 · `loop-graph.d.ts`
 - `loopSendable` · `loop-record.d.ts`
+- `narrowLoopCatalog` · `loop-catalog.d.ts`
 - `nestedActionOf` · `identity.d.ts`
 - `nestedPositionOf` · `identity.d.ts`
 - `parseLoopGraph` · `loop-check.d.ts`
@@ -2121,18 +2125,19 @@ export declare function judgeAuthority(value: unknown): Outcome<Authority, Struc
 
 ```ts
 export { agentBodyContract, agentDefinitionCategoryDisplay } from './body-contract.ts';
-export { LOOP_FILE, LOOP_POINT_ALLOWS, LOOP_GRAPH_FILE, OFFICIAL_LOOP_NAME, checkLoopGraph, decodeLoopDefinition, isLoopPointPosition, loopDefinitionCategoryDisplay, loopPointPosition, pointObjectProblem, } from './loop-definition.ts';
+export { LOOP_FILE, LOOP_POINT_ALLOWS, LOOP_GRAPH_FILE, OFFICIAL_LOOP_NAME, checkLoopGraph, decodeLoopDefinition, isLoopPointPosition, loopDefinitionCategoryDisplay, loopGraphProblemText, loopPointPosition, pointObjectProblem, } from './loop-definition.ts';
 export type { LoopDefinition, LoopDefinitionProblem, LoopDefinitionRefusal, LoopPointAllow, LoopPointDeclaration, } from './loop-definition.ts';
 export { loopBodyContract, loopDefinitionLayout } from './loop-package.ts';
 export { checkLoopExpression, evaluateLoopExpression } from './loop-expression.ts';
 export type * from './loop-graph.ts';
 export { loopExitRoutes, loopGraphData, loopNodeExits } from './loop-graph.ts';
 export type * from './loop-catalog.ts';
-export { LOOP_DEFINITION_CATALOG } from './loop-catalog.ts';
+export { LOOP_DEFINITION_CATALOG, narrowLoopCatalog } from './loop-catalog.ts';
+export { loopGraphGuide } from './loop-authoring.ts';
 export { LOOP_GRAPH_LIMITS, parseLoopGraph } from './loop-check.ts';
 export { unattendedLoopGraph, type LoopAttendance } from './loop-unattended.ts';
 export type * from './loop-fit.ts';
-export { definitionLoopStanding, loopFit, loopGraphNeeds, loopLackText, loopNeeds, withLoopFacts, } from './loop-fit.ts';
+export { definitionLoopStanding, loopFit, loopGraphDispatches, loopGraphNeeds, loopLackText, loopNeeds, withLoopFacts, } from './loop-fit.ts';
 export { AGENT_TYPES, ATTRIBUTE_ITEMS, INSTRUCTION_LIMITS, SUMMARY_LIMITS, definitionListing, } from './definition.ts';
 export { ACTION_ADMISSION_DECLARATION, ACTION_ADMISSION_IMPLEMENTATION, POWERS, } from './extensions.ts';
 export { judgeAgentDefinition } from './judge-definition.ts';
@@ -2511,6 +2516,7 @@ export declare const LOOP_NODE_SUMMARIES: {
     readonly fail: 'Ends the run as failed, because of reason. cause cannot-fit says that the loop does not fit the session.';
 };
 export declare function loopNodeTable<C extends LoopNodeCatalog>(catalog: C, summaries: Readonly<Record<keyof C & string, string>>): readonly string[];
+export declare function loopGraphGuide(catalog: LoopNodeCatalog): readonly string[];
 ```
 
 ## 声明文件 `loop-catalog.d.ts`
@@ -2561,6 +2567,11 @@ export type LoopNodeEntry = Readonly<{
     variants: readonly LoopNodeVariant[];
 }>);
 export type LoopNodeCatalog = Readonly<Record<string, LoopNodeEntry>>;
+export declare function narrowLoopCatalog(catalog: LoopNodeCatalog, narrowing: Readonly<{
+    kinds: readonly string[];
+    without: readonly string[];
+    required: Readonly<Record<string, readonly string[]>>;
+}>): LoopNodeCatalog;
 export declare function loopNodeVariant(entry: LoopNodeEntry, literals: Readonly<Record<string, LoopData>>): LoopNodeVariant | LoopPersonVariant | null;
 export declare function loopNodeOutcomes(entry: LoopNodeEntry, literals: Readonly<Record<string, LoopData>>): readonly string[];
 export declare const LOOP_DEFINITION_CATALOG: {
@@ -2950,6 +2961,7 @@ export declare function parseLoopGraph(raw: unknown, catalog: LoopNodeCatalog): 
 import { type CategoryDisplay, type JudgeContext } from '@omne-harness/assets';
 import { type Outcome } from '@omne-harness/operation-result';
 import type { LoopPointPosition } from './extensions.ts';
+import { type LoopGraphProblem } from './loop-graph.ts';
 import { OFFICIAL_LOOP_NAME } from './loop-name.ts';
 import type { LoopData } from './loop-record.ts';
 export declare const LOOP_FILE = "LOOP.md";
@@ -2983,6 +2995,7 @@ export type LoopDefinitionProblem = Readonly<{
 export declare const LOOP_POINT_POSITION: RegExp;
 export { OFFICIAL_LOOP_NAME };
 type Decoded<Value> = Outcome<Value, LoopDefinitionProblem>;
+export declare const loopGraphProblemText: ({ node, exit, reason }: LoopGraphProblem) => string;
 export declare function checkLoopGraph(value: unknown, points: readonly LoopPointDeclaration[]): Outcome<LoopData, string>;
 export declare const loopPointPosition: (loop: string, point: string) => LoopPointPosition;
 export declare const isLoopPointPosition: (value: unknown) => value is LoopPointPosition;
@@ -3006,7 +3019,7 @@ export declare function evaluateLoopExpression(source: string, data: Readonly<Re
 import type { ModelKind } from '@omne-harness/model-contract';
 import type { AgentDefinition } from './definition.ts';
 import type { LoopNodeCatalog } from './loop-catalog.ts';
-import { type LoopGraph } from './loop-graph.ts';
+import { type LoopGraph, type LoopRegion } from './loop-graph.ts';
 import type { LoopData } from './loop-record.ts';
 export type LoopNeeds = Readonly<{
     tools: readonly string[];
@@ -3055,6 +3068,7 @@ export type LoopFit = Readonly<{
 }>;
 export declare function loopNeeds(graph: LoopGraph, catalog: LoopNodeCatalog): LoopNeeds;
 export declare function loopFit(loop: string, needs: LoopNeeds, standing: LoopStanding): LoopFit;
+export declare function loopGraphDispatches(graph: LoopRegion): boolean;
 export declare function loopGraphNeeds(graph: LoopData, catalog: LoopNodeCatalog): LoopNeeds;
 export type LoopAsks = Pick<LoopNeeds, 'definitions' | 'modelKinds'>;
 export type LoopFacts = Pick<LoopStanding, 'definitions' | 'modelKinds'>;
@@ -3283,6 +3297,7 @@ export type LoopFailure = Readonly<{
     kind: 'node-failed';
     category: 'exception' | 'invariant' | 'rejected';
     failureKind: Failure['kind'];
+    node?: string;
 }> | Readonly<{
     kind: 'extension-stop';
 }> | Readonly<{

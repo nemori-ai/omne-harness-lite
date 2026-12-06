@@ -166,7 +166,7 @@ describe('a dispatch that names a loop (C204, DP-13)', () => {
   it('what is missing is said with its own refusal only: another refusal that comes first carries none', async () => {
     const w = world()
     const deep = sessionNamed('deep')
-    w.sessions.seat(TENANT, { session: deep, deepest: true })
+    w.sessions.seat(TENANT, { session: deep, room: 0 })
     w.definitions.loop({ kind: 'unfit', detail: MISSING })
     expect(await w.registry.dispatch(w.ctx(deep), NAMED)).toEqual(refused('too-deep'))
   })
@@ -194,6 +194,122 @@ describe('a dispatch that names a loop (C204, DP-13)', () => {
     )
     expect(await w.registry.dispatch(w.ctx(), ASK)).toEqual(refused('conflict'))
     expect(w.store.rows(TENANT)).toHaveLength(1)
+  })
+})
+
+describe('a workflow: a graph run in a session of its own, under the definition of the dispatcher (C305, C306)', () => {
+  const GRAPH = { start: 'take', nodes: { take: { kind: 'take' } } }
+  const RUN = {
+    mode: 'workflow',
+    graph: GRAPH,
+    instruction: 'the eight items',
+    call: 'call-run',
+  } as const
+  const PROBLEMS = [
+    'node "ask": the kind "model" is not one a workflow has',
+    'node "read": no tool named Shell',
+  ]
+
+  it('is checked by Agent against the dispatcher; the record and the session to create carry the graph and the definition the dispatcher runs', async () => {
+    const w = world()
+    const dispatch = valueOf(await w.registry.dispatch(w.ctx(), RUN))
+    expect(dispatch).toMatchObject({
+      mode: 'workflow',
+      agent: 'coding',
+      instruction: 'the eight items',
+      expectation: null,
+      shape: null,
+      loop: { graph: GRAPH },
+    })
+    expect(w.definitions.graphAsked).toEqual([[TENANT, { graph: GRAPH, agent: 'coding' }, PARENT]])
+    expect(w.definitions.fitAsked).toEqual([])
+    expect(w.sessions.created[0]?.creation.dispatch).toMatchObject({
+      mode: 'workflow',
+      agent: 'coding',
+      loop: { graph: GRAPH },
+    })
+  })
+
+  it('one that does not check or fit is refused with every place, before its depth is judged: nothing is registered and no session is created (DP-13)', async () => {
+    const w = world()
+    const deep = sessionNamed('deep')
+    w.sessions.seat(TENANT, { session: deep, room: 0 })
+    w.definitions.graph({ kind: 'problems', problems: PROBLEMS })
+    for (const at of [PARENT, deep])
+      expect(await w.registry.dispatch(w.ctx(at), RUN)).toEqual({
+        kind: 'refused',
+        reason: 'graph-refused',
+        detail: PROBLEMS.join('\n'),
+      })
+    expect(w.store.rows(TENANT)).toEqual([])
+    expect(w.sessions.created).toEqual([])
+  })
+
+  it('needs as many layers below the dispatcher as its graph does (DP-09)', async () => {
+    const w = world()
+    const second = sessionNamed('second')
+    w.sessions.seat(TENANT, { session: second, room: 1 })
+    w.definitions.graph({ kind: 'fits', layers: 2 })
+    expect(await w.registry.dispatch(w.ctx(second), RUN)).toEqual(refused('too-deep'))
+    expect(w.store.rows(TENANT)).toEqual([])
+    w.definitions.graph({ kind: 'fits', layers: 1 })
+    expect(valueOf(await w.registry.dispatch(w.ctx(second), RUN)).mode).toBe('workflow')
+  })
+
+  it('cannot be checked now: the basis is unavailable, and nothing is registered', async () => {
+    const w = world()
+    w.definitions.graph('unreadable')
+    expect(await w.registry.dispatch(w.ctx(), RUN)).toEqual({ kind: 'basis-unavailable' })
+    expect(w.store.rows(TENANT)).toEqual([])
+  })
+
+  it('is not checked when the tenant no longer sees the definition the dispatcher runs', async () => {
+    const w = world()
+    const retired = sessionNamed('retired')
+    w.sessions.seat(TENANT, { session: retired, agent: 'retired' })
+    expect(await w.registry.dispatch(w.ctx(retired), RUN)).toEqual(refused('unknown-agent'))
+    expect(w.definitions.graphAsked).toEqual([])
+  })
+
+  it('asked again under the same call it is recalled without another check; another graph or request under that call is a conflict', async () => {
+    const w = world()
+    const first = valueOf(await w.registry.dispatch(w.ctx(), RUN))
+    w.definitions.graph({ kind: 'problems', problems: PROBLEMS })
+    expect(await w.registry.dispatch(w.ctx(), RUN)).toMatchObject({
+      kind: 'done',
+      recalled: true,
+      value: { id: first.id, agent: 'coding', loop: first.loop },
+    })
+    expect(w.definitions.graphAsked).toHaveLength(1)
+    const other = { ...RUN, graph: { ...GRAPH, start: 'other' } }
+    expect(await w.registry.dispatch(w.ctx(), other)).toEqual(refused('conflict'))
+    expect(await w.registry.dispatch(w.ctx(), { ...ASK, call: RUN.call })).toEqual(
+      refused('conflict'),
+    )
+    expect(w.store.rows(TENANT)).toHaveLength(1)
+  })
+
+  it.each([
+    ['an agent', { agent: 'helper' }],
+    ['a loop', { loop: 'careful' }],
+    ['an expectation', { expectation: 'three bullets' }],
+    ['a shape', { shape: null }],
+  ])(
+    'names no definition, loop, expectation or shape: one that names %s is not a request',
+    async (_name, more) => {
+      const w = world()
+      expect(await w.registry.dispatch(w.ctx(), { ...RUN, ...more } as never)).toEqual(
+        refused('invalid-request'),
+      )
+      expect(w.authority.asked).toEqual([])
+    },
+  )
+
+  it('an ordinary request carries no graph', async () => {
+    const w = world()
+    expect(await w.registry.dispatch(w.ctx(), { ...ASK, graph: GRAPH } as never)).toEqual(
+      refused('invalid-request'),
+    )
   })
 })
 
@@ -234,7 +350,7 @@ describe('what is refused when it is asked for', () => {
   it('a spawn or a delegate from a session on the deepest layer, while a handoff still goes (DP-09)', async () => {
     const w = world()
     const deep = sessionNamed('deep')
-    w.sessions.seat(TENANT, { session: deep, deepest: true })
+    w.sessions.seat(TENANT, { session: deep, room: 0 })
     expect(await w.registry.dispatch(w.ctx(deep), ASK)).toEqual(refused('too-deep'))
     expect(await w.registry.dispatch(w.ctx(deep), { ...ASK, mode: 'spawn' })).toEqual(
       refused('too-deep'),

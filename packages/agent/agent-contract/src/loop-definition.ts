@@ -5,9 +5,9 @@ import { checkJsonSchema, RUNTIME_DATA_LIMITS } from './check.ts'
 import type { LoopPointPosition } from './extensions.ts'
 import { summaryProblem } from './judge-definition.ts'
 import { LOOP_DEFINITION_CATALOG } from './loop-catalog.ts'
-import { LOOP_NODE_SUMMARIES, loopNodeTable } from './loop-authoring.ts'
+import { loopGraphGuide } from './loop-authoring.ts'
 import { parseLoopGraph } from './loop-check.ts'
-import { loopCalls, type LoopGraph, type LoopRegion } from './loop-graph.ts'
+import { loopCalls, type LoopGraph, type LoopGraphProblem, type LoopRegion } from './loop-graph.ts'
 import { LOOP_NAME, LOOP_NAME_TEXT, OFFICIAL_LOOP_NAME } from './loop-name.ts'
 import type { LoopData } from './loop-record.ts'
 
@@ -221,18 +221,16 @@ function pointProblem(region: LoopRegion, points: readonly LoopPointDeclaration[
   return null
 }
 
+export const loopGraphProblemText = ({ node, exit, reason }: LoopGraphProblem): string =>
+  [node, exit, reason].filter(part => part !== null).join(': ')
+
 /** Why a loop graph does not pass its check with these points declared beside it; the graph when it passes. */
 export function checkLoopGraph(
   value: unknown,
   points: readonly LoopPointDeclaration[],
 ): Outcome<LoopData, string> {
   const parsed = parseLoopGraph(value, LOOP_DEFINITION_CATALOG)
-  if (!('ok' in parsed)) {
-    const found = parsed.failure.map(({ node, exit, reason }) =>
-      [node, exit, reason].filter(part => part !== null).join(': '),
-    )
-    return fail(found.join('; '))
-  }
+  if (!('ok' in parsed)) return fail(parsed.failure.map(loopGraphProblemText).join('; '))
   const graph: LoopGraph = parsed.ok
   const unheld = pointProblem(graph, points)
   return unheld === null ? succeed(value as LoopData) : fail(unheld)
@@ -341,10 +339,7 @@ export const loopDefinitionCategoryDisplay: CategoryDisplay = Object.freeze({
     '  "review": { "kind": "extend", "point": "review", "side": "before", "object": "{\\"text\\": reply.text}",',
     '    "exits": { "passed": { "to": "end" }, "vetoed": { "to": "model", "back": "budget" } } },',
     '  "end": { "kind": "finish", "exits": { "vetoed": { "to": "model", "back": "budget" } } } } }',
-    'A graph is { start, vars?, nodes }. A node is { kind, its fields, exits }: exits gives every outcome of the node where to go. An exit is one route { to, when?, set?, back? } or a list of routes, each but the last with a when and the last without; the first whose when holds is taken. set writes variables of vars from expressions. The fields of a node read only the variables. The when and set of an exit also read answer, what the node was answered. Inside a map body, item and index are also read. A body has vars of its own. It reads the variables around it and sets only its own. Its return node gives one value to the map. Expressions are CEL, and json(value) gives any value as JSON text. A route that goes back to a node already passed must bound the cycle: back is "budget" (the calls an execution may make bound it) or { "max": n, "exhausted": node }.',
-    'The kinds of node, their fields and their outcomes follow. ? marks an optional field. literal marks a field that takes a JSON value as written, not an expression.',
-    ...loopNodeTable(LOOP_DEFINITION_CATALOG, LOOP_NODE_SUMMARIES),
-    'choice makes no call and has evaluated. Its routes are tried in order. map (fields over, join "settle" or "first", limit?, body) runs body, a graph, once for each item of over, at most limit at a time. With join settle it has done, and answer.results has one { ok, value } or { ok, reason } for each item. With join first it has won (answer.value, answer.index) and none. return (field value) and raise (field reason) end one run of a body.',
+    ...loopGraphGuide(LOOP_DEFINITION_CATALOG),
     'A point is {name, side: before|after, shape, allows?, rewritable?}. shape is the JSON Schema of the object extend gives; allows lists what an extension there may do (rewrite, inject, veto, ask) and rewritable the paths a rewrite may change.',
     'Publishing checks the whole graph and refuses it with every node and exit that is wrong. Published, a session takes it with /loop <name> or with Loops use; the run after that goes by it.',
   ].join('\n'),

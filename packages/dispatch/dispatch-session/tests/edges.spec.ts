@@ -54,7 +54,7 @@ describe('the end of the latest run, read back from the end of the history', () 
     const { reply } = reading([page([ended(), said(text('one'), tool, text('two'))])])
     expect(await reply()).toEqual({
       kind: 'read',
-      value: { outcome: 'completed', reason: null, reply: 'one\ntwo' },
+      value: { outcome: 'completed', reason: null, node: null, reply: 'one\ntwo' },
     })
   })
 
@@ -63,7 +63,7 @@ describe('the end of the latest run, read back from the end of the history', () 
     const { reply } = reading([page([ended(), note, ended('run_0'), said(text('mine'))])])
     expect(await reply()).toEqual({
       kind: 'read',
-      value: { outcome: 'completed', reason: null, reply: 'mine' },
+      value: { outcome: 'completed', reason: null, node: null, reply: 'mine' },
     })
   })
 
@@ -75,7 +75,7 @@ describe('the end of the latest run, read back from the end of the history', () 
     const { reply } = reading([page([lookalike, ended('run_2'), said(text('latest'))])])
     expect(await reply()).toEqual({
       kind: 'read',
-      value: { outcome: 'completed', reason: null, reply: 'latest' },
+      value: { outcome: 'completed', reason: null, node: null, reply: 'latest' },
     })
   })
 
@@ -83,7 +83,7 @@ describe('the end of the latest run, read back from the end of the history', () 
     const found = reading([page([ended()], 'c1'), page([], 'c2'), page([said(text('late'))])])
     expect(await found.reply()).toEqual({
       kind: 'read',
-      value: { outcome: 'completed', reason: null, reply: 'late' },
+      value: { outcome: 'completed', reason: null, node: null, reply: 'late' },
     })
     expect(found.asked).toEqual([null, 'c1', 'c2'])
     const short = reading([page([ended()]), page([said(text('never read'))])])
@@ -115,7 +115,7 @@ describe('a tenant text that is no tenant', () => {
   it('asks Session nothing, and answers as for a session the tenant does not have', async () => {
     const { sessions, calls } = world()
     const dispatch = dispatchOf()
-    const started = { id: dispatch.id, session: PEER }
+    const started = { id: dispatch.id, session: PEER, mode: dispatch.mode }
     expect(await sessions.startFate(OTHER_TENANT, started)).toEqual({
       kind: 'read',
       value: { kind: 'absent' },
@@ -163,7 +163,11 @@ describe('a call to Session whose result is not known', () => {
     async (_name, answer) => {
       const dispatch = dispatchOf()
       const identities = identitiesOf('instruction', dispatch.id)
-      const started = { id: dispatch.id, session: identities.session as unknown as SessionRef }
+      const started = {
+        id: dispatch.id,
+        session: identities.session as unknown as SessionRef,
+        mode: dispatch.mode,
+      }
       const unread = world()
       unread.script.fates.set(identities.input, answer as never)
       expect(await unread.sessions.cancelStart(TENANT, started)).toBe('unknown')

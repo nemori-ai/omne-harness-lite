@@ -208,6 +208,101 @@ describe('whether a loop fits an Agent definition, as the dispatching session se
   })
 })
 
+describe('whether a graph handed to run as a workflow checks and fits, and how many layers it needs (C305, DP-09, DP-13)', () => {
+  const open = definitionLoopStanding({ references: [] })
+  const end = { kind: 'finish', reply: "'done'", exits: { vetoed: { to: 'end', back: 'budget' } } }
+  const take = (to: string) => ({ kind: 'take', exits: { taken: { to } } })
+  const plain = { start: 'take', vars: {}, nodes: { take: take('end'), end } }
+  const done = { to: 'end' }
+  const asking = {
+    start: 'take',
+    vars: {},
+    nodes: {
+      take: take('ask'),
+      ask: {
+        kind: 'agent',
+        agent: "'helper'",
+        instruction: "'go'",
+        exits: { report: done, failed: done, withdrawn: done, blocked: done },
+      },
+      end,
+    },
+  }
+  const seen: unknown[] = []
+  const catalog = (standing: unknown) => ({
+    visibleTo: async () => [],
+    loopStandingOf: async (...asked: unknown[]) => {
+      seen.push(asked)
+      return standing as never
+    },
+  })
+  const fit = (
+    graph: unknown,
+    standing: unknown,
+    facts: Parameters<typeof definitionsOf>[3] = GIVEN,
+  ) =>
+    definitionsOf(() => catalog(standing), undefined, undefined, facts).graphFit(
+      textOf(A),
+      { graph: graph as never, agent: 'coding' },
+      DISPATCHER,
+    )
+
+  it('fits with one layer below, or two for a graph that sends work to another agent, judged under the definition the dispatcher runs', async () => {
+    seen.length = 0
+    expect(await fit(plain, open)).toEqual({ kind: 'read', value: { kind: 'fits', layers: 1 } })
+    expect(seen).toEqual([[A, 'coding', undefined]])
+    const dispatching = definitionLoopStanding({
+      references: [{ capability: { category: 'tool', name: 'Agents' } }] as never,
+    })
+    expect(await fit(asking, dispatching)).toEqual({
+      kind: 'read',
+      value: { kind: 'fits', layers: 2 },
+    })
+    expect(await fit(asking, open)).toEqual({
+      kind: 'read',
+      value: { kind: 'problems', problems: ['the definition references no tool named Agents'] },
+    })
+  })
+
+  it('answers every place a graph does not check against the nodes a workflow has', async () => {
+    const wrong = {
+      start: 'take',
+      vars: {},
+      nodes: { take: { ...take('end'), wait: true }, end: { kind: 'finish', exits: end.exits } },
+    }
+    const answer = await fit(wrong, open)
+    if (answer.kind !== 'read' || answer.value.kind !== 'problems')
+      throw new Error(JSON.stringify(answer))
+    expect(answer.value.problems).toHaveLength(2)
+    expect(answer.value.problems.join('\n')).toMatch(/take[^\n]*wait/u)
+    expect(answer.value.problems.join('\n')).toMatch(/end[^\n]*reply/u)
+  })
+
+  it('answers what the definition of the dispatcher lacks for a graph that checks', async () => {
+    const reads = straightLoop(['take', ['tool', 'read_file', { path: 'README.md' }]], {
+      finish: 'read',
+    })
+    expect(await fit(reads, open)).toEqual({
+      kind: 'read',
+      value: { kind: 'problems', problems: ['the definition references no tool named read_file'] },
+    })
+  })
+
+  it('is unavailable while the definition or the moment cannot be read: nothing is assumed', async () => {
+    const unavailable = { kind: 'unavailable' }
+    expect(await fit(plain, undefined)).toEqual(unavailable)
+    expect(await fit(plain, null)).toEqual(unavailable)
+    expect(await fit(plain, open, async () => undefined)).toEqual(unavailable)
+    expect(
+      await definitionsOf(() => undefined, undefined, undefined).graphFit(
+        textOf(A),
+        { graph: plain as never, agent: 'coding' },
+        DISPATCHER,
+      ),
+    ).toEqual(unavailable)
+  })
+})
+
 describe('the type of an Agent definition as a tenant sees it', () => {
   const catalog = {
     visibleTo: async (tenant: LegalTenant) =>
@@ -306,7 +401,7 @@ describe('the ports the contributing rows mount', () => {
   const T = textOf(A)
   const S = 'session-1' as SessionRef
   const D = `dsp_${'1'.repeat(64)}` as DispatchId
-  const started = { id: D, session: S }
+  const started = { id: D, session: S, mode: 'delegate' as const }
 
   it('answers every read as unavailable and makes no write while no row has mounted its port', async () => {
     const holder: DispatchHolder = {

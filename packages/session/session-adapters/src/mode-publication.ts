@@ -1,5 +1,6 @@
 import { tenantCodec } from '@omne-harness/legal-identity'
 import {
+  atDeepestLayer,
   standingOf,
   type Adoption,
   type DurableEvidence,
@@ -115,7 +116,11 @@ export function createSessionModesPublication(
     inquiry: inquiry.value,
     interaction: projectSessionCollaborationMode(
       current.collaboration.value,
-      { attendance: standing.attendance, child: standing.relation.kind === 'child' },
+      {
+        attendance: standing.attendance,
+        child: standing.relation.kind === 'child',
+        deepest: atDeepestLayer(standing.tree),
+      },
       current.collaboration.source,
     ),
     basis: {

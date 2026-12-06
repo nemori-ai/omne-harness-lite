@@ -21,6 +21,33 @@ const failing = (more: object) => ({
 })
 
 describe('the end a loop asks for, as the record holds it', () => {
+  it('reads a failure that says the node of the graph the loop stopped at, and refuses one whose node is not text', () => {
+    const at = {
+      ...failing({}),
+      target: {
+        kind: 'finish',
+        outcome: {
+          kind: 'fail',
+          failure: {
+            kind: 'node-failed',
+            category: 'exception',
+            failureKind: 'invalid',
+            node: 'fan/read',
+            ...failure,
+          },
+        },
+      },
+    }
+    expect(decodeLoopRecordEntry(JSON.parse(JSON.stringify(at)))).toEqual({ ok: at })
+    for (const node of ['', 3, null]) {
+      const bad = JSON.parse(JSON.stringify(at)) as {
+        target: { outcome: { failure: { node: unknown } } }
+      }
+      bad.target.outcome.failure.node = node
+      expect(decodeLoopRecordEntry(bad)).toEqual({ failure: 'the failed node is not text' })
+    }
+  })
+
   it('reads an asked failure that takes a veto, and one that does not say', () => {
     for (const entry of [failing({ vetoable: true }), failing({})])
       expect(decodeLoopRecordEntry(JSON.parse(JSON.stringify(entry)))).toEqual({ ok: entry })
