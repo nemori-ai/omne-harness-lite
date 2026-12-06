@@ -1,4 +1,5 @@
 import { afterEach, expect, it } from 'vitest'
+import { localDurableFiles } from '@omne-harness/sqlite-provider'
 import { DatabaseSync } from 'node:sqlite'
 import { join } from 'node:path'
 import { capabilityId, pinBody, readBodyText } from '@omne-harness/assets'
@@ -85,6 +86,7 @@ it('derives settings from the fixed category body and ignores injected settings 
     version: { declaration: { kind: 'declared', definition: { items: [{ id: 'enabled' }] } } },
   })
   const owner = createAssetsLocal({
+    packageDurability: localDurableFiles,
     storage: world.storage,
     domain: world.domain,
     ...world.combination,

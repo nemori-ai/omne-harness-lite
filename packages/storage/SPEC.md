@@ -37,6 +37,7 @@
 | 提交拒绝原因的定性 `commitRejectionNature`          | 把存储结果翻译成本领域失败的适配成员                                              | 一个原因是暂时的还是确定的             |
 | 关闭控制口 `StorageControl`                         | 应用装配的关闭适配器                                                              | `close`、`assemblyReportSettled`、`sync` 与只读的 `readings` |
 | 内存替身与符合性套件（`./testing`）                 | 各领域 SQL 成员的测试，与任何新提供者                                             | 同源替身；一组每个提供者都要通过的场景 |
+| 内容文件的耐久与原子发布 `DurableFiles`             | 媒体与资产的落盘适配；应用装配的启动探针                                          | `write` 经同目录草稿、`sync` 与一次 `rename` 发布，`directory` 刷目录项；`probeDurableFiles` 记完整 `fsync` 与 `datasync` 的价格、`rename` 覆盖已存在文件与目录同步的答案 |
 
 ## 心智模型
 

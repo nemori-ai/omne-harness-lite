@@ -444,7 +444,7 @@ export function createAssetsLocal(input: AssetsLocalOptions): AssetsLocal {
     holdingScope: options.domain.scope.tenant,
     categories: options.categories,
     afterStep: options.afterPackageStep,
-    durability: options.packageDurability,
+    packageDurability: options.packageDurability,
     records: packageRecordsOf(local),
   })
   return { ...local, packages, uploads: uploadsOf(options) }
@@ -455,6 +455,7 @@ function uploadsOf(options: AssetsLocalOptions) {
     root: options.uploads === undefined ? undefined : options.packageRoot,
     categories: options.categories,
     policy: options.uploads ?? { idleMs: 0, maxOpen: 0, partBytes: 0 },
+    files: options.packageDurability,
     clock: options.clock,
   })
 }
