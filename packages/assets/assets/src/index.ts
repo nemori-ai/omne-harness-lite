@@ -123,6 +123,7 @@ export {
   type AssetSettingsProjection,
 } from './settings.ts'
 export {
+  MAX_VERSION_PART,
   createTenantManagement,
   type AssetContent,
   type AssetOrigin,
@@ -150,6 +151,8 @@ export {
   type UploadBegin,
   type UploadCommit,
   type UploadEntry,
+  type VersionRead,
+  type VersionRequest,
 } from './management.ts'
 export { type OfficialAsset, type OfficialAssets } from './official.ts'
 export {

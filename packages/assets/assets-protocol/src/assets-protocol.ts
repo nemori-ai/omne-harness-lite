@@ -166,6 +166,21 @@ const standing = oneOf(
   object({ kind: { rule: literal('unavailable') }, layer: { rule: text } }),
 )
 const manifest = array(object({ path: { rule: text }, bytes: { rule: count } }))
+const versionRead = oneOf(
+  object({ kind: { rule: literal('data') }, body: { rule: json } }),
+  object({
+    kind: { rule: literal('directory') },
+    entries: {
+      rule: array(object({ path: { rule: text }, bytes: { rule: count }, digest: { rule: text } })),
+    },
+  }),
+  object({
+    kind: { rule: literal('part') },
+    part: { rule: { kind: 'bytes' } },
+    next: { rule: oneOf(count, nothing) },
+    bytes: { rule: count },
+  }),
+)
 const received = array(object({ path: { rule: text }, bytes: { rule: count } }))
 
 /** The one expectation a publish can state: the asset is new on the tenant's layer (AS-37). */
@@ -654,6 +669,24 @@ export const assetsProtocol = defineProtocol({
         invalid: refused,
         'not-found': empty,
         conflict: empty,
+      },
+    },
+    'read-asset-version': {
+      ...assetRead,
+      since: 12,
+      body: ruleCodec(
+        object({
+          ...ofTenant,
+          ...capability,
+          version: { rule: text },
+          path: { rule: text, optional: true },
+          offset: { rule: count, optional: true },
+          limit: { rule: count, optional: true },
+        }),
+      ),
+      outcomes: {
+        succeeded: ruleCodec(versionRead),
+        'not-found': empty,
       },
     },
     'set-asset-enabled': {

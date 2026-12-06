@@ -110,6 +110,7 @@ function setup(options: Options = {}) {
     list: async () => ({ kind: 'invalid' }),
     held: async () => ({ kind: 'absent' }),
     files: async () => ({ kind: 'absent' }),
+    version: async () => ({ kind: 'absent' }),
     holding: async () => ({ kind: 'absent' }),
     change: async () => ({ kind: 'unknown' }),
     recall: async () => options.recall ?? { kind: 'not-found' },

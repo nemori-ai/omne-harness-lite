@@ -38,6 +38,7 @@ type Name =
   | 'append-asset-upload'
   | 'commit-asset-upload'
   | 'check-asset'
+  | 'read-asset-version'
   | 'set-asset-enabled'
   | 'remove-asset'
   | 'query-asset-operation'
@@ -107,6 +108,15 @@ const bodies = (target: FixtureLogin): Record<Name, unknown> => ({
     expect: 'absent',
     content: { kind: 'upload', upload: 'up-1' },
   },
+  'read-asset-version': {
+    tenant: target.tenantText,
+    category: 'skill',
+    name: 'review',
+    version: 'sha256:1',
+    path: 'SKILL.md',
+    offset: 4,
+    limit: 2,
+  },
   'set-asset-enabled': {
     tenant: target.tenantText,
     operation: 'op-2',
@@ -130,6 +140,7 @@ const METHOD: Record<Name, Method> = {
   'append-asset-upload': 'appendUpload',
   'commit-asset-upload': 'createFromUpload',
   'check-asset': 'check',
+  'read-asset-version': 'readVersion',
   'set-asset-enabled': 'setEnabled',
   'remove-asset': 'remove',
   'query-asset-operation': 'recall',
@@ -139,6 +150,7 @@ const READS: readonly Name[] = [
   'describe-asset',
   'describe-asset-portrait',
   'check-asset',
+  'read-asset-version',
   'query-asset-operation',
 ]
 const NAMES = Object.keys(METHOD) as Name[]
@@ -278,6 +290,14 @@ describe('what each operation hands to the face', () => {
         content: { kind: 'upload', upload: 'up-1' },
         expect: 'absent',
       },
+      readVersion: {
+        ...acting,
+        capability: id('skill', 'review'),
+        version: 'sha256:1',
+        path: 'SKILL.md',
+        offset: 4,
+        limit: 2,
+      },
       setEnabled: { ...acting, operationId: 'op-2', holding: 'held-1', enabled: false },
       remove: { ...acting, operationId: 'op-3', holding: 'held-1' },
       recall: {
@@ -352,6 +372,29 @@ const HOLDING_TABLE = [
 ] as const
 
 const TABLES: Record<Name, readonly (readonly [unknown, unknown])[]> = {
+  'read-asset-version': [
+    [
+      { kind: 'body', body: { kind: 'null' } },
+      { outcome: 'succeeded', body: { kind: 'data', body: { kind: 'null' } } },
+    ],
+    [
+      { kind: 'manifest', entries: [{ path: 'SKILL.md', bytes: 9, digest: 'sha256:2' }] },
+      {
+        outcome: 'succeeded',
+        body: { kind: 'directory', entries: [{ path: 'SKILL.md', bytes: 9, digest: 'sha256:2' }] },
+      },
+    ],
+    [
+      { kind: 'part', part: new Uint8Array([1, 2]), next: 6, bytes: 9 },
+      {
+        outcome: 'succeeded',
+        body: { kind: 'part', part: new Uint8Array([1, 2]), next: 6, bytes: 9 },
+      },
+    ],
+    [{ kind: 'absent' }, { outcome: 'not-found', body: {} }],
+    [{ kind: 'denied' }, { outcome: 'denied' }],
+    [{ kind: 'unavailable' }, { outcome: 'basis-unavailable' }],
+  ],
   'check-asset': [
     [
       { kind: 'checked', version: 'sha256:1', references: [id('note', 'b')] },

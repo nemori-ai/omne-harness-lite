@@ -129,6 +129,7 @@ function setup(options: Options = {}) {
           }
     },
     files: async () => ({ kind: 'absent' }),
+    version: async () => ({ kind: 'absent' }),
     holding: async () => ({ kind: 'absent' }),
     change: async () => ({ kind: 'committed', changed: true }),
     recall: async () => ({ kind: 'not-found' }),

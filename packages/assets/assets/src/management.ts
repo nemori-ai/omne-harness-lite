@@ -3,7 +3,7 @@ import { evaluate, type Evaluation } from './evaluate.ts'
 import type { CapabilityId, JsonValue } from './identity.ts'
 import { collectCandidates, type AssetEntry, type AssetLayerSource } from './layers.ts'
 import { MAX_ASSET_PAGE } from './layers.ts'
-import type { PackageReader } from './package.ts'
+import type { PackageManifestEntry, PackageReader, PackageSourceFailure } from './package.ts'
 import {
   officialCursor,
   officialOf,
@@ -73,6 +73,23 @@ export type HeldFiles =
   | Readonly<{ kind: 'files'; version: string; from: PackageReader }>
   | Readonly<{ kind: 'body'; version: string; body: JsonValue }>
   | Readonly<{ kind: 'absent' | 'unavailable' }>
+
+/** The most bytes one page of a file read back answers, as `read-media-page` answers at most its part. */
+export const MAX_VERSION_PART = 262_144
+
+export type VersionRead =
+  | Readonly<{ kind: 'body'; body: JsonValue }>
+  | Readonly<{ kind: 'manifest'; entries: readonly PackageManifestEntry[] }>
+  | Readonly<{ kind: 'part'; part: Uint8Array; next: number | null; bytes: number }>
+  | Readonly<{ kind: 'absent' | 'denied' | 'unavailable' }>
+
+export type VersionRequest = Readonly<{
+  capability: CapabilityId
+  version: string
+  path?: string
+  offset?: number
+  limit?: number
+}>
 
 export type HoldingChange =
   | Readonly<{ kind: 'remove' }>
@@ -247,6 +264,7 @@ export type TenantLayerStore = Readonly<{
     | Readonly<{ kind: 'absent' | 'unavailable' }>
   >
   files(capability: CapabilityId): Promise<HeldFiles>
+  version(capability: CapabilityId, version: string): Promise<HeldFiles>
   holding(holdingRef: string): Promise<
     | Readonly<{
         kind: 'holding'
@@ -286,6 +304,7 @@ export type TenantManagement<P> = Readonly<{
   files(
     input: Scope<P> & Readonly<{ capability: CapabilityId }>,
   ): Promise<HeldFiles | Readonly<{ kind: 'denied' }>>
+  readVersion(input: Scope<P> & VersionRequest): Promise<VersionRead>
   setEnabled(
     input: Scope<P> & Readonly<{ operationId: string; holding: string; enabled: boolean }>,
   ): Promise<HoldingOutcome>
@@ -346,6 +365,7 @@ type Publish<P> = (
 ) => Promise<TenantPublishOutcome>
 
 const UNAVAILABLE = Object.freeze({ kind: 'unavailable' } as const)
+const ABSENT = Object.freeze({ kind: 'absent' } as const)
 const NOT_COMMITTED = Object.freeze({ kind: 'not-committed' } as const)
 
 type Held = Readonly<{ asset: string; version: string }>
@@ -561,6 +581,48 @@ async function files<P>(
   } catch {
     return UNAVAILABLE
   }
+}
+
+async function readVersion<P>(
+  storeFor: StoreFor<P>,
+  input: Parameters<TenantManagement<P>['readVersion']>[0],
+): Promise<VersionRead> {
+  const store = await storeFor(input)
+  if ('kind' in store) return store
+  try {
+    const read = await store.version(input.capability, input.version)
+    if (read.kind === 'body')
+      return input.path === undefined ? { kind: 'body', body: read.body } : ABSENT
+    if (read.kind !== 'files') return read
+    const listed = await read.from.manifest()
+    if (!('ok' in listed)) return sourceRead(listed.failure)
+    if (input.path === undefined) return { kind: 'manifest', entries: listed.ok.entries }
+    const entry = listed.ok.entries.find(one => one.path === input.path)
+    if (entry === undefined) return ABSENT
+    const opened = await read.from.open(entry.path, entry.digest)
+    return 'ok' in opened ? pageOf(opened.ok, input) : sourceRead(opened.failure)
+  } catch {
+    return UNAVAILABLE
+  }
+}
+
+function sourceRead(failure: PackageSourceFailure): VersionRead {
+  return failure === 'package-not-found' || failure === 'entry-not-found' ? ABSENT : UNAVAILABLE
+}
+
+function pageOf(
+  bytes: Uint8Array,
+  asked: Readonly<{ offset?: number; limit?: number }>,
+): VersionRead {
+  const offset = Math.max(0, Math.trunc(asked.offset ?? 0))
+  const length = Math.max(
+    0,
+    Math.min(Math.trunc(asked.limit ?? MAX_VERSION_PART), MAX_VERSION_PART),
+  )
+  const part = bytes.subarray(offset, offset + length)
+  const end = offset + part.byteLength
+  const next = part.byteLength > 0 && end < bytes.byteLength ? end : null
+  return { kind: 'part', part, next, bytes: bytes.byteLength }
 }
 
 function officialChange(official: OfficialAssets, holdingRef: string): HoldingOutcome {
@@ -795,6 +857,7 @@ export function createTenantManagement<P>(ports: Ports<P>): TenantManagement<P> 
     list: input => list(storeFor, ports, input),
     describe: input => describe(storeFor, ports, input),
     files: input => files(storeFor, ports.official, input),
+    readVersion: input => readVersion(storeFor, input),
     setEnabled: input =>
       changeHolding(storeFor, ports.official, input, {
         kind: 'setEnabled',

@@ -47,6 +47,7 @@ const table = {
   'append-asset-upload': { identity: 'login', effect: 'commit', limit: 'input' },
   'commit-asset-upload': { identity: 'login', effect: 'commit', limit: 'small' },
   'check-asset': { identity: 'login', effect: 'read', limit: 'input' },
+  'read-asset-version': { identity: 'login', effect: 'read', limit: 'small' },
   'set-asset-enabled': { identity: 'login', effect: 'commit', limit: 'small' },
   'remove-asset': { identity: 'login', effect: 'commit', limit: 'small' },
   'query-asset-operation': { identity: 'login', effect: 'read', limit: 'input' },
@@ -70,6 +71,7 @@ const outcomes = {
   'append-asset-upload': ['not-found', 'invalid', 'unknown'],
   'commit-asset-upload': published,
   'check-asset': ['invalid', 'not-found', 'conflict'],
+  'read-asset-version': ['not-found'],
   'set-asset-enabled': holding,
   'remove-asset': holding,
   'query-asset-operation': [
@@ -229,6 +231,10 @@ describe('bodies', () => {
       { tenant, ...skill, expect: 'absent', content: { kind: 'upload', upload: 'up-1' } },
       { tenant, ...skill, content: { kind: 'zip', upload: 'up-1' } },
     ],
+    'read-asset-version': [
+      { tenant, ...skill, version: 'sha256:1', path: 'SKILL.md', offset: 0, limit: 4 },
+      { tenant, ...skill, version: 'sha256:1', offset: -1 },
+    ],
     'set-asset-enabled': [
       { tenant, operation: 'op-2', holding: 'held-1', enabled: false },
       { tenant, operation: 'op-2', ...skill, enabled: false },
@@ -295,6 +301,24 @@ describe('bodies', () => {
       ...skill,
       content: { kind: 'data', body: { depth: [1] } },
     })
+  })
+
+  it('read-asset-version answers a body, a manifest with digests, or one page of a file (AS-39)', () => {
+    const answers = operations['read-asset-version'].outcomes
+    expectRoundTrip(answers.succeeded, { kind: 'data', body: { depth: [1] } })
+    expectRoundTrip(answers.succeeded, {
+      kind: 'directory',
+      entries: [{ path: 'SKILL.md', bytes: 9, digest: 'sha256:2' }],
+    })
+    expectRoundTrip(answers.succeeded, { kind: 'part', part: 'IyBS', next: 3, bytes: 9 })
+    expectRoundTrip(answers.succeeded, { kind: 'part', part: '', next: null, bytes: 9 })
+    expectRoundTrip(answers['not-found'], {})
+    expectRoundTrip(operations['read-asset-version'].body, {
+      tenant,
+      ...skill,
+      version: 'sha256:1',
+    })
+    rejects(answers.succeeded, { kind: 'directory', entries: [{ path: 'SKILL.md', bytes: 9 }] })
   })
 
   it('an appended part is base64 text, read back to the same bytes', () => {

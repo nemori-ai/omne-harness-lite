@@ -22,6 +22,7 @@ import {
   type UploadAppend,
   type UploadBegin,
   type UploadCommit,
+  type VersionRead,
   type CategoryEffect,
   readPortrait,
   type AssetPortrait,
@@ -49,6 +50,7 @@ type AssetHandlers = Pick<
   | 'append-asset-upload'
   | 'commit-asset-upload'
   | 'check-asset'
+  | 'read-asset-version'
   | 'set-asset-enabled'
   | 'remove-asset'
   | 'query-asset-operation'
@@ -218,6 +220,27 @@ function checked(outcome: ManagedCheck): Answer<'check-asset'> {
       return CONFLICT
     case 'invalid':
       return { outcome: 'invalid', body: { reason: outcome.reason } }
+  }
+}
+
+function versionRead(read: VersionRead): Answer<'read-asset-version'> {
+  switch (read.kind) {
+    case 'body':
+      return { outcome: 'succeeded', body: { kind: 'data', body: read.body } }
+    case 'manifest': {
+      const entries = read.entries.map(({ path, bytes, digest }) => ({ path, bytes, digest }))
+      return { outcome: 'succeeded', body: { kind: 'directory', entries } }
+    }
+    case 'part': {
+      const { part, next, bytes } = read
+      return { outcome: 'succeeded', body: { kind: 'part', part, next, bytes } }
+    }
+    case 'absent':
+      return NOT_FOUND
+    case 'denied':
+      return DENIED
+    case 'unavailable':
+      return UNAVAILABLE
   }
 }
 
@@ -528,6 +551,7 @@ type ReadName =
   | 'describe-asset'
   | 'describe-asset-portrait'
   | 'check-asset'
+  | 'read-asset-version'
   | 'query-asset-operation'
 
 function readOperations(
@@ -595,6 +619,14 @@ function readOperations(
           a.face.check({ ...a, capability, content: body.content, expect: body.expect }),
         )
         return 'outcome' in outcome ? outcome : checked(outcome)
+      })
+    },
+    async 'read-asset-version'(call, { tenant, category, name, ...asked }) {
+      const a = await acting(call.principal, tenant)
+      if ('outcome' in a) return a
+      return withCapability(category, name, NOT_FOUND, async capability => {
+        const outcome = await read(() => a.face.readVersion({ ...a, capability, ...asked }))
+        return 'outcome' in outcome ? outcome : versionRead(outcome)
       })
     },
     async 'query-asset-operation'(call, body) {

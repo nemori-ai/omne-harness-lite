@@ -5,6 +5,7 @@ it('exports the registry, identity, and pin operations', () => {
   expect(Object.keys(assets).sort()).toEqual([
     'ASSET_LAYERS',
     'MAX_ASSET_PAGE',
+    'MAX_VERSION_PART',
     'PORTRAIT_LIMITS',
     'SUMMARY_LIMITS',
     'UNKNOWN_PUBLISHER',

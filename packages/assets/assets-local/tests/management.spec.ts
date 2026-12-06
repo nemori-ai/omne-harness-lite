@@ -2,6 +2,7 @@ import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
+import { writeJsonText } from '@omne-harness/json-text'
 import {
   capabilityId,
   contractsFor,
@@ -9,6 +10,7 @@ import {
   createTenantManagement,
   createTenantPublishing,
   digestBytes,
+  packageDigest,
   pinBody,
   readBodyText,
   type BodyContract,
@@ -750,5 +752,94 @@ describe('creating assets through the management service over the local assets o
         request: { kind: 'create', capability: id('note', 'a') },
       }),
     ).toEqual({ kind: 'not-committed' })
+  })
+})
+
+describe('a version read back on the local assets of a tenant (AS-39)', () => {
+  async function published(
+    w: Awaited<ReturnType<typeof world>>,
+    input: Parameters<typeof w.publisher.publish>[0],
+  ) {
+    const outcome = await w.publisher.publish(input)
+    if (outcome.kind !== 'published') throw new Error(JSON.stringify(outcome))
+    return outcome.version
+  }
+
+  it('reads an earlier data version after a newer one; its body computes the version it was published as', async () => {
+    const w = await world()
+    const capability = id('note', 'a')
+    const data = (text: string) => ({ kind: 'data', body: read(text) }) as const
+    const first = await published(w, { operationId: 'p-1', capability, content: data('{"a":1}') })
+    await published(w, { operationId: 'p-2', capability, content: data('{"a":2}') })
+    const back = await w.management.readVersion({ ...ALICE, capability, version: first })
+    expect(back).toEqual({ kind: 'body', body: read('{"a":1}') })
+    if (back.kind !== 'body') throw new Error(JSON.stringify(back))
+    expect(digestBytes(encoder.encode(writeJsonText(back.body)))).toBe(first)
+  })
+
+  it('reads an earlier directory version: its manifest computes the version, and each file its digest, page by page', async () => {
+    const w = await world()
+    const capability = id('bundle', 'a')
+    const directory = (content: Record<string, string>) =>
+      ({ kind: 'directory', from: files(content) }) as const
+    const content = { 'a.txt': 'hello world', 'lib/b.txt': 'bee' }
+    const first = await published(w, {
+      operationId: 'p-1',
+      capability,
+      content: directory(content),
+    })
+    await published(w, { operationId: 'p-2', capability, content: directory({ 'a.txt': 'new' }) })
+    const asking = { ...ALICE, capability, version: first }
+    const listed = await w.management.readVersion(asking)
+    if (listed.kind !== 'manifest') throw new Error(JSON.stringify(listed))
+    expect(listed.entries.map(entry => entry.path).sort()).toEqual(['a.txt', 'lib/b.txt'])
+    expect(packageDigest(listed.entries)).toBe(first)
+    for (const entry of listed.entries) {
+      const bytes: number[] = []
+      let offset: number | null = 0
+      while (offset !== null) {
+        const page = await w.management.readVersion({
+          ...asking,
+          path: entry.path,
+          offset,
+          limit: 4,
+        })
+        if (page.kind !== 'part') throw new Error(JSON.stringify(page))
+        expect(page.bytes).toBe(entry.bytes)
+        bytes.push(...page.part)
+        offset = page.next
+      }
+      const whole = new Uint8Array(bytes)
+      expect(new TextDecoder().decode(whole)).toBe(content[entry.path as keyof typeof content])
+      expect(digestBytes(whole)).toBe(entry.digest)
+    }
+  })
+
+  it('a version not on the line, of another asset or not a version at all, and a path not in the manifest, answer absent alike', async () => {
+    const w = await world()
+    const capability = id('bundle', 'a')
+    const content = { kind: 'directory', from: files({ 'a.txt': 'hello' }) } as const
+    const version = await published(w, { operationId: 'p-1', capability, content })
+    const asking = { ...ALICE, capability, version }
+    for (const asked of [
+      { ...asking, version: `sha256:${'0'.repeat(64)}` },
+      { ...asking, version: 'not a version' },
+      { ...asking, capability: id('bundle', 'b') },
+      { ...asking, capability: id('note', 'a') },
+      { ...asking, path: 'b.txt' },
+    ])
+      expect(await w.management.readVersion(asked)).toEqual({ kind: 'absent' })
+  })
+
+  it('a principal of another tenant is denied, and learns nothing of whether the version is there', async () => {
+    const w = await world()
+    const capability = id('note', 'a')
+    const content = { kind: 'data', body: read('{"a":1}') } as const
+    const version = await published(w, { operationId: 'p-1', capability, content })
+    const bob = { tenant: 'tenant-a', principal: { tenant: 'tenant-b' } }
+    for (const asked of [version, `sha256:${'0'.repeat(64)}`])
+      expect(await w.management.readVersion({ ...bob, capability, version: asked })).toEqual({
+        kind: 'denied',
+      })
   })
 })

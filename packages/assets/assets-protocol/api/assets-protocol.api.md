@@ -4659,6 +4659,43 @@ export declare const assetsProtocol: {
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;
             }>;
         };
+        readonly 'read-asset-version': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly body: import("@omne-harness/json-text").JsonValue;
+                    readonly kind: "data";
+                } | {
+                    readonly entries: readonly {
+                        readonly bytes: number;
+                        readonly digest: string;
+                        readonly path: string;
+                    }[];
+                    readonly kind: "directory";
+                } | {
+                    readonly bytes: number;
+                    readonly kind: "part";
+                    readonly next: number | null;
+                    readonly part: Uint8Array<ArrayBufferLike>;
+                }>;
+                readonly 'not-found': import("@omne-harness/public-contract").Codec<{}>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+            };
+            readonly identity: 'login';
+            readonly effect: 'read';
+            readonly limit: 'small';
+            readonly since: 12;
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly category: string;
+                readonly limit?: number;
+                readonly name: string;
+                readonly offset?: number;
+                readonly path?: string;
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+                readonly version: string;
+            }>;
+        };
         readonly 'set-asset-enabled': {
             readonly outcomes: {
                 readonly succeeded: import("@omne-harness/public-contract").Codec<{}>;
