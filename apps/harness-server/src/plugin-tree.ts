@@ -42,6 +42,13 @@ export type ResolvedTree = Readonly<{
   named?: readonly string[]
 }>
 
+/** The profile a distribution declares, before its rows are validated: absent means single. */
+export function declaredProfile(input: unknown): AssemblyProfile {
+  if (typeof input !== 'object' || input === null) return 'single'
+  const profile = (input as { profile?: unknown }).profile
+  return profile === 'daemon' ? 'daemon' : 'single'
+}
+
 function unknownTarget(op: OperatorOp, target: RowId): ConfigError {
   return new ConfigError(
     'unknown-target',

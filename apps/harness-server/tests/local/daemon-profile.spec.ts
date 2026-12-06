@@ -1,0 +1,149 @@
+// @module-tag slow
+import { randomBytes } from 'node:crypto'
+import { spawn } from 'node:child_process'
+import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { afterAll, describe, expect, it } from 'vitest'
+import { freePort, serverBin } from '../r9/support.ts'
+
+const memberDir = new URL('../..', import.meta.url).pathname
+const bundled = JSON.parse(
+  readFileSync(join(memberDir, 'config', 'serve.distribution.json'), 'utf8'),
+) as {
+  profile?: string
+  rows: unknown[]
+}
+const root = realpathSync(mkdtempSync(join('/tmp', 'daemon-profile-')))
+afterAll(() => rmSync(root, { recursive: true, force: true }))
+
+const sentinel = () => ['sk', 'or', 'v1', 'daemon', randomBytes(10).toString('hex')].join('-')
+
+function envFor(serverHome: string): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = {
+    PATH: process.env['PATH'] ?? '',
+    HOME: root,
+    USERPROFILE: root,
+    OMNE_SERVER_HOME: serverHome,
+    NO_COLOR: '1',
+  }
+  for (const name of ['SystemRoot', 'SystemDrive', 'TEMP', 'TMP', 'LOCALAPPDATA'])
+    if (process.env[name] !== undefined) env[name] = process.env[name]
+  return env
+}
+
+type Outcome = { code: number | null; stdout: string; stderr: string }
+
+function run(
+  bin: string,
+  args: readonly string[],
+  env: NodeJS.ProcessEnv,
+  input = '',
+): Promise<Outcome> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [bin, ...args], { cwd: root, env })
+    let stdout = ''
+    let stderr = ''
+    child.stdout.setEncoding('utf8').on('data', (chunk: string) => (stdout += chunk))
+    child.stderr.setEncoding('utf8').on('data', (chunk: string) => (stderr += chunk))
+    child.on('error', reject)
+    child.on('close', code => resolve({ code, stdout, stderr }))
+    child.stdin.end(input)
+  })
+}
+
+function records(stdout: string): Record<string, unknown>[] {
+  return stdout
+    .split('\n')
+    .filter(line => line.startsWith('{'))
+    .map(line => JSON.parse(line) as Record<string, unknown>)
+}
+
+/** Starts serve on the distribution, runs `during` once it accepts, then closes its stdin. */
+function serve(
+  env: NodeJS.ProcessEnv,
+  distribution: string,
+  port: number,
+  during: () => Promise<void>,
+): Promise<Outcome & { duringError?: unknown; closedAt?: number }> {
+  return new Promise(resolve => {
+    const child = spawn(
+      process.execPath,
+      [serverBin, 'serve', '--distribution', distribution, '--stop-on-stdin-close'],
+      { cwd: root, env, stdio: ['pipe', 'pipe', 'pipe'] },
+    )
+    let stdout = ''
+    let stderr = ''
+    let started = false
+    let duringError: unknown
+    const timer = setTimeout(() => child.kill('SIGKILL'), 120_000)
+    child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
+      stdout += chunk
+      if (
+        !started &&
+        stdout.includes('"kind":"startup-result"') &&
+        stdout.includes('"accepting":true')
+      ) {
+        started = true
+        void during()
+          .catch((error: unknown) => {
+            duringError = error
+          })
+          .finally(() => child.stdin.end())
+      }
+    })
+    child.stderr.setEncoding('utf8').on('data', (chunk: string) => (stderr += chunk))
+    child.on('close', code => {
+      clearTimeout(timer)
+      resolve({ code, stdout, stderr, ...(duringError === undefined ? {} : { duringError }) })
+    })
+  })
+}
+
+describe('the daemon profile', () => {
+  it('serves through the daemon, merges the shutdown, and the same state directory runs single after', async () => {
+    const home = join(root, 'omne-daemon')
+    const env = envFor(home)
+    const port = await freePort()
+    const setup = await run(serverBin, ['setup', '--port', String(port)], env, `${sentinel()}\n`)
+    expect(setup.code, setup.stderr).toBe(0)
+
+    const daemonDistribution = join(root, 'serve.daemon.json')
+    writeFileSync(daemonDistribution, JSON.stringify({ ...bundled, profile: 'daemon' }))
+    const singleDistribution = join(root, 'serve.single.json')
+    writeFileSync(singleDistribution, JSON.stringify({ ...bundled, profile: 'single' }))
+
+    const served = await serve(env, daemonDistribution, port, async () => {
+      const answer = await new Promise<number>((resolve, reject) => {
+        const request = spawn(
+          process.execPath,
+          [
+            '-e',
+            `fetch('http://127.0.0.1:${String(port)}/api/access/v1/protocols').then(r=>{console.log(r.status);process.exit(0)}).catch(()=>process.exit(1))`,
+          ],
+          { cwd: root, env },
+        )
+        let out = ''
+        request.stdout.setEncoding('utf8').on('data', (chunk: string) => (out += chunk))
+        request.on('error', reject)
+        request.on('close', () => resolve(Number(out.trim())))
+      })
+      expect(answer).toBeLessThan(500)
+    })
+    expect(served.duringError).toBeUndefined()
+    expect(served.code, served.stderr).toBe(0)
+    const all = records(served.stdout)
+    expect(all.find(r => r['kind'] === 'startup-result')).toMatchObject({
+      profile: 'daemon',
+      accepting: true,
+    })
+    const shutdown = all.find(r => r['kind'] === 'shutdown-result')
+    expect(shutdown).toMatchObject({ overall: 'settled' })
+    expect((shutdown?.['children'] as unknown[]).length).toBe(2)
+
+    const single = await serve(env, singleDistribution, port, async () => undefined)
+    expect(single.code, single.stderr).toBe(0)
+    expect(records(single.stdout).find(r => r['kind'] === 'startup-result')).toMatchObject({
+      accepting: true,
+    })
+  }, 240_000)
+})

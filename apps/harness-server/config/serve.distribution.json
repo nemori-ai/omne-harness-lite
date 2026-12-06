@@ -15,7 +15,10 @@
       "plugin": "storageRow",
       "config": {
         "maxJsonDepth": 128
-      }
+      },
+      "roles": [
+        "storage"
+      ]
     },
     {
       "id": "identity",
@@ -256,7 +259,9 @@
                 "default": "ask"
               }
             ],
-            "declared": { "default": "ask" }
+            "declared": {
+              "default": "ask"
+            }
           }
         ]
       }

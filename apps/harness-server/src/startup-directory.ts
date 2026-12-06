@@ -1,6 +1,7 @@
 import { isAbsolute } from 'node:path'
 import { z } from 'zod'
 import type { RowSpec } from './loader.ts'
+import type { TreeRow } from './types.ts'
 import { sessionStorageRowConfigSchema } from './rows/session-storage/config.ts'
 import { prepareTenantDirectory } from './rows/session-storage/initialize.ts'
 
@@ -17,5 +18,16 @@ export function prepareStartupDirectory(rows: readonly RowSpec[]): void {
   if (storage === undefined) throw new Error('real directory requires a real storage row')
   const { directoryFile } = sessionStorageRowConfigSchema.parse(session.row.config)
   const { storageRoot } = storageLocationSchema.parse(storage.row.config)
+  prepareTenantDirectory({ storageRoot, directoryFile })
+}
+
+/** Prepares the tenant directory from the tree alone: the daemon runs this before it starts children. */
+export function prepareTreeDirectory(rows: readonly TreeRow[]): void {
+  const session = rows.find(row => row.id === 'session-storage' && row.plugin !== 'stubPlugin')
+  if (session === undefined) return
+  const storage = rows.find(row => row.id === 'storage' && row.plugin !== 'stubPlugin')
+  if (storage === undefined) throw new Error('real directory requires a real storage row')
+  const { directoryFile } = sessionStorageRowConfigSchema.parse(session.config)
+  const { storageRoot } = storageLocationSchema.parse(storage.config)
   prepareTenantDirectory({ storageRoot, directoryFile })
 }

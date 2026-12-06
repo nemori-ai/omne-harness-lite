@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { UsageError, serveRoleOf } from '../src/local/serve-command.ts'
+import { UsageError, serveRoleOf } from '../../src/local/serve-command.ts'
 
 function usageError(run: () => unknown): UsageError {
   try {

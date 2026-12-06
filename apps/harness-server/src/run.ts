@@ -20,7 +20,10 @@ import {
 import { entryObjects as releaseEntryObjects } from './entry/index.ts'
 import { wayOf, type SwapWay } from '@omne-harness/assembly'
 import { RowSupervisor } from '@omne-harness/assembly-cordis/cordis'
-import { probeDurableFiles } from '@omne-harness/sqlite-provider'
+import { probeDurableFiles, serveStorage } from '@omne-harness/sqlite-provider'
+import type { SqlStorage } from '@omne-harness/sql-contract'
+import { rmSync } from 'node:fs'
+import { rolePaths } from './local/platform-paths.ts'
 import { declaredParts, S0AssemblyLifecycleService, S0_ASSEMBLY_LIFECYCLE_KEY } from './row.ts'
 import { rowOrder, startOrderOf, stopOrderOf } from './row-order.ts'
 import { serveUntilStop } from './serve-watch.ts'
@@ -38,7 +41,7 @@ import {
 import { loadTree, type ResolvedTree } from './plugin-tree.ts'
 import { externalSection, externalStart, offeredBy, type ExternalStart } from './external-rows.ts'
 import { PLACEHOLDER_SWAP, STUB_EXPORT, s0Profile, serveProfile, type Profile } from './profile.ts'
-import { rowsFor } from './roles.ts'
+import { rowsFor, rowsOf } from './roles.ts'
 import { checkSuspensionCommandBound } from './rows/tool-runtime/suspension-bound.ts'
 import { LAST_FALL_KEY, takeLastFall } from './process-fall.ts'
 import { PUBLISHER_KEYS_KEY } from './publisher-keys.ts'
@@ -408,6 +411,8 @@ export type RunServeOptions = Readonly<{
   /** Which part of the assembly this process runs; absent: the distribution's profile decides. */
   role?: Role
   slot?: number
+  /** The port clients reach this process on; absent in a child, which answers on its own socket. */
+  port?: number
 }>
 
 export type ServeResult = Readonly<{
@@ -420,6 +425,34 @@ export type ServeResult = Readonly<{
 }>
 
 const SERVE_PREFIX = 'serve'
+
+/** The rows one process of this role assembles, with the two seams a role moves:
+ *  the worker's storage row asks the storage service, and its front door listens on the worker's socket. */
+function rowsOfRole(
+  role: Role,
+  rows: readonly TreeRow[],
+  stateRoot: string,
+  slot: number | undefined,
+): TreeRow[] {
+  if (role === 'storage') return rowsFor('storage', rows)
+  const workerSocket = rolePaths({ stateRoot, role: 'worker', slot: slot ?? 1 }).socket
+  const storageSocket = rolePaths({ stateRoot, role: 'storage' }).socket
+  const picked: TreeRow[] = []
+  for (const row of rows) {
+    if (role === 'worker' && row.plugin === 'storageRow') {
+      picked.push({ ...row, plugin: 'serviceStorageRow', config: { socket: storageSocket } })
+      continue
+    }
+    if (!rowsOf(row).includes(role)) continue
+    if (row.plugin === 'serverEntryRow')
+      picked.push({
+        ...row,
+        config: { ...(row.config as Record<string, unknown> | null), listenPath: workerSocket },
+      })
+    else picked.push(row)
+  }
+  return picked
+}
 const NO_ROWS_YET: Record<Implementation, number> = {
   real: 0,
   'contract-double': 0,
@@ -503,6 +536,8 @@ export async function runServe(options: RunServeOptions): Promise<ServeResult> {
   })
   let lock: StateLock | undefined
   const lockState = async (rows: readonly TreeRow[]): Promise<string | null> => {
+    // A child of the daemon works on a directory the daemon already holds and stamped.
+    if (options.role !== undefined) return null
     const note = (line: string): void => options.stderr(`${SERVE_PREFIX}: ${line}`)
     const opened = await openState(options.stateRoot, rows, note)
     if (opened.kind === 'refused') return opened.reason
@@ -633,7 +668,10 @@ function configuredTree(
   checkToolsReplyBudget(official)
   checkSuspensionCommandBound(official)
   parseFactoryConfigs(official, factories)
-  const assembled = options.role === undefined ? official : rowsFor(options.role, official)
+  const assembled =
+    options.role === undefined
+      ? official
+      : rowsOfRole(options.role, official, options.stateRoot, options.slot)
   const rows = assembled.map(row => rowSpecOf(row, profile, stubs.manifests, stubs.probes))
   return { tree, rows, disclosure }
 }
@@ -663,6 +701,8 @@ async function startAndReport(
     probes: Probes
     write: RunServeOptions['write']
     options: RunServeOptions
+    /** Answers the role's own clients before this process says it accepts; a refusal fails the start. */
+    beforeAccepting?: () => Promise<void>
   }>,
 ): Promise<0 | 3 | 4> {
   const { started, barrierCalls, probes, write } = input
@@ -671,8 +711,16 @@ async function startAndReport(
       ? await startsWithin(input, input.options.readinessTimeoutMs, input.options.stop)
       : undefined
   const startFailure = typeof starts === 'string' ? undefined : starts
-  const startCode =
+  let startCode: 0 | 3 | 4 =
     starts === undefined ? started.report.exitCode : typeof starts === 'string' ? 4 : 3
+  if (startCode === 0 && input.beforeAccepting !== undefined) {
+    try {
+      await input.beforeAccepting()
+    } catch (error) {
+      input.options.stderr(`serve: ${error instanceof Error ? error.message : String(error)}`)
+      startCode = 3
+    }
+  }
   for (const state of started.report.rows) write({ kind: 'row-state', ...state })
   const durability = await probeDurableFiles(input.options.stateRoot).catch((error: unknown) => ({
     unreadable: String((error as { code?: unknown }).code ?? error),
@@ -917,7 +965,10 @@ async function runServeWithHostFiles(
     rows,
     external: external.specs,
     entryObjects: entryObjectsOf(modules, placeholders, env),
-    prepare: () => prepareStartupDirectory(rows),
+    prepare: () => {
+      // A child of the daemon leaves the directory to the daemon, which prepares it before starting children.
+      if (options.role === undefined) prepareStartupDirectory(rows)
+    },
     readinessTimeoutMs: options.readinessTimeoutMs,
     barrier: () => {
       barrierCalls += 1
@@ -962,6 +1013,11 @@ async function serveAndClose(
 ): Promise<Pick<ServeResult, 'accepting' | 'exitCode'>> {
   const { registry, root, rows, loaded, order } = tree
   const { write, options, probes } = io
+  const storageSocket =
+    options.role === 'storage'
+      ? rolePaths({ stateRoot: options.stateRoot, role: 'storage' }).socket
+      : undefined
+  let serving: Awaited<ReturnType<typeof serveStorage>> | undefined
   const startCode = await startAndReport({
     registry,
     order: startOrderOf(order, rows),
@@ -971,6 +1027,20 @@ async function serveAndClose(
     probes,
     write,
     options,
+    ...(storageSocket === undefined
+      ? {}
+      : {
+          beforeAccepting: async () => {
+            const row = loaded.find(candidate => candidate.id === 'storage')
+            const storage = row?.ctx.get('storage', false) as SqlStorage | undefined
+            if (storage === undefined) throw new Error('storage service is not attached')
+            serving = await serveStorage({
+              socket: storageSocket,
+              storage,
+              unlink: path => rmSync(path, { force: true }),
+            })
+          },
+        }),
   })
   const accepting = startCode === 0
   const control = {
@@ -990,6 +1060,7 @@ async function serveAndClose(
   }
   const watch = { registry, root, loaded, undeclared: order.undeclared, swapOf, write, control }
   const left = accepting ? await serveUntilStop({ ...watch, ...watchOf(options) }) : undefined
+  await serving?.close()
   const report = await io.shutdown()
   write({ kind: 'shutdown-result', ...report })
   const exitCode =

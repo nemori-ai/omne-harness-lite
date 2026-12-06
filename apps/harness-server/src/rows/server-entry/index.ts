@@ -18,10 +18,14 @@ import { entryAccess } from './access.ts'
 const LOOPBACK = '127.0.0.1'
 
 async function build(ctx: Context, raw: unknown): Promise<RowHandle> {
-  const config = serverEntryConfig.parse(raw)
+  const { listenPath, ...config } = serverEntryConfig.parse(raw)
   const pass = outboundGateOf(ctx)
   const entry = createServerEntry({
-    config: { listenAddress: LOOPBACK, ...config },
+    config: {
+      listenAddress: LOOPBACK,
+      ...config,
+      ...(listenPath === undefined ? {} : { listenPath }),
+    },
     access: {
       ...entryAccess(ctx, ctx.telemetry, accessIdentityOfCall(ctx)),
       beforeOutbound: () => pass(),
