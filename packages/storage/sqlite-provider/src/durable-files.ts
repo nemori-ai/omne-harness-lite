@@ -34,9 +34,13 @@ const timeSyncs = async (path: string): Promise<readonly [number, number]> => {
     const median = async (sync: () => Promise<void>): Promise<number> => {
       const samples: number[] = []
       for (let index = 0; index < 5; index += 1) {
-        const started = performance.now()
+        const started =
+          /* wall-clock: operation-timing -- Price one sync so the startup report can quote it. */ performance.now()
         await sync()
-        samples.push(performance.now() - started)
+        samples.push(
+          /* wall-clock: operation-timing -- Price one sync so the startup report can quote it. */ performance.now() -
+            started,
+        )
       }
       return samples.sort((a, b) => a - b)[2] ?? 0
     }

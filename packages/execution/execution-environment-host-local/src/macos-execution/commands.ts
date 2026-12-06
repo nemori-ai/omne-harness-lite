@@ -156,7 +156,6 @@ export function createMacosHostCommands(input: MacosCommandsInput): HostCommands
       let status: StopStatus = 'unconfirmed'
       const coordinate = entry.coordinate
       if (coordinate === undefined) {
-        // The gate leads its own group, so the group is the gate and the command's whole tree.
         if (!entry.gateGone && entry.gate.pid !== undefined) killTree(entry.gate.pid, 'SIGKILL')
         status = await Promise.race([
           entry.exited.then((): StopStatus => 'confirmed'),
