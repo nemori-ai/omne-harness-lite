@@ -8,7 +8,7 @@ const own = (name: keyof typeof mediaProtocol.operations): string[] =>
     .sort()
 
 describe('media/v1', () => {
-  it('is media major 1 with seven operations and one observation', () => {
+  it('is media major 1 with eight operations and one observation', () => {
     expect([mediaProtocol.name, mediaProtocol.major]).toEqual(['media', 1])
     expect(Object.keys(mediaProtocol.operations)).toEqual([
       'begin-upload',
@@ -18,6 +18,7 @@ describe('media/v1', () => {
       'read-media-page',
       'describe-media',
       'prepare-media',
+      'hold-media',
     ])
     expect(Object.keys(mediaProtocol.observations)).toEqual(['observe-media'])
     expect(mediaProtocol.observations['observe-media']).toMatchObject({
@@ -34,6 +35,7 @@ describe('media/v1', () => {
     ['read-media-page', 'read', 'small'],
     ['describe-media', 'read', 'small'],
     ['prepare-media', 'commit', 'small'],
+    ['hold-media', 'commit', 'small'],
   ] as const)('%s is a login %s of the %s limit that counts as access', (name, effect, limit) => {
     const operation = mediaProtocol.operations[name]
     expect({
@@ -60,5 +62,11 @@ describe('media/v1', () => {
     expect(own('read-media-page')).toEqual(['limited', 'not-found', 'succeeded'])
     expect(own('describe-media')).toEqual(['not-found', 'succeeded'])
     expect(own('prepare-media')).toEqual(['not-found', 'succeeded'])
+    expect(own('hold-media')).toEqual(['not-found', 'succeeded'])
+  })
+
+  it('hold-media came at revision 4; the operations before it are there from the start', () => {
+    expect(mediaProtocol.operations['hold-media'].since).toBe(4)
+    expect('since' in mediaProtocol.operations['prepare-media']).toBe(false)
   })
 })
