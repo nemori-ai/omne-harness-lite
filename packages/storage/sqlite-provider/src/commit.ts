@@ -11,6 +11,7 @@ import {
 } from '@omne-harness/sql-contract'
 import { type Core, identityKey, sameScope } from './core.ts'
 import type { ReadyDomain } from './domains.ts'
+import type { Notices } from './notices.ts'
 import { decodeIdentity, decodeReleases, decodeShare, isDigest, isName } from './fields.ts'
 import { canonicalJson, isStrictJson, jsonShape, utf8Length, writeJson } from './json.ts'
 import type { CommitReply } from './worker/protocol.ts'
@@ -206,7 +207,7 @@ function answered(
   }
 }
 
-export function createCommit(core: Core): SqlStorage['commit'] {
+export function createCommit(core: Core, notices?: Notices): SqlStorage['commit'] {
   return (input: CommitRequestV2, options?: CommitOptions): Promise<CommitResultV2> => {
     const signal = options?.signal
     const decoded = decodeIdentity((input as Partial<CommitRequestV2> | null)?.identity)
@@ -240,7 +241,14 @@ export function createCommit(core: Core): SqlStorage['commit'] {
     const flow = { domain: identity.transactionDomain, share: judged.share }
     const acquired = core.admission.reserveWrite(flow, requestBytes, signal)
     const settled = acquired instanceof Promise ? acquired.then(answer) : answer(acquired)
-    return settled.then(result => counted(result, requestBytes, commandBytes, mark.staged))
+    return settled.then(result => {
+      if (result.kind === 'committed')
+        notices?.publish({
+          scope: identity.scope,
+          transactionDomain: identity.transactionDomain,
+        })
+      return counted(result, requestBytes, commandBytes, mark.staged)
+    })
   }
 
   function admitted(grant: Granted, sent: Sent): Promise<CommitResultV2> {

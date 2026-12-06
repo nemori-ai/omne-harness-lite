@@ -2,6 +2,7 @@ import { createServer, connect } from 'node:net'
 import type { Socket } from 'node:net'
 import type {
   CombinationRegistrationV2,
+  CommitNotice,
   CommitOptions,
   CommitRequestV2,
   QueryResultV2,
@@ -11,7 +12,9 @@ import type {
   RegisterResultV2,
   SqlIdentity,
   SqlStorage,
+  StorageNotices,
 } from '@omne-harness/sql-contract'
+import { attachNotices, noticesOf, Notices } from './notices.ts'
 
 /** The storage operations a worker asks of the storage service. The first argument of `read`/`commit`
  *  may carry options that only the worker's side decides; they travel with the call. */
@@ -22,6 +25,7 @@ export type StorageCall =
   | Readonly<{ op: 'read'; args: readonly [ReadRequest, ReadOptions?] }>
 
 type Answer = Readonly<{ id: number; reply: unknown }> | Readonly<{ id: number; failure: string }>
+type Frame = Answer | Readonly<{ notice: CommitNotice }>
 
 /** The storage service stopped answering: what was in flight has no result, and the caller says unknown. */
 export class StorageServiceGone extends Error {}
@@ -94,8 +98,13 @@ export function serveStorage(
     server.listen(input.socket, () => {
       server.off('error', reject)
       server.on('error', () => undefined)
+      const unsubscribe = noticesOf(input.storage)?.subscribe(notice => {
+        const line = lineOf({ notice })
+        for (const socket of sockets) if (!socket.destroyed) socket.write(line)
+      })
       const close = () =>
         new Promise<void>(done => {
+          unsubscribe?.()
           for (const socket of sockets) socket.destroy()
           server.close(() => done())
         })
@@ -122,6 +131,7 @@ export function connectStorage(socket: string): Promise<SqlStorage & Readonly<{ 
       waiting.clear()
     }
     let pending = ''
+    const local = new Notices(0)
     connection.setEncoding('utf8')
     connection.on('data', (bytes: string) => {
       pending += bytes
@@ -129,17 +139,21 @@ export function connectStorage(socket: string): Promise<SqlStorage & Readonly<{ 
       pending = lines.pop() ?? ''
       for (const line of lines) {
         if (line === '') continue
-        let answer: Answer
+        let frame: Frame
         try {
-          answer = JSON.parse(line) as Answer
+          frame = JSON.parse(line) as Frame
         } catch {
           continue
         }
-        const waiter = waiting.get(answer.id)
-        waiting.delete(answer.id)
+        if ('notice' in frame) {
+          local.deliver(frame.notice)
+          continue
+        }
+        const waiter = waiting.get(frame.id)
+        waiting.delete(frame.id)
         if (waiter === undefined) continue
-        if ('failure' in answer) waiter.reject(new Error(answer.failure))
-        else waiter.resolve(answer.reply)
+        if ('failure' in frame) waiter.reject(new Error(frame.failure))
+        else waiter.resolve(frame.reply)
       }
     })
     connection.on('error', failAll)
@@ -154,18 +168,75 @@ export function connectStorage(socket: string): Promise<SqlStorage & Readonly<{ 
           connection.write(lineOf({ id, call: { op, args } }))
         })
       }
+      const unknownOf = (error: unknown): boolean => error instanceof StorageServiceGone
       const storage: SqlStorage = {
         database: Object.freeze({}),
-        registerCombination: input => call('register', [input]) as Promise<RegisterResultV2>,
+        registerCombination: input =>
+          (call('register', [input]) as Promise<RegisterResultV2>).catch(error => {
+            if (unknownOf(error))
+              return {
+                kind: 'unknown',
+                key: {
+                  scope: input.scope,
+                  transactionDomain: input.transactionDomain,
+                  combinationVersion: input.combinationVersion,
+                },
+                diagnostic: 'storage_service_gone',
+              } satisfies RegisterResultV2
+            throw error
+          }),
         commit: (input, options) =>
-          call('commit', options === undefined ? [input] : [input, options]) as ReturnType<
-            SqlStorage['commit']
-          >,
-        query: identity => call('query', [identity]) as Promise<QueryResultV2>,
+          (call('commit', options === undefined ? [input] : [input, options]) as Promise<
+            Awaited<ReturnType<SqlStorage['commit']>>
+          >).catch(error => {
+            if (unknownOf(error))
+              return {
+                kind: 'unknown',
+                identity: input.identity,
+                diagnostic: 'storage_service_gone',
+              } satisfies Awaited<ReturnType<SqlStorage['commit']>>
+            throw error
+          }),
+        query: identity =>
+          (call('query', [identity]) as Promise<QueryResultV2>).catch(error => {
+            if (unknownOf(error))
+              return { kind: 'unknown', identity, diagnostic: 'storage_service_gone' }
+            throw error
+          }),
         read: (input, options) =>
-          call('read', options === undefined ? [input] : [input, options]) as Promise<ReadResult>,
+          (call('read', options === undefined ? [input] : [input, options]) as Promise<ReadResult>).catch(
+            error => {
+              if (unknownOf(error))
+                return {
+                  kind: 'unavailable',
+                  requestKey: input.requestKey,
+                  reason: 'worker_exited',
+                  diagnostic: 'storage_service_gone',
+                } satisfies ReadResult
+              throw error
+            },
+          ),
       }
-      resolve(Object.freeze({ ...storage, close: () => connection.destroy() }))
+      // Every new connection says the kept state may be wholly stale, so a subscriber re-reads.
+      const notices: StorageNotices = {
+        subscribe(onNotice) {
+          const unsubscribe = local.subscribe(onNotice)
+          queueMicrotask(() => {
+            try {
+              onNotice({ kind: 'resubscribed' })
+            } catch {
+              // The subscriber's own failure.
+            }
+          })
+          return unsubscribe
+        },
+      }
+      const answered: SqlStorage & Readonly<{ close(): void }> = Object.freeze({
+        ...storage,
+        close: () => connection.destroy(),
+      })
+      attachNotices(answered, notices)
+      resolve(answered)
     })
   })
 }

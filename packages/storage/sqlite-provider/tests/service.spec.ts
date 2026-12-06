@@ -1,12 +1,11 @@
-import { rmSync } from 'node:fs'
+import { readdirSync, rmSync } from 'node:fs'
+import { createServer } from 'node:net'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import {
-  StorageServiceGone,
-  connectStorage,
-  dispatchStorage,
-  serveStorage,
-} from '../src/service.ts'
+import type { CommitNotice } from '@omne-harness/sql-contract'
+import { connectStorage, dispatchStorage, serveStorage } from '../src/service.ts'
+import { domainFileOf } from '../src/domain-file.ts'
+import { noticesOf } from '../src/notices.ts'
 import {
   buildMaterials,
   commitRequest,
@@ -24,6 +23,14 @@ let built: Built
 let provider: Provider
 let sockets: string[]
 let servers: Awaited<ReturnType<typeof serveStorage>>[]
+
+async function waitFor(done: () => boolean): Promise<void> {
+  for (let tries = 0; tries < 200; tries += 1) {
+    if (done()) return
+    await new Promise(resolve => setTimeout(resolve, 10))
+  }
+  throw new Error('the notice never came')
+}
 
 beforeEach(async () => {
   workspace = await makeWorkspace()
@@ -78,13 +85,59 @@ describe('the storage service', () => {
     expect(again.kind === 'committed' && again.identity).toEqual(identity())
   })
 
-  it('says unknown to a call in flight when the service stops answering', async () => {
+  it('answers unknown, under the identity it was given, to a call whose service went away', async () => {
     const storage = await served()
     const [server] = servers.splice(0)
     await server?.close()
-    await expect(storage.registerCombination(registration(built))).rejects.toBeInstanceOf(
-      StorageServiceGone,
+    const committed = await storage.commit(commitRequest(built))
+    expect(committed).toMatchObject({ kind: 'unknown', identity: identity() })
+    const queried = await storage.query(identity())
+    expect(queried).toMatchObject({ kind: 'unknown', identity: identity() })
+  })
+
+  it('says unknown to a commit in flight when the service drops the connection', async () => {
+    const socket = join(workspace.root, 'dropping.sock')
+    sockets.push(socket)
+    const dropping = createServer(connection => {
+      connection.once('data', () => connection.destroy())
+    })
+    await new Promise<void>(resolve => dropping.listen(socket, resolve))
+    const storage = await connectStorage(socket)
+    const committed = await storage.commit(commitRequest(built))
+    expect(committed).toMatchObject({ kind: 'unknown', identity: identity() })
+    await new Promise<void>(resolve => dropping.close(() => resolve()))
+  })
+
+  it('tells a subscriber over the socket what a commit changed, numbered per domain', async () => {
+    const storage = await served()
+    const seen: CommitNotice[] = []
+    const stop = noticesOf(storage)?.subscribe(notice => seen.push(notice))
+    await storage.registerCombination(registration(built))
+    await storage.commit(commitRequest(built))
+    await waitFor(() => seen.some(notice => !('kind' in notice)))
+    expect(seen[0]).toEqual({ kind: 'resubscribed' })
+    const changed = seen.find(notice => !('kind' in notice))
+    expect(changed).toMatchObject({
+      domain: { scope: { kind: 'tenant', tenant: 'tenant-a' }, transactionDomain: 'domain-a' },
+      seq: 1,
+    })
+    stop?.()
+  })
+
+  it('registers a new tenant once when two processes ask at the same moment', async () => {
+    const first = await served()
+    const second = await connectStorage(sockets[0] ?? '')
+    const both = await Promise.all([
+      first.registerCombination(registration(built)),
+      second.registerCombination(registration(built)),
+    ])
+    expect(both.map(result => result.kind)).toEqual(['registered', 'registered'])
+    const domains = readdirSync(join(workspace.storageRoot, 'domains')).filter(name =>
+      name.endsWith('.sqlite'),
     )
+    expect(domains).toEqual([`${Buffer.from('domain-a', 'utf8').toString('hex')}.sqlite`])
+    expect(domainFileOf(workspace.storageRoot, 'domain-a')).toContain(domains[0] ?? '')
+    second.close()
   })
 
   it('refuses an operation it does not know instead of crashing', async () => {
