@@ -95,7 +95,7 @@
 - 每个受信名有入口私有的隔离标签。列为可见的行能注入它，得到入口创建的那个实例；根上的插件体按名取值得到 `undefined`；根上的同名提供者与子树提供者并存时，子树消费者得到子树实现；同一作用域里第二个同名提供者失败，不静默覆盖。子 fiber 消费的受信名也列入该行的可见集合。
 - 受信名在源码里只有两种读法：入口对象经入口的受信读口读；行在自己被列为可见的上下文里读。签发主体的调用只出现在受信配置列出的文件里。
 - 标记替身行需要、而没有任何行或入口对象提供的名字，入口给一个占位对象。真实消费者缺入口对象或缺提供行时停在 PENDING，并写出缺的名字。
-- 一行可以在声明里点名对外部行公开的服务。每个都要是这一行提供的，并有契约名，不满足时装载前检查失败。本发行公开两样：`server-entry` 行的 `protocolCalls`（契约名 `protocolCalls/1`，见[接入层的凭据调用](../../packages/access/SPEC.md#凭据调用)）与 `dynamis` 行的 `deploymentContributions`（契约名 `deploymentContributions/1`，见 [Dynamis 的部署贡献](../../packages/dynamis/SPEC.md#部署贡献)）。提供它的行被停用时，要它的外部行以缺契约被拒。外部行的接纳、拒绝原因与可见性归[装配的外部行](../../packages/assembly/SPEC.md#外部行)；应用这一侧，接纳在装载前检查之前做，被拒的写进启动诊断与就绪报告；外部行的 `kit.use` 只收契约成员的包，名单由 `docs/engineering/delivery-lines.json` 的契约成员生成进应用，由检查核对两边一致。
+- 一行可以在声明里点名对外部行公开的服务。每个都要是这一行提供的，并有契约名，不满足时装载前检查失败。本发行公开三样：`server-entry` 行的 `protocolCalls`（契约名 `protocolCalls/1`，见[接入层的凭据调用](../../packages/access/SPEC.md#凭据调用)），`dynamis` 行的 `deploymentContributions`（契约名 `deploymentContributions/1`，见 [Dynamis 的部署贡献](../../packages/dynamis/SPEC.md#部署贡献)），`identity` 行的 `principalStanding`（契约名 `principalStanding/1`，见[身份的主体资格](../../packages/identity/SPEC.md#主体的资格)）。提供它的行被停用时，要它的外部行以缺契约被拒。外部行的接纳、拒绝原因与可见性归[装配的外部行](../../packages/assembly/SPEC.md#外部行)；应用这一侧，接纳在装载前检查之前做，被拒的写进启动诊断与就绪报告；外部行的 `kit.use` 只收契约成员的包，名单由 `docs/engineering/delivery-lines.json` 的契约成员生成进应用，由检查核对两边一致。
 - 运行时对象（主体权威、Model 组合、责任域）不进配置、树记录与服务表。按调用现取的端口不写进依赖；它缺席时，用到它的操作答不可用，行照常 ACTIVE。
 
 ### 入口对象
