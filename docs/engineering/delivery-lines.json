@@ -90,6 +90,7 @@
       "title": "平台与接入",
       "contracts": [
         "packages/assembly/kernel-basis",
+        "packages/dynamis/dynamis-cordis",
         "packages/common/json-text",
         "packages/common/operation-result",
         "packages/common/call-account"

@@ -219,7 +219,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
     injects: ['runtimeContextTenantBlocks', 'tenantIndependentSettings'],
     phase: 'composition',
   },
-  dynamis: { provides: ['dynamis'] },
+  dynamis: { provides: ['deploymentContributions', 'dynamis'] },
   'asset-categories': { provides: ['assetCategories'], injects: ['dynamis'] },
   'tenant-assets': {
     provides: ['tenantAssets', 'assetPublishing', 'assetManagement', 'assetChanges'],

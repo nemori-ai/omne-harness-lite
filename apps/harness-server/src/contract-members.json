@@ -12,6 +12,7 @@
   "@omne-harness/drb-contract",
   "@omne-harness/drb-cordis-contract",
   "@omne-harness/drb-protocol",
+  "@omne-harness/dynamis-cordis",
   "@omne-harness/exchange-refs",
   "@omne-harness/execution-environment-contract",
   "@omne-harness/execution-environment-cordis-contract",
