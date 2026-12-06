@@ -7,6 +7,7 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs'
+import { localDurableFiles } from '@omne-harness/sqlite-provider'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -64,6 +65,7 @@ function world(policy: Partial<UploadPolicy> = {}) {
   })
   const clock = { now: 1_000_000 }
   const uploads = createLocalUploads({
+    files: localDurableFiles,
     root,
     categories: contractsFor(categories, null),
     policy: { idleMs: 60_000, maxOpen: 2, partBytes: 4, ...policy },
@@ -186,6 +188,7 @@ describe('begin (table one, first row)', () => {
     const categories = createCategoryPoint()
     categories.contribute(bundle)
     const uploads = createLocalUploads({
+      files: localDurableFiles,
       root: undefined,
       categories: contractsFor(categories, null),
       policy: { idleMs: 1, maxOpen: 1, partBytes: 1 },

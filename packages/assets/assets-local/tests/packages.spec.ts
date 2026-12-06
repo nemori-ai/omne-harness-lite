@@ -21,7 +21,9 @@ import {
   type PackageReader,
 } from '@omne-harness/assets'
 import type { SqlStorage } from '@omne-harness/sql-contract'
-import { nodeDurability, type PackageDurability, type PackageStep } from '../src/packages.ts'
+import { localDurableFiles } from '@omne-harness/sqlite-provider'
+import type { DurableFiles } from '@omne-harness/sql-contract'
+import type { PackageStep } from '../src/packages.ts'
 import { ownerSources } from './sources.ts'
 import { grants, openWorld, type World } from './world.ts'
 
@@ -135,7 +137,7 @@ async function world(
   options: {
     afterPackageStep?: (step: PackageStep) => void | Promise<void>
     ownerWrap?: (storage: SqlStorage) => SqlStorage
-    packageDurability?: PackageDurability
+    packageDurability?: DurableFiles
   } = {},
 ) {
   const packageRoot = realpathSync(mkdtempSync(join(tmpdir(), 'assets-packages-')))
@@ -804,12 +806,12 @@ describe('publish keeps its bytes durable before the version is recorded', () =>
     const events: Event[] = []
     const w = await world({
       packageDurability: {
-        async file(path, bytes) {
-          await nodeDurability.file(path, bytes)
+        async write(path, produce) {
+          await localDurableFiles.write(path, produce)
           events.push(['file', path])
         },
         async directory(path) {
-          await nodeDurability.directory(path)
+          await localDurableFiles.directory(path)
           events.push(['directory', path])
         },
       },
@@ -873,9 +875,9 @@ describe('publish keeps its bytes durable before the version is recorded', () =>
   it('writes the bytes it is given and syncs a directory without changing it', async () => {
     const dir = realpathSync(mkdtempSync(join(tmpdir(), 'assets-durable-')))
     const path = join(dir, 'one.txt')
-    await nodeDurability.file(path, encoder.encode('one'))
+    await localDurableFiles.write(path, draft => draft.writeFile(encoder.encode('one')))
     expect(readFileSync(path, 'utf8')).toBe('one')
-    await nodeDurability.directory(dir)
+    await localDurableFiles.directory(dir)
     expect(readdirSync(dir)).toEqual(['one.txt'])
   })
 })

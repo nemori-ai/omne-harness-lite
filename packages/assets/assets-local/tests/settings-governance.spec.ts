@@ -1,4 +1,5 @@
 import type { SettingsTarget } from '@omne-harness/settings'
+import { localDurableFiles } from '@omne-harness/sqlite-provider'
 import { ownerSources } from './sources.ts'
 import { afterEach, expect, it } from 'vitest'
 import { lookupOf } from './lookup.ts'
@@ -24,6 +25,7 @@ async function open(options: { registry?: boolean } = {}) {
     registryTargets: () => registryTargets,
   })
   const assets = createAssetsLocal({
+    packageDurability: localDurableFiles,
     ...w.terminalOptions,
     categories: contractsFor(categories, null),
   })
@@ -281,7 +283,11 @@ it('omits legitimately undeclared assets from management without denying unrelat
     deriveDeclarations: () => ({ entries: [] }),
     references: () => [],
   })
-  const owner = createAssetsLocal({ ...w.terminalOptions, categories: registry })
+  const owner = createAssetsLocal({
+    packageDurability: localDurableFiles,
+    ...w.terminalOptions,
+    categories: registry,
+  })
   try {
     expect(
       await owner.publish({

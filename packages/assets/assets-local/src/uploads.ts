@@ -1,15 +1,5 @@
 import { type Dirent } from 'node:fs'
-import {
-  appendFile,
-  mkdir,
-  readdir,
-  readFile,
-  rename,
-  rm,
-  stat,
-  utimes,
-  writeFile,
-} from 'node:fs/promises'
+import { appendFile, mkdir, readdir, readFile, rm, stat, utimes } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import {
   capabilityId,
@@ -23,6 +13,7 @@ import {
   type PublishExpectation,
 } from '@omne-harness/assets'
 import { fail, succeed } from '@omne-harness/operation-result'
+import type { DurableFiles } from '@omne-harness/sql-contract'
 import { digest, equal } from './encoding.ts'
 
 /** How long an untouched upload is kept, how many a tenant may have open, and how big one part is. */
@@ -160,6 +151,7 @@ function stagedReader(files: string, manifest: PackageManifest): PackageReader {
 
 type Staging = Readonly<{
   base: string
+  files: DurableFiles
   categories: CategoryContracts
   policy: UploadPolicy
   clock: () => number
@@ -224,9 +216,9 @@ async function sweepIdle(staging: Staging): Promise<number> {
 
 async function make(staging: Staging, dir: string, declaration: Declaration): Promise<void> {
   await mkdir(join(dir, FILES), { recursive: true })
-  const draft = join(dir, `${DECLARED}.draft`)
-  await writeFile(draft, JSON.stringify(declaration))
-  await rename(draft, join(dir, DECLARED))
+  await staging.files.write(join(dir, DECLARED), draft =>
+    draft.writeFile(JSON.stringify(declaration)),
+  )
   await touch(staging, dir)
 }
 
@@ -349,6 +341,7 @@ export function createLocalUploads(input: {
   root: string | undefined
   categories: CategoryContracts
   policy: UploadPolicy
+  files: DurableFiles
   clock?: (() => number) | undefined
 }): LocalUploads {
   const staging: Staging | undefined =
@@ -358,6 +351,7 @@ export function createLocalUploads(input: {
           base: join(input.root, UPLOADS),
           categories: input.categories,
           policy: input.policy,
+          files: input.files,
           clock: input.clock ?? Date.now,
           queue: serialized(),
         }

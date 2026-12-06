@@ -1,4 +1,5 @@
 import { releasedDeclaration } from '../../../src/entry/permission-declarations.ts'
+import { localDurableFiles, createSqliteStorage } from '@omne-harness/sqlite-provider'
 import { toolPermissionRelease } from '../../../src/entry/tool-permission-release.ts'
 import type { ReleaseToolName } from '../../../src/entry/tool-release-manifest.ts'
 import { canonicalDigest } from '@omne-harness/tool'
@@ -39,7 +40,6 @@ import {
   standingDestinationResolverKey,
 } from '@omne-harness/identity/cordis'
 import { IdentitySqlPlugin } from '@omne-harness/identity-sql/cordis'
-import { createSqliteStorage } from '@omne-harness/sqlite-provider'
 import { storageKey } from '@omne-harness/sql-contract/cordis'
 import { access, organizationCodec } from '@omne-harness/legal-identity'
 import {
@@ -1009,6 +1009,7 @@ it.each([false, true])(
       point: 'tool.tools',
     })
     const assets = createAssetsLocal({
+      packageDurability: localDurableFiles,
       ...governanceStorageCombinations(w.options.materials).assets,
       domain: w.options.domain,
       storage: w.options.storage,
@@ -2082,6 +2083,7 @@ it('lists the settings of a holding whose category exists only in this test, bes
   if (runtime.kind !== 'created') throw new Error(JSON.stringify(runtime))
   cleanup.push(runtime.close)
   const assets = createAssetsLocal({
+    packageDurability: localDurableFiles,
     ...governanceStorageCombinations(w.options.materials).assets,
     domain: w.options.domain,
     storage: w.options.storage,
@@ -2279,6 +2281,7 @@ async function heldGadget(beforeHeldCommit?: (world: HeldGadget) => Promise<void
   if (runtime.kind !== 'created') throw new Error(JSON.stringify(runtime))
   cleanup.push(runtime.close)
   const assets = createAssetsLocal({
+    packageDurability: localDurableFiles,
     ...governanceStorageCombinations(w.options.materials).assets,
     domain: w.options.domain,
     storage: base,

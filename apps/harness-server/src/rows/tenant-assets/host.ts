@@ -2,6 +2,7 @@ import { join } from 'node:path'
 import { contractsFor, type CategoryView, type HeldPort } from '@omne-harness/assets'
 import { createAssetsLocal, type AssetsLocal, type UploadPolicy } from '@omne-harness/assets-local'
 import type { DomainRef, SqlMaterialCatalog, TenantDomainLookup } from '@omne-harness/sql-contract'
+import { localDurableFiles } from '@omne-harness/sqlite-provider'
 import { governanceStorageCombinations } from '../governance/storage-combinations.ts'
 
 type Storage = Parameters<typeof createAssetsLocal>[0]['storage']
@@ -36,6 +37,7 @@ export async function openTenantAssets(
     storage: store.storage,
     categories: contractsFor(store.categories, tenant ?? null),
     packageRoot: domainRoot(store.packageRoot, domain),
+    packageDurability: localDurableFiles,
     ...(store.uploads === undefined ? {} : { uploads: store.uploads }),
     ...(changed === undefined || tenant === undefined
       ? {}

@@ -1,4 +1,5 @@
 import { contractsFor, createCategoryPoint } from '@omne-harness/assets'
+import { localDurableFiles } from '@omne-harness/sqlite-provider'
 import { afterEach, expect, it } from 'vitest'
 import {
   assetsSettingsProjectionCommand,
@@ -25,6 +26,7 @@ async function open() {
     },
   })
   const assets = createAssetsLocal({
+    packageDurability: localDurableFiles,
     ...w.terminalOptions,
     categories: contractsFor(categories, null),
   })

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { localDurableFiles } from '@omne-harness/sqlite-provider'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { z } from 'zod'
@@ -20,7 +21,11 @@ const w = await openCatalogWorld({
     command: binding => assetsSettingsProjectionCommand(binding, { excluded: [] }),
   },
 })
-const assets = createAssetsLocal({ ...w.terminalOptions, categories })
+const assets = createAssetsLocal({
+  packageDurability: localDurableFiles,
+  ...w.terminalOptions,
+  categories,
+})
 const show = (step: string, result: unknown) => console.log(JSON.stringify({ step, result }))
 const target = {
   kind: 'asset' as const,

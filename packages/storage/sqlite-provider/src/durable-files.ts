@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { open, rename } from 'node:fs/promises'
+import { open, rename, rm } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import type { DurableFiles, DurableProbe } from '@omne-harness/sql-contract'
 
@@ -64,6 +64,6 @@ export async function probeDurableFiles(home: string): Promise<DurableProbe> {
     () => 'ok' as const,
     (error: unknown) => String((error as { code?: unknown }).code),
   )
-  await localDurableFiles.write(a, draft => draft.writeFile(''))
+  await rm(a, { force: true })
   return { datasyncMs, fsyncMs, renameOverExisting, directorySync }
 }

@@ -1,5 +1,5 @@
 import { existsSync, type Dirent } from 'node:fs'
-import { mkdir, open, readdir, readFile, rename, rm, stat } from 'node:fs/promises'
+import { mkdir, readdir, readFile, rename, rm, stat } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import {
   capabilityId,
@@ -21,36 +21,11 @@ import {
   type Publisher,
 } from '@omne-harness/assets'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
+import type { DurableFiles } from '@omne-harness/sql-contract'
 import { digest } from './encoding.ts'
 import type { AssetsMutationResult, AssetsPublishAndHold } from './types.ts'
 
 export type PackageStep = 'staged' | 'swapped'
-
-export type PackageDurability = Readonly<{
-  file(path: string, bytes: Uint8Array | string): Promise<void>
-  directory(path: string): Promise<void>
-}>
-
-export const nodeDurability: PackageDurability = Object.freeze({
-  async file(path: string, bytes: Uint8Array | string) {
-    const handle = await open(path, 'w')
-    try {
-      await handle.writeFile(bytes)
-      await handle.sync()
-    } finally {
-      await handle.close()
-    }
-  },
-  async directory(path: string) {
-    if (process.platform === 'win32') return
-    const handle = await open(path, 'r')
-    try {
-      await handle.sync()
-    } finally {
-      await handle.close()
-    }
-  },
-})
 
 export type PackagePublishResult =
   | Readonly<{ kind: 'published'; version: string; changed: boolean }>
@@ -244,7 +219,7 @@ async function discardStagings(root: string): Promise<number> {
   return names.length
 }
 
-function packageDisk(durability: PackageDurability): PackageDisk {
+function packageDisk(durable: DurableFiles): PackageDisk {
   return {
     async stage(staging, manifest, from) {
       const files = join(staging, 'files')
@@ -258,10 +233,10 @@ function packageDisk(durability: PackageDurability): PackageDisk {
         const target = join(files, entry.path)
         await mkdir(dirname(target), { recursive: true })
         for (let dir = dirname(target); dir !== files; dir = dirname(dir)) directories.add(dir)
-        await durability.file(target, opened.ok)
+        await durable.write(target, draft => draft.writeFile(opened.ok))
       }
       for (const directory of [...directories].sort((a, b) => b.length - a.length))
-        await durability.directory(directory)
+        await durable.directory(directory)
       return undefined
     },
     async swap(staging, final, category) {
@@ -269,14 +244,14 @@ function packageDisk(durability: PackageDurability): PackageDisk {
       const namespace = dirname(place)
       await mkdir(place, { recursive: true })
       const named = join(namespace, CATEGORY_FILE)
-      if (!existsSync(named)) await durability.file(named, category)
+      if (!existsSync(named)) await durable.write(named, draft => draft.writeFile(category))
       try {
         await rename(join(staging, 'files'), final)
       } catch (error) {
         if (!(await isDirectory(final))) throw error
       }
       for (const directory of [place, namespace, dirname(namespace)])
-        await durability.directory(directory)
+        await durable.directory(directory)
       await rm(staging, { recursive: true, force: true })
     },
   }
@@ -505,11 +480,11 @@ export function createPublishedPackages(input: {
   categories: CategoryContracts
   records: PackageRecords
   afterStep?: ((step: PackageStep) => void | Promise<void>) | undefined
-  durability?: PackageDurability | undefined
+  packageDurability: DurableFiles
 }): LocalPackages {
   const { root, holdingScope, categories, records } = input
   const shared: Shared = { root, holdingScope, categories, records }
-  const disk = packageDisk(input.durability ?? nodeDurability)
+  const disk = packageDisk(input.packageDurability)
   const publish = packagePublisher(shared, disk, input.afterStep)
   return {
     async publish(request) {

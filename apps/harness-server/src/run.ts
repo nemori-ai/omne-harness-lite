@@ -20,6 +20,7 @@ import {
 import { entryObjects as releaseEntryObjects } from './entry/index.ts'
 import { wayOf, type SwapWay } from '@omne-harness/assembly'
 import { RowSupervisor } from '@omne-harness/assembly-cordis/cordis'
+import { probeDurableFiles } from '@omne-harness/sqlite-provider'
 import { declaredParts, S0AssemblyLifecycleService, S0_ASSEMBLY_LIFECYCLE_KEY } from './row.ts'
 import { rowOrder, startOrderOf, stopOrderOf } from './row-order.ts'
 import { serveUntilStop } from './serve-watch.ts'
@@ -667,11 +668,15 @@ async function startAndReport(
   const startCode =
     starts === undefined ? started.report.exitCode : typeof starts === 'string' ? 4 : 3
   for (const state of started.report.rows) write({ kind: 'row-state', ...state })
+  const durability = await probeDurableFiles(input.options.stateRoot).catch((error: unknown) => ({
+    unreadable: String((error as { code?: unknown }).code ?? error),
+  }))
   write({
     kind: 'startup-result',
     profile: 'real',
     scope: 'serving',
     accepting: startCode === 0,
+    durability,
     enabledRows: input.enabledRows,
     outcome:
       starts === undefined
