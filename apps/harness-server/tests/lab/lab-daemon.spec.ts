@@ -178,4 +178,156 @@ describe('the lab assembly under the daemon profile', () => {
       expect(await serving.ended, serving.err().slice(-2000)).toBe(0)
     },
   )
+
+  it(
+    'steps a second round of every session of one tenant when two workers serve it',
+    { tags: ['slow'], timeout: 300_000 },
+    async () => {
+      const home = join(root, 'home-two')
+      const workspace = join(root, 'workspace-two')
+      mkdirSync(workspace, { recursive: true })
+      writeFileSync(join(workspace, 'todo.md'), '- 买菜\n')
+      const list = (id: string) => ({
+        id,
+        tool: 'Files',
+        arguments: { command: 'list', params: { path: '.' } },
+      })
+      const TWO_ROUNDS = {
+        steps: [
+          { when: { has: ['round-1'], lacks: ['call_round_1'] }, call: [list('call_round_1')] },
+          { when: { has: ['round-1', 'call_round_1'], lacks: ['round-2'] }, say: '第一轮好了。' },
+          { when: { has: ['round-2'], lacks: ['call_round_2'] }, call: [list('call_round_2')] },
+          { when: { has: ['round-2', 'call_round_2'] }, say: '第二轮好了。' },
+        ],
+      }
+      const script = join(root, 'script-two.json')
+      writeFileSync(script, JSON.stringify(TWO_ROUNDS))
+      const distribution = join(root, 'two-workers.distribution.json')
+      const bundled = JSON.parse(readFileSync(distributionPath, 'utf8')) as object
+      writeFileSync(distribution, JSON.stringify({ ...bundled, profile: 'daemon', workers: 2 }))
+      const port = await freePort()
+      const setup = lab(
+        ['setup', '--port', String(port), '--workspace', workspace],
+        home,
+        `${key()}\n`,
+      )
+      expect(await setup.ended, setup.err()).toBe(0)
+      const serving = lab(
+        [
+          'serve',
+          '--distribution',
+          distribution,
+          '--stop-on-stdin-close',
+          '--model-script',
+          script,
+        ],
+        home,
+      )
+      let gone: number | null | undefined
+      void serving.ended.then(code => (gone = code))
+      await until(
+        () => {
+          if (gone !== undefined)
+            throw new Error(
+              `the lab daemon ended with ${String(gone)}: ${serving.err().slice(-2000)}`,
+            )
+          return linesOf(serving.out(), 'startup-result').some(line => line['accepting'] === true)
+        },
+        'the lab daemon to accept',
+        120_000,
+      )
+      const server = `http://127.0.0.1:${String(port)}`
+      const credential = `pw-${randomBytes(8).toString('hex')}`
+      const omne = (args: readonly string[]) =>
+        runOmne({ args, home: join(root, 'omne-two'), server, cwd: root, credential })
+      for (const step of ['register', 'login'])
+        expect((await omne([step, '--login-identifier', 'two-workers'])).status).toBe(0)
+      const sessions: string[] = []
+      for (let index = 0; index < 4; index += 1) {
+        const created = await omne(['create-session', '--definition', 'coding'])
+        const session =
+          (created.result?.['body'] as { session?: string } | undefined)?.session ?? ''
+        expect(session, created.stdout + created.stderr).not.toBe('')
+        sessions.push(session)
+      }
+      const ended = (history: string) =>
+        (history.match(/run\.terminal: .* ended: completed/gu) ?? []).length
+      const histories = async () =>
+        Promise.all(
+          sessions.map(async session => ({
+            session,
+            history: (await omne(['read-history', '--session', session])).stdout,
+          })),
+        )
+      const fates = async (ids: readonly string[]) =>
+        Promise.all(
+          sessions.map(async (session, index) => ({
+            session,
+            fate: (
+              await omne(['read-input-fate', '--session', session, '--input-id', ids[index] ?? ''])
+            ).stdout,
+          })),
+        )
+      const everyRound = async (done: number, what: string, ms: number, ids: readonly string[]) => {
+        try {
+          await until(
+            async () => (await histories()).every(item => ended(item.history) >= done),
+            what,
+            ms,
+          )
+        } catch (cause) {
+          const seen = await histories()
+          const held = await fates(ids)
+          const stuck = held
+            .map(item => /"run":"([^"]+)"/u.exec(item.fate)?.[1])
+            .filter((id): id is string => id !== undefined)
+          const said = serving
+            .err()
+            .split('\n')
+            .filter(line => stuck.some(id => line.includes(id)) || line.includes('not on slot'))
+          throw new Error(
+            `${String(cause)}; ended per session: ${JSON.stringify(
+              seen.map(item => [item.session, ended(item.history)]),
+            )}; fates: ${JSON.stringify(held.map(item => [item.session, item.fate.slice(0, 200)]))}; routes: ${JSON.stringify(
+              linesOf(serving.out(), 'route').slice(-8),
+            )}; server: ${said.slice(-60).join(' | ')}`,
+          )
+        }
+      }
+      const firstIds = sessions.map((_, index) => `round-1-${String(index)}`)
+      for (const [index, session] of sessions.entries())
+        expect(
+          (
+            await omne([
+              'send-input',
+              '--session',
+              session,
+              '--input-id',
+              firstIds[index] ?? '',
+              '--text',
+              'round-1',
+            ])
+          ).status,
+        ).toBe(0)
+      await everyRound(1, 'the first round of every session to end', 120_000, firstIds)
+      const secondIds = sessions.map((_, index) => `round-2-${String(index)}`)
+      for (const [index, session] of sessions.entries())
+        expect(
+          (
+            await omne([
+              'send-input',
+              '--session',
+              session,
+              '--input-id',
+              secondIds[index] ?? '',
+              '--text',
+              'round-2',
+            ])
+          ).status,
+        ).toBe(0)
+      await everyRound(2, 'the second round of every session to end', 60_000, secondIds)
+      serving.child.stdin?.end()
+      expect(await serving.ended, serving.err().slice(-2000)).toBe(0)
+    },
+  )
 })
