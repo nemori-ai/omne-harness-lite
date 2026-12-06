@@ -1,9 +1,19 @@
 // @module-tag slow
 import { randomBytes } from 'node:crypto'
 import { spawn } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
+import { socketDirectory } from '../../src/control-path.ts'
 import { cliBin, freePort, serverBin } from '../r9/support.ts'
 
 const memberDir = new URL('../..', import.meta.url).pathname
@@ -252,6 +262,29 @@ describe('N workers under one daemon', () => {
     expect(JSON.parse(after.stdout || '{}'), after.stderr).toMatchObject({ outcome: 'succeeded' })
     served.child.stdin?.end()
     expect(await served.closed).toBe(0)
+  }, 240_000)
+
+  it('serves on a state directory whose path is too long for a socket, and leaves no directory behind', async () => {
+    const deep = join(root, 'd'.repeat(110))
+    const env = envFor(deep)
+    const port = await freePort()
+    const setup = await run(serverBin, ['setup', '--port', String(port)], env, `${sentinel()}\n`)
+    expect(setup.code, setup.stderr).toBe(0)
+    const served = daemon(env, daemonDistribution('deep', 2))
+    const started = await served.waitFor(r => r['kind'] === 'startup-result', 120_000)
+    expect(started, served.stderr.join('\n')).toMatchObject({ profile: 'daemon', accepting: true })
+    expect((await probe(port)).status).toBeLessThan(500)
+    const sockets = socketDirectory(join(deep, 'state'))
+    expect(sockets.startsWith(deep)).toBe(false)
+    expect(readdirSync(sockets).sort()).toEqual([
+      'control.sock',
+      'storage.sock',
+      'worker-0.sock',
+      'worker-1.sock',
+    ])
+    served.child.stdin?.end()
+    expect(await served.closed).toBe(0)
+    expect(existsSync(sockets)).toBe(false)
   }, 240_000)
 
   it('takes its children with it when the daemon itself goes down', async () => {

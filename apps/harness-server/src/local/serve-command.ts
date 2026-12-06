@@ -13,6 +13,7 @@ import {
 } from './operator-defaults.ts'
 import { processSecretReader } from './secret-input.ts'
 import { PathRefused, rolePaths } from './platform-paths.ts'
+import { prepareSocketDirectory, releaseSocketDirectory } from '../control-path.ts'
 import { localServeInputs } from './serve-local.ts'
 import { runSetup } from './setup.ts'
 import { watchProcessFalls } from '../process-fall.ts'
@@ -196,6 +197,11 @@ export async function serveInputs(values: ServeValues): Promise<ServeInputs> {
     if (error instanceof PathRefused) throw new UsageError(error.message)
     throw error
   }
+  try {
+    prepareSocketDirectory(resolvedRoot)
+  } catch (error) {
+    throw new UsageError((error as Error).message)
+  }
   return {
     distribution,
     ...served,
@@ -271,6 +277,7 @@ export async function serveUntilStopped(
     return result.exitCode
   } finally {
     unwatch()
+    if (inputs.role === undefined) releaseSocketDirectory(inputs.stateRoot)
     clearInterval(keepAlive)
     process.off('SIGINT', onSigint)
     process.off('SIGTERM', onSigterm)

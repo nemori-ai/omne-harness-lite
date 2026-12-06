@@ -599,3 +599,4 @@
 | HS-68 | `daemon` 形态下一步写下的事实先在存储服务里提交，这一步的对外效果才离开工作进程 | 效果已经出门，存储服务或机器崩掉，记录没有了，恢复之后重发 | `tests/lab/lab-daemon.spec.ts`（两次模型请求之间存储服务的提交数递增）；存储 ST-32 |
 | HS-69 | `daemon` 形态下 daemon 不在了，它的子进程随之退出 | daemon 被杀之后，存储服务还开着共用的域，下一次启动撞上一个没人管的写者 | `tests/local/daemon-profile.spec.ts` |
 | HS-70 | `daemon` 形态下一个子进程倒下不带走别的：它在原来的槽上再起来；倒得太频繁时 daemon 说明是哪一个并停下 | 一个工作进程崩溃让整个服务停掉；或者一个起不来的进程被无休止地拉起 | `tests/local/daemon-workers.spec.ts`、`tests/workers.spec.ts` |
+| HS-71 | 状态目录的路径再长，服务也起得来，控制口也开得了 | 路径长的部署起不来，或者起来了却停不了、换不了行 | `tests/local/platform-paths.spec.ts`、`tests/local/daemon-workers.spec.ts` |
