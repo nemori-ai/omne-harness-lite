@@ -1,9 +1,6 @@
-import { createRequire } from 'node:module'
 import { Socket } from 'node:net'
-import { ptyFork } from '../terminal-gate-core.ts'
+import { nodePtyFork } from '../pty.ts'
 import { runTerminalGate } from './terminal-gate-run.ts'
-
-const require = createRequire(import.meta.url)
 
 runTerminalGate({
   control: new Socket({ fd: 3, readable: true, writable: false }),
@@ -13,7 +10,7 @@ runTerminalGate({
   helper: process.argv[4] ?? '',
   directory: process.argv[5] ?? '',
   pid: process.pid,
-  ptyFork: () => ptyFork(require('node-pty')),
+  ptyFork: nodePtyFork,
   atExit: close => void process.on('exit', close),
   exit: code => process.exit(code),
 })

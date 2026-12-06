@@ -3,15 +3,16 @@ import { randomBytes } from 'node:crypto'
 import { closeSync, constants, mkdirSync, openSync, readSync, writeSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Readable, Writable } from 'node:stream'
+import { killTree } from '../process-tree.ts'
+import { openPty, type Fork } from '../pty.ts'
 import {
   beginLeg,
-  forkArguments,
   noSegments,
-  ptyHandle,
   readControlLine,
   readObservations,
   readOutput,
   settle,
+  shellDriver,
   splitControl,
   type ControlCommand,
   type Initial,
@@ -33,7 +34,7 @@ export type TerminalGateIo = Readonly<{
   helper: string
   directory: string
   pid: number
-  ptyFork(): ((...args: unknown[]) => unknown) | undefined
+  ptyFork(): Fork | undefined
   atExit(close: () => void): void
   exit(code: number): void
 }>
@@ -160,11 +161,12 @@ export function runTerminalGate(io: TerminalGateIo): void {
   }
 
   function start(config: Initial): void {
-    const fork = io.ptyFork()
-    if (fork === undefined) return fail()
-    const args = forkArguments(config, paths, () => fail())
-    args[9] = helper
-    const forked = ptyHandle(fork(...args))
+    const forked = openPty(io.ptyFork(), {
+      config,
+      script: shellDriver(config, paths),
+      helper,
+      onExit: () => fail(),
+    })
     if (forked === undefined) return fail()
     pty = forked
     timer = setInterval(poll, 5)
@@ -197,7 +199,7 @@ export function runTerminalGate(io: TerminalGateIo): void {
     },
     go: command => start(command.initial),
     term: command => {
-      process.kill(command.pid, 'SIGTERM')
+      killTree(command.pid, 'SIGTERM')
     },
     execute: command => execute(command.leg),
   }
