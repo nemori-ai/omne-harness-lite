@@ -45,6 +45,7 @@
     "@deepseek-ai/cordis": "catalog:",
     "@omne-harness/access-cordis-contract": "workspace:*",
     "@omne-harness/agent": "workspace:*",
+    "@omne-harness/agent-access": "workspace:*",
     "@omne-harness/agent-context": "workspace:*",
     "@omne-harness/agent-contract": "workspace:*",
     "@omne-harness/agent-cordis-contract": "workspace:*",
@@ -264,6 +265,7 @@
   "devDependencies": {
     "@modelcontextprotocol/node": "catalog:",
     "@modelcontextprotocol/server": "catalog:",
+    "@omne-harness/agent-protocol": "workspace:*",
     "@omne-harness/assets-protocol": "workspace:*",
     "@omne-harness/cli": "workspace:*",
     "@omne-harness/content-block": "workspace:*",

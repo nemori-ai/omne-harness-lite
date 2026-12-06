@@ -1,0 +1,193 @@
+{
+  "digests": {
+    "1": "sha256:5d83d5c77e8de4cc07c9dbe78a8f828bfa80dbd9d51d53df1608a31b9f06d4bb"
+  },
+  "major": 1,
+  "name": "agent",
+  "revision": 1,
+  "rules": {
+    "observations": {},
+    "operations": {
+      "read-agent-definition": {
+        "body": {
+          "fields": {
+            "name": {
+              "rule": {
+                "kind": "text"
+              }
+            },
+            "tenant": {
+              "rule": {
+                "kind": "tenant"
+              }
+            }
+          },
+          "kind": "object"
+        },
+        "effect": "read",
+        "identity": "login",
+        "limit": "small",
+        "outcomes": {
+          "basis-unavailable": true,
+          "denied": true,
+          "not-found": {
+            "fields": {},
+            "kind": "object"
+          },
+          "protocol-rejected": true,
+          "succeeded": {
+            "fields": {
+              "adoption": {
+                "rule": {
+                  "fields": {
+                    "digest": {
+                      "rule": {
+                        "kind": "text"
+                      }
+                    },
+                    "name": {
+                      "rule": {
+                        "kind": "text"
+                      }
+                    },
+                    "owner": {
+                      "rule": {
+                        "kind": "text"
+                      }
+                    },
+                    "revision": {
+                      "rule": {
+                        "kind": "text"
+                      }
+                    }
+                  },
+                  "kind": "object"
+                }
+              },
+              "definition": {
+                "rule": {
+                  "kind": "json"
+                }
+              },
+              "digest": {
+                "rule": {
+                  "kind": "text"
+                }
+              },
+              "runtime": {
+                "rule": {
+                  "fields": {
+                    "entryContract": {
+                      "rule": {
+                        "fields": {
+                          "digest": {
+                            "rule": {
+                              "kind": "text"
+                            }
+                          },
+                          "name": {
+                            "rule": {
+                              "kind": "text"
+                            }
+                          },
+                          "owner": {
+                            "rule": {
+                              "kind": "text"
+                            }
+                          },
+                          "revision": {
+                            "rule": {
+                              "kind": "text"
+                            }
+                          }
+                        },
+                        "kind": "object"
+                      }
+                    },
+                    "execution": {
+                      "rule": {
+                        "fields": {
+                          "digest": {
+                            "rule": {
+                              "kind": "text"
+                            }
+                          },
+                          "name": {
+                            "rule": {
+                              "kind": "text"
+                            }
+                          },
+                          "owner": {
+                            "rule": {
+                              "kind": "text"
+                            }
+                          },
+                          "revision": {
+                            "rule": {
+                              "kind": "text"
+                            }
+                          }
+                        },
+                        "kind": "object"
+                      }
+                    },
+                    "extensions": {
+                      "rule": {
+                        "item": {
+                          "kind": "json"
+                        },
+                        "kind": "array"
+                      }
+                    },
+                    "initialModelSelection": {
+                      "optional": true,
+                      "rule": {
+                        "kind": "json"
+                      }
+                    },
+                    "modes": {
+                      "rule": {
+                        "kind": "json"
+                      }
+                    },
+                    "requiredIdentities": {
+                      "rule": {
+                        "item": {
+                          "fields": {
+                            "capability": {
+                              "rule": {
+                                "kind": "text"
+                              }
+                            },
+                            "name": {
+                              "rule": {
+                                "kind": "text"
+                              }
+                            }
+                          },
+                          "kind": "object"
+                        },
+                        "kind": "array"
+                      }
+                    }
+                  },
+                  "kind": "object"
+                }
+              },
+              "source": {
+                "rule": {
+                  "kind": "literal",
+                  "values": [
+                    "official",
+                    "held"
+                  ]
+                }
+              }
+            },
+            "kind": "object"
+          }
+        }
+      }
+    }
+  }
+}

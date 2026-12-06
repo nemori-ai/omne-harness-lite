@@ -11,6 +11,7 @@
         "packages/session/session-diagnostics-protocol",
         "packages/agent/agent-contract",
         "packages/agent/agent-cordis-contract",
+        "packages/agent/agent-protocol",
         "packages/context/runtime-context-contract",
         "packages/context/runtime-context-cordis-contract",
         "packages/context/request-context-contract",

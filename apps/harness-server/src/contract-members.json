@@ -2,6 +2,7 @@
   "@omne-harness/access-cordis-contract",
   "@omne-harness/agent-contract",
   "@omne-harness/agent-cordis-contract",
+  "@omne-harness/agent-protocol",
   "@omne-harness/assets-cordis-contract",
   "@omne-harness/assets-protocol",
   "@omne-harness/authorization",
