@@ -148,6 +148,15 @@ export function createServerEntry(input: {
           reject(error)
         }
         created.once('error', failed)
+        const socketPath = config.listenPath
+        if (socketPath !== undefined) {
+          created.listen(socketPath, () => {
+            created.off('error', failed)
+            listening = { address: socketPath, port: 0 }
+            resolve(listening)
+          })
+          return
+        }
         created.listen(config.listenPort, LOOPBACK_ADDRESS, () => {
           created.off('error', failed)
           const address = created.address()

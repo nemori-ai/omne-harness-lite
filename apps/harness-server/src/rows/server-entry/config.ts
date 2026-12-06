@@ -22,6 +22,7 @@ const maxBodyBytes = z.strictObject({
 
 export const serverEntryConfig = z.strictObject({
   listenPort: z.number().int().min(1).max(65535).default(8787),
+  listenPath: z.string().min(1).optional(),
   maxBodyBytes: maxBodyBytes.prefault({}),
   maxInFlightRequests: positive.default(64),
   heartbeatIntervalMs: positive.default(15000),

@@ -1,4 +1,7 @@
+import { mkdtempSync, rmSync } from 'node:fs'
 import { request, type ClientRequest } from 'node:http'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createServerEntry, type AccessDiagnostic } from '../src/index.ts'
 import { baseConfig, send, startEntry, type Entry } from './support/entry.ts'
@@ -133,5 +136,29 @@ describe('the pipeline diagnostics of a call', () => {
     expect(reply.body.byteLength).toBe(0)
     expect(reply.headers.connection).toBe('close')
     expect(diagnostics).toEqual([{ code: 'access.request-fault', ...READ_NOTE }])
+  })
+})
+
+describe('a local socket', () => {
+  it('listens where the assembly names and answers there', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'server-entry-socket-'))
+    const socket = join(root, 'entry.sock')
+    const entry = createServerEntry({ config: baseConfig({ listenPath: socket }) })
+    try {
+      const listening = await entry.start()
+      expect(listening).toEqual({ address: socket, port: 0 })
+      const status = await new Promise<number>((resolve, reject) => {
+        const made = request({ socketPath: socket, path: '/nowhere', method: 'GET' }, answer => {
+          answer.resume()
+          answer.once('end', () => resolve(answer.statusCode ?? 0))
+        })
+        made.once('error', reject)
+        made.end()
+      })
+      expect(status).toBe(404)
+    } finally {
+      await entry.stop()
+      rmSync(root, { recursive: true, force: true })
+    }
   })
 })

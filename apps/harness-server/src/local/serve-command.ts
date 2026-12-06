@@ -16,6 +16,8 @@ import { PathRefused, rolePaths } from './platform-paths.ts'
 import { localServeInputs } from './serve-local.ts'
 import { runSetup } from './setup.ts'
 import { watchProcessFalls } from '../process-fall.ts'
+import { runDaemon } from '../daemon.ts'
+import { declaredProfile } from '../plugin-tree.ts'
 import {
   lineWriter,
   recordLineWriter,
@@ -148,6 +150,9 @@ export type ServeInputs = Readonly<{
   /** Absent: this process assembles whatever the distribution's profile says. */
   role?: ServeRole
   slot?: number
+  /** What the children of a daemon read to assemble the same rows. */
+  distributionPath: string
+  operatorPath?: string
 }>
 
 export async function serveInputs(values: ServeValues): Promise<ServeInputs> {
@@ -196,6 +201,8 @@ export async function serveInputs(values: ServeValues): Promise<ServeInputs> {
   }
   return {
     distribution,
+    distributionPath: values.distribution ?? BUNDLED_DISTRIBUTION,
+    ...(values.operator === undefined ? {} : { operatorPath: values.operator }),
     ...served,
     ...(layer === undefined ? {} : { operator: layer }),
     readinessTimeoutMs,
@@ -229,7 +236,8 @@ export async function serveUntilStopped(
   stopOnStdinClose: boolean,
   extra: Pick<RunServeOptions, 'time' | 'instance' | 'extraPlugins' | 'visibility'> = {},
 ): Promise<number> {
-  const { port, ...rest } = inputs
+  const { port } = inputs
+  const rest = inputs
   const controller = new AbortController()
   const keepAlive = setInterval(() => {}, 1 << 30)
   const requestStop = (reason: string) => controller.abort(reason)
@@ -249,14 +257,18 @@ export async function serveUntilStopped(
   }
   const unwatch = watchProcessFalls(inputs.stateRoot)
   try {
-    const result = await runServe({
+    const common = {
       ...rest,
       ...extra,
       stop: controller.signal,
       controlStop: requestStop,
       write: announce,
       stderr: stderrWriter,
-    })
+    }
+    const result =
+      inputs.role === undefined && declaredProfile(inputs.distribution) === 'daemon'
+        ? await runDaemon({ ...common, port: port ?? 8787 })
+        : await runServe({ ...common, ...(port === undefined ? {} : { port }) })
     return result.exitCode
   } finally {
     unwatch()

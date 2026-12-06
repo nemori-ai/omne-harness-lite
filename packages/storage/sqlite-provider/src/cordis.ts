@@ -4,6 +4,7 @@ import type { SqlStorage } from '@omne-harness/sql-contract'
 import { StorageService, storageHostKey } from '@omne-harness/sql-contract/cordis'
 import { validateConfig, type SqliteStorageConfig } from './config.ts'
 import { createSqliteStorage } from './provider.ts'
+import { connectStorage } from './service.ts'
 
 class SqliteStorageService extends StorageService {
   readonly database: SqlStorage['database']
@@ -52,5 +53,29 @@ export const SqliteStoragePlugin = definePlugin({
     new SqliteStorageService(ctx, created.storage)
     host.attachControl(created.control)
     ctx.effect(() => () => created.control.close({ initiator: 'disposal' }))
+  },
+})
+
+export type StorageServiceConfig = Readonly<{ socket: string }>
+
+/** The storage a worker assembles: the same operations, answered by the storage service of its assembly. */
+export const SqliteStorageServicePlugin = definePlugin({
+  name: 'sqlite-storage-service',
+  Config: {
+    '~standard': {
+      version: 1,
+      vendor: 'omne-harness-sqlite-provider',
+      validate(value: unknown) {
+        const socket = (value as { socket?: unknown } | null)?.socket
+        if (typeof socket !== 'string' || socket === '')
+          return { issues: [{ message: 'socket must name the storage service socket' }] }
+        return { value: { socket } }
+      },
+    },
+  },
+  async apply(ctx, config) {
+    const storage = await connectStorage(config.socket)
+    new SqliteStorageService(ctx, storage)
+    ctx.effect(() => () => storage.close())
   },
 })
