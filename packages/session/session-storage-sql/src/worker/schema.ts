@@ -199,6 +199,13 @@ export const DIRECTORY_CACHE_MIGRATION = Object.freeze({
   id: '017-directory-cache',
 })
 
+// The commit seq the row was last written for; a projection applied out of order does not overwrite it.
+export const DIRECTORY_SEQ_STATEMENTS: readonly string[] = [
+  'ALTER TABLE sl_directory_cache ADD COLUMN seq INTEGER NOT NULL DEFAULT 0',
+]
+
+export const DIRECTORY_SEQ_MIGRATION = Object.freeze({ owner: 'session', id: '018-directory-seq' })
+
 export const ATTEMPT_GRANT_MIGRATION = Object.freeze({
   owner: 'session',
   id: '005-attempt-grant',
