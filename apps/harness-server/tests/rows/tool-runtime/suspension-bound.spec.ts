@@ -9,9 +9,9 @@ import {
   SUSPENSION_COMMAND_BYTES,
   checkSuspensionCommandBound,
 } from '../../../src/rows/tool-runtime/suspension-bound.ts'
-import type { RowId, TreeRow } from '../../../src/types.ts'
+import type { RowId, PluginRow } from '../../../src/types.ts'
 
-function tree(maxCommandBytes: unknown, plugins = ['storageRow', 'toolRecordsRow']): TreeRow[] {
+function tree(maxCommandBytes: unknown, plugins = ['storageRow', 'toolRecordsRow']): PluginRow[] {
   return [
     {
       id: 'storage' as RowId,

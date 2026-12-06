@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 
-it('exports the registry service, the in-process calls service, their keys and defineAccessPlugin', async () => {
+it('exports the registry service, the in-process calls service, the credential calls service, their keys and defineAccessPlugin', async () => {
   const cordis = (await import('@omne-harness/access-cordis-contract/cordis')) as Record<
     string,
     unknown
@@ -8,10 +8,13 @@ it('exports the registry service, the in-process calls service, their keys and d
   expect(Object.keys(cordis).sort()).toEqual([
     'AccessCallsService',
     'AccessRegistryService',
+    'ProtocolCallsService',
     'accessCallsKey',
     'accessRegistryKey',
     'defineAccessPlugin',
+    'protocolCallsKey',
   ])
   expect(cordis['accessRegistryKey']).toBe('accessRegistry')
   expect(cordis['accessCallsKey']).toBe('accessCalls')
+  expect(cordis['protocolCallsKey']).toBe('protocolCalls')
 })

@@ -18,6 +18,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
       'tenantStanding',
       'identityGovernance',
       'standingReservations',
+      'principalStanding',
     ],
     injects: ['storage', 'identityClock'],
   },
@@ -185,6 +186,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
   'usage-access': { injects: ['accessRegistry', 'principalIssuer'] },
   'page-bundle-access': { injects: ['accessRegistry'] },
   'canvas-access': { injects: ['accessRegistry', 'principalIssuer'] },
+  'agent-access': { injects: ['accessRegistry', 'principalIssuer'] },
   'drb-access': { injects: ['accessRegistry', 'principalIssuer'] },
   'interface-access': {
     provides: ['interfaceInspections'],
@@ -219,7 +221,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
     injects: ['runtimeContextTenantBlocks', 'tenantIndependentSettings'],
     phase: 'composition',
   },
-  dynamis: { provides: ['dynamis'] },
+  dynamis: { provides: ['deploymentContributions', 'dynamis'] },
   'asset-categories': { provides: ['assetCategories'], injects: ['dynamis'] },
   'tenant-assets': {
     provides: ['tenantAssets', 'assetPublishing', 'assetManagement', 'assetChanges'],
@@ -712,7 +714,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
     injects: ['session', 'modelStreamReferences', 'modelStreamObservation'],
   },
   'server-entry': {
-    provides: ['accessCalls', 'accessRegistry'],
+    provides: ['accessCalls', 'accessRegistry', 'protocolCalls'],
     injects: ['principalIssuer', 'telemetry', 'dynamis', 'storageSync'],
     phase: 'entry',
   },

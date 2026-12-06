@@ -1,4 +1,4 @@
-import { mkdtempSync, realpathSync } from 'node:fs'
+import { mkdtempSync, readdirSync, realpathSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -25,13 +25,18 @@ afterEach(async () => {
 const encoder = new TextEncoder()
 const display = { title: 'Test', summary: 'A category that exists only in these tests.' }
 
-function category(name: string, directory: boolean, accepts = true): BodyContract {
+function category(
+  name: string,
+  directory: boolean,
+  accepts = true,
+  references: readonly CapabilityId[] = [],
+): BodyContract {
   return {
     category: name,
     schema: { kind: 'null' },
     judge: () => (accepts ? { ok: true } : { ok: false, rejected: 'refused' }),
     deriveDeclarations: () => ({ entries: [] }),
-    references: () => [],
+    references: () => references,
     ...(directory
       ? {
           layout: {
@@ -93,6 +98,16 @@ async function world(packageRoot?: string) {
     point: 'refused.items',
   })
   categories.contribute({ contract: category('bundle', true), display, point: 'bundle.items' })
+  categories.contribute({
+    contract: category('linked', false, true, [id('note', 'b')]),
+    display,
+    point: 'linked.items',
+  })
+  categories.contribute({
+    contract: category('refused-bundle', true, false),
+    display,
+    point: 'refused-bundle.items',
+  })
   const opened = await openWorld({
     categories,
     ...(packageRoot === undefined ? {} : { packageRoot }),
@@ -329,5 +344,268 @@ describe('the tenant publisher answers in the outcomes of the publish service', 
         content: { kind: 'directory', from: files({ 'README.md': 'one' }) },
       }),
     ).toEqual({ kind: 'unavailable' })
+  })
+})
+
+describe('create only (AS-37) and the check (AS-38) on the local assets of a tenant', () => {
+  const KINDS = ['data', 'directory'] as const
+  const of = (kind: (typeof KINDS)[number]) =>
+    kind === 'data'
+      ? {
+          capability: id('note', 'a'),
+          content: (text: string) => ({ kind: 'data', body: read(`{"a":${text}}`) }) as const,
+        }
+      : {
+          capability: id('bundle', 'a'),
+          content: (text: string) =>
+            ({ kind: 'directory', from: files({ 'a.txt': text }) }) as const,
+        }
+  const worldOf = (kind: (typeof KINDS)[number]) => world(kind === 'directory' ? root() : undefined)
+
+  it.each(KINDS)(
+    '%s: a create only of an asset that is there is a conflict, even with the same content, and writes nothing',
+    async kind => {
+      const packages = kind === 'directory' ? root() : undefined
+      const w = await world(packages)
+      const { capability, content } = of(kind)
+      const assetRef = `${capability.category}/${capability.name}`
+      const versions = () =>
+        packages === undefined ? [] : readdirSync(join(packages, 'bundles', 'a')).sort()
+      const first = await w.publisher.publish({
+        operationId: 'p-1',
+        capability,
+        content: content('1'),
+        expect: 'absent',
+      })
+      expect(first).toMatchObject({ kind: 'published', changed: true })
+      const before = await w.owner.readAsset({ assetRef })
+      const placed = versions()
+      expect(placed).toHaveLength(kind === 'directory' ? 1 : 0)
+      for (const [operationId, text] of [
+        ['p-2', '2'],
+        ['p-3', '1'],
+      ] as const)
+        expect(
+          await w.publisher.publish({
+            operationId,
+            capability,
+            content: content(text),
+            expect: 'absent',
+          }),
+        ).toEqual({ kind: 'conflict' })
+      expect(await w.owner.readAsset({ assetRef })).toEqual(before)
+      expect(versions()).toEqual(placed)
+      expect(
+        await w.publisher.publish({ operationId: 'p-4', capability, content: content('2') }),
+      ).toMatchObject({ kind: 'published', changed: true })
+    },
+  )
+
+  it.each(KINDS)(
+    '%s: the same create only sent again answers what it answered, not a conflict',
+    async kind => {
+      const w = await worldOf(kind)
+      const { capability, content } = of(kind)
+      const send = () =>
+        w.publisher.publish({
+          operationId: 'p-1',
+          capability,
+          content: content('1'),
+          expect: 'absent',
+        })
+      const first = await send()
+      expect(first).toMatchObject({ kind: 'published' })
+      expect(await send()).toEqual(first)
+    },
+  )
+
+  it.each(KINDS)(
+    '%s: of two create only at once, one is published and the other is a conflict',
+    async kind => {
+      const w = await worldOf(kind)
+      const { capability, content } = of(kind)
+      const answers = await Promise.all(
+        ['1', '2'].map(text =>
+          w.publisher.publish({
+            operationId: `p-${text}`,
+            capability,
+            content: content(text),
+            expect: 'absent',
+          }),
+        ),
+      )
+      expect(answers.map(answer => answer.kind).sort()).toEqual(['conflict', 'published'])
+    },
+  )
+
+  it.each(KINDS)(
+    '%s: a check answers the version a publish then gets, and nothing is there until that publish',
+    async kind => {
+      const w = await worldOf(kind)
+      const { capability, content } = of(kind)
+      const checked = await w.publisher.check({
+        capability,
+        content: content('1'),
+        expect: 'absent',
+      })
+      if (checked.kind !== 'checked') throw new Error(JSON.stringify(checked))
+      expect(checked.references).toEqual([])
+      expect(await w.owner.readHeldCapability({ capability })).toEqual({ kind: 'absent' })
+      expect(
+        (await w.owner.readAsset({ assetRef: `${capability.category}/${capability.name}` })).kind,
+      ).not.toBe('asset')
+      const published = await w.publisher.publish({
+        operationId: 'p-1',
+        capability,
+        content: content('1'),
+      })
+      expect(published).toMatchObject({ kind: 'published', version: checked.version })
+    },
+  )
+
+  it('a check answers the capabilities the body references, by the contract of its category', async () => {
+    const w = await world()
+    const checked = await w.publisher.check({
+      capability: id('linked', 'a'),
+      content: { kind: 'data', body: read('{"a":1}') },
+    })
+    expect(checked).toMatchObject({ kind: 'checked', references: [id('note', 'b')] })
+  })
+
+  it.each([
+    [
+      'a data body its category refuses',
+      id('refused', 'a'),
+      () => ({ kind: 'data', body: read('{"a":1}') }) as const,
+    ],
+    [
+      'a body that is not read',
+      id('note', 'a'),
+      () => ({ kind: 'data', body: { kind: 'string' } }) as never,
+    ],
+    [
+      'a directory its category refuses',
+      id('refused-bundle', 'a'),
+      () => ({ kind: 'directory', from: files({ 'a.txt': '1' }) }) as const,
+    ],
+    [
+      'a directory over the limits of its layout',
+      id('bundle', 'a'),
+      () =>
+        ({ kind: 'directory', from: files({ 'a.txt': '1', 'b.txt': '2', 'c.txt': '3' }) }) as const,
+    ],
+  ] as const)('a check meets what a publish meets for %s', async (_case, capability, content) => {
+    const checking = await world(root())
+    const checked = await checking.publisher.check({ capability, content: content() })
+    const publishing = await world(root())
+    const published = await publishing.publisher.publish({
+      operationId: 'p-1',
+      capability,
+      content: content(),
+    })
+    expect(checked).toEqual(published)
+    expect(checked.kind).toBe('invalid')
+  })
+
+  it('a check of create only meets the conflict a publish meets once the asset is there', async () => {
+    const w = await world()
+    const capability = id('note', 'a')
+    const content = { kind: 'data', body: read('{"a":1}') } as const
+    await w.publisher.publish({ operationId: 'p-1', capability, content })
+    expect(await w.publisher.check({ capability, content, expect: 'absent' })).toEqual({
+      kind: 'conflict',
+    })
+    expect(await w.publisher.check({ capability, content })).toMatchObject({ kind: 'checked' })
+  })
+})
+
+describe('a check meets what a publish meets before and around its judgment (AS-38)', () => {
+  it('a capability the deployment holds is invalid, held-by-deployment, for the check as for the publish', async () => {
+    const w = await world()
+    await w.owner.publish({
+      operationId: 'deploy-publish',
+      assetRef: 'note/a',
+      expectedRevision: 0,
+      pinned: pinBody({
+        identity: id('note', 'a'),
+        version: 'v1',
+        source: 'deploy',
+        body: read('1'),
+      }),
+    })
+    await w.owner.hold({
+      operationId: 'deploy-hold',
+      holdingRef: 'harness.preinstalled.note.a',
+      scopeRef: 'tenant-a',
+      assetRef: 'note/a',
+      selection: { kind: 'pinned', version: 'v1' },
+      sources: [
+        {
+          sourceId: 'deploy',
+          ownerRef: 'harness-server.release',
+          scope: { kind: 'tenant', subjectRef: 'tenant-a' },
+        },
+      ],
+      grants: [{ sourceId: 'deploy', actions: ['set', 'clear'] }],
+    })
+    const content = { kind: 'data', body: read('{"a":2}') } as const
+    expect(await w.publisher.check({ capability: id('note', 'a'), content })).toEqual({
+      kind: 'invalid',
+      reason: 'held-by-deployment',
+    })
+  })
+
+  it.each(['data', 'directory'] as const)(
+    '%s: a refused content answers its refusal for a create only, though the asset is there',
+    async kind => {
+      const answers = []
+      for (const doing of ['check', 'publish'] as const) {
+        const w = await world(root())
+        const capability = kind === 'data' ? id('note', 'a') : id('bundle', 'a')
+        const good =
+          kind === 'data'
+            ? ({ kind: 'data', body: read('{"a":1}') } as const)
+            : ({ kind: 'directory', from: files({ 'a.txt': '1' }) } as const)
+        const refused =
+          kind === 'data'
+            ? ({ kind: 'data', body: { kind: 'string' } } as never)
+            : ({
+                kind: 'directory',
+                from: files({ 'a.txt': '1', 'b.txt': '2', 'c.txt': '3' }),
+              } as const)
+        await w.publisher.publish({ operationId: 'earlier', capability, content: good })
+        answers.push(
+          doing === 'check'
+            ? await w.publisher.check({ capability, content: refused, expect: 'absent' })
+            : await w.publisher.publish({
+                operationId: 'p-1',
+                capability,
+                content: refused,
+                expect: 'absent',
+              }),
+        )
+      }
+      expect(answers[0]).toEqual(answers[1])
+      expect(answers[0]?.kind).toBe('invalid')
+    },
+  )
+
+  it('a create only whose asset cannot be read answers as the publish would', async () => {
+    const w = await world()
+    const failing = createTenantPublisher(
+      { ...w.owner, readAsset: async () => ({ kind: 'rejected', reason: 'unavailable' }) },
+      'tenant-a',
+    )
+    const capability = id('note', 'a')
+    const content = { kind: 'data', body: read('{"a":1}') } as const
+    const checked = await failing.check({ capability, content, expect: 'absent' })
+    const published = await failing.publish({
+      operationId: 'p-1',
+      capability,
+      content,
+      expect: 'absent',
+    })
+    expect(checked).toEqual(published)
+    expect(checked.kind).not.toBe('checked')
   })
 })

@@ -442,6 +442,22 @@
       "source": "packages/agent/SPEC.md"
     },
     {
+      "id": "packages/agent/agent-protocol",
+      "paths": ["packages/agent/agent-protocol/src/**"],
+      "layer": "contract",
+      "domains": ["agent"],
+      "status": "candidate",
+      "source": "packages/agent/SPEC.md"
+    },
+    {
+      "id": "packages/agent/agent-access",
+      "paths": ["packages/agent/agent-access/src/**"],
+      "layer": "unknown",
+      "domains": ["agent"],
+      "status": "candidate",
+      "source": "packages/agent/SPEC.md"
+    },
+    {
       "id": "packages/model/model-contract",
       "paths": ["packages/model/model-contract/src/**"],
       "layer": "contract",

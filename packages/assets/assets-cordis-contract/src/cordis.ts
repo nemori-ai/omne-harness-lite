@@ -17,6 +17,8 @@ import {
   type CategoryView,
   type TenantManagement,
   type TenantPublishing,
+  type TenantCheckOutcome,
+  type TenantCheckRequest,
   type TenantPublishOutcome,
   type TenantPublishRequest,
 } from '@omne-harness/assets'
@@ -319,6 +321,10 @@ export class AssetPublishingService extends Service implements TenantPublishing<
 
   publish(request: TenantPublishRequest<unknown>): Promise<TenantPublishOutcome> {
     return this.publishing.publish(request)
+  }
+
+  check(request: TenantCheckRequest<unknown>): Promise<TenantCheckOutcome> {
+    return this.publishing.check(request)
   }
 }
 

@@ -1456,6 +1456,11 @@
       "config": {}
     },
     {
+      "id": "agent-access",
+      "plugin": "agentAccessRow",
+      "config": {}
+    },
+    {
       "id": "interface-access",
       "plugin": "interfaceAccessRow",
       "config": {

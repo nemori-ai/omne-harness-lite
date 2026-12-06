@@ -132,7 +132,7 @@ function pendingReasons(
   return { missing, blockedBy }
 }
 
-function describeRow(row: LoadedRow, all: readonly LoadedRow[]): RowState {
+export function describeRow(row: LoadedRow, all: readonly LoadedRow[]): RowState {
   const state = stateOf(row)
   const { missing, blockedBy } =
     state === 'PENDING' ? pendingReasons(row, all) : { missing: [], blockedBy: [] }

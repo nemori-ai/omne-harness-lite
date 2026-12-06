@@ -10,11 +10,12 @@
     "8": "sha256:d30a2a0095699fff0436985464e2986c6a91b82178a01f79ffcbfe9badcd640e",
     "9": "sha256:114b6d63354b2d07630f86489d15a7b0f4e1a4ceb778e5aa71f0794a43303244",
     "10": "sha256:8d32a439ebef10e2da82ad57b94fcbb0bcc37008a4522e238bbdc2ebc6960ab8",
-    "11": "sha256:b43d8af0e77a9dbe4db11f4d296ad20c3597931b6a5279eceb653c761e780460"
+    "11": "sha256:b43d8af0e77a9dbe4db11f4d296ad20c3597931b6a5279eceb653c761e780460",
+    "12": "sha256:73fe4dd60a2770b6b38bc993b94a2f619fa53c2de8fa48423ab4b262e902169a"
   },
   "major": 1,
   "name": "assets",
-  "revision": 11,
+  "revision": 12,
   "rules": {
     "observations": {
       "observe-assets": {
@@ -128,6 +129,16 @@
                 "kind": "text"
               }
             },
+            "expect": {
+              "optional": true,
+              "rule": {
+                "kind": "literal",
+                "values": [
+                  "absent"
+                ]
+              },
+              "since": 12
+            },
             "manifest": {
               "rule": {
                 "item": {
@@ -236,6 +247,147 @@
           },
           "unknown": true
         }
+      },
+      "check-asset": {
+        "body": {
+          "fields": {
+            "category": {
+              "rule": {
+                "kind": "text"
+              }
+            },
+            "content": {
+              "rule": {
+                "kind": "one-of",
+                "rules": [
+                  {
+                    "fields": {
+                      "body": {
+                        "rule": {
+                          "kind": "json"
+                        }
+                      },
+                      "kind": {
+                        "rule": {
+                          "kind": "literal",
+                          "values": [
+                            "data"
+                          ]
+                        }
+                      }
+                    },
+                    "kind": "object"
+                  },
+                  {
+                    "fields": {
+                      "kind": {
+                        "rule": {
+                          "kind": "literal",
+                          "values": [
+                            "upload"
+                          ]
+                        }
+                      },
+                      "upload": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      }
+                    },
+                    "kind": "object"
+                  }
+                ]
+              }
+            },
+            "expect": {
+              "optional": true,
+              "rule": {
+                "kind": "literal",
+                "values": [
+                  "absent"
+                ]
+              },
+              "since": 12
+            },
+            "name": {
+              "rule": {
+                "kind": "text"
+              }
+            },
+            "tenant": {
+              "rule": {
+                "kind": "tenant"
+              }
+            }
+          },
+          "kind": "object"
+        },
+        "effect": "read",
+        "identity": "login",
+        "limit": "input",
+        "outcomes": {
+          "basis-unavailable": true,
+          "conflict": {
+            "fields": {},
+            "kind": "object"
+          },
+          "denied": true,
+          "invalid": {
+            "fields": {
+              "missing": {
+                "optional": true,
+                "rule": {
+                  "item": {
+                    "kind": "text"
+                  },
+                  "kind": "array"
+                }
+              },
+              "reason": {
+                "rule": {
+                  "kind": "string"
+                }
+              }
+            },
+            "kind": "object"
+          },
+          "not-found": {
+            "fields": {},
+            "kind": "object"
+          },
+          "protocol-rejected": true,
+          "succeeded": {
+            "fields": {
+              "references": {
+                "rule": {
+                  "item": {
+                    "fields": {
+                      "category": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      },
+                      "name": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      }
+                    },
+                    "kind": "object"
+                  },
+                  "kind": "array"
+                }
+              },
+              "version": {
+                "rule": {
+                  "kind": "text"
+                }
+              }
+            },
+            "kind": "object"
+          }
+        },
+        "since": 12
       },
       "clear-setting": {
         "body": {
@@ -454,6 +606,16 @@
               "rule": {
                 "kind": "text"
               }
+            },
+            "expect": {
+              "optional": true,
+              "rule": {
+                "kind": "literal",
+                "values": [
+                  "absent"
+                ]
+              },
+              "since": 12
             },
             "name": {
               "rule": {
@@ -5734,6 +5896,16 @@
                           "kind": "text"
                         }
                       },
+                      "expect": {
+                        "optional": true,
+                        "rule": {
+                          "kind": "literal",
+                          "values": [
+                            "absent"
+                          ]
+                        },
+                        "since": 12
+                      },
                       "kind": {
                         "rule": {
                           "kind": "literal",
@@ -5756,6 +5928,16 @@
                         "rule": {
                           "kind": "text"
                         }
+                      },
+                      "expect": {
+                        "optional": true,
+                        "rule": {
+                          "kind": "literal",
+                          "values": [
+                            "absent"
+                          ]
+                        },
+                        "since": 12
                       },
                       "kind": {
                         "rule": {
@@ -5978,6 +6160,161 @@
             ]
           }
         }
+      },
+      "read-asset-version": {
+        "body": {
+          "fields": {
+            "category": {
+              "rule": {
+                "kind": "text"
+              }
+            },
+            "limit": {
+              "optional": true,
+              "rule": {
+                "kind": "count"
+              }
+            },
+            "name": {
+              "rule": {
+                "kind": "text"
+              }
+            },
+            "offset": {
+              "optional": true,
+              "rule": {
+                "kind": "count"
+              }
+            },
+            "path": {
+              "optional": true,
+              "rule": {
+                "kind": "text"
+              }
+            },
+            "tenant": {
+              "rule": {
+                "kind": "tenant"
+              }
+            },
+            "version": {
+              "rule": {
+                "kind": "text"
+              }
+            }
+          },
+          "kind": "object"
+        },
+        "effect": "read",
+        "identity": "login",
+        "limit": "small",
+        "outcomes": {
+          "basis-unavailable": true,
+          "denied": true,
+          "not-found": {
+            "fields": {},
+            "kind": "object"
+          },
+          "protocol-rejected": true,
+          "succeeded": {
+            "kind": "one-of",
+            "rules": [
+              {
+                "fields": {
+                  "body": {
+                    "rule": {
+                      "kind": "json"
+                    }
+                  },
+                  "kind": {
+                    "rule": {
+                      "kind": "literal",
+                      "values": [
+                        "data"
+                      ]
+                    }
+                  }
+                },
+                "kind": "object"
+              },
+              {
+                "fields": {
+                  "entries": {
+                    "rule": {
+                      "item": {
+                        "fields": {
+                          "bytes": {
+                            "rule": {
+                              "kind": "count"
+                            }
+                          },
+                          "digest": {
+                            "rule": {
+                              "kind": "text"
+                            }
+                          },
+                          "path": {
+                            "rule": {
+                              "kind": "text"
+                            }
+                          }
+                        },
+                        "kind": "object"
+                      },
+                      "kind": "array"
+                    }
+                  },
+                  "kind": {
+                    "rule": {
+                      "kind": "literal",
+                      "values": [
+                        "directory"
+                      ]
+                    }
+                  }
+                },
+                "kind": "object"
+              },
+              {
+                "fields": {
+                  "bytes": {
+                    "rule": {
+                      "kind": "count"
+                    }
+                  },
+                  "kind": {
+                    "rule": {
+                      "kind": "literal",
+                      "values": [
+                        "part"
+                      ]
+                    }
+                  },
+                  "next": {
+                    "rule": {
+                      "kind": "one-of",
+                      "rules": [
+                        {
+                          "kind": "count"
+                        },
+                        {
+                          "kind": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "part": {
+                    "rule": {
+                      "kind": "bytes"
+                    }
+                  }
+                },
+                "kind": "object"
+              }
+            ]
+          }
+        },
+        "since": 12
       },
       "remove-asset": {
         "body": {

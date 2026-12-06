@@ -80,6 +80,7 @@ const swapRequest = z.strictObject({
 
 export type SwapInput = Readonly<{
   rows: readonly RowSpec[]
+  external: readonly RowId[]
   loaded: readonly LoadedRow[]
   trust: Trust
   applied: readonly string[]
@@ -224,6 +225,12 @@ export function createSwapper(input: SwapInput) {
   }
 
   async function swap(row: string, directory: string, tell: (line: Line) => void): Promise<void> {
+    if (input.external.includes(row as RowId))
+      return refuse(
+        tell,
+        'external-row',
+        `${row} is an external row: change its directory or configuration and restart`,
+      )
     const spec = input.rows.find(each => each.row.id === row)
     const live = input.loaded.find(each => each.id === row)
     if (spec === undefined || live === undefined)

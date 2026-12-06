@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ConfigError } from '../../src/config-schema.ts'
 import { checkModelRowConsistency } from '../../src/model/consistency.ts'
-import type { TreeRow } from '../../src/types.ts'
+import type { PluginRow } from '../../src/types.ts'
 import { serveOnce } from '../fixtures/serve/harness.ts'
 import { stubPlugin } from '../../src/cordis.ts'
 import { modelHostRow } from '../../src/rows/model-host/index.ts'
@@ -13,11 +13,11 @@ import { modelRowsOperatorConfig } from '../r9/support.ts'
 
 const base = modelRowsOperatorConfig({ storageRoot: 'C:/unused' })
 
-function row(id: string, plugin: string, config: unknown): TreeRow {
-  return { id: id as TreeRow['id'], plugin, config, source: 'distribution' }
+function row(id: string, plugin: string, config: unknown): PluginRow {
+  return { id: id as PluginRow['id'], plugin, config, source: 'distribution' }
 }
 
-function rows(overrides: Partial<Record<string, unknown>> = {}): TreeRow[] {
+function rows(overrides: Partial<Record<string, unknown>> = {}): PluginRow[] {
   return [
     row(
       'session-storage',
@@ -35,7 +35,7 @@ function rows(overrides: Partial<Record<string, unknown>> = {}): TreeRow[] {
   ]
 }
 
-const violating = (candidate: TreeRow[], field: string) => {
+const violating = (candidate: PluginRow[], field: string) => {
   let error: unknown
   try {
     checkModelRowConsistency(candidate)

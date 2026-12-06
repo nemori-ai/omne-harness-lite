@@ -1,9 +1,13 @@
 import type { Context } from '@deepseek-ai/cordis'
-import { accessCallsKey, accessRegistryKey } from '@omne-harness/access-cordis-contract/cordis'
+import {
+  accessCallsKey,
+  accessRegistryKey,
+  protocolCallsKey,
+} from '@omne-harness/access-cordis-contract/cordis'
 import { dynamisKey } from '@omne-harness/dynamis-cordis/cordis'
 import { principalIssuerKey } from '@omne-harness/identity/cordis'
 import { createServerEntry } from '@omne-harness/server-entry'
-import { AccessCallsProvider } from '@omne-harness/server-entry/cordis'
+import { AccessCallsProvider, ProtocolCallsProvider } from '@omne-harness/server-entry/cordis'
 import { telemetryKey } from '@omne-harness/telemetry-cordis-contract/cordis'
 import { OUTBOUND_GATE_KEY, outboundGateOf } from '../../outbound-gate.ts'
 import { defineRow, type RowHandle } from '../../row.ts'
@@ -24,6 +28,7 @@ async function build(ctx: Context, raw: unknown): Promise<RowHandle> {
     },
   })
   new AccessCallsProvider(ctx, input => entry.call(input))
+  new ProtocolCallsProvider(ctx, input => entry.callWithProof(input))
   ctx.effect(() => () => entry.stop(), 'server-entry.listener')
   return {
     async start() {
@@ -43,10 +48,12 @@ export const serverEntryRow = defineRow({
   implementation: 'real',
   swap: { way: 'restart', why: "it holds the server's listening port" },
   manifest: {
-    provides: [accessRegistryKey, accessCallsKey],
+    provides: [accessRegistryKey, accessCallsKey, protocolCallsKey],
     injects: [...INJECT],
     sameProviderGroup: null,
   },
+  contracts: { [protocolCallsKey]: `${protocolCallsKey}/1` },
+  forExternalRows: [protocolCallsKey],
   lifecycle: { kind: 'body', phase: 'entry' },
   Config: serverEntryConfig,
   body: build,

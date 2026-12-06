@@ -170,6 +170,7 @@ export function services(categories = createCategoryPoint()) {
     return answer
   }
   const publishing: TenantPublishing<unknown> = {
+    check: async () => ({ kind: 'unavailable' }),
     async publish(request) {
       const { tenant, principal, operationId, capability, content } = request
       calls.push({ method: 'publish', tenant, principal, operationId })

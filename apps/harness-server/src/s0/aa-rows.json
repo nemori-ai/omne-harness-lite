@@ -140,6 +140,7 @@
     "model-access",
     "usage-access",
     "canvas-access",
+    "agent-access",
     "interface-access",
     "plugin-access",
     "plugin-host",
@@ -777,6 +778,14 @@
     {
       "row": "canvas-access",
       "names": [
+        "principalIssuer",
+        "tenantStanding"
+      ]
+    },
+    {
+      "row": "agent-access",
+      "names": [
+        "definitionMappings",
         "principalIssuer",
         "tenantStanding"
       ]

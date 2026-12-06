@@ -7,6 +7,7 @@ import {
   judgePackageContent,
   packageDigest,
   pinBody,
+  referencesOf,
   type CapabilityId,
   type CategoryContracts,
   type JsonValue,
@@ -16,6 +17,7 @@ import {
   type PackageReader,
   type PackageRejection,
   type PackageSourceFailure,
+  type PublishExpectation,
   type Publisher,
 } from '@omne-harness/assets'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
@@ -56,6 +58,10 @@ export type PackagePublishResult =
   | Readonly<{ kind: 'conflict' }>
   | Readonly<{ kind: 'unknown'; operationId: string }>
 
+export type PackageCheckResult =
+  | Readonly<{ kind: 'checked'; version: string; references: readonly CapabilityId[] }>
+  | Readonly<{ kind: 'rejected'; rejection: PackageRejection }>
+
 export type PackageRecovery = Readonly<{
   discarded: number
   deferred: readonly CapabilityId[]
@@ -71,7 +77,10 @@ export interface PublishedPackages {
     operationId: string
     holding: PackageHolding
     publisher?: Publisher
+    expect?: PublishExpectation | undefined
   }): Promise<PackagePublishResult>
+  /** The judgment `publish` makes of this directory, short of staging it; it writes nothing (AS-38). */
+  check(input: { capability: CapabilityId; from: PackageReader }): Promise<PackageCheckResult>
   reader(input: { assetRef: string; version: string }): PackageReader
   recover(): Promise<PackageRecovery>
 }
@@ -186,6 +195,33 @@ type PackageDisk = Readonly<{
   swap(staging: string, final: string, category: string): Promise<void>
 }>
 
+/** What a publish of this directory and its check both judge, in this order, before anything is staged. */
+async function judgedPackage(
+  shared: Shared,
+  capability: CapabilityId,
+  from: PackageReader,
+): Promise<
+  Outcome<
+    Readonly<{
+      root: string
+      layout: PackageLayout
+      manifest: PackageManifest
+      version: string
+      body: JsonValue
+    }>,
+    PackageRejection
+  >
+> {
+  const { root, categories } = shared
+  if (root === undefined) return fail({ kind: 'not-configured' })
+  const contract = categories.lookup(capability.category)
+  if (contract === undefined) return fail({ kind: 'unknown-category' })
+  const layout = contract.layout
+  if (layout === undefined) return fail({ kind: 'not-a-directory-category' })
+  const judged = await judgePackageContent(contract, from, capability.name)
+  return 'ok' in judged ? succeed({ ...judged.ok, root, layout }) : judged
+}
+
 function finalOf(root: string, layout: PackageLayout, name: string, version: string): string {
   return join(root, layout.namespace, name, versionDirectoryName(version))
 }
@@ -251,18 +287,13 @@ function packagePublisher(
   disk: PackageDisk,
   afterStep: ((step: PackageStep) => void | Promise<void>) | undefined,
 ): (request: PublishRequest) => Promise<PackagePublishResult> {
-  const { root, holdingScope, categories, records } = shared
+  const { holdingScope, records } = shared
 
   async function validate(request: PublishRequest): Promise<Outcome<Prepared, PackageRejection>> {
     const { capability, from } = request
-    if (root === undefined) return fail({ kind: 'not-configured' })
-    const contract = categories.lookup(capability.category)
-    if (contract === undefined) return fail({ kind: 'unknown-category' })
-    const layout = contract.layout
-    if (layout === undefined) return fail({ kind: 'not-a-directory-category' })
-    const judged = await judgePackageContent(contract, from, capability.name)
+    const judged = await judgedPackage(shared, capability, from)
     if (!('ok' in judged)) return judged
-    const { manifest, version, body } = judged.ok
+    const { root, layout, manifest, version, body } = judged.ok
     return succeed({
       staging: join(root, STAGING, digest(request.operationId)),
       manifest,
@@ -297,13 +328,17 @@ function packagePublisher(
     const ref = publishedAssetRef(capability)
     const revision = await records.readAssetRevision(ref)
     if (!('ok' in revision)) return rejected({ kind: 'record-rejected', reason: revision.failure })
-    const failed = await swapIn(prepared.ok, request)
-    if (failed !== undefined) return failed
+    // A create only of an asset that is there swaps nothing in: its receipt, if any, answers it.
+    const createOnly = request.expect === 'absent'
+    if (!createOnly || revision.ok === 0) {
+      const failed = await swapIn(prepared.ok, request)
+      if (failed !== undefined) return failed
+    }
     const { version, body } = prepared.ok
     const recorded = await records.publishAndHold({
       operationId,
       assetRef: ref,
-      expectedRevision: revision.ok,
+      expectedRevision: createOnly ? 0 : revision.ok,
       pinned: pinBody({ identity: capability, version, source: SOURCE, body }),
       holding: { scopeRef: holdingScope, ...request.holding },
       ...(request.publisher === undefined ? {} : { publisher: request.publisher }),
@@ -450,6 +485,20 @@ async function mismatchedIn(root: string): Promise<CapabilityId[]> {
   return [...found.values()]
 }
 
+function packageCheck(shared: Shared): PublishedPackages['check'] {
+  return async ({ capability, from }) => {
+    const judged = await judgedPackage(shared, capability, from)
+    if (!('ok' in judged)) return { kind: 'rejected', rejection: judged.failure }
+    const { version, body } = judged.ok
+    const pinned = pinBody({ identity: capability, version, source: SOURCE, body })
+    const references = await referencesOf(shared.categories, {
+      assetRef: publishedAssetRef(capability),
+      pinned,
+    })
+    return { kind: 'checked', version, references }
+  }
+}
+
 export function createPublishedPackages(input: {
   root: string | undefined
   holdingScope: string
@@ -470,6 +519,7 @@ export function createPublishedPackages(input: {
         return { kind: 'unknown', operationId: request.operationId }
       }
     },
+    check: packageCheck(shared),
     reader: request => packageReader(shared, request),
     recover: packageRecovery(shared),
     locate: request => locatePackage(shared, request),

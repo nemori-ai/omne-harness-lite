@@ -60,6 +60,10 @@ describe('the bodies of media/v1 go to the wire and back unchanged', () => {
     ],
     ['describe-media', { tenant, ref }],
     ['prepare-media', { tenant, ref }],
+    [
+      'hold-media',
+      { tenant, ref, holder: { work: 'dataset-1', position: 'data', purpose: 'dataset' } },
+    ],
   ] as const)('%s', (name, body) => {
     expectRoundTrip(operations[name].body, body)
   })
@@ -109,6 +113,11 @@ describe('the bodies of media/v1 go to the wire and back unchanged', () => {
     ['read-media-page', { tenant, ref: { ...ref, extra: 'x' }, offset: 0, limit: 10 }],
     ['read-media-page', { tenant, ref, offset: 0, limit: 10, target: { maxBytes: 1 } }],
     ['describe-media', { tenant, ref: { ...ref, bytes: 39458 } }],
+    ['hold-media', { tenant, ref, holder: { work: 'w', position: 'p' } }],
+    [
+      'hold-media',
+      { tenant, ref, holder: { owner: 'session/v1', work: 'w', position: 'p', purpose: 'q' } },
+    ],
   ] as const)('%s refuses a body outside its rule', (name, body) => {
     expect(readSample(operations[name].body, body).ok).toBe(false)
   })
@@ -165,6 +174,9 @@ describe('the outcomes of media/v1 go to the wire and back unchanged', () => {
     ],
     ['describe-media', 'not-found', {}],
     ['prepare-media', 'not-found', {}],
+    ['hold-media', 'succeeded', { facts: image }],
+    ['hold-media', 'succeeded', { facts: voice }],
+    ['hold-media', 'not-found', {}],
   ] as const)('%s %s %j', (name, outcome, body) => {
     const outcomes = operations[name].outcomes as Record<string, unknown>
     expectRoundTrip(outcomes[outcome] as never, body)

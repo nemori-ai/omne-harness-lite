@@ -2,11 +2,12 @@
   "digests": {
     "1": "sha256:1f42c623564cf38a98a2fd49b951191f8adcd2c0fb0411a4a3e15b578ec4612a",
     "2": "sha256:bc4bc9d2f5a6dcb6ad35e014a026622a985e8c7aca361562f119fdb4388924a7",
-    "3": "sha256:403cc767024ac4e39daf1158f45f2cbb0fb491ebbe829f96f34a36433c41508a"
+    "3": "sha256:403cc767024ac4e39daf1158f45f2cbb0fb491ebbe829f96f34a36433c41508a",
+    "4": "sha256:19d88ac931206aeaf4657e1821078e416790e2164968dd6fd5436d700d68a4e0"
   },
   "major": 1,
   "name": "media",
-  "revision": 3,
+  "revision": 4,
   "rules": {
     "observations": {
       "observe-media": {
@@ -984,6 +985,163 @@
             "kind": "object"
           }
         }
+      },
+      "hold-media": {
+        "body": {
+          "fields": {
+            "holder": {
+              "rule": {
+                "fields": {
+                  "position": {
+                    "rule": {
+                      "kind": "text"
+                    }
+                  },
+                  "purpose": {
+                    "rule": {
+                      "kind": "text"
+                    }
+                  },
+                  "work": {
+                    "rule": {
+                      "kind": "text"
+                    }
+                  }
+                },
+                "kind": "object"
+              }
+            },
+            "ref": {
+              "rule": {
+                "fields": {
+                  "bytes": {
+                    "rule": {
+                      "kind": "text"
+                    }
+                  },
+                  "digest": {
+                    "rule": {
+                      "kind": "text"
+                    }
+                  },
+                  "key": {
+                    "rule": {
+                      "kind": "text"
+                    }
+                  },
+                  "mediaType": {
+                    "rule": {
+                      "kind": "text"
+                    }
+                  },
+                  "storage": {
+                    "rule": {
+                      "kind": "text"
+                    }
+                  }
+                },
+                "kind": "object"
+              }
+            },
+            "tenant": {
+              "rule": {
+                "kind": "tenant"
+              }
+            }
+          },
+          "kind": "object"
+        },
+        "countsAsAccess": true,
+        "effect": "commit",
+        "identity": "login",
+        "limit": "small",
+        "outcomes": {
+          "basis-unavailable": true,
+          "denied": true,
+          "not-found": {
+            "fields": {},
+            "kind": "object"
+          },
+          "protocol-rejected": true,
+          "succeeded": {
+            "fields": {
+              "facts": {
+                "rule": {
+                  "kind": "one-of",
+                  "rules": [
+                    {
+                      "fields": {
+                        "heightPixels": {
+                          "rule": {
+                            "kind": "count"
+                          }
+                        },
+                        "kind": {
+                          "rule": {
+                            "kind": "literal",
+                            "values": [
+                              "image"
+                            ]
+                          }
+                        },
+                        "widthPixels": {
+                          "rule": {
+                            "kind": "count"
+                          }
+                        }
+                      },
+                      "kind": "object"
+                    },
+                    {
+                      "fields": {
+                        "channels": {
+                          "rule": {
+                            "kind": "count"
+                          }
+                        },
+                        "durationMs": {
+                          "rule": {
+                            "kind": "count"
+                          }
+                        },
+                        "kind": {
+                          "rule": {
+                            "kind": "literal",
+                            "values": [
+                              "voice"
+                            ]
+                          }
+                        },
+                        "sampleRate": {
+                          "rule": {
+                            "kind": "count"
+                          }
+                        }
+                      },
+                      "kind": "object"
+                    },
+                    {
+                      "fields": {
+                        "kind": {
+                          "rule": {
+                            "kind": "literal",
+                            "values": [
+                              "file"
+                            ]
+                          }
+                        }
+                      },
+                      "kind": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "kind": "object"
+          },
+          "unknown": true
+        },
+        "since": 4
       },
       "prepare-media": {
         "body": {

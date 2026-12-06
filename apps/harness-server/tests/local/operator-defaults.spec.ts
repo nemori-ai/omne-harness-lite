@@ -16,7 +16,8 @@ import {
 } from '@omne-harness/tool-contract/provider'
 import { SEARCH_RANKING } from '../../src/entry/search-ranking.ts'
 import { resolveLocations } from '../../src/local/locations.ts'
-import { captureShellEnvironment, isSecretName } from '../../src/local/settings.ts'
+import { captureShellEnvironment, isSecretName, parseSettings } from '../../src/local/settings.ts'
+import { loadTree } from '../../src/plugin-tree.ts'
 import {
   LOCAL_CONCURRENT_MODEL_CALLS,
   LOCAL_DIAGNOSTICS_KINDS,
@@ -25,6 +26,7 @@ import {
   LOCAL_HISTORY_KINDS,
   WINDOWS_POWERSHELL_PRELUDE,
   LocalProfileError,
+  externalRowInserts,
   localOperatorLayer,
   shellArguments,
   storageCloseDeadlineMs,
@@ -625,5 +627,44 @@ describe('storageCloseDeadlineMs', () => {
   ])('D = %i gives %i, never above D', (deadline, close) => {
     expect(storageCloseDeadlineMs(deadline)).toBe(close)
     expect(storageCloseDeadlineMs(deadline)).toBeLessThanOrEqual(deadline)
+  })
+})
+
+describe('external rows of the local settings', () => {
+  const lastRelease = distribution.rows.at(-1)!.id
+  const ext = [
+    { id: 'ext-a', directory: '/versions/a', config: {} },
+    { id: 'ext-b', directory: '/versions/b', config: { k: 1 } },
+  ]
+
+  it('the settings file may list external rows; a relative directory is not valid', () => {
+    const settings = { ...input('linux').settings, externalRows: ext }
+    expect(parseSettings(settings)).toEqual({ kind: 'read', settings })
+    const relative = parseSettings({
+      ...settings,
+      externalRows: [{ id: 'ext', directory: 'versions/a', config: {} }],
+    })
+    expect(relative).toMatchObject({ kind: 'invalid' })
+  })
+
+  it('each becomes an insert after the last release row, in the order listed', () => {
+    expect(externalRowInserts(distribution, ext)).toEqual([
+      { kind: 'insert', after: lastRelease, row: ext[0] },
+      { kind: 'insert', after: 'ext-a', row: ext[1] },
+    ])
+    expect(externalRowInserts(distribution, [])).toEqual([])
+  })
+
+  it('the tree gets them after every release row and keeps the release rows as they were', () => {
+    const allowlist = [...new Set(distribution.rows.map(row => row.plugin))]
+    const plain = loadTree(distribution, { ops: [] }, allowlist)
+    const tree = loadTree(distribution, { ops: externalRowInserts(distribution, ext) }, allowlist)
+    expect(tree.rows.slice(0, -2)).toEqual(plain.rows)
+    expect(tree.rows.slice(-2).map(row => row.id)).toEqual(['ext-a', 'ext-b'])
+    expect(tree.named).toEqual(['/versions/a', '/versions/b'])
+  })
+
+  it('a distribution without rows takes no external row', () => {
+    expect(() => externalRowInserts({ rows: [] }, ext)).toThrow(LocalProfileError)
   })
 })
