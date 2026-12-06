@@ -1,10 +1,10 @@
 // @module-tag slow
 import { randomBytes } from 'node:crypto'
 import { spawn } from 'node:child_process'
-import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { freePort, serverBin } from '../r9/support.ts'
+import { cliBin, freePort, serverBin } from '../r9/support.ts'
 
 const memberDir = new URL('../..', import.meta.url).pathname
 const bundled = JSON.parse(
@@ -113,6 +113,17 @@ describe('the daemon profile', () => {
     writeFileSync(singleDistribution, JSON.stringify({ ...bundled, profile: 'single' }))
 
     const served = await serve(env, daemonDistribution, port, async () => {
+      // A real operation of a protocol, through the daemon's front door to the worker.
+      const cliHome = join(root, 'cli-daemon')
+      mkdirSync(cliHome)
+      const registered = await run(
+        cliBin,
+        ['register', '--login-identifier', 'daemon-flow'],
+        { ...env, OMNE_HOME: cliHome },
+        'a-test-password\n',
+      )
+      expect(registered.code, registered.stderr).toBe(0)
+      expect(JSON.parse(registered.stdout || '{}')).toMatchObject({ outcome: 'succeeded' })
       const answer = await new Promise<number>((resolve, reject) => {
         const request = spawn(
           process.execPath,

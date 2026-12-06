@@ -20,7 +20,7 @@ import {
 import { entryObjects as releaseEntryObjects } from './entry/index.ts'
 import { wayOf, type SwapWay } from '@omne-harness/assembly'
 import { RowSupervisor } from '@omne-harness/assembly-cordis/cordis'
-import { probeDurableFiles, serveStorage } from '@omne-harness/sqlite-provider'
+import { durabilityLevels, probeDurableFiles, serveStorage } from '@omne-harness/sqlite-provider'
 import type { SqlStorage } from '@omne-harness/sql-contract'
 import { rmSync } from 'node:fs'
 import { rolePaths } from './local/platform-paths.ts'
@@ -730,7 +730,7 @@ async function startAndReport(
     profile: 'real',
     scope: 'serving',
     accepting: startCode === 0,
-    durability,
+    durability: { ...durability, levels: durabilityLevels() },
     enabledRows: input.enabledRows,
     outcome:
       starts === undefined
