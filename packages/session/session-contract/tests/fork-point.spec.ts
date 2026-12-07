@@ -1,13 +1,18 @@
 import { describe, expect, it } from 'vitest'
+import { judgeMessage, type Message } from '@omne-harness/message'
 import {
+  forkPointAtEnd,
   forkPointBefore,
   forkPointText,
+  forkRowOf,
   judgeForkPoint,
   ownPositionAfter,
   parseForkPoint,
+  settledAt,
   type ForkFacts,
   type ForkPoint,
 } from '@omne-harness/session-contract'
+import { answering, asking } from './fork-scene.ts'
 
 const POINT: ForkPoint = { epoch: 'key/epoch:0', upper: '4', position: '40' }
 const FACTS: ForkFacts = {
@@ -162,5 +167,72 @@ describe('a fork point travels as one text', () => {
     const bad = ['', '[]', '["e","1"]', '["e","1","2","3"]', '[1,"1","2"]', '["e",1,"2"]']
     for (const value of [...bad, '["e","1",2]', '{"epoch":"e"}', 'null'])
       expect(parseForkPoint(value)).toBeNull()
+  })
+})
+
+const VISIBLE = { toHuman: true, toModel: true }
+function said(role: 'user' | 'system_reminder' | 'assistant', name: string): Message {
+  const judged = judgeMessage({
+    id: 'msg_abcdefghijklmnopqrstuv',
+    role,
+    blocks: [{ kind: 'text', id: name, text: name, visibility: VISIBLE }],
+  })
+  if (!('ok' in judged)) throw new Error(`the ${role} fixture is invalid`)
+  return judged.ok
+}
+
+/** The newest rows up to the point, ending in each kind of row the upper bound can be. */
+const UPPER_ROWS: Readonly<Record<string, readonly Message[]>> = {
+  'a delivered input': [asking('a', ['c1']), answering('c1'), said('user', 'u')],
+  'a reminder': [asking('a', ['c1']), answering('c1'), said('system_reminder', 'r')],
+  'the last result of parallel calls': [
+    asking('a', ['c1', 'c2']),
+    answering('c1'),
+    answering('c2'),
+  ],
+  'an assistant message without calls': [said('user', 'u'), said('assistant', 'a')],
+  'an assistant message with a call': [said('user', 'u'), asking('a', ['c1'])],
+}
+const SETTLED = new Set(Object.keys(UPPER_ROWS).filter(name => !name.includes('with a call')))
+const NEXT = ['assistant', 'tool', 'user', 'system_reminder', null] as const
+
+const THIRD_CELLS = Object.entries(UPPER_ROWS).flatMap(([upper, messages]) =>
+  NEXT.map(next => ({
+    upper,
+    next,
+    facts: { next, settled: settledAt(messages.map(forkRowOf), '4') },
+    answer:
+      next === 'assistant' || (next !== 'tool' && SETTLED.has(upper))
+        ? 'boundary'
+        : 'not-a-boundary',
+  })),
+)
+
+describe('a fork point after rows whose every call is answered, and before no result (SF-4)', () => {
+  it.each(THIRD_CELLS)('the upper row is $upper, the next is $next', cell => {
+    expect(judgeForkPoint(POINT, { ...FACTS, ...cell.facts })).toEqual(cell.answer)
+  })
+
+  it('is not settled while a result of the last assistant message is missing, or the rows reach back to none', () => {
+    const rowsOf = (messages: readonly Message[]) => messages.map(forkRowOf)
+    const pending = rowsOf([said('user', 'u'), asking('a', ['c1', 'c2']), answering('c1')])
+    const results = rowsOf([answering('c1'), answering('c2'), said('user', 'u')])
+    expect([settledAt(pending, '3'), settledAt(results, '9'), settledAt(results, '3')]).toEqual([
+      false,
+      false,
+      true,
+    ])
+  })
+
+  it('names the end of a view only while no call of it waits, with the tail of the log', () => {
+    const rows = [said('user', 'u'), asking('a', ['c1'])].map(forkRowOf)
+    const done = [...rows, forkRowOf(answering('c1'))]
+    expect(forkPointAtEnd('key/epoch:0', { upper: '3', rows: done }, '44')).toEqual({
+      epoch: 'key/epoch:0',
+      upper: '3',
+      position: '44',
+    })
+    expect(forkPointAtEnd('key/epoch:0', { upper: '2', rows }, '44')).toBeNull()
+    expect(forkPointAtEnd('key/epoch:0', { upper: '0', rows: [] }, '44')).toBeNull()
   })
 })

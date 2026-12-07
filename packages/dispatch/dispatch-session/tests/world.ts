@@ -6,6 +6,7 @@ import type {
   HistoryPage,
   InputFate,
   Modes,
+  SavedModelSelection,
   SessionFailure,
   WorkSnapshot,
 } from '@omne-harness/session-contract'
@@ -50,6 +51,7 @@ type Scripted = {
   fates: Map<string, Called<InputFate> | Error>
   cancel: Called<unknown> | Error
   pages: (Called<HistoryPage> | Error)[]
+  selection: PortRead<SavedModelSelection | null> | Error
 }
 
 export function world() {
@@ -61,6 +63,7 @@ export function world() {
     fates: new Map(),
     cancel: { ok: null },
     pages: [],
+    selection: { kind: 'read', value: null },
   }
   const calls: { name: string; input: unknown }[] = []
   const answer = async <T>(name: string, input: unknown, value: T | Error): Promise<T> => {
@@ -79,6 +82,7 @@ export function world() {
     cancelRun: input => answer('cancelRun', input, script.cancel),
     history: input => answer('history', input, script.pages.shift() ?? denied),
     forkPoint: input => answer('forkPoint', input, { kind: 'unavailable' } as const),
+    modelSelection: input => answer('modelSelection', input, script.selection),
   }
   const sessions = createDispatchSessions(port)
   const made = (name: string) => calls.filter(call => call.name === name).map(call => call.input)

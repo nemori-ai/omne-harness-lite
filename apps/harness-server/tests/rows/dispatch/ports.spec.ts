@@ -11,9 +11,12 @@ import {
   createDispatchAuthority,
   definitionsOf,
   lateCopies,
+  lateDefaultModels,
   lateSessions,
   lateWaits,
+  modelChoicesOf,
 } from '../../../src/rows/dispatch/ports.ts'
+import type { ModelTargetCheck, ModelTargets } from '@omne-harness/session-access'
 import { SESSION_WORK_COMPONENT } from '../../../src/rows/tool-runtime/session-work.ts'
 import { definition, layersOf } from '../agent-loops/loop-layers.ts'
 import type { LoopLayers } from '../../../src/rows/agent-loops/catalog.ts'
@@ -412,9 +415,11 @@ describe('the ports the contributing rows mount', () => {
       copies: null,
       reports: null,
       turns: null,
+      defaultModels: null,
     }
     const sessions = lateSessions(holder)
     expect(await sessions.row(T, S)).toEqual({ kind: 'unavailable' })
+    expect(await sessions.modelOf(T, S)).toEqual({ kind: 'unavailable' })
     expect(await sessions.startFate(T, started)).toEqual({ kind: 'unavailable' })
     expect(await sessions.has(T, S, 'report/x')).toEqual({ kind: 'unavailable' })
     expect(await sessions.create(T, {} as never)).toEqual({ kind: 'unknown' })
@@ -424,6 +429,28 @@ describe('the ports the contributing rows mount', () => {
     expect(sessions.sessionOf(T, D)).toMatch(/^[0-9a-f]{64}$/u)
   })
 
+  it('cannot read the default model of a definition while the row that knows Session is not started, and asks it when it is (C104)', async () => {
+    const holder: DispatchHolder = {
+      sessions: null,
+      waits: null,
+      copies: null,
+      reports: null,
+      turns: null,
+      defaultModels: null,
+    }
+    const defaults = lateDefaultModels(holder)
+    expect(await defaults(A, 'coding', S)).toEqual(undefined)
+    const asked: unknown[] = []
+    holder.defaultModels = async (...input) => {
+      asked.push(input)
+      return 'gpt-default'
+    }
+    expect(await defaults(A, 'coding', S)).toEqual('gpt-default')
+    expect(asked).toEqual([[A, 'coding', S]])
+    holder.defaultModels = null
+    expect(await defaults(A, 'coding', S)).toEqual(undefined)
+  })
+
   it('reads the mounted port at each call, so a row that comes and goes is seen', async () => {
     const holder: DispatchHolder = {
       sessions: null,
@@ -431,6 +458,7 @@ describe('the ports the contributing rows mount', () => {
       copies: null,
       reports: null,
       turns: null,
+      defaultModels: null,
     }
     const sessions = lateSessions(holder)
     const waits = lateWaits(holder)
@@ -457,6 +485,7 @@ describe('the ports the contributing rows mount', () => {
       copies: null,
       reports: null,
       turns: null,
+      defaultModels: null,
     }
     const copies = lateCopies(holder)
     expect(await copies.moment(T, S, 'call-1')).toEqual({ kind: 'unavailable' })
@@ -524,5 +553,89 @@ describe('the workflow definition a name stands for, as the tenant of the dispat
     expect(await of('triage', async () => undefined)).toEqual({ kind: 'unavailable' })
     expect(await of('triage', held('candidates'))).toEqual({ kind: 'unavailable' })
     expect(await of('asking')).toEqual({ kind: 'unavailable' })
+  })
+})
+
+describe('whether a dispatched session may start on a model, judged as selecting a model in a session is (C104)', () => {
+  const BASIS = { owner: 'model-profiles', record: 'gpt-x', revision: '1', digest: 'd'.repeat(64) }
+  const SELECTABLE: ModelTargetCheck = {
+    kind: 'selectable',
+    credential: 'available',
+    reasoningEfforts: ['low', 'high'],
+    basis: BASIS,
+  }
+  function choices(answer: ModelTargetCheck | 'throws' | 'absent', fallback?: string | null) {
+    const asked: Parameters<ModelTargets['check']>[0][] = []
+    const targets: ModelTargets = {
+      async check(input) {
+        asked.push(input)
+        if (answer === 'throws') throw new Error('down')
+        return answer as ModelTargetCheck
+      },
+    }
+    const port = modelChoicesOf({
+      targets: () => (answer === 'absent' ? undefined : targets),
+      defaultOf: async () => fallback,
+    })
+    return { port, asked }
+  }
+  const asking = (route: string | null, effort: 'low' | 'xhigh' | null, forked = false) => ({
+    route,
+    effort,
+    agent: 'helper',
+    forked,
+  })
+  const subject = work(A)
+
+  it('fits with the judgment of the route for the caller and its tenant; a fork is judged with the history of the dispatcher', async () => {
+    const { port, asked } = choices(SELECTABLE)
+    expect(await port.check(ctx(subject), asking('gpt-x', 'low'))).toEqual({
+      kind: 'read',
+      value: { kind: 'fits', name: 'gpt-x', basis: BASIS },
+    })
+    await port.check(ctx(subject), asking('gpt-x', null, true))
+    expect(asked).toEqual([
+      { principal: subject, tenant: A, route: 'gpt-x' },
+      { principal: subject, tenant: A, route: 'gpt-x', session: 'session-1' },
+    ])
+  })
+
+  it('judges an effort alone on the default model of the definition, and says when the definition names none', async () => {
+    const { port, asked } = choices(SELECTABLE, 'gpt-default')
+    expect(await port.check(ctx(subject), asking(null, 'high' as never))).toEqual({
+      kind: 'read',
+      value: { kind: 'fits', name: 'gpt-default', basis: BASIS },
+    })
+    expect(asked.map(item => item.route)).toEqual(['gpt-default'])
+    expect(await choices(SELECTABLE, null).port.check(ctx(subject), asking(null, 'low'))).toEqual({
+      kind: 'read',
+      value: {
+        kind: 'unfit',
+        detail: 'the agent definition helper names no model to set the reasoning effort on',
+      },
+    })
+  })
+
+  it('does not fit a route that is not selectable, or an effort it does not support, and says which', async () => {
+    const refused: ModelTargetCheck = { kind: 'refused', reason: 'withdrawn' }
+    expect(await choices(refused).port.check(ctx(subject), asking('gpt-gone', null))).toEqual({
+      kind: 'read',
+      value: { kind: 'unfit', detail: 'model gpt-gone is not selectable: withdrawn' },
+    })
+    expect(await choices(SELECTABLE).port.check(ctx(subject), asking('gpt-x', 'xhigh'))).toEqual({
+      kind: 'read',
+      value: { kind: 'unfit', detail: 'model gpt-x does not support the reasoning effort xhigh' },
+    })
+  })
+
+  it('is unavailable while the check cannot answer, is not mounted, or the default cannot be read: nothing is assumed', async () => {
+    const unavailable = { kind: 'unavailable' }
+    for (const answer of [{ kind: 'unavailable' } as const, 'throws', 'absent'] as const)
+      expect(await choices(answer).port.check(ctx(subject), asking('gpt-x', null))).toEqual(
+        unavailable,
+      )
+    expect(
+      await choices(SELECTABLE, undefined).port.check(ctx(subject), asking(null, 'low')),
+    ).toEqual(unavailable)
   })
 })

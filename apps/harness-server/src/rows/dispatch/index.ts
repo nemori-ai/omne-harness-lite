@@ -53,12 +53,15 @@ import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
 import { dispatchHolder } from './holder.ts'
 import {
   lateCopies,
+  lateDefaultModels,
   createDispatchAuthority,
   definitionsOf,
   lateReports,
   lateSessions,
   lateWaits,
+  modelChoicesOf,
 } from './ports.ts'
+import { modelTargets } from '../session-access/model-targets.ts'
 
 export const dispatchConfig = z.strictObject({ policy: dispatchPolicySchema })
 const PARTICIPANTS = [dispatchPersistenceParticipant]
@@ -151,6 +154,10 @@ export const dispatchRow = defineRow({
           },
           tenant => workflowLayersOf({ tenant }),
         ),
+        models: modelChoicesOf({
+          targets: () => modelTargets(ctx, () => toolRuntimeHolder(ctx).workPrincipals()),
+          defaultOf: lateDefaultModels(holder),
+        }),
       },
       clock: { now: nowOf(ctx) },
       timers: runTimeOf(ctx),

@@ -26,6 +26,8 @@ export type BoundLoops = Readonly<{
   current(): LoopsReply<string | null>
   /** Selects a loop for the next runs of the session; `default` names the built-in loop. */
   use(name: string): LoopsReply<'selected' | 'unchanged'>
+  /** Clears the selection of the session: its next runs take the loop of its Agent definition. */
+  clear(): LoopsReply<'cleared' | 'unchanged'>
 }>
 
 const attachments = new WeakMap<ToolExecutionContext, BoundLoops>()

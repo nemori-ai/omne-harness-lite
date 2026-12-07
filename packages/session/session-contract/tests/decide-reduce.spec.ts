@@ -24,7 +24,11 @@ import {
   workspaceGeneration,
   workspaceSelection,
   handedGraphProblem,
+  LOOP_SELECTION_BLOCK,
+  loopGraphDigest,
   loopSelection,
+  loopSelectionBlock,
+  loopSelections,
   loopSelectionText,
   resolveCascade,
   resolveControlScope,
@@ -47,7 +51,7 @@ import {
   ordinaryInput,
   testingWorkspace,
 } from '@omne-harness/session-contract/testing'
-import { encodeEntry } from '../src/entries.ts'
+import { decodeEntry, encodeEntry } from '../src/entries.ts'
 import type { SessionEntry } from '../src/entries.ts'
 import { initializationGuards } from './initialization-fixture.ts'
 
@@ -571,6 +575,84 @@ describe('the loop a session has selected', () => {
       failure: { kind: 'invalid', field: 'declaration' },
     })
     expect(loopSelection(chosen)).toEqual(named('careful'))
+  })
+})
+
+describe('the loop selection a loop reads: the one now and the one before the last reselection (C103)', () => {
+  const careful = { name: 'careful', basis: evidence('loop') }
+  const pair = (current: unknown, previous: unknown) => ({ current, previous })
+
+  it('steps back one reselection at a time, and none before any', () => {
+    expect(loopSelections(commit(null, createCommand()))).toEqual(pair(NONE, NONE))
+    const created = commit(null, createCommand({ initialLoop: careful }))
+    expect(loopSelections(created)).toEqual(pair(named('careful'), NONE))
+    const chosen = commit(created, changeLoop('planner'))
+    expect(loopSelections(chosen)).toEqual(pair(named('planner'), named('careful')))
+    const live = commit(chosen, changeLoop('live'))
+    expect(loopSelections(live)).toEqual(pair(named('live'), named('planner')))
+    const cleared = commit(live, changeLoop(null))
+    expect(loopSelections(cleared)).toEqual(pair(NONE, named('live')))
+    expect(loopSelectionBlock(cleared)).toEqual({ current: null, previous: 'live' })
+    expect(LOOP_SELECTION_BLOCK).toBe('session.loop-selection')
+  })
+
+  it('reads a graph the session was created with by its digest', () => {
+    const graph = JSON.parse('{"nodes":{},"start":"take","vars":{}}') as JsonValue
+    const digest = loopGraphDigest(graph)
+    const created = commit(null, {
+      kind: 'create',
+      input: {
+        ...base,
+        operation: operationId('create'),
+        creation: creation({ initialLoop: { digest, basis: evidence('loop') } } as never),
+        loopGraph: graph,
+      },
+    } as SessionCommand)
+    expect(loopSelections(created)).toEqual(pair({ kind: 'graph', digest }, NONE))
+    expect(loopSelectionBlock(created)).toEqual({ current: digest, previous: null })
+  })
+
+  it('is, before the last reselection, what the session selected without it', () => {
+    const step = fc.oneof(
+      fc.constantFrom('a', 'b', 'live', null).map(name => ({ loop: name })),
+      fc.constantFrom('m1', 'm2').map(model => ({ model })),
+    )
+    const script = fc.record({
+      initial: fc.option(fc.constantFrom('a', 'b'), { nil: undefined }),
+      steps: fc.array(step, { maxLength: 6 }),
+    })
+    const seen = new Set<string>()
+    const replay = (initial: string | undefined, steps: readonly Record<string, unknown>[]) => {
+      const loop = initial === undefined ? {} : { initialLoop: { ...careful, name: initial } }
+      let snapshot = commit(null, createCommand(loop))
+      for (const [at, one] of steps.entries()) {
+        const operation = operationId(`step-${at}`)
+        const declaration =
+          'loop' in one
+            ? { kind: 'loop', name: one.loop, authorization: evidence('loop') }
+            : { kind: 'model', name: one.model, basis: evidence('model') }
+        snapshot = commit(snapshot, {
+          kind: 'change',
+          input: { ...base, operation, declaration },
+        } as SessionCommand)
+      }
+      return snapshot
+    }
+    fc.assert(
+      fc.property(script, ({ initial, steps }) => {
+        seen.add(JSON.stringify({ initial, steps }))
+        const now = replay(initial, steps)
+        const last = steps.findLastIndex(one => 'loop' in one)
+        const without = last === -1 ? null : replay(initial, steps.toSpliced(last, 1))
+        expect(loopSelections(now)).toEqual({
+          current: loopSelection(now),
+          previous: without === null ? NONE : loopSelection(without),
+        })
+      }),
+      { numRuns: 100 },
+    )
+    console.info(`loop selections: ${seen.size} distinct scripts`)
+    expect(seen.size).toBeGreaterThan(50)
   })
 })
 
@@ -1339,5 +1421,150 @@ describe('the pure judgments at their edges', () => {
       kind: 'rejected',
       failure: { kind: 'unavailable', owner: 'session-history' },
     })
+  })
+})
+
+describe('an input accepted with a reselection of the loop (SE-49)', () => {
+  const LIVE = { loop: 'live', authorization: evidence('loop') }
+  const accepting = (name: string, reselect: unknown, value = ordinaryInput(name)) =>
+    ({
+      kind: 'accept',
+      input: { ...base, operation: operationId(`accept-${name}`), value, reselect },
+    }) as SessionCommand
+  const decided = (
+    command: SessionCommand,
+    previous: WorkSnapshot,
+    subject?: Parameters<typeof testingIntakeGuards>[1],
+  ) =>
+    decide(previous, command, testingIntakeGuards(command, subject), null, {
+      compaction: null,
+      ingress: HOLDS_NOTHING,
+    })
+  const kinds = (decision: ReturnType<typeof decide>) =>
+    decision.kind === 'entries' ? decision.entries.map(entry => entry.kind) : decision
+  const refusal = (field: string, reason: string) => ({
+    kind: 'rejected',
+    failure: { kind: 'invalid', field, reason },
+  })
+  const routedOf = (decision: ReturnType<typeof decide>) => {
+    if (decision.kind !== 'entries') throw new Error(JSON.stringify(decision))
+    const routed = decision.entries.find(entry => entry.kind === 'intake.routed')
+    const decoded = routed === undefined ? undefined : decodeEntry(routed as never)
+    return decoded !== undefined && 'ok' in decoded ? decoded.ok : decoded
+  }
+  const running = () => {
+    const accepted = commit(commit(null, createCommand()), {
+      kind: 'accept',
+      input: { ...base, operation: operationId('accept-first'), value: ordinaryInput('first') },
+    })
+    return commit(accepted, {
+      kind: 'startRun',
+      input: {
+        ...base,
+        operation: operationId('start'),
+        entry: 'interactive',
+        candidate: creation().definition.candidate,
+        instance: { owner: 'agent', id: 'i' },
+      },
+    })
+  }
+
+  it('writes the reselection before the input, in the same shape a loop change writes, and both hold', () => {
+    const created = commit(null, createCommand())
+    const command = accepting('leg', LIVE)
+    const decision = decided(command, created)
+    expect(kinds(decision)).toEqual(['session.loop-selected', 'message.user', 'intake.routed'])
+    const change: SessionCommand = {
+      kind: 'change',
+      input: {
+        ...base,
+        operation: operationId('accept-leg'),
+        declaration: { kind: 'loop', name: 'live', authorization: LIVE.authorization },
+      },
+    }
+    const changed = decisionOf(change, created, [])
+    if (decision.kind !== 'entries' || changed.kind !== 'entries') throw new Error('no entries')
+    expect(decision.entries[0]).toEqual(changed.entries[0])
+    const reduced = commit(created, command)
+    expect(loopSelection(reduced)).toEqual(named('live'))
+    expect(reduced.pending).toEqual([ordinaryInput('leg').input])
+  })
+
+  it('writes no reselection when the session already runs that loop; the input is accepted as usual', () => {
+    const chosen = commit(commit(null, createCommand()), changeLoop('live'))
+    expect(kinds(decided(accepting('leg', LIVE), chosen))).toEqual([
+      'message.user',
+      'intake.routed',
+    ])
+    const reduced = commit(chosen, accepting('leg', LIVE))
+    expect(loopSelection(reduced)).toEqual(named('live'))
+    expect(reduced.pending).toEqual([ordinaryInput('leg').input])
+  })
+
+  it('while a run is unfinished the input waits for it to end, asked or not; the reselection is written', () => {
+    const active = running()
+    if (active.run.kind !== 'active') throw new Error('no active run')
+    const command = accepting('leg', LIVE)
+    const decision = decided(command, active)
+    expect(kinds(decision)).toEqual(['session.loop-selected', 'message.user', 'intake.routed'])
+    expect(routedOf(decision)).toHaveProperty('after', true)
+    const reduced = commit(active, command)
+    expect(reduced.deferredInputs).toEqual([
+      { input: ordinaryInput('leg').input, run: active.run.run },
+    ])
+    expect(loopSelection(reduced)).toEqual(named('live'))
+  })
+
+  it('is refused whole, writing nothing, for an input not of the member, an empty name, incomplete evidence, a handed graph or an input that does not hold', () => {
+    const created = commit(null, createCommand())
+    const plain = ordinaryInput('sys')
+    const reminder = {
+      ...plain,
+      source: TESTING_SOURCES.system,
+      message: { ...plain.message, role: 'system_reminder' },
+    } as typeof plain
+    const system = { kind: 'system', component: TESTING_SYSTEM_COMPONENT } as const
+    expect(kinds(decided(accepting('sys', undefined, reminder), created, system))).toEqual([
+      'message.system_reminder',
+      'intake.routed',
+    ])
+    expect(decided(accepting('sys', LIVE, reminder), created, system)).toEqual(
+      refusal('reselect', 'only an input of the member may carry a reselection'),
+    )
+    const business = {
+      kind: 'business',
+      owner: 'x',
+      input: evidence('b'),
+      destination: evidence('d'),
+    }
+    expect(decided(accepting('biz', LIVE, business as never), created)).toEqual(
+      refusal('reselect', 'only an input of the member may carry a reselection'),
+    )
+    expect(decided(accepting('leg', { ...LIVE, loop: '' }), created)).toEqual(
+      refusal('reselect.loop', 'empty loop selection'),
+    )
+    const incomplete = { ...LIVE, authorization: { ...LIVE.authorization, digest: '' } }
+    expect(decided(accepting('leg', incomplete), created)).toEqual(
+      refusal('reselect', 'incomplete evidence'),
+    )
+    const text = '{"nodes":{"take":{"kind":"take"}},"start":"take","vars":{}}'
+    const digest = `sha256:${createHash('sha256').update(text).digest('hex')}`
+    const handed = commit(null, {
+      kind: 'create',
+      input: {
+        ...base,
+        operation: operationId('create'),
+        creation: creation({ initialLoop: { digest, basis: evidence('loop') } }),
+        loopGraph: JSON.parse(text) as JsonValue,
+      },
+    })
+    expect(decided(accepting('leg', LIVE), handed)).toEqual(
+      refusal('reselect', 'the session runs the graph it was created with'),
+    )
+    const accepted = commit(created, accepting('leg', undefined))
+    expect(decided(accepting('leg', LIVE), accepted)).toEqual(
+      refusal('value.input', 'an input of that identity was already accepted'),
+    )
+    expect(loopSelection(accepted)).toEqual(NONE)
   })
 })

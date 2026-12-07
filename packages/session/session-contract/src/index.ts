@@ -252,10 +252,15 @@ export {
 } from './workspace-selection.ts'
 export {
   handedGraphProblem,
+  LOOP_SELECTION_BLOCK,
   loopGraphDigest,
   loopSelection,
+  loopSelectionBlock,
+  loopSelections,
   loopSelectionText,
+  type LoopSelectionBlock,
   type SessionLoopSelection,
+  type SessionLoopSelections,
 } from './loop-selection.ts'
 export { cancellationDriveOf, runCancelledBy } from './decision-support.ts'
 export { batchEvidence } from './batch-evidence.ts'
@@ -491,6 +496,13 @@ export {
   type ForkPointJudgment,
   type SessionFork,
 } from './fork.ts'
+export {
+  FORK_SETTLED_WINDOW,
+  forkPointAtEnd,
+  forkRowOf,
+  settledAt,
+  type ForkRow,
+} from './fork-settled.ts'
 export {
   sourceRequestIdentities,
   type SourceRequest,

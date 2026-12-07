@@ -254,9 +254,12 @@ export const LOOP_DEFINITION_CATALOG = {
   agent: {
     where: 'anywhere',
     fields: {
-      agent: expression(true),
+      mode: literal(z.enum(['delegate', 'spawn'])),
+      agent: expression(false),
       instruction: expression(true),
       loop: expression(false),
+      model: expression(false),
+      effort: expression(false),
       expectation: expression(false),
       shape: literal(OUTPUT),
       detach: literal(z.literal(true)),
@@ -267,6 +270,13 @@ export const LOOP_DEFINITION_CATALOG = {
       { of: 'definition', field: 'agent' },
     ],
     variants: [DETACHED],
+  },
+  select_loop: {
+    where: 'anywhere',
+    fields: { loop: expression(true) },
+    outcomes: ['selected', 'refused', 'blocked', 'unavailable', 'unknown'],
+    uses: [{ of: 'tool', name: 'Loops' }],
+    variants: [],
   },
   workflow: {
     where: 'anywhere',

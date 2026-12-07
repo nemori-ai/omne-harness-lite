@@ -100,6 +100,21 @@ export function dispatchLoopKey(
   return 'graph' in loop ? `graph:${JSON.stringify(loop.graph)}` : null
 }
 
+export const REASONING_EFFORTS = ['low', 'medium', 'high', 'xhigh'] as const
+export const effortSchema = z.enum(REASONING_EFFORTS)
+export type ReasoningEffort = z.infer<typeof effortSchema>
+
+export const modelSelectionSchema = z
+  .strictObject({
+    name: z.string().min(1).max(200),
+    reasoningEffort: effortSchema.exactOptional(),
+    basis: z
+      .strictObject({ owner: evidence, record: evidence, revision: evidence, digest: evidence })
+      .readonly(),
+  })
+  .readonly()
+export type ModelSelection = z.infer<typeof modelSelectionSchema>
+
 export const noticeSchema = z.enum(['pending', 'taken', 'refused'])
 export type Notice = z.infer<typeof noticeSchema>
 
@@ -146,6 +161,7 @@ export const dispatchSchema = z
     delivery: deliverySchema.nullable(),
     notice: noticeSchema.nullable().default(null),
     loop: dispatchLoopSchema.nullable().default(null),
+    model: modelSelectionSchema.nullable().default(null),
     interrupted: interruptedSchema.nullable().default(null),
     acceptedAt: instantSchema,
     changedAt: instantSchema,

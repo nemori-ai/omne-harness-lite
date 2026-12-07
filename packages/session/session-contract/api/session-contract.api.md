@@ -89,10 +89,12 @@
 - `ExecutionRef` · `values.d.ts`
 - `ExecutionStatus` · `ports.d.ts`
 - `ExternalCompletion` · `faces.d.ts`
+- `FORK_SETTLED_WINDOW` · `fork-settled.d.ts`
 - `ForkFacts` · `fork.d.ts`
 - `ForkPoint` · `fork.d.ts`
 - `ForkPointJudgment` · `fork.d.ts`
 - `ForkPointRead` · `faces.d.ts`
+- `ForkRow` · `fork-settled.d.ts`
 - `FreezeVerdict` · `values.d.ts`
 - `GuardCommand` · `ports.d.ts`
 - `HeldOperation` · `decide-withdrawal.d.ts`
@@ -143,6 +145,8 @@
 - `IntakeSubject` · `input-sources.d.ts`
 - `IntakeTerms` · `input-sources.d.ts`
 - `IntakeVerdict` · `before-intake.d.ts`
+- `LOOP_SELECTION_BLOCK` · `loop-selection.d.ts`
+- `LoopSelectionBlock` · `loop-selection.d.ts`
 - `MAX_SESSION_DEPTH` · `standing.d.ts`
 - `ModelViewBasis` · `faces.d.ts`
 - `ModelViewRead` · `faces.d.ts`
@@ -292,6 +296,7 @@
 - `SessionLogReceipt` · `interpretation-values.d.ts`
 - `SessionLogRoot` · `history-values.d.ts`
 - `SessionLoopSelection` · `loop-selection.d.ts`
+- `SessionLoopSelections` · `loop-selection.d.ts`
 - `SessionManagement` · `faces.d.ts`
 - `SessionModelSelection` · `control-values.d.ts`
 - `SessionNotifier` · `ports.d.ts`
@@ -402,8 +407,10 @@
 - `expectedHolds` · `judgments.d.ts`
 - `expectedRevision` · `judgments.d.ts`
 - `foldInputFate` · `input-fate.d.ts`
+- `forkPointAtEnd` · `fork-settled.d.ts`
 - `forkPointBefore` · `fork.d.ts`
 - `forkPointText` · `fork.d.ts`
+- `forkRowOf` · `fork-settled.d.ts`
 - `handedGraphProblem` · `loop-selection.d.ts`
 - `heldBack` · `intake.d.ts`
 - `incompleteAuthorization` · `authorizations.d.ts`
@@ -433,7 +440,9 @@
 - `lendCalls` · `call-settlement.d.ts`
 - `loopGraphDigest` · `loop-selection.d.ts`
 - `loopSelection` · `loop-selection.d.ts`
+- `loopSelectionBlock` · `loop-selection.d.ts`
 - `loopSelectionText` · `loop-selection.d.ts`
+- `loopSelections` · `loop-selection.d.ts`
 - `mutationAccessRequest` · `access.d.ts`
 - `onceAuthorizationOf` · `authorizations.d.ts`
 - `openWork` · `judgments.d.ts`
@@ -478,6 +487,7 @@
 - `sessionInputBytes` · `intake.d.ts`
 - `sessionIntakeLimits` · `intake.d.ts`
 - `sessionModesBlock` · `block.d.ts`
+- `settledAt` · `fork-settled.d.ts`
 - `settledInBackground` · `call-settlement.d.ts`
 - `shortCallId` · `background-calls.d.ts`
 - `sourceRequestIdentities` · `source-requests.d.ts`
@@ -1561,6 +1571,17 @@ export declare function terminalEntries(snapshot: WorkSnapshot, terminal: RunTer
 }>): EncodedEntry[];
 ```
 
+## 声明文件 `declared-entries.d.ts`
+
+```ts
+import type { SessionOperationId } from './identity.ts';
+import type { EncodedEntry } from './judgments.ts';
+import type { DeclarationChange, WorkSnapshot } from './values.ts';
+export declare function declaredEntries(snapshot: WorkSnapshot, operation: SessionOperationId, declaration: Exclude<DeclarationChange, {
+    kind: 'workspace';
+}>): EncodedEntry[];
+```
+
 ## 声明文件 `directory-relation.d.ts`
 
 ```ts
@@ -2126,6 +2147,10 @@ export interface SessionWork<P> {
     accept(input: Mutation<P> & Readonly<{
         value: RoutedInput;
         seen?: SenderView;
+        reselect?: Readonly<{
+            loop: string;
+            authorization: DurableEvidence;
+        }>;
     }>): Reply<CommitReceipt>;
     withdrawInput(input: Mutation<P> & Readonly<{
         acceptId: string;
@@ -2470,7 +2495,7 @@ export type ForkPointRead = Readonly<{
 }>;
 export interface SessionHistory<P> {
     readForkPoint(input: SessionAccess<P> & Readonly<{
-        asking: string;
+        asking: string | null;
     }>): Reply<ForkPointRead>;
     readCompactionContext(input: SessionAccess<P> & Readonly<{
         basis: ModelViewBasis;
@@ -2566,6 +2591,24 @@ export type SessionFaces<P> = Readonly<{
 export {};
 ```
 
+## 声明文件 `fork-settled.d.ts`
+
+```ts
+import type { ForkPoint } from './fork.ts';
+export type ForkRow = Readonly<{
+    role: string;
+    calls: readonly string[];
+    answers: readonly string[];
+}>;
+export declare const FORK_SETTLED_WINDOW = 64;
+export declare function forkRowOf(message: unknown): ForkRow;
+export declare function settledAt(rows: readonly ForkRow[], upper: string): boolean;
+export declare function forkPointAtEnd(epoch: string, view: Readonly<{
+    upper: string;
+    rows: readonly ForkRow[];
+}>, tail: string): ForkPoint | null;
+```
+
 ## 声明文件 `fork.d.ts`
 
 ```ts
@@ -2587,6 +2630,7 @@ export type ForkFacts = Readonly<{
     running: boolean;
     floor: string;
     tail: string;
+    settled?: boolean;
 }>;
 export type ForkPointJudgment = 'boundary' | 'unknown-epoch' | 'out-of-bounds' | 'not-a-boundary';
 export declare function judgeForkPoint(point: ForkPoint, facts: ForkFacts): ForkPointJudgment;
@@ -2826,7 +2870,7 @@ export { ingressFacts, ingressReads, ingressLookup, withdrawalAnswer, type HeldO
 export { RELATIONS_TO_REFERENCE, relationToReference, type DirectoryStanding, type RelationToReference, } from './directory-relation.ts';
 export { MAX_SESSION_DEPTH, atDeepestLayer, childRecorded, judgeStanding, relatedOf, relatedSessionOf, standingOf, closingOf, type ChildRecord, type RelatedSession, } from './standing.ts';
 export { workspaceGeneration, selectedResource, workspaceSelection, type SelectedResource, type WorkspaceSelection, } from './workspace-selection.ts';
-export { handedGraphProblem, loopGraphDigest, loopSelection, loopSelectionText, type SessionLoopSelection, } from './loop-selection.ts';
+export { handedGraphProblem, LOOP_SELECTION_BLOCK, loopGraphDigest, loopSelection, loopSelectionBlock, loopSelections, loopSelectionText, type LoopSelectionBlock, type SessionLoopSelection, type SessionLoopSelections, } from './loop-selection.ts';
 export { cancellationDriveOf, runCancelledBy } from './decision-support.ts';
 export { batchEvidence } from './batch-evidence.ts';
 export { EMPTY_AUTHORIZATIONS, incompleteAuthorization, onceAuthorizationOf, reduceAuthorizations, retireOnce, type AuthorizationConsumer, type AuthorizationContext, type AuthorizationExpression, type AuthorizationScope, type OnceAuthorization, type SessionAuthorization, } from './authorizations.ts';
@@ -2873,6 +2917,7 @@ export { backgroundCallView, shortCallId } from './background-calls.ts';
 export type { BackgroundCallLabel, BackgroundCallResolution, BackgroundCallRecord, BackgroundCallSource, BackgroundCallState, BackgroundCallStatus, BackgroundCallStop, BackgroundCallView, StopInitiator, StopView, } from './background-calls.ts';
 export { compactionContextForView, isAcceptedInputRecord } from './model-view.ts';
 export { forkPointBefore, forkPointText, judgeForkPoint, ownPositionAfter, parseForkPoint, type ForkFacts, type ForkPoint, type ForkPointJudgment, type SessionFork, } from './fork.ts';
+export { FORK_SETTLED_WINDOW, forkPointAtEnd, forkRowOf, settledAt, type ForkRow, } from './fork-settled.ts';
 export { sourceRequestIdentities, type SourceRequest, type SourceRequestIdentities, } from './source-requests.ts';
 export { INPUT_FATE_KINDS, foldInputFate, type InputFate } from './input-fate.ts';
 export { PENDING_PAGE_LIMIT, PENDING_PREVIEW_CHARS, inputFateOfRows, pendingAcceptances, pendingInputOf, pendingPageOf, previewOf, waitingCalls, type PendingInput, type PendingPage, type WaitingCall, } from './intake-reads.ts';
@@ -3614,6 +3659,7 @@ export declare function executionReadThrough(snapshot: WorkSnapshot, run: RunId,
 import type { JsonValue } from '@omne-harness/json-text';
 import type { SessionCreation } from './values.ts';
 import type { WorkSnapshot } from './values.ts';
+import type { DurableEvidence } from './identity.ts';
 export type SessionLoopSelection = Readonly<{
     kind: 'none';
 }> | Readonly<{
@@ -3623,13 +3669,33 @@ export type SessionLoopSelection = Readonly<{
     kind: 'graph';
     digest: string;
 }>;
-export declare function loopSelection(snapshot: Pick<WorkSnapshot, 'changes' | 'creation'>): SessionLoopSelection;
+type LoopHistory = Pick<WorkSnapshot, 'changes' | 'creation'>;
+export declare function loopSelection(snapshot: LoopHistory): SessionLoopSelection;
+export type SessionLoopSelections = Readonly<{
+    current: SessionLoopSelection;
+    previous: SessionLoopSelection;
+}>;
+export declare function loopSelections(snapshot: LoopHistory): SessionLoopSelections;
+export declare const LOOP_SELECTION_BLOCK = "session.loop-selection";
+export type LoopSelectionBlock = Readonly<{
+    current: string | null;
+    previous: string | null;
+}>;
+export declare function loopSelectionBlock(snapshot: LoopHistory): LoopSelectionBlock;
 export declare function loopSelectionText(selection: SessionLoopSelection): string | null;
 export declare const loopGraphDigest: (graph: JsonValue) => string;
 type Problem = Readonly<{
     field: string;
     reason: string;
 }> | null;
+type LoopChoice = Readonly<{
+    name: string | null;
+    authorization: DurableEvidence;
+}>;
+export declare function loopChoiceProblem(snapshot: LoopHistory, choice: LoopChoice, fields: Readonly<{
+    choice: string;
+    name: string;
+}>): Problem;
 export declare function initialLoopProblem(loop: SessionCreation['initialLoop']): Problem;
 export declare function handedGraphProblem(loop: SessionCreation['initialLoop'], graph: JsonValue | undefined): Problem;
 export {};
@@ -4485,8 +4551,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:9d849b69e323f1832bb838b9e2f8afea2a595c343e4dcc0eaf9623149d8ffeeb";
-export declare const SESSION_RELEASE_DIGEST = "sha256:9d849b69e323f1832bb838b9e2f8afea2a595c343e4dcc0eaf9623149d8ffeeb";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:75f831a47b6cc9aa1999d4d7f8277b2333bec9cd610376daf86e220dc9d25783";
+export declare const SESSION_RELEASE_DIGEST = "sha256:75f831a47b6cc9aa1999d4d7f8277b2333bec9cd610376daf86e220dc9d25783";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -4891,7 +4957,7 @@ export declare const chained: <S extends Held>(store: S) => S & {
     }>[];
     inherited: number;
 };
-export declare function pointRead(store: Outcome<Held, SessionFailure>, key: Outcome<string, SessionFailure>, asking: string): Outcome<ForkPointRead, SessionFailure>;
+export declare function pointRead(store: Outcome<Held, SessionFailure>, key: Outcome<string, SessionFailure>, asking: string | null): Outcome<ForkPointRead, SessionFailure>;
 type HistoryAsk = Readonly<{
     inherited?: true;
     from: unknown;

@@ -153,7 +153,12 @@ export interface SessionWork<P> {
     input: SessionAccess<P> & Readonly<{ after: TodoPageCursor | null; limit: number }>,
   ): Reply<TodoPage>
   accept(
-    input: Mutation<P> & Readonly<{ value: RoutedInput; seen?: SenderView }>,
+    input: Mutation<P> &
+      Readonly<{
+        value: RoutedInput
+        seen?: SenderView
+        reselect?: Readonly<{ loop: string; authorization: DurableEvidence }>
+      }>,
   ): Reply<CommitReceipt>
   withdrawInput(input: Mutation<P> & Readonly<{ acceptId: string }>): Reply<InputWithdrawal>
   readWork(input: SessionAccess<P>): Reply<WorkSnapshot>
@@ -457,7 +462,7 @@ export type ForkPointRead =
   | Readonly<{ kind: 'point'; point: import('./fork.ts').ForkPoint }>
   | Readonly<{ kind: 'none' }>
 export interface SessionHistory<P> {
-  readForkPoint(input: SessionAccess<P> & Readonly<{ asking: string }>): Reply<ForkPointRead>
+  readForkPoint(input: SessionAccess<P> & Readonly<{ asking: string | null }>): Reply<ForkPointRead>
   readCompactionContext(
     input: SessionAccess<P> & Readonly<{ basis: ModelViewBasis; coverTo: RecordEntryRef | null }>,
   ): Reply<CompactionContextRead>
