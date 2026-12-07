@@ -245,6 +245,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
       'independentSettings',
       'tenantIndependentSettings',
       'loopExtensionSources',
+      'governanceUnits',
     ],
     injects: [
       'storage',
@@ -750,7 +751,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
   'media-storage-local': { injects: ['mediaStores', 'storageSync'] },
   'work-unit': {
     provides: ['tenantJobs'],
-    injects: ['storage', 'tenantDomains', 'tenantDomainScannerPrincipal', 'dynamis'],
+    injects: ['tenantDomains', 'tenantDomainScannerPrincipal', 'dynamis', 'governanceUnits'],
   },
   'media-sweep': { injects: ['media', 'tenantJobs'] },
   'media-intake': { injects: ['media', 'sessionBeforeIntake'] },

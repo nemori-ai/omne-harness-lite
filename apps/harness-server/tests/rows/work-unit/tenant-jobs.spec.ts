@@ -1,4 +1,4 @@
-// S-W2-05: 一个租户的作业只在该进程持有租户单元时跑一份。
+// S-W2-05: 一个租户的作业只在该进程持有租户单元时跑一份，放手就停。
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import { describe, expect, it } from 'vitest'
 import {
@@ -20,89 +20,126 @@ const B = tenantOf(tenantText('2'))
 
 const job = (
   key: string,
-  intervalMs: number,
-  run: (tenant: TenantId) => Promise<void> = () => Promise.resolve(),
-): TenantJob => ({ key, intervalMs, run })
+  start: (tenant: TenantId) => () => void = () => () => undefined,
+): TenantJob => ({ key, start })
 
 function ports(given: {
   jobs?: readonly TenantJob[]
   tenants?: readonly TenantId[]
   holds?: (tenant: TenantId) => 'held' | 'elsewhere' | 'unavailable'
-  clock?: () => number
 }) {
-  const ran = new Map<string, number>()
+  const running = new Map<string, { tenant: TenantId; stop: () => void | Promise<void> }>()
   const lines: string[] = []
   const warned: string[] = []
+  let current = given.tenants ?? [A, B]
   const beat = (): Promise<TenantJobBeat> => {
     const source: TenantJobPorts = {
-      jobs: () => given.jobs ?? [job('media-sweep', 60_000)],
-      tenants: () => Promise.resolve(given.tenants ?? [A, B]),
+      jobs: () => given.jobs ?? [job('media-sweep')],
+      tenants: () => Promise.resolve(current),
       hold: tenant => Promise.resolve((given.holds ?? (() => 'held'))(tenant)),
-      now: given.clock ?? (() => 0),
-      ran,
+      running,
       log: line => void lines.push(line),
       warn: line => void warned.push(line),
     }
     return beatTenantJobs(source)
   }
-  return { beat, ran, lines, warned }
+  return {
+    beat,
+    running,
+    lines,
+    warned,
+    tenants(next: readonly TenantId[]) {
+      current = next
+    },
+  }
 }
 
 describe('the beat of the tenant jobs', () => {
-  it('runs a due job only for the tenants whose unit this process holds', async () => {
-    const runs: TenantId[] = []
+  it('starts a job only for the tenants whose unit this process holds', async () => {
+    const starts: TenantId[] = []
     const held = ports({
-      jobs: [job('media-sweep', 60_000, tenant => Promise.resolve(void runs.push(tenant)))],
+      jobs: [job('media-sweep', tenant => (void starts.push(tenant), () => undefined))],
       holds: tenant => (tenant === A ? 'held' : 'elsewhere'),
     })
     const written = await held.beat()
-    expect(runs).toEqual([A])
-    expect(written).toEqual({ ran: 1, failed: 0, tenants: 2, held: 1 })
-    expect(held.lines).toEqual([`tenant job ran: job=media-sweep tenant=${tenantText('1')}`])
+    expect(starts).toEqual([A])
+    expect(written).toEqual({ started: 1, stopped: 0, failed: 0, tenants: 2, held: 1 })
+    expect(held.lines).toEqual([`tenant job started: job=media-sweep tenant=${tenantText('1')}`])
     expect(held.warned).toEqual([])
   })
 
-  it('runs a job again only once its interval has passed', async () => {
-    let now = 0
-    const runs: TenantId[] = []
+  it('starts a job for a held tenant once, however many beats pass', async () => {
+    const starts: TenantId[] = []
     const held = ports({
-      jobs: [job('media-sweep', 60_000, tenant => Promise.resolve(void runs.push(tenant)))],
+      jobs: [job('media-sweep', tenant => (void starts.push(tenant), () => undefined))],
       tenants: [A],
-      clock: () => now,
     })
     await held.beat()
-    now = 30_000
     await held.beat()
-    expect(runs).toEqual([A])
-    now = 60_000
     await held.beat()
-    expect(runs).toEqual([A, A])
+    expect(starts).toEqual([A])
   })
 
-  it('reports a job that throws and still runs the others', async () => {
-    const runs: TenantId[] = []
+  it('stops the jobs of a tenant once the hold ends, and starts them again when it comes back', async () => {
+    const stops: TenantId[] = []
+    const starts: TenantId[] = []
+    let where: 'held' | 'elsewhere' = 'held'
     const held = ports({
       jobs: [
-        job('broken', 1_000, () => Promise.reject(new Error('gone'))),
-        job('media-sweep', 1_000, tenant => Promise.resolve(void runs.push(tenant))),
+        job('media-sweep', tenant => (void starts.push(tenant), () => void stops.push(tenant))),
+      ],
+      tenants: [A],
+      holds: () => where,
+    })
+    await held.beat()
+    where = 'elsewhere'
+    const lost = await held.beat()
+    expect(stops).toEqual([A])
+    expect(lost).toMatchObject({ started: 0, stopped: 1, held: 0 })
+    expect(held.lines.at(-1)).toBe(`tenant job stopped: tenant=${tenantText('1')}`)
+    where = 'held'
+    await held.beat()
+    expect(starts).toEqual([A, A])
+  })
+
+  it('stops the jobs of a tenant that leaves the directory', async () => {
+    const stops: TenantId[] = []
+    const held = ports({
+      jobs: [job('media-sweep', tenant => () => void stops.push(tenant))],
+      tenants: [A, B],
+    })
+    await held.beat()
+    held.tenants([A])
+    await held.beat()
+    expect(stops).toEqual([B])
+  })
+
+  it('reports a start that throws and still starts the others', async () => {
+    const starts: TenantId[] = []
+    const held = ports({
+      jobs: [
+        job('broken', () => {
+          throw new Error('gone')
+        }),
+        job('media-sweep', tenant => (void starts.push(tenant), () => undefined)),
       ],
       tenants: [A],
     })
     const written = await held.beat()
-    expect(runs).toEqual([A])
-    expect(written).toMatchObject({ ran: 1, failed: 1 })
+    expect(starts).toEqual([A])
+    expect(written).toMatchObject({ started: 1, failed: 1 })
     expect(held.warned).toEqual([`tenant job failed: job=broken tenant=${tenantText('1')}`])
   })
 
-  it('runs nothing while the unit gate cannot answer where the unit is', async () => {
-    const runs: TenantId[] = []
+  it('starts nothing while the unit gate cannot answer where the unit is', async () => {
+    const starts: TenantId[] = []
     const held = ports({
-      jobs: [job('media-sweep', 1_000, tenant => Promise.resolve(void runs.push(tenant)))],
+      jobs: [job('media-sweep', tenant => (void starts.push(tenant), () => undefined))],
       tenants: [A],
       holds: () => 'unavailable',
     })
     const written = await held.beat()
-    expect(runs).toEqual([])
-    expect(written).toMatchObject({ ran: 0, held: 0 })
+    expect(starts).toEqual([])
+    expect(written).toMatchObject({ started: 0, held: 0 })
   })
 })

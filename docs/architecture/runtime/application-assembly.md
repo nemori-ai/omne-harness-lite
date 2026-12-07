@@ -55,8 +55,8 @@
 | `media-image` | 应用成员的行：把 `@omne-harness/media-image` 的 `createImageCodec` 绑成媒体的图像服务，底下是执行环境的有界图像成员 | `mediaImage` | 无 | 无 | `maxWidth`、`maxHeight`、`maxDecodedBytes`、`concurrency`，都有缺省值 |
 | `media` | `@omne-harness/media` 的 `./cordis`：保管服务 `createMediaPlugin`；`@omne-harness/media-cordis-contract` 的 `mediaStoresPlugin`（点 `media.stores`，关）与 `mediaEnginesPlugin`（点 `media.engines`，开，按转换的租户读）。「备好表示」每次现取转换件定义的端口 `mediaConverterDefinitions` 与引擎：端口不在答依据不可用，引擎不在答引擎不可用；时限的计时用装配的时间源。存放按名字每次调用现取：`writeTo` 指的存放不在时，开始上传与存入答依据不可用 | `mediaStores`、`mediaEngines`、`media` | `dynamis`、`mediaIndex`、`mediaImage` | 登记表里的存放 | `writeTo`、`maxBytes`（按模态）、`partBytes`、`uploadTtlMs`、`stagingTtlMs`、`variantCacheBytes`、`conversion`（转换的时限、排队上限、文字兜底的行内界线），都有缺省值 |
 | `media-storage-local` | 应用成员的行：向 `mediaStores` 登记 `@omne-harness/media-storage-local` 的本机文件存放，名字 `local`；行卸载时登记撤回 | 无公开服务 | `mediaStores`、`storageSync` | 无 | `root`：绝对路径，本机档由运维者层给成状态目录下的 `media` |
-| `work-unit` | 租户作业的宿主行：声明拓展点 `work-unit.tenant-jobs`，别的行把自己的作业登记上来；每到节拍枚举有事务域的租户，对每个租户向存储问租户单元在不在本进程，在的才跑该租户的作业，作业按各自的 `intervalMs` 到期才再跑，一个节拍没跑完不起下一个。每个作业每次跑过写一行 `tenant job ran` | `tenantJobs` | `storage`、`tenantDomains`、`tenantDomainScannerPrincipal`、`dynamis` | 无 | `tickMs`，缺省 15 秒 |
-| `media-sweep` | 媒体的维护行：向 `work-unit.tenant-jobs` 登记作业 `media-sweep`，由持有租户单元的进程对每个租户跑一次 `media` 的 `custody.sweep`（到期的先标记删除，再接着删停在删除中的对象） | 无公开服务 | `media`、`tenantJobs` | 无 | `intervalMs`、`limit`，都有缺省值；批量 1–1000 |
+| `work-unit` | 租户作业的宿主行：声明拓展点 `work-unit.tenant-jobs`，别的行把自己的作业登记上来；每到节拍枚举有事务域的租户，逐租户问治理行本进程是不是该租户的提供者（租户单元由提供者认领），是才启动该租户的作业，放手或租户离开目录就调它的停止函数，一个节拍没跑完不起下一个。作业启动与停止各写一行 `tenant job started`、`tenant job stopped` | `tenantJobs` | `tenantDomains`、`tenantDomainScannerPrincipal`、`dynamis`、`governanceUnits` | 无 | `tickMs`，缺省 15 秒 |
+| `media-sweep` | 媒体的维护行：向 `work-unit.tenant-jobs` 登记作业 `media-sweep`；本进程持有某租户单元时，对该租户立刻跑一次 `media` 的 `custody.sweep`（到期的先标记删除，再接着删停在删除中的对象），之后按 `intervalMs` 再跑，放手时停 | 无公开服务 | `media`、`tenantJobs` | 无 | `intervalMs`、`limit`，都有缺省值；批量 1–1000 |
 | `media-intake` | `@omne-harness/media-adapters` 的 `./cordis` 插件 `mediaIntakePlugin`：媒体对 Session 受理的适配。向 `session.before-intake` 登记处理件 `media.references`：对输入里每个带内容引用的块先持有，再补上媒体事实；引用无效就拦下并点名那一块，媒体答不可用就答不可用。这一行不在时，带内容引用的输入不被受理 | 无公开服务 | `media`、`sessionBeforeIntake` | 无 | 无 |
 | `media-model-source` | `@omne-harness/media-adapters` 的 `./cordis` 插件 `MediaModelSourcePlugin`：媒体对 Model 读媒体端口的适配。发出一次模型请求时，按这次发出的访问身份的租户、请求里的引用与型号的限额向 `media` 要字节：原件在限额内交原件，超过时交限额内的版本；做不出答超限，引用无效或字节读不到答材料不可用，媒体答不可用就答不可用。媒体每次读时现取。这一行不在时，带媒体引用的请求答依据不可用，纯文字的请求照常 | `modelMediaSource` | `media` | 无 | 无 |
 | `media-model-store` | `@omne-harness/media-adapters` 的 `./cordis` 插件 `MediaModelStorePlugin`：媒体对 Model 存产出端口的适配。一次生成调用交来产出时，按这次发出的访问身份的租户把字节存进媒体，持有方是受理时冻结的消费者引用，一步完成；媒体按字节判类型，超过上限、不收这种类型或存储额度满答拒绝，媒体不在答暂时不可用。媒体每次存时现取。这一行不在时，产出了东西的生成调用以 `output-unavailable` 失败收场，别的调用照常 | `modelProductStore` | `media` | 无 | 无 |
@@ -299,6 +299,7 @@ flowchart LR
   media -->|media| media-sweep
   media-sweep -->|tenantJobs| work-unit
   session-storage -->|tenantDomains| work-unit
+  governance -->|governanceUnits| work-unit
   media -->|media| media-intake
   media -->|media| media-model-source
   media-model-source -. modelMediaSource .-> model-records
@@ -571,8 +572,7 @@ flowchart LR
 | `schedule` | `storage`、`tenantDomainLookup`、`tenantDomainRegistration`、`tenantDomainScannerPrincipal`、`tenantStanding` |
 | `notification` | `notificationPrincipal`、`storage`、`tenantDomainLookup`、`tenantDomainRegistration`、`tenantDomainScannerPrincipal`、`tenantScopePrincipals` |
 | `media-storage-sql` | `storage`、`tenantDomainLookup`、`tenantDomainRegistration` |
-| `work-unit` | `storage`、`tenantDomainScannerPrincipal` |
-| `media-sweep` | `tenantDomainScannerPrincipal` |
+| `work-unit` | `tenantDomainScannerPrincipal` |
 | `workspace` | `storage`、`principalVerifier`、`tenantStanding` |
 | `workspace-outside-files` | `tenantScopePrincipals` |
 | `authorization`         | `principalVerifier`、`tenantStanding`、`identityGovernance`、`systemActionAuthorization`、`currentToolPermission`、`sessionModesInstallation` |
@@ -746,7 +746,7 @@ flowchart LR
 | 证据桥的生产来源与保管来源 | `session-ad10` 的 `sessionProductionSource`、`sessionCustodySource` | 入口在根上装载 `SessionProductionSourceService`、`SessionCustodySourceService` 的子类。原事实拥有者的来源行交付前，每次 `prepare` 答 `unavailable`、`owner` 是该键、诊断点名来源，不给任何守卫（见缺口表）。不进插件树，不进插件配置 |
 | Agent 宿主维护主体 | `agent-host` 的 `agentHostPrincipal` | 由装配入口签发的系统主体，在根上 provide，`agent-host` 静态 `inject`。宿主用它代实例所属租户发布实例、quiesce 实例并在交清后撤登记，每件都按现行规则核 `publish`、`quiesce`、`withdraw`。被拒或不可用时不声称已发布或已回收。不进插件树，不进插件配置 |
 | 常驻引用读取主体 | `tool-residency` 的 `toolResidencyPrincipal` | 由装配入口签发的系统主体。桥接插件以调用方类 `maintainer` 调用 `references` 时出示它，作为系统作用域的读取资格。不进插件树，不进插件配置 |
-| Deployment scanner principal | `tool-body-sweep`, `tool-records`, `session-provider`, `notification`, `media-sweep`, `dispatch`, `goal` and `schedule` only | The entry module `tenantDomainScannerPrincipal` issues the deployment principal that enumerates tenants. The body sweep and the pending scan of the Tool ledger enumerate tenants with it. The `session-provider` row enumerates tenants with it for the startup scan of the Session provider. The `notification` row enumerates tenants with it for the scan of what is due at startup and on its interval. The sweep and the scan run as the Tool runtime and carry no other principal; the principal is not visible to ordinary tools. The `media-sweep` row enumerates tenants with it to sweep the media of each tenant. The `schedule` row enumerates tenants with it at start, so every tenant has a dispatcher without waiting for a call. |
+| Deployment scanner principal | `tool-body-sweep`, `tool-records`, `session-provider`, `notification`, `dispatch`, `goal` and `schedule` only | The entry module `tenantDomainScannerPrincipal` issues the deployment principal that enumerates tenants. The body sweep and the pending scan of the Tool ledger enumerate tenants with it. The `session-provider` row enumerates tenants with it for the startup scan of the Session provider. The `notification` row enumerates tenants with it for the scan of what is due at startup and on its interval. The sweep and the scan run as the Tool runtime and carry no other principal; the principal is not visible to ordinary tools. The `schedule` row enumerates tenants with it at start, so every tenant has a dispatcher without waiting for a call. |
 | 派发的系统主体（`dispatchPrincipal`） | `dispatch`、`dispatch-session`、`dispatch-tool` | 由装配入口签发的系统主体，入口对象模块 `dispatchPrincipal` 在受信作用域 provide，只对这三行可见。它持有维护授予表里建会话、送输入、读去向三项用途，每次调用都带被维护的那个租户；别的会话操作被拒 |
 | 目标的系统主体（`goalPrincipal`） | `goal-session` | 由装配入口签发的系统主体，入口对象模块 `goalPrincipal` 在受信作用域 provide，只对这一行可见。它持有维护授予表里送输入一项用途，每次调用都带那个租户；授予由 `goal` 行装上，那一行没装着时被撤销。别的会话操作被拒 |
 | 日程的系统主体（`schedulePrincipal`） | `schedule-session` | 由装配入口签发的系统主体，入口对象模块 `schedulePrincipal` 在受信作用域 provide，只对这一行可见。它持有维护授予表里建会话一项用途，每次调用都带那个租户；授予由这一行装上，这一行没装着时被撤销。目标的权限口认它是作业会话的建立者：能读、设、取消、中止，别的都不能。它只对自己建的会话调用：会话的编号由租户与 Job 派生 |

@@ -175,6 +175,7 @@ async function openReader(
   })
   return {
     kind: 'created' as const,
+    mode: 'reader' as const,
     epoch: seen.epoch,
     service,
     permissionBasis,
@@ -244,6 +245,7 @@ async function open(
           })
     return {
       kind: runtime.kind,
+      mode: 'provider' as const,
       epoch: runtime.epoch,
       service,
       permissionBasis,

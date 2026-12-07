@@ -397,7 +397,7 @@ describe('the lab assembly under the daemon profile', () => {
           )
             return []
           const text = typeof record.fields?.text === 'string' ? record.fields.text : ''
-          return text.startsWith('tenant job ran: job=media-sweep')
+          return text.startsWith('tenant job started: job=media-sweep')
             ? [{ slot: line['slot'], text }]
             : []
         })

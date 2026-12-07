@@ -5,7 +5,7 @@ import {
   permissionDeclarationsContract,
   type PermissionDeclaration,
 } from '../../entry/permission-declarations.ts'
-import type { Context } from '@deepseek-ai/cordis'
+import { Service, type Context } from '@deepseek-ai/cordis'
 import { agentDecisionCardsKey } from '@omne-harness/agent-cordis-contract/cordis'
 import { z } from 'zod'
 import { standingPrincipalRef } from '@omne-harness/identity'
@@ -157,6 +157,25 @@ class SessionBackend extends SessionPermissionBackendService {
   }
 }
 
+/** Whether this process runs the tenant-wide work: the process that opened the tenant's governance as its provider. */
+export const governanceUnitsKey = 'governanceUnits'
+
+class GovernanceUnits extends Service {
+  static readonly provide = governanceUnitsKey
+  private readonly host: TenantGovernanceHost
+
+  constructor(ctx: Context, host: TenantGovernanceHost) {
+    super(ctx, GovernanceUnits.provide)
+    this.host = host
+  }
+
+  /** Opens the tenant's governance here when it is not open yet; provider only where the tenant unit was claimed. */
+  async provider(tenantRef: string): Promise<boolean> {
+    const runtime = await this.host.runtime(tenantRef).catch(() => undefined)
+    return runtime?.mode === 'provider'
+  }
+}
+
 class StandingDestination extends StandingDestinationResolverService {
   readonly seal: StandingDestinationResolverService['seal']
   constructor(ctx: Context, host: TenantGovernanceHost) {
@@ -175,6 +194,7 @@ export const governanceRow = defineRow({
   swap: 'rerun',
   manifest: {
     provides: [
+      governanceUnitsKey,
       sessionPermissionBackendKey,
       standingDestinationResolverKey,
       currentToolPermissionKey,
@@ -309,6 +329,7 @@ export const governanceRow = defineRow({
       },
     })
     new StandingDestination(ctx, host)
+    new GovernanceUnits(ctx, host)
     provideExtensionSources(ctx, tenantRef => host.settings(tenantRef), config.deploymentId)
     new SessionBackend(ctx, host)
     new CurrentPermissionService(ctx, {

@@ -125,6 +125,27 @@ describe('the storage service', () => {
     stop?.()
   })
 
+  it('tells a subscriber of one connection what another connection committed, in seq order', async () => {
+    const first = await served()
+    const second = await connectStorage(sockets[0] ?? '')
+    const seen: CommitNotice[] = []
+    const stop = noticesOf(first)?.subscribe(notice => seen.push(notice))
+    await waitFor(() => seen.length === 1)
+    await second.registerCombination(registration(built))
+    await second.commit(
+      commitRequest(built, { identity: identity({ operation: 'op-1', operationKey: 'key-1' }) }),
+    )
+    await second.commit(
+      commitRequest(built, { identity: identity({ operation: 'op-2', operationKey: 'key-2' }) }),
+    )
+    await waitFor(() => seen.filter(notice => !('kind' in notice)).length === 2)
+    expect(
+      seen.filter(notice => !('kind' in notice)).map(notice => (notice as { seq: number }).seq),
+    ).toEqual([1, 2])
+    stop?.()
+    second.close()
+  })
+
   it('registers a new tenant once when two processes ask at the same moment', async () => {
     const first = await served()
     const second = await connectStorage(sockets[0] ?? '')

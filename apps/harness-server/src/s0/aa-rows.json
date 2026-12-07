@@ -238,13 +238,6 @@
     {
       "row": "work-unit",
       "names": [
-        "storage",
-        "tenantDomainScannerPrincipal"
-      ]
-    },
-    {
-      "row": "media-sweep",
-      "names": [
         "tenantDomainScannerPrincipal"
       ]
     },

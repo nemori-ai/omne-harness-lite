@@ -94,6 +94,7 @@ import {
 } from './composite.ts'
 import { sessionStorageRowConfigSchema, type SessionStorageRowConfig } from './config.ts'
 import { connectStorage } from '@omne-harness/sqlite-provider'
+import { catchUpOnNotices } from './noticed-catch-up.ts'
 import { keepTenantDirectory, keptByService } from './directory.ts'
 import {
   DIRECTORY_UNREAD,
@@ -423,10 +424,25 @@ class TenantDomainLookupImpl extends TenantDomainLookupService {
 
 const VIEW_CATCH_UP_MS = 30_000
 
-function everyViewCatchUp(ctx: Context, ...round: Parameters<typeof viewCatchUp>): void {
-  const timer = setInterval(() => void viewCatchUp(...round), VIEW_CATCH_UP_MS)
+/** The view is caught up at each beat and right after a tenant-domain commit lands here from any process. */
+function keepViewCaughtUp(
+  ctx: Context,
+  storage: SqlStorage,
+  ...round: Parameters<typeof viewCatchUp>
+): void {
+  let running = false
+  const catchUp = () => {
+    if (running) return
+    running = true
+    void viewCatchUp(...round).finally(() => {
+      running = false
+    })
+  }
+  const timer = setInterval(catchUp, VIEW_CATCH_UP_MS)
   timer.unref?.()
   ctx.effect(() => () => clearInterval(timer), 'session-storage.view-catch-up')
+  const noticed = catchUpOnNotices(storage, catchUp)
+  ctx.effect(() => () => noticed.close(), 'session-storage.notice-catch-up')
 }
 
 const ungated = new WeakSet<object>()
@@ -725,7 +741,7 @@ async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
   })
   reconciling.current = reconciler
   ctx.effect(() => () => reconciler.close(), 'session-storage.reconcile')
-  everyViewCatchUp(ctx, projector, reconciler, behind)
+  keepViewCaughtUp(ctx, storage, projector, reconciler, behind)
   void reconciler.sweep().finally(swept.resolve)
   new TenantDomainRegistrationImpl(ctx, directory)
   const bindings = createSessionPrincipalBindings({

@@ -2,14 +2,14 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import { dynamisKey } from '@omne-harness/dynamis-cordis/cordis'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
-import type { SqlStorage, TenantDomains } from '@omne-harness/sql-contract'
-import { storageKey, tenantDomainsKey } from '@omne-harness/sql-contract/cordis'
+import type { TenantDomains } from '@omne-harness/sql-contract'
+import { tenantDomainsKey } from '@omne-harness/sql-contract/cordis'
 import { every } from '@omne-harness/time-source'
 import { z } from 'zod'
 import { TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY } from '../../entry/tenant-domain-scanner.ts'
 import { runTimeOf } from '../../entry/time.ts'
 import { defineRow } from '../../row.ts'
-import { tenantUnitOf } from '../../unit-gate.ts'
+import { governanceUnitsKey } from '../governance/index.ts'
 import {
   beatTenantJobs,
   TenantJobsService,
@@ -24,7 +24,12 @@ export const workUnitConfig = z.strictObject({
   tickMs: z.number().int().min(1000).max(2_147_483_647).default(15_000),
 })
 
-const INJECTS = [storageKey, tenantDomainsKey, TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY, dynamisKey]
+const INJECTS = [
+  tenantDomainsKey,
+  TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY,
+  dynamisKey,
+  governanceUnitsKey,
+]
 
 /** The tenants the directory lists now; none when it cannot say. */
 export async function tenantsOf(directory: TenantDomains<unknown>, scanner: unknown) {
@@ -53,35 +58,33 @@ export const workUnitRow = defineRow({
       const logger = ctx.logger('work-unit')
       const directory = ctx.get(tenantDomainsKey) as TenantDomains<unknown>
       const scanner: unknown = ctx.get(TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY)
-      const unit = tenantUnitOf(ctx.get(storageKey) as SqlStorage)
+      const units = ctx.get(governanceUnitsKey) as { provider(tenantRef: string): Promise<boolean> }
       const tree = ctx.get(dynamisKey) as DynamisService
-      const ran = new Map<string, number>()
-      let running = false
+      const running: TenantJobPorts['running'] = new Map()
+      let beating = false
       const beat = () => {
-        if (running) return
-        running = true
+        if (beating) return
+        beating = true
         const ports: TenantJobPorts = {
           jobs: () => tenantJobsOf(tree),
           tenants: () => tenantsOf(directory, scanner),
+          // The tenant unit is claimed by the process that opens the tenant's governance as its provider;
+          // every other process reads only. A tenant whose governance is not open here yet is asked again.
           hold: async tenant => {
-            // Without a unit gate this storage is one process's own: the tenant unit is this process's.
-            if (unit === undefined) return 'held'
             const encoded = tenantCodec.encode(tenant)
             if (!encoded.ok) return 'unavailable'
-            const answer = await unit.hold(encoded.value)
-            return answer.kind === 'held'
-              ? 'held'
-              : answer.kind === 'elsewhere'
-                ? 'elsewhere'
-                : 'unavailable'
+            try {
+              return (await units.provider(encoded.value)) ? 'held' : 'elsewhere'
+            } catch {
+              return 'unavailable'
+            }
           },
-          now: () => runTimeOf(ctx).now(),
-          ran,
+          running,
           log: line => logger.info(line),
           warn: line => logger.warn(line),
         }
         void beatTenantJobs(ports).finally(() => {
-          running = false
+          beating = false
         })
       }
       ctx.effect(() => {

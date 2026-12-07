@@ -1,3 +1,4 @@
+import type { TenantId } from '@omne-harness/legal-identity'
 import type { Context } from '@deepseek-ai/cordis'
 import { mediaKey } from '@omne-harness/media-cordis-contract/cordis'
 import { z } from 'zod'
@@ -12,7 +13,7 @@ export const mediaSweepConfig = z.strictObject({
 
 const INJECTS = [mediaKey, tenantJobsKey]
 
-/** The maintainer of media: the tenant unit runs one sweep for each tenant it holds, at the start and then per interval. */
+/** The maintainer of media: while this process holds a tenant unit, it sweeps that tenant's media once and then per interval. */
 export const mediaSweepRow = defineRow({
   row: 'media-sweep',
   implementation: 'real',
@@ -28,8 +29,16 @@ export const mediaSweepRow = defineRow({
       const jobs = ctx.get(tenantJobsKey) as TenantJobsService
       jobs.contribute({
         key: 'media-sweep',
-        intervalMs,
-        run: tenant => sweepTenant({ custody: () => ctx.get(mediaKey)?.custody, limit }, tenant),
+        start: tenant => {
+          const sweep = () =>
+            sweepTenant({ custody: () => ctx.get(mediaKey)?.custody, limit }, tenant).catch(error =>
+              ctx.logger('media-sweep').warn('media sweep failed: %s', String(error)),
+            )
+          void sweep()
+          const timer = setInterval(() => void sweep(), intervalMs)
+          timer.unref?.()
+          return () => clearInterval(timer)
+        },
       })
     },
   },

@@ -8,10 +8,8 @@ export const TENANT_JOBS_POINT = 'work-unit.tenant-jobs'
 
 export type TenantJob = Readonly<{
   key: string
-  /** How long one run of this job holds for: the next run comes after it passes. */
-  intervalMs: number
-  /** One run for one tenant, on the process that holds the tenant unit. */
-  run(tenant: TenantId): Promise<void>
+  /** Starts this job for one tenant on the process that holds the tenant unit; what it returns stops it. */
+  start(tenant: TenantId): () => void | Promise<void>
 }>
 
 const TENANT_JOB_EXAMPLE = [
@@ -20,9 +18,9 @@ const TENANT_JOB_EXAMPLE = [
   'export function job() {',
   '  return {',
   '    key: "media-sweep",',
-  '    intervalMs: 60000,',
-  '    run: async tenant => {',
-  '      await sweepMediaOf(tenant)',
+  '    start: tenant => {',
+  '      const timer = setInterval(() => void sweepMediaOf(tenant), 60000)',
+  '      return () => clearInterval(timer)',
   '    },',
   '  }',
   '}',
@@ -36,18 +34,18 @@ export const tenantJobsContract: Contract = Object.freeze({
   keyFrom: null,
   key: 'the job key',
   gives:
-    'on the process that holds the tenant unit, at the start and then once per interval: one run for one tenant',
-  item: Object.freeze({ kind: 'effect', fields: Object.freeze({ intervalMs: 'number' }) }),
+    'on the process that holds the tenant unit, from holding it until the hold ends: the start of one job for one tenant',
+  item: Object.freeze({ kind: 'effect', fields: Object.freeze({}) }),
   resolve: 'conflict',
   binding: 'run',
   onError:
-    'a key with two declarations is no job anywhere and runs for no tenant; a run that throws is reported and tried again at a later beat',
+    'a key with two declarations is no job anywhere and runs for no tenant; a start that throws is reported and tried again at a later beat',
   version: 1,
   revision: 1,
   keys: 'private',
   conformance: null,
   summary:
-    'The jobs of one tenant that must run once for the whole deployment: the tenant unit decides which process runs them, and each job says how long one run holds for.',
+    'The jobs of one tenant that must run once for the whole deployment: the tenant unit decides which process runs them, and a job runs only while that process holds the unit.',
   example: TENANT_JOB_EXAMPLE,
 })
 
@@ -71,7 +69,7 @@ export class TenantJobsService extends Service {
         id: '',
         scope: deployment,
         rank: 0,
-        digest: `${job.key}/${String(job.intervalMs)}`,
+        digest: job.key,
         item: job,
       },
     ])
@@ -83,13 +81,7 @@ export const tenantJobsKey = TenantJobsService.provide
 function isJob(item: unknown): item is TenantJob {
   if (typeof item !== 'object' || item === null) return false
   const job = item as Partial<TenantJob>
-  return (
-    typeof job.key === 'string' &&
-    typeof job.run === 'function' &&
-    typeof job.intervalMs === 'number' &&
-    Number.isSafeInteger(job.intervalMs) &&
-    job.intervalMs > 0
-  )
+  return typeof job.key === 'string' && typeof job.start === 'function'
 }
 
 /** The jobs every process sees: a key with two declarations holds no job, the other keys hold theirs. */
@@ -104,55 +96,76 @@ export function tenantJobsOf(tree: Pick<DynamisService, 'registry'>): readonly T
   )
 }
 
-export type TenantJobBeat = Readonly<{ ran: number; failed: number; tenants: number; held: number }>
+export type TenantJobBeat = Readonly<{
+  started: number
+  stopped: number
+  failed: number
+  tenants: number
+  held: number
+}>
+
+type Running = Readonly<{ tenant: TenantId; stop: () => void | Promise<void> }>
 
 export type TenantJobPorts = Readonly<{
   jobs(): readonly TenantJob[]
   tenants(): Promise<readonly TenantId[]>
   hold(tenant: TenantId): Promise<'held' | 'elsewhere' | 'unavailable'>
-  now(): number
-  /** When each job last held for each tenant, by `${job} ${tenant}`; the beat keeps it up to date. */
-  ran: Map<string, number>
+  /** The jobs this process runs now, by their mark; the beat keeps it up to date. */
+  running: Map<string, Running>
   log(line: string): void
   warn(line: string): void
 }>
 
-const textOf = (tenant: TenantId): string => {
+export const textOf = (tenant: TenantId): string => {
   const encoded = tenantCodec.encode(tenant)
   return encoded.ok ? encoded.value : '?'
 }
 
 const markOf = (job: string, tenant: TenantId): string => `${job}\u0000${textOf(tenant)}`
 
-/** One beat: for every tenant this process holds, each job runs when its interval has passed. */
+const stopOf = async (running: Running, warn: (line: string) => void): Promise<boolean> => {
+  try {
+    await running.stop()
+    return true
+  } catch {
+    warn(`tenant job stop failed: tenant=${textOf(running.tenant)}`)
+    return false
+  }
+}
+
+/**
+ * One beat: every job starts for each tenant this process holds, and stops when the hold ends or the
+ * tenant leaves the directory. A job that already runs here is left alone.
+ */
 export async function beatTenantJobs(ports: TenantJobPorts): Promise<TenantJobBeat> {
-  const jobs = ports.jobs()
-  if (jobs.length === 0) return { ran: 0, failed: 0, tenants: 0, held: 0 }
   const tenants = [...new Set(await ports.tenants())]
-  const present = new Set(tenants.map(textOf))
-  for (const mark of [...ports.ran.keys()])
-    if (!present.has(mark.slice(mark.indexOf('\u0000') + 1))) ports.ran.delete(mark)
-  // The unit is asked once per tenant at every beat: a lost unit stops this tenant's runs.
   const held: TenantId[] = []
   for (const tenant of tenants) if ((await ports.hold(tenant)) === 'held') held.push(tenant)
-  let ran = 0
+  const jobs = ports.jobs()
+  const wanted = new Set(jobs.flatMap(job => held.map(tenant => markOf(job.key, tenant))))
+  let stopped = 0
+  for (const [mark, running] of [...ports.running]) {
+    if (wanted.has(mark)) continue
+    ports.running.delete(mark)
+    if (await stopOf(running, ports.warn)) stopped += 1
+    ports.log(`tenant job stopped: tenant=${textOf(running.tenant)}`)
+  }
+  let started = 0
   let failed = 0
   for (const job of jobs) {
     for (const tenant of held) {
       const mark = markOf(job.key, tenant)
-      const last = ports.ran.get(mark)
-      const now = ports.now()
-      if (last !== undefined && now - last < job.intervalMs) continue
-      ports.ran.set(mark, now)
+      if (ports.running.has(mark)) continue
       try {
-        await job.run(tenant)
-        ran += 1
-        ports.log(`tenant job ran: job=${job.key} tenant=${textOf(tenant)}`)
+        const stop = await job.start(tenant)
+        ports.running.set(mark, { tenant, stop })
+        started += 1
+        ports.log(`tenant job started: job=${job.key} tenant=${textOf(tenant)}`)
       } catch {
         failed += 1
         ports.warn(`tenant job failed: job=${job.key} tenant=${textOf(tenant)}`)
       }
     }
   }
-  return { ran, failed, tenants: tenants.length, held: held.length }
+  return { started, stopped, failed, tenants: tenants.length, held: held.length }
 }
