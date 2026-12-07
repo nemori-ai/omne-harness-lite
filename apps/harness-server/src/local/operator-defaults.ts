@@ -252,7 +252,7 @@ function modelRecords(combinationVersion: string) {
       maxQueueResidenceMs: 30_000,
       checkIntervalMs: 1000,
     },
-    initial: { maxRecords: 1024, maxBindings: 4, maxCallsPerBinding: 1024 },
+    initial: { maxBindings: 4 },
     sendStage: {
       maxRetainedAttempts: 16,
       materialization: { maxRecords: LOCAL_CONCURRENT_MODEL_CALLS },
